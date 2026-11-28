@@ -9,6 +9,8 @@
  * settle for "Lucyd2".
  */
 
+import { getAdminNames } from "./isAdmin";
+
 export const MIN_USERNAME_LENGTH = 3;
 export const MAX_USERNAME_LENGTH = 20;
 
@@ -57,7 +59,7 @@ export function validateUsername(raw: unknown): UsernameError | null {
   if (/[._]{2}/.test(name)) return "repeat";
 
   const lower = name.toLowerCase();
-  if (RESERVED.has(lower)) return "reserved";
+  if (RESERVED.has(lower) || getAdminNames().includes(lower)) return "reserved";
   // "Guest#7F3A2C" / "Invité#7F3A2C" is how a signed-out visitor is displayed;
   // an account must not be able to look like one.
   if (/^(guest|invit[eé])[#_.-]?[0-9a-f]{0,6}$/i.test(name)) return "guestFormat";
