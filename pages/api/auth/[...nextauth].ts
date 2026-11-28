@@ -439,6 +439,7 @@ export const authOptions: NextAuthOptions = {
         email: t.email ?? null,
         emailVerified: !!t.emailVerified,
         role: t.role ?? "user",
+        anilistName: t.anilistName ?? null,
         // AniList — same names and meanings as before this file grew accounts
         anilistId: t.anilistId ?? null,
         avatarUrl: t.avatarUrl ?? null,

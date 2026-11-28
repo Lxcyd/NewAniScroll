@@ -39,10 +39,14 @@ export function isAdminName(name?: string | null): boolean {
  *
  * Two independent sources, either of which is enough:
  *   - `users.role === 'admin'` in the accounts database (carried on the JWT);
- *   - the historical NEXT_PUBLIC_ADMIN_USERNAMES list, kept so nothing that
- *     works today stops working when the accounts DB is unset.
+ *   - the historical NEXT_PUBLIC_ADMIN_USERNAMES list, matched against the
+ *     AniList name ONLY — the one proven by the AniList OAuth.
+ *
+ * Never against `session.user.name` (28/11/2026) : sans AniList, ce nom est le
+ * pseudo AniScroll, que chacun choisit. S'inscrire sous « Lxcyd » donnait
+ * l'admin complet.
  */
 export function isAdminSession(session: any): boolean {
   if (session?.user?.role === "admin") return true;
-  return isAdminName(session?.user?.name);
+  return isAdminName(session?.user?.anilistName);
 }

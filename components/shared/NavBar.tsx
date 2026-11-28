@@ -16,7 +16,7 @@ import ChangelogButton from "./ChangelogButton";
 import ReportButton from "./ReportButton";
 import NotificationBell from "./NotificationBell";
 import LanguageToggle from "./LanguageToggle";
-import { isAdminName } from "@/lib/auth/isAdmin";
+import { isAdminSession } from "@/lib/auth/isAdmin";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useNavOnLight } from "@/lib/color/navContrast";
 import { useTranslation } from "react-i18next";
@@ -396,8 +396,7 @@ export function Navbar({
                       </Link>
                       {/* Admin link shows for the NEXT_PUBLIC_ADMIN_USERNAMES
                           list, or for an account whose row carries role=admin. */}
-                      {(session?.user?.role === "admin" ||
-                        isAdminName(session?.user?.name)) && (
+                      {isAdminSession(session) && (
                         <Link href="/admin" className="hover:text-action py-1">
                           {t("nav.admin")}
                         </Link>
