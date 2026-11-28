@@ -51,7 +51,7 @@ const { createClient } = createRequire(join(ROOT, "package.json"))("@libsql/clie
 const db = createClient({ url: env.TURSO_USERS_URL, authToken: env.TURSO_USERS_TOKEN });
 
 const user = (await db.execute({
-  sql: "SELECT id, anilist_id, created_at FROM users WHERE lower(anilist_name) = ? LIMIT 1",
+  sql: "SELECT id, anilist_id, created_at, avatar_url, anilist_avatar_url FROM users WHERE lower(anilist_name) = ? LIMIT 1",
   args: [args.user.toLowerCase()],
 })).rows[0];
 if (!user) {
@@ -74,6 +74,13 @@ const facts = {
   v: 1, flags: {}, counters: {}, hosts: [], noPause: [], opSkipped: [], bothLangs: [], seen: [],
   ...(pick("badges", "aniscroll:badgeFacts") ?? {}),
 };
+/* « Compte AniList lié » et « Photo de profil » se LISENT sur la session dans
+   le navigateur (pages/_app.tsx, BadgesBootstrap) : des états du compte, pas
+   des gestes. Le rattrapage les lit sur la même ligne `users` (28/11/2026,
+   Luc : « il ne l'a pas alors que AniList lié »). Avatar : même règle que
+   lib/auth/avatar.ts (le sien, sinon celui d'AniList). */
+if (user.anilist_id) facts.flags.anilistLinked ??= Date.now();
+if (String(user.avatar_url ?? "").trim() || String(user.anilist_avatar_url ?? "").trim()) facts.flags.avatar ??= Date.now();
 /* Ce que la synchro lit sur AniList : une liste personnalisée existante. */
 if (K.anilist_snapshot?.z) {
   const copie = JSON.parse(gunzipSync(Buffer.from(K.anilist_snapshot.z, "base64")).toString());
