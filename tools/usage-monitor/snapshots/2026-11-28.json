@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-28",
+  "generatedAt": "2026-11-28T15:36:11.495Z",
+  "census": {
+    "dbsize": 4467,
+    "scanned": 4467,
+    "complete": true,
+    "iters": 5,
+    "buckets": {
+      "anime": 3892,
+      "episode": 297,
+      "tr": 255,
+      "ftree": 12,
+      "avail": 5,
+      "anilist": 4,
+      "bingo-season": 1,
+      "frembed": 1
+    },
+    "topTwoSeg": {
+      "anime:v6": 3892,
+      "episode:v12": 297,
+      "tr:fr": 255,
+      "ftree:v5": 12,
+      "anilist:list": 3,
+      "avail:v5": 3,
+      "avail:v6": 2,
+      "anilist:resp": 1,
+      "bingo-season:v1": 1,
+      "frembed:base": 1
+    }
+  },
+  "upstashStats": {
+    "error": "Upstash mgmt 401 on /v2/redis/databases: {\"error\":\"Unauthorized\"}"
+  },
+  "vercel": null
+}
