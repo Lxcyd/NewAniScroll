@@ -519,7 +519,14 @@ async function handle(request, env, ctx) {
     ? "public, s-maxage=60, max-age=0"
     : "public, s-maxage=86400, max-age=3600, immutable";
   const passthroughHeaders = corsHeaders({
-    "Content-Type": contentType || "application/octet-stream",
+    // 28/11/2026 : le type venait de l'URL demandee — une page HTML/SVG servie
+    // sous notre domaine executait son script (cookies same-site).
+    "Content-Type":
+      !contentType || /html|xml|svg|script/i.test(contentType)
+        ? "application/octet-stream"
+        : contentType,
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
     "Cache-Control": cacheControl,
   });
