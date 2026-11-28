@@ -103,12 +103,22 @@ const ids = Object.keys(list).map(Number);
 let enrichis = 0;
 for (let i = 0; i < ids.length; i += 50) {
   const d = await gql(
-    `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id popularity tags{name isAdult}
+    /* Les MÊMES champs que le navigateur (lib/badges/metaBackfill.ts). Sans
+       genres ni durée, le rattrapage laissait « n/a » sur les familles Temps et
+       Genres : Kuraryn, 16 283 épisodes, sans « Premières heures » (28/11/2026). */
+    `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id format status popularity duration
+      seasonYear startDate{year} genres tags{name isAdult} studios(isMain:true){nodes{name}}
       relations{edges{relationType node{id type}}}}}}`,
     { ids: ids.slice(i, i + 50) },
   );
   for (const m of d?.Page?.media ?? []) {
     Object.assign(list[m.id], {
+      genres: m.genres ?? [],
+      year: m.seasonYear ?? m.startDate?.year ?? null,
+      format: m.format ?? null,
+      mediaStatus: m.status ?? null,
+      studio: m.studios?.nodes?.[0]?.name ?? null,
+      duration: m.duration ?? null,
       popularity: m.popularity ?? null,
       tags: (m.tags ?? []).filter((t) => !t.isAdult).map((t) => t.name),
       relIds: (m.relations?.edges ?? [])
