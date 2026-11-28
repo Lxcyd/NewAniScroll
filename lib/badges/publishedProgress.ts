@@ -45,6 +45,15 @@ export type PublishedSets = {
   /** Les favoris AniList, TOUS : la page du profil n'en reçoit que 25 (une
    *  page AniList), « Dix coups de cœur » en listait 25 sur 54. */
   fv?: number[];
+  /* Les champs d'œuvre que la page du profil ne transporte pas (28/11/2026,
+     « Pépite méconnue » obtenue, détail à 0 anime) : la popularité et les
+     sagas (relations), pour les anime TERMINÉS. Les tags, eux, la page les a
+     déjà tous (`allTags`, lib/badges/visitorProgress.ts) : les publier pesait
+     98 Ko sur 109 pour Kuraryn. */
+  /** [id, popularité] des terminés sous le plus haut seuil de popularité. */
+  pp?: [number, number][];
+  /** les sagas, en ids. */
+  fr?: number[][];
 };
 
 export type PublishedProgress = { at: number; p: Record<string, [number, number]>; x?: PublishedSets };
@@ -70,9 +79,11 @@ function parseSets(raw: unknown): PublishedSets | undefined {
       if (/^\d{1,2}-\d{1,2}$/.test(k) && l) od[k] = l;
     }
   }
+  const fr = Array.isArray(o.fr) ? o.fr.map(ids).filter((g): g is number[] => !!g && g.length > 1) : undefined;
   return {
     sd: pairs(o.sd), ol: ids(o.ol), ns: ids(o.ns), fo: pairs(o.fo),
     oa: pairs(o.oa), ep: pairs(o.ep), od, ls: pairs(o.ls), fv: ids(o.fv),
+    pp: pairs(o.pp), fr,
   };
 }
 
@@ -99,6 +110,7 @@ export function parsePublishedProgress(raw: unknown): PublishedProgress | null {
 
 const ON_DATE = BADGES.filter((b) => b.metric.k === "onDate").map((b) => [Number(b.metric.month), Number(b.metric.day)] as const);
 const WORK_IDS = new Set(Object.values(WORKS).flatMap((w) => w.ids));
+const POP_MAX = Math.max(0, ...BADGES.filter((b) => b.metric.k === "popularityUnder").map((b) => Number(b.metric.max)));
 
 /** Ce que l'appareil du propriétaire sait et que le visiteur ne peut pas recalculer. */
 export function setsOf(d: Derived): PublishedSets {
@@ -119,13 +131,30 @@ export function setsOf(d: Derived): PublishedSets {
     od,
     ls: [...d.lastSeenAt].filter(([id]) => shown.has(id)),
     ...(d.favouriteIds ? { fv: [...d.favouriteIds] } : {}),
+    pp: d.completed
+      .filter((e) => e.popularity != null && e.popularity < POP_MAX)
+      .map((e) => [e.mediaId, e.popularity!] as [number, number]),
+    ...(d.franchises ? { fr: d.franchises.map((g) => g.map((e) => e.mediaId)) } : {}),
   };
 }
+
+
 
 /** Chez le visiteur : reporte les ensembles publiés sur ce qu'il a recalculé. */
 export function applySets(d: Derived, x: PublishedSets | undefined): Derived {
   if (!x) return d;
   const od = x.od ?? {};
+  /* Les entrées sont celles que le visiteur vient de construire
+     (visitorProgress) : on les complète sur place, pour que toutes les vues
+     (entries, completed, seen) voient la même œuvre. */
+  if (x.pp) {
+    const pop = new Map(x.pp);
+    for (const e of d.entries) e.popularity = pop.get(e.mediaId) ?? null;
+  }
+  const byMedia = new Map(d.entries.map((e) => [e.mediaId, e]));
+  const franchises = x.fr
+    ? x.fr.map((g) => g.map((id) => byMedia.get(id)).filter((e): e is NonNullable<typeof e> => !!e)).filter((g) => g.length > 1)
+    : d.franchises;
   return {
     ...d,
     sameDayAt: new Map(x.sd ?? []),
@@ -137,6 +166,7 @@ export function applySets(d: Derived, x: PublishedSets | undefined): Derived {
     lastSeenAt: new Map([...d.lastSeenAt, ...(x.ls ?? [])]),
     animeOnDate: (m, day) => od[`${m}-${day}`] ?? [],
     favouriteIds: x.fv ?? d.favouriteIds,
+    franchises,
   };
 }
 

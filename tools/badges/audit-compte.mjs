@@ -298,7 +298,9 @@ if ("ecrire" in args) {
   const x = setsOf(d);
   const avant = parsePublishedProgress(K.badges?.["aniscroll:badgeProgress"] ?? null);
   const memes = avant && JSON.stringify(avant.p) === JSON.stringify(parsePublishedProgress(JSON.stringify({ at: 1, p }))?.p)
-    && JSON.stringify(avant.x) === JSON.stringify(parsePublishedProgress(JSON.stringify({ at: 1, p, x }))?.x);
+    /* L'ancienne publication BRUTE : un champ abandonné (les tags, 98 Ko) doit
+       disparaître de la base, pas seulement être ignoré à la lecture. */
+    && JSON.stringify(JSON.parse(K.badges["aniscroll:badgeProgress"]).x) === JSON.stringify(x);
   if (!ajout.length && memes) {
     console.log("\n--ecrire : rien à accorder, barres à jour.");
     process.exit(0);
