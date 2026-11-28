@@ -964,6 +964,24 @@ ok("25 → 26 octobre 2026 = 1 jour (heure d'hiver)", lt.dayDiff("2026-10-25", "
   ok("publication : « D'un coup » relu chez le visiteur", visiteur.sameDayAt.has(5) && proprio.sameDayAt.has(5));
 }
 
+/* « Collection complète » / « Collectionneur » : les cases remplies du détail
+   sont les badges que la barre compte — secrets hors total, la cible exclue. */
+{
+  const { detailOf } = await load("lib/badges/detail.ts");
+  const secret = Object.values(BY_ID).find((b) => b.secret).id;
+  const got = { "ep-1": 1, "fin-1": 2, complete: 3, [secret]: 4 };
+  const d = derive(snap({}));
+  for (const id of ["complete", "badges-50"]) {
+    const det = detailOf(BY_ID[id], d, got);
+    const p = measure(BY_ID[id], d, { v: 1, got });
+    const pleines = det?.cells.filter((c) => c.done).length;
+    ok(`détail de ${id} : ${pleines} cases = barre ${p?.[0]}, total ${det?.cells.length}/${p?.[1]}`,
+      /* `got` contient « complete » : sa propre case n'est pas dans son détail. */
+      pleines === p?.[0] - (id === "complete" ? 1 : 0) &&
+      (id !== "complete" || det.cells.length === p[1]) && !det.cells.some((c) => c.key === secret));
+  }
+}
+
 /* ── Verdict ──────────────────────────────────────────────────────────────── */
 
 if (failures.length) {

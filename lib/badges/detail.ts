@@ -77,8 +77,9 @@ export function detailKind(def: BadgeDef, d: Derived, got?: Record<string, numbe
   if (k === "counter") return def.metric.name === "onAirDay" ? "list" : null;
   if ((k === "allGenres" || k === "allTags") && !d.vocab) return null;
   if (k === "franchise") return d.franchises ? "list" : null;
-  if (k === "secretCount" || k === "rarityCount") return got ? "grid" : null;
+  if (k === "secretCount" || k === "rarityCount" || k === "allBadges") return got ? "grid" : null;
   if (k === "count") {
+    if (def.metric.of === "badges") return got ? "grid" : null;
     if (def.metric.of === "bingoPoints") return "grid";
     if (def.metric.of === "favourites" && !d.favouriteIds) return null;
     return COUNT_OF.has(String(def.metric.of)) ? "list" : null;
@@ -127,6 +128,20 @@ function cellsOf(
   });
 }
 
+/** Les badges hors secrets, obtenus d'abord (du premier au dernier), puis les
+ *  manquants dans l'ordre du catalogue. `skip` : le badge qui s'exclut. */
+function badgeGrid(d: Derived, got: Record<string, number>, skip: string | null): Detail {
+  const all = Object.values(d.defs).filter((b) => !b.secret && b.id !== skip);
+  const have = all.filter((b) => got[b.id] != null).sort((a, b) => got[a.id] - got[b.id]);
+  const miss = all.filter((b) => got[b.id] == null);
+  return {
+    kind: "grid",
+    browsable: false,
+    labels: "badge",
+    cells: [...have, ...miss].map((b) => ({ key: b.id, label: b.id, items: [], done: got[b.id] != null })),
+  };
+}
+
 export function detailOf(def: BadgeDef, d: Derived, got?: Record<string, number>): Detail | null {
   const m = def.metric;
   const done = d.completed;
@@ -149,6 +164,13 @@ export function detailOf(def: BadgeDef, d: Derived, got?: Record<string, number>
         cells: ids.map((id) => ({ key: id, label: id, items: [], done: true })),
       };
     }
+    /* « Collection complète », « Collectionneur » (28/11/2026, Luc : « ajoute
+       détail pour voir les badges ») : chaque badge du total, obtenu ou non.
+       Mêmes badges que `countGot(…, false)` — les secrets restent hors total,
+       et « Collection complète » s'exclut de sa propre cible. */
+    case "allBadges":
+      if (!got) return null;
+      return badgeGrid(d, got, def.id);
     /* ── Ensembles à couvrir ──────────────────────────────────────────────── */
     case "years": {
       // Mêmes bornes que `measure` : de `from` à l'année EN COURS incluse.
@@ -351,6 +373,7 @@ export function detailOf(def: BadgeDef, d: Derived, got?: Record<string, number>
             .sort((a, b) => b.key.localeCompare(a.key));
           return { kind: "grid", browsable: false, labels: "season", cells };
         }
+        case "badges": return got ? badgeGrid(d, got, null) : null;
         case "completed": return { kind: "list", items: done.filter(isCompletedNow).sort(byTitle) };
         case "rated":
           return { kind: "list", items: d.seen.filter((e) => (e.score ?? 0) > 0).sort(byTitle) };
