@@ -1,7 +1,7 @@
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
-import openImageInNewTab from "../openImageInNewTab";
+import openImageInNewTab, { safeHref } from "../openImageInNewTab";
 
 /**
  * Admin dashboard. Real Turso stats, broadcast control, recent bug reports,
@@ -801,7 +801,7 @@ function ReportsCard({ report, onResolve }) {
                     </span>
                   )}
                   <Link
-                    href={i.url || "#"}
+                    href={safeHref(i.url)}
                     className="block text-white font-semibold hover:text-action break-words"
                   >
                     {i.title || "(untitled)"}

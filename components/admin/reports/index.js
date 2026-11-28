@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { notify } from "@/lib/notifications/noticeStore";
-import openImageInNewTab from "../openImageInNewTab";
+import openImageInNewTab, { safeHref } from "../openImageInNewTab";
 
 /**
  * Dedicated Reports admin page. Same data as the dashboard's report card,
@@ -221,7 +221,7 @@ function ReportRow({ report, onResolve, onTogglePending }) {
             <SeverityBadge severity={report.severity} />
             {isPending && <PendingBadge ts={Number(report.pending_at)} />}
             <Link
-              href={report.url || "#"}
+              href={safeHref(report.url)}
               className="text-white font-outfit font-semibold hover:text-action break-words"
             >
               {report.title || "(untitled)"}
@@ -244,7 +244,7 @@ function ReportRow({ report, onResolve, onTogglePending }) {
             )}
             {report.url && (
               <Link
-                href={report.url}
+                href={safeHref(report.url)}
                 className="text-action hover:underline truncate max-w-[200px]"
               >
                 {report.url.replace(/^https?:\/\//, "")}
