@@ -51,7 +51,7 @@ const { createClient } = createRequire(join(ROOT, "package.json"))("@libsql/clie
 const db = createClient({ url: env.TURSO_USERS_URL, authToken: env.TURSO_USERS_TOKEN });
 
 const user = (await db.execute({
-  sql: "SELECT id FROM users WHERE lower(anilist_name) = ? LIMIT 1",
+  sql: "SELECT id, anilist_id, created_at FROM users WHERE lower(anilist_name) = ? LIMIT 1",
   args: [args.user.toLowerCase()],
 })).rows[0];
 if (!user) {
@@ -78,6 +78,32 @@ const facts = {
 if (K.anilist_snapshot?.z) {
   const copie = JSON.parse(gunzipSync(Buffer.from(K.anilist_snapshot.z, "base64")).toString());
   if (copie.lists?.some((l) => l.isCustomList && l.entries?.length)) facts.flags.customListAniList ??= Date.now();
+  /* LA LISTE QUE LE PROFIL AFFICHE (28/11/2026) : un compte lié qui n'a jamais
+     synchronisé sa liste locale (AsTesteurFaux2611 : 0 titre ici, 23 sur
+     AniList) avait tout « non mesurable » alors que le visiteur voit ses
+     titres. Un titre absent de la liste locale est repris de la copie
+     AniList ; un titre présent n'est jamais touché (le navigateur fait foi). */
+  const fuzzy = (f) => (f?.year ? { year: f.year, month: f.month ?? null, day: f.day ?? null } : null);
+  for (const l of copie.lists ?? []) {
+    for (const e of l.entries ?? []) {
+      const id = Number(e.mediaId ?? e.media?.id);
+      if (!id || list[id]) continue;
+      list[id] = {
+        mediaId: id,
+        status: e.status ?? l.status ?? "PLANNING",
+        progress: Number(e.progress) || 0,
+        score: typeof e.score === "number" && e.score > 0 ? e.score : null,
+        repeat: Number(e.repeat) || 0,
+        total: e.media?.episodes ?? null,
+        title: e.media?.title ?? null,
+        coverImage: e.media?.coverImage?.large ?? null,
+        startedAt: fuzzy(e.startedAt),
+        completedAt: fuzzy(e.completedAt),
+        notes: null,
+        updatedAt: e.updatedAt ? Number(e.updatedAt) * 1000 : 0,
+      };
+    }
+  }
 }
 const fr = JSON.parse(readFileSync(join(ROOT, "locales", "fr.json"), "utf8")).badges;
 
@@ -141,7 +167,26 @@ const vocab = voc
 const lecteurs = JSON.parse(readFileSync(join(ROOT, "lib", "lecteurs.json"), "utf8"));
 const parLecteur = lecteurs.lecteurs ?? lecteurs;
 const displayedHosts = Object.entries(parLecteur).filter(([, v]) => v?.site === true).map(([k]) => k);
-const favourites = Array.isArray(K.favourites) ? K.favourites : null;
+/* LES FAVORIS VIVENT SUR ANILIST (28/11/2026, Luc : « il a des favoris… ») :
+   la copie du compte ne les garde pas, et « Premier coup de cœur » restait non
+   mesurable pour Kuraryn. Même lecture que la page du profil, par l'id
+   numérique du compte (aucun nom envoyé). `null` si AniList ne répond pas :
+   jamais une liste vide inventée. */
+let favourites = Array.isArray(K.favourites) ? K.favourites : null;
+if (!favourites && user.anilist_id) {
+  const fav = [];
+  for (let page = 1; page <= 40; page++) {
+    const r = await gql(
+      "query($id:Int,$p:Int){User(id:$id){favourites{anime(page:$p,perPage:25){pageInfo{hasNextPage} nodes{id}}}}}",
+      { id: Number(user.anilist_id), p: page },
+    );
+    const a = r?.User?.favourites?.anime;
+    if (!a) { fav.length = 0; break; }
+    fav.push(...a.nodes.map((n) => n.id));
+    if (!a.pageInfo?.hasNextPage) { favourites = fav; break; }
+    await new Promise((ok) => setTimeout(ok, 2200));
+  }
+}
 
 /* Les dates de diffusion, comme les lit lib/badges/airingBackfill.ts. */
 const airing = {};
@@ -168,7 +213,7 @@ for (let p = 1; suite.length && p <= 60; p++) {
 }
 
 const d = derive({
-  progress, list, facts, favourites, vocab, accountCreatedAt: null, displayedHosts,
+  progress, list, facts, favourites, vocab, accountCreatedAt: Number(user.created_at) || null, displayedHosts,
   feedEvents: K.anilist_feed?.e ?? [], feedCompletions: K.anilist_feed?.c ?? {}, airing, airingComplete: true, now: Date.now(),
 });
 
