@@ -58,6 +58,28 @@ const SPAM_THRESHOLD = 3;  // > this many reports in window → block
  *   GET    → admin-only; lists unresolved reports for the dashboard.
  *   DELETE → admin-only; marks a report resolved.
  */
+/* 28/11/2026 : `url` était rendue telle quelle en <Link href> dans le panneau
+   admin — un rapport anonyme en `javascript:` s'exécutait dans la session
+   admin. Seuls les liens du site (absolus ou relatifs) sont gardés. */
+function safeReportUrl(u) {
+  if (typeof u !== "string") return null;
+  const s = u.trim().slice(0, 2000);
+  // chemin du site : « / » suivi de tout sauf « / » ou « \ » (//evil, /\evil)
+  if (/^\/(?![/\\])/.test(s)) return s;
+  try {
+    const url = new URL(s);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function clip(v, max) {
+  if (v == null) return null;
+  return String(v).slice(0, max);
+}
+
 export default async function handler(req, res) {
   const db = getAdminTursoClient();
   if (!db) {
@@ -96,7 +118,9 @@ export default async function handler(req, res) {
     if (Array.isArray(data.images)) {
       images = data.images.slice(0, MAX_IMAGES).filter((d) => {
         if (typeof d !== "string") return false;
-        if (!d.startsWith("data:image/")) return false;
+        /* 28/11/2026 : un SVG passait (« data:image/ » seul) et s'ouvrait en
+           blob: sur l'origine du site, dans la session admin. */
+        if (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(d)) return false;
         // Rough size check: base64 length × 0.75 ≈ decoded bytes.
         const decoded = (d.length - d.indexOf(",") - 1) * 0.75;
         return decoded <= MAX_IMAGE_BYTES;
@@ -108,10 +132,10 @@ export default async function handler(req, res) {
               (title, url, description, severity, reporter, reporter_ip, images)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        data.title || null,
-        data.url || null,
-        data.desc || null,
-        data.severity || null,
+        clip(data.title, 200),
+        safeReportUrl(data.url),
+        clip(data.desc, 5000),
+        clip(data.severity, 20),
         reporter,
         ip,
         images.length ? JSON.stringify(images) : null,
