@@ -35,6 +35,7 @@ const { measure } = await imp("measure.mjs");
 const { detailKind, detailOf } = await imp("detail.mjs");
 const { BADGES } = await imp("catalog.mjs");
 const { NO_DATE } = await imp("store.mjs");
+const { setsOf, parsePublishedProgress } = await imp("publishedProgress.mjs");
 
 /* `.env` en local ; dans une Action, les secrets arrivent par l'environnement. */
 const env = existsSync(join(ROOT, ".env"))
@@ -231,17 +232,37 @@ if ("ecrire" in args) {
     const p = measure(b, d, state);
     return state.got[b.id] == null && !!p && p[1] > 0 && p[0] >= p[1];
   }).map((b) => b.id);
-  if (!ajout.length) {
-    console.log("\n--ecrire : rien à accorder.");
-    process.exit(0);
-  }
   const next = { ...state, got: { ...state.got } };
   for (const id of ajout) {
     next.got[id] = NO_DATE;
     if (next.revoked) delete next.revoked[id];
   }
   if (next.revoked && !Object.keys(next.revoked).length) delete next.revoked;
-  const payload = { ...(K.badges ?? {}), "aniscroll:badges": JSON.stringify(next) };
+
+  /* LES BARRES ET LE DÉTAIL, PUBLIÉS COMME LE NAVIGATEUR LES PUBLIE (28/11/2026,
+     Luc : « pas à jour lui, je t'ai dit de vérifier tous »). Le visiteur
+     recalcule sur la liste seule : sans le fil AniList, « Un mois d'affilée »
+     lisait 0/30 pour une série de 27 jours. Ce qu'on publie ici est la mesure
+     complète ci-dessus (fil, diffusions), au format de
+     lib/badges/publishedProgress.ts — que le visiteur fait passer devant. */
+  const p = {};
+  for (const b of BADGES) {
+    const v = measure(b, d, next);
+    if (v && Number.isFinite(v[0]) && Number.isFinite(v[1])) p[b.id] = [Math.round(v[0] * 100) / 100, Math.round(v[1] * 100) / 100];
+  }
+  const x = setsOf(d);
+  const avant = parsePublishedProgress(K.badges?.["aniscroll:badgeProgress"] ?? null);
+  const memes = avant && JSON.stringify(avant.p) === JSON.stringify(parsePublishedProgress(JSON.stringify({ at: 1, p }))?.p)
+    && JSON.stringify(avant.x) === JSON.stringify(parsePublishedProgress(JSON.stringify({ at: 1, p, x }))?.x);
+  if (!ajout.length && memes) {
+    console.log("\n--ecrire : rien à accorder, barres à jour.");
+    process.exit(0);
+  }
+  const payload = {
+    ...(K.badges ?? {}),
+    "aniscroll:badges": JSON.stringify(next),
+    "aniscroll:badgeProgress": JSON.stringify({ at: Date.now(), p, x }),
+  };
   await db.execute({
     sql: `INSERT INTO user_data (user_id, kind, payload, rev, updated_at)
           VALUES (?, 'badges', ?, 1, ?)
@@ -249,6 +270,6 @@ if ("ecrire" in args) {
             SET payload = excluded.payload, rev = user_data.rev + 1, updated_at = excluded.updated_at`,
     args: [user.id, JSON.stringify(payload), Date.now()],
   });
-  console.log(`\n--ecrire : ${ajout.length} badge(s) accordé(s) sans date : ${ajout.join(", ")}`);
+  console.log(`\n--ecrire : ${ajout.length} badge(s) accordé(s) sans date${ajout.length ? " : " + ajout.join(", ") : ""} ; barres publiées (${Object.keys(p).length})`);
 }
 process.exit(0);

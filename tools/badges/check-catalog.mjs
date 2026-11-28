@@ -949,6 +949,21 @@ ok("25 → 26 octobre 2026 = 1 jour (heure d'hiver)", lt.dayDiff("2026-10-25", "
   ok(`compte lourd calculé en moins de 1,5 s (${Math.round(ms)} ms)`, ms < 1500);
 }
 
+/* ── Ce que le propriétaire publie, le visiteur le relit à l'identique ──────
+   (28/11/2026) « D'un coup » à 0 anime chez le visiteur : ces ensembles ne
+   vivent que sur l'appareil du propriétaire. Aller-retour par JSON. Compilé ici
+   aussi pour tools/badges/audit-compte.mjs, qui les publie pour les inactifs. */
+{
+  const { setsOf, applySets, parsePublishedProgress } = await load("lib/badges/publishedProgress.ts");
+  const list = { 5: { mediaId: 5, status: "COMPLETED", progress: 12, total: 12, title: { english: "X" },
+    startedAt: { year: 2026, month: 3, day: 4 }, completedAt: { year: 2026, month: 3, day: 4 } } };
+  const proprio = derive(snap({ list }));
+  const brut = JSON.stringify({ at: 1, p: {}, x: setsOf(proprio) });
+  const lu = parsePublishedProgress(brut);
+  const visiteur = applySets(derive(snap({ list: { 5: { ...list[5], startedAt: null } } })), lu?.x);
+  ok("publication : « D'un coup » relu chez le visiteur", visiteur.sameDayAt.has(5) && proprio.sameDayAt.has(5));
+}
+
 /* ── Verdict ──────────────────────────────────────────────────────────────── */
 
 if (failures.length) {
