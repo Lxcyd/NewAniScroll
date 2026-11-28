@@ -42,6 +42,9 @@ export type PublishedSets = {
   od?: Record<string, number[]>;
   /** lastSeenAt des anime ci-dessus, pour l'année affichée : [id, ms] */
   ls?: [number, number][];
+  /** Les favoris AniList, TOUS : la page du profil n'en reçoit que 25 (une
+   *  page AniList), « Dix coups de cœur » en listait 25 sur 54. */
+  fv?: number[];
 };
 
 export type PublishedProgress = { at: number; p: Record<string, [number, number]>; x?: PublishedSets };
@@ -69,7 +72,7 @@ function parseSets(raw: unknown): PublishedSets | undefined {
   }
   return {
     sd: pairs(o.sd), ol: ids(o.ol), ns: ids(o.ns), fo: pairs(o.fo),
-    oa: pairs(o.oa), ep: pairs(o.ep), od, ls: pairs(o.ls),
+    oa: pairs(o.oa), ep: pairs(o.ep), od, ls: pairs(o.ls), fv: ids(o.fv),
   };
 }
 
@@ -115,6 +118,7 @@ export function setsOf(d: Derived): PublishedSets {
     ep,
     od,
     ls: [...d.lastSeenAt].filter(([id]) => shown.has(id)),
+    ...(d.favouriteIds ? { fv: [...d.favouriteIds] } : {}),
   };
 }
 
@@ -132,6 +136,7 @@ export function applySets(d: Derived, x: PublishedSets | undefined): Derived {
     episodesByAnime: new Map([...d.episodesByAnime, ...(x.ep ?? [])]),
     lastSeenAt: new Map([...d.lastSeenAt, ...(x.ls ?? [])]),
     animeOnDate: (m, day) => od[`${m}-${day}`] ?? [],
+    favouriteIds: x.fv ?? d.favouriteIds,
   };
 }
 
