@@ -49,7 +49,12 @@ export default function ChangelogButton() {
     // which also defeated the route's edge cache: every open was an invocation.
     const build =
       (typeof window !== "undefined" && (window as any).__NEXT_DATA__?.buildId) || "";
-    fetch(`/api/v2/changelog?lang=${lang}&b=${encodeURIComponent(build)}`)
+    // En dev l'id de build ne change jamais : sans `reload`, le navigateur
+    // ressert pendant une heure le texte d'avant la modification.
+    fetch(
+      `/api/v2/changelog?lang=${lang}&b=${encodeURIComponent(build)}`,
+      process.env.NODE_ENV === "production" ? undefined : { cache: "reload" },
+    )
       .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
       .then((text) => {
         if (!cancelled) setContent(text);

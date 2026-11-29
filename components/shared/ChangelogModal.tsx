@@ -221,8 +221,14 @@ function Markdown({ source }: { source: string }) {
     if (/^[-*]\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^[-*]\s+/, ""));
+        let item = lines[i].trim().replace(/^[-*]\s+/, "");
         i++;
+        // A hard-wrapped bullet continues on indented lines: same item.
+        while (i < lines.length && /^\s+\S/.test(lines[i]) && !/^\s*([-*]|\d+\.)\s/.test(lines[i])) {
+          item += " " + lines[i].trim();
+          i++;
+        }
+        items.push(item);
       }
       nodes.push(
         <ul key={`ul-${i}`} className="my-2 list-disc pl-5 space-y-1">
