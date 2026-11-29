@@ -17,7 +17,7 @@ export function lazyWithPreload<P extends object>(
   /** Rendu tant que le chunk n'est pas arrivé (un squelette), au lieu de rien.
    *  Il reçoit les mêmes props que le composant : un squelette peut ainsi
    *  dessiner ce que le composant dessinera (le bouton du propriétaire…). */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- un squelette ne lit que les props qui le concernent
+  // `any` : un squelette ne lit que les props qui le concernent.
   Fallback?: ComponentType<any>,
 ) {
   let loaded: ComponentType<P> | null = null;
