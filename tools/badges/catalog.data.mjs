@@ -561,7 +561,7 @@ export const CATALOG = {
     ["hashira", "e", "katana", "", works("demonSlayer"),
       "Pourfendeur", "Termine Demon Slayer, films compris.",
       "Slayer", "Finish Demon Slayer, films included."],
-    ["walls", "l", "wall", "", works("aot"),
+    ["walls", "l", "brickWall", "", works("aot"),
       "Au-delà des murs", "Termine L'Attaque des Titans.",
       "Beyond the walls", "Finish Attack on Titan."],
     ["hunter-licence", "l", "crown", "", works("hxh"),
