@@ -51,7 +51,7 @@ const MI = {
   space: "rocket_launch", bounty: "paid", tape: "album", chain: "link", diary: "menu_book",
   teapot: "emoji_food_beverage", cat: "pets", sunflower: "local_florist", clockRed: "alarm",
   dropSweep: "delete_sweep", swap: "swap_vert", longSeries: "format_list_numbered",
-  alphabet: "sort_by_alpha",
+  alphabet: "sort_by_alpha", rasengan: "cyclone",
 };
 
 /* Tracés fournis par Luc (déjà au style Rounded, viewBox 24) : billet à étoile
@@ -67,7 +67,7 @@ const OTHER = {
   phantom: ["tb", "TbGhost"],
 };
 
-/* Dessinés au TRAIT (29/11/2026) : Material n'a ni chapeau de paille ni shuriken, et les
+/* Dessinés au TRAIT (29/11/2026) : Material n'a ni chapeau de paille, ni shuriken, ni boule de cristal, et les
    jeux pleins (Game Icons) jurent à côté. Trait de 2 sur 24, bouts et angles
    ronds : l'épaisseur et l'arrondi des glyphes Rounded en graisse 400. */
 const STROKE = {
@@ -75,6 +75,10 @@ const STROKE = {
     "M5.2 12.6C2.6 13.1 1 13.9 1 14.9c0 2 4.9 3.6 11 3.6s11-1.6 11-3.6c0-1-1.6-1.8-4.2-2.3",
     "M5.5 14.4V11c0-3 2.9-5 6.5-5s6.5 2 6.5 5v3.4",
     "M5.5 11.6q6.5 2.2 13 0M5.5 14.2q6.5 2.2 13 0",
+  ],
+  dragonBall: [
+    "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+    "M12.00 7.80L13.18 10.78L16.37 10.98L13.90 13.02L14.70 16.12L12.00 14.40L9.30 16.12L10.10 13.02L7.63 10.98L10.82 10.78z",
   ],
   shuriken: [
     "M9.2 9.2Q11 4 15.5 2.5Q13.6 6.5 14.8 9.2Q20 11 21.5 15.5Q17.5 13.6 14.8 14.8Q13 20 8.5 21.5Q10.4 17.5 9.2 14.8Q4 13 2.5 8.5Q6.5 10.4 9.2 9.2z",
