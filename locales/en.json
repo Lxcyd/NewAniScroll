@@ -3109,5 +3109,12 @@
       "watch": "Watch",
       "reroll": "Reroll"
     }
+  },
+  "notFound": {
+    "pageTitle": "Page not found",
+    "title": "Oops! Page not found",
+    "body": "The page you're looking for doesn't seem to exist.",
+    "back": "Go back",
+    "home": "Home Page"
   }
 }

@@ -3109,5 +3109,12 @@
       "watch": "Regarder",
       "reroll": "Relancer"
     }
+  },
+  "notFound": {
+    "pageTitle": "Page introuvable",
+    "title": "Oups ! Page introuvable",
+    "body": "La page que vous cherchez n'existe pas ou a été déplacée.",
+    "back": "Retour",
+    "home": "Accueil"
   }
 }
