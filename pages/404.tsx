@@ -25,11 +25,12 @@ export default function Custom404() {
       <Navbar withNav shrink />
       <div className="min-h-screen w-screen flex flex-col items-center justify-center ">
         <Image
-          width={500}
-          height={500}
-          src="/svg/404.svg"
+          width={900}
+          height={352}
+          src="/svg/aniscroll-404.webp"
+          unoptimized
           alt="404"
-          className="w-[26vw] md:w-[15vw]"
+          className="w-[70vw] max-w-[440px] h-auto mb-4"
         />
         <h1 className="text-2xl sm:text-4xl xl:text-6xl font-bold my-4">
           Oops! Page not found
