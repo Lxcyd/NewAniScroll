@@ -51,7 +51,7 @@ const MI = {
   space: "rocket_launch", bounty: "paid", tape: "album", chain: "link", diary: "menu_book",
   teapot: "emoji_food_beverage", cat: "pets", sunflower: "local_florist", clockRed: "alarm",
   dropSweep: "delete_sweep", swap: "swap_vert", longSeries: "format_list_numbered",
-  alphabet: "sort_by_alpha",
+  alphabet: "sort_by_alpha", parentChild: "escalator_warning",
 };
 
 /* Tracés fournis par Luc (déjà au style Rounded, viewBox 24) : billet à étoile
@@ -78,12 +78,6 @@ const STROKE = {
     "M5.2 12.6C2.6 13.1 1 13.9 1 14.9c0 2 4.9 3.6 11 3.6s11-1.6 11-3.6c0-1-1.6-1.8-4.2-2.3",
     "M5.5 14.4V11c0-3 2.9-5 6.5-5s6.5 2 6.5 5v3.4",
     "M5.5 11.6q6.5 2.2 13 0M5.5 14.2q6.5 2.2 13 0",
-  ],
-  /* Bandeau de Konoha (Boruto, 30/11/2026) : plaque, rubans, feuille en spirale. */
-  headband: [
-    "M7.5 5h9a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-9a2.5 2.5 0 0 1-2.5-2.5v-9a2.5 2.5 0 0 1 2.5-2.5Z",
-    "M5 9.5H2.2l1.3 2.5-1.3 2.5H5M19 9.5h2.8L20.5 12l1.3 2.5H19",
-    "M11.56 11.41L11.71 11.4L11.87 11.42L12.03 11.46L12.19 11.53L12.34 11.62L12.48 11.74L12.6 11.88L12.7 12.05L12.78 12.24L12.84 12.44L12.86 12.65L12.85 12.87L12.81 13.09L12.73 13.31L12.62 13.52L12.47 13.72L12.29 13.9L12.08 14.05L11.85 14.17L11.6 14.26L11.32 14.32L11.04 14.33L10.76 14.3L10.47 14.23L10.19 14.11L9.93 13.95L9.69 13.75L9.47 13.51L9.29 13.24L9.15 12.94L9.05 12.62L9 12.27L9 11.92L9.06 11.57L9.16 11.22L9.32 10.89L9.52 10.57L9.78 10.29L10.08 10.04L10.41 9.83L10.78 9.68L11.18 9.57L11.59 9.52L12.01 9.54L12.43 9.61L12.84 9.75L13.23 9.95L13.59 10.21L16.19 9.01L14.39 12.14",
   ],
   shuriken: [
     "M9.2 9.2Q11 4 15.5 2.5Q13.6 6.5 14.8 9.2Q20 11 21.5 15.5Q17.5 13.6 14.8 14.8Q13 20 8.5 21.5Q10.4 17.5 9.2 14.8Q4 13 2.5 8.5Q6.5 10.4 9.2 9.2z",
