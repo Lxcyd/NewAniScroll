@@ -1,43 +1,38 @@
-# Usage Monitor — 2026-08-16
+# Usage Monitor — 2026-11-28
 
-_Generated 2026-08-16T07:00:51.232Z_
-
-## ⚠️ Flags
-- Only **1 Upstash DB** on the account → dev & prod likely share it (see DEVLOG 2026-07-30).
+_Generated 2026-11-28T15:36:11.495Z_
 
 ## Upstash — daily commands
-> DBs on account: **1** — dev (Preview) & prod SHARE this DB; the number below mixes both.
-
-- DB: `aniscroll-cache`
-- Today: **1,465** (-921 -39%) vs yesterday
-- 7-day avg/day: **4,071**
-- Projected month: **122,130** / 500,000 cap — **24%**
+> _skipped: Upstash mgmt 401 on /v2/redis/databases: {"error":"Unauthorized"}_
 
 ## Redis keyspace census (where the load comes from)
-- DBSIZE: **12,153** | scanned: 12,088 keys
+- DBSIZE: **4,467** | scanned: 4,467 keys
 
 | prefix | keys | % | Δ vs prev |
 |---|---:|---:|---:|
-| `anime:` | 9,747 | 80.6% | (+70 +1%) |
-| `episode:` | 1,943 | 16.1% | (+2 +0%) |
-| `tr:` | 383 | 3.2% | (+2 +1%) |
-| `anilist:` | 12 | 0.1% | (+8 +200%) |
-| `avail:` | 1 | 0.0% | (-2 -67%) |
-| `jikan:` | 1 | 0.0% | (-1 -50%) |
-| `new_schedule:` | 1 | 0.0% | (=) |
+| `anime:` | 3,892 | 87.1% | (+11 +0%) |
+| `episode:` | 297 | 6.6% | (+2 +1%) |
+| `tr:` | 255 | 5.7% | (-7 -3%) |
+| `ftree:` | 12 | 0.3% | (-23 -66%) |
+| `avail:` | 5 | 0.1% | (-6 -55%) |
+| `anilist:` | 4 | 0.1% | (=) |
+| `bingo-season:` | 1 | 0.0% | (=) |
+| `frembed:` | 1 | 0.0% | (=) |
 
 <details><summary>Top 2-segment namespaces</summary>
 
 | namespace | keys |
 |---|---:|
-| `anime:v5` | 9,747 |
-| `episode:v3` | 1,653 |
-| `tr:fr` | 383 |
-| `episode:v5` | 202 |
-| `episode:v6` | 88 |
-| `anilist:resp` | 12 |
-| `avail:v1` | 1 |
-| `jikan:eps` | 1 |
+| `anime:v6` | 3,892 |
+| `episode:v12` | 297 |
+| `tr:fr` | 255 |
+| `ftree:v5` | 12 |
+| `anilist:list` | 3 |
+| `avail:v5` | 3 |
+| `avail:v6` | 2 |
+| `anilist:resp` | 1 |
+| `bingo-season:v1` | 1 |
+| `frembed:base` | 1 |
 
 </details>
 
