@@ -1,40 +1,59 @@
-# Usage Monitor — 2026-11-28
+# Usage Monitor — 2026-11-29
 
-_Generated 2026-11-28T15:36:11.495Z_
+_Generated 2026-11-29T15:37:39.591Z_
 
 ## Upstash — daily commands
 > _skipped: Upstash mgmt 401 on /v2/redis/databases: {"error":"Unauthorized"}_
 
 ## Redis keyspace census (where the load comes from)
-- DBSIZE: **4,467** | scanned: 4,467 keys
+- DBSIZE: **4,883** | scanned: 4,805 keys
 
 | prefix | keys | % | Δ vs prev |
 |---|---:|---:|---:|
-| `anime:` | 3,892 | 87.1% | (+11 +0%) |
-| `episode:` | 297 | 6.6% | (+2 +1%) |
-| `tr:` | 255 | 5.7% | (-7 -3%) |
-| `ftree:` | 12 | 0.3% | (-23 -66%) |
-| `avail:` | 5 | 0.1% | (-6 -55%) |
-| `anilist:` | 4 | 0.1% | (=) |
+| `anime:` | 4,102 | 85.4% | (+210 +5%) |
+| `episode:` | 346 | 7.2% | (+49 +16%) |
+| `tr:` | 256 | 5.3% | (+1 +0%) |
+| `ftree:` | 54 | 1.1% | (+42 +350%) |
+| `anilist:` | 19 | 0.4% | (+15 +375%) |
+| `avail:` | 15 | 0.3% | (+10 +200%) |
+| `w2g:` | 6 | 0.1% | — |
+| `asSlug:` | 3 | 0.1% | — |
 | `bingo-season:` | 1 | 0.0% | (=) |
 | `frembed:` | 1 | 0.0% | (=) |
+| `index_server_v3:` | 1 | 0.0% | — |
+| `recent-episode-v3:` | 1 | 0.0% | — |
 
 <details><summary>Top 2-segment namespaces</summary>
 
 | namespace | keys |
 |---|---:|
-| `anime:v6` | 3,892 |
-| `episode:v12` | 297 |
-| `tr:fr` | 255 |
-| `ftree:v5` | 12 |
-| `anilist:list` | 3 |
-| `avail:v5` | 3 |
-| `avail:v6` | 2 |
-| `anilist:resp` | 1 |
+| `anime:v6` | 4,102 |
+| `episode:v12` | 346 |
+| `tr:fr` | 256 |
+| `ftree:v5` | 54 |
+| `anilist:resp` | 14 |
+| `avail:v6` | 11 |
+| `w2g:room` | 5 |
+| `anilist:list` | 4 |
+| `avail:v5` | 4 |
+| `asSlug:v1` | 3 |
+| `anilist:health` | 1 |
 | `bingo-season:v1` | 1 |
 | `frembed:base` | 1 |
+| `recent-episode-v3:1` | 1 |
+| `w2g:chat` | 1 |
 
 </details>
+
+## Turso — rows read
+- Period 2026-11-01 → 2026-12-01 (plan `starter`): **129,651,475** / 500,000,000 read — **26%**, projected **27%** at period end
+
+| database | rows read on 2026-11-28 | rows written |
+|---|---:|---:|
+| `aniscroll-cache` | 1,214,096 | 64,480 |
+| `aniscroll-fanarts` | 2,381,304 | 13,487 |
+| `aniscroll-admin` | 759 | 88 |
+| `aniscroll-users` | 6,770 | 316 |
 
 ## Vercel — recent deployments
 > _no VERCEL_TOKEN — deployment correlation unavailable_
