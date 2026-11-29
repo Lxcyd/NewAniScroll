@@ -25,6 +25,7 @@ import type { Row } from "@libsql/client";
 import { usersDb as db } from "../db/turso-users";
 import { pickAvatar } from "./avatar";
 import { profileHref } from "../profile/href";
+import { visibilityOf } from "../profile/visibility";
 import { checkThrottle } from "./throttle";
 
 export type FriendState = "out" | "in" | "friend";
@@ -102,10 +103,23 @@ export async function listBlocked(userId: string): Promise<FriendCard[]> {
   return r.rows.map(cardOf).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Amitié acceptée entre deux comptes (un blocage retire la ligne). */
+export async function areFriends(userId: string, otherId: string): Promise<boolean> {
+  const client = await db();
+  if (!client) return false;
+  const r = await client.execute({
+    sql: `SELECT 1 FROM friends f JOIN users u ON u.id = f.user_id
+          WHERE f.user_id = ? AND f.friend_id = ? AND f.state = 'friend' AND u.status = 'active'`,
+    args: [userId, otherId],
+  });
+  return r.rows.length > 0;
+}
+
 /**
  * Les amis d'un profil, pour qui le visite (acceptés seulement). Un profil
  * PRIVÉ (réglage du profil Prisma, comme pages/en/profile/[user].tsx) ne
  * montre ses amis qu'à son propriétaire : l'API les donnait à tout le monde.
+ * En « amis uniquement », à ses amis aussi.
  */
 export async function publicFriends(tag: string, viewerId: string | null): Promise<FriendCard[]> {
   const client = await db();
@@ -126,7 +140,9 @@ export async function publicFriends(tag: string, viewerId: string | null): Promi
       username: row.username != null ? String(row.username) : null,
       anilistName: row.anilist_name != null ? String(row.anilist_name) : null,
     }).catch(() => null);
-    if (viewed?.setting?.private === true) return [];
+    const visibility = visibilityOf(viewed?.setting);
+    if (visibility === "private") return [];
+    if (visibility === "friends" && !(viewerId && (await areFriends(viewerId, id)))) return [];
   }
   return (await listFriends(id)).friends;
 }

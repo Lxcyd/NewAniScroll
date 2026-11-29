@@ -271,8 +271,14 @@
     "profile": {
       "title": "Profil",
       "desc": "Choisissez qui peut voir votre page de profil AniScroll.",
-      "private": "Profil privé",
-      "privateDesc": "Masque votre page de profil aux autres utilisateurs. Vous seul pouvez l'ouvrir une fois connecté.",
+      "visibility": {
+        "public": "Public",
+        "friends": "Amis uniquement",
+        "private": "Privé",
+        "publicDesc": "Tout le monde peut voir votre page de profil.",
+        "friendsDesc": "Seuls vos amis AniScroll peuvent voir votre page de profil.",
+        "privateDesc": "Vous seul pouvez voir votre page de profil, une fois connecté."
+      },
       "note": "Ceci ne concerne que votre page de profil AniScroll. La confidentialité de votre compte AniList se gère séparément sur AniList.",
       "saveError": "Impossible de mettre à jour la visibilité de votre profil."
     },
@@ -831,6 +837,8 @@
     "watchedToggleTooltip": "Désactiver ceci arrêtera d'ajouter vos animes à la liste « Vu sur AniScroll ».",
     "privateTitle": "Ce profil est privé",
     "privateBody": "Cet utilisateur a choisi de masquer sa liste. Lui seul peut la consulter.",
+    "friendsOnlyTitle": "Profil réservé aux amis",
+    "friendsOnlyBody": "Seuls ses amis peuvent consulter ce profil. Connectez-vous et envoyez une demande d'ami pour y accéder.",
     "statAnime": "Animes",
     "statEpisodes": "Épisodes",
     "statWatched": "Temps",
