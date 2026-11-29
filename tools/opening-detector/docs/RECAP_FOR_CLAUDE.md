@@ -429,7 +429,7 @@ ne signale rien »), et la cascade v2 de bout en bout sur audio synthétique
 ```
 python batch_detect.py --anime-list … --out results.jsonl --multi-host --resume
 python season_pass.py --in results.jsonl --out results.checked.jsonl --report
-node scripts/import-oped-host-skips.mjs --in=results.checked.jsonl
+node tools/import-oped-host-skips.mjs --in=results.checked.jsonl
 ```
 La passe saison est **obligatoire** avant import : c'est elle qui promeut les hits
 `derived` et qui retire les outliers.

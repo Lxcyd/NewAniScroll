@@ -8,7 +8,7 @@
 #
 # Par tranches, les plus populaires d'abord : ~3 s par anime mesurees le
 # 26/11/2026 (50 animes, 476 BGM), mais Piped est une instance benevole.
-# L'etat est la table (scripts/music/import-anime-bgm.mjs --done).
+# L'etat est la table (tools/music/import-anime-bgm.mjs --done).
 #
 # Le cron ne part que depuis la branche par defaut : ce fichier doit etre sur
 # main (il fait `checkout ref: dev`, comme anizone-seed).
@@ -59,7 +59,7 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         # --refresh : les animes en cours ou finis depuis moins de 12 mois,
         # revus tous les 14 j (30 j sans BGM), 100 au plus par passage.
-        run: node scripts/music/import-anime-bgm.mjs --done=tools/ost-resolver/bgm-done.json --refresh=tools/ost-resolver/bgm-refresh.json
+        run: node tools/music/import-anime-bgm.mjs --done=tools/ost-resolver/bgm-done.json --refresh=tools/ost-resolver/bgm-refresh.json
 
       - name: Resoudre une tranche
         working-directory: tools/ost-resolver
@@ -74,7 +74,7 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
           if [ -s tools/ost-resolver/bgm-ci.jsonl ]; then
-            node scripts/music/import-anime-bgm.mjs --in=tools/ost-resolver/bgm-ci.jsonl
+            node tools/music/import-anime-bgm.mjs --in=tools/ost-resolver/bgm-ci.jsonl
           else
             echo "Rien de nouveau sur cette tranche."
           fi

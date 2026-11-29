@@ -11,7 +11,7 @@
  *
  * Ajouter un fond : déposer `<anime>/<id>.webm` + `.jpg` + `-thumb.webp` dans
  * le dossier source, sa ligne dans fonds.json, puis
- * `node scripts/fonds/deploy-pages.mjs <dossier>`. Une vidéo se garde ENTIÈRE :
+ * `node tools/fonds/deploy-pages.mjs <dossier>`. Une vidéo se garde ENTIÈRE :
  * pour l'alléger, on recompresse, on ne coupe jamais.
  */
 import catalogue from "./fonds.json";

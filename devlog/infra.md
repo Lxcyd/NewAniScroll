@@ -487,7 +487,7 @@ Modes `?server=` et `hosts=1` retires : sans effet, les tables etaient vides.
 
 **Base.** Une seule definition de la table (`lib/db/opedHostSkipsSchema.js`,
 site + importeur) ; migration passee sur Turso le 02/10 (`batch_id`,
-`clock_offset`, index), `scripts/oped/migrate-oped-host-skips.mjs`. Table
+`clock_offset`, index), `tools/oped/migrate-oped-host-skips.mjs`. Table
 toujours VIDE : essai a blanc de l'importeur = 258 lignes, 235 servables.
 
 **PAS importe, et pourquoi.** La base est lue par la prod, dont `SkipOverlay`
@@ -753,7 +753,7 @@ page anime 283 → 259 Ko, planning 247 → 236 Ko, `_app` 190 → 188 Ko.
   lit que `"EX", n`. Aucune autre occurrence.
 
 **Nettoyage** : 8 fichiers morts, `axios`/`depcheck` retirés, `ioredis` en
-dev, ~50 exports sans aucune référence (tools/ et scripts/ compris), `sleep`
+dev, ~50 exports sans aucune référence (tools/ et tools/ compris), `sleep`
 unifié.
 
 **Leçon sur l'outil de suppression.** Le premier script retirait « la
@@ -800,7 +800,7 @@ Mesure, une heure apres le deploiement — **26 URL sur 27 etaient froides** :
 | `/en/anime/154587` | 1 595 ms | 79 ms |
 | `/en/anime/21` | 2 012 ms | 88 ms |
 
-D'ou `scripts/cache/warm-pages.mjs` et le workflow `warm-pages`, declenche par
+D'ou `tools/cache/warm-pages.mjs` et le workflow `warm-pages`, declenche par
 `deployment_status` sur un deploiement de **production reussi**. Quelques
 dizaines d'URL, une fois par deploiement — a ne pas confondre avec la marche
 complete du catalogue (`warm-cache`, manuelle), que son propre workflow decrit
@@ -1555,7 +1555,7 @@ fait échouer `npm install` en local sans toolchain C++), `nsfwjs`, `media-icons
 `i18next-browser-languagedetector` et `react-use-draggable-scroll` (ces deux-là
 n'apparaissaient que dans des commentaires expliquant qu'on ne les utilise
 volontairement PAS), `disqus-react`. `onnxruntime-node` déplacé en devDeps (seul
-scripts/classify-fanarts.mjs s'en sert).
+tools/classify-fanarts.mjs s'en sert).
 
 `tailwindcss-animate` a bien failli y passer aussi : absent des 60 premières
 lignes de tailwind.config.js, il est en fait bien dans `plugins`. **C'est le
@@ -1745,7 +1745,7 @@ guide de dashboard), mais **mesurer** a renversé trois conclusions successives.
   environnements, previews `dev` comprises, et une fenêtre courte tombe dans un creux.
 
 ### Le vrai coupable : `warm-cache.yml`
-Le step « Run page warmer » (`scripts/warm-cache.mjs`) parcourait **chaque `/en/anime/{id}`** tous
+Le step « Run page warmer » (`tools/warm-cache.mjs`) parcourait **chaque `/en/anime/{id}`** tous
 les jours depuis un runner GitHub (datacenter US). Conséquences mesurées :
 - **56,4 % des Edge Requests sur le PoP Cleveland** contre 15,6 % Paris → il réchauffait un edge
   que personne ne consulte. Un cache CDN est **par PoP** : warmer depuis les US ne sert pas les FR.

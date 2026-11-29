@@ -57,7 +57,7 @@ if [ -n "$ANISCROLL_FORCE_BUILD" ]; then
 fi
 
 # Chemins qui ne changent RIEN au site servi.
-INERTES='^(devlog/|tools/|scripts/|\.github/|\.githooks/|[^/]*\.md$)'
+INERTES='^(devlog/|tools/|\.github/|\.githooks/|[^/]*\.md$)'
 
 # Comparer au DERNIER DEPLOIEMENT, pas au commit precedent : un push de
 # plusieurs commits dont le dernier ne touche qu'au devlog aurait sinon annule

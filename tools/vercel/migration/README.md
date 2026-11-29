@@ -30,7 +30,7 @@ cette migration, et elle n'est pas contournable.
 
 Les trois constantes retrouvées dans le code — `NEXT_PUBLIC_PROXY_BASE`,
 `MAIL_FROM`, `FANART_PROXY_HOST` — figuraient comme valeur par défaut dans
-`lib/extractors.js`, `lib/auth/mail.ts` et `scripts/cache/warm-images.mjs`.
+`lib/extractors.js`, `lib/auth/mail.ts` et `tools/cache/warm-images.mjs`.
 
 ---
 

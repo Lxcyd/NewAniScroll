@@ -91,7 +91,7 @@ du registre n'existe pas. Le detecteur OP/ED en derive ses listes
 ([lecteurs.py](tools/opening-detector-v2/lecteurs.py)) et refuse de partir sur un
 lecteur interdit (code 5) ; le site leve au build si un chip pointe un lecteur
 `site: false` ([hostRegistry.js](lib/hostRegistry.js)) ;
-[check-lecteurs.mjs](scripts/check-lecteurs.mjs) tourne dans build-test.
+[check-lecteurs.mjs](tools/checks/check-lecteurs.mjs) tourne dans build-test.
 Ne jamais ecrire une liste de lecteurs a la main. (Pose le 07/10/2026 : sibnet,
 dit mort, et uqload, dit retire, tournaient encore au lot et s'affichaient.)
 
