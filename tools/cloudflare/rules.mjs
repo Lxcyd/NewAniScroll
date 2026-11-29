@@ -9,6 +9,13 @@ const path = "http.request.uri.path";
 const anime = `(starts_with(${path}, "/en/anime/") or starts_with(${path}, "/fr/anime/"))`;
 const scripts = ["curl/", "wget", "python-requests", "python-urllib", "aiohttp", "httpx", "go-http-client",
   "scrapy", "headlesschrome", "phantomjs", "okhttp", "java/", "libwww", "node-fetch", "axios/", "undici"];
+/* Robots d'indexation IA : `meta-webindexer` a aspire ~3 200 fiches de dev en
+   une journee (29/11/2026), chacune rendue par une fonction, alors que
+   robots.txt lui interdit ces pages. Ni les moteurs de recherche (Googlebot,
+   Bingbot) ni les apercus de liens (Discordbot, facebookexternalhit,
+   Twitterbot) n'y sont. */
+const ia = ["meta-webindexer", "meta-externalagent", "gptbot", "claudebot", "bytespider", "ccbot", "amazonbot", "petalbot"];
+const uaIA = `(${ia.map((s) => `lower(http.user_agent) contains "${s}"`).join(" or ")})`;
 const uaBad = `(http.user_agent eq "" or ${scripts.map((s) => `lower(http.user_agent) contains "${s}"`).join(" or ")})`;
 // Meme liste que le rewrite `__m=1` de next.config.js (sensible a la casse comme lui).
 const mobileTokens = ["Android", "android", "webOS", "iPhone", "iPad", "iPod", "BlackBerry", "IEMobile", "Opera Mini"];
@@ -19,8 +26,8 @@ const show = (name, r) => console.log(name, r.success ? "OK" : JSON.stringify(r.
 const each = (fn) => HOSTS.flatMap((h) => fn(`http.host eq "${h}"`, h));
 
 show("waf", await put("http_request_firewall_custom", each((host, h) => [{
-  description: `${h} : scripts sans UA de navigateur sur les pages (hors API/_next, hors bots verifies)`,
-  expression: `(${host} and not cf.client.bot and not starts_with(${path}, "/api/") and not starts_with(${path}, "/_next/") and ${uaBad})`,
+  description: `${h} : scripts sans UA de navigateur sur les pages, et robots d'indexation IA partout`,
+  expression: `(${host} and ((not cf.client.bot and not starts_with(${path}, "/api/") and not starts_with(${path}, "/_next/") and ${uaBad}) or (${uaIA} and ${path} ne "/robots.txt")))`,
   action: "managed_challenge",
 }])));
 
