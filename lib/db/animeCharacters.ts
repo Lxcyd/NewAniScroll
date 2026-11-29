@@ -2,7 +2,7 @@ import { getTursoClient } from "./turso";
 
 /**
  * LES PERSONNAGES GARDÉS (24/10/2026) — lecture de `anime_characters`, que
- * remplit et rafraîchit scripts/cache/refresh-characters.mjs (TOUS les
+ * remplit et rafraîchit tools/cache/refresh-characters.mjs (TOUS les
  * personnages de chaque anime, pas les 25 de la fiche). Sert l'onglet
  * Personnages de la page anime et le menu Avatar du studio, AniList en panne
  * ou pas.

@@ -1,7 +1,7 @@
 /**
  * Le catalogue des cadres d'avatar, lu dans `avatar_frames` (Turso).
  *
- * La table est remplie chaque nuit par scripts/discord-frames/sync-frames.mjs
+ * La table est remplie chaque nuit par tools/discord-frames/sync-frames.mjs
  * (source itemshop.gg/discord). Ici on ne fait que la lire, rangee par
  * collection, la plus recente en tete (`rank` = ordre de la boutique).
  *

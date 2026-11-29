@@ -2,7 +2,7 @@ import { getTursoClient } from "./turso";
 
 /**
  * LES MUSIQUES D'ANIPLAYLIST GARDÉES (24/10/2026) — lecture de
- * `aniplaylist_songs`, que remplit scripts/music/aniplaylist-sync.mjs (un
+ * `aniplaylist_songs`, que remplit tools/music/aniplaylist-sync.mjs (un
  * Chrome headless, chaque jour : les animes en diffusion, puis le reste du
  * catalogue par popularité). Une ligne par anime, une lecture Turso.
  *

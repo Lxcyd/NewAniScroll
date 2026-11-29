@@ -252,7 +252,7 @@ def needed_hosts(mal_id, lang: str, coverage: dict | None) -> list[str]:
     those absent from the DB coverage OR stored at a stale algo_version (a host
     we've since added or fixed — e.g. megaplay 1→2 after the de-PNG fix).
 
-    `coverage` is the DB snapshot exported by scripts/export-oped-coverage.mjs:
+    `coverage` is the DB snapshot exported by tools/export-oped-coverage.mjs:
     { "<mal>:<lang>": { host: processed_version } }. When it's None (no
     --coverage passed) every displayed host is "needed" — i.e. a full run.
 
@@ -1213,7 +1213,7 @@ def main() -> None:
     ap.add_argument("--resume", action="store_true", help="skip anime already done")
     ap.add_argument(
         "--coverage", default=None,
-        help="path to a coverage snapshot from scripts/export-oped-coverage.mjs "
+        help="path to a coverage snapshot from tools/export-oped-coverage.mjs "
              "({'<mal>:<lang>': {host: version}}). Enables version-based resume: "
              "only hosts absent or at a stale algo_version (host_versions.json) "
              "are (re)run — so adding a host or bumping one (e.g. megaplay 1->2) "

@@ -116,7 +116,7 @@ export const animeCharsCached = (id: number) => got.get(id)?.list;
 export const animeCharsDone = (id: number) => !!got.get(id)?.done;
 
 /* NOTRE COPIE D'ABORD (24/10/2026, Luc) : tous les personnages de l'anime,
-   gardés dans Turso (scripts/cache/refresh-characters.mjs) et servis par
+   gardés dans Turso (tools/cache/refresh-characters.mjs) et servis par
    /api/v2/characters/[id] depuis le cache du bord — une requête, instantanée,
    AniList en panne ou pas. Un anime pas encore relevé (réponse sans
    `complete`) retombe sur AniList en direct, ci-dessous. */

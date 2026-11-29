@@ -149,7 +149,7 @@ le travail sur l'aperçu au survol sans être retiré.
 
 Gardés malgré une première alerte du scan : `lib/hlsMerge.js` (importé par symbole,
 `mergeHlsPlaylists`, depuis `lib/clientVidmoly.js`) et `lib/nsfw/*.mjs` (utilisés par
-`scripts/fanarts/classify-fanarts.mjs` et le workflow `refresh-fanarts.yml`). Un scan
+`tools/fanarts/classify-fanarts.mjs` et le workflow `refresh-fanarts.yml`). Un scan
 par nom de fichier seul les aurait supprimés à tort — d'où la double vérification.
 
 Rappel au passage : `public/sw.js`, `public/workbox-*.js` et `public/fallback-*.js`

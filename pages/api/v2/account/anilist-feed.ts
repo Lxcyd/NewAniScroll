@@ -70,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!Number.isInteger(last) || last < 0 || !incoming) return res.status(400).json({ error: "body" });
 
     const old = req.body?.full ? null : await getAnilistFeed(user.id);
-    /* La fusion est partagée avec tools/anilist-feed/backfill.mjs (25/11/2026). */
+    /* La fusion est partagée avec tools/anilist/feed-backfill.mjs (25/11/2026). */
     const feed = mergeFeed(old, { ...req.body, last, e: incoming as FeedEvent[] }, now, FEED_MAX_EVENTS);
     await putAnilistFeed(user.id, feed);
     return res.status(200).json({ n: feed.e.length });

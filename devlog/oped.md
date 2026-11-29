@@ -1287,7 +1287,7 @@ second aurait dupliqué la règle — exactement ce que la docstring de
 
 **Ce qui manquait vraiment : la frontière de la base.** Les deux scripts d'import
 ne vérifiaient que `end <= start`, sans aucune conscience de la durée. Nouveau
-`scripts/lib/opedPlausibility.mjs`, une seule implémentation partagée, règle
+`tools/lib/opedPlausibility.mjs`, une seule implémentation partagée, règle
 minimale et sans hypothèse sur le contenu (un OP en plein milieu passe, un
 générique de fin sur la chanson d'ouverture passe) :
 
@@ -1872,7 +1872,7 @@ positifs ». Fait : tous les F sauf F6 (AniSkip, écarté), tous les P.
 ```
 python batch_detect.py … --multi-host --out results.jsonl
 python season_pass.py --in results.jsonl --out results.checked.jsonl --report
-node scripts/import-oped-host-skips.mjs --in=results.checked.jsonl
+node tools/import-oped-host-skips.mjs --in=results.checked.jsonl
 ```
 Elle promeut les hits `derived` et retire les outliers. L'importeur jetait déjà tout
 `serve:false` : les nouveaux blocages arrivent donc en DB sans le toucher.

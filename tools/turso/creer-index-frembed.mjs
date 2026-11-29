@@ -5,8 +5,8 @@
  * Pourquoi (27/11/2026) : le controle `query-cost.yml` echoue depuis le 24/11 :
  * 29 919 lignes lues par appel (plafond 5 000), faute d'index sur
  * `fribb_map.tmdb_movie_id` — la jointure cote films parcourt toute la table.
- * Les definitions existent dans scripts/cache/refresh-fribb.mjs et
- * scripts/frembed/sync-catalog.mjs, mais ces taches tournent sur `main`, ou
+ * Les definitions existent dans tools/cache/refresh-fribb.mjs et
+ * tools/frembed/sync-catalog.mjs, mais ces taches tournent sur `main`, ou
  * elles ne sont pas encore : les index n'ont jamais ete crees.
  *
  *   node tools/turso/creer-index-frembed.mjs

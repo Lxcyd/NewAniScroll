@@ -7,7 +7,7 @@ import { countAnimeCharacters } from "@/lib/db/animeCharacters";
  * Combien de personnages AVEC IMAGE chaque anime d'une liste propose, pour le
  * sous-titre des lignes du menu Avatar du studio (24/10/2026). Le pendant
  * d'art-counts : UNE requête SQL pour 200 animes (~400 lignes Turso), lue dans
- * `anime_characters` (scripts/cache/refresh-characters.mjs). Un anime pas
+ * `anime_characters` (tools/cache/refresh-characters.mjs). Un anime pas
  * encore relevé est absent : le studio le compte en le chargeant.
  *
  * Ids triés et bornés : la même liste retombe sur la même clé d'edge.

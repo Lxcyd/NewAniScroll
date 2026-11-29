@@ -63,6 +63,6 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          node scripts/frembed/sync-catalog.mjs \
+          node tools/frembed/sync-catalog.mjs \
             ${{ inputs.dry == true && '--dry' || '' }} \
             ${{ inputs.force == true && '--force' || '' }}

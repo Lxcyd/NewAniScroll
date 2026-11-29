@@ -9,7 +9,7 @@
 -- ─────────────────────────────────────────────────────────────────────────
 
 -- IF NOT EXISTS isn't supported on ALTER TABLE in SQLite. Run-time check
--- happens in scripts/migrate-db-fanarts.mjs.
+-- happens in tools/migrate-db-fanarts.mjs.
 ALTER TABLE anime ADD COLUMN tvdb_id INTEGER;
 ALTER TABLE anime ADD COLUMN tmdb_id INTEGER;
 

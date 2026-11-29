@@ -57,7 +57,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS anime_fts USING fts5(
 -- ─────────────────────────────────────────────────────────────────────────
 -- anime_characters — TOUS les personnages d'un anime (24/10/2026). La fiche
 -- (`anime.data`) n'en a que 25, le plafond d'une page AniList. Remplie et
--- rafraîchie par scripts/cache/refresh-characters.mjs (chaque relevé remplace
+-- rafraîchie par tools/cache/refresh-characters.mjs (chaque relevé remplace
 -- la liste entière), lue par lib/db/animeCharacters.ts : onglet Personnages et
 -- menu Avatar du studio. `data` = JSON compact [{i, n, r, f}] (cf. le script).
 -- Une ligne vide avec complete = 0 = « inconnu d'AniList », pas « zéro ».
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS scrape_state (
 -- One row per (aniId, source, lang): the resolved slug / season panel /
 -- merged-list offset + a verification status (verified/heuristic/broken/
 -- absent). The watch-time resolver reads this before running any slug/season
--- heuristics; scripts/verify-player-map.mjs promotes/demotes rows. See
+-- heuristics; tools/verify-player-map.mjs promotes/demotes rows. See
 -- lib/db/playerMap.ts for the full lifecycle.
 -- ─────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS player_map (
@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS season_override (
 -- ─────────────────────────────────────────────────────────────────────────
 -- oped_youtube — the FULL-LENGTH version of an OP/ED on YouTube, one row per
 -- (ani_id, slug). Filled offline by tools/ost-resolver/resolve.py, imported by
--- scripts/oped/import-oped-youtube.mjs, served by /api/v2/themes/{id}.
+-- tools/oped/import-oped-youtube.mjs, served by /api/v2/themes/{id}.
 --
 -- Why this table has to exist at all. AnimeThemes hosts the anime's own rip of
 -- the sequence: 90 s, measured with ffprobe (ChainsawMan-OP1 = 90.1 s,
@@ -204,7 +204,7 @@ CREATE INDEX IF NOT EXISTS idx_oped_youtube_verdict ON oped_youtube(verdict);
 -- anime_bgm — la BANDE ORIGINALE d'un anime (BGM), version complete sur YouTube
 -- (26/11/2026). Remplie par tools/ost-resolver/bgm.py (compositeurs AniList ->
 -- albums Deezer -> YouTube a ±2 s de la duree Deezer), importee par
--- scripts/music/import-anime-bgm.mjs, servie par /api/v2/anisongs. Seules les
+-- tools/music/import-anime-bgm.mjs, servie par /api/v2/anisongs. Seules les
 -- pistes sures sont dans `data` ; n = 0 veut dire « regarde, rien de sur »
 -- (refait apres 60 jours).
 CREATE TABLE IF NOT EXISTS anime_bgm (

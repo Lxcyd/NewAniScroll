@@ -65,4 +65,4 @@ jobs:
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        run: node scripts/cache/warm-pages.mjs --site="$SITE" --limit=40 --concurrency=1
+        run: node tools/cache/warm-pages.mjs --site="$SITE" --limit=40 --concurrency=1

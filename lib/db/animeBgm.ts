@@ -4,7 +4,7 @@ import { getTursoClient } from "./turso";
  * LES BGM D'UN ANIME (26/11/2026) — lecture de `anime_bgm`, que remplit
  * tools/ost-resolver/bgm.py (compositeurs AniList → albums Deezer → la piste
  * chez la chaîne du compositeur sur YouTube, à ±2 s de la durée Deezer),
- * importé par scripts/music/import-anime-bgm.mjs. Seules les pistes sûres y
+ * importé par tools/music/import-anime-bgm.mjs. Seules les pistes sûres y
  * sont : une ligne par anime, une lecture Turso.
  */
 export type BgmTrack = {

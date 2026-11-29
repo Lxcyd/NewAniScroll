@@ -3668,7 +3668,7 @@ async function findVoiranimeSlug(title, aniId, isVF, seasonNum, mediaOpts = {}) 
 // These reuse the SAME resolution path the player uses (detectSeasonNumber +
 // findSlug + the season/episode listing), but stop BEFORE stream extraction
 // and return the matching metadata instead. The audit script
-// (scripts/audit-players.mjs) calls these (via /api/v2/source/inspect) to
+// (tools/audit-players.mjs) calls these (via /api/v2/source/inspect) to
 // compare what each source resolves to against the AniList episode count, so
 // we can find anime that map to the wrong season / slug (e.g. a Season 2 that
 // falls back to the Season 1 panel) or that are missing entirely.
@@ -4187,7 +4187,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // gardees 6 h avant que le catalogue s'etende aux titres sondes — et separe
   // ces cles de celles qu'ecrirait un code qui ne connait pas encore la sonde.
   // v16 (01/11/2026) : ~60 lignes player_map anime-sama corrigees a la main
-  // (scripts/player-map/correctifs-2026-11-01.mjs) — elles servaient le panneau
+  // (tools/player-map/correctifs-2026-11-01.mjs) — elles servaient le panneau
   // d'un autre anime ; leurs URL en cache, gardees chaudes, sont orphelines.
   // v17 (13/11/2026) : anime-sama a change de format le 12/11 (reperes
   // « lien:<n°> », episodes.js en 404) ; toutes ses absences depuis sont fausses.

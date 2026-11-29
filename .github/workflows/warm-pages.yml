@@ -67,7 +67,7 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          node scripts/cache/warm-pages.mjs \
+          node tools/cache/warm-pages.mjs \
             --site=${{ inputs.site || 'https://aniscroll.com' }} \
             --limit=${{ inputs.limit || '40' }} \
             --concurrency=1

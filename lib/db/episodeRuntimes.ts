@@ -22,7 +22,7 @@ import { SEASON_SKIPS_SQL, seasonSkipsFromRows, type SeasonSkip } from "./opedHo
  *   - `player` : un vrai lecteur a lu le fichier et rapporte sa duree. C'est le
  *     fichier lui-meme : rien n'est plus sur, et c'est gratuit.
  *   - `probe`  : le script hors-ligne a resolu le flux chez l'hote et lu la
- *     duree du manifeste (scripts/runtimes/probe-runtimes.mjs).
+ *     duree du manifeste (tools/runtimes/probe-runtimes.mjs).
  *   - `oped`   : recopie du `duration` deja mesure par le detecteur OP/ED.
  *
  * Peremption : AUCUN TTL, aucune empreinte de flux. Une mesure de lecteur qui

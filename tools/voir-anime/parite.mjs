@@ -204,7 +204,7 @@ if (aFaire.length && args.direct && args.imposer) {
 } else if (aFaire.length) {
   console.log(`\nverification de ${aFaire.length} attente(s)…`);
   const r = spawnSync(process.execPath, [
-    "scripts/player-map/verify-player-map.mjs",
+    "tools/player-map/verify-player-map.mjs",
     `--site=${args.site || "https://dev.aniscroll.com"}`,
     // `id:langue@slug+decalage!` : la page attendue ; `!` = alignement complet.
     `--ids=${aFaire.map((a) => `${a.id}:${a.lang}@${a.slug}+${a.decalage}!`).join(",")}`,

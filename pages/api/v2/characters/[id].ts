@@ -9,7 +9,7 @@ import { getAnimeCharacters } from "@/lib/db/animeCharacters";
  * profile studio.
  *
  * TOUS LES PERSONNAGES depuis le 24/10/2026 : lus dans `anime_characters`
- * (scripts/cache/refresh-characters.mjs, une ligne lue), là où la fiche n'en a
+ * (tools/cache/refresh-characters.mjs, une ligne lue), là où la fiche n'en a
  * que 25 — le plafond d'une page AniList. Un anime pas encore relevé retombe
  * sur l'ancien chemin : getMediaMeta, cache à trois couches (mémoire → AniList
  * → Turso), ses 25 premiers.
