@@ -6,9 +6,11 @@ import { useRouter } from "next/router";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { useEffect } from "react";
 import { bumpCounter } from "@/lib/badges/facts";
+import { useTranslation } from "react-i18next";
 
 export default function Custom404() {
   const router = useRouter();
+  const { t } = useTranslation();
   /* « Cul-de-sac » : tomber trois fois sur cette page. Un compteur, pas un
      drapeau -- c'est la repetition qui fait le badge. */
   useEffect(() => {
@@ -17,7 +19,7 @@ export default function Custom404() {
   return (
     <>
       <Head>
-        <title>Not Found</title>
+        <title>{`${t("notFound.pageTitle")} • AniScroll`}</title>
         <meta name="about" content="About this web" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="icon" type="image/png" href="/logo.png" />
@@ -29,14 +31,14 @@ export default function Custom404() {
           height={352}
           src="/svg/aniscroll-404.webp"
           unoptimized
-          alt="404"
+          alt={t("notFound.pageTitle")}
           className="w-[70vw] max-w-[440px] h-auto mb-4"
         />
         <h1 className="text-2xl sm:text-4xl xl:text-6xl font-bold my-4">
-          Oops! Page not found
+          {t("notFound.title")}
         </h1>
         <p className="text-base sm:text-lg xl:text-xl text-gray-300 mb-6 text-center">
-          The page you're looking for doesn't seem to exist.
+          {t("notFound.body")}
         </p>
         <div className="flex gap-5 font-karla">
           <button
@@ -49,7 +51,7 @@ export default function Custom404() {
             <span>
               <ArrowLeftIcon className="w-5 h-5" />
             </span>
-            Go back
+            {t("notFound.back")}
           </button>
           <button
             type="button"
@@ -58,7 +60,7 @@ export default function Custom404() {
             }}
             className="bg-action xl:text-xl text-white font-bold py-2 px-4 rounded hover:bg-opacity-80 hover:text-white transition-all duration-200 ease-out"
           >
-            Home Page
+            {t("notFound.home")}
           </button>
         </div>
       </div>
