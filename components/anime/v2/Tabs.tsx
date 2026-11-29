@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Overview from "./Overview";
 import { Episodes, CharactersTab, Artworks, ScoresTab, preloadTabBodies } from "./lazyTabs";
 import type { FanartsMeta } from "./helpers";

@@ -1,6 +1,6 @@
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
   LIST_COLORS,
   STATUS_TO_LIST,

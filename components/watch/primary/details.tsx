@@ -1,7 +1,7 @@
 import { coverUrl } from "@/lib/images/cover";
 import { CSSProperties, ReactNode } from "react";
 import Skeleton from "react-loading-skeleton";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";

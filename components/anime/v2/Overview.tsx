@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useMemo, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
   formatAiredRange,
   parseDescription,

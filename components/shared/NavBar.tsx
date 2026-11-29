@@ -8,7 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { FrameImage } from "@/components/profile/FramedAvatar";

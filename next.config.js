@@ -330,7 +330,7 @@ module.exports = withPWA({
       "/api/v2/changelog": ["./changelog/**"],
       "/api/v2/changelog-popup": ["./changelog/**"],
       /* Polices de la carte de partage, lues par chemin (runtime Node). */
-      "/api/og": ["./assets/**", "./node_modules/@vercel/og/dist/**"],
+      "/api/og": ["./lib/og/fonts/**", "./node_modules/@vercel/og/dist/**"],
     },
     // Restore the scroll position on browser back/forward. Pages-router SSR
     // pages re-fetch their data on popstate; without this flag the page lands

@@ -44,7 +44,7 @@ import { resolveSeasonChain, resolveSeasonList, resolveBonusFilms, SeasonEntry }
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import InfoPage from "@/components/anime/v2/InfoPage";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 /* La mise en page telephone dans son propre chunk (~27 Ko bruts, 29 % du chunk

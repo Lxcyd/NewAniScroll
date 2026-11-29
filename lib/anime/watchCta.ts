@@ -10,7 +10,7 @@
  */
 import type { NextRouter } from "next/router";
 import type { TFunction } from "i18next";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { slugifyTitle } from "@/components/anime/v2/helpers";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";

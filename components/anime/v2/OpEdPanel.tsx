@@ -8,7 +8,7 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
-import type { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import type { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { coverUrl } from "@/lib/images/cover";
 

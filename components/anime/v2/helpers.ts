@@ -1,4 +1,4 @@
-import { AniListInfoTypes, Edge } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes, Edge } from "@/lib/types/info/AnilistInfoTypes";
 import type { TFunction } from "i18next";
 
 /**

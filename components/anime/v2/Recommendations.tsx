@@ -1,6 +1,6 @@
 import { CSSProperties } from "react";
 import Link from "next/link";
-import { MediaRecommendation } from "types/info/AnilistInfoTypes";
+import { MediaRecommendation } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { coverUrl } from "@/lib/images/cover";

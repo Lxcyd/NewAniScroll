@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 
 type Props = { info: AniListInfoTypes };

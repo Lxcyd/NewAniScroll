@@ -1,4 +1,4 @@
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Hero from "./Hero";
 import Tabs from "./Tabs";
 import Recommendations from "./Recommendations";
