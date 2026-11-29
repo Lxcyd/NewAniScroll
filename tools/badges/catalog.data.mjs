@@ -546,10 +546,10 @@ export const CATALOG = {
       "Frimeur", "Épingle un badge mythique sur ton profil.",
       "Show-off", "Pin a mythic badge to your profile."],
 
-    ["one-piece", "m", "compass", "", works("onePiece"),
+    ["one-piece", "m", "treasure", "", works("onePiece"),
       "Le One Piece", "Termine One Piece.",
       "The One Piece", "Finish One Piece."],
-    ["hokage", "m", "ninja", "", works("naruto"),
+    ["hokage", "m", "shuriken", "", works("naruto"),
       "Ninja", "Termine Naruto et Naruto Shippuden.",
       "Ninja", "Finish Naruto and Naruto Shippuden."],
     ["boruto", "l", "scroll", "", works("boruto"),

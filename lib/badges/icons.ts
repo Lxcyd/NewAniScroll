@@ -14,6 +14,7 @@
 import type { IconType } from "react-icons";
 import { GenIcon } from "react-icons/lib";
 import { TbGhost } from "react-icons/tb";
+import { GiOpenTreasureChest, GiShuriken } from "react-icons/gi";
 
 const sym = (...d: string[]): IconType =>
   GenIcon({
@@ -317,6 +318,8 @@ export const BADGE_ICONS: Record<string, IconType> = {
   longSeries: S_format_list_numbered,
   alphabet: S_sort_by_alpha,
   phantom: TbGhost,
+  treasure: GiOpenTreasureChest,
+  shuriken: GiShuriken,
 };
 
 /** L'icône d'un badge, ou le trophée par défaut si la clé est inconnue. */

@@ -62,8 +62,14 @@ const CUSTOM = {
 };
 
 /* Hors Material : fantôme d'Halloween (24/09/2026), pris dans Tabler (déjà
-   arrondi) ; `ghost` ci-dessus n'est qu'un visage. */
-const OTHER = { phantom: ["tb", "TbGhost"] };
+   arrondi) ; `ghost` ci-dessus n'est qu'un visage. Coffre au trésor (One Piece)
+   et shuriken (Ninja), pris dans Game Icons. */
+const OTHER = {
+  phantom: ["tb", "TbGhost"],
+  /* Game Icons (29/11/2026, Luc) : Material n'a ni coffre ni shuriken. */
+  treasure: ["gi", "GiOpenTreasureChest"],
+  shuriken: ["gi", "GiShuriken"],
+};
 
 const glyphs = [...new Set(Object.values(MI))].sort();
 const paths = {};
