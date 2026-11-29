@@ -1,5 +1,77 @@
 # Usage Monitor — history
 
+- **2026-11-28** — DBSIZE 4,467, top prefix `anime:` 3,892
+- **2026-11-27** — DBSIZE 4,492, top prefix `anime:` 3,881
+- **2026-11-26** — DBSIZE 4,243, top prefix `anime:` 3,721
+- **2026-11-25** — DBSIZE 4,231, top prefix `anime:` 3,663
+- **2026-11-24** — DBSIZE 4,059, top prefix `anime:` 3,556
+- **2026-11-23** — DBSIZE 3,732, top prefix `anime:` 3,300
+- **2026-11-22** — DBSIZE 2,460, top prefix `anime:` 2,023
+- **2026-11-21** — DBSIZE 2,368, top prefix `anime:` 1,962
+- **2026-11-20** — DBSIZE 2,347, top prefix `anime:` 1,920
+- **2026-11-19** — DBSIZE 2,236, top prefix `anime:` 1,850
+- **2026-11-18** — DBSIZE 2,210, top prefix `anime:` 1,793
+- **2026-11-17** — DBSIZE 2,129, top prefix `anime:` 1,743
+- **2026-11-16** — DBSIZE 2,082, top prefix `anime:` 1,688
+- **2026-11-15** — DBSIZE 2,008, top prefix `anime:` 1,627
+- **2026-11-14** — DBSIZE 1,922, top prefix `anime:` 1,569
+- **2026-11-13** — DBSIZE 1,882, top prefix `anime:` 1,528
+- **2026-11-12** — DBSIZE 1,784, top prefix `anime:` 1,473
+- **2026-11-11** — DBSIZE 1,632, top prefix `anime:` 1,292
+- **2026-11-10** — DBSIZE 1,462, top prefix `anime:` 1,203
+- **2026-11-09** — DBSIZE 1,412, top prefix `anime:` 1,147
+- **2026-11-08** — DBSIZE 1,268, top prefix `anime:` 1,047
+- **2026-11-07** — DBSIZE 1,240, top prefix `anime:` 970
+- **2026-11-06** — DBSIZE 1,146, top prefix `anime:` 897
+- **2026-11-05** — DBSIZE 1,015, top prefix `anime:` 817
+- **2026-11-04** — DBSIZE 928, top prefix `anime:` 733
+- **2026-11-03** — DBSIZE 1,145, top prefix `anime:` 582
+- **2026-11-02** — DBSIZE 3,838, top prefix `anime:` 2,404
+- **2026-11-01** — DBSIZE 14,462, top prefix `anime:` 9,501
+- **2026-10-04** — DBSIZE 24,922, top prefix `anime:` 15,135
+- **2026-10-03** — DBSIZE 25,643, top prefix `anime:` 12,411
+- **2026-10-02** — DBSIZE 10,851, top prefix `anime:` 5,484
+- **2026-10-01** — DBSIZE 7,248, top prefix `anime:` 4,430
+- **2026-09-30** — DBSIZE 5,229, top prefix `anime:` 2,110
+- **2026-09-29** — DBSIZE 2,739, top prefix `anime:` 1,430
+- **2026-09-28** — DBSIZE 2,150, top prefix `anime:` 1,350
+- **2026-09-27** — DBSIZE 2,768, top prefix `anime:` 1,289
+- **2026-09-26** — DBSIZE 2,615, top prefix `anime:` 1,205
+- **2026-09-25** — DBSIZE 2,005, top prefix `anime:` 1,084
+- **2026-09-24** — DBSIZE 1,822, top prefix `anime:` 983
+- **2026-09-23** — DBSIZE 2,813, top prefix `anime:` 866
+- **2026-09-22** — DBSIZE 2,321, top prefix `anime:` 740
+- **2026-09-21** — DBSIZE 1,482, top prefix `anime:` 630
+- **2026-09-15** — DBSIZE 7,960, top prefix `episode:` 2,879
+- **2026-09-14** — DBSIZE 3,959, top prefix `episode:` 1,833
+- **2026-09-13** — DBSIZE 942, top prefix `anilist:` 376
+- **2026-09-12** — Upstash today 0 (proj 493% cap), DBSIZE 90, top prefix `anime:` 75
+- **2026-09-11** — Upstash today 69,659 (proj 493% cap), DBSIZE 304, top prefix `ftree:` 214
+- **2026-09-10** — Upstash today 146,500 (proj 198% cap), DBSIZE 879, top prefix `avail:` 325
+- **2026-09-09** — Upstash today 89,484 (proj 828% cap), 
+- **2026-09-08** — Upstash today 12,440 (proj 600% cap), DBSIZE 23,833, top prefix `anime:` 16,191
+- **2026-09-07** — Upstash today 16,631 (proj 360% cap), DBSIZE 20,762, top prefix `anime:` 14,023
+- **2026-09-06** — Upstash today 9,417 (proj 163% cap), DBSIZE 13,990, top prefix `anime:` 11,461
+- **2026-09-05** — Upstash today 14,774 (proj 83% cap), DBSIZE 13,105, top prefix `anime:` 11,585
+- **2026-09-04** — Upstash today 8,111 (proj 41% cap), DBSIZE 12,462, top prefix `anime:` 10,902
+- **2026-09-03** — Upstash today 1,225 (proj 28% cap), DBSIZE 11,759, top prefix `anime:` 10,916
+- **2026-09-02** — Upstash today 2,011 (proj 34% cap), DBSIZE 12,034, top prefix `anime:` 11,094
+- **2026-09-01** — Upstash today 751 (proj 40% cap), DBSIZE 12,577, top prefix `anime:` 11,529
+- **2026-08-31** — Upstash today 1,644 (proj 43% cap), DBSIZE 12,800, top prefix `anime:` 11,700
+- **2026-08-30** — Upstash today 1,070 (proj 41% cap), DBSIZE 13,268, top prefix `anime:` 12,115
+- **2026-08-29** — Upstash today 5,158 (proj 40% cap), DBSIZE 13,274, top prefix `anime:` 12,103
+- **2026-08-28** — Upstash today 7,329 (proj 33% cap), DBSIZE 12,837, top prefix `anime:` 11,563
+- **2026-08-27** — Upstash today 2,742 (proj 22% cap), DBSIZE 12,781, top prefix `anime:` 11,274
+- **2026-08-26** — Upstash today 627 (proj 17% cap), DBSIZE 13,342, top prefix `anime:` 11,508
+- **2026-08-25** — Upstash today 517 (proj 23% cap), DBSIZE 13,583, top prefix `anime:` 11,550
+- **2026-08-24** — Upstash today 226 (proj 34% cap), DBSIZE 14,655, top prefix `anime:` 12,178
+- **2026-08-23** — Upstash today 828 (proj 41% cap), DBSIZE 14,694, top prefix `anime:` 12,185
+- **2026-08-22** — Upstash today 1,459 (proj 44% cap), DBSIZE 14,635, top prefix `anime:` 12,120
+- **2026-08-21** — Upstash today 4,412 (proj 45% cap), DBSIZE 14,251, top prefix `anime:` 11,592
+- **2026-08-20** — Upstash today 2,033 (proj 39% cap), DBSIZE 13,097, top prefix `anime:` 10,653
+- **2026-08-19** — Upstash today 1,433 (proj 33% cap), DBSIZE 12,732, top prefix `anime:` 10,148
+- **2026-08-18** — Upstash today 898 (proj 34% cap), DBSIZE 12,493, top prefix `anime:` 10,026
+- **2026-08-17** — Upstash today 2,151 (proj 31% cap), DBSIZE 12,473, top prefix `anime:` 9,958
 - **2026-08-16** — Upstash today 1,465 (proj 24% cap), DBSIZE 12,153, top prefix `anime:` 9,747
 - **2026-08-15** — Upstash today 1,200 (proj 29% cap), DBSIZE 12,023, top prefix `anime:` 9,677
 - **2026-08-14** — Upstash today 789 (proj 37% cap), DBSIZE 11,971, top prefix `anime:` 9,665
