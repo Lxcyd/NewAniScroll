@@ -50,6 +50,30 @@ function isBot(req: NextApiRequest): boolean {
   return false;
 }
 
+/* A-2 (28/11/2026) : la route est publique et chaque appel est un INSERT Turso ;
+   un script qui imite un navigateur la remplissait sans limite. Compteur EN
+   MÉMOIRE par instance plutôt que checkThrottle : celui-ci coûterait deux
+   requêtes Turso par page vue, plus que l'INSERT qu'il protège. 120 pages vues
+   par minute et par IP, c'est plusieurs onglets ouverts en rafale ; au-delà la
+   vue n'est pas comptée (réponse 200, rien à réessayer côté client). */
+const TRACK_MAX = 120;
+const TRACK_WINDOW_MS = 60_000;
+const trackHits = new Map<string, { n: number; reset: number }>();
+function overTrackLimit(ip: string): boolean {
+  const now = Date.now();
+  if (trackHits.size > 5000) {
+    for (const [k, v] of trackHits) if (v.reset <= now) trackHits.delete(k);
+    if (trackHits.size > 5000) trackHits.clear();
+  }
+  const cur = trackHits.get(ip);
+  if (!cur || cur.reset <= now) {
+    trackHits.set(ip, { n: 1, reset: now + TRACK_WINDOW_MS });
+    return false;
+  }
+  cur.n += 1;
+  return cur.n > TRACK_MAX;
+}
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse,
@@ -58,6 +82,9 @@ export default async function handler(
     return res.status(405).json({ error: "POST only" });
   }
   if (isBot(req)) return res.status(200).json({ ok: true, bot: true });
+  /* Sans IP lisible, pas de seau commun : tout le monde y tomberait. */
+  const ip = getClientIp(req);
+  if (ip && overTrackLimit(ip)) return res.status(200).json({ ok: true, limited: true });
 
   try {
     const db = getAdminTursoClient();

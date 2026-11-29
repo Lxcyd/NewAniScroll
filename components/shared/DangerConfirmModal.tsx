@@ -21,6 +21,7 @@ export default function DangerConfirmModal({
   title,
   body,
   confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
   busy = false,
@@ -31,6 +32,8 @@ export default function DangerConfirmModal({
   title: string;
   body: string;
   confirmLabel: string;
+  /** Quand « Annuler » ne dit pas ce que fait le second bouton. */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
@@ -46,7 +49,7 @@ export default function DangerConfirmModal({
     <div
       role="alertdialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-4"
+      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
     >
       <div className="w-full max-w-sm rounded-xl bg-secondary ring-1 ring-white/10 p-6">
         <h3 className="text-lg font-semibold mb-2">{title}</h3>
@@ -68,7 +71,7 @@ export default function DangerConfirmModal({
             onClick={onCancel}
             className="w-full px-4 py-2.5 rounded-lg text-sm text-white/70 hover:text-white hover:bg-white/5 disabled:opacity-50"
           >
-            {t("settings.list.clearCancel")}
+            {cancelLabel ?? t("settings.list.clearCancel")}
           </button>
         </div>
       </div>

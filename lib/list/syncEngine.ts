@@ -16,7 +16,7 @@
  * that lookup when the sync master toggle is actually on.
  */
 
-import { getSession } from "next-auth/react";
+import { currentSession } from "@/lib/auth/clientSession";
 import { getSyncPrefs, SyncPrefs } from "@/lib/prefs/syncPrefs";
 import {
   getLocalList,
@@ -28,8 +28,9 @@ import {
 } from "./localList";
 import { todayFuzzy, Status, FuzzyDate } from "./types";
 import { saveMediaListEntry } from "./anilistPush";
+import { anilistWritesAllowed } from "../anilist/writeGuard";
 import { patchListEntry, peekListEntry } from "@/lib/anilist/userListCache";
-import { getProgress, isCompleted } from "@/lib/watch/progress";
+import { isCompleted, readProgressMap } from "@/lib/watch/progress";
 
 const ENDPOINT = "https://graphql.anilist.co/";
 
@@ -37,10 +38,24 @@ type AniSession = { user?: { token?: string; name?: string } } | null;
 
 /** Resolve the AniList session only when sync is enabled (avoids a needless
  *  /api/auth/session round-trip on every episode finish for local-only users). */
-async function getAniListSession(prefs: SyncPrefs): Promise<AniSession> {
-  if (!prefs.enabled) return null;
+/**
+ * La session AniList, si elle sert à quelque chose ici.
+ *
+ * `allowDisabled` EST LE MÊME BUG DE SENS, un étage plus bas. Ce garde-fou
+ * refusait la session dès que `enabled` était faux — c'est juste pour tout ce
+ * qui ÉCRIT chez AniList (et c'est l'immense majorité des appelants), et c'est
+ * faux pour le miroir de LECTURE : un compte lié dont la synchro est éteinte a
+ * quand même une liste, et le site doit pouvoir la lire. Le drapeau est donc
+ * explicite et rare, plutôt que le garde-fou retiré pour tout le monde.
+ */
+async function getAniListSession(
+  prefs: SyncPrefs,
+  allowDisabled = false,
+): Promise<AniSession> {
+  if (!prefs.enabled && !allowDisabled) return null;
   try {
-    const s = (await getSession()) as AniSession;
+    // La session deja recue par le provider : pas de second /api/auth/session.
+    const s = (await currentSession()) as AniSession;
     return s?.user?.token ? s : null;
   } catch {
     return null;
@@ -78,9 +93,14 @@ const emptyFuzzy = (d?: FuzzyDate | null): FuzzyDate | null =>
  * (fullSyncToAniList). Returns null on any failure (network / GraphQL errors)
  * so callers can bail without clobbering local state.
  */
+/** Ce que le rejeu de la file doit savoir d'une entrée AniList et que la liste
+ *  locale ne garde pas : son id (pour la supprimer) et sa date de modification. */
+type RemoteMeta = { entryId: number; updatedAtMs: number };
+
 async function fetchAniListListMap(
   token: string,
   userName: string,
+  meta?: Map<number, RemoteMeta>,
 ): Promise<Map<number, LocalEntry> | null> {
   const res = await fetch(ENDPOINT, {
     method: "POST",
@@ -91,8 +111,8 @@ async function fetchAniListListMap(
     body: JSON.stringify({
       query: `query ($userName: String) {
         MediaListCollection(userName: $userName, type: ANIME) {
-          lists { entries {
-            status score(format: POINT_10_DECIMAL) progress repeat updatedAt
+          lists { isCustomList entries {
+            id status score(format: POINT_10_DECIMAL) progress repeat updatedAt
             startedAt { year month day } completedAt { year month day } notes
             media { id episodes title { english romaji native userPreferred } coverImage { large } }
           } }
@@ -105,12 +125,20 @@ async function fetchAniListListMap(
   const json = await res.json();
   if (json?.errors?.length) return null;
   const lists = json?.data?.MediaListCollection?.lists || [];
+  /* « Liste sur mesure » : une liste personnalisée déjà créée sur AniList compte. */
+  if (lists.some((l: any) => l?.isCustomList && l?.entries?.length)) {
+    import("../badges/facts").then((f) => f.recordFlag("customListAniList")).catch(() => {});
+  }
   const byId = new Map<number, LocalEntry>();
   const now = Date.now();
   for (const list of lists) {
     for (const e of list?.entries || []) {
       const mediaId = Number(e?.media?.id);
       if (!Number.isFinite(mediaId)) continue;
+      meta?.set(mediaId, {
+        entryId: Number(e.id) || 0,
+        updatedAtMs: typeof e.updatedAt === "number" && e.updatedAt > 0 ? e.updatedAt * 1000 : 0,
+      });
       byId.set(mediaId, {
         mediaId,
         status: (e.status as Status) ?? null,
@@ -136,18 +164,169 @@ async function fetchAniListListMap(
   return byId;
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const LIVE_STATUSES = new Set<string | null>([null, "PLANNING", "PAUSED", "DROPPED"]);
+
+/**
+ * LE REJEU DE LA FILE D'ENVOI, AU RETOUR D'ANILIST (23/10/2026).
+ *
+ * Appelé avec la liste AniList qu'on vient de lire, AVANT que le miroir ne
+ * l'applique localement. Les priorités sont celles de la synchro :
+ *
+ *   - ÉPISODES : une avancée faite sur le site monte dès qu'AniList est
+ *     derrière, même s'il a bougé depuis (c'est ce que fait déjà le miroir avec
+ *     `reconcileEntry` : on ne perd jamais un épisode vu). Le statut qui VA
+ *     AVEC (« En cours » au premier épisode, « Terminé » au dernier) monte avec
+ *     elle, sans jamais rétrograder un « Terminé » d'AniList.
+ *   - LE RESTE (statut choisi à la main, note, dates, notes, listes) : il monte
+ *     seulement si AniList n'a pas été modifié APRÈS le geste. Sinon, c'est
+ *     AniList qui a le dernier mot, et le miroir le redescend.
+ *   - SUPPRESSION : faite seulement si AniList n'a pas été retouché depuis.
+ *   - Les gestes de LISTE ne sont rejoués que synchro allumée (le réglage
+ *     maître, comme pour tout envoi) ; les favoris, eux, comme avant, dès que le
+ *     compte est lié.
+ *
+ * `byId` est mis à jour avec ce qu'AniList a enregistré, pour que le miroir qui
+ * suit reparte du bon état. Rend `false` si AniList refuse encore (la file
+ * reste, on réessaiera).
+ */
+async function flushOutbox(
+  token: string,
+  prefs: SyncPrefs,
+  byId: Map<number, LocalEntry>,
+  meta: Map<number, RemoteMeta>,
+): Promise<boolean> {
+  const outbox = await import("./anilistOutbox");
+  const push = await import("./anilistPush");
+
+  if (prefs.enabled) {
+    for (const op of outbox.pendingOps()) {
+      const remote = byId.get(op.mediaId);
+      const m = meta.get(op.mediaId);
+      const remoteNewer = !!m && m.updatedAtMs > op.at;
+
+      if (op.kind === "delete") {
+        if (!remote || !m?.entryId || remoteNewer) {
+          outbox.clearSent(op.mediaId, "all");
+          continue;
+        }
+        const r = await push.sendDelete(token, m.entryId);
+        if (r.ok) {
+          byId.delete(op.mediaId);
+          meta.delete(op.mediaId);
+          outbox.clearSent(op.mediaId, "all");
+        } else if ((r as any).retryable) return false;
+        else outbox.clearSent(op.mediaId, "all");
+        await pause(700);
+        continue;
+      }
+
+      const f = op.fields;
+      const payload: Parameters<typeof push.sendSave>[1] = { mediaId: op.mediaId };
+      const remoteProgress = remote?.progress ?? 0;
+      const ahead = typeof f.progress === "number" && f.progress > remoteProgress;
+      if (typeof f.progress === "number" && (ahead || !remoteNewer)) payload.progress = f.progress;
+      if (f.status !== undefined) {
+        const wentForward =
+          ahead &&
+          (f.status === "COMPLETED" || (f.status === "CURRENT" && LIVE_STATUSES.has(remote?.status ?? null)));
+        if (!remoteNewer || wentForward) payload.status = f.status;
+      }
+      if (!remoteNewer) {
+        for (const k of [
+          "score",
+          "repeat",
+          "notes",
+          "startedAt",
+          "completedAt",
+          "private",
+          "hiddenFromStatusLists",
+          "customLists",
+        ] as const)
+          if (f[k] !== undefined) (payload as any)[k] = f[k];
+      } else if (payload.status === "COMPLETED" && f.completedAt) {
+        payload.completedAt = f.completedAt;
+      } else if (payload.status === "CURRENT" && f.startedAt && !remote?.startedAt) {
+        payload.startedAt = f.startedAt;
+      }
+      if (Object.keys(payload).length === 1) {
+        // Rien qui l'emporte sur AniList : le geste est caduc.
+        outbox.clearSent(op.mediaId, "all");
+        continue;
+      }
+      const r = await push.sendSave(token, payload, { manual: !!op.manual });
+      if (r.ok) {
+        outbox.clearSent(op.mediaId, "all");
+        const base = remote ?? local(op.mediaId);
+        if (base)
+          byId.set(op.mediaId, {
+            ...base,
+            ...(payload as any),
+            status: r.saved.status,
+            score: r.saved.score && r.saved.score > 0 ? r.saved.score : null,
+            progress: r.saved.progress,
+          });
+        meta.set(op.mediaId, { entryId: r.saved.id, updatedAtMs: Date.now() });
+      } else if (r.retryable) {
+        return false;
+      } else {
+        outbox.clearSent(op.mediaId, "all");
+      }
+      await pause(700);
+    }
+  }
+
+  const favs = outbox.pendingFavourites();
+  if (favs.length) {
+    const { loadFavourites, toggleFavourite } = await import("@/lib/anilist/favouritesCache");
+    // L'état RÉEL d'AniList (sans les bascules en attente), puis seulement ce qui diffère.
+    const current = await loadFavourites(token, { force: true });
+    if (!current) return false;
+    for (const fav of favs) {
+      if (current.has(fav.mediaId) !== fav.want) {
+        const now = await toggleFavourite(fav.mediaId, token, { queue: false });
+        if (now !== fav.want) return false;
+        await pause(700);
+      }
+      outbox.clearFavourite(fav.mediaId);
+    }
+  }
+  return true;
+}
+
+function local(mediaId: number): LocalEntry | undefined {
+  return getLocalList()[mediaId];
+}
+
+/** Les entrées locales qu'une modification EN ATTENTE protège du miroir. */
+async function pendingIds(): Promise<{ saves: Set<number>; deletes: Set<number> }> {
+  const { pendingOps } = await import("./anilistOutbox");
+  const saves = new Set<number>();
+  const deletes = new Set<number>();
+  for (const op of pendingOps()) (op.kind === "delete" ? deletes : saves).add(op.mediaId);
+  return { saves, deletes };
+}
+
 export async function fullSyncFromAniList(
-  { replace = false }: { replace?: boolean } = {},
+  { replace = false, merge = false }: { replace?: boolean; merge?: boolean } = {},
 ): Promise<{ ok: boolean; count: number }> {
   const prefs = getSyncPrefs();
-  const session = await getAniListSession(prefs);
+  const session = await getAniListSession(prefs, merge);
   const token = session?.user?.token;
   const userName = session?.user?.name;
   if (!token || !userName) return { ok: false, count: 0 };
 
   try {
-    const byId = await fetchAniListListMap(token, userName);
+    const meta = new Map<number, RemoteMeta>();
+    const byId = await fetchAniListListMap(token, userName, meta);
     if (!byId) return { ok: false, count: 0 };
+    /* AniList répond : on lui renvoie d'abord ce qui attendait (la file), puis
+       le miroir applique le résultat. Un rejeu interrompu (AniList refuse
+       encore) laisse la file, et le miroir ci-dessous la protège. Sur un
+       remplacement voulu (« AniList écrase cet appareil »), rien n'est rejoué :
+       c'est le choix de l'utilisateur. */
+    if (!replace && byId.size) await flushOutbox(token, prefs, byId, meta).catch(() => false);
+    const pending = replace ? { saves: new Set<number>(), deletes: new Set<number>() } : await pendingIds();
     /* ── UNE LISTE VIDE N'EST PAS UNE LISTE, C'EST UNE PANNE ─────────
      *
      * Les deux branches ci-dessous finissent par `importEntries(…, "replace")`,
@@ -183,6 +362,36 @@ export async function fullSyncFromAniList(
       return { ok: true, count };
     }
 
+    /* ── LE MIROIR DE LECTURE, QUI NE DÉTRUIT RIEN ──────────────────────────
+     *
+     * Pour un compte AniList lié dont la synchro est ÉTEINTE. Le site avait
+     * alors deux mémoires : le profil lisait AniList au rendu serveur et
+     * annonçait 381 animés terminés, pendant que les badges et les pages
+     * d'anime lisaient une liste locale vide — d'où une fiche qui proposait
+     * l'épisode 1 d'une série finie, et pas un seul badge accordé.
+     *
+     * Les pages ont été corrigées en lisant AniList directement
+     * (lib/list/useListStatus.ts), mais l'évaluateur de badges, lui, lit la
+     * liste locale de façon SYNCHRONE (lib/badges/evaluate.ts) et ne peut pas
+     * attendre un aller-retour réseau. Il lui faut donc les entrées sur place.
+     *
+     * `merge` ET SURTOUT PAS le miroir strict d'en dessous : celui-ci laisse
+     * tomber les entrées qui n'existent QUE localement, ce qui est juste quand
+     * l'utilisateur a désigné AniList comme source de vérité, et une perte de
+     * données quand il ne l'a pas fait. Le mode « merge » ajoute ce qui manque,
+     * garde toute entrée locale plus récente (règle `updatedAt` dans
+     * `importEntries`), et ne supprime jamais rien. */
+    if (merge) {
+      // Une modification encore en attente d'envoi n'est pas écrasée par AniList.
+      const count = importEntries(
+        Array.from(byId.values()).filter(
+          (e) => !pending.saves.has(e.mediaId) && !pending.deletes.has(e.mediaId),
+        ),
+        "merge",
+      );
+      return { ok: true, count };
+    }
+
     // ── Strict mirror of AniList ───────────────────────────────────
     // While sync is on, AniList is the SINGLE source of truth and the local
     // list must show EXACTLY what AniList holds — nothing more. An anime with
@@ -198,10 +407,19 @@ export async function fullSyncFromAniList(
     const localNow = getLocalList();
     const resolved: LocalEntry[] = [];
     for (const remote of Array.from(byId.values())) {
+      // Supprimé ici, suppression pas encore envoyée : il reste absent.
+      if (pending.deletes.has(remote.mediaId)) continue;
       const local = localNow[remote.mediaId];
-      resolved.push(local ? reconcileEntry(local, remote) : remote);
+      // Modifié ici, pas encore envoyé : la version locale tient jusqu'au rejeu.
+      if (local && pending.saves.has(remote.mediaId)) resolved.push(local);
+      else resolved.push(local ? reconcileEntry(local, remote) : remote);
     }
-    // NOTE: local-only entries are intentionally NOT carried over — see above.
+    // NOTE: local-only entries are intentionally NOT carried over — see above —
+    // SAUF celles qu'une modification en attente porte (ajoutées pendant une
+    // panne : AniList ne les a pas encore reçues).
+    for (const id of Array.from(pending.saves)) {
+      if (!byId.has(id) && localNow[id]) resolved.push(localNow[id]);
+    }
     const count = importEntries(resolved, "replace");
     return { ok: true, count };
   } catch {
@@ -302,7 +520,11 @@ export async function fullSyncToAniList(): Promise<{ ok: boolean; count: number 
     if (result.startedAt) payload.startedAt = result.startedAt;
     if (result.completedAt) payload.completedAt = result.completedAt;
 
-    const saved = await saveMediaListEntry(token, payload);
+    const saved = await saveMediaListEntry(token, payload, {
+      remote: remote
+        ? { status: remote.status ?? null, startedAt: remote.startedAt ?? null, completedAt: remote.completedAt ?? null }
+        : null,
+    });
     if (!saved) continue;
     count++;
     // Keep the client AniList cache consistent with what we just wrote.
@@ -385,8 +607,12 @@ const recentlyFinished = new Set<string>();
 export type EpisodeFinishedArgs = {
   aniId: number;
   episode: number;
-  /** Total episodes when known (caps progress + decides COMPLETED). */
+  /** Total episodes when known (caps progress). */
   total?: number | null;
+  /** L'anime a FINI sa diffusion (AniList FINISHED / CANCELLED). Seul ce
+   *  drapeau autorise le passage en COMPLETED (20/11/2026, Luc) : pour un anime
+   *  en cours, le dernier episode SORTI n'est pas le dernier episode. */
+  finished?: boolean;
   title?: LocalTitle;
   coverImage?: string | null;
 };
@@ -413,8 +639,13 @@ function advanceProgress(aniId: number, current: number, episode: number): numbe
   // Rattrapage normal (episode suivant, ou re-visionnage d'un episode deja
   // compte) : rien a verifier.
   if (episode <= current + 1) return Math.max(current, episode);
+  /* La table lue UNE fois : `getProgress` la relisait et la re-parsait a
+     chaque episode — jusqu'a des centaines de fois pour un saut dans une longue
+     serie, sur une table qui couvre tous les animes de l'appareil. Meme cle
+     que progress.ts (`${aniId}:${episode}`). */
+  const map = readProgressMap();
   let n = current;
-  while (n < episode && isCompleted(getProgress(aniId, n + 1))) n++;
+  while (n < episode && isCompleted(map[`${aniId}:${n + 1}`])) n++;
   return n;
 }
 
@@ -430,10 +661,22 @@ function advanceProgress(aniId: number, current: number, episode: number): numbe
  * AniList push (only when master enabled + session): mirror progress/status,
  * respecting the individual autoProgress / autoWatching toggles.
  */
+/**
+ * LES ENVOIS AUTOMATIQUES VERS ANILIST NE PARTENT QUE DE LA PROD (25/10/2026,
+ * Luc : « il m'arrive bcp de modifier mes anime par erreur » en testant sur la
+ * dev). Sur dev.aniscroll.com, localhost ou une preview, un épisode fini met à
+ * jour la liste LOCALE seulement ; AniList n'est touché que depuis
+ * aniscroll.com. Le nom d'hôte et pas NODE_ENV : la dev est un build de
+ * production (cf. serverPerf.ts).
+ */
+function autoPushAllowed(): boolean {
+  return anilistWritesAllowed(); // une seule règle : lib/anilist/writeGuard
+}
+
 export async function onEpisodeFinished(
   args: EpisodeFinishedArgs,
 ): Promise<{ completed: boolean }> {
-  const { aniId, episode, total, title, coverImage } = args;
+  const { aniId, episode, total, title, coverImage, finished } = args;
   if (!Number.isFinite(aniId) || !Number.isFinite(episode) || episode <= 0)
     return { completed: false };
 
@@ -457,7 +700,9 @@ export async function onEpisodeFinished(
      se donnerait a chaque import. La distinction est deja documentee sur le
      champ lui-meme (lib/list/localList.ts). */
   const lastActivity = prev?.activityAt ?? null;
-  if (lastActivity && Date.now() - lastActivity > 30 * 86_400_000) {
+  /* Un épisode qui CONTINUE : une relecture d'un anime fini n'est pas une reprise. */
+  const continues = episode > (prev?.progress ?? 0) && prev?.status !== "COMPLETED" && prev?.status !== "REPEATING";
+  if (continues && lastActivity && Date.now() - lastActivity > 30 * 86_400_000) {
     import("../badges/facts").then((f) => f.recordFlag("comeback")).catch(() => {});
   }
   const totalEp = Number.isFinite(total as number) && (total as number) > 0 ? (total as number) : null;
@@ -484,7 +729,8 @@ export async function onEpisodeFinished(
   // wasn't already), so the caller can offer the rate-on-complete popup exactly
   // once — not every time the user re-finishes the last episode.
   let justCompleted = false;
-  if (totalEp != null && nextProgress >= totalEp) {
+  const reachedEnd = finished === true && totalEp != null && nextProgress >= totalEp;
+  if (reachedEnd) {
     justCompleted = prev?.status !== "COMPLETED";
     nextStatus = "COMPLETED";
     patch.status = "COMPLETED";
@@ -492,7 +738,8 @@ export async function onEpisodeFinished(
   }
   upsertLocalEntry(aniId, patch);
 
-  // ── AniList push (opt-in) ──────────────────────────────────────
+  // ── AniList push (opt-in, prod only) ───────────────────────────
+  if (!autoPushAllowed()) return { completed: justCompleted };
   const session = await getAniListSession(prefs);
   if (!session?.user?.token) return { completed: justCompleted };
   const token = session.user.token;
@@ -510,7 +757,7 @@ export async function onEpisodeFinished(
     const there = userName ? await remoteProgress(token, userName, aniId) : null;
     if (there == null || nextProgress > there) payload.progress = nextProgress;
   }
-  if (totalEp != null && nextProgress >= totalEp) {
+  if (reachedEnd) {
     payload.status = "COMPLETED";
     payload.completedAt = todayFuzzy();
   } else if (prefs.autoWatching) {
@@ -588,7 +835,8 @@ export async function runAutoPauseSweep(): Promise<void> {
     });
   }
 
-  // Push upstream only if enabled + connected.
+  // Push upstream only if enabled + connected, and only from prod.
+  if (!autoPushAllowed()) return;
   const session = await getAniListSession(prefs);
   const token = session?.user?.token;
   const userName = session?.user?.name;

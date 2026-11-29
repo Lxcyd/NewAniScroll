@@ -22,18 +22,26 @@ const ENDPOINT = "https://api.resend.com/emails";
  * sent every preview deploy's links to production — where the route may not
  * even exist yet — and the token then 404s instead of working.
  *
- * `x-forwarded-*` is what Vercel's proxy sets; the env vars are the fallback
- * for a context with no request (there is none today, but the signature
- * allows it).
+ * `x-forwarded-*` is what Vercel's proxy sets, but it is client input: only a
+ * host from the closed list below may end up in a mail, otherwise a forged
+ * header would send the token to someone else's site. Anything else falls back
+ * to NEXTAUTH_URL.
  */
 export function originFromRequest(req?: NextApiRequest): string {
-  const host = req?.headers["x-forwarded-host"] || req?.headers.host;
-  if (host) {
-    const proto = req?.headers["x-forwarded-proto"] || "https";
-    const h = Array.isArray(host) ? host[0] : host;
-    const p = Array.isArray(proto) ? proto[0] : proto;
-    return `${p}://${h}`;
-  }
+  const raw = req?.headers["x-forwarded-host"] || req?.headers.host;
+  const host = String((Array.isArray(raw) ? raw[0] : raw) || "").toLowerCase();
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return `http://${host}`;
+  // Les *.vercel.app : seulement ceux que Vercel déclare pour CE déploiement
+  // (un motif sur le nom du projet serait imitable par n'importe qui).
+  const allowed = [
+    "aniscroll.com",
+    "www.aniscroll.com",
+    "dev.aniscroll.com",
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ];
+  if (host && allowed.includes(host)) return `https://${host}`;
   if (process.env.NEXTAUTH_URL) return process.env.NEXTAUTH_URL.replace(/\/$/, "");
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return "https://aniscroll.com";
@@ -51,6 +59,7 @@ async function send(to: string, subject: string, html: string): Promise<boolean>
   }
   try {
     const res = await fetch(ENDPOINT, {
+      signal: AbortSignal.timeout(8000),
       method: "POST",
       headers: {
         "Content-Type": "application/json",

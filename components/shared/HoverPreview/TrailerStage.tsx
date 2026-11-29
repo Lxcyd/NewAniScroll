@@ -119,8 +119,15 @@ const OVERSCAN = 1.12;
  */
 const MAX_ZOOM = 1.6;
 
-/** The card's own top corners, which a layer drawn above it has to repeat. */
-const RADIUS = "12px 12px 0 0";
+/**
+ * The card's own top corners (12 px, bottom square), which a layer drawn above
+ * it has to repeat — en masque (cf. le style du cadre). SVG SANS taille propre :
+ * il prend celle du cadre, les pourcentages s'y résolvent et le rayon reste de
+ * 12 px quelle que soit la carte. Le second rect équarrit le bas.
+ */
+const STAGE_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' rx='12'/><rect y='50%' width='100%' height='50%'/></svg>",
+)}")`;
 
 /**
  * REVEAL ON PROOF, NOT ON A CLOCK — the rule that finally kills the boot frame.
@@ -217,6 +224,34 @@ const MIRRORED = new Set([
 const SYNC_TOLERANCE_S = 0.3;
 /** And never two corrections in a row without giving the first one time to land. */
 const SYNC_COOLDOWN_MS = 2500;
+
+/**
+ * LA COPIE SUIT L'ÉTAT DE L'IMAGE, PAS SEULEMENT NOS ORDRES.
+ *
+ * MIRRORED ne relaie que les commandes que NOUS envoyons. Or le lecteur visible
+ * se met aussi en pause tout seul, et le cas mesuré sur dev est banal : le son
+ * est actif par défaut, `reveal` envoie `unMute`, et un Chrome sans geste sur la
+ * page refuse la lecture sonore — le lecteur rapporte PAUSED à 0,00 s. La copie,
+ * muette, n'a aucune raison de s'arrêter : elle est à 10 s de trailer au bout de
+ * dix secondes, et le halo défile en couleurs d'autres scènes autour d'une image
+ * figée. C'est la lumière « fausse en pause ».
+ *
+ * Donc une pause qui DURE (plus de PAUSE_SETTLE_MS : un recalage peut en
+ * rapporter une passagère) fige la copie sur la position exacte du lecteur
+ * visible — `seekTo` sur un lecteur en pause le laisse en pause, vérifié —, et
+ * une lecture qui reprend relance une copie restée à l'arrêt. Répété toutes les
+ * GLOW_STATE_RETRY_MS tant que la copie dit autre chose : un ordre visant un
+ * lecteur occupé à charger est perdu, on l'a assez appris.
+ */
+const PAUSE_SETTLE_MS = 400;
+const GLOW_STATE_RETRY_MS = 1000;
+/**
+ * Écart toléré entre les deux images figées. Une pause au bouton les arrête à
+ * ~10-40 ms l'une de l'autre (mesuré) : rien à corriger. Au-delà d'une poignée
+ * d'images, une coupe peut tomber entre les deux et le halo prend la couleur
+ * d'un autre plan.
+ */
+const PAUSED_FRAME_TOLERANCE_S = 0.1;
 
 /**
  * The head start the copy is given, in seconds.
@@ -324,6 +359,18 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
    * costs three 4 KB JPEGs it has already fetched to measure the black bars.
    */
   const dataSaver = useDataSaver();
+  /**
+   * Telephone (apercu a l'appui long). Deux choses n'y ont pas leur place :
+   *  - le demarrage a vide du lecteur : il partait des qu'un doigt touchait une
+   *    jaquette, donc a chaque defilement, et un lecteur YouTube cache coute
+   *    cher en memoire a Safari iOS (rechargements de page signales le 22/10) ;
+   *  - la copie floutee (34 px sur une video) : un deuxieme decodeur et un
+   *    flou anime, ce que le GPU d'un telephone paie le plus cher.
+   */
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+  }, []);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -336,6 +383,12 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
   const glowSeenRef = useRef(0);
   /** When the copy was last pulled back into line. See SYNC_COOLDOWN_MS. */
   const lastSyncRef = useRef(0);
+  /** Le dernier état rapporté par la copie. Cf. PAUSE_SETTLE_MS. */
+  const glowStateRef = useRef<unknown>(undefined);
+  /** Depuis quand le lecteur VISIBLE est en pause, 0 s'il ne l'est pas. */
+  const pausedSinceRef = useRef(0);
+  /** Dernier ordre d'état envoyé à la copie. Cf. GLOW_STATE_RETRY_MS. */
+  const lastGlowStateFixRef = useRef(0);
   const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const volCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -545,6 +598,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     atRef.current = 0;
     atSeenRef.current = performance.now();
     runningRef.current = true;
+    pausedSinceRef.current = 0;
     setVisible(true);
     setPaused(false);
     handlersRef.current?.onPlaying(true);
@@ -594,6 +648,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
    */
   useEffect(() => {
     if (bootId !== null) return;
+    if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     let release: (() => void) | null = null;
     const claim = () => {
       release = onFirstTrailer((id) => setBootId((cur) => cur ?? id));
@@ -628,6 +683,8 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     glowAtRef.current = 0;
     glowSeenRef.current = 0;
     lastSyncRef.current = 0;
+    pausedSinceRef.current = 0;
+    lastGlowStateFixRef.current = 0;
     setVisible(false);
     // The button must not open on the pause icon because the LAST card was left
     // paused — the state belongs to the showing, not to the player.
@@ -911,11 +968,18 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        * driving the reveal of the picture.
        */
       if (e.source === glowFrameRef.current?.contentWindow) {
-        const t = (data?.info as { currentTime?: unknown } | null | undefined)?.currentTime;
+        const gi = data?.info as
+          | { currentTime?: unknown; playerState?: unknown }
+          | null
+          | undefined;
+        const t = gi?.currentTime;
         if (typeof t === "number") {
           glowAtRef.current = t;
           glowSeenRef.current = performance.now();
         }
+        // Son état aussi : c'est lui qui dit si une pause relayée a été obéie.
+        const gs = data?.event === "onStateChange" ? data.info : gi?.playerState;
+        if (gs !== undefined) glowStateRef.current = gs;
         return;
       }
       // Anything at all from the player means it is past its boot and will obey
@@ -1029,13 +1093,17 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
         if (shownRef.current) handlersRef.current?.onPlaying(true);
         // The picture is moving, so the local clock may run between messages.
         runningRef.current = true;
+        pausedSinceRef.current = 0;
       } else if (state === PAUSED) {
         setPaused(true);
         if (shownRef.current) handlersRef.current?.onPlaying(false);
         runningRef.current = false;
+        // Qu'elle vienne de nous ou pas : cf. PAUSE_SETTLE_MS.
+        if (!pausedSinceRef.current) pausedSinceRef.current = performance.now();
       } else if (state === ENDED) {
         // The position stops here rather than being extrapolated past the end.
         runningRef.current = false;
+        pausedSinceRef.current = 0;
       }
     };
 
@@ -1123,6 +1191,32 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
         }
       }
       /*
+       * Et son ÉTAT sur celui de l'image — cf. PAUSE_SETTLE_MS pour la pause
+       * que le lecteur visible se donne tout seul.
+       */
+      if (now - lastGlowStateFixRef.current > GLOW_STATE_RETRY_MS) {
+        const pausedFor = pausedSinceRef.current ? now - pausedSinceRef.current : 0;
+        if (pausedFor > PAUSE_SETTLE_MS) {
+          if (
+            glowStateRef.current === PLAYING ||
+            Math.abs(glowAtRef.current - atRef.current) > PAUSED_FRAME_TOLERANCE_S
+          ) {
+            lastGlowStateFixRef.current = now;
+            // Sans l'avance : une image figée n'a aucun retard de rendu à
+            // rattraper, elle doit être la même que celle de la carte.
+            postGlow("pauseVideo");
+            postGlow("seekTo", [atRef.current, true]);
+            // Tenu pour fait jusqu'à preuve du contraire : si la pause est
+            // perdue, la copie continue de rapporter PLAYING et sa position,
+            // et le prochain passage recommence.
+            glowAtRef.current = atRef.current;
+          }
+        } else if (runningRef.current && glowStateRef.current === PAUSED) {
+          lastGlowStateFixRef.current = now;
+          postGlow("playVideo");
+        }
+      }
+      /*
        * A TRIANGLE, NOT THE PLAYHEAD — measured, and the correction is the whole
        * point of this file's last three attempts.
        *
@@ -1205,10 +1299,12 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       setPaused(false);
       atSeenRef.current = performance.now();
       runningRef.current = true;
+      pausedSinceRef.current = 0;
     } else {
       post("pauseVideo");
       setPaused(true);
       runningRef.current = false;
+      pausedSinceRef.current = performance.now();
     }
   };
 
@@ -1372,7 +1468,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        * carries it, and is cut short below the picture — light off a screen does
        * not wrap round to backlight the text under it.
        */}
-      {!dataSaver && (
+      {!dataSaver && !touch && (
         <div
           className="pointer-events-none fixed z-[79]"
           aria-hidden
@@ -1476,7 +1572,19 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       onPointerMove={wake}
       onPointerLeave={sleep}
       style={{
-        borderRadius: RADIUS,
+        /*
+         * UN MASQUE, PAS UN CLIP (28/10/2026). L'iframe YouTube est une surface
+         * à part (OOPIF) : border-radius comme clip-path la découpent avec leur
+         * propre lissage, différent de celui du voile et du fond posés dessus.
+         * Au bord de la courbe, la vidéo couvrait moins que le voile noir et
+         * le pixel tombait SOUS le fond et la vidéo (−10 à −14 niveaux mesurés) :
+         * le liseré sombre. Un masque s'applique une fois, à l'image finale de
+         * tout le bloc — mesuré propre, aucun pixel du bord sous ses voisins.
+         */
+        WebkitMaskImage: STAGE_MASK,
+        maskImage: STAGE_MASK,
+        WebkitMaskSize: "100% 100%",
+        maskSize: "100% 100%",
         /*
          * Position and size are written by the layout effect, NOT here — React
          * would otherwise reassert them on every render and undo the follow.

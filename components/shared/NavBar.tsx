@@ -10,12 +10,15 @@ import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
 import { pickAvatar } from "@/lib/auth/avatar";
+import { isFrameAsset } from "@/lib/profile/frames";
+import { FrameImage } from "@/components/profile/FramedAvatar";
 import { profileHref } from "@/lib/profile/href";
 import Logo from "./Logo";
 import ChangelogButton from "./ChangelogButton";
 import ReportButton from "./ReportButton";
 import NotificationBell from "./NotificationBell";
 import LanguageToggle from "./LanguageToggle";
+import MobileNav from "./MobileNav";
 import { isAdminSession } from "@/lib/auth/isAdmin";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useNavOnLight } from "@/lib/color/navContrast";
@@ -32,6 +35,15 @@ const TOP_BUTTON_AT = 180;
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), {
   ssr: false,
 });
+
+/* Le menu de l'avatar en panneau, pour le tactile : charge au premier appui. */
+const AccountSheet = dynamic(() => import("./mobile/AccountSheet"), { ssr: false });
+
+/* Ecran tactile ou etroit : le menu de l'avatar ne peut pas s'ouvrir au survol,
+   un appui ouvre donc le panneau au lieu de mener au profil. Lu au moment de
+   l'appui (pas de rendu different serveur/client). Le PC a souris n'est pas
+   concerne : il garde le survol et le clic vers le profil. */
+const TOUCH_MENU = "(hover: none), (max-width: 767px)";
 
 const getScrollPosition = (el: Window | Element = window) => {
   if (el instanceof Window) {
@@ -77,6 +89,9 @@ export function Navbar({
   const [pastTopButton, setPastTopButton] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const touchMenu = () =>
+    typeof window !== "undefined" && window.matchMedia(TOUCH_MENU).matches;
 
   const openAuth = (view: "signin" | "signup") => {
     setAuthView(view);
@@ -90,8 +105,11 @@ export function Navbar({
      pseudo; "-" separates it, since a browser would swallow everything after a
      "#" as a fragment and the server would never see it. */
   const avatarUrl = pickAvatar(session?.user);
+  const frame = (session?.user as any)?.frame;
+  const frameAsset = isFrameAsset(frame) ? frame : null;
   const profileTarget = profileHref(session?.user);
   const { setIsOpen } = useSearch();
+
 
   const year = new Date().getFullYear();
   const season = getCurrentSeason();
@@ -172,7 +190,7 @@ export function Navbar({
         //     into the navbar's box.
         //   - `backface-visibility: hidden` hints to the compositor that
         //     the navbar is fully opaque, killing edge-sampling artefacts.
-        className={`fixed top-0 left-0 right-0 z-[9999] w-full ${PAD_X} py-2 rounded-none border-0 ${
+        className={`as-navbar fixed top-0 left-0 right-0 z-[9999] w-full ${PAD_X} py-2 rounded-none border-0 ${
           bgHover ? "hover:bg-tersier" : ""
         } ${scrolled ? "bg-tersier" : ""} ${
           onLight ? "nav-on-light" : ""
@@ -329,7 +347,9 @@ export function Navbar({
                 /* `nav-chrome` = "recolour me when the navbar sits on light
                    artwork" (styles/globals.css). Same marker on the bell /
                    report / changelog buttons, which live in their own files. */
-                className="nav-chrome flex-center w-9 h-9 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                /* Sous 640 px il passe dans le panneau du compte (AccountSheet) :
+                   la barre n'a pas la place pour cinq icones et l'avatar. */
+                className="nav-chrome flex-center max-sm:!hidden w-9 h-9 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -351,30 +371,47 @@ export function Navbar({
                 lets them tweak preferences (title language, etc.) before
                 signing in. The signed-in variant keeps the avatar image
                 + click-to-profile behaviour. */}
+            {/* (Une pastille comptant les badges non vus a vecu ici le temps d'un
+                aller-retour, le 23/09 : un chiffre de plus sur l'avatar, pour une
+                chose qu'on decouvre tres bien en ouvrant l'onglet.) */}
             <div className="w-10 h-10 relative flex flex-col items-center group shrink-0">
               {session ? (
                 <button
                   type="button"
-                  onClick={() => router.push(profileTarget)}
-                  className="rounded-full w-10 h-10 bg-white/30 overflow-hidden"
+                  onClick={() =>
+                    touchMenu() ? setSheetOpen(true) : router.push(profileTarget)
+                  }
+                  className="relative w-10 h-10 rounded-full"
                   title={t("nav.profile")}
                 >
-                  {avatarUrl ? (
-                    <Image
-                      src={avatarUrl}
-                      alt="avatar"
-                      width={64}
-                      height={64}
-                      className="w-10 h-10 object-cover"
+                  <span className="block w-10 h-10 overflow-hidden rounded-full bg-white/30">
+                    {avatarUrl ? (
+                      <Image
+                        src={avatarUrl}
+                        alt="avatar"
+                        width={64}
+                        height={64}
+                        className="w-10 h-10 object-cover"
+                      />
+                    ) : (
+                      <UserIcon className="w-full h-full translate-y-1" />
+                    )}
+                  </span>
+                  {/* Le cadre du profil, comme sur la page (08/11/2026, Luc) :
+                      1,2 fois l'avatar, posé dessus (cf. FramedAvatar). */}
+                  {frameAsset ? (
+                    <FrameImage
+                      asset={frameAsset}
+                      className="pointer-events-none absolute -left-[10%] -top-[10%] h-[120%] w-[120%] max-w-none select-none"
                     />
-                  ) : (
-                    <UserIcon className="w-full h-full translate-y-1" />
-                  )}
+                  ) : null}
                 </button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => openAuth("signin")}
+                  onClick={() =>
+                    touchMenu() ? setSheetOpen(true) : openAuth("signin")
+                  }
                   title={t("nav.signIn")}
                   className={`w-10 h-10 rounded-full overflow-hidden shrink-0 ${
                     onLight ? "bg-black/10 text-black/70" : "bg-white/30"
@@ -454,6 +491,12 @@ export function Navbar({
         initialView={authView}
         onClose={() => setAuthOpen(false)}
       />
+      {sheetOpen && (
+        <AccountSheet open={sheetOpen} onClose={() => setSheetOpen(false)} onAuth={openAuth} />
+      )}
+      {/* Barre d'onglets du bas (< lg) — montee ici pour toutes les pages qui
+          ont une barre du haut ; invisible sur PC (lg:hidden). */}
+      <MobileNav />
       {toTop && (
         <button
           type="button"
@@ -467,7 +510,7 @@ export function Navbar({
             pastTopButton
               ? "-translate-x-6 opacity-100"
               : "translate-x-[100%] opacity-0"
-          } transform transition-all duration-300 ease-in-out fixed bottom-24 lg:bottom-14 right-0 z-[500]`}
+          } as-above-tabbar transform transition-all duration-300 ease-in-out fixed bottom-24 lg:bottom-14 right-0 z-[500]`}
         >
           <ArrowUpCircleIcon className="w-10 h-10 text-white" />
         </button>

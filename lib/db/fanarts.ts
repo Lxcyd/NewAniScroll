@@ -1,4 +1,6 @@
 import { getFanartsClient } from "@/lib/db/turso-fanarts";
+import { GALLERY_TYPES, isAcceptableLang } from "@/components/anime/v2/helpers";
+import { getFribbEntry } from "@/lib/fribb/fribbMap";
 
 /* Cloudflare Worker proxy in front of fanart.tv. Cached 1 year on
    330+ edges -> first paint of clearart/banner/cover is ~50ms worldwide
@@ -84,20 +86,41 @@ export async function loadFanarts(
     : ["safe", "safe-skipped", "manual-safe"];
   const placeholders = labels.map(() => "?").join(",");
 
+  /* LE `+` DEVANT `nsfw_label` EST VOULU (22/10/2026), ici et dans
+     countFanartsByType. Sans lui SQLite choisissait l'index des étiquettes
+     (idx_fanart_label / idx_fanart_classifier) plutôt que celui de l'anime :
+     il lisait TOUTES les images « sûres » de la table (~120 000 lignes) pour
+     en garder quelques dizaines. 283 M de lignes lues sur la base fanarts du
+     14 au 21/10, 80 % du quota Turso du mois. Le `+` interdit l'index sur
+     cette colonne ; EXPLAIN QUERY PLAN doit dire `USING INDEX … (anime_id=?)`. */
   try {
-    const r = await db.execute({
+    /* LES IMAGES D'UNE AUTRE SAISON (17/11/2026). fanart.tv range ses images
+       par série TVDB : toutes les saisons d'AniList partagent la même, et la
+       page de la saison 1 de Shingeki no Kyojin proposait les affiches des
+       saisons 2, 3 et 4 (Final Season comprise). Fribb dit de quelle saison
+       TVDB est cette entrée : une image `season*` numérotée pour une autre est
+       écartée. Sans saison connue (film, entrée absente de Fribb), rien ne
+       change. Une ligne Turso, gardée en mémoire par fribbMap. */
+    const [r, fribb] = await Promise.all([
+      db.execute({
       sql: `SELECT type, url, language, likes, season, nsfw_label, nsfw_score
               FROM anime_fanarts
              WHERE anime_id = ?
-               AND nsfw_label IN (${placeholders})
+               AND +nsfw_label IN (${placeholders})
                AND likes >= ?
              ORDER BY type, likes DESC`,
       args: [animeId, ...labels, minLikes],
-    });
+      }),
+      getFribbEntry(animeId).catch(() => null),
+    ]);
+    const saison = fribb?.tvdbSeason && fribb.tvdbSeason > 0 ? fribb.tvdbSeason : null;
 
     const types: Record<string, FanartRow[]> = {};
+    let total = 0;
     for (const row of r.rows) {
       const t = String(row.type);
+      if (saison != null && t.startsWith("season") && row.season != null && Number(row.season) !== saison) continue;
+      total++;
       if (!types[t]) types[t] = [];
       types[t].push({
         url: rewriteFanartUrl(String(row.url)),
@@ -112,11 +135,43 @@ export async function loadFanarts(
     return {
       animeId,
       includeNsfw,
-      total: r.rows.length,
+      total,
       types,
     };
   } catch (e: any) {
     console.warn(`[loadFanarts] failed for ${animeId}:`, e?.message);
     return null;
   }
+}
+
+/* Le compte par type de toute une liste, pour les sous-titres du studio de
+   profil (/api/v2/art-counts) : UNE requête au lieu d'un loadFanarts par
+   anime, et sans les URL. Mêmes règles que ce que la galerie montre —
+   étiquettes sûres seulement, et le filtre de `collectArtworks` (types gardés,
+   langue acceptable), sinon le compte annoncé ne serait pas celui affiché. */
+export async function countFanartsByType(
+  ids: number[]
+): Promise<Record<number, Record<string, number>>> {
+  const out: Record<number, Record<string, number>> = {};
+  const db = getFanartsClient();
+  if (!db || !ids.length) return out;
+  try {
+    const r = await db.execute({
+      sql: `SELECT anime_id, type, language
+              FROM anime_fanarts
+             WHERE anime_id IN (${ids.map(() => "?").join(",")})
+               AND +nsfw_label IN ('safe', 'safe-skipped', 'manual-safe')`,
+      args: ids,
+    });
+    for (const row of r.rows) {
+      const type = String(row.type);
+      if (!GALLERY_TYPES.has(type)) continue;
+      if (!isAcceptableLang(row.language != null ? String(row.language) : null)) continue;
+      const types = (out[Number(row.anime_id)] ??= {});
+      types[type] = (types[type] || 0) + 1;
+    }
+  } catch (e: any) {
+    console.warn(`[countFanartsByType] failed:`, e?.message);
+  }
+  return out;
 }

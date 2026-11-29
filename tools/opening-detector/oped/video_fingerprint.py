@@ -116,12 +116,31 @@ class VideoFingerprint:
     n_frames: int        # keyframes actually decoded (coverage/debug stat)
 
     def save(self, path) -> None:
-        np.savez_compressed(path, hashes=self.hashes, times=self.times, n_frames=self.n_frames)
+        # Ecriture atomique : un processus tue pendant l'ecriture laissait un
+        # .npz vide (60 octets) ou tronque, que chaque run suivant rechargeait
+        # — 18 trouves le 28/09, autant de calages image en echec permanent.
+        path = Path(path)
+        tmp = path.with_name(path.name + ".part.npz")
+        np.savez_compressed(tmp, hashes=self.hashes, times=self.times, n_frames=self.n_frames)
+        tmp.replace(path)
 
     @classmethod
     def load(cls, path) -> "VideoFingerprint":
         d = np.load(path)
         return cls(d["hashes"], d["times"], int(d["n_frames"]))
+
+    @classmethod
+    def load_or_none(cls, path) -> "VideoFingerprint | None":
+        """Un cache illisible est un cache ABSENT : on le supprime et on
+        redecode, au lieu d'echouer a chaque run."""
+        try:
+            return cls.load(path)
+        except Exception:
+            try:
+                Path(path).unlink()
+            except OSError:
+                pass
+            return None
 
 
 @dataclass
@@ -282,7 +301,8 @@ def keyframe_hashes_abs(
     window is stable across re-runs and the native decode is skipped on a hit.
     Rounded to 0.1s so trivial float jitter doesn't miss the cache.
     """
-    from .audio import _hls_flags, _input_headers
+    from .audio import _container_start, _hls_flags, _input_headers
+    from .hls_cache import local_mp4, local_window
     from .megaplay import is_megaplay, materialize_window
 
     cache_file = None
@@ -295,24 +315,36 @@ def keyframe_hashes_abs(
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file = cache_dir / f"{safe}.abs{s_tag}_{d_tag}.fps{f_tag}.vfp.npz"
         if cache_file.exists():
-            return VideoFingerprint.load(cache_file)
+            cached = VideoFingerprint.load_or_none(cache_file)
+            if cached is not None:
+                return cached
 
     # Megaplay's HLS segments are PNG-decoy-wrapped (ffmpeg sees a lone
     # `Video: png`, no real video/audio). Materialise the window as a local,
     # de-PNG'd .ts that keeps the same absolute PTS, so the `-copyts -ss/-to`
     # decode below works on it unchanged. See oped/megaplay.py + audio.py.
-    if is_megaplay(src, referer):
-        src = materialize_window(src, start_abs, dur, referer=referer)
+    # Meme fenetre locale que l'audio (oped/hls_cache.py). Et la MEME correction
+    # de recherche : sur un .ts local qui ne commence pas a 0, `-ss` est relatif
+    # au debut du conteneur (cf. audio.decode_audio_abs). Elle manquait ici :
+    # une fenetre megaplay tardive (l'ED) cherchait a ~2x le temps demande, au
+    # dela de la fin, et ne decodait rien — l'image ne pouvait jamais confirmer.
+    seek = start_abs
+    local = local_window(src, start_abs, dur, referer=referer, want="video") or local_mp4(src, referer=referer)
+    if local is None and is_megaplay(src, referer):
+        local = materialize_window(src, start_abs, dur, referer=referer)
+    if local is not None:
+        src = local
         referer = None
+        seek = max(0.0, start_abs - _container_start(src))
 
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "info"]
     cmd += _input_headers(src, referer)
     cmd += _hls_flags(src)
     # -to (ABSOLUTE end, before -i) not -t: with -copyts the timeline is absolute
     # so -t truncates to ~nothing on HLS (megaplay: 2 frames). See audio.py.
-    cmd += ["-copyts", "-ss", str(start_abs)]
+    cmd += ["-copyts", "-ss", str(seek)]
     if dur is not None:
-        cmd += ["-to", str(start_abs + dur)]
+        cmd += ["-to", str(seek + dur)]
     cmd += ["-i", src]
     # fps=None → NO fps filter: decode every native frame with its real pts. Used
     # for edge refinement, where sampling to a grid would cap precision at the
@@ -404,7 +436,9 @@ def extract_keyframe_hashes(
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file = cache_dir / f"{safe}{win_tag}{fps_tag}.vfp.npz"
         if cache_file.exists():
-            return VideoFingerprint.load(cache_file)
+            cached = VideoFingerprint.load_or_none(cache_file)
+            if cached is not None:
+                return cached
 
     hashes, times = _ffmpeg_keyframe_hashes(src, referer=referer, window=window, fps=fps)
     fp = VideoFingerprint(hashes, times, n_frames=len(hashes))

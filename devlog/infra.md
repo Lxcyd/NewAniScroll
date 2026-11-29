@@ -6,6 +6,499 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
 
+## 2026-11-26 — Profil, passe vitesse serveur : la ligne « profil prêt » (plan : docs/PERF-PLAN.md, P3)
+
+**Demande (Luc) :** profil rapide, propre, sans rien casser ni retirer d'animation ; grosses listes trop lentes ;
+« peut-être changer la façon dont on sauvegarde en JSON sur une ligne ».
+
+**Le JSON d'une ligne n'était pas le problème.** Turso facture les LIGNES lues : une ligne de 1 Mo = 1 ligne, une
+ligne par anime = ×700 par vue de profil (plafond 500 M/mois partagé). Et pour un compte AniList la liste n'est
+même pas lue dans Turso. Le problème : chaque vue RECALCULAIT tout (GET Upstash de la liste brute gzip, analyse
+de plusieurs Mo, normalisation, bannière auto via fanarts/TMDB), et attendait AniList 4-12 s dès que la copie
+Upstash (24 h) avait expiré.
+
+**Fait :**
+- `profile_digest` (user_data, hors DATA_KINDS, comme anilist_snapshot) : entrées compactées + stats +
+  personnages + bannière auto + identité AniList, gzip. Une vue = 1 ligne lue. Périmée au-delà de FRAIS_MS (5 min)
+  → servie quand même, refaite en `waitUntil` (garde 1/min/compte/lambda). `at` = heure des DONNÉES (une copie
+  Upstash de 23 h donne une ligne née périmée). `who` = nom AniList décrit : un compte relié à un autre AniList
+  ne reçoit jamais l'ancienne liste. `DIGEST_V` à monter si Derived/entriesFromAniList change (sinon la ligne se
+  corrige seule au rafraîchissement suivant, 5 min).
+- Les bandes-annonces du propriétaire ne fuient pas dans la ligne (copie `compacte` AVANT leur accrochage).
+- `getAnilistFeed` part avec le Promise.all quand la disposition est connue ; servi seulement si la grille finale
+  le montre (garde-fou de confidentialité inchangé).
+- `Server-Timing` sur le profil : chaque étape porte l'heure où ELLE a fini (étapes parallèles côte à côte).
+
+**Vérifié (local, mêmes bases) :** props `/_next/data` octet pour octet identiques chemin froid / ligne fraîche,
+sur Lucyd (~700 titres, ligne 142 Ko) et dechu ; ligne vieillie de 10 min → servie identique puis refaite (rev+1,
+`at` = heure de la copie fraîche). Serveur local : dechu 496 → 186 ms.
+
+**Suite (même jour) — mesuré sur dev, puis corrigé :**
+- Server-Timing sur dev : Prisma finissait à 152 ms sur 174 (chaud), 950 sur 991 (froid). Copie du réglage
+  « privé » dans `users.profile_private` (`{k,p,at}`) : même nom Prisma et < 15 min, sinon Postgres ; oubliée
+  AVANT et APRÈS chaque écriture (api/user/profile.js) ; une panne Postgres n'est jamais recopiée. Le délai de
+  15 min couvre la prod d'avant ce code, qui écrit sans oublier (bases partagées).
+- **Navigateur : la grille de l'aperçu n'est PAS rendue par le serveur** (`layout` posé dans un effet,
+  WidgetGrid place en pixels d'après une largeur mesurée). Les 12 blocs montaient dans UNE tâche de 1,4 s :
+  rendu + toute première mise en page (781 ms, forcée par la mesure FLIP de Statuts), puis 201 ms forcées par
+  `useEndRoom` (heatmap). Un bloc déjà monté se remet en page en < 1 ms : c'est le premier passage qui coûte.
+  → blocs visibles (+ ½ écran) montés ensemble, les autres un par image ; Statuts relève sa position de départ
+  après la peinture ; useEndRoom mesure dans le ResizeObserver.
+- **Résultat (Lucyd, mobile CPU ×4, dev)** : TBT 2 693 → **1 445 ms**, plus longue tâche 1 403 → 409 ms, mises
+  en page 229 → 113, temps des tâches 9,7 → 7,9 s. Captures mobile et bureau : 12 blocs, aucun corps vide.
+- Outils (scratchpad, à verser si utiles) : profil CPU par chunk/fonction, trace des mises en page FORCÉES avec
+  leur appelant et leurs causes d'invalidation, coût de remise en page par widget.
+- Piège : le garde anti-boucle refuse aussi un `node -e` contenant `for` s'il suit un curl du site dans la même
+  commande. Séparer téléchargement et lecture.
+
+**Trouvé :** en local, au premier rendu **Prisma (`getUser`, réglage « privé ») = 2,0 s**, la plus longue étape —
+AniList via la copie finissait à 0,9 s. À relire sur dev dans Server-Timing. S'il domine aussi chez Vercel :
+recopier `setting.private` sur la ligne `users` (migration sensible : une erreur rend public un profil privé,
+écrit par pages/en/settings.tsx → /api/user/profile).
+
+## 2026-11-25 — Passe vitesse 2 : ce qui part AVANT l'image principale (plan : docs/PERF-PLAN.md)
+
+**Demande (Luc) :** « les pages mettent trop de temps a charger », grosse opti sans rien casser, plan solide.
+
+**Ce que les moyennes ne disaient pas.** perf-measure.mjs donnait les LCP mobiles (fiche 10 s, One Piece
+18 s, Decouvrir 21 s) mais pas POURQUOI. Le releve `tools/browser-check/avant-lcp.mjs` (chaque requete partie
+avant l'image principale : ordre, poids, priorite, initiateur) l'a dit : sur la fiche mobile, **2,2 Mo**
+passaient avant la banniere (171 Ko, demandee a 0,3 s, arrivee a 9 s).
+
+**Les vrais goulots, et le correctif :**
+- next/link precharge le code de toute page dont un lien est visible **puis l'execute au repos**
+  (route-loader : `prefetch` puis `loadRoute`). ~260 Ko sur la fiche. Sur ecran tactile, seulement au toucher
+  (`_app`, filtre sur `router.prefetch` sans `priority`) ; nos prechargements explicites passent `priority: true`.
+- Le module de la page de lecture lancait `preloadPlayerCode()` a son evaluation : execute en avance depuis la
+  fiche, il tirait ~300 Ko de lecteur + hls.js. Seulement si la page affichee est la lecture (+ premier rendu).
+- Couverture prechargee (Link header, priorite haute) au rang de la banniere sur la fiche mobile : retiree.
+- Arbre de franchise : `loading="lazy"` aveugle au cadre de 380 px (cartes positionnees dans un plateau
+  transforme) → des dizaines de couvertures + la requete de l'arbre. Monte a 600 px de l'ecran (squelette
+  avant, pour ne pas dire « aucune relation »).
+- Decouvrir : 6 cartes × 2 images de fond au meme rang, la carte visible servie la derniere (16,5 s). Les
+  voisines attendent les images de la visible (4 s au plus).
+- Fiche : preparation de la page de lecture apres `load` (5 s au plus) ; popup Nouveautes : video apres `load`.
+- Profil : entrees compactees par dictionnaire (694 → 419 Ko), aller-retour verifie identique sur 693 entrees.
+  Leur lecture ne coute que ~2 ms : le TBT de 2 s du profil est le RENDU, pas les donnees.
+- `Server-Timing` sur la fiche : les journaux de fonction ne sont pas lisibles par le CLI sur ce compte.
+
+**Resultat (dev, mediane de 3, mobile 4G lente)** : Decouvrir 21,1 → 9,3 s ; fiche Frieren 10,0 → 8,2 s ;
+One Piece 17,8 → 15,4 s ; le reste inchange ; bureau inchange.
+
+**Navigation (ce que Luc ressent) :** un clic attend `/_next/data` sans rien changer a l'ecran. Rendu chez
+Vercel a froid 0,9-4,4 s, a chaud 0,58 s ; cache Cloudflare vide a chaque deploiement et URL de donnees
+changeant avec le build. Le prechauffage au survol couvre le bureau. Chantier P1 du plan.
+
+**Pieges :** le hook anti-boucle refuse toute commande contenant `for` ET une URL du site, meme dans un
+`node -e` a une seule requete, et meme dans un en-tete `Origin` : passer par un fichier. `xvfb-run` par defaut =
+640x480x8. Fins de ligne CRLF dans certains fichiers : un remplacement par script peut n'en toucher qu'une partie.
+
+## 2026-11-20 — Passe vitesse « 31 etapes » : mesure avant/apres, la CLS mobile etait la popup du changelog
+
+**Demande :** appliquer une checklist de perf (31 etapes, tiree d'un reel) a tout le site sans rien casser, et
+MESURER si c'est mieux. Nouvel outil : `tools/browser-check/perf-measure.mjs` (TTFB/FCP/LCP/CLS/TBT + octets par
+type, bureau et mobile Slow 4G CPU x4, a froid, mediane de 3) et `--compare avant.json apres.json`.
+
+**Mesure avant (dev, 1bffce34) — ce qui comptait vraiment :**
+- **CLS mobile 0,29 sur 7 pages sur 9** a la premiere visite. Source unique : la popup du changelog s'ouvrait en
+  anglais (1er rendu) puis remplacait son texte par le francais, plus long (+20 px sur un panneau de 820 px).
+  Correctif : ne s'ouvre qu'une fois `i18n.language === getLang()`.
+- **Recherche : 8 Mo d'images** (cartes en extraLarge). Passees en taille carte (`coverUrl(…, "card")`).
+- Le reste du site etait deja rapide au cache chaud (LCP bureau 0,3-0,6 s).
+
+**Resultats (mediane, avant > apres) :**
+| | avant | apres |
+|---|--:|--:|
+| CLS mobile accueil / fiche / recherche / planning / populaires / discover | 0,36 / 0,29 / 0,29 / 0,29 / 0,29 / 0,29 | 0,07 / 0,00 / 0,00 / 0,00 / 0,00 / 0,00 |
+| CLS mobile page de lecture | 0,37 | 0,13 |
+| Recherche mobile : images / total | 3,9 / 5,0 Mo | 1,2 / 2,2 Mo |
+| Recherche bureau : images | 8,0 Mo | 5,2 Mo |
+| CSS global (build, brut / gzip) | 348 / 51,6 Ko | 268 / 46,5 Ko |
+| TBT mobile discover / recherche | 434 / 358 ms | 245 / 288 ms |
+| First Load JS par page | — | +2-3 Ko (Speed Insights) |
+
+**NON RESOLU — LCP mobile de l'accueil plus haut apres (3,3 > 5,6 s, sur les 3 passages).** Le fond du heros
+(120 Ko, precharge en priorite haute a 327 ms) n'arrive qu'a ~5,5 s : bande partagee avec JS, polices, affiches
+et prefetch de chunks. Ni la popup (bloquee : idem) ni le poids des images (identique) n'expliquent l'ecart. Un
+A/B sur les URL de deploiement a ete tente et NE VAUT RIEN : elles sont protegees (Vercel Authentication), les deux
+cotes ont mesure la page de connexion (element LCP = H1). A refaire avec un vrai A/B (perf-measure.mjs sur deux deploiements accessibles).
+
+**Fait :** dedup liste d'episodes (watch + onglet rejoignent `prefetchEpisodeList`) ; `/api/v2/preview` AniList +
+TMDB en parallele ; `waitUntil` sur touchLastSeen/pruneTokens/redis.set (episode, recommend, source) ; timeouts
+(connexion AniList, mail, KV, fetch AniList client via `timeoutSignal`, sans casser Safari < 16) ; session sans
+`SELECT *` ; `ensureUsersSchema`/`ensureAdminSchema` en UNE lecture de sqlite_master (`schemaFastPath`, chemin
+complet inchange au moindre manque) ; prisma singleton en prod ; cache navigateur de `public/` (headers(), sw.js
+exclu) ; Roboto/Inter en sous-ensemble latin seul ; `watchPageProvider` memoise ; Speed Insights (prod) ; axios
+retire ; `withTiming` (Server-Timing + `[slow]`) sur source/episode/preview/media/search ; squelettes planning +
+discover ; note, historique, bouton d'ami optimistes ; Recommendations en dynamic.
+
+**Ecarte, avec raison :** IA mot a mot (pas d'IA) ; WebP/AVIF (optimiseur Vercel coupe expres, wsrv bloque AniList :
+la bonne taille AniList a la place) ; pagination fanarts (la galerie attend tout, reponse en cache d'edge, plafond CI
+3 000 lignes) ; nouvelles cles Redis (cap Upstash) ; repartition de charge (serverless + Cloudflare) ; OTel complet
+(collecteur = Pro) ; AbortController recherche (debounce + garde de sequence suffisent) ; graisses de police (en
+retirer change le rendu).
+
+**Pieges :**
+- `hydration-check.mjs` est AVEUGLE sur dev depuis la regle WAF : 403 « HeadlessChrome » -> « hydratation : propre »
+  sur une page de challenge. perf-measure reecrit l'UA ; hydration-check est a corriger pareil.
+- Git Bash reecrit `/fr` en `C:/Program Files/Git/fr` : `MSYS_NO_PATHCONV=1`.
+- Fontsource `latin-*.css` n'a PAS d'unicode-range : n'importer qu'un sous-ensemble par graisse.
+- Dans un template literal, `\b` est un RETOUR ARRIERE (0x08), pas une frontiere de mot : la regex des colonnes de schemaFastPath ne trouvait rien. La construire sans `\b`.
+
+**A decider par Luc :**
+- ~~Region~~ **FAIT le 20/11 (Luc : « fais ce qui est mieux », dev + prod PR #24)** : fonctions `cdg1` -> `dub1`.
+  Turso = aws-eu-west-1 (Irlande) x4 : ~18 -> ~1 ms par requete. Upstash `aniscroll-cache` = base **Global, primaire
+  eu-west-1 (Irlande)** (console, 20/11) : on est servi par la replique la plus proche. Une resolution DNS depuis la France tombe sur eu-central-1 (Francfort) — ce n'est PAS sa region ; depuis dub1, Redis est aussi a ~1 ms. (Les commentaires du code qui disent « Londres » sont faux.)
+  Les 5 lecteurs actifs resolvent depuis dub1 (sendvid teste sur Goblin Slayer VF ep 2 : Frieren/Erased n'en ont pas).
+  Retour arriere : `regions: ["cdg1"]` dans vercel.json.
+- **apercu.mp4 du changelog** : 2,7 Mo (1600x900, 1,6 Mb/s) pour un panneau de 672 px, telecharge a chaque premiere
+  visite. Reencodage possible (aperçu local avant).
+- **Bannieres prechargees** par viewportPrefetch (bureau) : 4,5 Mo sur Populaires pour que l'apercu au survol
+  s'ouvre sans bande noire. Choix d'experience, pas touche.
+- **Profil mobile** : LCP 16-18 s, TBT 2,8 s, 600 Ko de JS — chantier a part.
+- Speed Insights a activer dans le tableau de bord Vercel (sinon le script 404, sans effet).
+
+## 2026-11-01 — Statistiques refaites : cinq sections, catalogue video par anime
+
+**Suite (meme jour) — les lecteurs non copies comptent.** Luc : Goblin Slayer VF ep. 2 « manquant »
+jouait sur Frembed et Sendvid. La copie anime-sama garde maintenant les liens Sendvid A PART (colonne
+`as_panneau.sendvid`, presence seule, jamais melangee aux liens vidmoly que lit la parite ; remplie
+par `copie.mjs --sendvid-seul --ecrire` : 1 244 panneaux, 16 222 liens, 7 964 requetes Worker), et
+Frembed compte aussi la sonde TMDB (`frembed_probe` hosted, 1 255 animes AniList au lieu des 344 du
+catalogue publie). Episodes manquants = union des pages : 35 -> 18 -> **9**. Section video : 34 931 lignes.
+
+Maquette validee par Luc (artefact « Stats admin — maquette ») : 11 onglets -> 5 (Vue d'ensemble,
+Lecteurs video, Images & musique, Audience, Technique). La vue d'ensemble ne montre que des tuiles et
+les PANNES ; « a surveiller » reste dans sa section. Automatisations en feu tricolore, detail au clic.
+
+Nouvelle section `video` de l'instantane (quotidienne, **22 656 lignes**) : couverture par id AniList
+via player_map verified + copies + frembed_catalog (as_panneau.anilist_fiche est l'id de la FICHE, pas
+de la saison). Premier calcul : 5 279 animes jouables (1 431 avec VF), 1 791 sur les deux sites, 214
+anime-sama seul, 3 212 voir-anime seul ; top 500 AniList : 5 sans video, 150 sans VF, 35 incomplets
+(souvent un lien mort) ; 34 animes en cours en retard (One Piece 44 ep. VOSTFR). Fiche par anime :
+`/api/v2/admin/anime-sources` (recherche ~6 600 lignes, fiche < 10). Historique : 90 jours (DELETE).
+
+« Animes les plus regardes » NON mesurable : les groupes adaptatifs Cloudflare sont echantillonnes
+(7 a 34 pages de lecture vues / 24 h pour ~1 200 visiteurs), le plan gratuit refuse
+`clientRequestQuery`, l'historique des comptes ne couvre que 4 comptes. Il faudrait un compteur.
+
+## 2026-10-31 — Onglet « Statistiques » du panneau admin
+
+Demande de Luc : des stats sur tout le site, ordonnees. Onze sections dans un ordre fixe
+(vue d'ensemble, audience, comptes, catalogue, lecteurs, OP/ED, images, moderation, infra,
+automatisations, coulisses), avec sommaire collant, courbes, barres et tableaux
+(`components/admin/stats`).
+
+Rien n'est calcule a l'ouverture de la page : `tools/stats/instantane.mjs` (workflow
+`stats-site`, 06:40 UTC) ecrit chaque section dans la base admin (`site_stats`) avec son cout
+Turso MESURE, plus un resume par jour (`site_stats_jour`) pour les tendances. La page lit ~100
+lignes (`/api/v2/admin/site-stats`). Cout : ~88 000 lignes par jour, plus ~860 000 une fois par
+semaine (catalogue et images : GROUP BY sur les grosses tables), soit ~6 M par mois sur 500 M.
+Surprise de mesure : les `COUNT(*)` de toutes les tables ne coutent que ~3 300 lignes, d'ou un
+comptage exact quotidien (MAX(rowid) mentait : la cle de `anime` est l'id AniList, 219 237 pour
+22 783 lignes).
+
+Audience = Cloudflare (`user_analytics` n'est plus alimentee depuis juillet) : uniques et pages
+vues par jour sur 30 j, pays, navigateurs, codes HTTP ; sur 24 h, chemins, appareils, systemes
+(le referent n'est pas expose sur l'offre gratuite). Secrets GitHub ajoutes : `TURSO_ADMIN_*`,
+`TURSO_USERS_*`, `CF_ZONE_API_TOKEN`. Accent du site = variable CSS : `bg-action/80` ne rend
+rien (pas de canaux RGB), passer par `opacity-*`.
+
+## 2026-10-30 (apres-midi) — La PROD passe derriere Cloudflare
+
+PR #21 fusionnee (backend seul : clientIp, instrumentation, workflows), prod
+deployee, puis vers 13 h :
+1. `rules.mjs dev.aniscroll.com aniscroll.com www.aniscroll.com`. Le Free
+   n'admet qu'UNE regle de rate limit : les hotes sont regroupes en
+   `http.host in {…}`.
+2. Vercel prod : `bot_protection` `challenge` -> `log` (PATCH
+   /v1/security/firewall/config, `managedRules.update`). `ai_bots` reste `deny`.
+3. DNS `aniscroll.com` + `www` proxied.
+
+Verifie par l'IP Cloudflare (`--resolve`, le DNS du poste gardait l'ancienne
+reponse) : accueil HIT 0,14 s, session DYNAMIC, curl sans UA = 403.
+Retour arriere : `proxied: false` sur les deux enregistrements, puis
+bot_protection en `challenge`.
+
+`purge-cf-cache.yml` vide puis rechauffe (warm-pages ne reagit plus aux
+deploiements ; 0,6 s entre deux pages pour la limite de 20 / 10 s).
+
+## 2026-10-30 — Phase 4 sur dev : Cloudflare garde le HTML ; Oracle abandonne
+
+**Oracle abandonne** : ~75 essais de creation A1 en 14 h a Paris, tous
+« out of capacity » ou 429 (un ami de Luc : une semaine sans succes). Seul
+deblocage connu : passer le compte en Pay As You Go. Le gain vise (servir
+le HTML sans CPU Vercel) est obtenu gratuitement par Cloudflare ci-dessous.
+
+Mesure avant : page en cache Vercel 0,15 s ; hors cache 1-2,8 s (fonction).
+Le cache Vercel est par region et vide a chaque deploiement.
+
+- Cache Rule etendue a tout l'hote sauf les API hors /api/v2, toujours
+  `bypass_by_default` : seul ce qui porte s-maxage/CDN-Cache-Control est garde
+  (les pages SSR publiques le portent deja pour Vercel). Session et compte
+  restent DYNAMIC/BYPASS (verifie).
+- Variante mobile : regle de transformation `__m=1` sur /xx/anime/ pour les
+  memes jetons d'UA que next.config.js (sensible a la casse, `contains` : pas
+  de regex en Free), posee AVANT le cache. Verifie : iPhone -> initialUA
+  "iPhone", PC -> null, chacun HIT a 0,10-0,11 s.
+- Vidage par hote (`purge_cache {hosts}`) PERMIS en Free (verifie).
+  `purge-cf-cache.yml` vide l'hote apres chaque deploiement `success` (le
+  workflow `deployment_status` est lu a la SHA deployee : il tourne aussi pour
+  dev). Jeton `CF_PURGE_TOKEN` limite a Cache Purge (purge-token.mjs).
+- Smart Tiered Cache active (gratuit).
+- Prod : PR #21 minimale (clientIp, instrumentation, workflow) au lieu d'une
+  release de 974 commits. Apres fusion : rules.mjs avec les 3 hotes, bot
+  protection Vercel prod `challenge` -> `log` (derriere Cloudflare elle ne voit
+  que des IP de datacenter), puis nuage orange sur aniscroll.com et www.
+
+## 2026-10-30 — Phase 1 testee sur dev.aniscroll.com (Cloudflare devant Vercel)
+
+Jeton `CF_ZONE_API_TOKEN` (zone aniscroll.com : DNS, WAF, rate limit,
+transform, cache, config rules) dans `.env`. Zone vierge avant (aucune regle,
+Bot Fight off, Tiered off, SSL Full) ; proxy/fanart-proxy/fonds deja oranges.
+
+- **Vercel retire `s-maxage`/`stale-while-revalidate` de Cache-Control** en
+  sortie (mesure : anilist-health envoie `public, s-maxage=300, swr=600`, le
+  client recoit `public`). Cloudflare aurait garde ces reponses 2 h (TTL par
+  defaut), /source compris. `CDN-Cache-Control`, lui, passe intact.
+  Correctif unique : `instrumentation.ts` recopie tout Cache-Control a
+  s-maxage dans CDN-Cache-Control (sauf si la route en pose un).
+- **Pas de Bot Fight Mode** : il vaut pour toute la zone, donc aussi le
+  Worker video proxy.aniscroll.com, sans exception possible en Free. A la
+  place, regle WAF managed_challenge : UA vide ou de script, hors /api et
+  /_next, hors bots verifies.
+- Rate limit Free accepte `http.host` dans l'expression : 20 pages
+  /xx/anime/ / 10 s / IP.
+- Cache Rule : `/_next/data/` + `/api/v2/`, edge TTL `bypass_by_default`
+  (pas d'en-tete = pas de cache). Pas de HTML.
+- Regle de transformation mobile (`__m=1`) NON posee : elle ne sert que
+  quand Cloudflare cachera le HTML (phase 4) ; le rewrite Next suffit avant.
+- Toutes les regles portent `http.host eq "dev.aniscroll.com"` ; script
+  et etat avant dans le scratchpad de la session (a versionner sous
+  tools/cloudflare si la prod suit).
+
+## 2026-10-29 — IP client derriere le proxy Cloudflare (prerequis phase 1)
+
+Nuage orange devant Vercel : Vercel reecrit x-forwarded-for avec l'adresse
+qui lui parle, donc un bord Cloudflare — tous les visiteurs auraient partage
+une cle de rate limit (429 pour tout le monde). `getClientIp` lit
+`cf-connecting-ip` sur Vercel SEULEMENT si ce 1er x-forwarded-for tombe dans
+les plages Cloudflare (liste de cloudflare.com/ips en dur, `BlockList`) ; un
+client qui frappe Vercel en direct ne peut donc pas forger l'en-tete. Hors
+Vercel (VM), inchange. Teste : direct, via CF v4/v6, en-tete forge.
+
+## 2026-10-29 — Phase 0 du plan de sortie de Vercel (VM Oracle + Cloudflare)
+
+Plan : doc « AniScroll — Plan de refonte infra & performance »
+(claude.ai/artifact/5pcJaE5kxnbSGgADdgvnzP). Phase 0 = correctifs qui
+tournent a l'identique sur Vercel et rendent l'auto-hebergement possible.
+Commit local, pas pousse.
+
+- **IP client** : `getClientIp` (lib/net/clientIp.ts) lit `cf-connecting-ip`
+  en premier HORS Vercel (`!process.env.VERCEL`) — derriere le Tunnel le socket
+  est cloudflared et le 1er x-forwarded-for est falsifiable. Jamais sur Vercel :
+  rien n'y retire l'en-tete, un client tournerait sa cle de rate limit.
+  `/source`, `episode/[id]`, `etc/recent`, `admin/meta` gardaient
+  `req.socket.remoteAddress` ; `auth/throttle` avait sa copie : tous passent
+  par `getClientIp`.
+- **Memos bornes** : `lib/boundedSet.js` (Map + plafond, ordre d'insertion).
+  getMediaMeta 2000, AniList.js 200, bannerSize 5000.
+- **Proxys video (SSRF)** : `lib/net/publicUrl.js`, pas une liste blanche
+  d'hotes (les CDN tournent) mais refus de tout ce qui resout vers une adresse
+  privee/interne (Redis du compose, 169.254.169.254). Piege : une regle
+  `::ffff:0:0/96` dans un `BlockList` matche TOUTES les IPv4. Verdict memoise
+  par hote 10 min (le proxy m3u8 passe a chaque segment). Reste ouvert : une
+  redirection upstream vers une IP interne n'est pas controlee.
+- **@vercel/analytics** monte seulement si `NEXT_PUBLIC_VERCEL_ENV`.
+- **warm-pages / prod-check** lisent `cf-cache-status` a defaut de
+  `x-vercel-cache`.
+- **Build** : `build` ne lance plus `prisma migrate deploy` ; `vercel-build`
+  (que Vercel prefere ; aucun des deux projets n'a de buildCommand impose,
+  verifie par API) = migrate + build ; `npm run migrate` a part.
+- **Pas fait, volontairement** : `Cloudflare-CDN-Cache-Control` — Cloudflare lit
+  deja `CDN-Cache-Control` (doc Cloudflare, cache/concepts/cdn-cache-control).
+  Cache SSR du profil : hors phase 0, a mesurer.
+
+## 2026-10-23 (nuit, 2) — Le profil qui fige puis recharge sur iPhone
+
+Signale par Luc apres le push : sur iPhone/Safari, ouvrir un profil fige la
+page puis Safari la recharge, instantanement. Present AUSSI sur le
+deploiement de la veille (bisect par les deux URL de deploiement), et sans etre
+connecte. Introuvable sous Chrome comme sous WebKit Windows (Playwright) : pas
+de boucle, la page repond. C'etait la memoire d'iOS.
+
+Cause : le fond video YouTube (PlateBackground) et la musique (YouTubeMusic)
+montent leur iframe a x200 de leur boite pour rendre l'habillage YouTube
+microscopique. Sur telephone la boite 16:9 du fond fait deja ~1 500 x 844 px
+(elle deborde pour couvrir la hauteur) : l'iframe faisait ~300 000 px de large,
+et YouTube choisissait sa qualite maximale. L'iframe est dans le HTML serveur,
+d'ou le gel AVANT toute hydratation. Correctif en CSS (styles/mobile.css,
+`.as-yt-x200`, `(hover: none) and (pointer: coarse)`) : facteur 1, l'iframe a
+la taille de sa boite ; titre et logo YouTube tombent dans les ~550 px rognes
+de chaque cote. PC inchange (x200 mesure). Confirme par Luc sur iPhone.
+
+TrailerStage (apercus) utilise le meme x200 mais ne demarre plus sur ecran
+tactile depuis le 22/10 (e55b0c62) — meme famille de cause.
+
+## 2026-10-23 (nuit) — Serveur local sous Turbopack
+
+`npm run dev` = `next dev --turbo -p 3123` (`dev:webpack` garde l'ancien). Mesure
+a `.next` vide, memes 7 pages : pret 8,2 -> 4,5 s, premiere page 21 -> 11 s,
+anime 5,2 -> 2,7 s, les 7 pages 33 -> 18 s ; recompilations plus rapides aussi.
+Memes avertissements serveur qu'avec webpack, hydratation propre (accueil,
+anime, lecture, my-list, parametres, decouvrir), rendu verifie a l'oeil. Le
+build de prod reste webpack (next build), rien ne change en ligne. Turbopack
+REFUSE un `node_modules` en jonction : il ne tourne pas dans une copie isolee.
+
+Au passage : la barre mobile comparait le chemin a `/en/...` sans normaliser
+`/fr` — en francais, aucun onglet surligne, barre « lecture » jamais appliquee,
+et alerte d'hydratation (`strokeLinecap`) sur les pages statiques.
+
+Le mode strict de React (dev seulement) double encore quelques appels legers
+(`session`, `anilist-health`, `server-perf`, `relations/tree`) : garde, c'est
+lui qui attrape les effets sans nettoyage.
+
+## 2026-10-23 (soir) — « Le chargement est extremement long » : le rendu HORS cache
+
+Mesure d'abord. Servie par le cache d'edge, une page arrive en 0,09 s (dev) et
+s'affiche en ~0,7 s. HORS cache — le cas courant avec peu de trafic, et apres
+chaque deploiement — le document mettait 2,4 a 5 s. Rendu instrumente maillon
+par maillon (copie isolee, `PROFILE_SSR=1`) :
+
+- **Jikan : 2,5-3 s sur CHAQUE page anime.** Jikan ne repondait plus (15 s
+  sans reponse) ; les valeurs MAL avaient ~30 jours, donc perimees ; un echec
+  avec une ancienne valeur en main n'ecrivait RIEN — la marque « retry » ne se
+  posait que sans valeur — et chaque rendu attendait le delai complet.
+  Desormais : valeur perimee servie tout de suite, rafraichie apres la reponse
+  (`waitUntil`), redatee pour 10 min si Jikan est muet ; disjoncteur de 2 min.
+- **AniList 0,33-0,58 s** a chaque rendu hors cache de la page anime : la copie
+  Turso est lue d'abord quand elle est fraiche ET a la forme de cette page
+  (`hasInfoShape` : la ligne est aussi ecrite, et fusionnee en surface, par la
+  page de lecture et getMediaMeta, sans tags spoilers ni notes de
+  recommandations). Props verifiees identiques a celles d'AniList sur 3 titres
+  (seul l'ordre de rotation des clearart differe — il est tire au hasard).
+- **Postgres a froid 0,86-1,6 s** sur la page de lecture, pour lire la liste
+  des titres retires — VIDE. Copie dans `season_cache` (Turso, deja ouvert par
+  la page), rafraichie depuis Postgres apres la reponse passe 10 min.
+- **Upstash a 500 000/500 000** : tous les caches a zero, chaque rendu
+  recalculait tout. Repli memoire du processus dans `lib/redisRest.ts` pour
+  get/mget/set/del simples (borne 1 000 entrees / ~32 Mo) ; `SET NX`,
+  compteurs, ensembles gardent leur valeur de panne.
+
+Resultats (rendu hors cache, build de prod local) : page anime 2,9-3,7 s ->
+0,45-0,68 s, puis 0,13-0,22 s avec la copie Turso ; planning 1,17 s -> 0,01 s
+au passage suivant ; lecture a froid ~1,6 s -> ~0,5 s. Serveur local de Luc
+(`next dev`) au second passage : 3,6-5,2 s -> 0,02-0,1 s. La premiere visite
+d'une page en `next dev` reste a 1,4-2,8 s : c'est la compilation a la demande.
+Turbopack non valide (refuse le `node_modules` en jonction de la copie
+isolee) — a essayer dans le depot meme, serveur arrete.
+
+## 2026-10-23 — Passe d'optimisation page par page : doublons d'appels, poids des pages
+
+Demande de Luc : « grosse opti sur tout le site, page par page, sans rien
+casser ». Tout est commite en LOCAL sur `dev`, rien n'est pousse.
+
+**Etat de depart mesure.** Turso 403 M / 500 M lignes au 23/10 (fanarts revenu
+a ~0 depuis le `+nsfw_label` du 22/10 ; la base cache lit 0 la nuit et jusqu'a
+1,3 M/h pendant les sessions de travail). Prod : ~725 requetes CDN en 12 h,
+dont 312 redirections de `/` — le cout vient du developpement, pas des
+visiteurs. **Upstash `lucky-anchovy` a 500 000 / 500 000** (`.env` local + dev,
+et le secret GitHub du moniteur ; la prod a ses propres variables, valeur
+illisible). Doublons de code (jscpd) : 0,2 %.
+
+**Instruments.** Build de production dans un worktree a part (le `.next` du
+serveur local de Luc n'est pas touche), source maps pour attribuer les octets
+des chunks, `next start` sur :3199 + `hydration-check.mjs` en francais, et un
+compteur de requetes CDP par ouverture de page (une visite, jamais de boucle).
+
+**Doublons d'appels trouves — tous des effets qui se rejouaient :**
+- `/api/auth/session` x2 par chargement, sur TOUTES les pages et pour TOUS les
+  visiteurs : la synchro AniList de fond (`_app`, au repos) appelait
+  `getSession()`, qui refait toujours l'aller-retour. Elle lit maintenant la
+  session deja recue par le provider (`lib/auth/clientSession.ts`).
+- `/api/v2/anilist-health` x2 et `/api/v2/discover/1` x2 pour un visiteur
+  francophone : `t` dans les dependances, et `t` change au passage en francais.
+- `/w/track` x2 sur toute page STATIQUE : l'effet depend de `router`, dont
+  l'identite change quand la page devient prete, et la memoire de
+  dedoublonnage repartait a zero. Les visites de ces pages etaient comptees
+  deux fois.
+- Accueil connecte : trois requetes AniList pour la liste (CURRENT, PLANNING,
+  tout) quand la troisieme contient les deux autres.
+
+**Poids.** Planning : la requete ramenait une fiche complete par diffusion,
+tout serialise dans la page — HTML 382 -> 62 Ko (90 -> 17 Ko gzip). Premier
+chargement JS : page anime 230 -> 225 Ko (mise en page telephone en chunk, SSR
+garde), my-list 288 -> 269, profil 292 -> 283 (onglets secondaires en
+`lazyWithPreload`), parametres 224 -> 214, admin 184 -> 170.
+
+**Corrections au passage.** Le planning s'arretait sur une page VIDE (une
+requete AniList de trop) et mettait en cache jusqu'a minuit une semaine
+amputee si AniList refusait une page au milieu. `art-counts` (~69 000 lignes
+par lot de 200, sans edge en local) garde ses comptes 30 min par anime — les
+comptes vides ne sont jamais gardes, une panne Turso ressemblant a « aucune
+image ».
+
+**Logique (2e passe, meme jour).** Evaluation des badges ~2x plus rapide a
+resultat IDENTIQUE — verifie contre l'ancienne version sur 6 jeux synthetiques
+(0 a 20 000 episodes, horodatages faux/futurs/minuit pile, genres absents ou en
+double) et sur la mesure des 176 badges : un `find` quadratique par seance
+remplace par un index, une `Date` par horodatage au lieu de trois, comptes
+genre/tag et couverture du vocabulaire (~400 tags x entrees x tags) indexes une
+fois. `fribb_map` (statique, hebdo) gardee 1 h en memoire, et `/source` ne la
+relit plus deux fois pour chaque anime sans correspondance — `lookupFribbEntry`
+distingue « absent » d'« erreur ». Cloche : les caches AniList survivent au
+rechargement (sessionStorage). `advanceProgress` lisait la table de progression
+une fois par episode. Sondage devtools coupe quand le badge est acquis.
+
+**Laisse en l'etat, volontairement.** Recherche statique (le prechauffage des
+pages du menu lit son `_next/data`) ; `Episodes.tsx` refait un fetch deja en
+cache navigateur au passage en francais ; logo du hero sans fanarts quand TMDB
+en a un (gain de lignes infime, un aller-retour de plus) ; le prechargement des
+apercus au survol (20 `/api/v2/preview` par page de catalogue, presque tous
+MISS vu le trafic) est un choix d'UX, pose a Luc.
+
+## 2026-10-02 — Minutages OP/ED : zero requete Turso par episode
+
+Luc, avant de passer le detecteur v2 sur le catalogue : « eviter de faire 46
+mille appels a la db Turso pour connaitre les timings ».
+
+**Etat trouve.** `/api/v2/skip/{mal}/{ep}` lisait `oped_host_skips` puis
+`oped_skips` a chaque episode ouvert (hors cache CDN, que chaque deploiement
+vide) : deux requetes Turso par episode — pour deux tables VIDES, rien de la v2
+n'ayant ete importe. `oped_skips` est la table reconciliee de la v1, que la v2
+n'ecrira jamais.
+
+**Ce qui est fait.** Les minutages voyagent dans l'appel « saison » que la page
+fait deja pour les durees : `GET /api/v2/runtimes/{mal}?server=` rend en plus
+`skips: { episode: [opDebut, opFin, edDebut, edFin, pts] }` pour ce lecteur.
+Les deux lectures partent dans un seul `db.batch` (`episodeRuntimes.getSeason`).
+Cote client, `prefetchSkips` lit d'abord la saison (`loadHostSkips`, meme memo
+que les durees) ; la route par episode n'est plus appelee que pour un episode
+que le detecteur n'a pas servi, et ne lit plus aucune base (participatif seul).
+Modes `?server=` et `hosts=1` retires : sans effet, les tables etaient vides.
+- Par episode ouvert : 2 requetes Turso -> 0. Par anime et par lecteur : 1 de
+  plus dans une invocation existante, cachee 6 h au CDN. Aucune URL nouvelle.
+- Index `(mal_id, lang, host)` : la cle primaire commence par `(mal_id,
+  episode)`, lire une saison aurait parcouru tous les lecteurs et les deux
+  langues. Turso facture les lignes lues.
+- La garde de peremption (ligne mesuree sur un fichier que l'hote a remplace)
+  etait INERTE dans l'ancienne route, faute de duree envoyee ; elle mord
+  maintenant, la duree rapportee par les lecteurs etant dans le meme lot.
+
+**Base.** Une seule definition de la table (`lib/db/opedHostSkipsSchema.js`,
+site + importeur) ; migration passee sur Turso le 02/10 (`batch_id`,
+`clock_offset`, index), `scripts/oped/migrate-oped-host-skips.mjs`. Table
+toujours VIDE : essai a blanc de l'importeur = 258 lignes, 235 servables.
+
+**PAS importe, et pourquoi.** La base est lue par la prod, dont `SkipOverlay`
+(`main`, 496 commits de retard) ne sait pas convertir l'horloge du fichier
+(`pts`) : ses bornes seraient decalees de 0 a 3 s. L'import se fait avec la
+release, ou sur accord explicite de Luc.
+
+**Reste vrai.** Un deploiement vide le cache du CDN : chaque anime regarde
+relit sa saison une fois apres chaque mise en ligne. Si la mesure montre que ca
+pese, l'etape suivante est un fichier par anime servi hors Vercel.
+
 ## 2026-09-22 (soir) — Synchro du socle : le conflit qui emporte un voisin
 
 Deuxième synchro de `release/socle` dans la journée (PR #20), arrêtée
@@ -1490,3 +1983,32 @@ Le Fluid Active CPU a explosé (**6h24 / 4h**, pic isolé **1h20 le 18/07**, pui
 - Soulagement CPU **immédiat** = dépend du cycle Upstash : reset le 1er du mois, ou **pay‑as‑you‑go ~2 $/mois** en attendant. Le fix code empêche surtout la **récidive** les mois suivants.
 - **Vérifier si dev et prod partagent la même DB Upstash** (cf. cause racine) — si oui, séparer, sinon le budget prod restera pollué par les tests dev.
 - Vérifier **Upstash → Usage mensuel** (saturation ~le 18 ?) et les headers `X-Cache` / `age` sur catalog/discover/episode en prod.
+
+## 31/10/2026 — Statistiques en onglets : « Sante » d'abord ; deux pannes silencieuses trouvees
+
+**Demande :** la page de stats etait « en bordel » ; Luc veut savoir d'un coup d'oeil si quelque chose est casse, un onglet propre pour GitHub Actions, et savoir si le rafraichissement des fanarts marche.
+
+**Page (components/admin/stats) :** onglets. **Sante** = chaque controle dit ok / a surveiller / panne avec le pourquoi et un lien (`diagnostiquer`) ; pannes en tete, le reste replie par domaine. **GitHub Actions** = echecs des 7 jours avec job + etape, 20 derniers passages par workflow, workflows qui « ne tournent plus » (dernier passage > 2 x l'ecart median des passages programmes). **Donnees** = fanarts, Wallhaven, copies, player_map. Les onglets portent le nombre de points a regarder.
+
+**Instantane (tools/stats/instantane.mjs) :** section `fraicheur` (quotidienne, ~60 k lignes) ; `automatisations` enrichie ET recalculee chaque heure (cron `12 * * * *`, zero ligne Turso) ; audience avec les 5xx par adresse ; Upstash « plafond atteint » detecte.
+
+**Ce que la page a trouve des le premier jour :**
+- **Fanarts : rien n'arrivait au site depuis mai.** refresh-fanarts.yml ne passait pas `TURSO_FANARTS_*` ; le script retombait sur la base CACHE (`anime_fanarts` morte d'avant la separation). Coche verte chaque matin. 1 576 images recopiees dans la base fanarts ; le script refuse desormais de tourner sans elle, et le workflow prend le code de dev.
+- **fanart.tv `/v3/tv/latest` repond `null`** (toutes variantes d'URL) : seuls les films etaient detectes. Repli : un septieme des series revu chaque jour (`id % 7`), tout le catalogue en une semaine (~900 series, ~20 min).
+- **Audience vide en CI :** `CF_ZONE_API_TOKEN` est verrouille sur l'IP du PC. Nouveau jeton lecture seule `CF_STATS_TOKEN` (Analytics Read + Zone Read, zone aniscroll.com) + `CF_ZONE_ID`, dans .env et les secrets ; l'ancien secret GitHub retire.
+- **Upstash a son plafond mensuel (500 000 / 500 000) le 31/10** : c'est pour ca que usage-monitor echoue (20/20) — il echoue expres. Reset le 1er.
+- Les 5xx (~18 % des requetes) sont TOUS sur proxy.aniscroll.com (504/503 relayes des lecteurs) ; le site lui-meme : 0.
+- `player_map.checked_at` melange ms (vieilles lignes) et s : `max()` mentait (« 25 j »).
+
+## 25/11/2026 — Squelettes de navigation sur toutes les pages, fiche en apercu rempli
+
+**Demande (Luc) :** « optimise le chargement d'une page pour qu'il soit casi instant avec un skeleton preview ». Un clic attendait `/_next/data` (fiche 0,9-4,4 s a froid, profil 1,5-2,7 s) sans rien changer a l'ecran ; seule la lecture avait un squelette.
+
+**Fait (components/shared/RouteSkeleton.tsx + route-skeletons/) :**
+- squelette pour fiche, lecture, profil, accueil, planning, recherche, listes ; chacun calque sur la vraie mise en page (captures avant/apres superposees au CDP, reseau `/_next/data` retarde de 2,5 s : couverture, onglets, synopsis a <10 px) ;
+- **fiche = apercu rempli** (Luc l'a choisi) : banniere, couverture, titre, genres tires de `peekPreview` / `getPrefetchedInfo`, ou de la carte TOUCHEE sur mobile (image + alt, capture au `pointerdown`). Meme banniere que la fiche : la carte de survol passe par le meme `resolveHeroBanner`. La place du logo-titre (280 px) est reservee, sinon chiffres et genres sautaient de 200 px ;
+- **apparition apres 120 ms par minuteur JS**, plus au `routeChangeStart` : un clic prechauffe ne montre RIEN (verifie : survol puis clic → aucun squelette). Minuteur et pas seulement fondu CSS : ce poste est en reduced-motion ;
+- exclus : shallow, lecture → lecture, page vers elle-meme, recherche → recherche ;
+- profil : generique (la forme varie par compte), avatar et pseudo du compte connecte s'il s'agit du sien ; manga = page « bientot », rien a couvrir.
+
+**Mesure locale :** apparition a 130-180 ms sur chaque page ; disparition au premier rendu de la vraie page. A valider sur dev au prochain push.

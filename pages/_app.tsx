@@ -1,27 +1,39 @@
 import "@/lib/fonts";
 import "../styles/globals.css";
 import "react-loading-skeleton/dist/skeleton.css";
+/* Tout le CSS propre au telephone, dans son fichier (cf. docs/MOBILE-PLAN.md) :
+   chaque regle y est sous une media query mobile, le PC ne le lit pas. */
+import "../styles/mobile.css";
+import Head from "next/head";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 import NextNProgress from "nextjs-progressbar";
-import { SessionProvider, useSession } from "next-auth/react";
+import { SessionProvider, signOut, useSession } from "next-auth/react";
+import { publishSession } from "@/lib/auth/clientSession";
 import { SkeletonTheme } from "react-loading-skeleton";
 import { SearchProvider, useSearch } from "@/lib/context/isOpenState";
 import { WatchPageProvider } from "@/lib/context/watchPageProvider";
 import I18nProvider from "@/lib/i18n/I18nProvider";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { unixTimestampToRelativeTime } from "@/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
+import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
 import { notify } from "@/lib/notifications/noticeStore";
 import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { getSyncPrefs, setSyncPrefs } from "@/lib/prefs/syncPrefs";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { useTranslation } from "react-i18next";
 import type { AppProps } from "next/app";
+import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
+
+/* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
+   dev, previews) — posé avant tout effet, au chargement du module. */
+if (typeof window !== "undefined") installAnilistWriteGuard();
 
 /*
  * Everything below is mounted by _app on EVERY page, and none of it renders a
@@ -58,6 +70,14 @@ const DangerConfirmModal = dynamic(
   () => import("@/components/shared/DangerConfirmModal"),
   { ssr: false },
 );
+/* En différé, et pour une raison mesurable : ce composant tire le catalogue des
+   badges (176 définitions) et son jeu d'icônes (137 composants react-icons).
+   Statique, tout cela entrerait dans le chunk partagé que PERSONNE ne peut
+   éviter — celui-là même qu'on a divisé par deux le 26/08 (devlog/infra.md). */
+const AchievementToast = dynamic(
+  () => import("@/components/shared/AchievementToast"),
+  { ssr: false },
+);
 /* Squelette de navigation vers une page de lecture, et les prechauffages de
    donnees (fiche, profil, pages du menu). Rien a rendre avant une navigation. */
 const RouteSkeleton = dynamic(
@@ -79,6 +99,20 @@ function SearchPaletteMount() {
 const WORKER_BASE =
   (process.env.NEXT_PUBLIC_PROXY_BASE as string | undefined) ||
   "https://proxy.aniscroll.com";
+
+/**
+ * Rend la session du provider lisible hors de React (lib/auth/clientSession) :
+ * la synchro AniList de fond la lit la au lieu de refaire `/api/auth/session`.
+ */
+function SessionBridge() {
+  const { data, status } = useSession();
+  useEffect(() => {
+    // Révoquée côté serveur (mot de passe changé ailleurs, 29/11/2026).
+    if ((data as any)?.user?.revoked) void signOut({ redirect: false });
+    publishSession(status, data);
+  }, [status, data]);
+  return null;
+}
 
 /**
  * First-login sync bootstrap. Lives INSIDE <SessionProvider> so it can read the
@@ -197,6 +231,89 @@ function SyncBootstrap() {
  * only opens the merge modal for the categories that moved on both sides. Then
  * it subscribes to the stores for the rest of the session.
  */
+/**
+ * Démarre l'évaluateur de badges, pour TOUT LE MONDE — invités compris.
+ *
+ * Les badges se calculent depuis les stores de l'appareil (localStorage), pas
+ * depuis un compte : quelqu'un qui n'est pas connecté en gagne comme les
+ * autres, ils vivent simplement sur sa machine jusqu'au jour où il s'inscrit
+ * (`snapshotAll()` les emporte alors, cf. lib/list/cloudSync.ts).
+ *
+ * Chargé en différé : le module n'entre pas dans le bundle initial, et rien de
+ * tout ceci ne tourne avant que la page soit rendue.
+ */
+function BadgesBootstrap() {
+  const { data: session, status } = useSession();
+  const createdAt = (session as any)?.user?.createdAt as number | undefined;
+  const anilistLinked = !!(session as any)?.user?.anilistId;
+  const hasAvatar = !!(session as any)?.user?.image;
+
+  useEffect(() => {
+    if (status === "loading") return;
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    (async () => {
+      /* Attendre que le navigateur souffle : l'import (~16 Ko gz) et la
+         première évaluation complète tombaient en pleine hydratation. */
+      await new Promise<void>((resolve) => {
+        const w = window as any;
+        if (typeof w.requestIdleCallback === "function") {
+          w.requestIdleCallback(() => resolve(), { timeout: 4000 });
+        } else {
+          setTimeout(resolve, 1500);
+        }
+      });
+      if (cancelled) return;
+      const badges = await import("@/lib/badges/evaluate");
+      if (cancelled) return;
+      /* « Un an ici » a besoin de la date de création du compte. Un invité n'en
+         a pas : le badge reste « pas encore mesurable » plutôt que d'être
+         compté depuis une date inventée. */
+      badges.setAccountCreatedAt(createdAt ?? null);
+      badges.setSignedIn(status === "authenticated");
+      /* « Compte lie » se LIT sur la session : il n'y a aucun geste a
+         intercepter, et le lire ici le rend retroactif pour tous ceux qui
+         avaient deja lie leur compte avant que les badges existent. */
+      if (anilistLinked || hasAvatar) {
+        const { recordFlag } = await import("@/lib/badges/facts");
+        if (anilistLinked) recordFlag("anilistLinked");
+        /* Idem pour « Avatar » : la photo de profil est un ETAT, pas un geste.
+           La lire ici la rend retroactive, et evite d'aller instrumenter les
+           trois endroits d'ou elle peut changer. */
+        if (hasAvatar) recordFlag("avatar");
+      }
+      const stopEval = badges.start();
+      /* Les gestes qui n'appartiennent a aucune page (sequence de touches,
+         console, changements de langue en rafale). Deux ecouteurs et un
+         intervalle qui s'eteint : rien qui tourne en continu. */
+      const { startGestures } = await import("@/lib/badges/gestures");
+      const stopGestures = startGestures();
+      stop = () => { stopEval(); stopGestures(); };
+    })();
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [status, createdAt, anilistLinked, hasAvatar]);
+
+  return null;
+}
+
+/**
+ * La garde qui empêche le chunk des badges d'être chargé pour rien.
+ *
+ * `dynamic()` ne suffit pas à lui seul : le composant est rendu sur toutes les
+ * pages, donc son chunk partirait à chaque chargement du site — exactement ce
+ * qu'on voulait éviter. Cette garde-ci ne dépend que du store d'achievements,
+ * qui pèse quelques lignes et n'importe ni le catalogue ni les icônes. Le vrai
+ * composant, et ses cent trente-sept icônes, ne sont demandés qu'au moment où
+ * un badge tombe réellement.
+ */
+function AchievementGate() {
+  const ach = useAchievement();
+  if (!ach) return null;
+  return <AchievementToast />;
+}
 
 /**
  * Même idée pour l'aperçu au survol : le provider se désactive lui-même hors
@@ -209,8 +326,11 @@ function HoverPreviewGate() {
   const [pointer, setPointer] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    /* Et l'ecran tactile, depuis l'apercu a l'appui long (HoverPreviewProvider,
+       `touchMode`). Le chunk n'est charge qu'ici, apres l'hydratation. */
+    const touch = window.matchMedia("(hover: none) and (pointer: coarse)");
     const apply = () => {
-      if (mq.matches) setPointer(true);
+      if (mq.matches || touch.matches) setPointer(true);
     };
     apply();
     mq.addEventListener?.("change", apply);
@@ -242,12 +362,20 @@ function CloudSyncBootstrap() {
     let cancelled = false;
 
     (async () => {
-      // Loaded lazily: a signed-out visitor never pays for this chunk.
-      const cloud = await import("@/lib/list/cloudSync");
+      /* Deconnecte : `forget()` ne fait qu'effacer cette cle. Sans elle il n'y a
+         rien a oublier, et le chunk (cloudSync + listes, file, historique,
+         badges) n'est pas telecharge — c'est le cas de tout visiteur anonyme.
+         La cle est recopiee de REV_KEY (lib/list/cloudSync.ts). */
       if (!uid) {
-        cloud.forget();
+        try {
+          if (!localStorage.getItem("aniscroll:cloudRev")) return;
+        } catch {
+          return;
+        }
+        (await import("@/lib/list/cloudSync")).forget();
         return;
       }
+      const cloud = await import("@/lib/list/cloudSync");
       try {
         const result = await cloud.pullAll();
         if (cancelled) return;
@@ -264,6 +392,20 @@ function CloudSyncBootstrap() {
         // of truth and will re-pull on the next load.
       }
       if (!cancelled) stop = cloud.start();
+      /* Le fil d'activité AniList (03/11/2026) : en arrière-plan, sans bloquer
+         la navigation, et au plus une fois toutes les 30 min. */
+      if (!cancelled && hasAniList) {
+        void import("@/lib/anilist/feedImport")
+          .then((m) => m.syncAnilistFeed((session as any)?.user?.token))
+          .then(async (changed) => {
+            /* Une fois l'import fini, un profil ouvert se met à jour (Luc) :
+               ses props serveur sont relues, sans recharger toute la page. */
+            if (!changed || cancelled || !/\/profile\//.test(window.location.pathname)) return;
+            const Router = (await import("next/router")).default;
+            void Router.replace(Router.asPath, undefined, { scroll: false });
+          })
+          .catch(() => {});
+      }
     })();
 
     return () => {
@@ -286,13 +428,23 @@ function CloudSyncBootstrap() {
     }
   };
 
-  const decline = () => {
+  /* « Garder ce navigateur » (24/11/2026) : ce bouton s'appelait « Annuler »,
+     et un nouveau membre a cru annuler sa connexion — qui avait déjà eu lieu.
+     Il dit maintenant ce qu'il fait, et le fait : ce navigateur part sur le
+     compte, au lieu d'un entre-deux qui reposait la question plus tard. */
+  const decline = async () => {
     try {
       sessionStorage.setItem(DECLINED, "1");
     } catch {
       /* best-effort */
     }
-    setConflicts([]);
+    setBusy(true);
+    try {
+      await (await import("@/lib/list/cloudSync")).pushAll();
+    } finally {
+      setBusy(false);
+      setConflicts([]);
+    }
   };
 
   return (
@@ -301,6 +453,7 @@ function CloudSyncBootstrap() {
       title={t("auth.cloudReplace.title")}
       body={t("auth.cloudReplace.body")}
       confirmLabel={t("auth.cloudReplace.confirm")}
+      cancelLabel={t("auth.cloudReplace.keepDevice")}
       onConfirm={replaceWithAccount}
       onCancel={decline}
       busy={busy}
@@ -347,6 +500,28 @@ export default function App({
 }: AppProps) {
   const router = useRouter();
 
+  /* PAS DE PRECHARGEMENT « PARCE QUE VISIBLE » SUR ECRAN TACTILE (25/11/2026,
+     passe vitesse). next/link precharge le code de toute page dont un lien
+     entre dans l'ecran, puis l'EXECUTE au repos : sur la fiche mobile en 4G
+     lente, ~260 Ko (Decouvrir, profil, lecture…) passaient avant l'image
+     principale, plus ce que ces modules lancent eux-memes. Sans survol, ce
+     prechargement ne precede aucune intention. On garde ceux qui en ont une :
+     le TOUCHER d'un lien (next/link passe `priority: true`) et nos appels
+     explicites (idem). Installe au premier rendu, avant que les liens
+     observent l'ecran. Le bureau ne change pas. */
+  useState(() => {
+    if (typeof window === "undefined") return null;
+    const r: any = router;
+    if (r.__prefetchTactile) return null;
+    const tactile = window.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
+    if (!tactile || typeof r.prefetch !== "function") return null;
+    const original = r.prefetch.bind(r);
+    r.prefetch = (url: string, asPath?: string, options?: { priority?: boolean }) =>
+      options?.priority ? original(url, asPath, options) : Promise.resolve();
+    r.__prefetchTactile = true;
+    return null;
+  });
+
   // Inject the theme colors from lib/theme.ts as CSS custom properties on
   // :root so every component (Tailwind utilities, raw CSS, inline styles)
   // can read them. Single source of truth; edit lib/theme.ts to rebrand.
@@ -388,6 +563,14 @@ export default function App({
       .catch(() => {});
   }, []);
 
+  /* Hors de l'effet ci-dessous, et c'est voulu : l'effet depend de `router`,
+     dont l'identite change quand une page STATIQUE devient prete (Next la
+     remplace apres l'hydratation). L'effet se relancait, avec une memoire de
+     dedoublonnage remise a zero, et renvoyait la meme visite : mesure le
+     23/10/2026, deux POST /w/track identiques sur /en/anime/popular, recent,
+     my-list, manga... — chaque visite d'une page statique comptee deux fois. */
+  const lastTrackedPath = useRef<string | null>(null);
+
   // Lightweight pageview analytics — fires on every route change. The
   // visitor_id is a stable random token kept in localStorage so we can
   // count unique visitors without identifying anyone. Fully fire-and-
@@ -411,13 +594,12 @@ export default function App({
     // multiple times for shallow-route updates (slug rewrites, query-only
     // changes) — without this guard we'd ship 3-5 duplicate analytics POSTs
     // per real navigation.
-    let lastPath: string | null = null;
     const send = (path: string) => {
       // Normalise: strip the hash + collapse double slashes so /foo and
       // /foo#bar both count as one visit.
       const norm = (path || "/").split("#")[0].replace(/\/+/g, "/");
-      if (norm === lastPath) return;
-      lastPath = norm;
+      if (norm === lastTrackedPath.current) return;
+      lastTrackedPath.current = norm;
       try {
         // Offloaded to the Cloudflare Worker (/w/track) so a per-navigation ping
         // no longer invokes a Vercel function. The Worker writes to the same
@@ -575,20 +757,78 @@ export default function App({
   // "push my list up to AniList instead".
   useEffect(() => {
     const run = async () => {
-      if (!getSyncPrefs().directionChosen) return;
       const { fullSyncFromAniList, runAutoPauseSweep } = await import(
         "@/lib/list/syncEngine"
       );
+      /* ── LE COMPTE LIÉ SANS SYNCHRO A DROIT À SA LISTE ──────────────────
+       *
+       * Sans ça, un compte AniList lié dont la synchro est éteinte — le
+       * DÉFAUT du site — vivait avec une liste locale vide, donc sans un
+       * seul badge accordé et avec des fiches qui proposaient l'épisode 1
+       * de séries terminées. Le profil, lui, lisait AniList au rendu serveur
+       * et affichait les 381 animés : deux mémoires pour un même compte.
+       *
+       * `merge` est ce qui rend ce pull acceptable AVANT le choix de
+       * direction, là où la réconciliation stricte ne l'était pas : il
+       * ajoute ce qui manque, garde toute entrée locale plus récente, et ne
+       * supprime jamais rien. La crainte notée ici — « un utilisateur avec
+       * une liste locale la perdrait avant d'avoir pu choisir de la pousser
+       * vers AniList » — ne s'applique donc pas.
+       *
+       * Une fois la direction choisie, c'est le miroir strict qui reprend :
+       * l'utilisateur a désigné AniList comme source de vérité, et une entrée
+       * qui n'existe que localement doit alors disparaître. */
+      if (!getSyncPrefs().directionChosen) {
+        await fullSyncFromAniList({ merge: true }).catch(() => {});
+        return;
+      }
       await fullSyncFromAniList().catch(() => {});
       await runAutoPauseSweep().catch(() => {});
     };
+    /* LA FILE D'ENVOI SE VIDE AU RETOUR D'ANILIST, pas seulement au prochain
+       chargement (lib/list/anilistOutbox) : tant qu'elle n'est pas vide, on
+       retente toutes les 2 minutes, au retour du réseau et au retour sur
+       l'onglet. File vide = aucun appel : rien ne tourne pour qui n'a rien à
+       envoyer. Les appels vont à AniList, jamais à Vercel. */
+    let busy = false;
+    const retry = async () => {
+      if (busy || document.visibilityState !== "visible") return;
+      try {
+        if (!localStorage.getItem("aniscroll:anilistOutbox")) return;
+      } catch {
+        return;
+      }
+      busy = true;
+      try {
+        const { fullSyncFromAniList } = await import("@/lib/list/syncEngine");
+        await fullSyncFromAniList({ merge: !getSyncPrefs().directionChosen }).catch(() => {});
+      } finally {
+        busy = false;
+      }
+    };
+    const every = window.setInterval(() => void retry(), 120_000);
+    const onBack = () => void retry();
+    window.addEventListener("online", onBack);
+    document.addEventListener("visibilitychange", onBack);
+    const stopRetry = () => {
+      window.clearInterval(every);
+      window.removeEventListener("online", onBack);
+      document.removeEventListener("visibilitychange", onBack);
+    };
+
     const ric = (window as any).requestIdleCallback;
     if (typeof ric === "function") {
       const id = ric(() => void run(), { timeout: 4000 });
-      return () => (window as any).cancelIdleCallback?.(id);
+      return () => {
+        (window as any).cancelIdleCallback?.(id);
+        stopRetry();
+      };
     }
     const tid = setTimeout(() => void run(), 2000);
-    return () => clearTimeout(tid);
+    return () => {
+      clearTimeout(tid);
+      stopRetry();
+    };
   }, []);
 
   /* Purge UNIQUE du cache SW `apis` d'avant le 21/09/2026. Il peut contenir des
@@ -626,6 +866,12 @@ export default function App({
 
   return (
     <>
+      {/* `viewport-fit=cover` : sans lui l'iPhone ne donne jamais ses zones
+          sures (encoche, barre d'accueil) et `env(safe-area-inset-*)` vaut 0.
+          Les pages qui posent leur propre balise viewport ont la meme valeur. */}
+      <Head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+      </Head>
       {/* Le SDK Google Cast n'est plus charge ici, sur TOUTES les pages : le
           lecteur (UniversalPlayer) l'injecte lui-meme a son montage, seul
           endroit ou le bouton Chromecast existe. Deux scripts tiers de moins
@@ -655,12 +901,14 @@ export default function App({
                 <EpisodeTransitionOverlay />
                 <ChangeLogs />
                 <AnilistHealthBanner />
+                <SessionBridge />
                 <SyncBootstrap />
                 <CloudSyncBootstrap />
-                {/* `BadgesBootstrap` et `AchievementGate` vivent sur `dev` :
-                    le socle n'emporte pas le moteur de badges ni son
-                    catalogue d'icones. Point de divergence volontaire, cf.
-                    tools/release/socle.mjs. */}
+                <BadgesBootstrap />
+                {/* La notification d'achievement. Comme <NoticeStack/>, elle
+                    vit HORS de <Component> : un badge peut tomber pendant une
+                    navigation d'épisode, et elle doit y survivre. */}
+                <AchievementGate />
                 {/* Site-wide anime hover preview. One delegated listener +
                     one portal for every card on the page — see
                     lib/preview/anchor.ts for how a card opts in. */}
@@ -692,8 +940,14 @@ export default function App({
                       against the Hobby function quota and gives us per-page
                       visitor stats on the Vercel dashboard. Replaces / lives
                       alongside our own /api/v2/track (which is the only
-                      analytics that sees the visitor IP for moderation). */}
-                  <Analytics />
+                      analytics that sees the visitor IP for moderation).
+                      Vercel-only: self-hosted, its script 404s. */}
+                  {process.env.NEXT_PUBLIC_VERCEL_ENV && <Analytics />}
+                  {/* LA VITESSE CHEZ LES VRAIS VISITEURS (20/11/2026) : LCP, CLS,
+                      INP, TTFB par page, dans l'onglet Speed Insights du projet
+                      Vercel (a activer dans le tableau de bord). Script differe,
+                      balise envoyee en fin de page : aucun CPU Fluid. */}
+                  {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && <SpeedInsights />}
                 </div>
               </SkeletonTheme>
           </WatchPageProvider>

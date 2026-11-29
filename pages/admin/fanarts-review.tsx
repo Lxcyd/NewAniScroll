@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../api/auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import Head from "next/head";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
@@ -42,7 +42,7 @@ type Counts = {
 export async function getServerSideProps(ctx: any) {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
   if (!session) return { redirect: { destination: "/", permanent: false } };
-  const isAdmin = isAdminSession(session);
+  const isAdmin = (await isAdminVerified(session));
   if (!isAdmin) return { redirect: { destination: "/", permanent: false } };
   return { props: {} };
 }

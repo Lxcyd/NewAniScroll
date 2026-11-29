@@ -1,7 +1,8 @@
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
-import openImageInNewTab, { safeHref } from "../openImageInNewTab";
+import { safeHref } from "../openImageInNewTab";
+import ReportImages from "../ReportImages";
 
 /**
  * Admin dashboard. Real Turso stats, broadcast control, recent bug reports,
@@ -847,26 +848,9 @@ function ReportsCard({ report, onResolve }) {
                 </button>
               </div>
             </div>
-            {Array.isArray(i.images) && i.images.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {i.images.map((src, j) => (
-                  <button
-                    type="button"
-                    key={j}
-                    onClick={() => openImageInNewTab(src)}
-                    className="block w-14 h-14"
-                    title="Open full size"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={src}
-                      alt=""
-                      className="w-full h-full rounded object-cover ring-1 ring-white/10 hover:ring-action transition-all"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* V2-A-2 (28/11/2026) : les captures au clic, plus dans la liste. */}
+            <ReportImages id={i.id} count={i.image_count} size="w-14 h-14" />
+
           </div>
           );
         })}

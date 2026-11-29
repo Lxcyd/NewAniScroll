@@ -1,15 +1,20 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+import type { NextApiRequest, NextApiResponse } from "next";
 import { ImageResponse } from "@vercel/og";
+import { safeOgImage } from "@/lib/profile/imageHosts";
+import { verifyOgQuery } from "@/lib/og/sign";
 
+/* V3-S-1 (29/11/2026) : runtime Node, plus edge. L'adaptateur edge de Next
+   réécrit la chaîne de requête (searchParams.delete) avant le handler : une URL
+   réencodée y était indiscernable de l'URL signée, donc redessinée à volonté.
+   En Node, `req.url` est brut. */
 export const config = {
-  runtime: "edge",
+  api: { responseLimit: false },
 };
 
-const karla = fetch(
-  new URL("../../assets/Karla-MediumItalic.ttf", import.meta.url)
-).then((res) => res.arrayBuffer());
-const outfit = fetch(
-  new URL("../../assets/Outfit-Regular.ttf", import.meta.url)
-).then((res) => res.arrayBuffer());
+const font = (name: string) => readFileSync(join(process.cwd(), "assets", name));
+let fonts: { Karla: Buffer; Outfit: Buffer } | null = null;
 
 const ACCENT_FALLBACK = "#E94560";
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -58,17 +63,30 @@ const s = (n: number) => Math.round(n * SCALE);
  *   genres   — comma-separated genre list (first 3 shown)
  *   accent   — hex brand colour (#rrggbb), defaults to AniScroll rose
  */
-export default async function handler(request: any) {
-  const Karla = await karla;
-  const Outfit = await outfit;
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const url = req.url || "";
+  const raw = url.includes("?") ? url.slice(url.indexOf("?") + 1) : "";
+  /* V2-A-8 / V3-S-1 : seule l'URL signée émise par la page anime
+     (lib/og/sign.ts) est dessinée. Le reste (dont les partages d'avant la
+     signature, V3-R-1) : redirection cachée vers le logo, aucun rendu. */
+  if (!(await verifyOgQuery(raw))) {
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
+    return res.redirect(302, "/logo.png");
+  }
+  const searchParams = new URLSearchParams(raw);
 
-  const { searchParams } = request.nextUrl;
+  fonts ??= { Karla: font("Karla-MediumItalic.ttf"), Outfit: font("Outfit-Regular.ttf") };
+  const { Karla, Outfit } = fonts;
 
   const rawTitle = searchParams.get("title") || "AniScroll";
   const title = rawTitle.length > 80 ? rawTitle.slice(0, 80) + "…" : rawTitle;
   // `image` kept as an alias for backwards compatibility with old links.
-  const cover = searchParams.get("cover") || searchParams.get("image") || "";
-  const banner = searchParams.get("banner") || cover;
+  /* S-3 (28/11/2026) : la route téléchargeait n'importe quelle URL passée en
+     paramètre. Seuls les hôtes d'images du site (lib/profile/imageHosts.ts) ;
+     sinon la carte se dessine sans image, comme avant sans paramètre. */
+  /* V2-S-5 (28/11/2026) : https absolu sur AniList / TMDB seulement. */
+  const cover = safeOgImage(searchParams.get("cover") || searchParams.get("image")) ?? "";
+  const banner = safeOgImage(searchParams.get("banner")) ?? cover;
   const accentParam = searchParams.get("accent") || "";
   const accent = HEX_RE.test(accentParam) ? accentParam : ACCENT_FALLBACK;
 
@@ -92,7 +110,7 @@ export default async function handler(request: any) {
 
   // Layout is authored at 1× (1200×630) and multiplied through `s()` — see the
   // SCALE constant above for why, and for how to revert.
-  return new ImageResponse(
+  const image = new ImageResponse(
     (
       <div
         style={{
@@ -289,12 +307,15 @@ export default async function handler(request: any) {
       // the sharing platform's unfurl bot) hold it: an edge HIT never re-runs
       // the ~4.6s Satori render. A day at the edge with a week of SWR keeps the
       // renderer cold for a shared link while a score/episode bump still lands
-      // within a day. (This is the edge runtime, not Fluid — a correctness win,
-      // not part of the Fluid CPU fix.)
+      // within a day.
       headers: {
         "Cache-Control":
           "public, no-transform, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
       },
     }
   );
+  /* Les types de @vercel/og (build Node) ne disent pas que c'est une Response. */
+  const png = image as unknown as Response;
+  png.headers.forEach((value, key) => res.setHeader(key, value));
+  return res.status(200).send(Buffer.from(await png.arrayBuffer()));
 }

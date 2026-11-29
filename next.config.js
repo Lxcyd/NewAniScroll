@@ -305,7 +305,10 @@ const withPWA = require("next-pwa")({
   // page). Excluding them here means they load lazily, on demand, only when the
   // emoji picker actually renders them in a room.
   // 404.svg (384 Ko) : l'illustration de la page 404, pour tout le monde.
-  publicExcludes: ["!emojis/**/*", "!svg/404.svg"],
+  // fonts/ (25/10/2026) : les polices de la fiche anime (Space Grotesk,
+  // JetBrains Mono), 21 fichiers / 240 Ko — chargées par la fiche seule, à la
+  // demande, comme toutes les autres polices du site (cf. `horsPrecache`).
+  publicExcludes: ["!emojis/**/*", "!svg/404.svg", "!fonts/**/*"],
   /* Fontsource ships every subset in .woff2 AND legacy .woff: the precache
      manifest listed all 434 font files (5.6 MB) and every new visitor fetched
      them after `load`, each one a billed edge request. Since 22/09 no font is
@@ -326,6 +329,8 @@ module.exports = withPWA({
     outputFileTracingIncludes: {
       "/api/v2/changelog": ["./changelog/**"],
       "/api/v2/changelog-popup": ["./changelog/**"],
+      /* Polices de la carte de partage, lues par chemin (runtime Node). */
+      "/api/og": ["./assets/**", "./node_modules/@vercel/og/dist/**"],
     },
     // Restore the scroll position on browser back/forward. Pages-router SSR
     // pages re-fetch their data on popstate; without this flag the page lands
@@ -371,6 +376,48 @@ module.exports = withPWA({
   // rewrite makes those /fr URLs actually resolve on reload / when shared, with
   // zero page duplication. getServerSideProps reads `query`, not the locale
   // segment, so it works identically under either prefix.
+  /* CACHE NAVIGATEUR DES FICHIERS DE public/ (20/11/2026). Sans regle, Vercel
+     les sert en `max-age=0, must-revalidate` : chaque visite revalide chaque
+     fond, emoji, police et svg (un aller-retour 304 par fichier). Les noms ne
+     sont pas hashes, donc PAS d'`immutable` : 7 jours (30 pour les polices)
+     puis revalidation en arriere-plan. sw.js, workbox-*.js et manifest.json
+     restent hors regle : un service worker fige une semaine ne se met plus a
+     jour. */
+  async headers() {
+    const semaine = "public, max-age=604800, stale-while-revalidate=2592000";
+    return [
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=2592000" }] },
+      { source: "/fonds/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
+      { source: "/emojis/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
+      { source: "/svg/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
+      { source: "/changelog/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
+      { source: "/logo.png", headers: [{ key: "Cache-Control", value: semaine }] },
+      /* V2-A-9 (28/11/2026) : en-têtes de sécurité sur tout le site. Vérifié
+         le même jour : aucune page du site n'est embarquée par une autre
+         origine (les <iframe> du code sont les lecteurs et YouTube, embarqués
+         PAR nous) ; OBS et les partages chargent la page en direct, pas en
+         cadre. Referrer-Policy = le défaut actuel des navigateurs, écrit pour
+         les autres ; les iframes des lecteurs gardent leur `referrerPolicy`.
+         29/11/2026 : CSP APPLIQUÉE mais limitée à ce qui ne touche aucun
+         lecteur : plus de <object>/<embed>, pas de <base> étrangère, page
+         embarquable par nous seuls, formulaires vers nous ou AniList. AUCUN
+         default-src ni script/frame/connect/media/img-src : ce qui n'est pas
+         nommé reste libre. Les routes relais posent leur propre CSP
+         `sandbox`, qui remplace celle-ci. */
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://anilist.co",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return {
       /* La fiche anime choisit sa mise en page (InfoPage / InfoPageMobile)

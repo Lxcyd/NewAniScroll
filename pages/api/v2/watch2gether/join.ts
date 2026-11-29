@@ -8,6 +8,7 @@ import {
   getSnapshot,
   isBanned,
   isMember,
+  isRoomFull,
   isValidRoomId,
   listMembers,
   publishEvent,
@@ -46,15 +47,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Reaped for inactivity? Reject this (auto-)reconnect with a notice. One-shot:
     // consuming the flag means a deliberate manual rejoin right after succeeds.
     // (Skip if they're somehow still a member — only ex-members get the notice.)
-    if (!(await isMember(roomId, user.userId)) && (await consumeInactive(roomId, user.userId))) {
+    const member = await isMember(roomId, user.userId);
+    if (!member && (await consumeInactive(roomId, user.userId))) {
       return res.status(403).json({ error: "Removed for inactivity" });
     }
     // When the room is locked, only existing members may (re)connect; new
     // arrivals are turned away. A reconnect of someone already in the room
     // (e.g. the SSE 55s recycle) must still succeed.
     const snap = await getSnapshot(roomId);
-    if (snap?.locked && !(await isMember(roomId, user.userId))) {
+    if (snap?.locked && !member) {
       return res.status(403).json({ error: "This room is locked" });
+    }
+    if (!member && (await isRoomFull(roomId))) {
+      return res.status(403).json({ error: "This room is full" });
     }
     await addMember(roomId, user);
 

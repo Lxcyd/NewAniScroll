@@ -20,6 +20,8 @@
  *   [vars] / secrets: TURSO_ADMIN_URL, TURSO_ADMIN_TOKEN  (for /w/track)
  */
 
+import { handleUpload } from "./uploads.js";
+
 function cors(extra = {}) {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -49,6 +51,20 @@ function safeParse(s) {
   } catch {
     return null;
   }
+}
+
+/* V4N-9 (29/11/2026) : limite par IP, en mémoire de l'isolat (approximative,
+   sans coût KV). */
+const hits = new Map();
+function tropVite(key, max, windowMs) {
+  const now = Date.now();
+  if (hits.size > 5000) hits.clear();
+  const cur = hits.get(key);
+  if (!cur || cur.reset <= now) {
+    hits.set(key, { n: 1, reset: now + windowMs });
+    return false;
+  }
+  return ++cur.n > max;
 }
 
 /** GET /w/broadcast — serve the current broadcast from KV. */
@@ -98,6 +114,8 @@ function clientIp(request) {
 async function handleTrack(request, env, ctx) {
   // Never block the caller (mirrors the Vercel route's fail-open contract).
   if (isBot(request)) return json({ ok: true, bot: true });
+  // V4N-9 (29/11/2026) : une vue par navigation, 60/min est très large.
+  if (tropVite(`t:${clientIp(request)}`, 60, 60_000)) return json({ ok: true, stored: false, reason: "rate" });
 
   let body;
   try {
@@ -171,6 +189,95 @@ async function handleTrack(request, env, ctx) {
   return json({ ok: true, stored: true });
 }
 
+// --- /w/diag ----------------------------------------------------------------
+//
+// Journal de lecture d'une session `?diag=1` (lib/diag.ts). Ne sert qu'a voir,
+// depuis un VRAI appareil (l'iPhone), pourquoi le lecteur abandonne une source
+// — Chrome pilote ne reproduit ni le HLS natif de Safari ni ses regles
+// d'autoplay (28/09/2026). Aucun cout Vercel : KV, 3 jours.
+// Quota KV gratuit : 1 000 ecritures/jour. Seules les sessions `?diag=<jeton>`
+// ecrivent, une fois par envoi (a chaque abandon, a la sortie, toutes les
+// 25 s au plus).
+const DIAG_MAX = 16 * 1024;
+
+async function handleDiagPost(request, env, ctx) {
+  /* V4N-9 (29/11/2026) : chaque envoi écrit dans KV (1 000/jour) — réservé à
+     qui porte le jeton (`?diag=<DIAG_TOKEN>`, lib/diag.ts). */
+  const k = new URL(request.url).searchParams.get("k");
+  if (!env.DIAG_TOKEN || k !== env.DIAG_TOKEN) return json({ error: "Not found" }, 404);
+  if (tropVite(`d:${clientIp(request)}`, 30, 60_000)) return json({ ok: false }, 429);
+  const ua = request.headers.get("user-agent") || "";
+  if (!BROWSER_UA.test(ua) || BOT_UA.test(ua)) return json({ ok: true, bot: true });
+  const texte = (await request.text()).slice(0, DIAG_MAX);
+  const corps = safeParse(texte);
+  const sid = String(corps?.sid || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
+  if (!sid) return json({ ok: false }, 400);
+  console.log("[diag]", sid, texte.slice(0, 2000));
+  if (env.W2G_CACHE) {
+    const cle = `diag:${sid}:${Date.now()}`;
+    ctx?.waitUntil?.(
+      env.W2G_CACHE.put(cle, JSON.stringify({ ...corps, ua, ip: clientIp(request) }), {
+        expirationTtl: 3 * 86400,
+      }).catch(() => {}),
+    );
+  }
+  return json({ ok: true });
+}
+
+async function handleDiagGet(request, env) {
+  const u = new URL(request.url);
+  if (!env.DIAG_TOKEN || u.searchParams.get("k") !== env.DIAG_TOKEN) {
+    return json({ error: "Not found" }, 404);
+  }
+  const kv = env.W2G_CACHE;
+  if (!kv) return json({ error: "no kv" }, 500);
+  const sid = (u.searchParams.get("sid") || "").replace(/[^a-z0-9]/gi, "");
+  const liste = await kv.list({ prefix: `diag:${sid}`, limit: 1000 });
+  const cles = liste.keys.map((k) => k.name).sort().slice(-Number(u.searchParams.get("n") || 30));
+  const entrees = [];
+  for (const cle of cles) entrees.push({ cle, ...(safeParse(await kv.get(cle)) || {}) });
+  return json({ total: liste.keys.length, entrees }, 200, { "Cache-Control": "no-store" });
+}
+
+/**
+ * GET /w/frame/<asset>/<160|256>.avif — un cadre d avatar (decoration Discord)
+ * reencode en AVIF anime leger (transparence comprise) : ~85 Ko contre ~1 Mo.
+ *
+ * Discord ne sert l'animation qu'en APNG d'origine (~800 Ko, `size` ignore) :
+ * la grille du studio mettait des secondes a s'animer. Les versions legeres
+ * sont fabriquees par scripts/discord-frames/encode-frames.mjs et rangees dans
+ * KV (`frame:<asset>:<taille>`). Un asset Discord ne change jamais de contenu,
+ * d'ou le cache d'un an `immutable` et le cache d'edge devant KV : une lecture
+ * KV par cadre et par point de presence, pas par visiteur.
+ */
+const FRAME_RE = /^\/w\/frame\/((?:a_)?[0-9a-f]{32})\/(160|256)\.avif$/;
+
+async function handleFrame(request, pathname, env, ctx) {
+  const m = FRAME_RE.exec(pathname);
+  if (!m || !env.W2G_CACHE) return new Response("Not found", { status: 404 });
+  const cache = caches.default;
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const body = await env.W2G_CACHE.get(`frame:${m[1]}:${m[2]}`, "arrayBuffer");
+  if (!body) {
+    /* Pas encore encode : le site retombe sur l'APNG de Discord. Cache court
+       pour que l'encodage de la nuit suivante soit vu. */
+    return new Response("Not found", {
+      status: 404,
+      headers: { "Cache-Control": "public, max-age=300", ...cors() },
+    });
+  }
+  const res = new Response(body, {
+    headers: {
+      "Content-Type": "image/avif",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      ...cors(),
+    },
+  });
+  ctx.waitUntil(cache.put(request, res.clone()));
+  return res;
+}
+
 function nullableText(v) {
   return v == null || v === "" ? { type: "null" } : { type: "text", value: v };
 }
@@ -183,6 +290,10 @@ export async function handleEdgeEndpoint(request, env, ctx) {
   const { pathname } = new URL(request.url);
   if (!pathname.startsWith("/w/")) return null;
 
+  /* Les imports du studio (avatar, fond) : leurs propres CORS (Authorization). */
+  const upload = await handleUpload(request, pathname, env, ctx);
+  if (upload) return upload;
+
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors() });
   }
@@ -190,8 +301,17 @@ export async function handleEdgeEndpoint(request, env, ctx) {
   if (pathname === "/w/broadcast" && request.method === "GET") {
     return handleBroadcast(env);
   }
+  if (pathname.startsWith("/w/frame/") && request.method === "GET") {
+    return handleFrame(request, pathname, env, ctx);
+  }
   if (pathname === "/w/track" && request.method === "POST") {
     return handleTrack(request, env, ctx);
+  }
+  if (pathname === "/w/diag" && request.method === "POST") {
+    return handleDiagPost(request, env, ctx);
+  }
+  if (pathname === "/w/diag" && request.method === "GET") {
+    return handleDiagGet(request, env);
   }
   if (pathname === "/w/status" && request.method === "GET") {
     // Read-only self-check. Pageview logging silently stopped on 2026-07-11 and

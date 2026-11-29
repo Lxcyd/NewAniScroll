@@ -80,8 +80,14 @@ export function avecReprise(
   try {
     // Un lien horodate partage (`?t=`) prime sur le point sauvegarde, meme
     // regle que le chemin video — cf. UniversalPlayer, effet « resume ».
-    const t = new URLSearchParams(window.location.search).get("t");
-    const depuisUrl = t == null ? 0 : Math.max(0, parseInt(t, 10) || 0);
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("t");
+    // `tf` (page de releve OP/ED) : instant fichier ; l'iframe n'a pas de
+    // recalage connu, on le prend tel quel plutot que le point sauvegarde.
+    const tf = parseFloat(q.get("tf") || "");
+    const depuisUrl = Number.isFinite(tf) && tf > 0
+      ? Math.floor(tf)
+      : t == null ? 0 : Math.max(0, parseInt(t, 10) || 0);
     secondes = depuisUrl > 0 ? depuisUrl : getResumeTime(aniListId, episodeNumber);
   } catch {
     return src;
@@ -134,6 +140,7 @@ export function ouvrePont(
   let finTiree = false;
   let vuCompte = false;
   let dureePubliee = false;
+  let premierT: number | null = null;
 
   const envoie = (charge: Record<string, unknown>) => {
     if (mort) return;
@@ -194,6 +201,11 @@ export function ouvrePont(
         publishDuration(aniListId, episodeNumber, d);
       }
       saveProgress(aniListId, episodeNumber, t, Number.isFinite(d) ? d : 0);
+      /* La position est demandée toutes les 5 s, MÊME EN PAUSE : un onglet
+         rouvert, arrêté dans la zone de fin, marquait l'épisode terminé et le
+         re-datait sans qu'une image ait défilé (24/11/2026). */
+      if (premierT == null) premierT = t;
+      const aAvance = t > premierT + 1;
       if (!vuCompte && t >= 120) {
         vuCompte = true;
         // Import paresseux : le compteur de serie n'a rien a faire dans le
@@ -202,7 +214,7 @@ export function ouvrePont(
           .then((m) => m.recordWatchToday())
           .catch(() => {});
       }
-      if (!finTiree && Number.isFinite(d) && d > 0 && t >= d - MARGE_FIN) {
+      if (!finTiree && aAvance && Number.isFinite(d) && d > 0 && t >= d - MARGE_FIN) {
         finTiree = true;
         markComplete(aniListId, episodeNumber, d);
         surFin?.();

@@ -1,0 +1,290 @@
+/*
+ * CSS propre au telephone et a la tablette.
+ *
+ * REGLE : chaque regle de ce fichier vit sous une media query qui exclut le PC
+ * (largeur < 1024 px, ou pointeur tactile). Le PC ne doit pas changer d'un
+ * pixel — c'est verifie a chaque etape par tools/browser-check/compare-captures.mjs
+ * contre des captures de reference. Voir docs/MOBILE-PLAN.md.
+ *
+ * Fichier separe de globals.css (4300 lignes, tres remanie sur dev) pour que la
+ * fusion de la branche mobile ne se batte pas avec lui.
+ */
+
+/* ── Barre d'onglets du bas (components/shared/MobileNav.tsx) ─────────────
+   La page garde sa fin visible : on lui ajoute en bas la hauteur de la barre
+   (60 px) + la zone sure de l'iPhone. */
+/* Telephone COUCHE sur la page de visionnage : 60 px de barre sur 390 de haut,
+   un sixieme de l'ecran, et c'est la que l'on regarde. La barre s'efface (le
+   reste du site la garde : Decouvrir, Programme, la recherche n'ont pas
+   d'autre entree en paysage). */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .as-tabbar-watch {
+    display: none !important;
+  }
+  body.has-tabbar.tabbar-watch {
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+  /* Le lecteur tient dans la hauteur, comme sur PC (--player-col, page de
+     visionnage) : cale sur la largeur, un 16:9 de 844 px faisait 475 de haut
+     pour 390 d'ecran. 72 px = la barre du haut et un peu d'air. */
+  #primary > :first-child {
+    width: min(100%, calc((100dvh - 72px) * 16 / 9)) !important;
+    margin-inline: auto;
+  }
+}
+/* Les fenetres passent AU-DESSUS des deux barres (haut z-9999, bas z-900).
+   Sur PC elles sont centrees et petites ; sur telephone, l'editeur de liste
+   (z-6969, panneau qui monte du bas) avait son haut sous la barre du site.
+   Les autres fenetres prennent `max-lg:z-[10000]` dans leur propre classe. */
+@media (max-width: 1023px) {
+  .list-editor-overlay {
+    z-index: 10000 !important;
+  }
+}
+@media (max-width: 1023px) {
+  body.has-tabbar {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+  /* Les boutons flottants (retour en haut, etc.) remontent au-dessus d'elle. */
+  body.has-tabbar .as-above-tabbar {
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* ── Graphe des relations (components/anime/v2/RelationsGraph.tsx) ───────
+   Sur PC : titre, filtres, ✕ sur UNE ligne. Sur telephone, cette ligne sortait
+   de l'ecran (puces coupees, ✕ invisible). On la replie : titre + ✕ en haut,
+   filtres dessous, alignes a gauche sur toute la largeur. Pas de defilement
+   horizontal : il couperait les menus Relations / Formats qui tombent dessous.
+   Les styles du composant sont en ligne, d'ou les !important. */
+@media (max-width: 767px) {
+  /* Le plein ecran est porte dans <body>, hors de `.tokens` (styles.module.css
+     de la fiche) : ses puces perdaient bordure et fond. Memes valeurs. */
+  .as-graph-overlay {
+    --bg-2: #161924;
+    --bg-3: #1d2030;
+    --line: #252938;
+    --line-2: #2f3447;
+    --txt-0: #f4f5f8;
+    --txt-1: #c4c8d4;
+    --txt-2: #8a8fa3;
+    --txt-3: #5e6478;
+  }
+  .as-graph-header {
+    flex-wrap: wrap !important;
+    row-gap: 10px;
+    column-gap: 8px;
+  }
+  .as-graph-header-open {
+    padding: max(12px, env(safe-area-inset-top)) 12px 12px !important;
+  }
+  .as-graph-title {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal !important;
+  }
+  .as-graph-close {
+    order: 2;
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .as-graph-filters {
+    order: 3;
+    flex: 1 1 100% !important;
+    justify-content: flex-start !important;
+  }
+  .as-graph-filters button {
+    min-height: 34px;
+  }
+  .as-graph-search {
+    flex: 1 1 100%;
+    margin-right: 0 !important;
+    min-height: 38px;
+  }
+  .as-graph-search input {
+    width: 100% !important;
+    /* 16 px : en dessous, Safari zoome la page a la saisie. */
+    font-size: 16px !important;
+  }
+}
+
+/* ── Page de visionnage : pochette + infos (components/watch/primary/details.tsx)
+   Le bloc d'infos est en `display: contents` sous 640 px : ses enfants
+   deviennent des elements de la rangee. Le titre prend la place a cote de la
+   pochette, le reste passe a la ligne. */
+@media (max-width: 639px) {
+  .as-watch-info > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    align-self: center;
+  }
+  .as-watch-info > :not(:first-child) {
+    flex-basis: 100%;
+  }
+  /* Les trois stats (note, favoris, episodes) sur une ligne : 22 px de chiffres
+     et 20 px d'ecart en demandaient ~400 pour 358 de large. */
+  .as-watch-info > :nth-child(2) {
+    column-gap: 12px !important;
+  }
+  .as-watch-info > :nth-child(2) svg {
+    width: 18px;
+    height: 18px;
+  }
+  .as-watch-info > :nth-child(2) [class*="text-[22px]"] {
+    font-size: 18px !important;
+  }
+}
+
+/* ── Lecteur : « Passer l'intro » / « Episode suivant » (SkipOverlay.tsx)
+   576 px = le seuil du petit format de Vidstack (cf. globals.css). */
+@media (max-width: 576px) {
+  .as-skip-stack {
+    right: 10px !important;
+  }
+  .as-skip-stack[data-controls="on"] {
+    bottom: 54px !important;
+  }
+  .as-skip-stack[data-controls="off"] {
+    bottom: 10px !important;
+  }
+  .as-skip-stack .aniscroll-skip-btn,
+  .as-skip-stack .aniscroll-next-btn {
+    min-height: 40px;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* ── Apercu a l'appui long (HoverPreviewProvider, `touchMode`) ─────────────
+   L'appui long d'une jaquette ouvre notre apercu, pas le menu natif « ouvrir
+   le lien / enregistrer l'image » d'iOS, ni une selection de texte. */
+@media (hover: none) and (pointer: coarse) {
+  [data-anime-preview],
+  [data-anime-preview] img {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* ── Studio du profil sur telephone en hauteur (BannerStudio + ProfileStage)
+   La geometrie empilee vient de `sceneGeometry` (ProfileStage.tsx, branche
+   W < 768 && H > W) : profil en haut, menu ouvert dessous, barre des reglages
+   en bas. Les conteneurs du studio sont places en classes Tailwind qui lisent
+   les variables du bureau ; ici on les recale sur la pile. */
+@media (max-width: 767px) and (orientation: portrait) {
+  /* Le menu ouvert : sous le profil, au-dessus de la barre. */
+  .as-scene-ui-left {
+    top: var(--as-scene-menu-top) !important;
+    bottom: var(--as-scene-menu-bottom) !important;
+  }
+  /* La barre des reglages : collee en bas, a sa hauteur propre. */
+  .as-scene-ui-bottom {
+    top: auto !important;
+    height: calc(78px + 0.875rem);
+  }
+  /* Ses cases (Fond, Agencement, Cadre, Badges, Musique, Flou…) ne tiennent pas
+     a 370 px : elles gardent leur largeur et la rangee defile. */
+  .as-scene-menus {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .as-scene-menus::-webkit-scrollbar {
+    display: none;
+  }
+  .as-scene-menus > .as-scene-box:not(.flex-none) {
+    flex: 0 0 auto;
+    min-width: 132px;
+  }
+  /* La barre de titre : les boutons d'abord, le titre et la note se taisent. */
+  .as-scene-ui-top h2,
+  .as-scene-ui-top > span.truncate {
+    display: none;
+  }
+  .as-scene-ui-top {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* L'appui long qui attrape un widget (WidgetGrid, `touchArm`) ne doit ni
+   selectionner son texte ni ouvrir le menu natif. */
+@media (hover: none) and (pointer: coarse) {
+  .as-widget-edit {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* ── Profil : la bande du haut (ProfileHero, `.as-hero-band-slim`) ─────────
+   170 px au plancher, et l'identite (avatar 6 rem, nom, mention) posee en bas
+   en mesure ~150 : son haut passait sous la barre du site (64 px). */
+@media (max-width: 639px) {
+  :root {
+    --as-hero-slim: clamp(240px, 21vw, 46vh);
+  }
+}
+
+/* ── Cibles tactiles, sans changer le dessin ───────────────────────────────
+   Un interrupteur de 44×24 et un curseur de 16 px de haut se ratent au doigt.
+   La zone d'appui grandit (pseudo-element invisible, hauteur du curseur), pas
+   ce qu'on voit. Doigt seulement. */
+@media (pointer: coarse) {
+  button[role="switch"] {
+    position: relative;
+  }
+  button[role="switch"]::before {
+    content: "";
+    position: absolute;
+    inset: -10px -4px;
+  }
+  input[type="range"] {
+    min-height: 32px;
+  }
+}
+
+/* ── Barre du haut ────────────────────────────────────────────────────────
+   Zones sures : en mode application (ajoutee a l'ecran d'accueil) la barre
+   passe sous l'encoche. En navigateur ces valeurs valent 0. */
+@media (max-width: 1023px) {
+  .as-navbar {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  /* Cibles tactiles : 40 px minimum pour les icones de la barre. */
+  .as-navbar .nav-chrome {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* ── Lecteurs YouTube « x200 » du profil (PlateBackground, YouTubeMusic) ────
+   Pour cacher l'habillage de YouTube, l'iframe est montee a 200 fois la taille
+   de sa boite puis reduite d'autant. Sur iPhone, une bande de 390 px devenait
+   une iframe de ~78 000 px de large : Safari tentait de la rendre et YouTube
+   choisissait sa qualite maximale. La page se figeait puis l'onglet etait
+   tue et recharge, a l'ouverture de tout profil a fond video (23/10/2026, Luc,
+   iPhone/Safari ; reproduit sur l'ancien deploiement aussi).
+
+   EN CSS ET NON EN JS : l'iframe est dans le HTML du serveur, l'iPhone la
+   charge avant toute hydratation. Facteur 1 sur ecran tactile : l'iframe a la
+   taille de sa boite. Mesure en emulation iPhone : 300 000 px -> 1 500 px de
+   large. L'habillage n'y gagne rien de visible : la boite 16:9 du fond deborde
+   deja de ~550 px de chaque cote d'un ecran portrait, la ou YouTube dessine
+   titre et logo. Le PC garde le x200, inchange. Les `left`/`top` du lecteur de
+   musique ne dependent pas du facteur (OVERSCAN = 1). */
+@media (hover: none) and (pointer: coarse) {
+  .as-yt-x200 {
+    width: 100% !important;
+    height: 100% !important;
+    transform: none !important;
+  }
+  .as-yt-x200-wide {
+    width: 177.778% !important;
+    height: 100% !important;
+    transform: none !important;
+  }
+}

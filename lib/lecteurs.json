@@ -1,0 +1,23 @@
+{
+  "_lire": "SEULE source de verite des lecteurs (07/10/2026). Une decision de Luc sur un lecteur s'ecrit ICI, tout de suite. `site` : chips affiches (lib/hostRegistry.js leve si un chip pointe un lecteur `site: false`). `lot` : utilises par le detecteur OP/ED, dans l'ORDRE de ce fichier (= ordre de guidage) ; tools/opening-detector-v2/lecteurs.py derive MULTI_HOSTS / GUIDE_ORDER / priorite du pont et lot.py refuse de partir sur un lecteur hors liste. Un lecteur absent de ce fichier n'existe pas.",
+  "lecteurs": {
+    "frembed":    { "etat": "actif", "site": true, "lot": true, "note": "piste son a part, guide les autres" },
+    "megaplay":   { "etat": "actif", "site": true, "lot": true, "note": "un 403 / 429 = ralentir, jamais exclure (rallume en iframe le 20/09)" },
+    "ansembed":   { "etat": "actif", "site": true, "lot": true },
+    "vidmoly-va": { "etat": "actif", "site": true, "lot": true },
+    "anizone":    { "etat": "actif", "site": true, "lot": false, "depuis": "2026-11-25", "decide": "Luc", "note": "AJOUTE le 25/11 (« vraiment exceptionnel ») : un master HLS multi-audio (ja/fr/en/de/es…) + ~15 sous-titres .ass, CDN seiryuu.vid-cdn.xyz (CORS anizone.to seul, Worker refuse) -> lu en HLS NATIF, donc absent sur Firefox ; 3 chips : VF si piste son fr, VO si sous-titres fr, MULTI toujours ; toutes les pistes dans les 3, seul le defaut change" },
+    "sibnet":    { "etat": "mort",   "site": false, "lot": false, "depuis": "2026-10-07", "decide": "Luc", "raison": "flux HS : propose ~85 % mais 3 reussites sur 483 essais du lot (07/10) ; deja HS au 08/08" },
+    "uqload":     { "etat": "retire", "site": false, "lot": false, "depuis": "2026-10-07", "decide": "Luc", "raison": "retire du site a la demande de Luc ; 59 % de pannes au lot" },
+    "sendvid":    { "etat": "actif",  "site": true,  "lot": false, "depuis": "2026-11-01", "decide": "Luc", "note": "RALLUME le 01/11 (mort du 31/08 au 01/11 : 502 sur tout le site) ; test sur 35 animes : 47/51 videos lisibles, 4 en 410 (supprimees) ; anime-sama ne le garde plus que sur les titres anciens/de niche (0 sur SnK, Frieren, JJK…) ; pas encore au lot OP/ED" },
+    "filemoon-va":   { "etat": "retire", "site": false, "lot": false, "depuis": "2026-10-31", "decide": "Luc", "raison": "« LECTEUR MOON » de voir-anime (mfw09.org) : refuse tout site sauf voir-anime.to ; seul myTV (vidmoly-va) garde" },
+    "yourupload-va": { "etat": "retire", "site": false, "lot": false, "depuis": "2026-10-31", "decide": "Luc", "raison": "« LECTEUR YU » de voir-anime : 29/30 vivants mais non retenu, seul myTV (vidmoly-va) garde" },
+    "mailru-va":     { "etat": "retire", "site": false, "lot": false, "depuis": "2026-10-31", "decide": "Luc", "raison": "« LECTEUR FHD1 » de voir-anime : 22/30 vivants, non retenu, seul myTV (vidmoly-va) garde" },
+    "voe-va":        { "etat": "retire", "site": false, "lot": false, "depuis": "2026-10-31", "decide": "Luc", "raison": "« LECTEUR VOE » de voir-anime : 11/30 vivants, deja ecarte ; seul myTV (vidmoly-va) garde" },
+    "streamtape-va": { "etat": "mort",   "site": false, "lot": false, "depuis": "2026-10-31", "decide": "Luc", "raison": "« LECTEUR Stape » de voir-anime : 6/30 vivants" },
+    "streamhide-va": { "etat": "mort",   "site": false, "lot": false, "depuis": "2026-10-31", "decide": "Luc", "raison": "« LECTEUR SB » de voir-anime : domaine streamhide.to mort (0/30)" },
+    "voe":           { "etat": "retire", "site": false, "lot": false, "depuis": "2026-11-20", "decide": "Luc", "raison": "« ne reviendra pas » : aiguillage coupe depuis le 20/09, extracteur et cookies DDoS-Guard supprimes le 20/11" },
+    "embed4me":      { "etat": "retire", "site": false, "lot": false, "depuis": "2026-11-20", "decide": "Luc", "raison": "« ne reviendra pas » (lpayer.embed4me.com) : aiguillage coupe depuis le 20/09, extracteur supprime le 20/11" },
+    "oneupload":     { "etat": "retire", "site": false, "lot": false, "depuis": "2026-11-20", "decide": "Luc", "raison": "« ne reviendra pas » : extracteur jamais aiguille, supprime le 20/11" },
+    "movearnpre":    { "etat": "retire", "site": false, "lot": false, "depuis": "2026-11-20", "decide": "Luc", "raison": "« ne reviendra pas » (movearnpre / dingtezuni / callistanise / smoothpre) : aiguillage coupe depuis le 20/09, extracteur supprime le 20/11" }
+  }
+}

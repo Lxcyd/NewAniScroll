@@ -86,6 +86,17 @@ function fmtTime(s: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
 }
 
+/** Temps a l'image pres : « 22:01.26 ». Pour relever un bord d'OP/ED a
+ *  l'image, la seconde entiere ne suffit pas. */
+function fmtPrecise(s: number): string {
+  if (!isFinite(s) || s < 0) return "—";
+  const m = Math.floor(s / 60);
+  const rest = (s - m * 60).toFixed(2).padStart(5, "0");
+  return `${m}:${rest}`;
+}
+
+const DEFAULT_FPS = 24000 / 1001;
+
 export default function VideoStats({
   playerRef,
   hlsRef,
@@ -101,6 +112,70 @@ export default function VideoStats({
 }) {
   const { t } = useTranslation();
   const [stats, setStats] = useState<Stats>(EMPTY);
+  /* Temps de l'IMAGE A L'ECRAN, pas de la tete de lecture : apres un saut,
+     `currentTime` vaut la cible demandee, alors que l'image montree est celle
+     du flux la plus proche. `requestVideoFrameCallback` donne son temps
+     exact (`mediaTime`) a chaque image presentee, pause comprise apres un saut. */
+  const [frame, setFrame] = useState<{ t: number; fps: number } | null>(null);
+  const fpsRef = useRef(DEFAULT_FPS);
+
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    // Le <video> peut ne pas exister encore a l'ouverture du panneau.
+    const find = () =>
+      (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video") || null;
+    const v = find();
+    if (v) return setVideoEl(v);
+    const iv = setInterval(() => {
+      const w = find();
+      if (w) {
+        setVideoEl(w);
+        clearInterval(iv);
+      }
+    }, 500);
+    return () => clearInterval(iv);
+  }, [playerRef]);
+
+  useEffect(() => {
+    const video = videoEl;
+    if (!video) return;
+    let stop = false;
+    let id = 0;
+    const rvfc = (video as any).requestVideoFrameCallback?.bind(video);
+    const cancel = (video as any).cancelVideoFrameCallback?.bind(video);
+    const lire = () => {
+      try {
+        const lvl = hlsRef?.current?.levels?.[hlsRef.current.currentLevel];
+        const f = parseFloat(lvl?.attrs?.["FRAME-RATE"]);
+        if (f > 0) fpsRef.current = f;
+      } catch {}
+    };
+    if (rvfc) {
+      const onFrame = (_now: number, meta: any) => {
+        if (stop) return;
+        lire();
+        setFrame({ t: meta?.mediaTime ?? video.currentTime, fps: fpsRef.current });
+        id = rvfc(onFrame);
+      };
+      id = rvfc(onFrame);
+    }
+    // Navigateur sans rVFC : la tete de lecture, rafraichie aux sauts et en lecture.
+    const onTick = () => {
+      if (rvfc) return;
+      lire();
+      setFrame({ t: video.currentTime, fps: fpsRef.current });
+    };
+    video.addEventListener("seeked", onTick);
+    video.addEventListener("timeupdate", onTick);
+    onTick();
+
+    return () => {
+      stop = true;
+      if (cancel && id) cancel(id);
+      video.removeEventListener("seeked", onTick);
+      video.removeEventListener("timeupdate", onTick);
+    };
+  }, [videoEl, hlsRef]);
 
   useEffect(() => {
     let raf = 0;
@@ -247,6 +322,29 @@ export default function VideoStats({
     [t("stats.playbackRate"), stats.playbackRate],
     [t("stats.volume"), stats.volume],
     [t("stats.time"), `${stats.currentTime} / ${stats.duration}`],
+    /* Libelle en dur, comme les lignes de mise au point plus bas. */
+    ["Image", frame ? `${fmtPrecise(frame.t)} · n° ${Math.round(frame.t * frame.fps)}` : "—"],
+    /* Temps de la meme image dans l'horloge du FICHIER (PTS), celle du
+       detecteur OP/ED : ne depend pas du point de reprise, contrairement a
+       « Image » (cf. hlsInitPtsFound dans UniversalPlayer). */
+    ["Flux", frame && hlsRef?.current?.__initPtsS != null
+      ? fmtPrecise(frame.t + hlsRef.current.__initPtsS)
+      : "—"],
+    /* Variante reellement jouee et recalage : deux sessions ne sont
+       comparables que si elles jouent la meme famille d'encodages (megaplay
+       Railgun S : 1080p et 720/480p decales de 1,3 s). */
+    ["Variante", (() => {
+      try {
+        const h = hlsRef?.current;
+        const l = h?.levels?.[h.currentLevel];
+        const u = String(l?.url?.[0] ?? l?.uri ?? "");
+        const nom = decodeURIComponent(u).split("?")[0].split("/").pop() || "—";
+        const ip = h?.__initPtsS;
+        return `${nom}${ip != null ? ` · +${ip.toFixed(2)}` : ""}`;
+      } catch {
+        return "—";
+      }
+    })()],
     [t("stats.ttff"), stats.ttff],
     /* Libelles en dur : c'est un instrument de mise au point, pas une ligne de
        l'interface — les traduire supposerait qu'on les garde.

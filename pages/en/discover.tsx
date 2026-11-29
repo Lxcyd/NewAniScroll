@@ -37,6 +37,13 @@ export default function Discover() {
 
   const [animes, setAnimes] = useState<ScrollAnime[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
+  /* LA CARTE VISIBLE D'ABORD (25/11/2026, passe vitesse). Les ±5 cartes rendues
+     posaient toutes leurs deux images de fond au demarrage : 12 images, 2,6 Mo
+     au meme rang, et la couverture de la carte visible (l'image principale)
+     arrivait la DERNIERE — 16,5 s sur mobile en 4G lente. Les voisines (hors
+     ecran) recoivent leurs images une fois celles de la carte visible chargees,
+     au plus 4 s : bien avant qu'on glisse jusqu'a elles. */
+  const [voisinsPrets, setVoisinsPrets] = useState(false);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
@@ -67,6 +74,15 @@ export default function Discover() {
   }, []);
 
   // ── Data loading ──
+  /* `t` et la langue lus au moment de l'appel, hors des dependances : le
+     passage en francais juste apres l'affichage (cf. I18nProvider) recreait
+     `loadPage`, et l'effet ci-dessous rechargeait la page 1 — deux
+     /api/v2/discover/1 par visite francophone. Le second ne prechargeait meme
+     rien : ses cartes etaient deja dans `seenIds`, donc `fresh` etait vide. Le
+     comportement visible est inchange (page 1 traduite au fil de l'affichage,
+     pages suivantes prechargees). */
+  const tRef = useRef(t);
+  tRef.current = t;
   const loadPage = useCallback(
     async (pageNum: number) => {
       setLoading(true);
@@ -87,12 +103,13 @@ export default function Discover() {
         );
       } catch (e) {
         console.error(e);
-        notify.error(t("discover.failedToLoad"));
+        notify.error(tRef.current("discover.failedToLoad"));
       } finally {
         setLoading(false);
       }
     },
-    [t, i18n.language]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
 
   useEffect(() => {
@@ -258,6 +275,37 @@ export default function Discover() {
     [router, clickTarget]
   );
 
+  // Les images de la carte visible chargees (ou 4 s) : les voisines suivent.
+  useEffect(() => {
+    if (voisinsPrets) return;
+    const a = animes[currentIndex];
+    if (!a) return;
+    const urls = [a.coverImage?.extraLarge || a.coverImage?.large, a.bannerImage].filter(
+      (u): u is string => !!u,
+    );
+    let fini = false;
+    const ok = () => {
+      if (!fini) {
+        fini = true;
+        setVoisinsPrets(true);
+      }
+    };
+    if (!urls.length) return ok();
+    let reste = urls.length;
+    const plafond = window.setTimeout(ok, 4000);
+    for (const u of urls) {
+      const im = new Image();
+      im.onload = im.onerror = () => {
+        if (--reste <= 0) ok();
+      };
+      im.src = u;
+    }
+    return () => {
+      fini = true;
+      window.clearTimeout(plafond);
+    };
+  }, [animes, currentIndex, voisinsPrets]);
+
   const initialLoading = loading && animes.length === 0;
 
   return (
@@ -284,6 +332,7 @@ export default function Discover() {
                 translateY={(index - currentIndex) * cardHeight}
                 cardHeight={cardHeight}
                 isActive={index === currentIndex}
+                chargerImages={index === currentIndex || voisinsPrets}
                 transition={transitioning}
                 settings={settings}
                 swipedStatus={swiped[anime.id]}
@@ -295,9 +344,14 @@ export default function Discover() {
 
           {initialLoading && (
             <div className={styles.loadingArea}>
-              <div className={styles.loadingBox}>
-                <div className={styles.spinner} />
-                <p className={styles.loadingSubtitle}>{t("discover.loading")}</p>
+              {/* La carte plein ecran a venir, en squelette (20/11) au lieu
+                  d'un spinner sur fond vide. */}
+              <div className={styles.skelCard} aria-busy="true">
+                <div className={styles.skelBars}>
+                  <div className={styles.skelBar} style={{ width: "60%" }} />
+                  <div className={styles.skelBar} style={{ width: "35%" }} />
+                  <p className={styles.loadingSubtitle}>{t("discover.loading")}</p>
+                </div>
               </div>
             </div>
           )}

@@ -11,6 +11,7 @@ import {
 import { hashPassword, validatePassword } from "@/lib/auth/password";
 import { validateUsername } from "@/lib/auth/username";
 import { issueToken } from "@/lib/auth/tokens";
+import { setVerifyCookie } from "@/lib/auth/verifyCookie";
 import { originFromRequest, sendVerifyEmail } from "@/lib/auth/mail";
 import { checkThrottle, clientIp } from "@/lib/auth/throttle";
 import { getUsersClient } from "@/lib/db/turso-users";
@@ -106,6 +107,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const token = await issueToken(user.id, "verify");
+  if (token) setVerifyCookie(res, user.id);
   if (token) await sendVerifyEmail(email, token, originFromRequest(req));
 
   return res.status(201).json({ user: toPublicUser(user) });

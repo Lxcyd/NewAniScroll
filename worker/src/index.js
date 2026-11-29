@@ -102,6 +102,25 @@ function detectReferer(targetUrl) {
   return { referer: null, origin: null };
 }
 
+function typeSur(type) {
+  return !type || /html|xml|svg|script/i.test(type) ? "application/octet-stream" : type;
+}
+
+/* V4N-4 (29/11/2026) : un navigateur qui annonce un AUTRE site (son lecteur
+   branche sur notre proxy, sur notre quota) est refuse. Sans Origin (<video>,
+   VLC, ffmpeg, scripts, serveur) : inchange. « null » (redirection, fichier
+   local) reste admis ; gstatic = le recepteur Chromecast par defaut. */
+const ORIGINES_ADMISES = [
+  /^https?:\/\/([\w-]+\.)*aniscroll\.com(:\d+)?$/i,
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})(:\d+)?$/i,
+  /^https:\/\/(aniscroll|new-?ani-?scroll)[\w-]*\.vercel\.app$/i,
+  /^https:\/\/www\.gstatic\.com$/i,
+];
+function origineRefusee(request) {
+  const o = request.headers.get("origin");
+  return !!o && o !== "null" && !ORIGINES_ADMISES.some((re) => re.test(o));
+}
+
 function corsHeaders(extra = {}) {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -132,23 +151,9 @@ async function handle(request, env, ctx) {
   // intentionally don't concat server-side here.
   const isDownload = reqUrl.searchParams.get("dl") === "1";
   const downloadFilename = reqUrl.searchParams.get("filename") || null;
-  // Pre-warm depth budget (see the m3u8 warm-up below). A normal player request
-  // arrives with no `warm` param (depth 0); it warms its child PLAYLISTS at
-  // depth 1, then stops. We deliberately warm ONLY the manifest tree (master →
-  // variant playlists — small text files, a few KB each) and NOT the segments:
-  // a segment is a multi-MB binary, and an earlier 2-level version that warmed
-  // the opening segments re-downloaded ~12 × multi-MB in parallel, starving the
-  // Worker's I/O budget and turning a 0.5 s cold segment into a 25-78 s stall on
-  // less-popular titles. Warming just the playlists kills the manifest-resolution
-  // spike (the part that visibly delayed Play/seek) at near-zero cost; the deep
-  // hls.js buffer covers the segments themselves.
+  // `warm` : marque des anciens appels de prechauffage (avant le 27/11/2026).
+  // Une requete qui la porte ne rechauffe rien a son tour.
   const warmDepth = Math.max(0, parseInt(reqUrl.searchParams.get("warm") || "0", 10) || 0);
-  // Depth 2 so a MASTER → VARIANT → SEGMENTS chain warms all the way to the
-  // segments: master (depth 0) warms the variant (depth 1), which in turn warms
-  // its sampled segments (depth 2). A media playlist served directly (no master)
-  // warms its segments at depth 1. Kept from exploding by warming only ONE
-  // variant (see below), so the worst case is 1 variant + 10 sampled segments.
-  const WARM_MAX_DEPTH = 2;
 
   if (!url) {
     return new Response(JSON.stringify({ error: "Missing url parameter" }), {
@@ -191,6 +196,16 @@ async function handle(request, env, ctx) {
     "Sec-Fetch-Mode": "no-cors",
     "Sec-Fetch-Site": "cross-site",
   };
+  /* anime-sama /api/lien.php (format du 12/11/2026 : l'adresse d'un episode
+     se demande a part) refuse `Sec-Fetch-Site: cross-site` par un 403
+     {"erreur":"origine"} ; il repond a une requete same-origin, comme celle de
+     sa propre page. Mesure du 13/11/2026. Les pages HTML gardent les en-tetes
+     ci-dessus, qui marchent. */
+  if (/^https:\/\/(www\.)?anime-sama\.[a-z]+\/api\//i.test(targetUrl)) {
+    headers["Sec-Fetch-Dest"] = "empty";
+    headers["Sec-Fetch-Mode"] = "cors";
+    headers["Sec-Fetch-Site"] = "same-origin";
+  }
   // Origin is only set when actually needed (some CDNs reject when it's
   // present for same-origin asset fetches — sibnet's video pipeline being
   // the canonical case where Origin: video.sibnet.ru caused a 400).
@@ -233,6 +248,13 @@ async function handle(request, env, ctx) {
   cacheKeyUrl.searchParams.delete("dl");
   cacheKeyUrl.searchParams.delete("filename");
   cacheKeyUrl.searchParams.delete("warm");
+  cacheKeyUrl.searchParams.delete("nx");
+  // Lecture anticipee (cf. la reecriture des playlists megaplay) : lancee des
+  // l'arrivee de la requete, en parallele de sa propre reponse.
+  const aAnticiper = reqUrl.searchParams.getAll("nx");
+  if (aAnticiper.length && ctx && request.method === "GET" && !isDownload) {
+    ctx.waitUntil(lireEnAvance(aAnticiper, referer, `${reqUrl.origin}${reqUrl.pathname}`));
+  }
   const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
   // The LOOKUP carries the client's Range header: cache.match slices a stored
   // full 200 into the requested 206 directly at the edge (documented Cache API
@@ -248,7 +270,15 @@ async function handle(request, env, ctx) {
     const cached = await cache.match(cacheLookup);
     if (cached) {
       // Rebuild so headers are mutable (cache.match responses are immutable).
-      const hit = new Response(cached.body, cached);
+      // Les segments mis en cache AVANT `corrigeTypeVideo` gardent 24 h leur
+      // faux type image : on le corrige aussi a la lecture.
+      const c = await corrigeTypeVideo(cached.body, cached.headers.get("content-type"), url);
+      const hit = new Response(c.body, cached);
+      if (c.type) hit.headers.set("Content-Type", typeSur(c.type));
+      // V4N-1 : y compris les copies mises en cache avant le correctif.
+      hit.headers.set("Content-Security-Policy", "sandbox");
+      hit.headers.set("X-Content-Type-Options", "nosniff");
+      if (c.retaille) hit.headers.delete("Content-Length");
       hit.headers.set("X-Aniscroll-Cache", "HIT");
       return hit;
     }
@@ -310,6 +340,35 @@ async function handle(request, env, ctx) {
       };
     }
     currentUrl = next;
+  }
+
+  /* Reprise megaplay, segment par segment. Leurs CDN meurent EN PLEINE
+     LECTURE : la playlist a ete reecrite avec l'hote vivant d'il y a une
+     minute, qui rend maintenant 403. Leur lecteur change d'hote a la volee ;
+     hls.js reessaie, le lecteur natif d'iOS abandonne — d'ou megaplay
+     « aleatoire » sur iPhone. On relit donc la liste des CDN (fraiche) et on
+     redemande le MEME chemin au miroir du moment. Playlists exclues : c'est
+     leur hote d'origine qui fait foi. */
+  if (
+    !response.ok &&
+    response.status !== 206 &&
+    /megaplay\.buzz/i.test(finalReferer || "") &&
+    !/\.m3u8(\?|$)/i.test(targetUrl)
+  ) {
+    const miroir = await cdnMegaplay(true);
+    try {
+      const u = new URL(currentUrl);
+      if (miroir && u.hostname !== miroir.fallback) {
+        u.hostname = miroir.fallback;
+        const r2 = await serializedFetch(u.toString(), {
+          headers: currentHeaders,
+          redirect: "follow",
+        });
+        if (r2.ok) response = r2;
+      }
+    } catch {
+      /* on garde la premiere reponse */
+    }
   }
 
   // Helper that stores the final response under the normalised cache key
@@ -396,75 +455,84 @@ async function handle(request, env, ctx) {
     // flight to the player, means the player's request lands on a HIT instead of
     // paying that spike on the user's first Play / seek.
     const resourceUrls = [];
-    body = body.replace(/URI="([^"]+)"/g, (_m, uri) => `URI="${rewrite(toAbsolute(uri))}"`);
+    const estMegaplay = /megaplay\.buzz/i.test(effectiveReferer || "");
+    const miroir = estMegaplay ? await cdnMegaplaySansAttente(ctx) : null;
+    /* Qualite la plus BASSE en tete, pour megaplay. Leur CDN bride chaque
+       connexion a ~1 Mb/s (100-200 Ko/s mesures le 29/09/2026, en direct
+       comme par ce Worker) et leur master liste la 1080p (1,5 Mb/s) en
+       premier. Le lecteur natif de Safari demarre sur la PREMIERE variante :
+       un segment de 1-3 Mo, 10-25 s d'attente, et le lecteur abandonnait.
+       En tete, la 480p (0,65 Mb/s) tient sous le bridage ; l'ABR remonte
+       ensuite si le debit le permet. hls.js trie les niveaux lui-meme, il
+       n'est pas affecte. */
+    if (estMegaplay && /#EXT-X-STREAM-INF/.test(body)) body = variantesCroissantes(body);
+    const absolu = (u) => remplaceCdnMort(toAbsolute(u), miroir);
+    body = body.replace(/URI="([^"]+)"/g, (_m, uri) => `URI="${rewrite(absolu(uri))}"`);
+    /* LECTURE ANTICIPEE (megaplay, playlist de segments seulement). Leur CDN
+       bride chaque CONNEXION a ~100 Ko/s et hls.js demande les segments un par
+       un : 3-4 s pour 4 s de video, premiere image vers 12 s (chrono du
+       29/09/2026). Chaque segment porte donc l'adresse des suivants (`nx`) ;
+       quand on le sert, on va chercher ceux-la EN PARALLELE vers le cache
+       (cf. `lireEnAvance`), et le lecteur les trouve prets. */
+    const lignesRessources = body
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"))
+      .map((l) => absolu(l));
+    const anticipe = estMegaplay && !/#EXT-X-STREAM-INF/.test(body);
+    let rang = 0;
     body = body.replace(/^(?!#)(.+)$/gm, (line) => {
       const t = line.trim();
       if (!t || t.startsWith("#")) return line;
-      const abs = toAbsolute(t);
+      const abs = absolu(t);
       resourceUrls.push(abs);
-      return rewrite(abs);
+      const suivants = anticipe ? lignesRessources.slice(rang + 1, rang + 1 + LECTURE_AVANCE) : [];
+      rang++;
+      return rewrite(abs) + suivants.map((n) => `&nx=${encodeURIComponent(n)}`).join("");
     });
 
-    // Pre-warm resources through this same Worker URL so they land under the
-    // normal cache key (respondAndCache path) — the player's subsequent request
-    // then matches the edge cache. Fire-and-forget via waitUntil so it never
-    // delays the manifest response.
-    if (ctx && warmDepth < WARM_MAX_DEPTH && resourceUrls.length > 0) {
-      const childDepth = warmDepth + 1;
-      // MASTER playlist → children are variant .m3u8s. Warm only ONE (a cheap
-      // text fetch) — that variant then warms its own sampled segments one depth
-      // down. Warming every variant would multiply the segment warm by 4 and
-      // blow the subrequest budget; hls.js plays one variant at a time anyway.
-      // Pick the LAST variant: HLS masters list variants low→high bitrate, and
-      // the player defaults to forceMaxQuality (top level), so the last is the
-      // one most likely actually played — warming it makes its segments the hot
-      // ones. (If ABR is on and picks a lower rung, only the sparse segment warm
-      // is "wasted"; the manifest warm still helps.)
-      const allPlaylists = resourceUrls.filter((u) => /\.m3u8(\?|$)/i.test(u));
-      const playlists = allPlaylists.length > 0 ? [allPlaylists[allPlaylists.length - 1]] : [];
-      // MEDIA playlist → children are the actual .ts/.m4s segments. THIS is what
-      // makes a far seek instant: without it, clicking anywhere past the opening
-      // hls.js buffer hits a cold segment (~3 s origin fetch). We warm a SPARSE
-      // sample spread across the whole timeline — one segment every Nth — so any
-      // point on the scrubber lands on (or right next to) an already-cached
-      // segment. Sparse + sequential + capped keeps this within the Worker's
-      // subrequest budget and never bursts alongside the player's real fetches
-      // (the mistake an earlier version made by warming the opening N segments in
-      // parallel, which starved I/O). Skipped entirely for master playlists.
-      // In a MEDIA playlist every non-#tag line IS a segment, whatever its
-      // extension — MegaCloud disguises segments as .jpg/.html/.js/.png/.txt to
-      // dodge filters, so matching a fixed extension list MISSED most of them
-      // (only ~1/3 got warmed). "Everything that isn't a child .m3u8" is the
-      // robust rule: resourceUrls here are already just the playlist's resource
-      // lines, and if there were child playlists we'd be in the master branch.
-      const segments = playlists.length === 0
-        ? resourceUrls.filter((u) => !/\.m3u8(\?|$)/i.test(u))
-        : [];
-      // 20 samples across the timeline. For a ~340-segment (24-min) episode
-      // that's a warm point every ~1 min of video, so a far seek lands within a
-      // few seconds of a hot segment. Still cheap: 20 sequential background
-      // fetches per media playlist, one variant deep.
-      const WARM_SEGMENT_SAMPLES = 20;
-      const sampledSegments = [];
+    /* PRECHAUFFAGE des segments (refait le 27/11/2026). L'ancienne version
+       s'appelait elle-meme (`fetch(rewrite(abs) + "&warm=")`) : Cloudflare
+       coupe l'auto-appel d'un Worker sur son propre domaine — la raison meme
+       pour laquelle `lireEnAvance` tire l'amont en direct —, donc ni la
+       variante ni les 20 segments « chauffes » n'arrivaient jamais en cache.
+       Et pour megaplay, c'etait en plus la mauvaise variante : la plus basse,
+       quand hls.js part de la plus haute (lib/watch/hlsBandwidth.ts).
+
+       Desormais :
+         - un MASTER ne chauffe rien. La playlist de variante pese 1 a 3 Ko et
+           le lecteur la demande dans la foulee ; c'est cette demande-la qui
+           dit quelle variante il joue VRAIMENT, sans rien deviner ;
+         - une playlist de SEGMENTS (celle que le lecteur joue) chauffe un
+           echantillon de segments repartis sur toute la duree — un saut
+           lointain tombe a cote d'un segment deja en cache —, tires de
+           l'amont EN PARALLELE (le CDN megaplay bride chaque connexion, et
+           `waitUntil` ne vit que 30 s apres la reponse) et ranges sous la cle
+           exacte que le lecteur demandera. Aucune requete facturee : ce sont
+           des sous-requetes. */
+    if (ctx && !isDownload && warmDepth === 0 && !/#EXT-X-STREAM-INF/.test(body) && resourceUrls.length > 0) {
+      /* PAS les premiers segments : le lecteur les demande lui-meme a cet
+         instant, et la lecture anticipee (`nx`) prend les suivants. Les
+         chauffer en plus les mettait en concurrence avec lui — une version
+         d'aout qui chauffait les douze premiers en parallele faisait d'un
+         segment froid de 0,5 s une attente de 25 a 78 s. Pour la meme
+         raison, on laisse 2 s au premier segment avant de commencer. */
+      const segments = resourceUrls
+        .filter((u) => !/\.m3u8(\?|$)/i.test(u))
+        .slice(PRECHAUFFE_SAUTE);
+      const echantillon = [];
       if (segments.length > 0) {
-        // Even stride across the timeline; always include the first so playback
-        // start is warm too. De-dupe when the list is shorter than the sample.
-        const stride = Math.max(1, Math.ceil(segments.length / WARM_SEGMENT_SAMPLES));
-        for (let i = 0; i < segments.length; i += stride) sampledSegments.push(segments[i]);
+        const pas = Math.max(1, Math.ceil(segments.length / PRECHAUFFE_ECHANTILLONS));
+        for (let i = 0; i < segments.length && echantillon.length < PRECHAUFFE_ECHANTILLONS; i += pas) {
+          echantillon.push(segments[i]);
+        }
       }
-      const toWarm = [...playlists, ...sampledSegments];
-      if (toWarm.length > 0) {
-        const warm = async () => {
-          // Sequential, not parallel: a warm fetch must never burst alongside
-          // the player's foreground requests. Carry warm=<childDepth> so the
-          // cache key (which strips `warm`) matches the player's plain lookup.
-          // Segments are leaves (warmDepth reaches WARM_MAX_DEPTH), so warming
-          // them issues no further recursion.
-          for (const abs of toWarm) {
-            await fetch(`${rewrite(abs)}&warm=${childDepth}`).catch(() => {});
-          }
-        };
-        ctx.waitUntil(warm());
+      if (echantillon.length) {
+        ctx.waitUntil(
+          new Promise((r) => setTimeout(r, 2000)).then(() =>
+            lireEnAvance(echantillon, effectiveReferer, proxyBase, echantillon.length),
+          ),
+        );
       }
     }
 
@@ -508,23 +576,24 @@ async function handle(request, env, ctx) {
   //     extractor responses): cap at 60 s. These pages embed short-lived
   //     tokens — caching them for 24 h would re-serve a dead token long after
   //     it expired upstream.
+  // Le type CORRIGE decide : un segment deguise en .html est un segment, et
+  // merite les 24 h d'un binaire, pas les 60 s d'une page.
+  const corrige = await corrigeTypeVideo(response.body, contentType, targetUrl);
+  const typeReel = corrige.type || "";
   const isTextContent =
-    contentType.includes("text/html") ||
-    contentType.includes("application/xhtml") ||
-    contentType.includes("application/javascript") ||
-    contentType.includes("text/javascript") ||
-    contentType.includes("application/json") ||
-    contentType.includes("text/plain");
+    typeReel.includes("text/html") ||
+    typeReel.includes("application/xhtml") ||
+    typeReel.includes("application/javascript") ||
+    typeReel.includes("text/javascript") ||
+    typeReel.includes("application/json") ||
+    typeReel.includes("text/plain");
   const cacheControl = isTextContent
     ? "public, s-maxage=60, max-age=0"
     : "public, s-maxage=86400, max-age=3600, immutable";
   const passthroughHeaders = corsHeaders({
-    // 28/11/2026 : le type venait de l'URL demandee — une page HTML/SVG servie
-    // sous notre domaine executait son script (cookies same-site).
-    "Content-Type":
-      !contentType || /html|xml|svg|script/i.test(contentType)
-        ? "application/octet-stream"
-        : contentType,
+    // V4N-1 (29/11/2026) : le type venait de l'URL demandee — une page HTML/SVG
+    // servie sous notre domaine executait son script (cookies same-site).
+    "Content-Type": typeSur(corrige.type),
     "Content-Security-Policy": "sandbox",
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
@@ -533,7 +602,7 @@ async function handle(request, env, ctx) {
   const upstreamRange = response.headers.get("content-range");
   const upstreamLength = response.headers.get("content-length");
   if (upstreamRange) passthroughHeaders["Content-Range"] = upstreamRange;
-  if (upstreamLength) passthroughHeaders["Content-Length"] = upstreamLength;
+  if (upstreamLength && !corrige.retaille) passthroughHeaders["Content-Length"] = upstreamLength;
 
   // Download mode for direct binary files (MP4 sources, single .ts blobs):
   // add Content-Disposition so the browser saves instead of inlining.
@@ -548,11 +617,369 @@ async function handle(request, env, ctx) {
   }
 
   return respondAndCache(
-    new Response(response.body, {
+    new Response(corrige.body, {
       status: response.status,
       headers: passthroughHeaders,
     }),
   );
+}
+
+/* CDN MORTS de megaplay. Leurs playlists pointent des hotes qui tournent et
+   meurent (28/09/2026 : `ajr25.neonsummit.top` rendait 403 a tout le monde).
+   Leur propre lecteur ne les lit pas tels quels : il consulte
+   `megaplay.buzz/lib/check_domain.json` — `{ fallback, failed: [...] }`, mis a
+   jour en continu — et remplace un hote de `failed` par `fallback`. On fait
+   pareil en reecrivant la playlist. Liste gardee 5 min par isolat ; si elle ne
+   repond pas, on garde la derniere connue, a defaut on ne touche a rien. */
+let cdnMemo = null;
+async function cdnMegaplay(frais = false) {
+  // `frais` : un segment vient d'echouer, la liste a peut-etre bouge — mais pas
+  // plus d'une relecture par 20 s et par isolat, pour ne pas la marteler.
+  const age = cdnMemo ? Date.now() - cdnMemo.at : Infinity;
+  if (age < (frais ? 20 * 1000 : 5 * 60 * 1000)) return cdnMemo;
+  try {
+    const r = await fetch("https://megaplay.buzz/lib/check_domain.json", {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Referer: "https://megaplay.buzz/",
+      },
+    });
+    const j = r.ok ? await r.json() : null;
+    if (j && typeof j.fallback === "string" && Array.isArray(j.failed)) {
+      cdnMemo = { at: Date.now(), fallback: j.fallback, failed: new Set(j.failed) };
+    }
+  } catch {
+    /* derniere liste connue */
+  }
+  return cdnMemo;
+}
+
+const LECTURE_AVANCE = 3;
+
+/* Segments chauffes par playlist de segments : 6, tous en parallele — six
+   est le nombre de connexions qu'une invocation garde ouvertes a la fois (les
+   suivantes attendent leur tour). Un segment megaplay froid arrive a
+   ~100-200 Ko/s par connexion (29/09/2026) : au-dela, les derniers ne
+   finiraient pas dans les 30 s de `waitUntil`. Sur un episode de 24 min, un
+   point chaud toutes les ~4 min de video. */
+const PRECHAUFFE_ECHANTILLONS = 6;
+/* Les ~30 premieres secondes (a 4 s le segment) : celles du lecteur. */
+const PRECHAUFFE_SAUTE = 8;
+
+/** La liste des CDN morts sans BLOQUER une playlist : la derniere connue tout
+ *  de suite (meme vieille de plus de 5 min), rafraichie en arriere-plan. On
+ *  n'attend que si l'isolat n'en a encore aucune. */
+async function cdnMegaplaySansAttente(ctx) {
+  const age = cdnMemo ? Date.now() - cdnMemo.at : Infinity;
+  if (cdnMemo && age >= 5 * 60 * 1000 && ctx) ctx.waitUntil(cdnMegaplay().catch(() => {}));
+  return cdnMemo || cdnMegaplay();
+}
+
+/** Met en cache, en parallele, les segments qui suivent — en les tirant
+ *  NOUS-MEMES de l'amont. (Un `fetch` vers notre propre domaine ne repasse pas
+ *  par le Worker : Cloudflare coupe l'auto-appel, la premiere version ne
+ *  mettait donc rien en cache.) La cle est celle que le lecteur demandera :
+ *  `?url=…&referer=…`, sans `nx`. Deja en cache : rien a faire. */
+async function lireEnAvance(cibles, referer, base, combien = LECTURE_AVANCE) {
+  const cache = caches.default;
+  const ref = referer ? decodeURIComponent(referer) : "https://megaplay.buzz/";
+  const entetes = {
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    Referer: ref,
+    Accept: "*/*",
+  };
+  await Promise.all(
+    cibles.slice(0, combien).map(async (cible) => {
+      if (/\.m3u8(\?|$)/i.test(cible)) return;
+      const q = new URLSearchParams({ url: cible });
+      if (referer) q.set("referer", referer);
+      const cle = new Request(`${base}?${q.toString()}`, { method: "GET" });
+      if (await cache.match(cle)) return;
+      try {
+        let r = await fetch(cible, { headers: entetes });
+        if (!r.ok) {
+          // meme reprise que le chemin principal : CDN mort → miroir du moment
+          const miroir = await cdnMegaplay(true);
+          const u = new URL(cible);
+          if (miroir && u.hostname !== miroir.fallback) {
+            u.hostname = miroir.fallback;
+            r = await fetch(u.toString(), { headers: entetes });
+          }
+        }
+        if (!r.ok) return;
+        const c = await corrigeTypeVideo(r.body, r.headers.get("content-type") || "", cible);
+        const h = corsHeaders({
+          "Content-Type": c.type || "application/octet-stream",
+          "Accept-Ranges": "bytes",
+          "Cache-Control": "public, s-maxage=86400, max-age=3600, immutable",
+          "X-Aniscroll-Cache": "WARM",
+        });
+        // Flux NATIF vers le cache : aucun octet ne passe par du JavaScript
+        // (le CPU d'un Worker gratuit est de 10 ms par requete).
+        const longueur = r.headers.get("content-length");
+        if (longueur && !c.retaille) h["Content-Length"] = longueur;
+        await cache.put(cle, new Response(c.body, { status: 200, headers: h }));
+      } catch {
+        /* une anticipation ratee ne coute rien : le lecteur la demandera */
+      }
+    }),
+  );
+}
+
+/** Un master avec ses variantes triees par BANDWIDTH croissante (les
+ *  `EXT-X-STREAM-INF` gardent chacune leur URI ; le reste de l'en-tete reste
+ *  en tete, dans l'ordre). */
+function variantesCroissantes(texte) {
+  const lignes = texte.split(/\r?\n/);
+  const tete = [];
+  const variantes = [];
+  let i = 0;
+  while (i < lignes.length) {
+    const l = lignes[i];
+    if (/^#EXT-X-STREAM-INF/i.test(l)) {
+      let j = i + 1;
+      while (j < lignes.length && (!lignes[j].trim() || lignes[j].startsWith("#"))) j++;
+      const bw = Number(/BANDWIDTH=(\d+)/i.exec(l)?.[1] || 0);
+      variantes.push({ bw, bloc: lignes.slice(i, j + 1) });
+      i = j + 1;
+    } else {
+      if (l.trim()) tete.push(l);
+      i++;
+    }
+  }
+  if (variantes.length < 2) return texte;
+  variantes.sort((a, b) => a.bw - b.bw);
+  return [...tete, ...variantes.flatMap((v) => v.bloc)].join("\n") + "\n";
+}
+
+function remplaceCdnMort(abs, miroir) {
+  if (!miroir) return abs;
+  try {
+    const u = new URL(abs);
+    if (!miroir.failed.has(u.hostname)) return abs;
+    u.hostname = miroir.fallback;
+    return u.toString();
+  } catch {
+    return abs;
+  }
+}
+
+/* Segments DEGUISES. MegaCloud (megaplay) sert ses segments MPEG-TS sous des
+   noms en .jpg, avec `Content-Type: image/jpeg`. hls.js ne regarde pas le type
+   et joue ; le lecteur HLS NATIF d'iOS, lui, s'y fie et refuse le segment —
+   megaplay jouait sur PC et restait noir sur iPhone (28/09/2026). On ne touche
+   qu'aux reponses annoncees « image/* » : on lit le premier morceau, et s'il
+   commence comme du TS (octet de synchro 0x47) ou du fMP4 (`ftyp`/`styp`/
+   `moof` a l'octet 4), on corrige le type. Une vraie image passe intacte. */
+async function corrigeTypeVideo(body, type, url = "") {
+  /* LE CPU D'ABORD (29/09/2026). La premiere version lisait le debut de CHAQUE
+     reponse suspecte et faisait passer tout le flux par du JavaScript : sur
+     les segments megaplay, plus le decoupage des Range et la lecture
+     anticipee, le Worker depassait ses 10 ms de CPU (« exceededCpu », 503 sans
+     CORS) — pour tous les sites qui passent par ce proxy, prod comprise.
+     Desormais le type se decide sur le NOM : un segment HLS s'appelle
+     `seg-…` (megaplay, vidmoly…) ou `….ts`. On le sert en video/mp2t sans
+     toucher au flux. Seul un leurre PNG annonce comme tel (`image/png`) est
+     lu, pour etre deballe. */
+  if (!body) return { body, type };
+  if (/^(video|audio)\//i.test(type || "")) return { body, type };
+  let chemin = "";
+  try {
+    chemin = new URL(url).pathname;
+  } catch {}
+  const estSegment = /\/seg-[^/]+$/i.test(chemin) || /\.ts$/i.test(chemin);
+  if (!estSegment) return { body, type };
+  if (!/^image\/png/i.test(type || "")) return { body, type: "video/mp2t" };
+  const lecteur = body.getReader();
+  const premier = await lecteur.read();
+  let octets = premier.value || new Uint8Array(0);
+  /* LEURRE PNG (cf. tools/opening-detector/oped/megaplay.py, `depng`) : un PNG
+     1x1 d'une soixantaine d'octets, puis le vrai MPEG-TS. hls.js retrouve la
+     synchro plus loin ; un lecteur natif voit une image et abandonne. On
+     saute le PNG et on se cale sur une vraie suite de synchros TS (0x47 tous
+     les 188 octets), comme le detecteur. */
+  if (octets[0] === 0x89 && octets[1] === 0x50 && octets[2] === 0x4e && octets[3] === 0x47) {
+    let acc = octets;
+    let fini = premier.done;
+    while (acc.length < 16384 && !fini) {
+      const r = await lecteur.read();
+      if (r.done) fini = true;
+      else {
+        const n = new Uint8Array(acc.length + r.value.length);
+        n.set(acc);
+        n.set(r.value, acc.length);
+        acc = n;
+      }
+    }
+    let iend = -1;
+    for (let i = 8; i < acc.length - 3; i++) {
+      if (acc[i] === 0x49 && acc[i + 1] === 0x45 && acc[i + 2] === 0x4e && acc[i + 3] === 0x44) { iend = i; break; }
+    }
+    const depart = iend >= 0 ? iend + 8 : 0;
+    let cale = -1;
+    for (let o = depart; o + 564 < acc.length && o < depart + 8192; o++) {
+      if (acc[o] === 0x47 && acc[o + 188] === 0x47 && acc[o + 376] === 0x47 && acc[o + 564] === 0x47) { cale = o; break; }
+    }
+    if (cale >= 0) {
+      const tete = acc.subarray(cale);
+      const flux = new ReadableStream({
+        start(c) {
+          c.enqueue(tete);
+          if (fini) c.close();
+        },
+        async pull(c) {
+          const { done, value } = await lecteur.read();
+          if (done) c.close();
+          else c.enqueue(value);
+        },
+        cancel(r) {
+          return lecteur.cancel(r);
+        },
+      });
+      return { body: flux, type: "video/mp2t", retaille: true };
+    }
+    octets = acc; // pas de TS derriere : on rend tel quel
+    const flux = new ReadableStream({
+      start(c) {
+        c.enqueue(acc);
+        if (fini) c.close();
+      },
+      async pull(c) {
+        const { done, value } = await lecteur.read();
+        if (done) c.close();
+        else c.enqueue(value);
+      },
+      cancel(r) {
+        return lecteur.cancel(r);
+      },
+    });
+    return { body: flux, type };
+  }
+  const boite = octets.length >= 8
+    ? String.fromCharCode(octets[4], octets[5], octets[6], octets[7])
+    : "";
+  let nouveau = type;
+  if (octets[0] === 0x47) nouveau = "video/mp2t";
+  else if (boite === "ftyp" || boite === "styp" || boite === "moof") nouveau = "video/mp4";
+  const flux = new ReadableStream({
+    start(c) {
+      if (!premier.done && premier.value) c.enqueue(premier.value);
+      if (premier.done) c.close();
+    },
+    async pull(c) {
+      const { done, value } = await lecteur.read();
+      if (done) c.close();
+      else c.enqueue(value);
+    },
+    cancel(r) {
+      return lecteur.cancel(r);
+    },
+  });
+  return { body: flux, type: nouveau };
+}
+
+/* Un morceau demande = un morceau rendu. Le lecteur HLS natif d'iOS demande
+   souvent `Range: bytes=0-1` sur un segment et exige un 206 ; le CDN de
+   megaplay ignore `Range` et renvoie le fichier entier en 200 — Safari
+   abandonne, Chrome s'en moque. D'ou « megaplay marche aleatoirement sur
+   iPhone » (28/09/2026). Filet unique en sortie : un 200 complet a une demande
+   de morceau est decoupe ici. Borne a 32 Mo (un segment pese 1-8 Mo) : un MP4
+   entier ne tient pas en memoire d'isolat, il passe tel quel. `bytes=0-` reste
+   servi en 200, reponse valide et que le cache sait garder. */
+const DECOUPE_MAX = 32 * 1024 * 1024;
+async function honoreRange(request, res) {
+  const range = request.headers.get("range");
+  const m = range && /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+  if (!m || res.status !== 200 || (m[1] === "0" && m[2] === "")) return res;
+  const type = res.headers.get("content-type") || "";
+  if (/mpegurl|json|html/i.test(type) && !/video|octet/i.test(type)) return res;
+  const annonce = Number(res.headers.get("content-length")) || 0;
+  if (annonce > DECOUPE_MAX || !res.body) return res;
+  /* Sobre en CPU (29/09/2026 : 10 ms par requete, depasses par la premiere
+     version qui recopiait tout le segment). Aucune recopie : on garde les
+     morceaux tels qu'ils arrivent et la reponse est un Blob de VUES sur eux.
+     Taille annoncee : on s'arrete des que la fin demandee est atteinte (un
+     `bytes=0-1` ne lit qu'un morceau). Sinon on lit jusqu'au bout, seul moyen
+     de connaitre la taille totale que le lecteur d'iOS attend dans
+     Content-Range. */
+  const suffixe = m[1] === "";
+  if (suffixe && !annonce) return res;
+  const debutVoulu = suffixe ? Math.max(0, annonce - Number(m[2])) : Number(m[1]);
+  const finVoulue = m[2] === "" || suffixe ? Infinity : Number(m[2]);
+  const lecteur = res.body.getReader();
+  const morceaux = [];
+  let lu = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    morceaux.push(value);
+    lu += value.length;
+    if (lu > DECOUPE_MAX) {
+      // trop gros pour ce filet : on rend le flux intact
+      const flux = new ReadableStream({
+        start(c) {
+          for (const x of morceaux) c.enqueue(x);
+        },
+        async pull(c) {
+          const r = await lecteur.read();
+          if (r.done) c.close();
+          else c.enqueue(r.value);
+        },
+        cancel(r) {
+          return lecteur.cancel(r);
+        },
+      });
+      return new Response(flux, { status: 200, headers: res.headers });
+    }
+    if (annonce && finVoulue !== Infinity && lu > finVoulue) {
+      lecteur.cancel().catch(() => {});
+      break;
+    }
+  }
+  const taille = annonce || lu;
+  const debut = debutVoulu;
+  const fin = Math.min(finVoulue, taille - 1);
+  const headers = new Headers(res.headers);
+  headers.set("Accept-Ranges", "bytes");
+  if (debut >= taille || debut > fin) {
+    headers.set("Content-Range", `bytes */${taille}`);
+    headers.delete("Content-Length");
+    return new Response(null, { status: 416, headers });
+  }
+  const vues = [];
+  let pos = 0;
+  for (const x of morceaux) {
+    const a = Math.max(debut, pos);
+    const b = Math.min(fin + 1, pos + x.length);
+    if (a < b) vues.push(x.subarray(a - pos, b - pos));
+    pos += x.length;
+    if (pos > fin) break;
+  }
+  headers.set("Content-Range", `bytes ${debut}-${fin}/${taille}`);
+  headers.set("Content-Length", String(fin - debut + 1));
+  return new Response(new Blob(vues), { status: 206, headers });
+}
+
+/* LE CACHE DEVANT LE WORKER (Workers Caching, `[cache]` de wrangler.toml)
+   garde par defaut une reponse SANS Cache-Control : 2 h pour un 200, 3 min
+   pour un 404 ou un 410 (doc Cloudflare, 27/11/2026). Un 410 passager — un
+   jeton megaplay expire — serait alors resservi a tout le monde. Toute
+   reponse qui n'a pas dit ce qu'elle veut part donc en `no-store` ; celles
+   qui veulent etre gardees (segments, playlists, /w/frame, /w/u…) le disent
+   deja. */
+function sansCacheParDefaut(res) {
+  if (!res || res.headers.has("Cache-Control")) return res;
+  try {
+    res.headers.set("Cache-Control", "no-store");
+    return res;
+  } catch {
+    // En-tetes immuables (reponse issue de cache.match ou de fetch) : copie.
+    const copie = new Response(res.body, res);
+    copie.headers.set("Cache-Control", "no-store");
+    return copie;
+  }
 }
 
 export default {
@@ -561,14 +988,22 @@ export default {
       // Offloaded-from-Vercel endpoints (/w/status, /w/broadcast, /w/track) are
       // routed first; everything else is the HLS/scrape proxy.
       const edge = await handleEdgeEndpoint(request, env, ctx);
-      if (edge) return edge;
-      return await handle(request, env, ctx);
+      if (edge) return sansCacheParDefaut(edge);
+      // V4N-4 : hors /w/ seulement. no-store, sinon le cache devant le Worker
+      // pourrait garder le refus et le servir au lecteur legitime.
+      if (origineRefusee(request)) {
+        return new Response(JSON.stringify({ error: "Forbidden origin" }), {
+          status: 403,
+          headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin" }),
+        });
+      }
+      return sansCacheParDefaut(await honoreRange(request, await handle(request, env, ctx)));
     } catch (err) {
       return new Response(
         JSON.stringify({ error: "Proxy failed", detail: String(err) }),
         {
           status: 500,
-          headers: corsHeaders({ "Content-Type": "application/json" }),
+          headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
         },
       );
     }

@@ -15,11 +15,14 @@
  * both sides since the last pull (see CloudMergeModal).
  */
 
+import { leaveIfExpired } from "@/lib/auth/sessionExpired";
 import { LOCAL_LIST_EVENT } from "./localList";
 import { QUEUE_EVENT } from "./queue";
 import { HISTORY_EVENT } from "../profile/history";
 import { DATA_KINDS, type DataKind } from "../auth/userData";
 import { mergeIntoLocal } from "../badges/store";
+import { mergeFactsIntoLocal } from "../badges/facts";
+import { mergeProgressIntoLocal } from "../badges/publishedProgress";
 
 const ENDPOINT = "/api/v2/account/sync";
 /** Coalesce bursts: finishing an episode touches three stores at once. */
@@ -50,7 +53,9 @@ const KEYS: Partial<Record<DataKind, string[]>> = {
     "autoNext",
     "ambient_lights",
   ],
-  badges: ["aniscroll:badges", "aniscroll:badgeFacts"],
+  /* `badgeProgress` : les barres publiées pour les visiteurs du profil
+     (lib/badges/publishedProgress.ts). */
+  badges: ["aniscroll:badges", "aniscroll:badgeFacts", "aniscroll:badgeProgress"],
 };
 
 /**
@@ -74,19 +79,83 @@ const MERGERS: Partial<Record<DataKind, (payload: unknown) => boolean>> = {
     if (typeof p["aniscroll:badges"] === "string") {
       touched = mergeIntoLocal(p["aniscroll:badges"] as string) || touched;
     }
-    /* Les FAITS, eux, s'écrasent comme avant : ce sont des compteurs de gestes
-       propres à l'appareil, et le badge qu'ils ont produit est déjà dans
-       `aniscroll:badges`, qui lui est fusionné. Perdre un compteur intermédiaire
-       ne retire donc aucun badge acquis. */
+    /* Les FAITS se fusionnent aussi : écrasés, les lecteurs utilisés sur un
+       appareil disparaissaient au passage du suivant (cf. mergeFacts). */
     if (typeof p["aniscroll:badgeFacts"] === "string") {
-      try {
-        localStorage.setItem("aniscroll:badgeFacts", p["aniscroll:badgeFacts"] as string);
-        touched = true;
-      } catch {
-        /* best-effort */
-      }
+      touched = mergeFactsIntoLocal(p["aniscroll:badgeFacts"] as string) || touched;
+    }
+    /* Les barres publiées : la mesure la plus récente gagne. */
+    if (typeof p["aniscroll:badgeProgress"] === "string") {
+      touched = mergeProgressIntoLocal(p["aniscroll:badgeProgress"] as string) || touched;
     }
     return touched;
+  },
+  /* LA PROGRESSION SE FUSIONNE AUSSI (06/11/2026, Luc : le 6 novembre comptait
+     2 épisodes au lieu de 8). C'est une collection : une entrée par épisode.
+     Écrasée en bloc, la table de l'appareil qui écrivait en dernier effaçait
+     les épisodes vus sur l'autre — localhost et aniscroll.com sont deux
+     appareils pour le navigateur. Ici, épisode par épisode, la date la plus
+     récente gagne. Vrai dès que local et serveur diffèrent : l'union doit
+     repartir vers le serveur (cf. le commentaire de pullAll). Un « tout
+     effacer » sur un appareil ne se propage plus : l'autre rapporte ses
+     épisodes. */
+  progress: (payload) => {
+    const raw = (payload as Record<string, unknown> | null)?.["aniscroll:progress"];
+    if (typeof raw !== "string") return false;
+    try {
+      type E = { updatedAt?: number };
+      const cloud = JSON.parse(raw) as Record<string, E>;
+      const local = JSON.parse(localStorage.getItem("aniscroll:progress") || "{}") as Record<string, E>;
+      let differs = false;
+      let changed = false;
+      for (const [k, e] of Object.entries(cloud)) {
+        const mine = local[k];
+        if (!mine || Number(e?.updatedAt) > Number(mine.updatedAt)) {
+          local[k] = e;
+          changed = true;
+        } else if (Number(e?.updatedAt) !== Number(mine.updatedAt)) differs = true;
+      }
+      for (const k of Object.keys(local)) if (!(k in cloud)) differs = true;
+      if (changed) localStorage.setItem("aniscroll:progress", JSON.stringify(local));
+      return changed || differs;
+    } catch {
+      return false;
+    }
+  },
+  /* L'HISTORIQUE AUSSI (25/11/2026, Luc : son profil vu en navigation privée
+     montrait Firefly Wedding dans « Vu récemment » et « Regarde en ce moment »,
+     son propre navigateur non). Une ligne par anime : écrasé en bloc, le store
+     de dev.aniscroll.com ignorait ce que localhost avait poussé, et l'aurait
+     effacé du compte à son prochain envoi. Ici, anime par anime, la ligne la
+     plus récente (`createdAt`) gagne. Revers, le même que pour la progression :
+     une ligne retirée sur un appareil revient si un autre l'a encore. */
+  recent: (payload) => {
+    const raw = (payload as Record<string, unknown> | null)?.["artplayer_settings"];
+    if (typeof raw !== "string") return false;
+    try {
+      type R = { createdAt?: string | number };
+      const at = (r: R | undefined) => {
+        const v = r?.createdAt;
+        const t = typeof v === "number" ? v : Date.parse(String(v ?? ""));
+        return Number.isFinite(t) ? t : 0;
+      };
+      const cloud = JSON.parse(raw) as Record<string, R>;
+      const local = JSON.parse(localStorage.getItem("artplayer_settings") || "{}") as Record<string, R>;
+      let differs = false;
+      let changed = false;
+      for (const [k, r] of Object.entries(cloud)) {
+        const mine = local[k];
+        if (!mine || at(r) > at(mine)) {
+          local[k] = r;
+          changed = true;
+        } else if (at(r) !== at(mine)) differs = true;
+      }
+      for (const k of Object.keys(local)) if (!(k in cloud)) differs = true;
+      if (changed) localStorage.setItem("artplayer_settings", JSON.stringify(local));
+      return changed || differs;
+    } catch {
+      return false;
+    }
   },
 };
 
@@ -110,6 +179,17 @@ const PREFS_EXCLUDED = new Set<string>([
      sans rien préserver. */
   "aniscroll:badgeVocab",
   "aniscroll:badgeMetaDone",
+  /* Copies du fil AniList, déjà rangé sur le compte à part. */
+  "aniscroll:anilistFeedHours",
+  "aniscroll:anilistFeedEvents",
+  "aniscroll:anilistFeedCompletions",
+  "aniscroll:badgeAiring",
+  /* La file d'envoi vers AniList est propre à l'appareil : recopiée sur un
+     autre, elle y serait rejouée une seconde fois, potentiellement après que
+     celui-ci l'a déjà vidée (lib/list/anilistOutbox.ts). */
+  "aniscroll:anilistOutbox",
+  /* B-6 : l'empreinte de la dernière collection sauvegardée, propre à l'appareil. */
+  "aniscroll:badgesSynced",
 ]);
 
 function isPrefsKey(key: string): boolean {
@@ -133,13 +213,61 @@ function keysFor(kind: DataKind): string[] {
   return kind === "prefs" ? prefsKeys() : KEYS[kind] ?? [];
 }
 
+/**
+ * LA LISTE PART SANS SON CACHE D'ŒUVRE (23/10/2026).
+ *
+ * Le rattrapage des badges (lib/badges/metaBackfill.ts) range dans chaque entrée
+ * les tags, les relations et la popularité de l'anime : ~600 octets sur ~1,1 Ko
+ * par entrée. Pour une liste AniList de 686 titres, la catégorie frôlait le
+ * plafond d'1 Mo (MAX_PAYLOAD_BYTES) — refusée, la sauvegarde du compte restait
+ * figée sur une vieille liste de 11 titres, celle que le profil sert quand
+ * AniList tombe. Ce sont des données d'œuvre, que l'appareil retrouve tout seul :
+ * on ne les envoie pas, et on garde celles de l'appareil à la réception.
+ */
+const LIST_KEY = "aniscroll:localList";
+const LIST_CACHE_FIELDS = ["tags", "relIds", "popularity"] as const;
+
+function slimList(raw: string): string {
+  try {
+    const map = JSON.parse(raw) as Record<string, Record<string, unknown>>;
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const [id, e] of Object.entries(map)) {
+      const copy = { ...e };
+      for (const f of LIST_CACHE_FIELDS) delete copy[f];
+      out[id] = copy;
+    }
+    return JSON.stringify(out);
+  } catch {
+    return raw;
+  }
+}
+
+/** La liste reçue, avec le cache d'œuvre que CET appareil avait déjà. */
+function withLocalCache(incoming: string): string {
+  try {
+    const local = JSON.parse(localStorage.getItem(LIST_KEY) || "{}") as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const map = JSON.parse(incoming) as Record<string, Record<string, unknown>>;
+    for (const [id, e] of Object.entries(map)) {
+      const before = local[id];
+      if (!before) continue;
+      for (const f of LIST_CACHE_FIELDS) if (e[f] === undefined && before[f] !== undefined) e[f] = before[f];
+    }
+    return JSON.stringify(map);
+  } catch {
+    return incoming;
+  }
+}
+
 /** A category's payload is the raw strings, keyed by storage key. */
 function readKind(kind: DataKind): Record<string, string> | null {
   const keys = keysFor(kind);
   const payload: Record<string, string> = {};
   for (const key of keys) {
     const value = localStorage.getItem(key);
-    if (value != null) payload[key] = value;
+    if (value != null) payload[key] = key === LIST_KEY ? slimList(value) : value;
   }
   return Object.keys(payload).length ? payload : null;
 }
@@ -149,11 +277,20 @@ function writeKind(payload: unknown): void {
   for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
     if (typeof value !== "string") continue;
     try {
-      localStorage.setItem(key, value);
+      localStorage.setItem(key, key === LIST_KEY ? withLocalCache(value) : value);
     } catch {
       /* quota — best effort */
     }
   }
+}
+
+/** Les deux copies d'une catégorie portent-elles exactement les mêmes clés et
+ *  valeurs (dans n'importe quel ordre) ? */
+function sameData(local: Record<string, string>, remote: unknown): boolean {
+  if (!remote || typeof remote !== "object") return false;
+  const r = remote as Record<string, unknown>;
+  const keys = Object.keys(local);
+  return keys.length === Object.keys(r).length && keys.every((k) => r[k] === local[k]);
 }
 
 function readRevs(): Record<string, number> {
@@ -169,6 +306,17 @@ function writeRevs(patch: Record<string, number>): void {
     localStorage.setItem(REV_KEY, JSON.stringify({ ...readRevs(), ...patch }));
   } catch {
     /* best-effort */
+  }
+}
+
+const SIGNUP_KEY = "aniscroll:justSignedUp";
+/** L'inscription vient de réussir depuis ce navigateur : le premier pull ne
+ *  posera pas la question « quelle copie garder ? » (cf. pullAll). */
+export function markJustSignedUp(): void {
+  try {
+    sessionStorage.setItem(SIGNUP_KEY, "1");
+  } catch {
+    /* rien */
   }
 }
 
@@ -201,18 +349,35 @@ export type PullResult = {
  * `force` is the answer to that conflict once the visitor has confirmed it:
  * the account's copy replaces this device's, every category, no questions.
  */
+/** Les catégories fusionnées au dernier pull : `start` les renvoie aussitôt. */
+const mergedSincePull = new Set<DataKind>();
+/** Les catégories en conflit au dernier pull : `start` ne les pousse pas. */
+const heldForConflict = new Set<DataKind>();
+/** Un pull a abouti : l'appareil connaît l'état du compte. */
+let pulledOk = false;
+
 export async function pullAll(options?: { force?: boolean }): Promise<PullResult> {
   const result: PullResult = { applied: [], conflicts: [] };
   if (typeof window === "undefined") return result;
 
   const res = await fetch(ENDPOINT);
-  if (!res.ok) return result;
+  if (!res.ok) {
+    void leaveIfExpired(res); // 29/11/2026
+    return result;
+  }
   const { data } = (await res.json()) as {
     data: { kind: DataKind; payload: unknown; rev: number }[];
   };
 
   const revs = readRevs();
   const nextRevs: Record<string, number> = {};
+  let justSignedUp = false;
+  try {
+    justSignedUp = sessionStorage.getItem(SIGNUP_KEY) === "1";
+    sessionStorage.removeItem(SIGNUP_KEY);
+  } catch {
+    /* stockage refusé : la comparaison des copies prend le relais */
+  }
 
   for (const entry of data ?? []) {
     const local = readKind(entry.kind);
@@ -241,8 +406,30 @@ export async function pullAll(options?: { force?: boolean }): Promise<PullResult
          maintenant l'union), donc il doit repartir vers le serveur au prochain
          passage, et c'est `pushKinds` qui posera la révision de la version
          fusionnée. */
-      if (merge(entry.payload)) result.applied.push(entry.kind);
+      const changed = merge(entry.payload);
+      if (changed) result.applied.push(entry.kind);
+      /* LE SERVEUR N'A PAS TOUT (24/11/2026) : un badge accordé ici avant ce
+         pull — « Là depuis la bêta », dans les secondes qui suivent la
+         connexion — ne change pas la copie locale à la fusion (elle l'a déjà).
+         Sans ce test, la révision était prise et le badge ne partait jamais :
+         le profil public, qui lit le serveur, ne l'a montré à personne. */
+      const now = readKind(entry.kind);
+      if (changed || (now && !sameData(now, entry.payload))) mergedSincePull.add(entry.kind);
       else nextRevs[entry.kind] = entry.rev;
+    } else if (known == null && sameData(local, entry.payload)) {
+      /* LE COMPTE QUI VIENT D'ÊTRE CRÉÉ (24/11/2026) : l'inscription emporte les
+         données du navigateur (`snapshotAll`), et le premier pull les retrouvait
+         des deux côtés sans révision connue — un « conflit » entre deux copies
+         identiques, et une fenêtre « remplacer ? » incompréhensible au premier
+         contact. Identiques : rien à arbitrer, on prend la révision. */
+      nextRevs[entry.kind] = entry.rev;
+    } else if (known == null && justSignedUp) {
+      /* LE COMPTE VIENT D'ÊTRE CRÉÉ DEPUIS CE NAVIGATEUR (24/11/2026, Luc) : ce
+         qu'il contient, c'est ce navigateur qui vient de le lui donner. Rien à
+         arbitrer — même si une valeur a bougé ici depuis l'envoi — ce
+         navigateur fait foi et repart vers le compte. La question ne se pose
+         qu'à une CONNEXION à un compte qui existait déjà. */
+      mergedSincePull.add(entry.kind);
     } else if (known == null) {
       // Both sides have data and this device never synced: only the user knows.
       result.conflicts.push(entry.kind);
@@ -255,6 +442,9 @@ export async function pullAll(options?: { force?: boolean }): Promise<PullResult
   }
 
   writeRevs(nextRevs);
+  heldForConflict.clear();
+  result.conflicts.forEach((k) => heldForConflict.add(k));
+  pulledOk = true;
   if (result.applied.length) {
     // Every store listens to `storage` as well as its own event, so a single
     // notification is enough to refresh the whole UI.
@@ -265,6 +455,12 @@ export async function pullAll(options?: { force?: boolean }): Promise<PullResult
        ferait défiler en rafale la semaine passée devant l'autre écran.
        Cf. lib/badges/evaluate.ts. */
     window.dispatchEvent(new CustomEvent("aniscroll:cloudPull"));
+  }
+  /* Même sans changement : les données du compte sont maintenant à jour ici.
+     Sauf conflit, où l'utilisateur n'a pas encore choisi quelle copie garder. */
+  if (!result.conflicts.length) {
+    (window as Window & { __aniscrollCloudPulled?: boolean }).__aniscrollCloudPulled = true;
+    window.dispatchEvent(new CustomEvent("aniscroll:cloudPullDone"));
   }
   return result;
 }
@@ -280,15 +476,52 @@ export async function pushKinds(kinds: DataKind[]): Promise<void> {
   }
   if (!Object.keys(entries).length) return;
 
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ entries }),
-  });
-  if (!res.ok) return;
-  const { revs } = (await res.json()) as { revs: Record<string, number> };
+  /* Réseau coupé : `fetch` REJETTE, et `flush` appelle sans attendre (`void`) —
+     l'erreur remontait non rattrapée. Le prochain changement renverra tout. */
+  let res: Response;
+  try {
+    res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entries }),
+    });
+  } catch {
+    return;
+  }
+  if (!res.ok) {
+    void leaveIfExpired(res); // 29/11/2026
+    console.warn(`[cloudSync] sauvegarde refusée (HTTP ${res.status}) : ${kinds.join(", ")}`);
+    /* D-5 (28/11/2026) : limité par le serveur, rien n'est perdu — les
+       catégories repartent une fois la fenêtre passée. */
+    if (res.status === 429) {
+      const wait = Math.min(Number(res.headers.get("Retry-After")) * 1000 || 60_000, 10 * 60_000);
+      setTimeout(() => {
+        if (stop) kinds.forEach(mark);
+      }, wait);
+    }
+    return;
+  }
+  const { revs, rejected } = (await res.json()) as {
+    revs: Record<string, number>;
+    rejected?: string[];
+  };
+  /* Une catégorie trop lourde était refusée EN SILENCE : l'utilisateur la
+     croyait sauvegardée. Au moins une trace. */
+  if (rejected?.length) console.warn(`[cloudSync] catégories refusées (trop lourdes ?) : ${rejected.join(", ")}`);
   writeRevs(revs ?? {});
+  /* B-6 (28/11/2026) : ce qui vient d'être ACCEPTÉ par le serveur. La copie du
+     compte en est un sur-ensemble (fusion serveur) : `forget` peut purger
+     l'appareil sans rien perdre, tant que rien n'a bougé depuis. */
+  if (entries.badges && revs?.badges != null && !rejected?.includes("badges")) {
+    try {
+      localStorage.setItem(BADGES_SYNCED_KEY, JSON.stringify(entries.badges));
+    } catch {
+      /* best-effort : sans empreinte, rien n'est purgé */
+    }
+  }
 }
+
+const BADGES_SYNCED_KEY = "aniscroll:badgesSynced";
 
 /** Force the whole local state up — "keep this device" in the merge modal. */
 export function pushAll(): Promise<void> {
@@ -338,7 +571,22 @@ export function start(): () => void {
      cette catégorie », donc elle s'éteint dès la première poussée réussie
      (`writeRevs`) et ne coûte plus rien ensuite — pas de POST par session. Et
      si l'historique local est vide, `pushKinds` n'envoie rien du tout. */
-  if (readRevs().recent === undefined) mark("recent");
+  /* GÉNÉRALISÉ LE 24/11/2026 à toute catégorie : ce que l'appareil a écrit
+     AVANT que cette écoute commence (le badge bêta, accordé dès la connexion)
+     n'avait aucun événement pour partir, et un compte neuf n'a de révision pour
+     rien. Sauf les catégories en conflit : l'utilisateur n'a pas encore choisi
+     quelle copie garder, les pousser trancherait à sa place. Et seulement
+     après un pull réussi : sans lui, l'appareil ignore ce que le compte a, et
+     pousser écraserait peut-être une liste qu'il n'a jamais vue. */
+  const known = readRevs();
+  if (pulledOk) {
+    for (const kind of DATA_KINDS) {
+      if (known[kind] === undefined && !heldForConflict.has(kind) && readKind(kind)) mark(kind);
+    }
+  } else if (known.recent === undefined) mark("recent");
+  /* L'union faite au pull part tout de suite, sans attendre le prochain épisode. */
+  mergedSincePull.forEach((k) => mark(k));
+  mergedSincePull.clear();
 
   const onList = () => mark("list");
   const onQueue = () => mark("queue");
@@ -413,6 +661,22 @@ export function start(): () => void {
 export function forget(): void {
   try {
     localStorage.removeItem(REV_KEY);
+  } catch {
+    /* best-effort */
+  }
+  /* B-6 (28/11/2026) : la collection du compte ne reste pas sur l'appareil après
+     la déconnexion — elle se fusionnait dans le compte suivant (ou une
+     inscription sur le même poste). Seulement si elle est IDENTIQUE à la
+     dernière copie acceptée par le serveur : sinon un changement pas encore
+     parti serait perdu, et on la garde. Le mode invité n'appelle jamais ceci
+     (pas de REV_KEY sans connexion). */
+  try {
+    const synced = localStorage.getItem(BADGES_SYNCED_KEY);
+    if (synced == null) return;
+    localStorage.removeItem(BADGES_SYNCED_KEY);
+    if (synced !== JSON.stringify(readKind("badges"))) return;
+    for (const key of KEYS.badges ?? []) localStorage.removeItem(key);
+    window.dispatchEvent(new CustomEvent("aniscroll:badges:change"));
   } catch {
     /* best-effort */
   }

@@ -325,20 +325,6 @@ export default function Content({
 
   const removeItem = async (id: string, aniId: string) => {
     if (userName) {
-      // remove from database
-      const res = await fetch(`/api/user/update/episode`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: userName,
-          id,
-          aniId,
-        }),
-      });
-      const data = await res.json();
-
       if (id) {
         // remove from local storage
         const artplayerSettings =
@@ -372,9 +358,27 @@ export default function Content({
       // update client
       setRemoved(id || aniId);
 
-      if (data?.message === "Episode deleted") {
-        notify.success(t("home.episodeRemoved"));
-      }
+      /* OPTIMISTE (20/11/2026) : la carte disparait tout de suite, la base
+         suit en arriere-plan. Avant, la carte attendait le DELETE — et une
+         panne reseau la laissait en place sans un mot. */
+      fetch(`/api/user/update/episode`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: userName,
+          id,
+          aniId,
+        }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.message === "Episode deleted") {
+            notify.success(t("home.episodeRemoved"));
+          }
+        })
+        .catch(() => {});
     } else {
       if (id) {
         // remove from local storage
@@ -510,7 +514,12 @@ export default function Content({
                             {checkProgress(progress) && (
                               <div
                                 onClick={() => handleAlert(String(anime.id))}
-                                className="group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center"
+                                /* Tactile : pas de survol pour reveler le retard ;
+                                   il reste affiche tant qu'il n'a pas ete vu (le
+                                   meme appui qui efface la pastille l'efface). */
+                                className={`group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center ${
+                                  !clicked?.hasOwnProperty(anime.id) ? "[@media(hover:none)]:visible" : ""
+                                }`}
                               >
                                 <h1 className="text-[12px] lg:text-sm pt-28 lg:pt-44 font-bold opacity-100">
                                   {checkProgress(progress)}
@@ -656,7 +665,7 @@ export default function Content({
                         )}
                       </div>
                       <Link
-                        className="relative w-[320px] aspect-video rounded-md overflow-hidden group bg-secondary"
+                        className="relative w-[320px] aspect-video rounded-md overflow-hidden group as-clip-bg [--clip-bg:#212127]"
                         href={`/en/anime/watch/${i.aniId}/${
                           i.provider
                         }?id=${encodeURIComponent(i.watchId)}&num=${i.episode}${

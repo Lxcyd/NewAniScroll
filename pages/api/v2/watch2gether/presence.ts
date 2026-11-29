@@ -3,6 +3,7 @@ import { getPartyUser } from "@/lib/watch2gether/auth";
 import { allowByIp } from "@/lib/watch2gether/rateLimit";
 import {
   acquireThrottle,
+  isRoomFull,
   isValidRoomId,
   listMembers,
   publishEvent,
@@ -55,6 +56,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const snap = gate.snapshot;
     if (snap?.locked && !gate.member) {
       return res.status(403).json({ error: "This room is locked" });
+    }
+    if (!gate.member && (await isRoomFull(roomId))) {
+      return res.status(403).json({ error: "This room is full" });
     }
     /* An existing member gets the light beat (2 commands instead of 9); one
        beat in twelve — about once a minute at one beat per 5 s — does the full

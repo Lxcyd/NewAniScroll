@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../api/auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import Head from "next/head";
 import Link from "next/link";
 import { ArrowLeftIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
@@ -26,7 +26,7 @@ import { ArrowLeftIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline"
 
 export async function getServerSideProps(ctx: any) {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
-  if (!isAdminSession(session)) {
+  if (!(await isAdminVerified(session))) {
     return { redirect: { destination: "/", permanent: false } };
   }
   return { props: {} };
@@ -361,7 +361,7 @@ export default function FanartsByAnimePage() {
                   onClick={() => pickAnime(r)}
                   className="w-full flex items-center gap-3 p-2.5 hover:bg-white/5 text-left transition-colors"
                 >
-                  <div className="w-10 h-14 bg-black/40 rounded overflow-hidden flex-shrink-0">
+                  <div className="w-10 h-14 as-clip-bg [--clip-bg:rgba(0,0,0,0.4)] rounded overflow-hidden flex-shrink-0">
                     {r.coverImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img

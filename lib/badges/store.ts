@@ -47,9 +47,44 @@ export type BadgeState = {
    * meilleure preuve disponible plutôt que sur l'heure du rattrapage.
    */
   backfilled?: true;
+  /**
+   * Les dates inventées par les anciens rattrapages ont été retirées (24/11/2026).
+   * Une copie sans ce drapeau ne peut plus les réimposer à la fusion.
+   */
+  redated?: true;
+  /** Les badges accordés par d'anciennes règles fausses ont été retirés (24/11/2026). */
+  regraded?: number;
+  /**
+   * LES BADGES RETIRÉS PAR LA CORRECTION, id → date du retrait (24/11/2026,
+   * Luc : « Spoilé est toujours valide sans raison »). La fusion est une UNION :
+   * sans trace du retrait, n'importe quelle autre copie (un onglet resté ouvert,
+   * l'ordinateur, la prod) ramenait le badge au passage suivant. Un id présent
+   * ici n'est plus repris d'aucune copie ; il en sort quand l'évaluateur
+   * l'accorde de nouveau, preuve à l'appui.
+   */
+  revoked?: Record<string, number>;
 };
 
+/** À monter quand une règle corrigée doit repasser sur les collections. */
+export const CORRECTION_VERSION = 2;
+/* Exporté pour la fusion serveur (serverClean.ts, V2-R-1/V2-B-8, 28/11/2026). */
+export const versionOf = (s: BadgeState) => ((s.regraded as unknown) === true ? 1 : Number(s.regraded) || 0);
+
 const EMPTY: BadgeState = { v: 1, got: {} };
+
+/**
+ * « Obtenu, mais on ne sait pas quand » (import d'une liste sans dates). Une
+ * valeur et non un champ à part : `got` est lu partout comme « id → nombre »,
+ * et l'ancien format de sauvegarde l'accepte tel quel. Ne s'affiche jamais.
+ */
+export const NO_DATE = 1;
+
+/** Les badges dont la règle a été corrigée le 24/11/2026. */
+export const REVISED_RULES = ["by-the-end", "never-op", "comeback", "one-sitting", "first-rating", "rated-50", "rated-200", "day-one"];
+
+/** La plus ancienne des deux, une vraie date l'emportant toujours sur NO_DATE. */
+const earliest = (a: number, b: number) =>
+  a === NO_DATE ? b : b === NO_DATE ? a : Math.min(a, b);
 
 function parse(raw: string | null): BadgeState {
   if (!raw) return EMPTY;
@@ -60,7 +95,20 @@ function parse(raw: string | null): BadgeState {
       const n = Number(at);
       if (Number.isFinite(n) && n > 0) got[id] = n;
     }
-    return { v: 1, got, ...(p?.backfilled ? { backfilled: true as const } : {}) };
+    const revoked: Record<string, number> = {};
+    for (const [id, at] of Object.entries(p?.revoked ?? {})) {
+      const n = Number(at);
+      if (Number.isFinite(n) && n > 0) revoked[id] = n;
+    }
+    for (const id of Object.keys(revoked)) delete got[id];
+    return {
+      v: 1,
+      got,
+      ...(p?.backfilled ? { backfilled: true as const } : {}),
+      ...(p?.redated ? { redated: true as const } : {}),
+      ...(p?.regraded ? { regraded: p.regraded === true ? 1 : Number(p.regraded) || 1 } : {}),
+      ...(Object.keys(revoked).length ? { revoked } : {}),
+    };
   } catch {
     return EMPTY;
   }
@@ -106,22 +154,50 @@ export function grant(
     if (got[id] == null) {
       got[id] = when;
       fresh.push(id);
-    } else if (when < got[id]) {
+    } else {
       /* Une preuve plus ancienne que ce qu'on avait : on corrige la date sans
          re-notifier. Arrive quand le rattrapage de métadonnées permet enfin de
-         dater un badge accordé faute de mieux à l'heure de son rattrapage. */
-      got[id] = when;
+         dater un badge accordé sans date. */
+      got[id] = earliest(got[id], when);
     }
   }
   const markBackfilled = opts?.backfilled || state.backfilled;
+  /* Accordé de nouveau, preuve à l'appui : le retrait ne tient plus. */
+  const revoked = { ...state.revoked };
+  for (const id of fresh) delete revoked[id];
   const changed =
     fresh.length > 0 ||
     !!markBackfilled !== !!state.backfilled ||
     JSON.stringify(got) !== JSON.stringify(state.got);
   if (changed) {
-    write({ v: 1, got, ...(markBackfilled ? { backfilled: true as const } : {}) });
+    write({
+      v: 1,
+      got,
+      ...(markBackfilled ? { backfilled: true as const } : {}),
+      ...(state.redated ? { redated: true as const } : {}),
+      ...(state.regraded ? { regraded: state.regraded } : {}),
+      ...(Object.keys(revoked).length ? { revoked } : {}),
+    });
   }
   return fresh;
+}
+
+/**
+ * LA SEULE EXCEPTION à l'invariant 1, et elle ne joue qu'une fois : retirer ce
+ * qu'une règle fausse a accordé, quand la règle corrigée prouve le contraire.
+ */
+export function applyCorrection(dates: Record<string, number>, wrong: string[], final = true): void {
+  const state = getBadgeState();
+  const got = { ...state.got, ...dates };
+  const revoked = { ...state.revoked };
+  const now = Date.now();
+  for (const id of wrong) {
+    delete got[id];
+    revoked[id] = now;
+  }
+  const next = { ...state, got, ...(Object.keys(revoked).length ? { revoked } : {}) };
+  /* `final` faux : un retrait partiel, la correction complète reste à faire. */
+  write(final ? { ...next, redated: true, regraded: CORRECTION_VERSION } : next);
 }
 
 /**
@@ -137,11 +213,38 @@ export function grant(
  */
 export function mergeBadgeState(a: BadgeState, b: BadgeState): BadgeState {
   const got: Record<string, number> = { ...a.got };
+  /* Une copie d'avant la correction ne ramène pas ce que la correction a retiré :
+     la page affichait 72 badges (sa copie serveur + l'appareil) pour 70 réels. */
+  const [va, vb] = [versionOf(a), versionOf(b)];
+  const corrected = va > vb ? a : vb > va ? b : null;
   for (const [id, at] of Object.entries(b.got)) {
-    got[id] = got[id] == null ? at : Math.min(got[id], at);
+    if (got[id] == null) got[id] = at;
+    else if (va > vb) continue;
+    else if (vb > va) got[id] = at;
+    else got[id] = earliest(got[id], at);
+  }
+  if (corrected) {
+    for (const id of REVISED_RULES) if (corrected.got[id] == null) delete got[id];
   }
   const backfilled = a.backfilled || b.backfilled;
-  return { v: 1, got, ...(backfilled ? { backfilled: true as const } : {}) };
+  /* ET, pas OU : si une copie ancienne vient d'apporter des badges, leurs dates
+     n'ont pas été corrigées. L'évaluateur repasse sur l'ensemble. */
+  const redated = a.redated && b.redated;
+  /* Même logique : une copie ancienne peut ramener un badge retiré. */
+  const regraded = Math.min(va, vb);
+  /* Un retrait vu d'un côté vaut pour les deux : aucune copie ne ramène un
+     badge retiré. Le plus récent retrait l'emporte. */
+  const revoked: Record<string, number> = { ...a.revoked };
+  for (const [id, at] of Object.entries(b.revoked ?? {})) revoked[id] = Math.max(revoked[id] ?? 0, at);
+  for (const id of Object.keys(revoked)) delete got[id];
+  return {
+    v: 1,
+    got,
+    ...(backfilled ? { backfilled: true as const } : {}),
+    ...(redated ? { redated: true as const } : {}),
+    ...(regraded ? { regraded } : {}),
+    ...(Object.keys(revoked).length ? { revoked } : {}),
+  };
 }
 
 /** Fusionne une charge venue du compte dans l'état local. Rend `true` si ça a bougé. */

@@ -137,6 +137,7 @@
       "tooShort": "Mot de passe trop court (8 caractères minimum)",
       "tooLong": "Mot de passe trop long",
       "wrongPassword": "Mot de passe incorrect",
+      "wrongPasswordOrCode": "Mot de passe ou code incorrect (ou code expiré)",
       "invalidToken": "Ce lien a expiré ou a déjà été utilisé",
       "anilistOnlyAccount": "Définissez d'abord un mot de passe : délier vous enfermerait dehors",
       "anilist-already-linked": "Ce compte AniList est déjà lié ailleurs",
@@ -150,14 +151,15 @@
       "callbackBody": "Deux causes possibles, et rien n'a changé sur votre compte : AniList n'a pas répondu à temps — réessayez dans un instant — ou ce compte AniList appartient à un autre compte AniScroll, celui-là protégé par son propre mot de passe. Dans ce second cas, connectez-vous à ce compte-là, ou déconnectez-vous et repassez par AniList."
     },
     "verifyOk": "Adresse confirmée",
-    "verifySignedOut": "Vous pouvez maintenant vous connecter, ici ou sur l'appareil où vous avez créé le compte.",
+    "verifySignedOut": "Pour accéder à votre compte ici, connectez-vous avec votre mot de passe.",
     "verifyInvalid": "Ce lien de confirmation a expiré ou a déjà été utilisé",
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
     "cloudReplace": {
-      "title": "Attention",
-      "body": "Les données de votre compte vont remplacer celles de ce navigateur.",
-      "confirm": "Remplacer"
+      "title": "Quelles données garder ?",
+      "body": "Vous êtes bien connecté. Votre compte et ce navigateur ont chacun une liste, une progression ou des réglages différents. Choisissez la version à garder : l'autre sera remplacée.",
+      "confirm": "Garder celles du compte",
+      "keepDevice": "Garder celles de ce navigateur"
     },
     "code": {
       "send": "Recevoir un code",
@@ -195,6 +197,12 @@
       "openOnDesc": "Choisissez si sélectionner un anime ouvre sa page d'info ou lance directement le visionnage.",
       "infoPage": "Page d'info",
       "watchPage": "Page de visionnage",
+      "adultBlockedTitle": "Contenu réservé aux adultes",
+      "adultBlockedBody": "Cette page est bloquée. Tu peux l'afficher en activant « Afficher le contenu adulte » dans les paramètres.",
+      "adultBlockedSettings": "Ouvrir les paramètres",
+      "adultBlockedHome": "Accueil",
+      "showAdult": "Afficher le contenu adulte",
+      "showAdultDesc": "Inclut les hentai et les anime pour adultes dans les recherches. Désactivé par défaut.",
       "hideSpoilers": "Masquer les spoilers",
       "hideSpoilersDesc": "Floute les vignettes d'épisodes et masque les titres et descriptions d'épisodes dans toute l'app pour éviter les spoilers.",
       "hoverPreview": "Aperçu au survol",
@@ -223,6 +231,8 @@
       "serverPerfResetDesc": "Scores appris sur cet appareil. Réinitialiser fait revenir à l'ordre par défaut.",
       "serverPerfNone": "Aucune mesure pour l'instant",
       "serverPerfResetBtn": "Réinitialiser",
+      "ambientBlur": "Flou de la lumière d'ambiance",
+      "ambientBlurDesc": "Adoucit la lumière qui prolonge l'image autour du lecteur. Même échelle que l'extension « Ambient light for YouTube » : 20 par défaut, 5 au minimum.",
       "seekStep": "Pas d’avance / recul",
       "seekStepDesc": "De combien de secondes les raccourcis avancent ou reculent. Le nombre s’affiche sur les touches du clavier des raccourcis."
     },
@@ -243,6 +253,13 @@
       "resume": "Rappels de reprise",
       "resumeDesc": "Un petit rappel occasionnel pour reprendre un anime laissé de côté.",
       "note": "Enregistré sur cet appareil. Les notifications s'affichent dans la cloche pendant que l'app est ouverte."
+    },
+    "badges": {
+      "title": "Badges",
+      "desc": "Ce qui se passe quand un badge tombe.",
+      "fx": "Animation",
+      "fxDesc": "La gerbe d'étincelles, l'onde de choc et la pluie de confettis. Éteint, le badge s'annonce sans la fête.",
+      "note": "Ce réglage est propre à cet appareil, et indépendant du réglage d'animations du système."
     },
     "theme": {
       "title": "Thème",
@@ -529,8 +546,11 @@
     "customizeSubtitles": "Personnaliser les sous-titres…",
     "subsHardBurned": "Les sous-titres sont incrustés dans la vidéo sur ce lecteur : impossible de les désactiver. Utilise Megaplay pour des sous-titres désactivables.",
     "subsNoneDub": "Cette version (VF) n'a pas de sous-titres.",
+    "audioLanguage": "Langue audio",
     "track": "Piste {{n}}",
     "ambientLights": "Lumières d'ambiance",
+    "ambientEnable": "Activer",
+    "ambientBlur": "Flou",
     "automation": "Automatisation",
     "autoSkipIntro": "Passer l'intro auto",
     "autoSkipOutro": "Passer l'outro auto",
@@ -657,6 +677,8 @@
     "screenshotSaved": "Capture enregistrée",
     "screenshotFailed": "Impossible de capturer (source protégée)",
     "timestampCopied": "Lien copié (à {{time}})",
+    "timestampOtherServer": "Ce lien vise le lecteur {{server}}, indisponible ici : le minutage n'est pas appliqué",
+    "timestampUnreachable": "Impossible d'ouvrir à ce minutage sur ce lecteur",
     "timestampFailed": "Impossible de copier le lien"
   },
   "queue": {
@@ -743,6 +765,7 @@
   },
   "listEditor": {
     "anilistExpired": "Ton lien AniList a expiré : l'enregistrement n'est pas parti là-bas. Il est gardé ici — relie ton compte AniList dans les paramètres pour le renvoyer.",
+    "queued": "AniList ne répond pas : c'est enregistré ici, et ce sera envoyé à AniList dès son retour.",
     "status": "Statut",
     "progress": "Progression :",
     "watching": "En cours",
@@ -770,7 +793,8 @@
     "removed": "Retiré de la liste",
     "save": "Enregistrer",
     "saved": "Entrée de liste enregistrée",
-    "error": "Une erreur est survenue"
+    "error": "Une erreur est survenue",
+    "customStatuses": "Statuts perso"
   },
   "list": {
     "addToList": "Ajouter à la liste",
@@ -817,7 +841,12 @@
     "myProfile": "Mon profil",
     "localOnly": "Profil local — cette liste ne vit que sur cet appareil.",
     "bannerFrom": "Bannière — {{title}}",
+    "episodeFrom": "Épisode {{n}} — {{title}}",
     "changeBanner": "Changer la bannière",
+    "bgPause": "Mettre le fond en pause",
+    "bgPlay": "Relancer le fond",
+    "bgMute": "Couper le son du fond",
+    "bgUnmute": "Activer le son du fond",
     "pickBanner": "Choisir sa bannière",
     "pickBannerHint": "Choisissez une illustration, puis confirmez. Sans choix, le profil suit tout seul votre anime préféré.",
     "pickBannerEmpty": "Ajoutez un anime à votre liste et ses illustrations apparaîtront ici.",
@@ -835,7 +864,8 @@
       "overview": "Aperçu",
       "list": "Ma liste",
       "stats": "Statistiques",
-      "badges": "Badges"
+      "badges": "Badges",
+      "friends": "Amis"
     },
     "ago": {
       "minutes": "il y a {{count}} min",
@@ -845,9 +875,12 @@
     },
     "widgets": {
       "add": "Ajouter un bloc",
+      "addWidget": "Ajouter un widget",
       "rearrange": "Réorganiser",
       "done": "Terminer",
       "reset": "Réinitialiser",
+      "resetTitle": "Réinitialiser les widgets ?",
+      "resetBody": "Ta grille revient à sa disposition par défaut. Les widgets ajoutés, leur place, leur taille et leurs réglages seront perdus.",
       "remove": "Enlever",
       "resize": "Redimensionner",
       "rename": "Renommer ce bloc",
@@ -860,6 +893,35 @@
         "ambient": "Lumière d'ambiance",
         "streak": "Série de jours",
         "streakDesc": "La flamme du coin, et depuis combien de jours d'affilée tu regardes.",
+        "coverArt": "Couverture de l'anime",
+        "coverArtDesc": "Montre l'affiche de l'anime au lieu de l'image de l'épisode.",
+        "airingFirst": "Anime en diffusion d'abord",
+        "airingFirstDesc": "Celles dont un épisode est annoncé passent devant, avec le temps avant sa sortie.",
+        "rewatching": "Inclure les re-visionnages",
+        "rewatchingDesc": "Les titres que tu revois, marqués « REVISIONNAGE ».",
+        "perRow": "Titres par ligne",
+        "perRowDesc": "",
+        "perRowChoice": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "auto": "Auto"
+        },
+        "cardSize": "Taille des cartes",
+        "cardSizeDesc": "",
+        "cardSizeChoice": {
+          "small": "Petites",
+          "normal": "Normales",
+          "large": "Grandes"
+        },
+        "calBubbles": "Montrer tous les animes d’une journée",
+        "calBubblesDesc": "Quand tu passes la souris sur un jour, les autres animes que tu as regardés ce jour-là s'affichent autour.",
+        "heatStreak": "Afficher les séries",
+        "heatStreakDesc": "Une flamme avec tes jours d'affilée en cours, en haut de la carte.",
+        "showFrom": "Afficher l'anime d'origine",
+        "showFromDesc": "Le titre de l'anime sous le nom du personnage.",
         "ambientDesc": "Un halo tamisé aux couleurs de la vignette, derrière elle.",
         "source": "Liste affichée",
         "sourceDesc": "Les titres les mieux notés de cette liste.",
@@ -874,8 +936,55 @@
         "completedOnlyDesc": "Ne compte que les animés que tu as finis, re-visionnages compris.",
         "skipEmpty": "Masquer les années vides",
         "skipEmptyDesc": "Serre la frise sur les années où tu as vu quelque chose. Les années sautées ne sont plus visibles : deux points voisins peuvent être séparés de dix ans.",
-        "customLists": "Compter les listes personnalisées",
-        "customListsDesc": "Remplace les statuts par tes listes personnalisées. Une entrée peut être dans plusieurs listes : les totaux ne s'additionnent pas."
+        "lists": "Listes affichées",
+        "listsDesc": "Statuts et listes personnalisées. Une entrée peut être dans plusieurs listes perso : les totaux ne s'additionnent pas.",
+        "listsAll": "Toutes les listes",
+        "listsNone": "Aucune liste",
+        "groupStatuses": "Statuts",
+        "groupCustom": "Listes personnalisées",
+        "listsCount_one": "{{count}} liste",
+        "listsCount_other": "{{count}} listes",
+        "goalUnit": "Ce que tu comptes",
+        "goalUnitDesc": "Les épisodes regardés cette année, ou le nombre d'animes différents.",
+        "goalUnitChoice": {
+          "episodes": "Épisodes",
+          "animes": "Animes"
+        },
+        "goalTarget": "Objectif",
+        "goalTargetDesc": "Le nombre à atteindre d'ici le 31 décembre.",
+        "goalColor": "Couleur selon l'avancée",
+        "goalColorDesc": "L'anneau passe du rouge au vert à mesure qu'on approche du but.",
+        "bingeOrder": "Ordre des animes",
+        "bingeOrderDesc": "Le plus regardé devant, ou les animes dans l'ordre où tu les as vus.",
+        "bingeOrderChoice": {
+          "most": "Plus regardé",
+          "watched": "Ordre de visionnage"
+        },
+        "pinScore": "Afficher la note",
+        "pinScoreDesc": "Ta note de l'anime, en bas à droite de la carte.",
+        "themesSort": "Trier",
+        "themesSortDesc": "Dans ton ordre, ou rangées en trois catégories : openings, endings, musiques.",
+        "themesSortChoice": {
+          "mine": "Mon ordre",
+          "kind": "Par catégorie"
+        },
+        "affAuto": "Ajouter les nouveaux amis",
+        "affAutoDesc": "Un nouvel ami apparaît tout seul dans le widget. Éteint, il reste masqué jusqu'à ce que tu le coches au crayon.",
+        "bingoSize": "Taille de la grille",
+        "bingoSizeDesc": "Neuf, seize ou vingt-cinq objectifs.",
+        "bingoSizeChoice": {
+          "3": "3 × 3",
+          "4": "4 × 4",
+          "5": "5 × 5"
+        },
+        "bingoSpan": "Durée de mon bingo",
+        "bingoSpanDesc": "La saison, le mois, l'année, ou des dates choisies au crayon. Le bingo de la saison garde la saison.",
+        "bingoSpanChoice": {
+          "season": "Saison",
+          "month": "Mois",
+          "year": "Année",
+          "custom": "Perso"
+        }
       },
       "hint": "Mode réorganisation — glisse un bloc n'importe où sur lui, redimensionne-le par le coin bas-droit."
     },
@@ -969,7 +1078,8 @@
       "studios": {
         "title": "Studios classés par note",
         "desc": "Ton palmarès des studios, ta note moyenne à l'appui.",
-        "empty": "Les studios viennent d'AniList, et il en faut au moins deux titres pour qu'une moyenne veuille dire quelque chose.",
+        "empty": "Les studios viennent d'AniList, et il en faut au moins quatre titres pour qu'une moyenne veuille dire quelque chose.",
+        "emptyCompleted": "Aucun studio avec au moins quatre animés terminés. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés.",
         "titles_one": "{{count}} titre",
         "titles_other": "{{count}} titres"
       },
@@ -977,81 +1087,406 @@
         "title": "En cours de visionnage",
         "desc": "Les séries que tu suis, avec leur avancement.",
         "empty": "Rien en cours dans ta liste.",
-        "progress": "ép. {{progress}} / {{total}}"
+        "progress": "ép. {{progress}} / {{total}}",
+        "progressOpen": "ép. {{progress}}",
+        "progressAiring": "ép. {{progress}} / {{aired}}+",
+        "left_one": "{{count}} restant",
+        "left_other": "{{count}} restants",
+        "rewatch": "REVISIONNAGE",
+        "groupAiring": "En diffusion",
+        "groupWatching": "En cours de visionnage",
+        "nextEp": "Ép. {{n}}",
+        "inD": "{{d}}j {{h}}h",
+        "inH": "{{h}}h{{mm}}",
+        "inM": "{{m}} min",
+        "now": "Sortie",
+        "upToDate": "À JOUR"
       },
       "characters": {
         "title": "Personnages favoris",
         "desc": "Les personnages que tu as mis en favori sur AniList.",
-        "empty": "Aucun personnage favori sur AniList."
+        "empty": "Aucun personnage favori sur AniList.",
+        "manage": "Modifier les personnages",
+        "manageDesc": "Synchronisés avec AniList. Glisse un portrait pour changer l'ordre.",
+        "needAnilist": "Connecte ton compte AniList pour modifier tes personnages.",
+        "back": "Retour",
+        "searchError": "AniList ne répond pas, réessaie dans un instant.",
+        "add": "Ajouter",
+        "remove": "Retirer des favoris",
+        "dragHint": "Glisse pour changer l'ordre",
+        "searchTitle": "Ajouter un personnage",
+        "searchPlaceholder": "Rechercher un personnage…",
+        "searchHint": "Tape au moins deux lettres.",
+        "noResult": "Aucun personnage trouvé.",
+        "modeChar": "Personnage",
+        "modeAnime": "Anime",
+        "searchAnimePlaceholder": "Rechercher un anime…",
+        "animeChars_one": "{{count}} personnage",
+        "animeChars_other": "{{count}} personnages",
+        "noAnime": "Aucun anime trouvé.",
+        "noAnimeChars": "Aucun personnage pour cet anime.",
+        "already": "Déjà dans tes favoris",
+        "syncError": "AniList n'a pas accepté la modification.",
+        "localOnly": "Hors aniscroll.com : modifié sur cette page seulement, rien n'est envoyé à AniList."
       },
       "calendar": {
         "title": "Calendrier du mois",
         "desc": "Un jour, un visionnage.",
-        "soon": "Il faudrait garder un journal des jours regardés : rien ne l'enregistre encore."
+        "prev": "Mois précédent",
+        "next": "Mois suivant",
+        "days_one": "{{count}} jour",
+        "days_other": "{{count}} jours",
+        "episodes_one": "{{count}} épisode",
+        "episodes_other": "{{count}} épisodes",
+        "none": "Rien de regardé ce mois-ci",
+        "today": "Aujourd’hui",
+        "eps": "x{{count}}"
       },
       "heatmap": {
-        "title": "Heatmap de l'année",
+        "title": "Heatmap",
         "desc": "Douze mois de visionnage en une grille.",
-        "soon": "Même chose que le calendrier : il manque l'historique par jour."
+        "less": "Moins",
+        "more": "Plus",
+        "episodes_one": "{{count}} épisode",
+        "episodes_other": "{{count}} épisodes",
+        "nothing": "rien de regardé",
+        "streak_one": "{{count}} jour d'affilée",
+        "streak_other": "{{count}} jours d'affilée",
+        "record": "record {{count}}"
       },
       "binge": {
-        "title": "Plus long binge",
-        "desc": "Ton record d'épisodes d'affilée.",
-        "soon": "Il faudrait mesurer les sessions de lecture ; seule la position dans l'épisode est gardée aujourd'hui."
+        "title": "Journée record",
+        "desc": "Le jour où tu as vu le plus d'épisodes.",
+        "empty": "Aucun épisode daté pour l'instant.",
+        "episodes_one": "épisode en un jour",
+        "episodes_other": "épisodes en un jour",
+        "duration": "{{h}} h {{m}}",
+        "minutes": "{{m}} min",
+        "eps_one": "{{count}} épisode",
+        "eps_other": "{{count}} épisodes"
       },
       "goal": {
         "title": "Objectif annuel",
         "desc": "Ta progression sur l'année.",
-        "soon": "Aucun objectif n'est encore réglable — il n'y a rien à suivre."
+        "episodes_one": "épisode visé",
+        "episodes_other": "épisodes visés",
+        "animes_one": "anime visé",
+        "animes_other": "animes visés",
+        "reached": "Objectif atteint 🎉",
+        "paceMark_one": "Le rythme : {{count}} à ce jour pour finir pile le 31 décembre",
+        "paceMark_other": "Le rythme : {{count}} à ce jour pour finir pile le 31 décembre"
       },
       "pinned": {
         "title": "Trois épinglés",
         "desc": "Trois titres mis en avant, avec ta phrase.",
-        "soon": "Il manque l'endroit où écrire et garder ces trois phrases."
+        "empty": "Rien d'épinglé pour l'instant.",
+        "emptyOwner": "Passe en mode Personnaliser et clique sur le crayon pour épingler trois titres avec ta phrase.",
+        "manage": "Choisir les épinglés",
+        "add": "Épingler un titre",
+        "remove": "Retirer",
+        "search": "Chercher dans ta liste…",
+        "cancel": "Annuler",
+        "notePlaceholder": "Ta phrase sur ce titre…"
       },
       "themes": {
-        "title": "Top OP / ED",
+        "title": "Top OP / ED / Musique",
         "desc": "Tes génériques préférés, écoutables ici.",
-        "soon": "Rien n'enregistre encore un générique en favori."
-      },
-      "badges": {
-        "title": "Badges & succès",
-        "desc": "Ce que tu as débloqué.",
-        "soon": "Aucun badge n'existe encore."
+        "empty": "Aucun générique favori pour l'instant.",
+        "emptyOwner": "Passe en mode Personnaliser et clique sur le crayon pour choisir tes génériques préférés.",
+        "manage": "Choisir les génériques",
+        "add": "Ajouter un générique",
+        "none": "Aucune musique connue pour ce titre.",
+        "play": "Écouter",
+        "pause": "Pause",
+        "back": "Retour",
+        "volume": "Volume",
+        "group": {
+          "op": "Openings",
+          "ed": "Endings",
+          "ins": "Musiques"
+        },
+        "retry": "Réessayer",
+        "unavailable": "Indisponible pour l'instant : la source ne répond pas. Clique pour réessayer."
       },
       "affinity": {
         "title": "Affinité de goûts",
-        "desc": "Tes amis classés par affinité.",
-        "soon": "Il n'y a pas encore d'amis sur AniScroll."
+        "desc": "Tes amis AniScroll classés par goûts communs.",
+        "empty": "Ajoute des amis (onglet Amis) pour te comparer à eux.",
+        "noMe": "Ouvre ton propre profil une fois sur cet appareil pour te comparer aux autres.",
+        "youAnd": "Affinité entre toi et {{name}}",
+        "shared_one": "{{count}} titre en commun",
+        "shared_other": "{{count}} titres en commun",
+        "rated_one": "{{count}} noté des deux côtés",
+        "rated_other": "{{count}} notés des deux côtés",
+        "noTaste": "Tes amis n'ont pas encore ouvert leur profil depuis l'ajout de cette fonction : leurs goûts arriveront à leur prochaine visite.",
+        "seeCommon": "Voir les titres en commun",
+        "commonWith": "En commun avec {{name}}",
+        "seeProfile": "Profil",
+        "you": "Toi",
+        "filterAll": "Tout",
+        "filterRated": "Notés des deux côtés",
+        "noneRated": "Aucun titre noté des deux côtés.",
+        "allHidden": "Tous tes amis sont masqués : réaffiche-les avec le crayon du widget.",
+        "filterFav": "Favoris",
+        "noneFav": "Aucun favori, ni d'un côté ni de l'autre.",
+        "manage": "Ordre et amis affichés",
+        "resetOrder": "Trier par affinité",
+        "search": "Rechercher un titre",
+        "cardSize": "Taille des affiches",
+        "filterDone": "Terminés",
+        "noneSearch": "Aucun titre ne correspond.",
+        "noneDone": "Aucun titre terminé en commun.",
+        "filterScored": "Notés"
       },
       "bingo": {
-        "title": "Bingo de la saison",
-        "desc": "Neuf défis de visionnage à cocher.",
-        "soon": "Les défis restent à écrire, et rien ne les suit encore."
+        "title": "Bingo",
+        "desc": "Des défis de visionnage à cocher, choisis par toi.",
+        "season": {
+          "winter": "Hiver",
+          "spring": "Printemps",
+          "summer": "Été",
+          "fall": "Automne"
+        },
+        "cell": {
+          "streak7": "{{count}} jours d'affilée",
+          "day10": "{{count}} épisodes en un jour",
+          "movie": "Un film",
+          "airing": "Regarder un anime en diffusion",
+          "eps100": "{{count}} épisodes",
+          "classic": "Un classique de 15 ans ou plus",
+          "genres5": "{{count}} genres différents",
+          "animes10": "{{count}} animes différents",
+          "finish": "Une série terminée",
+          "streak3": "{{count}} jours d'affilée",
+          "eps50": "{{count}} épisodes",
+          "finish3": "{{count}} séries terminées",
+          "weekend": "Regarder le samedi ET le dimanche",
+          "active30": "{{count}} jours actifs",
+          "short": "Un OVA, ONA ou spécial",
+          "retro": "Un anime d'avant 2000",
+          "rated10": "Un 10/10",
+          "rewatch": "Un revisionnage",
+          "horror": "Un anime d'horreur",
+          "romance": "Une romance",
+          "sports": "Un anime de sport",
+          "mecha": "Un mecha",
+          "slice": "Une tranche de vie",
+          "mystery": "Un mystère",
+          "day20": "{{count}} épisodes en un jour",
+          "streak14": "{{count}} jours d'affilée",
+          "eps250": "{{count}} épisodes",
+          "animes20": "{{count}} animes différents",
+          "genres10": "{{count}} genres différents",
+          "movies3": "{{count}} films",
+          "streak21": "{{count}} jours d'affilée",
+          "day15": "{{count}} épisodes en un jour",
+          "oneShow10": "{{count}} épisodes du même anime en un jour",
+          "seasonInDay": "Une saison entière en un jour",
+          "doubleFeature": "Deux films le même jour",
+          "special": "Un épisode spécial",
+          "newSeason": "Regarder un épisode d'un anime en cours de diffusion",
+          "finish5": "{{count}} séries terminées",
+          "secondChance": "Reprendre un anime laissé un mois",
+          "newStart": "Commencer un nouvel anime",
+          "sharedShow": "Un anime qu'un ami a vu",
+          "random": "Un anime tiré au hasard dans « À voir »",
+          "randomPick": "Au hasard : {{title}}",
+          "rate3": "Noter {{count}} animes terminés",
+          "season3": "{{count}} animes de la saison",
+          "firstEps3": "Commencer {{count}} nouveaux animes",
+          "seasonGenre": "Un anime « {{genre}} » de la saison",
+          "seasonAnime": "Regarder {{title}}",
+          "randGenre": "Un anime « {{genre}} »",
+          "randTag": "Un anime avec le tag « {{tag}} »",
+          "randYear": "Un anime sorti en {{year}}",
+          "randStudio": "Un anime du studio {{studio}}",
+          "finishGenre": "Terminer un anime « {{genre}} »",
+          "finishTag": "Terminer un anime avec le tag « {{tag}} »",
+          "finishSeasonGenre": "Terminer un anime « {{genre}} » de la saison",
+          "finishSeason": "Terminer un anime de la saison",
+          "randCombo": "Un anime « {{genre}} » avec le tag « {{tag}} »",
+          "randExact": "Exactement {{count}} épisodes en un jour",
+          "finish2day": "Terminer deux animes le même jour",
+          "day3shows": "{{count}} animes différents en un jour",
+          "active15": "Regarder {{count}} jours différents",
+          "scifi": "Un anime de science-fiction",
+          "psycho": "Un anime psychologique",
+          "music": "Un anime musical",
+          "supernatural": "Un anime surnaturel",
+          "finishStarted": "Terminer un anime commencé pendant la saison",
+          "animes5": "{{count}} animes différents"
+        },
+        "epsDay_one": "{{count}} ép. ce jour-là",
+        "epsDay_other": "{{count}} ép. ce jour-là",
+        "notYet": "Pas encore",
+        "manage": "Modifier le bingo",
+        "editHint": "Clique une case pour la changer, glisse-la pour la déplacer",
+        "back": "Retour",
+        "clear": "Vider la case",
+        "editSeasonHint": "La grille officielle ne se modifie pas",
+        "backOfficial": "Revenir à l'officiel",
+        "official": "Bingo officiel",
+        "officialTitle": "La grille officielle de la saison, la même pour tout le monde",
+        "copyCode": "Copier le code",
+        "copied": "Copié",
+        "import": "Importer",
+        "importPlaceholder": "Colle un code de bingo (ASB1:…)",
+        "importGo": "OK",
+        "pickEmoji": "Changer l'emoji",
+        "modeLabel": "Quel bingo",
+        "modeSeason": "Bingo de la saison",
+        "modeMine": "Mon bingo",
+        "points": "{{points}} pts",
+        "cards": "{{done}} / {{total}} cartes",
+        "pointsTitle": "10 pts par case, +20 par ligne, colonne ou diagonale complète, +50 grille pleine",
+        "newGoal": "Écrire un objectif",
+        "newEmoji": "Emoji (facultatif)",
+        "newTitle": "Nom",
+        "newAdd": "Ajouter",
+        "deleteGoal": "Supprimer cet objectif",
+        "groupMine": "Mes objectifs",
+        "useSeason": "Utiliser le bingo de la saison",
+        "useMine": "Revenir à mon bingo",
+        "daysLeft_one": "{{count}} j restant",
+        "daysLeft_other": "{{count}} j restants",
+        "daysLeftTitle": "Jours avant la fin de la saison",
+        "useThis": "Utiliser ce bingo",
+        "useThisTitle": "Le garder pour ton profil : ouvre-le ensuite pour l'utiliser",
+        "kept": "Gardé ✓",
+        "pending": "Bingo de {{name}} prêt à être utilisé",
+        "pendingUse": "Utiliser",
+        "pendingDrop": "Ignorer",
+        "ended": "Terminé",
+        "from": "Du",
+        "to": "au"
       }
     },
-    "studioTitle": "Personnaliser",
+    "studioTitle": "Personnalisation du profil",
+    "customizeProfile": "Personnaliser le profil",
+    "studioCustomize": "Personnaliser",
     "studioPreviewNote": "Aperçu en direct — rien n'est enregistré avant « Appliquer ».",
-    "studioSearch": "Chercher un anime, une illustration, un opening…",
+    "studioSearch": "Rechercher un anime",
     "studioNoResult": "Rien ne correspond.",
     "studioKind_color": "Couleur",
     "studioKind_banner": "Bannière",
     "studioKind_anim": "Bannière animée",
     "studioKind_image": "Image",
+    "studioKind_wall": "Mur d'animés",
+    "studioWallCount_one": "{{count}} animé sur le mur",
+    "studioWallCount_other": "{{count}} animés sur le mur",
+    "studioWallEmpty": "Aucun animé ne correspond : élargis les listes ou la plage de notes.",
+    "studioWallUse": "Porter ce fond",
+    "studioWallWorn": "Fond actuel",
+    "studioWallLists": "Listes",
+    "studioWallListsHint": "Plusieurs listes s'additionnent",
+    "studioWallAll": "Toute la liste",
+    "studioWallScores": "Note",
+    "studioWallUnrated": "Inclure les animés sans note",
+    "studioWallAnim": "Défilement",
+    "studioWallDir_up": "Vers le haut",
+    "studioWallDir_down": "Vers le bas",
+    "studioWallDir_alt": "Sens contraires",
+    "studioWallSpeed": "Vitesse",
+    "studioWallRowSize_1": "Petites lignes",
+    "studioWallRowSize_2": "Lignes moyennes",
+    "studioWallRowSize_3": "Grandes lignes",
+    "studioWallPickHelp": "Décoche un animé pour le retirer du mur, recoche-le pour le remettre.",
+    "studioWallPickClose": "Replier pour revenir aux réglages",
+    "studioWallPick": "Choisir les animés du mur",
+    "studioWallPickHint": "Déroule pour modifier les animés",
+    "studioWallRemoved_one": "{{count}} retiré à la main",
+    "studioWallRemoved_other": "{{count}} retirés à la main",
+    "studioWallAllOn": "Tous",
+    "studioWallAllOff": "Aucun",
+    "studioWallContent": "Ce qui s'affiche",
+    "studioWallMotion": "Mouvement",
+    "studioWallDirection": "Sens",
+    "studioWallStatuses": "Statuts",
+    "studioWallCustom": "Listes personnalisées",
+    "studioWallListsN_one": "{{count}} liste",
+    "studioWallListsN_other": "{{count}} listes",
     "studioKind_video": "Vidéo",
-    "studioKind_oped": "Intro / Outro",
+    "studioKind_oped": "Génériques",
+    "studioKind_fonds": "Custom",
     "studioKind_clip": "Clip d'anime",
     "studioKind_upload": "Import perso",
+    "studioKind_widgets": "Widgets",
+    "studioWidgetsCount_one": "{{count}} widget",
+    "studioWidgetsCount_other": "{{count}} widgets",
+    "studioWidgetsOffTabTitle": "Seulement sur l'onglet Aperçu",
+    "studioWidgetsOffTab": "Les widgets s'ajoutent uniquement à l'Aperçu de ton profil. Reviens sur cet onglet pour en poser un.",
     "studioKind_layout": "Agencement",
-    "studioLayoutSection": "Agencement du profil",
+    "studioFrameNone": "Aucun cadre",
+    "studioFrameSearch": "Chercher un cadre…",
+    "studioFrameTab": "Cadre",
+    "studioAvatarSection": "Avatar",
+    "studioAvatarDefault": "Avatar AniList",
+    "studioAvatarCustom": "Personnage",
+    "studioAvatarSearch": "Chercher un anime ou un personnage…",
+    "studioAvatarFavourites": "Tes personnages favoris",
+    "studioAvatarFromAnimes": "Animes",
+    "studioAvatarResults": "Personnages",
+    "studioAvatarImport": "Importer une image",
+    "studioAvatarImportType": "Format refusé. Acceptés : PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
+    "studioAvatarImportFail": "Impossible de lire ou d'alléger cette image.",
+    "studioAvatarImportRemove": "Retirer de mes imports",
+    "studioAvatarImports": "Tes imports",
+    "studioAvatarImportDup": "Cette image est déjà dans tes imports.",
+    "studioAvatarImportFull": "Limite : {{max}}",
+    "studioAvatarImportRename": "Nom de l'image",
+    "studioAvatarImported": "Image importée",
+    "studioImportSize": "Fichier trop lourd : 5 Mo au plus pour une image ou un GIF, 15 Mo pour une vidéo.",
+    "studioImportAuth": "Connecte-toi pour importer ce fichier.",
+    "studioImportQuota": "Limite atteinte : 20 imports par jour. Réessaie demain.",
+    "studioImportSpace": "Ta place est pleine (30 Mo). Retire un import pour en libérer.",
+    "studioBgImport": "Importer",
+    "studioBgImportSearch": "Rechercher dans tes imports",
+    "studioBgImported": "Fond importé",
+    "studioBgImportRename": "Nom du fond",
+    "studioBgImportDup": "Ce fichier est déjà dans tes imports.",
+    "studioBgImportType": "Format refusé. Acceptés : PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
+    "studioBgImportFail": "L'import a échoué. Réessaie dans un instant.",
+    "studioBgImportHint": "Image ou GIF jusqu'à 5 Mo, vidéo MP4 ou WebM jusqu'à 15 Mo — 30 Mo au total par compte.",
+    "studioBgVideo": "Vidéo",
+    "studioAvatarCropAria": "Cadrage de l'avatar",
+    "studioAvatarCropHint": "Glisse l'image dans le rond pour la cadrer · molette pour zoomer · double-clic pour recentrer",
+    "studioAvatarZoom": "Zoom",
+    "studioAvatarRecenter": "Recentrer",
+    "studioAvatarCount_one": "{{count}} personnage",
+    "studioAvatarCount_other": "{{count}} personnages",
+    "studioAvatarNoChars": "Aucun personnage avec une image pour cet anime",
+    "studioFrameSortLabel": "Trier les cadres",
+    "studioFrameSort_recent": "Plus récents",
+    "studioFrameSort_oldest": "Plus anciens",
+    "studioFrameSort_collection": "Collections A-Z",
+    "studioFrameSort_biggest": "Grandes collections",
+    "studioFrameSort_name": "Cadres A-Z",
+    "studioFrameSort_name_desc": "Cadres Z-A",
+    "studioFrameSort_random": "Au hasard",
+    "studioFrameAll": "Tous les cadres",
+    "studioFrameSmaller": "Plus de cadres par ligne",
+    "studioFrameBigger": "Cadres plus grands",
+    "studioFrameLoading": "Chargement des cadres…",
     "studioLayout_band": "Bandeau",
-    "studioLayoutHint_band": "Avatar et nom en bas à gauche, les quatre chiffres en cartes dessous",
+    "studioLayoutHint_band": "Avatar à gauche, nom et badges à côté, chiffres en cartes dessous",
     "studioLayout_center": "Centré",
-    "studioLayoutHint_center": "Avatar, nom et badges sur l'axe central — le nom devient le titre de la page",
+    "studioLayoutHint_center": "Avatar, nom et badges centrés, l'un sous l'autre",
     "studioLayout_medallion": "Médaillon",
-    "studioLayoutHint_medallion": "Grand portrait rond débordant sur la plaque, chiffres en une ligne",
+    "studioLayoutHint_medallion": "Tout dans une plaque, chiffres en carré à droite",
     "studioLayout_column": "Colonne",
-    "studioLayoutHint_column": "Identité en colonne collante à gauche, widgets à sa droite puis en dessous",
+    "studioLayoutHint_column": "Identité dans une colonne à gauche, toujours visible",
+    "studioKind_badges": "Badges",
+    "studioBadgesSection": "Badges mis en avant",
+    "studioBadgesHint": "Glisse jusqu'à {{max}} badges sur les places (ou clique-les) : ils s'affichent à côté de ton pseudo, dans cet ordre.",
+    "studioBadgesDrop": "Dépose un badge ici",
+    "studioBadgesRemove": "Retirer {{name}}",
+    "studioBadgesSearch": "Rechercher un badge…",
+    "studioBadgesNone": "Aucun badge obtenu pour l'instant",
+    "studioBadgeScale": "Taille sur le profil",
+    "studioAvatarScale": "Taille de l'avatar",
+    "studioNameScale": "Taille du pseudo",
+    "studioLayout_showcase": "Vitrine",
+    "studioLayoutHint_showcase": "Fond plein écran, identité en bas, badges et chiffres à droite",
     "studioKind_music": "Musique",
     "studioSoon_anim": "Aucune bannière animée pour l'instant",
     "studioSoon_video": "Aucune vidéo proposée pour l'instant",
@@ -1061,12 +1496,38 @@
     "studioColorSection": "Couleurs de base",
     "studioColorCustomSection": "Couleur sur mesure",
     "studioColorTheme": "Couleur de mon thème",
+    "studioPatternSection": "Motifs",
+    "studioPatternNone": "Aucun motif",
+    "studioPatternZoom": "Zoom",
+    "studioPatternAnim": "Animation",
+    "studioPatternSpeed": "Vitesse de l'animation",
+    "studioPatterns": {
+      "candy": "Sucre d'orge",
+      "diag-wide": "Diagonales larges",
+      "kikko-hanabishi": "Kikkō hanabishi",
+      "tokusa": "Tokusa",
+      "zigzag": "Zigzag",
+      "halftone": "Trame en fondu",
+      "tatami": "Tatami",
+      "weave": "Tissage",
+      "seigaiha": "Seigaiha",
+      "scales": "Écailles",
+      "honeycomb": "Nid d'abeille",
+      "cubes": "Cubes",
+      "mosaic": "Mosaïque",
+      "asanoha": "Asanoha"
+    },
     "studioColorCustom": "Sur mesure",
     "studioArtOf": "Illustrations · {{title}}",
     "studioCovers": "Affiches de ma liste",
-    "studioTrailers": "Bandes-annonces de ma liste",
+    "studioTrailers": "Vidéos",
     "studioNoTrailer": "Aucune bande-annonce dans cette liste",
-    "studioSeeArt": "Voir ses illustrations",
+    "studioNoArt": "Aucune illustration disponible",
+    "studioArtSeeAll": "Voir les {{count}} autres",
+    "studioDensite_1": "Une image par rangée",
+    "studioDensite_2": "Deux à trois par rangée",
+    "studioDensite_3": "Beaucoup par rangée",
+    "studioArtCollapse": "Replier",
     "studioArtCount_one": "{{count}} illustration",
     "studioArtCount_other": "{{count}} illustrations",
     "studioNoArtHere": "Aucune illustration pour ce titre",
@@ -1075,8 +1536,12 @@
     "studioAllAnimes": "Tous les animés",
     "studioVideoCount_one": "{{count}} vidéo",
     "studioVideoCount_other": "{{count}} vidéos",
+    "studioServerNone": "Aucun lecteur",
+    "studioServerSearching": "Lecteurs…",
+    "studioServer": "Lecteur",
+    "studioEpisodeN": "Épisode {{n}}",
     "studioNoVideoHere": "Aucune vidéo pour ce titre",
-    "studioNoVideoHereHint": "Sa bande-annonce n'est pas connue — essayez une autre saison.",
+    "studioNoVideoHereHint": "Ni bande-annonce ni épisode connus pour ce titre — essayez une autre saison.",
     "studioNoTrailerHint": "Elles viennent d'AniList : une liste locale n'en porte pas.",
     "studioThemesOf": "Openings & endings · {{title}}",
     "studioMusicOf": "Musique · {{title}}",
@@ -1096,8 +1561,44 @@
     "studioVideoPlay": "Lire la bande-annonce",
     "studioVideoPause": "Mettre la bande-annonce en pause",
     "studioMusicFull": "Version complète sur le profil",
-    "studioMusicCount": "{{count}} génériques",
-    "studioSeason": "Saison",
+    "studioMusicCount": "{{count}} songs",
+    "studioMusicCount_one": "{{count}} song",
+    "studioMusicCount_other": "{{count}} songs",
+    "studioMusicNoneHere": "Aucun générique connu pour cet anime",
+    "studioMusicNotAired": "Pas encore diffusé : ses génériques arriveront à sa sortie",
+    "studioMusicSrcTv": "TV",
+    "studioMusicSrcFull": "Complète",
+    "studioMusicLink": "Coller un lien YouTube",
+    "studioMusicLinkPh": "Coller le lien YouTube d'une musique",
+    "studioMusicLinkBtn": "Lien YouTube",
+    "studioMusicLinkOk": "Ajouter",
+    "studioMusicLinkBad": "Ce lien ne ressemble pas à une vidéo YouTube.",
+    "studioMusicLinkHint": "Colle le lien d'une vidéo (youtube.com, youtu.be ou shorts). Elle sera jouée comme musique du profil.",
+    "studioMusicLinkTitle": "Ajouter une musique YouTube",
+    "studioVideoLinkTitle": "Ajouter une vidéo YouTube",
+    "studioCustomVideos": "Mes vidéos",
+    "studioCustomRemove": "Retirer de mes vidéos",
+    "studioPresets": "Mes presets",
+    "studioPresetEdit": "Modifier",
+    "studioVideoVolume": "Son de la vidéo",
+    "studioMusicRemove": "Retirer la musique",
+    "studioSoundTipTitle": "La musique passe en premier",
+    "studioSoundTipBody": "Tant qu'une musique est choisie, elle est prioritaire sur le son de la vidéo, même en pause. Retire-la pour entendre la vidéo.",
+    "studioSoundTipOk": "Compris",
+    "studioSearchClear": "Effacer la recherche",
+    "studioSoundTipNever": "Ne plus me le rappeler",
+    "studioVideoVolumeMusic": "Son de la vidéo — coupé tant qu'une musique est choisie",
+    "studioVideoMutedByMusic": "Muette : musique choisie",
+    "studioVideoMutedByMusicHint": "La musique du profil passe avant le son de la vidéo. Cliquer pour retirer la musique.",
+    "studioPresetEditDone": "Terminer",
+    "studioPresetRename": "Renommer le preset",
+    "studioPresetCount_one": "{{count}} preset",
+    "studioPresetCount_other": "{{count}} presets",
+    "studioPresetSave": "Garder en preset (avec les bornes)",
+    "studioPresetRemove": "Retirer des presets",
+    "studioVideoLinkHint": "Colle le lien d'une vidéo (youtube.com, youtu.be ou shorts). Elle tournera en fond du profil, découpable comme une bande-annonce.",
+    "studioMusicLinkCancel": "Annuler",
+    "studioMusicToBar": "Poser le lecteur sur la barre",
     "studioMusicFade": "Fondu",
     "studioMusicFadeHint": "Fondu à l'entrée et à la sortie de l'extrait, pour que la boucle ne claque pas",
     "studioOtherAnime": "Autres animés",
@@ -1110,7 +1611,113 @@
     "artKind_cover": "Affiche",
     "playSound": "Écouter le son du profil",
     "playMusic": "Écouter « {{title}} »",
-    "studioLive": "en direct"
+    "studioLive": "en direct",
+    "studioSave": "Enregistrer",
+    "studioCollapse": "Réduire la barre",
+    "studioShowMenus": "Revenir aux menus",
+    "studioExpand": "Agrandir la barre",
+    "studioDockNote": "Aperçu en direct sur ton profil — les widgets se déplacent directement.",
+    "studioBackground": "Fond",
+    "studioFrameOn": "Cadre actif",
+    "studioFrameOff": "Sans cadre",
+    "friends": {
+      "title": "Amis",
+      "noAccount": "Les amis sont réservés aux comptes AniScroll ou AniList.",
+      "incoming": "Demandes reçues",
+      "mine": "Mes amis",
+      "outgoing": "Demandes envoyées",
+      "none": "Cherche un pseudo ou un #TAG en haut, ou ouvre un profil et clique « Ajouter en ami ». Ton identifiant se copie d'un clic.",
+      "theirs": "Amis de {{name}}",
+      "theirsNone": "{{name}} n'a pas encore d'amis.",
+      "add": "Ajouter un ami",
+      "searchPlaceholder": "Pseudo ou #TAG",
+      "noResult": "Personne ne correspond.",
+      "already": "Amis",
+      "request": "Ajouter en ami",
+      "accept": "Accepter",
+      "acceptFrom": "Accepter la demande",
+      "decline": "Refuser",
+      "cancel": "Annuler",
+      "sent": "Demande envoyée",
+      "isFriend": "Amis",
+      "remove": "Retirer des amis",
+      "confirmRemove": "Retirer ?",
+      "errThrottled": "Trop de demandes, réessaie plus tard",
+      "errFull": "Limite atteinte (amis ou demandes en attente)",
+      "errFailed": "Échec, réessaie",
+      "myId": "Ton ID",
+      "myIdHint": "Pour qu'on te trouve, donne ton ID :",
+      "copy": "Copier",
+      "copied": "Copié !",
+      "affinityTitle": "Affinité de goûts",
+      "emptyTitle": "Pas encore d'amis",
+      "wantsYou": "veut être ton ami",
+      "requestShort": "Ajouter",
+      "noneOwner": "Ajoute quelqu'un avec son pseudo ou son #TAG, ou depuis son profil.",
+      "searchHint": "Tape au moins deux lettres d'un pseudo, ou un #TAG (ex. #952364).",
+      "block": "Bloquer",
+      "confirmBlock": "Bloquer ?",
+      "unblock": "Débloquer",
+      "blocked": "Bloqués"
+    },
+    "studioTour": {
+      "count": "Étape {{n}} sur {{total}}",
+      "close": "Fermer le tutoriel",
+      "skip": "Skip",
+      "prev": "Précédent",
+      "next": "Suivant",
+      "start": "C'est parti",
+      "finish": "Terminer",
+      "intro": {
+        "title": "Bienvenue dans le studio",
+        "body": "C'est ici que tu personnalises ton profil. Chaque case de cette barre ouvre un menu : petit tour en moins d'une minute, et tu peux passer quand tu veux."
+      },
+      "background": {
+        "title": "Le fond",
+        "body": "Une couleur, l'illustration d'un anime, un mur d'affiches, une vidéo ou ton propre fichier. Le menu s'ouvre à gauche, le résultat s'affiche en direct sur ton profil."
+      },
+      "bgColor": {
+        "title": "Couleur",
+        "body": "Le plus simple : une couleur pour tout le fond de ton profil."
+      },
+      "bgImage": {
+        "title": "Image",
+        "body": "L'illustration d'un anime de ta liste, une bannière, ou un mur fait de tes affiches."
+      },
+      "bgVideo": {
+        "title": "Vidéo",
+        "body": "Une bande-annonce, un opening ou un ending, ou un fond animé qui tourne en boucle."
+      },
+      "bgUpload": {
+        "title": "Import",
+        "body": "Ton propre fichier, image ou vidéo, depuis ton appareil."
+      },
+      "layout": {
+        "title": "L'agencement",
+        "body": "Choisis comment se placent la bannière, l'avatar et le contenu de ton profil."
+      },
+      "widgets": {
+        "title": "Les widgets",
+        "body": "Ajoute des blocs depuis le menu : statistiques, calendrier, bingo, favoris… Sur ton profil, attrape un bloc pour le déplacer, tire son coin pour l'agrandir, et sa roue règle ses options.",
+        "spot": "Glisse les blocs pour les ranger"
+      },
+      "avatar": {
+        "title": "Avatar et cadre",
+        "body": "Prends un personnage comme photo de profil, recadre-le, puis ajoute-lui un cadre dans le deuxième onglet."
+      },
+      "badges": {
+        "title": "Tes badges",
+        "body": "Mets jusqu'à trois de tes badges en avant, à côté de ton pseudo."
+      },
+      "music": {
+        "title": "La musique",
+        "body": "Un opening ou un ending qui joue quand on visite ton profil, avec le passage de ton choix."
+      },
+      "save": {
+        "title": "Enregistrer",
+        "body": "Rien n'est publié avant ce bouton. « Annuler » te ramène à ton profil sans rien changer."
+      }
+    }
   },
   "myList": {
     "localDesc": "Enregistrée sur cet appareil, aucun compte requis.",
@@ -1557,6 +2164,7 @@
     "toastKicked": "Tu as été exclu du groupe",
     "toastBanned": "Tu as été banni de ce groupe",
     "toastLocked": "Ce groupe est privé",
+    "toastFull": "Ce groupe est complet",
     "toastNotFound": "Groupe introuvable ou expiré",
     "toastInactive": "Tu as été retiré pour inactivité",
     "mutedBanner": "Tu es réduit au silence par l'hôte",
@@ -1569,6 +2177,29 @@
   "badges": {
     "ui": {
       "unlocked": "Badge débloqué",
+      "section": {
+        "progress": "Progression",
+        "marathons": "Marathons",
+        "moments": "Moments",
+        "discovery": "Découverte",
+        "fidelity": "Fidélité",
+        "player": "Au lecteur",
+        "genres": "Genres",
+        "profile": "Profil"
+      },
+      "sectionDesc": {
+        "progress": "Les grands compteurs, palier après palier.",
+        "marathons": "Les séances qui ne s'arrêtent plus.",
+        "moments": "Le bon épisode au bon moment.",
+        "discovery": "Sortir des sentiers battus.",
+        "fidelity": "Revoir, et suivre une saga jusqu'au bout.",
+        "player": "Tout ce qui se joue pendant la lecture.",
+        "genres": "Un badge par genre, jusqu'à les avoir tous.",
+        "profile": "Ton compte, à ta façon."
+      },
+      "search": "Chercher un badge…",
+      "searchHint": "Essaie un autre mot, une autre rareté ou un autre filtre.",
+      "nav": "Sommaire des badges",
       "total": "badges obtenus",
       "secretsShort": "secrets",
       "all": "Tous",
@@ -1611,711 +2242,864 @@
         "secret": "Hors progression et hors total : liaison de compte, statut et quelques trouvailles."
       },
       "seeTiers": "Voir tous les paliers",
-      "close": "Fermer"
+      "tiers": "Paliers",
+      "close": "Fermer",
+      "openInProfile": "Voir ce badge dans le profil",
+      "detail": {
+        "open": "Voir le détail",
+        "short": "Détail",
+        "all": "Tous",
+        "missing": "Manquants",
+        "covered": "Couverts",
+        "got": "Obtenus",
+        "pick": "Choisis une case remplie pour voir ses anime.",
+        "empty": "Aucun anime terminé ne compte encore.",
+        "animeCount_one": "{{count}} anime",
+        "animeCount_other": "{{count}} anime",
+        "missingInline": "Il manque :",
+        "seasonsPlus": "{{count}} saisons et plus"
+      },
+      "unit": {
+        "h": "h",
+        "d": "j"
+      },
+      "rarityFilter": {
+        "all": "Toutes les raretés",
+        "label": "Filtrer par rareté"
+      }
     },
     "ep-1": {
-      "name": "Premier épisode",
-      "cond": "1 épisode vu."
+      "name": "Premier pas",
+      "cond": "Regarde ton premier épisode."
     },
     "ep-25": {
-      "name": "Vingt-cinq épisodes",
-      "cond": "25 épisodes vus."
+      "name": "Habitué",
+      "cond": "Regarde 25 épisodes."
     },
     "ep-250": {
-      "name": "Deux cent cinquante épisodes",
-      "cond": "250 épisodes vus."
+      "name": "Passionné",
+      "cond": "Regarde 250 épisodes."
     },
     "ep-1000": {
-      "name": "Mille épisodes",
-      "cond": "1 000 épisodes vus."
+      "name": "Élite",
+      "cond": "Regarde 1 000 épisodes."
     },
     "ep-5000": {
-      "name": "Cinq mille épisodes",
-      "cond": "5 000 épisodes vus."
+      "name": "Vétéran",
+      "cond": "Regarde 5 000 épisodes."
     },
     "ep-10000": {
-      "name": "Dix mille épisodes",
-      "cond": "10 000 épisodes vus."
+      "name": "Légende",
+      "cond": "Regarde 10 000 épisodes."
     },
     "resume": {
-      "name": "Reprise",
-      "cond": "Reprendre un épisode là où on l'avait laissé."
+      "name": "Où j'en étais ?",
+      "cond": "Reprends un épisode là où tu l'avais laissé."
     },
     "spotlight": {
       "name": "Coup de projecteur",
-      "cond": "Regarder un épisode conseillé dans le carrousel de la page d'accueil."
+      "cond": "Lance un épisode depuis le carrousel de l'accueil."
     },
     "no-pause": {
-      "name": "Sans une pause",
-      "cond": "Un épisode entier sans mettre pause."
+      "name": "D'une traite",
+      "cond": "Regarde un épisode entier sans jamais mettre pause."
     },
     "burst-20": {
-      "name": "Vingt en un jour",
-      "cond": "20 épisodes vus en 24 h."
+      "name": "Streaming Intensif",
+      "cond": "Regarde 20 épisodes en 24 heures."
     },
     "burst-50": {
-      "name": "Cinquante en une semaine",
-      "cond": "50 épisodes vus en 7 jours."
+      "name": "Marathon",
+      "cond": "Regarde 50 épisodes en 7 jours."
     },
     "night-12": {
-      "name": "Douze d'un trait",
-      "cond": "12 épisodes dans la même nuit."
+      "name": "Nuit blanche",
+      "cond": "Enchaîne 12 épisodes dans la même séance."
     },
     "late-night": {
-      "name": "Deux heures du matin",
-      "cond": "Lancer un épisode entre 2 h et 5 h."
+      "name": "Insomnie",
+      "cond": "Lance un épisode entre 2 h et 5 h du matin."
     },
     "midnight": {
-      "name": "Minuit pile",
-      "cond": "Lancer un épisode à 00 h 00 pile."
+      "name": "Minuit",
+      "cond": "Lance un épisode à 00 h 00 pile."
     },
     "by-the-end": {
-      "name": "Par la fin",
-      "cond": "Regarder le dernier épisode d'un anime sans en avoir vu aucun autre."
+      "name": "Spoilé",
+      "cond": "Regarde le dernier épisode d'un anime sans avoir vu les autres."
     },
     "lunch": {
-      "name": "Pause de midi",
-      "cond": "Un épisode entre 12 h et 14 h."
+      "name": "Pause déj",
+      "cond": "Lance un épisode entre midi et 14 h."
     },
     "airday-50": {
-      "name": "Jour de diffusion",
-      "cond": "50 épisodes vus le jour de leur sortie."
+      "name": "Toujours à jour",
+      "cond": "Regarde 50 épisodes le jour même de leur diffusion."
     },
     "w2g": {
-      "name": "Côte à côte",
-      "cond": "Terminer un épisode en Watch2Gether."
+      "name": "Watch party",
+      "cond": "Termine un épisode dans une salle Watch2Gether."
     },
     "oav": {
-      "name": "Bonus d'épisode",
-      "cond": "Regarder un OAV rattaché à une série."
+      "name": "Épisode bonus",
+      "cond": "Regarde un OAV ou un épisode spécial."
     },
     "never-op": {
-      "name": "Jamais l'opening",
-      "cond": "Ne jamais passer l'opening d'un anime entier."
+      "name": "Jamais sans l'opening",
+      "cond": "Termine un anime sans jamais passer l'opening."
     },
     "time-10h": {
-      "name": "Dix heures",
-      "cond": "10 h de visionnage cumulées."
+      "name": "Premières heures",
+      "cond": "Cumule 10 heures de visionnage."
     },
     "time-1d": {
-      "name": "Journée pleine",
-      "cond": "1 jour cumulé, soit 24 h."
+      "name": "24 heures d'anime",
+      "cond": "Cumule 24 heures de visionnage."
     },
     "time-7d": {
-      "name": "Sept jours au compteur",
-      "cond": "7 jours cumulés."
+      "name": "Une semaine complète",
+      "cond": "Cumule 7 jours de visionnage, soit 168 heures."
     },
     "time-30d": {
-      "name": "Un mois ailleurs",
-      "cond": "30 jours cumulés."
+      "name": "Un mois complet",
+      "cond": "Cumule 30 jours de visionnage, soit 720 heures."
     },
     "time-100d": {
-      "name": "Cent jours au compteur",
-      "cond": "100 jours cumulés, soit 2 400 h."
+      "name": "Cent jours d'anime",
+      "cond": "Cumule 100 jours de visionnage, soit 2 400 heures."
     },
     "time-365d": {
       "name": "Une année entière",
-      "cond": "365 jours cumulés devant le lecteur."
+      "cond": "Cumule 365 jours de visionnage. Oui, une année entière."
     },
     "session-6h": {
       "name": "Six heures d'affilée",
-      "cond": "6 h de suite dans la même session."
+      "cond": "Tiens 6 heures d'affilée dans la même séance."
     },
     "session-12h": {
-      "name": "Marathon de week-end",
-      "cond": "12 h sur un samedi-dimanche."
+      "name": "Marathon du week-end",
+      "cond": "Tiens une séance de 12 heures pendant le week-end."
     },
     "fin-1": {
-      "name": "Premier anime",
-      "cond": "Terminer un premier anime."
+      "name": "Initié",
+      "cond": "Termine ton premier anime."
     },
     "fin-5": {
-      "name": "Cinq terminés",
-      "cond": "5 anime terminés."
+      "name": "Amateur",
+      "cond": "Termine 5 anime."
     },
     "fin-25": {
-      "name": "Vingt-cinq terminés",
-      "cond": "25 anime terminés."
+      "name": "Connaisseur",
+      "cond": "Termine 25 anime."
     },
     "fin-75": {
-      "name": "Soixante-quinze terminés",
-      "cond": "75 anime terminés."
+      "name": "Expert",
+      "cond": "Termine 75 anime."
     },
     "fin-200": {
-      "name": "Deux cents terminés",
-      "cond": "200 anime terminés."
+      "name": "Maître",
+      "cond": "Termine 200 anime."
     },
     "fin-500": {
-      "name": "Cinq cents terminés",
-      "cond": "500 anime terminés."
+      "name": "Otaku",
+      "cond": "Termine 500 anime."
     },
     "first-add": {
-      "name": "Premier pas",
-      "cond": "Ajouter un premier anime à sa liste."
+      "name": "Liste commencée",
+      "cond": "Ajoute ton premier anime à ta liste."
     },
     "curious-10": {
       "name": "Curieux",
-      "cond": "Ouvrir la fiche de dix anime différents."
+      "cond": "Ouvre la fiche de 10 anime différents."
     },
     "hidden-gem": {
-      "name": "Pépite oubliée",
-      "cond": "Terminer un anime vu par moins de 5 000 personnes."
+      "name": "Pépite méconnue",
+      "cond": "Termine un anime suivi par moins de 50 000 personnes."
     },
     "archive-1990": {
-      "name": "Fonds d'archive",
-      "cond": "Terminer un anime d'avant 1990."
+      "name": "Avant les années 90",
+      "cond": "Termine un anime sorti avant 1990."
     },
     "pioneer-1975": {
       "name": "Pionnier",
-      "cond": "Terminer un anime sorti avant 1975."
+      "cond": "Termine un anime sorti avant 1975."
     },
     "decades": {
-      "name": "Traversée des décennies",
-      "cond": "Un anime terminé dans chaque décennie depuis 1970."
+      "name": "Toutes les années",
+      "cond": "Regarde un anime sorti chaque année, de 1970 à aujourd'hui."
     },
     "big-three": {
-      "name": "Les trois grands",
-      "cond": "Commencer un anime du big 3."
+      "name": "Big Three",
+      "cond": "Regarde un épisode de One Piece, Naruto ou Bleach."
     },
     "planning": {
-      "name": "Liste d'attente",
-      "cond": "Ajouter un anime pas encore diffusé."
+      "name": "Impatient",
+      "cond": "Ajoute à ta liste un anime pas encore sorti."
     },
     "two-voices": {
-      "name": "Deux voix",
-      "cond": "Regarder le même épisode en VO puis en VF."
+      "name": "VO et VF",
+      "cond": "Termine le même épisode en VO puis en VF (ou l'inverse) dans la même session."
     },
     "blind-pick": {
-      "name": "À l'aveugle",
-      "cond": "Lancer un anime choisi au hasard."
+      "name": "Au hasard",
+      "cond": "Tire un anime au hasard avec le bouton du menu de tri de ta liste."
     },
     "studio-10": {
-      "name": "Signature de studio",
-      "cond": "Terminer 10 anime du même studio."
+      "name": "Studio préféré",
+      "cond": "Termine 10 anime du même studio."
     },
     "rewatch-1": {
-      "name": "Deuxième tour",
-      "cond": "Revoir une série déjà terminée."
+      "name": "Premier revisionnage",
+      "cond": "Revois un anime que tu avais déjà terminé."
     },
     "rewatch-10": {
-      "name": "Éternel retour",
-      "cond": "Revoir dix séries déjà terminées."
+      "name": "Accro",
+      "cond": "Revois 10 anime que tu avais déjà terminés."
     },
     "thrice": {
-      "name": "Trois fois n'est pas coutume",
-      "cond": "Terminer trois fois le même anime."
+      "name": "Jamais deux sans trois",
+      "cond": "Termine le même anime trois fois."
     },
     "comeback": {
-      "name": "Retour de flamme",
-      "cond": "Reprendre une série après 30 jours d'absence."
+      "name": "Repris en main",
+      "cond": "Reprends un anime laissé de côté plus de 30 jours."
     },
     "day-one": {
-      "name": "Jour J",
-      "cond": "Terminer un anime le jour même de sa sortie."
+      "name": "Final le jour même",
+      "cond": "Regarde le dernier épisode d'un anime le jour de sa diffusion."
     },
     "one-sitting": {
-      "name": "D'une traite",
-      "cond": "Commencer et terminer un anime dans la même journée."
+      "name": "D'un coup",
+      "cond": "Commence et termine un anime le même jour."
     },
     "movies-30": {
-      "name": "Rien que des films",
-      "cond": "Terminer 30 films."
+      "name": "Cinéphile",
+      "cond": "Termine 30 films."
     },
     "alphabet": {
-      "name": "Complétiste alphabétique",
-      "cond": "Terminer un anime pour chaque lettre de l'alphabet."
+      "name": "De A à Z",
+      "cond": "Termine un anime dont le titre commence par chaque lettre de l'alphabet (titre anglais ou romaji, au choix)."
     },
     "long-title": {
       "name": "Titre à rallonge",
-      "cond": "Terminer un anime dont le titre dépasse 100 caractères."
+      "cond": "Termine un anime dont le titre dépasse 100 caractères (titre anglais ou romaji)."
     },
     "all-players": {
       "name": "Tous les lecteurs",
-      "cond": "Regarder un épisode sur chacun des lecteurs disponibles."
+      "cond": "Regarde un épisode sur chacun des lecteurs proposés."
     },
     "halloween": {
       "name": "Nuit d'Halloween",
-      "cond": "Regarder un anime d'horreur le 31 octobre."
+      "cond": "Regarde un anime d'horreur le 31 octobre."
     },
     "valentine": {
       "name": "Saint-Valentin",
-      "cond": "Regarder une romance le 14 février."
+      "cond": "Regarde une romance le 14 février."
     },
     "april-fool": {
       "name": "Poisson d'avril",
-      "cond": "Regarder une comédie le 1er avril."
+      "cond": "Regarde une comédie le 1er avril."
     },
     "g-action": {
-      "name": "Shōnen dans le sang",
-      "cond": "Terminer 30 anime d'action."
+      "name": "Fan d'action",
+      "cond": "Termine 30 anime d'action."
     },
     "g-romance": {
-      "name": "Cœur d'artichaut",
-      "cond": "Terminer 20 romances."
+      "name": "Sentimental",
+      "cond": "Termine 20 romances."
     },
     "g-horror": {
-      "name": "Frisson garanti",
-      "cond": "Terminer 15 anime d'horreur."
+      "name": "Même pas peur",
+      "cond": "Termine 10 anime d'horreur."
     },
     "g-mecha": {
-      "name": "Pilote de mecha",
-      "cond": "Terminer 10 anime mecha."
+      "name": "Dans le cockpit",
+      "cond": "Termine 5 anime de mecha."
     },
     "g-slice": {
       "name": "Tranche de vie",
-      "cond": "Terminer 20 slice of life."
+      "cond": "Termine 15 slice of life."
     },
     "g-isekai": {
-      "name": "Réincarné",
-      "cond": "Terminer 15 isekai. Le camion n'y est pour rien."
+      "name": "Voyageur d'un autre monde",
+      "cond": "Termine 20 isekai."
     },
     "g-fantasy": {
-      "name": "Chasseur de dragons",
-      "cond": "Terminer 20 anime de fantasy."
+      "name": "Autre monde",
+      "cond": "Termine 25 anime de fantasy."
     },
     "g-scifi": {
-      "name": "Voyageur stellaire",
-      "cond": "Terminer 15 anime de science-fiction."
+      "name": "Sci-fi",
+      "cond": "Termine 15 anime de science-fiction."
     },
     "g-mystery": {
       "name": "Détective",
-      "cond": "Terminer 15 anime à mystère."
+      "cond": "Termine 15 anime de mystère."
     },
     "g-drama": {
-      "name": "Larmes aux yeux",
-      "cond": "Terminer 20 drames."
+      "name": "Fan de drama",
+      "cond": "Termine 20 drames."
     },
     "g-comedy": {
-      "name": "Fou rire",
-      "cond": "Terminer 25 comédies."
+      "name": "Mort de rire",
+      "cond": "Termine 25 comédies."
     },
     "g-sports": {
       "name": "Esprit d'équipe",
-      "cond": "Terminer 10 anime de sport."
+      "cond": "Termine 5 anime de sport."
     },
     "g-music": {
-      "name": "Sur scène",
-      "cond": "Terminer 10 anime musicaux."
+      "name": "En rythme",
+      "cond": "Termine 5 anime musicaux."
     },
     "g-psycho": {
-      "name": "Mind game",
-      "cond": "Terminer 10 anime psychologiques."
+      "name": "Guerre psychologique",
+      "cond": "Termine 10 anime psychologiques."
     },
     "g-thriller": {
-      "name": "Sueurs froides",
-      "cond": "Terminer 10 thrillers."
+      "name": "Thriller",
+      "cond": "Termine 10 thrillers."
     },
     "g-school": {
-      "name": "Club de fin de journée",
-      "cond": "Terminer 20 anime scolaires."
+      "name": "Cour de récré",
+      "cond": "Termine 20 anime scolaires."
     },
     "g-food": {
-      "name": "Toque d'or",
-      "cond": "Terminer 5 anime de cuisine."
+      "name": "Ça donne faim",
+      "cond": "Termine 5 anime de cuisine."
     },
     "all-genres": {
-      "name": "Tous les genres",
-      "cond": "Terminer un anime dans chacun des genres du catalogue."
+      "name": "Touche-à-tout",
+      "cond": "Termine au moins un anime dans chaque genre du catalogue."
     },
     "all-tags": {
-      "name": "Tous les tags",
-      "cond": "Terminer un anime portant chacun des tags du catalogue."
+      "name": "Maître du Catalogue",
+      "cond": "Couvre chaque tag du catalogue avec au moins un anime terminé."
     },
     "saga-2": {
-      "name": "Saga bouclée",
-      "cond": "Toutes les saisons d'une franchise (2 saisons minimum)."
+      "name": "Toutes les saisons",
+      "cond": "Termine toutes les saisons d'une franchise (au moins 2)."
     },
     "saga-4": {
-      "name": "Grande saga",
-      "cond": "Toutes les saisons d'une franchise d'au moins quatre saisons."
+      "name": "Longue saga",
+      "cond": "Termine toutes les saisons d'une franchise qui en compte au moins 4."
     },
     "streak-7": {
-      "name": "Une semaine",
-      "cond": "7 jours consécutifs."
+      "name": "Une semaine d'affilée",
+      "cond": "Regarde au moins un épisode 7 jours de suite."
     },
     "streak-30": {
-      "name": "Un mois",
-      "cond": "30 jours consécutifs."
+      "name": "Un mois d'affilée",
+      "cond": "Regarde au moins un épisode 30 jours de suite."
     },
     "streak-90": {
-      "name": "Un trimestre",
-      "cond": "90 jours consécutifs."
+      "name": "Trois mois d'affilée",
+      "cond": "Regarde au moins un épisode 90 jours de suite."
     },
     "streak-180": {
-      "name": "Six mois",
-      "cond": "180 jours consécutifs."
+      "name": "Six mois d'affilée",
+      "cond": "Regarde au moins un épisode 180 jours de suite."
     },
     "streak-270": {
-      "name": "Neuf mois",
-      "cond": "270 jours consécutifs."
+      "name": "Neuf mois d'affilée",
+      "cond": "Regarde au moins un épisode 270 jours de suite."
     },
     "streak-365": {
-      "name": "Un an",
-      "cond": "365 jours consécutifs."
+      "name": "Un an d'affilée",
+      "cond": "Regarde au moins un épisode chaque jour pendant un an."
     },
     "rated-50": {
       "name": "Critique",
-      "cond": "Noter 50 titres."
+      "cond": "Note 50 anime."
     },
     "rated-200": {
-      "name": "Critique confirmé",
-      "cond": "Noter 200 titres."
+      "name": "Critique averti",
+      "cond": "Note 200 anime."
     },
     "fav-1": {
-      "name": "Coups de cœur",
-      "cond": "Mettre un anime en favori."
+      "name": "Premier coup de cœur",
+      "cond": "Mets un anime en favori."
     },
     "fav-10": {
       "name": "Dix coups de cœur",
-      "cond": "Ajouter dix anime en favoris."
+      "cond": "Mets 10 anime en favoris."
     },
     "first-rating": {
-      "name": "Note posée",
-      "cond": "Noter son premier anime."
+      "name": "Premier avis",
+      "cond": "Note ton premier anime."
     },
     "avatar": {
-      "name": "Avatar",
-      "cond": "Personnaliser sa photo de profil."
+      "name": "Photo de profil",
+      "cond": "Choisis ta propre photo de profil."
     },
     "share-link": {
-      "name": "Épisode partagé",
-      "cond": "Copier le lien d'un anime."
+      "name": "Lien partagé",
+      "cond": "Partage ou copie le lien d'un anime."
     },
     "settings": {
-      "name": "Réglages",
-      "cond": "Ouvrir les paramètres."
+      "name": "Petits réglages",
+      "cond": "Ouvre les paramètres."
     },
     "custom-list": {
-      "name": "Rangement",
-      "cond": "Créer une liste personnalisée."
+      "name": "Liste sur mesure",
+      "cond": "Crée une liste personnalisée."
+    },
+    "bingo-50": {
+      "name": "Premier bingo",
+      "cond": "Cumule 50 points sur les bingos officiels de la saison."
+    },
+    "bingo-200": {
+      "name": "Joueur de bingo",
+      "cond": "Cumule 200 points sur les bingos officiels de la saison."
+    },
+    "bingo-500": {
+      "name": "Habitué du bingo",
+      "cond": "Cumule 500 points sur les bingos officiels de la saison."
+    },
+    "bingo-1000": {
+      "name": "Stratège du bingo",
+      "cond": "Cumule 1 000 points sur les bingos officiels de la saison."
+    },
+    "bingo-2000": {
+      "name": "Champion du bingo",
+      "cond": "Cumule 2 000 points sur les bingos officiels de la saison."
+    },
+    "bingo-3500": {
+      "name": "Légende du bingo",
+      "cond": "Cumule 3 500 points sur les bingos officiels de la saison."
     },
     "one-year-here": {
-      "name": "Un an ici",
-      "cond": "Un an sur AniScroll."
+      "name": "Un an déjà",
+      "cond": "Ton compte AniScroll a un an."
     },
     "badges-50": {
-      "name": "Cinquante badges",
-      "cond": "Obtenir 50 badges."
+      "name": "Collectionneur",
+      "cond": "Obtiens 50 badges."
     },
     "badges-75": {
-      "name": "Soixante-quinze badges",
-      "cond": "Obtenir 75 badges."
+      "name": "Grand collectionneur",
+      "cond": "Obtiens 75 badges."
     },
     "legendary-5": {
       "name": "Cinq légendaires",
-      "cond": "Obtenir cinq badges légendaires."
+      "cond": "Obtiens 5 badges légendaires."
     },
     "showcase-open": {
-      "name": "Vitrine ouverte",
-      "cond": "Ouvrir sa page de badges."
+      "name": "Salle des trophées",
+      "cond": "Ouvre ta page de badges."
     },
     "secret-50": {
       "name": "Chasseur de secrets",
-      "cond": "Obtenir 50 badges secrets."
+      "cond": "Obtiens 50 badges secrets."
     },
     "complete": {
       "name": "Collection complète",
-      "cond": "Obtenir tous les autres badges."
+      "cond": "Obtiens tous les autres badges."
     },
     "anilist-linked": {
-      "name": "Compte lié",
-      "cond": "Lier son compte AniList."
+      "name": "Compte AniList lié",
+      "cond": "Lie ton compte AniList."
     },
     "staff": {
-      "name": "Équipe",
-      "cond": "Réservé à l'administration."
+      "name": "Équipe AniScroll",
+      "cond": "Réservé à l'équipe d'AniScroll."
     },
     "beta": {
-      "name": "Bêta",
-      "cond": "Compte créé pendant la bêta."
+      "name": "Là depuis la bêta",
+      "cond": "Ton compte date de la bêta."
     },
     "changelog": {
-      "name": "Lecteur de notes",
-      "cond": "Lire la page changelog jusqu'en bas."
+      "name": "Lu jusqu'au bout",
+      "cond": "Fais défiler le journal des mises à jour jusqu'en bas."
     },
     "dead-end": {
-      "name": "Cul-de-sac",
-      "cond": "Tomber trois fois sur la page introuvable."
+      "name": "Perdu ?",
+      "cond": "Tombe quatre fois sur la page 404."
     },
     "konami": {
-      "name": "Séquence secrète",
-      "cond": "Saisir la séquence de touches qui traîne dans le code."
+      "name": "Code secret",
+      "cond": "Tape le code Konami."
     },
     "devtools": {
-      "name": "Inspecteur",
-      "cond": "Ouvrir la console de développement."
+      "name": "Heu, qu’est ce que tu fais ?",
+      "cond": "Ouvre la console développeur."
     },
     "dmca": {
-      "name": "Lecture attentive",
-      "cond": "Rester trois minutes sur la page DMCA."
+      "name": "Je vous assure qu’il n’y a rien d’illégal",
+      "cond": "Reste une minute sur la page DMCA."
     },
     "recursive": {
-      "name": "Récursif",
-      "cond": "Chercher « AniScroll » dans la recherche d'AniScroll."
+      "name": "AnimeCeption",
+      "cond": "Cherche « AniScroll » sur AniScroll."
     },
     "not-here": {
-      "name": "Pas sur ce site",
-      "cond": "Chercher « hentai ». Ce n'est pas ici."
+      "name": "Y’a d’autres sites pour ça…",
+      "cond": "Cherche « hentai ». Ce n'est pas ici."
     },
     "polyglot": {
-      "name": "Traducteur",
-      "cond": "Changer la langue de l'interface dix fois en une minute."
+      "name": "Faut se descider",
+      "cond": "Change la langue du site 10 fois en une minute."
     },
     "oldest": {
-      "name": "Le tout premier",
-      "cond": "Ouvrir la fiche de l'anime le plus ancien du catalogue."
+      "name": "Le doyen",
+      "cond": "Ouvre la fiche de l'anime le plus ancien du catalogue."
     },
     "self-search": {
-      "name": "Autoportrait",
-      "cond": "Chercher son propre pseudo dans la recherche."
+      "name": "Narcissique",
+      "cond": "Cherche ton propre pseudo."
     },
     "pin-mythic": {
-      "name": "Vitrine",
-      "cond": "Épingler un badge mythique sur son profil."
+      "name": "Frimeur",
+      "cond": "Épingle un badge mythique sur ton profil."
     },
     "one-piece": {
-      "name": "Trouver le One Piece",
-      "cond": "Terminer l'anime One Piece."
+      "name": "Le One Piece",
+      "cond": "Termine One Piece."
     },
     "hokage": {
-      "name": "Devenir Hokage",
-      "cond": "Terminer Naruto et Naruto Shippuden."
+      "name": "Ninja",
+      "cond": "Termine Naruto et Naruto Shippuden."
     },
     "boruto": {
-      "name": "La relève",
-      "cond": "Terminer Boruto."
+      "name": "Nouvelle génération",
+      "cond": "Termine Boruto."
     },
     "super-saiyan": {
-      "name": "Au-delà du Super Saiyan",
-      "cond": "Terminer Dragon Ball, Dragon Ball Z et Dragon Ball Super."
+      "name": "Super Saiyan",
+      "cond": "Termine Dragon Ball, Dragon Ball Z et Dragon Ball Super."
     },
     "hashira": {
-      "name": "Dernier des Hashira",
-      "cond": "Terminer Demon Slayer, films inclus."
+      "name": "Pourfendeur",
+      "cond": "Termine Demon Slayer, films compris."
     },
     "walls": {
-      "name": "Liberté derrière les murs",
-      "cond": "Terminer L'Attaque des Titans."
+      "name": "Au-delà des murs",
+      "cond": "Termine L'Attaque des Titans."
     },
     "hunter-licence": {
-      "name": "Chasseur licencié",
-      "cond": "Terminer Hunter x Hunter."
+      "name": "Licence de Hunter",
+      "cond": "Termine Hunter x Hunter."
     },
     "bankai": {
       "name": "Bankai",
-      "cond": "Terminer Bleach, Thousand-Year Blood War inclus."
+      "cond": "Termine Bleach, Thousand-Year Blood War compris."
     },
     "equivalent-exchange": {
-      "name": "Le prix de l'équivalence",
-      "cond": "Terminer Fullmetal Alchemist: Brotherhood."
+      "name": "Alchimiste",
+      "cond": "Termine Fullmetal Alchemist: Brotherhood."
     },
     "conan-1000": {
       "name": "Mille enquêtes",
-      "cond": "Dépasser 1 000 épisodes de Détective Conan."
+      "cond": "Dépasse les 1 000 épisodes de Détective Conan."
     },
     "pokemon-500": {
-      "name": "Attrapez-les tous",
-      "cond": "Dépasser 500 épisodes de Pokémon."
+      "name": "Maître Pokémon",
+      "cond": "Dépasse les 500 épisodes de Pokémon."
     },
     "plus-ultra": {
-      "name": "Plus Ultra",
-      "cond": "Terminer My Hero Academia."
+      "name": "Le Tout-Puissant",
+      "cond": "Termine My Hero Academia."
     },
     "death-note": {
-      "name": "Le cahier",
-      "cond": "Terminer Death Note."
+      "name": "Le carnet",
+      "cond": "Termine Death Note."
     },
     "jujutsu": {
-      "name": "Exorciste diplômé",
-      "cond": "Terminer Jujutsu Kaisen."
+      "name": "Extension du territoire",
+      "cond": "Termine Jujutsu Kaisen."
     },
     "chainsaw": {
-      "name": "Contrat signé avec un démon",
-      "cond": "Terminer Chainsaw Man."
+      "name": "Pochita",
+      "cond": "Termine Chainsaw Man."
     },
     "rank-s": {
-      "name": "Rang S",
-      "cond": "Terminer One Punch Man."
+      "name": "Un coup suffit",
+      "cond": "Termine One Punch Man."
     },
     "black-clover": {
-      "name": "Sorcier autodidacte",
-      "cond": "Terminer Black Clover."
+      "name": "Roi des sorciers",
+      "cond": "Termine Black Clover."
     },
     "steins-gate": {
-      "name": "La sonnerie du réveil",
-      "cond": "Terminer Steins;Gate."
+      "name": "Savant fou",
+      "cond": "Termine Steins;Gate."
     },
     "re-zero": {
-      "name": "Retour à zéro",
-      "cond": "Terminer Re:Zero."
+      "name": "Retour à la vie",
+      "cond": "Termine Re:Zero."
     },
     "sao": {
-      "name": "Maître de guilde",
-      "cond": "Terminer Sword Art Online."
+      "name": "Déconnexion impossible",
+      "cond": "Termine Sword Art Online."
     },
     "slime": {
-      "name": "Roi des slimes",
-      "cond": "Terminer Moi, quand je me réincarne en Slime."
+      "name": "Slime",
+      "cond": "Termine Moi, quand je me réincarne en Slime."
     },
     "shield-hero": {
-      "name": "Bouclier levé",
-      "cond": "Terminer The Rising of the Shield Hero."
+      "name": "Héros au bouclier",
+      "cond": "Termine The Rising of the Shield Hero."
     },
     "mushoku": {
-      "name": "Deuxième vie studieuse",
-      "cond": "Terminer Mushoku Tensei."
+      "name": "Seconde vie",
+      "cond": "Termine Mushoku Tensei."
     },
     "overlord": {
-      "name": "Seigneur du tombeau",
-      "cond": "Terminer Overlord."
+      "name": "Seigneur de Nazarick",
+      "cond": "Termine Overlord."
     },
     "konosuba": {
-      "name": "Party complet",
-      "cond": "Terminer Konosuba."
+      "name": "Explosion !",
+      "cond": "Termine Konosuba."
     },
     "frieren": {
-      "name": "Deux mondes",
-      "cond": "Terminer Frieren."
+      "name": "Après l'aventure",
+      "cond": "Termine Frieren."
     },
     "solo-leveling": {
-      "name": "Chasseur de rang E",
-      "cond": "Terminer Solo Leveling."
+      "name": "Monarque des ombres",
+      "cond": "Termine Solo Leveling."
     },
     "code-geass": {
-      "name": "Masque de Zero",
-      "cond": "Terminer Code Geass."
+      "name": "Le pouvoir du Geass",
+      "cond": "Termine Code Geass."
     },
     "evangelion": {
-      "name": "Coquille vide",
-      "cond": "Terminer Neon Genesis Evangelion."
+      "name": "Pilote d'EVA",
+      "cond": "Termine Neon Genesis Evangelion."
     },
     "bebop": {
-      "name": "Prime encaissée",
-      "cond": "Terminer Cowboy Bebop."
+      "name": "Chasseur de primes",
+      "cond": "Termine Cowboy Bebop."
     },
     "champloo": {
-      "name": "Trois vagabonds",
-      "cond": "Terminer Samurai Champloo."
+      "name": "Le samouraï tournesol",
+      "cond": "Termine Samurai Champloo."
     },
     "ghost-shell": {
-      "name": "Fantôme dans la coque",
-      "cond": "Terminer Ghost in the Shell: Stand Alone Complex."
+      "name": "Section 9",
+      "cond": "Termine Ghost in the Shell: Stand Alone Complex."
     },
     "trigun": {
-      "name": "L'ouragan humanoïde",
-      "cond": "Terminer Trigun."
+      "name": "Le typhon humanoïde",
+      "cond": "Termine Trigun."
     },
     "berserk": {
-      "name": "L'armure noire",
-      "cond": "Terminer Berserk."
+      "name": "Le guerrier noir",
+      "cond": "Termine Berserk."
     },
     "monster": {
-      "name": "Sans nom",
-      "cond": "Terminer Monster."
+      "name": "Le monstre sans nom",
+      "cond": "Termine Monster."
     },
     "vinland": {
-      "name": "Terre promise",
-      "cond": "Terminer Vinland Saga."
+      "name": "Cap sur le Vinland",
+      "cond": "Termine Vinland Saga."
     },
     "kingdom": {
-      "name": "Sous un seul ciel",
-      "cond": "Terminer Kingdom."
+      "name": "Grand général",
+      "cond": "Termine Kingdom."
     },
     "ngnl": {
-      "name": "Le vrai jeu",
-      "cond": "Terminer No Game No Life."
+      "name": "Blank ne perd jamais",
+      "cond": "Termine No Game No Life."
     },
     "yugioh": {
-      "name": "Duel de rois",
-      "cond": "Terminer Yu-Gi-Oh! Duel Monsters."
+      "name": "C'est l'heure du duel",
+      "cond": "Termine Yu-Gi-Oh! Duel Monsters."
     },
     "haikyu": {
-      "name": "Le smash d'équipe",
-      "cond": "Terminer Haikyu!!."
+      "name": "Les corbeaux de Karasuno",
+      "cond": "Termine Haikyu!!."
     },
     "kuroko": {
-      "name": "Panier gagnant",
-      "cond": "Terminer Kuroko's Basket."
+      "name": "Sixième homme fantôme",
+      "cond": "Termine Kuroko's Basket."
     },
     "blue-lock": {
-      "name": "Coup franc",
-      "cond": "Terminer Blue Lock."
+      "name": "Buteur égoïste",
+      "cond": "Termine Blue Lock."
     },
     "yowamushi": {
-      "name": "Dernier tour de piste",
-      "cond": "Terminer Yowamushi Pedal."
+      "name": "Roi de la montagne",
+      "cond": "Termine Yowamushi Pedal."
     },
     "slam-dunk": {
-      "name": "Dans les gradins",
-      "cond": "Terminer Slam Dunk."
+      "name": "Le roi du rebond",
+      "cond": "Termine Slam Dunk."
     },
     "food-wars": {
-      "name": "Assiette parfaite",
-      "cond": "Terminer Food Wars."
+      "name": "Duel de cuisine",
+      "cond": "Termine Food Wars."
     },
     "assassination": {
-      "name": "Scan final",
-      "cond": "Terminer Assassination Classroom."
+      "name": "Objectif : Koro-sensei",
+      "cond": "Termine Assassination Classroom."
     },
     "fruits-basket": {
-      "name": "Les douze signes",
-      "cond": "Terminer Fruits Basket."
+      "name": "La malédiction du zodiaque",
+      "cond": "Termine Fruits Basket."
     },
     "toradora": {
-      "name": "Tigre et dragon",
-      "cond": "Terminer Toradora!."
+      "name": "Le tigre de poche",
+      "cond": "Termine Toradora!."
     },
     "clannad": {
-      "name": "La ville qui se souvient",
-      "cond": "Terminer Clannad et After Story."
+      "name": "La grande famille dango",
+      "cond": "Termine Clannad et After Story."
     },
     "your-lie": {
-      "name": "Mensonge d'avril",
-      "cond": "Terminer Your Lie in April."
+      "name": "Duo piano-violon",
+      "cond": "Termine Your Lie in April."
     },
     "ghibli-1": {
-      "name": "Voisin Totoro",
-      "cond": "Terminer un film du studio Ghibli."
+      "name": "Premier Ghibli",
+      "cond": "Termine un film du studio Ghibli."
     },
     "ghibli-10": {
-      "name": "Anthologie Ghibli",
-      "cond": "Terminer dix films du studio Ghibli."
+      "name": "Fan de Ghibli",
+      "cond": "Termine 10 films du studio Ghibli."
     },
     "shinkai": {
-      "name": "Shinkai complet",
-      "cond": "Terminer tous les films de Makoto Shinkai."
+      "name": "Intégrale Shinkai",
+      "cond": "Termine tous les films de Makoto Shinkai."
     },
     "gintama": {
-      "name": "Cassette de Gintama",
-      "cond": "Terminer Gintama."
+      "name": "Homme à tout faire",
+      "cond": "Termine Gintama."
     },
     "mirai-nikki": {
       "name": "Journal du futur",
-      "cond": "Terminer Mirai Nikki."
+      "cond": "Termine Mirai Nikki."
     },
     "jojo": {
-      "name": "JoJo jusqu'au bout",
-      "cond": "Terminer toutes les parties de JoJo's Bizarre Adventure."
+      "name": "Héritage Joestar",
+      "cond": "Termine toutes les parties de JoJo's Bizarre Adventure."
     },
     "spy-family": {
-      "name": "Le monde de Spy",
-      "cond": "Terminer Spy x Family."
+      "name": "Opération Strix",
+      "cond": "Termine Spy x Family."
     },
     "dr-stone": {
-      "name": "Dix milliards de pourcent",
-      "cond": "Terminer Dr. Stone."
+      "name": "Royaume de la science",
+      "cond": "Termine Dr. Stone."
     },
     "tokyo-ghoul": {
-      "name": "Mille et un masques",
-      "cond": "Terminer Tokyo Ghoul."
+      "name": "Demi-goule",
+      "cond": "Termine Tokyo Ghoul."
     },
     "parasyte": {
       "name": "La main droite",
-      "cond": "Terminer Parasyte."
+      "cond": "Termine Parasyte."
     },
     "neverland": {
-      "name": "Par-dessus le mur",
-      "cond": "Terminer The Promised Neverland."
+      "name": "La grande évasion",
+      "cond": "Termine The Promised Neverland."
+    }
+  },
+  "listMenu": {
+    "search": "Chercher dans ta liste…",
+    "clearSearch": "Effacer la recherche",
+    "scope": {
+      "genres": {
+        "list": "Genres dans la liste",
+        "anilist": "Tous les genres"
+      },
+      "tags": {
+        "list": "Tags dans la liste",
+        "anilist": "Tous les tags"
+      },
+      "studio": {
+        "list": "Studios dans la liste",
+        "anilist": "Tous les studios"
+      }
+    },
+    "searchIn": "Chercher dans « {{what}} »…",
+    "descending": "Décroissant",
+    "ascending": "Croissant",
+    "titles_one": "{{count}} titre",
+    "titles_other": "{{count}} titres",
+    "outOf": "sur {{total}}",
+    "status": "Statut",
+    "lists": "Listes",
+    "allStatuses": "Tous",
+    "allEntries": "Toutes",
+    "noCustomLists": "Aucune liste perso",
+    "view": "Affichage",
+    "views": {
+      "cards": "Cartes",
+      "grid": "Grille",
+      "compact": "Compacte"
+    },
+    "sortFilter": "Trier & filtrer",
+    "reset": "Réinitialiser",
+    "close": "Fermer",
+    "sortBy": "Trier par",
+    "sort": {
+      "status": "Par liste",
+      "updated": "Mis à jour",
+      "favourites": "Favoris",
+      "title": "Titre",
+      "score": "Ma note",
+      "rating": "Note moyenne",
+      "episodes": "Épisodes",
+      "year": "Année"
+    },
+    "airStatus": "Diffusion",
+    "format": "Format",
+    "season": "Saison",
+    "seasons": {
+      "WINTER": "Hiver",
+      "SPRING": "Printemps",
+      "SUMMER": "Été",
+      "FALL": "Automne"
+    },
+    "year": "Année",
+    "all": "Tout",
+    "myScore": "Ma note",
+    "episodes": "Épisodes",
+    "genres": "Genres",
+    "studio": "Studio",
+    "tags": "Tags",
+    "source": "Source",
+    "country": "Pays d'origine",
+    "content": "Contenu adulte",
+    "nonAdult": "Sans contenu adulte",
+    "adultOnly": "Adulte seulement",
+    "show": "Voir",
+    "results_one": "résultat",
+    "results_other": "résultats",
+    "random": "Au hasard",
+    "randomPick": "Tiré au hasard : {{title}}",
+    "randomNone": "Rien à tirer : desserre les filtres.",
+    "nothing": "Aucun résultat",
+    "nothingHint": "Essaie un autre statut, une autre liste ou un autre filtre.",
+    "clearAll": "Tout effacer",
+    "manager": {
+      "manage": "Gérer les listes",
+      "title": "Mes listes",
+      "tabStatus": "Statuts",
+      "tabCustom": "Listes perso",
+      "newList": "Nom de la nouvelle liste…",
+      "add": "Ajouter la liste",
+      "empty": "Aucune liste perso. Crée la première ci-dessous !",
+      "locked": "Statut AniList, non supprimable",
+      "yes": "Supprimer",
+      "no": "Annuler",
+      "color": "Choisir la couleur",
+      "drag": "Glisser pour réordonner",
+      "deviceNote": "Enregistré sur cet appareil. Les listes AniList restent sur AniList.",
+      "exists": "Une liste porte déjà ce nom.",
+      "newStatus": "Nom du nouveau statut…",
+      "delTitle": "Supprimer « {{name}} » ?",
+      "delList": "Cette liste sera supprimée définitivement.",
+      "delStatus": "Ce statut sera supprimé définitivement."
+    },
+    "showMore": "Voir plus (+{{count}})",
+    "showLess": "Voir moins",
+    "reveal": {
+      "watch": "Regarder",
+      "reroll": "Relancer"
     }
   }
 }

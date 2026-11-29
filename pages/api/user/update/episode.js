@@ -8,6 +8,8 @@ import {
   getEpisode,
   updateUserEpisode,
 } from "@/prisma/user";
+import { isSessionRevoked } from "@/lib/auth/sessionVersion";
+import { ownLegacyKey } from "@/lib/auth/legacyProfile";
 
 export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
@@ -19,7 +21,10 @@ export default async function handler(req, res) {
     // signed-in visitor could overwrite or read another account's watch
     // history. Legacy route (Prisma/Postgres), superseded by
     // /api/v2/account/sync — pinned rather than rewritten.
-    const name = session.user?.name;
+    /* V2-A-3 (28/11/2026) : la clé du compte, pas son pseudo libre
+       (lib/auth/legacyProfile.ts). */
+    // 29/11/2026 : mot de passe changé depuis cette connexion → refus.
+    const name = (await isSessionRevoked(session.user)) ? null : await ownLegacyKey(session.user);
     if (!name) {
       return res.status(401).json({ message: "Unauthorized" });
     }

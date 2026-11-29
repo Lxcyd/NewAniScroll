@@ -1,3 +1,4 @@
+import { waitUntil } from "@/lib/http/waitUntil";
 import type { NextApiRequest, NextApiResponse } from "next";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import { getToken } from "next-auth/jwt";
@@ -17,9 +18,13 @@ import {
   type UserRecord,
 } from "@/lib/auth/users";
 import { pickAvatar } from "@/lib/auth/avatar";
+import { normalizeDressing } from "@/lib/profile/dressing";
+import { isVideoUpload } from "@/lib/upload/media";
 import { verifyPassword } from "@/lib/auth/password";
 import { checkThrottle, resetThrottle } from "@/lib/auth/throttle";
 import { consumeToken, pruneTokens } from "@/lib/auth/tokens";
+import { readSvProof, staleSession } from "@/lib/auth/sessionVersion";
+import { hasVerifyCookie } from "@/lib/auth/verifyCookie";
 import { getUsersClient } from "@/lib/db/turso-users";
 
 /**
@@ -73,6 +78,9 @@ async function viewerOf(accessToken: string): Promise<any> {
     if (attempt) await new Promise((r) => setTimeout(r, 700));
     try {
       const res = await fetch("https://graphql.anilist.co", {
+        // Borne (20/11) : un AniList qui ne repond plus ne doit pas figer la
+        // connexion ; le timeout tombe dans le catch et compte comme un essai.
+        signal: AbortSignal.timeout(6000),
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -113,9 +121,50 @@ function accountClaims(user: UserRecord) {
     emailVerified: user.emailVerifiedAt != null,
     role: user.role,
     anilistId: user.anilistId,
+    /* Sans lui, une connexion par mot de passe recalculait le nom affiché sur
+       le PSEUDO (plus bas, « Display name ») : la synchro demandait alors à
+       AniList la liste de ce pseudo — un autre compte, ou personne (03/11/2026,
+       « Lucyd » au lieu de « Lxcyd »). */
+    anilistName: user.anilistName ?? null,
     // The resolved picture: the account's own, AniList's when it has none.
     avatarUrl: pickAvatar(user),
+    /* Pour le badge « Un an déjà » : _app.tsx la lisait sur la session, qui ne
+       l'a jamais portée — le badge restait non mesurable (24/11/2026). */
+    createdAt: user.createdAt ?? null,
+    ...profileLook(user),
   };
+}
+
+/* L'avatar et le cadre choisis au studio du profil, pour la barre de
+   navigation (08/11/2026, Luc). `null` et pas `undefined` : un jeton qui les
+   porte, même vides, n'a plus besoin d'être relu (cf. le rattrapage plus bas). */
+function profileLook(user: UserRecord) {
+  const d = normalizeDressing(user.profileBanner ?? null);
+  const avatar = d?.avatar && !isVideoUpload(d.avatar) ? d.avatar : null;
+  return { profileAvatar: avatar, frame: d?.frame ?? null };
+}
+
+/**
+ * L'utilisateur de session d'un compte AniScroll, quelle que soit la porte
+ * d'entree (mot de passe ou lien de confirmation) : ses claims, et la moitie
+ * AniList du compte quand il est lie. Les deux fournisseurs recopiaient ce bloc.
+ */
+async function accountSessionUser(user: UserRecord) {
+  const anilist = user.anilistId
+    ? await getAnilistSession(user.id)
+    : { token: null, lists: [] };
+
+  return {
+    ...accountClaims(user),
+    /* Version de session : posée à la CONNEXION seulement, jamais dans
+       accountClaims, que `update` rejoue (29/11/2026). */
+    sv: user.sessionVersion,
+    id: user.anilistId ? String(user.anilistId) : user.id,
+    name: user.anilistName || user.username,
+    image: pickAvatar(user),
+    token: anilist.token ?? undefined,
+    list: anilist.lists,
+  } as any;
 }
 
 export const authOptions: NextAuthOptions = {
@@ -145,47 +194,34 @@ export const authOptions: NextAuthOptions = {
         if (!(await verifyPassword(password, user.passwordHash))) return null;
 
         await resetThrottle(key);
-        void touchLastSeen(user.id);
+        waitUntil(touchLastSeen(user.id));
 
         /* The AniList half of the account, restored from the row. Without it a
            password sign-in on a linked account produced a session with no
            AniList access token, and the sync panel — which reads exactly that
            — announced "Not connected" under an account the settings showed as
            linked. */
-        const anilist = user.anilistId
-          ? await getAnilistSession(user.id)
-          : { token: null, lists: [] };
-
-        return {
-          ...accountClaims(user),
-          id: user.anilistId ? String(user.anilistId) : user.id,
-          name: user.anilistName || user.username,
-          image: pickAvatar(user),
-          token: anilist.token ?? undefined,
-          list: anilist.lists,
-        } as any;
+        return accountSessionUser(user);
       },
     }),
     /**
-     * The link mailed to confirm an address, used as a way in.
+     * The link mailed to confirm an address. It confirms from anywhere, but it
+     * only signs in the browser that asked for the mail (the signed cookie of
+     * lib/auth/verifyCookie): otherwise anyone could create an account with a
+     * stranger's address and have that stranger's click log them into it.
+     * Elsewhere the password is asked.
      *
-     * The link is very often opened somewhere else than where the account was
-     * created — the mailbox is on the phone, the signup was on a PC — and that
-     * device then has a confirmed account it is not signed into. Clicking the
-     * link signs it in.
-     *
-     * What makes that acceptable rather than a back door: the token is burned
-     * here, on a POST made by the browser, and NOT by the GET that opened the
-     * link. Mail scanners, link previews and antivirus prefetchers follow the
-     * GET; none of them submit this form, so none of them can consume the
-     * token or open a session. It stays single-use, 24 h, and the page strips
-     * it from the URL before submitting it.
+     * The token is burned here, on a POST made by the browser, and NOT by the
+     * GET that opened the link. Mail scanners, link previews and antivirus
+     * prefetchers follow the GET; none of them submit this form, so none of
+     * them can consume the token. It stays single-use, 24 h, and the page
+     * strips it from the URL before submitting it.
      */
     CredentialsProvider({
       id: "verify",
       name: "E-mail confirmation",
       credentials: { token: { label: "Token", type: "text" } },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const token = String(credentials?.token || "");
         if (!token || !getUsersClient()) return null;
 
@@ -193,24 +229,15 @@ export const authOptions: NextAuthOptions = {
         if (!userId) return null;
 
         await markEmailVerified(userId);
-        void pruneTokens();
+        waitUntil(pruneTokens());
 
         const user = await findById(userId);
         if (!user || user.status === "disabled") return null;
-        void touchLastSeen(user.id);
+        // Adresse confirmée, pas de session : la page le lit dans `res.error`.
+        if (!hasVerifyCookie(req?.headers?.cookie, user.id)) throw new Error("confirmed");
+        waitUntil(touchLastSeen(user.id));
 
-        const anilist = user.anilistId
-          ? await getAnilistSession(user.id)
-          : { token: null, lists: [] };
-
-        return {
-          ...accountClaims(user),
-          id: user.anilistId ? String(user.anilistId) : user.id,
-          name: user.anilistName || user.username,
-          image: pickAvatar(user),
-          token: anilist.token ?? undefined,
-          list: anilist.lists,
-        } as any;
+        return accountSessionUser(user);
       },
     }),
     {
@@ -236,6 +263,7 @@ export const authOptions: NextAuthOptions = {
           if (!userLists?.includes("Watched using Moopa")) {
             try {
               await fetch("https://graphql.anilist.co/", {
+                signal: AbortSignal.timeout(5000),
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
@@ -309,7 +337,7 @@ export const authOptions: NextAuthOptions = {
        anything had gone wrong. */
   pages: { signIn: "/en/auth/anilist", error: "/en/auth/anilist" },
   callbacks: {
-    async jwt({ token, user, account, trigger }) {
+    async jwt({ token, user, account, trigger, session }) {
       // 1. AniList sign-in — resolve the account row, creating or linking it.
       if (account?.provider === "AniListProvider" && user) {
         const anilistId = Number((user as any).id ?? (user as any).sub);
@@ -326,6 +354,8 @@ export const authOptions: NextAuthOptions = {
             // blank token on every sign-in.
             const currentUid = (token as any)?.uid as string | undefined;
             let record = currentUid ? await findById(currentUid) : null;
+            /* Session périmée : pas question d'y rattacher un AniList (29/11/2026). */
+            if (record && staleSession(token as any, record)) record = null;
 
             if (record) {
               /* Linking from an account already signed in. The AniList id very
@@ -358,7 +388,7 @@ export const authOptions: NextAuthOptions = {
 
             if (record) {
               if (record.status === "disabled") throw new Error("account-disabled");
-              void touchLastSeen(record.id);
+              waitUntil(touchLastSeen(record.id));
               /* Keep the credential on the account, not only in this cookie:
                  the next password sign-in has to find it there. */
               await setAnilistSession(record.id, {
@@ -366,6 +396,7 @@ export const authOptions: NextAuthOptions = {
                 lists: (user as any).list,
               });
               Object.assign(token, accountClaims(record));
+              (token as any).sv = record.sessionVersion;
             }
           } catch (err) {
             // A refused link must not silently produce a half-identity: fail
@@ -397,7 +428,14 @@ export const authOptions: NextAuthOptions = {
       //    periodic refetching for Vercel cost, so the JWT is the cache.
       if (trigger === "update" && (token as any)?.uid) {
         const record = await findById(String((token as any).uid));
+        /* La session qui vient de changer le mot de passe prouve qu'elle a
+           droit à la nouvelle version ; une session périmée n'est PAS
+           rafraîchie (29/11/2026). */
         if (record) {
+          const proven = readSvProof((session as any)?.svProof, record.id);
+          if (proven === record.sessionVersion) (token as any).sv = proven;
+        }
+        if (record && !staleSession(token as any, record)) {
           Object.assign(token, accountClaims(record));
           (token as any).anilistName = record.anilistName;
           // Unlinked since the token was minted: drop the AniList half, or the
@@ -423,6 +461,25 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
+      /* Sessions ouvertes avant le correctif d'accountClaims : liées à AniList
+         mais sans son nom. Une seule lecture, puis le jeton réémis le porte. */
+      if ((token as any).uid && (token as any).anilistId && (token as any).anilistName === undefined) {
+        const record = await findById(String((token as any).uid)).catch(() => null);
+        if (record) (token as any).anilistName = record.anilistName ?? null; // null : on ne relit plus
+      }
+      /* Sessions ouvertes avant l'avatar du studio dans la barre : une lecture,
+         puis le jeton réémis le porte. */
+      if ((token as any).uid && (token as any).frame === undefined) {
+        const record = await findById(String((token as any).uid)).catch(() => null);
+        if (record) Object.assign(token, profileLook(record));
+      }
+      /* Sessions ouvertes avant la date de création dans le jeton : une
+         lecture, puis le jeton réémis la porte. */
+      if ((token as any).uid && (token as any).createdAt === undefined) {
+        const record = await findById(String((token as any).uid)).catch(() => null);
+        if (record) (token as any).createdAt = record.createdAt ?? null;
+      }
+
       // Display name: the AniList name when linked, else the AniScroll pseudo.
       (token as any).name =
         (token as any).anilistName || (token as any).username || token.name || null;
@@ -443,12 +500,17 @@ export const authOptions: NextAuthOptions = {
         // AniList — same names and meanings as before this file grew accounts
         anilistId: t.anilistId ?? null,
         avatarUrl: t.avatarUrl ?? null,
+        profileAvatar: t.profileAvatar ?? null,
+        frame: t.frame ?? null,
+        createdAt: t.createdAt ?? null,
         id: t.id,
         sub: t.sub,
         token: t.token,
         list: t.list,
         image: t.image,
         name: t.name ?? null,
+        sv: t.sv ?? 0,
+        ...(t.revoked && { revoked: true }),
       } as any;
       return session;
     },
@@ -474,6 +536,10 @@ export const authOptions: NextAuthOptions = {
  */
 function optionsForRequest(req: NextApiRequest): NextAuthOptions {
   const base = authOptions.callbacks!.jwt!;
+  /* GET /api/auth/session : c'est lui qui rend le jeton AniList au navigateur.
+     Au plus une lecture `users` par heure et par session (29/11/2026) ; périmée,
+     le cookie est réécrit vide et le client se déconnecte. */
+  const sessionRead = req.method === "GET" && (req.query?.nextauth as string[] | undefined)?.[0] === "session";
   return {
     ...authOptions,
     callbacks: {
@@ -483,14 +549,25 @@ function optionsForRequest(req: NextApiRequest): NextAuthOptions {
           try {
             const previous = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
             const uid = (previous as any)?.uid;
-            if (uid) (params.token as any).uid = uid;
+            if (uid) {
+              (params.token as any).uid = uid;
+              (params.token as any).sv = (previous as any).sv;
+            }
           } catch (err) {
             // Unreadable cookie → treat it as no session, the sign-in still
             // works, it just cannot link.
             console.error("[nextauth] previous session", err);
           }
         }
-        return base(params);
+        const token = (await base(params)) as any;
+        if (sessionRead && token.uid && Date.now() - (token.svAt ?? 0) > 3_600_000) {
+          const record = await findById(String(token.uid)).catch(() => null);
+          if (record) {
+            if (staleSession(token, record)) return { revoked: true } as any;
+            token.svAt = Date.now();
+          }
+        }
+        return token;
       },
     },
   };

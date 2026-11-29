@@ -1,12 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { issueToken } from "@/lib/auth/tokens";
+import { setVerifyCookie } from "@/lib/auth/verifyCookie";
 import { requireUser } from "@/lib/auth/session";
 import { originFromRequest, sendVerifyEmail } from "@/lib/auth/mail";
 import { checkThrottle } from "@/lib/auth/throttle";
 
 /**
  * GET  ?token=…  → hand the token to the settings page, which confirms the
- *                  address and signs this device in. This is clicked from a
+ *                  address (signing in only the browser that asked). This is clicked from a
  *                  mail client, so it must answer with a redirect, never JSON.
  * POST           → resend the verification mail to the signed-in user.
  */
@@ -14,8 +15,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === "GET") {
     /* This route no longer confirms anything: it hands the token to the page,
        which submits it to the "verify" provider — that one burns it, marks the
-       address confirmed and signs this device in, so confirming from a phone
-       leaves that phone logged into the account it just confirmed.
+       address confirmed and, only on the browser that asked for the mail
+       (lib/auth/verifyCookie), signs it in.
        Consuming here instead would mean any mail scanner, link preview or
        antivirus that follows the URL burns the link before the human clicks.
 
@@ -43,6 +44,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const token = await issueToken(user.id, "verify");
+    // Le renvoi part d'une session : ce navigateur vaut celui de l'inscription.
+    if (token) setVerifyCookie(res, user.id);
     if (token) await sendVerifyEmail(user.email, token, originFromRequest(req));
     return res.status(200).json({ ok: true });
   }

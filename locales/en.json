@@ -137,6 +137,7 @@
       "tooShort": "Password too short (8 characters minimum)",
       "tooLong": "Password too long",
       "wrongPassword": "Wrong password",
+      "wrongPasswordOrCode": "Wrong password or code (or the code expired)",
       "invalidToken": "This link has expired or has already been used",
       "anilistOnlyAccount": "Set a password first — unlinking would lock you out",
       "anilist-already-linked": "This AniList account is already linked elsewhere",
@@ -150,14 +151,15 @@
       "callbackBody": "Two possible causes, and nothing changed on your account: AniList didn't answer in time — try again in a moment — or this AniList identity belongs to another AniScroll account, one with a password of its own. In that second case, sign into that account, or sign out and go through AniList directly."
     },
     "verifyOk": "Address confirmed",
-    "verifySignedOut": "You can now sign in, here or on the device where you created the account.",
+    "verifySignedOut": "To use your account here, sign in with your password.",
     "verifyInvalid": "This confirmation link has expired or has already been used",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "cloudReplace": {
-      "title": "Warning",
-      "body": "Your account data will replace the data in this browser.",
-      "confirm": "Replace"
+      "title": "Which data should we keep?",
+      "body": "You're signed in. Your account and this browser each have a different list, progress or settings. Pick the version to keep: the other one will be replaced.",
+      "confirm": "Keep the account's",
+      "keepDevice": "Keep this browser's"
     },
     "code": {
       "send": "Get a code",
@@ -195,6 +197,12 @@
       "openOnDesc": "Choose whether selecting an anime opens its info page or jumps straight into watching.",
       "infoPage": "Info page",
       "watchPage": "Watch page",
+      "adultBlockedTitle": "Adults-only content",
+      "adultBlockedBody": "This page is blocked. You can show it by turning on “Show adult content” in the settings.",
+      "adultBlockedSettings": "Open settings",
+      "adultBlockedHome": "Home",
+      "showAdult": "Show adult content",
+      "showAdultDesc": "Include hentai and adult anime in search results. Off by default.",
       "hideSpoilers": "Hide spoilers",
       "hideSpoilersDesc": "Blur episode thumbnails and hide episode titles and descriptions throughout the app to avoid spoilers.",
       "hoverPreview": "Hover preview",
@@ -223,6 +231,8 @@
       "serverPerfResetDesc": "Scores learned on this device. Reset to fall back to the default order.",
       "serverPerfNone": "Nothing measured yet",
       "serverPerfResetBtn": "Reset",
+      "ambientBlur": "Ambient light blur",
+      "ambientBlurDesc": "Softens the light that extends the picture around the player. Same scale as the “Ambient light for YouTube” extension: 20 by default, 5 at minimum.",
       "seekStep": "Seek step",
       "seekStepDesc": "How many seconds the forward / backward shortcuts jump. The number is shown on those keys in the shortcut keyboard."
     },
@@ -243,6 +253,13 @@
       "resume": "Resume reminders",
       "resumeDesc": "An occasional nudge to pick back up something you stalled on.",
       "note": "Saved on this device. Notifications appear in the bell while the app is open."
+    },
+    "badges": {
+      "title": "Badges",
+      "desc": "What happens when a badge drops.",
+      "fx": "Animation",
+      "fxDesc": "The spark burst, the shockwave and the confetti. Off, the badge announces itself without the party.",
+      "note": "This setting is per-device, and independent of your system's animation setting."
     },
     "theme": {
       "title": "Theme",
@@ -529,8 +546,11 @@
     "customizeSubtitles": "Customize subtitles…",
     "subsHardBurned": "Subtitles are burned into the video on this server — they can't be turned off. Use Megaplay for toggleable subtitles.",
     "subsNoneDub": "This (dubbed) version has no subtitles.",
+    "audioLanguage": "Audio language",
     "track": "Track {{n}}",
     "ambientLights": "Ambient lights",
+    "ambientEnable": "Enable",
+    "ambientBlur": "Blur",
     "automation": "Automation",
     "autoSkipIntro": "Auto-skip intro",
     "autoSkipOutro": "Auto-skip outro",
@@ -657,6 +677,8 @@
     "screenshotSaved": "Screenshot saved",
     "screenshotFailed": "Couldn't capture (protected source)",
     "timestampCopied": "Link copied (at {{time}})",
+    "timestampOtherServer": "This link targets the {{server}} player, unavailable here: the timestamp is not applied",
+    "timestampUnreachable": "Could not open at this timestamp on this player",
     "timestampFailed": "Couldn't copy the link"
   },
   "queue": {
@@ -743,6 +765,7 @@
   },
   "listEditor": {
     "anilistExpired": "Your AniList link has expired, so the change never reached them. It is kept here — relink your AniList account in the settings to send it over.",
+    "queued": "AniList isn't responding: it's saved here and will be sent to AniList as soon as it's back.",
     "status": "Status",
     "progress": "Progress:",
     "watching": "Watching",
@@ -770,7 +793,8 @@
     "removed": "Removed from list",
     "save": "Save",
     "saved": "Media list entry saved",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "customStatuses": "Custom statuses"
   },
   "list": {
     "addToList": "Add to List",
@@ -817,7 +841,12 @@
     "myProfile": "My profile",
     "localOnly": "Local profile — this list lives on this device only.",
     "bannerFrom": "Banner — {{title}}",
+    "episodeFrom": "Episode {{n}} — {{title}}",
     "changeBanner": "Change banner",
+    "bgPause": "Pause the background",
+    "bgPlay": "Play the background",
+    "bgMute": "Mute the background",
+    "bgUnmute": "Unmute the background",
     "pickBanner": "Choose your banner",
     "pickBannerHint": "Pick an artwork, then confirm. Left alone, your profile follows your favourite anime on its own.",
     "pickBannerEmpty": "Add an anime to your list and its artwork will show up here.",
@@ -835,7 +864,8 @@
       "overview": "Overview",
       "list": "My list",
       "stats": "Statistics",
-      "badges": "Badges"
+      "badges": "Badges",
+      "friends": "Friends"
     },
     "ago": {
       "minutes": "{{count}} min ago",
@@ -845,9 +875,12 @@
     },
     "widgets": {
       "add": "Add a block",
+      "addWidget": "Add a widget",
       "rearrange": "Rearrange",
       "done": "Done",
       "reset": "Reset",
+      "resetTitle": "Reset your widgets?",
+      "resetBody": "Your grid goes back to its default layout. Added widgets, their position, size and settings will be lost.",
       "remove": "Remove",
       "resize": "Resize",
       "rename": "Rename this block",
@@ -860,6 +893,35 @@
         "ambient": "Ambient light",
         "streak": "Day streak",
         "streakDesc": "The flame in the corner, and how many days running you have watched.",
+        "coverArt": "Anime cover",
+        "coverArtDesc": "Show the anime's poster instead of the episode image.",
+        "airingFirst": "Airing anime first",
+        "airingFirstDesc": "Shows with an announced episode come first, with the time until it airs.",
+        "rewatching": "Include rewatches",
+        "rewatchingDesc": "Shows you are watching again, marked “REWATCHING”.",
+        "perRow": "Titles per row",
+        "perRowDesc": "",
+        "perRowChoice": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "auto": "Auto"
+        },
+        "cardSize": "Card size",
+        "cardSizeDesc": "",
+        "cardSizeChoice": {
+          "small": "Small",
+          "normal": "Normal",
+          "large": "Large"
+        },
+        "calBubbles": "Show all of a day's anime",
+        "calBubblesDesc": "When you hover a day, the other anime you watched that day appear around it.",
+        "heatStreak": "Show streaks",
+        "heatStreakDesc": "A flame with your current run of days in a row, at the top of the card.",
+        "showFrom": "Show the source anime",
+        "showFromDesc": "The anime's title under the character's name.",
         "ambientDesc": "A dimmed glow in the thumbnail's own colours, behind it.",
         "source": "List shown",
         "sourceDesc": "The best-rated titles from this list.",
@@ -874,8 +936,55 @@
         "completedOnlyDesc": "Counts only the anime you have finished, rewatches included.",
         "skipEmpty": "Hide empty years",
         "skipEmptyDesc": "Tightens the timeline onto the years you actually watched something. Skipped years are no longer visible: two neighbouring points can be ten years apart.",
-        "customLists": "Count custom lists",
-        "customListsDesc": "Replaces the statuses with your custom lists. An entry can sit in several lists, so the totals don't add up to your list size."
+        "lists": "Lists shown",
+        "listsDesc": "Statuses and custom lists. An entry can sit in several custom lists, so the totals don't add up to your list size.",
+        "listsAll": "All lists",
+        "listsNone": "No list",
+        "groupStatuses": "Statuses",
+        "groupCustom": "Custom lists",
+        "listsCount_one": "{{count}} list",
+        "listsCount_other": "{{count}} lists",
+        "goalUnit": "What you count",
+        "goalUnitDesc": "Episodes watched this year, or the number of different anime.",
+        "goalUnitChoice": {
+          "episodes": "Episodes",
+          "animes": "Anime"
+        },
+        "goalTarget": "Goal",
+        "goalTargetDesc": "The number to reach by December 31.",
+        "goalColor": "Color by progress",
+        "goalColorDesc": "The ring goes from red to green as you get close to the goal.",
+        "bingeOrder": "Anime order",
+        "bingeOrderDesc": "Most watched first, or the anime in the order you watched them.",
+        "bingeOrderChoice": {
+          "most": "Most watched",
+          "watched": "Watch order"
+        },
+        "pinScore": "Show score",
+        "pinScoreDesc": "Your score for the anime, at the bottom right of the card.",
+        "themesSort": "Sort",
+        "themesSortDesc": "In your order, or split into three categories: openings, endings, songs.",
+        "themesSortChoice": {
+          "mine": "My order",
+          "kind": "By category"
+        },
+        "affAuto": "Add new friends",
+        "affAutoDesc": "New friends show up in the widget on their own. Off, they stay hidden until you check them with the pencil.",
+        "bingoSize": "Grid size",
+        "bingoSizeDesc": "Nine, sixteen or twenty-five goals.",
+        "bingoSizeChoice": {
+          "3": "3 × 3",
+          "4": "4 × 4",
+          "5": "5 × 5"
+        },
+        "bingoSpan": "My bingo's length",
+        "bingoSpanDesc": "The season, the month, the year, or dates picked with the pencil. The season bingo keeps the season.",
+        "bingoSpanChoice": {
+          "season": "Season",
+          "month": "Month",
+          "year": "Year",
+          "custom": "Custom"
+        }
       },
       "hint": "Rearrange mode — drag a block from anywhere on it, resize it from the bottom-right corner."
     },
@@ -969,7 +1078,8 @@
       "studios": {
         "title": "Studios by score",
         "desc": "Your studio ranking, backed by your own average.",
-        "empty": "Studios come from AniList, and an average needs at least two titles to mean anything.",
+        "empty": "Studios come from AniList, and an average needs at least four titles to mean anything.",
+        "emptyCompleted": "No studio with at least four finished anime. This block's “Completed only” setting leaves out what you are still watching, planning or dropped.",
         "titles_one": "{{count}} title",
         "titles_other": "{{count}} titles"
       },
@@ -977,81 +1087,406 @@
         "title": "Currently watching",
         "desc": "The shows you're following, with progress.",
         "empty": "Nothing in progress in your list.",
-        "progress": "ep. {{progress}} / {{total}}"
+        "progress": "ep. {{progress}} / {{total}}",
+        "progressOpen": "ep. {{progress}}",
+        "progressAiring": "ep. {{progress}} / {{aired}}+",
+        "left_one": "{{count}} left",
+        "left_other": "{{count}} left",
+        "rewatch": "REWATCHING",
+        "groupAiring": "Airing",
+        "groupWatching": "Watching",
+        "nextEp": "Ep {{n}}",
+        "inD": "{{d}}d {{h}}h",
+        "inH": "{{h}}h {{m}}m",
+        "inM": "{{m}}m",
+        "now": "Out now",
+        "upToDate": "UP TO DATE"
       },
       "characters": {
         "title": "Favourite characters",
         "desc": "The characters you favourited on AniList.",
-        "empty": "No favourite characters on AniList."
+        "empty": "No favourite characters on AniList.",
+        "manage": "Edit characters",
+        "manageDesc": "Synced with AniList. Drag a portrait to reorder.",
+        "needAnilist": "Link your AniList account to edit your characters.",
+        "back": "Back",
+        "searchError": "AniList isn't responding, try again in a moment.",
+        "add": "Add",
+        "remove": "Remove from favourites",
+        "dragHint": "Drag to reorder",
+        "searchTitle": "Add a character",
+        "searchPlaceholder": "Search for a character…",
+        "searchHint": "Type at least two letters.",
+        "noResult": "No character found.",
+        "modeChar": "Character",
+        "modeAnime": "Anime",
+        "searchAnimePlaceholder": "Search for an anime…",
+        "animeChars_one": "{{count}} character",
+        "animeChars_other": "{{count}} characters",
+        "noAnime": "No anime found.",
+        "noAnimeChars": "No characters for this anime.",
+        "already": "Already in your favourites",
+        "syncError": "AniList didn't accept the change.",
+        "localOnly": "Outside aniscroll.com: changed on this page only, nothing is sent to AniList."
       },
       "calendar": {
         "title": "This month",
         "desc": "One day, one watch.",
-        "soon": "This needs a log of which days you watched — nothing records that yet."
+        "prev": "Previous month",
+        "next": "Next month",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "episodes_one": "{{count}} episode",
+        "episodes_other": "{{count}} episodes",
+        "none": "Nothing watched this month",
+        "today": "Today",
+        "eps": "x{{count}}"
       },
       "heatmap": {
-        "title": "Year heatmap",
+        "title": "Heatmap",
         "desc": "Twelve months of watching in one grid.",
-        "soon": "Same as the calendar: the per-day history is missing."
+        "less": "Less",
+        "more": "More",
+        "episodes_one": "{{count}} episode",
+        "episodes_other": "{{count}} episodes",
+        "nothing": "nothing watched",
+        "streak_one": "{{count}} day in a row",
+        "streak_other": "{{count}} days in a row",
+        "record": "record {{count}}"
       },
       "binge": {
-        "title": "Longest binge",
-        "desc": "Your record run of episodes.",
-        "soon": "This needs watch sessions to be measured; only the position inside an episode is kept today."
+        "title": "Record day",
+        "desc": "The day you watched the most episodes.",
+        "empty": "No dated episode yet.",
+        "episodes_one": "episode in one day",
+        "episodes_other": "episodes in one day",
+        "duration": "{{h}} h {{m}}",
+        "minutes": "{{m}} min",
+        "eps_one": "{{count}} episode",
+        "eps_other": "{{count}} episodes"
       },
       "goal": {
         "title": "Yearly goal",
         "desc": "Your progress through the year.",
-        "soon": "No goal can be set yet, so there is nothing to track."
+        "episodes_one": "episode goal",
+        "episodes_other": "episodes goal",
+        "animes_one": "anime goal",
+        "animes_other": "anime goal",
+        "reached": "Goal reached 🎉",
+        "paceMark_one": "Pace: {{count}} by today to finish right on December 31",
+        "paceMark_other": "Pace: {{count}} by today to finish right on December 31"
       },
       "pinned": {
         "title": "Three pinned",
         "desc": "Three titles you put forward, in your own words.",
-        "soon": "There is nowhere yet to write and keep those three lines."
+        "empty": "Nothing pinned yet.",
+        "emptyOwner": "Switch to Customize and click the pencil to pin three titles with your own line.",
+        "manage": "Choose pinned titles",
+        "add": "Pin a title",
+        "remove": "Remove",
+        "search": "Search your list…",
+        "cancel": "Cancel",
+        "notePlaceholder": "Your line about this title…"
       },
       "themes": {
-        "title": "Top OP / ED",
+        "title": "Top OP / ED / Songs",
         "desc": "Your favourite openings and endings, playable here.",
-        "soon": "Nothing records a favourite theme yet."
-      },
-      "badges": {
-        "title": "Badges & achievements",
-        "desc": "What you've unlocked.",
-        "soon": "No badge exists yet."
+        "empty": "No favourite theme yet.",
+        "emptyOwner": "Switch to Customize and click the pencil to choose your favourite openings and endings.",
+        "manage": "Choose themes",
+        "add": "Add a theme",
+        "none": "No known music for this title.",
+        "play": "Play",
+        "pause": "Pause",
+        "back": "Back",
+        "volume": "Volume",
+        "group": {
+          "op": "Openings",
+          "ed": "Endings",
+          "ins": "Songs"
+        },
+        "retry": "Retry",
+        "unavailable": "Unavailable right now: the source isn't responding. Click to retry."
       },
       "affinity": {
         "title": "Taste affinity",
-        "desc": "Your friends, ranked by affinity.",
-        "soon": "There are no friends on AniScroll yet."
+        "desc": "Your AniScroll friends ranked by shared taste.",
+        "empty": "Add friends (Friends tab) to compare with them.",
+        "noMe": "Open your own profile once on this device to compare yourself with others.",
+        "youAnd": "You and {{name}}",
+        "shared_one": "{{count}} title in common",
+        "shared_other": "{{count}} titles in common",
+        "rated_one": "{{count}} rated by both",
+        "rated_other": "{{count}} rated by both",
+        "noTaste": "Your friends haven't opened their profile since this feature shipped: their taste will arrive on their next visit.",
+        "seeCommon": "See titles in common",
+        "commonWith": "In common with {{name}}",
+        "seeProfile": "Profile",
+        "you": "You",
+        "filterAll": "All",
+        "filterRated": "Rated by both",
+        "noneRated": "No title rated by both.",
+        "allHidden": "All your friends are hidden: show them again with the widget's pencil.",
+        "filterFav": "Favorites",
+        "noneFav": "No favorites on either side.",
+        "manage": "Order and friends shown",
+        "resetOrder": "Sort by affinity",
+        "search": "Search a title",
+        "cardSize": "Cover size",
+        "filterDone": "Completed",
+        "noneSearch": "No title matches.",
+        "noneDone": "No completed titles in common.",
+        "filterScored": "Rated"
       },
       "bingo": {
-        "title": "Season bingo",
-        "desc": "Nine watching challenges to tick off.",
-        "soon": "The challenges are still to be written, and nothing tracks them yet."
+        "title": "Bingo",
+        "desc": "Viewing challenges to tick off, picked by you.",
+        "season": {
+          "winter": "Winter",
+          "spring": "Spring",
+          "summer": "Summer",
+          "fall": "Fall"
+        },
+        "cell": {
+          "streak7": "{{count}} days in a row",
+          "day10": "{{count}} episodes in a day",
+          "movie": "A movie",
+          "airing": "Watch an airing anime",
+          "eps100": "{{count}} episodes",
+          "classic": "A 15+ year-old classic",
+          "genres5": "{{count}} different genres",
+          "animes10": "{{count}} different anime",
+          "finish": "A finished series",
+          "streak3": "{{count}} days in a row",
+          "eps50": "{{count}} episodes",
+          "finish3": "{{count}} finished series",
+          "weekend": "Watch on both Saturday AND Sunday",
+          "active30": "{{count}} active days",
+          "short": "An OVA, ONA or special",
+          "retro": "An anime from before 2000",
+          "rated10": "A 10/10",
+          "rewatch": "A rewatch",
+          "horror": "A horror anime",
+          "romance": "A romance",
+          "sports": "A sports anime",
+          "mecha": "A mecha",
+          "slice": "A slice of life",
+          "mystery": "A mystery",
+          "day20": "{{count}} episodes in one day",
+          "streak14": "{{count}} days in a row",
+          "eps250": "{{count}} episodes",
+          "animes20": "{{count}} different anime",
+          "genres10": "{{count}} different genres",
+          "movies3": "{{count}} movies",
+          "streak21": "{{count}} days in a row",
+          "day15": "{{count}} episodes in one day",
+          "oneShow10": "{{count}} episodes of one anime in a day",
+          "seasonInDay": "A whole season in one day",
+          "doubleFeature": "Two movies on the same day",
+          "special": "A special episode",
+          "newSeason": "Watch an episode of a currently airing anime",
+          "finish5": "{{count}} finished series",
+          "secondChance": "Pick an anime back up after a month",
+          "newStart": "Start a new anime",
+          "sharedShow": "An anime a friend has seen",
+          "random": "A random anime from Planning",
+          "randomPick": "Random: {{title}}",
+          "rate3": "Rate {{count}} finished anime",
+          "season3": "{{count}} anime from this season",
+          "firstEps3": "Start {{count}} new anime",
+          "seasonGenre": "A \"{{genre}}\" anime this season",
+          "seasonAnime": "Watch {{title}}",
+          "randGenre": "A \"{{genre}}\" anime",
+          "randTag": "An anime tagged \"{{tag}}\"",
+          "randYear": "An anime released in {{year}}",
+          "randStudio": "An anime by {{studio}}",
+          "finishGenre": "Finish a \"{{genre}}\" anime",
+          "finishTag": "Finish an anime tagged \"{{tag}}\"",
+          "finishSeasonGenre": "Finish a \"{{genre}}\" anime from this season",
+          "finishSeason": "Finish an anime from this season",
+          "randCombo": "A \"{{genre}}\" anime tagged \"{{tag}}\"",
+          "randExact": "Exactly {{count}} episodes in one day",
+          "finish2day": "Finish two anime on the same day",
+          "day3shows": "{{count}} different shows in one day",
+          "active15": "Watch on {{count}} different days",
+          "scifi": "A sci-fi anime",
+          "psycho": "A psychological anime",
+          "music": "A music anime",
+          "supernatural": "A supernatural anime",
+          "finishStarted": "Finish an anime started this season",
+          "animes5": "{{count}} different anime"
+        },
+        "epsDay_one": "{{count}} ep. that day",
+        "epsDay_other": "{{count}} eps that day",
+        "notYet": "Not yet",
+        "manage": "Edit the bingo",
+        "editHint": "Click a square to change it, drag it to move it",
+        "back": "Back",
+        "clear": "Clear square",
+        "editSeasonHint": "The official grid cannot be edited",
+        "backOfficial": "Back to official",
+        "official": "Official bingo",
+        "officialTitle": "The season's official grid, the same for everyone",
+        "copyCode": "Copy code",
+        "copied": "Copied",
+        "import": "Import",
+        "importPlaceholder": "Paste a bingo code (ASB1:…)",
+        "importGo": "OK",
+        "pickEmoji": "Change emoji",
+        "modeLabel": "Which bingo",
+        "modeSeason": "Season bingo",
+        "modeMine": "My bingo",
+        "points": "{{points}} pts",
+        "cards": "{{done}} / {{total}} cards",
+        "pointsTitle": "10 pts per cell, +20 per complete line, column or diagonal, +50 for a full grid",
+        "newGoal": "Write a goal",
+        "newEmoji": "Emoji (optional)",
+        "newTitle": "Name",
+        "newAdd": "Add",
+        "deleteGoal": "Delete this goal",
+        "groupMine": "My goals",
+        "useSeason": "Use the season bingo",
+        "useMine": "Back to my bingo",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "daysLeftTitle": "Days until the season ends",
+        "useThis": "Use this bingo",
+        "useThisTitle": "Keep it for your profile, then open your profile to use it",
+        "kept": "Kept ✓",
+        "pending": "{{name}}'s bingo is ready to use",
+        "pendingUse": "Use",
+        "pendingDrop": "Dismiss",
+        "ended": "Ended",
+        "from": "From",
+        "to": "to"
       }
     },
-    "studioTitle": "Customise",
+    "studioTitle": "Profile customization",
+    "customizeProfile": "Customize profile",
+    "studioCustomize": "Customize",
     "studioPreviewNote": "Live preview - nothing is saved until you Apply.",
-    "studioSearch": "Search an anime, an artwork, an opening…",
+    "studioSearch": "Search for an anime",
     "studioNoResult": "Nothing matches.",
     "studioKind_color": "Colour",
     "studioKind_banner": "Banner",
     "studioKind_anim": "Animated banner",
     "studioKind_image": "Image",
+    "studioKind_wall": "Anime wall",
+    "studioWallCount_one": "{{count}} anime on the wall",
+    "studioWallCount_other": "{{count}} anime on the wall",
+    "studioWallEmpty": "Nothing matches: widen the lists or the score range.",
+    "studioWallUse": "Use this background",
+    "studioWallWorn": "Current background",
+    "studioWallLists": "Lists",
+    "studioWallListsHint": "Several lists add up",
+    "studioWallAll": "Whole list",
+    "studioWallScores": "Score",
+    "studioWallUnrated": "Include unrated anime",
+    "studioWallAnim": "Scrolling",
+    "studioWallDir_up": "Up",
+    "studioWallDir_down": "Down",
+    "studioWallDir_alt": "Opposite ways",
+    "studioWallSpeed": "Speed",
+    "studioWallRowSize_1": "Small rows",
+    "studioWallRowSize_2": "Medium rows",
+    "studioWallRowSize_3": "Large rows",
+    "studioWallPickHelp": "Untick an anime to take it off the wall, tick it again to bring it back.",
+    "studioWallPickClose": "Collapse to get back to the settings",
+    "studioWallPick": "Choose the anime on the wall",
+    "studioWallPickHint": "Open to change the anime",
+    "studioWallRemoved_one": "{{count}} removed by hand",
+    "studioWallRemoved_other": "{{count}} removed by hand",
+    "studioWallAllOn": "All",
+    "studioWallAllOff": "None",
+    "studioWallContent": "What shows",
+    "studioWallMotion": "Motion",
+    "studioWallDirection": "Direction",
+    "studioWallStatuses": "Statuses",
+    "studioWallCustom": "Custom lists",
+    "studioWallListsN_one": "{{count}} list",
+    "studioWallListsN_other": "{{count}} lists",
     "studioKind_video": "Video",
-    "studioKind_oped": "Intro / Outro",
+    "studioKind_oped": "Themes",
+    "studioKind_fonds": "Custom",
     "studioKind_clip": "Anime clip",
     "studioKind_upload": "Your own file",
+    "studioKind_widgets": "Widgets",
+    "studioWidgetsCount_one": "{{count}} widget",
+    "studioWidgetsCount_other": "{{count}} widgets",
+    "studioWidgetsOffTabTitle": "Overview tab only",
+    "studioWidgetsOffTab": "Widgets can only be added to your profile's Overview. Go back to that tab to place one.",
     "studioKind_layout": "Layout",
-    "studioLayoutSection": "Profile layout",
+    "studioFrameNone": "No frame",
+    "studioFrameSearch": "Search a frame…",
+    "studioFrameTab": "Frame",
+    "studioAvatarSection": "Avatar",
+    "studioAvatarDefault": "AniList avatar",
+    "studioAvatarCustom": "Character",
+    "studioAvatarSearch": "Search an anime or a character…",
+    "studioAvatarFavourites": "Your favourite characters",
+    "studioAvatarFromAnimes": "Anime",
+    "studioAvatarResults": "Characters",
+    "studioAvatarImport": "Import an image",
+    "studioAvatarImportType": "Format not allowed. Accepted: PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
+    "studioAvatarImportFail": "Couldn't read or shrink this image.",
+    "studioAvatarImportRemove": "Remove from my imports",
+    "studioAvatarImports": "Your imports",
+    "studioAvatarImportDup": "This image is already in your imports.",
+    "studioAvatarImportFull": "Limit: {{max}}",
+    "studioAvatarImportRename": "Image name",
+    "studioAvatarImported": "Imported image",
+    "studioImportSize": "File too large: 5 MB max for an image or GIF, 15 MB for a video.",
+    "studioImportAuth": "Sign in to import this file.",
+    "studioImportQuota": "Limit reached: 20 imports per day. Try again tomorrow.",
+    "studioImportSpace": "Your space is full (30 MB). Remove an import to free some up.",
+    "studioBgImport": "Import",
+    "studioBgImportSearch": "Search your imports",
+    "studioBgImported": "Imported background",
+    "studioBgImportRename": "Background name",
+    "studioBgImportDup": "This file is already in your imports.",
+    "studioBgImportType": "Format not allowed. Accepted: PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
+    "studioBgImportFail": "Import failed. Try again in a moment.",
+    "studioBgImportHint": "Image or GIF up to 5 MB, MP4 or WebM video up to 15 MB — 30 MB in total per account.",
+    "studioBgVideo": "Video",
+    "studioAvatarCropAria": "Avatar framing",
+    "studioAvatarCropHint": "Drag the image inside the circle to frame it · scroll to zoom · double-click to recenter",
+    "studioAvatarZoom": "Zoom",
+    "studioAvatarRecenter": "Recenter",
+    "studioAvatarCount_one": "{{count}} character",
+    "studioAvatarCount_other": "{{count}} characters",
+    "studioAvatarNoChars": "No character with a picture for this anime",
+    "studioFrameSortLabel": "Sort frames",
+    "studioFrameSort_recent": "Newest",
+    "studioFrameSort_oldest": "Oldest",
+    "studioFrameSort_collection": "Collections A-Z",
+    "studioFrameSort_biggest": "Largest collections",
+    "studioFrameSort_name": "Frames A-Z",
+    "studioFrameSort_name_desc": "Frames Z-A",
+    "studioFrameSort_random": "Random",
+    "studioFrameAll": "All frames",
+    "studioFrameSmaller": "More frames per row",
+    "studioFrameBigger": "Bigger frames",
+    "studioFrameLoading": "Loading frames…",
     "studioLayout_band": "Banner",
-    "studioLayoutHint_band": "Avatar and name bottom-left, the four figures as cards below",
+    "studioLayoutHint_band": "Avatar on the left, name and badges beside it, figures as cards below",
     "studioLayout_center": "Centred",
-    "studioLayoutHint_center": "Avatar, name and badges on the centre line — the name becomes the page title",
+    "studioLayoutHint_center": "Avatar, name and badges centred, one under the other",
     "studioLayout_medallion": "Medallion",
-    "studioLayoutHint_medallion": "Large round portrait overlapping the plate, figures on one line",
+    "studioLayoutHint_medallion": "Everything on one plate, figures in a square on the right",
     "studioLayout_column": "Column",
-    "studioLayoutHint_column": "Identity in a sticky left column, widgets to its right and then below",
+    "studioLayoutHint_column": "Identity in a left column that stays in view",
+    "studioKind_badges": "Badges",
+    "studioBadgesSection": "Featured badges",
+    "studioBadgesHint": "Drag up to {{max}} badges onto the slots (or click them): they show next to your name, in that order.",
+    "studioBadgesDrop": "Drop a badge here",
+    "studioBadgesRemove": "Remove {{name}}",
+    "studioBadgesSearch": "Search a badge…",
+    "studioBadgesNone": "No badges earned yet",
+    "studioBadgeScale": "Size on the profile",
+    "studioAvatarScale": "Avatar size",
+    "studioNameScale": "Name size",
+    "studioLayout_showcase": "Showcase",
+    "studioLayoutHint_showcase": "Full-screen background, identity at the bottom, badges and figures on the right",
     "studioKind_music": "Music",
     "studioSoon_anim": "No animated banners yet",
     "studioSoon_video": "No videos offered yet",
@@ -1061,12 +1496,38 @@
     "studioColorSection": "Base colours",
     "studioColorCustomSection": "Custom colour",
     "studioColorTheme": "My theme colour",
+    "studioPatternSection": "Patterns",
+    "studioPatternNone": "No pattern",
+    "studioPatternZoom": "Zoom",
+    "studioPatternAnim": "Animation",
+    "studioPatternSpeed": "Animation speed",
+    "studioPatterns": {
+      "candy": "Candy stripes",
+      "diag-wide": "Wide diagonals",
+      "kikko-hanabishi": "Kikkō hanabishi",
+      "tokusa": "Tokusa",
+      "zigzag": "Zigzag",
+      "halftone": "Fading halftone",
+      "tatami": "Tatami",
+      "weave": "Weave",
+      "seigaiha": "Seigaiha",
+      "scales": "Scales",
+      "honeycomb": "Honeycomb",
+      "cubes": "Cubes",
+      "mosaic": "Mosaic",
+      "asanoha": "Asanoha"
+    },
     "studioColorCustom": "Custom",
     "studioArtOf": "Artwork · {{title}}",
     "studioCovers": "Posters from my list",
-    "studioTrailers": "Trailers from my list",
+    "studioTrailers": "Videos",
     "studioNoTrailer": "No trailer in this list",
-    "studioSeeArt": "See its artwork",
+    "studioNoArt": "No artwork available",
+    "studioArtSeeAll": "See {{count}} more",
+    "studioDensite_1": "One image per row",
+    "studioDensite_2": "Two to three per row",
+    "studioDensite_3": "Many per row",
+    "studioArtCollapse": "Collapse",
     "studioArtCount_one": "{{count}} artwork",
     "studioArtCount_other": "{{count}} artworks",
     "studioNoArtHere": "No artwork for this title",
@@ -1075,8 +1536,12 @@
     "studioAllAnimes": "All anime",
     "studioVideoCount_one": "{{count}} video",
     "studioVideoCount_other": "{{count}} videos",
+    "studioServerNone": "No player",
+    "studioServerSearching": "Players…",
+    "studioServer": "Player",
+    "studioEpisodeN": "Episode {{n}}",
     "studioNoVideoHere": "No video for this title",
-    "studioNoVideoHereHint": "Its trailer isn't known — try another season.",
+    "studioNoVideoHereHint": "No known trailer or episode for this title — try another season.",
     "studioNoTrailerHint": "They come from AniList: a local list carries none.",
     "studioThemesOf": "Openings & endings · {{title}}",
     "studioMusicOf": "Music · {{title}}",
@@ -1096,8 +1561,44 @@
     "studioVideoPlay": "Play trailer",
     "studioVideoPause": "Pause trailer",
     "studioMusicFull": "Full version on your profile",
-    "studioMusicCount": "{{count}} themes",
-    "studioSeason": "Season",
+    "studioMusicCount": "{{count}} songs",
+    "studioMusicCount_one": "{{count}} song",
+    "studioMusicCount_other": "{{count}} songs",
+    "studioMusicNoneHere": "No known themes for this anime",
+    "studioMusicNotAired": "Not aired yet: its themes will come with its release",
+    "studioMusicSrcTv": "TV",
+    "studioMusicSrcFull": "Full",
+    "studioMusicLink": "Paste a YouTube link",
+    "studioMusicLinkPh": "Paste a YouTube link to a song",
+    "studioMusicLinkBtn": "YouTube link",
+    "studioMusicLinkOk": "Add",
+    "studioMusicLinkBad": "This doesn't look like a YouTube video link.",
+    "studioMusicLinkHint": "Paste a video link (youtube.com, youtu.be or shorts). It will play as your profile music.",
+    "studioMusicLinkTitle": "Add a song from YouTube",
+    "studioVideoLinkTitle": "Add a YouTube video",
+    "studioCustomVideos": "My videos",
+    "studioCustomRemove": "Remove from my videos",
+    "studioPresets": "My presets",
+    "studioPresetEdit": "Edit",
+    "studioVideoVolume": "Video sound",
+    "studioMusicRemove": "Remove the music",
+    "studioSoundTipTitle": "Music comes first",
+    "studioSoundTipBody": "While a music track is selected, it takes priority over the video's sound, even when paused. Remove it to hear the video.",
+    "studioSoundTipOk": "Got it",
+    "studioSearchClear": "Clear search",
+    "studioSoundTipNever": "Don't remind me again",
+    "studioVideoVolumeMusic": "Video sound — muted while a music track is chosen",
+    "studioVideoMutedByMusic": "Muted: music chosen",
+    "studioVideoMutedByMusicHint": "The profile's music comes before the video's sound. Click to remove the music.",
+    "studioPresetEditDone": "Done",
+    "studioPresetRename": "Rename the preset",
+    "studioPresetCount_one": "{{count}} preset",
+    "studioPresetCount_other": "{{count}} presets",
+    "studioPresetSave": "Save as preset (with the trim)",
+    "studioPresetRemove": "Remove from presets",
+    "studioVideoLinkHint": "Paste a video link (youtube.com, youtu.be or shorts). It will loop behind your profile, trimmable like a trailer.",
+    "studioMusicLinkCancel": "Cancel",
+    "studioMusicToBar": "Dock the player on the bar",
     "studioMusicFade": "Fade",
     "studioMusicFadeHint": "Fade in and out of the excerpt, so the loop doesn't snap",
     "studioOtherAnime": "Other anime",
@@ -1110,7 +1611,113 @@
     "artKind_cover": "Poster",
     "playSound": "Play the profile's sound",
     "playMusic": "Play “{{title}}”",
-    "studioLive": "live"
+    "studioLive": "live",
+    "studioSave": "Save",
+    "studioCollapse": "Shrink the bar",
+    "studioShowMenus": "Back to the menus",
+    "studioExpand": "Expand the bar",
+    "studioDockNote": "Live preview on your profile — widgets move in place.",
+    "studioBackground": "Background",
+    "studioFrameOn": "Frame on",
+    "studioFrameOff": "No frame",
+    "friends": {
+      "title": "Friends",
+      "noAccount": "Friends are for AniScroll or AniList accounts.",
+      "incoming": "Friend requests",
+      "mine": "My friends",
+      "outgoing": "Sent requests",
+      "none": "Search a name or a #TAG above, or open a profile and click “Add friend”. Your ID copies in one click.",
+      "theirs": "{{name}}'s friends",
+      "theirsNone": "{{name}} has no friends yet.",
+      "add": "Add a friend",
+      "searchPlaceholder": "Name or #TAG",
+      "noResult": "No one matches.",
+      "already": "Friends",
+      "request": "Add friend",
+      "accept": "Accept",
+      "acceptFrom": "Accept request",
+      "decline": "Decline",
+      "cancel": "Cancel",
+      "sent": "Request sent",
+      "isFriend": "Friends",
+      "remove": "Remove friend",
+      "confirmRemove": "Remove?",
+      "errThrottled": "Too many requests, try again later",
+      "errFull": "Limit reached (friends or pending requests)",
+      "errFailed": "Failed, try again",
+      "myId": "Your ID",
+      "myIdHint": "To be found, share your ID:",
+      "copy": "Copy",
+      "copied": "Copied!",
+      "affinityTitle": "Taste affinity",
+      "emptyTitle": "No friends yet",
+      "wantsYou": "wants to be your friend",
+      "requestShort": "Add",
+      "noneOwner": "Add someone by their name or #TAG, or from their profile.",
+      "searchHint": "Type at least two letters of a name, or a #TAG (e.g. #952364).",
+      "block": "Block",
+      "confirmBlock": "Block?",
+      "unblock": "Unblock",
+      "blocked": "Blocked"
+    },
+    "studioTour": {
+      "count": "Step {{n}} of {{total}}",
+      "close": "Close the tutorial",
+      "skip": "Skip",
+      "prev": "Back",
+      "next": "Next",
+      "start": "Let's go",
+      "finish": "Done",
+      "intro": {
+        "title": "Welcome to the studio",
+        "body": "This is where you customise your profile. Each box in this bar opens a menu: a quick tour in under a minute, and you can skip at any time."
+      },
+      "background": {
+        "title": "Background",
+        "body": "A colour, an anime illustration, a poster wall, a video or your own file. The menu opens on the left, and your profile updates live."
+      },
+      "bgColor": {
+        "title": "Colour",
+        "body": "The simplest option: one colour for your whole profile background."
+      },
+      "bgImage": {
+        "title": "Image",
+        "body": "An illustration from an anime on your list, a banner, or a wall made of your posters."
+      },
+      "bgVideo": {
+        "title": "Video",
+        "body": "A trailer, an opening or ending, or an animated background on a loop."
+      },
+      "bgUpload": {
+        "title": "Upload",
+        "body": "Your own file, image or video, from your device."
+      },
+      "layout": {
+        "title": "Layout",
+        "body": "Choose how the banner, avatar and content of your profile are arranged."
+      },
+      "widgets": {
+        "title": "Widgets",
+        "body": "Add blocks from the menu: stats, calendar, bingo, favourites… On your profile, grab a block to move it, drag its corner to resize it, and its gear sets its options.",
+        "spot": "Drag the blocks to arrange them"
+      },
+      "avatar": {
+        "title": "Avatar and frame",
+        "body": "Pick a character as your profile picture, crop it, then add a frame in the second tab."
+      },
+      "badges": {
+        "title": "Your badges",
+        "body": "Show off up to three of your badges next to your username."
+      },
+      "music": {
+        "title": "Music",
+        "body": "An opening or ending that plays when people visit your profile, from the part you choose."
+      },
+      "save": {
+        "title": "Save",
+        "body": "Nothing goes live until you press this. \"Cancel\" takes you back to your profile with nothing changed."
+      }
+    }
   },
   "myList": {
     "localDesc": "Saved on this device, no account needed.",
@@ -1557,6 +2164,7 @@
     "toastKicked": "You were removed from the party",
     "toastBanned": "You were banned from this party",
     "toastLocked": "This room is private",
+    "toastFull": "This room is full",
     "toastNotFound": "Room not found or expired",
     "toastInactive": "You were removed for inactivity",
     "mutedBanner": "You are muted by the host",
@@ -1569,6 +2177,29 @@
   "badges": {
     "ui": {
       "unlocked": "Badge unlocked",
+      "section": {
+        "progress": "Progress",
+        "marathons": "Marathons",
+        "moments": "Moments",
+        "discovery": "Discovery",
+        "fidelity": "Loyalty",
+        "player": "In the player",
+        "genres": "Genres",
+        "profile": "Profile"
+      },
+      "sectionDesc": {
+        "progress": "The big counters, tier after tier.",
+        "marathons": "Sessions that just won't stop.",
+        "moments": "The right episode at the right time.",
+        "discovery": "Off the beaten track.",
+        "fidelity": "Rewatch, and follow a saga to the end.",
+        "player": "Everything that happens during playback.",
+        "genres": "One badge per genre, until you have them all.",
+        "profile": "Your account, your way."
+      },
+      "search": "Search badges…",
+      "searchHint": "Try another word, rarity or filter.",
+      "nav": "Badge sections",
       "total": "badges earned",
       "secretsShort": "secrets",
       "all": "All",
@@ -1611,158 +2242,182 @@
         "secret": "Off the progression and out of the total: account linking, status, and a few finds."
       },
       "seeTiers": "See all tiers",
-      "close": "Close"
+      "tiers": "Tiers",
+      "close": "Close",
+      "openInProfile": "View this badge in your profile",
+      "detail": {
+        "open": "See details",
+        "short": "Details",
+        "all": "All",
+        "missing": "Missing",
+        "covered": "Covered",
+        "got": "Unlocked",
+        "pick": "Pick a filled cell to see its anime.",
+        "empty": "No finished anime counts yet.",
+        "animeCount_one": "{{count}} anime",
+        "animeCount_other": "{{count}} anime",
+        "missingInline": "Still missing:",
+        "seasonsPlus": "{{count}}+ seasons"
+      },
+      "unit": {
+        "h": "h",
+        "d": "d"
+      },
+      "rarityFilter": {
+        "all": "All rarities",
+        "label": "Filter by rarity"
+      }
     },
     "ep-1": {
-      "name": "First episode",
-      "cond": "Watch 1 episode."
+      "name": "First step",
+      "cond": "Watch your first episode."
     },
     "ep-25": {
-      "name": "Twenty-five episodes",
+      "name": "Regular",
       "cond": "Watch 25 episodes."
     },
     "ep-250": {
-      "name": "Two hundred and fifty episodes",
+      "name": "Enthusiast",
       "cond": "Watch 250 episodes."
     },
     "ep-1000": {
-      "name": "A thousand episodes",
+      "name": "Elite",
       "cond": "Watch 1,000 episodes."
     },
     "ep-5000": {
-      "name": "Five thousand episodes",
+      "name": "Veteran",
       "cond": "Watch 5,000 episodes."
     },
     "ep-10000": {
-      "name": "Ten thousand episodes",
+      "name": "Legend",
       "cond": "Watch 10,000 episodes."
     },
     "resume": {
-      "name": "Picked up again",
-      "cond": "Resume an episode where you left off."
+      "name": "Where was I?",
+      "cond": "Pick an episode back up where you left off."
     },
     "spotlight": {
       "name": "Spotlight",
-      "cond": "Watch an episode suggested in the home page carousel."
+      "cond": "Start an episode from the home page carousel."
     },
     "no-pause": {
-      "name": "No pause",
+      "name": "In one go",
       "cond": "Watch a whole episode without pausing once."
     },
     "burst-20": {
-      "name": "Twenty in a day",
+      "name": "Intensive Streaming",
       "cond": "Watch 20 episodes within 24 hours."
     },
     "burst-50": {
-      "name": "Fifty in a week",
+      "name": "Marathon",
       "cond": "Watch 50 episodes within 7 days."
     },
     "night-12": {
-      "name": "Twelve in one go",
-      "cond": "Watch 12 episodes in a single night."
+      "name": "All-nighter",
+      "cond": "Watch 12 episodes in a single sitting."
     },
     "late-night": {
-      "name": "Two in the morning",
+      "name": "Night owl",
       "cond": "Start an episode between 2 and 5 a.m."
     },
     "midnight": {
-      "name": "On the stroke of midnight",
+      "name": "Midnight",
       "cond": "Start an episode at exactly 00:00."
     },
     "by-the-end": {
-      "name": "Straight to the end",
-      "cond": "Watch an anime's final episode without having seen any other."
+      "name": "Spoil",
+      "cond": "Watch the last episode of an anime without having seen any of the others."
     },
     "lunch": {
       "name": "Lunch break",
-      "cond": "Watch an episode between noon and 2 p.m."
+      "cond": "Start an episode between noon and 2 p.m."
     },
     "airday-50": {
-      "name": "Release day",
-      "cond": "Watch 50 episodes on the day they aired."
+      "name": "Always up to date",
+      "cond": "Watch 50 episodes on the day they air."
     },
     "w2g": {
-      "name": "Side by side",
-      "cond": "Finish an episode in a Watch2Gether party."
+      "name": "Watch party",
+      "cond": "Finish an episode in a Watch2Gether room."
     },
     "oav": {
-      "name": "Episode extra",
-      "cond": "Watch an OVA attached to a series."
+      "name": "Bonus episode",
+      "cond": "Watch an OVA or a special."
     },
     "never-op": {
-      "name": "Never the opening",
-      "cond": "Finish a whole anime without ever skipping the opening."
+      "name": "Never skip the opening",
+      "cond": "Finish an anime without ever skipping the opening."
     },
     "time-10h": {
-      "name": "Ten hours",
-      "cond": "Ten hours watched in total."
+      "name": "First hours",
+      "cond": "Watch 10 hours in total."
     },
     "time-1d": {
-      "name": "A full day",
-      "cond": "One full day watched — 24 hours."
+      "name": "24 Hours of Anime",
+      "cond": "Watch 24 hours in total."
     },
     "time-7d": {
-      "name": "Seven days on the clock",
-      "cond": "Seven days watched in total."
+      "name": "A full week",
+      "cond": "Watch 7 days' worth in total, or 168 hours."
     },
     "time-30d": {
-      "name": "A month elsewhere",
-      "cond": "Thirty days watched in total."
+      "name": "A full month",
+      "cond": "Watch 30 days' worth in total, or 720 hours."
     },
     "time-100d": {
-      "name": "A hundred days on the clock",
-      "cond": "A hundred days watched — 2,400 hours."
+      "name": "100 Days of Anime",
+      "cond": "Watch 100 days' worth in total, or 2,400 hours."
     },
     "time-365d": {
-      "name": "A whole year",
-      "cond": "365 days spent in front of the player."
+      "name": "A full year",
+      "cond": "Watch 365 days' worth in total. Yes, a whole year."
     },
     "session-6h": {
       "name": "Six hours straight",
-      "cond": "Six hours in a single sitting."
+      "cond": "Watch for 6 hours in a single sitting."
     },
     "session-12h": {
       "name": "Weekend marathon",
-      "cond": "Twelve hours over one weekend."
+      "cond": "Watch for 12 hours in one sitting over the weekend."
     },
     "fin-1": {
-      "name": "First anime",
+      "name": "Initiate",
       "cond": "Finish your first anime."
     },
     "fin-5": {
-      "name": "Five finished",
+      "name": "Fan",
       "cond": "Finish 5 anime."
     },
     "fin-25": {
-      "name": "Twenty-five finished",
+      "name": "Connoisseur",
       "cond": "Finish 25 anime."
     },
     "fin-75": {
-      "name": "Seventy-five finished",
+      "name": "Expert",
       "cond": "Finish 75 anime."
     },
     "fin-200": {
-      "name": "Two hundred finished",
+      "name": "Master",
       "cond": "Finish 200 anime."
     },
     "fin-500": {
-      "name": "Five hundred finished",
+      "name": "Otaku",
       "cond": "Finish 500 anime."
     },
     "first-add": {
-      "name": "First step",
+      "name": "List started",
       "cond": "Add your first anime to your list."
     },
     "curious-10": {
       "name": "Curious",
-      "cond": "Open ten different anime pages."
+      "cond": "Open 10 different anime pages."
     },
     "hidden-gem": {
-      "name": "Forgotten gem",
-      "cond": "Finish an anime with fewer than 5,000 viewers."
+      "name": "Hidden gem",
+      "cond": "Finish an anime followed by fewer than 50,000 people."
     },
     "archive-1990": {
-      "name": "From the archives",
+      "name": "Pre-90s find",
       "cond": "Finish an anime released before 1990."
     },
     "pioneer-1975": {
@@ -1770,68 +2425,68 @@
       "cond": "Finish an anime released before 1975."
     },
     "decades": {
-      "name": "Across the decades",
-      "cond": "Finish an anime from every decade since 1970."
+      "name": "Every year",
+      "cond": "Watch an anime from every year, from 1970 to today."
     },
     "big-three": {
-      "name": "The big three",
-      "cond": "Start one of the big three."
+      "name": "Big three",
+      "cond": "Watch an episode of One Piece, Naruto or Bleach."
     },
     "planning": {
-      "name": "Waiting list",
-      "cond": "Add an anime that hasn't aired yet."
+      "name": "Hyped",
+      "cond": "Add an anime that hasn't aired yet to your list."
     },
     "two-voices": {
-      "name": "Two voices",
-      "cond": "Watch the same episode subbed, then dubbed."
+      "name": "Sub and dub",
+      "cond": "Finish the same episode subbed then dubbed (or the reverse) in one session."
     },
     "blind-pick": {
-      "name": "Blind pick",
-      "cond": "Start an anime chosen at random."
+      "name": "Random pick",
+      "cond": "Draw a random anime with the button in your list's sort menu."
     },
     "studio-10": {
-      "name": "Studio signature",
+      "name": "Favourite studio",
       "cond": "Finish 10 anime from the same studio."
     },
     "rewatch-1": {
-      "name": "Second time around",
-      "cond": "Rewatch a series you had already finished."
+      "name": "First rewatch",
+      "cond": "Rewatch an anime you'd already finished."
     },
     "rewatch-10": {
-      "name": "Eternal return",
-      "cond": "Rewatch ten series you had already finished."
+      "name": "Hooked",
+      "cond": "Rewatch 10 anime you'd already finished."
     },
     "thrice": {
-      "name": "Third time lucky",
+      "name": "Third time's the charm",
       "cond": "Finish the same anime three times."
     },
     "comeback": {
-      "name": "Rekindled",
-      "cond": "Pick a series back up after 30 days away."
+      "name": "Back on track",
+      "cond": "Pick an anime back up after more than 30 days away."
     },
     "day-one": {
-      "name": "Day one",
-      "cond": "Finish an anime on its release day."
+      "name": "Finale on day one",
+      "cond": "Watch an anime's final episode on the day it airs."
     },
     "one-sitting": {
-      "name": "In one sitting",
+      "name": "One Shot",
       "cond": "Start and finish an anime on the same day."
     },
     "movies-30": {
-      "name": "Films only",
+      "name": "Film buff",
       "cond": "Finish 30 films."
     },
     "alphabet": {
-      "name": "Alphabet completionist",
-      "cond": "Finish an anime for every letter of the alphabet."
+      "name": "A to Z",
+      "cond": "Finish an anime whose title starts with every letter of the alphabet (English or romaji title, either one)."
     },
     "long-title": {
-      "name": "Mouthful of a title",
-      "cond": "Finish an anime whose title runs past 100 characters."
+      "name": "Very long title",
+      "cond": "Finish an anime whose title runs past 100 characters (English or romaji title)."
     },
     "all-players": {
       "name": "Every player",
-      "cond": "Watch an episode on each available player."
+      "cond": "Watch an episode on every player on offer."
     },
     "halloween": {
       "name": "Halloween night",
@@ -1846,35 +2501,35 @@
       "cond": "Watch a comedy on 1 April."
     },
     "g-action": {
-      "name": "Shōnen blood",
+      "name": "Action fan",
       "cond": "Finish 30 action anime."
     },
     "g-romance": {
-      "name": "Hopeless romantic",
+      "name": "Romantic",
       "cond": "Finish 20 romances."
     },
     "g-horror": {
-      "name": "Guaranteed chills",
-      "cond": "Finish 15 horror anime."
+      "name": "Not even scared",
+      "cond": "Finish 10 horror anime."
     },
     "g-mecha": {
-      "name": "Mecha pilot",
-      "cond": "Finish 10 mecha anime."
+      "name": "In the cockpit",
+      "cond": "Finish 5 mecha anime."
     },
     "g-slice": {
       "name": "Slice of life",
-      "cond": "Finish 20 slice-of-life anime."
+      "cond": "Finish 15 slice-of-life anime."
     },
     "g-isekai": {
-      "name": "Reincarnated",
-      "cond": "Finish 15 isekai. The truck had nothing to do with it."
+      "name": "Otherworld traveller",
+      "cond": "Finish 20 isekai."
     },
     "g-fantasy": {
-      "name": "Dragon hunter",
-      "cond": "Finish 20 fantasy anime."
+      "name": "Other worlds",
+      "cond": "Finish 25 fantasy anime."
     },
     "g-scifi": {
-      "name": "Star traveller",
+      "name": "Sci-fi",
       "cond": "Finish 15 sci-fi anime."
     },
     "g-mystery": {
@@ -1882,131 +2537,155 @@
       "cond": "Finish 15 mystery anime."
     },
     "g-drama": {
-      "name": "Teary-eyed",
+      "name": "Drama fan",
       "cond": "Finish 20 dramas."
     },
     "g-comedy": {
-      "name": "Fits of laughter",
+      "name": "Dying of laughter",
       "cond": "Finish 25 comedies."
     },
     "g-sports": {
       "name": "Team spirit",
-      "cond": "Finish 10 sports anime."
+      "cond": "Finish 5 sports anime."
     },
     "g-music": {
-      "name": "On stage",
-      "cond": "Finish 10 music anime."
+      "name": "On the beat",
+      "cond": "Finish 5 music anime."
     },
     "g-psycho": {
-      "name": "Mind game",
+      "name": "Mind games",
       "cond": "Finish 10 psychological anime."
     },
     "g-thriller": {
-      "name": "Cold sweat",
+      "name": "Thriller",
       "cond": "Finish 10 thrillers."
     },
     "g-school": {
-      "name": "After-school club",
+      "name": "Schoolyard",
       "cond": "Finish 20 school anime."
     },
     "g-food": {
-      "name": "Golden toque",
+      "name": "Now I'm hungry",
       "cond": "Finish 5 cooking anime."
     },
     "all-genres": {
-      "name": "Every genre",
-      "cond": "Finish an anime in every genre of the catalogue."
+      "name": "Jack of all genres",
+      "cond": "Finish at least one anime in every genre in the catalogue."
     },
     "all-tags": {
-      "name": "Every tag",
-      "cond": "Finish an anime carrying every tag of the catalogue."
+      "name": "Master of Catalogue",
+      "cond": "Cover every tag in the catalogue with at least one finished anime."
     },
     "saga-2": {
-      "name": "Saga complete",
-      "cond": "Every season of a franchise (two seasons minimum)."
+      "name": "All seasons",
+      "cond": "Finish every season of a franchise (at least 2)."
     },
     "saga-4": {
-      "name": "Great saga",
-      "cond": "Every season of a franchise of at least four seasons."
+      "name": "Long saga",
+      "cond": "Finish every season of a franchise that has at least 4."
     },
     "streak-7": {
-      "name": "One week",
-      "cond": "Seven consecutive days."
+      "name": "One-week streak",
+      "cond": "Watch at least one episode 7 days in a row."
     },
     "streak-30": {
-      "name": "One month",
-      "cond": "Thirty consecutive days."
+      "name": "One-month streak",
+      "cond": "Watch at least one episode 30 days in a row."
     },
     "streak-90": {
-      "name": "One quarter",
-      "cond": "Ninety consecutive days."
+      "name": "Three-month streak",
+      "cond": "Watch at least one episode 90 days in a row."
     },
     "streak-180": {
-      "name": "Six months",
-      "cond": "A hundred and eighty consecutive days."
+      "name": "Six-month streak",
+      "cond": "Watch at least one episode 180 days in a row."
     },
     "streak-270": {
-      "name": "Nine months",
-      "cond": "Two hundred and seventy consecutive days."
+      "name": "Nine-month streak",
+      "cond": "Watch at least one episode 270 days in a row."
     },
     "streak-365": {
-      "name": "One year",
-      "cond": "Three hundred and sixty-five consecutive days."
+      "name": "One-year streak",
+      "cond": "Watch at least one episode every day for a year."
     },
     "rated-50": {
       "name": "Critic",
-      "cond": "Rate 50 titles."
+      "cond": "Rate 50 anime."
     },
     "rated-200": {
       "name": "Seasoned critic",
-      "cond": "Rate 200 titles."
+      "cond": "Rate 200 anime."
     },
     "fav-1": {
-      "name": "Favourite",
-      "cond": "Mark an anime as a favourite."
+      "name": "First favourite",
+      "cond": "Add an anime to your favourites."
     },
     "fav-10": {
       "name": "Ten favourites",
-      "cond": "Mark ten anime as favourites."
+      "cond": "Add 10 anime to your favourites."
     },
     "first-rating": {
       "name": "First rating",
       "cond": "Rate your first anime."
     },
     "avatar": {
-      "name": "Avatar",
-      "cond": "Set a profile picture of your own."
+      "name": "Profile picture",
+      "cond": "Set your own profile picture."
     },
     "share-link": {
-      "name": "Shared",
-      "cond": "Copy an anime's link."
+      "name": "Link shared",
+      "cond": "Share or copy an anime's link."
     },
     "settings": {
-      "name": "Settings",
+      "name": "Settings check",
       "cond": "Open the settings."
     },
     "custom-list": {
-      "name": "Tidy",
+      "name": "Custom list",
       "cond": "Create a custom list."
     },
+    "bingo-50": {
+      "name": "First bingo",
+      "cond": "Score 50 points across the official season bingos."
+    },
+    "bingo-200": {
+      "name": "Bingo player",
+      "cond": "Score 200 points across the official season bingos."
+    },
+    "bingo-500": {
+      "name": "Bingo regular",
+      "cond": "Score 500 points across the official season bingos."
+    },
+    "bingo-1000": {
+      "name": "Bingo strategist",
+      "cond": "Score 1,000 points across the official season bingos."
+    },
+    "bingo-2000": {
+      "name": "Bingo champion",
+      "cond": "Score 2,000 points across the official season bingos."
+    },
+    "bingo-3500": {
+      "name": "Bingo legend",
+      "cond": "Score 3,500 points across the official season bingos."
+    },
     "one-year-here": {
-      "name": "A year here",
-      "cond": "One year on AniScroll."
+      "name": "A year already",
+      "cond": "Your AniScroll account turns one."
     },
     "badges-50": {
-      "name": "Fifty badges",
+      "name": "Collector",
       "cond": "Earn 50 badges."
     },
     "badges-75": {
-      "name": "Seventy-five badges",
+      "name": "Master collector",
       "cond": "Earn 75 badges."
     },
     "legendary-5": {
       "name": "Five legendaries",
-      "cond": "Earn five legendary badges."
+      "cond": "Earn 5 legendary badges."
     },
     "showcase-open": {
-      "name": "Showcase open",
+      "name": "Trophy room",
       "cond": "Open your badges page."
     },
     "secret-50": {
@@ -2018,87 +2697,87 @@
       "cond": "Earn every other badge."
     },
     "anilist-linked": {
-      "name": "Account linked",
+      "name": "AniList linked",
       "cond": "Link your AniList account."
     },
     "staff": {
-      "name": "Staff",
-      "cond": "Reserved for the administration."
+      "name": "AniScroll team",
+      "cond": "Only for the AniScroll team."
     },
     "beta": {
-      "name": "Beta",
-      "cond": "Account created during the beta."
+      "name": "Here since the beta",
+      "cond": "Your account dates back to the beta."
     },
     "changelog": {
-      "name": "Release-note reader",
-      "cond": "Read the changelog page all the way down."
+      "name": "Read to the end",
+      "cond": "Scroll the changelog all the way to the bottom."
     },
     "dead-end": {
-      "name": "Dead end",
-      "cond": "Land on the not-found page three times."
+      "name": "Lost?",
+      "cond": "Land on the 404 page four times."
     },
     "konami": {
-      "name": "Secret sequence",
-      "cond": "Enter the key sequence hidden in the code."
+      "name": "Secret code",
+      "cond": "Enter the Konami code."
     },
     "devtools": {
-      "name": "Inspector",
+      "name": "Hey, what are you doing?",
       "cond": "Open the developer console."
     },
     "dmca": {
-      "name": "Close reading",
-      "cond": "Spend three minutes on the DMCA page."
+      "name": "I assure you there's nothing illegal",
+      "cond": "Stay on the DMCA page for one minute."
     },
     "recursive": {
-      "name": "Recursive",
-      "cond": "Search for “AniScroll” in AniScroll's search."
+      "name": "AnimeCeption",
+      "cond": "Search for \"AniScroll\" on AniScroll."
     },
     "not-here": {
-      "name": "Not on this site",
-      "cond": "Search for “hentai”. Not here."
+      "name": "There are other sites for that...",
+      "cond": "Search for \"hentai\". Wrong site."
     },
     "polyglot": {
-      "name": "Translator",
-      "cond": "Switch the interface language ten times in a minute."
+      "name": "Make up your mind",
+      "cond": "Switch the site language 10 times in one minute."
     },
     "oldest": {
-      "name": "The very first",
-      "cond": "Open the page of the catalogue's oldest anime."
+      "name": "The elder",
+      "cond": "Open the page of the oldest anime in the catalogue."
     },
     "self-search": {
-      "name": "Self-portrait",
+      "name": "Narcissist",
       "cond": "Search for your own username."
     },
     "pin-mythic": {
-      "name": "Showcase",
+      "name": "Show-off",
       "cond": "Pin a mythic badge to your profile."
     },
     "one-piece": {
-      "name": "Find the One Piece",
+      "name": "The One Piece",
       "cond": "Finish One Piece."
     },
     "hokage": {
-      "name": "Become Hokage",
+      "name": "Ninja",
       "cond": "Finish Naruto and Naruto Shippuden."
     },
     "boruto": {
-      "name": "The next generation",
+      "name": "New Generation",
       "cond": "Finish Boruto."
     },
     "super-saiyan": {
-      "name": "Beyond Super Saiyan",
+      "name": "Super Saiyan",
       "cond": "Finish Dragon Ball, Dragon Ball Z and Dragon Ball Super."
     },
     "hashira": {
-      "name": "Last of the Hashira",
+      "name": "Slayer",
       "cond": "Finish Demon Slayer, films included."
     },
     "walls": {
-      "name": "Freedom behind the walls",
+      "name": "Beyond the walls",
       "cond": "Finish Attack on Titan."
     },
     "hunter-licence": {
-      "name": "Licensed hunter",
+      "name": "Hunter licence",
       "cond": "Finish Hunter x Hunter."
     },
     "bankai": {
@@ -2106,187 +2785,187 @@
       "cond": "Finish Bleach, Thousand-Year Blood War included."
     },
     "equivalent-exchange": {
-      "name": "The price of equivalence",
+      "name": "Alchemist",
       "cond": "Finish Fullmetal Alchemist: Brotherhood."
     },
     "conan-1000": {
       "name": "A thousand cases",
-      "cond": "Pass 1,000 episodes of Detective Conan."
+      "cond": "Get past 1,000 episodes of Detective Conan."
     },
     "pokemon-500": {
-      "name": "Catch them all",
-      "cond": "Pass 500 episodes of Pokémon."
+      "name": "Pokémon Master",
+      "cond": "Get past 500 episodes of Pokémon."
     },
     "plus-ultra": {
-      "name": "Plus Ultra",
+      "name": "The all might",
       "cond": "Finish My Hero Academia."
     },
     "death-note": {
-      "name": "The notebook",
+      "name": "The Notebook",
       "cond": "Finish Death Note."
     },
     "jujutsu": {
-      "name": "Qualified exorcist",
+      "name": "Domain Expansion",
       "cond": "Finish Jujutsu Kaisen."
     },
     "chainsaw": {
-      "name": "Contract signed with a devil",
+      "name": "Pochita",
       "cond": "Finish Chainsaw Man."
     },
     "rank-s": {
-      "name": "S-Class",
+      "name": "One punch is enough",
       "cond": "Finish One Punch Man."
     },
     "black-clover": {
-      "name": "Self-taught wizard",
+      "name": "Wizard King",
       "cond": "Finish Black Clover."
     },
     "steins-gate": {
-      "name": "The ringing of the alarm",
+      "name": "Mad scientist",
       "cond": "Finish Steins;Gate."
     },
     "re-zero": {
-      "name": "Return by death",
+      "name": "Back to Life",
       "cond": "Finish Re:Zero."
     },
     "sao": {
-      "name": "Guild master",
+      "name": "No logout button",
       "cond": "Finish Sword Art Online."
     },
     "slime": {
-      "name": "King of the slimes",
+      "name": "Slime",
       "cond": "Finish That Time I Got Reincarnated as a Slime."
     },
     "shield-hero": {
-      "name": "Shield raised",
+      "name": "Shield Hero",
       "cond": "Finish The Rising of the Shield Hero."
     },
     "mushoku": {
-      "name": "A studious second life",
+      "name": "Second life",
       "cond": "Finish Mushoku Tensei."
     },
     "overlord": {
-      "name": "Lord of the tomb",
+      "name": "Lord of Nazarick",
       "cond": "Finish Overlord."
     },
     "konosuba": {
-      "name": "Full party",
+      "name": "Explosion!",
       "cond": "Finish Konosuba."
     },
     "frieren": {
-      "name": "Two worlds",
+      "name": "After the adventure",
       "cond": "Finish Frieren."
     },
     "solo-leveling": {
-      "name": "E-rank hunter",
+      "name": "Shadow Monarch",
       "cond": "Finish Solo Leveling."
     },
     "code-geass": {
-      "name": "Zero's mask",
+      "name": "Power of Geass",
       "cond": "Finish Code Geass."
     },
     "evangelion": {
-      "name": "Empty shell",
+      "name": "EVA pilot",
       "cond": "Finish Neon Genesis Evangelion."
     },
     "bebop": {
-      "name": "Bounty collected",
+      "name": "Bounty hunter",
       "cond": "Finish Cowboy Bebop."
     },
     "champloo": {
-      "name": "Three drifters",
+      "name": "The sunflower samurai",
       "cond": "Finish Samurai Champloo."
     },
     "ghost-shell": {
-      "name": "Ghost in the shell",
+      "name": "Section 9",
       "cond": "Finish Ghost in the Shell: Stand Alone Complex."
     },
     "trigun": {
-      "name": "The humanoid typhoon",
+      "name": "The Humanoid Typhoon",
       "cond": "Finish Trigun."
     },
     "berserk": {
-      "name": "The black armour",
+      "name": "The Black Swordsman",
       "cond": "Finish Berserk."
     },
     "monster": {
-      "name": "Nameless",
+      "name": "The nameless monster",
       "cond": "Finish Monster."
     },
     "vinland": {
-      "name": "Promised land",
+      "name": "Bound for Vinland",
       "cond": "Finish Vinland Saga."
     },
     "kingdom": {
-      "name": "Under one sky",
+      "name": "Great General",
       "cond": "Finish Kingdom."
     },
     "ngnl": {
-      "name": "The real game",
+      "name": "Blank never loses",
       "cond": "Finish No Game No Life."
     },
     "yugioh": {
-      "name": "Duel of kings",
+      "name": "It's time to duel",
       "cond": "Finish Yu-Gi-Oh! Duel Monsters."
     },
     "haikyu": {
-      "name": "The team spike",
+      "name": "Karasuno's crows",
       "cond": "Finish Haikyu!!."
     },
     "kuroko": {
-      "name": "Winning basket",
+      "name": "Phantom sixth man",
       "cond": "Finish Kuroko's Basketball."
     },
     "blue-lock": {
-      "name": "Free kick",
+      "name": "Egoist striker",
       "cond": "Finish Blue Lock."
     },
     "yowamushi": {
-      "name": "Final lap",
+      "name": "King of the Mountain",
       "cond": "Finish Yowamushi Pedal."
     },
     "slam-dunk": {
-      "name": "In the stands",
+      "name": "Rebound king",
       "cond": "Finish Slam Dunk."
     },
     "food-wars": {
-      "name": "The perfect plate",
+      "name": "Cooking duel",
       "cond": "Finish Food Wars."
     },
     "assassination": {
-      "name": "Final scan",
+      "name": "Target: Koro-sensei",
       "cond": "Finish Assassination Classroom."
     },
     "fruits-basket": {
-      "name": "The twelve signs",
+      "name": "The zodiac curse",
       "cond": "Finish Fruits Basket."
     },
     "toradora": {
-      "name": "Tiger and dragon",
+      "name": "Palmtop Tiger",
       "cond": "Finish Toradora!."
     },
     "clannad": {
-      "name": "The town that remembers",
+      "name": "Big Dango Family",
       "cond": "Finish Clannad and After Story."
     },
     "your-lie": {
-      "name": "April's lie",
+      "name": "Piano and violin",
       "cond": "Finish Your Lie in April."
     },
     "ghibli-1": {
-      "name": "Neighbour Totoro",
+      "name": "First Ghibli",
       "cond": "Finish a Studio Ghibli film."
     },
     "ghibli-10": {
-      "name": "Ghibli anthology",
-      "cond": "Finish ten Studio Ghibli films."
+      "name": "Ghibli fan",
+      "cond": "Finish 10 Studio Ghibli films."
     },
     "shinkai": {
       "name": "Complete Shinkai",
       "cond": "Finish every Makoto Shinkai film."
     },
     "gintama": {
-      "name": "The Gintama tape",
+      "name": "Odd Jobs",
       "cond": "Finish Gintama."
     },
     "mirai-nikki": {
@@ -2294,19 +2973,19 @@
       "cond": "Finish Mirai Nikki."
     },
     "jojo": {
-      "name": "JoJo to the end",
+      "name": "Joestar Legacy",
       "cond": "Finish every part of JoJo's Bizarre Adventure."
     },
     "spy-family": {
-      "name": "The world of Spy",
+      "name": "Operation Strix",
       "cond": "Finish Spy x Family."
     },
     "dr-stone": {
-      "name": "Ten billion percent",
+      "name": "Kingdom of Science",
       "cond": "Finish Dr. Stone."
     },
     "tokyo-ghoul": {
-      "name": "A thousand masks",
+      "name": "Half-ghoul",
       "cond": "Finish Tokyo Ghoul."
     },
     "parasyte": {
@@ -2314,8 +2993,113 @@
       "cond": "Finish Parasyte."
     },
     "neverland": {
-      "name": "Over the wall",
+      "name": "The great escape",
       "cond": "Finish The Promised Neverland."
+    }
+  },
+  "listMenu": {
+    "search": "Search your list…",
+    "clearSearch": "Clear search",
+    "scope": {
+      "genres": {
+        "list": "Genres in your list",
+        "anilist": "All genres"
+      },
+      "tags": {
+        "list": "Tags in your list",
+        "anilist": "All tags"
+      },
+      "studio": {
+        "list": "Studios in your list",
+        "anilist": "All studios"
+      }
+    },
+    "searchIn": "Search {{what}}…",
+    "descending": "Descending",
+    "ascending": "Ascending",
+    "titles_one": "{{count}} title",
+    "titles_other": "{{count}} titles",
+    "outOf": "of {{total}}",
+    "status": "Status",
+    "lists": "Lists",
+    "allStatuses": "All",
+    "allEntries": "All",
+    "noCustomLists": "No custom lists yet",
+    "view": "View",
+    "views": {
+      "cards": "Cards",
+      "grid": "Grid",
+      "compact": "Compact"
+    },
+    "sortFilter": "Sort & Filter",
+    "reset": "Reset",
+    "close": "Close",
+    "sortBy": "Sort by",
+    "sort": {
+      "status": "By List",
+      "updated": "Recently Updated",
+      "favourites": "Favourites",
+      "title": "Title",
+      "score": "My Score",
+      "rating": "Rating",
+      "episodes": "Episodes",
+      "year": "Year"
+    },
+    "airStatus": "Status",
+    "format": "Format",
+    "season": "Season",
+    "seasons": {
+      "WINTER": "Winter",
+      "SPRING": "Spring",
+      "SUMMER": "Summer",
+      "FALL": "Fall"
+    },
+    "year": "Year",
+    "all": "All",
+    "myScore": "My Score",
+    "episodes": "Episodes",
+    "genres": "Genres",
+    "studio": "Studio",
+    "tags": "Tags",
+    "source": "Source Material",
+    "country": "Country of Origin",
+    "content": "Adult content",
+    "nonAdult": "Non-adult only",
+    "adultOnly": "Adult only",
+    "show": "Show",
+    "results_one": "result",
+    "results_other": "results",
+    "random": "Random pick",
+    "randomPick": "Random pick: {{title}}",
+    "randomNone": "Nothing to pick from: loosen the filters.",
+    "nothing": "Nothing matches",
+    "nothingHint": "Try another status, list or filter.",
+    "clearAll": "Clear everything",
+    "manager": {
+      "manage": "Manage lists",
+      "title": "My Lists",
+      "tabStatus": "Status",
+      "tabCustom": "Custom Lists",
+      "newList": "New list name…",
+      "add": "Add list",
+      "empty": "No custom lists yet. Create one below!",
+      "locked": "AniList status, can't be deleted",
+      "yes": "Delete",
+      "no": "Cancel",
+      "color": "Choose a colour",
+      "drag": "Drag to reorder",
+      "deviceNote": "Saved on this device. Lists from AniList stay on AniList.",
+      "exists": "A list with that name already exists.",
+      "newStatus": "New status name…",
+      "delTitle": "Delete “{{name}}”?",
+      "delList": "This list will be permanently deleted.",
+      "delStatus": "This status will be permanently deleted."
+    },
+    "showMore": "Show more (+{{count}})",
+    "showLess": "Show less",
+    "reveal": {
+      "watch": "Watch",
+      "reroll": "Reroll"
     }
   }
 }

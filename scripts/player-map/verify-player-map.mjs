@@ -50,9 +50,44 @@ const SITE = (args.site || process.env.SITE_URL || "http://localhost:3000").repl
 const LIMIT = Number(args.limit || 200);
 const CONCURRENCY = Number(args.concurrency || 6);
 const DRY = !!args.dry;
-const ONLY_IDS = args.ids
-  ? new Set(String(args.ids).split(",").map(Number).filter(Boolean))
-  : null;
+/* --ids=123,456 ou --ids=123:vf,456:vostfr. La forme `id:langue` (sentinelle
+   de parite anime-sama) demande AUSSI la ligne animesama de cette langue
+   quand elle n'existe pas : avant le 30/10/2026, un anime sans aucune ligne
+   etait ignore en silence, et 184 ecarts de parite ne pouvaient jamais etre
+   corriges. */
+/* `id:langue@slug/dossier` : le panneau que la PARITE attend (la fiche
+   anime-sama affiche l'id AniList, la saison suit les SEQUEL). Si le resolveur
+   conclut a un autre panneau, on n'ecrit RIEN : essai du 30/10/2026, Major S3
+   (1842) sortait `verified` sur major/saison1 — meme nombre d'episodes, mauvais
+   contenu. Deux methodes independantes qui divergent = on ne sait pas. */
+const ID_PAIRES = args.ids
+  ? String(args.ids).split(",").map((x) => {
+    const [avantArobase, attendu] = x.split("@");
+    const [i, lang] = avantArobase.split(":");
+    return [i, lang, attendu];
+  }).filter(([i]) => Number(i))
+  : [];
+const ONLY_IDS = args.ids ? new Set(ID_PAIRES.map(([i]) => Number(i))) : null;
+const PANNEAU_ATTENDU = new Map(
+  ID_PAIRES.filter(([, l, a]) => l && a).map(([i, l, a]) => [`${Number(i)}:${l}`, a]),
+);
+// --source=animesama : ne retravailler que cette source (la parite ne sait rien de voir-anime).
+const SEULE_SOURCE = args.source ? String(args.source) : null;
+/* --imposer-alignement : quand le resolveur diverge du panneau attendu, ecrire
+   l'ALIGNEMENT (tools/anime-sama/alignement.mjs) plutot que rien. L'alignement
+   part de l'id AniList que la fiche anime-sama affiche elle-meme et ne conclut
+   que si TOUS les nombres d'episodes de la fiche tombent juste, saison apres
+   saison ; le resolveur, lui, devine par les titres (Major S3 sur saison1,
+   les « Part 2 » au decalage 0). */
+const IMPOSER = !!args["imposer-alignement"];
+function lireAttendu(a) {
+  // `!` final : fiche alignee de bout en bout (cf. `complet` dans alignement.mjs).
+  const m = String(a || "").match(/^(.+)\/([^/+!]+)(?:\+(\d+))?(!)?$/);
+  if (m) return { slug: m[1], dossier: m[2], decalage: Number(m[3] || 0), complet: !!m[4] };
+  // voir-anime : `slug+decalage[!]`, pas de dossier (une page = une saison, une langue).
+  const v = String(a || "").match(/^([^/+!]+)(?:\+(\d+))?(!)?$/);
+  return v ? { slug: v[1], dossier: null, decalage: Number(v[2] || 0), complet: !!v[3] } : null;
+}
 /* Quelle liste de travail : les lignes echues (defaut), les lignes semees que
    personne n'a jamais controlees (`seed`), ou les titres que MyDubList donne
    doubles en francais et qu'on n'a jamais sondes en VF (`mydublist`). */
@@ -233,6 +268,22 @@ if (ONLY_IDS) {
     sql: `SELECT * FROM player_map WHERE ani_id IN (${ph})`,
     args: ids,
   })).rows;
+  if (SEULE_SOURCE) rows = rows.filter((r) => r.source === SEULE_SOURCE);
+  /* Une paire `id:langue` demandee = CETTE langue seulement. Avant le
+     31/10/2026, l'autre langue de l'anime etait rejugee avec les anciennes
+     regles et retrogradee a tort (film Gintama VOSTFR : « count 4/1 » ; VF de
+     You and I S2 en cours de diffusion : « count 10/13 »). */
+  const avecLangue = new Set(ID_PAIRES.filter(([, l]) => l).map(([i]) => Number(i)));
+  const paires = new Set(ID_PAIRES.filter(([, l]) => l).map(([i, l]) => `${Number(i)}:${l}`));
+  rows = rows.filter((r) => !avecLangue.has(Number(r.ani_id)) || paires.has(`${Number(r.ani_id)}:${r.lang}`));
+  const existe = new Set(rows.map((r) => `${r.ani_id}:${r.source}:${r.lang}`));
+  const sourceDemandee = SEULE_SOURCE || "animesama";
+  for (const [i, lang] of ID_PAIRES) {
+    if (lang && !existe.has(`${Number(i)}:${sourceDemandee}:${lang}`)) {
+      rows.push({ ani_id: Number(i), source: sourceDemandee, lang });
+      existe.add(`${Number(i)}:${sourceDemandee}:${lang}`);
+    }
+  }
 } else if (FROM === "seed") {
   /* Les lignes SEMEES : `verified` en apparence, mais estampillees par un audit
      unique et ancien, jamais passees par ce script. Elles sont lues AVANT toute
@@ -268,9 +319,16 @@ if (ONLY_IDS) {
   }
   console.log(`[verify] --from=mydublist : ${cands.length} titres candidats, ${Math.min(cands.length, LIMIT)} pris`);
 } else {
+  /* Les lignes d'ALIGNEMENT (anime-sama, voir-anime) appartiennent a la
+     parite de nuit (tools/anime-sama et tools/voir-anime, parite.mjs), qui les recontrole contre la copie :
+     le resolveur par titres n'a pas a les rejuger. Une correction `manuel`
+     verifiee non plus : il la casserait (Steel Ball Run saison7, que le
+     resolveur compte « S8 », 10/11/2026). */
   rows = (await db.execute({
     sql: `SELECT * FROM player_map
-           WHERE expires_at < ? OR status = 'heuristic'
+           WHERE (expires_at < ? OR status = 'heuristic')
+             AND (note IS NULL OR note NOT LIKE 'verify:alignement-%')
+             AND NOT (status = 'verified' AND COALESCE(note, '') LIKE 'manuel%')
            ORDER BY expires_at ASC LIMIT ?`,
     args: [now, LIMIT],
   })).rows;
@@ -335,6 +393,11 @@ async function inspect(aniId, source, lang) {
 
 function judge(aniId, source, lang, insp, sibling, meta) {
   if (!insp) return null; // transient — leave the row alone
+  /* voir-anime : un slug trouve SANS liste d'episodes, c'est une page qu'on n'a
+     pas pu lire (voir-anime repond 503 au Worker depuis fin octobre 2026), pas
+     une page vide — une vraie page anime en porte toujours. Avant, chaque nuit
+     passait ces lignes en `absent` (229 le 30/10), ce qui bloquait le chip. */
+  if (source === "voiranime" && insp.slug && !insp.found) return null;
   if (!insp.found || !insp.slug) return { status: "absent", note: "verify:not-found" };
   if (source === "animesama" && !insp.chosenSeasonDir) return { status: "absent", note: "verify:no-panel" };
 
@@ -350,7 +413,12 @@ function judge(aniId, source, lang, insp, sibling, meta) {
   }
 
   const conf = slugTitleConfidence(insp.slug.replace(/-vf$/i, ""), meta?.titles || []);
-  if (conf <= 0) return { status: "broken", note: "verify:zero-title-confidence" };
+  /* Sauf PREUVE PAR ID (30/10/2026) : la fiche anime-sama affiche l'id AniList
+     de l'oeuvre, et l'inspection a verifie qu'il est dans la chaine des
+     saisons. Un slug francais sans un mot commun avec les titres AniList
+     (`les-carnets-de-lapothicaire` / « Kusuriya no Hitorigoto ») est alors
+     certain, pas suspect. */
+  if (conf <= 0 && !insp.idProof) return { status: "broken", note: "verify:zero-title-confidence" };
 
   /* Le juge exterieur. Une VF sur un titre que MyDubList ne donne pas double en
      francais signale presque toujours un slug qui pointe ailleurs — verifie une
@@ -479,6 +547,41 @@ async function worker() {
     for (const lang of langs) {
       const v = inspections[lang].judged;
       if (!v) { tally["skipped:transient"] = (tally["skipped:transient"] || 0) + 1; continue; }
+      const attendu = lireAttendu(PANNEAU_ATTENDU.get(`${g.aniId}:${lang}`));
+      const sansVf = (s) => String(s || "").replace(/-vf$/, "");
+      const va = g.source === "voiranime";
+      /* voir-anime : la page VF a son propre slug (`-vf`), il se compare tel
+         quel ; et l'inspection ne rend pas de decalage (le site le calcule a
+         l'execution), donc seul un attendu SANS decalage peut lui donner raison. */
+      const pareil = attendu && v.status === "verified" && (va
+        ? v.slug === attendu.slug && attendu.decalage === 0
+        : sansVf(v.slug) === sansVf(attendu.slug) && v.seasonDir === attendu.dossier && Number(v.epOffset || 0) === attendu.decalage);
+      const lu = (x) => (x.dossier ? `${x.slug}/${x.dossier}+${x.decalage}` : `${x.slug}+${x.decalage}`);
+      /* voir-anime, resolveur d'accord : on ecrit quand meme la ligne
+         d'ALIGNEMENT. Seule sa note dit au site de prendre le decalage tel quel
+         (0 compris) au lieu de le recalculer (pages/api/v2/source). */
+      if (va && attendu?.complet && pareil) {
+        inspections[lang].judged = {
+          status: "verified", note: "verify:alignement-voir-anime",
+          slug: attendu.slug, seasonDir: null, epOffset: attendu.decalage, episodeCount: null, confidence: 1,
+        };
+      }
+      if (attendu && !pareil) {
+        const dit = v.status === "verified" ? lu({ slug: v.slug, dossier: v.seasonDir, decalage: v.epOffset || 0 }) : `${v.status} (${v.note})`;
+        if (!IMPOSER || !attendu.complet) {
+          tally["conflit-parite"] = (tally["conflit-parite"] || 0) + 1;
+          console.log(`CONFLIT ${g.aniId} ${lang} : resolveur ${dit}, alignement ${attendu.complet ? "" : "partiel "}${lu(attendu)} — rien d'ecrit`);
+          continue;
+        }
+        console.log(`ALIGNEMENT ${g.aniId} ${lang} : resolveur ${dit} -> ${lu(attendu)}`);
+        inspections[lang].judged = {
+          status: "verified", note: va ? "verify:alignement-voir-anime" : "verify:alignement-anime-sama",
+          slug: attendu.slug, seasonDir: attendu.dossier, epOffset: attendu.decalage,
+          episodeCount: null, confidence: 1,
+        };
+      }
+      const v2 = inspections[lang].judged;
+      if (v2 !== v) Object.assign(v, v2);
       tally[v.status] = (tally[v.status] || 0) + 1;
       if (DRY) {
         const a = avant.get(`${g.aniId}:${g.source}:${lang}`) || {};

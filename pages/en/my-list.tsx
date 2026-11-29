@@ -12,6 +12,7 @@ import { listLabel, STATUS_TO_LIST, LIST_COLORS } from "@/components/anime/v2/he
 import { useLocalList, LocalEntry } from "@/lib/list/localList";
 import { useStreak } from "@/lib/stats/streak";
 import QueueSection from "@/components/list/QueueSection";
+import LocalProfile from "@/components/profile/LocalProfile";
 
 /**
  * Local "My List" — the localStorage-backed list (lib/list/localList.ts), read
@@ -65,15 +66,14 @@ export default function MyList() {
         {/* Une seule expression : deux enfants texte se retrouvent séparés par
             un `<!-- -->` visible dans l'onglet (cf. pages/en/profile/[user]). */}
         <title>{`${t("nav.myList")} • AniScroll`}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="icon" type="image/png" href="/logo.png" />
       </Head>
       <Navbar withNav toTop shrink bgHover scrollP={110} paddingY={"py-1"} />
 
-      {/* Sur `dev`, un visiteur deconnecte voit ici la coquille de profil
-          (`components/profile/LocalProfile`). Le socle n'emporte pas le profil :
-          tout le monde voit la liste, comme en prod aujourd'hui. */}
-      {(
+      {!session?.user ? (
+        <LocalProfile />
+      ) : (
       <>
       <div className="as-fade-in min-h-screen w-full max-w-screen-lg mx-auto px-4 pt-28 pb-16">
         <div className="mb-8 flex items-start justify-between gap-4">
@@ -159,7 +159,7 @@ export default function MyList() {
                       />
                       {listLabel(t, label)}
                     </h2>
-                    <div className="overflow-hidden rounded-lg bg-white/[0.03] ring-1 ring-white/5">
+                    <div className="overflow-hidden rounded-lg as-clip-bg [--clip-bg:rgba(255,255,255,0.03)] ring-1 ring-white/5">
                       {g.entries.map((e) => (
                         <Link
                           key={e.mediaId}

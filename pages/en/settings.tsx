@@ -21,9 +21,15 @@ import {
   SEEK_STEP_MAX,
 } from "@/lib/prefs/playerPrefs";
 import { useDataSaver, setDataSaver } from "@/lib/prefs/dataSaver";
+import {
+  useWatchProvider,
+  AMBIENT_BLUR_MIN,
+} from "@/lib/context/watchPageProvider";
 import { useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
+import { useBadgePrefs, setBadgeFx } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
 import { useHideSpoilers, setHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { useShowAdult, setShowAdult } from "@/lib/prefs/adultPrefs";
 import {
   usePreviewPrefs,
   setPreviewEnabled,
@@ -33,7 +39,6 @@ import {
 } from "@/lib/prefs/previewPrefs";
 import { useServerPref, setServerPref } from "@/lib/prefs/serverPref";
 import SERVERS from "@/lib/servers";
-import LangPreferenceModal from "@/components/watch/primary/LangPreferenceModal";
 import { useLangPrefEnabled, setLangPrefEnabled } from "@/lib/prefs/langPref";
 import {
   useServerPerfEnabled,
@@ -45,23 +50,14 @@ import { clearAllProgress } from "@/lib/watch/progress";
 import { pushKinds } from "@/lib/list/cloudSync";
 import { restoreDefaultSettings } from "@/lib/prefs/resetSettings";
 import { useAccent, setAccent, ACCENT_PRESETS, DEFAULT_ACCENT } from "@/lib/prefs/accentColor";
-import {
-  downloadExportXml,
-  importFromJson,
-  importFromAniListUsername,
-  importFromMalXml,
-  readFileText,
-  ImportResult,
-} from "@/lib/list/importExport";
+/* L'import/export de liste et le moteur de synchro ne servent qu'au clic d'un
+   bouton : charges a ce moment-la (`await import(...)` dans les gestionnaires),
+   ils ne pesent plus sur l'ouverture de la page. */
+import type { ImportResult } from "@/lib/list/importExport";
+const importExport = () => import("@/lib/list/importExport");
+const syncEngine = () => import("@/lib/list/syncEngine");
 import { useLocalList, clearLocalList } from "@/lib/list/localList";
-import {
-  fullSyncFromAniList,
-  fullSyncToAniList,
-  runAutoPauseSweep,
-} from "@/lib/list/syncEngine";
-import SyncDirectionModal, {
-  type SyncDirection,
-} from "@/components/shared/SyncDirectionModal";
+import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { useEffect, useRef, useState } from "react";
 import {
   LanguageIcon,
@@ -71,16 +67,32 @@ import {
   LockClosedIcon,
   ListBulletIcon,
   BellIcon,
+  TrophyIcon,
   CursorArrowRaysIcon,
   WrenchScrewdriverIcon,
   UserCircleIcon,
 } from "@heroicons/react/24/outline";
 import AccountSection from "@/components/auth/AccountSection";
 import ColorPicker from "@/components/shared/ColorPicker";
-import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
+
+/* Trois dialogues qui rendent `null` tant qu'ils sont fermes (`if (!open)
+   return null`) : la page statique a le meme HTML, et leur code arrive apres
+   l'hydratation au lieu de la retarder. */
+const SyncDirectionModal = dynamic(
+  () => import("@/components/shared/SyncDirectionModal"),
+  { ssr: false },
+);
+const DangerConfirmModal = dynamic(
+  () => import("@/components/shared/DangerConfirmModal"),
+  { ssr: false },
+);
+const LangPreferenceModal = dynamic(
+  () => import("@/components/watch/primary/LangPreferenceModal"),
+  { ssr: false },
+);
 
 // The visual keyboard shortcut editor is a heavy, rarely-opened overlay —
 // load it on demand (client-only) so it never weighs down the settings bundle.
@@ -201,16 +213,20 @@ function Toggle({
   label,
   desc,
   disabled = false,
+  id,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
   desc?: string;
   disabled?: boolean;
+  /** Ancre `?focus=<id>` : la page y defile et la met en evidence. */
+  id?: string;
 }) {
   return (
     <div
-      className={`flex items-start justify-between gap-4 py-3 ${
+      id={id ? `setting-${id}` : undefined}
+      className={`flex items-start justify-between gap-4 py-3 ${id ? "-mx-3 rounded-xl px-3" : ""} ${
         disabled ? "opacity-40" : ""
       }`}
     >
@@ -256,6 +272,7 @@ const SECTIONS: SectionDef[] = [
   { id: "browsing", labelKey: "settings.browsing.title", Icon: CursorArrowRaysIcon },
   { id: "player", labelKey: "settings.player.title", Icon: PlayCircleIcon },
   { id: "notifications", labelKey: "settings.notif.title", Icon: BellIcon },
+  { id: "badges", labelKey: "settings.badges.title", Icon: TrophyIcon },
   { id: "theme", labelKey: "settings.theme.title", Icon: SwatchIcon },
   { id: "sync", labelKey: "settings.sync.title", Icon: ArrowPathIcon },
   { id: "profile", labelKey: "settings.profile.title", Icon: LockClosedIcon, loggedInOnly: true },
@@ -349,6 +366,41 @@ function SettingsNav({
   );
 }
 
+/* Le meme sommaire, en barre horizontale sous la barre du haut (< md, la ou le
+   rail de gauche est masque). La page compte une quinzaine de sections : sans
+   lui, un telephone n'avait que le defilement pour aller aux Notifications.
+   La puce active suit la section a l'ecran (meme `active` que le rail) et se
+   ramene dans la barre quand elle en sort. */
+function SettingsNavMobile({ sections, active }: { sections: SectionDef[]; active: string }) {
+  const { t } = useTranslation();
+  const barRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const chip = barRef.current?.querySelector<HTMLElement>(`[data-sec="${active}"]`);
+    chip?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [active]);
+  return (
+    <div
+      ref={barRef}
+      className="as-settings-bar md:hidden fixed left-0 right-0 top-[64px] z-[800] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2"
+    >
+      {sections.map(({ id, labelKey, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          data-sec={id}
+          onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 min-h-[36px] text-[13px] font-medium ring-1 transition-colors ${
+            active === id ? "bg-action/15 text-action ring-action/40" : "text-white/70 ring-white/10"
+          }`}
+        >
+          <Icon className="h-4 w-4" />
+          {t(labelKey)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Settings() {
   /* « Reglages » : simplement ouvrir cette page. `recordFlag` n'ecrit que la
      premiere fois, donc les visites suivantes ne coutent rien -- ni ecriture,
@@ -368,9 +420,12 @@ export default function Settings() {
   const syncPrefs = useSyncPrefs();
   const playerPrefs = usePlayerPrefs();
   const dataSaver = useDataSaver();
+  const { ambientBlur, setAmbientBlur } = useWatchProvider();
   const notifPrefs = useNotifPrefs();
+  const badgePrefs = useBadgePrefs();
   const clickTarget = useClickTarget();
   const hideSpoilers = useHideSpoilers();
+  const showAdult = useShowAdult();
   const previewPrefs = usePreviewPrefs();
   const serverPref = useServerPref();
   const serverPerfEnabled = useServerPerfEnabled();
@@ -485,7 +540,9 @@ export default function Settings() {
     return () => {
       if (pendingAutoPauseSweep.current) {
         pendingAutoPauseSweep.current = false;
-        runAutoPauseSweep().catch(() => {});
+        syncEngine()
+          .then((m) => m.runAutoPauseSweep())
+          .catch(() => {});
       }
     };
   }, []);
@@ -525,6 +582,29 @@ export default function Settings() {
   };
 
   // ── Left-nav scroll-spy ──────────────────────────────────────────
+  /* `?focus=<id>` : on arrive d'un lien qui vise UN reglage (ex. la page -18
+     bloquee). On y defile, on le met en evidence, on donne le focus a son
+     interrupteur. */
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("focus");
+    if (!id) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`setting-${id}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.querySelector("button")?.focus({ preventScroll: true });
+      el.animate(
+        [
+          { backgroundColor: "rgba(233,69,96,.22)", boxShadow: "0 0 0 2px rgba(233,69,96,.75), 0 0 24px rgba(233,69,96,.35)" },
+          { backgroundColor: "rgba(233,69,96,.10)", boxShadow: "0 0 0 2px rgba(233,69,96,.45), 0 0 14px rgba(233,69,96,.15)", offset: 0.6 },
+          { backgroundColor: "rgba(233,69,96,0)", boxShadow: "0 0 0 2px rgba(233,69,96,0), 0 0 0 rgba(233,69,96,0)" },
+        ],
+        { duration: 2600, easing: "ease-out" },
+      );
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Track which section is in view so the sticky nav can highlight it. The
   // section list adapts to login state (profile section is logged-in only).
   const navSections = SECTIONS.filter((s) => !s.loggedInOnly || isLoggedIn);
@@ -571,6 +651,7 @@ export default function Settings() {
   const runPull = async (replace = false) => {
     setSyncing(true);
     try {
+      const { fullSyncFromAniList, runAutoPauseSweep } = await syncEngine();
       const r = await fullSyncFromAniList({ replace });
       if (r.ok) {
         notify.success(t("settings.sync.synced", { count: r.count }));
@@ -597,6 +678,8 @@ export default function Settings() {
     setSyncPrefs({ enabled: true, directionChosen: true });
     setSyncing(true);
     try {
+      const { fullSyncFromAniList, fullSyncToAniList, runAutoPauseSweep } =
+        await syncEngine();
       const r =
         direction === "fromAniList"
           ? await fullSyncFromAniList({ replace: true })
@@ -636,6 +719,7 @@ export default function Settings() {
     setBusy(true);
     setMalProgress(null);
     try {
+      const { downloadExportXml } = await importExport();
       const r = await downloadExportXml((done, total) =>
         setMalProgress({ done, total }),
       );
@@ -667,6 +751,8 @@ export default function Settings() {
     setBusy(true);
     setMalProgress(null);
     try {
+      const { readFileText, importFromMalXml, importFromJson } =
+        await importExport();
       const text = await readFileText(file);
       const isXml =
         file.name.toLowerCase().endsWith(".xml") ||
@@ -693,6 +779,7 @@ export default function Settings() {
     if (!aniUsername.trim()) return;
     setBusy(true);
     try {
+      const { importFromAniListUsername } = await importExport();
       reportResult(await importFromAniListUsername(aniUsername, importMode));
     } catch (e: any) {
       notify.error(
@@ -714,7 +801,7 @@ export default function Settings() {
           name="description"
           content="Customize how AniScroll looks and which language anime titles appear in."
         />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="icon" type="image/png" href="/logo.png" />
       </Head>
       <Navbar withNav={true} scrollP={5} shrink={true} />
@@ -760,6 +847,7 @@ export default function Settings() {
       {/* Fixed full-height left rail (desktop). Out of normal flow, so the
           content below is pushed right by a matching margin. */}
       <SettingsNav sections={navSections} active={activeSection} />
+      <SettingsNavMobile sections={navSections} active={activeSection} />
 
       <div className="as-fade-in min-h-screen py-16 md:py-0">
         <div className="max-w-screen-md w-full mx-auto px-4 pt-28 pb-10">
@@ -773,7 +861,7 @@ export default function Settings() {
           <AccountSection />
 
           {/* ── Language (anime titles + interface) ──────────────── */}
-          <section id="language" className="pb-10 scroll-mt-24">
+          <section id="language" className="pb-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.language.title")}</h2>
             <p className="text-white/60 text-sm mb-6">{t("settings.language.desc")}</p>
 
@@ -811,7 +899,7 @@ export default function Settings() {
           </section>
 
           {/* ── Browsing (click target, spoilers) ────────────────── */}
-          <section id="browsing" className="py-10 scroll-mt-24">
+          <section id="browsing" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.browsing.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.browsing.desc")}</p>
 
@@ -836,6 +924,13 @@ export default function Settings() {
                 desc={t("settings.browsing.hideSpoilersDesc")}
                 checked={hideSpoilers}
                 onChange={setHideSpoilers}
+              />
+              <Toggle
+                id="showAdult"
+                label={t("settings.browsing.showAdult")}
+                desc={t("settings.browsing.showAdultDesc")}
+                checked={showAdult}
+                onChange={setShowAdult}
               />
               <Toggle
                 label={t("settings.browsing.hoverPreview")}
@@ -884,7 +979,7 @@ export default function Settings() {
           </section>
 
           {/* ── Video player ─────────────────────────────────────── */}
-          <section id="player" className="py-10 scroll-mt-24">
+          <section id="player" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.player.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.player.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
@@ -994,6 +1089,32 @@ export default function Settings() {
                 checked={dataSaver}
                 onChange={setDataSaver}
               />
+              {/* Flou de la lumiere d'ambiance. Le contexte du lecteur vit dans
+                  _app : le lecteur relit la valeur sans recharger. */}
+              <div className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">
+                    {t("settings.player.ambientBlur")}
+                  </div>
+                  <div className="text-white/50 text-xs mt-0.5">
+                    {t("settings.player.ambientBlurDesc")}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <input
+                    type="range"
+                    min={AMBIENT_BLUR_MIN}
+                    max={100}
+                    step={1}
+                    value={ambientBlur}
+                    onChange={(e) => setAmbientBlur(e.target.value)}
+                    className="w-32 accent-action cursor-pointer"
+                  />
+                  <span className="text-sm tabular-nums text-white/80 w-12 text-right">
+                    {ambientBlur}%
+                  </span>
+                </div>
+              </div>
               {/* Le pas des raccourcis avancer / reculer. Pose juste au-dessus
                   du bouton du clavier : c'est le meme sujet, et le nombre
                   choisi ici s'affiche sur les deux touches correspondantes de
@@ -1050,7 +1171,7 @@ export default function Settings() {
           </section>
 
           {/* ── Notifications ────────────────────────────────────── */}
-          <section id="notifications" className="py-10 scroll-mt-24">
+          <section id="notifications" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.notif.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.notif.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
@@ -1076,8 +1197,35 @@ export default function Settings() {
             <p className="text-white/40 text-xs mt-3">{t("settings.notif.note")}</p>
           </section>
 
+          {/* ── Badges ───────────────────────────────────────────────
+              LE VRAI CORRECTIF À `prefers-reduced-motion`, ET C'EST POUR ÇA
+              QUE CETTE SECTION EXISTE. La notification de badge a cessé de
+              suivre le réglage système (cf. le bloc dédié de globals.css) :
+              Windows livre « Effets d'animation » désactivé sur beaucoup de
+              postes, ce qui met Chrome en `reduce` sans que personne n'ait
+              jamais demandé moins d'animations à un site — et le `display:none`
+              tombait sur exactement ce qui FAIT la récompense. On avait écrit
+              alors que le correctif était un réglage DU SITE, distinct de celui
+              du système. Le voici.
+
+              Un second interrupteur coupait le carillon du badge ; le carillon
+              a été abandonné le 23/09 et il est parti avec. */}
+          <section id="badges" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+            <h2 className="text-xl font-semibold mb-1">{t("settings.badges.title")}</h2>
+            <p className="text-white/60 text-sm mb-4">{t("settings.badges.desc")}</p>
+            <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
+              <Toggle
+                label={t("settings.badges.fx")}
+                desc={t("settings.badges.fxDesc")}
+                checked={badgePrefs.fx}
+                onChange={setBadgeFx}
+              />
+            </div>
+            <p className="text-white/40 text-xs mt-3">{t("settings.badges.note")}</p>
+          </section>
+
           {/* ── Theme (accent colour) ────────────────────────────── */}
-          <section id="theme" className="py-10 scroll-mt-24">
+          <section id="theme" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.theme.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.theme.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 p-4">
@@ -1145,7 +1293,7 @@ export default function Settings() {
           </section>
 
           {/* ── AniList synchronisation ──────────────────────────── */}
-          <section id="sync" className="py-10 scroll-mt-24">
+          <section id="sync" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.sync.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.sync.desc")}</p>
 
@@ -1340,7 +1488,7 @@ export default function Settings() {
 
           {/* ── Profile visibility (logged-in only) ──────────────── */}
           {isLoggedIn && (
-            <section id="profile" className="py-10 scroll-mt-24">
+            <section id="profile" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
               <h2 className="text-xl font-semibold mb-1">{t("settings.profile.title")}</h2>
               <p className="text-white/60 text-sm mb-4">{t("settings.profile.desc")}</p>
               <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
@@ -1357,7 +1505,7 @@ export default function Settings() {
           )}
 
           {/* ── My list (local) ──────────────────────────────────── */}
-          <section id="list" className="py-10 scroll-mt-24">
+          <section id="list" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.list.title")}</h2>
             <p className="text-white/60 text-sm mb-4">
               {t("settings.list.desc", { count: localList.length })}
@@ -1447,7 +1595,7 @@ export default function Settings() {
           </section>
 
           {/* ── Advanced (maintenance) ────────────────────────────── */}
-          <section id="advanced" className="py-10 scroll-mt-24">
+          <section id="advanced" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.advanced.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.advanced.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 divide-y divide-white/5">

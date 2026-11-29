@@ -57,10 +57,9 @@ html.tab-hidden *::after {
 .as-fade-in {
   animation: as-fade-in 0.3s ease both;
 }
-/* Squelette de navigation (components/shared/RouteSkeleton) : il apparait des
-   le clic, mais en 120 ms — une navigation servie par le cache se termine
-   souvent avant, et un squelette plein cadre d'une frame se lirait comme un
-   clignotement. */
+/* Squelette de navigation (components/shared/RouteSkeleton) : il n'apparait
+   qu'apres 120 ms de navigation (minuteur JS, pour qu'un clic servi par le
+   cache ne montre rien), puis en fondu de 120 ms. */
 .as-route-skeleton {
   animation: as-fade-in 0.12s ease-out both;
 }
@@ -76,7 +75,6 @@ html.tab-hidden *::after {
   --as-pop-from: 0.9;
   animation: as-pop-in 0.35s ease both;
 }
-
 /* Hover preview popup (components/shared/HoverPreview) — Hayase's `load-in`,
    same 0.3s ease, same 1.2rem rise and 0.95 scale. Ours is portalled and
    already positioned in px, so there is no -50% translate to carry through. */
@@ -89,6 +87,25 @@ html.tab-hidden *::after {
 .as-preview-root {
   will-change: transform;
   animation: 0.3s ease 0s 1 as-preview-in;
+}
+
+/* Lumiere d'ambiance du LECTEUR : les canvas que le moteur de
+   « Ambient light for YouTube » (lib/vendor/youtube-ambilight, MIT) installe
+   dans LiveAmbient. Chacun couvre la boite du lecteur ; le moteur les agrandit
+   lui-meme par `transform: scale()` autour du centre. */
+.ambientlight__projectors,
+.ambientlight__projector-list,
+.ambientlight__projector,
+.ambientlight__shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.ambientlight__projector {
+  contain: strict;
+  background: none;
 }
 
 /* Ambient light. The banner artwork, blown past the card's edges, blurred and
@@ -174,23 +191,8 @@ html.tab-hidden *::after {
    larger and fainter), where the falloff is a property of the stack and needs
    no mask at all. */
 
-/* Placeholder for the preview banner while its URL is still in flight. A calm
-   sweep, not a spinner: it is on screen for a fraction of a second at most. */
-@keyframes as-preview-shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
-.as-preview-skeleton {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.03) 0%,
-    rgba(255, 255, 255, 0.07) 50%,
-    rgba(255, 255, 255, 0.03) 100%
-  );
-  background-size: 200% 100%;
-  animation: as-preview-shimmer 1.4s linear infinite;
-}
+/* Plus de squelette dans l'emplacement de la banniere de l'apercu (20/11/2026,
+   Luc) : l'emplacement montre le fond de la carte jusqu'a l'arrivee de l'image. */
 
 /* The banner fades into the card body instead of ending on a hard edge.
 
@@ -292,6 +294,85 @@ body,
   display: none;
   width: 0;
   height: 0;
+}
+
+/* Barre verticale des menus et panneaux (souris seulement) : fine et pale au
+   repos, plus visible quand la souris entre dans le panneau, rose quand on la
+   tient. 12 px de zone de prise pour 4 px dessines (bordure transparente),
+   poignee de 40 px minimum, decollee des coins arrondis par la marge du rail.
+   height: 0 garde les barres horizontales (carrousels) cachees. La page
+   elle-meme reste sans barre : html/body portent `scrollbar-width: none`, qui
+   l'emporte sur ::-webkit-scrollbar depuis Chrome 121. Firefox inchange. */
+@media (hover: hover) and (pointer: fine) {
+  *::-webkit-scrollbar {
+    display: block;
+    width: 12px;
+    height: 0;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 10px 0;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+    min-height: 40px;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+  }
+  *:hover::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.26);
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background: rgba(255, 255, 255, 0.42);
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-thumb:active {
+    border-width: 3px;
+    background: #e8456b;
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* La barre de la page collée au contenu (components/PageScrollbar.tsx).
+   Le rail fait 16 px de large (zone de survol et de prise), la poignée en
+   dessine 6 ; invisible tant qu'on ne défile pas et qu'on ne le survole pas. */
+.as-page-rail {
+  position: fixed;
+  /* Centrée entre le bord de l'écran et les cartes flottantes du coin
+     (`fixed right-6`, 24 px) : milieu de la poignée à 12 px du bord. */
+  right: 4px;
+  z-index: 40;
+  width: 16px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.as-page-rail[data-on] {
+  opacity: 1;
+}.as-page-thumb {
+  position: absolute;
+  top: 0;
+  left: 5px;
+  width: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: grab;
+  transition: left 0.15s ease, width 0.15s ease, background-color 0.15s ease;
+}
+.as-page-rail:hover .as-page-thumb,
+.as-page-rail[data-drag] .as-page-thumb {
+  left: 4px;
+  width: 8px;
+  background: rgba(255, 255, 255, 0.5);
+}
+.as-page-rail[data-drag] .as-page-thumb {
+  background: rgba(255, 255, 255, 0.62);
+  cursor: grabbing;
 }
 
 /* Exception: the fullscreen score-grid pan canvas WANTS a visible scrollbar so
@@ -620,6 +701,24 @@ a {
   pointer-events: none;
   z-index: 1;
   transition: opacity 0.25s ease-out;
+}
+/* UNE SEULE DÉCOUPE POUR TOUT LE LECTEUR (28/10/2026, Luc : liseré sombre
+   dans les coins). Chaque couche — le noir du conteneur, la vidéo, la vignette,
+   le voile dégradé des commandes — était arrondie et lissée SÉPARÉMENT : au
+   pixel du bord, chacune assombrissait ce que les autres laissaient passer, et
+   le coin finissait en fil sombre et dentelé. Les couches sont désormais
+   carrées et le lecteur entier est coupé d'un trait (`clip-path`) : un seul
+   lissage, coin net (comparé à l'image, 10×).
+   PAS PENDANT QU'UN MENU EST OUVERT : les menus vivent dans le lecteur (pour
+   le plein écran) et un grand menu sur un lecteur bas peut dépasser du cadre ;
+   la découpe le couperait. PAS EN PLEIN ÉCRAN : rien n'y est arrondi. */
+.vds-player:not([data-fullscreen]):not(:has(.vds-menu-items[data-open])) {
+  clip-path: inset(0 round var(--video-border-radius, 12px));
+}
+.vds-player [data-media-provider],
+.vds-player .vds-controls[data-visible],
+.vds-player .as-cover {
+  border-radius: 0 !important;
 }
 .vds-player[data-started] .as-cover,
 .vds-player .as-cover-off {
@@ -1952,6 +2051,19 @@ input[type="number"] {
      same capsule, so it fills each segment with a clean rounded cap. */
   clip-path: inset(0 4px 0 0 round 999px);
 }
+/* La barre grossit sur TOUTE la zone du curseur, comme l'apercu d'image
+   (HoverPreview ecoute le .vds-time-slider entier) : Vidstack ne faisait grossir
+   que la capsule survolee, et seulement pile dessus (5 px), si bien que l'apercu
+   s'affichait sans que la barre reagisse (13/11/2026, Luc). Toute la barre
+   grossit, une seule capsule comprise, et reste grosse pendant un glisser. */
+.vds-time-slider:is(:hover, [data-dragging]) .vds-slider-chapter {
+  transform: scaleY(2);
+  transition: transform 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+.vds-time-slider .vds-slider-chapter {
+  transition: transform 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+
 /* Last capsule has no neighbour → no right gap, just the rounded cap. */
 .vds-time-slider .vds-slider-chapter:last-child {
   clip-path: inset(0 0 0 0 round 999px);
@@ -2208,6 +2320,469 @@ input[type="number"] {
   z-index: 0;
   overflow: hidden;
 }
+
+/* ── La scène (components/profile/ProfileStage.tsx) ─────────────────────
+   En édition, le profil recule dans un cadre arrondi et le studio range ses
+   outils dans la marge. 7 % de marge de chaque côté : c'est la place que
+   BannerStudio donne à sa barre du haut, à son rail et à sa barre du bas
+   (`h-[7vh]`, `w-[7vw]`) — les deux nombres vont ensemble. */
+:root {
+  --as-scene-s: 0.86;
+  --as-scene-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  /* Second temps (`.is-docked`) : le cadre glisse à droite et laisse à gauche
+     la colonne du menu des fonds. Ces valeurs ne sont que des replis : la
+     géométrie réelle est calculée en pixels par `sceneGeometry`
+     (ProfileStage.tsx) et posée sur <html> à l'entrée en scène — le cadre,
+     le menu et la barre du bas lisent les mêmes variables. */
+  --as-scene-s1-x: 7vw;
+  --as-scene-s1-y: 7vh;
+  --as-scene-zoom: 0.71;
+  --as-scene-dock-x: 27vw;
+  --as-scene-dock-y: 7vh;
+  --as-scene-dock-w: 100vw;
+  --as-scene-dock-h: 100vh;
+  --as-scene-top: 7vh;
+  --as-scene-menu-left: 1.5vw;
+  --as-scene-menu-w: 24vw;
+  --as-scene-menu-from: -20vw;
+  --as-scene-frame-left: 27vw;
+  --as-scene-frame-right: 2vw;
+  --as-scene-frame-bottom: 78.5vh;
+}
+/* L'écran n'est PAS masqué hors scène : le papier peint y vit en permanence
+   (ProfileHero), et un simple conteneur sans style ne change rien à son
+   `position: fixed`. */
+.as-scene-back {
+  display: none;
+}
+.as-scene-back.is-fixed {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background:
+    radial-gradient(80% 60% at 50% 45%, rgba(233, 69, 96, 0.06), transparent 70%),
+    #060609;
+  opacity: 0;
+  transition: opacity 0.5s var(--as-scene-ease);
+}
+.as-scene-back.is-shrunk {
+  opacity: 1;
+}
+.as-scene-screen.is-fixed {
+  display: block;
+  position: fixed;
+  z-index: 10001;
+  overflow: hidden;
+  background: #0c0d10;
+}
+/* LE BORD DU CADRE PASSE PAR-DESSUS LE PROFIL (25/10/2026, Luc : « le bord
+   noir de la fenêtre doit être par-dessus les éléments de la page, pas
+   l'inverse »). Il était peint par l'écran, SOUS la scène : une carte qui
+   arrivait au bord le recouvrait. Un calque vide, posé APRÈS la scène, qui suit
+   exactement l'écran (mêmes règles is-fixed / is-shrunk / is-docked) et ne
+   peint que ce bord : 2 px d'écran couleur de page (la marge du papier peint,
+   `.as-page-plate` plus bas). Transparent aux clics. Pas de
+   clip-path sur la scène à la place : il en ferait une racine de fond, et le
+   flou des cartes ne verrait plus le papier peint. */
+.as-scene-rim {
+  display: none;
+}
+.as-scene-rim.is-fixed {
+  display: block;
+  position: fixed;
+  z-index: 10003;
+  pointer-events: none;
+  /* LE BORD ENTIER EST ICI, AU-DESSUS DU PROFIL (25/10/2026, Luc : « un trou
+     entre la bordure et le fond noir, on voit les widgets à travers »). Le
+     liseré extérieur était peint par l'ÉCRAN, SOUS le profil : celui-ci, qui
+     dépasse d'un pixel au bord du cadre selon l'arrondi de la réduction,
+     passait par-dessus. Même dessin qu'avant, déplacé ici :
+       — 2 px sombres à l'intérieur (inchangé) ;
+       — le liseré d'1 px, en couleur OPAQUE (#1a1a1d = le blanc à 8 % d'avant
+         posé sur le fond de salle), sans quoi ce qui dépasse se verrait au
+         travers ;
+       — puis 2 px du fond de salle (#060609), invisibles, qui recouvrent ce
+         qui dépasse encore. Pas de bordure en plus (Luc, même jour). */
+  box-shadow:
+    inset 0 0 0 calc(2px / var(--as-scene-zoom, 1)) #0c0d10,
+    0 0 0 1px #1a1a1d,
+    0 0 0 calc(3px / var(--as-scene-zoom, 1)) #060609;
+}
+.as-stage.is-fixed {
+  position: fixed;
+  z-index: 10002;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Pas de barre de défilement : elle tombait en plein dans le cadre, à
+     l'échelle réduite. Remplacée par le pouce qui apparaît, ci-dessous. */
+  scrollbar-width: none;
+}
+.as-stage.is-fixed::-webkit-scrollbar {
+  display: none;
+}
+/* La poignée entre le menu et le cadre (ProfileStage) : tout l'écart entre
+   les deux se saisit, et un trait apparaît au survol. Elle n'existe qu'une
+   fois le cadre glissé — avant, il n'y a rien à répartir. Sous 1024 px la
+   colonne n'existe pas, la poignée non plus. */
+.as-scene-split {
+  display: none;
+  position: fixed;
+  z-index: 10004;
+  top: var(--as-scene-top);
+  bottom: 22px;
+  left: calc(var(--as-scene-menu-left) + var(--as-scene-menu-w));
+  width: max(12px, var(--as-scene-gap, 12px));
+  cursor: col-resize;
+  touch-action: none;
+}
+html.as-scene-docked .as-scene-split {
+  display: block;
+}
+/* Le trait apparaît en fondu une fois le cadre posé (0,45 s de glissement) :
+   affiché d'emblée, il surgissait seul au milieu d'un écran encore en
+   mouvement. Opacité seule — la transformation du trait le centre. */
+@keyframes as-scene-fade-in {
+  from { opacity: 0; }
+}
+html.as-scene-docked .as-scene-split::after {
+  animation: as-scene-fade-in 0.3s ease 0.45s both;
+}
+@media (max-width: 1023px) {
+  html.as-scene-docked .as-scene-split {
+    display: none;
+  }
+}
+.as-scene-split::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 56px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  transform: translate(-50%, -50%);
+  transition: background-color 0.15s ease, height 0.2s ease;
+}
+.as-scene-split:hover::after,
+html.as-scene-resizing .as-scene-split::after {
+  height: 96px;
+  background: var(--brand-primary, #e94560);
+}
+/* Pendant qu'on tire : le cadre et le menu suivent le pointeur sans délai,
+   et rien ne se sélectionne au passage. */
+html.as-scene-resizing .as-stage.is-fixed,
+html.as-scene-resizing .as-scene-screen.is-fixed,
+html.as-scene-resizing .as-scene-rim.is-fixed,
+html.as-scene-resizing .as-scene-ui-left,
+html.as-scene-resizing .as-scene-ui-bottom {
+  transition: none;
+}
+html.as-scene-resizing,
+html.as-scene-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+/* Le pouce qui la remplace (ProfileStage) : dans la MARGE à droite du cadre,
+   jamais sur le profil, et au-dessus du studio (z 10003) pour que rien ne le
+   recouvre. ProfileStage le cale en pixels écran sur le cadre visible. La
+   gouttière entière se survole et se clique ; le pouce n'apparaît qu'au
+   défilement ou au survol. */
+.as-scene-gutter {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10004;
+  width: 12px;
+  cursor: pointer;
+  touch-action: none;
+}
+/* ELLE SUIT LE CADRE PAR UNE TRANSFORMATION (22/10/2026), comme la case
+   musique (`.as-scene-follow`) : même durée, même courbe, mêmes classes de
+   <html>, donc sur le compositeur pendant que le studio bloque le fil
+   principal. À 4 px du bord droit intérieur du cadre (12 + 4 = 16 px),
+   12 px sous son haut et au-dessus de son bas. La hauteur, elle, se pose
+   d'un coup sur celle du cadre arrivé. Plein écran (avant le recul) : rien. */
+html.as-scene-shrunk .as-scene-gutter {
+  display: block;
+  transform: translate(
+    calc(var(--as-scene-s1-x) + var(--as-scene-s) * var(--as-scene-W) - 16px),
+    calc(var(--as-scene-s1-y) + 12px)
+  );
+  height: calc(var(--as-scene-s) * var(--as-scene-H) - 24px);
+  transition: transform 0.5s var(--as-scene-ease);
+}
+html.as-scene-docked .as-scene-gutter {
+  transform: translate(
+    calc(var(--as-scene-W) - var(--as-scene-frame-right) - 16px),
+    calc(var(--as-scene-dock-y) + 12px)
+  );
+  height: calc(var(--as-scene-frame-bottom) - var(--as-scene-dock-y) - 24px);
+  transition-duration: 0.45s;
+}
+html.as-scene-resizing .as-scene-gutter {
+  transition: none;
+}
+/* Elle paraît avec le recul : elle part du bord de l'écran plein, là où est
+   le cadre à cet instant. */
+@starting-style {
+  html.as-scene-shrunk .as-scene-gutter {
+    transform: translate(calc(var(--as-scene-W) - 16px), 12px);
+  }
+}
+/* Fin, contre le bord intérieur droit du cadre ; il s'élargit un peu sous la
+   souris pour se saisir, sans jamais redevenir une barre. */
+.as-scene-thumb {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.4s ease, width 0.15s ease, background-color 0.15s ease;
+  will-change: transform;
+  /* Le calque est transparent aux clics, le pouce non : il se saisit. */
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+/* Une zone de prise plus large que le trait : 4 px se visent mal. */
+.as-scene-thumb::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+.as-scene-thumb.is-on,
+.as-scene-thumb:hover {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+.as-scene-thumb:hover,
+.as-scene-thumb.is-held {
+  width: 6px;
+  background: rgba(255, 255, 255, 0.75);
+}
+.as-scene-thumb.is-held {
+  cursor: grabbing;
+}
+/* SEULE LA TRANSFORMATION S'ANIME, et c'est ce qui rend le mouvement fluide.
+   Le rayon des coins et l'ombre étaient animés aussi : deux propriétés qui
+   forcent à REPEINDRE tout le profil (bandeau, widgets, flous) à chaque image,
+   là où une transformation ne fait que déplacer une texture déjà peinte. Ils
+   sont donc posés d'un coup à l'entrée — 28 px de mise en page, soit ~24 px
+   au premier temps et ~20 px une fois glissé, et une ombre que le fond de
+   salle découvre en fondu de toute façon. `will-change` fait peindre la
+   texture une fois pour toutes avant le premier pas. */
+/* LA BOÎTE ET SON ÉCHELLE (sceneGeometry, ProfileStage.tsx). Origine en haut
+   à gauche pour les deux temps, la translation fait le placement :
+     — premier temps : la boîte a la taille de la fenêtre, réduite et centrée ;
+     — second temps (O1, 10/10) : la boîte prend la forme de la ZONE (zone ÷
+       zoom), réduite au zoom et posée sur la zone — le cadre la remplit, ses
+       bords tombent sur ceux du menu et de la barre du bas.
+   En « Ajuster », la largeur de la boîte reste celle de la fenêtre : au
+   glissement, seule sa HAUTEUR change, et elle s'anime avec la transformation
+   (pas de remise en page du profil, la largeur ne bougeant pas). */
+.as-scene-screen.is-fixed,
+.as-scene-rim.is-fixed,
+.as-stage.is-fixed {
+  left: 0;
+  top: 0;
+  width: var(--as-scene-W, 100vw);
+  height: var(--as-scene-H, 100vh);
+  transform-origin: 0 0;
+  border-radius: 28px;
+  will-change: transform;
+  transition:
+    transform 0.5s var(--as-scene-ease),
+    height 0.45s var(--as-scene-ease);
+}
+/* Le liseré seul. L'ombre de 120 px qui l'accompagnait se repeignait à chaque
+   image du glissement (la hauteur de l'écran s'y anime), pour un effet nul :
+   noir sur le fond de salle presque noir (#060609). */
+/* (Le liseré a quitté l'écran pour `.as-scene-rim`, au-dessus du profil, le
+   25/10/2026 : peint ici, dessous, la scène le recouvrait.) */
+/* Le papier peint s'arrête à 2 px du bord du cadre. La scène (le profil) est
+   posée PAR-DESSUS l'écran, réduite : au pixel du bord elle ne couvre qu'à
+   moitié, et sous un pied de page opaque le papier peint perçait en liseré de
+   sa couleur (#1e161a mesuré sur un fond Cubes rose, 13/10/2026). Dessous, il
+   n'y a plus que la couleur de page, la même que celle du pied.
+   LA MARGE EST EN PIXELS D'ÉCRAN (÷ zoom). 2 px de mise en page ne valaient
+   que 1,6 px à 80 % : une colonne de papier peint non assombri perçait au
+   bord gauche du cadre (16/10/2026), et pire encore aux petits zooms. 3 px
+   d'écran, essayés ensuite, laissaient une bande sombre visible entre le
+   liseré et les affiches du mur, en haut et à gauche : 2 px, entre les deux. */
+.as-scene-screen.is-fixed .as-page-plate {
+  clip-path: inset(calc(2px / var(--as-scene-zoom, 1)) round calc(18px / var(--as-scene-zoom, 1)));
+}
+.as-scene-screen.is-shrunk,
+.as-scene-rim.is-shrunk,
+.as-stage.is-shrunk {
+  transform: translate(var(--as-scene-s1-x), var(--as-scene-s1-y)) scale(var(--as-scene-s));
+  /* RÉDUITS, PLUS DE `will-change`. Chrome fige la résolution d'un calque
+     `will-change: transform` : l'écran restait peint à 100 % puis réduit au
+     zoom de la scène, sous-échantillonné — les arêtes du mur d'animes qui
+     glisse scintillaient, et le flou des widgets en faisait un clignotement
+     entre deux affiches (16/10/2026 : la page était saine, la scène non). Les
+     transitions de `transform` restent sur le compositeur sans lui, et le
+     calque est repeint à la bonne échelle quand elles finissent. */
+  will-change: auto;
+}
+.as-scene-screen.is-docked,
+.as-scene-rim.is-docked,
+.as-stage.is-docked {
+  width: var(--as-scene-dock-w);
+  height: var(--as-scene-dock-h);
+  transform: translate(var(--as-scene-dock-x), var(--as-scene-dock-y)) scale(var(--as-scene-zoom));
+  /* Le rayon est appliqué AVANT l'échelle : 20 px à l'écran quel que soit le
+     zoom. */
+  border-radius: calc(20px / var(--as-scene-zoom));
+  transition-duration: 0.45s;
+}
+
+/* Les outils arrivent APRÈS le recul, chacun depuis son bord. */
+@keyframes as-scene-from-left {
+  from { opacity: 0; transform: translateX(-14px); }
+}
+@keyframes as-scene-from-bottom {
+  from { opacity: 0; transform: translateY(14px); }
+}
+/* LE BANDEAU DU HAUT DESCEND DU BORD DE L'ÉCRAN (25/10/2026, Luc : « comme
+   s'il venait du bord haut après la fin de l'animation, comme le bandeau du
+   bas »). Même signal que la barre du bas (`as-scene-docked`), même course
+   (sa hauteur entière, donc hors de la fenêtre au départ). */
+/* Le délai ne vaut qu'à l'ENTRÉE : à la fermeture, il remonte tout de suite. */
+.as-scene-ui-top {
+  transition:
+    transform 0.35s var(--as-scene-ease),
+    opacity 0.2s ease;
+}
+/* EN MÊME TEMPS QUE LA BARRE DU BAS (25/10/2026, Luc) : même délai, même
+   durée, même courbe — les deux bandeaux arrivent ensemble. */
+html.as-scene-docked .as-scene-ui-top {
+  transition:
+    transform 0.5s var(--as-scene-ease) 0.08s,
+    opacity 0.25s ease 0.08s;
+}
+html:not(.as-scene-docked) .as-scene-ui-top {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+/* LE MENU EST ACCROCHÉ AU BORD DU CADRE pendant le glissement, et c'est un
+   calcul, pas un réglage à l'œil. Le bord gauche du cadre va de sa place
+   centrée à sa place finale linéairement dans la progression de la courbe
+   (translation et échelle s'interpolent ensemble). Le menu part de la MÊME
+   distance (`--as-scene-menu-from`, calculée par sceneGeometry), avec la même
+   durée (0,45 s, celle de `.is-docked`) et la même courbe : l'écart entre les
+   deux reste constant à chaque image.
+
+   UNE TRANSITION, PAS UNE ANIMATION À DÉLAI : elle part quand ProfileStage
+   pose `as-scene-docked` sur <html>, dans la même image que le glissement du
+   cadre. Un délai CSS partait du montage du studio et prenait ~40 ms
+   d'avance — assez pour chevaucher le profil. Au retour, le menu repart avec
+   le cadre de la même façon. */
+.as-scene-ui-left {
+  transition:
+    transform 0.45s var(--as-scene-ease),
+    opacity 0.2s ease;
+}
+html:not(.as-scene-docked) .as-scene-ui-left {
+  transform: translateX(var(--as-scene-menu-from));
+  opacity: 0;
+  pointer-events: none;
+}
+/* La barre du bas suit le même signal, un temps après le menu, et MONTE DU
+   BAS DE L'ÉCRAN : elle part d'une hauteur entière de sa zone plus bas, donc
+   hors de la fenêtre, au lieu d'un simple frémissement de 14 px. */
+.as-scene-ui-bottom {
+  transition:
+    transform 0.5s var(--as-scene-ease) 0.08s,
+    opacity 0.25s ease 0.08s;
+}
+html:not(.as-scene-docked) .as-scene-ui-bottom {
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+}
+/* LA CASE MUSIQUE / VIDÉO DU STUDIO SUIT LE CADRE (22/10/2026) : 24 px de son
+   coin bas droit, comme sur le profil (`bottom-6 right-6`), à l'échelle de la
+   scène.
+   PAR UNE TRANSFORMATION, et rien d'autre : le cadre glisse sur le
+   compositeur, et pendant ce temps le studio monte ses menus — le fil
+   principal est bloqué 0,3 à 0,8 s (mesuré au CDP). Une case recalée en
+   JavaScript, ou animée sur `right`/`bottom`, restait figée puis sautait. Une
+   transition de `transform` tourne à côté du cadre, même durée, même courbe,
+   sur les mêmes classes de <html> (ProfileStage) : le coin bas droit du cadre
+   et celui de la case avancent du même pas. */
+.as-scene-follow {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  transform-origin: 100% 100%;
+  transform: translate(-24px, -24px);
+  transition: transform 0.5s var(--as-scene-ease);
+}
+html.as-scene-shrunk .as-scene-follow {
+  transform: translate(
+      calc(-1 * (var(--as-scene-s1-x) + 24px * var(--as-scene-s))),
+      calc(-1 * (var(--as-scene-s1-y) + 24px * var(--as-scene-s)))
+    )
+    scale(var(--as-scene-s));
+}
+html.as-scene-docked .as-scene-follow {
+  transform: translate(
+      calc(-1 * (var(--as-scene-frame-right) + 24px * var(--as-scene-zoom))),
+      calc(var(--as-scene-frame-bottom) - var(--as-scene-H) - 24px * var(--as-scene-zoom))
+    )
+    scale(var(--as-scene-zoom));
+  transition-duration: 0.45s;
+}
+html.as-scene-resizing .as-scene-follow {
+  transition: none;
+}
+/* Le studio monte sa case quand le recul est déjà parti (~0,1 s, le temps de
+   son rendu) : sans point de départ, elle apparaissait d'emblée à l'arrivée.
+   Elle part du coin de l'écran, là où était celle du profil, et sa
+   transition démarre DANS LE PASSÉ (délai négatif = le temps déjà écoulé,
+   posé par BannerStudio) : elle est tout de suite où en est le cadre. Le
+   délai ne vaut que pour le recul ; le glissement part avec le cadre. */
+html.as-scene-shrunk:not(.as-scene-docked) .as-scene-follow {
+  transition-delay: var(--as-follow-late, 0ms);
+}
+@starting-style {
+  html:not(.as-scene-docked) .as-scene-follow {
+    transform: translate(-24px, -24px);
+  }
+}
+.as-scene-pill { animation: as-scene-from-bottom 0.35s var(--as-scene-ease) both; }
+/* Au retour, la navbar était cachée par l'écran de la scène et surgissait à
+   la fin : elle entre en fondu, avec une descente à peine sensible. */
+@keyframes as-scene-nav-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+/* 0,2 s de délai (25/10/2026, Luc) : partie avec la fin du cadre, elle se
+   superposait à lui. */
+html.as-scene-leave .as-navbar {
+  animation: as-scene-nav-in 0.5s var(--as-scene-ease) 0.2s both;
+}
+/* Et elle s'efface dès qu'on entre en édition, au lieu de rester visible
+   pendant tout le recul. */
+html.as-scene-nav-hidden .as-navbar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+/* PAS de coupure sous `prefers-reduced-motion`, délibérément : le poste de
+   l'auteur répond `reduce` (cf. la mémoire « poste en reduced-motion »), et
+   le recul est l'objet même de la demande. Il est court, sans rebond, et
+   déclenché par un clic — pas une animation qui s'impose au chargement. */
 .as-page-scrim {
   position: absolute;
   inset: 0;
@@ -2244,6 +2819,31 @@ input[type="number"] {
     rgba(12, 13, 16, 0) 100%
   );
 }
+/* La bannière du profil en bandeau : la courbe du fondu de la page d'info
+   (components/anime/v2/Hero.tsx, `bannerFade`), mais en MASQUE — l'image
+   devient transparente au lieu de virer au fond de la page, et le halo de
+   couleur posé dessous (ProfileHero) prend le relais sans coupure. */
+.as-strip-fade {
+  /* Queue allongée (25/11, Luc : « moins abrupte ») : l'image commence à
+     s'effacer plus tôt et ses derniers pourcents s'étirent, au lieu de
+     tomber de 18 % à 0 sur le dernier sixième. */
+  --as-strip-mask: linear-gradient(
+    180deg,
+    #000 0%,
+    rgba(0, 0, 0, 0.96) 15%,
+    rgba(0, 0, 0, 0.89) 28%,
+    rgba(0, 0, 0, 0.78) 40%,
+    rgba(0, 0, 0, 0.64) 51%,
+    rgba(0, 0, 0, 0.49) 61%,
+    rgba(0, 0, 0, 0.34) 70%,
+    rgba(0, 0, 0, 0.21) 79%,
+    rgba(0, 0, 0, 0.11) 87%,
+    rgba(0, 0, 0, 0.04) 94%,
+    transparent 100%
+  );
+  -webkit-mask-image: var(--as-strip-mask);
+  mask-image: var(--as-strip-mask);
+}
 .as-hero-cover {
   filter: blur(28px) saturate(1.3);
   transform: scale(1.35);
@@ -2269,6 +2869,73 @@ input[type="number"] {
    assombrit, celle qui est au-dessus ; ici, c'est la couleur, franche. */
 .as-hero-tint {
   background: var(--as-tint, #e94560);
+}
+/* Le défilement d'un fond à motifs (PlateBackground) : le calque glisse d'une
+   PÉRIODE exacte du motif (--pat-dx/--pat-dy, cf. lib/profile/patterns.ts) puis
+   repart de zéro — la dernière image est la première, la boucle est infinie
+   sans retour en arrière. La durée vient du curseur de vitesse.
+   PAS de garde `prefers-reduced-motion` : l'animation est une case que le
+   propriétaire a cochée lui-même, et Chrome répond `reduce` sur certains
+   postes — elle y aurait été invisible malgré le choix explicite. */
+/* C'est la POSITION du fond qui glisse, pas le calque : un calque translaté
+   devait déborder du cadre d'une période, et sur GPU ce débordement perçait
+   au pixel du bord en liseré de la couleur du motif (13/10/2026), masque et
+   `overflow: hidden` compris. Un fond qui glisse dans une boîte fixe n'a rien
+   hors du cadre. Chaque motif tient en UN calque de fond, d'où une seule
+   position à animer. Vers la droite et le bas. */
+.as-pattern-scroll {
+  animation: as-pattern-scroll 20s linear infinite;
+}
+@keyframes as-pattern-scroll {
+  from { background-position: 0 0; }
+  to { background-position: var(--pat-dx, 0px) var(--pat-dy, 0px); }
+}
+/* Le mur d'animés (components/profile/AnimeWall) : la translation de chaque
+   colonne est posée image par image par le composant ; ici, seulement de quoi
+   garder la colonne sur un calque GPU stable. */
+.as-wall-track {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+/* L'entrée des affiches (AnimeWall, 16/10/2026) : invisibles tant que leur
+   image n'est pas arrivée, puis elles montent en fondu, en cascade (`--d`).
+   SANS `prefers-reduced-motion` pour le fondu : ce réglage est actif sur le
+   poste de référence et l'entrée y serait invisible ; seul le déplacement
+   tombe sous `reduce`, l'opacité reste. */
+.as-wall-cover {
+  opacity: 0;
+}
+.as-wall-cover.is-in {
+  animation: as-wall-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) both;
+}
+@keyframes as-wall-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes as-wall-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+/* La flèche du sens choisi bat doucement dans ce sens (réglages du mur). */
+.as-wall-nudge-up { animation: as-wall-nudge 1.4s ease-in-out infinite; --nudge: -2px; }
+.as-wall-nudge-down { animation: as-wall-nudge 1.4s ease-in-out infinite; --nudge: 2px; }
+.as-wall-nudge-alt { animation: as-wall-nudge-alt 1.4s ease-in-out infinite; }
+@keyframes as-wall-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(var(--nudge)); }
+}
+@keyframes as-wall-nudge-alt {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.18); }
 }
 /* Le voile d'une plaque de COULEUR, bien plus léger que celui d'une
    illustration (`.as-page-scrim`, 0.72 / 0.28 / 0.6).
@@ -2349,17 +3016,211 @@ input[type="number"] {
    dix couches que le compositeur refiltre a chaque image. */
 /* Les cartes du profil — blocs de la grille et cartes de statistiques.
    `--as-plate-blur` est posé par la page quand le propriétaire a réglé un flou
-   dans le studio (0 par défaut, donc aucun coût pour tous les autres profils).
-   L'opacité du fond baisse en même temps : sur une carte à 0.72 d'opaque, un
-   flou d'arrière-plan ne se verrait tout simplement pas. */
+   dans le studio. L'opacité du fond baisse en même temps : sur une carte à 0.72
+   d'opaque, un flou d'arrière-plan ne se verrait tout simplement pas. */
 .as-stat-card {
   background: linear-gradient(
     145deg,
     rgba(20, 22, 28, var(--as-plate-a1, 0.72)),
     rgba(12, 13, 16, var(--as-plate-a2, 0.58))
   );
-  backdrop-filter: blur(var(--as-plate-blur, 0px));
-  -webkit-backdrop-filter: blur(var(--as-plate-blur, 0px));
+}
+/* Un widget en mode édition garde la transparence ci-dessus — on range le
+   profil tel qu'il sera vu — et ne fonce qu'au survol ou tenu : « c'est
+   celui-ci qu'on attrape ». `background` entier, pas une couleur : celle-ci
+   passerait SOUS le dégradé de `.as-stat-card`. */
+.as-widget-edit {
+  transition: background-color 0.15s ease;
+}
+/* PENDANT LE DÉPLACEMENT D'UN WIDGET (WidgetGrid, 25/10/2026) :
+   - les autres cartes ne se survolent pas (une seule classe sur le conteneur,
+     plutôt qu'une par carte, qui les refaisait toutes) ;
+   - les animations en boucle du profil se figent (`html.as-dragging`) : celles
+     qui repeignent (fond qui glisse, pastilles qui pulsent) refaisaient à
+     chaque image le flou des cartes posées dessus. Elles reprennent au lâcher,
+     là où elles s'étaient arrêtées. */
+.as-grid-dragging > section:not(.is-held) {
+  pointer-events: none;
+}
+html.as-dragging .as-pattern-scroll,
+html.as-dragging .as-airing-dot::after,
+html.as-dragging .as-dot-releasing,
+html.as-dragging .as-dot-upcoming,
+html.as-dragging .as-wall-nudge-up,
+html.as-dragging .as-wall-nudge-down,
+html.as-dragging .as-wall-nudge-alt,
+html.as-dragging .as-nudge {
+  animation-play-state: paused;
+}
+/* Un cran plus sombre que la carte au repos, pas un aplat : +0,14 d'opacité
+   sur le MÊME dégradé, donc le flou et l'image restent devinables dessous.
+   Le noir à 0,95 du premier jet éteignait la carte au passage de la souris. */
+.as-widget-edit:hover,
+.as-widget-edit.is-held {
+  background: linear-gradient(
+    145deg,
+    rgba(20, 22, 28, calc(var(--as-plate-a1, 0.72) + 0.14)),
+    rgba(12, 13, 16, calc(var(--as-plate-a2, 0.58) + 0.14))
+  );
+}
+
+/* ── LE FLOU DU STUDIO REMPLIT LA CARTE JUSQU'À SON LISERÉ ──────────────────
+   Le curseur « Flou » du studio remet sur chaque carte le `backdrop-filter`
+   que la note du dessus avait retiré. Il vit sur un calque à part, le
+   `::before`.
+
+   CE CALQUE A ÉTÉ MASQUÉ, et il ne faut pas le refaire. Pour éviter un
+   rectangle flou « à bord franc » (captures des 23-24/09, la carte à gauche de
+   la notification de badge), il s'éteignait jusqu'à zéro avant le bord : deux
+   dégradés croisés, fondu d'une fois et demie le rayon du flou, plafonné à
+   30 % du côté. Résultat, mesuré au CDP le 24/09 sur l'onglet Badges (11 px) :
+   une bande d'illustration NETTE de 20 px tout autour de chaque carte, et un
+   flou qui ne couvrait plus la boîte — ce qui a été signalé tel quel. Le bord
+   franc n'en est pas un défaut : chaque carte a son liseré (anneau ou
+   pointillés), c'est lui qui dessine le cadre, et un verre dépoli s'arrête à
+   son cadre.
+
+   ── LA CARTE GARDE LES DEUX RÔLES QUE LUI DONNAIT SON FILTRE ─────────────
+   Un `backdrop-filter`, même à `blur(0)`, fait de la carte un contexte
+   d'empilement et le bloc conteneur de ses descendants positionnés. On les lui
+   rend (`isolation`, `position`) pour que rien ne bouge dedans, et c'est aussi
+   ce qui place le calque (`z-index: -1`) SOUS le texte et au-dessus de la
+   teinte. Sous `:where()`, donc à spécificité nulle : `sticky` (l'aside) et
+   `absolute` (les widgets) gardent la main.
+
+   ── ET AUCUNE COUCHE QUAND LE FLOU VAUT 0 ─────────────────────────────────
+   `blur(var(--as-plate-blur, 0px))` n'était pas gratuit : un filtre nul reste
+   une couche que le compositeur relit à chaque image — 176 sur l'onglet Badges,
+   et pour TOUS les profils. Le calque n'existe plus que sous
+   `.as-plate-frosted`, que ProfileHero pose sur la racine avec la variable.
+   `.as-frost` sert l'aperçu du studio, qui règle son propre flou.
+
+   La bulle de la frise des années (`.as-preview-root`) garde son propre
+   `backdrop-blur-sm` : c'est un objet qui flotte, un bord net y est à sa place. */
+:where(.as-stat-card, .as-frost) {
+  position: relative;
+  isolation: isolate;
+}
+.as-plate-frosted .as-stat-card:not(.as-preview-root)::before,
+.as-frost::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--as-plate-blur));
+  backdrop-filter: blur(var(--as-plate-blur));
+}
+/* Les widgets de la grille : le calque rentre d'un pixel, SOUS leur liseré
+   (un `outline` rentré, cf. WidgetGrid). La grille tombe sur un demi-pixel
+   (y = 384,5 mesuré) et le calque de flou ne s'y arrondit pas du même côté que
+   le liseré : il dépassait d'un trait en haut et à gauche (24/10/2026, Luc). */
+/* LA TEINTE DES WIDGETS VIT SUR LE MÊME CALQUE QUE LE FLOU (08/11/2026, Luc :
+   « le fond du widget apparaît en saccadé »). WidgetGrid fait entrer la carte
+   en fondu ; fondre la CARTE ENTIÈRE (son `opacity`) privait le calque flou de
+   son arrière-plan pendant tout le fondu, et le flou revenait d'un coup à la
+   fin. On ne fond donc que ce calque — teinte et flou ensemble — en `opacity`,
+   que le compositeur anime seul. Visuellement identique : flouter la teinte
+   (l'ordre d'avant) ou la poser sur le flou, c'est la même carte. */
+.as-widget.as-stat-card {
+  background: none;
+}
+.as-widget.as-stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(20, 22, 28, var(--as-plate-a1, 0.72)),
+    rgba(12, 13, 16, var(--as-plate-a2, 0.58))
+  );
+}
+/* Sans papier peint (ProfileHero, `as-plate-grey`) : les encadrés de la page
+   d'info (Overview.tsx `detailsCard` : --bg-2 #161924, liseré --line #252938),
+   au lieu d'une teinte translucide qui se confondait avec le fond de la page
+   (25/11/2026, Luc). Un peu translucides : le halo de la bannière les teinte
+   à peine en haut de page. */
+.as-plate-grey .as-stat-card:not(.as-widget),
+.as-plate-grey .as-widget.as-stat-card::before {
+  background: linear-gradient(180deg, rgba(26, 29, 42, 0.9), rgba(22, 25, 36, 0.9));
+  box-shadow: inset 0 0 0 1px #252938;
+}
+.as-plate-grey .as-widget-edit:hover::before,
+.as-plate-grey .as-widget-edit.is-held::before {
+  background: linear-gradient(180deg, rgba(33, 37, 52, 0.94), rgba(28, 31, 45, 0.94));
+}
+.as-widget-edit:hover::before,
+.as-widget-edit.is-held::before {
+  background: linear-gradient(
+    145deg,
+    rgba(20, 22, 28, calc(var(--as-plate-a1, 0.72) + 0.14)),
+    rgba(12, 13, 16, calc(var(--as-plate-a2, 0.58) + 0.14))
+  );
+}
+.as-plate-frosted .as-widget.as-stat-card::before {
+  inset: 1px;
+  /* RENTRÉ D'1 PX, ARRONDI D'1 PX DE MOINS (28/10/2026, Luc : liseré dans les
+     coins). Avec l'arrondi hérité (20 px), le coin du calque n'était pas
+     concentrique à celui de la carte : une lunule sans flou s'ouvrait entre
+     les deux dans chaque coin, et le décor NET y passait — sur un fond clair
+     et chargé, un trait plus sombre le long de l'arrondi. */
+  border-radius: 19px;
+}
+/* LE FLOU NE CHANGE PAS DE TAILLE PENDANT UN REDIMENSIONNEMENT (24/10/2026,
+   Luc : « le blur clignote et bug »). La carte suit le coin au pixel : un
+   calque à sa taille était réalloué à chaque mouvement de souris, et certaines
+   images passaient sans filtre. Le calque prend donc, le temps du geste, la
+   plus grande taille que la carte peut atteindre (posée par WidgetGrid), et
+   c'est l'arrondi de la carte (`overflow: hidden`) qui le découpe. Le couper
+   pendant le geste a été refusé : « n'enlève pas le blur ». */
+.as-plate-frosted .as-widget.is-resizing::before {
+  right: auto;
+  bottom: auto;
+  width: var(--as-frost-w);
+  height: var(--as-frost-h);
+  /* COINS CARRÉS PENDANT LE GESTE (25/10/2026, Luc) : Chrome ne découpe pas un
+     `backdrop-filter` à l'arrondi d'un ancêtre en `overflow: hidden`, seulement
+     à son rectangle. Le calque se découpe donc LUI-MÊME à la taille et à
+     l'arrondi de la carte (rentrée d'1 px, d'où 19 px). Changer la taille du
+     masque ne réalloue pas le calque : le clignotement corrigé plus haut ne
+     revient pas. */
+  /* UN MASQUE, PAS UN `clip-path` : chez Luc (Chrome, rendu GPU) le
+     `clip-path` du calque laissait les coins DROITS carrés (non reproduit en
+     headless). Un `mask-image` sur l'élément flouté est ce que les « flous
+     progressifs » utilisent partout, il est appliqué au rendu du filtre.
+     JAMAIS de `clip-path`/`mask` sur la CARTE elle-même : il en fait une
+     « racine d'arrière-plan », le calque ne voit plus que l'intérieur de la
+     carte et le flou disparaît (essayé le 25/10/2026). */
+  /* EN DÉGRADÉS, PAS EN IMAGE SVG : une image SVG se re-rastérise à chaque
+     nouvelle taille, en différé — des images passaient sans masque, donc sans
+     flou, et le clignotement était revenu (25/10/2026, Luc). Un dégradé se
+     peint dans l'image même. Le rectangle arrondi = deux bandes en croix + un
+     disque par coin. */
+  --w: calc(var(--as-card-w) - 2px);
+  --h: calc(var(--as-card-h) - 2px);
+  --r: 19px;
+  --dot: radial-gradient(circle closest-side, #000 calc(100% - 0.5px), transparent 100%);
+  --fill: linear-gradient(#000, #000);
+  -webkit-mask:
+    var(--fill) var(--r) 0 / calc(var(--w) - 2 * var(--r)) var(--h) no-repeat,
+    var(--fill) 0 var(--r) / var(--w) calc(var(--h) - 2 * var(--r)) no-repeat,
+    var(--dot) 0 0 / calc(2 * var(--r)) calc(2 * var(--r)) no-repeat,
+    var(--dot) calc(var(--w) - 2 * var(--r)) 0 / calc(2 * var(--r)) calc(2 * var(--r)) no-repeat,
+    var(--dot) 0 calc(var(--h) - 2 * var(--r)) / calc(2 * var(--r)) calc(2 * var(--r)) no-repeat,
+    var(--dot) calc(var(--w) - 2 * var(--r)) calc(var(--h) - 2 * var(--r)) / calc(2 * var(--r))
+      calc(2 * var(--r)) no-repeat;
+  mask:
+    var(--fill) var(--r) 0 / calc(var(--w) - 2 * var(--r)) var(--h) no-repeat,
+    var(--fill) 0 var(--r) / var(--w) calc(var(--h) - 2 * var(--r)) no-repeat,
+    var(--dot) 0 0 / calc(2 * var(--r)) calc(2 * var(--r)) no-repeat,
+    var(--dot) calc(var(--w) - 2 * var(--r)) 0 / calc(2 * var(--r)) calc(2 * var(--r)) no-repeat,
+    var(--dot) 0 calc(var(--h) - 2 * var(--r)) / calc(2 * var(--r)) calc(2 * var(--r)) no-repeat,
+    var(--dot) calc(var(--w) - 2 * var(--r)) calc(var(--h) - 2 * var(--r)) / calc(2 * var(--r))
+      calc(2 * var(--r)) no-repeat;
 }
 
 /* ── La frise « Vus par annee de sortie » se trace en arrivant ────────────
@@ -2372,32 +3233,8 @@ input[type="number"] {
    `pathLength: 1` est pose sur le trait en JSX : le chemin fait alors une unite
    de long quelle que soit la liste, donc un seul jeu de keyframes sert a toutes
    les frises, sans mesurer quoi que ce soit. */
-@keyframes as-year-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.as-year-draw {
-  stroke-dasharray: 1;
-  animation: as-year-draw 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-.as-year-veil {
-  animation: as-fade-in 0.45s ease 0.5s both;
-}
-/* Moins de mouvement : la frise est simplement la, entiere. Un trace est un
-   deplacement du regard impose, et c'est exactement ce qu'on vient d'ecarter. */
-@media (prefers-reduced-motion: reduce) {
-  .as-year-draw {
-    stroke-dasharray: none;
-    animation: none;
-  }
-  .as-year-veil {
-    animation: as-fade-in 0.3s ease both;
-  }
-}
+/* Le tracé et le fondu de « Vus par année de sortie » sont en JS (YearsBlock,
+   ListBlocks.tsx) : en CSS, prefers-reduced-motion les coupait chez Luc. */
 
 /* ── Les widgets du profil : ce qu'ils portent grandit avec la carte ──────
 
@@ -2486,22 +3323,40 @@ input[type="number"] {
    ZERO PAR DEFAUT, et c'est ce qui rend la classe sure a poser n'importe ou :
    sans le hook, le masque est un rectangle plein et ne change rien. Une rangee
    qui n'a pas encore de JS ne s'affiche donc jamais amputee. */
+/* LE BORD ENTRE ET SORT EN FONDU (24/10/2026, Luc). Il basculait d'un coup ;
+   faire grandir sa largeur de 0 à 36 px a été essayé et refusé (« pas cette
+   animation, plutôt un fade in et out »). La largeur est donc FIXE, et ce qui
+   s'anime est l'INTENSITÉ du dégradé, de 0 (bord net) à 1 (bord estompé).
+   Déclarée par `@property` : une variable non typée ne s'anime pas. */
+@property --as-fade-l {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --as-fade-r {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 .as-fade-x {
-  --as-fade-l: 0px;
-  --as-fade-r: 0px;
+  --as-fade-l: 0;
+  --as-fade-r: 0;
+  transition:
+    --as-fade-l 0.3s ease,
+    --as-fade-r 0.3s ease;
   -webkit-mask-image: linear-gradient(
     90deg,
-    transparent 0,
-    #000 var(--as-fade-l),
-    #000 calc(100% - var(--as-fade-r)),
-    transparent 100%
+    rgba(0, 0, 0, calc(1 - var(--as-fade-l))) 0,
+    #000 36px,
+    #000 calc(100% - 36px),
+    rgba(0, 0, 0, calc(1 - var(--as-fade-r))) 100%
   );
   mask-image: linear-gradient(
     90deg,
-    transparent 0,
-    #000 var(--as-fade-l),
-    #000 calc(100% - var(--as-fade-r)),
-    transparent 100%
+    rgba(0, 0, 0, calc(1 - var(--as-fade-l))) 0,
+    #000 36px,
+    #000 calc(100% - 36px),
+    rgba(0, 0, 0, calc(1 - var(--as-fade-r))) 100%
   );
 }
 
@@ -2604,12 +3459,9 @@ input[type="number"] {
   transform: scale(0.9);
   transition-delay: 0ms;
 }
-@media (prefers-reduced-motion: reduce) {
-  .as-fav-card {
-    transition-duration: 0.01s;
-    transition-delay: 0s;
-  }
-}
+/* (Plus coupée sous `prefers-reduced-motion: reduce` depuis le 25/10/2026 : le
+   Chrome de Luc répond `reduce`, et il ne voyait donc jamais les cartes
+   changer quand il choisissait une autre liste.) */
 
 /* LE DOUBLE CURSEUR des reglages de widget (composant Range dans
    components/profile/WidgetSettings.tsx).
@@ -2665,19 +3517,64 @@ input[type="number"] {
    le panneau de reglages fait 260 px de large la ou la fenetre d'origine en fait
    700, et ses espacements y sont a l'etroit. */
 .le-dd-compact .le-dd-trigger {
-  padding: 7px 10px;
-  font-size: 12px;
+  /* 12 → 14 px le 25/10/2026 (Luc : illisible), comme tout le panneau. */
+  padding: 9px 12px;
+  font-size: 14px;
   border-radius: 10px;
   gap: 8px;
 }
 .le-dd-compact .le-dd-list {
+  /* Bordure OPAQUE et épaisse, comme le panneau qui le porte (25/10/2026,
+     Luc) : le liseré translucide d'1 px laissait voir les widgets à travers. */
+  border: 2px solid #2c2d36;
+  background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16));
   border-radius: 10px;
   max-height: 240px;
   overflow-y: auto;
 }
+/* Un menu COURT se montre en entier. Le plafond ci-dessus sert les listes de
+   l'utilisateur, dont le nombre est libre ; le menu de rareté en a sept, fixes,
+   et 240 px en coupaient la dernière derrière une barre de défilement. */
+.le-dd-compact.as-dd-full .le-dd-list {
+  max-height: none;
+}
+/* Posé sur la page et non dans un panneau (filtre de rareté des Badges) : même
+   bordure que les menus de Ma liste (`.as-list-menu`). La bordure épaisse
+   ci-dessus reste celle des menus du panneau de réglages. */
+.le-dd-compact.as-dd-page .le-dd-list {
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.55);
+}
+/* Le liseré de verre des cartes de la recherche : une bordure de 1 px, identique
+   sur les quatre côtés. Ni dégradé découpé par `mask`, ni reflet en haut : le
+   premier sortait irrégulier, le second épaississait le haut (23/11/2026, Luc). */
+.as-glass-edge {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255,255,255,.17);
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-headlessui-state~="active"] > .as-glass-edge {
+  border-color: var(--brand-primary, #E94560);
+}
+/* Son bouton a la plaque et la hauteur des champs de Ma liste (`.as-list-field`). */
+.le-dd-compact.as-dd-page .le-dd-trigger {
+  height: 42px;
+  border-radius: 12px;
+  border-color: rgba(255,255,255,.12);
+  background: transparent;
+}
+.le-dd-compact.as-dd-page .le-dd-trigger:hover { border-color: rgba(255,255,255,.22); }
+.le-dd-compact.as-dd-page .le-dd-list.is-up {
+  top: auto;
+  bottom: calc(100% + 5px);
+  animation-name: as-list-menu-in-up;
+}
 .le-dd-compact .le-dd-option {
-  padding: 8px 10px;
-  font-size: 12px;
+  padding: 9px 12px;
+  font-size: 14px;
   gap: 8px;
 }
 .le-dd-compact .le-dd-dot {
@@ -2696,6 +3593,19 @@ input[type="number"] {
   flex-shrink: 0;
   display: grid;
   place-items: center;
+}
+/* LE TEXTE CENTRÉ SUR LA PASTILLE AU CENTRE OPTIQUE (24/11/2026, Luc). Centrée
+   sur la boîte de ligne, la pastille visait le milieu ascendante-descendante :
+   le texte paraissait décalé. On rogne la ligne aux majuscules (de la ligne de
+   base au haut des capitales) et on rend la hauteur perdue en marge égale des
+   deux côtés : même hauteur d'option, mais le centre de la boîte est celui des
+   lettres. */
+@supports (text-box: trim-both cap alphabetic) {
+  .as-dd-mark + span,
+  .as-list-opt > .as-glow-dot + span {
+    text-box: trim-both cap alphabetic;
+    padding-block: calc((1lh - 1cap) / 2);
+  }
 }
 
 /* Le panneau de reglages d'un widget (components/profile/WidgetSettings.tsx).
@@ -2758,6 +3668,159 @@ input[type="number"] {
    largeur de la carte tombaient ainsi du mauvais cote sur une page des deux. */
 .as-head-short {
   display: none;
+}
+
+/* « Reprendre la lecture » : les deux boutons tiennent sur UNE ligne (cf.
+   DeviceBlocks), libellés COMPRIS. Quand la ligne rétrécit, ce sont les
+   boutons qui rapetissent (marges, corps, hauteur) — pas le texte qui part :
+   une première version réduisait « Plus d'infos » à son glyphe, et un rond
+   avec un « i » ne disait plus où il menait (15/10/2026). La requête porte sur
+   la ligne de boutons elle-même : c'est sa largeur qui manque, pas celle de
+   la carte (la vignette en prend une part variable). Doublée pour passer
+   devant les tailles de `.as-widget-btn` posées par les requêtes `widget`. */
+/* « REPRENDRE LA LECTURE » : L'ENTRÉE (23/10/2026, Luc).
+   L'image se pose la première — elle part un peu zoomée, floue et transparente,
+   et se règle en 0,7 s sur une courbe qui freine fort à la fin (on la voit
+   « atterrir »). Le titre, la ligne d'épisode et les boutons montent ensuite de
+   10 px, chacun 70 ms après le précédent (`animation-delay` posé dans
+   DeviceBlocks.tsx). Tout en `transform`/`opacity`/`filter` : le compositeur,
+   jamais la mise en page.
+   Au survol, l'image avance lentement : la carte « respire » sous la main.
+   MOINS D'ANIMATIONS : un simple fondu, sans mouvement ni flou. Pas de
+   suppression totale — chez Luc, Chrome demande `reduce` (cf. mémoire du poste),
+   et l'entrée disparaîtrait sans qu'il l'ait choisi. */
+@keyframes as-resume-art-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes as-resume-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes as-resume-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.as-resume-in .as-resume-art {
+  animation: as-resume-art-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.as-resume-in .as-resume-line {
+  animation: as-resume-line-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.as-resume-img {
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.group:hover .as-resume-img {
+  transform: scale(1.045);
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-resume-in .as-resume-art,
+  .as-resume-in .as-resume-line {
+    animation-name: as-resume-fade;
+  }
+  .group:hover .as-resume-img {
+    transform: none;
+  }
+}
+/* CÔTE À CÔTE, LE TEXTE SUIT LA HAUTEUR DU BLOC (23/10/2026, Luc).
+   Les paliers communs (`min-height: 300px` plus haut) laissaient un 4×2 de
+   ~290 px de contenu avec le titre et les pilules de la plus petite taille, à
+   côté d'une vignette de toute la hauteur. Ici tout est en `cqh` du conteneur
+   `widget`, borné : rien ne change en 2×1, tout grandit avec la vignette.
+   Spécificité 0,3,0 au plus : la réduction des pilules sur une ligne étroite
+   (`.as-resume-actions .as-widget-btn.as-widget-btn`, 0,3,0, plus bas) garde
+   le dernier mot. Pas en 2×2 empilé : le texte y vit sous l'image. */
+/* Deuxième passe, « vraiment plus gros » (Luc) : un 4×2 (~300 px de contenu)
+   donne un titre de ~45 px, des pilules de ~57 px et un bouton de lecture de
+   ~90 px ; un 2×1 ne bouge presque pas (les planchers tiennent). */
+/* LE TEXTE SE MESURE SUR SA COLONNE (07/11/2026, Luc : « le texte prend pas
+   la bonne place et décale tout le reste »). En `cqh` de la carte entière, le
+   titre ignorait la largeur de sa colonne et l'en-tête du bloc : à côté d'une
+   large vignette il prenait trois grosses lignes et débordait. La colonne est
+   donc son propre conteneur, et le titre suit aussi sa largeur (`cqw`). */
+.as-resume-text {
+  container-type: size;
+}
+.as-resume-in:not(.as-resume-stacked) .as-widget-lead {
+  font-size: clamp(1.125rem, min(15cqh, 9cqw), 3.5rem);
+  line-height: 1.1;
+}
+.as-resume-in:not(.as-resume-stacked) .as-widget-sub {
+  font-size: clamp(0.8125rem, 6.5cqh, 1.375rem);
+  margin-top: clamp(0.375rem, 3cqh, 1rem);
+}
+/* BORNÉ AUSSI PAR LA LARGEUR (24/11/2026, Luc : « ça dépasse »). En 3×2 côte
+   à côte, la colonne est haute mais étroite : réglées sur la seule hauteur
+   (`cqh`), les pilules débordaient de la carte. Le `cqw` est celui de la ligne
+   des boutons (`.as-resume-actions`, conteneur en largeur) : à 5cqw de corps
+   et de marge, les deux pilules tiennent dans ~90 % de la ligne. */
+.as-resume-in:not(.as-resume-stacked) .as-resume-actions {
+  margin-top: clamp(0.75rem, 7cqh, 2rem);
+  gap: clamp(0.375rem, min(3.5cqh, 2.5cqw), 1rem);
+}
+.as-resume-in:not(.as-resume-stacked) .as-widget-btn {
+  height: clamp(2.25rem, min(19cqh, 15cqw), 4rem);
+  padding-inline: clamp(1rem, min(7cqh, 5cqw), 1.75rem);
+  font-size: clamp(0.75rem, min(6.2cqh, 5cqw), 1.3rem);
+  gap: clamp(0.375rem, min(2.5cqh, 2cqw), 0.75rem);
+}
+.as-resume-in:not(.as-resume-stacked) .as-widget-btn svg {
+  width: clamp(0.875rem, min(7cqh, 5.5cqw), 1.6rem);
+  height: clamp(0.875rem, min(7cqh, 5.5cqw), 1.6rem);
+}
+.as-resume-in:not(.as-resume-stacked) .as-widget-play {
+  width: clamp(2.75rem, 30cqh, 6.5rem);
+  height: clamp(2.75rem, 30cqh, 6.5rem);
+}
+.as-resume-in:not(.as-resume-stacked) .as-widget-play svg {
+  width: 45%;
+  height: 45%;
+}
+
+/* Disposition empilée (2×2) trop basse : l'image garde sa place, la ligne
+   d'épisode s'efface avant que le titre ou les boutons ne soient coupés. */
+@container widget (max-height: 230px) {
+  .as-resume-stacked .as-resume-sub {
+    display: none;
+  }
+}
+
+.as-resume-actions {
+  container-type: inline-size;
+}
+@container (max-width: 290px) {
+  .as-resume-actions .as-widget-btn.as-widget-btn {
+    height: 2rem;
+    padding-inline: 0.75rem;
+    font-size: 0.6875rem;
+    gap: 0.3rem;
+  }
+}
+@container (max-width: 225px) {
+  .as-resume-actions .as-widget-btn.as-widget-btn {
+    height: 1.75rem;
+    padding-inline: 0.55rem;
+    font-size: 0.625rem;
+    letter-spacing: 0;
+  }
 }
 @container widget (max-width: 360px) {
   .as-head-full {
@@ -2835,6 +3898,19 @@ input[type="number"] {
 .as-recent-thumb {
   height: var(--as-recent-h);
   width: calc(var(--as-recent-h) * 16 / 9);
+  /* Le passage 16:9 ↔ affiche s'anime (25/10/2026, Luc). Pas sous
+     `prefers-reduced-motion: no-preference` : le Chrome de Luc répond `reduce`
+     et ne la verrait jamais. */
+  transition:
+    width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Option « Couverture de l'anime » (25/10/2026, Luc) : l'affiche est verticale,
+   au format AniList (≈ 0,7). La carte grandit en hauteur pour la montrer
+   entière au lieu de la rogner dans une boîte 16:9. */
+.as-recent-thumb.as-recent-cover {
+  height: calc(var(--as-recent-h) * 1.4);
+  width: calc(var(--as-recent-h) * 1.4 * 0.7);
 }
 /* LA PILULE DE SERIE, dans le coin de l'en-tete, et pourquoi elle se centre
    plutot que de se poser.
@@ -3003,7 +4079,9 @@ input[type="number"] {
 }
 @container widget (min-width: 360px) {
   .as-score-half {
-    display: block;
+    /* `flex` et pas `block` : c'est ce qui centre le chiffre sur sa barre
+       (cf. ScoresBlock, ListBlocks.tsx). */
+    display: flex;
   }
 }
 .as-score-bar {
@@ -3017,7 +4095,8 @@ input[type="number"] {
    titre du widget passe a 1.375rem au palier des 300 px de haut, donc la ligne
    d'oeil descend de trois pixels. Deux chiffres poses au meme endroit de deux
    cartes voisines ne peuvent pas flotter a deux hauteurs. */
-.as-score-avg {
+.as-score-avg,
+.as-themes-vol {
   top: -26px;
   transform: translateY(-50%);
   font-size: 13px;
@@ -3040,6 +4119,10 @@ input[type="number"] {
   .as-score-avg {
     top: -29px;
     font-size: 16px;
+  }
+  /* Le volume du Top OP / ED : la meme ligne d'oeil (03/11/2026). */
+  .as-themes-vol {
+    top: -29px;
   }
 }
 
@@ -3336,14 +4419,40 @@ input[type="number"] {
 }
 
 /* Le grossissement au survol. La même courbe que la pile de toasts, pour que
-   les deux gestes du site aient la même sensation. */
+   les deux gestes du site aient la même sensation. 4 % et pas 8 % : un jeton de
+   100 px qui en prend 8 à chaque ligne survolée, dans une liste qu'on parcourt
+   de haut en bas, sautait plus qu'il ne répondait. */
 .as-badge-token {
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .as-badge-row:hover .as-badge-token,
 .as-badge-token:hover {
-  transform: scale(1.08);
+  transform: scale(1.04);
 }
+
+/* ── LE SURLIGNAGE D'ARRIVÉE ───────────────────────────────────────────────
+   On vient de cliquer la notification, la page a ouvert l'onglet Badges et fait
+   défiler sur la bonne ligne. Encore faut-il la RECONNAÎTRE : cent soixante-
+   seize lignes se ressemblent, et « centré à l'écran » ne se remarque pas.
+
+   Deux pulsations lentes plutôt qu'une couleur figée : une ligne surlignée en
+   permanence deviendrait un état (« ce badge a quelque chose »), alors qu'on
+   veut un geste qui se termine. Le composant retire la classe au bout de 2,6 s.
+
+   `box-shadow` et pas `background` : la ligne a déjà un `ring` Tailwind, et
+   deux fonds superposés donneraient une couleur qu'on n'a pas choisie. */
+.as-badge-flash {
+  animation: asBadgeFlash 1.3s ease-in-out 2;
+}
+@keyframes asBadgeFlash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(233, 69, 96, 0); }
+  50% { box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.55), 0 0 26px rgba(233, 69, 96, 0.3); }
+}
+
+/* (Une pastille comptant les badges non vus a vecu sur l'avatar de la navbar le
+   23/09, le temps d'un aller-retour : un chiffre de plus a porter pour une
+   chose qu'on decouvre tres bien en ouvrant l'onglet. Le registre qui la
+   nourrissait, lib/badges/dock.ts, est supprime avec elle.) */
 
 /* La condition d'un secret non débloqué. Le flou est un effet, pas une
    protection : le texte réel n'est JAMAIS rendu dans le DOM (cf.
@@ -3361,8 +4470,12 @@ input[type="number"] {
 
    1. le jeton surgit, seul, au centre        0 → 720 ms
    2. il glisse à gauche, la carte s'ouvre  720 → 1240 ms
-   3. la pose, lisible                     1240 → 4840 ms
-   4. la carte se referme, le jeton part   4840 → 5460 ms
+   3. la pose, lisible                     1240 → 5440 ms
+   4. la carte se referme, le jeton part   5440 → 6060 ms
+
+   Le troisième temps est le SEUL qui se suspend : la souris sur la carte l'ar-
+   rête, et il reprend là où il en était (cf. AchievementToast.tsx). Les trois
+   autres ne s'interrompent pas — on ne met pas une chute en pause.
 
    Tout est en `transform` et en `opacity` — les deux seules propriétés que le
    navigateur anime sans repeindre — À UNE EXCEPTION PRÈS, assumée : la largeur
@@ -3390,6 +4503,50 @@ input[type="number"] {
   0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
   22% { transform: translateY(8%) scale(1.07) rotate(-4deg); opacity: 1; }
   100% { transform: translateY(-140%) scale(0.3) rotate(20deg); opacity: 0; }
+}
+
+/* (`asAchFly` — le jeton qui filait vers l'avatar de la navbar en fin de
+   sortie — a ete retire le 23/09 : voir le badge traverser la page tire l'oeil
+   vers un coin au moment ou il n'y a plus rien a y voir, et le geste raconte
+   « ca s'en va » au lieu de « ca se range ». La pastille des non-vus reste :
+   elle n'a jamais eu besoin du vol pour exister.) */
+
+/* L'arrivée quand l'interrupteur « animation » est éteint : le badge est
+   toujours annoncé, avec son nom et sa condition, mais il se pose au lieu de
+   tomber. Un fondu et six pixels — assez pour qu'on remarque l'apparition,
+   trop peu pour qu'on parle d'une fête. */
+@keyframes asAchPlain {
+  0% { transform: translateY(-6px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* ── LA PLUIE DE CONFETTIS — mythique seulement ────────────────────────────
+   `translate3d` plutôt que `translate` : la couche compte quarante-six éléments
+   qui traversent l'écran pendant trois secondes, et la version 3D est la seule
+   qui garantisse une couche de composition par confetti (donc zéro repeinture).
+
+   Le BALANCEMENT latéral est ce qui distingue un confetti d'une goutte de
+   pluie : un rectangle léger ne tombe jamais droit. Il va dans un sens puis
+   dans l'autre — un seul aller donnerait une chute en diagonale. */
+/* LE TEMPS EST LINÉAIRE, ET C'EST OBLIGATOIRE ICI. La fonction d'interpolation
+   d'une animation CSS s'applique ENTRE CHAQUE PAIRE de keyframes, pas sur toute
+   la durée : avec une courbe qui décélère, le confetti ralentissait jusqu'à
+   presque s'arrêter à 50 %, puis repartait pour le second segment. On lisait ça
+   comme une pause au milieu de la chute, et ce n'en était pas une — c'était
+   deux courbes bout à bout.
+
+   Une chute à vitesse constante est de toute façon plus juste qu'une chute qui
+   accélère : un rectangle de papier atteint sa vitesse limite en quelques
+   centimètres. */
+@keyframes asAchConfetti {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  6% { opacity: 1; }
+  50% { transform: translate3d(var(--as-cx), 52vh, 0) rotate(calc(var(--as-cr) * 0.5)); }
+  85% { opacity: 1; }
+  100% {
+    transform: translate3d(calc(var(--as-cx) * -0.6), 104vh, 0) rotate(var(--as-cr));
+    opacity: 0;
+  }
 }
 
 /* La respiration pendant la pose : très faible amplitude, longue période. Le
@@ -3474,6 +4631,282 @@ input[type="number"] {
   }
 }
 
+/* ── LE TEXTE PORTE SEUL SA LISIBILITÉ — IL N'Y A PLUS DE FOND ─────────────
+ *
+ * La notification n'a AUCUN fond : ni voile, ni `brightness`, ni flou, ni
+ * masque. Quatre tentatives ont convergé vers ça, et la troisième est celle
+ * qui a tranché : le flou seul, honnête et bien réglé, faisait toujours une
+ * tache. Pas parce qu'il était mal réglé — parce que c'était une RÉGION. Une
+ * zone translucide à bords doux posée sur une image chargée n'a aucune façon
+ * de ne pas ressembler à une salissure.
+ *
+ * On ne règle donc pas le fond : on le supprime, et on assombrit uniquement là
+ * où il faut — c'est-à-dire À LA FORME DES LETTRES. Deux techniques s'y
+ * empilent, et elles ne font pas double emploi :
+ *
+ *   - LE CONTOUR (`-webkit-text-stroke`), qui détache chaque glyphe de l'image
+ *     par un trait net. C'est le sous-titrage d'anime, et c'est ce qui tient
+ *     sur un bord franc (une ligne blanche qui coupe une lettre blanche).
+ *   - LES HALOS (`filter: drop-shadow`, trois rayons croissants sur le BLOC),
+ *     qui assombrissent une auréole autour du texte. Un `drop-shadow` en filtre
+ *     suit le canal alpha de ce qu'il traverse : son ombre a la forme des
+ *     lettres, jamais celle d'un rectangle. C'est toute la différence avec le
+ *     `backdrop-filter` qu'on a retiré.
+ *
+ * `paint-order: stroke fill` EST LA LIGNE QUI COMPTE dans le contour. Sans
+ * elle, le trait se peint PAR-DESSUS le remplissage : il mange la moitié de
+ * l'épaisseur des lettres par l'intérieur, et un texte de 20 px devient
+ * illisible bien avant d'être contrasté.
+ *
+ * `text-shadow` n'aurait pas suffi à la place des halos : il se peint par
+ * lettre et ne s'additionne pas d'une ligne à l'autre, donc le texte reste
+ * posé sur du vide entre les mots. Le filtre, lui, porte sur le bloc entier —
+ * c'est pour ça qu'il est sur `.as-ach-text` et pas sur chaque ligne (sinon la
+ * condition projetterait son ombre sur le nom). */
+/* ── LE RAYON FAIT LA BOÎTE, PAS L'OPACITÉ ─────────────────────────────────
+ *
+ * Premier essai : trois halos, dont un à 16 px. Verdict — « le texte a
+ * toujours un fond noir ». Il avait raison, et la raison est géométrique : à
+ * 16 px de rayon, les auréoles des lettres voisines SE REJOIGNENT. Trois
+ * lettres espacées de 10 px partagent alors une seule tache continue, et cette
+ * tache a la forme du bloc — c'est-à-dire un rectangle. On avait remplacé le
+ * `backdrop-filter` par un filtre censé épouser les glyphes, et on avait
+ * refabriqué la même boîte, plus floue.
+ *
+ * Le seuil est là : tant que le rayon reste SOUS l'espacement des lettres,
+ * chaque glyphe garde son ombre et on voit le fond entre les mots. Au-dessus,
+ * les ombres fusionnent et redeviennent une zone. Donc 5 px maximum, et une
+ * ombre portée de 1 px pour asseoir.
+ *
+ * Même correction sur le CONTOUR, qui était lu comme « des bordures noires » :
+ * à 3 px sur un texte de 20 px, le trait fait un sixième de la hauteur des
+ * lettres et se voit COMME un trait. À 1,4 px il ne se voit plus, il se sent —
+ * les lettres ont juste l'air nettes. `paint-order: stroke fill` reste
+ * indispensable : sans lui le trait mange le remplissage par l'intérieur.
+ *
+ * LE PRIX EST ASSUMÉ ET IL EST RÉEL : sur une bannière très claire, le texte
+ * est maintenant moins contrasté qu'avec les halos larges. C'est le choix
+ * demandé — pas de plaque, pas de tache, donc pas de garantie de contraste. */
+.as-ach-text {
+  filter:
+    drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.9))
+    drop-shadow(0 0 5px rgba(0, 0, 0, 0.55));
+}
+
+/* ── LE FLOU EST REVENU, MAIS SANS BORD ────────────────────────────────────
+ *
+ * Le `backdrop-filter` avait été retiré parce qu'il faisait une TACHE : une
+ * zone translucide à BORDS DOUX posée sur une image chargée ressemble à une
+ * salissure. Le diagnostic était juste, mais il visait la mauvaise pièce —
+ * c'était le bord qui trahissait la zone, pas le flou.
+ *
+ * Ici le voile n'a donc pas de bord du tout : un masque en dégradé le fait
+ * mourir à zéro bien avant ses propres limites, dans toutes les directions. Il
+ * n'y a ni contour, ni coin, ni changement de luminosité — seulement l'image
+ * du fond qui perd sa netteté sous les lettres et la retrouve progressivement
+ * autour. Rien n'est peint : `background` reste transparent, et c'est ce qui
+ * distingue ce voile d'une plaque.
+ *
+ * ── IL DOIT VIVRE HORS DE LA CARTE, ET CE N'EST PAS NÉGOCIABLE ─────────────
+ * Première version : le voile était dans la carte, autour des deux lignes. Il
+ * ne floutait RIEN — pas « trop peu », rien. Un `backdrop-filter` ne floute
+ * que ce qui est peint derrière lui À L'INTÉRIEUR DE SON GROUPE, et tout
+ * ancêtre qui anime son opacité (ou qui porte un `filter`) ferme ce groupe.
+ * La carte anime la sienne à l'ouverture, `.as-ach-text` porte les halos : le
+ * voile était donc enfermé avec, pour tout arrière-plan, du vide.
+ *
+ * Il est monté au premier niveau de la notification, qui n'a ni l'un ni
+ * l'autre. Il déborde d'elle, pour donner au dégradé de quoi s'éteindre en
+ * dehors du texte. Voir AchievementToast.tsx pour l'empilement. */
+/* ── `closest-side`, ET C'EST LA SEULE VALEUR QUI GARANTIT LE ZÉRO ──────────
+ * Le masque valait `ellipse 66% 56%`, et il laissait une ARÊTE DROITE sur les
+ * quatre côtés. Le piège est dans l'unité : ces pourcentages donnent des rayons
+ * mesurés sur la LARGEUR et la HAUTEUR de la boîte, pas sur ses demi-dimensions.
+ * 66 % de la largeur, c'est 1,32 demi-largeur — l'ellipse n'atteignait donc sa
+ * transparence qu'un tiers de boîte PLUS LOIN que le bord, et le bord coupait
+ * un masque encore à ~40 % d'opacité. Une frontière nette, exactement ce que le
+ * dégradé était censé supprimer.
+ *
+ * `closest-side` fait toucher l'ellipse au milieu de chaque côté : l'alpha vaut
+ * zéro sur les quatre bords, et les coins sont hors de l'ellipse donc déjà à
+ * zéro. C'est la boîte qui a le dernier mot, pas une constante à réaccorder. */
+/* ── SA TAILLE EST FIXE, ET C'EST CE QUI L'EMPÊCHE DE CLIGNOTER ────────────
+ * Il a d'abord été dimensionné par `inset`, donc par la notification — dont la
+ * LARGEUR EST ANIMÉE (la carte s'ouvre de 0 à 360 px, puis se referme). La
+ * couche était ainsi redimensionnée à chaque image pendant ~680 ms, et un
+ * masque doit être re-rastérisé à chaque changement de taille : il arrivait
+ * qu'une image passe avec le `backdrop-filter` déjà appliqué et le masque en
+ * retard d'un cran. On voyait alors, un court instant, le RECTANGLE BRUT —
+ * celui-là même que le dégradé existe pour supprimer.
+ *
+ * Des dimensions fixes retirent la cause : la couche est posée une fois, au
+ * centre de l'écran (la notification est centrée, donc son centre ne bouge pas
+ * quand sa largeur change), et plus rien ne la fait recalculer. Elle est
+ * dimensionnée pour la notification ouverte (104 + 360 − 10 = 454 de large,
+ * 104 de haut) avec la marge dont le dégradé a besoin pour s'éteindre. */
+/* ── IL N'Y A PLUS DE MASQUE DU TOUT, ET C'EST TOUT LE SUJET ───────────────
+ *
+ * Sept versions de ce voile ont buté sur le même bord, et la dernière explique
+ * les six autres : LE DÉFAUT EST DANS LE PROCÉDÉ, pas dans son réglage.
+ *
+ * Un `backdrop-filter` masqué ne floute pas « à moitié » là où son alpha vaut
+ * 0,5 : il MÉLANGE une copie floutée par-dessus l'image nette. Les contours
+ * nets du fond réapparaissent donc à travers, et ce qu'on obtient est un
+ * DÉDOUBLEMENT — sur la bannière du profil, le « 5261 » d'une carte de stats se
+ * lisait deux fois, net sous le flou. L'œil ne lit pas « moins flou », il lit
+ * une limite. Aucun dégradé, si doux soit-il, ne corrige ça : plus la zone de
+ * mélange est large, plus la zone de dédoublement l'est aussi.
+ *
+ * Et un masque est une TEXTURE que le compositeur doit re-rastériser, là où un
+ * découpage est une géométrie. C'est ce qui explique le second symptôme, les
+ * éclairs : ils arrivaient quand la souris survolait la liste des badges,
+ * c'est-à-dire quand le fond BOUGEAIT sous le voile. Le filtre est alors
+ * recalculé, et le masque pouvait arriver avec une image de retard — le
+ * rectangle brut, le temps d'une image.
+ *
+ * ── DES ANNEAUX DÉCOUPÉS, CHACUN FLOUTANT LE PRÉCÉDENT ────────────────────
+ * Six couches concentriques, sans masque. Chacune floute ce que celle du
+ * dessous a déjà flouté, donc le flou CROÎT vers le centre sans qu'aucune
+ * région ne soit un mélange de net et de flou : c'est un vrai flou variable.
+ * Mesuré sur le même fond (netteté colonne par colonne, 1 = toute la
+ * transition dans une seule colonne) : 0,098 contre 0,145 pour le masque.
+ *
+ * LE RAYON DE FLOU CROÎT VERS LE CENTRE, et c'est ce qui rend les marches
+ * invisibles : la couche extérieure est la SEULE dont le bord touche du fond
+ * non flouté, elle doit donc flouter le moins (1,2 px). Toutes les autres
+ * séparent deux régions déjà floues, où une marche ne se voit pas.
+ *
+ * Les flous se composent en quadrature : ~6,5 px au centre, le rendu d'avant. */
+/* ── LE BORD QU'ON CHERCHAIT ICI N'ÉTAIT PAS CELUI DU VOILE (24/09) ─────────
+ * Les captures qui ont motivé les trois dernières versions (taille fixe, trois
+ * voiles, six anneaux) montraient toutes la même zone : la carte de stats à
+ * gauche de « 5261 », givrée par le flou du studio de bannière (11 px sur ce
+ * profil) et coupée net à SON PROPRE bord. Le voile s'étend à 260 px du
+ * centre, en ellipse ; cette carte finit à 257 px à gauche du centre : il n'en
+ * touche qu'une pointe. Le correctif est sur `.as-stat-card`.
+ *
+ * Les anneaux restent, ils tiennent par eux-mêmes. Mais avant de retoucher ce
+ * voile pour « un bord », SITUER le bord : les cartes du profil floutent
+ * aussi, et elles sont juste à côté. Même piste pour les « éclairs » relevés au
+ * survol de la liste des badges — chaque ligne portait ce même flou. */
+.as-ach-blur {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 520px;
+  height: 160px;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+}
+.as-ach-blur > span {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.as-ach-blur .c1 {
+  -webkit-backdrop-filter: blur(1.2px);
+  backdrop-filter: blur(1.2px);
+  clip-path: ellipse(50% 50% at 50% 50%);
+}
+.as-ach-blur .c2 {
+  -webkit-backdrop-filter: blur(1.8px);
+  backdrop-filter: blur(1.8px);
+  clip-path: ellipse(42% 42% at 50% 50%);
+}
+.as-ach-blur .c3 {
+  -webkit-backdrop-filter: blur(2.4px);
+  backdrop-filter: blur(2.4px);
+  clip-path: ellipse(34% 34% at 50% 50%);
+}
+.as-ach-blur .c4 {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  clip-path: ellipse(26% 26% at 50% 50%);
+}
+.as-ach-blur .c5 {
+  -webkit-backdrop-filter: blur(3.4px);
+  backdrop-filter: blur(3.4px);
+  clip-path: ellipse(18% 18% at 50% 50%);
+}
+.as-ach-blur .c6 {
+  -webkit-backdrop-filter: blur(3.8px);
+  backdrop-filter: blur(3.8px);
+  clip-path: ellipse(11% 11% at 50% 50%);
+}
+
+/* ── LE TÉLÉPHONE N'EN GARDE QUE DEUX, ET C'EST UNE DETTE PAYÉE D'AVANCE ───
+ * Ce projet a déjà tranché ce point ailleurs (cf. `.as-stat-card` plus haut) :
+ * empiler des `backdrop-filter` au-dessus d'un fond `fixed`, ce sont autant de
+ * couches que le compositeur refiltre à chaque image. Six couches de 520 × 160
+ * pendant sept secondes, c'est le même piège en plus petit.
+ *
+ * Deux couches suffisent là-bas : l'écran est plus petit, la notification y
+ * occupe une plus grande part, et le texte ne dépend de toute façon pas du flou
+ * pour se lire — il porte son contour et ses halos, qui ne coûtent rien. */
+@media (max-width: 640px), (hover: none) {
+  .as-ach-blur .c3,
+  .as-ach-blur .c4,
+  .as-ach-blur .c5,
+  .as-ach-blur .c6 {
+    display: none;
+  }
+}
+
+/* La sortie du voile. Fondre son OPACITÉ, c'est ramener le fond net
+   par-dessus sa copie floutée : on obtient un dé-floutage progressif sans
+   animer `backdrop-filter`, qui referait passer tout le fond dans le filtre à
+   chaque image. Sans ça, le flou tenait jusqu'au démontage et se coupait
+   net — la seule rupture d'une sortie faite de fondus. */
+@keyframes asAchBlurOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ── LE JETON GROSSISSAIT DEUX FOIS ────────────────────────────────────────
+   `.as-badge-token:hover` vient du CATALOGUE, où chaque jeton d'une liste
+   répond pour lui-même. Dans la notification, l'agrandissement est déjà porté
+   par la couche d'échelle du toast, et pour les DEUX à la fois (jeton et
+   texte) : survoler le texte grossissait donc le jeton, et passer ensuite sur
+   le jeton le grossissait une seconde fois, lui seul. Deux réponses pour un
+   seul geste, dont une qui contredit l'autre.
+   La règle du catalogue est donc éteinte ICI, et seulement ici — elle reste
+   juste dans une liste, où il n'y a pas de couche commune au-dessus. */
+.as-ach-token .as-badge-token:hover {
+  transform: none;
+}
+.as-ach-name,
+.as-ach-cond {
+  -webkit-text-stroke: 1.4px rgba(0, 0, 0, 0.5);
+  paint-order: stroke fill;
+}
+.as-ach-cond {
+  -webkit-text-stroke-width: 1.1px;
+}
+
+/* (`asAchGauge` — une jauge de temps restant sous le texte — a été essayée puis
+   retirée le 23/09 : elle rendait la pause lisible, mais mettre un compte à
+   rebours sous une récompense est exactement ce qu'on ne veut pas faire lire.
+   La pause au survol reste, sans rien pour l'annoncer.) */
+
+/* La croix de fermeture, toujours visible (21/11/2026, Luc : « on ne la voit
+   pas ») : à 0,35 sur une bannière claire elle disparaissait. Pastille sombre,
+   lisible sur n'importe quel fond, sans dépendre du survol (tactile). */
+.as-ach-close {
+  /* Plus de pastille (22/11/2026, Luc : « la croix est moche ») : une croix
+     fine, détachée du fond par une ombre, avec un rond léger au survol. */
+  color: rgba(255, 255, 255, 0.92);
+  background: transparent;
+  border: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75));
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.as-ach-close:hover,
+.as-ach-close:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
 /* (`asAchShine` — la lueur qui balayait le texte — a été retirée le 17/09 :
    elle se disputait l'attention avec la seule chose à lire. Le flou
    d'arrière-plan de la carte porte seul la lisibilité.) */
@@ -3501,15 +4934,21 @@ input[type="number"] {
    peut plus éteindre l'un sans éteindre l'autre. Assumé avec le reste.) */
 
 /* ── Le panneau d'une échelle de paliers ───────────────────────────────────
-   Le fond s'assombrit et se floute, le panneau monte en s'agrandissant à peine,
-   et ses lignes arrivent l'une après l'autre de haut en bas — l'échelle se lit
-   dans l'ordre où elle se gravit. Le décalage est posé par le composant
-   (`animationDelay`), pas ici : il dépend du rang de la ligne. */
+   Le fond s'assombrit, le panneau monte en s'agrandissant à peine, et ses
+   lignes arrivent l'une après l'autre de haut en bas — l'échelle se lit dans
+   l'ordre où elle se gravit. Le décalage est posé par le composant
+   (`animationDelay`), pas ici : il dépend du rang de la ligne.
+
+   LE VOILE NE FLOUTE PLUS, ET N'ASSOMBRIT PLUS QU'À 0,42. Il faisait les deux
+   (flou 10 px, noir à 0,62), et le flou du panneau n'avait alors plus rien à
+   montrer : il floutait une surface déjà floue et presque noire, ce qui se
+   lisait comme un aplat — mesuré au CDP le 24/09, le panneau rendait la même
+   image avec ou sans son propre `backdrop-filter`. C'est maintenant la règle du
+   reste du profil : la page reste nette autour, et c'est LA CARTE qui floute ce
+   qu'elle couvre. */
 .as-pop-back {
   animation: asPopBack 220ms ease-out both;
-  background: rgba(6, 6, 10, 0.62);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(6, 6, 10, 0.42);
 }
 @keyframes asPopBack {
   0% { opacity: 0; }
@@ -3532,6 +4971,132 @@ input[type="number"] {
   100% { opacity: 1; transform: translateY(0); }
 }
 
+/* Une ligne de la liste du profil (ProfileList). Six cents lignes, dont une
+   douzaine à l'écran : les autres ne sont ni mises en page ni peintes tant
+   qu'on ne s'en approche pas. 96 px est la hauteur réelle d'une ligne en
+   vue Cartes depuis le 08/11 (vignette de 80 + 2 × 8 de marge) ; `auto` retient ensuite
+   celle mesurée, pour que la barre de défilement ne bouge pas. */
+.as-list-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+/* La vue compacte : lignes de ~37 px. Avec l'estimation de 96 px ci-dessus, six
+   cents lignes pesaient 58 000 px avant d'etre mesurees, puis la page se
+   raccourcissait par a-coups pendant le changement de vue (10/11/2026). */
+/* Une affiche de la vue grille : hors écran, ni mise en page ni peinture. */
+.as-list-card {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 260px;
+}
+.as-list-row.as-list-row-compact {
+  contain-intrinsic-size: auto 37px;
+}
+/* Une ligne de l'onglet Badges (ProfileBadges), même principe (21/11/2026) :
+   ~150 lignes, chacune une carte floutée (`as-stat-card` et son
+   backdrop-filter). Les rendre toutes à l'ouverture gelait l'onglet ~0,9 s sur
+   mobile ; hors écran, elles attendent qu'on s'en approche. */
+.as-badge-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 124px; /* hauteur mesurée d'une ligne, bureau et mobile */
+}
+.as-badge-row.as-badge-row-compact { contain-intrinsic-size: auto 60px; }
+body.as-sticky-page { overflow-x: clip; }
+/* Sous 1024 px, le sommaire passe AU-DESSUS de la liste qui défile : opaque. */
+@media (max-width: 1023.98px) {
+  .as-badge-nav.as-stat-card { background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16)); }
+}
+/* La barre des badges est déjà une carte : ses champs n'empilent pas un second
+   fond sombre ni un second flou. */
+/* Dans un panneau, l'éclat d'une ligne ciblée reste à l'intérieur de la ligne. */
+.as-badge-row-compact.as-badge-flash, .as-badge-tile.as-badge-flash { animation-name: asBadgeFlashIn; }
+@keyframes asBadgeFlashIn {
+  0%, 100% { box-shadow: inset 0 0 0 0 rgba(233, 69, 96, 0); }
+  50% { box-shadow: inset 0 0 0 2px rgba(233, 69, 96, .8), inset 0 0 22px rgba(233, 69, 96, .25); }
+}
+.as-badge-row.as-badge-tile { contain-intrinsic-size: auto 235px; }
+/* Un badge pas encore obtenu est un peu transparent (21/11/2026, Luc). Sur le
+   CONTENU et pas sur la ligne : une opacité sur `.as-stat-card` couperait le
+   flou d'arrière-plan de son `::before`. */
+.as-badge-row.is-locked .as-badge-row-in { opacity: .55; transition: opacity .15s; }
+.as-badge-row.is-locked:hover .as-badge-row-in,
+.as-badge-row.is-locked:focus-within .as-badge-row-in { opacity: 1; }
+
+/* La sélection d'un palier (cf. LadderPopup). Le TRAJET du cadre est en JS ; sa
+   COULEUR, elle, change ici, en même temps qu'il voyage. Il apparaît avec les
+   lignes plutôt qu'avant elles. */
+.as-pop-frame {
+  animation: asPopFade 260ms ease-out 120ms both;
+  transition:
+    border-color 380ms ease,
+    background-color 380ms ease,
+    box-shadow 380ms ease;
+  will-change: transform, height;
+}
+@keyframes asPopFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Le jeton sélectionné grandit, la boîte qui le porte aussi, sur la même
+   courbe : la ligne s'agrandit avec lui au lieu de sauter d'un coup. */
+.as-pop-tokenbox {
+  transition:
+    width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-pop-tokenscale {
+  transform-origin: 0 0;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Survoler un AUTRE palier fait grossir TOUTE SA CASE, avec un léger
+   dépassement : un signe qu'elle se choisit d'un clic.
+
+   `scale` et PAS `transform` : l'arrivée des lignes (`asPopRow`) anime
+   `transform` en `fill-mode: both`, et une animation l'emporte sur toute
+   déclaration normale — un `transform` au survol aurait été ignoré pour de
+   bon. La propriété `scale` est indépendante et se compose avec lui.
+
+   Le jeton ne grossit plus seul par-dessus (`.as-badge-token:hover`, la règle
+   de l'onglet) : ce serait deux agrandissements pour un seul geste. */
+.as-pop-row {
+  transition: scale 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.as-pop-row:not([aria-current="true"]):hover {
+  scale: 1.025;
+}
+.as-pop-row .as-badge-token:hover {
+  transform: none;
+}
+
+/* La condition et la barre du palier sélectionné se déplient ; celles du
+   palier quitté se replient. `grid-template-rows` 0fr → 1fr anime une hauteur
+   qu'on ne connaît pas d'avance, ce que `height: auto` ne sait pas faire. */
+.as-pop-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+.as-pop-row[aria-current="true"] .as-pop-more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease 80ms;
+}
+/* La barre se remplit à chaque sélection : l'animation repart dès que le
+   sélecteur se remet à correspondre. */
+.as-pop-row[aria-current="true"] .as-pop-bar > div > span > span {
+  transform-origin: left center;
+  animation: asPopBar 700ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+@keyframes asPopBar {
+  from { transform: scaleX(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Même principe qu'au-dessus : on raccourcit, on ne supprime pas. Et les
      lignes perdent leur décalage, qui n'est que du confort. */
@@ -3541,3 +5106,1241 @@ input[type="number"] {
     animation-delay: 0ms !important;
   }
 }
+
+/* ── Studio du profil : galerie d'illustrations (14/10/2026) ─────────────────
+   PAS de garde `prefers-reduced-motion` : ce poste répond `reduce` (cf. la
+   mémoire « poste en reduced-motion ») et ces animations sont courtes, sans
+   rebond, déclenchées par un clic. */
+@keyframes as-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+/* Les tuiles entrent en cascade (`--i` = leur rang, plafonné). */
+.as-tile-in {
+  animation: as-tile-in 0.38s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+/* L'image entière apparaît en fondu par-dessus la vignette `/preview/`. */
+.as-tile-img {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.as-tile-img[data-loaded] {
+  opacity: 1;
+}
+/* L'animé ouvert se déplie : ses sections descendent d'un cheveu. */
+@keyframes as-acc-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.as-acc-in {
+  animation: as-acc-in 0.28s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+/* Le Top OP / ED / Musique passe de la lecture a l'edition et retour
+   (03/11/2026, Luc) : chaque ligne entre en fondu, decalee de la precedente
+   (`animation-delay` pose par la ligne). Hors de `prefers-reduced-motion` :
+   le poste de Luc repond `reduce`. */
+@keyframes as-swap-row {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+.as-swap-row {
+  animation: as-swap-row 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* Les lignes de l'animé ouvert (épisodes, génériques, musiques) entrent en
+   cascade, comme les tuiles d'Image. PAS de garde `prefers-reduced-motion` :
+   ce poste répond `reduce` (cf. plus bas, `as-tile-in`) ; court, sans rebond,
+   déclenché par un clic. */
+@keyframes as-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.as-row-in {
+  animation: as-row-in 0.32s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 25ms);
+}
+/* Le libellé du fondu entre après les tuiles, et sa flèche invite au clic. */
+/* Il DESCEND à sa place : il montre la direction où la grille se déroule. */
+@keyframes as-fondu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.as-fondu-cta {
+  animation: as-fondu-in 0.4s cubic-bezier(0.3, 0.7, 0.2, 1) 0.18s backwards;
+}
+@keyframes as-nudge {
+  50% {
+    transform: translateY(3px);
+  }
+}
+.as-nudge {
+  animation: as-nudge 1.6s ease-in-out infinite;
+}
+
+/* La carte musique du studio (BannerStudio, `as-mf`) suit SA largeur, mesurée
+   en JS (`data-size`) : des requêtes de conteneur dérangeaient le curseur du
+   volume, en position fixe. Sa HAUTEUR ne bouge jamais (celle de la barre du
+   bas, l'animation de l'une à l'autre en dépend) : étroite, elle se resserre
+   sur sa ligne (18/10/2026). */
+.as-mf:is([data-size="sm"], [data-size="xs"]) .as-mf-time { display: none; }
+/* La puce EP cède sa place au titre : étroit, le titre tombait à « D… »
+   (21/10/2026) ; la liste coche déjà l'épisode choisi. */
+.as-mf:is([data-size="sm"], [data-size="xs"]) .as-mf-chip { display: none; }
+.as-mf[data-size="xs"] { gap: 8px; }
+.as-mf[data-size="xs"] .as-mf-sep { display: none; }
+.as-mf[data-size="xs"] .as-mf-cover { width: 36px; height: 36px; }
+.as-mf[data-size="xs"] .as-mf-set button { letter-spacing: .02em; }
+/* Étendue sur la barre du bas : un peu d'air de part et d'autre du filet. */
+.as-mf[data-size="lg"] .as-mf-sep { margin-inline: 10px; }
+
+/* « Studios classés par note » : rang, nom, nombre de titres, barre, note.
+   Le NOM peut rétrécir (`minmax(0, auto)`, il se coupe en « … ») et la BARRE
+   garde au moins 2,5rem : en `auto`, la colonne des noms refusait de
+   descendre sous le nom entier et la barre tombait à un point en 1×1
+   (25/10/2026). */
+.as-studio-list {
+  grid-template-columns: auto minmax(0, auto) auto minmax(2.5rem, 1fr) auto;
+}
+/* Le nombre de titres a deux formes : « 5 titres » quand la carte a la place,
+   « 5 » seul sinon — il reste lu, sans manger la barre (Luc, même jour). */
+.as-studio-count-short {
+  display: none;
+}
+@container widget (max-width: 359px) {
+  .as-studio-count-full {
+    display: none;
+  }
+  .as-studio-count-short {
+    display: inline;
+  }
+}
+
+/* « En cours de visionnage » : l'affiche (2:3) et les textes grandissent avec
+   la carte, aux mêmes paliers que « Vu récemment » (25/10/2026). */
+.as-season-poster {
+  height: 64px;
+  aspect-ratio: 2 / 3;
+}
+.as-season-title {
+  font-size: 13px;
+}
+.as-season-sub {
+  font-size: 11px;
+}
+@container widget (min-height: 300px) {
+  .as-season-poster {
+    height: 76px;
+  }
+  .as-season-title {
+    font-size: 14px;
+  }
+  .as-season-sub {
+    font-size: 12px;
+  }
+}
+@container widget (min-width: 940px) and (min-height: 300px) {
+  .as-season-poster {
+    height: 88px;
+  }
+  .as-season-title {
+    font-size: 15px;
+  }
+}
+/* La pastille « En diffusion » : un point fixe dont la lueur respire, de 4 à
+   8 px en 2 s — l'animation du `.status-dot.releasing` du prototype AniScroll
+   (s00295653.github.io/AniScroll, info.css), demandée par Luc le 25/10/2026,
+   dans le vert du bloc (AIRING_GREEN, ListBlocks.tsx). */
+/* LA LUEUR RESPIRE PAR SON OPACITÉ (25/10/2026) : animer le `box-shadow`
+   repeignait la pastille à chaque image, sous des cartes floutées dont le flou
+   se refaisait alors lui aussi. La petite lueur est fixe ; la grande, sur un
+   `::after`, apparaît et s'éteint — le compositeur s'en charge seul. Même
+   rendu : 4 px à 0,5 au creux, 8 px à 1 au sommet. */
+.as-airing-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 4px rgba(74, 222, 128, 0.5);
+}
+.as-airing-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 1);
+  opacity: 0;
+  animation: as-airing-pulse 2s ease-in-out infinite;
+}
+@keyframes as-airing-pulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Petites cartes (réglage `cardSize`) : une taille fixe, quelle que soit la
+   carte du widget — c'est le but, en voir plus. Placé APRÈS les paliers et plus
+   spécifique qu'eux, donc il l'emporte toujours. */
+.as-season-small .as-season-poster {
+  height: 48px;
+}
+.as-season-small .as-season-title {
+  font-size: 12px;
+}
+.as-season-small .as-season-sub {
+  font-size: 10.5px;
+}
+/* Grandes : nettement plus que normal (« pas assez », Luc, 25/10/2026 —
+   112 px ne se distinguait pas des 88 px du palier haut). */
+.as-season-large .as-season-poster {
+  height: 168px;
+}
+.as-season-large .as-season-title {
+  font-size: 19px;
+}
+.as-season-large .as-season-sub {
+  font-size: 14px;
+}
+
+/* ── Calendrier du mois (CalendarBlock.tsx) ─────────────────────────────── */
+/* L'entrée des jours est en JS (Web Animations, CalendarBlock.tsx) : l'ancienne
+   `as-cal-in` était coupée par prefers-reduced-motion, actif chez Luc. */
+/* La scène du calendrier : un conteneur à taille, que la grille remplit au
+   mieux en cases CARRÉES (28/10/2026). --c = le côté d'une case. */
+.as-cal-stage {
+  container-type: size;
+}
+.as-cal-board {
+  --g: clamp(4px, 1.6cqw, 10px);
+  --lab: 14px;
+  --c: min(
+    calc((100cqw - 6 * var(--g)) / 7),
+    calc((100cqh - var(--lab) - var(--rows) * var(--g)) / var(--rows))
+  );
+  display: grid;
+  /* MÊME ÉCART EN LARGEUR ET EN HAUTEUR (02/11/2026, Luc) : des colonnes
+     étalées sur toute la largeur (essayé le même jour) écartaient les disques
+     plus en largeur qu'en hauteur. La grille est centrée. */
+  grid-template-columns: repeat(7, var(--c));
+  gap: var(--g);
+  justify-content: center;
+  align-content: center;
+  height: 100%;
+}
+/* UNE CASE = UN CERCLE (25/10/2026, Luc). La case de grille sert de conteneur
+   à taille : le disque prend le plus petit de ses deux côtés. */
+.as-cal-cell {
+  position: relative;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.as-cal-cell:hover {
+  z-index: 30;
+}
+.as-cal-dot {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  border-radius: 9999px;
+}
+.as-cal-main {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s;
+}
+/* Seulement les jours sans bulles : pour les autres, c'est la copie posée sur
+   le voile (.as-cal-hc) qui grossit. Les deux à la fois se dédoublaient, le
+   ressort de la case dépassant autour de la copie (02/11/2026, Luc). */
+.as-cal-cell:not(.as-cal-multi):hover .as-cal-main {
+  transform: scale(1.1);
+}
+/* LES AUTRES ANIMES DU JOUR, dans un portail par-dessus la page (Orbit,
+   CalendarBlock.tsx) pour pouvoir sortir du widget. Chacun part du centre du
+   jour et va se poser en nid d'abeille à (--tx, --ty) (en % de sa propre
+   taille), l'un après l'autre (--d). À la fermeture, ils y retournent. */
+.as-cal-sat {
+  position: absolute;
+  z-index: 3;
+  /* Pas d'overflow ici : l'affiche est rognée dans son propre rond, le
+     compteur d'épisodes déborde sur le bord. */
+  border-radius: 9999px;
+  pointer-events: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transform: translate(var(--tx), var(--ty));
+  /* Même ressort que le voile (VEIL / SPRING, CalendarBlock.tsx). */
+  animation: as-cal-pop 0.55s cubic-bezier(0.3, 1.35, 0.5, 1) var(--d) backwards;
+  transition:
+    transform 0.28s cubic-bezier(0.3, 1.35, 0.5, 1),
+    opacity 0.2s,
+    box-shadow 0.15s;
+}
+@keyframes as-cal-pop {
+  from {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.25);
+  }
+}
+.as-cal-orbit.is-closing .as-cal-sat {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(0, 0) scale(0.25);
+}
+/* LE VOILE : verre léger et flou sous les bulles. Son masque (la forme de la
+   zone de survol, bords fondus) est redessiné à chaque image en JS. */
+.as-cal-veil {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(16, 16, 24, 0.25);
+  -webkit-backdrop-filter: blur(4px) saturate(1.2);
+  backdrop-filter: blur(4px) saturate(1.2);
+  -webkit-mask-image: linear-gradient(transparent, transparent);
+  mask-image: linear-gradient(transparent, transparent);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* Pas de contour noir sur le jour survolé (02/11/2026, Luc) ; son ombre
+   s'en va avec la fermeture au lieu de rester le temps du compteur. */
+.as-cal-hc {
+  transform: scale(1.1);
+  /* Part de la taille de la case, qu'elle recouvre exactement. */
+  animation: as-cal-hc-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 0.28s,
+    box-shadow 0.28s;
+}
+@keyframes as-cal-hc-in {
+  from {
+    transform: scale(1);
+  }
+}
+.as-cal-orbit.is-closing .as-cal-hc {
+  transform: scale(1);
+  box-shadow: none;
+}
+/* Le point où se pose le compteur : à 45° en bas à droite, un peu au-delà du
+   cercle (85 % = pile sur le bord, « un peu trop près », Luc 02/11).
+   Taille nulle, le compteur y est centré. */
+.as-cal-badge {
+  position: absolute;
+  left: 90%;
+  top: 90%;
+  z-index: 3;
+  display: flex;
+  width: 0;
+  height: 0;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.as-cal-badge > * {
+  flex: none;
+  white-space: nowrap;
+}
+/* Détourage (02/11/2026, Luc ; proposition 02 de l'artefact « Compteur
+   d'épisodes ») : un fin liseré sombre détache le compteur du disque. Pas de
+   contour blanc, et 1 px : 2 px puis 1,5 px faisaient trop gros (Luc). */
+.as-cal-detour {
+  box-shadow:
+    0 0 0 1px #0c0c12,
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+/* Le compteur du jour s'efface à l'ouverture et revient à la fermeture : la
+   copie au-dessus du voile et la case dessous, en phase. */
+.as-cal-hcount,
+.as-cal-cell.is-open .as-cal-count {
+  animation: as-cal-ct-out 0.55s cubic-bezier(0.22, 0.8, 0.24, 1) forwards;
+}
+.as-cal-orbit.is-closing .as-cal-hcount,
+.as-cal-cell.is-back .as-cal-count {
+  animation: as-cal-ct-in 0.6s cubic-bezier(0.22, 0.8, 0.24, 1) 0.08s both;
+}
+/* Les épisodes de chaque anime, au survol : ils arrivent une fois la bulle
+   posée (et le total du jour effacé), et partent avec elle. */
+.as-cal-ep {
+  animation: as-cal-ct-in 0.45s cubic-bezier(0.22, 0.8, 0.24, 1) calc(var(--d, 0ms) + 0.35s) both;
+}
+.as-cal-orbit.is-closing .as-cal-ep {
+  animation: as-cal-ct-out 0.2s ease-in forwards;
+}
+@keyframes as-cal-ct-out {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+@keyframes as-cal-ct-in {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+/* Le calque des compteurs d'une bulle : même place et même mouvement qu'elle,
+   au-dessus de toutes les bulles, transparent à la souris. */
+.as-cal-sat.as-cal-sat-tag {
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: none;
+}
+/* La bulle survolée grossit un peu (02/11/2026, Luc), au-dessus de ses voisines. */
+.as-cal-sat:hover {
+  z-index: 4;
+  transform: translate(var(--tx), var(--ty)) scale(1.12);
+  box-shadow: 0 0 0 1.5px var(--brand-primary, #e94560), 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.as-cal-main {
+  z-index: 2;
+}
+.as-cal-cell {
+  transition: opacity 0.35s, filter 0.35s;
+}
+/* Le voile sépare déjà le jour ouvert : les autres ne font que pâlir. */
+.as-cal-grid.has-open .as-cal-cell:not(.is-open) {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+/* Étroit (une colonne) : le nombre d'épisodes passe dans l'infobulle, le
+   résumé du mois aussi. */
+@container widget (max-width: 300px) {
+  .as-cal-count,
+  .as-cal-sum {
+    display: none;
+  }
+}
+/* Grand : chiffres plus lisibles. */
+@container widget (min-width: 560px) and (min-height: 400px) {
+  .as-cal-num,
+  .as-cal-count {
+    font-size: 12px;
+  }
+}
+
+/* ── Heatmap de l'année (HeatmapBlock.tsx) ─────────────────────────────── */
+/* AU REDIMENSIONNEMENT (02/11/2026, Luc) : les 53 semaines restent montées,
+   à leur place ; la grille ne bouge pas (collée à droite), et les
+   colonnes hors période s'éteignent (as-heat-off, posée sur la COLONNE par
+   le séquenceur de HeatmapBlock, une colonne à la fois et dans l'ordre).
+   Allumer = ÉCLOSION : la case naît d'un point. Transitions et pas
+   animations : interrompues, elles repartent d'où elles en sont. */
+.as-heat-cell {
+  animation: as-heat-in 0.4s ease-out backwards;
+  transition:
+    opacity 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-heat-month {
+  animation: as-heat-in 0.4s ease-out backwards;
+  transition: opacity 0.14s ease;
+}
+.as-heat-off .as-heat-cell,
+.as-heat-month.as-heat-off {
+  opacity: 0;
+  pointer-events: none;
+  /* S'éteindre va plus vite. */
+  transition-duration: 0.08s;
+}
+.as-heat-off .as-heat-cell {
+  transform: scale(0);
+}
+.as-heat-cell:hover {
+  transform: scale(1.35);
+  transition-duration: 0.12s;
+  z-index: 2;
+}
+@keyframes as-heat-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Étroite (une colonne) : la légende laisserait trop peu de place au titre. */
+/* ANIMÉE (03/11/2026, Luc) : `display: none` ne s'anime pas. La légende
+   replie sa largeur et sa marge en s'effaçant ; la flamme et les flèches
+   glissent à sa place. */
+.as-heat-legend {
+  max-width: 160px;
+  margin-left: 12px;
+  overflow: hidden;
+  transition:
+    max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+@container widget (max-width: 380px) {
+  .as-heat-legend {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+}
+
+/* ── Fond sombre en retrait d'un pixel (28/10/2026, Luc) ───────────────────
+   LE LISERÉ SOMBRE DES COINS ARRONDIS, partout sur le site. Un conteneur
+   arrondi qui découpe son contenu (`overflow: hidden`) et porte un fond sombre
+   SOUS une image ou une vidéo : le fond et l'image sont lissés séparément au
+   bord de l'arrondi, et le sombre transparaît sous l'image en trait foncé le
+   long de la courbe (vérifié en ne retirant QUE ce fond, cf. MusicCard).
+   Le fond passe donc sur un calque rentré d'1 px TOUT AUTOUR, coins compris
+   (même arrondi que la carte, donc plus en retrait encore dans la courbe) : il
+   couvre tout sauf le pixel du bord — les bandes noires, l'attente de
+   chargement restent. Un dégradé réduit de 2 px (premier essai) restait CARRÉ
+   et repassait sous la courbe des coins. Couleur par `--clip-bg` (défaut :
+   noir). Ne marche pas sur un <img> (pas de pseudo-élément). */
+.as-clip-bg {
+  background: none !important;
+  isolation: isolate;
+}
+/* Sélecteurs d'attribut, pas `:not(.absolute)` : Tailwind remplace `.absolute`
+   dans un sélecteur par chaque classe qui fait `@apply absolute` (.tooltip,
+   .vid-con…), et la règle s'appliquait alors aux disques du calendrier. */
+.as-clip-bg:not([class~="absolute"]):not([class~="fixed"]):not([class~="sticky"]) {
+  position: relative;
+}
+.as-clip-bg::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--clip-bg, #000);
+  pointer-events: none;
+}
+
+/* « Plus long binge » (ExtraBlocks.tsx) : le paquet étalé passe par-dessus le
+   texte, qui s'efface le temps du survol (03/11/2026, Luc). */
+.as-binge:has(.as-deck:hover) .as-binge-text {
+  opacity: 0.12;
+}
+/* Le texte du binge suit la largeur de la carte : 2 colonnes, puis 1. */
+.as-binge {
+  gap: 40px;
+}
+.as-binge-n {
+  font-size: 68px;
+}
+.as-binge-l {
+  font-size: 21px;
+}
+.as-binge-d {
+  font-size: 16px;
+}
+@container widget (max-width: 420px) {
+  .as-binge {
+    gap: 14px;
+  }
+  .as-binge-n {
+    font-size: 44px;
+  }
+  .as-binge-l {
+    font-size: 14px;
+  }
+  .as-binge-d {
+    font-size: 12px;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   ONGLET LISTE DU PROFIL — barre unique (boutons en `.as-stat-card` : la
+   teinte et le flou du profil réglés au studio, comme ses autres surfaces,
+   Luc 08/11) + panneau « Sort & Filter »
+   (08/11/2026, Luc). Calqué sur la version de référence
+   (s00295653.github.io/AniScroll, sort-filter-popup.css) : mêmes surfaces,
+   puces roses à halo, curseurs blancs cerclés d'accent. Composants :
+   components/profile/ProfileList.tsx et ListSortFilter.tsx.
+   ────────────────────────────────────────────────────────────── */
+.as-list-ib {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none;
+  border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+  color: rgba(255,255,255,.7);
+  transition: color .15s, border-color .15s, background .15s;
+}
+/* Au survol, le contour blanc discret des champs Statut / Listes, pas le rose
+   (21/11/2026, Luc) ; le rose reste réservé au filtre actif (.is-on). */
+.as-list-ib:hover { color: #fff; border-color: rgba(255,255,255,.22); }
+.as-list-ib.is-on:hover { border-color: var(--brand-primary, #E94560); }
+/* Filtres posés : contour rose, la pastille rose porte le chiffre (style B,
+   20/11/2026, Luc — plus de bouton plein). */
+.as-list-ib.is-on { border-color: var(--brand-primary, #E94560); color: #fff; }
+.as-list-ib.is-on:hover { background: rgba(233,69,96,.1); }
+.as-list-ib-badge {
+  position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: var(--brand-primary, #E94560); color: #fff;
+  font-family: Outfit, sans-serif; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums;
+  display: grid; place-items: center;
+}
+.as-list-field {
+  display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 13px;
+  border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+  color: rgba(255,255,255,.7); font-size: 14.5px; transition: border-color .15s, color .15s;
+}
+.as-list-field:hover { border-color: rgba(255,255,255,.22); }
+.as-list-field.is-set { color: #fff; border-color: rgba(233,69,96,.55); }
+/* Menus Statut / Listes : `.lf-dd-menu` et `.lf-dd-option` de la référence. */
+.as-list-menu {
+  position: absolute; top: calc(100% + 5px); left: 0; right: 0; min-width: 190px; z-index: 30;
+  max-height: 320px; overflow-y: auto; padding: 4px; border-radius: 10px;
+  display: flex; flex-direction: column; gap: 1px;
+  background: #1c1c2a; border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
+}
+.as-list-opt {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 7px;
+  background: transparent; color: rgba(255,255,255,.7); font-size: 13px; text-align: left;
+  transition: background .12s;
+}
+.as-list-opt:hover { background: rgba(255,255,255,.06); }
+.as-list-opt.is-on { font-weight: 600; color: #fff; }
+/* MENUS STATUT / LISTES (20/11/2026, Luc) : le fond du gestionnaire « Mes
+   listes », le reste comme sa capture de référence — liseré fin, lignes
+   sans bordure, et l'option choisie teintée de SA couleur (fond, texte,
+   coche). `--c` vient de MenuItem. */
+.as-list-menu {
+  top: calc(100% + 6px); padding: 6px; gap: 2px; border-radius: 12px;
+  background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16));
+  border: 1px solid rgba(255,255,255,.1); box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  transform-origin: 50% 0; animation: as-list-menu-in .18s cubic-bezier(.22,1,.36,1);
+}
+@keyframes as-list-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+/* Changement de disposition (cartes / grille / liste) : fondu simple et
+   rapide, rien ne bouge (20/11/2026, Luc — le glissé de 10 px rejeté). */
+/* Le fondu porte sur le CONTENU des panneaux et les intertitres, jamais sur
+   un ancêtre du panneau flou : une opacité < 1 au-dessus d'un
+   `backdrop-filter` coupe le flou (fond noir pendant le fondu, puis saut). */
+.as-list-viewin .as-stat-card > *, .as-list-viewin h3 { animation: as-list-viewin .2s ease-out; }
+@keyframes as-list-viewin { from { opacity: .35; } }
+.is-pending .as-stat-card > *, .is-pending h3 { opacity: .35; transition: opacity .12s ease-out; animation: none; }
+.as-list-menu.is-up { top: auto; bottom: calc(100% + 6px); transform-origin: 50% 100%; animation-name: as-list-menu-in-up; }
+@keyframes as-list-menu-in-up { from { opacity: 0; transform: translateY(4px); } }
+.as-list-opt {
+  gap: 10px; padding: 7px 10px; border-radius: 8px;
+  font-size: 14px; color: rgba(255,255,255,.82);
+  transition: background-color .12s, color .12s;
+}
+.as-list-opt:hover { background: rgba(255,255,255,.05); color: #fff; }
+.as-list-opt.is-on, .as-list-opt.is-on:hover {
+  font-weight: 600; color: var(--c, #fff);
+  background: color-mix(in srgb, var(--c, #fff) 14%, transparent);
+}
+.as-list-opt.is-on svg { color: var(--c, #fff); }
+/* Le champ d'un filtre posé prend la couleur du statut / de la liste. */
+.as-list-field.is-tinted { color: var(--c); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+.as-list-field.is-tinted:hover { border-color: color-mix(in srgb, var(--c) 75%, transparent); }
+/* LA PASTILLE DE STATUT LUMINEUSE — menus Statut / Listes, titres de la vue
+   Grille. La recette de `.as-airing-dot` : un petit halo FIXE sur la pastille,
+   et le grand halo sur un `::after` dont seule l'OPACITÉ respire (2 s), que le
+   compositeur anime seul. Animer le `box-shadow` repeignait la pastille à
+   chaque image sous les cartes floutées (08/11, Luc : « les glow ne sont pas
+   bons »). La couleur arrive par `--c`. Hors de prefers-reduced-motion : rien
+   ne bouge, et le Chrome de Luc répond `reduce` (mémoire poste-reduced-motion). */
+.as-glow-dot {
+  position: relative; display: inline-block; flex-shrink: 0;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--c, #fff);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--c, #fff) 55%, transparent);
+}
+.as-glow-dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  box-shadow: 0 0 7px var(--c, #fff);
+  opacity: 0;
+  animation: as-airing-pulse 2s ease-in-out infinite;
+}
+/* Le titre qui passe au rose au survol garde son épaisseur (20/11, Luc) : le
+   même 600, moins lumineux que le blanc, se lit plus maigre sur fond sombre.
+   Un trait de contour compense sans élargir le texte (pas de saut de la
+   troncature, contrairement à un passage en gras). */
+.group:hover .as-hover-title { color: var(--brand-primary, #E94560); -webkit-text-stroke: 0.35px currentColor; }
+
+/* LE FOND DES MENUS DU PROFIL (21/11/2026, Luc) : celui de « Trier & filtrer »
+   et des cartes, en opaque. Une seule règle pour tous les panneaux. */
+.as-menu-bg { background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16)); }
+
+.as-sfp-overlay {
+  position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(5,5,10,.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: as-sfp-fade .2s ease;
+}
+@media (min-width: 640px) { .as-sfp-overlay { align-items: center; padding: 24px; } }
+@keyframes as-sfp-fade { from { opacity: 0; } }
+@keyframes as-sfp-up { from { transform: translateY(40px); opacity: .4; } }
+.as-sfp {
+  width: 100%; max-width: 1000px; max-height: 88dvh; display: flex; flex-direction: column; overflow: hidden;
+  background: #14141f; border-top: 1px solid rgba(255,255,255,.07); border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: as-sfp-up .28s cubic-bezier(.22,1,.36,1);
+}
+@media (min-width: 640px) { .as-sfp { border-radius: 20px; border: 1px solid rgba(255,255,255,.08); padding-bottom: 0; } }
+/* UNE SEULE COLONNE à toutes les largeurs (14/11/2026, Luc) : les deux
+   colonnes de la maquette 21 (12/11) ne s'équilibraient jamais, un dépliant
+   ouvert allongeait l'une seule. Les deux blocs s'empilent dans l'ordre. */
+.as-sfp-cols { display: flex; flex-direction: column; }
+.as-sfp-col { min-width: 0; padding: 4px 0 10px; }
+.as-sfp-sort { display: flex; gap: 8px; }
+.as-sfp-sortdd { position: relative; flex: 1; min-width: 0; }
+.as-sfp-sortdd .as-sfp-select { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.as-sfp-sortdd .as-sfp-select:hover { background: rgba(255,255,255,.09); }
+.as-sfp-sortdd .as-sfp-select[aria-expanded="true"] { border-color: rgba(233,69,96,.55); }
+.as-sfp-sortdd .as-sfp-select[aria-expanded="true"] .as-sfp-chev { transform: rotate(180deg); }
+.as-sfp-sortdd .as-list-menu { z-index: 40; }
+.as-sfp-select { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: #fff; font-size: 13px; font-weight: 600; outline: none; }
+.as-sfp-select:focus-visible { border-color: rgba(233,69,96,.55); }
+.as-sfp-select option { background: #14141f; color: #fff; }
+.as-sfp-dir { flex: none; width: 140px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.as-sfp-dir:hover { background: rgba(255,255,255,.09); }
+/* Les quatre saisons sur toute la largeur de la section (21/11/2026, Luc). */
+.as-sfp-tiles { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 480px) { .as-sfp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.as-sfp-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: #e6e6ea; transition: background .13s, border-color .13s, color .13s; }
+.as-sfp-tile:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); }
+.as-sfp-tile-l { font-size: 13px; font-weight: 700; text-align: center; }
+.as-sfp-tile-n { font-size: 11.5px; opacity: .6; font-variant-numeric: tabular-nums; }
+.as-sfp-airs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.as-sfp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.as-sfp-air { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: #e6e6ea; font-size: 12.5px; font-weight: 600; transition: background .13s, border-color .13s, color .13s; }
+.as-sfp-airs .as-sfp-air { justify-content: flex-start; }
+.as-sfp-air:hover { background: rgba(255,255,255,.08); }
+.as-sfp-air-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-sfp-air .as-sfp-tile-n { margin-left: auto; font-size: 11px; }
+.as-sfp-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.as-sfp-tile.is-on, .as-sfp-air.is-on { background: rgba(233,69,96,.16); border-color: rgba(233,69,96,.55); color: #ffb3c0; }
+.as-sfp-tile.is-zero, .as-sfp-air.is-zero, .as-sfp-chip.is-zero { background: none; border-style: dashed; border-color: rgba(255,255,255,.14); color: #6f6f7c; }
+.as-sfp-rv { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: rgba(255,255,255,.45); font-variant-numeric: tabular-nums; }
+.as-sfp-rv.is-set { font-weight: 700; color: #ffb3c0; }
+.as-sfp-hist { display: flex; align-items: flex-end; gap: 1px; height: 44px; padding: 0 11px; margin-bottom: 10px; cursor: pointer; }
+.as-sfp-hist span { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: rgba(255,255,255,.12); }
+.as-sfp-hist span.is-in { background: rgba(233,69,96,.55); }
+.as-sfp-of { margin-left: 6px; font-weight: 600; opacity: .75; }
+.as-sfp-handle { width: 36px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.15); margin: 10px auto; flex: none; }
+.as-sfp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 18px 12px; border-bottom: 1px solid rgba(255,255,255,.08); flex: none; }
+.as-sfp-hl { display: flex; align-items: center; gap: 8px; flex: none; }
+.as-sfp-head h3 { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: .01em; }
+.as-sfp-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--brand-primary, #E94560); color: #fff; font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; }
+.as-sfp-reset { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.38); padding: 4px 6px; }
+.as-sfp-reset:hover { color: var(--brand-primary, #E94560); }
+.as-sfp-x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.06); color: rgba(255,255,255,.6); }
+.as-sfp-x:hover { background: rgba(255,255,255,.14); color: #fff; }
+/* Les filtres actifs dans l'en-tête, à droite du titre (20/11/2026) : une
+   ligne de hauteur fixe, rien ne bouge quand ils apparaissent. « Voir plus »
+   agrandit l'en-tête vers le bas (hauteur posée par ListSortFilter, animée
+   ici) ; titre et boutons restent en haut. */
+.as-sfp-head.has-pills { align-items: flex-start; }
+.as-sfp-head.has-pills .as-sfp-hl { min-height: 30px; }
+.as-sfp-activewrap { flex: 1; min-width: 0; margin: 3px 10px 0; height: 24px; overflow: hidden; transition: height .3s cubic-bezier(.22,1,.36,1); }
+.as-sfp-active { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px; }
+.as-sfp-active.is-open { max-height: 160px; overflow-y: auto; scrollbar-width: thin; }
+/* Même pastille que les filtres inactifs du panneau (20/11/2026, Luc) : gris
+   au repos, teinté rose au survol, pas de contour après un clic. */
+.as-sfp-more { flex: none; display: inline-flex; align-items: center; height: 24px; line-height: 1; padding: 0 10px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.6); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
+.as-sfp-more:hover { background: rgba(233,69,96,.12); border-color: rgba(233,69,96,.45); color: #ff8fa3; }
+.as-sfp-more:focus:not(:focus-visible) { outline: none; }
+.as-sfp-more:focus-visible { outline: 2px solid rgba(255,255,255,.35); outline-offset: 2px; }
+/* Outfit dessine ses lettres trop bas dans la ligne : le texte remonte de 1 px
+   (padding 4/6 au lieu de 5/5), la croix reste au milieu de la pastille. */
+.as-sfp-active .as-sfp-chip { padding: 4px 10px 6px; font-size: 12px; box-shadow: none; }
+.as-sfp-active .as-sfp-chip svg { opacity: .7; transform: translateY(1px); }
+.as-sfp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 4px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.as-sfp-sec { padding: 14px 18px 12px; }
+.as-sfp-sec.is-tight { padding: 5px 18px; }
+/* Année · Ma note · Épisodes : un bloc unique, un trait entre les catégories (20/11). */
+.as-sfp-ranges { margin: 8px 18px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); border-radius: 16px; }
+.as-sfp-ranges > .as-sfp-sec { padding: 14px 16px 12px; }
+.as-sfp-ranges > .as-sfp-sec + .as-sfp-sec { border-top: 1px solid rgba(255,255,255,.07); }
+.as-sfp-div { height: 1px; background: rgba(255,255,255,.055); margin: 0 18px; }
+/* Titres de section en phrase, 13 px gras (maquette 21) : les majuscules
+   espacées gris pâle se lisaient mal. */
+.as-sfp-label { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin-bottom: 10px; font-size: 13px; font-weight: 700; color: #e6e6ea; }
+.as-sfp-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.as-sfp-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 20px; line-height: 1;
+  font-size: 12.5px; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.6);
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.as-sfp-chip:hover { background: rgba(255,255,255,.09); color: rgba(255,255,255,.85); }
+.as-sfp-chip.is-on { background: rgba(233,69,96,.18); border-color: rgba(233,69,96,.55); color: #ff8fa3; box-shadow: 0 0 8px rgba(233,69,96,.28); }
+.as-sfp-chip.is-on:hover { background: rgba(233,69,96,.24); }
+.as-sfp-arrow { font-size: 11px; }
+.as-sfp-cc { font-size: 9.5px; font-weight: 800; opacity: .6; letter-spacing: .02em; }
+.as-sfp-all { font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brand-primary, #E94560); background: rgba(233,69,96,.18); border: 1px solid rgba(233,69,96,.55); padding: 2px 9px; border-radius: 10px; }
+.as-sfp-dual { display: flex; align-items: center; gap: 10px; }
+.as-sfp-num { width: 58px; flex: none; padding: 6px 4px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 12px; font-weight: 700; text-align: center; outline: none; font-variant-numeric: tabular-nums; }
+.as-sfp-num:focus { border-color: rgba(233,69,96,.55); background: rgba(233,69,96,.08); }
+.as-sfp-slider { flex: 1; position: relative; height: 32px; min-width: 0; cursor: pointer; }
+.as-sfp-track { position: absolute; left: 11px; right: 11px; top: 50%; transform: translateY(-50%); height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); pointer-events: none; }
+.as-sfp-fill { position: absolute; top: 50%; transform: translateY(-50%); height: 5px; border-radius: 3px; background: var(--brand-primary, #E94560); box-shadow: 0 0 6px rgba(233,69,96,.35); pointer-events: none; }
+.as-sfp-range { position: absolute; inset: 0; width: 100%; height: 32px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; outline: none; }
+.as-sfp-range::-webkit-slider-runnable-track { background: none; height: 32px; }
+.as-sfp-range::-moz-range-track { background: none; }
+.as-sfp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: 5px; border-radius: 50%; background: #fff; border: 2.5px solid var(--brand-primary, #E94560); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; pointer-events: all; transition: transform .15s, box-shadow .15s; }
+/* Sans anneau rose autour du curseur (20/11/2026, Luc) : il grossit seulement,
+   au survol comme au clavier. */
+.as-sfp-range::-webkit-slider-thumb:hover { transform: scale(1.15); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+.as-sfp-range::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2.5px solid var(--brand-primary, #E94560); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; pointer-events: all; }
+.as-sfp-range:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
+.as-sfp-dds { padding: 8px 0 6px; }
+/* Les dépliants Genres / Studio / Tags : le dessin de la référence
+   (sort-filter-popup.css de l'ancienne AniScroll, 12/11/2026). Ouvert, l'en-tête
+   se teinte et la boîte se prolonge sous lui, bord rose continu. */
+.as-sfp-dd { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: #fff; opacity: .7; transition: background .15s, border-color .15s, opacity .15s; }
+.as-sfp-dd:hover { opacity: 1; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); }
+.as-sfp-dd[aria-expanded="true"] { opacity: 1; background: rgba(233,69,96,.14); border-color: rgba(233,69,96,.45); border-radius: 12px 12px 0 0; }
+.as-sfp-dd .as-sfp-chev { transition: transform .2s cubic-bezier(.22,1,.36,1); color: rgba(255,255,255,.4); flex: none; }
+.as-sfp-dd[aria-expanded="true"] .as-sfp-chev { transform: rotate(180deg); color: #fff; }
+.as-sfp-ddl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
+.as-sfp-ddb, .as-sfp-ddn { min-width: 22px; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 10.5px; font-weight: 800; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.as-sfp-ddb { background: var(--brand-primary, #E94560); color: #fff; }
+.as-sfp-ddn { background: rgba(255,255,255,.1); color: rgba(255,255,255,.6); }
+.as-sfp-ddp { padding: 12px 12px 14px; background: rgba(10,10,18,.6); border: 1px solid rgba(233,69,96,.45); border-top: none; border-radius: 0 0 12px 12px; }
+/* ENTRÉE / SORTIE DES DÉPLIANTS (20/11/2026, Luc) : la hauteur s'ouvre et se
+   referme (grille 0fr ↔ 1fr), le contenu en fondu. ListSortFilter garde le
+   panneau monté 220 ms le temps de la sortie. */
+/* Courbe régulière (21/11/2026) : l'ancienne (.22,1,.36,1) faisait 75 % de la
+   hauteur en 80 ms puis traînait, ce qui se voyait comme une cassure. */
+.as-sfp-ddwrap { display: grid; grid-template-rows: 1fr; animation: as-sfp-dd-open .28s cubic-bezier(.4,0,.2,1); }
+.as-sfp-ddwrap > div { min-height: 0; overflow: hidden; }
+.as-sfp-ddwrap.is-leaving { pointer-events: none; animation: as-sfp-dd-close .22s cubic-bezier(.4,0,.6,1) forwards; }
+@keyframes as-sfp-dd-open { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes as-sfp-dd-close { to { grid-template-rows: 0fr; opacity: 0; } }
+/* L'en-tête garde ses coins du bas carrés tant que le panneau se referme. */
+.as-sfp-sec:has(> .as-sfp-ddwrap) .as-sfp-dd { border-radius: 12px 12px 0 0; }
+.as-sfp-ddt { display: flex; gap: 6px; margin-bottom: 10px; }
+.as-sfp-ddt button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 0; border-radius: 8px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.45); transition: background .15s, color .15s, border-color .15s; }
+.as-sfp-ddt button:not(.is-on):hover { background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); }
+.as-sfp-ddt button.is-on { background: rgba(233,69,96,.14); border-color: rgba(233,69,96,.45); color: #ff8fa3; }
+.as-sfp-ddt button span { min-width: 20px; padding: 1px 6px; border-radius: 8px; font-size: 10px; font-weight: 800; background: rgba(255,255,255,.08); font-variant-numeric: tabular-nums; }
+.as-sfp-ddt button.is-on span { background: rgba(233,69,96,.25); }
+.as-sfp-dds-search { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.55); cursor: text; }
+.as-sfp-dds-search:focus-within { border-color: rgba(233,69,96,.45); }
+.as-sfp-dds-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #fff; font-size: 13px; }
+.as-sfp-dds-search input::placeholder { color: rgba(255,255,255,.35); }
+.as-sfp-dds-search button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: rgba(255,255,255,.5); }
+.as-sfp-dds-search button:hover { color: #fff; background: rgba(255,255,255,.1); }
+.as-sfp-ddscroll { contain: layout paint; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.as-sfp-ddscroll .as-sfp-chip { max-width: 100%; }
+.as-sfp-chipn { font-size: 10.5px; font-weight: 700; opacity: .45; font-variant-numeric: tabular-nums; }
+/* Les pastilles compactes (21/11/2026, Luc, proposition 02). Un peu plus
+   grandes et ÉTIRÉES sur toute la largeur de la section ; repère plus grand
+   et plus clair. Pas les pastilles des filtres actifs de l'en-tête. */
+/* Colonnes égales (`auto-fit` : 3 diffusions s'étirent sur toute la ligne ;
+   un 7ᵉ format seul à la ligne garde la largeur des autres au lieu de s'étirer). */
+.as-sfp-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr)); gap: 8px; }
+.as-sfp-pills.is-free { display: flex; flex-wrap: wrap; }
+.as-sfp-pills .as-sfp-chip { justify-content: center; gap: 7px; padding: 9px 10px; font-size: 13.5px; min-width: 0; }
+.as-sfp-pills .as-sfp-chipn { font-size: 11.5px; }
+.as-sfp-pills .as-sfp-chip > svg { flex: none; color: #fff; opacity: .95; }
+.as-sfp-pills .as-sfp-chip.is-on > svg { color: #ff8fa3; opacity: 1; }
+.as-sfp-pills .as-sfp-dot { width: 10px; height: 10px; }
+.as-sfp-pills .as-sfp-cc { font-size: 11px; opacity: .85; }
+.as-sfp-chip .as-sfp-dot { flex: none; }
+.as-sfp-ddempty { padding: 4px 2px; font-size: 12px; color: rgba(255,255,255,.4); }
+.as-sfp-sec.is-open + .as-sfp-sec { margin-top: 6px; }
+.as-sfp-pick { flex: none; padding: 9px 18px; font-size: 12.5px; color: #ff8fa3; background: rgba(233,69,96,.08); border-top: 1px solid rgba(255,255,255,.08); }
+.as-sfp-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 16px 18px 18px; border-top: 1px solid rgba(255,255,255,.06); background: none; } /* le fond du panneau, pas une bande à part (20/11, Luc) */
+.as-sfp-rand { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
+/* Plus de bascule du bouton (20/11/2026, Luc) : il se teinte de rose, comme
+   « Relancer » de la fiche du tirage. */
+.as-sfp-rand:hover { color: #ff8fa3; border-color: rgba(233,69,96,.5); background: rgba(233,69,96,.1); }
+.as-sfp-apply { flex: 1; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .02em; background: linear-gradient(135deg, #E94560 0%, #c73652 100%); box-shadow: 0 6px 22px rgba(233,69,96,.32); transition: box-shadow .3s; }
+/* Au survol, seule l'ombre rose s'intensifie (20/11/2026, Luc). */
+.as-sfp-apply:hover { box-shadow: 0 8px 26px rgba(233,69,96,.45); } /* adouci le 20/11 (Luc : « trop », puis sans grossissement) */
+/* « Tout effacer » de la liste vide : le survol de « Personnaliser le profil »
+   et de « Regarder » (21/11/2026, Luc). */
+.as-sfp-apply.as-list-clear { transition: transform .3s, box-shadow .3s; }
+.as-sfp-apply.as-list-clear:hover { transform: scale(1.05); box-shadow: 0 0 34px 6px color-mix(in srgb, var(--brand-primary, #E94560) 55%, transparent); }
+.as-sfp-count { min-width: 26px; height: 22px; padding: 0 7px; border-radius: 11px; background: rgba(255,255,255,.22); font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+/* Plus de coupure sous prefers-reduced-motion (20/11/2026) : le Chrome de Luc
+   répond `reduce`, les feuilles apparaissaient et disparaissaient sèchement.
+   Un fondu et 12 px de glissé, rien qui défile. */
+/* OUVERTURE / FERMETURE DES DEUX FEUILLES (20/11/2026, Luc) : sur ordinateur
+   la fenêtre centrée monte légèrement en grandissant ; à la fermeture, le
+   chemin inverse et le voile s'efface (useSheetPresence garde 220 ms). */
+@media (min-width: 640px) {
+  .as-sfp { animation: as-sfp-pop .3s cubic-bezier(.22,1,.36,1); }
+  @keyframes as-sfp-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+}
+.as-sfp-overlay.is-closing { pointer-events: none; animation: as-sfp-fade-out .22s ease-in forwards; }
+.as-sfp-overlay.is-closing .as-sfp { animation: as-sfp-down .22s cubic-bezier(.4,0,.6,1) forwards; }
+@keyframes as-sfp-fade-out { to { opacity: 0; } }
+@keyframes as-sfp-down { to { opacity: 0; transform: translateY(40px); } }
+@media (min-width: 640px) {
+  .as-sfp-overlay.is-closing .as-sfp { animation-name: as-sfp-shrink; }
+  @keyframes as-sfp-shrink { to { opacity: 0; transform: translateY(10px) scale(.97); } }
+}
+
+/* LE GESTIONNAIRE DE LISTES (« + » de l'onglet Liste, ListManager.tsx), calqué
+   sur le CustomListManager de la référence : onglets à curseur, lignes à
+   poignée, pastille de couleur, cadenas, ligne « nouvelle liste » en pied. */
+.as-lm { max-width: 480px; }
+.as-lm .as-sfp-head { border-bottom: 0; padding-bottom: 10px; }
+/* Sans le tiret de poignée (20/11/2026, Luc) : le titre reprend sa marge haute. */
+.as-lm .as-sfp-head { padding-top: 18px; }
+.as-lm-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0 18px 12px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); flex: none; }
+.as-lm-slider { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px; background: rgba(255,255,255,.12); transition: transform .22s cubic-bezier(.22,1,.36,1); }
+.as-lm-tabs button { position: relative; z-index: 1; padding: 7px 8px; border-radius: 9px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.4); transition: color .15s; }
+.as-lm-tabs button[aria-selected="true"] { color: #fff; }
+.as-lm-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; touch-action: pan-y; }
+.as-lm-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 8px; border-radius: 12px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); transition: border-color .15s, background .15s, opacity .15s; }
+.as-lm-item { transition: transform .2s cubic-bezier(.22,1,.36,1); will-change: transform; }
+.as-lm-row.is-dragging { border-color: rgba(233,69,96,.55); background: #22202c; box-shadow: 0 12px 28px rgba(0,0,0,.5); cursor: grabbing; }
+.as-lm-body.is-sorting { user-select: none; cursor: grabbing; }
+.as-lm-grip { display: grid; place-items: center; width: 18px; color: rgba(255,255,255,.3); cursor: grab; touch-action: none; flex: none; }
+.as-lm-grip:active { cursor: grabbing; color: rgba(255,255,255,.7); }
+.as-lm-grip.is-off { cursor: default; }
+.as-lm-swatch { position: relative; width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; transition: transform .15s, background-color .15s; }
+/* La pastille des statuts du profil (as-glow-dot), en plus grand : un rond
+   de la couleur, et son halo. La zone cliquable garde 22 px. */
+.as-lm-swatch::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--c, #fff); box-shadow: 0 0 8px color-mix(in srgb, var(--c, #fff) 70%, transparent); }
+/* Survol : le rond grossit un peu, rien d'autre — plus de disque gris
+   derrière (20/11/2026, Luc). */
+.as-lm-swatch::before { transition: transform .18s cubic-bezier(.22,1,.36,1); }
+.as-lm-swatch:hover { transform: none; background: none; }
+.as-lm-swatch:hover::before, .as-lm-swatch.is-open::before { transform: scale(1.25); }
+/* Bulle ouverte : la pastille reste grossie, sans l'anneau de focus du clic
+   (le clavier garde le sien). */
+.as-lm-swatch:focus:not(:focus-visible) { outline: none; }
+.as-lm-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-lm-count { font-size: 12px; color: rgba(255,255,255,.35); font-variant-numeric: tabular-nums; flex: none; }
+.as-lm-tag { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #02a9ff; background: rgba(2,169,255,.12); border-radius: 6px; padding: 2px 6px; flex: none; }
+.as-lm-lock { display: grid; color: rgba(255,255,255,.28); flex: none; }
+.as-lm-del { display: grid; padding: 3px; color: rgba(255,255,255,.35); border-radius: 6px; flex: none; }
+.as-lm-del:hover { color: var(--brand-primary, #E94560); background: rgba(233,69,96,.1); }
+/* Le sélecteur de couleur flotte au-dessus du gestionnaire, à côté de sa
+   pastille (position fixe calculée dans ListManager). */
+.as-lm-pop-backdrop { position: fixed; inset: 0; z-index: 130; }
+.as-lm-pop {
+  position: fixed; z-index: 131; padding: 12px; border-radius: 14px;
+  background: #1c1c2a; border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 16px 40px rgba(0,0,0,.6);
+  animation: as-lm-pop-in .16s cubic-bezier(.22,1,.36,1);
+}
+@keyframes as-lm-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.as-lm-palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; padding: 8px 4px 4px; }
+.as-lm-palette button { aspect-ratio: 1; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); transition: transform .12s; }
+.as-lm-palette button:hover { transform: scale(1.12); }
+.as-lm-empty { text-align: center; padding: 18px 8px; font-size: 13px; color: rgba(255,255,255,.4); }
+.as-lm-foot { flex: none; padding: 12px 18px 16px; border-top: 1px solid rgba(255,255,255,.08); }
+.as-lm-new { display: flex; align-items: center; gap: 9px; padding: 7px 7px 7px 10px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.18); transition: border-color .15s; }
+.as-lm-new:focus-within { border-color: rgba(233,69,96,.55); border-style: solid; }
+.as-lm-new.is-clash { border-color: #f97316; }
+.as-lm-new input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font-size: 14px; }
+.as-lm-new input::placeholder { color: rgba(255,255,255,.35); }
+.as-lm-add { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #E94560 0%, #c73652 100%); flex: none; transition: opacity .15s; }
+.as-lm-add:disabled { background: rgba(255,255,255,.08); color: rgba(255,255,255,.3); cursor: default; }
+.as-lm-note { margin: 8px 2px 0; font-size: 11.5px; color: rgba(255,255,255,.35); }
+.as-lm-new.is-clash + .as-lm-note, .as-lm-new.is-clash ~ .as-lm-note { color: #f97316; }
+/* Plus de coupure sous prefers-reduced-motion pour la pastille des onglets
+   (20/11/2026) : le poste de Luc répond `reduce`, la pastille sautait au lieu
+   de glisser — c'était la « box qui ne se déplace pas ». 0,22 s de
+   translation, rien qui défile ou clignote. */
+/* LE GESTIONNAIRE DE LISTES AUX COULEURS DU PROFIL (20/11/2026, Luc) : la
+   plaque translucide des cartes du profil (.as-stat-card) au lieu du bloc
+   opaque des feuilles de filtres, titre en Outfit, rangées en surfaces de
+   carte, compteurs en chiffres du profil. */
+/* Fond derrière le gestionnaire : 10 px de flou au lieu de 6, voile inchangé (20/11/2026, Luc). */
+/* LA CONFIRMATION DE SUPPRESSION EN POPUP (20/11/2026, Luc) : au-dessus du
+   gestionnaire, même plaque, même accent rose. */
+.as-lm-ask-veil {
+  position: fixed; inset: 0; z-index: 135; display: grid; place-items: center; padding: 16px;
+  background: rgba(5,5,10,.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  animation: as-sfp-fade .18s ease;
+}
+.as-lm-ask {
+  width: min(340px, 100%); padding: 24px 22px 20px; border-radius: 20px; text-align: center;
+  background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16));
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.6);
+  animation: as-lm-ask-in .28s cubic-bezier(.34,1.45,.64,1);
+}
+.as-lm-ask-veil.is-leaving { pointer-events: none; animation: as-lm-fade-out .16s ease-in forwards; }
+.as-lm-ask-veil.is-leaving .as-lm-ask { animation: as-lm-ask-out .16s ease-in forwards; }
+@keyframes as-lm-ask-in { from { opacity: 0; transform: translateY(10px) scale(.95); } }
+@keyframes as-lm-ask-out { to { opacity: 0; transform: translateY(6px) scale(.96); } }
+@keyframes as-lm-fade-out { to { opacity: 0; } }
+.as-lm-ask-ico {
+  width: 46px; height: 46px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+  color: #E94560; background: rgba(233,69,96,.12); box-shadow: inset 0 0 0 1px rgba(233,69,96,.3);
+}
+.as-lm-ask h4 { margin: 0; font-family: Outfit, sans-serif; font-size: 17px; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.as-lm-ask p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,.5); }
+.as-lm-ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.as-lm-ask-btns button {
+  height: 40px; border-radius: 12px; font-family: Outfit, sans-serif; font-weight: 600; font-size: 14px;
+  color: rgba(255,255,255,.85); background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  transition: background-color .15s, filter .15s;
+}
+.as-lm-ask-btns button:hover { background: rgba(255,255,255,.1); }
+.as-lm-ask-btns button.is-danger { color: #fff; background: linear-gradient(135deg, #E94560 0%, #c73652 100%); box-shadow: none; }
+.as-lm-ask-btns button.is-danger:hover { filter: brightness(1.1); }
+.as-lm-ask-btns button:focus-visible { outline: 2px solid rgba(233,69,96,.7); outline-offset: 2px; }
+/* Sur ordinateur, les feuilles se centrent ENTRE le bas de la barre de
+   navigation (64 px, fixe, au-dessus du voile) et le bas de l'écran, avec
+   24 px de marge de chaque côté ; Trier & filtrer un peu plus étroit
+   (20/11/2026, Luc). */
+@media (min-width: 640px) {
+  .as-sfp-overlay { padding: 88px 24px 24px; }
+  .as-sfp { max-height: calc(100dvh - 112px); }
+  .as-sfp:not(.as-lm) { max-width: 880px; }
+}
+/* Page floue à 10 px derrière les deux feuilles (gestionnaire, Trier & filtrer). */
+.as-sfp-overlay { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* « TRIER & FILTRER » AU STYLE DU GESTIONNAIRE (20/11/2026, Luc) : même plaque
+   opaque, titre en Outfit sans tiret de poignée, cartes en dégradé à liseré
+   fin, bordure rose au survol. Les états choisis gardent leur rose. */
+.as-sfp {
+  background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16));
+  box-shadow: 0 24px 60px rgba(0,0,0,.55);
+}
+@media (min-width: 640px) { .as-sfp { border-color: rgba(255,255,255,.07); } }
+.as-sfp-head { padding-top: 18px; border-bottom-color: rgba(255,255,255,.06); }
+.as-sfp-head h3 { font-family: Outfit, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.as-sfp-label { font-family: Outfit, sans-serif; font-weight: 600; font-size: 14px; color: rgba(255,255,255,.9); }
+.as-sfp-select, .as-sfp-dir, .as-sfp-tile, .as-sfp-air, .as-sfp-num {
+  background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
+  border-color: rgba(255,255,255,.07);
+}
+.as-sfp-select, .as-sfp-dir, .as-sfp-tile, .as-sfp-air { border-radius: 14px; font-family: Outfit, sans-serif; transition: border-color .15s, box-shadow .15s, color .15s; }
+.as-sfp-select:hover, .as-sfp-dir:hover, .as-sfp-tile:hover, .as-sfp-air:hover,
+.as-sfp-sortdd .as-sfp-select:hover {
+  background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
+  border-color: rgba(233,69,96,.5);
+}
+/* Le même contour rose au survol pour les dépliants (Genres, Studio, Tags) et
+   les pastilles (Source, Pays) (20/11/2026, Luc : « hover rose manquant »). */
+.as-sfp-dd:hover { border-color: rgba(233,69,96,.5); }
+.as-sfp-chip:not(.is-on):hover { border-color: rgba(233,69,96,.5); }
+.as-sfp-tile-l { font-weight: 600; font-size: 14px; }
+.as-sfp-tile.is-on, .as-sfp-air.is-on, .as-sfp-tile.is-on:hover, .as-sfp-air.is-on:hover {
+  background: rgba(233,69,96,.14); border-color: rgba(233,69,96,.6); color: #ffb3c0;
+}
+.as-sfp-tile.is-zero, .as-sfp-air.is-zero { background: none; border-color: rgba(255,255,255,.12); }
+.as-sfp-ranges { background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border-color: rgba(255,255,255,.07); }
+/* Popup opaque (réglée aux curseurs le 20/11/2026, Luc) : plus rien de la page
+   ne transparaît, donc plus de flou propre. */
+.as-sfp.as-lm {
+  background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16));
+  border-color: rgba(255,255,255,.07);
+  box-shadow: 0 24px 60px rgba(0,0,0,.55);
+}
+.as-lm .as-sfp-head h3 { font-family: Outfit, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.as-lm-tabs { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.07); border-radius: 14px; }
+.as-lm-slider { border-radius: 11px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.as-lm-tabs button { font-family: Outfit, sans-serif; letter-spacing: .01em; }
+.as-lm-row { border-radius: 14px; background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border-color: rgba(255,255,255,.07); }
+/* Survol : la bordure à l'accent du site, comme le rose des titres du profil.
+   Pas de transition de `background` : un dégradé ne s'interpole pas, il
+   sautait d'un coup — le clignotement au lâcher d'un glisser (20/11/2026). */
+.as-lm-row { transition: border-color .15s, box-shadow .15s, opacity .15s; }
+.as-lm-row:hover { border-color: rgba(233,69,96,.5); }
+/* Pendant un tri, les lignes qui passent sous le curseur ne réagissent pas. */
+.as-lm-body.is-sorting .as-lm-row:not(.is-dragging):hover { border-color: rgba(255,255,255,.07); }
+/* La ligne tenue garde SON fond (plus de #22202c opaque) : rien ne change
+   d'aspect au moment où on la lâche. */
+.as-lm-row.is-dragging { background: linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,.04)); border-color: rgba(233,69,96,.6); box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+/* Ce qui ne se clique pas le dit : cadenas des statuts AniList, « + » vide. */
+.as-lm-lock { cursor: not-allowed; }
+.as-lm-add:disabled { cursor: not-allowed; }
+/* LA POIGNÉE PLUS GRANDE QUE SON ICÔNE (20/11/2026, Luc) : la zone saisissable
+   couvre toute la hauteur de la rangée et son bord gauche (les marges
+   négatives reprennent le padding de .as-lm-row : 10 px haut/bas, 8 px à
+   gauche), l'icône ne bouge pas d'un pixel. */
+.as-lm-grip { align-self: stretch; width: 30px; margin: -10px -4px -10px -8px; padding-left: 4px; border-radius: 13px 0 0 13px; transition: color .15s; }
+.as-lm-grip:hover { color: rgba(255,255,255,.7); }
+/* LE SÉLECTEUR DE COULEUR EN BULLE DU TUTO (20/11/2026, Luc) : même carte que
+   .as-tour-card (fond #15161d, 16 px, liseré, ombre), même pointe en losange
+   arrondi dont le liseré ne suit que les deux bords extérieurs. */
+.as-lm-pop {
+  border-radius: 16px; background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16)); border: 0;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 12px 32px rgba(0,0,0,.55);
+  animation: as-lm-pop-up .32s cubic-bezier(.34,1.45,.64,1);
+}
+.as-lm-pop.is-above { transform-origin: 50% 100%; }
+.as-lm-pop.is-below { transform-origin: 50% 0; animation-name: as-lm-pop-down; }
+@keyframes as-lm-pop-up { from { opacity: 0; transform: translateY(8px) scale(.95); } }
+@keyframes as-lm-pop-down { from { opacity: 0; transform: translateY(-8px) scale(.95); } }
+/* Sortie : le chemin inverse, plus court et sans rebond (ListManager garde la
+   bulle montée 160 ms). */
+.as-lm-pop.is-leaving { pointer-events: none; animation: as-lm-pop-out .15s ease-in forwards; }
+.as-lm-pop.is-below.is-leaving { animation-name: as-lm-pop-out-down; }
+@keyframes as-lm-pop-out { to { opacity: 0; transform: translateY(6px) scale(.95); } }
+@keyframes as-lm-pop-out-down { to { opacity: 0; transform: translateY(-6px) scale(.95); } }
+.as-lm-pop-tip { position: absolute; left: 0; width: 14px; height: 14px; background: #14161c; pointer-events: none; }
+.as-lm-pop.is-above .as-lm-pop-tip { bottom: -7px; border-bottom-right-radius: 4px; box-shadow: 1px 1px 0 rgba(255,255,255,.1); }
+.as-lm-pop.is-below .as-lm-pop-tip { top: -7px; border-top-left-radius: 4px; box-shadow: -1px -1px 0 rgba(255,255,255,.1); }
+/* Une seule boîte (20/11/2026, Luc) : la carte propre du ColorPicker partagé
+   (fond, liseré, padding) s'efface dans la bulle, qui la remplace. */
+.as-lm-pop > div { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+.as-lm-name { font-family: Outfit, sans-serif; font-weight: 600; color: rgba(255,255,255,.9); }
+.as-lm-count { font-family: Outfit, sans-serif; font-weight: 700; font-size: 13px; color: rgba(255,255,255,.5); }
+.as-lm-foot { border-top-color: rgba(255,255,255,.06); }
+.as-lm-new { border-radius: 14px; border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.02); }
+.as-lm-add { border-radius: 10px; }
+/* BASCULE STATUTS / LISTES PERSO (20/11/2026, Luc) : le volet entre du côté de
+   la pastille, et le corps passe d'une hauteur à l'autre au lieu de sauter
+   (hauteur posée par ListManager). flex 0 1 auto : sous le max-height de la
+   feuille, le corps rétrécit encore et défile. */
+.as-lm-body { flex: 0 1 auto; min-height: 0; display: block; overflow-x: hidden; }
+.as-lm-body.is-sized { transition: height .32s cubic-bezier(.22,1,.36,1), scrollbar-color .3s ease; }
+/* Pendant que la hauteur glisse : ni défilement ni barre. Ensuite la barre
+   revient en fondu (scrollbar-color part du transparent). */
+.as-lm-body.is-resizing { overflow-y: hidden; scrollbar-color: transparent transparent; }
+.as-lm-pane { display: flex; flex-direction: column; gap: 7px; }
+.as-lm-pane.from-right { animation: as-lm-pane-r .3s cubic-bezier(.22,1,.36,1); }
+.as-lm-pane.from-left { animation: as-lm-pane-l .3s cubic-bezier(.22,1,.36,1); }
+@keyframes as-lm-pane-r { from { opacity: 0; transform: translateX(28px); } }
+@keyframes as-lm-pane-l { from { opacity: 0; transform: translateX(-28px); } }
+
+/* ── Le tour du studio (components/profile/StudioTour.tsx, 09/11/2026) ──────
+   Rien que `transform` et `opacity` : le compositeur les joue même quand le
+   menu qui s'ouvre tient le fil principal (10/11, « très laggy » avec des
+   box-shadow, filter et pointillés en background-position animés). Pas
+   coupées sous `reduce` : le Chrome de Luc y répond, et elles restent courtes. */
+.as-touring .as-scene-line { visibility: hidden; }
+/* Pendant une étape à menu du tour (14/11, Luc) : les autres cases de la barre
+   sont éteintes et ne répondent plus (le verrou de `openScope` fait foi, ceci
+   n'est que le signal visuel). La case « background » contient les boutons
+   bg-* : elle reste, ce sont ses boutons qui s'éteignent. */
+.as-tour-locked [data-tour="bar"] [data-tour]:not([data-tour="background"]):not([data-tour-on]) {
+  opacity: .35; pointer-events: none; transition: opacity .2s;
+}
+
+/* ── Le squelette des menus du studio (MenuSkeleton, BannerStudio.tsx) ────
+   Un reflet qui passe, en `transform` seul : il reste fluide pendant que le
+   vrai menu se calcule. Le menu arrivé apparaît en fondu (opacité seule). */
+.as-skel { position: relative; overflow: hidden; background: rgba(255,255,255,.06); }
+.as-skel::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.09) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: as-skel-shine 1.3s ease-in-out infinite;
+  animation-delay: inherit;
+}
+@keyframes as-skel-shine { to { transform: translateX(100%); } }
+:where(.as-menu-body) > :not(.as-acc-in) { animation: as-menu-in .25s ease-out both; }
+@keyframes as-menu-in { from { opacity: 0; } to { opacity: 1; } }
+/* Le cadre posé sur la case présentée : son halo est un calque fixe dont
+   seule l'opacité respire. */
+.as-tour-ring {
+  position: relative;
+  border: 2px solid #E94560;
+  background: rgba(233,69,96,.07);
+  animation: as-tour-pop .35s cubic-bezier(.34,1.45,.64,1) both;
+}
+.as-tour-ring::after {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit;
+  box-shadow: 0 0 0 4px rgba(233,69,96,.35), 0 0 18px rgba(233,69,96,.35);
+  animation: as-tour-breathe 1.8s ease-in-out infinite;
+  will-change: opacity;
+}
+@keyframes as-tour-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes as-tour-breathe { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+/* Le cadre de la grille des widgets : pointillés arrondis (SVG), qui respirent. */
+.as-tour-spot { animation: as-tour-fade .35s ease-out both; }
+.as-tour-spot > svg { animation: as-tour-dim 1.8s ease-in-out .35s infinite; will-change: opacity; }
+@keyframes as-tour-dim { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.as-tour-chip { animation: as-tour-rise .42s cubic-bezier(.22,1,.36,1) .15s both; }
+.as-tour-nudge { animation: as-tour-nudge 1.4s ease-in-out infinite; }
+@keyframes as-tour-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25) rotate(8deg); } }
+@keyframes as-tour-fade { from { opacity: 0; } to { opacity: 1; } }
+.as-tour-ring.is-leaving, .as-tour-spot.is-leaving { animation: as-tour-out .2s ease-in both; }
+/* La bulle : entrée avec un léger rebond, sortie en fondu. */
+.as-tour-card { animation: as-tour-in .45s cubic-bezier(.34,1.45,.64,1) both; }
+.as-tour-card.is-leaving { animation: as-tour-out .2s ease-in both; }
+@keyframes as-tour-in { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes as-tour-out { to { opacity: 0; transform: translateY(8px) scale(.96); } }
+.as-tour-rise { animation: as-tour-rise .42s cubic-bezier(.22,1,.36,1) both; }
+@keyframes as-tour-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+/* Le bouton principal : reflet qui passe au survol. */
+.as-tour-cta { position: relative; overflow: hidden; transition: transform .2s; }
+.as-tour-cta:hover { transform: translateY(-1px); }
+.as-tour-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); transform: translateX(-120%); }
+.as-tour-cta:hover::after { transform: translateX(120%); transition: transform .6s ease; }
+/* La bulle du son (SoundTip, 24/11, Luc) : le bouton grossit au survol au
+   lieu de monter. */
+.as-tour-cta.as-cta-grow:hover { transform: scale(1.05); }
+
+/* LA FICHE DU TIRAGE AU HASARD (RandomReveal, 20/11/2026, Luc) : centrée à
+   toutes les largeurs, l'affiche floutée en fond, puis affiche + infos. Le
+   voile et ses animations sont ceux des feuilles (.as-sfp-overlay). */
+.as-rr-overlay { align-items: center; padding: 16px; }
+.as-rr {
+  position: relative; width: 100%; max-width: 760px; overflow: hidden; border-radius: 24px;
+  background: linear-gradient(145deg, rgb(20,22,28), rgb(12,13,16));
+  border: 1px solid rgba(255,255,255,.08); box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  animation: as-sfp-pop .3s cubic-bezier(.22,1,.36,1);
+}
+.as-sfp-overlay.is-closing .as-rr { animation: as-sfp-shrink .22s cubic-bezier(.4,0,.6,1) forwards; }
+.as-rr-bg { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(34px) saturate(1.3); opacity: .32; pointer-events: none; }
+.as-rr-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,13,16,.2), rgba(12,13,16,.85)); }
+.as-rr-x { position: absolute; top: 16px; right: 16px; z-index: 2; }
+.as-rr-body { position: relative; display: flex; gap: 30px; padding: 32px; animation: as-rr-in .35s cubic-bezier(.22,1,.36,1); }
+@keyframes as-rr-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.as-rr-poster { flex: none; width: 210px; aspect-ratio: 210 / 298; height: auto; border-radius: 12px; object-fit: cover; background: rgba(255,255,255,.08); box-shadow: 0 14px 34px rgba(0,0,0,.6); }
+.as-rr-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 6px; padding-right: 32px; }
+.as-rr-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ff8fa3; }
+.as-rr-info h3 { margin: 0; font-family: Outfit, sans-serif; font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; color: #fff; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* une ligne, « … » au-delà : la fiche ne change plus de taille (20/11, Luc) */
+.as-rr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.as-rr-status { border-radius: 999px; padding: 3px 12px; font-size: 12.5px; font-weight: 700; }
+.as-rr-sub { font-size: 14.5px; color: rgba(255,255,255,.45); }
+.as-rr-chip { border-radius: 10px; padding: 7px 12px; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.as-rr-score { border-radius: 10px; padding: 7px 12px; font-size: 14.5px; font-weight: 700; color: #facc15; background: rgba(250,204,21,.1); }
+.as-rr-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 10px; }
+.as-rr-go, .as-rr-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 14px; font-size: 15px; font-weight: 700; white-space: nowrap; transition: background .15s, border-color .15s, color .15s, transform .15s; }
+.as-rr-go { flex: 1; color: #fff; background: linear-gradient(135deg, #ef4b6a, #d63c58); box-shadow: 0 10px 24px rgba(233,69,96,.3); }
+/* Le survol de « Personnaliser le profil » (20/11, Luc) : léger grossissement
+   et halo plus fort à la couleur du thème, sans montée. */
+.as-rr-go { transition: transform .3s, box-shadow .3s; }
+.as-rr-go:hover { transform: scale(1.05); box-shadow: 0 0 34px 6px color-mix(in srgb, var(--brand-primary, #E94560) 55%, transparent); }
+.as-rr-ghost { flex: 1; color: rgba(255,255,255,.8); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+.as-rr-again { flex: 1 0 100%; }
+.as-rr-ghost:hover { color: #ff8fa3; border-color: rgba(233,69,96,.5); background: rgba(233,69,96,.1); }
+@media (max-width: 480px) {
+  .as-rr-body { flex-direction: column; align-items: center; text-align: center; padding: 22px 18px; }
+  .as-rr-poster { width: 150px; }
+  .as-rr-info h3 { font-size: 24px; }
+  .as-rr-info { padding-right: 0; align-items: center; }
+  .as-rr-actions { width: 100%; }
+}
+
+/* L'ONGLET DU PROFIL QUI APPARAÎT (21/11/2026, cf. useKeepAliveTabs) : le
+   même fondu court que le changement de disposition de la liste, porté par le
+   CONTENU des cartes et non par le panneau — une opacité sur un ancêtre
+   couperait le flou (backdrop-filter) des cartes. Joué à la première
+   ouverture de l'onglet. */
+.as-tab-in .as-stat-card > *, .as-tab-in > section > h3 { animation: as-list-viewin .2s ease-out; }
+/* L'onglet caché mais gardé monté : ni place, ni rendu, mais sa mise en page
+   reste en mémoire (≠ display: none), d'où un retour sans recalcul. */
+.as-tab-off { content-visibility: hidden; contain-intrinsic-size: 0 0; }
+/* Les deux premières images d'un onglet réaffiché : pas de transition, ses
+   widgets repartent directement de leur état de départ (cf. KeepAlivePanel). */
+.as-tab-reveal, .as-tab-reveal * { transition: none !important; }

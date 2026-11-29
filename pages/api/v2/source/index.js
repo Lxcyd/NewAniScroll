@@ -1,11 +1,15 @@
-import { createDecipheriv } from "node:crypto";
+import { withTiming } from "@/lib/http/withTiming";
 import { rateLimiterRedis, redis, redisAvailable } from "@/lib/redis";
+import { waitUntil } from "@/lib/http/waitUntil";
 import * as cheerio from "cheerio";
-import { getExtractor, VIDMOLY_HOST_RE } from "@/lib/extractors";
+import { getClientIp } from "@/lib/net/clientIp";
+import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractors";
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getPlayerMap, getPlayerMapEntry, upsertPlayerMap, flagPlayerMap } from "@/lib/db/playerMap";
+import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
-import { getFribbEntry } from "@/lib/fribb/fribbMap";
+import { ANIZONE_SERVERS, resolveAnizone } from "@/lib/anizone/resolve";
+import { getFribbEntry, lookupFribbEntry } from "@/lib/fribb/fribbMap";
 import { resolveSeasonNumber } from "@/lib/anilist/resolveSeason";
 import { resolveSeasonChain } from "@/lib/anilist/seasonChain";
 import { isRecapTitle } from "@/lib/anilist/seasonDetection";
@@ -155,17 +159,6 @@ async function isVidmolyEmbedAlive(embedUrl) {
 // Hosts where server-side extraction returns a REAL playable stream â€” we pull
 // the m3u8 / mp4 directly so the universal Vidstack player can play it (with
 // our subtitle / cast / download chrome) instead of dropping back to an iframe.
-//
-// History note: smoothpre / movearnpre used to also serve a relative
-// `/stream/.../master.m3u8` path which was a TIKTOK IMAGE TRAP (anti-bot
-// detection â€” segments were JPEG URLs from tiktokcdn). The current extractor
-// (extractMovearnpre) prefers the absolute hls2 source from their CDN
-// (dramiyos-cdn / acek-cdn / mindbodywellness.space) which serves real .ts
-// segments in 1080p/720p. Tokens last ~1.5h.
-//
-// Dingtezuni / callistanise share the same packed-JS embed format. They're
-// included optimistically â€” extractor will return { error: ... } if they're
-// not actually playable, and the caller falls back to the raw iframe.
 /* Les hotes dont on extrait REELLEMENT un flux cote serveur.
    Il y en avait quinze, dont onze morts : sendvid (hote HS), embed4me, lpayer,
    smoothpre, movearnpre, dingtezuni, callistanise (aucun chip ne peut les
@@ -176,6 +169,8 @@ async function isVidmolyEmbedAlive(embedUrl) {
    spectateur. Restent les deux qui servent. */
 const EXTRACTABLE_HOSTS = [
   "sibnet.ru",
+  // sendvid rallume le 01/11/2026 : MP4 direct, extrait ici (cf. extractSendvid).
+  "sendvid.com",
   // uqload gates the embed on the EMBEDDING site's Referer (anime-sama), so a
   // raw iframe fallback would just render its "embed restricted" page — treat
   // it like sibnet below and hide the chip on extraction failure rather than
@@ -244,7 +239,7 @@ function frembedBaseMoved(origine) {
   try {
     // Varargs form: the lib/redisRest shim reads `"EX", n` and ignored the
     // `{ ex }` object this used to pass, so the key never expired.
-    void redis.set(FREMBED_BASE_KEY, origine, "EX", FREMBED_BASE_TTL_S);
+    waitUntil(redis.set(FREMBED_BASE_KEY, origine, "EX", FREMBED_BASE_TTL_S));
   } catch {
     /* tant pis : on repaiera la redirection */
   }
@@ -627,8 +622,17 @@ async function getFrembedStream(serverKey, aniId, episode) {
   // 10 min and published into the 6h availability snapshot — the chip vanishing
   // for everyone over a blip. A second look separates them: a missing mapping
   // is a static fact that answers null twice, a hiccup usually doesn't.
-  let fribb = await getFribbEntry(Number(aniId));
-  if (!fribb) fribb = await getFribbEntry(Number(aniId));
+  // `lookupFribbEntry` dit desormais lequel des deux : la seconde lecture n'est
+  // faite que sur une ERREUR, plus pour chaque anime sans correspondance.
+  /* La saison, lancee EN MEME TEMPS que la correspondance (27/11/2026) : deux
+     lectures Turso independantes, qui se suivaient. Un film ou un titre sans
+     correspondance n'attend pas ce resultat ; le `catch` muet garde alors son
+     rejet hors des « unhandled rejections », et l'appel attendu plus bas
+     relit la meme promesse, erreur comprise. */
+  const saisonP = detectSeasonNumber(aniId);
+  saisonP.catch(() => {});
+  const first = await lookupFribbEntry(Number(aniId));
+  const fribb = first.ok ? first.entry : await getFribbEntry(Number(aniId));
 
   // FILMS. Frembed catalogues them under the TMDB *movie* id, on a `type=movie`
   // route with no season/episode coordinates — a different index entirely, and
@@ -649,7 +653,8 @@ async function getFrembedStream(serverKey, aniId, episode) {
   const asMovie =
     !!movieId &&
     Number(episode) <= 1 &&
-    (!tvId || (await getMediaMeta(aniId).catch(() => null))?.format === "MOVIE");
+    (!tvId ||
+      (await getMediaMeta(aniId, { dbFirst: true }).catch(() => null))?.format === "MOVIE");
   const tmdbId = asMovie ? movieId : tvId;
   if (!tmdbId) {
     dlog(`[frembed] no tmdb mapping for AniList ${aniId}`);
@@ -657,7 +662,7 @@ async function getFrembedStream(serverKey, aniId, episode) {
   }
 
   // A film has no coordinates to detect, to walk, or to remap: one id, one file.
-  const seasonNum = asMovie ? null : await detectSeasonNumber(aniId);
+  const seasonNum = asMovie ? null : await saisonP;
   let payload = await fetchFrembedPayload(tmdbId, seasonNum, episode);
   if (!payload) return null;
 
@@ -744,99 +749,6 @@ async function getFrembedStream(serverKey, aniId, episode) {
  */
 
 
-// â”€â”€ HiAnime (direct AJAX) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const HIANIME_BASE = "https://aniwatchtv.to";
-const HIANIME_SERVERS = {
-  "hianime-vidsrc": { name: "VidSrc", serverId: 4 },
-  "hianime-megacloud": { name: "MegaCloud", serverId: 1 },
-  "hianime-tcloud": { name: "T-Cloud", serverId: 6 },
-};
-
-async function getHiAnimeIframe(serverKey, title, episode, sub) {
-  try {
-    const serverDef = HIANIME_SERVERS[serverKey];
-    if (!serverDef) return null;
-    const category = sub === "dub" ? "dub" : "sub";
-
-    // 1. Search for the anime
-    const searchRes = await fetch(
-      `${HIANIME_BASE}/search?keyword=${encodeURIComponent(title)}`,
-      { headers: { "User-Agent": "Mozilla/5.0" } }
-    );
-    if (!searchRes.ok) return null;
-    const searchHtml = await searchRes.text();
-    const $s = cheerio.load(searchHtml);
-
-    let animeUrl = $s(".film_list-wrap .flw-item .film-detail .film-name a").first().attr("href");
-    if (!animeUrl) return null;
-    animeUrl = animeUrl.split("?")[0]; // strip ?ref=search
-
-    // 2. Get anime page to find the data-id
-    const pageRes = await fetch(`${HIANIME_BASE}${animeUrl}`, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-    });
-    if (!pageRes.ok) return null;
-    const pageHtml = await pageRes.text();
-    const $p = cheerio.load(pageHtml);
-    const animeDataId = $p("[data-id]").first().attr("data-id");
-    if (!animeDataId) return null;
-
-    // 3. Get episode list via AJAX
-    const epRes = await fetch(
-      `${HIANIME_BASE}/ajax/v2/episode/list/${animeDataId}`,
-      { headers: { "X-Requested-With": "XMLHttpRequest", "Referer": `${HIANIME_BASE}${animeUrl}` } }
-    );
-    if (!epRes.ok) return null;
-    const epData = await epRes.json();
-    const $e = cheerio.load(epData.html);
-
-    // Find the episode link matching the episode number
-    let episodeDataId = null;
-    $e(".ep-item").each((_, el) => {
-      const num = $e(el).attr("data-number");
-      if (String(num) === String(episode)) {
-        episodeDataId = $e(el).attr("data-id");
-      }
-    });
-    if (!episodeDataId) return null;
-
-    // 3. Get server list for this episode
-    const srvRes = await fetch(
-      `${HIANIME_BASE}/ajax/v2/episode/servers?episodeId=${episodeDataId}`,
-      { headers: { "X-Requested-With": "XMLHttpRequest", "Referer": HIANIME_BASE } }
-    );
-    if (!srvRes.ok) return null;
-    const srvData = await srvRes.json();
-    const $srv = cheerio.load(srvData.html);
-
-    // Find the matching server data-id
-    let sourceDataId = null;
-    $srv(".server-item").each((_, el) => {
-      const sid = $srv(el).attr("data-server-id");
-      const type = $srv(el).attr("data-type");
-      if (String(sid) === String(serverDef.serverId) && type === category) {
-        sourceDataId = $srv(el).attr("data-id");
-      }
-    });
-    if (!sourceDataId) return null;
-
-    // 4. Get the iframe source link
-    const srcRes = await fetch(
-      `${HIANIME_BASE}/ajax/v2/episode/sources?id=${sourceDataId}`,
-      { headers: { "X-Requested-With": "XMLHttpRequest", "Referer": HIANIME_BASE } }
-    );
-    if (!srcRes.ok) return null;
-    const srcData = await srcRes.json();
-
-    if (!srcData?.link) return null;
-
-    return { iframe: srcData.link };
-  } catch (e) {
-    console.error(`HiAnime ${serverKey} error:`, e.message);
-    return null;
-  }
-}
-
 /* CoorenLabs (animepahe, animekai, toonstream, animesalt) retire le
    20/09/2026 : ~220 lignes et quatre resolveurs qu'AUCUNE route ne pouvait
    atteindre — il n'y a jamais eu de branche `COOREN_PROVIDERS[server]` dans le
@@ -851,10 +763,10 @@ const seasonCache = new Map();
 const slugCache = new Map();
 const ANIMESAMA_SERVERS = {
   // VF (French dub)
-  "animesama-sibnet":       { name: "Sibnet",      preferred: ["sibnet.ru"],                              lang: "vf" },
-  // "animesama-sendvid" retire le 31/08/2026 : sendvid.com est HS (502 sur tout
-  // le site) — voir lib/servers.js. L'extracteur reste en place dans
-  // lib/extractors.js, prêt si l'hôte revient.
+  // "animesama-sibnet" (VF et VO) et "animesama-uqload" (VF et VO) retires le
+  // 07/10/2026 (lib/lecteurs.json : sibnet mort, uqload retire, decision de Luc).
+  // Sendvid : retire le 31/08/2026 (hote HS), rallume le 01/11/2026 — voir lib/servers.js.
+  "animesama-sendvid":      { name: "Sendvid",     preferred: ["sendvid.com"],                            lang: "vf" },
   // Ansembed REPLACES anime-sama's old Vidmoly entry: the site migrated its
   // vidmoly uploads to this white-label domain and no longer lists vidmoly.*
   // on ANY panel (measured over 17 panels, 0 hits — while ansembed appears on
@@ -863,15 +775,9 @@ const ANIMESAMA_SERVERS = {
   // resolution attempt per episode. Voir-Anime's vidmoly is a DIFFERENT site
   // with its own uploads and stays.
   "animesama-ansembed":     { name: "Ansembed",    preferred: ["ansembed."],                              lang: "vf" },
-  // Fallback only — uqload's stream token is IP/single-use-bound (a concurrent
-  // pull 403s), so it's the least reliable host; kept last so it's offered only
-  // when the more robust players above are unavailable.
-  "animesama-uqload":       { name: "Uqload",      preferred: ["uqload."],                                lang: "vf" },
   // VOSTFR (Japanese + French subs)
-  "animesama-sibnet-vo":       { name: "Sibnet",      preferred: ["sibnet.ru"],                              lang: "vostfr" },
-  // "animesama-sendvid-vo" retire avec son jumeau VF (31/08/2026).
+  "animesama-sendvid-vo":      { name: "Sendvid",     preferred: ["sendvid.com"],                            lang: "vostfr" },
   "animesama-ansembed-vo":     { name: "Ansembed",    preferred: ["ansembed."],                              lang: "vostfr" },
-  "animesama-uqload-vo":       { name: "Uqload",      preferred: ["uqload."],                                lang: "vostfr" },
 };
 
 /**
@@ -941,8 +847,10 @@ function animeSamaLangDirs(langPath, exclude, slug) {
  * anime » confondrait deux choses distinctes : « le panneau n'existe pas » et
  * « le panneau existe mais cet hote n'y est pas ». La seconde est une absence
  * honnete, propre a un serveur, et elle continue d'etre decidee par appelant. */
+/* v2 (13/11/2026) : nouveau format anime-sama (reperes « lien:<n°> »), les
+   tableaux vides mis en cache par l'ancien lecteur d'episodes.js sont orphelins. */
 const EPISODES_KEY = (slug, seasonDir, langDir) =>
-  `asEps:v1:${slug}:${seasonDir}:${langDir}`;
+  `asEps:v3:${slug}:${seasonDir}:${langDir}`; // v3 : cases vides gardees (parseEpisodesJs)
 /* Assez long pour couvrir le fan-out d'un visiteur et de ses voisins immediats,
    assez court pour qu'un panneau repare se voie dans la minute qui suit. */
 const EPISODES_TTL_S = 300;
@@ -996,10 +904,19 @@ async function loadEpisodeArrays(slug, seasonDir, langDir) {
 
   let arrays;
   try {
+    /* Depuis le 12/11/2026 les listes sont DANS la page du panneau (episodes.js
+       repond 404) ; l'ancien fichier n'est redemande que si la page n'en porte
+       aucune. */
     const res = await fetchViaWorker(
-      `${ANIMESAMA_BASE}/catalogue/${slug}/${seasonDir}/${langDir}/episodes.js`,
+      `${ANIMESAMA_BASE}/catalogue/${slug}/${seasonDir}/${langDir}/`,
     );
-    arrays = res.ok ? parseEpisodesJs(await res.text()) : [];
+    arrays = res.ok ? parseAnimeSamaPanel(await res.text()) : [];
+    if (res.ok && !arrays.length) {
+      const old = await fetchViaWorker(
+        `${ANIMESAMA_BASE}/catalogue/${slug}/${seasonDir}/${langDir}/episodes.js`,
+      );
+      arrays = old.ok ? parseEpisodesJs(await old.text()) : [];
+    }
   } catch {
     return null; // indetermine : ni memo, ni cache
   }
@@ -1009,12 +926,13 @@ async function loadEpisodeArrays(slug, seasonDir, langDir) {
     try {
       const payload = JSON.stringify(arrays);
       if (payload.length <= EPISODES_MAX_BYTES) {
-        await redis.set(
+        // Apres la reponse (20/11) : rien en aval ne relit cette cle.
+        waitUntil(redis.set(
           key,
           payload,
           "EX",
           arrays.length ? EPISODES_TTL_S : EPISODES_MISS_TTL_S,
-        );
+        ));
       }
     } catch {
       /* non fatal */
@@ -1091,7 +1009,10 @@ async function fetchPanelIframe(slug, seasonDir, langPath, serverDef, index, exc
   // vraiment — cf. pickLangDirForHost.
   const hit = await pickLangDirForHost(slug, seasonDir, tryLangs, serverDef, index);
   if (!hit) return { panelOk: false, iframeUrl: null };
-  return { panelOk: true, iframeUrl: hit.url, langDir: hit.langDir };
+  return {
+    panelOk: true, iframeUrl: hit.url, langDir: hit.langDir,
+    nextAired: panelHasEntry(hit.episodeArrays, index + 1),
+  };
 }
 
 async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
@@ -1119,6 +1040,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
 
     let iframeUrl = null;
     let resolvedViaMap = false;
+    let nextAired = false;
 
     // COHERENCE GUARD — drop a mapped panel whose season contradicts the
     // resolver. anime-sama encodes the season in the panel dir (saison2 = S2,
@@ -1143,7 +1065,22 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
       dlog(`[anime-sama] player_map ${mapRow.seasonDir} is a side-story panel — ignoring poisoned row`);
       flagPlayerMap(aniId, "animesama", langPath, `side-story dir: ${mapRow.seasonDir}`).catch(() => {});
       mapPanelCoherent = false;
-    } else if (mapRow?.seasonDir && /^saison/i.test(mapRow.seasonDir)) {
+    } else if (
+      mapRow?.seasonDir &&
+      /^saison/i.test(mapRow.seasonDir) &&
+      /* Une ligne ecrite par l'ALIGNEMENT anime-sama (tools/anime-sama/
+         alignement.mjs : id AniList affiche sur la fiche + nombres d'episodes
+         exacts sur toute la fiche) en sait plus que detectSeasonNumber, qui
+         devine par les titres. Mesure du 30/10/2026 : sur 77 corrections, la
+         garde en aurait defait 24 a la premiere visite — Tales of Zestiria
+         « S10 », Vivid Strike « S5 », Tokyo Revengers S3 « S2 ». Idem pour
+         une correction `manuel` : Steel Ball Run (10/11/2026), 1st et 2nd
+         STAGE fusionnes dans saison7, que le resolveur compte « S8 ». */
+      !(
+        mapRow.status === "verified" &&
+        /^(verify:alignement-anime-sama|manuel)/.test(mapRow.note || "")
+      )
+    ) {
       const dirSeason = Number((mapRow.seasonDir.match(/saison\s*(\d+)/i) || [])[1] || 1);
       const expectedSeason = await detectSeasonNumber(aniId);
       if (dirSeason !== expectedSeason) {
@@ -1192,6 +1129,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
           resolvedViaMap = true;
           iframeUrl = fast.iframeUrl;
           langDir = fast.langDir;
+          nextAired = fast.nextAired === true;
           dlog(`[anime-sama] player_map hit: ${mapRow.slug}/${mapRow.seasonDir} (+${mapRow.epOffset || 0}) → ${iframeUrl ? "found" : "host/ep absent"}`);
           if (!iframeUrl) return null; // authoritative miss — heuristics would agree
         } else if (attempt === 0) {
@@ -1209,11 +1147,12 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
         );
         iframeUrl = found?.url || null;
         langDir = found?.langDir || null;
+        nextAired = found?.nextAired === true;
       }
       if (!iframeUrl) return null;
 
       const finalized = await finalizeAnimeSamaIframe(serverKey, serverDef, iframeUrl);
-      if (finalized) return finalized;
+      if (finalized) return nextAired ? { ...finalized, nextAired: true } : finalized;
 
       // Candidat mort. Sans repertoire identifie on ne saurait pas quoi
       // exclure et on rejouerait le meme a l'infini : on s'arrete.
@@ -1247,6 +1186,7 @@ async function resolveAnimeSamaHeuristically(
     // Repertoire de langue d'ou vient l'URL retenue. Remonte a l'appelant pour
     // qu'un upload mort puisse le faire exclure a la tentative suivante.
     let usedLangDir = null;
+    let nextAired = false;
     // Seed the slug when the map knows it but lacks a usable season dir —
     // still skips the expensive catalogue search.
     const knownSlug =
@@ -1322,6 +1262,20 @@ async function resolveAnimeSamaHeuristically(
     // it directly — season ordinals don't apply (a film isn't "season N").
     const isMovie = meta?.format === "MOVIE";
     const filmSeason = seasons.find((s) => s.isFilm);
+
+    /* UN FILM NE TOMBE PAS SUR LA SAISON D'UNE AUTRE OEUVRE (22/11/2026).
+       « Mahoutsukai no Yoru » (film de 129 min, pas encore chez anime-sama)
+       partageait un mot avec `mahoutsukai-reimeiki` : sans panneau Film, le
+       lecteur servait l'episode 1 de cette serie. La fiche affiche l'id AniList
+       de son oeuvre : s'il n'est ni ce film ni une oeuvre liee, ce n'est pas lui. */
+    if (isMovie && !filmSeason) {
+      const fiche = Number(detailHtml.match(/anilist\.co\/anime\/(\d+)/)?.[1]) || null;
+      const liee = (meta?.relations?.edges || []).some((e) => Number(e?.node?.id) === fiche);
+      if (fiche && fiche !== Number(aniId) && !liee) {
+        dlog(`[anime-sama] film ${aniId} : ${slug} est l'oeuvre ${fiche}, refuse`);
+        return null;
+      }
+    }
 
     dlog(`[anime-sama] Seasons: ${seasons.map((s) => `${s.ordinal}=${s.dir}${s.year ? `(${s.year})` : ""}`).join(", ")}`);
 
@@ -1422,6 +1376,7 @@ async function resolveAnimeSamaHeuristically(
           );
           if (pickedUrl) {
             iframeUrl = pickedUrl;
+            nextAired = panelHasEntry(episodeArrays, useIndex + 1);
             dlog(`[anime-sama] Found ep ${episode} in ${targetSeason.dir}: ${iframeUrl}`);
             // WRITE-BACK: persist what we just derived (slug + panel + offset)
             // so the next request takes the fast-path and the verifier can
@@ -1507,6 +1462,7 @@ async function resolveAnimeSamaHeuristically(
           if (localUrl) {
             iframeUrl = localUrl;
             usedLangDir = hit.langDir;
+            nextAired = panelHasEntry(episodeArrays, localIndex + 1);
             dlog(`[anime-sama] Found ep ${episode} in ${season.dir}/${hit.langDir}: ${iframeUrl}`);
             // SLUG-ONLY write-back: cumulative numbering spans multiple panels,
             // so a single season_dir+offset row can't represent it — but the
@@ -1538,7 +1494,7 @@ async function resolveAnimeSamaHeuristically(
       console.error(`[anime-sama] ${serverKey} no iframe for ep=${episode} slug=${slug} (seasons=${seasons.length})`);
       return null;
     }
-    return { url: iframeUrl, langDir: usedLangDir };
+    return { url: iframeUrl, langDir: usedLangDir, nextAired };
   }
 }
 
@@ -1549,6 +1505,12 @@ async function resolveAnimeSamaHeuristically(
  */
 async function finalizeAnimeSamaIframe(serverKey, serverDef, iframeUrl) {
   try {
+    // Repere « lien:<n°> » (format du 12/11/2026) → l'adresse reelle.
+    iframeUrl = await resolveAnimeSamaLien(iframeUrl);
+    if (!iframeUrl) {
+      dlog(`[anime-sama] ${serverKey}: lien.php sans adresse`);
+      return null;
+    }
     // Per-host iframe rewriting before extraction.
     // - vidmoly.to currently 302s to a HTTP survey scam. extractVidmoly
     //   iterates the .net/.to/.biz triple itself, so we just pick a safe
@@ -2117,6 +2079,36 @@ const SLUG_TTL_S = 60 * 60;
    apparaitre sans attendre une heure. */
 const SLUG_MISS_TTL_S = 5 * 60;
 
+/** L'id AniList qu'affiche la fiche anime-sama d'un slug, ou null. */
+async function anilistIdDeLaFiche(slug) {
+  try {
+    const res = await fetchViaWorker(`${ANIMESAMA_BASE}/catalogue/${slug}/`);
+    if (!res.ok) return null;
+    const m = (await res.text()).match(/anilist\.co\/anime\/(\d+)/);
+    return m ? Number(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** L'anime demande et ses saisons precedentes (aretes PREQUEL, 12 sauts au
+ *  plus, garde d'annee comme le comptage des saisons). */
+async function idsDeLaChaine(aniId, mediaOpts = {}) {
+  const ids = new Set([Number(aniId)]);
+  let courant = Number(aniId);
+  for (let i = 0; i < 12 && courant; i++) {
+    const media = await getMediaMeta(courant, mediaOpts);
+    const yr = (x) => x?.seasonYear || x?.startDate?.year || null;
+    const prequel = (media?.relations?.edges || []).find(
+      (e) => e.relationType === "PREQUEL" && e.node?.id && !(yr(media) && yr(e.node) && yr(e.node) > yr(media)),
+    );
+    if (!prequel || ids.has(prequel.node.id)) break;
+    ids.add(prequel.node.id);
+    courant = prequel.node.id;
+  }
+  return ids;
+}
+
 async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
   const cacheKey = `${aniId}-${title}`;
   if (slugCache.has(cacheKey)) return slugCache.get(cacheKey);
@@ -2140,23 +2132,31 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
   const stripSeason = (t) =>
     t?.replace(/\s*(Season\s*\d+|\d+(st|nd|rd|th)\s*Season|Part\s*\d+|\d+æœŸ)\s*/gi, "").trim();
 
-  // Try searching with the title directly, plus a stripped version
-  const queries = [title];
-  const stripped = stripSeason(title);
-  if (stripped && stripped !== title) queries.push(stripped);
-
-  // Reuse the shared AniList cache (no extra request when SSR already populated it)
+  /* L'ORDRE DES RECHERCHES COMPTE : seules les MAX_RECHERCHES premieres partent.
+     Les synonymes passaient avant le romaji ; Frieren en a des coreens, thai,
+     italiens… qui remplissaient les huit places. Mesure du 30/10/2026 : les
+     recherches envoyees (« Frieren: Beyond Journey’s End », « Frieren at the
+     Funeral », « … Oltre la Fine del Viaggio », « 장송의 프리렌 ») ne rendent
+     RIEN chez anime-sama ; « Sousou no Frieren » et « Frieren », qui rendent
+     `frieren`, n'etaient jamais envoyees. D'ou : titres principaux, leurs formes
+     sans saison, leurs tetes avant les deux-points — puis seulement les
+     synonymes. */
   const media = await getMediaMeta(aniId, mediaOpts);
-  if (media) {
-    if (media.synonyms) queries.push(...media.synonyms);
-    if (media.title?.english && !queries.includes(media.title.english))
-      queries.push(media.title.english);
-    if (media.title?.romaji && !queries.includes(media.title.romaji))
-      queries.push(media.title.romaji);
-    for (const t of [media.title?.english, media.title?.romaji]) {
-      const s = stripSeason(t);
-      if (s && !queries.includes(s)) queries.push(s);
-    }
+  const stripped = stripSeason(title);
+  const tete = (q) => {
+    const head = q?.split(/\s*[:：]/)[0]?.trim();
+    return head && head.length >= 4 && head !== q ? head : null;
+  };
+  const principaux = [title, media?.title?.romaji, media?.title?.english];
+  const formes = [...principaux, ...principaux.map(stripSeason)];
+  /* Alphabet latin d'abord (un titre francais vit souvent dans les synonymes) ;
+     un synonyme coreen ou thai ne rend jamais rien chez anime-sama. */
+  const latin = (s) => /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}\p{S}]+$/u.test(s || "");
+  const synonymes = [...(media?.synonyms || [])].sort((a, b) => latin(b) - latin(a));
+  const queries = [];
+  for (const q of [...formes, ...formes.map(tete), ...synonymes, ...synonymes.map(tete)]) {
+    const t = q?.trim();
+    if (t && !queries.includes(t)) queries.push(t);
   }
 
   /*
@@ -2175,12 +2175,8 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
    * season marker. The 4-character floor keeps a stray prefix ("Re:", "K:")
    * from turning into a search for nothing in particular.
    */
-  for (const q of [...queries]) {
-    const head = q?.split(/\s*[:：]/)[0]?.trim();
-    if (head && head.length >= 4 && head !== q && !queries.includes(head)) {
-      queries.push(head);
-    }
-  }
+  /* (Les tetes sont construites plus haut, dans `queries`, juste apres les
+     titres principaux.) */
 
   // Build the set of titles we'll score candidates against. We don't strip
   // here â€” we want "Hanma Baki" to match "baki" via token overlap, not via
@@ -2208,6 +2204,7 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
   // Reject scores of 0 â€” those are unrelated catalogue entries (Baccano vs
   // Baki Hanma) that the search returned because of a fuzzy match on letters.
   const candidates = new Map(); // slug â†’ best score
+  const vus = []; // tous les slugs rendus par la recherche, dans l'ordre
   let anySearchOk = false; // did at least one query reach anime-sama and parse?
   /* EN PARALLELE. Ces recherches etaient faites l'une apres l'autre, cinq a
      douze fois, chacune sous un plafond de 5 s et sans sortie anticipee
@@ -2252,6 +2249,9 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
         if (s > best) best = s;
       }
       if (best > (candidates.get(slug) || 0)) candidates.set(slug, best);
+      /* Tous les slugs vus, score nul compris, dans l'ordre de la recherche :
+         c'est dans ceux-la que la preuve par id va chercher plus bas. */
+      if (!vus.includes(slug)) vus.push(slug);
     });
   }
 
@@ -2314,6 +2314,34 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
     }
   }
 
+  /* LA PREUVE PAR L'IDENTIFIANT (30/10/2026). Le score ci-dessus compare des
+     MOTS : il rejette tout slug francais dont aucun mot n'apparait dans les
+     titres AniList. Cas mesure : « Kusuriya no Hitorigoto 3rd Season » — la
+     recherche d'anime-sama renvoie bien `les-carnets-de-lapothicaire`, le score
+     vaut 0, la saison 3 n'avait donc aucun lecteur anime-sama alors que le site
+     en porte deux par langue.
+     Or chaque fiche anime-sama affiche le lien AniList de l'oeuvre
+     (`anilist.co/anime/<id>`, en general la saison 1). Quand le score n'a rien
+     retenu, on ouvre les premiers candidats et on accepte celui dont l'id
+     appartient a la chaine des saisons de la demande. Une preuve exacte, pas
+     une ressemblance — et seulement en dernier recours : un titre que le score
+     resolvait deja ne coute rien de plus. */
+  if (!chosen && vus.length) {
+    try {
+      const chaine = await idsDeLaChaine(aniId, mediaOpts);
+      for (const slug of vus.slice(0, 3)) {
+        const id = await anilistIdDeLaFiche(slug);
+        if (id && chaine.has(id)) {
+          dlog(`[anime-sama] slug ${slug} retenu par son id AniList ${id} (chaine de ${aniId})`);
+          chosen = slug;
+          break;
+        }
+      }
+    } catch (e) {
+      console.warn(`[anime-sama] preuve par id echouee pour ${aniId}:`, e?.message);
+    }
+  }
+
   // No slug AND not one search even reached anime-sama → the catalogue was
   // unreachable (worker/upstream down), not "this anime isn't on anime-sama".
   // Signal retry so the caller doesn't freeze the chip absent for 6h; and don't
@@ -2328,12 +2356,12 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
      ne doit donc jamais etre partage. */
   if (shareable) {
     try {
-      await redis.set(
+      waitUntil(redis.set(
         shareKey,
         JSON.stringify({ s: chosen }),
         "EX",
         chosen ? SLUG_TTL_S : SLUG_MISS_TTL_S,
-      );
+      ));
     } catch {
       /* non fatal */
     }
@@ -2489,6 +2517,15 @@ function pickAnimeSamaSeason(seasons, aniTitles, seasonNum) {
  * qui appartient vraiment a l'hote. Aucune correspondance = l'hote n'a pas cet
  * episode, ce qui est une absence honnete.
  */
+/* Le panneau porte-t-il deja une entree, sur n'importe quel hote, a cette
+   position ? Sert a `nextAired` : un episode poste avant la date AniList
+   (sortie plateforme en avance) doit apparaitre dans la liste — cf.
+   lib/watch/airedAhead.ts. */
+function panelHasEntry(episodeArrays, index) {
+  if (!(index >= 0) || !Array.isArray(episodeArrays)) return false;
+  return episodeArrays.some((arr) => typeof arr?.[index] === "string" && arr[index].trim() !== "");
+}
+
 function pickPreferredEpisodeUrl(episodeArrays, preferred, index) {
   if (!(index >= 0)) return null;
   const prefs = (Array.isArray(preferred) ? preferred : [preferred]).map((p) =>
@@ -2501,31 +2538,122 @@ function pickPreferredEpisodeUrl(episodeArrays, preferred, index) {
   return null;
 }
 
+/**
+ * Le format anime-sama du 12/11/2026 : la page du panneau porte elle-meme
+ *
+ *   var eps1 = ["lien:137747", …];             // un repere, plus d'adresse
+ *   var epsMeta = {"137747":["ansembed.net"], "137778":["megankiddifference.com",2]};
+ *   var epsJeton = "3824.1794618000.d0ed…";     // valable 24 h
+ *
+ * et l'adresse d'un episode ne se donne qu'a la demande, par
+ * /api/lien.php?j=<jeton>&l=<n°> (cf. resolveAnimeSamaLien).
+ *
+ * Chaque repere devient une pseudo-adresse `https://<hote>/aslien/<n°>?j=<jeton>` :
+ * l'hote y figure, donc pickPreferredEpisodeUrl choisit le lecteur comme avant,
+ * et seul l'episode retenu coute un appel. Un second element dans epsMeta (1 ou
+ * 2) = video supprimee chez l'hote (lecteur.js d'anime-sama l'affiche « mort ») :
+ * on la traite en absence, sans meme la sonder.
+ *
+ * Une page a l'ancien format (adresses en clair) passe telle quelle.
+ */
+function parseAnimeSamaPanel(html) {
+  const arrays = parseEpisodesJs(html);
+  if (!arrays.some((a) => a.some((u) => u.startsWith("lien:")))) return arrays;
+  let meta = {};
+  try {
+    meta = JSON.parse((html.match(/var\s+epsMeta\s*=\s*(\{[\s\S]*?\})\s*;/) || [])[1] || "{}");
+  } catch {
+    meta = {};
+  }
+  const jeton = (html.match(/var\s+epsJeton\s*=\s*"([^"]+)"/) || [])[1] || "";
+  return arrays.map((arr) =>
+    arr.map((u) => {
+      if (!u.startsWith("lien:")) return u;
+      const n = u.slice(5);
+      const m = meta[n];
+      if (!Array.isArray(m) || !m[0] || m[1]) return "";
+      return `https://${m[0]}/aslien/${n}?j=${encodeURIComponent(jeton)}`;
+    }),
+  );
+}
+
+const ASLIEN_RE = /^https:\/\/[^/]+\/aslien\/(\d+)\?j=(.*)$/;
+const lienMemo = new Map(); // pseudo-adresse → vraie adresse
+
+/**
+ * Pseudo-adresse « aslien » → l'adresse reelle de l'episode, via
+ * /api/lien.php. Toute autre adresse est rendue telle quelle.
+ *
+ * Le Worker doit envoyer `Sec-Fetch-Site: same-origin` (ou rien) : en
+ * `cross-site`, anime-sama repond 403 {"erreur":"origine"} — mesure du
+ * 13/11/2026. Ni cookie ni Referer requis, le jeton n'est pas lie a la session.
+ *
+ * `null` = pas d'adresse (absent, jeton expire, reponse illisible). Une erreur
+ * reseau leve, pour rester une erreur transitoire et non une absence.
+ */
+async function resolveAnimeSamaLien(url) {
+  const m = typeof url === "string" && url.match(ASLIEN_RE);
+  if (!m) return url;
+  if (lienMemo.has(url)) return lienMemo.get(url);
+  const res = await fetchViaWorker(
+    `${ANIMESAMA_BASE}/api/lien.php?j=${m[2]}&l=${encodeURIComponent(m[1])}`,
+  );
+  if (!res.ok) {
+    if (res.status >= 500 || res.status === 403 || res.status === 429) {
+      throw new TransientSourceError(`anime-sama lien.php ${res.status}`);
+    }
+    return null;
+  }
+  let d = null;
+  try {
+    d = await res.json();
+  } catch {
+    d = null;
+  }
+  const vrai = d && typeof d.u === "string" && /^https?:\/\//.test(d.u) ? d.u : null;
+  if (vrai) {
+    if (lienMemo.size > 2000) lienMemo.clear();
+    lienMemo.set(url, vrai);
+  }
+  return vrai;
+}
+
 function parseEpisodesJs(jsContent) {
   // Parse var eps1 = ['url1', 'url2', ...]; var eps2 = [...]; etc.
   const arrays = [];
   const regex = /var\s+eps\d+\s*=\s*\[([^\]]*)\]/g;
   let match;
   while ((match = regex.exec(jsContent)) !== null) {
-    const urls = [];
-    // Extract all quoted strings from the array content
-    const urlRegex = /['"]([^'"]+)['"]/g;
-    let urlMatch;
-    while ((urlMatch = urlRegex.exec(match[1])) !== null) {
-      urls.push(urlMatch[1]);
+    /* JSON d'abord, en GARDANT les cases vides : la position est le numero
+       d'episode. Le format du 12/11/2026 bouche un trou par "" (Overgeared
+       VOSTFR : ["lien:74884","lien:74889","","lien:74897",…]) ; l'ancienne
+       regex sautait ce "" de travers et decalait toute la suite — l'ep 7
+       d'ansembed tombait a la mauvaise position et passait pour absent. */
+    let urls = null;
+    try {
+      const parsed = JSON.parse(`[${match[1].replace(/,\s*$/, "")}]`);
+      if (Array.isArray(parsed)) urls = parsed.map((u) => (typeof u === "string" ? u : ""));
+    } catch {
+      urls = null;
     }
-    if (urls.length > 0) arrays.push(urls);
+    if (!urls) {
+      // Ancien format (guillemets simples) : une chaine, vide ou non, par case.
+      urls = [];
+      const urlRegex = /'([^']*)'|"([^"]*)"/g;
+      let urlMatch;
+      while ((urlMatch = urlRegex.exec(match[1])) !== null) {
+        urls.push(urlMatch[1] ?? urlMatch[2] ?? "");
+      }
+    }
+    if (urls.some((u) => u)) arrays.push(urls);
   }
   return arrays;
 }
 
-// â”€â”€ voir-anime.to (VF + VOSTFR via WordPress / Madara theme) â”€â”€
-const VOIRANIME_BASE = "https://voir-anime.to";
+// â”€â”€ voiranime.cx (VF + VOSTFR via WordPress / Madara theme) â”€â”€
+const VOIRANIME_BASE = "https://voiranime.cx";
 const voirSlugCache = new Map();
 const VOIRANIME_SERVERS = {
-  // VF
-  "voiranime-voe":    { name: "VOE", host: ["voe.sx", "voe."], lang: "vf" },
-  "voiranime-voe-vo": { name: "VOE", host: ["voe.sx", "voe."], lang: "vostfr" },
   // Vidmoly — voir-anime tends to carry fresher slugs than anime-sama (their
   // scrape rotates more often), so adding it gives us a separate uploader to
   // try when anime-sama's vidmoly URL is dead.
@@ -2679,7 +2807,11 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
     if (
       mapRow &&
       (mapRow.status === "absent" || mapRow.status === "broken") &&
-      mapRow.expiresAt > nowS
+      mapRow.expiresAt > nowS &&
+      /* Sauf si la COPIE a une page ancree sur cet anime (meme titre, meme date
+         de debut) : c'est une preuve plus forte qu'un « introuvable » du
+         verificateur, qui ne peut plus lire voir-anime depuis fin octobre. */
+      !(await getVaSlugParAncre(aniId, lang))
     ) {
       dlog(`[voiranime] player_map says ${mapRow.status} for ${aniId}/${lang} — skipping`);
       return null;
@@ -2730,6 +2862,17 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
 
     let slug = mappedSlug;
     let viaPrequelOffset = 0;
+    /* Pas de correspondance : la page que la COPIE a ancree sur cet anime (meme
+       titre et meme date de debut sur AniList, lib/db/vaPage.ts). Elle ne
+       demande aucune requete a voir-anime, qui refuse aujourd'hui le Worker. */
+    let pageAncree = null;
+    if (!slug) {
+      const s = await getVaSlugParAncre(aniId, lang);
+      if (s) {
+        pageAncree = await getVaPage(s);
+        if (pageAncree) slug = s;
+      }
+    }
     if (!slug) {
       const seasonNum = await detectSeasonNumber(aniId);
       slug = await findVoiranimeSlug(title, aniId, isVF, seasonNum);
@@ -2769,8 +2912,19 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
      * il se constate sur la page, donc il s'ecrit dans player_map.
      * Le champ existait deja et n'etait lu que par le chemin anime-sama. */
     const mappedOffset = mappedSlug ? Number(mapRow?.epOffset) || 0 : 0;
-    const chainOffset =
-      mappedOffset || viaPrequelOffset || (await voiranimeChainOffset(aniId));
+    /* Une ligne ecrite par l'ALIGNEMENT (tools/voir-anime/parite.mjs : episodes
+     * de la page comptes contre AniList) porte le decalage CONSTATE, zero
+     * compris : on ne le recalcule pas. Sinon une « Part 2 » qui a sa propre
+     * page numerotee depuis 1 se voyait ajouter les episodes de la Part 1.
+     * Les autres lignes `verified` gardent l'ancien calcul : celles du
+     * verificateur ont toujours un decalage 0 et comptent dessus. */
+    // Page ancree : l'episode 1 de l'anime est le premier de la page.
+    const chainOffset = pageAncree
+      ? pageAncree.numMin - 1
+      : mappedSlug && mapRow.status === "verified" &&
+        (mapRow.note || "").startsWith("verify:alignement-voir-anime")
+        ? mappedOffset
+        : mappedOffset || viaPrequelOffset || (await voiranimeChainOffset(aniId));
     const wantedEpisode = Number(episode) + chainOffset;
     if (chainOffset > 0) {
       dlog(`[voiranime] ${aniId} is a later part: ep ${episode} → ${wantedEpisode}`);
@@ -2805,6 +2959,27 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
       ? getEpisodeParts(aniId, "voiranime", lang, episode)
       : null;
     const partRegex = partLetters ? buildVoiranimeEpPartRegex(slug) : null;
+
+    /* ── Le lien myTV lu dans la COPIE (lib/db/vaPage.ts) ──────────────────
+       Deja controle par la copie : un lien mort n'est pas propose. Un episode
+       que la copie n'a pas encore (sorti depuis la derniere nuit) passe par le
+       chemin d'avant, qui lit voir-anime en direct quand il le peut. */
+    if (!partLetters && serverDef.host.includes("voembed.net")) {
+      const page = pageAncree || (await getVaPage(slug));
+      const ep = page ? vaEpisode(page, wantedEpisode) : null;
+      if (ep) {
+        if (!ep.lien || ep.etat === "mort") {
+          dlog(`[voiranime] copie : ep ${wantedEpisode} de ${slug} ${ep.lien ? "mort" : "sans myTV"}`);
+          return null;
+        }
+        if (!(await isVidmolyEmbedAlive(ep.lien))) {
+          throw new HardAbsenceError(`vidmoly upload deleted: ${ep.lien}`);
+        }
+        dlog(`[voiranime] copie : ep ${wantedEpisode} de ${slug} -> ${ep.lien}`);
+        if (trace) trace.copie = { slug, episode: wantedEpisode, etat: ep.etat };
+        return { clientExtract: { type: "vidmoly", embedUrl: ep.lien }, iframe: ep.lien };
+      }
+    }
 
     /** The part URLs for `episode`, in playback order — or null if any is missing. */
     const collectParts = (html) => {
@@ -2848,7 +3023,7 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
       return map;
     };
 
-    // Try detail page scrape first. Routed via the CF Worker — voir-anime.to
+    // Try detail page scrape first. Routed via the CF Worker — voiranime.cx
     // 403s direct Vercel fetches (Cloudflare), same as anime-sama.
     let detailDead = false; // 4xx on a mapped slug = the mapping itself is gone
     // …and the opposite: the detail page never gave a verdict (5xx/429/timeout).
@@ -2976,52 +3151,7 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
 
     dlog(`[voiranime] Found ep ${episode} on ${serverDef.name}: ${iframeUrl}`);
 
-    // Content validation BEFORE attempting extraction â€” saves ~1-2s of
-    // pointless work when the video is already gone, and prevents the player
-    // from getting stuck in a 403 retry loop on segments that will never come.
     const lower = iframeUrl.toLowerCase();
-    if (lower.includes("voe.sx") || lower.includes("voe.")) {
-      try {
-        const probe = await fetchWithTimeout(iframeUrl, { redirect: "follow" });
-        if (!probe.ok) {
-          dlog(`[voiranime] VOE probe HTTP ${probe.status} â€” hiding server`);
-          return null;
-        }
-        const html = await probe.text();
-        // Follow the JS redirect to the actual mirror (maryspecialwatch.com,
-        // weneverbeenfree.com, etc) and validate THAT response. Without this
-        // every removed VOE video returns 200 here and only fails later
-        // during stream extraction, leaving the player stuck in a load loop.
-        const mirrorMatch = html.match(/window\.location\.href\s*=\s*['"]([^'"]+)['"]/);
-        if (mirrorMatch) {
-          const mirror = await fetchWithTimeout(mirrorMatch[1], { redirect: "follow" });
-          if (!mirror.ok) {
-            dlog(`[voiranime] VOE mirror HTTP ${mirror.status} â€” video removed, hiding server`);
-            return null;
-          }
-          const mirrorHtml = await mirror.text();
-          if (
-            mirrorHtml.includes("404 - Not found") ||
-            mirrorHtml.includes("404 Not Found") ||
-            /The server can ?not find the requested resource/i.test(mirrorHtml) ||
-            // No JSON payload â†’ no video data on the page
-            !/<script[^>]*type=["']application\/json["']/i.test(mirrorHtml)
-          ) {
-            dlog(`[voiranime] VOE mirror returned error/empty page â€” hiding server`);
-            return null;
-          }
-        } else if (
-          html.includes("404 - Not found") ||
-          html.includes("404 Not Found") ||
-          /The server can ?not find the requested resource/i.test(html)
-        ) {
-          dlog(`[voiranime] VOE returned 404 page â€” hiding server`);
-          return null;
-        }
-      } catch (e) {
-        // Network error â€” fall through and let the client try
-      }
-    }
 
     // Vidmoly: same bypass as anime-sama — hand the embed URL to the browser
     // so the m3u8 token IP-binds to the user instead of any proxy. See the
@@ -3051,10 +3181,9 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
       console.error(
         `[voiranime] ${serverKey} extractor failed for ep=${episode} slug=${slug}: ${result.error}`,
       );
-      // VOE iframes are X-Frame-blocked on every non-VOE origin → "refused
-      // to connect". Sibnet does the same. Both: hide rather than serve a
-      // chip that can never load.
-      if (lower.includes("voe.sx") || lower.includes("voe.") || lower.includes("sibnet")) {
+      // Sibnet iframes are X-Frame-blocked on every foreign origin → "refused
+      // to connect": hide rather than serve a chip that can never load.
+      if (lower.includes("sibnet")) {
         return null;
       }
     }
@@ -3089,7 +3218,7 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
  * getVoiranimeIframe's catch.
  */
 async function voiranimeEpisodeIframe(episodeUrl, serverDef, serverKey) {
-  // Via the Worker — voir-anime.to 403s direct Vercel fetches (Cloudflare).
+  // Via the Worker — voiranime.cx 403s direct Vercel fetches (Cloudflare).
   const epRes = await fetchViaWorker(episodeUrl);
   if (!epRes.ok) {
     console.error(`[voiranime] ${serverKey} episode page ${epRes.status} for ${episodeUrl}`);
@@ -3277,7 +3406,7 @@ function isUsableSlugBase(slug) {
 }
 
 // Quickly check if /anime/{slug}/ exists. Routed through the CF Worker because
-// voir-anime.to (Cloudflare) 403s direct fetches from Vercel's AWS IPs — the
+// voiranime.cx (Cloudflare) 403s direct fetches from Vercel's AWS IPs — the
 // same reason anime-sama scraping goes via the Worker. The Worker returns 200
 // for a live anime page and 410/4xx for a dead slug, so a 200 is a reliable
 // "exists" signal. We follow redirects (a missing-language slug 301s to the
@@ -3582,6 +3711,12 @@ export async function inspectAnimeSama(aniId, lang = "vostfr") {
     const detailRes = await fetchViaWorker(`${ANIMESAMA_BASE}/catalogue/${slug}/`);
     if (!detailRes.ok) return out;
     const detailHtml = await detailRes.text();
+    /* La fiche porte l'id AniList de l'oeuvre : s'il est dans la chaine des
+       saisons de la demande, le slug est PROUVE, quels que soient ses mots
+       (le verificateur s'en sert a la place de la confiance par titre). */
+    const idFiche = Number(detailHtml.match(/anilist\.co\/anime\/(\d+)/)?.[1]) || null;
+    out.anilistIdFiche = idFiche;
+    out.idProof = !!idFiche && (await idsDeLaChaine(aniId, RO)).has(idFiche);
 
     const seasonMatches = [
       ...detailHtml.matchAll(/panneauAnime\s*\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)/g),
@@ -3637,19 +3772,15 @@ export async function inspectAnimeSama(aniId, lang = "vostfr") {
     const targetLangs = directTarget.isFilm
       ? [directTarget.path.split("/")[1] || langPath]
       : animeSamaLangDirs(langPath, null, slug);
-    let epRes = null;
+    // Meme lecture que le resolveur (page du panneau, format du 12/11/2026).
+    let episodeArrays = null;
     for (const lp of targetLangs) {
-      const r = await fetchViaWorker(`${ANIMESAMA_BASE}/catalogue/${slug}/${directTarget.dir}/${lp}/episodes.js`);
-      if (r.ok) { epRes = r; break; }
+      const arr = await loadEpisodeArrays(slug, directTarget.dir, lp);
+      if (arr?.length) { episodeArrays = arr; break; }
     }
-    if (!epRes) {
-      // The chosen season has no episodes.js in this language — still report
-      // the resolution; episodeCount stays 0 so the audit flags it.
-      return out;
-    }
-    const jsContent = await epRes.text();
-    const episodeArrays = parseEpisodesJs(jsContent);
-    if (episodeArrays.length === 0) return out;
+    // The chosen season has no episode list in this language — still report
+    // the resolution; episodeCount stays 0 so the audit flags it.
+    if (!episodeArrays) return out;
     // Canonical count = the longest host array (host availability varies).
     const canonical = episodeArrays.reduce((a, b) => (b.length > a.length ? b : a), []);
     out.found = true;
@@ -4052,13 +4183,26 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // v15: EVICT les embeds vidmoly/ansembed morts mis en cache sans
   // verification par une ouverture de lecteur (One Piece VF ep 1 : la page 404
   // d'ansembed et sa pub, servies en iframe).
-  return `src:v15:${server}:${aniId}:${episode}:${sub || "sub"}`;
+  // f2 (frembed seul, 28/09/2026) : orpheline les absences « hors catalogue »
+  // gardees 6 h avant que le catalogue s'etende aux titres sondes — et separe
+  // ces cles de celles qu'ecrirait un code qui ne connait pas encore la sonde.
+  // v16 (01/11/2026) : ~60 lignes player_map anime-sama corrigees a la main
+  // (scripts/player-map/correctifs-2026-11-01.mjs) — elles servaient le panneau
+  // d'un autre anime ; leurs URL en cache, gardees chaudes, sont orphelines.
+  // v17 (13/11/2026) : anime-sama a change de format le 12/11 (reperes
+  // « lien:<n°> », episodes.js en 404) ; toutes ses absences depuis sont fausses.
+  // v18 : meme jour, les listes a case vide etaient decalees (parseEpisodesJs).
+  // az2 (anizone seul, 25/11/2026) : lecture native — les reponses d'avant
+  // (flux par le Worker, refuse par leur CDN) ne doivent plus etre servies.
+  // az3 (meme jour) : servi depuis anizone_ep, sous-titres fr/en seulement.
+  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az3" : "v18";
+  return `src:${v}:${server}:${aniId}:${episode}:${sub || "sub"}`;
 }
 
 // ── Handler ─────────────────────────────────────────────────────────────
 /**
  * GET  /api/v2/source?server=&aniId=&episode=&sub=&title=&malId=
- * POST /api/v2/source   { server, aniId, episode, sub, title, mediaMeta, soft404 }
+ * POST /api/v2/source   { server, aniId, episode, sub, soft404 }
  *
  * GET is what the browser uses, and the reason this endpoint stopped being the
  * site's top Active-CPU line. The route always set `s-maxage` / stale-while-
@@ -4076,7 +4220,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
  * cacheable anyway (they exist to bust the cache) and rely on the 404/204
  * contract below.
  */
-export default async function handler(req, res) {
+async function handler(req, res) {
   const isGet = req.method === "GET";
   if (!isGet && req.method !== "POST") {
     return res.status(405).json({ message: "Method not allowed" });
@@ -4099,12 +4243,10 @@ export default async function handler(req, res) {
      lu depuis le 22/09/2026 : sauter la verification de liveness a l'ouverture
      servait un embed mort en iframe, pub comprise. Le client peut continuer a
      l'envoyer. */
-  const title = input.title;
-  const mediaMeta = isGet
-    ? input.malId
-      ? { idMal: Number(input.malId) }
-      : null
-    : input.mediaMeta;
+  /* V4N-2 (29/11/2026) : `title`, `malId` et `mediaMeta` du client ne sont plus
+     lus. La cle de cache ne les contient pas : un titre ou un idMal forge
+     faisait servir a tous la video d'un autre anime. Le navigateur ne les
+     envoie pas (lib/watch/sourceRequest.ts) ; le serveur les retrouve seul. */
 
   if (isGet && (!server || !Number.isFinite(aniId) || !Number.isFinite(episode))) {
     return res.status(400).json({ error: "server, aniId and episode required" });
@@ -4199,7 +4341,7 @@ export default async function handler(req, res) {
   // actually warrants protection.
   if (redis && !isInternal) {
     try {
-      const ipAddress = req.socket.remoteAddress;
+      const ipAddress = getClientIp(req) || "unknown";
       await rateLimiterRedis.consume(ipAddress);
     } catch (error) {
       // rate-limiter-flexible rejects with a RateLimiterRes (has msBeforeNext)
@@ -4249,7 +4391,22 @@ export default async function handler(req, res) {
     }
   }
 
-  const sendOk = (payload) => {
+  /* `repli: true` = une reponse DEGRADEE (la page megaplay encadree faute
+     d'avoir pu extraire le flux). Gardee 1 min au lieu de 20 : un echec
+     passager de l'extraction ne doit pas figer leur lecteur pour tout le monde
+     — et un correctif doit se voir tout de suite (Railgun S ep 1, 28/09). */
+  const sendOk = (payload, { repli = false } = {}) => {
+    if (repli) {
+      if (canCache) {
+        const write = redis
+          .set(cacheKey, JSON.stringify(payload), "EX", 60)
+          .catch(() => null);
+        if (isLeader) releaseIfUnwritten(write, cacheKey);
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("CDN-Cache-Control", "public, s-maxage=60");
+      return res.status(200).json(payload);
+    }
     if (canCache) {
       // Fire-and-forget — never let cache writes block the response. Release
       // the lock only AFTER the cache write lands, so a follower never finds
@@ -4263,7 +4420,16 @@ export default async function handler(req, res) {
     return res.status(200).json(payload);
   };
 
-  const sendNotFound = (msg, { hard = false } = {}) => {
+  /* `memo: false` : une absence qui se recalcule pour rien (lecture de table
+     memoisee) et qui peut CHANGER du jour au lendemain — le catalogue frembed.
+     La garder 6 h en Redis, c'etait masquer un titre ajoute au catalogue
+     pendant 6 h encore (Railgun S, 28/09/2026). Ni Redis, ni heure de bord. */
+  const sendNotFound = (msg, { hard = false, memo = true } = {}) => {
+    if (!memo) {
+      if (canCache && isLeader) releaseScrapeLock(cacheKey).catch(() => {});
+      cacheAbsent(false);
+      return notFoundStatus(msg, { hard });
+    }
     if (canCache) {
       const write = redis
         .set(
@@ -4312,7 +4478,7 @@ export default async function handler(req, res) {
   // the coherence guards then killed CORRECT player_map rows and re-poisoned
   // them with season-2 panels (the recurring "SnK S1 plays S2"). It is also
   // client-controlled data — nothing a client sends should overwrite server
-  // caches. mediaMeta is still read inline below for megaplay's idMal + title.
+  // caches. (Since V4N-2 the handler no longer reads it at all.)
 
   /* ── Megaplay : l'extraction n'etait pas morte, je regardais au mauvais
    *    endroit ──────────────────────────────────────────────────────────────
@@ -4396,37 +4562,8 @@ export default async function handler(req, res) {
    * a un bug.
    */
   const MEGAPLAY_REFERER = "https://megaplay.buzz/";
-  /* Clef et IV recopies tels quels de leur `lib/newclient.min.js` public (cf.
-     le pave ci-dessus). Leur `O(a, 32)` prend la chaine de 16 octets et la
-     COMPLETE DE ZEROS a 32 : c'est de l'AES-256 avec une clef de 16 octets
-     utiles, et se tromper la-dessus rend un binaire illisible plutot qu'une
-     erreur — d'ou la verification JSON stricte en sortie. */
-  const MEGAPLAY_ENC_IV = Buffer.from("W0;27ToaUpl_P%'c", "utf8");
-  const MEGAPLAY_ENC_KEY = Buffer.alloc(32);
-  Buffer.from("i?LMTAx0Q6,:}50U", "utf8").copy(MEGAPLAY_ENC_KEY, 0);
-
-  /** Le `enc` de getSources -> l'URL du master, ou `null` s'il ne s'ouvre pas. */
-  function ouvreEncMegaplay(enc) {
-    if (typeof enc !== "string" || !enc) return null;
-    try {
-      const d = createDecipheriv("aes-256-cbc", MEGAPLAY_ENC_KEY, MEGAPLAY_ENC_IV);
-      /* Padding desactive : leur bourrage n'est pas du PKCS#7 valide (on a vu
-         des octets 0x06 en queue d'un bloc plein), donc `final()` jetterait sur
-         un dechiffrement pourtant correct. On coupe sur la derniere accolade
-         plutot que de faire confiance a la queue. */
-      d.setAutoPadding(false);
-      const clair = Buffer.concat([d.update(enc.replace(/-/g, "+").replace(/_/g, "/"), "base64"), d.final()])
-        .toString("utf8");
-      const fin = clair.lastIndexOf("}");
-      if (fin < 0) return null;
-      const fichier = JSON.parse(clair.slice(0, fin + 1))?.file;
-      return typeof fichier === "string" && /^https:\/\/\S+\.m3u8$/.test(fichier)
-        ? fichier
-        : null;
-    } catch {
-      return null;
-    }
-  }
+  /* Le dechiffrement de `enc` (clef, IV) vit dans lib/extractors.js
+     (`ouvreEncMegaplay`), partage avec le detecteur OP/ED. */
 
   /**
    * De l'identifiant de fichier megaplay au flux jouable dans NOTRE lecteur.
@@ -4434,14 +4571,45 @@ export default async function handler(req, res) {
    * l'encadrement de leur page, qui marche toujours.
    */
   async function extraireMegaplay(idFichier) {
-    let donnees;
-    try {
-      const r = await fetchViaWorker(
-        `https://megaplay.buzz/stream/getSources?id=${idFichier}`,
-      );
-      if (!r.ok) return null;
-      donnees = await r.json();
-    } catch {
+    /* Deux sorties, dans cet ordre. Mesure du 28/09/2026 : pour les fichiers
+       RECENTS (ids au-dela de ~117 000 — Railgun S : 139257), megaplay repond
+       `{"error":"Upstream error","upstream":403}` a TOUTE requete venue d'une
+       IP Cloudflare, donc du Worker, alors que la meme requete depuis une IP
+       ordinaire rend les pistes et `enc`. Les fichiers anciens passent encore
+       par le Worker (14/14 echantillonnes). D'ou le second essai en direct
+       depuis le lambda, avec l'en-tete que leur « AJAX only » exige
+       (`X-Requested-With`, seul accepte — l'Accept de jQuery, les Sec-Fetch ou
+       un parametre d'URL rendent 403). Le navigateur, lui, ne peut pas faire
+       cet appel : leur pre-verification CORS ne liste pas cet en-tete. */
+    const url = `https://megaplay.buzz/stream/getSources?id=${idFichier}`;
+    const lire = async (r) => {
+      if (!r?.ok) return null;
+      const j = await r.json().catch(() => null);
+      return j && !j.error && (j.enc || Array.isArray(j.tracks)) ? j : null;
+    };
+    /* Les deux EN MEME TEMPS, la premiere reponse valable gagne (01/10/2026).
+       L'une apres l'autre, un fichier recent payait d'abord le refus du Worker :
+       un aller-retour de plus devant chaque ouverture froide (source a 2,3 s
+       sur Railgun S contre 1,3 s sur un fichier ancien, banc player-timeline). */
+    const valable = (p) => p.then(lire).then((j) => j || Promise.reject(new Error("refuse")));
+    const donnees = await Promise.any([
+      valable(fetchViaWorker(url)),
+      valable(
+        fetchWithTimeout(
+          url,
+          {
+            headers: {
+              "User-Agent": SCRAPER_UA,
+              "X-Requested-With": "XMLHttpRequest",
+              Accept: "application/json, text/javascript, */*; q=0.01",
+            },
+          },
+          5000,
+        ),
+      ),
+    ]).catch(() => null);
+    if (!donnees) {
+      dlog(`[megaplay] ${idFichier} : getSources refuse par le Worker ET en direct`);
       return null;
     }
 
@@ -4524,7 +4692,8 @@ export default async function handler(req, res) {
 
   if (server === "megaplay") {
     const malId =
-      Number(mediaMeta?.idMal) || Number((await getMediaMeta(aniId))?.idMal) || null;
+            Number((await getMediaMeta(aniId, { dbFirst: true }))?.idMal) ||
+      null;
     /* La route MAL d'abord, la route AniList en secours : les deux resolvent le
        meme fichier (verifie — `mal/52991/1/sub` et `ani/154587/1/sub` rendent
        tous deux « File 13461 »), mais megaplay n'indexe pas tout sous les deux. */
@@ -4559,11 +4728,12 @@ export default async function handler(req, res) {
         if (!valide) continue; // page d'erreur : episode absent chez megaplay
         // Page valide mais sans `data-id` : on ne peut pas appeler getSources,
         // donc on encadre. Leur page, elle, saura se debrouiller.
-        if (!idFichier) return sendOk({ iframe: url });
+        if (!idFichier) return sendOk({ iframe: url }, { repli: true });
 
         const extrait = await extraireMegaplay(idFichier);
         if (extrait) return sendOk(extrait);
-        return sendOk({ iframe: url }); // repli : leur lecteur vaut mieux qu'aucun
+        // repli : leur lecteur vaut mieux qu'aucun
+        return sendOk({ iframe: url }, { repli: true });
       } catch {
         injoignable = true;
       }
@@ -4577,8 +4747,7 @@ export default async function handler(req, res) {
 
   // Helper to resolve anime title â€” uses shared cache, only hits AniList if missing
   async function resolveTitle() {
-    if (title) return title;
-    const m = await getMediaMeta(aniId);
+    const m = await getMediaMeta(aniId, { dbFirst: true });
     return m?.title?.english || m?.title?.romaji || null;
   }
 
@@ -4622,7 +4791,7 @@ export default async function handler(req, res) {
        chemin complet — une panne de synchro ne doit pas eteindre frembed. */
     if (!(await frembedPeutAvoir(aniId))) {
       dlog(`[frembed] ${aniId} hors catalogue — absent sans resolution`);
-      return sendNotFound("Source not found", { hard: true });
+      return sendNotFound("Source not found", { hard: true, memo: false });
     }
     const { data, retry, hostDown } = await resolveProvider(() =>
       getFrembedStream(server, aniId, episode),
@@ -4630,6 +4799,22 @@ export default async function handler(req, res) {
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
     return sendOk(data);
+  }
+
+  // Anizone (VF + VO + MULTI) — un master multi-audio + sous-titres .ass ;
+  // trois chips sur le meme fichier, cf. lib/anizone/resolve.js.
+  if (ANIZONE_SERVERS[server]) {
+    const media = await getMediaMeta(aniId, { dbFirst: true }).catch(() => null);
+    const r = await resolveAnizone(server, aniId, episode, media);
+    if (r.transient) return sendRetryable(r.transient);
+    if (r.absent || !r.data) {
+      dlog(`[anizone] ${server} ${aniId}/${episode} : ${r.absent}`);
+      /* `bloque` : episode pas encore dans anizone_ep, et anizone refuse nos
+         IP. Chip tu, sans le retenir en Redis : tools/anizone/seed.mjs peut
+         le remplir a tout moment. */
+      return sendNotFound("Source not found", { memo: !r.bloque });
+    }
+    return sendOk(r.data);
   }
 
   // Anime-Sama (VF + VOSTFR) â€” returns iframe embed URL
@@ -4644,7 +4829,7 @@ export default async function handler(req, res) {
     return sendOk(data);
   }
 
-  // voir-anime.to (VF + VOSTFR) â€” Madara/WordPress source
+  // voiranime.cx (VF + VOSTFR) â€” Madara/WordPress source
   if (VOIRANIME_SERVERS[server]) {
     const searchTitle = await resolveTitle();
     if (!searchTitle) return sendNotFound("Could not resolve anime title");
@@ -4682,3 +4867,5 @@ export default async function handler(req, res) {
 export const config = {
   maxDuration: 15,
 };
+
+export default withTiming("source", handler);

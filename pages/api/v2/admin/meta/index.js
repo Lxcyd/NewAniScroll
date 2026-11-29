@@ -1,11 +1,12 @@
 import { rateLimitStrict, redis } from "@/lib/redis";
 import { getServerSession } from "next-auth";
+import { getClientIp } from "@/lib/net/clientIp";
 import { authOptions } from "pages/api/auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 
 export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
-  const admin = isAdminSession(session);
+  const admin = (await isAdminVerified(session));
 
   if (!admin) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -20,7 +21,7 @@ export default async function handler(req, res) {
   try {
     if (redis) {
       try {
-        const ipAddress = req.socket.remoteAddress;
+        const ipAddress = getClientIp(req) || "unknown";
         await rateLimitStrict.consume(ipAddress);
       } catch (error) {
         return res.status(429).json({

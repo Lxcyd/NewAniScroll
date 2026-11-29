@@ -6,10 +6,12 @@
  */
 
 import type { Row } from "@libsql/client";
+import { dropFriends, moveFriends } from "./friends";
 import { usersDb as db } from "../db/turso-users";
 import { mintTag, ulid } from "./ids";
 import { open, seal } from "./secretBox";
 import { normalizeUsername, sanitizeUsername } from "./username";
+import { cleanBadgesPayload } from "../badges/serverClean";
 
 export type UserRecord = {
   id: string;
@@ -32,14 +34,19 @@ export type UserRecord = {
    *  Publique comme la bannière : c'est ainsi que le profil se présente aux
    *  autres. Null = la disposition par défaut. */
   profileLayout: string | null;
+  /** Copie du réglage « profil privé » de Postgres, `{k, p, at}` ; null =
+   *  inconnu (cf. turso-users.ts). Jamais la source : voir lirePrive. */
+  profilePrivate: string | null;
   role: "user" | "admin";
   status: "active" | "disabled";
   createdAt: number;
   lastSeenAt: number;
+  /** Version de session, cf. lib/auth/sessionVersion (29/11/2026). */
+  sessionVersion: number;
 };
 
 /** What a client is ever allowed to see. Never carries `passwordHash`. */
-export type PublicUser = Omit<UserRecord, "passwordHash" | "usernameLower">;
+export type PublicUser = Omit<UserRecord, "passwordHash" | "usernameLower" | "profilePrivate" | "sessionVersion">;
 
 function str(v: unknown): string | null {
   return typeof v === "string" ? v : null;
@@ -63,24 +70,27 @@ function toRecord(row: Row): UserRecord {
     anilistAvatarUrl: str(row.anilist_avatar_url),
     profileBanner: str(row.profile_banner),
     profileLayout: str(row.profile_layout),
+    profilePrivate: str(row.profile_private),
     role: row.role === "admin" ? "admin" : "user",
     status: row.status === "disabled" ? "disabled" : "active",
     createdAt: Number(row.created_at),
     lastSeenAt: Number(row.last_seen_at),
+    sessionVersion: Number(row.session_version ?? 0),
   };
 }
 
 export function toPublicUser(u: UserRecord): PublicUser {
-  const { passwordHash, usernameLower, ...rest } = u;
+  const { passwordHash, usernameLower, profilePrivate, sessionVersion, ...rest } = u;
   return rest;
 }
 
-/** Display name: the AniList name when linked, else the AniScroll pseudo. */
-export function displayName(u: UserRecord | PublicUser): string {
-  return u.anilistName || u.username || `Guest#${u.tag}`;
-}
-
-const SELECT = `SELECT * FROM users`;
+/* Les colonnes que lit toRecord, et elles seules (20/11) : `SELECT *` tirait
+   aussi anilist_token et anilist_lists (le JSON des listes) a CHAQUE lecture
+   de session. Une colonne lue par toRecord doit etre ajoutee ici. */
+const SELECT = `SELECT id, tag, username, username_lower, email, email_verified_at,
+  password_hash, anilist_id, anilist_name, avatar_url, anilist_avatar_url,
+  profile_banner, profile_layout, profile_private, role, status, created_at, last_seen_at,
+  session_version FROM users`;
 
 async function findOne(sql: string, args: unknown[]): Promise<UserRecord | null> {
   const client = await db();
@@ -353,6 +363,31 @@ export async function attachOrAbsorbAniList(
     { sql: `DELETE FROM auth_tokens WHERE user_id = ?`, args: [source.id] },
     { sql: `DELETE FROM users WHERE id = ?`, args: [source.id] },
   ];
+  /* V2-B-12 (28/11/2026) : les badges se FUSIONNENT (union, plus ancienne date,
+     retraits, sceaux des deux lignes), comme entre deux appareils — copiés bruts,
+     la collection de la cible était perdue et la source passait sans nettoyage. */
+  const badgesOf = (id: string) => {
+    const r = stored.rows.find((x) => String(x.user_id) === id && String(x.kind) === "badges");
+    try {
+      return r ? JSON.parse(String(r.payload)) : null;
+    } catch {
+      return null;
+    }
+  };
+  const srcBadges = badgesOf(source.id);
+  if (srcBadges) {
+    const merged = cleanBadgesPayload(badgesOf(userId), srcBadges, Date.now(), true);
+    const revOf = (id: string) =>
+      Number(stored.rows.find((x) => String(x.user_id) === id && String(x.kind) === "badges")?.rev ?? 0);
+    const prevRev = revOf(userId) || revOf(source.id) || 1;
+    newest.set("badges", {
+      user_id: source.id,
+      kind: "badges",
+      payload: JSON.stringify(merged),
+      rev: prevRev,
+      updated_at: Date.now(),
+    } as unknown as Row);
+  }
   for (const [kind, row] of newest) {
     if (String(row.user_id) !== source.id) continue; // the target's own is newer
     statements.push({
@@ -391,6 +426,8 @@ export async function attachOrAbsorbAniList(
   });
 
   await client.batch(statements as any, "write");
+  /* Ses amis passent au compte qui l'absorbe (lib/auth/friends.ts). */
+  await moveFriends(source.id, target.id).catch((err) => console.error("[users] moveFriends", err));
   console.info(`[users] AniList-only account #${source.tag} absorbed into #${target.tag}`);
   return findById(userId);
 }
@@ -535,13 +572,53 @@ export async function setProfileLayout(userId: string, value: string | null) {
   });
 }
 
-export async function setPasswordHash(userId: string, passwordHash: string) {
+/** Range la copie du réglage « privé » lue dans Postgres (cf. turso-users.ts). */
+export async function setProfilePrivateCache(userId: string, value: string) {
   const client = await db();
   if (!client) return;
   await client.execute({
-    sql: `UPDATE users SET password_hash = ? WHERE id = ?`,
+    sql: `UPDATE users SET profile_private = ? WHERE id = ?`,
+    args: [value, userId],
+  });
+}
+
+/**
+ * Oublie la copie du réglage « privé » de tout compte dont le profil Prisma
+ * porte ce nom : le prochain affichage relira Postgres. Large exprès (nom
+ * AniList OU pseudo, sans casse) : oublier de trop ne coûte qu'une lecture.
+ */
+export async function forgetProfilePrivate(name: string) {
+  const client = await db();
+  if (!client || !name) return;
+  /* V2-A-3 (28/11/2026) : la clé d'un compte sans AniList est `u:<id>`
+     (lib/auth/legacyProfile.ts) — oubliée par l'id. */
+  if (name.startsWith("u:")) {
+    await client.execute({
+      sql: `UPDATE users SET profile_private = NULL WHERE id = ? AND profile_private IS NOT NULL`,
+      args: [name.slice(2)],
+    });
+    return;
+  }
+  const n = name.toLowerCase();
+  await client.execute({
+    sql: `UPDATE users SET profile_private = NULL
+           WHERE profile_private IS NOT NULL
+             AND (lower(anilist_name) = ? OR username_lower = ?)`,
+    args: [n, n],
+  });
+}
+
+/** Change le mot de passe ET la version de session (29/11/2026) : les autres
+ *  sessions tombent. Rend la nouvelle version. */
+export async function setPasswordHash(userId: string, passwordHash: string): Promise<number | null> {
+  const client = await db();
+  if (!client) return null;
+  const res = await client.execute({
+    sql: `UPDATE users SET password_hash = ?, session_version = COALESCE(session_version, 0) + 1
+           WHERE id = ? RETURNING session_version`,
     args: [passwordHash, userId],
   });
+  return res.rows[0] ? Number(res.rows[0].session_version) : null;
 }
 
 export async function markEmailVerified(userId: string) {
@@ -579,6 +656,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   if (!client) return;
   await client.execute({ sql: `DELETE FROM user_data WHERE user_id = ?`, args: [userId] });
   await client.execute({ sql: `DELETE FROM auth_tokens WHERE user_id = ?`, args: [userId] });
+  await dropFriends(userId);
   await client.execute({ sql: `DELETE FROM users WHERE id = ?`, args: [userId] });
 }
 

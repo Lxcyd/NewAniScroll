@@ -5,6 +5,502 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
 
+## 2026-10-03 — Lot catalogue : outillage pour tenir des semaines, et ce que les essais ont appris
+
+Luc : « run pour tous les animes du catalogue », par popularite, en supprimant
+les telechargements au fur et a mesure, avec reprise, retours reguliers, sans
+toucher a nos quotas, et « un plan tres robuste pour ne pas perdre plusieurs
+semaines ». Catalogue exporte le 02/10 : 1 824 animes, 45 366 episodes-langues
+(43 494 avec des references AnimeThemes). Mode d'emploi : README du detecteur,
+« Lot catalogue ».
+
+**Ce qui rend le lot rejouable.** `lot.py` ecrit un fichier par anime, en ajout
+seul. Le son de chaque candidat part en FLAC sur H: (`archive.py`) et les
+bornes sont calculees SUR cette archive : `eval/replay.py` les refait hors
+ligne a l'identique (Railgun S 120/120, Mob Psycho 139/139 au millieme). Une
+regle de bornes pourra donc changer apres le lot sans retelecharger. Le defaut
+de `mute_end` note la veille (niveau de reference selon la fenetre decodee)
+disparait au passage : sur l'archive, la premiere fenetre reussit toujours.
+Railgun S par ce chemin : 117 generiques sur 120 a 2 ms de la page ; l'ED de
+l'ep4 ansembed bouge de 0,5 s et retrouve la longueur des deux autres lecteurs.
+
+**Mesures qui ont change le plan (ne pas les refaire).**
+- Le v2 a SA copie du pont (`tools/opening-detector-v2/bridge/resolve.mjs`) ;
+  j'avais d'abord corrige celle de la v1, et l'essai a envoye quelques dizaines
+  d'appels au Worker Cloudflare (megaplay y fait passer sa page d'embed). Avec
+  `OPED_DIRECT=1` le pont lit en direct : 0 appel depuis.
+- CDN de Vidmoly (ansembed, vidmoly-va, `*.vmpx.online`) : une connexion
+  NEUVE par segment (urllib) le fait lacher les connexions au bout de trois
+  episodes, pour des minutes. Connexions gardees ouvertes (urllib3) : 1 a 8 de
+  front, aucun refus, 10 Mo/s — la ligne de Luc. Plafonner la famille a 2
+  mettait 34 fils en file (54 episodes/h) ; a 8, 88 a 112.
+- ansembed ne propose parfois que du 1080p a 8 Mb/s (Mob Psycho 100 VOSTFR,
+  1,2 Go par episode). D'ou les fenetres GUIDEES : le lecteur le moins cher
+  (frembed, piste son seule, ~18 Mo) passe en tete + fin et dit aux autres ou
+  ecouter (45 s autour de chaque theme). Railgun S : 5,6 Go -> 2,5 Go.
+- megaplay debite ~2 a 5 Mo/s par flux quel que soit le nombre de segments de
+  front (8, 16, 32) : c'est le nombre d'EPISODES de front qui compte.
+- Le disque des temporaires n'est pas le frein (meme debit sur SSD et sur D:).
+- Le debut grossier (Chromaprint) varie de 1 a 2 trames entre deux passages :
+  `np.argsort` departage des decalages ex aequo (score 1,0 sur un plateau).
+  Sans effet sur les bornes, recalees a l'echantillon ; +/- 0,25 s sur un
+  debut retarde (`head_cut`), dans sa precision annoncee.
+- `np.load` garde le .npz ouvert : sous Windows, remplacer une empreinte
+  partielle par une plus large echouait (PermissionError). `with np.load`.
+- Piste son plus courte que la playlist (Mob Psycho VF ansembed, 1,9 s) :
+  marge de fin de flux portee a 3 s dans `decode_audio_abs`.
+- Un .ts dont 3 paquets AAC sont invalides perd ~1 s de son et DECALE la
+  suite : laisse en panne expres (Mob Psycho VF ep8 ansembed). Piste :
+  `aresample=async=1`, a valider contre la page avant de l'adopter.
+- Sentinelle de coherence : « meme duree = meme fichier » est faux (megaplay et
+  ansembed a 0,07 s de duree, themes a 1,03 s d'ecart). Elle compare
+  maintenant la longueur de la musique et l'egalite du decalage OP / ED.
+
+**Debit mesure** : Railgun S 124 episodes/h et 102 Mo par episode-langue ; Mob
+Psycho 100 (deux langues, 1080p) 88 episodes/h et 320 Mo. La ligne (~11 Mo/s)
+est le plafond : compter 10 a 20 jours selon la part de 1080p. `out/debit.txt`
+plafonne le debit sans arreter le lot.
+
+**A faire, demande par Luc le 03/10** : quand un lecteur remplace un episode
+(duree differente), recalculer. Aujourd'hui le site refuse seulement de servir
+une ligne dont la duree s'ecarte de plus de 10 s de celle que les lecteurs
+rapportent (`seasonSkipsFromRows`). Manque : la liste de ces lignes (une lecture
+Turso : `episode_runtimes` contre `oped_host_skips.duration`) et son passage
+dans `lot.py --only`. Les durees rapportees sont arrondies a la seconde et un
+meme lecteur sert parfois deux variantes a 0,8 s d'ecart : seuil a mesurer.
+
+## 2026-10-02 (nuit) — v2 nettoyee et deux a trois fois plus rapide ; non-regression hors ligne
+
+Apres une journee de regles ajoutees une a une (entree ci-dessous), Luc :
+« clean le code, optimise-le et prepare la db ».
+
+**Le filet d'abord : `eval/regress.py`.** Rejoue la decision (theme retenu par
+type, debut, raisons d'ecart) sur les empreintes en cache, sans reseau, ~3 min
+pour 258 lecteurs-episodes. `--write` prend une photo, `--against` compare ;
+sans option, compare au lot lui-meme. C'est le controle refait a la main quatre
+fois dans la journee. Toute la refonte est passee a zero ecart.
+
+**Nettoyage.** `decide.py` : un seul point d'entree `shortlist(refs, efp, dur)`
+partage par `run.py` et `regress.py`, `head_cut` (fin seule, sinon tete
+recouverte), champs declares au lieu de `getattr`, l'ordre de preference de
+`pick` ecrit en clair. `run.py` : `theme_bounds` redocumente, sortie allegee
+(`votes`, `img_shift`, `file_end` retires). Retires : `spike/p1.py`, `p1b.py`,
+`frame_match.py` (prototypes de la phase P1), `eval/cells.py` (cases groupees
+de la v1). `spike/sheet.py` -> `eval/sheet.py`. Nouveau `eval/publish.py` :
+fusion d'une relance, planches, `cells.js`, liste a publier — le script jetable
+recopie a chaque relance. `ALGO_VERSION` 100 -> 101.
+
+**Vitesse : l'image sort du chemin par defaut.** Elle ne decide plus qu'au
+milieu de l'episode ; elle n'est calculee que la, ou avec `--images`. Mesure a
+chaud sur Railgun S (72 lecteurs-episodes) : megaplay 3,4 s et frembed 2,5 s par
+lecteur-episode, contre 10 s en mediane avant (image 5,4 s + bornes 4,5 s).
+L'indice de recherche que l'image donnait a `refine_offset` etait inutile : sur
+les 120 bornes de Railgun S, AUCUN debut n'a bouge, y compris l'ep1 frembed qui
+l'avait motive (empreinte a 2,2 s de la chanson).
+- Essaye et ECARTE : un seul decodage par generique au lieu de quatre fenetres.
+  Segments en cache, 4 fenetres = 0,7 s ; 1 fenetre de 96 s = 2 s.
+- ansembed ramait ce soir-la (58 s par lecteur-episode, reseau) et a rate une
+  lecture d'horloge (ep22, OP perdu) : `stream_origin` est retente une fois.
+
+**Ce que la relance a rattrape, et qui n'est pas une regression.** `all.tail`
+datait d'AVANT la regle de queue muette pour tout ce qui n'avait pas ete
+relance : megaplay (fins +0,06 a +3 s, 11 generiques nouveaux la ou megaplay
+etait en 403) et l'ED3 des ep19-20 (+1,4 s). 95 bornes sur 120 identiques au
+millieme dans l'horloge du FICHIER — comparer dans l'horloge du lecteur montre
+de faux ecarts : ansembed a rendu un `clock_offset` de 0,268 au lieu de 0,101
+sur deux episodes (autre variante servie).
+
+**Fragilite relevee, non corrigee.** `mute_end` normalise la queue par le
+niveau des 8, 12 ou 5 dernieres secondes selon le decodage qui passe
+(`MUTE_BODY_S`). Sur une fin de chanson qui s'eteint, ce niveau varie du simple
+au quadruple (Railgun ED1 : 0,02 a 0,09), et le verdict avec (ep2 : muet avec
+8 ou 12 s, pas avec 5). Rien n'a ete change : les bornes validees par Luc en
+dependent. A reprendre avec un niveau de reference stable.
+
+## 2026-10-01 (nuit) — Retour au son seul : le generique est le fichier de reference, silences compris
+
+Luc, apres avoir regarde les bornes calees sur les images : « je ne suis pas
+trop convaincu. Je veux precisement quand la musique de l'OP ou de l'ED
+commence ou finit. Ne fais pas de truc avec les images et les frames. » Et
+une regle : « OP sans musique a 1:22, 1 s sans musique puis musique jusqu'a
+1:30 ; si l'OP fait 8 s, il commence a 1:22, pas a 1:23. Pareil a la fin. »
+
+**Regle (`run.theme_bounds`)** : debut = instant ou l'echantillon 0 du fichier
+de reference tombe dans l'episode (`refine_offset`, correlation des formes
+d'onde, quelques ms) ; fin = debut + duree du fichier. Le silence de tete est
+DANS le generique, donc la fin ne se decale pas (inquietude de Luc en cours de
+route : « fin n'est pas forcement debut + duree »). Railgun S OP2 ep17
+frembed : debut 1:28.647, musique a 1:29.725 (1,08 s), fin 2:58.701.
+
+Le controle image ne sert plus qu'a decider de servir ou de s'abstenir (ED
+joue sur l'epilogue). Tout le calage par coupes de plan est supprime
+(`match/cuts.py`, `match/edges.py`, `eval/frame_check.py`,
+`spike/edge_sheet.py`, `fine_align`) : jamais commite, l'entree ci-dessous en
+garde l'histoire. Restent le correctif `-fps_mode passthrough`, celui de
+`sound_span`, et les compteurs de cout.
+
+**Resultats** : les 373 bornes recalculees HORS LIGNE (chaque borne portait
+deja `music[0]` = t0 + silence de tete), donc megaplay non sollicite ; 372
+positionnees au son, 1 par Chromaprint (Railgun ep15 ansembed ED). Le code
+neuf redonne les memes chiffres a 1 ms pres sur 8 bornes relancees. Dans le
+son des episodes, la musique entre bien apres le silence annonce (Railgun
+OP2, Railgun ED2, Anne Shirley OP1).
+
+**A trancher par Luc — fichier de reference plus long que le generique a
+l'ecran** (le son seul ne distingue pas un silence du theme d'un remplissage
+du clip) : Kimetsu OP1 et ED1 (91,09 s : debut ~0,8-1,0 s avant l'image, fin
+~1,1 s apres), Summer Time Render OP1 (fin +1,3 s), Jujutsu Kaisen OP1/OP2
+(debut -0,4 s). Partout ailleurs la duree du fichier colle a l'ecran a moins
+de 0,3 s. Frieren ED1v3 : -2 s a la fin, c'etait l'ancienne borne qui
+prolongeait le carton.
+
+**Corrige le lendemain (02/10) — premiere note, derniere note.** Luc, sur SnK
+ep1 : « on a un peu avant le debut de la musique, l'OP commence directement
+avec la musique ». Mesure dans le son de l'episode : les 0,57 s de tete du
+fichier de l'OP1 ne sont PAS du silence dans l'episode mais la fin de la scene
+d'avant (ep1 : 2 a 5 % du niveau de la chanson ; ep2 : 13 a 60 % ; ep3 : vrai
+silence). Le silence de tete et de queue des fichiers AnimeThemes est du
+rembourrage de clip. Regle finale (`run.theme_bounds`) : debut = premiere
+note, fin = derniere note. Tester « l'episode est-il muet ici » ne tranche
+pas (l'ep1 passerait pour muet). Un theme a VRAI silence se declare a la main
+dans `refs/silences.json` (vide). Les « themes a trancher » ci-dessus
+(Kimetsu, Summer Time Render, JJK) tombent d'eux-memes : c'etait ce
+rembourrage. 373 bornes recalculees hors ligne, SnK relance : 0 ms d'ecart.
+
+**Encore corrige le 02/10 (soir) — la fin va au bout du theme quand l'episode
+y est muet.** Luc, lien pose sur la derniere note de l'OP de SnK ep1 (ansembed
+VF, Flux 3:33.97) : le carton « Produced by... » est encore a l'ecran ; « on
+n'a pas les 1:31 d'OP, on coupe trop tot ». Mesure au son : l'episode est muet
+(0 a 3 % du niveau de la chanson) pendant les 1,13 s de queue du fichier.
+Cette queue-la est donc du generique, pas du rembourrage. Regle
+(`audio_edges.tail_is_mute`) : fin = fin du fichier de reference si l'episode
+est muet de la derniere note jusque-la (90e centile <= 10 % du corps, aucune
+tranche > 25 %), sinon derniere note. Asymetrique : la tete reste a la
+premiere note, c'est Luc qui l'a ecartee sur ce meme ep1 pourtant quasi muet.
+SnK relance : 49 bornes sur 49 muettes en queue, OP1 = 91,40 s. Les 9 autres
+animes de la page sont ENCORE a la derniere note (un anime a la fois).
+
+Deux pieges trouves en route, tous deux par des decodages refuses
+(`_reject_degraded`, paquet AAC tronque au point de depart d'une fenetre
+locale) : `tail_is_mute` et `refine_offset` avalaient l'exception — 4 bornes
+sur 49 restaient a la derniere note, et un ED retombait sur Chromaprint
+(0,26 s d'ecart d'un jour a l'autre). Les deux reessaient maintenant depuis un
+autre point de depart. Et `run.py` REPREND un fichier de sortie existant : le
+relancer sans le supprimer ne recalcule rien.
+
+Rappel pour la relecture : le compteur du lecteur n'est pas l'horloge de la
+page. Sur ansembed, le meme instant s'affiche 3:32 au compteur et 3:33.97 en
+« Flux » (decalage 1,05 s en ouvrant a la fin de l'OP, 0,47 s en ouvrant au
+debut : il depend du point de chargement).
+
+**Relecture, 02/10 (fin de journee) — traits rouges et planches.** Luc ne
+veut plus des liens qui ouvrent le lecteur SUR une borne : « tu mets sur la
+barre de progression des lignes rouges au niveau des timings, et dans le
+compte rendu je veux les 4 frames d'avant et d'apres pour chaque timing ».
+- Lecteur : `?marks=<s>,<s>,…` (horloge du FICHIER, comme `tf`), en mode
+  `?diag=1` seulement, un trait rouge par instant par-dessus la barre
+  (`UniversalPlayer`, effet « Reperes du releve »). Rien en base.
+- Page : le lien d'une ligne ouvre l'episode avec les bornes OP + ED de CE
+  lecteur en `marks` ; sous la ligne, la planche de `eval.edge_strips` (deux
+  rangees debut / fin, 4 images avant, trait rouge, 4 images apres, temps
+  « Flux »). Fait pour SnK : 49 planches, 5 Mo.
+- `frame-truth.mjs` : `SHOT=1` capture la barre de la PAGE (ferme d'abord les
+  panneaux d'un profil vierge) et la trace note la position des traits.
+Verifie sur dev (ep1 ansembed VF) : traits a 8,1 / 14,1 / 94,1 / 100 % pour
+8,11 / 14,10 / 94,13 / 100 % attendus. Les images ne servent qu'a RELIRE.
+
+**Fin en silence : la coupe de plan n'est pas la borne, et on le laisse
+ainsi (Luc, 02/10).** Sur la planche de SnK ep2 frembed, la fin de l'OP
+depasse sur le plan suivant. Mesure (difference d'images autour de chaque
+borne, diagnostic seulement) : fin de l'OP1 par rapport a la coupe = megaplay
+1 a 2 images trop tot, ansembed 0 a 2, vidmoly 0 a 1, frembed 1 a 2 trop
+TARD. Frembed a l'image ~3 images en avance sur le son par rapport aux trois
+autres, sur toutes ses bornes. Dans 1,13 s de silence le son ne peut pas voir
+la coupe. Propose : caler la fin sur la coupe dans ce seul cas. Reponse de
+Luc : « rester au son ». Rien n'est change ; l'ecart de 0 a 3 images est connu
+et assume. Ne pas reproposer.
+
+**Fin au retour du son (02/10, Kimetsu) : la queue muette n'etait prise qu'en
+tout-ou-rien.** Luc, sur la page : « le bout de la musique de cet opening est
+silencieux et ici le silence de fin n'est pas pris pareil : 1:28 alors que
+l'OP fait 1:30 ». Verifie : OP1 = 87,87 s aux ep. 1 et 2, 90,28 s a l'ep. 3.
+`tail_is_mute` exigeait le silence jusqu'au BOUT du fichier de reference
+(queue de 2,42 s) ; or le son de la scene suivante revient a 1,45 s (ep1) et
+1,80 s (ep2) de la derniere note, donc la borne retombait sur la derniere
+note. Pire pour l'ED1 : 4,5 s de silence sur 5,12 de queue, toutes perdues
+(85,32 s). Regle (`audio_edges.mute_end`, remplace `tail_is_mute`) : muet
+jusqu'au bout -> fin du fichier, comme avant ; sinon la fin est l'instant ou
+le son REVIENT apres un vrai silence (<= 3 % du corps), en remontant la
+montee du fondu ; sans vrai silence, derniere note. Kimetsu relance seul
+(35 bornes, debuts inchanges au ms) : OP1 = 89,32 / 89,67 / 90,28 s (ep 1 / 2
+/ 3), ED1 = 89,7-89,8 s partout. Sur la planche de l'ED ep2 la fin tombe sur
+la premiere image du volet de transition. L'ep3 reste a 90,28 : la scene
+suivante y entre a 7 % du niveau, sous le seuil, donc « muet jusqu'au bout ».
+Les 9 autres animes de la page n'ont PAS ete relances avec cette regle ; SnK
+ne change pas par construction (49/49 muets jusqu'au bout).
+
+**Le son seul decide aussi de SERVIR (02/10, Luc : « je croyais qu'on ne
+faisait plus que par le son ? … tu rejettes des ED valides »).** Le controle
+image (>= 80 % d'images conformes, et preuve des zones tete/queue) etait
+reste comme garde servir / s'abstenir. Sur la page il ne rejetait que 4 cas
+a son parfait, dont au moins deux generiques valides : Railgun S ep6 (ED
+lance sur la fin de la scene, `image_tete` ; Luc l'a VU a l'ecran, j'avais
+suppose un epilogue sans regarder) et Cyberpunk ep1 (chanson de l'OP sur les
+credits deroulants de fin, images a 6 %). Retire de la decision (`run.py` :
+`zone_image` supprime, plus de motif `image*`) ; l'image reste calculee pour
+INFORMATION (« images conformes a X % », `confirmed_by_video` vrai seulement
+au-dessus de 80 %) et son decalage ne sert d'indice a `refine_offset` que si
+elle concorde. Relances : les 4 episodes seuls ; bornes deja servies
+identiques au ms ; 12 nouvelles lignes servies (Cyberpunk ep1 OP x7, Railgun
+ep16 ED x3, ep6 ED x2). Frieren ep28 : ED1 passe au son mais ED1v3 gagne, rien
+ne change. Railgun ep6 megaplay non refait (API 403), sa case dit encore
+« rejete (image_tete) ». Risque accepte : une chanson de generique jouee EN
+ENTIER, meme mixage, sur une scene d'histoire sera proposee au saut.
+
+**Debut retarde quand l'episode recouvre la chanson, et garde « milieu
+d'episode » (02/10, soir).** Luc, Railgun S ep6 : l'ED est bien trouve mais
+la scene continue par-dessus ; « detecter quand il ne reste plus que le son
+de l'ED ou OP et donner une borne plus tard ; il n'aura pas forcement la meme
+longueur que celui d'AnimeThemes ». Instrument : la courbe de bits de
+l'empreinte (`Occurrence.curve`, lissee), deja en cache, donc hors ligne.
+Chanson seule : 1 a 3 bits ; recouverte : jusqu'a 16. La correlation des
+formes d'onde par fenetres de 0,25 s a ete essayee et ecartee (0,2 a 0,85
+meme chanson seule). Seuil : pire trame du CORPS + 2 bits — un seuil fixe
+(5 bits) deplacait 113 bornes sur 387, le bruit d'encodage variant d'un
+lecteur a l'autre (corps max 2 a 10). Avec le seuil relatif, une seule borne
+bouge sur la page : Railgun ep6 ED, debut 22:00.391 -> 22:10.287 (ansembed),
+22:17.934 -> 22:27.996 (frembed), ED servi de 79,9 s. Precision +/- 0,3 s
+(mediane glissante de 0,6 s). `decide.Candidate.mixed_head`, applique dans
+`run.theme_bounds`, champ `mixed_head`. Pas de regle miroir en queue : elle
+ne trouvait que des fondus de sortie et des fichiers tronques (0,4-1,7 s),
+aucun vrai recouvrement. Limite : Railgun ep16, la scene continue A L'IMAGE
+mais sans autre son que la chanson — le son ne peut pas le voir, la borne
+reste a la premiere note.
+
+Garde `milieu_episode` (crainte de Luc : chanson du generique sur un combat) :
+un theme qui commence apres 8 min ET finit a plus de 5 min de la fin n'est
+servi que si ses images sont celles du generique (>= 80 %). Seul endroit ou
+l'image redecide. Sur la page : 0 borne servie concernee (tout OP commence
+avant 5:47, tout ED finit a moins de 1:32 de la fin) ; 1 candidat au milieu,
+Summer Time Render ep25 ED3 a 11:24, deja rejete au son (couverture 53 %).
+Et le retard de tete ne sert jamais un candidat de plus : il deplace la
+borne d'un generique deja servi, 15 s au plus. megaplay ep6 toujours en 403.
+
+**Fin seule servie (02/10, soir ; Luc : « oui tu sers la fin »).** Railgun S
+ep14 : l'ED2 n'est reconnu qu'a 48 % (dialogue sur ~70 s), donc abstention ;
+mais la chanson est seule sur ses 20 dernieres secondes. Nouveau repli
+`decide._tail_fallback` : la derniere plage propre (<= 6 bits lisses, trous
+<= 1 s combles) doit toucher la fin de la reference et durer >= 15 s ; servi
+seulement si le theme finit dans les 5 dernieres minutes (`fin_seule_hors_
+fin_episode` sinon). `refine_offset` prend ses tranches dans le bout propre.
+Resultat : ep12 ED1 22:51.649 -> 23:30.165 (38,5 s), ep14 ED2 23:09.234 ->
+23:30.463 (21,2 s) ; megaplay ep14 en 403.
+- Le seuil « propre » compte : avec le seuil de concordance ordinaire (10
+  bits), Railgun ep24 (ED3) et Kimetsu ep26 (OP1 sur la scene finale)
+  passaient, a 8-13 bits jusqu'au bout — un son d'episode court SOUS la
+  chanson — et le debut du bout « seul » variait de 10 s d'un lecteur a
+  l'autre. A 6 bits ils restent en abstention.
+- La fin d'une chanson concorde aussi avec un refrain anterieur : alias a
+  19 % sur chaque OP2 de Railgun, et l'ED1v2/ED1v3 de Frieren passe le repli
+  sur chaque ED1. `decide.pick` : un generique reconnu en entier gagne
+  toujours, une fin seule n'entre que si rien n'occupe sa place ni son type.
+- Essai a blanc sur tout le cache (1576 occurrences) : aucune des bornes
+  servies ne change ; nouvelles : Railgun ep12/ep14, et Frieren ep28 VF
+  (ansembed, vidmoly-va : 22:50.7 -> 24:02.5) NON applique, a decider.
+
+**References qui contiennent du dialogue (tranche le 02/10, nuit).** Luc,
+Railgun S ep14 : « trop tard les bornes » (le carton « To Be continued » est
+a 22:51, je servais a 23:09) ; et « fais en sorte pour Frieren de ne pas
+sauter la scene ». Cause : la reference ED2 est l'extrait de l'ep11, voix
+comprises jusqu'a +69 s ; a l'ep14 l'episode se tait a +52 s, mais les
+repliques de l'ep11 brouillent la comparaison jusqu'a +70 s. AnimeThemes le
+dit (`overlap` = Transition / Over sur la video), on le lisait sans s'en
+servir : `Candidate.dirty`.
+- Essaye et ECARTE pour dire de quel cote vient le son en trop : residu des
+  formes d'onde (correlation 0,1-0,4 meme chanson seule : pas coherent a
+  l'echantillon) ; exces d'energie spectrale par cote (separe bien propre /
+  brouille, mais les deux cotes montent ensemble des que la musique est
+  baissee sous une voix). Ne pas y revenir sans idee neuve.
+- Regle : (1) `decide.pick` classe une reference sale en dernier ; la version
+  PROPRE de la meme chanson pose le debut quand elle existe — Frieren ep28 :
+  ED1 contre ED1v3, 7 lignes, debut 22:32 -> 22:50.4 (la scene de 18 s n'est
+  plus sautee). (2) Reference sale, fin seule : debut = PREMIERE plage propre
+  d'au moins 2,5 s (`DIRTY_CLEAN_S`) — Railgun ep14 : 23:09.234 -> 22:51.154
+  (ansembed), pile sur le carton ; fragile (une pause entre deux repliques la
+  tromperait), la case dit « a verifier ». (3) Reference sale reconnue EN
+  ENTIER et sans version propre : abstention, motif `reference_avec_dialogue`
+  (Railgun ep11 ED2, ep23 ED4 : decision par defaut, Luc n'a pas tranche
+  entre abstention et debut declare a la main).
+- La fin seule passe AVANT le repli tete/queue : elle voit au-dela des 15 s
+  de zone (Frieren : 18,2 s). Railgun ep6 passe par elle, meme debut a 0,1 s.
+- megaplay repond de nouveau : ep6/ep14 ED servis, planches megaplay refaites.
+
+**Lot complet relance le 02/10 (apres-midi)** avec la regle de queue : les 8
+autres animes de gt10 + Railgun S (24 ep), lecteurs FR a 3 fils (12 min pour 52
+episodes, cache chaud), megaplay a 1 fil ensuite. 375 bornes (373 avant),
+toutes calees au son, 0 perdue ; 323 vont au bout du theme, 52 restent a la
+derniere note (son juste apres). megaplay Railgun S : encore des 403 — 8
+episodes recalcules, 7 gardent l'ancienne borne (derniere note), 9 toujours
+sans ligne. Planches : 365 sur 375 (les 10 manquantes = ces megaplay Railgun).
+Page version 12.
+
+**Toujours ouvert** : l'horloge du lecteur sur ansembed (mesuree sur l'image,
+pas sur le son) ; megaplay a 15 episodes sur 24 de Railgun S.
+
+## 2026-10-01 — Bornes a l'image pres (Railgun S) : caler sur les coupes de plan, et un decodage qui decalait images et horodatages
+
+Luc : « les timings sont corrects a 0-4 frames pres, on peut les avoir a la
+frame pres ? ». Oui. Le symptome se lisait sans verite humaine : l'OP1 de
+reference fait 2158 images, donc sa duree « images » devrait etre la meme a
+chaque episode d'un lecteur ; elle allait de 89,965 a 90,090 s chez megaplay.
+
+**Quatre causes, par ordre de degat** :
+- **Le decodage doublait des images.** Sortie `rawvideo` sans
+  `-fps_mode passthrough` : a chaque trou d'horodatage du flux (ansembed, ~1
+  par segment de 20 s), ffmpeg double une image en sortie alors que `showinfo`
+  n'en liste qu'une. Images et horodatages glissaient d'un cran par trou : la
+  meme coupe sortait a 135,348 en decodant son segment seul et a 135,515
+  quatre segments plus tot. J'ai d'abord cru a un reencodage qui saute des
+  images, puis a une horloge qui depend du point de depart, et ecrit un
+  contournement (retrouver l'image par son contenu dans un decodage court) —
+  retire. **Ce qui a tranche : `ffprobe` des paquets, segment par segment —
+  PTS continus a 0,0417 pres.** Le flux etait sain, donc c'etait nous.
+- **Un calage par ressemblance moyenne ne tranche pas a une image.** Sur un
+  plan lent, decaler d'une image ne change presque rien au score. Nouveau
+  `match/cuts.py` : on associe les coupes franches de la reference a celles de
+  l'episode ; elles donnent toutes le meme decalage (frembed : 24 sur 24,
+  dispersion 1 ms).
+- **Un seuil de ressemblance a 0,5 laisse passer du hasard au bord.** Ep13,
+  OP : la derniere image de la scene « concordait » a 0,52 avec le ciel de
+  l'OP. Ep17 ansembed, ED3 : deux images du carton suivant comptees dans le
+  generique. Garde : une coupe de l'episode absente de la reference borne le
+  generique ; un carton tenu doit rester LE MEME a l'ecran.
+- **L'arrondi au centieme** : une borne sous l'horodatage de son image fait
+  poser le lien `tf` sur l'image d'avant. Sortie au millieme, posee 4 ms dans
+  son image ; page de releve et `cells_flux` au millieme.
+
+Et deux erreurs qui n'etaient pas « 0-4 images » : le **debut des ED** tombait
+6 a 7 images avant la coupe (ep4 frembed : 1317,139 pour 1317,401, au milieu
+du carton « To Be continued »), et `sound_span` comptait ses fenetres en
+secondes nominales alors qu'elles font un nombre ENTIER d'echantillons (551
+pour 551,25) : 0,04 s de derive en fin de chanson.
+
+**Resultat (24 episodes, 94 cases servies)** : 79 calees par un decalage
+unique, 15 par bord (ansembed surtout : cadence 0,09 % plus lente que la
+reference, donc pas UN decalage). Planches `spike/edge_sheet.py` (3 images
+avant, 3 apres chaque borne) : **les 94 fins tombent sur une coupe franche** ;
+42 debuts aussi ; les 52 autres sont des fondus (OP2) ou des debuts donnes par
+le son. Les ecarts de duree qui restent (0 a +3 images) sont dans le contenu :
+frembed et ansembed, encodages independants, les montrent aux memes episodes.
+
+**Ce qui n'est PAS regle, et qui ressemble a « 0-4 images »** : le debut suit
+la regle du 30/09 (« des que la musique OU les images commencent »). Or
+l'ecart image/son depend du lecteur — frembed : son 1,4 image APRES l'image,
+constant a 0,1 image ; megaplay : son 2,4 images AVANT ; ansembed : 1,7 ou
+4 a 5 images avant selon l'episode. Sur ces deux lecteurs le debut tombe donc
+2 a 5 images avant la premiere image de l'OP. C'est une definition a trancher
+par Luc, pas une imprecision.
+
+**OUVERT — sur ansembed, « Flux » n'est pas l'horloge du fichier.** Mesure
+dans un vrai Chrome (`frame-truth.mjs`, deux visites, ep1) et sur les captures
+de Luc : le premier ciel de l'OP s'affiche a Flux 22:01.31 alors que ffmpeg le
+date a 22:01.367 ; le carton d'apres l'OP a 23:31.31 contre 23:31.390. Ecart
+de 0,059 s puis 0,076 s (1,4 et 1,8 image), le meme dans deux sessions dont
+l'`initPTS` differait (0,10 et 0,30) : ce n'est donc pas le point de reprise.
+Les bornes image d'ansembed tombent ainsi 1 a 2 images TROP TARD dans le
+lecteur. Cause non etablie — a la lecture de hls.js 1.7.3 (`remuxVideo`), un
+fragment charge apres un saut garde ses PTS ; reste l'hypothese d'un
+horodatage des images different entre le demultiplexeur de hls.js et ffmpeg
+sur ce flux. A trancher en faisant tourner le demultiplexeur de hls.js sur
+les segments en cache, pas par des visites. megaplay et frembed n'ont pas ete
+recontroles dans le lecteur ce jour-la. Le SON de l'episode, lui, est mesure :
+muet jusqu'a 22:01.18 chez ansembed (musique a .189), jusqu'a 22:01.459 chez
+megaplay (musique a .469) — la musique precede bien l'image.
+
+**Lot complet de la page de releve (meme jour, soir)** : gt10 hors Railgun
+(60 episodes, 184 lecteurs) refait avec le nouvel algorithme, plus Railgun S.
+Total 84 episodes, 247 lecteurs, 373 bornes servies : 314 par decalage unique,
+59 par bord, **0 repli sur la ressemblance**, 121 abstentions. Quatre defauts
+n'apparaissaient que hors Railgun :
+- megaplay date ses images a la milliseconde (ecarts 0,041 / 0,042) : la
+  mediane des ecarts faisait croire a une autre cadence, tout megaplay etait
+  refuse -> pas MOYEN ;
+- megaplay sert Cyberpunk, Frieren, Izure, Toumei a **25 i/s** pour une
+  reference a 23,976 : plus de rejet, calage par bord ;
+- un ED qui va jusqu'a la derniere image du fichier (SnK, Toumei) etait pris
+  pour un echec (`j >= len(et)`) ;
+- clip de reference rogne en tete (Cyberpunk OP : 1 image ; Summer Time Render
+  OP : 3) : le debut recule jusqu'a la coupe si c'est le meme plan — 63 debuts
+  deplaces de 1 a 5 images, les memes sur tous les lecteurs d'un theme.
+Et une lecon de methode : `edges()` avalait toute exception du calage et
+retombait en silence sur l'ancienne voie ; le motif est maintenant note
+(`edge_note`). La page charge ses cases depuis `cells.js` publie avec elle
+(une republication par lot, au lieu de ~420 ecritures en base) ; la base ne
+garde que les verdicts.
+
+**Couts mesures** (`eval/timing.py`, champ `timing` de chaque lecteur) :
+- a froid, 3 episodes / 9 lecteurs, 1 fil : 653 s, 1,90 Go -> **72 s et
+  211 Mo par lecteur-episode**, ~3,6 min et 0,63 Go par episode (3 lecteurs) ;
+- tout en cache, 60 episodes / 184 lecteurs, 2 fils : 993 s -> **6,5 s par
+  lecteur-episode** de calcul pur. Le reseau fait donc ~90 % du temps ;
+- par lecteur a froid (medianes) : ansembed 90 s / 98 Mo, megaplay 71 s /
+  337 Mo, frembed 61 s / 338 Mo (c'est la FENETRE IMAGE qui pese, son rendu
+  video est a 13 Mb/s), vidmoly-va 45 s / 139 Mo.
+
+**megaplay** : 15 episodes sur 24 de Railgun S ; son API de resolution rend 403
+apres ~3 episodes d'affilee (3 obtenus, puis 9 refus, a la passe du soir).
+Historique du matin : 12 episodes sur 24, l'API de resolution repond 403
+sur les autres (passe a part, lente : 12 x 403). Les cases megaplay ep3 de la
+page datent donc de l'ancienne methode.
+
+**Non mesure** : la finesse du declenchement du saut dans le lecteur
+(`SkipOverlay` suit `currentTime`). Des bornes exactes ne garantissent pas un
+saut exact a l'image.
+
+## 2026-09-29 — Detecteur v2 : reecrit a zero, 322/322 sur les cellules jugees, AniSkip a 44 % de faux
+
+La v1 tournait en rond (replis empiles, jamais mesuree contre une verite).
+Idee de Luc, reprise dans `tools/opening-detector-v2/` (la v1 reste intacte) :
+la reference AnimeThemes (medias seulement, plages d'episodes ignorees),
+une empreinte audio DENSE, et la **continuite** comme preuve — un vrai
+generique repasse la reference en entier, sans trou, a decalage constant ;
+une chanson reprise en musique de scene est trouee par les dialogues.
+L'image confirme (meme temps relatif que la video de reference) : c'est elle
+qui ecarte « meme chanson, autres images » (OP de Cyberpunk ep1 en generique
+de fin sur credits rouges, ED sur l'epilogue).
+
+**Separation mesuree (P1, 17 episodes dont 10 pieges)** : couverture audio
+0,99-1,00 pour les vrais, 0,21-0,72 pour les musiques de scene ; images
+0,98-1,00 contre 0,00-0,23 (meme avec recherche de decalage).
+
+**Lot gt10 (64 episodes, 256 lecteur-episodes, 3e passe)** : 322/322
+cellules jugees justes retrouvees a +/-1,5 s (borne de Wilson 1,2 %),
+18/18 « pas un generique » rejetes, 0 panne de transport, les 5 erreurs
+SERVIES par la v1 (decalages de 7 a 21 s) corrigees. **AniSkip sur les memes
+cellules, lecteur par lecteur : 179/317 justes** (70 % a +/-5 s, 23 % faux de
+plus de 10 s). Ces cellules ne sont PAS une verite humaine (la v1 les avait
+trouvees, Claude les a jugees) : la page « Releve OP/ED v2 »
+(https://claude.ai/artifact/WVk2AsiQcHKa8bkq3WD9Sv, 260 cases dont 74
+abstentions) sert a construire la vraie.
+
+**Pieges trouves en route** :
+- les clips NCBD portent 0 a 4,6 s de silence/noir en queue : fin = derniere
+  image concordante a la cadence native, pas debut + duree du fichier ;
+- la recherche HLS d'ansembed atterrit ~4 s apres le temps demande : fenetre
+  video demandee 12 s plus tot puis filtree par horodatage ;
+- cartons de credits : texte sur fond uni, different a chaque episode -> deux
+  cartons quasi unis de meme luminance concordent ;
+- frembed pose parfois les images 2 s apres la chanson (Railgun ep1) :
+  recherche de decalage +/-3 s, debut cale sur les IMAGES ;
+- « meme fichier » = duree a +/-0,2 s (frembed a +0,99 s est un autre encode) ;
+- megaplay n'est PAS retire du site ; un 429 sur episode complet = attendre.
+
+**Ouvert** : definitions a trancher par Luc (fin de l'ED quand les credits
+depassent la chanson ; plan fixe avant la musique, Railgun ep2 ; ED special
+v3 de Frieren ep28 qui commence sur la derniere scene). Lenteur : ~1,5 min
+par episode (episodes complets sur 5 lecteurs) — a optimiser avant tout
+backfill. Rien n'est importe en base.
+
 ## 2026-08-26 — Le chiffre qu'on regardait ne gouvernait rien, et 46 % du parc etait injugeable
 
 Objectif pose par Luc : « des pourcentages eleves et aucune erreur — ne pas avoir

@@ -43,7 +43,11 @@ const FullscreenChat = dynamic(
   { ssr: false },
 );
 // @ts-ignore — context module is plain JS, no types
-import { useWatchProvider } from "@/lib/context/watchPageProvider";
+import {
+  AMBIENT_BLUR_DEFAULT,
+  AMBIENT_BLUR_MIN,
+  useWatchProvider,
+} from "@/lib/context/watchPageProvider";
 import { getServer } from "@/lib/servers";
 import {
   beginSession,
@@ -63,12 +67,13 @@ import { VIDSTACK_FR } from "@/lib/i18n/vidstackFr";
 import {
   getResumeTime,
   saveProgress,
+  hasWatchedMinute,
   markComplete,
   publishDuration,
 } from "@/lib/watch/progress";
 import { avecReprise, estMegaplay, ouvrePont } from "@/lib/watch/megaplayBridge";
 import { recordWatchToday } from "@/lib/stats/streak";
-import { bandwidthKey, saveBandwidth, startEstimate } from "@/lib/watch/hlsBandwidth";
+import { bandwidthKey, FREMBED_BW_KEY, plancherQualite, saveBandwidth, startEstimate } from "@/lib/watch/hlsBandwidth";
 import { rememberAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { VIDMOLY_HOST_RE } from "@/lib/players/vidmolyDomains";
 import { getLoaderMemoire, loadHlsLibrary } from "@/lib/watch/playerCode";
@@ -90,6 +95,17 @@ import {
 // Worker (unmetered + edge cache): an empty NEXT_PUBLIC_PROXY_BASE once fell
 // back to /api/v2/proxy/m3u8 and took every proxy-routed server down in prod.
 import { PROXY_BASE, proxied } from "@/lib/watch/streamUrl";
+import {
+  audioDeDepart,
+  activePiste,
+  blobMaster,
+  peutLireHlsNatif,
+  pistesNatives,
+  type NativeMaster,
+} from "@/lib/watch/nativeHls";
+import { diag, diagSession } from "@/lib/diag";
+import { AmbilightEngine } from "./ambilightEngine";
+import * as clientVidmoly from "@/lib/clientVidmoly";
 
 // Trace logger — off by default. Set NEXT_PUBLIC_DEBUG_SOURCE=1 to surface the
 // vidmoly-fallback diagnostics. These are EXPECTED control-flow branches
@@ -113,11 +129,6 @@ type Stream = {
    *  read pixel data for this source (tainted canvas), so it falls back
    *  to StaticGlow — small UX cost for actually playing the video. */
   noCors?: boolean;
-  /** Set by the VOE extractor: DDoS-Guard cookie captured at extraction time.
-   *  Forwarded to the proxy as `vcookie=` so the Cloudflare Worker (which has
-   *  no shared in-memory state with the extractor) can authenticate against
-   *  cloudwindow-route. */
-  voeCookie?: string | null;
   /** The URL is a blob: we built in this document (the merged playlist of a
    *  split episode). It must never be handed to the proxy or the download
    *  Worker — they can't resolve a blob from another origin's memory. */
@@ -135,6 +146,10 @@ type Stream = {
    *  the historical behaviour, which is the safe default for a track list we
    *  know nothing about. */
   subtitlePref?: "forced" | "full" | "none";
+  /** Lecture HLS NATIVE (anizone) : le master demonte, que le navigateur
+   *  remonte avec UNE piste son (cf. lib/watch/nativeHls). Present = hls.js
+   *  n'est pas utilise, le CDN refusant tout XHR venu d'ailleurs. */
+  native?: NativeMaster;
 };
 
 type Subtitle = {
@@ -144,6 +159,9 @@ type Subtitle = {
   kind?: string;
   language?: string;
   default?: boolean;
+  /** Format du fichier quand ce n'est pas du WebVTT (anizone : "ass"). Vidstack
+   *  lit tout en VTT sans lui, et une piste .ass arrive alors vide. */
+  type?: "vtt" | "srt" | "ass" | "ssa";
 };
 
 export type UniversalStreamData = {
@@ -246,6 +264,50 @@ type Props = {
 // the chapters-VTT blob being rebuilt on a sub-second durationchange, since
 // fixed by quantizing the duration — so the buffer cuts were unnecessary and
 // just made seeking slow. Restored here.)
+/* LECTURE PROGRESSIVE (30/10/2026). Sans elle, hls.js attend qu'un segment soit
+   ARRIVE EN ENTIER avant d'en donner le moindre octet au decodeur : 5 a 10 Mo en
+   1080p chez frembed, soit 1 s sur fibre et plusieurs en 4G avant la premiere
+   image, et autant apres chaque saut (mesure : +5 min = 2,5 s). Avec elle, le
+   segment est decode AU FIL de son telechargement (FetchLoader en flux) : la
+   lecture repart des que le debut est la, dans la meme qualite, et la suite
+   arrive pendant qu'on regarde.
+   Condition de hls.js : le chargeur des SEGMENTS doit etre le sien. Le chargeur
+   a memoire (lib/watch/hlsPreload) ne sert que des manifestes, il est donc pose
+   en `pLoader` (playlists) et non plus en `loader`.
+   Gain reel seulement sur les segments MPEG-TS (megaplay, vidmoly) : frembed
+   livre un seul bloc fMP4 de 5 Mo par segment (verifie le 30/10), qu'aucun
+   navigateur ne decode avant la fin.
+   ETEINT PAR DEFAUT apres mesure (30/10, megaplay, 3 paires au banc
+   player-timeline, segments deja en cache du Worker) : aucun gain lisible — un
+   segment de 0,8 Mo servi a 6 Mo/s arrive en 0,15 s, il n'y a rien a gagner a
+   le decoder plus tot — et un saut a 10,6 s observe une fois avec, jamais
+   sans. Reste a juger sur vidmoly (segments TS de 20 s, ~9 Mo) et sur un
+   megaplay froid, la ou le segment met des secondes a arriver.
+   Interrupteur : localStorage `aniscroll:hlsProgressive` = "1" l'allume sur un
+   navigateur, "0" l'eteint (banc : SEED_LS). */
+const HLS_PROGRESSIVE = false;
+/* ALLUME pour megaplay et vidmoly (decision de Luc, 30/10) : segments MPEG-TS,
+   les seuls que le mode progressif decode avant la fin. Gain mesure sur un
+   megaplay au CDN lent (276 Ko/s) : premiere image a 4,2 s au lieu de 15,4 s.
+   frembed (un seul bloc fMP4 par segment) n'y gagnerait rien : reste eteint.
+   ET ansembed depuis le 27/11/2026 (le serveur par DEFAUT, memes segments TS
+   de ~10 Mo en 1080p sur le reseau vmpx) : premiere image a 1,63 s contre
+   3,90 s (medianes de 3 passages, player-timeline, Frieren ep1 sur dev), et
+   bien plus reguliere (1,57-1,68 s contre 3,3-8,2 s). Le segment n'a plus a
+   etre entier pour etre decode. */
+const PROGRESSIF_HOTES = (serverId?: string | null) =>
+  serverId === "megaplay" || /^(voiranime-vidmoly|animesama-ansembed)/.test(serverId || "");
+function progressifActif(serverId?: string | null): boolean {
+  try {
+    const v = localStorage.getItem("aniscroll:hlsProgressive");
+    if (v === "1") return true;
+    if (v === "0") return false;
+  } catch {
+    /* stockage indisponible : le defaut */
+  }
+  return HLS_PROGRESSIVE || PROGRESSIF_HOTES(serverId);
+}
+
 // Default HLS tuning — optimised for PROXIED, edge-cached sources (megaplay).
 // The Worker cache absorbs repeated segment fetches, so we can buffer deep and
 // aggressively: forward seeks land in already-fetched data, and re-fetches on a
@@ -282,9 +344,7 @@ const HLS_CONFIG = {
   fragLoadingMaxRetry: 4,
   fragLoadingRetryDelay: 1000,
   fragLoadingMaxRetryTimeout: 60000,
-  // Fetch the next fragment while the current one is still being appended —
-  // keeps the buffer ahead of the playhead on a fast (cached) source.
-  progressive: false,
+  progressive: HLS_PROGRESSIVE,
   // Don't stall on tiny gaps between segments (some megaplay encodes have a few
   // ms of PTS drift at boundaries); jump them instead of buffering forever.
   maxBufferHole: 0.5,
@@ -323,6 +383,7 @@ const HLS_CONFIG_DIRECT = {
   // segment); combined with the error-recovery handler this avoids freezes.
   maxBufferHole: 1,
   nudgeMaxRetry: 10,
+  progressive: HLS_PROGRESSIVE,
 };
 
 /* Debit memorise et depart du lecteur : cf. lib/watch/hlsBandwidth.ts. */
@@ -331,6 +392,106 @@ const HLS_CONFIG_DIRECT = {
 // the episode is effectively done, so we'd rather start it (or the next one)
 // clean than drop the user onto the end card.
 const END_GUARD = 15;
+
+/**
+ * Ou la lecture doit commencer : le `?t=` d'un lien (s'il vise CE lecteur), ou
+ * le point de reprise sauvegarde. UN seul calcul, lu par la reprise (qui pose
+ * `currentTime`) ET par hls.js (`startPosition`) — sans ce dernier, hls.js
+ * telechargeait d'abord le debut de l'episode, puis sautait. Sur megaplay, dont
+ * le CDN livre ~100 Ko/s, ce segment inutile coutait 5 a 15 s et le lecteur
+ * abandonnait (journal diag du 29/09/2026 : 4 s en tampon a 0:00, saut a 146,
+ * « No first frame » a 12 s).
+ */
+/** `?tf=<secondes>` : instant dans l'horloge du fichier (cf. cibleDepart). */
+function lireTf(): number | null {
+  try {
+    const v = parseFloat(new URLSearchParams(window.location.search).get("tf") || "");
+    return Number.isFinite(v) && v >= 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Cible d'un lien (`?t=` / `?tf=`), retenue des qu'elle est LUE et jusqu'a ce
+   qu'elle soit ATTEINTE — plus « consommee une fois, oubliee au bout de 30 s ».
+   Le lecteur peut naitre tard (vidmoly : extraction dans le navigateur), etre
+   remonte (changement de qualite, recuperation d'erreur hls.js) ou ne pas
+   connaitre sa duree au premier evenement : chacun de ces cas relit la cible,
+   `tf` compris. Avant, l'URL etait nettoyee au premier passage et le souvenir
+   ne gardait que la position grossiere (megaplay, Luc, 01/10/2026 : le lien se
+   posait sur l'image puis la lecture revenait au minutage sauvegarde). Le
+   delai n'est plus qu'un garde-fou contre une cible qui trainerait. */
+let cibleLien: { cle: string; at: number; tf: number | null; quand: number; atteinte: boolean } | null = null;
+const CIBLE_LIEN_MS = 10 * 60_000;
+/* Lecteurs pour lesquels on a deja dit que le minutage du lien ne s'applique
+   pas : une fois par (episode, lecteur), pas a chaque remontage. */
+const lienSignale = new Set<string>();
+
+/* Reperes `?marks=` du releve OP/ED, gardes pour l'onglet : l'URL est reecrite
+   au fil de la lecture (cf. l'effet « Reperes du releve »). */
+let reperesLien: { cle: string; marks: number[] } | null = null;
+
+/** Le lien vise un AUTRE lecteur que celui qui joue : son id, sinon null. Un
+ *  minutage vaut pour un fichier (frembed ouvre Railgun S avec 16 s de plus
+ *  que megaplay) ; quand la page a du basculer, on ne l'applique pas — mais on
+ *  le dit, au lieu de demarrer a 0:00 sans un mot (SnK sur voir-anime, que la
+ *  table player_map donnait absent : Luc, 02/10/2026). */
+function lienPourAutreLecteur(serverId: string | undefined): string | null {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("t") == null && q.get("tf") == null) return null;
+    const pour = q.get("server");
+    return pour && serverId && pour !== serverId ? pour : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Le `tf` de la cible en cours pour cet episode (cf. cibleLien). */
+function tfDuLien(
+  aniListId: number | string | null | undefined,
+  episodeNumber: number | string | null | undefined,
+): number | null {
+  const c = cibleLien;
+  return c && !c.atteinte && c.cle === `${aniListId}:${episodeNumber}` ? c.tf : null;
+}
+
+function cibleDepart(
+  serverId: string | undefined,
+  aniListId: number | string | null | undefined,
+  episodeNumber: number | string | null | undefined,
+): { at: number; depuisUrl: boolean } {
+  let urlAt = 0;
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const p = q.get("t");
+    /* Un `t` vaut pour UN fichier. Quand le lien nomme son lecteur (`server=`)
+       et que la page a du basculer sur un autre, la meme seconde tombe
+       ailleurs : frembed ouvre Railgun S avec 16 s de plus que megaplay
+       (28/09/2026). On ne l'applique alors pas. */
+    const pourServeur = q.get("server");
+    const autreFichier = !!pourServeur && !!serverId && pourServeur !== serverId;
+    if (p != null && !autreFichier) urlAt = Math.max(0, parseInt(p, 10) || 0);
+    /* `tf` : un instant dans l'horloge du FICHIER (page de releve OP/ED, ligne
+       « Flux » des stats), au centieme. On charge 3 s avant ; `resume` se cale
+       ensuite a l'image pres une fois le recalage hls.js connu. */
+    const f = lireTf();
+    if (f != null && !autreFichier) urlAt = Math.max(0, Math.floor(f - 3));
+  } catch {}
+  const cle = `${aniListId}:${episodeNumber}`;
+  if (urlAt > 0) {
+    const tf = lireTf();
+    if (!cibleLien || cibleLien.cle !== cle || cibleLien.atteinte || cibleLien.at !== urlAt) {
+      cibleLien = { cle, at: urlAt, tf, quand: Date.now(), atteinte: false };
+    }
+    return { at: urlAt, depuisUrl: true };
+  }
+  if (cibleLien && cibleLien.cle === cle && !cibleLien.atteinte && Date.now() - cibleLien.quand < CIBLE_LIEN_MS) {
+    return { at: cibleLien.at, depuisUrl: true };
+  }
+  if (aniListId == null || episodeNumber == null) return { at: 0, depuisUrl: false };
+  return { at: getResumeTime(aniListId, episodeNumber), depuisUrl: false };
+}
 
 // An "ed" segment sitting in the first half of an episode is a mis-tagged
 // marker (recap, swapped op/ed), not the real ending — trusting it would
@@ -359,13 +520,19 @@ function getOutroStart(
 /**
  * LiveAmbient — la lumiere d'ambiance derriere le lecteur.
  *
- * UNE copie de l'image, agrandie au-dela du lecteur, floutee, sur-saturee.
- * C'est exactement la structure de la lumiere du survol de carte (voir
- * TrailerStage, dont le halo est un second exemplaire de la video floute) — et
- * ce n'en etait pas une avant : cinq copies concentriques, chacune un peu plus
- * grande et beaucoup plus pale, se composaient a la place.
+ * DEPUIS LE 03/10/2026 : LEUR code. Le moteur de rendu de l'extension
+ * « Ambient light for YouTube » (WesselKroos/youtube-ambilight, MIT) est copie
+ * sans modification dans lib/vendor/youtube-ambilight ; ambilightEngine.ts
+ * l'alimente comme leur orchestrateur. WebGL, et leur projecteur 2D en repli
+ * (flux cross-origin sans CORS, refuse par texImage2D). Leurs reglages par
+ * defaut, sauf le flou : 5 par defaut et minimum (choix de Luc).
+ * Le meme jour l'ont precede des reecritures maison (anneaux fins, puis une
+ * reecriture en Canvas 2D de leurs formules) : jamais tout a fait leur rendu.
  *
- * POURQUOI LA PILE EST PARTIE, mesure a l'appui (meme instrument sur les deux,
+ * Avant : UNE copie de l'image, agrandie au-dela du lecteur, floutee de 72 px,
+ * sur-saturee — la structure de la lumiere du survol de carte (TrailerStage).
+ *
+ * POURQUOI LA PILE EST PARTIE (a l'epoque), mesure a l'appui (meme instrument sur les deux,
  * bande de 30 px juste a l'exterieur, sur une scene orange saturee) :
  *
  *     lecteur, ancienne pile   image s42 l50   ->   halo s82 l39
@@ -531,53 +698,51 @@ const memoWrite = (path: string, lit: boolean) => {
 function LiveAmbient({
   playerRef,
   lit,
+  blur,
 }: {
   playerRef: React.RefObject<MediaPlayerInstance>;
+  /** Flou, sur l'echelle de l'extension (leur `blur2`, 5-100). */
+  blur: number;
   /** La premiere image du fichier est-elle une vraie image ?
    *  `false` (noir mesure) est le seul cas ou l'ambient prend la vignette pour
    *  source avant le premier play : c'est le seul ou elle est a l'ecran.
    *  `true` comme `null` laissent la video, qui montre alors quelque chose. */
   lit: boolean | null;
 }) {
-  const glowRef = useRef<HTMLCanvasElement | null>(null);
-  const sourceRef = useRef<HTMLCanvasElement | null>(null);
-  const prevRef = useRef<HTMLCanvasElement | null>(null);
-
-  /* De combien la copie deborde le lecteur. C'est elle qui fait le halo : la
-     bande ou la lumiere se voit doit tomber DANS une copie opaque, pas dans sa
-     retombee. Meme valeur que le survol de carte (GLOW_SPREAD). */
-  const SPREAD = 1.3;
-  /* Rayon du flou, avant le `scale` — les deux sont sur le meme element, donc
-     l'ecran en voit 72 x 1,3 ≈ 94 px, soit 7,4 % de la largeur du lecteur. Le
-     survol de carte floute 34 px sur une boite de 473 px : 7,2 %. La meme
-     lumiere, a l'echelle pres. */
-  const BLUR_PX = 72;
-  // Canvas pixel size. Stays small because CSS transform handles the visible
-  // scaling with GPU bilinear filtering. Higher would just waste pixels.
-  const SRC_W = 320;
-  const SRC_H = 180;
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const blurRef = useRef(blur);
+  blurRef.current = blur;
 
   useEffect(() => {
-    if (!sourceRef.current) {
-      const c = document.createElement("canvas");
-      c.width = SRC_W; c.height = SRC_H;
-      sourceRef.current = c;
-    }
-    if (!prevRef.current) {
-      const c = document.createElement("canvas");
-      c.width = SRC_W; c.height = SRC_H;
-      prevRef.current = c;
-    }
+    const root = rootRef.current;
+    if (!root) return;
+
+    let disposed = false;
+    let engine: AmbilightEngine | null = null;
+    /* WebGL d'abord ; leur projecteur 2D si WebGL manque, ou des que le flux
+       s'avere cross-origin sans CORS (refuse par texImage2D, pas par le 2D). */
+    const build = async (webGL: boolean) => {
+      engine?.destroy();
+      engine = null;
+      let next = new AmbilightEngine(root, blurRef.current, webGL);
+      if (!(await next.init()) && webGL) {
+        next.destroy();
+        next = new AmbilightEngine(root, blurRef.current, false);
+        await next.init();
+      }
+      if (disposed) next.destroy();
+      else engine = next;
+    };
+    void build(true);
 
     let raf = 0;
     let lastFrameTime = -1;
     let lastSampleAt = 0;
     let lastPoster = "";
 
-    // GPU budget: the ambient glow is a soft, heavily-blurred backdrop — it
-    // does not need 60 fps. Sampling at ~30 fps halves the per-frame canvas
-    // work (8+ drawImage calls across 5 layers) with no perceptible change.
-    const SAMPLE_INTERVAL_MS = 1000 / 30;
+    // 60 fps : la limite reglee dans l'extension de reference (03/10). A 30,
+    // le halo retardait d'une image sur la video aux coupes de plan.
+    const SAMPLE_INTERVAL_MS = 1000 / 60;
 
     // Pause sampling entirely when the tab is hidden OR the player is scrolled
     // out of view. Browsers already throttle rAF in background tabs, but the
@@ -597,51 +762,53 @@ function LiveAmbient({
       io.observe(playerEl0);
     }
 
+    /* WebGL accepte-t-il cette source ? Une reponse PAR source : la vignette
+       vient de CDN sans CORS et se charge sans `crossorigin` — WebGL la refuse
+       toujours — alors que la video, servie avec CORS, passe. Un seul verdict
+       pour les deux faisait dessiner TOUTE la lecture par leur projecteur 2D
+       des que la vignette avait ete refusee (03/10). */
+    const webGLFor = { video: true, poster: true };
+    let building = false;
+    const rebuild = (webGL: boolean) => {
+      engine?.destroy();
+      engine = null;
+      lastFrameTime = -1;
+      lastPoster = "";
+      building = true;
+      void build(webGL).finally(() => {
+        building = false;
+      });
+    };
+
+    const paint = (
+      src: CanvasImageSource,
+      w: number,
+      h: number,
+      kind: "video" | "poster",
+    ) => {
+      const e = engine;
+      if (!e) return;
+      // Le moteur courant n'est pas celui que cette source demande : on le
+      // remplace, la source sera dessinee au tour suivant.
+      if (e.webGL !== webGLFor[kind]) return rebuild(webGLFor[kind]);
+      e.setBlur(blurRef.current);
+      if (!e.draw(src, w, h) && e.webGL) {
+        webGLFor[kind] = false;
+        rebuild(false);
+      }
+    };
+
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
 
       // Skip all work while hidden / off-screen — cheapest possible early-out.
-      if (document.hidden || !onScreen) return;
+      if (document.hidden || !onScreen || !engine || building) return;
       // Throttle to the ambient sample rate.
       if (now - lastSampleAt < SAMPLE_INTERVAL_MS) return;
       lastSampleAt = now;
 
       const playerEl = playerRef.current?.el as HTMLElement | undefined;
       const video = playerEl?.querySelector("video") as HTMLVideoElement | null;
-
-      const source = sourceRef.current!;
-      const prev   = prevRef.current!;
-      const sctx   = source.getContext("2d");
-      const pctx   = prev.getContext("2d");
-      if (!sctx || !pctx) return;
-
-      sctx.imageSmoothingEnabled = true;
-      sctx.imageSmoothingQuality = "high";
-
-      /* Une source, la meme peinture. `blend` melange a la frame precedente
-         pour adoucir les coupes de plan : la vignette, elle, arrive seule et n'a
-         rien a adoucir — elle remplit au contraire le tampon, pour que la
-         premiere image de la video s'y fonde au lieu de surgir. */
-      const paint = (src: CanvasImageSource, blend: boolean) => {
-        try {
-          sctx.drawImage(src, 0, 0, SRC_W, SRC_H);
-          if (blend) {
-            sctx.globalAlpha = 0.5;
-            sctx.drawImage(prev, 0, 0);
-            sctx.globalAlpha = 1.0;
-          }
-          pctx.clearRect(0, 0, SRC_W, SRC_H);
-          pctx.drawImage(source, 0, 0);
-          const glow = glowRef.current;
-          const gctx = glow?.getContext("2d");
-          if (!gctx) return;
-          gctx.clearRect(0, 0, SRC_W, SRC_H);
-          gctx.drawImage(source, 0, 0);
-        } catch {
-          // Cross-origin taint — silently skip. (Le dessin, lui, ne teinte que
-          // la lecture des pixels, qu'on ne fait jamais ici.)
-        }
-      };
 
       /* Tant que la lecture n'a pas commence, la source est la VIGNETTE de
          l'episode et non la video : la premiere frame de la plupart des
@@ -670,70 +837,44 @@ function LiveAmbient({
           "img.as-poster",
         ) as HTMLImageElement | null;
         if (!img?.complete || !img.naturalWidth) return;
-        // Repeinte seulement quand la vignette change — a l'ouverture, et a
-        // chaque episode.
-        if (img.currentSrc === lastPoster) return;
-        lastPoster = img.currentSrc;
+        // Repeinte quand la vignette change (ouverture, episode) ou le flou.
+        const posterKey = `${img.currentSrc}|${blurRef.current}`;
+        if (posterKey === lastPoster) return;
+        lastPoster = posterKey;
         lastFrameTime = -1;
-        paint(img, false);
+        paint(img, img.naturalWidth, img.naturalHeight, "poster");
         return;
       }
 
-      if (video!.currentTime === lastFrameTime) return;
+      // Frame inchangee et meme flou : rien a refaire.
+      if (
+        video!.currentTime === lastFrameTime &&
+        engine.settings.blur2 === blurRef.current
+      )
+        return;
       lastFrameTime = video!.currentTime;
-      paint(video!, true);
+      paint(video!, video!.videoWidth, video!.videoHeight, "video");
     };
 
     raf = requestAnimationFrame(tick);
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       io?.disconnect();
+      engine?.destroy();
     };
   }, [playerRef, lit]);
 
-  /* Le calque est derriere le lecteur (z:-1) et ne recoit aucun clic. La copie
-     y est agrandie de SPREAD puis floutee : le lecteur en cache le centre, et
-     ce qui deborde EST la lumiere. Le flou et le `scale` sont sur le meme
-     element — l'ecran voit donc un flou de BLUR_PX x SPREAD, ce dont la
-     constante tient compte. */
+  /* Le calque est derriere le lecteur (z:-1) et ne recoit aucun clic : le
+     lecteur cache le centre, ce qui deborde EST la lumiere. Leur moteur y
+     installe ses canvas (classes `ambientlight__*`, styles dans globals.css). */
   return (
     <div
+      ref={rootRef}
       aria-hidden
       className="pointer-events-none absolute inset-0"
       style={{ zIndex: -1 }}
-    >
-      <div
-        className="absolute inset-0 overflow-visible"
-        style={{
-          transform: `scale(${SPREAD})`,
-          transformOrigin: "center",
-          // Le flou lisse le degrade et efface au passage ce qui resterait de
-          // la grille de pixels du canvas agrandi. `saturate` est la meme
-          // valeur que le survol de carte : une matrice lineaire, qui densifie
-          // sans pouvoir deplacer une teinte (a la difference d'un
-          // `brightness`, qui ecrete — l'orange y devient jaune).
-          filter: `blur(${BLUR_PX}px) saturate(1.8)`,
-          willChange: "transform",
-        }}
-      >
-        <canvas
-          ref={glowRef}
-          width={SRC_W}
-          height={SRC_H}
-          // width/height: 100% stretches the canvas to fill the wrapper
-          // via CSS — this is the only path where browsers DO interpolate
-          // (the canvas is treated as a replaced element). object-fit
-          // ensures it covers fully.
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "block",
-            objectFit: "cover",
-            imageRendering: "auto",
-          }}
-        />
-      </div>
-    </div>
+    />
   );
 }
 
@@ -1000,6 +1141,9 @@ function SubtitleMenu({
     <div
       ref={ref}
       role="menu"
+      /* Ouvert tant qu'il est monté : la découpe du lecteur se lève
+         (globals.css, `.vds-player:not(:has(.vds-menu-items[data-open]))`). */
+      data-open=""
       aria-label={t("player.subtitleTrackSelection")}
       // Tag with Vidstack's menu class + aria-hidden="false" so the
       // rest of the layer (notably SkipOverlay's auto-hide observer)
@@ -1398,33 +1542,39 @@ function SettingsToggleRow({
         {iconNode ?? <path d={iconPath} />}
       </svg>
       <span style={{ flex: 1 }}>{label}</span>
-      {/* Pill-style toggle */}
-      <span
-        aria-hidden
-        style={{
-          width: 28,
-          height: 16,
-          borderRadius: 999,
-          backgroundColor: enabled ? "#E94560" : "rgba(255,255,255,0.18)",
-          position: "relative",
-          flexShrink: 0,
-          transition: "background-color 120ms ease",
-        }}
-      >
-        <span
-          style={{
-            position: "absolute",
-            top: 2,
-            left: enabled ? 14 : 2,
-            width: 12,
-            height: 12,
-            borderRadius: "50%",
-            backgroundColor: "#fff",
-            transition: "left 120ms ease",
-          }}
-        />
-      </span>
+      <TogglePill enabled={enabled} />
     </div>
+  );
+}
+
+// Pill-style switch drawn by the toggle rows (and the submenu row's shortcut).
+function TogglePill({ enabled }: { enabled: boolean }) {
+  return (
+    <span
+      aria-hidden
+      style={{
+        width: 28,
+        height: 16,
+        borderRadius: 999,
+        backgroundColor: enabled ? "#E94560" : "rgba(255,255,255,0.18)",
+        position: "relative",
+        flexShrink: 0,
+        transition: "background-color 120ms ease",
+      }}
+    >
+      <span
+        style={{
+          position: "absolute",
+          top: 2,
+          left: enabled ? 14 : 2,
+          width: 12,
+          height: 12,
+          borderRadius: "50%",
+          backgroundColor: "#fff",
+          transition: "left 120ms ease",
+        }}
+      />
+    </span>
   );
 }
 
@@ -1434,11 +1584,15 @@ function SettingsToggleRow({
 function SettingsSubmenuRow({
   label,
   hint,
+  toggle,
   onOpen,
   iconPath,
 }: {
   label: string;
   hint?: string;
+  /** Shortcut switch before the chevron: the pill toggles, the rest of the
+   *  row still opens the sub-panel. */
+  toggle?: { enabled: boolean; onToggle: (next: boolean) => void; label: string };
   onOpen: () => void;
   iconPath: string;
 }) {
@@ -1469,6 +1623,30 @@ function SettingsSubmenuRow({
       <span style={{ flex: 1 }}>{label}</span>
       {hint && (
         <span style={{ opacity: 0.6, marginRight: 4, fontSize: "0.92em" }}>{hint}</span>
+      )}
+      {toggle && (
+        <span
+          role="switch"
+          aria-checked={toggle.enabled}
+          aria-label={toggle.label}
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggle.onToggle(!toggle.enabled);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              toggle.onToggle(!toggle.enabled);
+            }
+          }}
+          // Wider hit area than the 28 px pill, so a near miss doesn't open
+          // the sub-panel instead.
+          style={{ display: "flex", padding: "6px 4px", margin: "-6px 2px -6px 0" }}
+        >
+          <TogglePill enabled={toggle.enabled} />
+        </span>
       )}
       {/* chevron-right */}
       <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 18, height: 18, flexShrink: 0 }}>
@@ -1509,6 +1687,86 @@ function SettingsSubmenuHeader({ label, onBack }: { label: string; onBack: () =>
         <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
       </svg>
       <span style={{ flex: 1 }}>{label}</span>
+    </div>
+  );
+}
+
+// Slider row of a sub-panel (ambient blur): icon, label, range and value on
+// ONE line, at the height of every other row — a second line made the row
+// taller than the box Vidstack sizes the menu for, and it ran into the next
+// item. Pointer and key events stop here: Vidstack's menu reads arrow keys for
+// its own focus navigation and would steal the slider's.
+function SettingsSliderRow({
+  label,
+  value,
+  min,
+  max,
+  unit = "",
+  disabled = false,
+  onChange,
+  iconPath,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit?: string;
+  disabled?: boolean;
+  onChange: (next: number) => void;
+  iconPath: string;
+}) {
+  return (
+    <div
+      className="vds-menu-button as-menu-row"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        cursor: "default",
+        userSelect: "none",
+        opacity: disabled ? 0.45 : 1,
+      }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        style={{ width: 22, height: 22, marginRight: 6, flexShrink: 0 }}
+      >
+        <path d={iconPath} />
+      </svg>
+      <span style={{ flexShrink: 0 }}>{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          margin: "0 10px",
+          accentColor: "#E94560",
+          cursor: disabled ? "default" : "pointer",
+        }}
+      />
+      <span
+        style={{
+          opacity: 0.6,
+          fontSize: "0.92em",
+          fontVariantNumeric: "tabular-nums",
+          minWidth: "3.2em",
+          textAlign: "right",
+          flexShrink: 0,
+        }}
+      >
+        {value}
+        {unit}
+      </span>
     </div>
   );
 }
@@ -1772,6 +2030,10 @@ export default function UniversalPlayer({
   // reel pour un flux direct, le Worker sinon). Meme passage de main par ref :
   // onProviderChange ne voit pas `bestStream`.
   const bwKeyRef = useRef<string>("proxied");
+  /* La position donnee a hls.js comme `startPosition` (0 = aucune, ou moteur
+     autre qu'hls.js). Quand elle vaut la cible, c'est hls.js qui place la tete
+     de lecture et `resume` ne doit PAS sauter a son tour — cf. `resume`. */
+  const departHlsRef = useRef(0);
   // La source courante est-elle un HLS ? Lu par le chien de garde de la
   // premiere image, qui laisse plus de temps a un MP4 progressif.
   const m3u8Ref = useRef<boolean>(true);
@@ -1821,6 +2083,13 @@ export default function UniversalPlayer({
     provider: any,
     _event: MediaProviderChangeEvent,
   ) => {
+    diag("moteur", {
+      hlsjs: isHLSProvider(provider),
+      type: provider?.type ?? null,
+      mse: typeof window !== "undefined" && "MediaSource" in window,
+      mms: typeof window !== "undefined" && "ManagedMediaSource" in window,
+    });
+    departHlsRef.current = 0;
     if (isHLSProvider(provider)) {
       // Direct/fragile CDNs (vidmoly) get the gentler, resilience-tuned config;
       // proxied edge-cached sources (megaplay) get the aggressive one. The ref
@@ -1854,14 +2123,27 @@ export default function UniversalPlayer({
       const loaderMemoire = getLoaderMemoire();
       // Partir bas, monter tout de suite — cf. lib/watch/hlsBandwidth.ts.
       const depart = startEstimate(bwKeyRef.current);
+      /* Charger LA OU l'on va lire, pas depuis 0:00 (cf. `cibleDepart`). */
+      const position = cibleDepart(serverId, aniListId, episodeNumber).at;
+      departHlsRef.current = position;
       provider.config = {
         ...provider.config,
         ...cfg,
         renderTextTracksNatively: false,
         testBandwidth: false,
+        progressive: progressifActif(serverId),
         ...(depart ? { abrEwmaDefaultEstimate: depart } : null),
-        ...(loaderMemoire ? { loader: loaderMemoire } : null),
+        /* `pLoader` et non `loader` : il ne sert que des playlists, et un
+           `loader` maison interdit la lecture progressive (cf. HLS_PROGRESSIVE). */
+        ...(loaderMemoire ? { pLoader: loaderMemoire } : null),
+        ...(position > 0 ? { startPosition: position } : null),
+        /* Plus de depart en 480p, meme sur Megaplay (~1 Mb/s par connexion) ou
+           Vidmoly de voir-anime (segments de 20 s, ~9 Mo en 1080p) : Luc a
+           tranche le 01/11/2026 pour la qualite, quitte a attendre la premiere
+           image. Depart au niveau max (cf. `startEstimate`), plancher 720p
+           pose au manifeste (cf. `plancherQualite`). */
       };
+      diag("hls-config", { startPosition: position, startLevel: -1 });
     }
   };
 
@@ -1953,12 +2235,69 @@ export default function UniversalPlayer({
             if (now - bwSavedAt > 30_000) {
               bwSavedAt = now;
               saveBandwidth(bwProfile, (hls as any).bandwidthEstimate);
+              // Sous une cle STABLE aussi : le domaine du CDN de frembed tourne,
+              // et son classement se lit sur SA mesure (cf. `reculFrembed`).
+              if (serverId?.startsWith("frembed"))
+                saveBandwidth(FREMBED_BW_KEY, (hls as any).bandwidthEstimate);
             }
           });
           (hls as any).on("hlsFragLoaded", () => {
             if (frag1AtRef.current || !manifestAtRef.current) return;
             frag1AtRef.current = performance.now();
             frag1MsRef.current = frag1AtRef.current - manifestAtRef.current;
+          });
+          /* Le point de depart (`startPosition`, cf. `cibleDepart`) ne vaut que
+             pour le PREMIER depart. hls.js le relit a chaque rattachement du
+             media quand le chargement est arrete (`onMediaAttached` ->
+             `startLoad(config.startPosition)`) — une rafale d'avances fait
+             `stopLoad()`, puis une erreur media fait `recoverMediaError()` — et
+             `seekToStartPos` ramenait alors la lecture au point sauvegarde, a
+             chaque recuperation : sur megaplay, « quand j'avance, ca me remet en
+             continu au timestamp sauvegarde » (30/09/2026). Une fois le premier
+             fragment dans le tampon, -1 : tout redemarrage repart de la tete de
+             lecture. Le premier saut ne lit que le champ du controleur, pas la
+             config : il n'est pas touche. */
+          /* Recalage de l'horloge. hls.js cale le temps du lecteur sur le
+             PREMIER segment charge, a la place que lui donne la playlist
+             (EXTINF). Quand la playlist arrondit (ansembed : 15,000 s pile pour
+             des segments qui derivent de 0,1 a 3,1 s), l'heure affichee depend
+             donc du point de reprise : Railgun S ep2, meme image a 2:22.3 ou
+             a 2:24.2 selon la session (30/09/2026). `initPTS` est ce recalage ;
+             temps du fichier = temps lecteur + initPTS. Garde sur l'instance
+             pour le panneau de stats (et, a terme, les bornes OP/ED). */
+          (hls as any).on("hlsInitPtsFound", (_e: unknown, d: any) => {
+            try {
+              if (d?.id !== "main" || (hls as any).__initPtsS != null) return;
+              const base = typeof d.initPTS === "number" ? d.initPTS : d.initPTS?.baseTime;
+              const ts = d.timescale ?? d.initPTS?.timescale;
+              if (Number.isFinite(base) && ts > 0) {
+                (hls as any).__initPtsS = base / ts;
+                // Aussi sur le <video> : SkipOverlay n'a que lui (bornes v2).
+                const media = (hls as any).media;
+                if (media) {
+                  media.__initPtsS = base / ts;
+                  media.dispatchEvent(new Event("aniscroll:initpts"));
+                }
+              }
+            } catch {}
+          });
+          (hls as any).once("hlsFragBuffered", () => {
+            try {
+              (hls as any).config.startPosition = -1;
+              /* PROGRESSIF POUR LA PREMIERE IMAGE SEULEMENT, sur voiranime-vidmoly
+                 (CDN vmbox, 5-7 Mo/s). Mesure du 27/11/2026 : sans progressif
+                 apres le 1er segment, 0 saut rate sur 15 (1 sur 6 avant : audio
+                 indecodable apres un saut arriere, MediaSource recree en boucle,
+                 bascule de serveur), saut +5 min 1,4 s au lieu de 2,2 s, et la
+                 premiere image garde son gain (0,55 s). ansembed le GARDE : le
+                 saut arriere y reste plus rapide en progressif (0,5-0,7 s contre
+                 0,9-1 s, 3 passages chacun) et n'a jamais echoue en 15 passages ;
+                 le repli sur erreur de tampon (cf. le gestionnaire « hls-error »)
+                 le couvre. Megaplay aussi : son CDN lent en profite apres un saut. */
+              if (/^voiranime-vidmoly/.test(serverId || "")) {
+                (hls as any).config.progressive = false;
+              }
+            } catch {}
           });
         } catch {}
       }
@@ -1996,24 +2335,78 @@ export default function UniversalPlayer({
         } catch {}
         pinAudio();
       }
-      // Force Maximum Quality: pin hls.js to the top level (setting
-      // currentLevel to a fixed index disables ABR auto-switching) once the
-      // manifest's levels are known. Read the pref at setup time. When off we
-      // leave hls.js on its default `currentLevel = -1` (auto).
-      if (hls && getPlayerPrefs().forceMaxQuality) {
-        const pin = () => {
+      /* Megaplay : certains maitres melangent deux encodages dont les PTS ne
+         partent pas du meme point — `index-f1-v1-a1` (1080p) a 0,1 s,
+         `index-new-*` (720p/480p) a 1,4 s. hls.js fixe son horloge sur le
+         premier niveau charge et ne recale pas les autres (le depart se faisait
+         alors au plus bas ; il se fait desormais au plus haut, cf.
+         lib/watch/hlsBandwidth, mais le melange de familles reste) : une fois monte en 1080p, tout s'affichait 1,3 s trop
+         tot, et chaque changement de qualite sautait 1,3 s. Mesure sur
+         Railgun S ep1 (30/09/2026) : carton « 次回予告 » a 23:29 au lieu de
+         23:30.2. On ne garde que la famille `new`, celle du depart. Maitre a
+         une seule famille (le cas courant) : rien ne change. */
+      if (hls && serverId === "megaplay") {
+        const uneFamille = () => {
           try {
-            const top = (hls.levels?.length ?? 0) - 1;
-            if (top >= 0) hls.currentLevel = top;
+            const levels: any[] = (hls as any).levels || [];
+            const isNew = (l: any) => /index-new-/.test(String(l?.url?.[0] ?? l?.uri ?? ""));
+            if (!levels.some(isNew) || levels.every(isNew)) return;
+            for (let i = levels.length - 1; i >= 0; i--) {
+              if (!isNew(levels[i])) (hls as any).removeLevel(i);
+            }
+            diag("megaplay-levels", { kept: (hls as any).levels?.length });
           } catch {}
         };
         try {
-          // Hls.Events.MANIFEST_PARSED / LEVELS_UPDATED — string literals avoid
+          (hls as any).on("hlsManifestParsed", uneFamille);
+        } catch {}
+        uneFamille();
+      }
+      /* Plancher de qualite : l'ABR ne descend jamais sous 720p (le niveau max
+         si le maitre n'a rien en 720p). Enregistre APRES `uneFamille`, qui
+         retire des niveaux ; `minAutoBitrate` est relu a chaque decision. */
+      if (hls) {
+        const plancher = () => {
+          try {
+            const levels: any[] = (hls as any).levels || [];
+            const min = plancherQualite(levels);
+            (hls as any).config.minAutoBitrate = min;
+            diag("hls-plancher", { minAutoBitrate: min, niveaux: levels.length });
+          } catch {}
+        };
+        try {
+          (hls as any).on("hlsManifestParsed", plancher);
+          (hls as any).on("hlsLevelsUpdated", plancher);
+        } catch {}
+        plancher();
+      }
+      // Force Maximum Quality: pin hls.js to the top level (a fixed level
+      // disables ABR auto-switching). Not from the manifest on: the start level
+      // is already the top one (cf. hlsBandwidth, quality first since
+      // 01/11/2026), and the pin lands right after the first fragment is
+      // buffered — `nextLevel`, so what is already
+      // buffered plays out instead of being flushed. When off, hls.js stays on
+      // auto (`currentLevel = -1`).
+      if (hls && getPlayerPrefs().forceMaxQuality) {
+        let started = false;
+        const pin = () => {
+          if (!started) return;
+          try {
+            const top = (hls.levels?.length ?? 0) - 1;
+            if (top >= 0 && (hls as any).loadLevel !== top) (hls as any).nextLevel = top;
+          } catch {}
+        };
+        const onFirstFrag = () => {
+          if (started) return;
+          started = true;
+          pin();
+        };
+        try {
+          // Hls.Events.FRAG_BUFFERED / LEVELS_UPDATED — string literals avoid
           // importing the enum; cast since the literal types aren't exported.
-          (hls as any).on("hlsManifestParsed", pin);
+          (hls as any).on("hlsFragBuffered", onFirstFrag);
           (hls as any).on("hlsLevelsUpdated", pin);
         } catch {}
-        pin();
       }
     }
   };
@@ -2039,6 +2432,18 @@ export default function UniversalPlayer({
   // "stats for nerds" panel are both toggled from the settings menu / hotkeys.
   const [shortcutEditorOpen, setShortcutEditorOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  /* Ecran tactile sans souris : pas de clavier non plus, en pratique. Les
+     actions qui n'existent qu'en raccourci (stats, capture, lien horodate,
+     rotation) passent alors dans le menu Reglages, et l'editeur de raccourcis en
+     sort. Lu apres le montage (le serveur n'en sait rien). */
+  const [touchUi, setTouchUi] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: none) and (pointer: coarse)");
+    const update = () => setTouchUi(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
 
   // Real shape of the decoded video, once metadata says what it is. Null until
   // then — and null also means "close enough to 16/9 to not bother" — so 16/9
@@ -2103,6 +2508,38 @@ export default function UniversalPlayer({
   // expanded inside the Settings menu. Lives at the player root so closing the
   // whole settings menu (below) can collapse it back to the main list.
   const [automationOpen, setAutomationOpen] = useState(false);
+  // Same for the "Ambient lights" sub-panel (toggle + blur slider).
+  const [ambientOpen, setAmbientOpen] = useState(false);
+  // Lecture native (anizone) : la piste son choisie dans le menu, pour QUEL
+  // flux (`for` = son URL) — un autre episode repart du defaut de son chip.
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [nativeAudio, setNativeAudio] = useState<{ for: string; language: string } | null>(null);
+  // Ou reprendre apres un changement de langue (le master est remonte, donc
+  // le <video> recharge depuis 0).
+  const resumeNatifRef = useRef<{ t: number; play: boolean } | null>(null);
+  useEffect(() => {
+    const r = resumeNatifRef.current;
+    if (!r) return;
+    const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
+    if (!v) return;
+    const reprendre = () => {
+      resumeNatifRef.current = null;
+      try {
+        v.currentTime = r.t;
+        if (r.play) v.play().catch(() => {});
+      } catch {}
+    };
+    v.addEventListener("loadedmetadata", reprendre, { once: true });
+    return () => v.removeEventListener("loadedmetadata", reprendre);
+  }, [nativeAudio]);
+  // Un flux qui ne se lit qu'en HLS natif, sur un navigateur qui n'en a pas
+  // (Firefox) : on le dit tout de suite, la page passe au lecteur suivant.
+  const natifImpossible =
+    !!(streamData as any)?.streams?.[0]?.native && typeof window !== "undefined" && !peutLireHlsNatif();
+  useEffect(() => {
+    if (natifImpossible) onError?.("HLS natif indisponible sur ce navigateur");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [natifImpossible]);
   // ── Mobile / iOS detection ─────────────────────────────────
   // Touch the platform exactly once so the player can:
   //  - Reroute custom buttons (Download / Subs / Cast) into the Settings
@@ -2494,11 +2931,33 @@ export default function UniversalPlayer({
     // Vidstack and can leave both labels in the DOM → "ÉpisodeEpisode".
     // We own the element: write our value, then keep it pinned with a
     // MutationObserver that re-applies our text whenever Vidstack mutates it.
+    //
+    // JAMAIS `el.textContent = …` : cela detache le noeud texte que React a
+    // rendu pour Vidstack, et au changement de chapitre suivant React veut le
+    // retirer → « removeChild: not a child », deux fois de suite, et
+    // PlayerErrorBoundary laisse le lecteur vide. Vu sur un lien pose au debut
+    // d'un ED (Railgun S ep2 ansembed, 01/10/2026 ; noeud nomme par
+    // TRACE_REMOVE de tools/browser-check/frame-truth.mjs). On ecrit donc DANS
+    // les noeuds de React, et seul NOTRE noeud (`__asTitle`) est retire.
     let applying = false;
     const apply = () => {
       if (el.textContent === chapterTitle) return;
       applying = true;
-      el.textContent = chapterTitle;
+      const mien: Text | undefined = (el as any).__asTitle;
+      const autres = Array.from(el.childNodes).filter((n) => n !== mien);
+      const textes = autres.filter((n): n is Text => n.nodeType === Node.TEXT_NODE);
+      if (textes.length) {
+        if (mien && mien.parentNode === el) el.removeChild(mien);
+        (el as any).__asTitle = undefined;
+        textes.forEach((n, i) => {
+          const voulu = i === 0 ? chapterTitle : "";
+          if (n.data !== voulu) n.data = voulu;
+        });
+      } else if (mien && mien.parentNode === el) {
+        if (mien.data !== chapterTitle) mien.data = chapterTitle;
+      } else {
+        (el as any).__asTitle = el.appendChild(document.createTextNode(chapterTitle));
+      }
       applying = false;
     };
     apply();
@@ -2511,6 +2970,8 @@ export default function UniversalPlayer({
   // Ambient lights toggle — defaults to true if undefined (older context).
   const ctxAmbient: boolean = watchCtx.ambientLights !== false;
   const setAmbientCtx: (v: boolean) => void = watchCtx.setAmbientLights || (() => {});
+  const ctxAmbientBlur: number = watchCtx.ambientBlur ?? AMBIENT_BLUR_DEFAULT;
+  const setAmbientBlurCtx: (v: number) => void = watchCtx.setAmbientBlur || (() => {});
   // The user toggle wins over the prop — we leave the prop in place so
   // callers can still force-disable ambient (e.g. an embedded preview),
   // but the user setting overrides "ambient is on by default".
@@ -2639,8 +3100,10 @@ export default function UniversalPlayer({
     (streamData?.clientExtract
       ? clientStream
       : streamData?.streams?.[0] || streamData?.sources?.[0]) || null;
+  /* Pas pour un flux NATIF (anizone) : son CDN refuse le Worker (403), la
+     copie ne serait jamais mesurable — un 410 et une requete pour rien. */
   const blindProbeSrc =
-    blindStream?.noCors && !blindStream.localFile
+    blindStream?.noCors && !blindStream.localFile && !blindStream.native
       ? proxied(blindStream.url, blindStream.referer || streamData?.referer)
       : null;
 
@@ -2750,6 +3213,40 @@ export default function UniversalPlayer({
     };
   }, [playerElState]);
 
+  /* Journal `?diag=1` (lib/diag.ts) : la chronologie de l'element <video>,
+     pour voir sur un VRAI iPhone ce que fait le lecteur natif de Safari —
+     charge-t-il, attend-il un toucher, refuse-t-il un segment. Inerte sans
+     `?diag=1` : `diag()` ne fait alors rien. */
+  useEffect(() => {
+    const racine = playerElState;
+    if (!racine) return;
+    let video: HTMLVideoElement | null = null;
+    const EVTS = ["loadstart", "loadedmetadata", "loadeddata", "canplay", "play", "playing", "pause", "waiting", "stalled", "suspend", "seeking", "seeked", "error", "emptied", "abort"];
+    const note = (e: Event) => {
+      const v = e.target as HTMLVideoElement;
+      diag("video:" + e.type, {
+        rs: v.readyState,
+        ns: v.networkState,
+        ct: Math.round(v.currentTime),
+        err: v.error?.code,
+        src: String(v.currentSrc || "").slice(0, 60),
+      });
+    };
+    const brancher = () => {
+      const v = racine.querySelector("video") as HTMLVideoElement | null;
+      if (v === video) return;
+      for (const e of EVTS) video?.removeEventListener(e, note);
+      video = v;
+      for (const e of EVTS) video?.addEventListener(e, note);
+    };
+    brancher();
+    const id = window.setInterval(brancher, 500);
+    return () => {
+      window.clearInterval(id);
+      for (const e of EVTS) video?.removeEventListener(e, note);
+    };
+  }, [playerElState]);
+
   /* CE QU'ON VOIT avant la lecture. Une seule valeur a trois etats, et non
      plusieurs booleens : deux calques gouvernes separement peuvent se
      contredire, et chaque contradiction etait un defaut visible (quatre
@@ -2800,6 +3297,14 @@ export default function UniversalPlayer({
        premier segment. Deux lectures de la meme video sur le meme lien, au
        moment precis ou la premiere image se joue. */
     if (autoplay) return;
+    /* Ni quand on n'ouvre pas au debut (lien `?t=`, reprise) : le verdict porte
+       sur l'image de 0:00, qu'on ne montrera pas, et la sonde tirerait le debut
+       du fichier pendant que le lecteur charge le minutage. `null` = « pas de
+       mesure » : on montre la video. */
+    if (cibleDepart(serverId, aniListId, episodeNumber).at > 0) {
+      setFirstFrameLit(null);
+      return;
+    }
     /* Sous le CHEMIN du fichier, pas son URL : la query est signee et change a
        chaque resolution. Deja mesure = verdict immediat, zero octet. */
     const path = blindStream!.url.split("?")[0];
@@ -2980,7 +3485,11 @@ export default function UniversalPlayer({
   // Collapse the Automation sub-panel back to the main list whenever the
   // Settings menu closes, so reopening always lands on the top-level list.
   useEffect(() => {
-    if (!settingsHostAttached) setAutomationOpen(false);
+    if (!settingsHostAttached) {
+      setAutomationOpen(false);
+      setAmbientOpen(false);
+      setAudioOpen(false);
+    }
   }, [settingsHostAttached]);
 
   // Locate (and re-locate) Vidstack's bottom controls group + Settings menu
@@ -3464,20 +3973,12 @@ export default function UniversalPlayer({
     }
   }, [subMenuOpen]);
 
-  // ── Keep controls visible in fullscreen on touch devices ──
-  // Exiting is done by re-tapping the fullscreen button. If Vidstack's idle
-  // auto-hide hides the bar (after ~2s), the first tap only re-reveals it and
-  // the exit tap is lost — the user gets stuck (no Escape key on a phone).
-  // Pinning the controls visible keeps the button reachable. Desktop keeps the
-  // normal auto-hide: Escape always works there.
-  useEffect(() => {
-    const player = playerRef.current;
-    if (!player || !isFullscreen || !isTouch) return;
-    try { (player as any).controls?.pause?.(); } catch {}
-    return () => {
-      try { (player as any).controls?.resume?.(); } catch {}
-    };
-  }, [isFullscreen, isTouch]);
+  /* PLUS D'ÉPINGLAGE DES COMMANDES EN PLEIN ÉCRAN TACTILE (24/10/2026, Luc).
+     Un `controls.pause()` les gardait affichées pour que le bouton de sortie
+     reste joignable — résultat : sur téléphone, la barre, les réglages et toute
+     l'interface ne disparaissaient JAMAIS par-dessus l'épisode. Le geste de
+     YouTube suffit : un toucher fait revenir la barre, le suivant (dans les
+     ~2 s) sort du plein écran. */
 
   // ── Keep controls visible while hovering custom buttons ──
   // Vidstack auto-hides its controls after ~2 s of mouse inactivity. Our
@@ -3843,6 +4344,34 @@ export default function UniversalPlayer({
          rien et on ne depense rien ; la reprise sur `online` de la page de
          visionnage relance proprement une fois la connexion revenue. */
       if (navigator.onLine === false) return;
+      diag("hls-erreur", {
+        fatal: !!detail.fatal,
+        type: detail.type,
+        details: detail.details,
+        code: detail.response?.code || detail.response?.status,
+        url: String(detail.frag?.url || detail.url || "").slice(0, 120),
+      });
+      /* LE MODE PROGRESSIF SE RETIRE A LA PREMIERE ERREUR DE TAMPON (27/11/2026).
+         Trace d'un saut -2 min sur voiranime-vidmoly (1 sur 6) : l'audio ajoute
+         apres le saut ne se decode pas (« audio SourceBuffer error. MediaSource
+         readyState: ended »), hls.js recree le MediaSource, retombe dessus en
+         reculant de segment en segment (11, 9, 7, 6…), et apres 4 reprises le
+         lecteur bascule de serveur — image jamais revue. Le decoupage au fil de
+         l'eau des segments TS est le suspect : on le coupe pour CETTE lecture
+         (hls.js relit `config.progressive` a chaque segment) et la reprise
+         ci-dessous recharge des segments entiers. Le gain de premiere image est
+         deja acquis a ce stade. */
+      const hlsTampon = hlsRef.current as any;
+      if (
+        hlsTampon?.config?.progressive &&
+        detail.type === "mediaError" &&
+        /bufferAppendingError|mediaSourceRequiresReset|bufferAppendNoProgress|fragParsingError/.test(
+          String(detail.details),
+        )
+      ) {
+        hlsTampon.config.progressive = false;
+        diag("progressif-coupe", { details: detail.details });
+      }
       /* Non fatal : hls.js s'en occupe, on ne touche a rien. Mais deux de ces
          hoquets sur le chemin de la premiere image disent deja que ce CDN ne
          suit pas — on prepare le suivant sans rien interrompre. */
@@ -4165,14 +4694,21 @@ export default function UniversalPlayer({
     // playlists, so its budget scales with the part count instead of firing
     // mid-merge on a connection that was going to make it.
     let timedOut = false;
-    const budget = multipart ? 6000 * ce.embedUrls.length : 6000;
+    /* Lien horodate : 15 s au lieu de 6. Le repli en <iframe> ne peut pas etre
+       positionne ; mieux vaut attendre le vrai flux que d'ouvrir a 0:00. */
+    const patience = cibleDepart(serverId, aniListId, episodeNumber).depuisUrl ? 15000 : 6000;
+    const budget = multipart ? patience * ce.embedUrls.length : patience;
     const timeout = setTimeout(() => {
       timedOut = true;
       ac.abort();
     }, budget);
     (async () => {
       try {
-        const mod = await import("@/lib/clientVidmoly");
+        /* Import STATIQUE (27/10/2026) : le module est deja dans la page (la page de
+           lecture l'importe), et sous Turbopack le meme module charge aussi par
+           import() levait « module factory is not available » — l'extraction
+           echouait a chaque fois en local et le lecteur tombait sur l'iframe. */
+        const mod = clientVidmoly;
         // Deja lancee par la page de lecture des la reponse de /source (cf.
         // warmVidmolyClient) : on la reprend, sous le meme delai de 6 s.
         const warm = multipart ? null : mod.takeWarmVidmoly(ce.embedUrl);
@@ -4301,19 +4837,155 @@ export default function UniversalPlayer({
        laisse donc plus de temps. Le doute, lui, est le meme pour tous — il ne
        coute qu'un prechauffage. */
     const progressif = !m3u8Ref.current;
-    const doute = window.setTimeout(
-      () => emettreDoute("aucune image apres 3,5 s"),
-      3500,
-    );
-    const mort = window.setTimeout(
-      () => onError?.("No first frame"),
-      progressif ? 15000 : 10000,
-    );
+    const etatVideo = () => {
+      const v = playerElState.querySelector("video") as HTMLVideoElement | null;
+      return {
+        readyState: v?.readyState,
+        networkState: v?.networkState,
+        paused: v?.paused,
+        currentTime: v ? Math.round(v.currentTime) : null,
+        duration: v ? Math.round(v.duration || 0) : null,
+        buffered: v && v.buffered.length ? Math.round(v.buffered.end(v.buffered.length - 1)) : 0,
+        moteur: hlsRef.current ? "hls.js" : "natif",
+        erreur: v?.error?.code,
+      };
+    };
+    const doute = window.setTimeout(() => {
+      diag("sans-image-3s", etatVideo());
+      emettreDoute("aucune image apres 3,5 s");
+    }, 3500);
+
+    /* Le constat de mort regarde l'ACTIVITE, pas seulement l'horloge (29/09/2026).
+       Il coupait a 10 s sans image, meme quand un segment etait EN TRAIN
+       d'arriver : megaplay livre ~100 Ko/s, un premier segment prend 5-25 s,
+       et la page basculait sur un lecteur qui marchait (journal diag : 4 s en
+       tampon, saut a 146, bascule a 12 s — « au reload c'est bon »).
+       Trois cas :
+         - des octets arrivent (fragment en chargement, tampon qui grandit) :
+           on attend, jusqu'a PLAFOND ;
+         - la video est prete mais en pause, sans que la lecture ait jamais ete
+           demandee (autoplay refuse par iOS) : ce n'est pas une panne, on
+           attend le toucher ;
+         - rien ne bouge depuis CALME : la, et seulement la, on abandonne. */
+    const DELAI = progressif ? 15000 : 10000;
+    const CALME = 8000;
+    /* 40 s seulement pour le lecteur que l'URL IMPOSE (`?server=`) : la, c'est
+       celui-la qu'on veut voir. Ailleurs un autre lecteur attend, deja chaud. */
+    let impose = false;
+    try {
+      impose = new URLSearchParams(window.location.search).get("server") === serverId;
+    } catch {}
+    const PLAFOND = impose ? 40000 : 20000;
+    const debut = Date.now();
+    let activite = debut;
+    let lectureDemandee = false;
+    let autoplayRefuse = false;
+    let tamponVu = -1;
+    const refus = () => {
+      autoplayRefuse = true;
+      diag("autoplay-refuse", {});
+    };
+    playerElState.addEventListener("autoplay-fail", refus);
+    let video: HTMLVideoElement | null = null;
+    let hlsSuivi: any = null;
+    const bouge = () => {
+      activite = Date.now();
+    };
+    const demande = () => {
+      lectureDemandee = true;
+      activite = Date.now();
+    };
+    /* Un segment qu'on REDEMANDE n'est pas une activite : hls.js reemet
+       `hlsFragLoading` a chaque nouvel essai, donc un CDN mort n'etait jamais
+       « calme » et l'ecran restait noir jusqu'au plafond (01/10/2026). Seul un
+       segment nouveau compte. */
+    let fragVu = "";
+    const fragDemande = (_e: unknown, d: any) => {
+      const cle = `${d?.frag?.level}:${d?.frag?.sn}`;
+      if (cle === fragVu) return;
+      fragVu = cle;
+      bouge();
+    };
+    const EVTS_ACTIVITE = ["progress", "loadedmetadata", "loadeddata", "seeked", "timeupdate", "canplay"];
+    const brancherVideo = () => {
+      const v = playerElState.querySelector("video") as HTMLVideoElement | null;
+      if (v === video) return;
+      for (const e of EVTS_ACTIVITE) video?.removeEventListener(e, bouge);
+      video?.removeEventListener("play", demande);
+      video = v;
+      for (const e of EVTS_ACTIVITE) video?.addEventListener(e, bouge);
+      video?.addEventListener("play", demande);
+    };
+    const brancherHls = () => {
+      const h = hlsRef.current;
+      if (!h || h === hlsSuivi) return;
+      try {
+        hlsSuivi?.off?.("hlsFragLoading", fragDemande);
+        hlsSuivi?.off?.("hlsFragLoaded", bouge);
+        h.on("hlsFragLoading", fragDemande);
+        h.on("hlsFragLoaded", bouge);
+        hlsSuivi = h;
+      } catch {
+        /* sans ces evenements, le tampon et la video suffisent */
+      }
+    };
+    /* LES OCTETS QUI ARRIVENT SONT UNE ACTIVITE (27/10/2026). Vidmoly (CDN
+       vmbox) sert des segments de 20 s, ~9 Mo en 1080p, et en livre parfois le
+       premier en plus de 10 s : aucun segment TERMINE, aucun tampon, donc
+       « calme » — et le lecteur etait declare mort en plein telechargement
+       (journal diag : calmeMs 8999, bascule vers ansembed). hls.js tient a jour
+       les octets recus du segment en cours (`stats.loaded`) : leur croissance
+       compte, et laisse aller jusqu'a PLAFOND_FLUX. Un CDN mort, lui, ne livre
+       rien et reste calme. */
+    let octetsVus = -1;
+    let fluxVu = 0;
+    const PLAFOND_FLUX = Math.max(PLAFOND, 40000);
+    const veille = window.setInterval(() => {
+      brancherVideo();
+      brancherHls();
+      const v = video;
+      const fin = v && v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
+      if (fin !== tamponVu) {
+        tamponVu = fin;
+        bouge();
+      }
+      try {
+        const octets = Number((hlsSuivi as any)?.streamController?.fragCurrent?.stats?.loaded) || 0;
+        if (octets > 0 && octets !== octetsVus) {
+          octetsVus = octets;
+          fluxVu = Date.now();
+          bouge();
+        }
+      } catch {
+        /* interne a hls.js : sans lui, on garde l'ancienne mesure */
+      }
+      const maintenant = Date.now();
+      const ecoule = maintenant - debut;
+      if (ecoule < DELAI) return;
+      // Attendre un toucher n'a de sens que si personne ne lancera la lecture
+      // a sa place : autoplay coupe, ou refuse par le navigateur (iOS).
+      const attendToucher =
+        !!v && v.paused && !lectureDemandee && v.readyState >= 1 && (!autoplay || autoplayRefuse);
+      if (attendToucher) return;
+      const calme = maintenant - activite >= CALME;
+      const fluxRecent = fluxVu > 0 && maintenant - fluxVu < CALME;
+      if (!calme && ecoule < (fluxRecent ? PLAFOND_FLUX : PLAFOND)) return;
+      window.clearInterval(veille);
+      diag("sans-image-fin", { ...etatVideo(), calmeMs: maintenant - activite, ecouleMs: ecoule, lectureDemandee });
+      onError?.("No first frame");
+    }, 1000);
     return () => {
       window.clearTimeout(doute);
-      window.clearTimeout(mort);
+      window.clearInterval(veille);
+      playerElState.removeEventListener("autoplay-fail", refus);
+      for (const e of EVTS_ACTIVITE) video?.removeEventListener(e, bouge);
+      video?.removeEventListener("play", demande);
+      try {
+        hlsSuivi?.off?.("hlsFragLoading", fragDemande);
+        hlsSuivi?.off?.("hlsFragLoaded", bouge);
+      } catch {}
     };
-  }, [playerElState, videoAUneImage, streamData, clientStream, emettreDoute, onError]);
+  }, [playerElState, videoAUneImage, streamData, clientStream, emettreDoute, onError, autoplay, serverId]);
 
   // ── Persistent volume (app-wide, shared across every player) ──
   // One value in localStorage, restored onto every player instance and every
@@ -4429,46 +5101,151 @@ export default function UniversalPlayer({
     let completeFired = false;
     const fireComplete = () => {
       if (completeFired) return;
+      /* Le suivi de liste (et AniList) non plus ne part pas avant une minute
+         reellement regardee : un saut au bout de la barre ne termine rien. */
+      if (!hasWatchedMinute(aniListId, episodeNumber)) return;
       completeFired = true;
       onEpisodeCompleteRef.current?.({ aniListId, episodeNumber });
     };
 
+    /* Viser puis VERIFIER. Avant : un seul saut, au premier evenement venu,
+       sur le premier <video> trouve — et plus jamais ensuite. Trois facons de
+       rater sans que rien ne le dise : duree pas encore connue a cet instant,
+       saut ecrase par le moteur (hls.js se replace, MP4 qui n'a pas encore son
+       index), <video> remplace apres coup. Ici la cible reste due tant qu'elle
+       n'est pas CONSTATEE : a chaque evenement de chargement, si la tete de
+       lecture n'y est pas, on y retourne. Valable pour tous les moteurs
+       (hls.js, HLS natif, MP4), puisqu'on ne regarde que `currentTime`.
+       Bornes : 8 sauts ou 15 s, puis abandon signale ; un saut de
+       l'utilisateur AILLEURS que vers la cible rend la main tout de suite. */
+    const ESSAIS_MAX = 8;
+    const DELAI_MS = 15_000;
+    let debutVisee = 0;
+    let essais = 0;
+    let minuterie = 0;
+    let viseA = 0;
+    let viseGros = 0;
+    let borneFinDite = false;
+    const terminer = (issue: string, at = 0) => {
+      resumeApplied = true;
+      window.clearInterval(minuterie);
+      diag("minutage", { issue, essais, at: Math.round(at * 1000) / 1000, ct: video ? Math.round(video.currentTime * 1000) / 1000 : null });
+    };
     const resume = () => {
       if (resumeApplied || !video) return;
       // A shared timestamped link (`?t=<seconds>`, from the copyTimestamp
       // shortcut) wins over the saved resume point — the sharer picked that
-      // exact moment on purpose. Consumed once, then removed from the URL so a
-      // later manual seek + reload doesn't snap back.
-      let urlAt = 0;
-      try {
-        const p = new URLSearchParams(window.location.search).get("t");
-        if (p != null) urlAt = Math.max(0, parseInt(p, 10) || 0);
-      } catch {}
-      const at = urlAt > 0 ? urlAt : getResumeTime(aniListId, episodeNumber);
-      if (urlAt > 0) {
+      // exact moment on purpose. Removed from the URL once read (the target
+      // lives on in `cibleLien`) so a later manual seek + reload doesn't snap
+      // back.
+      const cible = cibleDepart(serverId, aniListId, episodeNumber);
+      const lien = cible.depuisUrl;
+      const tf = lien ? tfDuLien(aniListId, episodeNumber) : null;
+      if (lien) {
         try {
           const u = new URL(window.location.href);
-          u.searchParams.delete("t");
-          window.history.replaceState(null, "", u.toString());
+          if (u.searchParams.has("t") || u.searchParams.has("tf")) {
+            u.searchParams.delete("t");
+            u.searchParams.delete("tf");
+            window.history.replaceState(null, "", u.toString());
+          }
         } catch {}
       }
-      if (at > 0 && video.duration && at < video.duration - END_GUARD) {
-        try {
-          video.currentTime = at;
-        } catch {}
+      // Rien a reprendre : on ne visera plus, jamais contre un saut ulterieur.
+      if (!(cible.at > 0)) return terminer("rien");
+      // Duree inconnue : trop tot pour juger, `durationchange` nous rappellera.
+      const dur = video.duration;
+      if (!Number.isFinite(dur) || dur <= 0) return;
+      if (!debutVisee) {
+        debutVisee = performance.now();
+        // Filet : certains moteurs n'emettent plus rien une fois poses.
+        minuterie = window.setInterval(resume, 1000);
+      }
+      const depuis = performance.now() - debutVisee;
+      /* `tf` : instant dans l'horloge du FICHIER. temps lecteur = tf - initPTS,
+         le recalage que hls.js pose sur le premier segment charge (0,1 a 3,1 s
+         chez ansembed selon le point de reprise). Tant qu'il n'est pas connu on
+         tient la position grossiere (3 s avant, cf. cibleDepart) ; sans hls.js,
+         ou s'il ne vient pas en 5 s, tf tel quel. */
+      const ip = typeof (video as any).__initPtsS === "number" ? ((video as any).__initPtsS as number) : null;
+      const fin = tf == null || ip != null || departHlsRef.current === 0 || depuis > 5000;
+      let at = tf != null && fin ? Math.max(0, tf - (ip ?? 0)) : cible.at;
+      /* La garde de fin vaut pour une REPRISE automatique, pas pour un lien
+         horodate : celui-la vise un instant precis, souvent la fin d'un ED a
+         quelques secondes du carton final (Railgun S ep 1 : t=1411 sur 1422 s
+         repartait de 0). On le suit jusqu'au bout — et quand il vise la
+         derniere demi-seconde, voire la fin du fichier (un ED qui finit avec
+         l'episode : SnK ep1 frembed, tf=1535,45 sur 1535,45), on le RAMENE a
+         0,5 s de la fin au lieu d'abandonner. Avant, « hors-duree » laissait
+         la lecture sur la position grossiere, 3 s avant la borne (Luc,
+         02/10/2026 : « la fin de l'ED est un peu avant la fin de la
+         musique », lecteur a 25:32 sur 25:35). Pas pile la fin : le saut
+         declencherait `ended`, donc l'episode suivant. */
+      if (lien) {
+        if (at > dur - 0.5) {
+          if (!borneFinDite) {
+            borneFinDite = true;
+            diag("minutage", { issue: "borne-fin", vise: Math.round(at * 1000) / 1000, dur: Math.round(dur * 1000) / 1000 });
+          }
+          at = Math.max(0, dur - 0.5);
+        }
+      } else if (at >= dur - END_GUARD) return terminer("hors-duree", at);
+      viseA = at;
+      viseGros = cible.at;
+      const tol = tf != null && fin ? 0.25 : 0.5;
+      if (Math.abs(video.currentTime - at) <= tol && !video.seeking) {
+        if (!fin) return; // position grossiere tenue : on attend le recalage
+        if (tf != null) {
+          try {
+            video.pause();
+          } catch {}
+        }
+        if (lien) {
+          if (cibleLien) cibleLien = { ...cibleLien, atteinte: true };
+          // Le point de reprise suit le lien, meme en pause.
+          try { saveProgress(aniListId, episodeNumber, at, dur, { force: true }); } catch {}
+        }
         /* « Reprise » : un episode repris la ou on l'avait laisse. Le drapeau
-           est pose ICI et pas a l'arrivee sur la page, parce que c'est la seule
-           ligne qui prouve qu'il y avait REELLEMENT un point de reprise, et
-           qu'on y est alle. Un lien horodate partage (`?t=`) compte aussi :
-           dans les deux cas la lecture ne commence pas au debut. */
+           est pose ICI parce que c'est la seule ligne qui prouve qu'il y avait
+           REELLEMENT un point de reprise, et qu'on y est. Un lien horodate
+           partage (`?t=`) compte aussi. */
         import("@/lib/badges/facts")
           .then((f) => f.recordFlag("resume"))
           .catch(() => {});
+        return terminer("atteint", at);
       }
-      // Mark applied even when there's nothing to resume — we only want to
-      // honour the saved point ONCE per mount, never fight a later user seek.
-      resumeApplied = true;
+      if (video.seeking) return; // un saut est en cours : `seeked` nous rappellera
+      /* hls.js a recu cette position comme `startPosition` : il s'y place seul,
+         au premier segment. On le laisse faire tant qu'il n'a rien affiche ; un
+         saut de plus ici ferait recharger le segment. */
+      if (essais === 0 && departHlsRef.current > 0 && departHlsRef.current === at && video.readyState < 2 && depuis < 5000) return;
+      if (essais >= ESSAIS_MAX || depuis > DELAI_MS) {
+        if (lien) showPlayerNotice(t("stats.timestampUnreachable"), 6000, "error");
+        return terminer("abandon", at);
+      }
+      essais++;
+      diag("minutage", { issue: "saut", essais, at: Math.round(at * 1000) / 1000, ct: Math.round(video.currentTime * 1000) / 1000 });
+      try {
+        video.currentTime = at;
+      } catch {}
     };
+    /* Un saut qui ne va NI vers la cible NI vers le debut vient de
+       l'utilisateur (barre de progression, fleches) : on ne vise plus. Les
+       sauts du moteur, eux, vont vers la cible (`startPosition`) ou restent
+       pres de 0. Un clic « lecture » pendant le chargement ne compte donc pas :
+       la reprise doit survivre a quelqu'un qui appuie sur play trop tot.
+       « Vers la cible » compte AUSSI la position grossiere (3 s avant un `tf`),
+       celle que hls.js recoit en `startPosition` : quand le recalage est connu
+       avant les metadonnees, la cible fine est deja 3 s plus loin au moment ou
+       le moteur se place, et ce placement passait pour un saut de l'utilisateur
+       (frembed, 02/10/2026 : `utilisateur` a 1,1 s, lecture figee a 41 s pour
+       44,286 demande). */
+    const lacher = () => {
+      if (resumeApplied || !debutVisee || !video) return;
+      const ct = video.currentTime;
+      if (ct > 1.5 && Math.abs(ct - viseA) > 1.5 && Math.abs(ct - viseGros) > 1.5) terminer("utilisateur");
+    };
+    const recale = () => window.setTimeout(resume, 300);
 
     const onTimeUpdate = () => {
       if (!video) return;
@@ -4539,7 +5316,41 @@ export default function UniversalPlayer({
       if (!video) return false;
       // can-play fires once metadata + first frames are ready → safe to seek.
       el!.addEventListener("can-play", resume);
+      video.addEventListener("seeking", lacher);
       video.addEventListener("loadeddata", resume);
+      /* Des les metadonnees : la duree suffit pour sauter. Attendre
+         `loadeddata`, c'etait laisser un MP4 (ou le HLS natif d'iOS) decoder et
+         montrer l'image de 0:00 avant de partir au minutage. */
+      video.addEventListener("loadedmetadata", resume);
+      video.addEventListener("durationchange", resume);
+      video.addEventListener("seeked", resume);
+      video.addEventListener("aniscroll:initpts", recale);
+      /* Le lien visait un autre lecteur que celui qui joue : on le dit. Ici et
+         pas plus tot, parce que c'est le moment ou l'on SAIT quel lecteur a
+         reellement rendu un <video>. */
+      const autre = lienPourAutreLecteur(serverId);
+      const cleSignal = `${aniListId}:${episodeNumber}:${serverId}`;
+      if (autre && !lienSignale.has(cleSignal)) {
+        lienSignale.add(cleSignal);
+        diag("minutage", { issue: "autre-lecteur", vise: autre, joue: serverId });
+        showPlayerNotice(t("stats.timestampOtherServer", { server: getServer(autre)?.name || autre }), 8000, "error");
+      }
+      /* La position posee AVANT toute donnee (`readyState` 0) devient la
+         position de depart du navigateur, qui s'y rend de lui-meme a l'arrivee
+         des metadonnees : sur un MP4, le debut du fichier n'est ni telecharge
+         au-dela de l'index, ni affiche.
+         NE PAS envoyer de `timeupdate` de synthese pour faire lire cette
+         position au compteur de Vidstack (essaye le 01/10/2026, au `can-play`) :
+         la lecture repartait de 0:00 sur megaplay, frembed et ansembed. Le
+         compteur reste donc a 0:00 le temps du premier segment, ~0,5 s. */
+      if (video.readyState === 0) {
+        const depart = cibleDepart(serverId, aniListId, episodeNumber).at;
+        if (depart > 0) {
+          try {
+            video.currentTime = depart;
+          } catch {}
+        }
+      }
       video.addEventListener("loadedmetadata", onMeta);
       video.addEventListener("durationchange", onMeta);
       video.addEventListener("timeupdate", onTimeUpdate);
@@ -4548,20 +5359,48 @@ export default function UniversalPlayer({
       onMeta();
       // Last-chance save when the user navigates away / closes the tab.
       window.addEventListener("pagehide", onTimeUpdate);
+      /* Et on vise TOUT DE SUITE. Quand l'effet se relance sur un <video> deja
+         charge (`streamData` change d'identite sans changer de flux), plus
+         aucun evenement de chargement ne viendra : sans cet appel la cible
+         restait a mi-chemin — frembed, 02/10/2026 : pose a 41 s (position
+         grossiere) et jamais affine a 44,286. */
+      resume();
       return true;
     };
 
+    /* Un lecteur en <iframe> ne se pilote pas : aucun minutage possible. On le
+       dit, au lieu de laisser le lien ouvrir a 0:00. Meme condition que le
+       rendu : un flux vidmoly en cours d'extraction n'est PAS un iframe. */
+    const enIframe =
+      !!streamData?.iframe && !(streamData?.clientExtract && clientStatus !== "failed");
+    if (enIframe && cibleDepart(serverId, aniListId, episodeNumber).depuisUrl) {
+      const cleSignal = `${aniListId}:${episodeNumber}:${serverId}:iframe`;
+      if (!lienSignale.has(cleSignal)) {
+        lienSignale.add(cleSignal);
+        diag("minutage", { issue: "iframe", joue: serverId });
+        showPlayerNotice(t("stats.timestampUnreachable"), 8000, "error");
+      }
+    }
+
     if (!bind()) {
+      /* 30 s et non 10 : le <video> de vidmoly n'existe qu'apres l'extraction
+         faite dans le navigateur. */
       let tries = 0;
       pollId = window.setInterval(() => {
-        if (bind() || ++tries > 40) window.clearInterval(pollId);
+        if (bind() || ++tries > 120) window.clearInterval(pollId);
       }, 250);
     }
 
     return () => {
       window.clearInterval(pollId);
+      window.clearInterval(minuterie);
       el?.removeEventListener("can-play", resume);
+      video?.removeEventListener("seeking", lacher);
       video?.removeEventListener("loadeddata", resume);
+      video?.removeEventListener("loadedmetadata", resume);
+      video?.removeEventListener("durationchange", resume);
+      video?.removeEventListener("seeked", resume);
+      video?.removeEventListener("aniscroll:initpts", recale);
       video?.removeEventListener("loadedmetadata", onMeta);
       video?.removeEventListener("durationchange", onMeta);
       video?.removeEventListener("timeupdate", onTimeUpdate);
@@ -4570,9 +5409,75 @@ export default function UniversalPlayer({
       window.removeEventListener("pagehide", onTimeUpdate);
     };
     // Re-bind per episode/anime and whenever the stream (server) changes so the
-    // resume seek runs on the freshly-loaded source.
+    // resume seek runs on the freshly-loaded source. `clientStream` aussi : le
+    // flux de vidmoly arrive APRES `streamData`, avec un nouveau <video>.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aniListId, episodeNumber, streamData]);
+  }, [aniListId, episodeNumber, streamData, serverId, clientStream, clientStatus]);
+
+  /* Reperes du releve OP/ED : `?marks=<s>,<s>,…` (instants dans l'horloge du
+     FICHIER, comme `tf`) dessine un trait rouge par instant par-dessus la
+     barre de progression. Luc, 02/10/2026 : plutot que d'ouvrir le lecteur SUR
+     une borne, voir ou les bornes de la page tombent et s'y rendre soi-meme.
+     Mode diagnostic seulement (`?diag=1`) ; rien en base, rien pour les
+     visiteurs. Comme `tf`, les reperes valent pour UN fichier : ignores quand
+     la page a bascule sur un autre lecteur que `server=`.
+     La barre appartient au layout de Vidstack, qui la reconstruit a sa guise :
+     on y repose la boite chaque seconde plutot que de compter sur un montage. */
+  useEffect(() => {
+    if (typeof window === "undefined" || !diagSession()) return;
+    const cle = `${aniListId}:${episodeNumber}:${serverId}`;
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const pour = q.get("server");
+      const lus = (q.get("marks") || "")
+        .split(",")
+        .map((v) => parseFloat(v))
+        .filter((v) => Number.isFinite(v) && v >= 0)
+        .slice(0, 12);
+      if (lus.length && (!pour || !serverId || pour === serverId)) reperesLien = { cle, marks: lus };
+    } catch {}
+    if (!reperesLien || reperesLien.cle !== cle) return;
+    const marks = reperesLien.marks;
+    let boite: HTMLDivElement | null = null;
+    const poser = () => {
+      const racine = playerRef.current?.el as HTMLElement | undefined;
+      const video = racine?.querySelector<HTMLVideoElement>("video");
+      const barre = racine?.querySelector<HTMLElement>(
+        "media-time-slider, [data-media-time-slider], .vds-time-slider",
+      );
+      const dur = video?.duration ?? 0;
+      if (!video || !barre || !Number.isFinite(dur) || dur <= 0) return;
+      if (!boite || boite.parentElement !== barre) {
+        boite?.remove();
+        boite = document.createElement("div");
+        boite.setAttribute("data-releve-marks", "");
+        boite.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:6";
+        barre.appendChild(boite);
+      }
+      // temps lecteur = temps fichier - initPTS (cf. `resume`) ; 0 hors hls.js.
+      const ip = typeof (video as any).__initPtsS === "number" ? ((video as any).__initPtsS as number) : 0;
+      const parts = marks.map((m) => Math.min(1, Math.max(0, (m - ip) / dur)));
+      const empreinte = parts.map((v) => v.toFixed(5)).join(",");
+      if (boite.dataset.empreinte === empreinte) return;
+      boite.dataset.empreinte = empreinte;
+      boite.replaceChildren(
+        ...parts.map((part) => {
+          const trait = document.createElement("div");
+          trait.style.cssText =
+            `position:absolute;left:${(part * 100).toFixed(3)}%;top:50%;width:2px;height:20px;` +
+            "transform:translate(-50%,-50%);background:#ff1f1f;box-shadow:0 0 0 1px rgba(0,0,0,.65)";
+          return trait;
+        }),
+      );
+    };
+    poser();
+    const id = window.setInterval(poser, 1000);
+    return () => {
+      window.clearInterval(id);
+      boite?.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aniListId, episodeNumber, serverId, streamData, clientStream]);
 
   // ── TEMP DEBUG: trace who resets currentTime to ~0 (add ?w2gdebug to URL) ──
   useEffect(() => {
@@ -5638,7 +6543,18 @@ export default function UniversalPlayer({
       ? clientStream
       : null
     : streamData?.streams?.[0] || streamData?.sources?.[0] || null;
-  const iframeSrc = wantsClientExtract ? null : streamData?.iframe || null;
+  /* LE REPLI VIDMOLY S'OUVRE SUR voembed.net, PLUS SUR vidmoly.* (26/10/2026).
+     vidmoly.to redirige vers une arnaque au sondage (cf. finalizeAnimeSamaIframe,
+     pages/api/v2/source) : les antivirus classent la marque entière comme
+     indésirable, et ESET remplaçait le lecteur par sa page de blocage. Les liens
+     de voir-anime arrivaient ici en vidmoly.to, sans la réécriture d'anime-sama.
+     voembed.net est la marque blanche du même service — même page, même slug
+     (mesuré le 08/08/2026, cf. lib/clientVidmoly.js) — sur un autre réseau,
+     absent de ces listes. ansembed.net garde son hôte (slugs non partagés). */
+  const iframeRaw = wantsClientExtract ? null : streamData?.iframe || null;
+  const iframeSrc = iframeRaw
+    ? iframeRaw.replace(/^(https?:\/\/)(?:www\.)?vidmoly\.(?:to|biz|net)\//i, "$1voembed.net/")
+    : null;
 
   if (wantsClientExtract && clientStatus !== "ok") {
     return (
@@ -5690,7 +6606,7 @@ export default function UniversalPlayer({
           segments={skipTimes}
           autoSaut={playerPrefs.autoSkipIntro || playerPrefs.autoSkipOutro}
           surFin={() =>
-            aniListId != null && episodeNumber != null
+            aniListId != null && episodeNumber != null && hasWatchedMinute(aniListId, episodeNumber)
               ? onEpisodeCompleteRef.current?.({ aniListId, episodeNumber })
               : undefined
           }
@@ -5703,13 +6619,22 @@ export default function UniversalPlayer({
 
   // If the extractor pre-wrapped the URL through an external proxy (vidmoly →
   // anime-proxy), use it as-is. Otherwise wrap through our local proxy.
-  const src = bestStream!.directUrl
+  const nativeM = bestStream!.native && peutLireHlsNatif() ? bestStream!.native : null;
+  const nativeLang = nativeM
+    ? nativeAudio?.for === bestStream!.url
+      ? nativeAudio.language
+      : audioDeDepart(nativeM, bestStream!.audioLang)
+    : null;
+  /* Safari / iOS : le master d'origine (un blob: y est refuse), langue choisie
+     par `audioTracks` ; Chrome : le master remonte a une piste, en blob:. */
+  const natifParPistes = !!nativeM && pistesNatives();
+  const src = nativeM
+    ? natifParPistes
+      ? bestStream!.url
+      : blobMaster(nativeM, nativeLang)
+    : bestStream!.directUrl
     ? bestStream!.url
-    : proxied(
-        bestStream!.url,
-        bestStream!.referer || streamData?.referer,
-        bestStream!.voeCookie,
-      );
+    : proxied(bestStream!.url, bestStream!.referer || streamData?.referer);
   // Record whether the current source plays straight from the host CDN so
   // onProviderSetup (which runs after this render and can't see bestStream in
   // scope) knows to strip the Referer on the underlying <video>. Only direct
@@ -5775,10 +6700,7 @@ export default function UniversalPlayer({
     : proxyConfigured
     ? `${PROXY_BASE}?url=${encodeURIComponent(innerUrl)}` +
       `&dl=1&filename=${encodeURIComponent(safeName + "." + ext)}` +
-      (refererParam ? `&referer=${encodeURIComponent(refererParam)}` : "") +
-      (bestStream!.voeCookie
-        ? `&vcookie=${encodeURIComponent(bestStream!.voeCookie)}`
-        : "")
+      (refererParam ? `&referer=${encodeURIComponent(refererParam)}` : "")
     : isM3U8
       ? `/api/v2/download-stream?url=${encodeURIComponent(innerUrl)}` +
         `&filename=${encodeURIComponent(safeName + ".ts")}` +
@@ -5793,7 +6715,7 @@ export default function UniversalPlayer({
   // trace). Keyed by the subtitle source list so it only rebuilds when the
   // stream's subtitles actually change.
   const subsKey = JSON.stringify(
-    (streamData?.subtitles || []).map((s) => [s.file || s.url, s.label, s.language, s.kind, s.default]),
+    (streamData?.subtitles || []).map((s) => [s.file || s.url, s.label, s.language, s.kind, s.default, s.type]),
   );
   if (!subsMemoRef.current || subsMemoRef.current.key !== subsKey) {
     subsMemoRef.current = {
@@ -5814,6 +6736,7 @@ export default function UniversalPlayer({
             language: s.language || "en",
             kind: (s.kind as any) || "subtitles",
             default: s.default,
+            type: s.type,
           };
         })
         .filter(Boolean),
@@ -5825,6 +6748,7 @@ export default function UniversalPlayer({
     language: string;
     kind: any;
     default?: boolean;
+    type?: Subtitle["type"];
   }>;
 
   // Subtitle mode of the CURRENT server, derived from its definition:
@@ -6150,6 +7074,69 @@ export default function UniversalPlayer({
     />
   ) : null;
 
+  // The two drill-in rows of the Settings menu. Each sub-panel shows the
+  // OTHER's row too, so opening one never hides the rest of the menu.
+  // Ambient lights: the switch toggles on the spot, the rest of the row drills
+  // into the sub-panel (toggle + blur).
+  const ambientMenuRow = (
+    <SettingsSubmenuRow
+      label={t("player.ambientLights")}
+      toggle={{
+        enabled: ctxAmbient,
+        onToggle: setAmbientCtx,
+        label: t("player.ambientEnable"),
+      }}
+      onOpen={() => {
+        setAutomationOpen(false);
+        setAmbientOpen(true);
+      }}
+      // Material "lightbulb_outline" icon.
+      iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
+    />
+  );
+  // Langue audio des flux lus en natif (anizone) : Chrome n'expose pas les
+  // pistes du master, on le remonte avec celle qu'on choisit.
+  const audioNatifCourant = nativeM?.audios.find((a) => a.language === nativeLang) || null;
+  const choisirAudio = (language: string) => {
+    setAudioOpen(false);
+    if (!nativeM || language === nativeLang) return;
+    const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
+    if (natifParPistes) {
+      // Safari : on change de piste sur place, sans recharger.
+      activePiste(v, language, nativeM.audios.find((a) => a.language === language)?.name);
+    } else {
+      resumeNatifRef.current = v ? { t: v.currentTime, play: !v.paused } : null;
+    }
+    setNativeAudio({ for: bestStream!.url, language });
+  };
+  const audioMenuRow =
+    nativeM && nativeM.audios.length > 1 ? (
+      <SettingsSubmenuRow
+        label={t("player.audioLanguage")}
+        hint={audioNatifCourant?.name}
+        onOpen={() => {
+          setAmbientOpen(false);
+          setAutomationOpen(false);
+          setAudioOpen(true);
+        }}
+        // Material "record_voice_over".
+        iconPath="M9 13c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0-6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm0 8c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm-6 4c.22-.72 3.31-2 6-2 2.7 0 5.8 1.29 6 2H3zM15.08 7.05c.84 1.18.84 2.71 0 3.89l1.68 1.69c2.02-2.02 2.02-5.07 0-7.27l-1.68 1.69zM20.07 2l-1.63 1.63c2.77 3.02 2.77 7.56 0 10.74L20.07 16c3.9-3.89 3.91-9.95 0-14z"
+      />
+    ) : null;
+  // Automation toggles (autoplay, auto-skip intro/outro, auto next episode),
+  // grouped to keep the main menu compact.
+  const automationMenuRow = (
+    <SettingsSubmenuRow
+      label={t("player.automation")}
+      onOpen={() => {
+        setAmbientOpen(false);
+        setAutomationOpen(true);
+      }}
+      // Material "fast_forward" icon.
+      iconPath="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"
+    />
+  );
+
   return (
     // `isolation: isolate` creates a new stacking context here. Without it,
     // the ambient's z-index:-1 would slip behind elements OUTSIDE this
@@ -6163,7 +7150,11 @@ export default function UniversalPlayer({
       style={{ isolation: "isolate" }}
     >
       {ambientEnabled && (
-        <LiveAmbient playerRef={playerRef} lit={firstFrameLit ?? null} />
+        <LiveAmbient
+          playerRef={playerRef}
+          lit={firstFrameLit ?? null}
+          blur={ctxAmbientBlur}
+        />
       )}
 
       <MediaPlayer
@@ -6177,6 +7168,13 @@ export default function UniversalPlayer({
         // a second one behind it only showed through the rounded corners.
         className="vds-player relative z-10 h-full w-full overflow-visible"
         src={playerSrc}
+        // Lecture native (anizone) : hls.js ne peut rien lire sur ce CDN.
+        preferNativeHLS={!!nativeM}
+        /* Sans hls.js, Vidstack ne sait pas deviner le type de flux d'un
+           master en blob: et le laisse a « unknown » — et la mise en page par
+           defaut ne rend alors RIEN : ni commandes, ni sous-titres (mesure le
+           25/11/2026). Tout ce qu'on lit en natif est de la VOD. */
+        {...(nativeM ? { streamType: "on-demand" as const } : {})}
         // Bigger buffers + fast-fail segment loading so seeking lands in
         // already-buffered data instead of a slow proxy→CDN round-trip.
         // Applied to the hls.js instance via provider-change (HLS only).
@@ -6221,6 +7219,15 @@ export default function UniversalPlayer({
         // A new stream can be a different shape — drop the previous
         // measurement so we never stretch the new video into the old box.
         onSourceChange={() => setVideoRatio(null)}
+        /* Safari : la langue de depart du chip, une fois les pistes connues
+           (et une seconde fois un peu apres : WebKit peut les publier apres
+           `loadedmetadata`). */
+        onLoadedMetadata={() => {
+          if (!natifParPistes) return;
+          const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
+          const nom = nativeM?.audios.find((a) => a.language === nativeLang)?.name;
+          if (!activePiste(v, nativeLang, nom)) setTimeout(() => activePiste(v, nativeLang, nom), 600);
+        }}
         // Disable Vidstack's built-in keyboard shortcuts ENTIRELY: our central
         // window-level handler (see the keydown effect) is the single source of
         // truth for every shortcut, driven by the user's keybindings. Leaving
@@ -6230,7 +7237,16 @@ export default function UniversalPlayer({
         // key without preventing Vidstack's default). It also double-fired bound
         // keys. Always off — playback-block is enforced by the <video> guard.
         keyDisabled
-        onError={() => onError?.("Playback error")}
+        onError={() => {
+          const v = playerElState?.querySelector("video") as HTMLVideoElement | null;
+          diag("erreur-lecteur", {
+            code: v?.error?.code,
+            message: v?.error?.message,
+            readyState: v?.readyState,
+            networkState: v?.networkState,
+          });
+          onError?.("Playback error");
+        }}
       >
         <MediaProvider>
           {/* L'image de l'episode, tant que rien n'est lance. Le `poster` passe
@@ -6285,6 +7301,7 @@ export default function UniversalPlayer({
               kind={t.kind}
               label={t.label}
               language={t.language}
+              type={t.type as any}
               /* Le repli « a defaut, la premiere piste » ne vaut que pour une
                  source qui ne s'est pas prononcee. Quand elle dit `none` — le
                  chip VF de frembed : on regarde un doublage francais, pas
@@ -6355,7 +7372,7 @@ export default function UniversalPlayer({
             try {
               // JS bundle only — a getServerSideProps route isn't data-prefetched
               // by the Pages Router, so this costs no function invocation.
-              router.prefetch(nextEpisodeHref);
+              router.prefetch(nextEpisodeHref, undefined, { priority: true });
             } catch {
               /* prefetch unsupported — the click still works, just colder */
             }
@@ -6374,21 +7391,32 @@ export default function UniversalPlayer({
           STABLE settingsHostRef the observer parks at the top of the open menu
           list. Same rationale as above: stable container → no portal teardown. */}
       {settingsHostAttached && settingsHostRef.current && createPortal(
-        automationOpen ? (
+        audioOpen && nativeM ? (
+          <>
+            <SettingsSubmenuHeader
+              label={t("player.audioLanguage")}
+              onBack={() => setAudioOpen(false)}
+            />
+            {nativeM.audios.map((a) => (
+              <SettingsToggleRow
+                key={a.language + a.uri}
+                label={a.name}
+                enabled={a.language === nativeLang}
+                onToggle={() => choisirAudio(a.language)}
+                iconPath="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"
+              />
+            ))}
+          </>
+        ) : automationOpen ? (
           /* ── Automation sub-panel ───────────────────────────────────
              Drilled into from the "Automation" row below. SkipOverlay
              reads playerPrefs and performs the actual skips / next-ep.
-             Ambient Lights stays pinned at the top so this quick toggle
-             is reachable from the sub-panel too (it used to vanish when
-             the sub-panel replaced the whole main list). */
+             The Ambient lights row stays pinned above it, and the
+             Automation row below the ambient sub-panel: each sub-panel
+             keeps the other's row where the main list had it, instead of
+             hiding the rest of the menu. */
           <>
-            <SettingsToggleRow
-              label={t("player.ambientLights")}
-              enabled={ctxAmbient}
-              onToggle={setAmbientCtx}
-              // Material "lightbulb_outline" icon.
-              iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
-            />
+            {ambientMenuRow}
             <SettingsSubmenuHeader
               label={t("player.automation")}
               onBack={() => setAutomationOpen(false)}
@@ -6472,6 +7500,35 @@ export default function UniversalPlayer({
               iconPath="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"
             />
           </>
+        ) : ambientOpen ? (
+          /* ── Ambient lights sub-panel ───────────────────────────────
+             Drilled into from the "Ambient lights" row below: the on/off
+             toggle and the blur (same value as Settings › Video player). */
+          <>
+            <SettingsSubmenuHeader
+              label={t("player.ambientLights")}
+              onBack={() => setAmbientOpen(false)}
+            />
+            <SettingsToggleRow
+              label={t("player.ambientEnable")}
+              enabled={ctxAmbient}
+              onToggle={setAmbientCtx}
+              // Material "lightbulb_outline" icon.
+              iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
+            />
+            <SettingsSliderRow
+              label={t("player.ambientBlur")}
+              value={ctxAmbientBlur}
+              min={AMBIENT_BLUR_MIN}
+              max={100}
+              unit=" %"
+              disabled={!ctxAmbient}
+              onChange={setAmbientBlurCtx}
+              // Material "blur_on" icon.
+              iconPath="M6 13c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm-3 .5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zM6 5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm15 5.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zM14 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1zm0-3.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zm-11 10c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm7 7c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm0-17c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zM10 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1zm0 5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm8 .5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm3 8.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zM14 17c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 3.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm-4-12c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0 8.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm4-4.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-4c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"
+            />
+            {automationMenuRow}
+          </>
         ) : (
           <>
             {isSmallLayout && (
@@ -6509,40 +7566,56 @@ export default function UniversalPlayer({
                 )}
               </>
             )}
-            <SettingsToggleRow
-              label={t("player.ambientLights")}
-              enabled={ctxAmbient}
-              onToggle={setAmbientCtx}
-              // Material "lightbulb_outline" icon.
-              iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
-            />
-            {/* Drill-in to the player automation toggles (autoplay, auto-skip
-                intro/outro, auto next episode). Grouped to keep the main menu
-                compact. */}
-            <SettingsSubmenuRow
-              label={t("player.automation")}
-              onOpen={() => setAutomationOpen(true)}
-              // Material "fast_forward" icon.
-              iconPath="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"
-            />
+            {audioMenuRow}
+            {ambientMenuRow}
+            {automationMenuRow}
             {/* No stats row here — the video-stats overlay is reachable via its
                 keyboard shortcut (toggleStats), not a menu toggle (per request). */}
-            {/* Opens the visual keyboard shortcut editor overlay. */}
-            <SettingsActionRow
-              label={t("shortcuts.configure")}
-              onClick={() => setShortcutEditorOpen(true)}
-              // Material "keyboard" icon.
-              iconPath="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"
-            />
+            {touchUi ? (
+              /* Tactile : les actions que le PC n'offre qu'au clavier. */
+              <>
+                <SettingsActionRow
+                  label={t("shortcuts.actions.toggleStats")}
+                  onClick={() => runAction("toggleStats")}
+                  // Material "query_stats".
+                  iconPath="M19.88 18.47c.44-.7.7-1.51.7-2.39 0-2.49-2.01-4.5-4.5-4.5s-4.5 2.01-4.5 4.5 2.01 4.5 4.49 4.5c.88 0 1.7-.26 2.39-.7L21.58 23 23 21.58l-3.12-3.11zm-3.8.11c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zM3 13h3v8H3zm5-4h3v12H8zm5 .5h3v2.39c-1.15.25-2.17.84-2.96 1.66H13V9.5zM18 3h3v7.47c-.86-.6-1.88-.96-3-.96V3z"
+                />
+                <SettingsActionRow
+                  label={t("shortcuts.actions.screenshot")}
+                  onClick={() => runAction("screenshot")}
+                  // Material "photo_camera".
+                  iconPath="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
+                />
+                <SettingsActionRow
+                  label={t("shortcuts.actions.copyTimestamp")}
+                  onClick={() => runAction("copyTimestamp")}
+                  // Material "link".
+                  iconPath="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"
+                />
+                <SettingsActionRow
+                  label={t("shortcuts.actions.rotate")}
+                  onClick={() => runAction("rotate")}
+                  // Material "rotate_right".
+                  iconPath="M15.55 5.55 11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42 1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"
+                />
+              </>
+            ) : (
+              /* Opens the visual keyboard shortcut editor overlay. */
+              <SettingsActionRow
+                label={t("shortcuts.configure")}
+                onClick={() => setShortcutEditorOpen(true)}
+                // Material "keyboard" icon.
+                iconPath="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"
+              />
+            )}
           </>
         ),
         settingsHostRef.current,
       )}
 
       {/* No exit cross: the fullscreen button itself toggles pseudo-fullscreen
-          off. To make that reliable we keep the control bar from auto-hiding
-          while in pseudo-fullscreen (see the controls.pause() effect), so the
-          fullscreen button is always visible and a single tap exits. */}
+          off. The bar auto-hides like everywhere else (24/10/2026): a first tap
+          brings it back, a second one on the button exits. */}
 
       {/* Hover preview — actual video frame at the cursor position on the
           scrubber. DISABLED for noCors direct streams (sendvid, sibnet cvn):

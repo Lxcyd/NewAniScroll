@@ -34,6 +34,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { createClient } from "@libsql/client";
 import { DISPLAYED_HOSTS } from "../../lib/hostRegistry.js";
+import { migrate } from "../../lib/db/opedHostSkipsSchema.js";
 import { implausibleReason } from "./lib/opedPlausibility.mjs";
 
 const args = Object.fromEntries(
@@ -56,39 +57,6 @@ const BATCH_ID =
 if (!REVERT && !fs.existsSync(IN)) {
   console.error(`[import-host] input not found: ${IN}`);
   process.exit(1);
-}
-
-const CREATE_SQL = `
-CREATE TABLE IF NOT EXISTS oped_host_skips (
-  mal_id             INTEGER NOT NULL,
-  episode            INTEGER NOT NULL,
-  lang               TEXT    NOT NULL,
-  host               TEXT    NOT NULL,
-  op_start           REAL,
-  op_end             REAL,
-  op_votes           INTEGER,
-  ed_start           REAL,
-  ed_end             REAL,
-  ed_from_end_start  REAL,
-  ed_from_end_end    REAL,
-  ed_votes           INTEGER,
-  duration           REAL,
-  source             TEXT    NOT NULL DEFAULT 'audio',
-  confirmed_by_video INTEGER NOT NULL DEFAULT 0,
-  algo_version       INTEGER NOT NULL DEFAULT 1,
-  serve              INTEGER NOT NULL DEFAULT 0,
-  updated_at         INTEGER NOT NULL,
-  batch_id           TEXT,
-  PRIMARY KEY (mal_id, episode, lang, host)
-)`;
-
-/** Migration defensive et idempotente (meme motif que player_map.algo_version). */
-async function ensureBatchColumn(db) {
-  try {
-    await db.execute("ALTER TABLE oped_host_skips ADD COLUMN batch_id TEXT");
-  } catch {
-    /* deja presente */
-  }
 }
 
 const allowed = new Set(DISPLAYED_HOSTS);
@@ -196,6 +164,11 @@ function rowsFromRecord(rec, impossible) {
       impossible.push(x),
     );
     const serve = !!(op || ed);
+    /* v2 : les controles ci-dessus portent sur l'horloge du lecteur (comme la
+       duree) ; on ecrit l'horloge du FICHIER, que le lecteur reconvertit avec
+       le recalage reellement pose par hls.js. */
+    const clock = typeof hd.clock_offset === "number" ? hd.clock_offset : null;
+    const toPts = (t) => (t == null || clock == null ? t : Math.round((t + clock) * 1000) / 1000);
     const confirmed =
       (op && op.confirmed_by_video === true) ||
       (ed && ed.confirmed_by_video === true);
@@ -204,11 +177,11 @@ function rowsFromRecord(rec, impossible) {
       episode,
       lang,
       host,
-      opStart: op ? op.start : null,
-      opEnd: op ? op.end : null,
+      opStart: op ? toPts(op.start) : null,
+      opEnd: op ? toPts(op.end) : null,
       opVotes: op ? op.votes ?? null : null,
-      edStart: ed ? ed.start : null,
-      edEnd: ed ? ed.end : null,
+      edStart: ed ? toPts(ed.start) : null,
+      edEnd: ed ? toPts(ed.end) : null,
       edFromEndStart: ed ? ed.from_end_start ?? null : null,
       edFromEndEnd: ed ? ed.from_end_end ?? null : null,
       edVotes: ed ? ed.votes ?? null : null,
@@ -218,6 +191,7 @@ function rowsFromRecord(rec, impossible) {
       algoVersion: Number(hd.algo_version ?? 1),
       serve: serve ? 1 : 0,
       updatedAt: now,
+      clockOffset: clock,
     });
   }
   return { rows: out, rejected };
@@ -229,7 +203,7 @@ if (REVERT) {
     url: process.env.TURSO_DATABASE_URL,
     authToken: process.env.TURSO_AUTH_TOKEN,
   });
-  await ensureBatchColumn(db);
+  await migrate(db);
   const n = await db.execute({
     sql: "select count(*) c from oped_host_skips where batch_id = ?",
     args: [REVERT],
@@ -316,8 +290,7 @@ const db = createClient({
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
-await db.execute(CREATE_SQL);
-await ensureBatchColumn(db);
+await migrate(db);
 console.log(`[import-host] lot "${BATCH_ID}" — reversible via --revert=${BATCH_ID}`);
 
 let written = 0;
@@ -329,8 +302,8 @@ for (let i = 0; i < rows.length; i += 100) {
               (mal_id, episode, lang, host, op_start, op_end, op_votes,
                ed_start, ed_end, ed_from_end_start, ed_from_end_end, ed_votes,
                duration, source, confirmed_by_video, algo_version, serve,
-               updated_at, batch_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               updated_at, batch_id, clock_offset)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(mal_id, episode, lang, host) DO UPDATE SET
               op_start = excluded.op_start,
               op_end = excluded.op_end,
@@ -346,12 +319,13 @@ for (let i = 0; i < rows.length; i += 100) {
               algo_version = excluded.algo_version,
               serve = excluded.serve,
               updated_at = excluded.updated_at,
-              batch_id = excluded.batch_id`,
+              batch_id = excluded.batch_id,
+              clock_offset = excluded.clock_offset`,
       args: [
         r.malId, r.episode, r.lang, r.host, r.opStart, r.opEnd, r.opVotes,
         r.edStart, r.edEnd, r.edFromEndStart, r.edFromEndEnd, r.edVotes,
         r.duration, r.source, r.confirmedByVideo, r.algoVersion, r.serve,
-        r.updatedAt, BATCH_ID,
+        r.updatedAt, BATCH_ID, r.clockOffset ?? null,
       ],
     })),
     "write",

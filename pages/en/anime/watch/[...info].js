@@ -3,7 +3,6 @@ import { UsersIcon } from "@heroicons/react/24/solid";
 import Details from "@/components/watch/primary/details";
 import EpisodeLists from "@/components/watch/secondary/episodeLists";
 import ServerSelector from "@/components/watch/primary/serverSelector";
-import Recommendations from "@/components/anime/v2/Recommendations";
 import Footer from "@/components/shared/footer";
 // The v2 design tokens, scoped. `.tokens` carries the custom properties the
 // info-page components read, WITHOUT that page's furniture (background,
@@ -17,8 +16,31 @@ import { preloadPlayerCode } from "@/lib/watch/playerCode";
    l'hydratation. `dynamic()` ne les demandait qu'au premier rendu de
    <UniversalPlayer>, c'est-a-dire apres la source ET la liste d'episodes : sur
    une arrivee directe, tout le telechargement du lecteur s'ajoutait en serie. */
-preloadPlayerCode();
+/* SEULEMENT SI CETTE PAGE EST CELLE AFFICHEE (25/11/2026, passe vitesse). Next
+   EXECUTE aussi ce module quand il precharge la page depuis un lien visible
+   (route-loader : prefetch puis loadRoute au repos) : sur la fiche mobile, ca
+   tirait ~300 Ko de lecteur et de hls.js avant l'image principale, sans que
+   personne ait demande a regarder. Les chemins qui menent ici prechauffent
+   deja le lecteur eux-memes (bouton « Regarder », fiche apres load). */
+if (typeof window !== "undefined" && /\/anime\/watch\//.test(window.location.pathname)) {
+  preloadPlayerCode();
+}
 // Vidstack uses Web Components — must be loaded client-only or hydration fails.
+/* L'anime a-t-il FINI sa diffusion ? (20/11/2026, Luc)
+   Le dernier episode SORTI d'un anime en cours n'est pas son dernier episode :
+   le marquer « Termine » ou proposer la note y etait faux. FINISHED et
+   CANCELLED disent fini ; sans statut (vieille copie), un total connu et
+   aucune prochaine diffusion valent fin. */
+function animeFinished(info) {
+  const s = info?.status;
+  if (s) return s === "FINISHED" || s === "CANCELLED";
+  return info?.episodes != null && !info?.nextAiringEpisode;
+}
+
+/* Sous la ligne de flottaison : son JS sort du chunk de la page (20/11/2026).
+   ssr garde, donc le HTML ne change pas. */
+const Recommendations = dynamic(() => import("@/components/anime/v2/Recommendations"));
+
 const UniversalPlayer = dynamic(
   () => import("@/components/watch/primary/UniversalPlayer"),
   {
@@ -74,18 +96,19 @@ import { getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSou
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { requestSource } from "@/lib/watch/sourceRequest";
-import { ABSENCE_PROUVEE } from "@/lib/watch/serverVisibility";
+import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
-import { getPrefetchedEpisodes, setPrefetchedEpisodes, clearPrefetchedEpisodesFor } from "@/lib/watch/episodePrefetch";
+import { getPrefetchedEpisodes, clearPrefetchedEpisodesFor, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { getPrefetchedInfo, clearPrefetchedInfoFor } from "@/lib/watch/infoPrefetch";
 import { hasFreshUserList, peekListEntry } from "@/lib/anilist/userListCache";
-import { markComplete, getProgress, isCompleted } from "@/lib/watch/progress";
+import { markComplete, getProgress, isCompleted, getResumeTime, watchedEnough } from "@/lib/watch/progress";
 import { getSyncPrefs } from "@/lib/prefs/syncPrefs";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import Link from "next/link";
-import MobileNav from "@/components/shared/MobileNav";
 import { Navbar } from "@/components/shared/NavBar";
 import { useSession } from "next-auth/react";
+import { useShowAdultReady } from "@/lib/prefs/adultPrefs";
+import AdultBlocked from "@/components/shared/AdultBlocked";
 import { useListStatus } from "@/lib/list/useListStatus";
 const ReportModal = dynamic(() => import("@/components/shared/ReportModal"), {
   ssr: false,
@@ -100,11 +123,12 @@ const ListEditor = dynamic(() => import("@/components/listEditor"), {
 import Skeleton from "react-loading-skeleton";
 import Head from "next/head";
 import { useRouter } from "next/router";
-import { touchHistory } from "@/lib/profile/history";
+import { touchHistory, rowBefore } from "@/lib/profile/history";
 import RateModal from "@/components/shared/RateModal";
 import { notify } from "@/lib/notifications/noticeStore";
 import { useWatchParty } from "@/lib/watch2gether/useWatchParty";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
+import { diag, flushDiag } from "@/lib/diag";
 // Watch-party UI: split out of the page bundle. It only ever renders behind
 // `party || partyUIOpen` (see `partyPanelBlock` below), and it drags the whole
 // chat stack — composer, member menu, and the ~24 kB unicode + anime emoji
@@ -222,9 +246,24 @@ export async function getServerSideProps(context) {
      copy is cached, hence 30 min (vs 6 h there) + a day of
      stale-while-revalidate. */
   context.res.setHeader("Cache-Control", "public, max-age=60");
+  /* Une journee de « stale » sur dev aussi (01/10/2026). Elle avait ete ramenee
+     a 60 s sur dev le 28/09, sur l'idee qu'une copie perimee survivait aux
+     deploiements ; or un deploiement vide le cache du bord (devlog infra du
+     20/09). Le seul effet mesure : passe 30 min, chaque ouverture attendait un
+     rendu complet, 2,3 a 5 s de document avant meme la source du lecteur. */
   context.res.setHeader(
     "CDN-Cache-Control",
     "public, s-maxage=1800, stale-while-revalidate=86400",
+  );
+  /* Les connexions du lecteur, annoncees dans l'EN-TETE (27/11/2026) : le
+     navigateur les ouvre avant meme d'avoir lu le HTML, et Cloudflare (Early
+     Hints, a activer dans le tableau de bord) les renvoie en 103 pendant que
+     la page se genere. Meme liste que les <link rel="preconnect"> du <Head>. */
+  context.res.setHeader(
+    "Link",
+    [PROXY_BASE, "https://ansembed.net", "https://vidmoly.to"]
+      .map((o) => `<${o}>; rel=preconnect; crossorigin`)
+      .join(", "),
   );
 
   const [aniId, provider] = query?.info;
@@ -238,9 +277,18 @@ export async function getServerSideProps(context) {
   const watchId =
     aniId && epiNumber ? `${aniId}-${epiNumber}` : query?.id || null;
 
+  /* Chronometre du rendu, rendu dans `Server-Timing` : un document froid
+     coutait 2,3 a 5 s (banc player-timeline, 01/10/2026) sans qu'on sache
+     quel appel les prenait. Lisible dans l'onglet Reseau et par le banc. */
+  const t0 = Date.now();
+  const temps = [];
+  const chrono = (nom, depuis) => temps.push(`${nom};dur=${Date.now() - depuis}`);
+
   // Started now, awaited after the metadata: on a cold function it is a
   // Postgres round trip that used to sit in front of the AniList fetch.
-  const removedPromise = getRemovedMedia().catch(() => null);
+  const removedPromise = getRemovedMedia()
+    .catch(() => null)
+    .finally(() => chrono("retires", t0));
 
   // ── Non-blocking metadata resolution ──────────────────────────────────
   // Navigation here is SPA (router.push from the info page), but the Pages
@@ -260,11 +308,36 @@ export async function getServerSideProps(context) {
     data = { data: { Media: { ...mem, mediaListEntry: null } } };
   }
 
-  // 2. Cold/direct hit only: fetch from AniList with a tight timeout. We don't
+  /* 2. La copie Turso, AVANT AniList (01/10/2026). L'ordre inverse faisait
+        attendre a chaque ouverture froide la chaine cache Redis → sante →
+        limiteur → AniList → ecriture Redis, soit l'essentiel des 2,3 a 5 s du
+        document — et la source du lecteur ne part qu'une fois le document
+        recu. Une ligne lue par cle primaire repond en ~0,1 s. On ne la prend
+        que FRAICHE (`expires_at` : 1 h pour une serie en cours, 30 j terminee)
+        et complete ; perimee, elle reste en main comme repli si AniList
+        echoue, sans seconde lecture. Cout : une lecture Turso par rendu froid,
+        contre un appel AniList et quatre commandes Redis economises. */
+  let copie = null;
+  if (!data?.data?.Media) {
+    const t = Date.now();
+    try {
+      copie = await getCachedAnime(Number(aniId));
+    } catch (e) {
+      console.warn(`[watch SSR] DB read failed for ${aniId}:`, e?.message);
+    }
+    chrono("turso", t);
+    const d = copie?.data;
+    if (d?.title && "recommendations" in d && !copie.isStale) {
+      data = { data: { Media: { ...d, mediaListEntry: null } } };
+    }
+  }
+
+  // 3. Cold/direct hit only: fetch from AniList with a tight timeout. We don't
   //    want a full render with no metadata on a shared link, but we also never
   //    block longer than ~2.5s — the client will hydrate the rest.
   const simulateDown = process.env.ANILIST_SIMULATE_DOWN === "1";
   if (!data?.data?.Media) {
+    const t = Date.now();
     try {
       if (simulateDown) throw new Error("simulated AniList outage");
       // No `authToken`: this response is shared by every visitor (and cached
@@ -287,21 +360,17 @@ export async function getServerSideProps(context) {
     } catch (e) {
       console.warn(`[watch SSR] AniList fetch failed for ${aniId}:`, e.message);
     }
+    chrono("anilist", t);
   }
 
-  // 3. Last-resort persistent fallback (AniList slow/down on a cold hit).
-  if (!data?.data?.Media) {
-    try {
-      const cached = await getCachedAnime(Number(aniId));
-      if (cached?.data) {
-        data = { data: { Media: { ...cached.data, mediaListEntry: null } } };
-      }
-    } catch (e) {
-      console.warn(`[watch SSR] DB fallback failed for ${aniId}:`, e?.message);
-    }
+  // 4. AniList slow/down on a cold hit: the stale copy read above.
+  if (!data?.data?.Media && copie?.data) {
+    data = { data: { Media: { ...copie.data, mediaListEntry: null } } };
   }
 
   const removed   = await removedPromise;
+  chrono("total", t0);
+  context.res.setHeader("Server-Timing", temps.join(", "));
   const isRemoved = removed?.find((i) => +i?.aniId === +aniId);
   if (isRemoved) {
     return { redirect: { destination: "/en/removed", permanent: false } };
@@ -342,6 +411,13 @@ export default function Watch({
   epiNumber,
   aniId,
 }) {
+  /* Le lecteur des le PREMIER rendu (une fois) : couvre l'arrivee par
+     navigation interne, ou le module a pu etre execute en avance depuis la
+     fiche sans rien precharger (cf. le haut du fichier). Idempotent. */
+  useState(() => {
+    if (typeof window !== "undefined") preloadPlayerCode();
+    return null;
+  });
   const titlePref = useTitlePref();
   const { t } = useTranslation();
   /* Client-side, deliberately: the SSR render is shared by every visitor so it
@@ -351,6 +427,7 @@ export default function Watch({
      is null for the first paint of a cold load, so anything reading it must
      tolerate that (they all do: modals, list buttons and effects). */
   const { data: sessions } = useSession();
+  const showAdult = useShowAdultReady();
 
   // ── Client-hydratable metadata ────────────────────────────────────────
   // `info` no longer relies solely on the SSR prop. To make SPA navigation
@@ -702,8 +779,12 @@ export default function Watch({
     // we want to remember the user's intentional choice.
     setActiveServer((current) => {
       if (current !== id) return current;
-      return pickNextServer(id) || current;
+      const suivant = pickNextServer(id) || current;
+      diag("bascule", { server: id, reason, hostDown, vers: suivant });
+      flushDiag("bascule");
+      return suivant;
     });
+    diag("echec", { server: id, reason, hostDown });
   }, [pickNextServer]);
 
   /* Le lecteur doute : on prepare le SUIVANT pendant qu'il finit ses essais.
@@ -755,7 +836,11 @@ export default function Watch({
          qu'on refuse sur la page info (visiteur qui ne regardera peut-etre
          jamais) mais qui se justifie ici : la personne regarde deja, et c'est
          le prix d'une bascule instantanee. */
-      void warmStream(data, undefined, { viaProxy: true });
+      void warmStream(data, undefined, {
+        viaProxy: true,
+        // Le suivant reprendra au point sauvegarde : c'est ce segment qu'on chauffe.
+        at: info?.id ? getResumeTime(info.id, epiNumber) : 0,
+      });
     },
     [info?.id, info?.idMal, info?.title, epiNumber, dub, pickNextServer],
   );
@@ -796,7 +881,8 @@ export default function Watch({
       // demarrage, fait pendant que l'episode courant se termine.
       warmClientExtract(data);
       const flux = data?.streams?.[0] || data?.sources?.[0];
-      if (flux?.directUrl && /\.m3u8(\?|$)/i.test(flux.url || "")) {
+      // Pas un flux natif (anizone) : son CDN refuse tout fetch() venu d'ici.
+      if (flux?.directUrl && !flux.native && /\.m3u8(\?|$)/i.test(flux.url || "")) {
         preconnectOrigin(flux.url);
         prechargeManifeste(flux.url);
       }
@@ -835,7 +921,13 @@ export default function Watch({
     // Via getServerPref/getAnimeServer (et non localStorage brut) : ils ecartent
     // — et purgent — une preference qui designe un serveur retire, cf.
     // lib/prefs/serverPref.ts.
-    const pref = getAnimeServer(aniId) || getServerPref() || null;
+    //   0. un `?server=<id>` dans l'URL — lien de verification (page de
+    //      controle des timings OP/ED) : il impose le lecteur pour CE
+    //      chargement seulement, sans rien epingler, comme un essai de megaplay.
+    const serveurUrl = new URLSearchParams(window.location.search).get("server");
+    const impose = serveurUrl && getServer(serveurUrl) ? serveurUrl : null;
+    if (impose) triedFailedRef.current.delete(impose);
+    const pref = impose || getAnimeServer(aniId) || getServerPref() || null;
     preferredServerRef.current = pref;
 
     /* Ce que la page info a PROUVE mort pendant que la personne lisait la
@@ -859,13 +951,24 @@ export default function Watch({
        parfois autre chose. */
     const sansVf = vfPossible(info?.idMal) ? null : ["vf"];
     sansVfRef.current = sansVf;
-    const recales = getPlannedFailures(aniId);
+    /* Le lecteur IMPOSE par l'URL n'herite pas d'un echec de la page info :
+       ce verdict le remettait dans les deux memoires juste apres qu'on l'en
+       avait retire, et le filet de securite basculait avant meme la lecture.
+       S'il est vraiment mort, il echouera ICI, et la bascule normale jouera. */
+    const recales = getPlannedFailures(aniId).filter((id) => id !== impose);
     // Hors catalogue frembed : on ne le propose pas, ni ici ni a la bascule.
     if (!frembedPossible(aniId)) {
       SERVERS.filter((s) => /^frembed/.test(s.id)).forEach((s) =>
         triedFailedRef.current.add(s.id),
       );
     }
+    diag("choix", {
+      impose,
+      pref,
+      recales,
+      frembedPossible: frembedPossible(aniId),
+      ep: epiNumber,
+    });
     if (recales.length) {
       recales.forEach((id) => triedFailedRef.current.add(id));
       setFailedServers((prev) => {
@@ -930,7 +1033,7 @@ export default function Watch({
     // no saved preference we keep the megaplay default.
     // …sauf s'il vient d'etre prouve mort pour cet episode : on laisse alors le
     // filet de securite choisir, plutot que d'ouvrir un lecteur qu'on sait KO.
-    if (pref && !recales.includes(pref)) {
+    if (pref && (pref === impose || !recales.includes(pref))) {
       appliedPrefRef.current = true;
       setActiveServer(pref);
     }
@@ -1016,6 +1119,12 @@ export default function Watch({
        etait precisement le tourniquet — mieux vaut un lecteur arrete, dont
        l'erreur est lisible, qu'une ronde qui donne l'illusion d'essayer. */
     if (firstConfirmed && firstConfirmed !== activeServer) {
+      diag("bascule-filet", {
+        server: activeServer,
+        raison: failedServers.get(activeServer),
+        vers: firstConfirmed,
+      });
+      flushDiag("bascule-filet");
       setActiveServer(firstConfirmed);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1070,6 +1179,7 @@ export default function Watch({
       if (reason === "banned") notify.error(t("party.toastBanned"));
       else if (reason === "inactive") notify.error(t("party.toastInactive"));
       else if (reason === "locked") notify.error(t("party.toastLocked"));
+      else if (reason === "full") notify.error(t("party.toastFull"));
       else notify.error(t("party.toastNotFound"));
       stripParty();
     },
@@ -1353,6 +1463,9 @@ export default function Watch({
         provider,
         dub: !!dub,
         createdAt: new Date().toISOString(),
+        /* La dernière ligne vraiment regardée, si cette ouverture n'atteint
+           pas la minute (cf. rowBefore, lib/profile/history.ts). */
+        before: rowBefore(prev, Number(epiNumber), (ep) => watchedEnough(getProgress(info.id, ep))),
       };
       localStorage.setItem("artplayer_settings", JSON.stringify(existing));
       touchHistory();
@@ -1527,17 +1640,14 @@ export default function Watch({
            hoquet condamnait le titre, la vignette et precedent/suivant pour
            toute la duree de la page. On avale donc, et le nonce `tentative` le
            rejoue au retour du reseau (21/09/2026). */
-        try {
-          const res = await fetch(
-            `/api/v2/episode/${info.id}?releasing=${
-              info.status === "RELEASING" ? "true" : "false"
-            }${dub ? "&dub=true" : ""}`
-          );
-          raw = res.ok ? await res.json() : null;
-        } catch {
-          raw = null;
-        }
-        if (Array.isArray(raw)) setPrefetchedEpisodes(info.id, !!dub, raw);
+        // prefetchEpisodeList rejoint la requete de la page info si elle est
+        // encore en vol (map inflight) au lieu d'en lancer une seconde ; il
+        // avale deja les pannes reseau (null) et remplit le cache (20/11).
+        raw = await prefetchEpisodeList(info.id, {
+          releasing: info.status === "RELEASING",
+          dub: !!dub,
+          priority: "high",
+        });
       }
 
       const response = Array.isArray(raw) ? raw : [];
@@ -1632,6 +1742,10 @@ export default function Watch({
               nextNumber: nextEpisode?.number || null,
               dub: !!dub,
               createdAt: new Date().toISOString(),
+              // Cf. l'écriture à l'ouverture, plus haut.
+              before: rowBefore(existing[entryKey], Number(currentEpisode.number), (ep) =>
+                watchedEnough(getProgress(info.id, ep)),
+              ),
             };
             localStorage.setItem("artplayer_settings", JSON.stringify(existing));
             touchHistory();
@@ -1681,6 +1795,7 @@ export default function Watch({
             aniId: aniListId,
             episode: episodeNumber,
             total,
+            finished: animeFinished(info),
             title: info?.title,
             coverImage:
               info?.coverImage?.large || info?.coverImage?.extraLarge || null,
@@ -1696,7 +1811,7 @@ export default function Watch({
          minutes apres l'ouverture de la page -- si tant est que ca arrive. */
       import("@/lib/badges/facts")
         .then((facts) => {
-          const host = serverToHost(activeServerRef.current);
+          const host = serverToHost(activeServerRef.current)?.host;
           if (host) facts.recordHost(host);
           /* « Deux voix » : le meme episode vu en VO puis en VF. La trace par
              episode vit en sessionStorage, seule la conclusion est gardee. */
@@ -1730,10 +1845,9 @@ export default function Watch({
              l'anime, et le faire le jour ou l'episode est tombe. Un anime
              deja termine (`nextAiringEpisode` absent) ne peut plus donner ce
              badge, ce qui est exact : sa derniere sortie est passee. */
-          if (total && Number(episodeNumber) === total && next?.airingAt) {
-            const airedAt = (next.airingAt - 7 * 86400) * 1000;
-            if (Math.abs(Date.now() - airedAt) < 86400_000) facts.recordFlag("dayOne");
-          }
+          /* (24/11/2026) Plus de drapeau ici : `total` vaut le dernier épisode SORTI
+             quand la série est en cours, ce qui donnait le badge à tort. Il se
+             calcule depuis les dates de diffusion (lib/badges/airingBackfill.ts). */
         })
         .catch(() => {});
     },
@@ -1749,10 +1863,19 @@ export default function Watch({
       (info?.nextAiringEpisode?.episode ? info.nextAiringEpisode.episode - 1 : null),
     [info],
   );
+  /* Le DERNIER episode, et pas le dernier SORTI (20/11/2026, Luc) : pour un
+     anime en cours, `totalEpisodes` vaut souvent l'episode le plus recent, et
+     la popup de note s'ouvrait a chaque nouvel episode. Rien avant la fin de
+     la diffusion (cf. animeFinished). */
   const isFinalEpisode = useMemo(() => {
     const ep = parseInt(epiNumber, 10);
-    return totalEpisodes != null && Number.isFinite(ep) && ep >= totalEpisodes;
-  }, [epiNumber, totalEpisodes]);
+    return (
+      animeFinished(info) &&
+      totalEpisodes != null &&
+      Number.isFinite(ep) &&
+      ep >= totalEpisodes
+    );
+  }, [epiNumber, totalEpisodes, info]);
   // Single-episode work (film / OVA): the rate popup should wait until the very
   // end rather than fire at 88%, since there's no ED/preview tail.
   const isSingleEpisode = useMemo(
@@ -1987,10 +2110,16 @@ export default function Watch({
       // sur un serveur confirme des qu'il voit ce marquage : un 503 isolé
       // suffisait donc a reprendre a l'utilisateur le lecteur qu'il venait de
       // choisir, sous ses yeux. On redemande avant de conclure.
+      //
+      // Seul `retry` se redemande (01/10/2026). Une absence, meme non prouvee,
+      // est une reponse GARDEE : 30 s par le navigateur, 5 min au bord, 10 min
+      // en Redis. Les deux essais relisaient donc la meme reponse dans le cache
+      // du navigateur, en 1 ms chacun (banc player-timeline, ansembed sur
+      // Haikyu!!) : 1,7 s de roue avant la bascule, sans qu'aucun des deux
+      // puisse rendre autre chose. Un 503, lui, est `no-store`.
       for (
         let attempt = 0;
-        (out.kind === "retry" || (out.kind === "absent" && !out.hard)) &&
-        attempt < DECOY_RETRIES;
+        out.kind === "retry" && attempt < DECOY_RETRIES;
         attempt++
       ) {
         await new Promise((r) => setTimeout(r, DECOY_BACKOFF_MS[attempt]));
@@ -1998,6 +2127,15 @@ export default function Watch({
         out = await askSource();
         if (signal?.aborted) return;
       }
+
+      diag("source", {
+        server: serverId,
+        kind: out.kind,
+        status: out.status,
+        hard: out.hard,
+        iframe: out.kind === "ok" ? !!out.data?.iframe : undefined,
+        flux: out.kind === "ok" ? String(out.data?.streams?.[0]?.url || "").slice(0, 90) : undefined,
+      });
 
       if (out.kind === "absent") {
         setHlsData({ error: true });
@@ -2145,7 +2283,9 @@ export default function Watch({
     // meant if the user changed away from the default before the probe
     // completed, the original default never got marked as confirmed and
     // disappeared from the selector.)
-    const toProbe = SERVERS.filter((s) => s.type === "hls" || s.type === "api");
+    const toProbe = SERVERS.filter(
+      (s) => (s.type === "hls" || s.type === "api") && lisibleIci(s),
+    );
 
     const controller = new AbortController();
     // On phones / Save-Data mode the previous 8-way fan-out competes with the
@@ -2943,7 +3083,10 @@ export default function Watch({
             onFinalEpisodeNearEnd={handleFinalEpisodeNearEnd}
             party={party}
             downloadName={`${(info?.title?.romaji || info?.title?.english || "anime").replace(/\s+/g, "_")}_E${epiNumber}${dub ? "_DUB" : ""}`}
-            onDoubt={() => prewarmNext(server.id)}
+            onDoubt={(raison) => {
+              diag("doute", { server: server.id, raison });
+              prewarmNext(server.id);
+            }}
             onPrepareNextEpisode={() => prepareEpisode(nextEp?.number)}
             onFirstFrame={() => {
               premiereImageRef.current = true;
@@ -3070,7 +3213,11 @@ export default function Watch({
          d'episodes, du temps ou elle le suivait dans la meme colonne. La liste
          est descendue d'une rangee ; cette marge ne separait donc plus rien et
          empechait le panneau d'aller jusqu'au bas de la barre de serveurs. */
-      <div className="mb-4 lg:mb-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+      /* `max-lg:relative max-lg:z-10` : sur telephone le panneau est juste sous
+         le lecteur, la ou s'etale le halo de l'ambilight (des canvas plus larges
+         que l'ecran, sans pointeur) — il passait par-dessus et floutait
+         l'en-tete. La fiche (details.tsx) est en z-10 pour la meme raison. */
+      <div className="mb-4 max-lg:relative max-lg:z-10 lg:mb-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         <div className="h-[60vh] max-h-[520px] lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1">
           <WatchPartyPanel
             party={party}
@@ -3085,6 +3232,9 @@ export default function Watch({
     )
   );
 
+  /* Une page -18 est cachee tant que le reglage n'est pas LU comme allume : pas un instant de contenu. */
+  if (info?.isAdult && showAdult !== true) return <AdultBlocked />;
+
   return (
     <>
       <Head>
@@ -3096,9 +3246,9 @@ export default function Watch({
             for older browsers that ignore preconnect. */}
         {/* ansembed.net : l'embed du lecteur PAR DEFAUT, que le navigateur lit
             lui-meme (clientVidmoly) — le premier aller-retour hors de chez nous
-            sur le chemin de la premiere image. sendvid est retire. */}
+            sur le chemin de la premiere image. sendvid est retire, sibnet
+            mort (lib/lecteurs.json) : plus de connexion ouverte pour lui. */}
         <link rel="preconnect" href="https://ansembed.net" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://video.sibnet.ru" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://vidmoly.to" crossOrigin="anonymous" />
         {/* Warm the video proxy Worker unconditionally: the env var is only a
             build-time override, and when it's unset the player still hardcodes
@@ -3107,7 +3257,6 @@ export default function Watch({
         <link rel="preconnect" href={PROXY_BASE} crossOrigin="anonymous" />
         <link rel="dns-prefetch" href={PROXY_BASE} />
         <link rel="dns-prefetch" href="https://ansembed.net" />
-        <link rel="dns-prefetch" href="https://video.sibnet.ru" />
         <link rel="dns-prefetch" href="https://vidmoly.to" />
         {/* hls.js ne vient plus de jsDelivr mais du bundle, precharge avec le
             chunk du lecteur (preloadPlayerCode, en tete de ce module). */}
@@ -3221,7 +3370,6 @@ export default function Watch({
           shrink={true}
           paddingY={`py-2 ${theaterMode ? "" : "lg:py-4"}`}
         />
-        <MobileNav hideProfile={true} />
 
         <div className={`mx-auto pt-16 ${theaterMode ? "lg:pt-16" : "lg:pt-20"}`}>
 

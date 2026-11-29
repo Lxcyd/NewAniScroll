@@ -1,7 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { themesForAnime, type Theme } from "@/lib/animethemes/themes";
-import { seasonCacheGet, seasonCacheSet } from "@/lib/db/seasonCache";
+import { seasonCacheGet, seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { resolvedVideoIds } from "@/lib/db/opedYoutube";
+import { THEMES_KEY } from "@/lib/animethemes/themesKey";
+import { COVERS_KEY, type CoversEntry } from "@/lib/animethemes/coversKey";
 
 /**
  * OP/ED themes proxy — powers the info-page "Opening / Ending" dropdown.
@@ -21,11 +23,6 @@ import { resolvedVideoIds } from "@/lib/db/opedYoutube";
  *   • CDN (Cache-Control) — still set so the edge re-serves without hitting us.
  * A miss/DB error just recomputes from AnimeThemes; the cache never blocks.
  */
-// v2: the Theme shape gained videoNc/videoCredited (credits toggle). Bumping the
-// key retires v1 rows that only had a single `video` URL, so warm caches don't
-// serve the old shape without the credited variant.
-const THEMES_KEY = (anilistId: number | null, malId: number | null) =>
-  `themes:v2:${malId ? `mal${malId}` : `al${anilistId}`}`;
 
 export default async function handler(
   req: NextApiRequest,
@@ -81,12 +78,38 @@ export default async function handler(
       ? "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800"
       : "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
 
+  /**
+   * The covers the studio's Music menu would ask /api/v2/theme-covers for,
+   * when that route has already finished this anime: one indexed read, and
+   * the menu opens on ONE request instead of two. `coversDone` = every theme
+   * was searched; otherwise the client still calls the covers route for the
+   * rest. Never folded into the cached themes payload (it changes on its own
+   * schedule), and it doesn't lengthen the CDN ceiling either.
+   */
+  const withCovers = async (themes: Theme[]) => {
+    if (!anilistId || !themes.length) return {};
+    const entry = await seasonCacheGet<CoversEntry>(COVERS_KEY(anilistId));
+    if (!entry) return {};
+    const tried = new Set(entry.tried);
+    return { covers: entry.covers, coversDone: themes.every((t) => tried.has(t.slug)) };
+  };
+
+  /* UNE LISTE VIDE N'EST PAS UN FAIT STABLE (24/10/2026, Luc : « les musiques
+     ne chargent pas » sur Cyberpunk: Edgerunners 2). Sorti le 20/10, l'anime
+     avait été demandé avant qu'AnimeThemes n'ajoute ses trois thèmes : le vide
+     restait servi une semaine (le TTL de season_cache). Un vide se redemande
+     donc au bout de 6 h ; une liste pleine garde sa semaine. Même piège que la
+     liste d'épisodes vide de Firefly Wedding (71a928f1). */
+  const EMPTY_TTL = 6 * 3600;
+  const WEEK = 7 * 24 * 3600;
   const cacheKey = THEMES_KEY(anilistId, malId);
-  const cached = await seasonCacheGet<Theme[]>(cacheKey);
+  const entry = await seasonCacheGetEntry<Theme[]>(cacheKey);
+  const cached =
+    entry && entry.ageSeconds <= (entry.value?.length ? WEEK : EMPTY_TTL) ? entry.value : null;
   if (cached) {
-    const out = await withVideoIds(cached);
+    const [out, covers] = await Promise.all([withVideoIds(cached), withCovers(cached)]);
     res.setHeader("Cache-Control", cacheFor(out.resolved));
-    return res.status(200).json({ themes: out.themes });
+    return res.status(200).json({ themes: out.themes, ...covers });
   }
 
   let themes: Theme[] = [];
@@ -97,6 +120,14 @@ export default async function handler(
     // Fail soft — an upstream hiccup shouldn't 500 the info page, and we DON'T
     // cache the failure (so a genuine outage recovers on the next view).
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+    /* UNE LISTE PÉRIMÉE VAUT MIEUX QUE RIEN (17/11/2026 : AnimeThemes en 503,
+       Frieren et Chainsaw Man rendaient 0 thème alors que leur liste d'il y a
+       dix jours dormait dans season_cache). Une liste pleine, même hors
+       délai, est servie — cache court, l'appel suivant retentera. */
+    if (entry?.value?.length) {
+      const [out, covers] = await Promise.all([withVideoIds(entry.value), withCovers(entry.value)]);
+      return res.status(200).json({ themes: out.themes, ...covers, stale: true });
+    }
     return res.status(200).json({ themes: [] });
   }
 
@@ -105,7 +136,7 @@ export default async function handler(
   // the upstream on every page view).
   await seasonCacheSet(cacheKey, themes);
 
-  const out = await withVideoIds(themes);
+  const [out, covers] = await Promise.all([withVideoIds(themes), withCovers(themes)]);
   res.setHeader(
     "Cache-Control",
     themes.length
@@ -114,5 +145,5 @@ export default async function handler(
         // a newly-added anime picks up its themes within a day.
         "public, max-age=3600, s-maxage=3600",
   );
-  return res.status(200).json({ themes: out.themes });
+  return res.status(200).json({ themes: out.themes, ...covers });
 }

@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../../auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import { getTursoClient } from "@/lib/db/turso";
 import { getFanartsClient } from "@/lib/db/turso-fanarts";
 import { redis } from "@/lib/redis";
@@ -28,7 +28,7 @@ const COUNTS_TTL_S = 10 * 60;
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions);
   if (!session) return res.status(401).json({ error: "Not signed in" });
-  if (!isAdminSession(session)) {
+  if (!(await isAdminVerified(session))) {
     return res.status(403).json({ error: "Not admin" });
   }
 

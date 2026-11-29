@@ -35,9 +35,71 @@ export type ProgressEntry = {
   duration: number;
   /** Epoch ms of the last write. */
   updatedAt: number;
+  /**
+   * Secondes RÉELLEMENT regardées (25/10/2026). La position ne le dit pas : un
+   * clic au bout de la barre met `time` à la fin et l'épisode passe « terminé »
+   * après 10 s. Absent sur les entrées plus anciennes.
+   */
+  watched?: number;
 };
 
 type ProgressMap = Record<string, ProgressEntry>;
+
+/**
+ * Le temps regardé, compté en mémoire d'une remontée à l'autre. Une avance de
+ * position ne compte que si elle tient dans le temps écoulé (vitesse ×2.5 au
+ * plus) : un saut en avant n'est pas du visionnage.
+ */
+/** `w` : le total regardé (séances précédentes comprises) ; `s` : ce qui a été
+ *  regardé depuis l'ouverture de CETTE page. */
+const played = new Map<string, { t: number; at: number; w: number; s: number }>();
+
+function trackPlayed(key: string, time: number): { w: number; s: number } {
+  const now = Date.now();
+  let a = played.get(key);
+  if (!a) {
+    /* Une reprise poursuit le compte ; un épisode TERMINÉ qu'on rouvre est un
+       nouveau visionnage, qui repart de zéro. */
+    const stored = readMap()[key];
+    a = { t: time, at: now, w: isCompleted(stored) ? 0 : Number(stored?.watched) || 0, s: 0 };
+    played.set(key, a);
+    return a;
+  }
+  const d = time - a.t;
+  const elapsed = (now - a.at) / 1000;
+  if (d > 0 && d <= elapsed * 2.5 + 2) {
+    a.w += d;
+    a.s += d;
+  }
+  a.t = time;
+  a.at = now;
+  return a;
+}
+
+/** Sous une minute réellement regardée, un épisode n'est pas « vu ». */
+export const GLANCE_SECONDS = 60;
+
+/**
+ * UN ÉPISODE TERMINÉ GARDE SA DATE ET SON STATUT quand on le rouvre (25/10/2026,
+ * Luc). Rouvrir l'épisode 2 une semaine plus tard écrasait « terminé il y a deux
+ * semaines » par « en cours, il y a une semaine », et le profil cassait la série
+ * « Épisodes 1–2 » en deux cartes.
+ *
+ * SAUF SI L'ON RECOMMENCE L'ANIME. Le revisionnage s'installe, après une minute
+ * réellement regardée, sur l'épisode 1, puis sur chaque épisode dont le
+ * précédent a été revu APRÈS lui — on refait la série dans l'ordre.
+ *
+ * Contrepartie : un épisode terminé, revu à part puis arrêté en route, ne garde
+ * pas de point de reprise.
+ */
+function rewatching(map: ProgressMap, aniId: number | string, episode: number | string, w: number) {
+  if (w < GLANCE_SECONDS) return false;
+  const ep = Number(episode);
+  if (ep <= 1) return true;
+  const self = map[progressKey(aniId, episode)];
+  const prev = map[progressKey(aniId, ep - 1)];
+  return !!prev && Number(prev.updatedAt) > Number(self?.updatedAt);
+}
 
 /**
  * Emis a CHAQUE remontee de position du lecteur, y compris celles qu'on ne
@@ -113,6 +175,36 @@ export function isCompleted(entry: ProgressEntry | null | undefined): boolean {
 }
 
 /**
+ * L'épisode a-t-il été REGARDÉ (une minute au moins, GLANCE_SECONDS) — pas
+ * seulement ouvert, ni terminé d'un clic au bout de la barre. Les entrées
+ * d'avant le compteur `watched` retombent sur la position. Même règle que
+ * `watched()` de lib/profile/activity.ts.
+ */
+export function watchedEnough(entry: ProgressEntry | null | undefined): boolean {
+  if (!entry) return false;
+  if (typeof entry.watched === "number") return entry.watched >= GLANCE_SECONDS;
+  return isCompleted(entry) || Number(entry.time) >= GLANCE_SECONDS;
+}
+
+/**
+ * Au-delà de cette part de l'épisode, il est FINI (25/11/2026, Luc : « à 85 %
+ * la personne a fini, la plupart sautent le générique »). Le seuil par défaut
+ * de l'envoi à la liste (syncPrefs.syncThreshold) : ce que le site compte comme
+ * fini est ce qu'il aurait marqué vu sur AniList. Constant, et pas le réglage
+ * du navigateur : le rendu serveur (profil vu par un visiteur) doit compter
+ * pareil.
+ */
+export const FINISHED_RATIO = 0.8;
+
+/** L'épisode a-t-il été regardé JUSQU'AU BOUT (ou presque) — pas seulement commencé. */
+export function finishedEnough(entry: ProgressEntry | null | undefined): boolean {
+  if (!entry || !watchedEnough(entry)) return false;
+  if (isCompleted(entry)) return true;
+  const d = Number(entry.duration);
+  return d > 0 && Number(entry.time) / d >= FINISHED_RATIO;
+}
+
+/**
  * Annonce la duree du fichier des que le lecteur la connait, sans attendre
  * qu'on ait regarde quoi que ce soit. La liste d'episodes affiche une duree
  * estimee tant que personne n'a mesure l'episode ; des que le fichier est
@@ -167,6 +259,9 @@ export function saveProgress(
   episode: number | string,
   time: number,
   duration: number,
+  /** `force` : un lien horodaté atteint, qui fixe le point de reprise sans
+   *  qu'on ait rien regardé (cf. UniversalPlayer). */
+  opts: { force?: boolean } = {},
 ): void {
   if (aniId == null || episode == null) return;
   if (!Number.isFinite(time)) return;
@@ -174,19 +269,50 @@ export function saveProgress(
   // ne persiste pas (les premieres secondes, la zone de fin) sont justement
   // celles ou la barre doit continuer d'avancer a l'ecran.
   emitTick({ aniId, episode, time, duration });
+  const { w: watched, s: session } = trackPlayed(progressKey(aniId, episode), time);
   if (time < MIN_SAVE_SECONDS) return;
+  const known = readMap()[progressKey(aniId, episode)];
+  if (known && !opts.force) {
+    /* RIEN REGARDÉ SUR CETTE PAGE, RIEN DE RÉÉCRIT (24/11/2026, Luc). Rouvrir
+       un vieil onglet replace la vidéo au point de reprise : ce saut remonte une
+       position, et l'épisode était re-daté à maintenant (Ramparts of Ice S2
+       ép. 8, « il y a 8 h » sans l'avoir revu). */
+    if (session <= 0) return;
+    /* UN RETOUR EN ARRIÈRE NE S'ÉCRIT QU'APRÈS UNE MINUTE RÉELLEMENT REGARDÉE.
+       Une reprise qui n'a pas pris (lecteur parti de 0, clic, une seconde de
+       lecture) écrasait le point de reprise : ép. 4 à 15 s sur 25:52 le 17/11,
+       ép. 8 remis à zéro le 24/11. Revenir en arrière exprès pour revoir une
+       scène s'écrit dès qu'on l'a regardée une minute. */
+    if (!isCompleted(known) && time < Number(known.time) && session < GLANCE_SECONDS) return;
+  }
+  /* RIEN N'EST ENREGISTRE AVANT UNE MINUTE REELLEMENT REGARDEE (10/11/2026,
+     Luc : « on est d'accord, une minute minimum avant »). Ni point de reprise,
+     ni date, ni ligne d'historique : un episode ouvert puis quitte n'a rien
+     laisse. Un episode deja connu continue d'etre suivi. */
+  if (watched < GLANCE_SECONDS && !readMap()[progressKey(aniId, episode)]) return;
   if (Number.isFinite(duration) && duration > 0 && time >= duration - END_THRESHOLD_SECONDS) {
     // In the end zone — let the natural-end / next-episode path mark it
     // complete rather than storing a near-the-end resume point.
     return;
   }
   const map = readMap();
+  const prev = map[progressKey(aniId, episode)];
+  if (isCompleted(prev) && !rewatching(map, aniId, episode, watched)) return;
   map[progressKey(aniId, episode)] = {
     time,
     duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
     updatedAt: Date.now(),
+    watched: Math.round(watched),
   };
   writeMap(map);
+}
+
+/** Une minute reellement regardee, cette seance ou une precedente : le seuil
+ *  sous lequel rien ne s'enregistre ni ne se synchronise. */
+export function hasWatchedMinute(aniId: number | string, episode: number | string): boolean {
+  const key = progressKey(aniId, episode);
+  if ((played.get(key)?.w ?? 0) >= GLANCE_SECONDS) return true;
+  return watchedEnough(readMap()[key]);
 }
 
 /**
@@ -202,11 +328,32 @@ export function markComplete(
   if (aniId == null || episode == null) return;
   const map = readMap();
   const key = progressKey(aniId, episode);
+  /* Meme regle que `saveProgress` : « passer a l'episode suivant » ne rend pas
+     vu un episode regarde moins d'une minute. */
+  if (!hasWatchedMinute(aniId, episode)) return;
   const dur =
     Number.isFinite(duration) && (duration as number) > 0
       ? (duration as number)
       : map[key]?.duration || 1;
-  map[key] = { time: dur, duration: dur, updatedAt: Date.now() };
+  const watched = played.get(key)?.w ?? map[key]?.watched;
+  /* Déjà terminé : on ne le re-date qu'après un vrai revisionnage, pas sur un
+     clic au bout de la barre ni sur le passage à l'épisode suivant. */
+  const session = Number(played.get(key)?.w) || 0;
+  if (
+    isCompleted(map[key]) &&
+    !rewatching(map, aniId, episode, session) &&
+    // Revu seul mais EN ENTIER (80 % réellement regardés) : il prend la date.
+    session < dur * 0.8
+  ) {
+    emitTick({ aniId, episode, time: dur, duration: dur });
+    return;
+  }
+  map[key] = {
+    time: dur,
+    duration: dur,
+    updatedAt: Date.now(),
+    ...(watched != null ? { watched: Math.round(watched) } : {}),
+  };
   writeMap(map);
   emitTick({ aniId, episode, time: dur, duration: dur });
 }

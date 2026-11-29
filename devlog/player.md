@@ -6,6 +6,564 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
 
+## 2026-11-27 — Chantier vitesse des lecteurs : progressif ansembed, prechauffage Worker repare, Workers Caching
+
+Demande de Luc : lecteurs « le plus rapides possible sans les casser », qualite inchangee (depart au
+plus haut, plancher 720p, reconfirme deux fois). Banc `player-timeline.mjs` sur dev, Frieren ep1,
+**medianes de 3 passages** espaces, avant/apres. « clic → image » = du <video> a la 1re image (sans
+la page, froide apres chaque deploiement).
+
+| Serveur | clic → image | saut +5 min | saut −2 min |
+|---|---|---|---|
+| ansembed (defaut) | 2,34 → **0,61 s** | 1,68 → **1,12 s** | 1,30 → **0,62 s** |
+| voiranime-vidmoly | 0,56 → 0,66 s | 2,54 → 2,21 s | 1,35 → **0,31 s** |
+| frembed | 1,17 → 1,20 s | 0,73 → 0,71 s | 0,86 → **0,55 s** |
+
+- **Le banc mesurait le mauvais <video>** : sur un profil neuf, la popup des nouveautes (apercu.mp4)
+  monte un <video> avant le lecteur → « EN PAUSE », sauts sans image. Il vise `[data-media-player] video`.
+- **Mode progressif sur ansembed** (memes segments TS ~10 Mo que vidmoly-va) : le gros du gain.
+- **hls.js 1.7.4** (#8058 morceaux progressifs, #8125 stopLoad, #8115 fragment de depart annule).
+- **La video de la popup des nouveautes (2,7 Mo) attend la 1re image** : elle partait avec seg-1.
+- **Preconnect en en-tete `Link`** sur la page de lecture + **Early Hints active** (Speed → Settings) ;
+  plus de connexion vers sibnet (mort).
+- **Prechauffage du Worker : il ne marchait pas.** `fetch(rewrite(abs)+"&warm=")` vers son propre
+  domaine n'entre pas dans le Worker (Cloudflare) : rien en cache, et des 522 `edgeWorkerFetch` vers
+  une origine inexistante. Il tire maintenant 6 segments (hors les 8 premiers, 2 s apres) depuis
+  l'amont sous la cle du lecteur — verifie `HIT`. Le master ne chauffe plus (il chauffait la variante
+  BASSE quand hls.js joue la haute). `cdnMegaplay` ne bloque plus une playlist.
+- **Workers Caching** (cache DEVANT le Worker, gratuit) sur le Worker de test `proxy-dev.aniscroll.com`
+  (`--env dev`, NEXT_PUBLIC_PROXY_BASE du projet dev) : des le 2e passage 34-43 segments megaplay sur
+  ~100 servis sans executer le Worker. Toute reponse sans Cache-Control → `no-store` (sinon 410 garde
+  3 min), suppression d'un import → `ctx.cache.purge`. Prepare en prod dans wrangler.toml.
+- **Rejete apres mesure** :
+  - chargeur de segments en Range paralleles (`fLoader`) : carte `debit-connexions.mjs` → vmpx
+    (ansembed) PAS bride par connexion (le cumul baisse), frembed +58 % a 4, vmbox +30 % a 2 ; mais en
+    lecteur, 88 erreurs sur frembed et saut +5 min a 6,5 s sur vidmoly. Retire. Piege : ces CDN
+    rendent 206 sans exposer `Content-Range` (CORS) ;
+  - megaplay sans le Worker : 403 sans referer `megaplay.buzz` ;
+  - Video.js 10 : Vidstack pese 105 Ko gz au plus, gain ≤ ~50 Ko, meme hls.js dessous ;
+  - P2P, prerender (Speed Brain), Rocket Loader (retarderait EARLY_SOURCE_SCRIPT).
+- **Saut arriere sans image sur voiranime-vidmoly (1 sur 6), CORRIGE** : trace par le nouvel outil
+  `saut-trace.mjs` (chaque ecriture de currentTime avec sa pile, evenements video, `hls-error`) →
+  « audio SourceBuffer error. MediaSource readyState: ended » apres le saut, MediaSource recree en
+  boucle en reculant (seg 11, 9, 7, 6…), 4 reprises puis bascule de serveur. Cause : le mode
+  progressif. Sans lui apres le 1er segment : 0 rate sur 15, saut +5 min 1,4 s au lieu de 2,2 s,
+  1re image intacte (0,55 s). ansembed garde le progressif (saut arriere plus rapide, 0 echec en 15).
+  Filet pour tous : a la 1re erreur de tampon, `hls.config.progressive = false` pour la session.
+- Les 26 000 « 504 » de proxy.aniscroll.com du tableau admin sont des operations de **cache interne**
+  du Worker (`requestSource = edgeWorkerCacheAPI`), invisibles des spectateurs (pic de 20 032 le
+  27/11 a 12 h UTC) ; a revoir apres Workers Caching en prod.
+
+## 2026-11-25 — Anizone sur dev : 403 aux IP de Vercel, servi depuis Turso
+
+Sur dev.aniscroll.com, Frieren ep 1 retombait sur Frembed (« Anizone n'a pas repondu »), alors que
+:3123 jouait. `/api/v2/source?server=anizone…` → 503 `anizone page 403`. Mesure : la page d'episode
+repond **403 a Vercel ET au Worker**, 200 depuis la connexion de Luc avec les MEMES en-tetes (ceux
+du Worker rejoues) — blocage par IP, pas par en-tetes. Le CDN `seiryuu` refuse aussi Vercel (relais
+des sous-titres → 502). anizone.to n'a pas de CORS : le navigateur ne peut pas lire la page non plus.
+
+- **Ce qu'on tire d'anizone est stable** : `seiryuu.vid-cdn.xyz/<uuid>/master.m3u8` et
+  `/<uuid>/subtitles/N_fr.ass`, sans jeton. Lu UNE fois depuis une IP acceptee, range en base cache :
+  `anizone_ep` (slug, ep → src, sous-titres, master demonte, pistes son) et `anizone_sub` (texte des
+  .ass **fr et en seulement** : tous ≈ 450 Ko/episode ; fr+en ≈ 80 Ko).
+- `lib/anizone/core.mjs` : lecture de l'hote + stockage, sans alias, partage par le site et par
+  `tools/anizone/seed.mjs` (`--ids`, `--top N`, `--map`, 1 page / 1,2 s pour leur limite 60/min).
+- Site : table d'abord, lecture directe en repli (marche en local et remplit la table). Pas dans la
+  table + 403 → chip **tu sans memo Redis** (`bloque`), plus de toast. Cle de cache `az3`.
+  Correspondance perimee (`anizone_map`) gardee quand la recherche est refusee.
+- Le visiteur lit toujours la video en direct sur leur CDN (HLS natif) : son IP n'est pas refusee.
+- **Tout seul : cron GitHub horaire** `.github/workflows/anizone-seed.yml` (`seed.mjs --auto
+  --budget 45`) : 1. la file `anizone_demande` (episode ouvert par un visiteur et absent → le titre
+  entier) ; 2. les suites des titres EN COURS ou incomplets selon AniList (pas tous : 2 000 titres
+  finis = 40 min de requetes pour rien) ; 3. la decouverte par popularite AniList. Le cron ne tourne
+  que depuis `main` : le fichier y est seul (inerte pour Vercel) et fait `checkout ref: dev`.
+- Pieges vus au premier remplissage : anizone met parfois 10 s a repondre (delai 20 s dans l'outil,
+  6 s sur le site) ; un echec SAUTAIT l'episode → trou jamais comble par les suites — il arrete
+  desormais la serie ; un .ass en erreur passagere rangeait l'episode sans son francais (sans VO).
+- Debit mesure : ~5 episodes/min → ~200 par passage, catalogue (~10 000) en 2 a 3 jours.
+- **GitHub aussi refuse en direct**, mais c'est un TEST : `cf-mitigated: challenge` (« Just a
+  moment… »). Chrome PILOTE par Playwright → « Attention Required! » (automatisation reperee) ; WARP
+  → « Attention Required! » partout (retire). Ce qui passe : `tools/anizone/transport.mjs`, Chrome
+  lance A LA MAIN (aucun drapeau d'automatisation, titre lu par `/json/list` sans s'attacher,
+  ecran xvfb 1366x768x24, clic xdotool si case a cocher), puis requetes DEPUIS LA PAGE (le cookie
+  cf_clearance rejoue par Node est refuse : lie a l'empreinte TLS). Test passe en 3 a 9 s ; Tor en
+  dernier recours dans le workflow.
+- **Sur dev, le chip basculait** (« Anizone n'a pas repondu »), trois causes : `warmStream` jugeait
+  le lecteur en lisant le master par fetch() (CORS anizone.to → toujours faux) ; une sonde d'image
+  par le Worker (410) ; et surtout **Safari/iOS refuse un master HLS en blob:** (vu sur iPhone, Chrome
+  PC lisait). WebKit expose `audioTracks` : il recoit le master d'origine et la langue se choisit par
+  piste (`pistesNatives`/`activePiste`, lib/watch/nativeHls.ts) ; Chrome garde le blob a une piste.
+- anizone a PLUSIEURS CDN (`seiryuu.vid-cdn.xyz`, `suzaku.xin-cdn.xyz`) : `*-cdn.xyz` partout.
+- anizone est lui-meme INSTABLE (25/11, 15 h) : 502 et pages muettes 60 s depuis la connexion de
+  Luc, pendant que d'autres repondent en 0,3 s. Coupe-circuit : 6 echecs d'affilee arretent le
+  passage, l'heure suivante reprend.
+
+## 2026-11-25 — Anizone : trois chips, un fichier, lu en HLS NATIF
+
+Luc ajoute anizone.to (« vraiment exceptionnel ») : un master HLS par episode avec toutes les pistes
+son (Frieren ep 1 : ja, fr, en, de, es, es-419, pt-BR, hi, ta) et ~15 sous-titres .ass. Voulu
+PARTOUT ou il a sa place, toutes pistes dans les trois chips, seul le defaut change :
+`anizone` (VF, si piste son fr, sous-titres eteints), `anizone-vo` (si sous-titres fr, son ja),
+`anizone-multi` (toujours, son ja). Resolveur `lib/anizone/resolve.js`.
+
+- **Pas d'id AniList chez eux.** Recherche = composant Livewire `pages.anime-index` (POST
+  `/livewire/update`, jeton CSRF + cookies de `/anime`) ; le JSON utile est dans l'evenement
+  `filters-reset` (titres toutes langues, type, annee, nb d'episodes). Appariement : titre normalise
+  identique + annee a ±1, ou titre sans marque de saison + annee EXACTE (« Sousou no Frieren (2026) »).
+  Leur recherche est litterale (« Yuukaku-hen » ne trouve pas « Yuukaku Hen ») : jusqu'a 4 requetes,
+  jusqu'au nom de franchise avant « : ». Retenu dans la table `anizone_map` (PK, 1 ligne lue ;
+  pas player_map, dont les scripts relisent tout avec la logique anime-sama). 15/15 justes au test
+  (Frieren S1/S2, SnK S1/S2, JJK S1/S2, Demon Slayer S1/Yuukaku, One Piece, Naruto, Your Name,
+  Dr. STONE Part 3…).
+- **Le blocage.** Leur CDN (`seiryuu.vid-cdn.xyz`, derriere Cloudflare) rend
+  `Access-Control-Allow-Origin: https://anizone.to` sur TOUT (master, segments, cles AES, .ass),
+  sans origine reflechie, et refuse notre Worker (403 depuis Cloudflare, 200 avec les memes en-tetes
+  depuis une IP ordinaire). Un proxy hors Cloudflare paierait chaque octet.
+- **Le contournement : le lecteur HLS natif du navigateur**, qui charge en no-cors comme une `<img>`.
+  Chrome 158 l'a (`canPlayType` = `maybe`), Safari et Android aussi, Firefox non. Le resolveur rend le
+  master demonte (`native: {audios, variants}`) ; le client remonte un master d'UNE piste son en
+  `blob:` (un `data:` est refuse par Chrome) — Chrome n'exposant pas `audioTracks`, changer de langue
+  = remonter le master et reprendre au meme instant (menu « Langue audio » dans Parametres).
+  `noCors: true` (un `<video crossorigin>` referait du CORS), `preferNativeHLS`, et
+  **`streamType: "on-demand"`** : sans hls.js, Vidstack laisse le type a `unknown` et sa mise en page
+  ne rend alors RIEN (ni commandes, ni sous-titres). Chips caches la ou l'HLS natif manque
+  (`lisibleIci`, lib/watch/serverVisibility.ts). Zero octet video chez nous.
+- **Sous-titres** : seul morceau qui exige CORS (charges en `fetch`) → relais
+  `pages/api/v2/anizone/sub.js`, ferme a `*.vid-cdn.xyz/<uuid>/subtitles/*.ass|vtt`, cache 1 an a
+  l'edge (~30 Ko par fichier, une invocation par fichier). Rendu par le parseur de Vidstack (texte
+  simple, signes et positions perdus — choix de Luc, pas de JASSUB).
+- Verifie en Chrome headless sur la vraie page (:3123) : VF = son fr ; VO = son ja + « Nous y
+  revenons / en heros triomphants. » a 2:11 ; bascule fr → ja par le menu, lecture reprise a la
+  meme seconde ; passe seul en 1080p. **Pas teste sur dev** (rien pousse).
+- **Rang 1** (demande de Luc : « le plus rapide en premier »). Mesure en Chrome, clic → lecture,
+  profil neuf, Frieren ep 1, 3 essais : anizone 1,6 / 1,8 / 2,4 s ; ansembed 2,4-2,6 s ; frembed
+  2,6 / 2,8 / 4,1 s. Les autres reculent d'un cran (frembed 2, ansembed 3, voiranime 4, sendvid 5).
+  Un visiteur avec un ordre de langues ouvre desormais sur anizone ; sans preference, c'est toujours
+  `DEFAULT_SERVER_ID` (ansembed : valeur fixe, identique au rendu serveur, qui ne peut pas savoir si
+  le navigateur a l'HLS natif).
+- **Chrome natif demarre sur la PLUS BASSE variante**, quel que soit l'ordre du master (verifie :
+  1080p en tete, depart en 360p, ~15 s avant de monter). Le master remonte ne garde donc que >= 720p
+  quand il existe ; prix : plus de repli en 360p sous ~2,4 Mbit/s.
+- Cache de /api/v2/source : prefixe `az2` pour anizone (les reponses de la 1re version, flux par le
+  Worker, restaient servies 20 min).
+
+## 2026-11-10 — Steel Ball Run : un episode de retard, et pas de voir-anime
+
+Un visiteur signale : « l'episode est sur anime-sama, pas chez nous ». Luc soupconnait des dates AniList
+fausses (sorties Netflix en avance). **Faux : un decalage.** AniList coupe SBR en deux fiches, 190327
+« 1st STAGE » (1 ep de 47 min, 19/03) et 210482 « 2nd & 3rd STAGE » (depuis le 25/09). anime-sama
+(`jojos-bizarre-adventure/saison7`) et voir-anime (`jojo-no-kimyou-na-bouken-steel-ball-run(-vf)`)
+les fusionnent : leur ep 1 est le 1st STAGE. Preuves : durees HLS chez anime-sama (ep 1 = 48,7 min,
+ep 2 = 25,3) ; dates de mise en ligne voir-anime (01 le 19/03, 02 le 25/09 = 2nd STAGE ep 1, puis
+une par semaine aux dates AniList) ; planning anime-sama (prochaine sortie le 13/11 09:35 UTC, AniList
+08:00). Le site servait 210482 depuis saison7 SANS decalage, donc l'ep N jouait l'ep N-1, et
+anime-sama affichait « Episode 8 » quand on s'arretait a 7. Le cas « SBR ep 2 en avance » du 28/09,
+qui a fait naitre `lib/watch/airedAhead.ts`, etait deja ca.
+
+- **anime-sama** : `detectSeasonNumber` compte le 1st STAGE en S7, le 2nd en S8 ; la garde de saison
+  defaisait toute ligne `saison7`, et l'alignement ne peut rien (la fiche JoJo casse des saison1).
+  Lignes `manuel` (210482 saison7 +1, 190327 saison7 +0) par
+  `scripts/player-map/correctifs-2026-11-10-sbr.mjs` ; la garde du site et `verify-player-map --from=due`
+  laissent desormais les lignes `verified` notees `manuel` en place.
+- **voir-anime** : les deux pages etaient copiees (7 ep vivants) mais sans ancre (`aucun-candidat`) :
+  `titre~soustitre` coupait le titre AniList au PREMIER separateur (« JoJo no Kimyou na Bouken »).
+  Il essaie aussi sans le DERNIER segment « - … ». Rejoue sur les 173 pages sans ancre : seules les 2
+  pages SBR en gagnent une (190327, score 6). La parite de nuit aligne ensuite 190327 +0 / 210482 +1.
+- Pas de lecture du planning anime-sama : les dates AniList etaient justes.
+
+## 2026-11-01 — Sendvid rallume
+
+sendvid.com repond de nouveau (200), retire le 31/08 pour un 502 sur tout le site. Test sur 35 fiches
+d'anime-sama (saison 1, VF + VOSTFR, 1er / milieu / dernier episode) : sendvid present sur 17 panneaux
+sur 51, **47 videos lisibles sur 51** (extracteur du site puis Range sur le MP4 : 206 video/mp4), les
+4 autres en **410** (supprimees : One Piece VF, 1 Zombie-sagashitemasu). Anime-sama l'a purge des
+titres populaires (0 lien sur SnK, Frieren, JJK, Demon Slayer, Naruto, Spy x Family…) et le garde sur
+l'ancien ou le niche (Baki, Baccano, 7 Seeds, Banana Fish, 91 Days, Dandadan VOSTFR) : c'est la qu'il
+comble un trou. Chips VF + VO au rang 4 ; le 410 compte maintenant comme une absence (avant :
+transitoire, donc chip en « retry »). `/api/v2/source` verifie en local sur Baccano VF/VO et Banana
+Fish. **Pas au lot OP/ED** (`lot: false`) tant que le lot du catalogue tourne.
+
+## 2026-10-31 — voir-anime copie comme anime-sama (myTV seul), et servi depuis la copie
+
+**Lecteurs de voir-anime** (200 episodes tires dans les sitemaps, 30 liens testes par lecteur) :
+myTV (voembed, famille vidmoly) 27/30 vivants ; MOON (mfw09 = FileMoon) refuse tout site sauf
+voir-anime.to ; YU (yourupload) 29/30 ; FHD1 (mail.ru) 22/30 ; VOE 11/30 ; Stape 6/30 ; SB
+(streamhide) domaine mort. **Luc garde myTV seul.** Doublons avec anime-sama : aucun lien commun,
+mais MEME episode, MEME source (duree identique a la milliseconde sur 5 paires), upload distinct et
+qualite parfois differente — utile comme roue de secours, pas comme second chip.
+
+**Copie** (`tools/voir-anime/copie.mjs`, table `va_page`, une ligne par page) : sitemaps (lastmod
+par page : seule une page modifiee est relue), titres AniList de la page (natif, romaji, type, date
+de debut), episodes numerotes comme les lit `buildVoiranimeEpRegex`, lien myTV de chaque page
+d'episode, controle avec la doctrine du temoin d'anime-sama. Tout en direct, sans le Worker.
+**Ancre** : voir-anime n'affiche pas d'id ; l'entree AniList de meme titre (romaji, natif, anglais
+ou synonyme) ET de meme date de debut (± 1 jour : SNK Final Season est datee la veille chez eux).
+59 pages sur 60 ancrees sur l'echantillon. La page Kimetsu 2 VF annonce Yuukaku-hen avec la date
+de Mugen Ressha-hen : pas d'ancre, plutot qu'une ancre fausse.
+
+**Parite** (`tools/voir-anime/parite.mjs`) : pages groupees par ancre (VOSTFR + VF), alignees par
+nombre d'episodes sur la chaine SEQUEL (`alignement.mjs` d'anime-sama). Decalage dans la
+numerotation de la page. SNK saison 3 : une page de 22 ep. = S3 (12) + Part 2 (10, decalage 12).
+Le verificateur accepte `id:lang@slug+decalage!` (`--source=voiranime`) et ecrit
+`verify:alignement-voir-anime`, MEME quand le resolveur est d'accord : seule cette note dit au site
+de prendre le decalage tel quel (0 compris) au lieu de le recalculer (`voiranimeChainOffset`
+ajoutait les episodes de la Part 1 a une Part 2 qui a sa propre page).
+
+**Le chip voir-anime ne sortait plus.** Voir-anime repond **503 au Worker** sur toutes ses pages
+(robots.txt passe) et refusait deja Vercel : le resolveur ne lisait plus ni la liste des episodes ni
+la page d'un episode. Le site lit desormais le lien myTV dans la copie (`lib/db/vaPage.ts`, une
+ligne par cle, cache 10 min) ; slug par `player_map`, sinon par l'ancre de la copie, qui l'emporte
+aussi sur un `absent`/`broken`. Un episode pas encore copie passe par l'ancien chemin. Effet de bord
+du blocage : le verificateur de nuit passait en `absent` les lignes dont la liste etait illisible
+(229 le 30/10, 2 468 `absent` voir-anime au total) — un slug trouve sans episodes est desormais
+« inconnu », et `warm-player-map` lit le script de dev. Les lignes d'alignement ne sont plus
+rejugees par le resolveur (`--from=due`) : elles appartiennent a la parite.
+
+Nuit : jobs `copie-va` (20 tranches) et `parite-va` apres anime-sama dans
+`anime-sama-parite.yml` (20 machines a la fois au plus chez GitHub). Lancement manuel :
+`sources=voir-anime`, `budget_va` pour tout controler d'un coup.
+
+## 2026-10-30 (soir) — Copie d'anime-sama controlee, et ansembed qui ment en 404
+
+`tools/anime-sama/copie.mjs` copie chaque nuit, pour les seuls lecteurs valides (famille vidmoly),
+quels episodes anime-sama a, par saison x langue (table Turso `as_panneau`), en controlant chaque
+lien ; `parite.mjs` compare a `player_map` et fait reverifier 100 ecarts tires au sort.
+
+Premiere passe complete : 1 585 fiches, 3 167 saisons x langue, 58 068 liens — 57 020 vivants,
+1 042 morts, 6 « Video Processing ». Parite : 3 089 saisons jouables chez eux, 2 261 servies
+(73 %) ; un tiers des corrections aboutit, le reste sort « broken »/« absent » (a comprendre).
+
+Le piege : ansembed limite chaque IP (~150 controles en quelques minutes) et, au-dela, rend sa page
+« This video not found! » en 404 — octet pour octet celle d'un fichier supprime — puis se tait ;
+leve en ~3 min. Vu d'ailleurs (r.jina.ai) les memes liens jouaient. Sans garde, tout le catalogue
+sortait mort (820 faux morts sur 5 fiches au premier essai, tout Blood-C au second). Desormais :
+- une mort n'est acceptee que si un lien TEMOIN connu vivant repond juste apres ; temoin muet =
+  blocage : pause, temoin reteste chaque minute, puis le meme lien est recontrole ;
+- un « inconnu » n'efface jamais l'etat connu ;
+- la nuit, 20 machines GitHub (`--tranche=i/20`), une IP chacune (depot public : gratuit) ;
+- un embed vidmoly.to/.net/.biz se controle sur le miroir ansembed, la ou le site le rejoue.
+
+Parite refaite le meme soir par ALIGNEMENT (`tools/anime-sama/alignement.mjs`) : la fiche donne
+l'id AniList de l'oeuvre, ses saisons se remplissent avec la chaine SEQUEL tant que les nombres
+d'episodes tombent EXACTEMENT juste — ce qui donne aussi le decalage (Spy x Family Part 2 =
+saison1+12). Compter les SEQUEL (« saison N = N-1 suites ») se trompait des qu'AniList coupe une
+saison qu'anime-sama reunit ; une tolerance d'un episode collait The Second Raid (13) sur Fumoffu
+(12). Seule une fiche alignee de bout en bout peut contredire le resolveur (`--imposer`).
+Deux defauts du verificateur trouves en route : `--ids` ignorait un anime sans aucune ligne (184
+ecarts jamais corrigeables), et rien ne l'empechait de « verifier » Major S3 sur saison1.
+Resultat : 2 012 anime x langue attendus, servis exactement 1 751 -> **1 977**. Corriges entre
+autres : Kaiju No. 8 (servait `monster`), toutes les « Part 2 » au decalage 0, Tokyo Revengers,
+Mushoku Tensei, Beastars. Restent 22 manquants et 13 contredits a alignement partiel (non touches).
+
+Films et OAV ensuite : les MOVIE (resp. OVA seuls) de la franchise, tries par date, alignes sur
+`film`, `film2`… — ordre confirme par les titres des embeds (« Bleach Film 1 Memories of Nobody » …).
+Exclus : entrees pas encore sorties (SAO Integral Domain 2028 se posait sur `film1`), `film` + `film1`
+sur une meme fiche. Corrige le 1er film servi a la place du 2e (Card Captor Sakura, Violet Evergarden,
+Assassination Classroom). Le site, lui, DEFAISAIT une correction de saison sur trois a la premiere
+visite : sa garde de coherence (`detectSeasonNumber`, par titres) retrogradait la ligne — exemptee
+desormais pour les lignes `verify:alignement-anime-sama`. La prod (code de `main`) garde l'ancienne
+garde : elle defera ces 24 lignes a chaque visite, la parite de la nuit les remettra.
+Bilan : 2 307 anime x langue attendus, **2 274 servis exactement**.
+
+31/10 — les 33 restants, et deux defauts de plus :
+- le verificateur, appele pour UNE langue, rejugeait aussi l'autre avec les vieilles regles et la
+  retrogradait (film Gintama VOSTFR « count 4/1 », VF en cours de diffusion « count 10/13 ») :
+  `--ids=id:langue` ne touche plus que cette langue ;
+- la copie ignorait les panneaux VIDES (fiche qui affiche « Saison 1 », episodes.js « // // // ») :
+  Diabolik Lovers, The Outcast… glissaient d'une saison. Ils sont copies a 0 episode et tiennent
+  la place d'UNE entree AniList.
+Alignement elargi : detour par un film dans la chaine (Major S4 -> film -> S5, GitS 2nd GIG ->
+Solid State Society -> SAC_2045) ; complet aussi quand anime-sama ou AniList a des saisons de plus
+A LA FIN, ou quand seule la DERNIERE saison d'anime-sama diverge (speciaux ajoutes : SNK saison4) —
+jamais quand un compte faux tombe au milieu (Full Metal Panic). Fate/Zero 2nd Season et Initial D
+Second Stage ecrits a la main (debut de fiche exact, suite hors chaine).
+Bilan : 2 351 attendus, **2 350 servis exactement**. Le dernier (Bungou Stray Dogs VF) est une
+fausse attente : la fiche anime-sama affiche l'id du spin-off « Wan! ».
+
+Visiteurs non touches : c'est leur navigateur qui lit ansembed (`lib/clientVidmoly.js`), pas le
+Worker. Recap lisible de chaque passe dans le resume du job GitHub. Le workflow vit seul sur
+`main` (le cron lit le fichier sur main) ; les scripts sont lus sur `dev`.
+
+## 2026-10-30 — Slug anime-sama prouve par l'id AniList de sa fiche
+
+Signale par Luc : Les Carnets de l'apothicaire S3 (AniList 195516) n'avait que
+megaplay, anime-sama porte ansembed en VOSTFR et VF. `inspect` : saison 3
+detectee, `slug: null`. La recherche d'anime-sama renvoyait bien
+`les-carnets-de-lapothicaire`, mais le score par mots valait 0 contre
+« Kusuriya no Hitorigoto 3rd Season » — et la table des candidats ne gardait
+meme pas un score nul.
+
+Chaque fiche anime-sama affiche `anilist.co/anime/<id>` (ici 161645, la S1).
+Quand le score ne retient rien, les 3 premiers slugs rendus par la recherche
+sont ouverts et acceptes si cet id est dans la chaine PREQUEL de la demande.
+`inspect` rend `anilistIdFiche` + `idProof`, que verify-player-map accepte a la
+place de la confiance par titre. Verifie sur dev : saison3, ansembed VOSTFR et
+VF, lecture 1080p sans attente.
+
+Meme jour, Frieren (154587) : `slug: null` alors que la recherche rend
+`frieren`. Seules les 8 premieres recherches partent, et les synonymes
+(coreen, thai, italien…) passaient AVANT le romaji : aucune des recherches
+envoyees ne rendait rien. Ordre refait : titres, formes sans saison, tetes,
+puis synonymes latins d'abord. verify-player-map `--ids=154587,195516` :
+8 lignes `verified` (anime-sama ET voir-anime, toutes `absent` a tort).
+
+Decision de Luc : seuls les lecteurs valides comptent ; chez anime-sama c'est
+donc ansembed seul. Plan : doc « Plan — memes lecteurs qu'anime-sama
+(lecteurs valides) » (copie nocturne par id AniList, sentinelle de parite).
+
+## 2026-10-30 — Lecture progressive essayee, eteinte par defaut
+
+Idee de Luc : « charger une toute petite partie en haute qualite, puis la
+suite pendant que ca joue » = `progressive: true` de hls.js (FetchLoader en
+flux). hls.js le REFUSE des qu'un `loader` maison est pose : le chargeur a
+memoire des manifestes (hlsPreload) passe donc en `pLoader` — a garder, c'est
+sans effet sur le reste.
+
+Ce que la mesure a montre :
+- **frembed** : une seule qualite (1080p), segments de 10 s faits d'UN seul
+  `moof`+`mdat` de 5 Mo (verifie, scratch `boxes.mjs`). Aucun navigateur ne
+  decode un mdat incomplet : rien a gagner, progressif ou non.
+- **megaplay** (MPEG-TS, 0,8 Mo / 4,6 s, servis du cache Worker a 5-8 Mo/s) :
+  3 paires au banc, aucun gain lisible, et un saut a 10,6 s une fois AVEC.
+- Le banc `player-timeline.mjs` varie du simple au decuple d'une visite a
+  l'autre (sauts 155-3837 ms sans rien changer) : une paire ne prouve rien.
+
+- **vidmoly** (High School DxD 11617, voiranime-vidmoly-vo, 2 paires sur
+  episodes froids) : premier segment ~1 Mo a 2-3 Mo/s (depart au plus bas
+  niveau), premiere image ~1,1 s apres `<video>` dans les deux modes ; avec,
+  l'image sort AVANT la fin du segment (20-50 ms de gain). Sauts sans ecart.
+- **megaplay FROID** (One Piece 1000/1001, CDN a 276 Ko/s) : sans, premiere
+  image a 15,4 s ; avec, 4,2 s — mais 3 attentes ensuite et des sauts de 5 a
+  15 s : quand le CDN est plus lent que le debit de la video, rien ne sauve la
+  lecture. Une seule paire, episodes differents.
+
+`HLS_PROGRESSIVE = false` ; localStorage `aniscroll:hlsProgressive` = "1"
+l'allume sur un navigateur. A rejuger sur vidmoly (TS de 20 s, ~9 Mo) et un
+megaplay froid. Le banc se presente desormais comme un Chrome de bureau (le
+WAF Cloudflare defie HeadlessChrome).
+
+## 2026-10-02 — Lien à un minutage : viser puis vérifier, et le dire quand c'est impossible
+
+Signalé ainsi : « avec vidmoly-va, charger un épisode à un timing précis ne
+marche pas, fais un fix solide global pour tous les lecteurs » — le lien de la
+page de relevé ouvrait SnK à 0:00.
+
+**Ce que c'était (journal `?diag=1`, une visite)** : `source
+voiranime-vidmoly-vo → absent`, bascule sur frembed à 226 ms, puis le
+minutage — qui vaut pour UN fichier — était écarté par la garde `autreFichier`
+de `cibleDepart`. Rien à l'écran : on croit être sur vidmoly, on est sur
+frembed à 0:00. Et l'absence est fausse : `player_map` porte
+`voiranime / 16498 / absent (verify:not-found)` alors que le détecteur OP/ED
+lit SnK sur voir-anime sans difficulté. **Non corrigé** (table partagée avec la
+prod, audit à valider avec Luc).
+
+**Ce qui était fragile de toute façon**, lu dans `UniversalPlayer.tsx` : le
+saut ne partait qu'UNE fois (`resumeApplied`), au premier événement, sur le
+premier `<video>` trouvé en 10 s ; durée pas encore connue = pas de saut et
+pas de second essai ; l'effet ne se relançait pas quand le flux de vidmoly
+arrivait (`clientStream`, extrait dans le navigateur APRÈS `streamData`) ;
+l'URL nettoyée au premier passage emportait le `tf`, et le souvenir
+(`cibleLien`) expirait en 30 s ; en `<iframe>`, départ à 0:00 sans un mot.
+
+**Correctif** :
+- la cible du lien est mémorisée dès qu'elle est LUE (`tf` compris) et vit
+  jusqu'à être ATTEINTE ;
+- `resume` devient « viser puis vérifier » : à `loadedmetadata`,
+  `loadeddata`, `can-play`, `durationchange`, `seeked`, au recalage hls.js et
+  sur un battement d'1 s, si la tête de lecture n'est pas à ±0,25 s de la cible
+  (±0,5 s pour une reprise), on y retourne ; 8 sauts ou 15 s, puis abandon
+  signalé. Un seul critère, `currentTime`, donc le même code pour hls.js, le
+  HLS natif et le MP4 ;
+- l'effet se relance sur `clientStream` / `clientStatus`, et cherche le
+  `<video>` 30 s ;
+- un saut de l'utilisateur ailleurs que vers la cible rend la main ; un clic
+  « lecture » pendant le chargement, non (premier jet : `pointerdown` — il
+  aurait annulé la reprise de quiconque appuie sur play trop tôt) ;
+- messages : lien visant un autre lecteur que celui qui joue, lecteur en
+  `<iframe>`, cible jamais atteinte ; 15 s au lieu de 6 pour l'extraction
+  vidmoly quand un lien horodaté attend.
+
+`frame-truth.mjs` : `UA_NORMAL=1` (agent sans « Headless »), `ICI_S` (suivi
+plus long), lecteur réellement joué et `<iframe>` dans chaque relevé.
+
+**Leçon** : « démarre à 0:00 sur vidmoly » décrivait un lecteur qui n'était
+pas vidmoly. Le nom du lecteur affiché par le lien n'est pas celui qui joue ;
+c'est l'`id=` de l'URL après bascule, ou le journal, qui le dit.
+
+**Vérifié sur dev (SnK ep2, une visite par lecteur, `a4275159`)** — après deux
+ratés du premier jet, tous deux figés à 41 s pour 44,286 demandé sur frembed :
+le journal disait `minutage: utilisateur` à 1,1 s. Le recalage hls.js était
+connu AVANT les métadonnées, la cible fine valait donc déjà 44,286 quand
+hls.js se plaçait à sa `startPosition` (41, la position grossière), et
+`lacher` prenait ce placement pour un saut de l'utilisateur. `lacher` accepte
+maintenant les deux positions. (Le `resume()` en fin de `bind`, ajouté sur une
+mauvaise lecture du premier raté, reste : il est juste, mais ce n'était pas la
+cause.)
+
+| Lecteur | `tf` demandé | initPTS | attendu | obtenu | sauts |
+| --- | --: | --: | --: | --: | --: |
+| frembed | 44,286 | 0 | 44,286 | 44,286 | 1 |
+| megaplay | 60,218 | 0,100 | 60,118 | 60,1175 | 1 |
+| ansembed | 43,736 | 2,935 | 40,801 | 40,8005 | 1 |
+| vidmoly (voir-anime) | 44,369 | — | — | 0, sur frembed | — |
+
+Les trois premiers : en pause sur la cible, atteinte en moins de 2 s. Vidmoly :
+`source → absent` (`player_map`), bascule frembed, message « autre lecteur »
+émis, minutage non appliqué — comportement voulu tant que la table dit absent.
+Le journal ne part qu'à 25 s : une visite `ICI_S=8` le laisse vide.
+
+**Le soir même — un lien qui vise la fin du fichier.** Luc, fin de l'ED de SnK
+ep1 (frembed VF) : « la fin de l'ED est un peu avant la fin de la musique »,
+lecteur à 25:32 sur 25:35. La borne était juste (1535,45 = fin du fichier,
+depuis que la fin d'un ED va au bout du thème) ; c'est `resume` qui
+abandonnait (`hors-duree`) tout lien visant la dernière seconde, laissant la
+lecture sur la position grossière, 3 s avant. Un lien est maintenant RAMENÉ à
+0,5 s de la fin (`borne-fin` au journal) ; pas pile la fin, qui déclencherait
+`ended` et l'épisode suivant. La garde de 15 s des reprises automatiques ne
+change pas. Vérifié (`8c10c0f4`) : `tf=1535.45` → 1535,081, en pause, même
+épisode ; contrôle ep2 `tf=44.286` → 44,286. À noter : la durée du lecteur
+passe de 1535,45 à 1535,58 pendant le chargement, la cible suit.
+
+## 2026-10-01 (suite) — Ouvrir à un minutage : hls.js y allait déjà, le MP4 non
+
+Signalé ainsi : « quand on ouvre un anime à un certain timing, on charge
+l'anime puis on met au bon moment » — barre à 0:00 puis saut, parfois le début
+affiché, sur tous les lecteurs, par `?t=`, `?tf=` ou reprise.
+
+**Mesuré d'abord** (`player-timeline.mjs`, qui relève maintenant la tête de
+lecture et le compteur toutes les 100 ms, l'instant fichier de la première
+image présentée, et les segments demandés deux fois) — Railgun S ep 1,
+`?t=900` :
+
+| | 1er segment demandé | 1re image |
+| --- | --- | --- |
+| megaplay | `seg-new-f2-00224`, puis 225… | celle de 900,0 s |
+| frembed | `00090.m4s` | celle de 900,0 s |
+| ansembed | `seg-61` | celle de 900,1 s |
+
+Les lecteurs hls.js partaient donc **déjà** du bon segment (`startPosition`,
+29/09) : rien du début n'était téléchargé ni montré. Ce qui se voyait, c'est
+le compteur à 0:00 pendant le premier segment.
+
+**Une fausse piste, écrite dans un commit puis corrigée.** `seg-61` apparaît
+deux fois sur ansembed et j'ai cru à un saut en trop de `resume()`. Les tailles
+disent autre chose (1 966 et 1 875 Ko) : ce sont deux QUALITÉS. hls.js part
+bas, remonte, et les durées inexactes de la playlist (15,000 s annoncées pour
+des segments qui dérivent) lui font reprendre le même segment en plus haut.
+Après la première image, donc sans la retarder. Deux requêtes du même nom ne
+sont pas deux fois le même fichier.
+
+**Ce qui a changé.**
+- La position est posée sur le `<video>` avant toute donnée (`readyState` 0) :
+  le navigateur s'y rend seul à l'arrivée des métadonnées. Pour un MP4
+  progressif (sibnet, uqload) c'est ce qui évite de décoder et d'afficher
+  0:00 ; `resume()` s'accroche aussi à `loadedmetadata` (HLS natif d'iOS).
+- `resume()` ne saute plus quand hls.js a reçu la même position, ni quand la
+  tête y est déjà.
+- La sonde de première image (`blindProbeSrc`) ne tire plus une copie du début
+  du fichier quand on n'ouvre pas au début.
+- `warmStream` chauffe le segment qui couvre la reprise (cumul des `#EXTINF`),
+  plus le premier ; `warmChain` et la bascule préparée lui passent
+  `getResumeTime`.
+
+**Ce qui a échoué, à ne pas retenter tel quel.** Pour que le compteur affiche
+le minutage tout de suite, un `timeupdate` de synthèse envoyé au `can-play`
+(Vidstack ne branche son écoute qu'à ce moment). Résultat au banc : la lecture
+repartait de **0,1 s** sur megaplay, frembed et ansembed. Retiré dans la
+foulée (`git revert`). Le compteur reste à 0:00 ~0,5 s, le temps du premier
+segment ; la tête de lecture, elle, est au minutage dès l'apparition du
+lecteur.
+
+**Non vérifié.** Le cas MP4 : sibnet refuse l'IP du Chrome de test et la page
+bascule sur frembed, donc le banc ne le voit pas. À regarder à l'œil sur
+sibnet avec un lien `?t=`. Et rappel : quand le lien nomme un lecteur
+(`?server=`) et que la page bascule sur un autre, `t` n'est volontairement pas
+appliqué (28/09) — la lecture part alors de 0:00.
+
+## 2026-10-01 — « Les lecteurs sont lents » : le lecteur était rapide, le serveur froid
+
+Signalé ainsi : « les lecteurs sont lents, j'ai l'impression que tous tes fix
+les ont ralentis » — sur dev, tous lecteurs, avant la première image, pendant
+la lecture et aux sauts.
+
+**La relecture des commits n'a rien désigné, la mesure si.** Aucun changement
+du 22/09 au 01/10 ne ralentit à lui seul tous les lecteurs. Nouveau banc,
+`tools/browser-check/player-timeline.mjs` : une visite, chaque maillon
+chronométré (document, `/api/v2/source`, playlists, segments avec cache et
+Ko/s, première image, avance du tampon, attentes, deux sauts).
+
+Ce qu'il a montré, à froid :
+
+| | document | source | lecteur | 1re image |
+| --- | --: | --: | --: | --: |
+| megaplay, Railgun S 1 (dev) | 5,0 s | 2,3 s | 0,7 s | 8,05 s |
+| frembed-vo, Railgun S 1 (dev) | 2,7 s | 2,4 s | 0,5 s | 5,68 s |
+| megaplay, Haikyu!! 7 (dev) | 2,4 s | 1,35 s | 0,7 s | 4,48 s |
+| megaplay, Haikyu!! 8 (**prod**) | 2,3 s | 1,3 s | — | 12,8 s |
+
+- **Le lecteur est rapide.** Megaplay : segments à ~6 Mo/s (HIT du Worker),
+  240 s d'avance en 15 s, sauts en 150-350 ms, zéro attente, même sur un titre
+  que personne n'avait ouvert. Frembed : sauts à 1,4-2 s, le prix de sa
+  variante unique (segments de 7 Mo). Ansembed : CDN à 0,4-1,9 Mo/s.
+- **Le temps part avant, côté serveur**, et la source ne peut partir qu'une
+  fois le document reçu (le script de `earlySource` est dans le HTML).
+- **Dev = prod** sur ces deux maillons : ce n'est pas une régression du code
+  du lecteur. Même ouverture chaude : première image à 1,79 s.
+- Pourquoi on le sent sur dev : chaque push vide le cache du bord, les liens
+  de la page de relevé ouvrent une adresse distincte par lecteur, et depuis le
+  28/09 le « stale » de la page y était de 60 s (ci-dessous).
+
+**Ce qui a été corrigé.**
+
+- *Le rendu de la page attendait AniList.* Mémoire du lambda, puis la chaîne
+  cache Redis → santé → limiteur → AniList → écriture Redis, et Turso seulement
+  en repli. Turso passe devant quand sa ligne est fraîche (`expires_at`) et
+  complète ; périmée, elle sert de repli sans seconde lecture.
+  `Server-Timing` publie le détail (`turso`, `anilist`, `retires`, `total`).
+- *`getMediaMeta({ dbFirst })`* pour les lectures d'UN média sur le chemin
+  d'ouverture (`/api/v2/source` : megaplay, frembed, titre). L'ordre par défaut
+  reste AniList d'abord : les marcheurs de saisons lisent 10 à 30 médias.
+- *`getSources` megaplay* : Worker et direct en même temps (`Promise.any`),
+  au lieu du refus du Worker puis du direct, pour les fichiers récents.
+- *Le « stale » de 60 s sur dev* (28/09) revient à une journée. Un déploiement
+  vide déjà le cache du bord (infra, 20/09) : les 60 s n'achetaient rien et
+  imposaient un rendu complet à chaque ouverture passé 30 min.
+- *Une absence ne se redemande plus.* Les deux essais « anti-leurre » de
+  l'ouverture (+0,5 s, +1,2 s) relisaient un `{absent:true}` gardé 30 s par le
+  navigateur : 1 ms chacun, même réponse, 1,7 s de roue avant la bascule. Seul
+  un 503 (`no-store`) se redemande. Les sondes de fond gardent leur second
+  essai : elles ne sont pas sur le chemin de la première image.
+- *Chien de garde* : `hlsFragLoading` ne compte plus que pour un segment
+  nouveau (hls.js le réémet à chaque essai, un CDN mort n'était jamais
+  « calme ») ; plafond 40 s → 20 s, sauf lecteur imposé par `?server=`.
+- *Frembed* : son recul sous 12 Mb/s lit sa propre mesure (`srv:frembed`) et
+  non plus le meilleur débit tous CDN confondus, qui n'est qu'un plancher de
+  la connexion — quelques jours sur megaplay suffisaient à le reculer.
+
+Après, mêmes ouvertures à froid (cache du bord vidé par le déploiement) :
+
+| | document | source | 1re image | avant |
+| --- | --: | --: | --: | --: |
+| megaplay, Railgun S 1 (lambda neuf) | 2,26 s | 1,54 s | 4,80 s | 8,05 s |
+| frembed-vo, Railgun S 1 | 1,10 s | 0,51 s | 2,15 s | 5,68 s |
+| megaplay, Haikyu!! 10 | 1,05 s | 1,18 s | 3,54 s | 4,48 s |
+| ansembed-vo absent → bascule | | 0,02 s après le verdict | | 1,8 s |
+
+Réserve : la source frembed à 0,51 s a pu profiter d'un reste de cache Redis
+de la première passe ; le gain sûr est celui du document.
+
+**Ce qui reste, mesuré et non traité.**
+- `retires` : sur un lambda neuf, la lecture Prisma des titres retirés coûte
+  ~0,85 s et fait à elle seule le `total` du rendu. Mémoïsée 10 min, donc
+  nulle à chaud (1 ms) ; à froid c'est le maillon le plus long.
+- Le démarrage à froid du lambda lui-même : ~1,3 s entre `total` et le
+  document reçu sur la première requête d'un déploiement.
+- La source megaplay à froid : trois allers-retours en série par le Worker
+  (page, `getSources`, vérification du master), ~1,2 s.
+- Abandonnés faute de preuve : la clé de débit par hôte proxifié et le
+  dédoublonnage de la lecture anticipée du Worker — megaplay tient déjà
+  240 s d'avance.
+
 ## 2026-09-22 — L'instantané de disponibilité ÉLISAIT le lecteur au lieu d'écarter
 
 Signalé ainsi : « sur One Piece ep 1, on a choisi sibnet de base au lieu
@@ -3117,3 +3675,175 @@ binaire, `JSON.parse` jettera, et on retombera sur la dérivation sans rien cass
 `streams`. Ce n'était pas un bug d'extraction mais le cache Redis (`SOURCE_CACHE_TTL_S` = 20 min),
 qui survit aux déploiements. Il n'existe aucun paramètre de contournement sur cette route : pour
 juger une correction, interroger un épisode **froid** et lire `X-Vercel-Cache: MISS`.
+
+## 03/10/2026 — Ambient lights : prolongement de l'image + réglage du flou
+
+Le halo n'est plus une copie agrandie ×1,3 floutée de 72 px : c'est l'image qui **continue** au-delà
+du lecteur (rendu des extensions « Ambient light for YouTube », principe repris, code réécrit).
+32 copies opaques emboîtées de ×1 à ×1,4, peintes de la plus grande à la plus petite : chaque anneau
+visible montre la bande extérieure de l'image, donc un point du halo prend la couleur du bord le plus
+proche dans sa direction. Un masque (deux dégradés en intersection) éteint la lumière vers l'extérieur.
+
+Flou réglable dans Paramètres du lecteur (ligne « Flou », 0-100 px, `ambient_blur` en localStorage),
+**8 px par défaut**. `saturate` suit le flou (1 → 1,8 à 94 px) : sur-saturer un halo presque net
+casserait la continuité au bord du lecteur. Pourquoi l'ancienne copie unique ne pouvait pas descendre
+en flou : au bord du lecteur elle montre l'image à 1/1,3 de sa position → cassure nette.
+
+Même jour, retouches : le curseur quitte le menu du lecteur pour **Paramètres › Lecteur vidéo**
+(sous l'économie de données), défaut **20 px** au lieu de 8 — à 8 px on voit les traînées radiales
+du bord, c'est le rendu brut du procédé, pas celui de la capture de référence qui est floutée.
+Fondu extérieur en courbe (0,45 aux deux tiers de la bande) au lieu d'une rampe linéaire.
+
+Deuxième retouche (« moins pixelisé, pas ce rendu-là ») : lu les réglages par défaut de l'extension
+de référence (`settings-config.js`) — `edge` 12 (copies espacées de 12 %), `spread` 17, `blur2` 30
+(≈ 60 px écran pour un lecteur de 700 px), saturation 100. Donc **peu de copies, grosses, et
+franchement floutées** — pas 32 anneaux fins. Passé à 4 anneaux (pas de 10 %), canvas 480×270
+au lieu de 320×180 (le ×5 laissait voir les pixels), défaut **50 px**, saturation 1 → 1,4.
+
+Troisième retouche : débord ramené de ×1,4 à **×1,2** (10 % de chaque côté, 2 anneaux). À ×1,4 la
+lumière couvrait toute la NavBar ; l'extension de référence ne déborde que de 17 % au total.
+
+Quatrième point, pas un bug de rendu : capture de Luc nette alors que la sonde
+`ambient-probe.mjs` (profil neuf, donc défaut 50 px) montre un halo doux sur la même page. Son
+navigateur gardait une valeur d'essai (8 ou 20 px) dans `ambient_blur`. Clé passée à
+`ambient_blur:v2` pour que tout le monde reparte du défaut.
+
+Cinquième version, « reprends exactement leur code » : rendu de l'extension porté en Canvas 2D avec
+ses défauts (`edge` 12, `spread` 17, `innerStrength` 2, `spreadFadeStart` 15, `spreadFadeCurve` 35,
+`blur2` 30). Ce qui faisait vraiment la différence avec mes essais : l'image source réduite à
+~128 px (192/256 si flou < 20/10), qui ôte tout détail avant l'agrandissement ; le pas vertical
+multiplié par largeur/hauteur (même débord en px sur les 4 côtés, une seule copie visible hors du
+lecteur) ; l'ombre en courbe appliquée AVANT le flou ; le flou proportionnel à la hauteur du lecteur
+(flou × 1,275 × H / 512). Pas leur WebGL : `texImage2D` refuse un flux cross-origin sans CORS, que
+`drawImage` accepte. Réglage passé sur leur échelle 0-100 (`ambient_blur:v3`, 30 par défaut).
+
+Sixième version (référence à flou 0 fournie par Luc) : à 0, leur rendu montre des **traînées
+continues** du bord de l'image, pas une seconde copie. Notre portage aux défauts (une seule copie à
+×1,12 hors du lecteur) recopiait l'image décalée — sous-titre dupliqué sous le lecteur. Passé à
+**128 copies emboîtées** (leur `edge` minimal, débord 18 % de la largeur), construites en 7 dessins
+doublés : le tampon redessiné agrandi de f^(2^j) derrière lui-même. Chaque anneau ne montre plus
+qu'~1 px du bord → étirement radial continu. Flou par défaut à 0 le temps des essais.
+
+Septième et dernière décision de Luc : retour au portage fidèle de leurs défauts (`88a9decd`,
+une copie à ×1,12/×1,21 hors du lecteur), la version à 128 copies abandonnée. Flou **5 par défaut
+et minimum** (`AMBIENT_BLUR_MIN` dans watchPageProvider, curseur borné à 5) : à 0, la copie agrandie
+se lit comme une seconde image.
+
+Huitième version, demande explicite de Luc (« je veux le même code ») : leur moteur de rendu est
+**copié sans modification** dans `lib/vendor/youtube-ambilight/` (MIT, commit `2207e621`) —
+`projector-webgl.js`, `projector-2d.js`, `projector-shadow.js`, `canvas-webgl.js`, `generic.js`,
+avec `LICENSE`. Seuls `sentry-reporter.js` (console) et `storage.js` (localStorage) sont remplacés.
+`components/watch/primary/ambilightEngine.ts` joue leur orchestrateur : `updateSizes`,
+`resizeCanvasses` et la boucle de dessin repris à l'identique. WebGL d'abord ; leur projecteur 2D
+dès qu'un flux cross-origin sans CORS fait lever `SecurityError` à `texImage2D`. Flou 5 (défaut et
+minimum).
+
+Réglages recopiés du panneau de l'extension de Luc (capture du 03/10) : `spread` **100** (défaut 17),
+`resolution` **400** (défaut 100), 60 images/s, flou 5, mode avancé désactivé (le reste par défaut).
+L'écart restant : nos flux cross-origin sans CORS passent par leur projecteur 2D, YouTube par le
+WebGL — l'en-tête CORS sur le proxy n'est pas posé, en attente de l'accord de Luc.
+
+Pourquoi c'était encore leur 2D : pas le flux (Ansembed est servi avec CORS), mais la **vignette**
+d'avant-play, chargée exprès sans `crossorigin` (CDN sans CORS). WebGL la refusait au premier
+dessin et la façade basculait en 2D pour toute la lecture. Verdict WebGL désormais **par source**
+(`webGLFor.video` / `webGLFor.poster`) : la vignette peut passer par le 2D, la vidéo revient au WebGL.
+
+Neuvième point, annulé : le défaut à 30 (`5465a4b8`) est revenu à 5 — l'extension de Luc est bien
+à 5 %. Moteur, géométrie, tampon, shader et chemin de dessin relus contre `ambientlight.js` : identiques.
+L'écart restant doit venir des réglages avancés de son extension (masqués, mais actifs même mode
+avancé coupé) — export de ses réglages demandé.
+
+Dixième point, la cause : export des réglages de l'extension de Luc → **`edge` 2** (défaut 12),
+réglage avancé masqué mais actif. Pas de 2 % entre niveaux : 53 anneaux au lieu de 11, chacun ne
+montre qu'un liseré du bord → la lumière s'étire en traînées continues (le cimier du chevalier monte
+dans l'en-tête), au lieu d'une copie agrandie de l'image. Le reste de l'export (`headerShadowSize`,
+`headerImagesOpacity`, `videoShadowSize`, `theme`) ne touche que la page YouTube.
+
+Menu du lecteur : la ligne « Lumières d'ambiance » devient un sous-menu (chevron, comme
+Automatisation ; indice « Désactivé » quand elles sont coupées). Dedans : l'interrupteur et un
+curseur « Flou » (5-100, même valeur que Paramètres › Lecteur vidéo). Le curseur arrête clics et
+touches : le menu Vidstack lit les flèches pour sa navigation et volait celles du curseur.
+
+Retouches du sous-menu (captures de Luc) : le curseur « Flou » tient sur UNE ligne (icône, libellé,
+curseur, valeur) — sur deux lignes la rangée dépassait la boîte que Vidstack a mesurée pour le
+menu et chevauchait « Vitesse ». La ligne « Lumières d'ambiance » du menu principal porte un
+interrupteur avant le chevron (`toggle` de `SettingsSubmenuRow`) : la pastille bascule sur place, le
+reste de la ligne ouvre le sous-menu.
+
+Le sous-menu ambient cachait la ligne « Automatisation », alors qu'Automatisation garde « Lumières
+d'ambiance » épinglée au-dessus. Les deux lignes d'entrée sont désormais partagées
+(`ambientMenuRow`, `automationMenuRow`) : chaque sous-menu garde la ligne de l'autre à sa place, et
+on passe de l'un à l'autre directement.
+
+Flou par défaut passé à **20** (`AMBIENT_BLUR_DEFAULT`, demande de Luc), minimum toujours 5. Clé
+`ambient_blur:v4` : les valeurs d'essai de la v3 auraient masqué le nouveau défaut.
+
+## 31/10/2026 — Parite anime-sama : les lignes qui servent le panneau d'UN AUTRE anime
+
+**Signale par Luc :** Cyberpunk: Edgerunners 2 (195539) jouait la saison 1 en VF. La ligne VF pointait `cyberpunk-edgerunners/saison1` (la saison 1, 120377) — meme nombre d'episodes (10), le verificateur par comptage passait. La VOSTFR etait juste.
+
+**Deux trous :**
+1. **Fiches anime-sama sans lien AniList (20 sur ~1 400) ignorees par la parite** (`cyberpunk-edgerunners-2` en faisait partie). copie.mjs les ancre maintenant par TITRE (`titreOeuvre` + `titreAlter`) : un seul anime AniList portant exactement l'un des titres, ET un format compatible (`dreamland`, serie, tombait sur le film DREAMLAND de 2018 — rejete). Resultat : 1 fiche ancree ; les autres sont occidentales (Arcane, Castlevania, Korra…), absentes d'AniList.
+2. **Rien ne voyait une ligne servant le panneau d'un autre anime** quand son propre anime n'a pas d'attente. parite.mjs : « usurpees » = ligne verified/heuristic qui pointe EXACTEMENT (fiche, saison, decalage) le panneau attribue a un autre id. Retiree (`absent`, note `parite:panneau-de-…`, 30 j) si le proprietaire vient d'un alignement complet ou si les deux animes n'ont aucune relation AniList ; sinon signalee seulement (lien de fiche douteux : bungou-stray-dogs -> « Wan! »).
+
+**Applique :** 195539 VF corrigee ; **104 lignes retirees** (Frieren x5, Code Geass x5, Horimiya, One Piece, SNK, Working, White Album, HxEros servant Super Crooks, Heibai Wushuang servant Ookami Shoujo…) ; 5 a examiner (BSD x2, Sailor Moon x2, SAO).
+
+## 31/10/2026 — voir-anime : ancre par EMPREINTE, audit complet des 6 752 pages
+
+**Crainte de Luc :** des pages rattachees au mauvais anime AniList (rattachement par titre).
+
+**Ce que voir-anime expose :** AUCUN identifiant (ni AniList ni MAL ; API WordPress fermee, JSON-LD Yoast sans id, jaquettes chez eux). Mais son bloc de metadonnees est recopie d'AniList : Native / Romaji / English / French, type, statut, studios, nombre d'episodes, debut, fin, genres. Pieges mesures : leurs DATES sont souvent fausses de quelques jours a semaines ; leurs suites sont renommees (« X 2 » pour « X 2nd Season ») ; leur nombre d'episodes est le leur (cours fusionnes : SNK 3 = 22) ; leur type est approximatif.
+
+**tools/voir-anime/empreinte.mjs** (utilise par copie.mjs chaque nuit) : titre exact obligatoire (sinon : meme base + meme saison, ou parenthese d'homonymie AniList « (TV) », ou sous-titre — ces deux-la exigent la date au jour pres ; un titre exact passe toujours avant un approche). Preuves : debut (±1 j : 3, ±45 j : 1), episodes egaux (2), studio (2), fin (1), type (1), natif (1). Contradictions : serie de plus de 3 episodes contre film ; debut a plus de 400 j ; annee seule (AniList) a plus d'un an. Retenu : score ≥ 4, deux preuves differentes hors titre, 3 points d'avance.
+
+**Audit (tools/voir-anime/audit-ancres.mjs, candidats en cache, `--rejouer`) :** 6 328 ancres confirmees, 1 corrigee (Wave!! TV etait sur le film), 1 perdue (OVA Utawarerumono, ambigue, 0 episode vivant), 250 gagnees (Kingdom 2/3/5, 3-gatsu no Lion 2, Vampire Miyu (TV), Mushoku Tensei 3…), 172 sans ancre (series occidentales sans titre romaji, recaps absents d'AniList). Applique.
+
+**Controle independant :** anime-sama porte un vrai lien AniList ; 664 fiches au meme slug : 623 d'accord, 11 desaccords ou la page voir-anime parle d'UNE version (HxH 1999, Berserk 2016, Fruits Basket 2001…) et l'ancre est juste, la fiche anime-sama pointant la franchise.
+
+### 31/10/2026 — voir-anime : controle des lignes sur la page d'un autre anime
+
+`tools/voir-anime/parite.mjs` releve chaque nuit les lignes `voiranime` servies
+dont la page est ancree sur un AUTRE id et que l'alignement n'attend pas, et les
+retire (`--corriger`, note `parite:page-de-<id>`, 30 j). Exception : page
+fusionnee (plus d'episodes que son ancre) portant une suite de sa chaine SEQUEL ;
+`manuel` et pages sans ancre non jugees. Verifie : il retrouve exactement les 16
+lignes retirees a la main (Blade/Fate UBW, Petit Clover/Black Clover, suites sur
+pages saison 1…) et garde les 5 legitimes. Le code de sortie compte ces lignes.
+
+## 2026-11-01 — player_map anime-sama : ~60 liens vers le panneau d'un autre anime
+
+Signale par Luc : le remake de Spice and Wolf (145728) ne servait rien chez
+anime-sama — lie a `saison1hs`, inexistant ; le remake est `saison3`. En
+cherchant les cas semblables : `parite.mjs` ne voit que les saisons qu'il sait
+ALIGNER (2 230 / 3 042), le reste n'etait jamais controle. Methode qui a marche :
+croiser le nombre d'episodes AniList avec celui du panneau ET son `libelle`
+(as_panneau), ~100 suspects, la plupart legitimes (parties AniList reunies).
+Vrais faux, corriges par `scripts/player-map/correctifs-2026-11-01.mjs`
+(idempotent, la cible n'est ecrite que si le panneau existe dans la langue) :
+- mauvaise saison : Kenshin 2023 -> serie 1996, Monogatari Off & Monster ->
+  Second Season, Sailor Moon Crystal -> 1992, Gundam 08th/Origin -> Gundam 00,
+  Inazuma GO Galaxy/Chrono Stone, Nanatsu no Taizai S2-S4 -> saison 1, Gintama
+  (°, Enchousen, Porori, Shirogane), Pokemon XY&Z, Link Click Bridon,
+  Slime Diaries, Ginpachi-sensei, BSD Wan! ;
+- partie 2 servie depuis l'ep. 1 : Re:Zero S2, SAO WoU, JoJo Stone Ocean et
+  Stardust Egypte, Saint Seiya Hades Inferno ;
+- passes `absent` (anime-sama ne l'a pas, on servait autre chose) : AIR ->
+  Air Gear, Conan Hanzawa, Sword Art Offline, LoGH Neue These, Dragon Warrior,
+  Saint Seiya x5, courts K-ON/Euphonium/Amagi/Yuyushiki/Shana/Petit Clover...
+`sourceCacheKey` -> v16 (les mauvaises URL sont gardees chaudes en Redis).
+Laisses tels quels, a trancher : Danganronpa 3 (deux arcs sur un panneau
+entrelace), Haruhi 2006 (ordre de diffusion vs chronologique), Bookworm S3,
+Slime S2 partie 2 (25 ep. VOSTFR / 26 VF, decalage incertain).
+
+## 2026-11-01 — La qualite d'abord : fin du depart en 480p
+
+Demande de Luc : « prioriser la qualite, pas de 480p pour charger plus vite ».
+La regle « partir bas, monter tout de suite » (20/09) est abandonnee :
+- `startEstimate` (lib/watch/hlsBandwidth.ts) renvoie une estimation tres haute :
+  hls.js part du niveau max, et le prechauffage (`pickStartVariant`) chauffe la
+  meme variante ;
+- le `startLevel: 0` de Megaplay et Vidmoly (voir-anime) est retire ;
+- `plancherQualite` pose `minAutoBitrate` au manifeste : l'ABR ne descend plus
+  sous 720p (niveau max si le maitre n'a pas de 720p).
+Prix accepte : premiere image plus lente sur les CDN lents (Megaplay ~1 Mb/s,
+segments Vidmoly de ~9 Mo), et risque de rechargements si la connexion ne suit pas.

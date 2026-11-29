@@ -121,7 +121,8 @@ export async function fetchMetaByIds(
   full = false,
 ): Promise<Map<number, MetaWithRelations>> {
   const out = new Map<number, MetaWithRelations>();
-  const unique = Array.from(new Set(ids.filter((n) => Number.isFinite(n))));
+  // V4N-7 (29/11/2026) : 60 requetes AniList au plus par appel.
+  const unique = Array.from(new Set(ids.filter((n) => Number.isFinite(n)))).slice(0, 3000);
   if (!unique.length) return out;
 
   const fields = full ? FULL_FIELDS : LIGHT_FIELDS;

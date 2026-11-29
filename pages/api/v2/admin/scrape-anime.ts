@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../../auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import { upsertAnime } from "@/lib/db/anime";
 import { getFanartsClient } from "@/lib/db/turso-fanarts";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
@@ -42,7 +42,7 @@ export default async function handler(
     return res.status(405).json({ error: "POST only" });
   }
   const session = await getServerSession(req, res, authOptions);
-  if (!isAdminSession(session)) {
+  if (!(await isAdminVerified(session))) {
     return res.status(403).json({ error: "Forbidden" });
   }
 

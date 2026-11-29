@@ -94,16 +94,42 @@ export default async function handler(
   }
 
   try {
-    const upstream = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    /* S-3 (28/11/2026) : les redirections ne sont plus suivies à l'aveugle —
+       chaque saut doit rester sur un hôte autorisé (media.kitsu.io peut
+       renvoyer vers media.kitsu.app), trois au plus. */
+    const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+    let upstream = await fetch(url.toString(), { signal, redirect: "manual" });
+    for (let hop = 0; hop < 3 && upstream.status >= 300 && upstream.status < 400; hop++) {
+      const next = new URL(upstream.headers.get("location") || "", url);
+      if (next.protocol !== "https:" || !ALLOWED_HOSTS.has(next.hostname)) {
+        return res.status(400).json({ error: "redirect not allowed" });
+      }
+      url = next;
+      upstream = await fetch(url.toString(), { signal, redirect: "manual" });
+    }
     if (!upstream.ok) {
       return res.status(502).json({ error: `upstream ${upstream.status}` });
     }
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    if (buf.byteLength > MAX_BYTES) {
+    /* S-3 : la taille annoncée d'abord, puis lecture coupée à MAX_BYTES
+       (avant : tout était téléchargé avant d'être pesé). */
+    if (Number(upstream.headers.get("content-length")) > MAX_BYTES) {
       return res.status(413).json({ error: "too large" });
     }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = upstream.body?.getReader();
+    if (!reader) return res.status(502).json({ error: "no body" });
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        return res.status(413).json({ error: "too large" });
+      }
+      chunks.push(value);
+    }
+    const buf = Buffer.concat(chunks);
 
     const image = sharp(buf);
     const { width, height } = await image.metadata();

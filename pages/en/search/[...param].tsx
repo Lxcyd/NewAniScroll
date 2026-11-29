@@ -1,4 +1,6 @@
+import { coverUrl, type CoverImage } from "@/lib/images/cover";
 import { Key, useEffect, useRef, useState } from "react";
+import { useShowAdult } from "@/lib/prefs/adultPrefs";
 import Skeleton from "react-loading-skeleton";
 import { useRouter } from "next/router";
 import Link from "next/link";
@@ -23,7 +25,6 @@ import InputSelect from "@/components/search/dropdown/inputSelect";
 import { Cog6ToothIcon, TrashIcon } from "@heroicons/react/20/solid";
 import useDebounce from "@/lib/hooks/useDebounce";
 import { Navbar } from "@/components/shared/NavBar";
-import MobileNav from "@/components/shared/MobileNav";
 import SearchByImage, {
   TraceMoeResultTypes,
 } from "@/components/search/searchByImage";
@@ -215,6 +216,7 @@ export default function Card({
 
   const [isVisible, setIsVisible] = useState(false);
 
+  const showAdult = useShowAdult();
   const [page, setPage] = useState(1);
   const [nextPage, setNextPage] = useState(true);
 
@@ -234,6 +236,7 @@ export default function Card({
       format: format?.value,
       season: season?.value,
       seasonYear: year?.value,
+      ...(showAdult && { adult: true }),
     };
     /* A typed search goes straight from the browser to AniList, like the
        Ctrl+S palette. Through /api/v2/anilist-search it queued in the
@@ -286,6 +289,7 @@ export default function Card({
     format?.value,
     season?.value,
     year?.value,
+    showAdult,
   ]);
 
   useEffect(() => {
@@ -342,7 +346,40 @@ export default function Card({
     setImageSearch(updatedImageSearch);
   };
 
-  // console.log({ loading, data });
+  /* Genres, format, saison, annee : le meme jeu de filtres dans la barre PC et
+     dans le panneau mobile (roue dentee). Ecrit une fois, rendu aux deux
+     endroits — les deux copies avaient deja commence a diverger d'indentation. */
+  const filterControls = (
+    <>
+      <MultiSelector
+        data={genreOptions}
+        other={tagsOption}
+        selected={genre}
+        setSelected={setGenre}
+        label={t("search.genres")}
+        inputRef={inputRef}
+      />
+      <SingleSelector
+        data={index === 0 ? animeFormatOptions : mangaFormatOptions}
+        selected={format}
+        setSelected={setFormat}
+        label={t("search.format")}
+      />
+      <SingleSelector
+        data={seasonOptions}
+        selected={season}
+        setSelected={setSeason}
+        label={t("search.season")}
+      />
+      <SingleSelector
+        data={yearOptions}
+        selected={year}
+        setSelected={setYear}
+        label={t("search.year")}
+      />
+    </>
+  );
+
 
   return (
     <>
@@ -359,7 +396,6 @@ export default function Card({
         shrink={true}
         paddingY="py-1 lg:py-3"
       />
-      <MobileNav hideProfile={true} />
       <main className="w-screen min-h-screen z-40 py-14 lg:py-24">
         <div className="max-w-screen-xl flex flex-col gap-3 mx-auto">
           <div className="w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
@@ -374,43 +410,7 @@ export default function Card({
                 selected={type}
                 setSelected={setSelectedType}
               />
-              {/* GENRES */}
-              <MultiSelector
-                data={genreOptions}
-                other={tagsOption}
-                selected={genre}
-                setSelected={setGenre}
-                label={t("search.genres")}
-                inputRef={inputRef}
-              />
-              {/* SORT */}
-              {/* <SingleSelector
-                data={sortOptions}
-                selected={sort}
-                setSelected={setSelectedSort}
-                label={t("search.sort")}
-              /> */}
-              {/* FORMAT */}
-              <SingleSelector
-                data={index === 0 ? animeFormatOptions : mangaFormatOptions}
-                selected={format}
-                setSelected={setFormat}
-                label={t("search.format")}
-              />
-              {/* SEASON */}
-              <SingleSelector
-                data={seasonOptions}
-                selected={season}
-                setSelected={setSeason}
-                label={t("search.season")}
-              />
-              {/* YEAR */}
-              <SingleSelector
-                data={yearOptions}
-                selected={year}
-                setSelected={setYear}
-                label={t("search.year")}
-              />
+              {filterControls}
             </div>
             <div className="w-full lg:hidden">
               <InputSelect
@@ -444,43 +444,7 @@ export default function Card({
           {isVisible && (
             <div className="lg:hidden w-full flex justify-center z-40">
               <div className="grid grid-cols-2 grid-rows-2 place-items-center w-full px-5 z-30 gap-4">
-                {/* GENRES */}
-                <MultiSelector
-                  data={genreOptions}
-                  other={tagsOption}
-                  selected={genre}
-                  setSelected={setGenre}
-                  label={t("search.genres")}
-                  inputRef={inputRef}
-                />
-                {/* SORT */}
-                {/* <SingleSelector
-                data={sortOptions}
-                selected={sort}
-                setSelected={setSelectedSort}
-                label={t("search.sort")}
-              /> */}
-                {/* FORMAT */}
-                <SingleSelector
-                  data={index === 0 ? animeFormatOptions : mangaFormatOptions}
-                  selected={format}
-                  setSelected={setFormat}
-                  label={t("search.format")}
-                />
-                {/* SEASON */}
-                <SingleSelector
-                  data={seasonOptions}
-                  selected={season}
-                  setSelected={setSeason}
-                  label={t("search.season")}
-                />
-                {/* YEAR */}
-                <SingleSelector
-                  data={yearOptions}
-                  selected={year}
-                  setSelected={setYear}
-                  label={t("search.year")}
-                />
+                {filterControls}
               </div>
             </div>
           )}
@@ -536,14 +500,16 @@ export default function Card({
                               : animeHref(anime.id, clickTarget)
                           }
                           title={pickTitle(anime.title, titlePref)}
-                          className="block relative overflow-hidden bg-secondary hover:scale-[1.03] scale-100 transition-all cursor-pointer duration-200 ease-out rounded"
+                          className="block relative overflow-hidden as-clip-bg [--clip-bg:#212127] hover:scale-[1.03] scale-100 transition-all cursor-pointer duration-200 ease-out rounded"
                           style={{
                             paddingTop: "145%", // 2:3 aspect ratio (3/2 * 100%)
                           }}
                         >
                           <Image
                             className="object-cover"
-                            src={anime.coverImage.extraLarge}
+                            /* Taille carte (230 px, comme CatalogGrid) au lieu de
+                               l'extraLarge (20/11) : ~4x moins d'octets par vignette. */
+                            src={coverUrl(anime.coverImage as CoverImage, "card") || anime.coverImage.extraLarge}
                             alt={pickTitle(anime.title, titlePref)}
                             sizes="(min-width: 808px) 50vw, 100vw"
                             quality={100}

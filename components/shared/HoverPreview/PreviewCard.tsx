@@ -92,9 +92,13 @@ export default function PreviewCard({
   id,
   rect,
   subscribeRect,
+  touch = false,
 }: {
   id: number;
   rect: AnchorRect;
+  /** Ouverte par un appui long (ecran tactile) : centree, a l'echelle d'un
+   *  telephone, toujours entre les barres du haut et du bas. */
+  touch?: boolean;
   /**
    * Register for the anchor's position while the page scrolls. See the provider:
    * the updates arrive outside React so that a scroll moves this card without
@@ -110,7 +114,9 @@ export default function PreviewCard({
    * by reading the same preference rather than by passing a flag through the
    * stage store, which would have to travel outside React to get here.
    */
-  const liveGlow = !useDataSaver();
+  const dataSaver = useDataSaver();
+  // Au doigt, pas de copie floutee du lecteur (cf. TrailerStage, `touch`).
+  const liveGlow = !dataSaver && !touch;
   const { data: session } = useSession();
   const token = (session as any)?.user?.token ?? null;
   const titlePref = useTitlePref();
@@ -126,6 +132,30 @@ export default function PreviewCard({
   const [bannerReady, setBannerReady] = useState(false);
   /** Live transport state from the trailer. Artwork shows whenever it's false. */
   const [playing, setPlaying] = useState(false);
+  /**
+   * A-T-ON DÉJÀ VU L'IMAGE — et c'est une porte à sens unique, comme
+   * `everDrewFrameRef` dans TrailerAmbient, pour exactement la même raison mais
+   * sur l'autre chemin.
+   *
+   * EN PAUSE, LA LUMIÈRE REPARTAIT SUR L'AFFICHE. Quand la lueur vient du
+   * lecteur lui-même (`liveGlow` : une seconde iframe floutée, cf.
+   * TrailerStage), la couche ci-dessous s'efface pendant la lecture et la copie
+   * du lecteur fait tout le travail. `playing` retombe à faux à chaque pause —
+   * la couche revenait donc à pleine opacité, et comme elle ne reçoit AUCUNE
+   * `frames` dans ce mode, elle n'avait jamais rien dessiné d'autre que la
+   * bannière : mettre en pause rallumait la carte avec les couleurs de
+   * l'affiche par-dessus une image de trailer restée à l'écran. D'où les deux
+   * lumières qui n'ont rien à voir l'une avec l'autre.
+   *
+   * L'iframe de lueur, elle, reçoit le même `pauseVideo` que le lecteur
+   * principal (cf. MIRRORED) : elle reste donc affichée sur sa dernière image.
+   * Il suffit de ne plus lui repasser devant. Une pause fige la lumière, elle
+   * ne la rembobine pas.
+   */
+  const [everPlayed, setEverPlayed] = useState(false);
+  /* Remis à zéro au changement d'anime : la carte est réutilisée d'un titre à
+     l'autre, et la porte doit se refermer avec le trailer qu'elle gardait. */
+  useEffect(() => setEverPlayed(false), [id]);
   /*
    * The glow mounts WITH the player, not after it.
    *
@@ -193,12 +223,29 @@ export default function PreviewCard({
    * is then antialiased against whatever sits behind it, and a half-covered row
    * of pixels along the top of the picture reads as a one-pixel outline.
    */
-  const placeAt = (r: AnchorRect) => ({
-    left: Math.round(
-      Math.max(EDGE_GAP, Math.min(r.left + r.width / 2 - WIDTH / 2, window.innerWidth - WIDTH - EDGE_GAP)),
-    ),
-    top: Math.round(r.top + r.height / 2 - HEIGHT / 2),
-  });
+  /* Au doigt : 364 px ne tiennent pas sur un ecran de 360, et une carte centree
+     sur une jaquette du haut de page passait sous la barre du haut (celle du bas
+     cache le bas). On la reduit a l'ecran et on la garde entre les deux. */
+  const touchScale = touch && typeof window !== "undefined"
+    ? Math.min(1, (window.innerWidth - 24) / WIDTH)
+    : 1;
+  const placeAt = (r: AnchorRect) =>
+    touch
+      ? {
+          left: Math.round((window.innerWidth - WIDTH * touchScale) / 2),
+          top: Math.round(
+            Math.max(
+              72,
+              Math.min(r.top + r.height / 2 - (HEIGHT * touchScale) / 2, window.innerHeight - HEIGHT * touchScale - 72),
+            ),
+          ),
+        }
+      : {
+          left: Math.round(
+            Math.max(EDGE_GAP, Math.min(r.left + r.width / 2 - WIDTH / 2, window.innerWidth - WIDTH - EDGE_GAP)),
+          ),
+          top: Math.round(r.top + r.height / 2 - HEIGHT / 2),
+        };
   useLayoutEffect(() => {
     const p = placeAt(rect);
     posRef.current = p;
@@ -231,7 +278,10 @@ export default function PreviewCard({
   }, [subscribeRect]);
 
   const onHide = useCallback((hidden: boolean) => setHideFrame(hidden), []);
-  const onPlayingChange = useCallback((next: boolean) => setPlaying(next), []);
+  const onPlayingChange = useCallback((next: boolean) => {
+    setPlaying(next);
+    if (next) setEverPlayed(true);
+  }, []);
   /**
    * How far through the trailer the shared player says it is.
    *
@@ -416,10 +466,13 @@ export default function PreviewCard({
     <div
       ref={cardRef}
       data-preview-popup=""
-      className="as-preview-root fixed z-[80]"
+      className={`as-preview-root fixed ${touch ? "z-[950]" : "z-[80]"}`}
       style={{
         width: WIDTH,
         height: HEIGHT,
+        ...(touch && touchScale < 1
+          ? { transform: `scale(${touchScale})`, transformOrigin: "0 0" }
+          : null),
         // The live position, so a render triggered while the page scrolls
         // paints where the card actually is rather than where it opened.
         top: posRef.current?.top ?? pos?.top ?? 0,
@@ -453,7 +506,11 @@ export default function PreviewCard({
            * 240 ms. Under Data Saver there is no second player, so this stays
            * and keeps doing the job.
            */
-          opacity: playing && liveGlow ? 0 : 1,
+          /* `everPlayed` ET PAS `playing` : une pause ne doit pas rendre la
+             main à l'affiche (cf. la note sur `everPlayed` plus haut). Sans
+             `liveGlow` — Data Saver, pas de second lecteur — cette couche est
+             la seule lumière et ne s'efface jamais. */
+          opacity: everPlayed && liveGlow ? 0 : 1,
           transition: "opacity 240ms",
         }}
       >
@@ -475,7 +532,11 @@ export default function PreviewCard({
           // The bottom of the banner fades into this, so the gradient and the
           // card have to read the same value.
           ["--as-preview-bg" as any]: SURFACE,
-          background: SURFACE,
+          /* AUCUN FOND sur la carte elle-même (28/10/2026) : le corps a le sien,
+             la bannière est couverte par l'image ou la bande-annonce. Pendant la
+             lecture, l'image passe à opacity 0 et le lecteur (TrailerStage,
+             couche à part) arrondit son propre coin : un fond sombre ici
+             réapparaissait sous ce bord lissé, en liseré noir. */
           // Drop shadow ONLY, and a tight one.
           //
           // There used to be a second shadow here in the anime's dominant
@@ -502,17 +563,14 @@ export default function PreviewCard({
             only thing this colour ever paints is the antialiased edge where the
             rounded clip meets it, and against black that edge was a visible
             dark outline. Matching the card makes the seam the card. */}
-        <div
-          className="as-preview-banner relative h-[45%] shrink-0"
-          style={{ background: SURFACE }}
-        >
-          {/* Holds the slot while the payload is in flight. The endpoint is
-              prefetched 30 ms before the card mounts and edge-cached for a day,
-              so on a warm id this is never seen. */}
+        {/* Plus de fond propre (28/10/2026) : celui de la carte, en retrait
+            d'un pixel, est derrière — un second, au bord de l'arrondi, y
+            redessinait le trait. */}
+        <div className="as-preview-banner relative h-[45%] shrink-0">
           {/* No radius on any of these: see the note in NativeTrailer — the card
               owns the corners, and a second curve at the same radius only draws
-              a seam. */}
-          {!banner && <div className="as-preview-skeleton h-full w-full" />}
+              a seam. Pas de squelette tant que la banniere manque (20/11/2026,
+              Luc) : l'emplacement reste au fond de la carte. */}
           {banner && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -528,7 +586,11 @@ export default function PreviewCard({
               onLoad={() => setBannerReady(true)}
               // h-full w-full, not `size-full`: Tailwind 3.3 here, `size-*` is 3.4+.
               className={`h-full w-full object-cover transition-opacity duration-300 ${
-                bannerReady && !playing ? "opacity-100" : "opacity-0"
+                /* `everPlayed`, PAS `playing` (28/10/2026) : la moindre pause
+                   (tampon, changement de qualité) rendait l'affiche SOUS le
+                   lecteur resté affiché — deux arrondis lissés empilés au même
+                   bord, le halo n'y passait plus qu'à moitié : liseré sombre. */
+                bannerReady && !(everPlayed && hideFrame !== true) ? "opacity-100" : "opacity-0"
               }`}
             />
           )}

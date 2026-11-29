@@ -1,6 +1,8 @@
+import { waitUntil } from "@/lib/http/waitUntil";
 import type { NextApiRequest, NextApiResponse } from "next";
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
+import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import {
   buildProfile,
   scoreCandidate,
@@ -138,12 +140,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const list: ListEntry[] = Array.isArray(req.body?.list) ? req.body.list : [];
+  /* V4N-7 (29/11/2026) : liste bornee (chaque tranche de 50 = une requete
+     AniList) ; les entrees sans id sont ecartees. */
+  const list: ListEntry[] = (Array.isArray(req.body?.list) ? req.body.list : [])
+    .filter((e: any) => Number.isInteger(e?.mediaId) && e.mediaId > 0)
+    .slice(0, 3000);
   const mode: RecommendMode = req.body?.mode === "planning" ? "planning" : "all";
   // ids the client has already been shown — excluded so "regenerate" returns
   // a fresh batch. `round` keys the cache so each regenerate is its own entry.
   const alreadyShown: number[] = Array.isArray(req.body?.exclude)
-    ? req.body.exclude.filter((n: any) => Number.isFinite(n))
+    ? req.body.exclude.filter((n: any) => Number.isFinite(n)).slice(0, 3000)
     : [];
   const round = Number.isFinite(req.body?.round) ? Number(req.body.round) : 0;
 
@@ -172,6 +178,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
+  // V4N-7 : seuls les calculs (hors cache) sont comptes.
+  if (!memoryThrottle(`recommend:${clientIp(req)}`, 40, 10 * 60 * 1000).ok) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ error: "rate" });
+  }
+
   // ── 1. Groundwork (profile + franchise set + community), cached per list ──
   const groundKey = `recommend:ground:v2:${sig}`;
   let ground: Groundwork | null = null;
@@ -186,11 +198,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!ground) {
     ground = await buildGroundwork(list);
     if (redis) {
-      try {
-        await redis.set(groundKey, JSON.stringify(ground), "EX", PROFILE_TTL_S);
-      } catch {
-        /* non-fatal */
-      }
+      // Ecriture apres la reponse : la requete n'a pas a l'attendre (20/11).
+      waitUntil(redis.set(groundKey, JSON.stringify(ground), "EX", PROFILE_TTL_S));
     }
   }
 
@@ -291,11 +300,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   };
 
   if (redis && recommendations.length > 0) {
-    try {
-      await redis.set(resultKey, JSON.stringify(payload), "EX", RESULT_TTL_S);
-    } catch {
-      /* non-fatal */
-    }
+    waitUntil(redis.set(resultKey, JSON.stringify(payload), "EX", RESULT_TTL_S));
   }
 
   res.setHeader("X-Cache", "MISS");

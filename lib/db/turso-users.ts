@@ -1,3 +1,4 @@
+import { schemaAlreadyThere } from "@/lib/db/schemaFastPath";
 import { createClient, type Client } from "@libsql/client";
 
 /**
@@ -51,6 +52,25 @@ export async function ensureUsersSchema(): Promise<void> {
   if (schemaReady) return;
   const db = getUsersClient();
   if (!db) return;
+
+  // Base deja migree : une lecture et c'est fini (cf. schemaFastPath).
+  if (
+    await schemaAlreadyThere(db, {
+      tables: {
+        users: ["anilist_token", "anilist_lists", "anilist_avatar_url", "profile_banner", "profile_layout", "profile_private", "session_version"],
+        user_data: ["payload"],
+        auth_tokens: ["token_hash"],
+        auth_throttle: ["reset_at"],
+        friends: ["friend_id"],
+        friend_blocks: ["blocked_id"],
+      },
+      indexes: ["idx_users_anilist", "idx_users_username", "idx_users_last_seen", "idx_tokens_user", "idx_friends_friend", "idx_users_anilist_lower", "idx_friend_blocks_blocked"],
+      forbid: { users: /username_lower\s+TEXT\s+UNIQUE/i },
+    })
+  ) {
+    schemaReady = true;
+    return;
+  }
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS users (
@@ -124,6 +144,18 @@ export async function ensureUsersSchema(): Promise<void> {
        `prefs` de user_data, c'est-à-dire chez le LECTEUR — un visiteur voyait
        donc sa propre disposition, jamais celle du profil qu'il regardait. */
     "profile_layout TEXT",
+    /* UNE COPIE, PAS LA SOURCE (26/11/2026) : le réglage « profil privé » vit
+       dans Postgres (Prisma, userProfile.setting.private), et le lire coûtait
+       les 2/3 du rendu du profil (~150 ms à chaud, ~1 s à froid). JSON
+       `{k, p, at}` : le nom Prisma lu, la valeur, l'heure. NULL = inconnu = on
+       relit Postgres. Remise à NULL avant ET après chaque écriture du réglage
+       (pages/api/user/profile.js), et périmée au bout de 15 min quoi qu'il
+       arrive (pages/en/profile/[user].tsx). */
+    "profile_private TEXT",
+    /* 29/11/2026 (V2-A-7) : incrémentée à chaque changement de mot de passe ;
+       un jeton qui porte une autre valeur est périmé (lib/auth/sessionVersion).
+       NULL = jamais changé = les jetons d'avant restent valides. */
+    "session_version INTEGER",
   ]) {
     try {
       await db.execute(`ALTER TABLE users ADD COLUMN ${column}`);
@@ -193,6 +225,46 @@ export async function ensureUsersSchema(): Promise<void> {
   );
   await db.execute(
     `CREATE INDEX IF NOT EXISTS idx_tokens_user ON auth_tokens(user_id, kind)`
+  );
+
+  /* LES AMIS (03/11/2026, Luc) : réciproques, sur demande acceptée. DEUX
+     lignes par paire, une par personne, pour que « mes amis » soit une lecture
+     sur la clé (`user_id = ?`) et jamais un OR sur deux colonnes.
+       state = 'out'    : user_id a demandé friend_id
+               'in'     : friend_id a demandé user_id
+               'friend' : accepté des deux côtés
+     Les invités n'ont pas de ligne `users`, donc pas d'amis (choix de Luc). */
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS friends (
+      user_id    TEXT NOT NULL,
+      friend_id  TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, friend_id)
+    )
+  `);
+  /* Pour les fusions et suppressions de compte (l'autre côté de la paire). */
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_friends_friend ON friends(friend_id)`
+  );
+  /* LES BLOCAGES (V2-A-14, 29/11/2026) : à sens unique, une ligne par blocage.
+     À part de `friends` : la personne bloquée peut y garder sa demande « out »
+     orpheline (elle la voit comme ignorée), sans que rien ne le lui dise. */
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS friend_blocks (
+      user_id    TEXT NOT NULL,
+      blocked_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, blocked_id)
+    )
+  `);
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_friend_blocks_blocked ON friend_blocks(blocked_id)`
+  );
+  /* Chercher un ami par son nom AniList (lib/auth/friends.ts, byName). */
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_users_anilist_lower ON users(lower(anilist_name))`
   );
 
   schemaReady = true;

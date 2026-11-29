@@ -6,6 +6,684 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
 
+## 2026-11-26 — BGM : la bande originale dans le menu Musique
+
+Luc : « L no Theme » et les autres pistes celebres de Death Note manquaient au studio, alors que
+MKissa les a. Nos trois sources (AnimeThemes, AnisongDB, AniPlaylist) ne connaissent que les
+morceaux CHANTES. MKissa est de la famille AllAnime (id `RezHft5pjutwWcE3B`, CDN
+`youtube-anime.com`) : un champ `show.musics` dans leur GraphQL (`api.mkissa.net` /
+`api.allanime.day`), mp3 heberges chez eux, le tout derriere un defi Cloudflare interactif. Ecarte.
+
+- **Chaine** (`tools/ost-resolver/bgm.py`) : compositeurs AniList (role `Music` exact, staff 50
+  premiers) → albums Deezer dont l'ARTISTE est un compositeur et dont le nom, titre de l'anime
+  retire, n'a que des mots generiques AVANT « soundtrack » (apres : sous-titre d'album libre,
+  « - chainsaw edge fragments - ») → pistes jouees par un compositeur (ecarte « the WORLD (TV
+  Size) ») → 30 plus ecoutees (`rank` Deezer) → YouTube via Piped : chaine = compositeur, duree a
+  ±2 s de Deezer (meme master : L no Theme 184 s des deux cotes), titre proche ou corroboree par
+  une 2e requete. Seules les pistes sures sont ecrites ; une video en double garde la plus ecoutee.
+- Pieges mesures : JJK S1 prenait les OST de la saison 2 (« Hidden Inventory ») et du jeu
+  (« Phantom Parade ») → regle des mots generiques ; AniList « Yuuki Hayashi » / Deezer « Yuki » →
+  voyelles longues repliees ; « HUNTER×HUNTER (2011) » vs « HUNTER x HUNTER » ; natif
+  « 東京喰種 トーキョーグール » (lecture katakana) ; « サウンドトラックCD » colle.
+- Resultat top 50 AniList : 21 animes, 476 BGM, aucun album faux releve. Rates : compositeur non
+  credite (Frieren, Demon Slayer), collectif ((K)NoW_NAME), OST absente de Deezer (JJK S1) ou de
+  YouTube Music (Tokyo Ghoul : seules des reprises, rejetees). Franchise numerotee melangee
+  (Dr. STONE S1 recoit les volumes 3/5/6) : non distinguable par le titre.
+- Site : `anime_bgm` (une ligne par anime, `lib/db/animeBgm.ts`), ajoutees en fin de liste par
+  /api/v2/anisongs (`kind: "bgm"`, slug `BGM1…`, `youtubeId`), comptees par theme-counts. Studio :
+  pastille BGM turquoise, `music.url = ""` + `videoId` (comme un lien colle : pas de bascule TV /
+  complete). Le bloc « génériques favoris » (ExtraBlocks) les ecarte : son lecteur est un `<audio>`.
+  Caches montes : `as-music-cache-v10`, anisongs `?v=7`, theme-counts `&v=4`.
+- Cron `resolve-anime-bgm.yml` (04:00 UTC, 200 animes, `checkout ref: dev`) : ne tourne que depuis
+  main. Un vide se refait apres 60 jours.
+
+## 2026-11-17 — Audit des sources du studio : Wallhaven mal range, mappings fanart perdus, musiques en double
+
+Controle chiffre contre les sites eux-memes (API Wallhaven, fanart.tv, AniList, MyAnimeList,
+itemshop.gg, TMDB), pas contre nos totaux.
+
+- **Wallhaven, couverture** : 88 902 images en base pour 88 904 sur le site aux filtres de la
+  galerie (SFW, paysage, >= 1920x1080). Par serie, 97-100 % (le reste : < 4 favoris). Les « 250 000 »
+  de memoire = categorie Anime avec le sketchy (265 336) ; SFW toutes tailles = 164 738.
+- **Wallhaven, rangement — le gros defaut** : la franchise etait une union-find sur les relations
+  AniList, et un crossover soude deux series (« Dream 9 Toriko & One Piece & Dragon Ball Z » : 101
+  animes dans la « franchise » de DBZ, 1 121 images Dragon Ball sous One Piece ; Nisekoi sous
+  Bakemonogatari ; Love Live sous Yohane). Desormais un parcours par image : SEQUEL/PREQUEL suivis,
+  PARENT/SIDE_STORY/SUMMARY seulement si l'oeuvre d'arrivee est nommee par les tags (serieConfirmee).
+  Et la parenthese d'un titre AniList est retiree (« Hunter x Hunter (2011) » : 12 images -> 159).
+  `attribuer.mjs --diff [--appliquer]` n'ecrit que les ecarts : applique le 17/11, 259 000 lignes
+  retirees, 3 800 ajoutees, + 4 123 lignes jamais etiquetees de l'ancienne recherche par titre (dont
+  157 images devenues sketchy chez Wallhaven, collees a Lilac, Violet!?, ONE…).
+- **fanart.tv** : 20 titres compares a l'API, identiques a l'image pres. MAIS le script qui posait
+  `anime.tvdb_id/tmdb_id` a disparu en mai : aucun anime entre depuis n'avait d'identifiant, donc
+  refresh-fanarts ne le voyait jamais (SnK avait meme perdu le sien). refresh-fribb comble
+  maintenant ces trous depuis fribb_map (229 animes, dont SnK, Mushoku III, Edgerunners 2,
+  Kusuriya 3) et n'ecrit plus que les lignes Fribb changees (0 au lieu de 20 924 par passage). Les
+  films tournent aussi par septiemes (ils n'etaient revus que via /movies/latest). `--ids=` pour un
+  rattrapage ponctuel (lance sur les 1 929 animes mappes sans aucune image).
+- **Musique** : AnimeThemes en 503 le 17/11 -> theme-counts rendait `{}` (tout jete) et themes/[id]
+  rendait 0 theme malgre un cache d'une semaine. Corriges : comptes sans AnimeThemes, cache perime
+  servi. Doublons de romanisation entre AnisongDB et AniPlaylist (« Chu, Tayousei. » / « Taiyousei »,
+  « 2-oku » / « Nioku », « Haru » / « Hareru ») : `sameSong` (meme artiste + distance d'edition).
+  Contre MAL sur 14 titres : rien ne manque hors 2 ED absents d'AnisongDB (HxH « Understanding »,
+  Steins;Gate « Fake Verthandi »), a revoir quand AnimeThemes reviendra.
+- **Personnages** : identiques a AniList (comptes par pages ; le `pageInfo.total` d'AniList dit 500
+  partout, il ment). **Cadres** : 693/698 — `sync-avatar-frames.yml` (et `anilist-catalog.yml`)
+  ne sont pas sur main, leur cron n'a jamais tourne.
+- **Base** : index retires (idx_fanart_anime couvert par l'UNIQUE, idx_fanart_label par
+  idx_fanart_classifier, idx_wh_atag / idx_wh_frais des scripts remplaces) — query-cost inchange.
+  La copie morte d'`anime_fanarts` dans la base CACHE (123 918 lignes, figee au 31/10) supprimee
+  apres verification : toutes ses lignes sont dans la base fanarts. Consequence : le repli de
+  turso-fanarts.ts sur la base principale rend desormais des galeries vides, plus des images figees.
+- Fanart par saison : loadFanarts ecarte les `season*` numerotees pour une autre saison TVDB que
+  celle de l'entree (fribb_map.tvdb_season) — SnK S1 montrait les affiches de la Final Season.
+- **Studio** : Echap annule un glisser, une perte de focus le termine ; `bingoCells`/`bingoSeason`
+  bornes a 6000 car. (un 5x5 de tags longs depassait 800 et la grille etait jetee en silence).
+
+## 2026-10-31 — Wallhaven : toute la categorie Anime, attribuee par les tags
+
+Etat trouve : l'aspiration du 13/09 avait tourne une fois, puis plus rien (ni tags, ni increment).
+Et elle ne trouvait que **34 690 images distinctes sur 88 625** que Wallhaven a dans la categorie
+Anime aux filtres de la galerie (SFW, paysage, >= 1920x1080) : elle cherchait anime par anime avec
+le titre anglais, et Wallhaven ne rend rien pour « Attack on Titan Season 2 », « Howl s Moving
+Castle » (apostrophe aplatie) ou « HAIKYU » (au lieu de « Haikyuu ») — 170 des 500 animes les plus
+populaires sans une image. Les 126 000 lignes de `wallhaven_image` comptaient chaque image une fois
+par membre de franchise ; l'ancien etiquetage refaisait donc la meme requete ~3,5 fois.
+
+Nouvelle chaine (workflow `wallhaven`, 3 creneaux de jour, 40 requetes/min) :
+`catalogue.mjs` (toute la categorie dans `wallhaven_brut`, 3 693 pages) -> `etiquette.mjs` (une
+requete par image, les plus aimees d'abord, rien sous 4 favoris : jamais affichable) ->
+`attribuer.mjs` (aucune requete : tags et leurs alias -> titres AniList exacts -> franchise par les
+relations SEQUEL/PREQUEL/PARENT/SIDE_STORY/SUMMARY). La galerie lit toujours `wallhaven_image` :
+rien ne change cote site. Regles fixees sur un essai de 90 images : nom complet seulement dans les
+categories qui rangent des oeuvres (Series, Anime & Manga, Movies, Games…) — `umbrella`, « looking
+back » et l'alias `pigtails` de « twintails » donnaient des animes homonymes ; la parenthese d'un
+personnage compte toujours (« Guts (Berserk) ») ; tags `(hentai)` ignores. 64 des 90 images ne
+nomment aucune serie (personnages originaux) : elles n'appartiennent a aucun anime, c'est attendu.
+Anciennes lignes de la recherche par titre : gardees si les tags confirment la serie, retirees s'ils
+la dementent. crawl/tags/quotidien.mjs marques remplaces.
+
+## 2026-10-20 — Studio : un épisode en fond de profil
+
+Le menu Vidéo passe en accordéon comme Image : un anime ouvert déplie sa bande-annonce puis tous ses épisodes (/api/v2/episode). Un épisode choisi se découpe au rail de la barre, et un menu Lecteur ne propose que les lecteurs qui ont l'épisode, langue entre crochets ([VOSTFR], [VF], [MULTI]).
+
+RIEN N'EST STOCKÉ EN URL : un flux d'épisode est un HLS signé qui expire en 1-4 h, et celui de Vidmoly/Ansembed ne vaut que pour l'IP qui l'a obtenu. Le profil garde `episode: {n, server}` + `animeId` (`lib/profile/dressing.ts`), et chaque visiteur résout le flux au chargement (`lib/profile/episodeStream.ts` : `/api/v2/source`, extraction navigateur pour Vidmoly/Ansembed), lu par hls.js dans `PlateBackground`, muet.
+
+Coût accepté par Luc : 1 appel `/api/v2/source` par visite d'un profil à épisode, ~27 ms de Fluid CPU (mesure du 22/09) — ~5,6 % des 4 h à 1 000 visites/jour. Vérifié en local : Frieren ép. 1, Frembed (direct) et Megaplay (proxy) lus par hls.js, saut au début de l'extrait compris.
+
+## 2026-10-17 — Case musique du profil : petit carré, égaliseur
+
+La case YouTube du profil (`YouTubeMusic`, `card.minimizable`) : grande
+(240 px) 5 s à l'arrivée, puis carré de 48 px aux bords arrondis ; le survol
+la rend grande. Tout en `transform` : animer width/height remettait en page
+à chaque image une iframe 200 fois plus grande (saccades). L'iframe ne capte
+plus la souris (`pointer-events-none`), sinon le survol du petit carré
+n'était vu qu'en retard. Deux lumières (grande, petite) qui suivent la case en
+transform + fondu ; jamais de flou animé.
+
+Témoin de lecture : 8 barres au pied de la case, resserrées, chacune avec
+quatre hauteurs et sa durée tirées du morceau (motif qui ne se répète pas).
+Elles ne suivent PAS le son. Un vinyle a été essayé à la place, puis Luc a
+gardé les barres.
+
+Mouvement : d'abord des animations CSS par rôle (idée de pill-player, qui
+ne lit pas non plus YouTube). Vu image par image, c'était faux : les barres
+d'un même rôle bougeaient d'un bloc et la caisse claire creusait un trou au
+milieu. Remplacé par un calcul à chaque image (`lib/profile/eqMotion.ts`),
+calé sur le temps du lecteur : battement du morceau, grosse caisse / caisse
+claire / charleston reçues par chaque barre selon sa place (cloches larges :
+voisines liées, jamais en bloc), fond qui baisse vers les aigus, bruit lent
+par barre, énergie sur ~16 temps, montée vite et retombée douce. Banc :
+un film de 30 images à 0,08 s rendu en Chrome sans tête, avant de pousser.
+
+**Ce qui a été essayé puis retiré le même jour, pour ne pas le refaire :**
+- le son d'une iframe d'un autre site est hors d'atteinte d'une page ; seules
+  les extensions et la capture d'onglet (fenêtre à chaque visite) y arrivent ;
+- une COPIE servie par un Worker (`worker-ytaudio/`, l'extracteur InnerTube
+  des trailers ressuscité, `lib/profile/musicAnalyser.ts` + `AnalyserNode`) :
+  déployée, puis refusée en bloc par YouTube (`LOGIN_REQUIRED` sur deux
+  morceaux, deux clients, avec et sans identité). YouTube juge l'ADRESSE de
+  datacenter, pas le volume. Worker supprimé, variable retirée ;
+- une ESTIMATION tempo (Deezer) + structure (paroles synchronisées LRCLIB) :
+  mesurée sur 69 génériques AnimeThemes, 25 % seulement ont l'un des deux.
+  Non construite.
+
+Détail des sources dans `docs/RESSOURCES.md` (section égaliseur).
+Piège en route : une variable passée à `vercel env add` par un tube
+PowerShell reçoit un BOM en tête (adresse invalide, échec muet).
+
+## 2026-10-13 — Studio : fonds à motifs sur la plaque de couleur
+
+Treize motifs (`lib/profile/patterns.ts`), retenus par Luc parmi les 100 d'un
+catalogue en artefact (« Fonds à motifs », numéros d'origine en commentaire ;
+une série 2 de 50 dégradés/glow/néons y attend son tri). Tout en CSS :
+dégradés et tuiles SVG `data:`, rien à servir ni à mettre en liste blanche.
+Stocké : l'identifiant seul, dans `Dressing.pattern`, gardé uniquement avec
+`kind: "color"` ; le dessin se recalcule à l'affichage dans la couleur
+choisie, sur le fond sombre `#15161d` (la base « Sombre » du catalogue).
+Le sélecteur de couleur suit aussi la largeur du panneau (requête de
+conteneur), plus celle de la fenêtre.
+
+Puis, même jour : zoom ×1–×8 au dixième (défaut ×4, les px de la valeur CSS
+sont multipliés : rendu net), couleurs PLEINES pré-mélangées au fond (deux
+traits qui se croisent ne s'additionnent plus), défilement infini d'une
+période exacte par motif (`PERIOD`, translation CSS, vitesse en px/s), mosaïque
+d'une seule grande tuile. « Diagonales fines » retiré, Kikkō hanabishi et Tokusa
+ajoutés (série wagara du catalogue), liste triée du plus simple au plus
+chargé. Le sélecteur remplit la colonne (`grow`), le carré prend le reste.
+
+## 2026-09-24 (suite 18) — La date à égale distance du haut et de la droite
+
+La ligne a `py-3` (12 px) et `px-3.5` (14 px). La colonne de la date prend
+`mt-0.5` : 14 px des deux côtés.
+
+## 2026-09-24 (suite 17) — La date toujours en haut de la ligne
+
+Sans bouton Détail, la colonne de la date suivait l'`items-center` de la ligne
+et se retrouvait au milieu. Avec `self-start`, la colonne est toujours collée en
+haut, avec ou sans bouton.
+
+## 2026-09-24 (suite 16) — La date d'obtention au-dessus du bouton Détail
+
+Posée sur la ligne du titre (suite 14), la date flottait au milieu de la ligne,
+à gauche du bouton Détail. Elle forme maintenant une colonne à droite avec lui :
+la date en haut, le bouton dessous (`flex-col items-end`). Sans bouton Détail,
+elle est seule dans la colonne. `components/profile/ProfileBadges.tsx`.
+
+## 2026-09-24 (suite 15) — La condition du badge débloqué passe à la ligne
+
+Dans l'animation d'obtention (`components/shared/AchievementToast.tsx`), une
+condition trop longue finissait en ellipse. Elle passe maintenant à la ligne
+(`whiteSpace: normal`). Sa largeur est fixée à celle de la carte ouverte moins
+ses marges (`CARD_W - 48`, soit 312 px) : sinon le texte se replierait à chaque
+pixel de l'ouverture en largeur. La carte grandit en hauteur et reste centrée
+sur le jeton (`alignItems: center`). Le nom garde son ellipse.
+
+## 2026-09-24 (suite 14) — Détail pour les faits de liste, date en haut à droite
+
+- **Plus de badges avec détail**, en liste d'anime, avec les règles de
+  `derive.ts` : « Titre à rallonge » (titres > 100 caractères), « D'un coup »
+  (commencé et fini le même jour, plus d'un épisode), « Par la fin », « Impatient »
+  (titres pas encore sortis), « Jamais deux sans trois » (les plus revus d'abord),
+  la taille de la liste, et les compteurs d'anime terminés, notés et revus.
+  `Derived` expose `entries` (toute la liste) et `fuzzyDay` est exporté. Les
+  épisodes, les minutes et les séries de jours n'ont pas de liste à montrer : pas
+  de détail. Les faits oui/non sont vérifiés comme « liste non vide = acquis »
+  dans check-catalog (1160 assertions).
+- **La date d'obtention** remonte sur la ligne du titre, à droite : le milieu de
+  la ligne est laissé aux boutons Détail et paliers.
+
+## 2026-09-24 (suite 13) — Pas de détail sur un badge à un seul anime non obtenu
+
+Le bouton **Détail** est retiré d'un badge dont la cible vaut 1 (« Pépite
+méconnue ») tant qu'il n'est pas obtenu : sa liste ne pourrait être que vide. Les
+badges à seuil ou à cases (années, A-Z…) le gardent, même non obtenus. Une
+première version (9eaf6632) le retirait de TOUS les badges non obtenus, un
+malentendu corrigé dans la foulée. `components/profile/ProfileBadges.tsx`.
+
+## 2026-09-24 (suite 12) — Le détail d'un badge : quelles cases manquent, et quels anime remplissent les autres
+
+« Toutes les années » à 22 / 57 pose aussitôt « lesquelles ? ». Un bouton
+**Détail** sur les lignes concernées ouvre un panneau (même coque que celui des
+paliers, sortie en `PopShell`) :
+
+- **grille** pour les ensembles à couvrir — années (1970 → année en cours),
+  lettres A-Z, tous les genres, tous les tags, tous les lecteurs — et le
+  classement des studios. Case manquante en pointillés, case remplie teintée
+  avec son nombre d'anime ; un clic la déplie en liste (vignette, titre, année,
+  lien). Filtres Tous / Manquants / Couverts quand il y a des deux ;
+- **liste** des anime qui comptent pour un seuil — genre, tag, films, avant une
+  année, pépites peu vues, studio nommé.
+
+`lib/badges/detail.ts` rejoue la mesure avec les MÊMES règles que `derive.ts`
+(`titleOf` exporté pour l'initiale ; `vocab` et `displayedHosts` ajoutés à
+`Derived`). Calculé à l'ouverture seulement. Chez soi seulement (les données
+sont celles de l'appareil) et jamais sur un secret verrouillé.
+`check-catalog.mjs` vérifie pour chaque badge à détail que les cases remplies
+égalent le courant de `measure` : 1 122 assertions.
+
+## 2026-09-24 (suite 11) — L'avancement des badges de temps dans l'unité de leur plaque
+
+Les compteurs de temps sont en minutes (`metric.of: "minutes"`) : « Cent jours
+d'anime » lisait « 126 982 / 144 000 » sous une plaque « 100 J ».
+`progressText` lit l'unité sur le seuil — multiple de 1 440 minutes → jours
+(1 J … 365 J), sinon heures (10 H) — et arrondit vers le BAS (143 999 minutes
+ne font pas cent jours) : « 88 / 100 j ». La barre reste calculée sur les
+minutes brutes. Liste et panneau des paliers passent par la même fonction ;
+clés `badges.ui.unit.{h,d}` (j / d).
+
+## 2026-09-24 (suite 10) — Une barre à zéro est vide
+
+`Bar` (widgets/common) pose un plancher — 2 % de la piste, et au moins sa
+hauteur — pour qu'un PETIT avancement se voie. Appliqué à zéro, il dessinait un
+bout de barre sous « 0 / 20 ». À zéro, plus de remplissage du tout ; le
+plancher reste pour tout ce qui est au-dessus. Vaut pour tous les usages
+(badges, blocs de liste, blocs d'appareil).
+
+## 2026-09-24 (suite 9) — La date d'obtention : centrée, et rien qu'elle
+
+La pastille était posée sur la ligne du titre, donc collée en haut à droite
+d'une case de ~120 px. Elle passe dans la rangée principale (`items-center`),
+centrée comme le chevron des paliers. Elle perd sa coche et « Obtenu · » :
+redites du jeton coché et de la case teintée. Même composant dans le panneau
+des paliers, qui suit. Clé `badges.ui.obtained` retirée (plus aucun usage).
+
+## 2026-09-24 (suite 8) — La liste du profil : le flou, et un clic qui ne gèle plus la page
+
+**Mesuré au CDP sur dev** (profil de 682 titres, visiteur) : page en 1,3 s
+(TTFB 237 ms, `__NEXT_DATA__` 272 Ko), vignettes paresseuses (17 requêtes à
+l'ouverture, la pire à 386 ms). Ce qui est lent, c'est le CLIC : l'onglet
+rendait les 682 lignes d'un bloc, une tâche longue de ~140 ms pendant laquelle
+rien ne répond — la pilule des onglets ne part qu'après, puis tout arrive
+d'un coup.
+
+- 40 lignes rendues tout de suite, le reste dans une `startTransition` (React
+  la découpe et l'interrompt) ; la clé filtre|note fait repartir de 40 à
+  chaque nouvelle sélection sans rendu de remise à zéro.
+- `.as-list-row` : `content-visibility: auto` + `contain-intrinsic-size: auto
+  77px` (hauteur réelle d'une ligne), les lignes hors écran ne sont ni mises en
+  page ni peintes.
+- Le flou : les blocs de la liste, les pastilles de statut inactives et la file
+  « À suivre » prennent `as-stat-card` (la file aussi sur /my-list, où la
+  classe ne pose que son fond sombre, faute de papier peint).
+- Lueur de « Toutes les raretés » ramenée à celle d'une pastille : six ombres à
+  22 % (1 − 0,78⁶ ≈ 0,77) au lieu de six pleines.
+
+À re-mesurer une fois déployé : la tâche longue au clic doit disparaître.
+
+## 2026-09-24 (suite 7) — Le menu de rareté sans défilement ; la pilule des onglets glisse
+
+- **Menu de rareté** : `.le-dd-compact` plafonne la liste à 240 px (fait pour
+  les listes de l'utilisateur, en nombre libre) — les sept choix fixes en
+  débordaient d'un. `.as-dd-full` lève le plafond pour ce menu seul.
+  « Toutes les raretés » reçoit une lueur des six couleurs : une ombre par
+  rareté, décalée vers l'angle où la roue conique porte sa couleur (le
+  `Dropdown` accepte un `glow`).
+- **Onglets du profil** : la pilule rouge est UN élément qui glisse vers
+  l'onglet actif (`transform` + `width`, 420 ms), au lieu d'un fond par bouton.
+  Au premier rendu (serveur compris) le bouton actif porte encore son propre
+  fond ; la pilule le relaie au même endroit après mesure, sans transition,
+  puis seulement ensuite glisse. Un `ResizeObserver` la recale quand un libellé
+  change de largeur (le compteur de « Ma liste », la police).
+
+## 2026-09-24 (suite 6) — Les pastilles du menu de rareté sont les anneaux ; les cases du panneau ont un bord
+
+- **Pastilles** : elles prenaient `RARITY[r].ic`, la couleur de l'ICÔNE, pâle
+  (pêche pour Mythique, lavande pour Épique), alors qu'on retient d'un jeton la
+  couleur de son ANNEAU. Les dégradés des anneaux sortent de BadgeDefs pour
+  vivre dans `rarity.ts` (`RING_STOPS`) : le SVG du jeton et la pastille CSS
+  (`ringSwatch`, 153° comme le vecteur x2=.5/y2=1) lisent la même source et ne
+  peuvent plus dériver. `RING_HUE` donne le milieu exact de chaque anneau pour
+  la lueur et la teinte du bouton, là où un dégradé ne se mélange pas.
+  « Toutes les raretés » : une roue des six. Le `Dropdown` accepte un `swatch`.
+- **Bord des cases du panneau** : une case obtenue reprend la carte de
+  l'onglet — anneau `inset` teinté (une ombre : pas de bordure sous laquelle le
+  fond se répéterait, cf. suite 5) et une plaque sur toute la largeur. Le
+  dégradé seul s'éteignait à 70 % et la case n'avait plus de bord droit.
+
+## 2026-09-24 (suite 5) — Le panneau des paliers : un vrai flou, et plus de trait à droite
+
+Mesuré au CDP sur dev, panneau ouvert :
+
+- **Le trait vertical au bord droit de chaque case** venait de la bordure
+  transparente de 1 px des lignes. Un fond se cale sur la boîte intérieure
+  (`background-origin: padding-box`) et se RÉPÈTE sous la bordure : la colonne
+  de droite reprenait le début du dégradé `90deg`, sa partie teintée, d'où un
+  trait de la couleur de la rareté. Présent avant la refonte de l'après-midi.
+  Bordure retirée : le cadre de sélection porte la sienne.
+- **Le flou du panneau ne se voyait pas** : même image avec ou sans son
+  `backdrop-filter`. Le voile derrière floutait déjà (10 px) et assombrissait à
+  0,62 : le panneau floutait une surface déjà floue et presque noire. Le voile
+  ne floute plus et n'assombrit qu'à 0,42, le panneau passe à 0,40 → 0,34 de
+  teinte : la page se devine floutée au travers, comme sur les cartes du profil
+  (page nette autour, flou dans la carte). Prévisualisé en injectant le CSS sur
+  dev avant d'écrire le correctif.
+
+## 2026-09-24 (suite 4) — Le panneau des paliers se sélectionne ; filtre par rareté ; onglets floutés
+
+**Barre d'onglets du profil** : seule surface sans `as-stat-card`, donc sans le
+flou du studio — l'illustration restait nette derrière « Aperçu / Ma liste /
+Statistiques / Badges ». Elle prend la classe comme les autres.
+
+**Filtre par rareté** (d'abord livré comme un tri, remplacé à la demande dans
+l'heure) : menu à côté des filtres, « Toutes les raretés » puis chacune des six,
+avec sa pastille. Une échelle montre le palier DE la rareté choisie, même quand
+ce n'est pas le palier du moment (sous « Mythique », « Légende » plutôt que
+rien) ; « streak » a deux paliers peu communs, d'où la même règle que le palier
+du moment : le premier non atteint, sinon le dernier. Un secret verrouillé ne
+répond à aucune rareté (son jeton la cache, le ranger sous l'une la donnerait).
+C'est le menu des réglages de widget (`Dropdown`, désormais exporté de
+WidgetSettings) : il a appris à se fermer au clic à côté et à Échap, ce qui
+profite aussi aux réglages. L'en-tête passe en `z-20`, sinon les cartes
+suivantes (chacune son contexte d'empilement) recouvraient le menu.
+
+**Panneau des paliers** :
+- fond en verre (translucide, `blur(24px) saturate(1.4)`). Le voile est
+  devenu un calque FRÈRE du panneau : parent, il était la racine de fond du
+  panneau, dont le flou n'aurait vu que sa teinte unie ;
+- le défilement de la page ne gelait pas : `overflow: hidden` était posé sur
+  `body`, mais `html` porte `overflow-x: clip`, donc la valeur de `body` ne
+  remonte plus à la fenêtre. Posé sur `html` aussi (même remède qu'Artworks) ;
+- un clic sélectionne un palier : UN cadre unique glisse vers lui en prenant la
+  couleur de sa rareté, son jeton grandit (dessiné à 66 px, réduit par
+  `transform` pour que la taille s'anime), sa condition et sa barre se déplient
+  (`grid-template-rows` 0fr → 1fr) et la barre se remplit. Le trajet du cadre
+  est en JS parce que sa cible bouge pendant qu'il voyage : chaque image vise la
+  position COURANTE de la ligne. Un palier obtenu montre une barre pleine ;
+- survoler un autre palier fait grossir TOUTE SA CASE (2,5 %, léger
+  dépassement). Par la propriété `scale` et pas `transform` : l'arrivée des
+  lignes anime `transform` en `fill-mode: both`, et une animation l'emporte sur
+  un `transform` de survol, qui aurait été ignoré ;
+- les paliers non obtenus portent les pointillés de l'onglet, sauf sélectionnés
+  (le cadre dessine déjà le bord).
+
+Aucune de ces animations n'est coupée sous `prefers-reduced-motion` : le Chrome
+de l'utilisateur répond `reduce` sans qu'il l'ait demandé (cf. mémoire).
+
+## 2026-09-24 (suite 3) — Le flou du studio remplit de nouveau toute la carte
+
+**Le symptôme** : sur l'onglet Badges, « le blur ne fait pas la taille de la
+box entière », et sur toutes les cartes.
+
+**Mesuré au CDP** (profil Lucyd-952364, flou réglé à 11 px, ligne de badge
+1248 × 124) : le `::before` couvre bien toute la carte, mais son masque (deux
+dégradés croisés, fondu `min(1,5 × flou + 4 px, 30 %)`) le faisait s'éteindre
+sur 20,5 px à chaque bord. L'illustration restait donc NETTE sur une bande tout
+autour de chaque carte, et se lisait comme un flou plus petit que la boîte.
+Capture sans le masque : flou d'un liseré à l'autre, rien d'autre ne bouge.
+
+**Le correctif** : le masque est retiré, le calque garde son `backdrop-filter`
+jusqu'au bord. Ce masque datait du matin même (entrée « Le bord du flou
+n'était pas celui du badge ») : il répondait au « rectangle flou à bord
+franc ». Or chaque carte a son liseré (anneau, ou pointillés pour un badge non
+obtenu) : c'est lui qui dessine le bord, et le flou s'y arrête comme un verre
+dépoli s'arrête à son cadre. L'aperçu du studio (`.as-frost`) partage la règle
+et suit sans modification.
+
+## 2026-09-24 (suite 2) — Les noms des badges, relus un par un par l'utilisateur
+
+La première réécriture (plus bas) misait sur l'humour et les répliques de
+fandom ; à l'écran, l'échelle des épisodes (« Le pilote → Tu dors quand ? »)
+ne se lisait pas comme une progression. Règle retenue : **le nom dit ce que le
+badge récompense, et une échelle se lit comme une progression**.
+
+Les 176 noms ont été proposés dans une page de relecture (artifact claude.ai)
+où l'utilisateur validait, modifiait ou redemandait chaque nom : 172 validés,
+les autres gardent leur nom actuel (règle « pas touché = nom actuel »), sauf
+`fin-200`, dont le nom actuel « Vétéran » aurait doublonné `ep-5000`. Aucun
+doublon fr ni en, vérifié sur les locales générées. Conditions inchangées.
+
+## 2026-09-24 (suite) — Les 176 badges renommés, et une condition qui mentait
+
+**Tous les noms et toutes les conditions sont réécrits, en français et en
+anglais**, dans `tools/badges/catalog.data.mjs` puis régénérés par
+`gen-catalog.mjs`. Ids, icônes, pastilles et métriques n'ont pas bougé : rien
+ne change dans les données des utilisateurs, un badge obtenu le reste.
+
+La direction : des noms qu'un fan donnerait, pas un catalogue. Les paliers
+écrivaient leur chiffre en toutes lettres (« Deux cent cinquante épisodes »)
+alors qu'il est déjà sur la plaque du jeton ; ils racontent maintenant une
+progression (« Le pilote → Tu dors quand ? »). Les secrets d'œuvres passent par
+les répliques que le fandom reconnaît (Tatakae, Plus de 9 000 !, Mille moins
+sept). Les conditions sont à l'impératif et au tutoiement, comme le reste de
+l'onglet (« Ce que tu as débloqué »). Plus aucun tiret cadratin dans les
+libellés.
+
+**`big-three` promettait autre chose que ce qu'il mesure.** La condition disait
+« Commencer un anime du big 3 », mais la métrique `works` compte les anime
+TERMINÉS, en mode `any` (`lib/badges/measure.ts`). Elle dit maintenant
+« Termine One Piece, Naruto ou Bleach. » La rareté (peu commun) reste à
+revoir : terminer Naruto, c'est 220 épisodes.
+
+Trois conditions resserrées au passage, lues dans le code et non dans
+l'ancien libellé :
+
+- `night-12` : une grappe d'épisodes d'un seul tenant, pas une nuit du
+  calendrier → « dans la même séance ».
+- `oav` : le drapeau tombe aussi sur le format `SPECIAL` → « un OAV ou un
+  épisode spécial ».
+- `two-voices` : `noteLang` accepte les deux ordres → « en VO et en VF », plus
+  « VO puis VF ».
+
+Piège noté : `gen-catalog.mjs` réécrit « Vérifié le <aujourd'hui> » dans
+`lib/badges/works.ts` à chaque lancement, même sans `check-works.mjs`. Le
+tampon a été annulé, les ids n'ayant pas été revérifiés.
+
+## 2026-09-24 — Le bord du flou n'était pas celui du badge : c'était la carte d'à côté
+
+**Trois versions du voile de la notification ont corrigé un bord qui n'était pas
+le sien.** Les captures des 23 et 24/09 (« on voit la bordure de la box »,
+« démarcation nette ») montraient toutes la même zone : le bord de la **carte de
+stats à gauche de « 5261 »**, dans le héros du profil — intérieur flou,
+extérieur net. Ce flou était celui de la carte elle-même : le curseur « Flou »
+du studio de bannière (11 px sur ce profil) pose un `backdrop-filter` sur toutes
+les `.as-stat-card`, coupé net à leur bord. Le voile, lui, s'étend à 260 px du
+centre ; cette carte finit à 257 px à gauche du centre. Taille fixe, trois
+voiles, six anneaux `clip-path` : chaque version se défendait, aucune ne pouvait
+toucher ce bord.
+
+Mesuré sur dev, à défilement identique (énergie de Laplacien, la netteté
+locale) : **10,6 juste au-dessus du bord haut de la carte, 1,6 juste en
+dessous.** Une marche, exactement ce que montraient les captures.
+
+**Le correctif est sur la carte, et il n'ajoute aucune couche.** Le flou passe
+sur un `::before` masqué par deux dégradés CROISÉS (`mask-composite:
+intersect`) qui l'éteignent jusqu'à zéro avant le bord, sur les quatre côtés —
+fondu de 1,5 × le rayon + 4 px, plafonné à 30 % du côté. Un radial n'aurait
+flouté qu'une amande au centre d'une ligne de badge de 900 × 60. La carte garde
+son liseré et sa teinte ; `isolation` et `position` (sous `:where()`, donc à
+spécificité nulle, `sticky` et `absolute` gardent la main) lui rendent les deux
+rôles que lui donnait son filtre, contexte d'empilement et bloc conteneur.
+
+**Au passage, un gain pour tous les autres profils** : `blur(var(--as-plate-blur,
+0px))` n'était pas gratuit. Un filtre nul reste une couche que le compositeur
+relit à chaque image, et il y en avait une par carte sur TOUS les profils — 176
+sur l'onglet Badges. Le calque n'existe plus que sous `.as-plate-frosted`,
+posée sur `<html>` par ProfileHero avec la variable. L'aperçu du studio prend le
+même calque (`.as-frost`) : il montrait encore le rectangle à bord franc.
+
+Ce qu'il faut en retenir :
+
+- **Avant de corriger un « bord », situer l'élément** — par des coordonnées,
+  pas par une impression. Centre − 260 contre centre − 257 : trente secondes de
+  calcul auraient évité trois versions.
+- **Quand le reproche revient intact après un correctif mesuré juste, c'est que
+  le correctif vise le mauvais objet.** Les mesures de la veille étaient
+  exactes — sur le voile.
+- Les « éclairs » au survol de la liste des badges, mis sur le compte du masque
+  du voile, sont peut-être de la même famille : chaque ligne portait ce flou.
+  Non vérifié.
+
+## 2026-09-23 (fin) — Le carillon est abandonné, et la pluie finit avec le jeton
+
+**LE SON DU BADGE EST RETIRÉ. `lib/badges/chime.ts` n'existe plus**, ni son
+interrupteur dans les préférences, ni ses traductions. Ce n'est pas un
+renoncement technique : le module marchait, ne coûtait rien et se déclinait par
+rareté sans un octet d'asset. C'est le résultat qui n'a jamais convaincu, après
+**cinq versions** (arpège de cinq cloches → souffle résolu en quinte → fanfare
+montante → descente d'une octave → retrait de la basse) et **deux bancs d'essai
+de vingt et vingt-quatre variantes**.
+
+Ce qu'il faut en retenir, parce que ça vaut au-delà du son :
+
+- **Le raisonnement inventé coûte trois itérations.** La v2 suivait une règle
+  écrite par moi — « un son de récompense se REFERME, il ne s'ouvre pas » — qui
+  n'existe nulle part. La convention du genre (Zelda, Xbox, Mario 1-UP, Celeste)
+  est l'inverse exact : montante, consonante, brève. Une recherche de cinq
+  minutes avant la v1 aurait économisé les v2 et v3.
+- **Quand chaque version est juste et que le reproche revient quand même, le
+  problème n'est pas dans les réglages.** Les cinq versions étaient correctes
+  dans leur forme ; ce qui était en cause est l'existence même d'un son
+  qu'on reçoit sans l'avoir demandé, sur un site où l'on est le plus souvent
+  déjà en train d'écouter un épisode.
+- Il reste **un** interrupteur dans les préférences, celui de l'animation, et
+  c'est lui le vrai correctif à `prefers-reduced-motion`. La clé
+  `aniscroll:badges:sound` n'est plus lue ; elle n'est pas nettoyée chez ceux
+  qui l'ont écrite — une clé orpheline dans `localStorage` ne coûte rien, le
+  code qui irait la supprimer coûterait plus.
+
+**Les confettis du mythique tombent maintenant sur une durée calculée.** Ils
+sont passés par trois états, et les deux premiers étaient les deux bouts du même
+défaut : une salve unique vidait l'écran pendant les trois dernières secondes —
+c'est-à-dire pendant la POSE, le moment où on regarde — et `infinite` réglait ça
+mais faisait disparaître d'un coup, en plein vol, tous ceux qui n'avaient pas
+fini quand la notification se démonte.
+
+Le nombre de cycles est donc calculé pour que la dernière chute sorte par le bas
+au moment où le jeton repart. Un nombre entier de cycles ne tombe évidemment pas
+juste tout seul : **c'est la durée qui est recalée dessus** (`dur = fin /
+cycles`, `cycles` = l'entier le plus proche du tirage). L'écart ne dépasse
+jamais quelques pourcents, et reste différent d'un confetti à l'autre, donc rien
+ne se resynchronise. **Le détail qui fait tout** : `fin` retranche un retard
+propre à chacun, jusqu'à 700 ms — sans lui, les 46 derniers cycles finiraient
+sur la même image, c'est-à-dire un rideau, exactement ce que le semis passe son
+temps à éviter ailleurs. Avec lui, la pluie se tarit. Et elle se **fige avec la
+pose au survol**, sans quoi garder le badge à l'écran allongerait la
+notification sans allonger la pluie.
+
+**Le piège CSS de la veille, pour mémoire** : les confettis semblaient marquer
+une pause à mi-chute. Une fonction d'interpolation s'applique **entre chaque
+paire de keyframes**, pas sur toute la durée — la courbe décélérait jusqu'au
+keyframe à 50 %, puis repartait. `linear`, et c'est réglé (c'est aussi le plus
+juste : un rectangle de papier atteint sa vitesse limite en quelques
+centimètres).
+
+## 2026-09-23 (suite) — Un flou qui n'en était pas un, et la récompense qui mène enfin quelque part
+
+**LE BUG LE PLUS INSTRUCTIF DE LA JOURNÉE : on avait écrit « un flou, pas une
+boîte », et on affichait une boîte.** L'en-tête du composant expliquait
+longuement que le voile sombre avait été remplacé par `brightness(.5)` sur le
+`backdrop-filter`, et que du coup on ne peignait plus rien. C'est vrai au sens
+strict — aucune couleur n'est peinte — et complètement faux à l'écran :
+`brightness` sur un backdrop-filter **assombrit**, et ce que l'œil voit est une
+tache sombre à bords adoucis, c'est-à-dire exactement la boîte qu'on croyait
+avoir supprimée. Le flou, lui, ne comptait pour presque rien dedans. Trois
+états successifs, donc, dont les deux premiers étaient la même chose :
+voile opaque → filtre qui assombrit → **`blur(30px) saturate(118%)` et rien
+d'autre**.
+
+**Le prix de la version honnête est réel : un flou seul NE FONCE PAS.** Sur une
+bannière claire, du blanc flouté reste du blanc, et rien n'est lisible. La
+lisibilité est donc entièrement reportée sur le texte — un **contour sombre
+autour des lettres** (`-webkit-text-stroke` + `paint-order: stroke fill`), comme
+un sous-titre d'anime. C'est la seule technique qui tienne sur n'importe quelle
+image sans rien peindre derrière, et c'est pour ça que le sous-titrage l'utilise
+depuis quarante ans. **`paint-order: stroke fill` est LA ligne qui compte** :
+sans elle le trait se peint par-dessus le remplissage, mange la moitié de
+l'épaisseur des lettres par l'intérieur, et un texte de 20 px devient illisible
+bien avant d'être contrasté.
+
+Le rayon monte de 18 à 30 px, parce que sans l'assombrissement un flou discret
+ne se voit tout simplement plus. Le kicker « BADGE DÉBLOQUÉ » part (il ne disait
+rien que le reste ne disait déjà, et l'essai en dix traitements a tranché) ; le
+nom récupère la place et passe à 20 px.
+
+**Le carillon, deuxième chose jetée.** L'arpège montant de cinq cloches durait
+presque une seconde, **annonçait au lieu de conclure**, et sonnait comme une
+notification bancaire. La règle qui en sort : *un son de récompense se referme,
+il ne s'ouvre pas*. Le remplaçant est un motif en deux gestes — 150 ms de bruit
+dans un passe-bande qui monte de 600 Hz à 4 kHz (il ne porte **aucune note** :
+il prépare l'oreille comme la gerbe prépare l'œil, et c'est lui qui rend le son
+reconnaissable), puis **une quinte juste frappée d'un coup**, l'intervalle le
+plus stable qui existe, donc celui qui conclut. Les deux se chevauchent de
+20 ms : c'est ce recouvrement qui en fait un seul geste et non deux événements
+qui se suivent. **La rareté n'ajoute pas de notes** — ce serait retomber dans
+l'arpège : elle ouvre l'accord vers le haut sur des rapports simples (1,5 puis
+2 puis 3, des harmoniques déjà présentes dans le spectre de la fondamentale) et
+allonge la queue. Un mythique est le même son, plus large.
+
+**Et quatre features, un seul sujet : une récompense qui ne menait nulle part.**
+
+- **Le clic** ouvre l'onglet Badges sur ce badge, défile dessus et le surligne
+  deux fois. Passe par `#badge-<id>` et non par un magasin en mémoire : le
+  fragment **survit au changement de page**, au rechargement, au lien partagé,
+  et ne demande rien aux deux pages de profil que `location.hash` ne donne déjà.
+  L'adresse est toujours `/en/profile/me`, jamais l'URL finale — c'est la
+  redirection qui sait si le visiteur a un compte, et elle **fait suivre le
+  fragment**, sans quoi le lien déposerait sur l'onglet Aperçu. L'onglet est
+  choisi dans un EFFET et pas dans l'état initial : `location` n'existe pas au
+  rendu serveur.
+- **Le vol vers l'avatar.** Le jeton file vers la navbar et y laisse une
+  pastille cliquable. **Piège mesuré** : le vecteur doit se calculer en
+  `useLayoutEffect` au tout début de la sortie, pas avant — la carte se referme
+  pendant `textOut` et, le bloc étant centré, le jeton dérive de presque la
+  moitié de la largeur de la carte en se recentrant ; un vecteur calculé plus
+  tôt vise 160 px à côté. Pas de quai en vue (page de visionnage, navbar
+  rétractée) → départ par le haut comme avant. Les non-vus sont **une liste
+  d'ids et pas un compteur** : un entier qu'on incrémente dérive avec deux
+  onglets ouverts, et ne dit pas lesquels surligner.
+- **Le mythique** ralentit toute la ligne du temps de 30 % (le ralenti le moins
+  cher qui existe : aucune image de plus, les mêmes courbes lues plus lentement),
+  double la gerbe et la projette trois fois plus loin, et fait tomber 46
+  confettis sur toute la largeur derrière la carte. Jusqu'ici, seul le nombre
+  d'étoiles le distinguait d'un commun.
+- **Deux interrupteurs** (son, animation) dans une section Badges des
+  préférences. C'est le **vrai correctif au `prefers-reduced-motion`** qu'on
+  avait délibérément cessé de suivre le 17/09 en écrivant, en toutes lettres,
+  que le remède serait un réglage du site. Le système n'est pas relu comme
+  défaut : c'est précisément parce qu'il mentait sur ce poste qu'on l'a
+  abandonné.
+
+**Deux choses essayées et retirées le même jour**, notées pour qu'on ne les
+repropose pas : une **carte à fond franc** avec liseré de rareté (parfaitement
+lisible, et refusée — c'est une boîte), et une **jauge de temps restant** sous
+le texte (elle rendait la pause au survol lisible, mais mettre un compte à
+rebours sous une récompense est exactement ce qu'on ne veut pas faire lire).
+
+## 2026-09-23 — La notification de badge se tait pendant l'épisode, et se laisse retenir
+
+**Ce qui a été retiré, et c'était une fonctionnalité assumée.** La notification
+allait chercher le spectateur jusque dans le lecteur en plein écran : portal
+dans la surface du lecteur pour le plein écran iOS (où la vidéo prend l'écran et
+où plus rien du document n'est visible), z-index au-dessus du 9999 de
+`.aniscroll-player-fs` sinon. Toute cette mécanique est morte : **plus aucun
+badge ne s'affiche tant que le lecteur possède l'écran.** Une gerbe
+d'étincelles en haut de l'image pendant qu'on regarde est une interruption, pas
+une récompense.
+
+**Le badge n'est pas perdu, et c'est le point à retenir.** `evaluate.ts`
+l'accorde et le persiste indépendamment de l'affichage ; `announce()` le met
+dans la file ; la ligne du temps ne démarre simplement pas. `usePlayerSurface()`
+est donc toujours lu par `AchievementToast`, mais il ne répond plus à « où
+portaler » — il répond à « faut-il se taire ». À la sortie du plein écran,
+`muted` passe à faux, l'effet se relance et le badge part ; trois badges tombés
+pendant l'épisode défilent l'un après l'autre. Rien de nouveau à écrire côté
+store, la file faisait déjà ce travail.
+
+**(La carte « redevenue une carte » decrite ici a ete DEFAITE le jour meme :
+voir l'entree du 23/09 (suite) juste au-dessus. Le fond franc etait lisible et
+c'etait une boite ; la jauge de la pose est partie avec.)**
+
+**La pose se suspend au survol, et la jauge existe POUR ça.** Le temps restant
+est mémorisé et décrémenté dans le nettoyage de l'effet (qui tourne aussi bien
+à l'arrivée de la souris qu'à la fin de la pose : une seule branche, aucune date
+à tenir ailleurs), donc on reprend où on en était — on ne repart pas de zéro.
+Sans le trait sous le texte, une carte qui s'arrête sous la souris ressemble à
+une carte bloquée. **Piège** : la durée de la jauge est `HOLD_MS` EN DUR et pas
+le temps restant — changer la valeur du raccourci `animation` d'un rendu à
+l'autre relance l'animation depuis zéro, et la jauge sauterait à plein à chaque
+survol. C'est `animation-play-state: paused` qui fait le travail, et le minuteur
+JS comme l'animation CSS comptent le même temps réel : ils ne peuvent pas
+diverger. Une croix (et Échap) déclenche la vraie sortie animée — on abrège, on
+ne coupe pas.
+
+**(Tout le paragraphe qui suit décrit un module SUPPRIMÉ : le carillon a été
+abandonné le 23/09 au soir, voir l'entrée « fin » en tête de fichier. Il reste
+ici parce que les deux garde-fous WebAudio qu'il décrit valent pour n'importe
+quel son qu'on rebrancherait un jour.)**
+
+**Le carillon est synthétisé, pas téléchargé** (`lib/badges/chime.ts`). Un .mp3
+serait un asset dans `public/`, une requête, du quota de déploiement, et un son
+figé qu'il faudrait décliner six fois pour que le mythique ne sonne pas comme le
+commun ; quarante lignes de WebAudio font la même chose et la rareté ne change
+qu'un tableau de fréquences (pentatonique de Do — deux badges à une seconde
+d'écart ne peuvent pas sonner faux ensemble). Deux garde-fous : **un seul
+`AudioContext`**, partagé et créé à la première demande et jamais à l'import
+(les navigateurs en plafonnent le nombre et n'en libèrent pas toujours), et
+**échec silencieux** si l'autoplay le laisse `suspended` — un badge muet est un
+défaut mineur, une exception qui remonte dans le rendu ne l'est pas. Coupure par
+`localStorage["aniscroll:badge-sound"] = "off"`, en attendant un vrai réglage.
+
 ## 2026-09-21 (suite) — Jikan comble ce qu'AniList n'a pas (et seulement ça)
 
 **Comparaison faite avant de coder** (Frieren, One Piece, AoT) : les synopsis
@@ -1865,3 +2543,71 @@ reellement ouverts repaient un fan-out, une fois.
 - Palette Ctrl+S : AniList et FTS Turso affiches chacun des qu'ils repondent
   (avant : `Promise.all`, donc le plus lent), debounce 300 ms.
 - Garde de sequence : une reponse perimee n'ecrase plus la recherche courante.
+
+## 2026-10-13 — Studio : dock regroupé en onglets
+
+- « Bannière animée » et « Clip d'anime » retirés du dock (aucune source en vue) ; `normalizeDressing` ne les accepte plus.
+- Le dock regroupe les fonds (`DOCK_GROUPS`) : Couleur · Image (onglets Image / Bannière) · Vidéo (onglets Vidéo / Intro-Outro) · Import perso. Changer d'onglet Image↔Bannière garde la recherche et l'animé choisi.
+
+- Menu Image/Bannière en **accordéon** (choix n°3 de l'artefact « Menu Image ») : la liste reste à l'écran, l'animé ouvert déplie sa galerie sous sa ligne (6 images puis « Voir les N images »), facettes Wallhaven en puces ; un seul ouvert à la fois (`artRoot` garde la ligne quand le sélecteur de saison change `pick`).
+
+- Accordéon : ouvrir un autre animé montrait les images du PRÉCÉDENT puis les échangeait. useFanarts / useTmdbArtworks / useWallhaven rangent maintenant leur réponse avec l'id de l'anime et ne rendent jamais celle d'un autre ; le studio lit `art` dans son cache par `pick`. Cases grises tant que la galerie du profil et fanart.tv ne sont pas arrivés (plus de planche qui se réordonne). `loading` pouvait rester vrai pour de bon après une requête interrompue (corrigé).
+
+- Accordéon : ouvrir un animé repliait celui d'avant ; s'il était au-dessus, la colonne « remontait » et la ligne cliquée sortait de vue. Ancre `data-anchor` notée au clic et défilement recalé avant peinture (`useBeforePaint`) : la ligne / l'en-tête reste au pixel près sous le pointeur (vérifié : 252 px avant, après ouverture, après chargement, après repli).
+
+
+## 2026-10-14 — Studio : chercher un animé hors de sa liste
+
+- Image / Bannière : dès 3 lettres, la recherche interroge aussi AniList DEPUIS LE NAVIGATEUR (`STUDIO_SEARCH`, 12 résultats, debounce 350 ms, sans fonction Vercel ni limiteur partagé). Les titres hors liste viennent après les siens, marqués « Pas dans ta liste », et se déplient comme les autres ; la ligne ouverte survit à une recherche qui ne la trouve plus (`vus`). La section « Autres animés » est retirée de ces deux onglets (doublon). Vérifié en local : « berserk » → 6 titres, Kenpuu Denki Berserk → 32 illustrations.
+
+
+### 14/10/2026 — Studio Image/Bannière : comptes en sous-titre, galerie plus rapide
+- Lignes d'animés en affiche (portrait), sous-titre = nombre d'illustrations de l'onglet, ligne grisée « Aucune illustration disponible » à 0 ; animé ouvert dans un cadre teinté à l'accent ; « Montrer plus » en vrai bouton sous les 6 premières.
+- `/api/v2/art-counts?ids=…` : comptes par type pour toute la liste en **3 requêtes SQL** (`countFanartsByType`, `compterToutParAnime`, `countCachedTmdbArtworks` dans `lib/tmdb/artworksCache.ts`). TMDB lu **dans son cache seulement** : la 1re version appelait `getTmdbArtworks` par titre, et une clé froide y déclenchait TMDB + hachage perceptuel (sharp) — vingt fois par invocation. 0,19 s pour 10 titres en local.
+- Comptes demandés à l'ouverture du studio (cache module) ; la grille n'attend plus `/api/v2/profile-banner` (AniList, la plus lente) ; préchargement des sources au survol 150 ms d'une ligne ; tuiles fanart.tv avec la variante `/preview/` (200×112, 4,7 Ko) en fond le temps que l'image entière arrive ; 6 premières tuiles en eager/high ; preconnect image.tmdb.org + th.wallhaven.cc.
+- « Voir les N autres » instantané : file de préchargement au repos (`requestIdleCallback`, 4 en parallèle) des images cachées sous le fondu — vignettes `/preview/` fanart.tv d'abord, images entières ensuite — puis la page Wallhaven suivante via `fetchPage` (MEMO relu par `loadMore`) et ses vignettes. Animé ouvert seulement, arrêt au changement. Cascade d'entrée plafonnée à 8 × 20 ms, fondu d'image 0,2 s.
+
+### 15/10/2026 — Studio : fond « Mur d'animés »
+- Nouveau `DressingKind` `wall`, 3e onglet du groupe Image / Bannière. L'habillage ne stocke que le FILTRE (`wall: { lists, scores, unrated, anim, dir, speed }`, `lib/profile/wall.ts`) ; les affiches sont relues dans `entries` à chaque rendu → aucune URL à valider, le mur suit la liste sans resauvegarde.
+- Listes combinables (union : favoris, statuts, listes perso ; aucune = toute la liste), plage de notes (double curseur de WidgetSettings) + non notés, défilement on/off, sens haut / bas / alterné, vitesse 4-60 px/s.
+- `AnimeWall` : colonnes mesurées (ResizeObserver, ~150 px), suite d'affiches doublée et translation CSS de `--wall-half` px (pas -50 % : décalage d'un demi-écart), vitesse ±15 % par colonne, départs décalés. Mélange stable par mediaId, 120 affiches max.
+- `hasOwnPlate()` (dressing.ts) remplace les tests `url || color || trailerId` du studio ; la route PUT n'exige pas d'URL pour `wall`.
+
+### 10/11/2026 — Badges réparés, badge Bingo à paliers, tour du studio
+- **Badges impossibles** : « D'une traite » et « VO et VF » attendaient les drapeaux `noPause` / `bothLangs`, jamais levés (le lecteur remplit les ENSEMBLES du même nom) → `flagUp()` (measure.ts) lit l'ensemble, ce qui rattrape aussi l'historique. « Au hasard » (`random`) et « Frimeur » (`pinMythic`) n'avaient aucun déclencheur : bouton 🎲 du menu de tri de la liste (ListSortFilter) et choix d'un mythique dans BadgePicker. La liste `PENDING` de check-catalog est vide.
+- **De A à Z** : ne lisait que le titre anglais, premier caractère brut. `initialsOf()` (derive.ts) prend l'initiale de chaque titre latin (anglais, romaji, userPreferred), signes d'en-tête et accents ôtés, chiffre en tête = rien. Condition réécrite.
+- **Ce qui manque, sur la ligne** : `MissingLine` (ProfileBadges) écrit « Il manque : Q · X · Z » sous la barre d'un badge à cases quand il en reste ≤ 12. Nouveaux détails : morceaux d'une œuvre (`works` à plusieurs ids, titres désormais générés dans works.ts), anime de Conan/Pokémon (`worksEpisodes`), vus à Halloween / Saint-Valentin / 1er avril (`onDate`), « Jamais sans l'opening » (`neverSkipOp`), saisons du bingo.
+- **Badge Bingo** : « Carton plein » (`bingo-full`) retiré, remplacé par l'échelle `bingo` 50 / 200 / 500 / 1 000 / 2 000 / 3 500 points (c → m), métrique `count/bingoPoints`. Le bloc Bingo range le score de la grille OFFICIELLE sous le compteur `bingo:<saison>` (`noteListCounter` = meilleur score de la saison) ; le badge somme les saisons. Repères : grille pleine 300 (3×3), 410 (4×4), 540 (5×5). Seuils à revoir par Luc. Ne compte que si le bloc Bingo est affiché chez soi.
+- **Tour du studio** (`components/profile/StudioTour.tsx`) : 8 bulles (accueil, Fond, Agencement, Widgets, Avatar, Badges, Musique, Enregistrer), chacune ouvre son menu via `openScope` et se pose au-dessus de sa case (`data-tour` sur SceneBox), case allumée `.as-tour-target`. Pas de voile ; croix, « Passer » et Échap sortent. Une fois par navigateur (`aniscroll:studioTour`, posé dès le départ). Rejouer : supprimer la clé.
+- 1256 assertions check-catalog, tsc et eslint propres.
+
+## 25/11/2026 — Profil : calendrier = episodes finis, Vu recemment / Reprendre = site seul
+
+Demande de Luc, trois regles :
+
+- **Calendrier** (et heatmap, objectif, bingo, journee record, flamme — tous lisent
+  `watchesOf`) : seulement les episodes FINIS. Relie a AniList : le fil AniList
+  seul, plus les episodes finis sur le site depuis la derniere ligne du fil (le
+  fil n'est relu qu'une fois par demi-heure). Sans liste : la table de
+  progression, episode fini = 80 % (`FINISHED_RATIO`, le seuil par defaut de
+  l'envoi a la liste ; le generique se saute) et une minute reellement regardee.
+  Avant : une minute suffisait, un episode vu a moitie remplissait le jour.
+- **Vu recemment** et **Reprendre la lecture** : ce qui a ete vu SUR LE SITE
+  (cet appareil + les autres via le compte), y compris un episode commence.
+  `withFeed` (08/11) est retire : il ajoutait les episodes du fil AniList aux
+  cartes, et Reprendre proposait la suite de ce que la base disait.
+  Le seuil d'une minute (missclic, 08/11) reste.
+- « Termine » sur une carte : a 80 % aussi, comme le calendrier.
+
+## 25/11/2026 — Essai : la fiche anime en pop-up (/fr/lab/fiche-popup)
+
+Demande de Luc (modele free.cine-track). Un seul fichier, pages/en/lab/fiche-popup.tsx,
+supprimable sans rien toucher d'autre. La VRAIE fiche (composant de
+pages/en/anime/[...id].tsx) est rendue dans une feuille par-dessus une grille de
+tendances : code via `pageLoader.loadPage` (meme morceau que la navigation,
+feuilles de style posees a la main au format `style[data-n-href]`), donnees via
+la meme URL `/_next/data` (meme cache Cloudflare), prechauffes au survol 150 ms
+ou a l'appui. URL poussee = `/fr/anime/<id>` avec un etat `__N` que le routeur
+comprend ; Retour/Echap/clic a cote ferment. Navbar et pied de la fiche caches
+dans la feuille. Local : 1re ouverture 625 ms (dev froid), 2e 7 ms ; Retour
+referme et rend le defilement.

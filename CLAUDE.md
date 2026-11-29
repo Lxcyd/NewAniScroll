@@ -60,6 +60,41 @@ deploiement repart avec un cache d'edge vide.
 - L'upgrade Pro, seule action qui relance un compte deja en pause : le Fluid
   CPU deja consomme ne redescend qu'au 1er du mois.
 
+## Turso : 500 M de lignes lues par mois, pour TOUT le monde
+
+Plan `starter` : 500 M de lignes lues par periode (du 1er au 1er), toutes bases
+confondues — prod, dev ET local lisent les memes bases. Du 14 au 21/10/2026 une
+seule requete qui avait perdu son index (`anime_fanarts`, cf. le `+` de
+[lib/db/fanarts.ts](lib/db/fanarts.ts)) a lu 283 M de lignes : 80 % du mois.
+
+- **Script ponctuel sur tout le catalogue** (audit, verification, backfill) :
+  mesurer d'abord son cout sur ~10 titres avec `queryCost` de
+  [tools/turso/lib.mjs](tools/turso/lib.mjs) (le `rows_read` exact que Turso
+  facture), extrapoler. **Au-dessus de 20 M, ne pas le lancer** sans l'accord
+  de l'utilisateur — ou le decouper sur plusieurs jours. (Le 03/10 un controle
+  de player_map a lu 93 M de lignes en une journee.)
+- **Nouvelle requete chaude** : l'ajouter a
+  [tools/turso/query-cost.mjs](tools/turso/query-cost.mjs) avec un plafond. Le
+  workflow `query-cost.yml` la mesure a chaque push sur dev qui touche aux
+  requetes. Un plan « juste » ne suffit pas : `EXPLAIN QUERY PLAN` peut dire
+  le bon index et la requete en prendre un autre avec d'autres arguments.
+- **Usage par base et par jour** : `TURSO_API_TOKEN` (dans `.env`) +
+  `databaseUsage` de tools/turso/lib.mjs ; le rapport quotidien
+  (tools/usage-monitor) leve un drapeau au-dessus de 10 M/jour pour une base.
+
+## Lecteurs : une seule source, `lib/lecteurs.json`
+
+Une decision de l'utilisateur sur un lecteur (mort, retire, rallume) s'ecrit
+**tout de suite** dans [lib/lecteurs.json](lib/lecteurs.json), avec la date et
+la raison — pas seulement dans la conversation ou la memoire. Un lecteur absent
+du registre n'existe pas. Le detecteur OP/ED en derive ses listes
+([lecteurs.py](tools/opening-detector-v2/lecteurs.py)) et refuse de partir sur un
+lecteur interdit (code 5) ; le site leve au build si un chip pointe un lecteur
+`site: false` ([hostRegistry.js](lib/hostRegistry.js)) ;
+[check-lecteurs.mjs](scripts/check-lecteurs.mjs) tourne dans build-test.
+Ne jamais ecrire une liste de lecteurs a la main. (Pose le 07/10/2026 : sibnet,
+dit mort, et uqload, dit retire, tournaient encore au lot et s'affichaient.)
+
 ## Le reste
 
 - **Prod = `main`**, dev = `dev`. Mesurer l'ecart sur le REMOTE
@@ -67,5 +102,8 @@ deploiement repart avec un cache d'edge vide.
 - **Tout test navigateur se fait sur dev.aniscroll.com**, jamais sur localhost
   (pas de Redis, pas de CDN, compilations froides) — ca coute un deploiement,
   voir la regle 1.
+- **Sites, API et outils externes** (utilises ou en reserve, jusqu'aux plus
+  niches) : [docs/RESSOURCES.md](docs/RESSOURCES.md). Y chercher avant le web,
+  et y ajouter toute nouvelle source adoptee ou analysee.
 - Le devlog est decoupe par sous-systeme sous `devlog/`. Lire seulement
   l'index `DEVLOG.md` en debut de session.

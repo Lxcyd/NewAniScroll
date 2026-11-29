@@ -8,6 +8,7 @@ import {
   mkdirSync,
 } from "node:fs";
 import { join } from "node:path";
+import { renderTurso, tursoFlags } from "./turso.mjs";
 
 export function ensureDir(dir) {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -95,6 +96,10 @@ export function renderReport(snapshot, prev) {
   L.push("## Redis keyspace census (where the load comes from)");
   if (c?.error) {
     L.push(`> _skipped: ${c.error}_`);
+  } else if (c?.exhausted) {
+    L.push(
+      `> **QUOTA ÉPUISÉ** — ${fmt(c.usage)} / ${fmt(c.limit)} commandes ce mois : Upstash refuse tout, recensement compris. Le cache du site est mort jusqu'au 1er.`,
+    );
   } else if (c) {
     const total = c.scanned || 1;
     L.push(
@@ -124,6 +129,9 @@ export function renderReport(snapshot, prev) {
     L.push("> _census unavailable (no Redis REST config)_");
   }
   L.push("");
+
+  // ── Turso rows read (per database, quota projection) ──────────────────────
+  L.push(...renderTurso(snapshot.turso));
 
   // ── Vercel deployments (correlate spikes with releases) ───────────────────
   const v = snapshot.vercel;
@@ -165,6 +173,12 @@ function buildFlags(snapshot, prev) {
   }
   // Keyspace growth anomalies
   const c = snapshot.census;
+  if (c?.exhausted) {
+    flags.push(
+      `**Upstash a atteint son plafond mensuel** (${fmt(c.usage)} / ${fmt(c.limit)}) → toutes les commandes Redis échouent, le cache est mort et le Fluid CPU de Vercel monte jusqu'au 1er du mois.`,
+    );
+  }
+  flags.push(...tursoFlags(snapshot.turso));
   const pc = prev?.census?.buckets;
   if (c?.buckets && pc) {
     for (const [k, v] of Object.entries(c.buckets)) {
@@ -187,8 +201,13 @@ export function appendHistory(historyPath, snapshot) {
     (s && !s.error
       ? `Upstash today ${fmt(s.today)} (proj ${s.projectedCapPct ?? "—"}% cap), `
       : "") +
-    (c && !c.error
-      ? `DBSIZE ${fmt(c.dbsize)}${top ? `, top prefix \`${top[0]}:\` ${fmt(top[1])}` : ""}`
+    (c?.exhausted
+      ? `QUOTA ÉPUISÉ ${fmt(c.usage)}/${fmt(c.limit)}`
+      : c && !c.error
+        ? `DBSIZE ${fmt(c.dbsize)}${top ? `, top prefix \`${top[0]}:\` ${fmt(top[1])}` : ""}`
+        : "") +
+    (snapshot.turso && !snapshot.turso.error
+      ? `, Turso ${snapshot.turso.usedPct}% (proj ${snapshot.turso.projectedPct}%)`
       : "");
   let prevBody = "";
   if (existsSync(historyPath)) prevBody = readFileSync(historyPath, "utf8");
