@@ -4,7 +4,7 @@
 # Convention Vercel, contre-intuitive : sortir 0 = ANNULER le build, sortir 1 =
 # le lancer.
 #
-# Pourquoi ca existe : un commit qui ne touche qu'au devlog, au changelog ou a
+# Pourquoi ca existe : un commit qui ne touche qu'au devlog ou a
 # un script d'outillage produit exactement le meme site — et pourtant il ecrit
 # un bundle complet dans Functions Storage et Deployment Storage (10 Go chacun
 # sur Hobby). Le 11/09/2026 ces deux plafonds ont ete creves et le compte est
@@ -57,7 +57,7 @@ if [ -n "$ANISCROLL_FORCE_BUILD" ]; then
 fi
 
 # Chemins qui ne changent RIEN au site servi.
-INERTES='^(devlog/|changelog/|tools/|scripts/|\.github/|\.githooks/|[^/]*\.md$)'
+INERTES='^(devlog/|tools/|scripts/|\.github/|\.githooks/|[^/]*\.md$)'
 
 # Comparer au DERNIER DEPLOIEMENT, pas au commit precedent : un push de
 # plusieurs commits dont le dernier ne touche qu'au devlog aurait sinon annule
