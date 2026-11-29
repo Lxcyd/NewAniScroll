@@ -106,4 +106,4 @@ dit mort, et uqload, dit retire, tournaient encore au lot et s'affichaient.)
   niches) : [docs/RESSOURCES.md](docs/RESSOURCES.md). Y chercher avant le web,
   et y ajouter toute nouvelle source adoptee ou analysee.
 - Le devlog est decoupe par sous-systeme sous `devlog/`. Lire seulement
-  l'index `DEVLOG.md` en debut de session.
+  l'index `devlog/README.md` en debut de session.

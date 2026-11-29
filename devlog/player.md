@@ -4,7 +4,7 @@ La page de lecture : raccourcis clavier, toasts, autoplay, plein ecran,
 watch2gether, et la resolution des lecteurs distants (sibnet, voir-anime,
 megaplay, vidmoly...).
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
 
 ## 2026-11-27 — Chantier vitesse des lecteurs : progressif ansembed, prechauffage Worker repare, Workers Caching
 

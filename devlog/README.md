@@ -76,16 +76,16 @@ construit depuis `git log --since=<derniere release>`.
 
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
-| Apercu au survol & bandes-annonces | [`devlog/preview.md`](devlog/preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
-| Lecteur video & lecteurs distants | [`devlog/player.md`](devlog/player.md) | 50 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
-| Detecteur OP/ED | [`devlog/oped.md`](devlog/oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
-| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](devlog/site.md) | 48 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
-| Infra, cout, cache & releases | [`devlog/infra.md`](devlog/infra.md) | 17 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Comptes, identite & sauvegarde | [`devlog/comptes.md`](devlog/comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
+| Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
+| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 50 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
+| Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
+| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 48 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
+| Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 17 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
+| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
-### Apercu au survol & bandes-annonces — [`devlog/preview.md`](devlog/preview.md)
+### Apercu au survol & bandes-annonces — [`devlog/preview.md`](preview.md)
 
 - 2026-09-24 — En pause, la lumière gardait les couleurs d'autres scènes : le lecteur visible se met en pause TOUT SEUL quand le son est refusé (visiteur sans clic), la copie floutée muette continuait ; elle suit désormais l'état rapporté, pas seulement nos ordres
 - 2026-09-21 — Le son du trailer qui continuait en fond sans carte : un `pauseVideo` avalé par un chargement, puis `reveal()` (et son `unMute`) appelé par le listener sans carte ouverte
@@ -122,10 +122,10 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-08-08 (nuit) — `size-full` n'existe pas en Tailwind 3.3 : la bannière de l'aperçu était vide
 - 2026-08-08 (nuit) — Carte de survol avec bande-annonce, portée de Hayase
 
-### Lecteur video & lecteurs distants — [`devlog/player.md`](devlog/player.md)
+### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
-- 2026-11-27 — **Vitesse des lecteurs** : progressif sur ansembed (clic → image 2,34 → 0,61 s), hls.js 1.7.4, prechauffage du Worker repare (il s appelait lui-meme), Workers Caching sur `proxy-dev`, Early Hints ; chargeur Range parallele mesure et rejete → [player](devlog/player.md)
-- 2026-11-25 — **Anizone refuse Vercel et le Worker (403 par IP)** : page, master et .ass lus une fois depuis une IP acceptee par `tools/anizone/seed.mjs`, ranges dans `anizone_ep` / `anizone_sub` (base cache, sous-titres fr+en) ; le site lit la table, chip tu si l episode n y est pas → [player](devlog/player.md)
+- 2026-11-27 — **Vitesse des lecteurs** : progressif sur ansembed (clic → image 2,34 → 0,61 s), hls.js 1.7.4, prechauffage du Worker repare (il s appelait lui-meme), Workers Caching sur `proxy-dev`, Early Hints ; chargeur Range parallele mesure et rejete → [player](player.md)
+- 2026-11-25 — **Anizone refuse Vercel et le Worker (403 par IP)** : page, master et .ass lus une fois depuis une IP acceptee par `tools/anizone/seed.mjs`, ranges dans `anizone_ep` / `anizone_sub` (base cache, sous-titres fr+en) ; le site lit la table, chip tu si l episode n y est pas → [player](player.md)
 - 2026-11-25 — **Anizone, lu en HLS NATIF** : 3 chips (VF si son fr, VO si sous-titres fr, MULTI) sur un master multi-audio ; leur CDN n'autorise que l'origine anizone.to et refuse le Worker → `<video>` natif sans `crossorigin` (no-cors), master d'une piste son remonte en `blob:`, menu « Langue audio » ; `streamType: "on-demand"` obligatoire (sinon la mise en page Vidstack ne rend rien) ; sous-titres .ass par un relais cache ; correspondance par recherche Livewire → `anizone_map` ; absent sur Firefox
 
 - 2026-11-10 — **Steel Ball Run : un épisode de retard = un décalage, pas Netflix** : anime-sama et voir-anime fusionnent le 1st STAGE (190327) en ep 1 ; 210482 servi sans décalage. Lignes player_map `manuel` (+1) respectées par la garde de saison et le vérificateur ; empreinte voir-anime coupe aussi au dernier « - … » (seules les 2 pages SBR gagnent une ancre). Le cas fondateur d'`airedAhead` (28/09) était ce décalage
@@ -189,7 +189,7 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-07-03 — Player : autoplay fiable (multi-lecteurs) + bouton play one-shot + icônes OP/ED + menu uniformisé
 - 2026-07-02 (suite 3) — Player : gros bouton play central + autoplay
 
-### Detecteur OP/ED — [`devlog/oped.md`](devlog/oped.md)
+### Detecteur OP/ED — [`devlog/oped.md`](oped.md)
 
 - 2026-10-03 — **Lot catalogue (45 366 episodes-langues)** : `lot.py` + superviseur `lot.ps1`, un fichier par anime, son de chaque generique archive sur H: et bornes rejouables hors ligne (`eval/replay.py`, identique au millieme), sentinelles et temoins, Worker Cloudflare contourne ; mesures : CDN Vidmoly = connexions gardees ouvertes obligatoires, ansembed parfois 1080p seul d'ou les fenetres guidees par frembed ; 88 a 124 episodes/h, la ligne est le plafond
 - 2026-10-02 (nuit) — **v2 nettoyee, 2-3x plus rapide** : `eval/regress.py` (non-regression de la decision, hors ligne, zero ecart exige), image hors du chemin par defaut (megaplay 3,4 s et frembed 2,5 s par lecteur-episode contre 10 s), aucun debut deplace sur 120 bornes ; `eval/publish.py` ; prototypes `spike/` retires ; `ALGO_VERSION` 101 ; fragilite de `mute_end` relevee (niveau de reference selon le decodage)
@@ -209,7 +209,7 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-07-14 — OP/ED : fin d'OP tronquée à 4:00 (fenêtre) + megaplay ED décalé (credited faible override audio)
 - 2026-07-10 — OP/ED : précision ~0.25s sur les 4 bords (refine image *credited* dense)
 
-### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](devlog/site.md)
+### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
 - 2026-11-26 — **BGM (bande originale) dans le menu Musique du studio** : compositeurs AniList → albums Deezer → YouTube a ±2 s de la duree Deezer, table `anime_bgm`, pastille « BGM » turquoise jouee en YouTube ; MKissa (AllAnime) analyse et ecarte (defi Cloudflare) ; 21/50 du top au 1er passage, cron `resolve-anime-bgm` (a poser sur main)
 - 2026-11-17 — Audit des sources du studio : franchises Wallhaven soudees par les crossovers (259 k lignes retirees), mappings TVDB/TMDB perdus depuis mai, musiques en double, AnimeThemes en panne
@@ -261,7 +261,7 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-07-01 (suite) — Saisons : unification liste/label, franchise canonique, films numérotés, anime « sans saison »
 - 2026-07-01 — Mapping des saisons : moteur multi-signaux + carte des relations + dual-format
 
-### Infra, cout, cache & releases — [`devlog/infra.md`](devlog/infra.md)
+### Infra, cout, cache & releases — [`devlog/infra.md`](infra.md)
 
 - 2026-11-26 — **Profil, passe vitesse serveur** : ligne « profil prêt » par compte (Turso `profile_digest`, refaite en arrière-plan au-delà de 5 min, plus d'attente AniList après expiration Upstash), fil AniList en parallèle, `Server-Timing` sur le profil ; props identiques vérifiées (2 comptes, 3 chemins) ; réglage « privé » copié sur `users` (Prisma = 2/3 du rendu) ; blocs de l'aperçu par vagues : TBT mobile 2,7 → 1,4 s
 - 2026-11-25 — **Passe vitesse 2, ce qui part AVANT l'image principale** (avant-lcp.mjs) : prechargement next/link au viewport coupe sur tactile, lecteur plus precharge par la fiche, arbre de franchise a l'approche, Decouvrir carte visible d'abord ; mobile Decouvrir 21 -> 9,3 s, fiche 10 -> 8,2 s ; plan docs/PERF-PLAN.md
@@ -301,7 +301,7 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-07-30 — Upstash toujours ~31k cmd/j après le fix edge-cache : le vrai volume = re-probe des `absent` sur `/source`
 - 2026-07-29 — Explosion du Fluid Active CPU (Vercel) depuis le 18/07 : plafond Upstash gratuit
 
-### Comptes, identite & sauvegarde — [`devlog/comptes.md`](devlog/comptes.md)
+### Comptes, identite & sauvegarde — [`devlog/comptes.md`](comptes.md)
 
 - 2026-10-23 — **Panne AniList sans perte** : copie durable du compte (profil identique pendant une panne de toute durée), file d'envoi vers AniList rejouée à son retour avec les priorités de la synchro, cache de liste/favoris qui garde la dernière copie ; sauvegarde de la liste allégée du cache d'œuvre (frôlait 1 Mo, figée à 11 titres)
 - 2026-09-02 — « AniList ne synchronise plus » : une réponse 200 vide était écrite par-dessus la liste locale (et le pull tourne à chaque chargement de page)

@@ -2,6 +2,6 @@
 // own file: the edge build compiles this one too and has no `http` module.
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    await import("./instrumentation-node");
+    await import("./lib/http/cdnCacheControl");
   }
 }

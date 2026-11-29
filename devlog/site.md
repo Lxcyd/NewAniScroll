@@ -4,7 +4,7 @@ Le catalogue et les pages : numerotation des saisons, graphe de franchise,
 hero, navbar, onglets de la fiche, et les sources d'images (TMDB, fanart,
 ani.zip, Fribb).
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
 
 ## 2026-11-26 — BGM : la bande originale dans le menu Musique
 

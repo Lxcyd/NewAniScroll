@@ -5,7 +5,7 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 `lib/db/turso-users.ts`, `lib/prefs/guestIdentity.ts`, `lib/list/cloudSync.ts`,
 `pages/api/v2/account/*`, `components/auth/*` et l'onglet Users de l'admin.
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
 
 ## 2026-10-23 — Une panne d'AniList ne fait plus rien perdre
 

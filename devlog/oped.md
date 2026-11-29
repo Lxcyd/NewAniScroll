@@ -3,7 +3,7 @@
 L'outil hors-site `tools/opening-detector` : detection des generiques,
 replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
 
 ## 2026-10-03 — Lot catalogue : outillage pour tenir des semaines, et ce que les essais ont appris
 

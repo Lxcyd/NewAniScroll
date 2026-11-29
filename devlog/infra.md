@@ -4,7 +4,7 @@ Ce que le site coute et comment il tient : cache Upstash/CDN, Fluid CPU,
 crons de rafraichissement, usage-monitor, analytics, et les releases
 `dev` -> `main`.
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
 
 ## 2026-11-26 — Profil, passe vitesse serveur : la ligne « profil prêt » (plan : docs/PERF-PLAN.md, P3)
 
