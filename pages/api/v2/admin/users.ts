@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../../auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import { ensureAdminSchema, getAdminTursoClient, logAuditEvent } from "@/lib/db/turso-admin";
 import { getUsersClient } from "@/lib/db/turso-users";
 import {
@@ -77,7 +77,7 @@ async function auditFor(userId: string) {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions);
-  if (!isAdminSession(session)) return res.status(403).json({ error: "Forbidden" });
+  if (!(await isAdminVerified(session))) return res.status(403).json({ error: "Forbidden" });
   if (!getUsersClient()) return res.status(500).json({ error: "Users DB unavailable (TURSO_USERS_URL)" });
   res.setHeader("Cache-Control", "private, no-store");
 

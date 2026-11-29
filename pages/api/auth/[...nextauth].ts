@@ -23,6 +23,8 @@ import { isVideoUpload } from "@/lib/upload/media";
 import { verifyPassword } from "@/lib/auth/password";
 import { checkThrottle, resetThrottle } from "@/lib/auth/throttle";
 import { consumeToken, pruneTokens } from "@/lib/auth/tokens";
+import { readSvProof, staleSession } from "@/lib/auth/sessionVersion";
+import { hasVerifyCookie } from "@/lib/auth/verifyCookie";
 import { getUsersClient } from "@/lib/db/turso-users";
 
 /**
@@ -154,6 +156,9 @@ async function accountSessionUser(user: UserRecord) {
 
   return {
     ...accountClaims(user),
+    /* Version de session : posée à la CONNEXION seulement, jamais dans
+       accountClaims, que `update` rejoue (29/11/2026). */
+    sv: user.sessionVersion,
     id: user.anilistId ? String(user.anilistId) : user.id,
     name: user.anilistName || user.username,
     image: pickAvatar(user),
@@ -200,25 +205,23 @@ export const authOptions: NextAuthOptions = {
       },
     }),
     /**
-     * The link mailed to confirm an address, used as a way in.
+     * The link mailed to confirm an address. It confirms from anywhere, but it
+     * only signs in the browser that asked for the mail (the signed cookie of
+     * lib/auth/verifyCookie): otherwise anyone could create an account with a
+     * stranger's address and have that stranger's click log them into it.
+     * Elsewhere the password is asked.
      *
-     * The link is very often opened somewhere else than where the account was
-     * created — the mailbox is on the phone, the signup was on a PC — and that
-     * device then has a confirmed account it is not signed into. Clicking the
-     * link signs it in.
-     *
-     * What makes that acceptable rather than a back door: the token is burned
-     * here, on a POST made by the browser, and NOT by the GET that opened the
-     * link. Mail scanners, link previews and antivirus prefetchers follow the
-     * GET; none of them submit this form, so none of them can consume the
-     * token or open a session. It stays single-use, 24 h, and the page strips
-     * it from the URL before submitting it.
+     * The token is burned here, on a POST made by the browser, and NOT by the
+     * GET that opened the link. Mail scanners, link previews and antivirus
+     * prefetchers follow the GET; none of them submit this form, so none of
+     * them can consume the token. It stays single-use, 24 h, and the page
+     * strips it from the URL before submitting it.
      */
     CredentialsProvider({
       id: "verify",
       name: "E-mail confirmation",
       credentials: { token: { label: "Token", type: "text" } },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const token = String(credentials?.token || "");
         if (!token || !getUsersClient()) return null;
 
@@ -230,6 +233,8 @@ export const authOptions: NextAuthOptions = {
 
         const user = await findById(userId);
         if (!user || user.status === "disabled") return null;
+        // Adresse confirmée, pas de session : la page le lit dans `res.error`.
+        if (!hasVerifyCookie(req?.headers?.cookie, user.id)) throw new Error("confirmed");
         waitUntil(touchLastSeen(user.id));
 
         return accountSessionUser(user);
@@ -332,7 +337,7 @@ export const authOptions: NextAuthOptions = {
        anything had gone wrong. */
   pages: { signIn: "/en/auth/anilist", error: "/en/auth/anilist" },
   callbacks: {
-    async jwt({ token, user, account, trigger }) {
+    async jwt({ token, user, account, trigger, session }) {
       // 1. AniList sign-in — resolve the account row, creating or linking it.
       if (account?.provider === "AniListProvider" && user) {
         const anilistId = Number((user as any).id ?? (user as any).sub);
@@ -349,6 +354,8 @@ export const authOptions: NextAuthOptions = {
             // blank token on every sign-in.
             const currentUid = (token as any)?.uid as string | undefined;
             let record = currentUid ? await findById(currentUid) : null;
+            /* Session périmée : pas question d'y rattacher un AniList (29/11/2026). */
+            if (record && staleSession(token as any, record)) record = null;
 
             if (record) {
               /* Linking from an account already signed in. The AniList id very
@@ -389,6 +396,7 @@ export const authOptions: NextAuthOptions = {
                 lists: (user as any).list,
               });
               Object.assign(token, accountClaims(record));
+              (token as any).sv = record.sessionVersion;
             }
           } catch (err) {
             // A refused link must not silently produce a half-identity: fail
@@ -420,7 +428,14 @@ export const authOptions: NextAuthOptions = {
       //    periodic refetching for Vercel cost, so the JWT is the cache.
       if (trigger === "update" && (token as any)?.uid) {
         const record = await findById(String((token as any).uid));
+        /* La session qui vient de changer le mot de passe prouve qu'elle a
+           droit à la nouvelle version ; une session périmée n'est PAS
+           rafraîchie (29/11/2026). */
         if (record) {
+          const proven = readSvProof((session as any)?.svProof, record.id);
+          if (proven === record.sessionVersion) (token as any).sv = proven;
+        }
+        if (record && !staleSession(token as any, record)) {
           Object.assign(token, accountClaims(record));
           (token as any).anilistName = record.anilistName;
           // Unlinked since the token was minted: drop the AniList half, or the
@@ -481,6 +496,7 @@ export const authOptions: NextAuthOptions = {
         email: t.email ?? null,
         emailVerified: !!t.emailVerified,
         role: t.role ?? "user",
+        anilistName: t.anilistName ?? null,
         // AniList — same names and meanings as before this file grew accounts
         anilistId: t.anilistId ?? null,
         avatarUrl: t.avatarUrl ?? null,
@@ -493,6 +509,8 @@ export const authOptions: NextAuthOptions = {
         list: t.list,
         image: t.image,
         name: t.name ?? null,
+        sv: t.sv ?? 0,
+        ...(t.revoked && { revoked: true }),
       } as any;
       return session;
     },
@@ -518,6 +536,10 @@ export const authOptions: NextAuthOptions = {
  */
 function optionsForRequest(req: NextApiRequest): NextAuthOptions {
   const base = authOptions.callbacks!.jwt!;
+  /* GET /api/auth/session : c'est lui qui rend le jeton AniList au navigateur.
+     Au plus une lecture `users` par heure et par session (29/11/2026) ; périmée,
+     le cookie est réécrit vide et le client se déconnecte. */
+  const sessionRead = req.method === "GET" && (req.query?.nextauth as string[] | undefined)?.[0] === "session";
   return {
     ...authOptions,
     callbacks: {
@@ -527,14 +549,25 @@ function optionsForRequest(req: NextApiRequest): NextAuthOptions {
           try {
             const previous = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
             const uid = (previous as any)?.uid;
-            if (uid) (params.token as any).uid = uid;
+            if (uid) {
+              (params.token as any).uid = uid;
+              (params.token as any).sv = (previous as any).sv;
+            }
           } catch (err) {
             // Unreadable cookie → treat it as no session, the sign-in still
             // works, it just cannot link.
             console.error("[nextauth] previous session", err);
           }
         }
-        return base(params);
+        const token = (await base(params)) as any;
+        if (sessionRead && token.uid && Date.now() - (token.svAt ?? 0) > 3_600_000) {
+          const record = await findById(String(token.uid)).catch(() => null);
+          if (record) {
+            if (staleSession(token, record)) return { revoked: true } as any;
+            token.svAt = Date.now();
+          }
+        }
+        return token;
       },
     },
   };

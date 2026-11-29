@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { notify } from "@/lib/notifications/noticeStore";
-import openImageInNewTab from "../openImageInNewTab";
+import { safeHref } from "../openImageInNewTab";
+import ReportImages from "../ReportImages";
 
 /**
  * Dedicated Reports admin page. Same data as the dashboard's report card,
@@ -221,7 +222,7 @@ function ReportRow({ report, onResolve, onTogglePending }) {
             <SeverityBadge severity={report.severity} />
             {isPending && <PendingBadge ts={Number(report.pending_at)} />}
             <Link
-              href={report.url || "#"}
+              href={safeHref(report.url)}
               className="text-white font-outfit font-semibold hover:text-action break-words"
             >
               {report.title || "(untitled)"}
@@ -244,7 +245,7 @@ function ReportRow({ report, onResolve, onTogglePending }) {
             )}
             {report.url && (
               <Link
-                href={report.url}
+                href={safeHref(report.url)}
                 className="text-action hover:underline truncate max-w-[200px]"
               >
                 {report.url.replace(/^https?:\/\//, "")}
@@ -279,26 +280,8 @@ function ReportRow({ report, onResolve, onTogglePending }) {
         </div>
       </div>
 
-      {Array.isArray(report.images) && report.images.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {report.images.map((src, i) => (
-            <button
-              type="button"
-              key={i}
-              onClick={() => openImageInNewTab(src)}
-              className="block w-20 h-20"
-              title="Open full size"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt=""
-                className="w-full h-full rounded object-cover ring-1 ring-white/10 hover:ring-action transition-all"
-              />
-            </button>
-          ))}
-        </div>
-      )}
+      {/* V2-A-2 (28/11/2026) : les captures au clic, plus dans la liste. */}
+      <ReportImages id={report.id} count={report.image_count} size="w-20 h-20" />
     </div>
   );
 }

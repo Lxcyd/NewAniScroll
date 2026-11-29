@@ -157,7 +157,10 @@ export async function putRuntime(
             ON CONFLICT(mal_id, episode, lang, host) DO UPDATE SET
               seconds = excluded.seconds,
               source = excluded.source,
-              updated_at = excluded.updated_at`,
+              updated_at = excluded.updated_at
+            -- V4N-5 (29/11/2026) : une mesure envoyee par un navigateur
+            -- (anonyme) n'ecrase pas une duree posee par nos outils.
+            WHERE excluded.source != 'player' OR episode_runtimes.source = 'player'`,
       args: [
         row.malId,
         row.episode,

@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { setProfileLayout } from "@/lib/auth/users";
 import { blockBounds, isKnownBlock } from "@/lib/profile/blocks";
-import { isValidLayout, sanitizeLayout } from "@/lib/profile/grid";
+import { MAX_BLOCKS, isValidLayout, sanitizeLayout } from "@/lib/profile/grid";
 
 /**
  * PUT    → range la grille de widgets du compte connecté : `[{i,x,y,w,h}]`.
@@ -22,7 +22,8 @@ import { isValidLayout, sanitizeLayout } from "@/lib/profile/grid";
  * Un invité n'a pas de compte et ne passe jamais par ici : /en/profile/me garde
  * sa disposition dans localStorage, à côté de la liste qu'il affiche.
  */
-const MAX_BLOCKS = 40;
+/* V2-S-1 (28/11/2026) : MAX_BLOCKS vient de grid.ts, appliqué aussi par
+   sanitizeLayout (synchro des préférences, rendu du profil). */
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const user = await requireUser(req, res);

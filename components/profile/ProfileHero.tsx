@@ -30,6 +30,7 @@ import { useSceneCard } from "@/lib/profile/sceneCard";
 const PROFILE_DEFAULT_VOLUME = 0.5;
 import { clampBlur, fadeGain, isVideoKind, type Dressing } from "@/lib/profile/dressing";
 import { fondPoster, isFondMuet } from "@/lib/profile/fonds";
+import { safeImage } from "@/lib/profile/imageHosts";
 import type { BannerOption, ProfileEntry, ProfileStats } from "@/lib/profile/types";
 import { defaultWall, wallCovers } from "@/lib/profile/wall";
 
@@ -258,8 +259,9 @@ export default function ProfileHero({
   const bgBack =
     banner.music && (trailer || (video && !!banner.url))
       ? {
+          /* V2-S-2 (28/11/2026) : une image refusée laisse la place au repli. */
           art:
-            banner.videoCover ||
+            safeImage(banner.videoCover) ||
             (banner.trailerId ? `https://i.ytimg.com/vi/${banner.trailerId}/hqdefault.jpg` : "") ||
             fondPoster(banner.url) ||
             "",
@@ -1072,11 +1074,14 @@ export default function ProfileHero({
           <MusicCard
             className="h-[240px] w-[240px]"
             art={
-              banner.music.cover ||
+              /* V2-S-2 (28/11/2026) : la pochette est écrite par le
+                 propriétaire, filtrée ici (pas au stockage, qui l'effacerait)
+                 pour qu'une image refusée laisse la place au repli. */
+              safeImage(banner.music.cover) ||
               /* Sans pochette : l'affiche du fond, jamais l'adresse d'une
                  vidéo (une .webm dans un <img> = case noire, 24/10/2026). */
               fondPoster(banner.url) ||
-              (isVideoKind(banner.kind) ? banner.videoCover : banner.url) ||
+              (isVideoKind(banner.kind) ? safeImage(banner.videoCover) : banner.url) ||
               ""
             }
             showArt
@@ -1131,7 +1136,7 @@ export default function ProfileHero({
           <MusicCard
             className="h-[240px] w-[240px]"
             art={
-              banner.videoCover ||
+              safeImage(banner.videoCover) ||
               (banner.trailerId ? `https://i.ytimg.com/vi/${banner.trailerId}/hqdefault.jpg` : "") ||
               fondPoster(banner.url) ||
               /* Rien à montrer : un pixel transparent plutôt qu'une image cassée. */
@@ -1194,7 +1199,7 @@ export default function ProfileHero({
             videoId={banner.music.videoId}
             className="h-[240px] w-[240px]"
             /* L'image du morceau, jamais la vidéo. */
-            cover={banner.music.cover}
+            cover={safeImage(banner.music.cover)}
             clip={{ from: banner.music.from, to: banner.music.to, fade: banner.music.fade ?? 0, volume: vol }}
             card={{
               playing: sound,

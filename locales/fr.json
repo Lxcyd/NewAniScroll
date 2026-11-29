@@ -137,6 +137,7 @@
       "tooShort": "Mot de passe trop court (8 caractères minimum)",
       "tooLong": "Mot de passe trop long",
       "wrongPassword": "Mot de passe incorrect",
+      "wrongPasswordOrCode": "Mot de passe ou code incorrect (ou code expiré)",
       "invalidToken": "Ce lien a expiré ou a déjà été utilisé",
       "anilistOnlyAccount": "Définissez d'abord un mot de passe : délier vous enfermerait dehors",
       "anilist-already-linked": "Ce compte AniList est déjà lié ailleurs",
@@ -150,7 +151,7 @@
       "callbackBody": "Deux causes possibles, et rien n'a changé sur votre compte : AniList n'a pas répondu à temps — réessayez dans un instant — ou ce compte AniList appartient à un autre compte AniScroll, celui-là protégé par son propre mot de passe. Dans ce second cas, connectez-vous à ce compte-là, ou déconnectez-vous et repassez par AniList."
     },
     "verifyOk": "Adresse confirmée",
-    "verifySignedOut": "Vous pouvez maintenant vous connecter, ici ou sur l'appareil où vous avez créé le compte.",
+    "verifySignedOut": "Pour accéder à votre compte ici, connectez-vous avec votre mot de passe.",
     "verifyInvalid": "Ce lien de confirmation a expiré ou a déjà été utilisé",
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
@@ -1653,7 +1654,11 @@
       "wantsYou": "veut être ton ami",
       "requestShort": "Ajouter",
       "noneOwner": "Ajoute quelqu'un avec son pseudo ou son #TAG, ou depuis son profil.",
-      "searchHint": "Tape au moins deux lettres d'un pseudo, ou un #TAG (ex. #952364)."
+      "searchHint": "Tape au moins deux lettres d'un pseudo, ou un #TAG (ex. #952364).",
+      "block": "Bloquer",
+      "confirmBlock": "Bloquer ?",
+      "unblock": "Débloquer",
+      "blocked": "Bloqués"
     },
     "studioTour": {
       "count": "Étape {{n}} sur {{total}}",
@@ -2159,6 +2164,7 @@
     "toastKicked": "Tu as été exclu du groupe",
     "toastBanned": "Tu as été banni de ce groupe",
     "toastLocked": "Ce groupe est privé",
+    "toastFull": "Ce groupe est complet",
     "toastNotFound": "Groupe introuvable ou expiré",
     "toastInactive": "Tu as été retiré pour inactivité",
     "mutedBanner": "Tu es réduit au silence par l'hôte",
@@ -2245,6 +2251,7 @@
         "all": "Tous",
         "missing": "Manquants",
         "covered": "Couverts",
+        "got": "Obtenus",
         "pick": "Choisis une case remplie pour voir ses anime.",
         "empty": "Aucun anime terminé ne compte encore.",
         "animeCount_one": "{{count}} anime",

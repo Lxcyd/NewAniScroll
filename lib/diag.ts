@@ -1,5 +1,7 @@
 /**
- * Journal de lecture a distance, pour les sessions ouvertes avec `?diag=1`.
+ * Journal de lecture a distance, pour les sessions ouvertes avec
+ * `?diag=<DIAG_TOKEN>`. V4N-9 (29/11/2026) : le Worker refuse les envois sans le
+ * jeton (`?diag=1` ne journalise plus rien a distance).
  *
  * Pourquoi. Megaplay « basculait » sur l'iPhone de Luc alors que tout passait
  * dans Chrome — et pour cause : sur iPhone, Vidstack confie le flux au lecteur
@@ -18,6 +20,8 @@ const BASE = (
   (process.env.NEXT_PUBLIC_PROXY_BASE as string | undefined) || "https://proxy.aniscroll.com"
 ).replace(/\/+$/, "");
 const CLE = "aniscroll:diag";
+const CLE_JETON = "aniscroll:diag:k";
+let jeton = "";
 
 let etat: { on: boolean; sid: string } | null = null;
 let tampon: Array<Record<string, unknown>> = [];
@@ -28,17 +32,21 @@ function lireEtat(): { on: boolean; sid: string } {
   if (etat) return etat;
   etat = { on: false, sid: "" };
   if (typeof window === "undefined") return etat;
+  const demande = new URLSearchParams(window.location.search).get("diag");
+  jeton = demande || "";
   try {
+    if (demande) sessionStorage.setItem(CLE_JETON, demande);
+    else jeton = sessionStorage.getItem(CLE_JETON) || "";
     const garde = sessionStorage.getItem(CLE);
     if (garde) etat = { on: true, sid: garde };
-    else if (/[?&]diag=1\b/.test(window.location.search)) {
+    else if (demande) {
       const sid = Math.random().toString(36).slice(2, 10);
       sessionStorage.setItem(CLE, sid);
       etat = { on: true, sid };
     }
   } catch {
     /* stockage refuse : on s'en tient a l'URL de cette page */
-    if (/[?&]diag=1\b/.test(window.location.search)) {
+    if (demande) {
       etat = { on: true, sid: Math.random().toString(36).slice(2, 10) };
     }
   }
@@ -81,15 +89,17 @@ export function flushDiag(pourquoi = "manuel"): void {
   const corps = JSON.stringify({
     sid: e.sid,
     pourquoi,
-    url: window.location.pathname + window.location.search,
+    // Sans le jeton : il ne doit pas finir dans le journal.
+    url: window.location.pathname + window.location.search.replace(/([?&]diag=)[^&]*/, "$1x"),
     events: tampon,
   });
   tampon = [];
   try {
     // text/plain : requete « simple », pas de pre-verification CORS.
     const blob = new Blob([corps], { type: "text/plain" });
-    if (!navigator.sendBeacon?.(`${BASE}/w/diag`, blob)) {
-      void fetch(`${BASE}/w/diag`, { method: "POST", body: corps, keepalive: true }).catch(() => {});
+    const cible = `${BASE}/w/diag?k=${encodeURIComponent(jeton)}`;
+    if (!navigator.sendBeacon?.(cible, blob)) {
+      void fetch(cible, { method: "POST", body: corps, keepalive: true }).catch(() => {});
     }
   } catch {
     /* un journal perdu ne doit jamais casser la page */

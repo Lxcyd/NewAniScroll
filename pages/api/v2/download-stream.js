@@ -9,6 +9,7 @@
 
 import { Readable } from "stream";
 import { isPublicUrl } from "@/lib/net/publicUrl";
+import { guardRelay } from "@/lib/net/relayGuard";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0";
@@ -28,6 +29,10 @@ async function fetchSegment(url, referer, signal) {
 }
 
 export default async function handler(req, res) {
+  // V4N-1 / V4N-3 (29/11/2026) : relais ferme hors repli, et jamais executable.
+  res.setHeader("Content-Security-Policy", "sandbox");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (guardRelay(req, res)) return;
   const { url, filename = "anime.ts", referer } = req.query;
   if (!url) return res.status(400).json({ error: "Missing url parameter" });
 

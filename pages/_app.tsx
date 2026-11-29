@@ -8,7 +8,7 @@ import Head from "next/head";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 import NextNProgress from "nextjs-progressbar";
-import { SessionProvider, useSession } from "next-auth/react";
+import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
 import { SkeletonTheme } from "react-loading-skeleton";
 import { SearchProvider, useSearch } from "@/lib/context/isOpenState";
@@ -107,6 +107,8 @@ const WORKER_BASE =
 function SessionBridge() {
   const { data, status } = useSession();
   useEffect(() => {
+    // Révoquée côté serveur (mot de passe changé ailleurs, 29/11/2026).
+    if ((data as any)?.user?.revoked) void signOut({ redirect: false });
     publishSession(status, data);
   }, [status, data]);
   return null;

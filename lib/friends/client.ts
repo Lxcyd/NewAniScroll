@@ -4,7 +4,8 @@
  * Amis et le widget « Affinité de goûts ».
  */
 
-export type FriendState = "out" | "in" | "friend";
+export type FriendState = "out" | "in" | "friend" | "blocked";
+export type FriendAction = "request" | "accept" | "remove" | "block" | "unblock";
 export type FriendCard = { tag: string; name: string; avatar: string | null; href: string; since: number };
 export type Taste = Record<string, number>;
 
@@ -27,7 +28,7 @@ async function get<T>(qs: string): Promise<T | null> {
 }
 
 export function myFriends() {
-  return get<{ friends: FriendCard[]; incoming: FriendCard[]; outgoing: FriendCard[] }>("");
+  return get<{ friends: FriendCard[]; incoming: FriendCard[]; outgoing: FriendCard[]; blocked?: FriendCard[] }>("");
 }
 
 export async function friendsOf(tag: string) {
@@ -90,7 +91,7 @@ const failed = (why: FriendError) => {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FRIENDS_ERROR_EVENT, { detail: why }));
 };
 
-export async function friendAction(tag: string, action: "request" | "accept" | "remove"): Promise<FriendState | "none" | null> {
+export async function friendAction(tag: string, action: FriendAction): Promise<FriendState | "none" | null> {
   try {
     const r = await fetch(API, {
       method: "POST",

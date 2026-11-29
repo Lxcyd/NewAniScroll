@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useListFields } from "@/lib/profile/listFields";
 import ViewSwitch, { VIEWS, type View } from "./ViewSwitch";
 import Link from "next/link";
@@ -322,18 +322,46 @@ export default function ProfileList({
     [shown, limit],
   );
   const more = rows.length < shown.length;
+  /* LA PLACE DES LIGNES À VENIR (27/11/2026, Luc : la barre de la page se
+     retaillait à chaque tranche). Sous les lignes rendues, un bloc vide a la
+     hauteur estimée des lignes restantes (hauteur moyenne d'une ligne rendue,
+     colonnes comprises) : la page a d'emblée presque sa taille finale. C'est
+     ce bloc qui déclenche la tranche suivante dès qu'il approche de l'écran —
+     même quand on tire la barre d'un coup jusqu'en bas, la tranche est alors
+     taillée pour couvrir l'écran. */
+  const bodyEl = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const perRow = useRef(0);
+  useLayoutEffect(() => {
+    const b = bodyEl.current;
+    const s = sentinel.current;
+    if (!b || !s) return;
+    const size = () => {
+      if (rows.length) perRow.current = b.offsetHeight / rows.length;
+      s.style.height = `${Math.round(perRow.current * (shown.length - rows.length))}px`;
+    };
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(b);
+    return () => ro.disconnect();
+  }, [rows.length, shown.length, view]);
   useEffect(() => {
     const el = sentinel.current;
     if (!more || !el) return;
     const io = new IntersectionObserver(
       (es) => {
-        if (es.some((x) => x.isIntersecting)) {
-          io.disconnect();
-          startTransition(() => setGrown({ key: viewKey, n: rows.length + CHUNK }));
-        }
+        const x = es.find((e) => e.isIntersecting);
+        if (!x) return;
+        io.disconnect();
+        /* Jusqu'au bas de la zone guettée, au moins une tranche. */
+        const need = x.rootBounds ? x.rootBounds.bottom - x.boundingClientRect.top : 0;
+        const add = Math.max(CHUNK, perRow.current ? Math.ceil(need / perRow.current) : 0);
+        startTransition(() => setGrown({ key: viewKey, n: rows.length + add }));
       },
-      { rootMargin: "0px 0px 1500px 0px" },
+      /* Guetté à ~3 écrans (1500 px avant le 27/11/2026) : avec la place
+         réservée, on peut défiler vite dans du vide ; les lignes doivent être
+         là avant d'y arriver. */
+      { rootMargin: "0px 0px 3000px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -649,8 +677,11 @@ view === "grid" ? (
            vue reste affichée, assombrie, le temps que React rende la nouvelle
            en différé ; la nouvelle s'éclaire ensuite. */
         <div key={view} className={`${viewSwitched ? "as-list-viewin" : ""}${pickedView !== view ? " is-pending" : ""}`}>
-          {body}
-          {more ? <div ref={sentinel} aria-hidden className="h-px" /> : null}
+          <div ref={bodyEl}>{body}</div>
+          {/* `overflow-anchor: none` : Chrome s'ancrait sur ce bloc et, à
+              chaque tranche insérée au-dessus, le suivait — la page filait
+              d'elle-même jusqu'en bas (mesuré le 27/11/2026). */}
+          {more ? <div ref={sentinel} aria-hidden style={{ overflowAnchor: "none" }} /> : null}
         </div>
       )}
 

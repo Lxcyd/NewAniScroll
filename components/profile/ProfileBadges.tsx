@@ -46,6 +46,9 @@ import { recordFlag } from "@/lib/badges/facts";
 import { revealAnchor, revealTarget } from "@/lib/badges/reveal";
 import { SECTION_ORDER, sectionOf } from "@/lib/badges/sections";
 import { mergeBadgeState, NO_DATE, useBadgeState, type BadgeState } from "@/lib/badges/store";
+import { applySets, publishProgress, type PublishedProgress } from "@/lib/badges/publishedProgress";
+import { visitorProgress } from "@/lib/badges/visitorProgress";
+import { publishedBar } from "@/lib/badges/serverClean";
 import { Bar } from "./widgets/common";
 import { Dropdown } from "./WidgetSettings";
 import BadgeDefs from "./badges/BadgeDefs";
@@ -104,10 +107,18 @@ let backfilled = false;
 export default function ProfileBadges({
   state: saved,
   live = false,
+  savedProgress = null,
+  visitor = null,
 }: {
   state: BadgeState;
   /** Vrai sur son propre profil : les barres sont alors mesurables. */
   live?: boolean;
+  /** Chez un autre : les barres que LE PROPRIÉTAIRE a mesurées chez lui et
+   *  publiées avec sa collection (lib/badges/publishedProgress.ts). */
+  savedProgress?: PublishedProgress | null;
+  /** Chez un autre : de quoi recalculer ses barres sur SES données
+   *  (lib/badges/visitorProgress.ts). Les barres publiées passent devant. */
+  visitor?: Omit<Parameters<typeof visitorProgress>[0], "state"> | null;
 }) {
   const { t } = useTranslation();
 
@@ -173,7 +184,14 @@ export default function ProfileBadges({
   const terms = useMemo(() => norm(searched).split(/\s+/).filter(Boolean), [searched]);
   /* Le dernier résultat connu d'abord (cache du module) : l'onglet s'affiche
      tout de suite avec ses barres, la nouvelle mesure arrive après. */
-  const [progress, setProgress] = useState<Map<string, Progress>>(() => (live && lastLive?.progress) || new Map());
+  /* LE VISITEUR VOIT CE QUE VOIT LE PROPRIÉTAIRE (27/11/2026, Luc : « si je
+     visite un compte je ne peux rien voir »). Il ne mesure rien chez lui — ses
+     stores sont les SIENS — mais affiche les barres que le propriétaire a
+     mesurées et publiées. `shown` gouverne l'affichage, `live` la mesure. */
+  const shown = live || savedProgress != null || visitor != null;
+  const [progress, setProgress] = useState<Map<string, Progress>>(
+    () => (live ? lastLive?.progress : savedProgress ? new Map(Object.entries(savedProgress.p).map(([id, v]) => [id, publishedBar(id, v, null)])) : null) || new Map(),
+  );
   /** Les mesures elles-mêmes, pour le DÉTAIL d'un badge (lib/badges/detail.ts). */
   const [derived, setDerived] = useState<Derived | null>(() => (live && lastLive?.d) || null);
 
@@ -197,6 +215,7 @@ export default function ProfileBadges({
     lastLive = first;
     if (!alive) return;
     setProgress(first.progress);
+    publishProgress(first.progress, first.d);
     setDerived(first.d);
     /* Le rattrapage AniList une fois par visite du site : l'onglet gardé
        monté ne le relance plus, une nouvelle visite du profil non plus. */
@@ -226,6 +245,7 @@ export default function ProfileBadges({
       lastLive = next;
       if (!alive) return;
       setProgress(next.progress);
+      publishProgress(next.progress, next.d);
       setDerived(next.d);
     });
     };
@@ -238,6 +258,33 @@ export default function ProfileBadges({
     };
   }, [live]);
 
+  /* Chez un autre : ses barres, recalculées sur ses données après la première
+     peinture ; celles qu'il a publiées lui-même remplacent le calcul. */
+  useEffect(() => {
+    if (live || !visitor) return;
+    let alive = true;
+    const run = () => {
+      const r = visitorProgress({ ...visitor, state: stateRef.current });
+      if (!alive) return;
+      /* B-2 (28/11/2026) : une barre publiée ne remplace plus ce que la liste
+         servie mesure elle-même, et son objectif est celui du catalogue. */
+      /* V2-R-3 (28/11/2026) : sur une liste de panne (copie figée), la mesure
+         du visiteur ne fait plus foi sur la barre publiée. */
+      const fiable = visitor.listeFiable !== false;
+      if (savedProgress) for (const [id, v] of Object.entries(savedProgress.p)) r.progress.set(id, publishedBar(id, v, fiable ? r.progress.get(id) ?? null : null));
+      setProgress(r.progress);
+      /* Le détail aussi : ce que seul son appareil sait (« D'un coup »…). */
+      setDerived(applySets(r.d, savedProgress?.x));
+    };
+    const idle = typeof window.requestIdleCallback === "function";
+    const id = idle ? window.requestIdleCallback(run, { timeout: 600 }) : window.setTimeout(run, 50);
+    return () => {
+      alive = false;
+      if (idle) window.cancelIdleCallback(id);
+      else window.clearTimeout(id);
+    };
+  }, [live, visitor, savedProgress]);
+
   /* Les badges qui comptent des badges suivent la collection AFFICHÉE : sans ça,
      « Grand collectionneur » gardait 71 quand le compteur du haut disait 72. */
   useEffect(() => {
@@ -246,6 +293,7 @@ export default function ProfileBadges({
       const next = progressAll(undefined, state);
       lastLive = next;
       setProgress(next.progress);
+      publishProgress(next.progress, next.d);
       setDerived(next.d);
     }, 0);
     return () => window.clearTimeout(id);
@@ -546,7 +594,7 @@ export default function ProfileBadges({
                       secretRows={secretRows}
                       state={state}
                       progress={progress}
-                      live={live}
+                      live={shown}
                       filter={filter}
                       derived={derived}
                     />
@@ -1763,7 +1811,7 @@ function DetailPopup({
         {t(`badges.${def.id}.cond`)}
       </p>
       {detail.kind === "grid" ? (
-        <DetailGrid yearOf={yearOf} detail={detail} color={R.ic} />
+        <DetailGrid yearOf={yearOf} detail={detail} color={R.ic} bothTitles={def.metric.k === "alphabet"} />
       ) : detail.groups ? (
         detail.items.length ? (
           detail.groups.filter((g) => g.items.length).map((g) => (
@@ -1791,49 +1839,78 @@ function DetailPopup({
  * anime qui la remplissent.
  */
 function DetailGrid({
-  yearOf, detail, color,
+  yearOf, detail, color, bothTitles = false,
 }: {
+  /** « De A à Z » : l'initiale peut venir de l'un OU l'autre titre. */
+  bothTitles?: boolean;
   yearOf: (e: LocalEntry) => number | null;
   detail: Extract<Detail, { kind: "grid" }>;
   color: string;
 }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState<string | null>(null);
-  const [show, setShow] = useState<"all" | "missing" | "done">("all");
+  /* Des badges : les obtenus d'abord, les manquants sur demande, pas de
+     « Tous » (28/11/2026, Luc). */
+  const [show, setShow] = useState<"all" | "missing" | "done">(detail.labels === "badge" ? "done" : "all");
   const missing = detail.cells.filter((c) => !c.done).length;
   const covered = detail.cells.length - missing;
+  /* Aucun badge obtenu : les manquants, plutôt qu'une grille vide. */
+  const view = detail.labels === "badge" && covered === 0 ? "missing" : show;
   const cells = detail.cells.filter((c) =>
-    show === "missing" ? !c.done : show === "done" ? c.done : true,
+    view === "missing" ? !c.done : view === "done" ? c.done : true,
   );
   const picked = detail.cells.find((c) => c.key === pick) ?? null;
   const label = (c: DetailCell) => cellLabel(detail, c, t);
 
   /* Des badges (« Chasseur de secrets ») : leur jeton plutôt qu'une pastille
      de texte (24/11/2026, Luc). Le nom reste dessous, en petit. */
-  if (detail.labels === "badge") {
-    return (
-      <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5">
-        {detail.cells.map((c) => {
-          const def = BY_ID[c.key];
-          if (!def) return null;
-          return (
-            <div key={c.key} className="flex min-w-0 flex-col items-center gap-1" title={label(c)}>
-              <BadgeToken id={def.id} rarity={def.rarity} icon={def.icon} tag={def.tag} unlocked size={56} animate={false} />
-              <span className="w-full truncate text-center font-karla text-[10.5px] leading-tight text-white/55">
-                {label(c)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
   const filters: { k: typeof show; label: string; n: number }[] = [
     { k: "all", label: t("badges.ui.detail.all", "Tous"), n: detail.cells.length },
     { k: "missing", label: t("badges.ui.detail.missing", "Manquants"), n: missing },
-    { k: "done", label: t("badges.ui.detail.covered", "Couverts"), n: covered },
+    { k: "done", label: detail.labels === "badge" ? t("badges.ui.detail.got", "Obtenus") : t("badges.ui.detail.covered", "Couverts"), n: covered },
   ];
+
+  if (detail.labels === "badge") {
+    /* « Collection complète » mêle obtenus et manquants (28/11/2026, Luc : « tu
+       affiches des badges pas encore obtenus ») : un manquant garde son jeton
+       VERROUILLÉ, comme sur sa ligne, et les filtres reviennent. */
+    return (
+      <>
+        {missing > 0 && covered > 0 ? (
+          <div className="as-sfp-chips mb-3">
+            {filters.filter((f) => f.k !== "all").reverse().map((f) => (
+              <button
+                key={f.k}
+                type="button"
+                onClick={() => setShow(f.k)}
+                aria-pressed={show === f.k}
+                className={`as-sfp-chip${show === f.k ? " is-on" : ""}`}
+              >
+                {f.label}
+                <span className="as-sfp-chipn">{f.n}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5">
+          {cells.map((c) => {
+            const def = BY_ID[c.key];
+            if (!def) return null;
+            return (
+              <div key={c.key} className="flex min-w-0 flex-col items-center gap-1" title={label(c)}>
+                {/* Obtenus et manquants ne se mélangent plus (un onglet chacun) :
+                    le manquant garde la couleur de sa rareté (28/11/2026, Luc). */}
+                <BadgeToken id={def.id} rarity={def.rarity} icon={def.icon} tag={def.tag} unlocked={c.done} size={56} animate={false} check={c.done} />
+                <span className={`w-full truncate text-center font-karla text-[10.5px] leading-tight ${c.done ? "text-white/55" : "text-white/30"}`}>
+                  {label(c)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -1892,7 +1969,7 @@ function DetailGrid({
                 defaultValue: "{{count}} anime",
               })}
             </p>
-            <AnimeList yearOf={yearOf} items={picked.items} />
+            <AnimeList yearOf={yearOf} items={picked.items} bothTitles={bothTitles} />
           </div>
         ) : covered > 0 ? (
           <p className="m-0 mt-4 font-karla text-[11.5px] italic text-white/30">
@@ -1946,7 +2023,10 @@ function MissingLine({ def, derived }: { def: BadgeDef; derived: Derived }) {
 }
 
 /** Les anime d'une case ou d'un seuil : vignette, titre, année — et un lien. */
-function AnimeList({ yearOf, items, episodes }: {
+function AnimeList({ yearOf, items, episodes, bothTitles = false }: {
+  /** Le titre anglais ET le romaji (28/11/2026, Luc) : « My Hero Academia »
+   *  rangé sous B ne s'explique que par « Boku no Hero Academia ». */
+  bothTitles?: boolean;
   yearOf: (e: LocalEntry) => number | null;
   items: LocalEntry[];
   episodes?: Map<number, number>;
@@ -1981,9 +2061,21 @@ function AnimeList({ yearOf, items, episodes }: {
             ) : (
               <span className="h-[42px] w-[30px] shrink-0 rounded bg-white/10" />
             )}
-            <span className="min-w-0 flex-1 truncate font-karla text-[13px] text-white/85">
-              {pickTitle(e.title, titlePref)}
-            </span>
+            {(() => {
+              const main = pickTitle(e.title, titlePref);
+              /* L'autre titre, s'il diffère : celui qui n'est pas affiché. */
+              const other = bothTitles
+                ? [e.title?.english, e.title?.romaji].find((x) => x && x.trim() && x !== main) ?? null
+                : null;
+              return (
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-karla text-[13px] text-white/85">{main}</span>
+                  {other ? (
+                    <span className="block truncate font-karla text-[11.5px] text-white/40">{other}</span>
+                  ) : null}
+                </span>
+              );
+            })()}
             {episodes?.has(e.mediaId) ? (
               <span className="shrink-0 font-karla text-[11px] tabular-nums text-white/35">
                 {episodes.get(e.mediaId)} {epLabel}

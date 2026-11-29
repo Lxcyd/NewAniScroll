@@ -1,6 +1,7 @@
 import { waitUntil } from "@/lib/http/waitUntil";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireUser } from "@/lib/auth/session";
+import { issueSvProof } from "@/lib/auth/sessionVersion";
 import {
   deleteAccount,
   setPasswordHash,
@@ -53,6 +54,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return consumeCode(user!.id, kind, String(req.body?.code || ""));
   }
 
+  /**
+   * V2-A-6 (28/11/2026) : le mot de passe actuel était vérifié sans limite
+   * (scrypt en CPU à chaque essai) et l'erreur disait LAQUELLE des deux
+   * preuves était fausse — un oracle de mot de passe pour qui tient la
+   * session. Désormais 5 essais / 15 min par compte AVANT verifyPassword, et
+   * une seule erreur pour « mot de passe ou code » quand le compte a les deux.
+   * Le code n'est pas brûlé sur un mauvais mot de passe (comme avant).
+   */
+  async function currentPasswordOk(): Promise<"ok" | "throttled" | "wrong"> {
+    if (!user!.passwordHash) return "ok";
+    const gate = await checkThrottle(`pw:try:${user!.id}`, 5, 15 * 60 * 1000);
+    if (!gate.ok) return "throttled";
+    const current = String(req.body?.currentPassword || "");
+    return (await verifyPassword(current, user!.passwordHash)) ? "ok" : "wrong";
+  }
+  const wrong = () =>
+    res.status(403).json({ error: user!.email ? "wrongPasswordOrCode" : "wrongPassword" });
+
   if (req.method === "PATCH") {
     const password = String(req.body?.password || "");
     const passwordError = validatePassword(password);
@@ -61,29 +80,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     // An AniList-only account setting its first password has no current one to
     // prove; the mailed code is what stands in for it once an address exists.
-    if (user.passwordHash) {
-      const current = String(req.body?.currentPassword || "");
-      if (!(await verifyPassword(current, user.passwordHash))) {
-        return res.status(403).json({ error: "wrongPassword" });
-      }
-    }
-    if (!(await codeAccepted("password"))) {
-      return res.status(403).json({ error: "badCode" });
-    }
-    await setPasswordHash(user.id, await hashPassword(password));
-    return res.status(200).json({ ok: true });
+    const pw = await currentPasswordOk();
+    if (pw === "throttled") return res.status(429).json({ error: "throttled" });
+    if (pw === "wrong") return wrong();
+    if (!(await codeAccepted("password"))) return wrong();
+    const sv = await setPasswordHash(user.id, await hashPassword(password));
+    // Les autres sessions tombent ; celle-ci rend la preuve par update().
+    return res.status(200).json({ ok: true, ...(sv != null && { svProof: issueSvProof(user.id, sv) }) });
   }
 
   if (req.method === "DELETE") {
-    if (user.passwordHash) {
-      const current = String(req.body?.currentPassword || "");
-      if (!(await verifyPassword(current, user.passwordHash))) {
-        return res.status(403).json({ error: "wrongPassword" });
-      }
-    }
-    if (!(await codeAccepted("delete"))) {
-      return res.status(403).json({ error: "badCode" });
-    }
+    const pw = await currentPasswordOk();
+    if (pw === "throttled") return res.status(429).json({ error: "throttled" });
+    if (pw === "wrong") return wrong();
+    if (!(await codeAccepted("delete"))) return wrong();
     await deleteAccount(user.id);
     return res.status(200).json({ ok: true });
   }

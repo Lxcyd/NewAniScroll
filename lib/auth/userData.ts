@@ -8,6 +8,11 @@
  */
 
 import { usersDb as db } from "../db/turso-users";
+import { cleanBadgesPayload, readSeals, SEALED_KEY, setSeals, unsealedMeasurable } from "../badges/serverClean";
+import { digestEntries, listFromEntries, listFromLocal, sealable } from "../badges/seal";
+import { parseBadgeState } from "../badges/store";
+import type { LocalListMap } from "../list/localList";
+import { MAX_COMPLETIONS } from "../anilist/feedFins";
 
 export const DATA_KINDS = [
   "list", // aniscroll:localList
@@ -135,56 +140,224 @@ export function mergeTimed(kind: "progress" | "recent" | "list", stored: unknown
 }
 
 /**
- * Write one category. `rev` is stamped server-side (previous + 1) so two
- * devices can't argue about numbering. Returns the new revision, or null when
- * the payload is refused.
+ * D-1 (28/11/2026) : la table de progression et l'historique viennent d'un
+ * navigateur et sont relus pour les visiteurs (flamme, heatmap, binge). Une
+ * date future gagnait aussi `mergeTimed` pour toujours. Bornes larges, valeurs
+ * RAMENÉES dans la borne, aucune entrée supprimée : date ≤ maintenant + 1 j,
+ * position / durée / temps vu ≤ 6 h.
  */
-export async function putData(
-  userId: string,
-  kind: DataKind,
-  payload: unknown
-): Promise<number | null> {
-  const client = await db();
-  if (!client) return null;
-
-  if (kind === "progress" || kind === "recent" || kind === "list") {
-    const prev = await client.execute({
-      sql: `SELECT payload FROM user_data WHERE user_id = ? AND kind = ?`,
-      args: [userId, kind],
-    });
-    const raw = prev.rows[0]?.payload;
-    if (raw != null) {
-      try {
-        payload = mergeTimed(kind, JSON.parse(String(raw)), payload);
-      } catch {
-        /* copie illisible : l'envoi la remplace, comme avant */
+const SIX_HOURS_S = 6 * 3600;
+/* V2-B-10 (28/11/2026) : une date ramenée dans [0, maintenant + 1 j] quelle que
+   soit sa forme (chaîne, tableau, négatif) ; une date illisible vaut 0, ce que
+   `stamp` lisait déjà. La liste aussi (`updatedAt` futur gagnait mergeTimed à
+   vie). Les valeurs honnêtes (nombres dans la borne) ne bougent pas. */
+function boundStamp(row: Record<string, any>, field: string, now: number, maxAt: number): boolean {
+  if (!(field in row)) return false;
+  const v = row[field];
+  if (v == null || (typeof v === "number" && v >= 0 && v <= maxAt)) return false;
+  const n = typeof v === "number" ? v : typeof v === "string" ? (/^\d+$/.test(v) ? Number(v) : Date.parse(v)) : NaN;
+  row[field] = !Number.isFinite(n) || n < 0 ? 0 : n > maxAt ? now : n;
+  return row[field] !== v;
+}
+export function boundTimed(kind: "progress" | "recent" | "list", payload: unknown, now = Date.now()): unknown {
+  const key = kind === "progress" ? "aniscroll:progress" : kind === "list" ? "aniscroll:localList" : "artplayer_settings";
+  const raw = (payload as Record<string, unknown>)?.[key];
+  if (typeof raw !== "string") return payload;
+  let map: Record<string, any>;
+  try {
+    map = JSON.parse(raw);
+  } catch {
+    return payload;
+  }
+  if (!map || typeof map !== "object" || Array.isArray(map)) return payload;
+  const maxAt = now + 86_400_000;
+  let changed = false;
+  for (const e of Object.values(map)) {
+    if (!e || typeof e !== "object") continue;
+    if (kind === "progress") {
+      if (boundStamp(e, "updatedAt", now, maxAt)) changed = true;
+      for (const f of ["time", "duration", "watched"]) {
+        if (typeof e[f] === "number" && e[f] > SIX_HOURS_S) (e[f] = SIX_HOURS_S), (changed = true);
+      }
+    } else if (kind === "list") {
+      if (boundStamp(e, "updatedAt", now, maxAt)) changed = true;
+      if (boundStamp(e, "activityAt", now, maxAt)) changed = true;
+    } else {
+      /* `createdAt` est une chaîne ISO chez les appareils honnêtes : seules les
+         dates futures sont ramenées, comme avant. */
+      for (const row of [e, e.before]) {
+        if (!row || typeof row !== "object") continue;
+        const at = typeof row.createdAt === "number" ? row.createdAt : typeof row.createdAt === "string" ? Date.parse(row.createdAt) : NaN;
+        if (at > maxAt) (row.createdAt = now), (changed = true);
       }
     }
   }
+  return changed ? { ...(payload as object), [key]: JSON.stringify(map) } : payload;
+}
 
-  const json = JSON.stringify(payload ?? null);
-  if (Buffer.byteLength(json, "utf8") > MAX_PAYLOAD_BYTES) return null;
+const MERGED_KINDS = new Set<DataKind>(["progress", "recent", "list", "badges"]);
+type UsersClient = NonNullable<Awaited<ReturnType<typeof db>>>;
 
-  const now = Date.now();
-  /* `WHERE … IS NOT` : un contenu identique ne réécrit rien et ne monte pas la
-     révision. Les favoris étaient recopiés à chaque vue du profil par son
-     propriétaire — 834 révisions pour 16 favoris (23/10/2026). */
-  await client.execute({
-    sql: `INSERT INTO user_data (user_id, kind, payload, rev, updated_at)
+/** Les deux listes que le sceau des badges peut lire : la sauvegarde `list` et
+ *  la liste AniList dérivée par le serveur (`profile_digest`). Une requête,
+ *  deux lignes par clé primaire — seulement quand un badge attend son sceau. */
+async function listsForSeal(client: UsersClient, userId: string, anilistName?: string | null): Promise<LocalListMap[]> {
+  const res = await client.execute({
+    sql: `SELECT kind, payload FROM user_data WHERE user_id = ? AND kind IN ('list', 'profile_digest')`,
+    args: [userId],
+  });
+  const out: LocalListMap[] = [];
+  for (const row of res.rows) {
+    try {
+      if (String(row.kind) === "list") {
+        const p = JSON.parse(String(row.payload));
+        const raw = p?.["aniscroll:localList"];
+        if (typeof raw === "string") out.push(listFromLocal(JSON.parse(raw)));
+      } else {
+        const entries = digestEntries(String(row.payload), anilistName);
+        if (entries?.length) out.push(listFromEntries(entries));
+      }
+    } catch {
+      /* ligne illisible : elle ne scelle rien */
+    }
+  }
+  return out;
+}
+
+const UPSERT = `INSERT INTO user_data (user_id, kind, payload, rev, updated_at)
           VALUES (?, ?, ?, 1, ?)
           ON CONFLICT(user_id, kind) DO UPDATE
             SET payload = excluded.payload,
                 rev = user_data.rev + 1,
-                updated_at = excluded.updated_at
-          WHERE user_data.payload IS NOT excluded.payload`,
-    args: [userId, kind, json, now],
-  });
+                updated_at = excluded.updated_at`;
 
-  const res = await client.execute({
-    sql: `SELECT rev FROM user_data WHERE user_id = ? AND kind = ?`,
-    args: [userId, kind],
-  });
-  return Number(res.rows[0]?.rev ?? 1);
+/**
+ * Write one category. `rev` is stamped server-side (previous + 1) so two
+ * devices can't argue about numbering. Returns the new revision, or null when
+ * the payload is refused.
+ *
+ * V2-B-9 (28/11/2026) : les catégories FUSIONNÉES s'écrivent sous condition
+ * (`WHERE rev = <rev lu>`) : deux appareils qui envoyaient en même temps
+ * fusionnaient chacun avec la même copie, et le second effaçait les badges du
+ * premier. Perdu : on relit, on refusionne (deux reprises, puis l'écriture
+ * d'avant). `RETURNING rev` remplace la relecture de la révision.
+ *
+ * Requêtes Turso par appel, cas courant : catégorie fusionnée identique à la
+ * base 1 (avant 3), modifiée 2 (avant 3) ; autre catégorie modifiée 1, identique
+ * 2 (avant 2). Un badge qui attend son sceau : +1 (deux lignes).
+ */
+export async function putData(
+  userId: string,
+  kind: DataKind,
+  payload: unknown,
+  /* `onSame` : appelé, avec la taille en octets, si l'envoi est IDENTIQUE à la
+     base. V4-1 (29/11/2026) : « rien écrit » ne suffit pas — une fusion qui
+     absorbe tout n'écrit rien mais a coûté son poids. */
+  opts: { accountCreatedAt?: number | null; anilistName?: string | null; onSame?: (bytes: number) => void } = {},
+): Promise<number | null> {
+  const client = await db();
+  if (!client) return null;
+
+  if (!MERGED_KINDS.has(kind)) {
+    const json = JSON.stringify(payload ?? null);
+    if (Buffer.byteLength(json, "utf8") > MAX_PAYLOAD_BYTES) return null;
+    /* `WHERE … IS NOT` : un contenu identique ne réécrit rien et ne monte pas la
+       révision. Les favoris étaient recopiés à chaque vue du profil par son
+       propriétaire — 834 révisions pour 16 favoris (23/10/2026). */
+    const w = await client.execute({
+      sql: `${UPSERT} WHERE user_data.payload IS NOT excluded.payload RETURNING rev`,
+      args: [userId, kind, json, Date.now()],
+    });
+    if (w.rows[0]) return Number(w.rows[0].rev);
+    opts.onSame?.(Buffer.byteLength(json, "utf8"));
+    const res = await client.execute({
+      sql: `SELECT rev FROM user_data WHERE user_id = ? AND kind = ?`,
+      args: [userId, kind],
+    });
+    return Number(res.rows[0]?.rev ?? 1);
+  }
+
+  /* V2-B-1 : l'envoi identique à la base ne se refusionne pas (la copie en base
+     est déjà bornée et fusionnée). Pas pour `badges` : la base y porte le sceau. */
+  const incomingJson = kind === "badges" ? null : JSON.stringify(payload ?? null);
+  let lists: LocalListMap[] | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const prev = await client.execute({
+      sql: `SELECT payload, rev FROM user_data WHERE user_id = ? AND kind = ?`,
+      args: [userId, kind],
+    });
+    const row = prev.rows[0];
+    const raw = row?.payload != null ? String(row.payload) : null;
+    const rev = row ? Number(row.rev) : -1;
+    if (raw != null && incomingJson === raw) {
+      opts.onSame?.(Buffer.byteLength(raw, "utf8"));
+      return rev;
+    }
+
+    let next: unknown = payload;
+    if (kind === "badges") {
+      /* B-1 (28/11/2026) : fusion avec la copie en base, dates bornées,
+         `regraded` plafonné, sceau repris de la base (lib/badges/serverClean.ts). */
+      let stored: unknown = null;
+      try {
+        stored = raw != null ? JSON.parse(raw) : null;
+      } catch {
+        /* copie illisible : l'envoi seul, nettoyé */
+      }
+      next = cleanBadgesPayload(stored, payload);
+      /* LE SCEAU (lib/badges/seal.ts) : chaque badge mesurable non scellé est
+         mesuré contre la liste en base, à chaque envoi tant qu'il ne l'est pas. */
+      const todo = unsealedMeasurable(next);
+      if (todo.length && next && typeof next === "object") {
+        try {
+          lists ??= await listsForSeal(client, userId, opts.anilistName);
+          const p = next as Record<string, unknown>;
+          const state = parseBadgeState(typeof p["aniscroll:badges"] === "string" ? (p["aniscroll:badges"] as string) : null);
+          const ok = sealable(todo, state, lists, opts.accountCreatedAt ?? null);
+          if (ok.length) {
+            const seals = readSeals(p[SEALED_KEY]);
+            const at = Date.now();
+            for (const id of ok) seals[id] = at;
+            setSeals(p, seals);
+          }
+        } catch {
+          /* sceau impossible cette fois : l'envoi passe, on retentera */
+        }
+      }
+    } else {
+      /* D-1 (28/11/2026) : dates futures, durées et épisodes absurdes ramenés
+         dans des bornes larges avant toute fusion. */
+      const k = kind as "progress" | "recent" | "list";
+      next = boundTimed(k, next);
+      if (raw != null) {
+        try {
+          next = mergeTimed(k, JSON.parse(raw), next);
+        } catch {
+          /* copie illisible : l'envoi la remplace, comme avant */
+        }
+      }
+    }
+
+    const json = JSON.stringify(next ?? null);
+    if (Buffer.byteLength(json, "utf8") > MAX_PAYLOAD_BYTES) return null;
+    if (raw != null && json === raw) return rev;
+
+    const last = attempt === 2;
+    const w = await client.execute({
+      sql: `${UPSERT} WHERE ${last ? "user_data.payload IS NOT excluded.payload" : "user_data.rev = ?"} RETURNING rev`,
+      args: last ? [userId, kind, json, Date.now()] : [userId, kind, json, Date.now(), rev],
+    });
+    if (w.rows[0]) return Number(w.rows[0].rev);
+    if (last) {
+      const res = await client.execute({
+        sql: `SELECT rev FROM user_data WHERE user_id = ? AND kind = ?`,
+        args: [userId, kind],
+      });
+      return Number(res.rows[0]?.rev ?? 1);
+    }
+    /* Un autre appareil a écrit entre la lecture et l'écriture : on refusionne. */
+  }
+  return null;
 }
 
 /* ── LA COPIE ANILIST DU COMPTE (23/10/2026) ─────────────────────────────────
@@ -246,6 +419,7 @@ export type AnilistFeed = {
 };
 /** ~22 octets l'épisode : 40 000 épisodes tiennent sous le Mo. */
 export const FEED_MAX_EVENTS = 40_000;
+const FEED_MAX_BYTES = 2 * 1024 * 1024;
 
 export async function getAnilistFeed(userId: string): Promise<AnilistFeed | null> {
   const client = await db();
@@ -258,7 +432,17 @@ export async function getAnilistFeed(userId: string): Promise<AnilistFeed | null
   if (raw == null) return null;
   try {
     const p = JSON.parse(String(raw));
-    return Array.isArray(p?.e) && typeof p?.last === "number" ? p : null;
+    if (!Array.isArray(p?.e) || typeof p?.last !== "number") return null;
+    /* V2-B-2 (28/11/2026) : une ligne d'avant les plafonds (> 2 Mo) n'était
+       plus jamais réécrite (putAnilistFeed la refuse) et restait relue telle
+       quelle. Tronquée ICI aux plafonds, le prochain envoi la range réduite. */
+    if (String(raw).length > FEED_MAX_BYTES) {
+      p.e = p.e.slice(0, FEED_MAX_EVENTS);
+      if (p.c && typeof p.c === "object") {
+        p.c = Object.fromEntries(Object.entries(p.c).slice(0, MAX_COMPLETIONS));
+      }
+    }
+    return p;
   } catch {
     return null;
   }
@@ -268,6 +452,9 @@ export async function putAnilistFeed(userId: string, feed: AnilistFeed): Promise
   const client = await db();
   if (!client) return;
   const json = JSON.stringify(feed);
+  /* D-4 (28/11/2026) : 40 000 épisodes (~1 Mo) + 20 000 fins (~0,4 Mo) tiennent
+     dessous. Au-delà, la ligne en base reste telle quelle (rien n'est effacé). */
+  if (Buffer.byteLength(json, "utf8") > FEED_MAX_BYTES) return;
   await client.execute({
     sql: `INSERT INTO user_data (user_id, kind, payload, rev, updated_at)
           VALUES (?, ?, ?, 1, ?)

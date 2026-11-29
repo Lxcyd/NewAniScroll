@@ -8,6 +8,8 @@ import BadgeToken from "./badges/BadgeToken";
 /** Combien de badges un profil peut mettre en avant à côté de son pseudo. */
 export const FEATURED_MAX = 3;
 
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
 /**
  * Les badges mis en avant, à côté du pseudo (haut de profil et colonne).
  *
@@ -35,7 +37,9 @@ export default function FeaturedBadges({
 }) {
   const { t } = useTranslation();
   const shown = (ids ?? [])
-    .filter((id) => BY_ID[id] && earned?.[id])
+    /* V2-B-5 (28/11/2026) : propriétés PROPRES seulement (`constructor`…) ;
+       hasOwnProperty.call plutôt qu'Object.hasOwn, absent des vieux Safari. */
+    .filter((id) => typeof id === "string" && own(BY_ID, id) && !!earned && own(earned, id) && earned[id])
     .slice(0, FEATURED_MAX);
   const row = useRef<HTMLDivElement | null>(null);
   const key = shown.join(",");

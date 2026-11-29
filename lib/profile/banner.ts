@@ -23,6 +23,7 @@ import { loadFanarts } from "@/lib/db/fanarts";
 import { isAcceptableLang } from "@/components/anime/v2/helpers";
 import type { BannerOption } from "./types";
 import { isImageUpload } from "@/lib/upload/media";
+import { BANNER_HOSTS } from "./imageHosts";
 
 export type { BannerOption } from "./types";
 
@@ -125,19 +126,9 @@ export async function resolveProfileBanner(
  * arbitrary-URL field on a public page: without this it would render whatever
  * third-party image (or tracker) the request body carried.
  */
-const ALLOWED_HOSTS = [
-  "assets.fanart.tv",
-  "fanart-proxy.aniscroll.com",
-  "s4.anilist.co",
-  "img.anili.st",
-  "image.tmdb.org",
-  "media.kitsu.io",
-  "media.kitsu.app",
-  /* Les fonds d'ecran que le studio propose depuis le 13/09/2026. Absents
-     d'ici, le PUT rendait 400 et le choix disparaissait au rechargement. */
-  "w.wallhaven.cc",
-  "th.wallhaven.cc",
-];
+/* La liste vit dans ./imageHosts depuis le 28/11/2026 (S-2) : partagée avec
+   l'historique et la case musique, sans tirer la base dans le navigateur. */
+const ALLOWED_HOSTS = BANNER_HOSTS;
 
 export function isAllowedBannerUrl(url: unknown): url is string {
   if (typeof url !== "string" || url.length > 500) return false;

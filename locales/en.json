@@ -137,6 +137,7 @@
       "tooShort": "Password too short (8 characters minimum)",
       "tooLong": "Password too long",
       "wrongPassword": "Wrong password",
+      "wrongPasswordOrCode": "Wrong password or code (or the code expired)",
       "invalidToken": "This link has expired or has already been used",
       "anilistOnlyAccount": "Set a password first — unlinking would lock you out",
       "anilist-already-linked": "This AniList account is already linked elsewhere",
@@ -150,7 +151,7 @@
       "callbackBody": "Two possible causes, and nothing changed on your account: AniList didn't answer in time — try again in a moment — or this AniList identity belongs to another AniScroll account, one with a password of its own. In that second case, sign into that account, or sign out and go through AniList directly."
     },
     "verifyOk": "Address confirmed",
-    "verifySignedOut": "You can now sign in, here or on the device where you created the account.",
+    "verifySignedOut": "To use your account here, sign in with your password.",
     "verifyInvalid": "This confirmation link has expired or has already been used",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
@@ -1653,7 +1654,11 @@
       "wantsYou": "wants to be your friend",
       "requestShort": "Add",
       "noneOwner": "Add someone by their name or #TAG, or from their profile.",
-      "searchHint": "Type at least two letters of a name, or a #TAG (e.g. #952364)."
+      "searchHint": "Type at least two letters of a name, or a #TAG (e.g. #952364).",
+      "block": "Block",
+      "confirmBlock": "Block?",
+      "unblock": "Unblock",
+      "blocked": "Blocked"
     },
     "studioTour": {
       "count": "Step {{n}} of {{total}}",
@@ -2159,6 +2164,7 @@
     "toastKicked": "You were removed from the party",
     "toastBanned": "You were banned from this party",
     "toastLocked": "This room is private",
+    "toastFull": "This room is full",
     "toastNotFound": "Room not found or expired",
     "toastInactive": "You were removed for inactivity",
     "mutedBanner": "You are muted by the host",
@@ -2245,6 +2251,7 @@
         "all": "All",
         "missing": "Missing",
         "covered": "Covered",
+        "got": "Unlocked",
         "pick": "Pick a filled cell to see its anime.",
         "empty": "No finished anime counts yet.",
         "animeCount_one": "{{count}} anime",

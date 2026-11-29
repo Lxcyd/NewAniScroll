@@ -3,7 +3,7 @@ import { signOut, useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { profileHref } from "@/lib/profile/href";
-import { isAdminName } from "@/lib/auth/isAdmin";
+import { isAdminSession } from "@/lib/auth/isAdmin";
 import { getCurrentSeason } from "@/utils/getTimes";
 import { getLang, setLang, Lang, LANG_EVENT } from "@/lib/i18n/languagePref";
 import BottomSheet from "./BottomSheet";
@@ -38,7 +38,8 @@ export default function AccountSheet({ open, onClose, onAuth }: Props) {
 
   const year = new Date().getFullYear();
   const season = getCurrentSeason();
-  const isAdmin = session && (session.user?.role === "admin" || isAdminName(session.user?.name));
+  // A-1 (28/11/2026) : jamais par le pseudo, cf. isAdminSession.
+  const isAdmin = isAdminSession(session);
 
   return (
     <BottomSheet

@@ -232,8 +232,11 @@ export const BADGES: BadgeDef[] = [
   { id: "neverland", family: "secret", rarity: "r", icon: "scroll", tag: "", metric: {"k":"works","key":"neverland","mode":"all","n":1}, secret: true },
 ];
 
-export const BY_ID: Record<string, BadgeDef> = Object.fromEntries(
-  BADGES.map((b) => [b.id, b]),
+/* V2-B-5 (28/11/2026) : sans prototype, `BY_ID["constructor"]` n'est plus une
+   fonction héritée (badge fantôme, RARITY[undefined] → 500 au rendu). */
+export const BY_ID: Record<string, BadgeDef> = Object.assign(
+  Object.create(null) as Record<string, BadgeDef>,
+  Object.fromEntries(BADGES.map((b) => [b.id, b])),
 );
 
 /**

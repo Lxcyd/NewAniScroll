@@ -71,7 +71,7 @@ export function ProfileSkeleton({ name, avatar }: { name: string | null; avatar:
             <Bone key={i} className="h-10 !rounded-full" style={{ width: w }} delay={i * 50} />
           ))}
         </div>
-        <GridSkeleton cards={6} />
+        <GridSkeleton />
       </div>
     </div>
   );

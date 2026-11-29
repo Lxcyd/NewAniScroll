@@ -102,6 +102,25 @@ function detectReferer(targetUrl) {
   return { referer: null, origin: null };
 }
 
+function typeSur(type) {
+  return !type || /html|xml|svg|script/i.test(type) ? "application/octet-stream" : type;
+}
+
+/* V4N-4 (29/11/2026) : un navigateur qui annonce un AUTRE site (son lecteur
+   branche sur notre proxy, sur notre quota) est refuse. Sans Origin (<video>,
+   VLC, ffmpeg, scripts, serveur) : inchange. « null » (redirection, fichier
+   local) reste admis ; gstatic = le recepteur Chromecast par defaut. */
+const ORIGINES_ADMISES = [
+  /^https?:\/\/([\w-]+\.)*aniscroll\.com(:\d+)?$/i,
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})(:\d+)?$/i,
+  /^https:\/\/(aniscroll|new-?ani-?scroll)[\w-]*\.vercel\.app$/i,
+  /^https:\/\/www\.gstatic\.com$/i,
+];
+function origineRefusee(request) {
+  const o = request.headers.get("origin");
+  return !!o && o !== "null" && !ORIGINES_ADMISES.some((re) => re.test(o));
+}
+
 function corsHeaders(extra = {}) {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -255,7 +274,10 @@ async function handle(request, env, ctx) {
       // faux type image : on le corrige aussi a la lecture.
       const c = await corrigeTypeVideo(cached.body, cached.headers.get("content-type"), url);
       const hit = new Response(c.body, cached);
-      if (c.type) hit.headers.set("Content-Type", c.type);
+      if (c.type) hit.headers.set("Content-Type", typeSur(c.type));
+      // V4N-1 : y compris les copies mises en cache avant le correctif.
+      hit.headers.set("Content-Security-Policy", "sandbox");
+      hit.headers.set("X-Content-Type-Options", "nosniff");
       if (c.retaille) hit.headers.delete("Content-Length");
       hit.headers.set("X-Aniscroll-Cache", "HIT");
       return hit;
@@ -569,7 +591,11 @@ async function handle(request, env, ctx) {
     ? "public, s-maxage=60, max-age=0"
     : "public, s-maxage=86400, max-age=3600, immutable";
   const passthroughHeaders = corsHeaders({
-    "Content-Type": corrige.type || "application/octet-stream",
+    // V4N-1 (29/11/2026) : le type venait de l'URL demandee — une page HTML/SVG
+    // servie sous notre domaine executait son script (cookies same-site).
+    "Content-Type": typeSur(corrige.type),
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
     "Cache-Control": cacheControl,
   });
@@ -963,6 +989,14 @@ export default {
       // routed first; everything else is the HLS/scrape proxy.
       const edge = await handleEdgeEndpoint(request, env, ctx);
       if (edge) return sansCacheParDefaut(edge);
+      // V4N-4 : hors /w/ seulement. no-store, sinon le cache devant le Worker
+      // pourrait garder le refus et le servir au lecteur legitime.
+      if (origineRefusee(request)) {
+        return new Response(JSON.stringify({ error: "Forbidden origin" }), {
+          status: 403,
+          headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin" }),
+        });
+      }
       return sansCacheParDefaut(await honoreRange(request, await handle(request, env, ctx)));
     } catch (err) {
       return new Response(

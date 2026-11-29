@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getPartyUser } from "@/lib/watch2gether/auth";
-import { isValidRoomId, isBanned } from "@/lib/watch2gether/redisRoom";
+import { isValidRoomId, isBanned, isMember } from "@/lib/watch2gether/redisRoom";
 import { allowByIp } from "@/lib/watch2gether/rateLimit";
 import { getAblyRest, ablyChannelName } from "@/lib/watch2gether/ably";
 
@@ -39,6 +39,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // room activity). Membership itself is enforced by join(); the channel only
   // carries already-broadcast events, so subscribe-only is safe for members.
   if (await isBanned(roomId, user.userId)) return res.status(403).end();
+  /* V2-A-10 (28/11/2026) : sans ce contrôle, n'importe qui écoutait n'importe
+     quel salon (10 000 codes), et un exclu y revenait en lecture. Le client
+     attend l'admission de join() avant de demander son jeton
+     (lib/watch2gether/useWatchParty.ts). Une commande Redis de plus par jeton. */
+  if (!(await isMember(roomId, user.userId))) return res.status(403).end();
 
   try {
     const channel = ablyChannelName(roomId);

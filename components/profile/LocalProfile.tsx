@@ -13,7 +13,7 @@ import ProfileHero, {
 import type { ListFocus } from "@/components/profile/ProfileList";
 import ProfileTabs from "@/components/profile/ProfileTabs";
 import ProfileAside from "@/components/profile/ProfileAside";
-import ProfileOverview from "@/components/profile/ProfileOverview";
+import ProfileOverview, { skeletonLayout } from "@/components/profile/ProfileOverview";
 import ProfileStage from "@/components/profile/ProfileStage";
 /* Liste, Stats, Badges : hors du chunk d'entree, precharges au repos (cf.
    components/profile/lazyTabs.ts). */
@@ -259,7 +259,7 @@ export default function LocalProfile() {
               visiteur sans compte est propriétaire de sa page, donc il peut la
               réorganiser — sa disposition vit sur l'appareil, et rejoindra le
               compte le jour où il en crée un (cf. lib/prefs/profileLayout.ts). */}
-          {kt.skeleton("overview") ? <GridSkeleton /> : null}
+          {kt.skeleton("overview") ? <GridSkeleton layout={skeletonLayout(true)} /> : null}
           {kt.mounted("overview") ? (
             <KeepAlivePanel {...kt.panel("overview")}>
             <ProfileOverview
@@ -277,7 +277,7 @@ export default function LocalProfile() {
             </KeepAlivePanel>
           ) : null}
 
-          {kt.skeleton("stats") ? <GridSkeleton /> : null}
+          {kt.skeleton("stats") ? <GridSkeleton layout={skeletonLayout(true, "stats")} /> : null}
           {kt.mounted("stats") ? (
             <KeepAlivePanel {...kt.panel("stats")}>
               <ProfileStatsPanel entries={entries} />
@@ -294,7 +294,7 @@ export default function LocalProfile() {
             </KeepAlivePanel>
           ) : null}
 
-          {kt.skeleton("list") ? <ListSkeleton /> : null}
+          {kt.skeleton("list") ? <ListSkeleton editable /> : null}
           {kt.mounted("list") ? (
             <KeepAlivePanel {...kt.panel("list")}>
               <QueueSection />

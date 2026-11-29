@@ -6,6 +6,7 @@ import {
   cleanFav,
   cleanTaste,
   friendTastes,
+  listBlocked,
   listFriends,
   publicFriends,
   putTaste,
@@ -17,19 +18,19 @@ import {
 /**
  * Les amis d'AniScroll (lib/auth/friends.ts).
  *
- * GET                → mes amis, demandes reçues, demandes envoyées
+ * GET                → mes amis, demandes reçues, demandes envoyées, bloqués
  * GET ?of=<tag>      → les amis (acceptés) d'un profil — public, sauf profil privé
  * GET ?with=<tag>    → où j'en suis avec ce profil (bouton du profil)
  * GET ?q=<texte>     → chercher quelqu'un à ajouter
  * GET ?tastes=1      → mes amis avec leurs goûts (widget Affinité)
- * POST {action, tag} → request | accept | remove
+ * POST {action, tag} → request | accept | remove | block | unblock
  * PUT  {taste, fav}  → ranger mes goûts et mes favoris (envoyé par mon profil)
  *
  * L'identité vient toujours du cookie de session, jamais du corps. Les
  * écritures n'acceptent que du JSON : un formulaire d'un autre site (seul
  * envoi cross-site possible sans preflight) ne passe pas.
  */
-const ACTIONS = new Set<FriendAction>(["request", "accept", "remove"]);
+const ACTIONS = new Set<FriendAction>(["request", "accept", "remove", "block", "unblock"]);
 const TAG_RE = /^[0-9A-Za-z]{6}$/;
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -65,7 +66,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ users: await searchUsers(me.id, req.query.q.slice(0, 40)) });
     }
     if (req.query.tastes) return res.status(200).json({ friends: await friendTastes(me.id) });
-    return res.status(200).json(await listFriends(me.id));
+    const [lists, blocked] = await Promise.all([listFriends(me.id), listBlocked(me.id)]);
+    return res.status(200).json({ ...lists, blocked });
   }
 
   if (req.method === "POST") {

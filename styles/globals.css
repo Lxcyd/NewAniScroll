@@ -296,6 +296,85 @@ body,
   height: 0;
 }
 
+/* Barre verticale des menus et panneaux (souris seulement) : fine et pale au
+   repos, plus visible quand la souris entre dans le panneau, rose quand on la
+   tient. 12 px de zone de prise pour 4 px dessines (bordure transparente),
+   poignee de 40 px minimum, decollee des coins arrondis par la marge du rail.
+   height: 0 garde les barres horizontales (carrousels) cachees. La page
+   elle-meme reste sans barre : html/body portent `scrollbar-width: none`, qui
+   l'emporte sur ::-webkit-scrollbar depuis Chrome 121. Firefox inchange. */
+@media (hover: hover) and (pointer: fine) {
+  *::-webkit-scrollbar {
+    display: block;
+    width: 12px;
+    height: 0;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 10px 0;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+    min-height: 40px;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+  }
+  *:hover::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.26);
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background: rgba(255, 255, 255, 0.42);
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-thumb:active {
+    border-width: 3px;
+    background: #e8456b;
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* La barre de la page collée au contenu (components/PageScrollbar.tsx).
+   Le rail fait 16 px de large (zone de survol et de prise), la poignée en
+   dessine 6 ; invisible tant qu'on ne défile pas et qu'on ne le survole pas. */
+.as-page-rail {
+  position: fixed;
+  /* Centrée entre le bord de l'écran et les cartes flottantes du coin
+     (`fixed right-6`, 24 px) : milieu de la poignée à 12 px du bord. */
+  right: 4px;
+  z-index: 40;
+  width: 16px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.as-page-rail[data-on] {
+  opacity: 1;
+}.as-page-thumb {
+  position: absolute;
+  top: 0;
+  left: 5px;
+  width: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: grab;
+  transition: left 0.15s ease, width 0.15s ease, background-color 0.15s ease;
+}
+.as-page-rail:hover .as-page-thumb,
+.as-page-rail[data-drag] .as-page-thumb {
+  left: 4px;
+  width: 8px;
+  background: rgba(255, 255, 255, 0.5);
+}
+.as-page-rail[data-drag] .as-page-thumb {
+  background: rgba(255, 255, 255, 0.62);
+  cursor: grabbing;
+}
+
 /* Exception: the fullscreen score-grid pan canvas WANTS a visible scrollbar so
    it's obvious you can scroll/drag through a long franchise. Re-enable a slim,
    themed track/thumb here, overriding the site-wide hide above.

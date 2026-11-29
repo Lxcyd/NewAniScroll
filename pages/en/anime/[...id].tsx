@@ -9,6 +9,7 @@ import {
   markPlannedFailed,
 } from "@/lib/watch/sourcePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
+import { ogCardUrl } from "@/lib/og/sign";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
@@ -105,6 +106,9 @@ type InfoTypes = {
    *  markup, never run our client JS — get a card instead of a broken
    *  relative URL. */
   baseUrl: string;
+  /** L'URL SIGNÉE de la carte de partage (V2-A-8, 28/11/2026 ; lib/og/sign.ts),
+   *  calculée au rendu serveur : le secret ne va pas au navigateur. */
+  ogImageUrl?: string | null;
 };
 
 // Bump when the shape of `info` changes — or when a SSR-side computation
@@ -148,6 +152,7 @@ export default function Info({
   initialProgress,
   initialUA,
   baseUrl,
+  ogImageUrl: signedOgImageUrl,
 }: InfoTypes) {
   const isMobile = useIsMobile(initialUA);
   const { data: session, status: sessionStatus }: any = useSession();
@@ -716,24 +721,9 @@ export default function Info({
   // read that markup without running our JS, so a relative URL wouldn't work.
   // The card route (pages/api/og.tsx) draws the cover on the left + title /
   // meta / genres / score on the right. Sharing the page link embeds this card.
-  const ogImageUrl = (() => {
-    const params = new URLSearchParams();
-    params.set("title", title);
-    if (info?.coverImage?.extraLarge || info?.coverImage?.large)
-      params.set("cover", info.coverImage.extraLarge || info.coverImage.large);
-    if (info?.bannerImage) params.set("banner", info.bannerImage);
-    if (info?.averageScore) params.set("score", String(info.averageScore));
-    const year = info?.seasonYear || info?.startDate?.year;
-    if (year) params.set("year", String(year));
-    if (info?.format) params.set("format", info.format);
-    if (info?.episodes) params.set("episodes", String(info.episodes));
-    if (info?.genres?.length) params.set("genres", info.genres.slice(0, 3).join(","));
-    // Cache-buster: link unfurlers (Discord/X/Slack) cache the OG image by URL
-    // forever. Bump this when the card design changes so they refetch instead
-    // of serving the stale render (e.g. the old all-caps "ANISCROLL").
-    params.set("v", "4");
-    return `${baseUrl}/api/og?${params.toString()}`;
-  })();
+  /* V2-A-8 (28/11/2026) : l'URL est construite ET signée au rendu serveur
+     (ogCardUrl, lib/og/sign.ts) ; la route refuse une URL non signée. */
+  const ogImageUrl = signedOgImageUrl || "";
   const pageUrl = `${baseUrl}/en/anime/${info?.id ?? ""}`;
 
   // The second path segment is the human-readable anime slug (was "megaplay").
@@ -1242,16 +1232,22 @@ export async function getServerSideProps(ctx: any) {
     if (heroBanner) appendPreloadHeader(ctx.res, heroBanner);
     timer.end(label);
 
+    /* Shallow copy, never a mutation: `info` is the shared AniList blob
+       (straight out of Redis, or what was just written there). Writing the
+       TMDB URL onto it would leak a TMDB backdrop into that payload for 30
+       days. */
+    const servedInfo = withMalMeta(
+      stripCharacters(heroBanner ? { ...info, bannerImage: heroBanner } : info, charTotal),
+      malMeta,
+    );
+    /* V2-A-8 (28/11/2026) : la carte de partage, signée ici (un HMAC, pas de
+       requête). Mêmes paramètres que l'ancien calcul du composant. */
+    const ogImageUrl = await ogCardUrl(baseUrl, servedInfo).catch(() => null);
+
     return {
       props: {
-        /* Shallow copy, never a mutation: `info` is the shared AniList blob
-           (straight out of Redis, or what was just written there). Writing the
-           TMDB URL onto it would leak a TMDB backdrop into that payload for 30
-           days. */
-        info: withMalMeta(
-          stripCharacters(heroBanner ? { ...info, bannerImage: heroBanner } : info, charTotal),
-          malMeta,
-        ),
+        info: servedInfo,
+        ogImageUrl,
         color,
         api: API_URI,
         chapterNotFound: chapterNotFound || null,

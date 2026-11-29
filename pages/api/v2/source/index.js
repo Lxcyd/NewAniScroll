@@ -4202,7 +4202,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
 // ── Handler ─────────────────────────────────────────────────────────────
 /**
  * GET  /api/v2/source?server=&aniId=&episode=&sub=&title=&malId=
- * POST /api/v2/source   { server, aniId, episode, sub, title, mediaMeta, soft404 }
+ * POST /api/v2/source   { server, aniId, episode, sub, soft404 }
  *
  * GET is what the browser uses, and the reason this endpoint stopped being the
  * site's top Active-CPU line. The route always set `s-maxage` / stale-while-
@@ -4243,12 +4243,10 @@ async function handler(req, res) {
      lu depuis le 22/09/2026 : sauter la verification de liveness a l'ouverture
      servait un embed mort en iframe, pub comprise. Le client peut continuer a
      l'envoyer. */
-  const title = input.title;
-  const mediaMeta = isGet
-    ? input.malId
-      ? { idMal: Number(input.malId) }
-      : null
-    : input.mediaMeta;
+  /* V4N-2 (29/11/2026) : `title`, `malId` et `mediaMeta` du client ne sont plus
+     lus. La cle de cache ne les contient pas : un titre ou un idMal forge
+     faisait servir a tous la video d'un autre anime. Le navigateur ne les
+     envoie pas (lib/watch/sourceRequest.ts) ; le serveur les retrouve seul. */
 
   if (isGet && (!server || !Number.isFinite(aniId) || !Number.isFinite(episode))) {
     return res.status(400).json({ error: "server, aniId and episode required" });
@@ -4480,7 +4478,7 @@ async function handler(req, res) {
   // the coherence guards then killed CORRECT player_map rows and re-poisoned
   // them with season-2 panels (the recurring "SnK S1 plays S2"). It is also
   // client-controlled data — nothing a client sends should overwrite server
-  // caches. mediaMeta is still read inline below for megaplay's idMal + title.
+  // caches. (Since V4N-2 the handler no longer reads it at all.)
 
   /* ── Megaplay : l'extraction n'etait pas morte, je regardais au mauvais
    *    endroit ──────────────────────────────────────────────────────────────
@@ -4694,8 +4692,7 @@ async function handler(req, res) {
 
   if (server === "megaplay") {
     const malId =
-      Number(mediaMeta?.idMal) ||
-      Number((await getMediaMeta(aniId, { dbFirst: true }))?.idMal) ||
+            Number((await getMediaMeta(aniId, { dbFirst: true }))?.idMal) ||
       null;
     /* La route MAL d'abord, la route AniList en secours : les deux resolvent le
        meme fichier (verifie — `mal/52991/1/sub` et `ani/154587/1/sub` rendent
@@ -4750,7 +4747,6 @@ async function handler(req, res) {
 
   // Helper to resolve anime title â€” uses shared cache, only hits AniList if missing
   async function resolveTitle() {
-    if (title) return title;
     const m = await getMediaMeta(aniId, { dbFirst: true });
     return m?.title?.english || m?.title?.romaji || null;
   }

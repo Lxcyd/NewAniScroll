@@ -25,9 +25,12 @@ show("waf", await put("http_request_firewall_custom", each((host, h) => [{
 }])));
 
 // Le plan Free n'autorise qu'UNE regle de rate limit : tous les hotes dedans.
+// V2-A-8 (28/11/2026) : la carte de partage /api/og (rendu Satori de plusieurs
+// secondes) partage le meme seau que les pages anime.
+const og = `(${path} eq "/api/og")`;
 show("ratelimit", await put("http_ratelimit", [{
-  description: `${HOSTS.join(", ")} : 20 pages anime / 10 s / IP`,
-  expression: `(http.host in {${HOSTS.map((h) => `"${h}"`).join(" ")}} and ${anime})`,
+  description: `${HOSTS.join(", ")} : 20 pages anime + cartes og / 10 s / IP`,
+  expression: `(http.host in {${HOSTS.map((h) => `"${h}"`).join(" ")}} and (${anime} or ${og}))`,
   action: "block",
   ratelimit: { characteristics: ["cf.colo.id", "ip.src"], period: 10, requests_per_period: 20, mitigation_timeout: 10 },
 }]));

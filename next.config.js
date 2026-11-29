@@ -329,6 +329,8 @@ module.exports = withPWA({
     outputFileTracingIncludes: {
       "/api/v2/changelog": ["./changelog/**"],
       "/api/v2/changelog-popup": ["./changelog/**"],
+      /* Polices de la carte de partage, lues par chemin (runtime Node). */
+      "/api/og": ["./assets/**", "./node_modules/@vercel/og/dist/**"],
     },
     // Restore the scroll position on browser back/forward. Pages-router SSR
     // pages re-fetch their data on popstate; without this flag the page lands
@@ -390,6 +392,30 @@ module.exports = withPWA({
       { source: "/svg/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/changelog/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/logo.png", headers: [{ key: "Cache-Control", value: semaine }] },
+      /* V2-A-9 (28/11/2026) : en-têtes de sécurité sur tout le site. Vérifié
+         le même jour : aucune page du site n'est embarquée par une autre
+         origine (les <iframe> du code sont les lecteurs et YouTube, embarqués
+         PAR nous) ; OBS et les partages chargent la page en direct, pas en
+         cadre. Referrer-Policy = le défaut actuel des navigateurs, écrit pour
+         les autres ; les iframes des lecteurs gardent leur `referrerPolicy`.
+         29/11/2026 : CSP APPLIQUÉE mais limitée à ce qui ne touche aucun
+         lecteur : plus de <object>/<embed>, pas de <base> étrangère, page
+         embarquable par nous seuls, formulaires vers nous ou AniList. AUCUN
+         default-src ni script/frame/connect/media/img-src : ce qui n'est pas
+         nommé reste libre. Les routes relais posent leur propre CSP
+         `sandbox`, qui remplace celle-ci. */
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://anilist.co",
+          },
+        ],
+      },
     ];
   },
   async rewrites() {

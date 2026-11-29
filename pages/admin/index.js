@@ -10,7 +10,7 @@ const UsersCard = dynamic(() => import("@/components/admin/dashboard/UsersCard")
 const AuditCard = dynamic(() => import("@/components/admin/dashboard/AuditCard"));
 const SystemCard = dynamic(() => import("@/components/admin/dashboard/SystemCard"));
 const AdminStats = dynamic(() => import("@/components/admin/stats"));
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import { getServerSession } from "next-auth";
 import { authOptions } from "pages/api/auth/[...nextauth]";
 import React, { useState } from "react";
@@ -22,7 +22,7 @@ export async function getServerSideProps(context) {
     authOptions
   );
 
-  if (!sessions || !isAdminSession(sessions)) {
+  if (!sessions || !(await isAdminVerified(sessions))) {
     return { redirect: { destination: "/", permanent: false } };
   }
 

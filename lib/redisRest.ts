@@ -37,6 +37,7 @@ export type IoRedisish = {
   srem(key: string, ...members: string[]): Promise<number>;
   sismember(key: string, member: string): Promise<number>;
   smembers(key: string): Promise<string[]>;
+  scard(key: string): Promise<number>;
   hset(key: string, ...args: any[]): Promise<number>;
   hget(key: string, field: string): Promise<string | null>;
   hgetall(key: string): Promise<Record<string, string> | null>;
@@ -318,6 +319,7 @@ export function createRestRedis(): IoRedisish | null {
     srem: (k: string, ...m: string[]) => t.srem(k, ...m),
     sismember: (k: string, m: string) => t.sismember(k, m),
     smembers: (k: string) => t.smembers(k),
+    scard: (k: string) => t.scard(k),
     hset: (k: string, ...args: any[]) => {
       // ioredis: hset(k, f1, v1, f2, v2) OR hset(k, obj). Normalize to object.
       let obj: Record<string, any>;
@@ -439,6 +441,7 @@ export function createRestRedis(): IoRedisish | null {
     srem: () => 0,
     sismember: () => 0,
     smembers: () => [],
+    scard: () => 0,
     hset: () => 0,
     hget: () => null,
     hgetall: () => null,

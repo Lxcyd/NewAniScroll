@@ -10,6 +10,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../../pages/api/auth/[...nextauth]";
 import { findById, type UserRecord } from "./users";
+import { staleSession } from "./sessionVersion";
 
 /** The fields our callbacks put on session.user. */
 export type SessionUser = {
@@ -26,16 +27,27 @@ export type SessionUser = {
   anilistId?: number | null;
 };
 
+/* 29/11/2026 : la même lecture `users` qu'avant, plus la version comparée. */
+async function readSessionUser(
+  req: NextApiRequest,
+  res: NextApiResponse
+): Promise<{ user: UserRecord | null; expired: boolean }> {
+  const session = (await getServerSession(req, res, authOptions)) as any;
+  const uid = session?.user?.uid;
+  if (!uid || typeof uid !== "string") {
+    return { user: null, expired: !!session?.user?.revoked };
+  }
+  const user = await findById(uid);
+  if (!user || user.status === "disabled") return { user: null, expired: false };
+  if (staleSession(session.user, user)) return { user: null, expired: true };
+  return { user, expired: false };
+}
+
 export async function getSessionUser(
   req: NextApiRequest,
   res: NextApiResponse
 ): Promise<UserRecord | null> {
-  const session = (await getServerSession(req, res, authOptions)) as any;
-  const uid = session?.user?.uid;
-  if (!uid || typeof uid !== "string") return null;
-  const user = await findById(uid);
-  if (!user || user.status === "disabled") return null;
-  return user;
+  return (await readSessionUser(req, res)).user;
 }
 
 /** Same, but writes the 401 for you. Returns null once it has answered. */
@@ -43,9 +55,9 @@ export async function requireUser(
   req: NextApiRequest,
   res: NextApiResponse
 ): Promise<UserRecord | null> {
-  const user = await getSessionUser(req, res);
+  const { user, expired } = await readSessionUser(req, res);
   if (!user) {
-    res.status(401).json({ error: "unauthenticated" });
+    res.status(401).json({ error: "unauthenticated", ...(expired && { reason: "session_expired" }) });
     return null;
   }
   return user;

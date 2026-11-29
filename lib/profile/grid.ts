@@ -103,16 +103,44 @@ export function compact(items: GridItem[], pinned?: string): GridItem[] {
     );
   const out: GridItem[] = [];
   for (const src of sorted) {
-    const it: GridItem = { ...src, y: Math.max(0, src.y) };
+    /* S-1 (28/11/2026) : y = 1e17 donnait 1e17 - 1 === 1e17, boucle sans fin
+       au SSR de chaque visiteur. y est borné à MAX_Y, et la descente saute
+       directement sous le bloc heurté au lieu d'avancer d'une ligne. */
+    const it: GridItem = { ...src, y: toInt(src.y, 0, MAX_Y) };
     if (it.i !== pinned) {
       while (it.y > 0 && !out.some((o) => collides({ ...it, y: it.y - 1 }, o))) {
         it.y -= 1;
       }
     }
-    while (out.some((o) => collides(it, o))) it.y += 1;
+    for (let hit = out.filter((o) => collides(it, o)); hit.length; hit = out.filter((o) => collides(it, o))) {
+      const next = Math.max(...hit.map((o) => o.y + o.h));
+      if (!(next > it.y)) break;
+      it.y = next;
+    }
     out.push(it);
   }
   return out;
+}
+
+/** S-1 (28/11/2026) : la ligne la plus basse admise. 40 blocs de 4 de haut en
+    occupent 160 ; au-delà c'est une disposition forgée. */
+export const MAX_Y = 1000;
+
+/** V2-S-1 (28/11/2026) : le nombre de blocs d'une disposition, déjà refusé
+    au-delà par la route profile-layout. Le compactage est en n² × h : 2000
+    blocs passés par la synchro des préférences coûtaient 4,6 s par vue. */
+export const MAX_BLOCKS = 40;
+/** V2-S-1 : au-delà, isValidLayout refuse sans même nettoyer. */
+const MAX_RAW_ITEMS = 200;
+/** V2-S-7 (28/11/2026) : les réglages de toute la disposition, sérialisés.
+    Une disposition honnête complète (bingo + génériques + affinité) ≈ 50 Ko. */
+const MAX_OPTIONS_BYTES = 64 * 1024;
+
+/** Un entier dans [lo, hi] ; tout ce qui n'est pas un nombre fini → lo. */
+function toInt(v: unknown, lo: number, hi: number): number {
+  return typeof v === "number" && Number.isFinite(v)
+    ? Math.min(hi, Math.max(lo, Math.round(v)))
+    : lo;
 }
 
 /**
@@ -330,17 +358,23 @@ export function resizeItem(
 export function isValidLayout(value: unknown): value is GridItem[] {
   return (
     Array.isArray(value) &&
+    value.length <= MAX_RAW_ITEMS &&
     value.every(
       (o) =>
         o &&
         typeof o === "object" &&
         typeof (o as GridItem).i === "string" &&
-        Number.isFinite((o as GridItem).x) &&
-        Number.isFinite((o as GridItem).y) &&
-        Number.isFinite((o as GridItem).w) &&
-        Number.isFinite((o as GridItem).h),
+        inRange((o as GridItem).x) &&
+        inRange((o as GridItem).y) &&
+        inRange((o as GridItem).w) &&
+        inRange((o as GridItem).h),
     )
   );
+}
+
+/* S-1 (28/11/2026) : fini ne suffit pas, 1e17 l'est. */
+function inRange(v: unknown): boolean {
+  return typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= MAX_Y;
 }
 
 /**
@@ -368,24 +402,50 @@ export const MAX_VALUE = 48;
     tableau JSON de noms de listes : 48 caractères n'en tiennent que deux ou
     trois. Toujours borné, juste plus large. */
 const MAX_LIST_VALUE = 800;
-/** Les réglages qui rangent un tableau JSON et ont droit à cette longueur :
-    les listes cochées, les trois épinglés avec leur phrase, les génériques
-    favoris (03/11/2026). */
-const LONG_KEYS = new Set(["lists", "pins", "themes", "bingoCells", "bingoSeason", "bingoState"]);
 /** Le Top OP / ED / Musique n'a plus de nombre maximum (03/11/2026, Luc) :
     ~24 caractères par morceau, 6000 en tiennent environ 250. */
 const MAX_THEMES_VALUE = 6000;
-function cleanOptions(s: unknown): Record<string, boolean | string> | null {
+/**
+ * Les réglages qui rangent un tableau JSON et ont droit à plus de 48
+ * caractères, AVEC LE SEUL TYPE DE BLOC QUI LES LIT (V2-S-7, 28/11/2026 :
+ * acceptées sur tout bloc, sept clés de 6000 caractères × 40 blocs gonflaient
+ * __NEXT_DATA__ d'1 Mo). Relevé dans le code le même jour :
+ * - `lists` : Répartition (statuses, blockOptionList) ;
+ * - `pins` : les épinglés (pinned, toutes instances) ;
+ * - `themes` : le Top OP / ED ;
+ * - `affOrder` / `affHidden` : l'affinité — des tags d'amis (6 car.), jusqu'à
+ *   500 amis ;
+ * - `bingo*` : le bingo — `bingoCustom` = objectifs écrits à la main (titre 40
+ *   + description 90) ; `bingoCells` / `bingoSeason` (17/11/2026) : 25 cases
+ *   d'un 5×5 en tags longs (« rt:Cute Girls Doing Cute Things ») dépassent 800.
+ * Une valeur courte (≤ 48) reste admise sur tout bloc, comme avant.
+ */
+const LONG_KEYS: Record<string, { type: string; cap: number }> = {
+  lists: { type: "statuses", cap: MAX_LIST_VALUE },
+  pins: { type: "pinned", cap: MAX_LIST_VALUE },
+  themes: { type: "themes", cap: MAX_THEMES_VALUE },
+  affOrder: { type: "affinity", cap: MAX_THEMES_VALUE },
+  affHidden: { type: "affinity", cap: MAX_THEMES_VALUE },
+  bingoCells: { type: "bingo", cap: MAX_THEMES_VALUE },
+  bingoSeason: { type: "bingo", cap: MAX_THEMES_VALUE },
+  bingoCustom: { type: "bingo", cap: MAX_THEMES_VALUE },
+  bingoLabels: { type: "bingo", cap: MAX_THEMES_VALUE },
+  bingoState: { type: "bingo", cap: MAX_LIST_VALUE },
+};
+/** Le type d'un bloc (`favorites~2` → `favorites`), comme blockType de
+    blocks.ts — recopié pour ne pas importer le catalogue ici. */
+function typeOf(id: string): string {
+  const k = id.indexOf("~");
+  return k < 0 ? id : id.slice(0, k);
+}
+function cleanOptions(s: unknown, id: string): Record<string, boolean | string> | null {
   if (!s || typeof s !== "object") return null;
+  const type = typeOf(id);
   const out: Record<string, boolean | string> = {};
   for (const [k, v] of Object.entries(s as Record<string, unknown>)) {
     if (k.length > 32) continue;
-    /* `affOrder` / `affHidden` : des tags d'amis (6 car.), jusqu'à 500 amis. */
-    /* `bingoCustom` : les objectifs écrits à la main (titre 40 + description 90). */
-    /* `bingoCells` / `bingoSeason` aussi (17/11/2026) : 25 cases d'un 5×5 en
-       tags longs (« rt:Cute Girls Doing Cute Things ») dépassent 800 caractères,
-       et la grille entière était jetée ici sans un mot. */
-    const cap = k === "themes" || k === "affOrder" || k === "affHidden" || k === "bingoCustom" || k === "bingoLabels" || k === "bingoCells" || k === "bingoSeason" ? MAX_THEMES_VALUE : LONG_KEYS.has(k) ? MAX_LIST_VALUE : MAX_VALUE;
+    const long = Object.prototype.hasOwnProperty.call(LONG_KEYS, k) ? LONG_KEYS[k] : null;
+    const cap = long && long.type === type ? long.cap : MAX_VALUE;
     if (typeof v !== "boolean" && !(typeof v === "string" && v.length <= cap)) continue;
     out[k] = v;
     if (Object.keys(out).length >= MAX_OPTIONS) break;
@@ -406,20 +466,31 @@ export function sanitizeLayout(
 ): GridItem[] {
   const seen = new Set<string>();
   const clean: GridItem[] = [];
+  let budget = MAX_OPTIONS_BYTES;
   for (const o of items) {
-    if (!isKnown(o.i) || seen.has(o.i)) continue;
+    /* V2-S-1 (28/11/2026) : 40 blocs au plus, le reste est jeté. */
+    if (clean.length >= MAX_BLOCKS) break;
+    if (!o || typeof o.i !== "string" || !isKnown(o.i) || seen.has(o.i)) continue;
     seen.add(o.i);
     /* Les bornes sont appliquées ICI aussi, pas seulement au coin : une
        disposition écrite avant qu'un bloc n'ait un minimum arrive encore d'un
        autre appareil, et rien d'autre ne la corrigerait. */
-    const [w, h] = clampSize(Math.round(o.w), Math.round(o.h), boundsOf(o.i));
-    const s = cleanOptions(o.s);
+    /* S-1 (28/11/2026) : entiers bornés, NaN / Infinity / chaîne → minimum. */
+    const [w, h] = clampSize(toInt(o.w, 1, COLS), toInt(o.h, 1, MAX_Y), boundsOf(o.i));
+    let s = cleanOptions(o.s, o.i);
+    /* V2-S-7 : au-delà de 64 Ko de réglages, le bloc reste, ses réglages
+       retombent sur le défaut. */
+    if (s) {
+      const size = JSON.stringify(s).length;
+      if (size > budget) s = null;
+      else budget -= size;
+    }
     clean.push({
       i: o.i,
       w,
       h,
-      x: Math.min(Math.max(0, Math.round(o.x)), COLS - w),
-      y: Math.max(0, Math.round(o.y)),
+      x: Math.min(toInt(o.x, 0, COLS), COLS - w),
+      y: toInt(o.y, 0, MAX_Y),
       ...(s ? { s } : {}),
     });
   }

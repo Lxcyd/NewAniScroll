@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../../auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import { getTursoClient } from "@/lib/db/turso";
 import { getFanartsClient } from "@/lib/db/turso-fanarts";
 import { redis } from "@/lib/redis";
@@ -34,7 +34,7 @@ export default async function handler(
   res: NextApiResponse,
 ) {
   const session = await getServerSession(req, res, authOptions);
-  if (!isAdminSession(session)) {
+  if (!(await isAdminVerified(session))) {
     return res.status(403).json({ error: "Forbidden" });
   }
 

@@ -62,6 +62,12 @@ const EMPTY: Facts = {
 const strArray = (v: unknown, cap: number): string[] =>
   Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(-cap) : [];
 
+/** Exporté pour le visiteur d'un profil : les faits du PROPRIÉTAIRE, lus depuis
+ *  sa sauvegarde (lib/badges/publishedProgress.ts). */
+export function parseFacts(raw: string | null): Facts {
+  return parse(raw);
+}
+
 function parse(raw: string | null): Facts {
   if (!raw) return EMPTY;
   try {

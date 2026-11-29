@@ -4,6 +4,7 @@ import {
   putRuntime,
   isPlausibleRuntime,
 } from "@/lib/db/episodeRuntimes";
+import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import { serverToHost, isDisplayedHost } from "@/lib/hostRegistry";
 
 /**
@@ -25,7 +26,8 @@ import { serverToHost, isDisplayedHost } from "@/lib/hostRegistry";
  * gratuite. Le client ne l'envoie que si elle DIVERGE de ce qu'on avait (ou
  * qu'on n'avait rien), donc un episode stable ne genere aucune ecriture. C'est
  * ce qui repond a « si la video a change / si le timing n'est plus bon » sans
- * re-sonder quoi que ce soit a l'aveugle.
+ * re-sonder quoi que ce soit a l'aveugle. Depuis V4N-5 (29/11/2026) il ne
+ * corrige plus que des lignes posees par un lecteur, pas celles de nos outils.
  *
  * `skips` : `{ "<episode>": [opDebut, opFin, edDebut, edFin, pts] }`, les
  * minutages de notre detecteur pour CE lecteur (lib/db/opedHostSkips.ts). Ils
@@ -55,11 +57,16 @@ function targetOf(q: NextApiRequest["query"]): { host: string; lang: string } | 
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const malId = Number(req.query.malId);
-  if (!Number.isFinite(malId) || malId <= 0) {
+  if (!Number.isInteger(malId) || malId <= 0 || malId > 10_000_000) {
     return res.status(400).json({ error: "bad malId" });
   }
 
   if (req.method === "POST") {
+    /* V4N-5 (29/11/2026) : un visiteur envoie au plus une duree par episode
+       ouvert. */
+    if (!memoryThrottle(`rt:${clientIp(req)}`, 200, 10 * 60 * 1000).ok) {
+      return res.status(429).json({ error: "rate" });
+    }
     // Le corps peut arriver deja parse (JSON) ou en texte selon l'appelant
     // (`navigator.sendBeacon` envoie un Blob).
     let body: any = req.body;
@@ -73,7 +80,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const target = targetOf({ ...req.query, ...(body || {}) });
     const episode = Number(body?.episode);
     const seconds = Number(body?.seconds);
-    if (!target) return res.status(400).json({ error: "unknown server/host" });
+    if (!target || !/^[a-z]{2,8}$/.test(target.lang)) return res.status(400).json({ error: "unknown server/host" });
     if (!Number.isInteger(episode) || episode < 1 || episode > 5000) {
       return res.status(400).json({ error: "bad episode" });
     }

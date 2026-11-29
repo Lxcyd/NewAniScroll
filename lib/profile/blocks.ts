@@ -17,7 +17,7 @@
  * Les libellés passent par i18n (`profile.blocks.<id>.title` / `.desc`).
  */
 
-import { DEFAULT_BOUNDS, type Bounds, type GridItem } from "./grid";
+import { DEFAULT_BOUNDS, MAX_BLOCKS, type Bounds, type GridItem } from "./grid";
 
 export type BlockSource = "list" | "device" | "none" | "soon";
 
@@ -512,7 +512,9 @@ export function blockDef(id: string): BlockDef | undefined {
 export function isKnownBlock(id: string): boolean {
   const m = /^([a-z]+)(?:~([1-9]\d{0,2}))?$/.exec(id);
   if (!m || !BY_ID.has(m[1])) return false;
-  return !m[2] || (Number(m[2]) >= 2 && Number(m[2]) <= blockLimit(m[1]));
+  /* V2-S-1 (28/11/2026) : `multi: Infinity` laissait passer `favorites~999` ;
+     le numéro ne dépasse plus les 40 blocs d'une disposition. */
+  return !m[2] || (Number(m[2]) >= 2 && Number(m[2]) <= Math.min(blockLimit(m[1]), MAX_BLOCKS));
 }
 
 export function blockSize(id: string): [number, number] {

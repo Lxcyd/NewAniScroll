@@ -28,16 +28,27 @@ const IMAGE_MAX = 5 * 1024 * 1024;
 const VIDEO_MAX = 15 * 1024 * 1024;
 /* LA PLACE D'UN COMPTE : 30 Mo au total (24/10/2026, Luc). Avec le 1 Go du
    KV gratuit, ~33 comptes tiennent même s'ils n'importent que des vidéos.
-   Tenue dans `upu:<uid>` : la liste { id, s } de ses fichiers. */
+   Tenue par une clé VIDE par fichier, `upu:<uid>:<id>:<octets>` (V4N-8,
+   29/11/2026 : l'ancienne liste `upu:<uid>`, relue puis réécrite, laissait des
+   envois parallèles dépasser le quota). Les fichiers d'avant restent dans
+   l'ancienne liste, toujours comptée. */
 const USER_MAX = 30 * 1024 * 1024;
 
-async function readUsage(kv, uid) {
+async function readOld(kv, uid) {
   try {
     const list = JSON.parse((await kv.get(`upu:${uid}`)) || "[]");
     return Array.isArray(list) ? list.filter((x) => typeof x?.id === "string" && Number.isFinite(x?.s)) : [];
   } catch {
     return [];
   }
+}
+async function readUsage(kv, uid) {
+  const prefix = `upu:${uid}:`;
+  const news = (await kv.list({ prefix })).keys.map((k) => {
+    const [id, s] = k.name.slice(prefix.length).split(":");
+    return { id, s: Number(s) || 0, key: k.name };
+  });
+  return [...(await readOld(kv, uid)), ...news];
 }
 const used = (list) => list.reduce((n, x) => n + x.s, 0);
 const GET_RE = /^\/w\/u\/([0-9a-f]{32})\.(webp|jpg|png|gif|mp4|webm)$/;
@@ -128,11 +139,26 @@ async function handlePost(request, env) {
     return json({ error: "space", used: used(usage), max: USER_MAX }, 507);
   }
 
-  await kv.put(key, buf, {
-    metadata: { t: kind.type, e: kind.ext, u: who.uid, s: buf.byteLength, at: Date.now() },
-  });
-  const next = [...usage, { id: who.nonce, s: buf.byteLength }];
-  await kv.put(`upu:${who.uid}`, JSON.stringify(next));
+  /* La place d'abord, le fichier ensuite : on réserve, on recompte avec les
+     envois concurrents, on rend la réservation si ça dépasse. La taille est
+     dans le NOM : deux envois du même jeton comptent tous les deux. */
+  const mine = `upu:${who.uid}:${who.nonce}:${buf.byteLength}`;
+  await kv.put(mine, "");
+  /* La liste KV peut tarder à montrer notre clé : on l'ajoute nous-mêmes. */
+  const next = (await readUsage(kv, who.uid)).filter((x) => x.key !== mine);
+  next.push({ id: who.nonce, s: buf.byteLength, key: mine });
+  if (used(next) > USER_MAX) {
+    await kv.delete(mine);
+    return json({ error: "space", used: used(usage), max: USER_MAX }, 507);
+  }
+  try {
+    await kv.put(key, buf, {
+      metadata: { t: kind.type, e: kind.ext, u: who.uid, s: buf.byteLength, at: Date.now() },
+    });
+  } catch (e) {
+    await kv.delete(mine);
+    throw e;
+  }
   return json({
     url: `${new URL(request.url).origin}/w/u/${who.nonce}.${kind.ext}`,
     type: kind.type,
@@ -157,8 +183,12 @@ async function handleDelete(request, pathname, env, ctx) {
   if (!metadata) return json({ ok: true });
   if (metadata.u !== who.uid) return json({ error: "owner" }, 403);
   await kv.delete(`up:${m[1]}`);
-  const usage = (await readUsage(kv, who.uid)).filter((x) => x.id !== m[1]);
-  await kv.put(`upu:${who.uid}`, JSON.stringify(usage));
+  const all = await readUsage(kv, who.uid);
+  const usage = all.filter((x) => x.id !== m[1]);
+  for (const x of all) if (x.id === m[1] && x.key) await kv.delete(x.key);
+  if (all.some((x) => x.id === m[1] && !x.key)) {
+    await kv.put(`upu:${who.uid}`, JSON.stringify(usage.filter((x) => !x.key)));
+  }
   ctx.waitUntil(caches.default.delete(new Request(new URL(pathname, request.url).toString())));
   /* Et le cache DEVANT le Worker (Workers Caching, `[cache]` de wrangler.toml),
      ou ce fichier est garde un an : sans purge, un fichier retire resterait

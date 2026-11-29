@@ -3,6 +3,7 @@ import { MdPause, MdPlayArrow } from "react-icons/md";
 import HoverVolume from "@/components/shared/HoverVolume";
 import { eqLevels, eqVoice, type EqVoice } from "@/lib/profile/eqMotion";
 import TrailerAmbient from "@/components/shared/HoverPreview/TrailerAmbient";
+import { isAllowedImageUrl } from "@/lib/profile/imageHosts";
 
 /** Ce que le profil et le studio règlent sur la case : commandes et petit carré. */
 export type MusicCardControls = {
@@ -131,7 +132,7 @@ function useHiResArt(art: string) {
  * au pied, petit carré hors survol.
  */
 export default function MusicCard({
-  art,
+  art: rawArt,
   showArt,
   started,
   eqKey,
@@ -143,6 +144,12 @@ export default function MusicCard({
   children,
   ...card
 }: Props) {
+  /* S-2 (28/11/2026) : la pochette et l'image du fond vidéo sont écrites par le
+     propriétaire et chargées chez chaque visiteur. Hors des hôtes du site
+     (lib/profile/imageHosts.ts), la case s'affiche sans image, comme une
+     musique sans pochette. Le stockage n'est pas touché. */
+  const art = isAllowedImageUrl(rawArt) ? rawArt : "";
+  if (card.back && card.back.art && !isAllowedImageUrl(card.back.art)) card = { ...card, back: { ...card.back, art: "" } };
   const hiArt = useHiResArt(art);
   /* Les dernières fonctions, lues par la boucle sans la relancer. */
   const fn = useRef({ clock, live, gain });

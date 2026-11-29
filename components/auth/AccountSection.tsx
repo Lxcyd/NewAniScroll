@@ -193,6 +193,8 @@ function AccountPanel({
       body: JSON.stringify({ currentPassword, password, code: passwordCode }),
     });
     if (!data) return;
+    // Les autres sessions viennent de tomber ; celle-ci suit (29/11/2026).
+    if (data.svProof) await update?.({ svProof: data.svProof });
     setChangingPassword(false);
     setCurrentPassword("");
     setPassword("");
@@ -561,13 +563,14 @@ export default function AccountSection() {
       return;
     }
 
-    /* Confirming and signing in are one step: the link is opened where the
-       mailbox is, which is regularly not the device the account was created
-       on. `redirect: false` keeps us on this page so the outcome is shown
+    /* Confirms the address; signs in only the browser that asked for the
+       mail. `redirect: false` keeps us on this page so the outcome is shown
        here. */
     void signIn("verify", { token: verify, redirect: false }).then((res) => {
-      setVerified(res?.ok ? "ok" : "invalid");
-      if (res?.ok) setRefresh((n) => n + 1);
+      // "confirmed" : adresse confirmée, mais autre navigateur → mot de passe.
+      const done = !!res?.ok || res?.error === "confirmed";
+      setVerified(done ? "ok" : "invalid");
+      if (done) setRefresh((n) => n + 1);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.query.verify]);

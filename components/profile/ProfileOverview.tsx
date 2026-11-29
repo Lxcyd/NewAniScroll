@@ -249,6 +249,30 @@ function defaultLayout(isOwner: boolean, variant?: "stats"): GridItem[] {
   );
 }
 
+/**
+ * LA DISPOSITION QUE LA GRILLE VA AFFICHER, pour son squelette (28/11/2026,
+ * Luc : « ils doivent respecter ce qui sera affiché »). Même calcul que
+ * l'effet qui pose `layout` (plus bas), sans attendre le stockage : la
+ * disposition du compte arrive avec la page, celle de l'onglet Statistiques
+ * est dans le localStorage du propriétaire, sinon la disposition par défaut.
+ */
+export function skeletonLayout(
+  isOwner: boolean,
+  variant?: "stats",
+  account?: GridItem[] | null,
+): GridItem[] {
+  if (variant === "stats") {
+    let mine: GridItem[] | null = null;
+    try {
+      if (isOwner && typeof window !== "undefined") mine = JSON.parse(localStorage.getItem(STATS_KEY) || "null");
+    } catch {}
+    return compact(Array.isArray(mine) ? statsLayout(mine) : defaultLayout(isOwner, variant));
+  }
+  const base = isOwner && ownLayout ? ownLayout.items : account;
+  const items = base ? sanitizeLayout(base, isKnownBlock, blockBounds) : defaultLayout(isOwner);
+  return compact(items.filter((o) => visibleTo(isOwner, o.i)));
+}
+
 /* Les widgets retirés, gardés pour leur retour (cf. `commit`). */
 const REMOVED_KEY = "aniscroll:removedWidgets";
 /** Les proportions d'une case du menu Widgets du studio (WidgetMenuTile). */
@@ -1578,7 +1602,7 @@ export default function ProfileOverview({
   if (!layout) {
     /* Tant que le stockage n'a pas répondu : le squelette de la grille plutôt
        qu'un bloc vide (21/11/2026), à peu près à la hauteur de la grille. */
-    return <GridSkeleton cards={variant === "stats" ? 6 : 4} />;
+    return <GridSkeleton layout={skeletonLayout(isOwner, variant, accountLayout)} />;
   }
 
   return (

@@ -8,8 +8,19 @@
 
 import { Readable } from "stream";
 import { isPublicUrl } from "@/lib/net/publicUrl";
+import { guardRelay } from "@/lib/net/relayGuard";
+
+/* V4N-1 (29/11/2026) : le type venait de l'URL demandee — une page HTML/SVG
+   servie sous notre origine executait son script chez le visiteur. */
+function safeContentType(type) {
+  return !type || /html|xml|svg|script/i.test(type) ? "application/octet-stream" : type;
+}
 
 export default async function handler(req, res) {
+  // Origine opaque, aucun script, quoi que serve la source.
+  res.setHeader("Content-Security-Policy", "sandbox");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (guardRelay(req, res)) return;
   const { url, referer } = req.query;
   if (!url) {
     return res.status(400).json({ error: "Missing url parameter" });
@@ -175,7 +186,7 @@ export default async function handler(req, res) {
 
     // Binary content (ts segments, MP4, keys, subtitles, etc.)
     // STREAM the response directly — never buffer; large MP4s would OOM the server.
-    res.setHeader("Content-Type", contentType || "application/octet-stream");
+    res.setHeader("Content-Type", safeContentType(contentType));
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Accept-Ranges", "bytes");
     // Tokens in the upstream URL act as the cache key, so a segment can be

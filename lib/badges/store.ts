@@ -67,7 +67,8 @@ export type BadgeState = {
 
 /** À monter quand une règle corrigée doit repasser sur les collections. */
 export const CORRECTION_VERSION = 2;
-const versionOf = (s: BadgeState) => ((s.regraded as unknown) === true ? 1 : Number(s.regraded) || 0);
+/* Exporté pour la fusion serveur (serverClean.ts, V2-R-1/V2-B-8, 28/11/2026). */
+export const versionOf = (s: BadgeState) => ((s.regraded as unknown) === true ? 1 : Number(s.regraded) || 0);
 
 const EMPTY: BadgeState = { v: 1, got: {} };
 

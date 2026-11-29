@@ -62,7 +62,7 @@ export default function RandomReveal({
   return createPortal(
     <div className={`as-sfp-overlay as-rr-overlay${closing ? " is-closing" : ""}`} onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
       <div className="as-rr" role="dialog" aria-modal="true" aria-label={t("listMenu.randomPick", { title: v.title })}>
-        {cover ? <div className="as-rr-bg" style={{ backgroundImage: `url("${cover}")` }} aria-hidden /> : null}
+        {cover ? <div className="as-rr-bg" style={{ backgroundImage: `url(${JSON.stringify(cover)})` }} aria-hidden /> : null}
         <button type="button" className="as-sfp-x as-rr-x" onClick={onClose} aria-label={t("listMenu.close")}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>

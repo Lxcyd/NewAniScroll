@@ -9,6 +9,7 @@
 
 import type { LocalEntry, LocalListMap } from "@/lib/list/localList";
 import type { ProfileEntry, ProfileStats } from "./types";
+import { safeImage } from "./imageHosts";
 
 /** AniList's MediaListCollection.lists → flat, de-duplicated entries. */
 export function entriesFromAniList(
@@ -121,25 +122,51 @@ export function entriesFromLocalList(map: LocalListMap): ProfileEntry[] {
   return entriesFromLocalEntries(Object.values(map || {}));
 }
 
+/* V2-B-6 (28/11/2026) : la sauvegarde de la liste est écrite par un navigateur
+   puis relue pour les visiteurs. Un `status` non-chaîne faisait lever toLocal
+   (onglet Badges cassé), un `progress: "9999999"` se concaténait aux sommes.
+   Types ramenés, valeurs bornées ; une entrée honnête passe à l'identique. */
+const STATUSES = new Set(["CURRENT", "PLANNING", "COMPLETED", "DROPPED", "PAUSED", "REPEATING"]);
+const bounded = (v: unknown, max: number): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : null;
+};
+const TITLE_KEYS = ["english", "romaji", "native", "userPreferred"] as const;
+function cleanTitle(t: unknown): ProfileEntry["title"] {
+  if (!t || typeof t !== "object" || Array.isArray(t)) return null;
+  const out: Record<string, string> = {};
+  for (const k of TITLE_KEYS) {
+    const v = (t as Record<string, unknown>)[k];
+    if (typeof v === "string" && v) out[k] = v.slice(0, 500);
+  }
+  return Object.keys(out).length ? (out as ProfileEntry["title"]) : null;
+}
+
 /** Same, for callers that already hold the array (`useLocalList`). */
 export function entriesFromLocalEntries(list: LocalEntry[]): ProfileEntry[] {
-  return (list || [])
-    .filter((e): e is LocalEntry => !!e && typeof e.mediaId === "number")
+  return (Array.isArray(list) ? list : [])
+    .filter(
+      (e): e is LocalEntry =>
+        !!e && typeof e === "object" && Number.isInteger(e.mediaId) && e.mediaId > 0 && e.mediaId < 10_000_000,
+    )
     .map((e) => ({
       mediaId: e.mediaId,
-      status: e.status || "PLANNING",
-      progress: e.progress || 0,
-      score: e.score ?? null,
-      total: e.total ?? null,
-      title: e.title ?? null,
-      cover: e.coverImage ?? null,
+      status: typeof e.status === "string" && STATUSES.has(e.status.toUpperCase()) ? e.status : "PLANNING",
+      progress: Math.floor(bounded(e.progress, 100_000) ?? 0),
+      score: bounded(e.score, 100),
+      total: bounded(e.total, 100_000),
+      title: cleanTitle(e.title),
+      /* S-2 résidu (28/11/2026) : la liste locale est écrite par le navigateur
+         du propriétaire puis montrée aux visiteurs (mur, onglet Liste) — les
+         hôtes d'images du site seulement, sinon l'affiche par défaut. */
+      cover: safeImage(e.coverImage),
       // No local favourites store exists yet (see lib/list/cloudSync.ts): the
       // criterion simply never fires, it does not misfire.
       favourite: false,
-      repeat: e.repeat || 0,
+      repeat: Math.floor(bounded(e.repeat, 1000) ?? 0),
       /* L'activité de VISIONNAGE d'abord : `updatedAt` est réécrit à
          l'import ou à la synchro, `activityAt` seulement par un épisode vu. */
-      updatedAt: e.activityAt || e.updatedAt || null,
+      updatedAt: bounded(e.activityAt, Date.now() + 86_400_000) || bounded(e.updatedAt, Date.now() + 86_400_000) || null,
     }));
 }
 

@@ -54,9 +54,14 @@ const comptes = (
   })
 ).rows.map((r) => String(r.anilist_name));
 
-console.log(`${comptes.length} compte(s) lié(s) pas vu(s) depuis ${JOURS} j : ${comptes.join(", ") || "aucun"}`);
+/* Journaux Actions PUBLICS : en CI, ni nom, ni identifiant, ni volume par
+   compte — un index et des totaux. */
+const CI = !!process.env.CI;
+console.log(`${comptes.length} compte(s) lié(s) pas vu(s) depuis ${JOURS} j${CI ? "" : ` : ${comptes.join(", ") || "aucun"}`}`);
 let echecs = 0;
-for (const nom of comptes) {
+let accordes = 0;
+for (const [i, nom] of comptes.entries()) {
+  const qui = CI ? `compte ${i + 1}/${comptes.length}` : nom;
   for (let passe = 0; passe < 2; passe++) {
     const r = spawnSync(
       process.execPath,
@@ -66,11 +71,13 @@ for (const nom of comptes) {
     const fin = (r.stdout ?? "").trim().split("\n").pop();
     if (r.status !== 0) {
       echecs++;
-      console.log(`  ✘ ${nom} : ${(r.stderr ?? "").trim().split("\n").pop()}`);
+      console.log(`  ✘ ${qui} : ${CI ? `échec (code ${r.status ?? r.signal}), détail en local` : (r.stderr ?? "").trim().split("\n").pop()}`);
       break;
     }
-    console.log(`  ${nom} (passe ${passe + 1}) : ${fin}`);
+    accordes += Number(fin.match(/(\d+) badge\(s\) accordé/)?.[1] ?? 0);
+    console.log(`  ${qui} (passe ${passe + 1}) : ${CI ? "ok" : fin}`);
     if (args.dry || /rien à accorder/.test(fin)) break;
   }
 }
+console.log(`total : ${accordes} badge(s) accordé(s), ${echecs} échec(s)`);
 process.exit(echecs ? 1 : 0);

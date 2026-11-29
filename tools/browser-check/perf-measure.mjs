@@ -63,7 +63,8 @@ if (!SORTIE) {
 const ORIGINE = process.argv[3] || "https://dev.aniscroll.com";
 const RUNS = Number(process.argv[4] || 3);
 
-const PAGES = [
+/* PAGES=/fr/profile/x,/fr/... : une partie seulement (passe ciblée). */
+const PAGES = process.env.PAGES ? process.env.PAGES.split(",") : [
   "/fr",
   "/fr/anime/154587", // Frieren : populaire, cache chaud
   "/fr/anime/21", // One Piece : gros catalogue d'episodes

@@ -316,6 +316,11 @@ if ("ecrire" in args) {
     ...(K.badges ?? {}),
     "aniscroll:badges": JSON.stringify(next),
     "aniscroll:badgeProgress": JSON.stringify({ at: Date.now(), p, x }),
+    /* Le sceau (lib/badges/seal.ts, 28/11/2026) : ce que l'audit accorde, il
+       l'a mesuré sur les vraies données du compte — scellé d'office. */
+    ...(ajout.length
+      ? { sealed: { ...(K.badges?.sealed ?? {}), ...Object.fromEntries(ajout.map((id) => [id, Date.now()])) } }
+      : {}),
   };
   await db.execute({
     sql: `INSERT INTO user_data (user_id, kind, payload, rev, updated_at)

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ResetWidgetsButton, { FadeSwap, popIn } from "@/components/profile/ResetWidgetsButton";
 import { useTranslation } from "react-i18next";
+import { staleSession } from "@/lib/auth/sessionVersion";
 import { getServerSession } from "next-auth";
 import { useSession } from "next-auth/react";
 import { authOptions } from "../../api/auth/[...nextauth]";
@@ -93,8 +94,13 @@ import {
   type BadgeState,
 } from "@/lib/badges/store";
 import { noteListCounter } from "@/lib/badges/facts";
-import ProfileOverview from "@/components/profile/ProfileOverview";
+import ProfileOverview, { skeletonLayout } from "@/components/profile/ProfileOverview";
 import ProfileStage from "@/components/profile/ProfileStage";
+import PageScrollbar from "@/components/PageScrollbar";
+import { parsePublishedProgress, type PublishedProgress } from "@/lib/badges/publishedProgress";
+import { readSeals, SEALED_KEY, servedBadges, servedFacts } from "@/lib/badges/serverClean";
+import { DIGEST_V, hiddenForVisitor } from "@/lib/badges/seal";
+import { legacyKeyOf, readLegacySetting } from "@/lib/auth/legacyProfile";
 import type {
   ProfileCharacter,
   ProfileEntry,
@@ -178,6 +184,13 @@ type Props = {
   /** La collection de badges du proprietaire, telle qu'elle est sauvegardee.
    *  Absente sur un profil prive, `got` vide pour un compte qui n'a rien encore. */
   badges?: BadgeState | null;
+  /** Les barres des badges publiées par le propriétaire (visiteur seulement). */
+  badgeProgress?: PublishedProgress | null;
+  /** Ses compteurs de faits bruts (visiteur seulement). */
+  badgeFacts?: string | null;
+  /** La liste servie fait foi : liste AniList à jour, ou sauvegarde d'un
+   *  compte sans AniList ; pas une copie de panne (V2-R-2/V2-R-3, 28/11/2026). */
+  listeFiable?: boolean;
   /** Set when the profile is private and the viewer isn't its owner. */
   isPrivate?: boolean;
   viewedName?: string;
@@ -231,6 +244,9 @@ function ProfileView({
   anilistDays,
   binge,
   badges,
+  badgeProgress,
+  badgeFacts,
+  listeFiable,
   isPrivate,
   viewedName,
   champsDiff,
@@ -242,6 +258,23 @@ function ProfileView({
   /* Sur son propre profil, ses modifications récentes passent par-dessus la
      copie du serveur (lib/profile/liveEntries). */
   const entries = useOwnLiveEntries(serverEntries ?? [], !!isOwner, identity?.anilistName);
+  /* Chez un autre : de quoi recalculer ses barres de badges sur SES données
+     (lib/badges/visitorProgress.ts). Mémorisé : l'onglet relance le calcul
+     quand l'objet change. */
+  const badgeVisitor = useMemo(
+    () =>
+      isOwner
+        ? null
+        : {
+            entries,
+            factsRaw: badgeFacts ?? null,
+            hasFavourites: !!identity?.anilistName,
+            accountCreatedAt: identity?.createdAt ?? null,
+            /* V2-R-3 (28/11/2026) : sur une liste de panne, la barre publiée. */
+            listeFiable: listeFiable !== false,
+          },
+    [isOwner, entries, badgeFacts, identity?.anilistName, identity?.createdAt, listeFiable],
+  );
 
   /* Tout ce que le studio peut proposer, pas seulement les douze meilleurs
      candidats à la bannière.
@@ -329,9 +362,13 @@ function ProfileView({
      sauvegardé PLUS celui de cet appareil — comme l'onglet Badges (`live`) :
      un badge tombé depuis la dernière synchro peut déjà être mis en avant. */
   const localBadges = useBadgeState();
+  /* B-1 → LE SCEAU (28/11/2026) : chez un visiteur, les badges non justifiés
+     sont déjà retirés par le serveur (getServerSideProps, lib/badges/seal.ts).
+     Plus de calcul au navigateur, plus de saut de mise en page (V2-R-2). */
+  const shownBadges = badges;
   const earned = useMemo(
-    () => (isOwner ? mergeBadgeState(badges ?? { v: 1, got: {} }, localBadges) : badges)?.got ?? null,
-    [isOwner, badges, localBadges],
+    () => (isOwner ? mergeBadgeState(badges ?? { v: 1, got: {} }, localBadges) : shownBadges)?.got ?? null,
+    [isOwner, badges, shownBadges, localBadges],
   );
   /* L'onglet ouvert. « Aperçu » d'abord : c'est la vitrine, la liste complète
      est à un clic. L'état reste local, mais il est MIROITÉ DANS LE FRAGMENT
@@ -384,7 +421,6 @@ function ProfileView({
      d'une liste dont il n'aurait vu ni le titre ni les filtres. Le dégagement
      est celui de la barre de navigation, collante et opaque. */
   const tabsRef = useRef<HTMLDivElement | null>(null);
-
   function openScore(score: number, completedOnly: boolean) {
     setListFocus({ status: completedOnly ? "COMPLETED" : "all", score });
     /* Un geste de l'utilisateur comme un autre : l'adresse suit. */
@@ -530,6 +566,7 @@ function ProfileView({
           Le fondu d'arrivee n'est pas perdu : le conteneur du dessus le porte
           pour toute la page, papier peint compris. */}
       <div className="relative z-10">
+        <PageScrollbar />
         {/* L'agencement « column » sort l'identité du bandeau et la pose à
             gauche du contenu : les widgets occupent alors la place à sa droite,
             et continuent sous elle en défilant, la colonne restant collée en
@@ -609,7 +646,7 @@ function ProfileView({
           {!isOwner && identity.tag ? <FriendButton tag={identity.tag} /> : null}
         </div>
 
-        {kt.skeleton("overview") ? <GridSkeleton /> : null}
+        {kt.skeleton("overview") ? <GridSkeleton layout={skeletonLayout(!!isOwner, undefined, profileLayout ?? null)} /> : null}
         {kt.mounted("overview") ? (
           <KeepAlivePanel {...kt.panel("overview")}>
           <ProfileOverview
@@ -637,7 +674,7 @@ function ProfileView({
         {/* L'onglet Statistiques sur la grille de l'aperçu (07/11/2026, Luc) :
             six blocs fixes, déplaçables, redimensionnables et réglables, mais ni
             ajoutés ni retirés (variant="stats", ProfileOverview.tsx). */}
-        {kt.skeleton("stats") ? <GridSkeleton /> : null}
+        {kt.skeleton("stats") ? <GridSkeleton layout={skeletonLayout(!!isOwner, "stats")} /> : null}
         {kt.mounted("stats") ? (
           <KeepAlivePanel {...kt.panel("stats")}>
           <ProfileOverview
@@ -669,7 +706,12 @@ function ProfileView({
         {kt.skeleton("badges") ? <BadgesSkeleton /> : null}
         {kt.mounted("badges") ? (
           <KeepAlivePanel {...kt.panel("badges")}>
-            <ProfileBadges state={badges ?? { v: 1, got: {} }} live={isOwner} />
+            <ProfileBadges
+              state={(isOwner ? badges : shownBadges) ?? { v: 1, got: {} }}
+              live={isOwner}
+              savedProgress={isOwner ? null : badgeProgress ?? null}
+              visitor={badgeVisitor}
+            />
           </KeepAlivePanel>
         ) : null}
 
@@ -681,7 +723,7 @@ function ProfileView({
           </KeepAlivePanel>
         ) : null}
 
-        {kt.skeleton("list") ? <ListSkeleton /> : null}
+        {kt.skeleton("list") ? <ListSkeleton editable={!!isOwner} /> : null}
         {kt.mounted("list") ? (
           <KeepAlivePanel {...kt.panel("list")}>
             {isOwner && <QueueSection />}
@@ -1200,7 +1242,6 @@ function compacte(e: ProfileEntry): ProfileEntry {
 
 /** À monter dès que la forme de `Derived` ou de entriesFromAniList change :
  *  une ligne d'une autre version est ignorée (et refaite). */
-const DIGEST_V = 1;
 
 /** Ce que la page tire d'une MediaListCollection, quelle qu'en soit la source. */
 type Derived = {
@@ -1496,7 +1537,10 @@ export async function getServerSideProps(context: any) {
      lecture du cookie devant une requête qui dure déjà plusieurs secondes. Le
      réglage de visibilité et `user_data` ne dépendent que du compte : ils
      partent avec elles. */
-  const settingsKey = anilistName || account?.username || null;
+  /* V2-A-3 (28/11/2026) : la clé du profil Prisma n'est plus le pseudo libre
+     d'un compte sans AniList mais `u:<id>` (lib/auth/legacyProfile.ts) ; sans
+     compte, le nom AniList de l'URL comme avant. */
+  const settingsKey = account ? legacyKeyOf(account) : anilistName || null;
   /* La copie durable, rangée à chaque réponse NEUVE d'AniList — et seulement
      si elle a changé (putAnilistSnapshot ne réécrit pas un contenu identique). */
   const rangeCopie = account ? (z: string) => putAnilistSnapshot(account.id, z) : undefined;
@@ -1533,7 +1577,7 @@ export async function getServerSideProps(context: any) {
       : settingsKey
         ? tm.wrap(
             "prisma",
-            getUser(settingsKey, false).then(
+            (account ? readLegacySetting(account) : getUser(settingsKey, false)).then(
               (u) => {
                 if (account) {
                   const value = JSON.stringify({ k: settingsKey, p: u?.setting?.private === true, at: Date.now() });
@@ -1596,10 +1640,13 @@ export async function getServerSideProps(context: any) {
   const pourDigest = !digest && derived && account && anilistName ? derived.entries.map(compacte) : null;
   const payloadOf = (kind: DataKind) => stored.find((d) => d.kind === kind)?.payload;
 
+  /* V2-A-4 (28/11/2026) : sans compte, le nom AniList VÉRIFIÉ de la session —
+     `session.user.name` est le pseudo libre d'un compte non lié, et prendre
+     « Lxcyd » suffisait à ouvrir le profil privé de Lxcyd. */
   const isOwner = account
-    ? session?.user?.uid === account.id
-    : !!session?.user?.name &&
-      String(session.user.name).toLowerCase() === String(anilistName).toLowerCase();
+    ? session?.user?.uid === account.id && !staleSession(session.user, account) // 29/11/2026
+    : !!session?.user?.anilistName &&
+      String(session.user.anilistName).toLowerCase() === String(anilistName).toLowerCase();
 
   if (!account && !derived) {
     tm.flush();
@@ -1857,11 +1904,31 @@ export async function getServerSideProps(context: any) {
      dans le composant pour que le visiteur recoive une forme propre, et que
      `payload` -- ecrit par un client qu'on ne controle pas -- ne traverse pas
      la page tel quel. */
-  const badges = parseBadgeState(
-    ((payloadOf("badges") as Record<string, string> | undefined)?.[
-      "aniscroll:badges"
-    ]) ?? null,
-  );
+  /* B-7 (28/11/2026) : seuls les ids du catalogue voyagent dans la page.
+     V2-B-4 : chez le visiteur `{ v, got }` seulement, dates bornées. */
+  const badgesRow = payloadOf("badges") as Record<string, unknown> | undefined;
+  const badgesRaw = badgesRow?.["aniscroll:badges"];
+  const badges = servedBadges(parseBadgeState(typeof badgesRaw === "string" ? badgesRaw : null), Date.now(), !!isOwner);
+  /* LE SCEAU (28/11/2026, décision de Luc ; lib/badges/seal.ts) : chez un
+     visiteur, un badge mesurable sur la liste et pas encore scellé par le
+     serveur n'est montré que si la liste SERVIE le justifie — et seulement
+     quand cette liste fait foi (V2-R-2) : la liste AniList à jour (pas une
+     copie de panne) ou, sans AniList, la sauvegarde du compte, qui EST sa
+     liste. Calculé ici plutôt qu'au navigateur : pas de badge forgé dans
+     __NEXT_DATA__, pas de saut de mise en page. Ne coûte rien quand tout est
+     scellé (le cas courant) ; toute erreur → rien de caché. */
+  const listeFiable = entries.length > 0 && (anilistName ? !!derived && staleSince == null : true);
+  if (!isOwner && Object.keys(badges.got).length) {
+    try {
+      const hidden = hiddenForVisitor(badges.got, readSeals(badgesRow?.[SEALED_KEY]), entries, {
+        listeFiable,
+        accountCreatedAt: account?.createdAt ?? null,
+      });
+      for (const id of hidden) delete badges.got[id];
+    } catch {
+      /* rien de caché */
+    }
+  }
 
   tm.flush();
   return {
@@ -1888,6 +1955,20 @@ export async function getServerSideProps(context: any) {
       anilistDays:!!watchDays && !!feed?.e?.length,
       binge,
       badges,
+      listeFiable,
+      /* Les barres des badges, mesurées et publiées par le propriétaire :
+         seulement pour le visiteur, le propriétaire mesure chez lui. */
+      badgeProgress: isOwner
+        ? null
+        : parsePublishedProgress(
+            (payloadOf("badges") as Record<string, string> | undefined)?.["aniscroll:badgeProgress"] ?? null,
+          ),
+      /* Ses compteurs de faits, pour recalculer ses barres chez le visiteur
+         (lib/badges/visitorProgress.ts). Relus par parseFacts côté client. */
+      /* B-4 (28/11/2026) : en liste blanche, compteurs bornés (serverClean.ts). */
+      badgeFacts: isOwner
+        ? null
+        : servedFacts((payloadOf("badges") as Record<string, string> | undefined)?.["aniscroll:badgeFacts"]),
       musicPaused: context.req?.cookies?.[PROFILE_AUTOPLAY_COOKIE] === "0",
     },
   };

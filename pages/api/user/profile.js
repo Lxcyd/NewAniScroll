@@ -3,6 +3,8 @@ import { authOptions } from "../auth/[...nextauth]";
 
 import { createUser, deleteUser, getUser, updateUser } from "@/prisma/user";
 import { forgetProfilePrivate } from "@/lib/auth/users";
+import { isSessionRevoked } from "@/lib/auth/sessionVersion";
+import { ownLegacyKey, readLegacySetting } from "@/lib/auth/legacyProfile";
 
 export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
@@ -14,7 +16,11 @@ export default async function handler(req, res) {
     // signed-in visitor could read, edit or wipe someone else's profile.
     // These routes are legacy (Prisma/Postgres, superseded by
     // /api/v2/account/*) — pinning them to the session is the cheap fix.
-    const name = session.user?.name;
+    /* V2-A-3 (28/11/2026) : plus `session.user.name` (le pseudo libre quand le
+       compte n'est pas lié, non unique) mais le nom AniList vérifié, ou
+       `u:<id>` — avec reprise de l'ancienne ligne (lib/auth/legacyProfile.ts). */
+    // 29/11/2026 : mot de passe changé depuis cette connexion → refus.
+    const name = (await isSessionRevoked(session.user)) ? null : await ownLegacyKey(session.user);
     if (!name) {
       return res.status(401).json({ message: "Unauthorized" });
     }
@@ -37,6 +43,9 @@ export default async function handler(req, res) {
              lecture Postgres ; une copie fausse rendrait public un profil
              privé. */
           await forgetProfilePrivate(name);
+          /* `updateMany` sur une ligne absente ne range rien : la nouvelle
+             clé `u:<id>` peut ne pas exister encore. */
+          await createUser(name).catch(() => null);
           const user = await updateUser(name, settings).finally(() => forgetProfilePrivate(name));
           if (!user) {
             return res.status(200).json({ message: "Can't update settings" });
@@ -45,7 +54,13 @@ export default async function handler(req, res) {
           }
         }
         case "GET": {
-          const user = await getUser(name);
+          let user = await getUser(name);
+          /* Ancienne ligne ambiguë, non reprise : le profil reste privé
+             (readLegacySetting) — l'interrupteur des réglages doit le dire. */
+          if (!user && !session.user?.anilistName && session.user?.uid) {
+            const seen = await readLegacySetting({ id: session.user.uid, username: session.user.username });
+            if (seen?.setting?.private === true) user = { name, setting: { private: true }, WatchListEpisode: [] };
+          }
           if (!user) {
             return res.status(404).json({ message: "User not found" });
           } else {

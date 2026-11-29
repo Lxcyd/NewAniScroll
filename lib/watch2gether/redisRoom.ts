@@ -31,6 +31,8 @@ export const PRESENCE_TTL = 12; // seconds — refreshed by client heartbeat
 // crash). 5 min comfortably covers a sleeping phone while still reaping ghosts.
 export const MEMBER_TTL_MS = 5 * 60 * 1000; // 5 min
 export const CHAT_MAX = 100;
+/** Chaque membre coûte des commandes Redis à chaque battement. */
+export const MAX_MEMBERS = 50;
 
 const roomKey = (id: string) => `w2g:room:${id}`;
 const membersKey = (id: string) => `w2g:room:${id}:members`;
@@ -120,6 +122,12 @@ export async function roomExists(roomId: string): Promise<boolean> {
 export async function isMember(roomId: string, userId: string): Promise<boolean> {
   assertRedis();
   return (await redis.sismember(membersKey(roomId), userId)) === 1;
+}
+
+/** À n'appeler que pour un NON-membre : un membre garde toujours sa place. */
+export async function isRoomFull(roomId: string): Promise<boolean> {
+  assertRedis();
+  return (await redis.scard(membersKey(roomId))) >= MAX_MEMBERS;
 }
 
 /** True if the user is in the room's member set OR actively present. Used to

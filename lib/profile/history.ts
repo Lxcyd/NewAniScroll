@@ -17,6 +17,8 @@
  * que vers une URL de lecture qui n'ouvrirait rien.
  */
 
+import { safeImage } from "./imageHosts";
+
 const KEY = "artplayer_settings";
 
 /**
@@ -142,6 +144,8 @@ function parseItem(item: unknown): HistoryRow | null {
   const aniId = Number((item as any).aniId);
   const episode = Number((item as any).episode);
   if (!Number.isFinite(aniId) || !Number.isFinite(episode)) return null;
+  /* D-1 (28/11/2026) : un épisode hors de toute série n'est pas affiché. */
+  if (episode < 0 || episode > 10_000) return null;
   return {
     aniId,
     episode,
@@ -150,9 +154,12 @@ function parseItem(item: unknown): HistoryRow | null {
     dub: !!(item as any).dub,
     animeTitle: stripFormatSuffix((item as any).aniTitle || null),
     episodeTitle: (item as any).title || null,
-    image: (item as any).image || null,
-    cover: (item as any).cover || null,
-    at: parseDate((item as any).createdAt),
+    /* S-2 / D-3 (28/11/2026) : seulement les hôtes d'images du site
+       (lib/profile/imageHosts.ts) ; sinon le visuel par défaut. */
+    image: safeImage((item as any).image),
+    cover: safeImage((item as any).cover),
+    /* D-1 : une date future ne tient plus la tête de l'historique. */
+    at: Math.min(parseDate((item as any).createdAt), Date.now() + 86_400_000),
   };
 }
 
@@ -182,8 +189,9 @@ export function readHistory(limit = 12): HistoryRow[] {
 /** L'adresse à ouvrir pour reprendre cette ligne. */
 export function watchHref(row: HistoryRow): string {
   if (!row.provider || !row.watchId) return `/en/anime/${row.aniId}`;
+  /* D-3 (28/11/2026) : `provider` vient du stockage, il ne sort plus du chemin. */
   return (
-    `/en/anime/watch/${row.aniId}/${row.provider}` +
+    `/en/anime/watch/${row.aniId}/${encodeURIComponent(row.provider)}` +
     `?id=${encodeURIComponent(row.watchId)}&num=${row.episode}` +
     (row.dub ? "&dub=true" : "")
   );

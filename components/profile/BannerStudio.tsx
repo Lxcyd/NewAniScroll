@@ -5983,7 +5983,7 @@ export default function BannerStudio({
             }
           >
             <div
-              className={`pointer-events-auto relative w-full overflow-hidden rounded-2xl as-menu-bg shadow-[0_28px_70px_rgba(0,0,0,.75)] ring-1 ring-white/10 ${
+              className={`pointer-events-auto relative w-full overflow-hidden rounded-2xl as-menu-bg shadow-[0_18px_44px_rgba(0,0,0,0.5)] ring-1 ring-white/10 ${
                 inColumn
                   ? "flex flex-col"
                   : galerieOuverte

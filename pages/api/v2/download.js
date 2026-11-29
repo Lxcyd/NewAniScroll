@@ -19,8 +19,13 @@
 
 import { Readable } from "stream";
 import { isPublicUrl } from "@/lib/net/publicUrl";
+import { guardRelay } from "@/lib/net/relayGuard";
 
 export default async function handler(req, res) {
+  // V4N-1 / V4N-3 (29/11/2026) : relais ferme hors repli, et jamais executable.
+  res.setHeader("Content-Security-Policy", "sandbox");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (guardRelay(req, res)) return;
   const { url, referer, filename = "anime.mp4" } = req.query;
   if (!url) return res.status(400).json({ error: "Missing url parameter" });
 
@@ -95,7 +100,8 @@ export default async function handler(req, res) {
 
     // Direct MP4 / TS / other binary — stream as attachment
     const safeName = filename.replace(/[^\w.-]/g, "_");
-    res.setHeader("Content-Type", contentType || "video/mp4");
+    // Une page ou un SVG relaye ne garde pas son type (V4N-1).
+    res.setHeader("Content-Type", !contentType ? "video/mp4" : /html|xml|svg|script/i.test(contentType) ? "application/octet-stream" : contentType);
     res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Accept-Ranges", "bytes");

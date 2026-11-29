@@ -2,6 +2,7 @@ import { waitUntil } from "@/lib/http/waitUntil";
 import type { NextApiRequest, NextApiResponse } from "next";
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
+import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import {
   buildProfile,
   scoreCandidate,
@@ -139,12 +140,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const list: ListEntry[] = Array.isArray(req.body?.list) ? req.body.list : [];
+  /* V4N-7 (29/11/2026) : liste bornee (chaque tranche de 50 = une requete
+     AniList) ; les entrees sans id sont ecartees. */
+  const list: ListEntry[] = (Array.isArray(req.body?.list) ? req.body.list : [])
+    .filter((e: any) => Number.isInteger(e?.mediaId) && e.mediaId > 0)
+    .slice(0, 3000);
   const mode: RecommendMode = req.body?.mode === "planning" ? "planning" : "all";
   // ids the client has already been shown — excluded so "regenerate" returns
   // a fresh batch. `round` keys the cache so each regenerate is its own entry.
   const alreadyShown: number[] = Array.isArray(req.body?.exclude)
-    ? req.body.exclude.filter((n: any) => Number.isFinite(n))
+    ? req.body.exclude.filter((n: any) => Number.isFinite(n)).slice(0, 3000)
     : [];
   const round = Number.isFinite(req.body?.round) ? Number(req.body.round) : 0;
 
@@ -171,6 +176,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     } catch {
       /* fall through */
     }
+  }
+
+  // V4N-7 : seuls les calculs (hors cache) sont comptes.
+  if (!memoryThrottle(`recommend:${clientIp(req)}`, 40, 10 * 60 * 1000).ok) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ error: "rate" });
   }
 
   // ── 1. Groundwork (profile + franchise set + community), cached per list ──

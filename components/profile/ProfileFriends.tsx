@@ -145,6 +145,21 @@ function Mine({ tag, name, entries, active }: { tag: string; name: string; entri
           </div>
         </Group>
       ) : null}
+      {data?.blocked?.length ? (
+        <Group label={t("profile.friends.blocked")} count={data.blocked.length}>
+          <div className="flex flex-wrap gap-2">
+            {data.blocked.map((c) => (
+              <span key={c.tag} className="flex items-center gap-2 rounded-full bg-white/[0.04] py-1 pl-1 pr-1 ring-1 ring-white/[0.07]">
+                <Avatar card={c} size={26} />
+                <Link href={c.href} className="max-w-[10rem] truncate font-karla text-[12px] font-semibold text-white/55 hover:text-white">
+                  {c.name}
+                </Link>
+                <ActionButton tag={c.tag} action="unblock" label={t("profile.friends.unblock")} />
+              </span>
+            ))}
+          </div>
+        </Group>
+      ) : null}
       {adding ? <AddDialog onClose={() => setAdding(false)} /> : null}
     </Shell>
   );
@@ -449,7 +464,9 @@ function AddDialog({ onClose }: { onClose: () => void }) {
                     <span className="block font-karla text-[11px] text-white/35">#{c.tag}</span>
                   </span>
                 </Link>
-                {c.state === "friend" ? (
+                {c.state === "blocked" ? (
+                  <ActionButton tag={c.tag} action="unblock" label={t("profile.friends.unblock")} />
+                ) : c.state === "friend" ? (
                   <span className="px-2 font-karla text-[12px] font-bold text-white/45">{t("profile.friends.already")}</span>
                 ) : c.state === "out" ? (
                   <ActionButton tag={c.tag} action="remove" label={t("profile.friends.cancel")} />
@@ -498,7 +515,7 @@ function ActionButton({
   primary = false,
 }: {
   tag: string;
-  action: "request" | "accept" | "remove";
+  action: "request" | "accept" | "remove" | "unblock";
   label: string;
   primary?: boolean;
 }) {

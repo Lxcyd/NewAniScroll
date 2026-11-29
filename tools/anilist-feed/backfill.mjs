@@ -135,18 +135,23 @@ const rows = (
 ).rows;
 if (!rows.length) console.log(args.user ? "compte introuvable ou non lié à AniList" : "aucun compte lié");
 
-for (const r of rows) {
+/* Journaux Actions PUBLICS : en CI, ni nom, ni identifiant, ni volume par
+   compte — un index et des totaux. */
+const CI = !!process.env.CI;
+let totalEp = 0;
+let totalC = 0;
+for (const [i, r] of rows.entries()) {
   let feed = null;
   try {
     feed = r.payload ? JSON.parse(String(r.payload)) : null;
   } catch {}
   const id = Number(r.anilist_id);
-  const label = `${r.username} (AniList ${r.anilist_name ?? "?"} #${id})`;
+  const label = CI ? `compte ${i + 1}/${rows.length}` : `${r.username} (AniList ${r.anilist_name ?? "?"} #${id})`;
   if (feed?.done && feed?.cDone && !args.user) {
-    console.log(`ok     ${label} : fil complet (${feed.e.length} épisodes)`);
+    console.log(`ok     ${label} : fil complet${CI ? "" : ` (${feed.e.length} épisodes)`}`);
     continue;
   }
-  console.log(`import ${label} : ${feed ? `${feed.e.length} épisodes déjà rangés` : "aucun fil"}`);
+  console.log(`import ${label}${CI ? "" : ` : ${feed ? `${feed.e.length} épisodes déjà rangés` : "aucun fil"}`}`);
   const now = Date.now();
   let pages = 0;
   let newEp = 0;
@@ -225,6 +230,9 @@ for (const r of rows) {
     }
     if (p1Empty(seen, feed)) console.log("  rien de lisible : profil AniList privé ou fil vide");
   }
+  totalEp += newEp;
+  totalC += newC;
+  if (CI) continue;
   const span = feed?.e?.length
     ? `${new Date(feed.e[feed.e.length - 1][0] * 1000).toISOString().slice(0, 10)} → ${new Date(feed.e[0][0] * 1000).toISOString().slice(0, 10)}`
     : "-";
@@ -232,6 +240,7 @@ for (const r of rows) {
     `  ${pages} page(s), +${newEp} épisodes, +${newC} fins ; fil : ${feed?.e?.length ?? 0} épisodes (${span}), done=${!!feed?.done} cDone=${!!feed?.cDone}${DRY ? " [DRY : rien écrit]" : ""}`,
   );
 }
+if (CI) console.log(`total : ${rows.length} compte(s), +${totalEp} épisodes, +${totalC} fins`);
 
 function p1Empty(seen, feed) {
   return seen === 0 && !(feed?.e?.length > 0);

@@ -348,9 +348,15 @@ function watchesOf(map: ProgressMap, feed?: FeedEvent[] | null): Watch[] {
      (lib/anilist/feedImport.ts) : l'épisode fini il y a dix minutes est déjà
      sur AniList, pas encore dans notre copie. La table le donne d'ici là. */
   let lastFeed = 0;
-  if (feedOnly) for (const f of feed!) if (Array.isArray(f)) lastFeed = Math.max(lastFeed, Number(f[0]) * 1000 || 0);
+  /* D-1 (28/11/2026) : la table et le fil viennent d'un navigateur. Une date
+     future, un épisode n° 1e9, une durée de dix jours sont ignorés ici (ni
+     flamme, ni heatmap, ni binge), sans toucher au stockage. */
+  const maxAt = Date.now() + 86_400_000;
+  const okEp = (n: number) => n >= 0 && n <= 10_000;
+  if (feedOnly) for (const f of feed!) if (Array.isArray(f) && Number(f[0]) * 1000 <= maxAt) lastFeed = Math.max(lastFeed, Number(f[0]) * 1000 || 0);
   for (const [k, e] of Object.entries(map || {})) {
     const at = Number(e?.updatedAt);
+    if (at > maxAt || !okEp(Number(k.split(":")[1]) || 0)) continue;
     // La table vient d'un navigateur : une entrée sans date, ou datée de
     // n'importe quoi, ne doit pas inventer un jour de lecture.
     /* SEULS LES ÉPISODES FINIS (25/11/2026, Luc : « le calendrier prend que
@@ -362,8 +368,9 @@ function watchesOf(map: ProgressMap, feed?: FeedEvent[] | null): Watch[] {
     if (feedOnly && at <= lastFeed) continue;
     const aniId = Number(k.split(":")[0]);
     if (!Number.isFinite(aniId) || aniId <= 0) continue;
-    const dur = Number(e.duration) > 0 ? Number(e.duration) : 24 * 60;
-    const seen = typeof e.watched === "number" ? e.watched : Math.min(Number(e.time) || 0, dur);
+    /* D-1 : 6 h au plus pour un épisode (les films les plus longs tiennent). */
+    const dur = Number(e.duration) > 0 ? Math.min(Number(e.duration), 6 * 3600) : 24 * 60;
+    const seen = typeof e.watched === "number" ? Math.min(e.watched, 6 * 3600) : Math.min(Number(e.time) || 0, dur);
     out.push({ at, aniId, dur, seen, ep: Number(k.split(":")[1]) || 0 });
     here.set(k, at);
   }
@@ -371,7 +378,7 @@ function watchesOf(map: ProgressMap, feed?: FeedEvent[] | null): Watch[] {
     if (!Array.isArray(f)) continue;
     const at = Number(f[0]) * 1000;
     const aniId = Number(f[1]);
-    if (!(at > 0) || !(aniId > 0)) continue;
+    if (!(at > 0) || !(aniId > 0) || at > maxAt || !okEp(Number(f[2]) || 0)) continue;
     const mine = here.get(`${aniId}:${f[2]}`);
     if (mine != null && Math.abs(mine - at) < 12 * 3_600_000) continue;
     out.push({ at, aniId, dur: 24 * 60, seen: 24 * 60, ep: Number(f[2]) || 0 });

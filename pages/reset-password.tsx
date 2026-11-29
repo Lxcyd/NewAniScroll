@@ -7,6 +7,7 @@
  */
 
 import Head from "next/head";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +19,7 @@ import PasswordField from "@/components/auth/PasswordField";
 export default function ResetPassword() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { data: session, update } = useSession();
   const token = typeof router.query.token === "string" ? router.query.token : "";
 
   const [password, setPassword] = useState("");
@@ -40,6 +42,8 @@ export default function ResetPassword() {
         return;
       }
       setDone(true);
+      // Ce navigateur, s'il était connecté, garde sa session (29/11/2026).
+      if (session && data.svProof) await update({ svProof: data.svProof });
       notify.success(t("auth.passwordChanged"));
     } finally {
       setBusy(false);

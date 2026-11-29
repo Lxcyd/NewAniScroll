@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "pages/api/auth/[...nextauth]";
-import { isAdminSession } from "@/lib/auth/isAdmin";
+import { isAdminVerified } from "@/lib/auth/requireAdmin";
 import { redis } from "@/lib/redis";
 import {
   getAdminTursoClient,
@@ -35,7 +35,7 @@ export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
   const isMutation = req.method === "POST" || req.method === "DELETE";
 
-  if (isMutation && !isAdminSession(session)) {
+  if (isMutation && !(await isAdminVerified(session))) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 

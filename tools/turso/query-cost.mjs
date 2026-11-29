@@ -307,6 +307,28 @@ const CASES = [
     max: 20,
   },
   {
+    /* Blocages (29/11/2026) : à chaque profil visité par un compte connecté.
+       Deux recherches sur clé primaire. */
+    name: "relation avec un profil (relation)",
+    db: "users",
+    optional: true,
+    source: ["lib/auth/friends.ts", "UNION ALL SELECT state FROM friends WHERE user_id = ? AND friend_id = ?"],
+    sql: `SELECT 'blocked' AS state FROM friend_blocks WHERE user_id = ? AND blocked_id = ?
+          UNION ALL SELECT state FROM friends WHERE user_id = ? AND friend_id = ? LIMIT 1`,
+    args: ["query-cost", "x", "query-cost", "x"],
+    max: 10,
+  },
+  {
+    name: "comptes bloqués (listBlocked)",
+    db: "users",
+    optional: true,
+    source: ["lib/auth/friends.ts", "FROM friend_blocks b JOIN users u ON u.id = b.blocked_id"],
+    sql: `SELECT b.created_at, u.tag FROM friend_blocks b JOIN users u ON u.id = b.blocked_id
+          WHERE b.user_id = ? AND u.status = 'active' LIMIT 500`,
+    args: ["query-cost"],
+    max: 20,
+  },
+  {
     /* Les plafonds de act() (amis, demandes reçues/envoyées) : un préfixe de
        la clé primaire, jamais la table. */
     name: "plafonds d'amis (act, count)",

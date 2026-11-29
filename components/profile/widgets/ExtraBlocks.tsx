@@ -1430,9 +1430,16 @@ export function ThemesBlock({
 }) {
   const { t } = useTranslation();
   const useSample = !favs.length && !!sample?.length;
+  /* V2-S-6 (28/11/2026, revu le 29/11) : la liste vient de la disposition,
+     écrite par le navigateur du propriétaire. Seuls les ids invalides sont
+     écartés (non entiers, ≥ 10 M) : chacun coûterait deux requêtes à chaque
+     visiteur. Le nombre est déjà borné par THEMES_MAX (extraParse.ts) ; pas de
+     filtre sur la liste servie, qui masquait des entrées privées AniList. */
+  favs = favs.filter((f) => Number.isInteger(f.a) && f.a > 0 && f.a < 10_000_000);
   const ids = useMemo(
     () => Array.from(new Set(useSample ? sample! : favs.map((f) => f.a))),
-    [favs, sample, useSample],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [favs.map((f) => f.a).join(","), sample, useSample],
   );
   const meta = useAnimeMeta(ids, entries);
   const themes = useThemes(ids);

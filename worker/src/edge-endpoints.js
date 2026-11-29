@@ -53,6 +53,20 @@ function safeParse(s) {
   }
 }
 
+/* V4N-9 (29/11/2026) : limite par IP, en mémoire de l'isolat (approximative,
+   sans coût KV). */
+const hits = new Map();
+function tropVite(key, max, windowMs) {
+  const now = Date.now();
+  if (hits.size > 5000) hits.clear();
+  const cur = hits.get(key);
+  if (!cur || cur.reset <= now) {
+    hits.set(key, { n: 1, reset: now + windowMs });
+    return false;
+  }
+  return ++cur.n > max;
+}
+
 /** GET /w/broadcast — serve the current broadcast from KV. */
 async function handleBroadcast(env) {
   const empty = { title: null, message: null, show: false };
@@ -100,6 +114,8 @@ function clientIp(request) {
 async function handleTrack(request, env, ctx) {
   // Never block the caller (mirrors the Vercel route's fail-open contract).
   if (isBot(request)) return json({ ok: true, bot: true });
+  // V4N-9 (29/11/2026) : une vue par navigation, 60/min est très large.
+  if (tropVite(`t:${clientIp(request)}`, 60, 60_000)) return json({ ok: true, stored: false, reason: "rate" });
 
   let body;
   try {
@@ -179,12 +195,17 @@ async function handleTrack(request, env, ctx) {
 // depuis un VRAI appareil (l'iPhone), pourquoi le lecteur abandonne une source
 // — Chrome pilote ne reproduit ni le HLS natif de Safari ni ses regles
 // d'autoplay (28/09/2026). Aucun cout Vercel : KV, 3 jours.
-// Quota KV gratuit : 1 000 ecritures/jour. Seules les sessions `?diag=1`
+// Quota KV gratuit : 1 000 ecritures/jour. Seules les sessions `?diag=<jeton>`
 // ecrivent, une fois par envoi (a chaque abandon, a la sortie, toutes les
 // 25 s au plus).
 const DIAG_MAX = 16 * 1024;
 
 async function handleDiagPost(request, env, ctx) {
+  /* V4N-9 (29/11/2026) : chaque envoi écrit dans KV (1 000/jour) — réservé à
+     qui porte le jeton (`?diag=<DIAG_TOKEN>`, lib/diag.ts). */
+  const k = new URL(request.url).searchParams.get("k");
+  if (!env.DIAG_TOKEN || k !== env.DIAG_TOKEN) return json({ error: "Not found" }, 404);
+  if (tropVite(`d:${clientIp(request)}`, 30, 60_000)) return json({ ok: false }, 429);
   const ua = request.headers.get("user-agent") || "";
   if (!BROWSER_UA.test(ua) || BOT_UA.test(ua)) return json({ ok: true, bot: true });
   const texte = (await request.text()).slice(0, DIAG_MAX);

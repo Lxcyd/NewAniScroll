@@ -91,7 +91,7 @@ interface PartyOpts {
   onSelfRemoved?: (reason: "kick" | "ban" | "leave") => void;
   /** Called when a join attempt is rejected (banned / locked room / reaped for
    *  inactivity). The page should strip `?party` and surface the reason. */
-  onJoinRejected?: (reason: "banned" | "locked" | "notfound" | "inactive") => void;
+  onJoinRejected?: (reason: "banned" | "locked" | "full" | "notfound" | "inactive") => void;
 }
 
 export function useWatchParty(
@@ -284,7 +284,7 @@ export function useWatchParty(
   // detect it concurrently (SSE re-join + presence beat on wake). The flag is
   // set synchronously BEFORE any await, so a second caller bails immediately.
   const rejectOnce = useCallback(
-    (reason: "banned" | "locked" | "notfound" | "inactive") => {
+    (reason: "banned" | "locked" | "full" | "notfound" | "inactive") => {
       if (rejectedRef.current) return;
       rejectedRef.current = true;
       teardown();
@@ -378,8 +378,10 @@ export function useWatchParty(
   // Join (and re-join on reconnect): pulls authoritative snapshot + history.
   // Handles rejections (banned / locked / not found) explicitly so the page can
   // strip ?party and tell the user why, instead of showing an empty room.
-  const join = useCallback(async () => {
-    if (!roomId) return;
+  /* Rend true quand le serveur a admis le membre (V2-A-10, 28/11/2026 : le
+     jeton Ably n'est plus remis qu'à un membre, la connexion l'attend). */
+  const join = useCallback(async (): Promise<boolean> => {
+    if (!roomId) return false;
     let data: any = null;
     try {
       const g = guestRef.current;
@@ -399,16 +401,18 @@ export function useWatchParty(
               ? "inactive"
               : /lock/i.test(msg)
                 ? "locked"
-                : "notfound";
+                : /full/i.test(msg)
+                  ? "full"
+                  : "notfound";
           rejectOnce(reason); // idempotent — concurrent presence/join reject won't double-toast
         }
-        return;
+        return false;
       }
       data = await res.json();
     } catch {
-      return;
+      return false;
     }
-    if (!data) return;
+    if (!data) return false;
     setJoinedRoomId(roomId);
     if (data.me?.userId) setConfirmedId(String(data.me.userId));
     if (data.snapshot) {
@@ -440,6 +444,7 @@ export function useWatchParty(
       lastSnapshotEvent.current = ev;
       remoteHandlers.current.forEach((h) => h(ev));
     }
+    return true;
   }, [roomId, reconcileSnapshot, rejectOnce]);
 
   // Dispatch inbound SSE events.
@@ -546,7 +551,7 @@ export function useWatchParty(
     // Eager join: catches ban / locked-room rejection immediately (the token
     // route 403s banned users, but locked-room / inactivity rejection is owned
     // by join(), so we can't rely on the realtime connection alone).
-    join();
+    const joined = join();
 
     // Ably is a client-only dependency (it touches WebSocket/window), so import
     // it dynamically to keep it out of the SSR bundle.
@@ -557,7 +562,16 @@ export function useWatchParty(
       } catch {
         return; // Ably failed to load — feature degrades (no live sync).
       }
-      if (cancelled || removedRef.current) return;
+      /* V2-A-10 (28/11/2026) : le jeton n'est remis qu'à un MEMBRE du salon —
+         on attend donc l'admission (le chargement d'Ably court pendant ce
+         temps). Un échec passager est retenté une fois ; un refus (banni,
+         verrouillé, inactif) a déjà fermé le salon par rejectOnce. */
+      let admitted = await joined;
+      if (!admitted && !cancelled && !removedRef.current && !rejectedRef.current) {
+        await new Promise((r) => setTimeout(r, 2000));
+        if (!cancelled && !removedRef.current && !rejectedRef.current) admitted = await join();
+      }
+      if (cancelled || removedRef.current || rejectedRef.current) return;
       // Ably v2 exposes Realtime both as a named export and on the default
       // export; accept either so bundler interop differences don't break it.
       const AblyRealtime =
@@ -653,6 +667,8 @@ export function useWatchParty(
           const err = await res.json().catch(() => ({}));
           if (/inactiv/i.test(String(err?.error || ""))) {
             rejectOnce("inactive"); // idempotent — won't double-toast vs join()
+          } else if (/full/i.test(String(err?.error || ""))) {
+            rejectOnce("full"); // place reprise pendant l'absence
           }
         }
       } catch {

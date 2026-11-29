@@ -143,7 +143,13 @@ export function setsOf(d: Derived): PublishedSets {
 /** Chez le visiteur : reporte les ensembles publiés sur ce qu'il a recalculé. */
 export function applySets(d: Derived, x: PublishedSets | undefined): Derived {
   if (!x) return d;
-  const od = x.od ?? {};
+  /* B-3 (28/11/2026) : seuls les anime de la liste servie comptent ; un id
+     publié hors de la liste ne gonfle plus un détail. */
+  const listed = new Set(d.entries.map((e) => e.mediaId));
+  const inList = <T extends [number, number]>(l?: T[]) => (l ?? []).filter((p) => listed.has(p[0]));
+  const idsIn = (l?: number[]) => (l ?? []).filter((id) => listed.has(id));
+  const od: Record<string, number[]> = {};
+  for (const [k, l] of Object.entries(x.od ?? {})) od[k] = idsIn(l);
   /* Les entrées sont celles que le visiteur vient de construire
      (visitorProgress) : on les complète sur place, pour que toutes les vues
      (entries, completed, seen) voient la même œuvre. */
@@ -151,21 +157,28 @@ export function applySets(d: Derived, x: PublishedSets | undefined): Derived {
     const pop = new Map(x.pp);
     for (const e of d.entries) e.popularity = pop.get(e.mediaId) ?? null;
   }
+  /* B-3 : les favoris publiés COMPLÈTENT ceux que la page connaît (elle n'en
+     reçoit qu'une page AniList), sans les remplacer. V2-R-3 (28/11/2026) : PAS
+     filtrés par la liste — un favori AniList n'a pas à y être (le détail en
+     perdait), et c'est la déclaration du propriétaire, comme sa liste. */
+  const favs = d.favouriteIds;
+  const fv = !x.fv ? favs : [...new Set([...(favs ?? []), ...x.fv])];
   const byMedia = new Map(d.entries.map((e) => [e.mediaId, e]));
   const franchises = x.fr
     ? x.fr.map((g) => g.map((id) => byMedia.get(id)).filter((e): e is NonNullable<typeof e> => !!e)).filter((g) => g.length > 1)
     : d.franchises;
   return {
     ...d,
-    sameDayAt: new Map(x.sd ?? []),
-    onlyLastIds: new Set(x.ol ?? []),
-    neverSkippedIds: new Set(x.ns ?? []),
-    finalOnAir: new Map(x.fo ?? []),
-    onAirByAnime: new Map(x.oa ?? []),
-    episodesByAnime: new Map([...d.episodesByAnime, ...(x.ep ?? [])]),
-    lastSeenAt: new Map([...d.lastSeenAt, ...(x.ls ?? [])]),
+    sameDayAt: new Map(inList(x.sd)),
+    onlyLastIds: new Set(idsIn(x.ol)),
+    neverSkippedIds: new Set(idsIn(x.ns)),
+    finalOnAir: new Map(inList(x.fo)),
+    onAirByAnime: new Map(inList(x.oa)),
+    /* V2-B-11 (28/11/2026) : ceux-là aussi, seulement dans la liste servie. */
+    episodesByAnime: new Map([...d.episodesByAnime, ...inList(x.ep)]),
+    lastSeenAt: new Map([...d.lastSeenAt, ...inList(x.ls)]),
     animeOnDate: (m, day) => od[`${m}-${day}`] ?? [],
-    favouriteIds: x.fv ?? d.favouriteIds,
+    favouriteIds: fv,
     franchises,
   };
 }

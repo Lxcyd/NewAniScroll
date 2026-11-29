@@ -304,10 +304,15 @@ export async function flagPlayerMap(
   lang: PlayerLang,
   reason: string,
   proven = false,
+  /** V2-A-2 (28/11/2026) : un rapport sans compte. La troisième voix
+      retrograde en `heuristic` (toujours servi, revérifié), jamais en
+      `broken` : des rapports anonymes ne peuvent pas éteindre un lecteur. */
+  anonymous = false,
 ): Promise<void> {
   const db = getTursoClient();
   if (!db) return;
   const now = Math.floor(Date.now() / 1000);
+  const demoted = anonymous ? "heuristic" : "broken";
   try {
     await db.execute({
       sql: proven
@@ -325,7 +330,7 @@ export async function flagPlayerMap(
               expires_at = ?,
               status     = CASE
                              WHEN fail_count + 1 >= 3 AND status = 'verified'
-                             THEN 'broken' ELSE status
+                             THEN '${demoted}' ELSE status
                            END
             WHERE ani_id = ? AND source = ? AND lang = ?`,
       args: [reason, now, aniId, source, lang],

@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/userData";
 import { finsOf } from "@/lib/anilist/feedFins";
 import { mergeFeed, validEvent as valid } from "@/lib/anilist/feedMerge";
+import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 
 /**
  * Le fil d'activité AniList du compte (cf. lib/anilist/feedImport.ts).
@@ -24,6 +25,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const user = await requireUser(req, res);
   if (!user) return;
   if (!user.anilistId) return res.status(409).json({ error: "no-anilist" });
+
+  /* V2-B-2 (28/11/2026) : aucune limite — chaque POST relit et réécrit jusqu'à
+     2 Mo. L'import du passé envoie une fois toutes les dix pages AniList (~3 /
+     min au plus, AniList bornant à 30 requêtes/min) : 60 / 10 min le laisse
+     passer, et un refus est repris à la visite suivante (feedImport.ts). Le
+     GET, lui, en mémoire (pas d'écriture Turso par lecture). */
+  const gate =
+    req.method === "POST"
+      ? await checkThrottle(`feed:${user.id}`, 60, 10 * 60 * 1000)
+      : memoryThrottle(`feed:get:${user.id}`, 120, 10 * 60 * 1000);
+  if (!gate.ok) {
+    res.setHeader("Retry-After", String(Math.ceil(gate.retryAfterMs / 1000)));
+    return res.status(429).json({ error: "rate", retryAfterMs: gate.retryAfterMs });
+  }
 
   if (req.method === "GET") {
     const feed = await getAnilistFeed(user.id);

@@ -1179,6 +1179,7 @@ export default function Watch({
       if (reason === "banned") notify.error(t("party.toastBanned"));
       else if (reason === "inactive") notify.error(t("party.toastInactive"));
       else if (reason === "locked") notify.error(t("party.toastLocked"));
+      else if (reason === "full") notify.error(t("party.toastFull"));
       else notify.error(t("party.toastNotFound"));
       stripParty();
     },

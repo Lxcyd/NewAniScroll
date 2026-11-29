@@ -39,6 +39,8 @@ export function validEvent(x: unknown, nowMs: number): x is FeedEvent {
     t < nowMs / 1000 + 86_400 &&
     Number.isInteger(m) &&
     m > 0 &&
+    /* B-5 (28/11/2026) : recoupement bon marché, un id AniList plausible. */
+    m < 10_000_000 &&
     Number.isInteger(ep) &&
     ep > 0 &&
     ep < 10_000

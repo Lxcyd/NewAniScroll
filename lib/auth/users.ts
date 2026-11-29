@@ -11,6 +11,7 @@ import { usersDb as db } from "../db/turso-users";
 import { mintTag, ulid } from "./ids";
 import { open, seal } from "./secretBox";
 import { normalizeUsername, sanitizeUsername } from "./username";
+import { cleanBadgesPayload } from "../badges/serverClean";
 
 export type UserRecord = {
   id: string;
@@ -40,10 +41,12 @@ export type UserRecord = {
   status: "active" | "disabled";
   createdAt: number;
   lastSeenAt: number;
+  /** Version de session, cf. lib/auth/sessionVersion (29/11/2026). */
+  sessionVersion: number;
 };
 
 /** What a client is ever allowed to see. Never carries `passwordHash`. */
-export type PublicUser = Omit<UserRecord, "passwordHash" | "usernameLower" | "profilePrivate">;
+export type PublicUser = Omit<UserRecord, "passwordHash" | "usernameLower" | "profilePrivate" | "sessionVersion">;
 
 function str(v: unknown): string | null {
   return typeof v === "string" ? v : null;
@@ -72,11 +75,12 @@ function toRecord(row: Row): UserRecord {
     status: row.status === "disabled" ? "disabled" : "active",
     createdAt: Number(row.created_at),
     lastSeenAt: Number(row.last_seen_at),
+    sessionVersion: Number(row.session_version ?? 0),
   };
 }
 
 export function toPublicUser(u: UserRecord): PublicUser {
-  const { passwordHash, usernameLower, profilePrivate, ...rest } = u;
+  const { passwordHash, usernameLower, profilePrivate, sessionVersion, ...rest } = u;
   return rest;
 }
 
@@ -85,7 +89,8 @@ export function toPublicUser(u: UserRecord): PublicUser {
    de session. Une colonne lue par toRecord doit etre ajoutee ici. */
 const SELECT = `SELECT id, tag, username, username_lower, email, email_verified_at,
   password_hash, anilist_id, anilist_name, avatar_url, anilist_avatar_url,
-  profile_banner, profile_layout, profile_private, role, status, created_at, last_seen_at FROM users`;
+  profile_banner, profile_layout, profile_private, role, status, created_at, last_seen_at,
+  session_version FROM users`;
 
 async function findOne(sql: string, args: unknown[]): Promise<UserRecord | null> {
   const client = await db();
@@ -358,6 +363,31 @@ export async function attachOrAbsorbAniList(
     { sql: `DELETE FROM auth_tokens WHERE user_id = ?`, args: [source.id] },
     { sql: `DELETE FROM users WHERE id = ?`, args: [source.id] },
   ];
+  /* V2-B-12 (28/11/2026) : les badges se FUSIONNENT (union, plus ancienne date,
+     retraits, sceaux des deux lignes), comme entre deux appareils — copiés bruts,
+     la collection de la cible était perdue et la source passait sans nettoyage. */
+  const badgesOf = (id: string) => {
+    const r = stored.rows.find((x) => String(x.user_id) === id && String(x.kind) === "badges");
+    try {
+      return r ? JSON.parse(String(r.payload)) : null;
+    } catch {
+      return null;
+    }
+  };
+  const srcBadges = badgesOf(source.id);
+  if (srcBadges) {
+    const merged = cleanBadgesPayload(badgesOf(userId), srcBadges, Date.now(), true);
+    const revOf = (id: string) =>
+      Number(stored.rows.find((x) => String(x.user_id) === id && String(x.kind) === "badges")?.rev ?? 0);
+    const prevRev = revOf(userId) || revOf(source.id) || 1;
+    newest.set("badges", {
+      user_id: source.id,
+      kind: "badges",
+      payload: JSON.stringify(merged),
+      rev: prevRev,
+      updated_at: Date.now(),
+    } as unknown as Row);
+  }
   for (const [kind, row] of newest) {
     if (String(row.user_id) !== source.id) continue; // the target's own is newer
     statements.push({
@@ -560,6 +590,15 @@ export async function setProfilePrivateCache(userId: string, value: string) {
 export async function forgetProfilePrivate(name: string) {
   const client = await db();
   if (!client || !name) return;
+  /* V2-A-3 (28/11/2026) : la clé d'un compte sans AniList est `u:<id>`
+     (lib/auth/legacyProfile.ts) — oubliée par l'id. */
+  if (name.startsWith("u:")) {
+    await client.execute({
+      sql: `UPDATE users SET profile_private = NULL WHERE id = ? AND profile_private IS NOT NULL`,
+      args: [name.slice(2)],
+    });
+    return;
+  }
   const n = name.toLowerCase();
   await client.execute({
     sql: `UPDATE users SET profile_private = NULL
@@ -569,13 +608,17 @@ export async function forgetProfilePrivate(name: string) {
   });
 }
 
-export async function setPasswordHash(userId: string, passwordHash: string) {
+/** Change le mot de passe ET la version de session (29/11/2026) : les autres
+ *  sessions tombent. Rend la nouvelle version. */
+export async function setPasswordHash(userId: string, passwordHash: string): Promise<number | null> {
   const client = await db();
-  if (!client) return;
-  await client.execute({
-    sql: `UPDATE users SET password_hash = ? WHERE id = ?`,
+  if (!client) return null;
+  const res = await client.execute({
+    sql: `UPDATE users SET password_hash = ?, session_version = COALESCE(session_version, 0) + 1
+           WHERE id = ? RETURNING session_version`,
     args: [passwordHash, userId],
   });
+  return res.rows[0] ? Number(res.rows[0].session_version) : null;
 }
 
 export async function markEmailVerified(userId: string) {

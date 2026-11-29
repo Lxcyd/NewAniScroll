@@ -7,6 +7,11 @@
  * lecture passe par la clé primaire. Les invités n'ont pas de ligne `users` et
  * n'ont donc pas d'amis.
  *
+ * BLOCAGE (29/11/2026) : à sens unique (`friend_blocks`). Il retire l'amitié
+ * et les demandes ; la personne bloquée n'en est pas informée : sa nouvelle
+ * demande s'affiche « envoyée » chez elle (sa seule ligne « out »), et rien
+ * n'arrive chez celui qui l'a bloquée — comme une demande ignorée.
+ *
  * L'identité publique est le TAG (6 caractères), comme dans l'adresse d'un
  * profil : l'identifiant interne ne sort jamais d'ici.
  *
@@ -30,6 +35,7 @@ const MAX_PENDING_OUT = 100;
 /* Côté receveur aussi : sans plafond, une poignée de comptes pouvait noyer
    quelqu'un sous les demandes. Au-delà, les nouvelles demandes sont refusées. */
 const MAX_PENDING_IN = 200;
+const MAX_BLOCKS = 500;
 const TASTE_KIND = "taste";
 const MAX_TASTE_TITLES = 2000;
 const TAG_RE = /^[0-9A-Za-z]{6}$/;
@@ -83,6 +89,19 @@ export async function listFriends(
   return out;
 }
 
+/** Les comptes que j'ai bloqués (moi seul les vois). */
+export async function listBlocked(userId: string): Promise<FriendCard[]> {
+  const client = await db();
+  if (!client) return [];
+  const r = await client.execute({
+    sql: `SELECT b.created_at AS updated_at, ${CARD_COLS}
+          FROM friend_blocks b JOIN users u ON u.id = b.blocked_id
+          WHERE b.user_id = ? AND u.status = 'active' LIMIT ?`,
+    args: [userId, MAX_BLOCKS],
+  });
+  return r.rows.map(cardOf).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * Les amis d'un profil, pour qui le visite (acceptés seulement). Un profil
  * PRIVÉ (réglage du profil Prisma, comme pages/en/profile/[user].tsx) ne
@@ -99,30 +118,36 @@ export async function publicFriends(tag: string, viewerId: string | null): Promi
   if (!row) return [];
   const id = String(row.id);
   if (id !== viewerId) {
-    const key = String(row.anilist_name || row.username || "");
-    if (key) {
-      const { getUser } = await import("@/prisma/user");
-      const viewed = await getUser(key, false).catch(() => null);
-      if (viewed?.setting?.private === true) return [];
-    }
+    /* V2-A-3 (28/11/2026) : la même clé que la page de profil — nom AniList,
+       sinon `u:<id>` (lib/auth/legacyProfile.ts), plus le pseudo libre. */
+    const { readLegacySetting } = await import("./legacyProfile");
+    const viewed = await readLegacySetting({
+      id,
+      username: row.username != null ? String(row.username) : null,
+      anilistName: row.anilist_name != null ? String(row.anilist_name) : null,
+    }).catch(() => null);
+    if (viewed?.setting?.private === true) return [];
   }
   return (await listFriends(id)).friends;
 }
 
 /** Où en est-on avec quelqu'un. */
-export async function relation(userId: string, tag: string): Promise<FriendState | "none" | "self" | null> {
+export async function relation(userId: string, tag: string): Promise<FriendState | "blocked" | "none" | "self" | null> {
   const client = await db();
   const other = await idOfTag(tag);
   if (!client || !other) return null;
   if (other === userId) return "self";
+  /* Un blocage retire mes lignes `friends` : une seule des deux branches répond. */
   const r = await client.execute({
-    sql: `SELECT state FROM friends WHERE user_id = ? AND friend_id = ?`,
-    args: [userId, other],
+    sql: `SELECT 'blocked' AS state FROM friend_blocks WHERE user_id = ? AND blocked_id = ?
+          UNION ALL SELECT state FROM friends WHERE user_id = ? AND friend_id = ?
+          LIMIT 1`,
+    args: [userId, other, userId, other],
   });
-  return (r.rows[0]?.state as FriendState) ?? "none";
+  return (r.rows[0]?.state as FriendState | "blocked") ?? "none";
 }
 
-export type FriendAction = "request" | "accept" | "remove";
+export type FriendAction = "request" | "accept" | "remove" | "block" | "unblock";
 
 /**
  * Une demande ; accepter ; retirer (refuser, annuler ou ne plus être amis :
@@ -132,11 +157,52 @@ export async function act(
   userId: string,
   tag: string,
   action: FriendAction,
-): Promise<FriendState | "none" | "error" | "full" | "throttled"> {
+): Promise<FriendState | "blocked" | "none" | "error" | "full" | "throttled"> {
   const client = await db();
   const other = await idOfTag(tag);
   if (!client || !other || other === userId) return "error";
   const now = Date.now();
+  const dropPair = [
+    { sql: `DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, args: [userId, other] },
+    { sql: `DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, args: [other, userId] },
+  ];
+  /* Qui bloque qui : deux lectures sur la clé primaire. */
+  const blocks = (
+    await client.execute({
+      sql: `SELECT user_id FROM friend_blocks WHERE user_id = ? AND blocked_id = ?
+            UNION ALL SELECT user_id FROM friend_blocks WHERE user_id = ? AND blocked_id = ?`,
+      args: [userId, other, other, userId],
+    })
+  ).rows.map((r) => String(r.user_id));
+  const iBlock = blocks.includes(userId);
+  const blockedMe = blocks.includes(other);
+
+  if (action === "block") {
+    if (!iBlock) {
+      const n = await client.execute({ sql: `SELECT COUNT(*) AS n FROM friend_blocks WHERE user_id = ?`, args: [userId] });
+      if (Number(n.rows[0]?.n) >= MAX_BLOCKS) return "full";
+    }
+    await client.batch(
+      [
+        { sql: `INSERT OR IGNORE INTO friend_blocks (user_id, blocked_id, created_at) VALUES (?, ?, ?)`, args: [userId, other, now] },
+        ...dropPair,
+      ],
+      "write",
+    );
+    return "blocked";
+  }
+  if (action === "unblock") {
+    if (!iBlock) return ((await relation(userId, tag)) as FriendState | "none" | null) ?? "none";
+    /* La paire aussi : une demande « out » orpheline gênerait la suivante. */
+    await client.batch(
+      [{ sql: `DELETE FROM friend_blocks WHERE user_id = ? AND blocked_id = ?`, args: [userId, other] }, ...dropPair],
+      "write",
+    );
+    return "none";
+  }
+  /* Qui a bloqué doit débloquer avant toute demande. */
+  if (iBlock) return action === "remove" ? "blocked" : "error";
+
   const cur = (
     await client.execute({ sql: `SELECT state FROM friends WHERE user_id = ? AND friend_id = ?`, args: [userId, other] })
   ).rows[0]?.state as FriendState | undefined;
@@ -151,13 +217,7 @@ export async function act(
     ) || 0;
 
   if (action === "remove") {
-    await client.batch(
-      [
-        { sql: `DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, args: [userId, other] },
-        { sql: `DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, args: [other, userId] },
-      ],
-      "write",
-    );
+    await client.batch(dropPair, "write");
     return "none";
   }
 
@@ -200,16 +260,21 @@ export async function act(
     checkThrottle(`friend-pair:${userId}:${other}`, 3, 86400_000),
   ]);
   if (!perHour.ok || !perPair.ok) return "throttled";
+  /* Bloqué : mêmes contrôles, même réponse, mais seule MA ligne est écrite. */
   const ins = await client.batch(
     [
       {
         sql: `INSERT OR IGNORE INTO friends (user_id, friend_id, state, created_at, updated_at) VALUES (?, ?, 'out', ?, ?)`,
         args: [userId, other, now, now],
       },
-      {
-        sql: `INSERT OR IGNORE INTO friends (user_id, friend_id, state, created_at, updated_at) VALUES (?, ?, 'in', ?, ?)`,
-        args: [other, userId, now, now],
-      },
+      ...(blockedMe
+        ? []
+        : [
+            {
+              sql: `INSERT OR IGNORE INTO friends (user_id, friend_id, state, created_at, updated_at) VALUES (?, ?, 'in', ?, ?)`,
+              args: [other, userId, now, now],
+            },
+          ]),
     ],
     "write",
   );
@@ -260,7 +325,10 @@ async function byName(client: NonNullable<Awaited<ReturnType<typeof db>>>, low: 
  * sinon par début de pseudo ou de nom AniList (`byName`) : des plages sur
  * index, jamais un LIKE, qui lirait toute la table.
  */
-export async function searchUsers(userId: string, q: string): Promise<(FriendCard & { state: FriendState | "none" })[]> {
+export async function searchUsers(
+  userId: string,
+  q: string,
+): Promise<(FriendCard & { state: FriendState | "blocked" | "none" })[]> {
   const client = await db();
   if (!client) return [];
   const text = q.trim();
@@ -289,11 +357,14 @@ export async function searchUsers(userId: string, q: string): Promise<(FriendCar
   });
   const others = rows.filter((r) => String(r.id) !== userId);
   if (!others.length) return [];
+  const ids = others.map((r) => String(r.id));
+  const marks = ids.map(() => "?").join(",");
   const states = await client.execute({
-    sql: `SELECT friend_id, state FROM friends WHERE user_id = ? AND friend_id IN (${others.map(() => "?").join(",")})`,
-    args: [userId, ...others.map((r) => String(r.id))],
+    sql: `SELECT friend_id, state FROM friends WHERE user_id = ? AND friend_id IN (${marks})
+          UNION ALL SELECT blocked_id, 'blocked' FROM friend_blocks WHERE user_id = ? AND blocked_id IN (${marks})`,
+    args: [userId, ...ids, userId, ...ids],
   });
-  const stateOf = new Map(states.rows.map((r) => [String(r.friend_id), r.state as FriendState]));
+  const stateOf = new Map(states.rows.map((r) => [String(r.friend_id), r.state as FriendState | "blocked"]));
   return others.map((r) => ({ ...cardOf(r), state: stateOf.get(String(r.id)) ?? "none" }));
 }
 
@@ -323,7 +394,8 @@ export function cleanFav(raw: unknown): string[] {
   const out: string[] = [];
   for (const v of raw) {
     const k = String(v);
-    if (/^d{1,7}$/.test(k) && !out.includes(k)) out.push(k);
+    /* A-3 (28/11/2026) : l'antislash manquait, tous les favoris étaient jetés. */
+    if (/^\d{1,7}$/.test(k) && !out.includes(k)) out.push(k);
     if (out.length >= MAX_FAV) break;
   }
   return out;
@@ -395,6 +467,33 @@ export async function moveFriends(fromId: string, toId: string): Promise<void> {
       { sql: `DELETE FROM friends WHERE user_id = ? OR friend_id = ?`, args: [fromId, fromId] },
       /* Deux comptes qui étaient amis entre eux deviennent un seul. */
       { sql: `DELETE FROM friends WHERE user_id = ? AND friend_id = ?`, args: [toId, toId] },
+      /* Les blocages suivent, dans les deux sens (29/11/2026). */
+      { sql: `UPDATE OR IGNORE friend_blocks SET user_id = ? WHERE user_id = ?`, args: [toId, fromId] },
+      { sql: `UPDATE OR IGNORE friend_blocks SET blocked_id = ? WHERE blocked_id = ?`, args: [toId, fromId] },
+      { sql: `DELETE FROM friend_blocks WHERE user_id = ?`, args: [fromId] },
+      { sql: `DELETE FROM friend_blocks WHERE blocked_id = ?`, args: [fromId] },
+      { sql: `DELETE FROM friend_blocks WHERE user_id = ? AND blocked_id = ?`, args: [toId, toId] },
+      /* Une paire héritée de l'ancien compte ne contourne pas un blocage. */
+      {
+        sql: `DELETE FROM friends WHERE user_id = ? AND friend_id IN
+                (SELECT blocked_id FROM friend_blocks WHERE user_id = ?)`,
+        args: [toId, toId],
+      },
+      {
+        sql: `DELETE FROM friends WHERE friend_id = ? AND user_id IN
+                (SELECT blocked_id FROM friend_blocks WHERE user_id = ?)`,
+        args: [toId, toId],
+      },
+      {
+        sql: `DELETE FROM friends WHERE friend_id = ? AND user_id IN
+                (SELECT user_id FROM friend_blocks WHERE blocked_id = ?)`,
+        args: [toId, toId],
+      },
+      {
+        sql: `DELETE FROM friends WHERE user_id = ? AND state <> 'out' AND friend_id IN
+                (SELECT user_id FROM friend_blocks WHERE blocked_id = ?)`,
+        args: [toId, toId],
+      },
     ],
     "write",
   );
@@ -407,6 +506,8 @@ export async function dropFriends(userId: string): Promise<void> {
     [
       { sql: `DELETE FROM friends WHERE user_id = ?`, args: [userId] },
       { sql: `DELETE FROM friends WHERE friend_id = ?`, args: [userId] },
+      { sql: `DELETE FROM friend_blocks WHERE user_id = ?`, args: [userId] },
+      { sql: `DELETE FROM friend_blocks WHERE blocked_id = ?`, args: [userId] },
     ],
     "write",
   );

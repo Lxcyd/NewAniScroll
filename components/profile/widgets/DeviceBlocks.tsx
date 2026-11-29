@@ -19,6 +19,7 @@ import type { ProfileTitle } from "@/lib/profile/types";
 import { readProgressMap, PROGRESS_EVENT } from "@/lib/watch/progress";
 import { Bar, EmptyBlock, useAgo, useRowsEntrance } from "./common";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
+import { fetchEpisodes } from "@/lib/profile/episodeStream";
 
 /**
  * Les deux widgets d'activité de lecture.
@@ -180,10 +181,10 @@ function useEpisodeImage(aniId: number, n: number, enabled: boolean): string | n
     setImg(null);
     if (!enabled) return;
     let off = false;
-    /* Chargé à la demande : le module porte aussi la résolution des lecteurs,
-       dont le profil n'a pas besoin pour une vignette. */
-    import("@/lib/profile/episodeStream")
-      .then((m) => m.fetchEpisodes(aniId))
+    /* Import statique : PlateBackground charge deja ce module sur le profil, et
+       l'import() dynamique d'un module aussi importe statiquement casse
+       Turbopack (« module factory is not available »). */
+    fetchEpisodes(aniId)
       .then((eps) => {
         if (!off) setImg(eps.find((e) => e.n === n)?.img ?? null);
       })

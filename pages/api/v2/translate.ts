@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
+import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 
 /**
  * On-demand text translation for AniList descriptions (and any other
@@ -187,6 +188,13 @@ export default async function handler(
     }
   } catch {
     /* Redis down — fall through to a live translation. */
+  }
+
+  /* V4N-6 (29/11/2026) : seuls les textes jamais traduits comptent (chacun
+     ecrit une cle Upstash). Au-dela : texte d'origine, sans cache. */
+  if (!memoryThrottle(`translate:${clientIp(req)}`, 200, 10 * 60 * 1000).ok) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json({ text, translated: false });
   }
 
   // 2. Live translate.
