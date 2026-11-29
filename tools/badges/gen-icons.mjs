@@ -62,13 +62,25 @@ const CUSTOM = {
 };
 
 /* Hors Material : fantôme d'Halloween (24/09/2026), pris dans Tabler (déjà
-   arrondi) ; `ghost` ci-dessus n'est qu'un visage. Coffre au trésor (One Piece)
-   et shuriken (Ninja), pris dans Game Icons. */
+   arrondi) ; `ghost` ci-dessus n'est qu'un visage. */
 const OTHER = {
   phantom: ["tb", "TbGhost"],
-  /* Game Icons (29/11/2026, Luc) : Material n'a ni coffre ni shuriken. */
-  treasure: ["gi", "GiOpenTreasureChest"],
-  shuriken: ["gi", "GiShuriken"],
+};
+
+/* Dessinés au TRAIT (29/11/2026) : Material n'a ni coffre ni shuriken, et les
+   jeux pleins (Game Icons) jurent à côté. Trait de 2 sur 24, bouts et angles
+   ronds : l'épaisseur et l'arrondi des glyphes Rounded en graisse 400. */
+const STROKE = {
+  treasure: [
+    "M4 11V9a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
+    "M4 11h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z",
+    "M10.5 10h3v3a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1z",
+    "M8 4.5V11M16 4.5V11",
+  ],
+  shuriken: [
+    "M9.2 9.2Q11 4 15.5 2.5Q13.6 6.5 14.8 9.2Q20 11 21.5 15.5Q17.5 13.6 14.8 14.8Q13 20 8.5 21.5Q10.4 17.5 9.2 14.8Q4 13 2.5 8.5Q6.5 10.4 9.2 9.2z",
+    "M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  ],
 };
 
 const glyphs = [...new Set(Object.values(MI))].sort();
@@ -95,8 +107,12 @@ const defs = glyphs
 const customDefs = Object.entries(CUSTOM)
   .map(([key, d]) => `const C_${key} = sym24(${JSON.stringify(d)});`)
   .join("\n");
+const strokeDefs = Object.entries(STROKE)
+  .map(([key, ds]) => `const L_${key} = line24(${ds.map((d) => JSON.stringify(d)).join(", ")});`)
+  .join("\n");
 const rows = [
   ...Object.entries(CUSTOM).map(([key]) => `  ${key}: C_${key},`),
+  ...Object.entries(STROKE).map(([key]) => `  ${key}: L_${key},`),
   ...Object.entries(MI).map(([key, g]) => `  ${key}: ${ident(g)},`),
   ...Object.entries(OTHER).map(([key, [, name]]) => `  ${key}: ${name},`),
 ].join("\n");
@@ -131,8 +147,19 @@ const sym = (...d: string[]): IconType =>
 const sym24 = (d: string): IconType =>
   GenIcon({ tag: "svg", attr: { viewBox: "0 0 24 24" }, child: [{ tag: "path", attr: { d }, child: [] }] }) as IconType;
 
+const line24 = (...d: string[]): IconType =>
+  GenIcon({
+    tag: "svg",
+    attr: {
+      viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+      strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round",
+    },
+    child: d.map((p) => ({ tag: "path", attr: { d: p }, child: [] })),
+  }) as IconType;
+
 ${defs}
 ${customDefs}
+${strokeDefs}
 
 export const BADGE_ICONS: Record<string, IconType> = {
 ${rows}
