@@ -552,7 +552,7 @@ export const CATALOG = {
     ["hokage", "m", "shuriken", "", works("naruto"),
       "Ninja", "Termine Naruto et Naruto Shippuden.",
       "Ninja", "Finish Naruto and Naruto Shippuden."],
-    ["boruto", "l", "kunai", "", works("boruto"),
+    ["boruto", "l", "karma", "", works("boruto"),
       "Nouvelle génération", "Termine Boruto.",
       "New Generation", "Finish Boruto."],
     ["super-saiyan", "m", "dragonBall", "", works("dragonBall"),
