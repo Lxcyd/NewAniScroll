@@ -7,7 +7,7 @@
  * ANIME (sans lui, Discord sert la premiere image figee).
  *
  * Le catalogue vit dans la table Turso `avatar_frames`, remplie chaque nuit par
- * scripts/discord-frames/sync-frames.mjs depuis itemshop.gg.
+ * tools/discord-frames/sync-frames.mjs depuis itemshop.gg.
  */
 
 export type FrameItem = { asset: string; name: string };
@@ -26,7 +26,7 @@ export function frameUrl(asset: string, size = 240): string {
 
 /**
  * L'ANIMÉ LÉGER d'un cadre : AVIF animé avec transparence, fabriqué par
- * scripts/discord-frames/encode-frames.mjs et servi par notre Worker depuis KV.
+ * tools/discord-frames/encode-frames.mjs et servi par notre Worker depuis KV.
  * ~55 Ko en 160 px contre ~800 Ko pour l'APNG de Discord (mesure du 09/10/2026).
  * 404 tant que le cadre n'est pas encodé : l'appelant retombe alors sur
  * `frameUrl` (cf. FramedAvatar).

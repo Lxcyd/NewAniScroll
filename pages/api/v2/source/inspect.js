@@ -9,7 +9,7 @@ import { inspectAnimeSama, inspectVoiranime } from "./index";
  *
  *   { source, lang, found, slug, seasonNum, chosenSeasonDir, episodeCount, … }
  *
- * The audit script (scripts/audit-players.mjs) compares `episodeCount` against
+ * The audit script (tools/audit-players.mjs) compares `episodeCount` against
  * the AniList episode count for the entry to find anime that resolve to the
  * WRONG season/slug (e.g. a Season 2 that falls back to the Season 1 panel) or
  * that are missing a player entirely.

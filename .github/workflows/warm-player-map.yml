@@ -6,7 +6,7 @@
 # au-dela, chaque premiere ouverture paie le chemin long, et c'est exactement ce
 # qu'on ressent quand frembed n'a pas la serie.
 #
-# Le script existait deja (scripts/player-map/verify-player-map.mjs) mais rien
+# Le script existait deja (tools/player-map/verify-player-map.mjs) mais rien
 # ne le lancait. Il reprend les lignes `heuristic` et celles dont l'echeance est
 # passee, les re-derive avec le resolveur ACTUEL, et promeut ou retrograde.
 #
@@ -86,7 +86,7 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          node scripts/player-map/verify-player-map.mjs \
+          node tools/player-map/verify-player-map.mjs \
             --site=${{ inputs.site || 'https://dev.aniscroll.com' }} \
             --limit=${{ inputs.limit || '500' }} \
             --from=${{ inputs.from || 'due' }} \

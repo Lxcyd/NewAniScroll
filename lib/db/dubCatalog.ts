@@ -4,7 +4,7 @@
  * MyDubList (https://mydublist.com, CC BY 4.0) agrege MyAnimeList, AniList,
  * Anime News Network, AnimeSchedule, aniSearch, Kitsu et des listes curees, et
  * publie par langue la liste des titres doubles, indexee par **id MAL** — celui
- * que le site porte deja (`idMal`). `scripts/mydublist/sync-dubs.mjs` la recopie
+ * que le site porte deja (`idMal`). `tools/mydublist/sync-dubs.mjs` la recopie
  * ici une fois par nuit.
  *
  * Ce que ca change. Avec l'ordre de langues « VF d'abord », ouvrir une serie

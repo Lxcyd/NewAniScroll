@@ -245,7 +245,7 @@ async function handleDiagGet(request, env) {
  *
  * Discord ne sert l'animation qu'en APNG d'origine (~800 Ko, `size` ignore) :
  * la grille du studio mettait des secondes a s'animer. Les versions legeres
- * sont fabriquees par scripts/discord-frames/encode-frames.mjs et rangees dans
+ * sont fabriquees par tools/discord-frames/encode-frames.mjs et rangees dans
  * KV (`frame:<asset>:<taille>`). Un asset Discord ne change jamais de contenu,
  * d'ou le cache d'un an `immutable` et le cache d'edge devant KV : une lecture
  * KV par cadre et par point de presence, pas par visiteur.

@@ -15,7 +15,7 @@
  * badges obtenus, il ne devient atteignable qu'après le premier passage.
  *
  * Le fil AniList (dates, heures) se met à jour avant, par
- * tools/anilist-feed/backfill.mjs (même workflow).
+ * tools/anilist/feed-backfill.mjs (même workflow).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

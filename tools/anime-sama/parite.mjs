@@ -237,7 +237,7 @@ if (aCorriger && aRetirer.length && !args.dry) {
 if (aFaire.length) {
   console.log(`\nverification de ${aFaire.length} attente(s)…`);
   const r = spawnSync(process.execPath, [
-    "scripts/player-map/verify-player-map.mjs",
+    "tools/player-map/verify-player-map.mjs",
     `--site=${args.site || "https://dev.aniscroll.com"}`,
     // `id:langue@slug/dossier+decalage[!]` : le panneau attendu (cf. le verificateur) ;
     // `!` = fiche alignee de bout en bout, seule a pouvoir contredire le resolveur.

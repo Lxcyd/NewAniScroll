@@ -310,7 +310,7 @@ def main() -> int:
     ap.add_argument("--top", type=int, help="les N plus populaires pas encore faits")
     ap.add_argument("--skip-file", help="JSON : ids deja traites")
     ap.add_argument("--refresh-file", help="JSON : ids a refaire d'abord (anime en cours, "
-                                           "cf. scripts/music/import-anime-bgm.mjs)")
+                                           "cf. tools/music/import-anime-bgm.mjs)")
     ap.add_argument("--out", default="bgm.jsonl")
     args = ap.parse_args()
 

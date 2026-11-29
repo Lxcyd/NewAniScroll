@@ -2,7 +2,7 @@
  * LA FUSION DU FIL D'ACTIVITÉ ANILIST, en fonction pure (25/11/2026).
  *
  * Sortie de la route POST /api/v2/account/anilist-feed pour être partagée avec
- * tools/anilist-feed/backfill.mjs, qui importe le fil des comptes qui ne se
+ * tools/anilist/feed-backfill.mjs, qui importe le fil des comptes qui ne se
  * reconnectent pas (Kuraryn : lié à AniList, aucune date, heatmap vide). Les
  * deux écrivent ainsi exactement le même fil. Aucun import hors de ce dossier :
  * le script la charge en transpilant ce fichier.

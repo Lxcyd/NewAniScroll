@@ -1,6 +1,6 @@
 """Tire l'echantillon de verite terrain OP/ED (gt10) et son jeu tenu a l'ecart.
 
-Entree : un export frais du catalogue (`scripts/oped/export-oped-anime-list.mjs
+Entree : un export frais du catalogue (`tools/oped/export-oped-anime-list.mjs
 --out=out/v3/anime.all.json`), qui porte la popularite AniList.
 
   - 5 titres connus, choisis a la main (FORCED) : les cas qui ont deja pose

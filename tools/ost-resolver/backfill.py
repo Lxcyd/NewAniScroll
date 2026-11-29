@@ -7,7 +7,7 @@ Rattrapage : resout les OP/ED de TOUT le catalogue AnimeThemes, par lots.
     python backfill.py --stats              # ou en est-on
 
 Ecrit un JSONL incremental (une ligne par theme resolu), a passer ensuite a
-scripts/oped/import-oped-youtube.mjs.
+tools/oped/import-oped-youtube.mjs.
 
 POURQUOI PAR LOTS, ET PAS D'UNE TRAITE
 Le parc fait ~4 900 animes et ~14 400 themes. A deux recherches par theme, un
@@ -123,7 +123,7 @@ def main() -> int:
     ap.add_argument("--stats", action="store_true", help="etat et sortie")
     ap.add_argument("--skip-file", metavar="FICHIER",
                     help="paires 'ani_id|slug' deja traitees "
-                         "(scripts/oped/dump-resolved-ids.mjs). En CI c'est LA "
+                         "(tools/oped/dump-resolved-ids.mjs). En CI c'est LA "
                          "source d'etat : le runner est jete, pas la table.")
     ap.add_argument("--out", metavar="FICHIER", help="JSONL de sortie")
     args = ap.parse_args()
@@ -202,7 +202,7 @@ def main() -> int:
     print(f"\n{traites} anime(s) traite(s) — verdicts {total}")
     print(f"Total cumule : {len(faits)} anime(s)")
     print(f"\nImporter avec :\n  node --env-file=.env.local "
-          f"scripts/oped/import-oped-youtube.mjs --in={SORTIE}")
+          f"tools/oped/import-oped-youtube.mjs --in={SORTIE}")
     return 0
 
 

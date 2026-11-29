@@ -76,7 +76,7 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          node scripts/oped/dump-resolved-ids.mjs \
+          node tools/oped/dump-resolved-ids.mjs \
             --out=tools/ost-resolver/done.json
 
       - name: Résoudre une tranche
@@ -98,7 +98,7 @@ jobs:
         # sur un fichier absent, faisant échouer un job qui a bien travaillé.
         run: |
           if [ -s tools/ost-resolver/ci.jsonl ]; then
-            node scripts/oped/import-oped-youtube.mjs \
+            node tools/oped/import-oped-youtube.mjs \
               --in=tools/ost-resolver/ci.jsonl
           else
             echo "Rien de nouveau sur cette tranche."
@@ -109,4 +109,4 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          node scripts/oped/dump-resolved-ids.mjs --out=/tmp/after.json
+          node tools/oped/dump-resolved-ids.mjs --out=/tmp/after.json

@@ -1,5 +1,5 @@
 # Les musiques d'AniPlaylist (inserts, OP/ED, extraits de 30 s), relevées
-# chaque jour dans Turso (`aniplaylist_songs`) — cf. scripts/music/aniplaylist-sync.mjs.
+# chaque jour dans Turso (`aniplaylist_songs`) — cf. tools/music/aniplaylist-sync.mjs.
 #
 # AniPlaylist n'a pas d'API : le script lit les pages dans un Chrome headless,
 # comme un visiteur (robots.txt : tout autorisé), une page à la fois. Les
@@ -48,4 +48,4 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN:   ${{ secrets.TURSO_AUTH_TOKEN }}
           CHROME_PATH: /usr/bin/google-chrome
-        run: node scripts/music/aniplaylist-sync.mjs --max-minutes=${{ inputs.max_minutes || '40' }}
+        run: node tools/music/aniplaylist-sync.mjs --max-minutes=${{ inputs.max_minutes || '40' }}

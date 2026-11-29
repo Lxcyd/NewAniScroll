@@ -14,7 +14,7 @@
  *   - un « Terminé » / « En revisionnage » n'est jamais rétrogradé.
  * Seul l'éditeur de liste (`manual`) peut faire tout ça.
  *
- * Fichier sans dépendance : scripts/check-anilist-history.mjs le teste seul.
+ * Fichier sans dépendance : tools/checks/check-anilist-history.mjs le teste seul.
  */
 
 import type { FuzzyDate, Status } from "./types";

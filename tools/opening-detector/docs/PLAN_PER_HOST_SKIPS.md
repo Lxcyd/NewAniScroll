@@ -63,7 +63,7 @@ Lu par le batch Python ET les scripts Node → une seule source de vérité.
 ## Flux
 
 ### 1. Détection (batch) — ne refait que le nécessaire
-- `scripts/export-oped-coverage.mjs` : dump depuis `oped_host_skips` un
+- `tools/export-oped-coverage.mjs` : dump depuis `oped_host_skips` un
   `coverage.json` = `{ "<mal>:<lang>": { host: algo_version_traité } }`.
 - `batch_detect.py --coverage coverage.json` : pour chaque anime, hosts à (re)faire =
   ceux **absents** OU dont `version_traitée < host_versions.json`. Les autres sont sautés.
@@ -72,7 +72,7 @@ Lu par le batch Python ET les scripts Node → une seule source de vérité.
   (`detect_anime.py`/`multi_host.py` calculent déjà le per-host — on l'émet tel quel au lieu du réconcilié.)
 
 ### 2. Import — garde la DB propre
-- `scripts/import-oped-host-skips.mjs` :
+- `tools/import-oped-host-skips.mjs` :
   - **Rejette** toute ligne dont `host ∉ allowlist affichée` (garde-fou dur).
   - Upsert des lignes par host avec `algo_version`.
   - **Purge** : `DELETE FROM oped_host_skips WHERE host NOT IN (allowlist)` — enlever un
@@ -89,7 +89,7 @@ Lu par le batch Python ET les scripts Node → une seule source de vérité.
 ## Fichiers touchés
 - **Nouveau** : `lib/hostRegistry.(js|ts)` (map host↔server + allowlist, dérivé de `lib/servers.js`),
   `tools/opening-detector/host_versions.json`, `tools/opening-detector/oped/host_registry.py`,
-  `lib/db/opedHostSkips.ts`, `scripts/import-oped-host-skips.mjs`, `scripts/export-oped-coverage.mjs`.
+  `lib/db/opedHostSkips.ts`, `tools/import-oped-host-skips.mjs`, `tools/export-oped-coverage.mjs`.
 - **Modifiés** : `tools/opening-detector/oped/adapter_aniscroll.py` (+uqload),
   `tools/opening-detector/batch_detect.py` (resume par version + emit per-host),
   `pages/api/v2/skip/[malId]/[episode].ts` (param `server`), `lib/skip/prefetchSkips.ts`,

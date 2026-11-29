@@ -13,7 +13,7 @@
  * « absent », et un chip qui s'allume puis s'eteint. Avec la liste, la reponse
  * est connue avant de demander quoi que ce soit.
  *
- * La liste est rafraichie par `scripts/frembed/sync-catalog.mjs` (une fois par
+ * La liste est rafraichie par `tools/frembed/sync-catalog.mjs` (une fois par
  * nuit, cf. .github/workflows). Tant qu'elle n'a jamais ete synchronisee, la
  * table est vide et TOUT LE MONDE repasse par l'ancien chemin : une table vide
  * ne doit jamais se lire « frembed n'a rien », sans quoi une panne de

@@ -14,6 +14,6 @@ Quels animes sont doubles, et dans quelles langues.
   Licence : Creative Commons Attribution 4.0 International
             https://creativecommons.org/licenses/by/4.0/
 
-Utilise par scripts/mydublist/sync-dubs.mjs (recopie nocturne dans la table
+Utilise par tools/mydublist/sync-dubs.mjs (recopie nocturne dans la table
 `dub_catalog`), lib/db/dubCatalog.ts, lib/watch/dubCatalog.ts et
-scripts/player-map/verify-player-map.mjs.
+tools/player-map/verify-player-map.mjs.

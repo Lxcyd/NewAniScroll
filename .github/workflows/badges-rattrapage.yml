@@ -3,7 +3,7 @@
 # Les deux ne se calculaient que dans le navigateur du membre : Kuraryn
 # (16 283 episodes) avait 1 badge et une heatmap vide (26/11/2026). Chaque
 # jour, pour les comptes lies pas vus depuis 1 jour :
-#   1. tools/anilist-feed/backfill.mjs : le fil public AniList (dates, heures) ;
+#   1. tools/anilist/feed-backfill.mjs : le fil public AniList (dates, heures) ;
 #   2. tools/badges/rattrapage.mjs : les badges que les vraies regles
 #      accordent, ajoutes sans date, rien de retire.
 #
@@ -42,7 +42,7 @@ jobs:
         run: mv package.json /tmp/pkg.json; rm -f package-lock.json; ok=1; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 typescript@^5.2 react@^18.2 && ok=0 && break; sleep 20; done; mv /tmp/pkg.json package.json; exit $ok
 
       - name: Fil AniList
-        run: node tools/anilist-feed/backfill.mjs
+        run: node tools/anilist/feed-backfill.mjs
 
       - name: Compiler et verifier les regles
         run: node tools/badges/check-catalog.mjs

@@ -4,7 +4,7 @@ import { getTursoClient } from "@/lib/db/turso";
  * Fribb/anime-lists integration.
  *
  * Fribb publishes a JSON that cross-maps AniList ↔ MAL ↔ TMDB ↔ TVDB ↔ … plus a
- * pre-computed TMDB/TVDB season number per entry. scripts/cache/refresh-fribb.mjs
+ * pre-computed TMDB/TVDB season number per entry. tools/cache/refresh-fribb.mjs
  * ingests it into the `fribb_map` Turso table (see lib/db/schema.sql); this
  * module exposes the lookups used by the multi-signal season resolver.
  *

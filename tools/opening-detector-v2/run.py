@@ -4,7 +4,7 @@
 
 Reprend la ou il s'est arrete (episodes deja ecrits sautes) : supprimer le
 fichier de sortie pour recalculer. Le format per_host est celui de
-scripts/oped/import-oped-host-skips.mjs ; en plus, chaque lecteur porte ses
+tools/oped/import-oped-host-skips.mjs ; en plus, chaque lecteur porte ses
 `candidates` (tout ce qui a ete vu, retenu ou non, avec la raison).
 
 Le son decide seul. L'image n'est calculee que pour un candidat au milieu de

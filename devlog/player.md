@@ -163,7 +163,7 @@ qui a fait naitre `lib/watch/airedAhead.ts`, etait deja ca.
 - **anime-sama** : `detectSeasonNumber` compte le 1st STAGE en S7, le 2nd en S8 ; la garde de saison
   defaisait toute ligne `saison7`, et l'alignement ne peut rien (la fiche JoJo casse des saison1).
   Lignes `manuel` (210482 saison7 +1, 190327 saison7 +0) par
-  `scripts/player-map/correctifs-2026-11-10-sbr.mjs` ; la garde du site et `verify-player-map --from=due`
+  `tools/player-map/correctifs-2026-11-10-sbr.mjs` ; la garde du site et `verify-player-map --from=due`
   laissent desormais les lignes `verified` notees `manuel` en place.
 - **voir-anime** : les deux pages etaient copiees (7 ep vivants) mais sans ancre (`aucun-candidat`) :
   `titre~soustitre` coupait le titre AniList au PREMIER separateur (« JoJo no Kimyou na Bouken »).
@@ -3818,7 +3818,7 @@ cherchant les cas semblables : `parite.mjs` ne voit que les saisons qu'il sait
 ALIGNER (2 230 / 3 042), le reste n'etait jamais controle. Methode qui a marche :
 croiser le nombre d'episodes AniList avec celui du panneau ET son `libelle`
 (as_panneau), ~100 suspects, la plupart legitimes (parties AniList reunies).
-Vrais faux, corriges par `scripts/player-map/correctifs-2026-11-01.mjs`
+Vrais faux, corriges par `tools/player-map/correctifs-2026-11-01.mjs`
 (idempotent, la cible n'est ecrite que si le panneau existe dans la langue) :
 - mauvaise saison : Kenshin 2023 -> serie 1996, Monogatari Off & Monster ->
   Second Season, Sailor Moon Crystal -> 1992, Gundam 08th/Origin -> Gundam 00,

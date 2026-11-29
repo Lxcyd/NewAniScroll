@@ -225,7 +225,7 @@ if (weightsKnown) {
 } else {
   console.log("   servie (ponderee) : INDISPONIBLE — la liste ne porte aucune");
   console.log(`                       popularite (${listPath}).`);
-  console.log("                       Regenerer avec scripts/export-oped-anime-list.mjs,");
+  console.log("                       Regenerer avec tools/export-oped-anime-list.mjs,");
   console.log("                       ou passer --list=<fichier qui en porte>.");
 }
 console.log(`   participatif      : ${stat.thirdHas}/${stat.cells}  ${pct(stat.thirdHas, stat.cells)}`);

@@ -13,7 +13,7 @@ import { getTursoClient } from "./turso";
  *               confidence) before being promoted.
  *   heuristic → best-effort mapping written back by the resolver after a
  *               runtime resolution. Served (it's what we'd compute anyway) but
- *               queued for verification by scripts/verify-player-map.mjs.
+ *               queued for verification by tools/verify-player-map.mjs.
  *   broken    → resolution exists but verification FAILED (count mismatch,
  *               dead panel…). The resolver skips the source instead of serving
  *               wrong content. Retried on a short TTL.
@@ -58,7 +58,7 @@ const DAY = 86400;
  * written HEURISTIC mappings (which encode a season→slug guess). A heuristic
  * row written under an older version is ignored on read (forcing a fresh
  * resolution) rather than trusted. `verified` rows — checked by
- * scripts/verify-player-map.mjs — are always honoured regardless of version.
+ * tools/verify-player-map.mjs — are always honoured regardless of version.
  *
  * v2: multi-signal season resolver (Fribb + air-year guards) replaced the pure
  *     PREQUEL/SEQUEL walk, which mis-picked panels for remakes / mislabeled
