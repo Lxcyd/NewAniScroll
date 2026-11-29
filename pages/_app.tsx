@@ -15,7 +15,7 @@ import { SearchProvider, useSearch } from "@/lib/context/isOpenState";
 import { WatchPageProvider } from "@/lib/context/watchPageProvider";
 import I18nProvider from "@/lib/i18n/I18nProvider";
 import { useEffect, useRef, useState } from "react";
-import { unixTimestampToRelativeTime } from "@/utils/getTimes";
+import { unixTimestampToRelativeTime } from "@/lib/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
@@ -48,7 +48,7 @@ if (typeof window !== "undefined") installAnilistWriteGuard();
  * the health banner returns null unconditionally, and the hover preview bails on
  * `typeof document === "undefined"`. So the server HTML is byte-identical.
  */
-const SearchPalette = dynamic(() => import("@/components/searchPalette"), {
+const SearchPalette = dynamic(() => import("@/components/shared/searchPalette"), {
   ssr: false,
 });
 const ChangeLogs = dynamic(() => import("../components/shared/changelogs"), {

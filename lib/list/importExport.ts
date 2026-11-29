@@ -24,9 +24,9 @@ import {
 } from "./localList";
 import type { Status, FuzzyDate } from "./types";
 import { MEDIA_META_FIELDS, metaPatch, type MediaRow } from "../badges/metaBackfill";
-import { sleep } from "@/utils/sleep";
+import { sleep } from "@/lib/utils/sleep";
 
-const ENDPOINT = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as ENDPOINT } from "@/lib/anilist/endpoint";
 
 export type ImportResult = { imported: number; skipped: number; total: number };
 

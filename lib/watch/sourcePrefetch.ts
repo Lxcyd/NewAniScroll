@@ -18,6 +18,7 @@ import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin, proxied } from "./streamUrl";
 import { manifesteEnMemoire } from "./hlsPreload";
 import { getResumeTime } from "./progress";
+import { sleep } from "@/lib/utils/sleep";
 
 type CacheEntry = { data: any; at: number };
 
@@ -239,7 +240,6 @@ export async function warmChain(
   // La ou la lecture reprendra : c'est ce segment-la qu'on chauffe.
   const at = getResumeTime(params.aniId, params.episode);
   let meilleurRang = Infinity;
-  const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   const tenter = async (server: string, rang: number): Promise<boolean> => {
     const data = await resolveSource({ ...params, server }, { priority: "high", signal: opts.signal });
@@ -294,7 +294,7 @@ export async function warmChain(
     // repondra peut-etre jamais.
     const verdict = await Promise.race([
       essai.then((ok) => (ok ? "ok" : "mort")),
-      attendre(DOUTE_MS).then(() => "doute" as const),
+      sleep(DOUTE_MS).then(() => "doute" as const),
     ]);
     if (verdict === "ok" || opts.signal?.aborted) return;
   }

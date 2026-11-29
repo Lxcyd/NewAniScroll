@@ -75,7 +75,7 @@ import { avecReprise, estMegaplay, ouvrePont } from "@/lib/watch/megaplayBridge"
 import { recordWatchToday } from "@/lib/stats/streak";
 import { bandwidthKey, FREMBED_BW_KEY, plancherQualite, saveBandwidth, startEstimate } from "@/lib/watch/hlsBandwidth";
 import { rememberAnimeHost } from "@/lib/prefs/animeHostMemory";
-import { VIDMOLY_HOST_RE } from "@/lib/players/vidmolyDomains";
+import { VIDMOLY_HOST_RE } from "@/lib/player/vidmolyDomains";
 import { getLoaderMemoire, loadHlsLibrary } from "@/lib/watch/playerCode";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { usePlayerPrefs, setPlayerPrefs, getPlayerPrefs } from "@/lib/prefs/playerPrefs";
@@ -6581,7 +6581,7 @@ export default function UniversalPlayer({
     // anime-sama, voembed for voir-anime's myTV panel) — they embed-gate the
     // same way, so they need the same no-referrer treatment.
     // Cinquieme copie de cette regex avant le 20/09/2026 : elle vit desormais
-    // dans lib/players/vidmolyDomains.js, derivee de la liste des domaines.
+    // dans lib/player/vidmolyDomains.js, derivee de la liste des domaines.
     const isVidmoly = VIDMOLY_HOST_RE.test(iframeSrc);
     return (
       <div

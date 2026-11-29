@@ -117,7 +117,7 @@ const ReportModal = dynamic(() => import("@/components/shared/ReportModal"), {
 // hors du chunk d'entree de la page tant que personne ne le demande. Il gere
 // lui-meme l'invite (ecriture dans la liste locale), d'ou la disparition de la
 // petite modale « connectez-vous a AniList » qui gardait ce bouton.
-const ListEditor = dynamic(() => import("@/components/listEditor"), {
+const ListEditor = dynamic(() => import("@/components/shared/listEditor"), {
   ssr: false,
 });
 import Skeleton from "react-loading-skeleton";

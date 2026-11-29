@@ -2,7 +2,7 @@ import { fetchRelationsBatch } from "./relationsBatch";
 import { FRANCHISE_TREE_V } from "./franchiseTreeVersion";
 import type { RelationsPayload } from "./relationsPayload";
 import { redis } from "../redis";
-import { sleep } from "@/utils/sleep";
+import { sleep } from "@/lib/utils/sleep";
 
 /**
  * The franchise graph's walk, run on the server.

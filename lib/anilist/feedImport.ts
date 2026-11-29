@@ -1,4 +1,5 @@
 import { timeoutSignal } from "@/lib/net/timeoutSignal";
+import { sleep } from "@/lib/utils/sleep";
 /**
  * L'IMPORT DU FIL D'ACTIVITÉ ANILIST (03/11/2026, Luc : « quand on se connecte
  * à AniList, tu peux récupérer toutes les données automatiquement ? »).
@@ -34,7 +35,6 @@ const SAVE_EVERY = 5;
 
 let running = false;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function page(token: string | undefined, id: number, p: number, before?: number) {
   for (let tries = 0; tries < 6; tries++) {

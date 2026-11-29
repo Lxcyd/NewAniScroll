@@ -1,5 +1,5 @@
 import { useSearch } from "@/lib/context/isOpenState";
-import { getCurrentSeason } from "@/utils/getTimes";
+import { getCurrentSeason } from "@/lib/utils/getTimes";
 import { ArrowUpCircleIcon } from "@heroicons/react/20/solid";
 import { UserIcon } from "@heroicons/react/24/solid";
 import { signOut, useSession } from "next-auth/react";

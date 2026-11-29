@@ -10,7 +10,7 @@
  * 5 requêtes pour 148 titres). Seules les œuvres pas encore terminées sont relues.
  */
 
-import { sleep } from "@/utils/sleep";
+import { sleep } from "@/lib/utils/sleep";
 import { getLocalList } from "../list/localList";
 import { readProgressMap } from "../watch/progress";
 

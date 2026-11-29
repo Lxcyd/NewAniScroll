@@ -35,9 +35,9 @@
 
 import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import { getLocalList, patchLocalEntries } from "../list/localList";
-import { sleep } from "@/utils/sleep";
+import { sleep } from "@/lib/utils/sleep";
 
-const API = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as API } from "@/lib/anilist/endpoint";
 const VOCAB_KEY = "aniscroll:badgeVocab";
 
 /** AniList plafonne à 30 requêtes/minute (en-tête mesuré le 22/11/2026, c'était

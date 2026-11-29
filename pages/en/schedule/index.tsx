@@ -8,13 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarIcon } from "@heroicons/react/24/solid";
 import { ClockIcon } from "@heroicons/react/24/outline";
-import { timeStamptoAMPM, timeStamptoHour } from "@/utils/getTimes";
+import { timeStamptoAMPM, timeStamptoHour } from "@/lib/utils/getTimes";
 import {
   filterFormattedSchedule,
   filterScheduleByDay,
   sortScheduleByDay,
   transformSchedule
-} from "@/utils/schedulesUtils";
+} from "@/lib/utils/schedulesUtils";
 
 import { scheduleQuery } from "@/lib/graphql/query";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";

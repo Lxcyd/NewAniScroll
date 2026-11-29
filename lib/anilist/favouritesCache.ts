@@ -20,7 +20,7 @@ const TTL_MS = 5 * 60 * 1000;
 const SS_KEY = "aniscroll.favourites";
 export const FAVOURITES_EVENT = "aniscroll:favourites:change";
 
-const ANILIST = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as ANILIST } from "@/lib/anilist/endpoint";
 
 const LIST_QUERY = `
   query ($page: Int) {

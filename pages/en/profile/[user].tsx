@@ -96,7 +96,7 @@ import {
 import { noteListCounter } from "@/lib/badges/facts";
 import ProfileOverview, { skeletonLayout } from "@/components/profile/ProfileOverview";
 import ProfileStage from "@/components/profile/ProfileStage";
-import PageScrollbar from "@/components/PageScrollbar";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import { parsePublishedProgress, type PublishedProgress } from "@/lib/badges/publishedProgress";
 import { readSeals, SEALED_KEY, servedBadges, servedFacts } from "@/lib/badges/serverClean";
 import { DIGEST_V, hiddenForVisitor } from "@/lib/badges/seal";

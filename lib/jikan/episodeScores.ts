@@ -1,5 +1,5 @@
 import { redis } from "@/lib/redis";
-import { sleep } from "@/utils/sleep";
+import { sleep } from "@/lib/utils/sleep";
 
 /**
  * Per-episode anime ratings via Jikan (the unofficial MyAnimeList API).
