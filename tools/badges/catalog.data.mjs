@@ -558,7 +558,7 @@ export const CATALOG = {
     ["super-saiyan", "m", "dragonBall", "", works("dragonBall"),
       "Super Saiyan", "Termine Dragon Ball, Dragon Ball Z et Dragon Ball Super.",
       "Super Saiyan", "Finish Dragon Ball, Dragon Ball Z and Dragon Ball Super."],
-    ["hashira", "e", "blade", "", works("demonSlayer"),
+    ["hashira", "e", "katana", "", works("demonSlayer"),
       "Pourfendeur", "Termine Demon Slayer, films compris.",
       "Slayer", "Finish Demon Slayer, films included."],
     ["walls", "l", "wall", "", works("aot"),

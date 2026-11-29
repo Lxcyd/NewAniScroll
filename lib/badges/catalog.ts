@@ -173,7 +173,7 @@ export const BADGES: BadgeDef[] = [
   { id: "hokage", family: "secret", rarity: "m", icon: "shuriken", tag: "", metric: {"k":"works","key":"naruto","mode":"all","n":1}, secret: true },
   { id: "boruto", family: "secret", rarity: "l", icon: "parentChild", tag: "", metric: {"k":"works","key":"boruto","mode":"all","n":1}, secret: true },
   { id: "super-saiyan", family: "secret", rarity: "m", icon: "dragonBall", tag: "", metric: {"k":"works","key":"dragonBall","mode":"all","n":1}, secret: true },
-  { id: "hashira", family: "secret", rarity: "e", icon: "blade", tag: "", metric: {"k":"works","key":"demonSlayer","mode":"all","n":1}, secret: true },
+  { id: "hashira", family: "secret", rarity: "e", icon: "katana", tag: "", metric: {"k":"works","key":"demonSlayer","mode":"all","n":1}, secret: true },
   { id: "walls", family: "secret", rarity: "l", icon: "wall", tag: "", metric: {"k":"works","key":"aot","mode":"all","n":1}, secret: true },
   { id: "hunter-licence", family: "secret", rarity: "l", icon: "crown", tag: "", metric: {"k":"works","key":"hxh","mode":"all","n":1}, secret: true },
   { id: "bankai", family: "secret", rarity: "l", icon: "skull", tag: "", metric: {"k":"works","key":"bleach","mode":"all","n":1}, secret: true },
