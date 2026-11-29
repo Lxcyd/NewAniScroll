@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import sharp from "sharp";
+import { isImageUpload } from "@/lib/upload/media";
 
 /**
  * GET /api/v2/banner-tone?u=<image url>
@@ -89,7 +90,9 @@ export default async function handler(
   } catch {
     return res.status(400).json({ error: "bad url" });
   }
-  if (url.protocol !== "https:" || !ALLOWED_HOSTS.has(url.hostname)) {
+  /* Les images importées par les comptes (proxy.aniscroll.com/w/u/…) : leur
+     forme exacte seulement, pas tout le Worker. */
+  if (!isImageUpload(raw) && (url.protocol !== "https:" || !ALLOWED_HOSTS.has(url.hostname))) {
     return res.status(400).json({ error: "host not allowed" });
   }
 
