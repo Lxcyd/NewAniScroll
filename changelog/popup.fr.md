@@ -1,16 +1,18 @@
 ## v0.0.9
 
-👤 **Votre profil fait peau neuve** — un fond animé ou une illustration de votre anime préféré, votre avatar avec son cadre, et les badges que vous mettez en avant à côté de votre pseudo.
+👤 **Profil** — votre profil change complètement. Mettez en fond une image ou une animation d'un anime que vous aimez, ajoutez un cadre autour de votre photo, affichez vos badges préférés à côté de votre pseudo et mettez un opening en musique. Le bouton **Personnaliser le profil** permet de tout régler.
 
-🧩 **Des widgets à composer** — reprendre la lecture, heatmap, calendrier du mois, répartition par statut… Ajoutez-les, déplacez-les, redimensionnez-les.
+🧩 **Widgets** — choisissez ce que montre votre profil et changez la disposition : reprendre un épisode, calendrier de visionnage, animes favoris, personnages, objectif de l'année, bingo, etc.
 
-📋 **Votre liste, rangée par statut** — en cours, revisionnage, terminé… chacun sous son intertitre, avec recherche, filtres et trois affichages.
+📋 **Ma liste** — tous vos animes rangés par statut (en cours, terminés, prévus…), avec recherche, filtres, tri et trois affichages.
 
-🏅 **Les badges** — plus d'une centaine à débloquer en regardant, certains secrets.
+👥 **Amis** — ajoutez des amis et comparez vos goûts.
 
-🎨 **Le studio** — un bouton **Personnaliser le profil** pour tout régler, avec l'aperçu en direct.
+📊 **Statistiques** — suivez vos chiffres : animes, épisodes, temps passé, note moyenne.
 
-![Aperçu et widgets](/changelog/v0.0.9/apercu.mp4)
-![Ma liste, rangée par statut](/changelog/v0.0.9/liste.mp4)
-![Les badges](/changelog/v0.0.9/badges.mp4)
-![Le studio de personnalisation](/changelog/v0.0.9/studio.mp4)
+🏅 **Badges** — plus d'une centaine à débloquer en regardant des animes, dont des secrets.
+
+![Votre profil : les blocs d'informations](/changelog/v0.0.9/apercu.mp4?2)
+![Ma liste : vos animes rangés par groupe](/changelog/v0.0.9/liste.mp4?2)
+![Les badges : les récompenses à débloquer](/changelog/v0.0.9/badges.mp4?2)
+![La personnalisation du profil](/changelog/v0.0.9/studio.mp4?2)

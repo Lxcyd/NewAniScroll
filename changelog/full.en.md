@@ -2,6 +2,52 @@
 
 All notable changes to AniScroll appear here. Most recent first.
 
+## [v0.0.9] — Profile, badges, friends & mobile (2026-11-29)
+
+### Added
+- **A brand-new profile**: your own page, with Overview, My list, Friends, Stats and Badges tabs. It also works without an account, and visitors see what you chose to show.
+- **Customize profile**: a studio sets everything up on the page itself, with a live preview and a guided tour on your first visit.
+- **Profile backgrounds**: anime artwork and banners, a scrolling anime wall, a plain colour, Japanese patterns, your own image, or a video (episode, opening, trailer or YouTube link) with trimming and fade.
+- **Avatar, frames and layouts**: your own avatar or an anime character, animated frames, avatar and name size, several header layouts, and up to three featured badges next to your name.
+- **Profile music**: openings, endings, songs and soundtracks, or a YouTube link, with the excerpt you choose. Save your favourite settings as presets.
+- **Widgets** you can add, move, resize, rename and configure: continue watching, recently watched, currently watching, monthly calendar, heatmap, record day, yearly goal, bingo, favourite anime, three pins, favourite characters, top OP / ED / music, taste affinity, status breakdown, scores, genres, watched by release year and studios ranked by score.
+- **Season bingo**: an official grid you fill by watching, with points, or your own bingo to write and share.
+- **My list redesigned**: grouped by status, with search, sorting, genre, tag and studio filters, three layouts, a random pick and your own coloured lists.
+- **Friends**: friend requests, a dedicated tab, taste comparison and titles in common.
+- **Badges**: over a hundred to unlock, some secret, with tiers, rarity, details of what you are missing and a notification for each one. Your AniList history counts.
+- **Accounts**: create an AniScroll account, link AniList, confirm by email, with a security code for sensitive actions.
+- **On phones**: bottom tab bar, long-press anime preview, info pages as complete as on desktop, trending titles on the home page, and a touch-friendly profile and studio.
+- **Players**: Frembed (1080p, French dub and original) and Anizone (several languages and subtitles, not on Firefox) join the servers, and Sendvid is back.
+- **Ambient lights** around the player, with adjustable blur.
+- **Skipping forward and back**: in the settings, choose how many seconds each press of a keyboard shortcut jumps.
+- **Adult content**: a setting, off by default.
+- **Profile visibility**: in the settings, choose public, friends only or private.
+- **Player menu on phones**: video statistics, screenshot, link to the current moment and rotation.
+
+### Changed
+- **Videos start faster**: the first player is prepared earlier, and playback starts in high quality (at least 720p when possible).
+- **Player ranking**: download speed is measured, and measurements also help the next visitors.
+- **Films and OVAs**: with no episode list, the player uses the full width.
+- **Faster site**: lighter pages, an instant placeholder while navigating, snappier search, preloaded info pages and profile.
+- **Air time** shown on upcoming anime, in your time zone.
+- The Sibnet and Uqload players, which no longer worked properly, have been removed.
+- **Search**: what you type is highlighted in the suggestions.
+- **French dub**: dub players are no longer tried when no dub exists.
+- **More complete info pages** when AniList is missing details.
+
+### Fixed
+- **Black screen and endless switching** between players when none would start.
+- **Wrong anime or wrong season** served by some players.
+- **Released episodes shown as missing** or "not out yet".
+- **Progress and history**: devices no longer overwrite each other, finishing an episode no longer moves AniList backwards, and nothing is saved before one minute of playback.
+- **iPhone and mobile**: profile freezing, player controls stuck on screen in fullscreen, random playback on some servers.
+- **Links to a precise moment** of a video are now honoured.
+- **Security** of accounts, profiles and the video relay strengthened.
+- **Video not reloading** after the computer woke from sleep.
+- **Trailer sound** carrying on after leaving the preview.
+- **My list**: a failed AniList update is no longer reported as successful, an empty AniList list no longer wipes yours, and a still-airing anime is no longer marked completed.
+- **AniList sign-in**: an AniList outage no longer makes it fail silently.
+
 ## [v0.0.8] — New watch page (2026-08-29)
 
 ### Added

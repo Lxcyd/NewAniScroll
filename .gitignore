@@ -59,3 +59,8 @@ migration.log
 # Fonds animés : copie LOCALE pour le serveur de dev (lib/profile/fonds.ts).
 # En prod ils vivent sur Cloudflare Pages (fonds.aniscroll.com) — jamais dans un déploiement.
 public/fonds/
+
+# Caches et journaux locaux des outils
+__pycache__/
+*.pyc
+tools/ost-resolver/backfill.log

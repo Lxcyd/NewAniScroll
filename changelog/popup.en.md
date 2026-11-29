@@ -1,16 +1,18 @@
 ## v0.0.9
 
-👤 **A brand-new profile** — an animated background or artwork from your favourite anime, your avatar with its frame, and the badges you choose to show next to your name.
+👤 **Profile** — your profile has completely changed. Use an image or animation from an anime you love as the background, add a frame around your picture, show your favourite badges next to your name and set an opening as your music. The **Customize profile** button lets you set it all up.
 
-🧩 **Widgets you arrange yourself** — continue watching, heatmap, monthly calendar, status breakdown… Add them, move them, resize them.
+🧩 **Widgets** — choose what your profile shows and change the layout: resume an episode, watching calendar, favourite anime, characters, yearly goal, bingo and more.
 
-📋 **Your list, grouped by status** — watching, rewatching, completed… each under its own heading, with search, filters and three layouts.
+📋 **My list** — all your anime sorted by status (watching, completed, planned…), with search, filters, sorting and three layouts.
 
-🏅 **Badges** — over a hundred to unlock as you watch, some of them secret.
+👥 **Friends** — add friends and compare your tastes.
 
-🎨 **The studio** — one **Customize profile** button to set it all up, with a live preview.
+📊 **Stats** — follow your numbers: anime, episodes, time watched, average score.
 
-![Overview and widgets](/changelog/v0.0.9/apercu.mp4)
-![My list, grouped by status](/changelog/v0.0.9/liste.mp4)
-![Badges](/changelog/v0.0.9/badges.mp4)
-![The customization studio](/changelog/v0.0.9/studio.mp4)
+🏅 **Badges** — over a hundred to unlock by watching anime, some of them secret.
+
+![Your profile: the information blocks](/changelog/v0.0.9/apercu.mp4?2)
+![My list: your anime sorted into groups](/changelog/v0.0.9/liste.mp4?2)
+![Badges: the rewards to unlock](/changelog/v0.0.9/badges.mp4?2)
+![Customizing the profile](/changelog/v0.0.9/studio.mp4?2)

@@ -31,8 +31,9 @@ import { saveMediaListEntry } from "./anilistPush";
 import { anilistWritesAllowed } from "../anilist/writeGuard";
 import { patchListEntry, peekListEntry } from "@/lib/anilist/userListCache";
 import { isCompleted, readProgressMap } from "@/lib/watch/progress";
+import { sleep } from "@/lib/utils/sleep";
 
-const ENDPOINT = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as ENDPOINT } from "@/lib/anilist/endpoint";
 
 type AniSession = { user?: { token?: string; name?: string } } | null;
 
@@ -164,7 +165,6 @@ async function fetchAniListListMap(
   return byId;
 }
 
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const LIVE_STATUSES = new Set<string | null>([null, "PLANNING", "PAUSED", "DROPPED"]);
 
 /**
@@ -217,7 +217,7 @@ async function flushOutbox(
           outbox.clearSent(op.mediaId, "all");
         } else if ((r as any).retryable) return false;
         else outbox.clearSent(op.mediaId, "all");
-        await pause(700);
+        await sleep(700);
         continue;
       }
 
@@ -272,7 +272,7 @@ async function flushOutbox(
       } else {
         outbox.clearSent(op.mediaId, "all");
       }
-      await pause(700);
+      await sleep(700);
     }
   }
 
@@ -286,7 +286,7 @@ async function flushOutbox(
       if (current.has(fav.mediaId) !== fav.want) {
         const now = await toggleFavourite(fav.mediaId, token, { queue: false });
         if (now !== fav.want) return false;
-        await pause(700);
+        await sleep(700);
       }
       outbox.clearFavourite(fav.mediaId);
     }

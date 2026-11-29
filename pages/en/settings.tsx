@@ -77,6 +77,7 @@ import ColorPicker from "@/components/shared/ColorPicker";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
+import { visibilityOf, visibilitySetting, type Visibility } from "@/lib/profile/visibility";
 
 /* Trois dialogues qui rendent `null` tant qu'ils sont fermes (`if (!open)
    return null`) : la page statique a le meme HTML, et leur code arrive apres
@@ -459,7 +460,7 @@ export default function Settings() {
   // ── Profile visibility (server-side, requires AniList login) ─────
   // Stored in the Prisma user `setting` JSON. When private, only the owner can
   // open /profile/<name>. We load the current value once the session resolves.
-  const [profilePrivate, setProfilePrivate] = useState(false);
+  const [visibility, setVisibility] = useState<Visibility>("public");
   const [profileSettings, setProfileSettings] = useState<any>(null);
   const [profileBusy, setProfileBusy] = useState(false);
   useEffect(() => {
@@ -473,7 +474,7 @@ export default function Settings() {
         const u = await r.json();
         if (cancelled) return;
         setProfileSettings(u?.setting || {});
-        setProfilePrivate(u?.setting?.private === true);
+        setVisibility(visibilityOf(u?.setting));
       } catch {
         /* best-effort — toggle just stays at its default */
       }
@@ -483,13 +484,14 @@ export default function Settings() {
     };
   }, [session?.user?.name]);
 
-  const updateProfilePrivate = async (next: boolean) => {
+  const updateVisibility = async (next: Visibility) => {
     const name = session?.user?.name;
-    if (!name || profileBusy) return;
-    setProfilePrivate(next); // optimistic
+    if (!name || profileBusy || next === visibility) return;
+    const before = visibility;
+    setVisibility(next); // optimistic
     setProfileBusy(true);
     try {
-      const settings = { ...(profileSettings || {}), private: next };
+      const settings = { ...(profileSettings || {}), ...visibilitySetting(next) };
       const r = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -498,7 +500,7 @@ export default function Settings() {
       if (!r.ok) throw new Error("save failed");
       setProfileSettings(settings);
     } catch {
-      setProfilePrivate(!next); // revert
+      setVisibility(before); // revert
       notify.error(t("settings.profile.saveError"));
     } finally {
       setProfileBusy(false);
@@ -517,6 +519,9 @@ export default function Settings() {
 
   // ── Import / export state ────────────────────────────────────────
   const isLoggedIn = !!session?.user?.token;
+  /* La visibilité du profil vaut pour TOUT compte, AniList ou non : un compte
+     AniScroll seul a aussi des amis. */
+  const hasProfile = isLoggedIn || !!session?.user?.uid;
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [aniUsername, setAniUsername] = useState("");
   const [busy, setBusy] = useState(false);
@@ -607,7 +612,7 @@ export default function Settings() {
 
   // Track which section is in view so the sticky nav can highlight it. The
   // section list adapts to login state (profile section is logged-in only).
-  const navSections = SECTIONS.filter((s) => !s.loggedInOnly || isLoggedIn);
+  const navSections = SECTIONS.filter((s) => !s.loggedInOnly || hasProfile);
   const [activeSection, setActiveSection] = useState<string>(SECTIONS[0].id);
   useEffect(() => {
     const els = navSections
@@ -643,7 +648,7 @@ export default function Settings() {
       window.removeEventListener("scroll", onScroll);
     };
     // Re-run when the section set changes (login) or the list section appears.
-  }, [isLoggedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, hasProfile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // `replace` = hard override (used when turning sync ON, after the user
   // confirms it replaces their local list). "Resync now" leaves it false so
@@ -1486,20 +1491,21 @@ export default function Settings() {
             <p className="text-white/40 text-xs mt-3">{t("settings.sync.note")}</p>
           </section>
 
-          {/* ── Profile visibility (logged-in only) ──────────────── */}
-          {isLoggedIn && (
+          {/* ── Profile visibility (any account) ─────────────────── */}
+          {hasProfile && (
             <section id="profile" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
               <h2 className="text-xl font-semibold mb-1">{t("settings.profile.title")}</h2>
               <p className="text-white/60 text-sm mb-4">{t("settings.profile.desc")}</p>
-              <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
-                <Toggle
-                  label={t("settings.profile.private")}
-                  desc={t("settings.profile.privateDesc")}
-                  checked={profilePrivate}
-                  onChange={updateProfilePrivate}
-                  disabled={profileBusy}
-                />
-              </div>
+              <SegmentedPicker<Visibility>
+                value={visibility}
+                onChange={updateVisibility}
+                options={(["public", "friends", "private"] as const).map((v) => ({
+                  value: v,
+                  label: t(`settings.profile.visibility.${v}`),
+                  disabled: profileBusy,
+                }))}
+              />
+              <p className="text-white/60 text-sm mt-3">{t(`settings.profile.visibility.${visibility}Desc`)}</p>
               <p className="text-white/40 text-xs mt-3">{t("settings.profile.note")}</p>
             </section>
           )}

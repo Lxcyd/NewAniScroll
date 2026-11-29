@@ -21,7 +21,7 @@ import { pickTitle, type TitlePref } from "@/lib/prefs/titlePref";
 import { getNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { getEpisodeAlerts } from "@/lib/prefs/episodeAlerts";
 
-const ENDPOINT = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as ENDPOINT } from "@/lib/anilist/endpoint";
 
 export type NotificationKind = "new-episode" | "resume" | "next-season";
 

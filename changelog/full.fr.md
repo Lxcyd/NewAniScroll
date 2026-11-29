@@ -2,6 +2,52 @@
 
 Toutes les nouveautés d'AniScroll, les plus récentes en premier.
 
+## [v0.0.9] — Profil, badges, amis & mobile (2026-11-29)
+
+### Ajouté
+- **Un profil entièrement nouveau** : votre page personnelle, avec ses onglets Aperçu, Ma liste, Amis, Statistiques et Badges. Elle existe aussi sans compte, et les visiteurs voient ce que vous avez choisi d'y montrer.
+- **Personnaliser le profil** : un studio règle tout sur la page elle-même, avec l'aperçu en direct et un tour guidé à la première visite.
+- **Fonds de profil** : illustrations et bannières d'anime, mur d'animés qui défile, couleur unie, motifs japonais, image importée, ou vidéo (épisode, générique, bande-annonce ou lien YouTube) avec découpe et fondu.
+- **Avatar, cadres et agencements** : avatar personnel ou personnage d'anime, cadres animés, taille de l'avatar et du pseudo, plusieurs agencements du haut de page, et jusqu'à trois badges mis en avant à côté de votre pseudo.
+- **Musique de profil** : openings, endings, chansons et bandes originales, ou un lien YouTube, avec l'extrait de votre choix. Vos réglages favoris s'enregistrent en presets.
+- **Widgets** à ajouter, déplacer, redimensionner, renommer et régler : Reprendre la lecture, Vu récemment, En cours de visionnage, Calendrier du mois, Heatmap, Journée record, Objectif annuel, Bingo, Animes favoris, Trois épinglés, Personnages favoris, Top OP / ED / Musique, Affinité de goûts, Répartition par statut, Notes, Genres, Vus par année de sortie et Studios classés par note.
+- **Bingo de la saison** : une grille officielle à remplir en regardant, avec des points, ou votre propre bingo à écrire et à partager.
+- **Ma liste repensée** : rangée par statut, avec recherche, tri, filtres par genres, tags et studios, trois affichages, tirage au hasard et vos propres listes avec leurs couleurs.
+- **Amis** : demandes d'amis, onglet dédié, comparaison des goûts et des titres en commun.
+- **Badges** : plus d'une centaine à débloquer, dont des secrets, avec leurs paliers, leur rareté, le détail de ce qu'il vous manque et une notification à chaque obtention. Votre historique AniList compte.
+- **Comptes** : création d'un compte AniScroll, liaison avec AniList, confirmation par e-mail et code de sécurité pour les actions sensibles.
+- **Sur téléphone** : barre d'onglets en bas, aperçu d'un anime par appui long, fiche aussi complète que sur ordinateur, tendances sur l'accueil, profil et studio adaptés au doigt.
+- **Lecteurs** : Frembed (1080p, VF et VO) et Anizone (plusieurs langues et sous-titres, absent sur Firefox) rejoignent les serveurs, et Sendvid est de retour.
+- **Lumières d'ambiance** autour du lecteur, avec leur flou réglable.
+- **Avancer et reculer dans la vidéo** : dans les réglages, choisissez de combien de secondes saute chaque appui sur les raccourcis du clavier.
+- **Contenu adulte** : un réglage, désactivé par défaut.
+- **Visibilité du profil** : dans les réglages, choisissez public, amis uniquement ou privé.
+- **Menu du lecteur sur téléphone** : statistiques de la vidéo, capture d'écran, lien vers l'instant en cours et rotation.
+
+### Modifié
+- **Démarrage des vidéos plus rapide** : le premier lecteur est préparé plus tôt, et la lecture part en haute qualité (720p au minimum quand c'est possible).
+- **Classement des lecteurs** : le débit est mesuré, et les mesures profitent aussi aux visiteurs suivants.
+- **Films et OAV** : sans liste d'épisodes, le lecteur prend toute la largeur.
+- **Site plus rapide** : pages plus légères, affichage immédiat d'une page d'attente à la navigation, recherche plus réactive, fiches et profil préchargés.
+- **Heure de diffusion** affichée sur les animes à venir, dans votre fuseau horaire.
+- Les lecteurs Sibnet et Uqload, qui ne fonctionnaient plus correctement, sont retirés.
+- **Recherche** : le texte que vous tapez est mis en couleur dans les propositions.
+- **Version française** : les lecteurs VF ne sont plus essayés quand aucun doublage n'existe.
+- **Fiches plus complètes** quand AniList manque d'informations.
+
+### Corrigé
+- **Écran noir et bascule en boucle** entre les lecteurs quand aucun ne démarrait.
+- **Mauvais anime ou mauvaise saison** servis par certains lecteurs.
+- **Épisodes déjà sortis annoncés absents** ou « pas encore sortis ».
+- **Progression et historique** : les appareils ne s'écrasent plus entre eux, la fin d'un épisode ne fait plus reculer AniList, et rien n'est enregistré avant une minute de lecture.
+- **iPhone et mobile** : profil qui se figeait, commandes du lecteur qui restaient affichées en plein écran, lecture aléatoire sur certains serveurs.
+- **Lien vers un instant précis** de la vidéo, désormais respecté.
+- **Sécurité** des comptes, du profil et du relais vidéo renforcée.
+- **Vidéo qui ne se rechargeait pas** après la mise en veille de l'ordinateur.
+- **Son de la bande-annonce** qui continuait après avoir quitté l'aperçu.
+- **Ma liste** : un échec d'ajout sur AniList n'est plus annoncé comme réussi, une liste AniList vide n'efface plus votre liste, et un anime encore en diffusion n'est plus marqué « Terminé ».
+- **Connexion AniList** : une panne d'AniList ne la fait plus échouer en silence.
+
 ## [v0.0.8] — Nouvelle page de visionnage (2026-08-29)
 
 ### Ajouté

@@ -11,10 +11,10 @@ node --env-file=.env.local scripts/oped/import-oped-skips.mjs …
 | Dossier | Contenu |
 | --- | --- |
 | `cache/` | remplissage et purge des caches Redis/Upstash + ingestion Fribb : `refresh-cache`, `warm-cache`, `warm-images`, `purge-season-cache`, `refresh-fribb` |
-| `fanarts/` | pipeline fanarts (récupération, classification WD14, migrations DB) |
+| `fanarts/` | pipeline fanarts (récupération, classification WD14) |
 | `oped/` | export/import des timings OP/ED entre le détecteur et Turso ; `lib/opedPlausibility.mjs` = garde-fous partagés |
 | `player-map/` | table `player_map` Turso : seed, vérification, purge, réparation |
-| `audit/` | audits ponctuels et repros de bugs (lecteurs, panneaux de langue, hydratation, visiteurs) |
+| `audit/` | audits (lecteurs, panneaux de langue, faux visiteurs) |
 | `gen/` | générateurs d'assets statiques (stickers, mots-clés emoji) |
 | `out/` | sorties de run — **git-ignoré**, rien à conserver ici |
 

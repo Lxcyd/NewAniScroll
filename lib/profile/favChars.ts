@@ -23,7 +23,7 @@ import { anilistWritesAllowed } from "@/lib/anilist/writeGuard";
 import { LIVE_FAVS, ORDER, SEARCH, SEARCH_ANIME, TOGGLE } from "./favCharsQueries";
 import type { ProfileCharacter } from "./types";
 
-const ENDPOINT = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as ENDPOINT } from "@/lib/anilist/endpoint";
 const KEY = "aniscroll.favChars";
 const OVERRIDE_MS = 30 * 60_000;
 const EVENT = "aniscroll:favchars";

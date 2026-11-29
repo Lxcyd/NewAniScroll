@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ResetWidgetsButton, { FadeSwap, popIn } from "@/components/profile/ResetWidgetsButton";
 import { useTranslation } from "react-i18next";
-import { staleSession } from "@/lib/auth/sessionVersion";
+import { isSessionRevoked, staleSession } from "@/lib/auth/sessionVersion";
+import { areFriends } from "@/lib/auth/friends";
+import { visibilityOf } from "@/lib/profile/visibility";
 import { getServerSession } from "next-auth";
 import { useSession } from "next-auth/react";
 import { authOptions } from "../../api/auth/[...nextauth]";
@@ -32,7 +34,6 @@ import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { notify } from "@/lib/notifications/noticeStore";
 import { redis } from "@/lib/redis";
 import { waitUntil } from "@/lib/http/waitUntil";
-import { getUser } from "@/prisma/user";
 import { findByTag, setProfileLayout, setProfilePrivateCache } from "@/lib/auth/users";
 import { pickAvatar } from "@/lib/auth/avatar";
 import {
@@ -96,11 +97,11 @@ import {
 import { noteListCounter } from "@/lib/badges/facts";
 import ProfileOverview, { skeletonLayout } from "@/components/profile/ProfileOverview";
 import ProfileStage from "@/components/profile/ProfileStage";
-import PageScrollbar from "@/components/PageScrollbar";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import { parsePublishedProgress, type PublishedProgress } from "@/lib/badges/publishedProgress";
 import { readSeals, SEALED_KEY, servedBadges, servedFacts } from "@/lib/badges/serverClean";
 import { DIGEST_V, hiddenForVisitor } from "@/lib/badges/seal";
-import { legacyKeyOf, readLegacySetting } from "@/lib/auth/legacyProfile";
+import { legacyKeyOf, readLegacySetting, readSettingByName } from "@/lib/auth/legacyProfile";
 import type {
   ProfileCharacter,
   ProfileEntry,
@@ -192,7 +193,8 @@ type Props = {
    *  compte sans AniList ; pas une copie de panne (V2-R-2/V2-R-3, 28/11/2026). */
   listeFiable?: boolean;
   /** Set when the profile is private and the viewer isn't its owner. */
-  isPrivate?: boolean;
+  locked?: boolean;
+  friendTag?: string | null;
   viewedName?: string;
   /** Le visiteur a mis la musique du profil en pause une fois (cookie) : le
    *  lecteur YouTube est alors rendu SANS `autoplay`. */
@@ -213,12 +215,54 @@ import { PROFILE_AUTOPLAY_COOKIE } from "@/components/profile/ProfileHero";
 /** `useLayoutEffect` au navigateur, `useEffect` au serveur (qui l'ignorerait
  *  en avertissant). */
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+/** La page d'un profil fermé (privé, ou « amis uniquement ») vue par quelqu'un
+ *  d'autre ; `tag` = de quoi proposer la demande d'ami. Hors de
+ *  ProfileView : le serveur n'envoie alors AUCUNE donnée du profil, et ses hooks
+ *  plantaient dessus (`stats.episodes`, 29/11/2026). */
+function LockedProfile({ tag, name }: { tag?: string | null; name?: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Head>
+        <title>{name ? `${name} • AniScroll` : "AniScroll"}</title>
+      </Head>
+      <Navbar withNav shrink bgHover scrollP={110} paddingY={"py-1"} />
+      <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
+        <div className="mb-5 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={1.5}
+            stroke="currentColor"
+            className="h-10 w-10 text-white/50"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
+            />
+          </svg>
+        </div>
+        <h1 className="mb-2 text-2xl font-bold">{t(tag ? "profile.friendsOnlyTitle" : "profile.privateTitle")}</h1>
+        <p className="max-w-sm text-white/60">{t(tag ? "profile.friendsOnlyBody" : "profile.privateBody")}</p>
+        {tag ? (
+          <div className="mt-6 flex justify-center">
+            <FriendButton tag={tag} />
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 export default function Profile(props: Props) {
   /* Decompactees UNE fois par jeu de props (cf. lib/profile/packEntries). */
   const entries = useMemo(() => unpackEntries(props.entries), [props.entries]);
+  if (props.locked) return <LockedProfile tag={props.friendTag} name={props.viewedName} />;
   return (
     <ProfileView
-      key={props.identity?.tag ?? props.viewedName ?? "profile"}
+      key={props.identity?.tag ?? "profile"}
       {...props}
       entries={entries}
     />
@@ -247,8 +291,6 @@ function ProfileView({
   badgeProgress,
   badgeFacts,
   listeFiable,
-  isPrivate,
-  viewedName,
   champsDiff,
   musicPaused,
 }: Omit<Props, "entries"> & { entries: ProfileEntry[] }) {
@@ -443,37 +485,6 @@ function ProfileView({
     setPicker(false);
     setDraft(null);
     setCompact(false);
-  }
-
-  if (isPrivate) {
-    return (
-      <>
-        <Head>
-          <title>{viewedName ? `${viewedName} • AniScroll` : "AniScroll"}</title>
-        </Head>
-        <Navbar withNav shrink bgHover scrollP={110} paddingY={"py-1"} />
-        <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-          <div className="mb-5 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth={1.5}
-              stroke="currentColor"
-              className="h-10 w-10 text-white/50"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
-              />
-            </svg>
-          </div>
-          <h1 className="mb-2 text-2xl font-bold">{t("profile.privateTitle")}</h1>
-          <p className="max-w-sm text-white/60">{t("profile.privateBody")}</p>
-        </div>
-      </>
-    );
   }
 
   /** Pin an habillage on the account, or drop the pin and go back to automatic. */
@@ -1428,14 +1439,18 @@ async function rafraichirDigest(
  *  l'oublie pas (la prod d'avant ce changement, une retouche à la main). */
 const PRIVE_TTL_MS = 15 * 60_000;
 
-/** `true`/`false` si la copie est sûre, `undefined` = relire Postgres. */
-function lirePrive(raw: string | null | undefined, key: string | null): boolean | undefined {
+/** Le réglage si la copie est sûre, `undefined` = relire Postgres. Une copie
+ *  sans `f` (d'avant « amis uniquement ») se lit « privé » : jamais plus ouvert. */
+function lirePrive(
+  raw: string | null | undefined,
+  key: string | null,
+): { private: boolean; friendsOnly: boolean } | undefined {
   if (!raw || !key) return undefined;
   try {
     const c = JSON.parse(raw);
     if (c?.k !== key || typeof c?.p !== "boolean" || typeof c?.at !== "number") return undefined;
     if (Date.now() - c.at >= PRIVE_TTL_MS || c.at > Date.now() + 60_000) return undefined;
-    return c.p;
+    return { private: c.p, friendsOnly: c.f === true };
   } catch {
     return undefined;
   }
@@ -1571,16 +1586,22 @@ export async function getServerSideProps(context: any) {
      vaut que pour le MÊME nom Prisma et pendant PRIVE_TTL_MS ; sinon on relit
      Postgres comme avant, et une PANNE de Postgres n'est jamais recopiée. */
   const prive = lirePrive(account?.profilePrivate, settingsKey);
-  const viewedP: Promise<{ setting?: { private?: boolean } } | null> | null =
+  const viewedP: Promise<{ setting?: { private?: boolean; friendsOnly?: boolean } } | null> | null =
     prive !== undefined
-      ? Promise.resolve(prive ? { setting: { private: true } } : null)
+      ? Promise.resolve({ setting: prive })
       : settingsKey
         ? tm.wrap(
             "prisma",
-            (account ? readLegacySetting(account) : getUser(settingsKey, false)).then(
+            (account ? readLegacySetting(account) : readSettingByName(settingsKey)).then(
               (u) => {
                 if (account) {
-                  const value = JSON.stringify({ k: settingsKey, p: u?.setting?.private === true, at: Date.now() });
+                  const s = u?.setting as { private?: boolean; friendsOnly?: boolean } | undefined;
+                  const value = JSON.stringify({
+                    k: settingsKey,
+                    p: s?.private === true,
+                    f: s?.friendsOnly === true,
+                    at: Date.now(),
+                  });
                   waitUntil(setProfilePrivateCache(account.id, value));
                 }
                 return u;
@@ -1655,11 +1676,21 @@ export async function getServerSideProps(context: any) {
 
   /* Visibility. The setting lives in the legacy Prisma profile, keyed by the
      name the account signs in with (read above, alongside the list). */
-  if (viewed?.setting?.private === true && !isOwner) {
+  const visibility = visibilityOf(viewed?.setting);
+  /* « Amis uniquement » : il faut un visiteur dont la session tient toujours et
+     une amitié acceptée avec CE compte. Sans compte visé, fermé. */
+  const viewerId = typeof session?.user?.uid === "string" ? session.user.uid : null;
+  const friendAllowed =
+    visibility === "friends" && !isOwner && !!account && !!viewerId
+      ? !(await isSessionRevoked(session.user)) && (await areFriends(viewerId, account.id).catch(() => false))
+      : false;
+  if (visibility !== "public" && !isOwner && !friendAllowed) {
     tm.flush();
     return {
       props: {
-        isPrivate: true,
+        locked: true,
+        /* La demande d'ami ne se propose qu'en « amis uniquement ». */
+        friendTag: visibility === "friends" && account ? account.tag : null,
         viewedName: account?.username || anilistName || segment,
       },
     };

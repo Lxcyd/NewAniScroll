@@ -22,7 +22,7 @@ import Schedule from "@/components/home/schedule";
 import getUpcomingAnime, { UPCOMING_CACHE_KEY } from "@/lib/anilist/getUpcomingAnime";
 
 import GetMedia from "@/lib/anilist/getMedia";
-import { getGreetingKey } from "@/utils/getGreetings";
+import { getGreetingKey } from "@/lib/utils/getGreetings";
 import { redis } from "@/lib/redis";
 import { Navbar } from "@/components/shared/NavBar";
 import { useRouter } from "next/router";

@@ -69,7 +69,7 @@ import { serverPerfRank } from "@/lib/watch/serverPerf";
 // ask for. Deferring it keeps its AniList mutations and its whole form out of
 // the page's entry chunk; the render gate below is unchanged, so it still
 // appears exactly when it did.
-const ListEditor = dynamic(() => import("@/components/listEditor"), {
+const ListEditor = dynamic(() => import("@/components/shared/listEditor"), {
   ssr: false,
 });
 

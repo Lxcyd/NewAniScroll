@@ -116,3 +116,22 @@ export async function readLegacySetting(account: {
   if (!old) return null;
   return (await oldKeyIsMine(account.id, account.username, old.id)) ? old : { setting: { private: true } };
 }
+
+/**
+ * Le réglage d'un profil ouvert par son NOM AniList (adresse sans tag). AniList
+ * ignore la casse, Postgres non : `/profile/lxcyd` ne trouvait pas la ligne
+ * « Lxcyd » et montrait un profil privé (29/11/2026). Toutes les casses sont
+ * lues, et la plus fermée l'emporte.
+ */
+export async function readSettingByName(
+  name: string,
+): Promise<{ setting?: { private?: boolean; friendsOnly?: boolean } } | null> {
+  const { prisma } = await import("../prisma");
+  const rows = await prisma.userProfile.findMany({
+    where: { name: { equals: name, mode: "insensitive" } },
+    select: { setting: true },
+    take: 10,
+  });
+  const all = rows as Array<{ setting?: { private?: boolean; friendsOnly?: boolean } }>;
+  return all.find((r) => r.setting?.private === true) ?? all[0] ?? null;
+}

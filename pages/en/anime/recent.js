@@ -6,7 +6,7 @@ import Skeleton from "react-loading-skeleton";
 import Footer from "@/components/shared/footer";
 import Image from "next/image";
 import MobileNav from "@/components/shared/MobileNav";
-import { truncateImgUrl } from "@/utils/imageUtils";
+import { truncateImgUrl } from "@/lib/utils/imageUtils";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";

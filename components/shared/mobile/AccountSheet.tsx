@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { profileHref } from "@/lib/profile/href";
 import { isAdminSession } from "@/lib/auth/isAdmin";
-import { getCurrentSeason } from "@/utils/getTimes";
+import { getCurrentSeason } from "@/lib/utils/getTimes";
 import { getLang, setLang, Lang, LANG_EVENT } from "@/lib/i18n/languagePref";
 import BottomSheet from "./BottomSheet";
 

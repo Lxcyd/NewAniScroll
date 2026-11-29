@@ -18,7 +18,7 @@ import { protectHistory, type RemoteState } from "./protectHistory";
 
 export type { RemoteState };
 
-const ENDPOINT = "https://graphql.anilist.co/";
+import { ANILIST_ENDPOINT as ENDPOINT } from "@/lib/anilist/endpoint";
 
 export type SavePayload = {
   mediaId: number;

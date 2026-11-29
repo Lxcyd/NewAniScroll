@@ -34,7 +34,7 @@ import { storyboardFrames } from "@/lib/preview/trailerBars";
 // own AniList mutations, and a visitor who only hovers cards never opens it.
 // Deferring the import keeps it out of the preview chunk without changing when
 // the dialog appears.
-const ListEditor = dynamic(() => import("@/components/listEditor"), {
+const ListEditor = dynamic(() => import("@/components/shared/listEditor"), {
   ssr: false,
 });
 

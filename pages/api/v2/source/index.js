@@ -14,6 +14,7 @@ import { resolveSeasonNumber } from "@/lib/anilist/resolveSeason";
 import { resolveSeasonChain } from "@/lib/anilist/seasonChain";
 import { isRecapTitle } from "@/lib/anilist/seasonDetection";
 import { getEpisodeParts } from "@/lib/multipartEpisodes";
+import { sleep } from "@/lib/utils/sleep";
 
 /* Per-provider trace logger. Off by default â€” set DEBUG_SOURCE=1 in
    .env.local to see the chatty `[anime-sama]` / `[voiranime]` /
@@ -955,7 +956,6 @@ const HEDGE_MS = 250;
 
 async function pickLangDirForHost(slug, seasonDir, langDirs, serverDef, index) {
   if (!langDirs.length) return null;
-  const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
   const vols = new Map();
   const lance = (lp) => {
     if (!vols.has(lp)) vols.set(lp, loadEpisodeArrays(slug, seasonDir, lp).catch(() => null));
@@ -963,7 +963,7 @@ async function pickLangDirForHost(slug, seasonDir, langDirs, serverDef, index) {
   };
 
   const premier = lance(langDirs[0]);
-  const gagneVite = await Promise.race([premier, attendre(HEDGE_MS).then(() => "lent")]);
+  const gagneVite = await Promise.race([premier, sleep(HEDGE_MS).then(() => "lent")]);
   // Le premier a repondu a temps ET porte cet hote : rien d'autre a demander.
   if (gagneVite !== "lent" && gagneVite?.length) {
     const url = pickPreferredEpisodeUrl(gagneVite, serverDef.preferred, index);
