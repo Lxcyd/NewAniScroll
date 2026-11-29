@@ -70,6 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
      (lib/og/sign.ts) est dessinée. Le reste (dont les partages d'avant la
      signature, V3-R-1) : redirection cachée vers le logo, aucun rendu. */
   if (!(await verifyOgQuery(raw))) {
+    res.setHeader("x-og-recu", raw.replace(/[^ -~]/g, "?").slice(0, 900)); // diagnostic temporaire
     res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
     return res.redirect(302, "/logo.png");
   }
