@@ -25,7 +25,10 @@ const SIG_LEN = 16;
 function canonical(params: URLSearchParams): string {
   const rows = [...params.entries()].filter(([k]) => k !== "sig");
   rows.sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0));
-  return new URLSearchParams(rows).toString();
+  /* Vercel réécrit `+` en `%20` avant d'appeler la fonction (constaté le
+     29/11/2026 : toute carte au titre à espaces était refusée). La forme émise
+     est donc celle qui arrive. Un `+` littéral est déjà `%2B` ici. */
+  return new URLSearchParams(rows).toString().replace(/\+/g, "%20");
 }
 
 async function hmac(text: string): Promise<string | null> {
