@@ -16,7 +16,7 @@ reste du dépôt.
 | `wallhaven/` | catalogue des fonds : `catalogue` → `etiquette` → `attribuer` | `wallhaven` |
 | `turso/` | coût exact des requêtes et usage des bases | `query-cost`, scripts |
 | `quota-guard/` | garde-fous du quota Vercel | `vercel.json`, réglages Claude |
-| `vercel/`, `vercel-migration/` | deux comptes Vercel ; procédure de migration | à la main |
+| `vercel/` | deux comptes Vercel ; `migration/` = procédure de migration | à la main |
 | `cloudflare/`, `infra-health/`, `usage-monitor/`, `stats/` | règles, santé, relevés | workflows, à la main |
 | `browser-check/` | contrôles dans un vrai Chrome | à la main |
 | `release/` | outils de mise en production | à la main |

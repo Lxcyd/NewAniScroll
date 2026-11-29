@@ -13,8 +13,8 @@
  * migration qui recopie les jetons est un secret de plus a effacer.
  *
  * Usage :
- *   node tools/vercel-migration/import-env.mjs <fichier> [--env=production]
- *   node tools/vercel-migration/import-env.mjs <fichier> --apply
+ *   node tools/vercel/migration/import-env.mjs <fichier> [--env=production]
+ *   node tools/vercel/migration/import-env.mjs <fichier> --apply
  *
  * Sans `--apply` il ne fait RIEN : il liste ce qu'il pousserait. C'est le
  * defaut parce que l'erreur typique est de viser le mauvais projet — `vercel

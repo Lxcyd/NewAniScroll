@@ -16,13 +16,13 @@
  * Le fichier produit est `.env` a la racine, couvert par .gitignore. Ne jamais
  * le renommer en `.env.production` : ce nom-la n'est PAS ignore.
  *
- * Usage : node tools/vercel-migration/build-env.mjs [source] [destination]
+ * Usage : node tools/vercel/migration/build-env.mjs [source] [destination]
  */
 
 import fs from "node:fs";
 import path from "node:path";
 
-const RACINE = path.resolve(import.meta.dirname, "..", "..");
+const RACINE = path.resolve(import.meta.dirname, "..", "..", "..");
 const source =
   process.argv[2] || "C:/Users/Luc/aniscroll-vercel-backup/env.production.merged";
 const destination = process.argv[3] || path.join(RACINE, ".env");
@@ -112,7 +112,7 @@ const vides = noms.filter((n) => !entrees.get(n));
 const out = [
   "# AniScroll — toutes les variables d'environnement du projet.",
   "#",
-  "# Genere par tools/vercel-migration/build-env.mjs. Les variables que Vercel",
+  "# Genere par tools/vercel/migration/build-env.mjs. Les variables que Vercel",
   "# injecte lui-meme (VERCEL_*, TURBO_*, NX_*) n'y figurent pas : les definir",
   "# serait au mieux inutile.",
   "#",
@@ -123,7 +123,7 @@ const out = [
     "#",
   ]),
   "# Pour pousser ce fichier vers un projet Vercel :",
-  "#   node tools/vercel-migration/import-env.mjs .env --env=production --apply",
+  "#   node tools/vercel/migration/import-env.mjs .env --env=production --apply",
   "# Les lignes vides sont sautees — jamais poussees comme chaine vide.",
   "",
 ];

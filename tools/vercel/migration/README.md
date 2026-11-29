@@ -69,10 +69,10 @@ où aller la chercher. Une ligne vide se **voit** ; une absence, non.
 
 ```bash
 # simulation : n'écrit rien, liste ce qui partirait
-node tools/vercel-migration/import-env.mjs .env --env=production
+node tools/vercel/migration/import-env.mjs .env --env=production
 
 # pour de vrai
-node tools/vercel-migration/import-env.mjs .env --env=production --apply
+node tools/vercel/migration/import-env.mjs .env --env=production --apply
 ```
 
 Les lignes vides sont **sautées**, jamais poussées comme chaîne vide — ce n'est
@@ -82,7 +82,7 @@ pas la même chose qu'une variable absente, et le code teste partout
 Pour régénérer `.env` depuis les sauvegardes :
 
 ```bash
-node tools/vercel-migration/build-env.mjs
+node tools/vercel/migration/build-env.mjs
 ```
 
 > `.env` est couvert par `.gitignore` (ligne 18). **Ne jamais le renommer en
@@ -112,7 +112,7 @@ de la pousser. À remplacer par la base vivante, ou à laisser absente au profit
 | `ABLY_API_KEY` | console Ably | Le watch-party perd son transport temps réel |
 | `RESEND_API_KEY` | console Resend (régénérable) | Les liens d'inscription partent dans les logs au lieu des mails |
 > `SIMKL_CLIENT_ID` figurait dans cette liste par erreur. **Simkl a été retiré
-> de la chaîne d'épisodes le 22/08/2026** ([episode/[id].tsx:365](../../pages/api/v2/episode/%5Bid%5D.tsx#L365)
+> de la chaîne d'épisodes le 22/08/2026** ([episode/[id].tsx:365](../../../pages/api/v2/episode/%5Bid%5D.tsx#L365)
 > — « plus d'appel, plus de clé à tenir ») et plus aucun code ne lit cette
 > variable. Ne pas la reporter sur le nouveau compte.
 >
