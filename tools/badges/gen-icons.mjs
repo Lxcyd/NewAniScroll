@@ -67,15 +67,14 @@ const OTHER = {
   phantom: ["tb", "TbGhost"],
 };
 
-/* Dessinés au TRAIT (29/11/2026) : Material n'a ni coffre ni shuriken, et les
+/* Dessinés au TRAIT (29/11/2026) : Material n'a ni chapeau de paille ni shuriken, et les
    jeux pleins (Game Icons) jurent à côté. Trait de 2 sur 24, bouts et angles
    ronds : l'épaisseur et l'arrondi des glyphes Rounded en graisse 400. */
 const STROKE = {
-  treasure: [
-    "M4 11V9a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
-    "M4 11h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z",
-    "M10.5 10h3v3a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1z",
-    "M8 4.5V11M16 4.5V11",
+  strawHat: [
+    "M6 12.4C3.2 13.1 1.5 14.2 1.5 15.5c0 2.5 4.7 4.5 10.5 4.5s10.5-2 10.5-4.5c0-1.3-1.7-2.4-4.5-3.1",
+    "M6 14.3V9.5a6 5.5 0 0 1 12 0v4.8c-3.8 1.3-8.2 1.3-12 0z",
+    "M6 11.2c3.8 1.3 8.2 1.3 12 0",
   ],
   shuriken: [
     "M9.2 9.2Q11 4 15.5 2.5Q13.6 6.5 14.8 9.2Q20 11 21.5 15.5Q17.5 13.6 14.8 14.8Q13 20 8.5 21.5Q10.4 17.5 9.2 14.8Q4 13 2.5 8.5Q6.5 10.4 9.2 9.2z",

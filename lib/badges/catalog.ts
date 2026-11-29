@@ -169,7 +169,7 @@ export const BADGES: BadgeDef[] = [
   { id: "oldest", family: "secret", rarity: "r", icon: "oldest", tag: "", metric: {"k":"flag","name":"oldest","n":1}, secret: true },
   { id: "self-search", family: "secret", rarity: "c", icon: "selfie", tag: "", metric: {"k":"flag","name":"selfSearch","n":1}, secret: true },
   { id: "pin-mythic", family: "secret", rarity: "u", icon: "showcase", tag: "", metric: {"k":"flag","name":"pinMythic","n":1}, secret: true },
-  { id: "one-piece", family: "secret", rarity: "m", icon: "treasure", tag: "", metric: {"k":"works","key":"onePiece","mode":"all","n":1}, secret: true },
+  { id: "one-piece", family: "secret", rarity: "m", icon: "strawHat", tag: "", metric: {"k":"works","key":"onePiece","mode":"all","n":1}, secret: true },
   { id: "hokage", family: "secret", rarity: "m", icon: "shuriken", tag: "", metric: {"k":"works","key":"naruto","mode":"all","n":1}, secret: true },
   { id: "boruto", family: "secret", rarity: "l", icon: "scroll", tag: "", metric: {"k":"works","key":"boruto","mode":"all","n":1}, secret: true },
   { id: "super-saiyan", family: "secret", rarity: "m", icon: "aura", tag: "", metric: {"k":"works","key":"dragonBall","mode":"all","n":1}, secret: true },
