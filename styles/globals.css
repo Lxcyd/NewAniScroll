@@ -2055,13 +2055,19 @@ input[type="number"] {
    (HoverPreview ecoute le .vds-time-slider entier) : Vidstack ne faisait grossir
    que la capsule survolee, et seulement pile dessus (5 px), si bien que l'apercu
    s'affichait sans que la barre reagisse (13/11/2026, Luc). Toute la barre
-   grossit, une seule capsule comprise, et reste grosse pendant un glisser. */
-.vds-time-slider:is(:hover, [data-dragging]) .vds-slider-chapter {
-  transform: scaleY(2);
-  transition: transform 0.1s cubic-bezier(0.4, 0, 1, 1);
-}
+   grossit, une seule capsule comprise, et reste grosse pendant un glisser.
+   En HAUTEUR, pas en `scaleY(2)` (01/12/2026, Luc) : la barre tombe sur une
+   position fractionnaire (y = 650,75 mesure), et un element transforme n'est
+   plus cale sur les pixels — ses bords se fondaient en un liseré d'1 px. Une
+   hauteur, elle, passe par la mise en page, qui arrondit au pixel. Vidstack
+   pose aussi son propre `scaleY` sur la capsule pointee : neutralise. */
 .vds-time-slider .vds-slider-chapter {
-  transition: transform 0.1s cubic-bezier(0.4, 0, 1, 1);
+  height: 5px;
+  transform: none !important;
+  transition: height 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+.vds-time-slider:is(:hover, [data-dragging]) .vds-slider-chapter {
+  height: 10px;
 }
 
 /* Last capsule has no neighbour → no right gap, just the rounded cap. */
@@ -2095,9 +2101,7 @@ input[type="number"] {
    `--track-height`. Now that we forced height to 100%, the
    translate keeps pulling it up by half the NEW height and the
    layer ends up sitting above the pill. Cancel the transform on
-   the TRACK only — leaving it on the track-fill / progress / the
-   chapter slot itself preserves Vidstack's hover `scaleY(2)`
-   animation on the chapter pills. */
+   the TRACK only (the hover growth is a height change, see above). */
 .vds-time-slider[data-media-slider] .vds-slider-track,
 .vds-time-slider .vds-slider-chapter .vds-slider-track {
   transform: none !important;
