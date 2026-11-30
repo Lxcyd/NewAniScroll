@@ -13,11 +13,9 @@ import {
   type MediaPlayerInstance,
   type MediaProviderChangeEvent,
 } from "@vidstack/react";
-import {
-  defaultLayoutIcons,
-  DefaultVideoLayout,
-} from "@vidstack/react/player/layouts/default";
+import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import HoverPreview from "./HoverPreview";
+import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
 import SubtitleSettings from "./SubtitleSettings";
 import SkipOverlay from "./SkipOverlay";
 import dynamic from "next/dynamic";
@@ -150,6 +148,9 @@ type Stream = {
    *  remonte avec UNE piste son (cf. lib/watch/nativeHls). Present = hls.js
    *  n'est pas utilise, le CDN refusant tout XHR venu d'ailleurs. */
   native?: NativeMaster;
+  /** Planche de vignettes de l'hote (anizone) : l'apercu de survol des flux
+   *  `noCors`, qui n'ont pas HoverPreview (cf. StoryboardLayout). */
+  storyboard?: Storyboard;
 };
 
 type Subtitle = {
@@ -7326,7 +7327,8 @@ export default function UniversalPlayer({
           )}
         </MediaProvider>
 
-        <DefaultVideoLayout
+        <StoryboardLayout
+          storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
           icons={defaultLayoutIcons}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
         />
