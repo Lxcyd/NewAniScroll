@@ -1,5 +1,4 @@
 import { useEffect, useState, type ComponentProps } from "react";
-import { useMediaPlayer } from "@vidstack/react";
 import { DefaultVideoLayout } from "@vidstack/react/player/layouts/default";
 
 /** Planche de vignettes fournie par l'hote (anizone) : une image, des cases
@@ -37,20 +36,23 @@ export default function StoryboardLayout({
   storyboard,
   ...props
 }: { storyboard?: Storyboard } & ComponentProps<typeof DefaultVideoLayout>) {
-  const player = useMediaPlayer();
   const [armed, setArmed] = useState(false);
   const [vtt, setVtt] = useState<string | undefined>();
 
   const sprite = storyboard?.sprite;
   useEffect(() => setArmed(false), [sprite]);
 
+  /* Ecoute sur le document, pas sur `player.el` : au premier rendu l'instance
+     n'a pas encore son element, et l'effet ne repasserait jamais. */
   useEffect(() => {
-    const el = player?.el;
-    if (!sprite || armed || !el) return;
-    const arm = () => setArmed(true);
-    el.addEventListener("pointerenter", arm, { once: true });
-    return () => el.removeEventListener("pointerenter", arm);
-  }, [player, sprite, armed]);
+    if (!sprite || armed) return;
+    const arm = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (t?.closest?.("[data-media-player]")) setArmed(true);
+    };
+    document.addEventListener("pointerover", arm, true);
+    return () => document.removeEventListener("pointerover", arm, true);
+  }, [sprite, armed]);
 
   useEffect(() => {
     if (!storyboard || !armed) return;
