@@ -1,59 +1,50 @@
-# Usage Monitor — 2026-11-29
+# Usage Monitor — 2026-11-30
 
-_Generated 2026-11-29T15:37:39.591Z_
+_Generated 2026-11-30T19:20:36.020Z_
 
 ## Upstash — daily commands
 > _skipped: Upstash mgmt 401 on /v2/redis/databases: {"error":"Unauthorized"}_
 
 ## Redis keyspace census (where the load comes from)
-- DBSIZE: **4,883** | scanned: 4,805 keys
+- DBSIZE: **4,822** | scanned: 4,821 keys
 
 | prefix | keys | % | Δ vs prev |
 |---|---:|---:|---:|
-| `anime:` | 4,102 | 85.4% | (+210 +5%) |
-| `episode:` | 346 | 7.2% | (+49 +16%) |
-| `tr:` | 256 | 5.3% | (+1 +0%) |
-| `ftree:` | 54 | 1.1% | (+42 +350%) |
-| `anilist:` | 19 | 0.4% | (+15 +375%) |
-| `avail:` | 15 | 0.3% | (+10 +200%) |
-| `w2g:` | 6 | 0.1% | — |
-| `asSlug:` | 3 | 0.1% | — |
+| `anime:` | 4,169 | 86.5% | (+67 +2%) |
+| `episode:` | 345 | 7.2% | (-1 0%) |
+| `tr:` | 264 | 5.5% | (+8 +3%) |
+| `anilist:` | 30 | 0.6% | (+11 +58%) |
+| `ftree:` | 9 | 0.2% | (-45 -83%) |
+| `avail:` | 1 | 0.0% | (-14 -93%) |
 | `bingo-season:` | 1 | 0.0% | (=) |
 | `frembed:` | 1 | 0.0% | (=) |
-| `index_server_v3:` | 1 | 0.0% | — |
-| `recent-episode-v3:` | 1 | 0.0% | — |
+| `new_schedule:` | 1 | 0.0% | — |
 
 <details><summary>Top 2-segment namespaces</summary>
 
 | namespace | keys |
 |---|---:|
-| `anime:v6` | 4,102 |
-| `episode:v12` | 346 |
-| `tr:fr` | 256 |
-| `ftree:v5` | 54 |
-| `anilist:resp` | 14 |
-| `avail:v6` | 11 |
-| `w2g:room` | 5 |
-| `anilist:list` | 4 |
-| `avail:v5` | 4 |
-| `asSlug:v1` | 3 |
-| `anilist:health` | 1 |
+| `anime:v6` | 4,169 |
+| `episode:v12` | 345 |
+| `tr:fr` | 264 |
+| `anilist:resp` | 27 |
+| `ftree:v5` | 9 |
+| `anilist:list` | 3 |
+| `avail:v6` | 1 |
 | `bingo-season:v1` | 1 |
 | `frembed:base` | 1 |
-| `recent-episode-v3:1` | 1 |
-| `w2g:chat` | 1 |
 
 </details>
 
 ## Turso — rows read
-- Period 2026-11-01 → 2026-12-01 (plan `starter`): **129,651,475** / 500,000,000 read — **26%**, projected **27%** at period end
+- Period 2026-11-01 → 2026-12-01 (plan `starter`): **131,764,405** / 500,000,000 read — **26%**, projected **27%** at period end
 
-| database | rows read on 2026-11-28 | rows written |
+| database | rows read on 2026-11-29 | rows written |
 |---|---:|---:|
-| `aniscroll-cache` | 1,214,096 | 64,480 |
-| `aniscroll-fanarts` | 2,381,304 | 13,487 |
-| `aniscroll-admin` | 759 | 88 |
-| `aniscroll-users` | 6,770 | 316 |
+| `aniscroll-cache` | 1,787,465 | 50,103 |
+| `aniscroll-fanarts` | 866,463 | 25,969 |
+| `aniscroll-admin` | 1,156 | 368 |
+| `aniscroll-users` | 10,133 | 1,099 |
 
 ## Vercel — recent deployments
 > _no VERCEL_TOKEN — deployment correlation unavailable_

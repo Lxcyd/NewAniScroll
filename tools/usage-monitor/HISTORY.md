@@ -1,5 +1,6 @@
 # Usage Monitor — history
 
+- **2026-11-30** — DBSIZE 4,822, top prefix `anime:` 4,169, Turso 26% (proj 27%)
 - **2026-11-29** — DBSIZE 4,883, top prefix `anime:` 4,102, Turso 26% (proj 27%)
 - **2026-11-28** — DBSIZE 4,467, top prefix `anime:` 3,892
 - **2026-11-27** — DBSIZE 4,492, top prefix `anime:` 3,881
