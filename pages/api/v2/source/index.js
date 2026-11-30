@@ -4195,7 +4195,8 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // az2 (anizone seul, 25/11/2026) : lecture native — les reponses d'avant
   // (flux par le Worker, refuse par leur CDN) ne doivent plus etre servies.
   // az3 (meme jour) : servi depuis anizone_ep, sous-titres fr/en seulement.
-  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az3" : "v18";
+  // az4 (01/12/2026) : `storyboard`, les vignettes de survol de la barre.
+  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az4" : "v18";
   return `src:${v}:${server}:${aniId}:${episode}:${sub || "sub"}`;
 }
 
