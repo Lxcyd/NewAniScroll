@@ -28,6 +28,7 @@ Codes de sortie : 0 fini, 2 arret demande (fichier .stop, --max-minutes),
 from __future__ import annotations
 
 import argparse
+import copy
 import ctypes
 import datetime as dt
 import faulthandler
@@ -65,6 +66,7 @@ import archive  # noqa: E402
 import run  # noqa: E402
 from eval import sentinels  # noqa: E402
 from fetch import hls_cache, stats  # noqa: E402
+from fetch.episode import stream_duration  # noqa: E402
 from fetch.adapter_aniscroll import MULTI_HOSTS, resolve_episodes_multi  # noqa: E402
 import lecteurs  # noqa: E402
 from fetch.episode import CACHE as EP_CACHE  # noqa: E402
@@ -390,7 +392,8 @@ def resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, f
         return resolve_episodes_multi(
             entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts,
             mal_id=entry["mal_id"], va_slug=season.get("va_slug") or entry.get("va_slug") or entry["slug"],
-            frembed=season.get("frembed"), failures=failures,
+            frembed=season.get("frembed"), anizone=season.get("anizone") or entry.get("anizone"),
+            failures=failures,
             **({"cache_dir": tmp} if tmp else {})).get(ep, [])
     finally:
         if tmp:
@@ -436,6 +439,34 @@ def detect(mal: int, lang: str, ep: int, stream: dict, refs, plan: dict | None =
         return {"detect_error": f"{type(exc).__name__}: {str(exc)[:200]}"}
     finally:
         hls_cache.release(stream["url"])
+
+
+# VF / VOSTFR d'un MEME fichier (01/12/2026, idee de Luc) : un lecteur dont
+# l'episode a, a l'identique, la duree deja traitee dans l'autre langue sert le
+# meme montage — frembed et anizone portent meme les deux langues dans un seul
+# master. Les generiques y sont aux memes instants : on recopie la ligne de
+# l'autre langue au lieu de retelecharger et re-ecouter l'episode.
+# 0,05 s : deux mises en ligne differentes ne tombent pas au cinquantieme pres
+# par hasard ; un meme fichier, lui, donne la meme somme d'EXTINF au millieme.
+TWIN_TOL_S = 0.05
+OTHER_LANG = {"vf": "vostfr", "vostfr": "vf"}
+
+
+def twin_copy(stream: dict, twin: dict | None, other_lang: str) -> dict | None:
+    """La ligne de l'autre langue recopiee pour ce lecteur, ou None."""
+    e = ((twin or {}).get("per_host") or {}).get(stream["host"])
+    if not e or "detect_error" in e or "copie_de" in e or not e.get("duration"):
+        return None
+    try:
+        d = stream_duration(stream["url"], stream.get("referer"))
+    except Exception:
+        return None
+    # `duration` est enregistree moins le recalage d'horloge (run.detect_host) :
+    # on compare la duree BRUTE du flux, la seule que mesure stream_duration.
+    raw = float(e["duration"]) + float(e.get("clock_offset") or 0.0)
+    if not d or abs(d - raw) > TWIN_TOL_S:
+        return None
+    return copy.deepcopy(e) | {"copie_de": other_lang, "duration_mesuree": round(d, 3)}
 
 
 class Lot:
@@ -488,7 +519,8 @@ class Lot:
         os.environ["OPED_WORKER_OK"] = "1" if worker_calls(self.base)["aujourd_hui"] < WORKER_DAILY_CAP else "0"
 
     # -- un episode ---------------------------------------------------------
-    def episode(self, entry: dict, season: dict, ep: int, prev: dict | None, refs) -> dict:
+    def episode(self, entry: dict, season: dict, ep: int, prev: dict | None, refs,
+                twin: dict | None = None) -> dict:
         mal, lang = entry["mal_id"], season["lang"]
         rec = {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": len(refs),
                "per_host": dict((prev or {}).get("per_host", {})), "absent": dict((prev or {}).get("absent", {}))}
@@ -528,6 +560,20 @@ class Lot:
                 rec["per_host"][h] = e
                 rec["absent"].pop(h, None)
                 self.hosts.note(h, e.get("detect_error"))
+
+            # Meme fichier que dans l'autre langue : recopie, sans detection.
+            if twin and not self.a.no_twin:
+                rest = []
+                for s_ in streams:
+                    e = twin_copy(s_, twin, OTHER_LANG[lang])
+                    if e is None:
+                        rest.append(s_)
+                        continue
+                    hls_cache.release(s_["url"])
+                    keep(s_["host"], e)
+                    with _io:
+                        self.counts["copies"] = self.counts.get("copies", 0) + 1
+                streams = rest
 
             # Un guide deja en main (reprise : un lecteur de cet episode a reussi).
             plan = next((p for p in (run.plan_from(e) for e in rec["per_host"].values()) if p), None)
@@ -606,7 +652,8 @@ class Lot:
                 if self.should_stop():
                     return
                 try:
-                    rec = self.episode(entry, season, ep, prev, refs)
+                    twin = recs.get((ep, OTHER_LANG.get(season["lang"])))
+                    rec = self.episode(entry, season, ep, prev, refs, twin)
                 except ProcessKilled:
                     self.stop_reason = "rafale de processus tues"
                     self.killed_burst = True
@@ -772,6 +819,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--retry-errors", action="store_true", help="reprendre aussi les animes finis avec des lecteurs en panne")
     ap.add_argument("--no-archive", action="store_true", help="essais seulement : bornes sur le flux, rien d'archive")
     ap.add_argument("--no-partial", action="store_true", help="telecharger l'episode entier")
+    ap.add_argument("--no-twin", action="store_true",
+                    help="ne pas recopier l'autre langue quand le fichier a la meme duree")
     ap.add_argument("--serial-hosts", action="store_true", help="lecteurs l'un apres l'autre (mesure)")
     ap.add_argument("--no-canary", action="store_true")
     ap.add_argument("--prepass", action="store_true",

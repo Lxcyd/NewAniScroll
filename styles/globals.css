@@ -2010,6 +2010,25 @@ input[type="number"] {
   contain: layout style !important;
 }
 
+/* Reperes OP/ED du detecteur, poses en local seulement (UniversalPlayer). */
+.as-oped-marks {
+  position: absolute;
+  top: 50%;
+  height: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 5;
+}
+.as-oped-marks > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ef4444;
+  border-radius: 1px;
+}
+
 .vds-time-slider .vds-slider-chapter {
   /* CRITICAL: kill Vidstack's native `margin-right: 2px` on each chapter.
      Vidstack writes `style.width = "X%"` on every chapter (X = chapterDuration /

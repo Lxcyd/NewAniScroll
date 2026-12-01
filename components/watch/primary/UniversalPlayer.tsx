@@ -2901,6 +2901,46 @@ export default function UniversalPlayer({
     }
   }, [playbackRateState, streamData]);
   const chaptersTrackUrl = useChaptersVtt(skipTimes, videoDuration);
+
+  /* EN LOCAL SEULEMENT (next dev) : un trait rouge au debut et a la fin de
+     chaque generique trouve par NOTRE detecteur (source "v2"), pour controler
+     ses bornes a l'oeil. Pose dans le slider de Vidstack (rendu par sa
+     disposition, hors de notre arbre React), recale chaque seconde : la barre
+     est recreee au passage plein ecran / mobile. */
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const marks = skipTimes.filter((s: any) => s.source === "v2");
+    const pose = () => {
+      const root = (playerRef.current?.el as HTMLElement | undefined) || null;
+      root?.querySelectorAll(".as-oped-marks").forEach((n) => n.remove());
+      if (!root || !marks.length || !(videoDuration > 0)) return;
+      root.querySelectorAll<HTMLElement>(".vds-time-slider").forEach((slider) => {
+        const track = slider.querySelector<HTMLElement>(".vds-slider-chapters, .vds-slider-track");
+        if (!track) return;
+        const box = document.createElement("div");
+        box.className = "as-oped-marks";
+        box.style.left = `${track.offsetLeft}px`;
+        box.style.width = `${track.offsetWidth}px`;
+        for (const s of marks) {
+          for (const t of [s.start, s.end]) {
+            const tick = document.createElement("span");
+            tick.style.left = `${Math.min(100, Math.max(0, (t / videoDuration) * 100))}%`;
+            tick.title = `${s.type.toUpperCase()} ${t.toFixed(2)} s`;
+            box.appendChild(tick);
+          }
+        }
+        slider.appendChild(box);
+      });
+    };
+    pose();
+    const id = window.setInterval(pose, 1000);
+    return () => {
+      window.clearInterval(id);
+      ((playerRef.current?.el as HTMLElement | undefined) || document)
+        .querySelectorAll(".as-oped-marks")
+        .forEach((n) => n.remove());
+    };
+  }, [skipTimes, videoDuration]);
   // No JS click-compensation anymore: the chapter pills now use a transparent
   // border (not a margin) for the inter-pill gap, so they keep their full
   // geometric width and Vidstack's native click→time mapping is exact. The old
