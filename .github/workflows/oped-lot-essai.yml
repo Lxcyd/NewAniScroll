@@ -55,7 +55,7 @@ jobs:
           for u in https://anime-sama.to/catalogue/death-note/saison1/vostfr/ \
                    https://anizone.to/anime/gxl93akq/1 \
                    https://megaplay.buzz/stream/mal/1535/1/sub \
-                   https://api.animethemes.moe/anime?filter%5Bhas%5D=resources ; do
+                   https://graphql.animethemes.moe/ ; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -A 'Mozilla/5.0 Chrome/124.0' "$u")
             echo "$code $u"
           done

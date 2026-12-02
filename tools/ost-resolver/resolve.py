@@ -35,7 +35,9 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AniScroll-ost-resolver/1.0"
-AT = "https://api.animethemes.moe"
+# 02/12/2026 : le JSON:API (api.animethemes.moe) repond 503 et sera retire
+# (doc AnimeThemes : « deprecated and it will be removed ») -> GraphQL.
+AT_GRAPHQL = "https://graphql.animethemes.moe/"
 PIPED = "https://api.piped.private.coffee"
 
 # Une TV size fait ~90 s. On refuse tout ce qui pourrait en etre une.
@@ -151,51 +153,62 @@ def has_bad_marker(title: str) -> str | None:
 
 # ------------------------------------------------------------- AnimeThemes
 
+_AT_QUERY = """query($q: String!) { animePagination(titleRomaji_like: $q, first: 100) { data {
+  title { romaji } year resources { nodes { site externalId } }
+  animethemes { slug song { id title { romaji } performances { artist { name { main } } } } } } } }"""
+
+
+def _graphql(query: str, variables: dict, attempts: int = 3):
+    body = json.dumps({"query": query, "variables": variables})
+    for i in range(attempts):
+        out = subprocess.run(
+            ["curl", "-s", "-m", "30", "-A", UA, "-H", "Content-Type: application/json",
+             "--data-binary", "@-", AT_GRAPHQL],
+            input=body, capture_output=True, text=True, encoding="utf-8",
+        )
+        try:
+            d = json.loads(out.stdout or "")
+            if not d.get("errors"):
+                return d.get("data")
+        except Exception:
+            pass
+        if i < attempts - 1:
+            time.sleep(BACKOFF_SECONDS)
+    return None
+
+
 def fetch_themes(anime_query: str) -> list[dict]:
     """
-    Recupere les OP/ED. L'artiste est resolu par ID de chanson : l'include
-    imbriqué depuis /anime depasse la profondeur autorisee et renvoie une
-    liste d'artistes VIDE sans lever d'erreur.
+    Recupere les OP/ED et leurs artistes en UNE requete GraphQL (le JSON:API
+    demandait un appel par chanson : son include imbrique depuis /anime
+    renvoyait une liste d'artistes VIDE sans lever d'erreur).
     """
-    data = _get_json(f"{AT}/anime", {
-        "filter[name-like]": f"%{anime_query}%",
+    data = _graphql(_AT_QUERY, {"q": f"%{anime_query}%"})
+    animes = ((data or {}).get("animePagination") or {}).get("data") or []
+    out = []
+    for anime in animes:
         # `resources` porte les identifiants externes : c'est par la que l'id
         # AniList arrive, et sans lui rien n'est importable en base — la table
         # est indexee dessus, pas sur le nom de l'anime.
-        "include": "animethemes.song,resources",
-    })
-    if not data or not data.get("anime"):
-        return []
-
-    out = []
-    for anime in data["anime"]:
         anilist_id = next(
-            (r.get("external_id") for r in anime.get("resources", [])
-             if r.get("site") == "AniList" and r.get("external_id")),
+            (r.get("externalId") for r in (anime.get("resources") or {}).get("nodes") or []
+             if r.get("site") == "ANILIST" and r.get("externalId")),
             None,
         )
-        for th in anime.get("animethemes", []):
+        for th in anime.get("animethemes") or []:
             song = th.get("song") or {}
             if not song.get("id"):
                 continue
             out.append({
-                "anime": anime.get("name"),
+                "anime": (anime.get("title") or {}).get("romaji"),
                 "anilist_id": anilist_id,
                 "year": anime.get("year"),
                 "slot": th.get("slug"),
                 "song_id": song["id"],
-                "title": song.get("title"),
-                "artists": [],
+                "title": (song.get("title") or {}).get("romaji"),
+                "artists": [((pf.get("artist") or {}).get("name") or {}).get("main")
+                            for pf in song.get("performances") or [] if pf.get("artist")],
             })
-
-    def load_artists(entry: dict) -> None:
-        d = _get_json(f"{AT}/song/{entry['song_id']}", {"include": "artists"})
-        song = (d or {}).get("song") or {}
-        entry["artists"] = [a["name"] for a in song.get("artists", [])]
-
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        list(ex.map(load_artists, out))
-
     return out
 
 

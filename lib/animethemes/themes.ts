@@ -6,7 +6,7 @@
  * `tools/opening-detector/oped/animethemes.py`. It intentionally mirrors that
  * module's lookup path and `episodes`-spec parsing so the two stay consistent:
  *
- *   MAL/AniList id  --/resource-->  anime slug  --/anime/{slug}-->  themes.
+ *   MAL/AniList id  --findAnimeByExternalSite (GraphQL)-->  themes.
  *
  * Per theme AnimeThemes gives us the SONG (title + artists), which EPISODES it
  * plays in ("1-13", free-form), and downloadable videos. Unlike the skip
@@ -15,8 +15,30 @@
  * player can offer a "with credits / without credits" toggle.
  */
 
-const API = "https://api.animethemes.moe";
+/* 02/12/2026 : le JSON:API (api.animethemes.moe) repond 503 sur toutes ses
+   routes ; leur doc l'annonce « deprecated and it will be removed », et leur
+   site est passe au GraphQL (serveur reecrit en Rust). Tout passe par lui. */
+export const ANIMETHEMES_GRAPHQL = "https://graphql.animethemes.moe/";
 const USER_AGENT = "NewAniScroll/1.0 (+oped-dropdown)";
+
+/** Une requete GraphQL AnimeThemes ; leve sur HTTP != 2xx ou `errors`. */
+export async function animethemesQuery<T = any>(
+  query: string,
+  variables: Record<string, unknown> = {},
+  { timeoutMs = 10_000, userAgent = USER_AGENT }: { timeoutMs?: number; userAgent?: string } = {},
+): Promise<T> {
+  const res = await fetch(ANIMETHEMES_GRAPHQL, {
+    method: "POST",
+    headers: { "User-Agent": userAgent, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ query, variables }),
+    // Cuts a hung upstream only; /api/v2/themes does not cache a failure.
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`animethemes ${res.status}`);
+  const json = await res.json();
+  if (json?.errors?.length) throw new Error(`animethemes: ${json.errors[0]?.message}`);
+  return json.data as T;
+}
 
 export type ThemeVideo = {
   /** Playable clip URL (v.animethemes.moe/*.webm). */
@@ -69,79 +91,53 @@ export type Theme = {
   youtubeId?: string | null;
 };
 
-const _SITE = { mal: "MyAnimeList", anilist: "AniList" } as const;
+/* Les enums du GraphQL (ResourceSite) : MAL, ANILIST. */
+const _SITE = { mal: "MAL", anilist: "ANILIST" } as const;
 
-async function get(path: string, params: Record<string, string | number>) {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
-  const res = await fetch(`${API}${path}?${qs.toString()}`, {
-    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-    // Cuts a hung upstream only; /api/v2/themes does not cache a failure.
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) throw new Error(`animethemes ${res.status}`);
-  return res.json();
-}
+/** What every themes query asks AnimeThemes for. */
+const ANIME_FIELDS = `slug
+  animethemes { type sequence slug
+    song { title { romaji } performances { artist { name { main } } } }
+    animethemeentries { episodes version
+      videos(first: 100) { nodes { link nc overlap resolution source audio { link } } } } }`;
 
-/** AniList/MAL id → AnimeThemes anime slug, via the canonical `/resource` map. */
-export async function resolveSlug({
-  malId,
-  anilistId,
-}: {
-  malId?: number | null;
-  anilistId?: number | null;
-}): Promise<string | null> {
-  let site: string;
-  let ext: number;
-  if (malId) {
-    site = _SITE.mal;
-    ext = malId;
-  } else if (anilistId) {
-    site = _SITE.anilist;
-    ext = anilistId;
-  } else {
-    return null;
-  }
-  const data = await get("/resource", {
-    "filter[site]": site,
-    "filter[external_id]": ext,
-    include: "anime",
-    "fields[anime]": "slug,name",
-    "fields[resource]": "site,external_id",
-  });
-  for (const r of data?.resources || []) {
-    for (const a of r?.anime || []) {
-      if (a?.slug) return a.slug as string;
-    }
-  }
+function siteOf({ malId, anilistId }: { malId?: number | null; anilistId?: number | null }) {
+  if (malId) return { site: _SITE.mal, ext: malId };
+  if (anilistId) return { site: _SITE.anilist, ext: anilistId };
   return null;
 }
 
-/** What every themes query asks AnimeThemes for. */
-const THEME_FIELDS = {
-  include: "animethemes.animethemeentries.videos.audio,animethemes.song.artists",
-  "fields[anime]": "slug,name",
-  "fields[animetheme]": "type,sequence,slug",
-  "fields[animethemeentry]": "episodes,version,nsfw,spoiler",
-  "fields[video]": "link,nc,overlap,resolution,source",
-  "fields[audio]": "link",
-  "fields[song]": "title",
-  "fields[artist]": "name",
-} as const;
+/** AniList/MAL id → AnimeThemes anime slug. */
+export async function resolveSlug(ids: {
+  malId?: number | null;
+  anilistId?: number | null;
+}): Promise<string | null> {
+  const s = siteOf(ids);
+  if (!s) return null;
+  const data = await animethemesQuery(
+    `query($site: ResourceSite!, $id: [Int!]) { findAnimeByExternalSite(site: $site, id: $id) { slug } }`,
+    { site: s.site, id: [s.ext] },
+  );
+  return data?.findAnimeByExternalSite?.[0]?.slug ?? null;
+}
 
 /** Fetch normalized OP/ED themes for an anime slug (best NC video per theme). */
 export async function fetchThemes(slug: string): Promise<Theme[]> {
-  const data = await get(`/anime/${encodeURIComponent(slug)}`, THEME_FIELDS);
+  const data = await animethemesQuery(`query($slug: String!) { anime(slug: $slug) { ${ANIME_FIELDS} } }`, { slug });
   return normalize(data?.anime || {});
 }
+
+/* Le GraphQL ecrit ses enums en capitales (NONE, TRANS, OVER) ; les
+   clients et le classement ci-dessous lisent la casse du JSON:API ("None"). */
+const OVERLAP: Record<string, string> = { NONE: "None", TRANS: "Transition", OVER: "Over" };
 
 /** One AnimeThemes anime payload → our Theme list. */
 function normalize(anime: any): Theme[] {
   const out: Theme[] = [];
   for (const t of anime?.animethemes || []) {
-    const song = t?.song?.title ?? null;
-    const artists: string[] = (t?.song?.artists || [])
-      .map((a: any) => a?.name)
+    const song = t?.song?.title?.romaji ?? null;
+    const artists: string[] = (t?.song?.performances || [])
+      .map((p: any) => p?.artist?.name?.main)
       .filter(Boolean);
 
     // Two variants across every entry of this theme, so the player can toggle
@@ -152,12 +148,12 @@ function normalize(anime: any): Theme[] {
     let bestNc: ThemeVideo | null = null;
     let bestCredited: ThemeVideo | null = null;
     for (const e of t?.animethemeentries || []) {
-      for (const v of e?.videos || []) {
+      for (const v of e?.videos?.nodes || []) {
         if (!v?.link) continue;
         const cand: ThemeVideo = {
           url: v.link,
           nc: !!v.nc,
-          overlap: v.overlap ?? null,
+          overlap: v.overlap == null ? null : OVERLAP[v.overlap] ?? v.overlap,
           resolution: v.resolution ?? null,
           source: v.source ?? null,
           episodes: e?.episodes ?? null,
@@ -214,29 +210,23 @@ export async function themesForAnime({
   malId?: number | null;
   anilistId?: number | null;
 }): Promise<Theme[]> {
-  /* ONE round-trip instead of two. The anime index filtered on its external
-     resource returns the anime WITH its themes (verified 16/10/2026 on
-     Cyberpunk: Edgerunners, 0.95 s) — the old path resolved the slug through
-     /resource first, then fetched /anime/{slug}: two sequential waits on every
-     cache miss. The slug path stays as the fallback if the filter comes back
-     empty. */
-  const site = malId ? _SITE.mal : anilistId ? _SITE.anilist : null;
-  const ext = malId || anilistId;
-  if (site && ext) {
-    try {
-      const data = await get("/anime", {
-        ...THEME_FIELDS,
-        "filter[has]": "resources",
-        "filter[site]": site,
-        "filter[external_id]": ext,
-      });
-      const anime = Array.isArray(data?.anime) ? data.anime[0] : null;
-      if (anime) return normalize(anime);
-    } catch {
-      /* fall through to the two-step path */
-    }
+  /* ONE round-trip : la fiche filtree sur sa ressource externe vient AVEC
+     ses generiques. Le slug par l'autre identifiant reste le repli. */
+  const s = siteOf({ malId, anilistId });
+  if (!s) return [];
+  const data = await animethemesQuery(
+    `query($site: ResourceSite!, $id: [Int!]) { findAnimeByExternalSite(site: $site, id: $id) { ${ANIME_FIELDS} } }`,
+    { site: s.site, id: [s.ext] },
+  );
+  const anime = data?.findAnimeByExternalSite?.[0];
+  if (anime) return normalize(anime);
+  if (malId && anilistId) {
+    const other = await animethemesQuery(
+      `query($id: [Int!]) { findAnimeByExternalSite(site: ANILIST, id: $id) { ${ANIME_FIELDS} } }`,
+      { id: [anilistId] },
+    );
+    const a = other?.findAnimeByExternalSite?.[0];
+    if (a) return normalize(a);
   }
-  const slug = await resolveSlug({ malId, anilistId });
-  if (!slug) return [];
-  return fetchThemes(slug);
+  return [];
 }

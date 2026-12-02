@@ -42,24 +42,34 @@ const REFRESH = process.argv.includes("--refresh");
 async function crawlIndex() {
   const byAniList = new Map();
   const byMal = new Map();
-  let url =
-    "https://api.animethemes.moe/anime?page[size]=100" +
-    "&include=animethemes.animethemeentries.videos,resources";
+  /* GraphQL (02/12/2026) : le JSON:API d'AnimeThemes repond 503 et sera
+     retire. Meme index, pagine par `page`. */
+  const query = `query($page: Int!) { animePagination(first: 100, page: $page) {
+    data { slug resources { nodes { site externalId } }
+      animethemes { animethemeentries { videos(first: 1) { nodes { link } } } } }
+    paginatorInfo { hasMorePages } } }`;
   let page = 0;
-  while (url) {
+  for (let more = true; more; ) {
     let res;
     for (let attempt = 0; ; attempt++) {
-      res = await fetch(url, { headers: { "User-Agent": UA } });
+      res = await fetch("https://graphql.animethemes.moe/", {
+        method: "POST",
+        headers: { "User-Agent": UA, "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables: { page: page + 1 } }),
+      });
       // 429 = throttle côté AnimeThemes. On respecte, on ne martèle pas : ce
       // projet a déjà été aveuglé par un quota (Anime-Skip, 186 paires sur 239).
       if (res.status !== 429 || attempt >= 5) break;
       const wait = 2000 * (attempt + 1);
-      process.stderr.write(`  429, pause ${wait / 1000}s\n`);
+      process.stderr.write(`  429, pause ${wait / 1000}s
+`);
       await new Promise((r) => setTimeout(r, wait));
     }
-    if (!res.ok) throw new Error(`animethemes ${res.status} sur ${url}`);
+    if (!res.ok) throw new Error(`animethemes ${res.status} page ${page + 1}`);
     const json = await res.json();
-    for (const a of json.anime || []) {
+    if (json.errors?.length) throw new Error(`animethemes: ${json.errors[0].message}`);
+    const pg = json.data?.animePagination;
+    for (const a of pg?.data || []) {
       const themes = a.animethemes || [];
       // « Exploitable » = au moins un thème dont une entrée porte une vidéo.
       // C'est exactement ce dont build_references a besoin ; un thème sans
@@ -67,18 +77,19 @@ async function crawlIndex() {
       let withVideo = 0;
       for (const t of themes) {
         const has = (t.animethemeentries || []).some(
-          (e) => (e.videos || []).length > 0,
+          (e) => (e.videos?.nodes || []).length > 0,
         );
         if (has) withVideo++;
       }
       const rec = { slug: a.slug, themes: themes.length, usable: withVideo };
-      for (const r of a.resources || []) {
-        if (r.site === "AniList") byAniList.set(Number(r.external_id), rec);
-        else if (r.site === "MyAnimeList") byMal.set(Number(r.external_id), rec);
+      for (const r of a.resources?.nodes || []) {
+        if (r.site === "ANILIST") byAniList.set(Number(r.externalId), rec);
+        else if (r.site === "MAL") byMal.set(Number(r.externalId), rec);
       }
     }
-    url = json.links?.next || null;
-    if (++page % 10 === 0) process.stderr.write(`  ${page} pages\n`);
+    more = !!pg?.paginatorInfo?.hasMorePages;
+    if (++page % 10 === 0) process.stderr.write(`  ${page} pages
+`);
     await new Promise((r) => setTimeout(r, 250)); // politesse
   }
   return {

@@ -120,7 +120,7 @@ droits, DMCA deja vu) · 🔑 cle / compte requis · 🐢 limite de debit severe
 
 | Site | Ce qu'il apporte | Chez nous |
 | --- | --- | --- |
-| [AnimeThemes](https://animethemes.moe) | OP/ED en video/audio (WebM/OGG), sequences, versions ; references du detecteur | ✅ [lib/animethemes/, tools/opening-detector-v2/refs/] |
+| [AnimeThemes](https://animethemes.moe) | OP/ED en video/audio (WebM/OGG), sequences, versions ; references du detecteur | ✅ [lib/animethemes/, tools/opening-detector-v2/refs/] — **GraphQL** `POST https://graphql.animethemes.moe/` (`findAnimeByExternalSite(site: MAL|ANILIST, id: [...])`, `anime(slug:)`, `animePagination`), doc https://api-docs.animethemes.moe/. Le JSON:API `api.animethemes.moe` est « deprecated and it will be removed » et repond 503 partout (17/11 puis 02/12/2026) : plus utilise nulle part. Enums en capitales (`overlap` NONE/TRANS/OVER, ramenes a None/Transition/Over) |
 | [AniSkip](https://aniskip.com) | Bornes OP/ED communautaires par MAL id + episode | ✅ [lib/context/watchPageProvider.js] |
 | [anime-skip](https://anime-skip.com) | Bornes communautaires (GraphQL, 🔑 client id) | ✅ [lib/skip/providers.ts] |
 | [AnisongDB](https://anisongdb.com) | Base AMQ : chaque OP/ED/insert, artistes, liens audio | ✅ [pages/api/v2/theme-covers/[id].ts] — `POST /api/mal_ids_request {mal_ids:[…]}` en 0,2 s, sans cle (liste complete : /openapi.json) ; comble les artistes absents d'AnimeThemes (la moitie de Naruto). Depuis le 18/10/2026 aussi la source des INSERTS du studio [pages/api/v2/anisongs/[id].ts] : filtre strict sur `linked_ids.anilist`, doublages/rediffusions ecartes ; audio = coupe diffusee, servie par naedist.animemusicquiz.com (CORS ouvert) |

@@ -108,7 +108,7 @@ python batch_detect.py --anime-list anime.json --out results.jsonl --multi-host 
 - `oped/audio.py` — ffmpeg → mono 11025 Hz PCM, cached to `cache/audio/`.
 - `oped/fingerprint.py` — spectrogram → constellation peaks → paired hashes.
 - `oped/matcher.py` — offset-histogram voting → `Match` (offset, span, votes).
-- `oped/animethemes.py` — AnimeThemes client: id→slug, themes, `episodes` parser.
+- `oped/animethemes.py` — AnimeThemes client (GraphQL since 2026-12-02; the JSON:API is retired): id→slug, themes, `episodes` parser.
 - `oped/theme_bank.py` — fingerprint the clean theme, `detect_in_episode`.
 - `probe_animethemes.py` — end-to-end SnK validation vs AniSkip ground truth.
 - `poc_synthetic.py` — Étape 1 proof on synthetic episodes.

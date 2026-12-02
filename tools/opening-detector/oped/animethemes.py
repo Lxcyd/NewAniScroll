@@ -32,7 +32,10 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-API = "https://api.animethemes.moe"
+# 02/12/2026 : le JSON:API (api.animethemes.moe) repond 503 et sera retire
+# (« deprecated and it will be removed », doc AnimeThemes) ; on lit le GraphQL
+# et on le ramene a la forme JSON:API, que la suite de ce module analyse.
+GRAPHQL = "https://graphql.animethemes.moe/"
 VIDEO_HOST = "https://v.animethemes.moe"
 CACHE_TTL = 24 * 3600  # theme metadata is static; be a good API citizen
 USER_AGENT = "NewAniScroll-oped/1.0 (+skip-detector)"
@@ -129,12 +132,58 @@ class Theme:
 # ── HTTP ─────────────────────────────────────────────────────────────────────
 
 
-def _get(path: str, params: dict) -> dict:
-    qs = urllib.parse.urlencode(params, safe="[],.")
-    url = f"{API}{path}?{qs}"
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+_OVERLAP = {"NONE": "None", "TRANS": "Transition", "OVER": "Over"}  # enum VideoOverlap
+
+_ANIME_FIELDS = """slug animethemes { type sequence slug
+  song { title { romaji } performances { artist { name { main } } } }
+  animethemeentries { episodes version nsfw spoiler
+    videos(first: 100) { nodes { link nc overlap resolution source } } } }"""
+
+
+def _gql(query: str, variables: dict) -> dict:
+    body = json.dumps({"query": query, "variables": variables}).encode("utf-8")
+    req = urllib.request.Request(GRAPHQL, data=body, headers={
+        "User-Agent": USER_AGENT, "Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        out = json.loads(resp.read().decode("utf-8"))
+    if out.get("errors"):
+        raise RuntimeError(f"AnimeThemes GraphQL : {out['errors'][0].get('message')}")
+    return out.get("data") or {}
+
+
+def _as_jsonapi(anime: dict | None) -> dict:
+    """Une fiche GraphQL -> la forme `anime` du JSON:API (champs lus ici)."""
+    if not anime:
+        return {}
+    themes = []
+    for t in anime.get("animethemes") or []:
+        song = t.get("song") or {}
+        themes.append({
+            "type": t.get("type"), "sequence": t.get("sequence"), "slug": t.get("slug"),
+            "song": {"title": (song.get("title") or {}).get("romaji"),
+                     "artists": [{"name": ((p.get("artist") or {}).get("name") or {}).get("main")}
+                                 for p in song.get("performances") or [] if p.get("artist")]},
+            "animethemeentries": [{
+                "episodes": e.get("episodes"), "version": e.get("version"),
+                "nsfw": e.get("nsfw"), "spoiler": e.get("spoiler"),
+                "videos": [dict(v, overlap=_OVERLAP.get(v.get("overlap"), v.get("overlap")))
+                           for v in (e.get("videos") or {}).get("nodes") or []],
+            } for e in t.get("animethemeentries") or []],
+        })
+    return {"slug": anime.get("slug"), "animethemes": themes}
+
+
+def _get(path: str, params: dict) -> dict:
+    """Les deux lectures de ce module, servies par le GraphQL a la forme JSON:API."""
+    if path == "/resource":
+        site = {"MyAnimeList": "MAL", "AniList": "ANILIST"}[params["filter[site]"]]
+        d = _gql("query($site: ResourceSite!, $id: [Int!]) { findAnimeByExternalSite(site: $site, id: $id) { slug } }",
+                 {"site": site, "id": [int(params["filter[external_id]"])]})
+        return {"resources": [{"anime": [{"slug": a.get("slug")} for a in d.get("findAnimeByExternalSite") or []]}]}
+    if path.startswith("/anime/"):
+        d = _gql(f"query($slug: String!) {{ anime(slug: $slug) {{ {_ANIME_FIELDS} }} }}", {"slug": path[len("/anime/"):]})
+        return {"anime": _as_jsonapi(d.get("anime"))}
+    raise ValueError(f"lecture AnimeThemes inconnue : {path}")
 
 
 def _cached_get(path: str, params: dict, cache_dir: Path, key: str) -> dict:
