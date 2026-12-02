@@ -227,7 +227,32 @@ def _get(url: str, headers: dict) -> bytes:
         r.release_conn()
 
 
+# Megaplay : son CDN (Cloudflare, nexabloom.top / zenithnode.icu au 02/12/2026)
+# limite le NOMBRE DE REQUETES par IP, pas les connexions. Mesure du 02/12 :
+# 16 segments en parallele = zero refus, 64 de front = 429 sur tout. Deux
+# episodes entiers (son, ~700 requetes) en meme temps : sans frein 50 s et 65
+# refus ; 14 req/s 51 s et ZERO refus ; 18 ou 24 req/s 60-64 s et 40-47 refus
+# (chaque refus dort 5 s). On reste donc juste sous la barre. Un seul seau pour
+# tout le processus (les workers du lot sont des fils), toutes zones megaplay
+# confondues. Plus de debit = plus d'IP (tranches GitHub), pas plus de fils.
+_MP_RPS = float(os.environ.get("OPED_MEGAPLAY_RPS", "14"))
+_mp_lock = threading.Lock()
+_mp_next = [0.0]
+
+
+def _megaplay_slot() -> None:
+    if _MP_RPS <= 0:
+        return
+    with _mp_lock:
+        now = time.monotonic()
+        slot = max(_mp_next[0], now)
+        _mp_next[0] = slot + 1.0 / _MP_RPS
+    if slot > now:
+        time.sleep(slot - now)
+
+
 def _fetch(url: str, referer: str | None, tries: int = 4) -> bytes:
+    mp = is_megaplay(url, referer)
     headers = {"User-Agent": _UA}
     if referer:
         headers["Referer"] = referer
@@ -235,6 +260,8 @@ def _fetch(url: str, referer: str | None, tries: int = 4) -> bytes:
     k = throttled = refused = gateway = 0
     while k < tries:
         try:
+            if mp:
+                _megaplay_slot()
             with _sem(url):
                 with fetched() as got:
                     data = _get(url, headers)

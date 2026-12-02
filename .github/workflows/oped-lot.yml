@@ -1,7 +1,7 @@
 # Lot OP/ED v2 sur GitHub Actions (02/12/2026, remplace le lot du PC de Luc).
 #
-# Toutes les 6 h, 6 jobs en parallele, chacun sa tranche du catalogue
-# (mal_id % 6), ~5 h 20 de travail puis ecriture des resultats. Le lot reprend
+# Toutes les 6 h, 12 jobs en parallele, chacun sa tranche du catalogue
+# (mal_id % 12), ~5 h 20 de travail puis ecriture des resultats. Le lot reprend
 # ou il en etait : un episode-langue fait n'est jamais refait, un lecteur
 # ajoute au registre (lib/lecteurs.json) est passe sur les episodes deja faits.
 #
@@ -52,9 +52,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        k: [0, 1, 2, 3, 4, 5]
+        # 12 et non 6 (02/12) : megaplay (~14 req/s) et ansembed (faux 404)
+        # limitent PAR IP ; chaque job a la sienne. Gratuit : 20 jobs a la fois.
+        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     env:
-      TRANCHES: "6"
+      TRANCHES: "12"
       OPED_DIRECT: "1"
       OPED_TMP: /tmp/oped
       PYTHONUNBUFFERED: "1"
@@ -105,7 +107,7 @@ jobs:
           path: code/tools/opening-detector-v2/cache/refs
           key: oped-refs-${{ matrix.k }}-${{ github.run_id }}
           restore-keys: oped-refs-${{ matrix.k }}-
-      - name: lot (tranche ${{ matrix.k }}/6)
+      - name: lot (tranche ${{ matrix.k }}/12)
         id: lot
         working-directory: code/tools/opening-detector-v2
         run: |
@@ -136,7 +138,7 @@ jobs:
           git add catalogue/*.jsonl 2>/dev/null || true
           if git diff --cached --quiet; then echo "rien de nouveau"; exit 0; fi
           git commit -q -m "lot OP/ED tranche ${{ matrix.k }} (run ${{ github.run_id }})"
-          for i in 1 2 3 4 5 6; do
+          for i in 1 2 3 4 5 6 7 8 9 10; do
             git pull -q --rebase origin oped-data && git push -q origin HEAD:oped-data && exit 0
             sleep $((i * 7))
           done
