@@ -21,6 +21,9 @@ import json
 from pathlib import Path
 
 MIN_ESSAIS = 5
+# Pas une panne : la donnee n'existe pas encore (anizone : episode pas encore
+# range par le cron anizone-seed). Compte a part, jamais « casse ».
+ATTENTE = ("pas encore dans anizone_ep",)
 CASSE_TAUX = 0.5
 RETABLI_TAUX = 0.2
 
@@ -30,19 +33,30 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
     err = collections.Counter()
     msgs: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     lignes = 0
+    attente = collections.Counter()
     for f in sorted(out_dir.glob("*.jsonl")):
+        vu: dict = {}  # (episode, langue, lecteur) -> derniere entree lue
         for l in f.open(encoding="utf-8"):
             try:
                 d = json.loads(l)
             except ValueError:
                 continue
-            if "episode" not in d or (d.get("at") or "") < since:
+            if "episode" not in d:
                 continue
-            lignes += 1
+            cle = (d["episode"], d.get("lang"))
+            neuf = (d.get("at") or "") >= since
+            lignes += neuf
             for h, e in (d.get("per_host") or {}).items():
-                if "copie_de" in e:
+                avant = vu.get(cle + (h,))
+                vu[cle + (h,)] = e
+                # Une reprise recopie les lecteurs deja faits : seul compte ce
+                # qui a CHANGE pendant ce passage.
+                if not neuf or e == avant or "copie_de" in e:
                     continue
                 why = e.get("detect_error")
+                if why and any(m in why for m in ATTENTE):
+                    attente[h] += 1
+                    continue
                 if why is None:
                     ok[h] += 1
                 elif why != "lecteur_en_pause":
@@ -53,7 +67,9 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
         st = json.loads(status.read_text(encoding="utf-8"))
     en_pause = set((st.get("lecteurs_en_pause") or {}).keys())
     lecteurs = {}
-    for h in set(ok) | set(err) | en_pause:
+    # Une pause due a la seule attente (anizone sans seed) n'est pas une casse.
+    en_pause = {h for h in en_pause if err[h] or not attente[h]}
+    for h in set(ok) | set(err) | en_pause | set(attente):
         n = ok[h] + err[h]
         taux = err[h] / n if n else 0.0
         if (err[h] >= MIN_ESSAIS and taux >= CASSE_TAUX) or h in en_pause:
@@ -63,7 +79,7 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
         else:
             etat = "indecis"
         lecteurs[h] = {"etat": etat, "ok": ok[h], "pannes": err[h], "en_pause": h in en_pause,
-                       "erreurs": [m for m, _ in msgs[h].most_common(3)]}
+                       "attente": attente[h], "erreurs": [m for m, _ in msgs[h].most_common(3)]}
     alertes = [a for a in st.get("alertes") or [] if a[:19] >= since[:19]]
     return {"since": since, "lignes": lignes, "lecteurs": lecteurs, "alertes": alertes}
 
@@ -76,7 +92,8 @@ def fusion(bilans: list[dict]) -> dict:
         lignes += b.get("lignes", 0)
         alertes += b.get("alertes", [])
         for h, x in b.get("lecteurs", {}).items():
-            t = tot.setdefault(h, {"ok": 0, "pannes": 0, "en_pause": False, "erreurs": []})
+            t = tot.setdefault(h, {"ok": 0, "pannes": 0, "attente": 0, "en_pause": False, "erreurs": []})
+            t["attente"] += x.get("attente", 0)
             t["ok"] += x["ok"]
             t["pannes"] += x["pannes"]
             t["en_pause"] |= x["en_pause"]
@@ -103,7 +120,7 @@ def main() -> int:
         b = bilan(Path(a.out_dir), a.since, Path(a.status) if a.status else None)
     Path(a.json).write_text(json.dumps(b, ensure_ascii=False, indent=1), encoding="utf-8")
     for h, x in sorted(b["lecteurs"].items()):
-        print(f"{h:<11} {x['etat']:<8} ok {x['ok']:<5} pannes {x['pannes']:<5}"
+        print(f"{h:<11} {x['etat']:<8} ok {x['ok']:<5} pannes {x['pannes']:<5} attente {x.get('attente', 0):<4}"
               + (" EN PAUSE" if x["en_pause"] else "") + (f"  {x['erreurs'][0][:90]}" if x["erreurs"] else ""))
     for al in b["alertes"]:
         print("alerte", al)
