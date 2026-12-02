@@ -1,0 +1,10 @@
+*.log
+*.status.json
+*.status.txt
+*.ledger.json
+*.lock
+*.stop
+*.baseline.json
+*.stacks.txt
+*.worker.log
+*.part*
