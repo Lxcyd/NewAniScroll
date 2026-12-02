@@ -632,7 +632,6 @@ function SectionVideo({ r, serie, jours, aller, calcule, alertes }: PropsSection
     { nom: "Ansembed", via: "anime-sama", ids: ["animesama-ansembed", "animesama-ansembed-vo"], videos: as.vivants, total: (as.vivants || 0) + (as.morts || 0) },
     { nom: "Vidmoly (myTV)", via: "voir-anime", ids: ["voiranime-vidmoly", "voiranime-vidmoly-vo"], videos: va.vivants, total: (va.vivants || 0) + (va.morts || 0) },
     { nom: "Frembed", via: `${fmt(vi.sources?.frembed?.animes)} animes`, ids: ["frembed", "frembed-vo"], videos: null, total: null },
-    { nom: "Sendvid", via: `anime-sama · ${fmt(vi.part?.sendvid?.panneaux)} panneaux, ${fmt(vi.part?.sendvid?.seulLecteur)} ou il est seul`, ids: ["animesama-sendvid", "animesama-sendvid-vo"], videos: vi.part?.sendvid?.liens ?? null, total: null },
     { nom: "Anizone", via: "multi-audio, VF + VO + MULTI", ids: ["anizone", "anizone-vo", "anizone-multi"], videos: null, total: null },
     { nom: "Megaplay", via: "iframe, repli", ids: ["megaplay"], videos: null, total: null },
   ].map((l) => {
@@ -662,7 +661,7 @@ function SectionVideo({ r, serie, jours, aller, calcule, alertes }: PropsSection
           { titre: "Morts", rendu: (l) => <span className="text-rose-300">{fmt(l.morts)}</span>, droite: true },
           { titre: "Sans AniList", rendu: (l) => fmt(l.sansAnilist), droite: true },
         ]} lignes={[
-          { nom: "anime-sama", sous: `${fmt(as.fiches)} fiches · ansembed + sendvid`, animes: as.animes, pages: as.panneaux, vostfr: as.vostfr, vf: as.vf, episodes: as.episodes, vivants: as.vivants, morts: as.morts, sansAnilist: as.sansAnilist },
+          { nom: "anime-sama", sous: `${fmt(as.fiches)} fiches · ansembed`, animes: as.animes, pages: as.panneaux, vostfr: as.vostfr, vf: as.vf, episodes: as.episodes, vivants: as.vivants, morts: as.morts, sansAnilist: as.sansAnilist },
           { nom: "voir-anime", sous: "myTV (vidmoly-va)", animes: va.animes, pages: va.pages, vostfr: va.vostfr, vf: va.vf, episodes: va.episodes, vivants: va.vivants, morts: va.morts, sansAnilist: va.sansAnilist },
           { nom: "Frembed", sous: `${fmt(vi.part?.frembed?.heberges)} titres heberges sur ${fmt(vi.part?.frembed?.sondes)} sondes · un flux par titre, VF + VOSTFR`, animes: vi.sources?.frembed?.animes, pages: vi.part?.frembed?.heberges, vostfr: null, episodes: null, vivants: null, morts: null, sansAnilist: vi.part?.frembed?.heberges == null ? null : vi.part.frembed.heberges - (vi.sources?.frembed?.animes || 0) },
         ]} />
