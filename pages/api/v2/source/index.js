@@ -202,7 +202,7 @@ const EXTRACTABLE_HOSTS = [
    serveur paraissait mort. D'ou la reprise dans fetchFrembedPayload : si une
    redirection finit en refus, un second essai avec le Referer du NOUVEAU
    domaine, qui survit au prochain demenagement sans deploiement. */
-const FREMBED_BASE = "https://frembed.surf";
+const FREMBED_BASE = "https://frembed.rest"; // surf -> rest le 01/12/2026
 
 /* …et on RETIENT le domaine d'arrivee, au lieu de repayer la redirection.
    Le demenagement etait absorbe a chaque appel : une requete pour se faire
