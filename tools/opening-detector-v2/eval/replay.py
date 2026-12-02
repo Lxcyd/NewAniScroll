@@ -100,7 +100,9 @@ def main(argv: list[str]) -> int:
         for (ep, lang), r in sorted(recs.items(), key=lambda kv: (kv[0][1], kv[0][0])):
             new = dict(r, per_host={})
             for host, e in r["per_host"].items():
-                if "detect_error" in e:
+                # Recopie de l'autre langue (lot.twin_copy) : aucune empreinte
+                # propre, elle suit la ligne qu'elle recopie.
+                if "detect_error" in e or "copie_de" in e:
                     new["per_host"][host] = e
                     continue
                 if a.inexact:

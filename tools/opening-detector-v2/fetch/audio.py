@@ -18,7 +18,7 @@ import numpy as np
 from . import SAMPLE_RATE
 from .errors import ProcessKilled, killed_by_os
 from .megaplay import is_megaplay, materialize_window, playlist_duration
-from .hls_cache import local_mp4, local_window, playlist_duration as hls_playlist_duration
+from .hls_cache import audio_hint, local_mp4, local_window, playlist_duration as hls_playlist_duration
 
 # ashowinfo prints one `pts_time:<abs seconds>` per audio frame to stderr; with
 # -copyts these are ABSOLUTE episode timestamps. We only need the first (the pts
@@ -272,6 +272,10 @@ def _decode_audio_abs(
     local = local_window(src, start_abs, dur, referer=referer, want="audio") or local_mp4(src, referer=referer)
     if local is None and is_megaplay(src, referer):
         local = materialize_window(src, start_abs, dur, referer=referer)
+    if local is None and audio_hint(src)[1]:
+        # Maitre multi-langue (anizone) : ffmpeg prendrait la piste par DEFAUT,
+        # pas celle de la langue du lot. Mieux vaut rien qu'une autre langue.
+        raise RuntimeError(f"piste son {audio_hint(src)[1]!r} introuvable dans {audio_hint(src)[0][:100]}")
     if local is not None:
         src = local
         referer = None  # local file: no HTTP headers, no HLS demuxer flags
@@ -495,6 +499,8 @@ def _ffmpeg_decode(
         )
         return samples
 
+    if audio_hint(src)[1]:
+        raise RuntimeError("decodage ffmpeg direct impossible sur un maitre multi-langue (piste son non choisie)")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
     cmd += _input_headers(src, referer)
     cmd += _hls_flags(src)

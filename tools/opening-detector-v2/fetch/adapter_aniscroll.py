@@ -81,6 +81,7 @@ def resolve_episodes(
     mal_id: int | str | None = None,
     va_slug: str | None = None,
     frembed: str | None = None,
+    anizone: str | None = None,
 ) -> list[dict]:
     """Return [{ep, url, isM3U8, host}, ...] for the requested range.
 
@@ -115,8 +116,9 @@ def resolve_episodes(
     mal_tag = f"__mal{mal_id}" if mal_id else ""
     va_tag = f"__va{va_slug}" if va_slug else ""
     fr_tag = f"__fr{frembed.replace(':', '-')}" if frembed else ""
+    az_tag = f"__az{anizone}" if anizone else ""
     key = (f"{slug}__{season_dir}__{lang}__{ep_start}-{ep_end}"
-           f"{pref_tag}{mal_tag}{va_tag}{fr_tag}.json")
+           f"{pref_tag}{mal_tag}{va_tag}{fr_tag}{az_tag}.json")
     cache_file = cache_dir / key
 
     if cache_file.exists() and (time.time() - cache_file.stat().st_mtime) < URL_CACHE_TTL:
@@ -146,7 +148,11 @@ def resolve_episodes(
             text=True,
             encoding="utf-8",
             timeout=float(os.environ.get("OPED_BRIDGE_TIMEOUT", "300")),
-            env={**os.environ, "OPED_FREMBED": frembed} if frembed else None,
+            # Slug anizone (8 caracteres, cf. anizone_map) : comme frembed, par
+            # l'environnement du SOUS-PROCESSUS.
+            env=({**os.environ, **({"OPED_FREMBED": frembed} if frembed else {}),
+                  **({"OPED_ANIZONE": anizone} if anizone else {})}
+                 if frembed or anizone else None),
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError("bridge timeout — upstream stalled, host skipped") from None
@@ -244,6 +250,8 @@ _PERMANENT_MARKERS = (
                                      # compte comme panne, il fermait le
                                      # coupe-circuit frembed pour tout le lot)
     "pas de coordonnees TMDB",
+    "pas de piste son",              # anizone sans la langue du lot (01/12)
+    "pas de slug anizone",
 )
 
 
@@ -295,6 +303,7 @@ def resolve_episodes_multi(
     mal_id: int | str | None = None,
     va_slug: str | None = None,
     frembed: str | None = None,
+    anizone: str | None = None,
     failures: dict | None = None,
 ) -> dict[int, list[dict]]:
     """Resolve the range from SEVERAL hosts and group the streams by episode.
@@ -345,6 +354,7 @@ def resolve_episodes_multi(
         if not (h == "megaplay" and not mal_id)
         and not (h == "vidmoly-va" and not va_slug)
         and not (h == "frembed" and not frembed)
+        and not (h == "anizone" and not anizone)
     ]
 
     def _resolve_one(host: str) -> tuple[str, list[dict]]:
@@ -354,7 +364,7 @@ def resolve_episodes_multi(
                 eps = resolve_episodes(
                     slug, season_dir, lang, ep_start, ep_end,
                     host_pref=host, cache_dir=cache_dir, mal_id=mal_id,
-                    va_slug=va_slug, frembed=frembed,
+                    va_slug=va_slug, frembed=frembed, anizone=anizone,
                 )
             except ProcessKilled:
                 # Ni réessai, ni coupe-circuit, ni `[no-host]` : on remonte.

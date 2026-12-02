@@ -69,6 +69,8 @@ class _Playlist:
     segments: list[tuple[str, float, float]]   # (url, debut, fin) cumules
     init: str | None = None                    # EXT-X-MAP (fMP4) : a mettre en tete
     ext: str = ".ts"
+    # AES-128 (anizone, 01/12/2026) : (url de la cle, IV) par segment, None = en clair
+    crypt: list[tuple[str, bytes] | None] | None = None
 
 
 _playlists: dict[tuple[str, str], _Playlist | None] = {}
@@ -87,6 +89,31 @@ _pl_lock = threading.Lock()
 # famille et tous les episodes en cours.
 _VIDMOLY = re.compile(r"(^|\.)vm[a-z0-9]+\.(online|space|cloud|net|to)$")
 _FAMILY_CAP = {"vidmoly": int(os.environ.get("OPED_VIDMOLY_CONNS", "8"))}
+
+
+# Piste son voulue d'un maitre multi-langue (anizone, 01/12/2026) : le pont
+# l'accroche en fragment, `…/master.m3u8#audio=fr`. Un fragment ne part jamais
+# sur le reseau (urllib l'ote) ; ffmpeg/ffprobe, eux, recoivent l'URL sans lui.
+_AUDIO_HINT = re.compile(r"#audio=([a-z]{2,3})$")
+
+
+def audio_hint(url: str) -> tuple[str, str | None]:
+    """(url sans l'indice, langue voulue ou None)."""
+    m = _AUDIO_HINT.search(url or "")
+    return (url[:m.start()], m.group(1)) if m else (url, None)
+
+
+_LANG_ALIAS = {"fra": "fr", "fre": "fr", "jpn": "ja", "eng": "en"}
+
+
+def _lang_short(v: str | None) -> str:
+    x = (v or "").lower()
+    return _LANG_ALIAS.get(x) or x.split("-")[0]
+
+
+def _is_m3u8(url: str) -> bool:
+    u = audio_hint(url)[0]
+    return u.startswith("http") and u.lower().split("?", 1)[0].endswith(".m3u8")
 
 
 def _family(url: str) -> str:
@@ -276,6 +303,7 @@ def _parse(master_url: str, referer: str | None, want: str) -> _Playlist | None:
     porte le son). Maitre a audio SEPARE (EXT-X-MEDIA TYPE=AUDIO, frembed) :
     l'audio prend son propre rendu — quelques Ko par segment au lieu des 13 Mb/s
     du seul rendu video de frembed — et l'image le rendu video, muet."""
+    master_url, lang = audio_hint(master_url)
     text = _fetch(master_url, referer).decode("utf-8", "replace")
     media_url = master_url
     if "#EXT-X-STREAM-INF" in text:
@@ -283,7 +311,11 @@ def _parse(master_url: str, referer: str | None, want: str) -> _Playlist | None:
         audios = [l for l in lines
                   if l.startswith("#EXT-X-MEDIA") and "TYPE=AUDIO" in l and "URI=" in l]
         if want == "audio" and audios:
-            pick = (next((a for a in audios if (_attr(a, "DEFAULT") or "").upper() == "YES"), None)
+            wanted = [a for a in audios if lang and _lang_short(_attr(a, "LANGUAGE")) == lang]
+            if lang and not wanted:
+                return None  # la langue demandee manque : jamais une autre a sa place
+            pick = (next(iter(wanted), None)
+                    or next((a for a in audios if (_attr(a, "DEFAULT") or "").upper() == "YES"), None)
                     or next((a for a in audios if (_attr(a, "LANGUAGE") or "").lower().startswith("ja")), None)
                     or audios[0])
             media_url = urllib.parse.urljoin(master_url, _attr(pick, "URI"))
@@ -307,8 +339,8 @@ def _parse(master_url: str, referer: str | None, want: str) -> _Playlist | None:
     if "#EXT-X-BYTERANGE" in text:
         return None
     for line in text.splitlines():
-        if line.startswith("#EXT-X-KEY") and "METHOD=NONE" not in line:
-            return None
+        if line.startswith("#EXT-X-KEY") and _attr(line, "METHOD") not in ("NONE", "AES-128"):
+            return None  # SAMPLE-AES & co : hors de portee
     init = None
     for line in text.splitlines():
         if line.startswith("#EXT-X-MAP"):
@@ -317,16 +349,34 @@ def _parse(master_url: str, referer: str | None, want: str) -> _Playlist | None:
             init = urllib.parse.urljoin(media_url, _attr(line, "URI") or "")
             break
     segs: list[tuple[str, float, float]] = []
+    crypt: list[tuple[str, bytes] | None] = []
+    key: tuple[str, bytes | None] | None = None
+    seq = 0
     t, d = 0.0, None
     for line in text.splitlines():
         s = line.strip()
-        if s.startswith("#EXTINF:"):
+        if s.startswith("#EXT-X-MEDIA-SEQUENCE:"):
+            try:
+                seq = int(s.split(":", 1)[1])
+            except ValueError:
+                seq = 0
+        elif s.startswith("#EXT-X-KEY"):
+            if _attr(s, "METHOD") == "AES-128":
+                iv = _attr(s, "IV")
+                key = (urllib.parse.urljoin(media_url, _attr(s, "URI") or ""),
+                       bytes.fromhex(iv[2:].rjust(32, "0")) if iv else None)
+            else:
+                key = None
+        elif s.startswith("#EXTINF:"):
             try:
                 d = float(s[8:].split(",")[0])
             except ValueError:
                 d = None
         elif s and not s.startswith("#"):
             dd = d if d is not None else 4.0
+            # Sans IV explicite : le numero de sequence du segment (RFC 8216 5.2)
+            crypt.append(None if key is None else
+                         (key[0], key[1] or (seq + len(segs)).to_bytes(16, "big")))
             segs.append((urllib.parse.urljoin(media_url, s), t, t + dd))
             t += dd
             d = None
@@ -335,7 +385,8 @@ def _parse(master_url: str, referer: str | None, want: str) -> _Playlist | None:
     # fMP4 : init + fragments concatenes = un MP4 fragmente valide, dont
     # chaque fragment garde son temps de decodage (tfdt) -> meme horloge.
     return _Playlist(key=_stable_key(media_url), segments=segs, init=init,
-                     ext=".mp4" if init else ".ts")
+                     ext=".mp4" if init else ".ts",
+                     crypt=crypt if any(crypt) else None)
 
 
 def _publish(tmp: Path, dst: Path) -> None:
@@ -360,6 +411,28 @@ def _publish(tmp: Path, dst: Path) -> None:
     tmp.replace(dst)  # dernier essai : l'erreur remonte, avec son vrai message
 
 
+_keys: dict[str, bytes] = {}
+_keys_lock = threading.Lock()
+
+
+def _decrypt(data: bytes, key_url: str, iv: bytes, referer: str | None) -> bytes:
+    """Segment AES-128-CBC (PKCS7) -> clair. La cle (16 octets) est lue une fois."""
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    with _keys_lock:
+        k = _keys.get(key_url)
+    if k is None:
+        k = _fetch(key_url, referer)
+        if len(k) != 16:
+            raise RuntimeError(f"cle AES de {len(k)} octets: {key_url[:120]}")
+        with _keys_lock:
+            _keys[key_url] = k
+    dec = Cipher(algorithms.AES(k), modes.CBC(iv)).decryptor()
+    clear = dec.update(data) + dec.finalize()
+    unpad = padding.PKCS7(128).unpadder()
+    return unpad.update(clear) + unpad.finalize()
+
+
 def _segment_file(pl: _Playlist, idx: int, url: str, referer: str | None,
                   megaplay: bool) -> Path:
     d = SEG_DIR / pl.key
@@ -370,6 +443,8 @@ def _segment_file(pl: _Playlist, idx: int, url: str, referer: str | None,
     data = _fetch(url, referer)
     if megaplay:
         data = depng(data)
+    if idx >= 0 and pl.crypt and pl.crypt[idx]:
+        data = _decrypt(data, *pl.crypt[idx], referer)
     tmp = f.with_suffix(f".part{threading.get_ident()}")
     tmp.write_bytes(data)
     _publish(tmp, f)
@@ -382,7 +457,7 @@ def playlist_duration(master_url: str, *, referer: str | None = None,
     ce flux n'est pas materialisable."""
     # Jamais sur autre chose qu'une playlist : appele sur un MP4 sibnet, ceci
     # telechargeait les 275 Mo du fichier en le prenant pour du texte.
-    if not master_url.lower().split("?", 1)[0].endswith(".m3u8") or not master_url.startswith("http"):
+    if not _is_m3u8(master_url):
         return None
     pl = _load_playlist(master_url, referer, want)
     return pl.segments[-1][2] if pl else None
@@ -397,7 +472,7 @@ def local_window(master_url: str, start_abs: float, dur: float | None, *,
     avant le point de recherche, et un segment HLS commence sur une image-cle."""
     if os.environ.get("OPED_HLS_LOCAL", "1") == "0":
         return None  # interrupteur : retour au decodage ffmpeg direct
-    if not master_url.lower().split("?", 1)[0].endswith(".m3u8") or not master_url.startswith("http"):
+    if not _is_m3u8(master_url):
         return None
     pl = _load_playlist(master_url, referer, want)
     if pl is None:
