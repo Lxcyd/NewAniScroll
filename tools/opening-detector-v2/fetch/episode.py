@@ -63,9 +63,9 @@ def resolve(entry: dict, season: dict, ep: int, hosts: list[str] | None = None,
     (megaplay) se regle souvent par une nouvelle resolution."""
     extra = {"cache_dir": tempfile.mkdtemp(prefix="urls-", dir="cache")} if fresh else {}
     return resolve_episodes_multi(
-        entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts, **extra,
+        season.get("slug") or entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts, **extra,
         mal_id=entry["mal_id"],
-        va_slug=season.get("va_slug") or entry.get("va_slug") or entry["slug"],
+        va_slug=season.get("va_slug") or entry.get("va_slug") or (entry["slug"] if entry["slug"] != "-" else None),
         frembed=season.get("frembed"),
         anizone=season.get("anizone") or entry.get("anizone")).get(ep, [])
 

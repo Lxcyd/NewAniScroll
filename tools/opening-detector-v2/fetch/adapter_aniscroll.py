@@ -241,7 +241,12 @@ RESOLVE_BACKOFF_MAX_S = 8.0
 # Motifs DÉFINITIFS : réessayer n'y peut rien et coûte du temps de run.
 # « not offered » est le plus fréquent des échecs (95 sur 244 lors du lot du
 # 07/08) et n'est PAS une panne : l'hôte ne sert simplement pas cette saison.
+# Lecteurs resolus SANS la page anime-sama (cle propre a chacun : MAL, TMDB,
+# slug anizone, slug voir-anime) — meme liste que `needsEpisodesJs` du pont.
+SANS_PAGE_AS = ("megaplay", "vidmoly-va", "frembed", "anizone")
+
 _PERMANENT_MARKERS = (
+    "pas de page anime-sama",
     "not offered by anime-sama",     # l'hôte ne sert pas cette saison
     "not in voir-anime page",        # l'épisode n'y est pas
     "file not found",
@@ -349,12 +354,21 @@ def resolve_episodes_multi(
     # Hosts that can't possibly resolve (missing mal_id/va_slug) are filtered
     # out BEFORE spinning up threads, so we don't waste a worker on something
     # that's a guaranteed no-op.
+    # Fiche sans page anime-sama (slug "" ou "-", 02/12/2026 : le lot couvre
+    # tous les animes qui ont AU MOINS un lecteur) : les lecteurs lus sur
+    # anime-sama (ansembed) n'ont rien a resoudre. Absence, jamais panne.
+    sans_as = slug in ("", "-")
+    if sans_as and failures is not None:
+        for h in hosts:
+            if h not in SANS_PAGE_AS:
+                failures[h] = (False, "pas de page anime-sama")
     eligible = [
         h for h in hosts
         if not (h == "megaplay" and not mal_id)
         and not (h == "vidmoly-va" and not va_slug)
         and not (h == "frembed" and not frembed)
         and not (h == "anizone" and not anizone)
+        and not (sans_as and h not in SANS_PAGE_AS)
     ]
 
     def _resolve_one(host: str) -> tuple[str, list[dict]]:

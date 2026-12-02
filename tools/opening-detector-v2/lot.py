@@ -67,7 +67,7 @@ import run  # noqa: E402
 from eval import sentinels  # noqa: E402
 from fetch import hls_cache, stats  # noqa: E402
 from fetch.episode import stream_duration  # noqa: E402
-from fetch.adapter_aniscroll import MULTI_HOSTS, resolve_episodes_multi  # noqa: E402
+from fetch.adapter_aniscroll import MULTI_HOSTS, SANS_PAGE_AS, resolve_episodes_multi  # noqa: E402
 import lecteurs  # noqa: E402
 from fetch.episode import CACHE as EP_CACHE  # noqa: E402
 from fetch.errors import ProcessKilled  # noqa: E402
@@ -454,11 +454,38 @@ def pid_alive(pid: int) -> bool:
 # ── Un episode ───────────────────────────────────────────────────────────────
 
 def resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, failures: dict) -> list[dict]:
+    """Saga en numerotation absolue (`as_base`, One Piece / Conan, 02/12/2026) :
+    `ep` est le numero du site ; la page anime-sama de la saga repart de 1,
+    donc ses lecteurs recoivent ep - as_base, les autres (megaplay, voir-anime,
+    anizone) le numero absolu. `as_douteux` : la saga n'a pas autant de liens
+    que d'episodes, son index ne dit rien de sur -> ses lecteurs sont absents."""
+    base = int(season.get("as_base") or 0)
+    if not base and not season.get("as_douteux"):
+        return _resolve(entry, season, ep, hosts, fresh, failures)
+    page = [h for h in hosts if h not in SANS_PAGE_AS]
+    autres = [h for h in hosts if h in SANS_PAGE_AS]
+    out = _resolve(entry, season, ep, autres, fresh, failures) if autres else []
+    if page and season.get("as_douteux"):
+        for h in page:
+            failures[h] = (False, "saga anime-sama douteuse (liens != episodes)")
+    elif page:
+        for s in _resolve(entry, season, ep - base, page, fresh, failures):
+            s["ep"] = ep
+            out.append(s)
+    return out
+
+
+def _resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, failures: dict) -> list[dict]:
     tmp = tempfile.mkdtemp(prefix="urls-", dir="cache") if fresh else None
+    # slug "-" = pas de page anime-sama (fiche ajoutee pour ses autres
+    # lecteurs) : jamais pris pour un slug voir-anime. Une saison peut porter
+    # son propre slug (suite rangee sous la fiche anime-sama de la saison 1).
+    slug = season.get("slug") or entry["slug"]
     try:
         return resolve_episodes_multi(
-            entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts,
-            mal_id=entry["mal_id"], va_slug=season.get("va_slug") or entry.get("va_slug") or entry["slug"],
+            slug, season["season_dir"], season["lang"], ep, ep, hosts=hosts,
+            mal_id=entry["mal_id"],
+            va_slug=season.get("va_slug") or entry.get("va_slug") or (entry["slug"] if entry["slug"] != "-" else None),
             frembed=season.get("frembed"), anizone=season.get("anizone") or entry.get("anizone"),
             failures=failures,
             **({"cache_dir": tmp} if tmp else {})).get(ep, [])
