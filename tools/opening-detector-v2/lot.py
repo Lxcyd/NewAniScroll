@@ -386,6 +386,12 @@ def worker_calls(base: Path) -> dict:
 
 
 def pid_alive(pid: int) -> bool:
+    if os.name != "nt":  # GitHub Actions (essai du 02/12/2026)
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
     h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
     if not h:
         return False
@@ -882,7 +888,8 @@ def main(argv: list[str]) -> int:
     run.PARTIAL = not a.no_partial
     animethemes.EXTRA_DIRS.append(archive.ROOT / "refs")
     # Pas de veille tant que le lot tourne (ES_CONTINUOUS | ES_SYSTEM_REQUIRED).
-    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
 
     # Piles de tous les fils, toutes les 10 min, dans un fichier : c'est ce qui
     # dit OU le lot est fige quand le superviseur doit le tuer.
