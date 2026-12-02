@@ -27,6 +27,7 @@ import { getExtractor, extractMegaplay } from "../../../lib/extractors.js";
 import { getPartsBySlug } from "../../../lib/multipartEpisodes.js";
 import { playlistDurations } from "../../../lib/hlsMerge.js";
 import { parsePanneau, premiere, adresseReelle } from "../../anime-sama/format-panneau.mjs";
+import { capture as anizoneCapture } from "../../../lib/anizone/core.mjs";
 
 // proxy.aniscroll.com, NOT aniscroll-proxy.luc-deldem.workers.dev. The
 // workers.dev route was retired when the proxy moved to the custom domain (the
@@ -644,6 +645,35 @@ async function resolveVoiranime(vaSlug, start, end) {
   return { episodes, errors };
 }
 
+/* anizone (01/12/2026) : UN master HLS par episode, toutes les langues de son
+   dedans (ja/fr/en/de…). Le lot choisit la piste de SA langue — fr pour vf,
+   ja pour vostfr — par un fragment `#audio=xx` que fetch/hls_cache.py lit et
+   ote avant toute requete. Le slug anizone (8 caracteres, aucun lien avec
+   AniList/MAL) arrive par OPED_ANIZONE, comme OPED_FREMBED.
+   anizone.to repond 200 depuis une IP domestique, 403 depuis Vercel/Worker :
+   le lot tourne sur le PC, donc en direct. Sans Referer : leur CDN n'en
+   demande pas (lib/anizone/resolve.js). */
+const ANIZONE_AUDIO = { vf: "fr", vostfr: "ja" };
+async function resolveAnizone(slug, lang, start, end) {
+  const episodes = [], errors = [];
+  const audio = ANIZONE_AUDIO[lang];
+  if (!audio) return { episodes, errors: [`langue ${lang} sans piste connue`] };
+  for (let ep = start; ep <= end; ep++) {
+    try {
+      const r = await anizoneCapture(slug, ep, { sousTitres: false });
+      if (r.absent) { errors.push(`ep ${ep}: ${r.absent}`); continue; }
+      if (!r.ep.son.includes(audio)) {
+        errors.push(`ep ${ep}: pas de piste son ${audio} (${r.ep.son.join("/") || "aucune"})`);
+        continue;
+      }
+      episodes.push({ ep, url: `${r.ep.src}#audio=${audio}`, isM3U8: true, host: "anizone", referer: null });
+    } catch (e) {
+      errors.push(`ep ${ep}: ${e.message}`);
+    }
+  }
+  return { episodes, errors };
+}
+
 async function main() {
   const [slug, seasonDir, lang, startS, endS, hostPref, malId, vaSlug] = process.argv.slice(2);
   if (!slug || !seasonDir || !lang || !startS || !endS) {
@@ -662,7 +692,7 @@ async function main() {
   // Only the anime-sama-sourced hosts need episodes.js. megaplay (MAL-built
   // URLs) and vidmoly-va (voir-anime-sourced) don't.
   const needsEpisodesJs = priority.some(
-    (h) => h !== "megaplay" && h !== "vidmoly-va" && h !== "frembed",
+    (h) => h !== "megaplay" && h !== "vidmoly-va" && h !== "frembed" && h !== "anizone",
   );
   if (needsEpisodesJs) {
     try {
@@ -671,7 +701,7 @@ async function main() {
       out.errors.push(`episodes.js: ${e.message}`);
       // Only bail out here if nothing in the priority list can proceed
       // without episodes.js (i.e. no megaplay AND no vidmoly-va).
-      if (!priority.some((h) => ["megaplay", "vidmoly-va", "frembed"].includes(h))) {
+      if (!priority.some((h) => ["megaplay", "vidmoly-va", "frembed", "anizone"].includes(h))) {
         console.log(JSON.stringify(out));
         return;
       }
@@ -714,6 +744,25 @@ async function main() {
         continue;
       }
       const { episodes, errors } = await resolveFrembed(spec, start, end);
+      out.errors.push(...errors.map((e) => `${hostKey}: ${e}`));
+      if (episodes.length === end - start + 1) {
+        out.ok = true; out.host = hostKey; out.episodes = episodes;
+        console.log(JSON.stringify(out));
+        return;
+      }
+      if (episodes.length > out.episodes.length) {
+        out.host = hostKey; out.episodes = episodes;
+      }
+      continue;
+    }
+
+    if (hostKey === "anizone") {
+      const slugAz = process.env.OPED_ANIZONE;
+      if (!slugAz) {
+        out.errors.push("anizone: pas de slug anizone (OPED_ANIZONE)");
+        continue;
+      }
+      const { episodes, errors } = await resolveAnizone(slugAz, lang, start, end);
       out.errors.push(...errors.map((e) => `${hostKey}: ${e}`));
       if (episodes.length === end - start + 1) {
         out.ok = true; out.host = hostKey; out.episodes = episodes;

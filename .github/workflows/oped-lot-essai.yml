@@ -1,0 +1,102 @@
+# ESSAI (02/12/2026) : le lot OP/ED v2 peut-il tourner sur GitHub Actions
+# plutot que sur le PC de Luc ? Un seul job, Death Note ep 1-2 VO + VF, tous
+# les lecteurs du registre (anizone compris, pour voir s'il passe d'ici),
+# SANS archive (pas de disque H: ici). Rien n'est ecrit nulle part : le
+# resultat part en artefact et le resume dans le journal.
+#
+# Ce qu'on veut savoir : quels lecteurs se resolvent ET se telechargent depuis
+# une IP Azure, combien de temps prend un episode, et si les bornes tombent
+# sur celles du PC (out/catalogue/1535.jsonl).
+
+name: oped-lot-essai
+
+on:
+  push:
+    branches: [oped-gh-essai]
+    paths: [".github/workflows/oped-lot-essai.yml", "tools/opening-detector-v2/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: oped-lot-essai
+  cancel-in-progress: true
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPED_DIRECT: "1"
+      OPED_TMP: /tmp/oped
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/opening-detector-v2
+            tools/anime-sama
+            lib
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ffmpeg (chromaprint)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          ffmpeg -version | head -1
+          ffmpeg -hide_banner -muxers 2>/dev/null | grep -i chromaprint || { echo "::error::ffmpeg sans muxer chromaprint"; exit 1; }
+      - name: dependances Python
+        run: pip install -q -r tools/opening-detector-v2/requirements.txt cryptography
+      - name: sondes (une requete par source)
+        continue-on-error: true
+        run: |
+          for u in https://anime-sama.to/catalogue/death-note/saison1/vostfr/ \
+                   https://anizone.to/anime/gxl93akq/1 \
+                   https://megaplay.buzz/stream/mal/1535/1/sub \
+                   https://api.animethemes.moe/anime?filter%5Bhas%5D=resources ; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -A 'Mozilla/5.0 Chrome/124.0' "$u")
+            echo "$code $u"
+          done
+      - name: lot (Death Note ep 1-2)
+        working-directory: tools/opening-detector-v2
+        run: |
+          cat > /tmp/liste.json <<'EOF'
+          [{"mal_id": 1535, "anilist_id": 1535, "slug": "death-note", "seasons": [{"season_dir": "saison1", "lang": "vostfr", "ep_start": 1, "ep_end": 2, "frembed": "13916:1"}, {"season_dir": "saison1", "lang": "vf", "ep_start": 1, "ep_end": 2, "frembed": "13916:1"}], "popularity": 967335, "anizone": "gxl93akq"}]
+          EOF
+          mkdir -p out cache
+          time python lot.py --anime-list /tmp/liste.json --out out/essai --no-archive --no-canary --workers 2 2>&1 | tee /tmp/lot.log | grep -E '^20[0-9]{2}-|PAUSE|Error|Trace' || true
+      - name: resume
+        if: always()
+        working-directory: tools/opening-detector-v2
+        run: |
+          python - <<'EOF'
+          import json, pathlib
+          p = pathlib.Path("out/essai/1535.jsonl")
+          if not p.exists():
+              print("aucun resultat"); raise SystemExit
+          last = {}
+          for l in p.open(encoding="utf-8"):
+              d = json.loads(l)
+              if "episode" in d:
+                  last[(d["episode"], d["lang"])] = d
+          for (ep, lang), d in sorted(last.items()):
+              print(f"ep{ep} {lang} absents: {sorted(d.get('absent', {}))}")
+              for h, e in d["per_host"].items():
+                  if "detect_error" in e:
+                      print(f"   {h:<11} ERREUR {e['detect_error'][:150]}")
+                      continue
+                  f = lambda k: f"{e[k]['start']:.2f}-{e[k]['end']:.2f}" if e.get(k) else "-"
+                  print(f"   {h:<11} dur {e.get('duration')} op {f('op')} ed {f('ed')}" + (" COPIE" if "copie_de" in e else ""))
+          for h, why in sorted({h: w for d in last.values() for h, w in d.get("absent", {}).items()}.items()):
+              print(f"absent {h}: {why[:200]}")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oped-essai
+          path: |
+            tools/opening-detector-v2/out/essai*
+            /tmp/lot.log
+          retention-days: 7

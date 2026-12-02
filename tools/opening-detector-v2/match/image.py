@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from fetch.audio import _container_start, _hls_flags, _input_headers
-from fetch.hls_cache import local_mp4, local_window
+from fetch.hls_cache import audio_hint, local_mp4, local_window
 from fetch.megaplay import is_megaplay, materialize_window
 
 W, H = 32, 18
@@ -85,6 +85,8 @@ def _episode_frames(src: str, start_abs: float, dur: float, *, referer: str | No
     if local is not None:
         src, referer = local, None
         seek = max(0.0, start_abs - _container_start(src))  # -ss relatif au debut du conteneur
+    else:
+        src = audio_hint(src)[0]  # image seule : la piste son n'y change rien
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "info", *_input_headers(src, referer),
            *_hls_flags(src), "-copyts", "-ss", str(seek), "-to", str(seek + dur), "-i", src, *_vf(fps)]
     return _decode(cmd)
