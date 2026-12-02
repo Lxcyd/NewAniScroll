@@ -163,6 +163,15 @@ def errors_of(rec: dict) -> list[str]:
     return [h for h, e in rec.get("per_host", {}).items() if "detect_error" in e]
 
 
+def missing_of(rec: dict) -> list[str]:
+    """Lecteurs du lot jamais passes sur cet episode : ni resultat, ni absence
+    notee. C'est le cas de tout lecteur AJOUTE au registre apres coup (anizone
+    et sendvid le 01/12/2026) : sans ca, un episode deja fait ne les voyait
+    jamais, et un anime « fait » etait saute en entier."""
+    seen = set(rec.get("per_host", {})) | set(rec.get("absent", {}))
+    return [h for h in MULTI_HOSTS if h not in seen]
+
+
 def ledger_entry(entry: dict, recs: dict) -> dict:
     """Etat d'un anime, calcule depuis son fichier : jamais la seule trace."""
     title = entry.get("title") or entry["slug"]
@@ -180,6 +189,7 @@ def ledger_entry(entry: dict, recs: dict) -> dict:
             continue
         lg["faits"] += 1
         lg["a_reprendre"] += bool(errors_of(r))
+        lg["nouveaux_lecteurs"] = lg.get("nouveaux_lecteurs", 0) + bool(missing_of(r))
         last = max(last or "", r.get("at") or "")
         for h, e in r.get("per_host", {}).items():
             x = hosts.setdefault(h, {"ok": 0, "op": 0, "ed": 0, "pannes": 0, "absents": 0})
@@ -194,7 +204,8 @@ def ledger_entry(entry: dict, recs: dict) -> dict:
             hosts.setdefault(h, {"ok": 0, "op": 0, "ed": 0, "pannes": 0, "absents": 0})["absents"] += 1
     done = sum(x["faits"] for x in langs.values())
     redo = sum(x["a_reprendre"] for x in langs.values())
-    state = "partiel" if done < len(todo) else "a_reprendre" if redo else "fait"
+    new = sum(x.get("nouveaux_lecteurs", 0) for x in langs.values())
+    state = "partiel" if done < len(todo) or new else "a_reprendre" if redo else "fait"
     return {"mal_id": entry["mal_id"], "titre": title, "etat": state, "langues": langs, "lecteurs": hosts,
             "algo_versions": sorted(v for v in versions if v), "le": last}
 
@@ -524,7 +535,7 @@ class Lot:
         mal, lang = entry["mal_id"], season["lang"]
         rec = {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": len(refs),
                "per_host": dict((prev or {}).get("per_host", {})), "absent": dict((prev or {}).get("absent", {}))}
-        pending = errors_of(prev) if prev else list(MULTI_HOSTS)
+        pending = errors_of(prev) + missing_of(prev) if prev else list(MULTI_HOSTS)
         for attempt in range(ATTEMPTS):
             self.worker_env()
             live = [h for h in pending if not self.hosts.paused(h)]
@@ -639,10 +650,15 @@ class Lot:
                 prev = recs.get((ep, season["lang"]))
                 if passe == "episodes" and prev is None:
                     tasks.append((season, ep, None))
+                elif passe == "episodes" and missing_of(prev):
+                    tasks.append((season, ep, prev))  # lecteur ajoute depuis
                 elif passe == "reprise" and prev and any(not self.hosts.paused(h) for h in errors_of(prev)):
                     tasks.append((season, ep, prev))
             if not tasks:
                 continue
+            # VO d'abord : la VF peut alors recopier un fichier identique
+            # (twin_copy). 148 fiches du catalogue listent la VF en premier.
+            tasks.sort(key=lambda t: t[0]["lang"] != "vostfr")
 
             def work(t):
                 season, ep, prev = t
