@@ -20,7 +20,7 @@
 //
 // Prints ONE JSON line last: { ok, host, episodes:[{ep,url,isM3U8,host}], errors }
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getExtractor, extractMegaplay } from "../../../lib/extractors.js";
@@ -654,19 +654,62 @@ async function resolveVoiranime(vaSlug, start, end) {
    le lot tourne sur le PC, donc en direct. Sans Referer : leur CDN n'en
    demande pas (lib/anizone/resolve.js). */
 const ANIZONE_AUDIO = { vf: "fr", vostfr: "ja" };
+
+/* La base d'abord (02/12/2026). Le cron anizone-seed range chaque episode dans
+   Turso (anizone_ep : `src` du master + langues `son`), et ces adresses sont
+   STABLES (uuid, sans jeton). Les lire la-bas : une ligne lue par episode, et
+   AUCUNE requete vers anizone.to — qui, depuis GitHub, repond par le test
+   anti-robot de Cloudflare (seul un vrai Chrome le passe, cf.
+   tools/anizone/transport.mjs). Leur CDN, lui, se lit sans. Sur le PC, les
+   identifiants viennent de .env.local s'ils ne sont pas deja la. */
+let anizoneDb;
+async function anizoneBase() {
+  if (anizoneDb !== undefined) return anizoneDb;
+  anizoneDb = null;
+  try {
+    const env = fileURLToPath(new URL("../../../.env.local", import.meta.url));
+    if (!process.env.TURSO_DATABASE_URL && existsSync(env)) process.loadEnvFile(env);
+    if (process.env.TURSO_DATABASE_URL) {
+      const { createClient } = await import("@libsql/client");
+      anizoneDb = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+    }
+  } catch {
+    anizoneDb = null; // pas de base : lecture directe d'anizone.to
+  }
+  return anizoneDb;
+}
+
+async function anizoneEpisode(slug, ep) {
+  const db = await anizoneBase();
+  if (db) {
+    try {
+      const r = await db.execute({ sql: "SELECT data FROM anizone_ep WHERE slug = ? AND ep = ?", args: [slug, ep] });
+      const d = typeof r.rows[0]?.data === "string" ? JSON.parse(r.rows[0].data) : null;
+      if (d?.src) return { src: d.src, son: Array.isArray(d.son) ? d.son : [] };
+    } catch {
+      /* base muette : on tente le site */
+    }
+  }
+  // GitHub : anizone.to n'y repond que par le test anti-robot ; l'episode
+  // attendra que le seed l'ait range (erreur passagere, reprise plus tard).
+  if (process.env.OPED_ANIZONE_BASE_SEULE === "1") throw new Error("pas encore dans anizone_ep (seed)");
+  const r = await anizoneCapture(slug, ep, { sousTitres: false });
+  return r.absent ? { absent: r.absent } : { src: r.ep.src, son: r.ep.son };
+}
+
 async function resolveAnizone(slug, lang, start, end) {
   const episodes = [], errors = [];
   const audio = ANIZONE_AUDIO[lang];
   if (!audio) return { episodes, errors: [`langue ${lang} sans piste connue`] };
   for (let ep = start; ep <= end; ep++) {
     try {
-      const r = await anizoneCapture(slug, ep, { sousTitres: false });
+      const r = await anizoneEpisode(slug, ep);
       if (r.absent) { errors.push(`ep ${ep}: ${r.absent}`); continue; }
-      if (!r.ep.son.includes(audio)) {
-        errors.push(`ep ${ep}: pas de piste son ${audio} (${r.ep.son.join("/") || "aucune"})`);
+      if (!r.son.includes(audio)) {
+        errors.push(`ep ${ep}: pas de piste son ${audio} (${r.son.join("/") || "aucune"})`);
         continue;
       }
-      episodes.push({ ep, url: `${r.ep.src}#audio=${audio}`, isM3U8: true, host: "anizone", referer: null });
+      episodes.push({ ep, url: `${r.src}#audio=${audio}`, isM3U8: true, host: "anizone", referer: null });
     } catch (e) {
       errors.push(`ep ${ep}: ${e.message}`);
     }

@@ -47,6 +47,8 @@ jobs:
           sudo apt-get install -y -qq ffmpeg > /dev/null
           ffmpeg -version | head -1
           ffmpeg -hide_banner -muxers 2>/dev/null | grep -i chromaprint || { echo "::error::ffmpeg sans muxer chromaprint"; exit 1; }
+      - name: client Turso pour le pont (anizone_ep)
+        run: npm i --prefix tools/opening-detector-v2/bridge --no-save --no-package-lock --silent @libsql/client
       - name: dependances Python
         run: pip install -q -r tools/opening-detector-v2/requirements.txt cryptography
       - name: sondes (une requete par source)
@@ -73,6 +75,12 @@ jobs:
           curl -s -D - -o /dev/null -m 20 "$B/master.m3u8" | grep -iE '^(server|cf-|content-type)' || true
       - name: lot (Death Note ep 1-2)
         working-directory: tools/opening-detector-v2
+        env:
+          # anizone : adresses des masters lues dans anizone_ep (rangees par
+          # anizone-seed) ; anizone.to n'est jamais appele d'ici.
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          OPED_ANIZONE_BASE_SEULE: "1"
         run: |
           cat > /tmp/liste.json <<'EOF'
           [{"mal_id": 1535, "anilist_id": 1535, "slug": "death-note", "seasons": [{"season_dir": "saison1", "lang": "vostfr", "ep_start": 1, "ep_end": 2, "frembed": "13916:1"}, {"season_dir": "saison1", "lang": "vf", "ep_start": 1, "ep_end": 2, "frembed": "13916:1"}], "popularity": 967335, "anizone": "gxl93akq"}]
