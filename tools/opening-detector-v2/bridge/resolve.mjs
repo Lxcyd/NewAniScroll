@@ -20,7 +20,7 @@
 //
 // Prints ONE JSON line last: { ok, host, episodes:[{ep,url,isM3U8,host}], errors }
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getExtractor, extractMegaplay } from "../../../lib/extractors.js";
@@ -257,9 +257,39 @@ async function fetchPage(url) {
    les listes sont dans la page du panneau, en pseudo-adresses `…/aslien/<n>`
    resolues episode par episode. Les cases vides sont GARDEES : la position est
    le numero d'episode (l'ancien analyseur les sautait et decalait la suite). */
+/* La page du panneau est la MEME pour tous les episodes d'une saison, et le
+   lot lance un `node resolve.mjs` par episode et par lecteur : sans cache,
+   ansembed et sendvid la retelechargeaient chacun a chaque episode (~10 000
+   pages pour la seule reprise de sendvid, 02/12/2026). Son jeton (epsJeton)
+   vaut 24 h ; on la garde 30 min sur disque. Une page sans liste n'est pas
+   gardee. */
+const PANNEAU_TTL_MS = 30 * 60 * 1000;
+async function pagePanneau(url) {
+  const dir = new URL("../cache/panneaux/", import.meta.url);
+  const file = new URL(encodeURIComponent(url).replace(/%/g, "_").slice(-180) + ".html", dir);
+  try {
+    const st = statSync(file);
+    if (Date.now() - st.mtimeMs < PANNEAU_TTL_MS) return readFileSync(file, "utf8");
+  } catch {
+    /* pas en cache */
+  }
+  const text = await fetchPage(url);
+  if (parsePanneau(text).length) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      const tmp = new URL(`${file.pathname.split("/").pop()}.${process.pid}.part`, dir);
+      writeFileSync(tmp, text);
+      renameSync(tmp, file);
+    } catch {
+      /* cache au mieux */
+    }
+  }
+  return text;
+}
+
 async function lireListes(slug, seasonDir, lang) {
   const ref = `${BASE}/catalogue/${slug}/${seasonDir}/${lang}/`;
-  const arrays = parsePanneau(await fetchPage(ref));
+  const arrays = parsePanneau(await pagePanneau(ref));
   if (arrays.length) return arrays;
   return parsePanneau(await fetchPage(`${ref}episodes.js`)); // ancien format
 }
