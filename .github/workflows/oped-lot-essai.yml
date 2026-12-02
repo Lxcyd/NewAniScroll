@@ -55,10 +55,22 @@ jobs:
           for u in https://anime-sama.to/catalogue/death-note/saison1/vostfr/ \
                    https://anizone.to/anime/gxl93akq/1 \
                    https://megaplay.buzz/stream/mal/1535/1/sub \
-                   https://api.animethemes.moe/anime?filter%5Bhas%5D=resources ; do
+                   https://graphql.animethemes.moe/ ; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -A 'Mozilla/5.0 Chrome/124.0' "$u")
             echo "$code $u"
           done
+      - name: sonde CDN anizone (master, cle, segment)
+        continue-on-error: true
+        run: |
+          B=https://seiryuu.vid-cdn.xyz/ecf78177-4fe3-4947-84d5-98fa5fb1e14d
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          for u in $B/master.m3u8 $B/audio/0_ja/playlist.m3u8 $B/keys/EIYIXAaF.key $B/audio/0_ja/00000.ts; do
+            a=$(curl -s -o /dev/null -w '%{http_code}/%{size_download}' -m 20 "$u")
+            b=$(curl -s -o /dev/null -w '%{http_code}/%{size_download}' -m 20 -A "$UA" "$u")
+            c=$(curl -s -o /tmp/cdn.out -w '%{http_code}/%{size_download}' -m 20 -A "$UA" -H 'Referer: https://anizone.to/' -H 'Origin: https://anizone.to' "$u")
+            echo "nu=$a chrome=$b chrome+referer=$c $u"
+          done
+          curl -s -D - -o /dev/null -m 20 "$B/master.m3u8" | grep -iE '^(server|cf-|content-type)' || true
       - name: lot (Death Note ep 1-2)
         working-directory: tools/opening-detector-v2
         run: |

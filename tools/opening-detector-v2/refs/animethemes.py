@@ -7,7 +7,8 @@ rien qui dise OU ou QUAND un theme passe : chaque episode est teste contre
 TOUS les themes de la serie. On garde l'audio (.ogg), les videos (.webm, pour
 le controle image) et la duree mesuree sur le fichier lui-meme.
 
-API : 90 requetes / minute (en-tetes X-RateLimit-*, 429 + Retry-After).
+API : GraphQL (graphql.animethemes.moe) depuis le 02/12/2026 ; on reste sous
+90 requetes / minute, la limite annoncee (429 + Retry-After).
 """
 from __future__ import annotations
 
@@ -21,7 +22,6 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-API = "https://api.animethemes.moe/anime"
 UA = "AniScroll-oped-v2/0.1 (+https://aniscroll.com)"
 CACHE = Path("cache/refs")
 API_MIN_INTERVAL_S = 0.8  # < 90 req/min, marge comprise
@@ -62,18 +62,44 @@ class RefTheme:
         return self.audio_basename.rsplit(".", 1)[0]
 
 
-def _get(url: str, timeout: float = 30.0) -> bytes:
+def _pace() -> None:
+    """Un appel a l'API au plus toutes les API_MIN_INTERVAL_S, tous fils confondus."""
     global _last_call
+    with _lock:
+        wait = API_MIN_INTERVAL_S - (time.monotonic() - _last_call)
+        if wait > 0:
+            time.sleep(wait)
+        _last_call = time.monotonic()
+
+
+# 02/12/2026 : le JSON:API (api.animethemes.moe) repond 503 sur toutes ses
+# routes, depuis le PC comme depuis GitHub (et deja le 17/11). Leur doc : « The
+# JSON:API is deprecated and it will be removed » ; leur site est passe au
+# GraphQL (serveur reecrit, animethemes-server-rust). On ne lit plus que lui,
+# ramene a la forme JSON:API : le cache (cache/refs/api, ecrit avant ce jour
+# par le JSON:API) et l'analyse ci-dessous ne changent pas. Verifie sur Death
+# Note : 7 videos identiques champ par champ.
+GRAPHQL = "https://graphql.animethemes.moe/"
+_GQL_QUERY = """query($id: [Int!]) { findAnimeByExternalSite(site: MAL, id: $id) {
+  slug animethemes { type sequence slug song { title { romaji } }
+    animethemeentries { version episodes
+      videos(first: 100) { nodes { basename link nc overlap source resolution
+        audio { basename link } } } } } } }"""
+# Le GraphQL ecrit ses enums en capitales (NONE, TRANS, OVER) ; decide.py
+# compare `overlap` a "None", comme le JSON:API l'ecrivait.
+_OVERLAP = {"NONE": "None", "TRANS": "Transition", "OVER": "Over"}  # enum VideoOverlap
+
+
+def _graphql(mal_id: int) -> dict:
+    body = json.dumps({"query": _GQL_QUERY, "variables": {"id": [int(mal_id)]}}).encode()
     for attempt in range(4):
-        with _lock:
-            wait = API_MIN_INTERVAL_S - (time.monotonic() - _last_call)
-            if wait > 0:
-                time.sleep(wait)
-            _last_call = time.monotonic()
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        _pace()
+        req = urllib.request.Request(GRAPHQL, data=body, headers={
+            "User-Agent": UA, "Content-Type": "application/json", "Accept": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+            with urllib.request.urlopen(req, timeout=30) as r:
+                out = json.loads(r.read())
+            break
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 time.sleep(float(e.headers.get("Retry-After") or 60))
@@ -86,7 +112,25 @@ def _get(url: str, timeout: float = 30.0) -> bytes:
             if attempt == 3:
                 raise
             time.sleep(2 * (attempt + 1))
-    raise RuntimeError(f"AnimeThemes : trop de 429 pour {url}")
+    else:
+        raise RuntimeError(f"AnimeThemes GraphQL : trop de 429 pour MAL {mal_id}")
+    if out.get("errors"):
+        raise RuntimeError(f"AnimeThemes GraphQL : {out['errors'][0].get('message')}")
+    anime = []
+    for a in (out.get("data") or {}).get("findAnimeByExternalSite") or []:
+        themes = []
+        for t in a.get("animethemes") or []:
+            entries = []
+            for e in t.get("animethemeentries") or []:
+                vids = []
+                for v in ((e.get("videos") or {}).get("nodes") or []):
+                    vids.append(dict(v, overlap=_OVERLAP.get(v.get("overlap"), v.get("overlap"))))
+                entries.append({"version": e.get("version"), "episodes": e.get("episodes"), "videos": vids})
+            themes.append({"type": t.get("type"), "sequence": t.get("sequence"), "slug": t.get("slug"),
+                           "song": {"title": ((t.get("song") or {}).get("title") or {}).get("romaji")},
+                           "animethemeentries": entries})
+        anime.append({"slug": a.get("slug"), "animethemes": themes})
+    return {"anime": anime, "_source": "graphql"}
 
 
 def fetch_themes(mal_id: int, *, refresh: bool = False) -> list[RefTheme]:
@@ -96,13 +140,7 @@ def fetch_themes(mal_id: int, *, refresh: bool = False) -> list[RefTheme]:
     if path.exists() and not refresh:
         data = json.loads(path.read_text(encoding="utf-8"))
     else:
-        q = urllib.parse.urlencode({
-            "filter[has]": "resources",
-            "filter[site]": "MyAnimeList",
-            "filter[external_id]": str(mal_id),
-            "include": "animethemes.animethemeentries.videos.audio,animethemes.song",
-        })
-        data = json.loads(_get(f"{API}?{q}"))
+        data = _graphql(mal_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 

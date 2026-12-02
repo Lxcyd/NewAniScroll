@@ -73,7 +73,7 @@ AniSkip est scoré sur les mêmes cases. Avec 0 erreur sur 100 cases, on ne peut
 | Dossier | Rôle |
 | --- | --- |
 | `fetch/`, `bridge/` | Couche de téléchargement **copiée de la v1** : résolution des lecteurs, cache HLS/MP4, décodage ffmpeg. `fetch/probe.py` sert de test de fumée. |
-| `refs/animethemes.py` | Récupère les références par MAL id, et met en cache les réponses d'API et les médias. |
+| `refs/animethemes.py` | Récupère les références par MAL id (API GraphQL d'AnimeThemes depuis le 02/12/2026, ramenée à la forme JSON:API du cache), et met en cache les réponses d'API et les médias. |
 | `fp/chroma.py` | Empreinte Chromaprint via ffmpeg. |
 | `match/ber.py` | Matrice de bits différents, apparitions, mesures de continuité. |
 | `decide.py` | Servir ou s'abstenir, par lecteur. |
@@ -124,7 +124,8 @@ Arrêter proprement : créer `out/catalogue.stop`. Reprendre : relancer `lot.ps1
 | Résultat, une ligne par épisode-langue, en ajout seul | `out/catalogue/<mal>.jsonl` | La dernière ligne d'un épisode fait foi. Chaque ligne porte la version, le commit et la date. |
 | Empreinte de l'épisode | `cache/ep/*.npz` | Rejouer la décision. |
 | Son de chaque candidat, de 20 s avant à 20 s après la référence, FLAC 16 bits 11 kHz | `H:\oped-archive\<mal>\` | Rejouer les bornes. Le lot calcule ses bornes **sur ce fichier**, donc le rejeu rend les mêmes. |
-| Audio des références | `H:\oped-archiveefsudio\` | Rejeu (déplacé là quand l'animé est fini). |
+| Audio des références | `H:\oped-archive
+efsudio\` | Rejeu (déplacé là quand l'animé est fini). |
 | Niveaux de la queue de chaque générique | champ `env` de la ligne | Régler la règle du silence de fin sans rouvrir le son. |
 
 Sauvegarde des résultats, du registre et des empreintes sur `D:\oped-backup` et `H:\oped-backup` à chaque animé terminé. Les segments téléchargés vivent sur `D:\oped-tmp` et sont supprimés dès que le lecteur-épisode est écrit.
