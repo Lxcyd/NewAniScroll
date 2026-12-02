@@ -131,10 +131,60 @@ def read_anime(path: Path) -> dict:
     return out
 
 
+COMPACT = False  # --compact (lot sur GitHub, 02/12/2026)
+
+
+# Champs d'un generique relus par quelqu'un : l'import en base (bornes, serve,
+# source, votes, from_end_*, confirmed_by_video), les sentinelles (ref, music,
+# audio_exact), eval.status, le site en local. Le reste (silences de tete et
+# de queue, `env`, `img`...) n'est que du diagnostic.
+_KEEP_HIT = {"start", "end", "serve", "source", "ref", "kind", "ref_dur", "coverage", "audio_exact",
+             "music", "confirmed_by_video", "from_end_start", "from_end_end", "votes",
+             "align_status", "low_confidence", "tail_only", "dirty_ref"}
+
+
+def compact(rec: dict) -> dict:
+    """Une ligne sans ses diagnostics (mesure sur les 14 208 lignes du lot :
+    69 Mo -> ~30 Mo, ~2 Mo une fois compresse par git). On garde ce que lisent l'import en base
+    (tools/oped/import-oped-host-skips.mjs), le site en local, les
+    sentinelles, eval.status, la recopie VO/VF et le guidage d'une reprise
+    (run.plan_from : start/end/kind/reasons des candidats).
+    Ote : `env` des generiques (jamais relu), le detail des candidats et de
+    `timing`, et `archive`/`fenetres` quand il n'y a pas d'archive (rien a
+    rejouer sans elle)."""
+    out = dict(rec)
+    if isinstance(rec.get("absent"), dict):
+        out["absent"] = {h: str(w)[:90] for h, w in rec["absent"].items()}
+    ph = {}
+    for h, e in (rec.get("per_host") or {}).items():
+        e = dict(e)
+        for s in ("op", "ed"):
+            if isinstance(e.get(s), dict):
+                e[s] = {k: v for k, v in e[s].items() if k in _KEEP_HIT}
+        if "candidates" in e:
+            e["candidates"] = [{k: c.get(k) for k in ("start", "end", "kind", "reasons")}
+                               for c in e["candidates"] or []]
+        if isinstance(e.get("timing"), dict):
+            t = e["timing"]
+            e["timing"] = {"niveau": t.get("niveau"), "total_s": t.get("total_s"),
+                           "reseau": {"octets": (t.get("reseau") or {}).get("octets", 0)}}
+        if not e.get("archive"):
+            e.pop("archive", None)
+            e.pop("fenetres", None)
+        if isinstance(e.get("detect_error"), str):
+            e["detect_error"] = e["detect_error"][:200]
+        ph[h] = e
+    if "per_host" in rec:
+        out["per_host"] = ph
+    return out
+
+
 def append(path: Path, rec: dict) -> None:
+    if COMPACT:
+        rec = compact(rec)
     path.parent.mkdir(parents=True, exist_ok=True)
     with _io, open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.write(json.dumps(rec, ensure_ascii=False, separators=(",", ":") if COMPACT else None) + "\n")
         f.flush()
         os.fsync(f.fileno())
 
@@ -693,7 +743,9 @@ class Lot:
                 log(f"{title[:26]:<26} ep{ep:<4} {season['lang']:<6} {run.summary(rec)}"
                     + (f"  [reprise]" if prev else ""))
                 for level, msg in self.sent.check():
-                    if level == "pause" and not self.pause_reason:
+                    # --sans-pause (GitHub) : rien n'arrete le lot ; l'alerte part
+                    # par mail (eval/ci_report.py + ticket GitHub).
+                    if level == "pause" and not self.pause_reason and not self.a.sans_pause:
                         self.pause_reason = msg
                     self.status.alert(f"sentinelle ({level}) : {msg}")
 
@@ -736,7 +788,7 @@ class Lot:
         if self.a.no_canary:
             return
         for level, msg in sentinels.canaries(self.base.with_name("temoins.json"), detect, load_refs):
-            if level == "pause" and not self.pause_reason:
+            if level == "pause" and not self.pause_reason and not self.a.sans_pause:
                 self.pause_reason = msg
             self.status.alert(f"temoin ({level}) : {msg}")
 
@@ -750,6 +802,11 @@ class Lot:
         if a.only:
             only = {int(x) for x in a.only.split(",")}
             todo = [e for e in self.anime if e["mal_id"] in only]
+        if a.tranche:
+            # GitHub : N jobs en parallele, chacun sa part du catalogue (fichiers
+            # disjoints, donc aucun conflit a la fusion), dans l'ordre de popularite.
+            k, n = (int(x) for x in a.tranche.split("/"))
+            todo = [e for e in todo if e["mal_id"] % n == k]
 
         # Releve de ce qui existe : c'est lui qui dit ou reprendre.
         ledger, known, total, total_anime = {}, {}, 0, 0
@@ -836,11 +893,16 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", default="out/catalogue")
     ap.add_argument("--limit", type=int, default=0, help="palier : les N premiers animes de la liste")
     ap.add_argument("--only", help="MAL ids separes par des virgules")
+    ap.add_argument("--tranche", help="k/N : les animes dont mal_id % N == k (jobs paralleles)")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--max-minutes", type=float, default=0)
     ap.add_argument("--retry-errors", action="store_true", help="reprendre aussi les animes finis avec des lecteurs en panne")
     ap.add_argument("--no-archive", action="store_true", help="essais seulement : bornes sur le flux, rien d'archive")
     ap.add_argument("--no-partial", action="store_true", help="telecharger l'episode entier")
+    ap.add_argument("--sans-pause", action="store_true",
+                    help="les sentinelles alertent sans arreter le lot (GitHub : un lecteur casse ne bloque pas les autres)")
+    ap.add_argument("--compact", action="store_true",
+                    help="lignes sans diagnostics (env, detail des candidats et du timing ; archive/fenetres si vides)")
     ap.add_argument("--no-twin", action="store_true",
                     help="ne pas recopier l'autre langue quand le fichier a la meme duree")
     ap.add_argument("--serial-hosts", action="store_true", help="lecteurs l'un apres l'autre (mesure)")
@@ -884,6 +946,8 @@ def main(argv: list[str]) -> int:
 
     global LOG
     LOG = base.with_name(base.name + ".log")
+    global COMPACT
+    COMPACT = a.compact
     run.KEEP = not a.no_archive
     run.PARTIAL = not a.no_partial
     animethemes.EXTRA_DIRS.append(archive.ROOT / "refs")
