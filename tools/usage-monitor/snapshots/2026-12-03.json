@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-03",
+  "generatedAt": "2026-12-03T07:32:03.817Z",
+  "census": {
+    "dbsize": 4565,
+    "scanned": 4560,
+    "complete": true,
+    "iters": 5,
+    "buckets": {
+      "anime": 3976,
+      "episode": 335,
+      "tr": 227,
+      "avail": 9,
+      "anilist": 6,
+      "asSlug": 1,
+      "bingo-season": 1,
+      "discover": 1,
+      "frembed": 1,
+      "ftree": 1,
+      "index_server_v3": 1,
+      "new_schedule": 1
+    },
+    "topTwoSeg": {
+      "anime:v6": 3976,
+      "episode:v12": 335,
+      "tr:fr": 227,
+      "avail:v6": 9,
+      "anilist:resp": 4,
+      "anilist:list": 2,
+      "asSlug:v1": 1,
+      "bingo-season:v1": 1,
+      "discover:v2": 1,
+      "frembed:base": 1,
+      "ftree:v5": 1
+    }
+  },
+  "upstashStats": {
+    "error": "Upstash mgmt 401 on /v2/redis/databases: {\"error\":\"Unauthorized\"}"
+  },
+  "vercel": null,
+  "turso": {
+    "org": "lxcyd",
+    "day": "2026-12-02",
+    "perDb": {
+      "cache": {
+        "name": "aniscroll-cache",
+        "rowsRead": 5560581,
+        "rowsWritten": 6601
+      },
+      "fanarts": {
+        "name": "aniscroll-fanarts",
+        "rowsRead": 395648,
+        "rowsWritten": 8143
+      },
+      "admin": {
+        "name": "aniscroll-admin",
+        "rowsRead": 712,
+        "rowsWritten": 22
+      },
+      "users": {
+        "name": "aniscroll-users",
+        "rowsRead": 1104,
+        "rowsWritten": 62
+      }
+    },
+    "quota": {
+      "plan": "starter",
+      "periodStart": "2026-12-01T05:00:00+00:00",
+      "periodEnd": "2027-01-01T05:00:00+00:00",
+      "rowsReadLimit": 500000000,
+      "rowsWrittenLimit": 10000000,
+      "rowsRead": 7333163,
+      "rowsWritten": 108152
+    },
+    "usedPct": 1,
+    "projectedPct": 36
+  }
+}
