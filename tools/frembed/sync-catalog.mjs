@@ -31,7 +31,11 @@ const DRY = process.argv.includes("--dry");
 const FORCE = process.argv.includes("--force");
 /** En deca de cette part de l'effectif precedent, on refuse d'ecrire. */
 const CHUTE_MAX = 0.4;
-const BASE = process.env.FREMBED_BASE || "https://frembed.surf";
+// Le domaine TOURNE (casa -> surf le 19/09, surf -> rest le 01/12/2026). Une
+// redirection garde l'ancien Referer et finit en 403 « Access denied » : la
+// sonde voyait 1 500 refus et le cron echouait (30/11 et 01/12). D'ou `base`,
+// mis a jour sur le domaine d'arrivee, et le second essai de la sonde.
+let base = process.env.FREMBED_BASE || "https://frembed.rest";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
 
@@ -47,7 +51,7 @@ async function fetchListe(n) {
   for (let essai = 1; ; essai++) {
     let res, err;
     try {
-      res = await fetch(`${BASE}/api/public/v1/anime?page=${n}`, {
+      res = await fetch(`${base}/api/public/v1/anime?page=${n}`, {
         headers: { "User-Agent": UA, Accept: "application/json" },
         redirect: "follow",
         signal: AbortSignal.timeout(60_000),
@@ -177,11 +181,16 @@ async function sonde(tmdbId, kind) {
       ? `?tmdb=${tmdbId}&type=movie`
       : `?tmdb=${tmdbId}&type=serie&sa=1&ep=1`;
   try {
-    const res = await fetch(`${BASE}/api/streaming/player${q}`, {
-      headers: { "User-Agent": UA, Accept: "application/json", Referer: `${BASE}/streaming/player` },
+    const call = (b) => fetch(`${b}/api/streaming/player${q}`, {
+      headers: { "User-Agent": UA, Accept: "application/json", Referer: `${b}/streaming/player` },
       redirect: "follow",
       signal: AbortSignal.timeout(10_000),
     });
+    let res = await call(base);
+    if (!res.ok && res.redirected) {
+      const moved = new URL(res.url).origin;
+      if (moved !== base) { base = moved; res = await call(base); }
+    }
     if (res.status === 404) return false;
     if (!res.ok) return null;
     const j = await res.json();
