@@ -67,11 +67,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Long edge cache — episode scores barely change and the lib already caches
     // in Redis. SWR keeps it warm without blocking. When everything was warm we
     // can cache even more aggressively at the edge (nothing left to revalidate).
+    // An empty season may be a source outage: keep it at the edge for an hour,
+    // not a day (03/12/2026, Jikan down → grey grids pinned for 24 h).
+    const anyEmpty = results.some((r) => !r || r.source === "none");
     res.setHeader(
       "Cache-Control",
-      didFetch
-        ? "public, s-maxage=86400, stale-while-revalidate=604800"
-        : "public, s-maxage=604800, stale-while-revalidate=604800",
+      anyEmpty
+        ? "public, s-maxage=3600, stale-while-revalidate=3600"
+        : didFetch
+          ? "public, s-maxage=86400, stale-while-revalidate=604800"
+          : "public, s-maxage=604800, stale-while-revalidate=604800",
     );
     // The grid only needs number + score; titles & flags (the episode list's
     // business, see /api/v2/episode-meta) would multiply the payload.
