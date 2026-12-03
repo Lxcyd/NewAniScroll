@@ -129,6 +129,32 @@ async function setJson(key: string, value: unknown, ttl: number): Promise<void> 
 
 type JikanResult = { ok: boolean; data: any | null; rateLimited: boolean };
 
+// Circuit breaker: once Jikan fails at the network level, skip it for a while
+// and go straight to the MAL page. Without it each season waited out the 8 s
+// timeout before falling back (Food Wars' 6 seasons ≈ a minute of grey grid).
+const JIKAN_DOWN_KEY = "jikan:down";
+const JIKAN_DOWN_S = 600;
+let jikanDownUntil = 0;
+
+async function jikanIsDown(): Promise<boolean> {
+  if (Date.now() < jikanDownUntil) return true;
+  if (!redis) return false;
+  try {
+    if (await redis.get(JIKAN_DOWN_KEY)) {
+      jikanDownUntil = Date.now() + 60_000;
+      return true;
+    }
+  } catch {
+    /* non-fatal */
+  }
+  return false;
+}
+
+async function markJikanDown(): Promise<void> {
+  jikanDownUntil = Date.now() + JIKAN_DOWN_S * 1000;
+  await setJson(JIKAN_DOWN_KEY, 1, JIKAN_DOWN_S);
+}
+
 /** One Jikan GET with a single retry on 429 (rate limit). Distinguishes a
  *  rate-limited failure from a genuine empty/404 so the caller can avoid
  *  caching a transient miss. */
@@ -156,6 +182,7 @@ async function jikanFetch(path: string): Promise<JikanResult> {
     } catch {
       clearTimeout(timer);
       // Network/abort — treat like a transient failure (don't cache a miss).
+      await markJikanDown();
       return { ok: false, data: null, rateLimited: true };
     }
   }
@@ -258,6 +285,10 @@ export async function getSeasonEpisodeScores(
   let page = 1;
   let hasNext = true;
   let transientFail = false;
+  if (await jikanIsDown()) {
+    hasNext = false;
+    transientFail = true;
+  }
   while (hasNext && page <= MAX_PAGES) {
     const r = await jikanFetch(`/anime/${input.idMal}/episodes?page=${page}`);
     if (!r.ok) {
