@@ -109,6 +109,9 @@ type InfoTypes = {
   /** L'URL SIGNÉE de la carte de partage (V2-A-8, 28/11/2026 ; lib/og/sign.ts),
    *  calculée au rendu serveur : le secret ne va pas au navigateur. */
   ogImageUrl?: string | null;
+  /** Rendue dans la pop-up de l'essai /lab/fiche-popup (jamais par le
+   *  serveur) : sans Navbar ni Footer, prechauffage du lecteur retarde. */
+  popup?: boolean;
 };
 
 // Bump when the shape of `info` changes — or when a SSR-side computation
@@ -153,6 +156,7 @@ export default function Info({
   initialUA,
   baseUrl,
   ogImageUrl: signedOgImageUrl,
+  popup = false,
 }: InfoTypes) {
   const isMobile = useIsMobile(initialUA);
   const { data: session, status: sessionStatus }: any = useSession();
@@ -385,7 +389,25 @@ export default function Info({
      fort en Active CPU sur la page la plus visitee, pour prechauffer a cote.
      Attendre coute au pire la resolution de la session (deja en vol au montage,
      ~100 ms) : bien moins que le scrape jete. */
-  const resumeKnown = sessionStatus !== "loading" && statusResolved;
+  /* Dans la pop-up (essai /lab/fiche-popup), le prechauffage du lecteur
+     attend 2 s de fiche ouverte puis le repos du navigateur : il ne passe plus
+     devant les images du haut, et une pop-up refermee aussitot ne coute aucun
+     pre-scrape au serveur. */
+  const [popupWarmOk, setPopupWarmOk] = useState(!popup);
+  useEffect(() => {
+    if (!popup) return;
+    let idle: number | null = null;
+    const t = window.setTimeout(() => {
+      const ric = (window as any).requestIdleCallback;
+      if (ric) idle = ric(() => setPopupWarmOk(true), { timeout: 2000 });
+      else setPopupWarmOk(true);
+    }, 2000);
+    return () => {
+      window.clearTimeout(t);
+      if (idle != null) (window as any).cancelIdleCallback?.(idle);
+    };
+  }, [popup]);
+  const resumeKnown = sessionStatus !== "loading" && statusResolved && popupWarmOk;
 
   useEffect(() => {
     if (!info?.id) return;
@@ -867,7 +889,7 @@ export default function Info({
         )}
       </Head>
 
-      <Navbar info={info} />
+      {!popup && <Navbar info={info} />}
 
       {/* List editor renders its OWN overlay (matching the reference design),
           so it's not wrapped in <Modal>. Works for everyone: signed-in users
@@ -930,7 +952,7 @@ export default function Info({
         )}
       </main>
 
-      <Footer />
+      {!popup && <Footer />}
     </>
   );
 }

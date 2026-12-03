@@ -162,7 +162,17 @@ export default function Hero({
   const [cycleIdx, setCycleIdx] = useState(0);
   const [fading, setFading] = useState(false);
   // URL currently *visible* in the DOM (may lag cycleIdx during fade).
-  const [renderedUrl, setRenderedUrl] = useState<string | null>(null);
+  /* Le premier logo DES le premier rendu (03/12/2026) : pose seulement par
+     l'effet plus bas, il n'etait ni dans le HTML du serveur ni dans le premier
+     rendu client, et apparaissait un temps apres la fiche. L'effet garde le
+     changement de titre ; a valeur egale il ne rend rien de plus. */
+  const [renderedUrl, setRenderedUrl] = useState<string | null>(() =>
+    !titleImage
+      ? null
+      : titleImage.kind === "clearart" && cycleQueue.length > 0
+        ? cycleQueue[0]
+        : titleImage.url,
+  );
   // The mmFadeUp entrance animation is bound to a key that changes
   // every time the anime changes. Using the URL as `key` on the <img>
   // forces React to remount it, which restarts the CSS animation
