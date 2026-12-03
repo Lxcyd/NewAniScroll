@@ -67,7 +67,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const tmdbP = getTmdbAnimeImages(id).catch(() => ({ backdrop: null, logo: null }));
   let media: any = null;
   try {
-    media = await getMediaMeta(id);
+    // Turso first when the row is fresh: ~20 previews per carousel used to
+    // drain the AniList budget (30 pts/min) and 429 the page render itself.
+    media = await getMediaMeta(id, { dbFirst: true });
   } catch {
     /* treated as a miss below */
   }

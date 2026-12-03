@@ -7,6 +7,7 @@ import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { useTranslation } from "react-i18next";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
+import { fetchEpisodeScores, scoresPayload, scoresSessionKey } from "@/lib/scores/episodeScoresClient";
 
 type TabId = "overview" | "episodes" | "scores" | "characters" | "artworks";
 const VALID_TABS: TabId[] = ["overview", "episodes", "scores", "characters", "artworks"];
@@ -72,7 +73,18 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
   // Requests are the account's highest-consumption meter. The tab now fetches on
   // activation, like every other section here (each tab body below is only
   // mounted once its tab is selected, so episodes / characters / artworks
-  // already behave this way).
+  // already behave this way). Exception, by intent only: hovering or focusing
+  // the Scores tab starts its request ~100-300 ms before the click.
+  const warmScores = () => {
+    const payload = scoresPayload(info, seasonList);
+    try {
+      if (sessionStorage.getItem(scoresSessionKey(info.id, payload))) return;
+    } catch {
+      /* no sessionStorage — just fetch */
+    }
+    fetchEpisodeScores(info.id, payload);
+  };
+
   function switchTab(next: TabId) {
     setTab(next);
     if (typeof window === "undefined") return;
@@ -131,6 +143,8 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
             <button
               key={tb.id}
               onClick={() => switchTab(tb.id)}
+              onPointerEnter={tb.id === "scores" ? warmScores : undefined}
+              onFocus={tb.id === "scores" ? warmScores : undefined}
               style={{
                 ...tStyles.tab,
                 color: active ? "var(--txt-0)" : "var(--txt-2)",
