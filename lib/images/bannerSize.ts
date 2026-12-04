@@ -43,6 +43,7 @@
 
 import { getCachedJson, setCachedJson } from "@/lib/db/tmdbImagesCache";
 import { boundedSet } from "@/lib/boundedSet";
+import { healLater, isOffline, noteBlocked } from "@/lib/anilist/offline";
 
 const MIN_WIDTH = 1700;
 const MIN_HEIGHT = 350;
@@ -137,6 +138,13 @@ export async function isBannerLowRes(
   if (cached) {
     boundedSet(memo, url, cached.low, 5000);
     return cached.low;
+  }
+
+  // Hors ligne : pas de téléchargement de 64 Ko pendant le paquet.
+  if (isOffline()) {
+    noteBlocked("bannerSize");
+    healLater(`bannerSize:${url}`, () => isBannerLowRes(url));
+    return false;
   }
 
   const size = await probe(url);

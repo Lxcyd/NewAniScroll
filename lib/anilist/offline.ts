@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { waitUntil } from "@/lib/http/waitUntil";
 
 /**
  * MODE « HORS LIGNE » : du code serveur qui ne doit JAMAIS appeler AniList.
@@ -43,4 +44,18 @@ export function noteBlocked(what: string): void {
 
 export function blockedCalls(): string[] {
   return als.getStore()?.blocked ?? [];
+}
+
+/* LA COPIE MANQUANTE, RÉPARÉE APRÈS LA RÉPONSE (04/12/2026). Jikan, TMDB et
+   la mesure de la bannière ne sont pas AniList, mais une copie absente les
+   faisait appeler pendant le paquet : 2,5 s de délai Jikan au pire, et une
+   fiche servie sans son logo TMDB qui changeait ensuite à l'ouverture. Hors
+   ligne, l'appelant note le refus (le titre devient « manquant ») et confie le
+   vrai travail ici : il part après la réponse, HORS du mode hors ligne, une
+   fois par clé et par instance. La requête suivante trouve la copie. */
+const healing = new Set<string>();
+export function healLater(key: string, job: () => Promise<unknown>): void {
+  if (healing.has(key)) return;
+  healing.add(key);
+  waitUntil(als.exit(() => job()).catch(() => {}).finally(() => healing.delete(key)));
 }

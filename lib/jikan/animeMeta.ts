@@ -1,5 +1,6 @@
 import { seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { waitUntil } from "@/lib/http/waitUntil";
+import { healLater, isOffline, noteBlocked } from "@/lib/anilist/offline";
 
 /**
  * Anime-level facts MyAnimeList has and AniList does not, via Jikan.
@@ -135,6 +136,13 @@ export async function getMalMeta(idMal: number | null | undefined): Promise<MalM
       refreshStale(idMal, v);
       return v;
     }
+  }
+  /* Hors ligne (paquet de fiches) : pas d'attente de Jikan. Le titre devient
+     « manquant » et la copie est faite après la réponse (lib/anilist/offline). */
+  if (isOffline()) {
+    noteBlocked(`mal:${idMal}`);
+    healLater(`mal:${idMal}`, () => getMalMeta(idMal));
+    return null;
   }
   const r = await fetchFromJikan(idMal);
   if (r === "transient") {

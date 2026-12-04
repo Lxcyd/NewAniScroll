@@ -2754,3 +2754,25 @@ depuis le cache ou le paquet (`takePrimedTree`). Et le haut de fiche de la
 pop-up (`OverviewHead`) rend le VRAI graphe. Filtres et cartes visibles dès la
 première image de la fiche (66-178 ms au lieu de ~800), aucune image lente pendant
 le fondu, hydratation propre sur la fiche normale.
+
+## 04/12/2026 — Préchargement sur tout le site : étape 1, une fiche par titre
+
+Plan validé : docs/PRECHARGEMENT-PLAN.md (pop-up partout, cache PAR TITRE,
+images à l'intention, page par page).
+- `lib/anime/ficheEntries.ts` : la construction des fiches sortie du paquet,
+  avec une copie Redis PAR TITRE `fentry:v1:<lang>:<id>` (24 h, 1 h en
+  diffusion, 10 min sans traduction) lue en un MGET. La copie par lot
+  `fbundle` disparaît (une clé par composition, qui changeait sans cesse).
+- `/api/v2/fiche/<id>?lang=&v=1` : une URL par titre pour tout le site, bord
+  24 h (+SWR 7 j) ou 1 h ; 404 `missing` gardé 60 s ; limite 300/min par IP et
+  instance ; `lang` limité à fr/en ; `Server-Timing` avec le CPU.
+- Hors ligne complet : Jikan (malMeta), TMDB/ani.zip et la mesure de la
+  bannière ne sont plus appelés pendant un paquet. La copie absente rend le
+  titre manquant et se fait après la réponse (`healLater`,
+  lib/anilist/offline.ts).
+- Arbre joint seulement s'il a ≤ 25 nœuds (One Piece n'alourdit plus rien).
+- Abandonné du plan : les « fanarts légers ». Turso facture les lignes LUES,
+  un COUNT … GROUP BY en lit autant ; c'est la copie par titre qui borne le
+  coût (~1 rebâtissage par jour et par titre).
+- Mesuré (local, React de dev) : fiche bâtie 0,29-0,32 s, CPU 15-32 ms ;
+  fiche en copie 0,12 s, CPU < 1 ms. À remesurer sur dev (seuil 15 ms).
