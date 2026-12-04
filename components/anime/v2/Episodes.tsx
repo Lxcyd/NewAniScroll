@@ -58,7 +58,7 @@ type EpisodeRow = {
 type MalEp = { n: number; t?: string; a?: string; f?: 1; r?: 1 };
 const malEpsCache = new Map<number, Promise<Map<number, MalEp>>>();
 
-function loadMalEpisodes(idMal: number): Promise<Map<number, MalEp>> {
+export function loadMalEpisodes(idMal: number): Promise<Map<number, MalEp>> {
   let p = malEpsCache.get(idMal);
   if (!p) {
     p = fetch(`/api/v2/episode-meta/${idMal}`)

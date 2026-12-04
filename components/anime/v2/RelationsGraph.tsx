@@ -17,6 +17,8 @@ import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { noFichePopup } from "@/lib/fiche/popupLinks";
+import { P as FICHE_P } from "@/lib/fiche/scheduler";
+import { loadFiche } from "@/lib/fiche/store";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
@@ -184,6 +186,10 @@ const isServer = () => false;
  * carry the story between seasons.
  */
 const MAIN_FORMATS = new Set(["TV", "TV_SHORT", "MOVIE", "ONA"]);
+
+/** Graphe préchargé en entier à l'intention jusqu'à ce nombre de cartes. */
+const GRAPH_PRELOAD_MAX = 24;
+const GRAPH_DWELL_MS = 1500;
 
 /** What hangs off the main line close enough to be shown by default. */
 const NEAR_HOPS = new Set(["SIDE_STORY", "PARENT", "CONTAINS", "SUMMARY", "COMPILATION", "SEQUEL", "SOURCE", "ADAPTATION"]);
@@ -2299,6 +2305,25 @@ export default function RelationsGraph({
      La boîte vide, à sa taille exacte, au fond du plateau ; identique au
      serveur et au premier rendu client (pas d'écart d'hydratation), et elle
      porte `shellRef` pour que l'approche soit vraiment observée. */
+  /* LES CARTES DU GRAPHE, À L'INTENTION (docs/PRECHARGEMENT-PLAN.md §6) :
+     1,5 s dans le plateau, ou le plein écran. Toutes si le graphe en montre
+     24 au plus ; au-delà (One Piece, Fate) la carte survolée seule (survol
+     délégué de lib/navigation/warmAnimeData). Les fiches, pas les images. */
+  const preloadCards = () => {
+    const ids = nodes.filter((n) => !n.manga && n.id !== currentId).map((n) => n.id);
+    if (!ids.length || ids.length > GRAPH_PRELOAD_MAX) return;
+    for (const id of ids) void loadFiche(id, FICHE_P.LINKS);
+  };
+  const preloadRef = useRef(preloadCards);
+  preloadRef.current = preloadCards;
+  const dwell = useRef<number | null>(null);
+  useEffect(() => {
+    if (open) preloadRef.current();
+  }, [open, nodes.length]);
+  useEffect(() => () => {
+    if (dwell.current != null) window.clearTimeout(dwell.current);
+  }, []);
+
   if (!active || !mounted) {
     if (!embedded || open) return null;
     return (
@@ -2492,7 +2517,14 @@ export default function RelationsGraph({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerLeave={onPointerUp}
+        onPointerEnter={() => {
+          if (dwell.current == null) dwell.current = window.setTimeout(() => preloadRef.current(), GRAPH_DWELL_MS);
+        }}
+        onPointerLeave={(e) => {
+          if (dwell.current != null) window.clearTimeout(dwell.current);
+          dwell.current = null;
+          onPointerUp(e);
+        }}
       >
         {/* `!active` : dans la page mais encore loin de l'ecran (cf. `approche`),
             rien n'est demande — c'est « pas encore », pas « aucune relation ». */}

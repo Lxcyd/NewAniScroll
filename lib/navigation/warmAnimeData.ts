@@ -268,9 +268,18 @@ function handToRouter(href: string, response: Response, text: string, holdMs: nu
   }, holdMs);
 }
 
+const FICHE_HREF = /^\/(?:en|fr)\/anime\/(\d+)(?:[/?#]|$)/;
+
 function anchorId(target: EventTarget | null): { el: Element; id: number } | null {
   const el = (target as Element | null)?.closest?.(`[${PREVIEW_ATTR}]`);
-  if (!el) return null;
+  if (!el) {
+    /* Avec lib/fiche (une requête de bord, pas une invocation), un simple lien
+       de fiche compte aussi : cartes du graphe, recommandations, listes. */
+    if (!animeIntent) return null;
+    const a = (target as Element | null)?.closest?.("a[href]");
+    const m = a?.getAttribute("href")?.match(FICHE_HREF);
+    return a && m ? { el: a, id: Number(m[1]) } : null;
+  }
   const id = Number(el.getAttribute(PREVIEW_ATTR));
   return Number.isFinite(id) && id > 0 ? { el, id } : null;
 }

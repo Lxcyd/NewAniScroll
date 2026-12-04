@@ -48,8 +48,8 @@ import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
-import { P, background, foreground } from "@/lib/fiche/scheduler";
-import { decodeImage, heroImages, intent, isMobileUA, loadFicheOrPage, readyProps } from "@/lib/fiche/store";
+import { P, background, dropWaiting, foreground, schedule } from "@/lib/fiche/scheduler";
+import { decodeImage, heroImages, intent, isMobileUA, loadFiche, loadFicheOrPage, readyProps, saveData } from "@/lib/fiche/store";
 import { startPagePrefetch } from "@/lib/fiche/pages";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
 import { registerOpener } from "@/lib/fiche/popupLinks";
@@ -140,6 +140,34 @@ function peekFor(id: number, pref: any, fallbackTitle: string | null): AnimePeek
 }
 
 const noop = () => {};
+
+/**
+ * APRÈS LA FICHE, AU REPOS (docs/PRECHARGEMENT-PLAN.md §5-6) : ses onglets
+ * (P4 : personnages, épisodes MAL, liste des illustrations — pas leurs images,
+ * pas les notes), puis ses recommandations (P5 : les fiches, pas les images).
+ * Mêmes caches que les onglets eux-mêmes : l'onglet ouvert ne redemande rien.
+ */
+function warmAround(props: any) {
+  const info = props?.info;
+  const id = Number(info?.id);
+  if (!id || saveData()) return;
+  void schedule(`tab:chars:${id}`, P.TABS, () =>
+    import("@/components/anime/v2/CharactersTab").then((m) => m.fetchCharacters(id)),
+  ).catch(() => {});
+  if (info.idMal) {
+    void schedule(`tab:eps:${info.idMal}`, P.TABS, () =>
+      import("@/components/anime/v2/Episodes").then((m) => m.loadMalEpisodes(Number(info.idMal))),
+    ).catch(() => {});
+  }
+  void schedule(`tab:fanarts:${id}`, P.TABS, () =>
+    import("@/lib/hooks/useFanarts").then((m) => m.fetchFanarts(id)),
+  ).catch(() => {});
+  const recs: number[] = (info.recommendations?.nodes || [])
+    .map((n: any) => Number(n?.mediaRecommendation?.id))
+    .filter((r: number) => r > 0)
+    .slice(0, 25);
+  for (const r of recs) void loadFiche(r, P.LINKS);
+}
 
 /** Le vrai Hero de la fiche avec ses props (bureau), avant la fiche entière :
     elle peint ensuite exactement la même chose. */
@@ -272,6 +300,11 @@ export default function FicheSheet() {
       const pre = readyProps(id);
       if (pre) heroImages(pre).forEach((u) => void decodeImage(u, P.OPEN).catch(() => {}));
       foreground();
+      // Ce qui attendait pour la page dessous (ou la fiche d'avant) n'est plus
+      // ce qu'on regarde : les onglets et liens de CETTE fiche passeront avant.
+      dropWaiting("fiche:", P.VISIBLE);
+      dropWaiting("tab:", P.VISIBLE);
+      dropWaiting("img:", P.VISIBLE);
       setOpenId(id);
       setPeek(peekFor(id, pref, fallbackTitle));
       setLoaded(null);
@@ -301,7 +334,11 @@ export default function FicheSheet() {
           await openAnim.current?.catch(() => {});
           if (seq !== openSeq.current) return;
           startTransition(() => setLoaded({ Page, props }));
-          requestAnimationFrame(() => seq === openSeq.current && background());
+          requestAnimationFrame(() => {
+            if (seq !== openSeq.current) return;
+            background();
+            warmAround(props);
+          });
         })
         .catch((e) => {
           if (seq !== openSeq.current) return;

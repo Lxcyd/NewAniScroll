@@ -10,7 +10,7 @@ type Props = { info: AniListInfoTypes };
 const MEMO = new Map<number, any>();
 const INFLIGHT = new Map<number, Promise<any>>();
 
-function fetchCharacters(id: number): Promise<any> {
+export function fetchCharacters(id: number): Promise<any> {
   if (MEMO.has(id)) return Promise.resolve(MEMO.get(id));
   const pending = INFLIGHT.get(id);
   if (pending) return pending;
