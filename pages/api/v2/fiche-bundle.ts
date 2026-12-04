@@ -53,6 +53,15 @@ const UPSTREAM_CONCURRENCY = 3;
     (04/12/2026, Firefly Wedding : « données 3094 ms »). La fiche traduit
     elle-même ce qui manque, en lisant la copie que ce travail vient d'écrire. */
 const EXTRAS_BUDGET_MS = 350;
+/* LE PAQUET ENTIER EN COPIE (04/12/2026, Luc : « la toute première fiche est
+   toujours très longue à charger »). Bâtir un lot enchaîne Redis, Turso puis
+   les props : 0,4 à 1,2 s, payées par chaque visiteur que le bord ne sert pas
+   (nouveau déploiement, lot expiré, local sans CDN). La réponse déjà bâtie
+   tient dans une clé : une seule lecture. Même durée que le bord ; `v6` suit
+   la clé des fiches (PAGE_CACHE_KEY) : changer l'une change l'autre. */
+const BUNDLE_KEY = (lang: string, ids: number[]) => `fbundle:v6:${lang}:${ids.join(",")}`;
+const BUNDLE_TTL_S = 6 * 60 * 60;
+const BUNDLE_PARTIAL_TTL_S = 10 * 60;
 
 type Entry = {
   props: any;
@@ -106,6 +115,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!ids.length) return res.status(400).json({ error: "ids" });
   const langRaw = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
   const lang = /^[a-z]{2}$/.test(langRaw) ? langRaw : "en";
+  const sendHeaders = (complete: boolean) => {
+    const edge = complete ? "s-maxage=21600, stale-while-revalidate=86400" : "s-maxage=600, stale-while-revalidate=600";
+    res.setHeader("Cache-Control", "public, max-age=600");
+    res.setHeader("CDN-Cache-Control", `public, ${edge}`);
+  };
+
+  /* 0. Le lot déjà bâti : 1 = complet, 0 = avec des manques (devant le JSON). */
+  const bundleKey = BUNDLE_KEY(lang, ids);
+  if (redis) {
+    const hit = (await redis.get(bundleKey).catch(() => null)) as string | null;
+    if (typeof hit === "string" && hit.length > 1) {
+      sendHeaders(hit[0] === "1");
+      res.setHeader("Server-Timing", `bundle-cache;dur=${Date.now() - t0}`);
+      res.setHeader("x-bundle", "cache");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.status(200).send(hit.slice(1));
+    }
+  }
 
   /* 1. Les fiches : la copie de la page dans Redis (un MGET), puis Turso en
         une requête pour les manques. */
@@ -276,10 +303,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
      ou des traductions ratées tient 10 min : la page normale aura réchauffé
      les copies entre-temps. */
   const complete = !missing.length && built.every((id) => !allTr.some((x) => x.id === id) || out[id].tr);
-  const edge = complete ? "s-maxage=21600, stale-while-revalidate=86400" : "s-maxage=600, stale-while-revalidate=600";
-  res.setHeader("Cache-Control", "public, max-age=600");
-  res.setHeader("CDN-Cache-Control", `public, ${edge}`);
+  sendHeaders(complete);
   res.setHeader("Server-Timing", marks.join(", "));
   res.setHeader("x-bundle", `built=${built.length} missing=${missing.length} offline-blocked=${blocked}`);
-  return res.status(200).json({ entries: out, missing: missing.sort((a, b) => a - b), why });
+  const body = JSON.stringify({ entries: out, missing: missing.sort((a, b) => a - b), why });
+  if (redis && built.length) {
+    waitUntil(
+      Promise.resolve(
+        redis.set(bundleKey, (complete ? "1" : "0") + body, "EX", complete ? BUNDLE_TTL_S : BUNDLE_PARTIAL_TTL_S),
+      ).catch(() => {}),
+    );
+  }
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  return res.status(200).send(body);
 }

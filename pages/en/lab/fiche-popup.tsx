@@ -58,6 +58,7 @@ import { OverviewHead } from "@/components/anime/v2/Overview";
 import Hero from "@/components/anime/v2/Hero";
 import heroStyles from "@/components/anime/v2/styles.module.css";
 import { slugifyTitle } from "@/components/anime/v2/helpers";
+import { getLang } from "@/lib/i18n/languagePref";
 import { seedListStatus, resumeWatchUrl } from "@/lib/list/seedStatus";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { useSession } from "next-auth/react";
@@ -86,6 +87,8 @@ const IMG_CONCURRENCY = 6;
 const VISIBLE_MS = 300;
 const PREVIEW_MAX = 40;
 const DECODE_WAIT_MS = 150;
+/** Les ids de la grille à la dernière visite (lots lancés avant le catalogue). */
+const GRID_IDS_KEY = "lab-fiche-grid-ids";
 
 type Card = { id: number; title: any; coverImage: any; status?: string };
 type Loaded = { Page: ComponentType<any>; props: any };
@@ -414,7 +417,10 @@ export default function FichePopupLab() {
   const router = useRouter();
   const pref = useTitlePref();
   const { i18n } = useTranslation();
-  uiLang = i18n.language || "en";
+  // La langue voulue (choix rangé), pas celle d'i18next : il ne passe au
+  // français qu'après la première image, et les lots lancés au montage
+  // partaient en anglais, pour rien.
+  uiLang = typeof window === "undefined" ? i18n.language || "en" : getLang();
   const { data: session, status: sessionStatus }: any = useSession();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -451,6 +457,14 @@ export default function FichePopupLab() {
 
   useEffect(() => {
     setMobile(isMobile());
+    // Les lots de la dernière visite partent tout de suite, sans attendre le
+    // catalogue (qui ne change presque pas) : la première fiche ouverte tôt
+    // attendait catalogue PUIS paquet, ~2 s. Mêmes découpes, mêmes clés : si
+    // la grille est la même, `prefetchGrid` ne redemande rien.
+    try {
+      const last = JSON.parse(localStorage.getItem(GRID_IDS_KEY) || "null");
+      if (Array.isArray(last) && last.length) void prefetchGrid(last.filter((n) => Number.isInteger(n)));
+    } catch {}
     loadCards();
   }, []);
 
@@ -458,7 +472,12 @@ export default function FichePopupLab() {
     cardsById.current = new Map((cards || []).map((c) => [c.id, c]));
     // Le code de la fiche, dès que la grille est peinte.
     if (cards) idle(() => loadFichePage().catch(() => {}), 500);
-    if (cards?.length) void prefetchGrid(cards.map((c) => c.id));
+    if (cards?.length) {
+      void prefetchGrid(cards.map((c) => c.id));
+      try {
+        localStorage.setItem(GRID_IDS_KEY, JSON.stringify(cards.map((c) => c.id)));
+      } catch {}
+    }
   }, [cards]);
 
   // Les cartes vues à l'écran (300 ms au moins).

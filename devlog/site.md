@@ -2704,3 +2704,17 @@ une place à sa taille exacte (`RelationsPlaceholder`, en-tête 28 + 8 + 380),
 sur la page normale aussi. Mesuré : onglets à y=599 et colonne des relations
 à 955/422 px du premier rendu à l'arrivée du graphe. Le squelette de route
 réserve aussi 416 px pour les relations.
+
+**04/12/2026 (suite 7) — la première fiche n'attend plus.** « La toute
+première fiche est toujours très longue à charger. » Chronologie mesurée
+(serveur chaud) : catalogue 455→912 ms, PUIS les lots 925→2 100 ms ; un clic
+avant 2,1 s attendait. Deux corrections : (1) la réponse entière du paquet est
+gardée dans Redis (`fbundle:v6:<lang>:<ids>`, 6 h, 10 min si incomplète) :
+un lot déjà bâti revient en une lecture (90-260 ms au lieu de 0,4-1,2 s pour
+Redis → Turso → props) ; (2) la grille retient ses ids (`lab-fiche-grid-ids`)
+et relance ces lots au montage, en même temps que le catalogue, dans la langue
+rangée (`getLang`, i18next est encore en anglais au montage : les premiers
+essais partaient en `lang=en`). Plus le code de RelationsGraph chargé avec la
+fiche. Mesuré (2e visite, clic à 1,2 s) : « code prêt · données prêt », haut de
+fiche à 60 ms. À froid absolu (serveur local qui démarre), la compilation
+Turbopack (~10 s) et les premières connexions restent : propre au local.
