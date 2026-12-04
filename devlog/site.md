@@ -2728,3 +2728,17 @@ maintenant leur fiche (/_next/data) en arrière-plan, une à la fois, 8 par
 visite au plus (`warmMissing`) ; la page écrit ses copies, les lots suivants
 les servent à tous. Mesuré (Chrome sans tête) : les 3 fiches arrivent entre
 1,9 et 3,4 s après le chargement, sans aucun geste.
+
+**04/12/2026 (suite 9) — plus rien ne bouge en bas de la fiche à son arrivée.**
+« Une ligne descend » au chargement. Mesuré image par image (position de chaque
+texte de la feuille) : (1) entre l'arrivée du code de RelationsGraph et son
+montage, il rendait `null` : la colonne retombait de 416 à 336 px (hauteur des
+Détails), les lignes des Détails se tassaient (36 → 27 px d'écart) et les Tags
+remontaient de 86 px, puis tout redescendait ~0,5 s après. Il rend maintenant
+sa boîte vide à sa taille exacte, au fond du plateau (aussi sur la page
+normale ; `shellRef` y est posé, l'approche est enfin observée). (2) Inter
+400/500/600/800 ne se chargeaient qu'au premier texte de la fiche : peinte en
+police de secours, elle se recalait ~70 ms après (onglets, genres, Détails, 2
+à 30 px). La pop-up les charge dès la grille. Après : aucun texte déplacé.
+Aussi : la place d'attente du graphe a le fond du plateau dans la page
+(`#08080b`), plus le noir pur.

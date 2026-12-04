@@ -2158,7 +2158,26 @@ export default function RelationsGraph({
     ],
   );
 
-  if (!active || !mounted) return null;
+  /* DANS LA PAGE, LA BOITE AVANT LE GRAPHE (04/12/2026, Luc : « une ligne
+     descend » au chargement de la fiche). `null` ici faisait retomber la
+     colonne à la hauteur des Détails (336 px au lieu de 416) entre l'arrivée
+     du code et le montage : Détails et Tags remontaient puis redescendaient.
+     La boîte vide, à sa taille exacte, au fond du plateau ; identique au
+     serveur et au premier rendu client (pas d'écart d'hydratation), et elle
+     porte `shellRef` pour que l'approche soit vraiment observée. */
+  if (!active || !mounted) {
+    if (!embedded || open) return null;
+    return (
+      <div ref={shellRef} style={gStyles.embedShell}>
+        <div className="as-graph-header" style={{ ...gStyles.header, ...gStyles.headerEmbedded }}>
+          {heading}
+        </div>
+        <div style={gStyles.embedWrap}>
+          <div aria-busy="true" style={{ ...gStyles.canvas, ...gStyles.canvasEmbedded }} />
+        </div>
+      </div>
+    );
+  }
 
   /** Title, search and filters. The expanded view only — the preview is a
    *  window onto the board, not a place to run a query from. */

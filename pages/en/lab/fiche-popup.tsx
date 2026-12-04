@@ -508,6 +508,14 @@ export default function FichePopupLab() {
     cardsById.current = new Map((cards || []).map((c) => [c.id, c]));
     // Le code de la fiche, dès que la grille est peinte.
     if (cards) idle(() => loadFichePage().catch(() => {}), 500);
+    /* Les graisses d'Inter de la fiche (04/12/2026, Luc : « les données se
+       déplacent au chargement ») : la grille n'emploie que le 700, les autres
+       ne partaient qu'au premier texte de la fiche. Elle peignait en police de
+       secours puis tout se recalait ~70 ms après (onglets, genres, colonne des
+       Détails : 2 à 30 px). */
+    if (cards && document.fonts?.load) {
+      idle(() => ["400", "500", "600", "800"].forEach((w) => document.fonts.load(`${w} 16px Inter`).catch(() => {})), 500);
+    }
     if (cards?.length) {
       void prefetchGrid(cards.map((c) => c.id));
       try {
