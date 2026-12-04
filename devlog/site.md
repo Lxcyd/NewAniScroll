@@ -2671,3 +2671,12 @@ attendait Google pour chaque synopsis (mesuré : 4,0 s en `lang=de` froid,
 ~0,85 s. Les arbres sont lus pendant le calcul des props, les lots de la
 grille partent en parallèle (le 2e attendait le 1er). En-tête `Server-Timing`
 (redis / info / props / extras) pour voir où passe le temps.
+
+**04/12/2026 (suite 4) — synopsis traduits en base (`synopsis_tr`).** Idée de
+Luc. Table Turso (base cache) `synopsis_tr (lang, anime_id) → src_hash, text`,
+sans expiration (Redis : 30 j). Le paquet la lit en une requête par la clé
+primaire, en même temps que les props (13 lignes lues pour 12 titres, mesuré,
+ajouté à query-cost.mjs). L'empreinte du texte source invalide une ligne si
+AniList réécrit le synopsis. Ce qui manque est pris dans Redis ou chez Google
+puis écrit en base (une requête, après la réponse). La table se remplit au fil
+des lots ouverts ; pas de remplissage du catalogue lancé.

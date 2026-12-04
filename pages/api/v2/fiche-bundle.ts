@@ -9,6 +9,7 @@ import { parseDescription } from "@/components/anime/v2/helpers";
 import { CACHE_TTL_SECONDS, MAX_CHARS, translationKey, translateText } from "@/lib/i18n/translateServer";
 import { measureBannerTone } from "@/lib/color/bannerTone";
 import { waitUntil } from "@/lib/http/waitUntil";
+import { getSynopsisTrMany, putSynopsisTrMany, sourceHash } from "@/lib/db/synopsisTr";
 
 /**
  * GET /api/v2/fiche-bundle?ids=1,2,3&lang=fr
@@ -155,6 +156,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   let blocked = 0;
   /* Les arbres ne dépendent que des ids : lus pendant le calcul des props. */
   const treesP = peekFranchiseTrees([...infos.keys()]).catch(() => new Map());
+  /* Les synopsis traduits en base (lib/db/synopsisTr.ts), même moment. */
+  const dbTrP =
+    lang === "en" ? Promise.resolve(new Map<number, { hash: string; text: string }>()) : getSynopsisTrMany(lang, [...infos.keys()]);
   await Promise.all(
     [...infos].map(async ([id, { info, color }]) => {
       try {
@@ -184,13 +188,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const trees = await treesP;
   trees.forEach((tree, id) => entries[id] && (entries[id].tree = tree));
 
-  const wantTr =
+  const allTr =
     lang === "en"
       ? []
       : built
           .map((id) => ({ id, src: synopsisOf(entries[id].props.info) }))
           .filter((x) => x.src)
           .map((x) => ({ ...x, key: translationKey(x.src.slice(0, MAX_CHARS), lang) }));
+  /* 1. La base : une traduction du MÊME texte source (empreinte). */
+  const dbTr = await dbTrP;
+  const wantTr = allTr.filter((x) => {
+    const row = dbTr.get(x.id);
+    if (row && row.hash === sourceHash(x.src)) {
+      entries[x.id].tr = { src: x.src, text: row.text };
+      return false;
+    }
+    return true;
+  });
+  /* Ce qui manque en base et qu'on trouve (Redis) ou fait (Google) y est écrit. */
+  const toDb: { id: number; src: string; text: string }[] = [];
   const wantTone = built
     .map((id) => ({ id, url: entries[id].props.info?.bannerImage as string | null }))
     .filter((x): x is { id: number; url: string } => !!x.url)
@@ -209,8 +225,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const trTodo: typeof wantTr = [];
   wantTr.forEach((x, i) => {
     const hit = trCached[i];
-    if (hit != null) entries[x.id].tr = { src: x.src, text: hit };
-    else trTodo.push(x);
+    if (hit != null) {
+      entries[x.id].tr = { src: x.src, text: hit };
+      toDb.push({ id: x.id, src: x.src, text: hit });
+    } else trTodo.push(x);
   });
   const toneTodo: typeof wantTone = [];
   wantTone.forEach((x, i) => {
@@ -225,6 +243,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const text = await translateText(x.src.slice(0, MAX_CHARS), lang);
       if (!text) return;
       entries[x.id].tr = { src: x.src, text };
+      toDb.push({ id: x.id, src: x.src, text });
       await redis?.set(x.key, text, "EX", CACHE_TTL_SECONDS).catch(() => {});
     }),
     pool(toneTodo, UPSTREAM_CONCURRENCY, async (x) => {
@@ -239,14 +258,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       entries[x.id].tone = r.l;
       await redis?.set(x.key, String(r.l), "EX", TONE_TTL_S).catch(() => {});
     }),
-  ]);
+  ]).then(() => putSynopsisTrMany(lang, toDb));
   if (trTodo.length || toneTodo.length) {
     const late = await Promise.race([
       extras.then(() => false),
       new Promise<boolean>((r) => setTimeout(() => r(true), EXTRAS_BUDGET_MS)),
     ]);
     if (late) waitUntil(extras);
-  }
+  } else if (toDb.length) waitUntil(extras);
   mark("extras");
   /* Ce qui arrive après la réponse ne doit plus toucher `entries` (déjà
      sérialisé) : la copie de l'instant. */
@@ -256,7 +275,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   /* Un lot complet tient 6 h au bord, comme la page. Un lot avec des manques
      ou des traductions ratées tient 10 min : la page normale aura réchauffé
      les copies entre-temps. */
-  const complete = !missing.length && built.every((id) => !wantTr.some((x) => x.id === id) || out[id].tr);
+  const complete = !missing.length && built.every((id) => !allTr.some((x) => x.id === id) || out[id].tr);
   const edge = complete ? "s-maxage=21600, stale-while-revalidate=86400" : "s-maxage=600, stale-while-revalidate=600";
   res.setHeader("Cache-Control", "public, max-age=600");
   res.setHeader("CDN-Cache-Control", `public, ${edge}`);

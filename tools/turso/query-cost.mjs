@@ -129,6 +129,15 @@ const CASES = [
     max: 30,
   },
   {
+    name: "synopsis traduits de 12 animés (getSynopsisTrMany, paquet de fiches)",
+    db: "cache",
+    source: ["lib/db/synopsisTr.ts", "FROM synopsis_tr WHERE lang = ? AND anime_id IN"],
+    sql: `SELECT anime_id, src_hash, text FROM synopsis_tr
+            WHERE lang = ? AND anime_id IN (${ph(12)})`,
+    args: ["fr", ...top.slice(0, 12)],
+    max: 30,
+  },
+  {
     name: "correspondance anizone d'un anime (getAnizoneMap)",
     db: "cache",
     source: ["lib/db/anizoneMap.ts", "FROM anizone_map WHERE ani_id = ?"],
