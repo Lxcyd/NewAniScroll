@@ -52,7 +52,9 @@ import {
 } from "react";
 
 import { Navbar } from "@/components/shared/NavBar";
-import AnimeSkeleton, { DesktopBelow, type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
+import AnimeSkeleton, { type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
+import { TabBar, tabList } from "@/components/anime/v2/Tabs";
+import { OverviewHead } from "@/components/anime/v2/Overview";
 import Hero from "@/components/anime/v2/Hero";
 import heroStyles from "@/components/anime/v2/styles.module.css";
 import { slugifyTitle } from "@/components/anime/v2/helpers";
@@ -344,8 +346,9 @@ const noop = () => {};
    fiche, avec les mêmes props et l'état de liste lu dans les copies : la
    fiche qui le remplace peint exactement la même chose. Bureau seulement
    (le mobile a son propre haut, MHero). */
-function HeroHead({ props, description, userName, guest }: { props: any; description: string | null; userName?: string | null; guest: boolean }) {
+function HeroHead({ props, userName, guest }: { props: any; userName?: string | null; guest: boolean }) {
   const info = props.info;
+  const { t } = useTranslation();
   const [seed] = useState(() => seedListStatus(Number(info.id), userName, guest));
   const watchUrl = resumeWatchUrl(info, seed?.progress ?? 0, slugifyTitle(info.title), DEFAULT_SERVER_ID);
   const ratingRank = info.rankings?.find((r: any) => r.type === "RATED" && r.allTime)?.rank ?? null;
@@ -365,7 +368,16 @@ function HeroHead({ props, description, userName, guest }: { props: any; descrip
           ratingRank={ratingRank}
           favRank={null}
         />
-        <DesktopBelow peek={{ description }} />
+        {/* Le bas de InfoPage : les vrais onglets (nombres compris), le
+            synopsis, les détails, et la place exacte du graphe. */}
+        <div style={{ maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <TabBar tabs={tabList(info, props.fanartsMeta ?? null, null, t)} active="overview" />
+            <div>
+              <OverviewHead info={info} />
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   );
@@ -787,7 +799,6 @@ export default function FichePopupLab() {
               <HeroHead
                 key={openId}
                 props={dataReady.get(openId)}
-                description={peek.description ?? null}
                 userName={session?.user?.name}
                 guest={sessionStatus === "unauthenticated"}
               />

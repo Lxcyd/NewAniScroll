@@ -2692,3 +2692,15 @@ désormais la seule définition de `parseDescription`, partagée site / cron) :
 le cron lit la description en markdown, la page en HTML. Google partagé
 dans `lib/i18n/googleTranslate.mjs`. Vérifié : 5 lignes du cron servies par
 le paquet sans réécriture.
+
+**04/12/2026 (suite 6) — plus de gris sur ce qu'on connaît, relations à leur
+taille.** Retours de Luc. Le haut de fiche de la pop-up peint maintenant les
+vrais onglets avec leurs nombres (`TabBar` + `tabList` sortis de Tabs.tsx) et
+le haut de l'onglet Synopsis (`OverviewHead` : synopsis traduit, détails),
+mêmes composants que la fiche (`SynopsisSection`, `DetailsColumn` sortis de
+Overview.tsx). Le graphe des relations, chargé à part (`dynamic`), laissait
+sa colonne vide puis poussait le bas de page à son arrivée : il a maintenant
+une place à sa taille exacte (`RelationsPlaceholder`, en-tête 28 + 8 + 380),
+sur la page normale aussi. Mesuré : onglets à y=599 et colonne des relations
+à 955/422 px du premier rendu à l'arrivée du graphe. Le squelette de route
+réserve aussi 416 px pour les relations.

@@ -97,7 +97,51 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
     replaceUrlPreservingState(url);
   }
 
-  const tabs: Array<{ id: TabId; label: string; count: number | null }> = [
+  const tabs = tabList(info, fanartsMeta, episodeCount, t);
+
+  return (
+    <div style={tStyles.wrap}>
+      <TabBar tabs={tabs} active={tab} onSwitch={switchTab} onWarmScores={warmScores} />
+      <div>
+        {tab === "overview" && (
+          <Overview info={info} />
+        )}
+        {tab === "episodes" && (
+          <Episodes
+            info={info}
+            progress={progress}
+            seasonList={seasonList}
+            bonusFilms={bonusFilms}
+            onEpisodeCount={setEpisodeCount}
+          />
+        )}
+        {tab === "scores" && (
+          <ScoresTab info={info} seasonList={seasonList} />
+        )}
+        {tab === "characters" && <CharactersTab info={info} />}
+        {tab === "artworks" && (
+          <Artworks
+            animeId={info.id}
+            coverFallback={info.coverImage?.extraLarge || info.coverImage?.large}
+            bannerFallback={info.bannerImage}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+type TabItem = { id: TabId; label: string; count: number | null };
+
+/** Les onglets et leurs nombres : la fiche, et le haut de fiche de la pop-up
+ *  (pages/en/lab/fiche-popup.tsx), qui les peint avant elle. */
+export function tabList(
+  info: AniListInfoTypes,
+  fanartsMeta: FanartsMeta | null,
+  episodeCount: number | null,
+  t: (k: string) => string,
+): TabItem[] {
+  return [
     { id: "overview", label: t("anime.overview"), count: null },
     {
       id: "episodes",
@@ -133,66 +177,51 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
       count: fanartsMeta?.artworkCount || null,
     },
   ];
+}
 
+export function TabBar({
+  tabs,
+  active,
+  onSwitch,
+  onWarmScores,
+}: {
+  tabs: TabItem[];
+  active: TabId;
+  onSwitch?: (id: TabId) => void;
+  onWarmScores?: () => void;
+}) {
   return (
-    <div style={tStyles.wrap}>
-      <div style={tStyles.tabBar}>
-        {tabs.map((tb) => {
-          const active = tab === tb.id;
-          return (
-            <button
-              key={tb.id}
-              onClick={() => switchTab(tb.id)}
-              onPointerEnter={tb.id === "scores" ? warmScores : undefined}
-              onFocus={tb.id === "scores" ? warmScores : undefined}
-              style={{
-                ...tStyles.tab,
-                color: active ? "var(--txt-0)" : "var(--txt-2)",
-                borderColor: active ? "var(--accent)" : "transparent",
-              }}
-            >
-              {tb.label}
-              {tb.count != null && (
-                <span
-                  className="mono"
-                  style={{
-                    ...tStyles.tabCount,
-                    background: active ? "var(--accent-soft)" : "var(--bg-3)",
-                    color: active ? "var(--accent)" : "var(--txt-3)",
-                  }}
-                >
-                  {tb.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div>
-        {tab === "overview" && (
-          <Overview info={info} />
-        )}
-        {tab === "episodes" && (
-          <Episodes
-            info={info}
-            progress={progress}
-            seasonList={seasonList}
-            bonusFilms={bonusFilms}
-            onEpisodeCount={setEpisodeCount}
-          />
-        )}
-        {tab === "scores" && (
-          <ScoresTab info={info} seasonList={seasonList} />
-        )}
-        {tab === "characters" && <CharactersTab info={info} />}
-        {tab === "artworks" && (
-          <Artworks
-            animeId={info.id}
-            coverFallback={info.coverImage?.extraLarge || info.coverImage?.large}
-            bannerFallback={info.bannerImage}
-          />
-        )}
-      </div>
+    <div style={tStyles.tabBar}>
+      {tabs.map((tb) => {
+        const isActive = active === tb.id;
+        return (
+          <button
+            key={tb.id}
+            onClick={onSwitch ? () => onSwitch(tb.id) : undefined}
+            onPointerEnter={tb.id === "scores" ? onWarmScores : undefined}
+            onFocus={tb.id === "scores" ? onWarmScores : undefined}
+            style={{
+              ...tStyles.tab,
+              color: isActive ? "var(--txt-0)" : "var(--txt-2)",
+              borderColor: isActive ? "var(--accent)" : "transparent",
+            }}
+          >
+            {tb.label}
+            {tb.count != null && (
+              <span
+                className="mono"
+                style={{
+                  ...tStyles.tabCount,
+                  background: isActive ? "var(--accent-soft)" : "var(--bg-3)",
+                  color: isActive ? "var(--accent)" : "var(--txt-3)",
+                }}
+              >
+                {tb.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

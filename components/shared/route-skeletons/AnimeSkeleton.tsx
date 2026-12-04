@@ -237,9 +237,11 @@ export function DesktopBelow({ peek }: { peek: Pick<AnimePeek, "description"> })
             ))
           )}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,3fr)", gap: 24 }}>
-          <Bone style={{ height: 260, borderRadius: 14 }} />
-          <Bone style={{ height: 260, borderRadius: 14 }} delay={80} />
+        {/* Détails + relations : la grille et les hauteurs de Overview
+            (320 px | reste ; en-tête 28 + 8 + graphe 380). */}
+        <div style={{ display: "grid", gridTemplateColumns: "320px minmax(0,1fr)", columnGap: 28 }}>
+          <Bone style={{ height: 416, borderRadius: 12 }} />
+          <Bone style={{ height: 416, borderRadius: 12 }} delay={80} />
         </div>
       </div>
     </>
