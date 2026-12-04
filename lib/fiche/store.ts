@@ -20,14 +20,16 @@
  */
 import { P, type Prio, bump, schedule } from "@/lib/fiche/scheduler";
 import { getLang } from "@/lib/i18n/languagePref";
+import { FRANCHISE_TREE_V } from "@/lib/anilist/franchiseTreeVersion";
 import { primeTranslation } from "@/lib/i18n/useTranslatedText";
 import { primeBannerTone } from "@/lib/color/navContrast";
 import { primeTree } from "@/lib/anilist/treePrime";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { animeDataHref, handFicheToRouter } from "@/lib/navigation/warmAnimeData";
 
-/** Même valeur que FICHE_V de lib/anime/ficheEntries.ts (la clé du bord). */
-const FICHE_V = 1;
+/** La clé du bord : FICHE_V de lib/anime/ficheEntries.ts, puis la version de
+    l'arbre des relations que la fiche joint (même règle que sa copie Redis). */
+const FICHE_V = `1.${FRANCHISE_TREE_V}`;
 /** Une fiche reçue reste prête 30 min (le bord la garde 6 à 24 h). */
 const HOLD_MS = 30 * 60_000;
 /** Fiches préchargées à la VUE par page (survol, appui, ouverture : hors budget). */

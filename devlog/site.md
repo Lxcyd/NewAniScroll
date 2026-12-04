@@ -2817,3 +2817,19 @@ images à l'intention, page par page).
   (4xx, trop lourde, indécodable) est noté désormais (`toneNone`) ; une
   bannière sans ton ni refus garde la fiche 10 min. 35 marques et 31 fiches
   purgées.
+
+### Préchargement : étape 7, le graphe des relations (04/12/2026)
+
+- Arbre v6 (`FRANCHISE_TREE_V`) : un clip (`format MUSIC`) est une feuille,
+  jamais traversé ni racine (sauf sur sa propre fiche). L'Apothicaire S3
+  menait à Chainsaw Man par un clip d'Eve (« AIYOU ») et une chaîne de clips ;
+  l'arbre fait 14 nœuds (sources comprises). Les clés de fiche portent la
+  version de l'arbre (`fentry:v1.6`, `?v=1.6`) : un arbre v5 ne survit pas
+  24 h dans les fiches.
+- Par défaut la FRANCHISE PROCHE (`nearFranchise`) : ligne principale
+  (SEQUEL entre TV/TV_SHORT/MOVIE/ONA, dans les deux sens) + un saut
+  (side story, parent, récap, compilation, source…) + les voisins de la
+  fiche, jamais de clip. Puce « Toute la franchise » quand elle cache
+  quelque chose. Apothicaire S3 : 8 cartes, 11 avec la puce.
+- Le fil rose part de la PREMIÈRE saison (plus long chemin SEQUEL en arrière
+  entre formats principaux) : S3 ouverte → 1 S1, 2 S2, 3 S3, 4 S3 partie 2.

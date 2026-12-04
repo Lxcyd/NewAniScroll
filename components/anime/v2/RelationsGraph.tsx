@@ -184,6 +184,52 @@ const isServer = () => false;
  */
 const MAIN_FORMATS = new Set(["TV", "TV_SHORT", "MOVIE", "ONA"]);
 
+/** What hangs off the main line close enough to be shown by default. */
+const NEAR_HOPS = new Set(["SIDE_STORY", "PARENT", "CONTAINS", "SUMMARY", "COMPILATION", "SEQUEL", "SOURCE", "ADAPTATION"]);
+
+/**
+ * THE NEAR FRANCHISE, the board's default (04/12/2026, Luc). The walk follows
+ * every relation, so a franchise can reach far (spin-offs of spin-offs, OTHER
+ * links between unrelated shows). By default the board shows:
+ *  - the main line: SEQUEL between main formats, both ways, from this entry
+ *    (from its main neighbours when it is itself a special or an OVA);
+ *  - what hangs off that line in ONE step (side story, recap, special…);
+ *  - whatever touches this entry directly.
+ * Never a clip (MUSIC). "Whole franchise" brings the rest back.
+ */
+function nearFranchise(tree: { nodes: { id: number; type?: string | null; format?: string | null }[]; edges: { from: number; to: number; label: string }[] }, currentId: number): Set<number> {
+  const fmt = new Map(tree.nodes.map((n) => [n.id, (n.type ?? "ANIME") === "ANIME" ? n.format || "TV" : "PRINT"]));
+  const isMain = (id: number) => MAIN_FORMATS.has(fmt.get(id) || "");
+  const isClip = (id: number) => fmt.get(id) === "MUSIC";
+  const line = new Set<number>([currentId]);
+  if (!isMain(currentId)) {
+    for (const e of tree.edges) {
+      if (e.from === currentId && isMain(e.to)) line.add(e.to);
+      if (e.to === currentId && isMain(e.from)) line.add(e.from);
+    }
+  }
+  const stack = Array.from(line);
+  while (stack.length) {
+    const cur = stack.pop()!;
+    for (const e of tree.edges) {
+      if (e.label !== "SEQUEL") continue;
+      const other = e.from === cur ? e.to : e.to === cur ? e.from : null;
+      if (other == null || line.has(other) || !isMain(other)) continue;
+      line.add(other);
+      stack.push(other);
+    }
+  }
+  const keep = new Set(line);
+  for (const e of tree.edges) {
+    const touchesCur = e.from === currentId || e.to === currentId;
+    const fromLine = line.has(e.from) && NEAR_HOPS.has(e.label);
+    const toLine = line.has(e.to) && NEAR_HOPS.has(e.label);
+    if ((touchesCur || fromLine) && !isClip(e.to)) keep.add(e.to);
+    if ((touchesCur || toLine) && !isClip(e.from)) keep.add(e.from);
+  }
+  return keep;
+}
+
 /**
  * Relations that do not carry the story forward.
  *
@@ -608,6 +654,8 @@ export default function RelationsGraph({
   const [openMenu, setOpenMenu] = useState<null | "rel" | "fmt">(null);
   /** Hide recaps, retellings and spin-offs — see SIDE_RELATIONS. */
   const [canonOnly, setCanonOnly] = useState(false);
+  /** The whole walk instead of the near franchise (see nearFranchise). */
+  const [wholeFranchise, setWholeFranchise] = useState(false);
   /**
    * Bring in the printed works — manga, light novel, one-shot.
    *
@@ -873,6 +921,16 @@ export default function RelationsGraph({
   }, [active, currentId]);
 
   /** The walked franchise, laid out by dagre. */
+  /** The near franchise, or null when it would leave nothing out (then the
+   *  "Whole franchise" chip has nothing to offer). Manga aside: they have their
+   *  own chip. */
+  const nearSet = useMemo(() => {
+    if (!tree.nodes.length) return null;
+    const keep = nearFranchise(tree, currentId);
+    const cut = tree.nodes.some((n) => (n.type ?? "ANIME") === "ANIME" && !keep.has(n.id));
+    return cut ? keep : null;
+  }, [tree, currentId]);
+
   const { nodes, edges, width, height } = useMemo(() => {
     const seen = new Map<number, GNode>();
     for (const m of tree.nodes) {
@@ -901,6 +959,10 @@ export default function RelationsGraph({
     // them: the walk never crosses a manga, so no anime hangs off one.
     if (!showManga) {
       for (const n of Array.from(seen.values())) if (n.manga) seen.delete(n.id);
+    }
+
+    if (!wholeFranchise && nearSet) {
+      for (const n of Array.from(seen.values())) if (!nearSet.has(n.id)) seen.delete(n.id);
     }
 
     /**
@@ -995,6 +1057,8 @@ export default function RelationsGraph({
     onlyFormats,
     onlyRelations,
     canonOnly,
+    wholeFranchise,
+    nearSet,
     covers,
     rankDir,
   ]);
@@ -1047,10 +1111,51 @@ export default function RelationsGraph({
     const isMain = (id: number) =>
       id === selected || MAIN_FORMATS.has(byId.get(id)?.format || "");
 
+    /*
+     * FROM THE FIRST SEASON (04/12/2026, Luc : « le fil rose doit aller de la
+     * première à la dernière »). Opened on season 3, the thread used to start
+     * at season 3 and the two before it stayed dim. It now starts where the
+     * main line starts: back along SEQUEL between main entries, the LONGEST way
+     * (a recap or a mutual pair cannot shorten it), guarded against loops.
+     * Off the main line (a special, an OVA) the thread starts at the selection,
+     * as before. `selected` keeps the "you are here" ring.
+     */
+    let start = selected;
+    if (MAIN_FORMATS.has(byId.get(selected)?.format || "")) {
+      const prev = new Map<number, number[]>();
+      for (const [from, tos] of Array.from(next.entries())) {
+        if (!MAIN_FORMATS.has(byId.get(from)?.format || "")) continue;
+        for (const to of tos) {
+          if (!MAIN_FORMATS.has(byId.get(to)?.format || "")) continue;
+          if (!prev.has(to)) prev.set(to, []);
+          prev.get(to)!.push(from);
+        }
+      }
+      const back = new Map<number, number>([[selected, 0]]);
+      for (let pass = 0; pass < nodes.length + 2; pass++) {
+        let changed = false;
+        for (const [to, froms] of Array.from(prev.entries())) {
+          const d = back.get(to);
+          if (d === undefined) continue;
+          for (const from of froms) {
+            if ((back.get(from) ?? -1) < d + 1 && d + 1 <= nodes.length) {
+              back.set(from, d + 1);
+              changed = true;
+            }
+          }
+        }
+        if (!changed) break;
+      }
+      for (const [id, d] of Array.from(back.entries())) {
+        const best = back.get(start)!;
+        if (d > best || (d === best && id < start)) start = id;
+      }
+    }
+
     // Distance in MAIN entries, used only to find the thread: a bonus takes the
     // rank of the entry before it, so a special sitting between two seasons is
     // reachable without shifting them.
-    const dist = new Map<number, number>([[selected, 1]]);
+    const dist = new Map<number, number>([[start, 1]]);
     // Relax until stable. The pass guard is for safety only: AniList
     // occasionally reports a mutual prequel/sequel pair, which would loop.
     for (let pass = 0; pass < nodes.length + 2; pass++) {
@@ -1094,7 +1199,7 @@ export default function RelationsGraph({
      */
     const bridge = new Set<number>();
     /** What the thread reaches with the detours opened so far. */
-    const reach = new Set<number>([selected]);
+    const reach = new Set<number>([start]);
     /** Follow the thread as far as it goes over what is currently open. */
     const flood = () => {
       const queue = Array.from(reach);
@@ -1154,7 +1259,7 @@ export default function RelationsGraph({
      * skipped one. A step is a thing you sit through; if the line goes through
      * it, it has a number.
      */
-    const order = new Map<number, number>([[selected, 1]]);
+    const order = new Map<number, number>([[start, 1]]);
     for (let pass = 0; pass < nodes.length + 2; pass++) {
       let changed = false;
       for (const [from, tos] of Array.from(next.entries())) {
@@ -2262,6 +2367,16 @@ export default function RelationsGraph({
           >
             {t("anime.graphMainStory", { defaultValue: "Main story" })}
           </button>
+          {/* Only when the near view actually leaves something out. */}
+          {nearSet && (
+            <button
+              type="button"
+              onClick={() => setWholeFranchise((v) => !v)}
+              style={{ ...gStyles.chip, ...(wholeFranchise ? gStyles.chipOn : null) }}
+            >
+              {t("anime.graphWholeFranchise", { defaultValue: "Whole franchise" })}
+            </button>
+          )}
           {/* Same rule as the chip below: the label is what PRESSING it gets
               you — "Manga", lit while they are on the board. Only offered when
               the franchise actually has one. */}

@@ -3,7 +3,7 @@ import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import { FICHE_LANGS, apiUri, baseUrlOf, getFicheEntries } from "@/lib/anime/ficheEntries";
 
 /**
- * GET /api/v2/fiche/<id>?lang=fr&v=1
+ * GET /api/v2/fiche/<id>?lang=fr&v=1.6
  *
  * UNE FICHE PRÉCHARGÉE (04/12/2026, docs/PRECHARGEMENT-PLAN.md) : tout ce que
  * la fiche en pop-up demande à l'ouverture (lib/anime/ficheEntries.ts).
