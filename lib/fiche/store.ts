@@ -25,6 +25,7 @@ import { primeTranslation } from "@/lib/i18n/useTranslatedText";
 import { primeBannerTone } from "@/lib/color/navContrast";
 import { primeTree } from "@/lib/anilist/treePrime";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
+import { heroBannerChosen } from "@/lib/images/heroBannerSrc";
 import { animeDataHref, handFicheToRouter } from "@/lib/navigation/warmAnimeData";
 
 /** La clé du bord : FICHE_V de lib/anime/ficheEntries.ts, puis la version de
@@ -139,7 +140,7 @@ export function heroImages(props: any): string[] {
   const info = props?.info;
   const t = props?.initialTitleImage;
   const logo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
-  return [info?.bannerImage, info?.coverImage?.extraLarge || info?.coverImage?.large, fanartSrcNow(logo)].filter(
+  return [info?.bannerImage ? heroBannerChosen(info.bannerImage) : null, info?.coverImage?.extraLarge || info?.coverImage?.large, fanartSrcNow(logo)].filter(
     (u): u is string => typeof u === "string" && !!u,
   );
 }

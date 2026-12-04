@@ -23,6 +23,7 @@ import { watchCta, warmWatchPath } from "@/lib/anime/watchCta";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import QueueButton from "./QueueButton";
+import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -367,7 +368,13 @@ export default function Hero({
       <div style={hStyles.banner}>
         {info.bannerImage && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={info.bannerImage} alt="" style={hStyles.bannerImg} />
+          <img
+            src={info.bannerImage}
+            srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
+            sizes="100vw"
+            alt=""
+            style={hStyles.bannerImg}
+          />
         )}
         <div style={hStyles.bannerFade} />
       </div>
