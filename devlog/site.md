@@ -2661,3 +2661,13 @@ Regarder / Ajouter à la liste trop lents. Mesuré image par image (CDP) :
 - logo : l'entrée `mmFadeUp` est lancée par le premier qui le peint et
   REPRISE par le suivant au même instant (`lib/images/logoShown.ts`),
   mesurée au montage (`useLayoutEffect`), pas au rendu (700 ms de retard).
+
+**04/12/2026 (suite 3) — paquet : plus d'attente sur Google.** Firefly Wedding
+en « données 3094 ms » : son lot était froid côté traductions, et le paquet
+attendait Google pour chaque synopsis (mesuré : 4,0 s en `lang=de` froid,
+0,55 s en `en`). Les traductions et mesures de ton froides ont maintenant
+350 ms ; au-delà le paquet répond sans elles et les finit après la réponse
+(`waitUntil`, copie Redis), la fiche traduit le reste elle-même. Lot froid :
+~0,85 s. Les arbres sont lus pendant le calcul des props, les lots de la
+grille partent en parallèle (le 2e attendait le 1er). En-tête `Server-Timing`
+(redis / info / props / extras) pour voir où passe le temps.

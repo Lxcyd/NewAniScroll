@@ -229,9 +229,13 @@ function loadBundle(ids: number[]): Promise<void> {
    devant (`onCardSeen`). */
 async function prefetchGrid(ids: number[]) {
   if (saveData()) return;
+  /* En parallèle : une page de catalogue fait 2 lots, le second n'a pas à
+     attendre le premier (une fiche du 2e lot ouverte tôt attendait les deux). */
+  const all: Promise<unknown>[] = [];
   for (let from = 0; from < ids.length; from += BUNDLE_SIZE) {
-    await loadBundle(ids.slice(from, from + BUNDLE_SIZE)).catch(() => {});
+    all.push(loadBundle(ids.slice(from, from + BUNDLE_SIZE)).catch(() => {}));
   }
+  await Promise.all(all);
 }
 
 /* Les images du haut de fiche, au repos et peu à la fois : elles ne doivent pas

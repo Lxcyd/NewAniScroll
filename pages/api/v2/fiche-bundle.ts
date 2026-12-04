@@ -8,6 +8,7 @@ import { peekFranchiseTrees } from "@/lib/anilist/franchiseTree";
 import { parseDescription } from "@/components/anime/v2/helpers";
 import { CACHE_TTL_SECONDS, MAX_CHARS, translationKey, translateText } from "@/lib/i18n/translateServer";
 import { measureBannerTone } from "@/lib/color/bannerTone";
+import { waitUntil } from "@/lib/http/waitUntil";
 
 /**
  * GET /api/v2/fiche-bundle?ids=1,2,3&lang=fr
@@ -45,6 +46,12 @@ const TONE_TTL_S = 365 * 24 * 60 * 60;
 const TONE_FAIL_TTL_S = 24 * 60 * 60;
 /** Traductions et mesures faites ici sur un lot froid, en parallèle au plus. */
 const UPSTREAM_CONCURRENCY = 3;
+/** Ce que le paquet attend au plus les traductions et mesures froides. Au-delà
+    il répond sans elles et les finit en arrière-plan (copie Redis) : un lot
+    froid attendait Google pour 12 synopsis, 3 à 4 s, et la fiche avec lui
+    (04/12/2026, Firefly Wedding : « données 3094 ms »). La fiche traduit
+    elle-même ce qui manque, en lisant la copie que ce travail vient d'écrire. */
+const EXTRAS_BUDGET_MS = 350;
 
 type Entry = {
   props: any;
@@ -91,6 +98,9 @@ function synopsisOf(info: any): string {
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const t0 = Date.now();
+  const marks: string[] = [];
+  const mark = (n: string) => marks.push(`${n};dur=${Date.now() - t0}`);
   const ids = parseIds(req.query.ids);
   if (!ids.length) return res.status(400).json({ error: "ids" });
   const langRaw = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
@@ -118,6 +128,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       /* Upstash indisponible : Turso pour tout */
     }
   }
+  mark("redis");
   const rest = ids.filter((id) => !infos.has(id));
   if (rest.length) {
     const rows = await getCachedAnimeMany(rest).catch(() => new Map());
@@ -131,6 +142,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
+  mark("info");
   /* 2. Les props, hors ligne, titre par titre (un refus n'emporte que le sien). */
   const baseUrl = baseUrlOf(req);
   let api = process.env.API_URI || null;
@@ -141,6 +153,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const why: Record<number, string> = {};
   for (const id of missing) why[id] = "info";
   let blocked = 0;
+  /* Les arbres ne dépendent que des ids : lus pendant le calcul des props. */
+  const treesP = peekFranchiseTrees([...infos.keys()]).catch(() => new Map());
   await Promise.all(
     [...infos].map(async ([id, { info, color }]) => {
       try {
@@ -164,10 +178,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }),
   );
   const built = Object.keys(entries).map(Number);
+  mark("props");
 
   /* 3. Ce que la fiche demande après le montage : arbres, traductions, tons. */
-  const trees = await peekFranchiseTrees(built).catch(() => new Map());
-  trees.forEach((tree, id) => (entries[id].tree = tree));
+  const trees = await treesP;
+  trees.forEach((tree, id) => entries[id] && (entries[id].tree = tree));
 
   const wantTr =
     lang === "en"
@@ -190,6 +205,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     ]);
   }
 
+  mark("extras-cache");
   const trTodo: typeof wantTr = [];
   wantTr.forEach((x, i) => {
     const hit = trCached[i];
@@ -204,7 +220,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (Number.isFinite(l)) entries[x.id].tone = l;
   });
 
-  await Promise.all([
+  const extras = Promise.all([
     pool(trTodo, UPSTREAM_CONCURRENCY, async (x) => {
       const text = await translateText(x.src.slice(0, MAX_CHARS), lang);
       if (!text) return;
@@ -224,14 +240,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       await redis?.set(x.key, String(r.l), "EX", TONE_TTL_S).catch(() => {});
     }),
   ]);
+  if (trTodo.length || toneTodo.length) {
+    const late = await Promise.race([
+      extras.then(() => false),
+      new Promise<boolean>((r) => setTimeout(() => r(true), EXTRAS_BUDGET_MS)),
+    ]);
+    if (late) waitUntil(extras);
+  }
+  mark("extras");
+  /* Ce qui arrive après la réponse ne doit plus toucher `entries` (déjà
+     sérialisé) : la copie de l'instant. */
+  const out: Record<number, Entry> = {};
+  for (const id of built) out[id] = { ...entries[id] };
 
   /* Un lot complet tient 6 h au bord, comme la page. Un lot avec des manques
      ou des traductions ratées tient 10 min : la page normale aura réchauffé
      les copies entre-temps. */
-  const complete = !missing.length && built.every((id) => !wantTr.some((x) => x.id === id) || entries[id].tr);
+  const complete = !missing.length && built.every((id) => !wantTr.some((x) => x.id === id) || out[id].tr);
   const edge = complete ? "s-maxage=21600, stale-while-revalidate=86400" : "s-maxage=600, stale-while-revalidate=600";
   res.setHeader("Cache-Control", "public, max-age=600");
   res.setHeader("CDN-Cache-Control", `public, ${edge}`);
+  res.setHeader("Server-Timing", marks.join(", "));
   res.setHeader("x-bundle", `built=${built.length} missing=${missing.length} offline-blocked=${blocked}`);
-  return res.status(200).json({ entries, missing: missing.sort((a, b) => a - b), why });
+  return res.status(200).json({ entries: out, missing: missing.sort((a, b) => a - b), why });
 }
