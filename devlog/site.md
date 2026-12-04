@@ -2638,3 +2638,11 @@ requête, sans épuiser AniList ni Turso.
   requête translate / _next/data / relations (sauf arbre jamais marché).
 - `sharp` cassé en local : le ton n'y est pas mesuré (import rendu dynamique
   pour ne pas faire tomber la route) ; un échec est noté un jour en Redis.
+- Suite (même jour, retour de Luc : « certains encore longs, le logo monte
+  2 fois ») : tous les lots de la grille partent l'un après l'autre dès son
+  arrivée (Kurumi-chan, 2e lot, attendait son paquet au clic : 3,4 s → 227 ms).
+  Les saisons non cachées sont calculées hors ligne sur les copies Turso, SANS
+  écriture ; une copie absente (`db:<id>`) ou un appel refusé rend le titre
+  manquant (BLEACH : 5 saisons identiques à la page). Le Hero ne rejoue plus
+  `mmFadeUp` quand le squelette a déjà peint le logo (lib/images/logoShown.ts,
+  vaut aussi pour la navigation normale). Réponse : `why` par manquant.

@@ -10,9 +10,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * ne viennent que des copies (mémoire, Redis, Turso) :
  *  - `anilistFetch` rend null sans toucher au réseau ;
  *  - `getMediaMeta` lit la copie Turso, même périmée ;
- *  - un calcul qui écrirait un résultat incomplet dans un cache (les marcheurs
- *    de saisons) lève `OfflineMiss` : le titre est rendu « manquant » et suit
- *    le chemin normal (survol, appui) au lieu d'être deviné.
+ *  - les marcheurs de saisons calculent sur ces copies sans RIEN écrire ;
+ *  - tout appel refusé ou toute copie absente est noté (`noteBlocked`) : le
+ *    paquet rend alors le titre « manquant », il suit le chemin normal
+ *    (survol, appui) au lieu d'être deviné.
  *
  * Une seule garde, posée là où passent les appels, au lieu d'une option à
  * propager dans chaque fonction.
@@ -42,11 +43,4 @@ export function noteBlocked(what: string): void {
 
 export function blockedCalls(): string[] {
   return als.getStore()?.blocked ?? [];
-}
-
-/** En mode hors ligne : refuse le calcul (le titre sera « manquant »). */
-export function requireOnline(what: string): void {
-  if (!isOffline()) return;
-  noteBlocked(what);
-  throw new OfflineMiss(what);
 }

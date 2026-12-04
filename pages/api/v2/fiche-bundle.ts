@@ -137,18 +137,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (api?.endsWith("/")) api = api.slice(0, -1);
   const entries: Record<number, Entry> = {};
   const missing: number[] = ids.filter((id) => !infos.has(id));
+  /** Pourquoi chaque manquant (diagnostic, quelques octets). */
+  const why: Record<number, string> = {};
+  for (const id of missing) why[id] = "info";
   let blocked = 0;
   await Promise.all(
     [...infos].map(async ([id, { info, color }]) => {
       try {
         const props = await runOffline(async () => {
           const p = await buildFicheProps({ id, info, color, baseUrl, api, initialUA: null });
-          blocked += blockedCalls().length;
+          /* Un appel AniList refusé ou une copie Turso absente pendant le
+             calcul : des saisons ou un logo peut-être faux. Le titre suit le
+             chemin normal plutôt que d'être servi à moitié. */
+          const b = blockedCalls();
+          blocked += b.length;
+          if (b.length) throw new OfflineMiss(b[0]);
           return p;
         });
         entries[id] = { props };
       } catch (e) {
         if (!(e instanceof OfflineMiss)) console.warn(`[fiche-bundle] ${id}:`, (e as any)?.message);
+        why[id] = e instanceof OfflineMiss ? e.message.replace("offline: ", "") : "error";
         blocked++;
         missing.push(id);
       }
@@ -224,5 +233,5 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   res.setHeader("Cache-Control", "public, max-age=600");
   res.setHeader("CDN-Cache-Control", `public, ${edge}`);
   res.setHeader("x-bundle", `built=${built.length} missing=${missing.length} offline-blocked=${blocked}`);
-  return res.status(200).json({ entries, missing: missing.sort((a, b) => a - b) });
+  return res.status(200).json({ entries, missing: missing.sort((a, b) => a - b), why });
 }

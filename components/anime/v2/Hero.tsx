@@ -1,3 +1,4 @@
+import { wasLogoShown } from "@/lib/images/logoShown";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
@@ -279,6 +280,11 @@ export default function Hero({
   // Hydration-safe: proxy URL on SSR + first client render, swaps to origin
   // only after mount if the session flagged the CF quota as exhausted.
   const currentTitleUrl = useFanartSrc(renderedUrl);
+  /* Logo déjà peint par le squelette (pop-up, navigation) : pas d'entrée, sinon
+     il disparaît et remonte une seconde fois. Lu au premier rendu seulement. */
+  const [skipEntrance] = useState(
+    () => wasLogoShown(renderedUrl) || wasLogoShown(fanartSrcNow(renderedUrl)),
+  );
 
   // The navbar floats over the top of the banner: tell it what it's sitting on
   // so it can flip to dark chrome over light artwork.
@@ -467,8 +473,9 @@ export default function Hero({
                 key={titleImage.url}
                 style={{
                   display: "inline-block",
-                  animation:
-                    "mmFadeUp 650ms cubic-bezier(0.22, 0.61, 0.36, 1) both",
+                  animation: skipEntrance
+                    ? undefined
+                    : "mmFadeUp 650ms cubic-bezier(0.22, 0.61, 0.36, 1) both",
                   willChange: "transform, opacity",
                 }}
               >

@@ -1,3 +1,4 @@
+import { markLogoShown } from "@/lib/images/logoShown";
 import { Bone } from "./Bone";
 
 /*
@@ -54,7 +55,18 @@ function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string
         }
       : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={logo.url} alt={alt} style={style as any} />;
+  return (
+    <img
+      src={logo.url}
+      alt={alt}
+      style={style as any}
+      // Peint ici : la fiche qui suit ne rejoue pas l'entrée (lib/images/logoShown).
+      ref={(el) => {
+        if (el?.complete && el.naturalWidth) markLogoShown(logo.url);
+      }}
+      onLoad={() => markLogoShown(logo.url)}
+    />
+  );
 }
 
 const FADE_DESKTOP =

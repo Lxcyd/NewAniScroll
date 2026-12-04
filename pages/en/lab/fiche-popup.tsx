@@ -18,8 +18,9 @@
  *
  * VITESSE (04/12/2026, Luc : « tout doit être chargé avant même d'avoir
  * cliqué, en une grosse requête ») :
- *  1. LE PAQUET DE FICHES (/api/v2/fiche-bundle) : dès qu'une carte est vue,
- *     son lot de 12 (ordre de la grille) part en UNE requête : les props
+ *  1. LE PAQUET DE FICHES (/api/v2/fiche-bundle) : dès que la grille est là,
+ *     ses lots de 12 partent l'un après l'autre (une carte vue fait passer le
+ *     sien devant), chacun en UNE requête : les props
  *     complètes de la fiche, le synopsis traduit, l'arbre des relations et le
  *     ton de la bannière. Zéro appel AniList : Redis et Turso seulement. Puis
  *     bannière, couverture et logo sont préchargés au repos. Au clic, la fiche
@@ -184,10 +185,10 @@ function synopsisOf(info: any): string {
 }
 
 /** Un lot de cartes en UNE requête : fiche, traduction, relations, ton. */
-function loadBundle(ids: number[]) {
+function loadBundle(ids: number[]): Promise<void> {
   const sorted = [...new Set(ids)].sort((a, b) => a - b);
   const key = `${uiLang}:${sorted.join(",")}`;
-  if (!sorted.length || bundleAsked.has(key)) return;
+  if (!sorted.length || bundleAsked.has(key)) return bundleOf.get(sorted[0]) ?? Promise.resolve();
   bundleAsked.add(key);
   const p = fetch(`/api/v2/fiche-bundle?ids=${sorted.join(",")}&lang=${encodeURIComponent(uiLang)}`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -213,6 +214,18 @@ function loadBundle(ids: number[]) {
     })
     .finally(() => sorted.forEach((id) => bundleOf.get(id) === p && bundleOf.delete(id)));
   sorted.forEach((id) => bundleOf.set(id, p));
+  return p;
+}
+
+/* TOUTE LA GRILLE, pas seulement ce qui est à l'écran (04/12/2026, Luc : une
+   fiche du bas attendait encore son lot au clic, 3,4 s). Les lots partent l'un
+   après l'autre, dans l'ordre de la grille ; une carte vue fait passer le sien
+   devant (`onCardSeen`). */
+async function prefetchGrid(ids: number[]) {
+  if (saveData()) return;
+  for (let from = 0; from < ids.length; from += BUNDLE_SIZE) {
+    await loadBundle(ids.slice(from, from + BUNDLE_SIZE)).catch(() => {});
+  }
 }
 
 /* Les images du haut de fiche, au repos et peu à la fois : elles ne doivent pas
@@ -382,6 +395,7 @@ export default function FichePopupLab() {
     cardsById.current = new Map((cards || []).map((c) => [c.id, c]));
     // Le code de la fiche, dès que la grille est peinte.
     if (cards) idle(() => loadFichePage().catch(() => {}), 500);
+    if (cards?.length) void prefetchGrid(cards.map((c) => c.id));
   }, [cards]);
 
   // Les cartes vues à l'écran (300 ms au moins).

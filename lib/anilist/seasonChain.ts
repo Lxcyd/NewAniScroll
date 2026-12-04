@@ -8,7 +8,7 @@ import {
 } from "./resolveSeason";
 import { seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { isAnilistLikelyUp } from "./health";
-import { requireOnline } from "./offline";
+import { isOffline } from "./offline";
 import {
   computeSeasonInfo,
   extractSeasonFromTitle,
@@ -154,6 +154,11 @@ async function cacheGetJson<T>(key: string): Promise<T | null> {
    30 s per process, so it costs nothing on the common path — and it is only
    ever consulted for empty results. */
 async function cacheSetJson(key: string, value: unknown, isEmpty: boolean): Promise<void> {
+  /* Hors ligne (paquet de fiches, lib/anilist/offline.ts) : la marche a lu les
+     copies Turso seulement. Le paquet jette le titre si une copie manquait,
+     mais le resultat n'est jamais ecrit : il ne doit pas remplacer pour une
+     semaine celui qu'AniList aurait donne. */
+  if (isOffline()) return;
   const degraded = isEmpty && !(await isAnilistLikelyUp());
   const envelope: CacheEnvelope<unknown> = degraded ? { v: value, deg: 1 } : { v: value };
   await seasonCacheSet(key, envelope);
@@ -227,9 +232,6 @@ function pickEdge(
 export async function resolveSeasonChain(startId: number): Promise<SeasonInfo> {
   const cached = await cacheGetJson<SeasonInfo>(REDIS_KEY_CHAIN(startId));
   if (cached) return cached;
-  // Hors ligne (paquet de fiches) : jamais de marche ni d'ecriture d'un
-  // resultat tire de copies incompletes.
-  requireOnline("seasons");
   // Route through the multi-signal resolver (Fribb + air-year arbitration +
   // hardened walk). It returns richer data; we project it to SeasonInfo here.
   // Falls back to the legacy walk only if the resolver throws (e.g. Fribb DB
@@ -362,9 +364,6 @@ export async function resolveSeasonList(
 ): Promise<SeasonEntry[]> {
   const cached = await cacheGetJson<SeasonEntry[]>(REDIS_KEY_LIST(startId));
   if (cached) return cached;
-  // Hors ligne (paquet de fiches) : jamais de marche ni d'ecriture d'un
-  // resultat tire de copies incompletes.
-  requireOnline("seasons");
   // Unified path: the season list now comes from the same franchise builder as
   // the season-number resolver (canonical + Fribb TMDB-restricted). Falls back
   // to the legacy walk only if the resolver throws.
@@ -412,9 +411,6 @@ const REDIS_KEY_FILMS = (id: number) => `bonusFilms:v10:${id}`;
 export async function resolveBonusFilms(startId: number): Promise<FilmVariant[]> {
   const cached = await cacheGetJson<FilmVariant[]>(REDIS_KEY_FILMS(startId));
   if (cached) return cached;
-  // Hors ligne (paquet de fiches) : jamais de marche ni d'ecriture d'un
-  // resultat tire de copies incompletes.
-  requireOnline("seasons");
   let result: FilmVariant[];
   try {
     result = await resolveFranchiseBonusFilms(startId);
