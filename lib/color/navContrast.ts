@@ -87,7 +87,7 @@ export function useNavOnLight(): boolean {
   return light;
 }
 
-/** Une mesure déjà connue (le paquet de fiches, /api/v2/fiche-bundle) : la
+/** Une mesure déjà connue (le paquet de fiches, /api/v2/fiche/<id>) : la
     barre prend la bonne couleur au premier rendu, sans requête. */
 export function primeBannerTone(src: string, l: number): void {
   if (src && Number.isFinite(l)) measured.set(src, l);

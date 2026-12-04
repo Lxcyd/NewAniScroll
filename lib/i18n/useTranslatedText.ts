@@ -63,7 +63,7 @@ function translateOne(text: string, lang: string): Promise<string> {
   return p;
 }
 
-/** Une traduction déjà connue (le paquet de fiches, /api/v2/fiche-bundle) :
+/** Une traduction déjà connue (le paquet de fiches, /api/v2/fiche/<id>) :
     le hook la rend dès le premier rendu, sans requête. */
 export function primeTranslation(source: string, lang: string, translated: string) {
   const text = (source || "").trim();

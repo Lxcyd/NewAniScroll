@@ -2,7 +2,7 @@ import crypto from "crypto";
 
 /**
  * Traduction Google côté serveur, partagée par /api/v2/translate et le paquet
- * de fiches (/api/v2/fiche-bundle) : même clé Redis, même texte, donc une
+ * de fiches (/api/v2/fiche/<id>) : même clé Redis, même texte, donc une
  * traduction faite par l'un sert l'autre.
  */
 

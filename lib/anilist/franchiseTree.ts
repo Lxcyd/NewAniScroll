@@ -472,7 +472,7 @@ function remember(id: number, tree: FranchiseTree): void {
 /**
  * Les arbres DÉJÀ connus de plusieurs titres, sans jamais marcher : la mémoire,
  * puis UN `MGET` pour le reste. Pour le paquet de fiches
- * (/api/v2/fiche-bundle) : un arbre absent reste au chemin normal (la route
+ * (/api/v2/fiche/<id>) : un arbre absent reste au chemin normal (la route
  * `relations/tree` au montage du graphe), il n'est pas deviné ici.
  */
 export async function peekFranchiseTrees(ids: number[]): Promise<Map<number, FranchiseTree>> {

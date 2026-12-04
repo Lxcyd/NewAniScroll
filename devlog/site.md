@@ -2833,3 +2833,37 @@ images à l'intention, page par page).
   quelque chose. Apothicaire S3 : 8 cartes, 11 avec la puce.
 - Le fil rose part de la PREMIÈRE saison (plus long chemin SEQUEL en arrière
   entre formats principaux) : S3 ouverte → 1 S1, 2 S2, 3 S3, 4 S3 partie 2.
+
+### Préchargement : étapes 3 à 9 (05/12/2026)
+
+- **3. La pop-up partout.** `lib/fiche/popupLinks.ts` (dans _app, léger) :
+  clic simple sur `/(en|fr)/anime/<id>` (capture + `preventDefault`, qui
+  arrête aussi next/link) ET `router.push` vers une fiche (cartes-boutons de
+  l'accueil, palette). Jamais sur la page de lecture ni le lab ; une carte
+  peut refuser (`noFichePopup`, carte du graphe glissée).
+  `components/fiche/FicheSheet.tsx` : la feuille du lab, en portail, `#__next`
+  figé à son défilement. Pièges : Next ne consulte pas `beforePopState` en
+  revenant sur la page servie par le serveur tant qu'aucune navigation client
+  n'a eu lieu (`isSsr`) → filet `popstate` ; la page dessous est reconnue par
+  la clé de son entrée d'historique (`/fr` contre `/en` dans `as`). Vraie
+  navigation depuis la feuille → fermée sans animation. Vues comptées
+  (`aniscroll:virtual-page`). Réglage Navigation > « Fiches en pop-up ».
+  Mesuré en local : feuille à +30-90 ms, vrai haut de fiche immédiat quand la
+  fiche est préchargée, Retour rend le défilement exact.
+- **4. Pages.** `lib/fiche/pages.ts` : vue (300 ms, puis proches) sur accueil,
+  catalogues, recherche, planning, ma liste, profils ; intention (80 ms) partout
+  via `warmAnimeData` → `intent` de lib/fiche (plus de `/_next/data` au survol
+  sauf titre manquant). Accueil : 27 fiches, 0 `/_next/data` avant le clic.
+- **5-6.** Après la fiche peinte, au repos : personnages, épisodes MAL, liste
+  des illustrations (P4), puis les fiches des recommandations (P5). La file de
+  la page dessous est vidée à l'ouverture. Graphe : 1,5 s dans le plateau ou
+  plein écran → toutes les cartes si ≤ 24, sinon le survol.
+- **8.** `warm-pages.mjs` (après chaque déploiement de prod) chauffe aussi les
+  fiches préchargées du top 40 et des tendances, fr et en ; un manquant est
+  redemandé après sa copie. Zéro AniList.
+- **9.** Bannière TMDB en `srcset` (originale au-delà de 1280 px réels, plus de
+  flou) avec le même choix au préchargement ; logos PNG en WebP SANS perte par
+  wsrv (10 logos : PNG 4,5 Mo, q85 0,8 Mo, sans perte 2,8 Mo) ; autocollants
+  du chat en WebP sans perte à 128 px, 18 → 9,8 Mo (le plus léger des deux
+  gardé : un quart des GIF grossissaient).
+- `/api/v2/fiche-bundle` supprimée (le lab est sur lib/fiche).

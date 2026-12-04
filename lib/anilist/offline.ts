@@ -4,7 +4,7 @@ import { waitUntil } from "@/lib/http/waitUntil";
 /**
  * MODE « HORS LIGNE » : du code serveur qui ne doit JAMAIS appeler AniList.
  *
- * Le paquet de fiches (/api/v2/fiche-bundle, 04/12/2026) précharge des fiches
+ * Le paquet de fiches (/api/v2/fiche/<id>, 04/12/2026) précharge des fiches
  * entières pour toutes les cartes visibles. Une fiche froide coûte plusieurs
  * points AniList (30/min pour tout le serveur) : préchargées à la vue, elles
  * ont vidé la minute dès le premier chargement. Dans `runOffline`, les données

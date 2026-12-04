@@ -4,7 +4,7 @@
  * Tout ce qui se calcule une fois `info` connu (copie Redis, Turso ou AniList) :
  * logo, bannière, saisons, films, personnages, MAL, carte de partage. Extrait de
  * `getServerSideProps` de pages/en/anime/[...id].tsx pour que le paquet de
- * fiches (/api/v2/fiche-bundle) rende EXACTEMENT les mêmes props que la page :
+ * fiches (/api/v2/fiche/<id>) rende EXACTEMENT les mêmes props que la page :
  * la fiche préchargée et la fiche servie ne peuvent pas diverger.
  *
  * Sous `runOffline` (lib/anilist/offline.ts), un `OfflineMiss` traverse les

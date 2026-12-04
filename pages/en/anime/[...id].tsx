@@ -1136,7 +1136,7 @@ export async function getServerSideProps(ctx: any) {
   /**
    * Everything after the AniList payload is known — identical whether it came
    * out of Redis or was just fetched, so it is written once, in
-   * lib/anime/ficheProps.ts (shared with /api/v2/fiche-bundle).
+   * lib/anime/ficheProps.ts (shared with /api/v2/fiche/<id>).
    *
    * `pending` is anything that must finish before the response (the Redis write
    * on a miss) without delaying the reads.

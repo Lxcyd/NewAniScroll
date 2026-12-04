@@ -128,7 +128,7 @@ export async function getCachedAnime(id: number): Promise<CachedAnime | null> {
 
 /**
  * Plusieurs lignes `anime` en UNE requête (clé primaire, `IN`) : le paquet de
- * fiches (/api/v2/fiche-bundle). Une ligne lue par titre présent, comme
+ * fiches (/api/v2/fiche/<id>). Une ligne lue par titre présent, comme
  * `getCachedAnime`, mais un seul aller-retour. Pas de mise à jour de
  * `last_accessed_at` : un préchargement ne dit pas qu'un visiteur a ouvert la
  * fiche.

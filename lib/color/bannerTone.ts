@@ -2,7 +2,7 @@ import { isImageUpload } from "@/lib/upload/media";
 
 /**
  * La mesure de /api/v2/banner-tone, en fonction : la route et le paquet de
- * fiches (/api/v2/fiche-bundle) la partagent. Voir la route pour le pourquoi.
+ * fiches (/api/v2/fiche/<id>) la partagent. Voir la route pour le pourquoi.
  */
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Arbres de relations reçus d'avance (le paquet de fiches,
- * /api/v2/fiche-bundle), pour RelationsGraph : un module minuscule à part, pour
+ * /api/v2/fiche/<id>), pour RelationsGraph : un module minuscule à part, pour
  * que la pop-up puisse le remplir sans embarquer le graphe (chargé en
  * `dynamic`). Le graphe le lit avant de demander /api/v2/relations/tree.
  */
