@@ -9,12 +9,12 @@
  * (partageable, rechargeable).
  *
  * STYLE (04/12/2026, Luc) :
- *  - la fiche monte en plein écran et devient la page : la barre de
+ *  - la fiche s'ouvre en plein écran et devient la page : la barre de
  *    navigation garde sa logique (transparente sur la bannière, fond plein
  *    dès qu'on défile, sombre sur une bannière claire) et la barre de
  *    défilement est celle du profil (voir `enter`) ;
  *  - ✕ en haut à droite ; Retour du navigateur et Échap ferment aussi ;
- *  - une petite animation à l'ouverture et à la fermeture.
+ *  - un fondu court à l'ouverture (160 ms) et à la fermeture (120 ms).
  *
  * VITESSE, deux étages :
  *  1. LE HAUT DE FICHE (bannière, couverture, logo, titre, genres, synopsis)
@@ -254,9 +254,8 @@ export default function FichePopupLab() {
   const returnFocus = useRef<HTMLElement | null>(null);
   const cardsById = useRef(new Map<number, Card>());
   const mainRef = useRef<HTMLElement>(null);
-  const veil = useRef<HTMLDivElement>(null);
   const chrome = useRef<HTMLDivElement>(null);
-  /* La montée en cours : posée dès `enter` (avant le rendu), libérée à la fin
+  /* Le fondu d'ouverture en cours : posée dès `enter` (avant le rendu), libérée à la fin
      de l'animation. */
   const openAnim = useRef<Promise<void> | null>(null);
   const openDone = useRef<(() => void) | null>(null);
@@ -365,9 +364,9 @@ export default function FichePopupLab() {
         .then(async ([Page, props]) => {
           const imgs = heroImages(props).slice(0, 2).map(decodeImage);
           await Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]);
-          /* Pas de montage de la fiche complète PENDANT la montée : mesuré,
-             il gelait la page 180 ms et la feuille sautait de 1080 à 166 px.
-             Le haut de fiche (léger) monte seul, la fiche le remplace à
+          /* Pas de montage de la fiche complète PENDANT le fondu : mesuré,
+             il gelait la page 180 ms en pleine animation.
+             Le haut de fiche (léger) apparaît seul, la fiche le remplace à
              l'arrivée. */
           await openAnim.current?.catch(() => {});
           if (seq !== openSeq.current) return;
@@ -421,16 +420,10 @@ export default function FichePopupLab() {
     };
     const el = sheet.current;
     if (!el) return done();
-    /* Elle redescend d'un bloc, opaque, sous le bord de l'écran ; la grille
-       s'éclaircit dessous. Seul `transform` bouge (compositeur, pas de
-       repeinte de la fiche entière à chaque image). */
-    const opts = { duration: 320, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" as const };
-    veil.current?.animate([{ opacity: 1 }, { opacity: 0 }], opts);
-    chrome.current?.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, duration: 150 });
-    el.animate([{ transform: "none" }, { transform: `translateY(${window.innerHeight}px)` }], opts).finished.then(
-      done,
-      done,
-    );
+    // Le même fondu court, à l'envers.
+    const opts = { duration: 120, easing: "ease-in", fill: "forwards" as const };
+    chrome.current?.animate([{ opacity: 1 }, { opacity: 0 }], opts);
+    el.animate([{ opacity: 1 }, { opacity: 0 }], opts).finished.then(done, done);
   }, []);
 
   /** Fermer = revenir à la grille, en défaisant TOUTES les fiches empilées. */
@@ -490,37 +483,19 @@ export default function FichePopupLab() {
     const isOpen = openId != null;
     if (isOpen && !wasOpen.current) {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-      /* Elle monte du bas de l'écran, opaque, sur la grille qui s'assombrit
-         (jamais deux pages en transparence l'une sur l'autre : c'était le
-         fondu d'avant, jugé moche). Courbe des feuilles d'iOS : départ vif,
-         arrivée très douce. Web Animations : aucun `transform` résiduel, qui
-         casserait les éléments `fixed` de la fiche. */
-      const opts = { duration: 460, easing: "cubic-bezier(.32,.72,0,1)" };
-      const el = sheet.current;
+      /* Un fondu court, rien d'autre (04/12, Luc : le glissement et le fondu
+         long avec léger déplacement ont été jugés moches ; « plus simple »).
+         La 1re image coûte ~130 ms (feuille + grille figée) : elle est peinte
+         invisible et le fondu part à l'image d'après, sinon il serait mangé. */
+      const els = [sheet.current, chrome.current];
       const release = openDone.current;
-      /* La première image (feuille, grille figée, défilement remis à 0) coûte
-         ~130 ms : lancé tout de suite, le chrono de l'animation tournait
-         pendant ce temps et la feuille apparaissait déjà aux 4/5 de sa course
-         (mesuré). Elle est donc peinte HORS de l'écran, et la montée part à
-         l'image d'après. */
-      const hide = [el?.style, veil.current?.style, chrome.current?.style];
-      if (el) el.style.transform = `translateY(${window.innerHeight}px)`;
-      hide.slice(1).forEach((s) => s && (s.opacity = "0"));
+      els.forEach((e) => e && (e.style.opacity = "0"));
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          hide.forEach((s) => s && ((s.transform = ""), (s.opacity = "")));
-          const up = el?.animate(
-            [{ transform: `translateY(${window.innerHeight}px)` }, { transform: "none" }],
-            opts,
-          );
-          if (up) up.finished.then(release, release);
+          els.forEach((e) => e && (e.style.opacity = ""));
+          const anims = els.map((e) => e?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }));
+          if (anims[0]) anims[0].finished.then(release, release);
           else release?.();
-          veil.current?.animate([{ opacity: 0 }, { opacity: 1 }], { ...opts, duration: 300 });
-          chrome.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 200,
-            delay: 260,
-            fill: "backwards",
-          });
         }),
       );
       closeBtn.current?.focus({ preventScroll: true });
@@ -559,7 +534,7 @@ export default function FichePopupLab() {
       <main ref={mainRef} className="mx-auto max-w-6xl px-4 pb-16 pt-24">
         <h1 className="font-outfit text-2xl font-bold text-white">Essai : la fiche en pop-up</h1>
         <p className="mt-1 font-karla text-sm text-white/60">
-          Clique une carte : la vraie fiche monte par-dessus. ✕, Retour ou Échap pour la
+          Clique une carte : la vraie fiche s'ouvre par-dessus. ✕, Retour ou Échap pour la
           fermer. Page de test, non référencée.
         </p>
         {cards?.length === 0 && (
@@ -614,15 +589,13 @@ export default function FichePopupLab() {
 
       {openId != null && (
         <>
-          {/* Le voile sur la grille, le temps que la fiche monte ou descende. */}
-          <div ref={veil} aria-hidden className="fixed inset-0 z-[9989] bg-black/70" />
           <div
             ref={sheet}
             role="dialog"
             aria-modal="true"
             aria-label={peek?.title || "Fiche"}
             onClickCapture={onSheetClickCapture}
-            className="lab-fiche-sheet relative z-[9990] min-h-screen bg-primary shadow-[0_-24px_60px_rgba(0,0,0,.55)]"
+            className="lab-fiche-sheet relative z-[9990] min-h-screen bg-primary"
           >
             {Page && loaded ? (
               <Page key={openId} {...loaded.props} popup />
