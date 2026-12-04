@@ -57,10 +57,13 @@ const EXTRAS_BUDGET_MS = 350;
     Ko) : le graphe le demande à son approche, une entrée du bord par id. */
 export const TREE_INLINE_MAX = 25;
 
-/** Durées de vie d'une fiche : comme la page (titre en diffusion = le compte
-    d'épisodes bouge), et courte quand il lui manque sa traduction. */
+/** Durées de vie d'une fiche, et courte quand il lui manque sa traduction.
+    Titre en diffusion : 6 h, COMME LE BORD DE LA PAGE (s-maxage=21600). À 1 h
+    il était rebâti jusqu'à 24 fois par jour, ~5 commandes Upstash chaque fois :
+    à 2 000 titres par jour, le plafond mensuel (500 K) y passait presque
+    (calcul du 04/12/2026, compteur réel ~105 K/mois avant ce chantier). */
 export const TTL_DONE_S = 24 * 60 * 60;
-export const TTL_AIRING_S = 60 * 60;
+export const TTL_AIRING_S = 6 * 60 * 60;
 export const TTL_PARTIAL_S = 10 * 60;
 
 export type FicheEntry = {

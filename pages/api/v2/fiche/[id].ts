@@ -9,7 +9,7 @@ import { FICHE_LANGS, apiUri, baseUrlOf, getFicheEntries } from "@/lib/anime/fic
  * la fiche en pop-up demande à l'ouverture (lib/anime/ficheEntries.ts).
  *
  * Une URL par titre et par langue, la même pour toutes les pages et tous les
- * visiteurs : Cloudflare la garde 24 h (1 h pour un titre en diffusion), et
+ * visiteurs : Cloudflare la garde 24 h (6 h pour un titre en diffusion), et
  * Vercel ne voit qu'un manqué par titre et par durée de vie. `v` n'est pas lu
  * ici : c'est la clé du bord (FICHE_V), changée avec la forme d'une fiche.
  *

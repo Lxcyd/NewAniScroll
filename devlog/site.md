@@ -2776,3 +2776,13 @@ images à l'intention, page par page).
   coût (~1 rebâtissage par jour et par titre).
 - Mesuré (local, React de dev) : fiche bâtie 0,29-0,32 s, CPU 15-32 ms ;
   fiche en copie 0,12 s, CPU < 1 ms. À remesurer sur dev (seuil 15 ms).
+- Mesuré sur dev (déployé) : CPU 39-328 ms par appel, faussé par les
+  démarrages à froid et par `process.cpuUsage` qui compte tout le processus
+  (réparations en arrière-plan, ton de la bannière avec sharp). En local, à
+  chaud, 12 constructions : 0-32 ms (médiane ~16 ms, pas de 15,6 ms sous
+  Windows), pics à 94-172 ms quand du travail de fond tourne.
+- Le compteur serré est Upstash, pas le CPU : ~5 commandes par construction.
+  Titre en diffusion passé de 1 h à 6 h (comme le bord de la page), sinon
+  jusqu'à 24 constructions par jour et par titre. Compteur Upstash réparé
+  (nouvelle clé de gestion, lecture seule) : ~3 500 commandes/jour, 21 % du
+  plafond projeté avant ce chantier.
