@@ -87,6 +87,12 @@ export function useNavOnLight(): boolean {
   return light;
 }
 
+/** Une mesure déjà connue (le paquet de fiches, /api/v2/fiche-bundle) : la
+    barre prend la bonne couleur au premier rendu, sans requête. */
+export function primeBannerTone(src: string, l: number): void {
+  if (src && Number.isFinite(l)) measured.set(src, l);
+}
+
 /** Mean luminance of the top of `src`, or null if it couldn't be measured. */
 async function probe(src: string): Promise<number | null> {
   const cached = measured.get(src);

@@ -8,6 +8,7 @@ import {
 } from "./resolveSeason";
 import { seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { isAnilistLikelyUp } from "./health";
+import { requireOnline } from "./offline";
 import {
   computeSeasonInfo,
   extractSeasonFromTitle,
@@ -226,6 +227,9 @@ function pickEdge(
 export async function resolveSeasonChain(startId: number): Promise<SeasonInfo> {
   const cached = await cacheGetJson<SeasonInfo>(REDIS_KEY_CHAIN(startId));
   if (cached) return cached;
+  // Hors ligne (paquet de fiches) : jamais de marche ni d'ecriture d'un
+  // resultat tire de copies incompletes.
+  requireOnline("seasons");
   // Route through the multi-signal resolver (Fribb + air-year arbitration +
   // hardened walk). It returns richer data; we project it to SeasonInfo here.
   // Falls back to the legacy walk only if the resolver throws (e.g. Fribb DB
@@ -358,6 +362,9 @@ export async function resolveSeasonList(
 ): Promise<SeasonEntry[]> {
   const cached = await cacheGetJson<SeasonEntry[]>(REDIS_KEY_LIST(startId));
   if (cached) return cached;
+  // Hors ligne (paquet de fiches) : jamais de marche ni d'ecriture d'un
+  // resultat tire de copies incompletes.
+  requireOnline("seasons");
   // Unified path: the season list now comes from the same franchise builder as
   // the season-number resolver (canonical + Fribb TMDB-restricted). Falls back
   // to the legacy walk only if the resolver throws.
@@ -405,6 +412,9 @@ const REDIS_KEY_FILMS = (id: number) => `bonusFilms:v10:${id}`;
 export async function resolveBonusFilms(startId: number): Promise<FilmVariant[]> {
   const cached = await cacheGetJson<FilmVariant[]>(REDIS_KEY_FILMS(startId));
   if (cached) return cached;
+  // Hors ligne (paquet de fiches) : jamais de marche ni d'ecriture d'un
+  // resultat tire de copies incompletes.
+  requireOnline("seasons");
   let result: FilmVariant[];
   try {
     result = await resolveFranchiseBonusFilms(startId);

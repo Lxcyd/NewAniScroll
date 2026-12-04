@@ -16,14 +16,17 @@
  *  - ✕ en haut à droite ; Retour du navigateur et Échap ferment aussi ;
  *  - un fondu court à l'ouverture (160 ms) et à la fermeture (120 ms).
  *
- * VITESSE, deux étages :
- *  1. LE HAUT DE FICHE (bannière, couverture, logo, titre, genres, synopsis)
- *     de chaque carte vue à l'écran : l'aperçu de survol /api/v2/preview v3
- *     (~1 Ko, caché 24 h au bord, lu dans Turso). Au clic, la feuille le peint
- *     tout de suite aux cotes du Hero (AnimeSkeleton) ;
- *  2. LA FICHE COMPLÈTE (/_next/data, ~70 Ko) : au survol (150 ms) et à
- *     l'appui seulement : une fiche froide coûte des points AniList (voir
- *     onCardSeen).
+ * VITESSE (04/12/2026, Luc : « tout doit être chargé avant même d'avoir
+ * cliqué, en une grosse requête ») :
+ *  1. LE PAQUET DE FICHES (/api/v2/fiche-bundle) : dès qu'une carte est vue,
+ *     son lot de 12 (ordre de la grille) part en UNE requête : les props
+ *     complètes de la fiche, le synopsis traduit, l'arbre des relations et le
+ *     ton de la bannière. Zéro appel AniList : Redis et Turso seulement. Puis
+ *     bannière, couverture et logo sont préchargés au repos. Au clic, la fiche
+ *     monte sans aucune requête ;
+ *  2. les titres que le paquet n'a pas pu servir sans AniList (`missing`)
+ *     gardent l'ancien chemin : l'aperçu /api/v2/preview à la vue, la fiche
+ *     (/_next/data) au survol (150 ms) et à l'appui.
  *  Rien en économie de données. La fiche est montée quand sa bannière et sa
  *  couverture sont décodées (150 ms d'attente au plus).
  *
@@ -54,14 +57,23 @@ import { coverUrl } from "@/lib/images/cover";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
+import { useTranslation } from "react-i18next";
+import { peekTranslation, primeTranslation } from "@/lib/i18n/useTranslatedText";
+import { primeBannerTone } from "@/lib/color/navContrast";
+import { primeTree } from "@/lib/anilist/treePrime";
+import { parseDescription } from "@/components/anime/v2/helpers";
 
 const ROUTE = "/en/anime/[...id]";
 const MOBILE_UA = /^.*(Android|android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini).*$/;
 const ANIME_LINK = /^\/(?:en|fr)\/anime\/(\d+)(?:\/[^/?#]*)?\/?$/;
 
-/** Combien de temps une fiche chargée reste prête dans la pop-up. Le SSR est
-    caché 6 h au bord : 10 min ne montrent rien de plus vieux que lui. */
-const DATA_HOLD_MS = 10 * 60_000;
+/** Combien de temps une fiche chargée reste prête dans la pop-up. Le SSR et le
+    paquet sont cachés 6 h au bord : 30 min ne montrent rien de plus vieux. */
+const DATA_HOLD_MS = 30 * 60_000;
+/** Taille d'un lot du paquet de fiches (le plafond du serveur). */
+const BUNDLE_SIZE = 12;
+/** Images du haut de fiche préchargées en même temps. */
+const IMG_CONCURRENCY = 6;
 const VISIBLE_MS = 300;
 const PREVIEW_MAX = 40;
 const DECODE_WAIT_MS = 150;
@@ -128,26 +140,100 @@ function dataHref(id: number): string {
 
 const dataCache = new Map<number, Promise<any>>();
 const dataReady = new Map<number, any>();
+function holdData(id: number, p: Promise<any>) {
+  dataCache.set(id, p);
+  setTimeout(() => {
+    if (dataCache.get(id) !== p) return;
+    dataCache.delete(id);
+    dataReady.delete(id);
+  }, DATA_HOLD_MS);
+}
 function loadFicheData(id: number): Promise<any> {
   let p = dataCache.get(id);
   if (!p) {
-    p = fetch(dataHref(id), { credentials: "same-origin", headers: { "x-nextjs-data": "1" } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((j) => {
-        if (!j?.pageProps || j.pageProps.__N_REDIRECT || j.notFound) throw new Error("redirection");
-        dataReady.set(id, j.pageProps);
-        return j.pageProps;
-      });
-    p.catch(() => dataCache.delete(id));
-    dataCache.set(id, p);
-    const mine = p;
-    setTimeout(() => {
-      if (dataCache.get(id) !== mine) return;
-      dataCache.delete(id);
-      dataReady.delete(id);
-    }, DATA_HOLD_MS);
+    // Son lot est en route : l'attendre plutôt que de demander la fiche seule.
+    const bundle = bundleOf.get(id);
+    p = (bundle ? bundle.catch(() => {}) : Promise.resolve()).then(() => {
+      if (dataReady.has(id)) return dataReady.get(id);
+      return fetch(dataHref(id), { credentials: "same-origin", headers: { "x-nextjs-data": "1" } })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((j) => {
+          if (!j?.pageProps || j.pageProps.__N_REDIRECT || j.notFound) throw new Error("redirection");
+          dataReady.set(id, j.pageProps);
+          return j.pageProps;
+        });
+    });
+    p.catch(() => dataCache.get(id) === p && dataCache.delete(id));
+    holdData(id, p);
   }
   return p;
+}
+
+/* ── Le paquet de fiches ─────────────────────────────────────────────── */
+
+/** La langue de l'interface (celle que lit useTranslatedText). */
+let uiLang = "en";
+/** Lot en route pour chaque titre. */
+const bundleOf = new Map<number, Promise<void>>();
+const bundleAsked = new Set<string>();
+
+/** Le texte exact qu'Overview traduit (même règle que le serveur). */
+function synopsisOf(info: any): string {
+  const t = parseDescription(info?.description).text || info?.malMeta?.synopsis || "";
+  return String(t).trim();
+}
+
+/** Un lot de cartes en UNE requête : fiche, traduction, relations, ton. */
+function loadBundle(ids: number[]) {
+  const sorted = [...new Set(ids)].sort((a, b) => a - b);
+  const key = `${uiLang}:${sorted.join(",")}`;
+  if (!sorted.length || bundleAsked.has(key)) return;
+  bundleAsked.add(key);
+  const p = fetch(`/api/v2/fiche-bundle?ids=${sorted.join(",")}&lang=${encodeURIComponent(uiLang)}`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((j: { entries: Record<string, any>; missing: number[] }) => {
+      const ua = isMobile() ? "iPhone" : null;
+      for (const [k, e] of Object.entries(j.entries || {})) {
+        const id = Number(k);
+        if (!e?.props?.info) continue;
+        const props = { ...e.props, initialUA: ua };
+        dataReady.set(id, props);
+        if (!dataCache.has(id)) holdData(id, Promise.resolve(props));
+        if (e.tr) primeTranslation(e.tr.src, uiLang, e.tr.text);
+        if (e.tree) primeTree(id, e.tree);
+        if (typeof e.tone === "number" && props.info.bannerImage) primeBannerTone(props.info.bannerImage, e.tone);
+        for (const u of heroImages(props)) queueImage(u);
+      }
+      // Les titres que le paquet n'a pas pu servir : l'aperçu, comme avant.
+      for (const id of j.missing || []) idle(() => fetchPreviewCapped(id));
+    })
+    .catch(() => {
+      bundleAsked.delete(key);
+      for (const id of sorted) idle(() => fetchPreviewCapped(id));
+    })
+    .finally(() => sorted.forEach((id) => bundleOf.get(id) === p && bundleOf.delete(id)));
+  sorted.forEach((id) => bundleOf.set(id, p));
+}
+
+/* Les images du haut de fiche, au repos et peu à la fois : elles ne doivent pas
+   passer devant les couvertures de la grille. */
+const imgQueue: string[] = [];
+let imgActive = 0;
+function queueImage(src: string) {
+  if (decoded.has(src)) return;
+  imgQueue.push(src);
+  pumpImages();
+}
+function pumpImages() {
+  while (imgActive < IMG_CONCURRENCY && imgQueue.length) {
+    const src = imgQueue.shift()!;
+    if (decoded.has(src)) continue;
+    imgActive++;
+    decodeImage(src, "low").finally(() => {
+      imgActive--;
+      idle(pumpImages, 1000);
+    });
+  }
 }
 
 /** Les images du haut de la fiche, aux URL exactes que le Hero demandera. */
@@ -161,10 +247,11 @@ function heroImages(props: any): string[] {
 }
 
 const decoded = new Map<string, Promise<void>>();
-function decodeImage(src: string): Promise<void> {
+function decodeImage(src: string, priority: "low" | "auto" = "auto"): Promise<void> {
   let p = decoded.get(src);
   if (!p) {
     const img = new window.Image();
+    (img as any).fetchPriority = priority;
     img.src = src;
     p = (img.decode ? img.decode() : Promise.resolve()).catch(() => {});
     decoded.set(src, p);
@@ -183,7 +270,12 @@ function warmHead(p: PreviewData | null) {
 /** Intention sur une carte (survol, appui) : les deux étages et leurs images. */
 function warm(id: number) {
   loadFichePage().catch(() => {});
-  fetchPreview(id).then(warmHead).catch(() => {});
+  const ready = dataReady.get(id);
+  if (ready) {
+    heroImages(ready).forEach((u) => void decodeImage(u));
+    return;
+  }
+  if (!bundleOf.has(id)) fetchPreview(id).then(warmHead).catch(() => {});
   loadFicheData(id)
     .then((props) => heroImages(props).forEach((u) => void decodeImage(u)))
     .catch(() => {});
@@ -192,8 +284,17 @@ function warm(id: number) {
 /** Le haut de fiche, peint avant la fiche : aperçu v3, sinon la carte. */
 function peekFor(id: number, card: Card | null, pref: any): AnimePeek {
   const p = peekPreview(id) || null;
-  const info = dataReady.get(id)?.info;
-  const logo = p?.titleImage ? { url: fanartSrcNow(p.titleImage.first) as string, kind: p.titleImage.kind } : null;
+  const full = dataReady.get(id);
+  const info = full?.info;
+  const t = full?.initialTitleImage;
+  const fullLogo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
+  const logo = fullLogo
+    ? { url: fanartSrcNow(fullLogo) as string, kind: t.kind }
+    : p?.titleImage
+      ? { url: fanartSrcNow(p.titleImage.first) as string, kind: p.titleImage.kind }
+      : null;
+  const src = info ? synopsisOf(info) : "";
+  const description = src ? (peekTranslation(src, uiLang) ?? src) : p?.description ?? null;
   const titleObj = p?.title ?? info?.title ?? card?.title ?? null;
   return {
     title: titleObj ? pickTitle(titleObj, pref) : null,
@@ -206,24 +307,24 @@ function peekFor(id: number, card: Card | null, pref: any): AnimePeek {
     genres: info?.genres ?? p?.genres ?? [],
     color: p?.coverImage?.color ?? card?.coverImage?.color ?? info?.coverImage?.color ?? null,
     logo,
-    description: p?.description ?? null,
+    description,
   };
 }
 
-/* Les cartes vues : l'aperçu seulement (40 au plus). Il lit Turso d'abord,
-   donc il ne coûte rien à AniList.
-   La fiche complète n'est plus préchargée à la vue (04/12/2026) : une fiche
-   froide coûte plusieurs points AniList, sur un budget de 30/min partagé par
-   TOUT le serveur. Six fiches par visiteur ont vidé la minute dès le premier
-   chargement en local, puis le catalogue lui-même a pris un 429 (page vide).
-   Elle part au survol et à l'appui (`warm`), une à la fois. */
-const seenPreview = new Set<number>();
-function onCardSeen(id: number) {
+/* Les cartes vues : leur LOT entier part dans le paquet de fiches, une
+   requête pour 12 cartes. Le paquet ne touche jamais AniList (Redis et Turso
+   seulement) : ce n'est pas le préchargement de fiches qui avait vidé la
+   minute AniList le 04/12 (six /_next/data froids par visiteur). Les titres
+   qu'il n'a pas pu servir reçoivent l'aperçu (40 au plus). */
+function onCardSeen(ids: number[]) {
   if (saveData()) return;
-  if (!seenPreview.has(id) && seenPreview.size < PREVIEW_MAX) {
-    seenPreview.add(id);
-    idle(() => void fetchPreview(id));
-  }
+  idle(() => loadBundle(ids));
+}
+const seenPreview = new Set<number>();
+function fetchPreviewCapped(id: number) {
+  if (seenPreview.has(id) || seenPreview.size >= PREVIEW_MAX) return;
+  seenPreview.add(id);
+  void fetchPreview(id);
 }
 
 /* ── La page ────────────────────────────────────────────────────────── */
@@ -237,6 +338,8 @@ const X_ICON = (
 export default function FichePopupLab() {
   const router = useRouter();
   const pref = useTitlePref();
+  const { i18n } = useTranslation();
+  uiLang = i18n.language || "en";
   const [cards, setCards] = useState<Card[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [peek, setPeek] = useState<AnimePeek | null>(null);
@@ -290,7 +393,16 @@ export default function FichePopupLab() {
         for (const e of entries) {
           const id = Number((e.target as HTMLElement).dataset.id);
           if (e.isIntersecting) {
-            timers.set(e.target, window.setTimeout(() => onCardSeen(id), VISIBLE_MS));
+            timers.set(
+              e.target,
+              window.setTimeout(() => {
+                // Le lot de 12 de la carte, dans l'ordre de la grille : le même
+                // pour tous les visiteurs, donc gardé par le CDN.
+                const i = cards.findIndex((c) => c.id === id);
+                const from = i - (i % BUNDLE_SIZE);
+                onCardSeen(cards.slice(from, from + BUNDLE_SIZE).map((c) => c.id));
+              }, VISIBLE_MS),
+            );
           } else {
             const t = timers.get(e.target);
             if (t != null) clearTimeout(t);
@@ -346,8 +458,9 @@ export default function FichePopupLab() {
       // Une fiche ouverte depuis une autre (relations) : on repart du haut.
       if (sheet.current) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 
-      // L'aperçu pas encore là (carte jamais vue) : il remplit le haut dès son arrivée.
-      if (!head) {
+      // L'aperçu pas encore là (carte jamais vue, ni dans un paquet) : il
+      // remplit le haut dès son arrivée.
+      if (!head && !dataReady.has(id)) {
         fetchPreview(id)
           .then((p) => {
             warmHead(p);
@@ -362,7 +475,7 @@ export default function FichePopupLab() {
       const dataP = loadFicheData(id).then((d) => ((data = data < 0 ? since() : data), d));
       Promise.all([codeP, dataP])
         .then(async ([Page, props]) => {
-          const imgs = heroImages(props).slice(0, 2).map(decodeImage);
+          const imgs = heroImages(props).slice(0, 2).map((u) => decodeImage(u));
           await Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]);
           /* Pas de montage de la fiche complète PENDANT le fondu : mesuré,
              il gelait la page 180 ms en pleine animation.

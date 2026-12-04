@@ -2611,3 +2611,30 @@ ou a l'appui. URL poussee = `/fr/anime/<id>` avec un etat `__N` que le routeur
 comprend ; Retour/Echap/clic a cote ferment. Navbar et pied de la fiche caches
 dans la feuille. Local : 1re ouverture 625 ms (dev froid), 2e 7 ms ; Retour
 referme et rend le defilement.
+
+### 04/12/2026 — Pop-up : le paquet de fiches (tout précharger à la vue, zéro AniList)
+
+Demande de Luc : tout ce que la fiche charge (infos, logo, relations,
+traduction, ton de la bannière) doit être là avant le clic, en une grosse
+requête, sans épuiser AniList ni Turso.
+
+- `/api/v2/fiche-bundle?ids=…(12)&lang=fr` : les props EXACTES de la page
+  (calcul extrait dans `lib/anime/ficheProps.ts`, partagé avec
+  `getServerSideProps`), le synopsis traduit, l'arbre des relations s'il est en
+  Redis, la luminance de la bannière. Fiches lues dans Redis (`MGET anime:v6`)
+  puis Turso en une requête `IN` (`getCachedAnimeMany`, 24 lignes pour 12).
+- Zéro AniList garanti par `lib/anilist/offline.ts` (`AsyncLocalStorage`) :
+  `anilistFetch` rend null, `getMediaMeta` lit Turso même périmé, les marcheurs
+  de saisons refusent de calculer (jamais d'écriture tirée de copies
+  incomplètes) et le titre part dans `missing` → ancien chemin (aperçu, fiche
+  au survol). En-tête `x-bundle: built= missing= offline-blocked=`.
+- Client : une requête par lot de 12 cartes (ordre de la grille, même clé pour
+  tous → CDN 6 h ; 10 min si incomplet). Amorces `primeTranslation`,
+  `primeBannerTone`, `primeTree` (lib/anilist/treePrime.ts) ; images du haut
+  préchargées 6 à la fois en priorité basse.
+- Local, trending page 1 : 1 requête pour les 12 cartes visibles (70 Ko gzip),
+  props identiques à `/_next/data` (diff vide sur 21 et 212503). Au clic :
+  « données prêt », fiche en ~210-250 ms, synopsis déjà en français, aucune
+  requête translate / _next/data / relations (sauf arbre jamais marché).
+- `sharp` cassé en local : le ton n'y est pas mesuré (import rendu dynamique
+  pour ne pas faire tomber la route) ; un échec est noté un jour en Redis.

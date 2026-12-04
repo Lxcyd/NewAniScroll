@@ -1,6 +1,7 @@
 import { redis } from "@/lib/redis";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import { isAnilistLikelyUp } from "./health";
+import { isOffline, noteBlocked } from "./offline";
 
 /**
  * Central choke point for every server-side AniList GraphQL request.
@@ -248,6 +249,12 @@ export async function anilistFetch(opts: FetchOpts): Promise<Json | null> {
   /* Simulation de panne (local) : `ANILIST_SIMULATE_DOWN=1` dans l'env du
      serveur. Rien n'est écrit dans Redis, la panne ne fuit pas vers dev/prod. */
   if (process.env.ANILIST_SIMULATE_DOWN) return null;
+  /* Mode hors ligne (paquet de fiches, lib/anilist/offline.ts) : pas un point
+     AniList, pas même une lecture du cache de réponses. */
+  if (isOffline()) {
+    noteBlocked(label);
+    return null;
+  }
 
   const body = JSON.stringify({ query, variables });
   const dedupKey = `${authToken ? `u:${authToken.slice(0, 12)}|` : ""}${hashKey(body)}`;

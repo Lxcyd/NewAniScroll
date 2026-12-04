@@ -63,6 +63,19 @@ function translateOne(text: string, lang: string): Promise<string> {
   return p;
 }
 
+/** Une traduction déjà connue (le paquet de fiches, /api/v2/fiche-bundle) :
+    le hook la rend dès le premier rendu, sans requête. */
+export function primeTranslation(source: string, lang: string, translated: string) {
+  const text = (source || "").trim();
+  if (!text || !translated || !lang || lang === "en") return;
+  memCache.set(cacheKeyOf(text, lang), translated);
+}
+
+/** Lecture synchrone (l'aperçu de la pop-up). */
+export function peekTranslation(source: string, lang: string): string | undefined {
+  return memCache.get(cacheKeyOf((source || "").trim(), lang));
+}
+
 /**
  * Warm the cache for a batch of strings (e.g. every hero-carousel synopsis)
  * so they're already translated by the time the user reaches each slide.

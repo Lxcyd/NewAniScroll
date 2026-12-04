@@ -9,7 +9,6 @@ import {
   markPlannedFailed,
 } from "@/lib/watch/sourcePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
-import { ogCardUrl } from "@/lib/og/sign";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
@@ -37,16 +36,15 @@ import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { chargeFrembedCatalog, sansFrembed } from "@/lib/watch/frembedCatalog";
 import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
 import { getCachedAnime } from "@/lib/db/anime";
-import { totalAnimeCharacters } from "@/lib/db/animeCharacters";
-import { loadFanarts } from "@/lib/db/fanarts";
-import { getMalMeta, type MalMeta } from "@/lib/jikan/animeMeta";
-import { resolveSeasonChain, resolveSeasonList, resolveBonusFilms, SeasonEntry } from "@/lib/anilist/seasonChain";
+import type { SeasonEntry } from "@/lib/anilist/seasonChain";
+import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import InfoPage from "@/components/anime/v2/InfoPage";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
+import { takePrimedTree } from "@/lib/anilist/treePrime";
 /* La mise en page telephone dans son propre chunk (~27 Ko bruts, 29 % du chunk
    de la page) : un PC ne la telechargeait que pour ne jamais la rendre. Le rendu
    serveur est GARDE (pas de `ssr: false`) : quand le serveur la rend pour un
@@ -56,9 +54,7 @@ const InfoPageMobile = dynamic(
   () => import("@/components/anime/v2/mobile/InfoPageMobile"),
 );
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
-import { pickTitleImage, collectArtworks, slugifyTitle, SeasonInfo, TitleImage } from "@/components/anime/v2/helpers";
-import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
-import { resolveHeroBanner } from "@/lib/images/heroBanner";
+import { slugifyTitle, SeasonInfo, TitleImage } from "@/components/anime/v2/helpers";
 
 import type { FanartsMeta } from "@/components/anime/v2/helpers";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -878,7 +874,9 @@ export default function Info({
             `key` because next/head keeps ONE tag per key: without it a re-render
             of this page emitted the tag again, and the console carried three
             copies of the same "preloaded but not used" complaint. */}
-        {info?.id && (
+        {/* Pas quand l'arbre est déjà là (paquet de fiches de la pop-up) :
+            le préchargement partirait pour rien. */}
+        {info?.id && !takePrimedTree(Number(info.id)) && (
           <link
             key="preload-relations-tree"
             rel="preload"
@@ -989,28 +987,6 @@ function appendPreloadHeader(res: any, url: string): void {
    in normal dev/prod. Logs to one line per request so it's easy to grep
    and doesn't drown the terminal. */
 const PROFILE_SSR = process.env.PROFILE_SSR === "1";
-/**
- * La ligne Turso a-t-elle ete ecrite par CETTE page (mediaInfoQuery) ?
- *
- * `anime.data` est ecrit par trois requetes differentes et fusionne en surface
- * (lib/db/anime.ts, upsertAnime) : une ecriture de la page de lecture remplace
- * `tags`, `recommendations` et `studios` par sa version, qui n'a pas les
- * sous-champs que la page affiche. On verifie donc ces sous-champs-la, pas un
- * indicateur de premier niveau qui survivrait a la fusion.
- */
-function hasInfoShape(d: any): boolean {
-  if (!d || typeof d !== "object") return false;
-  for (const k of ["siteUrl", "tags", "studios", "relations", "recommendations", "rankings", "externalLinks"]) {
-    if (!(k in d)) return false;
-  }
-  if (!d.coverImage || !(d.title?.userPreferred || d.title?.romaji || d.title?.english)) return false;
-  if (Array.isArray(d.tags) && d.tags.length && !("isGeneralSpoiler" in (d.tags[0] ?? {}))) return false;
-  const rec = d.recommendations?.nodes?.find((n: any) => n?.mediaRecommendation)?.mediaRecommendation;
-  if (rec && !("averageScore" in rec && "seasonYear" in rec)) return false;
-  const studio = d.studios?.edges?.[0]?.node;
-  if (studio && !("siteUrl" in studio)) return false;
-  return true;
-}
 
 /* Les etapes du rendu, toujours dans l'en-tete `Server-Timing` (25/11/2026,
    passe vitesse) : les journaux de fonction ne sont pas lisibles par le CLI sur
@@ -1044,45 +1020,6 @@ function makeTimer(res?: { setHeader?: (k: string, v: string) => unknown; header
   };
 }
 
-/* Collapse the fanart payload to the two counts the tab bar needs. The rows go
-   over the wire only when a tab that reads them is opened — see FanartsMeta and
-   lib/hooks/useFanarts. */
-function toFanartsMeta(fanarts: any): FanartsMeta | null {
-  if (!fanarts) return null;
-  return {
-    total: fanarts.total ?? 0,
-    artworkCount: collectArtworks(fanarts).length,
-  };
-}
-
-/* Drop the cast from the `info` that goes into __NEXT_DATA__.
-
-   It is ~12 KB on a big title and only the Characters tab reads it — a tab body
-   that <Tabs> does not even mount until its tab is clicked, at which point
-   CharactersTab pulls the rows from /api/v2/characters/[id]. The count is kept
-   inline so the tab badge is correct on first paint.
-
-   Applied at the props boundary only: the Redis blob under `anime:v6:<id>` and
-   the media cache primed by primeMediaCache both keep the full object, so
-   nothing downstream (the watch page, /api/v2/media) loses a field. */
-function stripCharacters(info: any, total: number | null = null): any {
-  if (!info?.characters) return total != null ? { ...info, charactersCount: total } : info;
-  const { characters, ...rest } = info;
-  /* TOUS les personnages (anime_characters, 24/10/2026) quand ils sont
-     relevés ; sinon les 25 de la fiche, le plafond d'une page AniList. */
-  return { ...rest, charactersCount: total ?? characters?.edges?.length ?? 0 };
-}
-
-/* MAL-only facts (French title, age rating) ride on `info` at the props
-   boundary, like the hero banner — never in the shared Redis blob. MAL's
-   synopsis only travels when AniList has none: it is the fallback, not a
-   second text. */
-function withMalMeta(info: any, meta: MalMeta | null): any {
-  if (!meta) return info;
-  const synopsis = info?.description ? null : meta.synopsis;
-  if (!meta.titleFr && !meta.rating && !synopsis) return info;
-  return { ...info, malMeta: { titleFr: meta.titleFr, rating: meta.rating, synopsis } };
-}
 
 export async function getServerSideProps(ctx: any) {
   const { id, notfound } = ctx.query;
@@ -1192,15 +1129,8 @@ export async function getServerSideProps(ctx: any) {
 
   /**
    * Everything after the AniList payload is known — identical whether it came
-   * out of Redis or was just fetched, so it is written once.
-   *
-   * The season walkers (slowest, id-only — the payload is already primed into
-   * the media cache on a miss) start immediately; fanarts + TMDB run alongside
-   * and resolve first so the title image is picked while the walkers finish.
-   * `resolveHeroBanner` rides in the last wave rather than ahead of it: it only
-   * needs `tmdb.backdrop`, and getServerSideProps does not flush headers early
-   * anyway, so a separate await would only add a serial round-trip to every
-   * edge-cache MISS of the busiest page.
+   * out of Redis or was just fetched, so it is written once, in
+   * lib/anime/ficheProps.ts (shared with /api/v2/fiche-bundle).
    *
    * `pending` is anything that must finish before the response (the Redis write
    * on a miss) without delaying the reads.
@@ -1211,82 +1141,20 @@ export async function getServerSideProps(ctx: any) {
     label: string,
     pending: Promise<unknown> = Promise.resolve(),
   ) => {
-    // The cover URL is already in `info`: a Link: preload header lets the
-    // browser start on it long before the HTML arrives.
-    const coverUrl = info?.coverImage?.extraLarge || info?.coverImage?.large;
-    /* Pas sur la variante mobile (25/11/2026, passe vitesse) : l'image
-       principale y est la BANNIERE, et une couverture prechargee au meme rang
-       (134 Ko, priorite haute) la retardait — mesure en 4G lente, banniere
-       demandee a 0,3 s, arrivee a 9 s. La couverture se charge par son <img>. */
-    if (coverUrl && !initialUA) appendPreloadHeader(ctx.res, coverUrl);
-
-    const seasonInfoP = resolveSeasonChain(animeIdNum).catch(
-      () => ({ number: null, total: null }),
-    );
-    const seasonListP = resolveSeasonList(animeIdNum).catch(() => [] as SeasonEntry[]);
-    const bonusFilmsP = resolveBonusFilms(animeIdNum).catch(() => [] as FilmVariant[]);
-    const malMetaP = getMalMeta(info?.idMal).catch(() => null);
-    /* Une ligne Turso : le vrai nombre de personnages, pour le badge. */
-    const charTotalP = totalAnimeCharacters(animeIdNum);
-
-    // Single-row Turso reads, typically <50 ms. When TMDB_API_KEY is unset
-    // getTmdbAnimeImages returns without touching anything.
-    const [fanarts, tmdb] = await Promise.all([
-      loadFanarts(animeIdNum).catch(() => null),
-      getTmdbAnimeImages(animeIdNum).catch(() => ({ backdrop: null, logo: null })),
-    ]);
-    timer.mark("fanarts");
-    const initialTitleImage = pickTitleImage(fanarts, tmdb.logo, animeIdNum);
-    const fanartsMeta = toFanartsMeta(fanarts);
-    // No clearart preload header: the <img> may swap to assets.fanart.tv on
-    // proxy error, leaving a proxy-URL preload unconsumed ("preloaded but not
-    // used"). preconnect handles the latency.
-
-    const [heroBanner, seasonInfo, seasonList, bonusFilms, malMeta, charTotal] = await Promise.all([
-      resolveHeroBanner(info?.bannerImage, tmdb.backdrop).catch(() => null),
-      seasonInfoP,
-      seasonListP,
-      bonusFilmsP,
-      malMetaP,
-      charTotalP,
+    const props = await buildFicheProps({
+      id: animeIdNum,
+      info,
+      color,
+      baseUrl,
+      api: API_URI,
+      initialUA,
+      chapterNotFound,
       pending,
-    ]);
-    if (heroBanner) appendPreloadHeader(ctx.res, heroBanner);
+      onPreload: (url) => appendPreloadHeader(ctx.res, url),
+      mark: (l) => timer.mark(l),
+    });
     timer.end(label);
-
-    /* Shallow copy, never a mutation: `info` is the shared AniList blob
-       (straight out of Redis, or what was just written there). Writing the
-       TMDB URL onto it would leak a TMDB backdrop into that payload for 30
-       days. */
-    const servedInfo = withMalMeta(
-      stripCharacters(heroBanner ? { ...info, bannerImage: heroBanner } : info, charTotal),
-      malMeta,
-    );
-    /* V2-A-8 (28/11/2026) : la carte de partage, signée ici (un HMAC, pas de
-       requête). Mêmes paramètres que l'ancien calcul du composant. */
-    const ogImageUrl = await ogCardUrl(baseUrl, servedInfo).catch(() => null);
-
-    return {
-      props: {
-        info: servedInfo,
-        ogImageUrl,
-        color,
-        api: API_URI,
-        chapterNotFound: chapterNotFound || null,
-        fanartsMeta,
-        initialTitleImage,
-        seasonInfo,
-        seasonList,
-        bonusFilms,
-        // Per-user fields hydrate client-side (see the component) so this SSR
-        // payload stays identical for everyone → edge-cacheable.
-        initialFav: false,
-        initialStatusLabel: null,
-        initialProgress: 0,
-        initialUA,
-        baseUrl,
-      },
-    };
+    return { props };
   };
 
   if (parsedCache?.info && cacheUsable) {
@@ -1383,11 +1251,7 @@ export async function getServerSideProps(ctx: any) {
     return { notFound: true };
   }
 
-  const textColor = setTxtColor(data?.coverImage?.color);
-  const color = {
-    backgroundColor: `${data?.coverImage?.color || "#ffff"}`,
-    color: textColor,
-  };
+  const color = colorFor(data);
 
   // Still awaited with the rest (inside finishProps) so the write can't be cut
   // off when the response returns — it just no longer delays anything else.
@@ -1402,18 +1266,4 @@ export async function getServerSideProps(ctx: any) {
   /* `data` is what redis.set just persisted as the shared AniList blob, and
      finishProps only ever spreads it — it stays free of TMDB URLs. */
   return finishProps(data, color, `cache-miss id=${id?.[0]}`, cacheWriteP);
-}
-
-function getBrightness(hexColor: { match: (arg0: RegExp) => any[] } | null) {
-  if (!hexColor) return 200;
-  const rgb = hexColor
-    .match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i)
-    .slice(1)
-    .map((x: string) => parseInt(x, 16));
-  return (299 * rgb[0] + 587 * rgb[1] + 114 * rgb[2]) / 1000;
-}
-
-function setTxtColor(hexColor: { match: (arg0: RegExp) => any[] } | null) {
-  const brightness = getBrightness(hexColor);
-  return brightness < 150 ? "#fff" : "#000";
 }

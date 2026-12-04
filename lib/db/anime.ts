@@ -127,6 +127,36 @@ export async function getCachedAnime(id: number): Promise<CachedAnime | null> {
 }
 
 /**
+ * Plusieurs lignes `anime` en UNE requête (clé primaire, `IN`) : le paquet de
+ * fiches (/api/v2/fiche-bundle). Une ligne lue par titre présent, comme
+ * `getCachedAnime`, mais un seul aller-retour. Pas de mise à jour de
+ * `last_accessed_at` : un préchargement ne dit pas qu'un visiteur a ouvert la
+ * fiche.
+ */
+export async function getCachedAnimeMany(ids: number[]): Promise<Map<number, CachedAnime>> {
+  const out = new Map<number, CachedAnime>();
+  const db = getTursoClient();
+  if (!db || ids.length === 0) return out;
+  const now = Math.floor(Date.now() / 1000);
+  const r = await db.execute({
+    sql: `SELECT id, status, data, last_fetched_at, expires_at
+            FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`,
+    args: ids,
+  });
+  for (const row of r.rows as any[]) {
+    out.set(Number(row.id), {
+      id: Number(row.id),
+      data: typeof row.data === "string" ? JSON.parse(row.data) : row.data,
+      status: row.status as AnimeStatus | null,
+      lastFetchedAt: Number(row.last_fetched_at),
+      expiresAt: Number(row.expires_at),
+      isStale: Number(row.expires_at) < now,
+    });
+  }
+  return out;
+}
+
+/**
  * Les bandes-annonces YouTube de plusieurs animés, en UNE requête.
  *
  * Elle existe parce que la liste d'un profil en demande des centaines à la

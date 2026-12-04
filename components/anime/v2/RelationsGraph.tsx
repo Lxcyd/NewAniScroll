@@ -18,6 +18,7 @@ import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
+import { takePrimedTree } from "@/lib/anilist/treePrime";
 
 /**
  * Franchise graph — a port of Hayase's relations view.
@@ -797,7 +798,7 @@ export default function RelationsGraph({
      * reason: a card hidden on One Piece has no meaning here, and neither does
      * a selection or a hand-moved position keyed on ids that are gone.
      */
-    const cached = treeCache.get(currentId);
+    const cached = treeCache.get(currentId) ?? (takePrimedTree(currentId) as any);
     setTree(cached ?? { nodes: [], edges: [] });
     setHidden(new Set());
     setMoved(new Map());

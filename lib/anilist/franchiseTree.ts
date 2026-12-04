@@ -454,6 +454,38 @@ function remember(id: number, tree: FranchiseTree): void {
  * that lies under load is worse than none — that is the exact shape of the
  * measurement mistakes this feature was written to stop making.
  */
+/**
+ * Les arbres DÉJÀ connus de plusieurs titres, sans jamais marcher : la mémoire,
+ * puis UN `MGET` pour le reste. Pour le paquet de fiches
+ * (/api/v2/fiche-bundle) : un arbre absent reste au chemin normal (la route
+ * `relations/tree` au montage du graphe), il n'est pas deviné ici.
+ */
+export async function peekFranchiseTrees(ids: number[]): Promise<Map<number, FranchiseTree>> {
+  const out = new Map<number, FranchiseTree>();
+  const rest: number[] = [];
+  for (const id of ids) {
+    const hit = memo.get(id);
+    if (hit && Date.now() - hit.at < MEMO_TTL_MS && hit.tree.nodes.length) out.set(id, hit.tree);
+    else rest.push(id);
+  }
+  if (!rest.length || !redis) return out;
+  try {
+    const raws = await redis.mget(...rest.map(cacheKey));
+    raws.forEach((raw, i) => {
+      if (!raw) return;
+      try {
+        const tree = JSON.parse(raw) as FranchiseTree;
+        if (Array.isArray(tree?.nodes) && tree.nodes.length && !tree.partial) out.set(rest[i], tree);
+      } catch {
+        /* une entrée illisible : le graphe la redemandera */
+      }
+    });
+  } catch {
+    /* Upstash indisponible : rien de préchargé, rien de cassé */
+  }
+  return out;
+}
+
 export type TreeSource = "memo" | "redis" | "walk";
 export type TreeMeta = { source: TreeSource };
 

@@ -192,6 +192,11 @@ ses propres points (30/min par IP) et rien ne serait mis en cache.
 - ~~Au repos : les 6 premières cartes visibles~~ : retiré le 04/12/2026, il
   vidait le budget AniList du serveur (voir § 3). À reconsidérer seulement si
   la fiche cesse d'appeler AniList quand Turso a le titre.
+- **Fait le 04/12/2026 autrement : le paquet de fiches.** `/api/v2/fiche-bundle`
+  sert la fiche complète (+ traduction, relations, ton) de 12 cartes en une
+  requête, sans AniList (Redis puis Turso `IN`, garde `lib/anilist/offline.ts`).
+  Les titres qu'il ne peut pas servir hors ligne gardent survol/appui. Voir
+  devlog/site.md.
 - Ce qui est préchargé est donné au routeur (`router.sdc`, déjà fait par
   `warmAnimeData`) : une vraie navigation en profite aussi.
 

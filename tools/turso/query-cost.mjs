@@ -120,6 +120,15 @@ const CASES = [
     max: 10,
   },
   {
+    name: "fiches de 12 animés (getCachedAnimeMany, paquet de fiches)",
+    db: "cache",
+    source: ["lib/db/anime.ts", "FROM anime WHERE id IN (${ids.map(() => \"?\").join(\",\")})"],
+    sql: `SELECT id, status, data, last_fetched_at, expires_at
+            FROM anime WHERE id IN (${ph(12)})`,
+    args: top.slice(0, 12),
+    max: 30,
+  },
+  {
     name: "correspondance anizone d'un anime (getAnizoneMap)",
     db: "cache",
     source: ["lib/db/anizoneMap.ts", "FROM anizone_map WHERE ani_id = ?"],
