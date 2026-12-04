@@ -2646,3 +2646,18 @@ requête, sans épuiser AniList ni Turso.
   manquant (BLEACH : 5 saisons identiques à la page). Le Hero ne rejoue plus
   `mmFadeUp` quand le squelette a déjà peint le logo (lib/images/logoShown.ts,
   vaut aussi pour la navigation normale). Réponse : `why` par manquant.
+
+**04/12/2026 (suite 2) — pop-up : vrai haut de fiche, logo qui monte une fois.**
+Retours de Luc : plus d'animation sur le logo, couverture qui « bouge », boutons
+Regarder / Ajouter à la liste trop lents. Mesuré image par image (CDP) :
+- les boutons restaient gris ~350-550 ms (fondu + rendu de la fiche entière)
+  alors que les données étaient là. La pop-up peint maintenant le VRAI Hero
+  (mêmes props, état de liste lu dans les copies : `lib/list/seedStatus.ts`)
+  dès le clic, le squelette ne sert plus qu'aux titres sans données ;
+  la fiche part aussi de ces copies en pop-up (pas de « … » au montage) ;
+- couverture : le squelette la recadrait en 2/3, le Hero la montre à son
+  ratio (339 px au lieu de 360) ; et dans le Hero elle faisait 2 px avant
+  décodage. Les deux en `aspect-ratio: auto 2 / 3` ;
+- logo : l'entrée `mmFadeUp` est lancée par le premier qui le peint et
+  REPRISE par le suivant au même instant (`lib/images/logoShown.ts`),
+  mesurée au montage (`useLayoutEffect`), pas au rendu (700 ms de retard).

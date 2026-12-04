@@ -52,7 +52,13 @@ import {
 } from "react";
 
 import { Navbar } from "@/components/shared/NavBar";
-import AnimeSkeleton, { type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
+import AnimeSkeleton, { DesktopBelow, type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
+import Hero from "@/components/anime/v2/Hero";
+import heroStyles from "@/components/anime/v2/styles.module.css";
+import { slugifyTitle } from "@/components/anime/v2/helpers";
+import { seedListStatus, resumeWatchUrl } from "@/lib/list/seedStatus";
+import { DEFAULT_SERVER_ID } from "@/lib/servers";
+import { useSession } from "next-auth/react";
 import PageScrollbar from "@/components/shared/PageScrollbar";
 import { coverUrl } from "@/lib/images/cover";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
@@ -324,6 +330,43 @@ function peekFor(id: number, card: Card | null, pref: any): AnimePeek {
   };
 }
 
+const noop = () => {};
+
+/* LE VRAI HAUT DE FICHE, avant la fiche (04/12/2026, Luc : « les boutons
+   Regarder et Ajouter à la liste mettent trop de temps »). Les données
+   déjà là (paquet), la fiche entière attend quand même la fin du fondu et son
+   propre rendu (~350 ms) : le squelette montrait des boutons gris pendant ce
+   temps, un logo et une couverture placés à peu près. Ici c'est le Hero de la
+   fiche, avec les mêmes props et l'état de liste lu dans les copies : la
+   fiche qui le remplace peint exactement la même chose. Bureau seulement
+   (le mobile a son propre haut, MHero). */
+function HeroHead({ props, description, userName, guest }: { props: any; description: string | null; userName?: string | null; guest: boolean }) {
+  const info = props.info;
+  const [seed] = useState(() => seedListStatus(Number(info.id), userName, guest));
+  const watchUrl = resumeWatchUrl(info, seed?.progress ?? 0, slugifyTitle(info.title), DEFAULT_SERVER_ID);
+  const ratingRank = info.rankings?.find((r: any) => r.type === "RATED" && r.allTime)?.rank ?? null;
+  return (
+    <main>
+      <div className={heroStyles.root}>
+        <Hero
+          info={info}
+          titleImage={props.initialTitleImage ?? null}
+          seasonInfo={props.seasonInfo}
+          watchUrl={watchUrl}
+          statusLabel={seed?.statusLabel ?? null}
+          statusResolved={!!seed}
+          fav={!!props.initialFav}
+          onOpenListEditor={noop}
+          onToggleFav={noop}
+          ratingRank={ratingRank}
+          favRank={null}
+        />
+        <DesktopBelow peek={{ description }} />
+      </div>
+    </main>
+  );
+}
+
 /* Les cartes vues : leur LOT entier part dans le paquet de fiches, une
    requête pour 12 cartes. Le paquet ne touche jamais AniList (Redis et Turso
    seulement) : ce n'est pas le préchargement de fiches qui avait vidé la
@@ -353,6 +396,7 @@ export default function FichePopupLab() {
   const pref = useTitlePref();
   const { i18n } = useTranslation();
   uiLang = i18n.language || "en";
+  const { data: session, status: sessionStatus }: any = useSession();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [peek, setPeek] = useState<AnimePeek | null>(null);
@@ -735,6 +779,14 @@ export default function FichePopupLab() {
                   </a>
                 </div>
               </div>
+            ) : peek && !mobile && dataReady.get(openId)?.info && !dataReady.get(openId).info.isAdult ? (
+              <HeroHead
+                key={openId}
+                props={dataReady.get(openId)}
+                description={peek.description ?? null}
+                userName={session?.user?.name}
+                guest={sessionStatus === "unauthenticated"}
+              />
             ) : peek ? (
               <AnimeSkeleton peek={peek} mobile={mobile} />
             ) : null}

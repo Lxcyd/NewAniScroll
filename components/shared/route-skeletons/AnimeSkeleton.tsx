@@ -1,4 +1,5 @@
-import { markLogoShown } from "@/lib/images/logoShown";
+import { useState } from "react";
+import { logoEntranceDelay, logoEntranceStyle, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
 import { Bone } from "./Bone";
 
 /*
@@ -36,9 +37,13 @@ const ART_MASK = [
   "linear-gradient(to top, #222 0%, #fff 10%, #fff 100%)",
 ].join(", ");
 
-/** Les cotes de Hero.tsx (hStyles.titleArt / titleArtPlain). */
+/** Les cotes de Hero.tsx (hStyles.titleArt / titleArtPlain), dans la même
+ *  enveloppe (span en ligne, marge -40) : le logo ne saute pas quand la fiche
+ *  prend le relais. L'entrée est lancée ici, la fiche la reprend
+ *  (lib/images/logoShown). */
 function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string }) {
-  const base = { maxHeight: 300, maxWidth: "100%", width: "auto", objectFit: "contain" as const };
+  const [delay] = useState(() => logoEntranceDelay([logo.url]));
+  const base = { maxHeight: 300, maxWidth: "100%", width: "auto", objectFit: "contain" as const, marginTop: -40 };
   const style =
     logo.kind === "clearart"
       ? {
@@ -54,18 +59,12 @@ function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string
           WebkitMaskComposite: "source-in",
         }
       : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
-  // eslint-disable-next-line @next/next/no-img-element
   return (
-    <img
-      src={logo.url}
-      alt={alt}
-      style={style as any}
-      // Peint ici : la fiche qui suit ne rejoue pas l'entrée (lib/images/logoShown).
-      ref={(el) => {
-        if (el?.complete && el.naturalWidth) markLogoShown(logo.url);
-      }}
-      onLoad={() => markLogoShown(logo.url)}
-    />
+    <span style={{ display: "inline-block", animation: logoEntranceStyle(delay), willChange: "transform, opacity" }}>
+      <style>{MM_FADE_UP_CSS}</style>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo.url} alt={alt} style={style as any} />
+    </span>
   );
 }
 
@@ -141,8 +140,10 @@ function Desktop({ peek }: { peek: AnimePeek }) {
                 alt=""
                 style={{
                   width: 240,
-                  aspectRatio: "2 / 3",
-                  objectFit: "cover",
+                  /* Le ratio réel de l'image, comme le Hero (hauteur auto) : en
+                     2/3 forcé elle était recadrée puis « bougeait » à
+                     l'arrivée de la fiche. 2/3 seulement avant le chargement. */
+                  aspectRatio: "auto 2 / 3",
                   display: "block",
                   borderRadius: 12,
                   border: "1px solid rgba(255,255,255,0.1)",
@@ -156,14 +157,15 @@ function Desktop({ peek }: { peek: AnimePeek }) {
           </div>
 
           {/* COL 2 — titre, chiffres, genres */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "center", textAlign: "center", paddingTop: 75, minWidth: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "center", justifyContent: "center", textAlign: "center", paddingTop: 75, minWidth: 0 }}>
             {/* La place du logo-titre (Hero : maxHeight 300, marginTop -40) :
                 sans elle, chiffres et genres remontaient de ~200 px et
                 sautaient a l'arrivee de la page. */}
-            <div style={{ minHeight: 280, marginTop: -40, display: "flex", alignItems: "center", justifyContent: "center", width: "100%" }}>
             {peek.logo ? (
               <Logo logo={peek.logo} alt={peek.title || ""} />
-            ) : peek.title ? (
+            ) : (
+            <div style={{ minHeight: 280, marginTop: -40, display: "flex", alignItems: "center", justifyContent: "center", width: "100%" }}>
+            {peek.title ? (
               <h1
                 style={{
                   fontSize: 56,
@@ -184,6 +186,7 @@ function Desktop({ peek }: { peek: AnimePeek }) {
               <Bone style={{ width: "60%", height: 56 }} />
             )}
             </div>
+            )}
             <div style={{ display: "flex", gap: 24, justifyContent: "center" }}>
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
@@ -204,6 +207,16 @@ function Desktop({ peek }: { peek: AnimePeek }) {
         </div>
       </div>
 
+      <DesktopBelow peek={peek} />
+    </div>
+  );
+}
+
+/** Sous le haut de fiche : onglets et premier bloc. Seul, sous le vrai Hero
+ *  quand la pop-up a déjà les données (pages/en/lab/fiche-popup.tsx). */
+export function DesktopBelow({ peek }: { peek: Pick<AnimePeek, "description"> }) {
+  return (
+    <>
       {/* Onglets + premier bloc */}
       <div style={{ maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 24 }}>
         <div style={{ display: "flex", gap: 10, borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: 12 }}>
@@ -229,7 +242,7 @@ function Desktop({ peek }: { peek: AnimePeek }) {
           <Bone style={{ height: 260, borderRadius: 14 }} delay={80} />
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

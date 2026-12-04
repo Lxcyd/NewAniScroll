@@ -29,6 +29,7 @@ import { primeMediaCache } from "@/lib/anilist/getMediaMeta";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { getUserList, peekListEntry, hasUserList } from "@/lib/anilist/userListCache";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
+import { seedListStatus } from "@/lib/list/seedStatus";
 import { getServerPref } from "@/lib/prefs/serverPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import { getAnimeServer } from "@/lib/prefs/animeServerPref";
@@ -167,8 +168,13 @@ export default function Info({
   // Seed with the SSR-resolved values so the first paint already shows
   // the correct heart / list-status / resume-episode — no flash from
   // "empty" to "filled" on hydration.
-  const [progress, setProgress] = useState<number>(initialProgress);
-  const [statusLabel, setStatusLabel] = useState<string | null>(initialStatusLabel);
+  /* Fiche en pop-up (rendu client seulement) : l'état de liste part des
+     copies déjà là, pas de « … » ni d'épisode 1 au premier rendu. */
+  const [seed] = useState(() =>
+    popup ? seedListStatus(Number(info?.id), session?.user?.name, sessionStatus === "unauthenticated") : null,
+  );
+  const [progress, setProgress] = useState<number>(seed ? seed.progress : initialProgress);
+  const [statusLabel, setStatusLabel] = useState<string | null>(seed ? seed.statusLabel : initialStatusLabel);
   const [fav, setFav] = useState<boolean>(initialFav);
   // Whether the signed-in user's list status has finished resolving. The page
   // SSRs an identical (status=null) HTML for everyone so it can be edge-cached,
@@ -176,7 +182,7 @@ export default function Info({
   // settles we must NOT render "Add to list" for a signed-in user — otherwise
   // the button flashes "Add to list" then flips to the real status. For
   // anonymous visitors there's nothing to load, so it's resolved from the start.
-  const [statusResolved, setStatusResolved] = useState<boolean>(!session);
+  const [statusResolved, setStatusResolved] = useState<boolean>(!session || !!seed);
 
   const [open, setOpen] = useState(false);
 

@@ -1,5 +1,5 @@
-import { wasLogoShown } from "@/lib/images/logoShown";
-import { CSSProperties, useEffect, useRef, useState } from "react";
+import { logoEntranceDelay, logoEntranceStyle, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
+import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
@@ -23,6 +23,8 @@ import { watchCta, warmWatchPath } from "@/lib/anime/watchCta";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import QueueButton from "./QueueButton";
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type HeroProps = {
   info: AniListInfoTypes;
@@ -280,11 +282,21 @@ export default function Hero({
   // Hydration-safe: proxy URL on SSR + first client render, swaps to origin
   // only after mount if the session flagged the CF quota as exhausted.
   const currentTitleUrl = useFanartSrc(renderedUrl);
-  /* Logo déjà peint par le squelette (pop-up, navigation) : pas d'entrée, sinon
-     il disparaît et remonte une seconde fois. Lu au premier rendu seulement. */
-  const [skipEntrance] = useState(
-    () => wasLogoShown(renderedUrl) || wasLogoShown(fanartSrcNow(renderedUrl)),
-  );
+  /* L'entrée du logo, une fois par ouverture (lib/images/logoShown). Le style
+     rendu la lance à zéro (le HTML du serveur la joue dès sa peinture) ; si le
+     squelette ou le haut de la pop-up l'a déjà lancée, elle est REPRISE au
+     même instant. Mesuré au montage, juste avant la peinture, pas au rendu :
+     le rendu de la fiche entière dure plusieurs centaines de ms, l'instant
+     calculé là était déjà passé. Par logo : naviguer d'une fiche à l'autre
+     garde ce composant monté. */
+  const logoWrap = useRef<HTMLSpanElement>(null);
+  useIsoLayoutEffect(() => {
+    const el = logoWrap.current;
+    if (!el || !renderedUrl) return;
+    const d = logoEntranceDelay([renderedUrl, fanartSrcNow(renderedUrl)]);
+    if (d !== 0) el.style.animation = logoEntranceStyle(d) ?? "none";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titleImage?.url, !!currentTitleUrl]);
 
   // The navbar floats over the top of the banner: tell it what it's sitting on
   // so it can flip to dark chrome over light artwork.
@@ -348,12 +360,7 @@ export default function Hero({
           Subsequent cycle clicks use the opacity cross-fade above and
           skip this keyframe — we toggle the className off once the
           first paint has happened. */}
-      <style>{`
-        @keyframes mmFadeUp {
-          from { opacity: 0; transform: translateY(28px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
+      <style>{MM_FADE_UP_CSS}</style>
       {/* Banner. The navbar floats over its top ~72px with white chrome — see
           the useNavBackdrop call above, which flips it to dark chrome when this
           artwork is light. */}
@@ -471,11 +478,10 @@ export default function Hero({
                  restarts even when the image is browser-cached. */
               <span
                 key={titleImage.url}
+                ref={logoWrap}
                 style={{
                   display: "inline-block",
-                  animation: skipEntrance
-                    ? undefined
-                    : "mmFadeUp 650ms cubic-bezier(0.22, 0.61, 0.36, 1) both",
+                  animation: logoEntranceStyle(0),
                   willChange: "transform, opacity",
                 }}
               >
@@ -827,6 +833,10 @@ const hStyles: Record<string, CSSProperties> = {
   cover: {
     width: 240,
     height: "auto",
+    /* La place d'une affiche (2/3) tant que l'image n'est pas là, son ratio
+       réel ensuite : sans elle, la couverture faisait 2 px puis poussait le
+       bouton Regarder vers le bas à son arrivée. */
+    aspectRatio: "auto 2 / 3",
     display: "block",
     borderRadius: 12,
     border: "1px solid rgba(255,255,255,0.1)",
