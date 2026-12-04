@@ -71,6 +71,8 @@ export type FicheEntry = {
   tr?: { src: string; text: string };
   tree?: unknown;
   tone?: number;
+  /** La source refuse la bannière (marque « - ») : pas de ton, pour de bon. */
+  toneNone?: true;
 };
 
 export type FicheResult = {
@@ -114,6 +116,9 @@ export function parseIds(raw: unknown): number[] {
 
 function ttlFor(entry: FicheEntry, lang: string): number {
   if (lang !== "en" && synopsisOf(entry.props.info) && !entry.tr) return TTL_PARTIAL_S;
+  /* Une bannière sans ton ni refus noté : la mesure a manqué (délai, ou poste
+     local sans `sharp`) ; la fiche est rebâtie bientôt au lieu de 24 h. */
+  if (entry.props.info?.bannerImage && typeof entry.tone !== "number" && !entry.toneNone) return TTL_PARTIAL_S;
   return entry.props.info?.nextAiringEpisode?.episode ? TTL_AIRING_S : TTL_DONE_S;
 }
 
@@ -276,6 +281,10 @@ export async function getFicheEntries(
   wantTone.forEach((x, i) => {
     const hit = toneCached[i];
     if (hit == null) return toneTodo.push(x);
+    if (hit === "-") {
+      entries[x.id].toneNone = true;
+      return;
+    }
     const l = Number(hit);
     if (Number.isFinite(l)) entries[x.id].tone = l;
   });
@@ -305,8 +314,15 @@ export async function getFicheEntries(
       /* Un échec est noté un jour (« - ») : sans ça chaque lot froid
          retéléchargerait la même bannière illisible. Le navigateur la mesurera
          lui-même par /api/v2/banner-tone. */
+      /* Seul un refus de LA SOURCE est noté (bannière disparue, trop lourde,
+         indécodable). Une panne d'ici ne l'est plus (04/12/2026) : sur le poste
+         local `sharp` ne se charge pas, et chaque fiche bâtie en local marquait
+         sa bannière « illisible » un jour dans le Redis commun à prod et dev. */
       if (!("l" in r)) {
-        await redis?.set(x.key, "-", "EX", TONE_FAIL_TTL_S).catch(() => {});
+        if (r.status === 413 || r.status === 422 || /^upstream 4/.test(r.error)) {
+          entries[x.id].toneNone = true;
+          await redis?.set(x.key, "-", "EX", TONE_FAIL_TTL_S).catch(() => {});
+        }
         return;
       }
       entries[x.id].tone = r.l;

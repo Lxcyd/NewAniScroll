@@ -1,0 +1,194 @@
+/**
+ * LES FICHES PRÉCHARGÉES, CÔTÉ NAVIGATEUR (04/12/2026, docs/PRECHARGEMENT-PLAN.md §2).
+ *
+ * Une fiche = `/api/v2/fiche/<id>?lang=&v=` (lib/anime/ficheEntries.ts) : les
+ * props exactes de la page, le synopsis traduit, l'arbre s'il est petit, le ton
+ * de la bannière. Une URL par titre, la même pour toutes les pages : le bord
+ * Cloudflare la sert à tout le monde.
+ *
+ * Ce module :
+ *  - charge par la file (lib/fiche/scheduler.ts), dans l'ordre des priorités ;
+ *  - amorce ce que la fiche lira au montage (traduction, arbre, ton) ;
+ *  - remet chaque fiche au routeur (une vraie navigation en profite aussi) ;
+ *  - charge les IMAGES seulement à l'intention (survol, appui, ouverture) :
+ *    ~0,5 Mo par titre, jamais pour tout le visible ;
+ *  - tient un budget par page (MAX_PER_PAGE) : une liste de 2 000 titres ne
+ *    coûte que ce qu'on regarde.
+ *
+ * Un titre que le serveur ne peut pas servir hors ligne (404 `missing`) garde
+ * l'ancien chemin : `/_next/data` au survol, à l'appui et à l'ouverture.
+ */
+import { P, type Prio, bump, schedule } from "@/lib/fiche/scheduler";
+import { getLang } from "@/lib/i18n/languagePref";
+import { primeTranslation } from "@/lib/i18n/useTranslatedText";
+import { primeBannerTone } from "@/lib/color/navContrast";
+import { primeTree } from "@/lib/anilist/treePrime";
+import { fanartSrcNow } from "@/lib/images/fanartFallback";
+import { animeDataHref, handFicheToRouter } from "@/lib/navigation/warmAnimeData";
+
+/** Même valeur que FICHE_V de lib/anime/ficheEntries.ts (la clé du bord). */
+const FICHE_V = 1;
+/** Une fiche reçue reste prête 30 min (le bord la garde 6 à 24 h). */
+const HOLD_MS = 30 * 60_000;
+/** Fiches préchargées à la VUE par page (survol, appui, ouverture : hors budget). */
+const MAX_PER_PAGE = 120;
+/** Un 429 du serveur : la file de vue se tait un moment. */
+const BACKOFF_MS = 15_000;
+
+const MOBILE_UA = /^.*(Android|android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini).*$/;
+export const isMobileUA = () => typeof navigator !== "undefined" && MOBILE_UA.test(navigator.userAgent);
+export const saveData = () => {
+  const c = (navigator as any).connection;
+  return !!c?.saveData || /2g/.test(c?.effectiveType || "");
+};
+
+const ready = new Map<number, any>();
+const missing = new Set<number>();
+let pageCount = 0;
+let quietUntil = 0;
+
+/** Les props prêtes de la fiche `id`, sinon null (lecture synchrone). */
+export function readyProps(id: number): any | null {
+  return ready.get(id) ?? null;
+}
+export function isMissing(id: number) {
+  return missing.has(id);
+}
+
+/** Une nouvelle page : son budget repart à zéro. */
+export function newPage() {
+  pageCount = 0;
+}
+
+function keep(id: number, props: any) {
+  ready.set(id, props);
+  window.setTimeout(() => ready.get(id) === props && ready.delete(id), HOLD_MS);
+  handFicheToRouter(id, props, HOLD_MS);
+}
+
+/** Le texte exact que traduit Overview (même règle que le serveur). */
+async function primeAll(id: number, e: any) {
+  const lang = getLang();
+  if (e.tr) primeTranslation(e.tr.src, lang, e.tr.text);
+  if (e.tree) primeTree(id, e.tree);
+  if (typeof e.tone === "number" && e.props?.info?.bannerImage) primeBannerTone(e.props.info.bannerImage, e.tone);
+}
+
+/**
+ * La fiche `id`, par la file. `fromView` : demandée parce que la carte est à
+ * l'écran (compte dans le budget de la page) ; sinon une intention ou une
+ * ouverture.
+ */
+export function loadFiche(id: number, prio: Prio, fromView = false): Promise<any | null> {
+  const have = ready.get(id);
+  if (have) return Promise.resolve(have);
+  if (missing.has(id)) return Promise.resolve(null);
+  if (fromView) {
+    if (saveData() || Date.now() < quietUntil || pageCount >= MAX_PER_PAGE) return Promise.resolve(null);
+  }
+  const lang = getLang();
+  return schedule(`fiche:${id}`, prio, async () => {
+    if (ready.has(id)) return ready.get(id);
+    if (fromView) pageCount++;
+    const r = await fetch(`/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}`);
+    if (r.status === 404) {
+      missing.add(id);
+      return null;
+    }
+    if (r.status === 429) {
+      quietUntil = Date.now() + BACKOFF_MS;
+      return null;
+    }
+    if (!r.ok) return null;
+    const e = await r.json();
+    if (!e?.props?.info) return null;
+    const props = { ...e.props, initialUA: isMobileUA() ? "iPhone" : null };
+    await primeAll(id, e);
+    keep(id, props);
+    return props;
+  }).catch(() => null);
+}
+
+/**
+ * La fiche COMPLÈTE quoi qu'il arrive (ouverture, intention) : la fiche
+ * préchargée, sinon les données de la page (`/_next/data`, l'ancien chemin,
+ * qui peut appeler AniList : jamais à la simple vue).
+ */
+export function loadFicheOrPage(id: number, prio: Prio): Promise<any> {
+  return loadFiche(id, prio).then((props) => {
+    if (props) return props;
+    const href = animeDataHref(id);
+    if (!href) throw new Error("routeur absent");
+    return schedule(`page:${id}`, prio, async () => {
+      const r = await fetch(href, { credentials: "same-origin", headers: { "x-nextjs-data": "1" } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (!j?.pageProps || j.pageProps.__N_REDIRECT || j.notFound) throw new Error("redirection");
+      keep(id, j.pageProps);
+      return j.pageProps;
+    });
+  });
+}
+
+/* ── Images : à l'intention seulement ─────────────────────────────────── */
+
+/** Les images du haut de la fiche, aux URL exactes que le Hero demandera. */
+export function heroImages(props: any): string[] {
+  const info = props?.info;
+  const t = props?.initialTitleImage;
+  const logo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
+  return [info?.bannerImage, info?.coverImage?.extraLarge || info?.coverImage?.large, fanartSrcNow(logo)].filter(
+    (u): u is string => typeof u === "string" && !!u,
+  );
+}
+
+const decoded = new Map<string, Promise<void>>();
+/** Télécharge ET décode `src` (prête à peindre). Abandonnée au premier plan
+    sauf pour la fiche ouverte. */
+export function decodeImage(src: string, prio: Prio): Promise<void> {
+  const have = decoded.get(src);
+  if (have) {
+    bump(`img:${src}`, prio);
+    return have;
+  }
+  const p = schedule(
+    `img:${src}`,
+    prio,
+    (signal) =>
+      new Promise<void>((resolve, reject) => {
+        const img = new window.Image();
+        (img as any).fetchPriority = prio === P.OPEN ? "high" : "low";
+        img.decoding = "async";
+        signal.addEventListener("abort", () => {
+          img.src = "";
+          reject(new DOMException("abandonnée", "AbortError"));
+        });
+        img.src = src;
+        (img.decode ? img.decode() : Promise.resolve()).then(resolve, () => resolve());
+      }),
+    { abortable: prio !== P.OPEN },
+  ).then(
+    () => undefined,
+    (e) => {
+      decoded.delete(src); // abandonnée : redemandable
+      throw e;
+    },
+  );
+  decoded.set(src, p);
+  p.catch(() => {});
+  return p;
+}
+
+export function isDecoded(src: string): boolean {
+  return decoded.has(src);
+}
+
+/** Intention sur une carte (survol de 80 ms, appui) : la fiche et ses images.
+    Un titre manquant passe ici par `/_next/data` (l'ancien chemin du survol). */
+export function intent(id: number) {
+  if (saveData()) return;
+  loadFicheOrPage(id, P.VISIBLE).then(
+    (props) => heroImages(props).forEach((u) => void decodeImage(u, P.INTENT_IMG).catch(() => {})),
+    () => {},
+  );
+}

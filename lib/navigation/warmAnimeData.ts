@@ -99,16 +99,38 @@ function warm(href: string, holdMs: number): void {
     .finally(() => inflight.delete(href));
 }
 
+/** L'URL de donnees de la fiche `id`, celle que le routeur demandera. Sur
+    mobile, le rewrite UA de next.config.js ajoute `__m=1` AVANT les
+    parametres de route (resolve-rewrites, puis le matcher de route) : meme
+    ordre ici, sinon on viserait une autre entree de cache. */
+export function animeDataHref(id: number): string | null {
+  const q = MOBILE_UA.test(navigator.userAgent) ? `__m=1&id=${id}` : `id=${id}`;
+  return dataHref("/en/anime/[...id]", q, `/en/anime/${id}`);
+}
+
 export function warmAnimeData(id: number): void {
   if (!Number.isFinite(id) || id <= 0) return;
   if (getClickTarget() !== "info") return;
   if (currentAnimeId() === id) return;
-  // Sur mobile, le rewrite UA de next.config.js ajoute `__m=1` AVANT les
-  // parametres de route (resolve-rewrites, puis le matcher de route) : meme
-  // ordre ici, sinon on chaufferait une autre entree de cache.
-  const q = MOBILE_UA.test(navigator.userAgent) ? `__m=1&id=${id}` : `id=${id}`;
-  const href = dataHref("/en/anime/[...id]", q, `/en/anime/${id}`);
+  const href = animeDataHref(id);
   if (href) warm(href, ANIME_HOLD_MS);
+}
+
+/**
+ * LA FICHE PRECHARGEE, DONNEE AU ROUTEUR (04/12/2026, lib/fiche/store.ts).
+ *
+ * `/api/v2/fiche/<id>` rend les props EXACTES de la page : on les depose dans
+ * `router.sdc` sous la forme d'une reponse `/_next/data`, pour qu'une vraie
+ * navigation vers la fiche (lien suivi hors pop-up, Retour depuis une autre
+ * page) parte sans aucune requete. Le routeur ne lit de la reponse que son
+ * texte, son JSON et quelques en-tetes facultatifs (router.js, fetchNextData).
+ */
+export function handFicheToRouter(id: number, pageProps: unknown, holdMs: number): void {
+  const href = animeDataHref(id);
+  if (!href) return;
+  const text = JSON.stringify({ pageProps, __N_SSP: true });
+  const response = new Response(text, { status: 200, headers: { "content-type": "application/json" } });
+  handToRouter(href, response, text, holdMs);
 }
 
 /**

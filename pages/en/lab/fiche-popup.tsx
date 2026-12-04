@@ -18,18 +18,18 @@
  *
  * VITESSE (04/12/2026, Luc : « tout doit être chargé avant même d'avoir
  * cliqué, en une grosse requête ») :
- *  1. LE PAQUET DE FICHES (/api/v2/fiche-bundle) : dès que la grille est là,
- *     ses lots de 12 partent l'un après l'autre (une carte vue fait passer le
- *     sien devant), chacun en UNE requête : les props
- *     complètes de la fiche, le synopsis traduit, l'arbre des relations et le
- *     ton de la bannière. Zéro appel AniList : Redis et Turso seulement. Puis
- *     bannière, couverture et logo sont préchargés au repos. Au clic, la fiche
- *     monte sans aucune requête ;
- *  2. les titres que le paquet n'a pas pu servir sans AniList (`missing`)
- *     reçoivent l'aperçu /api/v2/preview tout de suite, puis leur fiche
- *     (/_next/data) en arrière-plan, une à la fois (`warmMissing`).
- *  Rien en économie de données. La fiche est montée quand sa bannière et sa
- *  couverture sont décodées (150 ms d'attente au plus).
+ *  Depuis le 04/12 (soir) le lab tourne sur le moteur du site, lib/fiche/
+ *  (docs/PRECHARGEMENT-PLAN.md §2) :
+ *  1. une fiche PAR TITRE (/api/v2/fiche/<id>) : props complètes, synopsis
+ *     traduit, petit arbre des relations, ton de la bannière ; zéro AniList,
+ *     une URL commune à tous les visiteurs, gardée au bord ;
+ *  2. une seule file par priorités : cartes vues 300 ms, puis proches ; au
+ *     survol (80 ms) ou à l'appui, la fiche ET ses images du haut ; au clic,
+ *     premier plan : rien d'autre ne démarre tant qu'elle n'est pas peinte ;
+ *  3. un titre que le serveur ne peut pas servir sans AniList (`missing`)
+ *     passe par /_next/data à l'intention seulement (plus de `warmMissing`).
+ *  Rien en économie de données ; 120 fiches au plus par page. La fiche est
+ *  montée quand sa bannière et sa couverture sont décodées (150 ms au plus).
  *
  * Un lien de la fiche vers un AUTRE anime (relations, recommandations) ouvre
  * celui-ci dans la même feuille ; Retour revient au précédent. Tout autre lien
@@ -66,27 +66,21 @@ import PageScrollbar from "@/components/shared/PageScrollbar";
 import { coverUrl } from "@/lib/images/cover";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
+import { P, background, foreground } from "@/lib/fiche/scheduler";
+import { decodeImage, heroImages, loadFiche, loadFicheOrPage, newPage, readyProps } from "@/lib/fiche/store";
+import { animeIdOf, watchCards } from "@/lib/fiche/viewport";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useTranslation } from "react-i18next";
-import { peekTranslation, primeTranslation } from "@/lib/i18n/useTranslatedText";
-import { primeBannerTone } from "@/lib/color/navContrast";
-import { primeTree } from "@/lib/anilist/treePrime";
+import { peekTranslation } from "@/lib/i18n/useTranslatedText";
 import { parseDescription } from "@/components/anime/v2/helpers";
 
 const ROUTE = "/en/anime/[...id]";
 const MOBILE_UA = /^.*(Android|android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini).*$/;
 const ANIME_LINK = /^\/(?:en|fr)\/anime\/(\d+)(?:\/[^/?#]*)?\/?$/;
 
-/** Combien de temps une fiche chargée reste prête dans la pop-up. Le SSR et le
-    paquet sont cachés 6 h au bord : 30 min ne montrent rien de plus vieux. */
-const DATA_HOLD_MS = 30 * 60_000;
-/** Taille d'un lot du paquet de fiches (le plafond du serveur). */
-const BUNDLE_SIZE = 12;
-/** Images du haut de fiche préchargées en même temps. */
-const IMG_CONCURRENCY = 6;
-const VISIBLE_MS = 300;
-const PREVIEW_MAX = 40;
 const DECODE_WAIT_MS = 150;
+/** Cartes de la dernière visite demandées avant le catalogue (le haut de la grille). */
+const EARLY_MAX = 12;
 /** Les ids de la grille à la dernière visite (lots lancés avant le catalogue). */
 const GRID_IDS_KEY = "lab-fiche-grid-ids";
 
@@ -142,55 +136,9 @@ function loadFichePage(): Promise<ComponentType<any>> {
   return pagePromise;
 }
 
-/** Même URL de données que la navigation normale (cf. lib/navigation/warmAnimeData.ts). */
-function dataHref(id: number): string {
-  const q = isMobile() ? `__m=1&id=${id}` : `id=${id}`;
-  const loader = nextRouter()?.pageLoader;
-  try {
-    return loader.getDataHref({ href: `${ROUTE}?${q}`, asPath: `/en/anime/${id}`, skipInterpolation: true });
-  } catch {
-    return `/_next/data/${(window as any).__NEXT_DATA__.buildId}/en/anime/${id}.json?${q}`;
-  }
-}
-
-const dataCache = new Map<number, Promise<any>>();
-const dataReady = new Map<number, any>();
-function holdData(id: number, p: Promise<any>) {
-  dataCache.set(id, p);
-  setTimeout(() => {
-    if (dataCache.get(id) !== p) return;
-    dataCache.delete(id);
-    dataReady.delete(id);
-  }, DATA_HOLD_MS);
-}
-function loadFicheData(id: number): Promise<any> {
-  let p = dataCache.get(id);
-  if (!p) {
-    // Son lot est en route : l'attendre plutôt que de demander la fiche seule.
-    const bundle = bundleOf.get(id);
-    p = (bundle ? bundle.catch(() => {}) : Promise.resolve()).then(() => {
-      if (dataReady.has(id)) return dataReady.get(id);
-      return fetch(dataHref(id), { credentials: "same-origin", headers: { "x-nextjs-data": "1" } })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-        .then((j) => {
-          if (!j?.pageProps || j.pageProps.__N_REDIRECT || j.notFound) throw new Error("redirection");
-          dataReady.set(id, j.pageProps);
-          return j.pageProps;
-        });
-    });
-    p.catch(() => dataCache.get(id) === p && dataCache.delete(id));
-    holdData(id, p);
-  }
-  return p;
-}
-
-/* ── Le paquet de fiches ─────────────────────────────────────────────── */
-
-/** La langue de l'interface (celle que lit useTranslatedText). */
-let uiLang = "en";
-/** Lot en route pour chaque titre. */
-const bundleOf = new Map<number, Promise<void>>();
-const bundleAsked = new Set<string>();
+/* Le préchargement est dans lib/fiche/ (docs/PRECHARGEMENT-PLAN.md §2) :
+   fiches par titre au bord (/api/v2/fiche/<id>), file par priorités, premier
+   plan au clic, images à l'intention seulement. */
 
 /** Le texte exact qu'Overview traduit (même règle que le serveur). */
 function synopsisOf(info: any): string {
@@ -198,160 +146,18 @@ function synopsisOf(info: any): string {
   return String(t).trim();
 }
 
-/** Un lot de cartes en UNE requête : fiche, traduction, relations, ton. */
-function loadBundle(ids: number[]): Promise<void> {
-  const sorted = [...new Set(ids)].sort((a, b) => a - b);
-  const key = `${uiLang}:${sorted.join(",")}`;
-  if (!sorted.length || bundleAsked.has(key)) return bundleOf.get(sorted[0]) ?? Promise.resolve();
-  bundleAsked.add(key);
-  const p = fetch(`/api/v2/fiche-bundle?ids=${sorted.join(",")}&lang=${encodeURIComponent(uiLang)}`)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then((j: { entries: Record<string, any>; missing: number[] }) => {
-      const ua = isMobile() ? "iPhone" : null;
-      for (const [k, e] of Object.entries(j.entries || {})) {
-        const id = Number(k);
-        if (!e?.props?.info) continue;
-        const props = { ...e.props, initialUA: ua };
-        dataReady.set(id, props);
-        if (!dataCache.has(id)) holdData(id, Promise.resolve(props));
-        if (e.tr) primeTranslation(e.tr.src, uiLang, e.tr.text);
-        if (e.tree) primeTree(id, e.tree);
-        if (typeof e.tone === "number" && props.info.bannerImage) primeBannerTone(props.info.bannerImage, e.tone);
-        for (const u of heroImages(props)) queueImage(u);
-      }
-      // Les titres que le paquet n'a pas pu servir : l'aperçu tout de suite,
-      // puis la fiche entière en arrière-plan.
-      for (const id of j.missing || []) idle(() => fetchPreviewCapped(id));
-      warmMissing(j.missing || []);
-    })
-    .catch(() => {
-      bundleAsked.delete(key);
-      for (const id of sorted) idle(() => fetchPreviewCapped(id));
-    })
-    .finally(() => sorted.forEach((id) => bundleOf.get(id) === p && bundleOf.delete(id)));
-  sorted.forEach((id) => bundleOf.set(id, p));
-  return p;
-}
-
-/* LES MANQUANTS DU PAQUET (04/12/2026, Luc : « après plusieurs minutes des
-   pages n'ont pas été préchargées »). Un titre absent des copies (nouveau dans
-   les tendances, jamais ouvert) revenait `missing` à chaque lot, et rien ne le
-   bâtissait avant le clic : 3,7 s de fiche froide (AniList, saisons), 0,23 s
-   une fois bâtie. Sa fiche est maintenant demandée en arrière-plan, UNE à la
-   fois (minute AniList), MISSING_MAX par visite. La page écrit ses copies
-   (Redis, Turso) : les lots suivants le servent pour tout le monde. */
-const MISSING_MAX = 8;
-const missingQueue: number[] = [];
-let missingStarted = 0;
-let missingBusy = false;
-function warmMissing(ids: number[]) {
-  if (saveData()) return;
-  for (const id of ids) if (!dataReady.has(id) && !missingQueue.includes(id)) missingQueue.push(id);
-  pumpMissing();
-}
-function pumpMissing() {
-  if (missingBusy || missingStarted >= MISSING_MAX) return;
-  const id = missingQueue.shift();
-  if (id == null) return;
-  if (dataReady.has(id)) return pumpMissing();
-  missingBusy = true;
-  missingStarted++;
-  idle(() => {
-    loadFicheData(id)
-      .then((props) => heroImages(props).forEach(queueImage))
-      .catch(() => {})
-      .finally(() => {
-        missingBusy = false;
-        pumpMissing();
-      });
-  });
-}
-
-/* TOUTE LA GRILLE, pas seulement ce qui est à l'écran (04/12/2026, Luc : une
-   fiche du bas attendait encore son lot au clic, 3,4 s). Les lots partent l'un
-   après l'autre, dans l'ordre de la grille ; une carte vue fait passer le sien
-   devant (`onCardSeen`). */
-async function prefetchGrid(ids: number[]) {
-  if (saveData()) return;
-  /* En parallèle : une page de catalogue fait 2 lots, le second n'a pas à
-     attendre le premier (une fiche du 2e lot ouverte tôt attendait les deux). */
-  const all: Promise<unknown>[] = [];
-  for (let from = 0; from < ids.length; from += BUNDLE_SIZE) {
-    all.push(loadBundle(ids.slice(from, from + BUNDLE_SIZE)).catch(() => {}));
-  }
-  await Promise.all(all);
-}
-
-/* Les images du haut de fiche, au repos et peu à la fois : elles ne doivent pas
-   passer devant les couvertures de la grille. */
-const imgQueue: string[] = [];
-let imgActive = 0;
-function queueImage(src: string) {
-  if (decoded.has(src)) return;
-  imgQueue.push(src);
-  pumpImages();
-}
-function pumpImages() {
-  while (imgActive < IMG_CONCURRENCY && imgQueue.length) {
-    const src = imgQueue.shift()!;
-    if (decoded.has(src)) continue;
-    imgActive++;
-    decodeImage(src, "low").finally(() => {
-      imgActive--;
-      idle(pumpImages, 1000);
-    });
-  }
-}
-
-/** Les images du haut de la fiche, aux URL exactes que le Hero demandera. */
-function heroImages(props: any): string[] {
-  const info = props?.info;
-  const t = props?.initialTitleImage;
-  const logo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
-  return [info?.bannerImage, info?.coverImage?.extraLarge || info?.coverImage?.large, fanartSrcNow(logo)].filter(
-    (u): u is string => typeof u === "string" && !!u,
-  );
-}
-
-const decoded = new Map<string, Promise<void>>();
-function decodeImage(src: string, priority: "low" | "auto" = "auto"): Promise<void> {
-  let p = decoded.get(src);
-  if (!p) {
-    const img = new window.Image();
-    (img as any).fetchPriority = priority;
-    img.src = src;
-    p = (img.decode ? img.decode() : Promise.resolve()).catch(() => {});
-    decoded.set(src, p);
-  }
-  return p;
-}
-
-/** Les images du haut de fiche connues par l'aperçu (survol, appui). */
+/** Les images du haut de fiche connues par l'aperçu (fiche ouverte sans données). */
 function warmHead(p: PreviewData | null) {
   if (!p) return;
   for (const u of [p.bannerImage, p.coverImage?.extraLarge, p.titleImage ? fanartSrcNow(p.titleImage.first) : null]) {
-    if (u) void decodeImage(u);
+    if (u) void decodeImage(u, P.OPEN).catch(() => {});
   }
-}
-
-/** Intention sur une carte (survol, appui) : les deux étages et leurs images. */
-function warm(id: number) {
-  loadFichePage().catch(() => {});
-  const ready = dataReady.get(id);
-  if (ready) {
-    heroImages(ready).forEach((u) => void decodeImage(u));
-    return;
-  }
-  if (!bundleOf.has(id)) fetchPreview(id).then(warmHead).catch(() => {});
-  loadFicheData(id)
-    .then((props) => heroImages(props).forEach((u) => void decodeImage(u)))
-    .catch(() => {});
 }
 
 /** Le haut de fiche, peint avant la fiche : aperçu v3, sinon la carte. */
 function peekFor(id: number, card: Card | null, pref: any): AnimePeek {
   const p = peekPreview(id) || null;
-  const full = dataReady.get(id);
+  const full = readyProps(id);
   const info = full?.info;
   const t = full?.initialTitleImage;
   const fullLogo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
@@ -361,7 +167,7 @@ function peekFor(id: number, card: Card | null, pref: any): AnimePeek {
       ? { url: fanartSrcNow(p.titleImage.first) as string, kind: p.titleImage.kind }
       : null;
   const src = info ? synopsisOf(info) : "";
-  const description = src ? (peekTranslation(src, uiLang) ?? src) : p?.description ?? null;
+  const description = src ? (peekTranslation(src, getLang()) ?? src) : p?.description ?? null;
   const titleObj = p?.title ?? info?.title ?? card?.title ?? null;
   return {
     title: titleObj ? pickTitle(titleObj, pref) : null,
@@ -425,22 +231,6 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
   );
 }
 
-/* Les cartes vues : leur LOT entier part dans le paquet de fiches, une
-   requête pour 12 cartes. Le paquet ne touche jamais AniList (Redis et Turso
-   seulement) : ce n'est pas le préchargement de fiches qui avait vidé la
-   minute AniList le 04/12 (six /_next/data froids par visiteur). Les titres
-   qu'il n'a pas pu servir reçoivent l'aperçu (40 au plus). */
-function onCardSeen(ids: number[]) {
-  if (saveData()) return;
-  idle(() => loadBundle(ids));
-}
-const seenPreview = new Set<number>();
-function fetchPreviewCapped(id: number) {
-  if (seenPreview.has(id) || seenPreview.size >= PREVIEW_MAX) return;
-  seenPreview.add(id);
-  void fetchPreview(id);
-}
-
 /* ── La page ────────────────────────────────────────────────────────── */
 
 const X_ICON = (
@@ -452,11 +242,6 @@ const X_ICON = (
 export default function FichePopupLab() {
   const router = useRouter();
   const pref = useTitlePref();
-  const { i18n } = useTranslation();
-  // La langue voulue (choix rangé), pas celle d'i18next : il ne passe au
-  // français qu'après la première image, et les lots lancés au montage
-  // partaient en anglais, pour rien.
-  uiLang = typeof window === "undefined" ? i18n.language || "en" : getLang();
   const { data: session, status: sessionStatus }: any = useSession();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -470,7 +255,6 @@ export default function FichePopupLab() {
   const sheet = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const hover = useRef<number | null>(null);
   const openSeq = useRef(0);
   const returnFocus = useRef<HTMLElement | null>(null);
   const cardsById = useRef(new Map<number, Card>());
@@ -493,13 +277,18 @@ export default function FichePopupLab() {
 
   useEffect(() => {
     setMobile(isMobile());
-    // Les lots de la dernière visite partent tout de suite, sans attendre le
-    // catalogue (qui ne change presque pas) : la première fiche ouverte tôt
-    // attendait catalogue PUIS paquet, ~2 s. Mêmes découpes, mêmes clés : si
-    // la grille est la même, `prefetchGrid` ne redemande rien.
+    newPage();
+    // Le haut de la grille de la dernière visite part tout de suite, sans
+    // attendre le catalogue (qui ne change presque pas) : la première fiche
+    // ouverte tôt attendait catalogue PUIS fiche, ~2 s. Une fiche = une URL
+    // par titre : rien n'est redemandé quand la grille arrive.
     try {
       const last = JSON.parse(localStorage.getItem(GRID_IDS_KEY) || "null");
-      if (Array.isArray(last) && last.length) void prefetchGrid(last.filter((n) => Number.isInteger(n)));
+      if (Array.isArray(last))
+        last
+          .filter((n) => Number.isInteger(n))
+          .slice(0, EARLY_MAX)
+          .forEach((id) => void loadFiche(id, P.VISIBLE, true));
     } catch {}
     loadCards();
   }, []);
@@ -517,46 +306,17 @@ export default function FichePopupLab() {
       idle(() => ["400", "500", "600", "800"].forEach((w) => document.fonts.load(`${w} 16px Inter`).catch(() => {})), 500);
     }
     if (cards?.length) {
-      void prefetchGrid(cards.map((c) => c.id));
       try {
         localStorage.setItem(GRID_IDS_KEY, JSON.stringify(cards.map((c) => c.id)));
       } catch {}
     }
   }, [cards]);
 
-  // Les cartes vues à l'écran (300 ms au moins).
+  // Les cartes : vues (fiche), proches (fiche, après), survolées ou appuyées
+  // (fiche + images du haut).
   useEffect(() => {
-    if (!cards?.length || !grid.current || typeof IntersectionObserver === "undefined") return;
-    const timers = new Map<Element, number>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          const id = Number((e.target as HTMLElement).dataset.id);
-          if (e.isIntersecting) {
-            timers.set(
-              e.target,
-              window.setTimeout(() => {
-                // Le lot de 12 de la carte, dans l'ordre de la grille : le même
-                // pour tous les visiteurs, donc gardé par le CDN.
-                const i = cards.findIndex((c) => c.id === id);
-                const from = i - (i % BUNDLE_SIZE);
-                onCardSeen(cards.slice(from, from + BUNDLE_SIZE).map((c) => c.id));
-              }, VISIBLE_MS),
-            );
-          } else {
-            const t = timers.get(e.target);
-            if (t != null) clearTimeout(t);
-            timers.delete(e.target);
-          }
-        }
-      },
-      { threshold: 0.6 },
-    );
-    grid.current.querySelectorAll("[data-id]").forEach((el) => io.observe(el));
-    return () => {
-      io.disconnect();
-      timers.forEach((t) => clearTimeout(t));
-    };
+    if (!cards?.length || !grid.current) return;
+    return watchCards(grid.current, { selector: "[data-id]", idOf: animeIdOf });
   }, [cards]);
 
   /* LA FICHE EST LA PAGE (04/12/2026, Luc : « la nav doit avoir la même
@@ -587,6 +347,12 @@ export default function FichePopupLab() {
     (id: number) => {
       const seq = ++openSeq.current;
       const t0 = performance.now();
+      // Seule cette fiche avance jusqu'à ce qu'elle soit peinte. Ses images
+      // déjà en route (survol) passent en P0 AVANT : sinon le premier plan les
+      // abandonnerait et elles repartiraient de zéro (+250 ms mesurés).
+      const pre = readyProps(id);
+      if (pre) heroImages(pre).forEach((u) => void decodeImage(u, P.OPEN).catch(() => {}));
+      foreground();
       const since = () => Math.round(performance.now() - t0);
       const card = cardsById.current.get(id) ?? null;
       const head = !!peekPreview(id);
@@ -600,7 +366,7 @@ export default function FichePopupLab() {
 
       // L'aperçu pas encore là (carte jamais vue, ni dans un paquet) : il
       // remplit le haut dès son arrivée.
-      if (!head && !dataReady.has(id)) {
+      if (!head && !readyProps(id)) {
         fetchPreview(id)
           .then((p) => {
             warmHead(p);
@@ -610,12 +376,15 @@ export default function FichePopupLab() {
       }
 
       let code = pageReady ? 0 : -1;
-      let data = dataReady.has(id) ? 0 : -1;
+      let data = readyProps(id) ? 0 : -1;
       const codeP = loadFichePage().then((P) => ((code = code < 0 ? since() : code), P));
-      const dataP = loadFicheData(id).then((d) => ((data = data < 0 ? since() : data), d));
+      const dataP = loadFicheOrPage(id, P.OPEN).then((d) => ((data = data < 0 ? since() : data), d));
       Promise.all([codeP, dataP])
         .then(async ([Page, props]) => {
-          const imgs = heroImages(props).slice(0, 2).map((u) => decodeImage(u));
+          const imgs = heroImages(props)
+            .slice(0, 2)
+            .map((u) => decodeImage(u, P.OPEN).catch(() => {}));
+          heroImages(props).slice(2).forEach((u) => void decodeImage(u, P.OPEN).catch(() => {}));
           await Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]);
           /* Pas de montage de la fiche complète PENDANT le fondu : mesuré,
              il gelait la page 180 ms en pleine animation.
@@ -624,9 +393,18 @@ export default function FichePopupLab() {
           await openAnim.current?.catch(() => {});
           if (seq !== openSeq.current) return;
           startTransition(() => setLoaded({ Page, props }));
-          requestAnimationFrame(() => seq === openSeq.current && setTiming({ code, data, shown: since(), head }));
+          requestAnimationFrame(() => {
+            if (seq !== openSeq.current) return;
+            setTiming({ code, data, shown: since(), head });
+            // Peinte : la file reprend, au repos.
+            background();
+          });
         })
-        .catch((e) => seq === openSeq.current && setError(String(e?.message || e)));
+        .catch((e) => {
+          if (seq !== openSeq.current) return;
+          setError(String(e?.message || e));
+          background();
+        });
     },
     [pref],
   );
@@ -814,12 +592,7 @@ export default function FichePopupLab() {
                   e.preventDefault();
                   open(c.id);
                 }}
-                onPointerEnter={(e) => {
-                  if (e.pointerType !== "mouse") return;
-                  hover.current = window.setTimeout(() => warm(c.id), 150);
-                }}
-                onPointerLeave={() => hover.current != null && clearTimeout(hover.current)}
-                onPointerDown={() => warm(c.id)}
+                onPointerDown={() => void loadFichePage().catch(() => {})}
                 className="group block"
               >
                 <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-white/5">
@@ -861,10 +634,10 @@ export default function FichePopupLab() {
                   </a>
                 </div>
               </div>
-            ) : peek && !mobile && dataReady.get(openId)?.info && !dataReady.get(openId).info.isAdult ? (
+            ) : peek && !mobile && readyProps(openId)?.info && !readyProps(openId).info.isAdult ? (
               <HeroHead
                 key={openId}
-                props={dataReady.get(openId)}
+                props={readyProps(openId)}
                 userName={session?.user?.name}
                 guest={sessionStatus === "unauthenticated"}
               />

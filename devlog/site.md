@@ -2786,3 +2786,34 @@ images à l'intention, page par page).
   jusqu'à 24 constructions par jour et par titre. Compteur Upstash réparé
   (nouvelle clé de gestion, lecture seule) : ~3 500 commandes/jour, 21 % du
   plafond projeté avant ce chantier.
+
+### Préchargement : étape 2, le moteur côté navigateur (04/12/2026)
+
+`lib/fiche/` : le préchargement sorti du lab, pour tout le site.
+- `scheduler.ts` : UNE file par priorités (P0 fiche ouverte, P1 cartes vues,
+  P2 images à l'intention, P3 cartes proches, P4 onglets, P5 liens), 5 en vol,
+  clé = tâche (redemandée plus urgente, elle remonte : `bump`).
+  `foreground()` au clic : seule P0 démarre, les images en vol sont
+  abandonnées ; `background()` quand la fiche est peinte, au repos.
+- `store.ts` : une fiche par titre (`/api/v2/fiche/<id>`), amorce traduction,
+  arbre et ton, remise au routeur (`handFicheToRouter`, 30 min) ; budget
+  120 fiches vues par page, rien en économie de données, 429 = 15 s de
+  silence ; un titre `missing` passe par `/_next/data` à l'intention
+  seulement. Images (bannière, couverture, logo) : à l'intention seulement.
+- `viewport.ts` : `watchCards` (vue 300 ms, proche à un écran, survol 80 ms,
+  appui), délégué sur la zone, suit les cartes ajoutées.
+- Le lab passe dessus : fin des lots de 12, de `warmMissing` et des images
+  pour toute la grille. 47 requêtes avant le clic au lieu de 82.
+- Piège mesuré : `foreground()` abandonnait les images de la carte CLIQUÉE,
+  lancées par le survol 40 ms avant (+250 ms). Elles passent en P0 avant.
+- Mesuré (local, React de dev, carte jamais vue cliquée sans survol 300 ms
+  après la grille) : bannière, couverture et logo partent à +3 ms, finis à
+  +136 ms ; aucune autre tâche de la file ne démarre avant la fiche peinte.
+  Fiche peinte en 330-900 ms en dev (ancien lab : 650-730 ms) : c'est le rendu
+  React de dev, à remesurer sur dev.aniscroll.com.
+- Bug trouvé : en local `sharp` ne se charge pas, et chaque fiche bâtie ici
+  notait sa bannière « illisible » 24 h (`tone:v1` = « - ») dans le Redis
+  COMMUN, et rangeait la fiche sans ton 24 h. Seul un refus de la source
+  (4xx, trop lourde, indécodable) est noté désormais (`toneNone`) ; une
+  bannière sans ton ni refus garde la fiche 10 min. 35 marques et 31 fiches
+  purgées.
