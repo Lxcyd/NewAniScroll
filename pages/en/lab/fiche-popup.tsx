@@ -8,13 +8,13 @@
  * par-dessus la grille, qui reste en place. L'URL devient celle de la fiche
  * (partageable, rechargeable).
  *
- * STYLE (04/12/2026, Luc : « la 2 et la 7, et garder la nav bar ») :
- *  - la barre de navigation du site reste visible et cliquable au-dessus ;
- *  - la fiche monte et remplit tout l'écran sous elle, sans marge, sans
- *    poignée (Luc, 04/12 : « pas de barre grise, plein écran ») ; ✕ en haut
- *    à droite ;
- *  - une pilule « Fermer la fiche » flotte en bas au centre (style 07) ;
- *  - Retour du navigateur et Échap ferment aussi.
+ * STYLE (04/12/2026, Luc) :
+ *  - la fiche monte en plein écran et devient la page : la barre de
+ *    navigation garde sa logique (transparente sur la bannière, fond plein
+ *    dès qu'on défile, sombre sur une bannière claire) et la barre de
+ *    défilement est celle du profil (voir `enter`) ;
+ *  - ✕ en haut à droite ; Retour du navigateur et Échap ferment aussi ;
+ *  - une petite animation à l'ouverture et à la fermeture.
  *
  * VITESSE, deux étages :
  *  1. LE HAUT DE FICHE (bannière, couverture, logo, titre, genres, synopsis)
@@ -32,16 +32,24 @@
  * (lecture, profil…) est une vraie navigation.
  *
  * Le supprimer retire l'essai. Il ne laisse ailleurs que la prop `popup` de la
- * page fiche et `suppressNavBackdrop` (lib/color/navContrast.ts), inertes sans lui.
+ * page fiche, inerte sans lui.
  */
 import Head from "next/head";
 import Image from "next/image";
 import { useRouter } from "next/router";
-import { startTransition, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 
 import { Navbar } from "@/components/shared/NavBar";
 import AnimeSkeleton, { type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
-import { suppressNavBackdrop } from "@/lib/color/navContrast";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import { coverUrl } from "@/lib/images/cover";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
@@ -245,6 +253,7 @@ export default function FichePopupLab() {
   const openSeq = useRef(0);
   const returnFocus = useRef<HTMLElement | null>(null);
   const cardsById = useRef(new Map<number, Card>());
+  const mainRef = useRef<HTMLElement>(null);
 
   const loadCards = (retry = false) => {
     setCards(null);
@@ -293,6 +302,28 @@ export default function FichePopupLab() {
     };
   }, [cards]);
 
+  /* LA FICHE EST LA PAGE (04/12/2026, Luc : « la nav doit avoir la même
+     logique qu'avant », « la même scrollbar que sur le profil »). Les deux
+     suivent le défilement de la FENÊTRE : la fiche défile donc avec elle,
+     depuis le haut, sous la barre transparente, exactement comme la vraie
+     page. La grille, elle, est figée en `fixed` à sa position du moment, sous
+     la fiche ; elle reprend sa place et son défilement à la fermeture. */
+  const savedY = useRef(0);
+  const enter = useCallback(() => {
+    returnFocus.current = document.activeElement as HTMLElement | null;
+    const nav = document.querySelector(".as-navbar") as HTMLElement | null;
+    setNavH(nav ? Math.round(nav.getBoundingClientRect().height) : 64);
+    savedY.current = window.scrollY;
+    const m = mainRef.current;
+    if (m) Object.assign(m.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0" });
+  }, []);
+  const unfreeze = useCallback(() => {
+    const m = mainRef.current;
+    if (!m || m.style.position !== "fixed") return;
+    Object.assign(m.style, { position: "", top: "", left: "", right: "" });
+    window.scrollTo({ top: savedY.current, behavior: "instant" as ScrollBehavior });
+  }, []);
+
   /** Affiche la fiche `id` dans la feuille (sans toucher à l'historique). */
   const show = useCallback(
     (id: number) => {
@@ -306,7 +337,8 @@ export default function FichePopupLab() {
       setLoaded(null);
       setError(null);
       setTiming(null);
-      sheet.current?.scrollTo(0, 0);
+      // Une fiche ouverte depuis une autre (relations) : on repart du haut.
+      if (sheet.current) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 
       // L'aperçu pas encore là (carte jamais vue) : il remplit le haut dès son arrivée.
       if (!head) {
@@ -354,30 +386,36 @@ export default function FichePopupLab() {
         `${prefix}/anime/${id}`,
       );
       depth.current++;
-      if (openId == null) {
-        returnFocus.current = document.activeElement as HTMLElement | null;
-        suppressNavBackdrop(true);
-        const nav = document.querySelector(".as-navbar") as HTMLElement | null;
-        setNavH(nav ? Math.round(nav.getBoundingClientRect().height) : 64);
-        document.documentElement.classList.add("lab-popup-open");
-        document.documentElement.style.overflow = "hidden";
-      }
+      if (openId == null) enter();
       show(id);
     },
-    [openId, show],
+    [openId, show, enter],
   );
 
+  /* Fermer : la fiche descend et s'efface, la grille réapparaît dessous à
+     l'endroit où on l'avait laissée. Pas de garde reduced-motion : le Chrome
+     de Luc répond `reduce` et ne verrait jamais l'animation demandée. */
+  const closing = useRef(false);
   const finish = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
     openSeq.current++;
     depth.current = 0;
-    setOpenId(null);
-    setLoaded(null);
-    setPeek(null);
-    suppressNavBackdrop(false);
-    document.documentElement.classList.remove("lab-popup-open");
-    document.documentElement.style.overflow = "";
-    document.body.style.overflow = "";
-    returnFocus.current?.focus?.({ preventScroll: true });
+    const done = () => {
+      closing.current = false;
+      setOpenId(null);
+      setLoaded(null);
+      setPeek(null);
+    };
+    const el = sheet.current;
+    if (!el) return done();
+    el.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(48px) scale(.985)" },
+      ],
+      { duration: 220, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" },
+    ).finished.then(done, done);
   }, []);
 
   /** Fermer = revenir à la grille, en défaisant TOUTES les fiches empilées. */
@@ -394,11 +432,7 @@ export default function FichePopupLab() {
       const st = window.history.state;
       if (m && st?.labPopup) {
         // Avant (ou retour vers une fiche précédente) : on la montre ici.
-        if (openId == null) {
-          suppressNavBackdrop(true);
-          document.documentElement.classList.add("lab-popup-open");
-          document.documentElement.style.overflow = "hidden";
-        }
+        if (openId == null) enter();
         depth.current = Math.max(1, depth.current - 1);
         show(Number(m[1]));
         return false;
@@ -410,7 +444,7 @@ export default function FichePopupLab() {
       return true;
     });
     return () => router.beforePopState(() => true);
-  }, [router, openId, show, finish]);
+  }, [router, openId, show, finish, enter]);
 
   /* Filet : une entrée d'historique sans état Next (le routeur ne consulte
      alors pas beforePopState) qui ramène à la grille ferme quand même. */
@@ -432,29 +466,31 @@ export default function FichePopupLab() {
 
   /* En quittant la page fiche ouverte (un lien de la fiche) : rien ne doit
      rester bloqué. */
-  useEffect(
-    () => () => {
-      suppressNavBackdrop(false);
-      document.documentElement.classList.remove("lab-popup-open");
-      document.documentElement.style.overflow = "";
-    },
-    [],
-  );
+  useEffect(() => () => unfreeze(), [unfreeze]);
 
-  // Entrée de la feuille : elle monte (Web Animations, sans `transform`
-  // résiduel qui casserait les éléments `fixed` de la fiche).
+  /* Ouverture et fermeture, avant la peinture (pas d'image à la mauvaise
+     hauteur de défilement). */
   const wasOpen = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const isOpen = openId != null;
     if (isOpen && !wasOpen.current) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      // Elle monte (Web Animations : aucun `transform` résiduel, qui casserait
+      // les éléments `fixed` de la fiche).
       sheet.current?.animate(
-        [{ transform: "translateY(60px)", opacity: 0.4 }, { transform: "none", opacity: 1 }],
-        { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" },
+        [
+          { opacity: 0, transform: "translateY(56px) scale(.985)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
       );
       closeBtn.current?.focus({ preventScroll: true });
+    } else if (!isOpen && wasOpen.current) {
+      unfreeze();
+      returnFocus.current?.focus?.({ preventScroll: true });
     }
     wasOpen.current = isOpen;
-  }, [openId]);
+  }, [openId, unfreeze]);
 
   /* Un lien vers un AUTRE anime, dans la fiche : on reste dans la feuille. */
   const onSheetClickCapture = (e: React.MouseEvent) => {
@@ -481,10 +517,10 @@ export default function FichePopupLab() {
         <meta name="robots" content="noindex" />
       </Head>
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-24">
+      <main ref={mainRef} className="mx-auto max-w-6xl px-4 pb-16 pt-24">
         <h1 className="font-outfit text-2xl font-bold text-white">Essai : la fiche en pop-up</h1>
         <p className="mt-1 font-karla text-sm text-white/60">
-          Clique une carte : la vraie fiche monte par-dessus. ✕, « Fermer la fiche », Retour ou Échap pour la
+          Clique une carte : la vraie fiche monte par-dessus. ✕, Retour ou Échap pour la
           fermer. Page de test, non référencée.
         </p>
         {cards?.length === 0 && (
@@ -538,18 +574,14 @@ export default function FichePopupLab() {
       </main>
 
       {openId != null && (
-        <div
-          className="lab-fiche fixed inset-0 z-[9990] bg-black/60 backdrop-blur-[2px]"
-          onMouseDown={(e) => e.target === e.currentTarget && close()}
-        >
+        <>
           <div
             ref={sheet}
             role="dialog"
             aria-modal="true"
             aria-label={peek?.title || "Fiche"}
             onClickCapture={onSheetClickCapture}
-            className="lab-fiche-sheet absolute inset-x-0 bottom-0 overflow-y-auto overscroll-contain bg-primary"
-            style={{ top: navH }}
+            className="lab-fiche-sheet relative z-[9990] min-h-screen bg-primary"
           >
             {Page && loaded ? (
               <Page key={openId} {...loaded.props} popup />
@@ -568,7 +600,7 @@ export default function FichePopupLab() {
           </div>
           {/* Hors de la feuille : flottants dedans, ils repoussaient le haut de
               la fiche (bande vide de ~60 px au-dessus de la bannière). */}
-          <div className="pointer-events-none absolute right-3 z-[5] flex items-center gap-2" style={{ top: navH + 12 }}>
+          <div className="pointer-events-none fixed right-6 z-[9991] flex items-center gap-2" style={{ top: navH + 12 }}>
             {timing && (
               <span className="rounded-full bg-black/60 px-3 py-1 font-karla text-xs text-white/70">
                 {timing.head ? "haut préchargé · " : ""}code {fmt(timing.code)} · données {fmt(timing.data)} · fiche en{" "}
@@ -585,19 +617,9 @@ export default function FichePopupLab() {
               {X_ICON}
             </button>
           </div>
-          {/* Style 07 : la sortie dite en toutes lettres, sous le pouce. */}
-          <button
-            type="button"
-            onClick={close}
-            className="absolute bottom-6 left-1/2 z-[5] inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-6 py-3.5 font-outfit text-[15px] font-bold text-[#0c0d10] shadow-[0_14px_40px_rgba(0,0,0,.6)] transition-transform hover:scale-[1.03]"
-          >
-            {X_ICON}
-            Fermer la fiche
-          </button>
-          <style>{`
-            .lab-popup-open .as-navbar { background: #121318 !important; }
-          `}</style>
-        </div>
+          {/* La barre de défilement du profil, sur la fenêtre. */}
+          <PageScrollbar />
+        </>
       )}
     </>
   );
