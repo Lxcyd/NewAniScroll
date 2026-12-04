@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -169,6 +170,10 @@ const VERTICAL_UNDER_PX = 820;
  */
 const useIsoLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+const noSubscribe = () => () => {};
+const isClient = () => true;
+const isServer = () => false;
 
 /**
  * What counts as a step in the running order. Specials and OVAs are bonuses —
@@ -487,10 +492,19 @@ export default function RelationsGraph({
      rien ne bouge quand l'arbre arrive. */
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [approche, setApproche] = useState(false);
-  useEffect(() => {
+  /* Avant la peinture (04/12/2026, Luc : les filtres du graphe « mettent du
+     temps à apparaître sans raison ») : l'observateur ne répond qu'à l'image
+     suivante, et la boîte s'affichait d'abord vide. Une boîte déjà près de
+     l'écran est mesurée ici ; React refait le rendu avant de peindre. */
+  useIsoLayoutEffect(() => {
     if (!embedded || approche) return;
     const el = shellRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
+      setApproche(true);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.bottom > -600 && r.top < window.innerHeight + 600) {
       setApproche(true);
       return;
     }
@@ -524,8 +538,11 @@ export default function RelationsGraph({
    * the render straight after. Nothing is visible a frame later than before —
    * the walk that fills the board is asynchronous anyway.
    */
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  /* Faux au serveur et à l'hydratation, VRAI d'emblée pour un rendu client
+     (pop-up de fiche, navigation) : `useSyncExternalStore` fait exactement ce
+     tri. L'ancien `useState(false)` + effet coûtait un rendu de plus, et une
+     image sans graphe, à chaque fiche ouverte sans rechargement. */
+  const mounted = useSyncExternalStore(noSubscribe, isClient, isServer);
   const titlePref = useTitlePref();
   const clickTarget = useClickTarget();
   const { data: session }: any = useSession();
@@ -543,16 +560,22 @@ export default function RelationsGraph({
    * most of the franchise. So each node we draw gets expanded in turn, exactly
    * as Hayase does, against an endpoint that caches for a day.
    */
-  const [tree, setTree] = useState<{ nodes: NodeMeta[]; edges: GEdge[] }>({
-    nodes: [],
-    edges: [],
-  });
+  /* Un arbre déjà connu (cache de l'onglet, paquet de la pop-up) dès le premier
+     rendu (04/12/2026) : lu dans l'effet plus bas, il laissait une image de
+     squelette à chaque montage, et un clignement quand la fiche de la pop-up
+     remplace son haut de fiche (deux graphes l'un après l'autre). Sans effet
+     au serveur et à l'hydratation : le plateau n'y est pas rendu (`mounted`). */
+  const [tree, setTree] = useState<{ nodes: NodeMeta[]; edges: GEdge[] }>(
+    () => treeCache.get(currentId) ?? (takePrimedTree(currentId) as any) ?? { nodes: [], edges: [] },
+  );
 
   /**
    * The entry whose continuation is lit. Starts on the anime whose page this
    * is — the graph then opens already answering "what comes after this one".
+   * Posée d'emblée (le plateau n'est pas rendu avant `active`) : sinon la
+   * chaîne s'allumait une image après les cartes.
    */
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(currentId);
   useEffect(() => {
     if (active) setSelected(currentId);
   }, [active, currentId]);
@@ -799,9 +822,10 @@ export default function RelationsGraph({
      * a selection or a hand-moved position keyed on ids that are gone.
      */
     const cached = treeCache.get(currentId) ?? (takePrimedTree(currentId) as any);
-    setTree(cached ?? { nodes: [], edges: [] });
-    setHidden(new Set());
-    setMoved(new Map());
+    // Le même objet (ou déjà vide) ne refait pas de rendu.
+    setTree((t) => cached ?? (t.nodes.length ? { nodes: [], edges: [] } : t));
+    setHidden((h) => (h.size ? new Set() : h));
+    setMoved((m) => (m.size ? new Map() : m));
     fittedFor.current = "";
     touchedView.current = false;
     // NOT the selection: it belongs to the effect above, which puts it on the

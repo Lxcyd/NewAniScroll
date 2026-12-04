@@ -877,6 +877,7 @@ export function OverviewHead({ info }: Props) {
     return { text: info.malMeta.synopsis, source: "MyAnimeList" };
   }, [info.description, info.malMeta?.synopsis]);
   const synopsis = useTranslatedText(parsed.text);
+  const [graphOpen, setGraphOpen] = useState(false);
   return (
     <div style={tStyles.overviewWrap}>
       <SynopsisSection text={synopsis} source={parsed.source} />
@@ -888,7 +889,18 @@ export function OverviewHead({ info }: Props) {
         <div style={{ gridColumn: 2, gridRow: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <section style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", paddingBottom: 6 }}>
             <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-              <RelationsPlaceholder />
+              {/* Le VRAI graphe, pas sa place (04/12/2026, Luc : ses filtres
+                  « mettent du temps à apparaître sans raison ») : son code
+                  est chargé avec celui de la fiche et son arbre vient du
+                  paquet, il peint au clic au lieu d'attendre la fiche. */}
+              <RelationsGraph
+                embedded
+                heading={<div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>}
+                open={graphOpen}
+                onExpand={() => setGraphOpen(true)}
+                onClose={() => setGraphOpen(false)}
+                currentId={info.id}
+              />
             </div>
           </section>
         </div>

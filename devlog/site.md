@@ -2742,3 +2742,15 @@ police de secours, elle se recalait ~70 ms après (onglets, genres, Détails, 2
 à 30 px). La pop-up les charge dès la grille. Après : aucun texte déplacé.
 Aussi : la place d'attente du graphe a le fond du plateau dans la page
 (`#08080b`), plus le noir pur.
+
+**04/12/2026 (suite 10) — le graphe des relations au clic.** « Les filtres du
+graphe mettent du temps à apparaître sans raison. » Mesuré : la fiche complète
+arrivait vers 700-800 ms (local, React de dev), puis le graphe encore 70-150 ms
+après, en trois rendus (montage par effet, approche par observateur, arbre par
+effet). Désormais : `mounted` par `useSyncExternalStore` (faux au serveur et à
+l'hydratation, vrai d'emblée pour un rendu client), approche mesurée en effet
+de mise en page avant la peinture, arbre et sélection lus au premier rendu
+depuis le cache ou le paquet (`takePrimedTree`). Et le haut de fiche de la
+pop-up (`OverviewHead`) rend le VRAI graphe. Filtres et cartes visibles dès la
+première image de la fiche (66-178 ms au lieu de ~800), aucune image lente pendant
+le fondu, hydratation propre sur la fiche normale.
