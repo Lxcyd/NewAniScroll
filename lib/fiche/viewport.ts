@@ -22,9 +22,12 @@ type Opts = {
   selector: string;
   /** L'id d'anime d'une carte (null : pas une carte de fiche). */
   idOf: (el: Element) => number | null;
+  /** Survol et appui ici aussi (défaut). Coupé quand un écouteur du document
+      s'en charge déjà (lib/navigation/warmAnimeData). */
+  intents?: boolean;
 };
 
-export function watchCards(root: Element, { selector, idOf }: Opts): () => void {
+export function watchCards(root: Element, { selector, idOf, intents = true }: Opts): () => void {
   if (typeof IntersectionObserver === "undefined") return () => {};
   const timers = new Map<Element, number>();
   const seen = new WeakSet<Element>();
@@ -71,7 +74,16 @@ export function watchCards(root: Element, { selector, idOf }: Opts): () => void 
     near.observe(el);
   };
   root.querySelectorAll(selector).forEach(add);
-  const mo = new MutationObserver(() => root.querySelectorAll(selector).forEach(add));
+  /* Les cartes ajoutées (carrousels, défilement infini) : une passe par image
+     au plus, quel que soit le nombre de mutations. */
+  let scan = 0;
+  const mo = new MutationObserver(() => {
+    if (scan) return;
+    scan = window.requestAnimationFrame(() => {
+      scan = 0;
+      root.querySelectorAll(selector).forEach(add);
+    });
+  });
   mo.observe(root, { childList: true, subtree: true });
 
   /* L'intention, déléguée sur la zone. */
@@ -100,14 +112,17 @@ export function watchCards(root: Element, { selector, idOf }: Opts): () => void 
     const id = el ? idOf(el) : null;
     if (id) intent(id);
   };
-  root.addEventListener("pointerover", onOver as EventListener, { passive: true });
-  root.addEventListener("pointerout", onOut as EventListener, { passive: true });
-  root.addEventListener("pointerdown", onDown as EventListener, { passive: true });
+  if (intents) {
+    root.addEventListener("pointerover", onOver as EventListener, { passive: true });
+    root.addEventListener("pointerout", onOut as EventListener, { passive: true });
+    root.addEventListener("pointerdown", onDown as EventListener, { passive: true });
+  }
 
   return () => {
     visible.disconnect();
     near.disconnect();
     mo.disconnect();
+    if (scan) window.cancelAnimationFrame(scan);
     timers.forEach((t) => window.clearTimeout(t));
     if (hoverT != null) window.clearTimeout(hoverT);
     root.removeEventListener("pointerover", onOver as EventListener);

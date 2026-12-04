@@ -49,7 +49,9 @@ import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { P, background, foreground } from "@/lib/fiche/scheduler";
-import { decodeImage, heroImages, isMobileUA, loadFicheOrPage, readyProps } from "@/lib/fiche/store";
+import { decodeImage, heroImages, intent, isMobileUA, loadFicheOrPage, readyProps } from "@/lib/fiche/store";
+import { startPagePrefetch } from "@/lib/fiche/pages";
+import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
 import { registerOpener } from "@/lib/fiche/popupLinks";
 
 const ROUTE = "/en/anime/[...id]";
@@ -219,6 +221,23 @@ export default function FicheSheet() {
       idle(() => ["400", "500", "600", "800"].forEach((w) => document.fonts.load(`${w} 16px Inter`).catch(() => {})), 2500);
     }
   }, []);
+
+  /* Le préchargement : l'intention partout, la vue sur les pages ouvertes
+     (lib/fiche/pages.ts), relancé à chaque page. */
+  useEffect(() => {
+    setAnimeIntent(intent);
+    let stop = startPagePrefetch(window.location.pathname);
+    const onRoute = () => {
+      stop();
+      stop = startPagePrefetch(window.location.pathname);
+    };
+    router.events.on("routeChangeComplete", onRoute);
+    return () => {
+      router.events.off("routeChangeComplete", onRoute);
+      stop();
+      setAnimeIntent(null);
+    };
+  }, [router]);
 
   /* La page dessous est figée à sa position ; la feuille, dans le flux du
      document, défile avec la fenêtre (barre de navigation et barre de

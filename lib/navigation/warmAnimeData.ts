@@ -290,6 +290,16 @@ function warmLink(path: string): void {
   else warmMenuPage(path);
 }
 
+/* L'INTENTION SUR UNE FICHE, REMPLACABLE (05/12/2026, docs/PRECHARGEMENT-PLAN.md).
+   lib/fiche la prend (components/fiche/FicheSheet) : la fiche commune au bord,
+   ses images, `/_next/data` seulement pour un titre manquant ; et un seuil de
+   80 ms au lieu de 150 (une requete de bord ne coute plus une invocation). */
+let animeIntent: ((id: number) => void) | null = null;
+const FICHE_INTENT_MS = 80;
+export function setAnimeIntent(fn: ((id: number) => void) | null): void {
+  animeIntent = fn;
+}
+
 /** Ecouteurs delegues sur le document ; renvoie leur nettoyage. */
 export function installAnimeDataWarmer(): () => void {
   let timer: number | null = null;
@@ -310,8 +320,8 @@ export function installAnimeDataWarmer(): () => void {
     clear();
     current = el;
     timer = window.setTimeout(
-      () => (hit ? warmAnimeData(hit.id) : warmLink(prof!.path)),
-      HOVER_INTENT_MS,
+      () => (hit ? (animeIntent ?? warmAnimeData)(hit.id) : warmLink(prof!.path)),
+      hit && animeIntent ? FICHE_INTENT_MS : HOVER_INTENT_MS,
     );
   };
   const onOut = (e: PointerEvent) => {
@@ -322,7 +332,7 @@ export function installAnimeDataWarmer(): () => void {
   };
   const onDown = (e: PointerEvent) => {
     const hit = anchorId(e.target);
-    if (hit) return warmAnimeData(hit.id);
+    if (hit) return (animeIntent ?? warmAnimeData)(hit.id);
     const link = warmableLink(e.target);
     if (link) warmLink(link.path);
   };
