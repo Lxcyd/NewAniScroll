@@ -2718,3 +2718,13 @@ essais partaient en `lang=en`). Plus le code de RelationsGraph chargé avec la
 fiche. Mesuré (2e visite, clic à 1,2 s) : « code prêt · données prêt », haut de
 fiche à 60 ms. À froid absolu (serveur local qui démarre), la compilation
 Turbopack (~10 s) et les premières connexions restent : propre au local.
+
+**04/12/2026 (suite 8) — les manquants du paquet sont bâtis d'avance.** « Après
+plusieurs minutes des pages n'ont pas été préchargées. » 3 cartes sur 20 de la
+grille revenaient `missing` (why=`info` : jamais copiées en Redis ni Turso,
+nouvelles dans les tendances) à CHAQUE lot, et rien ne les bâtissait avant le
+survol : 3,7 s au clic (fiche froide), 0,23 s une fois bâtie. La pop-up demande
+maintenant leur fiche (/_next/data) en arrière-plan, une à la fois, 8 par
+visite au plus (`warmMissing`) ; la page écrit ses copies, les lots suivants
+les servent à tous. Mesuré (Chrome sans tête) : les 3 fiches arrivent entre
+1,9 et 3,4 s après le chargement, sans aucun geste.

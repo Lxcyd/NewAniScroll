@@ -26,8 +26,8 @@
  *     bannière, couverture et logo sont préchargés au repos. Au clic, la fiche
  *     monte sans aucune requête ;
  *  2. les titres que le paquet n'a pas pu servir sans AniList (`missing`)
- *     gardent l'ancien chemin : l'aperçu /api/v2/preview à la vue, la fiche
- *     (/_next/data) au survol (150 ms) et à l'appui.
+ *     reçoivent l'aperçu /api/v2/preview tout de suite, puis leur fiche
+ *     (/_next/data) en arrière-plan, une à la fois (`warmMissing`).
  *  Rien en économie de données. La fiche est montée quand sa bannière et sa
  *  couverture sont décodées (150 ms d'attente au plus).
  *
@@ -219,8 +219,10 @@ function loadBundle(ids: number[]): Promise<void> {
         if (typeof e.tone === "number" && props.info.bannerImage) primeBannerTone(props.info.bannerImage, e.tone);
         for (const u of heroImages(props)) queueImage(u);
       }
-      // Les titres que le paquet n'a pas pu servir : l'aperçu, comme avant.
+      // Les titres que le paquet n'a pas pu servir : l'aperçu tout de suite,
+      // puis la fiche entière en arrière-plan.
       for (const id of j.missing || []) idle(() => fetchPreviewCapped(id));
+      warmMissing(j.missing || []);
     })
     .catch(() => {
       bundleAsked.delete(key);
@@ -229,6 +231,40 @@ function loadBundle(ids: number[]): Promise<void> {
     .finally(() => sorted.forEach((id) => bundleOf.get(id) === p && bundleOf.delete(id)));
   sorted.forEach((id) => bundleOf.set(id, p));
   return p;
+}
+
+/* LES MANQUANTS DU PAQUET (04/12/2026, Luc : « après plusieurs minutes des
+   pages n'ont pas été préchargées »). Un titre absent des copies (nouveau dans
+   les tendances, jamais ouvert) revenait `missing` à chaque lot, et rien ne le
+   bâtissait avant le clic : 3,7 s de fiche froide (AniList, saisons), 0,23 s
+   une fois bâtie. Sa fiche est maintenant demandée en arrière-plan, UNE à la
+   fois (minute AniList), MISSING_MAX par visite. La page écrit ses copies
+   (Redis, Turso) : les lots suivants le servent pour tout le monde. */
+const MISSING_MAX = 8;
+const missingQueue: number[] = [];
+let missingStarted = 0;
+let missingBusy = false;
+function warmMissing(ids: number[]) {
+  if (saveData()) return;
+  for (const id of ids) if (!dataReady.has(id) && !missingQueue.includes(id)) missingQueue.push(id);
+  pumpMissing();
+}
+function pumpMissing() {
+  if (missingBusy || missingStarted >= MISSING_MAX) return;
+  const id = missingQueue.shift();
+  if (id == null) return;
+  if (dataReady.has(id)) return pumpMissing();
+  missingBusy = true;
+  missingStarted++;
+  idle(() => {
+    loadFicheData(id)
+      .then((props) => heroImages(props).forEach(queueImage))
+      .catch(() => {})
+      .finally(() => {
+        missingBusy = false;
+        pumpMissing();
+      });
+  });
 }
 
 /* TOUTE LA GRILLE, pas seulement ce qui est à l'écran (04/12/2026, Luc : une
