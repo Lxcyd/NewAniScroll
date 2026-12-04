@@ -132,6 +132,9 @@ function loadFichePage(): Promise<ComponentType<any>> {
     // La mise en page téléphone est un chunk à part (`dynamic` de la page) :
     // sans ça il ne partirait qu'au rendu de la fiche.
     if (isMobile()) import("@/components/anime/v2/mobile/InfoPageMobile").catch(() => {});
+    // Le graphe des relations aussi (`dynamic` de Overview) : à la première
+    // fiche ouverte, son chunk partait au montage et arrivait ~1 s après.
+    import("@/components/anime/v2/RelationsGraph").catch(() => {});
   }
   return pagePromise;
 }
