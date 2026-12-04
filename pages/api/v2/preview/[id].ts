@@ -5,6 +5,8 @@ import { setEdgeCache, setEdgeErrorCache } from "@/lib/http/edgeCache";
 import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { resolveHeroBanner } from "@/lib/images/heroBanner";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import { loadFanarts } from "@/lib/db/fanarts";
+import { pickTitleImage } from "@/components/anime/v2/helpers";
 
 /**
  * GET /api/v2/preview/[id]
@@ -65,6 +67,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   // fiche AniList au lieu d'attendre derriere elle (20/11 ; ~15 de ces appels
   // partent d'un coup par carrousel).
   const tmdbP = getTmdbAnimeImages(id).catch(() => ({ backdrop: null, logo: null }));
+  /* v3 (04/12/2026) : le haut de la fiche en pop-up se peint avec ce payload.
+     Le logo-titre est choisi comme le fait la fiche (même requête fanarts,
+     déjà mesurée par tools/turso/query-cost.mjs, même tirage par id) : la
+     pop-up s'ouvre sur l'image que la fiche gardera. */
+  const fanartsP = loadFanarts(id).catch(() => null);
   let media: any = null;
   try {
     // Turso first when the row is fresh: ~20 previews per carousel used to
@@ -89,7 +96,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   // backdrop appears as two different pictures depending on where you look.
   // Both lookups are themselves cached (Turso row for TMDB, 24 h at the edge for
   // this response), so a warm id costs neither.
-  const tmdb = await tmdbP;
+  const [tmdb, fanarts] = await Promise.all([tmdbP, fanartsP]);
+  const titleImage = pickTitleImage(fanarts as any, tmdb.logo, id);
   const bannerImage = await resolveHeroBanner(media.bannerImage, tmdb.backdrop).catch(
     () => media.bannerImage ?? null,
   );
@@ -131,9 +139,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     id: media.id,
     title: media.title ?? null,
     coverImage: media.coverImage
-      ? { large: media.coverImage.large ?? null, color: media.coverImage.color ?? null }
+      ? {
+          large: media.coverImage.large ?? null,
+          extraLarge: media.coverImage.extraLarge ?? null,
+          color: media.coverImage.color ?? null,
+        }
       : null,
     bannerImage,
+    // Le premier logo seulement : la fiche apporte la file du cycle.
+    titleImage: titleImage ? { url: titleImage.url, kind: titleImage.kind, first: titleImage.queue?.[0] ?? titleImage.url } : null,
     description: plainText(media.description),
     format: media.format ?? null,
     status: media.status ?? null,

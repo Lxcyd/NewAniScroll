@@ -20,14 +20,49 @@ export type AnimePeek = {
   banner: string | null;
   cover: string | null;
   genres: string[];
+  /* Le HAUT DE FICHE complet (04/12/2026, fiche en pop-up) : quand l'aperçu
+     de survol v3 est là, le logo et le synopsis sont peints à leur place, et
+     sans bannière connue on teinte avec la couleur de la couverture — JAMAIS
+     plus la couverture 230 px étirée en bannière (l'image floue). */
+  color?: string | null;
+  logo?: { url: string; kind: "clearart" | "logo" } | null;
+  description?: string | null;
 };
+
+const ART_MASK = [
+  "linear-gradient(to right, #222 0%, #fff 5%, #fff 100%)",
+  "linear-gradient(to left, #222 0%, #fff 5%, #fff 100%)",
+  "linear-gradient(to top, #222 0%, #fff 10%, #fff 100%)",
+].join(", ");
+
+/** Les cotes de Hero.tsx (hStyles.titleArt / titleArtPlain). */
+function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string }) {
+  const base = { maxHeight: 300, maxWidth: "100%", width: "auto", objectFit: "contain" as const };
+  const style =
+    logo.kind === "clearart"
+      ? {
+          ...base,
+          maskImage: ART_MASK,
+          WebkitMaskImage: ART_MASK,
+          maskSize: "100% 100%",
+          WebkitMaskSize: "100% 100%",
+          maskRepeat: "no-repeat",
+          WebkitMaskRepeat: "no-repeat",
+          maskMode: "luminance",
+          maskComposite: "intersect",
+          WebkitMaskComposite: "source-in",
+        }
+      : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={logo.url} alt={alt} style={style as any} />;
+}
 
 const FADE_DESKTOP =
   "linear-gradient(180deg, rgba(12,13,16,0) 0%, rgba(12,13,16,0.06) 22%, rgba(12,13,16,0.16) 40%, rgba(12,13,16,0.34) 56%, rgba(12,13,16,0.58) 70%, rgba(12,13,16,0.82) 84%, #0c0d10 100%)";
 const FADE_MOBILE =
   "linear-gradient(180deg, rgba(10,11,16,0) 0%, rgba(10,11,16,0.06) 22%, rgba(10,11,16,0.16) 40%, rgba(10,11,16,0.34) 56%, rgba(10,11,16,0.58) 70%, rgba(10,11,16,0.82) 84%, #0a0b10 100%)";
 
-function Banner({ src, height, position, fade }: { src: string | null; height: number; position: string; fade: string }) {
+function Banner({ src, color, height, position, fade }: { src: string | null; color?: string | null; height: number; position: string; fade: string }) {
   return (
     <div style={{ position: "relative", width: "100%", height, overflow: "hidden" }}>
       {src ? (
@@ -37,6 +72,8 @@ function Banner({ src, height, position, fade }: { src: string | null; height: n
           alt=""
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: position }}
         />
+      ) : color ? (
+        <div style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 30% 20%, ${color}, transparent 70%), linear-gradient(160deg, ${color} 0%, #0c0d10 85%)`, opacity: 0.55 }} />
       ) : (
         <Bone className="absolute inset-0 !rounded-none" />
       )}
@@ -80,7 +117,7 @@ function Genres({ genres, center = true }: { genres: string[]; center?: boolean 
 function Desktop({ peek }: { peek: AnimePeek }) {
   return (
     <div style={{ background: "#0c0d10", minHeight: "100%" }}>
-      <Banner src={peek.banner || peek.cover} height={360} position="center 35%" fade={FADE_DESKTOP} />
+      <Banner src={peek.banner} color={peek.color} height={360} position="center 35%" fade={FADE_DESKTOP} />
       <div style={{ maxWidth: 1380, margin: "-240px auto 0", padding: "0 28px 36px", position: "relative", zIndex: 2 }}>
         <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr) auto", columnGap: 32 }}>
           {/* COL 1 — couverture + bouton Regarder */}
@@ -112,7 +149,9 @@ function Desktop({ peek }: { peek: AnimePeek }) {
                 sans elle, chiffres et genres remontaient de ~200 px et
                 sautaient a l'arrivee de la page. */}
             <div style={{ minHeight: 280, marginTop: -40, display: "flex", alignItems: "center", justifyContent: "center", width: "100%" }}>
-            {peek.title ? (
+            {peek.logo ? (
+              <Logo logo={peek.logo} alt={peek.title || ""} />
+            ) : peek.title ? (
               <h1
                 style={{
                   fontSize: 56,
@@ -163,9 +202,15 @@ function Desktop({ peek }: { peek: AnimePeek }) {
         {/* Onglet Synopsis : intertitre, texte pleine largeur, puis les details */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <Bone style={{ width: 80, height: 10 }} />
-          {[100, 98, 100, 95, 60].map((w, i) => (
-            <Bone key={i} style={{ width: `${w}%`, height: 14 }} delay={i * 50} />
-          ))}
+          {peek.description ? (
+            <p className="line-clamp-5" style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: "rgba(255,255,255,0.78)" }}>
+              {peek.description}
+            </p>
+          ) : (
+            [100, 98, 100, 95, 60].map((w, i) => (
+              <Bone key={i} style={{ width: `${w}%`, height: 14 }} delay={i * 50} />
+            ))
+          )}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,3fr)", gap: 24 }}>
           <Bone style={{ height: 260, borderRadius: 14 }} />
@@ -180,7 +225,7 @@ function Mobile({ peek }: { peek: AnimePeek }) {
   return (
     <div style={{ background: "#0a0b10", minHeight: "100%" }}>
       <div style={{ position: "relative" }}>
-        <Banner src={peek.banner || peek.cover} height={260} position="center 30%" fade={FADE_MOBILE} />
+        <Banner src={peek.banner} color={peek.color} height={260} position="center 30%" fade={FADE_MOBILE} />
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 22, display: "flex", justifyContent: "center", padding: "0 24px" }}>
           {peek.title ? (
             <h1
@@ -247,9 +292,17 @@ function Mobile({ peek }: { peek: AnimePeek }) {
             <Bone key={i} style={{ width: w, height: 30, flexShrink: 0 }} delay={i * 50} />
           ))}
         </div>
-        <Bone style={{ height: 12 }} />
-        <Bone style={{ width: "90%", height: 12 }} delay={60} />
-        <Bone style={{ width: "75%", height: 12 }} delay={120} />
+        {peek.description ? (
+          <p className="line-clamp-4" style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "rgba(255,255,255,0.75)" }}>
+            {peek.description}
+          </p>
+        ) : (
+          <>
+            <Bone style={{ height: 12 }} />
+            <Bone style={{ width: "90%", height: 12 }} delay={60} />
+            <Bone style={{ width: "75%", height: 12 }} delay={120} />
+          </>
+        )}
       </div>
     </div>
   );

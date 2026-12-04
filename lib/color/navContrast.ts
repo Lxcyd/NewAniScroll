@@ -67,6 +67,17 @@ export function setNavOnLight(light: boolean): void {
   emit();
 }
 
+/**
+ * La fiche en pop-up (04/12/2026) : sa bannière n'est plus SOUS la barre de
+ * navigation, qui reste sur un fond plein. Tant que c'est vrai, les bannières
+ * déclarées sont ignorées (et pas mesurées : une requête de moins).
+ */
+let backdropSuppressed = false;
+export function suppressNavBackdrop(on: boolean): void {
+  backdropSuppressed = on;
+  if (on) setNavOnLight(false);
+}
+
 export function subscribeNavContrast(fn: () => void): () => void {
   subscribers.add(fn);
   return () => {
@@ -127,6 +138,7 @@ async function probe(src: string): Promise<number | null> {
  */
 export function useNavBackdrop(src: string | null | undefined): void {
   useEffect(() => {
+    if (backdropSuppressed) return;
     if (!src) {
       setNavOnLight(false);
       return;

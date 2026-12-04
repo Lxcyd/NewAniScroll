@@ -1236,7 +1236,7 @@ export async function getServerSideProps(ctx: any) {
       getTmdbAnimeImages(animeIdNum).catch(() => ({ backdrop: null, logo: null })),
     ]);
     timer.mark("fanarts");
-    const initialTitleImage = pickTitleImage(fanarts, tmdb.logo);
+    const initialTitleImage = pickTitleImage(fanarts, tmdb.logo, animeIdNum);
     const fanartsMeta = toFanartsMeta(fanarts);
     // No clearart preload header: the <img> may swap to assets.fanart.tv on
     // proxy error, leaving a proxy-URL preload unconsumed ("preloaded but not
