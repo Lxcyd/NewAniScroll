@@ -2680,3 +2680,15 @@ ajouté à query-cost.mjs). L'empreinte du texte source invalide une ligne si
 AniList réécrit le synopsis. Ce qui manque est pris dans Redis ou chez Google
 puis écrit en base (une requête, après la réponse). La table se remplit au fil
 des lots ouverts ; pas de remplissage du catalogue lancé.
+
+**04/12/2026 (suite 5) — le cron traduit les synopsis.** Demande de Luc :
+`refresh-cache.mjs` a un Job 4 qui garde le synopsis (`src`) et sa traduction
+française dans `synopsis_tr`. Les fiches réécrites par le passage sont
+retraduites si leur synopsis a changé sur AniList, puis le reste du budget va
+aux plus populaires jamais traduites (600 par passage, 10 min, arrêt après 10
+échecs de suite ; `--skip-synopses`, `--max-translations=N`). L'empreinte se
+calcule sur la forme sans casse ni ponctuation (`lib/anime/synopsis.mjs`,
+désormais la seule définition de `parseDescription`, partagée site / cron) :
+le cron lit la description en markdown, la page en HTML. Google partagé
+dans `lib/i18n/googleTranslate.mjs`. Vérifié : 5 lignes du cron servies par
+le paquet sans réécriture.

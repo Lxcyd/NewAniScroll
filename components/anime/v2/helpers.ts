@@ -213,50 +213,7 @@ export function compactNumber(n: number | null | undefined): string {
   return String(n);
 }
 
-export function stripHtml(html: string | null | undefined): string {
-  if (!html) return "";
-  return html
-    .replace(/<br\s*\/?>(\s*)/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .trim();
-}
-
-/* Parse an AniList description into (clean text, attribution).
-   AniList stores source attribution as a literal "(Source: Crunchyroll)"
-   suffix inside the description HTML, plus often a trailing italicized
-   "Note: …" with a streaming caveat. We surface the source separately
-   under the synopsis and strip both fragments from the body text. */
-export function parseDescription(
-  html: string | null | undefined
-): { text: string; source: string | null } {
-  const raw = stripHtml(html);
-  if (!raw) return { text: "", source: null };
-
-  // Last "(Source: XXX)" wins — some descriptions have multiple (rare,
-  // but happens for merged entries) and the trailing one is the
-  // canonical attribution.
-  const sourceMatches = Array.from(raw.matchAll(/\(Source:\s*([^)]+)\)/gi));
-  const source = sourceMatches.length
-    ? sourceMatches[sourceMatches.length - 1][1].trim()
-    : null;
-
-  const text = raw
-    // Drop every "(Source: …)" occurrence.
-    .replace(/\(Source:\s*[^)]+\)/gi, "")
-    // Drop the trailing "Note: …" caveat — usually a streaming-schedule
-    // disclaimer that doesn't belong in the synopsis body.
-    .replace(/\bNote:\s*[^]*$/i, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-
-  return { text, source };
-}
+export { stripHtml, parseDescription } from "@/lib/anime/synopsis.mjs";
 
 /* URL-safe slug from any title. Used to decorate anime URLs
    (`/en/anime/123/solo-leveling`). Returns "" if nothing usable;
