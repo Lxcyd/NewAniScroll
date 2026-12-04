@@ -16,6 +16,7 @@ import { EMBED_HEADER_H } from "./helpers";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
+import { noFichePopup } from "@/lib/fiche/popupLinks";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
@@ -708,9 +709,12 @@ export default function RelationsGraph({
     const done = () => setNavigating(false);
     router.events.on("routeChangeComplete", done);
     router.events.on("routeChangeError", done);
+    // Ou la fiche s'est ouverte en pop-up (pas de changement de page).
+    window.addEventListener("aniscroll:virtual-page", done);
     return () => {
       router.events.off("routeChangeComplete", done);
       router.events.off("routeChangeError", done);
+      window.removeEventListener("aniscroll:virtual-page", done);
     };
   }, [router.events]);
 
@@ -2123,6 +2127,7 @@ export default function RelationsGraph({
                 // finger only crossed while sliding or pinching the board.
                 if (nodeDrag.current?.moved || touchPanned.current) {
                   touchPanned.current = false;
+                  noFichePopup(ev);
                   ev.preventDefault();
                   ev.stopPropagation();
                   return;

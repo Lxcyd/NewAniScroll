@@ -1,0 +1,525 @@
+/**
+ * LA FICHE EN POP-UP, SUR TOUT LE SITE (04/12/2026, docs/PRECHARGEMENT-PLAN.md §3).
+ *
+ * Reprise de l'essai /lab/fiche-popup, validé par Luc : un clic sur un anime
+ * (lib/fiche/popupLinks.ts) ouvre la VRAIE fiche (le composant de
+ * /en/anime/<id>, les mêmes props) par-dessus la page, qui reste en place,
+ * figée à son défilement. L'URL devient celle de la fiche : partageable, et
+ * un rechargement donne la vraie page (SEO inchangé).
+ *
+ *  - fondu 160 ms à l'ouverture, 120 ms à la fermeture ; ✕, Retour, Échap ;
+ *  - un lien vers un autre anime, dans la fiche, la remplace (Retour revient) ;
+ *    tout autre lien (lecture, profil…) est une vraie navigation : la feuille
+ *    se ferme d'elle-même ;
+ *  - le haut de la fiche est peint d'abord (vrai Hero si la fiche est prête,
+ *    sinon le squelette), la fiche complète après le fondu ;
+ *  - au clic, la file de préchargement passe au premier plan (lib/fiche) ;
+ *  - les vues sont comptées (événement `aniscroll:virtual-page`, _app) ; le
+ *    <Head> est celui de la fiche (elle le pose elle-même, comme sa page).
+ *
+ * Monté par _app au repos (son code n'est pas dans le chunk commun).
+ */
+import { useRouter } from "next/router";
+import { createPortal } from "react-dom";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
+import { useSession } from "next-auth/react";
+import { useTranslation } from "react-i18next";
+
+import { Navbar } from "@/components/shared/NavBar";
+import AnimeSkeleton, { type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
+import { TabBar, tabList } from "@/components/anime/v2/Tabs";
+import { OverviewHead } from "@/components/anime/v2/Overview";
+import Hero from "@/components/anime/v2/Hero";
+import heroStyles from "@/components/anime/v2/styles.module.css";
+import { parseDescription, slugifyTitle } from "@/components/anime/v2/helpers";
+import PageScrollbar from "@/components/shared/PageScrollbar";
+import { getLang } from "@/lib/i18n/languagePref";
+import { peekTranslation } from "@/lib/i18n/useTranslatedText";
+import { seedListStatus, resumeWatchUrl } from "@/lib/list/seedStatus";
+import { DEFAULT_SERVER_ID } from "@/lib/servers";
+import { fanartSrcNow } from "@/lib/images/fanartFallback";
+import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
+import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
+import { P, background, foreground } from "@/lib/fiche/scheduler";
+import { decodeImage, heroImages, isMobileUA, loadFicheOrPage, readyProps } from "@/lib/fiche/store";
+import { registerOpener } from "@/lib/fiche/popupLinks";
+
+const ROUTE = "/en/anime/[...id]";
+const DECODE_WAIT_MS = 150;
+
+type Loaded = { Page: ComponentType<any>; props: any };
+
+/* ── Le code de la fiche ─────────────────────────────────────────────── */
+
+function nextRouter(): any {
+  return (window as any).next?.router;
+}
+
+/** Le code de la fiche, et ses feuilles de style (en production, Next ne les
+    pose qu'au changement de page : on les pose nous-mêmes, au même format). */
+let pagePromise: Promise<ComponentType<any>> | null = null;
+let pageReady: ComponentType<any> | null = null;
+export function loadFichePage(): Promise<ComponentType<any>> {
+  if (!pagePromise) {
+    const p: Promise<ComponentType<any>> = nextRouter()
+      .pageLoader.loadPage(ROUTE)
+      .then((r: any) => {
+        for (const s of r.styleSheets || []) {
+          if (document.querySelector(`style[data-n-href="${s.href}"], link[href="${s.href}"]`)) continue;
+          const el = document.createElement("style");
+          el.setAttribute("data-n-href", s.href);
+          el.appendChild(document.createTextNode(s.text));
+          document.head.appendChild(el);
+        }
+        pageReady = r.page as ComponentType<any>;
+        return pageReady;
+      });
+    p.catch(() => (pagePromise = null));
+    pagePromise = p;
+    // Chunks à part de la fiche (`dynamic`) : sans ça ils ne partiraient qu'au
+    // rendu, ~1 s après.
+    if (isMobileUA()) import("@/components/anime/v2/mobile/InfoPageMobile").catch(() => {});
+    import("@/components/anime/v2/RelationsGraph").catch(() => {});
+  }
+  return pagePromise;
+}
+
+const idle = (f: () => void, timeout = 2000) => {
+  const ric = (window as any).requestIdleCallback;
+  if (ric) ric(f, { timeout });
+  else setTimeout(f, 300);
+};
+
+/* ── Le haut de fiche, avant la fiche ────────────────────────────────── */
+
+function synopsisOf(info: any): string {
+  const t = parseDescription(info?.description).text || info?.malMeta?.synopsis || "";
+  return String(t).trim();
+}
+
+function warmHead(p: PreviewData | null) {
+  if (!p) return;
+  for (const u of [p.bannerImage, p.coverImage?.extraLarge, p.titleImage ? fanartSrcNow(p.titleImage.first) : null]) {
+    if (u) void decodeImage(u, P.OPEN).catch(() => {});
+  }
+}
+
+function peekFor(id: number, pref: any, fallbackTitle: string | null): AnimePeek {
+  const p = peekPreview(id) || null;
+  const full = readyProps(id);
+  const info = full?.info;
+  const t = full?.initialTitleImage;
+  const fullLogo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
+  const logo = fullLogo
+    ? { url: fanartSrcNow(fullLogo) as string, kind: t.kind }
+    : p?.titleImage
+      ? { url: fanartSrcNow(p.titleImage.first) as string, kind: p.titleImage.kind }
+      : null;
+  const src = info ? synopsisOf(info) : "";
+  const description = src ? (peekTranslation(src, getLang()) ?? src) : p?.description ?? null;
+  const titleObj = p?.title ?? info?.title ?? null;
+  return {
+    title: titleObj ? pickTitle(titleObj, pref) : fallbackTitle,
+    banner: info?.bannerImage ?? p?.bannerImage ?? null,
+    cover: info?.coverImage?.extraLarge ?? p?.coverImage?.extraLarge ?? null,
+    genres: info?.genres ?? p?.genres ?? [],
+    color: p?.coverImage?.color ?? info?.coverImage?.color ?? null,
+    logo,
+    description,
+  };
+}
+
+const noop = () => {};
+
+/** Le vrai Hero de la fiche avec ses props (bureau), avant la fiche entière :
+    elle peint ensuite exactement la même chose. */
+function HeroHead({ props, userName, guest }: { props: any; userName?: string | null; guest: boolean }) {
+  const info = props.info;
+  const { t } = useTranslation();
+  const [seed] = useState(() => seedListStatus(Number(info.id), userName, guest));
+  const watchUrl = resumeWatchUrl(info, seed?.progress ?? 0, slugifyTitle(info.title), DEFAULT_SERVER_ID);
+  const ratingRank = info.rankings?.find((r: any) => r.type === "RATED" && r.allTime)?.rank ?? null;
+  return (
+    <main>
+      <div className={heroStyles.root}>
+        <Hero
+          info={info}
+          titleImage={props.initialTitleImage ?? null}
+          seasonInfo={props.seasonInfo}
+          watchUrl={watchUrl}
+          statusLabel={seed?.statusLabel ?? null}
+          statusResolved={!!seed}
+          fav={!!props.initialFav}
+          onOpenListEditor={noop}
+          onToggleFav={noop}
+          ratingRank={ratingRank}
+          favRank={null}
+        />
+        <div style={{ maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <TabBar tabs={tabList(info, props.fanartsMeta ?? null, null, t)} active="overview" />
+            <div>
+              <OverviewHead info={info} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+const X_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+  </svg>
+);
+
+/* ── La feuille ──────────────────────────────────────────────────────── */
+
+export default function FicheSheet() {
+  const router = useRouter();
+  const pref = useTitlePref();
+  const { t } = useTranslation();
+  const { data: session, status: sessionStatus }: any = useSession();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [peek, setPeek] = useState<AnimePeek | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const [navH, setNavH] = useState(64);
+  const depth = useRef(0); // entrées d'historique poussées par la feuille
+  const sheet = useRef<HTMLDivElement>(null);
+  const chrome = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const openSeq = useRef(0);
+  const openIdRef = useRef<number | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const openAnim = useRef<Promise<void> | null>(null);
+  const openDone = useRef<(() => void) | null>(null);
+  const savedY = useRef(0);
+  /** La page dessous : son asPath, et la clé de son entrée d'historique (Next). */
+  const under = useRef<string>("");
+  const underKey = useRef<string | null>(null);
+  openIdRef.current = openId;
+
+  useEffect(() => {
+    setMobile(isMobileUA());
+    // Le code de la fiche et les graisses d'Inter, au repos : la première
+    // fiche ouverte n'attend ni l'un ni les autres.
+    idle(() => loadFichePage().catch(() => {}), 1500);
+    if (document.fonts?.load) {
+      idle(() => ["400", "500", "600", "800"].forEach((w) => document.fonts.load(`${w} 16px Inter`).catch(() => {})), 2500);
+    }
+  }, []);
+
+  /* La page dessous est figée à sa position ; la feuille, dans le flux du
+     document, défile avec la fenêtre (barre de navigation et barre de
+     défilement gardent leur logique). */
+  const freeze = useCallback(() => {
+    const root = document.getElementById("__next");
+    returnFocus.current = document.activeElement as HTMLElement | null;
+    const nav = document.querySelector(".as-navbar") as HTMLElement | null;
+    setNavH(nav ? Math.round(nav.getBoundingClientRect().height) : 64);
+    savedY.current = window.scrollY;
+    openAnim.current = new Promise<void>((r) => (openDone.current = r));
+    if (root) {
+      Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0" });
+      root.setAttribute("aria-hidden", "true");
+    }
+  }, []);
+  const unfreeze = useCallback((restore: boolean) => {
+    const root = document.getElementById("__next");
+    if (!root || root.style.position !== "fixed") return;
+    Object.assign(root.style, { position: "", top: "", left: "", right: "" });
+    root.removeAttribute("aria-hidden");
+    if (restore) window.scrollTo({ top: savedY.current, behavior: "instant" as ScrollBehavior });
+  }, []);
+
+  /** Affiche la fiche `id` (sans toucher à l'historique). */
+  const show = useCallback(
+    (id: number, fallbackTitle: string | null = null) => {
+      const seq = ++openSeq.current;
+      // Seule cette fiche avance jusqu'à ce qu'elle soit peinte. Ses images
+      // déjà en route (survol) passent en P0 AVANT, sinon le premier plan les
+      // abandonnerait.
+      const pre = readyProps(id);
+      if (pre) heroImages(pre).forEach((u) => void decodeImage(u, P.OPEN).catch(() => {}));
+      foreground();
+      setOpenId(id);
+      setPeek(peekFor(id, pref, fallbackTitle));
+      setLoaded(null);
+      setError(null);
+      if (sheet.current) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      window.dispatchEvent(new CustomEvent("aniscroll:virtual-page", { detail: window.location.pathname }));
+
+      if (!peekPreview(id) && !pre) {
+        fetchPreview(id)
+          .then((p) => {
+            warmHead(p);
+            if (seq === openSeq.current) setPeek(peekFor(id, pref, fallbackTitle));
+          })
+          .catch(() => {});
+      }
+
+      Promise.all([loadFichePage(), loadFicheOrPage(id, P.OPEN)])
+        .then(async ([Page, props]) => {
+          const imgs = heroImages(props)
+            .slice(0, 2)
+            .map((u) => decodeImage(u, P.OPEN).catch(() => {}));
+          heroImages(props).slice(2).forEach((u) => void decodeImage(u, P.OPEN).catch(() => {}));
+          if (seq === openSeq.current) setPeek(peekFor(id, pref, fallbackTitle));
+          await Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]);
+          // Pas de montage de la fiche complète PENDANT le fondu (mesuré : gel
+          // de 180 ms en pleine animation).
+          await openAnim.current?.catch(() => {});
+          if (seq !== openSeq.current) return;
+          startTransition(() => setLoaded({ Page, props }));
+          requestAnimationFrame(() => seq === openSeq.current && background());
+        })
+        .catch((e) => {
+          if (seq !== openSeq.current) return;
+          setError(String(e?.message || e));
+          background();
+        });
+    },
+    [pref],
+  );
+
+  /** Ouvre (ou remplace) la fiche et pousse son URL. */
+  const open = useCallback(
+    (id: number, from?: HTMLAnchorElement | null) => {
+      if (id === openIdRef.current) return;
+      const prefix = /^\/fr(\/|$)/.test(window.location.pathname) ? "/fr" : "/en";
+      if (openIdRef.current == null) {
+        under.current = nextRouter()?.asPath ?? window.location.pathname;
+        underKey.current = window.history.state?.key ?? null;
+      }
+      /* Un état que le routeur de Next comprend : Retour depuis une AUTRE page
+         y ramène la vraie fiche. `fichePopup` et `under` disent qu'elle est à
+         nous, et au-dessus de quelle page. */
+      window.history.pushState(
+        {
+          __N: true,
+          url: `${ROUTE}?id=${id}`,
+          as: `/en/anime/${id}`,
+          options: {},
+          key: Math.random().toString(36).slice(2, 10),
+          fichePopup: id,
+          under: under.current,
+        },
+        "",
+        `${prefix}/anime/${id}`,
+      );
+      depth.current++;
+      if (openIdRef.current == null) freeze();
+      const title = from?.getAttribute("aria-label") || from?.getAttribute("title") || from?.textContent?.trim().split("\n")[0] || null;
+      show(id, title && title.length < 120 ? title : null);
+    },
+    [show, freeze],
+  );
+
+  useEffect(() => {
+    registerOpener(open);
+    return () => registerOpener(null);
+  }, [open]);
+
+  /* Fermer : la fiche s'efface, la page reparaît à son défilement. */
+  const closing = useRef(false);
+  const reset = useCallback(() => {
+    closing.current = false;
+    setOpenId(null);
+    setLoaded(null);
+    setPeek(null);
+    background();
+  }, []);
+  const finish = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    openSeq.current++;
+    depth.current = 0;
+    const el = sheet.current;
+    if (!el) return reset();
+    const opts = { duration: 120, easing: "ease-in", fill: "forwards" as const };
+    chrome.current?.animate([{ opacity: 1 }, { opacity: 0 }], opts);
+    el.animate([{ opacity: 1 }, { opacity: 0 }], opts).finished.then(reset, reset);
+  }, [reset]);
+
+  /** Fermer = revenir à la page, en défaisant TOUTES les fiches empilées. */
+  const close = useCallback(() => {
+    if (depth.current > 0) window.history.go(-depth.current);
+    else finish();
+  }, [finish]);
+
+  /* Retour / Avant. Une seule place chez Next (`beforePopState`) : reposée à
+     chaque changement de page (l'essai /lab la prend et la rend). */
+  useEffect(() => {
+    const handler = () => {
+      const st = window.history.state;
+      const here = router.asPath;
+      // Une fiche à nous, au-dessus de la page qui est là : on la montre ici.
+      if (st?.fichePopup && st.under === here) {
+        if (openIdRef.current == null) {
+          under.current = st.under;
+          freeze();
+        }
+        depth.current = Math.max(1, depth.current - 1);
+        show(Number(st.fichePopup));
+        return false;
+      }
+      if (openIdRef.current != null) {
+        // Revenu sur la page dessous : on ferme, sans navigation.
+        if (st?.key && st.key === underKey.current) {
+          finish();
+          return false;
+        }
+        // Plus loin en arrière (ou ailleurs) : vraie navigation, la feuille part.
+        openSeq.current++;
+        depth.current = 0;
+        unfreeze(false);
+        reset();
+      }
+      return true;
+    };
+    const install = () => {
+      if (/\/lab\/fiche-popup/.test(window.location.pathname)) return;
+      router.beforePopState(handler as any);
+    };
+    install();
+    router.events.on("routeChangeComplete", install);
+    return () => router.events.off("routeChangeComplete", install);
+  }, [router, show, finish, freeze, unfreeze, reset]);
+
+  /* Filet : Next ne consulte pas `beforePopState` en revenant sur la page
+     rendue par le serveur tant qu'aucune navigation client n'a eu lieu
+     (`isSsr`), ni pour une entrée sans état Next. Revenu sur la page dessous :
+     on ferme. */
+  useEffect(() => {
+    const onPop = () => {
+      if (openIdRef.current == null || window.history.state?.fichePopup) return;
+      const st = window.history.state;
+      if (!st?.key || st.key === underKey.current) finish();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [finish]);
+
+  /* Une vraie navigation (lecture, profil…) : la feuille s'en va tout de suite. */
+  useEffect(() => {
+    const onStart = () => {
+      if (openIdRef.current == null) return;
+      openSeq.current++;
+      depth.current = 0;
+      unfreeze(false);
+      reset();
+    };
+    router.events.on("routeChangeStart", onStart);
+    return () => router.events.off("routeChangeStart", onStart);
+  }, [router, unfreeze, reset]);
+
+  useEffect(() => {
+    if (openId == null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[role=dialog]:not(.as-fiche-sheet)")) close();
+    };
+    /* Le focus reste dans la feuille (la page dessous est figée et cachée aux
+       lecteurs d'écran) ; les fenêtres ouvertes par la fiche sont ailleurs
+       dans le document et gardent le leur. */
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as Element | null;
+      if (!el || sheet.current?.contains(el) || chrome.current?.contains(el) || el.closest?.("[role=dialog]")) return;
+      if (document.getElementById("__next")?.contains(el)) closeBtn.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+    };
+  }, [openId, close]);
+
+  useEffect(() => () => unfreeze(true), [unfreeze]);
+
+  /* Ouverture et fermeture, avant la peinture. */
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    const isOpen = openId != null;
+    if (isOpen && !wasOpen.current) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      /* Un fondu court, rien d'autre (Luc, 04/12). La 1re image coûte ~130 ms :
+         elle est peinte invisible et le fondu part à l'image d'après. */
+      const els = [sheet.current, chrome.current];
+      const release = openDone.current;
+      els.forEach((e) => e && (e.style.opacity = "0"));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          els.forEach((e) => e && (e.style.opacity = ""));
+          const anims = els.map((e) => e?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }));
+          if (anims[0]) anims[0].finished.then(release, release);
+          else release?.();
+        }),
+      );
+      closeBtn.current?.focus({ preventScroll: true });
+    } else if (!isOpen && wasOpen.current) {
+      unfreeze(true);
+      returnFocus.current?.focus?.({ preventScroll: true });
+    }
+    wasOpen.current = isOpen;
+  }, [openId, unfreeze]);
+
+  if (openId == null) return null;
+  const Page = loaded?.Page;
+  const ready = readyProps(openId);
+  const title = loaded?.props?.info?.title ? pickTitle(loaded.props.info.title, pref) : peek?.title;
+
+  return createPortal(
+    <>
+      <div
+        ref={sheet}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || "Fiche"}
+        className="as-fiche-sheet relative z-[9990] min-h-screen bg-primary"
+        data-state={Page && loaded ? "page" : error ? "error" : peek && !mobile && ready?.info ? "head" : "skeleton"}
+      >
+        <Navbar info={loaded?.props?.info ?? ready?.info} />
+        {Page && loaded ? (
+          <Page key={openId} {...loaded.props} popup />
+        ) : error ? (
+          <div className="grid min-h-screen place-items-center p-10 text-center font-karla text-white/70">
+            <div>
+              <p>{t("anime.popupError", { defaultValue: "This page could not open here." })}</p>
+              <a className="mt-3 inline-block text-action underline" href={`/en/anime/${openId}`} data-no-popup="">
+                {t("anime.popupOpenPage", { defaultValue: "Open the full page" })}
+              </a>
+            </div>
+          </div>
+        ) : peek && !mobile && ready?.info && !ready.info.isAdult ? (
+          <HeroHead key={openId} props={ready} userName={session?.user?.name} guest={sessionStatus === "unauthenticated"} />
+        ) : peek ? (
+          <AnimeSkeleton peek={peek} mobile={mobile} />
+        ) : null}
+      </div>
+      <div ref={chrome} className="pointer-events-none fixed right-6 z-[9991] flex items-center gap-2" style={{ top: navH + 12 }}>
+        <button
+          ref={closeBtn}
+          type="button"
+          onClick={close}
+          aria-label={t("anime.popupClose", { defaultValue: "Close" })}
+          className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur hover:bg-action"
+        >
+          {X_ICON}
+        </button>
+      </div>
+      <PageScrollbar />
+    </>,
+    document.body,
+  );
+}

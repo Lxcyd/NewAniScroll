@@ -30,6 +30,7 @@ import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { useTranslation } from "react-i18next";
 import type { AppProps } from "next/app";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
+import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
 
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
@@ -84,6 +85,27 @@ const RouteSkeleton = dynamic(
   () => import("@/components/shared/RouteSkeleton"),
   { ssr: false },
 );
+/* La fiche en pop-up (docs/PRECHARGEMENT-PLAN.md §3) : l'écouteur de liens est
+   ici (léger), la feuille dans son chunk, montée au repos ou au premier clic. */
+const FicheSheet = dynamic(() => import("@/components/fiche/FicheSheet"), {
+  ssr: false,
+});
+function FicheSheetGate() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const stop = installPopupLinks();
+    onSheetWanted(() => setOn(true));
+    const ric = (window as any).requestIdleCallback;
+    const h = ric ? ric(() => setOn(true), { timeout: 4000 }) : window.setTimeout(() => setOn(true), 2500);
+    return () => {
+      stop();
+      onSheetWanted(null);
+      if (ric) (window as any).cancelIdleCallback?.(h);
+      else window.clearTimeout(h);
+    };
+  }, []);
+  return on ? <FicheSheet /> : null;
+}
 
 /** Mounts the palette on its first open — see useMountedOnce. */
 function SearchPaletteMount() {
@@ -619,8 +641,14 @@ export default function App({
 
     send(router.asPath);
     const onRoute = (url: string) => send(url);
+    // Une fiche ouverte en pop-up est une visite aussi (components/fiche/FicheSheet).
+    const onVirtual = (e: Event) => send(String((e as CustomEvent).detail || ""));
     router.events.on("routeChangeComplete", onRoute);
-    return () => router.events.off("routeChangeComplete", onRoute);
+    window.addEventListener("aniscroll:virtual-page", onVirtual);
+    return () => {
+      router.events.off("routeChangeComplete", onRoute);
+      window.removeEventListener("aniscroll:virtual-page", onVirtual);
+    };
   }, [router]);
 
   useEffect(() => {
@@ -935,6 +963,7 @@ export default function App({
                       partager celui de la navbar de la page (z-[9999]) pour
                       passer dessous au lieu de la recouvrir. */}
                   <RouteSkeleton />
+                  <FicheSheetGate />
                   <Component {...pageProps} />
                   {/* Vercel Web Analytics — free, beacon-based, doesn't count
                       against the Hobby function quota and gives us per-page

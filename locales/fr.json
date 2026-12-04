@@ -206,6 +206,8 @@
       "hideSpoilers": "Masquer les spoilers",
       "hideSpoilersDesc": "Floute les vignettes d'épisodes et masque les titres et descriptions d'épisodes dans toute l'app pour éviter les spoilers.",
       "hoverPreview": "Aperçu au survol",
+      "fichePopup": "Fiches en pop-up",
+      "fichePopupDesc": "Un clic sur un anime ouvre sa fiche par-dessus la page, tout de suite. Coupé : un changement de page normal.",
       "hoverPreviewDesc": "Affiche une fiche avec la bande-annonce quand le pointeur s'arrête sur un anime.",
       "hoverDelay": "Délai avant l'aperçu",
       "hoverDelayDesc": "Temps d'immobilité du pointeur sur un anime avant que la fiche s'ouvre."
@@ -1990,6 +1992,9 @@
     "graphSearchClear": "Effacer la recherche",
     "graphMainStory": "Histoire principale",
     "graphWholeFranchise": "Toute la franchise",
+    "popupError": "La fiche n'a pas pu s'ouvrir ici.",
+    "popupOpenPage": "Ouvrir la page complète",
+    "popupClose": "Fermer",
     "graphShowManga": "Mangas",
     "graphCompact": "Texte seul",
     "graphRelations": "Relations",

@@ -206,6 +206,8 @@
       "hideSpoilers": "Hide spoilers",
       "hideSpoilersDesc": "Blur episode thumbnails and hide episode titles and descriptions throughout the app to avoid spoilers.",
       "hoverPreview": "Hover preview",
+      "fichePopup": "Open pages in a pop-up",
+      "fichePopupDesc": "A click on an anime opens its page over the current one, instantly. Off: a normal page change.",
       "hoverPreviewDesc": "Show a card with the trailer when the pointer comes to rest on an anime.",
       "hoverDelay": "Preview delay",
       "hoverDelayDesc": "How long the pointer must hold still on an anime before the card opens."
@@ -1990,6 +1992,9 @@
     "graphSearchClear": "Clear search",
     "graphMainStory": "Main story",
     "graphWholeFranchise": "Whole franchise",
+    "popupError": "This page could not open here.",
+    "popupOpenPage": "Open the full page",
+    "popupClose": "Close",
     "graphShowManga": "Manga",
     "graphCompact": "Text only",
     "graphRelations": "Relations",
