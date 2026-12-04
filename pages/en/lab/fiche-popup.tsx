@@ -20,8 +20,9 @@
  *     de chaque carte vue à l'écran : l'aperçu de survol /api/v2/preview v3
  *     (~1 Ko, caché 24 h au bord, lu dans Turso). Au clic, la feuille le peint
  *     tout de suite aux cotes du Hero (AnimeSkeleton) ;
- *  2. LA FICHE COMPLÈTE (/_next/data, ~70 Ko) : au survol (150 ms), à
- *     l'appui, et au repos pour les 6 premières cartes vues (3 au téléphone).
+ *  2. LA FICHE COMPLÈTE (/_next/data, ~70 Ko) : au survol (150 ms) et à
+ *     l'appui seulement : une fiche froide coûte des points AniList (voir
+ *     onCardSeen).
  *  Rien en économie de données. La fiche est montée quand sa bannière et sa
  *  couverture sont décodées (150 ms d'attente au plus).
  *
@@ -201,37 +202,19 @@ function peekFor(id: number, card: Card | null, pref: any): AnimePeek {
   };
 }
 
-/* Les cartes vues : étage 1 pour toutes (40 au plus), étage 2 pour les
-   premières, en file au repos. */
+/* Les cartes vues : l'aperçu seulement (40 au plus). Il lit Turso d'abord,
+   donc il ne coûte rien à AniList.
+   La fiche complète n'est plus préchargée à la vue (04/12/2026) : une fiche
+   froide coûte plusieurs points AniList, sur un budget de 30/min partagé par
+   TOUT le serveur. Six fiches par visiteur ont vidé la minute dès le premier
+   chargement en local, puis le catalogue lui-même a pris un 429 (page vide).
+   Elle part au survol et à l'appui (`warm`), une à la fois. */
 const seenPreview = new Set<number>();
-const fullQueue: number[] = [];
-let fullBudget = -1;
-let fullRunning = 0;
 function onCardSeen(id: number) {
   if (saveData()) return;
   if (!seenPreview.has(id) && seenPreview.size < PREVIEW_MAX) {
     seenPreview.add(id);
     idle(() => void fetchPreview(id));
-  }
-  if (fullBudget < 0) fullBudget = isMobile() ? 3 : 6;
-  if (fullBudget > 0 && !dataCache.has(id)) {
-    fullBudget--;
-    fullQueue.push(id);
-    pumpFull();
-  }
-}
-function pumpFull() {
-  while (fullRunning < 2 && fullQueue.length) {
-    const id = fullQueue.shift()!;
-    fullRunning++;
-    idle(() => {
-      loadFicheData(id)
-        .catch(() => {})
-        .finally(() => {
-          fullRunning--;
-          pumpFull();
-        });
-    });
   }
 }
 
@@ -263,12 +246,19 @@ export default function FichePopupLab() {
   const returnFocus = useRef<HTMLElement | null>(null);
   const cardsById = useRef(new Map<number, Card>());
 
-  useEffect(() => {
-    setMobile(isMobile());
-    fetch("/api/v2/catalog/trending?page=1")
+  const loadCards = (retry = false) => {
+    setCards(null);
+    // Un catalogue « dégradé » (AniList en 429) est gardé un peu par le
+    // navigateur : le bouton Réessayer passe outre.
+    fetch("/api/v2/catalog/trending?page=1", retry ? { cache: "reload" } : undefined)
       .then((r) => r.json())
       .then((j) => setCards(j?.media || []))
       .catch(() => setCards([]));
+  };
+
+  useEffect(() => {
+    setMobile(isMobile());
+    loadCards();
   }, []);
 
   useEffect(() => {
@@ -522,6 +512,18 @@ export default function FichePopupLab() {
           Clique une carte : la vraie fiche monte par-dessus. ✕, « Fermer la fiche », Retour, Échap, clic à côté
           ou glisser la poignée vers le bas pour la fermer. Page de test, non référencée.
         </p>
+        {cards?.length === 0 && (
+          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-white/5 px-4 py-3 font-karla text-sm text-white/70">
+            AniList ne répond pas pour l'instant (trop de requêtes en une minute) : aucune carte à afficher.
+            <button
+              type="button"
+              onClick={() => loadCards(true)}
+              className="rounded-lg bg-white px-3 py-1.5 font-semibold text-black"
+            >
+              Réessayer
+            </button>
+          </div>
+        )}
         <div ref={grid} className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {(cards ?? Array.from({ length: 12 }, () => null)).map((c, i) =>
             c ? (

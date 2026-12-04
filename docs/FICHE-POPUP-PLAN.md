@@ -122,7 +122,13 @@ complète expire au bout de 6 h et a 2 variantes (bureau et `__m=1`) : on compte
 Conclusion : **précharger le haut de fiche de tout ce qui est visible est
 réalisable et quasi gratuit** (base Turso, pas de jetons AniList). Précharger
 la fiche complète de tout ce qui est visible ne l'est pas : on garde celle-ci
-au survol, à l'appui, et pour les 6 premières cartes.
+au survol et à l'appui.
+
+Mesuré en local le 04/12/2026 : précharger aussi les 6 premières cartes
+visibles a vidé les 30 points AniList de la minute dès le premier chargement
+(une fiche froide = plusieurs appels AniList), et le catalogue suivant a pris
+un 429. Ce budget est partagé par tout le serveur : en prod, quelques visiteurs
+simultanés suffiraient. Ce préchargement à la vue est retiré.
 
 À MESURER avant d'élargir l'étage 2 : le temps CPU d'un rendu de fiche manqué
 (`makeTimer` de la page envoie déjà ses étapes en Server-Timing) sur une dizaine
@@ -183,8 +189,9 @@ ses propres points (30/min par IP) et rien ne serait mis en cache.
 
 ### D. Le préchargement (étage 2)
 - Garder le survol (150 ms) et l'appui.
-- Au repos : les 6 premières cartes visibles (bureau), 3 au téléphone, rien en
-  mode économie de données ni en 2G.
+- ~~Au repos : les 6 premières cartes visibles~~ : retiré le 04/12/2026, il
+  vidait le budget AniList du serveur (voir § 3). À reconsidérer seulement si
+  la fiche cesse d'appeler AniList quand Turso a le titre.
 - Ce qui est préchargé est donné au routeur (`router.sdc`, déjà fait par
   `warmAnimeData`) : une vraie navigation en profite aussi.
 
