@@ -10,10 +10,11 @@
  *
  * STYLE (04/12/2026, Luc : « la 2 et la 7, et garder la nav bar ») :
  *  - la barre de navigation du site reste visible et cliquable au-dessus ;
- *  - la fiche est une feuille qui monte jusque sous elle (style 02), poignée
- *    en haut, ✕ en haut à droite, et on la ferme en la glissant vers le bas ;
+ *  - la fiche monte et remplit tout l'écran sous elle, sans marge, sans
+ *    poignée (Luc, 04/12 : « pas de barre grise, plein écran ») ; ✕ en haut
+ *    à droite ;
  *  - une pilule « Fermer la fiche » flotte en bas au centre (style 07) ;
- *  - Retour du navigateur, Échap et clic à côté ferment aussi.
+ *  - Retour du navigateur et Échap ferment aussi.
  *
  * VITESSE, deux étages :
  *  1. LE HAUT DE FICHE (bannière, couverture, logo, titre, genres, synopsis)
@@ -56,7 +57,6 @@ const DATA_HOLD_MS = 10 * 60_000;
 const VISIBLE_MS = 300;
 const PREVIEW_MAX = 40;
 const DECODE_WAIT_MS = 150;
-const SWIPE_CLOSE_PX = 120;
 
 type Card = { id: number; title: any; coverImage: any; status?: string };
 type Loaded = { Page: ComponentType<any>; props: any };
@@ -456,31 +456,6 @@ export default function FichePopupLab() {
     wasOpen.current = isOpen;
   }, [openId]);
 
-  /* Glisser la poignée vers le bas ferme la feuille. */
-  const drag = useRef<{ y: number; dy: number } | null>(null);
-  const onHandleDown = (e: React.PointerEvent) => {
-    drag.current = { y: e.clientY, dy: 0 };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-  const onHandleMove = (e: React.PointerEvent) => {
-    if (!drag.current || !sheet.current) return;
-    drag.current.dy = Math.max(0, e.clientY - drag.current.y);
-    sheet.current.style.transform = `translateY(${drag.current.dy}px)`;
-  };
-  const onHandleUp = () => {
-    const d = drag.current;
-    drag.current = null;
-    const el = sheet.current;
-    if (!d || !el) return;
-    if (d.dy > SWIPE_CLOSE_PX) {
-      el.style.transform = "";
-      close();
-      return;
-    }
-    el.animate([{ transform: `translateY(${d.dy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
-    el.style.transform = "";
-  };
-
   /* Un lien vers un AUTRE anime, dans la fiche : on reste dans la feuille. */
   const onSheetClickCapture = (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -509,8 +484,8 @@ export default function FichePopupLab() {
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-24">
         <h1 className="font-outfit text-2xl font-bold text-white">Essai : la fiche en pop-up</h1>
         <p className="mt-1 font-karla text-sm text-white/60">
-          Clique une carte : la vraie fiche monte par-dessus. ✕, « Fermer la fiche », Retour, Échap, clic à côté
-          ou glisser la poignée vers le bas pour la fermer. Page de test, non référencée.
+          Clique une carte : la vraie fiche monte par-dessus. ✕, « Fermer la fiche », Retour ou Échap pour la
+          fermer. Page de test, non référencée.
         </p>
         {cards?.length === 0 && (
           <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-white/5 px-4 py-3 font-karla text-sm text-white/70">
@@ -573,34 +548,9 @@ export default function FichePopupLab() {
             aria-modal="true"
             aria-label={peek?.title || "Fiche"}
             onClickCapture={onSheetClickCapture}
-            className="lab-fiche-sheet absolute inset-x-0 bottom-0 overflow-y-auto overscroll-contain rounded-t-3xl bg-primary shadow-[0_-24px_70px_rgba(0,0,0,.6)] md:inset-x-6"
-            style={{ top: navH + (mobile ? 4 : 10) }}
+            className="lab-fiche-sheet absolute inset-x-0 bottom-0 overflow-y-auto overscroll-contain bg-primary"
+            style={{ top: navH }}
           >
-            {/* Poignée : on peut tirer la feuille vers le bas pour la fermer. */}
-            <div
-              onPointerDown={onHandleDown}
-              onPointerMove={onHandleMove}
-              onPointerUp={onHandleUp}
-              onPointerCancel={onHandleUp}
-              className="sticky top-0 z-[3] -mb-7 flex h-7 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
-            >
-              <div className="h-[5px] w-14 rounded-full bg-white/60 shadow-[0_1px_6px_rgba(0,0,0,.5)]" />
-            </div>
-            <button
-              ref={closeBtn}
-              type="button"
-              onClick={close}
-              aria-label="Fermer la fiche"
-              className="sticky top-3 z-[4] float-right mr-3 mt-3 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur hover:bg-action"
-            >
-              {X_ICON}
-            </button>
-            {timing && (
-              <span className="sticky top-5 z-[4] float-right mr-2 mt-5 rounded-full bg-black/60 px-3 py-1 font-karla text-xs text-white/70">
-                {timing.head ? "haut préchargé · " : ""}code {fmt(timing.code)} · données {fmt(timing.data)} · fiche en{" "}
-                {timing.shown} ms
-              </span>
-            )}
             {Page && loaded ? (
               <Page key={openId} {...loaded.props} popup />
             ) : error ? (
@@ -615,6 +565,25 @@ export default function FichePopupLab() {
             ) : peek ? (
               <AnimeSkeleton peek={peek} mobile={mobile} />
             ) : null}
+          </div>
+          {/* Hors de la feuille : flottants dedans, ils repoussaient le haut de
+              la fiche (bande vide de ~60 px au-dessus de la bannière). */}
+          <div className="pointer-events-none absolute right-3 z-[5] flex items-center gap-2" style={{ top: navH + 12 }}>
+            {timing && (
+              <span className="rounded-full bg-black/60 px-3 py-1 font-karla text-xs text-white/70">
+                {timing.head ? "haut préchargé · " : ""}code {fmt(timing.code)} · données {fmt(timing.data)} · fiche en{" "}
+                {timing.shown} ms
+              </span>
+            )}
+            <button
+              ref={closeBtn}
+              type="button"
+              onClick={close}
+              aria-label="Fermer la fiche"
+              className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur hover:bg-action"
+            >
+              {X_ICON}
+            </button>
           </div>
           {/* Style 07 : la sortie dite en toutes lettres, sous le pouce. */}
           <button
