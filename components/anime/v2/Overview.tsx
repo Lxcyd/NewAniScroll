@@ -853,9 +853,13 @@ export function RelationsPlaceholder() {
           height: 380,
           borderRadius: 12,
           border: "1px solid var(--line)",
-          background: "#000",
-          backgroundImage: "radial-gradient(circle, #2a2a30 1px, transparent 1px)",
+          /* Le fond du graphe DANS la page (`canvasEmbedded` de
+             RelationsGraph), pas celui du plein écran : le noir pur
+             paraissait un trou plus foncé jusqu'à l'arrivée du graphe. */
+          background: "#08080b",
+          backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
           backgroundSize: "22px 22px",
+          backgroundPosition: "left center",
         }}
       />
     </div>
