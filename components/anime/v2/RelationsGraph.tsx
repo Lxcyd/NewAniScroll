@@ -1154,7 +1154,7 @@ export default function RelationsGraph({
     return cut ? keep : null;
   }, [tree, currentId]);
 
-  const { nodes, edges, width, height, spine, cut, via } = useMemo(() => {
+  const { nodes, edges, width, height, spine, cut } = useMemo(() => {
     const seen = new Map<number, GNode>();
     for (const m of tree.nodes) {
       const title = pickTitle(m.title, titlePref) || "TBA";
@@ -1303,29 +1303,6 @@ export default function RelationsGraph({
       n.x = pos.x - n.w / 2;
       n.y = pos.y - n.h / 2;
     }
-    /* WHERE A LONG LINE PASSES (05/12/2026, Luc : « encore des superpositions
-       de lignes », Frieren). A relation that skips a column was drawn as one
-       curve straight to its target, through whatever card stood in between
-       (S1 → Mahou Part 2 ran behind « no Mahou », its label on the card).
-       dagre already reserves it a slot in every column it crosses; those
-       points are kept, moved with their column below, and the line goes
-       through them. */
-    const rk = (p: { x: number; y: number }) => (rankDir === "TB" ? p.y : p.x);
-    const via = new Map<GEdge, { x: number; y: number }[]>();
-    for (const e of list) {
-      // The thread stays straight: its corridor is cleared below.
-      if (spine && spine.has(e.from) && spine.has(e.to)) continue;
-      const A = g.node(String(e.from));
-      const B = g.node(String(e.to));
-      const pts: { x: number; y: number }[] | undefined = g.edge(String(e.from), String(e.to))?.points;
-      if (!A || !B || !pts?.length) continue;
-      const half = (n: { width: number; height: number }) => (rankDir === "TB" ? n.height : n.width) / 2;
-      const loA = rk(A) < rk(B);
-      const from = loA ? rk(A) + half(A) : rk(B) + half(B);
-      const to = loA ? rk(B) - half(B) : rk(A) - half(A);
-      const inner = pts.filter((p) => rk(p) > from + 1 && rk(p) < to - 1);
-      if (inner.length) via.set(e, inner.map((p) => ({ x: p.x, y: p.y })));
-    }
 
     if (spine) {
       const vertical = rankDir === "TB";
@@ -1396,15 +1373,6 @@ export default function RelationsGraph({
         if (vertical) n.x += d;
         else n.y += d;
       }
-      // The waypoints move with the column they stand in.
-      via.forEach((pts) => {
-        for (const p of pts) {
-          const r = Math.round(rk(p));
-          const d = shiftOf.get(r) ?? shiftAt(r);
-          if (vertical) p.x += d;
-          else p.y += d;
-        }
-      });
     }
 
     // From the top-left corner (the columns may have slid above 0).
@@ -1414,12 +1382,6 @@ export default function RelationsGraph({
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
     }
-    via.forEach((pts) => {
-      for (const p of pts) {
-        minX = Math.min(minX, p.x);
-        minY = Math.min(minY, p.y);
-      }
-    });
     if (!Number.isFinite(minX)) minX = 0;
     if (!Number.isFinite(minY)) minY = 0;
     let maxX = 0;
@@ -1430,16 +1392,8 @@ export default function RelationsGraph({
       maxX = Math.max(maxX, n.x + n.w);
       maxY = Math.max(maxY, n.y + n.h);
     }
-    via.forEach((pts) => {
-      for (const p of pts) {
-        p.x -= minX;
-        p.y -= minY;
-        maxX = Math.max(maxX, p.x);
-        maxY = Math.max(maxY, p.y);
-      }
-    });
 
-    return { nodes: allNodes, edges: list, width: maxX, height: maxY, spine, cut, via };
+    return { nodes: allNodes, edges: list, width: maxX, height: maxY, spine, cut };
   }, [
     tree,
     currentId,
@@ -1883,11 +1837,8 @@ export default function RelationsGraph({
       const along = (p: { x: number; y: number }, n: GNode) => (vertical ? p.y + n.h / 2 : p.x + n.w / 2);
       const cross = (p: { x: number; y: number }, n: GNode) => (vertical ? p.x + n.w / 2 : p.y + n.h / 2);
       const fwd = along(pb, B) >= along(pa, A);
-      // A line with waypoints leaves towards its first one, arrives from its last.
-      const w = via.get(e);
-      const wc = (p: { x: number; y: number }) => (vertical ? p.x + PAD : p.y + PAD);
-      push(`${e.from}:${fwd ? 1 : 0}`, { e, end: "a", other: w ? wc(w[0]) : cross(pb, B) });
-      push(`${e.to}:${fwd ? 0 : 1}`, { e, end: "b", other: w ? wc(w[w.length - 1]) : cross(pa, A) });
+      push(`${e.from}:${fwd ? 1 : 0}`, { e, end: "a", other: cross(pb, B) });
+      push(`${e.to}:${fwd ? 0 : 1}`, { e, end: "b", other: cross(pa, A) });
     }
     for (const [key, list] of Array.from(groups.entries())) {
       const n = byId.get(Number(key.split(":")[0]));
@@ -1954,33 +1905,6 @@ export default function RelationsGraph({
     // The faces of the rank axis, in the direction the edge goes, each end
     // at its own point along the face (`ports`).
     const port = ports.get(e) ?? { a: 0, b: 0 };
-    const w = via.get(e);
-    if (w) {
-      /* Through dagre's waypoints, level at each (no kink), the label on the
-         middle one: it stands in a slot dagre kept free of cards. */
-      const fwd = vertical ? by >= ay : bx >= ax;
-      const start = vertical
-        ? { x: ax + port.a, y: fwd ? pa.y + a.h + PAD : pa.y + PAD }
-        : { x: fwd ? pa.x + a.w + PAD : pa.x + PAD, y: ay + port.a };
-      const end = vertical
-        ? { x: bx + port.b, y: fwd ? pb.y + PAD : pb.y + b.h + PAD }
-        : { x: fwd ? pb.x + PAD : pb.x + b.w + PAD, y: by + port.b };
-      const pts = [start, ...w.map((p) => ({ x: p.x + PAD, y: p.y + PAD })), end];
-      let d = `M ${pts[0].x} ${pts[0].y}`;
-      for (let i = 1; i < pts.length; i++) {
-        const p0 = pts[i - 1];
-        const p1 = pts[i];
-        if (vertical) {
-          const m = (p1.y - p0.y) / 2;
-          d += ` C ${p0.x} ${p0.y + m}, ${p1.x} ${p1.y - m}, ${p1.x} ${p1.y}`;
-        } else {
-          const m = (p1.x - p0.x) / 2;
-          d += ` C ${p0.x + m} ${p0.y}, ${p1.x - m} ${p1.y}, ${p1.x} ${p1.y}`;
-        }
-      }
-      const mid = w[Math.floor((w.length - 1) / 2)];
-      return { d, lx: mid.x + PAD, ly: mid.y + PAD };
-    }
     if (!vertical) {
       const right = bx >= ax;
       const x1 = right ? pa.x + a.w + PAD : pa.x + PAD;
@@ -2604,7 +2528,6 @@ export default function RelationsGraph({
       moved,
       rankDir,
       spine,
-      via,
       near,
       hover,
       /* `armed` gouverne le curseur et l'infobulle de CHAQUE carte : sans lui
