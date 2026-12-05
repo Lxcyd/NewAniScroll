@@ -107,20 +107,31 @@ if (!url || !authToken) {
 }
 const db = createClient({ url, authToken });
 
-// ─── Tier-1 fields (kept in sync with bootstrap-cache.mjs) ───────────────
+// ─── Fields: the PAGE's query (lib/graphql/query.js mediaInfoQuery), plus ────
+// the catalogue's own extras (trending, streamingEpisodes, updatedAt, …).
+//
+// 05/12/2026 (decided by Luc): this job used to ask for a lighter shape — no
+// `isGeneralSpoiler` on tags, no score/year on recommendations, no studio
+// `siteUrl`, no `siteUrl`, no voice actors — and REWROTE the full copy the page
+// had stored. `hasInfoShape` (lib/anime/ficheProps.ts) then refused the row, so
+// the fiche route (/api/v2/fiche) answered « missing why=info » and these
+// titles could never be preloaded: a click on one of them paid a full AniList
+// render (~1.5 s). Measured on FMA Brotherhood's recommendations: 4-8 of 19.
+// Every row this job writes is now a full fiche. Keep the two queries in step:
+// a field the page reads and this job omits brings the problem back.
 const FIELDS = `
   id idMal type format status description(asHtml:false)
   season seasonYear episodes duration
   startDate { year month day } endDate { year month day }
-  countryOfOrigin source hashtag isAdult
+  countryOfOrigin source(version: 3) hashtag isAdult siteUrl
   averageScore meanScore popularity favourites trending
   genres synonyms
   title { romaji english native userPreferred }
   coverImage { extraLarge large medium color }
   bannerImage
   trailer { id site thumbnail }
-  tags { id name rank category isMediaSpoiler }
-  studios { edges { isMain node { id name } } }
+  tags { id name description rank category isMediaSpoiler isGeneralSpoiler }
+  studios { edges { isMain node { id name siteUrl } } }
   externalLinks { id url site type language color icon }
   streamingEpisodes { title thumbnail url site }
   nextAiringEpisode { airingAt episode timeUntilAiring }
@@ -130,14 +141,14 @@ const FIELDS = `
       id
       relationType(version: 2)
       node {
-        id format type status(version: 2) episodes
+        id format type status(version: 2) episodes seasonYear
         title { romaji english native userPreferred }
         bannerImage
         coverImage { extraLarge large color }
       }
     }
   }
-  characters {
+  characters(sort: [ROLE, RELEVANCE], perPage: 24) {
     edges {
       role
       node {
@@ -145,14 +156,21 @@ const FIELDS = `
         image { large medium }
         name { full userPreferred }
       }
+      voiceActors(language: JAPANESE) {
+        id
+        name { full userPreferred }
+        image { medium }
+      }
     }
   }
-  recommendations {
+  recommendations(sort: RATING_DESC, perPage: 16) {
     nodes {
       mediaRecommendation {
         id
-        title { romaji userPreferred }
-        coverImage { extraLarge large }
+        title { romaji english userPreferred }
+        seasonYear
+        averageScore
+        coverImage { extraLarge large color }
       }
     }
   }
@@ -354,12 +372,29 @@ async function refreshAiring() {
  * whatever the budget covers is the part of the catalogue people are actually
  * looking at.
  */
+/* A LIGHT COPY COUNTS AS EXPIRED (05/12/2026). Rows written by the old,
+   lighter query of this job (see FIELDS) are refused by the fiche route; 16 535
+   of 22 858 were light that day. They are queued with the expired ones, most
+   viewed first, until every row is a full fiche. The test is `hasInfoShape`'s
+   (lib/anime/ficheProps.ts), in SQL: no `siteUrl`, a first tag without
+   `isGeneralSpoiler`, a first recommendation without `seasonYear`, a first
+   studio without `siteUrl` (`json_type` is NULL for an ABSENT key, 'null' for
+   a null value). `siteUrl` alone missed rows written by other light paths
+   (9135: siteUrl present, tags light). Costs one scan of the table per run
+   (~23 K rows read, twice). */
+const LIGHT = `(json_type(data, '$.siteUrl') IS NULL
+  OR (json_type(data, '$.tags[0]') IS NOT NULL AND json_type(data, '$.tags[0].isGeneralSpoiler') IS NULL)
+  OR (json_type(data, '$.recommendations.nodes[0].mediaRecommendation') = 'object'
+      AND json_type(data, '$.recommendations.nodes[0].mediaRecommendation.seasonYear') IS NULL)
+  OR (json_type(data, '$.studios.edges[0].node') = 'object' AND json_type(data, '$.studios.edges[0].node.siteUrl') IS NULL))`;
+const STALE = `(expires_at < ? OR ${LIGHT})`;
+
 async function ttlRefresh() {
   console.log("\n┌─ Job 2: TTL refresh ─");
 
   const now = Math.floor(Date.now() / 1000);
   const backlog = await db.execute({
-    sql: "SELECT COUNT(*) AS n FROM anime WHERE expires_at < ?",
+    sql: `SELECT COUNT(*) AS n FROM anime WHERE ${STALE}`,
     args: [now],
   });
   const total = Number(backlog.rows[0]?.n ?? 0);
@@ -372,7 +407,7 @@ async function ttlRefresh() {
 
   const r = await db.execute({
     sql: `SELECT id FROM anime
-           WHERE expires_at < ?
+           WHERE ${STALE}
            ORDER BY last_accessed_at DESC
            LIMIT ?`,
     args: [now, MAX_TTL_ROWS],
