@@ -2551,10 +2551,12 @@ export default function RelationsGraph({
      La boîte vide, à sa taille exacte, au fond du plateau ; identique au
      serveur et au premier rendu client (pas d'écart d'hydratation), et elle
      porte `shellRef` pour que l'approche soit vraiment observée. */
-  /* LES CARTES DU GRAPHE, À L'INTENTION (docs/PRECHARGEMENT-PLAN.md §6) :
-     1,5 s dans le plateau, ou le plein écran. Toutes si le graphe en montre
-     24 au plus ; au-delà (One Piece, Fate) la carte survolée seule (survol
-     délégué de lib/navigation/warmAnimeData). Les fiches, pas les images. */
+  /* LES CARTES DU GRAPHE (docs/PRECHARGEMENT-PLAN.md §6, tour 2 du 05/12) :
+     24 au plus → toutes, dès que le graphe approche de l'écran (Luc : « quand
+     il n'y a pas beaucoup de relations, charger directement »). Au-delà (One
+     Piece, Fate) : 1,5 s dans le plateau ou le plein écran, puis la carte
+     survolée seule (lib/navigation/warmAnimeData). Les fiches, pas les
+     images (celles-ci : pointeur au repos, lib/fiche/viewport). */
   const preloadCards = () => {
     const ids = nodes.filter((n) => !n.manga && n.id !== currentId).map((n) => n.id);
     if (!ids.length || ids.length > GRAPH_PRELOAD_MAX) return;
@@ -2564,8 +2566,8 @@ export default function RelationsGraph({
   preloadRef.current = preloadCards;
   const dwell = useRef<number | null>(null);
   useEffect(() => {
-    if (open) preloadRef.current();
-  }, [open, nodes.length]);
+    if (open || active) preloadRef.current();
+  }, [open, active, nodes.length]);
   useEffect(() => () => {
     if (dwell.current != null) window.clearTimeout(dwell.current);
   }, []);
