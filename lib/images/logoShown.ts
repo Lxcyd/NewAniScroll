@@ -12,9 +12,13 @@
  */
 export const LOGO_ENTRANCE_MS = 650;
 export const LOGO_ENTRANCE = `${LOGO_ENTRANCE_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
-/** Au-delà, c'est une nouvelle ouverture : l'entrée se rejoue. */
-const HANDOFF_MS = LOGO_ENTRANCE_MS + 2000;
-const started = new Map<string, number>();
+/** Plus longtemps SANS logo à l'écran, c'est une nouvelle ouverture : l'entrée
+ *  se rejoue. Compté depuis la dernière fois où le logo était peint, pas depuis
+ *  le début de l'entrée (06/12/2026, Luc) : compté depuis le début, un
+ *  squelette resté plus de 2,6 s (données lentes) faisait rejouer l'entrée à
+ *  l'arrivée de la fiche. */
+const HANDOFF_MS = 1500;
+const started = new Map<string, { start: number; seen: number }>();
 
 /**
  * Le délai d'animation (ms) pour ce logo : 0 = l'entrée commence, négatif = elle
@@ -26,13 +30,31 @@ export function logoEntranceDelay(urls: (string | null | undefined)[]): number |
   const now = performance.now();
   for (const u of urls) {
     const s = u ? started.get(u) : undefined;
-    if (s == null) continue;
-    const e = now - s;
-    if (e < LOGO_ENTRANCE_MS) return -Math.round(e);
-    if (e < HANDOFF_MS) return null;
+    if (!s) continue;
+    const e = now - s.start;
+    if (e < LOGO_ENTRANCE_MS) {
+      s.seen = now;
+      return -Math.round(e);
+    }
+    if (now - s.seen < HANDOFF_MS) {
+      s.seen = now;
+      return null;
+    }
   }
-  for (const u of urls) if (u) started.set(u, now);
+  const entry = { start: now, seen: now };
+  for (const u of urls) if (u) started.set(u, entry);
   return 0;
+}
+
+/** À appeler quand un composant qui peignait ce logo s'en va : le suivant qui
+ *  le peint dans la foulée le reprend sans rejouer l'entrée. */
+export function logoLeft(urls: (string | null | undefined)[]): void {
+  if (typeof performance === "undefined") return;
+  const now = performance.now();
+  for (const u of urls) {
+    const s = u ? started.get(u) : undefined;
+    if (s) s.seen = now;
+  }
 }
 
 export function logoEntranceStyle(delay: number | null): string | undefined {

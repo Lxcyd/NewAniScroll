@@ -1,4 +1,4 @@
-import { logoEntranceDelay, logoEntranceStyle, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
+import { logoEntranceDelay, logoEntranceStyle, logoLeft, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
@@ -294,8 +294,11 @@ export default function Hero({
   useIsoLayoutEffect(() => {
     const el = logoWrap.current;
     if (!el || !renderedUrl) return;
-    const d = logoEntranceDelay([renderedUrl, fanartSrcNow(renderedUrl)]);
+    const urls = [renderedUrl, fanartSrcNow(renderedUrl)];
+    const d = logoEntranceDelay(urls);
     if (d !== 0) el.style.animation = logoEntranceStyle(d) ?? "none";
+    // Le haut de fiche de la pop-up passe le relais à la fiche entière.
+    return () => logoLeft(urls);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [titleImage?.url, !!currentTitleUrl]);
 

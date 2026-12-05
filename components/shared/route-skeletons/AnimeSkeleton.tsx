@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { logoEntranceDelay, logoEntranceStyle, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
+import { useEffect, useState } from "react";
+import { logoEntranceDelay, logoEntranceStyle, logoLeft, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
 import { Bone } from "./Bone";
 
 /*
@@ -43,6 +43,8 @@ const ART_MASK = [
  *  (lib/images/logoShown). */
 function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string }) {
   const [delay] = useState(() => logoEntranceDelay([logo.url]));
+  // Resté à l'écran jusqu'ici : la fiche qui prend le relais ne rejoue rien.
+  useEffect(() => () => logoLeft([logo.url]), [logo.url]);
   const base = { maxHeight: 300, maxWidth: "100%", width: "auto", objectFit: "contain" as const, marginTop: -40 };
   const style =
     logo.kind === "clearart"
