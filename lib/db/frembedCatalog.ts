@@ -52,6 +52,21 @@ async function ensureTable(): Promise<void> {
 /* Memo par lambda : la liste tient en memoire (quelques centaines d'entiers) et
    ne bouge qu'une fois par nuit. Sans lui, chaque sonde de chip paierait une
    lecture Turso pour une reponse identique. */
+/**
+ * LES FICHES OU FREMBED SERT LE MAUVAIS EPISODE, retirees a la main.
+ *
+ * Frembed range ses fichiers sous la numerotation TMDB, et il lui arrive de
+ * classer une saison sous une autre : la demande est juste, le fichier ne
+ * l'est pas, et rien dans sa reponse ne permet de le voir. Chaque entree dit
+ * ce qui a ete MESURE (sous-titres du fichier lus), et quand.
+ */
+const FREMBED_RETIRES = new Map<number, string>([
+  [
+    139587,
+    "Tensei Shitara Ken Deshita (S1) — 06/12/2026, Luc : frembed ne liste qu'une saison pour TMDB 134667 et y range la S2 ; S1/E1 = S2E1 (examen de rang E, Fran connait deja « Professeur »).",
+  ],
+]);
+
 let memo: { ids: Set<number>; at: number } | null = null;
 let enVol: Promise<Set<number>> | null = null;
 const MEMO_TTL_MS = 10 * 60 * 1000;
@@ -84,6 +99,7 @@ export async function getFrembedAnilistIds(): Promise<Set<number>> {
       } catch {
         /* pas de sonde : la liste seule */
       }
+      for (const id of FREMBED_RETIRES.keys()) ids.delete(id);
       memo = { ids, at: Date.now() };
       return ids;
     } catch (e: any) {
@@ -102,6 +118,7 @@ export async function getFrembedAnilistIds(): Promise<Set<number>> {
  * quand on ne sait pas : on ne prive personne d'un lecteur sur une ignorance.
  */
 export async function frembedPeutAvoir(aniId: number | string): Promise<boolean> {
+  if (FREMBED_RETIRES.has(Number(aniId))) return false;
   const ids = await getFrembedAnilistIds();
   if (ids.size === 0) return true;
   return ids.has(Number(aniId));

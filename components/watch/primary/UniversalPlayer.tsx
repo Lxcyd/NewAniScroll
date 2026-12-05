@@ -4203,6 +4203,35 @@ export default function UniversalPlayer({
     } catch {}
   };
 
+  /* LES REPLIQUES EN DOUBLE (06/12/2026, Luc, frembed) : certains .vtt
+     repetent la meme replique, memes bornes et meme texte (frembed, mesure sur
+     Tensei Shitara Ken Deshita : une sur deux ou presque) — deux lignes
+     identiques empilees a l'ecran. Une fois la piste lue, on retire chaque
+     repetition exacte ; une replique differente au meme instant reste. */
+  useEffect(() => {
+    const tracks: any = playerRef.current?.textTracks;
+    if (!tracks?.addEventListener) return;
+    const dedupe = (track: any) => {
+      const seen = new Set<string>();
+      for (const c of [...(track.cues || [])]) {
+        const k = `${c.startTime}|${c.endTime}|${c.text}`;
+        if (seen.has(k)) track.removeCue(c);
+        else seen.add(k);
+      }
+    };
+    const watched = new Set<any>();
+    const watch = (track: any) => {
+      if (!track || watched.has(track) || (track.kind !== "subtitles" && track.kind !== "captions")) return;
+      watched.add(track);
+      if (track.readyState === 2) dedupe(track);
+      track.addEventListener("load", () => dedupe(track));
+    };
+    for (const t of tracks.toArray?.() ?? []) watch(t);
+    const onAdd = (e: any) => watch(e.detail);
+    tracks.addEventListener("add", onAdd);
+    return () => tracks.removeEventListener("add", onAdd);
+  }, [streamData]);
+
   // Tracks the site language across renders so we can tell a genuine
   // language SWITCH (user flipped FR↔EN mid-session) from a normal mount.
   // On a switch we force the subtitle to the new site language even over a
