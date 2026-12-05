@@ -1846,9 +1846,20 @@ export default function RelationsGraph({
       const face = vertical ? n.w : n.h;
       list.sort((x, y) => x.other - y.other);
       const step = Math.min(18, (face * 0.6) / (list.length - 1));
+      // A thread line (two consecutive steps) keeps the middle of the face,
+      // so the pink line stays straight; the others spread on each side of
+      // it (05/12/2026, Luc : « pas droit »).
+      const onLine = (g: GEdge) => {
+        const sa = spine?.get(g.from);
+        const sb = spine?.get(g.to);
+        return sa !== undefined && sb !== undefined && Math.abs(sa - sb) === 1;
+      };
+      const mid = list.findIndex((it) => onLine(it.e));
+      const side = mid < 0 ? 0 : Math.max(mid, list.length - 1 - mid);
+      const lineStep = side ? Math.min(18, (face * 0.4) / side) : 0;
       list.forEach((it, i) => {
         const cur = m.get(it.e) ?? { a: 0, b: 0 };
-        cur[it.end] = (i - (list.length - 1) / 2) * step;
+        cur[it.end] = mid < 0 ? (i - (list.length - 1) / 2) * step : (i - mid) * lineStep;
         m.set(it.e, cur);
       });
     }
