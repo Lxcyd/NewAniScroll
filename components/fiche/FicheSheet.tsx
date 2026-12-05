@@ -278,14 +278,18 @@ export default function FicheSheet() {
     savedY.current = window.scrollY;
     openAnim.current = new Promise<void>((r) => (openDone.current = r));
     if (root) {
-      Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0" });
+      /* `z-index: 0` : la page figée devient un plan à elle seule, sous la
+         feuille. La feuille n'a donc pas besoin de z-index (en avoir un en
+         ferait un plan à part, et l'aperçu au survol — z-80, dans body —
+         passait dessous) : ses couches gardent celles d'une vraie page. */
+      Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0", zIndex: "0" });
       root.setAttribute("aria-hidden", "true");
     }
   }, []);
   const unfreeze = useCallback((restore: boolean) => {
     const root = document.getElementById("__next");
     if (!root || root.style.position !== "fixed") return;
-    Object.assign(root.style, { position: "", top: "", left: "", right: "" });
+    Object.assign(root.style, { position: "", top: "", left: "", right: "", zIndex: "" });
     root.removeAttribute("aria-hidden");
     if (restore) window.scrollTo({ top: savedY.current, behavior: "instant" as ScrollBehavior });
   }, []);
@@ -542,7 +546,7 @@ export default function FicheSheet() {
         role="dialog"
         aria-modal="true"
         aria-label={title || "Fiche"}
-        className="as-fiche-sheet relative z-[9990] min-h-screen bg-primary"
+        className="as-fiche-sheet relative min-h-screen bg-primary"
         data-state={Page && loaded ? "page" : error ? "error" : peek && !mobile && ready?.info ? "head" : "skeleton"}
       >
         <Navbar info={loaded?.props?.info ?? ready?.info} />

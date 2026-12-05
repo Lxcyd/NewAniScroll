@@ -129,9 +129,22 @@ export function installPopupLinks(): () => void {
   const onClick = (e: MouseEvent) => {
     const hit = popupTarget(e);
     if (!hit || !pageAllows()) return;
-    e.preventDefault();
+    /* Ceux qui passent APRÈS nous gardent la parole : un `preventDefault` ou
+       un `stopPropagation` sur ce clic veut dire « pas de navigation » — le
+       `onClickCapture` des carrousels après un glissement (lib/ui/dragScroll,
+       accueil), l'appui long de l'aperçu. On les écoute avant de rien empêcher
+       nous-mêmes (notre propre `preventDefault` ne compte pas). */
+    const ev = e as any;
+    for (const k of ["preventDefault", "stopPropagation", "stopImmediatePropagation"] as const) {
+      const orig = ev[k];
+      ev[k] = function (this: Event) {
+        ev[NO_POPUP] = true;
+        return orig.call(this);
+      };
+    }
+    Event.prototype.preventDefault.call(e);
     window.setTimeout(() => {
-      if (!(e as any)[NO_POPUP]) request(hit.id, hit.a);
+      if (!ev[NO_POPUP]) request(hit.id, hit.a);
     }, 0);
   };
   document.addEventListener("click", onClick, true);
