@@ -560,232 +560,6 @@ type GNode = {
 
 type GEdge = { from: number; to: number; label: string };
 
-/**
- * THE MAIN STORY AS THE SPINE (05/12/2026, Luc : « que l'histoire principale
- * soit au centre comme un fil directeur et que le reste se mette autour »).
- *
- * dagre ranks every relation alike, so a big franchise sprawled in every
- * direction (Attack on Titan) and a side movie could sit right on the line
- * between two seasons, lines on top of each other (Jujutsu Kaisen's Hidden
- * Inventory on S2 → S3). Here:
- *  - the thread (`watchThread` from the page's entry) is ONE straight row, a
- *    block per step, so its lines are straight and nothing sits on them;
- *  - every other card belongs to the step it is nearest to (breadth-first over
- *    the relations), in that step's block: directly related cards in the row
- *    just above and just below, in release order (AniList id), alternating;
- *    what hangs off one of those stacks outward in its column;
- *  - what reaches no step at all gets a block of its own at the end.
- * A block is as wide as its busier side, so the line never runs through a card.
- * `vertical` (narrow screens) swaps the axes: the spine runs down the middle.
- *
- * Returns each spine card's step index (for the edge routing), or null when
- * there is no thread to build on (dagre then lays the board out as before).
- */
-/** Up to this many cards in one row on each side of a step; more take two. */
-const SIDE_ONE_ROW = 6;
-
-function threadLayout(
-  nodes: GNode[],
-  edges: GEdge[],
-  thread: Thread,
-  vertical: boolean,
-  gapU: number,
-  gapV: number,
-): Map<number, number> | null {
-  const ids = new Set(nodes.map((n) => n.id));
-  const byOrder = new Map<number, number[]>();
-  for (const [id, o] of Array.from(thread.order.entries())) {
-    if (!ids.has(id)) continue;
-    if (!byOrder.has(o)) byOrder.set(o, []);
-    byOrder.get(o)!.push(id);
-  }
-  if (byOrder.size < 1) return null;
-  const orders = Array.from(byOrder.keys()).sort((a, b) => a - b);
-  const spine = orders.map((o) => byOrder.get(o)!.sort((a, b) => a - b)[0]);
-  const slot = new Map(spine.map((id, i) => [id, i]));
-
-  const adj = new Map<number, number[]>();
-  const link = (a: number, b: number) => {
-    if (!adj.has(a)) adj.set(a, []);
-    adj.get(a)!.push(b);
-  };
-  for (const e of edges) {
-    link(e.from, e.to);
-    link(e.to, e.from);
-  }
-
-  // Breadth-first from every step at once: a card joins the nearest one.
-  const block = new Map<number, number>();
-  const parent = new Map<number, number>();
-  const depth = new Map<number, number>();
-  const queue: number[] = [];
-  spine.forEach((id, i) => {
-    block.set(id, i);
-    depth.set(id, 0);
-    queue.push(id);
-  });
-  // Two entries on the same step (a split cour, a twin): the second one sits
-  // right by the first.
-  orders.forEach((o, i) => {
-    for (const id of byOrder.get(o)!.slice(1)) {
-      block.set(id, i);
-      parent.set(id, spine[i]);
-      depth.set(id, 1);
-      queue.push(id);
-    }
-  });
-  for (let qi = 0; qi < queue.length; qi++) {
-    const cur = queue[qi];
-    for (const nx of (adj.get(cur) || []).slice().sort((a, b) => a - b)) {
-      if (block.has(nx) || !ids.has(nx)) continue;
-      block.set(nx, block.get(cur)!);
-      parent.set(nx, cur);
-      depth.set(nx, depth.get(cur)! + 1);
-      queue.push(nx);
-    }
-  }
-  const orphanBlock = spine.length;
-  for (const n of nodes) {
-    if (block.has(n.id)) continue;
-    block.set(n.id, orphanBlock);
-    depth.set(n.id, 1);
-  }
-
-  /** Column (inside its block), row (1 = next to the spine) and side. */
-  const cell = new Map<number, { col: number; row: number; side: number }>();
-  const nBlocks = orphanBlock + 1;
-  const widths: number[] = [];
-  for (let b = 0; b < nBlocks; b++) {
-    const direct = nodes
-      .filter((n) => block.get(n.id) === b && depth.get(n.id) === 1)
-      .map((n) => n.id)
-      .sort((x, y) => x - y);
-    const above = direct.filter((_, i) => i % 2 === 0);
-    const below = direct.filter((_, i) => i % 2 === 1);
-    /* A crowded side (One Piece: forty films and specials on one series)
-       takes two rows, the second offset by half a column: its lines climb
-       through the gaps of the first instead of through its cards. */
-    const split = (m: number) => (m > SIDE_ONE_ROW ? Math.ceil(m / 2) : m);
-    const sideWidth = (m: number) => {
-      const r1 = split(m);
-      const r2 = m - r1;
-      return Math.max(r1, r2 ? r2 + 0.5 : 0);
-    };
-    const k = Math.max(1, sideWidth(above.length), sideWidth(below.length));
-    widths.push(b === orphanBlock && !direct.length ? 0 : k);
-    for (const [list, side] of [
-      [above, -1],
-      [below, 1],
-    ] as const) {
-      // Centred under the step, in release order from left to right.
-      const r1 = split(list.length);
-      const first = (k - Math.max(r1, list.length - r1 ? list.length - r1 + 0.5 : 0)) / 2;
-      list.forEach((id, i) => {
-        const second = i >= r1;
-        const col = second ? first + 0.5 + (i - r1) : first + i;
-        const row = second ? 2 : 1;
-        cell.set(id, { col, row, side });
-      });
-    }
-  }
-  /*
-   * Deeper cards (05/12/2026). A SEQUEL carries on along its row — rightward,
-   * or leftward for what comes before — so a chain of films reads as a line
-   * parallel to the spine instead of a tower (One Piece: sixteen films in a
-   * row of SEQUELs). Anything else steps outward. Either way only past the
-   * rows of directly related cards, and a cell is free only with a full
-   * column of room on both sides (rows mix whole and half columns).
-   */
-  const occ = new Map<string, number[]>();
-  const directRows = new Map<string, number>();
-  const take = (b: number, side: number, row: number, col: number) => {
-    const k = `${b}:${side}:${row}`;
-    if (!occ.has(k)) occ.set(k, []);
-    occ.get(k)!.push(col);
-  };
-  const free = (b: number, side: number, row: number, col: number) =>
-    (occ.get(`${b}:${side}:${row}`) || []).every((c) => Math.abs(c - col) >= 1);
-  for (const [id, c] of Array.from(cell.entries())) {
-    const b = block.get(id)!;
-    take(b, c.side, c.row, c.col);
-    const k = `${b}:${c.side}`;
-    directRows.set(k, Math.max(directRows.get(k) ?? 0, c.row));
-  }
-  const label = new Map<string, string>();
-  for (const e of edges) label.set(`${e.from}>${e.to}`, e.label);
-  const deeper = nodes
-    .filter((n) => (depth.get(n.id) ?? 0) >= 2)
-    .sort((x, y) => depth.get(x.id)! - depth.get(y.id)! || x.id - y.id);
-  for (const n of deeper) {
-    const pid = parent.get(n.id)!;
-    const p = cell.get(pid);
-    if (!p) continue;
-    const b = block.get(n.id)!;
-    const after = label.get(`${pid}>${n.id}`) === "SEQUEL";
-    const before = label.get(`${n.id}>${pid}`) === "SEQUEL";
-    const floor = (directRows.get(`${b}:${p.side}`) ?? 0) + 1;
-    let row: number;
-    let col: number;
-    if ((after || before) && p.row >= floor) {
-      // Along the parent's own row, else the next row out at that column.
-      col = p.col + (after ? 1 : -1);
-      row = p.row;
-      while (!free(b, p.side, row, col)) row++;
-    } else {
-      col = p.col;
-      row = Math.max(floor, p.row + 1);
-      while (!free(b, p.side, row, col)) row++;
-    }
-    take(b, p.side, row, col);
-    cell.set(n.id, { col, row, side: p.side });
-  }
-
-  // A block spans what was put in it; its step stays over its direct cards.
-  const minCol: number[] = widths.map(() => 0);
-  const span: number[] = widths.slice();
-  for (const [id, c] of Array.from(cell.entries())) {
-    const b = block.get(id)!;
-    minCol[b] = Math.min(minCol[b], c.col);
-  }
-  for (const [id, c] of Array.from(cell.entries())) {
-    const b = block.get(id)!;
-    span[b] = Math.max(span[b], c.col + 1 - minCol[b]);
-  }
-  for (let b = 0; b < span.length; b++) span[b] = Math.max(span[b], widths[b] - minCol[b]);
-
-  const sizeU = (n: GNode) => (vertical ? n.h : n.w);
-  const sizeV = (n: GNode) => (vertical ? n.w : n.h);
-  const cellU = Math.max(...nodes.map(sizeU)) + gapU;
-  const cellV = Math.max(...nodes.map(sizeV)) + gapV;
-  const start: number[] = [];
-  let acc = 0;
-  for (const w of span) {
-    start.push(acc);
-    acc += w * cellU;
-  }
-
-  for (const n of nodes) {
-    const b = block.get(n.id)!;
-    let cu: number;
-    let cv: number;
-    if (slot.has(n.id)) {
-      cu = start[b] + (widths[b] / 2 - minCol[b]) * cellU;
-      cv = 0;
-    } else {
-      const c = cell.get(n.id) ?? { col: 0, row: 1, side: 1 };
-      cu = start[b] + (c.col - minCol[b] + 0.5) * cellU;
-      cv = c.side * c.row * cellV;
-    }
-    if (vertical) {
-      n.x = cv - n.w / 2;
-      n.y = cu - n.h / 2;
-    } else {
-      n.x = cu - n.w / 2;
-      n.y = cv - n.h / 2;
-    }
-  }
-  return slot;
-}
 
 /** What a node needs to be drawn — the shape `/api/v2/relations/tree` returns. */
 type NodeMeta = {
@@ -1459,47 +1233,87 @@ export default function RelationsGraph({
     }
 
     const allNodes = Array.from(seen.values());
-    /* The main story at the centre (threadLayout), from the PAGE's entry: a
-       click on another card moves the lit thread, never the board. */
-    /* No thread (One Piece: one series, films and specials around it): the
-       entry itself is the one step everything gathers around. */
-    const thread =
-      watchThread(
-        (id) => seen.get(id)?.format || "",
-        (id) => seen.has(id),
-        list,
-        allNodes.length,
-        currentId,
-      ) ??
-      (seen.has(currentId)
-        ? { order: new Map([[currentId, 1]]), bridge: new Set<number>(), main: new Map<number, number>() }
-        : null);
-    const spine = thread
-      ? threadLayout(allNodes, list, thread, rankDir === "TB", covers ? RANK_SEP_COVER : RANK_SEP_TEXT, NODE_SEP)
-      : null;
+    /* A LITTLE LINEARITY (05/12/2026, Luc : « garde l'agencement d'avant mais
+       un peu de linéarité »). dagre still lays the board out; the main story
+       (`watchThread` from the PAGE's entry, not the selection) only gets
+       heavier edges — dagre keeps them short and its cards together — and,
+       after the layout, each column slides as one piece so the steps of the
+       thread fall on one line. A whole column moves, so nothing in it can
+       overlap; columns without a step follow their neighbours. */
+    const thread = watchThread(
+      (id) => seen.get(id)?.format || "",
+      (id) => seen.has(id),
+      list,
+      allNodes.length,
+      currentId,
+    );
+    const steps: number[] = [];
+    if (thread) {
+      const byOrder = new Map<number, number>();
+      for (const [id, o] of Array.from(thread.order.entries())) {
+        if (!seen.has(id)) continue;
+        if (!byOrder.has(o) || id < byOrder.get(o)!) byOrder.set(o, id);
+      }
+      for (const o of Array.from(byOrder.keys()).sort((a, b) => a - b)) steps.push(byOrder.get(o)!);
+    }
+    const spine = steps.length > 1 ? new Map(steps.map((id, i) => [id, i])) : null;
 
-    if (!spine) {
-      const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-      g.setGraph({
-        rankdir: rankDir,
-        edgesep: EDGE_SEP,
-        nodesep: NODE_SEP,
-        ranksep: covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
-        ranker: RANKER,
-      });
-      for (const n of allNodes) g.setNode(String(n.id), { width: n.w, height: n.h });
-      for (const e of list) g.setEdge(String(e.from), String(e.to));
-      dagre.layout(g);
+    const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
+    g.setGraph({
+      rankdir: rankDir,
+      edgesep: EDGE_SEP,
+      nodesep: NODE_SEP,
+      ranksep: covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
+      ranker: RANKER,
+    });
+    for (const n of allNodes) g.setNode(String(n.id), { width: n.w, height: n.h });
+    for (const e of list) {
+      const onLine = !!spine && spine.has(e.from) && spine.get(e.to) === spine.get(e.from)! + 1;
+      g.setEdge(String(e.from), String(e.to), { weight: onLine ? 8 : 1 });
+    }
+    dagre.layout(g);
+    for (const n of allNodes) {
+      const pos = g.node(String(n.id));
+      if (!pos) continue;
+      // dagre anchors on the centre; the DOM anchors on the top-left.
+      n.x = pos.x - n.w / 2;
+      n.y = pos.y - n.h / 2;
+    }
+
+    if (spine) {
+      const vertical = rankDir === "TB";
+      // A column is a rank: same centre along the rank axis.
+      const rankOf = (n: GNode) => Math.round(vertical ? n.y + n.h / 2 : n.x + n.w / 2);
+      const across = (n: GNode) => (vertical ? n.x + n.w / 2 : n.y + n.h / 2);
+      const byId = new Map(allNodes.map((n) => [n.id, n]));
+      const stepNodes = steps.map((id) => byId.get(id)!).filter(Boolean);
+      const line = stepNodes.map(across).sort((a, b) => a - b)[Math.floor(stepNodes.length / 2)];
+      // Shift of each column that holds a step.
+      const known = new Map<number, number>();
+      for (const n of stepNodes) {
+        const r = rankOf(n);
+        if (!known.has(r)) known.set(r, line - across(n));
+      }
+      const ranks = Array.from(known.keys()).sort((a, b) => a - b);
+      const shiftAt = (r: number) => {
+        if (known.has(r)) return known.get(r)!;
+        if (r <= ranks[0]) return known.get(ranks[0])!;
+        if (r >= ranks[ranks.length - 1]) return known.get(ranks[ranks.length - 1])!;
+        let k = 0;
+        while (ranks[k + 1] < r) k++;
+        const r0 = ranks[k];
+        const r1 = ranks[k + 1];
+        const t = (r - r0) / (r1 - r0);
+        return known.get(r0)! * (1 - t) + known.get(r1)! * t;
+      };
       for (const n of allNodes) {
-        const pos = g.node(String(n.id));
-        if (!pos) continue;
-        // dagre anchors on the centre; the DOM anchors on the top-left.
-        n.x = pos.x - n.w / 2;
-        n.y = pos.y - n.h / 2;
+        const d = shiftAt(rankOf(n));
+        if (vertical) n.x += d;
+        else n.y += d;
       }
     }
 
-    // From the top-left corner (the spine layout is centred on 0).
+    // From the top-left corner (the columns may have slid above 0).
     let minX = Infinity;
     let minY = Infinity;
     for (const n of allNodes) {
@@ -1934,11 +1748,9 @@ export default function RelationsGraph({
    *
    * The line leaves the face that looks at the other card, in the direction it
    * actually goes — it used to leave the right face whatever happened, and a
-   * card on the left got a loop. On the spine layout (threadLayout) a card in
-   * the row above or below is reached through the top/bottom faces, the starts
-   * spread along the face so a fan of lines does not share one point. A
-   * relation that skips a step of the thread would run straight through the
-   * steps in between: it arcs over them instead.
+   * card on the left got a loop. A relation that skips a step of the aligned
+   * thread would run straight through the steps in between: it arcs over
+   * them instead.
    */
   const edgeGeom = (e: GEdge) => {
     const a = byId.get(e.from);
@@ -1976,32 +1788,21 @@ export default function RelationsGraph({
       };
     }
 
-    // Which pair of faces: the rank axis, unless (spine layout) the cards are
-    // in different rows across it.
-    const apart = (d: number, sa: number, sb: number) => Math.abs(d) > (sa + sb) / 2;
-    const acrossFirst = !!spine && (vertical ? apart(bx - ax, a.w, b.w) : apart(by - ay, a.h, b.h));
-    const horizontal = vertical ? acrossFirst : !acrossFirst;
-    const spread = (from: number, to: number, size: number) =>
-      from + Math.max(-1, Math.min(1, (to - from) / (4 * size))) * 0.4 * size;
-
-    let x1: number, y1: number, x2: number, y2: number;
-    if (horizontal) {
+    // The faces of the rank axis, in the direction the edge goes.
+    if (!vertical) {
       const right = bx >= ax;
-      x1 = right ? pa.x + a.w + PAD : pa.x + PAD;
-      x2 = right ? pb.x + PAD : pb.x + b.w + PAD;
-      y1 = acrossFirst ? spread(ay, by, a.h) : ay;
-      y2 = by;
+      const x1 = right ? pa.x + a.w + PAD : pa.x + PAD;
+      const x2 = right ? pb.x + PAD : pb.x + b.w + PAD;
       const off = Math.max(40, Math.abs(x2 - x1) / 2) * (right ? 1 : -1);
-      return { d: `M ${x1} ${y1} C ${x1 + off} ${y1}, ${x2 - off} ${y2}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
+      return { d: `M ${x1} ${ay} C ${x1 + off} ${ay}, ${x2 - off} ${by}, ${x2} ${by}`, lx: (x1 + x2) / 2, ly: (ay + by) / 2 };
     }
     const down = by >= ay;
-    y1 = down ? pa.y + a.h + PAD : pa.y + PAD;
-    y2 = down ? pb.y + PAD : pb.y + b.h + PAD;
-    x1 = acrossFirst ? spread(ax, bx, a.w) : ax;
-    x2 = bx;
+    const y1 = down ? pa.y + a.h + PAD : pa.y + PAD;
+    const y2 = down ? pb.y + PAD : pb.y + b.h + PAD;
     const off = Math.max(40, Math.abs(y2 - y1) / 2) * (down ? 1 : -1);
-    return { d: `M ${x1} ${y1} C ${x1} ${y1 + off}, ${x2} ${y2 - off}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
+    return { d: `M ${ax} ${y1} C ${ax} ${y1 + off}, ${bx} ${y2 - off}, ${bx} ${y2}`, lx: (ax + bx) / 2, ly: (y1 + y2) / 2 };
   };
+
 
   /** True when a card should read as background right now. Hover wins over the
    *  running order: it answers the question the viewer just asked. */
