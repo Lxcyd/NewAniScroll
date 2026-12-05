@@ -44,6 +44,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import InfoPage from "@/components/anime/v2/InfoPage";
+import PageCloseButton from "@/components/fiche/PageCloseButton";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
 /* La mise en page telephone dans son propre chunk (~27 Ko bruts, 29 % du chunk
@@ -899,6 +900,7 @@ export default function Info({
       </Head>
 
       {!popup && <Navbar info={info} />}
+      {!popup && <PageCloseButton />}
 
       {/* List editor renders its OWN overlay (matching the reference design),
           so it's not wrapped in <Modal>. Works for everyone: signed-in users

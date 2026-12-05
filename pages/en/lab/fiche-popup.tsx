@@ -63,7 +63,7 @@ import { seedListStatus, resumeWatchUrl } from "@/lib/list/seedStatus";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { useSession } from "next-auth/react";
 import PageScrollbar from "@/components/shared/PageScrollbar";
-import { CLOSE_BTN } from "@/components/fiche/FicheSheet";
+import { CLOSE_BTN } from "@/components/fiche/closeButton";
 import { coverUrl } from "@/lib/images/cover";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
