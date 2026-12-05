@@ -115,9 +115,9 @@ function loadFichePage(): Promise<ComponentType<any>> {
       .pageLoader.loadPage(ROUTE)
       .then((r: any) => {
         for (const s of r.styleSheets || []) {
-          if (document.querySelector(`style[data-n-href="${s.href}"], link[href="${s.href}"]`)) continue;
+          if (document.querySelector(`style[data-fiche-css="${s.href}"]`)) continue; // pas data-n-href : Next les coupe au changement de page (components/fiche/FicheSheet)
           const el = document.createElement("style");
-          el.setAttribute("data-n-href", s.href);
+          el.setAttribute("data-fiche-css", s.href);
           el.appendChild(document.createTextNode(s.text));
           document.head.appendChild(el);
         }

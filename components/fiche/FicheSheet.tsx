@@ -74,10 +74,17 @@ export function loadFichePage(): Promise<ComponentType<any>> {
     const p: Promise<ComponentType<any>> = nextRouter()
       .pageLoader.loadPage(ROUTE)
       .then((r: any) => {
+        /* NOT `data-n-href` (05/12/2026) : Next switches every
+           `style[data-n-href]` that is not the current page's off on each
+           route change (`media="x"`). Reusing its tag — or naming ours like
+           it — left the sheet without its CSS « parfois » (Luc : the Details,
+           Tags and External sites boxes gone) : after a real fiche page was
+           left, or after any navigation once ours was in. Our own copy,
+           under our own attribute, stays on. */
         for (const s of r.styleSheets || []) {
-          if (document.querySelector(`style[data-n-href="${s.href}"], link[href="${s.href}"]`)) continue;
+          if (document.querySelector(`style[data-fiche-css="${s.href}"]`)) continue;
           const el = document.createElement("style");
-          el.setAttribute("data-n-href", s.href);
+          el.setAttribute("data-fiche-css", s.href);
           el.appendChild(document.createTextNode(s.text));
           document.head.appendChild(el);
         }

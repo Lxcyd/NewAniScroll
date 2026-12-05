@@ -234,6 +234,17 @@ function nearFranchise(tree: { nodes: { id: number; type?: string | null; format
     if ((touchesCur || fromLine) && !isClip(e.to)) keep.add(e.to);
     if ((touchesCur || toLine) && !isClip(e.from)) keep.add(e.from);
   }
+  /* A chain of sequels carries on to its end (05/12/2026, Luc) : Attack on
+     Titan's THE FINAL CHAPTERS Special 1 hangs off the last season, Special 2
+     follows Special 1 — two steps from the line, and it went missing. */
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const e of tree.edges) {
+      if (e.label !== "SEQUEL" || !keep.has(e.from) || keep.has(e.to) || isClip(e.to)) continue;
+      keep.add(e.to);
+      grew = true;
+    }
+  }
   return keep;
 }
 
@@ -857,12 +868,14 @@ export default function RelationsGraph({
   const [onlyRelations, setOnlyRelations] = useState<Set<string>>(new Set());
   /** Which filter menu is open, if any. */
   const [openMenu, setOpenMenu] = useState<null | "rel" | "fmt">(null);
-  /** Hide recaps, retellings and spin-offs — see SIDE_RELATIONS. On by
-   *  default (05/12/2026, Luc : « par défaut n'affiche que l'histoire
-   *  principale »). */
-  const [canonOnly, setCanonOnly] = useState(true);
-  /** The whole walk instead of the near franchise (see nearFranchise). */
+  /**
+   * ONE switch, "Whole franchise", off by default (05/12/2026, Luc : « ne
+   * garde que toute la franchise en bouton »). Off: the near franchise
+   * (nearFranchise) without recaps, retellings or spin-offs (SIDE_RELATIONS —
+   * the old "Main story" chip, now simply the default). On: everything walked.
+   */
   const [wholeFranchise, setWholeFranchise] = useState(false);
+  const canonOnly = !wholeFranchise;
   /**
    * Bring in the printed works — manga, light novel, one-shot.
    *
@@ -1141,7 +1154,7 @@ export default function RelationsGraph({
     return cut ? keep : null;
   }, [tree, currentId]);
 
-  const { nodes, edges, width, height, spine } = useMemo(() => {
+  const { nodes, edges, width, height, spine, cut } = useMemo(() => {
     const seen = new Map<number, GNode>();
     for (const m of tree.nodes) {
       const title = pickTitle(m.title, titlePref) || "TBA";
@@ -1171,6 +1184,8 @@ export default function RelationsGraph({
       for (const n of Array.from(seen.values())) if (n.manga) seen.delete(n.id);
     }
 
+    /** Cards the default view leaves out: the switch is only offered then. */
+    const before = seen.size;
     if (!wholeFranchise && nearSet) {
       for (const n of Array.from(seen.values())) if (!nearSet.has(n.id)) seen.delete(n.id);
     }
@@ -1207,6 +1222,7 @@ export default function RelationsGraph({
       }
       for (const n of Array.from(seen.values())) if (!keep.has(n.id)) seen.delete(n.id);
     }
+    const cut = before - seen.size;
 
     // Format filter — the current entry always stays, or the board could end
     // up empty with no way back to what you were looking at.
@@ -1369,7 +1385,7 @@ export default function RelationsGraph({
       maxY = Math.max(maxY, n.y + n.h);
     }
 
-    return { nodes: allNodes, edges: list, width: maxX, height: maxY, spine };
+    return { nodes: allNodes, edges: list, width: maxX, height: maxY, spine, cut };
   }, [
     tree,
     currentId,
@@ -1378,7 +1394,6 @@ export default function RelationsGraph({
     showManga,
     onlyFormats,
     onlyRelations,
-    canonOnly,
     wholeFranchise,
     nearSet,
     covers,
@@ -2554,23 +2569,11 @@ export default function RelationsGraph({
               </button>
             )}
           </label>
-          <button
-            type="button"
-            onClick={() => setCanonOnly((v) => !v)}
-            style={{ ...gStyles.chip, ...(canonOnly ? gStyles.chipOn : null) }}
-          >
-            {t("anime.graphMainStory", { defaultValue: "Main story" })}
-          </button>
-          {/* Only when the near view actually leaves something out. */}
-          {nearSet && (
+          {/* Only when the default view actually leaves something out. */}
+          {(wholeFranchise || cut > 0) && (
             <button
               type="button"
-              onClick={() => {
-                // Asking for everything means the crossovers too, which "Main
-                // story" would still hide (One Piece → Dragon Ball).
-                if (!wholeFranchise) setCanonOnly(false);
-                setWholeFranchise((v) => !v);
-              }}
+              onClick={() => setWholeFranchise((v) => !v)}
               style={{ ...gStyles.chip, ...(wholeFranchise ? gStyles.chipOn : null) }}
             >
               {t("anime.graphWholeFranchise", { defaultValue: "Whole franchise" })}
