@@ -2881,3 +2881,15 @@ réchauffage : une ouverture de la vraie page par titre `why=info` (1 appel
 AniList chacun, ≤ une vingtaine). Vérifié sur dev : 0 tendance manquante après
 le passage. La vraie réparation (fusion dans `upsertBatch`) touche la base
 partagée : laissée à la décision de Luc.
+
+**05/12/2026 — retours de Luc sur la pop-up et le graphe.** (1) Glisser un
+carrousel à la souris ouvrait la fiche : l'écouteur en capture passait avant le
+`onClickCapture` des carrousels ; tout `preventDefault`/`stopPropagation` posé
+après lui annule désormais la pop-up (lib/fiche/popupLinks.ts). (2) L'aperçu au
+survol (z-80, dans body) passait sous la feuille (z-9990) : la page figée prend
+`z-index: 0`, la feuille n'a plus de z-index. (3) Le fil rose de One Piece
+partait de MONSTERS (ONA 2024 déclarée PREQUEL) : il ne remonte plus que vers un
+id AniList plus petit (sorti avant). (4) « Histoire principale » allumée par
+défaut ; « Toute la franchise » l'éteint (crossovers : Dragon Ball). Vérifié sur
+dev : glisser = rien d'ouvert, aperçu au premier plan, One Piece 42 cartes par
+défaut / 60 avec Dragon Ball, Apothicaire fil 1→4.
