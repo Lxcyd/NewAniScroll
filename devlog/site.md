@@ -2943,3 +2943,26 @@ la ligne rose ondulait). (3) Cœur de la fiche : lu dans la copie des favoris du
 navigateur (lib/anilist/favouritesCache, celle des aperçus) au lieu d'une
 requête `Media { isFavourite }` par fiche ; la bascule passe par ce cache
 (aperçus synchronisés, file de rejeu en cas de panne).
+
+**05/12/2026 — préchargement, tour 2 (fiche ouverte, graphe, cron).**
+Mesure d'abord : trace `window.__ficheTrace` dans `show()` (haut visible,
+données + source, images, montage, peinture) et script CDP de 6 scénarios.
+Avant : graphe → carte 847 ms (données non préchargées), téléphone 1,3 s.
+(1) Une fiche ouverte (pop-up ET vraie page) est une « page ouverte » :
+`watchFiche` sur la feuille, `/anime/<id>` dans `OPEN_PAGES`, `warmAround`
+sorti dans lib/fiche/around.ts et appelé aussi par la vraie page ; les 8
+premières recommandations passent en P3 avant les onglets. (2) Images à la
+vue (bureau) : pointeur arrêté 300 ms → bannière + couverture des 4 cartes les
+plus proches ; carrousel de recommandations vu 800 ms → ses 6 premières ;
+jamais le logo (quota fanart-proxy) ; 12 titres par page. (3) Graphe ≤ 24
+cartes : fiches dès l'approche (plus 1,5 s de survol). Après : reco 87-174 ms,
+graphe → carte 232 ms, sources `ready`. (4) LA cause des recommandations
+« pas préchargées » : 16 535 lignes `anime` sur 22 858 écrites par la requête
+allégée de refresh-cache (sans isGeneralSpoiler, siteUrl, note/année des
+recos) → `hasInfoShape` les refuse → `missing why=info` → clic = rendu AniList
+~1,5 s (FMA B : 4-8 recos sur 19). Décision de Luc : la tâche demande les
+champs de la page (lot de 50 testé, 1,75 Mo, complexité OK) et une copie
+allégée compte comme périmée. ⚠️ Le planning GitHub tourne sur `main` : tant
+que ce commit n'y est pas, chaque nuit réallège les titres en diffusion.
+(5) infra-health : 5xx comptés côté navigateurs (les « fl2 early hints » de
+Cloudflare faisaient 22 % de 5xx fantômes sur dev).
