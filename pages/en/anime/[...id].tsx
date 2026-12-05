@@ -900,7 +900,7 @@ export default function Info({
       </Head>
 
       {!popup && <Navbar info={info} />}
-      {!popup && <PageCloseButton />}
+      {!popup && <PageCloseButton animeId={info?.id ? Number(info.id) : undefined} />}
 
       {/* List editor renders its OWN overlay (matching the reference design),
           so it's not wrapped in <Modal>. Works for everyone: signed-in users
