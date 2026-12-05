@@ -238,6 +238,203 @@ function nearFranchise(tree: { nodes: { id: number; type?: string | null; format
 }
 
 /**
+ * The watch order from `selected` (see the `chain` memo for the why of every
+ * rule). Pure, so the layout can put the same thread at the centre of the
+ * board (05/12/2026) before any card has a position.
+ */
+type Thread = { order: Map<number, number>; bridge: Set<number>; main: Map<number, number> };
+function watchThread(
+  formatOf: (id: number) => string,
+  has: (id: number) => boolean,
+  edges: { from: number; to: number; label: string }[],
+  count: number,
+  selected: number | null,
+): Thread | null {
+  if (!selected || !has(selected)) return null;
+  const next = new Map<number, number[]>();
+  for (const e of edges) {
+    if (e.label !== "SEQUEL") continue;
+    if (!next.has(e.from)) next.set(e.from, []);
+    next.get(e.from)!.push(e.to);
+  }
+  const isMain = (id: number) =>
+    id === selected || MAIN_FORMATS.has(formatOf(id));
+
+  /*
+   * FROM THE FIRST SEASON (04/12/2026, Luc : « le fil rose doit aller de la
+   * première à la dernière »). Opened on season 3, the thread used to start
+   * at season 3 and the two before it stayed dim. It now starts where the
+   * main line starts: back along SEQUEL between main entries, the LONGEST way
+   * (a recap or a mutual pair cannot shorten it), guarded against loops.
+   * Off the main line (a special, an OVA) the thread starts at the selection,
+   * as before. `selected` keeps the "you are here" ring.
+   */
+  let start = selected;
+  if (MAIN_FORMATS.has(formatOf(selected))) {
+    const prev = new Map<number, number[]>();
+    for (const [from, tos] of Array.from(next.entries())) {
+      if (!MAIN_FORMATS.has(formatOf(from))) continue;
+      for (const to of tos) {
+        if (!MAIN_FORMATS.has(formatOf(to))) continue;
+        /* Back only to what came out BEFORE (05/12/2026, Luc) : AniList puts
+           MONSTERS (ONA 2024, Oda's one-shot) as the prequel of One Piece
+           (1999), and the thread made it no. 1. A chronological prequel made
+           later is not where you start watching. The tree carries no dates;
+           AniList ids follow the order entries were added, which is release
+           order for a franchise's seasons. */
+        if (from >= to) continue;
+        if (!prev.has(to)) prev.set(to, []);
+        prev.get(to)!.push(from);
+      }
+    }
+    const back = new Map<number, number>([[selected, 0]]);
+    for (let pass = 0; pass < count + 2; pass++) {
+      let changed = false;
+      for (const [to, froms] of Array.from(prev.entries())) {
+        const d = back.get(to);
+        if (d === undefined) continue;
+        for (const from of froms) {
+          if ((back.get(from) ?? -1) < d + 1 && d + 1 <= count) {
+            back.set(from, d + 1);
+            changed = true;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+    for (const [id, d] of Array.from(back.entries())) {
+      const best = back.get(start)!;
+      if (d > best || (d === best && id < start)) start = id;
+    }
+  }
+
+  // Distance in MAIN entries, used only to find the thread: a bonus takes the
+  // rank of the entry before it, so a special sitting between two seasons is
+  // reachable without shifting them.
+  const dist = new Map<number, number>([[start, 1]]);
+  // Relax until stable. The pass guard is for safety only: AniList
+  // occasionally reports a mutual prequel/sequel pair, which would loop.
+  for (let pass = 0; pass < count + 2; pass++) {
+    let changed = false;
+    for (const [from, tos] of Array.from(next.entries())) {
+      const d = dist.get(from);
+      if (d === undefined) continue;
+      for (const to of tos) {
+        const cand = d + (isMain(to) ? 1 : 0);
+        if ((dist.get(to) ?? -1) < cand) {
+          dist.set(to, cand);
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
+  // Only the main line is lit. The bonuses stay on the board, dimmed like
+  // every other relation — they are not what you watch next.
+  const main = new Map<number, number>();
+  for (const [id, d] of Array.from(dist.entries())) if (isMain(id)) main.set(id, d);
+  if (main.size <= 1) return null;
+
+  /**
+   * The bonuses the thread has NO WAY around, as opposed to the ones it can
+   * simply go past.
+   *
+   * Stand Alone Complex reaches SAC_2045 through Solid State Society, a
+   * Special, and through nothing else: drop it and the running order reads as
+   * two disconnected halves, so the line has to go through it. Sword Art
+   * Online reaches its second season both directly and through Extra Edition
+   * — there the special is a detour, and a rule that bridged every bonus with
+   * a lit sequel took it, numbering a side story as step 2 of the run and
+   * pushing the season everyone means to watch next to 3.
+   *
+   * So necessity is the test, and it is asked in that order: grow the thread
+   * through main entries alone, and only then open a detour, towards a main
+   * entry nothing else reaches. Each detour is the shortest one available, so
+   * a two-special path is never taken where one special joins the same pair.
+   */
+  const bridge = new Set<number>();
+  /** What the thread reaches with the detours opened so far. */
+  const reach = new Set<number>([start]);
+  /** Follow the thread as far as it goes over what is currently open. */
+  const flood = () => {
+    const queue = Array.from(reach);
+    while (queue.length) {
+      const from = queue.shift()!;
+      for (const to of next.get(from) || []) {
+        if (reach.has(to) || !(isMain(to) || bridge.has(to))) continue;
+        reach.add(to);
+        queue.push(to);
+      }
+    }
+  };
+  flood();
+  for (let pass = 0; pass < count + 2; pass++) {
+    if (Array.from(main.keys()).every((id) => reach.has(id))) break;
+    /*
+     * Breadth-first out of the thread and through the bonuses, stopping at
+     * the first main entry still out of reach — the nearest one, so the
+     * detour opened is the shortest. Main entries are not walked THROUGH:
+     * anything behind one is the thread's own business, reached by flooding
+     * once this gap is closed.
+     */
+    const parent = new Map<number, number>();
+    const queue = Array.from(reach);
+    const seen = new Set(reach);
+    let landed: number | null = null;
+    while (queue.length && landed === null) {
+      const from = queue.shift()!;
+      for (const to of next.get(from) || []) {
+        if (seen.has(to)) continue;
+        seen.add(to);
+        parent.set(to, from);
+        if (isMain(to)) {
+          landed = to;
+          break;
+        }
+        queue.push(to);
+      }
+    }
+    // Nothing reachable at all: the rest of `main` hangs off the selection by
+    // some other kind of relation, and the thread simply ends here.
+    if (landed === null) break;
+    // Everything between the thread and where we landed is, by construction,
+    // a bonus — main entries end the search rather than continue it.
+    for (let at = parent.get(landed); at !== undefined && !reach.has(at); at = parent.get(at)) {
+      bridge.add(at);
+    }
+    flood();
+  }
+
+  /**
+   * The numbers, over the thread as it is DRAWN — every card the lit line
+   * touches counts, bridges included.
+   *
+   * They used to count main entries only, so a crossed special was a lit card
+   * with no number in the middle of the run and the order looked like it had
+   * skipped one. A step is a thing you sit through; if the line goes through
+   * it, it has a number.
+   */
+  const order = new Map<number, number>([[start, 1]]);
+  for (let pass = 0; pass < count + 2; pass++) {
+    let changed = false;
+    for (const [from, tos] of Array.from(next.entries())) {
+      const d = order.get(from);
+      if (d === undefined) continue;
+      for (const to of tos) {
+        if (!main.has(to) && !bridge.has(to)) continue;
+        if ((order.get(to) ?? -1) < d + 1) {
+          order.set(to, d + 1);
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  return { order, bridge, main };
+}
+
+/**
  * Relations that do not carry the story forward.
  *
  * "Canon only" drops an entry when NOTHING but these reaches it: a recap of a
@@ -362,6 +559,169 @@ type GNode = {
 };
 
 type GEdge = { from: number; to: number; label: string };
+
+/**
+ * THE MAIN STORY AS THE SPINE (05/12/2026, Luc : « que l'histoire principale
+ * soit au centre comme un fil directeur et que le reste se mette autour »).
+ *
+ * dagre ranks every relation alike, so a big franchise sprawled in every
+ * direction (Attack on Titan) and a side movie could sit right on the line
+ * between two seasons, lines on top of each other (Jujutsu Kaisen's Hidden
+ * Inventory on S2 → S3). Here:
+ *  - the thread (`watchThread` from the page's entry) is ONE straight row, a
+ *    block per step, so its lines are straight and nothing sits on them;
+ *  - every other card belongs to the step it is nearest to (breadth-first over
+ *    the relations), in that step's block: directly related cards in the row
+ *    just above and just below, in release order (AniList id), alternating;
+ *    what hangs off one of those stacks outward in its column;
+ *  - what reaches no step at all gets a block of its own at the end.
+ * A block is as wide as its busier side, so the line never runs through a card.
+ * `vertical` (narrow screens) swaps the axes: the spine runs down the middle.
+ *
+ * Returns each spine card's step index (for the edge routing), or null when
+ * there is no thread to build on (dagre then lays the board out as before).
+ */
+function threadLayout(
+  nodes: GNode[],
+  edges: GEdge[],
+  thread: Thread,
+  vertical: boolean,
+  gapU: number,
+  gapV: number,
+): Map<number, number> | null {
+  const ids = new Set(nodes.map((n) => n.id));
+  const byOrder = new Map<number, number[]>();
+  for (const [id, o] of Array.from(thread.order.entries())) {
+    if (!ids.has(id)) continue;
+    if (!byOrder.has(o)) byOrder.set(o, []);
+    byOrder.get(o)!.push(id);
+  }
+  if (byOrder.size < 2) return null;
+  const orders = Array.from(byOrder.keys()).sort((a, b) => a - b);
+  const spine = orders.map((o) => byOrder.get(o)!.sort((a, b) => a - b)[0]);
+  const slot = new Map(spine.map((id, i) => [id, i]));
+
+  const adj = new Map<number, number[]>();
+  const link = (a: number, b: number) => {
+    if (!adj.has(a)) adj.set(a, []);
+    adj.get(a)!.push(b);
+  };
+  for (const e of edges) {
+    link(e.from, e.to);
+    link(e.to, e.from);
+  }
+
+  // Breadth-first from every step at once: a card joins the nearest one.
+  const block = new Map<number, number>();
+  const parent = new Map<number, number>();
+  const depth = new Map<number, number>();
+  const queue: number[] = [];
+  spine.forEach((id, i) => {
+    block.set(id, i);
+    depth.set(id, 0);
+    queue.push(id);
+  });
+  // Two entries on the same step (a split cour, a twin): the second one sits
+  // right by the first.
+  orders.forEach((o, i) => {
+    for (const id of byOrder.get(o)!.slice(1)) {
+      block.set(id, i);
+      parent.set(id, spine[i]);
+      depth.set(id, 1);
+      queue.push(id);
+    }
+  });
+  for (let qi = 0; qi < queue.length; qi++) {
+    const cur = queue[qi];
+    for (const nx of (adj.get(cur) || []).slice().sort((a, b) => a - b)) {
+      if (block.has(nx) || !ids.has(nx)) continue;
+      block.set(nx, block.get(cur)!);
+      parent.set(nx, cur);
+      depth.set(nx, depth.get(cur)! + 1);
+      queue.push(nx);
+    }
+  }
+  const orphanBlock = spine.length;
+  for (const n of nodes) {
+    if (block.has(n.id)) continue;
+    block.set(n.id, orphanBlock);
+    depth.set(n.id, 1);
+  }
+
+  /** Column (inside its block), row (1 = next to the spine) and side. */
+  const cell = new Map<number, { col: number; row: number; side: number }>();
+  const used = new Map<string, number>();
+  const nBlocks = orphanBlock + 1;
+  const widths: number[] = [];
+  for (let b = 0; b < nBlocks; b++) {
+    const direct = nodes
+      .filter((n) => block.get(n.id) === b && depth.get(n.id) === 1)
+      .map((n) => n.id)
+      .sort((x, y) => x - y);
+    const above = direct.filter((_, i) => i % 2 === 0);
+    const below = direct.filter((_, i) => i % 2 === 1);
+    const k = Math.max(1, above.length, below.length);
+    widths.push(b === orphanBlock && !direct.length ? 0 : k);
+    for (const [list, side] of [
+      [above, -1],
+      [below, 1],
+    ] as const) {
+      // Centred under the step, in release order from left to right.
+      const first = (k - list.length) / 2;
+      list.forEach((id, i) => {
+        const col = first + i;
+        cell.set(id, { col, row: 1, side });
+        used.set(`${b}:${col}:${side}`, 1);
+      });
+    }
+  }
+  // Deeper cards stack outward in their parent's column, on its side.
+  const deeper = nodes
+    .filter((n) => (depth.get(n.id) ?? 0) >= 2)
+    .sort((x, y) => depth.get(x.id)! - depth.get(y.id)! || x.id - y.id);
+  for (const n of deeper) {
+    const p = cell.get(parent.get(n.id)!);
+    if (!p) continue;
+    const b = block.get(n.id)!;
+    const key = `${b}:${p.col}:${p.side}`;
+    const row = (used.get(key) ?? 0) + 1;
+    used.set(key, row);
+    cell.set(n.id, { col: p.col, row, side: p.side });
+  }
+
+  const sizeU = (n: GNode) => (vertical ? n.h : n.w);
+  const sizeV = (n: GNode) => (vertical ? n.w : n.h);
+  const cellU = Math.max(...nodes.map(sizeU)) + gapU;
+  const cellV = Math.max(...nodes.map(sizeV)) + gapV;
+  const start: number[] = [];
+  let acc = 0;
+  for (const w of widths) {
+    start.push(acc);
+    acc += w * cellU;
+  }
+
+  for (const n of nodes) {
+    const b = block.get(n.id)!;
+    let cu: number;
+    let cv: number;
+    if (slot.has(n.id)) {
+      cu = start[b] + (widths[b] * cellU) / 2;
+      cv = 0;
+    } else {
+      const c = cell.get(n.id) ?? { col: 0, row: 1, side: 1 };
+      cu = start[b] + (c.col + 0.5) * cellU;
+      cv = c.side * c.row * cellV;
+    }
+    if (vertical) {
+      n.x = cv - n.w / 2;
+      n.y = cu - n.h / 2;
+    } else {
+      n.x = cu - n.w / 2;
+      n.y = cv - n.h / 2;
+    }
+  }
+  return slot;
+}
 
 /** What a node needs to be drawn — the shape `/api/v2/relations/tree` returns. */
 type NodeMeta = {
@@ -943,7 +1303,7 @@ export default function RelationsGraph({
     return cut ? keep : null;
   }, [tree, currentId]);
 
-  const { nodes, edges, width, height } = useMemo(() => {
+  const { nodes, edges, width, height, spine } = useMemo(() => {
     const seen = new Map<number, GNode>();
     for (const m of tree.nodes) {
       const title = pickTitle(m.title, titlePref) || "TBA";
@@ -1034,32 +1394,60 @@ export default function RelationsGraph({
       for (const n of Array.from(seen.values())) if (!linked.has(n.id)) seen.delete(n.id);
     }
 
-    const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-    g.setGraph({
-      rankdir: rankDir,
-      edgesep: EDGE_SEP,
-      nodesep: NODE_SEP,
-      ranksep: covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
-      ranker: RANKER,
-    });
     const allNodes = Array.from(seen.values());
-    for (const n of allNodes) g.setNode(String(n.id), { width: n.w, height: n.h });
-    for (const e of list) g.setEdge(String(e.from), String(e.to));
-    dagre.layout(g);
+    /* The main story at the centre (threadLayout), from the PAGE's entry: a
+       click on another card moves the lit thread, never the board. */
+    const thread = watchThread(
+      (id) => seen.get(id)?.format || "",
+      (id) => seen.has(id),
+      list,
+      allNodes.length,
+      currentId,
+    );
+    const spine = thread
+      ? threadLayout(allNodes, list, thread, rankDir === "TB", covers ? RANK_SEP_COVER : RANK_SEP_TEXT, NODE_SEP)
+      : null;
 
+    if (!spine) {
+      const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
+      g.setGraph({
+        rankdir: rankDir,
+        edgesep: EDGE_SEP,
+        nodesep: NODE_SEP,
+        ranksep: covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
+        ranker: RANKER,
+      });
+      for (const n of allNodes) g.setNode(String(n.id), { width: n.w, height: n.h });
+      for (const e of list) g.setEdge(String(e.from), String(e.to));
+      dagre.layout(g);
+      for (const n of allNodes) {
+        const pos = g.node(String(n.id));
+        if (!pos) continue;
+        // dagre anchors on the centre; the DOM anchors on the top-left.
+        n.x = pos.x - n.w / 2;
+        n.y = pos.y - n.h / 2;
+      }
+    }
+
+    // From the top-left corner (the spine layout is centred on 0).
+    let minX = Infinity;
+    let minY = Infinity;
+    for (const n of allNodes) {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+    }
+    if (!Number.isFinite(minX)) minX = 0;
+    if (!Number.isFinite(minY)) minY = 0;
     let maxX = 0;
     let maxY = 0;
     for (const n of allNodes) {
-      const pos = g.node(String(n.id));
-      if (!pos) continue;
-      // dagre anchors on the centre; the DOM anchors on the top-left.
-      n.x = pos.x - n.w / 2;
-      n.y = pos.y - n.h / 2;
+      n.x -= minX;
+      n.y -= minY;
       maxX = Math.max(maxX, n.x + n.w);
       maxY = Math.max(maxY, n.y + n.h);
     }
 
-    return { nodes: allNodes, edges: list, width: maxX, height: maxY };
+    return { nodes: allNodes, edges: list, width: maxX, height: maxY, spine };
   }, [
     tree,
     currentId,
@@ -1112,190 +1500,10 @@ export default function RelationsGraph({
    * which bonuses it goes through at all is decided further down, and the
    * answer there is "only the ones it cannot go around".
    */
-  const chain = useMemo(() => {
-    if (!selected || !byId.has(selected)) return null;
-    const next = new Map<number, number[]>();
-    for (const e of edges) {
-      if (e.label !== "SEQUEL") continue;
-      if (!next.has(e.from)) next.set(e.from, []);
-      next.get(e.from)!.push(e.to);
-    }
-    const isMain = (id: number) =>
-      id === selected || MAIN_FORMATS.has(byId.get(id)?.format || "");
-
-    /*
-     * FROM THE FIRST SEASON (04/12/2026, Luc : « le fil rose doit aller de la
-     * première à la dernière »). Opened on season 3, the thread used to start
-     * at season 3 and the two before it stayed dim. It now starts where the
-     * main line starts: back along SEQUEL between main entries, the LONGEST way
-     * (a recap or a mutual pair cannot shorten it), guarded against loops.
-     * Off the main line (a special, an OVA) the thread starts at the selection,
-     * as before. `selected` keeps the "you are here" ring.
-     */
-    let start = selected;
-    if (MAIN_FORMATS.has(byId.get(selected)?.format || "")) {
-      const prev = new Map<number, number[]>();
-      for (const [from, tos] of Array.from(next.entries())) {
-        if (!MAIN_FORMATS.has(byId.get(from)?.format || "")) continue;
-        for (const to of tos) {
-          if (!MAIN_FORMATS.has(byId.get(to)?.format || "")) continue;
-          /* Back only to what came out BEFORE (05/12/2026, Luc) : AniList puts
-             MONSTERS (ONA 2024, Oda's one-shot) as the prequel of One Piece
-             (1999), and the thread made it no. 1. A chronological prequel made
-             later is not where you start watching. The tree carries no dates;
-             AniList ids follow the order entries were added, which is release
-             order for a franchise's seasons. */
-          if (from >= to) continue;
-          if (!prev.has(to)) prev.set(to, []);
-          prev.get(to)!.push(from);
-        }
-      }
-      const back = new Map<number, number>([[selected, 0]]);
-      for (let pass = 0; pass < nodes.length + 2; pass++) {
-        let changed = false;
-        for (const [to, froms] of Array.from(prev.entries())) {
-          const d = back.get(to);
-          if (d === undefined) continue;
-          for (const from of froms) {
-            if ((back.get(from) ?? -1) < d + 1 && d + 1 <= nodes.length) {
-              back.set(from, d + 1);
-              changed = true;
-            }
-          }
-        }
-        if (!changed) break;
-      }
-      for (const [id, d] of Array.from(back.entries())) {
-        const best = back.get(start)!;
-        if (d > best || (d === best && id < start)) start = id;
-      }
-    }
-
-    // Distance in MAIN entries, used only to find the thread: a bonus takes the
-    // rank of the entry before it, so a special sitting between two seasons is
-    // reachable without shifting them.
-    const dist = new Map<number, number>([[start, 1]]);
-    // Relax until stable. The pass guard is for safety only: AniList
-    // occasionally reports a mutual prequel/sequel pair, which would loop.
-    for (let pass = 0; pass < nodes.length + 2; pass++) {
-      let changed = false;
-      for (const [from, tos] of Array.from(next.entries())) {
-        const d = dist.get(from);
-        if (d === undefined) continue;
-        for (const to of tos) {
-          const cand = d + (isMain(to) ? 1 : 0);
-          if ((dist.get(to) ?? -1) < cand) {
-            dist.set(to, cand);
-            changed = true;
-          }
-        }
-      }
-      if (!changed) break;
-    }
-
-    // Only the main line is lit. The bonuses stay on the board, dimmed like
-    // every other relation — they are not what you watch next.
-    const main = new Map<number, number>();
-    for (const [id, d] of Array.from(dist.entries())) if (isMain(id)) main.set(id, d);
-    if (main.size <= 1) return null;
-
-    /**
-     * The bonuses the thread has NO WAY around, as opposed to the ones it can
-     * simply go past.
-     *
-     * Stand Alone Complex reaches SAC_2045 through Solid State Society, a
-     * Special, and through nothing else: drop it and the running order reads as
-     * two disconnected halves, so the line has to go through it. Sword Art
-     * Online reaches its second season both directly and through Extra Edition
-     * — there the special is a detour, and a rule that bridged every bonus with
-     * a lit sequel took it, numbering a side story as step 2 of the run and
-     * pushing the season everyone means to watch next to 3.
-     *
-     * So necessity is the test, and it is asked in that order: grow the thread
-     * through main entries alone, and only then open a detour, towards a main
-     * entry nothing else reaches. Each detour is the shortest one available, so
-     * a two-special path is never taken where one special joins the same pair.
-     */
-    const bridge = new Set<number>();
-    /** What the thread reaches with the detours opened so far. */
-    const reach = new Set<number>([start]);
-    /** Follow the thread as far as it goes over what is currently open. */
-    const flood = () => {
-      const queue = Array.from(reach);
-      while (queue.length) {
-        const from = queue.shift()!;
-        for (const to of next.get(from) || []) {
-          if (reach.has(to) || !(isMain(to) || bridge.has(to))) continue;
-          reach.add(to);
-          queue.push(to);
-        }
-      }
-    };
-    flood();
-    for (let pass = 0; pass < nodes.length + 2; pass++) {
-      if (Array.from(main.keys()).every((id) => reach.has(id))) break;
-      /*
-       * Breadth-first out of the thread and through the bonuses, stopping at
-       * the first main entry still out of reach — the nearest one, so the
-       * detour opened is the shortest. Main entries are not walked THROUGH:
-       * anything behind one is the thread's own business, reached by flooding
-       * once this gap is closed.
-       */
-      const parent = new Map<number, number>();
-      const queue = Array.from(reach);
-      const seen = new Set(reach);
-      let landed: number | null = null;
-      while (queue.length && landed === null) {
-        const from = queue.shift()!;
-        for (const to of next.get(from) || []) {
-          if (seen.has(to)) continue;
-          seen.add(to);
-          parent.set(to, from);
-          if (isMain(to)) {
-            landed = to;
-            break;
-          }
-          queue.push(to);
-        }
-      }
-      // Nothing reachable at all: the rest of `main` hangs off the selection by
-      // some other kind of relation, and the thread simply ends here.
-      if (landed === null) break;
-      // Everything between the thread and where we landed is, by construction,
-      // a bonus — main entries end the search rather than continue it.
-      for (let at = parent.get(landed); at !== undefined && !reach.has(at); at = parent.get(at)) {
-        bridge.add(at);
-      }
-      flood();
-    }
-
-    /**
-     * The numbers, over the thread as it is DRAWN — every card the lit line
-     * touches counts, bridges included.
-     *
-     * They used to count main entries only, so a crossed special was a lit card
-     * with no number in the middle of the run and the order looked like it had
-     * skipped one. A step is a thing you sit through; if the line goes through
-     * it, it has a number.
-     */
-    const order = new Map<number, number>([[start, 1]]);
-    for (let pass = 0; pass < nodes.length + 2; pass++) {
-      let changed = false;
-      for (const [from, tos] of Array.from(next.entries())) {
-        const d = order.get(from);
-        if (d === undefined) continue;
-        for (const to of tos) {
-          if (!main.has(to) && !bridge.has(to)) continue;
-          if ((order.get(to) ?? -1) < d + 1) {
-            order.set(to, d + 1);
-            changed = true;
-          }
-        }
-      }
-      if (!changed) break;
-    }
-    return { order, bridge, main };
-  }, [selected, edges, nodes.length, byId]);
+  const chain = useMemo(
+    () => watchThread((id) => byId.get(id)?.format || "", (id) => byId.has(id), edges, nodes.length, selected),
+    [selected, edges, nodes.length, byId],
+  );
 
   /** On the lit thread — every card the running order passes through. */
   const onThread = (id: number) => !!chain && chain.order.has(id);
@@ -1651,31 +1859,78 @@ export default function RelationsGraph({
   }, [hover, edges]);
 
 
-  /** Both ends of an edge, in board coordinates. */
-  const endpoints = (e: GEdge) => {
+  /**
+   * An edge as drawn: its path and where its name sits.
+   *
+   * The line leaves the face that looks at the other card, in the direction it
+   * actually goes — it used to leave the right face whatever happened, and a
+   * card on the left got a loop. On the spine layout (threadLayout) a card in
+   * the row above or below is reached through the top/bottom faces, the starts
+   * spread along the face so a fan of lines does not share one point. A
+   * relation that skips a step of the thread would run straight through the
+   * steps in between: it arcs over them instead.
+   */
+  const edgeGeom = (e: GEdge) => {
     const a = byId.get(e.from);
     const b = byId.get(e.to);
     if (!a || !b) return null;
     const pa = posOf(a);
     const pb = posOf(b);
-    // A line leaves the face that points down the rank axis: the right edge
-    // when ranks run left-to-right, the bottom edge when they run downwards.
-    // Getting this wrong doesn't move a card, it just draws every line through
-    // the middle of one.
-    if (rankDir === "TB") {
+    const vertical = rankDir === "TB";
+    const ax = pa.x + a.w / 2 + PAD;
+    const ay = pa.y + a.h / 2 + PAD;
+    const bx = pb.x + b.w / 2 + PAD;
+    const by = pb.y + b.h / 2 + PAD;
+
+    const sa = spine?.get(e.from);
+    const sb = spine?.get(e.to);
+    if (sa !== undefined && sb !== undefined && Math.abs(sa - sb) > 1) {
+      const lift = NODE_SEP * 0.8;
+      if (!vertical) {
+        const y1 = pa.y + PAD;
+        const y2 = pb.y + PAD;
+        const top = Math.min(y1, y2);
+        return {
+          d: `M ${ax} ${y1} C ${ax} ${top - lift}, ${bx} ${top - lift}, ${bx} ${y2}`,
+          lx: (ax + bx) / 2,
+          ly: top - lift * 0.75,
+        };
+      }
+      const x1 = pa.x + PAD;
+      const x2 = pb.x + PAD;
+      const left = Math.min(x1, x2);
       return {
-        x1: pa.x + a.w / 2 + PAD,
-        y1: pa.y + a.h + PAD,
-        x2: pb.x + b.w / 2 + PAD,
-        y2: pb.y + PAD,
+        d: `M ${x1} ${ay} C ${left - lift} ${ay}, ${left - lift} ${by}, ${x2} ${by}`,
+        lx: left - lift * 0.75,
+        ly: (ay + by) / 2,
       };
     }
-    return {
-      x1: pa.x + a.w + PAD,
-      y1: pa.y + a.h / 2 + PAD,
-      x2: pb.x + PAD,
-      y2: pb.y + b.h / 2 + PAD,
-    };
+
+    // Which pair of faces: the rank axis, unless (spine layout) the cards are
+    // in different rows across it.
+    const apart = (d: number, sa: number, sb: number) => Math.abs(d) > (sa + sb) / 2;
+    const acrossFirst = !!spine && (vertical ? apart(bx - ax, a.w, b.w) : apart(by - ay, a.h, b.h));
+    const horizontal = vertical ? acrossFirst : !acrossFirst;
+    const spread = (from: number, to: number, size: number) =>
+      from + Math.max(-1, Math.min(1, (to - from) / (4 * size))) * 0.4 * size;
+
+    let x1: number, y1: number, x2: number, y2: number;
+    if (horizontal) {
+      const right = bx >= ax;
+      x1 = right ? pa.x + a.w + PAD : pa.x + PAD;
+      x2 = right ? pb.x + PAD : pb.x + b.w + PAD;
+      y1 = acrossFirst ? spread(ay, by, a.h) : ay;
+      y2 = by;
+      const off = Math.max(40, Math.abs(x2 - x1) / 2) * (right ? 1 : -1);
+      return { d: `M ${x1} ${y1} C ${x1 + off} ${y1}, ${x2 - off} ${y2}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
+    }
+    const down = by >= ay;
+    y1 = down ? pa.y + a.h + PAD : pa.y + PAD;
+    y2 = down ? pb.y + PAD : pb.y + b.h + PAD;
+    x1 = acrossFirst ? spread(ax, bx, a.w) : ax;
+    x2 = bx;
+    const off = Math.max(40, Math.abs(y2 - y1) / 2) * (down ? 1 : -1);
+    return { d: `M ${x1} ${y1} C ${x1} ${y1 + off}, ${x2} ${y2 - off}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
   };
 
   /** True when a card should read as background right now. Hover wins over the
@@ -2002,19 +2257,9 @@ export default function RelationsGraph({
           style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}
         >
           {edges.map((e, i) => {
-            const p = endpoints(e);
+            const p = edgeGeom(e);
             if (!p) return null;
-            // Control points run along the rank axis, for the same lazy
-            // S-curve the flow library draws — horizontal in LR, vertical
-            // in TB.
-            const off = Math.max(
-              40,
-              (rankDir === "TB" ? p.y2 - p.y1 : p.x2 - p.x1) / 2
-            );
-            const d =
-              rankDir === "TB"
-                ? `M ${p.x1} ${p.y1} C ${p.x1} ${p.y1 + off}, ${p.x2} ${p.y2 - off}, ${p.x2} ${p.y2}`
-                : `M ${p.x1} ${p.y1} C ${p.x1 + off} ${p.y1}, ${p.x2 - off} ${p.y2}, ${p.x2} ${p.y2}`;
+            const d = p.d;
             const touches = near ? e.from === hover || e.to === hover : null;
             const lit = touches !== null ? touches : isChainEdge(e);
             const dim = touches !== null ? !touches : !!chain && !isChainEdge(e);
@@ -2039,7 +2284,7 @@ export default function RelationsGraph({
             view: an unlabelled edge says two things are related, which the
             list already said. */}
         {edges.map((e, i) => {
-          const p = endpoints(e);
+          const p = edgeGeom(e);
           if (!p) return null;
           // The middle of the line, always. The control points sit level
           // with their own ends, so the curve's midpoint IS the midpoint of
@@ -2051,8 +2296,8 @@ export default function RelationsGraph({
           // bordered, so it masks the stroke behind it instead of being
           // cut in half by it — which is why lifting it off was solving a
           // problem it never had.
-          const x = (p.x1 + p.x2) / 2;
-          const y = (p.y1 + p.y2) / 2;
+          const x = p.lx;
+          const y = p.ly;
           const touches = near ? e.from === hover || e.to === hover : null;
           const lit = touches !== null ? touches : isChainEdge(e);
           const dim = touches !== null ? !touches : !!chain && !isChainEdge(e);
@@ -2286,6 +2531,7 @@ export default function RelationsGraph({
       byId,
       moved,
       rankDir,
+      spine,
       near,
       hover,
       /* `armed` gouverne le curseur et l'infobulle de CHAQUE carte : sans lui
