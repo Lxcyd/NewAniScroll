@@ -19,7 +19,6 @@ import { useShowAdultReady } from "@/lib/prefs/adultPrefs";
 import AdultBlocked from "@/components/shared/AdultBlocked";
 import dynamic from "next/dynamic";
 
-import { useAniList } from "@/lib/anilist/useAnilist";
 import { useTranslation } from "react-i18next";
 import Footer from "@/components/shared/footer";
 import { mediaInfoQuery } from "@/lib/graphql/query";
@@ -28,6 +27,7 @@ import { redis } from "@/lib/redis";
 import { primeMediaCache } from "@/lib/anilist/getMediaMeta";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { getUserList, peekListEntry, hasUserList } from "@/lib/anilist/userListCache";
+import { FAVOURITES_EVENT, loadFavourites, readFavouriteIds, toggleFavourite as toggleFavCache } from "@/lib/anilist/favouritesCache";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { seedListStatus } from "@/lib/list/seedStatus";
 import { getServerPref } from "@/lib/prefs/serverPref";
@@ -160,7 +160,6 @@ export default function Info({
   // When AniList sync is off, a connected user's status comes from the local
   // list too (the editor writes there), so the info page must read from the
   // same place to stay consistent.
-  const { toggleFavourite } = useAniList(session);
   const { t } = useTranslation();
   const router = useRouter();
   const showAdult = useShowAdultReady();
@@ -175,7 +174,13 @@ export default function Info({
   );
   const [progress, setProgress] = useState<number>(seed ? seed.progress : initialProgress);
   const [statusLabel, setStatusLabel] = useState<string | null>(seed ? seed.statusLabel : initialStatusLabel);
-  const [fav, setFav] = useState<boolean>(initialFav);
+  /* Le cœur part de la copie des favoris du navigateur (05/12/2026, Luc : « le
+     cœur met trop de temps à apparaître ») : il attendait une requête AniList
+     par fiche. En pop-up (rendu client) dès le premier rendu, sinon dès
+     l'hydratation (effet plus bas). */
+  const [fav, setFav] = useState<boolean>(() =>
+    initialFav || (popup && !!session?.user?.name && !!readFavouriteIds()?.has(Number(info?.id))),
+  );
   // Whether the signed-in user's list status has finished resolving. The page
   // SSRs an identical (status=null) HTML for everyone so it can be edge-cached,
   // then fetches the per-user status from AniList on the client. Until that
@@ -259,7 +264,7 @@ export default function Info({
   useEffect(() => {
     setProgress(initialProgress);
     setStatusLabel(initialStatusLabel);
-    setFav(initialFav);
+    setFav(initialFav || (!!session?.user?.name && !!readFavouriteIds()?.has(Number(info?.id))));
     // Navigating to another anime restarts the per-user resolution: a signed-in
     // user's status is unknown again until the fetch below re-runs.
     setStatusResolved(!session);
@@ -309,31 +314,20 @@ export default function Info({
       applique(map.get(aniId));
     })();
 
-    // 3. Favourite is per-media, not in the collection — fetch it separately.
-    (async () => {
-      try {
-        const res = await fetch("https://graphql.anilist.co", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            query: "query ($id: Int) { Media(id: $id) { isFavourite } }",
-            variables: { id: aniId },
-          }),
-        });
-        if (!res.ok || cancelled) return;
-        const json = await res.json();
-        if (!cancelled) setFav(json?.data?.Media?.isFavourite === true);
-      } catch {
-        /* heart stays empty on failure */
-      }
-    })();
+    // 3. Favourite : the whole favourites list, cached in the browser and
+    // shared with the hover previews (lib/anilist/favouritesCache) — one
+    // read per session, not one AniList call per title.
+    const readFav = () => {
+      const set = readFavouriteIds();
+      if (set && !cancelled) setFav(set.has(aniId));
+    };
+    readFav();
+    window.addEventListener(FAVOURITES_EVENT, readFav);
+    void loadFavourites(token).then(readFav);
 
     return () => {
       cancelled = true;
+      window.removeEventListener(FAVOURITES_EVENT, readFav);
     };
   }, [session?.user?.token, session?.user?.name, info?.id]);
 
@@ -714,13 +708,13 @@ export default function Info({
     }
     const previous = fav;
     setFav(!previous);
-    try {
-      const res = await toggleFavourite(info.id);
-      if (res?.errors?.length) throw new Error(res.errors[0]?.message);
-    } catch (e: any) {
-      setFav(previous);
-      notify.error(t("anime.couldntUpdateFav", { message: e?.message || t("anime.unknown") }));
-    }
+    const token = session?.user?.token;
+    if (!token) return;
+    // Through the shared cache, so the hover previews follow (and a failed
+    // call is queued and replayed, cf. anilistOutbox).
+    const now = await toggleFavCache(Number(info.id), token);
+    setFav(now);
+    if (now === previous) notify.error(t("anime.couldntUpdateFav", { message: t("anime.unknown") }));
   };
 
   function handleOpen() {

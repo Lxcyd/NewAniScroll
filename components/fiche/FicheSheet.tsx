@@ -19,6 +19,7 @@
  *
  * Monté par _app au repos (son code n'est pas dans le chunk commun).
  */
+import { readFavouriteIds } from "@/lib/anilist/favouritesCache";
 import { useRouter } from "next/router";
 import { createPortal } from "react-dom";
 import {
@@ -194,7 +195,7 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
           watchUrl={watchUrl}
           statusLabel={seed?.statusLabel ?? null}
           statusResolved={!!seed}
-          fav={!!props.initialFav}
+          fav={!!props.initialFav || (!!userName && !!readFavouriteIds()?.has(Number(info.id)))}
           onOpenListEditor={noop}
           onToggleFav={noop}
           ratingRank={ratingRank}
