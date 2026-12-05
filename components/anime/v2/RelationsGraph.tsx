@@ -1137,6 +1137,13 @@ export default function RelationsGraph({
         if (!MAIN_FORMATS.has(byId.get(from)?.format || "")) continue;
         for (const to of tos) {
           if (!MAIN_FORMATS.has(byId.get(to)?.format || "")) continue;
+          /* Back only to what came out BEFORE (05/12/2026, Luc) : AniList puts
+             MONSTERS (ONA 2024, Oda's one-shot) as the prequel of One Piece
+             (1999), and the thread made it no. 1. A chronological prequel made
+             later is not where you start watching. The tree carries no dates;
+             AniList ids follow the order entries were added, which is release
+             order for a franchise's seasons. */
+          if (from >= to) continue;
           if (!prev.has(to)) prev.set(to, []);
           prev.get(to)!.push(from);
         }
