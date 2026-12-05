@@ -1396,13 +1396,22 @@ export default function RelationsGraph({
         if (vertical) n.x += d;
         else n.y += d;
       }
-      // The waypoints move with the column they stand in.
+      /* The waypoints move with the column they stand in, and stay out of the
+         thread's corridor between its first and last step (Jujutsu Kaisen :
+         the summary line from S2 dipped onto the pink line, its label on it).
+         One that falls in it goes to the edge of the corridor on its side. */
       via.forEach((pts) => {
         for (const p of pts) {
           const r = Math.round(rk(p));
           const d = shiftOf.get(r) ?? shiftAt(r);
           if (vertical) p.x += d;
           else p.y += d;
+          if (r <= ranks[0] || r >= ranks[ranks.length - 1]) continue;
+          const c = vertical ? p.x : p.y;
+          if (Math.abs(c - line) >= half) continue;
+          const out = c < line ? line - half : line + half;
+          if (vertical) p.x = out;
+          else p.y = out;
         }
       });
     }
