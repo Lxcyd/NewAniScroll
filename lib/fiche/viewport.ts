@@ -12,10 +12,14 @@
  * (~0,5 Mo par titre) n'ont lieu qu'à l'intention.
  */
 import { P } from "@/lib/fiche/scheduler";
-import { intent, loadFiche } from "@/lib/fiche/store";
+import { intent, loadFiche, warmImages } from "@/lib/fiche/store";
 
 const VISIBLE_MS = 300;
 const INTENT_MS = 80;
+/** Pointeur arrêté depuis REST_MS : les images des REST_CARDS cartes les plus
+    proches partent (tour 2, 05/12/2026). */
+const REST_MS = 300;
+const REST_CARDS = 4;
 
 type Opts = {
   /** Les cartes, dans la zone. */
@@ -34,10 +38,14 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
   if (typeof IntersectionObserver === "undefined") return () => {};
   const timers = new Map<Element, number>();
   const seen = new WeakSet<Element>();
+  /** Les cartes à l'écran en ce moment (pour la règle du pointeur au repos). */
+  const onScreen = new Set<Element>();
 
   const visible = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
+        if (e.isIntersecting) onScreen.add(e.target);
+        else onScreen.delete(e.target);
         if (e.isIntersecting && !paused?.()) {
           if (timers.has(e.target)) continue;
           timers.set(
@@ -116,6 +124,35 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
     const id = el ? idOf(el) : null;
     if (id) intent(id);
   };
+  /* Le pointeur au repos (souris) : les cartes les plus proches de lui ont
+     leurs images prêtes avant même d'être survolées. */
+  let restT: number | null = null;
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    if (restT != null) window.clearTimeout(restT);
+    const x = e.clientX;
+    const y = e.clientY;
+    restT = window.setTimeout(() => {
+      restT = null;
+      if (paused?.() || !onScreen.size) return;
+      const near: { d: number; id: number }[] = [];
+      onScreen.forEach((el) => {
+        const id = idOf(el);
+        if (!id || !el.isConnected) return;
+        const r = el.getBoundingClientRect();
+        near.push({ d: Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y), id });
+      });
+      near.sort((a, b) => a.d - b.d);
+      const ids = new Set<number>();
+      for (const n of near) {
+        if (ids.size >= REST_CARDS) break;
+        ids.add(n.id);
+      }
+      ids.forEach(warmImages);
+    }, REST_MS);
+  };
+  root.addEventListener("pointermove", onMove as EventListener, { passive: true });
+
   if (intents) {
     root.addEventListener("pointerover", onOver as EventListener, { passive: true });
     root.addEventListener("pointerout", onOut as EventListener, { passive: true });
@@ -129,6 +166,8 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
     if (scan) window.cancelAnimationFrame(scan);
     timers.forEach((t) => window.clearTimeout(t));
     if (hoverT != null) window.clearTimeout(hoverT);
+    if (restT != null) window.clearTimeout(restT);
+    root.removeEventListener("pointermove", onMove as EventListener);
     root.removeEventListener("pointerover", onOver as EventListener);
     root.removeEventListener("pointerout", onOut as EventListener);
     root.removeEventListener("pointerdown", onDown as EventListener);

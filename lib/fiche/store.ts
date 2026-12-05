@@ -61,6 +61,7 @@ export function isMissing(id: number) {
 /** Une nouvelle page : son budget repart à zéro. */
 export function newPage() {
   pageCount = 0;
+  imgWarmed.clear();
 }
 
 function keep(id: number, props: any) {
@@ -139,12 +140,13 @@ export function loadFicheOrPage(id: number, prio: Prio): Promise<any> {
 
 /* ── Images : à l'intention seulement ─────────────────────────────────── */
 
-/** Les images du haut de la fiche, aux URL exactes que le Hero demandera. */
-export function heroImages(props: any): string[] {
+/** Les images du haut de la fiche, aux URL exactes que le Hero demandera.
+    `logo: false` : sans le logo (fanart-proxy compte ses transformations). */
+export function heroImages(props: any, { logo: withLogo = true }: { logo?: boolean } = {}): string[] {
   const info = props?.info;
   const t = props?.initialTitleImage;
   const logo = t ? (t.kind === "clearart" && t.queue?.length ? t.queue[0] : t.url) : null;
-  return [info?.bannerImage ? heroBannerChosen(info.bannerImage) : null, info?.coverImage?.extraLarge || info?.coverImage?.large, fanartSrcNow(logo)].filter(
+  return [info?.bannerImage ? heroBannerChosen(info.bannerImage) : null, info?.coverImage?.extraLarge || info?.coverImage?.large, withLogo ? fanartSrcNow(logo) : null].filter(
     (u): u is string => typeof u === "string" && !!u,
   );
 }
@@ -196,6 +198,28 @@ export function intent(id: number) {
   if (saveData()) return;
   loadFicheOrPage(id, P.VISIBLE).then(
     (props) => heroImages(props).forEach((u) => void decodeImage(u, P.INTENT_IMG).catch(() => {})),
+    () => {},
+  );
+}
+
+/* ── Images à la vue de près (tour 2, 05/12/2026) ──────────────────────── */
+
+/** Titres dont les images partent sans intention, par page vue. */
+const MAX_IMG_PER_PAGE = 12;
+const imgWarmed = new Set<number>();
+
+/**
+ * Bannière et couverture d'une carte qu'on regarde de près sans la survoler
+ * (pointeur arrêté à côté, carrousel de recommandations à l'écran) : le clic
+ * qui suit trouve le haut de la fiche déjà décodé. Jamais le logo (quota de
+ * transformations de fanart-proxy : il reste à l'intention). Bureau seulement,
+ * 12 titres par page vue ; abandonné au clic comme toute image (P2).
+ */
+export function warmImages(id: number) {
+  if (saveData() || isMobileUA() || imgWarmed.has(id) || imgWarmed.size >= MAX_IMG_PER_PAGE) return;
+  imgWarmed.add(id);
+  loadFiche(id, P.NEAR).then(
+    (props) => props && heroImages(props, { logo: false }).forEach((u) => void decodeImage(u, P.INTENT_IMG).catch(() => {})),
     () => {},
   );
 }
