@@ -63,6 +63,7 @@ import { seedListStatus, resumeWatchUrl } from "@/lib/list/seedStatus";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { useSession } from "next-auth/react";
 import PageScrollbar from "@/components/shared/PageScrollbar";
+import { CLOSE_BTN } from "@/components/fiche/FicheSheet";
 import { coverUrl } from "@/lib/images/cover";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
@@ -234,8 +235,8 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
 /* ── La page ────────────────────────────────────────────────────────── */
 
 const X_ICON = (
-  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-    <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+  <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
   </svg>
 );
 
@@ -659,7 +660,7 @@ export default function FichePopupLab() {
               type="button"
               onClick={close}
               aria-label="Fermer la fiche"
-              className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur hover:bg-action"
+              className={CLOSE_BTN}
             >
               {X_ICON}
             </button>

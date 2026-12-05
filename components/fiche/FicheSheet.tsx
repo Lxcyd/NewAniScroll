@@ -198,10 +198,17 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
 }
 
 const X_ICON = (
-  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-    <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+  <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
   </svg>
 );
+
+/* Le bouton Fermer (06/12/2026, Luc, proposition 5) : rond sombre SANS
+   anneau, ombre douce. Le contour de focus par défaut de Chrome (blanc,
+   épais : le bouton reçoit le focus à l'ouverture) est remplacé par un
+   contour fin à la couleur d'action, au clavier seulement. */
+export const CLOSE_BTN =
+  "pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-[rgba(10,10,14,0.72)] text-white/90 shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur outline-none transition-[background-color,color,transform] duration-150 hover:bg-action hover:text-white active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 /* ── La feuille ──────────────────────────────────────────────────────── */
 
@@ -590,7 +597,7 @@ export default function FicheSheet() {
           type="button"
           onClick={close}
           aria-label={t("anime.popupClose", { defaultValue: "Close" })}
-          className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur hover:bg-action"
+          className={CLOSE_BTN}
         >
           {X_ICON}
         </button>
