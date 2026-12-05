@@ -60,6 +60,16 @@ const DECODE_WAIT_MS = 150;
 
 type Loaded = { Page: ComponentType<any>; props: any };
 
+/** Ce que coûte chaque ouverture, jalon par jalon (ms depuis le clic), pour
+    les mesures (docs/PRECHARGEMENT-PLAN.md, tour 2) : `window.__ficheTrace`,
+    les 20 dernières. `src` : ready (déjà là), fetch (bord), page (rendu serveur). */
+type Trace = { id: number; t0: number; src?: string; data?: number; imgs?: number; imgsOk?: boolean; mount?: number; paint?: number };
+function pushTrace(t: Trace) {
+  const w = window as any;
+  (w.__ficheTrace ||= []).push(t);
+  if (w.__ficheTrace.length > 20) w.__ficheTrace.shift();
+}
+
 /* ── Le code de la fiche ─────────────────────────────────────────────── */
 
 function nextRouter(): any {
@@ -247,6 +257,13 @@ export default function FicheSheet() {
   const under = useRef<string>("");
   const underKey = useRef<string | null>(null);
   openIdRef.current = openId;
+  const trace = useRef<Trace | null>(null);
+  // La fiche complète est montée : sa première image peinte clôt la trace.
+  useEffect(() => {
+    const tr = trace.current;
+    if (!loaded || !tr || tr.paint != null) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => (tr.paint = Math.round(performance.now() - tr.t0))));
+  }, [loaded]);
 
   useEffect(() => {
     setMobile(isMobileUA());
@@ -306,6 +323,10 @@ export default function FicheSheet() {
   const show = useCallback(
     (id: number, fallbackTitle: string | null = null) => {
       const seq = ++openSeq.current;
+      const tr: Trace = { id, t0: performance.now() };
+      const at = () => Math.round(performance.now() - tr.t0);
+      pushTrace(tr);
+      trace.current = tr;
       // Seule cette fiche avance jusqu'à ce qu'elle soit peinte. Ses images
       // déjà en route (survol) passent en P0 AVANT, sinon le premier plan les
       // abandonnerait.
@@ -335,16 +356,23 @@ export default function FicheSheet() {
 
       Promise.all([loadFichePage(), loadFicheOrPage(id, P.OPEN)])
         .then(async ([Page, props]) => {
+          tr.data = at();
+          tr.src = pre ? "ready" : readyProps(id) ? "fetch" : "page";
           const imgs = heroImages(props)
             .slice(0, 2)
             .map((u) => decodeImage(u, P.OPEN).catch(() => {}));
           heroImages(props).slice(2).forEach((u) => void decodeImage(u, P.OPEN).catch(() => {}));
           if (seq === openSeq.current) setPeek(peekFor(id, pref, fallbackTitle));
-          await Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]);
+          tr.imgsOk = await Promise.race([
+            Promise.all(imgs).then(() => true),
+            new Promise<boolean>((r) => setTimeout(() => r(false), DECODE_WAIT_MS)),
+          ]);
+          tr.imgs = at();
           // Pas de montage de la fiche complète PENDANT le fondu (mesuré : gel
           // de 180 ms en pleine animation).
           await openAnim.current?.catch(() => {});
           if (seq !== openSeq.current) return;
+          tr.mount = at();
           startTransition(() => setLoaded({ Page, props }));
           requestAnimationFrame(() => {
             if (seq !== openSeq.current) return;
