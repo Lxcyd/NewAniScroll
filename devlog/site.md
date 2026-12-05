@@ -2919,3 +2919,17 @@ plus de trait sur Hidden Inventory). Restent : traits par la face qui regarde
 l'autre carte, saut d'étape en arc. Piège de test : juste après un déploiement,
 le HTML de dev peut encore venir du cache Cloudflare avec l'ancien build —
 vérifier le `buildId` servi avant de juger une capture.
+
+**05/12/2026 (suite 2) — pop-up : blocs sans encadré ; graphe : un seul bouton.**
+(1) Luc : « parfois la page d'info charge sans certains éléments » (Détails,
+Tags, Sites externes sans leur encadré, dans la pop-up). La feuille injectait le
+CSS de la fiche (`pageLoader.loadPage`) sous `style[data-n-href]`, ou réutilisait
+celui de Next s'il existait : Next coupe (`media="x"`) à chaque changement de
+page tous les `data-n-href` qui ne sont pas ceux de la page. Désormais une copie
+à nous, `style[data-fiche-css]`, que Next ne touche pas (FicheSheet et lab).
+Vérifié sur dev : vraie fiche → accueil → pop-up, blocs encadrés. Le cas exact
+qui coupait n'a pas été reproduit (0 feuille coupée sur ce trajet) : correctif
+par lecture du comportement de Next. (2) Graphe : « Histoire principale »
+retirée ; un seul bouton « Toute la franchise », décoché par défaut (décoché =
+franchise proche sans récap/version alternative/spin-off). (3) La vue par
+défaut suit les chaînes de SUITE jusqu'au bout (AoT : Special 2 manquait).
