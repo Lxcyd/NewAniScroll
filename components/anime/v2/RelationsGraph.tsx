@@ -2482,7 +2482,12 @@ export default function RelationsGraph({
                    bouton. */
                 ...(n.manga || !armed ? { cursor: "default" } : null),
                 left: posOf(n).x + PAD,
-                top: posOf(n).y + PAD,
+                // Centred on its slot: the rendered height differs from
+                // `nodeHeight`'s estimate (a long title wraps, a short one
+                // stops at the cover), and pinned by its top the card hung
+                // off the thread line by the difference (05/12, « pas centré »).
+                top: posOf(n).y + PAD + n.h / 2,
+                transform: "translateY(-50%)",
                 width: n.w,
                 // The card in hand rides above everything; one you have
                 // already placed stays above the untouched ones, so
