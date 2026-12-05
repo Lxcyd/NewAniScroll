@@ -653,7 +653,6 @@ function threadLayout(
 
   /** Column (inside its block), row (1 = next to the spine) and side. */
   const cell = new Map<number, { col: number; row: number; side: number }>();
-  const used = new Map<string, number>();
   const nBlocks = orphanBlock + 1;
   const widths: number[] = [];
   for (let b = 0; b < nBlocks; b++) {
@@ -686,25 +685,73 @@ function threadLayout(
         const col = second ? first + 0.5 + (i - r1) : first + i;
         const row = second ? 2 : 1;
         cell.set(id, { col, row, side });
-        used.set(`${b}:${col}:${side}`, row);
       });
-      // Children of the first row go past the second one.
-      if (list.length > r1) for (let i = 0; i < r1; i++) used.set(`${b}:${first + i}:${side}`, 2);
     }
   }
-  // Deeper cards stack outward in their parent's column, on its side.
+  /*
+   * Deeper cards (05/12/2026). A SEQUEL carries on along its row — rightward,
+   * or leftward for what comes before — so a chain of films reads as a line
+   * parallel to the spine instead of a tower (One Piece: sixteen films in a
+   * row of SEQUELs). Anything else steps outward. Either way only past the
+   * rows of directly related cards, and a cell is free only with a full
+   * column of room on both sides (rows mix whole and half columns).
+   */
+  const occ = new Map<string, number[]>();
+  const directRows = new Map<string, number>();
+  const take = (b: number, side: number, row: number, col: number) => {
+    const k = `${b}:${side}:${row}`;
+    if (!occ.has(k)) occ.set(k, []);
+    occ.get(k)!.push(col);
+  };
+  const free = (b: number, side: number, row: number, col: number) =>
+    (occ.get(`${b}:${side}:${row}`) || []).every((c) => Math.abs(c - col) >= 1);
+  for (const [id, c] of Array.from(cell.entries())) {
+    const b = block.get(id)!;
+    take(b, c.side, c.row, c.col);
+    const k = `${b}:${c.side}`;
+    directRows.set(k, Math.max(directRows.get(k) ?? 0, c.row));
+  }
+  const label = new Map<string, string>();
+  for (const e of edges) label.set(`${e.from}>${e.to}`, e.label);
   const deeper = nodes
     .filter((n) => (depth.get(n.id) ?? 0) >= 2)
     .sort((x, y) => depth.get(x.id)! - depth.get(y.id)! || x.id - y.id);
   for (const n of deeper) {
-    const p = cell.get(parent.get(n.id)!);
+    const pid = parent.get(n.id)!;
+    const p = cell.get(pid);
     if (!p) continue;
     const b = block.get(n.id)!;
-    const key = `${b}:${p.col}:${p.side}`;
-    const row = (used.get(key) ?? 0) + 1;
-    used.set(key, row);
-    cell.set(n.id, { col: p.col, row, side: p.side });
+    const after = label.get(`${pid}>${n.id}`) === "SEQUEL";
+    const before = label.get(`${n.id}>${pid}`) === "SEQUEL";
+    const floor = (directRows.get(`${b}:${p.side}`) ?? 0) + 1;
+    let row: number;
+    let col: number;
+    if ((after || before) && p.row >= floor) {
+      // Along the parent's own row, else the next row out at that column.
+      col = p.col + (after ? 1 : -1);
+      row = p.row;
+      while (!free(b, p.side, row, col)) row++;
+    } else {
+      col = p.col;
+      row = Math.max(floor, p.row + 1);
+      while (!free(b, p.side, row, col)) row++;
+    }
+    take(b, p.side, row, col);
+    cell.set(n.id, { col, row, side: p.side });
   }
+
+  // A block spans what was put in it; its step stays over its direct cards.
+  const minCol: number[] = widths.map(() => 0);
+  const span: number[] = widths.slice();
+  for (const [id, c] of Array.from(cell.entries())) {
+    const b = block.get(id)!;
+    minCol[b] = Math.min(minCol[b], c.col);
+  }
+  for (const [id, c] of Array.from(cell.entries())) {
+    const b = block.get(id)!;
+    span[b] = Math.max(span[b], c.col + 1 - minCol[b]);
+  }
+  for (let b = 0; b < span.length; b++) span[b] = Math.max(span[b], widths[b] - minCol[b]);
 
   const sizeU = (n: GNode) => (vertical ? n.h : n.w);
   const sizeV = (n: GNode) => (vertical ? n.w : n.h);
@@ -712,7 +759,7 @@ function threadLayout(
   const cellV = Math.max(...nodes.map(sizeV)) + gapV;
   const start: number[] = [];
   let acc = 0;
-  for (const w of widths) {
+  for (const w of span) {
     start.push(acc);
     acc += w * cellU;
   }
@@ -722,11 +769,11 @@ function threadLayout(
     let cu: number;
     let cv: number;
     if (slot.has(n.id)) {
-      cu = start[b] + (widths[b] * cellU) / 2;
+      cu = start[b] + (widths[b] / 2 - minCol[b]) * cellU;
       cv = 0;
     } else {
       const c = cell.get(n.id) ?? { col: 0, row: 1, side: 1 };
-      cu = start[b] + (c.col + 0.5) * cellU;
+      cu = start[b] + (c.col - minCol[b] + 0.5) * cellU;
       cv = c.side * c.row * cellV;
     }
     if (vertical) {
