@@ -581,6 +581,9 @@ type GEdge = { from: number; to: number; label: string };
  * Returns each spine card's step index (for the edge routing), or null when
  * there is no thread to build on (dagre then lays the board out as before).
  */
+/** Up to this many cards in one row on each side of a step; more take two. */
+const SIDE_ONE_ROW = 6;
+
 function threadLayout(
   nodes: GNode[],
   edges: GEdge[],
@@ -596,7 +599,7 @@ function threadLayout(
     if (!byOrder.has(o)) byOrder.set(o, []);
     byOrder.get(o)!.push(id);
   }
-  if (byOrder.size < 2) return null;
+  if (byOrder.size < 1) return null;
   const orders = Array.from(byOrder.keys()).sort((a, b) => a - b);
   const spine = orders.map((o) => byOrder.get(o)!.sort((a, b) => a - b)[0]);
   const slot = new Map(spine.map((id, i) => [id, i]));
@@ -660,19 +663,33 @@ function threadLayout(
       .sort((x, y) => x - y);
     const above = direct.filter((_, i) => i % 2 === 0);
     const below = direct.filter((_, i) => i % 2 === 1);
-    const k = Math.max(1, above.length, below.length);
+    /* A crowded side (One Piece: forty films and specials on one series)
+       takes two rows, the second offset by half a column: its lines climb
+       through the gaps of the first instead of through its cards. */
+    const split = (m: number) => (m > SIDE_ONE_ROW ? Math.ceil(m / 2) : m);
+    const sideWidth = (m: number) => {
+      const r1 = split(m);
+      const r2 = m - r1;
+      return Math.max(r1, r2 ? r2 + 0.5 : 0);
+    };
+    const k = Math.max(1, sideWidth(above.length), sideWidth(below.length));
     widths.push(b === orphanBlock && !direct.length ? 0 : k);
     for (const [list, side] of [
       [above, -1],
       [below, 1],
     ] as const) {
       // Centred under the step, in release order from left to right.
-      const first = (k - list.length) / 2;
+      const r1 = split(list.length);
+      const first = (k - Math.max(r1, list.length - r1 ? list.length - r1 + 0.5 : 0)) / 2;
       list.forEach((id, i) => {
-        const col = first + i;
-        cell.set(id, { col, row: 1, side });
-        used.set(`${b}:${col}:${side}`, 1);
+        const second = i >= r1;
+        const col = second ? first + 0.5 + (i - r1) : first + i;
+        const row = second ? 2 : 1;
+        cell.set(id, { col, row, side });
+        used.set(`${b}:${col}:${side}`, row);
       });
+      // Children of the first row go past the second one.
+      if (list.length > r1) for (let i = 0; i < r1; i++) used.set(`${b}:${first + i}:${side}`, 2);
     }
   }
   // Deeper cards stack outward in their parent's column, on its side.
@@ -1397,13 +1414,19 @@ export default function RelationsGraph({
     const allNodes = Array.from(seen.values());
     /* The main story at the centre (threadLayout), from the PAGE's entry: a
        click on another card moves the lit thread, never the board. */
-    const thread = watchThread(
-      (id) => seen.get(id)?.format || "",
-      (id) => seen.has(id),
-      list,
-      allNodes.length,
-      currentId,
-    );
+    /* No thread (One Piece: one series, films and specials around it): the
+       entry itself is the one step everything gathers around. */
+    const thread =
+      watchThread(
+        (id) => seen.get(id)?.format || "",
+        (id) => seen.has(id),
+        list,
+        allNodes.length,
+        currentId,
+      ) ??
+      (seen.has(currentId)
+        ? { order: new Map([[currentId, 1]]), bridge: new Set<number>(), main: new Map<number, number>() }
+        : null);
     const spine = thread
       ? threadLayout(allNodes, list, thread, rankDir === "TB", covers ? RANK_SEP_COVER : RANK_SEP_TEXT, NODE_SEP)
       : null;
