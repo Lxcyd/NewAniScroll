@@ -2867,3 +2867,17 @@ images à l'intention, page par page).
   du chat en WebP sans perte à 128 px, 18 → 9,8 Mo (le plus léger des deux
   gardé : un quart des GIF grossissaient).
 - `/api/v2/fiche-bundle` supprimée (le lab est sur lib/fiche).
+
+**05/12/2026 — réchauffage des fiches : les manquantes `why=info`.** Test final
+sur dev : 7 tendances sur 23 restaient « manquantes » après le second passage.
+Deux causes : (1) le second passage partait après 8 s, alors que la réponse
+« manquante » est gardée 60 s au bord → il relisait le même manque (attente
+portée à 65 s) ; (2) `why=info` = la copie AniList complète absente, ce que
+`healLater` ne répare jamais (la route n'appelle pas AniList). Origine : le cron
+du catalogue (`refresh-cache.mjs` `upsertBatch`, chaque nuit, depuis main)
+remplace `data` par ses champs courts (sans relations/recommandations/siteUrl)
+pour les titres en diffusion — `hasInfoShape` les refuse ensuite. Réparé côté
+réchauffage : une ouverture de la vraie page par titre `why=info` (1 appel
+AniList chacun, ≤ une vingtaine). Vérifié sur dev : 0 tendance manquante après
+le passage. La vraie réparation (fusion dans `upsertBatch`) touche la base
+partagée : laissée à la décision de Luc.

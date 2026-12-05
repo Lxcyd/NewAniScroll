@@ -157,16 +157,19 @@ try {
 const ficheIds = [...new Set([...r.rows.map((x) => Number(x.id)), ...tendances])];
 const ficheBilan = {};
 const manquantes = [];
+const sansCopie = new Set();
 async function chauffeFiche(id, lang) {
   try {
     const res = await fetch(`${SITE}/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}`, {
       headers: { "User-Agent": "aniscroll-warm-pages" },
       signal: AbortSignal.timeout(20000),
     });
-    const manque = /^missing/.test(res.headers.get("x-fiche") || "");
+    const xf = res.headers.get("x-fiche") || "";
+    const manque = /^missing/.test(xf);
     await res.arrayBuffer();
     const cle = `${manque ? "manquante" : res.status} ${res.headers.get("cf-cache-status") || res.headers.get("x-vercel-cache") || "?"}`;
     ficheBilan[cle] = (ficheBilan[cle] || 0) + 1;
+    if (manque && /why=info/.test(xf)) sansCopie.add(id);
     return manque ? 404 : res.status;
   } catch {
     ficheBilan.erreur = (ficheBilan.erreur || 0) + 1;
@@ -182,7 +185,24 @@ if (treeV && !DRY) {
     }
   }
   if (manquantes.length) {
-    await new Promise((r) => setTimeout(r, 8000)); // le temps des copies (healLater)
+    /* `why=info` : la copie AniList complète manque (le cron du catalogue la
+       réécrit chaque nuit avec ses seuls champs courts pour les titres en
+       diffusion — refresh-cache.mjs `upsertBatch`). La route n'appelle jamais
+       AniList ; la vraie page, si : une ouverture par titre refait la copie. */
+    for (const id of sansCopie) {
+      try {
+        const p = await fetch(`${SITE}/en/anime/${id}`, {
+          headers: { "User-Agent": "aniscroll-warm-pages" },
+          signal: AbortSignal.timeout(20000),
+        });
+        await p.arrayBuffer();
+      } catch {}
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    if (sansCopie.size) console.log(`[warm-fiches] ${sansCopie.size} pages ouvertes pour refaire leur copie`);
+    // Le temps des copies (healLater) ET de la réponse « manquante », gardée
+    // 60 s par le bord : redemander avant, c'est relire le même manque.
+    await new Promise((r) => setTimeout(r, 65_000));
     for (const [id, lang] of manquantes) {
       await chauffeFiche(id, lang);
       await new Promise((r) => setTimeout(r, 300));
