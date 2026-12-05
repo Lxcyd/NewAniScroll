@@ -403,6 +403,17 @@ export default function Info({
       if (idle != null) (window as any).cancelIdleCallback?.(idle);
     };
   }, [popup]);
+  /* Vraie page de fiche (lien direct, rechargement) : ses recommandations et
+     onglets se préchargent au repos, comme dans la pop-up (lib/fiche/around ;
+     la pop-up l'appelle elle-même, components/fiche/FicheSheet). */
+  useEffect(() => {
+    if (popup || !info?.id) return;
+    const ric = (window as any).requestIdleCallback;
+    const go = () => import("@/lib/fiche/around").then((m) => m.warmAround({ info })).catch(() => {});
+    const h = ric ? ric(go, { timeout: 2500 }) : window.setTimeout(go, 1200);
+    return () => (ric ? (window as any).cancelIdleCallback?.(h) : window.clearTimeout(h));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popup, info?.id]);
   const resumeKnown = sessionStatus !== "loading" && statusResolved && popupWarmOk;
 
   useEffect(() => {

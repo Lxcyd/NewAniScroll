@@ -8,12 +8,12 @@
  * (lib/navigation/warmAnimeData → lib/fiche `intent`).
  *
  * Ouvertes : l'accueil, les catalogues (populaires, récents, tendances), la
- * recherche, le planning, ma liste, les profils. Pas la découverte (cartes
- * tirées au hasard en masse), ni la lecture, ni la fiche (ses liens sont
- * l'étape 6 : après la fiche, au repos).
+ * recherche, le planning, ma liste, les profils, et depuis le 05/12 (tour 2)
+ * la fiche elle-même : ses recommandations et son graphe. Pas la découverte
+ * (cartes tirées au hasard en masse), ni la lecture.
  *
- * La feuille (components/fiche/FicheSheet) est hors de `#__next` : ses cartes
- * ne comptent pas ici.
+ * La feuille (components/fiche/FicheSheet) est hors de `#__next` : elle est
+ * observée à part (`watchFiche`), une fois la fiche peinte.
  */
 import { dropWaiting } from "@/lib/fiche/scheduler";
 import { newPage } from "@/lib/fiche/store";
@@ -26,6 +26,7 @@ const OPEN_PAGES: RegExp[] = [
   /^\/(?:en|fr)\/schedule(?:\/|$)/,
   /^\/(?:en|fr)\/my-list\/?$/,
   /^\/(?:en|fr)\/profile(?:\/|$)/,
+  /^\/(?:en|fr)\/anime\/\d+(?:\/[^/]*)?\/?$/, // la fiche (vraie page)
 ];
 
 export function pagePrefetches(pathname: string): boolean {
@@ -52,4 +53,9 @@ export function startPagePrefetch(pathname: string): () => void {
     // Figée sous la fiche en pop-up (components/fiche/FicheSheet `freeze`).
     paused: () => root.getAttribute("aria-hidden") === "true",
   });
+}
+
+/** La fiche ouverte en pop-up (hors de `#__next`) : mêmes règles que la page. */
+export function watchFiche(root: Element): () => void {
+  return watchCards(root, { selector: CARD_SELECTOR, idOf: animeIdOf, intents: false });
 }

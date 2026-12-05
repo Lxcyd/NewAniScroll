@@ -49,9 +49,10 @@ import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
-import { P, background, dropWaiting, foreground, schedule } from "@/lib/fiche/scheduler";
-import { decodeImage, heroImages, intent, isMobileUA, loadFiche, loadFicheOrPage, readyProps, saveData } from "@/lib/fiche/store";
-import { startPagePrefetch } from "@/lib/fiche/pages";
+import { P, background, dropWaiting, foreground } from "@/lib/fiche/scheduler";
+import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage, newPage, readyProps } from "@/lib/fiche/store";
+import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
+import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
 import { registerOpener } from "@/lib/fiche/popupLinks";
 
@@ -63,7 +64,7 @@ type Loaded = { Page: ComponentType<any>; props: any };
 /** Ce que coûte chaque ouverture, jalon par jalon (ms depuis le clic), pour
     les mesures (docs/PRECHARGEMENT-PLAN.md, tour 2) : `window.__ficheTrace`,
     les 20 dernières. `src` : ready (déjà là), fetch (bord), page (rendu serveur). */
-type Trace = { id: number; t0: number; src?: string; data?: number; imgs?: number; imgsOk?: boolean; mount?: number; paint?: number };
+type Trace = { id: number; t0: number; head?: number; src?: string; data?: number; imgs?: number; imgsOk?: boolean; mount?: number; paint?: number };
 function pushTrace(t: Trace) {
   const w = window as any;
   (w.__ficheTrace ||= []).push(t);
@@ -159,34 +160,6 @@ function peekFor(id: number, pref: any, fallbackTitle: string | null): AnimePeek
 
 const noop = () => {};
 
-/**
- * APRÈS LA FICHE, AU REPOS (docs/PRECHARGEMENT-PLAN.md §5-6) : ses onglets
- * (P4 : personnages, épisodes MAL, liste des illustrations — pas leurs images,
- * pas les notes), puis ses recommandations (P5 : les fiches, pas les images).
- * Mêmes caches que les onglets eux-mêmes : l'onglet ouvert ne redemande rien.
- */
-function warmAround(props: any) {
-  const info = props?.info;
-  const id = Number(info?.id);
-  if (!id || saveData()) return;
-  void schedule(`tab:chars:${id}`, P.TABS, () =>
-    import("@/components/anime/v2/CharactersTab").then((m) => m.fetchCharacters(id)),
-  ).catch(() => {});
-  if (info.idMal) {
-    void schedule(`tab:eps:${info.idMal}`, P.TABS, () =>
-      import("@/components/anime/v2/Episodes").then((m) => m.loadMalEpisodes(Number(info.idMal))),
-    ).catch(() => {});
-  }
-  void schedule(`tab:fanarts:${id}`, P.TABS, () =>
-    import("@/lib/hooks/useFanarts").then((m) => m.fetchFanarts(id)),
-  ).catch(() => {});
-  const recs: number[] = (info.recommendations?.nodes || [])
-    .map((n: any) => Number(n?.mediaRecommendation?.id))
-    .filter((r: number) => r > 0)
-    .slice(0, 25);
-  for (const r of recs) void loadFiche(r, P.LINKS);
-}
-
 /** Le vrai Hero de la fiche avec ses props (bureau), avant la fiche entière :
     elle peint ensuite exactement la même chose. */
 function HeroHead({ props, userName, guest }: { props: any; userName?: string | null; guest: boolean }) {
@@ -258,6 +231,12 @@ export default function FicheSheet() {
   const underKey = useRef<string | null>(null);
   openIdRef.current = openId;
   const trace = useRef<Trace | null>(null);
+  /* La fiche peinte est une page ouverte (lib/fiche/pages) : ses
+     recommandations et son graphe se préchargent à la vue. */
+  useEffect(() => {
+    if (!loaded || !sheet.current) return;
+    return watchFiche(sheet.current);
+  }, [loaded]);
   // La fiche complète est montée : sa première image peinte clôt la trace.
   useEffect(() => {
     const tr = trace.current;
@@ -338,6 +317,7 @@ export default function FicheSheet() {
       dropWaiting("fiche:", P.VISIBLE);
       dropWaiting("tab:", P.VISIBLE);
       dropWaiting("img:", P.VISIBLE);
+      newPage(); // une fiche ouverte est une page : son budget repart à zéro
       setOpenId(id);
       setPeek(peekFor(id, pref, fallbackTitle));
       setLoaded(null);
@@ -357,7 +337,7 @@ export default function FicheSheet() {
       Promise.all([loadFichePage(), loadFicheOrPage(id, P.OPEN)])
         .then(async ([Page, props]) => {
           tr.data = at();
-          tr.src = pre ? "ready" : readyProps(id) ? "fetch" : "page";
+          tr.src = pre ? "ready" : isMissing(id) ? "page" : "fetch";
           const imgs = heroImages(props)
             .slice(0, 2)
             .map((u) => decodeImage(u, P.OPEN).catch(() => {}));
@@ -556,6 +536,7 @@ export default function FicheSheet() {
       els.forEach((e) => e && (e.style.opacity = "0"));
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          if (trace.current && trace.current.head == null) trace.current.head = Math.round(performance.now() - trace.current.t0);
           els.forEach((e) => e && (e.style.opacity = ""));
           const anims = els.map((e) => e?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }));
           if (anims[0]) anims[0].finished.then(release, release);
