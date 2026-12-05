@@ -2976,3 +2976,4 @@ traits ignorent les points). PR #34 (cron catalogue vers main) ouverte, verte,
 fusion laissée à Luc (refusée au garde-fou).
 
 - 05/12 graphe : chaque carte est centree sur sa place (`top` au milieu + `translateY(-50%)`). Leur hauteur reelle differe de `nodeHeight` (titre long, ou carte courte arretee a la couverture), et une carte accrochee par le haut pendait sous le fil (« pas centre »).
+- 05/12 graphe : passage des traits par les points de dagre ANNULE a la demande de Luc (traits en S sur AoT, eventail sur Chainsaw Man) ; retour aux traits directs, centrage des cartes garde.
