@@ -2974,3 +2974,5 @@ les points de passage de dagre (`via`), recalés avec leur colonne et tenus hors
 du couloir du fil ; étiquette sur le point du milieu. Le fil reste droit (ses
 traits ignorent les points). PR #34 (cron catalogue vers main) ouverte, verte,
 fusion laissée à Luc (refusée au garde-fou).
+
+- 05/12 graphe : chaque carte est centree sur sa place (`top` au milieu + `translateY(-50%)`). Leur hauteur reelle differe de `nodeHeight` (titre long, ou carte courte arretee a la couverture), et une carte accrochee par le haut pendait sous le fil (« pas centre »).
