@@ -2893,3 +2893,17 @@ id AniList plus petit (sorti avant). (4) « Histoire principale » allumée par
 défaut ; « Toute la franchise » l'éteint (crossovers : Dragon Ball). Vérifié sur
 dev : glisser = rien d'ouvert, aperçu au premier plan, One Piece 42 cartes par
 défaut / 60 avec Dragon Ball, Apothicaire fil 1→4.
+
+**05/12/2026 — graphe des relations : l'histoire principale en fil droit au
+centre.** Demande de Luc (traits superposés sur Jujutsu Kaisen, graphe « dans
+tous les sens » sur L'Attaque des Titans). `threadLayout` remplace dagre dès
+qu'il y a une fiche : le fil (`watchThread` depuis la fiche de la PAGE, pas la
+sélection) sur une rangée droite, un bloc par étape ; chaque autre carte va à
+l'étape la plus proche (largeur d'abord), rangée juste au-dessus/au-dessous en
+ordre de sortie (id AniList), deux rangées en quinconce au-delà de 6 par côté ;
+une SUITE continue sur sa rangée (les 16 films de One Piece en ligne), le reste
+s'empile vers l'extérieur ; sans fil (One Piece), la fiche seule sert d'axe.
+Traits : par la face qui regarde l'autre carte, départs écartés, saut d'étape en
+arc. Téléphone : mêmes règles, axes inversés. dagre ne sert plus qu'en repli
+(fiche retirée par un filtre). Captures vérifiées sur dev : JJK, AoT (défaut et
+toute la franchise), One Piece (défaut et toute la franchise), AoT téléphone.
