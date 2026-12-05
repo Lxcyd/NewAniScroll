@@ -659,8 +659,10 @@ export default function RelationsGraph({
   const [onlyRelations, setOnlyRelations] = useState<Set<string>>(new Set());
   /** Which filter menu is open, if any. */
   const [openMenu, setOpenMenu] = useState<null | "rel" | "fmt">(null);
-  /** Hide recaps, retellings and spin-offs — see SIDE_RELATIONS. */
-  const [canonOnly, setCanonOnly] = useState(false);
+  /** Hide recaps, retellings and spin-offs — see SIDE_RELATIONS. On by
+   *  default (05/12/2026, Luc : « par défaut n'affiche que l'histoire
+   *  principale »). */
+  const [canonOnly, setCanonOnly] = useState(true);
   /** The whole walk instead of the near franchise (see nearFranchise). */
   const [wholeFranchise, setWholeFranchise] = useState(false);
   /**
@@ -2408,7 +2410,12 @@ export default function RelationsGraph({
           {nearSet && (
             <button
               type="button"
-              onClick={() => setWholeFranchise((v) => !v)}
+              onClick={() => {
+                // Asking for everything means the crossovers too, which "Main
+                // story" would still hide (One Piece → Dragon Ball).
+                if (!wholeFranchise) setCanonOnly(false);
+                setWholeFranchise((v) => !v);
+              }}
               style={{ ...gStyles.chip, ...(wholeFranchise ? gStyles.chipOn : null) }}
             >
               {t("anime.graphWholeFranchise", { defaultValue: "Whole franchise" })}
