@@ -375,10 +375,19 @@ async function refreshAiring() {
 /* A LIGHT COPY COUNTS AS EXPIRED (05/12/2026). Rows written by the old,
    lighter query of this job (see FIELDS) are refused by the fiche route; 16 535
    of 22 858 were light that day. They are queued with the expired ones, most
-   viewed first, until every row is a full fiche. `siteUrl` is the marker: the
-   old query never asked for it, AniList always returns it. Costs one scan of
-   the table per run (~23 K rows read, twice). */
-const STALE = "(expires_at < ? OR json_type(data, '$.siteUrl') IS NULL)";
+   viewed first, until every row is a full fiche. The test is `hasInfoShape`'s
+   (lib/anime/ficheProps.ts), in SQL: no `siteUrl`, a first tag without
+   `isGeneralSpoiler`, a first recommendation without `seasonYear`, a first
+   studio without `siteUrl` (`json_type` is NULL for an ABSENT key, 'null' for
+   a null value). `siteUrl` alone missed rows written by other light paths
+   (9135: siteUrl present, tags light). Costs one scan of the table per run
+   (~23 K rows read, twice). */
+const LIGHT = `(json_type(data, '$.siteUrl') IS NULL
+  OR (json_type(data, '$.tags[0]') IS NOT NULL AND json_type(data, '$.tags[0].isGeneralSpoiler') IS NULL)
+  OR (json_type(data, '$.recommendations.nodes[0].mediaRecommendation') = 'object'
+      AND json_type(data, '$.recommendations.nodes[0].mediaRecommendation.seasonYear') IS NULL)
+  OR (json_type(data, '$.studios.edges[0].node') = 'object' AND json_type(data, '$.studios.edges[0].node.siteUrl') IS NULL))`;
+const STALE = `(expires_at < ? OR ${LIGHT})`;
 
 async function ttlRefresh() {
   console.log("\n┌─ Job 2: TTL refresh ─");
