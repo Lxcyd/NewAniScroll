@@ -2907,3 +2907,15 @@ Traits : par la face qui regarde l'autre carte, départs écartés, saut d'étap
 arc. Téléphone : mêmes règles, axes inversés. dagre ne sert plus qu'en repli
 (fiche retirée par un filtre). Captures vérifiées sur dev : JJK, AoT (défaut et
 toute la franchise), One Piece (défaut et toute la franchise), AoT téléphone.
+
+**05/12/2026 (suite) — retour au placement dagre, avec un peu de linéarité.**
+Luc a préféré l'agencement d'avant (le placement en fil rangeait Lost Girls loin
+de l'ordre chronologique). `threadLayout` retiré ; dagre de nouveau partout, et
+trois ajouts : les liens du fil pèsent 8 (dagre les garde courts) ; chaque
+colonne glisse d'un bloc pour que les étapes du fil tombent sur une même ligne
+(une colonne entière bouge : pas de chevauchement) ; une colonne entre deux
+étapes se décale juste assez pour que le trait du fil passe dans un vide (JJK :
+plus de trait sur Hidden Inventory). Restent : traits par la face qui regarde
+l'autre carte, saut d'étape en arc. Piège de test : juste après un déploiement,
+le HTML de dev peut encore venir du cache Cloudflare avec l'ancien build —
+vérifier le `buildId` servi avant de juger une capture.
