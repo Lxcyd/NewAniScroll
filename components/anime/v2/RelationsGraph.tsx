@@ -1256,13 +1256,21 @@ export default function RelationsGraph({
        after the layout, each column slides as one piece so the steps of the
        thread fall on one line. A whole column moves, so nothing in it can
        overlap; columns without a step follow their neighbours. */
-    const thread = watchThread(
-      (id) => seen.get(id)?.format || "",
-      (id) => seen.has(id),
-      list,
-      allNodes.length,
-      currentId,
-    );
+    const threadFrom = (id: number) =>
+      watchThread(
+        (x) => seen.get(x)?.format || "",
+        (x) => seen.has(x),
+        list,
+        allNodes.length,
+        id,
+      );
+    /* Opened on a special or a clip (Juju Sanpo), there is no thread from the
+       page's entry: the line is then the one from the franchise's first TV
+       series (lowest AniList id = first released). */
+    const firstTv = allNodes
+      .filter((n) => !n.manga && n.format === "TV")
+      .reduce<number | null>((m, n) => (m === null || n.id < m ? n.id : m), null);
+    const thread = threadFrom(currentId) ?? (firstTv !== null ? threadFrom(firstTv) : null);
     const steps: number[] = [];
     if (thread) {
       const byOrder = new Map<number, number>();
@@ -1805,6 +1813,48 @@ export default function RelationsGraph({
    * thread would run straight through the steps in between: it arcs over
    * them instead.
    */
+  /**
+   * Where each line meets its card (05/12/2026, Luc : « il y a
+   * superposition »). Every line on one face used to leave from its middle,
+   * so three relations out of Jujutsu Kaisen S2 shared their first stretch.
+   * Lines on the same face now get their own point along it, ordered like
+   * the cards at their other end, so they leave apart and do not cross.
+   */
+  const ports = (() => {
+    const m = new Map<GEdge, { a: number; b: number }>();
+    const vertical = rankDir === "TB";
+    const groups = new Map<string, { e: GEdge; end: "a" | "b"; other: number }[]>();
+    const push = (k: string, v: { e: GEdge; end: "a" | "b"; other: number }) => {
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k)!.push(v);
+    };
+    for (const e of edges) {
+      const A = byId.get(e.from);
+      const B = byId.get(e.to);
+      if (!A || !B) continue;
+      const pa = posOf(A);
+      const pb = posOf(B);
+      const along = (p: { x: number; y: number }, n: GNode) => (vertical ? p.y + n.h / 2 : p.x + n.w / 2);
+      const cross = (p: { x: number; y: number }, n: GNode) => (vertical ? p.x + n.w / 2 : p.y + n.h / 2);
+      const fwd = along(pb, B) >= along(pa, A);
+      push(`${e.from}:${fwd ? 1 : 0}`, { e, end: "a", other: cross(pb, B) });
+      push(`${e.to}:${fwd ? 0 : 1}`, { e, end: "b", other: cross(pa, A) });
+    }
+    for (const [key, list] of Array.from(groups.entries())) {
+      const n = byId.get(Number(key.split(":")[0]));
+      if (!n || list.length < 2) continue;
+      const face = vertical ? n.w : n.h;
+      list.sort((x, y) => x.other - y.other);
+      const step = Math.min(18, (face * 0.6) / (list.length - 1));
+      list.forEach((it, i) => {
+        const cur = m.get(it.e) ?? { a: 0, b: 0 };
+        cur[it.end] = (i - (list.length - 1) / 2) * step;
+        m.set(it.e, cur);
+      });
+    }
+    return m;
+  })();
+
   const edgeGeom = (e: GEdge) => {
     const a = byId.get(e.from);
     const b = byId.get(e.to);
@@ -1841,19 +1891,25 @@ export default function RelationsGraph({
       };
     }
 
-    // The faces of the rank axis, in the direction the edge goes.
+    // The faces of the rank axis, in the direction the edge goes, each end
+    // at its own point along the face (`ports`).
+    const port = ports.get(e) ?? { a: 0, b: 0 };
     if (!vertical) {
       const right = bx >= ax;
       const x1 = right ? pa.x + a.w + PAD : pa.x + PAD;
       const x2 = right ? pb.x + PAD : pb.x + b.w + PAD;
+      const y1 = ay + port.a;
+      const y2 = by + port.b;
       const off = Math.max(40, Math.abs(x2 - x1) / 2) * (right ? 1 : -1);
-      return { d: `M ${x1} ${ay} C ${x1 + off} ${ay}, ${x2 - off} ${by}, ${x2} ${by}`, lx: (x1 + x2) / 2, ly: (ay + by) / 2 };
+      return { d: `M ${x1} ${y1} C ${x1 + off} ${y1}, ${x2 - off} ${y2}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
     }
     const down = by >= ay;
     const y1 = down ? pa.y + a.h + PAD : pa.y + PAD;
     const y2 = down ? pb.y + PAD : pb.y + b.h + PAD;
+    const x1 = ax + port.a;
+    const x2 = bx + port.b;
     const off = Math.max(40, Math.abs(y2 - y1) / 2) * (down ? 1 : -1);
-    return { d: `M ${ax} ${y1} C ${ax} ${y1 + off}, ${bx} ${y2 - off}, ${bx} ${y2}`, lx: (ax + bx) / 2, ly: (y1 + y2) / 2 };
+    return { d: `M ${x1} ${y1} C ${x1} ${y1 + off}, ${x2} ${y2 - off}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
   };
 
 
