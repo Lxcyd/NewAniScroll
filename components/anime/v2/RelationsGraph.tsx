@@ -1306,8 +1306,46 @@ export default function RelationsGraph({
         const t = (r - r0) / (r1 - r0);
         return known.get(r0)! * (1 - t) + known.get(r1)! * t;
       };
+      /* A column between two steps carries the thread's line straight
+         across it: it slides just enough for that corridor to fall in a gap
+         between its cards (Jujutsu Kaisen: the line from S2 to S3 ran through
+         the Hidden Inventory film). */
+      const sizeAcross = (n: GNode) => (vertical ? n.w : n.h);
+      const half = Math.max(...stepNodes.map(sizeAcross)) / 2 + 24;
+      const columns = new Map<number, GNode[]>();
       for (const n of allNodes) {
-        const d = shiftAt(rankOf(n));
+        const r = rankOf(n);
+        if (!columns.has(r)) columns.set(r, []);
+        columns.get(r)!.push(n);
+      }
+      const shiftOf = new Map<number, number>();
+      for (const [r, col] of Array.from(columns.entries())) {
+        const base = shiftAt(r);
+        // Before the first step or after the last, no thread line crosses.
+        if (known.has(r) || r < ranks[0] || r > ranks[ranks.length - 1]) {
+          shiftOf.set(r, base);
+          continue;
+        }
+        // Where the line would cross this column, relative to its cards.
+        const spans = col
+          .map((n) => [across(n) - sizeAcross(n) / 2 + base, across(n) + sizeAcross(n) / 2 + base])
+          .sort((a, b) => a[0] - b[0]);
+        const clear = (d: number) => spans.every(([lo, hi]) => hi + d <= line - half || lo + d >= line + half);
+        let best = base;
+        if (!clear(0)) {
+          // Candidates: put the corridor just above or just below each card.
+          let pick = Infinity;
+          for (const [lo, hi] of spans) {
+            for (const d of [line + half - lo, line - half - hi]) {
+              if (clear(d) && Math.abs(d) < Math.abs(pick)) pick = d;
+            }
+          }
+          if (Number.isFinite(pick)) best = base + pick;
+        }
+        shiftOf.set(r, best);
+      }
+      for (const n of allNodes) {
+        const d = shiftOf.get(rankOf(n)) ?? 0;
         if (vertical) n.x += d;
         else n.y += d;
       }
