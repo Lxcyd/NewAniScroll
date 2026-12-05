@@ -25,9 +25,12 @@ type Opts = {
   /** Survol et appui ici aussi (défaut). Coupé quand un écouteur du document
       s'en charge déjà (lib/navigation/warmAnimeData). */
   intents?: boolean;
+  /** Vrai : la zone est cachée (page figée sous la fiche en pop-up) ; ce qui
+      « entre » à l'écran à ce moment n'y est pas vraiment. */
+  paused?: () => boolean;
 };
 
-export function watchCards(root: Element, { selector, idOf, intents = true }: Opts): () => void {
+export function watchCards(root: Element, { selector, idOf, intents = true, paused }: Opts): () => void {
   if (typeof IntersectionObserver === "undefined") return () => {};
   const timers = new Map<Element, number>();
   const seen = new WeakSet<Element>();
@@ -35,12 +38,13 @@ export function watchCards(root: Element, { selector, idOf, intents = true }: Op
   const visible = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
-        if (e.isIntersecting) {
+        if (e.isIntersecting && !paused?.()) {
           if (timers.has(e.target)) continue;
           timers.set(
             e.target,
             window.setTimeout(() => {
               timers.delete(e.target);
+              if (paused?.()) return;
               const id = idOf(e.target);
               if (id) void loadFiche(id, P.VISIBLE, true);
             }, VISIBLE_MS),
@@ -58,7 +62,7 @@ export function watchCards(root: Element, { selector, idOf, intents = true }: Op
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
-        if (!e.isIntersecting) continue;
+        if (!e.isIntersecting || paused?.()) continue;
         const id = idOf(e.target);
         if (id) void loadFiche(id, P.NEAR, true);
         near.unobserve(e.target);

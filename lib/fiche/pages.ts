@@ -45,5 +45,11 @@ export function startPagePrefetch(pathname: string): () => void {
   if (!pagePrefetches(pathname)) return () => {};
   const root = document.getElementById("__next");
   if (!root) return () => {};
-  return watchCards(root, { selector: CARD_SELECTOR, idOf: animeIdOf, intents: false });
+  return watchCards(root, {
+    selector: CARD_SELECTOR,
+    idOf: animeIdOf,
+    intents: false,
+    // Figée sous la fiche en pop-up (components/fiche/FicheSheet `freeze`).
+    paused: () => root.getAttribute("aria-hidden") === "true",
+  });
 }

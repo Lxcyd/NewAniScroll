@@ -13,9 +13,11 @@ import { FICHE_LANGS, apiUri, baseUrlOf, getFicheEntries } from "@/lib/anime/fic
  * Vercel ne voit qu'un manqué par titre et par durée de vie. `v` n'est pas lu
  * ici : c'est la clé du bord (FICHE_V), changée avec la forme d'une fiche.
  *
- * 404 `{ missing, why }` : le titre ne peut pas être servi sans appel externe
- * (copie absente). Gardé 60 s au bord, le temps que `healLater` fasse la
- * copie ; le client garde le survol et l'appui pour lui.
+ * 200 `{ missing: true, why }` : le titre ne peut pas être servi sans appel
+ * externe (copie absente). Gardé 60 s au bord, le temps que `healLater` fasse
+ * la copie ; le client passe alors par les données de la page. 200 et non 404
+ * (05/12/2026) : un planning plein de titres en diffusion sans copie remplissait
+ * la console de lignes rouges pour un cas prévu.
  */
 export const config = { maxDuration: 15 };
 
@@ -49,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader("Cache-Control", "public, max-age=30");
     res.setHeader("CDN-Cache-Control", "public, s-maxage=60");
     res.setHeader("x-fiche", `missing why=${r.why[id] ?? "?"}`);
-    return res.status(404).json({ missing: true, why: r.why[id] ?? null });
+    return res.status(200).json({ missing: true, why: r.why[id] ?? null });
   }
   const ttl = r.ttl[id];
   res.setHeader("Cache-Control", "public, max-age=600");

@@ -15,7 +15,7 @@
  *  - tient un budget par page (MAX_PER_PAGE) : une liste de 2 000 titres ne
  *    coûte que ce qu'on regarde.
  *
- * Un titre que le serveur ne peut pas servir hors ligne (404 `missing`) garde
+ * Un titre que le serveur ne peut pas servir hors ligne (`missing`) garde
  * l'ancien chemin : `/_next/data` au survol, à l'appui et à l'ouverture.
  */
 import { P, type Prio, bump, schedule } from "@/lib/fiche/scheduler";
@@ -95,7 +95,7 @@ export function loadFiche(id: number, prio: Prio, fromView = false): Promise<any
     if (fromView) pageCount++;
     const r = await fetch(`/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}`);
     if (r.status === 404) {
-      missing.add(id);
+      missing.add(id); // ancienne forme, encore au bord une minute
       return null;
     }
     if (r.status === 429) {
@@ -104,6 +104,10 @@ export function loadFiche(id: number, prio: Prio, fromView = false): Promise<any
     }
     if (!r.ok) return null;
     const e = await r.json();
+    if (e?.missing) {
+      missing.add(id);
+      return null;
+    }
     if (!e?.props?.info) return null;
     const props = { ...e.props, initialUA: isMobileUA() ? "iPhone" : null };
     await primeAll(id, e);

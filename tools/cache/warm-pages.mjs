@@ -163,10 +163,11 @@ async function chauffeFiche(id, lang) {
       headers: { "User-Agent": "aniscroll-warm-pages" },
       signal: AbortSignal.timeout(20000),
     });
+    const manque = /^missing/.test(res.headers.get("x-fiche") || "");
     await res.arrayBuffer();
-    const cle = `${res.status} ${res.headers.get("cf-cache-status") || res.headers.get("x-vercel-cache") || "?"}`;
+    const cle = `${manque ? "manquante" : res.status} ${res.headers.get("cf-cache-status") || res.headers.get("x-vercel-cache") || "?"}`;
     ficheBilan[cle] = (ficheBilan[cle] || 0) + 1;
-    return res.status;
+    return manque ? 404 : res.status;
   } catch {
     ficheBilan.erreur = (ficheBilan.erreur || 0) + 1;
     return 0;
