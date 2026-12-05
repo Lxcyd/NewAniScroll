@@ -2966,3 +2966,11 @@ allégée compte comme périmée. ⚠️ Le planning GitHub tourne sur `main` : 
 que ce commit n'y est pas, chaque nuit réallège les titres en diffusion.
 (5) infra-health : 5xx comptés côté navigateurs (les « fl2 early hints » de
 Cloudflare faisaient 22 % de 5xx fantômes sur dev).
+
+**05/12/2026 — graphe : les traits longs contournent les cartes.** Luc
+(Frieren) : le trait S1 → Mahou Part 2 passait derrière « no Mahou », son
+étiquette sur la carte. Un trait qui saute une colonne passe maintenant par
+les points de passage de dagre (`via`), recalés avec leur colonne et tenus hors
+du couloir du fil ; étiquette sur le point du milieu. Le fil reste droit (ses
+traits ignorent les points). PR #34 (cron catalogue vers main) ouverte, verte,
+fusion laissée à Luc (refusée au garde-fou).
