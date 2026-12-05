@@ -554,7 +554,13 @@ export default function HoverPreviewProvider() {
   useEffect(() => {
     const hide = () => setOpen(null);
     router.events.on("routeChangeStart", hide);
-    return () => router.events.off("routeChangeStart", hide);
+    // Same for a fiche opened in the sheet: it changes the URL without a
+    // router navigation, so the card stayed on top of it (05/12, Death Note).
+    window.addEventListener("aniscroll:virtual-page", hide);
+    return () => {
+      router.events.off("routeChangeStart", hide);
+      window.removeEventListener("aniscroll:virtual-page", hide);
+    };
   }, [router]);
 
   if ((!enabled && !touchMode) || typeof document === "undefined") return null;
