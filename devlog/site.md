@@ -2933,3 +2933,13 @@ par lecture du comportement de Next. (2) Graphe : « Histoire principale »
 retirée ; un seul bouton « Toute la franchise », décoché par défaut (décoché =
 franchise proche sans récap/version alternative/spin-off). (3) La vue par
 défaut suit les chaînes de SUITE jusqu'au bout (AoT : Special 2 manquait).
+
+**05/12/2026 — graphe : départs distincts, fil droit ; cœur instantané.**
+(1) Les traits d'une même face partent de points distincts, rangés comme les
+cartes à l'autre bout (Juju Sanpo : plus de début de trait commun) ; sans fil
+depuis la fiche, alignement sur celui de la première série TV. (2) Le trait du
+fil garde le milieu de la face, les autres s'écartent de part et d'autre (AoT :
+la ligne rose ondulait). (3) Cœur de la fiche : lu dans la copie des favoris du
+navigateur (lib/anilist/favouritesCache, celle des aperçus) au lieu d'une
+requête `Media { isFavourite }` par fiche ; la bascule passe par ce cache
+(aperçus synchronisés, file de rejeu en cas de panne).
