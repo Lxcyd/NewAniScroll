@@ -18,12 +18,23 @@ export const LOGO_ENTRANCE = `${LOGO_ENTRANCE_MS}ms cubic-bezier(0.22, 0.61, 0.3
  *  squelette resté plus de 2,6 s (données lentes) faisait rejouer l'entrée à
  *  l'arrivée de la fiche. */
 const HANDOFF_MS = 1500;
-const started = new Map<string, { start: number; seen: number }>();
+/** `held` : combien de composants le peignent EN CE MOMENT. Tant qu'il y en a
+ *  un, un nouveau venu ne rejoue rien, quel que soit le temps passé (la fiche
+ *  ouverte directement, reprise par la pop-up pendant que la page la montre
+ *  encore : components/fiche/FicheSheet, adoption). */
+type Entry = { start: number; seen: number; held: number };
+const started = new Map<string, Entry>();
+
+function take(s: Entry, now: number) {
+  s.seen = now;
+  s.held++;
+}
 
 /**
  * Le délai d'animation (ms) pour ce logo : 0 = l'entrée commence, négatif = elle
  * reprend en cours, null = elle est déjà jouée. Plusieurs adresses possibles
- * (l'image d'origine et sa version par le proxy).
+ * (l'image d'origine et sa version par le proxy). L'appelant peint désormais
+ * ce logo : il appelle `logoLeft` en s'en allant.
  */
 export function logoEntranceDelay(urls: (string | null | undefined)[]): number | null {
   if (typeof performance === "undefined") return 0;
@@ -33,15 +44,15 @@ export function logoEntranceDelay(urls: (string | null | undefined)[]): number |
     if (!s) continue;
     const e = now - s.start;
     if (e < LOGO_ENTRANCE_MS) {
-      s.seen = now;
+      take(s, now);
       return -Math.round(e);
     }
-    if (now - s.seen < HANDOFF_MS) {
-      s.seen = now;
+    if (s.held > 0 || now - s.seen < HANDOFF_MS) {
+      take(s, now);
       return null;
     }
   }
-  const entry = { start: now, seen: now };
+  const entry: Entry = { start: now, seen: now, held: 1 };
   for (const u of urls) if (u) started.set(u, entry);
   return 0;
 }
@@ -51,9 +62,13 @@ export function logoEntranceDelay(urls: (string | null | undefined)[]): number |
 export function logoLeft(urls: (string | null | undefined)[]): void {
   if (typeof performance === "undefined") return;
   const now = performance.now();
+  const done = new Set<Entry>(); // les deux adresses partagent une entrée
   for (const u of urls) {
     const s = u ? started.get(u) : undefined;
-    if (s) s.seen = now;
+    if (!s || done.has(s)) continue;
+    done.add(s);
+    s.seen = now;
+    s.held = Math.max(0, s.held - 1);
   }
 }
 

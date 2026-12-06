@@ -51,13 +51,14 @@ import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { P, background, dropWaiting, foreground } from "@/lib/fiche/scheduler";
-import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage, newPage, readyProps } from "@/lib/fiche/store";
+import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage, newPage, readyProps, seedReady } from "@/lib/fiche/store";
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
-import { registerOpener } from "@/lib/fiche/popupLinks";
+import { registerAdopter, registerOpener } from "@/lib/fiche/popupLinks";
 
 const ROUTE = "/en/anime/[...id]";
+const HOME = "/en";
 const DECODE_WAIT_MS = 150;
 
 type Loaded = { Page: ComponentType<any>; props: any };
@@ -402,6 +403,87 @@ export default function FicheSheet() {
     return () => registerOpener(null);
   }, [open]);
 
+  /* LA FICHE OUVERTE DIRECTEMENT (06/12/2026, Luc) : nouvel onglet, lien
+     extérieur, rechargement. La page rendue par le serveur est reprise TELLE
+     QUELLE par la feuille (mêmes props, pas de fondu, même défilement), puis
+     l'accueil se charge dessous et l'entrée de la fiche est reposée par-dessus :
+     tout est alors comme après un clic depuis l'accueil (barre de défilement,
+     croix, Retour, préchargement). */
+  const adopting = useRef(false);
+  const adoptY = useRef(0);
+  const adopt = useCallback(
+    async (id: number, props: any) => {
+      if (openIdRef.current != null || adopting.current) return;
+      let Page: ComponentType<any>;
+      try {
+        Page = await loadFichePage();
+      } catch {
+        return;
+      }
+      if (openIdRef.current != null) return;
+      const href = window.location.pathname + window.location.search + window.location.hash;
+      seedReady(id, props);
+      adopting.current = true;
+      adoptY.current = window.scrollY;
+      under.current = HOME;
+      newPage();
+      setPeek(peekFor(id, pref, null));
+      setLoaded({ Page, props });
+      setError(null);
+      setOpenId(id);
+
+      const r = nextRouter();
+      const off = () => {
+        r.events.off("routeChangeComplete", done);
+        r.events.off("routeChangeError", fail);
+      };
+      const done = () => {
+        off();
+        underKey.current = window.history.state?.key ?? null;
+        window.history.pushState(
+          {
+            __N: true,
+            url: `${ROUTE}?id=${id}`,
+            as: `/en/anime/${id}`,
+            options: {},
+            key: Math.random().toString(36).slice(2, 10),
+            fichePopup: id,
+            under: HOME,
+          },
+          "",
+          href,
+        );
+        depth.current = 1;
+        // L'accueil se montre depuis son haut à la fermeture.
+        savedY.current = 0;
+        const root = document.getElementById("__next");
+        if (root?.style.position === "fixed") root.style.top = "0px";
+        adopting.current = false;
+      };
+      const fail = () => {
+        off();
+        adopting.current = false;
+        // Pas d'accueil : la feuille s'efface d'un coup, la page est intacte.
+        openSeq.current++;
+        reset();
+      };
+      r.events.on("routeChangeComplete", done);
+      r.events.on("routeChangeError", fail);
+      // Après la peinture de la feuille : la page dessous peut alors changer.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          r.replace(HOME, undefined, { scroll: false }).catch(fail);
+        }),
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pref],
+  );
+  useEffect(() => {
+    registerAdopter(adopt);
+    return () => registerAdopter(null);
+  }, [adopt]);
+
   /* Fermer : la fiche s'efface, la page reparaît à son défilement. */
   const closing = useRef(false);
   const reset = useCallback(() => {
@@ -485,7 +567,7 @@ export default function FicheSheet() {
   /* Une vraie navigation (lecture, profil…) : la feuille s'en va tout de suite. */
   useEffect(() => {
     const onStart = () => {
-      if (openIdRef.current == null) return;
+      if (openIdRef.current == null || adopting.current) return;
       openSeq.current++;
       depth.current = 0;
       unfreeze(false);
@@ -522,7 +604,13 @@ export default function FicheSheet() {
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
     const isOpen = openId != null;
-    if (isOpen && !wasOpen.current) {
+    if (isOpen && !wasOpen.current && adopting.current) {
+      /* Adoption : la page est déjà à l'écran, la feuille la remplace à
+         l'identique dans la même image — ni fondu, ni retour en haut. */
+      freeze();
+      window.scrollTo({ top: adoptY.current, behavior: "instant" as ScrollBehavior });
+      openDone.current?.();
+    } else if (isOpen && !wasOpen.current) {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
       /* Un fondu court, rien d'autre (Luc, 04/12). La 1re image coûte ~130 ms :
          elle est peinte invisible et le fondu part à l'image d'après. */
@@ -544,7 +632,7 @@ export default function FicheSheet() {
       returnFocus.current?.focus?.({ preventScroll: true });
     }
     wasOpen.current = isOpen;
-  }, [openId, unfreeze]);
+  }, [openId, unfreeze, freeze]);
 
   if (openId == null) return null;
   const Page = loaded?.Page;

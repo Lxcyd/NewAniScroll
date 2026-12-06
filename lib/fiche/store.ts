@@ -54,6 +54,11 @@ let quietUntil = 0;
 export function readyProps(id: number): any | null {
   return ready.get(id) ?? null;
 }
+/** Les props d'une fiche déjà connues autrement (la page rendue par le
+    serveur, adoptée par la pop-up : components/fiche/FicheSheet). */
+export function seedReady(id: number, props: any) {
+  if (props?.info) ready.set(id, props);
+}
 export function isMissing(id: number) {
   return missing.has(id);
 }
