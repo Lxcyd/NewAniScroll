@@ -175,14 +175,24 @@ export async function buildFicheProps(o: FichePropsOpts) {
   // proxy error, leaving a proxy-URL preload unconsumed ("preloaded but not
   // used"). preconnect handles the latency.
 
+  /* Chaque tâche signe son arrivée (07/12/2026) : une fiche froide met ~1 s
+     ici sur dev, et l'en-tête ne disait pas laquelle. */
+  const t = <T,>(nom: string, p: Promise<T>) =>
+    p.then(
+      (v) => (mark?.(nom), v),
+      (e) => {
+        mark?.(nom + "!");
+        throw e;
+      },
+    );
   const [heroBanner, seasonInfo, seasonList, bonusFilms, malMeta, charTotal] = await Promise.all([
-    resolveHeroBanner(info?.bannerImage, tmdb.backdrop).catch(() => null),
-    seasonInfoP,
-    seasonListP,
-    bonusFilmsP,
-    malMetaP,
-    charTotalP,
-    o.pending ?? Promise.resolve(),
+    t("banner", resolveHeroBanner(info?.bannerImage, tmdb.backdrop)).catch(() => null),
+    t("saison", seasonInfoP),
+    t("saisons", seasonListP),
+    t("films", bonusFilmsP),
+    t("mal", malMetaP),
+    t("persos", charTotalP),
+    t("pending", o.pending ?? Promise.resolve()),
   ]);
   if (heroBanner) onPreload?.(heroBanner);
 
