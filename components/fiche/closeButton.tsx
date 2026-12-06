@@ -1,5 +1,6 @@
 /* Le bouton Fermer de la fiche, pop-up et page complète (06/12/2026, Luc,
-   proposition 5) : rond sombre SANS anneau, ombre douce. Le contour de focus
+   proposition 5) : rond gris anthracite (piste 2 du 06/12 : le noir d'avant
+   se perdait sur le fond de la fiche) SANS anneau, ombre douce. Le contour de focus
    par défaut de Chrome (blanc, épais : la pop-up donne le focus au bouton à
    l'ouverture) est retiré, et pas remplacé par un anneau (le rose, jugé
    moche par Luc le 06/12) : au clavier, le fond s'éclaircit seulement. Fichier à part : la page complète l'importe sans tirer
@@ -11,4 +12,4 @@ export const X_ICON = (
 );
 
 export const CLOSE_BTN =
-  "pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-[rgba(10,10,14,0.72)] text-white/90 shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur outline-none transition-[background-color,color,transform] duration-150 hover:bg-action hover:text-white active:scale-90 focus-visible:bg-[rgba(48,48,58,0.85)]";
+  "pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-[rgba(48,48,58,0.82)] text-white/90 shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur outline-none transition-[background-color,color,transform] duration-150 hover:bg-action hover:text-white active:scale-90 focus-visible:bg-[rgba(72,72,86,0.9)]";
