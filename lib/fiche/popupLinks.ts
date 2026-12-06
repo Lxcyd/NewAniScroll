@@ -21,6 +21,7 @@
  * `data-no-popup`, page de lecture (la vidéo continuerait dessous), essai
  * /lab/fiche-popup (il a la sienne), préférence coupée.
  */
+import { useSyncExternalStore } from "react";
 import { getFichePopup } from "@/lib/prefs/fichePopup";
 
 const ANIME_LINK = /^\/(?:en|fr)\/anime\/(\d+)(?:\/[^/?#]*)?\/?$/;
@@ -68,6 +69,29 @@ export function adoptFiche(id: number, props: any) {
     adoptQueued = { id, props };
     wanted?.();
   }
+}
+
+/* L'ACCUEIL SOUS UNE FICHE ADOPTÉE (07/12/2026, passe vitesse) : il est chargé
+   dessous pour la fermeture, mais personne ne le voit tant que la feuille le
+   couvre. Ses images (le héros, les carrousels : plusieurs Mo) attendent donc
+   la fermeture ; elles devenaient aussi la « plus grande image » comptée de la
+   fiche (0,7 → 2,2 s sur PC). Vrai de l'adoption à la fermeture de la feuille. */
+let covering = false;
+const coverSubs = new Set<() => void>();
+export function setSheetCovering(v: boolean) {
+  if (covering === v) return;
+  covering = v;
+  coverSubs.forEach((f) => f());
+}
+export function useSheetCovering(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      coverSubs.add(f);
+      return () => coverSubs.delete(f);
+    },
+    () => covering,
+    () => false,
+  );
 }
 
 /** Ce que _app fait quand un clic veut la feuille et qu'elle n'est pas montée. */

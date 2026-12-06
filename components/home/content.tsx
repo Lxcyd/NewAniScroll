@@ -22,6 +22,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
 import { coverUrl } from "@/lib/images/cover";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
+import { useSheetCovering } from "@/lib/fiche/popupLinks";
 import { formatCountdownCompact } from "@/lib/utils/getTimes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
@@ -203,7 +204,9 @@ export default function Content({
 
   const [clicked, setClicked] = useState(false);
   // Sur téléphone, les affiches attendent la grande image du haut (lib/ui/afterLoad).
-  const imgsOk = useAfterLoad();
+  // Et pas sous une fiche adoptée (lib/fiche/popupLinks, useSheetCovering).
+  const covering = useSheetCovering();
+  const imgsOk = useAfterLoad() && !covering;
 
   useEffect(() => {
     const click = localStorage.getItem("clicked");

@@ -36,6 +36,7 @@ import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
+import { useSheetCovering } from "@/lib/fiche/popupLinks";
 
 /* Which titles get the hero, and in what order — Hayase's algorithm
    (hayase-app/interface, src/lib/components/ui/banner/full-banner.svelte,
@@ -534,6 +535,8 @@ function HeroBanner({
   // Fall back to coverImage when there's no banner (rare for top trending
   // but happens on brand-new entries). Cover stretched is uglier but still
   // gives us something to layer the gradient on.
+  // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
+  const covering = useSheetCovering();
   const bg = active.bannerImage || active.coverImage?.extraLarge || null;
   const accent = active.coverImage?.color || "#E94560";
 
@@ -598,7 +601,7 @@ function HeroBanner({
             transition={{ duration: 0.8 }}
             className="absolute inset-0"
           >
-            {bg ? (
+            {bg && !covering ? (
               /* <picture> with a desktop-only <source>: this hero lives in a
                  `hidden lg:block` box, and next/image's `priority` preloaded
                  its w1280 banner on phones too, where it is never shown and
@@ -914,7 +917,7 @@ function HeroBanner({
                           : "border border-white/10 hover:border-action/60"
                       }`}
                     >
-                      {e.coverImage?.extraLarge ? (
+                      {e.coverImage?.extraLarge && !covering ? (
                         <Image
                           src={e.coverImage.extraLarge}
                           alt={

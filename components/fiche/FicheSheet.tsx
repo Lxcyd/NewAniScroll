@@ -55,7 +55,7 @@ import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
-import { registerAdopter, registerOpener } from "@/lib/fiche/popupLinks";
+import { registerAdopter, registerOpener, setSheetCovering } from "@/lib/fiche/popupLinks";
 
 const ROUTE = "/en/anime/[...id]";
 const HOME = "/en";
@@ -446,6 +446,7 @@ export default function FicheSheet() {
       const href = window.location.pathname + window.location.search + window.location.hash;
       seedReady(id, props);
       adopting.current = true;
+      setSheetCovering(true);
       adoptY.current = window.scrollY;
       under.current = HOME;
       newPage();
@@ -539,6 +540,7 @@ export default function FicheSheet() {
   const closing = useRef(false);
   const reset = useCallback(() => {
     closing.current = false;
+    setSheetCovering(false);
     setOpenId(null);
     setLoaded(null);
     setPeek(null);
