@@ -33,8 +33,14 @@ import { animeDataHref, handFicheToRouter } from "@/lib/navigation/warmAnimeData
 const FICHE_V = `1.${FRANCHISE_TREE_V}`;
 /** Une fiche reçue reste prête 30 min (le bord la garde 6 à 24 h). */
 const HOLD_MS = 30 * 60_000;
-/** Fiches préchargées à la VUE par page (survol, appui, ouverture : hors budget). */
+/** Fiches préchargées à la VUE par page (survol, appui, ouverture : hors budget).
+    Deux pots depuis le 07/12/2026 (Luc : « surtout quand on scroll à droite
+    dans un carrousel ») : ce qui est À PROXIMITÉ (P.NEAR, rangées au-dessus et
+    au-dessous) épuisait les 120 avant qu'on fasse défiler un carrousel, et les
+    cartes qu'on regardait vraiment n'étaient plus préchargées. */
 const MAX_PER_PAGE = 120;
+/** Les cartes réellement à l'écran (P.VISIBLE) : leur propre pot. */
+const MAX_VISIBLE_PER_PAGE = 240;
 /** Un 429 du serveur : la file de vue se tait un moment. */
 const BACKOFF_MS = 15_000;
 
@@ -48,6 +54,7 @@ export const saveData = () => {
 const ready = new Map<number, any>();
 const missing = new Set<number>();
 let pageCount = 0;
+let visibleCount = 0;
 let quietUntil = 0;
 
 /** Les props prêtes de la fiche `id`, sinon null (lecture synchrone). */
@@ -66,6 +73,7 @@ export function isMissing(id: number) {
 /** Une nouvelle page : son budget repart à zéro. */
 export function newPage() {
   pageCount = 0;
+  visibleCount = 0;
   imgWarmed.clear();
 }
 
@@ -88,17 +96,27 @@ async function primeAll(id: number, e: any) {
  * l'écran (compte dans le budget de la page) ; sinon une intention ou une
  * ouverture.
  */
-export function loadFiche(id: number, prio: Prio, fromView = false): Promise<any | null> {
+export function loadFiche(
+  id: number,
+  prio: Prio,
+  fromView = false,
+  /** "vue" : compte dans le pot des cartes vues même à P.NEAR (les suivantes
+      d'un carrousel qu'on fait défiler, lib/fiche/viewport `nextInRow`). */
+  pot?: "vue",
+): Promise<any | null> {
   const have = ready.get(id);
   if (have) return Promise.resolve(have);
   if (missing.has(id)) return Promise.resolve(null);
+  const vue = fromView && (prio <= P.VISIBLE || pot === "vue");
   if (fromView) {
-    if (saveData() || Date.now() < quietUntil || pageCount >= MAX_PER_PAGE) return Promise.resolve(null);
+    if (saveData() || Date.now() < quietUntil) return Promise.resolve(null);
+    if (vue ? visibleCount >= MAX_VISIBLE_PER_PAGE : pageCount >= MAX_PER_PAGE) return Promise.resolve(null);
   }
   const lang = getLang();
   return schedule(`fiche:${id}`, prio, async () => {
     if (ready.has(id)) return ready.get(id);
-    if (fromView) pageCount++;
+    if (vue) visibleCount++;
+    else if (fromView) pageCount++;
     const r = await fetch(`/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}`);
     if (r.status === 404) {
       missing.add(id); // ancienne forme, encore au bord une minute

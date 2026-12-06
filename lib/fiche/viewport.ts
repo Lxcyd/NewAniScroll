@@ -20,6 +20,8 @@ const INTENT_MS = 80;
     proches partent (tour 2, 05/12/2026). */
 const REST_MS = 300;
 const REST_CARDS = 4;
+/** Carte vue dans un carrousel : ses NEXT_CARDS voisines suivantes aussi. */
+const NEXT_CARDS = 4;
 
 type Opts = {
   /** Les cartes, dans la zone. */
@@ -55,6 +57,7 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
               if (paused?.()) return;
               const id = idOf(e.target);
               if (id) void loadFiche(id, P.VISIBLE, true);
+              nextInRow(e.target);
             }, VISIBLE_MS),
           );
         } else {
@@ -66,7 +69,32 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
     },
     { threshold: 0.5 },
   );
-  /* À moins d'un écran (au-dessus et au-dessous, ou à côté dans un carrousel). */
+  /* LES SUIVANTES D'UN CARROUSEL (07/12/2026). L'observateur « à moins d'un
+     écran » ne voit que l'écran : une carte cachée par le cadre d'un carrousel
+     (overflow) n'est jamais « proche », et ne partait qu'une fois visible
+     300 ms. Une carte vue précharge donc ses voisines suivantes dans son
+     défileur horizontal. */
+  const scrollerOf = (el: Element): Element | null => {
+    for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+      const ox = getComputedStyle(p).overflowX;
+      if ((ox === "auto" || ox === "scroll") && p.scrollWidth > p.clientWidth + 4) return p;
+    }
+    return null;
+  };
+  const nextInRow = (el: Element) => {
+    if (paused?.()) return;
+    const sc = scrollerOf(el);
+    if (!sc) return;
+    const cards = Array.from(sc.querySelectorAll(selector));
+    const i = cards.indexOf(el);
+    if (i < 0) return;
+    for (const c of cards.slice(i + 1, i + 1 + NEXT_CARDS)) {
+      const id = idOf(c);
+      if (id) void loadFiche(id, P.NEAR, true, "vue");
+    }
+  };
+
+  /* À moins d'un écran (au-dessus et au-dessous). */
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
