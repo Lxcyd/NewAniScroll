@@ -12,9 +12,14 @@ import { useTranslatedText, prefetchTranslations } from "@/lib/i18n/useTranslate
 // `m` + LazyMotion(domAnimation) instead of `motion`: every animation here is
 // initial/animate/exit/variants/whileInView — no layout or drag — so the
 // layout/drag features `motion` bundles are dead weight on the home page.
-// Features load synchronously (not the async form), so SSR'd `initial` states
-// never wait on a chunk to become visible.
-import { m, AnimatePresence, LazyMotion, domAnimation } from "framer-motion";
+// Features load ASYNCHRONOUSLY since 07/12/2026 (lib/ui/framerFeatures): the
+// only `m.*` left are the hero's, under `AnimatePresence initial={false}`, so
+// the server HTML already shows their final state; only the slide cross-fades
+// wait for the chunk. (The sections below used to fade in from opacity 0 and
+// needed it synchronously; they are plain elements now.)
+import { m, AnimatePresence, LazyMotion } from "framer-motion";
+
+const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r.default);
 
 import { signOut, useSession } from "next-auth/react";
 import Genres from "@/components/home/genres";
@@ -1231,7 +1236,7 @@ export default function Home({
   }
 
   return (
-    <LazyMotion features={domAnimation}>
+    <LazyMotion features={loadMotionFeatures}>
       <Head>
         <title>AniScroll • Beta</title>
         <meta charSet="UTF-8"></meta>
@@ -1316,20 +1321,18 @@ export default function Home({
             spacing BETWEEN sections (that lives in each section's own margins).
             The hero's own bottom padding (pb-2) is already at its floor, so
             this is the only remaining lever on that gap. */}
+        {/* Sections VISIBLES dès le HTML (07/12/2026, passe vitesse) : elles
+            étaient des m.div/m.section framer à `initial={{ opacity: 0 }}`, donc
+            rendues transparentes par le serveur et montrées seulement après le
+            chargement du code + l'hydratation + l'entrée à l'écran — plusieurs
+            secondes sur téléphone. Le glissement à l'apparition est retiré. */}
         <div className="lg:mt-6 mt-5 flex flex-col items-center">
-          <m.div
+          <div
             className="w-screen flex-none lg:w-[95%] xl:w-[87%]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, staggerChildren: 0.2 }} // Add staggerChildren prop
           >
             {user && user?.length > 0 && user?.some((i) => i?.watchId || i?.aniId) && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="recentlyWatched"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="recentlyWatched"
@@ -1338,16 +1341,12 @@ export default function Home({
                   userName={userSession?.name}
                   setRemoved={setRemoved}
                 />
-              </m.section>
+              </section>
             )}
 
             {sessions && releaseData?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="onGoing"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="onGoing"
@@ -1356,7 +1355,7 @@ export default function Home({
                   og={prog}
                   userName={userSession?.name}
                 />
-              </m.section>
+              </section>
             )}
             {/* Reserve the row's height while the signed-in user's lists are
                 still loading, so the carousel doesn't pop in and shove the
@@ -1366,12 +1365,8 @@ export default function Home({
             )}
 
             {sessions && listAnime && listAnime?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="listAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="listAnime"
@@ -1380,26 +1375,22 @@ export default function Home({
                   og={prog}
                   userName={userSession?.name}
                 />
-              </m.section>
+              </section>
             )}
             {sessions && currentLoading && !listAnime?.length && (
               <CarouselSkeleton />
             )}
 
             {recommendations.length > 0 && (
-              <m.section
+              <section
                 key="recommendationAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="recommendationAnime"
                   section="Recommendations"
                   data={recommendations}
                 />
-              </m.section>
+              </section>
             )}
             {sessions && currentLoading && recommendations.length === 0 && (
               <CarouselSkeleton />
@@ -1407,12 +1398,8 @@ export default function Home({
 
             {/* SECTION 2 */}
             {sessions && planned && planned?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="plannedAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="plannedAnime"
@@ -1420,68 +1407,53 @@ export default function Home({
                   data={planned}
                   userName={userSession?.name}
                 />
-              </m.section>
+              </section>
             )}
             {sessions && planLoading && !planned?.length && (
               <CarouselSkeleton />
             )}
-          </m.div>
+          </div>
 
-          <m.div
+          <div
             className="w-screen flex-none lg:w-[95%] xl:w-[87%]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, staggerChildren: 0.2 }} // Add staggerChildren prop
           >
             {/* SECTION 3 */}
             {recentAdded?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="recentAdded"
-                initial={{ y: 20, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="recentAdded"
                   section="Freshly Added"
                   data={recentAdded}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* SECTION 4 */}
             {detail && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="trendingAnime"
-                initial={{ y: 20, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="trendingAnime"
                   section="Trending Now"
                   data={detail.data}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* This Season — current-quarter anime by popularity */}
             {thisSeason?.data?.length > 0 && (
-              <m.section
+              <section
                 key="thisSeason"
-                initial={{ y: 20, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="thisSeason"
                   section="This Season"
                   data={thisSeason.data}
                 />
-              </m.section>
+              </section>
             )}
             {/* <div className="w-full h-[150px] bg-white flex-center my-5 text-black">
               ad banner
@@ -1489,12 +1461,8 @@ export default function Home({
 
             {/* Schedule */}
             {anime.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="schedule"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Schedule
                   data={anime[0]}
@@ -1502,53 +1470,41 @@ export default function Home({
                   update={update}
                   scheduleData={schedules}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* SECTION 5 */}
             {popular && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="popularAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="popularAnime"
                   section="Popular Anime"
                   data={popular}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* Popular Movies — MOVIE-format anime by popularity */}
             {movies?.data?.length > 0 && (
-              <m.section
+              <section
                 key="popularMovies"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="popularMovies"
                   section="Popular Movies"
                   data={movies.data}
                 />
-              </m.section>
+              </section>
             )}
 
-            <m.section // Add motion.div to each child component
+            <section
               key="Genres"
-              initial={{ y: 20, opacity: 0 }}
-              whileInView={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.5 }}
-              viewport={{ once: true }}
             >
               <Genres />
-            </m.section>
-          </m.div>
+            </section>
+          </div>
         </div>
       </div>
       <Footer />
