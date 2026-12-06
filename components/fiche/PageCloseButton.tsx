@@ -74,7 +74,7 @@ export default function PageCloseButton({ animeId }: { animeId?: number }) {
   };
 
   return (
-    <div className="pointer-events-none fixed right-6 z-[60] flex items-center gap-2" style={{ top: navH + 12 }}>
+    <div className="pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2" style={{ top: navH + 20 }}>
       <button type="button" onClick={close} aria-label={t("anime.popupClose", { defaultValue: "Close" })} className={CLOSE_BTN}>
         {X_ICON}
       </button>

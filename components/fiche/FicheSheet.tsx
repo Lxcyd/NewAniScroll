@@ -667,7 +667,7 @@ export default function FicheSheet() {
           <AnimeSkeleton peek={peek} mobile={mobile} />
         ) : null}
       </div>
-      <div ref={chrome} className="pointer-events-none fixed right-6 z-[9991] flex items-center gap-2" style={{ top: navH + 12 }}>
+      <div ref={chrome} className="pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: navH + 20 }}>
         <button
           ref={closeBtn}
           type="button"
