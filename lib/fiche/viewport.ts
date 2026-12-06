@@ -21,7 +21,7 @@ const INTENT_MS = 80;
 const REST_MS = 300;
 const REST_CARDS = 4;
 /** Carte vue dans un carrousel : ses NEXT_CARDS voisines suivantes aussi. */
-const NEXT_CARDS = 4;
+const NEXT_CARDS = 2;
 
 type Opts = {
   /** Les cartes, dans la zone. */

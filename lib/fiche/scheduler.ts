@@ -32,6 +32,12 @@ export type Prio = (typeof P)[keyof typeof P];
 /** Tâches en vol à la fois : assez pour remplir HTTP/2 sans affamer les
     images de la page elle-même. */
 const CONCURRENCY = 5;
+/** Au plus BG_SLOTS de ces places pour le FOND (fiches préchargées parce que
+    leur carte est à l'écran, `{ bg: true }`) : les deux autres restent libres
+    pour la fiche qu'on ouvre et ses images (07/12/2026 — Luc : images d'une
+    recommandation ouverte plus lentes après l'ajout des cartes suivantes d'un
+    carrousel ; ces fiches, non interruptibles, prenaient les 5 places). */
+const BG_SLOTS = 3;
 
 type Task = {
   key: string;
@@ -39,6 +45,8 @@ type Task = {
   run: (signal: AbortSignal) => Promise<unknown>;
   /** Arrêtée au passage au premier plan (une image : sa source est vidée). */
   abortable: boolean;
+  /** Préchargement de fond : BG_SLOTS places au plus. */
+  bg: boolean;
   done: Promise<unknown>;
   resolve: (v: unknown) => void;
   reject: (e: unknown) => void;
@@ -53,7 +61,11 @@ let fg = false;
 function pump() {
   waiting.sort((a, b) => a.prio - b.prio);
   while (running.size < CONCURRENCY && waiting.length) {
-    const i = fg ? waiting.findIndex((t) => t.prio === P.OPEN) : 0;
+    let bgRunning = 0;
+    running.forEach((t) => t.bg && bgRunning++);
+    const i = fg
+      ? waiting.findIndex((t) => t.prio === P.OPEN)
+      : waiting.findIndex((t) => !t.bg || bgRunning < BG_SLOTS);
     if (i < 0) return;
     const t = waiting.splice(i, 1)[0];
     t.ctrl = new AbortController();
@@ -76,10 +88,15 @@ export function schedule<T>(
   key: string,
   prio: Prio,
   run: (signal: AbortSignal) => Promise<T>,
-  opts: { abortable?: boolean } = {},
+  opts: { abortable?: boolean; bg?: boolean } = {},
 ): Promise<T> {
   const cur = byKey.get(key);
   if (cur) {
+    // Redemandée pour de vrai (intention, ouverture) : plus du fond.
+    if (!opts.bg && cur.bg) {
+      cur.bg = false;
+      pump();
+    }
     if (prio < cur.prio) {
       cur.prio = prio;
       pump();
@@ -93,7 +110,7 @@ export function schedule<T>(
     reject = rej;
   });
   done.catch(() => {});
-  const t: Task = { key, prio, run, abortable: !!opts.abortable, done, resolve, reject };
+  const t: Task = { key, prio, run, abortable: !!opts.abortable, bg: !!opts.bg, done, resolve, reject };
   byKey.set(key, t);
   waiting.push(t);
   pump();

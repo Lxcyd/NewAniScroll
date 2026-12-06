@@ -137,7 +137,7 @@ export function loadFiche(
     await primeAll(id, e);
     keep(id, props);
     return props;
-  }).catch(() => null);
+  }, { bg: fromView }).catch(() => null);
 }
 
 /**
