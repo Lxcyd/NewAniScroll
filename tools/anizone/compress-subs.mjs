@@ -23,7 +23,21 @@ loadEnv();
 const DRY = process.argv.includes("--dry");
 const iMax = process.argv.indexOf("--max");
 const MAX = iMax > 0 ? Number(process.argv[iMax + 1]) : Infinity;
-const PAQUET = 100;
+const PAQUET = 20;
+/* Un paquet de .ass lourds fait ~40 Mo a lire : une coupure reseau
+   (ECONNABORTED, vu le 07/12) se reessaie, la reprise est sure. */
+async function essaie(f) {
+  for (let i = 1; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      if (i >= 5) throw e;
+      console.warn(`
+  echec (${e?.code || e?.message}), nouvel essai ${i}/4`);
+      await new Promise((r) => setTimeout(r, 2000 * i));
+    }
+  }
+}
 
 const db = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
 
@@ -41,10 +55,10 @@ let refus = 0;
 const t0 = Date.now();
 
 while (paquets < MAX) {
-  const r = await db.execute({
+  const r = await essaie(() => db.execute({
     sql: "SELECT rowid, body FROM anizone_sub WHERE rowid > ? AND br IS NULL AND body != '' ORDER BY rowid LIMIT ?",
     args: [dernier, PAQUET],
-  });
+  }));
   if (!r.rows.length) break;
   const maj = [];
   for (const row of r.rows) {
@@ -62,7 +76,7 @@ while (paquets < MAX) {
   }
   lignes += maj.length;
   paquets++;
-  if (!DRY && maj.length) await db.batch(maj, "write");
+  if (!DRY && maj.length) await essaie(() => db.batch(maj, "write"));
   process.stdout.write(
     `\rpaquets ${paquets}  lignes ${lignes}  ${(avant / 1e6).toFixed(1)} Mo -> ${(apres / 1e6).toFixed(1)} Mo  refus ${refus}  ${Math.round((Date.now() - t0) / 1000)} s`,
   );
