@@ -505,9 +505,12 @@ export default function FicheSheet() {
     el.animate([{ opacity: 1 }, { opacity: 0 }], opts).finished.then(reset, reset);
   }, [reset]);
 
-  /** Fermer = revenir à la page, en défaisant TOUTES les fiches empilées. */
+  /** Fermer = revenir d'UN cran (06/12/2026, Luc) : une fiche ouverte depuis
+      une autre ramène à celle-ci (Retour la remontre, cf. beforePopState) ;
+      la première ramène à la page dessous. */
   const close = useCallback(() => {
-    if (depth.current > 0) window.history.go(-depth.current);
+    if (depth.current > 1) window.history.back();
+    else if (depth.current > 0) window.history.go(-depth.current);
     else finish();
   }, [finish]);
 
