@@ -1165,6 +1165,10 @@ export async function getServerSideProps(ctx: any) {
       pending,
       onPreload: (url) => appendPreloadHeader(ctx.res, url),
       mark: (l) => timer.mark(l),
+      /* Servie sans ses lignes MAL (Jikan trop lent, la copie arrive après) :
+         le bord la garde 5 min au lieu de 6 h, la suivante les aura. */
+      onPartial: () =>
+        ctx.res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600"),
     });
     timer.end(label);
     return { props };

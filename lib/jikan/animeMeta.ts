@@ -119,7 +119,36 @@ function refreshStale(idMal: number, stale: MalMeta): void {
   waitUntil(job);
 }
 
-export async function getMalMeta(idMal: number | null | undefined): Promise<MalMeta | null> {
+/** Le premier appel d'un anime jamais vu, mis en commun par id (rendus
+    simultanés) ; il se termine et écrit sa copie même si plus personne
+    n'attend. */
+const firstFetch = new Map<number, Promise<MalMeta | null>>();
+function coldFetch(idMal: number): Promise<MalMeta | null> {
+  let job = firstFetch.get(idMal);
+  if (!job) {
+    job = (async () => {
+      const r = await fetchFromJikan(idMal);
+      if (r === "transient") {
+        // Nothing usable to serve: park the id for 10 min.
+        await seasonCacheSet(KEY(idMal), { retry: true });
+        return null;
+      }
+      await seasonCacheSet(KEY(idMal), r === "miss" ? { miss: true } : r);
+      return r === "miss" ? null : r;
+    })().finally(() => firstFetch.delete(idMal));
+    firstFetch.set(idMal, job);
+  }
+  return job;
+}
+
+export async function getMalMeta(
+  idMal: number | null | undefined,
+  /* `waitMs` (07/12/2026) : un anime jamais vu attendait Jikan jusqu'à 2,5 s
+     (mesuré sur dev : mal=2,9 s, tout le reste de la fiche prêt à 0,38 s). Au
+     bout de `waitMs`, la page part sans ces lignes ; l'appel continue après la
+     réponse et écrit la copie, et `onLate` prévient l'appelant (cache court). */
+  opts: { waitMs?: number; onLate?: () => void } = {},
+): Promise<MalMeta | null> {
   if (!idMal) return null;
   const cached = await seasonCacheGetEntry<Stored>(KEY(idMal));
   if (cached) {
@@ -144,12 +173,12 @@ export async function getMalMeta(idMal: number | null | undefined): Promise<MalM
     healLater(`mal:${idMal}`, () => getMalMeta(idMal));
     return null;
   }
-  const r = await fetchFromJikan(idMal);
-  if (r === "transient") {
-    // Nothing usable to serve: park the id for 10 min.
-    await seasonCacheSet(KEY(idMal), { retry: true });
-    return null;
-  }
-  await seasonCacheSet(KEY(idMal), r === "miss" ? { miss: true } : r);
-  return r === "miss" ? null : r;
+  const job = coldFetch(idMal);
+  if (!opts.waitMs) return job;
+  const LATE = Symbol("late");
+  const r = await Promise.race([job, new Promise<typeof LATE>((res) => setTimeout(() => res(LATE), opts.waitMs))]);
+  if (r !== LATE) return r;
+  waitUntil(job.catch(() => null));
+  opts.onLate?.();
+  return null;
 }

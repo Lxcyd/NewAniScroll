@@ -130,6 +130,9 @@ export type FichePropsOpts = {
   onPreload?: (url: string) => void;
   /** Les étapes, pour l'en-tête Server-Timing de la page. */
   mark?: (label: string) => void;
+  /** Une donnée facultative est arrivée trop tard (MAL) : la page est servie
+      sans elle, et l'appelant raccourcit son cache. */
+  onPartial?: () => void;
 };
 
 /**
@@ -141,6 +144,9 @@ export type FichePropsOpts = {
  * anyway, so a separate await would only add a serial round-trip to every
  * edge-cache MISS of the busiest page.
  */
+/** Jikan, au plus (07/12/2026) : au-delà la fiche part sans ses lignes MAL. */
+const MAL_WAIT_MS = 400;
+
 export async function buildFicheProps(o: FichePropsOpts) {
   const { id, info, color, onPreload, mark } = o;
   // The cover URL is already in `info`: a Link: preload header lets the
@@ -155,7 +161,7 @@ export async function buildFicheProps(o: FichePropsOpts) {
   const seasonInfoP = soft(resolveSeasonChain(id), { number: null, total: null } as any);
   const seasonListP = soft(resolveSeasonList(id), [] as SeasonEntry[]);
   const bonusFilmsP = soft(resolveBonusFilms(id), [] as FilmVariant[]);
-  const malMetaP = getMalMeta(info?.idMal).catch(() => null);
+  const malMetaP = getMalMeta(info?.idMal, { waitMs: MAL_WAIT_MS, onLate: o.onPartial }).catch(() => null);
   /* Une ligne Turso : le vrai nombre de personnages, pour le badge. */
   const charTotalP = totalAnimeCharacters(id);
   // Un refus hors ligne qui arrive avant le Promise.all ne doit pas rester
