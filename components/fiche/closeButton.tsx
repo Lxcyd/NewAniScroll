@@ -1,9 +1,10 @@
-﻿/* Le bouton Fermer de la fiche, pop-up et page complÃ¨te (06/12/2026, Luc,
+/* Le bouton Fermer de la fiche, pop-up et page complète (06/12/2026, Luc,
    proposition 5) : rond sombre SANS anneau, ombre douce. Le contour de focus
-   par dÃ©faut de Chrome (blanc, Ã©pais : la pop-up donne le focus au bouton Ã 
-   l'ouverture) est retirÃ©, et pas remplacÃ© par un anneau (le rose, jugÃ©
-   moche par Luc le 06/12) : au clavier, le fond s'Ã©claircit seulement. Fichier Ã  part : la page complÃ¨te l'importe sans tirer
-   FicheSheet, chargÃ© Ã  la demande par _app. */
+   par défaut de Chrome (blanc, épais : la pop-up donne le focus au bouton à
+   l'ouverture) est retiré, et pas remplacé par un anneau (le rose, jugé
+   moche par Luc le 06/12) : au clavier, le fond s'éclaircit seulement. Un fin liseré clair (blanc à 15 %) le
+   détache d'un fond noir (06/12, Luc). Fichier à part : la page complète l'importe sans tirer
+   FicheSheet, chargé à la demande par _app. */
 export const X_ICON = (
   <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
     <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
