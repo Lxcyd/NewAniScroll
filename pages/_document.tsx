@@ -22,7 +22,7 @@ export default function Document() {
             cdnjs ; aucune classe `fa` n'existe dans le depot — retire.) */}
         <link rel="preconnect" href="https://s4.anilist.co" />
         <link rel="dns-prefetch" href="https://fanart-proxy.aniscroll.com" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
         {/* Chrome deprecated the apple- prefixed meta in favour of the
             standard one; ship both (Safari still reads the apple- one). */}
         <meta name="mobile-web-app-capable" content="yes"></meta>

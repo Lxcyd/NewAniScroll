@@ -22,7 +22,7 @@ export default function Custom404() {
         <title>{`${t("notFound.pageTitle")} • AniScroll`}</title>
         <meta name="about" content="About this web" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
       <Navbar withNav shrink />
       <div className="min-h-screen w-screen flex flex-col items-center justify-center ">

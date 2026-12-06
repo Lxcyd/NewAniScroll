@@ -1,5 +1,6 @@
 import Skeleton from "react-loading-skeleton";
 import Image from "next/image";
+import { useAfterLoad } from "@/lib/ui/afterLoad";
 import Link from "next/link";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/router";
@@ -375,12 +376,14 @@ function ProgressBar({
  */
 function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
   const [loaded, setLoaded] = useState(false);
+  // Sur telephone, apres le lecteur : la plaque respire jusque-la (lib/ui/afterLoad).
+  const ok = useAfterLoad();
   return (
     <>
       {/* Sous l'image, pas a la place : elle s'efface par-dessus la plaque, sans
           le vide d'une frame entre les deux. */}
       {!loaded && <div className="as-epskel absolute inset-0 rounded-lg" />}
-      <Image
+      {ok && <Image
         src={src}
         alt=""
         draggable={false}
@@ -408,7 +411,7 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
         className={`h-[110px] w-full rounded-lg object-cover transition-opacity duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         } ${blurred ? "blur-lg" : ""}`}
-      />
+      />}
     </>
   );
 }

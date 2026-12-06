@@ -1232,7 +1232,7 @@ export default function Home({
       <Head>
         <title>AniScroll • Beta</title>
         <meta charSet="UTF-8"></meta>
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta
           name="description"

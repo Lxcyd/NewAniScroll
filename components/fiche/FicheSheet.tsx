@@ -244,9 +244,18 @@ export default function FicheSheet() {
     setMobile(isMobileUA());
     // Le code de la fiche et les graisses d'Inter, au repos : la première
     // fiche ouverte n'attend ni l'un ni les autres.
-    idle(() => loadFichePage().catch(() => {}), 1500);
-    if (document.fonts?.load) {
-      idle(() => ["400", "500", "600", "800"].forEach((w) => document.fonts.load(`${w} 16px Inter`).catch(() => {})), 2500);
+    // Après l'événement `load` (07/12/2026, mesuré en 4G lente : ces ~300 Ko
+    // partaient avant la grande image de la page).
+    const warm = () => {
+      idle(() => loadFichePage().catch(() => {}), 1500);
+      if (document.fonts?.load) {
+        idle(() => ["400", "500", "600", "800"].forEach((w) => document.fonts.load(`${w} 16px Inter`).catch(() => {})), 2500);
+      }
+    };
+    if (document.readyState === "complete") warm();
+    else {
+      window.addEventListener("load", warm, { once: true });
+      return () => window.removeEventListener("load", warm);
     }
   }, []);
 
@@ -369,6 +378,13 @@ export default function FicheSheet() {
   const open = useCallback(
     (id: number, from?: HTMLAnchorElement | null) => {
       if (id === openIdRef.current) return;
+      // Fiche adoptée dont l'accueil n'est pas encore dessous : on le charge
+      // d'abord, la nouvelle fiche s'empile ensuite (comme depuis l'accueil).
+      if (adopting.current) {
+        afterAdopt.current.push(() => open(id, from));
+        adoptNow.current?.();
+        return;
+      }
       const prefix = /^\/fr(\/|$)/.test(window.location.pathname) ? "/fr" : "/en";
       if (openIdRef.current == null) {
         under.current = nextRouter()?.asPath ?? window.location.pathname;
@@ -410,6 +426,12 @@ export default function FicheSheet() {
      tout est alors comme après un clic depuis l'accueil (barre de défilement,
      croix, Retour, préchargement). */
   const adopting = useRef(false);
+  /** L'accueil n'est pas encore demandé : on attend que la page se repose. */
+  const adoptWait = useRef(false);
+  /** Le demander tout de suite (croix, autre fiche ouverte entre-temps). */
+  const adoptNow = useRef<(() => void) | null>(null);
+  /** Ce qui attend que l'accueil soit dessous. */
+  const afterAdopt = useRef<(() => void)[]>([]);
   const adoptY = useRef(0);
   const adopt = useCallback(
     async (id: number, props: any) => {
@@ -459,20 +481,49 @@ export default function FicheSheet() {
         const root = document.getElementById("__next");
         if (root?.style.position === "fixed") root.style.top = "0px";
         adopting.current = false;
+        const q = afterAdopt.current;
+        afterAdopt.current = [];
+        q.forEach((f) => f());
       };
       const fail = () => {
         off();
         adopting.current = false;
+        adoptWait.current = false;
+        adoptNow.current = null;
+        afterAdopt.current = [];
         // Pas d'accueil : la feuille s'efface d'un coup, la page est intacte.
         openSeq.current++;
         reset();
       };
-      r.events.on("routeChangeComplete", done);
-      r.events.on("routeChangeError", fail);
-      // Après la peinture de la feuille : la page dessous peut alors changer.
+      /* L'accueil dessous ATTEND que la fiche ait fini de charger et que la page
+         se repose (07/12/2026, mesure en 4G lente : ses 1,4 Mo d'images
+         partaient en même temps que celles de la fiche). La croix ou une autre
+         fiche ouverte avant le demandent tout de suite (adoptNow). */
+      let started = false;
+      const go = () => {
+        if (started || !adopting.current) return;
+        started = true;
+        adoptWait.current = false;
+        adoptNow.current = null;
+        window.removeEventListener("load", onLoad);
+        r.events.on("routeChangeComplete", done);
+        r.events.on("routeChangeError", fail);
+        r.replace(HOME, undefined, { scroll: false }).catch(fail);
+      };
+      const idle = () => {
+        const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: any) => number) | undefined;
+        if (ric) ric(go, { timeout: 4000 });
+        else window.setTimeout(go, 1500);
+      };
+      const onLoad = () => window.setTimeout(idle, 800);
+      adoptWait.current = true;
+      afterAdopt.current = [];
+      adoptNow.current = go;
+      // Après la peinture de la feuille.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          r.replace(HOME, undefined, { scroll: false }).catch(fail);
+          if (document.readyState === "complete") onLoad();
+          else window.addEventListener("load", onLoad, { once: true });
         }),
       );
     },
@@ -509,10 +560,18 @@ export default function FicheSheet() {
       une autre ramène à celle-ci (Retour la remontre, cf. beforePopState) ;
       la première ramène à la page dessous. */
   const close = useCallback(() => {
+    if (adopting.current) {
+      // Fiche adoptée, accueil pas encore dessous : on le charge, puis on ferme.
+      afterAdopt.current.push(() => closeRef.current());
+      adoptNow.current?.();
+      return;
+    }
     if (depth.current > 1) window.history.back();
     else if (depth.current > 0) window.history.go(-depth.current);
     else finish();
   }, [finish]);
+  const closeRef = useRef(close);
+  closeRef.current = close;
 
   /* Retour / Avant. Une seule place chez Next (`beforePopState`) : reposée à
      chaque changement de page (l'essai /lab la prend et la rend). */
@@ -570,7 +629,17 @@ export default function FicheSheet() {
   /* Une vraie navigation (lecture, profil…) : la feuille s'en va tout de suite. */
   useEffect(() => {
     const onStart = () => {
-      if (openIdRef.current == null || adopting.current) return;
+      if (openIdRef.current == null) return;
+      if (adopting.current) {
+        // Notre propre `replace` vers l'accueil.
+        if (!adoptWait.current) return;
+        // Une vraie navigation avant que l'accueil soit demandé : l'adoption
+        // s'arrête, la page part comme d'habitude.
+        adopting.current = false;
+        adoptWait.current = false;
+        adoptNow.current = null;
+        afterAdopt.current = [];
+      }
       openSeq.current++;
       depth.current = 0;
       unfreeze(false);

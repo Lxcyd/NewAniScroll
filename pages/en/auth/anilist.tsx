@@ -59,7 +59,7 @@ export default function AniListSignIn() {
             " • AniScroll"}
         </title>
         <meta name="robots" content="noindex" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
       <Navbar withNav toTop shrink bgHover scrollP={110} paddingY={"py-1"} />
 

@@ -21,6 +21,7 @@ import { useEdgeFade } from "@/lib/ui/edgeFade";
 import { notify } from "@/lib/notifications/noticeStore";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
 import { coverUrl } from "@/lib/images/cover";
+import { useAfterLoad } from "@/lib/ui/afterLoad";
 import { formatCountdownCompact } from "@/lib/utils/getTimes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
@@ -201,6 +202,8 @@ export default function Content({
   const { data: session }: { data: any } = useSession();
 
   const [clicked, setClicked] = useState(false);
+  // Sur téléphone, les affiches attendent la grande image du haut (lib/ui/afterLoad).
+  const imgsOk = useAfterLoad();
 
   useEffect(() => {
     const click = localStorage.getItem("clicked");
@@ -545,7 +548,7 @@ export default function Content({
                         {ids === "recentAdded" && (
                           <div className="absolute bg-gradient-to-b from-black/30 to-transparent from-5% to-30% top-0 z-30 w-full h-full rounded" />
                         )}
-                        {image && (
+                        {image && imgsOk && (
                           <Image
                             draggable={false}
                             src={image}
@@ -693,7 +696,7 @@ export default function Content({
                           }}
                         />
 
-                        {cardImage && (
+                        {cardImage && imgsOk && (
                           <Image
                             src={cardImage}
                             width={320}

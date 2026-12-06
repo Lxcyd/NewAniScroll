@@ -809,7 +809,7 @@ export default function Settings() {
           content="Customize how AniScroll looks and which language anime titles appear in."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
       <Navbar withNav={true} scrollP={5} shrink={true} />
 
