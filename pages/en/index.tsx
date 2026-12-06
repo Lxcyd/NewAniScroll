@@ -371,6 +371,8 @@ function HeroBanner({
   stripDescription: (s: string) => string;
 }) {
   const { t, i18n } = useTranslation();
+  // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
+  const covering = useSheetCovering();
   // Stable list: SSR-provided entries, falling back to a single entry
   // synthesised from firstTrend when the fanart fetch returned empty.
   const list: HeroEntry[] =
@@ -540,8 +542,6 @@ function HeroBanner({
   // Fall back to coverImage when there's no banner (rare for top trending
   // but happens on brand-new entries). Cover stretched is uglier but still
   // gives us something to layer the gradient on.
-  // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
-  const covering = useSheetCovering();
   const bg = active.bannerImage || active.coverImage?.extraLarge || null;
   const accent = active.coverImage?.color || "#E94560";
 
