@@ -184,6 +184,11 @@ for (const [nom, pr] of Object.entries(PROFILS)) {
   brut[nom] = {};
   await envoie("Emulation.setDeviceMetricsOverride", { width: pr.w, height: pr.h, deviceScaleFactor: pr.mobile ? 3 : 1, mobile: pr.mobile });
   await envoie("Emulation.setCPUThrottlingRate", { rate: pr.cpu });
+  // Ecran tactile (07/12/2026) : sans lui `(hover: none) and (pointer: coarse)`
+  // reste faux et le site se croit sur bureau (ex. _app garde le prechargement
+  // des liens visibles, ~210 Ko qu'un vrai telephone ne telecharge pas).
+  await envoie("Emulation.setTouchEmulationEnabled", { enabled: !!pr.mobile, maxTouchPoints: pr.mobile ? 5 : 1 });
+  await envoie("Emulation.setEmitTouchEventsForMouse", { enabled: !!pr.mobile, configuration: "mobile" });
   await envoie("Network.emulateNetworkConditions", pr.net ? { offline: false, ...pr.net } : { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   if (pr.ua) await envoie("Network.setUserAgentOverride", { userAgent: pr.ua, acceptLanguage: "fr-FR,fr" });
   else await envoie("Network.setUserAgentOverride", { userAgent: (await evalue("navigator.userAgent")).replace("HeadlessChrome", "Chrome"), acceptLanguage: "fr-FR,fr" });
