@@ -1969,7 +1969,7 @@ export async function getServerSideProps(context: any) {
       /* Sans les champs du filtre (chargés par l'onglet Liste, cf.
          CHAMPS_FILTRE), et sans bandes-annonces chez le visiteur : seul le
          studio du propriétaire les lit. */
-      entries: packEntries(entries.map((e) => pourLaPage(compacte(e), !!isOwner))),
+      entries: packEntries(entries.map((e) => pourLaPage(compacte(e), !!isOwner)), true),
       champsDiff: segment,
       characters,
       banner,

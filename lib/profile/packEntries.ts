@@ -21,14 +21,28 @@ const LISTES = ["allTags", "tags", "genres", "studios"] as const;
 const SEULS = ["studio"] as const;
 const COUV = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/";
 
-export type PackedEntries = {
-  /** Version du format : une page en cache d'une autre version decode encore. */
-  v: 1;
-  d: string[];
-  e: Record<string, unknown>[];
-};
+/* v2 (07/12/2026) : EN COLONNES. En v1 chaque entree repetait ses ~22 noms
+   de champs (~200 octets x 694 = 40 % des 319 Ko d'un profil) ; v2 les donne
+   une fois (`k`) et chaque entree devient un tableau de valeurs. Champ absent =
+   ABSENT (et non null) : la valeur `ABS`. `title` {english, romaji} devient
+   [english, romaji]. L'aller-retour reste exact. */
+const ABS = "\u0001";
 
-export function packEntries(entries: ProfileEntry[]): PackedEntries {
+export type PackedEntries =
+  | {
+      /** Version du format : une page en cache d'une autre version decode encore. */
+      v: 1;
+      d: string[];
+      e: Record<string, unknown>[];
+    }
+  | { v: 2; d: string[]; k: string[]; e: unknown[][] };
+
+/**
+ * `colonnes` (v2) : SEULEMENT pour la page envoyée au navigateur. La ligne
+ * `profile_digest` reste en v1 : prod et dev lisent les mêmes bases Turso, et
+ * une prod qui ne connaît que v1 lirait de travers un résumé écrit en v2.
+ */
+export function packEntries(entries: ProfileEntry[], colonnes = false): PackedEntries {
   // Les plus frequentes d'abord : leurs indices sont les plus courts.
   const freq = new Map<string, number>();
   const compte = (s: unknown) => {
@@ -51,13 +65,48 @@ export function packEntries(entries: ProfileEntry[]): PackedEntries {
     if (typeof x.cover === "string" && x.cover.startsWith(COUV)) o.cover = "~" + x.cover.slice(COUV.length);
     return o;
   });
-  return { v: 1, d, e };
+  if (!colonnes) return { v: 1, d, e };
+  // Les colonnes, dans l'ordre de premiere apparition.
+  const k: string[] = [];
+  const vu = new Set<string>();
+  for (const o of e) for (const c of Object.keys(o)) if (!vu.has(c)) (vu.add(c), k.push(c));
+  const lignes = e.map((o) => {
+    const r = k.map((c) => {
+      if (!(c in o) || o[c] === undefined) return ABS;
+      const v: any = o[c];
+      if (c === "title" && titrePlat(v)) return [v.english, v.romaji];
+      return v;
+    });
+    while (r.length && r[r.length - 1] === ABS) r.pop();
+    return r;
+  });
+  return { v: 2, d, k, e: lignes };
+}
+
+/** {english, romaji} et rien d'autre : se range en [english, romaji]. */
+function titrePlat(t: any): boolean {
+  if (!t || typeof t !== "object" || Array.isArray(t)) return false;
+  const cles = Object.keys(t);
+  return cles.length === 2 && cles[0] === "english" && cles[1] === "romaji";
 }
 
 export function unpackEntries(p: PackedEntries | ProfileEntry[] | null | undefined): ProfileEntry[] {
   if (!p) return [];
   if (Array.isArray(p)) return p; // ancienne forme : deja des entrees
-  const { d, e } = p;
+  const { d } = p;
+  const e: any[] =
+    p.v === 2
+      ? p.e.map((r) => {
+          const o: any = {};
+          for (let i = 0; i < r.length; i++) {
+            const v: any = r[i];
+            if (v === ABS) continue;
+            const c = p.k[i];
+            o[c] = c === "title" && Array.isArray(v) ? { english: v[0], romaji: v[1] } : v;
+          }
+          return o;
+        })
+      : p.e;
   return e.map((x: any) => {
     const o: any = { ...x };
     for (const k of LISTES) {
