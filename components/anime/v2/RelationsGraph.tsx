@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
+import { useAfterLoad } from "@/lib/ui/afterLoad";
 
 /**
  * Franchise graph — a port of Hayase's relations view.
@@ -739,6 +740,9 @@ export default function RelationsGraph({
   heading,
 }: Props) {
   const { t } = useTranslation();
+  // Sur téléphone les affiches du graphe (~45 pour One Piece, 2,5 Mo)
+  // attendent la fin du chargement : elles étouffaient la bannière (07/12).
+  const coversOk = useAfterLoad();
   /**
    * The graph is alive whenever it is on screen at all — inline or expanded.
    * Everything below keys off this rather than `open`, except the things that
@@ -2471,7 +2475,7 @@ export default function RelationsGraph({
                       would shift the text of exactly the cards that came
                       back without a cover. `contain` keeps the whole
                       poster, letterboxed rather than cropped. */}
-                  {n.cover ? (
+                  {n.cover && coversOk ? (
                     // Plain <img>: next/image would want a configured loader
                     // for AniList's CDN and a layout box, and this sits
                     // inside a transformed board at a fixed size.
