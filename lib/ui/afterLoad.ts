@@ -12,7 +12,7 @@
  * après l'hydratation sur ordinateur (rien ne change là-bas), et seulement
  * après l'événement `load` + un temps de repos sur téléphone.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 const MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
 
@@ -58,4 +58,50 @@ export function useAfterLoad(): boolean {
     };
   }, []);
   return ok;
+}
+
+/* ── Tous appareils (07/12/2026) ──────────────────────────────────────────
+   Pour les modules de _app qui n'ont rien à montrer au chargement (journal des
+   nouveautés, bannière de panne AniList, squelettes de navigation) : leur code
+   et leurs appels réseau partaient à l'hydratation, en même temps que l'image
+   principale, sur ordinateur aussi. Ils attendent `load` + un temps de repos. */
+let readyAll = false;
+let waitingAll: Promise<void> | null = null;
+
+function whenLoadedAll(): Promise<void> {
+  if (readyAll) return Promise.resolve();
+  if (!waitingAll) {
+    waitingAll = new Promise<void>((resolve) => {
+      const done = () => {
+        readyAll = true;
+        resolve();
+      };
+      const idle = () => {
+        const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: any) => number) | undefined;
+        if (ric) ric(done, { timeout: 2000 });
+        else window.setTimeout(done, 300);
+      };
+      if (document.readyState === "complete") idle();
+      else window.addEventListener("load", idle, { once: true });
+    });
+  }
+  return waitingAll;
+}
+
+export function useAfterLoadAll(): boolean {
+  const [ok, setOk] = useState(() => readyAll);
+  useEffect(() => {
+    if (readyAll) return setOk(true);
+    let live = true;
+    whenLoadedAll().then(() => live && setOk(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return ok;
+}
+
+/** Rend ses enfants seulement après `load` + repos, sur tout appareil. */
+export function AfterLoad({ children }: { children: ReactNode }) {
+  return (useAfterLoadAll() ? children : null) as ReactElement | null;
 }

@@ -31,6 +31,7 @@ import { useTranslation } from "react-i18next";
 import type { AppProps } from "next/app";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
+import { AfterLoad } from "@/lib/ui/afterLoad";
 
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
@@ -927,8 +928,12 @@ export default function App({
                     player navigates to another episode. Must live OUTSIDE
                     <Component> so it survives the navigation. */}
                 <EpisodeTransitionOverlay />
-                <ChangeLogs />
-                <AnilistHealthBanner />
+                {/* Rien à montrer au chargement : code et appels réseau
+                    après `load` + repos (07/12/2026, passe vitesse). */}
+                <AfterLoad>
+                  <ChangeLogs />
+                  <AnilistHealthBanner />
+                </AfterLoad>
                 <SessionBridge />
                 <SyncBootstrap />
                 <CloudSyncBootstrap />
@@ -948,7 +953,16 @@ export default function App({
                     "didn't load" until you navigated again. A plain 0→1 fade
                     has no exit phase to get stuck on, so back/forward always
                     paints. */}
-                <div className="as-fade-in z-50 w-full">
+                {/* Plus de fondu d'entrée (07/12/2026, passe vitesse) : ce bloc
+                    ne se monte qu'une fois, donc le fondu 0→1 ne jouait qu'au
+                    premier chargement, et il y rendait TOUTE la page invisible.
+                    Animé sur le compositeur, il repoussait aussi le premier
+                    affichage compté (FCP/LCP) au prochain dessin du fil
+                    principal, après l'hydratation : l'accueil peint à 0,28 s
+                    était compté à 0,93 s sur PC. `isolate` garde le contexte
+                    d'empilement que l'animation en fill créait : la page reste
+                    une couche sous les notifications et fenêtres d'ici. */}
+                <div className="isolate z-50 w-full">
                   <NextNProgress
                     color={BRAND.primary}
                     startPosition={0.3}
@@ -958,11 +972,13 @@ export default function App({
                   />
 
                   <SearchPaletteMount />
-                  {/* Dans CE conteneur, pas a cote : son animation d'opacite en
-                      fill cree un contexte d'empilement, et le squelette doit
+                  {/* Dans CE conteneur, pas a cote : il cree un contexte
+                      d'empilement (`isolate`, avant l'animation d'opacite), et le squelette doit
                       partager celui de la navbar de la page (z-[9999]) pour
                       passer dessous au lieu de la recouvrir. */}
-                  <RouteSkeleton />
+                  <AfterLoad>
+                    <RouteSkeleton />
+                  </AfterLoad>
                   <FicheSheetGate />
                   <Component {...pageProps} />
                   {/* Vercel Web Analytics — free, beacon-based, doesn't count
