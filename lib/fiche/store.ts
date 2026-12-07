@@ -131,10 +131,14 @@ export function loadFiche(
   /** "vue" : compte dans le pot des cartes vues même à P.NEAR (les suivantes
       d'un carrousel qu'on fait défiler, lib/fiche/viewport `nextInRow`). */
   pot?: "vue",
+  /** Remise au routeur (vraie navigation sans requête). Par défaut pour une
+      intention ; non pour ce qu'on charge « au cas où » (lib/fiche/around) :
+      la pop-up lit `ready`, le routeur ne servirait qu'à une copie de plus. */
+  toRouter = !fromView,
 ): Promise<any | null> {
   const have = ready.get(id);
   if (have) {
-    if (!fromView) handToRouter(id, have);
+    if (toRouter) handToRouter(id, have);
     return Promise.resolve(have);
   }
   if (missing.has(id)) return Promise.resolve(null);
@@ -172,7 +176,7 @@ export function loadFiche(
     .then((props) => {
       // Ici et pas dans la tâche : une intention peut reprendre une tâche
       // lancée à la vue (même clé dans la file).
-      if (props && !fromView) handToRouter(id, props);
+      if (props && toRouter) handToRouter(id, props);
       return props;
     })
     .catch(() => null);
@@ -279,7 +283,7 @@ const imgWarmed = new Set<number>();
 export function warmImages(id: number) {
   if (saveData() || isMobileUA() || imgWarmed.has(id) || imgWarmed.size >= MAX_IMG_PER_PAGE) return;
   imgWarmed.add(id);
-  loadFiche(id, P.NEAR).then(
+  loadFiche(id, P.NEAR, false, undefined, false).then(
     (props) => props && heroImages(props, { logo: false }).forEach((u) => void decodeImage(u, P.INTENT_IMG).catch(() => {})),
     () => {},
   );

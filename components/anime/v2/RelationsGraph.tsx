@@ -2569,7 +2569,7 @@ export default function RelationsGraph({
   const preloadCards = () => {
     const ids = nodes.filter((n) => !n.manga && n.id !== currentId).map((n) => n.id);
     if (!ids.length || ids.length > GRAPH_PRELOAD_MAX) return;
-    for (const id of ids) void loadFiche(id, FICHE_P.LINKS);
+    for (const id of ids) void loadFiche(id, FICHE_P.LINKS, false, undefined, false);
   };
   const preloadRef = useRef(preloadCards);
   preloadRef.current = preloadCards;

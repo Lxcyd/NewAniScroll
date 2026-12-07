@@ -30,7 +30,7 @@ export function warmAround(props: any) {
   const id = Number(info?.id);
   if (!id || saveData()) return;
   const recs = recIds(info);
-  for (const r of recs.slice(0, FIRST_RECS)) void loadFiche(r, P.NEAR);
+  for (const r of recs.slice(0, FIRST_RECS)) void loadFiche(r, P.NEAR, false, undefined, false);
   void schedule(`tab:chars:${id}`, P.TABS, () =>
     import("@/components/anime/v2/CharactersTab").then((m) => m.fetchCharacters(id)),
   ).catch(() => {});
@@ -42,5 +42,5 @@ export function warmAround(props: any) {
   void schedule(`tab:fanarts:${id}`, P.TABS, () =>
     import("@/lib/hooks/useFanarts").then((m) => m.fetchFanarts(id)),
   ).catch(() => {});
-  for (const r of recs.slice(FIRST_RECS)) void loadFiche(r, P.LINKS);
+  for (const r of recs.slice(FIRST_RECS)) void loadFiche(r, P.LINKS, false, undefined, false);
 }
