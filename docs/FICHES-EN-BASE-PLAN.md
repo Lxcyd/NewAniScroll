@@ -54,10 +54,12 @@ d'autres lectures. Chaque requête, mesurée une par une, donne 9 à 430 lignes.
 | Fanarts | fanart.tv | `anime_fanarts` |
 | Titre français, âge conseillé, synopsis de secours | MAL (Jikan) | `season_cache` |
 
-**À décider (Luc) :** retirer Jikan de la fiche. AniList fournit déjà le
-synopsis. Jikan ne sert ici qu'au titre français et à l'âge conseillé, et il
-est injoignable aujourd'hui. L'onglet Scores (notes par épisode) le garderait,
-chargé seulement à l'ouverture de l'onglet.
+**Décidé le 08/12 : Jikan n'est plus jamais attendu.** Le retirer tout à fait
+ferait perdre deux lignes affichées, le titre français (lecteurs fr) et l'âge
+conseillé : AniList n'a ni l'un ni l'autre. Donc la fiche lit leur copie
+Turso, et un titre sans copie part sans ces deux lignes. La copie se fait
+après la réponse (`MAL_WAIT_MS = 0`, lib/anime/ficheProps.ts). Le synopsis
+MAL ne sert que si AniList n'en a aucun. L'onglet Scores garde Jikan.
 
 ## 3. Rester à jour : ce que permettent AniList et TMDB
 
@@ -98,15 +100,26 @@ chargé seulement à l'ouverture de l'onglet.
 Une suite ou une nouvelle relation (le cas le plus important) apparaît dans les
 modifications AniList. Elle est donc prise en compte en ~10 minutes.
 
-### Où ça tourne
+### Où ça tourne (08/12 : pas de VM Oracle, décision Luc)
 
-- Les tâches GitHub ne conviennent pas pour « presque en même temps ». Celle de
-  03:00 UTC est partie vers 11-12 h ces derniers jours.
-- **Proposition : la VM Oracle « aniscroll »**, déjà en place (Always Free,
-  Docker, suivie par `tools/infra-health`). Un service qui tourne en continu,
-  avec ses propres limites de débit.
-- Elle a son propre IP : son débit AniList ne prend rien à celui du site.
-- GitHub garde le passage de nuit, en filet de sécurité.
+Trois couches, sans serveur à nous :
+1. **À la visite (fait le 08/12).** La page sert la copie, et si elle est
+   périmée (1 h en diffusion, 1 j à venir, 30 j terminé) relit AniList après
+   la réponse. Le visiteur suivant a la version à jour. C'est ce qui couvre les
+   titres qu'on regarde, donc ceux qui comptent.
+2. **Chaque nuit, tout le catalogue** : refresh-cache sur main (PR #36), puis
+   warm-fiches pour TMDB.
+3. **Le surveillant « modifiés récemment »**, encore à faire. Sans VM, deux
+   hébergeurs possibles :
+   - une tâche GitHub horaire. Le dépôt est public, les minutes sont gratuites,
+     mais les horaires GitHub partent avec du retard (jusqu'à plusieurs heures
+     ces jours-ci) ;
+   - **un déclencheur Cloudflare** (Cron Trigger du Worker, gratuit) qui lance
+     la tâche GitHub par `workflow_dispatch` toutes les 10-15 min. Un
+     déclenchement manuel part tout de suite, sans le retard des horaires. Le
+     Worker ne fait qu'un appel : rien sur son quota de CPU.
+   Recommandation : la seconde. Elle ne touche ni Vercel ni le débit AniList du
+   site (les machines GitHub ont leur IP).
 
 ## 4. Faire suivre une modification jusqu'au visiteur
 
@@ -153,11 +166,12 @@ chiffres, mais c'est le premier levier si le coût montait.
 - **Aujourd'hui :** la page n'utilise la copie que si elle est « fraîche »
   (1 h pour une série en cours, 30 jours sinon). Sinon elle attend d'abord
   AniList (330-580 ms, ou son délai maximal s'il est en panne).
-- **Proposé :** quand une copie complète existe, la page la sert toujours. Le
-  surveillant la tient à jour, et la page n'appelle plus AniList. Un titre
-  jamais vu (découvert dans la nuit) reste le seul appel direct.
-- Conséquence : une panne AniList ne ralentit plus rien. C'est aussi ce qui
-  rend le surveillant indispensable avant ce changement (étape 4 avant 5).
+- **Fait le 08/12 (décision Luc) :** quand une copie complète existe, la page
+  la sert toujours ; périmée, elle est relue après la réponse
+  (lib/anime/refreshCopy.ts : ligne Turso, page Redis, fiches préchargées
+  oubliées). Cache court (5 min) sur une page servie périmée. Un titre jamais
+  vu reste le seul appel direct.
+- Conséquence : une panne AniList ne ralentit plus rien.
 
 ## 8. Les étapes, dans l'ordre
 
@@ -200,9 +214,12 @@ changent le site : à faire sur dev, avec une passe complète du banc.
   saison précédente. Un échec laisse simplement le titre pour le passage
   suivant.
 
-## 10. Ce que Luc doit décider
+## 10. Décisions de Luc (08/12)
 
-1. Retirer Jikan de la fiche (section 2).
-2. Le surveillant sur la VM Oracle (section 3).
-3. La page sert toujours la copie complète (section 7).
-4. Ajouter le secret `TMDB_API_KEY` dans GitHub (filet de sécurité de nuit).
+1. Jikan : plus jamais attendu (section 2). Fait.
+2. Pas de VM Oracle. Le surveillant passera par Cloudflare + GitHub (section 3),
+   à valider.
+3. La page sert toujours la copie (section 7). Fait.
+4. Secret `TMDB_API_KEY` ajouté dans GitHub. Reste à faire passer
+   `warm-fiches.yml` sur main : GitHub ne lance les horaires que depuis la
+   branche par défaut.

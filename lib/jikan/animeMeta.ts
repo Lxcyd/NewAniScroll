@@ -178,7 +178,13 @@ export async function getMalMeta(
     return null;
   }
   const job = coldFetch(idMal);
-  if (!opts.waitMs) return job;
+  if (opts.waitMs === undefined) return job;
+  /* 0 : jamais d'attente (la fiche, depuis le 08/12) — la copie se fait après. */
+  if (opts.waitMs <= 0) {
+    waitUntil(job.catch(() => null));
+    opts.onLate?.();
+    return null;
+  }
   const LATE = Symbol("late");
   const r = await Promise.race([job, new Promise<typeof LATE>((res) => setTimeout(() => res(LATE), opts.waitMs))]);
   if (r !== LATE) return r;

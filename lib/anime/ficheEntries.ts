@@ -45,7 +45,7 @@ export const MAX_IDS = 12;
 const PAGE_CACHE_KEY = (id: number) => `anime:v6:${id}`;
 /* La fiche joint l'arbre des relations : sa version en fait partie (un arbre
    v5 resterait 24 h dans les fiches après le passage en v6). */
-const ENTRY_KEY = (lang: string, id: number) => `fentry:v${FICHE_V}.${FRANCHISE_TREE_V}:${lang}:${id}`;
+export const ENTRY_KEY = (lang: string, id: number) => `fentry:v${FICHE_V}.${FRANCHISE_TREE_V}:${lang}:${id}`;
 const TONE_KEY = (url: string) => `tone:v1:${crypto.createHash("sha1").update(url).digest("hex")}`;
 const TONE_TTL_S = 365 * 24 * 60 * 60;
 const TONE_FAIL_TTL_S = 24 * 60 * 60;

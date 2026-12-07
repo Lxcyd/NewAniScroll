@@ -167,8 +167,11 @@ export type FichePropsOpts = {
  * anyway, so a separate await would only add a serial round-trip to every
  * edge-cache MISS of the busiest page.
  */
-/** Jikan, au plus (07/12/2026) : au-delà la fiche part sans ses lignes MAL. */
-const MAL_WAIT_MS = 400;
+/** Jikan n'est JAMAIS attendu (08/12/2026, décision Luc) : AniList est la
+    source de la fiche. MAL n'y ajoute que le titre français et l'âge
+    conseillé, lus dans leur copie Turso ; un titre sans copie part sans ces
+    deux lignes et la copie se fait après la réponse. (07/12 : 400 ms.) */
+const MAL_WAIT_MS = 0;
 
 export async function buildFicheProps(o: FichePropsOpts) {
   const { id, info, color, onPreload, mark } = o;

@@ -37,6 +37,7 @@ import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { chargeFrembedCatalog, sansFrembed } from "@/lib/watch/frembedCatalog";
 import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
 import { getCachedAnime } from "@/lib/db/anime";
+import { refreshCopyLater, pageCacheSeconds } from "@/lib/anime/refreshCopy";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
@@ -1184,9 +1185,8 @@ export async function getServerSideProps(ctx: any) {
 
   /* LA COPIE TURSO AVANT ANILIST (23/10/2026), comme la page de lecture depuis
      le 01/10. Mesure sur un rendu hors cache : AniList 330-580 ms, une ligne
-     Turso lue par cle primaire ~50-100 ms. Prise seulement FRAICHE
-     (`expires_at` : 1 h pour une serie en cours, 30 j terminee) et seulement
-     si elle a la FORME de cette page (`hasInfoShape`) : la meme ligne est aussi
+     Turso lue par cle primaire ~50-100 ms. Prise si elle a la FORME de cette
+     page (`hasInfoShape`), fraiche ou non (08/12, plus bas) : la meme ligne est aussi
      ecrite par la page de lecture et getMediaMeta, avec une requete qui n'a ni
      les tags spoilers, ni les notes des recommandations. Lue une seule fois :
      elle sert aussi de repli si AniList echoue, plus bas. */
@@ -1197,7 +1197,12 @@ export async function getServerSideProps(ctx: any) {
     console.warn(`[anime SSR] DB read failed:`, e?.message);
   }
   timer.mark("turso");
-  const fromTurso = !!(copie && !copie.isStale && hasInfoShape(copie.data));
+  /* 08/12/2026 : la copie complete est servie MEME PERIMEE ; AniList est
+     relu apres la reponse (lib/anime/refreshCopy.ts), le visiteur suivant a la
+     version a jour. Avant, une copie perimee faisait attendre AniList ici. */
+  const fromTurso = !!(copie && hasInfoShape(copie.data));
+  const copiePerimee = fromTurso && copie!.isStale;
+  if (copiePerimee && !simulateDown) refreshCopyLater(animeIdNum, cacheKey);
   if (fromTurso) {
     /* Ce que la ligne porte en plus, venu des autres requetes (FULL_MEDIA_QUERY)
        et que mediaInfoQuery ne demande pas : retire, sinon ~6 Ko de plus dans le
@@ -1258,11 +1263,11 @@ export async function getServerSideProps(ctx: any) {
      A fallback payload gets five minutes: long enough to spare the next visitor
      the same three-layer lookup, short enough that the page is correct within
      minutes of AniList returning rather than within a month. */
-  const cacheTime = fromFallback
-    ? 5 * 60
-    : data?.nextAiringEpisode?.episode
-      ? 60 * 10
-      : 60 * 60 * 24 * 30;
+  /* Une copie perimee aussi : 5 min, le temps que la relecture la remplace
+     (elle reecrit cette cle elle-meme si AniList repond). */
+  const cacheTime = fromFallback || copiePerimee ? 5 * 60 : pageCacheSeconds(data);
+  if (copiePerimee)
+    ctx.res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
 
   if (!data) {
     return { notFound: true };
