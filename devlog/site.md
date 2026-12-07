@@ -6,6 +6,31 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-07 — Transitions partout et fluidité (docs/FLUIDITE-PLAN.md)
+
+Luc : « des transitions partout, le site ne fait pas propre ». Phases 0 à 4 du plan faites
+le même soir (`1b1dc01a`), contrôlées au CDP sur dev avec `reduce` actif.
+
+- **Cause n°1 trouvée** : le poste de Luc répond `prefers-reduced-motion: reduce`, et une
+  partie des animations existantes y étaient coupées (squelette de navigation, panneau de
+  widget, pulsations de squelette). Règle généralisée : sous `reduce`, fondus gardés,
+  amplitude à 0 (`--as-rise`), boucles décoratives retirées.
+- **Fondu enchaîné entre pages** : `lib/ui/pageTransition.ts` enveloppe `router.sub` (appelé
+  par Next une fois les données arrivées, promesse résolue au commit) dans
+  `document.startViewTransition`. Lancer la transition au CLIC aurait figé l'écran pendant
+  l'attente réseau. La fiche pop-up qui recharge l'accueil sous elle l'écarte
+  (`skipNextPageTransition`). Piège de test : `router.push("/en/x")` atterrit sur `/fr/x`.
+- **Images en fondu** : `lib/ui/imageFade.ts`, un MutationObserver après `load` ; Web
+  Animations à image-clé unique `{opacity: 0}` pour ne rien écraser des transitions des
+  composants et respecter une opacité 0 voulue.
+- Onglets de la fiche (souligné qui glisse, corps en `startTransition`), fenêtres et menus
+  (`usePresence` + `as-overlay`/`as-dialog`/`as-menu`), cascade recherche/catalogue,
+  46 `transition-all` → propriétés explicites.
+- **Mesure** (`tools/browser-check/smooth-measure.mjs`, vraie fenêtre, geste de défilement
+  CDP) : sur PC le défilement était déjà fluide ; à CPU ×4 la recherche passe de 30 à 14
+  images perdues (p95 25 → 12,5 ms). Le reste est dans le bruit d'une passe.
+- Reporté : framer-motion hors de l'accueil (touche l'élément LCP pour ~30 Ko déjà différés).
+
 ## 2026-11-26 — BGM : la bande originale dans le menu Musique
 
 Luc : « L no Theme » et les autres pistes celebres de Death Note manquaient au studio, alors que

@@ -79,7 +79,7 @@ construit depuis `git log --since=<derniere release>`.
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
 | Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 50 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
-| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 48 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
+| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 17 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
@@ -211,6 +211,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-07 — Transitions partout et fluidité : fondu entre pages (View Transitions), images, onglets, fenêtres ; règle reduced-motion généralisée
 - 2026-11-26 — **BGM (bande originale) dans le menu Musique du studio** : compositeurs AniList → albums Deezer → YouTube a ±2 s de la duree Deezer, table `anime_bgm`, pastille « BGM » turquoise jouee en YouTube ; MKissa (AllAnime) analyse et ecarte (defi Cloudflare) ; 21/50 du top au 1er passage, cron `resolve-anime-bgm` (a poser sur main)
 - 2026-11-17 — Audit des sources du studio : franchises Wallhaven soudees par les crossovers (259 k lignes retirees), mappings TVDB/TMDB perdus depuis mai, musiques en double, AnimeThemes en panne
 - 2026-10-20 — Studio : un épisode en fond de profil (accordéon des épisodes, menu Lecteur [VOSTFR]/[VF]/[MULTI], flux résolu par chaque visiteur)

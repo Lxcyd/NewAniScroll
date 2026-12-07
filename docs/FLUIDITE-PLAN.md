@@ -31,6 +31,12 @@ Mesure de référence (dev, 07/12, avant tout changement, `reduce` actif) :
 | populaires | 1 / 4,3 ms | 8 / 8,4 ms / 5 |
 | clic accueil → fiche (pop-up) | 1 perdue | 6 perdues, 2 LoAF, 125 ms bloquants |
 
+Après les phases 0-4 (dev, 07/12, CPU ×4, une passe) : accueil 5 / 8,4 ms ; fiche
+One Piece 10 / 8,4 ms ; **recherche 14 / 12,5 ms** (30 / 25 avant) ; planning 0 / 4,3 ms ;
+populaires 10 / 12,6 ms ; clic → pop-up 9 perdues, 164 ms bloquants (rendu React de la
+fiche, cf. FICHE-POIDS-PLAN §E). Contrôle au CDP : fondu joué sur 3 navigations, 0 image
+restée invisible, page visible après 20 retour/avant, souligné qui glisse, 0 exception.
+
 ## 0. Le constat (inventaire du code, 07/12)
 
 | Constat | Où | Effet ressenti |
