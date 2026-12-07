@@ -11,6 +11,7 @@
  * replis au lieu d'être avalé : le titre est alors « manquant », jamais rendu
  * avec des saisons vides inventées.
  */
+import { hasInfoShape } from "@/lib/anime/infoShape";
 import { ogCardUrl } from "@/lib/og/sign";
 import { totalAnimeCharacters } from "@/lib/db/animeCharacters";
 import { loadFanarts } from "@/lib/db/fanarts";
@@ -22,28 +23,7 @@ import { pickTitleImage, collectArtworks, type FanartsMeta } from "@/components/
 import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { resolveHeroBanner } from "@/lib/images/heroBanner";
 
-/**
- * La ligne Turso a-t-elle ete ecrite par CETTE page (mediaInfoQuery) ?
- *
- * `anime.data` est ecrit par trois requetes differentes et fusionne en surface
- * (lib/db/anime.ts, upsertAnime) : une ecriture de la page de lecture remplace
- * `tags`, `recommendations` et `studios` par sa version, qui n'a pas les
- * sous-champs que la page affiche. On verifie donc ces sous-champs-la, pas un
- * indicateur de premier niveau qui survivrait a la fusion.
- */
-export function hasInfoShape(d: any): boolean {
-  if (!d || typeof d !== "object") return false;
-  for (const k of ["siteUrl", "tags", "studios", "relations", "recommendations", "rankings", "externalLinks"]) {
-    if (!(k in d)) return false;
-  }
-  if (!d.coverImage || !(d.title?.userPreferred || d.title?.romaji || d.title?.english)) return false;
-  if (Array.isArray(d.tags) && d.tags.length && !("isGeneralSpoiler" in (d.tags[0] ?? {}))) return false;
-  const rec = d.recommendations?.nodes?.find((n: any) => n?.mediaRecommendation)?.mediaRecommendation;
-  if (rec && !("averageScore" in rec && "seasonYear" in rec)) return false;
-  const studio = d.studios?.edges?.[0]?.node;
-  if (studio && !("siteUrl" in studio)) return false;
-  return true;
-}
+export { hasInfoShape };
 
 /* Collapse the fanart payload to the two counts the tab bar needs. The rows go
    over the wire only when a tab that reads them is opened — see FanartsMeta and

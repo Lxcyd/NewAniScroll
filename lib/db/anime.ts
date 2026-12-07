@@ -1,4 +1,5 @@
 import { getTursoClient } from "./turso";
+import { hasInfoShape } from "@/lib/anime/infoShape";
 
 /**
  * Anime cache — read/write helpers around the `anime` Turso table.
@@ -221,6 +222,12 @@ export async function trailersFor(ids: number[]): Promise<Map<number, string>> {
  * Hot columns (status/format/…) are only updated when the new payload
  * actually has a non-undefined value for them, for the same reason.
  */
+/** Les champs dont la version de la fiche contient tous les sous-champs de
+    celle de la page de lecture (lib/anilist/fullMediaQuery.js) : les garder ne
+    retire rien à cette page. `relations` n'en est pas (la lecture y met
+    bannière et date de début), `siteUrl` survit déjà à la fusion. */
+const INFO_SHAPE_FIELDS = ["tags", "studios", "recommendations"];
+
 export async function upsertAnime(media: any): Promise<void> {
   const db = getTursoClient();
   if (!db) return;
@@ -251,6 +258,17 @@ export async function upsertAnime(media: any): Promise<void> {
   // objects we DO want the newer caller's version to win when they bother
   // to provide it. So we merge the partial OVER the existing.
   const merged = existing ? { ...existing, ...stripUndefined(media) } : media;
+
+  /* UNE COPIE COMPLÈTE NE SE DÉGRADE PAS (07/12/2026). La page de lecture
+     (getMediaMeta) écrit `tags`, `studios`, `recommendations` sans les
+     sous-champs de la fiche : la fusion en surface remplaçait les complets, la
+     ligne cessait d'être préchargeable (`missing why=info`), et la tâche de
+     nuit devait tout refaire. Mesuré le 07/12 : Naruto, Bleach… réallégés dans
+     l'heure qui suivait leur copie complète. Les champs de la fiche gardent
+     alors leur version complète ; le reste prend la nouvelle valeur. */
+  if (existing && hasInfoShape(existing) && !hasInfoShape(merged)) {
+    for (const k of INFO_SHAPE_FIELDS) if (k in existing) merged[k] = existing[k];
+  }
 
   // Use the merged status (so a partial payload that only had `id, title` still
   // gets the right TTL from the previously-stored status).

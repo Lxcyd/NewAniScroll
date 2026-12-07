@@ -1,6 +1,6 @@
 import { seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { waitUntil } from "@/lib/http/waitUntil";
-import { healLater, isOffline, noteBlocked } from "@/lib/anilist/offline";
+import { healLater, isOffline } from "@/lib/anilist/offline";
 
 /**
  * Anime-level facts MyAnimeList has and AniList does not, via Jikan.
@@ -166,10 +166,14 @@ export async function getMalMeta(
       return v;
     }
   }
-  /* Hors ligne (paquet de fiches) : pas d'attente de Jikan. Le titre devient
-     « manquant » et la copie est faite après la réponse (lib/anilist/offline). */
+  /* Hors ligne (paquet de fiches) : pas d'attente de Jikan, et PAS de titre
+     « manquant » (07/12/2026). MAL n'apporte que le titre français, l'âge
+     conseillé et un synopsis de secours : la fiche part sans, la copie se fait
+     après la réponse (lib/anilist/offline) et arrive au prochain rebâtissage.
+     Bloquer coûtait cher : Jikan injoignable ce jour-là, 9 459 des 10 466
+     copies étaient des marques « retry », et chacune rendait sa fiche non
+     préchargeable (clic en 0,5-1,2 s, ou « La fiche n'a pas pu s'ouvrir »). */
   if (isOffline()) {
-    noteBlocked(`mal:${idMal}`);
     healLater(`mal:${idMal}`, () => getMalMeta(idMal));
     return null;
   }
