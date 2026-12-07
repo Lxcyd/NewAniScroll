@@ -5,6 +5,17 @@ restent pas « par-dessous » à ralentir la page, **sans ralentir le
 chargement**. Chaque chantier ci-dessous dit pourquoi il n'ajoute aucune
 attente, et comment le mesurer avant et après.
 
+## État au 07/12/2026 (soir)
+
+| Chantier | État |
+| --- | --- |
+| A. Page dessous endormie | ✅ fait (`503fd392`) : `content-visibility: hidden` après le fondu, vidéos muettes arrêtées, héros suspendu (`setUnderAsleep`) |
+| B. Plafond mémoire | ✅ fait (`503fd392`) : LRU de 40 fiches, routeur à l'intention seulement, plus de re-parse |
+| C. Données allégées | ✅ fait (`51c6abd0`) : One Piece 75,7 → 32,2 Ko (11,3 → 5,7 Ko br), Frieren 23,8 → 16,8 Ko ; `FICHE_V` 2 |
+| D. CSS bloquant | ⏸️ **pas fait, volontairement** — voir §D « Pourquoi pas maintenant » |
+| E. Rendu de la fiche | ⏸️ **mesuré, rien à gagner** — voir §E |
+| F. JS commun | à faire en CI |
+
 ---
 
 ## 0. Ce qui est gardé en mémoire aujourd'hui (constaté dans le code)
@@ -168,6 +179,20 @@ depuis la fiche en dépend, ce bloc suit l'éditeur (chunk `dynamic` déjà à p
 *Mesure* : `perf-measure.mjs --compare` (FCP/LCP mobile 4G lente), fiche et
 accueil.
 
+**Pourquoi pas maintenant (07/12/2026).** En y regardant de près :
+- le CSS global est UN fichier immuable partagé par toutes les pages : le gain
+  ne vaut qu'à la toute première visite du site, plus jamais ensuite ;
+- les blocs utilisent `@apply` / `@layer` (Tailwind) et Next refuse le CSS
+  global hors `_app` : il faudrait soit réécrire des milliers de lignes en
+  modules CSS purs (régressions visuelles lecteur et profil), soit un fichier
+  construit à part — qui ne se recharge plus à chaud quand Luc itère sur le CSS
+  du studio en local, et peut laisser la page de lecture un instant sans style
+  sur une navigation interne ;
+- les bornes de blocs ci-dessus sont approximatives : l. 1335-1570 (« visual
+  primitives ») sert tout le site, pas le lecteur.
+À reprendre seulement avec un chiffre : FCP mobile première visite, avec et
+sans le bloc profil (Coverage de DevTools), et si le gain dépasse ~150 ms.
+
 ### E. Moins de travail de rendu dans la fiche elle-même
 
 1. **`content-visibility: auto` + `contain-intrinsic-size`** sur les sections
@@ -182,6 +207,14 @@ accueil.
 
 *Pas de ralentissement* : `contain-intrinsic-size` aux cotes réelles évite
 tout saut de la barre de défilement ; à mesurer avec le CLS.
+
+**Mesuré, pas fait (07/12/2026).** 795 éléments sur Frieren : loin du seuil où
+la mise en page coûte. Les 70 SVG sont 28 icônes répétées (17 étoiles, 17
+« lecture ») : 14 Ko bruts, presque rien une fois compressés — un sprite ne
+gagnerait pas 1 Ko br. Et `content-visibility: auto` sur les recommandations
+couperait leur préchargement à la vue (les IntersectionObserver de
+lib/fiche/viewport ne voient pas un contenu sauté) : leur ouverture serait
+plus lente, l'inverse du but.
 
 ### F. Plus tard : le JS commun
 
