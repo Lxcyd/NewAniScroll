@@ -1,10 +1,45 @@
-import { Html, Head, Main, NextScript } from "next/document";
+import Document, { Html, Head, Main, NextScript, type DocumentContext, type DocumentInitialProps } from "next/document";
 import { EARLY_SOURCE_SCRIPT } from "@/lib/watch/earlySource";
+import { createServerI18n, inlineJson, SSR_GLOBAL, type I18nSnapshot } from "@/lib/i18n/ssr";
 
-export default function Document() {
-  return (
-    <Html lang="en">
+type Props = DocumentInitialProps & { i18nSnapshot: I18nSnapshot | null };
+
+/**
+ * UNE URL /fr EST RENDUE EN FRANÇAIS (07/12/2026, lib/i18n/ssr.ts).
+ *
+ * next.config.js réécrit `/fr/...` vers la page `/en/...` avec `__lang=fr` ;
+ * c'est la seule trace de la langue côté serveur (les pages n'ont pas d'arbre
+ * /fr). Une page statique (sans getServerSideProps) n'a pas de requête au
+ * rendu : elle reste en anglais et bascule au client, comme avant.
+ */
+export default class AppDocument extends Document<Props> {
+  static async getInitialProps(ctx: DocumentContext): Promise<Props> {
+    if (ctx.query?.__lang !== "fr") {
+      return { ...(await Document.getInitialProps(ctx)), i18nSnapshot: null };
+    }
+    const s = createServerI18n("fr");
+    const renderPage = ctx.renderPage;
+    ctx.renderPage = () =>
+      renderPage({
+        enhanceApp: (App: any) =>
+          function AppFr(props: any) {
+            return <App {...props} serverI18n={s.instance} />;
+          },
+      });
+    const initial = await Document.getInitialProps(ctx);
+    return { ...initial, i18nSnapshot: s.snapshot() };
+  }
+
+  render() {
+    const snap = this.props.i18nSnapshot;
+    return (
+    <Html lang={snap?.lang ?? "en"}>
       <Head>
+        {/* Avant tout script de l'application : lib/i18n/config.ts le lit en
+            s'évaluant, pour hydrater dans la langue de ce HTML. */}
+        {snap && (
+          <script dangerouslySetInnerHTML={{ __html: `window.${SSR_GLOBAL}=${inlineJson(snap)}` }} />
+        )}
         {/* Premier de tout, et volontairement : il demande la video pendant que
             le bundle se telecharge, au lieu d'attendre derriere lui. Pose ici
             plutot que dans le <Head> de la page de lecture — c'est le seul
@@ -37,5 +72,6 @@ export default function Document() {
         <NextScript />
       </body>
     </Html>
-  );
+    );
+  }
 }

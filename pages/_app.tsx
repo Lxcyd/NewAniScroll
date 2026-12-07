@@ -29,6 +29,7 @@ import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { useTranslation } from "react-i18next";
 import type { AppProps } from "next/app";
+import type { i18n as I18n } from "i18next";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
 import { AfterLoad } from "@/lib/ui/afterLoad";
@@ -522,7 +523,8 @@ function formatBroadcastDates(text: string): string {
 export default function App({
   Component,
   pageProps: { session, ...pageProps },
-}: AppProps) {
+  serverI18n,
+}: AppProps & { serverI18n?: I18n }) {
   const router = useRouter();
 
   /* PAS DE PRECHARGEMENT « PARCE QUE VISIBLE » SUR ECRAN TACTILE (25/11/2026,
@@ -929,7 +931,7 @@ export default function App({
         refetchInterval={0}
         refetchOnWindowFocus={false}
       >
-        <I18nProvider>
+        <I18nProvider instance={serverI18n}>
         <SearchProvider>
           <WatchPageProvider>
             <SkeletonTheme baseColor="#232329" highlightColor="#2a2a32">
