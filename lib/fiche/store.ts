@@ -187,6 +187,9 @@ export function loadFiche(
  * préchargée, sinon les données de la page (`/_next/data`, l'ancien chemin,
  * qui peut appeler AniList : jamais à la simple vue).
  */
+/** Erreur de `loadFicheOrPage` : le site a été redéployé depuis le chargement de l'onglet. */
+export const STALE_BUILD = "stale-build";
+
 export function loadFicheOrPage(id: number, prio: Prio): Promise<any> {
   return loadFiche(id, prio).then((props) => {
     if (props) return props;
@@ -194,6 +197,11 @@ export function loadFicheOrPage(id: number, prio: Prio): Promise<any> {
     if (!href) throw new Error("routeur absent");
     return schedule(`page:${id}`, prio, async () => {
       const r = await fetch(href, { credentials: "same-origin", headers: { "x-nextjs-data": "1" } });
+      /* Un 404 en HTML (pas le `{notFound}` JSON de la page) : l'onglet est
+         d'un build précédent, ses URL de données n'existent plus (07/12/2026,
+         onglet ouvert avant un déploiement). Next recharge dans ce cas ; la
+         pop-up fait de même à l'ouverture (FicheSheet). */
+      if (r.status === 404 && !(r.headers.get("content-type") || "").includes("json")) throw new Error(STALE_BUILD);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
       if (!j?.pageProps || j.pageProps.__N_REDIRECT || j.notFound) throw new Error("redirection");

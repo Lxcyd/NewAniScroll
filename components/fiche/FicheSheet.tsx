@@ -52,7 +52,7 @@ import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { P, background, dropWaiting, foreground } from "@/lib/fiche/scheduler";
-import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage, newPage, readyProps, seedReady } from "@/lib/fiche/store";
+import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage, newPage, readyProps, seedReady, STALE_BUILD } from "@/lib/fiche/store";
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
@@ -412,6 +412,10 @@ export default function FicheSheet() {
         })
         .catch((e) => {
           if (seq !== openSeq.current) return;
+          /* Site redéployé depuis l'ouverture de l'onglet : l'URL est déjà
+             celle de la fiche, la recharger ouvre la page complète à jour. */
+          if (e?.message === STALE_BUILD || e?.name === "ChunkLoadError" || /Loading (CSS )?chunk/.test(String(e?.message)))
+            return void window.location.reload();
           setError(String(e?.message || e));
           background();
         });
