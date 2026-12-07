@@ -46,15 +46,33 @@ const PAGE = 200;
   const t0 = Date.now();
   const n = { titres: 0, logo: 0, fond: 0, sansTmdb: 0, banniereMesuree: 0, erreurs: 0 };
 
-  for (let off = OFFSET; off < OFFSET + LIMIT; off += PAGE) {
-    const rows = (
-      await db.execute({
-        sql: `SELECT id, json_extract(data, '$.bannerImage') AS banner FROM anime
-              ORDER BY popularity DESC LIMIT ? OFFSET ?`,
-        args: [Math.min(PAGE, OFFSET + LIMIT - off), off],
-      })
-    ).rows.map((r: any) => ({ id: Number(r.id), banner: (r.banner as string | null) || null }));
+  /* Pagination par curseur, dans l'ordre de l'index (popularité puis id,
+     décroissants) : ~2 lignes lues par titre. Un OFFSET relisait toutes les
+     lignes d'avant à chaque page (~1,3 M pour le catalogue) et un `OR` sur le
+     curseur faisait perdre l'index (14 319 lignes pour 200, mesuré le 07/12).
+     Seule la première page paie l'éventuel --offset. */
+  const cols = "SELECT id, popularity, json_extract(data, '$.bannerImage') AS banner FROM anime";
+  const read = async (sql: string, args: any[]) =>
+    (await db.execute({ sql, args })).rows.map((r: any) => ({
+      id: Number(r.id),
+      pop: Number(r.popularity ?? 0),
+      banner: (r.banner as string | null) || null,
+    }));
+  let cursor: { pop: number; id: number } | null = null;
+  for (let done = 0; done < LIMIT; ) {
+    const size = Math.min(PAGE, LIMIT - done);
+    let rows;
+    if (!cursor) {
+      rows = await read(`${cols} ORDER BY popularity DESC, id DESC LIMIT ? OFFSET ?`, [size, OFFSET]);
+    } else {
+      /* La fin des ex æquo de la page précédente, puis la suite. */
+      rows = await read(`${cols} WHERE popularity = ? AND id < ? ORDER BY id DESC LIMIT ?`, [cursor.pop, cursor.id, size]);
+      if (rows.length < size)
+        rows.push(...(await read(`${cols} WHERE popularity < ? ORDER BY popularity DESC, id DESC LIMIT ?`, [cursor.pop, size - rows.length])));
+    }
     if (!rows.length) break;
+    cursor = { pop: rows[rows.length - 1].pop, id: rows[rows.length - 1].id };
+    done += rows.length;
 
     let next = 0;
     const worker = async () => {
@@ -77,7 +95,7 @@ const PAGE = 200;
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-    console.log(`  ${off + rows.length - OFFSET}/${LIMIT} — ${Math.round((Date.now() - t0) / 1000)} s — ${JSON.stringify(n)}`);
+    console.log(`  ${done}/${LIMIT} — ${Math.round((Date.now() - t0) / 1000)} s — ${JSON.stringify(n)}`);
   }
   console.log(`fini en ${Math.round((Date.now() - t0) / 1000)} s : ${JSON.stringify(n)}`);
   process.exit(0);
