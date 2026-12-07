@@ -10,11 +10,17 @@ attente, et comment le mesurer avant et après.
 | Chantier | État |
 | --- | --- |
 | A. Page dessous endormie | ✅ fait (`503fd392`) : `content-visibility: hidden` après le fondu, vidéos muettes arrêtées, héros suspendu (`setUnderAsleep`) |
-| B. Plafond mémoire | ✅ fait (`503fd392`) : LRU de 40 fiches, routeur à l'intention seulement, plus de re-parse |
+| B. Plafond mémoire | ✅ fait (`503fd392`, `a133944b`) : LRU de 40 fiches, routeur à l'intention seulement, plus de re-parse |
 | C. Données allégées | ✅ fait (`51c6abd0`) : One Piece 75,7 → 32,2 Ko (11,3 → 5,7 Ko br), Frieren 23,8 → 16,8 Ko ; `FICHE_V` 2 |
 | D. CSS bloquant | ⏸️ **pas fait, volontairement** — voir §D « Pourquoi pas maintenant » |
 | E. Rendu de la fiche | ⏸️ **mesuré, rien à gagner** — voir §E |
 | F. JS commun | à faire en CI |
+
+Vérifié au CDP sur dev (accueil → fiche → croix) : page dessous en
+`content-visibility: hidden`, barre du héros en pause, **0 image** téléchargée
+en 10 s de fiche ouverte (une bannière de 250-350 Ko toutes les 8 s avant),
+défilement rendu exact (900 px), `router.sdc` 15 → 1 copie à l'ouverture,
+34 fiches préchargées sur l'accueil : 183 → 134 Ko.
 
 ---
 
