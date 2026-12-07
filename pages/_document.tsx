@@ -7,14 +7,20 @@ type Props = DocumentInitialProps & { i18nSnapshot: I18nSnapshot | null };
 /**
  * UNE URL /fr EST RENDUE EN FRANÇAIS (07/12/2026, lib/i18n/ssr.ts).
  *
- * next.config.js réécrit `/fr/...` vers la page `/en/...` avec `__lang=fr` ;
- * c'est la seule trace de la langue côté serveur (les pages n'ont pas d'arbre
- * /fr). Une page statique (sans getServerSideProps) n'a pas de requête au
- * rendu : elle reste en anglais et bascule au client, comme avant.
+ * next.config.js réécrit `/fr/...` vers la page `/en/...` (il n'y a pas
+ * d'arbre /fr) : la langue se lit sur le chemin D'ORIGINE, `ctx.asPath`. Un
+ * paramètre posé par la réécriture (`?__lang=fr`, essayé le 07/12) n'arrive
+ * pas à la page sur Vercel. `req.url` en second : c'est l'URL d'origine en
+ * production. Une page statique (sans getServerSideProps) n'a pas de requête
+ * au rendu : elle reste en anglais et bascule au client, comme avant.
  */
+function isFrench(ctx: DocumentContext): boolean {
+  const path = ctx.asPath || ctx.req?.url || "";
+  return path === "/fr" || path.startsWith("/fr/") || path.startsWith("/fr?");
+}
 export default class AppDocument extends Document<Props> {
   static async getInitialProps(ctx: DocumentContext): Promise<Props> {
-    if (ctx.query?.__lang !== "fr") {
+    if (!isFrench(ctx)) {
       return { ...(await Document.getInitialProps(ctx)), i18nSnapshot: null };
     }
     const s = createServerI18n("fr");

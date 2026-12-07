@@ -476,21 +476,17 @@ module.exports = withPWA({
           },
         ],
         missing: [{ type: "query", key: "__m" }],
-        destination: `/en/anime/:id/:rest*?__m=1${lang === "fr" ? "&__lang=fr" : ""}`,
+        destination: "/en/anime/:id/:rest*?__m=1",
         })),
       ],
       afterFiles: [
-        /* `__lang=fr` : la seule trace de la langue au rendu serveur — sans
-           elle, pages/_document.tsx rend l'anglais (lib/i18n/ssr.ts,
-           07/12/2026). L'URL de la page /fr est distincte de celle de /en, donc
-           deux entrées de cache au bord, comme avant. */
         {
           source: "/fr",
-          destination: "/en?__lang=fr",
+          destination: "/en",
         },
         {
           source: "/fr/:path*",
-          destination: "/en/:path*?__lang=fr",
+          destination: "/en/:path*",
         },
       ],
     };
