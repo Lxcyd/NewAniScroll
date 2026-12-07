@@ -130,16 +130,25 @@ ouvre la fiche de l'aperçu (ce que le visiteur voit sous sa souris).
 ### Reste, côté bureau (décisions de Luc)
 
 1. **Titres sans copie (`missing: info`)** : 10 cartes sur 65 de l'accueil,
-   3 sur 8 du planning. Leur clic passe par `/_next/data` → AniList :
-   0,5 à 1,2 s au lieu de ~200 ms, et des points AniList. `healLater` répare
-   MAL, TMDB et bannières mais pas la copie AniList (voulu : quota). Piste :
-   que la tâche catalogue copie tous les titres montrés par l'accueil et le
-   planning (requêtes `id_in`, une fois par titre).
+   3 sur 8 du planning, 0,5 à 1,2 s au lieu de ~200 ms. **Cause trouvée le
+   07/12** : la tâche de nuit tourne sur main avec l'ancienne requête allégée
+   et réallège chaque nuit ~1 000 titres en diffusion — ceux de l'accueil et
+   du planning. Le correctif (112f2a1c, 05/12) n'est que sur dev. Branche
+   `fix/cron-catalogue-complet` prête depuis origin/main (scripts de la tâche
+   seulement), **PR à ouvrir par Luc**. La tâche était en plus rouge depuis le
+   06/12 : AniList refuse plus de 8 alias du même champ (personnages et choix
+   d'avatar demandaient 10 pages par requête, corrigé a37e4baf). Relance
+   depuis dev le 07/12 en attendant.
 2. **Bouton pause au centre de la bande-annonce** : un clic pile au centre,
    contrôles affichés, met en pause au lieu d'ouvrir.
-3. **HTML de `/fr` rendu en anglais** : titres de rangées en anglais
-   ~110-250 ms. Vrai correctif = rendu serveur par langue (chantier noté
-   dans lib/i18n/I18nProvider.tsx).
+3. **HTML de `/fr` rendu en anglais** — FAIT le 07/12 (3dde0a2a, 6348962b) :
+   une instance i18next par requête (lib/i18n/ssr.ts) quand le chemin
+   d'origine commence par /fr ; le document embarque les seules chaînes lues
+   (~1,3 ko, +0,7 ko compressé sur l'accueil). Mesuré sur dev : accueil, fiche,
+   planning, recherche en français dès la première image, 0 erreur
+   d'hydratation. Restent en anglais au rendu les pages statiques (populaires,
+   paramètres… : bascule en ~30 ms) et une URL /en vue par un visiteur
+   français.
 4. **L'aperçu cache la flèche droite** du carrousel (ci-dessus).
 
 ## Plan
