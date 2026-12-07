@@ -53,7 +53,9 @@ const ONLY_IDS = opt("ids", "")
 
 const PER_REQUEST = 50; /* id_in : le plafond de Page.perPage */
 const FOLLOW_CHUNK = 25; /* les animes à suite : réponses plus lourdes */
-const WINDOW = 10; /* pages par requête de suite (10 × ~10 de complexité) */
+/* Pages par requête de suite. 8 au plus : depuis le 06/12/2026 AniList refuse
+   (HTTP 400) plus de 8 alias du même champ — la tâche plantait chaque nuit. */
+const WINDOW = 8;
 const MAX_PAGES = 60; /* 1 500 personnages — One Piece en a ~820 */
 const REQUEST_DELAY_MS = 2100;
 
