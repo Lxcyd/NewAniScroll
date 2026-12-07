@@ -294,7 +294,7 @@ export default function FanartsByAnimePage() {
           <div className="flex items-center gap-4">
             <Link
               href="/admin"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 ring-1 ring-white/10 hover:ring-white/30 text-white/80 text-sm font-karla transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 ring-1 ring-white/10 hover:ring-white/30 text-white/80 text-sm font-karla transition-[background-color,box-shadow]"
               title="Retour au panel admin"
             >
               <ArrowLeftIcon className="w-4 h-4" />
@@ -681,7 +681,7 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 py-1 rounded-full text-xs font-karla transition-all ${color} ${
+      className={`px-3 py-1 rounded-full text-xs font-karla transition-[box-shadow] ${color} ${
         active
           ? "ring-2 ring-white/80 shadow-[0_0_12px_rgba(255,255,255,0.25)]"
           : "hover:ring-1 hover:ring-white/40"

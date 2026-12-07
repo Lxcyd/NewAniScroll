@@ -63,10 +63,141 @@ html.tab-hidden *::after {
 .as-route-skeleton {
   animation: as-fade-in 0.12s ease-out both;
 }
+
+/* ── LE VOCABULAIRE DE MOUVEMENT DU SITE (docs/FLUIDITE-PLAN.md, 07/12/2026) ──
+
+   Trois durees, deux courbes, pour TOUT le site : une transition ecrite
+   ailleurs avec d'autres valeurs est un oubli, pas un choix.
+
+   `prefers-reduced-motion: reduce` — LA REGLE, generalisee le 07/12/2026 (Luc :
+   « vas-y ») apres l'avoir appliquee au cas par cas depuis septembre : Windows
+   livre « Effets d'animation » desactive sur beaucoup de postes, dont celui de
+   Luc, et Chrome repond alors `reduce` sans que personne ait rien demande au
+   site. Sous `reduce` on GARDE les fondus et les transitions courtes
+   (<= 250 ms) ; on ne retire que les grands deplacements, le parallaxe, les
+   zooms lents et les boucles decoratives. Le bloc `reduce` ci-dessous ne fait
+   donc que raboter l'amplitude (`--as-rise`), jamais l'opacite. */
+:root {
+  --as-dur-1: 120ms; /* survol, appui, couleur */
+  --as-dur-2: 200ms; /* fondu d'image, onglet, menu */
+  --as-dur-3: 320ms; /* entree de page, fenetre */
+  --as-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1); /* tout ce qui entre */
+  --as-ease-in: cubic-bezier(0.4, 0, 1, 1); /* tout ce qui sort */
+  --as-rise: 6px; /* amplitude d'une entree */
+}
 @media (prefers-reduced-motion: reduce) {
-  .as-route-skeleton {
-    animation: none;
+  :root {
+    --as-rise: 0px;
   }
+}
+
+/* Entree : fondu + montee courte. Ne JAMAIS la poser sur ce que le HTML sert
+   au premier affichage (l'image principale surtout) : un element anime n'est
+   compte peint qu'a la fin de l'animation (leçon du fondu d'app-shell retire
+   le 07/12, +0,65 s de LCP compte). */
+@keyframes as-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--as-rise), 0);
+  }
+}
+.as-enter {
+  animation: as-enter var(--as-dur-2) var(--as-ease-out) both;
+}
+/* Cascade : chaque element porte son rang dans `--i` (0, 1, 2…) ; au-dela du
+   8e, plus de decalage, pour qu'une grande grille n'attende pas sa fin. */
+.as-stagger {
+  animation: as-enter var(--as-dur-2) var(--as-ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 30ms);
+}
+/* Fondu seul, pour un contenu qui en remplace un autre au meme endroit
+   (onglet, squelette -> contenu). */
+.as-crossfade {
+  animation: as-fade-in var(--as-dur-2) var(--as-ease-out) both;
+}
+/* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Opacite seule :
+   la barre du haut, identique des deux cotes, reste immobile. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--as-dur-2);
+  animation-timing-function: var(--as-ease-out);
+}
+/* Le squelette de navigation fait partie de l'ancienne image, pas de la
+   nouvelle : c'est lui qui se fond dans la page d'arrivee. */
+html.as-vt-commit .as-route-skeleton {
+  display: none;
+}
+/* FENETRES ET MENUS : une seule entree, une seule sortie (phase 3 du plan).
+   `as-overlay` sur le voile, `as-dialog` sur le panneau, `as-menu` sur un menu
+   deroulant (il part de son coin d'accroche : poser `origin-top-right`…).
+   La sortie se declenche par `data-state="out"` (lib/hooks/usePresence). */
+@keyframes as-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes as-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--as-rise) * 1.5), 0) scale(0.96);
+  }
+}
+@keyframes as-dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes as-menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--as-rise) * -0.66), 0) scale(0.97);
+  }
+}
+.as-overlay {
+  animation: as-fade-in var(--as-dur-2) var(--as-ease-out) both;
+}
+.as-overlay[data-state="out"] {
+  animation: as-fade-out 120ms var(--as-ease-in) both;
+  pointer-events: none;
+}
+.as-dialog {
+  animation: as-dialog-in var(--as-dur-2) var(--as-ease-out) both;
+}
+[data-state="out"] > .as-dialog,
+.as-dialog[data-state="out"] {
+  animation: as-dialog-out 120ms var(--as-ease-in) both;
+}
+.as-menu {
+  animation: as-menu-in 160ms var(--as-ease-out) both;
+}
+.as-menu[data-state="out"] {
+  animation: as-fade-out 100ms var(--as-ease-in) both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes as-dialog-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes as-dialog-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes as-menu-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+/* Retour d'appui : tout ce qui se clique repond au doigt avant le resultat. */
+.as-press {
+  transition: transform var(--as-dur-1) var(--as-ease-out);
+}
+.as-press:active {
+  transform: scale(0.97);
 }
 .as-pop-in {
   animation: as-pop-in 0.35s ease both;
@@ -3651,9 +3782,13 @@ html.as-dragging .as-nudge {
 .as-widget-pop {
   animation: as-widget-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* Sous `reduce` : le fondu reste, l'echelle et la descente partent (regle du
+   vocabulaire de mouvement, en tete de fichier). */
 @media (prefers-reduced-motion: reduce) {
-  .as-widget-pop {
-    animation-duration: 0.01s;
+  @keyframes as-widget-pop {
+    from {
+      opacity: 0;
+    }
   }
 }
 

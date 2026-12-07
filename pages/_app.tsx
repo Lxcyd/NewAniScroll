@@ -6,7 +6,7 @@ import "react-loading-skeleton/dist/skeleton.css";
 import "../styles/mobile.css";
 import Head from "next/head";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/router";
+import Router, { useRouter } from "next/router";
 import NextNProgress from "nextjs-progressbar";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
@@ -32,6 +32,8 @@ import type { AppProps } from "next/app";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
 import { AfterLoad } from "@/lib/ui/afterLoad";
+import { installPageTransitions } from "@/lib/ui/pageTransition";
+import { installImageFade } from "@/lib/ui/imageFade";
 
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
@@ -544,6 +546,14 @@ export default function App({
     r.__prefetchTactile = true;
     return null;
   });
+
+  /* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Sur l'instance
+     REELLE du routeur (`Router.router`) : celle de useRouter est une copie
+     publique, sans `sub`. */
+  useEffect(() => {
+    installPageTransitions((Router as any).router);
+    installImageFade();
+  }, []);
 
   // Inject the theme colors from lib/theme.ts as CSS custom properties on
   // :root so every component (Tailwind utilities, raw CSS, inline styles)

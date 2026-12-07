@@ -5,6 +5,32 @@ chargement des pages a beaucoup aidé mais c'est encore un peu lent et ça manqu
 de fluidité ». Ce plan couvre tout le site, par phase. Chaque phase se mesure
 avant et après, et part en un push sur dev.
 
+## État au 07/12/2026 (soir)
+
+Décisions (Luc : « vas-y procède », choix recommandés retenus) : sous `reduce`
+on garde les fondus, on retire les grands mouvements ; intensité sobre ;
+phase 6 après validation des autres.
+
+| Phase | État |
+| --- | --- |
+| 0 fondations | ✅ jetons `--as-dur-*` / `--as-ease-*` / `--as-rise` + classes `as-enter`, `as-stagger`, `as-crossfade`, `as-press` (globals.css), clés Tailwind `duration-as1..3`, `ease-as-out/in` ; règle `reduce` généralisée ; banc `tools/browser-check/smooth-measure.mjs` |
+| 1 navigation | ✅ fondu enchaîné entre pages par View Transitions accroché à `router.sub` (lib/ui/pageTransition.ts) ; le squelette se fond dans la page |
+| 2 contenu | ✅ images en fondu au chargement (lib/ui/imageFade.ts) ; onglets de la fiche (souligné qui glisse, corps en fondu, clic en `startTransition`) ; cascade sur recherche et catalogue. ⏸️ 2.5 (framer hors de l'accueil) **reporté** : ses fonctions d'animation se chargent déjà en différé depuis le 07/12, et le réécrire touche l'élément LCP pour ~30 Ko |
+| 3 fenêtres | ✅ `usePresence` + `as-overlay` / `as-dialog` / `as-menu` : confirmation, sens de synchro, connexion, Nouveautés, notifications ; menu du compte au survol |
+| 4 micro | ✅ 46 `transition-all` → propriétés explicites (6 gardés : dégradés, panneaux Headless UI) |
+| 5 fluidité | 🔎 mesure faite : PC fluide ; à CPU ×4, **recherche** 30 images perdues (p95 25 ms), ouverture de la pop-up fiche 125 ms bloquants. Flous : aucun sur un élément fixe public (5.1 sans objet) |
+
+Mesure de référence (dev, 07/12, avant tout changement, `reduce` actif) :
+
+| Page | PC : perdues / p95 | CPU ×4 : perdues / p95 / LoAF |
+| --- | --: | --: |
+| accueil | 2 / 4,3 ms | 4 / 8,4 ms / 0 |
+| fiche One Piece | 0 / 4,3 ms | 9 / 8,4 ms / 0 |
+| recherche | 0 / 8,4 ms | **30 / 25 ms / 6** |
+| planning | 0 / 4,3 ms | 0 / 4,3 ms / 0 |
+| populaires | 1 / 4,3 ms | 8 / 8,4 ms / 5 |
+| clic accueil → fiche (pop-up) | 1 perdue | 6 perdues, 2 LoAF, 125 ms bloquants |
+
 ## 0. Le constat (inventaire du code, 07/12)
 
 | Constat | Où | Effet ressenti |

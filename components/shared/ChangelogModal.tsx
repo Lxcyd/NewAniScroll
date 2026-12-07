@@ -102,13 +102,13 @@ function ChangelogOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-4"
+      className="as-overlay fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
       onWheel={onWheelBackdrop}
     >
       <div
         ref={panelRef}
-        className="relative w-full max-w-2xl max-h-[70vh] overflow-y-auto rounded-card bg-as-card ring-1 ring-white/10 shadow-2xl"
+        className="as-dialog relative w-full max-w-2xl max-h-[70vh] overflow-y-auto rounded-card bg-as-card ring-1 ring-white/10 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         style={{ overscrollBehavior: "contain" }}
       >

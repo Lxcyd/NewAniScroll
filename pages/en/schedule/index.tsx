@@ -377,7 +377,7 @@ export default function Schedule({ schedule }: any) {
               <button
                 type="button"
                 onClick={() => setFilterDay("All")}
-                className={`hover:text-action transition-all duration-200 ease-out cursor-pointer ${
+                className={`hover:text-action transition-[color] duration-200 ease-out cursor-pointer ${
                   filterDay === "All" ? "text-action" : ""
                 }`}
               >
@@ -393,7 +393,7 @@ export default function Schedule({ schedule }: any) {
                     setFilterDay(i);
                     setLoading(false);
                   }}
-                  className={`py-2 lg:py-0 outline-none hover:text-action transition-all duration-200 ease-out cursor-pointer ${
+                  className={`py-2 lg:py-0 outline-none hover:text-action transition-colors duration-200 ease-out cursor-pointer ${
                     filterDay === i ? "text-action" : ""
                   }`}
                 >
@@ -490,10 +490,10 @@ export default function Schedule({ schedule }: any) {
                                   className="w-[50px] h-[65px] object-cover shrink-0"
                                 />
                                 <div className="flex flex-col justify-center font-karla p-2">
-                                  <h1 className="font-semibold line-clamp-1 text-sm group-hover:text-action transition-all duration-200 ease-out">
+                                  <h1 className="font-semibold line-clamp-1 text-sm group-hover:text-action transition-[color] duration-200 ease-out">
                                     {pickTitle(m.title, titlePref)}
                                   </h1>
-                                  <p className="text-gray-400 group-hover:text-action/80 transition-all duration-200 ease-out">
+                                  <p className="text-gray-400 group-hover:text-action/80 transition-[color] duration-200 ease-out">
                                     Ep {s?.episode}{" "}
                                     {timeStamptoHour(s.airingAt, i18n.language)}
                                   </p>
@@ -605,10 +605,10 @@ export default function Schedule({ schedule }: any) {
                             className="w-[50px] h-[65px] object-cover shrink-0 rounded-l"
                           />
                           <div className="flex flex-col justify-center font-karla p-2">
-                            <h1 className="font-semibold line-clamp-1 text-sm group-hover:text-action transition-all duration-200 ease-out">
+                            <h1 className="font-semibold line-clamp-1 text-sm group-hover:text-action transition-[color] duration-200 ease-out">
                               {pickTitle(m.title, titlePref)}
                             </h1>
-                            <p className="text-gray-400 group-hover:text-action/80 transition-all duration-200 ease-out">
+                            <p className="text-gray-400 group-hover:text-action/80 transition-[color] duration-200 ease-out">
                               Ep {s.episode} {timeStamptoHour(s.airingAt, i18n.language)}
                             </p>
                           </div>

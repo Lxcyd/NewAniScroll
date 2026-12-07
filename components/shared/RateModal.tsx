@@ -78,14 +78,14 @@ export default function RateModal({ toggle, setToggle, session }: Props) {
     <div
       aria-hidden={!toggle}
       onClick={close}
-      className={`fixed inset-0 z-[120] max-lg:z-[10000] flex items-center justify-center px-4 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[120] max-lg:z-[10000] flex items-center justify-center px-4 transition-opacity duration-as2 ease-as-out ${
         toggle ? "opacity-100" : "opacity-0 pointer-events-none"
       }`}
       style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-sm rounded-2xl bg-secondary ring-1 ring-white/10 shadow-2xl p-6 text-white font-karla transition-all duration-300 ${
+        className={`w-full max-w-sm rounded-2xl bg-secondary ring-1 ring-white/10 shadow-2xl p-6 text-white font-karla transition-[opacity,transform] duration-as2 ease-as-out ${
           toggle ? "translate-y-0 scale-100" : "translate-y-4 scale-95"
         }`}
       >

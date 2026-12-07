@@ -101,7 +101,10 @@ export default function CatalogGrid({
           {data?.map((i, index) => (
             <div
               key={index}
-              className="flex flex-col items-center w-[150px] lg:w-[180px]"
+              /* Les cartes arrivent toutes cote client (page 1 comprise) : en
+                 cascade, par lot (plan fluidite, 07/12/2026). */
+              className="as-stagger flex flex-col items-center w-[150px] lg:w-[180px]"
+              style={{ ["--i" as any]: index % 24 }}
               {...previewAnchor(i.id)}
             >
               <Link
@@ -114,7 +117,7 @@ export default function CatalogGrid({
                   alt={pickTitle(i.title, titlePref)}
                   width={500}
                   height={500}
-                  className="w-[140px] h-[190px] lg:w-[170px] lg:h-[230px] object-cover rounded hover:scale-105 scale-100 transition-all duration-200 ease-out"
+                  className="w-[140px] h-[190px] lg:w-[170px] lg:h-[230px] object-cover rounded hover:scale-105 scale-100 transition-transform duration-200 ease-out"
                 />
               </Link>
               <Link

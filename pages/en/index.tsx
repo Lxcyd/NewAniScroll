@@ -792,7 +792,7 @@ function HeroBanner({
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => onPlay(active.id)}
-                      className="inline-flex items-center gap-2 rounded-full bg-action px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider shadow-lg shadow-action/40 outline-none focus:outline-none focus-visible:outline-none transition-all hover:bg-action/90 hover:scale-[1.03]"
+                      className="inline-flex items-center gap-2 rounded-full bg-action px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider shadow-lg shadow-action/40 outline-none focus:outline-none focus-visible:outline-none transition-[transform,background-color] hover:bg-action/90 hover:scale-[1.03]"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -838,7 +838,7 @@ function HeroBanner({
                     type="button"
                     aria-label={`Go to trending ${i + 1}`}
                     onClick={() => go(i, i > idx ? 1 : -1)}
-                    className={`relative h-1.5 w-12 max-lg:w-7 overflow-hidden rounded-full transition-all ${
+                    className={`relative h-1.5 w-12 max-lg:w-7 overflow-hidden rounded-full transition-colors ${
                       isActive ? "bg-white/20" : "bg-white/30 hover:bg-white/50"
                     }`}
                   >
@@ -889,7 +889,7 @@ function HeroBanner({
                       type="button"
                       aria-label="Previous trending"
                       onClick={prev}
-                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-all hover:bg-action hover:scale-110"
+                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-[transform,background-color] hover:bg-action hover:scale-110"
                     >
                       <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
                         <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
@@ -899,7 +899,7 @@ function HeroBanner({
                       type="button"
                       aria-label="Next trending"
                       onClick={next}
-                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-all hover:bg-action hover:scale-110"
+                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-[transform,background-color] hover:bg-action hover:scale-110"
                     >
                       <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
                         <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
@@ -921,7 +921,7 @@ function HeroBanner({
                       // markup — see railHeld.
                       {...previewAnchor(e.id)}
                       onClick={() => go(realIdx, k === 0 ? 0 : 1)}
-                      className={`group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-all duration-300 hover:scale-[1.06] ${
+                      className={`group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-[transform,border-color] duration-300 hover:scale-[1.06] ${
                         isCurrent
                           ? "border-2 border-action"
                           : "border border-white/10 hover:border-action/60"
@@ -1312,7 +1312,7 @@ export default function Home({
                 className="hidden text-center relative lg:flex justify-center group"
               >
                 {sessions?.user.name}
-                <span className="absolute text-sm z-50 w-20 text-center bottom-11 text-white shadow-lg opacity-0 bg-secondary p-1 rounded-md font-karla font-light invisible group-hover:visible group-hover:opacity-100 duration-300 transition-all">
+                <span className="absolute text-sm z-50 w-20 text-center bottom-11 text-white shadow-lg opacity-0 bg-secondary p-1 rounded-md font-karla font-light invisible group-hover:visible group-hover:opacity-100 duration-300 transition-[opacity,visibility]">
                   Sign Out
                 </span>
               </button>

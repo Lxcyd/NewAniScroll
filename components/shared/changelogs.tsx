@@ -241,7 +241,7 @@ function PopupCarousel({ images }: { images: PopupImage[] }) {
               aria-label={`${k + 1} / ${n}`}
               aria-current={k === i}
               onClick={() => go(k)}
-              className={`h-2 rounded-full outline-none transition-all focus-visible:ring-2 focus-visible:ring-action/60 ${k === i ? "w-5 bg-action" : "w-2 bg-white/25 hover:bg-white/45"}`}
+              className={`h-2 rounded-full outline-none transition-[background-color,box-shadow] focus-visible:ring-2 focus-visible:ring-action/60 ${k === i ? "w-5 bg-action" : "w-2 bg-white/25 hover:bg-white/45"}`}
             />
           ))}
         </div>

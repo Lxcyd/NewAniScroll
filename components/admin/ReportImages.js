@@ -46,7 +46,7 @@ export default function ReportImages({ id, count, size = "w-14 h-14" }) {
         .map((src, j) => (
           <button type="button" key={j} onClick={() => openImageInNewTab(src)} className={`block ${size}`} title="Open full size">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" className="w-full h-full rounded object-cover ring-1 ring-white/10 hover:ring-action transition-all" />
+            <img src={src} alt="" className="w-full h-full rounded object-cover ring-1 ring-white/10 hover:ring-action transition-[box-shadow]" />
           </button>
         ))}
     </div>

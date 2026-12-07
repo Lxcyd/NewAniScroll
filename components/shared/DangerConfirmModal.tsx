@@ -15,6 +15,7 @@
 
 import { useTranslation } from "react-i18next";
 import HoldButton from "./HoldButton";
+import { usePresence } from "@/lib/hooks/usePresence";
 
 export default function DangerConfirmModal({
   open,
@@ -43,15 +44,17 @@ export default function DangerConfirmModal({
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  if (!open) return null;
+  const presence = usePresence(open);
+  if (!presence.mounted) return null;
 
   return (
     <div
       role="alertdialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
+      data-state={presence.state}
+      className="as-overlay fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
     >
-      <div className="w-full max-w-sm rounded-xl bg-secondary ring-1 ring-white/10 p-6">
+      <div className="as-dialog w-full max-w-sm rounded-xl bg-secondary ring-1 ring-white/10 p-6">
         <h3 className="text-lg font-semibold mb-2">{title}</h3>
         <p className="text-white/70 text-sm leading-relaxed">{body}</p>
 

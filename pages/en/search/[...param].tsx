@@ -427,14 +427,14 @@ export default function Card({
 
             <div className="flex gap-2">
               <div
-                className="lg:hidden py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-all duration-100 group"
+                className="lg:hidden py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
                 onClick={handleVisible}
               >
                 <Cog6ToothIcon className="w-5 h-5" />
               </div>
               <SearchByImage setMedia={setData} setData={setImageSearch} />
               <div
-                className="py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-all duration-100 group"
+                className="py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
                 onClick={trash}
               >
                 <TrashIcon className="w-5 h-5" />
@@ -487,7 +487,12 @@ export default function Card({
                   ) => {
                     return (
                       <div
-                        className="as-pop-in w-full"
+                        /* En cascade, par page de resultats (07/12/2026, plan
+                           fluidite) : seules les cartes qui ARRIVENT jouent,
+                           et chacune 30 ms apres sa voisine, au lieu d'un
+                           zoom de toute la grille d'un coup. */
+                        className="as-stagger w-full"
+                        style={{ ["--i" as any]: Number(index) % 20 }}
                         key={index}
                         {...(anime.format === "MANGA" || anime.format === "NOVEL"
                           ? {}
@@ -500,7 +505,7 @@ export default function Card({
                               : animeHref(anime.id, clickTarget)
                           }
                           title={pickTitle(anime.title, titlePref)}
-                          className="block relative overflow-hidden as-clip-bg [--clip-bg:#212127] hover:scale-[1.03] scale-100 transition-all cursor-pointer duration-200 ease-out rounded"
+                          className="block relative overflow-hidden as-clip-bg [--clip-bg:#212127] hover:scale-[1.03] scale-100 transition-[transform] cursor-pointer duration-200 ease-out rounded"
                           style={{
                             paddingTop: "145%", // 2:3 aspect ratio (3/2 * 100%)
                           }}

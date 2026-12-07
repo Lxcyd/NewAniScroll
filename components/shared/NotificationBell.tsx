@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "@/lib/notifications/useNotifications";
+import { usePresence } from "@/lib/hooks/usePresence";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 
 /**
@@ -23,6 +24,7 @@ export default function NotificationBell() {
   const clickTarget = useClickTarget();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const presence = usePresence(open, 100);
   const ref = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -92,12 +94,13 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {open &&
+      {presence.mounted &&
         mounted &&
         createPortal(
           <div
             ref={panelRef}
-            className="fixed right-2 left-2 top-16 w-auto sm:left-auto sm:right-4 sm:top-16 sm:w-80 max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
+            data-state={presence.state}
+            className="as-menu origin-top-right fixed right-2 left-2 top-16 w-auto sm:left-auto sm:right-4 sm:top-16 sm:w-80 max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
           >
             <div className="px-4 py-3 border-b border-white/10 font-semibold text-sm">
               {t("notifications.title")}

@@ -517,7 +517,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
 
       <p style={s.footnote}>{t("anime.scoreGridNote")}</p>
       {loading && (
-        <style>{`@keyframes as-score-pulse{50%{opacity:.45}}.as-score-loading{animation:as-score-pulse 1.1s ease-in-out infinite}@media (prefers-reduced-motion: reduce){.as-score-loading{animation:none}}`}</style>
+        <style>{`@keyframes as-score-pulse{50%{opacity:.45}}.as-score-loading{animation:as-score-pulse 1.1s ease-in-out infinite}`}</style>
       )}
     </>
   );

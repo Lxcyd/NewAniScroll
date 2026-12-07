@@ -19,6 +19,17 @@ module.exports = {
       animation: {
         text: "text 5s ease infinite",
       },
+      /* Le vocabulaire de mouvement (styles/globals.css, docs/FLUIDITE-PLAN.md) :
+         `duration-as1 ease-as-out`… plutot que des valeurs ecrites a la main. */
+      transitionDuration: {
+        as1: "var(--as-dur-1)",
+        as2: "var(--as-dur-2)",
+        as3: "var(--as-dur-3)",
+      },
+      transitionTimingFunction: {
+        "as-out": "var(--as-ease-out)",
+        "as-in": "var(--as-ease-in)",
+      },
       keyframes: {
         text: {
           "0%, 100%": {

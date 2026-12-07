@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from "react";
+import { CSSProperties, startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Overview from "./Overview";
 import { Episodes, CharactersTab, Artworks, ScoresTab, preloadTabBodies } from "./lazyTabs";
@@ -35,7 +35,19 @@ function readTabFromHash(): TabId {
 
 export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFilms }: Props) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<TabId>("overview");
+  /* Deux etats (07/12/2026, docs/FLUIDITE-PLAN.md 2.3) : `active` pour la barre,
+     tout de suite au clic ; `tab` pour le corps, en `startTransition` — un corps
+     lourd (Personnages, Fanarts) ne retarde plus la reponse du clic, et un corps
+     pas encore charge laisse l'ancien en place au lieu d'un vide. */
+  const [tab, setTabBody] = useState<TabId>("overview");
+  const [active, setActive] = useState<TabId>("overview");
+  /* Le fondu du corps ne joue qu'apres un vrai changement : jamais sur le
+     rendu du serveur (premier affichage). */
+  const [switched, setSwitched] = useState(false);
+  const setTab = (next: TabId) => {
+    setActive(next);
+    startTransition(() => setTabBody(next));
+  };
   // Real loaded episode count reported by <Episodes>. AniList's info.episodes is
   // null for long-running airing shows (One Piece), which left the "Épisodes"
   // tab with no badge; the fetched list length fills that in.
@@ -86,6 +98,7 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
   };
 
   function switchTab(next: TabId) {
+    if (next !== active) setSwitched(true);
     setTab(next);
     if (typeof window === "undefined") return;
     // overview is the default → keep the URL clean (no #overview).
@@ -101,8 +114,8 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
 
   return (
     <div style={tStyles.wrap}>
-      <TabBar tabs={tabs} active={tab} onSwitch={switchTab} onWarmScores={warmScores} />
-      <div>
+      <TabBar tabs={tabs} active={active} onSwitch={switchTab} onWarmScores={warmScores} />
+      <div key={tab} className={switched ? "as-crossfade" : undefined}>
         {tab === "overview" && (
           <Overview info={info} />
         )}
@@ -190,20 +203,62 @@ export function TabBar({
   onSwitch?: (id: TabId) => void;
   onWarmScores?: () => void;
 }) {
+  /* LE SOULIGNE GLISSE d'un onglet a l'autre (07/12/2026) au lieu de sauter :
+     une barre de 1 px etiree par `scaleX`, placee par `translateX` — le
+     compositeur seul, aucune mise en page animee. Tant qu'elle n'est pas
+     mesuree (rendu serveur), c'est la bordure de l'onglet actif qui souligne :
+     le premier affichage est identique a avant. */
+  const barRef = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
+  const [glide, setGlide] = useState(false);
+  useLayoutEffect(() => {
+    const host = barRef.current;
+    const btn = host?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
+    if (!btn) return;
+    const place = () => setBar({ x: btn.offsetLeft, w: btn.offsetWidth });
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(btn);
+    return () => ro.disconnect();
+  }, [active, tabs.length]);
+  // La premiere pose ne glisse pas depuis la gauche.
+  useEffect(() => {
+    if (!bar || glide) return;
+    const id = requestAnimationFrame(() => setGlide(true));
+    return () => cancelAnimationFrame(id);
+  }, [bar, glide]);
   return (
-    <div style={tStyles.tabBar}>
+    <div ref={barRef} style={tStyles.tabBar}>
+      {bar && (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute",
+            left: 0,
+            bottom: 0,
+            width: 1,
+            height: 2,
+            background: "var(--accent)",
+            transformOrigin: "0 0",
+            transform: `translateX(${bar.x}px) scaleX(${bar.w})`,
+            transition: glide ? "transform var(--as-dur-2) var(--as-ease-out)" : "none",
+            pointerEvents: "none",
+          }}
+        />
+      )}
       {tabs.map((tb) => {
         const isActive = active === tb.id;
         return (
           <button
             key={tb.id}
+            data-tab={tb.id}
             onClick={onSwitch ? () => onSwitch(tb.id) : undefined}
             onPointerEnter={tb.id === "scores" ? onWarmScores : undefined}
             onFocus={tb.id === "scores" ? onWarmScores : undefined}
             style={{
               ...tStyles.tab,
               color: isActive ? "var(--txt-0)" : "var(--txt-2)",
-              borderColor: isActive ? "var(--accent)" : "transparent",
+              borderColor: isActive && !bar ? "var(--accent)" : "transparent",
             }}
           >
             {tb.label}
@@ -234,6 +289,7 @@ const tStyles: Record<string, CSSProperties> = {
     borderBottom: "1px solid var(--line)",
     marginBottom: 18,
     overflowX: "auto",
+    position: "relative",
   },
   tab: {
     display: "flex",
@@ -243,7 +299,7 @@ const tStyles: Record<string, CSSProperties> = {
     fontSize: 13.5,
     fontWeight: 600,
     borderBottom: "2px solid",
-    transition: "all 0.15s",
+    transition: "color var(--as-dur-1) var(--as-ease-out)",
     whiteSpace: "nowrap",
     background: "transparent",
     cursor: "pointer",

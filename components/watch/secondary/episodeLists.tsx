@@ -1512,7 +1512,7 @@ export default function EpisodeLists({
                      la vue liste) — la couleur, elle, reste celle de l'etat :
                      c'est le seul signal dont dispose une case qui n'affiche
                      que son chiffre. */
-                  className={`grid aspect-square place-items-center rounded-lg border font-karla text-[17px] font-bold tabular-nums transition-all duration-300 ease-out hover:scale-[1.06] ${
+                  className={`grid aspect-square place-items-center rounded-lg border font-karla text-[17px] font-bold tabular-nums transition-[transform,box-shadow] duration-300 ease-out hover:scale-[1.06] ${
                     f.playing
                       ? "as-eplive cursor-default"
                       : "hover:shadow-lg hover:ring-1 hover:ring-white"
@@ -1551,7 +1551,7 @@ export default function EpisodeLists({
                      blanc dit "cliquable", or on y est deja ; d'ou aussi le
                      curseur par defaut et le `preventDefault`, qui neutralise le clic sans
                      tuer le survol comme le ferait `pointer-events-none`. */
-                  className={`flex min-h-[48px] items-center gap-3 rounded-lg border px-3 py-3 transition-all duration-300 ease-out hover:scale-[1.02] ${
+                  className={`flex min-h-[48px] items-center gap-3 rounded-lg border px-3 py-3 transition-[transform,box-shadow] duration-300 ease-out hover:scale-[1.02] ${
                     f.playing
                       ? "as-eplive cursor-default"
                       : "hover:shadow-lg hover:ring-1 hover:ring-white"

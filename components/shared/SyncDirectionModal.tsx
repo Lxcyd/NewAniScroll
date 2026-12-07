@@ -25,6 +25,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import HoldButton from "./HoldButton";
+import { usePresence } from "@/lib/hooks/usePresence";
 
 export type SyncDirection = "fromAniList" | "toAniList" | "off";
 
@@ -134,6 +135,7 @@ export default function SyncDirectionModal({
 }: Props) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<SyncDirection | null>(null);
+  const presence = usePresence(open);
 
   // Re-opening must not carry the previous answer: the choice is made in the
   // dialog, never inherited from the last time it was shown.
@@ -141,15 +143,16 @@ export default function SyncDirectionModal({
     if (open) setPicked(null);
   }, [open]);
 
-  if (!open) return null;
+  if (!presence.mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
+      data-state={presence.state}
+      className="as-overlay fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
       onClick={busy ? undefined : onCancel}
     >
       <div
-        className="w-full max-w-lg rounded-xl bg-secondary ring-1 ring-white/10 p-6"
+        className="as-dialog w-full max-w-lg rounded-xl bg-secondary ring-1 ring-white/10 p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-lg font-semibold mb-1">

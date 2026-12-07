@@ -46,7 +46,7 @@ export default function Custom404() {
             onClick={() => {
               router.back();
             }}
-            className="flex items-center gap-2 py-2 px-4 ring-1 ring-action/70 rounded hover:text-white transition-all duration-200 ease-out"
+            className="flex items-center gap-2 py-2 px-4 ring-1 ring-action/70 rounded hover:text-white transition-[color] duration-200 ease-out"
           >
             <span>
               <ArrowLeftIcon className="w-5 h-5" />
@@ -58,7 +58,7 @@ export default function Custom404() {
             onClick={() => {
               router.push("/en");
             }}
-            className="bg-action xl:text-xl text-white font-bold py-2 px-4 rounded hover:bg-opacity-80 hover:text-white transition-all duration-200 ease-out"
+            className="bg-action xl:text-xl text-white font-bold py-2 px-4 rounded hover:bg-opacity-80 hover:text-white transition-[opacity,background-color,color] duration-200 ease-out"
           >
             {t("notFound.home")}
           </button>

@@ -36,6 +36,7 @@ import { CLOSE_BTN, X_ICON } from "./closeButton";
 import { useTranslation } from "react-i18next";
 
 import { Navbar } from "@/components/shared/NavBar";
+import { skipNextPageTransition } from "@/lib/ui/pageTransition";
 import AnimeSkeleton, { type AnimePeek } from "@/components/shared/route-skeletons/AnimeSkeleton";
 import { TabBar, tabList } from "@/components/anime/v2/Tabs";
 import { OverviewHead } from "@/components/anime/v2/Overview";
@@ -546,6 +547,8 @@ export default function FicheSheet() {
         window.removeEventListener("load", onLoad);
         r.events.on("routeChangeComplete", done);
         r.events.on("routeChangeError", fail);
+        // L'accueil se charge SOUS la feuille : aucun fondu de page a jouer.
+        skipNextPageTransition();
         r.replace(HOME, undefined, { scroll: false }).catch(fail);
       };
       const idle = () => {
