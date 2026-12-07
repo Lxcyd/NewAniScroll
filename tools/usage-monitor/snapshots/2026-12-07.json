@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-07",
+  "generatedAt": "2026-12-07T19:44:04.485Z",
+  "census": {
+    "dbsize": 7949,
+    "scanned": 7947,
+    "complete": true,
+    "iters": 8,
+    "buckets": {
+      "anime": 3959,
+      "fentry": 1305,
+      "tr": 1067,
+      "tone": 949,
+      "episode": 374,
+      "jikan": 138,
+      "ftree": 82,
+      "anilist": 59,
+      "avail": 7,
+      "asSlug": 1,
+      "bingo-season": 1,
+      "catalog": 1,
+      "frembed": 1,
+      "index_server_v3": 1,
+      "new_schedule": 1,
+      "recent-episode-v3": 1
+    },
+    "topTwoSeg": {
+      "anime:v6": 3959,
+      "tr:fr": 1027,
+      "tone:v1": 949,
+      "fentry:v2.6": 871,
+      "fentry:v1.6": 434,
+      "episode:v12": 374,
+      "jikan:eps": 138,
+      "ftree:v6": 65,
+      "anilist:resp": 55,
+      "ftree:v5": 17,
+      "tr:de": 8,
+      "tr:es": 8,
+      "tr:it": 8,
+      "tr:nl": 8,
+      "tr:pt": 8
+    }
+  },
+  "upstashStats": {
+    "dbId": "72869094-3000-47d0-a4d9-edaad8b5b06a",
+    "dbName": "aniscroll-cache",
+    "databaseCount": 1,
+    "daily": [
+      {
+        "x": "2026-12-03",
+        "y": 4181
+      },
+      {
+        "x": "2026-12-04",
+        "y": 10493
+      },
+      {
+        "x": "2026-12-05",
+        "y": 18083
+      },
+      {
+        "x": "2026-12-06",
+        "y": 13201
+      },
+      {
+        "x": "2026-12-07",
+        "y": 14364
+      }
+    ],
+    "today": 14364,
+    "yesterday": 13201,
+    "avgPerDay7d": 12064,
+    "projectedMonthly": 361920,
+    "freeCapMonthly": 500000,
+    "projectedCapPct": 72
+  },
+  "vercel": null,
+  "turso": {
+    "org": "lxcyd",
+    "day": "2026-12-06",
+    "perDb": {
+      "cache": {
+        "name": "aniscroll-cache",
+        "rowsRead": 2127028,
+        "rowsWritten": 64296
+      },
+      "fanarts": {
+        "name": "aniscroll-fanarts",
+        "rowsRead": 382026,
+        "rowsWritten": 9072
+      },
+      "admin": {
+        "name": "aniscroll-admin",
+        "rowsRead": 1060,
+        "rowsWritten": 1022
+      },
+      "users": {
+        "name": "aniscroll-users",
+        "rowsRead": 4102,
+        "rowsWritten": 232
+      }
+    },
+    "quota": {
+      "plan": "starter",
+      "periodStart": "2026-12-01T05:00:00+00:00",
+      "periodEnd": "2027-01-01T05:00:00+00:00",
+      "rowsReadLimit": 500000000,
+      "rowsWrittenLimit": 10000000,
+      "rowsRead": 21952558,
+      "rowsWritten": 771067
+    },
+    "usedPct": 4,
+    "projectedPct": 17
+  }
+}

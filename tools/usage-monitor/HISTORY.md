@@ -1,5 +1,6 @@
 # Usage Monitor — history
 
+- **2026-12-07** — Upstash today 14,364 (proj 72% cap), DBSIZE 7,949, top prefix `anime:` 3,959, Turso 4% (proj 17%)
 - **2026-12-06** — Upstash today 898 (proj 42% cap), DBSIZE 6,372, top prefix `anime:` 3,786, Turso 4% (proj 33%)
 - **2026-12-05** — Upstash today 2,443 (proj 27% cap), DBSIZE 5,821, top prefix `anime:` 3,704, Turso 3% (proj 17%)
 - **2026-12-04** — DBSIZE 4,340, top prefix `anime:` 3,631, Turso 2% (proj 13%)
