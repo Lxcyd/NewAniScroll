@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { openFicheFromPreview } from "./openFromPreview";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import {
@@ -566,7 +567,13 @@ export default function PreviewCard({
         {/* Plus de fond propre (28/10/2026) : celui de la carte, en retrait
             d'un pixel, est derrière — un second, au bord de l'arrondi, y
             redessinait le trait. */}
-        <div className="as-preview-banner relative h-[45%] shrink-0">
+        <div
+          className="as-preview-banner relative h-[45%] shrink-0 cursor-pointer"
+          /* Le haut de la carte ouvre la fiche (openFromPreview) : c'est là
+             que tombe le clic donné à l'affiche quand la carte s'est ouverte
+             par-dessus. */
+          onClick={(e) => openFicheFromPreview(e, e.currentTarget)}
+        >
           {/* No radius on any of these: see the note in NativeTrailer — the card
               owns the corners, and a second curve at the same radius only draws
               a seam. Pas de squelette tant que la banniere manque (20/11/2026,

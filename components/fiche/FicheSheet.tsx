@@ -293,7 +293,14 @@ export default function FicheSheet() {
   /* Le préchargement : l'intention partout, la vue sur les pages ouvertes
      (lib/fiche/pages.ts), relancé à chaque page. */
   useEffect(() => {
-    setAnimeIntent(intent);
+    /* L'intention charge aussi le CODE de la fiche (07/12/2026,
+       docs/AFFICHAGE-DIAGNOSTIC.md) : un clic arrivé avant le préchargement
+       au repos (1,5 s après `load`) montait la fiche en 375-560 ms au lieu
+       de ~185. Un survol précède le clic de 200-500 ms. */
+    setAnimeIntent((id) => {
+      intent(id);
+      if (!pageReady) loadFichePage().catch(() => {});
+    });
     let stop = startPagePrefetch(window.location.pathname);
     const onRoute = () => {
       stop();

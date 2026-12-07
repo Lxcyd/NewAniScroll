@@ -8,6 +8,7 @@ import Content from "@/components/home/content";
 import CarouselSkeleton from "@/components/home/CarouselSkeleton";
 import { useTranslation } from "react-i18next";
 import { useTranslatedText, prefetchTranslations } from "@/lib/i18n/useTranslatedText";
+import { getLang } from "@/lib/i18n/languagePref";
 
 // `m` + LazyMotion(domAnimation) instead of `motion`: every animation here is
 // initial/animate/exit/variants/whileInView — no layout or drag — so the
@@ -508,11 +509,17 @@ function HeroBanner({
   // advances to each slide its French text is already cached and renders
   // with zero English flash. Fire-and-forget; results land in the shared
   // translation cache that useTranslatedText reads from.
+  // La langue DÉTECTÉE (getLang), pas celle d'i18next : celle-ci ne bascule
+  // qu'après le chargement du fichier de langue, deux images après
+  // l'hydratation, et le synopsis du héros restait en anglais ~1,1 s à la
+  // première visite (docs/AFFICHAGE-DIAGNOSTIC.md). Les traductions partent
+  // donc dès l'hydratation et sont souvent arrivées à la bascule.
   useEffect(() => {
-    if (!list.length || i18n.language === "en") return;
+    const lang = i18n.language !== "en" ? i18n.language : getLang();
+    if (!list.length || lang === "en") return;
     prefetchTranslations(
       list.map((e) => stripDescription(e.description || "")),
-      i18n.language,
+      lang,
     );
   }, [list, i18n.language, stripDescription]);
 
