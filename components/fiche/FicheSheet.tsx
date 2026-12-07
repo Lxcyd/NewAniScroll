@@ -55,13 +55,41 @@ import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
-import { registerAdopter, registerOpener, setSheetCovering } from "@/lib/fiche/popupLinks";
+import { registerAdopter, registerOpener, setSheetCovering, setUnderAsleep } from "@/lib/fiche/popupLinks";
 
 const ROUTE = "/en/anime/[...id]";
 const HOME = "/en";
 const DECODE_WAIT_MS = 150;
 
 type Loaded = { Page: ComponentType<any>; props: any };
+
+/* ── La page dessous dort (07/12/2026, docs/FICHE-POIDS-PLAN.md §A) ───── */
+
+/** Vidéos de décor (muettes) arrêtées sous la feuille, relancées au réveil.
+    Une vidéo qui fait du son (musique d'un profil) continue. */
+const sleptVideos = new Set<HTMLVideoElement>();
+
+/** Une fois le fondu d'ouverture fini : le navigateur ne met plus en page ni
+    ne peint la page dessous (`content-visibility: hidden` garde son état de
+    rendu : elle reparaît sans tout recalculer), ses vidéos de décor s'arrêtent. */
+function sleepUnder(root: HTMLElement) {
+  if (root.style.position !== "fixed") return;
+  root.style.setProperty("content-visibility", "hidden");
+  root.querySelectorAll("video").forEach((v) => {
+    if (!v.paused && (v.muted || v.volume === 0)) {
+      v.pause();
+      sleptVideos.add(v);
+    }
+  });
+}
+
+/** Avant tout ce qui doit revoir la page : le fondu de fermeture, le retour
+    au défilement (sans hauteur, la page reviendrait en haut). */
+function wakeUnder(root: HTMLElement | null) {
+  if (root) root.style.removeProperty("content-visibility");
+  sleptVideos.forEach((v) => v.isConnected && v.play().catch(() => {}));
+  sleptVideos.clear();
+}
 
 /** Ce que coûte chaque ouverture, jalon par jalon (ms depuis le clic), pour
     les mesures (docs/PRECHARGEMENT-PLAN.md, tour 2) : `window.__ficheTrace`,
@@ -222,6 +250,8 @@ export default function FicheSheet() {
   const openAnim = useRef<Promise<void> | null>(null);
   const openDone = useRef<(() => void) | null>(null);
   const savedY = useRef(0);
+  /** Le fondu de fermeture est parti (la page dessous ne doit plus s'endormir). */
+  const closing = useRef(false);
   /** La page dessous : son asPath, et la clé de son entrée d'historique (Next). */
   const under = useRef<string>("");
   const underKey = useRef<string | null>(null);
@@ -293,11 +323,18 @@ export default function FicheSheet() {
          passait dessous) : ses couches gardent celles d'une vraie page. */
       Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0", zIndex: "0" });
       root.setAttribute("aria-hidden", "true");
+      const anim = openAnim.current;
+      anim?.then(() => {
+        if (anim === openAnim.current && !closing.current) sleepUnder(root);
+      });
     }
+    setUnderAsleep(true);
   }, []);
   const unfreeze = useCallback((restore: boolean) => {
     const root = document.getElementById("__next");
+    setUnderAsleep(false);
     if (!root || root.style.position !== "fixed") return;
+    wakeUnder(root);
     Object.assign(root.style, { position: "", top: "", left: "", right: "", zIndex: "" });
     root.removeAttribute("aria-hidden");
     if (restore) window.scrollTo({ top: savedY.current, behavior: "instant" as ScrollBehavior });
@@ -537,7 +574,6 @@ export default function FicheSheet() {
   }, [adopt]);
 
   /* Fermer : la fiche s'efface, la page reparaît à son défilement. */
-  const closing = useRef(false);
   const reset = useCallback(() => {
     closing.current = false;
     setSheetCovering(false);
@@ -551,6 +587,7 @@ export default function FicheSheet() {
     closing.current = true;
     openSeq.current++;
     depth.current = 0;
+    wakeUnder(document.getElementById("__next"));
     const el = sheet.current;
     if (!el) return reset();
     const opts = { duration: 120, easing: "ease-in", fill: "forwards" as const };

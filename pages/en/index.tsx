@@ -41,7 +41,7 @@ import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
-import { useSheetCovering } from "@/lib/fiche/popupLinks";
+import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
 
 /* Which titles get the hero, and in what order — Hayase's algorithm
    (hayase-app/interface, src/lib/components/ui/banner/full-banner.svelte,
@@ -440,6 +440,11 @@ function HeroBanner({
   const deadlineRef = useRef(0);
   /** Distinguishes "the slide changed" (full interval) from "the hold ended". */
   const timedIdxRef = useRef(idx);
+  /* Sous une fiche ouverte (docs/FICHE-POIDS-PLAN.md §A) : le héros s'arrête
+     comme sous un survol du rail, et reprend où il en était à la fermeture —
+     plus de bannière suivante téléchargée pour une page que personne ne voit. */
+  const asleep = useUnderAsleep();
+  const held = railHeld || asleep;
 
   /**
    * What ENDS the hold, and why it isn't `onPointerLeave` on the rail.
@@ -483,7 +488,7 @@ function HeroBanner({
       timedIdxRef.current = idx;
       remainingRef.current = HERO_AUTO_INTERVAL_MS;
     }
-    if (railHeld) {
+    if (held) {
       // The previous run's cleanup has already cleared the timer, so all that
       // is left to do is remember how much of it had not elapsed.
       remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
@@ -496,7 +501,7 @@ function HeroBanner({
       setIdx((i) => (i + 1) % list.length);
     }, wait);
     return () => window.clearTimeout(t);
-  }, [list.length, idx, railHeld]);
+  }, [list.length, idx, held]);
 
   // Pre-translate EVERY carousel synopsis up front (the moment the list +
   // language are known), in parallel, so by the time the carousel auto-
@@ -853,7 +858,7 @@ function HeroBanner({
                           // it RESUMES where it stopped, which is the whole
                           // point: `paused` freezes the fill, it never rewinds
                           // it, and the timer is made to match (remainingRef).
-                          animationPlayState: railHeld ? "paused" : "running",
+                          animationPlayState: held ? "paused" : "running",
                         }}
                       />
                     )}

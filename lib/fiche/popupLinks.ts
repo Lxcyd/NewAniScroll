@@ -94,6 +94,28 @@ export function useSheetCovering(): boolean {
   );
 }
 
+/* LA PAGE DESSOUS DORT (07/12/2026, docs/FICHE-POIDS-PLAN.md §A) : vrai pour
+   TOUTE fiche ouverte. Contrairement à `covering`, rien n'est démonté (la
+   page reparaît telle quelle à la fermeture) : seul ce qui tourne en boucle
+   s'arrête — avance du héros, barres de progression, vidéos. */
+let asleep = false;
+const sleepSubs = new Set<() => void>();
+export function setUnderAsleep(v: boolean) {
+  if (asleep === v) return;
+  asleep = v;
+  sleepSubs.forEach((f) => f());
+}
+export function useUnderAsleep(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      sleepSubs.add(f);
+      return () => sleepSubs.delete(f);
+    },
+    () => asleep,
+    () => false,
+  );
+}
+
 /** Ce que _app fait quand un clic veut la feuille et qu'elle n'est pas montée. */
 export function onSheetWanted(fn: (() => void) | null) {
   wanted = fn;

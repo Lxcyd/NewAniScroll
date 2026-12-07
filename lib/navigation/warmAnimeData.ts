@@ -128,9 +128,11 @@ export function warmAnimeData(id: number): void {
 export function handFicheToRouter(id: number, pageProps: unknown, holdMs: number): void {
   const href = animeDataHref(id);
   if (!href) return;
-  const text = JSON.stringify({ pageProps, __N_SSP: true });
+  const json = { pageProps, __N_SSP: true };
+  const text = JSON.stringify(json);
   const response = new Response(text, { status: 200, headers: { "content-type": "application/json" } });
-  handToRouter(href, response, text, holdMs);
+  // L'objet lui-même, pas une seconde copie re-parsée du texte (FICHE-POIDS-PLAN §B).
+  handToRouter(href, response, text, holdMs, json);
 }
 
 /**
@@ -250,14 +252,16 @@ function currentAnimeId(): number | null {
  * si la structure n'est pas la, on ne fait rien et le clic retombe sur le
  * chemin normal.
  */
-function handToRouter(href: string, response: Response, text: string, holdMs: number) {
+function handToRouter(href: string, response: Response, text: string, holdMs: number, parsed?: unknown) {
   const sdc = routerCache();
   if (!sdc) return;
-  let json: any;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return;
+  let json: any = parsed;
+  if (json === undefined) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      return;
+    }
   }
   const cacheKey = new URL(href, window.location.href).href;
   if (sdc[cacheKey] !== undefined) return; // le routeur a deja la sienne

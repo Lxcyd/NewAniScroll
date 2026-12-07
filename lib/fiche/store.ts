@@ -41,6 +41,10 @@ const HOLD_MS = 30 * 60_000;
 const MAX_PER_PAGE = 120;
 /** Les cartes réellement à l'écran (P.VISIBLE) : leur propre pot. */
 const MAX_VISIBLE_PER_PAGE = 240;
+/** Fiches gardées prêtes à la fois (07/12/2026, docs/FICHE-POIDS-PLAN.md §B) :
+    sans plafond, 360 fiches par page vue s'accumulaient 30 min, d'une page à
+    l'autre (15-35 Mo de tas sur l'accueil). La plus anciennement servie part. */
+const MAX_READY = 40;
 /** Un 429 du serveur : la file de vue se tait un moment. */
 const BACKOFF_MS = 15_000;
 
@@ -59,12 +63,17 @@ let quietUntil = 0;
 
 /** Les props prêtes de la fiche `id`, sinon null (lecture synchrone). */
 export function readyProps(id: number): any | null {
-  return ready.get(id) ?? null;
+  const p = ready.get(id);
+  if (p === undefined) return null;
+  // Servie : elle repasse en queue, la dernière à partir.
+  ready.delete(id);
+  ready.set(id, p);
+  return p;
 }
 /** Les props d'une fiche déjà connues autrement (la page rendue par le
     serveur, adoptée par la pop-up : components/fiche/FicheSheet). */
 export function seedReady(id: number, props: any) {
-  if (props?.info) ready.set(id, props);
+  if (props?.info) hold(id, props);
 }
 export function isMissing(id: number) {
   return missing.has(id);
@@ -77,10 +86,29 @@ export function newPage() {
   imgWarmed.clear();
 }
 
-function keep(id: number, props: any) {
+function hold(id: number, props: any) {
+  ready.delete(id);
   ready.set(id, props);
-  window.setTimeout(() => ready.get(id) === props && ready.delete(id), HOLD_MS);
+  while (ready.size > MAX_READY) ready.delete(ready.keys().next().value as number);
+}
+
+/** Remises au routeur (une vraie navigation part sans requête). */
+const handed = new Set<number>();
+/** Seulement à l'intention et à l'ouverture : une fiche simplement VUE n'est
+    gardée qu'une fois (dans `ready`), pas trois (objet, texte, copie du
+    routeur). La pop-up lit `ready` ; le routeur ne sert qu'à une vraie
+    navigation, qui suit presque toujours une intention. */
+function handToRouter(id: number, props: any) {
+  if (handed.has(id)) return;
+  handed.add(id);
+  window.setTimeout(() => handed.delete(id), HOLD_MS);
   handFicheToRouter(id, props, HOLD_MS);
+}
+
+function keep(id: number, props: any, toRouter: boolean) {
+  hold(id, props);
+  window.setTimeout(() => ready.get(id) === props && ready.delete(id), HOLD_MS);
+  if (toRouter) handToRouter(id, props);
 }
 
 /** Le texte exact que traduit Overview (même règle que le serveur). */
@@ -105,7 +133,10 @@ export function loadFiche(
   pot?: "vue",
 ): Promise<any | null> {
   const have = ready.get(id);
-  if (have) return Promise.resolve(have);
+  if (have) {
+    if (!fromView) handToRouter(id, have);
+    return Promise.resolve(have);
+  }
   if (missing.has(id)) return Promise.resolve(null);
   const vue = fromView && (prio <= P.VISIBLE || pot === "vue");
   if (fromView) {
@@ -135,9 +166,16 @@ export function loadFiche(
     if (!e?.props?.info) return null;
     const props = { ...e.props, initialUA: isMobileUA() ? "iPhone" : null };
     await primeAll(id, e);
-    keep(id, props);
+    keep(id, props, false);
     return props;
-  }, { bg: fromView }).catch(() => null);
+  }, { bg: fromView })
+    .then((props) => {
+      // Ici et pas dans la tâche : une intention peut reprendre une tâche
+      // lancée à la vue (même clé dans la file).
+      if (props && !fromView) handToRouter(id, props);
+      return props;
+    })
+    .catch(() => null);
 }
 
 /**
@@ -155,7 +193,7 @@ export function loadFicheOrPage(id: number, prio: Prio): Promise<any> {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
       if (!j?.pageProps || j.pageProps.__N_REDIRECT || j.notFound) throw new Error("redirection");
-      keep(id, j.pageProps);
+      keep(id, j.pageProps, true);
       return j.pageProps;
     });
   });
