@@ -104,9 +104,47 @@ Cartes visibles à 863 ms, affiches à 2 080 ms : c'est `useAfterLoad`
 - **Le journal des nouveautés** s'ouvre ~2 s après l'arrivée et avale tout
   clic (vrai pour un nouveau visiteur, mais voulu) ; le banc le ferme.
 
+## Fait le 07/12 (bureau, commit f01f7142) et mesuré sur dev
+
+| Mesure | Avant | Après |
+| --- | --- | --- |
+| Clics de carte après 450 ms de survol (accueil, carrousel, recos, recherche, populaires) | 0 / 6 ouverts | tous ouverts, bannière en 88-268 ms |
+| Clic sur la bande-annonce encore en chargement (300-600 ms de survol) | rien | fiche ouverte |
+| Synopsis du héros en français, 1re visite | FCP + 1,1 s | avec le reste de l'interface (FCP + 80 ms) |
+
+- Le haut de l'aperçu (bannière, bande-annonce) clique le lien du titre :
+  components/shared/HoverPreview/openFromPreview.ts. Pause, son, volume
+  gardent leur clic.
+- L'intention charge aussi le code de la fiche (utile pour un clic dans les
+  ~2 s après l'arrivée).
+- Traductions du héros demandées à l'hydratation avec `getLang()`.
+
+Correction de diagnostic : le « 1er clic lent » (montage 375-560 ms) était,
+lui aussi, la compilation des shaders d'un profil neuf. Même profil, page
+rechargée : 1er clic monté en 205 ms.
+
+Effet de bord connu : un aperçu ouvert sur la dernière carte d'une rangée
+recouvre la flèche droite. Avant, un clic là ne faisait rien ; maintenant il
+ouvre la fiche de l'aperçu (ce que le visiteur voit sous sa souris).
+
+### Reste, côté bureau (décisions de Luc)
+
+1. **Titres sans copie (`missing: info`)** : 10 cartes sur 65 de l'accueil,
+   3 sur 8 du planning. Leur clic passe par `/_next/data` → AniList :
+   0,5 à 1,2 s au lieu de ~200 ms, et des points AniList. `healLater` répare
+   MAL, TMDB et bannières mais pas la copie AniList (voulu : quota). Piste :
+   que la tâche catalogue copie tous les titres montrés par l'accueil et le
+   planning (requêtes `id_in`, une fois par titre).
+2. **Bouton pause au centre de la bande-annonce** : un clic pile au centre,
+   contrôles affichés, met en pause au lieu d'ouvrir.
+3. **HTML de `/fr` rendu en anglais** : titres de rangées en anglais
+   ~110-250 ms. Vrai correctif = rendu serveur par langue (chantier noté
+   dans lib/i18n/I18nProvider.tsx).
+4. **L'aperçu cache la flèche droite** du carrousel (ci-dessus).
+
 ## Plan
 
-### A. Corriger le clic perdu (constat 1) — priorité absolue
+### A. Corriger le clic perdu (constat 1) — FAIT (voir ci-dessus)
 
 1. `TrailerStage` : ne prendre le pointeur que **visible**
    (`attachment && visible`), sinon les clics passent à l'affiche dessous.
