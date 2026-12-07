@@ -36,7 +36,7 @@ import { getSynopsisTrMany, putSynopsisTrMany, sourceHash } from "@/lib/db/synop
 
 /** Version des fiches, dans l'URL du client (clé du bord) ET dans la clé
     Redis : la changer quand la forme d'une entrée change. */
-export const FICHE_V = 1;
+export const FICHE_V = 2;
 /** Langues de l'interface : rien d'autre n'est bâti (une langue inventée
     serait un manqué et des traductions Google pour rien). */
 export const FICHE_LANGS = new Set(["en", "fr"]);

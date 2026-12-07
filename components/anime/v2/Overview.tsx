@@ -29,6 +29,7 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import { loadTagDescriptions, tagDescription, useTagDescriptions } from "@/lib/anime/tagDescriptions";
 
 type Props = {
   info: AniListInfoTypes;
@@ -39,6 +40,7 @@ export default function Overview({ info }: Props) {
   const { t, i18n } = useTranslation();
   const [spoilers, setSpoilers] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
+  const tagDescs = useTagDescriptions();
 
   const details = useMemo(
     () => buildDetails(info, t, i18n.language),
@@ -272,7 +274,7 @@ export default function Overview({ info }: Props) {
                     {t("anime.noTags")}
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }} onPointerEnter={() => void loadTagDescriptions()}>
                     {visibleTags.map((tag) => {
                       const v = tag.rank ?? 0;
                       const isSpoiler = tag.isMediaSpoiler || tag.isGeneralSpoiler;
@@ -280,7 +282,7 @@ export default function Overview({ info }: Props) {
                         <div
                           key={tag.id}
                           style={{ display: "flex", alignItems: "center", gap: 10 }}
-                          title={tag.description || undefined}
+                          title={tagDescription(tag, tagDescs) || undefined}
                         >
                           <span
                             style={{

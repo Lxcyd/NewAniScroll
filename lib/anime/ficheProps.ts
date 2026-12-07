@@ -74,6 +74,49 @@ export function stripCharacters(info: any, total: number | null = null): any {
   return { ...rest, charactersCount: total ?? characters?.edges?.length ?? 0 };
 }
 
+/* CE QUE LA FICHE AFFICHE, ET RIEN D'AUTRE (07/12/2026, docs/FICHE-POIDS-PLAN.md §C).
+   Même règle que stripCharacters : à la sortie seulement (la ligne Turso, la
+   copie Redis `anime:v6` et le cache des médias gardent tout).
+    - relations : le navigateur ne fait que les COMPTER (InfoPageMobile) — le
+      graphe télécharge son propre arbre, la page de lecture les jette, et la
+      chaîne des saisons se calcule ici, au serveur. 38,7 → ~4 Ko sur One Piece ;
+    - tags : la description (infobulle) part dans un dictionnaire statique lu
+      au premier survol (lib/anime/tagDescriptions) ;
+    - recommandations et films : la seule taille de couverture affichée
+      (`large`, coverUrl « card »). */
+export function slimInfo(info: any): any {
+  if (!info) return info;
+  const out = { ...info };
+  if (Array.isArray(info.relations?.edges)) {
+    out.relations = {
+      edges: info.relations.edges.map((e: any) => ({
+        relationType: e?.relationType ?? null,
+        node: { id: e?.node?.id ?? null, type: e?.node?.type ?? null, format: e?.node?.format ?? null },
+      })),
+    };
+  }
+  if (Array.isArray(info.tags)) {
+    out.tags = info.tags.map(({ description: _d, ...t }: any) => t);
+  }
+  if (Array.isArray(info.recommendations?.nodes)) {
+    out.recommendations = {
+      ...info.recommendations,
+      nodes: info.recommendations.nodes.map((n: any) =>
+        n?.mediaRecommendation ? { ...n, mediaRecommendation: cardCover(n.mediaRecommendation) } : n,
+      ),
+    };
+  }
+  return out;
+}
+
+/** Une seule taille de couverture : `large` (l'autre se déduit, lib/images/cover). */
+function cardCover<T extends { coverImage?: any }>(m: T): T {
+  const c = m?.coverImage;
+  if (!c?.large || !c.extraLarge) return m;
+  const { extraLarge: _x, ...rest } = c;
+  return { ...m, coverImage: rest };
+}
+
 /* MAL-only facts (French title, age rating) ride on `info` at the props
    boundary, like the hero banner — never in the shared Redis blob. MAL's
    synopsis only travels when AniList has none: it is the fallback, not a
@@ -207,7 +250,7 @@ export async function buildFicheProps(o: FichePropsOpts) {
      TMDB URL onto it would leak a TMDB backdrop into that payload for 30
      days. */
   const servedInfo = withMalMeta(
-    stripCharacters(heroBanner ? { ...info, bannerImage: heroBanner } : info, charTotal),
+    slimInfo(stripCharacters(heroBanner ? { ...info, bannerImage: heroBanner } : info, charTotal)),
     malMeta,
   );
   /* V2-A-8 (28/11/2026) : la carte de partage, signée ici (un HMAC, pas de
@@ -224,7 +267,7 @@ export async function buildFicheProps(o: FichePropsOpts) {
     initialTitleImage,
     seasonInfo,
     seasonList,
-    bonusFilms,
+    bonusFilms: Array.isArray(bonusFilms) ? bonusFilms.map(cardCover) : bonusFilms,
     // Per-user fields hydrate client-side (see the component) so this SSR
     // payload stays identical for everyone → edge-cacheable.
     initialFav: false,

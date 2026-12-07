@@ -30,7 +30,7 @@ import { animeDataHref, handFicheToRouter } from "@/lib/navigation/warmAnimeData
 
 /** La clé du bord : FICHE_V de lib/anime/ficheEntries.ts, puis la version de
     l'arbre des relations que la fiche joint (même règle que sa copie Redis). */
-const FICHE_V = `1.${FRANCHISE_TREE_V}`;
+const FICHE_V = `2.${FRANCHISE_TREE_V}`;
 /** Une fiche reçue reste prête 30 min (le bord la garde 6 à 24 h). */
 const HOLD_MS = 30 * 60_000;
 /** Fiches préchargées à la VUE par page (survol, appui, ouverture : hors budget).

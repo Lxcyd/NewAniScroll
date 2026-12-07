@@ -13,6 +13,7 @@
  * import noise.
  */
 import Link from "next/link";
+import { loadTagDescriptions, tagDescription, useTagDescriptions } from "@/lib/anime/tagDescriptions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
@@ -1104,7 +1105,7 @@ function MOverview({
             }}
           >
             {tags.map((tag: any) => (
-              <MTagRow key={tag.name} desc={tag.description}>
+              <MTagRow key={tag.name} tag={tag}>
               <div
                 style={{ display: "flex", alignItems: "center", gap: 10 }}
               >
@@ -1635,15 +1636,22 @@ function Heart({ fill = "#ff3b5c" }: { fill?: string }) {
 
 /* Une ligne de tag. Sur PC sa description est une infobulle au survol ; au
    doigt, un appui la deplie sous la ligne (et un second la replie). */
-function MTagRow({ desc, children }: { desc?: string | null; children: React.ReactNode }) {
+function MTagRow({ tag, children }: { tag: { id?: number | null; description?: string | null }; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  if (!desc) return <>{children}</>;
+  /* La description vient du dictionnaire des tags, chargé au premier appui
+     (lib/anime/tagDescriptions, FICHE-POIDS-PLAN §C). */
+  const descs = useTagDescriptions();
+  const desc = tagDescription(tag, descs);
+  if (descs && !desc) return <>{children}</>;
   return (
     <div
       role="button"
       tabIndex={0}
       aria-expanded={open}
-      onClick={() => setOpen((v) => !v)}
+      onClick={() => {
+        void loadTagDescriptions();
+        setOpen((v) => !v);
+      }}
       style={{ cursor: "pointer" }}
     >
       {children}
