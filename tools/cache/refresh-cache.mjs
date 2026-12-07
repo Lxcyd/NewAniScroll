@@ -62,6 +62,9 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { createClient } from "@libsql/client";
+import crypto from "node:crypto";
+import { parseDescription, synopsisKeyText } from "../../lib/anime/synopsis.mjs";
+import { translateText } from "../../lib/i18n/googleTranslate.mjs";
 
 // ─── CLI ─────────────────────────────────────────────────────────────────
 const args = new Set(process.argv.slice(2));
@@ -71,6 +74,11 @@ const args = new Set(process.argv.slice(2));
 const SKIP_AIRING = args.has("--skip-airing") || args.has("--skip-releasing");
 const SKIP_TTL = args.has("--skip-ttl") || args.has("--skip-delta");
 const SKIP_DISCOVERY = args.has("--skip-discovery");
+const SKIP_SYNOPSES = args.has("--skip-synopses");
+/** Traductions de synopsis au plus par passage (Google, gratuit mais limité par IP). */
+const maxTrArg = [...args].find((a) => a.startsWith("--max-translations="));
+const MAX_TRANSLATIONS = maxTrArg ? parseInt(maxTrArg.split("=")[1], 10) : 600;
+const MAX_TR_MINUTES = 10;
 /**
  * How many expired rows one run may re-fetch.
  *
@@ -107,20 +115,31 @@ if (!url || !authToken) {
 }
 const db = createClient({ url, authToken });
 
-// ─── Tier-1 fields (kept in sync with bootstrap-cache.mjs) ───────────────
+// ─── Fields: the PAGE's query (lib/graphql/query.js mediaInfoQuery), plus ────
+// the catalogue's own extras (trending, streamingEpisodes, updatedAt, …).
+//
+// 05/12/2026 (decided by Luc): this job used to ask for a lighter shape — no
+// `isGeneralSpoiler` on tags, no score/year on recommendations, no studio
+// `siteUrl`, no `siteUrl`, no voice actors — and REWROTE the full copy the page
+// had stored. `hasInfoShape` (lib/anime/ficheProps.ts) then refused the row, so
+// the fiche route (/api/v2/fiche) answered « missing why=info » and these
+// titles could never be preloaded: a click on one of them paid a full AniList
+// render (~1.5 s). Measured on FMA Brotherhood's recommendations: 4-8 of 19.
+// Every row this job writes is now a full fiche. Keep the two queries in step:
+// a field the page reads and this job omits brings the problem back.
 const FIELDS = `
   id idMal type format status description(asHtml:false)
   season seasonYear episodes duration
   startDate { year month day } endDate { year month day }
-  countryOfOrigin source hashtag isAdult
+  countryOfOrigin source(version: 3) hashtag isAdult siteUrl
   averageScore meanScore popularity favourites trending
   genres synonyms
   title { romaji english native userPreferred }
   coverImage { extraLarge large medium color }
   bannerImage
   trailer { id site thumbnail }
-  tags { id name rank category isMediaSpoiler }
-  studios { edges { isMain node { id name } } }
+  tags { id name description rank category isMediaSpoiler isGeneralSpoiler }
+  studios { edges { isMain node { id name siteUrl } } }
   externalLinks { id url site type language color icon }
   streamingEpisodes { title thumbnail url site }
   nextAiringEpisode { airingAt episode timeUntilAiring }
@@ -130,14 +149,14 @@ const FIELDS = `
       id
       relationType(version: 2)
       node {
-        id format type status(version: 2) episodes
+        id format type status(version: 2) episodes seasonYear
         title { romaji english native userPreferred }
         bannerImage
         coverImage { extraLarge large color }
       }
     }
   }
-  characters {
+  characters(sort: [ROLE, RELEVANCE], perPage: 24) {
     edges {
       role
       node {
@@ -145,14 +164,21 @@ const FIELDS = `
         image { large medium }
         name { full userPreferred }
       }
+      voiceActors(language: JAPANESE) {
+        id
+        name { full userPreferred }
+        image { medium }
+      }
     }
   }
-  recommendations {
+  recommendations(sort: RATING_DESC, perPage: 16) {
     nodes {
       mediaRecommendation {
         id
-        title { romaji userPreferred }
-        coverImage { extraLarge large }
+        title { romaji english userPreferred }
+        seasonYear
+        averageScore
+        coverImage { extraLarge large color }
       }
     }
   }
@@ -233,8 +259,15 @@ async function aniRequest(query, variables, attempt = 1) {
   return json.data;
 }
 
+/** Les synopsis des fiches réécrites ce passage : Job 4 les compare à leur traduction. */
+const refreshedSynopses = new Map();
+
 async function upsertBatch(mediaList) {
   if (!mediaList.length) return;
+  for (const m of mediaList) {
+    const src = parseDescription(m?.description).text;
+    if (m?.id && src) refreshedSynopses.set(Number(m.id), src);
+  }
   const now = Math.floor(Date.now() / 1000);
   const ops = [];
   for (const m of mediaList) {
@@ -354,12 +387,29 @@ async function refreshAiring() {
  * whatever the budget covers is the part of the catalogue people are actually
  * looking at.
  */
+/* A LIGHT COPY COUNTS AS EXPIRED (05/12/2026). Rows written by the old,
+   lighter query of this job (see FIELDS) are refused by the fiche route; 16 535
+   of 22 858 were light that day. They are queued with the expired ones, most
+   viewed first, until every row is a full fiche. The test is `hasInfoShape`'s
+   (lib/anime/ficheProps.ts), in SQL: no `siteUrl`, a first tag without
+   `isGeneralSpoiler`, a first recommendation without `seasonYear`, a first
+   studio without `siteUrl` (`json_type` is NULL for an ABSENT key, 'null' for
+   a null value). `siteUrl` alone missed rows written by other light paths
+   (9135: siteUrl present, tags light). Costs one scan of the table per run
+   (~23 K rows read, twice). */
+const LIGHT = `(json_type(data, '$.siteUrl') IS NULL
+  OR (json_type(data, '$.tags[0]') IS NOT NULL AND json_type(data, '$.tags[0].isGeneralSpoiler') IS NULL)
+  OR (json_type(data, '$.recommendations.nodes[0].mediaRecommendation') = 'object'
+      AND json_type(data, '$.recommendations.nodes[0].mediaRecommendation.seasonYear') IS NULL)
+  OR (json_type(data, '$.studios.edges[0].node') = 'object' AND json_type(data, '$.studios.edges[0].node.siteUrl') IS NULL))`;
+const STALE = `(expires_at < ? OR ${LIGHT})`;
+
 async function ttlRefresh() {
   console.log("\n┌─ Job 2: TTL refresh ─");
 
   const now = Math.floor(Date.now() / 1000);
   const backlog = await db.execute({
-    sql: "SELECT COUNT(*) AS n FROM anime WHERE expires_at < ?",
+    sql: `SELECT COUNT(*) AS n FROM anime WHERE ${STALE}`,
     args: [now],
   });
   const total = Number(backlog.rows[0]?.n ?? 0);
@@ -372,7 +422,7 @@ async function ttlRefresh() {
 
   const r = await db.execute({
     sql: `SELECT id FROM anime
-           WHERE expires_at < ?
+           WHERE ${STALE}
            ORDER BY last_accessed_at DESC
            LIMIT ?`,
     args: [now, MAX_TTL_ROWS],
@@ -464,6 +514,112 @@ async function discoverNew() {
   return { added };
 }
 
+// ─── Job 4: synopsis traduits (synopsis_tr) ─────────────────────────────
+/**
+ * LE SYNOPSIS ET SA TRADUCTION, EN BASE (04/12/2026, Luc : « dans le cron
+ * AniList, stocke le synopsis et sa trad », « si le synopsis est modifié, tu
+ * modifieras sa traduction »).
+ *
+ * La table est lue par le paquet de fiches (lib/db/synopsisTr.ts) : une fiche
+ * ouverte a son synopsis en français sans attendre Google. Ici :
+ *  1. les fiches que ce passage vient de réécrire : traduites si elles n'ont
+ *     pas de ligne, RETRADUITES si leur synopsis a changé (empreinte sur la
+ *     forme sans ponctuation, lib/anime/synopsis.mjs — la même que le site) ;
+ *  2. avec le reste du budget, les plus populaires jamais traduites.
+ * Budget par passage (Google est gratuit mais coupe une IP trop bavarde : le
+ * 08/11 il a renvoyé 429 au serveur local de Luc) : MAX_TRANSLATIONS et
+ * 10 minutes ; arrêt net après 10 échecs de suite. Le reste attend le
+ * lendemain, rien n'est perdu.
+ */
+const TR_LANGS = ["fr"];
+const hashOf = (src) => crypto.createHash("sha1").update(synopsisKeyText(src)).digest("hex").slice(0, 16);
+
+async function ensureSynopsisTable() {
+  await db.execute(`CREATE TABLE IF NOT EXISTS synopsis_tr (
+    lang TEXT NOT NULL, anime_id INTEGER NOT NULL, src_hash TEXT NOT NULL,
+    src TEXT, text TEXT NOT NULL, updated_at INTEGER NOT NULL,
+    PRIMARY KEY (lang, anime_id)) WITHOUT ROWID`);
+}
+
+async function translateSynopses() {
+  await ensureSynopsisTable();
+  const t0 = Date.now();
+  let translated = 0, failed = 0, streak = 0, changed = 0;
+  const outOfBudget = () =>
+    translated + failed >= MAX_TRANSLATIONS || Date.now() - t0 > MAX_TR_MINUTES * 60_000 || streak >= 10;
+
+  for (const lang of TR_LANGS) {
+    // 1. Les fiches réécrites : sans ligne, ou ligne d'un autre texte.
+    const todo = [];
+    const ids = [...refreshedSynopses.keys()];
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const r = await db.execute({
+        sql: `SELECT anime_id, src_hash FROM synopsis_tr WHERE lang = ? AND anime_id IN (${chunk.map(() => "?").join(",")})`,
+        args: [lang, ...chunk],
+      });
+      const have = new Map(r.rows.map((row) => [Number(row.anime_id), String(row.src_hash)]));
+      for (const id of chunk) {
+        const src = refreshedSynopses.get(id);
+        const h = have.get(id);
+        if (h !== hashOf(src)) {
+          if (h) changed++;
+          todo.push({ id, src });
+        }
+      }
+    }
+    // 2. Le reste du budget : les plus populaires jamais traduites.
+    const room = MAX_TRANSLATIONS - todo.length;
+    if (room > 0) {
+      const r = await db.execute({
+        sql: `SELECT a.id, a.data FROM anime a
+               WHERE a.popularity IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM synopsis_tr t WHERE t.lang = ? AND t.anime_id = a.id)
+               ORDER BY a.popularity DESC LIMIT ?`,
+        args: [lang, room * 2],
+      });
+      const queued = new Set(todo.map((x) => x.id));
+      for (const row of r.rows) {
+        const id = Number(row.id);
+        if (queued.has(id) || todo.length >= MAX_TRANSLATIONS) continue;
+        let src = "";
+        try { src = parseDescription(JSON.parse(String(row.data))?.description).text; } catch {}
+        if (src) todo.push({ id, src });
+      }
+    }
+    console.log(`┌─ Job 4: synopsis ${lang} — ${todo.length} à traduire (${changed} modifiés sur AniList)`);
+
+    const rows = [];
+    const flush = async () => {
+      if (!rows.length) return;
+      const now = Math.floor(Date.now() / 1000);
+      const batch = rows.splice(0);
+      await db.execute({
+        sql: `INSERT OR REPLACE INTO synopsis_tr (lang, anime_id, src_hash, src, text, updated_at)
+              VALUES ${batch.map(() => "(?, ?, ?, ?, ?, ?)").join(", ")}`,
+        args: batch.flatMap((x) => [lang, x.id, hashOf(x.src), x.src, x.text, now]),
+      });
+    };
+    // Deux à la fois, un peu espacées : Google tolère, une IP de runner aussi.
+    let next = 0;
+    await Promise.all([0, 1].map(async () => {
+      while (next < todo.length && !outOfBudget()) {
+        const x = todo[next++];
+        // Même coupe que le site (MAX_CHARS de lib/i18n/translateServer.ts).
+        const text = await translateText(x.src.slice(0, 5000), lang);
+        if (text) { rows.push({ ...x, text }); translated++; streak = 0; }
+        else { failed++; streak++; }
+        if (rows.length >= 50) await flush();
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }));
+    await flush();
+    if (streak >= 10) console.log("│  ↳ 10 échecs de suite (Google limite ?) : arrêt, la suite demain");
+    console.log(`└─ ${translated} traduits, ${failed} échecs, ${Math.max(0, todo.length - translated - failed)} pour demain`);
+  }
+  return { translated, failed, changed };
+}
+
 // ─── Main ────────────────────────────────────────────────────────────────
 async function main() {
   const t0 = Date.now();
@@ -491,12 +647,20 @@ async function main() {
   if (!SKIP_AIRING) r1 = (await run("Job 1 (airing window)", refreshAiring)) ?? r1;
   if (!SKIP_TTL) r2 = (await run("Job 2 (TTL refresh)", ttlRefresh)) ?? r2;
   if (!SKIP_DISCOVERY) r3 = (await run("Job 3 (discovery)", discoverNew)) ?? r3;
+  /* Les traductions ne font pas échouer le passage : Google n'est pas notre
+     source de vérité, un jour sans elles ne perd rien. */
+  let r4 = { translated: 0, failed: 0, changed: 0 };
+  if (!SKIP_SYNOPSES) {
+    try { r4 = await translateSynopses(); }
+    catch (e) { console.error(`::warning::Job 4 (synopsis) : ${e.message}`); }
+  }
 
   const dt = Math.round((Date.now() - t0) / 1000);
   console.log(`\n✓ Refresh complete in ${Math.floor(dt / 60)}m${dt % 60}s`);
   console.log(`  Airing window refreshed: ${r1.refreshed}`);
   console.log(`  Expired rows refreshed:  ${r2.refreshed} (${r2.remaining} left for next run)`);
   console.log(`  New IDs discovered:      ${r3.added}`);
+  console.log(`  Synopsis traduits:       ${r4.translated} (${r4.changed} modifiés, ${r4.failed} échecs)`);
 
   const total = await db.execute("SELECT COUNT(*) AS n FROM anime");
   console.log(`  Total in DB:             ${total.rows[0].n}`);

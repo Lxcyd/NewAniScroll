@@ -75,10 +75,12 @@ export async function loadFavouriteChars(userName: string): Promise<AvatarChar[]
    24/10/2026) — 49 pages au plus. Mais une grosse requête est lente (49 pages
    = 3,5 s) : plusieurs de 10 pages EN PARALLÈLE vont trois fois plus vite.
 
-   Un lot de 10 pages d'abord (il dit s'il y a une suite), puis tout le reste
+   Un lot de 8 pages d'abord (il dit s'il y a une suite), puis tout le reste
    en parallèle, montré AU FUR ET À MESURE dans l'ordre des pages (One Piece :
    ~810 personnages en ~2 s au lieu de 3 lots à la file). */
-const PAGES_PER_BATCH = 10;
+/* 8 au plus : depuis le 06/12/2026 AniList refuse (HTTP 400) plus de 8 alias
+   du même champ (« Field "characters" may use at most 8 response keys »). */
+const PAGES_PER_BATCH = 8;
 const MAX_PAGES = 50; /* 1 250 personnages */
 
 const pagesOf = (first: number, n: number) =>
