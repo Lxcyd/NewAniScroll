@@ -38,9 +38,12 @@ import { chargeFrembedCatalog, sansFrembed } from "@/lib/watch/frembedCatalog";
 import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
 import { getCachedAnime } from "@/lib/db/anime";
 import { refreshCopyLater, pageCacheSeconds } from "@/lib/anime/refreshCopy";
-import { PAGE_KEY } from "@/lib/anime/cacheKeys";
+import { PAGE_KEY, FENTRY_KEY } from "@/lib/anime/cacheKeys";
+import { ogCardUrl } from "@/lib/og/sign";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
+import { getFicheEntries } from "@/lib/anime/ficheEntries";
+import { waitUntil } from "@/lib/http/waitUntil";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
@@ -1076,20 +1079,38 @@ export async function getServerSideProps(ctx: any) {
   /* Une cle par titre (lib/anime/cacheKeys.ts) : `${id}` y mettait le slug. */
   const cacheKey = PAGE_KEY(Number(id?.[0]));
 
+  const animeIdNum = Number(id?.[0]);
+
+  /* LA FICHE PRÉCHARGÉE D'ABORD (08/12/2026). `fentry:…:<lang>:<id>` porte
+     les props EXACTES de cette page (lib/anime/ficheEntries.ts, même
+     buildFicheProps), et elles ne dépendent pas de la langue. Lue dans le même
+     aller-retour Redis que la copie de la page : servie telle quelle, la page ne
+     touche pas Turso. Mesuré le 08/12 : Turso ferme une connexion inactive au
+     bout de ~5 s et en rouvrir une coûte ~230 ms, même depuis Dublin — le prix
+     de presque chaque rendu hors cache, pour ~25 ms de requêtes. */
+  let fiche: any = null;
   if (redis) {
     // Guarded: a Redis blip (timeout / dropped connection) must NOT crash the
     // whole SSR with FUNCTION_INVOCATION_FAILED — we just fall through to the
     // live AniList path as if it were a cache miss.
     try {
-      cache = await redis.get(cacheKey);
+      const [c, fr, en] = await redis.mget(cacheKey, FENTRY_KEY("fr", animeIdNum), FENTRY_KEY("en", animeIdNum));
+      cache = c;
+      for (const raw of [fr, en]) {
+        if (fiche || !raw) continue;
+        try {
+          const e = JSON.parse(raw);
+          if (e?.props?.info?.coverImage) fiche = e.props;
+        } catch {
+          /* copie illisible : chemin normal */
+        }
+      }
     } catch (e: any) {
-      console.warn(`[anime SSR] redis.get failed:`, e?.message);
+      console.warn(`[anime SSR] redis.mget failed:`, e?.message);
       cache = null;
     }
   }
   timer.mark("redis");
-
-  const animeIdNum = Number(id?.[0]);
 
   // The signed-in user's heart / progress / list-status are NO LONGER read
   // here. Fetching the session server-side made the SSR response per-user,
@@ -1118,6 +1139,22 @@ export async function getServerSideProps(ctx: any) {
     "CDN-Cache-Control",
     "public, s-maxage=21600, stale-while-revalidate=86400",
   );
+
+  if (fiche) {
+    /* Ce qui dépend de CETTE requête : l'hôte (carte de partage, liens absolus
+       — la fiche a pu être bâtie depuis l'autre hôte, dev et prod partagent
+       Redis), la variante mobile, le chapitre introuvable. Mêmes en-têtes de
+       préchargement que buildFicheProps. */
+    const info = fiche.info;
+    const cover = info?.coverImage?.extraLarge || info?.coverImage?.large;
+    if (cover && !initialUA) appendPreloadHeader(ctx.res, cover);
+    if (info?.bannerImage) appendPreloadHeader(ctx.res, info.bannerImage);
+    const ogImageUrl = await ogCardUrl(baseUrl, info).catch(() => null);
+    timer.end(`fiche id=${id?.[0]}`);
+    return {
+      props: { ...fiche, ogImageUrl, baseUrl, api: API_URI, initialUA, chapterNotFound: chapterNotFound || null },
+    };
+  }
 
   // A corrupt / partial cached value must not crash the function — treat a
   // parse failure as a cache miss and fall through to the live fetch below.
@@ -1174,6 +1211,11 @@ export async function getServerSideProps(ctx: any) {
         ctx.res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600"),
     });
     timer.end(label);
+    /* Pas de fiche préchargée : on la bâtit APRÈS la réponse, pour que le
+       visiteur suivant prenne le chemin rapide (une seule lecture Redis).
+       Anglais : pas de traduction à attendre, et la page lit l'une ou
+       l'autre langue. */
+    if (redis) waitUntil(getFicheEntries([animeIdNum], "en", { baseUrl, api: API_URI }).catch(() => null));
     return { props };
   };
 

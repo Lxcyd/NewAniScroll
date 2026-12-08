@@ -237,6 +237,15 @@ Chaque étape se vérifie avant de passer à la suivante.
      (~46 000 lignes lues, une fois).
 7. **Mesure finale** avec le banc `parcours-visuel.mjs` : clics de fiche sur
    des titres pris au hasard.
+   - **08/12, prod, après le rattrapage du surveillant** : 229/229 animes tirés
+     au hasard ont une copie complète (la table contient aussi 139 mangas, que
+     le surveillant ne relit pas : sans effet sur les fiches). Banc : clic sur
+     une carte → titre de la pop-up en 1-4 ms, bannière en 100-140 ms, fiche
+     complète en 100-170 ms ; clic sur une recommandation → titre en
+     115-136 ms. Pages en lien direct : planning et populaires LCP ~260 ms,
+     recherche 830 ms ; fiche Frieren à froid (cache Cloudflare vide) TTFB
+     1 045 ms, Violet Evergarden 186 ms. Un défaut vu : 4 clics sans effet sur
+     une carte révélée de la rangée 3 (la grille du héros intercepte le clic).
 
 Les étapes 1 à 3 ne touchent que des outils et la base. Les étapes 5 et 6
 changent le site : à faire sur dev, avec une passe complète du banc.
