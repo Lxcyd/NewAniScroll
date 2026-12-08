@@ -33,6 +33,8 @@ export function toFanartsMeta(fanarts: any): FanartsMeta | null {
   return {
     total: fanarts.total ?? 0,
     artworkCount: collectArtworks(fanarts).length,
+    // loadFanarts trie chaque type par likes decroissants : [0] = le plus aime.
+    background: fanarts.types?.background?.[0]?.url ?? null,
   };
 }
 

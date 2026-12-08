@@ -80,6 +80,7 @@ export default function InfoPage({
         onToggleFav={onToggleFav}
         ratingRank={ratingRank}
         favRank={favRank}
+        mirrorImage={fanartsMeta?.background ?? null}
       />
 
       <div

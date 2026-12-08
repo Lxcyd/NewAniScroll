@@ -52,6 +52,9 @@ type HeroProps = {
   /** Rank #N for the rating ranking (overall / season pulled from data). */
   ratingRank?: number | null;
   favRank?: number | null;
+  /** Fond fanart.tv (showbackground le plus aime) pour le miroir sous la
+   *  fiche (essai 2). Absent : le miroir reprend la banniere (piste 1). */
+  mirrorImage?: string | null;
 };
 
 export default function Hero({
@@ -66,7 +69,9 @@ export default function Hero({
   onToggleFav,
   ratingRank,
   favRank,
+  mirrorImage = null,
 }: HeroProps) {
+  const mirrorSrc = useFanartSrc(mirrorImage);
   const titlePref = useTitlePref();
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -381,21 +386,35 @@ export default function Hero({
         )}
         <div style={hStyles.bannerFade} />
       </div>
-      {/* Piste 1 (09/12, a l'essai) : la banniere retournee, floutee et
-          assombrie, continue SOUS la fiche au lieu d'un aplat noir. Meme
-          src/srcSet/sizes que la banniere : le navigateur reprend l'image deja
-          chargee, rien de plus a telecharger. Le bloc qui suit le Hero est en
-          `position: relative` (InfoPage, FicheSheet) pour passer devant. */}
-      {info.bannerImage && (
+      {/* Le miroir sous la fiche (09/12, a l'essai) : une image retournee,
+          floutee et assombrie continue SOUS le contenu au lieu d'un aplat noir.
+          Essai 2 : le fond fanart.tv le plus aime quand il y en a un (deja lu
+          au SSR avec les autres fanarts, aucune requete de plus) ; sinon
+          piste 1, la banniere (meme src/srcSet/sizes : image deja chargee).
+          Le bloc qui suit le Hero est en `position: relative` (InfoPage,
+          FicheSheet) pour passer devant. */}
+      {(mirrorSrc || info.bannerImage) && (
         <div aria-hidden="true" style={hStyles.bannerMirror}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={info.bannerImage}
-            srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
-            sizes="100vw"
-            alt=""
-            style={hStyles.bannerMirrorImg}
-          />
+          {mirrorSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={mirrorSrc}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={onFanartError}
+              style={hStyles.bannerMirrorImg}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={info.bannerImage!}
+              srcSet={heroBannerSrcSet(info.bannerImage!) ?? undefined}
+              sizes="100vw"
+              alt=""
+              style={hStyles.bannerMirrorImg}
+            />
+          )}
         </div>
       )}
 
