@@ -49,10 +49,12 @@
      `background:` ; là où l'un sert de COULEUR dans un dégradé, lire
      --bg-2-solid (Episodes.tsx). */
   --bg-0: #060609;
-  --bg-1: linear-gradient(145deg, rgb(20, 22, 28), rgb(12, 13, 16));
-  --bg-2: linear-gradient(145deg, rgb(20, 22, 28), rgb(12, 13, 16));
-  --bg-2-solid: rgb(16, 18, 22);
-  --line: rgba(255, 255, 255, 0.1);
+  /* Un cran plus sombre que le menu (09/12, Luc : « pas fan du gris clair des
+     box ») : même dégradé à 145° et même liseré, rapprochés du fond. */
+  --bg-1: linear-gradient(145deg, rgb(14, 15, 19), rgb(9, 9, 12));
+  --bg-2: linear-gradient(145deg, rgb(14, 15, 19), rgb(9, 9, 12));
+  --bg-2-solid: rgb(11, 12, 15);
+  --line: rgba(255, 255, 255, 0.08);
 
   background: var(--bg-0);
   color: var(--txt-0);
