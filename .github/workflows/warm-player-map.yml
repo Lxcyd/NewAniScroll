@@ -36,11 +36,12 @@
 # Secrets requis :
 #   TURSO_DATABASE_URL / TURSO_AUTH_TOKEN
 
-name: warm-player-map
+name: "[Lecteurs] warm-player-map"
 
+# Depuis le 08/12/2026 ce travail est le job `player-map` d'anime-sama-parite.yml,
+# en fin de chaine. Ce fichier ne garde que le lancement a la main, en filet, et
+# sera supprime apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "20 4 * * *" # 04:20 UTC, apres la synchro du catalogue frembed
   workflow_dispatch:
     inputs:
       limit:

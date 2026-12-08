@@ -16,7 +16,7 @@
 #   TURSO_FANARTS_DATABASE_URL, TURSO_FANARTS_AUTH_TOKEN (volet TMDB, toutes les 3 h),
 #   CF_ACCOUNT_ID, CF_KV_NAMESPACE_ID, CF_KV_API_TOKEN (l'état).
 
-name: veille
+name: "[Catalogue] veille"
 
 on:
   workflow_dispatch:

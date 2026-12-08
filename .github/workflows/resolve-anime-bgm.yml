@@ -15,12 +15,13 @@
 #
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (base cache).
 
-name: resolve-anime-bgm
+name: "[Musique] resolve-anime-bgm"
 
+# Depuis le 08/12/2026 ce travail est le job `bgm` de resolve-oped-youtube.yml,
+# enchaine apres les OP/ED (meme instance Piped). Ce fichier ne garde que le
+# lancement a la main, en filet, et sera supprime apres un premier passage vert
+# du nouveau job.
 on:
-  schedule:
-    # 04:00 UTC : apres resolve-oped-youtube (03:00), meme instance Piped.
-    - cron: "0 4 * * *"
   workflow_dispatch:
     inputs:
       top:

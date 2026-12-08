@@ -21,7 +21,7 @@
 #
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (les memes qu'anizone-seed).
 
-name: oped-lot
+name: "[OP/ED] oped-lot"
 
 on:
   schedule:

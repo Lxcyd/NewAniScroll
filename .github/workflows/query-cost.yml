@@ -1,4 +1,4 @@
-name: Turso query cost
+name: "[Déploiement] Turso query cost"
 
 # Mesure le coût réel (rows_read) des requêtes chaudes et échoue au-dessus du
 # plafond de chacune — tools/turso/query-cost.mjs.

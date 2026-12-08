@@ -14,11 +14,12 @@
 #   TURSO_DATABASE_URL   → the aniscroll-cache database
 #   TURSO_AUTH_TOKEN
 
-name: refresh-fribb
+name: "[Données] refresh-fribb"
 
+# Depuis le 08/12/2026 ce travail est le job `fribb` de copies-externes.yml.
+# Ce fichier ne garde que le lancement a la main, en filet, et sera supprime
+# apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "0 4 * * 1" # 04:00 UTC every Monday
   workflow_dispatch:
     inputs:
       force:

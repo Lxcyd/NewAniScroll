@@ -1,4 +1,4 @@
-name: Build Test
+name: "[Déploiement] Build Test"
 
 # Compiles the app on every PR to main. It had NEVER passed once — its first
 # run was PR #1 on 03/08/2026 — because `npm run build` starts with
