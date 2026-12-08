@@ -24,9 +24,10 @@
 
 name: "[Lecteurs] sync-frembed-catalog"
 
+# Depuis le 08/12/2026 ce travail est le job `frembed` de copies-externes.yml.
+# Ce fichier ne garde que le lancement a la main, en filet, et sera supprime
+# apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "40 3 * * *" # 03:40 UTC, hors des heures de pointe
   workflow_dispatch:
     inputs:
       dry:

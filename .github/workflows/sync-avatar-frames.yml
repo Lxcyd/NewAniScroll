@@ -12,9 +12,10 @@
 
 name: "[Profil] sync-avatar-frames"
 
+# Depuis le 08/12/2026 ce travail est le job `cadres` de copies-externes.yml.
+# Ce fichier ne garde que le lancement a la main, en filet, et sera supprime
+# apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "17 5 * * *" # 05:17 UTC, la boutique Discord change vers 17:00 UTC la veille
   workflow_dispatch:
     inputs:
       dry:

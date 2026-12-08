@@ -43,6 +43,10 @@ on:
         description: "Expired rows the TTL refresh may take this run (default 6000)"
         required: false
         type: string
+      fiches_limit:
+        description: "warm-fiches : titres à parcourir, par popularité décroissante"
+        required: false
+        default: "30000"
 
 jobs:
   refresh:
@@ -89,3 +93,39 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN:   ${{ secrets.TURSO_AUTH_TOKEN }}
         run: node tools/cache/refresh-characters.mjs --max-minutes=25
+
+  # ── Ex-warm-fiches.yml (fusionne le 08/12/2026), copie mot pour mot ─────────
+  # Copies TMDB (logo, fond) et mesure des bannieres pour TOUT le catalogue,
+  # pour que chaque fiche soit prechargeable (/api/v2/fiche).
+  # tools/cache/warm-fiches.ts. APRES le job `refresh` (et non plus « a 05:30 ») :
+  # les crons GitHub partent avec des heures de retard, l'horaire ne garantissait
+  # pas l'ordre. Lance meme si `refresh` a echoue : les deux sont independants.
+  # Budget (07/12) : ~4 lignes Turso lues par titre deja copie (≈ 90 000 par
+  # nuit), une requete TMDB seulement pour une copie absente ou expiree, aucune
+  # commande Upstash, aucun appel a Vercel.
+  warm-fiches:
+    needs: refresh
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      # Le script appelle les fonctions du site (lib/tmdb, lib/images…) : il
+      # faut leurs dépendances.
+      - run: npm ci --ignore-scripts
+
+      - name: Copies TMDB et bannières
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          TURSO_FANARTS_DATABASE_URL: ${{ secrets.TURSO_FANARTS_DATABASE_URL }}
+          TURSO_FANARTS_AUTH_TOKEN: ${{ secrets.TURSO_FANARTS_AUTH_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: npx --yes tsx tools/cache/warm-fiches.ts --limit=${{ inputs.fiches_limit || '30000' }}

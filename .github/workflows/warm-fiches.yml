@@ -19,9 +19,10 @@
 
 name: "[Images] warm-fiches"
 
+# Depuis le 08/12/2026 ce travail est le job `warm-fiches` de refresh-cache.yml,
+# enchaine apres le rafraichissement. Ce fichier ne garde que le lancement a la
+# main, en filet, et sera supprime apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "30 5 * * *"
   workflow_dispatch:
     inputs:
       limit:

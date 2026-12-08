@@ -1,0 +1,206 @@
+# Les petites copies de listes EXTERNES, regroupees le 08/12/2026. Chaque job
+# est la copie mot pour mot d'un ancien workflow (meme checkout, memes secrets,
+# memes commandes, meme timeout) ; ils sont INDEPENDANTS et tournent en
+# parallele : l'echec de l'un n'arrete pas les autres.
+#
+#   frembed    ex-sync-frembed-catalog.yml  catalogue frembed -> `frembed_catalog`
+#   mydublist  ex-sync-dub-catalog.yml      titres doubles en VF -> `dub_catalog`
+#   fribb      ex-refresh-fribb.yml         AniList<->MAL<->TMDB -> `fribb_map` (LE LUNDI)
+#   anilist    ex-anilist-catalog.yml       genres/tags/studios -> lib/data/anilistCatalog.json (commit sur dev)
+#   cadres     ex-sync-avatar-frames.yml    boutique Discord -> `avatar_frames` + KV
+#
+# Garde-fous conserves (en-tete de chaque script) : frembed et MyDubList
+# REFUSENT d'ecraser leur table sur une liste minuscule ou une chute de plus de
+# 60 % — un echec de ces jobs est une ALERTE a lire ; si la coupe est reelle,
+# relancer a la main avec `force`.
+#
+# Fribb garde son rythme HEBDOMADAIRE grace a un second horaire : chaque job
+# regarde lequel l'a declenche (github.event.schedule).
+#
+# Aucune invocation Vercel. Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN ;
+# CF_ACCOUNT_ID, CF_KV_NAMESPACE_ID, CF_KV_API_TOKEN (cadres).
+
+name: "[Données] copies-externes"
+
+on:
+  schedule:
+    - cron: "40 3 * * *" # chaque jour : frembed, mydublist, anilist, cadres
+    - cron: "0 4 * * 1" # le lundi : fribb
+  workflow_dispatch:
+    inputs:
+      quoi:
+        description: "Quelle copie lancer"
+        type: choice
+        options: [toutes, frembed, mydublist, fribb, anilist, cadres]
+        default: toutes
+      dry:
+        description: "frembed / mydublist / cadres : ne rien ecrire, seulement rapporter"
+        required: false
+        type: boolean
+        default: false
+      force:
+        description: "frembed / mydublist : ecrire malgre une chute d'effectif (coupe reelle en amont)"
+        required: false
+        type: boolean
+        default: false
+      fribb_force:
+        description: "fribb : ignorer l'ETag enregistre et tout reprendre"
+        required: false
+        type: boolean
+        default: false
+      full:
+        description: "anilist : tout recharger (≈ 55 requetes AniList, ~2 min)"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  frembed:
+    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '40 3 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.quoi == 'toutes' || inputs.quoi == 'frembed')) }}
+    runs-on: ubuntu-latest
+    # La sonde des titres hors liste (1500 ids max par nuit, 3 en parallele)
+    # prend quelques minutes de plus que la seule liste.
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install only what the script needs
+        run: npm install --no-save @libsql/client@^0.17 dotenv@^17
+
+      - name: Sync catalogue
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          node tools/frembed/sync-catalog.mjs \
+            ${{ inputs.dry == true && '--dry' || '' }} \
+            ${{ inputs.force == true && '--force' || '' }}
+
+  mydublist:
+    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '40 3 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.quoi == 'toutes' || inputs.quoi == 'mydublist')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install only what the script needs
+        run: npm install --no-save @libsql/client@^0.17 dotenv@^17
+
+      - name: Sync dub catalogue
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          node tools/mydublist/sync-dubs.mjs \
+            ${{ inputs.dry == true && '--dry' || '' }} \
+            ${{ inputs.force == true && '--force' || '' }}
+
+  fribb:
+    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 4 * * 1') || (github.event_name == 'workflow_dispatch' && (inputs.quoi == 'toutes' || inputs.quoi == 'fribb')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install only what the script needs
+        # Same minimal install as refresh-cache.yml: the script only uses
+        # @libsql/client (prod dep) and dotenv (dev-only, for local .env.local).
+        run: npm install --no-save @libsql/client@^0.17 dotenv@^17
+
+      - name: Run refresh
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN:   ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          node tools/cache/refresh-fribb.mjs \
+            ${{ inputs.fribb_force == true && '--force' || '' }}
+
+  anilist:
+    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '40 3 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.quoi == 'toutes' || inputs.quoi == 'anilist')) }}
+    # Le commit va sur `dev` (la prod le recoit a la release). Le fichier n'est
+    # reecrit QUE si quelque chose a change : la plupart des nuits, rien a
+    # committer, donc aucun deploiement.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+
+      - name: Mettre a jour le catalogue
+        run: node tools/anilist/catalog.mjs ${{ inputs.full && '--full' || '' }}
+
+      - name: Committer s'il a change
+        run: |
+          if git diff --quiet -- lib/data/anilistCatalog.json; then
+            echo "Rien de neuf, rien a committer."
+            exit 0
+          fi
+          git config user.name "anilist-catalog[bot]"
+          git config user.email "anilist-catalog@users.noreply.github.com"
+          git add lib/data/anilistCatalog.json
+          git commit -m "data(anilist): catalogue des tags et studios du $(date -u +%F)"
+          git push origin dev
+
+  cadres:
+    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '40 3 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.quoi == 'toutes' || inputs.quoi == 'cadres')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install only what the script needs
+        run: npm install --no-save @libsql/client@^0.17 dotenv@^17
+
+      - name: Sync avatar frames
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: node tools/discord-frames/sync-frames.mjs ${{ inputs.dry == true && '--dry' || '' }}
+
+      # Versions legeres (AVIF anime ~55 Ko au lieu de l'APNG Discord ~800 Ko),
+      # rangees dans le KV que le Worker sert sur proxy.aniscroll.com/w/frame/.
+      # 450 cadres max par nuit : le KV gratuit accepte 1 000 ecritures par jour.
+      - name: Install ffmpeg
+        if: ${{ inputs.dry != true }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Encode light frames
+        if: ${{ inputs.dry != true }}
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_API_TOKEN: ${{ secrets.CF_KV_API_TOKEN }}
+        run: node tools/discord-frames/encode-frames.mjs --max 450

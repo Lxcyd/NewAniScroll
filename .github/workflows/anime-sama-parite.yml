@@ -36,6 +36,23 @@ on:
       budget_va:
         description: "voir-anime : liens hors temoins controles par tranche"
         default: "3000"
+      pm_limit:
+        description: "player_map (ex-warm-player-map) : nombre de titres a verifier"
+        required: false
+        default: "500"
+      pm_from:
+        description: "player_map : liste de travail due | seed | mydublist"
+        required: false
+        default: "due"
+      pm_site:
+        description: "player_map : site interroge (dev par defaut)"
+        required: false
+        default: "https://dev.aniscroll.com"
+      pm_dry:
+        description: "player_map : ne rien ecrire"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   copie:
@@ -149,3 +166,44 @@ jobs:
         # --imposer : la page alignee sur AniList (ancre titre+date, nombres
         # d'episodes exacts) l'emporte sur la devinette par titres du resolveur.
         run: node tools/voir-anime/parite.mjs --corriger=3000 --imposer --direct --md="$GITHUB_STEP_SUMMARY" || true
+
+  # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
+  # Entretient `player_map` : reprend les lignes `heuristic` et celles dont
+  # l'echeance est passee, les re-derive avec le resolveur ACTUEL (via le site,
+  # dev par defaut), et promeut ou retrograde. En FIN de chaine : apres les
+  # copies anime-sama / voir-anime de la nuit, et jamais en meme temps que les
+  # verifications de parite (meme site interroge). Lance meme si une etape
+  # d'avant a echoue ou a ete sautee. 500 par nuit (~0,6 s par ligne a
+  # concurrence 4, mesure du 20/09/2026). Detail : tools/player-map/verify-player-map.mjs.
+  player-map:
+    needs: parite-va
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # Le script de DEV : celui de main passait en `absent` les lignes
+      # voir-anime dont la page ne se lisait plus (503 au Worker, fin oct. 2026).
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install only what the script needs
+        run: npm install --no-save @libsql/client@^0.17
+
+      - name: Verify a bounded batch
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          node tools/player-map/verify-player-map.mjs \
+            --site=${{ inputs.pm_site || 'https://dev.aniscroll.com' }} \
+            --limit=${{ inputs.pm_limit || '500' }} \
+            --from=${{ inputs.pm_from || 'due' }} \
+            --concurrency=4 \
+            ${{ inputs.pm_dry == true && '--dry' || '' }}
