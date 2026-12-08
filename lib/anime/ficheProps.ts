@@ -194,10 +194,6 @@ export async function buildFicheProps(o: FichePropsOpts) {
         throw e;
       },
     );
-  mark?.("debut");
-  /* SONDE TEMPORAIRE (08/12) : une tâche sans I/O. Si elle finit avec les
-     autres, le fil est bloqué par du calcul, pas par les bases. */
-  void t("tick", new Promise((ok) => setTimeout(ok, 0)));
   const seasonInfoP = t("saison", soft(resolveSeasonChain(id), { number: null, total: null } as any));
   const seasonListP = t("saisons", soft(resolveSeasonList(id), [] as SeasonEntry[]));
   const bonusFilmsP = t("films", soft(resolveBonusFilms(id), [] as FilmVariant[]));
