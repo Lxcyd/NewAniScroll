@@ -1,59 +1,71 @@
-# Usage Monitor — 2026-11-29
+# Usage Monitor — 2026-12-07
 
-_Generated 2026-11-29T15:37:39.591Z_
+_Generated 2026-12-07T19:44:04.485Z_
+
+## ⚠️ Flags
+- Only **1 Upstash DB** on the account → dev & prod likely share it (see DEVLOG 2026-07-30).
 
 ## Upstash — daily commands
-> _skipped: Upstash mgmt 401 on /v2/redis/databases: {"error":"Unauthorized"}_
+> DBs on account: **1** — dev (Preview) & prod SHARE this DB; the number below mixes both.
+
+- DB: `aniscroll-cache`
+- Today: **14,364** (+1,163 +9%) vs yesterday
+- 7-day avg/day: **12,064**
+- Projected month: **361,920** / 500,000 cap — **72%**
 
 ## Redis keyspace census (where the load comes from)
-- DBSIZE: **4,883** | scanned: 4,805 keys
+- DBSIZE: **7,949** | scanned: 7,947 keys
 
 | prefix | keys | % | Δ vs prev |
 |---|---:|---:|---:|
-| `anime:` | 4,102 | 85.4% | (+210 +5%) |
-| `episode:` | 346 | 7.2% | (+49 +16%) |
-| `tr:` | 256 | 5.3% | (+1 +0%) |
-| `ftree:` | 54 | 1.1% | (+42 +350%) |
-| `anilist:` | 19 | 0.4% | (+15 +375%) |
-| `avail:` | 15 | 0.3% | (+10 +200%) |
-| `w2g:` | 6 | 0.1% | — |
-| `asSlug:` | 3 | 0.1% | — |
+| `anime:` | 3,959 | 49.8% | (+173 +5%) |
+| `fentry:` | 1,305 | 16.4% | (+597 +84%) |
+| `tr:` | 1,067 | 13.4% | (+311 +41%) |
+| `tone:` | 949 | 11.9% | (+332 +54%) |
+| `episode:` | 374 | 4.7% | (+24 +7%) |
+| `jikan:` | 138 | 1.7% | (+38 +38%) |
+| `ftree:` | 82 | 1.0% | (+45 +122%) |
+| `anilist:` | 59 | 0.7% | (+57 +2850%) |
+| `avail:` | 7 | 0.1% | (-4 -36%) |
+| `asSlug:` | 1 | 0.0% | — |
 | `bingo-season:` | 1 | 0.0% | (=) |
+| `catalog:` | 1 | 0.0% | — |
 | `frembed:` | 1 | 0.0% | (=) |
-| `index_server_v3:` | 1 | 0.0% | — |
-| `recent-episode-v3:` | 1 | 0.0% | — |
+| `index_server_v3:` | 1 | 0.0% | (=) |
+| `new_schedule:` | 1 | 0.0% | (=) |
+| `recent-episode-v3:` | 1 | 0.0% | (=) |
 
 <details><summary>Top 2-segment namespaces</summary>
 
 | namespace | keys |
 |---|---:|
-| `anime:v6` | 4,102 |
-| `episode:v12` | 346 |
-| `tr:fr` | 256 |
-| `ftree:v5` | 54 |
-| `anilist:resp` | 14 |
-| `avail:v6` | 11 |
-| `w2g:room` | 5 |
-| `anilist:list` | 4 |
-| `avail:v5` | 4 |
-| `asSlug:v1` | 3 |
-| `anilist:health` | 1 |
-| `bingo-season:v1` | 1 |
-| `frembed:base` | 1 |
-| `recent-episode-v3:1` | 1 |
-| `w2g:chat` | 1 |
+| `anime:v6` | 3,959 |
+| `tr:fr` | 1,027 |
+| `tone:v1` | 949 |
+| `fentry:v2.6` | 871 |
+| `fentry:v1.6` | 434 |
+| `episode:v12` | 374 |
+| `jikan:eps` | 138 |
+| `ftree:v6` | 65 |
+| `anilist:resp` | 55 |
+| `ftree:v5` | 17 |
+| `tr:de` | 8 |
+| `tr:es` | 8 |
+| `tr:it` | 8 |
+| `tr:nl` | 8 |
+| `tr:pt` | 8 |
 
 </details>
 
 ## Turso — rows read
-- Period 2026-11-01 → 2026-12-01 (plan `starter`): **129,651,475** / 500,000,000 read — **26%**, projected **27%** at period end
+- Period 2026-12-01 → 2027-01-01 (plan `starter`): **21,952,558** / 500,000,000 read — **4%**, projected **17%** at period end
 
-| database | rows read on 2026-11-28 | rows written |
+| database | rows read on 2026-12-06 | rows written |
 |---|---:|---:|
-| `aniscroll-cache` | 1,214,096 | 64,480 |
-| `aniscroll-fanarts` | 2,381,304 | 13,487 |
-| `aniscroll-admin` | 759 | 88 |
-| `aniscroll-users` | 6,770 | 316 |
+| `aniscroll-cache` | 2,127,028 | 64,296 |
+| `aniscroll-fanarts` | 382,026 | 9,072 |
+| `aniscroll-admin` | 1,060 | 1,022 |
+| `aniscroll-users` | 4,102 | 232 |
 
 ## Vercel — recent deployments
 > _no VERCEL_TOKEN — deployment correlation unavailable_
