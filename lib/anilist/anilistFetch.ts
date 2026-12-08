@@ -1,6 +1,7 @@
 import { redis } from "@/lib/redis";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import { isAnilistLikelyUp } from "./health";
+import { isOffline, noteBlocked } from "./offline";
 
 /**
  * Central choke point for every server-side AniList GraphQL request.
@@ -195,7 +196,14 @@ function rootFieldCount(query: string): number {
 /* Wait for the limiter to grant a point, with a hard wait cap so we don't
    block SSR for 30s when the budget is exhausted. Returns true if we got
    a point, false if we should fail-fast. */
+/* Set by a 429: until then every call fails fast instead of polling the
+   limiter for QUEUE_WAIT_MS. Callers (getMediaMeta) fall back to Turso at
+   once; before, each call of a season walk waited 5 s in turn (03/12/2026:
+   pages at 10 s, 42 previews at ~5 s each in local). */
+let blockedUntil = 0;
+
 async function acquire(label: string, useMemory = false, cost = 1): Promise<boolean> {
+  if (Date.now() < blockedUntil) return false;
   const lim = useMemory ? memLimiter : limiter;
   const start = Date.now();
   while (Date.now() - start < QUEUE_WAIT_MS) {
@@ -241,6 +249,12 @@ export async function anilistFetch(opts: FetchOpts): Promise<Json | null> {
   /* Simulation de panne (local) : `ANILIST_SIMULATE_DOWN=1` dans l'env du
      serveur. Rien n'est écrit dans Redis, la panne ne fuit pas vers dev/prod. */
   if (process.env.ANILIST_SIMULATE_DOWN) return null;
+  /* Mode hors ligne (paquet de fiches, lib/anilist/offline.ts) : pas un point
+     AniList, pas même une lecture du cache de réponses. */
+  if (isOffline()) {
+    noteBlocked(label);
+    return null;
+  }
 
   const body = JSON.stringify({ query, variables });
   const dedupKey = `${authToken ? `u:${authToken.slice(0, 12)}|` : ""}${hashKey(body)}`;
@@ -294,6 +308,7 @@ export async function anilistFetch(opts: FetchOpts): Promise<Json | null> {
       // ensures the next acquire() waits the right amount.
       if (res.status === 429) {
         const retryAfter = Number(res.headers.get("retry-after")) || 60;
+        blockedUntil = Date.now() + retryAfter * 1000;
         try {
           await (skipCache ? memLimiter : limiter).block("global", retryAfter);
         } catch {

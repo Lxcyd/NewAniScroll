@@ -6,7 +6,7 @@ import "react-loading-skeleton/dist/skeleton.css";
 import "../styles/mobile.css";
 import Head from "next/head";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/router";
+import Router, { useRouter } from "next/router";
 import NextNProgress from "nextjs-progressbar";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
@@ -29,7 +29,12 @@ import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { useTranslation } from "react-i18next";
 import type { AppProps } from "next/app";
+import type { i18n as I18n } from "i18next";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
+import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
+import { AfterLoad } from "@/lib/ui/afterLoad";
+import { installPageTransitions } from "@/lib/ui/pageTransition";
+import { installImageFade } from "@/lib/ui/imageFade";
 
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
@@ -84,6 +89,27 @@ const RouteSkeleton = dynamic(
   () => import("@/components/shared/RouteSkeleton"),
   { ssr: false },
 );
+/* La fiche en pop-up (docs/PRECHARGEMENT-PLAN.md §3) : l'écouteur de liens est
+   ici (léger), la feuille dans son chunk, montée au repos ou au premier clic. */
+const FicheSheet = dynamic(() => import("@/components/fiche/FicheSheet"), {
+  ssr: false,
+});
+function FicheSheetGate() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const stop = installPopupLinks();
+    onSheetWanted(() => setOn(true));
+    const ric = (window as any).requestIdleCallback;
+    const h = ric ? ric(() => setOn(true), { timeout: 4000 }) : window.setTimeout(() => setOn(true), 2500);
+    return () => {
+      stop();
+      onSheetWanted(null);
+      if (ric) (window as any).cancelIdleCallback?.(h);
+      else window.clearTimeout(h);
+    };
+  }, []);
+  return on ? <FicheSheet /> : null;
+}
 
 /** Mounts the palette on its first open — see useMountedOnce. */
 function SearchPaletteMount() {
@@ -497,7 +523,8 @@ function formatBroadcastDates(text: string): string {
 export default function App({
   Component,
   pageProps: { session, ...pageProps },
-}: AppProps) {
+  serverI18n,
+}: AppProps & { serverI18n?: I18n }) {
   const router = useRouter();
 
   /* PAS DE PRECHARGEMENT « PARCE QUE VISIBLE » SUR ECRAN TACTILE (25/11/2026,
@@ -521,6 +548,14 @@ export default function App({
     r.__prefetchTactile = true;
     return null;
   });
+
+  /* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Sur l'instance
+     REELLE du routeur (`Router.router`) : celle de useRouter est une copie
+     publique, sans `sub`. */
+  useEffect(() => {
+    installPageTransitions((Router as any).router);
+    installImageFade();
+  }, []);
 
   // Inject the theme colors from lib/theme.ts as CSS custom properties on
   // :root so every component (Tailwind utilities, raw CSS, inline styles)
@@ -619,8 +654,14 @@ export default function App({
 
     send(router.asPath);
     const onRoute = (url: string) => send(url);
+    // Une fiche ouverte en pop-up est une visite aussi (components/fiche/FicheSheet).
+    const onVirtual = (e: Event) => send(String((e as CustomEvent).detail || ""));
     router.events.on("routeChangeComplete", onRoute);
-    return () => router.events.off("routeChangeComplete", onRoute);
+    window.addEventListener("aniscroll:virtual-page", onVirtual);
+    return () => {
+      router.events.off("routeChangeComplete", onRoute);
+      window.removeEventListener("aniscroll:virtual-page", onVirtual);
+    };
   }, [router]);
 
   useEffect(() => {
@@ -890,7 +931,7 @@ export default function App({
         refetchInterval={0}
         refetchOnWindowFocus={false}
       >
-        <I18nProvider>
+        <I18nProvider instance={serverI18n}>
         <SearchProvider>
           <WatchPageProvider>
             <SkeletonTheme baseColor="#232329" highlightColor="#2a2a32">
@@ -899,8 +940,12 @@ export default function App({
                     player navigates to another episode. Must live OUTSIDE
                     <Component> so it survives the navigation. */}
                 <EpisodeTransitionOverlay />
-                <ChangeLogs />
-                <AnilistHealthBanner />
+                {/* Rien à montrer au chargement : code et appels réseau
+                    après `load` + repos (07/12/2026, passe vitesse). */}
+                <AfterLoad>
+                  <ChangeLogs />
+                  <AnilistHealthBanner />
+                </AfterLoad>
                 <SessionBridge />
                 <SyncBootstrap />
                 <CloudSyncBootstrap />
@@ -920,7 +965,16 @@ export default function App({
                     "didn't load" until you navigated again. A plain 0→1 fade
                     has no exit phase to get stuck on, so back/forward always
                     paints. */}
-                <div className="as-fade-in z-50 w-full">
+                {/* Plus de fondu d'entrée (07/12/2026, passe vitesse) : ce bloc
+                    ne se monte qu'une fois, donc le fondu 0→1 ne jouait qu'au
+                    premier chargement, et il y rendait TOUTE la page invisible.
+                    Animé sur le compositeur, il repoussait aussi le premier
+                    affichage compté (FCP/LCP) au prochain dessin du fil
+                    principal, après l'hydratation : l'accueil peint à 0,28 s
+                    était compté à 0,93 s sur PC. `isolate` garde le contexte
+                    d'empilement que l'animation en fill créait : la page reste
+                    une couche sous les notifications et fenêtres d'ici. */}
+                <div className="isolate z-50 w-full">
                   <NextNProgress
                     color={BRAND.primary}
                     startPosition={0.3}
@@ -930,11 +984,14 @@ export default function App({
                   />
 
                   <SearchPaletteMount />
-                  {/* Dans CE conteneur, pas a cote : son animation d'opacite en
-                      fill cree un contexte d'empilement, et le squelette doit
+                  {/* Dans CE conteneur, pas a cote : il cree un contexte
+                      d'empilement (`isolate`, avant l'animation d'opacite), et le squelette doit
                       partager celui de la navbar de la page (z-[9999]) pour
                       passer dessous au lieu de la recouvrir. */}
-                  <RouteSkeleton />
+                  <AfterLoad>
+                    <RouteSkeleton />
+                  </AfterLoad>
+                  <FicheSheetGate />
                   <Component {...pageProps} />
                   {/* Vercel Web Analytics — free, beacon-based, doesn't count
                       against the Hobby function quota and gives us per-page

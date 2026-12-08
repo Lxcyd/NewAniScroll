@@ -13,7 +13,7 @@ export const config = {
   api: { responseLimit: false },
 };
 
-const font = (name: string) => readFileSync(join(process.cwd(), "assets", name));
+const font = (name: string) => readFileSync(join(process.cwd(), "lib", "og", "fonts", name));
 let fonts: { Karla: Buffer; Outfit: Buffer } | null = null;
 
 const ACCENT_FALLBACK = "#E94560";

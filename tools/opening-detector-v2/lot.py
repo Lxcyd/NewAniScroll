@@ -28,6 +28,7 @@ Codes de sortie : 0 fini, 2 arret demande (fichier .stop, --max-minutes),
 from __future__ import annotations
 
 import argparse
+import copy
 import ctypes
 import datetime as dt
 import faulthandler
@@ -65,7 +66,8 @@ import archive  # noqa: E402
 import run  # noqa: E402
 from eval import sentinels  # noqa: E402
 from fetch import hls_cache, stats  # noqa: E402
-from fetch.adapter_aniscroll import MULTI_HOSTS, resolve_episodes_multi  # noqa: E402
+from fetch.episode import stream_duration  # noqa: E402
+from fetch.adapter_aniscroll import MULTI_HOSTS, SANS_PAGE_AS, resolve_episodes_multi  # noqa: E402
 import lecteurs  # noqa: E402
 from fetch.episode import CACHE as EP_CACHE  # noqa: E402
 from fetch.errors import ProcessKilled  # noqa: E402
@@ -129,10 +131,60 @@ def read_anime(path: Path) -> dict:
     return out
 
 
+COMPACT = False  # --compact (lot sur GitHub, 02/12/2026)
+
+
+# Champs d'un generique relus par quelqu'un : l'import en base (bornes, serve,
+# source, votes, from_end_*, confirmed_by_video), les sentinelles (ref, music,
+# audio_exact), eval.status, le site en local. Le reste (silences de tete et
+# de queue, `env`, `img`...) n'est que du diagnostic.
+_KEEP_HIT = {"start", "end", "serve", "source", "ref", "kind", "ref_dur", "coverage", "audio_exact",
+             "music", "confirmed_by_video", "from_end_start", "from_end_end", "votes",
+             "align_status", "low_confidence", "tail_only", "dirty_ref"}
+
+
+def compact(rec: dict) -> dict:
+    """Une ligne sans ses diagnostics (mesure sur les 14 208 lignes du lot :
+    69 Mo -> ~30 Mo, ~2 Mo une fois compresse par git). On garde ce que lisent l'import en base
+    (tools/oped/import-oped-host-skips.mjs), le site en local, les
+    sentinelles, eval.status, la recopie VO/VF et le guidage d'une reprise
+    (run.plan_from : start/end/kind/reasons des candidats).
+    Ote : `env` des generiques (jamais relu), le detail des candidats et de
+    `timing`, et `archive`/`fenetres` quand il n'y a pas d'archive (rien a
+    rejouer sans elle)."""
+    out = dict(rec)
+    if isinstance(rec.get("absent"), dict):
+        out["absent"] = {h: str(w)[:90] for h, w in rec["absent"].items()}
+    ph = {}
+    for h, e in (rec.get("per_host") or {}).items():
+        e = dict(e)
+        for s in ("op", "ed"):
+            if isinstance(e.get(s), dict):
+                e[s] = {k: v for k, v in e[s].items() if k in _KEEP_HIT}
+        if "candidates" in e:
+            e["candidates"] = [{k: c.get(k) for k in ("start", "end", "kind", "reasons")}
+                               for c in e["candidates"] or []]
+        if isinstance(e.get("timing"), dict):
+            t = e["timing"]
+            e["timing"] = {"niveau": t.get("niveau"), "total_s": t.get("total_s"),
+                           "reseau": {"octets": (t.get("reseau") or {}).get("octets", 0)}}
+        if not e.get("archive"):
+            e.pop("archive", None)
+            e.pop("fenetres", None)
+        if isinstance(e.get("detect_error"), str):
+            e["detect_error"] = e["detect_error"][:200]
+        ph[h] = e
+    if "per_host" in rec:
+        out["per_host"] = ph
+    return out
+
+
 def append(path: Path, rec: dict) -> None:
+    if COMPACT:
+        rec = compact(rec)
     path.parent.mkdir(parents=True, exist_ok=True)
     with _io, open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.write(json.dumps(rec, ensure_ascii=False, separators=(",", ":") if COMPACT else None) + "\n")
         f.flush()
         os.fsync(f.fileno())
 
@@ -161,6 +213,15 @@ def errors_of(rec: dict) -> list[str]:
     return [h for h, e in rec.get("per_host", {}).items() if "detect_error" in e]
 
 
+def missing_of(rec: dict) -> list[str]:
+    """Lecteurs du lot jamais passes sur cet episode : ni resultat, ni absence
+    notee. C'est le cas de tout lecteur AJOUTE au registre apres coup (anizone
+    et sendvid le 01/12/2026) : sans ca, un episode deja fait ne les voyait
+    jamais, et un anime « fait » etait saute en entier."""
+    seen = set(rec.get("per_host", {})) | set(rec.get("absent", {}))
+    return [h for h in MULTI_HOSTS if h not in seen]
+
+
 def ledger_entry(entry: dict, recs: dict) -> dict:
     """Etat d'un anime, calcule depuis son fichier : jamais la seule trace."""
     title = entry.get("title") or entry["slug"]
@@ -178,6 +239,7 @@ def ledger_entry(entry: dict, recs: dict) -> dict:
             continue
         lg["faits"] += 1
         lg["a_reprendre"] += bool(errors_of(r))
+        lg["nouveaux_lecteurs"] = lg.get("nouveaux_lecteurs", 0) + bool(missing_of(r))
         last = max(last or "", r.get("at") or "")
         for h, e in r.get("per_host", {}).items():
             x = hosts.setdefault(h, {"ok": 0, "op": 0, "ed": 0, "pannes": 0, "absents": 0})
@@ -192,7 +254,8 @@ def ledger_entry(entry: dict, recs: dict) -> dict:
             hosts.setdefault(h, {"ok": 0, "op": 0, "ed": 0, "pannes": 0, "absents": 0})["absents"] += 1
     done = sum(x["faits"] for x in langs.values())
     redo = sum(x["a_reprendre"] for x in langs.values())
-    state = "partiel" if done < len(todo) else "a_reprendre" if redo else "fait"
+    new = sum(x.get("nouveaux_lecteurs", 0) for x in langs.values())
+    state = "partiel" if done < len(todo) or new else "a_reprendre" if redo else "fait"
     return {"mal_id": entry["mal_id"], "titre": title, "etat": state, "langues": langs, "lecteurs": hosts,
             "algo_versions": sorted(v for v in versions if v), "le": last}
 
@@ -373,6 +436,12 @@ def worker_calls(base: Path) -> dict:
 
 
 def pid_alive(pid: int) -> bool:
+    if os.name != "nt":  # GitHub Actions (essai du 02/12/2026)
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
     h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
     if not h:
         return False
@@ -385,12 +454,40 @@ def pid_alive(pid: int) -> bool:
 # ── Un episode ───────────────────────────────────────────────────────────────
 
 def resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, failures: dict) -> list[dict]:
+    """Saga en numerotation absolue (`as_base`, One Piece / Conan, 02/12/2026) :
+    `ep` est le numero du site ; la page anime-sama de la saga repart de 1,
+    donc ses lecteurs recoivent ep - as_base, les autres (megaplay, voir-anime,
+    anizone) le numero absolu. `as_douteux` : la saga n'a pas autant de liens
+    que d'episodes, son index ne dit rien de sur -> ses lecteurs sont absents."""
+    base = int(season.get("as_base") or 0)
+    if not base and not season.get("as_douteux"):
+        return _resolve(entry, season, ep, hosts, fresh, failures)
+    page = [h for h in hosts if h not in SANS_PAGE_AS]
+    autres = [h for h in hosts if h in SANS_PAGE_AS]
+    out = _resolve(entry, season, ep, autres, fresh, failures) if autres else []
+    if page and season.get("as_douteux"):
+        for h in page:
+            failures[h] = (False, "saga anime-sama douteuse (liens != episodes)")
+    elif page:
+        for s in _resolve(entry, season, ep - base, page, fresh, failures):
+            s["ep"] = ep
+            out.append(s)
+    return out
+
+
+def _resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, failures: dict) -> list[dict]:
     tmp = tempfile.mkdtemp(prefix="urls-", dir="cache") if fresh else None
+    # slug "-" = pas de page anime-sama (fiche ajoutee pour ses autres
+    # lecteurs) : jamais pris pour un slug voir-anime. Une saison peut porter
+    # son propre slug (suite rangee sous la fiche anime-sama de la saison 1).
+    slug = season.get("slug") or entry["slug"]
     try:
         return resolve_episodes_multi(
-            entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts,
-            mal_id=entry["mal_id"], va_slug=season.get("va_slug") or entry.get("va_slug") or entry["slug"],
-            frembed=season.get("frembed"), failures=failures,
+            slug, season["season_dir"], season["lang"], ep, ep, hosts=hosts,
+            mal_id=entry["mal_id"],
+            va_slug=season.get("va_slug") or entry.get("va_slug") or (entry["slug"] if entry["slug"] != "-" else None),
+            frembed=season.get("frembed"), anizone=season.get("anizone") or entry.get("anizone"),
+            failures=failures,
             **({"cache_dir": tmp} if tmp else {})).get(ep, [])
     finally:
         if tmp:
@@ -436,6 +533,34 @@ def detect(mal: int, lang: str, ep: int, stream: dict, refs, plan: dict | None =
         return {"detect_error": f"{type(exc).__name__}: {str(exc)[:200]}"}
     finally:
         hls_cache.release(stream["url"])
+
+
+# VF / VOSTFR d'un MEME fichier (01/12/2026, idee de Luc) : un lecteur dont
+# l'episode a, a l'identique, la duree deja traitee dans l'autre langue sert le
+# meme montage — frembed et anizone portent meme les deux langues dans un seul
+# master. Les generiques y sont aux memes instants : on recopie la ligne de
+# l'autre langue au lieu de retelecharger et re-ecouter l'episode.
+# 0,05 s : deux mises en ligne differentes ne tombent pas au cinquantieme pres
+# par hasard ; un meme fichier, lui, donne la meme somme d'EXTINF au millieme.
+TWIN_TOL_S = 0.05
+OTHER_LANG = {"vf": "vostfr", "vostfr": "vf"}
+
+
+def twin_copy(stream: dict, twin: dict | None, other_lang: str) -> dict | None:
+    """La ligne de l'autre langue recopiee pour ce lecteur, ou None."""
+    e = ((twin or {}).get("per_host") or {}).get(stream["host"])
+    if not e or "detect_error" in e or "copie_de" in e or not e.get("duration"):
+        return None
+    try:
+        d = stream_duration(stream["url"], stream.get("referer"))
+    except Exception:
+        return None
+    # `duration` est enregistree moins le recalage d'horloge (run.detect_host) :
+    # on compare la duree BRUTE du flux, la seule que mesure stream_duration.
+    raw = float(e["duration"]) + float(e.get("clock_offset") or 0.0)
+    if not d or abs(d - raw) > TWIN_TOL_S:
+        return None
+    return copy.deepcopy(e) | {"copie_de": other_lang, "duration_mesuree": round(d, 3)}
 
 
 class Lot:
@@ -488,11 +613,12 @@ class Lot:
         os.environ["OPED_WORKER_OK"] = "1" if worker_calls(self.base)["aujourd_hui"] < WORKER_DAILY_CAP else "0"
 
     # -- un episode ---------------------------------------------------------
-    def episode(self, entry: dict, season: dict, ep: int, prev: dict | None, refs) -> dict:
+    def episode(self, entry: dict, season: dict, ep: int, prev: dict | None, refs,
+                twin: dict | None = None) -> dict:
         mal, lang = entry["mal_id"], season["lang"]
         rec = {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": len(refs),
                "per_host": dict((prev or {}).get("per_host", {})), "absent": dict((prev or {}).get("absent", {}))}
-        pending = errors_of(prev) if prev else list(MULTI_HOSTS)
+        pending = errors_of(prev) + missing_of(prev) if prev else list(MULTI_HOSTS)
         for attempt in range(ATTEMPTS):
             self.worker_env()
             live = [h for h in pending if not self.hosts.paused(h)]
@@ -528,6 +654,20 @@ class Lot:
                 rec["per_host"][h] = e
                 rec["absent"].pop(h, None)
                 self.hosts.note(h, e.get("detect_error"))
+
+            # Meme fichier que dans l'autre langue : recopie, sans detection.
+            if twin and not self.a.no_twin:
+                rest = []
+                for s_ in streams:
+                    e = twin_copy(s_, twin, OTHER_LANG[lang])
+                    if e is None:
+                        rest.append(s_)
+                        continue
+                    hls_cache.release(s_["url"])
+                    keep(s_["host"], e)
+                    with _io:
+                        self.counts["copies"] = self.counts.get("copies", 0) + 1
+                streams = rest
 
             # Un guide deja en main (reprise : un lecteur de cet episode a reussi).
             plan = next((p for p in (run.plan_from(e) for e in rec["per_host"].values()) if p), None)
@@ -593,10 +733,15 @@ class Lot:
                 prev = recs.get((ep, season["lang"]))
                 if passe == "episodes" and prev is None:
                     tasks.append((season, ep, None))
+                elif passe == "episodes" and missing_of(prev):
+                    tasks.append((season, ep, prev))  # lecteur ajoute depuis
                 elif passe == "reprise" and prev and any(not self.hosts.paused(h) for h in errors_of(prev)):
                     tasks.append((season, ep, prev))
             if not tasks:
                 continue
+            # VO d'abord : la VF peut alors recopier un fichier identique
+            # (twin_copy). 148 fiches du catalogue listent la VF en premier.
+            tasks.sort(key=lambda t: t[0]["lang"] != "vostfr")
 
             def work(t):
                 season, ep, prev = t
@@ -606,7 +751,8 @@ class Lot:
                 if self.should_stop():
                     return
                 try:
-                    rec = self.episode(entry, season, ep, prev, refs)
+                    twin = recs.get((ep, OTHER_LANG.get(season["lang"])))
+                    rec = self.episode(entry, season, ep, prev, refs, twin)
                 except ProcessKilled:
                     self.stop_reason = "rafale de processus tues"
                     self.killed_burst = True
@@ -624,7 +770,9 @@ class Lot:
                 log(f"{title[:26]:<26} ep{ep:<4} {season['lang']:<6} {run.summary(rec)}"
                     + (f"  [reprise]" if prev else ""))
                 for level, msg in self.sent.check():
-                    if level == "pause" and not self.pause_reason:
+                    # --sans-pause (GitHub) : rien n'arrete le lot ; l'alerte part
+                    # par mail (eval/ci_report.py + ticket GitHub).
+                    if level == "pause" and not self.pause_reason and not self.a.sans_pause:
                         self.pause_reason = msg
                     self.status.alert(f"sentinelle ({level}) : {msg}")
 
@@ -667,7 +815,7 @@ class Lot:
         if self.a.no_canary:
             return
         for level, msg in sentinels.canaries(self.base.with_name("temoins.json"), detect, load_refs):
-            if level == "pause" and not self.pause_reason:
+            if level == "pause" and not self.pause_reason and not self.a.sans_pause:
                 self.pause_reason = msg
             self.status.alert(f"temoin ({level}) : {msg}")
 
@@ -681,6 +829,11 @@ class Lot:
         if a.only:
             only = {int(x) for x in a.only.split(",")}
             todo = [e for e in self.anime if e["mal_id"] in only]
+        if a.tranche:
+            # GitHub : N jobs en parallele, chacun sa part du catalogue (fichiers
+            # disjoints, donc aucun conflit a la fusion), dans l'ordre de popularite.
+            k, n = (int(x) for x in a.tranche.split("/"))
+            todo = [e for e in todo if e["mal_id"] % n == k]
 
         # Releve de ce qui existe : c'est lui qui dit ou reprendre.
         ledger, known, total, total_anime = {}, {}, 0, 0
@@ -767,11 +920,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", default="out/catalogue")
     ap.add_argument("--limit", type=int, default=0, help="palier : les N premiers animes de la liste")
     ap.add_argument("--only", help="MAL ids separes par des virgules")
+    ap.add_argument("--tranche", help="k/N : les animes dont mal_id % N == k (jobs paralleles)")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--max-minutes", type=float, default=0)
     ap.add_argument("--retry-errors", action="store_true", help="reprendre aussi les animes finis avec des lecteurs en panne")
     ap.add_argument("--no-archive", action="store_true", help="essais seulement : bornes sur le flux, rien d'archive")
     ap.add_argument("--no-partial", action="store_true", help="telecharger l'episode entier")
+    ap.add_argument("--sans-pause", action="store_true",
+                    help="les sentinelles alertent sans arreter le lot (GitHub : un lecteur casse ne bloque pas les autres)")
+    ap.add_argument("--compact", action="store_true",
+                    help="lignes sans diagnostics (env, detail des candidats et du timing ; archive/fenetres si vides)")
+    ap.add_argument("--no-twin", action="store_true",
+                    help="ne pas recopier l'autre langue quand le fichier a la meme duree")
     ap.add_argument("--serial-hosts", action="store_true", help="lecteurs l'un apres l'autre (mesure)")
     ap.add_argument("--no-canary", action="store_true")
     ap.add_argument("--prepass", action="store_true",
@@ -813,11 +973,14 @@ def main(argv: list[str]) -> int:
 
     global LOG
     LOG = base.with_name(base.name + ".log")
+    global COMPACT
+    COMPACT = a.compact
     run.KEEP = not a.no_archive
     run.PARTIAL = not a.no_partial
     animethemes.EXTRA_DIRS.append(archive.ROOT / "refs")
     # Pas de veille tant que le lot tourne (ES_CONTINUOUS | ES_SYSTEM_REQUIRED).
-    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
 
     # Piles de tous les fils, toutes les 10 min, dans un fichier : c'est ce qui
     # dit OU le lot est fige quand le superviseur doit le tuer.

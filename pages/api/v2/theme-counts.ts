@@ -3,6 +3,7 @@ import { fetchByMal, malIdsOf, pickSongs, songSlug } from "@/lib/music/anisongdb
 import { aplSongsOf } from "@/lib/db/aniplaylistSongs";
 import { bgmCountsOf } from "@/lib/db/animeBgm";
 import { sameSong } from "@/lib/music/titleKey";
+import { animethemesQuery } from "@/lib/animethemes/themes";
 
 /**
  * Le nombre de génériques de plusieurs animés d'un coup — la ligne de chaque
@@ -10,9 +11,9 @@ import { sameSong } from "@/lib/music/titleKey";
  *
  *   GET /api/v2/theme-counts?ids=99423,20954,120377   (AniList, 100 au plus)
  *
- * UN appel AnimeThemes pour toute la liste (filtre `external_id` en liste,
- * vérifié le 16/10/2026 : DARLING 8, Koe no Katachi 2, Cyberpunk 2, One Piece
- * 73). Avant, le compte n'apparaissait qu'après avoir ouvert l'anime.
+ * UN appel AnimeThemes pour toute la liste (GraphQL findAnimeByExternalSite
+ * en liste, vérifié le 02/12/2026 : DARLING 8, Koe no Katachi 2, Cyberpunk 2,
+ * One Piece 73). Avant, le compte n'apparaissait qu'après avoir ouvert l'anime.
  *
  * Pas de Turso : une lecture par id coûterait plus que l'appel lui-même. Le
  * CDN garde la réponse un jour, et la liste d'un même compte change peu. Un
@@ -40,11 +41,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     .slice(0, 100);
   if (!ids.length) return res.status(400).json({ error: "ids required" });
 
-  const url =
-    "https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList" +
-    `&filter[external_id]=${ids.join(",")}` +
-    "&include=resources,animethemes&fields[anime]=id&fields[animetheme]=id,slug" +
-    "&fields[resource]=external_id,site&page[size]=100";
+  /* GraphQL (02/12/2026 : le JSON:API d'AnimeThemes repond 503 et sera
+     retire) : la meme liste d'ids AniList en UNE requete. */
+  const query = `query($id: [Int!]) { findAnimeByExternalSite(site: ANILIST, id: $id) {
+    resources { nodes { externalId site } } animethemes { slug } } }`;
   try {
     const counts: Record<number, number> = Object.fromEntries(ids.map((id) => [id, 0]));
     const slugs = new Map<number, Set<string>>();
@@ -53,17 +53,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
        AnisongDB et AniPlaylist, qui ont aussi les OP/ED — au lieu de rendre
        `{}` et des lignes muettes. Réponse non gardée (cache court). */
     try {
-      const r = await fetch(url, {
-        headers: { "User-Agent": "NewAniScroll/1.0 (+studio-music)", Accept: "application/json" },
-        signal: AbortSignal.timeout(8000),
+      const d = await animethemesQuery(query, { id: ids }, {
+        timeoutMs: 8000,
+        userAgent: "NewAniScroll/1.0 (+studio-music)",
       });
-      if (!r.ok) throw new Error(`animethemes ${r.status}`);
-      const d = await r.json();
-      for (const a of d?.anime ?? []) {
+      for (const a of d?.findAnimeByExternalSite ?? []) {
         const list = Array.isArray(a?.animethemes) ? a.animethemes : [];
-        for (const res of a?.resources ?? []) {
-          const id = Number(res?.external_id);
-          if (res?.site === "AniList" && id in counts && list.length >= counts[id]) {
+        for (const res of a?.resources?.nodes ?? []) {
+          const id = Number(res?.externalId);
+          if (res?.site === "ANILIST" && id in counts && list.length >= counts[id]) {
             counts[id] = list.length;
             slugs.set(id, new Set(list.map((t: any) => String(t?.slug ?? "").toUpperCase())));
           }

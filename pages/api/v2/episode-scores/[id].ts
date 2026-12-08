@@ -53,25 +53,33 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const cached = await getCachedSeasonScoresBatch(inputs);
     const results = [...cached];
 
-    // Only the cache MISSES hit Jikan, and those stay SEQUENTIAL: Jikan rate-
-    // limits aggressively (~3 req/s) and firing all at once gets the later ones
-    // 429'd → cached as a miss (AoT S2/S3 came back empty). One at a time stays
-    // under the limit; the fetch also re-checks the cache so this is safe.
-    let didFetch = false;
-    for (let i = 0; i < inputs.length; i++) {
-      if (results[i]) continue; // already warm from the MGET
-      results[i] = await getSeasonEpisodeScores(inputs[i]);
-      didFetch = true;
+    // Only the cache MISSES hit Jikan. Firing them all at once used to get the
+    // later ones 429'd and cached as a miss (AoT S2/S3 came back empty). A 429
+    // is now a transient failure (never cached) that falls back to the MAL
+    // page, so small batches are safe.
+    // Three at a time (03/12/2026): one by one, a cold 5-season franchise took
+    // ~2.4 s. Jikan's page loop paces itself; MyAnimeList takes 3 in parallel.
+    const missing = inputs.map((_, i) => i).filter((i) => !results[i]);
+    const didFetch = missing.length > 0;
+    for (let k = 0; k < missing.length; k += 3) {
+      const batch = missing.slice(k, k + 3);
+      const got = await Promise.all(batch.map((i) => getSeasonEpisodeScores(inputs[i])));
+      batch.forEach((i, j) => (results[i] = got[j]));
     }
 
     // Long edge cache — episode scores barely change and the lib already caches
     // in Redis. SWR keeps it warm without blocking. When everything was warm we
     // can cache even more aggressively at the edge (nothing left to revalidate).
+    // An empty season may be a source outage: keep it at the edge for an hour,
+    // not a day (03/12/2026, Jikan down → grey grids pinned for 24 h).
+    const anyEmpty = results.some((r) => !r || r.source === "none");
     res.setHeader(
       "Cache-Control",
-      didFetch
-        ? "public, s-maxage=86400, stale-while-revalidate=604800"
-        : "public, s-maxage=604800, stale-while-revalidate=604800",
+      anyEmpty
+        ? "public, s-maxage=3600, stale-while-revalidate=3600"
+        : didFetch
+          ? "public, s-maxage=86400, stale-while-revalidate=604800"
+          : "public, s-maxage=604800, stale-while-revalidate=604800",
     );
     // The grid only needs number + score; titles & flags (the episode list's
     // business, see /api/v2/episode-meta) would multiply the payload.

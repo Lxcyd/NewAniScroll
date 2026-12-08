@@ -8,13 +8,19 @@ import Content from "@/components/home/content";
 import CarouselSkeleton from "@/components/home/CarouselSkeleton";
 import { useTranslation } from "react-i18next";
 import { useTranslatedText, prefetchTranslations } from "@/lib/i18n/useTranslatedText";
+import { getLang } from "@/lib/i18n/languagePref";
 
 // `m` + LazyMotion(domAnimation) instead of `motion`: every animation here is
 // initial/animate/exit/variants/whileInView — no layout or drag — so the
 // layout/drag features `motion` bundles are dead weight on the home page.
-// Features load synchronously (not the async form), so SSR'd `initial` states
-// never wait on a chunk to become visible.
-import { m, AnimatePresence, LazyMotion, domAnimation } from "framer-motion";
+// Features load ASYNCHRONOUSLY since 07/12/2026 (lib/ui/framerFeatures): the
+// only `m.*` left are the hero's, under `AnimatePresence initial={false}`, so
+// the server HTML already shows their final state; only the slide cross-fades
+// wait for the chunk. (The sections below used to fade in from opacity 0 and
+// needed it synchronously; they are plain elements now.)
+import { m, AnimatePresence, LazyMotion } from "framer-motion";
+
+const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r.default);
 
 import { signOut, useSession } from "next-auth/react";
 import Genres from "@/components/home/genres";
@@ -36,6 +42,7 @@ import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
+import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
 
 /* Which titles get the hero, and in what order — Hayase's algorithm
    (hayase-app/interface, src/lib/components/ui/banner/full-banner.svelte,
@@ -365,6 +372,8 @@ function HeroBanner({
   stripDescription: (s: string) => string;
 }) {
   const { t, i18n } = useTranslation();
+  // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
+  const covering = useSheetCovering();
   // Stable list: SSR-provided entries, falling back to a single entry
   // synthesised from firstTrend when the fanart fetch returned empty.
   const list: HeroEntry[] =
@@ -432,6 +441,11 @@ function HeroBanner({
   const deadlineRef = useRef(0);
   /** Distinguishes "the slide changed" (full interval) from "the hold ended". */
   const timedIdxRef = useRef(idx);
+  /* Sous une fiche ouverte (docs/FICHE-POIDS-PLAN.md §A) : le héros s'arrête
+     comme sous un survol du rail, et reprend où il en était à la fermeture —
+     plus de bannière suivante téléchargée pour une page que personne ne voit. */
+  const asleep = useUnderAsleep();
+  const held = railHeld || asleep;
 
   /**
    * What ENDS the hold, and why it isn't `onPointerLeave` on the rail.
@@ -475,7 +489,7 @@ function HeroBanner({
       timedIdxRef.current = idx;
       remainingRef.current = HERO_AUTO_INTERVAL_MS;
     }
-    if (railHeld) {
+    if (held) {
       // The previous run's cleanup has already cleared the timer, so all that
       // is left to do is remember how much of it had not elapsed.
       remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
@@ -488,18 +502,24 @@ function HeroBanner({
       setIdx((i) => (i + 1) % list.length);
     }, wait);
     return () => window.clearTimeout(t);
-  }, [list.length, idx, railHeld]);
+  }, [list.length, idx, held]);
 
   // Pre-translate EVERY carousel synopsis up front (the moment the list +
   // language are known), in parallel, so by the time the carousel auto-
   // advances to each slide its French text is already cached and renders
   // with zero English flash. Fire-and-forget; results land in the shared
   // translation cache that useTranslatedText reads from.
+  // La langue DÉTECTÉE (getLang), pas celle d'i18next : celle-ci ne bascule
+  // qu'après le chargement du fichier de langue, deux images après
+  // l'hydratation, et le synopsis du héros restait en anglais ~1,1 s à la
+  // première visite (docs/AFFICHAGE-DIAGNOSTIC.md). Les traductions partent
+  // donc dès l'hydratation et sont souvent arrivées à la bascule.
   useEffect(() => {
-    if (!list.length || i18n.language === "en") return;
+    const lang = i18n.language !== "en" ? i18n.language : getLang();
+    if (!list.length || lang === "en") return;
     prefetchTranslations(
       list.map((e) => stripDescription(e.description || "")),
-      i18n.language,
+      lang,
     );
   }, [list, i18n.language, stripDescription]);
 
@@ -598,7 +618,7 @@ function HeroBanner({
             transition={{ duration: 0.8 }}
             className="absolute inset-0"
           >
-            {bg ? (
+            {bg && !covering ? (
               /* <picture> with a desktop-only <source>: this hero lives in a
                  `hidden lg:block` box, and next/image's `priority` preloaded
                  its w1280 banner on phones too, where it is never shown and
@@ -779,7 +799,7 @@ function HeroBanner({
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => onPlay(active.id)}
-                      className="inline-flex items-center gap-2 rounded-full bg-action px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider shadow-lg shadow-action/40 outline-none focus:outline-none focus-visible:outline-none transition-all hover:bg-action/90 hover:scale-[1.03]"
+                      className="inline-flex items-center gap-2 rounded-full bg-action px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider shadow-lg shadow-action/40 outline-none focus:outline-none focus-visible:outline-none transition-[transform,background-color] hover:bg-action/90 hover:scale-[1.03]"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -825,7 +845,7 @@ function HeroBanner({
                     type="button"
                     aria-label={`Go to trending ${i + 1}`}
                     onClick={() => go(i, i > idx ? 1 : -1)}
-                    className={`relative h-1.5 w-12 max-lg:w-7 overflow-hidden rounded-full transition-all ${
+                    className={`relative h-1.5 w-12 max-lg:w-7 overflow-hidden rounded-full transition-colors ${
                       isActive ? "bg-white/20" : "bg-white/30 hover:bg-white/50"
                     }`}
                   >
@@ -845,7 +865,7 @@ function HeroBanner({
                           // it RESUMES where it stopped, which is the whole
                           // point: `paused` freezes the fill, it never rewinds
                           // it, and the timer is made to match (remainingRef).
-                          animationPlayState: railHeld ? "paused" : "running",
+                          animationPlayState: held ? "paused" : "running",
                         }}
                       />
                     )}
@@ -876,7 +896,7 @@ function HeroBanner({
                       type="button"
                       aria-label="Previous trending"
                       onClick={prev}
-                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-all hover:bg-action hover:scale-110"
+                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-[transform,background-color] hover:bg-action hover:scale-110"
                     >
                       <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
                         <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
@@ -886,7 +906,7 @@ function HeroBanner({
                       type="button"
                       aria-label="Next trending"
                       onClick={next}
-                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-all hover:bg-action hover:scale-110"
+                      className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md outline-none focus:outline-none transition-[transform,background-color] hover:bg-action hover:scale-110"
                     >
                       <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
                         <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
@@ -908,13 +928,13 @@ function HeroBanner({
                       // markup — see railHeld.
                       {...previewAnchor(e.id)}
                       onClick={() => go(realIdx, k === 0 ? 0 : 1)}
-                      className={`group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-all duration-300 hover:scale-[1.06] ${
+                      className={`group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-[transform,border-color] duration-300 hover:scale-[1.06] ${
                         isCurrent
                           ? "border-2 border-action"
                           : "border border-white/10 hover:border-action/60"
                       }`}
                     >
-                      {e.coverImage?.extraLarge ? (
+                      {e.coverImage?.extraLarge && !covering ? (
                         <Image
                           src={e.coverImage.extraLarge}
                           alt={
@@ -1228,11 +1248,11 @@ export default function Home({
   }
 
   return (
-    <LazyMotion features={domAnimation}>
+    <LazyMotion features={loadMotionFeatures}>
       <Head>
         <title>AniScroll • Beta</title>
         <meta charSet="UTF-8"></meta>
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta
           name="description"
@@ -1299,7 +1319,7 @@ export default function Home({
                 className="hidden text-center relative lg:flex justify-center group"
               >
                 {sessions?.user.name}
-                <span className="absolute text-sm z-50 w-20 text-center bottom-11 text-white shadow-lg opacity-0 bg-secondary p-1 rounded-md font-karla font-light invisible group-hover:visible group-hover:opacity-100 duration-300 transition-all">
+                <span className="absolute text-sm z-50 w-20 text-center bottom-11 text-white shadow-lg opacity-0 bg-secondary p-1 rounded-md font-karla font-light invisible group-hover:visible group-hover:opacity-100 duration-300 transition-[opacity,visibility]">
                   Sign Out
                 </span>
               </button>
@@ -1313,20 +1333,18 @@ export default function Home({
             spacing BETWEEN sections (that lives in each section's own margins).
             The hero's own bottom padding (pb-2) is already at its floor, so
             this is the only remaining lever on that gap. */}
+        {/* Sections VISIBLES dès le HTML (07/12/2026, passe vitesse) : elles
+            étaient des m.div/m.section framer à `initial={{ opacity: 0 }}`, donc
+            rendues transparentes par le serveur et montrées seulement après le
+            chargement du code + l'hydratation + l'entrée à l'écran — plusieurs
+            secondes sur téléphone. Le glissement à l'apparition est retiré. */}
         <div className="lg:mt-6 mt-5 flex flex-col items-center">
-          <m.div
+          <div
             className="w-screen flex-none lg:w-[95%] xl:w-[87%]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, staggerChildren: 0.2 }} // Add staggerChildren prop
           >
             {user && user?.length > 0 && user?.some((i) => i?.watchId || i?.aniId) && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="recentlyWatched"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="recentlyWatched"
@@ -1335,16 +1353,12 @@ export default function Home({
                   userName={userSession?.name}
                   setRemoved={setRemoved}
                 />
-              </m.section>
+              </section>
             )}
 
             {sessions && releaseData?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="onGoing"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="onGoing"
@@ -1353,7 +1367,7 @@ export default function Home({
                   og={prog}
                   userName={userSession?.name}
                 />
-              </m.section>
+              </section>
             )}
             {/* Reserve the row's height while the signed-in user's lists are
                 still loading, so the carousel doesn't pop in and shove the
@@ -1363,12 +1377,8 @@ export default function Home({
             )}
 
             {sessions && listAnime && listAnime?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="listAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="listAnime"
@@ -1377,26 +1387,22 @@ export default function Home({
                   og={prog}
                   userName={userSession?.name}
                 />
-              </m.section>
+              </section>
             )}
             {sessions && currentLoading && !listAnime?.length && (
               <CarouselSkeleton />
             )}
 
             {recommendations.length > 0 && (
-              <m.section
+              <section
                 key="recommendationAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="recommendationAnime"
                   section="Recommendations"
                   data={recommendations}
                 />
-              </m.section>
+              </section>
             )}
             {sessions && currentLoading && recommendations.length === 0 && (
               <CarouselSkeleton />
@@ -1404,12 +1410,8 @@ export default function Home({
 
             {/* SECTION 2 */}
             {sessions && planned && planned?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="plannedAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="plannedAnime"
@@ -1417,68 +1419,53 @@ export default function Home({
                   data={planned}
                   userName={userSession?.name}
                 />
-              </m.section>
+              </section>
             )}
             {sessions && planLoading && !planned?.length && (
               <CarouselSkeleton />
             )}
-          </m.div>
+          </div>
 
-          <m.div
+          <div
             className="w-screen flex-none lg:w-[95%] xl:w-[87%]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, staggerChildren: 0.2 }} // Add staggerChildren prop
           >
             {/* SECTION 3 */}
             {recentAdded?.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="recentAdded"
-                initial={{ y: 20, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="recentAdded"
                   section="Freshly Added"
                   data={recentAdded}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* SECTION 4 */}
             {detail && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="trendingAnime"
-                initial={{ y: 20, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="trendingAnime"
                   section="Trending Now"
                   data={detail.data}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* This Season — current-quarter anime by popularity */}
             {thisSeason?.data?.length > 0 && (
-              <m.section
+              <section
                 key="thisSeason"
-                initial={{ y: 20, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="thisSeason"
                   section="This Season"
                   data={thisSeason.data}
                 />
-              </m.section>
+              </section>
             )}
             {/* <div className="w-full h-[150px] bg-white flex-center my-5 text-black">
               ad banner
@@ -1486,12 +1473,8 @@ export default function Home({
 
             {/* Schedule */}
             {anime.length > 0 && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="schedule"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Schedule
                   data={anime[0]}
@@ -1499,53 +1482,41 @@ export default function Home({
                   update={update}
                   scheduleData={schedules}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* SECTION 5 */}
             {popular && (
-              <m.section // Add motion.div to each child component
+              <section
                 key="popularAnime"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="popularAnime"
                   section="Popular Anime"
                   data={popular}
                 />
-              </m.section>
+              </section>
             )}
 
             {/* Popular Movies — MOVIE-format anime by popularity */}
             {movies?.data?.length > 0 && (
-              <m.section
+              <section
                 key="popularMovies"
-                initial={{ y: 20, opacity: 0 }}
-                whileInView={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                viewport={{ once: true }}
               >
                 <Content
                   ids="popularMovies"
                   section="Popular Movies"
                   data={movies.data}
                 />
-              </m.section>
+              </section>
             )}
 
-            <m.section // Add motion.div to each child component
+            <section
               key="Genres"
-              initial={{ y: 20, opacity: 0 }}
-              whileInView={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.5 }}
-              viewport={{ once: true }}
             >
               <Genres />
-            </m.section>
-          </m.div>
+            </section>
+          </div>
         </div>
       </div>
       <Footer />

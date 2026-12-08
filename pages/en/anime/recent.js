@@ -83,7 +83,7 @@ export default function Recent() {
             >
               <Link
                 href={animeHref(i.id, clickTarget)}
-                className=" relative hover:scale-105 scale-100 transition-all duration-200 ease-out"
+                className=" relative hover:scale-105 scale-100 transition-[transform] duration-200 ease-out"
                 title={pickTitle(i.title, titlePref)}
               >
                 <div className="w-[140px] h-[190px] lg:w-[170px] lg:h-[230px] object-cover rounded opacity-90 z-20">

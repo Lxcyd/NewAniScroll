@@ -1,5 +1,5 @@
 // Regenerates lib/watch2gether/animeStickers.ts from the image files in
-// public/emojis/anime/. Each file (png/gif) becomes one sticker whose shortcode
+// public/emojis/anime/. Each file (png/gif/webp) becomes one sticker whose shortcode
 // is its filename, e.g. saitama.png → { shortcode: ":saitama:", ... }.
 //
 // It preserves any hand-curated `label`/`tags` already present in the existing
@@ -34,11 +34,11 @@ const titleCase = (s) =>
   s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
 
 const files = readdirSync(DIR)
-  .filter((f) => /\.(png|gif)$/i.test(f))
+  .filter((f) => /\.(png|gif|webp)$/i.test(f))
   .sort();
 
 const entries = files.map((file) => {
-  const name = file.replace(/\.(png|gif)$/i, "");
+  const name = file.replace(/\.(png|gif|webp)$/i, "");
   const shortcode = `:${name}:`;
   const prev = existing[shortcode];
   const label = prev?.label || titleCase(name);

@@ -1,10 +1,51 @@
-import { Html, Head, Main, NextScript } from "next/document";
+import Document, { Html, Head, Main, NextScript, type DocumentContext, type DocumentInitialProps } from "next/document";
 import { EARLY_SOURCE_SCRIPT } from "@/lib/watch/earlySource";
+import { createServerI18n, inlineJson, SSR_GLOBAL, type I18nSnapshot } from "@/lib/i18n/ssr";
 
-export default function Document() {
-  return (
-    <Html lang="en">
+type Props = DocumentInitialProps & { i18nSnapshot: I18nSnapshot | null };
+
+/**
+ * UNE URL /fr EST RENDUE EN FRANÇAIS (07/12/2026, lib/i18n/ssr.ts).
+ *
+ * next.config.js réécrit `/fr/...` vers la page `/en/...` (il n'y a pas
+ * d'arbre /fr) : la langue se lit sur le chemin D'ORIGINE, `ctx.asPath`. Un
+ * paramètre posé par la réécriture (`?__lang=fr`, essayé le 07/12) n'arrive
+ * pas à la page sur Vercel. `req.url` en second : c'est l'URL d'origine en
+ * production. Une page statique (sans getServerSideProps) n'a pas de requête
+ * au rendu : elle reste en anglais et bascule au client, comme avant.
+ */
+function isFrench(ctx: DocumentContext): boolean {
+  const path = ctx.asPath || ctx.req?.url || "";
+  return path === "/fr" || path.startsWith("/fr/") || path.startsWith("/fr?");
+}
+export default class AppDocument extends Document<Props> {
+  static async getInitialProps(ctx: DocumentContext): Promise<Props> {
+    if (!isFrench(ctx)) {
+      return { ...(await Document.getInitialProps(ctx)), i18nSnapshot: null };
+    }
+    const s = createServerI18n("fr");
+    const renderPage = ctx.renderPage;
+    ctx.renderPage = () =>
+      renderPage({
+        enhanceApp: (App: any) =>
+          function AppFr(props: any) {
+            return <App {...props} serverI18n={s.instance} />;
+          },
+      });
+    const initial = await Document.getInitialProps(ctx);
+    return { ...initial, i18nSnapshot: s.snapshot() };
+  }
+
+  render() {
+    const snap = this.props.i18nSnapshot;
+    return (
+    <Html lang={snap?.lang ?? "en"}>
       <Head>
+        {/* Avant tout script de l'application : lib/i18n/config.ts le lit en
+            s'évaluant, pour hydrater dans la langue de ce HTML. */}
+        {snap && (
+          <script dangerouslySetInnerHTML={{ __html: `window.${SSR_GLOBAL}=${inlineJson(snap)}` }} />
+        )}
         {/* Premier de tout, et volontairement : il demande la video pendant que
             le bundle se telecharge, au lieu d'attendre derriere lui. Pose ici
             plutot que dans le <Head> de la page de lecture — c'est le seul
@@ -22,7 +63,7 @@ export default function Document() {
             cdnjs ; aucune classe `fa` n'existe dans le depot — retire.) */}
         <link rel="preconnect" href="https://s4.anilist.co" />
         <link rel="dns-prefetch" href="https://fanart-proxy.aniscroll.com" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
         {/* Chrome deprecated the apple- prefixed meta in favour of the
             standard one; ship both (Safari still reads the apple- one). */}
         <meta name="mobile-web-app-capable" content="yes"></meta>
@@ -37,5 +78,6 @@ export default function Document() {
         <NextScript />
       </body>
     </Html>
-  );
+    );
+  }
 }

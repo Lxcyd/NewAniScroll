@@ -12,6 +12,7 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
+import type { i18n as I18n } from "i18next";
 import { useRouter } from "next/router";
 
 import i18n, { ensureLanguage } from "./config";
@@ -41,7 +42,12 @@ function syncUrlLocale(lang: Lang) {
   }
 }
 
-export default function I18nProvider({ children }: { children: ReactNode }) {
+/**
+ * `instance` : l'instance de la requête, côté serveur seulement (créée par
+ * pages/_document.tsx pour une URL /fr, lib/i18n/ssr.ts). Le client, lui,
+ * n'a que le singleton, déjà dans la langue du HTML (lib/i18n/config.ts).
+ */
+export default function I18nProvider({ children, instance }: { children: ReactNode; instance?: I18n }) {
   // Track the active language in state so a change forces a re-render of the
   // whole tree (translations re-resolve). Start at i18n's current language to
   // avoid an SSR/CSR hydration mismatch; the effect below switches it.
@@ -83,11 +89,10 @@ export default function I18nProvider({ children }: { children: ReactNode }) {
      * already there, moved a frame later. `load` would have been the obvious
      * signal and is the wrong one: it waits for every image on the page.
      *
-     * This does not make the server render French — that is the real fix and a
-     * larger piece of work (i18next is a singleton, so a per-request language
-     * needs a per-request instance or it leaks between concurrent SSR requests;
-     * and the French bundle would have to reach the client synchronously for
-     * hydration). This removes the damage in the meantime.
+     * 07/12/2026 : une URL /fr est désormais RENDUE en français par le serveur
+     * (lib/i18n/ssr.ts) et le client démarre déjà en français : `apply` ne
+     * fait alors que charger le paquet complet. Ce délai ne sert plus qu'aux
+     * pages statiques et aux URL /en d'un visiteur français.
      */
     const afterPaint = (fn: () => void) => {
       if (typeof requestAnimationFrame !== "function") return void fn();
@@ -112,5 +117,5 @@ export default function I18nProvider({ children }: { children: ReactNode }) {
     return () => router.events.off("routeChangeComplete", onDone);
   }, [router.events]);
 
-  return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
+  return <I18nextProvider i18n={instance ?? i18n}>{children}</I18nextProvider>;
 }

@@ -168,9 +168,28 @@ await section("Cloudflare (24 h)", async () => {
     if (!h.endsWith("aniscroll.com") || p.total < 20) continue;
     const line = `${h} : ${fmt(p.total)} req, cache ${pct(p.hit, p.total)} %, vers l'origine ${fmt(p.origin)}, 5xx ${fmt(p.e5)} (${pct(p.e5, p.total)} %), 403 ${fmt(p.e403)}`;
     const isProxy = h.startsWith("proxy.");
-    if (!isProxy && pct(p.e5, p.total) >= 5) bad(`${line} — trop d'erreurs serveur`);
-    else if (!isProxy && pct(p.e5, p.total) >= 1) warn(line);
-    else (isProxy ? info : ok)(line);
+    /* Le site : les 5xx comptés sont ceux des NAVIGATEURS. Cloudflare tire
+       lui-même des requêtes « fl2 early hints » vers l'origine, qui finissent
+       souvent en 504 sans qu'aucun visiteur ne les voie (05/12/2026 : 22 % de
+       5xx sur dev, dont 2 vus par un navigateur). */
+    if (!isProxy && pct(p.e5, p.total) >= 1) {
+      const b = await getJson("https://api.cloudflare.com/client/v4/graphql", {
+        method: "POST",
+        headers: H,
+        body: JSON.stringify({
+          query: `{ viewer { zones(filter:{zoneTag:"${zone}"}) {
+            all: httpRequestsAdaptiveGroups(limit:1, filter:{datetime_geq:"${since}", clientRequestHTTPHost:"${h}", userAgent_like:"Mozilla%"}) { count }
+            err: httpRequestsAdaptiveGroups(limit:1, filter:{datetime_geq:"${since}", clientRequestHTTPHost:"${h}", userAgent_like:"Mozilla%", edgeResponseStatus_geq:500}) { count } } } }`,
+        }),
+      });
+      const zz = b.json?.data?.viewer?.zones?.[0];
+      const all = zz?.all?.[0]?.count || 0;
+      const err = zz?.err?.[0]?.count || 0;
+      const l2 = `${line} ; navigateurs : ${fmt(err)} 5xx sur ${fmt(all)} (${pct(err, all)} %), le reste = Early Hints de Cloudflare et scripts`;
+      if (pct(err, all) >= 5) bad(`${l2} — trop d'erreurs serveur`);
+      else if (pct(err, all) >= 1) warn(l2);
+      else ok(l2);
+    } else (isProxy ? info : ok)(line);
     /* Worker video : les 5xx (504 = hote video trop lent, 503 = indisponible)
        viennent souvent des SCRIPTS (lot OP/ED, UA vide), pas des visiteurs. Le
        seuil vaut pour les navigateurs seuls. */

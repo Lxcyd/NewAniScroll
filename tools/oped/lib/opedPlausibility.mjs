@@ -19,7 +19,7 @@
  * exister. Tout jugement plus fin appartient à validate.py, qui a le contexte
  * pour le porter.
  *
- * Référence : DEVLOG.md, « 2026-08-07 — Audit OP/ED », §2 (3,3 % de ce qu'on
+ * Référence : devlog/oped.md, « 2026-08-07 — Audit OP/ED », §2 (3,3 % de ce qu'on
  * servait était arithmétiquement impossible) et §6.
  */
 

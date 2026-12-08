@@ -119,12 +119,16 @@ function animePeek(id: number, titlePref: any): AnimePeek {
     title: (titleObj && pickTitle(titleObj, titlePref)) || touched?.title || null,
     banner: p?.bannerImage ?? info?.bannerImage ?? null,
     cover:
+      p?.coverImage?.extraLarge ??
       p?.coverImage?.large ??
       info?.coverImage?.extraLarge ??
       info?.coverImage?.large ??
       touched?.cover ??
       null,
     genres: p?.genres ?? info?.genres ?? [],
+    color: p?.coverImage?.color ?? info?.coverImage?.color ?? null,
+    logo: p?.titleImage ? { url: p.titleImage.first, kind: p.titleImage.kind } : null,
+    description: p?.description ?? null,
   };
 }
 

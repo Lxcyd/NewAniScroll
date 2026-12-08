@@ -354,7 +354,7 @@ function HistoryCard({ i, t, router, removeItem }) {
     <div className="group/item flex flex-col gap-2.5">
       <div className="relative aspect-video rounded-xl overflow-hidden">
         {/* Hover actions */}
-        <div className="absolute z-40 top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 transition-all duration-200 ease-out">
+        <div className="absolute z-40 top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 transition-[transform,opacity] duration-200 ease-out">
           <HistoryOptions remove={removeItem} watchId={i.watchId} aniId={i.aniId} />
           {i?.nextId && (
             <button
@@ -368,8 +368,8 @@ function HistoryCard({ i, t, router, removeItem }) {
                 )
               }
             >
-              <ChevronRightIcon className="w-7 h-7 shrink-0 bg-black/70 backdrop-blur-sm p-1.5 rounded-full text-white hover:text-action hover:scale-105 transition-all duration-200" />
-              <span className="absolute right-9 whitespace-nowrap font-karla bg-secondary shadow-2xl shadow-black py-1 px-2 text-white text-xs rounded-md opacity-0 translate-x-2 group-hover/next:opacity-100 group-hover/next:translate-x-0 transition-all duration-200">
+              <ChevronRightIcon className="w-7 h-7 shrink-0 bg-black/70 backdrop-blur-sm p-1.5 rounded-full text-white hover:text-action hover:scale-105 transition-[transform,color] duration-200" />
+              <span className="absolute right-9 whitespace-nowrap font-karla bg-secondary shadow-2xl shadow-black py-1 px-2 text-white text-xs rounded-md opacity-0 translate-x-2 group-hover/next:opacity-100 group-hover/next:translate-x-0 transition-[transform,opacity] duration-200">
                 {t("home.playNext")}
               </span>
             </button>

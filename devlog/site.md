@@ -4,7 +4,32 @@ Le catalogue et les pages : numerotation des saisons, graphe de franchise,
 hero, navbar, onglets de la fiche, et les sources d'images (TMDB, fanart,
 ani.zip, Fribb).
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
+
+## 2026-12-07 — Transitions partout et fluidité (docs/FLUIDITE-PLAN.md)
+
+Luc : « des transitions partout, le site ne fait pas propre ». Phases 0 à 4 du plan faites
+le même soir (`1b1dc01a`), contrôlées au CDP sur dev avec `reduce` actif.
+
+- **Cause n°1 trouvée** : le poste de Luc répond `prefers-reduced-motion: reduce`, et une
+  partie des animations existantes y étaient coupées (squelette de navigation, panneau de
+  widget, pulsations de squelette). Règle généralisée : sous `reduce`, fondus gardés,
+  amplitude à 0 (`--as-rise`), boucles décoratives retirées.
+- **Fondu enchaîné entre pages** : `lib/ui/pageTransition.ts` enveloppe `router.sub` (appelé
+  par Next une fois les données arrivées, promesse résolue au commit) dans
+  `document.startViewTransition`. Lancer la transition au CLIC aurait figé l'écran pendant
+  l'attente réseau. La fiche pop-up qui recharge l'accueil sous elle l'écarte
+  (`skipNextPageTransition`). Piège de test : `router.push("/en/x")` atterrit sur `/fr/x`.
+- **Images en fondu** : `lib/ui/imageFade.ts`, un MutationObserver après `load` ; Web
+  Animations à image-clé unique `{opacity: 0}` pour ne rien écraser des transitions des
+  composants et respecter une opacité 0 voulue.
+- Onglets de la fiche (souligné qui glisse, corps en `startTransition`), fenêtres et menus
+  (`usePresence` + `as-overlay`/`as-dialog`/`as-menu`), cascade recherche/catalogue,
+  46 `transition-all` → propriétés explicites.
+- **Mesure** (`tools/browser-check/smooth-measure.mjs`, vraie fenêtre, geste de défilement
+  CDP) : sur PC le défilement était déjà fluide ; à CPU ×4 la recherche passe de 30 à 14
+  images perdues (p95 25 → 12,5 ms). Le reste est dans le bruit d'une passe.
+- Reporté : framer-motion hors de l'accueil (touche l'élément LCP pour ~30 Ko déjà différés).
 
 ## 2026-11-26 — BGM : la bande originale dans le menu Musique
 
@@ -2611,3 +2636,376 @@ ou a l'appui. URL poussee = `/fr/anime/<id>` avec un etat `__N` que le routeur
 comprend ; Retour/Echap/clic a cote ferment. Navbar et pied de la fiche caches
 dans la feuille. Local : 1re ouverture 625 ms (dev froid), 2e 7 ms ; Retour
 referme et rend le defilement.
+
+### 04/12/2026 — Pop-up : le paquet de fiches (tout précharger à la vue, zéro AniList)
+
+Demande de Luc : tout ce que la fiche charge (infos, logo, relations,
+traduction, ton de la bannière) doit être là avant le clic, en une grosse
+requête, sans épuiser AniList ni Turso.
+
+- `/api/v2/fiche-bundle?ids=…(12)&lang=fr` : les props EXACTES de la page
+  (calcul extrait dans `lib/anime/ficheProps.ts`, partagé avec
+  `getServerSideProps`), le synopsis traduit, l'arbre des relations s'il est en
+  Redis, la luminance de la bannière. Fiches lues dans Redis (`MGET anime:v6`)
+  puis Turso en une requête `IN` (`getCachedAnimeMany`, 24 lignes pour 12).
+- Zéro AniList garanti par `lib/anilist/offline.ts` (`AsyncLocalStorage`) :
+  `anilistFetch` rend null, `getMediaMeta` lit Turso même périmé, les marcheurs
+  de saisons refusent de calculer (jamais d'écriture tirée de copies
+  incomplètes) et le titre part dans `missing` → ancien chemin (aperçu, fiche
+  au survol). En-tête `x-bundle: built= missing= offline-blocked=`.
+- Client : une requête par lot de 12 cartes (ordre de la grille, même clé pour
+  tous → CDN 6 h ; 10 min si incomplet). Amorces `primeTranslation`,
+  `primeBannerTone`, `primeTree` (lib/anilist/treePrime.ts) ; images du haut
+  préchargées 6 à la fois en priorité basse.
+- Local, trending page 1 : 1 requête pour les 12 cartes visibles (70 Ko gzip),
+  props identiques à `/_next/data` (diff vide sur 21 et 212503). Au clic :
+  « données prêt », fiche en ~210-250 ms, synopsis déjà en français, aucune
+  requête translate / _next/data / relations (sauf arbre jamais marché).
+- `sharp` cassé en local : le ton n'y est pas mesuré (import rendu dynamique
+  pour ne pas faire tomber la route) ; un échec est noté un jour en Redis.
+- Suite (même jour, retour de Luc : « certains encore longs, le logo monte
+  2 fois ») : tous les lots de la grille partent l'un après l'autre dès son
+  arrivée (Kurumi-chan, 2e lot, attendait son paquet au clic : 3,4 s → 227 ms).
+  Les saisons non cachées sont calculées hors ligne sur les copies Turso, SANS
+  écriture ; une copie absente (`db:<id>`) ou un appel refusé rend le titre
+  manquant (BLEACH : 5 saisons identiques à la page). Le Hero ne rejoue plus
+  `mmFadeUp` quand le squelette a déjà peint le logo (lib/images/logoShown.ts,
+  vaut aussi pour la navigation normale). Réponse : `why` par manquant.
+
+**04/12/2026 (suite 2) — pop-up : vrai haut de fiche, logo qui monte une fois.**
+Retours de Luc : plus d'animation sur le logo, couverture qui « bouge », boutons
+Regarder / Ajouter à la liste trop lents. Mesuré image par image (CDP) :
+- les boutons restaient gris ~350-550 ms (fondu + rendu de la fiche entière)
+  alors que les données étaient là. La pop-up peint maintenant le VRAI Hero
+  (mêmes props, état de liste lu dans les copies : `lib/list/seedStatus.ts`)
+  dès le clic, le squelette ne sert plus qu'aux titres sans données ;
+  la fiche part aussi de ces copies en pop-up (pas de « … » au montage) ;
+- couverture : le squelette la recadrait en 2/3, le Hero la montre à son
+  ratio (339 px au lieu de 360) ; et dans le Hero elle faisait 2 px avant
+  décodage. Les deux en `aspect-ratio: auto 2 / 3` ;
+- logo : l'entrée `mmFadeUp` est lancée par le premier qui le peint et
+  REPRISE par le suivant au même instant (`lib/images/logoShown.ts`),
+  mesurée au montage (`useLayoutEffect`), pas au rendu (700 ms de retard).
+
+**04/12/2026 (suite 3) — paquet : plus d'attente sur Google.** Firefly Wedding
+en « données 3094 ms » : son lot était froid côté traductions, et le paquet
+attendait Google pour chaque synopsis (mesuré : 4,0 s en `lang=de` froid,
+0,55 s en `en`). Les traductions et mesures de ton froides ont maintenant
+350 ms ; au-delà le paquet répond sans elles et les finit après la réponse
+(`waitUntil`, copie Redis), la fiche traduit le reste elle-même. Lot froid :
+~0,85 s. Les arbres sont lus pendant le calcul des props, les lots de la
+grille partent en parallèle (le 2e attendait le 1er). En-tête `Server-Timing`
+(redis / info / props / extras) pour voir où passe le temps.
+
+**04/12/2026 (suite 4) — synopsis traduits en base (`synopsis_tr`).** Idée de
+Luc. Table Turso (base cache) `synopsis_tr (lang, anime_id) → src_hash, text`,
+sans expiration (Redis : 30 j). Le paquet la lit en une requête par la clé
+primaire, en même temps que les props (13 lignes lues pour 12 titres, mesuré,
+ajouté à query-cost.mjs). L'empreinte du texte source invalide une ligne si
+AniList réécrit le synopsis. Ce qui manque est pris dans Redis ou chez Google
+puis écrit en base (une requête, après la réponse). La table se remplit au fil
+des lots ouverts ; pas de remplissage du catalogue lancé.
+
+**04/12/2026 (suite 5) — le cron traduit les synopsis.** Demande de Luc :
+`refresh-cache.mjs` a un Job 4 qui garde le synopsis (`src`) et sa traduction
+française dans `synopsis_tr`. Les fiches réécrites par le passage sont
+retraduites si leur synopsis a changé sur AniList, puis le reste du budget va
+aux plus populaires jamais traduites (600 par passage, 10 min, arrêt après 10
+échecs de suite ; `--skip-synopses`, `--max-translations=N`). L'empreinte se
+calcule sur la forme sans casse ni ponctuation (`lib/anime/synopsis.mjs`,
+désormais la seule définition de `parseDescription`, partagée site / cron) :
+le cron lit la description en markdown, la page en HTML. Google partagé
+dans `lib/i18n/googleTranslate.mjs`. Vérifié : 5 lignes du cron servies par
+le paquet sans réécriture.
+
+**04/12/2026 (suite 6) — plus de gris sur ce qu'on connaît, relations à leur
+taille.** Retours de Luc. Le haut de fiche de la pop-up peint maintenant les
+vrais onglets avec leurs nombres (`TabBar` + `tabList` sortis de Tabs.tsx) et
+le haut de l'onglet Synopsis (`OverviewHead` : synopsis traduit, détails),
+mêmes composants que la fiche (`SynopsisSection`, `DetailsColumn` sortis de
+Overview.tsx). Le graphe des relations, chargé à part (`dynamic`), laissait
+sa colonne vide puis poussait le bas de page à son arrivée : il a maintenant
+une place à sa taille exacte (`RelationsPlaceholder`, en-tête 28 + 8 + 380),
+sur la page normale aussi. Mesuré : onglets à y=599 et colonne des relations
+à 955/422 px du premier rendu à l'arrivée du graphe. Le squelette de route
+réserve aussi 416 px pour les relations.
+
+**04/12/2026 (suite 7) — la première fiche n'attend plus.** « La toute
+première fiche est toujours très longue à charger. » Chronologie mesurée
+(serveur chaud) : catalogue 455→912 ms, PUIS les lots 925→2 100 ms ; un clic
+avant 2,1 s attendait. Deux corrections : (1) la réponse entière du paquet est
+gardée dans Redis (`fbundle:v6:<lang>:<ids>`, 6 h, 10 min si incomplète) :
+un lot déjà bâti revient en une lecture (90-260 ms au lieu de 0,4-1,2 s pour
+Redis → Turso → props) ; (2) la grille retient ses ids (`lab-fiche-grid-ids`)
+et relance ces lots au montage, en même temps que le catalogue, dans la langue
+rangée (`getLang`, i18next est encore en anglais au montage : les premiers
+essais partaient en `lang=en`). Plus le code de RelationsGraph chargé avec la
+fiche. Mesuré (2e visite, clic à 1,2 s) : « code prêt · données prêt », haut de
+fiche à 60 ms. À froid absolu (serveur local qui démarre), la compilation
+Turbopack (~10 s) et les premières connexions restent : propre au local.
+
+**04/12/2026 (suite 8) — les manquants du paquet sont bâtis d'avance.** « Après
+plusieurs minutes des pages n'ont pas été préchargées. » 3 cartes sur 20 de la
+grille revenaient `missing` (why=`info` : jamais copiées en Redis ni Turso,
+nouvelles dans les tendances) à CHAQUE lot, et rien ne les bâtissait avant le
+survol : 3,7 s au clic (fiche froide), 0,23 s une fois bâtie. La pop-up demande
+maintenant leur fiche (/_next/data) en arrière-plan, une à la fois, 8 par
+visite au plus (`warmMissing`) ; la page écrit ses copies, les lots suivants
+les servent à tous. Mesuré (Chrome sans tête) : les 3 fiches arrivent entre
+1,9 et 3,4 s après le chargement, sans aucun geste.
+
+**04/12/2026 (suite 9) — plus rien ne bouge en bas de la fiche à son arrivée.**
+« Une ligne descend » au chargement. Mesuré image par image (position de chaque
+texte de la feuille) : (1) entre l'arrivée du code de RelationsGraph et son
+montage, il rendait `null` : la colonne retombait de 416 à 336 px (hauteur des
+Détails), les lignes des Détails se tassaient (36 → 27 px d'écart) et les Tags
+remontaient de 86 px, puis tout redescendait ~0,5 s après. Il rend maintenant
+sa boîte vide à sa taille exacte, au fond du plateau (aussi sur la page
+normale ; `shellRef` y est posé, l'approche est enfin observée). (2) Inter
+400/500/600/800 ne se chargeaient qu'au premier texte de la fiche : peinte en
+police de secours, elle se recalait ~70 ms après (onglets, genres, Détails, 2
+à 30 px). La pop-up les charge dès la grille. Après : aucun texte déplacé.
+Aussi : la place d'attente du graphe a le fond du plateau dans la page
+(`#08080b`), plus le noir pur.
+
+**04/12/2026 (suite 10) — le graphe des relations au clic.** « Les filtres du
+graphe mettent du temps à apparaître sans raison. » Mesuré : la fiche complète
+arrivait vers 700-800 ms (local, React de dev), puis le graphe encore 70-150 ms
+après, en trois rendus (montage par effet, approche par observateur, arbre par
+effet). Désormais : `mounted` par `useSyncExternalStore` (faux au serveur et à
+l'hydratation, vrai d'emblée pour un rendu client), approche mesurée en effet
+de mise en page avant la peinture, arbre et sélection lus au premier rendu
+depuis le cache ou le paquet (`takePrimedTree`). Et le haut de fiche de la
+pop-up (`OverviewHead`) rend le VRAI graphe. Filtres et cartes visibles dès la
+première image de la fiche (66-178 ms au lieu de ~800), aucune image lente pendant
+le fondu, hydratation propre sur la fiche normale.
+
+## 04/12/2026 — Préchargement sur tout le site : étape 1, une fiche par titre
+
+Plan validé : docs/PRECHARGEMENT-PLAN.md (pop-up partout, cache PAR TITRE,
+images à l'intention, page par page).
+- `lib/anime/ficheEntries.ts` : la construction des fiches sortie du paquet,
+  avec une copie Redis PAR TITRE `fentry:v1:<lang>:<id>` (24 h, 1 h en
+  diffusion, 10 min sans traduction) lue en un MGET. La copie par lot
+  `fbundle` disparaît (une clé par composition, qui changeait sans cesse).
+- `/api/v2/fiche/<id>?lang=&v=1` : une URL par titre pour tout le site, bord
+  24 h (+SWR 7 j) ou 1 h ; 404 `missing` gardé 60 s ; limite 300/min par IP et
+  instance ; `lang` limité à fr/en ; `Server-Timing` avec le CPU.
+- Hors ligne complet : Jikan (malMeta), TMDB/ani.zip et la mesure de la
+  bannière ne sont plus appelés pendant un paquet. La copie absente rend le
+  titre manquant et se fait après la réponse (`healLater`,
+  lib/anilist/offline.ts).
+- Arbre joint seulement s'il a ≤ 25 nœuds (One Piece n'alourdit plus rien).
+- Abandonné du plan : les « fanarts légers ». Turso facture les lignes LUES,
+  un COUNT … GROUP BY en lit autant ; c'est la copie par titre qui borne le
+  coût (~1 rebâtissage par jour et par titre).
+- Mesuré (local, React de dev) : fiche bâtie 0,29-0,32 s, CPU 15-32 ms ;
+  fiche en copie 0,12 s, CPU < 1 ms. À remesurer sur dev (seuil 15 ms).
+- Mesuré sur dev (déployé) : CPU 39-328 ms par appel, faussé par les
+  démarrages à froid et par `process.cpuUsage` qui compte tout le processus
+  (réparations en arrière-plan, ton de la bannière avec sharp). En local, à
+  chaud, 12 constructions : 0-32 ms (médiane ~16 ms, pas de 15,6 ms sous
+  Windows), pics à 94-172 ms quand du travail de fond tourne.
+- Le compteur serré est Upstash, pas le CPU : ~5 commandes par construction.
+  Titre en diffusion passé de 1 h à 6 h (comme le bord de la page), sinon
+  jusqu'à 24 constructions par jour et par titre. Compteur Upstash réparé
+  (nouvelle clé de gestion, lecture seule) : ~3 500 commandes/jour, 21 % du
+  plafond projeté avant ce chantier.
+
+### Préchargement : étape 2, le moteur côté navigateur (04/12/2026)
+
+`lib/fiche/` : le préchargement sorti du lab, pour tout le site.
+- `scheduler.ts` : UNE file par priorités (P0 fiche ouverte, P1 cartes vues,
+  P2 images à l'intention, P3 cartes proches, P4 onglets, P5 liens), 5 en vol,
+  clé = tâche (redemandée plus urgente, elle remonte : `bump`).
+  `foreground()` au clic : seule P0 démarre, les images en vol sont
+  abandonnées ; `background()` quand la fiche est peinte, au repos.
+- `store.ts` : une fiche par titre (`/api/v2/fiche/<id>`), amorce traduction,
+  arbre et ton, remise au routeur (`handFicheToRouter`, 30 min) ; budget
+  120 fiches vues par page, rien en économie de données, 429 = 15 s de
+  silence ; un titre `missing` passe par `/_next/data` à l'intention
+  seulement. Images (bannière, couverture, logo) : à l'intention seulement.
+- `viewport.ts` : `watchCards` (vue 300 ms, proche à un écran, survol 80 ms,
+  appui), délégué sur la zone, suit les cartes ajoutées.
+- Le lab passe dessus : fin des lots de 12, de `warmMissing` et des images
+  pour toute la grille. 47 requêtes avant le clic au lieu de 82.
+- Piège mesuré : `foreground()` abandonnait les images de la carte CLIQUÉE,
+  lancées par le survol 40 ms avant (+250 ms). Elles passent en P0 avant.
+- Mesuré (local, React de dev, carte jamais vue cliquée sans survol 300 ms
+  après la grille) : bannière, couverture et logo partent à +3 ms, finis à
+  +136 ms ; aucune autre tâche de la file ne démarre avant la fiche peinte.
+  Fiche peinte en 330-900 ms en dev (ancien lab : 650-730 ms) : c'est le rendu
+  React de dev, à remesurer sur dev.aniscroll.com.
+- Bug trouvé : en local `sharp` ne se charge pas, et chaque fiche bâtie ici
+  notait sa bannière « illisible » 24 h (`tone:v1` = « - ») dans le Redis
+  COMMUN, et rangeait la fiche sans ton 24 h. Seul un refus de la source
+  (4xx, trop lourde, indécodable) est noté désormais (`toneNone`) ; une
+  bannière sans ton ni refus garde la fiche 10 min. 35 marques et 31 fiches
+  purgées.
+
+### Préchargement : étape 7, le graphe des relations (04/12/2026)
+
+- Arbre v6 (`FRANCHISE_TREE_V`) : un clip (`format MUSIC`) est une feuille,
+  jamais traversé ni racine (sauf sur sa propre fiche). L'Apothicaire S3
+  menait à Chainsaw Man par un clip d'Eve (« AIYOU ») et une chaîne de clips ;
+  l'arbre fait 14 nœuds (sources comprises). Les clés de fiche portent la
+  version de l'arbre (`fentry:v1.6`, `?v=1.6`) : un arbre v5 ne survit pas
+  24 h dans les fiches.
+- Par défaut la FRANCHISE PROCHE (`nearFranchise`) : ligne principale
+  (SEQUEL entre TV/TV_SHORT/MOVIE/ONA, dans les deux sens) + un saut
+  (side story, parent, récap, compilation, source…) + les voisins de la
+  fiche, jamais de clip. Puce « Toute la franchise » quand elle cache
+  quelque chose. Apothicaire S3 : 8 cartes, 11 avec la puce.
+- Le fil rose part de la PREMIÈRE saison (plus long chemin SEQUEL en arrière
+  entre formats principaux) : S3 ouverte → 1 S1, 2 S2, 3 S3, 4 S3 partie 2.
+
+### Préchargement : étapes 3 à 9 (05/12/2026)
+
+- **3. La pop-up partout.** `lib/fiche/popupLinks.ts` (dans _app, léger) :
+  clic simple sur `/(en|fr)/anime/<id>` (capture + `preventDefault`, qui
+  arrête aussi next/link) ET `router.push` vers une fiche (cartes-boutons de
+  l'accueil, palette). Jamais sur la page de lecture ni le lab ; une carte
+  peut refuser (`noFichePopup`, carte du graphe glissée).
+  `components/fiche/FicheSheet.tsx` : la feuille du lab, en portail, `#__next`
+  figé à son défilement. Pièges : Next ne consulte pas `beforePopState` en
+  revenant sur la page servie par le serveur tant qu'aucune navigation client
+  n'a eu lieu (`isSsr`) → filet `popstate` ; la page dessous est reconnue par
+  la clé de son entrée d'historique (`/fr` contre `/en` dans `as`). Vraie
+  navigation depuis la feuille → fermée sans animation. Vues comptées
+  (`aniscroll:virtual-page`). Réglage Navigation > « Fiches en pop-up ».
+  Mesuré en local : feuille à +30-90 ms, vrai haut de fiche immédiat quand la
+  fiche est préchargée, Retour rend le défilement exact.
+- **4. Pages.** `lib/fiche/pages.ts` : vue (300 ms, puis proches) sur accueil,
+  catalogues, recherche, planning, ma liste, profils ; intention (80 ms) partout
+  via `warmAnimeData` → `intent` de lib/fiche (plus de `/_next/data` au survol
+  sauf titre manquant). Accueil : 27 fiches, 0 `/_next/data` avant le clic.
+- **5-6.** Après la fiche peinte, au repos : personnages, épisodes MAL, liste
+  des illustrations (P4), puis les fiches des recommandations (P5). La file de
+  la page dessous est vidée à l'ouverture. Graphe : 1,5 s dans le plateau ou
+  plein écran → toutes les cartes si ≤ 24, sinon le survol.
+- **8.** `warm-pages.mjs` (après chaque déploiement de prod) chauffe aussi les
+  fiches préchargées du top 40 et des tendances, fr et en ; un manquant est
+  redemandé après sa copie. Zéro AniList.
+- **9.** Bannière TMDB en `srcset` (originale au-delà de 1280 px réels, plus de
+  flou) avec le même choix au préchargement ; logos PNG en WebP SANS perte par
+  wsrv (10 logos : PNG 4,5 Mo, q85 0,8 Mo, sans perte 2,8 Mo) ; autocollants
+  du chat en WebP sans perte à 128 px, 18 → 9,8 Mo (le plus léger des deux
+  gardé : un quart des GIF grossissaient).
+- `/api/v2/fiche-bundle` supprimée (le lab est sur lib/fiche).
+
+**05/12/2026 — réchauffage des fiches : les manquantes `why=info`.** Test final
+sur dev : 7 tendances sur 23 restaient « manquantes » après le second passage.
+Deux causes : (1) le second passage partait après 8 s, alors que la réponse
+« manquante » est gardée 60 s au bord → il relisait le même manque (attente
+portée à 65 s) ; (2) `why=info` = la copie AniList complète absente, ce que
+`healLater` ne répare jamais (la route n'appelle pas AniList). Origine : le cron
+du catalogue (`refresh-cache.mjs` `upsertBatch`, chaque nuit, depuis main)
+remplace `data` par ses champs courts (sans relations/recommandations/siteUrl)
+pour les titres en diffusion — `hasInfoShape` les refuse ensuite. Réparé côté
+réchauffage : une ouverture de la vraie page par titre `why=info` (1 appel
+AniList chacun, ≤ une vingtaine). Vérifié sur dev : 0 tendance manquante après
+le passage. La vraie réparation (fusion dans `upsertBatch`) touche la base
+partagée : laissée à la décision de Luc.
+
+**05/12/2026 — retours de Luc sur la pop-up et le graphe.** (1) Glisser un
+carrousel à la souris ouvrait la fiche : l'écouteur en capture passait avant le
+`onClickCapture` des carrousels ; tout `preventDefault`/`stopPropagation` posé
+après lui annule désormais la pop-up (lib/fiche/popupLinks.ts). (2) L'aperçu au
+survol (z-80, dans body) passait sous la feuille (z-9990) : la page figée prend
+`z-index: 0`, la feuille n'a plus de z-index. (3) Le fil rose de One Piece
+partait de MONSTERS (ONA 2024 déclarée PREQUEL) : il ne remonte plus que vers un
+id AniList plus petit (sorti avant). (4) « Histoire principale » allumée par
+défaut ; « Toute la franchise » l'éteint (crossovers : Dragon Ball). Vérifié sur
+dev : glisser = rien d'ouvert, aperçu au premier plan, One Piece 42 cartes par
+défaut / 60 avec Dragon Ball, Apothicaire fil 1→4.
+
+**05/12/2026 — graphe des relations : l'histoire principale en fil droit au
+centre.** Demande de Luc (traits superposés sur Jujutsu Kaisen, graphe « dans
+tous les sens » sur L'Attaque des Titans). `threadLayout` remplace dagre dès
+qu'il y a une fiche : le fil (`watchThread` depuis la fiche de la PAGE, pas la
+sélection) sur une rangée droite, un bloc par étape ; chaque autre carte va à
+l'étape la plus proche (largeur d'abord), rangée juste au-dessus/au-dessous en
+ordre de sortie (id AniList), deux rangées en quinconce au-delà de 6 par côté ;
+une SUITE continue sur sa rangée (les 16 films de One Piece en ligne), le reste
+s'empile vers l'extérieur ; sans fil (One Piece), la fiche seule sert d'axe.
+Traits : par la face qui regarde l'autre carte, départs écartés, saut d'étape en
+arc. Téléphone : mêmes règles, axes inversés. dagre ne sert plus qu'en repli
+(fiche retirée par un filtre). Captures vérifiées sur dev : JJK, AoT (défaut et
+toute la franchise), One Piece (défaut et toute la franchise), AoT téléphone.
+
+**05/12/2026 (suite) — retour au placement dagre, avec un peu de linéarité.**
+Luc a préféré l'agencement d'avant (le placement en fil rangeait Lost Girls loin
+de l'ordre chronologique). `threadLayout` retiré ; dagre de nouveau partout, et
+trois ajouts : les liens du fil pèsent 8 (dagre les garde courts) ; chaque
+colonne glisse d'un bloc pour que les étapes du fil tombent sur une même ligne
+(une colonne entière bouge : pas de chevauchement) ; une colonne entre deux
+étapes se décale juste assez pour que le trait du fil passe dans un vide (JJK :
+plus de trait sur Hidden Inventory). Restent : traits par la face qui regarde
+l'autre carte, saut d'étape en arc. Piège de test : juste après un déploiement,
+le HTML de dev peut encore venir du cache Cloudflare avec l'ancien build —
+vérifier le `buildId` servi avant de juger une capture.
+
+**05/12/2026 (suite 2) — pop-up : blocs sans encadré ; graphe : un seul bouton.**
+(1) Luc : « parfois la page d'info charge sans certains éléments » (Détails,
+Tags, Sites externes sans leur encadré, dans la pop-up). La feuille injectait le
+CSS de la fiche (`pageLoader.loadPage`) sous `style[data-n-href]`, ou réutilisait
+celui de Next s'il existait : Next coupe (`media="x"`) à chaque changement de
+page tous les `data-n-href` qui ne sont pas ceux de la page. Désormais une copie
+à nous, `style[data-fiche-css]`, que Next ne touche pas (FicheSheet et lab).
+Vérifié sur dev : vraie fiche → accueil → pop-up, blocs encadrés. Le cas exact
+qui coupait n'a pas été reproduit (0 feuille coupée sur ce trajet) : correctif
+par lecture du comportement de Next. (2) Graphe : « Histoire principale »
+retirée ; un seul bouton « Toute la franchise », décoché par défaut (décoché =
+franchise proche sans récap/version alternative/spin-off). (3) La vue par
+défaut suit les chaînes de SUITE jusqu'au bout (AoT : Special 2 manquait).
+
+**05/12/2026 — graphe : départs distincts, fil droit ; cœur instantané.**
+(1) Les traits d'une même face partent de points distincts, rangés comme les
+cartes à l'autre bout (Juju Sanpo : plus de début de trait commun) ; sans fil
+depuis la fiche, alignement sur celui de la première série TV. (2) Le trait du
+fil garde le milieu de la face, les autres s'écartent de part et d'autre (AoT :
+la ligne rose ondulait). (3) Cœur de la fiche : lu dans la copie des favoris du
+navigateur (lib/anilist/favouritesCache, celle des aperçus) au lieu d'une
+requête `Media { isFavourite }` par fiche ; la bascule passe par ce cache
+(aperçus synchronisés, file de rejeu en cas de panne).
+
+**05/12/2026 — préchargement, tour 2 (fiche ouverte, graphe, cron).**
+Mesure d'abord : trace `window.__ficheTrace` dans `show()` (haut visible,
+données + source, images, montage, peinture) et script CDP de 6 scénarios.
+Avant : graphe → carte 847 ms (données non préchargées), téléphone 1,3 s.
+(1) Une fiche ouverte (pop-up ET vraie page) est une « page ouverte » :
+`watchFiche` sur la feuille, `/anime/<id>` dans `OPEN_PAGES`, `warmAround`
+sorti dans lib/fiche/around.ts et appelé aussi par la vraie page ; les 8
+premières recommandations passent en P3 avant les onglets. (2) Images à la
+vue (bureau) : pointeur arrêté 300 ms → bannière + couverture des 4 cartes les
+plus proches ; carrousel de recommandations vu 800 ms → ses 6 premières ;
+jamais le logo (quota fanart-proxy) ; 12 titres par page. (3) Graphe ≤ 24
+cartes : fiches dès l'approche (plus 1,5 s de survol). Après : reco 87-174 ms,
+graphe → carte 232 ms, sources `ready`. (4) LA cause des recommandations
+« pas préchargées » : 16 535 lignes `anime` sur 22 858 écrites par la requête
+allégée de refresh-cache (sans isGeneralSpoiler, siteUrl, note/année des
+recos) → `hasInfoShape` les refuse → `missing why=info` → clic = rendu AniList
+~1,5 s (FMA B : 4-8 recos sur 19). Décision de Luc : la tâche demande les
+champs de la page (lot de 50 testé, 1,75 Mo, complexité OK) et une copie
+allégée compte comme périmée. ⚠️ Le planning GitHub tourne sur `main` : tant
+que ce commit n'y est pas, chaque nuit réallège les titres en diffusion.
+(5) infra-health : 5xx comptés côté navigateurs (les « fl2 early hints » de
+Cloudflare faisaient 22 % de 5xx fantômes sur dev).
+
+**05/12/2026 — graphe : les traits longs contournent les cartes.** Luc
+(Frieren) : le trait S1 → Mahou Part 2 passait derrière « no Mahou », son
+étiquette sur la carte. Un trait qui saute une colonne passe maintenant par
+les points de passage de dagre (`via`), recalés avec leur colonne et tenus hors
+du couloir du fil ; étiquette sur le point du milieu. Le fil reste droit (ses
+traits ignorent les points). PR #34 (cron catalogue vers main) ouverte, verte,
+fusion laissée à Luc (refusée au garde-fou).
+
+- 05/12 graphe : chaque carte est centree sur sa place (`top` au milieu + `translateY(-50%)`). Leur hauteur reelle differe de `nodeHeight` (titre long, ou carte courte arretee a la couverture), et une carte accrochee par le haut pendait sous le fil (« pas centre »).
+- 05/12 graphe : passage des traits par les points de dagre ANNULE a la demande de Luc (traits en S sur AoT, eventail sur Chainsaw Man) ; retour aux traits directs, centrage des cartes garde.
+
+- 07/12 fiche, poids et memoire (docs/FICHE-POIDS-PLAN.md) : la page sous la pop-up dort (`content-visibility: hidden` apres le fondu, videos muettes en pause, heros suspendu par `setUnderAsleep`) ; `ready` plafonne a 40 fiches, router.sdc ne recoit plus que l'intention (15 -> 1 copie a l'ouverture) ; donnees allegees a la sortie de buildFicheProps (relations reduites, descriptions de tags dans public/data/tag-descriptions.json, une taille de couverture) : One Piece 75,7 -> 32,2 Ko, FICHE_V 2. Verifie au CDP sur dev : 0 image telechargee en 10 s de fiche ouverte, defilement restaure a 900 px, prechargement de l'accueil 183 -> 134 Ko pour 34 fiches. CSS global (D) et content-visibility dans la fiche (E) ecartes, raisons dans le plan.
+- 07/12 diagnostic d'affichage (docs/AFFICHAGE-DIAGNOSTIC.md, banc tools/browser-check/parcours-visuel.mjs) : sur bureau, un clic sur une affiche survolee plus de ~200 ms tombe sur la moitie haute de l'apercu (TrailerStage invisible mais qui prend le pointeur, banniere non cliquable) et n'ouvre RIEN (6/6 au banc avec 450 ms de survol) ; mobile : ouverture de fiche 0,4-1,1 s (rendu, pas donnees) ; synopsis du heros servi en anglais puis traduit a 1,1-1,6 s. Le « 1 s de noir a froid » etait la compilation des shaders d'un profil Chrome neuf (200 ms GPU chaud).
+- 07/12 rendu serveur en francais : les URL /fr sont rendues en francais par le serveur (lib/i18n/ssr.ts : instance i18next par requete creee par _document sur `ctx.asPath`, chaines lues embarquees en `window.__I18N_SSR`, ~1,3 ko ; le client hydrate en francais puis charge le paquet complet, `bindI18nStore: added`). Un parametre `?__lang=fr` pose par la reecriture afterFiles N ARRIVE PAS a la page sur Vercel (essaye, abandonne). Mesure dev : accueil/fiche/planning/recherche en francais des la 1re image, 0 erreur d hydratation ; pages statiques inchangees. Meme jour : tache refresh-cache rouge depuis le 06/12 (AniList : 8 alias du meme champ au plus), et les `missing: info` de l accueil = la tache de main qui reallege les titres en diffusion (branche fix/cron-catalogue-complet, PR a ouvrir).
+
+- 08/12 fiches a jour (docs/FICHES-EN-BASE-PLAN.md, decisions de Luc) : la page anime sert toujours la copie Turso complete, AniList relu apres la reponse (lib/anime/refreshCopy.ts) ; Jikan jamais attendu (MAL_WAIT_MS = 0, titre fr et age gardes depuis leur copie) ; cles de cache d'un titre regroupees dans lib/anime/cacheKeys.ts (la cle Redis de la page ne porte plus le slug) ; requete et ecriture du catalogue partagees (tools/cache/anime-catalogue.mjs). SURVEILLANT tools/veille/ : tache GitHub veille.yml lancee toutes les 10 min par le Worker Cloudflare aniscroll-veille (worker-veille/), rotation (nouveaux / chauds 1 h / reste 24 h) + empreinte sans statistiques (bruit 0/400), etat en actions/cache (0 ligne Turso lue pour comparer, 1 par titre ecrit), purges Redis + Cloudflare (prefixes, file d'attente sur la limite 1134) ; volet TMDB toutes les 3 h (changes + champs images/season). Le flux UPDATED_AT d'AniList est inutilisable (400 titres en 43 s, recalcul de stats).
+- 08/12 anime.data compresse, phase 1 (lib/db/animeData.mjs) : champs legers en clair dans `data` (marque `$br`), lourds en brotli dans la colonne `br` (ajoutee le 08/12) ; characters/streamingEpisodes non gardes. 240 lignes : 14,2 -> 2,8 Ko, aller-retour identique. Lecteur bi-format partout, ecriture ETEINTE (`ECRIRE_COMPRESSE`) jusqu'a la release en prod ; puis tools/cache/compress-anime.mjs.

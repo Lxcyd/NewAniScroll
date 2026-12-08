@@ -20,7 +20,7 @@ export default function About() {
         />
         <meta name="about" content="About this web" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
       <Navbar withNav={true} scrollP={5} shrink={true} />
       <div className="as-fade-in flex flex-col justify-center items-center min-h-screen md:py-0 py-16">

@@ -330,7 +330,7 @@ module.exports = withPWA({
       "/api/v2/changelog": ["./changelog/**"],
       "/api/v2/changelog-popup": ["./changelog/**"],
       /* Polices de la carte de partage, lues par chemin (runtime Node). */
-      "/api/og": ["./assets/**", "./node_modules/@vercel/og/dist/**"],
+      "/api/og": ["./lib/og/fonts/**", "./node_modules/@vercel/og/dist/**"],
     },
     // Restore the scroll position on browser back/forward. Pages-router SSR
     // pages re-fetch their data on popstate; without this flag the page lands
@@ -392,6 +392,8 @@ module.exports = withPWA({
       { source: "/svg/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/changelog/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/logo.png", headers: [{ key: "Cache-Control", value: semaine }] },
+      // Descriptions des tags (tools/anilist/tag-descriptions.mjs), lues au survol.
+      { source: "/data/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       /* V2-A-9 (28/11/2026) : en-têtes de sécurité sur tout le site. Vérifié
          le même jour : aucune page du site n'est embarquée par une autre
          origine (les <iframe> du code sont les lecteurs et YouTube, embarqués

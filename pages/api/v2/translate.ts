@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import crypto from "crypto";
 import { redis } from "@/lib/redis";
 import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
+import { CACHE_TTL_SECONDS, MAX_CHARS, translationKey, translateText } from "@/lib/i18n/translateServer";
 
 /**
  * On-demand text translation for AniList descriptions (and any other
@@ -19,14 +19,6 @@ import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
  * with `translated: false` so the client falls back to English rather than
  * showing an error.
  */
-
-const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
-const MAX_CHARS = 5000; // Google's single-request soft limit.
-
-function cacheKey(text: string, target: string): string {
-  const h = crypto.createHash("sha1").update(`${target}:${text}`).digest("hex");
-  return `tr:${target}:${h}`;
-}
 
 /**
  * In-process memo (per warm lambda) for the hottest translations. AniList
@@ -56,66 +48,6 @@ function memSet(key: string, value: string): void {
   if (memCache.size > MEM_MAX) {
     const oldest = memCache.keys().next().value;
     if (oldest !== undefined) memCache.delete(oldest);
-  }
-}
-
-/**
- * Call Google's public translate endpoint (the one the Translate website's
- * widget uses). Returns the concatenated translated segments, or null on any
- * failure. `client=gtx` + `dt=t` yields a JSON array of [translatedChunk,
- * originalChunk, …] tuples.
- */
-async function translateUpstream(
-  text: string,
-  target: string,
-): Promise<string | null> {
-  const url =
-    "https://translate.googleapis.com/translate_a/single" +
-    `?client=gtx&sl=auto&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(text)}`;
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { "User-Agent": "Mozilla/5.0" },
-    }).finally(() => clearTimeout(timer));
-    if (!res.ok) return null;
-    const data = await res.json();
-    // data[0] is an array of [translated, original, …] segment tuples.
-    if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
-    const out = data[0]
-      .map((seg: any) => (Array.isArray(seg) ? seg[0] : ""))
-      .join("");
-    return out || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * LE REPLI (08/11/2026) : l'adresse de l'extension Chrome de Google Traduction.
- * `translate.googleapis.com` répond 429 (« Sorry… ») à certaines adresses IP —
- * le serveur local de Luc l'a eu — quand celle-ci passe encore. Réponse :
- * `[["traduction","langue source"]]` (ou `["traduction"]`).
- */
-async function translateFallback(text: string, target: string): Promise<string | null> {
-  const url =
-    "https://clients5.google.com/translate_a/t" +
-    `?client=dict-chrome-ex&sl=auto&tl=${encodeURIComponent(target)}&q=${encodeURIComponent(text)}`;
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { "User-Agent": "Mozilla/5.0" },
-    }).finally(() => clearTimeout(timer));
-    if (!res.ok) return null;
-    const data = await res.json();
-    const first = Array.isArray(data) ? data[0] : null;
-    const out = Array.isArray(first) ? first[0] : first;
-    return typeof out === "string" && out ? out : null;
-  } catch {
-    return null;
   }
 }
 
@@ -167,7 +99,7 @@ export default async function handler(
   }
 
   const trimmed = text.slice(0, MAX_CHARS);
-  const key = cacheKey(trimmed, lang);
+  const key = translationKey(trimmed, lang);
 
   // 0. In-process memo → skip Redis entirely for hot, immutable translations.
   const memHit = memGet(key);
@@ -199,7 +131,7 @@ export default async function handler(
 
   // 2. Live translate.
   const translated =
-    (await translateUpstream(trimmed, lang)) ?? (await translateFallback(trimmed, lang));
+    await translateText(trimmed, lang);
   if (!translated) {
     // Upstream failed — return the original so the client shows English. Never
     // cached at the edge: the next visitor must get a fresh attempt.

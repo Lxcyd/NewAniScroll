@@ -9,7 +9,6 @@ import {
   markPlannedFailed,
 } from "@/lib/watch/sourcePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
-import { ogCardUrl } from "@/lib/og/sign";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
@@ -20,7 +19,6 @@ import { useShowAdultReady } from "@/lib/prefs/adultPrefs";
 import AdultBlocked from "@/components/shared/AdultBlocked";
 import dynamic from "next/dynamic";
 
-import { useAniList } from "@/lib/anilist/useAnilist";
 import { useTranslation } from "react-i18next";
 import Footer from "@/components/shared/footer";
 import { mediaInfoQuery } from "@/lib/graphql/query";
@@ -29,7 +27,9 @@ import { redis } from "@/lib/redis";
 import { primeMediaCache } from "@/lib/anilist/getMediaMeta";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { getUserList, peekListEntry, hasUserList } from "@/lib/anilist/userListCache";
+import { FAVOURITES_EVENT, loadFavourites, readFavouriteIds, toggleFavourite as toggleFavCache } from "@/lib/anilist/favouritesCache";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
+import { seedListStatus } from "@/lib/list/seedStatus";
 import { getServerPref } from "@/lib/prefs/serverPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import { getAnimeServer } from "@/lib/prefs/animeServerPref";
@@ -37,16 +37,18 @@ import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { chargeFrembedCatalog, sansFrembed } from "@/lib/watch/frembedCatalog";
 import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
 import { getCachedAnime } from "@/lib/db/anime";
-import { totalAnimeCharacters } from "@/lib/db/animeCharacters";
-import { loadFanarts } from "@/lib/db/fanarts";
-import { getMalMeta, type MalMeta } from "@/lib/jikan/animeMeta";
-import { resolveSeasonChain, resolveSeasonList, resolveBonusFilms, SeasonEntry } from "@/lib/anilist/seasonChain";
+import { refreshCopyLater, pageCacheSeconds } from "@/lib/anime/refreshCopy";
+import { PAGE_KEY } from "@/lib/anime/cacheKeys";
+import type { SeasonEntry } from "@/lib/anilist/seasonChain";
+import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import InfoPage from "@/components/anime/v2/InfoPage";
+import PageCloseButton from "@/components/fiche/PageCloseButton";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
+import { takePrimedTree } from "@/lib/anilist/treePrime";
 /* La mise en page telephone dans son propre chunk (~27 Ko bruts, 29 % du chunk
    de la page) : un PC ne la telechargeait que pour ne jamais la rendre. Le rendu
    serveur est GARDE (pas de `ssr: false`) : quand le serveur la rend pour un
@@ -56,9 +58,7 @@ const InfoPageMobile = dynamic(
   () => import("@/components/anime/v2/mobile/InfoPageMobile"),
 );
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
-import { pickTitleImage, collectArtworks, slugifyTitle, SeasonInfo, TitleImage } from "@/components/anime/v2/helpers";
-import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
-import { resolveHeroBanner } from "@/lib/images/heroBanner";
+import { slugifyTitle, SeasonInfo, TitleImage } from "@/components/anime/v2/helpers";
 
 import type { FanartsMeta } from "@/components/anime/v2/helpers";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -109,6 +109,9 @@ type InfoTypes = {
   /** L'URL SIGNÉE de la carte de partage (V2-A-8, 28/11/2026 ; lib/og/sign.ts),
    *  calculée au rendu serveur : le secret ne va pas au navigateur. */
   ogImageUrl?: string | null;
+  /** Rendue dans la pop-up de l'essai /lab/fiche-popup (jamais par le
+   *  serveur) : sans Navbar ni Footer, prechauffage du lecteur retarde. */
+  popup?: boolean;
 };
 
 // Bump when the shape of `info` changes — or when a SSR-side computation
@@ -128,7 +131,7 @@ type InfoTypes = {
 // below), so ~5 300 pages would otherwise have served outage-era metadata for
 // up to a month after the service came back — long past anything a counter
 // would have shown.
-const CACHE_VERSION = "v6";
+// La cle elle-meme : lib/anime/cacheKeys.ts (PAGE_KEY), sans le slug depuis le 08/12/2026.
 
 /**
  * L'anime le plus ancien qu'AniList connaisse : Katsudou Shashin, 1907.
@@ -153,13 +156,13 @@ export default function Info({
   initialUA,
   baseUrl,
   ogImageUrl: signedOgImageUrl,
+  popup = false,
 }: InfoTypes) {
   const isMobile = useIsMobile(initialUA);
   const { data: session, status: sessionStatus }: any = useSession();
   // When AniList sync is off, a connected user's status comes from the local
   // list too (the editor writes there), so the info page must read from the
   // same place to stay consistent.
-  const { toggleFavourite } = useAniList(session);
   const { t } = useTranslation();
   const router = useRouter();
   const showAdult = useShowAdultReady();
@@ -167,16 +170,27 @@ export default function Info({
   // Seed with the SSR-resolved values so the first paint already shows
   // the correct heart / list-status / resume-episode — no flash from
   // "empty" to "filled" on hydration.
-  const [progress, setProgress] = useState<number>(initialProgress);
-  const [statusLabel, setStatusLabel] = useState<string | null>(initialStatusLabel);
-  const [fav, setFav] = useState<boolean>(initialFav);
+  /* Fiche en pop-up (rendu client seulement) : l'état de liste part des
+     copies déjà là, pas de « … » ni d'épisode 1 au premier rendu. */
+  const [seed] = useState(() =>
+    popup ? seedListStatus(Number(info?.id), session?.user?.name, sessionStatus === "unauthenticated") : null,
+  );
+  const [progress, setProgress] = useState<number>(seed ? seed.progress : initialProgress);
+  const [statusLabel, setStatusLabel] = useState<string | null>(seed ? seed.statusLabel : initialStatusLabel);
+  /* Le cœur part de la copie des favoris du navigateur (05/12/2026, Luc : « le
+     cœur met trop de temps à apparaître ») : il attendait une requête AniList
+     par fiche. En pop-up (rendu client) dès le premier rendu, sinon dès
+     l'hydratation (effet plus bas). */
+  const [fav, setFav] = useState<boolean>(() =>
+    initialFav || (popup && !!session?.user?.name && !!readFavouriteIds()?.has(Number(info?.id))),
+  );
   // Whether the signed-in user's list status has finished resolving. The page
   // SSRs an identical (status=null) HTML for everyone so it can be edge-cached,
   // then fetches the per-user status from AniList on the client. Until that
   // settles we must NOT render "Add to list" for a signed-in user — otherwise
   // the button flashes "Add to list" then flips to the real status. For
   // anonymous visitors there's nothing to load, so it's resolved from the start.
-  const [statusResolved, setStatusResolved] = useState<boolean>(!session);
+  const [statusResolved, setStatusResolved] = useState<boolean>(!session || !!seed);
 
   const [open, setOpen] = useState(false);
 
@@ -253,7 +267,7 @@ export default function Info({
   useEffect(() => {
     setProgress(initialProgress);
     setStatusLabel(initialStatusLabel);
-    setFav(initialFav);
+    setFav(initialFav || (!!session?.user?.name && !!readFavouriteIds()?.has(Number(info?.id))));
     // Navigating to another anime restarts the per-user resolution: a signed-in
     // user's status is unknown again until the fetch below re-runs.
     setStatusResolved(!session);
@@ -303,31 +317,20 @@ export default function Info({
       applique(map.get(aniId));
     })();
 
-    // 3. Favourite is per-media, not in the collection — fetch it separately.
-    (async () => {
-      try {
-        const res = await fetch("https://graphql.anilist.co", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            query: "query ($id: Int) { Media(id: $id) { isFavourite } }",
-            variables: { id: aniId },
-          }),
-        });
-        if (!res.ok || cancelled) return;
-        const json = await res.json();
-        if (!cancelled) setFav(json?.data?.Media?.isFavourite === true);
-      } catch {
-        /* heart stays empty on failure */
-      }
-    })();
+    // 3. Favourite : the whole favourites list, cached in the browser and
+    // shared with the hover previews (lib/anilist/favouritesCache) — one
+    // read per session, not one AniList call per title.
+    const readFav = () => {
+      const set = readFavouriteIds();
+      if (set && !cancelled) setFav(set.has(aniId));
+    };
+    readFav();
+    window.addEventListener(FAVOURITES_EVENT, readFav);
+    void loadFavourites(token).then(readFav);
 
     return () => {
       cancelled = true;
+      window.removeEventListener(FAVOURITES_EVENT, readFav);
     };
   }, [session?.user?.token, session?.user?.name, info?.id]);
 
@@ -385,7 +388,36 @@ export default function Info({
      fort en Active CPU sur la page la plus visitee, pour prechauffer a cote.
      Attendre coute au pire la resolution de la session (deja en vol au montage,
      ~100 ms) : bien moins que le scrape jete. */
-  const resumeKnown = sessionStatus !== "loading" && statusResolved;
+  /* Dans la pop-up (essai /lab/fiche-popup), le prechauffage du lecteur
+     attend 2 s de fiche ouverte puis le repos du navigateur : il ne passe plus
+     devant les images du haut, et une pop-up refermee aussitot ne coute aucun
+     pre-scrape au serveur. */
+  const [popupWarmOk, setPopupWarmOk] = useState(!popup);
+  useEffect(() => {
+    if (!popup) return;
+    let idle: number | null = null;
+    const t = window.setTimeout(() => {
+      const ric = (window as any).requestIdleCallback;
+      if (ric) idle = ric(() => setPopupWarmOk(true), { timeout: 2000 });
+      else setPopupWarmOk(true);
+    }, 2000);
+    return () => {
+      window.clearTimeout(t);
+      if (idle != null) (window as any).cancelIdleCallback?.(idle);
+    };
+  }, [popup]);
+  /* Vraie page de fiche (lien direct, rechargement) : ses recommandations et
+     onglets se préchargent au repos, comme dans la pop-up (lib/fiche/around ;
+     la pop-up l'appelle elle-même, components/fiche/FicheSheet). */
+  useEffect(() => {
+    if (popup || !info?.id) return;
+    const ric = (window as any).requestIdleCallback;
+    const go = () => import("@/lib/fiche/around").then((m) => m.warmAround({ info })).catch(() => {});
+    const h = ric ? ric(go, { timeout: 2500 }) : window.setTimeout(go, 1200);
+    return () => (ric ? (window as any).cancelIdleCallback?.(h) : window.clearTimeout(h));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popup, info?.id]);
+  const resumeKnown = sessionStatus !== "loading" && statusResolved && popupWarmOk;
 
   useEffect(() => {
     if (!info?.id) return;
@@ -690,13 +722,13 @@ export default function Info({
     }
     const previous = fav;
     setFav(!previous);
-    try {
-      const res = await toggleFavourite(info.id);
-      if (res?.errors?.length) throw new Error(res.errors[0]?.message);
-    } catch (e: any) {
-      setFav(previous);
-      notify.error(t("anime.couldntUpdateFav", { message: e?.message || t("anime.unknown") }));
-    }
+    const token = session?.user?.token;
+    if (!token) return;
+    // Through the shared cache, so the hover previews follow (and a failed
+    // call is queued and replayed, cf. anilistOutbox).
+    const now = await toggleFavCache(Number(info.id), token);
+    setFav(now);
+    if (now === previous) notify.error(t("anime.couldntUpdateFav", { message: t("anime.unknown") }));
   };
 
   function handleOpen() {
@@ -856,7 +888,9 @@ export default function Info({
             `key` because next/head keeps ONE tag per key: without it a re-render
             of this page emitted the tag again, and the console carried three
             copies of the same "preloaded but not used" complaint. */}
-        {info?.id && (
+        {/* Pas quand l'arbre est déjà là (paquet de fiches de la pop-up) :
+            le préchargement partirait pour rien. */}
+        {info?.id && !takePrimedTree(Number(info.id)) && (
           <link
             key="preload-relations-tree"
             rel="preload"
@@ -867,7 +901,8 @@ export default function Info({
         )}
       </Head>
 
-      <Navbar info={info} />
+      {!popup && <Navbar info={info} />}
+      {!popup && <PageCloseButton animeId={info?.id ? Number(info.id) : undefined} />}
 
       {/* List editor renders its OWN overlay (matching the reference design),
           so it's not wrapped in <Modal>. Works for everyone: signed-in users
@@ -930,7 +965,7 @@ export default function Info({
         )}
       </main>
 
-      <Footer />
+      {!popup && <Footer />}
     </>
   );
 }
@@ -967,28 +1002,6 @@ function appendPreloadHeader(res: any, url: string): void {
    in normal dev/prod. Logs to one line per request so it's easy to grep
    and doesn't drown the terminal. */
 const PROFILE_SSR = process.env.PROFILE_SSR === "1";
-/**
- * La ligne Turso a-t-elle ete ecrite par CETTE page (mediaInfoQuery) ?
- *
- * `anime.data` est ecrit par trois requetes differentes et fusionne en surface
- * (lib/db/anime.ts, upsertAnime) : une ecriture de la page de lecture remplace
- * `tags`, `recommendations` et `studios` par sa version, qui n'a pas les
- * sous-champs que la page affiche. On verifie donc ces sous-champs-la, pas un
- * indicateur de premier niveau qui survivrait a la fusion.
- */
-function hasInfoShape(d: any): boolean {
-  if (!d || typeof d !== "object") return false;
-  for (const k of ["siteUrl", "tags", "studios", "relations", "recommendations", "rankings", "externalLinks"]) {
-    if (!(k in d)) return false;
-  }
-  if (!d.coverImage || !(d.title?.userPreferred || d.title?.romaji || d.title?.english)) return false;
-  if (Array.isArray(d.tags) && d.tags.length && !("isGeneralSpoiler" in (d.tags[0] ?? {}))) return false;
-  const rec = d.recommendations?.nodes?.find((n: any) => n?.mediaRecommendation)?.mediaRecommendation;
-  if (rec && !("averageScore" in rec && "seasonYear" in rec)) return false;
-  const studio = d.studios?.edges?.[0]?.node;
-  if (studio && !("siteUrl" in studio)) return false;
-  return true;
-}
 
 /* Les etapes du rendu, toujours dans l'en-tete `Server-Timing` (25/11/2026,
    passe vitesse) : les journaux de fonction ne sont pas lisibles par le CLI sur
@@ -1022,45 +1035,6 @@ function makeTimer(res?: { setHeader?: (k: string, v: string) => unknown; header
   };
 }
 
-/* Collapse the fanart payload to the two counts the tab bar needs. The rows go
-   over the wire only when a tab that reads them is opened — see FanartsMeta and
-   lib/hooks/useFanarts. */
-function toFanartsMeta(fanarts: any): FanartsMeta | null {
-  if (!fanarts) return null;
-  return {
-    total: fanarts.total ?? 0,
-    artworkCount: collectArtworks(fanarts).length,
-  };
-}
-
-/* Drop the cast from the `info` that goes into __NEXT_DATA__.
-
-   It is ~12 KB on a big title and only the Characters tab reads it — a tab body
-   that <Tabs> does not even mount until its tab is clicked, at which point
-   CharactersTab pulls the rows from /api/v2/characters/[id]. The count is kept
-   inline so the tab badge is correct on first paint.
-
-   Applied at the props boundary only: the Redis blob under `anime:v6:<id>` and
-   the media cache primed by primeMediaCache both keep the full object, so
-   nothing downstream (the watch page, /api/v2/media) loses a field. */
-function stripCharacters(info: any, total: number | null = null): any {
-  if (!info?.characters) return total != null ? { ...info, charactersCount: total } : info;
-  const { characters, ...rest } = info;
-  /* TOUS les personnages (anime_characters, 24/10/2026) quand ils sont
-     relevés ; sinon les 25 de la fiche, le plafond d'une page AniList. */
-  return { ...rest, charactersCount: total ?? characters?.edges?.length ?? 0 };
-}
-
-/* MAL-only facts (French title, age rating) ride on `info` at the props
-   boundary, like the hero banner — never in the shared Redis blob. MAL's
-   synopsis only travels when AniList has none: it is the fallback, not a
-   second text. */
-function withMalMeta(info: any, meta: MalMeta | null): any {
-  if (!meta) return info;
-  const synopsis = info?.description ? null : meta.synopsis;
-  if (!meta.titleFr && !meta.rating && !synopsis) return info;
-  return { ...info, malMeta: { titleFr: meta.titleFr, rating: meta.rating, synopsis } };
-}
 
 export async function getServerSideProps(ctx: any) {
   const { id, notfound } = ctx.query;
@@ -1099,7 +1073,8 @@ export async function getServerSideProps(ctx: any) {
     chapterNotFound = Math.random().toString(36).substring(7);
   }
 
-  const cacheKey = `anime:${CACHE_VERSION}:${id}`;
+  /* Une cle par titre (lib/anime/cacheKeys.ts) : `${id}` y mettait le slug. */
+  const cacheKey = PAGE_KEY(Number(id?.[0]));
 
   if (redis) {
     // Guarded: a Redis blip (timeout / dropped connection) must NOT crash the
@@ -1170,15 +1145,8 @@ export async function getServerSideProps(ctx: any) {
 
   /**
    * Everything after the AniList payload is known — identical whether it came
-   * out of Redis or was just fetched, so it is written once.
-   *
-   * The season walkers (slowest, id-only — the payload is already primed into
-   * the media cache on a miss) start immediately; fanarts + TMDB run alongside
-   * and resolve first so the title image is picked while the walkers finish.
-   * `resolveHeroBanner` rides in the last wave rather than ahead of it: it only
-   * needs `tmdb.backdrop`, and getServerSideProps does not flush headers early
-   * anyway, so a separate await would only add a serial round-trip to every
-   * edge-cache MISS of the busiest page.
+   * out of Redis or was just fetched, so it is written once, in
+   * lib/anime/ficheProps.ts (shared with /api/v2/fiche/<id>).
    *
    * `pending` is anything that must finish before the response (the Redis write
    * on a miss) without delaying the reads.
@@ -1189,82 +1157,24 @@ export async function getServerSideProps(ctx: any) {
     label: string,
     pending: Promise<unknown> = Promise.resolve(),
   ) => {
-    // The cover URL is already in `info`: a Link: preload header lets the
-    // browser start on it long before the HTML arrives.
-    const coverUrl = info?.coverImage?.extraLarge || info?.coverImage?.large;
-    /* Pas sur la variante mobile (25/11/2026, passe vitesse) : l'image
-       principale y est la BANNIERE, et une couverture prechargee au meme rang
-       (134 Ko, priorite haute) la retardait — mesure en 4G lente, banniere
-       demandee a 0,3 s, arrivee a 9 s. La couverture se charge par son <img>. */
-    if (coverUrl && !initialUA) appendPreloadHeader(ctx.res, coverUrl);
-
-    const seasonInfoP = resolveSeasonChain(animeIdNum).catch(
-      () => ({ number: null, total: null }),
-    );
-    const seasonListP = resolveSeasonList(animeIdNum).catch(() => [] as SeasonEntry[]);
-    const bonusFilmsP = resolveBonusFilms(animeIdNum).catch(() => [] as FilmVariant[]);
-    const malMetaP = getMalMeta(info?.idMal).catch(() => null);
-    /* Une ligne Turso : le vrai nombre de personnages, pour le badge. */
-    const charTotalP = totalAnimeCharacters(animeIdNum);
-
-    // Single-row Turso reads, typically <50 ms. When TMDB_API_KEY is unset
-    // getTmdbAnimeImages returns without touching anything.
-    const [fanarts, tmdb] = await Promise.all([
-      loadFanarts(animeIdNum).catch(() => null),
-      getTmdbAnimeImages(animeIdNum).catch(() => ({ backdrop: null, logo: null })),
-    ]);
-    timer.mark("fanarts");
-    const initialTitleImage = pickTitleImage(fanarts, tmdb.logo);
-    const fanartsMeta = toFanartsMeta(fanarts);
-    // No clearart preload header: the <img> may swap to assets.fanart.tv on
-    // proxy error, leaving a proxy-URL preload unconsumed ("preloaded but not
-    // used"). preconnect handles the latency.
-
-    const [heroBanner, seasonInfo, seasonList, bonusFilms, malMeta, charTotal] = await Promise.all([
-      resolveHeroBanner(info?.bannerImage, tmdb.backdrop).catch(() => null),
-      seasonInfoP,
-      seasonListP,
-      bonusFilmsP,
-      malMetaP,
-      charTotalP,
+    const props = await buildFicheProps({
+      id: animeIdNum,
+      info,
+      color,
+      baseUrl,
+      api: API_URI,
+      initialUA,
+      chapterNotFound,
       pending,
-    ]);
-    if (heroBanner) appendPreloadHeader(ctx.res, heroBanner);
+      onPreload: (url) => appendPreloadHeader(ctx.res, url),
+      mark: (l) => timer.mark(l),
+      /* Servie sans ses lignes MAL (Jikan trop lent, la copie arrive après) :
+         le bord la garde 5 min au lieu de 6 h, la suivante les aura. */
+      onPartial: () =>
+        ctx.res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600"),
+    });
     timer.end(label);
-
-    /* Shallow copy, never a mutation: `info` is the shared AniList blob
-       (straight out of Redis, or what was just written there). Writing the
-       TMDB URL onto it would leak a TMDB backdrop into that payload for 30
-       days. */
-    const servedInfo = withMalMeta(
-      stripCharacters(heroBanner ? { ...info, bannerImage: heroBanner } : info, charTotal),
-      malMeta,
-    );
-    /* V2-A-8 (28/11/2026) : la carte de partage, signée ici (un HMAC, pas de
-       requête). Mêmes paramètres que l'ancien calcul du composant. */
-    const ogImageUrl = await ogCardUrl(baseUrl, servedInfo).catch(() => null);
-
-    return {
-      props: {
-        info: servedInfo,
-        ogImageUrl,
-        color,
-        api: API_URI,
-        chapterNotFound: chapterNotFound || null,
-        fanartsMeta,
-        initialTitleImage,
-        seasonInfo,
-        seasonList,
-        bonusFilms,
-        // Per-user fields hydrate client-side (see the component) so this SSR
-        // payload stays identical for everyone → edge-cacheable.
-        initialFav: false,
-        initialStatusLabel: null,
-        initialProgress: 0,
-        initialUA,
-        baseUrl,
-      },
-    };
+    return { props };
   };
 
   if (parsedCache?.info && cacheUsable) {
@@ -1277,9 +1187,8 @@ export async function getServerSideProps(ctx: any) {
 
   /* LA COPIE TURSO AVANT ANILIST (23/10/2026), comme la page de lecture depuis
      le 01/10. Mesure sur un rendu hors cache : AniList 330-580 ms, une ligne
-     Turso lue par cle primaire ~50-100 ms. Prise seulement FRAICHE
-     (`expires_at` : 1 h pour une serie en cours, 30 j terminee) et seulement
-     si elle a la FORME de cette page (`hasInfoShape`) : la meme ligne est aussi
+     Turso lue par cle primaire ~50-100 ms. Prise si elle a la FORME de cette
+     page (`hasInfoShape`), fraiche ou non (08/12, plus bas) : la meme ligne est aussi
      ecrite par la page de lecture et getMediaMeta, avec une requete qui n'a ni
      les tags spoilers, ni les notes des recommandations. Lue une seule fois :
      elle sert aussi de repli si AniList echoue, plus bas. */
@@ -1290,7 +1199,12 @@ export async function getServerSideProps(ctx: any) {
     console.warn(`[anime SSR] DB read failed:`, e?.message);
   }
   timer.mark("turso");
-  const fromTurso = !!(copie && !copie.isStale && hasInfoShape(copie.data));
+  /* 08/12/2026 : la copie complete est servie MEME PERIMEE ; AniList est
+     relu apres la reponse (lib/anime/refreshCopy.ts), le visiteur suivant a la
+     version a jour. Avant, une copie perimee faisait attendre AniList ici. */
+  const fromTurso = !!(copie && hasInfoShape(copie.data));
+  const copiePerimee = fromTurso && copie!.isStale;
+  if (copiePerimee && !simulateDown) refreshCopyLater(animeIdNum, cacheKey);
   if (fromTurso) {
     /* Ce que la ligne porte en plus, venu des autres requetes (FULL_MEDIA_QUERY)
        et que mediaInfoQuery ne demande pas : retire, sinon ~6 Ko de plus dans le
@@ -1351,21 +1265,17 @@ export async function getServerSideProps(ctx: any) {
      A fallback payload gets five minutes: long enough to spare the next visitor
      the same three-layer lookup, short enough that the page is correct within
      minutes of AniList returning rather than within a month. */
-  const cacheTime = fromFallback
-    ? 5 * 60
-    : data?.nextAiringEpisode?.episode
-      ? 60 * 10
-      : 60 * 60 * 24 * 30;
+  /* Une copie perimee aussi : 5 min, le temps que la relecture la remplace
+     (elle reecrit cette cle elle-meme si AniList repond). */
+  const cacheTime = fromFallback || copiePerimee ? 5 * 60 : pageCacheSeconds(data);
+  if (copiePerimee)
+    ctx.res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
 
   if (!data) {
     return { notFound: true };
   }
 
-  const textColor = setTxtColor(data?.coverImage?.color);
-  const color = {
-    backgroundColor: `${data?.coverImage?.color || "#ffff"}`,
-    color: textColor,
-  };
+  const color = colorFor(data);
 
   // Still awaited with the rest (inside finishProps) so the write can't be cut
   // off when the response returns — it just no longer delays anything else.
@@ -1380,18 +1290,4 @@ export async function getServerSideProps(ctx: any) {
   /* `data` is what redis.set just persisted as the shared AniList blob, and
      finishProps only ever spreads it — it stays free of TMDB URLs. */
   return finishProps(data, color, `cache-miss id=${id?.[0]}`, cacheWriteP);
-}
-
-function getBrightness(hexColor: { match: (arg0: RegExp) => any[] } | null) {
-  if (!hexColor) return 200;
-  const rgb = hexColor
-    .match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i)
-    .slice(1)
-    .map((x: string) => parseInt(x, 16));
-  return (299 * rgb[0] + 587 * rgb[1] + 114 * rgb[2]) / 1000;
-}
-
-function setTxtColor(hexColor: { match: (arg0: RegExp) => any[] } | null) {
-  const brightness = getBrightness(hexColor);
-  return brightness < 150 ? "#fff" : "#000";
 }

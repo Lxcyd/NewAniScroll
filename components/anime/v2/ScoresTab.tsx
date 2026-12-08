@@ -1,8 +1,14 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useTranslation } from "react-i18next";
+import {
+  fetchEpisodeScores,
+  scoresPayload,
+  scoresSessionKey,
+  type ApiSeason,
+} from "@/lib/scores/episodeScoresClient";
 
 /**
  * Per-season / per-episode score grid, styled after the "Screen Score" format
@@ -61,12 +67,6 @@ function toScore10(avg: number | null | undefined): number | null {
   return Math.round((avg / 10) * 10) / 10;
 }
 
-type ApiSeason = {
-  aniId: number;
-  episodes: { number: number; score: number | null }[];
-  source: "jikan" | "none";
-};
-
 export default function ScoresTab({ info, seasonList }: Props) {
   const { t } = useTranslation();
   const titlePref = useTitlePref();
@@ -119,13 +119,17 @@ export default function ScoresTab({ info, seasonList }: Props) {
   const [epScores, setEpScores] = useState<Map<number, Map<number, number | null>>>(
     new Map(),
   );
+  // True until the request answers: cells show "…" (and pulse) instead of the
+  // grey "—", which read as "no data" while it was only still loading.
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     // Each season carries its own MAL id; Jikan returns that entry's exact
     // episodes, so there's no season-number guessing server-side.
-    const payload = seasons.map((s) => ({ aniId: s.id, idMal: s.idMal ?? null }));
+    const payload = scoresPayload(info, seasonList);
     if (payload.length === 0) return;
+    setLoading(true);
 
     const toMap = (apiSeasons: ApiSeason[]) => {
       const next = new Map<number, Map<number, number | null>>();
@@ -140,9 +144,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
 
     // Session cache: re-opening the Scores tab (or revisiting this anime in the
     // same tab) paints instantly with zero network. Keyed by the season set.
-    const ssKey = `aniscroll:scores:${info.id}:${payload
-      .map((p) => p.idMal ?? "x")
-      .join(",")}`;
+    const ssKey = scoresSessionKey(info.id, payload);
     try {
       const hit = sessionStorage.getItem(ssKey);
       if (hit) {
@@ -150,6 +152,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
         const map = toMap(arr);
         if (map.size > 0) {
           setEpScores(map);
+          setLoading(false);
           return; // fresh enough for the session — skip the fetch entirely
         }
       }
@@ -157,29 +160,28 @@ export default function ScoresTab({ info, seasonList }: Props) {
       /* sessionStorage unavailable / quota — fall through to network */
     }
 
-    fetch(
-      `/api/v2/episode-scores/${info.id}?seasons=${encodeURIComponent(
-        JSON.stringify(payload),
-      )}`,
-    )
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { enabled?: boolean; seasons?: ApiSeason[] } | null) => {
-        if (cancelled || !data?.seasons?.length) return;
-        const next = toMap(data.seasons);
+    fetchEpisodeScores(info.id, payload)
+      .then((apiSeasons) => {
+        if (cancelled) return;
+        setLoading(false);
+        if (!apiSeasons?.length) return;
+        const next = toMap(apiSeasons);
         if (next.size > 0) {
           setEpScores(next);
           // Stash only the seasons that actually carried scores.
           try {
             sessionStorage.setItem(
               ssKey,
-              JSON.stringify(data.seasons.filter((s) => s.source === "jikan")),
+              JSON.stringify(apiSeasons.filter((s) => s.source === "jikan")),
             );
           } catch {
             /* quota — non-fatal */
           }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -307,6 +309,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
     return (
       <td key={season.id} style={s.cellWrap}>
         <span
+          className={score == null && loading ? "as-score-loading" : undefined}
           style={{
             ...s.cell,
             minWidth: 56,
@@ -317,7 +320,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
               : null),
           }}
         >
-          {score != null ? score.toFixed(1) : "—"}
+          {score != null ? score.toFixed(1) : loading ? "…" : "—"}
         </span>
       </td>
     );
@@ -441,6 +444,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
                             <span
                               key={epNum}
                               title={`${t("common.episode")} ${epNum}`}
+                              className={score == null && loading ? "as-score-loading" : undefined}
                               style={{
                                 ...s.cell,
                                 background: tier.color,
@@ -450,7 +454,7 @@ export default function ScoresTab({ info, seasonList }: Props) {
                                   : null),
                               }}
                             >
-                              {score != null ? score.toFixed(1) : "—"}
+                              {score != null ? score.toFixed(1) : loading ? "…" : "—"}
                             </span>
                           );
                         })}
@@ -512,6 +516,9 @@ export default function ScoresTab({ info, seasonList }: Props) {
       )}
 
       <p style={s.footnote}>{t("anime.scoreGridNote")}</p>
+      {loading && (
+        <style>{`@keyframes as-score-pulse{50%{opacity:.45}}.as-score-loading{animation:as-score-pulse 1.1s ease-in-out infinite}`}</style>
+      )}
     </>
   );
 

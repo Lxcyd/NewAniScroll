@@ -62,5 +62,10 @@
     "tailwindcss": "^3.3.1",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.2.2"
+  },
+  "prettier": {
+    "bracketSpacing": true,
+    "printWidth": 80,
+    "trailingComma": "none"
   }
 }

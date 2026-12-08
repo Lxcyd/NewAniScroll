@@ -351,7 +351,7 @@ async function extractMegaplayRange(malId, lang, start, end) {
 // domaine, le CDN REFUSE ce meme Referer. D'ou `referer: null` en sortie. Le
 // domaine tourne (casa -> surf le 19/09) : on suit la redirection et on
 // rejoue avec le Referer du domaine d'arrivee.
-const FREMBED_BASE = "https://frembed.surf";
+const FREMBED_BASE = "https://frembed.rest"; // surf -> rest le 01/12/2026
 
 async function frembedPayload(tmdb, sa, ep) {
   const query = `?tmdb=${tmdb}&type=serie&sa=${sa}&ep=${ep}`;

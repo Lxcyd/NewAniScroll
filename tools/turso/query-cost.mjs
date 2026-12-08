@@ -115,9 +115,27 @@ const CASES = [
     name: "fiche d'un anime (getAnime)",
     db: "cache",
     source: ["lib/db/anime.ts", "FROM anime WHERE id = ?"],
-    sql: "SELECT data FROM anime WHERE id = ?",
+    sql: "SELECT data, br FROM anime WHERE id = ?",
     args: [ONE],
     max: 10,
+  },
+  {
+    name: "fiches de 12 animés (getCachedAnimeMany, paquet de fiches)",
+    db: "cache",
+    source: ["lib/db/anime.ts", "FROM anime WHERE id IN (${ids.map(() => \"?\").join(\",\")})"],
+    sql: `SELECT id, status, data, br, last_fetched_at, expires_at
+            FROM anime WHERE id IN (${ph(12)})`,
+    args: top.slice(0, 12),
+    max: 30,
+  },
+  {
+    name: "synopsis traduits de 12 animés (getSynopsisTrMany, paquet de fiches)",
+    db: "cache",
+    source: ["lib/db/synopsisTr.ts", "FROM synopsis_tr WHERE lang = ? AND anime_id IN"],
+    sql: `SELECT anime_id, src_hash, text FROM synopsis_tr
+            WHERE lang = ? AND anime_id IN (${ph(12)})`,
+    args: ["fr", ...top.slice(0, 12)],
+    max: 30,
   },
   {
     name: "correspondance anizone d'un anime (getAnizoneMap)",
@@ -147,28 +165,28 @@ const CASES = [
     name: "rangée « populaires » (listAnime)",
     db: "cache",
     source: ["lib/db/anime.ts", 'orderBy: "popularity DESC NULLS LAST"'],
-    sql: "SELECT data FROM anime WHERE is_adult = 0 AND data IS NOT NULL ORDER BY popularity DESC NULLS LAST LIMIT 15",
+    sql: "SELECT data, br FROM anime WHERE is_adult = 0 AND data IS NOT NULL ORDER BY popularity DESC NULLS LAST LIMIT 15",
     max: 500,
   },
   {
     name: "rangée « tendances » (listAnime)",
     db: "cache",
     source: ["lib/db/anime.ts", "where: \"AND status = 'RELEASING'\""],
-    sql: "SELECT data FROM anime WHERE is_adult = 0 AND data IS NOT NULL AND status = 'RELEASING' ORDER BY popularity DESC NULLS LAST LIMIT 15",
+    sql: "SELECT data, br FROM anime WHERE is_adult = 0 AND data IS NOT NULL AND status = 'RELEASING' ORDER BY popularity DESC NULLS LAST LIMIT 15",
     max: 3_000,
   },
   {
     name: "rangée « mieux notés » (listAnime)",
     db: "cache",
     source: ["lib/db/anime.ts", 'orderBy: "average_score DESC NULLS LAST"'],
-    sql: "SELECT data FROM anime WHERE is_adult = 0 AND data IS NOT NULL ORDER BY average_score DESC NULLS LAST LIMIT 15",
+    sql: "SELECT data, br FROM anime WHERE is_adult = 0 AND data IS NOT NULL ORDER BY average_score DESC NULLS LAST LIMIT 15",
     max: 500,
   },
   {
     name: "recherche, préfixe court « na » (searchAnime)",
     db: "cache",
     source: ["lib/db/anime.ts", "WHERE anime_fts MATCH ?"],
-    sql: `SELECT a.data FROM (SELECT rowid FROM anime_fts WHERE anime_fts MATCH ? ORDER BY rank LIMIT ?) f
+    sql: `SELECT a.data, a.br FROM (SELECT rowid FROM anime_fts WHERE anime_fts MATCH ? ORDER BY rank LIMIT ?) f
             JOIN anime a ON a.id = f.rowid ORDER BY a.popularity DESC NULLS LAST LIMIT ?`,
     args: ['"na"*', 60, 20],
     max: 5_000,

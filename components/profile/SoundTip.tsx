@@ -118,7 +118,7 @@ export default function SoundTip({ show, onClose }: { show: boolean; onClose: ()
               type="button"
               onClick={close}
               aria-label={t("common.close", { defaultValue: "Close" })}
-              className="-mr-1.5 -mt-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/50 transition-all duration-200 hover:bg-white/10 hover:text-white"
+              className="-mr-1.5 -mt-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/50 transition-[background-color,color] duration-200 hover:bg-white/10 hover:text-white"
             >
               <XMarkIcon className="h-4 w-4" strokeWidth={2} />
             </button>

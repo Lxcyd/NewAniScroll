@@ -3,7 +3,22 @@
 L'outil hors-site `tools/opening-detector` : detection des generiques,
 replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
+
+## 2026-12-01 — anizone et sendvid au lot, recopie VO/VF a duree egale, reperes rouges en local
+
+Lot en pause depuis le 10/10 (sentinelle Lain ep7 VF, ED decale de 0,92 s entre ansembed et vidmoly-va ; disque H: debranche). Code verifie : `eval.regress` 0 ecart, pont OK.
+
+- **sendvid** : `lot: true`. Rien a coder (tableau anime-sama, MP4 direct). Rare : absent de 13 titres testes, present sur GTO VF.
+- **anizone** : `resolveAnizone` dans le pont, via `lib/anizone/core.mjs` `capture()` (anizone.to repond depuis le PC). Un master unique avec toutes les langues : le pont accroche `#audio=fr` (vf) ou `#audio=ja` (vostfr), et `fetch/hls_cache.py` choisit cette piste. Si la langue manque, c'est une absence (`pas de piste son`, motif definitif), jamais une autre langue. ffmpeg/ffprobe distants refusent un URL a indice : ils prendraient la piste par defaut.
+  **Segments AES-128** (cle + IV dans la playlist) : avant, `_parse` rendait None sur tout `#EXT-X-KEY`. Ils sont maintenant dechiffres a l'ecriture du segment (`cryptography`, IV = numero de sequence si absent).
+  Slug par fiche (`anizone` dans `out/catalogue.json`, sauvegarde `catalogue.avant-anizone.json`), pose par `bridge/anizone-slugs.mjs --write` depuis `anizone_map` : 114 fiches sur 1825 (la table n'a que 178 slugs ; elle se remplit a la demande des visiteurs). Les fiches a saison decalee (ep_start ≠ 1) sont ecartees.
+  Essai Bebop ep1-2 VO : anizone a moins de 0,1 s des 4 autres lecteurs (debut d'OP, ED). Seule la fin d'OP est 0,7 s plus tot.
+- **Recopie VO/VF (idee de Luc)** : si un lecteur a, dans l'autre langue, un fichier de duree BRUTE identique (≤ 0,05 s), sa ligne est recopiee (`copie_de`) au lieu d'etre detectee. Cas types : frembed et anizone (un seul fichier pour les deux langues). Le lot passe deja la VO d'une saison avant sa VF.
+  Piege : `duration` est enregistree MOINS `clock_offset`. La comparer telle quelle a recopie a tort ansembed Bebop ep1 (fichiers a 0,1 s d'ecart). On compare `duration + clock_offset`. `--no-twin` coupe la recopie ; `eval.replay` garde les copies telles quelles.
+  VF Bebop : 21-23 s par episode au lieu de 30-35 s.
+- **Site, en local seulement** : en `next dev`, `getSeason` lit `out/catalogue/<mal>.jsonl` (`lib/db/opedLocalSkips.ts`, derniere ligne par episode, borne + clock_offset comme l'importeur). Les skips du detecteur portent `source: "v2"`, et `UniversalPlayer` pose 4 traits rouges (debut et fin de l'OP et de l'ED) sur la barre. Inerte en dev/prod (`NODE_ENV`).
+- A voir : vidmoly-va VF de Bebop n'a pas de `va_slug` VF dans le catalogue et retombe sur le slug VO ; il a d'ailleurs la meme duree que la VO.
 
 ## 2026-10-03 — Lot catalogue : outillage pour tenir des semaines, et ce que les essais ont appris
 

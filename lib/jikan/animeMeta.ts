@@ -1,5 +1,6 @@
 import { seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { waitUntil } from "@/lib/http/waitUntil";
+import { healLater, isOffline } from "@/lib/anilist/offline";
 
 /**
  * Anime-level facts MyAnimeList has and AniList does not, via Jikan.
@@ -118,7 +119,36 @@ function refreshStale(idMal: number, stale: MalMeta): void {
   waitUntil(job);
 }
 
-export async function getMalMeta(idMal: number | null | undefined): Promise<MalMeta | null> {
+/** Le premier appel d'un anime jamais vu, mis en commun par id (rendus
+    simultanés) ; il se termine et écrit sa copie même si plus personne
+    n'attend. */
+const firstFetch = new Map<number, Promise<MalMeta | null>>();
+function coldFetch(idMal: number): Promise<MalMeta | null> {
+  let job = firstFetch.get(idMal);
+  if (!job) {
+    job = (async () => {
+      const r = await fetchFromJikan(idMal);
+      if (r === "transient") {
+        // Nothing usable to serve: park the id for 10 min.
+        await seasonCacheSet(KEY(idMal), { retry: true });
+        return null;
+      }
+      await seasonCacheSet(KEY(idMal), r === "miss" ? { miss: true } : r);
+      return r === "miss" ? null : r;
+    })().finally(() => firstFetch.delete(idMal));
+    firstFetch.set(idMal, job);
+  }
+  return job;
+}
+
+export async function getMalMeta(
+  idMal: number | null | undefined,
+  /* `waitMs` (07/12/2026) : un anime jamais vu attendait Jikan jusqu'à 2,5 s
+     (mesuré sur dev : mal=2,9 s, tout le reste de la fiche prêt à 0,38 s). Au
+     bout de `waitMs`, la page part sans ces lignes ; l'appel continue après la
+     réponse et écrit la copie, et `onLate` prévient l'appelant (cache court). */
+  opts: { waitMs?: number; onLate?: () => void } = {},
+): Promise<MalMeta | null> {
   if (!idMal) return null;
   const cached = await seasonCacheGetEntry<Stored>(KEY(idMal));
   if (cached) {
@@ -136,12 +166,29 @@ export async function getMalMeta(idMal: number | null | undefined): Promise<MalM
       return v;
     }
   }
-  const r = await fetchFromJikan(idMal);
-  if (r === "transient") {
-    // Nothing usable to serve: park the id for 10 min.
-    await seasonCacheSet(KEY(idMal), { retry: true });
+  /* Hors ligne (paquet de fiches) : pas d'attente de Jikan, et PAS de titre
+     « manquant » (07/12/2026). MAL n'apporte que le titre français, l'âge
+     conseillé et un synopsis de secours : la fiche part sans, la copie se fait
+     après la réponse (lib/anilist/offline) et arrive au prochain rebâtissage.
+     Bloquer coûtait cher : Jikan injoignable ce jour-là, 9 459 des 10 466
+     copies étaient des marques « retry », et chacune rendait sa fiche non
+     préchargeable (clic en 0,5-1,2 s, ou « La fiche n'a pas pu s'ouvrir »). */
+  if (isOffline()) {
+    healLater(`mal:${idMal}`, () => getMalMeta(idMal));
     return null;
   }
-  await seasonCacheSet(KEY(idMal), r === "miss" ? { miss: true } : r);
-  return r === "miss" ? null : r;
+  const job = coldFetch(idMal);
+  if (opts.waitMs === undefined) return job;
+  /* 0 : jamais d'attente (la fiche, depuis le 08/12) — la copie se fait après. */
+  if (opts.waitMs <= 0) {
+    waitUntil(job.catch(() => null));
+    opts.onLate?.();
+    return null;
+  }
+  const LATE = Symbol("late");
+  const r = await Promise.race([job, new Promise<typeof LATE>((res) => setTimeout(() => res(LATE), opts.waitMs))]);
+  if (r !== LATE) return r;
+  waitUntil(job.catch(() => null));
+  opts.onLate?.();
+  return null;
 }

@@ -28,6 +28,7 @@ import {
 import { useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { useBadgePrefs, setBadgeFx } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
+import { setFichePopup, useFichePopup } from "@/lib/prefs/fichePopup";
 import { useHideSpoilers, setHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useShowAdult, setShowAdult } from "@/lib/prefs/adultPrefs";
 import {
@@ -425,6 +426,7 @@ export default function Settings() {
   const notifPrefs = useNotifPrefs();
   const badgePrefs = useBadgePrefs();
   const clickTarget = useClickTarget();
+  const fichePopup = useFichePopup();
   const hideSpoilers = useHideSpoilers();
   const showAdult = useShowAdult();
   const previewPrefs = usePreviewPrefs();
@@ -807,7 +809,7 @@ export default function Settings() {
           content="Customize how AniScroll looks and which language anime titles appear in."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
       <Navbar withNav={true} scrollP={5} shrink={true} />
 
@@ -924,6 +926,12 @@ export default function Settings() {
             />
 
             <div className="mt-4 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
+              <Toggle
+                label={t("settings.browsing.fichePopup")}
+                desc={t("settings.browsing.fichePopupDesc")}
+                checked={fichePopup}
+                onChange={setFichePopup}
+              />
               <Toggle
                 label={t("settings.browsing.hideSpoilers")}
                 desc={t("settings.browsing.hideSpoilersDesc")}

@@ -4,7 +4,7 @@ La carte de survol, son lecteur de bande-annonce, la lumiere d'ambiance,
 et la longue bataille contre le blocage de YouTube (PO token, cobalt,
 embed nu, geo-blocage).
 
-Le plus recent en premier. L'index general est dans `../DEVLOG.md`.
+Le plus recent en premier. L'index general est dans `README.md`.
 
 ## 2026-09-24 — En pause, la lumière gardait les couleurs d'autres scènes
 

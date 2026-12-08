@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
 import { markJustSignedUp, snapshotAll } from "@/lib/list/cloudSync";
 import UsernameField from "./UsernameField";
+import { usePresence } from "@/lib/hooks/usePresence";
 import PasswordField from "./PasswordField";
 
 type View = "signin" | "signup" | "forgot";
@@ -63,7 +64,8 @@ export default function AuthModal({
     if (open) setView(initialView);
   }, [open, initialView]);
 
-  if (!open) return null;
+  const presence = usePresence(open);
+  if (!presence.mounted) return null;
 
   const close = () => {
     if (busy) return;
@@ -149,11 +151,12 @@ export default function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
+      data-state={presence.state}
+      className="as-overlay fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
       onClick={close}
     >
       <div
-        className="w-full max-w-md rounded-xl bg-secondary ring-1 ring-white/10 p-6"
+        className="as-dialog w-full max-w-md rounded-xl bg-secondary ring-1 ring-white/10 p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-lg font-semibold mb-1">

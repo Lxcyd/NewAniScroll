@@ -1367,8 +1367,5 @@
     opacity: 0.55;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .skelCard {
-    animation: none;
-  }
-}
+/* Pulsation d'opacite : pas un mouvement, gardee sous `reduce`
+   (vocabulaire de mouvement, styles/globals.css). */

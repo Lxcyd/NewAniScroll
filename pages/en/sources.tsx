@@ -69,7 +69,7 @@ export default function Sources() {
         />
         <meta property="og:image" content="/logo.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
 
       <Navbar withNav scrollP={5} shrink />

@@ -8,7 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { FrameImage } from "@/components/profile/FramedAvatar";
@@ -220,7 +220,7 @@ export function Navbar({
               type="button"
               onClick={() => setIsOpen(true)}
               title={t("nav.search")}
-              className={`hidden lg:flex absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 items-center gap-2 w-[320px] h-9 px-4 rounded-full ring-1 transition-all ${
+              className={`hidden lg:flex absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 items-center gap-2 w-[320px] h-9 px-4 rounded-full ring-1 transition-[background-color,color,box-shadow] ${
                 onLight
                   ? "bg-black/[0.06] hover:bg-black/10 ring-black/10 text-black/60 hover:text-black/80"
                   : "bg-white/10 hover:bg-white/15 ring-white/10 text-white/70 hover:text-white/90"
@@ -269,7 +269,7 @@ export function Navbar({
                        when a season is selected and no other filters
                        are present, so the URL stays human-readable. */
                     href={`/en/search/anime?season=${season.toLowerCase()}&year=${year}`}
-                    className="hover:text-action/80 transition-all duration-150 ease-linear whitespace-nowrap"
+                    className="hover:text-action/80 transition-[color] duration-150 ease-linear whitespace-nowrap"
                   >
                     {t("nav.season")}
                   </Link>
@@ -277,7 +277,7 @@ export function Navbar({
                 <li>
                   <Link
                     href="/en/discover"
-                    className="hover:text-action/80 transition-all duration-150 ease-linear whitespace-nowrap"
+                    className="hover:text-action/80 transition-[color] duration-150 ease-linear whitespace-nowrap"
                   >
                     {t("nav.discover")}
                   </Link>
@@ -285,7 +285,7 @@ export function Navbar({
                 <li>
                   <Link
                     href="/en/schedule"
-                    className="hover:text-action/80 transition-all duration-150 ease-linear whitespace-nowrap"
+                    className="hover:text-action/80 transition-[color] duration-150 ease-linear whitespace-nowrap"
                   >
                     {t("nav.schedule")}
                   </Link>
@@ -297,7 +297,7 @@ export function Navbar({
                     href={
                       session ? profileTarget : "/en/my-list"
                     }
-                    className="hover:text-action/80 transition-all duration-150 ease-linear whitespace-nowrap"
+                    className="hover:text-action/80 transition-[color] duration-150 ease-linear whitespace-nowrap"
                   >
                     {t("nav.myList")}
                   </Link>
@@ -424,7 +424,7 @@ export function Navbar({
               {/* Hover dropdown — pure CSS via `group-hover`, no JS state.
                   Padded top by mirroring the avatar height so the hover
                   bridge doesn't collapse when the cursor moves down. */}
-              <div className="hidden md:grid absolute z-50 right-0 top-full pt-2 w-36 opacity-0 invisible group-hover:visible group-hover:opacity-100 transition-all duration-200">
+              <div className="hidden md:grid absolute z-50 right-0 top-full pt-2 w-36 origin-top-right opacity-0 invisible -translate-y-1 scale-[0.97] group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-[opacity,transform,visibility] duration-as2 ease-as-out">
                 <div className="bg-secondary text-white shadow-2xl rounded-md p-1 py-2 font-karla font-light grid place-items-stretch gap-1 text-center">
                   {session ? (
                     <>
@@ -510,7 +510,7 @@ export function Navbar({
             pastTopButton
               ? "-translate-x-6 opacity-100"
               : "translate-x-[100%] opacity-0"
-          } as-above-tabbar transform transition-all duration-300 ease-in-out fixed bottom-24 lg:bottom-14 right-0 z-[500]`}
+          } as-above-tabbar transform transition-[opacity,transform] duration-as3 ease-as-out fixed bottom-24 lg:bottom-14 right-0 z-[500]`}
         >
           <ArrowUpCircleIcon className="w-10 h-10 text-white" />
         </button>

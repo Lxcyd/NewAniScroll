@@ -129,6 +129,32 @@ async function setJson(key: string, value: unknown, ttl: number): Promise<void> 
 
 type JikanResult = { ok: boolean; data: any | null; rateLimited: boolean };
 
+// Circuit breaker: once Jikan fails at the network level, skip it for a while
+// and go straight to the MAL page. Without it each season waited out the 8 s
+// timeout before falling back (Food Wars' 6 seasons ≈ a minute of grey grid).
+const JIKAN_DOWN_KEY = "jikan:down";
+const JIKAN_DOWN_S = 600;
+let jikanDownUntil = 0;
+
+async function jikanIsDown(): Promise<boolean> {
+  if (Date.now() < jikanDownUntil) return true;
+  if (!redis) return false;
+  try {
+    if (await redis.get(JIKAN_DOWN_KEY)) {
+      jikanDownUntil = Date.now() + 60_000;
+      return true;
+    }
+  } catch {
+    /* non-fatal */
+  }
+  return false;
+}
+
+async function markJikanDown(): Promise<void> {
+  jikanDownUntil = Date.now() + JIKAN_DOWN_S * 1000;
+  await setJson(JIKAN_DOWN_KEY, 1, JIKAN_DOWN_S);
+}
+
 /** One Jikan GET with a single retry on 429 (rate limit). Distinguishes a
  *  rate-limited failure from a genuine empty/404 so the caller can avoid
  *  caching a transient miss. */
@@ -156,10 +182,83 @@ async function jikanFetch(path: string): Promise<JikanResult> {
     } catch {
       clearTimeout(timer);
       // Network/abort — treat like a transient failure (don't cache a miss).
+      await markJikanDown();
       return { ok: false, data: null, rateLimited: true };
     }
   }
   return { ok: false, data: null, rateLimited: true };
+}
+
+const MONTHS: Record<string, string> = {
+  Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
+  Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
+};
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
+/**
+ * Fallback when Jikan is down (03/12/2026: api.jikan.moe refused every
+ * connection, every grid went grey). Jikan itself scrapes this very page:
+ * myanimelist.net/anime/{id}/x/episode lists 100 episodes per page with the
+ * same /5 poll average in `data-raw`. Returns null on a transient failure.
+ */
+async function malEpisodesScrape(idMal: number): Promise<EpisodeScore[] | null> {
+  const out: EpisodeScore[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    let html: string;
+    try {
+      const res = await fetch(
+        `https://myanimelist.net/anime/${idMal}/x/episode?offset=${page * 100}`,
+        {
+          signal: ctrl.signal,
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+          },
+        },
+      );
+      if (res.status === 404) return out;
+      if (!res.ok) return out.length ? out : null;
+      html = await res.text();
+    } catch {
+      return out.length ? out : null;
+    } finally {
+      clearTimeout(timer);
+    }
+    const rows = html.split('class="episode-list-data"').slice(1);
+    for (const row of rows) {
+      const num = Number(/episode-number[^>]*data-raw="(\d+)"/.exec(row)?.[1]);
+      if (!Number.isFinite(num) || num <= 0) continue;
+      const ep: EpisodeScore = {
+        number: num,
+        score: toScore(Number(/episode-poll[^>]*data-raw="([\d.]+)"/.exec(row)?.[1])),
+      };
+      const title = /class="episode-title[^"]*">[\s\S]*?<a [^>]*>([^<]*)<\/a>/.exec(row)?.[1];
+      if (title?.trim()) ep.title = decodeEntities(title.trim());
+      const aired = /episode-aired[^>]*>\s*([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(row);
+      if (aired && MONTHS[aired[1]]) {
+        ep.aired = `${aired[3]}-${MONTHS[aired[1]]}-${aired[2].padStart(2, "0")}`;
+      }
+      const type = /icon-episode-type-bg">(Filler|Recap)</.exec(row)?.[1];
+      if (type === "Filler") ep.filler = true;
+      if (type === "Recap") ep.recap = true;
+      out.push(ep);
+    }
+    if (rows.length < 100) break;
+    await sleep(400);
+  }
+  return out;
 }
 
 /** MAL /5 score → /10 with one decimal, or null when unrated / 0. */
@@ -186,6 +285,10 @@ export async function getSeasonEpisodeScores(
   let page = 1;
   let hasNext = true;
   let transientFail = false;
+  if (await jikanIsDown()) {
+    hasNext = false;
+    transientFail = true;
+  }
   while (hasNext && page <= MAX_PAGES) {
     const r = await jikanFetch(`/anime/${input.idMal}/episodes?page=${page}`);
     if (!r.ok) {
@@ -213,11 +316,23 @@ export async function getSeasonEpisodeScores(
     if (hasNext && page <= MAX_PAGES) await sleep(400);
   }
 
+  // Jikan down or cut short → read MyAnimeList's own episode page instead.
+  if (transientFail || episodes.length === 0) {
+    const scraped = await malEpisodesScrape(input.idMal);
+    if (scraped && scraped.length >= episodes.length) {
+      episodes.length = 0;
+      episodes.push(...scraped);
+      transientFail = false;
+    }
+  }
+
   if (episodes.length === 0) {
     // Only cache a real miss; a transient rate-limit must be retried next time.
     if (!transientFail) await setJson(cacheKey, empty, TTL_MISS_S);
     return empty;
   }
+  // A partial list after a transient failure isn't worth a week in Redis.
+  if (transientFail) return { aniId: input.aniId, episodes, source: "jikan" };
 
   // Jikan numbers episodes from 1 per MAL entry, which already matches AniList's
   // per-season numbering — no renumbering needed.

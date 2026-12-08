@@ -36,6 +36,22 @@ TAIL_S = 420.0
 GUIDE_GUARD_S = 30.0
 
 
+def stream_duration(url: str, referer: str | None) -> float:
+    """La duree d'un flux, mesuree comme l'empreinte la retient (`duration`
+    des lignes du lot) : le lot la compare a celle de l'autre langue."""
+    dur = None
+    if hls_cache._family(url) == "vidmoly" or hls_cache.audio_hint(url)[1]:
+        # ffprobe ouvre ses propres connexions, que le CDN de Vidmoly lache
+        # (03/10/2026 : vidmoly-va en pause, « duree illisible » a la chaine).
+        # La playlist, lue par nos connexions gardees ouvertes, donne la meme
+        # duree au millieme sur ce CDN (SnK 1421,11 ; Mob Psycho 1451,951).
+        # Maitre multi-langue (anizone) : idem, ffprobe n'y choisit pas la piste.
+        dur = hls_cache.playlist_duration(url, referer=referer)
+    if not dur:
+        dur = probe_duration(hls_cache.audio_hint(url)[0], referer)
+    return dur
+
+
 def season_of(entry: dict, lang: str) -> dict:
     return next(s for s in entry["seasons"] if s["lang"] == lang)
 
@@ -47,10 +63,11 @@ def resolve(entry: dict, season: dict, ep: int, hosts: list[str] | None = None,
     (megaplay) se regle souvent par une nouvelle resolution."""
     extra = {"cache_dir": tempfile.mkdtemp(prefix="urls-", dir="cache")} if fresh else {}
     return resolve_episodes_multi(
-        entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts, **extra,
+        season.get("slug") or entry["slug"], season["season_dir"], season["lang"], ep, ep, hosts=hosts, **extra,
         mal_id=entry["mal_id"],
-        va_slug=season.get("va_slug") or entry.get("va_slug") or entry["slug"],
-        frembed=season.get("frembed")).get(ep, [])
+        va_slug=season.get("va_slug") or entry.get("va_slug") or (entry["slug"] if entry["slug"] != "-" else None),
+        frembed=season.get("frembed"),
+        anizone=season.get("anizone") or entry.get("anizone")).get(ep, [])
 
 
 def cached_windows(mal: int, lang: str, ep: int, host: str):
@@ -135,15 +152,7 @@ def fingerprint_stream(mal: int, lang: str, ep: int, stream: dict, *,
         if _covered(have, [] if windows is None else _normalize(windows, dur)):
             return dur, fp
     url, referer = stream["url"], stream.get("referer")
-    dur = None
-    if hls_cache._family(url) == "vidmoly":
-        # ffprobe ouvre ses propres connexions, que le CDN de Vidmoly lache
-        # (03/10/2026 : vidmoly-va en pause, « duree illisible » a la chaine).
-        # La playlist, lue par nos connexions gardees ouvertes, donne la meme
-        # duree au millieme sur ce CDN (SnK 1421,11 ; Mob Psycho 1451,951).
-        dur = hls_cache.playlist_duration(url, referer=referer)
-    if not dur:
-        dur = probe_duration(url, referer)
+    dur = stream_duration(url, referer)
     wins = [] if windows is None else _normalize(windows, dur)
     if wins:
         pcm = np.zeros(int(round(dur * SAMPLE_RATE)) + SAMPLE_RATE, np.float32)

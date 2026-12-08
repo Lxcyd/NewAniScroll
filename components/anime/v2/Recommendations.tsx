@@ -1,12 +1,13 @@
-import { CSSProperties } from "react";
+import { CSSProperties, useEffect } from "react";
 import Link from "next/link";
-import { MediaRecommendation } from "types/info/AnilistInfoTypes";
+import { MediaRecommendation } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { coverUrl } from "@/lib/images/cover";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useDragScroll } from "@/lib/ui/dragScroll";
 import { useEdgeFade } from "@/lib/ui/edgeFade";
+import { warmImagesInView } from "@/lib/fiche/warmInView";
 
 type Props = {
   items: MediaRecommendation[];
@@ -38,6 +39,9 @@ export default function Recommendations({ items, forTitle }: Props) {
   /* Les bords estompés du site (cf. lib/ui/edgeFade.ts). Appelé AVANT le retour
      anticipé ci-dessous : un hook ne se saute pas. */
   const syncFades = useEdgeFade(ref, uniqueItems.length);
+  /* Le carrousel à l'écran : les images du haut des cartes visibles partent
+     (le clic sur une recommandation trouve sa fiche peinte d'un coup). */
+  useEffect(() => warmImagesInView(ref.current), [ref, uniqueItems.length]);
   if (uniqueItems.length === 0) return null;
   return (
     <div style={rStyles.wrap}>

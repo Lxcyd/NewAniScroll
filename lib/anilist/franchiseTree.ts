@@ -1,5 +1,6 @@
 import { fetchRelationsBatch } from "./relationsBatch";
 import { FRANCHISE_TREE_V } from "./franchiseTreeVersion";
+import { FTREE_KEY } from "@/lib/anime/cacheKeys";
 import type { RelationsPayload } from "./relationsPayload";
 import { redis } from "../redis";
 import { sleep } from "@/lib/utils/sleep";
@@ -112,6 +113,16 @@ const EXCLUDED_RELATIONS = new Set(["CHARACTER"]);
 
 const isAnime = (m: any) => (m?.type ?? "ANIME") === "ANIME";
 
+/**
+ * A music video is a LEAF, like a manga (v6, 04/12/2026). Songs are credited
+ * across studios and franchises, and AniList chains MVs to one another with
+ * PREQUEL/SEQUEL: the Apothecary Diaries S3 reached Chainsaw Man through an
+ * Eve MV ("AIYOU") and a chain of MVs. Drawn, never walked through.
+ */
+const isMusic = (m: any) => m?.format === "MUSIC";
+/** Entries a franchise can be rooted on: not a clip, not a manga. */
+const isMainWork = (m: any) => isAnime(m) && !isMusic(m);
+
 type Walked = { nodes: Map<number, FranchiseNode>; edges: Map<string, FranchiseEdge> };
 
 /**
@@ -217,7 +228,7 @@ export async function buildFranchiseTree(id: number): Promise<FranchiseTree> {
       const anime = isAnime(m);
       if (!nodes.has(nid)) {
         if (anime ? animeCount >= MAX_NODES : mangaCount >= MAX_MANGA_NODES) return;
-        if (depth >= 2 && anime) frontier.add(nid);
+        if (depth >= 2 && anime && !isMusic(m)) frontier.add(nid);
         nodes.set(nid, {
           ...m,
           cover: m.cover ?? m.coverImage?.large ?? m.coverImage?.extraLarge ?? null,
@@ -230,6 +241,9 @@ export async function buildFranchiseTree(id: number): Promise<FranchiseTree> {
       // side series — so expanding one is what used to drag unrelated shows
       // onto the board. It is also why it never joins the frontier above.
       if (!anime) return;
+      // A clip is walked only when the board is ITS page (depth 0): its own
+      // neighbours, then re-rooted on a real work below.
+      if (depth > 0 && isMusic(m)) return;
       if (depth >= 2) return;
 
       const list = await edgesOf(nid);
@@ -240,7 +254,7 @@ export async function buildFranchiseTree(id: number): Promise<FranchiseTree> {
       if (depth + 1 < 2) {
         for (const e of list) {
           const n = e?.node;
-          if (n?.id && isAnime(n) && !EXCLUDED_RELATIONS.has(e.relationType)) {
+          if (n?.id && isMainWork(n) && !EXCLUDED_RELATIONS.has(e.relationType)) {
             getRelations(Number(n.id));
           }
         }
@@ -305,7 +319,7 @@ export async function buildFranchiseTree(id: number): Promise<FranchiseTree> {
       for (const data of payloads) {
         for (const e of data?.edges || []) {
           const n = e?.node;
-          if (n?.id && isAnime(n) && !EXCLUDED_RELATIONS.has(e.relationType)) {
+          if (n?.id && isMainWork(n) && !EXCLUDED_RELATIONS.has(e.relationType)) {
             getRelations(Number(n.id));
           }
         }
@@ -329,10 +343,12 @@ export async function buildFranchiseTree(id: number): Promise<FranchiseTree> {
    * one (and they carry old, low ids — they are usually the oldest thing in a
    * franchise) would end the walk on its first node and answer with one card.
    */
-  const rootOf = (walked: Walked) =>
-    Array.from(walked.nodes.values())
-      .filter((n) => isAnime(n))
-      .reduce((a, n) => (n.id < a ? n.id : a), Infinity);
+  const rootOf = (walked: Walked) => {
+    const all = Array.from(walked.nodes.values());
+    // Never a clip either (v6): an MV page re-roots on the work it belongs to.
+    const main = all.filter((n) => isMainWork(n));
+    return (main.length ? main : all.filter((n) => isAnime(n))).reduce((a, n) => (n.id < a ? n.id : a), Infinity);
+  };
 
   let result = await walkFrom({ id, type: "ANIME" });
 
@@ -390,7 +406,7 @@ const MEMO_MAX = 200;
  * free tier's ceiling.
  */
 const CACHE_TTL_S = 24 * 60 * 60;
-const cacheKey = (id: number) => `ftree:v${FRANCHISE_TREE_V}:${id}`;
+const cacheKey = FTREE_KEY; // lib/anime/cacheKeys.ts
 const lockKey = (id: number) => `ftree:lock:v${FRANCHISE_TREE_V}:${id}`;
 /** Long enough for the slowest walk we have measured, short enough that a
  *  crashed holder does not park the franchise for a minute. */
@@ -454,6 +470,38 @@ function remember(id: number, tree: FranchiseTree): void {
  * that lies under load is worse than none — that is the exact shape of the
  * measurement mistakes this feature was written to stop making.
  */
+/**
+ * Les arbres DÉJÀ connus de plusieurs titres, sans jamais marcher : la mémoire,
+ * puis UN `MGET` pour le reste. Pour le paquet de fiches
+ * (/api/v2/fiche/<id>) : un arbre absent reste au chemin normal (la route
+ * `relations/tree` au montage du graphe), il n'est pas deviné ici.
+ */
+export async function peekFranchiseTrees(ids: number[]): Promise<Map<number, FranchiseTree>> {
+  const out = new Map<number, FranchiseTree>();
+  const rest: number[] = [];
+  for (const id of ids) {
+    const hit = memo.get(id);
+    if (hit && Date.now() - hit.at < MEMO_TTL_MS && hit.tree.nodes.length) out.set(id, hit.tree);
+    else rest.push(id);
+  }
+  if (!rest.length || !redis) return out;
+  try {
+    const raws = await redis.mget(...rest.map(cacheKey));
+    raws.forEach((raw, i) => {
+      if (!raw) return;
+      try {
+        const tree = JSON.parse(raw) as FranchiseTree;
+        if (Array.isArray(tree?.nodes) && tree.nodes.length && !tree.partial) out.set(rest[i], tree);
+      } catch {
+        /* une entrée illisible : le graphe la redemandera */
+      }
+    });
+  } catch {
+    /* Upstash indisponible : rien de préchargé, rien de cassé */
+  }
+  return out;
+}
+
 export type TreeSource = "memo" | "redis" | "walk";
 export type TreeMeta = { source: TreeSource };
 

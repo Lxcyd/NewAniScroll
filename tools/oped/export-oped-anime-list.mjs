@@ -28,6 +28,7 @@
  */
 import fs from "node:fs";
 import { createClient } from "@libsql/client";
+import { lireData } from "../../lib/db/animeData.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -222,7 +223,7 @@ const PAGE = 250;
 const titleRowsAll = [];
 for (let offset = 0; ; offset += PAGE) {
   const page = await db.execute({
-    sql: "SELECT id, data FROM anime WHERE data IS NOT NULL LIMIT ? OFFSET ?",
+    sql: "SELECT id, data, br FROM anime WHERE data IS NOT NULL LIMIT ? OFFSET ?",
     args: [PAGE, offset],
   });
   titleRowsAll.push(...page.rows);
@@ -231,7 +232,8 @@ for (let offset = 0; ; offset += PAGE) {
 const titlesById = new Map();
 for (const row of titleRowsAll) {
   let d;
-  try { d = JSON.parse(String(row.data)); } catch { continue; }
+  d = lireData(row.data, row.br);
+  if (!d) continue;
   const t = d?.title ?? {};
   const all = [t.romaji, t.english, t.native, ...(d?.synonyms ?? [])];
   const tokens = new Set();
@@ -440,6 +442,162 @@ if (args["include-heuristic"]) {
     + `${refused.length} refuse(s) par vaSlugVerdict`);
   for (const line of refused.slice(0, 15)) console.log(line);
   if (refused.length > 15) console.log(`  … et ${refused.length - 15} autres`);
+}
+
+// --tout (02/12/2026, Luc : « je veux tous les anime possible ; toutes les
+// pages qui ont un lecteur a minima »). Les lecteurs du lot n'ont pas tous
+// besoin d'anime-sama : megaplay se resout par l'id MAL, frembed par TMDB
+// (fribb_map), anizone par son slug (anizone_map), vidmoly-va par le slug
+// voir-anime. Un anime SANS page anime-sama verifiee entre donc avec le slug
+// "-" (le detecteur n'y passe que ces quatre lecteurs, cf. SANS_PAGE_AS) :
+// VOSTFR toujours, VF seulement si un lecteur VF est possible (voir-anime VF,
+// frembed, anizone). Un lecteur qui n'a pas l'anime est note ABSENT par le
+// lot, jamais en panne. `--animethemes=<fichier json d'ids MAL>` ne garde que
+// les animes qui ont des references (sans elles le detecteur n'entend rien).
+if (args.tout) {
+  const atSet = args.animethemes
+    ? new Set(JSON.parse(fs.readFileSync(args.animethemes, "utf8")).map(Number))
+    : null;
+  const fribb = new Map((await db.execute(
+    `SELECT anilist_id, tmdb_tv_id, tmdb_season FROM fribb_map WHERE tmdb_tv_id IS NOT NULL AND tmdb_season IS NOT NULL`,
+  )).rows.map((x) => [Number(x.anilist_id), `${Number(x.tmdb_tv_id)}:${Number(x.tmdb_season)}`]));
+  const az = new Map();
+  try {
+    for (const x of (await db.execute(`SELECT ani_id, slug FROM anizone_map WHERE slug IS NOT NULL`)).rows) {
+      az.set(Number(x.ani_id), String(x.slug));
+    }
+  } catch (e) { console.log(`[export-oped] anizone_map illisible : ${e.message}`); }
+  const tous = (await db.execute(`SELECT id, id_mal, popularity,
+      json_extract(data,'$.format') AS f,
+      COALESCE(json_extract(data,'$.episodes'), json_extract(data,'$.nextAiringEpisode.episode') - 1) AS eps
+      FROM anime WHERE id_mal IS NOT NULL`)).rows;
+  const SANS_EPISODES = new Set(["MUSIC", "MANGA", "NOVEL", "ONE_SHOT"]);
+  let ajoutes = 0, horsAT = 0;
+  for (const row of tous) {
+    const aniId = Number(row.id), malId = Number(row.id_mal), eps = Number(row.eps) || 0;
+    const deja = byAnime.get(aniId);
+    if (deja) {
+      // Fiche anime-sama : memes champs que _frembed_coords.mjs / anizone-slugs.mjs.
+      const fr0 = fribb.get(aniId), az0 = az.get(aniId);
+      for (const s of deja.seasons) if (fr0) s.frembed = fr0;
+      if (az0) deja.anizone = az0;
+      continue;
+    }
+    if (eps < MIN_EP || SANS_EPISODES.has(String(row.f))) continue;
+    if (atSet && !atSet.has(malId)) { horsAT++; continue; }
+    const fr = fribb.get(aniId), azs = az.get(aniId);
+    const seasons = [];
+    for (const lang of ["vostfr", "vf"]) {
+      const va = vaByKey.get(`${aniId}:${lang}`);
+      const vaOk = va && !vaSlugVerdict(va, aniId, 1) ? va : null;
+      if (lang === "vf" && !vaOk && !fr && !azs) continue;
+      seasons.push({ season_dir: "saison1", lang, ep_start: 1, ep_end: eps,
+                     ...(vaOk ? { va_slug: vaOk } : {}), ...(fr ? { frembed: fr } : {}) });
+    }
+    byAnime.set(aniId, { mal_id: malId, anilist_id: aniId, slug: "-",
+                         _popularity: Number(row.popularity) || 0, seasons,
+                         ...(azs ? { anizone: azs } : {}) });
+    ajoutes++;
+  }
+  console.log(`[export-oped] --tout : ${ajoutes} anime(s) sans page anime-sama ajoute(s)`
+    + (atSet ? `, ${horsAT} ecarte(s) faute de reference AnimeThemes` : ""));
+}
+
+// SAGAS (02/12/2026, Luc : « on doit compter les anime avec bcp d'ep genre One
+// Piece »). anime-sama coupe One Piece / Detective Conan en sagas (saison1 =
+// ep 1-61, saison2 = 62-143…) toutes rattachees au MEME anime AniList, mais
+// player_map ne lie que saison1 : le lot ne voyait que 61 episodes sur 1 180.
+// La copie d'anime-sama (as_panneau) donne pour chaque panneau l'anime AniList
+// d'anime-sama et un libelle « [Episode 62 à 143] » : on ajoute la saga en
+// numerotation ABSOLUE (celle du site et de megaplay), avec `as_base` =
+// debut - 1 pour que le lot reindexe la page anime-sama (lot.resolve). Le
+// COMPTE de liens n'est pas fiable (saga 10 : 222 liens pour 211 episodes) :
+// on suit le libelle, et une saga dont le compte differe est `as_douteux`
+// (ansembed y est saute, les lecteurs en absolu continuent).
+if (args.tout) {
+  const total = new Map((await db.execute(`SELECT id, COALESCE(json_extract(data,'$.episodes'),
+      json_extract(data,'$.nextAiringEpisode.episode') - 1) AS e FROM anime`)).rows
+    .map((r) => [Number(r.id), Number(r.e) || 0]));
+  const pans = (await db.execute(`SELECT slug, dossier, langue, libelle, anilist_fiche, nb_ep FROM as_panneau
+      WHERE dossier GLOB 'saison[0-9]*' AND dossier NOT LIKE '%hs%' AND langue IN ('vostfr','vf')
+        AND nb_ep > 0 AND anilist_fiche IS NOT NULL`)).rows;
+  let sagas = 0;
+  for (const x of pans) {
+    const m = /Episode\s+(\d+)\s*(?:à|a)\s*(\d+|\.\.\.)/i.exec(String(x.libelle || ""));
+    if (!m) continue;
+    const aniId = Number(x.anilist_fiche), st = Number(m[1]), n = Number(x.nb_ep);
+    if (st <= 1 || st > (total.get(aniId) || 0)) continue;   // 1re saga, ou suite d'une AUTRE fiche (Fairy Tail)
+    const entry = byAnime.get(aniId);
+    if (!entry || entry.slug !== String(x.slug)) continue;
+    const fin = m[2] === "..." ? st + n - 1 : Number(m[2]);
+    if (fin < st) continue;                                   // libelle faux (Conan s28 « 1168 à 1108 »)
+    const lang = String(x.langue);
+    if (entry.seasons.some((s) => s.lang === lang && s.ep_start <= fin && st <= s.ep_end)) continue;
+    const va = entry.seasons.find((s) => s.lang === lang && s.va_slug)?.va_slug;
+    entry.seasons.push({ season_dir: String(x.dossier), lang, ep_start: st, ep_end: fin, as_base: st - 1,
+                         ...(fin - st + 1 !== n ? { as_douteux: true } : {}), ...(va ? { va_slug: va } : {}) });
+    sagas++;
+  }
+  console.log(`[export-oped] --tout : ${sagas} saga(s) anime-sama ajoutee(s) en numerotation absolue`);
+
+  // PAGES EXISTANTES MAIS NON LIEES dans player_map (02/12/2026, audit de Luc).
+  // (a) voir-anime : `va_page.anilist` est l'ancre par EMPREINTE de la copie
+  //     myTV (fiable) ; on la prend quand player_map n'a rien pour (anime, langue).
+  const vaCopie = (await db.execute(`SELECT slug, langue, anilist FROM va_page
+      WHERE anilist IS NOT NULL AND nb_vivants > 0`)).rows;
+  let vaAjouts = 0;
+  for (const r of vaCopie) {
+    const entry = byAnime.get(Number(r.anilist));
+    const lang = String(r.langue) === "vf" ? "vf" : "vostfr";
+    if (!entry) continue;
+    for (const s of entry.seasons) {
+      if (s.lang === lang && !s.va_slug && !s.as_base) { s.va_slug = String(r.slug); vaAjouts++; }
+    }
+    if (lang === "vf" && entry.slug === "-" && !entry.seasons.some((s) => s.lang === "vf")) {
+      const vo = entry.seasons.find((s) => s.lang === "vostfr");
+      if (vo) { entry.seasons.push({ season_dir: vo.season_dir, lang: "vf", ep_start: vo.ep_start, ep_end: vo.ep_end, va_slug: String(r.slug) }); vaAjouts++; }
+    }
+  }
+  // (b) anime-sama : une SUITE (saison 2, 3…) est rangee sous la fiche de la
+  //     saison 1, dossier `saison<rang>`. On remonte les PREQUEL d'AniList
+  //     jusqu'a une fiche d'as_panneau, et on n'accepte le dossier que si son
+  //     nombre d'episodes est EXACTEMENT celui de la suite (sinon : saison
+  //     mal numerotee chez eux, on ne devine pas). Le dossier porte son propre
+  //     `slug` (le lot lit season.slug avant entry.slug).
+  /* Lu en JS sur les lignes du début : `relations` est compressée dans `br`
+     (lib/db/animeData.mjs), json_each ne la voit plus. Même règle que la
+     requête d'avant : la dernière PREQUEL série d'une fiche l'emporte. */
+  const prequel = new Map();
+  for (const row of titleRowsAll) {
+    for (const e of lireData(row.data, row.br)?.relations?.edges ?? []) {
+      if (e?.relationType === "PREQUEL" && ["TV", "TV_SHORT", "ONA"].includes(e?.node?.format) && e.node.id)
+        prequel.set(Number(row.id), Number(e.node.id));
+    }
+  }
+  const panneau = new Map();
+  for (const x of (await db.execute(`SELECT slug, dossier, langue, anilist_fiche, nb_ep FROM as_panneau
+      WHERE anilist_fiche IS NOT NULL AND dossier GLOB 'saison[0-9]*' AND langue IN ('vostfr','vf') AND nb_ep > 0`)).rows) {
+    panneau.set(`${x.anilist_fiche}:${x.dossier}:${x.langue}`, { slug: String(x.slug), n: Number(x.nb_ep) });
+  }
+  const fiche = new Set([...panneau.keys()].map((k) => Number(k.split(":")[0])));
+  let suites = 0;
+  for (const [aniId, entry] of byAnime) {
+    if (entry.slug !== "-") continue;
+    let cur = aniId, rang = 1;
+    const vu = new Set();
+    while (prequel.has(cur) && !vu.has(cur) && !fiche.has(cur)) { vu.add(cur); cur = prequel.get(cur); rang++; }
+    if (cur === aniId || !fiche.has(cur)) continue;
+    const eps = total.get(aniId) || 0;
+    for (const s of entry.seasons) {
+      const p = panneau.get(`${cur}:saison${rang}:${s.lang}`);
+      if (!p || p.n !== eps) continue;
+      s.slug = p.slug;
+      s.season_dir = `saison${rang}`;
+      suites++;
+    }
+  }
+  console.log(`[export-oped] --tout : ${vaAjouts} lien(s) voir-anime repris de va_page, `
+    + `${suites} suite(s) anime-sama rattachee(s) (compte d'episodes identique)`);
 }
 
 let list = [...byAnime.values()].filter((a) => a.seasons.length > 0);

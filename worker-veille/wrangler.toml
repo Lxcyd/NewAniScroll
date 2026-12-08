@@ -1,0 +1,26 @@
+# Le déclencheur du surveillant (tools/veille/veille.ts, docs/FICHES-EN-BASE-PLAN.md §3).
+#
+# Toutes les 10 min, il demande à GitHub de lancer la tâche `veille` par
+# workflow_dispatch. Les horaires de GitHub (`schedule`) partent avec des heures
+# de retard ; un déclenchement manuel part tout de suite.
+#
+# Worker À PART du proxy vidéo (worker/) : rien de ce qui se déploie ici ne peut
+# couper les lecteurs. Aucune route : il ne répond à personne.
+#
+# Secret : GH_TOKEN — jeton GitHub « fine-grained », ce dépôt seulement,
+#   permission Actions : lecture et écriture. `npx wrangler secret put GH_TOKEN`
+name = "aniscroll-veille"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+workers_dev = false
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+REPO = "Lxcyd/NewAniScroll"
+# La branche dont la tâche est lancée. dev pendant les essais, main ensuite.
+REF = "dev"
+
+[observability]
+enabled = true

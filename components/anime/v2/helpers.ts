@@ -1,4 +1,4 @@
-import { AniListInfoTypes, Edge } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes, Edge } from "@/lib/types/info/AnilistInfoTypes";
 import type { TFunction } from "i18next";
 
 /**
@@ -213,50 +213,7 @@ export function compactNumber(n: number | null | undefined): string {
   return String(n);
 }
 
-export function stripHtml(html: string | null | undefined): string {
-  if (!html) return "";
-  return html
-    .replace(/<br\s*\/?>(\s*)/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .trim();
-}
-
-/* Parse an AniList description into (clean text, attribution).
-   AniList stores source attribution as a literal "(Source: Crunchyroll)"
-   suffix inside the description HTML, plus often a trailing italicized
-   "Note: …" with a streaming caveat. We surface the source separately
-   under the synopsis and strip both fragments from the body text. */
-export function parseDescription(
-  html: string | null | undefined
-): { text: string; source: string | null } {
-  const raw = stripHtml(html);
-  if (!raw) return { text: "", source: null };
-
-  // Last "(Source: XXX)" wins — some descriptions have multiple (rare,
-  // but happens for merged entries) and the trailing one is the
-  // canonical attribution.
-  const sourceMatches = Array.from(raw.matchAll(/\(Source:\s*([^)]+)\)/gi));
-  const source = sourceMatches.length
-    ? sourceMatches[sourceMatches.length - 1][1].trim()
-    : null;
-
-  const text = raw
-    // Drop every "(Source: …)" occurrence.
-    .replace(/\(Source:\s*[^)]+\)/gi, "")
-    // Drop the trailing "Note: …" caveat — usually a streaming-schedule
-    // disclaimer that doesn't belong in the synopsis body.
-    .replace(/\bNote:\s*[^]*$/i, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-
-  return { text, source };
-}
+export { stripHtml, parseDescription } from "@/lib/anime/synopsis.mjs";
 
 /* URL-safe slug from any title. Used to decorate anime URLs
    (`/en/anime/123/solo-leveling`). Returns "" if nothing usable;
@@ -367,6 +324,11 @@ export type TitleImage = {
 export function pickTitleImage(
   fanarts: FanartResponse | null,
   tmdbLogo?: string | null,
+  /** L'id de l'anime (04/12/2026) : l'ordre du cycle est tire de lui, plus du
+      hasard. L'aperçu de survol (/api/v2/preview) et la fiche choisissent
+      ainsi le MEME premier logo : la fiche en pop-up s'ouvre sur l'image deja
+      affichee au lieu d'en changer. Sans id, l'ancien tirage au hasard. */
+  seed?: number,
 ): TitleImage | null {
   const clearart = (fanarts?.types.clearart || []).filter((a) =>
     isAcceptableLang(a.language)
@@ -374,7 +336,7 @@ export function pickTitleImage(
   if (clearart.length > 0) {
     // Shuffle once at SSR. The result is the cycle order: index 0 paints
     // first, click goes to 1, 2, …, wraps back to 0.
-    const urls = shuffle(clearart.map((c) => c.url));
+    const urls = shuffle(clearart.map((c) => c.url), seed);
     return { url: urls[0], kind: "clearart", queue: urls };
   }
 
@@ -439,10 +401,22 @@ export function tmdbTitleImage(url: string | null | undefined): TitleImage | nul
 
 /* Fisher-Yates shuffle. Used to randomise the clearart cycle order at
    SSR so two visitors see different sequences. */
-function shuffle<T>(arr: T[]): T[] {
+function shuffle<T>(arr: T[], seed?: number): T[] {
   const out = arr.slice();
+  // mulberry32 : meme graine, meme ordre (sur le serveur comme ailleurs).
+  let a = seed != null && Number.isFinite(seed) ? seed >>> 0 : 0;
+  const rand =
+    seed != null && Number.isFinite(seed)
+      ? () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+      : Math.random;
   for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rand() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;

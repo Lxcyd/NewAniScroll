@@ -170,8 +170,6 @@ async function isVidmolyEmbedAlive(embedUrl) {
    spectateur. Restent les deux qui servent. */
 const EXTRACTABLE_HOSTS = [
   "sibnet.ru",
-  // sendvid rallume le 01/11/2026 : MP4 direct, extrait ici (cf. extractSendvid).
-  "sendvid.com",
   // uqload gates the embed on the EMBEDDING site's Referer (anime-sama), so a
   // raw iframe fallback would just render its "embed restricted" page — treat
   // it like sibnet below and hide the chip on extraction failure rather than
@@ -204,7 +202,7 @@ const EXTRACTABLE_HOSTS = [
    serveur paraissait mort. D'ou la reprise dans fetchFrembedPayload : si une
    redirection finit en refus, un second essai avec le Referer du NOUVEAU
    domaine, qui survit au prochain demenagement sans deploiement. */
-const FREMBED_BASE = "https://frembed.surf";
+const FREMBED_BASE = "https://frembed.rest"; // surf -> rest le 01/12/2026
 
 /* …et on RETIENT le domaine d'arrivee, au lieu de repayer la redirection.
    Le demenagement etait absorbe a chaque appel : une requete pour se faire
@@ -766,8 +764,7 @@ const ANIMESAMA_SERVERS = {
   // VF (French dub)
   // "animesama-sibnet" (VF et VO) et "animesama-uqload" (VF et VO) retires le
   // 07/10/2026 (lib/lecteurs.json : sibnet mort, uqload retire, decision de Luc).
-  // Sendvid : retire le 31/08/2026 (hote HS), rallume le 01/11/2026 — voir lib/servers.js.
-  "animesama-sendvid":      { name: "Sendvid",     preferred: ["sendvid.com"],                            lang: "vf" },
+  // "animesama-sendvid" (VF et VO) retire le 02/12/2026 — voir lib/servers.js.
   // Ansembed REPLACES anime-sama's old Vidmoly entry: the site migrated its
   // vidmoly uploads to this white-label domain and no longer lists vidmoly.*
   // on ANY panel (measured over 17 panels, 0 hits — while ansembed appears on
@@ -777,7 +774,6 @@ const ANIMESAMA_SERVERS = {
   // with its own uploads and stays.
   "animesama-ansembed":     { name: "Ansembed",    preferred: ["ansembed."],                              lang: "vf" },
   // VOSTFR (Japanese + French subs)
-  "animesama-sendvid-vo":      { name: "Sendvid",     preferred: ["sendvid.com"],                            lang: "vostfr" },
   "animesama-ansembed-vo":     { name: "Ansembed",    preferred: ["ansembed."],                              lang: "vostfr" },
 };
 
@@ -4195,7 +4191,8 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // az2 (anizone seul, 25/11/2026) : lecture native — les reponses d'avant
   // (flux par le Worker, refuse par leur CDN) ne doivent plus etre servies.
   // az3 (meme jour) : servi depuis anizone_ep, sous-titres fr/en seulement.
-  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az3" : "v18";
+  // az4 (01/12/2026) : `storyboard`, les vignettes de survol de la barre.
+  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az4" : "v18";
   return `src:${v}:${server}:${aniId}:${episode}:${sub || "sub"}`;
 }
 

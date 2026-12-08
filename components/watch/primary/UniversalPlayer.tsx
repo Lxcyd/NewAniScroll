@@ -13,11 +13,9 @@ import {
   type MediaPlayerInstance,
   type MediaProviderChangeEvent,
 } from "@vidstack/react";
-import {
-  defaultLayoutIcons,
-  DefaultVideoLayout,
-} from "@vidstack/react/player/layouts/default";
+import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import HoverPreview from "./HoverPreview";
+import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
 import SubtitleSettings from "./SubtitleSettings";
 import SkipOverlay from "./SkipOverlay";
 import dynamic from "next/dynamic";
@@ -150,6 +148,9 @@ type Stream = {
    *  remonte avec UNE piste son (cf. lib/watch/nativeHls). Present = hls.js
    *  n'est pas utilise, le CDN refusant tout XHR venu d'ailleurs. */
   native?: NativeMaster;
+  /** Planche de vignettes de l'hote (anizone) : l'apercu de survol des flux
+   *  `noCors`, qui n'ont pas HoverPreview (cf. StoryboardLayout). */
+  storyboard?: Storyboard;
 };
 
 type Subtitle = {
@@ -2900,6 +2901,46 @@ export default function UniversalPlayer({
     }
   }, [playbackRateState, streamData]);
   const chaptersTrackUrl = useChaptersVtt(skipTimes, videoDuration);
+
+  /* EN LOCAL SEULEMENT (next dev) : un trait rouge au debut et a la fin de
+     chaque generique trouve par NOTRE detecteur (source "v2"), pour controler
+     ses bornes a l'oeil. Pose dans le slider de Vidstack (rendu par sa
+     disposition, hors de notre arbre React), recale chaque seconde : la barre
+     est recreee au passage plein ecran / mobile. */
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const marks = skipTimes.filter((s: any) => s.source === "v2");
+    const pose = () => {
+      const root = (playerRef.current?.el as HTMLElement | undefined) || null;
+      root?.querySelectorAll(".as-oped-marks").forEach((n) => n.remove());
+      if (!root || !marks.length || !(videoDuration > 0)) return;
+      root.querySelectorAll<HTMLElement>(".vds-time-slider").forEach((slider) => {
+        const track = slider.querySelector<HTMLElement>(".vds-slider-chapters, .vds-slider-track");
+        if (!track) return;
+        const box = document.createElement("div");
+        box.className = "as-oped-marks";
+        box.style.left = `${track.offsetLeft}px`;
+        box.style.width = `${track.offsetWidth}px`;
+        for (const s of marks) {
+          for (const t of [s.start, s.end]) {
+            const tick = document.createElement("span");
+            tick.style.left = `${Math.min(100, Math.max(0, (t / videoDuration) * 100))}%`;
+            tick.title = `${s.type.toUpperCase()} ${t.toFixed(2)} s`;
+            box.appendChild(tick);
+          }
+        }
+        slider.appendChild(box);
+      });
+    };
+    pose();
+    const id = window.setInterval(pose, 1000);
+    return () => {
+      window.clearInterval(id);
+      ((playerRef.current?.el as HTMLElement | undefined) || document)
+        .querySelectorAll(".as-oped-marks")
+        .forEach((n) => n.remove());
+    };
+  }, [skipTimes, videoDuration]);
   // No JS click-compensation anymore: the chapter pills now use a transparent
   // border (not a margin) for the inter-pill gap, so they keep their full
   // geometric width and Vidstack's native click→time mapping is exact. The old
@@ -4161,6 +4202,35 @@ export default function UniversalPlayer({
       if (selectedLang) localStorage.setItem(SUB_PREF_LANG_KEY, selectedLang);
     } catch {}
   };
+
+  /* LES REPLIQUES EN DOUBLE (06/12/2026, Luc, frembed) : certains .vtt
+     repetent la meme replique, memes bornes et meme texte (frembed, mesure sur
+     Tensei Shitara Ken Deshita : une sur deux ou presque) — deux lignes
+     identiques empilees a l'ecran. Une fois la piste lue, on retire chaque
+     repetition exacte ; une replique differente au meme instant reste. */
+  useEffect(() => {
+    const tracks: any = playerRef.current?.textTracks;
+    if (!tracks?.addEventListener) return;
+    const dedupe = (track: any) => {
+      const seen = new Set<string>();
+      for (const c of [...(track.cues || [])]) {
+        const k = `${c.startTime}|${c.endTime}|${c.text}`;
+        if (seen.has(k)) track.removeCue(c);
+        else seen.add(k);
+      }
+    };
+    const watched = new Set<any>();
+    const watch = (track: any) => {
+      if (!track || watched.has(track) || (track.kind !== "subtitles" && track.kind !== "captions")) return;
+      watched.add(track);
+      if (track.readyState === 2) dedupe(track);
+      track.addEventListener("load", () => dedupe(track));
+    };
+    for (const t of tracks.toArray?.() ?? []) watch(t);
+    const onAdd = (e: any) => watch(e.detail);
+    tracks.addEventListener("add", onAdd);
+    return () => tracks.removeEventListener("add", onAdd);
+  }, [streamData]);
 
   // Tracks the site language across renders so we can tell a genuine
   // language SWITCH (user flipped FR↔EN mid-session) from a normal mount.
@@ -7326,7 +7396,8 @@ export default function UniversalPlayer({
           )}
         </MediaProvider>
 
-        <DefaultVideoLayout
+        <StoryboardLayout
+          storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
           icons={defaultLayoutIcons}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
         />

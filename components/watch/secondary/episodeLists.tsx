@@ -1,10 +1,11 @@
 import Skeleton from "react-loading-skeleton";
 import Image from "next/image";
+import { useAfterLoad } from "@/lib/ui/afterLoad";
 import Link from "next/link";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/router";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
-import { Episode } from "types/api/Episode";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
+import { Episode } from "@/lib/types/api/Episode";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
@@ -375,12 +376,14 @@ function ProgressBar({
  */
 function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
   const [loaded, setLoaded] = useState(false);
+  // Sur telephone, apres le lecteur : la plaque respire jusque-la (lib/ui/afterLoad).
+  const ok = useAfterLoad();
   return (
     <>
       {/* Sous l'image, pas a la place : elle s'efface par-dessus la plaque, sans
           le vide d'une frame entre les deux. */}
       {!loaded && <div className="as-epskel absolute inset-0 rounded-lg" />}
-      <Image
+      {ok && <Image
         src={src}
         alt=""
         draggable={false}
@@ -408,7 +411,7 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
         className={`h-[110px] w-full rounded-lg object-cover transition-opacity duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         } ${blurred ? "blur-lg" : ""}`}
-      />
+      />}
     </>
   );
 }
@@ -1509,7 +1512,7 @@ export default function EpisodeLists({
                      la vue liste) — la couleur, elle, reste celle de l'etat :
                      c'est le seul signal dont dispose une case qui n'affiche
                      que son chiffre. */
-                  className={`grid aspect-square place-items-center rounded-lg border font-karla text-[17px] font-bold tabular-nums transition-all duration-300 ease-out hover:scale-[1.06] ${
+                  className={`grid aspect-square place-items-center rounded-lg border font-karla text-[17px] font-bold tabular-nums transition-[transform,box-shadow] duration-300 ease-out hover:scale-[1.06] ${
                     f.playing
                       ? "as-eplive cursor-default"
                       : "hover:shadow-lg hover:ring-1 hover:ring-white"
@@ -1548,7 +1551,7 @@ export default function EpisodeLists({
                      blanc dit "cliquable", or on y est deja ; d'ou aussi le
                      curseur par defaut et le `preventDefault`, qui neutralise le clic sans
                      tuer le survol comme le ferait `pointer-events-none`. */
-                  className={`flex min-h-[48px] items-center gap-3 rounded-lg border px-3 py-3 transition-all duration-300 ease-out hover:scale-[1.02] ${
+                  className={`flex min-h-[48px] items-center gap-3 rounded-lg border px-3 py-3 transition-[transform,box-shadow] duration-300 ease-out hover:scale-[1.02] ${
                     f.playing
                       ? "as-eplive cursor-default"
                       : "hover:shadow-lg hover:ring-1 hover:ring-white"

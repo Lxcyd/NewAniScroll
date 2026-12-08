@@ -388,7 +388,7 @@ export default function ProfileBadges({
     if (!terms.length) return true;
     const e = searchIndex.get(b.id);
     if (!e) return false;
-    const hay = b.secret && got[b.id] == null ? e.name : e.all;
+    const hay = b.secret && got[b.id] == null && !SHOW_SECRETS ? e.name : e.all;
     return terms.every((x) => hay.includes(x));
   };
 
@@ -397,7 +397,7 @@ export default function ProfileBadges({
     /* Un secret VERROUILLÉ ne répond à aucune rareté : son jeton la cache, et
        le ranger sous « Mythique » la donnerait quand même. Il ne reste visible
        que sous « Toutes ». */
-    if (rarity !== "all" && (b.rarity !== rarity || (b.secret && got[b.id] == null))) {
+    if (rarity !== "all" && (b.rarity !== rarity || (b.secret && got[b.id] == null && !SHOW_SECRETS))) {
       return false;
     }
     if (filter === "got") return got[b.id] != null;
@@ -2094,6 +2094,11 @@ function AnimeList({ yearOf, items, episodes, bothTitles = false }: {
 
 /* ── Les secrets ────────────────────────────────────────────────────────────── */
 
+/** En local (`next dev`) les secrets s'affichent en clair : icône, condition et
+ *  détail, pour les relire. dev.aniscroll.com et la prod sont des builds de
+ *  production : ils restent masqués. */
+const SHOW_SECRETS = process.env.NODE_ENV === "development";
+
 function SecretSectionImpl({
   rows, view, state, progress, live, filter, derived,
 }: {
@@ -2130,7 +2135,7 @@ function SecretSectionImpl({
         live={live}
         filter={filter}
         derived={derived}
-        hidden
+        hidden={!SHOW_SECRETS}
       />
     </section>
   );

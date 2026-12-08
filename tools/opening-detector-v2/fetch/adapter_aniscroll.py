@@ -81,6 +81,7 @@ def resolve_episodes(
     mal_id: int | str | None = None,
     va_slug: str | None = None,
     frembed: str | None = None,
+    anizone: str | None = None,
 ) -> list[dict]:
     """Return [{ep, url, isM3U8, host}, ...] for the requested range.
 
@@ -115,8 +116,9 @@ def resolve_episodes(
     mal_tag = f"__mal{mal_id}" if mal_id else ""
     va_tag = f"__va{va_slug}" if va_slug else ""
     fr_tag = f"__fr{frembed.replace(':', '-')}" if frembed else ""
+    az_tag = f"__az{anizone}" if anizone else ""
     key = (f"{slug}__{season_dir}__{lang}__{ep_start}-{ep_end}"
-           f"{pref_tag}{mal_tag}{va_tag}{fr_tag}.json")
+           f"{pref_tag}{mal_tag}{va_tag}{fr_tag}{az_tag}.json")
     cache_file = cache_dir / key
 
     if cache_file.exists() and (time.time() - cache_file.stat().st_mtime) < URL_CACHE_TTL:
@@ -146,7 +148,11 @@ def resolve_episodes(
             text=True,
             encoding="utf-8",
             timeout=float(os.environ.get("OPED_BRIDGE_TIMEOUT", "300")),
-            env={**os.environ, "OPED_FREMBED": frembed} if frembed else None,
+            # Slug anizone (8 caracteres, cf. anizone_map) : comme frembed, par
+            # l'environnement du SOUS-PROCESSUS.
+            env=({**os.environ, **({"OPED_FREMBED": frembed} if frembed else {}),
+                  **({"OPED_ANIZONE": anizone} if anizone else {})}
+                 if frembed or anizone else None),
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError("bridge timeout — upstream stalled, host skipped") from None
@@ -235,7 +241,12 @@ RESOLVE_BACKOFF_MAX_S = 8.0
 # Motifs DÉFINITIFS : réessayer n'y peut rien et coûte du temps de run.
 # « not offered » est le plus fréquent des échecs (95 sur 244 lors du lot du
 # 07/08) et n'est PAS une panne : l'hôte ne sert simplement pas cette saison.
+# Lecteurs resolus SANS la page anime-sama (cle propre a chacun : MAL, TMDB,
+# slug anizone, slug voir-anime) — meme liste que `needsEpisodesJs` du pont.
+SANS_PAGE_AS = ("megaplay", "vidmoly-va", "frembed", "anizone")
+
 _PERMANENT_MARKERS = (
+    "pas de page anime-sama",
     "not offered by anime-sama",     # l'hôte ne sert pas cette saison
     "not in voir-anime page",        # l'épisode n'y est pas
     "file not found",
@@ -244,6 +255,8 @@ _PERMANENT_MARKERS = (
                                      # compte comme panne, il fermait le
                                      # coupe-circuit frembed pour tout le lot)
     "pas de coordonnees TMDB",
+    "pas de piste son",              # anizone sans la langue du lot (01/12)
+    "pas de slug anizone",
 )
 
 
@@ -295,6 +308,7 @@ def resolve_episodes_multi(
     mal_id: int | str | None = None,
     va_slug: str | None = None,
     frembed: str | None = None,
+    anizone: str | None = None,
     failures: dict | None = None,
 ) -> dict[int, list[dict]]:
     """Resolve the range from SEVERAL hosts and group the streams by episode.
@@ -340,11 +354,21 @@ def resolve_episodes_multi(
     # Hosts that can't possibly resolve (missing mal_id/va_slug) are filtered
     # out BEFORE spinning up threads, so we don't waste a worker on something
     # that's a guaranteed no-op.
+    # Fiche sans page anime-sama (slug "" ou "-", 02/12/2026 : le lot couvre
+    # tous les animes qui ont AU MOINS un lecteur) : les lecteurs lus sur
+    # anime-sama (ansembed) n'ont rien a resoudre. Absence, jamais panne.
+    sans_as = slug in ("", "-")
+    if sans_as and failures is not None:
+        for h in hosts:
+            if h not in SANS_PAGE_AS:
+                failures[h] = (False, "pas de page anime-sama")
     eligible = [
         h for h in hosts
         if not (h == "megaplay" and not mal_id)
         and not (h == "vidmoly-va" and not va_slug)
         and not (h == "frembed" and not frembed)
+        and not (h == "anizone" and not anizone)
+        and not (sans_as and h not in SANS_PAGE_AS)
     ]
 
     def _resolve_one(host: str) -> tuple[str, list[dict]]:
@@ -354,7 +378,7 @@ def resolve_episodes_multi(
                 eps = resolve_episodes(
                     slug, season_dir, lang, ep_start, ep_end,
                     host_pref=host, cache_dir=cache_dir, mal_id=mal_id,
-                    va_slug=va_slug, frembed=frembed,
+                    va_slug=va_slug, frembed=frembed, anizone=anizone,
                 )
             except ProcessKilled:
                 # Ni réessai, ni coupe-circuit, ni `[no-host]` : on remonte.

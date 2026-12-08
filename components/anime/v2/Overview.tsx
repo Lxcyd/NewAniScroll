@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useMemo, useState } from "react";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
   formatAiredRange,
   parseDescription,
@@ -16,7 +16,10 @@ import dynamic from "next/dynamic";
 /* The graph (and its dagre layout, ~25 KB gz) draws nothing before mount — the
    server HTML is empty either way — so it comes in its own chunk instead of
    the info page's first load. */
-const RelationsGraph = dynamic(() => import("./RelationsGraph"), { ssr: false });
+const RelationsGraph = dynamic(() => import("./RelationsGraph"), {
+  ssr: false,
+  loading: () => <RelationsPlaceholder />,
+});
 import styles from "./styles.module.css";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useTranslation } from "react-i18next";
@@ -26,6 +29,7 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import { loadTagDescriptions, tagDescription, useTagDescriptions } from "@/lib/anime/tagDescriptions";
 
 type Props = {
   info: AniListInfoTypes;
@@ -36,6 +40,7 @@ export default function Overview({ info }: Props) {
   const { t, i18n } = useTranslation();
   const [spoilers, setSpoilers] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
+  const tagDescs = useTagDescriptions();
 
   const details = useMemo(
     () => buildDetails(info, t, i18n.language),
@@ -94,21 +99,7 @@ export default function Overview({ info }: Props) {
 
   return (
     <div style={tStyles.overviewWrap}>
-      {/* Synopsis */}
-      <section>
-        <div style={tStyles.secKicker}>{t("anime.sectionSynopsis")}</div>
-        {synopsis ? (
-          <p style={tStyles.synopsisText}>{synopsis}</p>
-        ) : (
-          <p style={tStyles.synopsisText}>{t("anime.noSynopsis")}</p>
-        )}
-        <div style={tStyles.synopsisSrc}>
-          {/* Use the source AniList embeds in the description (Crunchyroll,
-              Kodansha USA, MAL, …) when present — that's the true upstream
-              attribution. Fall back to AniList itself when none was given. */}
-          <em>{t("anime.source")}: {synopsisSource || "AniList"}</em>
-        </div>
-      </section>
+      <SynopsisSection text={synopsis} source={synopsisSource} />
 
       {/* V12 grid */}
       <div
@@ -122,69 +113,7 @@ export default function Overview({ info }: Props) {
           alignItems: "stretch",
         }}
       >
-        {/* Row 1 col 1 — Details */}
-        <div
-          style={{
-            gridColumn: 1,
-            gridRow: 1,
-            display: "flex",
-            flexDirection: "column",
-            minWidth: 0,
-          }}
-        >
-          <section
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: "flex",
-              flexDirection: "column",
-              paddingBottom: 6,
-            }}
-          >
-            {/* Sur la même ligne que le titre du graphe d'à côté : là-bas le mot
-                est centré sur une rangée de boutons, ici c'est une ligne de
-                texte nue. On épingle les deux à la même hauteur (et au même
-                écart sous elle que `embedShell`), sinon "DÉTAILS" flotte
-                au-dessus de "RELATIONS" et les deux cartes se décalent. */}
-            <div
-              style={{
-                ...tStyles.secKicker,
-                marginBottom: 8,
-                minHeight: EMBED_HEADER_H,
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              {t("anime.sectionDetails")}
-            </div>
-            <div
-              style={{
-                ...tStyles.detailsCard,
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "auto 1fr",
-                  gap: "8px 16px",
-                  fontSize: 12.5,
-                  flex: 1,
-                  alignContent: "space-between",
-                }}
-              >
-                {details.map(([k, v]) => (
-                  <span key={k} style={{ display: "contents" }}>
-                    <div style={tStyles.detailKey}>{k}</div>
-                    <div style={tStyles.detailVal}>{v}</div>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </section>
-        </div>
+        <DetailsColumn details={details} />
 
         {/* Row 1 col 2 — Relations. Mirrors the Details column's flex
             structure (kicker + flex:1 card) so both sections share the
@@ -345,7 +274,7 @@ export default function Overview({ info }: Props) {
                     {t("anime.noTags")}
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }} onPointerEnter={() => void loadTagDescriptions()}>
                     {visibleTags.map((tag) => {
                       const v = tag.rank ?? 0;
                       const isSpoiler = tag.isMediaSpoiler || tag.isGeneralSpoiler;
@@ -353,7 +282,7 @@ export default function Overview({ info }: Props) {
                         <div
                           key={tag.id}
                           style={{ display: "flex", alignItems: "center", gap: 10 }}
-                          title={tag.description || undefined}
+                          title={tagDescription(tag, tagDescs) || undefined}
                         >
                           <span
                             style={{
@@ -812,6 +741,174 @@ function buildPopularity(
       "#7ec8ff",
     ],
   ];
+}
+
+/* ── Morceaux partagés avec le haut de fiche de la pop-up ───────────────
+   (pages/en/lab/fiche-popup.tsx, OverviewHead plus bas) : la même chose
+   peinte au même endroit, la fiche qui la remplace ne bouge rien. */
+
+function SynopsisSection({ text, source }: { text: string; source: string | null }) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <div style={tStyles.secKicker}>{t("anime.sectionSynopsis")}</div>
+      {text ? (
+        <p style={tStyles.synopsisText}>{text}</p>
+      ) : (
+        <p style={tStyles.synopsisText}>{t("anime.noSynopsis")}</p>
+      )}
+      <div style={tStyles.synopsisSrc}>
+        {/* Use the source AniList embeds in the description (Crunchyroll,
+            Kodansha USA, MAL, …) when present — that's the true upstream
+            attribution. Fall back to AniList itself when none was given. */}
+        <em>{t("anime.source")}: {source || "AniList"}</em>
+      </div>
+    </section>
+  );
+}
+
+function DetailsColumn({ details }: { details: Array<[string, string]> }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      style={{
+        gridColumn: 1,
+        gridRow: 1,
+        display: "flex",
+        flexDirection: "column",
+        minWidth: 0,
+      }}
+    >
+      <section
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+          paddingBottom: 6,
+        }}
+      >
+        {/* Sur la même ligne que le titre du graphe d'à côté : là-bas le mot
+            est centré sur une rangée de boutons, ici c'est une ligne de
+            texte nue. On épingle les deux à la même hauteur (et au même
+            écart sous elle que `embedShell`), sinon "DÉTAILS" flotte
+            au-dessus de "RELATIONS" et les deux cartes se décalent. */}
+        <div
+          style={{
+            ...tStyles.secKicker,
+            marginBottom: 8,
+            minHeight: EMBED_HEADER_H,
+            display: "flex",
+            alignItems: "center",
+          }}
+        >
+          {t("anime.sectionDetails")}
+        </div>
+        <div
+          style={{
+            ...tStyles.detailsCard,
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "auto 1fr",
+              gap: "8px 16px",
+              fontSize: 12.5,
+              flex: 1,
+              alignContent: "space-between",
+            }}
+          >
+            {details.map(([k, v]) => (
+              <span key={k} style={{ display: "contents" }}>
+                <div style={tStyles.detailKey}>{k}</div>
+                <div style={tStyles.detailVal}>{v}</div>
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * La PLACE du graphe des relations, à sa taille exacte, tant que son code
+ * (chargé à part) n'est pas là : l'en-tête (RELATIONS, hauteur EMBED_HEADER_H),
+ * l'écart de 8 et le cadre de 380 px de RelationsGraph (`embedShell`,
+ * `embedWrap`). Sans elle la colonne restait vide puis le graphe poussait tout
+ * le bas de page de ~420 px à son arrivée (04/12/2026, Luc).
+ */
+export function RelationsPlaceholder() {
+  const { t } = useTranslation();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
+      <div style={{ minHeight: EMBED_HEADER_H, display: "flex", alignItems: "center" }}>
+        <div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>
+      </div>
+      <div
+        aria-busy="true"
+        style={{
+          height: 380,
+          borderRadius: 12,
+          border: "1px solid var(--line)",
+          /* Le fond du graphe DANS la page (`canvasEmbedded` de
+             RelationsGraph), pas celui du plein écran : le noir pur
+             paraissait un trou plus foncé jusqu'à l'arrivée du graphe. */
+          background: "#08080b",
+          backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+          backgroundPosition: "left center",
+        }}
+      />
+    </div>
+  );
+}
+
+/** Le haut de l'onglet Synopsis sans ce qui coûte (graphe, bande-annonce) :
+ *  le haut de fiche de la pop-up, avant la fiche. */
+export function OverviewHead({ info }: Props) {
+  const { t, i18n } = useTranslation();
+  const details = useMemo(() => buildDetails(info, t, i18n.language), [info, t, i18n.language]);
+  const parsed = useMemo(() => {
+    const p = parseDescription(info.description);
+    if (p.text || !info.malMeta?.synopsis) return p;
+    return { text: info.malMeta.synopsis, source: "MyAnimeList" };
+  }, [info.description, info.malMeta?.synopsis]);
+  const synopsis = useTranslatedText(parsed.text);
+  const [graphOpen, setGraphOpen] = useState(false);
+  return (
+    <div style={tStyles.overviewWrap}>
+      <SynopsisSection text={synopsis} source={parsed.source} />
+      <div
+        className={styles.responsiveGrid}
+        style={{ display: "grid", gridTemplateColumns: "320px minmax(0,1fr)", columnGap: 28, rowGap: 18, alignItems: "stretch" }}
+      >
+        <DetailsColumn details={details} />
+        <div style={{ gridColumn: 2, gridRow: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+          <section style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", paddingBottom: 6 }}>
+            <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+              {/* Le VRAI graphe, pas sa place (04/12/2026, Luc : ses filtres
+                  « mettent du temps à apparaître sans raison ») : son code
+                  est chargé avec celui de la fiche et son arbre vient du
+                  paquet, il peint au clic au lieu d'attendre la fiche. */}
+              <RelationsGraph
+                embedded
+                heading={<div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>}
+                open={graphOpen}
+                onExpand={() => setGraphOpen(true)}
+                onClose={() => setGraphOpen(false)}
+                currentId={info.id}
+              />
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const tStyles: Record<string, CSSProperties> = {

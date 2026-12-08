@@ -20,13 +20,14 @@
 //
 // Prints ONE JSON line last: { ok, host, episodes:[{ep,url,isM3U8,host}], errors }
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getExtractor, extractMegaplay } from "../../../lib/extractors.js";
 import { getPartsBySlug } from "../../../lib/multipartEpisodes.js";
 import { playlistDurations } from "../../../lib/hlsMerge.js";
 import { parsePanneau, premiere, adresseReelle } from "../../anime-sama/format-panneau.mjs";
+import { capture as anizoneCapture } from "../../../lib/anizone/core.mjs";
 
 // proxy.aniscroll.com, NOT aniscroll-proxy.luc-deldem.workers.dev. The
 // workers.dev route was retired when the proxy moved to the custom domain (the
@@ -256,9 +257,39 @@ async function fetchPage(url) {
    les listes sont dans la page du panneau, en pseudo-adresses `…/aslien/<n>`
    resolues episode par episode. Les cases vides sont GARDEES : la position est
    le numero d'episode (l'ancien analyseur les sautait et decalait la suite). */
+/* La page du panneau est la MEME pour tous les episodes d'une saison, et le
+   lot lance un `node resolve.mjs` par episode et par lecteur : sans cache,
+   ansembed et sendvid la retelechargeaient chacun a chaque episode (~10 000
+   pages pour la seule reprise de sendvid, 02/12/2026). Son jeton (epsJeton)
+   vaut 24 h ; on la garde 30 min sur disque. Une page sans liste n'est pas
+   gardee. */
+const PANNEAU_TTL_MS = 30 * 60 * 1000;
+async function pagePanneau(url) {
+  const dir = new URL("../cache/panneaux/", import.meta.url);
+  const file = new URL(encodeURIComponent(url).replace(/%/g, "_").slice(-180) + ".html", dir);
+  try {
+    const st = statSync(file);
+    if (Date.now() - st.mtimeMs < PANNEAU_TTL_MS) return readFileSync(file, "utf8");
+  } catch {
+    /* pas en cache */
+  }
+  const text = await fetchPage(url);
+  if (parsePanneau(text).length) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      const tmp = new URL(`${file.pathname.split("/").pop()}.${process.pid}.part`, dir);
+      writeFileSync(tmp, text);
+      renameSync(tmp, file);
+    } catch {
+      /* cache au mieux */
+    }
+  }
+  return text;
+}
+
 async function lireListes(slug, seasonDir, lang) {
   const ref = `${BASE}/catalogue/${slug}/${seasonDir}/${lang}/`;
-  const arrays = parsePanneau(await fetchPage(ref));
+  const arrays = parsePanneau(await pagePanneau(ref));
   if (arrays.length) return arrays;
   return parsePanneau(await fetchPage(`${ref}episodes.js`)); // ancien format
 }
@@ -420,7 +451,7 @@ async function extractMegaplayRange(malId, lang, start, end) {
 // domaine, le CDN REFUSE ce meme Referer. D'ou `referer: null` en sortie. Le
 // domaine tourne (casa -> surf le 19/09) : on suit la redirection et on
 // rejoue avec le Referer du domaine d'arrivee.
-const FREMBED_BASE = "https://frembed.surf";
+const FREMBED_BASE = "https://frembed.rest"; // surf -> rest le 01/12/2026
 
 async function frembedPayload(tmdb, sa, ep) {
   const query = `?tmdb=${tmdb}&type=serie&sa=${sa}&ep=${ep}`;
@@ -644,6 +675,78 @@ async function resolveVoiranime(vaSlug, start, end) {
   return { episodes, errors };
 }
 
+/* anizone (01/12/2026) : UN master HLS par episode, toutes les langues de son
+   dedans (ja/fr/en/de…). Le lot choisit la piste de SA langue — fr pour vf,
+   ja pour vostfr — par un fragment `#audio=xx` que fetch/hls_cache.py lit et
+   ote avant toute requete. Le slug anizone (8 caracteres, aucun lien avec
+   AniList/MAL) arrive par OPED_ANIZONE, comme OPED_FREMBED.
+   anizone.to repond 200 depuis une IP domestique, 403 depuis Vercel/Worker :
+   le lot tourne sur le PC, donc en direct. Sans Referer : leur CDN n'en
+   demande pas (lib/anizone/resolve.js). */
+const ANIZONE_AUDIO = { vf: "fr", vostfr: "ja" };
+
+/* La base d'abord (02/12/2026). Le cron anizone-seed range chaque episode dans
+   Turso (anizone_ep : `src` du master + langues `son`), et ces adresses sont
+   STABLES (uuid, sans jeton). Les lire la-bas : une ligne lue par episode, et
+   AUCUNE requete vers anizone.to — qui, depuis GitHub, repond par le test
+   anti-robot de Cloudflare (seul un vrai Chrome le passe, cf.
+   tools/anizone/transport.mjs). Leur CDN, lui, se lit sans. Sur le PC, les
+   identifiants viennent de .env.local s'ils ne sont pas deja la. */
+let anizoneDb;
+async function anizoneBase() {
+  if (anizoneDb !== undefined) return anizoneDb;
+  anizoneDb = null;
+  try {
+    const env = fileURLToPath(new URL("../../../.env.local", import.meta.url));
+    if (!process.env.TURSO_DATABASE_URL && existsSync(env)) process.loadEnvFile(env);
+    if (process.env.TURSO_DATABASE_URL) {
+      const { createClient } = await import("@libsql/client");
+      anizoneDb = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+    }
+  } catch {
+    anizoneDb = null; // pas de base : lecture directe d'anizone.to
+  }
+  return anizoneDb;
+}
+
+async function anizoneEpisode(slug, ep) {
+  const db = await anizoneBase();
+  if (db) {
+    try {
+      const r = await db.execute({ sql: "SELECT data FROM anizone_ep WHERE slug = ? AND ep = ?", args: [slug, ep] });
+      const d = typeof r.rows[0]?.data === "string" ? JSON.parse(r.rows[0].data) : null;
+      if (d?.src) return { src: d.src, son: Array.isArray(d.son) ? d.son : [] };
+    } catch {
+      /* base muette : on tente le site */
+    }
+  }
+  // GitHub : anizone.to n'y repond que par le test anti-robot ; l'episode
+  // attendra que le seed l'ait range (erreur passagere, reprise plus tard).
+  if (process.env.OPED_ANIZONE_BASE_SEULE === "1") throw new Error("pas encore dans anizone_ep (seed)");
+  const r = await anizoneCapture(slug, ep, { sousTitres: false });
+  return r.absent ? { absent: r.absent } : { src: r.ep.src, son: r.ep.son };
+}
+
+async function resolveAnizone(slug, lang, start, end) {
+  const episodes = [], errors = [];
+  const audio = ANIZONE_AUDIO[lang];
+  if (!audio) return { episodes, errors: [`langue ${lang} sans piste connue`] };
+  for (let ep = start; ep <= end; ep++) {
+    try {
+      const r = await anizoneEpisode(slug, ep);
+      if (r.absent) { errors.push(`ep ${ep}: ${r.absent}`); continue; }
+      if (!r.son.includes(audio)) {
+        errors.push(`ep ${ep}: pas de piste son ${audio} (${r.son.join("/") || "aucune"})`);
+        continue;
+      }
+      episodes.push({ ep, url: `${r.src}#audio=${audio}`, isM3U8: true, host: "anizone", referer: null });
+    } catch (e) {
+      errors.push(`ep ${ep}: ${e.message}`);
+    }
+  }
+  return { episodes, errors };
+}
+
 async function main() {
   const [slug, seasonDir, lang, startS, endS, hostPref, malId, vaSlug] = process.argv.slice(2);
   if (!slug || !seasonDir || !lang || !startS || !endS) {
@@ -662,7 +765,7 @@ async function main() {
   // Only the anime-sama-sourced hosts need episodes.js. megaplay (MAL-built
   // URLs) and vidmoly-va (voir-anime-sourced) don't.
   const needsEpisodesJs = priority.some(
-    (h) => h !== "megaplay" && h !== "vidmoly-va" && h !== "frembed",
+    (h) => h !== "megaplay" && h !== "vidmoly-va" && h !== "frembed" && h !== "anizone",
   );
   if (needsEpisodesJs) {
     try {
@@ -671,7 +774,7 @@ async function main() {
       out.errors.push(`episodes.js: ${e.message}`);
       // Only bail out here if nothing in the priority list can proceed
       // without episodes.js (i.e. no megaplay AND no vidmoly-va).
-      if (!priority.some((h) => ["megaplay", "vidmoly-va", "frembed"].includes(h))) {
+      if (!priority.some((h) => ["megaplay", "vidmoly-va", "frembed", "anizone"].includes(h))) {
         console.log(JSON.stringify(out));
         return;
       }
@@ -714,6 +817,25 @@ async function main() {
         continue;
       }
       const { episodes, errors } = await resolveFrembed(spec, start, end);
+      out.errors.push(...errors.map((e) => `${hostKey}: ${e}`));
+      if (episodes.length === end - start + 1) {
+        out.ok = true; out.host = hostKey; out.episodes = episodes;
+        console.log(JSON.stringify(out));
+        return;
+      }
+      if (episodes.length > out.episodes.length) {
+        out.host = hostKey; out.episodes = episodes;
+      }
+      continue;
+    }
+
+    if (hostKey === "anizone") {
+      const slugAz = process.env.OPED_ANIZONE;
+      if (!slugAz) {
+        out.errors.push("anizone: pas de slug anizone (OPED_ANIZONE)");
+        continue;
+      }
+      const { episodes, errors } = await resolveAnizone(slugAz, lang, start, end);
       out.errors.push(...errors.map((e) => `${hostKey}: ${e}`));
       if (episodes.length === end - start + 1) {
         out.ok = true; out.host = hostKey; out.episodes = episodes;

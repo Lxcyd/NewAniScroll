@@ -22,7 +22,7 @@ export default function Custom404() {
         <title>{`${t("notFound.pageTitle")} • AniScroll`}</title>
         <meta name="about" content="About this web" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
       <Navbar withNav shrink />
       <div className="min-h-screen w-screen flex flex-col items-center justify-center ">
@@ -46,7 +46,7 @@ export default function Custom404() {
             onClick={() => {
               router.back();
             }}
-            className="flex items-center gap-2 py-2 px-4 ring-1 ring-action/70 rounded hover:text-white transition-all duration-200 ease-out"
+            className="flex items-center gap-2 py-2 px-4 ring-1 ring-action/70 rounded hover:text-white transition-[color] duration-200 ease-out"
           >
             <span>
               <ArrowLeftIcon className="w-5 h-5" />
@@ -58,7 +58,7 @@ export default function Custom404() {
             onClick={() => {
               router.push("/en");
             }}
-            className="bg-action xl:text-xl text-white font-bold py-2 px-4 rounded hover:bg-opacity-80 hover:text-white transition-all duration-200 ease-out"
+            className="bg-action xl:text-xl text-white font-bold py-2 px-4 rounded hover:bg-opacity-80 hover:text-white transition-[opacity,background-color,color] duration-200 ease-out"
           >
             {t("notFound.home")}
           </button>

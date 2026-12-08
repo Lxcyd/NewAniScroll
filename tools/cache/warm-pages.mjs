@@ -131,3 +131,82 @@ console.log(`[warm-pages] la plus lente : ${plusLent.url} (${plusLent.ms} ms)`);
 /* Un MISS ici est une BONNE nouvelle : c'est une entree qu'un visiteur n'aura
    pas a payer. Beaucoup de HIT veut dire que le cache tenait deja, donc que la
    passe n'etait pas necessaire — ce qui est aussi une information. */
+
+/* ── LES FICHES EN POP-UP (05/12/2026, docs/PRECHARGEMENT-PLAN.md §8) ──────
+   Le site précharge `/api/v2/fiche/<id>` (une URL par titre et par langue,
+   commune à tous). Le vidage Cloudflare du déploiement les a effacées ; on
+   remet celles des fiches ci-dessus ET des tendances (l'accueil), dans les deux
+   langues. Un titre « manquant » (copie absente : 404) fait sa copie côté
+   serveur au premier appel (`healLater`) : on le redemande une fois, après.
+   Aucun appel AniList d'ici ; côté Vercel, au plus 2 appels par titre. */
+import { readFileSync } from "node:fs";
+const treeV = readFileSync(new URL("../../lib/anilist/franchiseTreeVersion.ts", import.meta.url), "utf8").match(
+  /FRANCHISE_TREE_V = (\d+)/,
+)?.[1];
+const FICHE_V = `1.${treeV}`;
+let tendances = [];
+try {
+  const t = await fetch(`${SITE}/api/v2/catalog/trending?page=1`, {
+    headers: { "User-Agent": "aniscroll-warm-pages" },
+    signal: AbortSignal.timeout(20000),
+  });
+  tendances = ((await t.json())?.media || []).map((m) => Number(m.id)).filter((n) => n > 0);
+} catch (e) {
+  console.log(`[warm-fiches] tendances illisibles : ${e.message}`);
+}
+const ficheIds = [...new Set([...r.rows.map((x) => Number(x.id)), ...tendances])];
+const ficheBilan = {};
+const manquantes = [];
+const sansCopie = new Set();
+async function chauffeFiche(id, lang) {
+  try {
+    const res = await fetch(`${SITE}/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}`, {
+      headers: { "User-Agent": "aniscroll-warm-pages" },
+      signal: AbortSignal.timeout(20000),
+    });
+    const xf = res.headers.get("x-fiche") || "";
+    const manque = /^missing/.test(xf);
+    await res.arrayBuffer();
+    const cle = `${manque ? "manquante" : res.status} ${res.headers.get("cf-cache-status") || res.headers.get("x-vercel-cache") || "?"}`;
+    ficheBilan[cle] = (ficheBilan[cle] || 0) + 1;
+    if (manque && /why=info/.test(xf)) sansCopie.add(id);
+    return manque ? 404 : res.status;
+  } catch {
+    ficheBilan.erreur = (ficheBilan.erreur || 0) + 1;
+    return 0;
+  }
+}
+console.log(`\n[warm-fiches] ${ficheIds.length} titres (dont ${tendances.length} des tendances), v=${FICHE_V}`);
+if (treeV && !DRY) {
+  for (const id of ficheIds) {
+    for (const lang of ["fr", "en"]) {
+      if ((await chauffeFiche(id, lang)) === 404) manquantes.push([id, lang]);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  if (manquantes.length) {
+    /* `why=info` : la copie AniList complète manque (le cron du catalogue la
+       réécrit chaque nuit avec ses seuls champs courts pour les titres en
+       diffusion — refresh-cache.mjs `upsertBatch`). La route n'appelle jamais
+       AniList ; la vraie page, si : une ouverture par titre refait la copie. */
+    for (const id of sansCopie) {
+      try {
+        const p = await fetch(`${SITE}/en/anime/${id}`, {
+          headers: { "User-Agent": "aniscroll-warm-pages" },
+          signal: AbortSignal.timeout(20000),
+        });
+        await p.arrayBuffer();
+      } catch {}
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    if (sansCopie.size) console.log(`[warm-fiches] ${sansCopie.size} pages ouvertes pour refaire leur copie`);
+    // Le temps des copies (healLater) ET de la réponse « manquante », gardée
+    // 60 s par le bord : redemander avant, c'est relire le même manque.
+    await new Promise((r) => setTimeout(r, 65_000));
+    for (const [id, lang] of manquantes) {
+      await chauffeFiche(id, lang);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  console.log(`[warm-fiches] ${JSON.stringify(ficheBilan)} · ${manquantes.length} manquantes redemandées`);
+}

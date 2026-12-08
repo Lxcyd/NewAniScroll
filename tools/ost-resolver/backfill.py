@@ -39,7 +39,7 @@ import sys
 import time
 
 from resolve import (
-    _get_json, AT, fetch_themes, musicbrainz_artists, resolve_song, POLITE_DELAY,
+    _graphql, fetch_themes, musicbrainz_artists, resolve_song, POLITE_DELAY,
 )
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -65,21 +65,21 @@ def sauver_etat(etat: dict) -> None:
 
 def page_animes(page: int, taille: int = 100) -> list[dict]:
     """Une page du catalogue, avec l'id AniList (la cle de la table)."""
-    d = _get_json(f"{AT}/anime", {
-        "page[size]": taille,
-        "page[number]": page,
-        "include": "resources",
-        "sort": "-year",          # les recents d'abord : ce qu'on cherche le plus
-    })
+    # GraphQL (02/12/2026 : le JSON:API d'AnimeThemes est retire).
+    d = _graphql(
+        """query($page: Int!, $first: Int!) { animePagination(first: $first, page: $page,
+          sort: [YEAR_DESC]) { data { title { romaji } year resources { nodes { site externalId } } } } }""",
+        {"page": page, "first": taille},
+    )  # les recents d'abord : ce qu'on cherche le plus
     out = []
-    for a in (d or {}).get("anime", []):
+    for a in ((d or {}).get("animePagination") or {}).get("data") or []:
         anilist = next(
-            (r.get("external_id") for r in a.get("resources", [])
-             if r.get("site") == "AniList" and r.get("external_id")),
+            (r.get("externalId") for r in (a.get("resources") or {}).get("nodes") or []
+             if r.get("site") == "ANILIST" and r.get("externalId")),
             None,
         )
         if anilist:
-            out.append({"name": a.get("name"), "anilist_id": anilist,
+            out.append({"name": (a.get("title") or {}).get("romaji"), "anilist_id": anilist,
                         "year": a.get("year")})
     return out
 

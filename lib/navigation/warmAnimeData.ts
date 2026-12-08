@@ -99,16 +99,40 @@ function warm(href: string, holdMs: number): void {
     .finally(() => inflight.delete(href));
 }
 
+/** L'URL de donnees de la fiche `id`, celle que le routeur demandera. Sur
+    mobile, le rewrite UA de next.config.js ajoute `__m=1` AVANT les
+    parametres de route (resolve-rewrites, puis le matcher de route) : meme
+    ordre ici, sinon on viserait une autre entree de cache. */
+export function animeDataHref(id: number): string | null {
+  const q = MOBILE_UA.test(navigator.userAgent) ? `__m=1&id=${id}` : `id=${id}`;
+  return dataHref("/en/anime/[...id]", q, `/en/anime/${id}`);
+}
+
 export function warmAnimeData(id: number): void {
   if (!Number.isFinite(id) || id <= 0) return;
   if (getClickTarget() !== "info") return;
   if (currentAnimeId() === id) return;
-  // Sur mobile, le rewrite UA de next.config.js ajoute `__m=1` AVANT les
-  // parametres de route (resolve-rewrites, puis le matcher de route) : meme
-  // ordre ici, sinon on chaufferait une autre entree de cache.
-  const q = MOBILE_UA.test(navigator.userAgent) ? `__m=1&id=${id}` : `id=${id}`;
-  const href = dataHref("/en/anime/[...id]", q, `/en/anime/${id}`);
+  const href = animeDataHref(id);
   if (href) warm(href, ANIME_HOLD_MS);
+}
+
+/**
+ * LA FICHE PRECHARGEE, DONNEE AU ROUTEUR (04/12/2026, lib/fiche/store.ts).
+ *
+ * `/api/v2/fiche/<id>` rend les props EXACTES de la page : on les depose dans
+ * `router.sdc` sous la forme d'une reponse `/_next/data`, pour qu'une vraie
+ * navigation vers la fiche (lien suivi hors pop-up, Retour depuis une autre
+ * page) parte sans aucune requete. Le routeur ne lit de la reponse que son
+ * texte, son JSON et quelques en-tetes facultatifs (router.js, fetchNextData).
+ */
+export function handFicheToRouter(id: number, pageProps: unknown, holdMs: number): void {
+  const href = animeDataHref(id);
+  if (!href) return;
+  const json = { pageProps, __N_SSP: true };
+  const text = JSON.stringify(json);
+  const response = new Response(text, { status: 200, headers: { "content-type": "application/json" } });
+  // L'objet lui-même, pas une seconde copie re-parsée du texte (FICHE-POIDS-PLAN §B).
+  handToRouter(href, response, text, holdMs, json);
 }
 
 /**
@@ -228,14 +252,16 @@ function currentAnimeId(): number | null {
  * si la structure n'est pas la, on ne fait rien et le clic retombe sur le
  * chemin normal.
  */
-function handToRouter(href: string, response: Response, text: string, holdMs: number) {
+function handToRouter(href: string, response: Response, text: string, holdMs: number, parsed?: unknown) {
   const sdc = routerCache();
   if (!sdc) return;
-  let json: any;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return;
+  let json: any = parsed;
+  if (json === undefined) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      return;
+    }
   }
   const cacheKey = new URL(href, window.location.href).href;
   if (sdc[cacheKey] !== undefined) return; // le routeur a deja la sienne
@@ -246,9 +272,18 @@ function handToRouter(href: string, response: Response, text: string, holdMs: nu
   }, holdMs);
 }
 
+const FICHE_HREF = /^\/(?:en|fr)\/anime\/(\d+)(?:[/?#]|$)/;
+
 function anchorId(target: EventTarget | null): { el: Element; id: number } | null {
   const el = (target as Element | null)?.closest?.(`[${PREVIEW_ATTR}]`);
-  if (!el) return null;
+  if (!el) {
+    /* Avec lib/fiche (une requête de bord, pas une invocation), un simple lien
+       de fiche compte aussi : cartes du graphe, recommandations, listes. */
+    if (!animeIntent) return null;
+    const a = (target as Element | null)?.closest?.("a[href]");
+    const m = a?.getAttribute("href")?.match(FICHE_HREF);
+    return a && m ? { el: a, id: Number(m[1]) } : null;
+  }
   const id = Number(el.getAttribute(PREVIEW_ATTR));
   return Number.isFinite(id) && id > 0 ? { el, id } : null;
 }
@@ -266,6 +301,16 @@ function warmableLink(target: EventTarget | null): { el: Element; path: string }
 function warmLink(path: string): void {
   if (path.startsWith("/en/profile/")) warmProfileData(path);
   else warmMenuPage(path);
+}
+
+/* L'INTENTION SUR UNE FICHE, REMPLACABLE (05/12/2026, docs/PRECHARGEMENT-PLAN.md).
+   lib/fiche la prend (components/fiche/FicheSheet) : la fiche commune au bord,
+   ses images, `/_next/data` seulement pour un titre manquant ; et un seuil de
+   80 ms au lieu de 150 (une requete de bord ne coute plus une invocation). */
+let animeIntent: ((id: number) => void) | null = null;
+const FICHE_INTENT_MS = 80;
+export function setAnimeIntent(fn: ((id: number) => void) | null): void {
+  animeIntent = fn;
 }
 
 /** Ecouteurs delegues sur le document ; renvoie leur nettoyage. */
@@ -288,8 +333,8 @@ export function installAnimeDataWarmer(): () => void {
     clear();
     current = el;
     timer = window.setTimeout(
-      () => (hit ? warmAnimeData(hit.id) : warmLink(prof!.path)),
-      HOVER_INTENT_MS,
+      () => (hit ? (animeIntent ?? warmAnimeData)(hit.id) : warmLink(prof!.path)),
+      hit && animeIntent ? FICHE_INTENT_MS : HOVER_INTENT_MS,
     );
   };
   const onOut = (e: PointerEvent) => {
@@ -300,7 +345,7 @@ export function installAnimeDataWarmer(): () => void {
   };
   const onDown = (e: PointerEvent) => {
     const hit = anchorId(e.target);
-    if (hit) return warmAnimeData(hit.id);
+    if (hit) return (animeIntent ?? warmAnimeData)(hit.id);
     const link = warmableLink(e.target);
     if (link) warmLink(link.path);
   };

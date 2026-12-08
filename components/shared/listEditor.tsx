@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
-import { AniListInfoTypes } from "types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 import { peekListEntry, patchListEntry, UserListEntry } from "@/lib/anilist/userListCache";
 import {

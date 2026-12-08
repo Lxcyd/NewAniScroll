@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { openFicheFromPreview } from "./openFromPreview";
 import { MdPause, MdPlayArrow, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 
 import {
@@ -1570,6 +1571,12 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        */
       className="fixed z-[81] overflow-hidden"
       onPointerMove={wake}
+      /* Un clic sur l'image (pas sur pause / son) ouvre la fiche, comme le
+         titre de la carte : voir openFromPreview. Visible ou encore en
+         chargement (opacité 0), ce calque est là où le visiteur clique. */
+      onClick={(e) => {
+        if (scene === "hover" && attachment) openFicheFromPreview(e, attachment.el);
+      }}
       onPointerLeave={sleep}
       style={{
         /*
