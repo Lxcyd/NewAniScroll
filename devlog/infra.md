@@ -6,6 +6,41 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-08 — Ménage des crons GitHub : 21 → 11 planifiés, sans changer leur logique
+
+**Demande (Luc) :** lister les crons, retirer les inutiles, fusionner ce qui doit l'être, les ranger ;
+« le plus important est de ne rien casser » ; proposer les meilleures solutions trouvées.
+
+**Constat :** GitHub lance les crons avec 9 à 11 h de retard (refresh-cache 03:00 → 13:49) : les chaînes
+« X à 03:00 puis Y à 04:00 » ne garantissaient aucun ordre. `resolve-oped-youtube` est resté VERT du 08/11 au
+07/12 en ne traitant rien (« catalogue terminé (page 1 vide) » : main lisait l'ancienne API AnimeThemes) ;
+reparti avec la release du 08/12.
+
+**Phase A (commit 3007526b) :** retirés warm-cache (0-33 images converties/jour), warm-pages (purge-cf-cache
+depuis le 30/10), oped-lot-essai, usage-monitor (stats-site lit déjà Turso + Upstash avec ses libs, gardées ;
+jamais eu de jeton Vercel), badges-rattrapage (la connexion importe tout depuis le 03/11). Préfixes `[…]`
+dans `name:` seulement (GitHub ignore les sous-dossiers ; noms de fichiers gardés : historique, et le Worker
+aniscroll-veille lance `veille.yml` par son nom). wallhaven : 1 créneau/jour au lieu de 3.
+
+**Phase B (commit 3acf3349) :** enchaînement par `needs:` — refresh-cache → warm-fiches ;
+resolve-oped-youtube → bgm (même instance Piped) ; anime-sama-parite → player-map (ex-warm-player-map) ;
+nouveau copies-externes.yml (frembed, mydublist, fribb le lundi via un 2e horaire, tags AniList, cadres
+Discord, jobs parallèles). Chaque job fusionné est identique à l'original (vérifié par analyse YAML) ; les
+anciens fichiers ne perdent que leur `schedule:` (filet à la main) et seront supprimés après un passage vert.
+Livré par la PR #41 (`.github/workflows` seul).
+
+**Phase C — wallhaven/attribuer.mjs, mesuré avec queryCost :** un passage lisait ~75 000 lignes (×3/jour ≈
+6,8 M/mois) : ids `anime` (22 881) PUIS leurs fiches (~21 000), et TOUTE `wallhaven_tag_def` (26 289) pour
+~200 images/jour. Désormais : un seul parcours paginé par id (~22 500), définitions de tags lues à la demande
+par la clé (~1 000 pour 200 images), sortie immédiate s'il n'y a rien à attribuer (4 519 lignes). Garde-fou :
+`--essai` sur 60 images, avant/après = sortie IDENTIQUE (21 131 animes, 76 948 formes, 15 348 relations).
+Écarté : recopier seulement les favoris au lieu de réattribuer — la réattribution rattache aussi une image
+récente aux animes ajoutés depuis (nouvelle saison) ; c'eût été une régression silencieuse.
+
+**Reste :** quota du Worker Cloudflare dans Statistiques (il faut « Account Analytics : Read » sur
+CF_STATS_TOKEN, les 3 jetons actuels → authorization denied) ; jetons Vercel ; propositions en attente :
+faire échouer un job « vert sans rien faire », lancer la chaîne de nuit à l'heure via le Worker de la veille.
+
 ## 2026-11-26 — Profil, passe vitesse serveur : la ligne « profil prêt » (plan : docs/PERF-PLAN.md, P3)
 
 **Demande (Luc) :** profil rapide, propre, sans rien casser ni retirer d'animation ; grosses listes trop lentes ;

@@ -54,6 +54,17 @@ const db = baseImages();
 await preparerChaine(db);
 const t0 = Date.now();
 
+/* Rien a attribuer (mode normal) : on s'arrete AVANT de charger les ~21 000
+   fiches anime (08/12/2026). Meme condition que la boucle de travail plus bas,
+   qui n'aurait de toute facon rien trouve. */
+if (!tout && !essai && !diff) {
+  const reste = await db.execute("SELECT 1 FROM wallhaven_brut WHERE tagged_at IS NOT NULL AND attribue_at IS NULL LIMIT 1");
+  if (!reste.rows.length) {
+    console.error("rien a attribuer");
+    process.exit(0);
+  }
+}
+
 /* ── Formes comparables d'un titre ou d'un tag ───────────────────────────── */
 const STOP = new Set(["anime", "manga", "anime girls", "anime boys", "4k", "chibi", "anime screenshot", "fan art",
   "original characters", "original character", "video game characters", "anime games", "digital art", "artwork", "crossover", "parody"]
@@ -75,15 +86,20 @@ const LIENS = new Set(["SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SUMMARY"]);
 const titres = new Map(); // id -> [titres bruts]
 const parForme = new Map(); // forme -> Set(id)
 const relations = [];
-const ids = (await anime.execute("SELECT id FROM anime WHERE is_adult = 0 AND data IS NOT NULL")).rows.map((r) => Number(r.id));
-for (let i = 0; i < ids.length; i += 200) { // 200 : `data` entier est lu, la reponse Hrana a un plafond
-  const lot = ids.slice(i, i + 200);
+/* Un seul parcours de la table, pagine sur la cle (08/12/2026). Avant : la
+   liste des ids (~23 000 lignes lues) PUIS les fiches par lots de 200 — chaque
+   ligne etait lue deux fois. Meme filtre, memes colonnes, memes animes. */
+let nbAnimes = 0;
+for (let apres = -1; ;) { // 200 : `data` entier est lu, la reponse Hrana a un plafond
   const r = await anime.execute({
     sql: `SELECT id, json_extract(data,'$.title.romaji') ro, json_extract(data,'$.title.english') en,
             json_extract(data,'$.title.native') na, json_extract(data,'$.synonyms') syn, data, br
-          FROM anime WHERE id IN (${lot.map(() => "?").join(",")})`,
-    args: lot,
+          FROM anime WHERE is_adult = 0 AND data IS NOT NULL AND id > ? ORDER BY id LIMIT 200`,
+    args: [apres],
   });
+  if (!r.rows.length) break;
+  apres = Number(r.rows[r.rows.length - 1].id);
+  nbAnimes += r.rows.length;
   for (const x of r.rows) {
     const id = Number(x.id);
     let syn = []; try { syn = JSON.parse(String(x.syn || "[]")); } catch {}
@@ -141,7 +157,7 @@ function membres(depart, tags) {
   }
   return vus;
 }
-console.error(`${ids.length} animes, ${parForme.size} formes de titre, ${relations.length} relations (${duree(Date.now() - t0)})`);
+console.error(`${nbAnimes} animes, ${parForme.size} formes de titre, ${relations.length} relations (${duree(Date.now() - t0)})`);
 
 /* ── Les tags ─────────────────────────────────────────────────────────────── */
 const SURES = new Set(["Series", "Anime & Manga", "Movies", "Games", "Visual Novels", "Television", "Literature",
@@ -151,9 +167,25 @@ const SURES = new Set(["Series", "Anime & Manga", "Movies", "Games", "Visual Nov
    « twintails » (alias « pigtails ») donnait l'anime Pigtails, « umbrella »
    l'anime Umbrella. */
 const precise = (f) => f.startsWith("u:") ? f.length >= 5 : f.includes(" ");
+/* Les definitions des tags, lues A LA DEMANDE (08/12/2026) : seulement celles
+   des tags des images du lot, par la cle. Avant : toute la table a chaque
+   passage (~26 000 lignes) pour ~200 images par jour. Un tag absent de la table
+   reste absent de `defs`, exactement comme avant (repli de animesDuTag). */
 const defs = new Map();
-for (const r of (await db.execute("SELECT tag_id, name, alias, category FROM wallhaven_tag_def")).rows) {
-  defs.set(Number(r.tag_id), { name: String(r.name), alias: r.alias ? String(r.alias) : "", category: r.category ? String(r.category) : "" });
+const defsDemandees = new Set();
+async function chargerDefs(tagIds) {
+  const manquants = [...new Set(tagIds)].filter((id) => !defsDemandees.has(id));
+  for (let i = 0; i < manquants.length; i += 500) {
+    const lot = manquants.slice(i, i + 500);
+    for (const id of lot) defsDemandees.add(id);
+    const r = await db.execute({
+      sql: `SELECT tag_id, name, alias, category FROM wallhaven_tag_def WHERE tag_id IN (${lot.map(() => "?").join(",")})`,
+      args: lot,
+    });
+    for (const x of r.rows) {
+      defs.set(Number(x.tag_id), { name: String(x.name), alias: x.alias ? String(x.alias) : "", category: x.category ? String(x.category) : "" });
+    }
+  }
 }
 /** Les animes que nomme un tag (sans la franchise). */
 const cacheTag = new Map();
@@ -211,6 +243,7 @@ for (;;) {
   for (const t of (await db.execute({ sql: `SELECT wh_id, tag_id, name, category FROM wallhaven_tag WHERE wh_id IN (${ph})`, args: whIds })).rows) {
     (tagsPar.get(String(t.wh_id)) || tagsPar.set(String(t.wh_id), []).get(String(t.wh_id))).push({ id: Number(t.tag_id), name: String(t.name), category: t.category });
   }
+  await chargerDefs([...tagsPar.values()].flat().map((t) => t.id));
   const existantes = new Map();
   for (const r of (await db.execute({ sql: `SELECT anime_id, wh_id FROM wallhaven_image WHERE wh_id IN (${ph})`, args: whIds })).rows) {
     (existantes.get(String(r.wh_id)) || existantes.set(String(r.wh_id), new Set()).get(String(r.wh_id))).add(Number(r.anime_id));
