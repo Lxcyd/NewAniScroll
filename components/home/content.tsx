@@ -60,7 +60,7 @@ type UserDataTypes = {
   watchId: string;
 };
 
-/** Cartes visibles à l'ouverture d'une rangée (bureau : ~7) ; au-delà, priorité basse. */
+/** Cartes visibles d'une rangée si sa mesure échoue (bureau : ~7). */
 const VISIBLE_CARDS = 8;
 
 interface SlicedDataTypes {
@@ -215,27 +215,37 @@ export default function Content({
      Le chargement différé du navigateur n'en lance aucune tant qu'elle n'entre
      pas dans la partie visible de la rangée : chaque cran vers la droite
      révélait 2 à 5 cases vides sur 7, pleines 70-620 ms plus tard (mesuré en
-     prod). Quand la rangée approche de l'écran, ses 15 affiches au plus
-     (~29 Ko chacune) partent toutes ; les rangées lointaines attendent.
-     Celles au-delà de VISIBLE_CARDS (cachées à droite) en priorité BASSE : les
-     affiches visibles d'une rangée qui arrive passent devant elles. */
-  const [rowNear, setRowNear] = useState(false);
+     prod). Quand la rangée approche de l'écran, celles qui sont cachées à
+     droite partent, en priorité BASSE. Les visibles gardent le chargement
+     différé du navigateur : les faire partir toutes ensemble (15 au lieu de ~7)
+     partageait le débit et une rangée atteinte vite arrivait vide. `visibleN`
+     est mesuré sur la rangée (~7 sur ordinateur, 2-3 sur téléphone). */
+  const [visibleN, setVisibleN] = useState<number | null>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || rowNear) return;
-    if (typeof IntersectionObserver === "undefined") return setRowNear(true);
+    if (!el || visibleN != null) return;
+    const mesure = () => {
+      const carte = el.firstElementChild as HTMLElement | null;
+      const pas = carte ? carte.getBoundingClientRect().width + parseFloat(getComputedStyle(el).columnGap || "0") : 0;
+      return pas > 0 ? Math.ceil(el.clientWidth / pas) : VISIBLE_CARDS;
+    };
+    if (typeof IntersectionObserver === "undefined") return setVisibleN(mesure());
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
-        setRowNear(true);
+        setVisibleN(mesure());
         io.disconnect();
       },
       { rootMargin: "1200px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [rowNear]);
-  const imgLoading = rowNear ? "eager" : "lazy";
+  }, [visibleN]);
+  /** Chargement et priorité de la carte n°`idx` de la rangée. */
+  const imgLoad = (idx: number) =>
+    visibleN == null || idx < visibleN
+      ? ({ loading: "lazy", fetchPriority: "auto" } as const)
+      : ({ loading: "eager", fetchPriority: "low" } as const);
 
   useEffect(() => {
     const click = localStorage.getItem("clicked");
@@ -587,8 +597,7 @@ export default function Content({
                             alt={pickTitle(anime.title, titlePref)}
                             width={500}
                             height={300}
-                            loading={imgLoading}
-                            fetchPriority={idx < VISIBLE_CARDS ? "auto" : "low"}
+                            {...imgLoad(idx)}
                             className="z-20 h-[190px] w-[135px] lg:h-[265px] lg:w-[185px] object-cover rounded-md brightness-90"
                           />
                         )}
@@ -735,8 +744,7 @@ export default function Content({
                             src={cardImage}
                             width={320}
                             height={180}
-                            loading={imgLoading}
-                            fetchPriority={idx < VISIBLE_CARDS ? "auto" : "low"}
+                            {...imgLoad(idx)}
                             alt="Episode Thumbnail"
                             // h-full + object-cover so the image fills the
                             // whole 16:9 card regardless of the source ratio
