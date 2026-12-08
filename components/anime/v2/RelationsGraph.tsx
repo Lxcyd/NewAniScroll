@@ -2779,30 +2779,11 @@ export default function RelationsGraph({
         {/* `!active` : dans la page mais encore loin de l'ecran (cf. `approche`),
             rien n'est demande — c'est « pas encore », pas « aucune relation ». */}
         {(walking || !active) && nodes.length === 0 ? (
-          /**
-           * The board being built, said as a board.
-           *
-           * The franchise arrives in one answer now, so between opening the
-           * page and that answer there is nothing to draw — and an empty dot
-           * grid with a line of grey text reads as "this anime has no
-           * relations", which is the one thing it must not say. Ghost cards
-           * strung along a rank tell you the shape that is coming.
-           */
+          /* Pas encore de reponse : une icone de chargement au centre (choix de
+             Luc le 09/12, a la place des cartes fantomes). Surtout pas une grille
+             vide + texte gris, qui se lirait « aucune relation ». */
           <div style={gStyles.skeleton} aria-busy="true">
-            <style>{SKELETON_KEYFRAMES}</style>
-            {SKELETON_CARDS.map((c, i) => (
-              <div
-                key={i}
-                style={{
-                  ...gStyles.skelCard,
-                  left: `${c.x}%`,
-                  top: `${c.y}%`,
-                  // Staggered, so the row reads left to right like the walk
-                  // that fills it rather than pulsing as one block.
-                  animationDelay: `${i * 0.12}s`,
-                }}
-              />
-            ))}
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-action" />
           </div>
         ) : nodes.length === 0 ? (
           /* Empty means EMPTY — nothing came back at all.
@@ -2941,31 +2922,6 @@ const NAV_KEYFRAMES = `@keyframes anig-nav {
   90%  { width: 95%; }
   100% { width: 100%; }
 }`;
-
-/** Same reason as NAV_KEYFRAMES: the board is portalled, so the pulse ships
- *  with it. */
-const SKELETON_KEYFRAMES = `@keyframes anig-skel {
-  0%, 100% { opacity: 0.28; }
-  50%      { opacity: 0.62; }
-}`;
-
-/**
- * Ghost cards in the shape of a franchise: four ranks, fanning out.
- *
- * Not a spinner — the thing being waited for has a recognisable form, and
- * showing it means the real board replaces something the eye has already
- * placed instead of arriving into a void.
- */
-const SKELETON_CARDS = [
-  { x: 6, y: 42 },
-  { x: 27, y: 20 },
-  { x: 27, y: 62 },
-  { x: 48, y: 10 },
-  { x: 48, y: 42 },
-  { x: 48, y: 72 },
-  { x: 69, y: 26 },
-  { x: 69, y: 60 },
-];
 
 const gStyles: Record<string, CSSProperties> = {
   overlay: {
@@ -3243,17 +3199,8 @@ const gStyles: Record<string, CSSProperties> = {
     // Above the dot grid, below the zoom controls — the controls stay live so
     // the view is not frozen while the franchise is on its way.
     pointerEvents: "none",
-  },
-  skelCard: {
-    position: "absolute",
-    width: "16%",
-    height: "20%",
-    minWidth: 54,
-    minHeight: 34,
-    borderRadius: 6,
-    border: "1px solid #26262d",
-    background: "linear-gradient(160deg, #17171c, #101014)",
-    animation: "anig-skel 1.4s ease-in-out infinite",
+    display: "grid",
+    placeItems: "center",
   },
   /* TextNode.svelte: 150px wide, bordered, #111 body under a #1e1e1e header. */
   node: {
