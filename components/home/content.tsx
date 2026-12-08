@@ -208,6 +208,30 @@ export default function Content({
   const covering = useSheetCovering();
   const imgsOk = useAfterLoad() && !covering;
 
+  /* LES AFFICHES CACHÉES À DROITE, CHARGÉES AVANT D'ÊTRE RÉVÉLÉES (08/12/2026).
+     Le chargement différé du navigateur n'en lance aucune tant qu'elle n'entre
+     pas dans la partie visible de la rangée : chaque cran vers la droite
+     révélait 2 à 5 cases vides sur 7, pleines 70-620 ms plus tard (mesuré en
+     prod). Quand la rangée approche de l'écran, ses 15 affiches au plus
+     (~29 Ko chacune) partent toutes ; les rangées lointaines attendent. */
+  const [rowNear, setRowNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || rowNear) return;
+    if (typeof IntersectionObserver === "undefined") return setRowNear(true);
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        setRowNear(true);
+        io.disconnect();
+      },
+      { rootMargin: "800px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [rowNear]);
+  const imgLoading = rowNear ? "eager" : "lazy";
+
   useEffect(() => {
     const click = localStorage.getItem("clicked");
 
@@ -558,6 +582,7 @@ export default function Content({
                             alt={pickTitle(anime.title, titlePref)}
                             width={500}
                             height={300}
+                            loading={imgLoading}
                             className="z-20 h-[190px] w-[135px] lg:h-[265px] lg:w-[185px] object-cover rounded-md brightness-90"
                           />
                         )}
@@ -704,6 +729,7 @@ export default function Content({
                             src={cardImage}
                             width={320}
                             height={180}
+                            loading={imgLoading}
                             alt="Episode Thumbnail"
                             // h-full + object-cover so the image fills the
                             // whole 16:9 card regardless of the source ratio
