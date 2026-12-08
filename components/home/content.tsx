@@ -225,7 +225,7 @@ export default function Content({
         setRowNear(true);
         io.disconnect();
       },
-      { rootMargin: "800px 0px" },
+      { rootMargin: "1200px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
