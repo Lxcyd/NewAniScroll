@@ -40,6 +40,20 @@
 .root {
   composes: tokens;
 
+  /* LA FICHE (09/12/2026, Luc) : le fond noir du studio de profil (#060609,
+     .as-scene-back de globals.css) et, pour les boîtes, le style des menus
+     déroulants du profil (.as-list-menu / .le-dd-compact.as-dd-page) : dégradé
+     145° rgb(20,22,28) → rgb(12,13,16) et liseré blanc à 10 %. Seulement ici,
+     pas dans `.tokens` : les autres pages qui empruntent les jetons (rail de
+     la page watch…) gardent les leurs. --bg-1/--bg-2 ne sont lus que par des
+     `background:` ; là où l'un sert de COULEUR dans un dégradé, lire
+     --bg-2-solid (Episodes.tsx). */
+  --bg-0: #060609;
+  --bg-1: linear-gradient(145deg, rgb(20, 22, 28), rgb(12, 13, 16));
+  --bg-2: linear-gradient(145deg, rgb(20, 22, 28), rgb(12, 13, 16));
+  --bg-2-solid: rgb(16, 18, 22);
+  --line: rgba(255, 255, 255, 0.1);
+
   background: var(--bg-0);
   color: var(--txt-0);
   font-family: "Inter", system-ui, sans-serif;

@@ -802,7 +802,7 @@ const hStyles: Record<string, CSSProperties> = {
        into the page background with no visible seam. Steady ramp, many stops to
        avoid banding, resolving to exactly bg-0 at the very bottom. */
     background:
-      "linear-gradient(180deg, rgba(12,13,16,0) 0%, rgba(12,13,16,0.06) 22%, rgba(12,13,16,0.16) 40%, rgba(12,13,16,0.34) 56%, rgba(12,13,16,0.58) 70%, rgba(12,13,16,0.82) 84%, var(--bg-0) 100%)",
+      "linear-gradient(180deg, rgba(6,6,9,0) 0%, rgba(6,6,9,0.06) 22%, rgba(6,6,9,0.16) 40%, rgba(6,6,9,0.34) 56%, rgba(6,6,9,0.58) 70%, rgba(6,6,9,0.82) 84%, var(--bg-0) 100%)",
   },
   seasonPill: {
     position: "absolute",

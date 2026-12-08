@@ -1336,7 +1336,7 @@ function DetailedList({
                 opacity: locked ? 0.55 : 1,
                 borderColor: current ? "color-mix(in srgb, var(--accent) 40%, transparent)" : "var(--line)",
                 background: current
-                  ? "linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), var(--bg-2))"
+                  ? "linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), var(--bg-2-solid, var(--bg-2)))"
                   : "var(--bg-2)",
                 textDecoration: "none",
                 color: "inherit",
@@ -1416,7 +1416,7 @@ function CompactList({
               opacity: locked ? 0.55 : 1,
               borderColor: current ? "color-mix(in srgb, var(--accent) 40%, transparent)" : "var(--line)",
               background: current
-                ? "linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), var(--bg-2))"
+                ? "linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), var(--bg-2-solid, var(--bg-2)))"
                 : "var(--bg-2)",
               pointerEvents: locked ? "none" : "auto",
             }}
