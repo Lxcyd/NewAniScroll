@@ -214,7 +214,6 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
           onToggleFav={noop}
           ratingRank={ratingRank}
           favRank={null}
-          mirrorImage={props.fanartsMeta?.background ?? null}
         />
         <div style={{ position: "relative", maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>

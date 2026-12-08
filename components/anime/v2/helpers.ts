@@ -290,9 +290,6 @@ export type FanartsMeta = {
       (gallery-eligible types, acceptable language). Precomputed at SSR so the
       desktop badge is right without the rows being present. */
   artworkCount: number;
-  /** URL du fond fanart.tv (`background`) le plus aime, pour le miroir sous
-   *  la fiche (Hero, essai 2 du 09/12). null s'il n'y en a pas. */
-  background?: string | null;
 };
 
 export type TitleImage = {
