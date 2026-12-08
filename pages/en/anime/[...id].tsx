@@ -42,6 +42,8 @@ import { PAGE_KEY, FENTRY_KEY } from "@/lib/anime/cacheKeys";
 import { ogCardUrl } from "@/lib/og/sign";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
+import { getFicheEntries } from "@/lib/anime/ficheEntries";
+import { waitUntil } from "@/lib/http/waitUntil";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
@@ -1209,6 +1211,11 @@ export async function getServerSideProps(ctx: any) {
         ctx.res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600"),
     });
     timer.end(label);
+    /* Pas de fiche préchargée : on la bâtit APRÈS la réponse, pour que le
+       visiteur suivant prenne le chemin rapide (une seule lecture Redis).
+       Anglais : pas de traduction à attendre, et la page lit l'une ou
+       l'autre langue. */
+    if (redis) waitUntil(getFicheEntries([animeIdNum], "en", { baseUrl, api: API_URI }).catch(() => null));
     return { props };
   };
 
