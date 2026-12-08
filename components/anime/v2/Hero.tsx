@@ -381,6 +381,23 @@ export default function Hero({
         )}
         <div style={hStyles.bannerFade} />
       </div>
+      {/* Piste 1 (09/12, a l'essai) : la banniere retournee, floutee et
+          assombrie, continue SOUS la fiche au lieu d'un aplat noir. Meme
+          src/srcSet/sizes que la banniere : le navigateur reprend l'image deja
+          chargee, rien de plus a telecharger. Le bloc qui suit le Hero est en
+          `position: relative` (InfoPage, FicheSheet) pour passer devant. */}
+      {info.bannerImage && (
+        <div aria-hidden="true" style={hStyles.bannerMirror}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={info.bannerImage}
+            srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
+            sizes="100vw"
+            alt=""
+            style={hStyles.bannerMirrorImg}
+          />
+        </div>
+      )}
 
       <div style={hStyles.contentWrap}>
         <div style={hStyles.grid} className="anime-hero-grid">
@@ -803,6 +820,29 @@ const hStyles: Record<string, CSSProperties> = {
        avoid banding, resolving to exactly bg-0 at the very bottom. */
     background:
       "linear-gradient(180deg, rgba(12,13,16,0) 0%, rgba(12,13,16,0.06) 22%, rgba(12,13,16,0.16) 40%, rgba(12,13,16,0.34) 56%, rgba(12,13,16,0.58) 70%, rgba(12,13,16,0.82) 84%, var(--bg-0) 100%)",
+  },
+  bannerMirror: {
+    position: "absolute",
+    top: 360,
+    left: 0,
+    right: 0,
+    height: 720,
+    overflow: "hidden",
+    pointerEvents: "none",
+    /* Part du noir (la banniere finit sur bg-0), monte, puis se dissout. */
+    WebkitMaskImage: "linear-gradient(180deg, transparent 0%, #000 22%, #000 42%, transparent 100%)",
+    maskImage: "linear-gradient(180deg, transparent 0%, #000 22%, #000 42%, transparent 100%)",
+  },
+  bannerMirrorImg: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    objectPosition: "center 35%",
+    // scale(1.15) : le flou laisse des bords transparents, on les pousse dehors.
+    transform: "scaleY(-1) scale(1.15)",
+    filter: "blur(24px) brightness(0.45) saturate(1.2)",
   },
   seasonPill: {
     position: "absolute",
