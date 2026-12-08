@@ -92,7 +92,9 @@ const CACHE_VERSION = "v3";
 // non-fatal — reads return null and the caller recomputes
 const ensureTable = tableEnsurer(CREATE_SQL, getFanartsClient);
 
-function keyFor(anilistId: number): string {
+/** Exportée pour le surveillant (tools/veille/tmdb.ts), qui efface une copie
+    quand TMDB signale un changement. */
+export function keyFor(anilistId: number): string {
   return `tmdbImages:${CACHE_VERSION}:${anilistId}`;
 }
 

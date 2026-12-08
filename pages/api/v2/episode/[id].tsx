@@ -1,5 +1,6 @@
 // @ts-nocheck
 
+import { EPISODE_KEY } from "@/lib/anime/cacheKeys";
 import { withTiming } from "@/lib/http/withTiming";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { rateLimiterRedis, rateSuperStrict, redis } from "@/lib/redis";
@@ -258,8 +259,8 @@ function filterData(data: any[], type: "sub" | "dub") {
  * parametre envoye par le client. Le TTL se deduit desormais de la provenance,
  * et cette version evince les listes amoindries deja ecrites.
  */
-const EPISODE_CACHE_KEY = (id: string | string[] | undefined) =>
-  `episode:v12:${id}`;
+/* La clé elle-même : lib/anime/cacheKeys.ts (le surveillant l'efface aussi). */
+const EPISODE_CACHE_KEY = (id: string | string[] | undefined) => EPISODE_KEY(String(id));
 
 async function handler(
   req: NextApiRequest,

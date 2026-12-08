@@ -1,4 +1,5 @@
 import { getMediaMeta } from "./getMediaMeta";
+import { BONUS_FILMS_KEY, SEASON_CHAIN_KEY, SEASON_LIST_KEY } from "@/lib/anime/cacheKeys";
 import {
   resolveSeasonNumber,
   resolveFranchiseSeasons,
@@ -62,7 +63,7 @@ import {
 // v12: la provenance decide du TTL (enveloppe { v, deg }) — l'ancienne forme
 //      n'est plus lisible, ce qui evince du meme coup les resultats vides
 //      ecrits pendant la panne AniList du 02/09/2026.
-const REDIS_KEY_CHAIN = (id: number) => `seasonChain:v12:${id}`;
+const REDIS_KEY_CHAIN = SEASON_CHAIN_KEY; // lib/anime/cacheKeys.ts
 // v3: SeasonEntry gained `idMal` (feeds Jikan per-episode score lookups).
 // v4: numbering now uses a running counter so split-cours + unnumbered
 //     "Final Season" entries get the right S<n> (AoT Final Season = S4, not S5).
@@ -112,7 +113,7 @@ const REDIS_KEY_CHAIN = (id: number) => `seasonChain:v12:${id}`;
 //      deux "Season 3 Part 2".
 // v23: idem seasonChain v12 — nouvelle enveloppe, et eviction des fausses
 //      listes vides mises en cache pour 7 jours pendant la panne.
-const REDIS_KEY_LIST = (id: number) => `seasonList:v23:${id}`;
+const REDIS_KEY_LIST = SEASON_LIST_KEY; // lib/anime/cacheKeys.ts
 
 // Cache accessors now hit Turso (see lib/db/seasonCache.ts) instead of Redis.
 // The cache_key strings keep their version tag, so a version bump still evicts
@@ -407,7 +408,7 @@ export async function resolveSeasonList(
 // v9: recompilation movies with a PARENT-to-TV edge (JJK: Execution) are
 //     re-classified kind="compilation" so they land in the Compilations section.
 // v10: idem seasonList v23 — nouvelle enveloppe, eviction des vides de panne.
-const REDIS_KEY_FILMS = (id: number) => `bonusFilms:v10:${id}`;
+const REDIS_KEY_FILMS = BONUS_FILMS_KEY; // lib/anime/cacheKeys.ts
 export async function resolveBonusFilms(startId: number): Promise<FilmVariant[]> {
   const cached = await cacheGetJson<FilmVariant[]>(REDIS_KEY_FILMS(startId));
   if (cached) return cached;

@@ -38,6 +38,7 @@ import { chargeFrembedCatalog, sansFrembed } from "@/lib/watch/frembedCatalog";
 import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
 import { getCachedAnime } from "@/lib/db/anime";
 import { refreshCopyLater, pageCacheSeconds } from "@/lib/anime/refreshCopy";
+import { PAGE_KEY } from "@/lib/anime/cacheKeys";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
@@ -130,7 +131,7 @@ type InfoTypes = {
 // below), so ~5 300 pages would otherwise have served outage-era metadata for
 // up to a month after the service came back — long past anything a counter
 // would have shown.
-const CACHE_VERSION = "v6";
+// La cle elle-meme : lib/anime/cacheKeys.ts (PAGE_KEY), sans le slug depuis le 08/12/2026.
 
 /**
  * L'anime le plus ancien qu'AniList connaisse : Katsudou Shashin, 1907.
@@ -1072,7 +1073,8 @@ export async function getServerSideProps(ctx: any) {
     chapterNotFound = Math.random().toString(36).substring(7);
   }
 
-  const cacheKey = `anime:${CACHE_VERSION}:${id}`;
+  /* Une cle par titre (lib/anime/cacheKeys.ts) : `${id}` y mettait le slug. */
+  const cacheKey = PAGE_KEY(Number(id?.[0]));
 
   if (redis) {
     // Guarded: a Redis blip (timeout / dropped connection) must NOT crash the

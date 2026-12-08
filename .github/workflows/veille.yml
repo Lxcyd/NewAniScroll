@@ -1,0 +1,72 @@
+# Le surveillant du catalogue AniList : tools/veille/veille.ts
+# (docs/FICHES-EN-BASE-PLAN.md §3).
+#
+# Lancé toutes les 10 min par le Worker Cloudflare `aniscroll-veille`
+# (worker-veille/) ; l'horaire ci-dessous n'est qu'un filet si ce Worker se tait
+# (les horaires GitHub partent en retard, parfois de plusieurs heures).
+#
+# L'ÉTAT (empreinte de chaque titre, date de relecture) passe d'une tâche à la
+# suivante par actions/cache, pas par Turso : un passage ne lit aucune ligne
+# Turso, il n'écrit que les titres changés. Un état perdu se reconstruit
+# (~23 000 lignes lues, une fois).
+#
+# Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (catalogue, season_cache),
+#   UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN (purge Redis),
+#   CF_ZONE_ID, CF_PURGE_TOKEN (purge Cloudflare), TMDB_API_KEY,
+#   TURSO_FANARTS_DATABASE_URL, TURSO_FANARTS_AUTH_TOKEN (volet TMDB, toutes les 3 h).
+
+name: veille
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 * * * *"
+  # Essais sur dev : un push qui touche au surveillant le lance (et le fait
+  # connaître de GitHub, pour que le Worker puisse le déclencher sur dev).
+  push:
+    branches: [dev]
+    paths: ["tools/veille/**", ".github/workflows/veille.yml"]
+
+# Un passage à la fois ; un déclenchement pendant un passage attend son tour.
+concurrency:
+  group: veille
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .veille
+          key: veille-${{ github.run_id }}
+          restore-keys: veille-
+
+      - name: Passage
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+          CF_PURGE_TOKEN: ${{ secrets.CF_PURGE_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TURSO_FANARTS_DATABASE_URL: ${{ secrets.TURSO_FANARTS_DATABASE_URL }}
+          TURSO_FANARTS_AUTH_TOKEN: ${{ secrets.TURSO_FANARTS_AUTH_TOKEN }}
+        run: npx --yes tsx tools/veille/veille.ts --etat=.veille/etat.json
+
+      - uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: .veille
+          key: veille-${{ github.run_id }}

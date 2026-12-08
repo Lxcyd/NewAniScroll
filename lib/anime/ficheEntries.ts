@@ -23,7 +23,7 @@
  */
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
-import { FRANCHISE_TREE_V } from "@/lib/anilist/franchiseTreeVersion";
+import { FICHE_V, FENTRY_KEY, PAGE_KEY } from "@/lib/anime/cacheKeys";
 import { getCachedAnimeMany } from "@/lib/db/anime";
 import { buildFicheProps, colorFor, hasInfoShape } from "@/lib/anime/ficheProps";
 import { runOffline, blockedCalls, OfflineMiss } from "@/lib/anilist/offline";
@@ -36,16 +36,16 @@ import { getSynopsisTrMany, putSynopsisTrMany, sourceHash } from "@/lib/db/synop
 
 /** Version des fiches, dans l'URL du client (clé du bord) ET dans la clé
     Redis : la changer quand la forme d'une entrée change. */
-export const FICHE_V = 2;
+export { FICHE_V }; // lib/anime/cacheKeys.ts
 /** Langues de l'interface : rien d'autre n'est bâti (une langue inventée
     serait un manqué et des traductions Google pour rien). */
 export const FICHE_LANGS = new Set(["en", "fr"]);
 export const MAX_IDS = 12;
 
-const PAGE_CACHE_KEY = (id: number) => `anime:v6:${id}`;
+const PAGE_CACHE_KEY = PAGE_KEY; // lib/anime/cacheKeys.ts
 /* La fiche joint l'arbre des relations : sa version en fait partie (un arbre
    v5 resterait 24 h dans les fiches après le passage en v6). */
-export const ENTRY_KEY = (lang: string, id: number) => `fentry:v${FICHE_V}.${FRANCHISE_TREE_V}:${lang}:${id}`;
+export const ENTRY_KEY = FENTRY_KEY;
 const TONE_KEY = (url: string) => `tone:v1:${crypto.createHash("sha1").update(url).digest("hex")}`;
 const TONE_TTL_S = 365 * 24 * 60 * 60;
 const TONE_FAIL_TTL_S = 24 * 60 * 60;

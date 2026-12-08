@@ -109,17 +109,40 @@ Trois couches, sans serveur à nous :
    titres qu'on regarde, donc ceux qui comptent.
 2. **Chaque nuit, tout le catalogue** : refresh-cache sur main (PR #36), puis
    warm-fiches pour TMDB.
-3. **Le surveillant « modifiés récemment »**, encore à faire. Sans VM, deux
-   hébergeurs possibles :
-   - une tâche GitHub horaire. Le dépôt est public, les minutes sont gratuites,
-     mais les horaires GitHub partent avec du retard (jusqu'à plusieurs heures
-     ces jours-ci) ;
-   - **un déclencheur Cloudflare** (Cron Trigger du Worker, gratuit) qui lance
-     la tâche GitHub par `workflow_dispatch` toutes les 10-15 min. Un
-     déclenchement manuel part tout de suite, sans le retard des horaires. Le
-     Worker ne fait qu'un appel : rien sur son quota de CPU.
-   Recommandation : la seconde. Elle ne touche ni Vercel ni le débit AniList du
-   site (les machines GitHub ont leur IP).
+3. **Le surveillant** (écrit le 08/12, `tools/veille/`, voir ci-dessous).
+
+### Le surveillant tel qu'il est fait (08/12)
+
+- **Déclenchement** : le Worker Cloudflare `aniscroll-veille` (worker-veille/,
+  séparé du proxy vidéo) lance la tâche GitHub `veille.yml` toutes les 10 min
+  par `workflow_dispatch`. L'horaire GitHub de la tâche (chaque heure) n'est
+  qu'un filet.
+- **Pas le flux `updatedAt`** : mesuré le 08/12, le titre le plus récent datait
+  de 56 min et 400 titres étaient « modifiés » en 43 s (recalcul de
+  statistiques par lots). Le surveillant RELIT donc par rotation :
+  - les nouveaux titres (tri par id) — une suite est un nouveau titre, ses
+    relations désignent la saison d'avant, relue dans le même passage ;
+  - les titres chauds (2 028 : en diffusion, à venir, top 1000) toutes les
+    heures ;
+  - tout le reste une fois par jour.
+- **Empreinte** des champs affichés, statistiques exclues. Bruit mesuré :
+  **0 sur 400 titres** relus à 10 min d'écart.
+- **L'état** (empreinte, statut, popularité, date de relecture, ids liés)
+  vit dans un fichier gardé par actions/cache (950 Ko, 136 Ko compressé), pas
+  dans Turso : un passage ne lit aucune ligne pour comparer.
+- **Un titre changé** : ligne réécrite, page et fiches Redis supprimées, page
+  /en /fr et fiche purgées chez Cloudflare (préfixes, trois hôtes). Relations
+  changées : toute la franchise (arbre Redis), avec arbre, saisons et films.
+- **TMDB toutes les 3 h** : `/tv|movie/changes` croisé avec nos titres (carte
+  tirée des copies TMDB, refaite chaque semaine), puis `/{id}/changes` pour
+  savoir QUELS champs : `images` → logo/fond refaits, purgés s'ils changent ;
+  `season` → images d'épisodes effacées. TMDB ne date qu'au jour près : une
+  fiche n'est retraitée que 6 h après la précédente. Essai du 08/12 : 123 de
+  nos fiches listées, 2 logos/fonds changés, 144 listes d'épisodes à refaire.
+- **Cloudflare limite les purges** (100 préfixes par requête, peu de requêtes
+  par minute) : le surplus est gardé dans l'état et repris au passage suivant.
+  Piste : un en-tête `Cache-Tag` par titre sur les réponses du site, une seule
+  purge par titre au lieu de neuf préfixes.
 
 ## 4. Faire suivre une modification jusqu'au visiteur
 
@@ -148,18 +171,22 @@ vidage ne touche que les titres modifiés, quelques dizaines par heure.
 
 ## 6. Le coût Turso
 
+Mesuré le 08/12 avec `queryCost` :
+
 | Poste | Lignes lues | Par mois |
 | --- | --- | --- |
 | Fiche construite (cache Redis manqué) | 9-430, ~50 en moyenne estimée | dépend du trafic, inchangé |
-| Surveillant AniList : empreintes des titres touchés | 1 par titre | ~20 000/j → ~0,6 M |
-| Passage de nuit complet (empreintes) | ~2 par titre | ~1,4 M |
-| Liens TMDB : contrôle hebdomadaire | ~4 par titre | ~0,4 M |
-| **Total ajouté** | | **~2,5 M sur 500 M** |
+| Surveillant : comparer | 0 (état hors de Turso) | 0 |
+| Surveillant : écrire un titre changé | 1 | quelques milliers |
+| Surveillant : relations changées (saisons) | 6 par titre de la franchise | faible |
+| Premier tour (état neuf : 23 000 titres réécrits) | 1 par titre, une fois | 23 000 + 23 000 pour l'état |
+| TMDB : carte hebdomadaire (base fanarts) | ~23 000 | ~0,1 M |
+| TMDB : titres touchés (~280 par passage, 8 passages/j) | ~5 par titre | ~0,35 M |
+| Passage de nuit refresh-cache, warm-fiches | inchangés | ~2,7 M |
+| **Total ajouté par le surveillant** | | **< 0,5 M sur 500 M** |
 
-Viable. Le poste le plus lourd reste les fanarts d'une fiche (jusqu'à 417
-lignes pour One Piece). Ils pourraient être chargés après l'ouverture, comme
-tu le proposes pour les relations. Ce n'est pas nécessaire au vu des
-chiffres, mais c'est le premier levier si le coût montait.
+Le poste le plus lourd reste les fanarts d'une fiche (jusqu'à 417 lignes pour
+One Piece). Premier levier si le coût montait : les charger après l'ouverture.
 
 ## 7. Le chargement d'une page
 
@@ -217,8 +244,8 @@ changent le site : à faire sur dev, avec une passe complète du banc.
 ## 10. Décisions de Luc (08/12)
 
 1. Jikan : plus jamais attendu (section 2). Fait.
-2. Pas de VM Oracle. Le surveillant passera par Cloudflare + GitHub (section 3),
-   à valider.
+2. Pas de VM Oracle : surveillant Cloudflare + GitHub, validé et écrit le 08/12
+   (section 3). Reste le jeton GitHub du Worker (Luc).
 3. La page sert toujours la copie (section 7). Fait.
 4. Secret `TMDB_API_KEY` ajouté dans GitHub. Reste à faire passer
    `warm-fiches.yml` sur main : GitHub ne lance les horaires que depuis la

@@ -1,5 +1,6 @@
 import { fetchRelationsBatch } from "./relationsBatch";
 import { FRANCHISE_TREE_V } from "./franchiseTreeVersion";
+import { FTREE_KEY } from "@/lib/anime/cacheKeys";
 import type { RelationsPayload } from "./relationsPayload";
 import { redis } from "../redis";
 import { sleep } from "@/lib/utils/sleep";
@@ -405,7 +406,7 @@ const MEMO_MAX = 200;
  * free tier's ceiling.
  */
 const CACHE_TTL_S = 24 * 60 * 60;
-const cacheKey = (id: number) => `ftree:v${FRANCHISE_TREE_V}:${id}`;
+const cacheKey = FTREE_KEY; // lib/anime/cacheKeys.ts
 const lockKey = (id: number) => `ftree:lock:v${FRANCHISE_TREE_V}:${id}`;
 /** Long enough for the slowest walk we have measured, short enough that a
  *  crashed holder does not park the franchise for a minute. */

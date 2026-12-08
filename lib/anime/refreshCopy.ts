@@ -17,7 +17,7 @@ import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { mediaInfoQuery } from "@/lib/graphql/query";
 import { upsertAnime } from "@/lib/db/anime";
 import { colorFor } from "@/lib/anime/ficheProps";
-import { ENTRY_KEY, FICHE_LANGS } from "@/lib/anime/ficheEntries";
+import { FENTRY_KEY, FICHE_LANG_LIST } from "@/lib/anime/cacheKeys";
 import { waitUntil } from "@/lib/http/waitUntil";
 
 /** Une relecture en vol par titre et par processus. */
@@ -45,7 +45,7 @@ export function refreshCopyLater(id: number, cacheKey: string): void {
       if (!redis) return;
       await Promise.all([
         redis.set(cacheKey, JSON.stringify({ info: media, color: colorFor(media) }), "EX", pageCacheSeconds(media)),
-        redis.del(...[...FICHE_LANGS].map((l) => ENTRY_KEY(l, id))),
+        redis.del(...FICHE_LANG_LIST.map((l) => FENTRY_KEY(l, id))),
       ]);
     })()
       .catch((e: any) => console.warn(`[anime refresh] ${id}:`, e?.message))
