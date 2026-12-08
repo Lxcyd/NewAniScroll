@@ -215,7 +215,7 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
           ratingRank={ratingRank}
           favRank={null}
         />
-        <div style={{ position: "relative", maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
+        <div style={{ maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
             <TabBar tabs={tabList(info, props.fanartsMeta ?? null, null, t)} active="overview" />
             <div>

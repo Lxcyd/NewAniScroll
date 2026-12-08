@@ -84,8 +84,6 @@ export default function InfoPage({
 
       <div
         style={{
-          // Devant le miroir de la banniere (Hero, bannerMirror).
-          position: "relative",
           maxWidth: 1380,
           margin: "0 auto",
           padding: "0 28px 48px",
