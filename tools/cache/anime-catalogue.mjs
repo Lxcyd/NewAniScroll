@@ -75,6 +75,8 @@ export const FIELDS = `
   updatedAt
 `;
 
+import { ecrireData } from "../../lib/db/animeData.mjs";
+
 export const HOUR = 3600;
 export const DAY = 86400;
 export function ttlForStatus(s) {
@@ -95,14 +97,14 @@ export function upsertOps(mediaList) {
   for (const m of mediaList) {
     if (!m?.id) continue;
     const expiresAt = now + ttlForStatus(m.status);
-    const dataJson = JSON.stringify(m);
+    const { data: dataJson, br } = ecrireData(m);
     const synonymsStr = (m.synonyms || []).join(" ");
     ops.push({
       sql: `INSERT INTO anime
               (id, id_mal, status, format, type, season, season_year,
-               popularity, average_score, is_adult, data,
+               popularity, average_score, is_adult, data, br,
                anilist_updated_at, last_fetched_at, expires_at, last_accessed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               id_mal             = COALESCE(excluded.id_mal,             anime.id_mal),
               status             = COALESCE(excluded.status,             anime.status),
@@ -114,6 +116,7 @@ export function upsertOps(mediaList) {
               average_score      = COALESCE(excluded.average_score,      anime.average_score),
               is_adult           = excluded.is_adult,
               data               = excluded.data,
+              br                 = excluded.br,
               anilist_updated_at = COALESCE(excluded.anilist_updated_at, anime.anilist_updated_at),
               last_fetched_at    = excluded.last_fetched_at,
               expires_at         = excluded.expires_at,
@@ -123,7 +126,7 @@ export function upsertOps(mediaList) {
         m.season ?? null, m.seasonYear ?? null,
         m.popularity ?? null, m.averageScore ?? null,
         m.isAdult ? 1 : 0,
-        dataJson,
+        dataJson, br,
         m.updatedAt ?? null, now, expiresAt, now,
       ],
     });

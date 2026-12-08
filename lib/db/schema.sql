@@ -29,8 +29,10 @@ CREATE TABLE IF NOT EXISTS anime (
   anilist_updated_at  INTEGER,                    -- AniList Media.updatedAt
   last_fetched_at     INTEGER NOT NULL,           -- when WE last fetched (epoch s)
   expires_at          INTEGER NOT NULL,           -- TTL deadline (epoch s)
-  last_accessed_at    INTEGER NOT NULL            -- last user read (epoch s)
+  last_accessed_at    INTEGER NOT NULL,           -- last user read (epoch s)
+  br                  BLOB                        -- champs lourds en brotli (lib/db/animeData.mjs) ; NULL = data entier
 );
+-- Base existante (08/12/2026) : ALTER TABLE anime ADD COLUMN br BLOB;
 
 CREATE INDEX IF NOT EXISTS idx_anime_status        ON anime(status);
 CREATE INDEX IF NOT EXISTS idx_anime_format        ON anime(format);

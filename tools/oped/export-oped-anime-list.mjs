@@ -28,6 +28,7 @@
  */
 import fs from "node:fs";
 import { createClient } from "@libsql/client";
+import { lireData } from "../../lib/db/animeData.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -222,7 +223,7 @@ const PAGE = 250;
 const titleRowsAll = [];
 for (let offset = 0; ; offset += PAGE) {
   const page = await db.execute({
-    sql: "SELECT id, data FROM anime WHERE data IS NOT NULL LIMIT ? OFFSET ?",
+    sql: "SELECT id, data, br FROM anime WHERE data IS NOT NULL LIMIT ? OFFSET ?",
     args: [PAGE, offset],
   });
   titleRowsAll.push(...page.rows);
@@ -231,7 +232,8 @@ for (let offset = 0; ; offset += PAGE) {
 const titlesById = new Map();
 for (const row of titleRowsAll) {
   let d;
-  try { d = JSON.parse(String(row.data)); } catch { continue; }
+  d = lireData(row.data, row.br);
+  if (!d) continue;
   const t = d?.title ?? {};
   const all = [t.romaji, t.english, t.native, ...(d?.synonyms ?? [])];
   const tokens = new Set();
@@ -562,11 +564,16 @@ if (args.tout) {
   //     nombre d'episodes est EXACTEMENT celui de la suite (sinon : saison
   //     mal numerotee chez eux, on ne devine pas). Le dossier porte son propre
   //     `slug` (le lot lit season.slug avant entry.slug).
-  const prequel = new Map((await db.execute(`SELECT a.id AS id, json_extract(e.value,'$.node.id') AS p
-      FROM anime a, json_each(a.data,'$.relations.edges') e
-      WHERE json_extract(e.value,'$.relationType') = 'PREQUEL'
-        AND json_extract(e.value,'$.node.format') IN ('TV','TV_SHORT','ONA')`)).rows
-    .map((r) => [Number(r.id), Number(r.p)]));
+  /* Lu en JS sur les lignes du début : `relations` est compressée dans `br`
+     (lib/db/animeData.mjs), json_each ne la voit plus. Même règle que la
+     requête d'avant : la dernière PREQUEL série d'une fiche l'emporte. */
+  const prequel = new Map();
+  for (const row of titleRowsAll) {
+    for (const e of lireData(row.data, row.br)?.relations?.edges ?? []) {
+      if (e?.relationType === "PREQUEL" && ["TV", "TV_SHORT", "ONA"].includes(e?.node?.format) && e.node.id)
+        prequel.set(Number(row.id), Number(e.node.id));
+    }
+  }
   const panneau = new Map();
   for (const x of (await db.execute(`SELECT slug, dossier, langue, anilist_fiche, nb_ep FROM as_panneau
       WHERE anilist_fiche IS NOT NULL AND dossier GLOB 'saison[0-9]*' AND langue IN ('vostfr','vf') AND nb_ep > 0`)).rows) {

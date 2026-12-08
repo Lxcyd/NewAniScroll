@@ -40,6 +40,7 @@ import {
   chargerEnv, baseAnime, baseImages, maintenant, duree, preparerChaine,
 } from "./socle.mjs";
 import { normaliserTitre, serieConfirmee } from "../../lib/wallhaven/criteres.js";
+import { lireData } from "../../lib/db/animeData.mjs";
 
 chargerEnv();
 const args = process.argv.slice(2);
@@ -75,13 +76,11 @@ const titres = new Map(); // id -> [titres bruts]
 const parForme = new Map(); // forme -> Set(id)
 const relations = [];
 const ids = (await anime.execute("SELECT id FROM anime WHERE is_adult = 0 AND data IS NOT NULL")).rows.map((r) => Number(r.id));
-for (let i = 0; i < ids.length; i += 500) {
-  const lot = ids.slice(i, i + 500);
+for (let i = 0; i < ids.length; i += 200) { // 200 : `data` entier est lu, la reponse Hrana a un plafond
+  const lot = ids.slice(i, i + 200);
   const r = await anime.execute({
     sql: `SELECT id, json_extract(data,'$.title.romaji') ro, json_extract(data,'$.title.english') en,
-            json_extract(data,'$.title.native') na, json_extract(data,'$.synonyms') syn,
-            (SELECT json_group_array(json_extract(e.value,'$.relationType') || ':' || json_extract(e.value,'$.node.id'))
-               FROM json_each(json_extract(data,'$.relations.edges')) e) rel
+            json_extract(data,'$.title.native') na, json_extract(data,'$.synonyms') syn, data, br
           FROM anime WHERE id IN (${lot.map(() => "?").join(",")})`,
     args: lot,
   });
@@ -99,7 +98,8 @@ for (let i = 0; i < ids.length; i += 500) {
     for (const s of t) for (const f of formes(s).concat(formes(sansParenthese(s)))) ajouter(f);
     // Synonymes : souvent des abreviations (« SnK », « AoT ») ; 4 caracteres au moins.
     for (const s of syn) for (const f of formes(s)) if (f.length >= 4) ajouter(f);
-    let rel = []; try { rel = JSON.parse(String(x.rel || "[]")); } catch {}
+    /* `relations` est compressée dans `br` (lib/db/animeData.mjs) : décodée ici. */
+    const rel = (lireData(x.data, x.br)?.relations?.edges ?? []).map((e) => `${e?.relationType}:${e?.node?.id}`);
     for (const e of rel) {
       const [type, autre] = String(e).split(":");
       if (LIENS.has(type)) relations.push([id, Number(autre), type]);

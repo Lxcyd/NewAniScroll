@@ -66,6 +66,7 @@ import crypto from "node:crypto";
 import { parseDescription, synopsisKeyText } from "../../lib/anime/synopsis.mjs";
 import { translateText } from "../../lib/i18n/googleTranslate.mjs";
 import { DAY, FIELDS, upsertOps } from "./anime-catalogue.mjs";
+import { lireData } from "../../lib/db/animeData.mjs";
 
 // ─── CLI ─────────────────────────────────────────────────────────────────
 const args = new Set(process.argv.slice(2));
@@ -442,7 +443,7 @@ async function translateSynopses() {
     const room = MAX_TRANSLATIONS - todo.length;
     if (room > 0) {
       const r = await db.execute({
-        sql: `SELECT a.id, a.data FROM anime a
+        sql: `SELECT a.id, a.data, a.br FROM anime a
                WHERE a.popularity IS NOT NULL
                  AND NOT EXISTS (SELECT 1 FROM synopsis_tr t WHERE t.lang = ? AND t.anime_id = a.id)
                ORDER BY a.popularity DESC LIMIT ?`,
@@ -453,7 +454,7 @@ async function translateSynopses() {
         const id = Number(row.id);
         if (queued.has(id) || todo.length >= MAX_TRANSLATIONS) continue;
         let src = "";
-        try { src = parseDescription(JSON.parse(String(row.data))?.description).text; } catch {}
+        try { src = parseDescription(lireData(row.data, row.br)?.description).text; } catch {}
         if (src) todo.push({ id, src });
       }
     }

@@ -1,5 +1,6 @@
 import { getTursoClient } from "./turso";
 import { hasInfoShape } from "@/lib/anime/infoShape";
+import { lireData, ecrireData } from "./animeData.mjs";
 
 /**
  * Anime cache — read/write helpers around the `anime` Turso table.
@@ -96,7 +97,7 @@ export async function getCachedAnime(id: number): Promise<CachedAnime | null> {
   const now = Math.floor(Date.now() / 1000);
 
   const r = await db.execute({
-    sql: `SELECT id, status, data, last_fetched_at, expires_at
+    sql: `SELECT id, status, data, br, last_fetched_at, expires_at
             FROM anime WHERE id = ?`,
     args: [id],
   });
@@ -119,7 +120,7 @@ export async function getCachedAnime(id: number): Promise<CachedAnime | null> {
 
   return {
     id: Number(row.id),
-    data: typeof row.data === "string" ? JSON.parse(row.data) : row.data,
+    data: lireData(row.data, row.br),
     status: row.status as AnimeStatus | null,
     lastFetchedAt: Number(row.last_fetched_at),
     expiresAt: Number(row.expires_at),
@@ -140,14 +141,14 @@ export async function getCachedAnimeMany(ids: number[]): Promise<Map<number, Cac
   if (!db || ids.length === 0) return out;
   const now = Math.floor(Date.now() / 1000);
   const r = await db.execute({
-    sql: `SELECT id, status, data, last_fetched_at, expires_at
+    sql: `SELECT id, status, data, br, last_fetched_at, expires_at
             FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`,
     args: ids,
   });
   for (const row of r.rows as any[]) {
     out.set(Number(row.id), {
       id: Number(row.id),
-      data: typeof row.data === "string" ? JSON.parse(row.data) : row.data,
+      data: lireData(row.data, row.br),
       status: row.status as AnimeStatus | null,
       lastFetchedAt: Number(row.last_fetched_at),
       expiresAt: Number(row.expires_at),
@@ -243,12 +244,12 @@ export async function upsertAnime(media: any): Promise<void> {
   let existing: any = null;
   try {
     const r = await db.execute({
-      sql: "SELECT data FROM anime WHERE id = ?",
+      sql: "SELECT data, br FROM anime WHERE id = ?",
       args: [id],
     });
     if (r.rows.length > 0) {
-      const raw = (r.rows[0] as any).data;
-      existing = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const row = r.rows[0] as any;
+      existing = lireData(row.data, row.br);
     }
   } catch {
     // ignore — we'll just write the new payload as-is
@@ -276,7 +277,7 @@ export async function upsertAnime(media: any): Promise<void> {
   const expiresAt = now + ttl;
 
   const synonymsStr = Array.isArray(merged.synonyms) ? merged.synonyms.join(" ") : "";
-  const dataJson = JSON.stringify(merged);
+  const { data: dataJson, br } = ecrireData(merged);
 
   // Single transaction so the main row and the FTS row stay in sync.
   // Hot columns use COALESCE(excluded.X, anime.X) so a partial caller (no
@@ -286,9 +287,9 @@ export async function upsertAnime(media: any): Promise<void> {
     {
       sql: `INSERT INTO anime
               (id, id_mal, status, format, type, season, season_year,
-               popularity, average_score, is_adult, data,
+               popularity, average_score, is_adult, data, br,
                anilist_updated_at, last_fetched_at, expires_at, last_accessed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               id_mal             = COALESCE(excluded.id_mal,             anime.id_mal),
               status             = COALESCE(excluded.status,             anime.status),
@@ -300,6 +301,7 @@ export async function upsertAnime(media: any): Promise<void> {
               average_score      = COALESCE(excluded.average_score,      anime.average_score),
               is_adult           = excluded.is_adult,
               data               = excluded.data,
+              br                 = excluded.br,
               anilist_updated_at = COALESCE(excluded.anilist_updated_at, anime.anilist_updated_at),
               last_fetched_at    = excluded.last_fetched_at,
               expires_at         = excluded.expires_at,
@@ -316,6 +318,7 @@ export async function upsertAnime(media: any): Promise<void> {
         merged.averageScore ?? null,
         merged.isAdult ? 1 : 0,
         dataJson,
+        br,
         merged.updatedAt ?? null,
         now,
         expiresAt,
@@ -384,7 +387,7 @@ export async function searchAnime(query: string, limit = 20): Promise<any[]> {
      ordering is arbitrary anyway. Final ranking stays popularity, so what the
      palette shows is ordered exactly as before. */
   const r = await db.execute({
-    sql: `SELECT a.data
+    sql: `SELECT a.data, a.br
             FROM (SELECT rowid FROM anime_fts
                    WHERE anime_fts MATCH ?
                    ORDER BY rank
@@ -395,9 +398,7 @@ export async function searchAnime(query: string, limit = 20): Promise<any[]> {
     args: [ftsQuery, SEARCH_CANDIDATES, limit],
   });
 
-  return r.rows.map((row: any) =>
-    typeof row.data === "string" ? JSON.parse(row.data) : row.data
-  );
+  return r.rows.map((row: any) => lireData(row.data, row.br));
 }
 
 /**
@@ -453,7 +454,7 @@ export async function listAnime(
   })();
 
   const r = await db.execute({
-    sql: `SELECT data
+    sql: `SELECT data, br
             FROM anime
            WHERE is_adult = 0
              AND data IS NOT NULL
@@ -463,9 +464,7 @@ export async function listAnime(
     args: [limit],
   });
 
-  return r.rows.map((row: any) =>
-    typeof row.data === "string" ? JSON.parse(row.data) : row.data
-  );
+  return r.rows.map((row: any) => lireData(row.data, row.br));
 }
 
 /**

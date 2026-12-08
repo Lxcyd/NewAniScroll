@@ -223,6 +223,18 @@ Chaque étape se vérifie avant de passer à la suivante.
    - Vérification : une panne AniList simulée (`simulateDown`) ne ralentit rien.
 6. **Compression de `anime.data`**, `characters` et `streamingEpisodes` retirés.
    - Vérification : taille ÷ 5, toutes les lectures du JSON adaptées.
+   - **08/12, phase 1 faite (dev)** : lib/db/animeData.mjs. `data` garde les
+     champs légers en clair (le SQL `json_extract` des outils et de l'admin ne
+     change pas), `br` (BLOB brotli, colonne ajoutée le 08/12) les lourds :
+     relations, recommandations, tags, liens, classements, studios, synopsis.
+     Mesuré sur 240 lignes : 14,2 → 2,8 Ko (÷ 5,1), aller-retour identique,
+     8 ms d'encodage par titre. Table : 264 Mo aujourd'hui → ~55 Mo.
+   - Lecteur bi-format partout (lib/db/anime.ts, refresh-cache, exporteur
+     OP/ED, wallhaven/attribuer) ; écriture compressée **éteinte**
+     (`ECRIRE_COMPRESSE = false`) car prod et dev partagent la base.
+   - **Phase 2, après la release de la phase 1 en prod** : passer
+     `ECRIRE_COMPRESSE` à vrai, pousser, puis `node tools/cache/compress-anime.mjs`
+     (~46 000 lignes lues, une fois).
 7. **Mesure finale** avec le banc `parcours-visuel.mjs` : clics de fiche sur
    des titres pris au hasard.
 
