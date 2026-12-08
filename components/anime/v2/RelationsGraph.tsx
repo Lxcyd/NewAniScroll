@@ -2783,7 +2783,7 @@ export default function RelationsGraph({
              Luc le 09/12, a la place des cartes fantomes). Surtout pas une grille
              vide + texte gris, qui se lirait « aucune relation ». */
           <div style={gStyles.skeleton} aria-busy="true">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-action" />
+            <span className="h-14 w-14 animate-spin rounded-full border-4 border-white/20 border-t-action" />
           </div>
         ) : nodes.length === 0 ? (
           /* Empty means EMPTY — nothing came back at all.
