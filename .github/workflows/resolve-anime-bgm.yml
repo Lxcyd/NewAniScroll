@@ -15,7 +15,7 @@
 #
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (base cache).
 
-name: resolve-anime-bgm
+name: "[Musique] resolve-anime-bgm"
 
 on:
   schedule:

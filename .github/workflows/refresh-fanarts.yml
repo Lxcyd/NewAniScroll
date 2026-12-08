@@ -15,7 +15,7 @@
 #   TURSO_AUTH_TOKEN
 #   FANART_API_KEY
 
-name: refresh-fanarts
+name: "[Images] refresh-fanarts"
 
 on:
   schedule:

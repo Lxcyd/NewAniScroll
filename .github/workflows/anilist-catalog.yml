@@ -13,7 +13,7 @@
 #
 # Aucune invocation Vercel, aucune base : seulement l'API publique d'AniList.
 
-name: anilist-catalog
+name: "[Données] anilist-catalog"
 
 on:
   schedule:

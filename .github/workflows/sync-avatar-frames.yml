@@ -10,7 +10,7 @@
 #
 # Secrets requis : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (les memes que sync-dub-catalog).
 
-name: sync-avatar-frames
+name: "[Profil] sync-avatar-frames"
 
 on:
   schedule:

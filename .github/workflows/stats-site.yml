@@ -14,7 +14,7 @@
 # Chaque heure, en plus : la seule section « automatisations » (l'API GitHub,
 # zero ligne Turso lue) — un echec de workflow apparait dans l'heure.
 
-name: stats-site
+name: "[Stats] stats-site"
 
 on:
   schedule:

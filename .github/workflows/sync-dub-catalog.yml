@@ -26,7 +26,7 @@
 #   TURSO_DATABASE_URL   -> la base aniscroll-cache
 #   TURSO_AUTH_TOKEN
 
-name: sync-dub-catalog
+name: "[Lecteurs] sync-dub-catalog"
 
 on:
   schedule:

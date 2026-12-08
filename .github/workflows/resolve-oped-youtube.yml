@@ -29,7 +29,7 @@
 #   TURSO_DATABASE_URL   → la base aniscroll-cache
 #   TURSO_AUTH_TOKEN
 
-name: resolve-oped-youtube
+name: "[Musique] resolve-oped-youtube"
 
 on:
   schedule:

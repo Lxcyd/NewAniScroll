@@ -14,7 +14,7 @@
 #   TURSO_DATABASE_URL   → the aniscroll-cache database
 #   TURSO_AUTH_TOKEN
 
-name: refresh-fribb
+name: "[Données] refresh-fribb"
 
 on:
   schedule:
