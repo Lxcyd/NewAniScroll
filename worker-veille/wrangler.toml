@@ -20,7 +20,7 @@ crons = ["*/10 * * * *"]
 [vars]
 REPO = "Lxcyd/NewAniScroll"
 # La branche dont la tâche est lancée. dev pendant les essais, main ensuite.
-REF = "dev"
+REF = "main"
 
 [observability]
 enabled = true
