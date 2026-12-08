@@ -184,31 +184,8 @@ export async function buildFicheProps(o: FichePropsOpts) {
      demandee a 0,3 s, arrivee a 9 s. La couverture se charge par son <img>. */
   if (coverUrl && !o.initialUA) onPreload?.(coverUrl);
 
-  const seasonInfoP = soft(resolveSeasonChain(id), { number: null, total: null } as any);
-  const seasonListP = soft(resolveSeasonList(id), [] as SeasonEntry[]);
-  const bonusFilmsP = soft(resolveBonusFilms(id), [] as FilmVariant[]);
-  const malMetaP = getMalMeta(info?.idMal, { waitMs: MAL_WAIT_MS, onLate: o.onPartial }).catch(() => null);
-  /* Une ligne Turso : le vrai nombre de personnages, pour le badge. */
-  const charTotalP = totalAnimeCharacters(id);
-  // Un refus hors ligne qui arrive avant le Promise.all ne doit pas rester
-  // « non géré » : il est relu par l'await plus bas.
-  for (const p of [seasonInfoP, seasonListP, bonusFilmsP]) p.catch(() => {});
-
-  // Single-row Turso reads, typically <50 ms. When TMDB_API_KEY is unset
-  // getTmdbAnimeImages returns without touching anything.
-  const [fanarts, tmdb] = await Promise.all([
-    loadFanarts(id).catch(() => null),
-    getTmdbAnimeImages(id).catch(() => ({ backdrop: null, logo: null })),
-  ]);
-  mark?.("fanarts");
-  const initialTitleImage = pickTitleImage(fanarts, tmdb.logo, id);
-  const fanartsMeta = toFanartsMeta(fanarts);
-  // No clearart preload header: the <img> may swap to assets.fanart.tv on
-  // proxy error, leaving a proxy-URL preload unconsumed ("preloaded but not
-  // used"). preconnect handles the latency.
-
-  /* Chaque tâche signe son arrivée (07/12/2026) : une fiche froide met ~1 s
-     ici sur dev, et l'en-tête ne disait pas laquelle. */
+  /* Chaque tâche signe SA fin (08/12/2026) : avant, les marques ne partaient
+     qu'après l'attente fanarts + TMDB, et tout semblait finir à la même date. */
   const t = <T,>(nom: string, p: Promise<T>) =>
     p.then(
       (v) => (mark?.(nom), v),
@@ -217,13 +194,35 @@ export async function buildFicheProps(o: FichePropsOpts) {
         throw e;
       },
     );
+  const seasonInfoP = t("saison", soft(resolveSeasonChain(id), { number: null, total: null } as any));
+  const seasonListP = t("saisons", soft(resolveSeasonList(id), [] as SeasonEntry[]));
+  const bonusFilmsP = t("films", soft(resolveBonusFilms(id), [] as FilmVariant[]));
+  const malMetaP = t("mal", getMalMeta(info?.idMal, { waitMs: MAL_WAIT_MS, onLate: o.onPartial }).catch(() => null));
+  /* Une ligne Turso : le vrai nombre de personnages, pour le badge. */
+  const charTotalP = t("persos", totalAnimeCharacters(id));
+  // Un refus hors ligne qui arrive avant le Promise.all ne doit pas rester
+  // « non géré » : il est relu par l'await plus bas.
+  for (const p of [seasonInfoP, seasonListP, bonusFilmsP]) p.catch(() => {});
+
+  // Single-row Turso reads, typically <50 ms. When TMDB_API_KEY is unset
+  // getTmdbAnimeImages returns without touching anything.
+  const [fanarts, tmdb] = await Promise.all([
+    t("fanarts", loadFanarts(id)).catch(() => null),
+    t("tmdb", getTmdbAnimeImages(id)).catch(() => ({ backdrop: null, logo: null })),
+  ]);
+  const initialTitleImage = pickTitleImage(fanarts, tmdb.logo, id);
+  const fanartsMeta = toFanartsMeta(fanarts);
+  // No clearart preload header: the <img> may swap to assets.fanart.tv on
+  // proxy error, leaving a proxy-URL preload unconsumed ("preloaded but not
+  // used"). preconnect handles the latency.
+
   const [heroBanner, seasonInfo, seasonList, bonusFilms, malMeta, charTotal] = await Promise.all([
     t("banner", resolveHeroBanner(info?.bannerImage, tmdb.backdrop)).catch(() => null),
-    t("saison", seasonInfoP),
-    t("saisons", seasonListP),
-    t("films", bonusFilmsP),
-    t("mal", malMetaP),
-    t("persos", charTotalP),
+    seasonInfoP,
+    seasonListP,
+    bonusFilmsP,
+    malMetaP,
+    charTotalP,
     t("pending", o.pending ?? Promise.resolve()),
   ]);
   if (heroBanner) onPreload?.(heroBanner);
