@@ -60,6 +60,9 @@ type UserDataTypes = {
   watchId: string;
 };
 
+/** Cartes visibles à l'ouverture d'une rangée (bureau : ~7) ; au-delà, priorité basse. */
+const VISIBLE_CARDS = 8;
+
 interface SlicedDataTypes {
   id: string | number;
   slug?: string;
@@ -213,7 +216,9 @@ export default function Content({
      pas dans la partie visible de la rangée : chaque cran vers la droite
      révélait 2 à 5 cases vides sur 7, pleines 70-620 ms plus tard (mesuré en
      prod). Quand la rangée approche de l'écran, ses 15 affiches au plus
-     (~29 Ko chacune) partent toutes ; les rangées lointaines attendent. */
+     (~29 Ko chacune) partent toutes ; les rangées lointaines attendent.
+     Celles au-delà de VISIBLE_CARDS (cachées à droite) en priorité BASSE : les
+     affiches visibles d'une rangée qui arrive passent devant elles. */
   const [rowNear, setRowNear] = useState(false);
   useEffect(() => {
     const el = ref.current;
@@ -487,7 +492,7 @@ export default function Content({
           ref={ref}
         >
           {ids !== "recentlyWatched"
-            ? slicedData?.map((anime) => {
+            ? slicedData?.map((anime, idx) => {
                 const progress = og?.find((i: any) => i.mediaId === anime.id);
 
                 // Carousel posters are 135-185 CSS px wide, so they take the
@@ -583,6 +588,7 @@ export default function Content({
                             width={500}
                             height={300}
                             loading={imgLoading}
+                            fetchPriority={idx < VISIBLE_CARDS ? "auto" : "low"}
                             className="z-20 h-[190px] w-[135px] lg:h-[265px] lg:w-[185px] object-cover rounded-md brightness-90"
                           />
                         )}
@@ -649,7 +655,7 @@ export default function Content({
                     return true;
                   })
                   ?.slice(0, 10)
-                  .map((i) => {
+                  .map((i, idx) => {
                   const time = i.timeWatched;
                   const duration = i.duration;
                   let prog = time && duration ? (time / duration) * 100 : 0;
@@ -730,6 +736,7 @@ export default function Content({
                             width={320}
                             height={180}
                             loading={imgLoading}
+                            fetchPriority={idx < VISIBLE_CARDS ? "auto" : "low"}
                             alt="Episode Thumbnail"
                             // h-full + object-cover so the image fills the
                             // whole 16:9 card regardless of the source ratio
