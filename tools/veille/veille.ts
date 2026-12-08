@@ -19,8 +19,8 @@
  *   - TOUT LE RESTE : relu une fois par TAIL_EVERY_S, les plus anciens d'abord.
  *
  * COÛT TURSO (la contrainte, CLAUDE.md) : l'état (empreinte, statut,
- * popularité, date de relecture par titre) vit dans un FICHIER que la tâche
- * GitHub garde d'un passage à l'autre (actions/cache), pas dans Turso. Un
+ * popularité, date de relecture par titre) vit dans Cloudflare KV (voir
+ * chargerEtat), pas dans Turso. Un
  * passage normal ne LIT AUCUNE ligne : il n'écrit que les titres changés. Un
  * fichier perdu se reconstruit en une lecture de la table (~23 000 lignes,
  * une fois) ; les titres dont l'empreinte est alors inconnue sont réécrits à
@@ -40,6 +40,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { createClient } from "@libsql/client";
 // @ts-ignore — module JS partagé avec la tâche de nuit
 import { FIELDS, upsertOps } from "../cache/anime-catalogue.mjs";
@@ -114,11 +115,34 @@ type Etat = { v: 1; maxId: number; titres: Record<string, Titre>; tmdb?: EtatTmd
 
 const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN! });
 
-async function chargerEtat(): Promise<Etat> {
-  if (fs.existsSync(ETAT)) {
-    const e = JSON.parse(fs.readFileSync(ETAT, "utf8")) as Etat;
-    if (e?.v === 1 && e.titres) return e;
+/* L'ÉTAT VIT DANS CLOUDFLARE KV (08/12/2026), pas dans actions/cache : le
+   cache GitHub du dépôt est plein (~9 Go des lots OP/ED, renouvelés toutes les
+   6 h) et GitHub y efface les entrées les plus anciennes — l'état du premier
+   passage avait disparu au second, d'où 23 000 lignes Turso relues. KV : une
+   écriture par passage (144/j sur 1 000 gratuites), valeur gzip (~140 Ko). Le
+   fichier local reste le repli (essais hors GitHub). */
+const KV_CLE = "veille:etat:v1";
+function kvUrl(): string | null {
+  const { CF_ACCOUNT_ID: a, CF_KV_NAMESPACE_ID: n, CF_KV_API_TOKEN: t } = process.env;
+  if (!a || !n || !t) return null;
+  return `https://api.cloudflare.com/client/v4/accounts/${a}/storage/kv/namespaces/${n}/values/${encodeURIComponent(KV_CLE)}`;
+}
+const kvAuth = () => ({ Authorization: `Bearer ${process.env.CF_KV_API_TOKEN}` });
+
+async function lireEtatBrut(): Promise<Etat | null> {
+  const url = kvUrl();
+  if (url) {
+    const r = await fetch(url, { headers: kvAuth() });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`KV lecture HTTP ${r.status}`); // jamais reconstruire sur une panne
+    return JSON.parse(zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"));
   }
+  return fs.existsSync(ETAT) ? JSON.parse(fs.readFileSync(ETAT, "utf8")) : null;
+}
+
+async function chargerEtat(): Promise<Etat> {
+  const e = await lireEtatBrut();
+  if (e?.v === 1 && e.titres) return e;
   /* Une lecture de la table, une fois : ~1 ligne lue par titre. */
   console.log("état absent : reconstruit depuis la table anime");
   const r = await db.execute("SELECT id, status, popularity FROM anime");
@@ -133,7 +157,13 @@ async function chargerEtat(): Promise<Etat> {
   return { v: 1, maxId, titres };
 }
 
-function sauverEtat(e: Etat) {
+async function sauverEtat(e: Etat) {
+  const url = kvUrl();
+  if (url) {
+    const r = await fetch(url, { method: "PUT", headers: kvAuth(), body: zlib.gzipSync(JSON.stringify(e)) });
+    if (!r.ok) throw new Error(`KV écriture HTTP ${r.status}`);
+    return;
+  }
   fs.mkdirSync(path.dirname(ETAT), { recursive: true });
   fs.writeFileSync(ETAT, JSON.stringify(e));
 }
@@ -389,10 +419,10 @@ async function main() {
       prefixes: [...(etat.cf?.prefixes ?? []), ...nouv.prefixes],
       files: [...(etat.cf?.files ?? []), ...nouv.files],
     };
-    sauverEtat(etat);
+    await sauverEtat(etat);
     etat.cf = await purgerCf(etat.cf, t0 + MAX_MS + 3 * 60_000);
     cfReste = etat.cf.prefixes.length + etat.cf.files.length;
-    sauverEtat(etat);
+    await sauverEtat(etat);
   }
   const restants = dus.length;
   console.log(
