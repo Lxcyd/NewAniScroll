@@ -1,4 +1,6 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import v2 from "./styles.module.css";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
@@ -522,11 +524,16 @@ export default function ScoresTab({ info, seasonList }: Props) {
     </>
   );
 
+  // Porte dans <body>, comme le graphe des relations : rendu dans l'onglet, un
+  // ancetre (transform / contexte d'empilement) piegeait le `fixed` et le
+  // z-index, et l'affiche, le logo, les recommandations passaient par-dessus.
+  // Hors de la fiche, les variables (--txt-*, --line...) viennent de `.tokens`.
   if (fullscreen) {
-    return (
-      <div style={s.fsOverlay}>
+    return createPortal(
+      <div className={v2.tokens} style={s.fsOverlay}>
         <div style={s.fsInner}>{body}</div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
@@ -936,6 +943,9 @@ const s: Record<string, CSSProperties> = {
     inset: 0,
     zIndex: 10000,
     background: "var(--surface-bg, #0e0e16)",
+    color: "var(--txt-0)",
+    fontFamily: '"Inter", system-ui, sans-serif',
+    boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
   },
