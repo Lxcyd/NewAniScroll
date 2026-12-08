@@ -13,7 +13,7 @@
 # Secret requis : CF_PURGE_TOKEN (Cache Purge seulement, cree par
 # tools/cloudflare/purge-token.mjs).
 
-name: purge-cf-cache
+name: "[Déploiement] purge-cf-cache"
 
 on:
   deployment_status:

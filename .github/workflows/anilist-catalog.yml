@@ -13,11 +13,12 @@
 #
 # Aucune invocation Vercel, aucune base : seulement l'API publique d'AniList.
 
-name: anilist-catalog
+name: "[Données] anilist-catalog"
 
+# Depuis le 08/12/2026 ce travail est le job `anilist` de copies-externes.yml.
+# Ce fichier ne garde que le lancement a la main, en filet, et sera supprime
+# apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "23 4 * * *" # 04:23 UTC, a l'ecart des autres crons du depot
   workflow_dispatch:
     inputs:
       full:

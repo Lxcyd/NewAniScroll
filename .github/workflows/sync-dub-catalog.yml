@@ -26,11 +26,12 @@
 #   TURSO_DATABASE_URL   -> la base aniscroll-cache
 #   TURSO_AUTH_TOKEN
 
-name: sync-dub-catalog
+name: "[Lecteurs] sync-dub-catalog"
 
+# Depuis le 08/12/2026 ce travail est le job `mydublist` de copies-externes.yml.
+# Ce fichier ne garde que le lancement a la main, en filet, et sera supprime
+# apres un premier passage vert du nouveau job.
 on:
-  schedule:
-    - cron: "55 3 * * *" # 03:55 UTC, apres la synchro du catalogue frembed
   workflow_dispatch:
     inputs:
       dry:

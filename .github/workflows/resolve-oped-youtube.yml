@@ -29,7 +29,7 @@
 #   TURSO_DATABASE_URL   → la base aniscroll-cache
 #   TURSO_AUTH_TOKEN
 
-name: resolve-oped-youtube
+name: "[Musique] resolve-oped-youtube"
 
 on:
   schedule:
@@ -42,6 +42,11 @@ on:
         required: false
         type: string
         default: "120"
+      bgm_top:
+        description: "BGM : nombre d'animes a traiter"
+        required: false
+        type: string
+        default: "200"
 
 jobs:
   resolve:
@@ -110,3 +115,61 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
           node tools/oped/dump-resolved-ids.mjs --out=/tmp/after.json
+
+  # ── Ex-resolve-anime-bgm.yml (fusionne le 08/12/2026), copie mot pour mot ───
+  # Les BGM (bande originale) en version complete sur YouTube -> `anime_bgm`
+  # (servie par /api/v2/anisongs, pastille « BGM » du studio). Chaine et
+  # garde-fous : en-tete de tools/ost-resolver/bgm.py. APRES le job `resolve` :
+  # meme instance Piped (benevole), qu'on ne sollicite jamais deux fois a la
+  # fois ; l'horaire (« 04:00, apres 03:00 ») ne le garantissait pas, les crons
+  # GitHub partant avec des heures de retard. Lance meme si `resolve` a echoue.
+  # L'etat est la table (tools/music/import-anime-bgm.mjs --done).
+  bgm:
+    needs: resolve
+    if: ${{ !cancelled() }}
+    concurrency:
+      group: resolve-anime-bgm
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer le strict necessaire
+        # Meme raison que resolve-oped-youtube : pas tout le site (sharp).
+        run: mv package.json /tmp/pkg.json; rm -f package-lock.json; ok=1; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && ok=0 && break; sleep 20; done; mv /tmp/pkg.json package.json; exit $ok
+
+      - name: Lire ce qui est deja fait
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        # --refresh : les animes en cours ou finis depuis moins de 12 mois,
+        # revus tous les 14 j (30 j sans BGM), 100 au plus par passage.
+        run: node tools/music/import-anime-bgm.mjs --done=tools/ost-resolver/bgm-done.json --refresh=tools/ost-resolver/bgm-refresh.json
+
+      - name: Resoudre une tranche
+        working-directory: tools/ost-resolver
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python bgm.py --top "${{ inputs.bgm_top || '200' }}" --skip-file bgm-done.json --refresh-file bgm-refresh.json --out bgm-ci.jsonl
+
+      - name: Importer dans Turso
+        if: always()
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          if [ -s tools/ost-resolver/bgm-ci.jsonl ]; then
+            node tools/music/import-anime-bgm.mjs --in=tools/ost-resolver/bgm-ci.jsonl
+          else
+            echo "Rien de nouveau sur cette tranche."
+          fi

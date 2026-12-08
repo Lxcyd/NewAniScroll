@@ -12,7 +12,7 @@
 #
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN.
 
-name: sync-aniplaylist
+name: "[Musique] sync-aniplaylist"
 
 on:
   schedule:

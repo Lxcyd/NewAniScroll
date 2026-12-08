@@ -9,7 +9,7 @@
 #      (la table que lit la galerie). Aucune requete a Wallhaven.
 #
 # Wallhaven permet 45 requetes / minute, les scripts en font 40, une seule
-# machine a la fois (`concurrency`). TROIS creneaux de 5 h 20 par jour, HORS de
+# machine a la fois (`concurrency`). Creneau de 5 h 20 au plus (un par jour depuis le 08/12), HORS de
 # la nuit (03:17-08:00 UTC) ou les copies anime-sama / voir-anime prennent les
 # 20 machines que GitHub accorde. ~88 000 images a etiqueter : ~3 jours, puis
 # chaque creneau n'a plus que l'increment et s'arrete en quelques minutes.
@@ -20,13 +20,14 @@
 #
 # Secrets : TURSO_DATABASE_URL / TURSO_AUTH_TOKEN, TURSO_FANARTS_*.
 
-name: wallhaven
+name: "[Images] wallhaven"
 
 on:
   schedule:
+    # Un seul creneau depuis le 08/12/2026 : le rattrapage est fini, un passage
+    # ne prend plus qu'une minute, et chacun lisait ~30 000 lignes Turso
+    # (~2,7 M par mois a trois par jour, pour quelques images neuves).
     - cron: "10 8 * * *"
-    - cron: "40 13 * * *"
-    - cron: "10 19 * * *"
   workflow_dispatch:
     inputs:
       minutes:
