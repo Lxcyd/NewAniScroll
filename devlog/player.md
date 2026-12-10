@@ -3901,3 +3901,8 @@ aucun « Chargement », aucun `/api/v2/source` ni segment 1 apres le clic (AoT
   lui reserve sa place (`lg:pr-16`).
 - **Reste lent** : un lecteur PROXIFIE (megaplay quand ansembed est absent,
   212503) → 1-2 s, car rien ne se precharge par le Worker (quota).
+
+### 2026-12-11 — Mobile : le lecteur suit le segment en cours de téléchargement
+- Mesure `MOBILE=1 clic-video.mjs` (téléphone émulé, 4G 9 Mbit/s, Attack on Titan) : **6,5 s** avant la 1re image. Le segment (9 Mo, 1080p) partait au toucher et `FragAvecMemoire` attendait sa fin (plafond 6 s), puis le retéléchargeait.
+- `segmentPreload.ts` garde maintenant les octets au fil de l'eau ; en mode progressif (ansembed, vidmoly, megaplay), le lecteur reçoit ceux déjà arrivés puis les suivants. **0,56 s** après correctif, un seul téléchargement du segment.
+- Canvas des emplacements de la croix soumis à Luc (A flèche dans le lecteur, B fil de retour, C coin comme la fiche, D barre du site, E actuel).
