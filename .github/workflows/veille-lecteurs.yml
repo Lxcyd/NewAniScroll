@@ -1,0 +1,56 @@
+# Veille des lecteurs par episode (10/12/2026) — tools/veille-lecteurs/veille.mjs
+#
+# Rafraichit `ep_hosts` : nouveaux episodes des titres en cours, puis les
+# verdicts les plus vieux. Budget BORNE (--max sondes /api/v2/source sur
+# dev.aniscroll.com, compte Vercel de dev ; 1 a 3 appels Worker par sonde non
+# cachee). Decision de Luc : « passif + veille bornee ».
+#
+# Un cron ne tourne que depuis la branche par defaut (main) : ce fichier ne
+# s'active qu'une fois arrive sur main. Le code, lui, est lu sur dev.
+name: "[Lecteurs] veille-lecteurs"
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Sondes au plus"
+        default: "2000"
+      ep:
+        description: "Episodes explicites (ani:ep:sub,...) — vide = nouveaux + vieux"
+        default: ""
+      dry:
+        description: "Ne rien ecrire"
+        type: boolean
+        default: false
+
+concurrency:
+  group: veille-lecteurs
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+
+      - name: Installer le strict necessaire
+        run: npm install --no-save @libsql/client@^0.17
+
+      - name: Veille
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          node tools/veille-lecteurs/veille.mjs \
+            --max=${{ inputs.max || '2000' }} \
+            ${{ inputs.ep && format('--ep={0}', inputs.ep) || '' }} \
+            ${{ inputs.dry == true && '--dry' || '' }}
