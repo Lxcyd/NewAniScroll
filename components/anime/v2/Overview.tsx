@@ -29,6 +29,7 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import TrailerTile from "./TrailerTile";
 import { loadTagDescriptions, tagDescription, useTagDescriptions } from "@/lib/anime/tagDescriptions";
 
 type Props = {
@@ -427,55 +428,65 @@ export default function Overview({ info }: Props) {
                   </span>
                 )}
               </div>
-              <a
-                href={trailerUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ ...tStyles.mainPlayer, textDecoration: "none" } as CSSProperties}
-              >
-                {info.trailer?.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={info.trailer.thumbnail}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  <div style={tStyles.playerBg} />
-                )}
-                <div style={tStyles.playerOverlay}>
-                  <div style={tStyles.bigPlay}>
-                    <svg
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="white"
-                      style={{ marginLeft: 3 }}
-                    >
-                      <polygon points="5 3 19 12 5 21" />
-                    </svg>
+              {/* YouTube : lue sur place, avec notre lecteur (11/12/2026). */}
+              {ytId ? (
+                <TrailerTile
+                  ytId={ytId}
+                  thumb={info.trailer?.thumbnail}
+                  title={pickTitle(info.title, titlePref)}
+                  site={capitalize(info.trailer?.site || "")}
+                />
+              ) : (
+                <a
+                  href={trailerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ ...tStyles.mainPlayer, textDecoration: "none" } as CSSProperties}
+                >
+                  {info.trailer?.thumbnail ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={info.trailer.thumbnail}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  ) : (
+                    <div style={tStyles.playerBg} />
+                  )}
+                  <div style={tStyles.playerOverlay}>
+                    <div style={tStyles.bigPlay}>
+                      <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="white"
+                        style={{ marginLeft: 3 }}
+                      >
+                        <polygon points="5 3 19 12 5 21" />
+                      </svg>
+                    </div>
                   </div>
-                </div>
-                <div style={tStyles.playerInfo}>
-                  <span className="mono" style={tStyles.playerKind}>
-                    OFFICIAL TRAILER
-                  </span>
-                  <div style={tStyles.playerTitle}>
-                    {pickTitle(info.title, titlePref)}
+                  <div style={tStyles.playerInfo}>
+                    <span className="mono" style={tStyles.playerKind}>
+                      OFFICIAL TRAILER
+                    </span>
+                    <div style={tStyles.playerTitle}>
+                      {pickTitle(info.title, titlePref)}
+                    </div>
+                    <div style={tStyles.playerMeta}>
+                      {capitalize(info.trailer?.site || "")}
+                    </div>
                   </div>
-                  <div style={tStyles.playerMeta}>
-                    {capitalize(info.trailer?.site || "")}
-                  </div>
-                </div>
-              </a>
+                </a>
+              )}
             </section>
           )}
 

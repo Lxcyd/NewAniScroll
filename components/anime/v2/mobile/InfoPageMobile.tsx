@@ -59,6 +59,7 @@ import dynamic from "next/dynamic";
 const RelationsGraph = dynamic(() => import("../RelationsGraph"), { ssr: false });
 import { coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import TrailerTile from "@/components/anime/v2/TrailerTile";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
 import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
@@ -850,6 +851,7 @@ function MOverview({
   seasonList?: SeasonEntry[];
 }) {
   const { t, i18n } = useTranslation();
+  const titlePref = useTitlePref();
   const [exp, setExp] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   // MAL's synopsis stands in only when AniList has none (see withMalMeta).
@@ -965,7 +967,7 @@ function MOverview({
       {trailer?.id && trailer?.site && (
         <section>
           <div style={S.kicker}>{t("anime.sectionTrailer")}</div>
-          <MTrailer trailer={trailer} bannerFallback={info.bannerImage} />
+          <MTrailer trailer={trailer} bannerFallback={info.bannerImage} title={pickTitle(info.title, titlePref)} />
         </section>
       )}
 
@@ -1333,9 +1335,11 @@ function MSiteLogo({ site, color }: { site: any; color: string }) {
 function MTrailer({
   trailer,
   bannerFallback,
+  title,
 }: {
   trailer: { id: string | null; site: string | null; thumbnail: string | null };
   bannerFallback?: string | null;
+  title: string;
 }) {
   const [playing, setPlaying] = useState(false);
   /**
@@ -1351,6 +1355,8 @@ function MTrailer({
   // After the hooks, never before: an early return above them would change the
   // hook order between renders, which React treats as a broken component.
   if (!trailer.id || !trailer.site || blocked) return null;
+  /* YouTube : lue sur place, avec notre lecteur (11/12/2026, cf. TrailerTile). */
+  if (ytId) return <TrailerTile ytId={ytId} thumb={trailer.thumbnail} title={title} />;
   const embed =
     trailer.site === "youtube" && ytId
       ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1`
