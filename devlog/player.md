@@ -3906,3 +3906,10 @@ aucun « Chargement », aucun `/api/v2/source` ni segment 1 apres le clic (AoT
 - Mesure `MOBILE=1 clic-video.mjs` (téléphone émulé, 4G 9 Mbit/s, Attack on Titan) : **6,5 s** avant la 1re image. Le segment (9 Mo, 1080p) partait au toucher et `FragAvecMemoire` attendait sa fin (plafond 6 s), puis le retéléchargeait.
 - `segmentPreload.ts` garde maintenant les octets au fil de l'eau ; en mode progressif (ansembed, vidmoly, megaplay), le lecteur reçoit ceux déjà arrivés puis les suivants. **0,56 s** après correctif, un seul téléchargement du segment.
 - Canvas des emplacements de la croix soumis à Luc (A flèche dans le lecteur, B fil de retour, C coin comme la fiche, D barre du site, E actuel).
+
+### 2026-12-11 — Page de lecture à l'instant, barre retardée, bande-annonce sur place
+- La barre du haut (RouteProgress, remplace nextjs-progressbar) n'apparaît qu'après 150 ms : une page préchauffée n'en montre plus.
+- `lib/watch/watchInstant.ts` : sur `routeChangeStart` vers une page de lecture, des props sont déposées dans `router.sdc` (info en mémoire, sinon null que la page charge elle-même). Épisode non sorti laissé au serveur ; titre retiré → `/api/v2/media` 410 → `/en/removed`.
+- Survol 150 ms / appui sur un lien de lecture : le lecteur déjà retenu est résolu pour cet épisode ; la page rejoint la résolution en vol (`sourceEnVol`).
+- Mesures dev (CDP) : « Regarder » URL 38 ms, 1re image 0,64 s, barre jamais, squelette jamais ; épisode 5 de la liste (survol 0,6 s) URL 40 ms, 1re image 1,3-2 s (la résolution de source n'a pas fini pendant le survol).
+- Bande-annonce : `TrailerTile` + `TrailerVidstack` (Vidstack, fournisseur YouTube, notre StoryboardLayout). Le clic appelle `play()` (autoplay n'est lu qu'au chargement). Pas de bouton plein écran pour l'instant (le nôtre est porté par UniversalPlayer).
