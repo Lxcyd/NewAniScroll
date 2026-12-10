@@ -1,0 +1,77 @@
+// Usage : node tools/browser-check/clic-video.mjs https://dev.aniscroll.com/fr/anime/<id> [attenteFicheMs]
+// Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [url, attenteFiche = "8000"] = process.argv.slice(2);
+const PORT = 9362;
+const ANI = (url.match(/anime\/(\d+)/) || [])[1];
+const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+  "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
+  "--no-first-run", "--disable-gpu", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900",
+], { stdio: "ignore" });
+const dors = (ms) => new Promise((r) => setTimeout(r, ms));
+for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await dors(300); } }
+const tab = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let n = 0; const wait = new Map(); const reqs = []; const fin = new Map(); const errs = [];
+ws.onmessage = (m) => {
+  const msg = JSON.parse(m.data);
+  if (msg.id && wait.has(msg.id)) { wait.get(msg.id)(msg); wait.delete(msg.id); }
+  else if (msg.method === "Runtime.exceptionThrown") errs.push(msg.params.exceptionDetails?.exception?.description?.slice(0, 300));
+  else if (msg.method === "Network.requestWillBeSent") reqs.push({ t: Date.now(), url: msg.params.request.url, id: msg.params.requestId, pile: (function f(st){ return st ? st.callFrames.slice(0,6).map(c => `${c.functionName||'?'}@${c.url.split('/').pop()}:${c.lineNumber}:${c.columnNumber}`).join(' < ') + (st.parent ? ' || ' + (st.parent.description||'') + ' ' + f(st.parent) : '') : ''; })(msg.params.initiator?.stack) });
+  else if (msg.method === "Network.loadingFinished") fin.set(msg.params.requestId, "fini " + msg.params.encodedDataLength + " o @" + Date.now());
+  else if (msg.method === "Network.loadingFailed") fin.set(msg.params.requestId, "ECHEC " + msg.params.errorText + (msg.params.canceled ? " (annule)" : "") + " @" + Date.now());
+};
+const cdp = (method, params = {}) => new Promise((res) => { const id = ++n; wait.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async (expr) => (await cdp("Runtime.evaluate", { expression: expr, returnByValue: true })).result?.result?.value;
+
+await cdp("Network.enable");
+await cdp("Runtime.enable");
+await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
+await cdp("Page.enable");
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { window.__del = []; window.__tl = []; const T = (x) => window.__tl.push(Math.round(performance.now()) + ' ' + x); const ab = SourceBuffer.prototype.appendBuffer; SourceBuffer.prototype.appendBuffer = function (b) { T('append ' + (b.byteLength||0)); return ab.call(this, b); }; const ams = MediaSource.prototype.addSourceBuffer; MediaSource.prototype.addSourceBuffer = function (m) { T('addSourceBuffer ' + m); return ams.call(this, m); }; for (const e of ['loadstart','loadedmetadata','loadeddata','canplay','playing','waiting','seeking','seeked']) document.addEventListener(e, (ev) => { if (ev.target.tagName === 'VIDEO' && !/apercu/.test(ev.target.currentSrc)) T('video ' + e + ' rs' + ev.target.readyState); }, true); window.__clic = () => T('CLIC'); try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__tl.push(Math.round(e.startTime) + ' LONGTASK ' + Math.round(e.duration) + 'ms ' + (e.attribution?.[0]?.containerSrc || '')); }).observe({ type: 'longtask', buffered: true }); } catch {} const d = Map.prototype.delete; Map.prototype.delete = function (k) { if (typeof k === 'string' && k.startsWith('${ANI}:') && this.has(k)) window.__del.push(Math.round(performance.now()) + ' ' + k + ' ' + location.pathname + ' :: ' + (new Error().stack || '').split('\\n').slice(2, 7).map(x => x.trim().replace(/https?:[^ ]*\\//, '')).join(' < ')); return d.call(this, k); }; })()` });
+await cdp("Page.navigate", { url });
+await dors(3000);
+await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Compris/.test(b.innerText))?.click()`);
+await dors(Number(attenteFiche));
+const seg = (u) => /\.(ts|m4s|mp4)(\?|$)|seg-|\/hls\/|\.jpg\?|frag/i.test(u) && !/\.m3u8/.test(u) && !/_next|\/api\//.test(u);
+const t00 = reqs[0]?.t || Date.now();
+console.log("segments pendant la fiche :", reqs.filter((r) => seg(r.url)).map((r) => `+${r.t - t00}ms ${r.url.slice(0, 90)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
+const box = await ev(`(() => { const a = [...document.querySelectorAll('[role=dialog] a[href*="/anime/watch/"], a[href*="/anime/watch/"]')].find(x => x.getBoundingClientRect().width > 0); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`);
+console.log("api pendant la fiche :", reqs.filter((r) => /\/api\/v2\/(source|availability|fiche\/X)|m3u8/.test(r.url)).map((r) => `+${r.t - t00}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
+console.log("bouton :", box?.href);
+if (!box) process.exit(1);
+await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
+await dors(600);
+console.log("api au survol :", reqs.filter((r) => r.t > Date.now() - 700 && /\/api\/v2|m3u8|\.ts\?/.test(r.url)).map((r) => r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)));
+await ev("window.__clic()");
+const t0 = Date.now();
+await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
+await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
+let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false;
+for (let i = 0; i < 300 && !tJoue; i++) {
+  const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '')); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]') }; })()`);
+  const dt = Date.now() - t0;
+  if (!tUrl && s?.p?.includes("/watch/")) tUrl = dt;
+  if (s?.txt) { if (!vuChargement) console.log('CHARGEMENT a', Date.now() - t0, 'ms :', JSON.stringify(s.quoi)); vuChargement = true; }
+  if (s?.roue) vuRoue = true;
+  if (!tVideo && s?.v) tVideo = dt;
+  if (!tImage && s?.rs >= 2) tImage = dt;
+  if (!tJoue && s?.ct > 0.05) tJoue = dt;
+  await dors(20);
+}
+console.log(`URL ${tUrl} ms | <video> ${tVideo} ms | 1re image ${tImage} ms | lecture ${tJoue} ms | « Chargement » vu: ${vuChargement} | roue vue: ${vuRoue}`);
+const apres = reqs.filter((r) => r.t >= t0);
+console.log("segments apres le clic :", apres.filter((r) => seg(r.url)).map((r) => `${r.t - t0}ms ${r.url.slice(0, 90)}`).slice(0, 6));
+console.log("api apres le clic :", apres.filter((r) => /\/api\/v2|_next\/data|\.m3u8|seasons|chunks|hls/.test(r.url) && !/cover|\.ts\?/.test(r.url)).map((r) => `${r.t - t0}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`).slice(0, 30));
+for (const r of apres.filter((r) => /api\/v2\/source/.test(r.url))) console.log("PILE", r.t - t0, r.url.slice(-50), "\n   ", r.pile.slice(0, 900));
+console.log("CHRONO :", JSON.stringify((await ev("(() => { const tl = window.__tl.slice().sort((a, b) => +a.split(' ')[0] - +b.split(' ')[0]).filter(x => !/ append /.test(x)); const i = tl.findIndex(x => / CLIC$/.test(x)); const b = +tl[i].split(' ')[0]; return tl.slice(i).slice(0, 40).map(x => (+x.split(' ')[0] - b) + 'ms ' + x.split(' ').slice(1).join(' ')); })()")), null, 1));
+console.log("SUPPRESSIONS :", JSON.stringify(await ev("window.__del"), null, 1));
+console.log("niveau :", await ev(`(() => { const v = document.querySelector('video'); return v ? v.videoWidth + 'x' + v.videoHeight : null; })()`));
+console.log("erreurs :", errs.slice(0, 5));
+chrome.kill();
+process.exit(0);

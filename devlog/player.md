@@ -3869,3 +3869,35 @@ segments Vidmoly de ~9 Mo), et risque de rechargements si la connexion ne suit p
   l'URL `/_next/data` exacte. Mesure CDP sur dev (AoT) : URL changee en 45 ms,
   aucun `/_next/data`, lecteur dans le DOM a 513 ms (resolution de la source).
 - Precharger AVANT la fiche : non (URLs de source valables 20 min, x120 cartes).
+
+## 2026-12-10 (soir) — Video prete au clic, croix de retour
+
+Mesure CDP sur dev (clic « Regarder » depuis la fiche, Chrome sans profil,
+ordinateur) : **1re image 490-600 ms apres le clic, en 1080p**, page en ~60 ms,
+aucun « Chargement », aucun `/api/v2/source` ni segment 1 apres le clic (AoT
+16498, Koori no Jouheki S2 213805). Avant : 1,1-1,4 s.
+
+- **Segment entier precharge** (lib/watch/segmentPreload.ts) : la fiche
+  telecharge le 1er segment de la MEILLEURE variante a la position de reprise,
+  flux directs seulement (jamais le Worker) ; ordinateur des la fiche, mobile a
+  l'intention. `FragAvecMemoire` (fLoader) le sert a hls.js par morceaux
+  (512 Ko puis 1 Mo, comme le reseau) ; un clic pendant le telechargement
+  attend CELUI-LA (plafond 6 s).
+- **Purge du cache de sources** : vivait dans le nettoyage de l'effet de
+  prechauffage. Trois defauts mesures : (1) relance de l'effet = source jetee
+  et repayee a chaque visite ; (2) au clic l'adresse etait encore celle de la
+  fiche → source effacee, la lecture la redemandait ; (3) la fiche se demonte
+  et se remonte a l'ajout du slug. Effet a part sur `info.id`, purge differee
+  de 2 s, epargnee si une fiche du meme titre est montee.
+- **warmChain** : `resolveSource` sans signal. Une relance retombait sur la
+  promesse annulee (`inflight`), lisait null et declarait le lecteur MORT
+  (ansembed ecarte a tort, 212503).
+- **Fournisseur HLS de Vidstack** precharge (`HLSProviderLoader.load` sur un
+  `<video>` detache, dans preloadPlayerCode) : ~200 ms de reseau en moins.
+- Prechauffe le BON episode (`watchCta` : reprise, dernier sorti, ep 1),
+  repreparation a l'intention apres 40 s, saisons et couverture partagees.
+- **Croix** (PageCloseButton) sur la page de lecture : `history.back()`, sinon
+  la fiche. Ordinateur seulement ; la rangee d'outils du panneau des episodes
+  lui reserve sa place (`lg:pr-16`).
+- **Reste lent** : un lecteur PROXIFIE (megaplay quand ansembed est absent,
+  212503) → 1-2 s, car rien ne se precharge par le Worker (quota).
