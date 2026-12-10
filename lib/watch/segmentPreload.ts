@@ -25,7 +25,22 @@ const MAX_ENTREES = 2;
 
 type Entree = { buf: ArrayBuffer; at: number };
 const magasin = new Map<string, Entree>();
-const enVol = new Map<string, Promise<boolean>>();
+
+/* Un telechargement en cours, lisible AU FIL DE L'EAU (11/12/2026) : sur
+   mobile le segment part au toucher de « Regarder », et le lecteur attendait
+   la fin des ~9 Mo avant la moindre image — 6,5 s mesurees en 4G (9 Mbit/s).
+   Il recoit maintenant les octets deja arrives, puis les suivants. */
+type Vol = {
+  morceaux: Uint8Array[];
+  recu: number;
+  total: number;
+  etat: "cours" | "ok" | "echec";
+  /** Un lecteur a pris le flux : le segment n'ira pas en memoire. */
+  pris: boolean;
+  abonnes: Set<() => void>;
+  p: Promise<boolean>;
+};
+const enVol = new Map<string, Vol>();
 
 /** La cle : l'adresse sans sa query. Un jeton tournant y vit souvent ; le
     fichier, lui, est le meme — une reextraction ne retelecharge pas 10 Mo. */
@@ -45,6 +60,16 @@ export function segmentEnMemoire(url: string): boolean {
   return !!e && Date.now() - e.at <= PEREMPTION_MS;
 }
 
+function colle(morceaux: Uint8Array[], n: number): ArrayBuffer {
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const m of morceaux) {
+    out.set(m, o);
+    o += m.byteLength;
+  }
+  return out.buffer;
+}
+
 /**
  * Telecharge un segment ENTIER et le garde. `true` si le segment est (deja) la.
  * Le jugement est le meme que la sonde qu'il remplace : une reponse 200/206
@@ -58,25 +83,44 @@ export function prechargeSegment(
   const k = cle(url);
   if (segmentEnMemoire(url)) return Promise.resolve(true);
   const deja = enVol.get(k);
-  if (deja) return deja;
+  if (deja) return deja.p;
   /* Sans le signal de la fiche : il l'annulait a chaque relance de son effet
      (8 Mo jetes puis retires, mesure le 10/12) et au clic, c'est-a-dire au
      moment precis ou le lecteur en a besoin. Un seul segment, CDN direct, rien
      au quota : on le laisse finir. */
   const { signal: _ignore, ...sansSignal } = init as any;
-  const p = fetch(url, sansSignal)
+  const vol: Vol = { morceaux: [], recu: 0, total: 0, etat: "cours", pris: false, abonnes: new Set(), p: null as any };
+  const signale = () => vol.abonnes.forEach((f) => f());
+  vol.p = fetch(url, sansSignal)
     .then(async (r) => {
-      if (!r.ok) return false;
-      const buf = await r.arrayBuffer();
-      if (!buf.byteLength) return false;
-      magasin.set(k, { buf, at: Date.now() });
-      purge();
+      if (!r.ok || !r.body) return false;
+      vol.total = Number(r.headers.get("content-length")) || 0;
+      const lecteur = r.body.getReader();
+      for (;;) {
+        const { done, value } = await lecteur.read();
+        if (done) break;
+        if (value?.byteLength) {
+          vol.morceaux.push(value);
+          vol.recu += value.byteLength;
+          signale();
+        }
+      }
+      if (!vol.recu) return false;
+      if (!vol.pris) {
+        magasin.set(k, { buf: colle(vol.morceaux, vol.recu), at: Date.now() });
+        purge();
+      }
       return true;
     })
     .catch(() => false)
-    .finally(() => enVol.delete(k));
-  enVol.set(k, p);
-  return p;
+    .then((ok) => {
+      vol.etat = ok ? "ok" : "echec";
+      enVol.delete(k);
+      signale();
+      return ok;
+    });
+  enVol.set(k, vol);
+  return vol.p;
 }
 
 /** Prend le segment (usage unique), ou `null`. */
@@ -121,18 +165,68 @@ export class FragAvecMemoire {
     const entier = contexte?.url && !contexte.rangeEnd;
     const buf = entier ? prendSegment(contexte.url) : null;
     if (buf) return this.sert(buf, contexte, config, rappels);
-    /* Clic pendant que la fiche le telecharge encore : on attend CE
-       telechargement plutot que d'en lancer un second, identique. */
+    /* Clic pendant que la fiche (ou le toucher, sur mobile) le telecharge
+       encore : on suit CE telechargement plutot que d'en lancer un second. */
     const vol = entier ? enVol.get(cle(contexte.url)) : undefined;
     if (!vol) return this.inner.load(contexte, config, rappels);
     this.inner.context = contexte;
-    /* Plafond : un telechargement bloque ne doit pas geler le lecteur. */
-    Promise.race([vol, new Promise((r) => setTimeout(r, 6000))]).then(() => {
+    const progressif = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
+    if (progressif) return this.suit(vol, contexte, config, rappels);
+    /* Sans progressif hls.js veut le segment entier de toute facon. Plafond :
+       un telechargement bloque ne doit pas geler le lecteur. */
+    Promise.race([vol.p, new Promise((r) => setTimeout(r, 6000))]).then(() => {
       if (this.fini || this.inner.stats.aborted) return;
       const b = prendSegment(contexte.url);
       if (b) this.sert(b, contexte, config, rappels);
       else this.inner.load(contexte, config, rappels);
     });
+  }
+  /** Livre les octets du telechargement en cours au fur et a mesure, par
+      paquets d'au moins `highWaterMark` (comme le FetchLoader). */
+  private suit(vol: Vol, contexte: any, config: any, rappels: any) {
+    vol.pris = true;
+    const stats = this.inner.stats;
+    const debut = performance.now();
+    stats.loading.start = debut;
+    const seuil = Math.max(64 * 1024, Number(config.highWaterMark) || 0);
+    let i = 0;
+    let envoye = 0;
+    let lot: Uint8Array[] = [];
+    let lotN = 0;
+    const pousse = () => {
+      if (!lotN) return;
+      if (!envoye) stats.loading.first = performance.now();
+      const data = colle(lot, lotN);
+      envoye += lotN;
+      stats.loaded = envoye;
+      stats.total = Math.max(vol.total, envoye);
+      lot = [];
+      lotN = 0;
+      rappels.onProgress(stats, contexte, data, null);
+    };
+    const avance = () => {
+      if (this.fini || stats.aborted) return void vol.abonnes.delete(avance);
+      while (i < vol.morceaux.length) {
+        const m = vol.morceaux[i++];
+        lot.push(m);
+        lotN += m.byteLength;
+        if (lotN >= seuil) pousse();
+      }
+      if (vol.etat === "cours") return;
+      vol.abonnes.delete(avance);
+      vol.morceaux = [];
+      if (vol.etat === "echec") {
+        /* Rien de livre : le chemin normal, comme si de rien n'etait. Sinon
+           une erreur de chargement : hls.js retente le fragment. */
+        if (!envoye && !lotN) return void this.inner.load(contexte, config, rappels);
+        return void rappels.onError?.({ code: 0, text: "segment interrompu" }, contexte, null, stats);
+      }
+      pousse();
+      stats.loading.end = performance.now();
+      rappels.onSuccess({ url: contexte.url, data: new ArrayBuffer(0), code: 200 }, stats, contexte, null);
+    };
+    vol.abonnes.add(avance);
+    Promise.resolve().then(avance);
   }
   private sert(buf: ArrayBuffer, contexte: any, config: any, rappels: any) {
     this.inner.context = contexte;

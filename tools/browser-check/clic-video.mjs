@@ -33,6 +33,15 @@ await cdp("Network.enable");
 await cdp("Runtime.enable");
 await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
 await cdp("Page.enable");
+// MOBILE=1 : telephone (390x844, tactile, 4G ~9 Mbit/s 60 ms)
+const MOBILE = !!process.env.MOBILE;
+if (MOBILE) {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await cdp("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" });
+  await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Mobile Safari/537.36" });
+  await cdp("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
+}
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { window.__del = []; window.__tl = []; const T = (x) => window.__tl.push(Math.round(performance.now()) + ' ' + x); const ab = SourceBuffer.prototype.appendBuffer; SourceBuffer.prototype.appendBuffer = function (b) { T('append ' + (b.byteLength||0)); return ab.call(this, b); }; const ams = MediaSource.prototype.addSourceBuffer; MediaSource.prototype.addSourceBuffer = function (m) { T('addSourceBuffer ' + m); return ams.call(this, m); }; for (const e of ['loadstart','loadedmetadata','loadeddata','canplay','playing','waiting','seeking','seeked']) document.addEventListener(e, (ev) => { if (ev.target.tagName === 'VIDEO' && !/apercu/.test(ev.target.currentSrc)) T('video ' + e + ' rs' + ev.target.readyState); }, true); window.__clic = () => T('CLIC'); try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__tl.push(Math.round(e.startTime) + ' LONGTASK ' + Math.round(e.duration) + 'ms ' + (e.attribution?.[0]?.containerSrc || '')); }).observe({ type: 'longtask', buffered: true }); } catch {} const d = Map.prototype.delete; Map.prototype.delete = function (k) { if (typeof k === 'string' && k.startsWith('${ANI}:') && this.has(k)) window.__del.push(Math.round(performance.now()) + ' ' + k + ' ' + location.pathname + ' :: ' + (new Error().stack || '').split('\\n').slice(2, 7).map(x => x.trim().replace(/https?:[^ ]*\\//, '')).join(' < ')); return d.call(this, k); }; })()` });
 await cdp("Page.navigate", { url });
 await dors(3000);
@@ -50,8 +59,14 @@ await dors(600);
 console.log("api au survol :", reqs.filter((r) => r.t > Date.now() - 700 && /\/api\/v2|m3u8|\.ts\?/.test(r.url)).map((r) => r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)));
 await ev("window.__clic()");
 const t0 = Date.now();
-await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
-await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
+if (MOBILE) {
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x, y: box.y }] });
+  await dors(90);
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+} else {
+  await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
+  await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
+}
 let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false;
 for (let i = 0; i < 300 && !tJoue; i++) {
   const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '')); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]') }; })()`);
