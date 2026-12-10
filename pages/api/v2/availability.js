@@ -1,5 +1,7 @@
 import { redis } from "@/lib/redis";
 import { setEdgeErrorCache } from "@/lib/http/edgeCache";
+import { waitUntil } from "@/lib/http/waitUntil";
+import { getEpHosts, putEpHosts } from "@/lib/db/epHosts";
 
 /**
  * Per-episode player availability cache.
@@ -133,7 +135,17 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "aniId and episode required" });
     }
     try {
-      const raw = await redis.get(key(aniId, episode, sub));
+      let raw = await redis.get(key(aniId, episode, sub));
+      /* Redis vide (18 h passees, ou vidage) : la copie durable en Turso
+         (lib/db/epHosts.ts, 10/12/2026) evite le fan-out complet. Elle
+         rechauffe Redis au passage : un seul lecteur Turso par episode. */
+      if (!raw) {
+        const db = await getEpHosts(aniId, episode, sub, CACHE_VERSION);
+        if (db.ok.length || db.absent.length) {
+          raw = JSON.stringify(db);
+          waitUntil(redis.set(key(aniId, episode, sub), raw, "EX", TTL_S).catch(() => {}));
+        }
+      }
       const { ok, absent } = parseSnapshot(raw);
       // Edge cache: this verdict is identical for everyone and drifts slowly
       // (18 h de TTL), and the client also keeps re-probing live + POSTs corrections,
@@ -214,6 +226,12 @@ export default async function handler(req, res) {
         absent: [...absentSet].slice(0, 40),
       };
       await redis.set(k, JSON.stringify(merged), "EX", TTL_S);
+      /* Copie durable du verdict NOUVEAU seulement (les ids de ce POST) : une
+         ligne inchangee ne se reecrit qu'une fois par jour (epHosts.ts). */
+      if (addsInfo && Number.isInteger(Number(aniId)) && Number.isFinite(Number(episode)))
+        waitUntil(
+          putEpHosts(Number(aniId), Number(episode), sub, { ok: cleanOk, absent: cleanAbsent }, CACHE_VERSION),
+        );
       return res.status(200).json({ stored: merged.ok.length + merged.absent.length });
     } catch {
       return res.status(204).end();

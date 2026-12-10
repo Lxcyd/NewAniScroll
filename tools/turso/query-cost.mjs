@@ -146,6 +146,14 @@ const CASES = [
     max: 10,
   },
   {
+    name: "lecteurs d'un episode (getEpHosts, availability GET)",
+    db: "cache",
+    source: ["lib/db/epHosts.ts", "WHERE ani_id = ? AND sub = ? AND ep = ?"],
+    sql: "SELECT server, ok, ver, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?",
+    args: [ONE, "sub", 1],
+    max: 50,
+  },
+  {
     name: "episode anizone range (lisEpisode)",
     db: "cache",
     source: ["lib/anizone/core.mjs", "FROM anizone_ep WHERE slug = ? AND ep = ?"],
