@@ -191,7 +191,7 @@ export default function Details({
               /* La MEME image que la fiche (extraLarge, 10/12/2026) : servie
                  par le cache du navigateur en arrivant de la fiche, et nette
                  sur la colonne `lg:h-full` qu'une `medium` etirait. */
-              src={info.coverImage?.extraLarge || coverUrl(info.coverImage, "card")}
+              src={info.coverImage?.extraLarge || coverUrl(info.coverImage, "card") || ""}
               alt="Anime Cover"
               width={1000}
               height={1000}
