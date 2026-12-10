@@ -37,7 +37,37 @@ export type WatchCta = {
   epNum: number;
   /** « Oct 4, 2026 » (ou « Oct 2026 », « 2026 ») pour un anime a venir. */
   comingSoonLine: string | null;
+  /** La personne est a jour : le bouton reste sur le dernier episode diffuse,
+   *  et voici le suivant (airingAt en secondes). */
+  nextEp: { num: number; airingAt: number } | null;
 };
+
+/** Date du prochain episode dans le fuseau du visiteur : a poser APRES le
+ *  montage (au rendu serveur ce serait le fuseau de Vercel). Jour en toutes
+ *  lettres ; « jeu. 10 déc., 15:56 » se lisait mal (09/12/2026). Deux formes,
+ *  choisies par Luc :
+ *  - bouton de la fiche (`short`) : « Jeudi 10 déc. 15h56 » — le mois entier
+ *    renvoyait l'heure a la ligne, et tout separateur faisait trop de signes
+ *    a cote de « déc. » ;
+ *  - rappel du lecteur (episodeLists.tsx) : « jeudi 10 décembre · 15:56 ». */
+export function formatNextEpDate(
+  airingAt: number,
+  locale?: string,
+  { short = false, capitalize = false }: { short?: boolean; capitalize?: boolean } = {},
+): string {
+  const d = new Date(airingAt * 1000);
+  const day = d.toLocaleDateString(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: short ? "short" : "long",
+  });
+  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  // Bouton, en francais : « 15h56 », sans separateur ni « : ».
+  const shortTime =
+    locale?.startsWith("fr") ? `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}` : time;
+  const s = short ? `${day} ${shortTime}` : `${day} · ${time}`;
+  return capitalize ? s.charAt(0).toLocaleUpperCase(locale) + s.slice(1) : s;
+}
 
 export function watchCta(
   info: AniListInfoTypes,
@@ -52,12 +82,30 @@ export function watchCta(
     : isCompleted
     ? t("anime.rewatchCta")
     : t("anime.watchNowCta");
-  const epNum = isCompleted ? 1 : parseEpNumFromWatchUrl(watchUrl) ?? 1;
+  let epNum = isCompleted ? 1 : parseEpNumFromWatchUrl(watchUrl) ?? 1;
   // Le `?id=` est cosmetique mais nomme un hote : il vient de DEFAULT_SERVER_ID
   // (lib/prefs/clickTarget.ts), jamais ecrit en dur.
   const watchSlug = slugifyTitle(info?.title) || "watch";
-  const epUn = `/en/anime/watch/${info.id}/${watchSlug}?id=${DEFAULT_SERVER_ID}-${info.id}-1&num=1`;
-  const href = isNotYetReleased ? "#" : isCompleted ? epUn : watchUrl || epUn;
+  const epUrl = (n: number) =>
+    `/en/anime/watch/${info.id}/${watchSlug}?id=${DEFAULT_SERVER_ID}-${info.id}-${n}&num=${n}`;
+  const epUn = epUrl(1);
+  let href = isNotYetReleased ? "#" : isCompleted ? epUn : watchUrl || epUn;
+
+  /* A jour d'une serie en cours (09/12/2026) : « progression + 1 » visait un
+     episode pas encore diffuse (EP 11 alors que le 11 sort demain) et le
+     lecteur disait « serveur indisponible ». On reste sur le dernier episode
+     diffuse — le lecteur y reprend a la position gardee — et la fiche annonce
+     la sortie du suivant. */
+  let nextEp: WatchCta["nextEp"] = null;
+  const next = info.nextAiringEpisode;
+  if (!isNotYetReleased && !isCompleted && next?.episode && next.airingAt) {
+    const lastAired = next.episode - 1;
+    if (lastAired >= 1 && epNum > lastAired) {
+      epNum = lastAired;
+      href = epUrl(lastAired);
+      nextEp = { num: next.episode, airingAt: next.airingAt };
+    }
+  }
 
   let comingSoonLine: string | null = null;
   if (isNotYetReleased) {
@@ -71,7 +119,7 @@ export function watchCta(
       comingSoonLine = month ? `${month} ${sd.year}` : String(sd.year);
     }
   }
-  return { isNotYetReleased, isCompleted, label, href, epNum, comingSoonLine };
+  return { isNotYetReleased, isCompleted, label, href, epNum, comingSoonLine, nextEp };
 }
 
 /**

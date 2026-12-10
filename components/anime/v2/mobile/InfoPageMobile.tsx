@@ -61,7 +61,7 @@ import { coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
-import { watchCta, warmWatchPath } from "@/lib/anime/watchCta";
+import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
 import { notify } from "@/lib/notifications/noticeStore";
 import { useRouter } from "next/router";
 
@@ -248,7 +248,7 @@ function MHero({
   onOpenListEditor: () => void;
   onToggleFav: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const banner = info.bannerImage || info.coverImage?.extraLarge;
   // The shared <Navbar> floats over the top of this banner with white chrome —
   // let it flip to dark when the artwork is light (lib/color/navContrast).
@@ -278,6 +278,14 @@ function MHero({
     warmed.current = true;
     warmWatchPath(info, cta, router);
   };
+  // A jour d'une serie en cours : le bouton annonce le prochain episode et sa
+  // date (le clic mene au dernier diffuse), date posee apres le montage
+  // (fuseau du visiteur), comme le PC.
+  const [nextEpDate, setNextEpDate] = useState<string | null>(null);
+  const nextEpAt = cta.nextEp?.airingAt;
+  useEffect(() => {
+    setNextEpDate(nextEpAt ? formatNextEpDate(nextEpAt, i18n.language, { short: true, capitalize: true }) : null);
+  }, [nextEpAt, i18n.language]);
   // Episodes, comme le PC (Hero.tsx) : « 7/12 » en cours de diffusion, « 1102+ »
   // pour une serie sans fin connue.
   const airedSoFar = info.nextAiringEpisode?.episode
@@ -550,7 +558,9 @@ function MHero({
                       opacity: 0.9,
                     }}
                   >
-                    {cta.isNotYetReleased || cta.isCompleted || progress <= 0
+                    {cta.nextEp
+                      ? t("anime.nextEpCta", { num: cta.nextEp.num })
+                      : cta.isNotYetReleased || cta.isCompleted || progress <= 0
                       ? cta.label
                       : t("anime.resumeCta")}
                   </div>
@@ -565,6 +575,8 @@ function MHero({
                   >
                     {cta.isNotYetReleased
                       ? cta.comingSoonLine || "—"
+                      : cta.nextEp
+                      ? nextEpDate || " "
                       : `${seasonInfo.number ? `S${seasonInfo.number} · ` : ""}EP ${String(cta.epNum).padStart(2, "0")}`}
                   </div>
                 </div>

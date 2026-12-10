@@ -19,7 +19,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useTranslation } from "react-i18next";
 import { genreLabel } from "@/lib/i18n/genreLabel";
-import { watchCta, warmWatchPath } from "@/lib/anime/watchCta";
+import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import QueueButton from "./QueueButton";
@@ -140,6 +140,15 @@ export default function Hero({
       new Date(airingAtSec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     );
   }, [airingAtSec]);
+
+  /* A jour d'une serie en cours : le bouton annonce le prochain episode et sa
+     date (le clic mene au dernier diffuse). Date posee apres le montage pour
+     la meme raison (fuseau du visiteur). */
+  const [nextEpDate, setNextEpDate] = useState<string | null>(null);
+  const nextEpAt = cta.nextEp?.airingAt;
+  useEffect(() => {
+    setNextEpDate(nextEpAt ? formatNextEpDate(nextEpAt, i18n.language, { short: true, capitalize: true }) : null);
+  }, [nextEpAt, i18n.language]);
 
   /* ── Clearart cycle ─────────────────────────────────────────────────
      When SSR shipped multiple clearart, expose a queue: each click on
@@ -430,7 +439,7 @@ export default function Hero({
               aria-disabled={isNotYetReleased || undefined}
             >
               <div style={hStyles.watchPlay}>
-                {isNotYetReleased ? (
+                {isNotYetReleased || cta.nextEp ? (
                   /* Calendar / clock glyph instead of the play triangle */
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth={2}>
                     <circle cx="12" cy="12" r="9" />
@@ -458,6 +467,11 @@ export default function Hero({
                 ) : (
                   <div style={hStyles.watchSingleLabel}>{watchLabel}</div>
                 )
+              ) : cta.nextEp ? (
+                <div style={{ display: "flex", flexDirection: "column", textAlign: "left" }}>
+                  <div style={hStyles.watchLabel}>{t("anime.nextEpCta", { num: cta.nextEp.num })}</div>
+                  <div style={hStyles.watchEp}>{nextEpDate || " "}</div>
+                </div>
               ) : isSingleEpisode ? (
                 /* Movies / specials with one playable unit: collapse the
                    two-line label into a single, larger "WATCH NOW" so the

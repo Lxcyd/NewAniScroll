@@ -376,6 +376,30 @@ export async function getServerSideProps(context) {
     return { redirect: { destination: "/en/removed", permanent: false } };
   }
 
+  /* Un episode pas encore diffuse n'a pas de page : 404 (09/12/2026). Avant,
+     `?num=11` d'une serie a 10 episodes sortis montait le lecteur, qui disait
+     « Serveur indisponible » comme si le site etait en panne. On ne juge que
+     sur une date FUTURE : une copie en cache dont `nextAiringEpisode` est deja
+     passe ne dit plus rien de sur (l'episode vient peut-etre de sortir), et la
+     page s'ouvre comme avant. La 404 ne vit qu'une minute au bord et jamais
+     au-dela de la sortie, sinon le cache la servirait apres la diffusion. */
+  const media = data?.data?.Media;
+  const numDemande = Number(epiNumber);
+  if (media && epiNumber != null) {
+    const next = media.nextAiringEpisode;
+    const sortSec = next?.airingAt ? next.airingAt - Date.now() / 1000 : 0;
+    const pasNumero = !Number.isInteger(numDemande) || numDemande < 1;
+    const pasSorti =
+      (media.status === "NOT_YET_RELEASED" && (!next?.airingAt || sortSec > 0)) ||
+      (next?.episode && sortSec > 0 && numDemande >= next.episode);
+    if (pasNumero || pasSorti) {
+      const ttl = pasNumero ? 3600 : sortSec > 0 ? Math.max(1, Math.min(60, Math.floor(sortSec))) : 60;
+      context.res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+      context.res.setHeader("CDN-Cache-Control", `public, s-maxage=${ttl}`);
+      return { notFound: true };
+    }
+  }
+
   /* NOTE — three Prisma round-trips used to run here on every signed-in view
      (createUser + createList + getEpisode) to build a `userData` prop that the
      component destructured and NEVER read. They were the bulk of this

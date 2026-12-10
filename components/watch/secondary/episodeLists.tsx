@@ -1,6 +1,7 @@
 import Skeleton from "react-loading-skeleton";
 import Image from "next/image";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
+import { formatNextEpDate } from "@/lib/anime/watchCta";
 import Link from "next/link";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/router";
@@ -141,17 +142,9 @@ function ProchainEpisode({
      4j 18h" dit s'il faut attendre, "mercredi 2 sept., 14:30" dit quand
      revenir. Le jour en TOUTES LETTRES : cette barre est la seule ligne de date
      du panneau, elle n'a pas la place a economiser d'une colonne de tableau, et
-     "mercredi" se lit sans etre decode. */
-  const date =
-    maintenant === null
-      ? null
-      : new Date(airingAt * 1000).toLocaleString(i18n.language, {
-          weekday: "long",
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
+     "mercredi" se lit sans etre decode. Le mois aussi depuis le 09/12/2026 :
+     « jeudi 10 décembre · 15:56 » (formatNextEpDate, lib/anime/watchCta.ts). */
+  const date = maintenant === null ? null : formatNextEpDate(airingAt, i18n.language);
 
   /* Meme boite que la barre des serveurs, de l'autre cote du lecteur
      (components/watch/primary/serverSelector.js) : memes `px-3 py-2`, meme
