@@ -148,7 +148,17 @@ export class FragAvecMemoire {
       if (stats.aborted) return;
       const progressif = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
       if (progressif) {
-        rappels.onProgress(stats, contexte, buf, null);
+        /* Par MORCEAUX, comme le reseau les aurait livres : d'un bloc, hls.js
+           demultiplexait les ~9 Mo avant de montrer une image (1re image a
+           ~1,1 s apres le clic, mesure du 10/12). Le premier morceau part seul
+           et petit : c'est lui qui fait la premiere image. */
+        let o = 0;
+        while (o < buf.byteLength && !stats.aborted) {
+          const n = o === 0 ? 512 * 1024 : 1024 * 1024;
+          rappels.onProgress(stats, contexte, buf.slice(o, o + n), null);
+          o += n;
+        }
+        if (stats.aborted) return;
         rappels.onSuccess({ url: contexte.url, data: new ArrayBuffer(0), code: 200 }, stats, contexte, null);
       } else {
         if (rappels.onProgress && !Number.isFinite(config?.highWaterMark))
