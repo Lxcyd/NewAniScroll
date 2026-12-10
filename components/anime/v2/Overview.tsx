@@ -434,7 +434,7 @@ export default function Overview({ info }: Props) {
                   ytId={ytId}
                   thumb={info.trailer?.thumbnail}
                   title={pickTitle(info.title, titlePref)}
-                  site={capitalize(info.trailer?.site || "")}
+                  site="YouTube"
                 />
               ) : (
                 <a

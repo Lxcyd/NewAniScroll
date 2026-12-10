@@ -1,6 +1,7 @@
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
-import { MediaPlayer, MediaProvider } from "@vidstack/react";
+import { MediaPlayer, MediaProvider, type MediaPlayerInstance } from "@vidstack/react";
+import type { MutableRefObject } from "react";
 import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
@@ -25,16 +26,22 @@ export default function TrailerVidstack({
   poster,
   autoPlay,
   onPlaying,
+  playerRef,
 }: {
   ytId: string;
   title: string;
   poster?: string | null;
   autoPlay: boolean;
   onPlaying: (playing: boolean) => void;
+  /** L'instance, pour que le clic sur la vignette lance la lecture lui-meme :
+      `autoplay` n'est lu qu'au chargement, et le lecteur est deja pret
+      (monte au survol) quand le clic arrive. */
+  playerRef?: MutableRefObject<MediaPlayerInstance | null>;
 }) {
   const { i18n } = useTranslation();
   return (
     <MediaPlayer
+      ref={playerRef as any}
       className="vds-player h-full w-full"
       src={`youtube/${ytId}`}
       title={title}

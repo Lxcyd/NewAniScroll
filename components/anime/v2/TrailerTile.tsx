@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
 
@@ -37,6 +37,7 @@ export default function TrailerTile({
   const [veut, setVeut] = useState(false);
   const [joue, setJoue] = useState(false);
   const [lance, setLance] = useState(false);
+  const lecteur = useRef<any>(null);
   const image = thumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
 
   const armer = () => {
@@ -46,10 +47,14 @@ export default function TrailerTile({
   };
   const lire = () => {
     armer();
-    /* Second clic sans lecture (le navigateur a refuse de lancer seul) : on
-       decouvre le lecteur, son propre bouton lancera la lecture. */
-    if (veut) setLance(true);
     setVeut(true);
+    /* Lecteur deja pret (monte au survol) : on le lance nous-memes, dans le
+       geste du clic. Sinon `autoplay` le lancera des qu'il sera pret. Si le
+       navigateur refuse, on decouvre le lecteur : son bouton prend le relais. */
+    const p = lecteur.current;
+    if (p?.state?.canPlay) {
+      Promise.resolve(p.play()).catch(() => setLance(true));
+    } else if (veut) setLance(true);
   };
   const surLecture = (p: boolean) => {
     setJoue(p);
@@ -75,7 +80,7 @@ export default function TrailerTile({
     >
       {arme && (
         <div style={{ position: "absolute", inset: 0 }}>
-          <TrailerVidstack ytId={ytId} title={title} poster={image} autoPlay={veut} onPlaying={surLecture} />
+          <TrailerVidstack ytId={ytId} title={title} poster={image} autoPlay={veut} onPlaying={surLecture} playerRef={lecteur} />
         </div>
       )}
 
