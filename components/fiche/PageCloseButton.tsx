@@ -53,7 +53,6 @@ export default function PageCloseButton({
   fallbackHref?: string;
   className?: string;
 }) {
-  const router = useRouter();
   const { t } = useTranslation();
   const [navH, setNavH] = useState(64);
 
@@ -65,7 +64,23 @@ export default function PageCloseButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const close = () => {
+  const close = usePageBack(fallbackHref);
+
+  return (
+    <div className={`pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2 ${className}`} style={{ top: navH + 20 }}>
+      <button type="button" onClick={close} aria-label={t("anime.popupClose", { defaultValue: "Close" })} className={CLOSE_BTN}>
+        {X_ICON}
+      </button>
+    </div>
+  );
+}
+
+/** Revenir a la page d'avant du site (pas a pas dans l'historique), sinon a
+    `fallbackHref` ; fondu court. Partage par la croix de la fiche et le bouton
+    retour de la page de lecture. */
+export function usePageBack(fallbackHref: string = HOME) {
+  const router = useRouter();
+  return () => {
     // Une navigation dans le site a déjà eu lieu dans cet onglet (profil →
     // recherche → fiche) : la page d'avant est la nôtre.
     const back = nextRouter()?.isSsr === false || (sameOriginReferrer() && window.history.length > 1);
@@ -82,12 +97,24 @@ export default function PageCloseButton({
     router.events.on("routeChangeError", done);
     anim.finished.then(go, go);
   };
+}
 
+/** Le bouton retour de la page de lecture (11/12/2026, Luc) : la fleche, a
+    gauche de la boite de saison du panneau des episodes. */
+export function PageBackButton({ fallbackHref = HOME, className = "" }: { fallbackHref?: string; className?: string }) {
+  const { t } = useTranslation();
+  const back = usePageBack(fallbackHref);
   return (
-    <div className={`pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2 ${className}`} style={{ top: navH + 20 }}>
-      <button type="button" onClick={close} aria-label={t("anime.popupClose", { defaultValue: "Close" })} className={CLOSE_BTN}>
-        {X_ICON}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={back}
+      aria-label={t("anime.popupClose", { defaultValue: "Close" })}
+      title={t("anime.popupClose", { defaultValue: "Close" })}
+      className={`grid h-[26px] w-[30px] shrink-0 place-items-center rounded-lg bg-white/[0.04] text-[#e3e3e3] outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:bg-white/[0.1] ${className}`}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+        <path d="M3.55,12l7.35,7.35q0.38,0.38 0.36,0.88T10.88,21.1T10,21.48T9.13,21.1l-7.7-7.68q-0.3-0.3-0.45-0.67T0.83,12t0.15-0.75t0.45-0.68l7.7-7.7Q9.5,2.5 10.01,2.51T10.9,2.9t0.38,0.88T10.9,4.65L3.55,12Z" />
+      </svg>
+    </button>
   );
 }
