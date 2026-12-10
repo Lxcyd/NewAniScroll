@@ -3847,3 +3847,25 @@ La regle « partir bas, monter tout de suite » (20/09) est abandonnee :
   sous 720p (niveau max si le maitre n'a pas de 720p).
 Prix accepte : premiere image plus lente sur les CDN lents (Megaplay ~1 Mb/s,
 segments Vidmoly de ~9 Mo), et risque de rechargements si la connexion ne suit pas.
+
+## 2026-12-10 — Page de lecture instantanee, lecteurs par episode en base, seed anizone
+
+- **Seed anizone** : mort a chaque passage depuis le 08/12 16:38 UTC sur une
+  ecriture Turso (`UND_ERR_SOCKET`, toujours ~242 Ko envoyes, phase `suites`).
+  L'erreur n'etait pas attrapee : un episode tuait tout le passage, toutes les
+  heures. Elle arrete maintenant la serie seule, apres une seconde tentative ;
+  brotli en qualite 9 au lieu de 11 ; taille journalisee au-dela de 150 Ko.
+- **`ep_hosts` (Turso)** : verdict des lecteurs par (anime, sub|dub, episode,
+  serveur), copie durable de `avail:v6`. Ecrit par le POST availability (seulement
+  ce qui est nouveau, une ligne inchangee 1 fois/jour), relu par le GET quand
+  Redis est vide. Une absence ne masque un chip que si < 7 jours et `ver` =
+  CACHE_VERSION. Veille nocturne bornee : tools/veille-lecteurs/veille.mjs
+  (nouveaux episodes des titres en cours + verdicts > 3 j, `--max` sondes sur
+  dev) ; workflow veille-lecteurs.yml, actif seulement une fois sur main.
+- **SSR de la page de lecture** : lit `fentry` (1 MGET) avant Turso/AniList.
+  Mesure dev : `total;dur=9` (fonction chaude), 253 a froid (connexion Redis).
+- **Clic « Regarder »** : lib/watch/watchProps.ts calcule les props des deux
+  cotes ; a l'intention, la fiche les remet au routeur (handWatchToRouter) sous
+  l'URL `/_next/data` exacte. Mesure CDP sur dev (AoT) : URL changee en 45 ms,
+  aucun `/_next/data`, lecteur dans le DOM a 513 ms (resolution de la source).
+- Precharger AVANT la fiche : non (URLs de source valables 20 min, x120 cartes).
