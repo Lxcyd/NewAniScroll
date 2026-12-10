@@ -40,6 +40,7 @@ import { useEpisodeAlert } from "@/lib/prefs/episodeAlerts";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { airedAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
+import { getPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
 
 type EpisodeListsProps = {
   info: AniListInfoTypes;
@@ -839,6 +840,12 @@ export default function EpisodeLists({
   useEffect(() => {
     const aniId = Number(info?.id);
     if (!Number.isFinite(aniId)) return;
+    // Deja connues de la fiche (lib/watch/seasonsPrefetch, 10/12/2026).
+    const deja = getPrefetchedSeasons(aniId);
+    if (deja) {
+      setSeasons(deja);
+      return;
+    }
     let alive = true;
     fetch(`/api/v2/seasons/${aniId}`)
       .then((r) => (r.ok ? r.json() : []))

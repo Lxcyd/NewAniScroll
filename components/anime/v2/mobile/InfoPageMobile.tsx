@@ -272,10 +272,11 @@ function MHero({
   // Bouton « Regarder » : meme logique que le PC (lib/anime/watchCta.ts).
   const router = useRouter();
   const cta = watchCta(info, watchUrl, statusLabel, t);
-  const warmed = useRef(false);
+  // Repréchauffé passé 40 s, comme le PC (Hero.tsx).
+  const warmed = useRef(0);
   const warm = () => {
-    if (warmed.current) return;
-    warmed.current = true;
+    if (Date.now() - warmed.current < 40_000) return;
+    warmed.current = Date.now();
     warmWatchPath(info, cta, router);
   };
   // A jour d'une serie en cours : le bouton annonce le prochain episode et sa

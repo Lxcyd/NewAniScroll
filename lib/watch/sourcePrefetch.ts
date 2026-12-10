@@ -18,6 +18,7 @@ import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin, proxied } from "./streamUrl";
 import { manifesteEnMemoire } from "./hlsPreload";
 import { getResumeTime } from "./progress";
+import { prechargeSegment } from "./segmentPreload";
 import { sleep } from "@/lib/utils/sleep";
 
 type CacheEntry = { data: any; at: number };
@@ -234,6 +235,9 @@ export async function warmChain(
     onFailed?: (server: string) => void;
     onStream?: (server: string, data: any) => void;
     max?: number;
+    /** Telecharger le segment ENTIER du lecteur retenu (ordinateur, des la
+        fiche) plutot que 256 Ko de sonde. */
+    plein?: boolean;
   } = {},
 ): Promise<void> {
   const liste = candidats.filter(Boolean).slice(0, opts.max ?? 3);
@@ -264,14 +268,14 @@ export async function warmChain(
         ? await warmStream(
             { streams: [{ url: master, isM3U8: true, directUrl: true }] },
             opts.signal,
-            { at },
+            { at, plein: opts.plein },
           )
         : false;
     } else if (ce) {
       // Multipart : on ne prechauffe pas, mais on ne le declare pas mort non plus.
       ok = true;
     } else {
-      ok = await warmStream(data, opts.signal, { at });
+      ok = await warmStream(data, opts.signal, { at, plein: opts.plein });
     }
     if (opts.signal?.aborted) return false;
     if (!ok) {
@@ -325,7 +329,7 @@ export async function warmChain(
 export async function warmStream(
   streamData: any,
   signal?: AbortSignal,
-  opts: { viaProxy?: boolean; at?: number } = {},
+  opts: { viaProxy?: boolean; at?: number; plein?: boolean } = {},
 ): Promise<boolean> {
   const source = streamData?.sources?.[0] ?? streamData?.streams?.[0];
   if (!source?.url) return false;
@@ -335,7 +339,11 @@ export async function warmStream(
      lit sans CORS. Rien a chauffer ni a verifier d'ici : tenu pour sain. */
   if (source.native) return true;
   const direct = source.directUrl === true;
-  if (!direct && !opts.viaProxy) return false;
+  /* Flux proxifie, sans `viaProxy` : rien a chauffer (on ne paie pas le Worker
+     pour une fiche qu'on quittera peut-etre), mais rien a conclure non plus —
+     la source a ete RESOLUE. Rendre `false` le declarait mort et faisait
+     basculer de lecteur sans raison (10/12/2026). */
+  if (!direct && !opts.viaProxy) return true;
   const depart = playbackUrl(source, streamData?.referer);
   if (!depart) return false;
   // On ouvre la connexion tout de suite : elle servira a la lecture elle-meme.
@@ -426,6 +434,13 @@ export async function warmStream(
        hote dont le manifeste repond et dont les SEGMENTS sont refuses (403 du
        CDN) passait pour sain. C'est exactement la panne frembed du 20/09 : la
        page info donnait son feu vert a un lecteur qui ne pouvait pas jouer. */
+    /* LE SEGMENT ENTIER (10/12/2026, `plein`) : c'est celui que le lecteur
+       demandera en premier, il le prendra en memoire (lib/watch/segmentPreload)
+       — la video est prete au clic. Flux direct seulement : jamais 10 Mo par
+       le Worker. Meme verdict que la sonde : le CDN sert ses segments. */
+    if (opts.plein && direct) {
+      return prechargeSegment(segUrl, commeLeLecteur() as any);
+    }
     try {
       const seg = await fetch(
         direct ? segUrl : proxied(segUrl, source.referer || streamData?.referer),
@@ -440,4 +455,33 @@ export async function warmStream(
     // mais rien a chauffer non plus.
     return false;
   }
+}
+
+/**
+ * L'INTENTION DE REGARDER (survol, doigt sur « Regarder ») : tout ce qu'il faut
+ * pour que la video soit prete au clic, sur le lecteur que la fiche a retenu
+ * (10/12/2026). L'extraction navigateur et les manifestes ne valent qu'une
+ * minute : ils sont refaits s'il le faut (l'appelant ne repasse pas avant 40 s),
+ * et le segment ENTIER est telecharge — sur mobile, c'est ici qu'il part
+ * (decision de Luc : ordinateur des la fiche, mobile a l'intention).
+ */
+export async function chaufferPourClic(
+  aniId: number,
+  episode: number,
+  sub: "sub" | "dub" = "sub",
+): Promise<void> {
+  const server = getPlannedServer(aniId);
+  if (!server) return;
+  const data = getPrefetchedSource(sourceKey(aniId, episode, server, sub));
+  if (!data) return;
+  const at = getResumeTime(aniId, episode);
+  const ce = data.clientExtract;
+  if (ce?.type === "vidmoly" && ce.embedUrl) {
+    const { warmVidmolyClient } = await import("../clientVidmoly");
+    warmVidmolyClient(ce.embedUrl, { maxAgeMs: 40_000 });
+    const master = await peekWarmVidmoly(ce.embedUrl);
+    if (master) await warmStream({ streams: [{ url: master, isM3U8: true, directUrl: true }] }, undefined, { at, plein: true });
+    return;
+  }
+  if (!ce) await warmStream(data, undefined, { at, plein: true });
 }

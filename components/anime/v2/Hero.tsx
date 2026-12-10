@@ -118,10 +118,14 @@ export default function Hero({
   const { isNotYetReleased, isCompleted, epNum, comingSoonLine } = cta;
   const watchLabel = cta.label;
   const watchHref = cta.href;
-  const warmedRef = useRef(false);
+  /* Repréchauffé à chaque intention passé 40 s (10/12/2026) : l'extraction
+     du lecteur et ses manifestes ne valent qu'une minute — un « une seule
+     fois par page » laissait cliquer, après une longue lecture, sur une
+     préparation périmée. */
+  const warmedRef = useRef(0);
   const warmWatch = () => {
-    if (warmedRef.current) return;
-    warmedRef.current = true;
+    if (Date.now() - warmedRef.current < 40_000) return;
+    warmedRef.current = Date.now();
     warmWatchPath(info, cta, router);
   };
 

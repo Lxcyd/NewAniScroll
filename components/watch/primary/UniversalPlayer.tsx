@@ -75,6 +75,7 @@ import { bandwidthKey, FREMBED_BW_KEY, plancherQualite, saveBandwidth, startEsti
 import { rememberAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { VIDMOLY_HOST_RE } from "@/lib/player/vidmolyDomains";
 import { getLoaderMemoire, loadHlsLibrary } from "@/lib/watch/playerCode";
+import { FragAvecMemoire } from "@/lib/watch/segmentPreload";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { usePlayerPrefs, setPlayerPrefs, getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { getSyncPrefs } from "@/lib/prefs/syncPrefs";
@@ -2137,6 +2138,11 @@ export default function UniversalPlayer({
         /* `pLoader` et non `loader` : il ne sert que des playlists, et un
            `loader` maison interdit la lecture progressive (cf. HLS_PROGRESSIVE). */
         ...(loaderMemoire ? { pLoader: loaderMemoire } : null),
+        /* Le premier segment, deja telecharge par la fiche (10/12/2026,
+           lib/watch/segmentPreload) : servi depuis la memoire. Tout autre
+           segment passe par le chargeur que hls.js aurait pris (progressif
+           compris) — c'est une enveloppe, pas un chargeur maison. */
+        fLoader: FragAvecMemoire,
         ...(position > 0 ? { startPosition: position } : null),
         /* Plus de depart en 480p, meme sur Megaplay (~1 Mb/s par connexion) ou
            Vidmoly de voir-anime (segments de 20 s, ~9 Mo en 1080p) : Luc a
@@ -2608,10 +2614,25 @@ export default function UniversalPlayer({
   // user, not to any proxy. While this runs we render a tiny loading frame;
   // on success we swap in the extracted stream; on failure we fall through
   // to the iframe fallback (streamData.iframe is set in tandem).
-  const [clientStream, setClientStream] = useState<Stream | null>(null);
+  /* Extraction deja terminee pendant que la fiche etait ouverte (10/12/2026) :
+     le flux est pris des le PREMIER rendu — jamais de « Chargement… ». Le
+     runner plus bas reconnait l'embed deja servi et n'y retouche pas. */
+  const extraitAuMontageRef = useRef<string | null>(null);
+  const [extraitAuMontage] = useState<{ masterUrl: string } | null>(() => {
+    const ce = streamData?.clientExtract;
+    if (ce?.type !== "vidmoly" || !ce.embedUrl) return null;
+    const r = clientVidmoly.takeWarmVidmolySync(ce.embedUrl);
+    if (r?.masterUrl) extraitAuMontageRef.current = ce.embedUrl;
+    return r?.masterUrl ? r : null;
+  });
+  const [clientStream, setClientStream] = useState<Stream | null>(() =>
+    extraitAuMontage
+      ? { url: extraitAuMontage.masterUrl, quality: "auto", isM3U8: extraitAuMontage.masterUrl.includes(".m3u8"), directUrl: true, localFile: false }
+      : null,
+  );
   const [clientStatus, setClientStatus] = useState<
     "idle" | "pending" | "ok" | "failed"
-  >("idle");
+  >(() => (extraitAuMontage ? "ok" : "idle"));
   // Ref to the CC button so we can position the popover above it.
   const subBtnRef = useRef<HTMLButtonElement | null>(null);
   // Context-driven autoplay state — provider hydrates from localStorage on
@@ -4745,6 +4766,25 @@ export default function UniversalPlayer({
     if (!ce || (ce.type !== "vidmoly" && !multipart)) {
       setClientStatus("idle");
       setClientStream(null);
+      return;
+    }
+    if (!multipart && extraitAuMontageRef.current === ce.embedUrl) {
+      // Deja servi au premier rendu (voir `extraitAuMontage`).
+      extraitAuMontageRef.current = null;
+      return;
+    }
+    /* La source est arrivee apres le montage, mais l'extraction prechauffee
+       est deja terminee : meme raccourci, sans passer par « pending ». */
+    const dejaFaite = multipart ? null : clientVidmoly.takeWarmVidmolySync(ce.embedUrl);
+    if (dejaFaite?.masterUrl) {
+      setClientStream({
+        url: dejaFaite.masterUrl,
+        quality: "auto",
+        isM3U8: dejaFaite.masterUrl.includes(".m3u8"),
+        directUrl: true,
+        localFile: false,
+      });
+      setClientStatus("ok");
       return;
     }
     setClientStatus("pending");

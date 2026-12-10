@@ -30,13 +30,17 @@ const PEREMPTION_MS = 60_000;
 /** Les playlists de variante annoncees par un master (vide si ce n'en est pas un). */
 function variantesDe(master: string): string[] {
   const lignes = master.split("\n").map((l) => l.trim());
-  const out: string[] = [];
+  const out: { uri: string; bw: number }[] = [];
   lignes.forEach((l, i) => {
     if (!l.startsWith("#EXT-X-STREAM-INF:")) return;
     const uri = lignes.slice(i + 1).find((x) => x && !x.startsWith("#"));
-    if (uri) out.push(uri);
+    const bw = Number(/BANDWIDTH=(\d+)/.exec(l)?.[1] || 0);
+    if (uri) out.push({ uri, bw });
   });
-  return out;
+  /* La meilleure qualite D'ABORD (10/12/2026) : c'est elle que le lecteur
+     prend (depart au niveau max, cf. startEstimate). Dans l'ordre du
+     manifeste, elle pouvait tomber hors des quatre premieres. */
+  return out.sort((a, b) => b.bw - a.bw).map((v) => v.uri);
 }
 
 type Entree = { texte: string; at: number };

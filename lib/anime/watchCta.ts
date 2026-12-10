@@ -15,9 +15,8 @@ import { slugifyTitle } from "@/components/anime/v2/helpers";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
-import { getPlannedServer, getPrefetchedSource, sourceKey } from "@/lib/watch/sourcePrefetch";
+import { chaufferPourClic, getPlannedServer, getPrefetchedSource, sourceKey } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin } from "@/lib/watch/streamUrl";
-import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
 import { unairedTtl, watchPageProps } from "@/lib/watch/watchProps";
 
@@ -147,10 +146,11 @@ export function warmWatchPath(
     if (srv) {
       const data = getPrefetchedSource(sourceKey(info.id, cta.epNum, srv, "sub"));
       const ce = data?.clientExtract;
-      if (ce?.type === "vidmoly" && ce.embedUrl) {
-        preconnectOrigin(ce.embedUrl);
-        warmVidmolyClient(ce.embedUrl);
-      }
+      if (ce?.type === "vidmoly" && ce.embedUrl) preconnectOrigin(ce.embedUrl);
+      /* Extraction refaite si elle a plus de 40 s, manifestes, et le segment
+         ENTIER (sur mobile, c'est ici qu'il part) : la video est prete au
+         clic. Sans effet tant que la fiche n'a pas resolu de source. */
+      void chaufferPourClic(info.id, cta.epNum, "sub");
     }
   } catch {}
   void prefetchEpisodeList(info.id, {

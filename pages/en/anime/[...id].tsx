@@ -62,6 +62,8 @@ const InfoPageMobile = dynamic(
 );
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { slugifyTitle, SeasonInfo, TitleImage } from "@/components/anime/v2/helpers";
+import { watchCta } from "@/lib/anime/watchCta";
+import { setPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
 
 import type { FanartsMeta } from "@/components/anime/v2/helpers";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -380,6 +382,10 @@ export default function Info({
   useEffect(() => {
     if (info?.id) setPrefetchedInfo(info.id, info);
   }, [info?.id, info]);
+  // Les saisons aussi : la page de lecture ne les redemande pas (10/12/2026).
+  useEffect(() => {
+    setPrefetchedSeasons(seasonList);
+  }, [seasonList]);
 
   /* L'episode de reprise n'est connu qu'une fois la session tranchee ET la
      liste de l'utilisateur lue (les deux arrivent APRES l'hydratation : le SSR
@@ -425,13 +431,28 @@ export default function Info({
   useEffect(() => {
     if (!info?.id) return;
     if (!resumeKnown) return;
-    const resumeEp = Math.max(1, (progress || 0) + 1);
+    /* L'episode que le bouton « Regarder » OUVRIRA (10/12/2026) : `watchCta`,
+       la meme fonction que le bouton. `progress + 1` ici prechauffait a cote
+       dans deux cas courants — serie terminee (le bouton revise l'episode 1)
+       et serie a jour (le bouton reste sur le dernier episode diffuse, le
+       suivant n'existe pas encore). Meme adresse aussi : la cle du routeur et
+       celle des props remises au survol sont les memes. */
+    const n = Math.max(1, (progress || 0) + 1);
+    const slug = slugifyTitle(info?.title) || "watch";
+    const cta = watchCta(
+      info,
+      `/en/anime/watch/${info.id}/${slug}?id=${DEFAULT_SERVER_ID}-${info.id}-${n}&num=${n}`,
+      statusLabel,
+      t,
+    );
+    if (cta.isNotYetReleased) return;
+    const resumeEp = cta.epNum;
     /* Le lecteur qu'on PRECHAUFFE doit etre celui que la page de lecture va
        reellement ouvrir : « megaplay » etait ecrit ici, et depuis son retrait
        (lib/servers.js) c'etait un scrape jete a chaque visite de la page la
        plus vue du site, sur un hote qui ne rend plus de source. */
     const server = DEFAULT_SERVER_ID;
-    const watchHref = `/en/anime/watch/${info.id}/${server}?id=${server}-${info.id}-${resumeEp}&num=${resumeEp}`;
+    const watchHref = cta.href;
 
     const releasing = info.status === "RELEASING";
     const malId = (info as any)?.idMal as number | undefined;
@@ -604,6 +625,12 @@ export default function Info({
           { aniId: info.id, episode: resumeEp, sub: "sub", title: titleStr, mediaMeta },
           {
             signal: ac.signal,
+            /* Le segment ENTIER du lecteur retenu, des la fiche, sur
+               ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
+               economie de donnees le prennent a l'intention (warmWatchPath).
+               Il est servi au lecteur depuis la memoire : la video est prete
+               au clic, en qualite maximale. */
+            plein: !(navigator as any).connection?.saveData && !window.matchMedia?.("(pointer: coarse)").matches,
             onPlanned: (srv) => {
               if (cancelled) return;
               setVerifiedServer(info.id, srv);
@@ -713,7 +740,7 @@ export default function Info({
       if (!goingToWatch) clearPrefetchedSourcesFor(info.id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info?.id, progress, resumeKnown]);
+  }, [info?.id, progress, resumeKnown, statusLabel]);
 
   /* Optimistic favourite toggle. Flips the heart immediately so the
      click feels instant; if the AniList mutation fails we roll back
