@@ -159,7 +159,22 @@ async function serie(slug, depuis = 1) {
     }
     await dort(PAUSE_MS);
     if (cap.absent) return { n, complet: true }; // fin de la serie (ou episode pas encore sorti)
-    if (!DRY) await ecrisEpisode(db, slug, ep, cap);
+    /* Une ecriture Turso ratee arrete la SERIE, jamais le passage
+       (10/12/2026) : non attrapee, elle tuait tout le seed a chaque heure,
+       toujours sur le meme episode, et `decouverte` ne tournait plus. */
+    if (!DRY) {
+      let ecrit = false;
+      for (let essai = 0; !ecrit && essai < 2; essai++) {
+        try {
+          await ecrisEpisode(db, slug, ep, cap);
+          ecrit = true;
+        } catch (e) {
+          console.log(`  ✗ ${slug}/${ep} : ecriture Turso (${e?.cause?.code || e?.code || e.message})`);
+          if (!essai) await dort(5_000);
+        }
+      }
+      if (!ecrit) return { n, complet: false };
+    }
     n++;
     ranges++;
   }
