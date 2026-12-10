@@ -110,6 +110,7 @@ import { getSyncPrefs } from "@/lib/prefs/syncPrefs";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import Link from "next/link";
 import { Navbar } from "@/components/shared/NavBar";
+import PageCloseButton from "@/components/fiche/PageCloseButton";
 import { useSession } from "next-auth/react";
 import { useShowAdultReady } from "@/lib/prefs/adultPrefs";
 import AdultBlocked from "@/components/shared/AdultBlocked";
@@ -3384,6 +3385,11 @@ export default function Watch({
           shrink={true}
           paddingY={`py-2 ${theaterMode ? "" : "lg:py-4"}`}
         />
+
+        {/* La croix des fiches (10/12/2026, Luc) : revient pas a pas dans
+            l'historique du site (fiche → lecture → doc → fiche B…) ; arrivee
+            directe sans page d'avant → la fiche de l'anime. */}
+        <PageCloseButton fallbackHref={aniId ? `/en/anime/${aniId}` : "/en"} />
 
         <div className={`mx-auto pt-16 ${theaterMode ? "lg:pt-16" : "lg:pt-20"}`}>
 

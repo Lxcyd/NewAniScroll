@@ -42,7 +42,17 @@ function directLanding(): boolean {
   return !(nav?.type === "navigate" && fromSite);
 }
 
-export default function PageCloseButton({ animeId }: { animeId?: number }) {
+export default function PageCloseButton({
+  animeId,
+  fallbackHref = HOME,
+  className = "",
+}: {
+  animeId?: number;
+  /** Sans page d'avant sur le site : ou aller (l'accueil par defaut ; la fiche
+      de l'anime depuis la page de lecture). */
+  fallbackHref?: string;
+  className?: string;
+}) {
   const router = useRouter();
   const { t } = useTranslation();
   const [navH, setNavH] = useState(64);
@@ -59,7 +69,7 @@ export default function PageCloseButton({ animeId }: { animeId?: number }) {
     // Une navigation dans le site a déjà eu lieu dans cet onglet (profil →
     // recherche → fiche) : la page d'avant est la nôtre.
     const back = nextRouter()?.isSsr === false || (sameOriginReferrer() && window.history.length > 1);
-    const go = () => (back ? window.history.back() : void router.push(HOME));
+    const go = () => (back ? window.history.back() : void router.push(fallbackHref));
     const root = document.getElementById("__next");
     if (!root?.animate) return go();
     const anim = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-in", fill: "forwards" });
@@ -74,7 +84,7 @@ export default function PageCloseButton({ animeId }: { animeId?: number }) {
   };
 
   return (
-    <div className="pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2" style={{ top: navH + 20 }}>
+    <div className={`pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2 ${className}`} style={{ top: navH + 20 }}>
       <button type="button" onClick={close} aria-label={t("anime.popupClose", { defaultValue: "Close" })} className={CLOSE_BTN}>
         {X_ICON}
       </button>
