@@ -3389,7 +3389,7 @@ export default function Watch({
         {/* La croix des fiches (10/12/2026, Luc) : revient pas a pas dans
             l'historique du site (fiche → lecture → doc → fiche B…) ; arrivee
             directe sans page d'avant → la fiche de l'anime. */}
-        <PageCloseButton fallbackHref={aniId ? `/en/anime/${aniId}` : "/en"} />
+        <PageCloseButton className="max-lg:hidden" fallbackHref={aniId ? `/en/anime/${aniId}` : "/en"} />
 
         <div className={`mx-auto pt-16 ${theaterMode ? "lg:pt-16" : "lg:pt-20"}`}>
 
