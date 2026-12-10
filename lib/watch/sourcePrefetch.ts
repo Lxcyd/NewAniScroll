@@ -156,6 +156,13 @@ export function getPlannedFailures(
   return Array.from(planned.get(String(aniId))?.recales || []);
 }
 
+/** La resolution deja en vol pour cette cle (survol d'un lien de lecture,
+    prechauffage de la fiche), ou null : la page de lecture la rejoint au lieu
+    d'en lancer une seconde, identique (11/12/2026). */
+export function sourceEnVol(key: string): Promise<any | null> | null {
+  return inflight.get(key) ?? null;
+}
+
 /**
  * Resolve a source via /api/v2/source and cache it. Deduplicates concurrent
  * calls for the same key (the prefetch + the watch page can race). Returns the

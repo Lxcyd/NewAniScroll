@@ -96,7 +96,7 @@ import { recordWatchToday } from "@/lib/stats/streak";
 import { serverToHost } from "@/lib/hostRegistry";
 import { useTranslation } from "react-i18next";
 import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
-import { getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, warmStream } from "@/lib/watch/sourcePrefetch";
+import { getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { requestSource } from "@/lib/watch/sourceRequest";
@@ -2072,9 +2072,15 @@ export default function Watch({
     // the background (megaplay, resume episode). If a fresh entry is in the
     // shared prefetch cache, use it immediately — no fetch, no extraction wait.
     const sub = dub ? "dub" : "sub";
-    const prefetched = getPrefetchedSource(
-      sourceKey(mediaId, parseInt(epiNumber), serverId, sub),
-    );
+    const cleSource = sourceKey(mediaId, parseInt(epiNumber), serverId, sub);
+    let prefetched = getPrefetchedSource(cleSource);
+    /* Deja demandee (survol du lien, fiche) mais pas encore arrivee : on la
+       REJOINT plutot que d'en lancer une seconde, identique (11/12/2026). */
+    const enVol = prefetched ? null : sourceEnVol(cleSource);
+    if (enVol) {
+      prefetched = await enVol.catch(() => null);
+      if (signal?.aborted) return;
+    }
     if (prefetched && !signal?.aborted) {
       markSourceMs();
       warmClientExtract(prefetched);

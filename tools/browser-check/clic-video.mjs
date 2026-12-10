@@ -1,4 +1,6 @@
 // Usage : node tools/browser-check/clic-video.mjs https://dev.aniscroll.com/fr/anime/<id> [attenteFicheMs]
+//   EP=5 : cliquer le lien de l'episode 5 (liste de la fiche) au lieu de « Regarder ».
+//   MOBILE=1 : telephone emule (4G). Le resultat dit aussi si la barre du haut (#nprogress) a paru.
 // Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -50,7 +52,18 @@ await dors(Number(attenteFiche));
 const seg = (u) => /\.(ts|m4s|mp4)(\?|$)|seg-|\/hls\/|\.jpg\?|frag/i.test(u) && !/\.m3u8/.test(u) && !/_next|\/api\//.test(u);
 const t00 = reqs[0]?.t || Date.now();
 console.log("segments pendant la fiche :", reqs.filter((r) => seg(r.url)).map((r) => `+${r.t - t00}ms ${r.url.slice(0, 90)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
-const box = await ev(`(() => { const a = [...document.querySelectorAll('[role=dialog] a[href*="/anime/watch/"], a[href*="/anime/watch/"]')].find(x => x.getBoundingClientRect().width > 0); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`);
+const EP = process.env.EP;
+if (EP) {
+  // La liste est dans l'onglet « Episodes » de la fiche, montee au defilement.
+  await ev(`[...document.querySelectorAll('button, [role=tab]')].find(b => /^(Épisodes|Episodes)/.test(b.innerText.trim()))?.click()`);
+  await dors(1200);
+  for (let i = 0; i < 15; i++) {
+    const ok = await ev(`(() => { const a = document.querySelector('a[href*="/anime/watch/"][href*="num=${EP}"]'); if (a) { a.scrollIntoView({ block: 'center' }); return true; } window.scrollBy(0, innerHeight * 0.8); return false; })()`);
+    await dors(700);
+    if (ok) break;
+  }
+}
+const box = await ev(`(() => { const a = [...document.querySelectorAll(${EP ? `'a[href*="/anime/watch/"][href*="num=${EP}"]'` : `'[role=dialog] a[href*="/anime/watch/"], a[href*="/anime/watch/"]'`})].find(x => x.getBoundingClientRect().width > 0); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`);
 console.log("api pendant la fiche :", reqs.filter((r) => /\/api\/v2\/(source|availability|fiche\/X)|m3u8/.test(r.url)).map((r) => `+${r.t - t00}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
 console.log("bouton :", box?.href);
 if (!box) process.exit(1);
@@ -67,19 +80,21 @@ if (MOBILE) {
   await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
   await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
 }
-let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false;
+let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false, tBarre = null, tSquelette = null;
 for (let i = 0; i < 300 && !tJoue; i++) {
-  const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '')); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]') }; })()`);
+  const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '')); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]'), barre: !!document.querySelector('#nprogress .bar'), squelette: !!document.querySelector('[data-route-skeleton], .as-route-skeleton') }; })()`);
   const dt = Date.now() - t0;
   if (!tUrl && s?.p?.includes("/watch/")) tUrl = dt;
   if (s?.txt) { if (!vuChargement) console.log('CHARGEMENT a', Date.now() - t0, 'ms :', JSON.stringify(s.quoi)); vuChargement = true; }
   if (s?.roue) vuRoue = true;
+  if (s?.barre && tBarre == null) tBarre = dt;
+  if (s?.squelette && tSquelette == null) tSquelette = dt;
   if (!tVideo && s?.v) tVideo = dt;
   if (!tImage && s?.rs >= 2) tImage = dt;
   if (!tJoue && s?.ct > 0.05) tJoue = dt;
   await dors(20);
 }
-console.log(`URL ${tUrl} ms | <video> ${tVideo} ms | 1re image ${tImage} ms | lecture ${tJoue} ms | « Chargement » vu: ${vuChargement} | roue vue: ${vuRoue}`);
+console.log(`URL ${tUrl} ms | <video> ${tVideo} ms | 1re image ${tImage} ms | lecture ${tJoue} ms | « Chargement » vu: ${vuChargement} | roue vue: ${vuRoue} | barre du haut: ${tBarre == null ? 'jamais' : tBarre + ' ms'} | squelette: ${tSquelette == null ? 'jamais' : tSquelette + ' ms'}`);
 const apres = reqs.filter((r) => r.t >= t0);
 console.log("segments apres le clic :", apres.filter((r) => seg(r.url)).map((r) => `${r.t - t0}ms ${r.url.slice(0, 90)}`).slice(0, 6));
 console.log("api apres le clic :", apres.filter((r) => /\/api\/v2|_next\/data|\.m3u8|seasons|chunks|hls/.test(r.url) && !/cover|\.ts\?/.test(r.url)).map((r) => `${r.t - t0}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`).slice(0, 30));
