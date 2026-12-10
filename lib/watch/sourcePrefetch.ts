@@ -246,7 +246,13 @@ export async function warmChain(
   let meilleurRang = Infinity;
 
   const tenter = async (server: string, rang: number): Promise<boolean> => {
-    const data = await resolveSource({ ...params, server }, { priority: "high", signal: opts.signal });
+    /* SANS le signal (10/12/2026). L'effet de la fiche se relance quand
+       progression et statut arrivent ; il annulait alors la resolution en vol,
+       la relance retombait sur cette promesse annulee (`inflight`), lisait
+       `null`, et declarait le lecteur MORT — ansembed ecarte a tort, mesure
+       au CDP sur dev. Annuler cote client n'epargne rien au serveur ; laisser
+       finir permet a la relance de reprendre la meme requete. */
+    const data = await resolveSource({ ...params, server }, { priority: "high" });
     if (opts.signal?.aborted) return false;
     if (!data) {
       opts.onFailed?.(server);
