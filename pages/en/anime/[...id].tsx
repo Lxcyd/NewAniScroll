@@ -146,6 +146,8 @@ type InfoTypes = {
  * n'aura pas de nouveau premier, sauf decouverte d'archive.
  */
 const OLDEST_ANIME_ID = 101429;
+/** Fiches montees, par titre : la purge du cache de sources les epargne. */
+const fichesMontees = new Map<number, number>();
 
 export default function Info({
   info,
@@ -748,8 +750,14 @@ export default function Info({
   useEffect(() => {
     const id = info?.id;
     if (!id) return;
+    fichesMontees.set(id, (fichesMontees.get(id) || 0) + 1);
     return () => {
+      fichesMontees.set(id, (fichesMontees.get(id) || 1) - 1);
       window.setTimeout(() => {
+        /* La fiche se DEMONTE puis se REMONTE quand l'adresse recoit son slug
+           (mesure le 10/12 : purge 2 s apres, sur la fiche meme) : la nouvelle
+           instance se sert de ce cache, on n'y touche pas. */
+        if ((fichesMontees.get(id) || 0) > 0) return;
         const surSaLecture = new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(
           window.location.pathname + window.location.search,
         );
