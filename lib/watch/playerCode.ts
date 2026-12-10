@@ -25,6 +25,7 @@ export const loadHlsLibrary = () => import("hls.js");
    et hls.js fait ses requetes comme avant — un prechargement rate n'est jamais
    une panne. */
 let loaderMemoire: any = null;
+let fournisseurHls = false;
 
 export function getLoaderMemoire(): any {
   return loaderMemoire;
@@ -33,6 +34,22 @@ export function getLoaderMemoire(): any {
 export function preloadPlayerCode(): void {
   if (typeof window === "undefined") return;
   void import("@/components/watch/primary/UniversalPlayer").catch(() => {});
+  /* Le fournisseur HLS de Vidstack est un import dynamique A LUI, fait au
+     montage du lecteur : ~200 ms de reseau entre le clic et la video (CDP sur
+     dev, 10/12/2026). Son fichier n'est pas exporte ; son chargeur public
+     l'est. On le fait charger une fois, sur un <video> detache : l'objet
+     construit est jete, rien n'est branche tant que `setup()` n'est pas
+     appele. */
+  if (!fournisseurHls) {
+    fournisseurHls = true;
+    void import("@vidstack/react")
+      .then(({ HLSProviderLoader }) => {
+        const l: any = new (HLSProviderLoader as any)();
+        l.target = document.createElement("video");
+        return l.load({});
+      })
+      .catch(() => {});
+  }
   void loadHlsLibrary()
     .then((m) => {
       if (!loaderMemoire) loaderMemoire = fabriqueLoader((m as any).default || m);
