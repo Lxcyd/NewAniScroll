@@ -74,3 +74,22 @@ export function watchPageProps(
     aniId: aniId || null,
   };
 }
+
+/** La query que getServerSideProps recevrait pour ce lien de lecture
+    (`/en/anime/watch/<id>/<slug>?id=…&num=…&dub=…`), ou null. */
+export function watchQueryOf(href: string): { info: string[]; num?: string; dub?: string; id?: string } | null {
+  const [path, search = ""] = href.split("#")[0].split("?");
+  const m = path.match(/^\/en\/anime\/watch\/(.+)$/);
+  if (!m) return null;
+  const sp = new URLSearchParams(search);
+  try {
+    return {
+      info: m[1].split("/").map(decodeURIComponent),
+      num: sp.get("num") ?? undefined,
+      dub: sp.get("dub") ?? undefined,
+      id: sp.get("id") ?? undefined,
+    };
+  } catch {
+    return null;
+  }
+}

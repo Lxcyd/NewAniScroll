@@ -7,7 +7,7 @@ import "../styles/mobile.css";
 import Head from "next/head";
 import dynamic from "next/dynamic";
 import Router, { useRouter } from "next/router";
-import NextNProgress from "nextjs-progressbar";
+import RouteProgress from "@/components/shared/RouteProgress";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
 import { SkeletonTheme } from "react-loading-skeleton";
@@ -975,13 +975,7 @@ export default function App({
                     d'empilement que l'animation en fill créait : la page reste
                     une couche sous les notifications et fenêtres d'ici. */}
                 <div className="isolate z-50 w-full">
-                  <NextNProgress
-                    color={BRAND.primary}
-                    startPosition={0.3}
-                    stopDelayMs={200}
-                    height={3}
-                    showOnShallow={true}
-                  />
+                  <RouteProgress color={BRAND.primary} />
 
                   <SearchPaletteMount />
                   {/* Dans CE conteneur, pas a cote : il cree un contexte

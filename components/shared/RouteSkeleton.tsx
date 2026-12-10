@@ -5,6 +5,7 @@ import { getPrefetchedInfo } from "@/lib/watch/infoPrefetch";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useSession } from "next-auth/react";
 import { installAnimeDataWarmer, warmOwnProfile } from "@/lib/navigation/warmAnimeData";
+import { installWatchInstant, installWatchIntent } from "@/lib/watch/watchInstant";
 import { profileHref } from "@/lib/profile/href";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
@@ -140,6 +141,9 @@ export default function RouteSkeleton() {
   const ownProfile = profileHref(session?.user);
 
   useEffect(() => installAnimeDataWarmer(), []);
+  /* La page de lecture affichee a l'instant depuis toute entree (11/12/2026). */
+  useEffect(() => installWatchInstant((Router as any).router), []);
+  useEffect(() => installWatchIntent(), []);
 
   useEffect(() => {
     document.addEventListener("pointerdown", rememberTouchedCard, { capture: true, passive: true });

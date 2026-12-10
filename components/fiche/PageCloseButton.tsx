@@ -110,9 +110,9 @@ export function PageBackButton({ fallbackHref = HOME, className = "" }: { fallba
       onClick={back}
       aria-label={t("anime.popupClose", { defaultValue: "Close" })}
       title={t("anime.popupClose", { defaultValue: "Close" })}
-      className={`grid h-[26px] w-[30px] shrink-0 place-items-center rounded-lg bg-white/[0.04] text-[#e3e3e3] outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:bg-white/[0.1] ${className}`}
+      className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg bg-white/[0.04] text-[#e3e3e3] outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:bg-white/[0.1] ${className}`}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0.4 1.9 11.3 20.2" width="7" height="13" fill="currentColor" aria-hidden="true">
         <path d="M3.55,12l7.35,7.35q0.38,0.38 0.36,0.88T10.88,21.1T10,21.48T9.13,21.1l-7.7-7.68q-0.3-0.3-0.45-0.67T0.83,12t0.15-0.75t0.45-0.68l7.7-7.7Q9.5,2.5 10.01,2.51T10.9,2.9t0.38,0.88T10.9,4.65L3.55,12Z" />
       </svg>
     </button>

@@ -103,7 +103,7 @@ import { requestSource } from "@/lib/watch/sourceRequest";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
 import { getPrefetchedEpisodes, clearPrefetchedEpisodesFor, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
-import { getPrefetchedInfo, clearPrefetchedInfoFor } from "@/lib/watch/infoPrefetch";
+import { getPrefetchedInfo, setPrefetchedInfo, clearPrefetchedInfoFor } from "@/lib/watch/infoPrefetch";
 import { hasFreshUserList, peekListEntry } from "@/lib/anilist/userListCache";
 import { markComplete, getProgress, isCompleted, getResumeTime, watchedEnough } from "@/lib/watch/progress";
 import { getSyncPrefs } from "@/lib/prefs/syncPrefs";
@@ -126,7 +126,7 @@ const ListEditor = dynamic(() => import("@/components/shared/listEditor"), {
 });
 import Skeleton from "react-loading-skeleton";
 import Head from "next/head";
-import { useRouter } from "next/router";
+import Router, { useRouter } from "next/router";
 import { touchHistory, rowBefore } from "@/lib/profile/history";
 import RateModal from "@/components/shared/RateModal";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -477,6 +477,13 @@ export default function Watch({
     setInfo(ssrInfo && ssrInfo.id === incoming ? ssrInfo : null);
   }, [ssrInfo, aniId, info?.id]);
 
+  /* L'info en main reste dans le cache partage : l'episode suivant (ou tout
+     autre lien de lecture du meme titre) s'affiche alors a l'instant, info
+     comprise (lib/watch/watchInstant.ts). */
+  useEffect(() => {
+    if (info?.id && info.title && info.coverImage && !getPrefetchedInfo(info.id)) setPrefetchedInfo(info.id, info);
+  }, [info]);
+
   // Resolve metadata client-side when the SSR didn't supply it (cold/direct
   // hit with a memory miss). Prefer the prefetch cache (primed by the info
   // page during SPA navigation), then the warm API. Runs post-hydration so it
@@ -491,7 +498,11 @@ export default function Watch({
     }
     let cancelled = false;
     fetch(`/api/v2/media/${resolvedAniId}`)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        /* Titre retire : meme sortie que le SSR (cf. lib/watch/watchInstant). */
+        if (r.status === 410 && !cancelled) Router.replace("/en/removed");
+        return r.ok ? r.json() : null;
+      })
       .then((m) => {
         if (!cancelled && m && !m.error) setInfo(m);
       })

@@ -1,0 +1,136 @@
+/**
+ * LA PAGE DE LECTURE AFFICHEE A L'INSTANT, D'OU QU'ON VIENNE (11/12/2026, Luc).
+ *
+ * Seul « Regarder » de la fiche remettait les props au routeur avant le clic
+ * (lib/anime/watchCta.ts, handWatchProps). Toutes les autres entrees — liste
+ * d'episodes de la fiche, « Continuer » de l'accueil, profil, episode suivant
+ * dans la page de lecture — attendaient getServerSideProps, barre et squelette
+ * compris. Luc : « charger la page instant puis le plus vite possible la video ;
+ * comme sur le profil, meme si on n'a pas tout on affiche la page ».
+ *
+ * Next emet `routeChangeStart` AVANT de lire son cache de donnees
+ * (router.js, change() → getRouteInfo → fetchNextData). On y depose des props
+ * construites ici :
+ *  - `info` = l'info COMPLETE deja en memoire (fiche visitee, page de lecture
+ *    precedente), jamais un apercu partiel : la page ne recharge pas une info
+ *    qui a deja un id ;
+ *  - sinon `info: null` — la page la charge elle-meme (`getPrefetchedInfo` puis
+ *    `GET /api/v2/media/<id>`, chemin qui existait pour les arrivees froides).
+ * Les deux cas que le serveur refuse restent gardes : un episode pas encore
+ * sorti (jamais depose quand l'info le dit) et un titre retire (l'API media
+ * repond 410, la page redirige comme le faisait le serveur).
+ */
+import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
+import { unairedTtl, watchPageProps, watchQueryOf } from "@/lib/watch/watchProps";
+import { getPrefetchedInfo } from "@/lib/watch/infoPrefetch";
+
+/* Le temps de la navigation qui suit : le routeur prend l'entree tout de suite. */
+const HOLD_MS = 10_000;
+
+function infoConnue(id: number): any | null {
+  const a = getPrefetchedInfo(id);
+  return a?.id && a.title && a.coverImage ? a : null;
+}
+
+export function deposeLecture(url: string): void {
+  if (typeof window === "undefined") return;
+  const href = url.replace(/^\/fr\//, "/en/");
+  const query = watchQueryOf(href);
+  if (!query) return;
+  const id = Number(query.info[0]);
+  if (!Number.isFinite(id) || id <= 0 || !query.num) return;
+  const info = infoConnue(id);
+  if (info && unairedTtl(info, query.num) != null) return; // la 404 reste au serveur
+  const props = watchPageProps(query, info ? { ...info, mediaListEntry: null } : null);
+  handWatchToRouter(href, props, HOLD_MS);
+}
+
+/** A installer une fois, sur l'instance reelle du routeur (`Router.router`). */
+export function installWatchInstant(router: any): void {
+  if (typeof window === "undefined" || !router?.events || router.__asWatchInstant) return;
+  router.__asWatchInstant = true;
+  router.events.on("routeChangeStart", (url: string, opts?: { shallow?: boolean }) => {
+    if (opts?.shallow) return;
+    try {
+      deposeLecture(url);
+    } catch {
+      /* rien de depose : le chemin normal (getServerSideProps) */
+    }
+  });
+}
+
+/* ── LA VIDEO, A L'INTENTION SUR UN LIEN DE LECTURE (11/12/2026) ──────────
+   Survol de 150 ms (souris) ou appui (tactile) sur un lien `/anime/watch/…`
+   d'un titre dont un lecteur est deja RETENU (la fiche l'a choisi par l'ordre
+   habituel et `ep_hosts`, ou la page de lecture l'a joue) : on resout ce seul
+   lecteur pour CET episode, manifestes et premier segment compris (suivi au
+   fil de l'eau par le lecteur). Une resolution par episode et par 5 min, que
+   le clic aurait de toute facon demandee. Sans lecteur retenu (accueil,
+   profil sans fiche visitee) : rien, la page de lecture choisit elle-meme. */
+const INTENTION_MS = 150;
+const DEJA_MS = 5 * 60_000;
+const deja = new Map<string, number>();
+
+async function chauffeLien(href: string): Promise<void> {
+  const query = watchQueryOf(href.replace(/^\/fr\//, "/en/"));
+  const id = Number(query?.info[0]);
+  const ep = parseInt(String(query?.num), 10);
+  if (!query || !Number.isFinite(id) || id <= 0 || !(ep > 0)) return;
+  if ((navigator as any).connection?.saveData) return;
+  const sub: "sub" | "dub" = query.dub ? "dub" : "sub"; // comme la page (`dub ? …`)
+  const k = `${id}:${ep}:${sub}`;
+  if (Date.now() - (deja.get(k) || 0) < DEJA_MS) return;
+  const [{ preloadPlayerCode }, sp] = await Promise.all([import("@/lib/watch/playerCode"), import("@/lib/watch/sourcePrefetch")]);
+  preloadPlayerCode();
+  const srv = sp.getPlannedServer(id);
+  if (!srv) return;
+  deja.set(k, Date.now());
+  if (sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub);
+  const info = getPrefetchedInfo(id);
+  const titre = info?.title?.romaji || info?.title?.english || undefined;
+  void sp.warmChain([srv], { aniId: id, episode: ep, sub, title: titre }, { max: 1, plein: true });
+}
+
+function lienLecture(t: EventTarget | null): HTMLAnchorElement | null {
+  const a = (t as Element | null)?.closest?.('a[href*="/anime/watch/"]') as HTMLAnchorElement | null;
+  return a && a.target !== "_blank" ? a : null;
+}
+
+/** Ecouteurs delegues sur le document ; renvoie leur nettoyage. */
+export function installWatchIntent(): () => void {
+  let timer: number | null = null;
+  let courant: Element | null = null;
+  const stop = () => {
+    if (timer != null) window.clearTimeout(timer);
+    timer = null;
+    courant = null;
+  };
+  const href = (a: HTMLAnchorElement) => a.getAttribute("href") || "";
+  const onOver = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    const a = lienLecture(e.target);
+    if (!a || a === courant) return;
+    stop();
+    courant = a;
+    timer = window.setTimeout(() => void chauffeLien(href(a)).catch(() => {}), INTENTION_MS);
+  };
+  const onOut = (e: PointerEvent) => {
+    if (!courant) return;
+    const to = e.relatedTarget as Node | null;
+    if (to && courant.contains(to)) return;
+    stop();
+  };
+  const onDown = (e: PointerEvent) => {
+    const a = lienLecture(e.target);
+    if (a) void chauffeLien(href(a)).catch(() => {});
+  };
+  document.addEventListener("pointerover", onOver, { passive: true });
+  document.addEventListener("pointerout", onOut, { passive: true });
+  document.addEventListener("pointerdown", onDown, { passive: true });
+  return () => {
+    stop();
+    document.removeEventListener("pointerover", onOver);
+    document.removeEventListener("pointerout", onOut);
+    document.removeEventListener("pointerdown", onDown);
+  };
+}

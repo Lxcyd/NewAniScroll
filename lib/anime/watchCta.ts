@@ -18,7 +18,8 @@ import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { chaufferPourClic, getPlannedServer, getPrefetchedSource, sourceKey } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin } from "@/lib/watch/streamUrl";
 import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
-import { unairedTtl, watchPageProps } from "@/lib/watch/watchProps";
+import { unairedTtl, watchPageProps, watchQueryOf } from "@/lib/watch/watchProps";
+export { watchQueryOf };
 
 export function parseEpNumFromWatchUrl(url?: string): number | null {
   if (!url) return null;
@@ -173,16 +174,8 @@ const warmedAvail = new Set<string>();
 function handWatchProps(info: AniListInfoTypes, href: string): void {
   if (typeof window === "undefined" || !(info as any)?.title || !(info as any)?.coverImage) return;
   try {
-    const [path, search = ""] = href.split("#")[0].split("?");
-    const m = path.match(/^\/en\/anime\/watch\/(.+)$/);
-    if (!m) return;
-    const sp = new URLSearchParams(search);
-    const query = {
-      info: m[1].split("/").map(decodeURIComponent),
-      num: sp.get("num") ?? undefined,
-      dub: sp.get("dub") ?? undefined,
-      id: sp.get("id") ?? undefined,
-    };
+    const query = watchQueryOf(href);
+    if (!query) return;
     if (unairedTtl(info, query.num) != null) return;
     const props = watchPageProps(query, { ...(info as any), mediaListEntry: null });
     if (!handWatchToRouter(href, props, WATCH_HOLD_MS)) return;
