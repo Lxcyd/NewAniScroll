@@ -59,7 +59,12 @@ export function prechargeSegment(
   if (segmentEnMemoire(url)) return Promise.resolve(true);
   const deja = enVol.get(k);
   if (deja) return deja;
-  const p = fetch(url, { ...init } as any)
+  /* Sans le signal de la fiche : il l'annulait a chaque relance de son effet
+     (8 Mo jetes puis retires, mesure le 10/12) et au clic, c'est-a-dire au
+     moment precis ou le lecteur en a besoin. Un seul segment, CDN direct, rien
+     au quota : on le laisse finir. */
+  const { signal: _ignore, ...sansSignal } = init as any;
+  const p = fetch(url, sansSignal)
     .then(async (r) => {
       if (!r.ok) return false;
       const buf = await r.arrayBuffer();
@@ -99,6 +104,7 @@ export function prendSegment(url: string): ArrayBuffer | null {
  */
 export class FragAvecMemoire {
   inner: any;
+  fini = false;
   constructor(config: any) {
     this.inner = new config.loader(config);
   }
@@ -112,8 +118,23 @@ export class FragAvecMemoire {
     return this.inner.context;
   }
   load(contexte: any, config: any, rappels: any) {
-    const buf = contexte?.url && !contexte.rangeEnd ? prendSegment(contexte.url) : null;
-    if (!buf) return this.inner.load(contexte, config, rappels);
+    const entier = contexte?.url && !contexte.rangeEnd;
+    const buf = entier ? prendSegment(contexte.url) : null;
+    if (buf) return this.sert(buf, contexte, config, rappels);
+    /* Clic pendant que la fiche le telecharge encore : on attend CE
+       telechargement plutot que d'en lancer un second, identique. */
+    const vol = entier ? enVol.get(cle(contexte.url)) : undefined;
+    if (!vol) return this.inner.load(contexte, config, rappels);
+    this.inner.context = contexte;
+    /* Plafond : un telechargement bloque ne doit pas geler le lecteur. */
+    Promise.race([vol, new Promise((r) => setTimeout(r, 6000))]).then(() => {
+      if (this.fini || this.inner.stats.aborted) return;
+      const b = prendSegment(contexte.url);
+      if (b) this.sert(b, contexte, config, rappels);
+      else this.inner.load(contexte, config, rappels);
+    });
+  }
+  private sert(buf: ArrayBuffer, contexte: any, config: any, rappels: any) {
     this.inner.context = contexte;
     const stats = this.inner.stats;
     const debut = performance.now();
@@ -137,10 +158,12 @@ export class FragAvecMemoire {
     });
   }
   abort() {
+    this.fini = true;
     this.inner.stats.aborted = true;
     this.inner.abort?.();
   }
   destroy() {
+    this.fini = true;
     this.inner.destroy?.();
   }
   getCacheAge() {

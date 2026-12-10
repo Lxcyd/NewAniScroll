@@ -727,20 +727,36 @@ export default function Info({
 
       // Stop every in-flight prefetch the instant we leave the page.
       ac.abort();
-
-      // Purge what we cached for this anime — UNLESS we're navigating to its
-      // own watch page, which is exactly the consumer this cache exists for.
-      // (The cleanup also fires on that SPA navigation; purging then would
-      // throw away the warm sources right before the player reads them.)
-      const goingToWatch =
-        typeof window !== "undefined" &&
-        new RegExp(`/anime/watch/${info.id}(?:[/?#]|$)`).test(
-          window.location.pathname + window.location.search,
-        );
-      if (!goingToWatch) clearPrefetchedSourcesFor(info.id);
+      /* La purge du cache n'est plus ici (10/12/2026) : voir l'effet suivant. */
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info?.id, progress, resumeKnown, statusLabel]);
+
+  /* Purge the sources we cached for this anime when we LEAVE it — unless we're
+     going to its own watch page, the consumer this cache exists for.
+
+     Deux defauts mesures au CDP le 10/12/2026, quand la purge vivait dans le
+     nettoyage de l'effet de prechauffage :
+     - ce nettoyage tourne aussi quand l'effet se RELANCE (progress, statut
+       connus apres coup) : la purge jetait la source tout juste resolue, et la
+       fiche repayait un /api/v2/source a chaque visite ;
+     - au clic sur « Regarder », il tournait alors que l'adresse etait encore
+       celle de la fiche : `goingToWatch` valait faux, la source prechauffee
+       disparaissait, et la page de lecture la redemandait au reseau.
+     D'ou un effet a part, qui ne se nettoie qu'au depart de CETTE fiche, et
+     qui juge la destination une fois la navigation faite. */
+  useEffect(() => {
+    const id = info?.id;
+    if (!id) return;
+    return () => {
+      window.setTimeout(() => {
+        const surSaLecture = new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(
+          window.location.pathname + window.location.search,
+        );
+        if (!surSaLecture) clearPrefetchedSourcesFor(id);
+      }, 2000);
+    };
+  }, [info?.id]);
 
   /* Optimistic favourite toggle. Flips the heart immediately so the
      click feels instant; if the AniList mutation fails we roll back
