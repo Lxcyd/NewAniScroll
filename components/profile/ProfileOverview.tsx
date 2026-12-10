@@ -1392,6 +1392,7 @@ export default function ProfileOverview({
             scores={blockOptionRange(id, "scores", saved(id))}
             unrated={optionOn(id, "unrated")}
             trailer={optionOn(id, "trailer")}
+            autoScroll={optionOn(id, "autoScroll")}
             editing={editing && isOwner}
           />
         );

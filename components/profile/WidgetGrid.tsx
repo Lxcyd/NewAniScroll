@@ -1185,10 +1185,15 @@ export default function WidgetGrid({
                    28 px, même retrait de 7 px, même gris. Les deux commandes de
                    la carte se répondent en diagonale au lieu de flotter chacune
                    à sa propre distance du bord. */
-                className="absolute right-0 top-0 z-[2] flex h-7 w-7 items-start justify-end p-[7px] text-white/60 transition-colors hover:text-white"
+                /* Plus grand et plus épais (09/12/2026, Luc : « très petit par
+                   rapport aux autres boutons »), puis 1,4 px plus étroit (trait
+                   de 9,3 px) et SORTI DU COIN : centré à 20 px du bord droit (le
+                   rayon de la carte) et à 14 px du haut, la hauteur du centre de
+                   la roue. Collé à 6 px du coin, il ne s'alignait sur rien. */
+                className="absolute right-[8px] top-0 z-[2] flex h-7 w-6 items-center justify-center text-white/60 transition-colors hover:text-white"
               >
-                <svg viewBox="0 -960 960 960" fill="currentColor" className="h-3 w-3">
-                  <path d="M200-440v-80h560v80H200Z" />
+                <svg viewBox="0 -960 960 960" fill="currentColor" className="h-4 w-4">
+                  <path d="M200-420v-120h560v120H200Z" />
                 </svg>
               </button>
             ) : null}

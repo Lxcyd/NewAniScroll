@@ -3602,6 +3602,34 @@ html.as-dragging .as-nudge {
   max-width: 0;
   margin-right: 0;
 }
+
+/* LA VITRINE EN DÉFILEMENT AUTOMATIQUE (09/12/2026, Luc ; FavoritesBlock).
+   Un affichage, plus une liste : rien n'y répond au pointeur, et la bande ne
+   défile plus à la main. Les DEUX bords sont estompés en permanence, puisque
+   des affiches entrent à droite et sortent à gauche sans arrêt — `!important`
+   l'emporte sur les valeurs que useEdgeFade écrit en style en ligne.
+   La piste porte deux copies de la liste et glisse d'une copie (-50 %) : un
+   `transform`, donc le compositeur seul, jamais du JS image par image.
+   PAS coupée sous `prefers-reduced-motion` : c'est un réglage que le
+   propriétaire allume exprès, et le Chrome de Luc répond `reduce` — sous la
+   règle générale il ne l'aurait jamais vue tourner. */
+.as-fav-auto {
+  --as-fade-l: 1 !important;
+  --as-fade-r: 1 !important;
+  overflow: hidden !important;
+  pointer-events: none;
+}
+.as-fav-marquee {
+  animation-name: as-fav-marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes as-fav-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
 .as-fav-card.is-enter {
   transform: translateY(8px) scale(0.94);
 }

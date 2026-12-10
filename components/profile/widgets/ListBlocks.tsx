@@ -341,6 +341,9 @@ export function FavoritesBlock({
   unrated = false,
   /** Réglable : la bande-annonce au survol. */
   trailer = true,
+  /** Réglable : la bande défile seule, en boucle, et n'est plus qu'un
+   *  affichage (ni lien, ni glissé, ni flèches, ni bande-annonce). */
+  autoScroll = false,
   /** En mode réorganisation, les flèches céderaient la place à la roue et au
    *  moins qui occupent ce coin — et le contenu est inerte de toute façon. */
   editing = false,
@@ -350,6 +353,7 @@ export function FavoritesBlock({
   scores?: [number, number];
   unrated?: boolean;
   trailer?: boolean;
+  autoScroll?: boolean;
   editing?: boolean;
 }) {
   const { t } = useTranslation();
@@ -491,6 +495,11 @@ export function FavoritesBlock({
     return () => ro.disconnect();
   }, [ref, syncFades, cards]);
 
+  // La boucle part du début : une bande glissée avant garderait son décalage.
+  useEffect(() => {
+    if (autoScroll && ref.current) ref.current.scrollLeft = 0;
+  }, [autoScroll, ref]);
+
   if (!cards.length)
     return (
       <EmptyBlock
@@ -511,6 +520,35 @@ export function FavoritesBlock({
     if (el) glideScrollBy(el, dir * el.clientWidth * 0.8);
   };
 
+  /* LE DÉFILEMENT AUTOMATIQUE (09/12/2026, Luc) : la bande devient une boucle.
+     La liste est répétée jusqu'à une douzaine d'affiches (sinon, courte, elle
+     laisserait du vide à droite avant de reboucler), puis posée DEUX FOIS : la
+     piste glisse de -50 %, soit exactement une copie, et repart sans saut. La
+     vitesse suit la longueur : ~3 s par affiche. C'est la MÊME bande (`ref`) :
+     la mesure de largeur des cartes continue de s'y faire. */
+  const loopBase: ProfileEntry[] = [];
+  if (autoScroll && live.length) {
+    while (loopBase.length < 12) loopBase.push(...live);
+  }
+  const loopCard = (e: ProfileEntry, key: string, hidden: boolean) => (
+    <div key={key} aria-hidden={hidden || undefined} className="as-fav-card is-in grid h-full shrink-0 gap-1.5">
+      <div
+        className="as-fav-poster relative h-full overflow-hidden rounded-xl as-clip-bg [--clip-bg:var(--surface-card,#1a1a24)]"
+        style={{ aspectRatio: "2 / 3" }}
+      >
+        {e.cover ? <Image src={e.cover} alt="" fill sizes="240px" className="object-cover" /> : null}
+        {e.score ? (
+          <span className="absolute right-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 font-karla text-[11px] font-bold text-as-score">
+            ★ {e.score}
+          </span>
+        ) : null}
+      </div>
+      <p className="as-fav-title line-clamp-2 w-0 min-w-full font-semibold leading-[1.15] text-white">
+        {pickTitle(e.title, titlePref)}
+      </p>
+    </div>
+  );
+
   return (
     <div className="relative h-full">
       {/* LES FLÈCHES DU CARROUSEL DE RECOMMANDATIONS, dans l'en-tête du bloc.
@@ -523,6 +561,8 @@ export function FavoritesBlock({
           roue, posée dans le coin de la carte. Le contenu est inerte en édition
           (WidgetGrid) : les flèches reprennent la main (`!pointer-events-auto`)
           et arrêtent le pointeur, sinon cliquer dessus attraperait la carte. */}
+        {/* Pas de flèches sur une bande qui défile seule : rien à parcourir. */}
+        {autoScroll ? null : (
         <div
           className={`absolute ${editing ? "-top-[32px]" : "-top-[38px]"} right-0 z-10 flex gap-1.5`}
         >
@@ -541,6 +581,7 @@ export function FavoritesBlock({
             </button>
           ))}
         </div>
+        )}
 
       <div
         ref={ref}
@@ -551,7 +592,9 @@ export function FavoritesBlock({
            pixel pour déborder dans le rembourrage de la carte, et écrits en
            classes séparées ils invitaient à en changer une sans les autres —
            ce qui est précisément l'erreur qui a laissé une bande vide en bas. */
-        className="as-fav-row as-fade-x as-noscroll flex cursor-grab select-none overflow-x-auto overflow-y-hidden"
+        className={`as-fav-row as-fade-x as-noscroll flex select-none overflow-x-auto overflow-y-hidden ${
+          autoScroll ? "as-fav-auto" : "cursor-grab"
+        }`}
         /* Le fondu d'une liste à l'autre (cf. `fade` plus haut). */
         /* Un fondu, rien d'autre : pas de glissement (Luc, 25/10/2026). */
         style={{
@@ -559,7 +602,15 @@ export function FavoritesBlock({
           transition: fade === "from" ? "none" : `opacity ${FADE_MS}ms ease`,
         }}
       >
-        {cards.map(({ e, state }, i) => (
+        {autoScroll ? (
+          <div
+            className="as-fav-marquee flex h-full shrink-0"
+            style={{ animationDuration: `${loopBase.length * 3}s` }}
+          >
+            {loopBase.map((e, i) => loopCard(e, `a:${i}:${e.mediaId}`, false))}
+            {loopBase.map((e, i) => loopCard(e, `b:${i}:${e.mediaId}`, true))}
+          </div>
+        ) : cards.map(({ e, state }, i) => (
           <Link
             /* LA CLE EST L'ANIME, ET RIEN D'AUTRE. Une cle qui portait aussi le
                filtre remontait TOUTES les cartes a chaque reglage : les
