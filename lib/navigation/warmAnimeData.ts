@@ -136,6 +136,31 @@ export function handFicheToRouter(id: number, pageProps: unknown, holdMs: number
 }
 
 /**
+ * LA PAGE DE LECTURE, DONNEE AU ROUTEUR (10/12/2026).
+ *
+ * `href` est le lien « Regarder » de la fiche (`/en/anime/watch/<id>/<slug>?id=…&num=…`)
+ * et `pageProps` les props que getServerSideProps rendrait, calculees par la
+ * fiche a partir de ce qu'elle a deja (lib/watch/watchProps.ts). L'URL de
+ * donnees suit le routeur a la lettre (router.js, change()) : la query du lien
+ * D'ABORD, puis les parametres de route (`info`, un par segment). Si elle ne
+ * correspondait pas, le clic referait simplement la requete : rien de casse.
+ */
+export function handWatchToRouter(href: string, pageProps: unknown, holdMs: number): boolean {
+  const [path, search = ""] = href.split("#")[0].split("?");
+  const m = path.match(/^\/en\/anime\/watch\/(.+)$/);
+  if (!m) return false;
+  const q = new URLSearchParams(search);
+  for (const seg of m[1].split("/")) q.append("info", decodeURIComponent(seg));
+  const dh = dataHref("/en/anime/watch/[...info]", q.toString(), path);
+  if (!dh || isHeld(dh)) return !!dh;
+  const json = { pageProps, __N_SSP: true };
+  const text = JSON.stringify(json);
+  const response = new Response(text, { status: 200, headers: { "content-type": "application/json" } });
+  handToRouter(dh, response, text, holdMs, json);
+  return true;
+}
+
+/**
  * Le profil a `path` (`/en/profile/<pseudo>-<tag>`, tel que profileHref le
  * construit). Sans effet sur tout autre chemin, et depuis le profil lui-meme.
  */

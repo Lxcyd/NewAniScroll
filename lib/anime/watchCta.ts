@@ -18,6 +18,8 @@ import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { getPlannedServer, getPrefetchedSource, sourceKey } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin } from "@/lib/watch/streamUrl";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
+import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
+import { unairedTtl, watchPageProps } from "@/lib/watch/watchProps";
 
 export function parseEpNumFromWatchUrl(url?: string): number | null {
   if (!url) return null;
@@ -139,6 +141,7 @@ export function warmWatchPath(
     router.prefetch(cta.href, undefined, { priority: true });
   } catch {}
   preloadPlayerCode();
+  handWatchProps(info, cta.href);
   try {
     const srv = getPlannedServer(info.id);
     if (srv) {
@@ -154,4 +157,49 @@ export function warmWatchPath(
     releasing: (info as any)?.status === "RELEASING",
     priority: "high",
   });
+}
+
+/* Le temps qu'attend une page de lecture remise au routeur : un survol, puis
+   le clic. Au-dela elle est rendue et le clic redemande au serveur. */
+const WATCH_HOLD_MS = 60_000;
+const warmedAvail = new Set<string>();
+
+/**
+ * Remet au routeur les props de la page de lecture (10/12/2026) : la fiche a
+ * deja tout ce qu'elles contiennent, le clic ne fait donc plus l'aller-retour
+ * `/_next/data`. Un episode que le serveur jugerait pas encore sorti (404) est
+ * laisse au serveur.
+ */
+function handWatchProps(info: AniListInfoTypes, href: string): void {
+  if (typeof window === "undefined" || !(info as any)?.title || !(info as any)?.coverImage) return;
+  try {
+    const [path, search = ""] = href.split("#")[0].split("?");
+    const m = path.match(/^\/en\/anime\/watch\/(.+)$/);
+    if (!m) return;
+    const sp = new URLSearchParams(search);
+    const query = {
+      info: m[1].split("/").map(decodeURIComponent),
+      num: sp.get("num") ?? undefined,
+      dub: sp.get("dub") ?? undefined,
+      id: sp.get("id") ?? undefined,
+    };
+    if (unairedTtl(info, query.num) != null) return;
+    const props = watchPageProps(query, { ...(info as any), mediaListEntry: null });
+    if (!handWatchToRouter(href, props, WATCH_HOLD_MS)) return;
+    /* Les lecteurs connus de l'episode (ep_hosts / avail), a l'adresse EXACTE
+       que la page demandera : servie par le cache du navigateur (60 s), elle
+       allume les chips des la premiere image. Une requete de bord. */
+    const num = parseInt(String(query.num), 10);
+    if (num > 0 && !warmedAvail.has(`${info.id}:${num}:${query.dub ? 1 : 0}`)) {
+      warmedAvail.add(`${info.id}:${num}:${query.dub ? 1 : 0}`);
+      void fetch(`/api/v2/availability?aniId=${info.id}&episode=${num}&sub=${query.dub ? "dub" : "sub"}`, {
+        // @ts-ignore — `priority` existe dans Chromium/Safari
+        priority: "low",
+      })
+        .then((r) => r.text()) // corps lu : la reponse entre bien dans le cache HTTP
+        .catch(() => {});
+    }
+  } catch {
+    /* au pire, le clic demande au serveur comme avant */
+  }
 }

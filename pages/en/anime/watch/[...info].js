@@ -65,6 +65,10 @@ import { getRemovedMedia } from "@/prisma/removed";
 import SERVERS, { DEFAULT_SERVER_ID, getServer } from "@/lib/servers";
 import { primeMediaCache, getCachedMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getCachedAnime } from "@/lib/db/anime";
+import { watchPageProps, unairedTtl } from "@/lib/watch/watchProps";
+import { redis } from "@/lib/redis";
+import { FENTRY_KEY } from "@/lib/anime/cacheKeys";
+import { waitUntil } from "@/lib/http/waitUntil";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
@@ -194,31 +198,9 @@ const SPINNER_MAX_MS = 15000;
 const MAX_REPRISES_AUTO = 3;
 const REPRISE_THROTTLE_MS = 5000;
 
-/* The SSR fetches FULL_MEDIA_FIELDS because the server-side caches this page
-   primes (`primeMediaCache`) are shared with the info page, which needs the
-   whole record. The PROP, though, is serialised into the HTML of every episode
-   open, and four of those fields are dead weight here — measured 22/08/2026 on
-   an `info` prop of 30 kB:
-
-     characters        7.2 kB   info-page tab only
-     streamingEpisodes 5.7 kB   read server-side by /api/v2/episode/[id], which
-                                runs its own AniList query — never read here
-     relations         3.8 kB   info-page "Related" only; the season chain
-                                resolves it server-side from the media cache
-     externalLinks     1.2 kB   info-page only
-
-   Nothing rendered by this page or anything it mounts touches them (checked
-   across the page, the player, the episode list, details, serverSelector,
-   Recommendations, the navbars and RateModal). Trimming happens HERE, at the
-   props boundary, and only here: `primeMediaCache` above already stored the
-   complete object, so the caches keep everything. `recommendations` (8.2 kB)
-   stays — the rail at the bottom of the page renders it. */
-function trimForWatch(media) {
-  if (!media) return null;
-  const { characters, streamingEpisodes, relations, externalLinks, ...rest } =
-    media;
-  return rest;
-}
+/* trimForWatch, la regle des episodes pas encore sortis et la forme des props
+   vivent dans lib/watch/watchProps.ts (10/12/2026) : la fiche calcule les memes
+   pour les remettre au routeur avant le clic. */
 
 // ─────────────────────────────────────────────────────────────
 // SSR
@@ -266,16 +248,10 @@ export async function getServerSideProps(context) {
       .join(", "),
   );
 
-  const [aniId, provider] = query?.info;
-  // The visible `?id=` is now cosmetic only (`{server}-{episode}`, no AniList
-  // id). The watch-list DB key, however, MUST stay globally unique per episode —
-  // `{server}-{episode}` alone collides across anime (every show's ep 1 would
-  // map to the same row). Derive the key from the AniList id + episode, which is
-  // stable and unique regardless of which server/URL opened it.
+  const [aniId] = query?.info;
+  // `watchId` (cle unique par episode : id AniList + numero, jamais le `?id=`
+  // cosmetique) et les autres props : watchPageProps, lib/watch/watchProps.ts.
   const epiNumber = query?.num;
-  const dub       = query?.dub;
-  const watchId =
-    aniId && epiNumber ? `${aniId}-${epiNumber}` : query?.id || null;
 
   /* Chronometre du rendu, rendu dans `Server-Timing` : un document froid
      coutait 2,3 a 5 s (banc player-timeline, 01/10/2026) sans qu'on sache
@@ -306,6 +282,35 @@ export async function getServerSideProps(context) {
   const mem = getCachedMediaMeta(Number(aniId));
   if (mem) {
     data = { data: { Media: { ...mem, mediaListEntry: null } } };
+  }
+
+  /* 1 bis. La fiche prechargee (`fentry`, 10/12/2026) : le MEME `info` que la
+        fiche anime vient d'afficher, deja dans Redis. Une commande, pas de
+        Turso : rouvrir une connexion Turso inactive coute ~230 ms (mesure du
+        08/12), soit l'essentiel d'un rendu froid. Absente, on la fait batir
+        apres la reponse pour le visiteur suivant. */
+  let fentry = false;
+  if (!data?.data?.Media && redis) {
+    const t = Date.now();
+    try {
+      const raws = await redis.mget(FENTRY_KEY("fr", Number(aniId)), FENTRY_KEY("en", Number(aniId)));
+      for (const raw of raws || []) {
+        if (fentry || !raw) continue;
+        try {
+          const e = JSON.parse(raw);
+          const i = e?.props?.info;
+          if (i?.title && i?.coverImage && "recommendations" in i) {
+            data = { data: { Media: { ...i, mediaListEntry: null } } };
+            fentry = true;
+          }
+        } catch {
+          /* copie illisible : chemin normal */
+        }
+      }
+    } catch (e) {
+      console.warn(`[watch SSR] redis.mget failed:`, e?.message);
+    }
+    chrono("fentry", t);
   }
 
   /* 2. La copie Turso, AVANT AniList (01/10/2026). L'ordre inverse faisait
@@ -368,6 +373,16 @@ export async function getServerSideProps(context) {
     data = { data: { Media: { ...copie.data, mediaListEntry: null } } };
   }
 
+  if (!fentry && data?.data?.Media && Number(aniId) > 0) {
+    waitUntil(
+      import("@/lib/anime/ficheEntries")
+        .then(({ getFicheEntries, baseUrlOf, apiUri }) =>
+          getFicheEntries([Number(aniId)], "en", { baseUrl: baseUrlOf(context.req?.headers || {}), api: apiUri() }),
+        )
+        .catch(() => {}),
+    );
+  }
+
   const removed   = await removedPromise;
   chrono("total", t0);
   context.res.setHeader("Server-Timing", temps.join(", "));
@@ -376,28 +391,12 @@ export async function getServerSideProps(context) {
     return { redirect: { destination: "/en/removed", permanent: false } };
   }
 
-  /* Un episode pas encore diffuse n'a pas de page : 404 (09/12/2026). Avant,
-     `?num=11` d'une serie a 10 episodes sortis montait le lecteur, qui disait
-     « Serveur indisponible » comme si le site etait en panne. On ne juge que
-     sur une date FUTURE : une copie en cache dont `nextAiringEpisode` est deja
-     passe ne dit plus rien de sur (l'episode vient peut-etre de sortir), et la
-     page s'ouvre comme avant. La 404 ne vit qu'une minute au bord et jamais
-     au-dela de la sortie, sinon le cache la servirait apres la diffusion. */
-  const media = data?.data?.Media;
-  const numDemande = Number(epiNumber);
-  if (media && epiNumber != null) {
-    const next = media.nextAiringEpisode;
-    const sortSec = next?.airingAt ? next.airingAt - Date.now() / 1000 : 0;
-    const pasNumero = !Number.isInteger(numDemande) || numDemande < 1;
-    const pasSorti =
-      (media.status === "NOT_YET_RELEASED" && (!next?.airingAt || sortSec > 0)) ||
-      (next?.episode && sortSec > 0 && numDemande >= next.episode);
-    if (pasNumero || pasSorti) {
-      const ttl = pasNumero ? 3600 : sortSec > 0 ? Math.max(1, Math.min(60, Math.floor(sortSec))) : 60;
-      context.res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
-      context.res.setHeader("CDN-Cache-Control", `public, s-maxage=${ttl}`);
-      return { notFound: true };
-    }
+  // Episode pas encore diffuse : 404 courte (regle dans lib/watch/watchProps.ts).
+  const ttl404 = unairedTtl(data?.data?.Media, epiNumber);
+  if (ttl404 != null) {
+    context.res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    context.res.setHeader("CDN-Cache-Control", `public, s-maxage=${ttl404}`);
+    return { notFound: true };
   }
 
   /* NOTE — three Prisma round-trips used to run here on every signed-in view
@@ -412,16 +411,7 @@ export async function getServerSideProps(context) {
      belongs in the progress-sync path (which knows what was watched), not in a
      page render that fires on every episode open. */
 
-  return {
-    props: {
-      provider:   provider || null,
-      watchId:    watchId  || null,
-      epiNumber:  epiNumber || null,
-      dub:        dub || null,
-      info:       trimForWatch(data?.data?.Media),
-      aniId:      aniId || null,
-    },
-  };
+  return { props: watchPageProps(query, data?.data?.Media) };
 }
 
 // ─────────────────────────────────────────────────────────────
