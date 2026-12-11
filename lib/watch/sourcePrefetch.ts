@@ -19,6 +19,7 @@ import { playbackUrl, preconnectOrigin, proxied } from "./streamUrl";
 import { manifesteEnMemoire } from "./hlsPreload";
 import { getResumeTime } from "./progress";
 import { prechargeSegment } from "./segmentPreload";
+import { prechargeNatif } from "./nativeHls";
 import { sleep } from "@/lib/utils/sleep";
 
 type CacheEntry = { data: any; at: number };
@@ -349,8 +350,14 @@ export async function warmStream(
   /* LECTURE NATIVE (anizone, 25/11/2026). Le CDN n'accepte un fetch() que
      depuis https://anizone.to : lire le master ici echoue TOUJOURS (CORS), et
      ce `false` faisait basculer de lecteur alors que le <video> natif, lui,
-     lit sans CORS. Rien a chauffer ni a verifier d'ici : tenu pour sain. */
-  if (source.native) return true;
+     lit sans CORS. Rien a VERIFIER d'ici : tenu pour sain. Mais on peut
+     remplir le cache HTTP en no-cors (cf. prechargeNatif, 11/12/2026) : les
+     playlists toujours, le premier segment quand le clic est proche (`plein`)
+     et que la lecture part du debut. */
+  if (source.native) {
+    prechargeNatif(source, { segments: !!opts.plein && !(opts.at && opts.at > 0) });
+    return true;
+  }
   const direct = source.directUrl === true;
   /* Flux proxifie, sans `viaProxy` : rien a chauffer (on ne paie pas le Worker
      pour une fiche qu'on quittera peut-etre), mais rien a conclure non plus —

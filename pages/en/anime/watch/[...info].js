@@ -99,6 +99,7 @@ import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
 import { getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
+import { prechargeNatif } from "@/lib/watch/nativeHls";
 import { requestSource } from "@/lib/watch/sourceRequest";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -155,7 +156,10 @@ const PROXY_BASE =
    code et monte (cf. warmVidmolyClient). Appele AVANT setHlsData : les effets
    d'un enfant passent avant ceux du parent, un useEffect ici arriverait apres
    celui du lecteur lors d'un changement d'episode. */
-function warmClientExtract(data) {
+function warmClientExtract(data, at = 0) {
+  /* Flux natif (anizone) : playlists et, depuis le debut, premier segment
+     dans le cache HTTP pendant que le lecteur monte (cf. prechargeNatif). */
+  prechargeNatif(data?.sources?.[0] || data?.streams?.[0], { segments: !(at > 0) });
   const ce = data?.clientExtract;
   if (ce?.type === "vidmoly" && ce.embedUrl) {
     // La connexion vers l'embed AVANT de le demander : c'est le premier
@@ -169,6 +173,20 @@ function warmClientExtract(data) {
   preconnectOrigin(
     playbackUrl(data?.streams?.[0] || data?.sources?.[0], data?.referer),
   );
+}
+
+/* Le manifeste du flux qu'on va JOUER, demande des la reponse de la source,
+   pendant que le lecteur monte et que hls.js se charge (11/12/2026) : le
+   `pLoader` du lecteur le reprend en memoire (lib/watch/hlsPreload.ts). Pas
+   pour vidmoly/ansembed (l'extraction s'en charge, cf. clientVidmoly) ni pour
+   un flux natif (cf. prechargeNatif). Un flux proxifie ne tire que le master
+   et la meilleure variante : les deux requetes Worker que hls.js ferait. */
+function prechargeFluxActif(data) {
+  if (data?.clientExtract) return;
+  const flux = data?.streams?.[0] || data?.sources?.[0];
+  if (!flux || flux.native || !/\.m3u8(\?|$)/i.test(flux.url || "")) return;
+  const url = playbackUrl(flux, data?.referer);
+  if (url) prechargeManifeste(url, flux.directUrl ? {} : { variantes: 1 });
 }
 
 // Anti-bot decoy retries on the on-click source fetch. Some scraper hosts
@@ -852,7 +870,7 @@ export default function Watch({
         );
       }
       if (!data) return;
-      warmClientExtract(data);
+      warmClientExtract(data, getResumeTime(info.id, epiNumber));
       preconnectOrigin(
         playbackUrl(data?.streams?.[0] || data?.sources?.[0], data?.referer),
       );
@@ -904,7 +922,7 @@ export default function Watch({
       if (!data) return;
       // Extraction navigateur (gratuite pour nous) + manifeste : le gros du
       // demarrage, fait pendant que l'episode courant se termine.
-      warmClientExtract(data);
+      warmClientExtract(data, getResumeTime(info.id, episode));
       const flux = data?.streams?.[0] || data?.sources?.[0];
       // Pas un flux natif (anizone) : son CDN refuse tout fetch() venu d'ici.
       if (flux?.directUrl && !flux.native && /\.m3u8(\?|$)/i.test(flux.url || "")) {
@@ -2083,7 +2101,8 @@ export default function Watch({
     }
     if (prefetched && !signal?.aborted) {
       markSourceMs();
-      warmClientExtract(prefetched);
+      warmClientExtract(prefetched, getResumeTime(mediaId, epiNumber));
+      prechargeFluxActif(prefetched);
       setHlsData(prefetched);
       setHlsLoading(false);
       markConfirmed(serverId);
@@ -2182,7 +2201,8 @@ export default function Watch({
       } else if (out.kind === "ok") {
         const data = out.data;
         markSourceMs();
-        warmClientExtract(data);
+        warmClientExtract(data, getResumeTime(mediaId, epiNumber));
+        prechargeFluxActif(data);
         setHlsData(data);
         setPrefetchedSource(
           sourceKey(mediaId, parseInt(epiNumber), serverId, sub),
@@ -2498,6 +2518,10 @@ export default function Watch({
       // were marked from the cache above and re-probing would only cost a
       // round-trip without changing the visible UI.
       if (cachedConfirmed.has(s.id) || cachedFailed.has(s.id)) return;
+      /* Les sondes partent desormais avant la 1re image (ordinateur) : le
+         catalogue frembed, charge au repos, a pu arriver depuis la
+         construction de la liste — on le relit au dernier moment. */
+      if (/^frembed/.test(s.id) && !frembedPossible(info?.id)) return;
       const first = await attemptProbe(s);
       if (first.v === "abort" || cancelled) return;
       if (first.v === "ok") {
@@ -2536,7 +2560,22 @@ export default function Watch({
       // the same wait-and-retry as a transient error; only a SECOND fail-404
       // (below) is published as a genuine absence.
 
-      // Transient OR a first cold 204 — wait, then try once more before giving up.
+      /* 11/12/2026 : un `absent` arrive en `200 { absent }` mis en cache 30 s
+         par le navigateur et 5 min au bord (cacheAbsent, /api/v2/source) — la
+         relance 3 s plus tard relisait la MEME reponse, en tenant une place du
+         pool pendant 3 s (les autres chips attendaient derriere). Le leurre
+         froid de sibnet (204, non mis en cache) justifiait cette relance ;
+         sibnet est mort (lib/lecteurs.json). On conclut donc tout de suite,
+         exactement comme la seconde tentative l'aurait fait ; la relance ne
+         sert plus qu'aux vraies erreurs passageres. */
+      if (first.v === "fail-404") {
+        cachedFailed.add(s.id);
+        confirmedAbsent.add(s.id);
+        persistProbeCache();
+        return markFailed(s.id, ABSENCE_PROUVEE);
+      }
+
+      // Transient — wait, then try once more before giving up.
       await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
       if (cancelled || controller.signal.aborted) return;
 
@@ -2662,7 +2701,15 @@ export default function Watch({
          Effet de bord utile : le catalogue frembed (charge au repos) a le
          temps d'arriver, donc on cesse aussi de sonder un hote dont on sait
          deja qu'il n'a pas la serie. */
-      const plafond = Date.now() + 6000;
+      /* 11/12/2026 : sur ORDINATEUR on n'attend plus l'image. Nos appels
+         d'API partagent une seule connexion HTTP/2 (Cloudflare) et la video
+         vient d'un autre domaine : quelques petits JSON en priorite basse ne
+         lui disputent rien de mesurable, alors que cette attente retardait
+         tous les chips de la duree du demarrage (jusqu'a 6 s quand la video
+         tarde — precisement quand on a besoin d'un autre lecteur). Le
+         telephone et Save-Data, a la connexion etroite, gardent l'attente. */
+      const attendImage = isMobileViewport || saveData;
+      const plafond = Date.now() + (attendImage ? 6000 : 0);
       while (!premiereImageRef.current && !cancelled && Date.now() < plafond) {
         await new Promise((r) => setTimeout(r, 150));
       }

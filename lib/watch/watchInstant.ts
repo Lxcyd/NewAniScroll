@@ -80,9 +80,15 @@ async function chauffeLien(href: string): Promise<void> {
   const sub: "sub" | "dub" = query.dub ? "dub" : "sub"; // comme la page (`dub ? …`)
   const k = `${id}:${ep}:${sub}`;
   if (Date.now() - (deja.get(k) || 0) < DEJA_MS) return;
-  const [{ preloadPlayerCode }, sp] = await Promise.all([import("@/lib/watch/playerCode"), import("@/lib/watch/sourcePrefetch")]);
+  const [{ preloadPlayerCode }, sp, { serveurAnticipe }] = await Promise.all([
+    import("@/lib/watch/playerCode"),
+    import("@/lib/watch/sourcePrefetch"),
+    import("@/lib/watch/earlySource"),
+  ]);
   preloadPlayerCode();
-  const srv = sp.getPlannedServer(id);
+  /* Sans lecteur retenu par une fiche : celui que la page prendra sans
+     ambiguite (meme regle que le script du <head>, 11/12/2026). */
+  const srv = sp.getPlannedServer(id) || serveurAnticipe(id, new URLSearchParams(href.split("?")[1] || "").get("server"));
   if (!srv) return;
   deja.set(k, Date.now());
   if (sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub);

@@ -62,6 +62,75 @@ export const EARLY_SOURCE_KEY = "__asEarlySource";
 export type EarlySource = { url: string; promise: Promise<Response> };
 
 /**
+ * FLUX NATIF (anizone, 11/12/2026) : des la reponse, playlists et premier
+ * segment dans le cache HTTP, sans attendre le bundle ni le montage du lecteur
+ * (~0,6 s gagnees a l'arrivee franche, mesure CDP). C'est la regle de
+ * `prechargeNatif` (lib/watch/nativeHls.ts) recopiee en ES5 : piste son de la
+ * langue du chip, sinon japonais, sinon la premiere ; plus basse variante
+ * >= 720p ; segment `00000.ts` seulement si la lecture part du debut
+ * (cf. getResumeTime : reprise >= 5 s et pas dans les 30 dernieres). Si les
+ * deux derivent, on precharge une piste que le lecteur ne prendra pas : de la
+ * bande passante perdue, jamais une panne. Safari (audioTracks) : rien.
+ * `r.clone()` lit une copie : la page relit la reponse d'origine.
+ */
+const NATIF_SCRIPT = `if(!("audioTracks" in HTMLMediaElement.prototype)&&document.createElement("video").canPlayType("application/vnd.apple.mpegurl")){
+pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
+var src=d&&((d.sources&&d.sources[0])||(d.streams&&d.streams[0]));var n=src&&src.native;if(!n)return;
+var au=n.audios||[],a=null,i;for(i=0;i<au.length&&!a;i++)if(src.audioLang&&au[i].lang===src.audioLang)a=au[i];
+for(i=0;i<au.length&&!a;i++)if(au[i].lang==="ja")a=au[i];a=a||au[0];
+var vs=n.variants||[],hd=[],v=null;for(i=0;i<vs.length;i++)if(+((vs[i].inf.match(/RESOLUTION=\\d+x(\\d+)/)||[])[1]||0)>=720)hd.push(vs[i]);
+if(!hd.length)hd=vs;var bw=function(x){return +((x.inf.match(/BANDWIDTH=(\\d+)/)||[])[1]||0);};
+for(i=0;i<hd.length;i++)if(!v||bw(hd[i])<bw(v))v=hd[i];
+var deb=true;try{var pg=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
+if(pg&&pg.time>=5&&!(pg.duration&&pg.time>=pg.duration-30))deb=false;}catch(e){}
+var l=[v&&v.uri,a&&a.uri];for(i=0;i<2;i++){if(!l[i])continue;
+fetch(l[i],{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});
+if(deb&&/\\/playlist\\.m3u8(\\?|$)/.test(l[i]))fetch(new URL("00000.ts",l[i]).toString(),{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});}
+}).catch(function(){});}`;
+
+/**
+ * LA MEME REGLE, cote page (11/12/2026) : le lecteur que la page de lecture
+ * prendra sans ambiguite pour cet anime, ou "" s'il faut la laisser choisir.
+ * Sert a l'intention sur un lien de lecture (lib/watch/watchInstant.ts)
+ * venu de l'accueil, de « Continuer » ou du profil, ou aucune fiche n'a
+ * retenu de lecteur. Toute modification de l'une se reporte sur l'autre
+ * (`EARLY_SOURCE_SCRIPT` plus bas) : memes cles, meme ordre.
+ */
+export function serveurAnticipe(aniId: number | string, force?: string | null): string {
+  try {
+    if (force && /^[a-z0-9-]+$/.test(force)) return force;
+    const lis = (k: string) => {
+      try {
+        return JSON.parse(localStorage.getItem(k) || "null");
+      } catch {
+        return null;
+      }
+    };
+    const exc = lis("aniscroll:animeServer");
+    if (exc && typeof exc === "object" && exc[aniId]) return String(exc[aniId]);
+    const epingle = localStorage.getItem("preferred_server");
+    if (epingle) return epingle;
+    const hote = lis("aniscroll:animeHost")?.[aniId];
+    if (hote?.s && Date.now() - (hote.at || 0) < 2592000000) return String(hote.s);
+    const on = localStorage.getItem("lang_pref_enabled") !== "0";
+    const ordreBrut = localStorage.getItem("lang_pref_order") || "null";
+    const ordre = lis("lang_pref_order");
+    if (!on || !Array.isArray(ordre) || !ordre.length) return DEFAULT_SERVER_ID;
+    const fc = lis(FREMBED_CATALOG_KEY);
+    const ids: number[] | null = fc?.ids && Date.now() - (fc.at || 0) < 43200000 ? fc.ids : null;
+    const horsFrembed = !!ids && ids.indexOf(+aniId) < 0;
+    const p = lis("aniscroll:earlyPick");
+    if (p && p.lang === ordreBrut && Array.isArray(p.order)) {
+      for (const s of p.order) {
+        if (horsFrembed && String(s).indexOf("frembed") === 0) continue;
+        return String(s);
+      }
+    }
+  } catch {}
+  return "";
+}
+
+/**
  * Le script, en une expression immediatement appelee. Ecrit en ES5 sans
  * dependance : il tourne avant tout polyfill, et une erreur ici serait une
  * erreur AVANT la page — d'ou le `try` global et le silence complet en cas
@@ -95,5 +164,7 @@ if(horsFrembed&&p.order[i].indexOf("frembed")===0)continue;
 s=p.order[i];break;}}}catch(e){}
 if(!s)return;}}
 var u="/api/v2/source?server="+encodeURIComponent(s)+"&aniId="+aniId+"&episode="+ep+"&sub="+sub;
-window.${EARLY_SOURCE_KEY}={url:u,promise:fetch(u,{priority:"high"})};
+var pr=fetch(u,{priority:"high"});
+window.${EARLY_SOURCE_KEY}={url:u,promise:pr};
+${NATIF_SCRIPT}
 }catch(e){}})();`;

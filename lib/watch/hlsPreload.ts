@@ -53,7 +53,7 @@ function frais(e: Entree | undefined): e is Entree {
 }
 
 /** Va chercher un manifeste et le garde. Sans effet s'il est deja en memoire. */
-export function prechargeManifeste(url: string): void {
+export function prechargeManifeste(url: string, opts: { variantes?: number } = {}): void {
   if (typeof window === "undefined" || !url) return;
   if (frais(magasin.get(url)) || enVol.has(url)) return;
   const p = fetch(url, { referrerPolicy: "no-referrer", priority: "high" } as any)
@@ -73,7 +73,10 @@ export function prechargeManifeste(url: string): void {
          prendre toutes est plus simple ET toujours juste. Plafonnees a quatre,
          par prudence sur un manifeste bavard. */
       variantesDe(texte)
-        .slice(0, 4)
+        /* `variantes: 1` (flux proxifie, 11/12/2026) : la meilleure seule,
+           celle ou le lecteur demarre — chaque playlist de plus serait une
+           requete Worker que hls.js n'aurait pas faite. */
+        .slice(0, opts.variantes ?? 4)
         .forEach((uri) => {
           try {
             prechargeManifeste(new URL(uri, url).toString());

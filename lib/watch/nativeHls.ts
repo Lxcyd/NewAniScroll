@@ -79,6 +79,59 @@ export function audioDeDepart(m: NativeMaster, lang?: string | null): string | n
 
 const q = (s: string) => String(s).replace(/"/g, "'");
 
+/* Chrome natif DEMARRE sur la plus basse variante, quel que soit l'ordre
+   (verifie : 1080p en tete, il part quand meme en 360p) et y restait ~15 s
+   — mesure du 25/11/2026. On retire donc ce qui est sous 720p des qu'il
+   existe mieux ; plus haut debit en tete. Prix : une connexion sous
+   ~2,4 Mbit/s ne peut plus descendre en 360p. */
+const debitInf = (inf: string) => Number((inf.match(/BANDWIDTH=(\d+)/) || [])[1]) || 0;
+const hauteurInf = (inf: string) => Number((inf.match(/RESOLUTION=\d+x(\d+)/) || [])[1]) || 0;
+function variantesGardees(m: NativeMaster) {
+  const hd = m.variants.filter((v) => hauteurInf(v.inf) >= 720);
+  return (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
+}
+
+/* PRECHAUFFAGE D'UN FLUX NATIF (11/12/2026). Le CDN refuse a fetch() la
+   lecture de ses reponses (CORS limite a anizone.to), mais pas leur
+   TELECHARGEMENT : un fetch en `no-cors` rend une reponse opaque que le
+   navigateur range quand meme dans son cache HTTP, et le CDN sert tout en
+   `max-age=31536000`, a des adresses fixes sans jeton. Mesure (CDP, Chrome
+   142) : apres un tel fetch, le <video> natif lit playlist et segment « from
+   disk cache » et rend sa premiere image en 57 ms.
+   `credentials: "include"` est obligatoire : le <video> sans `crossorigin`
+   envoie ses requetes avec identifiants, et Chrome range a part (cle de cache
+   distincte) celles qui n'en ont pas.
+   La playlist etant opaque, on ne peut pas y lire l'adresse d'un segment : on
+   ne vise que le PREMIER (`00000.ts`, nommage du CDN), donc seulement quand la
+   lecture part du debut — episode neuf, episode suivant. Sur une reprise, les
+   deux playlists seules (deux allers-retours de gagnes).
+   Safari/iOS lit le master d'origine et y choisit lui-meme : rien ici. */
+const dejaChauffe = new Set<string>();
+export function prechargeNatif(
+  source: { native?: NativeMaster; audioLang?: string | null } | null | undefined,
+  opts: { segments?: boolean } = {},
+): void {
+  const m = source?.native;
+  if (!m || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
+  const variantes = variantesGardees(m);
+  const video = variantes[variantes.length - 1]?.uri; // la plus basse gardee : celle que Chrome prend
+  const langue = audioDeDepart(m, source?.audioLang);
+  const son = (m.audios.find((x) => x.language === langue) || m.audios[0])?.uri;
+  const urls: string[] = [];
+  for (const p of [video, son]) {
+    if (!p) continue;
+    urls.push(p);
+    if (opts.segments && /\/playlist\.m3u8(\?|$)/.test(p)) urls.push(new URL("00000.ts", p).toString());
+  }
+  for (const u of urls) {
+    if (dejaChauffe.has(u)) continue;
+    dejaChauffe.add(u);
+    fetch(u, { mode: "no-cors", credentials: "include", priority: "low" } as RequestInit).catch(() => {
+      dejaChauffe.delete(u);
+    });
+  }
+}
+
 /** Le texte d'un master a une seule piste son (`language` = code complet). */
 export function masterUnePiste(m: NativeMaster, language: string | null): string {
   const a = m.audios.find((x) => x.language === language) || m.audios[0];
@@ -89,16 +142,8 @@ export function masterUnePiste(m: NativeMaster, language: string | null): string
         `LANGUAGE="${q(a.language)}",CHANNELS="${q(a.channels || "2")}",URI="${a.uri}"`,
     );
   }
-  /* Chrome natif DEMARRE sur la plus basse variante, quel que soit l'ordre
-     (verifie : 1080p en tete, il part quand meme en 360p) et y restait ~15 s
-     — mesure du 25/11/2026. On retire donc ce qui est sous 720p des qu'il
-     existe mieux ; plus haut debit en tete. Prix : une connexion sous
-     ~2,4 Mbit/s ne peut plus descendre en 360p. */
-  const debit = (inf: string) => Number((inf.match(/BANDWIDTH=(\d+)/) || [])[1]) || 0;
-  const hauteur = (inf: string) => Number((inf.match(/RESOLUTION=\d+x(\d+)/) || [])[1]) || 0;
-  const hd = m.variants.filter((v) => hauteur(v.inf) >= 720);
-  const variantes = (hd.length ? hd : [...m.variants]).sort((x, y) => debit(y.inf) - debit(x.inf));
-  for (const v of variantes) {
+  // Sous 720p retire, plus haut debit en tete (cf. variantesGardees).
+  for (const v of variantesGardees(m)) {
     let inf = v.inf;
     if (a) inf = /AUDIO="[^"]*"/.test(inf) ? inf.replace(/AUDIO="[^"]*"/, 'AUDIO="a"') : `${inf},AUDIO="a"`;
     else inf = inf.replace(/,AUDIO="[^"]*"/, "");
