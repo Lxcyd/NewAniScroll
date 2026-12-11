@@ -123,8 +123,10 @@ export function prechargeNatif(
     urls.push(p);
     if (opts.segments && /\/playlist\.m3u8(\?|$)/.test(p)) urls.push(new URL("00000.ts", p).toString());
   }
+  // Ce que le script du <head> a deja tire (lib/watch/earlySource.ts).
+  const tete: string[] = (window as any).__asNatifPre || [];
   for (const u of urls) {
-    if (dejaChauffe.has(u)) continue;
+    if (dejaChauffe.has(u) || tete.includes(u)) continue;
     dejaChauffe.add(u);
     fetch(u, { mode: "no-cors", credentials: "include", priority: "low" } as RequestInit).catch(() => {
       dejaChauffe.delete(u);

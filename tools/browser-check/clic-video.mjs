@@ -1,6 +1,7 @@
 // Usage : node tools/browser-check/clic-video.mjs https://dev.aniscroll.com/fr/anime/<id> [attenteFicheMs]
 //   EP=5 : cliquer le lien de l'episode 5 (liste de la fiche) au lieu de « Regarder ».
 //   MOBILE=1 : telephone emule (4G). Le resultat dit aussi si la barre du haut (#nprogress) a paru.
+//   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
 // Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -45,6 +46,12 @@ if (MOBILE) {
   await cdp("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
 }
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { window.__del = []; window.__tl = []; const T = (x) => window.__tl.push(Math.round(performance.now()) + ' ' + x); const ab = SourceBuffer.prototype.appendBuffer; SourceBuffer.prototype.appendBuffer = function (b) { T('append ' + (b.byteLength||0)); return ab.call(this, b); }; const ams = MediaSource.prototype.addSourceBuffer; MediaSource.prototype.addSourceBuffer = function (m) { T('addSourceBuffer ' + m); return ams.call(this, m); }; for (const e of ['loadstart','loadedmetadata','loadeddata','canplay','playing','waiting','seeking','seeked']) document.addEventListener(e, (ev) => { if (ev.target.tagName === 'VIDEO' && !/apercu/.test(ev.target.currentSrc)) T('video ' + e + ' rs' + ev.target.readyState); }, true); window.__clic = () => T('CLIC'); try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__tl.push(Math.round(e.startTime) + ' LONGTASK ' + Math.round(e.duration) + 'ms ' + (e.attribution?.[0]?.containerSrc || '')); }).observe({ type: 'longtask', buffered: true }); } catch {} const d = Map.prototype.delete; Map.prototype.delete = function (k) { if (typeof k === 'string' && k.startsWith('${ANI}:') && this.has(k)) window.__del.push(Math.round(performance.now()) + ' ' + k + ' ' + location.pathname + ' :: ' + (new Error().stack || '').split('\\n').slice(2, 7).map(x => x.trim().replace(/https?:[^ ]*\\//, '')).join(' < ')); return d.call(this, k); }; })()` });
+if (process.env.SEED_LS) {
+  await cdp("Page.navigate", { url: new URL(url).origin + "/robots.txt" });
+  await dors(1500);
+  for (const [k, v] of Object.entries(JSON.parse(process.env.SEED_LS)))
+    await ev(`localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(typeof v === "string" ? v : JSON.stringify(v))})`);
+}
 await cdp("Page.navigate", { url });
 await dors(3000);
 await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Compris/.test(b.innerText))?.click()`);

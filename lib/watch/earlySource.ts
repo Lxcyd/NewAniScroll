@@ -83,9 +83,10 @@ if(!hd.length)hd=vs;var bw=function(x){return +((x.inf.match(/BANDWIDTH=(\\d+)/)
 for(i=0;i<hd.length;i++)if(!v||bw(hd[i])<bw(v))v=hd[i];
 var deb=true;try{var pg=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
 if(pg&&pg.time>=5&&!(pg.duration&&pg.time>=pg.duration-30))deb=false;}catch(e){}
-var l=[v&&v.uri,a&&a.uri];for(i=0;i<2;i++){if(!l[i])continue;
-fetch(l[i],{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});
-if(deb&&/\\/playlist\\.m3u8(\\?|$)/.test(l[i]))fetch(new URL("00000.ts",l[i]).toString(),{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});}
+var l=[v&&v.uri,a&&a.uri],z=window.__asNatifPre=window.__asNatifPre||[];
+var go=function(x){if(z.indexOf(x)>=0)return;z.push(x);fetch(x,{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});};
+for(i=0;i<2;i++){if(!l[i])continue;go(l[i]);
+if(deb&&/\\/playlist\\.m3u8(\\?|$)/.test(l[i]))go(new URL("00000.ts",l[i]).toString());}
 }).catch(function(){});}`;
 
 /**
