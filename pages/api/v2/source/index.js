@@ -6,6 +6,7 @@ import { getClientIp } from "@/lib/net/clientIp";
 import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractors";
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getPlayerMap, getPlayerMapEntry, upsertPlayerMap, flagPlayerMap } from "@/lib/db/playerMap";
+import { getAsLien, putAsLien } from "@/lib/db/asLien";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
 import { ANIZONE_SERVERS, resolveAnizone } from "@/lib/anizone/resolve";
@@ -2591,10 +2592,25 @@ async function resolveAnimeSamaLien(url) {
   const m = typeof url === "string" && url.match(ASLIEN_RE);
   if (!m) return url;
   if (lienMemo.has(url)) return lienMemo.get(url);
-  const res = await fetchViaWorker(
-    `${ANIMESAMA_BASE}/api/lien.php?j=${m[2]}&l=${encodeURIComponent(m[1])}`,
-  );
+  /* Deja apprise (lib/db/asLien.ts) : aucun appel a anime-sama. Trop ancienne,
+     on la redemande, et elle sert encore si anime-sama refuse. */
+  const n = Number(m[1]);
+  const garde = await getAsLien(n);
+  if (garde?.frais) {
+    lienMemo.set(url, garde.u);
+    return garde.u;
+  }
+  let res;
+  try {
+    res = await fetchViaWorker(
+      `${ANIMESAMA_BASE}/api/lien.php?j=${m[2]}&l=${encodeURIComponent(m[1])}`,
+    );
+  } catch (e) {
+    if (garde) return garde.u;
+    throw e;
+  }
   if (!res.ok) {
+    if (garde) return garde.u;
     if (res.status >= 500 || res.status === 403 || res.status === 429) {
       throw new TransientSourceError(`anime-sama lien.php ${res.status}`);
     }
@@ -2610,6 +2626,7 @@ async function resolveAnimeSamaLien(url) {
   if (vrai) {
     if (lienMemo.size > 2000) lienMemo.clear();
     lienMemo.set(url, vrai);
+    waitUntil(putAsLien(n, vrai));
   }
   return vrai;
 }

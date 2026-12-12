@@ -2250,6 +2250,21 @@ export default function Watch({
         },
       );
 
+    /* LES SUIVANTS PENDANT QUE CELUI-CI REPOND (12/12/2026). Sans instantane
+       pour ce lecteur, son ouverture est un pari, et un pari perdu se payait
+       lecteur par lecteur : 5 a 7 s de noir sur les animes du heros. Les deux
+       suivants partent donc avec lui ; un lecteur connu present part seul.
+       Rien de plus au total : sans instantane, les sondes de fond les
+       demanderaient tous quelques secondes plus tard. */
+    const demande = (server) =>
+      resolveSource({ aniId: mediaId, episode: parseInt(epiNumber), server, sub }, { priority: "high" });
+    const suivant = pickNextServer(serverId);
+    const apres = suivant ? pickNextServer(serverId, { apres: [suivant] }) : null;
+    if (suivant && !dispoConnue(mediaId, epiNumber, sub)?.ok.includes(serverId)) {
+      void demande(suivant);
+      if (apres) void demande(apres);
+    }
+
     try {
       let out = await askSource();
 
@@ -2287,9 +2302,16 @@ export default function Watch({
       // du navigateur, en 1 ms chacun (banc player-timeline, ansembed sur
       // Haikyu!!) : 1,7 s de roue avant la bascule, sans qu'aucun des deux
       // puisse rendre autre chose. Un 503, lui, est `no-store`.
+      /* Un lecteur CHOISI par la personne est redemande ; un lecteur que la page
+         a pris d'elle-meme cede tout de suite la place si le suivant repond. */
+      const choisi = preferredServerRef.current === serverId || getAnimeServer(mediaId) === serverId;
+      const cede = out.kind === "retry" && !choisi && suivant
+        ? !!((await demande(suivant)) || (apres && (await demande(apres))))
+        : false;
+      if (signal?.aborted) return;
       for (
         let attempt = 0;
-        out.kind === "retry" && attempt < DECOY_RETRIES;
+        !cede && out.kind === "retry" && attempt < DECOY_RETRIES;
         attempt++
       ) {
         await new Promise((r) => setTimeout(r, DECOY_BACKOFF_MS[attempt]));
@@ -2364,7 +2386,7 @@ export default function Watch({
     }
     // `aniId` en dependance a cote de `info?.id` : c'est lui qui porte la
     // demande quand les metadonnees ne sont pas encore la.
-  }, [info?.id, aniId, epiNumber, dub, markFailed]);
+  }, [info?.id, aniId, epiNumber, dub, markFailed, pickNextServer]);
 
   useEffect(() => {
     // Hold the first fetch until the saved server preference has been read, so

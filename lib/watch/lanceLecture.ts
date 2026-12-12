@@ -240,7 +240,9 @@ async function candidatsDe(info: any, dispoP: Promise<Dispo | null>): Promise<st
   return sansFrembed(liste, info.id).slice(0, 3);
 }
 
-export function lanceLecture(info: any, resumeEp: number): void {
+/** `presse` : la souris est sur « Regarder ». On n'attend pas qu'un lecteur muet
+    s'avoue vaincu pour preparer le suivant. */
+export function lanceLecture(info: any, resumeEp: number, { presse = false } = {}): void {
   if (courante?.id === info.id && courante?.ep === resumeEp && Date.now() - courante!.quand < VALIDE_MS) return;
   courante?.ac.abort();
   const ac = new AbortController();
@@ -280,6 +282,7 @@ export function lanceLecture(info: any, resumeEp: number): void {
       params,
       {
         signal: ac.signal,
+        douteMs: presse ? 600 : undefined,
         /* Le segment ENTIER du lecteur retenu, des la fiche, sur
            ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
            economie de donnees le prennent a l'intention (warmWatchPath).

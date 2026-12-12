@@ -120,20 +120,20 @@ async function chauffeLien(href: string): Promise<void> {
      pari de la fiche : on a pu en changer depuis (12/12/2026). */
   const surSaLecture = new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(window.location.pathname);
   const srv = surSaLecture ? anticipe || retenu : retenu || anticipe;
-  if (!srv) {
-    /* Aucun lecteur connu d'avance : on choisit comme la fiche (ordinateur ; au
-       doigt, la page de lecture le fera une fraction de seconde plus tard). */
-    if (sub !== "sub" || window.matchMedia?.("(pointer: coarse)").matches) return;
-    const [info, m] = await Promise.all([infoP, import("@/lib/watch/lanceLecture")]);
-    if (!info || unairedTtl(info, ep) != null) return;
-    deja.set(k, Date.now());
-    m.lanceLecture(info, ep);
-    return;
-  }
   // Deja fait, et l'image de la reprise ACTUELLE est toujours la.
-  if (age < DEJA_MS && premiereImage(sp.sourceKey(id, ep, srv, sub), getResumeTime(id, ep))) return;
+  if (srv && age < DEJA_MS && premiereImage(sp.sourceKey(id, ep, srv, sub), getResumeTime(id, ep))) return;
   deja.set(k, Date.now());
-  if (sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub, srv);
+  if (srv && sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub, srv);
+  /* D'ailleurs que de la page de lecture (accueil, « Continuer », profil) : la
+     chaine complete de la fiche (12/12/2026). Un lecteur qui refuse laisse la
+     place au suivant ICI, et la page sait lequel ouvrir. Le pari part tout de
+     suite ; l'info, le temps d'une requete de bord. Ordinateur seulement. */
+  if (sub === "sub" && !surSaLecture && !/[?&]server=/.test(href) && !window.matchMedia?.("(pointer: coarse)").matches) {
+    if (srv) void sp.resolveSource({ aniId: id, episode: ep, server: srv, sub }, { priority: "high" });
+    const [fiche, m] = await Promise.all([infoP, import("@/lib/watch/lanceLecture")]);
+    if (fiche && unairedTtl(fiche, ep) == null) return m.lanceLecture(fiche, ep, { presse: true });
+  }
+  if (!srv) return;
   const info = getPrefetchedInfo(id);
   const titre = info?.title?.romaji || info?.title?.english || undefined;
   void sp.warmChain([srv], { aniId: id, episode: ep, sub, title: titre }, { max: 1, plein: true });

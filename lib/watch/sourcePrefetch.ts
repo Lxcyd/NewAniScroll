@@ -251,6 +251,8 @@ export async function warmChain(
         proxifie (megaplay) aussi : master, variante et UN segment, les trois
         requetes Worker que le lecteur ferait au clic (12/12/2026). */
     plein?: boolean;
+    /** Delai avant de lancer le candidat suivant en parallele. */
+    douteMs?: number;
   } = {},
 ): Promise<void> {
   const liste = candidats.filter(Boolean).slice(0, opts.max ?? 3);
@@ -322,7 +324,7 @@ export async function warmChain(
     // repondra peut-etre jamais.
     const verdict = await Promise.race([
       essai.then((ok) => (ok ? "ok" : "mort")),
-      sleep(DOUTE_MS).then(() => "doute" as const),
+      sleep(opts.douteMs ?? DOUTE_MS).then(() => "doute" as const),
     ]);
     if (verdict === "ok" || opts.signal?.aborted) return;
   }
