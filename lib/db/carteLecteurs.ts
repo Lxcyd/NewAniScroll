@@ -175,10 +175,12 @@ export function fusionne(
   }
   /* Un lecteur sur passe devant un probable de la MEME langue, meme mieux classe :
      un lien jamais controle ouvert d'abord coutait 2 s de plus qu'un voir-anime
-     dont l'adresse etait deja la (14227, 12/12/2026). */
+     dont l'adresse etait deja la (14227, 12/12/2026).
+     Sauf frembed : au catalogue il repond (12 episodes VO sur 14) et vite, quand
+     un fichier vidmoly peu vu met 3 a 5 s a sortir du CDN (20596, 116742). */
   const langue = (id: string) => (SERVERS as any[]).find((s) => s.id === id)?.lang;
   const sures = new Set(Array.from(ok).map(langue));
-  for (const id of Array.from(probable)) if (sures.has(langue(id))) probable.delete(id);
+  for (const id of Array.from(probable)) if (!id.startsWith("frembed") && sures.has(langue(id))) probable.delete(id);
   return {
     ok: Array.from(ok),
     absent: Array.from(absent),

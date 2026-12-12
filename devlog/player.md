@@ -6,6 +6,33 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 12/12/2026 (fin de soiree) : la carte des lecteurs, tiree des copies nocturnes
+
+- **Le probleme** : le site ne connaissait les lecteurs que de 34 episodes
+  (`ep_hosts`, rempli par les visiteurs). Ailleurs il en ouvrait un au hasard.
+  Les copies `as_panneau`, `va_page`, `anizone_ep` savaient deja (ep. 1 du top
+  100 : 100/100).
+- **`lib/db/carteLecteurs.ts`** : `ok` / `probable` / `absent` + `sources` (la
+  reponse de /source quand elle est stable et sans jeton). Le verdict le plus
+  RECENT gagne entre copie et visiteur. Servie par `/api/v2/availability` et par le
+  rendu serveur (250 ms au plus). `aniscroll:carte = "0"` coupe cote navigateur.
+  Justesse : 32 adresses sur 32 identiques au resolveur.
+- **Deux pieges trouves par la mesure** : le client Turso envoie les nombres en
+  REELS (`'$."' || 37` cherche « 37.0 » : `CAST`) ; sans `+` ni `CROSS JOIN`,
+  9 222 lignes lues par appel au lieu de 7 (plafonds dans query-cost.mjs).
+- **Classement** : un lecteur sur passe devant un `probable` de sa langue, sauf
+  frembed (au catalogue il repond, et vite).
+- **/source ansembed lit la copie** (`lienAnsembedCopie`) avant anime-sama.
+- **anizone « pas encore copie »** repond `provisoire` : plus jamais publie absent.
+- **Embed refuse par l'hote** (404, 503 « Video Processing ») : lecteur suivant, plus
+  l'iframe. Beyond the Boundary ep. 1 restait sans image.
+- **Echecs de lecture** retenus 30 min par episode (`lib/prefs/echecsLecture.ts`).
+- **veille-lecteurs** cassee depuis le 12/12 (`DISPO_VERSION` a change de fichier).
+- **Mesures** (clic 1 s apres la pop-up, titres jamais ouverts) : avant 1,2 / 1,8 /
+  2,3 s et un titre sans image ; apres 0,15 a 0,8 s le plus souvent.
+- **Reste lent** : un fichier vidmoly peu vu met 3 a 8 s a sortir de son CDN (premier
+  acces), et anizone 1080p sur mobile 4G ~7 s (identique carte coupee).
+
 ## 12/12/2026 (nuit) : video preparee plus tot, vidmoly qui repartait, anime-sama.tv
 
 - **Accueil** : « Regarder » du heros est un lien (`data-regarder`), prepare au

@@ -55,6 +55,9 @@ assert.ok(c.probable?.includes(AS), "un sur dans une AUTRE langue : le probable 
 c = fusionne(lisCopies(1, 3, [], [], null, true), [eh("frembed-vo", 0, T - 5)], T);
 assert.ok(c.probable?.includes("frembed") && c.absent.includes("frembed-vo"), "catalogue frembed : probable, sauf absence vue");
 
+c = fusionne(lisCopies(1, 3, [], [va("vivant", T)], null, true), [], T);
+assert.ok(c.ok.includes(VA) && c.probable?.includes("frembed-vo"), "frembed au catalogue reste propose a cote d'un sur");
+
 c = carte([], []);
 assert.deepEqual([c.ok, c.absent, c.sources], [[], [], undefined], "rien de connu (correspondance broken, anizone pas encore copie) : inconnu, pas absent");
 console.log("check-carte : OK");
