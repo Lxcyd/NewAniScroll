@@ -3974,3 +3974,14 @@ Constat de Luc après le préchargement : il reste un chargement, et l'ambiance 
 Mesures dev (`clic-video.mjs`, `POPUP=1 FRAMES= GPU=1`, RTX 4060 Ti, AoT ép. 1) : image à l'écran **69 à 81 ms** après le clic sur les quatre lecteurs ; lecture à 0,78-1,00 s en reprise ; pas de roue ; aucun segment téléchargé deux fois.
 
 Piège de banc : sans `GPU=1`, le rendu logiciel de la lumière bloque parfois le navigateur 1,2 s (3 passages sur 16). Jamais vu avec la carte graphique.
+
+### 2026-12-12 (nuit) — anizone figé à la reprise (roue sans fin à 24:09)
+
+Signalé par Luc sur 213805 ép. 11 (compte connecté). **Blocage non reproduit** en plus de 30 démarrages (fiche, lien direct, rechargements, liste, positions variées) : la cause exacte reste inconnue. Deux faiblesses corrigées dans `UniversalPlayer.tsx` (469f91a0) :
+
+- Vidstack rejouait le saut de reprise à `can-play`, vers la position où la vidéo était déjà : un second `seeking` pour rien. Ignoré jusqu'à 1 s après le premier `canplay`.
+- Aucun rattrapage quand le HLS natif gèle **après** sa première image. Désormais : en lecture, `readyState < 3` et position immobile 6 s → master neuf (`renouvelleMaster`), même position ; deux fois au plus, puis lecteur suivant.
+
+Vérifié sur dev en laissant un segment sans réponse (CDP Fetch) : gel à 1466,66 s, flux rouvert 6 s après, lecture reprise au même endroit ~9 s après le gel. Gel dès le départ : reprise à 1449 s, ~8 s après la requête retenue.
+
+À 24:09 l'épisode est un générique presque noir : une image noire y est normale, la roue non.
