@@ -55,8 +55,13 @@ export function gardeVideo(v: VideoGardee, fin: () => void): void {
   gardee = { ...v, fin, minuterie: window.setTimeout(() => lacheVideo(), GARDE_MS) };
 }
 
+/* hls.js : meme fichier, jeton neuf dans la query (vidmoly, reextrait au
+   survol). L'ancien tient comme il tiendrait pendant une lecture. */
+const memeFlux = (a: string, b: string) =>
+  a === b || (/^https?:/.test(a) && !/[?&]url=/.test(a) && a.split("?")[0] === b.split("?")[0]);
+
 export function estGardee(cle: string, pos: number, flux: string): boolean {
-  return !!gardee && gardee.cle === cle && gardee.flux === flux && Math.abs(gardee.pos - pos) < 0.5;
+  return !!gardee && gardee.cle === cle && memeFlux(gardee.flux, flux) && Math.abs(gardee.pos - pos) < 0.5;
 }
 
 /** Le lecteur a pris la video de cette cle et la tient (ou la pose, 3 s). */

@@ -129,7 +129,7 @@ export async function gardeVideoHls(o: {
 }
 
 /** Le fournisseur HLS de Vidstack recevra cette instance au lieu d'en creer une. */
-export function donneHls(provider: any, g: VideoGardee): void {
+export function donneHls(provider: any, g: VideoGardee, src: string): void {
   const { instance: hls, ecoutes, libere } = g.hls!;
   function Reprise() {
     libere();
@@ -145,7 +145,7 @@ export function donneHls(provider: any, g: VideoGardee): void {
     };
     hls.loadSource = (url: string) => {
       delete hls.loadSource;
-      if (url !== g.flux) hls.loadSource(url);
+      if (url !== src) hls.loadSource(url);
     };
     return hls;
   }

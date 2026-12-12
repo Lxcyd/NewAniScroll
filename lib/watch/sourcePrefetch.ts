@@ -21,6 +21,7 @@ import { getResumeTime } from "./progress";
 import { prechargeSegment, prechargeSegmentDebut, segmentEnMemoire } from "./segmentPreload";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
 import { gardeVideoHls, peutGarderHls } from "./hlsGarde";
+import { estGardee } from "./videoGardee";
 import { premiereImage, prepareImage, retiensImage } from "./premiereImage";
 import { sleep } from "@/lib/utils/sleep";
 
@@ -279,6 +280,7 @@ export async function warmChain(
        n'importe quel flux direct. Sans ca, le seul lecteur qu'on ne validait
        pas etait celui par defaut. */
     let ok: boolean;
+    const retenu = () => rang <= meilleurRang;
     const image = sourceKey(params.aniId, params.episode, server, params.sub);
     const ce = data.clientExtract;
     if (ce?.type === "vidmoly" && ce.embedUrl) {
@@ -290,14 +292,14 @@ export async function warmChain(
         ? await warmStream(
             { streams: [{ url: master, isM3U8: true, directUrl: true }] },
             opts.signal,
-            { at, plein: opts.plein, image, serveur: server },
+            { at, plein: opts.plein, image, serveur: server, retenu },
           )
         : false;
     } else if (ce) {
       // Multipart : on ne prechauffe pas, mais on ne le declare pas mort non plus.
       ok = true;
     } else {
-      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein, image, serveur: server });
+      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein, image, serveur: server, retenu });
     }
     if (opts.signal?.aborted) return false;
     if (!ok) {
@@ -360,6 +362,9 @@ export async function warmStream(
     image?: string;
     /** Le lecteur : sa configuration hls.js (cf. lib/watch/hlsGarde). */
     serveur?: string;
+    /** Faux : un lecteur mieux classe a repondu entre-temps, c'est SA video
+        cachee qu'on garde (une seule a la fois). */
+    retenu?: () => boolean;
   } = {},
 ): Promise<boolean> {
   const source = streamData?.sources?.[0] ?? streamData?.streams?.[0];
@@ -373,7 +378,7 @@ export async function warmStream(
   if (source.native) {
     const { image, at = 0 } = opts;
     const manque = image && !premiereImage(image, at);
-    if (opts.plein) prechargeVideoNative(source, at, image || "", manque ? (v) => retiensImage(image, at, v) : undefined);
+    if (opts.plein && (opts.retenu?.() ?? true)) prechargeVideoNative(source, at, image || "", manque ? (v) => retiensImage(image, at, v) : undefined);
     else prechargeNatif(source);
     return true;
   }
@@ -385,6 +390,8 @@ export async function warmStream(
   if (!direct && !opts.viaProxy) return true;
   const depart = playbackUrl(source, streamData?.referer);
   if (!depart) return false;
+  // La video cachee a deja tout : ne pas retelecharger ses segments au survol.
+  if (opts.plein && opts.image && estGardee(opts.image, opts.at || 0, depart)) return true;
   // On ouvre la connexion tout de suite : elle servira a la lecture elle-meme.
   preconnectOrigin(depart);
   /* Dans les MEMES conditions que la lecture. Le lecteur pose
@@ -456,7 +463,7 @@ export async function warmStream(
         const { image, serveur } = opts;
         /* La video cachee que le lecteur reprendra : elle prend elle-meme la
            suite (12/12/2026). Apres le son, qu'elle trouve alors en vol. */
-        if (image && serveur && peutGarderHls()) {
+        if (image && serveur && peutGarderHls() && (opts.retenu?.() ?? true)) {
           await sonPret?.catch(() => {});
           const manque = !premiereImage(image, at);
           const garde = await gardeVideoHls({

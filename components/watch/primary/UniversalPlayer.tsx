@@ -1977,7 +1977,8 @@ export default function UniversalPlayer({
           fLoader: FragAvecMemoire,
         }),
       };
-      if (reprise?.hls && provider.video === reprise.video) donneHls(provider, reprise);
+      if (reprise?.hls && provider.video === reprise.video && srcMemoRef.current)
+        donneHls(provider, reprise, srcMemoRef.current.value.src);
       diag("hls-config", { startPosition: position, startLevel: -1 });
     }
   };
