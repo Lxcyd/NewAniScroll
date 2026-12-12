@@ -122,7 +122,7 @@ for (let i = 0; i < 300 && !tJoue; i++) {
   if (s?.squelette && tSquelette == null) tSquelette = dt;
   if (!tVideo && s?.v) tVideo = dt;
   if (!tImage && s?.rs >= 2) tImage = dt;
-  if (!tJoue && s?.ct > 0.05) tJoue = dt;
+  if (!tJoue && s?.rs >= 2 && s?.ct > 0.05) tJoue = dt;
   await dors(20);
 }
 console.log(`URL ${tUrl} ms | <video> ${tVideo} ms | 1re image ${tImage} ms | lecture ${tJoue} ms | « Chargement » vu: ${vuChargement} | roue vue: ${vuRoue} | barre du haut: ${tBarre == null ? 'jamais' : tBarre + ' ms'} | squelette: ${tSquelette == null ? 'jamais' : tSquelette + ' ms'}`);

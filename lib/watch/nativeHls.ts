@@ -161,10 +161,10 @@ export function prechargeNatif(
    alors aucune image. On laisse donc le navigateur faire : un <video> detache
    et muet, sur le meme master, place a la position de reprise. Il telecharge
    playlists, cles et segments dans le cache HTTP, que le vrai lecteur relit.
-   Libere des ~10 s chargees, au bout de 30 s, ou par `libereVideoNative`
+   Libere 1,5 s apres l'image (~15 s de video), au bout de 30 s, ou par `libereVideoNative`
    (clic, depart de la fiche). Son propre blob: celui de `blobMaster` sert au
    lecteur visible, le remplacer couperait une lecture en cours. */
-const CHAUFFE_S = 10;
+const CHAUFFE_MS = 1500;
 let chauffe: { cle: string; fin: () => void } | null = null;
 const dejaVideo = new Map<string, number>();
 
@@ -191,14 +191,16 @@ export function prechargeVideoNative(
   const v = document.createElement("video");
   v.muted = true;
   v.preload = "auto";
+  /* PAS `buffered` : en natif Chrome y annonce tout l'episode des les
+     metadonnees (mesure : [0, 1541]). L'image a la bonne position, elle, dit
+     vrai ; a l'arret il charge ensuite deux segments de plus, puis s'arrete. */
+  let pret = 0;
   const vu = () => {
-    for (let i = 0; i < v.buffered.length; i++) {
-      const fin = v.buffered.end(i);
-      if (v.buffered.start(i) <= at + 1 && (fin >= at + CHAUFFE_S || fin >= v.duration - 1)) {
-        dejaVideo.set(cle, Date.now());
-        return moi.fin();
-      }
-    }
+    if (v.readyState < 3 || v.seeking || Math.abs(v.currentTime - at) > 1) return;
+    pret = pret || Date.now();
+    if (Date.now() - pret < CHAUFFE_MS) return;
+    dejaVideo.set(cle, Date.now());
+    moi.fin();
   };
   const minuterie = window.setTimeout(() => moi.fin(), 30_000);
   const horloge = window.setInterval(vu, 400);
