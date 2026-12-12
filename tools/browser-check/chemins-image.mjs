@@ -60,14 +60,18 @@ const bilan = async (nom, attente = 5000) => {
   await dors(attente);
   const e = (await ev("__e")) || [];
   const i = e.find((x) => /IMAGE|VIDEO|vignette/.test(x[1]));
+  nom += ` [${await ev("new URLSearchParams(location.search).get('id')")}]`;
   console.log(nom.padEnd(34), i ? `${String(i[0]).padStart(5)} ms  ${i[1]}` : "   JAMAIS", "  ", e.map((x) => x.join(" ")).join(" | "));
 };
 await cdp("Page.navigate", { url });
 await dors(1500);
 await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b=>/Compris/.test(b.innerText))?.click()`);
 await bilan("lien direct", 7000);
+await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b=>/Compris/.test(b.innerText))?.click()`);
 await cdp("Page.reload");
 await bilan("rechargement", 8000);
+await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b=>/Compris/.test(b.innerText))?.click()`);
+await dors(800);
 const lien = (e) => `a[href*="/watch/${anime}"][href*="num=${e}"]`;
 for (const [nom, e, s] of [["liste, autre episode", autre, 400], ["liste, retour", ep, 400], ["liste, autre, survol 1,5 s", autre, 1500], ["liste, retour, survol 1,5 s", ep, 1500]]) {
   if (await clic(lien(e), s)) await bilan(nom, 9000);
