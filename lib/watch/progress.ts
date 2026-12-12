@@ -250,6 +250,27 @@ export function getResumeTime(
 }
 
 /**
+ * L'episode a ouvrir d'apres la seule progression de CET appareil : le dernier
+ * touche, ou le suivant s'il est fini. 1 quand on ne sait rien. Sert de pari a
+ * la fiche tant que la liste AniList n'est pas arrivee.
+ */
+export function episodeLocal(aniId: number | string): number {
+  const debut = `${aniId}:`;
+  let ep = 0;
+  let vu: ProgressEntry | null = null;
+  for (const [k, e] of Object.entries(readMap())) {
+    if (!k.startsWith(debut) || (vu && vu.updatedAt >= e.updatedAt)) continue;
+    const n = parseInt(k.slice(debut.length), 10);
+    if (n > 0) {
+      ep = n;
+      vu = e;
+    }
+  }
+  if (!ep) return 1;
+  return finishedEnough(vu) || isCompleted(vu) ? ep + 1 : ep;
+}
+
+/**
  * Persist the current position for an episode. No-ops in the first few seconds
  * and in the trailing END_THRESHOLD window (the latter is handled as "complete"
  * by `markComplete` / natural end instead, so we don't leave a 99% resume).

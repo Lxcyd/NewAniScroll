@@ -66,8 +66,8 @@ export type EarlySource = { url: string; promise: Promise<Response> };
  * segment dans le cache HTTP, sans attendre le bundle ni le montage du lecteur
  * (~0,6 s gagnees a l'arrivee franche, mesure CDP). C'est la regle de
  * `prechargeNatif` (lib/watch/nativeHls.ts) recopiee en ES5 : piste son de la
- * langue du chip, sinon japonais, sinon la premiere ; plus basse variante
- * >= 720p ; segment `00000.ts` seulement si la lecture part du debut
+ * langue du chip, sinon japonais, sinon la premiere ; plus haute variante si
+ * la connexion suit (`natifHaut`), sinon la plus basse >= 720p ; segment `00000.ts` seulement si la lecture part du debut
  * (cf. getResumeTime : reprise >= 5 s et pas dans les 30 dernieres). Si les
  * deux derivent, on precharge une piste que le lecteur ne prendra pas : de la
  * bande passante perdue, jamais une panne. Safari (audioTracks) : rien.
@@ -78,9 +78,10 @@ pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
 var src=d&&((d.sources&&d.sources[0])||(d.streams&&d.streams[0]));var n=src&&src.native;if(!n)return;
 var au=n.audios||[],a=null,i;for(i=0;i<au.length&&!a;i++)if(src.audioLang&&au[i].lang===src.audioLang)a=au[i];
 for(i=0;i<au.length&&!a;i++)if(au[i].lang==="ja")a=au[i];a=a||au[0];
+var ha=window.__asNatifHaut;if(typeof ha!=="boolean"){var cx=navigator.connection||{};ha=window.__asNatifHaut=(cx.downlink||0)>=8&&!cx.saveData;}
 var vs=n.variants||[],hd=[],v=null;for(i=0;i<vs.length;i++)if(+((vs[i].inf.match(/RESOLUTION=\\d+x(\\d+)/)||[])[1]||0)>=720)hd.push(vs[i]);
 if(!hd.length)hd=vs;var bw=function(x){return +((x.inf.match(/BANDWIDTH=(\\d+)/)||[])[1]||0);};
-for(i=0;i<hd.length;i++)if(!v||bw(hd[i])<bw(v))v=hd[i];
+for(i=0;i<hd.length;i++)if(!v||(ha?bw(hd[i])>bw(v):bw(hd[i])<bw(v)))v=hd[i];
 var deb=true;try{var pg=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
 if(pg&&pg.time>=5&&!(pg.duration&&pg.time>=pg.duration-30))deb=false;}catch(e){}
 var l=[v&&v.uri,a&&a.uri],z=window.__asNatifPre=window.__asNatifPre||[];

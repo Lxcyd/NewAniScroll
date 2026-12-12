@@ -10,18 +10,21 @@
  * de reprise — et le lecteur le prend ici au lieu du reseau.
  *
  * Quand (decision de Luc, 10/12) : ordinateur des la fiche, mobile et economie
- * de donnees a l'intention seulement (doigt sur « Regarder »). Un seul segment,
- * un seul episode, un seul lecteur. Jamais par le Worker (flux directs
- * seulement : son quota n'est pas touche).
+ * de donnees a l'intention seulement (doigt sur « Regarder »). Un seul episode,
+ * un seul lecteur. Depuis le 12/12/2026 : ~10 s de video ET la piste son quand
+ * elle est a part (frembed), et un segment par le Worker pour megaplay (cf.
+ * `warmStream`, sourcePrefetch).
  *
  * Usage unique : le tampon est rendu a hls.js qui peut le transferer a son
  * worker (il devient alors inutilisable) ; il quitte la memoire a la prise.
  */
 
+import { PROXY_BASE } from "./streamUrl";
+
 const PEREMPTION_MS = 10 * 60_000;
-/* La memoire d'un onglet n'est pas extensible : deux segments au plus (celui
-   de la fiche courante, et celui d'une fiche ouverte juste avant). */
-const MAX_ENTREES = 2;
+/* La memoire d'un onglet n'est pas extensible : 60 Mo, les plus anciens sortent
+   d'abord (la fiche courante, et un reste de la precedente). */
+const MAX_OCTETS = 60e6;
 
 type Entree = { buf: ArrayBuffer; at: number };
 const magasin = new Map<string, Entree>();
@@ -39,12 +42,23 @@ type Vol = {
   pris: boolean;
   abonnes: Set<() => void>;
   p: Promise<boolean>;
+  /** Vrai des les PREMIERS octets : le CDN sert ce segment. */
+  debut: Promise<boolean>;
 };
 const enVol = new Map<string, Vol>();
 
 /** La cle : l'adresse sans sa query. Un jeton tournant y vit souvent ; le
     fichier, lui, est le meme — une reextraction ne retelecharge pas 10 Mo. */
 function cle(url: string): string {
+  /* Par le Worker, l'adresse du fichier EST dans la query : on prend celle-la. */
+  if (url.startsWith(PROXY_BASE)) {
+    try {
+      const cible = new URL(url).searchParams.get("url");
+      if (cible) return `w:${cible.split("?")[0]}`;
+    } catch {
+      return url;
+    }
+  }
   const i = url.indexOf("?");
   return i < 0 ? url : url.slice(0, i);
 }
@@ -52,7 +66,13 @@ function cle(url: string): string {
 function purge() {
   const now = Date.now();
   for (const [k, e] of magasin) if (now - e.at > PEREMPTION_MS) magasin.delete(k);
-  while (magasin.size > MAX_ENTREES) magasin.delete(magasin.keys().next().value as string);
+  let total = 0;
+  for (const e of magasin.values()) total += e.buf.byteLength;
+  for (const [k, e] of magasin) {
+    if (total <= MAX_OCTETS || magasin.size <= 1) break;
+    magasin.delete(k);
+    total -= e.buf.byteLength;
+  }
 }
 
 export function segmentEnMemoire(url: string): boolean {
@@ -89,7 +109,9 @@ export function prechargeSegment(
      moment precis ou le lecteur en a besoin. Un seul segment, CDN direct, rien
      au quota : on le laisse finir. */
   const { signal: _ignore, ...sansSignal } = init as any;
-  const vol: Vol = { morceaux: [], recu: 0, total: 0, etat: "cours", pris: false, abonnes: new Set(), p: null as any };
+  const vol: Vol = { morceaux: [], recu: 0, total: 0, etat: "cours", pris: false, abonnes: new Set(), p: null as any, debut: null as any };
+  let dit: (ok: boolean) => void = () => {};
+  vol.debut = new Promise((r) => (dit = r));
   const signale = () => vol.abonnes.forEach((f) => f());
   vol.p = fetch(url, sansSignal)
     .then(async (r) => {
@@ -102,6 +124,7 @@ export function prechargeSegment(
         if (value?.byteLength) {
           vol.morceaux.push(value);
           vol.recu += value.byteLength;
+          dit(true);
           signale();
         }
       }
@@ -114,6 +137,7 @@ export function prechargeSegment(
     })
     .catch(() => false)
     .then((ok) => {
+      dit(ok);
       vol.etat = ok ? "ok" : "echec";
       enVol.delete(k);
       signale();
@@ -121,6 +145,17 @@ export function prechargeSegment(
     });
   enVol.set(k, vol);
   return vol.p;
+}
+
+/** Lance le meme telechargement et repond des les premiers octets. Attendre la
+    fin (2,3 s pour 8,7 Mo) faisait douter d'un lecteur sain : la fiche en
+    chauffait un second, 9 Mo pour rien (mesure du 12/12/2026, frembed). */
+export function prechargeSegmentDebut(
+  url: string,
+  init: RequestInit & { priority?: string } = {},
+): Promise<boolean> {
+  const p = prechargeSegment(url, init);
+  return enVol.get(cle(url))?.debut ?? p;
 }
 
 /** Prend le segment (usage unique), ou `null`. */

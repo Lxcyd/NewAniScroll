@@ -15,11 +15,11 @@
 import { requestSource } from "./sourceRequest";
 import { peekWarmVidmoly } from "../clientVidmoly";
 import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
-import { playbackUrl, preconnectOrigin, proxied } from "./streamUrl";
-import { manifesteEnMemoire } from "./hlsPreload";
+import { playbackUrl, preconnectOrigin } from "./streamUrl";
+import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
-import { prechargeSegment } from "./segmentPreload";
-import { prechargeNatif } from "./nativeHls";
+import { prechargeSegment, prechargeSegmentDebut } from "./segmentPreload";
+import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
 import { sleep } from "@/lib/utils/sleep";
 
 type CacheEntry = { data: any; at: number };
@@ -243,8 +243,10 @@ export async function warmChain(
     onFailed?: (server: string) => void;
     onStream?: (server: string, data: any) => void;
     max?: number;
-    /** Telecharger le segment ENTIER du lecteur retenu (ordinateur, des la
-        fiche) plutot que 256 Ko de sonde. */
+    /** Telecharger le debut ENTIER (~10 s, video et son) du lecteur retenu
+        (ordinateur, des la fiche) plutot que 256 Ko de sonde. Un flux
+        proxifie (megaplay) aussi : master, variante et UN segment, les trois
+        requetes Worker que le lecteur ferait au clic (12/12/2026). */
     plein?: boolean;
   } = {},
 ): Promise<void> {
@@ -289,7 +291,7 @@ export async function warmChain(
       // Multipart : on ne prechauffe pas, mais on ne le declare pas mort non plus.
       ok = true;
     } else {
-      ok = await warmStream(data, opts.signal, { at, plein: opts.plein });
+      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein });
     }
     if (opts.signal?.aborted) return false;
     if (!ok) {
@@ -351,11 +353,11 @@ export async function warmStream(
      depuis https://anizone.to : lire le master ici echoue TOUJOURS (CORS), et
      ce `false` faisait basculer de lecteur alors que le <video> natif, lui,
      lit sans CORS. Rien a VERIFIER d'ici : tenu pour sain. Mais on peut
-     remplir le cache HTTP en no-cors (cf. prechargeNatif, 11/12/2026) : les
-     playlists toujours, le premier segment quand le clic est proche (`plein`)
-     et que la lecture part du debut. */
+     remplir le cache HTTP : les playlists toujours (`prechargeNatif`), et les
+     images par un lecteur invisible en `plein` (`prechargeVideoNative`). */
   if (source.native) {
-    prechargeNatif(source, { segments: !!opts.plein && !(opts.at && opts.at > 0) });
+    if (opts.plein) prechargeVideoNative(source, opts.at || 0);
+    else prechargeNatif(source);
     return true;
   }
   const direct = source.directUrl === true;
@@ -391,90 +393,108 @@ export async function warmStream(
       return false;
     }
   }
-  /* Le manifeste est peut-etre deja en memoire : `prechargeManifeste` le tire
-     des que l'extraction rend l'adresse du master, master ET variantes
-     (lib/watch/hlsPreload.ts). On le relisait quand meme par le reseau — deux
-     allers-retours CDN, sur la page info, pour des octets qu'on tenait deja.
-     La cle est l'URL exacte, et elle ne coincide que sur un flux DIRECT : c'est
-     precisement le cas ou cette fonction travaille par defaut (`!direct &&
-     !viaProxy` sort plus haut). Un flux proxifie repasse donc par le reseau,
-     comme avant. */
-  const litManifeste = async (url: string): Promise<string | null> => {
-    const memoire = manifesteEnMemoire(url);
-    if (memoire) return memoire;
-    const r = await fetch(url, commeLeLecteur() as any);
-    return r.ok ? await r.text() : null;
-  };
   try {
-    const text = await litManifeste(depart);
+    const text = await lisManifeste(depart);
     if (text === null) return false;
-    if (!/^#EXTM3U/.test(text.trimStart())) return false;
-    const absolu = (uri: string) =>
-      uri.startsWith("http") ? uri : new URL(uri, source.url).toString();
+    /* Adresses resolues comme hls.js le fera (relatives a la playlist LUE) : le
+       Worker a deja reecrit les siennes, et les memoires sont par adresse. */
+    const absolu = (uri: string, base: string) => new URL(uri, base).toString();
     // Master : on descend par la variante qu'hls.js demandera en premier.
     const variante = pickStartVariant(text, bandwidthKey(source.url, direct));
     let playlist = text;
-    let baseUrl = source.url;
+    let baseUrl = depart;
     if (variante) {
-      const url = absolu(variante);
-      baseUrl = url;
-      const p = await litManifeste(
-        direct ? url : proxied(url, source.referer || streamData?.referer),
-      );
+      baseUrl = absolu(variante, depart);
+      const p = await lisManifeste(baseUrl);
       if (p === null) return false;
       playlist = p;
     }
     /* Le segment qui sera JOUE, pas forcement le premier : sur une reprise ou
-       un lien `?t=`, hls.js part du segment qui couvre `at` (`startPosition`).
-       Chauffer le premier, c'etait tirer 256 Ko que le lecteur ne demandera
-       pas. On cumule les `#EXTINF` jusqu'a depasser la cible. */
-    let premier: string | undefined;
-    let dernier: string | undefined;
-    let cumul = 0;
-    let duree = 0;
-    for (const l of playlist.split("\n").map((x) => x.trim())) {
-      if (l.startsWith("#EXTINF:")) duree = parseFloat(l.slice(8)) || 0;
-      if (!l || l.startsWith("#")) continue;
-      dernier = l;
-      cumul += duree;
-      duree = 0;
-      if (cumul > (opts.at || 0)) {
-        premier = l;
-        break;
+       un lien `?t=`, hls.js part du segment qui couvre `at` (`startPosition`). */
+    const at = opts.at || 0;
+    const video = morceauxDe(playlist, at, direct ? DEBUT_S : 0);
+    if (!video.segments.length) return false;
+    const premier = absolu(video.segments[0], baseUrl);
+    /* LE DEBUT ENTIER (`plein`) : ce que le lecteur demandera en premier, il le
+       prendra en memoire (lib/watch/segmentPreload) — la video est prete au
+       clic. Verdict des les premiers octets, le reste finit derriere. */
+    if (opts.plein && !video.plages) {
+      const init = commeLeLecteur();
+      if (video.map) void prechargeSegment(absolu(video.map, baseUrl), init as any);
+      const verdict = prechargeSegmentDebut(premier, init as any);
+      // Les suivants apres le premier : il garde toute la bande passante.
+      void (async () => {
+        await prechargeSegment(premier, init as any);
+        for (const s of video.segments.slice(1)) await prechargeSegment(absolu(s, baseUrl), init as any);
+      })();
+      /* Frembed met le son dans une piste A PART : sans elle, l'image attendait
+         le son au clic (12/12/2026). */
+      const son = variante ? pisteSon(text, variante, source.audioLang) : null;
+      if (son) {
+        const sonUrl = absolu(son, depart);
+        void lisManifeste(sonUrl).then((p) => {
+          if (!p) return;
+          const audio = morceauxDe(p, at, direct ? DEBUT_S : 0);
+          if (audio.plages) return;
+          for (const s of [audio.map, ...audio.segments]) if (s) void prechargeSegment(absolu(s, sonUrl), init as any);
+        });
       }
+      return verdict;
     }
-    premier = premier || dernier;
-    if (!premier) return false;
-    const segUrl = premier.startsWith("http")
-      ? premier
-      : new URL(premier, baseUrl).toString();
-    /* 256 Ko : de quoi amorcer le cache d'edge sur l'ouverture de la lecture,
-       sans tirer le segment entier. Et on JUGE cette reponse : elle etait
-       avalee par un `.catch(() => {})` suivi d'un `return true`, si bien qu'un
-       hote dont le manifeste repond et dont les SEGMENTS sont refuses (403 du
-       CDN) passait pour sain. C'est exactement la panne frembed du 20/09 : la
-       page info donnait son feu vert a un lecteur qui ne pouvait pas jouer. */
-    /* LE SEGMENT ENTIER (10/12/2026, `plein`) : c'est celui que le lecteur
-       demandera en premier, il le prendra en memoire (lib/watch/segmentPreload)
-       — la video est prete au clic. Flux direct seulement : jamais 10 Mo par
-       le Worker. Meme verdict que la sonde : le CDN sert ses segments. */
-    if (opts.plein && direct) {
-      return prechargeSegment(segUrl, commeLeLecteur() as any);
-    }
-    try {
-      const seg = await fetch(
-        direct ? segUrl : proxied(segUrl, source.referer || streamData?.referer),
-        commeLeLecteur({ headers: { Range: "bytes=0-262143" } }) as any,
-      );
-      return seg.ok || seg.status === 206;
-    } catch {
-      return false;
-    }
+    /* Sinon 256 Ko, et on JUGE cette reponse : un hote dont le manifeste repond
+       et dont les SEGMENTS sont refuses (403 du CDN) passait pour sain — la
+       panne frembed du 20/09. */
+    const seg = await fetch(premier, commeLeLecteur({ headers: { Range: "bytes=0-262143" } }) as any);
+    return seg.ok || seg.status === 206;
   } catch {
     // Annulation (depart de la page) comprise : rien a conclure sur l'hote,
     // mais rien a chauffer non plus.
     return false;
   }
+}
+
+/** Ce qu'on precharge d'une lecture : de quoi tenir pendant que le lecteur va
+    chercher la suite. */
+const DEBUT_S = 10;
+
+/** Les segments d'une playlist qui couvrent [at, at + duree] (un au moins), et
+    son segment d'initialisation (fMP4). `plages` : segments decoupes dans un
+    seul fichier (BYTERANGE), qu'on ne sait pas garder en memoire. */
+function morceauxDe(playlist: string, at: number, duree: number) {
+  const segments: string[] = [];
+  let map: string | null = null;
+  let dernier: string | null = null;
+  let cumul = 0;
+  let d = 0;
+  for (const l of playlist.split("\n").map((x) => x.trim())) {
+    if (l.startsWith("#EXT-X-MAP:") && !map) map = /URI="([^"]+)"/.exec(l)?.[1] ?? null;
+    if (l.startsWith("#EXTINF:")) d = parseFloat(l.slice(8)) || 0;
+    if (!l || l.startsWith("#")) continue;
+    dernier = l;
+    cumul += d;
+    d = 0;
+    if (cumul <= at) continue;
+    segments.push(l);
+    if (cumul >= at + duree) break;
+  }
+  if (!segments.length && dernier) segments.push(dernier);
+  return { map, segments, plages: /#EXT-X-BYTERANGE|#EXT-X-MAP:[^\n]*BYTERANGE/.test(playlist) };
+}
+
+/** La playlist son (EXT-X-MEDIA) que le lecteur prendra avec cette variante :
+    la langue du chip, sinon celle par defaut. `null` : son dans la video. */
+function pisteSon(master: string, variante: string, lang?: string | null): string | null {
+  const lignes = master.split("\n").map((l) => l.trim());
+  const i = lignes.indexOf(variante);
+  const groupe = /AUDIO="([^"]+)"/.exec(lignes.slice(0, i).reverse().find((l) => l.startsWith("#EXT-X-STREAM-INF")) || "")?.[1];
+  if (!groupe) return null;
+  const pistes = lignes.filter((l) => /^#EXT-X-MEDIA:.*TYPE=AUDIO/.test(l) && l.includes(`GROUP-ID="${groupe}"`));
+  const langue = (l: string) => (/LANGUAGE="([^"]+)"/.exec(l)?.[1] || "").toLowerCase().slice(0, 2).replace("jp", "ja");
+  const p =
+    (lang && pistes.find((l) => langue(l) === lang.toLowerCase().slice(0, 2))) ||
+    pistes.find((l) => /DEFAULT=YES/.test(l)) ||
+    pistes[0];
+  return (p && /URI="([^"]+)"/.exec(p)?.[1]) || null;
 }
 
 /**
@@ -503,5 +523,5 @@ export async function chaufferPourClic(
     if (master) await warmStream({ streams: [{ url: master, isM3U8: true, directUrl: true }] }, undefined, { at, plein: true });
     return;
   }
-  if (!ce) await warmStream(data, undefined, { at, plein: true });
+  if (!ce) await warmStream(data, undefined, { at, plein: true, viaProxy: true });
 }

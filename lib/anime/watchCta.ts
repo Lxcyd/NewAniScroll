@@ -15,6 +15,7 @@ import { slugifyTitle } from "@/components/anime/v2/helpers";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
+import { chargeDispo } from "@/lib/watch/dispo";
 import { chaufferPourClic, getPlannedServer, getPrefetchedSource, sourceKey } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin } from "@/lib/watch/streamUrl";
 import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
@@ -185,12 +186,8 @@ function handWatchProps(info: AniListInfoTypes, href: string): void {
     const num = parseInt(String(query.num), 10);
     if (num > 0 && !warmedAvail.has(`${info.id}:${num}:${query.dub ? 1 : 0}`)) {
       warmedAvail.add(`${info.id}:${num}:${query.dub ? 1 : 0}`);
-      void fetch(`/api/v2/availability?aniId=${info.id}&episode=${num}&sub=${query.dub ? "dub" : "sub"}`, {
-        // @ts-ignore — `priority` existe dans Chromium/Safari
-        priority: "low",
-      })
-        .then((r) => r.text()) // corps lu : la reponse entre bien dans le cache HTTP
-        .catch(() => {});
+      // Deja en main depuis la fiche, le plus souvent (lib/watch/dispo.ts).
+      void chargeDispo(info.id, num, query.dub ? "dub" : "sub");
     }
   } catch {
     /* au pire, le clic demande au serveur comme avant */

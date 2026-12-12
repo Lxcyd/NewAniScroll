@@ -11,6 +11,9 @@ import {
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
+import { chargeDispo } from "@/lib/watch/dispo";
+import { libereVideoNative } from "@/lib/watch/nativeHls";
+import { episodeLocal } from "@/lib/watch/progress";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { setPrefetchedInfo } from "@/lib/watch/infoPrefetch";
 
@@ -399,23 +402,16 @@ export default function Info({
      fort en Active CPU sur la page la plus visitee, pour prechauffer a cote.
      Attendre coute au pire la resolution de la session (deja en vol au montage,
      ~100 ms) : bien moins que le scrape jete. */
-  /* Dans la pop-up (essai /lab/fiche-popup), le prechauffage du lecteur
-     attend 2 s de fiche ouverte puis le repos du navigateur : il ne passe plus
-     devant les images du haut, et une pop-up refermee aussitot ne coute aucun
-     pre-scrape au serveur. */
+  /* Dans la pop-up : 300 ms (12/12/2026, Luc : la video se precharge des
+     l'ouverture de la fiche). C'etait 2 s plus le repos du navigateur, si bien
+     que rien n'etait pret avant 4 a 7 s. La fiche n'est montee qu'une fois ses
+     images du haut decodees (FicheSheet) : on ne passe pas devant elles, et une
+     pop-up refermee aussitot ne coute toujours rien au serveur. */
   const [popupWarmOk, setPopupWarmOk] = useState(!popup);
   useEffect(() => {
     if (!popup) return;
-    let idle: number | null = null;
-    const t = window.setTimeout(() => {
-      const ric = (window as any).requestIdleCallback;
-      if (ric) idle = ric(() => setPopupWarmOk(true), { timeout: 2000 });
-      else setPopupWarmOk(true);
-    }, 2000);
-    return () => {
-      window.clearTimeout(t);
-      if (idle != null) (window as any).cancelIdleCallback?.(idle);
-    };
+    const t = window.setTimeout(() => setPopupWarmOk(true), 300);
+    return () => window.clearTimeout(t);
   }, [popup]);
   /* Vraie page de fiche (lien direct, rechargement) : ses recommandations et
      onglets se préchargent au repos, comme dans la pop-up (lib/fiche/around ;
@@ -428,7 +424,18 @@ export default function Info({
     return () => (ric ? (window as any).cancelIdleCallback?.(h) : window.clearTimeout(h));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popup, info?.id]);
-  const resumeKnown = sessionStatus !== "loading" && statusResolved && popupWarmOk;
+  /* …mais pas plus de 800 ms (12/12/2026) : la liste AniList entiere peut en
+     prendre plusieurs, et rien ne se prechargeait pendant ce temps. Passe ce
+     delai on part sur l'episode que la progression de CET appareil designe ;
+     si la liste en donne un autre, l'effet repart dessus. */
+  const [assezAttendu, setAssezAttendu] = useState(false);
+  useEffect(() => {
+    setAssezAttendu(false);
+    const t = window.setTimeout(() => setAssezAttendu(true), 800);
+    return () => window.clearTimeout(t);
+  }, [info?.id]);
+  const listeConnue = sessionStatus !== "loading" && statusResolved;
+  const resumeKnown = (listeConnue || assezAttendu) && popupWarmOk;
 
   useEffect(() => {
     if (!info?.id) return;
@@ -439,7 +446,7 @@ export default function Info({
        et serie a jour (le bouton reste sur le dernier episode diffuse, le
        suivant n'existe pas encore). Meme adresse aussi : la cle du routeur et
        celle des props remises au survol sont les memes. */
-    const n = Math.max(1, (progress || 0) + 1);
+    const n = listeConnue ? Math.max(1, (progress || 0) + 1) : Math.min(episodeLocal(info.id), info.episodes || Infinity);
     const slug = slugifyTitle(info?.title) || "watch";
     const cta = watchCta(
       info,
@@ -553,24 +560,14 @@ export default function Info({
            Vide sur un instantane ancien (forme historique : un simple tableau
            de confirmes, donc `absent` absent) — on retombe alors sur le choix
            a l'aveugle, qui est correct, simplement moins econome. */
-        const morts = new Set<string>();
-        if (order) {
-          try {
-            const r = await fetch(
-              `/api/v2/availability?aniId=${info.id}&episode=${resumeEp}&sub=sub`,
-              { signal: ac.signal },
-            );
-            if (r.ok) {
-              const { absent } = await r.json();
-              if (Array.isArray(absent)) for (const id of absent) morts.add(id);
-            }
-          } catch {
-            /* hors ligne / annule — on retombe sur le choix a l'aveugle */
-          }
-        }
+        /* `chargeDispo` : la requete que la page de lecture reprendra. Et ces
+           absents ecartent AUSSI le lecteur retenu ou epingle (12/12/2026) : la
+           page de lecture les ecarte, la fiche prechauffait donc un lecteur que
+           personne n'ouvrirait. */
+        const morts = new Set<string>((await chargeDispo(info.id, resumeEp, "sub"))?.absent || []);
         const liste: string[] = [];
         const ajoute = (id?: string | null) => {
-          if (id && !liste.includes(id)) liste.push(id);
+          if (id && !liste.includes(id) && !morts.has(id)) liste.push(id);
         };
         // 1. L'exception memorisee pour cette serie, ou le lecteur epingle…
         ajoute(pinned);
@@ -732,7 +729,7 @@ export default function Info({
       /* La purge du cache n'est plus ici (10/12/2026) : voir l'effet suivant. */
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info?.id, progress, resumeKnown, statusLabel]);
+  }, [info?.id, progress, resumeKnown, listeConnue, statusLabel]);
 
   /* Purge the sources we cached for this anime when we LEAVE it — unless we're
      going to its own watch page, the consumer this cache exists for.
@@ -761,7 +758,10 @@ export default function Info({
         const surSaLecture = new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(
           window.location.pathname + window.location.search,
         );
-        if (!surSaLecture) clearPrefetchedSourcesFor(id);
+        if (!surSaLecture) {
+          clearPrefetchedSourcesFor(id);
+          libereVideoNative();
+        }
       }, 2000);
     };
   }, [info?.id]);

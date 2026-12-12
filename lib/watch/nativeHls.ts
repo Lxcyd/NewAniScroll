@@ -86,9 +86,31 @@ const q = (s: string) => String(s).replace(/"/g, "'");
    ~2,4 Mbit/s ne peut plus descendre en 360p. */
 const debitInf = (inf: string) => Number((inf.match(/BANDWIDTH=(\d+)/) || [])[1]) || 0;
 const hauteurInf = (inf: string) => Number((inf.match(/RESOLUTION=\d+x(\d+)/) || [])[1]) || 0;
+/* LA MEILLEURE SEULE quand la connexion suit (12/12/2026, Luc : « prechargee
+   en haute qualite ») : a 8 Mbit/s annonces ou plus, le master ne garde que la
+   plus haute variante, sinon Chrome part en 720p. Decide UNE fois par page
+   (`window.__asNatifHaut`, partage avec le script du <head>) : le prechauffage
+   et le lecteur doivent viser les memes fichiers. Si la lecture cale, le
+   lecteur appelle `baisseNatif` et remonte le master complet. */
+function natifHaut(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as any;
+  if (typeof w.__asNatifHaut !== "boolean") {
+    const c = (navigator as any).connection;
+    w.__asNatifHaut = (c?.downlink || 0) >= 8 && !c?.saveData;
+  }
+  return w.__asNatifHaut;
+}
+/** Rend au lecteur toutes les variantes 720p et plus. Faux si c'etait deja fait. */
+export function baisseNatif(): boolean {
+  if (!natifHaut()) return false;
+  (window as any).__asNatifHaut = false;
+  return true;
+}
 function variantesGardees(m: NativeMaster) {
   const hd = m.variants.filter((v) => hauteurInf(v.inf) >= 720);
-  return (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
+  const tri = (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
+  return natifHaut() ? tri.slice(0, 1) : tri;
 }
 
 /* PRECHAUFFAGE D'UN FLUX NATIF (11/12/2026). Le CDN refuse a fetch() la
@@ -132,6 +154,69 @@ export function prechargeNatif(
       dejaChauffe.delete(u);
     });
   }
+}
+
+/* LE LECTEUR INVISIBLE (12/12/2026). Sur une reprise, `prechargeNatif` ne peut
+   pas savoir quel segment viser (playlist opaque) : la fiche ne prechargeait
+   alors aucune image. On laisse donc le navigateur faire : un <video> detache
+   et muet, sur le meme master, place a la position de reprise. Il telecharge
+   playlists, cles et segments dans le cache HTTP, que le vrai lecteur relit.
+   Libere des ~10 s chargees, au bout de 30 s, ou par `libereVideoNative`
+   (clic, depart de la fiche). Son propre blob: celui de `blobMaster` sert au
+   lecteur visible, le remplacer couperait une lecture en cours. */
+const CHAUFFE_S = 10;
+let chauffe: { cle: string; fin: () => void } | null = null;
+const dejaVideo = new Map<string, number>();
+
+export function libereVideoNative(): void {
+  chauffe?.fin();
+}
+
+export function prechargeVideoNative(
+  source: { native?: NativeMaster; audioLang?: string | null } | null | undefined,
+  at = 0,
+): void {
+  const m = source?.native;
+  if (!m || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
+  // Une lecture est peut-etre en cours : pas de second lecteur a cote d'elle.
+  if (/\/anime\/watch\//.test(window.location.pathname)) {
+    prechargeNatif(source, { segments: !(at > 0) });
+    return;
+  }
+  const texte = masterUnePiste(m, audioDeDepart(m, source?.audioLang));
+  const cle = `${Math.floor(at)}|${texte}`;
+  if (chauffe?.cle === cle || Date.now() - (dejaVideo.get(cle) || 0) < 10 * 60_000) return;
+  libereVideoNative();
+  const url = URL.createObjectURL(new Blob([texte], { type: "application/vnd.apple.mpegurl" }));
+  const v = document.createElement("video");
+  v.muted = true;
+  v.preload = "auto";
+  const vu = () => {
+    for (let i = 0; i < v.buffered.length; i++) {
+      const fin = v.buffered.end(i);
+      if (v.buffered.start(i) <= at + 1 && (fin >= at + CHAUFFE_S || fin >= v.duration - 1)) {
+        dejaVideo.set(cle, Date.now());
+        return moi.fin();
+      }
+    }
+  };
+  const minuterie = window.setTimeout(() => moi.fin(), 30_000);
+  const horloge = window.setInterval(vu, 400);
+  const moi = {
+    cle,
+    fin: () => {
+      if (chauffe === moi) chauffe = null;
+      window.clearTimeout(minuterie);
+      window.clearInterval(horloge);
+      v.removeAttribute("src");
+      v.load();
+      URL.revokeObjectURL(url);
+    },
+  };
+  chauffe = moi;
+  if (at > 0) v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
+  v.src = url;
+  v.load();
 }
 
 /** Le texte d'un master a une seule piste son (`language` = code complet). */

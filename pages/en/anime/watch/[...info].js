@@ -100,7 +100,7 @@ import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
 import { getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
-import { prechargeNatif } from "@/lib/watch/nativeHls";
+import { libereVideoNative, prechargeNatif } from "@/lib/watch/nativeHls";
 import { requestSource } from "@/lib/watch/sourceRequest";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -484,7 +484,11 @@ export default function Watch({
      navigation interne, ou le module a pu etre execute en avance depuis la
      fiche sans rien precharger (cf. le haut du fichier). Idempotent. */
   useState(() => {
-    if (typeof window !== "undefined") preloadPlayerCode();
+    if (typeof window !== "undefined") {
+      preloadPlayerCode();
+      // Le lecteur invisible de la fiche rend ses fichiers au vrai.
+      libereVideoNative();
+    }
     return null;
   });
   const titlePref = useTitlePref();

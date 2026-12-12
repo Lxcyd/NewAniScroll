@@ -97,6 +97,7 @@ import { PROXY_BASE, proxied } from "@/lib/watch/streamUrl";
 import {
   audioDeDepart,
   activePiste,
+  baisseNatif,
   blobMaster,
   peutLireHlsNatif,
   pistesNatives,
@@ -2664,9 +2665,21 @@ export default function UniversalPlayer({
   const waitingState = useMediaState("waiting", playerRef);
   const waitingRef = useRef(false);
   const lastStallRef = useRef(0);
+  const calagesNatifRef = useRef(0);
+  const baisseNatifRef = useRef<((v: HTMLVideoElement) => void) | null>(null);
   useEffect(() => {
     waitingRef.current = !!waitingState;
     if (waitingState) lastStallRef.current = Date.now();
+    /* Lecture native en 1080p seul (cf. `natifHaut`, nativeHls) : deux vrais
+       calages — plus de 1,5 s, hors depart et hors saut — et on rend toutes les
+       variantes, sinon une connexion trop juste resterait bloquee en haut. */
+    if (!waitingState || !baisseNatifRef.current) return;
+    const id = window.setTimeout(() => {
+      const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
+      if (!v || v.seeking || v.paused || !v.played.length) return;
+      if (++calagesNatifRef.current >= 2) baisseNatifRef.current?.(v);
+    }, 1500);
+    return () => window.clearTimeout(id);
   }, [waitingState]);
   const pausedState = useMediaState("paused", playerRef);
   const pausedRef = useRef(true);
@@ -7219,6 +7232,15 @@ export default function UniversalPlayer({
     }
     setNativeAudio({ for: bestStream!.url, language });
   };
+  baisseNatifRef.current =
+    nativeM && !natifParPistes && nativeLang
+      ? (v) => {
+          if (!baisseNatif()) return;
+          // Meme remontage qu'un changement de langue : position gardee.
+          resumeNatifRef.current = { t: v.currentTime, play: true };
+          setNativeAudio({ for: bestStream!.url, language: nativeLang });
+        }
+      : null;
   const audioMenuRow =
     nativeM && nativeM.audios.length > 1 ? (
       <SettingsSubmenuRow

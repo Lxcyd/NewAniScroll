@@ -93,6 +93,16 @@ export function prechargeManifeste(url: string, opts: { variantes?: number } = {
   enVol.set(url, p);
 }
 
+/** Lit un manifeste ET le garde (12/12/2026) : memoire, sinon requete deja en
+    vol, sinon reseau. La fiche le lisait par un fetch a elle, sans le garder :
+    le lecteur redemandait master et playlists au clic. */
+export function lisManifeste(url: string): Promise<string | null> {
+  const texte = manifesteEnMemoire(url);
+  if (texte) return Promise.resolve(texte);
+  prechargeManifeste(url, { variantes: 0 });
+  return enVol.get(url) ?? Promise.resolve(null);
+}
+
 /** Le texte deja en memoire pour cette adresse, ou `null`. */
 export function manifesteEnMemoire(url: string): string | null {
   const e = magasin.get(url);
