@@ -6,6 +6,17 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 12/12/2026 (soir) : « Regarder » de l'accueil plantait, volume a 100 % au depart
+
+- **Accueil -> « Regarder » = page d'erreur.** Pas un 404 : sans fiche en memoire,
+  `watchInstant` depose `info: null`, et la source arrive desormais avant l'info ;
+  `playerNode` lisait `info.id`. Il prend maintenant `info?.id ?? Number(aniId)`.
+- **Volume.** La restauration s'accroche par sondage (250 ms) : une video deja
+  prete partait a 1.00 pendant 115 ms (mesure, reglage a 0.3). Pose maintenant
+  dans `onProviderSetup` et avant le `play()` automatique (`volumeGarde`).
+- Verifie sur dev : accueil (Overgeared ep. 1, ansembed) et fiche (anizone),
+  0.30 du debut a la fin, image a 80 ms (clic 3 s apres la pop-up).
+
 ## 2026-11-27 — Chantier vitesse des lecteurs : progressif ansembed, prechauffage Worker repare, Workers Caching
 
 Demande de Luc : lecteurs « le plus rapides possible sans les casser », qualite inchangee (depart au
