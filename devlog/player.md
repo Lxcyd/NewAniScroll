@@ -3985,3 +3985,25 @@ Signalé par Luc sur 213805 ép. 11 (compte connecté). **Blocage non reproduit*
 Vérifié sur dev en laissant un segment sans réponse (CDP Fetch) : gel à 1466,66 s, flux rouvert 6 s après, lecture reprise au même endroit ~9 s après le gel. Gel dès le départ : reprise à 1449 s, ~8 s après la requête retenue.
 
 À 24:09 l'épisode est un générique presque noir : une image noire y est normale, la roue non.
+
+### 2026-12-12 (nuit, suite) — la première image sur tous les chemins
+
+Ce que la capture de 24:09 montrait vraiment (précisé par Luc) : la première image n'est pas toujours instantanée. Elle n'existait que par « Regarder » de la fiche. Mesuré avec `tools/browser-check/chemins-image.mjs` (nouveau, chemin par chemin).
+
+| Chemin | Avant | Après |
+|---|---|---|
+| Liste d'épisodes, survol 1,5 s | 0,26-0,40 s de noir | image à 35-47 ms |
+| Retour sur un épisode quitté | ~0,36 s | 33-40 ms |
+| Rechargement, frembed et megaplay | ~0,9 s | 0,18-0,48 s |
+| Rechargement, anizone | 0,93 s | 0,70 s |
+| Liste, épisode jamais vu, survol 0,4 s | non mesuré | 0,3 s (anizone), 0,6 s (megaplay), 2-2,6 s (frembed) |
+| Lien direct | 1,9-2,1 s | 2,3-2,9 s selon le passage, pas de gain prouvé |
+
+Causes et correctifs :
+- `prechargeVideoNative` refusait tout sur la page de lecture : permis pour préparer l'image d'un autre épisode (ordinateur). `dejaVideo` empêchait de refaire une image évincée.
+- `warmChain` au survol ne lançait pas l'extraction : ansembed passait pour mort. `chaufferPourClic` exigeait le lecteur retenu par la fiche (aucun après un rechargement) : il reçoit le lecteur.
+- Image de l'épisode **quitté** gardée (`gardeImageQuittee`), avec sa position exacte : `pagehide` passait par l'écriture espacée de 3 s et ratait souvent le départ.
+- Rechargement : JPEG 0,92 dans `sessionStorage` (synchrone, tient dans `pagehide`), reposé par le script du `<head>` dans `[data-image-depart]`, avant React. Anizone : pixels illisibles, donc rien à garder ; ce script décode l'image lui-même, adresse du flux gardée pour l'onglet (`aniscroll:natif`).
+- Épisode suivant préparé jusqu'à l'image quand « suivant » apparaît. Une image prête après le montage du lecteur est adoptée.
+
+Le lecteur des bancs n'est pas toujours celui demandé (ansembed → frembed sur AoT) : lire le `id` affiché. ansembed n'a donc **pas** été mesuré ici.
