@@ -4696,9 +4696,16 @@ export default function UniversalPlayer({
   // direct from the vidmoly CDN, no Worker / Fly / Vercel FOT in the path.
   // We trigger the dynamic import only when this codepath is needed so the
   // extractor module isn't shipped to users of every other server.
+  /* L'embed dont le flux est DEJA en main. La page peut redonner la meme source
+     dans un nouvel objet (l'info arrive) : la re-extraire coupait une video en
+     marche, 0,1 s apres sa premiere image (12/12/2026). Une vraie relance passe
+     par `streamData` nul, qui efface ce repere. */
+  const embedServiRef = useRef<string | null>(null);
   useEffect(() => {
     const ce = streamData?.clientExtract;
     const multipart = ce?.type === "vidmoly-multipart";
+    if (!multipart && ce?.embedUrl && embedServiRef.current === ce.embedUrl) return;
+    embedServiRef.current = null;
     if (!ce || (ce.type !== "vidmoly" && !multipart)) {
       setClientStatus("idle");
       setClientStream(null);
@@ -4707,12 +4714,14 @@ export default function UniversalPlayer({
     if (!multipart && extraitAuMontageRef.current === ce.embedUrl) {
       // Deja servi au premier rendu (voir `extraitAuMontage`).
       extraitAuMontageRef.current = null;
+      embedServiRef.current = ce.embedUrl;
       return;
     }
     /* La source est arrivee apres le montage, mais l'extraction prechauffee
        est deja terminee : meme raccourci, sans passer par « pending ». */
     const dejaFaite = multipart ? null : clientVidmoly.takeWarmVidmolySync(ce.embedUrl);
     if (dejaFaite?.masterUrl) {
+      embedServiRef.current = ce.embedUrl;
       setClientStream({
         url: dejaFaite.masterUrl,
         quality: "auto",
@@ -4792,6 +4801,7 @@ export default function UniversalPlayer({
         clearTimeout(timeout);
         if (res.masterUrl) {
           revokeMerged = (res as any).revoke ?? null;
+          if (!multipart) embedServiRef.current = ce.embedUrl;
           setClientStream({
             url: res.masterUrl,
             quality: "auto",
