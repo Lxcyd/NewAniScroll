@@ -22,7 +22,7 @@
  */
 import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
 import { unairedTtl, watchPageProps, watchQueryOf } from "@/lib/watch/watchProps";
-import { getPrefetchedInfo } from "@/lib/watch/infoPrefetch";
+import { getPrefetchedInfo, setPrefetchedInfo } from "@/lib/watch/infoPrefetch";
 
 /* Le temps de la navigation qui suit : le routeur prend l'entree tout de suite. */
 const HOLD_MS = 10_000;
@@ -68,6 +68,8 @@ export function installWatchInstant(router: any): void {
    le clic aurait de toute facon demandee. Sans lecteur retenu (accueil,
    profil sans fiche visitee) : rien, la page de lecture choisit elle-meme. */
 const INTENTION_MS = 150;
+/** Un bouton « Regarder » (`data-regarder`) : on ne passe pas dessus par hasard. */
+const REGARDER_MS = 80;
 const DEJA_MS = 5 * 60_000;
 const deja = new Map<string, number>();
 
@@ -90,6 +92,18 @@ async function chauffeLien(href: string): Promise<void> {
     import("@/lib/watch/progress"),
   ]);
   preloadPlayerCode();
+  /* L'info complete (fiche commune, une requete de bord) : la page de lecture
+     s'ouvre avec, au lieu de `info: null` (accueil, profil ; 12/12/2026). */
+  const connue = infoConnue(id);
+  const infoP: Promise<any | null> = connue
+    ? Promise.resolve(connue)
+    : import("@/lib/fiche/store")
+        .then(({ loadFiche }) => loadFiche(id, 1, false, undefined, false))
+        .then((p) => {
+          if (p?.info?.id) setPrefetchedInfo(id, p.info);
+          return p?.info ?? null;
+        })
+        .catch(() => null);
   /* L'instantane de disponibilite de l'episode (12/12/2026) : la page le
      reprendra pour choisir son lecteur, et il ecarte ici un lecteur connu
      absent. Servi par le bord ; on ne l'attend pas plus de 400 ms. */
@@ -106,7 +120,16 @@ async function chauffeLien(href: string): Promise<void> {
      pari de la fiche : on a pu en changer depuis (12/12/2026). */
   const surSaLecture = new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(window.location.pathname);
   const srv = surSaLecture ? anticipe || retenu : retenu || anticipe;
-  if (!srv) return;
+  if (!srv) {
+    /* Aucun lecteur connu d'avance : on choisit comme la fiche (ordinateur ; au
+       doigt, la page de lecture le fera une fraction de seconde plus tard). */
+    if (sub !== "sub" || window.matchMedia?.("(pointer: coarse)").matches) return;
+    const [info, m] = await Promise.all([infoP, import("@/lib/watch/lanceLecture")]);
+    if (!info || unairedTtl(info, ep) != null) return;
+    deja.set(k, Date.now());
+    m.lanceLecture(info, ep);
+    return;
+  }
   // Deja fait, et l'image de la reprise ACTUELLE est toujours la.
   if (age < DEJA_MS && premiereImage(sp.sourceKey(id, ep, srv, sub), getResumeTime(id, ep))) return;
   deja.set(k, Date.now());
@@ -137,7 +160,7 @@ export function installWatchIntent(): () => void {
     if (!a || a === courant) return;
     stop();
     courant = a;
-    timer = window.setTimeout(() => void chauffeLien(href(a)).catch(() => {}), INTENTION_MS);
+    timer = window.setTimeout(() => void chauffeLien(href(a)).catch(() => {}), a.hasAttribute("data-regarder") ? REGARDER_MS : INTENTION_MS);
   };
   const onOut = (e: PointerEvent) => {
     if (!courant) return;

@@ -52,7 +52,8 @@ import { fanartSrcNow } from "@/lib/images/fanartFallback";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { P, background, dropWaiting, foreground } from "@/lib/fiche/scheduler";
-import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFicheOrPage, newPage, readyProps, seedReady, STALE_BUILD } from "@/lib/fiche/store";
+import { PREVIEW_ATTR } from "@/lib/preview/anchor";
+import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFiche, loadFicheOrPage, newPage, readyProps, seedReady, STALE_BUILD } from "@/lib/fiche/store";
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
@@ -239,6 +240,7 @@ export default function FicheSheet() {
   const { t } = useTranslation();
   const { data: session, status: sessionStatus }: any = useSession();
   const compte = useRef<{ pseudo: string | null; invite: boolean }>({ pseudo: null, invite: false });
+  const survolRef = useRef<number | undefined>(undefined);
   compte.current = { pseudo: session?.user?.name ?? null, invite: sessionStatus === "unauthenticated" };
   const [openId, setOpenId] = useState<number | null>(null);
   const [peek, setPeek] = useState<AnimePeek | null>(null);
@@ -305,7 +307,19 @@ export default function FicheSheet() {
     setAnimeIntent((id) => {
       intent(id);
       if (!pageReady) loadFichePage().catch(() => {});
-      chargeLanceur().catch(() => {});
+      chargeLanceur()
+        .then((m) => {
+          /* Toujours dessus apres SURVOL_MS : la source aussi (80 ms deja
+             ecoulees). Un balayage de carrousel n'en demande aucune. */
+          window.clearTimeout(survolRef.current);
+          survolRef.current = window.setTimeout(() => {
+            if (!document.querySelector(`[${PREVIEW_ATTR}="${id}"]:hover, a[href$="/anime/${id}"]:hover, a[href*="/anime/${id}/"]:hover`)) return;
+            loadFiche(id, P.VISIBLE, false, undefined, false)
+              .then((p) => m.devineLecture(p?.info, compte.current.pseudo, compte.current.invite))
+              .catch(() => {});
+          }, m.SURVOL_MS - 80);
+        })
+        .catch(() => {});
     });
     let stop = startPagePrefetch(window.location.pathname);
     const onRoute = () => {

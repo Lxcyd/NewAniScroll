@@ -2,8 +2,35 @@ import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import Head from "next/head";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+
+/* UNE RECHARGE AVANT D'AFFICHER L'ERREUR (12/12/2026). Une erreur cote
+   navigateur vient le plus souvent d'un onglet reste sur une version d'avant un
+   deploiement (la navigation interne ne recharge jamais le code), ou d'un
+   plantage passager : recharger l'adresse suffit. Une seule fois par 5 min,
+   toutes adresses confondues : jamais de boucle. */
+const RECHARGE_KEY = "aniscroll:erreurRechargee";
+const RECHARGE_MS = 5 * 60_000;
+
+function peutRecharger(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return Date.now() - (Number(sessionStorage.getItem(RECHARGE_KEY)) || 0) > RECHARGE_MS;
+  } catch {
+    return false; // sans memoire, pas de garde contre la boucle
+  }
+}
 
 function Error({ statusCode }: any) {
+  const [recharge] = useState(() => !statusCode && peutRecharger());
+  useEffect(() => {
+    if (!recharge) return;
+    try {
+      sessionStorage.setItem(RECHARGE_KEY, String(Date.now()));
+      window.location.reload();
+    } catch {}
+  }, [recharge]);
+  if (recharge) return <div className="w-screen h-screen" />;
   return (
     <>
       <Head>

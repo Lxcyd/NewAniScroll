@@ -368,7 +368,7 @@ function HeroBanner({
 }: {
   entries: HeroEntry[];
   firstTrend: any;
-  onPlay: (id: number) => void;
+  onPlay: () => void;
   stripDescription: (s: string) => string;
 }) {
   const { t, i18n } = useTranslation();
@@ -797,8 +797,18 @@ function HeroBanner({
                     animation restarts cleanly and the pills never vanish. */}
                 <div className="flex flex-col gap-3 mt-2 w-fit">
                   <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => onPlay(active.id)}
+                    {/* Un LIEN, pas un bouton : l'intention de lecture (survol,
+                        appui, lib/watch/watchInstant) ne reconnait que les liens
+                        et prepare la video avant le clic. Le defilement s'arrete
+                        sous la souris (meme retenue que le rail) : sinon chaque
+                        anime qui passe dessous serait prepare a son tour. */}
+                    <Link
+                      href={watchHref(active.id)}
+                      prefetch={false}
+                      data-hero-rail=""
+                      data-regarder=""
+                      onPointerEnter={(e) => e.pointerType === "mouse" && setRailHeld(true)}
+                      onClick={onPlay}
                       className="inline-flex items-center gap-2 rounded-full bg-action px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider shadow-lg shadow-action/40 outline-none focus:outline-none focus-visible:outline-none transition-[transform,background-color] hover:bg-action/90 hover:scale-[1.03]"
                     >
                       <svg
@@ -809,7 +819,7 @@ function HeroBanner({
                         <path d="M8 5v14l11-7z" />
                       </svg>
                       {t("anime.watchNowCta")}
-                    </button>
+                    </Link>
                     <Link
                       href={`/en/anime/${active.id}`}
                       className="inline-flex items-center gap-2 rounded-full bg-white/10 px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider border border-white/15 backdrop-blur-sm outline-none focus:outline-none focus-visible:outline-none transition-colors hover:bg-white/20"
@@ -1293,7 +1303,7 @@ export default function Home({
         <HeroBanner
           entries={heroEntries}
           firstTrend={firstTrend}
-          onPlay={(id) => {
+          onPlay={() => {
             /* « Coup de projecteur » : lancer un episode depuis le carrousel de
                l'accueil. Pose au CLIC et non a la fin de l'episode -- c'est ici,
                et seulement ici, qu'on sait d'ou vient la lecture ; la page de
@@ -1301,7 +1311,6 @@ export default function Home({
             import("@/lib/badges/facts")
               .then((f) => f.recordFlag("spotlight"))
               .catch(() => {});
-            router.push(watchHref(id));
           }}
           stripDescription={removeHtmlTags}
         />
