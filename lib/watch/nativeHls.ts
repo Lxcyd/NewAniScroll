@@ -1,3 +1,5 @@
+import { estGardee, gardeVideo } from "./videoGardee";
+
 /* Lecture HLS NATIVE (anizone, 25/11/2026).
  *
  * Certains CDN ne laissent lire leurs fichiers en XHR qu'a leur propre site
@@ -157,76 +159,48 @@ export function prechargeNatif(
 }
 
 /* LE LECTEUR INVISIBLE (12/12/2026). Sur une reprise, `prechargeNatif` ne peut
-   pas savoir quel segment viser (playlist opaque) : la fiche ne prechargeait
-   alors aucune image. On laisse donc le navigateur faire : un <video> detache
-   et muet, sur le meme master, place a la position de reprise. Il telecharge
-   playlists, cles et segments dans le cache HTTP, que le vrai lecteur relit.
-   Libere 1,5 s apres l'image (~15 s de video), au bout de 30 s, ou par `libereVideoNative`
-   (clic, depart de la fiche). Son propre blob: celui de `blobMaster` sert au
+   pas savoir quel segment viser (playlist opaque). On laisse donc le navigateur
+   faire : un <video> detache et muet, sur le meme master, en pause a la position
+   de reprise. Il reste la jusqu'au clic : le lecteur reprend CETTE balise
+   (lib/watch/videoGardee). Son propre blob: celui de `blobMaster` sert au
    lecteur visible, le remplacer couperait une lecture en cours. */
-const CHAUFFE_MS = 1500;
-let chauffe: { cle: string; fin: () => void } | null = null;
-const dejaVideo = new Map<string, number>();
-
-export function libereVideoNative(): void {
-  chauffe?.fin();
-}
-
 export function prechargeVideoNative(
   source: { native?: NativeMaster; audioLang?: string | null } | null | undefined,
   at = 0,
+  cle = "",
   /** Appele une fois, l'image de `at` decodee (lib/watch/premiereImage). */
   surImage?: (v: HTMLVideoElement) => void,
 ): void {
   const m = source?.native;
   if (!m || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
-  /* Une lecture est peut-etre en cours : pas de second lecteur a cote d'elle,
-     sauf pour preparer l'image d'un autre episode, sur ordinateur (12/12/2026). */
-  if (
-    /\/anime\/watch\//.test(window.location.pathname) &&
-    (!surImage || window.matchMedia?.("(pointer: coarse)").matches)
-  ) {
+  /* Sur la page de lecture, une video joue deja : un second lecteur pour
+     l'episode qu'on va ouvrir, sur ordinateur seulement. */
+  if (/\/anime\/watch\//.test(window.location.pathname) && window.matchMedia?.("(pointer: coarse)").matches) {
     prechargeNatif(source, { segments: !(at > 0) });
     return;
   }
-  const texte = masterUnePiste(m, audioDeDepart(m, source?.audioLang));
-  const cle = `${Math.floor(at)}|${texte}`;
-  if (chauffe?.cle === cle) return;
-  // Fichiers deja en cache : seule une image manquante justifie de recommencer.
-  if (!surImage && Date.now() - (dejaVideo.get(cle) || 0) < 10 * 60_000) return;
-  libereVideoNative();
-  const url = URL.createObjectURL(new Blob([texte], { type: "application/vnd.apple.mpegurl" }));
+  const flux = masterUnePiste(m, audioDeDepart(m, source?.audioLang));
+  if (estGardee(cle, at, flux)) return;
+  const url = URL.createObjectURL(new Blob([flux], { type: "application/vnd.apple.mpegurl" }));
   const v = document.createElement("video");
   v.muted = true;
   v.preload = "auto";
   /* PAS `buffered` : en natif Chrome y annonce tout l'episode des les
      metadonnees (mesure : [0, 1541]). L'image a la bonne position, elle, dit
      vrai ; a l'arret il charge ensuite deux segments de plus, puis s'arrete. */
-  let pret = 0;
-  const vu = () => {
-    if (v.readyState < 3 || v.seeking || Math.abs(v.currentTime - at) > 1) return;
-    if (!pret) {
-      pret = Date.now();
-      surImage?.(v);
-    }
-    if (Date.now() - pret < CHAUFFE_MS) return;
-    dejaVideo.set(cle, Date.now());
-    moi.fin();
-  };
-  const minuterie = window.setTimeout(() => moi.fin(), 30_000);
-  const horloge = window.setInterval(vu, 400);
-  const moi = {
-    cle,
-    fin: () => {
-      if (chauffe === moi) chauffe = null;
-      window.clearTimeout(minuterie);
-      window.clearInterval(horloge);
-      v.removeAttribute("src");
-      v.load();
-      URL.revokeObjectURL(url);
-    },
-  };
-  chauffe = moi;
+  const horloge = window.setInterval(() => {
+    // Prise par le lecteur : elle n'est plus a nous.
+    if (v.parentNode) return window.clearInterval(horloge);
+    if (v.readyState < 2 || v.seeking || Math.abs(v.currentTime - at) > 1) return;
+    window.clearInterval(horloge);
+    surImage?.(v);
+  }, 100);
+  gardeVideo({ cle, pos: at, video: v, flux }, () => {
+    window.clearInterval(horloge);
+    v.removeAttribute("src");
+    v.load();
+    URL.revokeObjectURL(url);
+  });
   if (at > 0) v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
   v.src = url;
   v.load();

@@ -1,0 +1,118 @@
+/**
+ * LA VIDEO DE LA FICHE, REPRISE TELLE QUELLE PAR LE LECTEUR (12/12/2026).
+ *
+ * Idee de Luc : lancer la video cachee et muette des la fiche, pour qu'elle soit
+ * instantanee sur la page de lecture. La fiche preparait deja un <video>
+ * invisible, mais le jetait au clic et le lecteur en remontait un autre : 1,2 s
+ * de noir en reprise, clic 3 s apres l'ouverture. C'est maintenant la MEME
+ * balise, avec son tampon, qui passe de l'une a l'autre. Elle attend en pause
+ * sur la bonne image ; pas encore prete, elle continue au lieu de repartir.
+ *
+ * Deux points d'appui dans Vidstack 1.9.8 (a revoir a chaque mise a jour) :
+ *  - React cree le <video> par `document.createElement` : on lui rend le notre
+ *    (`prete`), il le possede ensuite comme un autre ;
+ *  - `SourceSelection` ne recharge pas une source egale a `provider.currentSrc`
+ *    (`isSameSrc`) : on la lui annonce (`annonceSource`), puis on rejoue les
+ *    evenements qu'il a manques (`rejoue`).
+ *
+ * `localStorage["aniscroll:videoGardee"] = "0"` rend l'ancien chemin.
+ */
+
+export type VideoGardee = {
+  /** `sourceKey` : anime, episode, lecteur, langue. */
+  cle: string;
+  pos: number;
+  video: HTMLVideoElement;
+  /** Ce qui distingue deux flux sous la meme cle (texte du master). */
+  flux: string;
+};
+
+const GARDE_MS = 10 * 60_000;
+let gardee: (VideoGardee & { fin: () => void; minuterie: number }) | null = null;
+
+const episodeDe = (cle: string) => cle.split(":").slice(0, 2).join(":");
+
+export function videoGardeeActive(): boolean {
+  try {
+    return localStorage.getItem("aniscroll:videoGardee") !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/** Garde cette video ; la precedente est detruite. `fin` la detruit. */
+export function gardeVideo(v: VideoGardee, fin: () => void): void {
+  lacheVideo();
+  gardee = { ...v, fin, minuterie: window.setTimeout(() => lacheVideo(), GARDE_MS) };
+}
+
+export function estGardee(cle: string, pos: number, flux: string): boolean {
+  return !!gardee && gardee.cle === cle && gardee.flux === flux && Math.abs(gardee.pos - pos) < 0.5;
+}
+
+/** Detruit la video gardee, sauf si elle est celle de cet episode (`id:ep`). */
+export function lacheVideo(saufEpisode?: string): void {
+  if (!gardee || (saufEpisode && episodeDe(gardee.cle) === saufEpisode)) return;
+  const g = gardee;
+  gardee = null;
+  window.clearTimeout(g.minuterie);
+  g.fin();
+}
+
+/** Le lecteur la prend : elle est a lui. Meme episode mais autre lecteur ou
+    autre position : elle ne servira plus, on la detruit. */
+export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee | null {
+  if (!gardee || episodeDe(gardee.cle) !== episodeDe(cle)) return null;
+  if (!estGardee(cle, pos, flux) || gardee.video.error || !videoGardeeActive()) {
+    lacheVideo();
+    return null;
+  }
+  const g = gardee;
+  gardee = null;
+  window.clearTimeout(g.minuterie);
+  return g;
+}
+
+/**
+ * Le prochain <video> cree dans ce document sera celui-ci. Les essais de
+ * Vidstack (`createElement("video").canPlayType`) le recoivent aussi, sans
+ * effet ; des qu'il a un parent (React l'a pose) ou apres 3 s, tout redevient
+ * normal. `jamais` : personne ne l'a pris.
+ */
+export function prete(video: HTMLVideoElement, jamais: () => void): void {
+  const natif = Document.prototype.createElement;
+  const rends = () => {
+    if (Object.prototype.hasOwnProperty.call(document, "createElement")) delete (document as any).createElement;
+  };
+  (document as any).createElement = function (this: Document, nom: string, options?: any) {
+    if (String(nom).toLowerCase() === "video" && !video.parentNode) return video;
+    if (video.parentNode) rends();
+    return natif.call(document, nom, options);
+  };
+  window.setTimeout(() => {
+    rends();
+    if (!video.parentNode) jamais();
+  }, 3000);
+}
+
+/** `provider` croit avoir deja charge `source` ; toute autre passe par lui. */
+export function annonceSource(provider: any, source: { src: string; type: string }): void {
+  const charge = provider.loadSource.bind(provider);
+  Object.defineProperty(provider, "currentSrc", { configurable: true, value: source });
+  provider.loadSource = (s: any, preload: any) => {
+    delete provider.currentSrc;
+    delete provider.loadSource;
+    return charge(s, preload);
+  };
+}
+
+/** Les evenements de chargement deja passes, pour ceux qui viennent d'arriver. */
+export function rejoue(video: HTMLVideoElement): void {
+  const rs = video.readyState;
+  const dits = ["loadstart"];
+  if (rs >= 1) dits.push("durationchange", "loadedmetadata");
+  if (rs >= 2) dits.push("loadeddata", "progress");
+  if (rs >= 3) dits.push("canplay");
+  if (rs >= 4) dits.push("canplaythrough");
+  for (const t of dits) video.dispatchEvent(new Event(t));
+}

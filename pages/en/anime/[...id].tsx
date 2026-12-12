@@ -12,7 +12,7 @@ import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { chargeDispo } from "@/lib/watch/dispo";
-import { libereVideoNative } from "@/lib/watch/nativeHls";
+import { lacheVideo } from "@/lib/watch/videoGardee";
 import { episodeLocal, getResumeTime } from "@/lib/watch/progress";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { setPrefetchedInfo } from "@/lib/watch/infoPrefetch";
@@ -772,7 +772,7 @@ export default function Info({
         );
         if (!surSaLecture) {
           clearPrefetchedSourcesFor(id);
-          libereVideoNative();
+          lacheVideo();
         }
       }, 2000);
     };

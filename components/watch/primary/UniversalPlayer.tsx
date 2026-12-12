@@ -95,6 +95,7 @@ import {
 // back to /api/v2/proxy/m3u8 and took every proxy-routed server down in prod.
 import { PROXY_BASE, proxied } from "@/lib/watch/streamUrl";
 import {
+  masterUnePiste,
   audioDeDepart,
   activePiste,
   baisseNatif,
@@ -107,6 +108,7 @@ import {
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
+import { annonceSource, prendsVideo, prete, rejoue, type VideoGardee } from "@/lib/watch/videoGardee";
 import { frameLooksReal, gardeImageQuittee, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
 import * as clientVidmoly from "@/lib/clientVidmoly";
 
@@ -2057,6 +2059,10 @@ export default function UniversalPlayer({
   // early-returns below, and a conditionally-called hook breaks rules-of-hooks.
   // A ref-backed memo keyed on a string signature is unconditional and safe.
   const srcMemoRef = useRef<{ key: string; value: { src: string; type: "application/vnd.apple.mpegurl" | "video/mp4" } } | null>(null);
+  /* La video cachee de la fiche (lib/watch/videoGardee) : `undefined` tant
+     qu'on ne l'a pas demandee, une seule fois par montage. */
+  const repriseRef = useRef<VideoGardee | null | undefined>(undefined);
+  const repriseSrcRef = useRef("");
   const subsMemoRef = useRef<{ key: string; value: any[] } | null>(null);
 
   // Apply our hls.js tuning the moment the HLS provider is created. Setting
@@ -2074,6 +2080,9 @@ export default function UniversalPlayer({
       mms: typeof window !== "undefined" && "ManagedMediaSource" in window,
     });
     departHlsRef.current = 0;
+    const reprise = repriseRef.current;
+    if (reprise && provider?.video === reprise.video && srcMemoRef.current?.key === repriseSrcRef.current)
+      annonceSource(provider, srcMemoRef.current.value);
     if (isHLSProvider(provider)) {
       // Direct/fragile CDNs (vidmoly) get the gentler, resilience-tuned config;
       // proxied edge-cached sources (megaplay) get the aggressive one. The ref
@@ -2138,6 +2147,15 @@ export default function UniversalPlayer({
 
   // Capture the hls.js instance once Vidstack has set the provider up.
   const onProviderSetup = (provider: any) => {
+    /* La video de la fiche, reprise telle quelle : Vidstack vient de poser ses
+       ecouteurs, il a manque tout le chargement. React a mis `preload=none`. */
+    const reprise = repriseRef.current;
+    if (reprise && provider?.video === reprise.video) {
+      repriseRef.current = null;
+      reprise.video.preload = "auto";
+      diag("video-reprise", { rs: reprise.video.readyState, ct: reprise.video.currentTime });
+      window.setTimeout(() => rejoue(reprise.video), 0);
+    }
     // Fit the box to the video's real shape.
     //
     // The box is 16/9 by default while the hosts' encodes are not: a slightly
@@ -6919,6 +6937,22 @@ export default function UniversalPlayer({
     };
   }
   const playerSrc = srcMemoRef.current.value;
+  if (repriseRef.current === undefined) {
+    const depart = cibleDepart(serverId, aniListId, episodeNumber).at;
+    const g =
+      nativeM && !natifParPistes && imageCle
+        ? prendsVideo(imageCle, depart, masterUnePiste(nativeM, nativeLang))
+        : null;
+    repriseRef.current = g;
+    repriseSrcRef.current = srcKey;
+    if (g) {
+      prete(g.video, () => {
+        repriseRef.current = null;
+        g.video.removeAttribute("src");
+        g.video.load();
+      });
+    }
+  }
 
   // Download URL — same-origin endpoint that streams the actual video.
   // For HLS, we use /api/v2/download-stream which fetches m3u8 + concatenates

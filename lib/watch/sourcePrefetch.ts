@@ -370,7 +370,7 @@ export async function warmStream(
   if (source.native) {
     const { image, at = 0 } = opts;
     const manque = image && !premiereImage(image, at);
-    if (opts.plein) prechargeVideoNative(source, at, manque ? (v) => retiensImage(image, at, v) : undefined);
+    if (opts.plein) prechargeVideoNative(source, at, image || "", manque ? (v) => retiensImage(image, at, v) : undefined);
     else prechargeNatif(source);
     return true;
   }

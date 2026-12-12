@@ -108,7 +108,8 @@ import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
 import { chaufferPourClic, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
-import { libereVideoNative, prechargeNatif } from "@/lib/watch/nativeHls";
+import { prechargeNatif } from "@/lib/watch/nativeHls";
+import { lacheVideo } from "@/lib/watch/videoGardee";
 import { requestSource } from "@/lib/watch/sourceRequest";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -494,8 +495,8 @@ export default function Watch({
   useState(() => {
     if (typeof window !== "undefined") {
       preloadPlayerCode();
-      // Le lecteur invisible de la fiche rend ses fichiers au vrai.
-      libereVideoNative();
+      // La video cachee d'un autre episode ; celle-ci, le lecteur la reprend.
+      lacheVideo(`${aniId}:${parseInt(epiNumber)}`);
       abandonneImage();
     }
     return null;
@@ -3204,11 +3205,11 @@ export default function Watch({
       window.removeEventListener("aniscroll:image-depart", adopteImageDepart);
     };
   }, []);
-  // Changement d'episode : le lecteur invisible cede la place au vrai.
+  // Changement d'episode : seule la video cachee de celui-ci est gardee.
   useEffect(() => {
-    libereVideoNative();
+    lacheVideo(`${aniId}:${parseInt(epiNumber)}`);
     abandonneImage();
-  }, [epiNumber]);
+  }, [aniId, epiNumber]);
   const imagePrete = useMemo(() => {
     if (typeof window === "undefined" || !aniId) return null;
     if (/[?&]tf?=/.test(window.location.search)) return null;

@@ -5,6 +5,9 @@
  *
  * Chemins : lien direct, rechargement, liste (survol 400 ms) vers l'autre
  * episode, retour par la liste, retour a la fiche puis « Regarder ».
+ * DELAI=<ms> : la fiche seulement, clic sur « Regarder » apres ce delai, puis
+ * les requetes video faites APRES le clic et l'etat du lecteur a la fin.
+ *
  * Un passage = ~45 s et une poignee de requetes : ne pas boucler. */
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -27,7 +30,12 @@ const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let n = 0;
 const w = new Map();
-ws.onmessage = (m) => { const x = JSON.parse(m.data); if (x.id) w.get(x.id)?.(x); };
+const reqs = [];
+ws.onmessage = (m) => {
+  const x = JSON.parse(m.data);
+  if (x.id) w.get(x.id)?.(x);
+  if (x.method === "Network.requestWillBeSent") reqs.push(x.params.request.url);
+};
 const cdp = (method, params = {}) => new Promise((r) => { const id = ++n; w.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 const ev = async (e) => (await cdp("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true })).result?.result?.value;
 await cdp("Page.enable");
@@ -63,6 +71,32 @@ const bilan = async (nom, attente = 5000) => {
   nom += ` [${await ev("new URLSearchParams(location.search).get('id')")}]`;
   console.log(nom.padEnd(34), i ? `${String(i[0]).padStart(5)} ms  ${i[1]}` : "   JAMAIS", "  ", e.map((x) => x.join(" ")).join(" | "));
 };
+const compris = () => ev(`[...document.querySelectorAll('[role=dialog] button')].find(b=>/Compris/.test(b.innerText))?.click()`);
+if (process.env.DELAI) {
+  await cdp("Page.navigate", { url: `${U.origin}/fr` });
+  await dors(4000);
+  await compris();
+  await dors(400);
+  await cdp("Page.navigate", { url: `${U.origin}/fr/anime/${anime}` });
+  await dors(+process.env.DELAI);
+  const t = await ev("Math.round(performance.now())");
+  const b = await ev(`(()=>{const a=[...document.querySelectorAll('a[href*="/anime/watch/${anime}"]')].find(x=>x.getBoundingClientRect().width>0);if(!a)return null;const r=a.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  if (b) {
+    await souris("mouseMoved", b.x, b.y);
+    await dors(200);
+    await ev(`__zero();__j=[];addEventListener("playing",e=>e.target.tagName==="VIDEO"&&__j.push(Math.round(performance.now()-__t0)),true)`);
+    reqs.length = 0;
+    await souris("mousePressed", b.x, b.y);
+    await souris("mouseReleased", b.x, b.y);
+    await bilan(`fiche, clic a ${t + 200} ms`, 6000);
+    const v = reqs.filter((u) => /\.m3u8|\.ts(\?|$)|\.key/.test(u)).map((u) => u.split("?")[0].split("/").slice(-3).join("/"));
+    console.log("  playing a", JSON.stringify(await ev("__j")), "| requetes video apres le clic :", v.length, v.slice(0, 12).join(" "));
+    console.log("  fin :", await ev(`(()=>{const p=document.querySelector('[data-media-player]'),v=p?.querySelector('video');return JSON.stringify({rs:v?.readyState,ct:v?.currentTime,pause:v?.paused,muet:v?.muted,vol:v?.volume,dur:v?.duration,nb:p?.querySelectorAll('video').length,attrs:p?.getAttributeNames().filter(a=>/can-|started|playing|paused|buffering|stream/.test(a)),temps:p?.querySelector('.vds-time')?.innerText})})()`));
+    if (process.env.PNG) (await import("node:fs")).writeFileSync(process.env.PNG, Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
+  } else console.log("pas de bouton a", t);
+  chrome.kill();
+  process.exit(0);
+}
 await cdp("Page.navigate", { url });
 await dors(1500);
 await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b=>/Compris/.test(b.innerText))?.click()`);
