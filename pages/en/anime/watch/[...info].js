@@ -57,7 +57,7 @@ const UniversalPlayer = dynamic(
 );
 let imageDeLaPage = null;
 import { AttenteImage } from "@/components/watch/primary/PremiereImage";
-import { abandonneImage, premiereImage } from "@/lib/watch/premiereImage";
+import { IMAGE_EVENT, abandonneImage, adopteImageDepart, premiereImage } from "@/lib/watch/premiereImage";
 import PlayerErrorBoundary from "@/components/watch/primary/PlayerErrorBoundary";
 import { setPlayerFullscreen } from "@/lib/player/playerFullscreen";
 import { useWatchProvider } from "@/lib/context/watchPageProvider";
@@ -105,7 +105,7 @@ import { recordWatchToday } from "@/lib/stats/streak";
 import { serverToHost } from "@/lib/hostRegistry";
 import { useTranslation } from "react-i18next";
 import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
-import { getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
+import { chaufferPourClic, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { libereVideoNative, prechargeNatif } from "@/lib/watch/nativeHls";
@@ -974,12 +974,15 @@ export default function Watch({
      jeton est frais au moment du saut, et surtout ca marche aussi pour
      l'ENCHAINEMENT AUTOMATIQUE, qui ne survole jamais rien. */
   const prepareEpisode = useCallback(
-    async (numero) => {
+    /* `plein` : jusqu'a la premiere image (l'episode suivant, quand celui-ci se
+       termine). Au survol de la liste c'est watchInstant qui s'en charge, apres
+       150 ms : la souris qui traverse la liste ne telecharge rien. */
+    async (numero, plein = false) => {
       if (!info?.id || !numero) return;
       const episode = parseInt(numero);
       if (!Number.isFinite(episode)) return;
       const sub = dub ? "dub" : "sub";
-      const marque = `ep:${episode}:${activeServer}`;
+      const marque = `ep:${episode}:${activeServer}:${plein}`;
       if (dejaPrechauffeRef.current.has(marque)) return;
       dejaPrechauffeRef.current.add(marque);
       // L'instantane de l'episode suivant : au changement d'episode, le choix
@@ -1003,6 +1006,10 @@ export default function Watch({
       // Extraction navigateur (gratuite pour nous) + manifeste : le gros du
       // demarrage, fait pendant que l'episode courant se termine.
       warmClientExtract(data, getResumeTime(info.id, episode));
+      if (plein && !navigator.connection?.saveData && !window.matchMedia?.("(pointer: coarse)").matches) {
+        void chaufferPourClic(info.id, episode, sub, activeServer);
+        return;
+      }
       const flux = data?.streams?.[0] || data?.sources?.[0];
       // Pas un flux natif (anizone) : son CDN refuse tout fetch() venu d'ici.
       if (flux?.directUrl && !flux.native && /\.m3u8(\?|$)/i.test(flux.url || "")) {
@@ -3185,6 +3192,23 @@ export default function Watch({
   /* La premiere image preparee par la fiche, pour CE lecteur et CETTE position
      (lib/watch/premiereImage). Avant que le lecteur soit choisi (premier
      rendu), celui que la fiche a retenu. Un lien horodate vise ailleurs. */
+  const [versionImage, setVersionImage] = useState(0);
+  useEffect(() => {
+    const relis = () => setVersionImage((n) => n + 1);
+    window.addEventListener(IMAGE_EVENT, relis);
+    // Celle du script du <head> (rechargement, lien direct), deja a l'ecran.
+    window.addEventListener("aniscroll:image-depart", adopteImageDepart);
+    adopteImageDepart();
+    return () => {
+      window.removeEventListener(IMAGE_EVENT, relis);
+      window.removeEventListener("aniscroll:image-depart", adopteImageDepart);
+    };
+  }, []);
+  // Changement d'episode : le lecteur invisible cede la place au vrai.
+  useEffect(() => {
+    libereVideoNative();
+    abandonneImage();
+  }, [epiNumber]);
   const imagePrete = useMemo(() => {
     if (typeof window === "undefined" || !aniId) return null;
     if (/[?&]tf?=/.test(window.location.search)) return null;
@@ -3193,7 +3217,8 @@ export default function Watch({
       sourceKey(aniId, parseInt(epiNumber), lecteur, dub ? "dub" : "sub"),
       getResumeTime(aniId, epiNumber),
     );
-  }, [aniId, epiNumber, dub, serverResolved, activeServer]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aniId, epiNumber, dub, serverResolved, activeServer, versionImage]);
   if (typeof window !== "undefined") imageDeLaPage = imagePrete;
 
   // ── Player ───────────────────────────────────────────────────
@@ -3225,6 +3250,15 @@ export default function Watch({
       return (
         <div className="flex-center aspect-video w-full h-full relative">
           <SpinLoader />
+          {/* L'image de depart, posee par le script du <head> avant que React
+              arrive (lib/watch/earlySource) : il n'y touche pas. */}
+          <div
+            data-image-depart=""
+            className="absolute inset-0 overflow-hidden"
+            style={{ borderRadius: "var(--video-border-radius, 12px)" }}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: "" }}
+          />
         </div>
       );
     }
@@ -3277,6 +3311,7 @@ export default function Watch({
             pageMs={pageMsRef.current}
             poster={posterUrl}
             image={imagePrete}
+            imageCle={sourceKey(info.id, parseInt(epiNumber), server.id, dub ? "dub" : "sub")}
             serverId={server.id}
             nextEpisodeHref={nextEpisodeHref}
             prevEpisodeHref={prevEpisodeHref}
@@ -3293,7 +3328,7 @@ export default function Watch({
               diag("doute", { server: server.id, raison });
               prewarmNext(server.id);
             }}
-            onPrepareNextEpisode={() => prepareEpisode(nextEp?.number)}
+            onPrepareNextEpisode={() => prepareEpisode(nextEp?.number, true)}
             onFirstFrame={() => {
               premiereImageRef.current = true;
             }}

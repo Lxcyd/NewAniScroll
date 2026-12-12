@@ -180,14 +180,20 @@ export function prechargeVideoNative(
 ): void {
   const m = source?.native;
   if (!m || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
-  // Une lecture est peut-etre en cours : pas de second lecteur a cote d'elle.
-  if (/\/anime\/watch\//.test(window.location.pathname)) {
+  /* Une lecture est peut-etre en cours : pas de second lecteur a cote d'elle,
+     sauf pour preparer l'image d'un autre episode, sur ordinateur (12/12/2026). */
+  if (
+    /\/anime\/watch\//.test(window.location.pathname) &&
+    (!surImage || window.matchMedia?.("(pointer: coarse)").matches)
+  ) {
     prechargeNatif(source, { segments: !(at > 0) });
     return;
   }
   const texte = masterUnePiste(m, audioDeDepart(m, source?.audioLang));
   const cle = `${Math.floor(at)}|${texte}`;
-  if (chauffe?.cle === cle || Date.now() - (dejaVideo.get(cle) || 0) < 10 * 60_000) return;
+  if (chauffe?.cle === cle) return;
+  // Fichiers deja en cache : seule une image manquante justifie de recommencer.
+  if (!surImage && Date.now() - (dejaVideo.get(cle) || 0) < 10 * 60_000) return;
   libereVideoNative();
   const url = URL.createObjectURL(new Blob([texte], { type: "application/vnd.apple.mpegurl" }));
   const v = document.createElement("video");

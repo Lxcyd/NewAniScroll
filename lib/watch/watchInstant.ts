@@ -79,12 +79,15 @@ async function chauffeLien(href: string): Promise<void> {
   if ((navigator as any).connection?.saveData) return;
   const sub: "sub" | "dub" = query.dub ? "dub" : "sub"; // comme la page (`dub ? …`)
   const k = `${id}:${ep}:${sub}`;
-  if (Date.now() - (deja.get(k) || 0) < DEJA_MS) return;
-  const [{ preloadPlayerCode }, sp, { serveurAnticipe }, { chargeDispo }] = await Promise.all([
+  const age = Date.now() - (deja.get(k) || 0);
+  if (age < 5000) return;
+  const [{ preloadPlayerCode }, sp, { serveurAnticipe }, { chargeDispo }, { premiereImage }, { getResumeTime }] = await Promise.all([
     import("@/lib/watch/playerCode"),
     import("@/lib/watch/sourcePrefetch"),
     import("@/lib/watch/earlySource"),
     import("@/lib/watch/dispo"),
+    import("@/lib/watch/premiereImage"),
+    import("@/lib/watch/progress"),
   ]);
   preloadPlayerCode();
   /* L'instantane de disponibilite de l'episode (12/12/2026) : la page le
@@ -97,12 +100,17 @@ async function chauffeLien(href: string): Promise<void> {
   const prevu = sp.getPlannedServer(id);
   /* Sans lecteur retenu par une fiche : celui que la page prendra sans
      ambiguite (meme regle que le script du <head>, 11/12/2026). */
-  const srv =
-    (prevu && !dispo?.absent.includes(prevu) ? prevu : "") ||
-    serveurAnticipe(id, new URLSearchParams(href.split("?")[1] || "").get("server"), dispo);
+  const retenu = prevu && !dispo?.absent.includes(prevu) ? prevu : "";
+  const anticipe = serveurAnticipe(id, new URLSearchParams(href.split("?")[1] || "").get("server"), dispo);
+  /* Depuis la page de lecture de ce titre, le lecteur qui joue passe avant le
+     pari de la fiche : on a pu en changer depuis (12/12/2026). */
+  const surSaLecture = new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(window.location.pathname);
+  const srv = surSaLecture ? anticipe || retenu : retenu || anticipe;
   if (!srv) return;
+  // Deja fait, et l'image de la reprise ACTUELLE est toujours la.
+  if (age < DEJA_MS && premiereImage(sp.sourceKey(id, ep, srv, sub), getResumeTime(id, ep))) return;
   deja.set(k, Date.now());
-  if (sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub);
+  if (sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub, srv);
   const info = getPrefetchedInfo(id);
   const titre = info?.title?.romaji || info?.title?.english || undefined;
   void sp.warmChain([srv], { aniId: id, episode: ep, sub, title: titre }, { max: 1, plein: true });

@@ -28,8 +28,8 @@ export type PremiereImage = {
 };
 
 const PEREMPTION_MS = 10 * 60_000;
-/** Un canvas 1080p pese ~8 Mo : la fiche courante et la precedente. */
-const MAX = 2;
+/** Un canvas 1080p pese ~8 Mo : l'episode courant, ses voisins, la fiche. */
+const MAX = 5;
 const ATTENTE_MS = 12_000;
 
 const magasin = new Map<string, PremiereImage & { quand: number }>();
@@ -125,12 +125,48 @@ export function retiensImage(cle: string, pos: number, v: HTMLVideoElement): voi
   } catch {
     return;
   }
+  range(cle, pos, canvas);
+}
+
+function range(cle: string, pos: number, canvas: HTMLCanvasElement): void {
   magasin.delete(cle);
   magasin.set(cle, { canvas, pos, lit: frameLooksReal(canvas), quand: Date.now() });
   for (const k2 of magasin.keys()) {
     if (magasin.size <= MAX) break;
     magasin.delete(k2);
   }
+  window.dispatchEvent(new Event(IMAGE_EVENT));
+}
+
+/** Une image vient d'etre rangee : la page de lecture relit la sienne. */
+export const IMAGE_EVENT = "aniscroll:premiere-image";
+
+/* ── Quitter un episode, recharger la page (12/12/2026) ───────────────────
+   La reprise repart de l'image qu'on avait sous les yeux : on la garde. Au
+   rechargement la memoire est perdue ; l'image passe par `sessionStorage`
+   (synchrone, le seul qui tienne dans `pagehide`) et le script du <head>
+   (lib/watch/earlySource) la repose avant tout JavaScript de la page. Pixels
+   illisibles (anizone) : rien a garder, ce script redecode l'image lui-meme. */
+export const IMAGE_SESSION = "aniscroll:image";
+
+export function gardeImageQuittee(cle: string, pos: number, v: HTMLVideoElement, recharge: boolean): void {
+  if (v.readyState < 2 || v.seeking || !v.videoWidth || !memePosition(v.currentTime, pos)) return;
+  retiensImage(cle, pos, v);
+  if (!recharge) return;
+  try {
+    const e = premiereImage(cle, pos);
+    if (e) sessionStorage.setItem(IMAGE_SESSION, JSON.stringify({ cle, pos, url: e.canvas.toDataURL("image/jpeg", 0.92) }));
+  } catch {
+    /* pixels illisibles, ou plus de place */
+  }
+}
+
+/** Reprend l'image posee par le script du <head>, s'il en a une. */
+export function adopteImageDepart(): void {
+  const d = (window as any).__asImage as { cle: string; pos: number; canvas: HTMLCanvasElement } | undefined;
+  if (!d) return;
+  (window as any).__asImage = undefined;
+  if (!premiereImage(d.cle, d.pos)) range(d.cle, d.pos, d.canvas);
 }
 
 /**

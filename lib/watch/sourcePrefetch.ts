@@ -20,7 +20,7 @@ import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
 import { prechargeSegment, prechargeSegmentDebut, segmentEnMemoire } from "./segmentPreload";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
-import { prepareImage, retiensImage } from "./premiereImage";
+import { premiereImage, prepareImage, retiensImage } from "./premiereImage";
 import { sleep } from "@/lib/utils/sleep";
 
 type CacheEntry = { data: any; at: number };
@@ -281,6 +281,9 @@ export async function warmChain(
     const image = sourceKey(params.aniId, params.episode, server, params.sub);
     const ce = data.clientExtract;
     if (ce?.type === "vidmoly" && ce.embedUrl) {
+      /* Sans `onStream` (survol d'un lien), personne n'avait lance l'extraction :
+         ansembed passait pour mort et rien n'etait prepare (12/12/2026). */
+      (await import("../clientVidmoly")).warmVidmolyClient(ce.embedUrl);
       const master = await peekWarmVidmoly(ce.embedUrl);
       ok = master
         ? await warmStream(
@@ -366,7 +369,8 @@ export async function warmStream(
      images par un lecteur invisible en `plein` (`prechargeVideoNative`). */
   if (source.native) {
     const { image, at = 0 } = opts;
-    if (opts.plein) prechargeVideoNative(source, at, image ? (v) => retiensImage(image, at, v) : undefined);
+    const manque = image && !premiereImage(image, at);
+    if (opts.plein) prechargeVideoNative(source, at, manque ? (v) => retiensImage(image, at, v) : undefined);
     else prechargeNatif(source);
     return true;
   }
@@ -521,8 +525,10 @@ export async function chaufferPourClic(
   aniId: number,
   episode: number,
   sub: "sub" | "dub" = "sub",
+  /** Sans lui : celui que la fiche a retenu (aucun apres un rechargement). */
+  lecteur?: string,
 ): Promise<void> {
-  const server = getPlannedServer(aniId);
+  const server = lecteur || getPlannedServer(aniId);
   if (!server) return;
   const data = getPrefetchedSource(sourceKey(aniId, episode, server, sub));
   if (!data) return;

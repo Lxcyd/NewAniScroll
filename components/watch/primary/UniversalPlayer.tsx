@@ -1,7 +1,7 @@
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 // @ts-ignore — react-dom types not installed but createPortal is exported
 import { createPortal } from "react-dom";
 import {
@@ -107,7 +107,7 @@ import {
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
-import { frameLooksReal, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
+import { frameLooksReal, gardeImageQuittee, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
 import * as clientVidmoly from "@/lib/clientVidmoly";
 
 // Trace logger — off by default. Set NEXT_PUBLIC_DEBUG_SOURCE=1 to surface the
@@ -197,6 +197,8 @@ type Props = {
   /** La premiere image de la video, decodee d'avance par la fiche : affichee
    *  jusqu'a ce que la video ait peint la sienne. Lue au montage seulement. */
   image?: ImagePrete | null;
+  /** Sous quelle cle garder l'image de l'episode qu'on quitte (`sourceKey`). */
+  imageCle?: string;
   /** Temps qu'a pris la resolution de la source (/api/v2/source), en ms — 0
    *  quand elle sortait deja du cache de prechauffage. Affiche dans l'overlay
    *  « stats for nerds », premier poste du decoupage du demarrage. */
@@ -1958,6 +1960,7 @@ export default function UniversalPlayer({
   streamData,
   poster,
   image: imageRecue = null,
+  imageCle,
   sourceMs,
   pageMs,
   onError,
@@ -3358,7 +3361,31 @@ export default function UniversalPlayer({
      qui precede la video — plus de noir — et s'en va quand la video a PEINT
      une image a la bonne position : la meme, donc rien ne se voit.
      Retenue au montage : la position de reprise avance pendant la lecture. */
-  const [image] = useState<ImagePrete | null>(imageRecue);
+  const [image, setImage] = useState<ImagePrete | null>(imageRecue);
+  // Prete apres le montage, la video toujours pas la : on la prend.
+  useEffect(() => {
+    if (!image && imageRecue && !videoAUneImage) setImage(imageRecue);
+  }, [image, imageRecue, videoAUneImage]);
+  /* EN PARTANT (autre episode, autre page, rechargement) : la position exacte,
+     et l'image qui va avec — la prochaine arrivee reprendra dessus. Les
+     sauvegardes sont espacees de 3 s, la derniere ratait donc l'instant du
+     depart. `useLayoutEffect` : son nettoyage passe avant celui du <video>. */
+  const cadreRef = useRef<HTMLElement | null>(null);
+  cadreRef.current = (playerElState as HTMLElement | null) ?? cadreRef.current;
+  useLayoutEffect(() => {
+    const quitte = (recharge: boolean) => {
+      const v = cadreRef.current?.querySelector("video");
+      if (!v || !imageCle || aniListId == null || episodeNumber == null || v.readyState < 2 || v.seeking || v.ended) return;
+      saveProgress(aniListId, episodeNumber, v.currentTime, v.duration || 0);
+      gardeImageQuittee(imageCle, getResumeTime(aniListId, episodeNumber), v, recharge);
+    };
+    const onHide = () => quitte(true);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      quitte(false);
+    };
+  }, [imageCle, aniListId, episodeNumber]);
   // Ouverture vide, lecture manuelle : la vignette, et sans attendre la mesure.
   const imageVide = image?.lit === false && !autoplay;
   const [peinte, setPeinte] = useState(false);

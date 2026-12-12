@@ -73,6 +73,28 @@ export type EarlySource = { url: string; promise: Promise<Response> };
  * bande passante perdue, jamais une panne. Safari (audioTracks) : rien.
  * `r.clone()` lit une copie : la page relit la reponse d'origine.
  */
+/**
+ * LA PREMIERE IMAGE AVANT LE BUNDLE (12/12/2026). Rechargement : celle qu'on
+ * avait sous les yeux, gardee par `gardeImageQuittee` (lib/watch/premiereImage).
+ * Flux natif (anizone, pixels illisibles) : decodee ici, par un <video> detache
+ * place a la reprise, sur ordinateur. `pose` la met dans le cadre du lecteur
+ * rendu par le serveur ([data-image-depart]) ; la page la reprend ensuite
+ * (`adopteImageDepart`). Un lien horodate vise ailleurs : rien.
+ * Position : meme regle que getResumeTime.
+ */
+const IMAGE_SCRIPT = `var P=0,cle=aniId+":"+ep+":"+s+":"+sub,pose=null;
+try{var g0=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
+if(g0&&g0.time>=5&&!(g0.duration&&g0.time>=g0.duration-30))P=Math.round(g0.time*100)/100;}catch(e){}
+if(!/[?&]tf?=/.test(location.search))pose=function(src,w,h){
+if(!w||!h||document.querySelector("[data-media-player] video"))return;
+var k=Math.min(1,1920/w),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
+c.getContext("2d").drawImage(src,0,0,c.width,c.height);c.style.cssText="display:block;width:100%;height:100%;object-fit:contain";
+window.__asImage={cle:cle,pos:P,canvas:c};window.dispatchEvent(new Event("aniscroll:image-depart"));
+var n=0,id=setInterval(function(){var b=document.querySelector("[data-image-depart]");
+if(new URLSearchParams(location.search).get("num")!==ep)n=600;else if(!c.parentNode&&b)b.appendChild(c);if(c.parentNode||++n>600)clearInterval(id);},16);};
+try{var g=JSON.parse(sessionStorage.getItem("aniscroll:image")||"null");
+if(pose&&g&&g.cle===cle&&Math.abs(g.pos-P)<.5){var im=new Image();im.onload=function(){pose(im,im.naturalWidth,im.naturalHeight);};im.src=g.url;}}catch(e){}`;
+
 const NATIF_SCRIPT = `if(!("audioTracks" in HTMLMediaElement.prototype)&&document.createElement("video").canPlayType("application/vnd.apple.mpegurl")){
 pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
 var src=d&&((d.sources&&d.sources[0])||(d.streams&&d.streams[0]));var n=src&&src.native;if(!n)return;
@@ -88,6 +110,15 @@ var l=[v&&v.uri,a&&a.uri],z=window.__asNatifPre=window.__asNatifPre||[];
 var go=function(x){if(z.indexOf(x)>=0)return;z.push(x);fetch(x,{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});};
 for(i=0;i<2;i++){if(!l[i])continue;go(l[i]);
 if(deb&&/\\/playlist\\.m3u8(\\?|$)/.test(l[i]))go(new URL("00000.ts",l[i]).toString());}
+if(pose&&v&&!matchMedia("(pointer: coarse)").matches){
+var inf=v.inf.replace(/,?AUDIO="[^"]*"/,"");
+var b=URL.createObjectURL(new Blob(["#EXTM3U\\n#EXT-X-VERSION:3\\n"+inf+"\\n"+v.uri+"\\n"],{type:"application/vnd.apple.mpegurl"}));
+var x=document.createElement("video"),vu=0,n=0;x.muted=true;x.preload="auto";
+if(P)x.addEventListener("loadedmetadata",function(){x.currentTime=P;},{once:true});x.src=b;
+var id=setInterval(function(){var bon=x.readyState>=2&&!x.seeking&&x.videoWidth&&Math.abs(x.currentTime-P)<1;
+var la=document.querySelector("[data-media-player] video");
+if(bon&&!vu++)return;if(bon)pose(x,x.videoWidth,x.videoHeight);
+if(bon||(la&&la.readyState>=2)||++n>300){clearInterval(id);x.removeAttribute("src");x.load();URL.revokeObjectURL(b);}},40);}
 }).catch(function(){});}`;
 
 /**
@@ -180,5 +211,6 @@ if(!s)return;}}
 var u="/api/v2/source?server="+encodeURIComponent(s)+"&aniId="+aniId+"&episode="+ep+"&sub="+sub;
 var pr=fetch(u,{priority:"high"});
 window.${EARLY_SOURCE_KEY}={url:u,promise:pr};
+${IMAGE_SCRIPT}
 ${NATIF_SCRIPT}
 }catch(e){}})();`;
