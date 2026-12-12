@@ -20,6 +20,7 @@ import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
 import { prechargeSegment, prechargeSegmentDebut, segmentEnMemoire } from "./segmentPreload";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
+import { gardeVideoHls, peutGarderHls } from "./hlsGarde";
 import { premiereImage, prepareImage, retiensImage } from "./premiereImage";
 import { sleep } from "@/lib/utils/sleep";
 
@@ -289,14 +290,14 @@ export async function warmChain(
         ? await warmStream(
             { streams: [{ url: master, isM3U8: true, directUrl: true }] },
             opts.signal,
-            { at, plein: opts.plein, image },
+            { at, plein: opts.plein, image, serveur: server },
           )
         : false;
     } else if (ce) {
       // Multipart : on ne prechauffe pas, mais on ne le declare pas mort non plus.
       ok = true;
     } else {
-      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein, image });
+      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein, image, serveur: server });
     }
     if (opts.signal?.aborted) return false;
     if (!ok) {
@@ -357,6 +358,8 @@ export async function warmStream(
     /** Cle sous laquelle garder la premiere image decodee (`sourceKey`), en
         `plein` seulement (cf. lib/watch/premiereImage). */
     image?: string;
+    /** Le lecteur : sa configuration hls.js (cf. lib/watch/hlsGarde). */
+    serveur?: string;
   } = {},
 ): Promise<boolean> {
   const source = streamData?.sources?.[0] ?? streamData?.streams?.[0];
@@ -436,25 +439,42 @@ export async function warmStream(
       const init = commeLeLecteur();
       if (video.map) void prechargeSegment(absolu(video.map, baseUrl), init as any);
       const verdict = prechargeSegmentDebut(premier, init as any);
-      // Les suivants apres le premier : il garde toute la bande passante.
-      void (async () => {
-        await prechargeSegment(premier, init as any);
-        // Pris entre-temps par le lecteur : plus rien a decoder d'avance.
-        if (opts.image && segmentEnMemoire(premier)) void prepareImage(opts.image, baseUrl, at);
-        for (const s of video.segments.slice(1)) await prechargeSegment(absolu(s, baseUrl), init as any);
-      })();
       /* Frembed met le son dans une piste A PART : sans elle, l'image attendait
          le son au clic (12/12/2026). */
       const son = variante ? pisteSon(text, variante, source.audioLang) : null;
-      if (son) {
-        const sonUrl = absolu(son, depart);
-        void lisManifeste(sonUrl).then((p) => {
-          if (!p) return;
-          const audio = morceauxDe(p, at, direct ? DEBUT_S : 0);
-          if (audio.plages) return;
-          for (const s of [audio.map, ...audio.segments]) if (s) void prechargeSegment(absolu(s, sonUrl), init as any);
-        });
-      }
+      const sonPret = son
+        ? lisManifeste(absolu(son, depart)).then((p) => {
+            if (!p) return;
+            const sonUrl = absolu(son, depart);
+            const audio = morceauxDe(p, at, direct ? DEBUT_S : 0);
+            if (audio.plages) return;
+            for (const s of [audio.map, ...audio.segments]) if (s) void prechargeSegment(absolu(s, sonUrl), init as any);
+          })
+        : null;
+      // Les suivants apres le premier : il garde toute la bande passante.
+      void (async () => {
+        const { image, serveur } = opts;
+        /* La video cachee que le lecteur reprendra : elle prend elle-meme la
+           suite (12/12/2026). Apres le son, qu'elle trouve alors en vol. */
+        if (image && serveur && peutGarderHls()) {
+          await sonPret?.catch(() => {});
+          const manque = !premiereImage(image, at);
+          const garde = await gardeVideoHls({
+            cle: image,
+            url: depart,
+            at,
+            serveur,
+            direct,
+            audioLang: source.audioLang,
+            surImage: manque ? (v) => retiensImage(image, at, v) : undefined,
+          }).catch(() => false);
+          if (garde) return;
+        }
+        await prechargeSegment(premier, init as any);
+        // Pris entre-temps par le lecteur : plus rien a decoder d'avance.
+        if (image && segmentEnMemoire(premier)) void prepareImage(image, baseUrl, at);
+        for (const s of video.segments.slice(1)) await prechargeSegment(absolu(s, baseUrl), init as any);
+      })();
       return verdict;
     }
     /* Sinon 256 Ko, et on JUGE cette reponse : un hote dont le manifeste repond
@@ -539,8 +559,8 @@ export async function chaufferPourClic(
     const { warmVidmolyClient } = await import("../clientVidmoly");
     warmVidmolyClient(ce.embedUrl, { maxAgeMs: 40_000 });
     const master = await peekWarmVidmoly(ce.embedUrl);
-    if (master) await warmStream({ streams: [{ url: master, isM3U8: true, directUrl: true }] }, undefined, { at, plein: true, image });
+    if (master) await warmStream({ streams: [{ url: master, isM3U8: true, directUrl: true }] }, undefined, { at, plein: true, image, serveur: server });
     return;
   }
-  if (!ce) await warmStream(data, undefined, { at, plein: true, viaProxy: true, image });
+  if (!ce) await warmStream(data, undefined, { at, plein: true, viaProxy: true, image, serveur: server });
 }

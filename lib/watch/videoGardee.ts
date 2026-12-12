@@ -18,13 +18,19 @@
  * `localStorage["aniscroll:videoGardee"] = "0"` rend l'ancien chemin.
  */
 
+import type { HlsGarde } from "./hlsGarde";
+
 export type VideoGardee = {
   /** `sourceKey` : anime, episode, lecteur, langue. */
   cle: string;
   pos: number;
   video: HTMLVideoElement;
-  /** Ce qui distingue deux flux sous la meme cle (texte du master). */
+  /** Ce qui distingue deux flux sous la meme cle (texte du master, ou son adresse). */
   flux: string;
+  /** hls.js : l'instance passe au lecteur avec la balise (lib/watch/hlsGarde). */
+  hls?: HlsGarde;
+  /** Detruit la video (posee par `gardeVideo`). */
+  fin?: () => void;
 };
 
 const GARDE_MS = 10 * 60_000;
@@ -116,17 +122,19 @@ export function annonceSource(provider: any, source: { src: string; type: string
 }
 
 /** Les evenements de chargement deja passes, pour ceux qui viennent d'arriver. */
-export function rejoue(video: HTMLVideoElement): void {
+export function rejoue(video: HTMLVideoElement, avantCanplay?: () => void): void {
   const rs = video.readyState;
+  const dis = (t: string) => video.dispatchEvent(new Event(t));
   const dits = ["loadstart"];
   if (rs >= 1) dits.push("durationchange", "loadedmetadata");
   if (rs >= 2) dits.push("loadeddata", "progress");
+  dits.splice(0).forEach(dis);
+  avantCanplay?.();
   if (rs >= 3) dits.push("canplay");
   if (rs >= 4) dits.push("canplaythrough");
   /* Deja prete, notre lancement automatique l'a demarree avant que Vidstack
      n'ecoute : sans eux il se croit en pause (bouton, barre figes). */
   if (rs >= 3 && !video.paused) dits.push("play", "playing");
-  const dis = (t: string) => video.dispatchEvent(new Event(t));
   dits.forEach(dis);
   /* Vu une fois sur cinq passages (12/12), cause non etablie : la video joue,
      Vidstack reste « en pause ». On les remet d'accord pendant 3 s. */
