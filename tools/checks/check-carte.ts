@@ -45,6 +45,13 @@ c = carte([], [va("vivant", T), va("vivant", T, { lang: "vf", note: "verify:ok" 
 assert.ok(c.ok.includes(VA) && c.sources?.[VA], "voir-anime aligne : adresse directe");
 assert.ok(c.probable?.includes("voiranime-vidmoly") && !c.sources?.["voiranime-vidmoly"], "voir-anime sans preuve : probable");
 
+c = carte([as("inconnu", 0)], [va("vivant", T)]);
+assert.ok(c.ok.includes(VA) && !c.probable, "un sur dans la langue : le probable s'efface");
+c = carte([as("inconnu", 0)], [va("vivant", T, { lang: "vf" })]);
+assert.ok(c.probable?.includes(AS), "un sur dans une AUTRE langue : le probable reste");
+c = fusionne(lisCopies(1, 3, [], [], null, true), [eh("frembed-vo", 0, T - 5)], T);
+assert.ok(c.probable?.includes("frembed") && c.absent.includes("frembed-vo"), "catalogue frembed : probable, sauf absence vue");
+
 c = carte([], []);
 assert.deepEqual([c.ok, c.absent, c.sources], [[], [], undefined], "rien de connu (correspondance broken, anizone pas encore copie) : inconnu, pas absent");
 console.log("check-carte : OK");

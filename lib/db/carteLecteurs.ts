@@ -12,7 +12,9 @@
  * Quatre degres, du plus sur au moins sur :
  *   ok       — correspondance `verified` et lien controle vivant ;
  *   probable — le lien existe mais la copie ne l'a pas controle (25 bons sur 27
- *              a la mesure) : sert a CHOISIR, jamais a allumer un chip ;
+ *              a la mesure), ou le titre est au catalogue frembed : sert a
+ *              CHOISIR, jamais a allumer un chip, et seulement dans une langue
+ *              ou aucun lecteur n'est sur ;
  *   absent   — lien prouve mort. Rien d'autre : `broken` et `absent` de
  *              player_map se trompent (animes 59 et 80) ;
  *   (rien)   — inconnu, la page sonde comme avant.
@@ -29,7 +31,9 @@ import { getEpisodeParts } from "@/lib/multipartEpisodes";
 import { CARTE_TTL_MS, DISPO_VERSION, dispoKey, parseDispo, type Dispo } from "@/lib/watch/dispo";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { redis } from "@/lib/redis";
+import SERVERS from "@/lib/servers";
 import { ABSENT_TRUST_S } from "./epHosts";
+import { FREMBED_RETIRES } from "./frembedCatalog";
 import { getTursoClient } from "./turso";
 
 /** Anime-sama : pistes VF multiples, la copie `vf` n'est pas forcement la bonne
@@ -53,6 +57,7 @@ SELECT p.lang, p.ep_offset off, p.note, v.slug,
 const SQL_AZ = `
 SELECT data, checked_at FROM anizone_ep
  WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?) AND ep = ?`;
+const SQL_FR = `SELECT 1 FROM frembed_catalog WHERE anilist_id = ?`;
 const SQL_EH = `SELECT server, ok, ver, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?`;
 
 /* Pas d'`iframe` de repli : une page morte y montrerait le 404 et les pubs de
@@ -76,9 +81,14 @@ export function lisCopies(
   lignesAs: any[],
   lignesVa: any[],
   ligneAz: any | null,
+  frembed = false,
 ): { verdicts: Map<string, { v: "ok" | "probable" | "absent"; vu: number }>; sources: Record<string, any> } {
   const verdicts = new Map<string, { v: "ok" | "probable" | "absent"; vu: number }>();
   const sources: Record<string, any> = {};
+
+  /* Sans lui, une VO que frembed seul possede cederait la place a une VF sure. */
+  if (frembed && !FREMBED_RETIRES.has(aniId))
+    for (const id of ["frembed", "frembed-vo"]) verdicts.set(id, { v: "probable", vu: 0 });
 
   for (const r of lignesAs) {
     const id = r.lang === "vf" ? "animesama-ansembed" : "animesama-ansembed-vo";
@@ -162,6 +172,12 @@ export function fusionne(
       delete sources[id];
     }
   }
+  /* Un lecteur sur passe devant un probable de la MEME langue, meme mieux classe :
+     un lien jamais controle ouvert d'abord coutait 2 s de plus qu'un voir-anime
+     dont l'adresse etait deja la (14227, 12/12/2026). */
+  const langue = (id: string) => (SERVERS as any[]).find((s) => s.id === id)?.lang;
+  const sures = new Set(Array.from(ok).map(langue));
+  for (const id of Array.from(probable)) if (sures.has(langue(id))) probable.delete(id);
   return {
     ok: Array.from(ok),
     absent: Array.from(absent),
@@ -201,16 +217,17 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   const db = getTursoClient();
   if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep)) return null;
   try {
-    const [as, va, az, eh] = await db.batch(
+    const [as, va, az, eh, fr] = await db.batch(
       [
         { sql: SQL_AS, args: [ep, aniId] },
         { sql: SQL_VA, args: [ep, aniId] },
         { sql: SQL_AZ, args: [aniId, ep] },
         { sql: SQL_EH, args: [aniId, sub === "dub" ? "dub" : "sub", ep] },
+        { sql: SQL_FR, args: [aniId] },
       ],
       "read",
     );
-    return fusionne(lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null), eh.rows as any[]);
+    return fusionne(lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0), eh.rows as any[]);
   } catch (e: any) {
     console.warn("[carte-lecteurs]", e?.message);
     return null;

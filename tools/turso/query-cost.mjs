@@ -154,6 +154,14 @@ const CASES = [
     max: 50,
   },
   {
+    name: "carte des lecteurs : frembed (frembed_catalog)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "SELECT 1 FROM frembed_catalog WHERE anilist_id = ?"],
+    sql: "SELECT 1 FROM frembed_catalog WHERE anilist_id = ?",
+    args: [ONE],
+    max: 5,
+  },
+  {
     name: "carte des lecteurs : anime-sama (as_panneau)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "a.langue = p.lang"],

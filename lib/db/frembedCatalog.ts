@@ -60,7 +60,7 @@ async function ensureTable(): Promise<void> {
  * l'est pas, et rien dans sa reponse ne permet de le voir. Chaque entree dit
  * ce qui a ete MESURE (sous-titres du fichier lus), et quand.
  */
-const FREMBED_RETIRES = new Map<number, string>([
+export const FREMBED_RETIRES = new Map<number, string>([
   [
     139587,
     "Tensei Shitara Ken Deshita (S1) — 06/12/2026, Luc : frembed ne liste qu'une saison pour TMDB 134667 et y range la S2 ; S1/E1 = S2E1 (examen de rang E, Fran connait deja « Professeur »).",
