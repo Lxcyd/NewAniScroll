@@ -28,6 +28,9 @@
  *   4. l'ordre deja calcule au chargement precedent    → son premier viable
  *   5. aucun ordre de langues actif                    → DEFAULT_SERVER_ID
  *
+ * Et si la carte des lecteurs (window.__asDispo.sources) donne deja sa source,
+ * il n'y a meme pas de requete (12/12/2026).
+ *
  * Les points 3 et 4, ajoutes le 20/09/2026, sont ce qui debloque le cas
  * courant. Le script s'abstenait des qu'un ordre de langues etait regle — donc
  * presque toujours — et la requete attendait alors le bundle entier,
@@ -127,6 +130,16 @@ if(v)decode(v.inf,v.uri);
 }).catch(function(){});}`;
 
 /**
+ * LA PAGE DU LECTEUR AVANT LE BUNDLE (12/12/2026) : ansembed et voembed donnent
+ * leur adresse de flux dans leur page, que seul le navigateur du visiteur peut
+ * lire (jeton lie a l'IP). `fetchEmbed` (lib/clientVidmoly) la reprend.
+ */
+const EMBED_SCRIPT = `pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
+var c=d&&d.clientExtract,v=c&&c.type==="vidmoly"&&c.embedUrl;if(!v||!/\\/\\/(ansembed|voembed)\\.net\\//.test(v))return;
+window.__asEmbed={url:v,at:Date.now(),p:fetch(v,{credentials:"omit"}).then(function(r){return r.ok?r.text():null;}).catch(function(){return null;})};
+}).catch(function(){});`;
+
+/**
  * LA MEME REGLE, cote page (11/12/2026) : le lecteur que la page de lecture
  * prendra sans ambiguite pour cet anime, ou "" s'il faut la laisser choisir.
  * Sert a l'intention sur un lien de lecture (lib/watch/watchInstant.ts)
@@ -137,7 +150,7 @@ if(v)decode(v.inf,v.uri);
 export function serveurAnticipe(
   aniId: number | string,
   force?: string | null,
-  dispo?: { ok: string[]; absent: string[] } | null,
+  dispo?: { ok: string[]; absent: string[]; probable?: string[] } | null,
 ): string {
   try {
     if (force && /^[a-z0-9-]+$/.test(force)) return force;
@@ -145,7 +158,7 @@ export function serveurAnticipe(
        lecteur connu ABSENT sur cet episode n'est jamais anticipe, et dans
        l'ordre des langues un lecteur connu PRESENT passe devant. */
     const absent = (x: string) => !!dispo && dispo.absent.indexOf(x) >= 0;
-    const present = (x: string) => !!dispo && dispo.ok.indexOf(x) >= 0;
+    const present = (x: string) => !!dispo && (dispo.ok.indexOf(x) >= 0 || (dispo.probable || []).indexOf(x) >= 0);
     const lis = (k: string) => {
       try {
         return JSON.parse(localStorage.getItem(k) || "null");
@@ -190,8 +203,9 @@ var ep=q.get("num");if(!ep||!/^\\d+$/.test(ep))return;
 var sub=q.get("dub")==="true"?"dub":"sub";var s="";
 var f=q.get("server");if(f&&/^[a-z0-9-]+$/.test(f))s=f;
 var D=window.__asDispo||null;
+try{if(D&&localStorage.getItem("aniscroll:carte")==="0")D={ok:D.ok,absent:D.absent};}catch(e){}
 function ab(x){return !!(D&&D.absent&&D.absent.indexOf(x)>=0);}
-function ok(x){return !!(D&&D.ok&&D.ok.indexOf(x)>=0);}
+function ok(x){return !!(D&&((D.ok&&D.ok.indexOf(x)>=0)||(D.probable&&D.probable.indexOf(x)>=0)));}
 if(!s){try{var a=JSON.parse(localStorage.getItem("aniscroll:animeServer")||"{}");
 if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}if(ab(s))s="";}
 if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}if(ab(s))s="";}
@@ -214,8 +228,10 @@ if(horsFrembed&&c.indexOf("frembed")===0)continue;if(ab(c))continue;
 if(!l1)l1=c;if(ok(c)){s=c;break;}}if(!s)s=l1;}}catch(e){}
 if(!s)return;}}
 var u="/api/v2/source?server="+encodeURIComponent(s)+"&aniId="+aniId+"&episode="+ep+"&sub="+sub;
-var pr=fetch(u,{priority:"high"});
-window.${EARLY_SOURCE_KEY}={url:u,promise:pr};
+var ca=D&&D.sources&&D.sources[s],pr;
+if(ca)pr=Promise.resolve(new Response(JSON.stringify(ca)));
+else{pr=fetch(u,{priority:"high"});window.${EARLY_SOURCE_KEY}={url:u,promise:pr};}
+${EMBED_SCRIPT}
 ${IMAGE_SCRIPT}
 ${NATIF_SCRIPT}
 }catch(e){}})();`;

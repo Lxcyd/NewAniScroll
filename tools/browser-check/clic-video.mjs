@@ -100,7 +100,7 @@ if (EP) {
     if (ok) break;
   }
 }
-const box = await ev(`(() => { const a = [...document.querySelectorAll(${EP ? `'a[href*="/anime/watch/"][href*="num=${EP}"]'` : `'[role=dialog] a[href*="/anime/watch/"], a[href*="/anime/watch/"]'`})].find(x => x.getBoundingClientRect().width > 0); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`);
+const box = await ev(`(() => { const a = [...document.querySelectorAll(${EP ? `'a[href*="/anime/watch/"][href*="num=${EP}"]'` : `'[role=dialog] a[href*="/anime/watch/"], a[href*="/anime/watch/"]'`})].filter(x => x.getBoundingClientRect().width > 0).sort((x, y) => !!y.closest('[role=dialog]') - !!x.closest('[role=dialog]'))[0]; if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`);
 console.log("api pendant la fiche :", reqs.filter((r) => /\/api\/v2\/(source|availability|fiche\/X)|m3u8/.test(r.url)).map((r) => `+${r.t - t00}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
 console.log("bouton :", box?.href);
 if (!box) process.exit(1);

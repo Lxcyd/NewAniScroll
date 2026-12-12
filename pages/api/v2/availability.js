@@ -1,7 +1,8 @@
 import { redis } from "@/lib/redis";
 import { setEdgeErrorCache } from "@/lib/http/edgeCache";
 import { waitUntil } from "@/lib/http/waitUntil";
-import { getEpHosts, putEpHosts } from "@/lib/db/epHosts";
+import { putEpHosts } from "@/lib/db/epHosts";
+import { lisInstantane } from "@/lib/db/carteLecteurs";
 import { DISPO_VERSION, dispoKey, parseDispo } from "@/lib/watch/dispo";
 
 /**
@@ -123,18 +124,10 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "aniId and episode required" });
     }
     try {
-      let raw = await redis.get(key(aniId, episode, sub));
-      /* Redis vide (18 h passees, ou vidage) : la copie durable en Turso
-         (lib/db/epHosts.ts, 10/12/2026) evite le fan-out complet. Elle
-         rechauffe Redis au passage : un seul lecteur Turso par episode. */
-      if (!raw) {
-        const db = await getEpHosts(aniId, episode, sub, CACHE_VERSION);
-        if (db.ok.length || db.absent.length) {
-          raw = JSON.stringify(db);
-          waitUntil(redis.set(key(aniId, episode, sub), raw, "EX", TTL_S).catch(() => {}));
-        }
-      }
-      const { ok, absent } = parseSnapshot(raw);
+      /* Redis, sinon la base : verdicts des visiteurs ET carte des copies
+         (lib/db/carteLecteurs.ts, 12/12/2026). */
+      const { ok, absent, probable, sources, carte } = await lisInstantane(aniId, episode, sub);
+      const connu = !!(ok.length || absent.length || probable?.length);
       // Edge cache: this verdict is identical for everyone and drifts slowly
       // (18 h de TTL), and the client also keeps re-probing live + POSTs corrections,
       // so ~10 min of edge staleness is harmless. A HIT never reaches the
@@ -148,13 +141,13 @@ export default async function handler(req, res) {
          publication — exactement la situation d'une base neuve (16/09/2026). */
       res.setHeader(
         "CDN-Cache-Control",
-        raw
+        connu
           ? "public, s-maxage=600, stale-while-revalidate=3600"
           : "public, s-maxage=60",
       );
       // `servers` keeps the original field name (= confirmed/ok) for any older
       // client; `absent` is additive so a stale client just ignores it.
-      return res.status(200).json({ servers: ok, absent, cached: !!raw });
+      return res.status(200).json({ servers: ok, absent, cached: connu, probable, sources, carte });
     } catch {
       /* Redis unreachable (or over quota). Without a header this 200 is a fresh
          function invocation for every probe of the watch page's server fan-out,
@@ -212,6 +205,14 @@ export default async function handler(req, res) {
       const merged = {
         ok: [...okSet].slice(0, 40),
         absent: [...absentSet].slice(0, 40),
+        // La carte des copies survit a la publication, moins ce qu'elle dement.
+        ...(prev.carte && {
+          carte: prev.carte,
+          probable: (prev.probable || []).filter((id) => !okSet.has(id) && !absentSet.has(id)),
+          sources: Object.fromEntries(
+            Object.entries(prev.sources || {}).filter(([id]) => !absentSet.has(id)),
+          ),
+        }),
       };
       await redis.set(k, JSON.stringify(merged), "EX", TTL_S);
       /* Copie durable du verdict NOUVEAU seulement (les ids de ce POST) : une

@@ -19,7 +19,9 @@ import { getAnimeServer } from "@/lib/prefs/animeServerPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import { getServerPref } from "@/lib/prefs/serverPref";
 import { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
-import { chargeDispo, dispoConnue, type Dispo } from "@/lib/watch/dispo";
+import { chargeDispo, dispoConnue, presents, type Dispo } from "@/lib/watch/dispo";
+import { echecsRecents } from "@/lib/prefs/echecsLecture";
+import { sleep } from "@/lib/utils/sleep";
 import { vfPossible } from "@/lib/watch/dubCatalog";
 import { serveurAnticipe } from "@/lib/watch/earlySource";
 import { sansFrembed } from "@/lib/watch/frembedCatalog";
@@ -29,6 +31,8 @@ import { episodeLocal } from "@/lib/watch/progress";
 import { serverPerfRank } from "@/lib/watch/serverPerf";
 import {
   clearPrefetchedSourcesFor,
+  getPrefetchedSource,
+  sourceKey,
   markPlannedFailed,
   resolveSource,
   setPlannedServer,
@@ -38,7 +42,7 @@ import {
 import { playbackUrl } from "@/lib/watch/streamUrl";
 import { lacheVideoDe } from "@/lib/watch/videoGardee";
 
-type Lecture = { id: number; ep: number; quand: number; ac: AbortController; cible: Promise<string> };
+type Lecture = { id: number; ep: number; quand: number; ac: AbortController; cible: Promise<string>; candidats: string[] };
 let courante: Lecture | null = null;
 /** Au-dela, une relance reverifie (les sources vivent 20 min). */
 const VALIDE_MS = 5 * 60_000;
@@ -112,7 +116,7 @@ export async function devineLecture(info: any, pseudo: string | null | undefined
   if (survolNb >= SURVOL_MAX_PAR_PAGE) return;
   survolNb++;
   survoles.set(info.id, Date.now());
-  const [server] = await candidatsDe(info, chargeDispo(info.id, ep, "sub"));
+  const [server] = await candidatsDe(info, ep, chargeDispo(info.id, ep, "sub"));
   if (!server) return;
   const data = await resolveSource({ ...paramsDe(info, ep), server }, { priority: "low" });
   const ce = data?.clientExtract;
@@ -185,7 +189,7 @@ export function fermeLecture(id: number): void {
    repondait pas, plus personne ne prenait le relais et la page de
    lecture repartait a froid. `warmChain` ne lance le suivant que sur une
    mort ou un doute, donc le cas normal coute toujours UNE resolution. */
-async function candidatsDe(info: any, dispoP: Promise<Dispo | null>): Promise<string[]> {
+async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo | null>): Promise<string[]> {
   const pinned = getAnimeServer(info.id) || getServerPref();
   const order = getEffectiveLangOrder();
   /* Les hotes que l'instantane a prouves SANS source pour cet episode.
@@ -196,7 +200,13 @@ async function candidatsDe(info: any, dispoP: Promise<Dispo | null>): Promise<st
      absents ecartent AUSSI le lecteur retenu ou epingle (12/12/2026) : la
      page de lecture les ecarte, la fiche prechauffait donc un lecteur que
      personne n'ouvrirait. */
-  const morts = new Set<string>((await dispoP)?.absent || []);
+  const dispo = await dispoP;
+  const morts = new Set<string>([...(dispo?.absent || []), ...echecsRecents(info.id, ep)]);
+  /* La reserve ci-dessus (`ok` = connaissance partielle) valait pour les seuls
+     verdicts de visiteurs. Avec la CARTE des copies (12/12/2026) on sait pour
+     presque tous les lecteurs : un present passe devant un inconnu, comme dans
+     la page de lecture. */
+  const vivants = dispo?.carte ? new Set(presents(dispo)) : null;
   const liste: string[] = [];
   const ajoute = (id?: string | null) => {
     if (id && !liste.includes(id) && !morts.has(id)) liste.push(id);
@@ -221,10 +231,9 @@ async function candidatsDe(info: any, dispoP: Promise<Dispo | null>): Promise<st
       /* Un seul appel, la ou il y en avait deux : le second n'etait qu'un
          repli pour la liste blanche epuisee, et il n'y a plus de liste
          blanche. Les morts rejoignent `failed`, comme les deja-choisis. */
-      const pick = pickServerForLangs(order, {
-        failed: new Set([...liste, ...morts]),
-        deprioriser: sansVf ? [...sansVf] : null,
-      });
+      const regle = { failed: new Set([...liste, ...morts]), deprioriser: sansVf ? [...sansVf] : null };
+      const pick =
+        (vivants?.size ? pickServerForLangs(order, { ...regle, confirmed: vivants }) : null) || pickServerForLangs(order, regle);
       if (!pick) break;
       ajoute(pick);
     }
@@ -240,13 +249,27 @@ async function candidatsDe(info: any, dispoP: Promise<Dispo | null>): Promise<st
   return sansFrembed(liste, info.id).slice(0, 3);
 }
 
+/**
+ * LE LECTEUR DE SECOURS, pret au moment du clic (12/12/2026) : la page d'embed
+ * du candidat suivant, lue par le navigateur (aucune video, aucun appel chez
+ * nous). Son jeton vaut une minute : c'est la fenetre ou un lecteur rate.
+ */
+export function prepareSecours(id: number, ep: number, sauf: string): void {
+  if (courante?.id !== id || courante.ep !== ep) return;
+  for (const s of courante.candidats) {
+    if (s === sauf) continue;
+    const ce = getPrefetchedSource(sourceKey(id, ep, s, "sub"))?.clientExtract;
+    if (ce?.type === "vidmoly" && ce.embedUrl) return warmVidmolyClient(ce.embedUrl);
+  }
+}
+
 /** `presse` : la souris est sur « Regarder ». On n'attend pas qu'un lecteur muet
     s'avoue vaincu pour preparer le suivant. */
 export function lanceLecture(info: any, resumeEp: number, { presse = false } = {}): void {
   if (courante?.id === info.id && courante?.ep === resumeEp && Date.now() - courante!.quand < VALIDE_MS) return;
   courante?.ac.abort();
   const ac = new AbortController();
-  const moi: Lecture = { id: info.id, ep: resumeEp, quand: Date.now(), ac, cible: Promise.resolve(DEFAULT_SERVER_ID) };
+  const moi: Lecture = { id: info.id, ep: resumeEp, quand: Date.now(), ac, cible: Promise.resolve(DEFAULT_SERVER_ID), candidats: [] };
   courante = moi;
 
   const params = paramsDe(info, resumeEp);
@@ -263,10 +286,16 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
     const pari = serveurAnticipe(info.id, null, dispoConnue(info.id, resumeEp, "sub"));
     if (pari && (vfPossible(info.idMal) || !getServersByLang().vf.some((x: any) => x.id === pari))) connu = pari;
   }
-  if (connu && sansFrembed([connu], info.id).length)
-    void resolveSource({ ...params, server: connu }, { priority: "high" });
+  /* La carte d'abord, 150 ms au plus : elle porte le plus souvent la source, et
+     l'appel a /source n'a plus lieu d'etre. */
+  const choisi = connu;
+  if (choisi && sansFrembed([choisi], info.id).length)
+    void Promise.race([dispoP, sleep(150)]).then((d) => {
+      if (!ac.signal.aborted && !(d as Dispo | null | void)?.absent?.includes(choisi))
+        void resolveSource({ ...params, server: choisi }, { priority: "high" });
+    });
 
-  const candidatsP = candidatsDe(info, dispoP);
+  const candidatsP = candidatsDe(info, resumeEp, dispoP);
   moi.cible = candidatsP.then((c) => c[0] || DEFAULT_SERVER_ID);
   void candidatsP.then((candidats) => {
     if (ac.signal.aborted) return;
@@ -277,12 +306,15 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
        verdict etait le defaut signale : dix secondes sur la page info,
        clic, frembed demarre et echoue alors qu'on avait de quoi savoir. */
     setPlannedServer(info.id, candidats[0] || DEFAULT_SERVER_ID);
+    moi.candidats = candidats;
+    const sur = !!dispoConnue(info.id, resumeEp, "sub")?.ok.includes(candidats[0]);
     void warmChain(
       candidats,
       params,
       {
         signal: ac.signal,
-        douteMs: presse ? 600 : undefined,
+        // Un lecteur que personne n'a vu marcher n'a pas droit a 2,5 s d'attente.
+        douteMs: presse ? 600 : sur ? undefined : 900,
         /* Le segment ENTIER du lecteur retenu, des la fiche, sur
            ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
            economie de donnees le prennent a l'intention (warmWatchPath).

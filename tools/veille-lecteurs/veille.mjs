@@ -50,11 +50,11 @@ const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36";
 
 /* La version du resolveur : celle que la route availability pose. Une
-   ecriture d'une autre version ne masquerait rien (getEpHosts l'ignore). */
-const VER = readFileSync(join(ROOT, "pages/api/v2/availability.js"), "utf8").match(
-  /const CACHE_VERSION = "([^"]+)"/,
+   ecriture d'une autre version ne masquerait rien (carteLecteurs l'ignore). */
+const VER = readFileSync(join(ROOT, "lib/watch/dispo.ts"), "utf8").match(
+  /export const DISPO_VERSION = "([^"]+)"/,
 )?.[1];
-if (!VER) throw new Error("CACHE_VERSION introuvable dans pages/api/v2/availability.js");
+if (!VER) throw new Error("DISPO_VERSION introuvable dans lib/watch/dispo.ts");
 
 /* Les serveurs : lib/servers.js, tels que la page les sonde (api/hls). Le
    fichier est un module ES sans "type": on le charge depuis une copie .mjs. */
@@ -131,6 +131,7 @@ async function sonde(server, { ani, ep, sub }) {
     if (!r.ok) return null;
     const b = await r.json().catch(() => null);
     if (!b) return null;
+    if (b.provisoire) return null; // pas encore copie : rien a retenir
     if (b.absent) return "absent";
     if (b.error) return null;
     // Meme regle que la page (lib/watch/sourceRequest.ts) : ni absent ni erreur = ok.

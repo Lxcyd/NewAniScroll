@@ -123,7 +123,11 @@ async function chauffeLien(href: string): Promise<void> {
   // Deja fait, et l'image de la reprise ACTUELLE est toujours la.
   if (srv && age < DEJA_MS && premiereImage(sp.sourceKey(id, ep, srv, sub), getResumeTime(id, ep))) return;
   deja.set(k, Date.now());
-  if (srv && sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub, srv);
+  if (srv && sub === "sub") void import("@/lib/watch/lanceLecture").then((m) => m.prepareSecours(id, ep, srv));
+  /* Une source venue de la carte (lib/watch/dispo.ts) n'a pas ete essayee : sans
+     fiche passee par la, c'est la chaine complete qui la prouve. */
+  const prete = srv ? sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub)) : null;
+  if (prete && (!prete.carte || retenu || surSaLecture)) return void sp.chaufferPourClic(id, ep, sub, srv);
   /* D'ailleurs que de la page de lecture (accueil, « Continuer », profil) : la
      chaine complete de la fiche (12/12/2026). Un lecteur qui refuse laisse la
      place au suivant ICI, et la page sait lequel ouvrir. Le pari part tout de
@@ -142,6 +146,29 @@ async function chauffeLien(href: string): Promise<void> {
 function lienLecture(t: EventTarget | null): HTMLAnchorElement | null {
   const a = (t as Element | null)?.closest?.('a[href*="/anime/watch/"]') as HTMLAnchorElement | null;
   return a && a.target !== "_blank" ? a : null;
+}
+
+/* ── L'ACCUEIL AU REPOS (12/12/2026) : quel lecteur a ces episodes ? ───────
+   Les quatre premiers liens de lecture (le heros, « Continuer ») : leur carte,
+   une reponse de bord de quelques Ko, aucune video. Au survol, l'extraction
+   part sans attendre de savoir lequel ouvrir. */
+const CARTES_MAX = 4;
+const CARTES_REPOS_MS = 2500;
+
+async function chargeCartesAccueil(): Promise<void> {
+  if (!/^\/(en|fr)?\/?$/.test(window.location.pathname) || (navigator as any).connection?.saveData) return;
+  const { chargeDispo } = await import("@/lib/watch/dispo");
+  const vus = new Set<string>();
+  for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="/anime/watch/"]'))) {
+    const q = watchQueryOf((a.getAttribute("href") || "").replace(/^\/fr\//, "/en/"));
+    const id = Number(q?.info[0]);
+    const ep = parseInt(String(q?.num), 10);
+    const sub = q?.dub ? "dub" : "sub";
+    if (!(id > 0) || !(ep > 0) || vus.has(`${id}:${ep}:${sub}`)) continue;
+    vus.add(`${id}:${ep}:${sub}`);
+    void chargeDispo(id, ep, sub);
+    if (vus.size >= CARTES_MAX) return;
+  }
 }
 
 /** Ecouteurs delegues sur le document ; renvoie leur nettoyage. */
@@ -172,11 +199,13 @@ export function installWatchIntent(): () => void {
     const a = lienLecture(e.target);
     if (a) void chauffeLien(href(a)).catch(() => {});
   };
+  const repos = window.setTimeout(() => void chargeCartesAccueil().catch(() => {}), CARTES_REPOS_MS);
   document.addEventListener("pointerover", onOver, { passive: true });
   document.addEventListener("pointerout", onOut, { passive: true });
   document.addEventListener("pointerdown", onDown, { passive: true });
   return () => {
     stop();
+    window.clearTimeout(repos);
     document.removeEventListener("pointerover", onOver);
     document.removeEventListener("pointerout", onOut);
     document.removeEventListener("pointerdown", onDown);

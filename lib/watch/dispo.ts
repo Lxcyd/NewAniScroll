@@ -17,7 +17,23 @@
    des versions dans pages/api/v2/availability.js. */
 export const DISPO_VERSION = "v6";
 
-export type Dispo = { ok: string[]; absent: string[] };
+export type Dispo = {
+  ok: string[];
+  absent: string[];
+  /** Le lien existe, personne ne l'a controle : sert a choisir, pas a peindre. */
+  probable?: string[];
+  /** Reponse de /api/v2/source deja connue, par lecteur (lib/db/carteLecteurs). */
+  sources?: Record<string, any>;
+  /** Quand la carte des copies a ete lue (ms). Absent : verdicts de visiteurs seuls. */
+  carte?: number;
+};
+
+/** Une carte plus vieille est relue : les copies bougent chaque heure (anizone)
+    ou chaque nuit (anime-sama, voir-anime). */
+export const CARTE_TTL_MS = 6 * 3600 * 1000;
+
+/** Les lecteurs a preferer : connus vivants, ou dont le lien existe. */
+export const presents = (d: Dispo | null | undefined): string[] => [...(d?.ok || []), ...(d?.probable || [])];
 
 export function dispoKey(aniId: number | string, episode: number | string, sub: string): string {
   const s = sub === "dub" ? "dub" : "sub";
@@ -32,6 +48,9 @@ export function parseDispo(raw: unknown): Dispo {
     return {
       ok: Array.isArray(v?.ok) ? v.ok : [],
       absent: Array.isArray(v?.absent) ? v.absent : [],
+      ...(Array.isArray(v?.probable) ? { probable: v.probable } : null),
+      ...(v?.sources && typeof v.sources === "object" ? { sources: v.sources } : null),
+      ...(Number(v?.carte) > 0 ? { carte: Number(v.carte) } : null),
     };
   } catch {
     return { ok: [], absent: [] };
@@ -46,16 +65,28 @@ export function parseDispo(raw: unknown): Dispo {
 const memoire = new Map<string, { at: number; p: Promise<Dispo | null> }>();
 const resolues = new Map<string, Dispo>();
 const DUREE_MS = 60_000;
+/** Une carte complete en main : autant que la duree du bord. */
+const DUREE_CARTE_MS = 10 * 60_000;
+
+/** `aniscroll:carte = "0"` : sans les copies, comme avant (comparer, ou couper). */
+function carteActive(): boolean {
+  try {
+    return localStorage.getItem("aniscroll:carte") !== "0";
+  } catch {
+    return true;
+  }
+}
+const regle = (d: Dispo): Dispo => (carteActive() ? d : { ok: d.ok, absent: d.absent });
 
 export function chargeDispo(aniId: number | string, episode: number | string, sub: string): Promise<Dispo | null> {
   const k = dispoKey(aniId, episode, sub);
   const e = memoire.get(k);
-  if (e && Date.now() - e.at < DUREE_MS) return e.p;
+  if (e && Date.now() - e.at < (resolues.get(k)?.carte ? DUREE_CARTE_MS : DUREE_MS)) return e.p;
   const p = fetch(
     `/api/v2/availability?aniId=${aniId}&episode=${parseInt(String(episode))}&sub=${sub === "dub" ? "dub" : "sub"}`,
   )
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => (j ? { ok: Array.isArray(j.servers) ? j.servers : [], absent: Array.isArray(j.absent) ? j.absent : [] } : null))
+    .then((j) => (j ? regle(parseDispo({ ...j, ok: j.servers })) : null))
     .then((d: Dispo | null) => {
       if (d) resolues.set(k, d);
       return d;
@@ -70,13 +101,32 @@ export function chargeDispo(aniId: number | string, episode: number | string, su
 export function dispoConnue(aniId: number | string, episode: number | string, sub: string): Dispo | null {
   if (typeof window === "undefined") return null;
   const w = (window as any).__asDispo;
-  if (w && String(w.k) === dispoKey(aniId, episode, sub)) return { ok: w.ok || [], absent: w.absent || [] };
+  /* La requete revenue passe devant : elle est plus fraiche, et complete quand
+     le rendu serveur n'a pas eu le temps de lire la carte. */
+  const revenue = resolues.get(dispoKey(aniId, episode, sub));
+  if (revenue?.carte) return revenue;
+  if (w && String(w.k) === dispoKey(aniId, episode, sub)) return regle(parseDispo(w));
   return resolues.get(dispoKey(aniId, episode, sub)) || null;
 }
 
 /** L'instantane rendu par le serveur pour CETTE page (props `dispo`, avec sa
     cle) : retenu pour que `dispoConnue` le rende aussi apres une navigation
     interne, ou `window.__asDispo` decrit encore la page d'arrivee. */
-export function retiensDispo(d: { k?: string; ok?: string[]; absent?: string[] } | null | undefined): void {
-  if (d?.k) resolues.set(d.k, { ok: d.ok || [], absent: d.absent || [] });
+export function retiensDispo(d: (Partial<Dispo> & { k?: string }) | null | undefined): void {
+  if (d?.k && !resolues.get(d.k)?.carte) resolues.set(d.k, regle(parseDispo(d)));
+}
+
+/* ── LA SOURCE DEJA CONNUE ────────────────────────────────────────────────
+   `getPrefetchedSource` (sourcePrefetch) la lit a defaut d'une source resolue :
+   tout ce qui prepare une video saute alors /api/v2/source. */
+const ecartees = new Set<string>();
+
+export function sourceCarte(aniId: number | string, episode: number | string, server: string, sub: string): any | null {
+  const k = dispoKey(aniId, episode, sub);
+  return (!ecartees.has(`${k}:${server}`) && dispoConnue(aniId, episode, sub)?.sources?.[server]) || null;
+}
+
+/** L'adresse de la carte n'a pas joue : /source la remplace pour cet onglet. */
+export function ecarteSourceCarte(aniId: number | string, episode: number | string, server: string, sub: string): void {
+  ecartees.add(`${dispoKey(aniId, episode, sub)}:${server}`);
 }

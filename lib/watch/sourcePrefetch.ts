@@ -13,6 +13,7 @@
  */
 
 import { requestSource } from "./sourceRequest";
+import { ecarteSourceCarte, sourceCarte } from "./dispo";
 import { peekWarmVidmoly } from "../clientVidmoly";
 import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin } from "./streamUrl";
@@ -43,12 +44,12 @@ export function sourceKey(
 /** Read a fresh prefetched source, or null if absent/expired. */
 export function getPrefetchedSource(key: string): any | null {
   const e = store.get(key);
-  if (!e) return null;
-  if (Date.now() - e.at > TTL_MS) {
-    store.delete(key);
-    return null;
-  }
-  return e.data;
+  if (e && Date.now() - e.at <= TTL_MS) return e.data;
+  if (e) store.delete(key);
+  /* Sinon celle que la carte des lecteurs donne deja (lib/watch/dispo.ts) :
+     une adresse stable, aucun appel au serveur. */
+  const [ani, ep, server, sub] = key.split(":");
+  return sourceCarte(ani, ep, server, sub);
 }
 
 export function setPrefetchedSource(key: string, data: any) {
@@ -260,7 +261,7 @@ export async function warmChain(
   const at = getResumeTime(params.aniId, params.episode);
   let meilleurRang = Infinity;
 
-  const tenter = async (server: string, rang: number): Promise<boolean> => {
+  const tenter = async (server: string, rang: number, encore = false): Promise<boolean> => {
     /* SANS le signal (10/12/2026). L'effet de la fiche se relance quand
        progression et statut arrivent ; il annulait alors la resolution en vol,
        la relance retombait sur cette promesse annulee (`inflight`), lisait
@@ -304,6 +305,12 @@ export async function warmChain(
       ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein, image, serveur: server, retenu });
     }
     if (opts.signal?.aborted) return false;
+    /* L'adresse de nos copies ne rend rien : /source, qui la controle, une fois,
+       avant de declarer ce lecteur mort. */
+    if (!ok && data.carte && ce && !encore) {
+      ecarteSourceCarte(params.aniId, params.episode, server, params.sub);
+      return tenter(server, rang, true);
+    }
     if (!ok) {
       opts.onFailed?.(server);
       return false;

@@ -76,7 +76,8 @@ import { getCachedAnime } from "@/lib/db/anime";
 import { watchPageProps, unairedTtl } from "@/lib/watch/watchProps";
 import { redis } from "@/lib/redis";
 import { FENTRY_KEY } from "@/lib/anime/cacheKeys";
-import { dispoKey, parseDispo, dispoConnue, chargeDispo, retiensDispo } from "@/lib/watch/dispo";
+import { dispoKey, dispoConnue, chargeDispo, retiensDispo, presents, ecarteSourceCarte } from "@/lib/watch/dispo";
+import { lisInstantane } from "@/lib/db/carteLecteurs";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fixApostrophes } from "@/lib/text/apostrophes";
@@ -111,6 +112,8 @@ import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { prechargeNatif } from "@/lib/watch/nativeHls";
 import { lacheVideo } from "@/lib/watch/videoGardee";
 import { requestSource } from "@/lib/watch/sourceRequest";
+import { noteSourceResolved } from "@/lib/watch/airedAhead";
+import { echecsRecents, noteEchec } from "@/lib/prefs/echecsLecture";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
 import { getPrefetchedEpisodes, clearPrefetchedEpisodesFor, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
@@ -321,25 +324,26 @@ export async function getServerSideProps(context) {
   /* Et dans la MEME commande, l'instantane de disponibilite de cet episode
      (12/12/2026, lib/watch/dispo.ts) : le lecteur ouvert en premier est alors
      un lecteur connu pour marcher, au lieu d'un essai a l'aveugle suivi de
-     bascules. Pas de repli Turso ici : un indice, pas une condition — le
-     navigateur redemande l'instantane de toute facon. */
-  let dispo = null;
+     bascules. Redis muet : la carte des copies (lib/db/carteLecteurs.ts) est
+     lue en meme temps que le reste, et on ne l'attend que CARTE_SSR_MS — un
+     indice, pas une condition, le navigateur la redemande de toute facon. */
+  const CARTE_SSR_MS = 250;
+  let dispoP = Promise.resolve(null);
   const dk =
     epiNumber && /^\d+$/.test(String(epiNumber))
       ? dispoKey(Number(aniId), Number(epiNumber), query?.dub ? "dub" : "sub")
       : null;
   const lisDispo = (raw) => {
-    const d = parseDispo(raw);
-    if (d.ok.length || d.absent.length) dispo = { k: dk, ok: d.ok, absent: d.absent };
+    const t = Date.now();
+    const p = lisInstantane(Number(aniId), Number(epiNumber), query?.dub ? "dub" : "sub", raw || null)
+      .then((d) => (d.ok.length || d.absent.length || d.probable ? { k: dk, ...d } : null))
+      .catch(() => null);
+    waitUntil(p); // trop lente pour ce rendu, elle remplit Redis pour le suivant
+    dispoP = Promise.race([p, new Promise((r) => setTimeout(() => r(null), CARTE_SSR_MS))]);
+    void dispoP.then(() => chrono("dispo", t));
   };
   if (data?.data?.Media && redis && dk) {
-    const t = Date.now();
-    try {
-      lisDispo(await redis.get(dk));
-    } catch {
-      /* sans instantane : choix habituel */
-    }
-    chrono("dispo", t);
+    lisDispo(await redis.get(dk).catch(() => null));
   }
   if (!data?.data?.Media && redis) {
     const t = Date.now();
@@ -438,7 +442,7 @@ export async function getServerSideProps(context) {
     );
   }
 
-  const removed   = await removedPromise;
+  const [removed, dispo] = await Promise.all([removedPromise, dispoP]);
   chrono("total", t0);
   context.res.setHeader("Server-Timing", temps.join(", "));
   const isRemoved = removed?.find((i) => +i?.aniId === +aniId);
@@ -802,13 +806,17 @@ export default function Watch({
        depuis confirme un « absent » l'emporte : elle est plus recente. */
     const [ani, ep, sub] = episodeCourantRef.current || [];
     const d = ani && ep ? dispoConnue(ani, ep, sub) : null;
-    const confirmes = new Set([...confirmedServersRef.current, ...(d?.ok || [])]);
+    const confirmes = new Set([...confirmedServersRef.current, ...presents(d)]);
     const absents = (d?.absent || []).filter((x) => !confirmes.has(x));
+    /* Rate a la LECTURE il y a peu, sur cet appareil : en dernier, pas exclu
+       (l'etape 3 le reprend s'il ne reste que lui). */
+    const rates = ani && ep ? echecsRecents(ani, ep) : [];
 
     const failedSet = new Set([
       ...failedServersRef.current.keys(),
       ...triedFailedRef.current,
       ...absents,
+      ...rates,
       ...apres,
       id,
     ]);
@@ -853,7 +861,11 @@ export default function Watch({
     // 3. Filet : n'importe quel lecteur libre, toujours dans l'ordre affiche
     //    (multi, puis vo, puis vf — l'ordre du selecteur).
     if (!next) {
-      next = [...groups.multi, ...groups.vo, ...groups.vf].find(libre)?.id;
+      const tous = [...groups.multi, ...groups.vo, ...groups.vf];
+      rates.forEach((x) => {
+        if (x !== id && !apres.includes(x) && !absents.includes(x) && !triedFailedRef.current.has(x)) failedSet.delete(x);
+      });
+      next = tous.find(libre)?.id;
     }
     return next || null;
   }, []);
@@ -1093,8 +1105,11 @@ export default function Watch({
        choix par langues. Inconnu = permis, comme avant. */
     const dispoEp = epiNumber ? dispoConnue(aniId, epiNumber, dub ? "dub" : "sub") : null;
     const absentsEp = new Set(dispoEp?.absent || []);
-    const okEp = new Set(dispoEp?.ok || []);
-    const ouvrable = (id) => !!id && !absentsEp.has(id);
+    const okEp = new Set(presents(dispoEp));
+    /* Un lecteur qui vient de rater a la lecture ici n'est pas rouvert
+       d'office ; un clic, ou `?server=`, l'ouvre toujours. */
+    const rates = new Set(epiNumber ? echecsRecents(aniId, epiNumber) : []);
+    const ouvrable = (id) => !!id && !absentsEp.has(id) && !rates.has(id);
     const prefUtile = pref && (pref === impose || ouvrable(pref)) ? pref : null;
     // Hors catalogue frembed : on ne le propose pas, ni ici ni a la bascule.
     if (!frembedPossible(aniId)) {
@@ -1161,7 +1176,7 @@ export default function Watch({
       // info a prouves morts, et frembed quand son catalogue ne contient pas
       // cette serie. Sans ca on ouvrait le plus rapide sur le papier pour le
       // voir echouer aussitot.
-      const exclus = new Set([...triedFailedRef.current, ...absentsEp]);
+      const exclus = new Set([...triedFailedRef.current, ...absentsEp, ...rates]);
       const guess =
         (ouvrable(getPlannedServer(aniId)) ? getPlannedServer(aniId) : "") ||
         (okEp.size
@@ -2221,6 +2236,7 @@ export default function Watch({
     }
     if (prefetched && !signal?.aborted) {
       markSourceMs();
+      if (prefetched.carte) noteSourceResolved(mediaId, epiNumber, prefetched);
       warmClientExtract(prefetched, getResumeTime(mediaId, epiNumber));
       prechargeFluxActif(prefetched);
       setHlsData(prefetched);
@@ -2618,7 +2634,7 @@ export default function Watch({
           },
         );
 
-        if (out.kind === "absent") return { v: "fail-404" };
+        if (out.kind === "absent") return { v: out.provisoire ? "provisoire" : "fail-404" };
         if (out.kind !== "ok") return { v: "retry" };
 
         // 200 without `error` still isn't proof of a playable source — the
@@ -2666,6 +2682,11 @@ export default function Watch({
       if (/^frembed/.test(s.id) && !frembedPossible(info?.id)) return;
       const first = await attemptProbe(s);
       if (first.v === "abort" || cancelled) return;
+      if (first.v === "provisoire") {
+        // Pas encore copie : chip eteint pour cette visite, rien de publie.
+        cachedFailed.add(s.id);
+        return markFailed(s.id, ABSENCE_PROUVEE);
+      }
       if (first.v === "ok") {
         cachedConfirmed.add(s.id);
         persistProbeCache();
@@ -3359,12 +3380,21 @@ export default function Watch({
             onFirstFrame={() => {
               premiereImageRef.current = true;
             }}
-            onError={(reason) =>
+            onError={(reason) => {
+              /* L'adresse de nos copies ne rend rien : /source, qui la controle,
+                 avant de declarer ce lecteur mort. */
+              if (reason === "carte") {
+                if (!hlsData?.carte) return;
+                diag("carte", { server: server.id, morte: true });
+                ecarteSourceCarte(idAnime, parseInt(epiNumber), server.id, dub ? "dub" : "sub");
+                return void fetchStreamSource(server.id, activeFetchCtrl.current?.signal);
+              }
+              noteEchec(idAnime, parseInt(epiNumber), server.id);
               markFailed(
                 server.id,
                 reason || (hlsData?.iframe ? "Iframe load timeout" : "Playback failed")
-              )
-            }
+              );
+            }}
           />
         </PlayerErrorBoundary>
       );
@@ -3402,7 +3432,7 @@ export default function Watch({
     // (which changes on every chat/presence update) — otherwise the player
     // rebuilds on each message, restarting playback and breaking sync.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
+  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, fetchStreamSource, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
 
   // ── Render ───────────────────────────────────────────────────
   // The Watch-Party panel. Rendered in two places: on mobile it sits in the

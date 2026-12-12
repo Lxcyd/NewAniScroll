@@ -73,6 +73,7 @@ import { avecReprise, estMegaplay, ouvrePont } from "@/lib/watch/megaplayBridge"
 import { recordWatchToday } from "@/lib/stats/streak";
 import { bandwidthKey, FREMBED_BW_KEY, plancherQualite, saveBandwidth, startEstimate } from "@/lib/watch/hlsBandwidth";
 import { rememberAnimeHost } from "@/lib/prefs/animeHostMemory";
+import { oublieEchecs } from "@/lib/prefs/echecsLecture";
 import { VIDMOLY_HOST_RE } from "@/lib/player/vidmolyDomains";
 import { getLoaderMemoire, loadHlsLibrary } from "@/lib/watch/playerCode";
 import { FragAvecMemoire } from "@/lib/watch/segmentPreload";
@@ -193,6 +194,9 @@ export type UniversalStreamData = {
   clientExtract?:
     | { type: "vidmoly"; embedUrl: string }
     | { type: "vidmoly-multipart"; embedUrls: string[] };
+  /** Adresse venue de nos copies (lib/db/carteLecteurs.ts), pas de /source. Si
+   *  l'extraction rate, `onError("carte")` : la page redemande /source. */
+  carte?: boolean;
 };
 
 type Props = {
@@ -4842,6 +4846,11 @@ export default function UniversalPlayer({
     };
   }, [streamData]);
 
+  useEffect(() => {
+    if (clientStatus === "failed" && streamData?.carte) onError?.("carte");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientStatus, streamData]);
+
   /* ── Doute, puis constat de mort ─────────────────────────────────────────
      Entre « tout va bien » et « erreur », il y a un etat qu'on ne nommait pas :
      le lecteur repond encore, mais rien n'arrive. Il n'existait AUCUN chien de
@@ -4881,6 +4890,7 @@ export default function UniversalPlayer({
   useEffect(() => {
     if (!videoAUneImage) return;
     if (serverId && aniListId != null) rememberAnimeHost(aniListId, serverId);
+    if (serverId) oublieEchecs(serverId);
     // …et on le DIT a la page : elle retient sa rafale de sondes jusque-la,
     // pour ne pas disputer la bande passante au demarrage qu'on mesure.
     onFirstFrame?.();
@@ -6619,7 +6629,7 @@ export default function UniversalPlayer({
   // has fired; `pending` while it's fetching; `ok` once we have the URL.
   // Only `failed` falls through to the iframe.
   const wantsClientExtract =
-    !!streamData?.clientExtract && clientStatus !== "failed";
+    !!streamData?.clientExtract && (clientStatus !== "failed" || !!streamData.carte);
 
   const bestStream = wantsClientExtract
     ? clientStatus === "ok"

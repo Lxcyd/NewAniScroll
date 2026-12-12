@@ -7,6 +7,7 @@ import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractor
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getPlayerMap, getPlayerMapEntry, upsertPlayerMap, flagPlayerMap } from "@/lib/db/playerMap";
 import { getAsLien, putAsLien } from "@/lib/db/asLien";
+import { lienAnsembedCopie } from "@/lib/db/carteLecteurs";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
 import { ANIZONE_SERVERS, resolveAnizone } from "@/lib/anizone/resolve";
@@ -1089,6 +1090,24 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
         // lieu d'attendre trois visites qui n'arriveront pas.
         flagPlayerMap(aniId, "animesama", langPath, `season mismatch: ${mapRow.seasonDir} vs resolver S${expectedSeason}`, true).catch(() => {});
         mapPanelCoherent = false;
+      }
+    }
+
+    /* ── Le lien lu dans la COPIE (as_panneau, 12/12/2026) ─────────────────
+       Le chemin qui suit relit episodes.js puis lien.php par le Worker : 1,5 s a
+       froid, et 429 pendant la copie nocturne. La copie a deja l'adresse ; le
+       HEAD la controle, et un lien mort ou inconnu prend le chemin d'avant. */
+    if (mapPanelCoherent && mapRow?.status === "verified" && mapRow.slug && mapRow.seasonDir) {
+      const c = await lienAnsembedCopie(
+        mapRow.slug, mapRow.seasonDir, langPath, Number(episode) + (mapRow.epOffset || 0),
+      );
+      if (c && (await isVidmolyEmbedAlive(c.url))) {
+        dlog(`[anime-sama] copie : ${mapRow.slug}/${mapRow.seasonDir} ep ${episode} -> ${c.url}`);
+        return {
+          clientExtract: { type: "vidmoly", embedUrl: c.url },
+          iframe: c.url,
+          ...(c.nextAired && { nextAired: true }),
+        };
       }
     }
 
@@ -4279,9 +4298,9 @@ async function handler(req, res) {
   // `hard` = the absence was PROVEN (see HardAbsenceError), not merely observed.
   // GET-only: the POST contract (warmers, audit scripts) has no use for it and
   // its 204 carries no body anyway.
-  const notFoundStatus = (msg, { hard = false } = {}) =>
+  const notFoundStatus = (msg, { hard = false, provisoire = false } = {}) =>
     isGet
-      ? res.status(200).json(hard ? { absent: true, hard: true } : { absent: true })
+      ? res.status(200).json({ absent: true, ...(hard && { hard }), ...(provisoire && { provisoire }) })
       : wantsSoft404
       ? res.status(204).end()
       : res.status(404).json({ error: msg || "Source not found" });
@@ -4440,11 +4459,11 @@ async function handler(req, res) {
      memoisee) et qui peut CHANGER du jour au lendemain — le catalogue frembed.
      La garder 6 h en Redis, c'etait masquer un titre ajoute au catalogue
      pendant 6 h encore (Railgun S, 28/09/2026). Ni Redis, ni heure de bord. */
-  const sendNotFound = (msg, { hard = false, memo = true } = {}) => {
+  const sendNotFound = (msg, { hard = false, memo = true, provisoire = false } = {}) => {
     if (!memo) {
       if (canCache && isLeader) releaseScrapeLock(cacheKey).catch(() => {});
       cacheAbsent(false);
-      return notFoundStatus(msg, { hard });
+      return notFoundStatus(msg, { hard, provisoire });
     }
     if (canCache) {
       const write = redis
@@ -4828,7 +4847,7 @@ async function handler(req, res) {
       /* `bloque` : episode pas encore dans anizone_ep, et anizone refuse nos
          IP. Chip tu, sans le retenir en Redis : tools/anizone/seed.mjs peut
          le remplir a tout moment. */
-      return sendNotFound("Source not found", { memo: !r.bloque });
+      return sendNotFound("Source not found", { memo: !r.bloque, provisoire: !!r.bloque });
     }
     return sendOk(r.data);
   }

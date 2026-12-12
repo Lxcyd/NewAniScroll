@@ -146,11 +146,42 @@ const CASES = [
     max: 10,
   },
   {
-    name: "lecteurs d'un episode (getEpHosts, availability GET)",
+    name: "carte des lecteurs : verdicts (ep_hosts)",
     db: "cache",
-    source: ["lib/db/epHosts.ts", "WHERE ani_id = ? AND sub = ? AND ep = ?"],
+    source: ["lib/db/carteLecteurs.ts", "FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?"],
     sql: "SELECT server, ok, ver, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?",
     args: [ONE, "sub", 1],
+    max: 50,
+  },
+  {
+    name: "carte des lecteurs : anime-sama (as_panneau)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "a.langue = p.lang"],
+    sql: `SELECT p.lang, p.ep_offset off, p.note, p.season_dir dir, a.slug, a.anilist_fiche fiche, a.nb_ep,
+       json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"') l
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`,
+    args: [1, ONE],
+    max: 50,
+  },
+  {
+    name: "carte des lecteurs : voir-anime (va_page)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "CROSS JOIN va_page v ON v.slug = p.slug"],
+    sql: `SELECT p.lang, p.ep_offset off, p.note, v.slug,
+       json_extract(v.episodes, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"') l
+  FROM player_map p CROSS JOIN va_page v ON v.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified'`,
+    args: [1, ONE],
+    max: 50,
+  },
+  {
+    name: "carte des lecteurs : anizone (anizone_ep)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "(SELECT slug FROM anizone_map WHERE ani_id = ?)"],
+    sql: `SELECT data, checked_at FROM anizone_ep
+ WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?) AND ep = ?`,
+    args: [ONE, 1],
     max: 50,
   },
   {

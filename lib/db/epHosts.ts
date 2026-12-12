@@ -49,35 +49,6 @@ export interface EpHosts {
 
 const normSub = (sub: string) => (sub === "dub" ? "dub" : "sub");
 
-/** Le verdict d'un episode. Une requete indexee, ~5-20 lignes. {} vide si rien. */
-export async function getEpHosts(
-  aniId: number,
-  ep: number,
-  sub: string,
-  ver: string,
-): Promise<EpHosts> {
-  const out: EpHosts = { ok: [], absent: [] };
-  const db = getTursoClient();
-  if (!db) return out;
-  await ensureTable();
-  try {
-    const r = await db.execute({
-      sql: `SELECT server, ok, ver, checked_at FROM ep_hosts
-            WHERE ani_id = ? AND sub = ? AND ep = ?`,
-      args: [aniId, normSub(sub), ep],
-    });
-    const now = Math.floor(Date.now() / 1000);
-    for (const row of r.rows) {
-      const server = String(row.server);
-      if (Number(row.ok) === 1) out.ok.push(server);
-      else if (row.ver === ver && now - Number(row.checked_at) < ABSENT_TRUST_S) out.absent.push(server);
-    }
-  } catch {
-    /* non fatal : l'appelant retombe sur le fan-out */
-  }
-  return out;
-}
-
 /**
  * Ecrit les verdicts d'un episode. Dernier ecrivain gagnant (comme la fusion
  * Redis), mais une ligne inchangee n'est reecrite qu'une fois par jour.
