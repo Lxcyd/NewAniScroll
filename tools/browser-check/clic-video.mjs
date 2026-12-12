@@ -4,6 +4,7 @@
 //   POPUP=1 : ouvrir la fiche en pop-up depuis l'accueil (lien injecte, clic reel) ; les temps partent de l'ouverture.
 //   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
 //   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
+//   GPU=1 : avec la carte graphique (sinon rendu logiciel : la lumiere d'ambiance y bloque parfois 1 s).
 // Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ const PORT = 9362;
 const ANI = (url.match(/anime\/(\d+)/) || [])[1];
 const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
-  "--no-first-run", "--disable-gpu", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900",
+  "--no-first-run", ...(process.env.GPU ? [] : ["--disable-gpu"]), "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900",
 ], { stdio: "ignore" });
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await dors(300); } }
@@ -107,6 +108,7 @@ await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y }
 await dors(600);
 console.log("api au survol :", reqs.filter((r) => r.t > Date.now() - 700 && /\/api\/v2|m3u8|\.ts\?/.test(r.url)).map((r) => r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)));
 if (process.env.FRAMES) await cdp("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: 1280, maxHeight: 720 });
+console.log("blocages avant le clic :", await ev("window.__tl.filter(x => / LONGTASK | addSourceBuffer video/.test(x)).join(' | ')"));
 await ev("window.__clic()");
 const t0 = Date.now();
 if (MOBILE) {
@@ -150,6 +152,7 @@ console.log("api apres le clic :", apres.filter((r) => /\/api\/v2|_next\/data|\.
 for (const r of apres.filter((r) => /api\/v2\/source/.test(r.url))) console.log("PILE", r.t - t0, r.url.slice(-50), "\n   ", r.pile.slice(0, 900));
 console.log("CHRONO :", JSON.stringify((await ev("(() => { const tl = window.__tl.slice().sort((a, b) => +a.split(' ')[0] - +b.split(' ')[0]).filter(x => !/ append /.test(x)); const i = tl.findIndex(x => / CLIC$/.test(x)); const b = +tl[i].split(' ')[0]; return tl.slice(i).slice(0, 40).map(x => (+x.split(' ')[0] - b) + 'ms ' + x.split(' ').slice(1).join(' ')); })()")), null, 1));
 console.log("SUPPRESSIONS :", JSON.stringify(await ev("window.__del"), null, 1));
+if (process.env.GPU) console.log("carte :", await ev(`(() => { const g = document.createElement('canvas').getContext('webgl'); const x = g?.getExtension('WEBGL_debug_renderer_info'); return x && g.getParameter(x.UNMASKED_RENDERER_WEBGL); })()`));
 console.log("niveau :", await ev(`(() => { const v = document.querySelector('video'); return v ? v.videoWidth + 'x' + v.videoHeight : null; })()`));
 console.log("erreurs :", errs.slice(0, 5));
 chrome.kill();

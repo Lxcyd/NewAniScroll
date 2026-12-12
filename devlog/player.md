@@ -3960,3 +3960,17 @@ Constat de Luc : rien de préchargé sur la fiche, tout partait au clic. Mesuré
 | anizone, reprise | non mesurable (banc) | 1,33 à 1,51 s |
 
 Un passage par cas. Non mesuré : vitesse d'affichage de la fiche avant/après, compte connecté, repli après calages.
+
+### 2026-12-12 (soir) — la première image dès l'arrivée, et la lumière suit l'écran
+
+Constat de Luc après le préchargement : il reste un chargement, et l'ambiance change d'un coup au lancement. Deux causes : la fiche gardait des fichiers, pas une image ; et `LiveAmbient` projetait la **vignette** tant que la vidéo n'avait pas d'image, derrière un écran noir.
+
+- `lib/watch/premiereImage.ts` : la fiche décode l'image de départ (0:00 ou reprise) dans un `<video>` détaché et la copie dans un canvas. hls.js sur la playlist de la **variante** (ni niveau ni piste son à attendre), segments **copiés** de la mémoire (`FragCopie`, jamais le réseau). Anizone : copie depuis le lecteur invisible existant. 2 images, 10 min, clé `sourceKey` + position.
+- `components/watch/primary/PremiereImage.tsx` : le canvas est déplacé (pas recopié) de l'attente de la page au lecteur. Il s'efface quand la vidéo a peint à la bonne position (`requestVideoFrameCallback`). Roue après 1,5 s seulement.
+- `LiveAmbient` : projette ce qui est à l'écran (image, vignette si affichée, vidéo), sinon rien ; fondu de 0,3 s à la première couleur. `lit` n'est plus une dépendance de l'effet : chaque changement détruisait le moteur. L'ancien moteur reste affiché jusqu'au premier dessin du nouveau.
+- Ouverture noire ou blanche : lecture auto = la vraie image ; lecture manuelle = la vignette, tout de suite (verdict rendu d'avance), préchargée par la fiche. `data-no-fade` sur elle : le fondu d'images du site la faisait clignoter.
+- Image non prête (lien direct, clic très rapide) : noir **sans** lumière, puis les deux montent ensemble.
+
+Mesures dev (`clic-video.mjs`, `POPUP=1 FRAMES= GPU=1`, RTX 4060 Ti, AoT ép. 1) : image à l'écran **69 à 81 ms** après le clic sur les quatre lecteurs ; lecture à 0,78-1,00 s en reprise ; pas de roue ; aucun segment téléchargé deux fois.
+
+Piège de banc : sans `GPU=1`, le rendu logiciel de la lumière bloque parfois le navigateur 1,2 s (3 passages sur 16). Jamais vu avec la carte graphique.
