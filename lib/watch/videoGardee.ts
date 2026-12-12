@@ -78,6 +78,12 @@ export function lacheVideo(saufEpisode?: string): void {
   g.fin();
 }
 
+/** Detruit la video gardee si elle est de cet anime : la fiche suivante a
+    peut-etre deja la sienne. */
+export function lacheVideoDe(aniId: number | string): void {
+  if (gardee?.cle.startsWith(`${aniId}:`)) lacheVideo();
+}
+
 /** Le lecteur la prend : elle est a lui. Meme episode mais autre lecteur ou
     autre position : elle ne servira plus, on la detruit. */
 export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee | null {

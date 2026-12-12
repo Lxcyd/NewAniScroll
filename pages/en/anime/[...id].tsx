@@ -2,17 +2,12 @@ import Head from "next/head";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import {
-  warmChain,
   clearPrefetchedSourcesFor,
-  setPlannedServer,
-  setVerifiedServer,
-  markPlannedFailed,
 } from "@/lib/watch/sourcePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
-import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
-import { chargeDispo } from "@/lib/watch/dispo";
-import { lacheVideo } from "@/lib/watch/videoGardee";
+import { lacheVideoDe } from "@/lib/watch/videoGardee";
+import { arreteLecture, cibleLecture, lanceLecture } from "@/lib/watch/lanceLecture";
 import { episodeLocal, getResumeTime } from "@/lib/watch/progress";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { setPrefetchedInfo } from "@/lib/watch/infoPrefetch";
@@ -33,12 +28,8 @@ import { getUserList, peekListEntry, hasUserList } from "@/lib/anilist/userListC
 import { FAVOURITES_EVENT, loadFavourites, readFavouriteIds, toggleFavourite as toggleFavCache } from "@/lib/anilist/favouritesCache";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { seedListStatus } from "@/lib/list/seedStatus";
-import { getServerPref } from "@/lib/prefs/serverPref";
-import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
-import { getAnimeServer } from "@/lib/prefs/animeServerPref";
-import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
-import { chargeFrembedCatalog, sansFrembed } from "@/lib/watch/frembedCatalog";
-import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
+import { chargeFrembedCatalog } from "@/lib/watch/frembedCatalog";
+import { chargeDubCatalog } from "@/lib/watch/dubCatalog";
 import { getCachedAnime } from "@/lib/db/anime";
 import { refreshCopyLater, pageCacheSeconds } from "@/lib/anime/refreshCopy";
 import { PAGE_KEY, FENTRY_KEY } from "@/lib/anime/cacheKeys";
@@ -70,8 +61,7 @@ import { setPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
 
 import type { FanartsMeta } from "@/components/anime/v2/helpers";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
-import { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
-import { serverPerfRank } from "@/lib/watch/serverPerf";
+import { DEFAULT_SERVER_ID } from "@/lib/servers";
 
 // Behind `open`, which starts false — the editor is a dialog the visitor has to
 // ask for. Deferring it keeps its AniList mutations and its whole form out of
@@ -456,26 +446,12 @@ export default function Info({
     );
     if (cta.isNotYetReleased) return;
     const resumeEp = cta.epNum;
-    /* Le lecteur qu'on PRECHAUFFE doit etre celui que la page de lecture va
-       reellement ouvrir : « megaplay » etait ecrit ici, et depuis son retrait
-       (lib/servers.js) c'etait un scrape jete a chaque visite de la page la
-       plus vue du site, sur un hote qui ne rend plus de source. */
-    const server = DEFAULT_SERVER_ID;
     const watchHref = cta.href;
 
     const releasing = info.status === "RELEASING";
     const malId = (info as any)?.idMal as number | undefined;
 
     let cancelled = false;
-    // Le serveur qu'on prechauffe, en promesse : la passe « au repos » plus bas
-    // (donnees de skip, stockees PAR HOTE) doit viser le MEME, sinon elle
-    // chauffe l'entree d'un hote que personne n'ouvrira. En attendre le
-    // resultat evite de dependre de l'ordre d'arrivee des deux passes.
-    let warmTargetP: Promise<string> = Promise.resolve(server);
-    // Aborts every in-flight prefetch fetch the moment the user leaves this
-    // info page (unmount / navigates to another anime). Paired with a cache
-    // purge in cleanup so nothing we warmed lingers after we're gone.
-    const ac = new AbortController();
 
     // ── Tier 1: the things the watch page actually blocks on ───────────
     // The player can't render until the EPISODE LIST returns (it builds
@@ -513,155 +489,9 @@ export default function Info({
         });
       }
 
-      const mediaMeta = {
-        id: info.id,
-        idMal: (info as any).idMal,
-        title: info.title,
-        synonyms: (info as any).synonyms,
-        relations: info.relations,
-      };
-      const titleStr = info?.title?.romaji || info?.title?.english || undefined;
-
-      // On prechauffe LE serveur que la page de lecture va reellement ouvrir,
-      // et lui seul.
-      //
-      // Avant : megaplay + `preferred_server`, en dur. C'etait juste tant que la
-      // page de lecture demarrait sur megaplay. Depuis l'ordre de preference des
-      // lecteurs, elle demarre sur le lecteur retenu pour cette serie, ou sur le
-      // plus rapide de la langue n°1 — donc on prechauffait deux serveurs dont
-      // AUCUN n'etait celui qui allait s'ouvrir : le scrape lourd etait paye
-      // pour rien, et l'utilisateur attendait quand meme une extraction froide.
-      //
-      // Meme resolution que la page de lecture, dans le meme ordre (exception de
-      // la serie -> serveur epingle -> ordre des langues -> megaplay), plus un
-      // raffinement qu'elle ne peut pas s'offrir : l'instantane de disponibilite
-      // (`/api/v2/availability`, un GET mis en cache CDN 10 min) dit ce qui a
-      // reellement repondu pour cet episode.
-      /* Ce commentaire creditait l'instantane d'une garantie qu'il ne rendait
-         pas : « sans lui, un utilisateur qui classe la VF en n°1 ferait
-         prechauffer un hote VF sur une serie qui n'en a pas ». Ce cas-la est
-         tenu par `deprioriser: sansVf` (MyDubList, via `vfPossible`), qui ne
-         depend pas de l'instantane — il tenait donc deja sans lui. Corrige le
-         22/09/2026 en meme temps que la liste blanche ci-dessous, pour ne pas
-         laisser une raison morte justifier le code qui la remplace. */
-      /* On en lit `absent`, PAS `ok` (22/09/2026).
-         L'instantane servait de liste blanche : le candidat n°1 etait le
-         meilleur hote PARMI ceux qu'il confirmait. Or il ne contient que ce
-         qu'un visiteur precedent a eu le temps de sonder — c'est un « ceux-ci
-         marchent », jamais un « les autres, non ». Sur un episode dont
-         l'instantane ne connaissait qu'un hote lent, on l'elisait donc n°1
-         devant des hotes mieux classes que PERSONNE n'avait essayes ; et comme
-         `warmChain` s'arrete au premier succes et que la page de lecture
-         ouvre d'emblee un candidat `verifie`, rien ne rattrapait ensuite.
-         Constate sur One Piece ep. 1 : ouverture sur Sibnet (rang 4) alors que
-         Frembed (rang 1) et Ansembed (rang 2) servent la serie — ils
-         n'apparaissaient qu'apres le fan-out de sondes de la page de lecture.
-         `absent` est l'autre moitie de l'instantane et porte, elle, un vrai
-         verdict d'absence : l'ecarter des candidats garde le benefice voulu
-         (ne pas prechauffer un hote qui n'a pas l'episode) sans laisser une
-         connaissance partielle gouverner le classement. */
-      /* Non plus UN serveur, mais l'ORDRE dans lequel on les essaierait. Le
-         prechauffage ne descendait pas cette liste : quand le premier ne
-         repondait pas, plus personne ne prenait le relais et la page de
-         lecture repartait a froid. `warmChain` ne lance le suivant que sur une
-         mort ou un doute, donc le cas normal coute toujours UNE resolution. */
-      const resolveWatchCandidates = async (): Promise<string[]> => {
-        const pinned = getAnimeServer(info.id) || getServerPref();
-        const order = getEffectiveLangOrder();
-        /* Les hotes que l'instantane a prouves SANS source pour cet episode.
-           Vide sur un instantane ancien (forme historique : un simple tableau
-           de confirmes, donc `absent` absent) — on retombe alors sur le choix
-           a l'aveugle, qui est correct, simplement moins econome. */
-        /* `chargeDispo` : la requete que la page de lecture reprendra. Et ces
-           absents ecartent AUSSI le lecteur retenu ou epingle (12/12/2026) : la
-           page de lecture les ecarte, la fiche prechauffait donc un lecteur que
-           personne n'ouvrirait. */
-        const morts = new Set<string>((await chargeDispo(info.id, resumeEp, "sub"))?.absent || []);
-        const liste: string[] = [];
-        const ajoute = (id?: string | null) => {
-          if (id && !liste.includes(id) && !morts.has(id)) liste.push(id);
-        };
-        // 1. L'exception memorisee pour cette serie, ou le lecteur epingle…
-        ajoute(pinned);
-        // …puis celui qui a REELLEMENT joue cette serie la derniere fois. Le
-        // prechauffer d'abord, c'est commencer par la reponse qu'on connait
-        // deja au lieu de reparcourir un classement theorique.
-        ajoute(getAnimeHost(info.id));
-        // 2. Le classement de langues, epuise par appels successifs : chaque
-        //    choix rejoint `failed` pour que le suivant en sorte un autre.
-        /* Meme verdict que la page de lecture : sur une serie que MyDubList ne
-           donne pas doublee en francais, prechauffer un lecteur VF c'est payer
-           une resolution pour s'entendre dire non. On les renvoie en fin
-           d'ordre sans les retirer — la liste est tronquee a 3, donc ils n'y
-           figureront pas, mais ils restent atteignables par les sondes de la
-           page de lecture. */
-        const sansVf = vfPossible(info.idMal) ? null : (["vf"] as const);
-        if (order) {
-          for (let i = 0; i < 3; i++) {
-            /* Un seul appel, la ou il y en avait deux : le second n'etait qu'un
-               repli pour la liste blanche epuisee, et il n'y a plus de liste
-               blanche. Les morts rejoignent `failed`, comme les deja-choisis. */
-            const pick = pickServerForLangs(order, {
-              failed: new Set([...liste, ...morts]),
-              deprioriser: sansVf ? [...sansVf] : null,
-            });
-            if (!pick) break;
-            ajoute(pick);
-          }
-        }
-        // 3. Sans classement : le defaut, puis les plus rapides mesures.
-        ajoute(server);
-        const groups = getServersByLang(serverPerfRank);
-        for (const s of [...groups.multi, ...groups.vo, ...groups.vf]) ajoute(s.id);
-        /* Frembed est classe premier (CDN direct, ~100 ms) mais son catalogue
-           ne compte que quelques centaines de fiches : hors de cette liste, le
-           prechauffer c'est payer une resolution pour s'entendre dire non.
-           Liste inconnue = on ne filtre pas. */
-        return sansFrembed(liste, info.id).slice(0, 3);
-      };
-
-      const candidatsP = resolveWatchCandidates();
-      warmTargetP = candidatsP.then((c) => c[0] || server);
-      void candidatsP.then((candidats) => {
-        if (cancelled) return;
-        /* Le premier candidat n'est qu'un PARI tant que rien ne l'a prouve —
-           il sert au clic tres rapide, pas de certitude. Le verdict vient de
-           `onPlanned` (flux prouve jouable) et de `onFailed` (prouve mort), et
-           c'est lui que la page de lecture suit. Publier le pari comme un
-           verdict etait le defaut signale : dix secondes sur la page info,
-           clic, frembed demarre et echoue alors qu'on avait de quoi savoir. */
-        setPlannedServer(info.id, candidats[0] || server);
-        void warmChain(
-          candidats,
-          { aniId: info.id, episode: resumeEp, sub: "sub", title: titleStr, mediaMeta },
-          {
-            signal: ac.signal,
-            /* Le segment ENTIER du lecteur retenu, des la fiche, sur
-               ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
-               economie de donnees le prennent a l'intention (warmWatchPath).
-               Il est servi au lecteur depuis la memoire : la video est prete
-               au clic, en qualite maximale. */
-            plein: !(navigator as any).connection?.saveData && !window.matchMedia?.("(pointer: coarse)").matches,
-            onPlanned: (srv) => {
-              if (cancelled) return;
-              setVerifiedServer(info.id, srv);
-              warmTargetP = Promise.resolve(srv);
-            },
-            onFailed: (srv) => {
-              if (!cancelled) markPlannedFailed(info.id, srv);
-            },
-            /* L'extraction de l'embed (ansembed/vidmoly) est faite par le
-               NAVIGATEUR : elle ne coute rien au quota, et c'est le poste le
-               plus lent du demarrage (2,2 s mesurees le 20/09). Son jeton est
-               lie a l'IP et a l'instant, d'ou la reprise a usage unique et les
-               60 s de validite cote clientVidmoly. */
-            onStream: (_srv, data) => {
-              const ce = data?.clientExtract;
-              if (ce?.type === "vidmoly" && ce.embedUrl) warmVidmolyClient(ce.embedUrl);
-            },
-          },
-        );
-      });
+      /* Le lecteur et le flux : lib/watch/lanceLecture. La pop-up l'a deja
+         lance au clic sur l'anime ; on ne fait alors que le rejoindre. */
+      void lanceLecture(info, resumeEp);
 
       // We deliberately DON'T warm every other server here anymore. Doing so
       // fired a /api/v2/source resolution — heavy anime-sama / voiranime
@@ -689,7 +519,7 @@ export default function Info({
       // non plus megaplay en dur : les skips sont stockes PAR HOTE, une entree
       // chauffee sur le mauvais hote ne sert a rien.
       if (malId) {
-        void warmTargetP.then((srv) => {
+        void cibleLecture(info.id).then((srv) => {
           if (!cancelled) void prefetchSkips(malId, resumeEp, info.id, { server: srv });
         });
       }
@@ -736,8 +566,6 @@ export default function Info({
       }
       if (idleTimeoutId != null) window.clearTimeout(idleTimeoutId);
 
-      // Stop every in-flight prefetch the instant we leave the page.
-      ac.abort();
       /* La purge du cache n'est plus ici (10/12/2026) : voir l'effet suivant. */
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -762,6 +590,8 @@ export default function Info({
     fichesMontees.set(id, (fichesMontees.get(id) || 0) + 1);
     return () => {
       fichesMontees.set(id, (fichesMontees.get(id) || 1) - 1);
+      // Partie pour de bon (et non remontee pour son slug) : plus de repli a chauffer.
+      window.setTimeout(() => (fichesMontees.get(id) || 0) > 0 || arreteLecture(id), 100);
       window.setTimeout(() => {
         /* La fiche se DEMONTE puis se REMONTE quand l'adresse recoit son slug
            (mesure le 10/12 : purge 2 s apres, sur la fiche meme) : la nouvelle
@@ -772,7 +602,7 @@ export default function Info({
         );
         if (!surSaLecture) {
           clearPrefetchedSourcesFor(id);
-          lacheVideo();
+          lacheVideoDe(id);
         }
       }, 2000);
     };

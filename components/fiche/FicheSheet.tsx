@@ -230,11 +230,16 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
 
 /* ── La feuille ──────────────────────────────────────────────────────── */
 
+/** La preparation de la lecture, hors du paquet commun (lib/watch/lanceLecture). */
+const chargeLanceur = () => import("@/lib/watch/lanceLecture");
+
 export default function FicheSheet() {
   const router = useRouter();
   const pref = useTitlePref();
   const { t } = useTranslation();
   const { data: session, status: sessionStatus }: any = useSession();
+  const compte = useRef<{ pseudo: string | null; invite: boolean }>({ pseudo: null, invite: false });
+  compte.current = { pseudo: session?.user?.name ?? null, invite: sessionStatus === "unauthenticated" };
   const [openId, setOpenId] = useState<number | null>(null);
   const [peek, setPeek] = useState<AnimePeek | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -300,6 +305,7 @@ export default function FicheSheet() {
     setAnimeIntent((id) => {
       intent(id);
       if (!pageReady) loadFichePage().catch(() => {});
+      chargeLanceur().catch(() => {});
     });
     let stop = startPagePrefetch(window.location.pathname);
     const onRoute = () => {
@@ -384,7 +390,16 @@ export default function FicheSheet() {
           .catch(() => {});
       }
 
-      Promise.all([loadFichePage(), loadFicheOrPage(id, P.OPEN)])
+      /* LA VIDEO DES LE CLIC (12/12/2026, Luc : « Regarder » 1 s apres). Elle
+         attendait que la fiche soit affichee, puis 0,5 a 1,3 s de delais. */
+      const ficheP = loadFicheOrPage(id, P.OPEN);
+      Promise.all([pre ?? ficheP, chargeLanceur()])
+        .then(([p, m]) => {
+          if (seq === openSeq.current) m.ouvreLecture(p?.info, compte.current.pseudo, compte.current.invite);
+        })
+        .catch(() => {});
+
+      Promise.all([loadFichePage(), ficheP])
         .then(async ([Page, props]) => {
           tr.data = at();
           tr.src = pre ? "ready" : isMissing(id) ? "page" : "fetch";
@@ -591,6 +606,8 @@ export default function FicheSheet() {
   const reset = useCallback(() => {
     closing.current = false;
     setSheetCovering(false);
+    const ferme = openIdRef.current;
+    if (ferme != null) chargeLanceur().then((m) => m.fermeLecture(ferme), () => {});
     setOpenId(null);
     setLoaded(null);
     setPeek(null);
