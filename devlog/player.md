@@ -3924,3 +3924,19 @@ aucun « Chargement », aucun `/api/v2/source` ni segment 1 apres le clic (AoT
 - Mesure dev, fiche 213805 → « Regarder » avec anizone retenu (`clic-video.mjs`, SEED_LS) : 1re image **0,67 s**, aucun segment après le clic.
 - Mesure dev, entrée directe 213805 ép. 1 sur anizone : 1re image **4,00 → 2,59 s**, sondes à 2,1 s. Le document passe de 1,86 à 0,55 s, mais c'est un démarrage à froid contre une instance chaude, pas le code.
 - Écartés après lecture : Turso en parallèle de fentry dans le SSR (le rendu mesure 104-247 ms au total, rien à gagner) ; megaplay et Worker non touchés.
+
+### 2026-12-12 — le premier lecteur ouvert est un lecteur connu pour marcher
+
+Capture de Luc, Firefly Wedding (205909) ép. 10 : frembed → Voir-Anime Vidmoly → anizone → Ansembed, trois toasts « n'a pas répondu ». Ordre de langues de Luc : VF, VO, multi. L'instantané de disponibilité (`avail:v6`) donnait les trois lecteurs VF **absents** et Ansembed VO / Vidmoly VO / megaplay présents, mais il ne servait qu'à peindre les chips, après un choix fait sans lui.
+
+- `lib/watch/dispo.ts` : clé et lecture partagées (API, rendu serveur), plus une mémoire côté navigateur (`chargeDispo`, `dispoConnue`, `retiensDispo`).
+- Rendu serveur : la clé `avail` rejoint le `mget` de fentry (aucune commande Upstash de plus ; un `get` seul sur le chemin cache mémoire). `_document` pose `window.__asDispo` avant le script du `<head>`.
+- Script du `<head>` et `serveurAnticipe` : un lecteur absent n'est jamais anticipé. Dans `earlyPick`, un présent passe devant. `earlyPick` mémorise maintenant l'ordre complet (les `-vo` venaient après le 4e).
+- Page :
+  - choix d'ouverture : préférence, souvenir et choix par langues filtrés par l'instantané ;
+  - `pickNextServer` : d'abord un confirmé, jamais un absent ;
+  - au changement d'épisode, un lecteur actif connu absent est remplacé sans être ouvert ;
+  - chips confirmés dès le montage.
+- Intention sur un lien (`watchInstant`) : charge l'instantané (400 ms max) et le partage avec la page.
+
+Mesure sur dev (même épisode, état de Luc) : Ansembed VO ouvert directement, aucune bascule, une seule résolution de source avant la première image, à 1,56 s.
