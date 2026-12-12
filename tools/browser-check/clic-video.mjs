@@ -117,10 +117,14 @@ if (MOBILE) {
   await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
   await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
 }
+let couvAvant = null;
 let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false, tBarre = null, tSquelette = null;
 for (let i = 0; i < 300 && !tJoue; i++) {
   const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '')); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]'), barre: !!document.querySelector('#nprogress .bar'), squelette: !!document.querySelector('[data-route-skeleton], .as-route-skeleton') }; })()`);
   const dt = Date.now() - t0;
+  // Ce qui couvre la video, et la lumiere : une ligne a chaque changement.
+  const couv = await ev(`(() => { const q = (x) => document.querySelector(x); const o = (e) => e ? (+getComputedStyle(e).opacity).toFixed(1) : '-'; const im = q('.as-poster'); const am = q('.ambientlight__projectors')?.parentElement; return 'premiere ' + o(q('.as-premiere')) + ' | voile ' + o(q('.as-cover')) + ' | vignette ' + o(im) + (im ? (im.complete && im.naturalWidth ? ' chargee' : ' en route') : '') + ' | halo ' + o(am) + ' x' + document.querySelectorAll('.ambientlight__projectors').length + ' | roue ' + (q('.vds-buffering-indicator') ? getComputedStyle(q('.vds-buffering-indicator')).display + o(q('.vds-buffering-indicator svg')) : '-') + ' | lance ' + !!q('[data-started]'); })()`);
+  if (couv !== couvAvant) { console.log(`ECRAN +${dt} ms : ${couv}`); couvAvant = couv; }
   if (!tUrl && s?.p?.includes("/watch/")) tUrl = dt;
   if (s?.txt) { if (!vuChargement) console.log('CHARGEMENT a', Date.now() - t0, 'ms :', JSON.stringify(s.quoi)); vuChargement = true; }
   if (s?.roue) vuRoue = true;

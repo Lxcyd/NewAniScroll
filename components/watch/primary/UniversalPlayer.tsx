@@ -697,7 +697,9 @@ function LiveAmbient({
       if (disposed) next.destroy();
       else engine = next;
     };
-    void build(!vueRef.current.sansCors);
+    /* La vignette aussi : son CDN n'envoie pas de CORS, WebGL la refuse toujours
+       et on construisait deux moteurs pour en garder un. */
+    void build(!vueRef.current.sansCors && vueRef.current.ecran !== "vignette");
 
     let raf = 0;
     let lastFrameTime = -1;
@@ -731,7 +733,7 @@ function LiveAmbient({
        toujours — alors que la video, servie avec CORS, passe. Un seul verdict
        pour les deux faisait dessiner TOUTE la lecture par leur projecteur 2D
        des que la vignette avait ete refusee (03/10). */
-    const webGLFor = { video: !vueRef.current.sansCors, image: !vueRef.current.sansCors, poster: true };
+    const webGLFor = { video: !vueRef.current.sansCors, image: !vueRef.current.sansCors, poster: false };
     let building = false;
     const rebuild = (webGL: boolean) => {
       lastFrameTime = -1;
@@ -7325,7 +7327,7 @@ export default function UniversalPlayer({
     <div
       className={`relative h-full w-full${
         isFullscreen ? " aniscroll-player-fs" : ""
-      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" ? " as-image-couvre" : ""}`}
+      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
       style={{ isolation: "isolate" }}
     >
       {ambientEnabled && (
@@ -7466,6 +7468,9 @@ export default function UniversalPlayer({
                 className={`as-poster${ecran === "vignette" ? "" : " as-poster-off"}`}
                 src={poster}
                 alt=""
+                /* Hors du fondu d'arrivee du site (lib/ui/imageFade) : sur cette
+                   image il faisait un clignotement (visible, 0, visible). */
+                data-no-fade
                 /* `decoding="sync"` et la priorite haute : elle doit etre
                    PEINTE au moment ou le verdict tombe. La page la precharge
                    deja en <Head> des que son adresse est connue. */
@@ -7830,7 +7835,7 @@ export default function UniversalPlayer({
         autoplay={autoplay}
         menuOpen={vdsMenuOpen}
         inParty={!!party}
-        couvert={ecran === "image"}
+        couvert={ecran === "image" || (imageVide && !videoAUneImage)}
         onGesture={() => {
           partyGestureRef.current = true;
         }}

@@ -13,7 +13,7 @@ import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { chargeDispo } from "@/lib/watch/dispo";
 import { libereVideoNative } from "@/lib/watch/nativeHls";
-import { episodeLocal } from "@/lib/watch/progress";
+import { episodeLocal, getResumeTime } from "@/lib/watch/progress";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { setPrefetchedInfo } from "@/lib/watch/infoPrefetch";
 
@@ -499,7 +499,19 @@ export default function Info({
 
       // Episode list — the request the player waits on. Writes to the shared
       // cache the watch page reads first, and primes the browser HTTP cache.
-      void prefetchEpisodeList(info.id, { releasing, priority: "low" });
+      const listeP = prefetchEpisodeList(info.id, { releasing, priority: "low" });
+      /* Et la vignette de l'episode, que le lecteur montre quand la video
+         s'ouvre sur du noir (12/12/2026) : demandee a l'arrivee, elle laissait
+         un rectangle noir. Au debut de l'episode seulement (une reprise montre
+         la video), sur ordinateur, comme la video elle-meme. */
+      if (!conn?.saveData && !window.matchMedia?.("(pointer: coarse)").matches && !getResumeTime(info.id, resumeEp)) {
+        void listeP.then((l) => {
+          const carte = l?.find((x: any) => x?.map === true) || l?.[0];
+          const ep = carte?.episodes?.find((x: any) => x.number === resumeEp);
+          const vignette = ep?.imgHd || ep?.img || ep?.image;
+          if (vignette && !cancelled) new Image().src = vignette;
+        });
+      }
 
       const mediaMeta = {
         id: info.id,
