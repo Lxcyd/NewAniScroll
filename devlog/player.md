@@ -3940,3 +3940,23 @@ Capture de Luc, Firefly Wedding (205909) ép. 10 : frembed → Voir-Anime Vidmol
 - Intention sur un lien (`watchInstant`) : charge l'instantané (400 ms max) et le partage avec la page.
 
 Mesure sur dev (même épisode, état de Luc) : Ansembed VO ouvert directement, aucune bascule, une seule résolution de source avant la première image, à 1,56 s.
+
+### 2026-12-12 (midi) — la vidéo se précharge dès l'ouverture de la fiche
+
+Constat de Luc : rien de préchargé sur la fiche, tout partait au clic. Mesuré sur dev (`clic-video.mjs`, nouveau mode `POPUP=1`, AoT 16498 ép. 1, attente 6-8 s) : **0 octet** sur megaplay et sur une reprise anizone, 4 à 7 s d'attente sur ansembed et frembed.
+
+- **Départ** : pop-up 300 ms (au lieu de 2 s + repos). Liste AniList attendue 800 ms au plus, puis épisode déduit de la progression locale (`episodeLocal`).
+- **~10 s de vidéo et la piste son à part** (frembed) depuis la reprise, master et playlists gardés (`lisManifeste`). Mémoire plafonnée à 60 Mo.
+- **Verdict aux premiers octets** (`prechargeSegmentDebut`) : attendre le segment entier faisait « douter » de frembed et chauffer ansembed en plus (9 Mo perdus).
+- **Anizone** : `prechargeVideoNative`, un `<video>` détaché à la position de reprise. Piège : en natif, `buffered` annonce tout l'épisode dès les métadonnées ; se fier à `readyState` + `currentTime`. Meilleure variante seule si `downlink` ≥ 8 Mbit/s (`natifHaut`), retour au master complet après deux calages.
+- **Megaplay** : master, variante et un segment par le Worker, pour le lecteur retenu seulement. Clé mémoire = le paramètre `url`.
+- **Bug corrigé au passage** : Vidstack garde `currentTime = 0` en file et l'applique à `can-play` si son compteur n'est plus à 0. Segment en mémoire = lecture déjà à la reprise = retour à 0:00,1, reprise perdue. `viseVidstack` remplace la valeur en file ; `getResumeTime` arrondit au centième (comparaison à l'égalité).
+
+| 1re image après le clic | Avant | Après |
+|---|--:|--:|
+| megaplay | 2,91 s | 0,85 s |
+| ansembed | 1,46 s | 0,81 s (reprise 0,59 s) |
+| frembed | 0,72 s | 0,70 s (reprise 1,43 s ; 1,94 à 2,50 s avec le bug) |
+| anizone, reprise | non mesurable (banc) | 1,33 à 1,51 s |
+
+Un passage par cas. Non mesuré : vitesse d'affichage de la fiche avant/après, compte connecté, repli après calages.
