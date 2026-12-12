@@ -28,8 +28,11 @@ Le plus recent en premier. L'index general est dans `README.md`.
   l'iframe. Beyond the Boundary ep. 1 restait sans image.
 - **Echecs de lecture** retenus 30 min par episode (`lib/prefs/echecsLecture.ts`).
 - **veille-lecteurs** cassee depuis le 12/12 (`DISPO_VERSION` a change de fichier).
-- **Mesures** (clic 1 s apres la pop-up, titres jamais ouverts) : avant 1,2 / 1,8 /
-  2,3 s et un titre sans image ; apres 0,15 a 0,8 s le plus souvent.
+- **Mesures** (clic 1 s apres la pop-up, titres jamais ouverts, lots differents) :
+  avant 1,2 / 1,8 / 2,3 s et un titre sans image ; apres, 8 titres : 0,20 / 0,21 /
+  0,65 / 1,1 / 1,3 / 1,6 / 2,8 / 7,7 s (mediane 1,2 s).
+- **Piste** : quand deux lecteurs surs existent dans la langue, demander les deux
+  manifestes et garder celui qui repond le premier.
 - **Reste lent** : un fichier vidmoly peu vu met 3 a 8 s a sortir de son CDN (premier
   acces), et anizone 1080p sur mobile 4G ~7 s (identique carte coupee).
 
