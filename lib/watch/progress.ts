@@ -246,7 +246,9 @@ export function getResumeTime(
   if (!entry) return 0;
   if (isCompleted(entry)) return 0;
   if (entry.time < MIN_SAVE_SECONDS) return 0;
-  return entry.time;
+  /* Au centieme : le navigateur arrondit `currentTime`, et le lecteur compare
+     la position atteinte a celle-ci A L'EGALITE (un ecart = un saut de plus). */
+  return Math.round(entry.time * 100) / 100;
 }
 
 /**

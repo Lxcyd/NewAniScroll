@@ -5351,6 +5351,7 @@ export default function UniversalPlayer({
       try {
         video.currentTime = at;
       } catch {}
+      viseVidstack(at);
     };
     /* Un saut qui ne va NI vers la cible NI vers le debut vient de
        l'utilisateur (barre de progression, fleches) : on ne vise plus. Les
@@ -5369,6 +5370,18 @@ export default function UniversalPlayer({
       if (ct > 1.5 && Math.abs(ct - viseA) > 1.5 && Math.abs(ct - viseGros) > 1.5) terminer("utilisateur");
     };
     const recale = () => window.setTimeout(resume, 300);
+    /* Vidstack met sa propre position (0) en file et l'applique a son
+       `can-play`, sauf si son compteur vaut encore 0. Segment en memoire ou en
+       cache : la lecture est DEJA a la reprise a cet instant, et il la ramenait
+       a 0:00,1 — reprise perdue, debut de l'episode retelecharge (trace CDP du
+       12/12/2026, frembed et anizone). On remplace la valeur en file ; apres
+       `can-play` il n'y a plus de file, et rien a faire. */
+    const viseVidstack = (t: number) => {
+      const p = playerRef.current;
+      try {
+        if (p && !p.state.canPlay) p.currentTime = t;
+      } catch {}
+    };
 
     const onTimeUpdate = () => {
       if (!video) return;
@@ -5472,6 +5485,7 @@ export default function UniversalPlayer({
           try {
             video.currentTime = depart;
           } catch {}
+          viseVidstack(depart);
         }
       }
       video.addEventListener("loadedmetadata", onMeta);
