@@ -4035,3 +4035,21 @@ Pièges :
 - Le survol retéléchargeait des segments déjà pris par la vidéo cachée (`estGardee` / `estPrise`).
 
 Non testé : compte connecté, téléphone (inchangé), Firefox et Safari.
+
+### 2026-12-12 (nuit, fin, suite) — « Regarder » cliqué 1 s après l'ouverture
+
+Luc : « la première image ne charge pas en 0,11 s ». Les mesures précédentes cliquaient 3 à 6 s après ; lui clique à 1 s. Refait avec ses réglages de lecture, en pop-up : la préparation ne partait que 0,9 à 1,8 s après le clic sur l'anime (affichage de la fiche, 300 ms de pop-up, jusqu'à 800 ms d'attente de la liste AniList, 200 ms de délai, puis `/availability` avant `/source`).
+
+- `lib/watch/lanceLecture.ts` : choix du lecteur et préchauffage sortis de la fiche. La pop-up l'appelle **au clic sur l'anime** (`ouvreLecture`, ordinateur seulement) ; la fiche le rejoint, ou le relance si la liste désigne un autre épisode.
+- `/source` du lecteur qui a déjà joué l'anime part en même temps que `/availability`.
+- `lacheVideoDe(id)` : quitter la fiche A ne détruit plus la vidéo de la fiche B ouverte entre-temps.
+
+| Noir, clic à 1 s (un passage) | Avant | Après |
+|---|--:|--:|
+| anizone, reprise à 22:09 | 4,54 s | 1,43 s |
+| vidmoly | 3,17 s | 1,73 s |
+| frembed | 1,34 s | 0,61 s |
+
+Reste : anizone charge d'abord 0:00 (2 segments) avant de sauter à la reprise. Essayés hors du site, sans gain : `#EXT-X-START` (ignoré par Chrome), `#t=`, segments demandés en parallèle.
+
+Piège de mesure : les deux premiers passages après un déploiement servent encore l'ancienne version. Vérifier que `/source` part avant ~0,4 s.
