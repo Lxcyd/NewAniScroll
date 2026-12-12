@@ -114,5 +114,8 @@ export function rejoue(video: HTMLVideoElement): void {
   if (rs >= 2) dits.push("loadeddata", "progress");
   if (rs >= 3) dits.push("canplay");
   if (rs >= 4) dits.push("canplaythrough");
+  /* Deja prete, notre lancement automatique l'a demarree avant que Vidstack
+     n'ecoute : sans eux il se croit en pause (bouton, barre figes). */
+  if (rs >= 3 && !video.paused) dits.push("play", "playing");
   for (const t of dits) video.dispatchEvent(new Event(t));
 }

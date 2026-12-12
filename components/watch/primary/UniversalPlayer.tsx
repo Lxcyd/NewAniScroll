@@ -2063,6 +2063,7 @@ export default function UniversalPlayer({
      qu'on ne l'a pas demandee, une seule fois par montage. */
   const repriseRef = useRef<VideoGardee | null | undefined>(undefined);
   const repriseSrcRef = useRef("");
+  const videoRepriseRef = useRef<HTMLVideoElement | null>(null);
   const subsMemoRef = useRef<{ key: string; value: any[] } | null>(null);
 
   // Apply our hls.js tuning the moment the HLS provider is created. Setting
@@ -2152,6 +2153,7 @@ export default function UniversalPlayer({
     const reprise = repriseRef.current;
     if (reprise && provider?.video === reprise.video) {
       repriseRef.current = null;
+      videoRepriseRef.current = reprise.video;
       reprise.video.preload = "auto";
       diag("video-reprise", { rs: reprise.video.readyState, ct: reprise.video.currentTime });
       window.setTimeout(() => rejoue(reprise.video), 0);
@@ -3432,7 +3434,8 @@ export default function UniversalPlayer({
       const la = v && v.readyState >= 2 && !v.seeking && v.videoWidth && v.currentTime >= image.pos - 1.5;
       if (!la) depuis = 0;
       else if (!depuis) depuis = Date.now();
-      else if (Date.now() - depuis > 400) fini();
+      // Reprise de la fiche : deja decodee, deux images d'ecran suffisent.
+      else if (Date.now() - depuis > (v === videoRepriseRef.current ? 50 : 400)) fini();
     };
     tour();
     const id = window.setInterval(tour, 60);
