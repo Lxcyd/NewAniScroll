@@ -4706,6 +4706,8 @@ export default function UniversalPlayer({
      marche, 0,1 s apres sa premiere image (12/12/2026). Une vraie relance passe
      par `streamData` nul, qui efface ce repere. */
   const embedServiRef = useRef<string | null>(null);
+  /** Statut HTTP par lequel l'hote a refuse la page d'embed (404, 503). */
+  const refusHoteRef = useRef<number | null>(null);
   useEffect(() => {
     const ce = streamData?.clientExtract;
     const multipart = ce?.type === "vidmoly-multipart";
@@ -4737,6 +4739,7 @@ export default function UniversalPlayer({
       setClientStatus("ok");
       return;
     }
+    refusHoteRef.current = null;
     setClientStatus("pending");
     setClientStream(null);
     const ac = new AbortController();
@@ -4823,6 +4826,7 @@ export default function UniversalPlayer({
             "[UniversalPlayer] client vidmoly extraction failed:",
             res.error,
           );
+          refusHoteRef.current = (res as any).refus ?? null;
           setClientStatus("failed");
         }
       } catch (e: any) {
@@ -4847,7 +4851,11 @@ export default function UniversalPlayer({
   }, [streamData]);
 
   useEffect(() => {
-    if (clientStatus === "failed" && streamData?.carte) onError?.("carte");
+    if (clientStatus !== "failed") return;
+    const refus = refusHoteRef.current;
+    /* 503 = l'hote reencode cette video : /source rendrait la meme adresse. */
+    if (streamData?.carte && refus !== 503) onError?.("carte");
+    else if (refus) onError?.(`Embed HTTP ${refus}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientStatus, streamData]);
 

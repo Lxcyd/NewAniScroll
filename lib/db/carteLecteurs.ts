@@ -103,7 +103,8 @@ export function lisCopies(
     if (!vivant) {
       if (bons.every((l) => l[1] === "mort"))
         verdicts.set(id, { v: "absent", vu: Math.max(...bons.map((l) => Number(l[2]) || 0)) / 1000 });
-      else verdicts.set(id, { v: "probable", vu: 0 });
+      // Un reencodage chez l'hote (« Video Processing », 503) ne se lit pas.
+      else if (!bons.every((l) => /^(traitement|inconnu:503|mort)$/.test(String(l[1])))) verdicts.set(id, { v: "probable", vu: 0 });
       continue;
     }
     verdicts.set(id, { v: "ok", vu: (Number(vivant[2]) || 0) / 1000 });

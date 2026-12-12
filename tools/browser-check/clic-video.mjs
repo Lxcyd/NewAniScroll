@@ -2,6 +2,7 @@
 //   EP=5 : cliquer le lien de l'episode 5 (liste de la fiche) au lieu de « Regarder ».
 //   MOBILE=1 : telephone emule (4G). Le resultat dit aussi si la barre du haut (#nprogress) a paru.
 //   POPUP=1 : ouvrir la fiche en pop-up depuis l'accueil (lien injecte, clic reel) ; les temps partent de l'ouverture.
+//   BLOQUE='*voembed.net*' : panne simulee (adresses refusees) ; la bascule doit trouver un autre lecteur.
 //   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
 //   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
 //   GPU=1 : avec la carte graphique (sinon rendu logiciel : la lumiere d'ambiance y bloque parfois 1 s).
@@ -40,6 +41,7 @@ const cdp = (method, params = {}) => new Promise((res) => { const id = ++n; wait
 const ev = async (expr) => (await cdp("Runtime.evaluate", { expression: expr, returnByValue: true })).result?.result?.value;
 
 await cdp("Network.enable");
+if (process.env.BLOQUE) await cdp("Network.setBlockedURLs", { urls: process.env.BLOQUE.split(",") });
 await cdp("Runtime.enable");
 await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
 await cdp("Page.enable");

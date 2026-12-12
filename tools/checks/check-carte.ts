@@ -34,6 +34,9 @@ assert.ok(c.absent.includes(AS) && !c.sources, "lien mort : absent");
 c = carte([as("inconnu", 0)], []);
 assert.ok(c.probable?.includes(AS) && !c.ok.length && !c.absent.length, "lien non controle : probable, jamais ok");
 
+c = carte([as("inconnu:503", 0)], []);
+assert.ok(!c.probable && !c.absent.length, "video en reencodage : ni proposee, ni declaree absente");
+
 c = carte([as("vivant", T, { note: "verify:ok", fiche: 2 })], []);
 assert.ok(c.ok.includes(AS) && !c.sources, "correspondance non alignee : pas d'adresse directe");
 c = carte([as("vivant", T, { dir: "saison1hs" })], []);
