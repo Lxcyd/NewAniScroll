@@ -36,7 +36,7 @@ import { parsePanneau, premiere, adresseReelle } from "../../anime-sama/format-p
 // it returned a hard failure on every call, and had been doing so silently for
 // the whole top50 batch. Measured 2026-08-08: this URL 404s example.com.
 const WORKER = "https://proxy.aniscroll.com";
-const BASE = "https://anime-sama.to";
+const BASE = "https://anime-sama.tv";
 const VOIRANIME_BASE = "https://voiranime.cx";
 // `ansembed.net` is Vidmoly white-labelled: the same embed page (its own
 // <title>, cdn.staticmoly.me assets) serving the same …/hls2/…/master.m3u8.
@@ -156,7 +156,7 @@ async function viaWorker(url) {
   return r.text();
 }
 
-// anime-sama.to is itself Cloudflare-proxied, so a request FROM a Cloudflare
+// anime-sama.tv is itself Cloudflare-proxied, so a request FROM a Cloudflare
 // Worker's data-center IP TO it gets blocked with Cloudflare error 1042
 // ("data-center to data-center" abuse protection) — this is independent of
 // whether the worker code is correct, and isn't something the worker can route

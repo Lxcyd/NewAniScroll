@@ -92,7 +92,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
   }
 }
 
-// anime-sama.to sits behind Cloudflare "I'm Under Attack" — every direct
+// anime-sama.tv sits behind Cloudflare "I'm Under Attack" — every direct
 // fetch from a Vercel AWS IP returns 403, so server-side scraping is dead
 // in the water. The Cloudflare Worker that already proxies HLS segments
 // runs on Cloudflare's own network, where anime-sama allows the request
@@ -100,7 +100,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
 // scrape still works in production.
 //
 // PROXY_BASE defaults to the Cloudflare Worker (env var still overrides).
-// anime-sama.to 403s direct Vercel fetches, so routing the scrape through the
+// anime-sama.tv 403s direct Vercel fetches, so routing the scrape through the
 // Worker's Cloudflare IPs is what makes server-side scraping work in prod.
 // Hardcoded default (not "") because the env var proved unreliable — see
 // UniversalPlayer for the full story.
@@ -757,7 +757,9 @@ async function getFrembedStream(serverKey, aniId, episode) {
    chaque passage dans ce fichier. */
 
 // â”€â”€ Anime-Sama (VF + VOSTFR) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const ANIMESAMA_BASE = "https://anime-sama.to";
+// Domaine tournant (.to -> .tv le 12/12/2026). Reference officielle : https://anime-sama.pw/
+// A changer partout d'un coup : git grep "anime-sama\.tv"
+const ANIMESAMA_BASE = "https://anime-sama.tv";
 // In-memory caches to avoid AniList rate limits from parallel pre-check probes
 const seasonCache = new Map();
 const slugCache = new Map();
@@ -1205,7 +1207,7 @@ async function resolveAnimeSamaHeuristically(
 
     // 3. Try to find the right season/episode
     // Fetch the anime detail page to get season list (routed via worker —
-    // anime-sama.to 403s direct Vercel fetches).
+    // anime-sama.tv 403s direct Vercel fetches).
     const detailRes = await fetchViaWorker(`${ANIMESAMA_BASE}/catalogue/${slug}/`);
     if (!detailRes.ok) {
       console.error(`[anime-sama] ${serverKey} detail page ${detailRes.status} for slug=${slug}`);

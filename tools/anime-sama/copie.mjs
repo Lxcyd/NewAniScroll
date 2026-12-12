@@ -31,7 +31,9 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   return [k, v ?? "1"];
 }));
 const WORKER = process.env.PROXY_BASE || "https://proxy.aniscroll.com";
-const AS = "https://anime-sama.to";
+// Domaine tournant (.to -> .tv le 12/12/2026). Reference officielle : https://anime-sama.pw/
+// A changer partout d'un coup : git grep "anime-sama\.tv"
+const AS = "https://anime-sama.tv";
 const CONC = Number(args.concurrence || 12); // fiches en cours a la fois
 // Liens hors temoins controles par nuit (le reste attend son tour).
 let budgetVie = Number(args["budget-vie"] || 4000);

@@ -97,7 +97,7 @@ if (process.env.OPED_DIRECT === "1") {
   };
 }
 
-const BASE = "https://anime-sama.to";
+const BASE = "https://anime-sama.tv";
 const VOIRANIME_BASE = "https://voiranime.cx";
 // `ansembed.net` is Vidmoly white-labelled: the same embed page (its own
 // <title>, cdn.staticmoly.me assets) serving the same …/hls2/…/master.m3u8.
@@ -224,7 +224,7 @@ async function viaWorker(url) {
   return r.text();
 }
 
-// anime-sama.to is itself Cloudflare-proxied, so a request FROM a Cloudflare
+// anime-sama.tv is itself Cloudflare-proxied, so a request FROM a Cloudflare
 // Worker's data-center IP TO it gets blocked with Cloudflare error 1042
 // ("data-center to data-center" abuse protection) — this is independent of
 // whether the worker code is correct, and isn't something the worker can route

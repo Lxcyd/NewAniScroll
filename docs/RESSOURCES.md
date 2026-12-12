@@ -223,7 +223,7 @@ Sites de franchise : [GUNDAM.INFO](https://en.gundam-official.com), [Kanzenshuu]
 Etat des lecteurs : **[lib/lecteurs.json](../lib/lecteurs.json)** (seule source).
 Pour memoire, les hotes croises dans le code :
 frembed (`frembed.*`, domaine tournant), megaplay (`megaplay.buzz`), ansembed,
-vidmoly (`vidmoly.to/.net`), anime-sama (`anime-sama.to`), voir-anime
+vidmoly (`vidmoly.to/.net`), anime-sama (`anime-sama.tv`), voir-anime
 (`voiranime.cx` depuis le 13/11/2026 ; `voir-anime.to` ne resout plus), sibnet ☠️, uqload ☠️, sendvid ☠️, animepahe/kwik ☠️,
 aniwatchtv, megaup, embed4me, mewstream.
 
@@ -237,7 +237,9 @@ CORS `https://anizone.to` seul sur tout, Worker Cloudflare refuse (403). Lu en
 HLS NATIF (no-cors). Aucun id AniList/MAL ; recherche par le composant Livewire
 `pages.anime-index` (`?search=` en GET ne marche pas).
 
-**anime-sama** (`anime-sama.to`) — analyse le 30/10/2026. N'heberge rien :
+**anime-sama** (`anime-sama.tv` depuis le 12/12/2026, avant `.to` ; domaine
+tournant, l'adresse du moment est toujours sur <https://anime-sama.pw/>, qui liste
+aussi les faux sites) — analyse le 30/10/2026. N'heberge rien :
 `/catalogue/<slug>/<saison>/<langue>/episodes.js` declare `eps1…epsN`, des
 tableaux d'URL d'embed tiers, et la page les pose tels quels dans une iframe
 (`setPlayerSrc`, js/contenu/videos.js). Ce fichier rend 403 sans les en-tetes

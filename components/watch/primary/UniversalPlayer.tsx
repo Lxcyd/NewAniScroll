@@ -4704,7 +4704,7 @@ export default function UniversalPlayer({
   useEffect(() => {
     const ce = streamData?.clientExtract;
     const multipart = ce?.type === "vidmoly-multipart";
-    if (!multipart && ce?.embedUrl && embedServiRef.current === ce.embedUrl) return;
+    if (ce?.type === "vidmoly" && ce.embedUrl && embedServiRef.current === ce.embedUrl) return;
     embedServiRef.current = null;
     if (!ce || (ce.type !== "vidmoly" && !multipart)) {
       setClientStatus("idle");
@@ -4721,7 +4721,7 @@ export default function UniversalPlayer({
        est deja terminee : meme raccourci, sans passer par « pending ». */
     const dejaFaite = multipart ? null : clientVidmoly.takeWarmVidmolySync(ce.embedUrl);
     if (dejaFaite?.masterUrl) {
-      embedServiRef.current = ce.embedUrl;
+      embedServiRef.current = (ce as { embedUrl: string }).embedUrl;
       setClientStream({
         url: dejaFaite.masterUrl,
         quality: "auto",
@@ -4801,7 +4801,7 @@ export default function UniversalPlayer({
         clearTimeout(timeout);
         if (res.masterUrl) {
           revokeMerged = (res as any).revoke ?? null;
-          if (!multipart) embedServiRef.current = ce.embedUrl;
+          if (ce.type === "vidmoly") embedServiRef.current = ce.embedUrl;
           setClientStream({
             url: res.masterUrl,
             quality: "auto",
