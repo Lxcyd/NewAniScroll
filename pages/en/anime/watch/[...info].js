@@ -45,11 +45,19 @@ const UniversalPlayer = dynamic(
   () => import("@/components/watch/primary/UniversalPlayer"),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex-center aspect-video w-full h-full bg-black rounded-card ring-1 ring-white/5" />
-    ),
+    /* Le composant charge n'a pas encore ses props : l'image de la page passe
+       par `imageDeLaPage`. */
+    loading: () =>
+      imageDeLaPage ? (
+        <AttenteImage image={imageDeLaPage} />
+      ) : (
+        <div className="flex-center aspect-video w-full h-full bg-black rounded-card ring-1 ring-white/5" />
+      ),
   }
 );
+let imageDeLaPage = null;
+import { AttenteImage } from "@/components/watch/primary/PremiereImage";
+import { abandonneImage, premiereImage } from "@/lib/watch/premiereImage";
 import PlayerErrorBoundary from "@/components/watch/primary/PlayerErrorBoundary";
 import { setPlayerFullscreen } from "@/lib/player/playerFullscreen";
 import { useWatchProvider } from "@/lib/context/watchPageProvider";
@@ -488,6 +496,7 @@ export default function Watch({
       preloadPlayerCode();
       // Le lecteur invisible de la fiche rend ses fichiers au vrai.
       libereVideoNative();
+      abandonneImage();
     }
     return null;
   });
@@ -3173,6 +3182,20 @@ export default function Watch({
   const posterPreload =
     episodeNavigation?.playing?.imgHd || episodeNavigation?.playing?.img || null;
 
+  /* La premiere image preparee par la fiche, pour CE lecteur et CETTE position
+     (lib/watch/premiereImage). Avant que le lecteur soit choisi (premier
+     rendu), celui que la fiche a retenu. Un lien horodate vise ailleurs. */
+  const imagePrete = useMemo(() => {
+    if (typeof window === "undefined" || !aniId) return null;
+    if (/[?&]tf?=/.test(window.location.search)) return null;
+    const lecteur = serverResolved ? activeServer : getPlannedServer(aniId);
+    return premiereImage(
+      sourceKey(aniId, parseInt(epiNumber), lecteur, dub ? "dub" : "sub"),
+      getResumeTime(aniId, epiNumber),
+    );
+  }, [aniId, epiNumber, dub, serverResolved, activeServer]);
+  if (typeof window !== "undefined") imageDeLaPage = imagePrete;
+
   // ── Player ───────────────────────────────────────────────────
   // Memoized JSX — recomputes ONLY when player-relevant state changes.
   // Wrapping as a function component (`function Player(){}` defined inside Watch)
@@ -3198,6 +3221,7 @@ export default function Watch({
           />
         );
       }
+      if (imagePrete) return <AttenteImage image={imagePrete} />;
       return (
         <div className="flex-center aspect-video w-full h-full relative">
           <SpinLoader />
@@ -3252,6 +3276,7 @@ export default function Watch({
             sourceMs={sourceMsRef.current}
             pageMs={pageMsRef.current}
             poster={posterUrl}
+            image={imagePrete}
             serverId={server.id}
             nextEpisodeHref={nextEpisodeHref}
             prevEpisodeHref={prevEpisodeHref}
@@ -3315,7 +3340,7 @@ export default function Watch({
     // (which changes on every chat/presence update) — otherwise the player
     // rebuilds on each message, restarting playback and breaking sync.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t]);
+  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
 
   // ── Render ───────────────────────────────────────────────────
   // The Watch-Party panel. Rendered in two places: on mobile it sits in the

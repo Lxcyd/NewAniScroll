@@ -158,6 +158,13 @@ export function prechargeSegmentDebut(
   return enVol.get(cle(url))?.debut ?? p;
 }
 
+/** Une COPIE du segment, sans le prendre : l'original reste au lecteur
+    (decodage de la premiere image, lib/watch/premiereImage). */
+async function copieSegment(url: string): Promise<ArrayBuffer | null> {
+  await enVol.get(cle(url))?.p;
+  return magasin.get(cle(url))?.buf.slice(0) ?? null;
+}
+
 /** Prend le segment (usage unique), ou `null`. */
 export function prendSegment(url: string): ArrayBuffer | null {
   const k = cle(url);
@@ -263,7 +270,7 @@ export class FragAvecMemoire {
     vol.abonnes.add(avance);
     Promise.resolve().then(avance);
   }
-  private sert(buf: ArrayBuffer, contexte: any, config: any, rappels: any) {
+  protected sert(buf: ArrayBuffer, contexte: any, config: any, rappels: any) {
     this.inner.context = contexte;
     const stats = this.inner.stats;
     const debut = performance.now();
@@ -310,5 +317,16 @@ export class FragAvecMemoire {
   }
   getResponseHeader(nom: string) {
     return this.inner.getResponseHeader?.(nom) ?? null;
+  }
+}
+
+/** Le chargeur du decodeur de la premiere image : une copie de la memoire, et
+    JAMAIS le reseau. Un segment absent reste sans reponse ; c'est l'appelant
+    qui a un delai. */
+export class FragCopie extends FragAvecMemoire {
+  load(contexte: any, config: any, rappels: any) {
+    void copieSegment(contexte?.url || "").then((buf) => {
+      if (buf && !this.fini) this.sert(buf, contexte, config, rappels);
+    });
   }
 }

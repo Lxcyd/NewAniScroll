@@ -175,6 +175,8 @@ export function libereVideoNative(): void {
 export function prechargeVideoNative(
   source: { native?: NativeMaster; audioLang?: string | null } | null | undefined,
   at = 0,
+  /** Appele une fois, l'image de `at` decodee (lib/watch/premiereImage). */
+  surImage?: (v: HTMLVideoElement) => void,
 ): void {
   const m = source?.native;
   if (!m || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
@@ -197,7 +199,10 @@ export function prechargeVideoNative(
   let pret = 0;
   const vu = () => {
     if (v.readyState < 3 || v.seeking || Math.abs(v.currentTime - at) > 1) return;
-    pret = pret || Date.now();
+    if (!pret) {
+      pret = Date.now();
+      surImage?.(v);
+    }
     if (Date.now() - pret < CHAUFFE_MS) return;
     dejaVideo.set(cle, Date.now());
     moi.fin();

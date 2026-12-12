@@ -105,6 +105,8 @@ import {
 } from "@/lib/watch/nativeHls";
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
+import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
+import { frameLooksReal, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
 import * as clientVidmoly from "@/lib/clientVidmoly";
 
 // Trace logger — off by default. Set NEXT_PUBLIC_DEBUG_SOURCE=1 to surface the
@@ -191,6 +193,9 @@ export type UniversalStreamData = {
 type Props = {
   streamData: UniversalStreamData | null;
   poster?: string;
+  /** La premiere image de la video, decodee d'avance par la fiche : affichee
+   *  jusqu'a ce que la video ait peint la sienne. Lue au montage seulement. */
+  image?: ImagePrete | null;
   /** Temps qu'a pris la resolution de la source (/api/v2/source), en ms — 0
    *  quand elle sortait deja du cache de prechauffage. Affiche dans l'overlay
    *  « stats for nerds », premier poste du decoupage du demarrage. */
@@ -570,22 +575,6 @@ function getOutroStart(
  * Melange temporel : moitie-moitie avec la frame precedente, pour adoucir les
  * coupes de plan.
  */
-/** Luminance moyenne (0-255) sous laquelle une frame est tenue pour noire.
- *  Assez haut pour couvrir un noir "sale" d'encodage, assez bas pour qu'un
- *  plan de nuit reste une image. */
-const BLACK_FRAME = 12;
-/** Et le meme seuil par le haut : certains encodages ouvrent sur un fondu au
- *  BLANC, qui ne cache pas moins qu'un fondu au noir.
- *  Le blanc demande une precaution que le noir n'exige pas. Un plan tres
- *  lumineux — neige, ciel d'ete, page blanche — monte facilement a 200 de
- *  moyenne, alors qu'un vrai plan de nuit descend rarement sous 12 : le seuil
- *  seul suffit d'un cote et pas de l'autre. On exige donc en plus que l'image
- *  soit PLATE (cf. `frameSpread`) — un fondu au blanc n'a aucun relief, un ciel
- *  en a toujours un peu. */
-const WHITE_FRAME = 243;
-/** Ecart max-min de luminance au-dela duquel une frame claire a du relief, donc
- *  du contenu. Mesure sur les 144 echantillons du 16x9. */
-const FLAT_FRAME = 10;
 /** Attente entre les deux lectures qui doivent s'accorder avant que la
  *  vignette couvre quoi que ce soit — et delai laisse a une frame fraichement
  *  decodee pour etre peinte avant qu'on la lise. */
@@ -616,48 +605,6 @@ const RUNWAY_S = 20;
 /** Passe ce delai, l'hote n'a pas su prendre 20 s d'avance. C'est un fait, et
  *  il vaut d'etre enregistre — pas ignore. */
 const RUNWAY_TIMEOUT_MS = 45_000;
-
-/** Luminance moyenne et amplitude de l'image courante, reduite a 16x9, Rec.709.
- *  `null` = canvas teinte : le flux ne repond pas d'en-tete CORS et ses pixels
- *  sont illisibles. Le DESSIN passe, c'est la RELECTURE qui est interdite, et
- *  il n'y a aucun contournement cote element. */
-const frameStats = (
-  source: HTMLVideoElement,
-): { moyenne: number; amplitude: number } | null => {
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = 16;
-    canvas.height = 9;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(source, 0, 0, 16, 9);
-    const { data } = ctx.getImageData(0, 0, 16, 9);
-    let sum = 0;
-    let min = 255;
-    let max = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const l = data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-      sum += l;
-      if (l < min) min = l;
-      if (l > max) max = l;
-    }
-    return { moyenne: sum / (data.length / 4), amplitude: max - min };
-  } catch {
-    return null;
-  }
-};
-
-/** La premiere image montre-t-elle quelque chose ? `null` = illisible, on ne
- *  tranche pas. Un fondu au noir comme un fondu au blanc repondent `false` :
- *  dans les deux cas il n'y a rien a voir, et c'est la vignette de l'episode
- *  qui prend la place. */
-const frameLooksReal = (source: HTMLVideoElement): boolean | null => {
-  const s = frameStats(source);
-  if (!s) return null;
-  if (s.moyenne <= BLACK_FRAME) return false;
-  if (s.moyenne >= WHITE_FRAME && s.amplitude <= FLAT_FRAME) return false;
-  return true;
-};
 
 /* Memoire des verdicts. Une ouverture ne change pas : un fichier deja mesure
    n'a pas a l'etre deux fois, et le second visionnage pose la vignette
@@ -698,23 +645,31 @@ const memoWrite = (path: string, lit: boolean) => {
   }
 };
 
+/** Ce qui est A L'ECRAN avant la lecture, donc ce que la lumiere projette. */
+type Ecran = "noir" | "image" | "vignette" | "video";
+
 function LiveAmbient({
   playerRef,
-  lit,
+  ecran,
+  image,
+  sansCors,
   blur,
 }: {
   playerRef: React.RefObject<MediaPlayerInstance>;
   /** Flou, sur l'echelle de l'extension (leur `blur2`, 5-100). */
   blur: number;
-  /** La premiere image du fichier est-elle une vraie image ?
-   *  `false` (noir mesure) est le seul cas ou l'ambient prend la vignette pour
-   *  source avant le premier play : c'est le seul ou elle est a l'ecran.
-   *  `true` comme `null` laissent la video, qui montre alors quelque chose. */
-  lit: boolean | null;
+  ecran: Ecran;
+  image: ImagePrete | null;
+  /** Flux sans en-tete CORS : WebGL le refusera, on part en 2D. */
+  sansCors: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const blurRef = useRef(blur);
   blurRef.current = blur;
+  /* Par ref : en dependance de l'effet, chaque changement detruisait le moteur
+     et en remontait un — la lumiere s'eteignait puis se rallumait. */
+  const vueRef = useRef({ ecran, image, sansCors });
+  vueRef.current = { ecran, image, sansCors };
 
   useEffect(() => {
     const root = rootRef.current;
@@ -724,8 +679,14 @@ function LiveAmbient({
     let engine: AmbilightEngine | null = null;
     /* WebGL d'abord ; leur projecteur 2D si WebGL manque, ou des que le flux
        s'avere cross-origin sans CORS (refuse par texImage2D, pas par le 2D). */
+    /* L'ancien moteur reste affiche jusqu'au premier dessin du nouveau : le
+       detruire d'abord eteignait la lumiere le temps de la construction. */
+    let ancien: AmbilightEngine | null = null;
     const build = async (webGL: boolean) => {
-      engine?.destroy();
+      if (engine) {
+        ancien?.destroy();
+        ancien = engine;
+      }
       engine = null;
       let next = new AmbilightEngine(root, blurRef.current, webGL);
       if (!(await next.init()) && webGL) {
@@ -736,7 +697,7 @@ function LiveAmbient({
       if (disposed) next.destroy();
       else engine = next;
     };
-    void build(true);
+    void build(!vueRef.current.sansCors);
 
     let raf = 0;
     let lastFrameTime = -1;
@@ -770,11 +731,9 @@ function LiveAmbient({
        toujours — alors que la video, servie avec CORS, passe. Un seul verdict
        pour les deux faisait dessiner TOUTE la lecture par leur projecteur 2D
        des que la vignette avait ete refusee (03/10). */
-    const webGLFor = { video: true, poster: true };
+    const webGLFor = { video: !vueRef.current.sansCors, image: !vueRef.current.sansCors, poster: true };
     let building = false;
     const rebuild = (webGL: boolean) => {
-      engine?.destroy();
-      engine = null;
       lastFrameTime = -1;
       lastPoster = "";
       building = true;
@@ -787,18 +746,22 @@ function LiveAmbient({
       src: CanvasImageSource,
       w: number,
       h: number,
-      kind: "video" | "poster",
+      kind: "video" | "image" | "poster",
     ) => {
       const e = engine;
       if (!e) return;
       // Le moteur courant n'est pas celui que cette source demande : on le
       // remplace, la source sera dessinee au tour suivant.
       if (e.webGL !== webGLFor[kind]) return rebuild(webGLFor[kind]);
+      // Avant le dessin : `destroy` efface le filtre que le nouveau va poser.
+      ancien?.destroy();
+      ancien = null;
       e.setBlur(blurRef.current);
       if (!e.draw(src, w, h) && e.webGL) {
         webGLFor[kind] = false;
-        rebuild(false);
+        return rebuild(false);
       }
+      root.style.opacity = "1"; // fondu a la premiere couleur
     };
 
     const tick = (now: number) => {
@@ -813,14 +776,22 @@ function LiveAmbient({
       const playerEl = playerRef.current?.el as HTMLElement | undefined;
       const video = playerEl?.querySelector("video") as HTMLVideoElement | null;
 
-      /* Tant que la lecture n'a pas commence, la source est la VIGNETTE de
-         l'episode et non la video : la premiere frame de la plupart des
-         encodages est noire, et un noir n'a aucune couleur a projeter — d'ou une
-         page eteinte jusqu'au premier play. On lit l'image deja affichee par le
-         lecteur plutot que d'en charger une seconde.
-         Sauf quand cette premiere frame est une vraie image (`lit`) : elle dit
-         alors mieux que la vignette ce qu'on s'apprete a regarder, et c'est
-         elle qu'on projette, des l'arret. */
+      /* LA LUMIERE PROJETTE CE QUI EST A L'ECRAN, et rien d'autre (12/12/2026).
+         Tant que la video n'avait pas d'image, elle projetait la vignette de
+         l'episode derriere un ecran NOIR : les couleurs changeaient d'un coup
+         a l'arrivee de la vraie image (signale par Luc). Donc : l'image
+         preparee par la fiche tant qu'elle couvre, la vignette seulement
+         quand elle est affichee (ouverture vide), sinon rien. */
+      const vue = vueRef.current;
+      if (vue.ecran === "image" && vue.image) {
+        const c = vue.image.canvas;
+        const cleImage = `image|${blurRef.current}`;
+        if (cleImage === lastPoster) return;
+        lastPoster = cleImage;
+        lastFrameTime = -1;
+        paint(c, c.width, c.height, "image");
+        return;
+      }
       const usable =
         !!video && video.readyState >= 2 && video.videoWidth > 0;
       /* « Le spectateur regarde » ne se lit pas a la position : le balayage du
@@ -829,13 +800,9 @@ function LiveAmbient({
          vignette — page eteinte, exactement ce que la vignette evite.
          `played` ne ment pas : il ne se remplit qu'apres une vraie lecture. */
       const watched = usable && (!video!.paused || video!.played.length > 0);
-      /* La video est la source sauf quand la vignette la recouvre : ce que
-         l'ambient projette est ce que l'ecran montre, toujours. Une fois la
-         lecture commencee, la vignette n'est plus la et le verdict d'ouverture
-         ne compte plus — d'ou `watched`, qui ne se remplit qu'apres un vrai
-         play (la position, elle, ne dit pas qui l'a bougee). */
-      const live = usable && (watched || lit !== false);
+      const live = usable && (watched || vue.ecran === "video");
       if (!live) {
+        if (vue.ecran !== "vignette") return;
         const img = playerEl?.querySelector(
           "img.as-poster",
         ) as HTMLImageElement | null;
@@ -864,9 +831,10 @@ function LiveAmbient({
       disposed = true;
       cancelAnimationFrame(raf);
       io?.disconnect();
+      ancien?.destroy();
       engine?.destroy();
     };
-  }, [playerRef, lit]);
+  }, [playerRef]);
 
   /* Le calque est derriere le lecteur (z:-1) et ne recoit aucun clic : le
      lecteur cache le centre, ce qui deborde EST la lumiere. Leur moteur y
@@ -876,7 +844,9 @@ function LiveAmbient({
       ref={rootRef}
       aria-hidden
       className="pointer-events-none absolute inset-0"
-      style={{ zIndex: -1 }}
+      /* L'opacite est pilotee par le moteur (style direct) : React ne la
+         reecrit pas, sa valeur ici ne change jamais. */
+      style={{ zIndex: -1, opacity: 0, transition: "opacity 0.3s ease-out" }}
     />
   );
 }
@@ -1787,11 +1757,14 @@ function CenterPlayButton({
   autoplay,
   menuOpen,
   inParty,
+  couvert,
   onGesture,
 }: {
   playerRef: React.RefObject<MediaPlayerInstance>;
   autoplay: boolean;
   menuOpen: boolean;
+  /** La premiere image couvre l'attente : pas de roue par-dessus. */
+  couvert: boolean;
   /** True while in a Watch-party: the button is the guest's "join playback"
    *  gesture and must be shown even when autoplay is on, until they click it. */
   inParty: boolean;
@@ -1883,6 +1856,7 @@ function CenterPlayButton({
      (« pas de premiere image ») borne cette roue : elle ne peut pas tourner
      indefiniment sur un flux mort. */
   if (!pretALire) {
+    if (couvert) return null;
     return (
       <div
         className="pointer-events-none absolute inset-0 grid place-items-center"
@@ -1980,6 +1954,7 @@ function CenterPlayButton({
 export default function UniversalPlayer({
   streamData,
   poster,
+  image: imageRecue = null,
   sourceMs,
   pageMs,
   onError,
@@ -3342,12 +3317,64 @@ export default function UniversalPlayer({
      decouvrir pour la recouvrir 300 ms plus tard etait le defaut precedent.
      La mesure, elle, est JUSTE — verifiee le 29/08/2026 sur trois fichiers
      sans rapport, voir `firstFrameLit`. */
-  const ecran: "noir" | "vignette" | "video" =
-    !videoAUneImage || firstFrameLit === undefined
-      ? "noir"
-      : firstFrameLit === false
-        ? "vignette"
-        : "video";
+
+  /* LA PREMIERE IMAGE PREPAREE PAR LA FICHE (12/12/2026). Elle couvre tout ce
+     qui precede la video — plus de noir — et s'en va quand la video a PEINT
+     une image a la bonne position : la meme, donc rien ne se voit.
+     Retenue au montage : la position de reprise avance pendant la lecture. */
+  const [image] = useState<ImagePrete | null>(imageRecue);
+  // Ouverture vide, lecture manuelle : la vignette, et sans attendre la mesure.
+  const imageVide = image?.lit === false && !autoplay;
+  const [peinte, setPeinte] = useState(false);
+  useEffect(() => {
+    if (!image || peinte || !playerElState) return;
+    let mort = false;
+    let video: any = null;
+    let depuis = 0;
+    const fini = () => {
+      if (!mort) setPeinte(true);
+    };
+    const suit = (v: any) =>
+      v.requestVideoFrameCallback?.((_: number, m: any) => {
+        if (mort || v !== video) return;
+        if (m.mediaTime >= image.pos - 1.5) fini();
+        else suit(v);
+      });
+    const tour = () => {
+      const v: any = playerElState.querySelector("video");
+      if (v !== video) {
+        video = v;
+        depuis = 0;
+        if (v) suit(v);
+      }
+      // Repli : image peinte avant l'abonnement, ou navigateur sans l'API.
+      const la = v && v.readyState >= 2 && !v.seeking && v.videoWidth && v.currentTime >= image.pos - 1.5;
+      if (!la) depuis = 0;
+      else if (!depuis) depuis = Date.now();
+      else if (Date.now() - depuis > 400) fini();
+    };
+    tour();
+    const id = window.setInterval(tour, 60);
+    // Un flux qui ne vient pas ne laisse pas une image figee sans fin.
+    const plafond = window.setTimeout(fini, 15_000);
+    return () => {
+      mort = true;
+      window.clearInterval(id);
+      window.clearTimeout(plafond);
+    };
+  }, [image, peinte, playerElState]);
+
+  const ecran: Ecran = imageVide
+    ? "vignette"
+    : image && !peinte
+      ? "image"
+      : image
+        ? "video"
+        : !videoAUneImage || firstFrameLit === undefined
+          ? "noir"
+          : firstFrameLit === false
+            ? "vignette"
+            : "video";
 
   /* Chemin 1 — le flux est illisible d'avance (`noCors`).
      La question part DES QUE l'adresse du flux est connue : ni le lecteur ni sa
@@ -6693,6 +6720,12 @@ export default function UniversalPlayer({
     ? iframeRaw.replace(/^(https?:\/\/)(?:www\.)?vidmoly\.(?:to|biz|net)\//i, "$1voembed.net/")
     : null;
 
+  /* Extraction en cours, ou source pas encore posee : la premiere image si la
+     fiche l'a preparee, sinon le texte. */
+  if (image && !streamData?.error && (wantsClientExtract ? clientStatus !== "ok" : !streamData)) {
+    return <AttenteImage image={image} />;
+  }
+
   if (wantsClientExtract && clientStatus !== "ok") {
     return (
       <div className="flex-center aspect-video w-full h-full bg-black text-white/40 font-karla">
@@ -7292,13 +7325,15 @@ export default function UniversalPlayer({
     <div
       className={`relative h-full w-full${
         isFullscreen ? " aniscroll-player-fs" : ""
-      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}`}
+      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" ? " as-image-couvre" : ""}`}
       style={{ isolation: "isolate" }}
     >
       {ambientEnabled && (
         <LiveAmbient
           playerRef={playerRef}
-          lit={firstFrameLit ?? null}
+          ecran={ecran}
+          image={image}
+          sansCors={!!bestStream!.noCors}
           blur={ctxAmbientBlur}
         />
       )}
@@ -7361,7 +7396,7 @@ export default function UniversalPlayer({
         // trade-off: LiveAmbient canvas sampling tainted, falls back to
         // StaticGlow on these sources.
         {...(bestStream!.noCors ? {} : { crossorigin: "anonymous" })}
-        aspectRatio={videoRatio || "16/9"}
+        aspectRatio={videoRatio || ratioImage(image) || "16/9"}
         // A new stream can be a different shape — drop the previous
         // measurement so we never stretch the new video into the old box.
         onSourceChange={() => setVideoRatio(null)}
@@ -7424,7 +7459,7 @@ export default function UniversalPlayer({
               justement celui ou le calque s'en va. */}
           {poster && (
             <div
-              className={`as-cover${ecran === "video" ? " as-cover-off" : ""}`}
+              className={`as-cover${ecran === "video" || ecran === "image" ? " as-cover-off" : ""}`}
               aria-hidden
             >
               <img
@@ -7440,6 +7475,7 @@ export default function UniversalPlayer({
               />
             </div>
           )}
+          {image && !imageVide && <PremiereImage image={image} off={peinte} />}
           {subtitleTracks.map((t, i) => (
             <Track
               key={t.src}
@@ -7794,6 +7830,7 @@ export default function UniversalPlayer({
         autoplay={autoplay}
         menuOpen={vdsMenuOpen}
         inParty={!!party}
+        couvert={ecran === "image"}
         onGesture={() => {
           partyGestureRef.current = true;
         }}

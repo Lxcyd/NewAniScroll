@@ -18,8 +18,9 @@ import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin } from "./streamUrl";
 import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
-import { prechargeSegment, prechargeSegmentDebut } from "./segmentPreload";
+import { prechargeSegment, prechargeSegmentDebut, segmentEnMemoire } from "./segmentPreload";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
+import { prepareImage, retiensImage } from "./premiereImage";
 import { sleep } from "@/lib/utils/sleep";
 
 type CacheEntry = { data: any; at: number };
@@ -277,6 +278,7 @@ export async function warmChain(
        n'importe quel flux direct. Sans ca, le seul lecteur qu'on ne validait
        pas etait celui par defaut. */
     let ok: boolean;
+    const image = sourceKey(params.aniId, params.episode, server, params.sub);
     const ce = data.clientExtract;
     if (ce?.type === "vidmoly" && ce.embedUrl) {
       const master = await peekWarmVidmoly(ce.embedUrl);
@@ -284,14 +286,14 @@ export async function warmChain(
         ? await warmStream(
             { streams: [{ url: master, isM3U8: true, directUrl: true }] },
             opts.signal,
-            { at, plein: opts.plein },
+            { at, plein: opts.plein, image },
           )
         : false;
     } else if (ce) {
       // Multipart : on ne prechauffe pas, mais on ne le declare pas mort non plus.
       ok = true;
     } else {
-      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein });
+      ok = await warmStream(data, opts.signal, { at, plein: opts.plein, viaProxy: opts.plein, image });
     }
     if (opts.signal?.aborted) return false;
     if (!ok) {
@@ -345,7 +347,14 @@ export async function warmChain(
 export async function warmStream(
   streamData: any,
   signal?: AbortSignal,
-  opts: { viaProxy?: boolean; at?: number; plein?: boolean } = {},
+  opts: {
+    viaProxy?: boolean;
+    at?: number;
+    plein?: boolean;
+    /** Cle sous laquelle garder la premiere image decodee (`sourceKey`), en
+        `plein` seulement (cf. lib/watch/premiereImage). */
+    image?: string;
+  } = {},
 ): Promise<boolean> {
   const source = streamData?.sources?.[0] ?? streamData?.streams?.[0];
   if (!source?.url) return false;
@@ -356,7 +365,8 @@ export async function warmStream(
      remplir le cache HTTP : les playlists toujours (`prechargeNatif`), et les
      images par un lecteur invisible en `plein` (`prechargeVideoNative`). */
   if (source.native) {
-    if (opts.plein) prechargeVideoNative(source, opts.at || 0);
+    const { image, at = 0 } = opts;
+    if (opts.plein) prechargeVideoNative(source, at, image ? (v) => retiensImage(image, at, v) : undefined);
     else prechargeNatif(source);
     return true;
   }
@@ -425,6 +435,8 @@ export async function warmStream(
       // Les suivants apres le premier : il garde toute la bande passante.
       void (async () => {
         await prechargeSegment(premier, init as any);
+        // Pris entre-temps par le lecteur : plus rien a decoder d'avance.
+        if (opts.image && segmentEnMemoire(premier)) void prepareImage(opts.image, baseUrl, at);
         for (const s of video.segments.slice(1)) await prechargeSegment(absolu(s, baseUrl), init as any);
       })();
       /* Frembed met le son dans une piste A PART : sans elle, l'image attendait
@@ -515,13 +527,14 @@ export async function chaufferPourClic(
   const data = getPrefetchedSource(sourceKey(aniId, episode, server, sub));
   if (!data) return;
   const at = getResumeTime(aniId, episode);
+  const image = sourceKey(aniId, episode, server, sub);
   const ce = data.clientExtract;
   if (ce?.type === "vidmoly" && ce.embedUrl) {
     const { warmVidmolyClient } = await import("../clientVidmoly");
     warmVidmolyClient(ce.embedUrl, { maxAgeMs: 40_000 });
     const master = await peekWarmVidmoly(ce.embedUrl);
-    if (master) await warmStream({ streams: [{ url: master, isM3U8: true, directUrl: true }] }, undefined, { at, plein: true });
+    if (master) await warmStream({ streams: [{ url: master, isM3U8: true, directUrl: true }] }, undefined, { at, plein: true, image });
     return;
   }
-  if (!ce) await warmStream(data, undefined, { at, plein: true, viaProxy: true });
+  if (!ce) await warmStream(data, undefined, { at, plein: true, viaProxy: true, image });
 }

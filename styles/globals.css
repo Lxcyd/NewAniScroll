@@ -856,6 +856,23 @@ a {
   opacity: 0;
 }
 
+/* La premiere image preparee par la fiche (components/watch/primary/
+   PremiereImage) : elle couvre l'attente, puis s'efface sur la meme image,
+   peinte par la video. Pas de roue par-dessus : elle porte la sienne. */
+.as-premiere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.12s linear;
+}
+.as-premiere-off {
+  opacity: 0;
+}
+.as-image-couvre .vds-buffering-indicator {
+  display: none;
+}
+
 /* La vignette elle-meme, dans ce calque. `cover` comme la video. Effacee tant
    que la premiere frame n'est pas PROUVEE vide : sous elle, c'est le fond noir
    qu'on voit — l'attente est noire, comme demande. */

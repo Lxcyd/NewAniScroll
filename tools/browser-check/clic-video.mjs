@@ -3,9 +3,10 @@
 //   MOBILE=1 : telephone emule (4G). Le resultat dit aussi si la barre du haut (#nprogress) a paru.
 //   POPUP=1 : ouvrir la fiche en pop-up depuis l'accueil (lien injecte, clic reel) ; les temps partent de l'ouverture.
 //   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
+//   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
 // Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,10 +22,14 @@ for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/
 const tab = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
 const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
-let n = 0; const wait = new Map(); const reqs = []; const fin = new Map(); const errs = [];
+let n = 0; const wait = new Map(); const reqs = []; const fin = new Map(); const errs = []; const cadres = [];
 ws.onmessage = (m) => {
   const msg = JSON.parse(m.data);
   if (msg.id && wait.has(msg.id)) { wait.get(msg.id)(msg); wait.delete(msg.id); }
+  else if (msg.method === "Page.screencastFrame") {
+    cadres.push({ t: msg.params.metadata.timestamp * 1000, data: msg.params.data });
+    ws.send(JSON.stringify({ id: ++n, method: "Page.screencastFrameAck", params: { sessionId: msg.params.sessionId } }));
+  }
   else if (msg.method === "Runtime.exceptionThrown") errs.push(msg.params.exceptionDetails?.exception?.description?.slice(0, 300));
   else if (msg.method === "Network.requestWillBeSent") reqs.push({ t: Date.now(), url: msg.params.request.url, id: msg.params.requestId, pile: (function f(st){ return st ? st.callFrames.slice(0,6).map(c => `${c.functionName||'?'}@${c.url.split('/').pop()}:${c.lineNumber}:${c.columnNumber}`).join(' < ') + (st.parent ? ' || ' + (st.parent.description||'') + ' ' + f(st.parent) : '') : ''; })(msg.params.initiator?.stack) });
   else if (msg.method === "Network.loadingFinished") fin.set(msg.params.requestId, "fini " + msg.params.encodedDataLength + " o @" + Date.now());
@@ -101,6 +106,7 @@ if (!box) process.exit(1);
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
 await dors(600);
 console.log("api au survol :", reqs.filter((r) => r.t > Date.now() - 700 && /\/api\/v2|m3u8|\.ts\?/.test(r.url)).map((r) => r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)));
+if (process.env.FRAMES) await cdp("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: 1280, maxHeight: 720 });
 await ev("window.__clic()");
 const t0 = Date.now();
 if (MOBILE) {
@@ -126,6 +132,14 @@ for (let i = 0; i < 300 && !tJoue; i++) {
   await dors(20);
 }
 console.log(`URL ${tUrl} ms | <video> ${tVideo} ms | 1re image ${tImage} ms | lecture ${tJoue} ms | « Chargement » vu: ${vuChargement} | roue vue: ${vuRoue} | barre du haut: ${tBarre == null ? 'jamais' : tBarre + ' ms'} | squelette: ${tSquelette == null ? 'jamais' : tSquelette + ' ms'}`);
+if (process.env.FRAMES) {
+  await dors(Math.max(0, 3500 - (Date.now() - t0)));
+  await cdp("Page.stopScreencast");
+  for (const c of cadres) writeFileSync(join(process.env.FRAMES, String(Math.max(0, Math.round(c.t - t0))).padStart(5, "0") + ".jpg"), Buffer.from(c.data, "base64"));
+  const b = await ev(`(() => { const r = document.querySelector('[data-media-player]')?.getBoundingClientRect(); return r && [r.x / innerWidth, r.y / innerHeight, r.right / innerWidth, r.bottom / innerHeight]; })()`);
+  writeFileSync(join(process.env.FRAMES, "lecteur.json"), JSON.stringify(b));
+  console.log(`IMAGES D'ECRAN : ${cadres.length}`);
+}
 const apres = reqs.filter((r) => r.t >= t0);
 console.log("segments apres le clic :", apres.filter((r) => seg(r.url)).map((r) => `${r.t - t0}ms ${r.url.slice(0, 90)}`).slice(0, 6));
 console.log("api apres le clic :", apres.filter((r) => /\/api\/v2|_next\/data|\.m3u8|seasons|chunks|hls/.test(r.url) && !/cover|\.ts\?/.test(r.url)).map((r) => `${r.t - t0}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`).slice(0, 30));
