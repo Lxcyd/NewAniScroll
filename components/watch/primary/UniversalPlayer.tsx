@@ -108,7 +108,7 @@ import {
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
-import { choisisPisteSon, configHls, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
+import { choisisPisteSon, configHls, coupeProgressif, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
 import { donneHls, rejoueHls } from "@/lib/watch/hlsGarde";
 import { annonceSource, prendsVideo, prete, rejoue, type VideoGardee } from "@/lib/watch/videoGardee";
 import { frameLooksReal, gardeImageQuittee, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
@@ -2132,21 +2132,19 @@ export default function UniversalPlayer({
           (hls as any).once("hlsFragBuffered", () => {
             try {
               (hls as any).config.startPosition = -1;
-              /* PROGRESSIF POUR LA PREMIERE IMAGE SEULEMENT, sur voiranime-vidmoly
-                 (CDN vmbox, 5-7 Mo/s). Mesure du 27/11/2026 : sans progressif
-                 apres le 1er segment, 0 saut rate sur 15 (1 sur 6 avant : audio
-                 indecodable apres un saut arriere, MediaSource recree en boucle,
-                 bascule de serveur), saut +5 min 1,4 s au lieu de 2,2 s, et la
-                 premiere image garde son gain (0,55 s). ansembed le GARDE : le
-                 saut arriere y reste plus rapide en progressif (0,5-0,7 s contre
-                 0,9-1 s, 3 passages chacun) et n'a jamais echoue en 15 passages ;
-                 le repli sur erreur de tampon (cf. le gestionnaire « hls-error »)
-                 le couvre. Megaplay aussi : son CDN lent en profite apres un saut. */
-              if (/^voiranime-vidmoly/.test(serverId || "")) {
-                (hls as any).config.progressive = false;
-              }
             } catch {}
           });
+          /* PROGRESSIF POUR LA PREMIERE IMAGE SEULEMENT, sur voiranime-vidmoly
+             (CDN vmbox, 5-7 Mo/s). Mesure du 27/11/2026 : sans progressif
+             apres le 1er segment, 0 saut rate sur 15 (1 sur 6 avant : audio
+             indecodable apres un saut arriere, MediaSource recree en boucle,
+             bascule de serveur), saut +5 min 1,4 s au lieu de 2,2 s, et la
+             premiere image garde son gain (0,55 s). ansembed le GARDE : le
+             saut arriere y reste plus rapide en progressif (0,5-0,7 s contre
+             0,9-1 s, 3 passages chacun) et n'a jamais echoue en 15 passages ;
+             le repli sur erreur de tampon (cf. le gestionnaire « hls-error »)
+             le couvre. Megaplay aussi : son CDN lent en profite apres un saut. */
+          if (/^voiranime-vidmoly/.test(serverId || "")) coupeProgressif(hls);
         } catch {}
       }
       // Pin the audio rendition the CHIP stands for. Frembed serves VF and
@@ -4396,7 +4394,10 @@ export default function UniversalPlayer({
           String(detail.details),
         )
       ) {
-        hlsTampon.config.progressive = false;
+        /* Fatale : la reprise abandonne le segment en cours, on coupe tout de
+           suite. Sinon a la fin de ce segment (cf. `coupeProgressif`). */
+        if (detail.fatal) hlsTampon.config.progressive = false;
+        else coupeProgressif(hlsTampon);
         diag("progressif-coupe", { details: detail.details });
       }
       /* Non fatal : hls.js s'en occupe, on ne touche a rien. Mais deux de ces

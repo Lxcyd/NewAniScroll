@@ -6,6 +6,30 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 12/12/2026 (nuit) : video preparee plus tot, vidmoly qui repartait, anime-sama.tv
+
+- **Accueil** : « Regarder » du heros est un lien (`data-regarder`), prepare au
+  survol (80 ms) comme la fiche. Survol d'une carte >= 250 ms : adresse de source
+  et manifeste, jamais de video (`devineLecture`, 10 animes par page ;
+  `aniscroll:survolSource = "0"` coupe).
+- **Lecteurs suivants resolus en meme temps** quand l'instantane ne connait pas le
+  lecteur ; un lecteur pris par la page qui repond 503 cede sans attendre.
+- **`as_lien`** (Turso) : l'adresse derriere `lien.php`, gardee 14 j et servie meme
+  perimee si anime-sama refuse (429 pendant la copie nocturne). Semis :
+  `tools/anime-sama/semer-liens.mjs`. Accueil : 3,9-5,2 s -> 2,2-3 s a froid.
+- **`pages/_error.tsx`** : erreur cote navigateur = un rechargement, 1 fois / 5 min.
+- **vidmoly repartait ~1 s apres la premiere image**, deux causes :
+  - une source redonnee a l'identique relancait l'extraction (`embedServiRef`) ;
+  - hls.js relit `config.progressive` a chaque MORCEAU. Le couper pendant qu'un
+    segment arrive jette la fin de chaque morceau (« TS packets do not start with
+    0x47 »), puis `recoverMediaError`. Rejoue hors ligne sur le vrai segment : 0
+    erreur sans coupure, 11 avec. `coupeProgressif` attend la fin du segment.
+- **Deux hls.js a la fois** : si le lecteur se monte avant la video cachee, la fiche
+  n'en fabrique plus une seconde (`sansGardee`, lib/watch/videoGardee).
+- **anime-sama.to -> anime-sama.tv** partout (site, copie, detecteur). Le domaine
+  tourne ; reference officielle : https://anime-sama.pw/. Le Worker accepte deja
+  toute extension.
+
 ## 12/12/2026 (soir) : « Regarder » de l'accueil plantait, volume a 100 % au depart
 
 - **Accueil -> « Regarder » = page d'erreur.** Pas un 404 : sans fiche en memoire,

@@ -196,6 +196,23 @@ export function configHls(o: {
 /* Les reglages poses sur l'INSTANCE. Le pourquoi de chacun est a son point
    d'appel, dans `onProviderSetup` (UniversalPlayer). */
 
+/** Coupe le mode progressif, mais ENTRE deux segments. hls.js relit
+    `config.progressive` a chaque MORCEAU : coupe pendant qu'un segment arrive,
+    il jette la fin de chaque morceau, la suite devient illisible (« TS packets
+    do not start with 0x47 ») et la lecture repartait ~1 s apres la premiere
+    image (trace du 12/12/2026). `hlsFragLoaded` : tous ses morceaux sont lus. */
+export function coupeProgressif(hls: any): void {
+  if (!hls?.config?.progressive || hls.__coupeProgressif) return;
+  hls.__coupeProgressif = true;
+  const coupe = (_e: unknown, d: any) => {
+    if (d?.frag?.type !== "main") return;
+    hls.off("hlsFragLoaded", coupe);
+    hls.__coupeProgressif = false;
+    hls.config.progressive = false;
+  };
+  hls.on("hlsFragLoaded", coupe);
+}
+
 /** Recalage de l'horloge du lecteur sur celle du fichier, garde sur l'instance
     et sur le <video> (SkipOverlay n'a que lui). */
 export function noteInitPts(hls: any, d: any): void {

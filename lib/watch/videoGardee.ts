@@ -39,6 +39,11 @@ let gardee: (VideoGardee & { fin: () => void; minuterie: number }) | null = null
 /** La derniere passee au lecteur : ne pas en remonter une seconde a cote. */
 let prise: { cle: string; video: HTMLVideoElement; a: number } | null = null;
 
+/** Le lecteur s'est monte sans video gardee : il a la sienne. La fiche, encore
+    en train d'attendre son manifeste, en montait alors une seconde a cote : deux
+    hls.js sur le meme segment, le meme debit (12/12/2026). */
+let sansGardee: { cle: string; a: number } | null = null;
+
 const episodeDe = (cle: string) => cle.split(":").slice(0, 2).join(":");
 
 export function videoGardeeActive(): boolean {
@@ -66,6 +71,11 @@ export function estGardee(cle: string, pos: number, flux: string): boolean {
 
 /** Le lecteur a pris la video de cette cle et la tient (ou la pose, 3 s). */
 export function estPrise(cle: string): boolean {
+  if (
+    sansGardee?.cle === cle &&
+    (Date.now() - sansGardee.a < 3000 || !!document.querySelector("[data-media-player] video"))
+  )
+    return true;
   return !!prise && prise.cle === cle && (prise.video.isConnected || Date.now() - prise.a < 3000);
 }
 
@@ -87,6 +97,7 @@ export function lacheVideoDe(aniId: number | string): void {
 /** Le lecteur la prend : elle est a lui. Meme episode mais autre lecteur ou
     autre position : elle ne servira plus, on la detruit. */
 export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee | null {
+  sansGardee = { cle, a: Date.now() };
   if (!gardee || episodeDe(gardee.cle) !== episodeDe(cle)) return null;
   if (!estGardee(cle, pos, flux) || gardee.video.error || !videoGardeeActive()) {
     lacheVideo();
@@ -94,6 +105,7 @@ export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee
   }
   const g = gardee;
   gardee = null;
+  sansGardee = null;
   window.clearTimeout(g.minuterie);
   prise = { cle, video: g.video, a: Date.now() };
   return g;

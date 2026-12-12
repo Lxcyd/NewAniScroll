@@ -256,7 +256,8 @@ export class FragAvecMemoire {
       }
       if (vol.etat === "cours") return;
       vol.abonnes.delete(avance);
-      vol.morceaux = [];
+      // Un autre lecteur suit encore le meme vol : il lui faut la fin.
+      if (!vol.abonnes.size) vol.morceaux = [];
       if (vol.etat === "echec") {
         /* Rien de livre : le chemin normal, comme si de rien n'etait. Sinon
            une erreur de chargement : hls.js retente le fragment. */
