@@ -30,6 +30,9 @@ export type VideoGardee = {
 const GARDE_MS = 10 * 60_000;
 let gardee: (VideoGardee & { fin: () => void; minuterie: number }) | null = null;
 
+/** La derniere passee au lecteur : ne pas en remonter une seconde a cote. */
+let prise: { cle: string; video: HTMLVideoElement; a: number } | null = null;
+
 const episodeDe = (cle: string) => cle.split(":").slice(0, 2).join(":");
 
 export function videoGardeeActive(): boolean {
@@ -48,6 +51,11 @@ export function gardeVideo(v: VideoGardee, fin: () => void): void {
 
 export function estGardee(cle: string, pos: number, flux: string): boolean {
   return !!gardee && gardee.cle === cle && gardee.flux === flux && Math.abs(gardee.pos - pos) < 0.5;
+}
+
+/** Le lecteur a pris la video de cette cle et la tient (ou la pose, 3 s). */
+export function estPrise(cle: string): boolean {
+  return !!prise && prise.cle === cle && (prise.video.isConnected || Date.now() - prise.a < 3000);
 }
 
 /** Detruit la video gardee, sauf si elle est celle de cet episode (`id:ep`). */
@@ -70,6 +78,7 @@ export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee
   const g = gardee;
   gardee = null;
   window.clearTimeout(g.minuterie);
+  prise = { cle, video: g.video, a: Date.now() };
   return g;
 }
 
@@ -117,5 +126,14 @@ export function rejoue(video: HTMLVideoElement): void {
   /* Deja prete, notre lancement automatique l'a demarree avant que Vidstack
      n'ecoute : sans eux il se croit en pause (bouton, barre figes). */
   if (rs >= 3 && !video.paused) dits.push("play", "playing");
-  for (const t of dits) video.dispatchEvent(new Event(t));
+  const dis = (t: string) => video.dispatchEvent(new Event(t));
+  dits.forEach(dis);
+  /* Vu une fois sur cinq passages (12/12), cause non etablie : la video joue,
+     Vidstack reste « en pause ». On les remet d'accord pendant 3 s. */
+  let tours = 12;
+  const accord = window.setInterval(() => {
+    if (--tours < 0 || !video.isConnected) return window.clearInterval(accord);
+    if (video.paused || video.readyState < 3) return;
+    if (video.closest("[data-media-player]")?.hasAttribute("data-paused")) ["play", "playing"].forEach(dis);
+  }, 250);
 }

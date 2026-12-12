@@ -1,4 +1,4 @@
-import { estGardee, gardeVideo } from "./videoGardee";
+import { estGardee, estPrise, gardeVideo } from "./videoGardee";
 
 /* Lecture HLS NATIVE (anizone, 25/11/2026).
  *
@@ -180,7 +180,7 @@ export function prechargeVideoNative(
     return;
   }
   const flux = masterUnePiste(m, audioDeDepart(m, source?.audioLang));
-  if (estGardee(cle, at, flux)) return;
+  if (estGardee(cle, at, flux) || estPrise(cle)) return;
   const url = URL.createObjectURL(new Blob([flux], { type: "application/vnd.apple.mpegurl" }));
   const v = document.createElement("video");
   v.muted = true;
