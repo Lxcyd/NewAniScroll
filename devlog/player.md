@@ -4007,3 +4007,31 @@ Causes et correctifs :
 - Épisode suivant préparé jusqu'à l'image quand « suivant » apparaît. Une image prête après le montage du lecteur est adoptée.
 
 Le lecteur des bancs n'est pas toujours celui demandé (ansembed → frembed sur AoT) : lire le `id` affiché. ansembed n'a donc **pas** été mesuré ici.
+
+### 2026-12-12 (nuit, fin) — une seule vidéo, de la fiche au lecteur
+
+Idée de Luc : lancer la vidéo cachée et muette sur la fiche. La fiche en préparait déjà une, mais la jetait au clic. C'est maintenant la **même** balise `<video>` (et la même instance hls.js), avec son tampon, qui passe au lecteur. Elle attend **en pause** sur la bonne image.
+
+- `lib/watch/videoGardee.ts` : une seule vidéo gardée, 10 min. `prete` la rend au prochain `document.createElement("video")` (3 s au plus) ; `rejoue` redit à Vidstack les événements manqués.
+- `lib/watch/hlsGarde.ts` : instance hls.js cédée par une fausse `library` ; `attachMedia` et `loadSource` neutralisés une fois ; les écouteurs posés ensuite sont rappelés.
+- `lib/watch/hlsConfig.ts` : configuration hls.js sortie de `UniversalPlayer`, commune aux deux.
+- Ordinateur seulement. `localStorage aniscroll:videoGardee = "0"` rend l'ancien chemin.
+
+**À revoir à chaque mise à jour de Vidstack (1.9.8)** : `isSameSrc(provider.currentSrc)`, l'ordre `new library()` → `on` → `attachMedia` → `loadSource`, et `_onLevelLoaded` (qui ne passe en qualité « auto » que si `currentLevel === -1` ; sinon il vide le tampon).
+
+Un passage par cas sur dev, profil neuf :
+
+| Clic sur « Regarder » | Avant | Après |
+|---|---|---|
+| anizone, reprise, ~3 s après l'ouverture | 1,18 s de noir | image 0,13 s, lecture 0,2 s |
+| anizone, ~6 s | non mesuré | image 0,13-0,15 s, lecture 0,2 s |
+| frembed, reprise, ~6 s | image 0,21 s, lecture 1,19 s | image 0,15-0,25 s, lecture 0,29-0,52 s |
+| ansembed / megaplay / vidmoly, ~6 s, à 0:00 | non mesuré | image 0,15-0,20 s, lecture 0,29-0,37 s |
+| frembed, reprise, ~3 s | 3,7 s de noir | 3,0 s : le segment (11,7 Mo) n'est pas encore arrivé |
+
+Pièges :
+- Vidéo déjà prête = notre lancement automatique joue avant que Vidstack écoute : `play`/`playing` sont rejoués. Vu une fois « en pause » alors que la vidéo jouait, cause non établie (peut-être l'ancienne version, servie au premier passage après un déploiement) ; contrôle d'accord pendant 3 s.
+- Un lecteur de secours chauffé sur un « doute » prenait la place de la vidéo du lecteur retenu (`retenu`).
+- Le survol retéléchargeait des segments déjà pris par la vidéo cachée (`estGardee` / `estPrise`).
+
+Non testé : compte connecté, téléphone (inchangé), Firefox et Safari.

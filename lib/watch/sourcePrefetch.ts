@@ -21,7 +21,7 @@ import { getResumeTime } from "./progress";
 import { prechargeSegment, prechargeSegmentDebut, segmentEnMemoire } from "./segmentPreload";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
 import { gardeVideoHls, peutGarderHls } from "./hlsGarde";
-import { estGardee } from "./videoGardee";
+import { estGardee, estPrise } from "./videoGardee";
 import { premiereImage, prepareImage, retiensImage } from "./premiereImage";
 import { sleep } from "@/lib/utils/sleep";
 
@@ -390,8 +390,8 @@ export async function warmStream(
   if (!direct && !opts.viaProxy) return true;
   const depart = playbackUrl(source, streamData?.referer);
   if (!depart) return false;
-  // La video cachee a deja tout : ne pas retelecharger ses segments au survol.
-  if (opts.plein && opts.image && estGardee(opts.image, opts.at || 0, depart)) return true;
+  // La video cachee (ou deja passee au lecteur) a tout : ne rien retelecharger.
+  if (opts.plein && opts.image && (estGardee(opts.image, opts.at || 0, depart) || estPrise(opts.image))) return true;
   // On ouvre la connexion tout de suite : elle servira a la lecture elle-meme.
   preconnectOrigin(depart);
   /* Dans les MEMES conditions que la lecture. Le lecteur pose
