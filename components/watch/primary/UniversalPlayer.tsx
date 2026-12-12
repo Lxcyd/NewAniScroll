@@ -495,6 +495,16 @@ const RUNWAY_TIMEOUT_MS = 45_000;
 const MEMO_KEY = "as:firstframe:v2";
 const MEMO_KEY_LEGACY = "as:firstframe";
 const MEMO_MAX = 300;
+/** Le volume garde (0…1), ou null si personne n'y a jamais touche. */
+const volumeGarde = (): number | null => {
+  try {
+    const v = parseFloat(localStorage.getItem("aniscroll:volume") ?? "");
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+  } catch {
+    return null;
+  }
+};
+
 const memoRead = (path: string): boolean | null => {
   try {
     const all = JSON.parse(localStorage.getItem(MEMO_KEY) || "{}");
@@ -1985,6 +1995,11 @@ export default function UniversalPlayer({
 
   // Capture the hls.js instance once Vidstack has set the provider up.
   const onProviderSetup = (provider: any) => {
+    /* Avant `can-play` : Vidstack y pose sa prop `volume` (1 par defaut), et la
+       restauration plus bas n'arrivait qu'apres. Une video deja prete partait
+       donc a 100 % un instant (12/12/2026). */
+    const vol = volumeGarde();
+    if (vol != null && playerRef.current) playerRef.current.volume = vol;
     /* La video de la fiche, reprise telle quelle : Vidstack vient de poser ses
        ecouteurs, il a manque tout le chargement. React a mis `preload=none`. */
     const reprise = repriseRef.current;
@@ -5041,16 +5056,6 @@ export default function UniversalPlayer({
     let player: any = null;
     let pollId = 0;
 
-    const readNum = (k: string): number | null => {
-      try {
-        const raw = localStorage.getItem(k);
-        const v = raw == null ? NaN : parseFloat(raw);
-        return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
-      } catch {
-        return null;
-      }
-    };
-    const savedVol = readNum("aniscroll:volume");
     let savedMuted: boolean | null = null;
     try {
       const m = localStorage.getItem("aniscroll:muted");
@@ -5059,6 +5064,7 @@ export default function UniversalPlayer({
     const apply = () => {
       if (!player) return;
       try {
+        const savedVol = volumeGarde();
         if (savedVol != null) player.volume = savedVol;
         // Only ever restore an intentional MUTE. Don't force unmute — autoplay
         // owns the muted-to-start behaviour and would fight us. The "Default
@@ -6325,6 +6331,9 @@ export default function UniversalPlayer({
       // us, we revert to muted, resume, and defer sound to the first gesture.
       try {
         video.muted = true;
+        // Jamais de son au volume par defaut : le bon, avant de rendre le son.
+        const vol = volumeGarde();
+        if (vol != null) video.volume = vol;
         await video.play();
       } catch (err: any) {
         // Muted play rejected. AbortError = "play() interrupted by a new load"

@@ -3132,7 +3132,7 @@ export default function Watch({
     try {
       if (navigator.share) {
         await navigator.share({
-          title: `Watch Now - ${info?.title?.english || info.title.romaji}`,
+          title: `Watch Now - ${info?.title?.english || info?.title?.romaji || "AniScroll"}`,
           url: window.location.href,
         });
       } else {
@@ -3229,6 +3229,10 @@ export default function Watch({
   // it as a different component type and fully unmount/remount the iframe/HLS
   // player on every probe completion, restarting playback. useMemo avoids this.
   const playerNode = useMemo(() => {
+    /* Arrivee sans fiche en memoire (« Regarder » de l'accueil) : la source et
+       la navigation peuvent etre pretes AVANT l'info. `info.id` y plantait la
+       page entiere (12/12/2026) ; l'adresse porte deja l'identifiant. */
+    const idAnime = info?.id ?? Number(aniId);
     const server = getServer(activeServer);
     const needsBackend = server.type === "hls" || server.type === "api";
 
@@ -3274,14 +3278,14 @@ export default function Watch({
     // Clean ?id= form: `{server}-{episode}` (no AniList id in the middle). Keeps
     // the URL bar tidy and matches what the in-page sync writes on server change.
     const nextEpisodeHref = nextEp
-      ? `/en/anime/watch/${info.id}?id=${encodeURIComponent(
+      ? `/en/anime/watch/${idAnime}?id=${encodeURIComponent(
           `${activeServer}-${nextEp.number}`
         )}&num=${nextEp.number}${dub ? `&dub=${dub}` : ""}`
       : null;
     // Same shape for the previous episode — surfaced to the player so the
     // "previous episode" keyboard shortcut can navigate.
     const prevEpisodeHref = prevEp
-      ? `/en/anime/watch/${info.id}?id=${encodeURIComponent(
+      ? `/en/anime/watch/${idAnime}?id=${encodeURIComponent(
           `${activeServer}-${prevEp.number}`
         )}&num=${prevEp.number}${dub ? `&dub=${dub}` : ""}`
       : null;
@@ -3302,7 +3306,7 @@ export default function Watch({
       // Unified player: Vidstack for direct streams (HLS/MP4 with speed /
       // quality / captions / chromecast / PiP / ambient light), iframe chrome
       // for embed-only hosts (vidmoly, voe, streamtape, hianime).
-      const playerKey = `${server.id}-${info.id}-${epiNumber}-${dub ? "dub" : "sub"}`;
+      const playerKey = `${server.id}-${idAnime}-${epiNumber}-${dub ? "dub" : "sub"}`;
       return (
         <PlayerErrorBoundary key={playerKey} resetKey={playerKey}>
           <UniversalPlayer
@@ -3312,12 +3316,12 @@ export default function Watch({
             pageMs={pageMsRef.current}
             poster={posterUrl}
             image={imagePrete}
-            imageCle={sourceKey(info.id, parseInt(epiNumber), server.id, dub ? "dub" : "sub")}
+            imageCle={sourceKey(idAnime, parseInt(epiNumber), server.id, dub ? "dub" : "sub")}
             serverId={server.id}
             nextEpisodeHref={nextEpisodeHref}
             prevEpisodeHref={prevEpisodeHref}
             malId={info?.idMal || null}
-            aniListId={info?.id || null}
+            aniListId={idAnime || null}
             episodeNumber={parseInt(epiNumber)}
             onEpisodeComplete={handleEpisodeComplete}
             isFinalEpisode={isFinalEpisode}
@@ -3346,12 +3350,12 @@ export default function Watch({
 
     // buildSrc-style server (Megaplay): always an iframe → same universal chrome
     const src = server.buildSrc({
-      aniId: info.id,
+      aniId: idAnime,
       episode: epiNumber,
       dub: !!dub,
     });
 
-    const iframeKey = `${server.id}-${info.id}-${epiNumber}-${dub ? "dub" : "sub"}`;
+    const iframeKey = `${server.id}-${idAnime}-${epiNumber}-${dub ? "dub" : "sub"}`;
     return (
       <PlayerErrorBoundary key={iframeKey} resetKey={iframeKey}>
         <UniversalPlayer
@@ -3361,7 +3365,7 @@ export default function Watch({
           nextEpisodeHref={nextEpisodeHref}
           prevEpisodeHref={prevEpisodeHref}
           malId={info?.idMal || null}
-          aniListId={info?.id || null}
+          aniListId={idAnime || null}
           episodeNumber={parseInt(epiNumber)}
           onEpisodeComplete={handleEpisodeComplete}
           isFinalEpisode={isFinalEpisode}
@@ -3376,7 +3380,7 @@ export default function Watch({
     // (which changes on every chat/presence update) — otherwise the player
     // rebuilds on each message, restarting playback and breaking sync.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
+  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
 
   // ── Render ───────────────────────────────────────────────────
   // The Watch-Party panel. Rendered in two places: on mobile it sits in the
