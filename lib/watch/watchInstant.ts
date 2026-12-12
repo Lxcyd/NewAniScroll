@@ -80,15 +80,26 @@ async function chauffeLien(href: string): Promise<void> {
   const sub: "sub" | "dub" = query.dub ? "dub" : "sub"; // comme la page (`dub ? …`)
   const k = `${id}:${ep}:${sub}`;
   if (Date.now() - (deja.get(k) || 0) < DEJA_MS) return;
-  const [{ preloadPlayerCode }, sp, { serveurAnticipe }] = await Promise.all([
+  const [{ preloadPlayerCode }, sp, { serveurAnticipe }, { chargeDispo }] = await Promise.all([
     import("@/lib/watch/playerCode"),
     import("@/lib/watch/sourcePrefetch"),
     import("@/lib/watch/earlySource"),
+    import("@/lib/watch/dispo"),
   ]);
   preloadPlayerCode();
+  /* L'instantane de disponibilite de l'episode (12/12/2026) : la page le
+     reprendra pour choisir son lecteur, et il ecarte ici un lecteur connu
+     absent. Servi par le bord ; on ne l'attend pas plus de 400 ms. */
+  const dispo = await Promise.race([
+    chargeDispo(id, ep, sub),
+    new Promise<null>((r) => setTimeout(() => r(null), 400)),
+  ]);
+  const prevu = sp.getPlannedServer(id);
   /* Sans lecteur retenu par une fiche : celui que la page prendra sans
      ambiguite (meme regle que le script du <head>, 11/12/2026). */
-  const srv = sp.getPlannedServer(id) || serveurAnticipe(id, new URLSearchParams(href.split("?")[1] || "").get("server"));
+  const srv =
+    (prevu && !dispo?.absent.includes(prevu) ? prevu : "") ||
+    serveurAnticipe(id, new URLSearchParams(href.split("?")[1] || "").get("server"), dispo);
   if (!srv) return;
   deja.set(k, Date.now());
   if (sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub))) return void sp.chaufferPourClic(id, ep, sub);

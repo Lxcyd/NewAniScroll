@@ -97,9 +97,18 @@ if(deb&&/\\/playlist\\.m3u8(\\?|$)/.test(l[i]))go(new URL("00000.ts",l[i]).toStr
  * retenu de lecteur. Toute modification de l'une se reporte sur l'autre
  * (`EARLY_SOURCE_SCRIPT` plus bas) : memes cles, meme ordre.
  */
-export function serveurAnticipe(aniId: number | string, force?: string | null): string {
+export function serveurAnticipe(
+  aniId: number | string,
+  force?: string | null,
+  dispo?: { ok: string[]; absent: string[] } | null,
+): string {
   try {
     if (force && /^[a-z0-9-]+$/.test(force)) return force;
+    /* L'instantane de disponibilite (12/12/2026, lib/watch/dispo.ts) : un
+       lecteur connu ABSENT sur cet episode n'est jamais anticipe, et dans
+       l'ordre des langues un lecteur connu PRESENT passe devant. */
+    const absent = (x: string) => !!dispo && dispo.absent.indexOf(x) >= 0;
+    const present = (x: string) => !!dispo && dispo.ok.indexOf(x) >= 0;
     const lis = (k: string) => {
       try {
         return JSON.parse(localStorage.getItem(k) || "null");
@@ -108,24 +117,24 @@ export function serveurAnticipe(aniId: number | string, force?: string | null): 
       }
     };
     const exc = lis("aniscroll:animeServer");
-    if (exc && typeof exc === "object" && exc[aniId]) return String(exc[aniId]);
+    if (exc && typeof exc === "object" && exc[aniId] && !absent(String(exc[aniId]))) return String(exc[aniId]);
     const epingle = localStorage.getItem("preferred_server");
-    if (epingle) return epingle;
+    if (epingle && !absent(epingle)) return epingle;
     const hote = lis("aniscroll:animeHost")?.[aniId];
-    if (hote?.s && Date.now() - (hote.at || 0) < 2592000000) return String(hote.s);
+    if (hote?.s && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s))) return String(hote.s);
     const on = localStorage.getItem("lang_pref_enabled") !== "0";
     const ordreBrut = localStorage.getItem("lang_pref_order") || "null";
     const ordre = lis("lang_pref_order");
-    if (!on || !Array.isArray(ordre) || !ordre.length) return DEFAULT_SERVER_ID;
+    if (!on || !Array.isArray(ordre) || !ordre.length) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
     const fc = lis(FREMBED_CATALOG_KEY);
     const ids: number[] | null = fc?.ids && Date.now() - (fc.at || 0) < 43200000 ? fc.ids : null;
     const horsFrembed = !!ids && ids.indexOf(+aniId) < 0;
     const p = lis("aniscroll:earlyPick");
     if (p && p.lang === ordreBrut && Array.isArray(p.order)) {
-      for (const s of p.order) {
-        if (horsFrembed && String(s).indexOf("frembed") === 0) continue;
-        return String(s);
-      }
+      const libres = (p.order as unknown[])
+        .map(String)
+        .filter((s) => !(horsFrembed && s.indexOf("frembed") === 0) && !absent(s));
+      return libres.find(present) || libres[0] || "";
     }
   } catch {}
   return "";
@@ -143,26 +152,29 @@ var aniId=m[1];var q=new URLSearchParams(location.search);
 var ep=q.get("num");if(!ep||!/^\\d+$/.test(ep))return;
 var sub=q.get("dub")==="true"?"dub":"sub";var s="";
 var f=q.get("server");if(f&&/^[a-z0-9-]+$/.test(f))s=f;
+var D=window.__asDispo||null;
+function ab(x){return !!(D&&D.absent&&D.absent.indexOf(x)>=0);}
+function ok(x){return !!(D&&D.ok&&D.ok.indexOf(x)>=0);}
 if(!s){try{var a=JSON.parse(localStorage.getItem("aniscroll:animeServer")||"{}");
-if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}}
-if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}}
+if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}if(ab(s))s="";}
+if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}if(ab(s))s="";}
 if(!s){try{var h=JSON.parse(localStorage.getItem("aniscroll:animeHost")||"{}");
 var he=h&&h[aniId];
-if(he&&he.s&&Date.now()-(he.at||0)<2592000000)s=he.s;}catch(e){}}
+if(he&&he.s&&Date.now()-(he.at||0)<2592000000&&!ab(he.s))s=he.s;}catch(e){}}
 if(!s){var on=true,ordreBrut=null,order=null;
 try{on=localStorage.getItem("lang_pref_enabled")!=="0";
 ordreBrut=localStorage.getItem("lang_pref_order")||"null";
 order=JSON.parse(ordreBrut);}catch(e){}
-if(!on||!order||!order.length){s="${DEFAULT_SERVER_ID}";}
+if(!on||!order||!order.length){s=ab("${DEFAULT_SERVER_ID}")?"":"${DEFAULT_SERVER_ID}";}
 else{var fr=null;
 try{var fc=JSON.parse(localStorage.getItem("${FREMBED_CATALOG_KEY}")||"null");
 if(fc&&fc.ids&&Date.now()-(fc.at||0)<43200000)fr=fc.ids;}catch(e){}
 var horsFrembed=fr&&fr.indexOf(+aniId)<0;
 try{var p=JSON.parse(localStorage.getItem("aniscroll:earlyPick")||"null");
 if(p&&p.lang===ordreBrut&&p.order&&p.order.length){
-for(var i=0;i<p.order.length;i++){
-if(horsFrembed&&p.order[i].indexOf("frembed")===0)continue;
-s=p.order[i];break;}}}catch(e){}
+var l1="";for(var i=0;i<p.order.length;i++){var c=p.order[i];
+if(horsFrembed&&c.indexOf("frembed")===0)continue;if(ab(c))continue;
+if(!l1)l1=c;if(ok(c)){s=c;break;}}if(!s)s=l1;}}catch(e){}
 if(!s)return;}}
 var u="/api/v2/source?server="+encodeURIComponent(s)+"&aniId="+aniId+"&episode="+ep+"&sub="+sub;
 var pr=fetch(u,{priority:"high"});

@@ -68,6 +68,7 @@ import { getCachedAnime } from "@/lib/db/anime";
 import { watchPageProps, unairedTtl } from "@/lib/watch/watchProps";
 import { redis } from "@/lib/redis";
 import { FENTRY_KEY } from "@/lib/anime/cacheKeys";
+import { dispoKey, parseDispo, dispoConnue, chargeDispo, retiensDispo } from "@/lib/watch/dispo";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fixApostrophes } from "@/lib/text/apostrophes";
@@ -308,10 +309,37 @@ export async function getServerSideProps(context) {
         08/12), soit l'essentiel d'un rendu froid. Absente, on la fait batir
         apres la reponse pour le visiteur suivant. */
   let fentry = false;
+  /* Et dans la MEME commande, l'instantane de disponibilite de cet episode
+     (12/12/2026, lib/watch/dispo.ts) : le lecteur ouvert en premier est alors
+     un lecteur connu pour marcher, au lieu d'un essai a l'aveugle suivi de
+     bascules. Pas de repli Turso ici : un indice, pas une condition — le
+     navigateur redemande l'instantane de toute facon. */
+  let dispo = null;
+  const dk =
+    epiNumber && /^\d+$/.test(String(epiNumber))
+      ? dispoKey(Number(aniId), Number(epiNumber), query?.dub ? "dub" : "sub")
+      : null;
+  const lisDispo = (raw) => {
+    const d = parseDispo(raw);
+    if (d.ok.length || d.absent.length) dispo = { k: dk, ok: d.ok, absent: d.absent };
+  };
+  if (data?.data?.Media && redis && dk) {
+    const t = Date.now();
+    try {
+      lisDispo(await redis.get(dk));
+    } catch {
+      /* sans instantane : choix habituel */
+    }
+    chrono("dispo", t);
+  }
   if (!data?.data?.Media && redis) {
     const t = Date.now();
     try {
-      const raws = await redis.mget(FENTRY_KEY("fr", Number(aniId)), FENTRY_KEY("en", Number(aniId)));
+      const cles = [FENTRY_KEY("fr", Number(aniId)), FENTRY_KEY("en", Number(aniId))];
+      if (dk) cles.push(dk);
+      const tout = await redis.mget(...cles);
+      if (dk) lisDispo(tout?.[2]);
+      const raws = (tout || []).slice(0, 2);
       for (const raw of raws || []) {
         if (fentry || !raw) continue;
         try {
@@ -429,7 +457,7 @@ export async function getServerSideProps(context) {
      belongs in the progress-sync path (which knows what was watched), not in a
      page render that fires on every episode open. */
 
-  return { props: watchPageProps(query, data?.data?.Media) };
+  return { props: { ...watchPageProps(query, data?.data?.Media), dispo } };
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -442,7 +470,16 @@ export default function Watch({
   provider,
   epiNumber,
   aniId,
+  dispo,
 }) {
+  /* L'instantane de disponibilite rendu par le serveur pour cet episode
+     (lib/watch/dispo.ts) : retenu tout de suite, le choix du lecteur et la
+     bascule le lisent par `dispoConnue`. Idempotent. */
+  if (typeof window !== "undefined") retiensDispo(dispo);
+  /* (aniId, episode, langue) de l'episode affiche, pour les fonctions stables
+     (`pickNextServer`) qui lisent l'instantane sans se recreer. */
+  const episodeCourantRef = useRef(null);
+  episodeCourantRef.current = [aniId || ssrInfo?.id, epiNumber, dub ? "dub" : "sub"];
   /* Le lecteur des le PREMIER rendu (une fois) : couvre l'arrivee par
      navigation interne, ou le module a pu etre execute en avance depuis la
      fiche sans rien precharger (cf. le haut du fichier). Idempotent. */
@@ -743,9 +780,21 @@ export default function Watch({
     const failedDef = SERVERS.find((s) => s.id === id);
     const failedLang = failedDef?.lang;
 
+    /* L'instantane de disponibilite (12/12/2026) : un lecteur connu ABSENT
+       sur cet episode n'est pas un candidat, et un lecteur connu PRESENT passe
+       devant un inconnu. Sans ca, Firefly Wedding ep. 10 rebondissait de
+       frembed a Voir-Anime Vidmoly puis a anizone — trois absents que
+       l'instantane nommait — avant d'arriver sur Ansembed. Une sonde qui a
+       depuis confirme un « absent » l'emporte : elle est plus recente. */
+    const [ani, ep, sub] = episodeCourantRef.current || [];
+    const d = ani && ep ? dispoConnue(ani, ep, sub) : null;
+    const confirmes = new Set([...confirmedServersRef.current, ...(d?.ok || [])]);
+    const absents = (d?.absent || []).filter((x) => !confirmes.has(x));
+
     const failedSet = new Set([
       ...failedServersRef.current.keys(),
       ...triedFailedRef.current,
+      ...absents,
       ...apres,
       id,
     ]);
@@ -759,18 +808,33 @@ export default function Watch({
     // 1. MEME LANGUE, le plus rapide d'abord. Une personne qui a choisi un
     //    doublage francais veut un autre doublage francais, pas les
     //    sous-titres d'un lecteur VO — d'ou la priorite stricte, conservee.
-    let next = (groups[failedLang] || []).find(libre)?.id;
-
     // 2. Langue epuisee : le classement de langues de l'utilisateur (2 puis
     //    3) avant toute heuristique. Sans ca, perdre le dernier lecteur VF
     //    renvoyait ailleurs meme quand la personne avait classe le VOSTFR
     //    juste apres la VF.
-    if (!next && langOrderRef.current) {
-      next = pickServerForLangs(langOrderRef.current, {
-        failed: failedSet,
-        deprioriser: sansVfRef.current,
-      });
-    }
+    // Les deux etapes passent d'abord parmi les lecteurs CONFIRMES, puis
+    // parmi tous : on ne rouvre un inconnu que s'il n'y a plus de confirme.
+    const parmi = (seuls) => {
+      let n = (groups[failedLang] || []).find(
+        (s) => libre(s) && (!seuls || seuls.has(s.id)),
+      )?.id;
+      if (!n && langOrderRef.current) {
+        n = pickServerForLangs(langOrderRef.current, {
+          failed: failedSet,
+          confirmed: seuls || undefined,
+          deprioriser: sansVfRef.current,
+        });
+      }
+      // Sans classement de langues : un confirme d'une autre langue, dans
+      // l'ordre du selecteur, plutot qu'un inconnu de la meme.
+      if (!n && seuls && !langOrderRef.current) {
+        n = [...groups.multi, ...groups.vo, ...groups.vf].find(
+          (s) => libre(s) && seuls.has(s.id),
+        )?.id;
+      }
+      return n;
+    };
+    let next = (confirmes.size ? parmi(confirmes) : null) || parmi(null);
 
     // 3. Filet : n'importe quel lecteur libre, toujours dans l'ordre affiche
     //    (multi, puis vo, puis vf — l'ordre du selecteur).
@@ -905,6 +969,9 @@ export default function Watch({
       const marque = `ep:${episode}:${activeServer}`;
       if (dejaPrechauffeRef.current.has(marque)) return;
       dejaPrechauffeRef.current.add(marque);
+      // L'instantane de l'episode suivant : au changement d'episode, le choix
+      // du lecteur et les chips le trouveront deja en main.
+      void chargeDispo(info.id, episode, sub);
       let data = getPrefetchedSource(sourceKey(info.id, episode, activeServer, sub));
       if (!data) {
         data = await resolveSource(
@@ -999,6 +1066,15 @@ export default function Watch({
        avait retire, et le filet de securite basculait avant meme la lecture.
        S'il est vraiment mort, il echouera ICI, et la bascule normale jouera. */
     const recales = getPlannedFailures(aniId).filter((id) => id !== impose);
+    /* L'instantane de disponibilite de l'episode, s'il est deja en main (rendu
+       serveur, ou intention sur le lien) : un lecteur connu absent n'est pas
+       ouvert, meme retenu ou epingle ; un lecteur connu present est prefere au
+       choix par langues. Inconnu = permis, comme avant. */
+    const dispoEp = epiNumber ? dispoConnue(aniId, epiNumber, dub ? "dub" : "sub") : null;
+    const absentsEp = new Set(dispoEp?.absent || []);
+    const okEp = new Set(dispoEp?.ok || []);
+    const ouvrable = (id) => !!id && !absentsEp.has(id);
+    const prefUtile = pref && (pref === impose || ouvrable(pref)) ? pref : null;
     // Hors catalogue frembed : on ne le propose pas, ni ici ni a la bascule.
     if (!frembedPossible(aniId)) {
       SERVERS.filter((s) => /^frembed/.test(s.id)).forEach((s) =>
@@ -1009,6 +1085,7 @@ export default function Watch({
       impose,
       pref,
       recales,
+      dispo: dispoEp,
       frembedPossible: frembedPossible(aniId),
       ep: epiNumber,
     });
@@ -1038,19 +1115,21 @@ export default function Watch({
        a fait, pendant que la personne lisait la fiche, exactement le test que
        cette page ferait en ouvrant le lecteur. Il ne passe pas avant un choix
        EXPLICITE (epinglage), qui reste la volonte de l'utilisateur. */
-    const verifie = isPlannedVerified(aniId) ? getPlannedServer(aniId) : "";
+    const verifie =
+      isPlannedVerified(aniId) && ouvrable(getPlannedServer(aniId)) ? getPlannedServer(aniId) : "";
     /* A defaut de preuve fraiche, le souvenir : le lecteur qui a REELLEMENT
        rendu une image pour cette serie la derniere fois (animeHostMemory).
        Sur les series ou le mieux classe n'existe pas — frembed absent, le cas
        le plus courant — c'est ce qui evite de rejouer la meme bascule ratee a
        chaque ouverture. Il ne passe ni devant un choix explicite, ni devant une
        verification faite il y a dix secondes. */
-    const souvenir = recales.includes(getAnimeHost(aniId)) ? "" : getAnimeHost(aniId);
-    if (!pref && verifie) {
+    const souvenir =
+      recales.includes(getAnimeHost(aniId)) || !ouvrable(getAnimeHost(aniId)) ? "" : getAnimeHost(aniId);
+    if (!prefUtile && verifie) {
       setActiveServer(verifie);
-    } else if (!pref && souvenir) {
+    } else if (!prefUtile && souvenir) {
       setActiveServer(souvenir);
-    } else if (!pref && langOrder) {
+    } else if (!prefUtile && langOrder) {
       // La page info a peut-etre deja mise sur un hote pour cette serie — et
       // elle a pu affiner son choix avec l'instantane de disponibilite, ce
       // qu'on ne peut pas se permettre ici (ce serait un aller-retour reseau
@@ -1061,10 +1140,14 @@ export default function Watch({
       // info a prouves morts, et frembed quand son catalogue ne contient pas
       // cette serie. Sans ca on ouvrait le plus rapide sur le papier pour le
       // voir echouer aussitot.
+      const exclus = new Set([...triedFailedRef.current, ...absentsEp]);
       const guess =
-        getPlannedServer(aniId) ||
+        (ouvrable(getPlannedServer(aniId)) ? getPlannedServer(aniId) : "") ||
+        (okEp.size
+          ? pickServerForLangs(langOrder, { failed: exclus, confirmed: okEp, deprioriser: sansVf })
+          : null) ||
         pickServerForLangs(langOrder, {
-          failed: triedFailedRef.current,
+          failed: exclus,
           deprioriser: sansVf,
         });
       if (guess) setActiveServer(guess);
@@ -1076,7 +1159,7 @@ export default function Watch({
     // no saved preference we keep the megaplay default.
     // …sauf s'il vient d'etre prouve mort pour cet episode : on laisse alors le
     // filet de securite choisir, plutot que d'ouvrir un lecteur qu'on sait KO.
-    if (pref && (pref === impose || !recales.includes(pref))) {
+    if (prefUtile && (prefUtile === impose || !recales.includes(prefUtile))) {
       appliedPrefRef.current = true;
       setActiveServer(pref);
     }
@@ -1098,7 +1181,10 @@ export default function Watch({
        comportement d'avant, qui est correct, simplement moins rapide. */
     if (langOrder && !sansVf) {
       const ordre = [];
-      for (let i = 0; i < 4; i++) {
+      /* L'ordre COMPLET, plus seulement les quatre premiers (12/12/2026) : le
+         script du <head> y cherche le premier lecteur que l'instantane donne
+         present, souvent au-dela du quatrieme (les -vo apres les VF). */
+      for (let i = 0; i < SERVERS.length; i++) {
         const s = pickServerForLangs(langOrder, { failed: new Set(ordre) });
         if (!s) break;
         ordre.push(s);
@@ -1545,7 +1631,20 @@ export default function Watch({
   // results that completed in the first pass.
   useEffect(() => {
     setFailedServers(new Map());
-    setConfirmedServers(new Set());
+    /* Les chips que l'instantane deja en main donne presents s'allument tout
+       de suite, sans attendre le GET de l'effet des sondes. */
+    const d = epiNumber ? dispoConnue(aniId || info?.id, epiNumber, dub ? "dub" : "sub") : null;
+    setConfirmedServers(new Set(d?.ok || []));
+    /* Le lecteur actif est connu ABSENT sur ce nouvel episode : on passe au
+       suivant tout de suite, sans l'ouvrir pour le voir echouer. Muet — ce
+       n'est pas une panne (cf. l'effet d'annonce, qui ne parle que des
+       lecteurs tentes). */
+    const imposeParUrl = new URLSearchParams(window.location.search).get("server");
+    if (d && d.absent.length && !imposeParUrl) {
+      setActiveServer((cur) =>
+        d.absent.includes(cur) && !d.ok.includes(cur) ? pickNextServer(cur) || cur : cur,
+      );
+    }
     setDegradedServers(new Set());
     // La memoire de bascule vit le temps d'UN episode : un lecteur mort sur
     // l'episode 3 doit pouvoir etre retente sur le 4.
@@ -2640,13 +2739,13 @@ export default function Watch({
     // if the server is actually dead now.
     const hydrateFromServer = async () => {
       try {
-        const r = await fetch(
-          `/api/v2/availability?aniId=${info.id}&episode=${parseInt(epiNumber)}&sub=${sub}`,
-          { signal: controller.signal },
-        );
-        if (!r.ok) return;
-        const { servers, absent } = await r.json();
-        if (cancelled) return;
+        /* La requete partagee (lib/watch/dispo.ts) : deja lancee par
+           l'intention sur le lien ou par l'episode precedent, elle est reprise
+           ici au lieu d'etre refaite. */
+        const d = await chargeDispo(info.id, epiNumber, sub);
+        if (!d || cancelled) return;
+        const servers = d.ok;
+        const absent = d.absent;
         if (Array.isArray(servers)) {
           for (const id of servers) {
             // Trust the snapshot: paint the chip AND suppress the re-probe.

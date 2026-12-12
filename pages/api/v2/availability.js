@@ -2,6 +2,7 @@ import { redis } from "@/lib/redis";
 import { setEdgeErrorCache } from "@/lib/http/edgeCache";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { getEpHosts, putEpHosts } from "@/lib/db/epHosts";
+import { DISPO_VERSION, dispoKey, parseDispo } from "@/lib/watch/dispo";
 
 /**
  * Per-episode player availability cache.
@@ -83,31 +84,18 @@ const WRITE_GUARD_S = 10 * 60;    // collapse the write storm: 1 write / 10 min
 /* v6 (13/11/2026) : anime-sama a change de format le 12/11 et voir-anime.to est
    mort (→ voiranime.cx). Les instantanes de ces deux jours disent « absent »
    pour tous leurs chips, que le resolveur sert de nouveau. */
-const CACHE_VERSION = "v6";
+const CACHE_VERSION = DISPO_VERSION; // "v6", cf. lib/watch/dispo.ts
 
-function key(aniId, episode, sub) {
-  const s = sub === "dub" ? "dub" : "sub";
-  return `avail:${CACHE_VERSION}:${aniId}:${episode}:${s}`;
-}
+/* La cle et sa lecture vivent dans lib/watch/dispo.ts depuis le 12/12/2026 :
+   le rendu serveur de la page de lecture lit la meme. */
+const key = dispoKey;
 
 // Parse a stored snapshot into { ok, absent }. Two on-disk shapes coexist:
 //   - legacy: a bare array of confirmed ids  → { ok: [...], absent: [] }
 //   - current: { ok:[…], absent:[…] }
 // Legacy entries age out within TTL_S (18 h) and get rewritten in the new shape
 // on the next POST, so this compat path is self-retiring.
-function parseSnapshot(raw) {
-  if (!raw) return { ok: [], absent: [] };
-  try {
-    const v = JSON.parse(raw);
-    if (Array.isArray(v)) return { ok: v, absent: [] };
-    return {
-      ok: Array.isArray(v?.ok) ? v.ok : [],
-      absent: Array.isArray(v?.absent) ? v.absent : [],
-    };
-  } catch {
-    return { ok: [], absent: [] };
-  }
-}
+const parseSnapshot = parseDispo;
 
 const SERVER_ID_RE = /^[a-z0-9-]{1,40}$/i;
 const cleanIds = (arr) =>

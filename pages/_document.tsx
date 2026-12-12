@@ -38,6 +38,7 @@ export default class AppDocument extends Document<Props> {
 
   render() {
     const snap = this.props.i18nSnapshot;
+    const dispo = (this.props as any).__NEXT_DATA__?.props?.pageProps?.dispo || null;
     return (
     <Html lang={snap?.lang ?? "en"}>
       <Head>
@@ -53,6 +54,10 @@ export default class AppDocument extends Document<Props> {
             lui-meme sur toutes les autres pages, dont l'URL ne lui parle pas.
             Voir lib/watch/earlySource.ts pour ce qu'il tire et ce qu'il laisse
             au code. */}
+        {/* L'instantane de disponibilite de l'episode, lu par le rendu serveur
+            de la page de lecture (lib/watch/dispo.ts) : le script suivant s'en
+            sert pour ne pas tirer la source d'un lecteur connu absent. */}
+        {dispo && <script dangerouslySetInnerHTML={{ __html: `window.__asDispo=${inlineJson(dispo)}` }} />}
         <script dangerouslySetInnerHTML={{ __html: EARLY_SOURCE_SCRIPT }} />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/logo.png" />
