@@ -249,6 +249,11 @@ export function masterUnePiste(m: NativeMaster, language: string | null): string
 /* Une URL blob par master, gardee tant qu'on la lit : la revoquer pendant la
    lecture couperait le chargement des variantes. On ne garde que la derniere. */
 let dernier: { cle: string; url: string } | null = null;
+/** Le prochain `blobMaster` rendra une adresse NEUVE : meme texte, mais le
+    navigateur rouvre le flux (lecture gelee, cf. UniversalPlayer). */
+export function renouvelleMaster(): void {
+  if (dernier) dernier = { ...dernier, cle: "" };
+}
 export function blobMaster(m: NativeMaster, language: string | null): string {
   const texte = masterUnePiste(m, language);
   if (dernier?.cle === texte) return dernier.url;

@@ -99,6 +99,7 @@ import {
   activePiste,
   baisseNatif,
   blobMaster,
+  renouvelleMaster,
   peutLireHlsNatif,
   pistesNatives,
   type NativeMaster,
@@ -2658,6 +2659,39 @@ export default function UniversalPlayer({
     }, 1500);
     return () => window.clearTimeout(id);
   }, [waitingState]);
+  /* LECTURE NATIVE GELEE (12/12/2026, capture de Luc : anizone, episode 11,
+     roue sans fin a la reprise). La veille de la premiere image s'arrete des
+     qu'une image est la, et le compte des calages ignore un saut en cours : un
+     gel a cet instant n'etait rattrape par personne. En lecture, sans donnees
+     et sans avancer depuis GEL_MS : on rouvre le flux a la meme position, deux
+     fois au plus, puis on rend la main a la bascule de lecteur. */
+  const relanceNatifRef = useRef<((v: HTMLVideoElement) => void) | null>(null);
+  const erreurRef = useRef(onError);
+  erreurRef.current = onError;
+  useEffect(() => {
+    const GEL_MS = 6000;
+    let position = -1;
+    let depuis = Date.now();
+    let relances = 0;
+    const id = window.setInterval(() => {
+      const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
+      const suspect =
+        !!v && !!relanceNatifRef.current && !v.paused && !v.ended && v.readyState < 3 && navigator.onLine && !document.hidden;
+      if (!suspect || v!.currentTime !== position) {
+        position = v ? v.currentTime : -1;
+        depuis = Date.now();
+        // Une lecture repartie pour de bon rend son credit.
+        if (v && v.readyState >= 3 && !v.paused && v.played.length && v.played.end(v.played.length - 1) - v.played.start(v.played.length - 1) > 20) relances = 0;
+        return;
+      }
+      if (Date.now() - depuis < GEL_MS) return;
+      depuis = Date.now();
+      diag("gel-natif", { relances, at: v!.currentTime, rs: v!.readyState, saut: v!.seeking });
+      if (relances++ < 2) relanceNatifRef.current?.(v!);
+      else erreurRef.current?.("Playback frozen");
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
   const pausedState = useMediaState("paused", playerRef);
   const pausedRef = useRef(true);
   pausedRef.current = !!pausedState;
@@ -5517,6 +5551,24 @@ export default function UniversalPlayer({
           viseVidstack(depart);
         }
       }
+      /* PAS DE SAUT SUR PLACE AU DEPART (12/12/2026). La position que Vidstack
+         garde en file (cf. `viseVidstack`) est appliquee a `can-play` meme
+         quand la lecture y est DEJA : le navigateur vidait son tampon et
+         rechargeait, une roue de plus a chaque reprise. On ignore un saut vers
+         la position courante jusqu'a ce que cette file soit passee. */
+      const natif = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");
+      if (natif?.get && natif.set) {
+        const v = video;
+        Object.defineProperty(v, "currentTime", {
+          configurable: true,
+          get: () => natif.get!.call(v),
+          set: (t: number) => {
+            if (v.readyState >= 2 && !v.seeking && Math.abs(natif.get!.call(v) - t) < 0.05) return;
+            natif.set!.call(v, t);
+          },
+        });
+        v.addEventListener("canplay", () => window.setTimeout(() => delete (v as any).currentTime, 1000), { once: true });
+      }
       video.addEventListener("loadedmetadata", onMeta);
       video.addEventListener("durationchange", onMeta);
       video.addEventListener("timeupdate", onTimeUpdate);
@@ -7286,6 +7338,15 @@ export default function UniversalPlayer({
       ? (v) => {
           if (!baisseNatif()) return;
           // Meme remontage qu'un changement de langue : position gardee.
+          resumeNatifRef.current = { t: v.currentTime, play: true };
+          setNativeAudio({ for: bestStream!.url, language: nativeLang });
+        }
+      : null;
+  relanceNatifRef.current =
+    nativeM && !natifParPistes && nativeLang
+      ? (v) => {
+          baisseNatif(); // rend aussi les variantes plus legeres
+          renouvelleMaster();
           resumeNatifRef.current = { t: v.currentTime, play: true };
           setNativeAudio({ for: bestStream!.url, language: nativeLang });
         }
