@@ -1,0 +1,172 @@
+"""Le lot, sans reseau, avec des lecteurs simules : python -m eval.test_lot
+
+Garde la panne du 03-12/12/2026 : le lot se disait fini avec 67 000 episodes
+jamais ecoutes, parce qu'une pause s'ecrivait comme un resultat.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import itertools
+import tempfile
+from pathlib import Path
+
+import lot
+
+PASSAGES = itertools.count()
+ARGS = dict(limit=0, only=None, tranche=None, parts=None, workers=3, max_minutes=0, retry_errors=False,
+            no_archive=True, no_canary=True, sans_pause=True, no_twin=True, serial_hosts=True)
+
+
+def anime(mal: int, eps: int, va: bool = True, fr: bool = True, lang: str = "vostfr") -> dict:
+    s = {"season_dir": "saison1", "lang": lang, "ep_start": 1, "ep_end": eps}
+    if va:
+        s["va_slug"] = f"va{mal}"
+    if fr:
+        s["frembed"] = f"{mal}:1"
+    return {"mal_id": mal, "slug": "-", "popularity": 10000 - mal, "seasons": [s]}
+
+
+def lance(dossier: Path, liste: list[dict], panne, **kw) -> tuple[lot.Lot, dict]:
+    """Un lancement. `panne(hote, mal, ep)` -> None (marche), "absent" ou un motif."""
+    appels: list = []
+
+    def resolve(entry, season, ep, hosts, fresh, failures):
+        out = []
+        for h in hosts:
+            appels.append((h, entry["mal_id"], ep))
+            why = panne(h, entry["mal_id"], ep)
+            if why is None:
+                out.append({"host": h, "url": f"https://x/{h}", "ep": ep})
+            else:
+                failures[h] = (why != "absent", why)
+        return out
+
+    lot.resolve = resolve
+    lot.detect = lambda mal, lang, ep, s, refs, plan=None: {"duration": 1400.0, "op": {"start": 1, "end": 90, "ref": "R", "serve": True}}
+    l = lot.Lot(argparse.Namespace(**(ARGS | {"out": str(dossier / "cat")} | kw)), dossier / "cat", liste)
+    l.no_refs, l.run_id = {}, str(dossier) + str(next(PASSAGES))
+    l.finish_anime = lambda entry, path, recs, ledger, keys: None
+    l.code_sortie = l.main()
+    recs = {(e["mal_id"], *k): r for e in liste for k, r in lot.read_anime(dossier / "cat" / f"{e['mal_id']}.jsonl").items()}
+    l.appels = appels
+    assert not any(x.get("detect_error") == "lecteur_en_pause" for r in recs.values() for x in r["per_host"].values()), "pause ecrite"
+    return l, recs
+
+
+def prepare() -> None:
+    lot.ATTEMPTS, lot.WAITS_S, lot.log = 1, (0,), lambda m: None
+    lot.BREAKER_PAUSE_S = (0.3, 0.3, 0.3)
+    lot.load_refs = lambda mal: [argparse.Namespace(theme=argparse.Namespace(key="R"))]
+    lot.MULTI_HOSTS[:] = ["frembed", "megaplay", "ansembed", "vidmoly-va", "anizone"]
+    lot.MIN_FREE_BYTES = 0
+
+
+def neuf() -> Path:
+    return Path(tempfile.mkdtemp(prefix="test-lot-"))
+
+
+def test_tout_marche():
+    l, recs = lance(neuf(), [anime(1, 5), anime(2, 5)], lambda h, m, e: None)
+    assert len(recs) == 10 and l.status.d["etat"] == "fini" and l.status.d["progres"] == 30
+    assert all(set(r["per_host"]) == {"frembed", "megaplay", "vidmoly-va"} for r in recs.values())
+
+
+def test_impossible_est_absent():
+    l, recs = lance(neuf(), [anime(1, 4, va=False, fr=False, lang="vf")], lambda h, m, e: None)
+    assert not l.appels and len(recs) == 4 and l.status.d["etat"] == "fini"
+    assert l.status.d["compte"]["sans_lecteur"] == 4
+
+
+def test_panne_generale_puis_retour():
+    """megaplay mort : rien n'est saute, les autres avancent ; des qu'il revient, tout est refait."""
+    d, liste = neuf(), [anime(m, 12) for m in range(1, 7)]
+    coups = [0]
+
+    def panne(h, m, e):
+        if h == "megaplay":
+            coups[0] += 1
+            return "HTTP 403" if coups[0] <= 45 else None
+        return None
+
+    l, recs = lance(d, liste, panne)
+    ok = sum("detect_error" not in r["per_host"].get("megaplay", {"detect_error": 1}) for r in recs.values())
+    assert all("detect_error" not in r["per_host"]["frembed"] for r in recs.values()) and len(recs) == 72
+    assert ok >= 40, ok  # le reste : 10 echecs d'affilee sur un meme anime avant la pause
+    assert l.status.d["a_reprendre"] == 72 - ok and (l.status.d["etat"] == "passage_termine") == (ok < 72)
+    l, recs = lance(d, liste, lambda h, m, e: None)
+    assert l.status.d["etat"] == "fini" and len(l.appels) == 72 - ok, (len(l.appels), ok)
+
+
+def test_un_anime_mort_ne_punit_pas_le_lecteur():
+    d, liste = neuf(), [anime(1, 60, fr=False), anime(2, 12), anime(3, 12)]
+    l, recs = lance(d, liste, lambda h, m, e: "HTTP 404 aucune source apres" if h == "vidmoly-va" and m == 1 else None)
+    assert not l.hosts.until, "lecteur mis en pause pour un seul anime"
+    assert all("detect_error" not in r["per_host"]["vidmoly-va"] for k, r in recs.items() if k[0] != 1)
+    n = sum(1 for h, m, e in l.appels if h == "vidmoly-va" and m == 1)
+    assert n <= 20, f"{n} essais reseau sur un anime mort"
+
+
+def test_abandon_au_4e_lancement():
+    d, liste = neuf(), [anime(1, 2, fr=False)]
+    panne = lambda h, m, e: "HTTP 500" if h == "vidmoly-va" else None
+    for i in range(1, 5):
+        l, recs = lance(d, liste, panne)
+        assert recs[(1, 1, "vostfr")]["per_host"]["vidmoly-va"]["essais"] == i
+    assert l.status.d["etat"] == "fini"
+    l, _ = lance(d, liste, panne)
+    assert not l.appels, "un lecteur abandonne est encore demande"
+    l, _ = lance(d, liste, lambda h, m, e: None, retry_errors=True)
+    assert len(l.appels) == 2
+
+
+def test_tout_en_pause_sans_resultat_n_ecrit_rien():
+    d, liste = neuf(), [anime(m, 4, va=False, fr=False) for m in range(1, 9)]
+    l, recs = lance(d, liste, lambda h, m, e: "HTTP 403", max_minutes=0.02)
+    assert l.status.d["etat"] in ("arrete", "passage_termine")
+    assert len(recs) < 32 or all("detect_error" in r["per_host"]["megaplay"] for r in recs.values())
+    assert l.status.d["compte"]["ecoutes"] == 0 and l.status.d["progres"] == 0
+
+
+def test_ancien_fichier():
+    """Les lignes de l'ancien lot sont relues comme du travail a faire."""
+    d, liste = neuf(), [anime(1, 2)]
+    p = d / "cat" / "1.jsonl"
+    p.parent.mkdir(parents=True)
+    pause = {"detect_error": "lecteur_en_pause"}
+    p.write_text("".join(json.dumps({"mal_id": 1, "episode": e, "lang": "vostfr", "absent": {}, "at": "2026-12-08T00:00:00",
+                                     "per_host": {h: pause for h in ("frembed", "megaplay", "ansembed", "vidmoly-va", "anizone")}}) + "\n"
+                         for e in (1, 2)), encoding="utf-8")
+    l, recs = lance(d, liste, lambda h, m, e: None)
+    assert len(l.appels) == 6 and l.status.d["etat"] == "fini"
+    assert "ansembed" in recs[(1, 1, "vostfr")]["absent"]
+
+
+def test_attente_n_est_pas_une_panne():
+    d, liste = neuf(), [anime(m, 12, fr=False, va=False) for m in range(1, 5)]
+    for e in liste:
+        e["anizone"] = "abcd"
+    l, recs = lance(d, liste, lambda h, m, e: "ep: pas encore dans anizone_ep (seed)" if h == "anizone" else None)
+    assert not l.hosts.until and l.status.d["etat"] == "fini" and len(l.appels) == 96
+    l, _ = lance(d, liste, lambda h, m, e: None)
+    assert not l.appels, "une attente est redemandee avant ATTENTE_JOURS"
+
+
+def test_repartition():
+    d, liste = neuf(), [anime(m, m) for m in range(1, 30)]
+    r = lot.repartir(liste, d, 4)
+    assert sorted(x for p in r["parts"] for x in p) == list(range(1, 30))
+    assert max(r["charge"]) - min(r["charge"]) <= 10
+
+
+def main() -> int:
+    prepare()
+    for nom, f in list(globals().items()):
+        if nom.startswith("test_"):
+            f()
+            print("ok", nom, flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
