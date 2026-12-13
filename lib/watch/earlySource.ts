@@ -28,6 +28,9 @@
  *   4. l'ordre deja calcule au chargement precedent    → son premier viable
  *   5. aucun ordre de langues actif                    → DEFAULT_SERVER_ID
  *
+ * Et si la carte des lecteurs (window.__asDispo.sources) donne deja sa source,
+ * il n'y a meme pas de requete (12/12/2026).
+ *
  * Les points 3 et 4, ajoutes le 20/09/2026, sont ce qui debloque le cas
  * courant. Le script s'abstenait des qu'un ordre de langues etait regle — donc
  * presque toujours — et la requete attendait alors le bundle entier,
@@ -62,6 +65,132 @@ export const EARLY_SOURCE_KEY = "__asEarlySource";
 export type EarlySource = { url: string; promise: Promise<Response> };
 
 /**
+ * FLUX NATIF (anizone, 11/12/2026) : des la reponse, playlists et premier
+ * segment dans le cache HTTP, sans attendre le bundle ni le montage du lecteur
+ * (~0,6 s gagnees a l'arrivee franche, mesure CDP). C'est la regle de
+ * `prechargeNatif` (lib/watch/nativeHls.ts) recopiee en ES5 : piste son de la
+ * langue du chip, sinon japonais, sinon la premiere ; plus haute variante si
+ * la connexion suit (`natifHaut`), sinon la plus basse >= 720p ; segment `00000.ts` seulement si la lecture part du debut
+ * (cf. getResumeTime : reprise >= 5 s et pas dans les 30 dernieres). Si les
+ * deux derivent, on precharge une piste que le lecteur ne prendra pas : de la
+ * bande passante perdue, jamais une panne. Safari (audioTracks) : rien.
+ * `r.clone()` lit une copie : la page relit la reponse d'origine.
+ */
+/**
+ * LA PREMIERE IMAGE AVANT LE BUNDLE (12/12/2026). Rechargement : celle qu'on
+ * avait sous les yeux, gardee par `gardeImageQuittee` (lib/watch/premiereImage).
+ * Flux natif (anizone, pixels illisibles) : decodee ici, par un <video> detache
+ * place a la reprise, sur ordinateur ; l'adresse du flux est gardee pour
+ * l'onglet (`aniscroll:natif`), un rechargement decode donc sans attendre la
+ * source. `pose` la met dans le cadre du lecteur
+ * rendu par le serveur ([data-image-depart]) ; la page la reprend ensuite
+ * (`adopteImageDepart`). Un lien horodate vise ailleurs : rien.
+ * Position : meme regle que getResumeTime.
+ */
+const IMAGE_SCRIPT = `var P=0,cle=aniId+":"+ep+":"+s+":"+sub,pose=null;
+try{var g0=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
+if(g0&&g0.time>=5&&!(g0.duration&&g0.time>=g0.duration-30))P=Math.round(g0.time*100)/100;}catch(e){}
+if(!/[?&]tf?=/.test(location.search))pose=function(src,w,h){
+if(!w||!h)return;
+var k=Math.min(1,1920/w),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
+c.getContext("2d").drawImage(src,0,0,c.width,c.height);c.style.cssText="display:block;width:100%;height:100%;object-fit:contain";
+window.__asImage={cle:cle,pos:P,canvas:c};window.dispatchEvent(new Event("aniscroll:image-depart"));
+var n=0,id=setInterval(function(){var b=document.querySelector("[data-image-depart]");
+if(new URLSearchParams(location.search).get("num")!==ep)n=600;else if(!c.parentNode&&b)b.appendChild(c);if(c.parentNode||++n>600)clearInterval(id);},16);};
+try{var g=JSON.parse(sessionStorage.getItem("aniscroll:image")||"null");
+if(pose&&g&&g.cle===cle&&Math.abs(g.pos-P)<.5){var im=new Image();im.onload=function(){pose(im,im.naturalWidth,im.naturalHeight);};im.src=g.url;}}catch(e){}
+var vuNatif=false,decode=function(inf,uri){
+if(!pose||vuNatif||matchMedia("(pointer: coarse)").matches)return;vuNatif=true;
+try{sessionStorage.setItem("aniscroll:natif",JSON.stringify({cle:cle,inf:inf,uri:uri}));}catch(e){}
+var b=URL.createObjectURL(new Blob(["#EXTM3U\\n#EXT-X-VERSION:3\\n"+inf.replace(/,?AUDIO="[^"]*"/,"")+"\\n"+uri+"\\n"],{type:"application/vnd.apple.mpegurl"}));
+var x=document.createElement("video"),vu=0,n=0;x.muted=true;x.preload="auto";
+if(P)x.addEventListener("loadedmetadata",function(){x.currentTime=P;},{once:true});x.src=b;
+var id=setInterval(function(){var bon=x.readyState>=2&&!x.seeking&&x.videoWidth&&Math.abs(x.currentTime-P)<1;
+var la=document.querySelector("[data-media-player] video");la=la&&la.readyState>=2&&!la.seeking;
+if(bon&&!la&&!vu++)return;if(bon&&!la)pose(x,x.videoWidth,x.videoHeight);
+if(bon||la||++n>400){clearInterval(id);x.removeAttribute("src");x.load();URL.revokeObjectURL(b);}},30);};
+try{var gn=JSON.parse(sessionStorage.getItem("aniscroll:natif")||"null");if(gn&&gn.cle===cle)decode(gn.inf,gn.uri);}catch(e){}`;
+
+const NATIF_SCRIPT = `if(!("audioTracks" in HTMLMediaElement.prototype)&&document.createElement("video").canPlayType("application/vnd.apple.mpegurl")){
+pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
+var src=d&&((d.sources&&d.sources[0])||(d.streams&&d.streams[0]));var n=src&&src.native;if(!n)return;
+var au=n.audios||[],a=null,i;for(i=0;i<au.length&&!a;i++)if(src.audioLang&&au[i].lang===src.audioLang)a=au[i];
+for(i=0;i<au.length&&!a;i++)if(au[i].lang==="ja")a=au[i];a=a||au[0];
+var ha=window.__asNatifHaut;if(typeof ha!=="boolean"){var cx=navigator.connection||{};ha=window.__asNatifHaut=(cx.downlink||0)>=8&&!cx.saveData;}
+var vs=n.variants||[],hd=[],v=null;for(i=0;i<vs.length;i++)if(+((vs[i].inf.match(/RESOLUTION=\\d+x(\\d+)/)||[])[1]||0)>=720)hd.push(vs[i]);
+if(!hd.length)hd=vs;var bw=function(x){return +((x.inf.match(/BANDWIDTH=(\\d+)/)||[])[1]||0);};
+for(i=0;i<hd.length;i++)if(!v||(ha?bw(hd[i])>bw(v):bw(hd[i])<bw(v)))v=hd[i];
+var deb=true;try{var pg=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
+if(pg&&pg.time>=5&&!(pg.duration&&pg.time>=pg.duration-30))deb=false;}catch(e){}
+var l=[v&&v.uri,a&&a.uri],z=window.__asNatifPre=window.__asNatifPre||[];
+var go=function(x){if(z.indexOf(x)>=0)return;z.push(x);fetch(x,{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});};
+for(i=0;i<2;i++){if(!l[i])continue;go(l[i]);
+if(deb&&/\\/playlist\\.m3u8(\\?|$)/.test(l[i]))go(new URL("00000.ts",l[i]).toString());}
+if(v)decode(v.inf,v.uri);
+}).catch(function(){});}`;
+
+/**
+ * LA PAGE DU LECTEUR AVANT LE BUNDLE (12/12/2026) : ansembed et voembed donnent
+ * leur adresse de flux dans leur page, que seul le navigateur du visiteur peut
+ * lire (jeton lie a l'IP). `fetchEmbed` (lib/clientVidmoly) la reprend.
+ */
+const EMBED_SCRIPT = `pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
+var c=d&&d.clientExtract,v=c&&c.type==="vidmoly"&&c.embedUrl;if(!v||!/\\/\\/(ansembed|voembed)\\.net\\//.test(v))return;
+window.__asEmbed={url:v,at:Date.now(),p:fetch(v,{credentials:"omit"}).then(function(r){return r.ok?r.text():null;}).catch(function(){return null;})};
+}).catch(function(){});`;
+
+/**
+ * LA MEME REGLE, cote page (11/12/2026) : le lecteur que la page de lecture
+ * prendra sans ambiguite pour cet anime, ou "" s'il faut la laisser choisir.
+ * Sert a l'intention sur un lien de lecture (lib/watch/watchInstant.ts)
+ * venu de l'accueil, de « Continuer » ou du profil, ou aucune fiche n'a
+ * retenu de lecteur. Toute modification de l'une se reporte sur l'autre
+ * (`EARLY_SOURCE_SCRIPT` plus bas) : memes cles, meme ordre.
+ */
+export function serveurAnticipe(
+  aniId: number | string,
+  force?: string | null,
+  dispo?: { ok: string[]; absent: string[]; probable?: string[] } | null,
+): string {
+  try {
+    if (force && /^[a-z0-9-]+$/.test(force)) return force;
+    /* L'instantane de disponibilite (12/12/2026, lib/watch/dispo.ts) : un
+       lecteur connu ABSENT sur cet episode n'est jamais anticipe, et dans
+       l'ordre des langues un lecteur connu PRESENT passe devant. */
+    const absent = (x: string) => !!dispo && dispo.absent.indexOf(x) >= 0;
+    const present = (x: string) => !!dispo && (dispo.ok.indexOf(x) >= 0 || (dispo.probable || []).indexOf(x) >= 0);
+    const lis = (k: string) => {
+      try {
+        return JSON.parse(localStorage.getItem(k) || "null");
+      } catch {
+        return null;
+      }
+    };
+    const exc = lis("aniscroll:animeServer");
+    if (exc && typeof exc === "object" && exc[aniId] && !absent(String(exc[aniId]))) return String(exc[aniId]);
+    const epingle = localStorage.getItem("preferred_server");
+    if (epingle && !absent(epingle)) return epingle;
+    const hote = lis("aniscroll:animeHost")?.[aniId];
+    if (hote?.s && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s))) return String(hote.s);
+    const on = localStorage.getItem("lang_pref_enabled") !== "0";
+    const ordreBrut = localStorage.getItem("lang_pref_order") || "null";
+    const ordre = lis("lang_pref_order");
+    if (!on || !Array.isArray(ordre) || !ordre.length) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
+    const fc = lis(FREMBED_CATALOG_KEY);
+    const ids: number[] | null = fc?.ids && Date.now() - (fc.at || 0) < 43200000 ? fc.ids : null;
+    const horsFrembed = !!ids && ids.indexOf(+aniId) < 0;
+    const p = lis("aniscroll:earlyPick");
+    if (p && p.lang === ordreBrut && Array.isArray(p.order)) {
+      const libres = (p.order as unknown[])
+        .map(String)
+        .filter((s) => !(horsFrembed && s.indexOf("frembed") === 0) && !absent(s));
+      return libres.find(present) || libres[0] || "";
+    }
+  } catch {}
+  return "";
+}
+
+/**
  * Le script, en une expression immediatement appelee. Ecrit en ES5 sans
  * dependance : il tourne avant tout polyfill, et une erreur ici serait une
  * erreur AVANT la page — d'ou le `try` global et le silence complet en cas
@@ -73,27 +202,36 @@ var aniId=m[1];var q=new URLSearchParams(location.search);
 var ep=q.get("num");if(!ep||!/^\\d+$/.test(ep))return;
 var sub=q.get("dub")==="true"?"dub":"sub";var s="";
 var f=q.get("server");if(f&&/^[a-z0-9-]+$/.test(f))s=f;
+var D=window.__asDispo||null;
+try{if(D&&localStorage.getItem("aniscroll:carte")==="0")D={ok:D.ok,absent:D.absent};}catch(e){}
+function ab(x){return !!(D&&D.absent&&D.absent.indexOf(x)>=0);}
+function ok(x){return !!(D&&((D.ok&&D.ok.indexOf(x)>=0)||(D.probable&&D.probable.indexOf(x)>=0)));}
 if(!s){try{var a=JSON.parse(localStorage.getItem("aniscroll:animeServer")||"{}");
-if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}}
-if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}}
+if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}if(ab(s))s="";}
+if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}if(ab(s))s="";}
 if(!s){try{var h=JSON.parse(localStorage.getItem("aniscroll:animeHost")||"{}");
 var he=h&&h[aniId];
-if(he&&he.s&&Date.now()-(he.at||0)<2592000000)s=he.s;}catch(e){}}
+if(he&&he.s&&Date.now()-(he.at||0)<2592000000&&!ab(he.s))s=he.s;}catch(e){}}
 if(!s){var on=true,ordreBrut=null,order=null;
 try{on=localStorage.getItem("lang_pref_enabled")!=="0";
 ordreBrut=localStorage.getItem("lang_pref_order")||"null";
 order=JSON.parse(ordreBrut);}catch(e){}
-if(!on||!order||!order.length){s="${DEFAULT_SERVER_ID}";}
+if(!on||!order||!order.length){s=ab("${DEFAULT_SERVER_ID}")?"":"${DEFAULT_SERVER_ID}";}
 else{var fr=null;
 try{var fc=JSON.parse(localStorage.getItem("${FREMBED_CATALOG_KEY}")||"null");
 if(fc&&fc.ids&&Date.now()-(fc.at||0)<43200000)fr=fc.ids;}catch(e){}
 var horsFrembed=fr&&fr.indexOf(+aniId)<0;
 try{var p=JSON.parse(localStorage.getItem("aniscroll:earlyPick")||"null");
 if(p&&p.lang===ordreBrut&&p.order&&p.order.length){
-for(var i=0;i<p.order.length;i++){
-if(horsFrembed&&p.order[i].indexOf("frembed")===0)continue;
-s=p.order[i];break;}}}catch(e){}
+var l1="";for(var i=0;i<p.order.length;i++){var c=p.order[i];
+if(horsFrembed&&c.indexOf("frembed")===0)continue;if(ab(c))continue;
+if(!l1)l1=c;if(ok(c)){s=c;break;}}if(!s)s=l1;}}catch(e){}
 if(!s)return;}}
 var u="/api/v2/source?server="+encodeURIComponent(s)+"&aniId="+aniId+"&episode="+ep+"&sub="+sub;
-window.${EARLY_SOURCE_KEY}={url:u,promise:fetch(u,{priority:"high"})};
+var ca=D&&D.sources&&D.sources[s],pr;
+if(ca)pr=Promise.resolve(new Response(JSON.stringify(ca)));
+else{pr=fetch(u,{priority:"high"});window.${EARLY_SOURCE_KEY}={url:u,promise:pr};}
+${EMBED_SCRIPT}
+${IMAGE_SCRIPT}
+${NATIF_SCRIPT}
 }catch(e){}})();`;

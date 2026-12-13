@@ -48,7 +48,7 @@ export const premiere = (arr) => arr.find((u) => u) || "";
 const ASLIEN = /^https:\/\/[^/]+\/aslien\/(\d+)\?j=(.*)$/;
 
 /** L'adresse lien.php d'une pseudo-adresse, ou null si ce n'en est pas une. */
-export function urlLienPhp(url, base = "https://anime-sama.to") {
+export function urlLienPhp(url, base = "https://anime-sama.tv") {
   const m = typeof url === "string" && url.match(ASLIEN);
   return m ? `${base}/api/lien.php?j=${m[2]}&l=${m[1]}` : null;
 }

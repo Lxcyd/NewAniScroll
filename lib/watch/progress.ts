@@ -246,7 +246,30 @@ export function getResumeTime(
   if (!entry) return 0;
   if (isCompleted(entry)) return 0;
   if (entry.time < MIN_SAVE_SECONDS) return 0;
-  return entry.time;
+  /* Au centieme : le navigateur arrondit `currentTime`, et le lecteur compare
+     la position atteinte a celle-ci A L'EGALITE (un ecart = un saut de plus). */
+  return Math.round(entry.time * 100) / 100;
+}
+
+/**
+ * L'episode a ouvrir d'apres la seule progression de CET appareil : le dernier
+ * touche, ou le suivant s'il est fini. 1 quand on ne sait rien. Sert de pari a
+ * la fiche tant que la liste AniList n'est pas arrivee.
+ */
+export function episodeLocal(aniId: number | string): number {
+  const debut = `${aniId}:`;
+  let ep = 0;
+  let vu: ProgressEntry | null = null;
+  for (const [k, e] of Object.entries(readMap())) {
+    if (!k.startsWith(debut) || (vu && vu.updatedAt >= e.updatedAt)) continue;
+    const n = parseInt(k.slice(debut.length), 10);
+    if (n > 0) {
+      ep = n;
+      vu = e;
+    }
+  }
+  if (!ep) return 1;
+  return finishedEnough(vu) || isCompleted(vu) ? ep + 1 : ep;
 }
 
 /**

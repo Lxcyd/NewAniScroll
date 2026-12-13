@@ -95,7 +95,8 @@ const KEY_PREFIX: Record<StillsSource, string> = {
   // quelques kilo-octets.
 };
 
-function keyFor(anilistId: number, source: StillsSource): string {
+/** Exportée pour le surveillant (tools/veille/tmdb.ts). */
+export function keyFor(anilistId: number, source: StillsSource): string {
   return `${KEY_PREFIX[source]}${anilistId}`;
 }
 

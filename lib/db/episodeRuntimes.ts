@@ -113,6 +113,21 @@ export async function getSeason(
   lang: string,
   host: string,
 ): Promise<{ runtimes: Record<number, number>; skips: Record<number, SeasonSkip> }> {
+  const season = await getSeasonFromDb(malId, lang, host);
+  // En local (next dev) : les resultats du detecteur sur le disque priment.
+  if (process.env.NODE_ENV === "development") {
+    const { localSeasonSkipRows } = await import("./opedLocalSkips");
+    const rows = await localSeasonSkipRows(malId, lang, host);
+    if (rows) season.skips = seasonSkipsFromRows(rows, season.runtimes);
+  }
+  return season;
+}
+
+async function getSeasonFromDb(
+  malId: number,
+  lang: string,
+  host: string,
+): Promise<{ runtimes: Record<number, number>; skips: Record<number, SeasonSkip> }> {
   const db = getTursoClient();
   if (!db) return { runtimes: {}, skips: {} };
   await ensureTable();

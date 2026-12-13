@@ -32,7 +32,7 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
     ok = collections.Counter()
     err = collections.Counter()
     msgs: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
-    lignes = 0
+    lignes = muettes = 0
     attente = collections.Counter()
     for f in sorted(out_dir.glob("*.jsonl")):
         vu: dict = {}  # (episode, langue, lecteur) -> derniere entree lue
@@ -46,6 +46,8 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
             cle = (d["episode"], d.get("lang"))
             neuf = (d.get("at") or "") >= since
             lignes += neuf
+            es = [e.get("detect_error") for e in (d.get("per_host") or {}).values()]
+            muettes += neuf and bool(es) and all(es)
             for h, e in (d.get("per_host") or {}).items():
                 avant = vu.get(cle + (h,))
                 vu[cle + (h,)] = e
@@ -81,15 +83,17 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
         lecteurs[h] = {"etat": etat, "ok": ok[h], "pannes": err[h], "en_pause": h in en_pause,
                        "attente": attente[h], "erreurs": [m for m, _ in msgs[h].most_common(3)]}
     alertes = [a for a in st.get("alertes") or [] if a[:19] >= since[:19]]
-    return {"since": since, "lignes": lignes, "lecteurs": lecteurs, "alertes": alertes}
+    return {"since": since, "lignes": lignes, "muettes": muettes, "lecteurs": lecteurs, "alertes": alertes,
+            "progres": st.get("progres") or 0, "restant": st.get("a_reprendre") or 0,
+            "etat": st.get("etat"), "raison": st.get("raison")}
 
 
 def fusion(bilans: list[dict]) -> dict:
     """Les tranches d'un meme passage -> un bilan (comptes sommes, etat recalcule)."""
     tot: dict[str, dict] = {}
-    alertes, lignes = [], 0
+    alertes = []
+    somme = {k: sum(b.get(k) or 0 for b in bilans) for k in ("lignes", "muettes", "progres", "restant")}
     for b in bilans:
-        lignes += b.get("lignes", 0)
         alertes += b.get("alertes", [])
         for h, x in b.get("lecteurs", {}).items():
             t = tot.setdefault(h, {"ok": 0, "pannes": 0, "attente": 0, "en_pause": False, "erreurs": []})
@@ -103,7 +107,7 @@ def fusion(bilans: list[dict]) -> dict:
         taux = t["pannes"] / n if n else 0.0
         t["etat"] = ("casse" if (t["pannes"] >= MIN_ESSAIS and taux >= CASSE_TAUX) or t["en_pause"]
                      else "ok" if t["ok"] >= MIN_ESSAIS and taux < RETABLI_TAUX else "indecis")
-    return {"lignes": lignes, "lecteurs": tot, "alertes": alertes}
+    return somme | {"bilans": len(bilans), "lecteurs": tot, "alertes": alertes}
 
 
 def main() -> int:
@@ -122,6 +126,8 @@ def main() -> int:
     for h, x in sorted(b["lecteurs"].items()):
         print(f"{h:<11} {x['etat']:<8} ok {x['ok']:<5} pannes {x['pannes']:<5} attente {x.get('attente', 0):<4}"
               + (" EN PAUSE" if x["en_pause"] else "") + (f"  {x['erreurs'][0][:90]}" if x["erreurs"] else ""))
+    print(f"lignes {b['lignes']}, dont sans aucun resultat {b['muettes']} ; "
+          f"lecteurs-episodes regles {b['progres']}, restants {b['restant']}")
     for al in b["alertes"]:
         print("alerte", al)
     return 0

@@ -86,6 +86,11 @@ if (process.env.OPED_DIRECT === "1") {
           Referer: q.get("referer") || refererFor(target),
           Accept: "*/*",
           "Accept-Language": "en-US,en;q=0.9,fr;q=0.8",
+          // getSources n'accepte que l'AJAX : sans cet en-tete, 403 « This
+          // endpoint accepts only AJAX requests » — sauf si la reponse est deja
+          // dans leur cache, d'ou un « blocage par IP » qui n'en etait pas un
+          // (lot du 03 au 12/12/2026). Le site l'envoie deja (api/v2/source).
+          ...(/megaplay\.buzz\/stream\/getSources/.test(target) ? { "X-Requested-With": "XMLHttpRequest" } : {}),
         },
       });
       // Une reponse 4xx du site cible est une reponse : le Worker aurait la
@@ -97,7 +102,7 @@ if (process.env.OPED_DIRECT === "1") {
   };
 }
 
-const BASE = "https://anime-sama.to";
+const BASE = "https://anime-sama.tv";
 const VOIRANIME_BASE = "https://voiranime.cx";
 // `ansembed.net` is Vidmoly white-labelled: the same embed page (its own
 // <title>, cdn.staticmoly.me assets) serving the same …/hls2/…/master.m3u8.
@@ -224,7 +229,7 @@ async function viaWorker(url) {
   return r.text();
 }
 
-// anime-sama.to is itself Cloudflare-proxied, so a request FROM a Cloudflare
+// anime-sama.tv is itself Cloudflare-proxied, so a request FROM a Cloudflare
 // Worker's data-center IP TO it gets blocked with Cloudflare error 1042
 // ("data-center to data-center" abuse protection) — this is independent of
 // whether the worker code is correct, and isn't something the worker can route

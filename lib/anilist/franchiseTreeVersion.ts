@@ -18,8 +18,10 @@
  *   3  SOURCE reversed — the origin ranks before the anime
  *   4  PARENT reversed, to agree with CONTAINS
  *   5  anime and manga given separate node caps
+ *   6  music videos are leaves, never a root (no more bridges between
+ *      franchises through a song: Apothecary Diaries → Chainsaw Man)
  */
-export const FRANCHISE_TREE_V = 5;
+export const FRANCHISE_TREE_V = 6;
 
 /**
  * The route the board reads, with the cache key already on it.

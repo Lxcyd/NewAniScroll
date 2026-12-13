@@ -21,13 +21,21 @@
 const HOST = "https://wsrv.nl/";
 const ENABLED = process.env.NEXT_PUBLIC_IMG_PROXY !== "off";
 
-/** L'URL wsrv pour `url`, ou null si le proxy est coupe / l'URL absente. */
+/**
+ * L'URL wsrv pour `url`, ou null si le proxy est coupe / l'URL absente.
+ *
+ * Un PNG (logo, clearart : aplats et transparence) passe en WebP SANS PERTE
+ * (05/12/2026, Luc : jamais de perte de qualite). Mesure sur 10 logos
+ * fanart.tv : PNG 4 553 Ko, WebP q85 827 Ko, WebP sans perte 2 803 Ko (-38 %
+ * sur le PNG). Les photos (JPEG) restent en q85.
+ */
 export function wsrvUrl(url: string | null | undefined): string | null {
   if (!ENABLED || !url) return null;
+  const lossless = /\.png(?:[?#]|$)/i.test(url);
   const p = new URLSearchParams({
     url,
     output: "webp",
-    q: "85",
+    ...(lossless ? { ll: "1" } : { q: "85" }),
     default: url,
   });
   return `${HOST}?${p.toString()}`;

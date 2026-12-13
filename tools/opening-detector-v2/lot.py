@@ -8,15 +8,18 @@ garantit (plan du 03/10/2026) :
 - UN FICHIER PAR ANIME (out/catalogue/<mal>.jsonl), en ajout seul : une ligne
   par episode-langue ; une reprise ajoute une ligne, la derniere fait foi.
   Rien ici ne supprime un resultat.
-- Reprise : relancer la meme commande. Sont faits les episodes absents ; les
-  lecteurs restes en panne sont repris en fin d'anime et avec --retry-errors.
+- Reprise : relancer la meme commande. Un episode est fini quand CHAQUE lecteur
+  possible (adapter.possibles) a un resultat, une absence prouvee, ou
+  ESSAIS_MAX passages rates (« abandonne », motif garde). Cf. `reste`.
 - Le son de chaque candidat est archive (archive.py) et les bornes sont
   calculees dessus : toute regle se rejoue hors ligne (eval/replay.py).
 - Les telechargements sont supprimes des qu'un lecteur-episode est ecrit.
 - Une panne n'est jamais une absence : `detect_error`, essais repetes (cf.
-  ATTEMPTS), reprise en fin d'anime et avec --retry-errors.
-- Un lecteur en panne 10 episodes d'affilee est mis en pause (30 min, 1 h,
-  2 h), jamais exclu ; les autres continuent.
+  ATTEMPTS), reprise en fin d'anime puis aux lancements suivants.
+- Un lecteur en panne 10 fois d'affilee sur 3 animes differents est mis en
+  pause (30 min, 1 h, 2 h). UNE PAUSE N'ECRIT RIEN : l'episode reste a faire et
+  le lot y revient quand elle finit (13/12/2026 : elle ecrivait
+  « lecteur_en_pause » et passait au suivant ; 67 000 episodes sautes).
 - Sentinelles et temoins (eval/sentinels.py) : sortie en pause, code 3.
 - Etat lisible a tout instant : out/catalogue.status.json et .txt.
 - Aucun appel a aniscroll.com ; le Worker Cloudflare est contourne
@@ -28,6 +31,7 @@ Codes de sortie : 0 fini, 2 arret demande (fichier .stop, --max-minutes),
 from __future__ import annotations
 
 import argparse
+import collections
 import copy
 import ctypes
 import datetime as dt
@@ -67,7 +71,7 @@ import run  # noqa: E402
 from eval import sentinels  # noqa: E402
 from fetch import hls_cache, stats  # noqa: E402
 from fetch.episode import stream_duration  # noqa: E402
-from fetch.adapter_aniscroll import MULTI_HOSTS, SANS_PAGE_AS, resolve_episodes_multi  # noqa: E402
+from fetch.adapter_aniscroll import MULTI_HOSTS, SANS_PAGE_AS, possibles, resolve_episodes_multi  # noqa: E402
 import lecteurs  # noqa: E402
 from fetch.episode import CACHE as EP_CACHE  # noqa: E402
 from fetch.errors import ProcessKilled  # noqa: E402
@@ -84,6 +88,11 @@ WAITS_S = (15,)
 RETRY_PASSES = 2
 HOST_TIMEOUT_S = 900          # plafond d'un lecteur-episode, tous essais ffmpeg compris
 BREAKER_FAILS = 10
+BREAKER_ANIMES = 3            # ... et sur au moins 3 animes : un anime mort n'est pas un lecteur mort
+BREAKER_REFAILS = 3           # juste apres une pause : 3 echecs suffisent pour en reprendre une
+ESSAIS_MAX = 4                # lancements rates avant d'abandonner un lecteur sur un episode
+ATTENTE = "attente: "         # donnee pas encore la (anizone_ep) : ni panne ni absence
+ATTENTE_JOURS = 3             # ... redemandee au plus tous les 3 jours
 BREAKER_PAUSE_S = (1800, 3600, 7200)
 MIN_FREE_BYTES = 10 * 1024 ** 3
 WORKER_DAILY_CAP = 5000
@@ -213,13 +222,86 @@ def errors_of(rec: dict) -> list[str]:
     return [h for h, e in rec.get("per_host", {}).items() if "detect_error" in e]
 
 
-def missing_of(rec: dict) -> list[str]:
-    """Lecteurs du lot jamais passes sur cet episode : ni resultat, ni absence
-    notee. C'est le cas de tout lecteur AJOUTE au registre apres coup (anizone
-    et sendvid le 01/12/2026) : sans ca, un episode deja fait ne les voyait
-    jamais, et un anime « fait » etait saute en entier."""
-    seen = set(rec.get("per_host", {})) | set(rec.get("absent", {}))
-    return [h for h in MULTI_HOSTS if h not in seen]
+def has_result(rec: dict | None) -> bool:
+    return bool(rec) and any("detect_error" not in e for e in rec.get("per_host", {}).values())
+
+
+def keys_of(entry: dict, season: dict) -> dict:
+    """Les cles de chaque lecteur pour cette saison (cf. adapter.possibles).
+    slug "-" = pas de page anime-sama (fiche ajoutee pour ses autres lecteurs) :
+    jamais pris pour un slug voir-anime. Une saison peut porter son propre slug
+    (suite rangee sous la fiche anime-sama de la saison 1)."""
+    return {"slug": season.get("slug") or entry["slug"], "mal_id": entry["mal_id"],
+            "va_slug": season.get("va_slug") or entry.get("va_slug") or (entry["slug"] if entry["slug"] != "-" else None),
+            "frembed": season.get("frembed"), "anizone": season.get("anizone") or entry.get("anizone")}
+
+
+def hosts_of(entry: dict, season: dict) -> list[str]:
+    return possibles(MULTI_HOSTS, lang=season["lang"], **keys_of(entry, season))
+
+
+def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool = False) -> dict[str, list[str]]:
+    """Ce qui manque a un episode, par lecteur POSSIBLE :
+    - todo    : a faire (jamais passe, ou en panne avec des essais restants) ;
+    - attente : la donnee n'est pas encore la, rien a faire aujourd'hui ;
+    - abandon : ESSAIS_MAX lancements rates."""
+    out: dict[str, list[str]] = {"todo": [], "attente": [], "abandon": []}
+    ph, absent = (rec or {}).get("per_host", {}), (rec or {}).get("absent", {})
+    for h in hosts_of(entry, season):
+        e = ph.get(h)
+        if (e and "detect_error" not in e) or (not e and h in absent):
+            continue
+        why = (e or {}).get("detect_error", "")
+        if why.startswith(ATTENTE):
+            try:
+                age = dt.datetime.now() - dt.datetime.fromisoformat(rec.get("at") or "")
+            except ValueError:
+                age = dt.timedelta(days=999)
+            out["todo" if age.days >= ATTENTE_JOURS else "attente"].append(h)
+        elif (e or {}).get("essais", 0) >= ESSAIS_MAX and not abandons:
+            out["abandon"].append(h)
+        else:
+            out["todo"].append(h)
+    return out
+
+
+def normalise(entry: dict, season: dict, rec: dict | None) -> tuple[dict, dict]:
+    """(per_host, absent) d'une ligne, sans les fausses pauses : un lecteur
+    impossible est absent, un lecteur en pause n'est simplement pas fait. Les
+    resultats ne sont jamais touches, meme d'un lecteur retire depuis."""
+    ph = dict((rec or {}).get("per_host", {}))
+    absent = dict((rec or {}).get("absent", {}))
+    poss = hosts_of(entry, season)
+    for h, e in list(ph.items()):
+        why = e.get("detect_error")
+        if why is None:
+            continue
+        if h not in poss or why == "lecteur_en_pause":
+            del ph[h]
+        elif "pas encore dans anizone_ep" in why and not why.startswith(ATTENTE):
+            ph[h] = {"detect_error": ATTENTE + why}
+        elif not why.startswith(ATTENTE) and "essais" not in e:
+            ph[h] = {**e, "essais": 1}
+    for h in MULTI_HOSTS:
+        if h not in poss and h not in ph:
+            absent.setdefault(h, "lecteur impossible (pas de cle pour cet episode)")
+    return ph, absent
+
+
+def anime_count(entry: dict, recs: dict, abandons: bool = False) -> dict:
+    """Les episodes-langues d'un anime, ranges UNE fois chacun, et le nombre de
+    lecteurs-episodes encore a faire (`lecteurs_restants`)."""
+    c = dict.fromkeys(("total", "ecoutes", "sans_lecteur", "a_faire", "attente", "abandonnes", "lecteurs_restants"), 0)
+    if "sans_reference" in recs:
+        return c
+    for season, ep in episodes_of(entry):
+        rec = recs.get((ep, season["lang"]))
+        r = reste(entry, season, ep, rec, abandons)
+        c["total"] += 1
+        c["lecteurs_restants"] += len(r["todo"])
+        c["ecoutes" if has_result(rec) else "a_faire" if r["todo"] else "attente" if r["attente"]
+          else "abandonnes" if r["abandon"] else "sans_lecteur"] += 1
+    return c
 
 
 def ledger_entry(entry: dict, recs: dict) -> dict:
@@ -230,16 +312,16 @@ def ledger_entry(entry: dict, recs: dict) -> dict:
     langs: dict = {}
     hosts: dict = {}
     versions, last = set(), None
-    todo = episodes_of(entry)
-    for season, ep in todo:
-        lg = langs.setdefault(season["lang"], {"attendus": 0, "faits": 0, "a_reprendre": 0})
+    for season, ep in episodes_of(entry):
+        lg = langs.setdefault(season["lang"], {"attendus": 0, "faits": 0, "a_reprendre": 0, "en_attente": 0})
         lg["attendus"] += 1
         r = recs.get((ep, season["lang"]))
+        m = reste(entry, season, ep, r)
+        lg["faits"] += not m["todo"] and not m["attente"]
+        lg["a_reprendre"] += bool(m["todo"])
+        lg["en_attente"] += bool(m["attente"]) and not m["todo"]
         if not r:
             continue
-        lg["faits"] += 1
-        lg["a_reprendre"] += bool(errors_of(r))
-        lg["nouveaux_lecteurs"] = lg.get("nouveaux_lecteurs", 0) + bool(missing_of(r))
         last = max(last or "", r.get("at") or "")
         for h, e in r.get("per_host", {}).items():
             x = hosts.setdefault(h, {"ok": 0, "op": 0, "ed": 0, "pannes": 0, "absents": 0})
@@ -252,12 +334,36 @@ def ledger_entry(entry: dict, recs: dict) -> dict:
                 versions.add(e.get("algo_version"))
         for h in r.get("absent", {}):
             hosts.setdefault(h, {"ok": 0, "op": 0, "ed": 0, "pannes": 0, "absents": 0})["absents"] += 1
-    done = sum(x["faits"] for x in langs.values())
     redo = sum(x["a_reprendre"] for x in langs.values())
-    new = sum(x.get("nouveaux_lecteurs", 0) for x in langs.values())
-    state = "partiel" if done < len(todo) or new else "a_reprendre" if redo else "fait"
+    state = "a_reprendre" if redo else "attente" if any(x["en_attente"] for x in langs.values()) else "fait"
     return {"mal_id": entry["mal_id"], "titre": title, "etat": state, "langues": langs, "lecteurs": hosts,
             "algo_versions": sorted(v for v in versions if v), "le": last}
+
+
+def by_popularity(anime: list[dict]) -> list[dict]:
+    return sorted(anime, key=lambda e: -(e.get("popularity") or 0))
+
+
+def repartir(anime: list[dict], out: Path, n: int) -> dict:
+    """Le travail RESTANT partage en `n` parts egales (GitHub : une par machine).
+    Chaque anime est dans une seule part : fichiers disjoints, aucun conflit.
+    Le plus gros d'abord, dans la part la moins chargee ; puis chaque part est
+    remise dans l'ordre de popularite."""
+    tot: collections.Counter = collections.Counter()
+    poids = []
+    for e in anime:
+        c = anime_count(e, read_anime(out / f"{e['mal_id']}.jsonl"))
+        tot.update(c)
+        if c["lecteurs_restants"]:
+            poids.append((c["lecteurs_restants"], e["mal_id"]))
+    parts: list[list[int]] = [[] for _ in range(n)]
+    charge = [0] * n
+    for w, mal in sorted(poids, reverse=True):
+        k = charge.index(min(charge))
+        parts[k].append(mal)
+        charge[k] += w
+    rang = {e["mal_id"]: i for i, e in enumerate(by_popularity(anime))}
+    return {"compte": dict(tot), "charge": charge, "parts": [sorted(p, key=rang.__getitem__) for p in parts]}
 
 
 def sha1(path: Path) -> str:
@@ -302,6 +408,8 @@ class Hosts:
     def __init__(self):
         self.lock = threading.Lock()
         self.streak: dict[str, int] = {}
+        self.streak_mals: dict[str, set] = {}
+        self.dead: dict[tuple, int] = {}   # (lecteur, anime) -> echecs d'affilee sur cet anime
         self.level: dict[str, int] = {}
         self.until: dict[str, float] = {}
         self.last_error: dict[str, str] = {}
@@ -311,27 +419,48 @@ class Hosts:
         with self.lock:
             return time.time() < self.until.get(host, 0)
 
+    def next_resume(self) -> float | None:
+        with self.lock:
+            t = [u for u in self.until.values() if u > time.time()]
+        return min(t) if t else None
+
     def flaky(self, host: str) -> bool:
         """En panne plusieurs episodes d'affilee : inutile d'attendre 4 essais."""
         with self.lock:
             return self.streak.get(host, 0) >= 3
 
-    def note(self, host: str, error: str | None) -> None:
+    def dead_for(self, host: str, mal: int) -> bool:
+        """Ce lecteur rate tout sur CET anime (fichiers morts) : on n'insiste pas."""
+        with self.lock:
+            return self.dead.get((host, mal), 0) >= BREAKER_FAILS
+
+    def note(self, host: str, error: str | None, mal: int) -> None:
         with self.lock:
             if error is None:
                 self.streak[host] = 0
+                self.streak_mals[host] = set()
+                self.dead[(host, mal)] = 0
                 self.level[host] = 0
                 return
             self.errors[host] = self.errors.get(host, 0) + 1
             self.last_error[host] = error[:200]
+            if time.time() < self.until.get(host, 0):
+                return  # un autre fil finit apres la mise en pause : deja compte
+            mals = self.streak_mals.setdefault(host, set())
+            mals.add(mal)
             self.streak[host] = self.streak.get(host, 0) + 1
-            if self.streak[host] >= BREAKER_FAILS:
-                lvl = self.level.get(host, 0)
+            self.dead[(host, mal)] = self.dead.get((host, mal), 0) + 1
+            lvl = self.level.get(host, 0)
+            if self.streak[host] >= (BREAKER_REFAILS if lvl else BREAKER_FAILS) and len(mals) >= (1 if lvl else BREAKER_ANIMES):
                 pause = BREAKER_PAUSE_S[min(lvl, len(BREAKER_PAUSE_S) - 1)]
                 self.until[host] = time.time() + pause
                 self.level[host] = lvl + 1
+                for m in mals:  # la panne etait celle du lecteur, pas de ces animes
+                    self.dead.pop((host, m), None)
+                log(f"[pause] {host} : {self.streak[host]} episodes d'affilee en panne sur "
+                    f"{len(mals)} anime(s), pause {pause // 60} min — {error[:120]}")
                 self.streak[host] = 0
-                log(f"[pause] {host} : {BREAKER_FAILS} episodes d'affilee en panne, pause {pause // 60} min — {error[:120]}")
+                self.streak_mals[host] = set()
 
     def paused_view(self) -> dict:
         with self.lock:
@@ -393,6 +522,7 @@ def text_status(d: dict) -> str:
          f"  {d.get('pct')} % : {d.get('episodes_faits')} / {d.get('total_episodes')} episodes-langues"
          f"   animes {d.get('animes_faits')} / {d.get('total_animes')}"
          + (f"   palier : {d['palier']} premiers" if d.get("palier") else ""),
+         f"  detail : {d.get('compte')}",
          f"  en cours : {d.get('anime_en_cours')}",
          f"  debit : {d.get('episodes_par_heure')} episodes/h   fin estimee : {d.get('fin_estimee')}",
          f"  generiques servis ce lancement : OP {d.get('op_servis')}  ED {d.get('ed_servis')}"
@@ -431,7 +561,7 @@ def worker_calls(base: Path) -> dict:
     if not path.exists():
         return {"aujourd_hui": 0, "total": 0}
     lines = path.read_text(encoding="utf-8", errors="replace").split()
-    today = dt.datetime.utcnow().date().isoformat()
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     return {"aujourd_hui": sum(x.startswith(today) for x in lines), "total": len(lines)}
 
 
@@ -477,16 +607,10 @@ def resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, f
 
 def _resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, failures: dict) -> list[dict]:
     tmp = tempfile.mkdtemp(prefix="urls-", dir="cache") if fresh else None
-    # slug "-" = pas de page anime-sama (fiche ajoutee pour ses autres
-    # lecteurs) : jamais pris pour un slug voir-anime. Une saison peut porter
-    # son propre slug (suite rangee sous la fiche anime-sama de la saison 1).
-    slug = season.get("slug") or entry["slug"]
+    k = keys_of(entry, season)
     try:
         return resolve_episodes_multi(
-            slug, season["season_dir"], season["lang"], ep, ep, hosts=hosts,
-            mal_id=entry["mal_id"],
-            va_slug=season.get("va_slug") or entry.get("va_slug") or (entry["slug"] if entry["slug"] != "-" else None),
-            frembed=season.get("frembed"), anizone=season.get("anizone") or entry.get("anizone"),
+            k.pop("slug"), season["season_dir"], season["lang"], ep, ep, hosts=hosts, **k,
             failures=failures,
             **({"cache_dir": tmp} if tmp else {})).get(ep, [])
     finally:
@@ -573,7 +697,8 @@ class Lot:
         self.pause_reason: str | None = None
         self.counts = {"op": 0, "ed": 0, "hosts": 0}
         self.done = 0
-        self.redo = 0
+        self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
+        self.refs_ko: set[int] = set()
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
         self.run_id = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.code = self.status.d["code"]
@@ -613,18 +738,44 @@ class Lot:
         os.environ["OPED_WORKER_OK"] = "1" if worker_calls(self.base)["aujourd_hui"] < WORKER_DAILY_CAP else "0"
 
     # -- un episode ---------------------------------------------------------
+    def pending(self, entry: dict, season: dict, ep: int, rec: dict | None) -> list[str]:
+        """Les lecteurs a passer sur cet episode DANS CE LANCEMENT (en pause compris)."""
+        return [h for h in reste(entry, season, ep, rec, self.a.retry_errors)["todo"]
+                if self.vus.get((entry["mal_id"], ep, season["lang"], h), 0) <= RETRY_PASSES]
+
+    def failed(self, prev: dict | None, h: str, e: dict) -> dict:
+        """Une panne, avec le nombre de LANCEMENTS rates (`essais`), quel que soit
+        le nombre de reprises dans chacun."""
+        if e["detect_error"].startswith(ATTENTE):
+            return e
+        old = ((prev or {}).get("per_host") or {}).get(h) or {}
+        n = old.get("essais", 1) if "detect_error" in old and not old["detect_error"].startswith(ATTENTE) \
+            and old["detect_error"] != "lecteur_en_pause" else 0
+        return e | {"essais": n if old.get("run") == self.run_id else n + 1, "run": self.run_id}
+
     def episode(self, entry: dict, season: dict, ep: int, prev: dict | None, refs,
-                twin: dict | None = None) -> dict:
+                twin: dict | None = None) -> dict | None:
+        """La ligne de l'episode, ou None si rien n'a pu etre tente (lecteurs en
+        pause) : l'episode reste alors a faire, sans trace."""
         mal, lang = entry["mal_id"], season["lang"]
-        rec = {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": len(refs),
-               "per_host": dict((prev or {}).get("per_host", {})), "absent": dict((prev or {}).get("absent", {}))}
-        pending = errors_of(prev) + missing_of(prev) if prev else list(MULTI_HOSTS)
-        for attempt in range(ATTEMPTS):
+        ph, absent = normalise(entry, season, prev)
+        rec = {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": len(refs), "per_host": ph, "absent": absent}
+        pending = [h for h in self.pending(entry, season, ep, prev) if not self.hosts.paused(h)]
+        if not pending and hosts_of(entry, season):
+            return None
+        for h in list(pending):
+            k = (mal, ep, lang, h)
+            self.vus[k] = self.vus.get(k, 0) + 1
+            if self.hosts.dead_for(h, mal):
+                why = str(self.hosts.last_error.get(h, ""))[:120]
+                ph[h] = self.failed(prev, h, {"detect_error": f"anime_en_panne: {BREAKER_FAILS} echecs d'affilee sur cet anime — {why}"})
+                self.vus[k] = RETRY_PASSES + 1
+                pending.remove(h)
+        for attempt in range(ATTEMPTS if pending else 0):
             self.worker_env()
             live = [h for h in pending if not self.hosts.paused(h)]
-            for h in pending:
-                if h not in live:
-                    rec["per_host"][h] = {"detect_error": "lecteur_en_pause"}
+            if not live:
+                break
             failures: dict = {}
             try:
                 streams = resolve(entry, season, ep, live, attempt > 0, failures) if live else []
@@ -642,18 +793,20 @@ class Lot:
                 # pannes ; le motif reste ecrit dans `absent`.
                 if transient and "unreachable or decoy" in why:
                     transient = False
-                if transient:
-                    rec["per_host"][h] = {"detect_error": f"resolution: {why}"}
-                    self.hosts.note(h, f"resolution: {why}")
+                if transient and "pas encore dans anizone_ep" in why:
+                    rec["per_host"][h] = {"detect_error": ATTENTE + why}
+                elif transient:
+                    rec["per_host"][h] = self.failed(prev, h, {"detect_error": f"resolution: {why}"})
+                    self.hosts.note(h, f"resolution: {why}", mal)
                 else:
                     rec["per_host"].pop(h, None)
                     rec["absent"][h] = why[:120]
             def keep(h: str, e: dict) -> None:
                 if attempt:
                     e["retried"] = attempt
-                rec["per_host"][h] = e
+                rec["per_host"][h] = self.failed(prev, h, e) if "detect_error" in e else e
                 rec["absent"].pop(h, None)
-                self.hosts.note(h, e.get("detect_error"))
+                self.hosts.note(h, e.get("detect_error"), mal)
 
             # Meme fichier que dans l'autre langue : recopie, sans detection.
             if twin and not self.a.no_twin:
@@ -692,7 +845,7 @@ class Lot:
                         e = {"detect_error": f"delai de {HOST_TIMEOUT_S} s depasse"}
                     keep(h, e)
                 pool.shutdown(wait=False)
-            pending = [h for h in errors_of(rec) if rec["per_host"][h]["detect_error"] != "lecteur_en_pause"]
+            pending = [h for h in live if h in errors_of(rec) and not rec["per_host"][h]["detect_error"].startswith(ATTENTE)]
             # Un lecteur qui tombe episode apres episode n'a pas besoin de
             # 4 essais ici : le disjoncteur et la reprise s'en chargent.
             pending = [h for h in pending if not self.hosts.flaky(h)]
@@ -702,10 +855,8 @@ class Lot:
         rec.update(at=now(), code=self.code, run=self.run_id)
         return rec
 
-    def tally(self, rec: dict, was_done: bool) -> None:
+    def tally(self, rec: dict) -> None:
         with _io:
-            if not was_done:
-                self.done += 1
             for h, e in rec["per_host"].items():
                 if "detect_error" in e:
                     continue
@@ -713,11 +864,29 @@ class Lot:
                 self.counts["op"] += "op" in e
                 self.counts["ed"] += "ed" in e
         self.sent.feed(rec)
-        self.status.set(episodes_faits=self.done, op_servis=self.counts["op"], ed_servis=self.counts["ed"],
+        self.status.set(op_servis=self.counts["op"], ed_servis=self.counts["ed"],
                         lecteurs_faits=self.counts["hosts"], dernier_progres=now())
 
     # -- un anime -----------------------------------------------------------
-    def one_anime(self, entry: dict, path: Path, recs: dict, retry_only: bool) -> None:
+    def tasks(self, entry: dict, recs: dict, muets: bool) -> list:
+        """Les episodes ou un lecteur peut tourner maintenant. `muets` : seulement
+        ceux qui n'ont encore AUCUN resultat."""
+        out = []
+        for season, ep in episodes_of(entry):
+            prev = recs.get((ep, season["lang"]))
+            if muets and has_result(prev):
+                continue
+            todo = self.pending(entry, season, ep, prev)
+            if any(not self.hosts.paused(h) for h in todo) or (prev is None and not hosts_of(entry, season)):
+                out.append((season, ep, prev))
+        return out
+
+    def blocked(self, entry: dict, recs: dict) -> bool:
+        """Reste-t-il ici du travail (que seule une pause peut encore retenir) ?"""
+        return "sans_reference" not in recs and any(
+            self.pending(entry, season, ep, recs.get((ep, season["lang"]))) for season, ep in episodes_of(entry))
+
+    def one_anime(self, entry: dict, path: Path, recs: dict, muets: bool) -> None:
         mal = entry["mal_id"]
         title = entry.get("title") or entry["slug"]
         refs = load_refs(mal)
@@ -725,20 +894,12 @@ class Lot:
             append(path, {"mal_id": mal, "sans_reference": True, "at": now(), "code": self.code})
             recs["sans_reference"] = {"at": now()}
             return
-        for passe in ("episodes",) + ("reprise",) * RETRY_PASSES:
-            if passe == "episodes" and retry_only:
-                continue
-            tasks = []
-            for season, ep in episodes_of(entry):
-                prev = recs.get((ep, season["lang"]))
-                if passe == "episodes" and prev is None:
-                    tasks.append((season, ep, None))
-                elif passe == "episodes" and missing_of(prev):
-                    tasks.append((season, ep, prev))  # lecteur ajoute depuis
-                elif passe == "reprise" and prev and any(not self.hosts.paused(h) for h in errors_of(prev)):
-                    tasks.append((season, ep, prev))
+        for _ in range(1 + RETRY_PASSES):
+            if self.should_stop() or self.pause_reason:
+                break
+            tasks = self.tasks(entry, recs, muets)
             if not tasks:
-                continue
+                break
             # VO d'abord : la VF peut alors recopier un fichier identique
             # (twin_copy). 148 fiches du catalogue listent la VF en premier.
             tasks.sort(key=lambda t: t[0]["lang"] != "vostfr")
@@ -762,11 +923,13 @@ class Lot:
                     log(f"!! {mal} ep{ep} {season['lang']}\n{traceback.format_exc()}")
                     self.status.alert(f"{title} ep{ep} {season['lang']} : exception, episode non ecrit")
                     return
+                if rec is None:
+                    return
                 if not rec["per_host"] and prev is None and not rec["absent"]:
                     rec["absent"]["*"] = "aucun lecteur"
                 append(path, rec)
                 recs[(ep, season["lang"])] = rec
-                self.tally(rec, prev is not None)
+                self.tally(rec)
                 log(f"{title[:26]:<26} ep{ep:<4} {season['lang']:<6} {run.summary(rec)}"
                     + (f"  [reprise]" if prev else ""))
                 for level, msg in self.sent.check():
@@ -830,79 +993,116 @@ class Lot:
             only = {int(x) for x in a.only.split(",")}
             todo = [e for e in self.anime if e["mal_id"] in only]
         if a.tranche:
-            # GitHub : N jobs en parallele, chacun sa part du catalogue (fichiers
-            # disjoints, donc aucun conflit a la fusion), dans l'ordre de popularite.
+            # GitHub : N jobs en parallele, fichiers disjoints, aucun conflit a la
+            # fusion. --parts : le partage equilibre fait une fois par --repartir.
             k, n = (int(x) for x in a.tranche.split("/"))
-            todo = [e for e in todo if e["mal_id"] % n == k]
+            if a.parts:
+                part = set(json.loads(Path(a.parts).read_text(encoding="utf-8"))["parts"][k])
+                todo = [e for e in todo if e["mal_id"] in part]
+            else:
+                todo = [e for e in todo if e["mal_id"] % n == k]
+        todo = by_popularity(todo)
 
         # Releve de ce qui existe : c'est lui qui dit ou reprendre.
-        ledger, known, total, total_anime = {}, {}, 0, 0
+        ledger, known = {}, {}
+        compte: dict[int, dict] = {}
         for entry in self.anime:
-            path = out / f"{entry['mal_id']}.jsonl"
-            recs = read_anime(path)
-            known[entry["mal_id"]] = recs
+            mal = entry["mal_id"]
+            path = out / f"{mal}.jsonl"
+            recs = known[mal] = read_anime(path)
             if path.exists():
-                ledger[str(entry["mal_id"])] = ledger_entry(entry, recs)
-            if "sans_reference" in recs or self.no_refs.get(str(entry["mal_id"])) == 0:
-                continue
-            total += len(episodes_of(entry))
-            total_anime += 1
-            self.done += sum(1 for s, ep in episodes_of(entry) if (ep, s["lang"]) in recs)
-        self.status.done0 = self.done
-        anime_done = lambda: sum(1 for x in ledger.values() if x["etat"] in ("fait", "a_reprendre"))
-        redo = lambda: sum(sum(l["a_reprendre"] for l in x.get("langues", {}).values()) for x in ledger.values())
-        self.status.set(etat="en_cours", total_episodes=total, episodes_faits=self.done, total_animes=total_anime,
-                        animes_faits=anime_done(), palier=a.limit or None, a_reprendre=redo())
-        log(f"lot {self.run_id} code {self.code} : {self.done} / {total} episodes-langues deja faits, "
+                ledger[str(mal)] = ledger_entry(entry, recs)
+            if self.no_refs.get(str(mal)) != 0:
+                compte[mal] = anime_count(entry, recs, a.retry_errors)
+
+        def restant() -> int:
+            return sum(compte[e["mal_id"]]["lecteurs_restants"] for e in todo if e["mal_id"] in compte)
+
+        def publie() -> None:
+            c: collections.Counter = collections.Counter()
+            for x in compte.values():
+                c.update(x)
+            left = restant()
+            self.status.set(compte=dict(c), total_episodes=c["total"],
+                            episodes_faits=c["ecoutes"] + c["sans_lecteur"] + c["abandonnes"],
+                            animes_faits=sum(1 for x in ledger.values() if x["etat"] == "fait"),
+                            a_reprendre=left, progres=left0 - left)
+
+        left0 = restant()
+        self.status.set(etat="en_cours", total_animes=len(compte), palier=a.limit or None)
+        publie()
+        self.status.done0 = self.status.d["episodes_faits"]
+        log(f"lot {self.run_id} code {self.code} : {self.status.d['compte']} — {left0} lecteurs-episodes a faire ici, "
             f"{len(todo)} animes dans ce lancement")
         log(f"lecteurs (lib/lecteurs.json) : {', '.join(GUIDE_ORDER)}")
 
         beat = threading.Thread(target=self.heartbeat, daemon=True)
         beat.start()
-        last_canary = 0.0
-        for entry in todo:
-            if self.should_stop() or self.pause_reason:
-                break
-            mal = entry["mal_id"]
-            path, recs = out / f"{mal}.jsonl", known[mal]
-            if "sans_reference" in recs:
-                continue
-            state = ledger.get(str(mal), {}).get("etat")
-            if state == "fait" or (state == "a_reprendre" and not a.retry_errors):
-                continue
-            if time.time() - last_canary > CANARY_EVERY_S:
-                self.wait_resources()
-                self.canaries()
-                last_canary = time.time()
-                if self.pause_reason:
-                    break
-            self.status.set(anime_en_cours=f"{entry.get('title') or entry['slug']} (MAL {mal})")
-            try:
-                refs_keys = [r.theme.key for r in load_refs(mal)]
-                self.one_anime(entry, path, recs, retry_only=state == "a_reprendre")
-            except ProcessKilled:
-                self.stop_reason = "rafale de processus tues"
-                self.killed_burst = True
-                break
-            except Exception as exc:
-                log(f"!! anime {mal}\n{traceback.format_exc()}")
-                self.status.alert(f"{entry.get('title') or entry['slug']} : {type(exc).__name__}: {str(exc)[:160]}")
-                continue
-            self.finish_anime(entry, path, recs, ledger, refs_keys)
-            self.status.set(animes_faits=anime_done(), a_reprendre=redo())
+        self.last_canary = 0.0
+        self.killed_burst = False
+        halt = lambda: self.should_stop() or self.pause_reason or self.killed_burst
+        jouables = [e for e in todo if e["mal_id"] in compte]
+
+        def balayage(muets: bool) -> None:
+            for entry in jouables:
+                if halt():
+                    return
+                mal = entry["mal_id"]
+                path, recs = out / f"{mal}.jsonl", known[mal]
+                if "sans_reference" in recs or mal in self.refs_ko or not self.tasks(entry, recs, muets):
+                    continue
+                if time.time() - self.last_canary > CANARY_EVERY_S:
+                    self.wait_resources()
+                    self.canaries()
+                    self.last_canary = time.time()
+                    if self.pause_reason:
+                        return
+                self.status.set(anime_en_cours=f"{entry.get('title') or entry['slug']} (MAL {mal})")
+                try:
+                    refs_keys = [r.theme.key for r in load_refs(mal)]
+                    self.one_anime(entry, path, recs, muets)
+                except ProcessKilled:
+                    self.stop_reason = "rafale de processus tues"
+                    self.killed_burst = True
+                    return
+                except Exception as exc:
+                    log(f"!! anime {mal}\n{traceback.format_exc()}")
+                    self.status.alert(f"{entry.get('title') or entry['slug']} (MAL {mal}) : {type(exc).__name__}: {str(exc)[:160]}")
+                    self.refs_ko.add(mal)  # une fois par lancement, pas a chaque balayage
+                    continue
+                self.finish_anime(entry, path, recs, ledger, refs_keys)
+                compte[mal] = anime_count(entry, recs, a.retry_errors)
+                publie()
+
+        # D'abord les episodes qui n'ont RIEN, par popularite ; ensuite les
+        # lecteurs qui manquent aux autres ; enfin, tant qu'une pause retient du
+        # travail, on attend sa fin et on y revient.
+        balayage(muets=True)
+        balayage(muets=False)
+        while not halt() and any(e["mal_id"] not in self.refs_ko and self.blocked(e, known[e["mal_id"]]) for e in jouables):
+            t = self.hosts.next_resume()
+            if t:
+                log(f"tout le reste attend une pause : reprise a {dt.datetime.fromtimestamp(t).isoformat(timespec='minutes')}")
+                while time.time() < t and not self.should_stop():
+                    time.sleep(min(30.0, max(0.05, t - time.time())))
+            balayage(muets=False)
 
         if self.pause_reason:
             self.status.set(etat="pause", raison=self.pause_reason)
             log(f"PAUSE : {self.pause_reason}")
             return 3
-        if self.stop.is_set() or getattr(self, "killed_burst", False):
+        if self.stop.is_set() or self.killed_burst:
             self.status.set(etat="arrete", raison=self.stop_reason)
             log(f"arret : {self.stop_reason}")
             # Une rafale de processus tues n'est pas un arret demande : le
             # superviseur doit relancer (code autre que 0, 2, 3, 4).
-            return 5 if getattr(self, "killed_burst", False) else 2
-        self.status.set(etat="fini", raison=None, anime_en_cours=None)
-        log("fini")
+            return 5 if self.killed_burst else 2
+        # « Fini » veut dire : plus RIEN a faire ici. Sinon c'est un lancement
+        # termine, et le suivant reprend (pannes a reessayer, essais restants).
+        left = restant()
+        self.status.set(etat="passage_termine" if left else "fini", anime_en_cours=None,
+                        raison=f"{left} lecteurs-episodes a reprendre au prochain lancement" if left else None)
+        log(f"passage termine, {left} lecteurs-episodes a reprendre" if left else "fini")
         return 0
 
     def heartbeat(self) -> None:
@@ -921,9 +1121,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--limit", type=int, default=0, help="palier : les N premiers animes de la liste")
     ap.add_argument("--only", help="MAL ids separes par des virgules")
     ap.add_argument("--tranche", help="k/N : les animes dont mal_id % N == k (jobs paralleles)")
+    ap.add_argument("--parts", help="partage ecrit par --repartir : --tranche k/N prend la part k")
+    ap.add_argument("--repartir", type=int, metavar="N", help="ecrit dans --parts le travail restant partage en N, puis sort")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--max-minutes", type=float, default=0)
-    ap.add_argument("--retry-errors", action="store_true", help="reprendre aussi les animes finis avec des lecteurs en panne")
+    ap.add_argument("--retry-errors", action="store_true", help="reprendre aussi les lecteurs abandonnes (ESSAIS_MAX lancements rates)")
     ap.add_argument("--no-archive", action="store_true", help="essais seulement : bornes sur le flux, rien d'archive")
     ap.add_argument("--no-partial", action="store_true", help="telecharger l'episode entier")
     ap.add_argument("--sans-pause", action="store_true",
@@ -952,6 +1154,11 @@ def main(argv: list[str]) -> int:
                 write_atomic(path, json.dumps(counts))
         write_atomic(path, json.dumps(counts))
         print(f"{sum(1 for v in counts.values() if v)} animes avec references sur {len(counts)}")
+        return 0
+    if a.repartir:
+        d = repartir(json.load(open(a.anime_list, encoding="utf-8")), base, a.repartir)
+        Path(a.parts).write_text(json.dumps(d), encoding="utf-8")
+        print(json.dumps({"compte": d["compte"], "charge": d["charge"]}))
         return 0
     # Garde du registre : un lecteur mort ou retire ne tourne pas, meme si une
     # liste a ete reecrite a la main (sibnet / uqload, 07/10/2026).

@@ -1,0 +1,333 @@
+/**
+ * LE PREMIER SEGMENT VIDEO, TELECHARGE D'AVANCE ET SERVI DEPUIS LA MEMOIRE
+ * (10/12/2026).
+ *
+ * Demande de Luc : au clic sur « Regarder », la video est prete, en qualite
+ * maximale, sans ecran de chargement. Le dernier aller-retour qui restait entre
+ * la page et la premiere image, c'etait le segment lui-meme : ~2 a 10 Mo en
+ * 1080p (vmpx, 1,6 s mesurees le 27/11). La fiche le telecharge maintenant en
+ * entier — LE segment que le lecteur demandera : meilleure variante, position
+ * de reprise — et le lecteur le prend ici au lieu du reseau.
+ *
+ * Quand (decision de Luc, 10/12) : ordinateur des la fiche, mobile et economie
+ * de donnees a l'intention seulement (doigt sur « Regarder »). Un seul episode,
+ * un seul lecteur. Depuis le 12/12/2026 : ~10 s de video ET la piste son quand
+ * elle est a part (frembed), et un segment par le Worker pour megaplay (cf.
+ * `warmStream`, sourcePrefetch).
+ *
+ * Usage unique : le tampon est rendu a hls.js qui peut le transferer a son
+ * worker (il devient alors inutilisable) ; il quitte la memoire a la prise.
+ */
+
+import { PROXY_BASE } from "./streamUrl";
+
+const PEREMPTION_MS = 10 * 60_000;
+/* La memoire d'un onglet n'est pas extensible : 60 Mo, les plus anciens sortent
+   d'abord (la fiche courante, et un reste de la precedente). */
+const MAX_OCTETS = 60e6;
+
+type Entree = { buf: ArrayBuffer; at: number };
+const magasin = new Map<string, Entree>();
+
+/* Un telechargement en cours, lisible AU FIL DE L'EAU (11/12/2026) : sur
+   mobile le segment part au toucher de « Regarder », et le lecteur attendait
+   la fin des ~9 Mo avant la moindre image — 6,5 s mesurees en 4G (9 Mbit/s).
+   Il recoit maintenant les octets deja arrives, puis les suivants. */
+type Vol = {
+  morceaux: Uint8Array[];
+  recu: number;
+  total: number;
+  etat: "cours" | "ok" | "echec";
+  /** Un lecteur a pris le flux : le segment n'ira pas en memoire. */
+  pris: boolean;
+  abonnes: Set<() => void>;
+  p: Promise<boolean>;
+  /** Vrai des les PREMIERS octets : le CDN sert ce segment. */
+  debut: Promise<boolean>;
+};
+const enVol = new Map<string, Vol>();
+
+/** La cle : l'adresse sans sa query. Un jeton tournant y vit souvent ; le
+    fichier, lui, est le meme — une reextraction ne retelecharge pas 10 Mo. */
+function cle(url: string): string {
+  /* Par le Worker, l'adresse du fichier EST dans la query : on prend celle-la. */
+  if (url.startsWith(PROXY_BASE)) {
+    try {
+      const cible = new URL(url).searchParams.get("url");
+      if (cible) return `w:${cible.split("?")[0]}`;
+    } catch {
+      return url;
+    }
+  }
+  const i = url.indexOf("?");
+  return i < 0 ? url : url.slice(0, i);
+}
+
+function purge() {
+  const now = Date.now();
+  for (const [k, e] of magasin) if (now - e.at > PEREMPTION_MS) magasin.delete(k);
+  let total = 0;
+  for (const e of magasin.values()) total += e.buf.byteLength;
+  for (const [k, e] of magasin) {
+    if (total <= MAX_OCTETS || magasin.size <= 1) break;
+    magasin.delete(k);
+    total -= e.buf.byteLength;
+  }
+}
+
+export function segmentEnMemoire(url: string): boolean {
+  const e = magasin.get(cle(url));
+  return !!e && Date.now() - e.at <= PEREMPTION_MS;
+}
+
+function colle(morceaux: Uint8Array[], n: number): ArrayBuffer {
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const m of morceaux) {
+    out.set(m, o);
+    o += m.byteLength;
+  }
+  return out.buffer;
+}
+
+/**
+ * Telecharge un segment ENTIER et le garde. `true` si le segment est (deja) la.
+ * Le jugement est le meme que la sonde qu'il remplace : une reponse 200/206
+ * dit que le CDN sert ses segments.
+ */
+export function prechargeSegment(
+  url: string,
+  init: RequestInit & { priority?: string } = {},
+): Promise<boolean> {
+  if (typeof window === "undefined" || !url) return Promise.resolve(false);
+  const k = cle(url);
+  if (segmentEnMemoire(url)) return Promise.resolve(true);
+  const deja = enVol.get(k);
+  if (deja) return deja.p;
+  /* Sans le signal de la fiche : il l'annulait a chaque relance de son effet
+     (8 Mo jetes puis retires, mesure le 10/12) et au clic, c'est-a-dire au
+     moment precis ou le lecteur en a besoin. Un seul segment, CDN direct, rien
+     au quota : on le laisse finir. */
+  const { signal: _ignore, ...sansSignal } = init as any;
+  const vol: Vol = { morceaux: [], recu: 0, total: 0, etat: "cours", pris: false, abonnes: new Set(), p: null as any, debut: null as any };
+  let dit: (ok: boolean) => void = () => {};
+  vol.debut = new Promise((r) => (dit = r));
+  const signale = () => vol.abonnes.forEach((f) => f());
+  vol.p = fetch(url, sansSignal)
+    .then(async (r) => {
+      if (!r.ok || !r.body) return false;
+      vol.total = Number(r.headers.get("content-length")) || 0;
+      const lecteur = r.body.getReader();
+      for (;;) {
+        const { done, value } = await lecteur.read();
+        if (done) break;
+        if (value?.byteLength) {
+          vol.morceaux.push(value);
+          vol.recu += value.byteLength;
+          dit(true);
+          signale();
+        }
+      }
+      if (!vol.recu) return false;
+      if (!vol.pris) {
+        magasin.set(k, { buf: colle(vol.morceaux, vol.recu), at: Date.now() });
+        purge();
+      }
+      return true;
+    })
+    .catch(() => false)
+    .then((ok) => {
+      dit(ok);
+      vol.etat = ok ? "ok" : "echec";
+      enVol.delete(k);
+      signale();
+      return ok;
+    });
+  enVol.set(k, vol);
+  return vol.p;
+}
+
+/** Lance le meme telechargement et repond des les premiers octets. Attendre la
+    fin (2,3 s pour 8,7 Mo) faisait douter d'un lecteur sain : la fiche en
+    chauffait un second, 9 Mo pour rien (mesure du 12/12/2026, frembed). */
+export function prechargeSegmentDebut(
+  url: string,
+  init: RequestInit & { priority?: string } = {},
+): Promise<boolean> {
+  const p = prechargeSegment(url, init);
+  return enVol.get(cle(url))?.debut ?? p;
+}
+
+/** Une COPIE du segment, sans le prendre : l'original reste au lecteur
+    (decodage de la premiere image, lib/watch/premiereImage). */
+async function copieSegment(url: string): Promise<ArrayBuffer | null> {
+  await enVol.get(cle(url))?.p;
+  return magasin.get(cle(url))?.buf.slice(0) ?? null;
+}
+
+/** Prend le segment (usage unique), ou `null`. */
+export function prendSegment(url: string): ArrayBuffer | null {
+  const k = cle(url);
+  const e = magasin.get(k);
+  if (!e) return null;
+  magasin.delete(k);
+  return Date.now() - e.at <= PEREMPTION_MS ? e.buf : null;
+}
+
+/**
+ * Le chargeur de FRAGMENTS (`fLoader`) a donner a hls.js.
+ *
+ * Par COMPOSITION, pas par heritage : il enveloppe le chargeur que hls.js
+ * aurait pris lui-meme (`config.loader`, que le mode progressif remplace par
+ * son FetchLoader). Tout segment absent de la memoire passe donc par
+ * exactement le meme chemin qu'avant, decodage progressif compris — la raison
+ * pour laquelle on n'avait jamais pose de chargeur de segments maison
+ * (cf. HLS_PROGRESSIVE dans UniversalPlayer).
+ *
+ * Pour un segment en memoire, il repond comme le FetchLoader le ferait :
+ * en progressif, les octets par `onProgress` puis un `onSuccess` vide ; sinon
+ * les octets dans `onSuccess`.
+ */
+export class FragAvecMemoire {
+  inner: any;
+  fini = false;
+  constructor(config: any) {
+    this.inner = new config.loader(config);
+  }
+  get stats() {
+    return this.inner.stats;
+  }
+  set stats(v: any) {
+    this.inner.stats = v;
+  }
+  get context() {
+    return this.inner.context;
+  }
+  load(contexte: any, config: any, rappels: any) {
+    const entier = contexte?.url && !contexte.rangeEnd;
+    const buf = entier ? prendSegment(contexte.url) : null;
+    if (buf) return this.sert(buf, contexte, config, rappels);
+    /* Clic pendant que la fiche (ou le toucher, sur mobile) le telecharge
+       encore : on suit CE telechargement plutot que d'en lancer un second. */
+    const vol = entier ? enVol.get(cle(contexte.url)) : undefined;
+    if (!vol) return this.inner.load(contexte, config, rappels);
+    this.inner.context = contexte;
+    const progressif = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
+    if (progressif) return this.suit(vol, contexte, config, rappels);
+    /* Sans progressif hls.js veut le segment entier de toute facon. Plafond :
+       un telechargement bloque ne doit pas geler le lecteur. */
+    Promise.race([vol.p, new Promise((r) => setTimeout(r, 6000))]).then(() => {
+      if (this.fini || this.inner.stats.aborted) return;
+      const b = prendSegment(contexte.url);
+      if (b) this.sert(b, contexte, config, rappels);
+      else this.inner.load(contexte, config, rappels);
+    });
+  }
+  /** Livre les octets du telechargement en cours au fur et a mesure, par
+      paquets d'au moins `highWaterMark` (comme le FetchLoader). */
+  private suit(vol: Vol, contexte: any, config: any, rappels: any) {
+    vol.pris = true;
+    const stats = this.inner.stats;
+    const debut = performance.now();
+    stats.loading.start = debut;
+    const seuil = Math.max(64 * 1024, Number(config.highWaterMark) || 0);
+    let i = 0;
+    let envoye = 0;
+    let lot: Uint8Array[] = [];
+    let lotN = 0;
+    const pousse = () => {
+      if (!lotN) return;
+      if (!envoye) stats.loading.first = performance.now();
+      const data = colle(lot, lotN);
+      envoye += lotN;
+      stats.loaded = envoye;
+      stats.total = Math.max(vol.total, envoye);
+      lot = [];
+      lotN = 0;
+      rappels.onProgress(stats, contexte, data, null);
+    };
+    const avance = () => {
+      if (this.fini || stats.aborted) return void vol.abonnes.delete(avance);
+      while (i < vol.morceaux.length) {
+        const m = vol.morceaux[i++];
+        lot.push(m);
+        lotN += m.byteLength;
+        if (lotN >= seuil) pousse();
+      }
+      if (vol.etat === "cours") return;
+      vol.abonnes.delete(avance);
+      // Un autre lecteur suit encore le meme vol : il lui faut la fin.
+      if (!vol.abonnes.size) vol.morceaux = [];
+      if (vol.etat === "echec") {
+        /* Rien de livre : le chemin normal, comme si de rien n'etait. Sinon
+           une erreur de chargement : hls.js retente le fragment. */
+        if (!envoye && !lotN) return void this.inner.load(contexte, config, rappels);
+        return void rappels.onError?.({ code: 0, text: "segment interrompu" }, contexte, null, stats);
+      }
+      pousse();
+      stats.loading.end = performance.now();
+      rappels.onSuccess({ url: contexte.url, data: new ArrayBuffer(0), code: 200 }, stats, contexte, null);
+    };
+    vol.abonnes.add(avance);
+    Promise.resolve().then(avance);
+  }
+  protected sert(buf: ArrayBuffer, contexte: any, config: any, rappels: any) {
+    this.inner.context = contexte;
+    const stats = this.inner.stats;
+    const debut = performance.now();
+    stats.loading.start = debut;
+    stats.loading.first = debut;
+    /* Une duree non nulle : l'ABR divise par elle. 50 ms pour la taille du
+       segment, c'est un debit tres haut — il garde la meilleure qualite. */
+    stats.loading.end = debut + 50;
+    stats.loaded = stats.total = buf.byteLength;
+    Promise.resolve().then(() => {
+      if (stats.aborted) return;
+      const progressif = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
+      if (progressif) {
+        /* Par MORCEAUX, comme le reseau les aurait livres : d'un bloc, hls.js
+           demultiplexait les ~9 Mo avant de montrer une image (1re image a
+           ~1,1 s apres le clic, mesure du 10/12). Le premier morceau part seul
+           et petit : c'est lui qui fait la premiere image. */
+        let o = 0;
+        while (o < buf.byteLength && !stats.aborted) {
+          const n = o === 0 ? 512 * 1024 : 1024 * 1024;
+          rappels.onProgress(stats, contexte, buf.slice(o, o + n), null);
+          o += n;
+        }
+        if (stats.aborted) return;
+        rappels.onSuccess({ url: contexte.url, data: new ArrayBuffer(0), code: 200 }, stats, contexte, null);
+      } else {
+        if (rappels.onProgress && !Number.isFinite(config?.highWaterMark))
+          rappels.onProgress(stats, contexte, buf, null);
+        rappels.onSuccess({ url: contexte.url, data: buf, code: 200 }, stats, contexte, null);
+      }
+    });
+  }
+  abort() {
+    this.fini = true;
+    this.inner.stats.aborted = true;
+    this.inner.abort?.();
+  }
+  destroy() {
+    this.fini = true;
+    this.inner.destroy?.();
+  }
+  getCacheAge() {
+    return this.inner.getCacheAge?.() ?? null;
+  }
+  getResponseHeader(nom: string) {
+    return this.inner.getResponseHeader?.(nom) ?? null;
+  }
+}
+
+/** Le chargeur du decodeur de la premiere image : une copie de la memoire, et
+    JAMAIS le reseau. Un segment absent reste sans reponse ; c'est l'appelant
+    qui a un delai. */
+export class FragCopie extends FragAvecMemoire {
+  load(contexte: any, config: any, rappels: any) {
+    void copieSegment(contexte?.url || "").then((buf) => {
+      if (buf && !this.fini) this.sert(buf, contexte, config, rappels);
+    });
+  }
+}

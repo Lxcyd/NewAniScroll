@@ -10,7 +10,8 @@
 import { serverToHost } from "@/lib/hostRegistry";
 import { loadHostSkips } from "@/lib/watch/episodeRuntime";
 
-export type Skip = { start: number; end: number; type: string; pts?: number };
+/* `source: "v2"` : generique de NOTRE detecteur (reperes rouges en local). */
+export type Skip = { start: number; end: number; type: string; pts?: number; source?: string };
 
 /* La reponse de /api/v2/skip : le minutage participatif de l'episode. */
 type SkipResponse = { skips: Skip[] };
@@ -27,7 +28,7 @@ async function ownSkips(malId: number, episode: number, server: string): Promise
   const row = (await loadHostSkips(malId, server))[episode];
   if (!row) return null;
   const [opStart, opEnd, edStart, edEnd, clock] = row;
-  const pts = clock != null ? { pts: clock } : null;
+  const pts = { source: "v2", ...(clock != null ? { pts: clock } : null) };
   const out: Skip[] = [];
   if (opStart != null && opEnd != null && opEnd - opStart >= MIN_SKIP_S)
     out.push({ start: opStart, end: opEnd, type: "op", ...pts });

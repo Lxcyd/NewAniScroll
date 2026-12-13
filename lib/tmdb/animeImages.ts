@@ -43,6 +43,7 @@ import {
   type TmdbImages,
 } from "./client";
 import { pickBackdrop, pickLogo } from "./pick";
+import { healLater, isOffline, noteBlocked } from "@/lib/anilist/offline";
 
 export interface TmdbAnimeImages {
   /** Textless landscape key art, sized for a full-bleed hero. */
@@ -184,6 +185,13 @@ export async function getTmdbAnimeImages(
 
   const cached = await getCachedTmdbImages(anilistId);
   if (cached) return { backdrop: cached.backdrop, logo: cached.logo };
+
+  // Hors ligne : ni Fribb/ani.zip ni TMDB pendant le paquet (cf. animeMeta).
+  if (isOffline()) {
+    noteBlocked(`tmdb:${anilistId}`);
+    healLater(`tmdb:${anilistId}`, () => getTmdbAnimeImages(anilistId));
+    return EMPTY;
+  }
 
   const refuse = async (
     reason: TmdbImagesReason,
