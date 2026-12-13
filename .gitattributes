@@ -1,0 +1,3 @@
+# Fichiers en ajout seul : deux ecritures simultanees se fusionnent, jamais de conflit
+# (13/12/2026 : 4 machines ont perdu 20 min de resultats contre une reparation).
+catalogue/*.jsonl text eol=lf merge=union
