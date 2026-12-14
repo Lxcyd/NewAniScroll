@@ -5,6 +5,7 @@
 //   BLOQUE='*voembed.net*' : panne simulee (adresses refusees) ; la bascule doit trouver un autre lecteur.
 //   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
 //   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
+//   TOUT=<fichier> : toutes les requetes (debut, fin, ms depuis l ouverture).
 //   GPU=1 : avec la carte graphique (sinon rendu logiciel : la lumiere d'ambiance y bloque parfois 1 s).
 // Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
 import { spawn } from "node:child_process";
@@ -108,7 +109,7 @@ let box = await ev(LIEN);
 for (let i = 0; i < 50 && !box; i++) { await dors(100); box = await ev(LIEN); }
 console.log("api pendant la fiche :", reqs.filter((r) => /\/api\/v2\/(source|availability|fiche\/X)|m3u8/.test(r.url)).map((r) => `+${r.t - t00}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
 console.log("bouton :", box?.href);
-if (!box) process.exit(1);
+if (!box) { chrome.kill(); process.exit(1); }
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
 await dors(600);
 console.log("api au survol :", reqs.filter((r) => r.t > Date.now() - 700 && /\/api\/v2|m3u8|\.ts\?/.test(r.url)).map((r) => r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)));
@@ -153,6 +154,7 @@ if (process.env.FRAMES) {
 }
 const apres = reqs.filter((r) => r.t >= t0);
 console.log("segments apres le clic :", apres.filter((r) => seg(r.url)).map((r) => `${r.t - t0}ms ${r.url.slice(0, 90)}`).slice(0, 6));
+if (process.env.TOUT) writeFileSync(process.env.TOUT, reqs.map((r) => `+${r.t - tOuvre} ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - tOuvre))} ${r.url.slice(0, 160)}`).join("\n"));
 console.log("api apres le clic :", apres.filter((r) => /\/api\/v2|_next\/data|\.m3u8|seasons|chunks|hls/.test(r.url) && !/cover|\.ts\?/.test(r.url)).map((r) => `${r.t - t0}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`).slice(0, 30));
 for (const r of apres.filter((r) => /api\/v2\/source/.test(r.url))) console.log("PILE", r.t - t0, r.url.slice(-50), "\n   ", r.pile.slice(0, 900));
 console.log("CHRONO :", JSON.stringify((await ev("(() => { const tl = window.__tl.slice().sort((a, b) => +a.split(' ')[0] - +b.split(' ')[0]).filter(x => !/ append /.test(x)); const i = tl.findIndex(x => / CLIC$/.test(x)); const b = +tl[i].split(' ')[0]; return tl.slice(i).slice(0, 40).map(x => (+x.split(' ')[0] - b) + 'ms ' + x.split(' ').slice(1).join(' ')); })()")), null, 1));

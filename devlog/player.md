@@ -28,9 +28,16 @@ Le plus recent en premier. L'index general est dans `README.md`.
   150 ms, et on attendait sa réponse même quand la carte arrivait avant. Le premier
   des deux gagne. Une adresse de la carte n'est jamais rangée en mémoire : morte, elle
   serait relue en boucle.
-- **Deux lecteurs sûrs de la même langue** : sans un octet après 1,2 s, le second part
-  aussi (`duoPossible`). Pas 0,4 s : le chemin normal prend ~1 s, on téléchargerait deux
-  vidéos à chaque fiche. `aniscroll:duo = "0"` coupe. À juger à la mesure.
+- **La carte part à l'ouverture de la pop-up** (`devanceLecture`) : elle attendait toute
+  la fiche. Demandée à +27-45 ms, au lieu de +45-850 ms.
+- **Sans ordre de langues choisi (première visite)**, le classement ignorait la carte :
+  ansembed VF, anizone puis megaplay étaient attendus avec l'adresse d'un voir-anime en
+  main (20646 : 2 s perdues). Corrigé dans `candidatsDe` et la page de lecture ; et la
+  carte dit ansembed VF absent quand la fiche anime-sama copiée n'a aucune VF (39 verdicts
+  de visiteurs sur 39 d'accord ; 1 253 titres). Pas fait pour anizone : c'est l'appel à
+  /source qui fait découvrir ses titres.
+- **Essayé et retiré : deux lecteurs sûrs lancés ensemble** après 1,2 s. Aucun gain visible
+  sur 16 titres.
 - **Carte sans aucune adresse** : relue après 30 min, plus 6 h.
 
 ## 12/12/2026 (fin de soiree) : la carte des lecteurs, tiree des copies nocturnes

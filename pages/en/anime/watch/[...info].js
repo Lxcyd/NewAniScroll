@@ -1187,6 +1187,14 @@ export default function Watch({
           deprioriser: sansVf,
         });
       if (guess) setActiveServer(guess);
+    } else if (!prefUtile && !ouvrable(DEFAULT_SERVER_ID)) {
+      /* Aucun ordre de langues, et le lecteur par defaut n'a pas l'episode : un
+         lecteur que la carte connait, plutot que d'attendre son refus. */
+      const prevu = getPlannedServer(aniId);
+      const s =
+        (ouvrable(prevu) && prevu) ||
+        pickServerForLangs(null, { failed: new Set([...triedFailedRef.current, ...absentsEp, ...rates]), confirmed: okEp });
+      if (s) setActiveServer(s);
     }
     // Select the user's server UP FRONT so it's the one loaded in priority — not
     // megaplay-then-switch. If the anime doesn't actually offer this server the

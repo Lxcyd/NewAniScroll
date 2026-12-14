@@ -165,6 +165,16 @@ const CASES = [
     max: 50,
   },
   {
+    name: "carte des lecteurs : fiche anime-sama sans VF",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "SUM(a.langue LIKE 'vf%') vf"],
+    sql: `SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`,
+    args: [ONE],
+    max: 100,
+  },
+  {
     name: "carte des lecteurs : frembed (frembed_catalog)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "SELECT 1 FROM frembed_catalog WHERE anilist_id = ?"],

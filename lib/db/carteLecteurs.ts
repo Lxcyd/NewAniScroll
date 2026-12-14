@@ -57,6 +57,13 @@ SELECT p.lang, p.ep_offset off, p.note, v.slug,
 const SQL_AZ = `
 SELECT data, checked_at FROM anizone_ep
  WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?) AND ep = ?`;
+/* La fiche anime-sama de ce titre est copiee en entier (toutes ses langues) : sans
+   aucun panneau VF, ansembed VF ne peut que repondre absent. 39 verdicts de
+   visiteurs sur 39 le confirment (14/12/2026). */
+const SQL_SANS_VF = `
+SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`;
 const SQL_FR = `SELECT 1 FROM frembed_catalog WHERE anilist_id = ?`;
 const SQL_EH = `SELECT server, ok, ver, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?`;
 
@@ -82,6 +89,7 @@ export function lisCopies(
   lignesVa: any[],
   ligneAz: any | null,
   frembed = false,
+  sansVf = false,
 ): { verdicts: Map<string, { v: "ok" | "probable" | "absent"; vu: number }>; sources: Record<string, any> } {
   const verdicts = new Map<string, { v: "ok" | "probable" | "absent"; vu: number }>();
   const sources: Record<string, any> = {};
@@ -89,6 +97,9 @@ export function lisCopies(
   /* Sans lui, une VO que frembed seul possede cederait la place a une VF sure. */
   if (frembed && !FREMBED_RETIRES.has(aniId))
     for (const id of ["frembed", "frembed-vo"]) verdicts.set(id, { v: "probable", vu: 0 });
+
+  /* vu 0 : le moindre « je l'ai vu » d'un visiteur l'emporte. */
+  if (sansVf) verdicts.set("animesama-ansembed", { v: "absent", vu: 0 });
 
   for (const r of lignesAs) {
     const id = r.lang === "vf" ? "animesama-ansembed" : "animesama-ansembed-vo";
@@ -220,17 +231,22 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   const db = getTursoClient();
   if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep)) return null;
   try {
-    const [as, va, az, eh, fr] = await db.batch(
+    const [as, va, az, eh, fr, svf] = await db.batch(
       [
         { sql: SQL_AS, args: [ep, aniId] },
         { sql: SQL_VA, args: [ep, aniId] },
         { sql: SQL_AZ, args: [aniId, ep] },
         { sql: SQL_EH, args: [aniId, sub === "dub" ? "dub" : "sub", ep] },
         { sql: SQL_FR, args: [aniId] },
+        { sql: SQL_SANS_VF, args: [aniId] },
       ],
       "read",
     );
-    return fusionne(lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0), eh.rows as any[]);
+    const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
+    return fusionne(
+      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf),
+      eh.rows as any[],
+    );
   } catch (e: any) {
     console.warn("[carte-lecteurs]", e?.message);
     return null;

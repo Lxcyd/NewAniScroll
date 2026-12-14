@@ -58,6 +58,11 @@ assert.ok(c.probable?.includes("frembed") && c.absent.includes("frembed-vo"), "c
 c = fusionne(lisCopies(1, 3, [], [va("vivant", T)], null, true), [], T);
 assert.ok(c.ok.includes(VA) && c.probable?.includes("frembed-vo"), "frembed au catalogue reste propose a cote d'un sur");
 
+c = fusionne(lisCopies(1, 3, [], [va("vivant", T)], null, false, true), [], T);
+assert.ok(c.absent.includes("animesama-ansembed") && c.ok.includes(VA), "fiche anime-sama copiee sans VF : ansembed VF absent");
+c = fusionne(lisCopies(1, 3, [], [], null, false, true), [eh("animesama-ansembed", 1, T - 9e6)], T);
+assert.ok(c.ok.includes("animesama-ansembed") && !c.absent.length, "un visiteur l'a vu jouer : il l'emporte");
+
 c = carte([], []);
 assert.deepEqual([c.ok, c.absent, c.sources], [[], [], undefined], "rien de connu (correspondance broken, anizone pas encore copie) : inconnu, pas absent");
 

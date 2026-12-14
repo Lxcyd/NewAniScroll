@@ -288,8 +288,6 @@ export async function warmChain(
     plein?: boolean;
     /** Delai avant de lancer le candidat suivant en parallele. */
     douteMs?: number;
-    /** Ce delai pour le PREMIER candidat seulement (lib/watch/lanceLecture). */
-    douteTeteMs?: number;
   } = {},
 ): Promise<void> {
   const liste = candidats.filter(Boolean).slice(0, opts.max ?? 3);
@@ -367,7 +365,7 @@ export async function warmChain(
     // repondra peut-etre jamais.
     const verdict = await Promise.race([
       essai.then((ok) => (ok ? "ok" : "mort")),
-      sleep((i === 0 ? opts.douteTeteMs : undefined) ?? opts.douteMs ?? DOUTE_MS).then(() => "doute" as const),
+      sleep(opts.douteMs ?? DOUTE_MS).then(() => "doute" as const),
     ]);
     if (verdict === "ok" || opts.signal?.aborted) return;
   }
