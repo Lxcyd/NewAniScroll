@@ -19,7 +19,7 @@ import { getAnimeServer } from "@/lib/prefs/animeServerPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import { getServerPref } from "@/lib/prefs/serverPref";
 import SERVERS, { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
-import { chargeDispo, dispoConnue, presents, type Dispo } from "@/lib/watch/dispo";
+import { chargeDispo, dispoConnue, presents, sourceCarte, type Dispo } from "@/lib/watch/dispo";
 import { echecsRecents } from "@/lib/prefs/echecsLecture";
 import { sleep } from "@/lib/utils/sleep";
 import { vfPossible } from "@/lib/watch/dubCatalog";
@@ -83,6 +83,25 @@ function episodeVise(info: any, pseudo: string | null | undefined, invite: boole
 export function ouvreLecture(info: any, pseudo: string | null | undefined, invite: boolean): void {
   const ep = episodeVise(info, pseudo, invite);
   if (ep) lanceLecture(info, ep);
+}
+
+/**
+ * LE CLIC VIENT D'AVOIR LIEU, LA FICHE N'EST PAS ENCORE LA (14/12/2026). La carte
+ * des lecteurs ne demande que l'id et l'episode : elle attendait pourtant toute
+ * la fiche (0,2 a 0,8 s mesurees apres l'ouverture). Elle part avec, et la page du
+ * lecteur aussi quand la carte en donne l'adresse. `ouvreLecture` reprend les
+ * deux ; un episode mal devine ne coute qu'une reponse de bord. Ordinateur
+ * seulement, comme le reste.
+ */
+export function devanceLecture(id: number, pseudo: string | null | undefined, invite: boolean): void {
+  if ((navigator as any).connection?.saveData || window.matchMedia?.("(pointer: coarse)").matches) return;
+  const liste = seedListStatus(id, pseudo, invite);
+  const ep = liste ? Math.max(1, liste.progress + 1) : episodeLocal(id);
+  void chargeDispo(id, ep, "sub").then((d) => {
+    const server = d && serveurAnticipe(id, null, d);
+    const ce = server && sourceCarte(id, ep, server, "sub")?.clientExtract;
+    if (ce?.type === "vidmoly" && ce.embedUrl) warmVidmolyClient(ce.embedUrl);
+  });
 }
 
 /* ── AU SURVOL D'UN ANIME, AVANT LE CLIC (12/12/2026, accord de Luc) ───────

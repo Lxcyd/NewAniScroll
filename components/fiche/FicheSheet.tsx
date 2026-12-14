@@ -407,6 +407,7 @@ export default function FicheSheet() {
       /* LA VIDEO DES LE CLIC (12/12/2026, Luc : « Regarder » 1 s apres). Elle
          attendait que la fiche soit affichee, puis 0,5 a 1,3 s de delais. */
       const ficheP = loadFicheOrPage(id, P.OPEN);
+      if (!pre) chargeLanceur().then((m) => m.devanceLecture(id, compte.current.pseudo, compte.current.invite)).catch(() => {});
       Promise.all([pre ?? ficheP, chargeLanceur()])
         .then(([p, m]) => {
           if (seq === openSeq.current) m.ouvreLecture(p?.info, compte.current.pseudo, compte.current.invite);
