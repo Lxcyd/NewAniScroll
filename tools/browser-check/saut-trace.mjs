@@ -9,6 +9,8 @@
  *
  *   node tools/browser-check/saut-trace.mjs <url> [passages]
  *
+ *   PAS=5 : petits sauts enchaines (8 en avant, 8 en arriere)
+ *
  * Une visite par passage (limiteur par IP de /api/v2/source) ; s'arrete au
  * premier passage qui reproduit (saut sans image en 20 s).
  */
@@ -118,6 +120,25 @@ for (let p = 1; p <= Number(passages); p++) {
     v.currentTime = cible;
     return { cible: Math.round(cible), ms: await fin, a: Math.round(t) };
   })()`);
+  /* PAS=5 : huit appuis de suite en avant puis en arriere, au lieu des deux grands
+     sauts, et la plus longue roue de chargement vue pendant ce temps. */
+  if (process.env.PAS) {
+    await evalue(`window.__roue = 0; window.__max = 0; setInterval(() => { const b = document.querySelector("[data-media-player]")?.hasAttribute("data-buffering"); window.__roue = b ? window.__roue + 50 : 0; window.__max = Math.max(window.__max, window.__roue); }, 50); 1`);
+    console.log(`\n=== passage ${p}`, await evalue(`(() => { const v = document.querySelector("[data-media-player] video"); return v && v.videoHeight + "p a " + v.currentTime.toFixed(1) + " s, " + v.currentSrc.slice(0, 5) + (v.paused ? " EN PAUSE" : ""); })()`));
+    for (const sens of [1, -1]) {
+      const l = [];
+      for (let i = 0; i < 8; i++) {
+        l.push((await saut(sens * Number(process.env.PAS)))?.ms ?? "RIEN");
+        await dors(350);
+      }
+      console.log(sens > 0 ? "avant  " : "arriere", l.join(" "), "ms");
+    }
+    console.log("plus longue roue :", await evalue("window.__max"), "ms · prechargements :",
+      await evalue(`performance.getEntriesByType("resource").filter((e) => e.initiatorType === "fetch" && /\\/\\d{5}\\.ts$/.test(e.name)).length`));
+    ws.close();
+    chrome.kill();
+    continue;
+  }
   const s1 = await saut(300);
   await dors(3000);
   const s2 = await saut(-120);

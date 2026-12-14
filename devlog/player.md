@@ -21,6 +21,9 @@ Le plus recent en premier. L'index general est dans `README.md`.
     plus de 1,6 s on s'abstient 5 min ;
   - `fetch` opaque : `blob()` revient vide aussitôt, la fin réelle est celle que donne
     l'observateur.
+- **Vrai lecteur, sur dev** (`PAS=5 saut-trace.mjs`, 8 sauts de chaque côté) : 20792 sans
+  77 à 1 078 ms et roue de 0,7 s ; avec 71 à 297 ms, aucune roue. Vidmoly : 113 à 366 ms.
+  Sur un épisode déjà au bord du CDN (105156), l'écart est faible.
 - **Reste** : 50 à 300 ms de décodage (une image clé tous les 5 à 10 s chez eux), et ~2 s
   pour un clic lointain sur la barre (numéro du segment inconnu).
 
