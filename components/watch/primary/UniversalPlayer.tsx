@@ -103,6 +103,7 @@ import {
   blobMaster,
   renouvelleMaster,
   peutLireHlsNatif,
+  suisNatif,
   pistesNatives,
   type NativeMaster,
 } from "@/lib/watch/nativeHls";
@@ -2363,6 +2364,9 @@ export default function UniversalPlayer({
     if (natifImpossible) onError?.("HLS natif indisponible sur ce navigateur");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [natifImpossible]);
+  /* Les segments voisins de la lecture, gardes d'avance (sauts de 5 s). */
+  const fluxNatif = (streamData as any)?.streams?.[0];
+  useEffect(() => suisNatif(fluxNatif?.native), [fluxNatif?.native ? fluxNatif.url : null]);
   // ── Mobile / iOS detection ─────────────────────────────────
   // Touch the platform exactly once so the player can:
   //  - Reroute custom buttons (Download / Subs / Cast) into the Settings

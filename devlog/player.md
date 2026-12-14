@@ -6,6 +6,24 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 14/12/2026 (soir) : les sauts de 5 s sur anizone
+
+- **Cause** : le lecteur HLS natif de Chrome garde ~10 s d'avance et charge un fichier à la
+  fois. Au troisième appui on attend le réseau (0,8 à 1,4 s). hls.js en a 60 s ; ici le
+  CORS l'interdit et le natif ne se règle pas.
+- **`suisNatif`** (lib/watch/nativeHls.ts) : `PerformanceObserver` nomme les segments que le
+  lecteur vient de charger ; on range les 8 suivants et le précédent dans le cache HTTP
+  (`no-cors`, avec identifiants). `aniscroll:natifAvance = "0"` coupe. Rien sur Safari.
+- **Trois pièges mesurés** (`tools/browser-check/natif-saut.mjs`, `DEBIT=5`) :
+  - préchargement lancé tout de suite : à 5 Mbit/s la lecture ne partait plus. On attend que
+    le lecteur ait deux segments de chaque piste ;
+  - ligne lente : précharger ajoutait des sauts de 5 à 9 s. Un essai, et si un segment prend
+    plus de 1,6 s on s'abstient 5 min ;
+  - `fetch` opaque : `blob()` revient vide aussitôt, la fin réelle est celle que donne
+    l'observateur.
+- **Reste** : 50 à 300 ms de décodage (une image clé tous les 5 à 10 s chez eux), et ~2 s
+  pour un clic lointain sur la barre (numéro du segment inconnu).
+
 ## 14/12/2026 : les copies à l'heure, et plus d'attente inutile de /source
 
 - **Les crons marchaient, mais en retard.** GitHub lance la copie de 3 h 17 UTC entre

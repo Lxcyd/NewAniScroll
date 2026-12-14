@@ -158,6 +158,103 @@ export function prechargeNatif(
   }
 }
 
+/* L'AVANCE QUE CHROME NE PREND PAS (14/12/2026, Luc : les sauts de 5 s). Son
+   lecteur natif ne garde que ~10 s d'avance et charge un fichier a la fois (video,
+   son, cle) : au troisieme appui sur la fleche on sort du tampon, 0,8 a 1,4 s par
+   saut, quand hls.js a 60 s devant lui. Cela ne se regle pas. On range donc les
+   segments voisins dans le cache HTTP, comme `prechargeNatif` : 55 a 170 ms.
+   La playlist est illisible (CORS), mais PerformanceObserver nomme les segments que
+   le lecteur vient de charger ; leurs voisins se numerotent.
+   `aniscroll:natifAvance = "0"` coupe. */
+const AVANCE = 8; // ~50 s
+const AVANCE_PARALLELES = 3;
+/** Un segment video (~1 Mo) sous ce temps : la ligne suit, plusieurs a la fois. */
+const AVANCE_RAPIDE_MS = 1600;
+const AVANCE_REESSAI_MS = 5 * 60_000;
+export function suisNatif(m: NativeMaster | null | undefined): () => void {
+  const rien = () => {};
+  if (!m || typeof PerformanceObserver === "undefined" || !peutLireHlsNatif() || pistesNatives()) return rien;
+  const c = (navigator as any).connection;
+  if (c?.saveData || /2g/.test(c?.effectiveType || "")) return rien;
+  try {
+    if (localStorage.getItem("aniscroll:natifAvance") === "0") return rien;
+  } catch {}
+  // Le dossier de chaque piste de CET episode : la video cachee du suivant n'en est pas.
+  const dossiers = new Map<string, "video" | "son">();
+  for (const v of m.variants) dossiers.set(new URL(".", v.uri).href, "video");
+  for (const a of m.audios) dossiers.set(new URL(".", a.uri).href, "son");
+  const pris = new Set<string>();
+  const files: Record<"video" | "son", string[]> = { video: [], son: [] };
+  /* Rien avant que le lecteur ait deux segments de chaque piste : a 5 Mbit/s, on
+     lui prenait sa place au depart (toujours a 0:00 apres 12 s). */
+  const charges = { video: new Set<string>(), son: new Set<string>() };
+  /* Un seul telechargement d'abord. Trop long : la ligne n'a rien a donner en plus de
+     la lecture (a 5 Mbit/s, prendre de l'avance ajoutait des sauts de 5 a 9 s), on
+     s'abstient et on reessaie plus tard. Assez rapide : trois a la fois.
+     (Ceux du lecteur sortent souvent du cache : ils ne disent rien.) */
+  let lent = true;
+  let mesure = 0;
+  const ac = new AbortController();
+  /* La reponse est opaque : `fetch` rend la main aux en-tetes et son corps se lit
+     vide. La fin du telechargement, c'est l'observateur qui la donne ; l'horloge
+     libere la place s'il se tait. */
+  const enCours = new Map<string, number>();
+  const ensemble = new Map<string, number>(); // combien a la fois quand il est parti
+  const fini = (u: string) => {
+    window.clearTimeout(enCours.get(u));
+    if (enCours.delete(u)) avance();
+  };
+  const avance = () => {
+    if (charges.video.size < 2 || charges.son.size < 2) return;
+    if (lent && mesure && Date.now() - mesure < AVANCE_REESSAI_MS) return;
+    while (enCours.size < (lent ? 1 : AVANCE_PARALLELES) && !ac.signal.aborted) {
+      // Le plus proche d'abord, le son avant la video : un saut attend les deux.
+      const u = (files.son.length >= files.video.length && files.son.shift()) || files.video.shift() || files.son.shift();
+      if (!u) return;
+      if (pris.has(u)) continue;
+      pris.add(u);
+      enCours.set(u, window.setTimeout(() => fini(u), 15_000));
+      ensemble.set(u, enCours.size);
+      fetch(u, { mode: "no-cors", credentials: "include", priority: "low", signal: ac.signal } as RequestInit).catch(() => {
+        pris.delete(u);
+        fini(u);
+      });
+    }
+  };
+  const obs = new PerformanceObserver((l) => {
+    for (const e of l.getEntries() as PerformanceResourceTiming[]) {
+      const s = e.name.match(/^(.*\/)(\d{5})\.ts$/);
+      const piste = s && dossiers.get(s[1]);
+      if (e.initiatorType === "fetch") {
+        // Sous 50 ms : deja en cache.
+        if (piste === "video" && e.duration > 50) {
+          lent = e.duration / (ensemble.get(e.name) || 1) > AVANCE_RAPIDE_MS;
+          mesure = Date.now();
+        }
+        fini(e.name); // les notres
+        continue;
+      }
+      if (!s || !piste) continue;
+      pris.add(e.name);
+      charges[piste].add(e.name);
+      const n = Number(s[2]);
+      const voisins = Array.from({ length: AVANCE }, (_, i) => n + 1 + i);
+      if (n > 0) voisins.splice(1, 0, n - 1); // le precedent, pour un saut arriere apres un clic lointain
+      // La file est remplacee : apres un saut, on ne finit pas l'ancien endroit.
+      files[piste] = voisins.map((k) => `${s[1]}${String(k).padStart(5, "0")}.ts`);
+    }
+    avance();
+  });
+  obs.observe({ type: "resource", buffered: true });
+  return () => {
+    obs.disconnect();
+    files.video = [];
+    files.son = [];
+    enCours.forEach((h) => window.clearTimeout(h));
+    ac.abort();
+  };
+}
+
 /* LE LECTEUR INVISIBLE (12/12/2026). Sur une reprise, `prechargeNatif` ne peut
    pas savoir quel segment viser (playlist opaque). On laisse donc le navigateur
    faire : un <video> detache et muet, sur le meme master, en pause a la position
