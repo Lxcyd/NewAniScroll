@@ -14,6 +14,7 @@ import {
   STATUS_TO_LIST,
   LIST_COLORS,
 } from "@/components/anime/v2/helpers";
+import { lastAired } from "@/lib/profile/aired";
 import { scoreBucket } from "@/lib/profile/insights";
 import {
   activeCount,
@@ -758,7 +759,8 @@ function RewatchIcon({ className }: { className?: string }) {
 
 function progressText(e: ProfileEntry, t: TFunction) {
   if (e.total) return t("profile.blocks.season.progress", { progress: e.progress, total: e.total });
-  const aired = e.aired && e.aired >= e.progress ? e.aired : null;
+  const out = lastAired(e, Date.now());
+  const aired = out && out >= e.progress ? out : null;
   return aired
     ? t("profile.blocks.season.progressAiring", { progress: e.progress, aired })
     : t("profile.blocks.season.progressOpen", { progress: e.progress });

@@ -211,6 +211,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-14 — **« En cours de visionnage » disait « Sortie » et « À JOUR » à la fois** : la copie de la liste annonce encore comme prochain un épisode déjà sorti ; règle unique `lastAired` (lib/profile/aired.ts), aussi pour « Reprendre » et Ma liste
 - 2026-12-07 — Transitions partout et fluidité : fondu entre pages (View Transitions), images, onglets, fenêtres ; règle reduced-motion généralisée
 - 2026-11-26 — **BGM (bande originale) dans le menu Musique du studio** : compositeurs AniList → albums Deezer → YouTube a ±2 s de la duree Deezer, table `anime_bgm`, pastille « BGM » turquoise jouee en YouTube ; MKissa (AllAnime) analyse et ecarte (defi Cloudflare) ; 21/50 du top au 1er passage, cron `resolve-anime-bgm` (a poser sur main)
 - 2026-11-17 — Audit des sources du studio : franchises Wallhaven soudees par les crossovers (259 k lignes retirees), mappings TVDB/TMDB perdus depuis mai, musiques en double, AnimeThemes en panne

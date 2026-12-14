@@ -6,6 +6,15 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-14 — « Sortie » et « À JOUR » sur la même carte
+
+Widget « En cours de visionnage » : bandeau « Sortie », et « À JOUR » à droite alors que l'épisode n'était pas vu. La liste du profil vient d'une copie (jusqu'à 24 h) : `nextAiringEpisode` y reste celui d'avant la sortie. Le bandeau lisait l'heure, mais « À JOUR » et « N restants » comptaient toujours `nextEpisode - 1`.
+
+- `lastAired(e, now)` (lib/profile/aired.ts) : heure passée = épisode sorti. Utilisé par le widget, « Reprendre » (qui taisait l'épisode du jour) et « ép. X / Y+ » de Ma liste. Contrôle : `tools/checks/check-aired.ts`, dans build-test.
+- Épisode sorti et déjà vu : « À JOUR » seul, sans bandeau (le suivant n'est pas encore connu).
+- « Sortie » s'affiche à l'heure pile, plus une minute avant.
+- Vérifié en local, horloge du navigateur avancée de 8 jours, cartes normales et petites.
+
 ## 2026-12-07 — Transitions partout et fluidité (docs/FLUIDITE-PLAN.md)
 
 Luc : « des transitions partout, le site ne fait pas propre ». Phases 0 à 4 du plan faites

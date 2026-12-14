@@ -23,6 +23,7 @@ import {
   LIST_COLORS,
   STATUS_TO_LIST,
 } from "@/components/anime/v2/helpers";
+import { lastAired } from "@/lib/profile/aired";
 import { CUSTOM_PREFIX, customListNames } from "@/lib/profile/insights";
 import type { ActivityRow, WatchDays } from "@/lib/profile/activity";
 import type { ProgressEntry } from "@/lib/watch/progress";
@@ -1050,7 +1051,7 @@ export default function ProfileOverview({
        diffusion, AniList donne le prochain à sortir : celui d'avant est le
        dernier regardable. « Reprendre » saute un anime dont on a tout vu. */
     for (const e of entries) {
-      const out = e.nextEpisode ? e.nextEpisode - 1 : null;
+      const out = e.nextEpisode ? lastAired(e, Date.now()) : null;
       map.set(e.mediaId, out != null ? Math.min(out, e.total ?? out) : e.total);
     }
     return map;

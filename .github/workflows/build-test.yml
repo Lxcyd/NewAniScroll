@@ -59,6 +59,11 @@ jobs:
         # plus recente (cf. tools/checks/check-carte.ts).
         run: npx --yes tsx tools/checks/check-carte.ts
 
+      - name: Dernier episode sorti (lib/profile/aired.ts)
+        # Echoue si « A jour » peut de nouveau s'afficher a cote de « Sortie »
+        # (cf. tools/checks/check-aired.ts).
+        run: npx --yes tsx tools/checks/check-aired.ts
+
       - name: Build the Next.js app
         env:
           # Parsed for schema validation only — never connected to.

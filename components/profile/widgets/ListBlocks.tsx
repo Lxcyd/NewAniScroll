@@ -30,6 +30,7 @@ import {
   STATUS_COLOR,
   type StatusKey,
 } from "@/lib/profile/insights";
+import { lastAired } from "@/lib/profile/aired";
 import type { ProfileEntry } from "@/lib/profile/types";
 import { Bar, EmptyBlock, useRowsEntrance } from "./common";
 
@@ -2340,8 +2341,10 @@ export function SeasonBlock({
     return () => clearInterval(id);
   }, []);
   const countdown = (at: number) => {
-    const s = Math.max(0, Math.round((at - now) / 1000));
-    if (s < 60) return t("profile.blocks.season.now");
+    /* « Sortie » à l'heure pile, pas une minute avant : même instant que
+       `lastAired`, sinon la carte dirait encore « À jour » à côté. */
+    if (at <= now) return t("profile.blocks.season.now");
+    const s = Math.max(60, Math.round((at - now) / 1000));
     const d = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
     const m = Math.floor((s % 3600) / 60);
@@ -2529,18 +2532,21 @@ export function SeasonBlock({
         /* Sans total (série en cours, One Piece) : la borne est le dernier
            épisode SORTI, suivi d'un « + » — la barre et le reste à voir se
            lisent sur ce qu'on peut regarder aujourd'hui (25/10/2026, Luc). */
-        const aired = !e.total && e.aired && e.aired >= e.progress ? e.aired : null;
+        const out = lastAired(e, now);
+        const aired = !e.total && out && out >= e.progress ? out : null;
         const end = e.total || aired;
         const pct = end ? Math.min(100, (e.progress / end) * 100) : 0;
         /* Le reste à voir se compte sur ce qui est SORTI (08/11/2026, Luc) :
            ép. 6 / 12 avec 8 sortis = 2 restants, pas 6. */
-        const out = e.nextEpisode ? e.nextEpisode - 1 : e.aired || null;
         const reach = end ? Math.min(end, out ?? end) : null;
         const left = reach ? Math.max(0, reach - e.progress) : null;
         const again = (e.status || "").toUpperCase() === "REPEATING";
         /* « À JOUR » (25/10/2026, Luc) : en diffusion, et tout ce qui est sorti
            est vu — le prochain épisode est le seul à attendre. */
-        const upToDate = !again && live && e.progress >= (e.nextEpisode || 0) - 1;
+        const upToDate = !again && live && e.progress >= (out ?? 0);
+        /* L'épisode annoncé est déjà VU (copie de la liste d'avant sa sortie) :
+           plus rien à annoncer, le suivant n'est pas encore connu. */
+        const showNext = live && !!now && e.progress < (e.nextEpisode || 0);
         const cornerTag = again
           ? { text: t("profile.blocks.season.rewatch"), color: STATUS_COLOR.REPEATING }
           : upToDate
@@ -2575,7 +2581,7 @@ export function SeasonBlock({
                   sombre en bas. Les petites cartes n'ont pas la place (affiche
                   de 32 px) : le compte à rebours y passe dans la ligne de
                   progression. */}
-              {live && !small && now ? (
+              {showNext && !small ? (
                 <span
                   className={`absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center font-karla leading-tight text-white ${
                     large ? "pt-6 text-[13px]" : "pt-4 text-[10px]"
@@ -2642,7 +2648,7 @@ export function SeasonBlock({
                         ? t("profile.blocks.season.progressAiring", { progress: e.progress, aired })
                         : t("profile.blocks.season.progressOpen", { progress: e.progress })}
                   </span>
-                  {live && small && now ? (
+                  {showNext && small ? (
                     <>
                       {" · "}
                       <span className="font-bold" style={{ color: AIRING_GREEN }}>
