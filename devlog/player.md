@@ -36,6 +36,11 @@ Le plus recent en premier. L'index general est dans `README.md`.
   carte dit ansembed VF absent quand la fiche anime-sama copiée n'a aucune VF (39 verdicts
   de visiteurs sur 39 d'accord ; 1 253 titres). Pas fait pour anizone : c'est l'appel à
   /source qui fait découvrir ses titres.
+- **Lecteur par défaut inconnu de la carte** : il passe après ceux qu'elle connaît. 7593 :
+  vidéo prête à 2,5 s, page bloquée jusqu'à 3,8 s par le « non » d'ansembed.
+- **Mesure** (`clic-video.mjs`, pop-up, clic à 1 s, sans ordre de langues, titres jamais
+  ouverts, peu de cas) : 1re image 1 030 ms de médiane au départ (6 titres), 440 ms à la
+  fin (7 titres, pire cas 1,8 s). `TOUT=<fichier>` sort la chronologie complète.
 - **Essayé et retiré : deux lecteurs sûrs lancés ensemble** après 1,2 s. Aucun gain visible
   sur 16 titres.
 - **Carte sans aucune adresse** : relue après 30 min, plus 6 h.
