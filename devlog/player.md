@@ -6,6 +6,33 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 14/12/2026 : les copies à l'heure, et plus d'attente inutile de /source
+
+- **Les crons marchaient, mais en retard.** GitHub lance la copie de 3 h 17 UTC entre
+  11 h 30 et 19 h 40, et `anizone-seed` 1 à 2 fois par jour au lieu de 24. Le dernier
+  épisode sorti des séries en cours n'avait une adresse prête que pour 39 titres
+  sur 49 (99 % sur les titres populaires).
+- **Option `frais`** (`anime-sama-parite.yml`) : `tools/veille-lecteurs/retards.mjs`
+  compare AniList aux copies (~6 lignes Turso par titre), puis `copie.mjs
+  --panneaux` et `--slugs` ne relisent que les retardataires. Premier rattrapage :
+  +130 épisodes, 269 requêtes Worker, 39 -> 44 sur 49.
+- **Horaires** : c'est le Worker `aniscroll-veille` qui doit lancer (`toutes` à 3 h 10,
+  `frais` toutes les 2 h, anizone toutes les 3 h). Le `schedule` GitHub reste en
+  secours et s'arrête si la copie a moins de 18 h (`deja-fait.mjs`, qui lit « (toutes) »
+  dans le `run-name`).
+- **~40 000 liens anime-sama sur 61 552 jamais contrôlés** : vingt machines demandaient
+  `lien.php` ensemble par le même Worker et se faisaient refuser. Seul, sans se
+  presser : 40 sur 40. D'où `tools/anime-sama/apprendre.mjs` (2 800 par nuit, populaires
+  d'abord, arrêt après 5 refus). La copie n'en demande plus que 10 par machine.
+- **`ouCarte`** (`sourcePrefetch.ts`) : /source (0,8 à 2 s) partait si la carte tardait de
+  150 ms, et on attendait sa réponse même quand la carte arrivait avant. Le premier
+  des deux gagne. Une adresse de la carte n'est jamais rangée en mémoire : morte, elle
+  serait relue en boucle.
+- **Deux lecteurs sûrs de la même langue** : sans un octet après 1,2 s, le second part
+  aussi (`duoPossible`). Pas 0,4 s : le chemin normal prend ~1 s, on téléchargerait deux
+  vidéos à chaque fiche. `aniscroll:duo = "0"` coupe. À juger à la mesure.
+- **Carte sans aucune adresse** : relue après 30 min, plus 6 h.
+
 ## 12/12/2026 (fin de soiree) : la carte des lecteurs, tiree des copies nocturnes
 
 - **Le probleme** : le site ne connaissait les lecteurs que de 34 episodes

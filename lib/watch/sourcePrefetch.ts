@@ -13,7 +13,7 @@
  */
 
 import { requestSource } from "./sourceRequest";
-import { ecarteSourceCarte, sourceCarte } from "./dispo";
+import { dispoDemandee, ecarteSourceCarte, sourceCarte } from "./dispo";
 import { peekWarmVidmoly } from "../clientVidmoly";
 import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin } from "./streamUrl";
@@ -31,6 +31,8 @@ type CacheEntry = { data: any; at: number };
 const TTL_MS = 5 * 60 * 1000; // 5 minutes — well under typical token lifetimes.
 const store = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<any>>();
+/** Les appels /source eux-memes, encore en route quand la carte a deja repondu. */
+const requetes = new Map<string, Promise<any>>();
 
 export function sourceKey(
   aniId: number | string,
@@ -169,6 +171,31 @@ export function sourceEnVol(key: string): Promise<any | null> | null {
 }
 
 /**
+ * LA CARTE OU /SOURCE, LE PREMIER DES DEUX (14/12/2026).
+ *
+ * /source part quand la carte tarde (150 ms), et on attendait ensuite SA reponse
+ * jusqu'au bout : 0,8 a 2 s mesurees, alors que la carte, arrivee entre-temps
+ * (0,13 a 0,5 s), portait deja l'adresse. Une carte sans adresse ne change
+ * rien : /source decide, comme avant. `rend` met l'adresse dans la forme
+ * que l'appelant attend.
+ */
+export function ouCarte<T>(
+  requete: Promise<T>,
+  cle: { aniId: number | string; episode: number | string; server: string; sub: "sub" | "dub" },
+  rend: (data: any) => T,
+): Promise<T> {
+  const carte = dispoDemandee(cle.aniId, cle.episode, cle.sub);
+  if (!carte) return requete;
+  return new Promise<T>((resolve, reject) => {
+    requete.then(resolve, reject);
+    void carte.then(() => {
+      const data = sourceCarte(cle.aniId, cle.episode, cle.server, cle.sub);
+      if (data) resolve(rend(data));
+    });
+  });
+}
+
+/**
  * Resolve a source via /api/v2/source and cache it. Deduplicates concurrent
  * calls for the same key (the prefetch + the watch page can race). Returns the
  * source payload, or null on failure (caller falls back to its own fetch).
@@ -192,8 +219,11 @@ export async function resolveSource(
   if (cached) return cached;
   const existing = inflight.get(key);
   if (existing) return existing;
+  // La carte avait gagne, son adresse n'a pas joue : /source est deja en route.
+  const enRoute = requetes.get(key);
+  if (enRoute) return enRoute;
 
-  const p = requestSource(
+  const requete = requestSource(
     {
       server: params.server,
       aniId: params.aniId,
@@ -211,9 +241,13 @@ export async function resolveSource(
     })
     .catch(() => null)
     .finally(() => {
-      inflight.delete(key);
+      requetes.delete(key);
     });
+  requetes.set(key, requete);
 
+  const p = ouCarte(requete, params, (data) => data).finally(() => {
+    inflight.delete(key);
+  });
   inflight.set(key, p);
   return p;
 }
@@ -254,6 +288,8 @@ export async function warmChain(
     plein?: boolean;
     /** Delai avant de lancer le candidat suivant en parallele. */
     douteMs?: number;
+    /** Ce delai pour le PREMIER candidat seulement (lib/watch/lanceLecture). */
+    douteTeteMs?: number;
   } = {},
 ): Promise<void> {
   const liste = candidats.filter(Boolean).slice(0, opts.max ?? 3);
@@ -331,7 +367,7 @@ export async function warmChain(
     // repondra peut-etre jamais.
     const verdict = await Promise.race([
       essai.then((ok) => (ok ? "ok" : "mort")),
-      sleep(opts.douteMs ?? DOUTE_MS).then(() => "doute" as const),
+      sleep((i === 0 ? opts.douteTeteMs : undefined) ?? opts.douteMs ?? DOUTE_MS).then(() => "doute" as const),
     ]);
     if (verdict === "ok" || opts.signal?.aborted) return;
   }

@@ -19,6 +19,9 @@
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createClient } from "@libsql/client";
+import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
+
+await sortSiDejaFait("anime-sama-parite.yml");
 import { aligner, chaineSequel, suitesPossibles } from "../anime-sama/alignement.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {

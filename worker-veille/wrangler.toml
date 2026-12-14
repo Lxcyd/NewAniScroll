@@ -21,6 +21,9 @@ crons = ["*/10 * * * *"]
 REPO = "Lxcyd/NewAniScroll"
 # La branche dont la tâche est lancée. dev pendant les essais, main ensuite.
 REF = "main"
+# Celle des copies de lecteurs (anime-sama-parite, anizone-seed) : leurs scripts et
+# l'option `frais` vivent sur dev.
+REF_LECTEURS = "dev"
 
 [observability]
 enabled = true

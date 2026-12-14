@@ -31,6 +31,13 @@ export type Dispo = {
 /** Une carte plus vieille est relue : les copies bougent chaque heure (anizone)
     ou chaque nuit (anime-sama, voir-anime). */
 export const CARTE_TTL_MS = 6 * 3600 * 1000;
+/** Sans aucune adresse prete (episode du jour pas encore copie), la copie arrive
+    dans les deux heures : relire plus souvent (14/12/2026). */
+export const CARTE_VIDE_TTL_MS = 30 * 60 * 1000;
+
+/** Cette carte peut-elle encore servir sans relire la base ? */
+export const carteFraiche = (d: Dispo, maintenant = Date.now()): boolean =>
+  !!d.carte && maintenant - d.carte < (Object.keys(d.sources || {}).length ? CARTE_TTL_MS : CARTE_VIDE_TTL_MS);
 
 /** Les lecteurs a preferer : connus vivants, ou dont le lien existe. */
 export const presents = (d: Dispo | null | undefined): string[] => [...(d?.ok || []), ...(d?.probable || [])];
@@ -94,6 +101,12 @@ export function chargeDispo(aniId: number | string, episode: number | string, su
     .catch(() => null);
   memoire.set(k, { at: Date.now(), p });
   return p;
+}
+
+/** L'instantane de cet episode s'il a deja ete demande (en vol ou revenu), sans
+    jamais en demander un. */
+export function dispoDemandee(aniId: number | string, episode: number | string, sub: string): Promise<Dispo | null> | null {
+  return memoire.get(dispoKey(aniId, episode, sub))?.p ?? null;
 }
 
 /** L'instantane deja en main, sans attendre : celui du rendu serveur

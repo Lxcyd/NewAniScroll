@@ -2,7 +2,7 @@
 //   npx tsx tools/checks/check-carte.ts        (aucun reseau, aucune base)
 import assert from "node:assert/strict";
 import { fusionne, lisCopies } from "@/lib/db/carteLecteurs";
-import { DISPO_VERSION } from "@/lib/watch/dispo";
+import { carteFraiche, DISPO_VERSION } from "@/lib/watch/dispo";
 
 const T = 1_800_000_000; // secondes
 const as = (etat: string, vu: number, plus: any = {}) => ({
@@ -60,5 +60,13 @@ assert.ok(c.ok.includes(VA) && c.probable?.includes("frembed-vo"), "frembed au c
 
 c = carte([], []);
 assert.deepEqual([c.ok, c.absent, c.sources], [[], [], undefined], "rien de connu (correspondance broken, anizone pas encore copie) : inconnu, pas absent");
+
+// Sans adresse prete, la carte est relue au bout de 30 min, pas de 6 h.
+const M = 1_800_000_000_000, H = 3600_000;
+const avec = { ok: [AS], absent: [], sources: { [AS]: {} }, carte: M };
+assert.ok(carteFraiche(avec, M + 5 * H) && !carteFraiche(avec, M + 7 * H), "carte avec adresse : 6 h");
+const vide = { ok: ["megaplay"], absent: [], carte: M };
+assert.ok(carteFraiche(vide, M + H / 4) && !carteFraiche(vide, M + H), "carte sans adresse : 30 min");
+assert.ok(!carteFraiche({ ok: [AS], absent: [] }, M), "verdicts de visiteurs seuls : a completer");
 console.log("check-carte : OK");
 process.exit(0);

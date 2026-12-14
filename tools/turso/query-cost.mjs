@@ -154,6 +154,17 @@ const CASES = [
     max: 50,
   },
   {
+    name: "episodes du jour en retard (retards.mjs), 1 titre",
+    db: "cache",
+    source: ["tools/veille-lecteurs/retards.mjs", "FROM json_each(?) j CROSS JOIN player_map p ON p.ani_id = json_extract(j.value, '$[0]')"],
+    sql: `SELECT p.slug, json_extract(v.episodes, '$."' || (CAST(json_extract(j.value, '$[1]') AS INTEGER) + p.ep_offset) || '"') l
+  FROM json_each(?) j CROSS JOIN player_map p ON p.ani_id = json_extract(j.value, '$[0]')
+  LEFT JOIN va_page v ON v.slug = p.slug
+ WHERE +p.source = 'voiranime' AND +p.status = 'verified'`,
+    args: [JSON.stringify([[ONE, 1]])],
+    max: 50,
+  },
+  {
     name: "carte des lecteurs : frembed (frembed_catalog)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "SELECT 1 FROM frembed_catalog WHERE anilist_id = ?"],

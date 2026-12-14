@@ -28,7 +28,7 @@
  */
 import { ANIZONE_SERVERS, chipAnizone } from "@/lib/anizone/resolve";
 import { getEpisodeParts } from "@/lib/multipartEpisodes";
-import { CARTE_TTL_MS, DISPO_VERSION, dispoKey, parseDispo, type Dispo } from "@/lib/watch/dispo";
+import { carteFraiche, DISPO_VERSION, dispoKey, parseDispo, type Dispo } from "@/lib/watch/dispo";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { redis } from "@/lib/redis";
 import SERVERS from "@/lib/servers";
@@ -241,14 +241,14 @@ const TTL_S = 18 * 60 * 60;
 
 /**
  * L'instantane complet d'un episode : Redis s'il porte une carte de moins de
- * CARTE_TTL_MS, sinon la base (et Redis est rempli apres la reponse).
+ * CARTE_TTL_MS (30 min sans aucune adresse), sinon la base (et Redis est rempli apres la reponse).
  * `brut` : la valeur Redis si l'appelant l'a deja lue. Ne leve jamais.
  */
 export async function lisInstantane(aniId: number, ep: number, sub: string, brut?: string | null): Promise<Dispo> {
   const cle = dispoKey(aniId, ep, sub);
   const raw = brut !== undefined ? brut : redis ? await redis.get(cle).catch(() => null) : null;
   const d = parseDispo(raw);
-  if (d.carte && Date.now() - d.carte < CARTE_TTL_MS) return d;
+  if (carteFraiche(d)) return d;
   const carte = await construisCarte(aniId, ep, sub);
   if (!carte) return d;
   /* Un verdict publie a l'instant peut n'etre encore que dans Redis. */

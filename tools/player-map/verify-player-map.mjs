@@ -39,6 +39,9 @@
  */
 import fs from "node:fs";
 import { createClient } from "@libsql/client";
+import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
+
+await sortSiDejaFait("anime-sama-parite.yml");
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {

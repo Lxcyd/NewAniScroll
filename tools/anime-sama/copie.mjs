@@ -13,6 +13,7 @@
  *   node tools/anime-sama/copie.mjs --mesure=10            echantillon : couts et resultats
  *   node tools/anime-sama/copie.mjs --slugs=frieren,…      fiches donnees
  *   node tools/anime-sama/copie.mjs --toutes [--json=F]    tout le catalogue
+ *   node tools/anime-sama/copie.mjs --panneaux=slug/saison1/vf,…  ces panneaux-la seulement
  *   options : --sans-vie (ne pas controler les liens), --concurrence=4,
  *             --ecrire (table Turso `as_panneau`, seulement ce qui change)
  *
@@ -23,6 +24,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
+import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 
 const JOURS_VIE = 14;
 
@@ -30,6 +32,11 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, "").split("=");
   return [k, v ?? "1"];
 }));
+if (args.toutes) await sortSiDejaFait("anime-sama-parite.yml");
+/* --panneaux : les episodes du jour (tools/veille-lecteurs/retards.mjs). On ne lit
+   que ces saisons x langues ; les autres lignes de la fiche ne sont pas touchees. */
+const SEULS = args.panneaux ? new Set(args.panneaux.split(",")) : null;
+if (SEULS) args.slugs = [...new Set([...SEULS].map((x) => x.split("/")[0]))].join(",");
 const WORKER = process.env.PROXY_BASE || "https://proxy.aniscroll.com";
 // Domaine tournant (.to -> .tv le 12/12/2026). Reference officielle : https://anime-sama.pw/
 // A changer partout d'un coup : git grep "anime-sama\.tv"
@@ -408,7 +415,8 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
   f.panneaux = [];
   const langues = carte && !carte.vf ? ["vostfr"] : LANGUES;
   // Toutes les saisons x langues en parallele (le plafond global regle le debit).
-  const combinaisons = f.saisons.flatMap((s) => langues.map((langue) => ({ s, langue })));
+  const combinaisons = f.saisons.flatMap((s) => langues.map((langue) => ({ s, langue })))
+    .filter(({ s, langue }) => !SEULS || SEULS.has(`${slug}/${s.dossier}/${langue}`));
   const lus = await Promise.all(combinaisons.map(({ s, langue }) => panneau(slug, s.dossier, langue)));
   const videsParSaison = new Map();
   combinaisons.forEach(({ s, langue }, k) => {
@@ -430,6 +438,7 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
      (Diabolik Lovers saison1, 31/10/2026) : une ligne a 0 episode, pour que
      l'alignement sache qu'une saison tient cette place. */
   for (const [dossier, s] of videsParSaison) {
+    if (SEULS) break; // toutes les langues n'ont pas ete lues : rien a conclure
     if (!f.panneaux.some((p) => p.dossier === dossier)) {
       f.panneaux.push({ dossier, libelle: s.libelle, langue: "vostfr", nbEp: 0, episodes: [] });
     }

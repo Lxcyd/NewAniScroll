@@ -24,6 +24,9 @@
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createClient } from "@libsql/client";
+import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
+
+await sortSiDejaFait("anime-sama-parite.yml");
 import {
   aligner, chaineSequel, saisonsOrdonnees, suitesPossibles,
   GENRES_HORS_SAISON, LIENS_FRANCHISE, panneauxGenre, chaineGenre,

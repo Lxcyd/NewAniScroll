@@ -27,6 +27,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
+import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 import { lireMeta, ancrer as ancrerParEmpreinte } from "./empreinte.mjs";
 
 const JOURS_VIE = 14;
@@ -36,6 +37,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, ...v] = a.replace(/^--/, "").split("=");
   return [k, v.length ? v.join("=") : "1"];
 }));
+if (args.toutes) await sortSiDejaFait("anime-sama-parite.yml");
 let budgetVie = Number(args["budget-vie"] || 4000);
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 const compteur = { va: 0, vaErreurs: 0, vie: 0, anilist: 0 };

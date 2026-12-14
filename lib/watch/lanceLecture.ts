@@ -18,7 +18,7 @@ import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { getAnimeServer } from "@/lib/prefs/animeServerPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import { getServerPref } from "@/lib/prefs/serverPref";
-import { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
+import SERVERS, { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
 import { chargeDispo, dispoConnue, presents, type Dispo } from "@/lib/watch/dispo";
 import { echecsRecents } from "@/lib/prefs/echecsLecture";
 import { sleep } from "@/lib/utils/sleep";
@@ -263,6 +263,25 @@ export function prepareSecours(id: number, ep: number, sauf: string): void {
   }
 }
 
+/* DEUX LECTEURS SURS DANS LA LANGUE (14/12/2026). Un fichier vidmoly peu vu met
+   3 a 8 s a sortir de son CDN : passe DUO_MS sans un octet de video, le second
+   part aussi, et le mieux classe de ceux qui repondent est retenu (warmChain).
+   Le chemin normal (page d'embed, deux manifestes, premiers octets) tient en
+   ~1 s : plus court, on telechargerait deux videos a chaque fiche. Jamais
+   megaplay (il passe par notre Worker), jamais contre un lecteur choisi par la
+   personne. `aniscroll:duo = "0"` coupe. */
+const DUO_MS = 1200;
+function duoPossible(id: number, [a, b]: string[], ok: string[] | undefined): boolean {
+  if (!a || !b || !ok?.includes(a) || !ok.includes(b) || b === "megaplay") return false;
+  if (getAnimeServer(id) || getServerPref()) return false;
+  const langue = (s: string) => (SERVERS as any[]).find((x) => x.id === s)?.lang;
+  try {
+    return langue(a) === langue(b) && localStorage.getItem("aniscroll:duo") !== "0";
+  } catch {
+    return false;
+  }
+}
+
 /** `presse` : la souris est sur « Regarder ». On n'attend pas qu'un lecteur muet
     s'avoue vaincu pour preparer le suivant. */
 export function lanceLecture(info: any, resumeEp: number, { presse = false } = {}): void {
@@ -307,7 +326,8 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
        clic, frembed demarre et echoue alors qu'on avait de quoi savoir. */
     setPlannedServer(info.id, candidats[0] || DEFAULT_SERVER_ID);
     moi.candidats = candidats;
-    const sur = !!dispoConnue(info.id, resumeEp, "sub")?.ok.includes(candidats[0]);
+    const surs = dispoConnue(info.id, resumeEp, "sub")?.ok;
+    const sur = !!surs?.includes(candidats[0]);
     void warmChain(
       candidats,
       params,
@@ -315,6 +335,7 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
         signal: ac.signal,
         // Un lecteur que personne n'a vu marcher n'a pas droit a 2,5 s d'attente.
         douteMs: presse ? 600 : sur ? undefined : 900,
+        douteTeteMs: !presse && duoPossible(info.id, candidats, surs) ? DUO_MS : undefined,
         /* Le segment ENTIER du lecteur retenu, des la fiche, sur
            ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
            economie de donnees le prennent a l'intention (warmWatchPath).

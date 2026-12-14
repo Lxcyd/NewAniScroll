@@ -106,7 +106,7 @@ import { recordWatchToday } from "@/lib/stats/streak";
 import { serverToHost } from "@/lib/hostRegistry";
 import { useTranslation } from "react-i18next";
 import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
-import { chaufferPourClic, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
+import { chaufferPourClic, ouCarte, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { prechargeNatif } from "@/lib/watch/nativeHls";
@@ -2248,8 +2248,8 @@ export default function Watch({
       return;
     }
 
-    const askSource = () =>
-      requestSource(
+    // La carte des lecteurs repond souvent avant /source : le premier des deux.
+    const askSource = () => ouCarte(requestSource(
         {
           server: serverId,
           aniId: mediaId,
@@ -2264,7 +2264,7 @@ export default function Watch({
           // and any image / analytics fetches in the connection pool.
           priority: "high",
         },
-      );
+      ), { aniId: mediaId, episode: parseInt(epiNumber), server: serverId, sub }, (data) => ({ kind: "ok", data }));
 
     /* LES SUIVANTS PENDANT QUE CELUI-CI REPOND (12/12/2026). Sans instantane
        pour ce lecteur, son ouverture est un pari, et un pari perdu se payait
@@ -2362,7 +2362,10 @@ export default function Watch({
         warmClientExtract(data, getResumeTime(mediaId, epiNumber));
         prechargeFluxActif(data);
         setHlsData(data);
-        setPrefetchedSource(
+        /* Une adresse de la carte n'est PAS rangee : morte, elle serait relue ici
+           a la place de /source, en boucle (cf. onError, « carte »). */
+        if (data?.carte) noteSourceResolved(mediaId, epiNumber, data);
+        else setPrefetchedSource(
           sourceKey(mediaId, parseInt(epiNumber), serverId, sub),
           data,
         );
