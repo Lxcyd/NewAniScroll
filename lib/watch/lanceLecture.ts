@@ -98,7 +98,7 @@ export function devanceLecture(id: number, pseudo: string | null | undefined, in
   const liste = seedListStatus(id, pseudo, invite);
   const ep = liste ? Math.max(1, liste.progress + 1) : episodeLocal(id);
   void chargeDispo(id, ep, "sub").then((d) => {
-    const server = d && (serveurAnticipe(id, null, d) || d.ok.find((s) => d.sources?.[s]));
+    const server = d && [serveurAnticipe(id, null, d), ...d.ok].find((s) => d.sources?.[s]);
     const ce = server && sourceCarte(id, ep, server, "sub")?.clientExtract;
     if (ce?.type === "vidmoly" && ce.embedUrl) warmVidmolyClient(ce.embedUrl);
   });
@@ -257,14 +257,16 @@ async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo | null>)
       ajoute(pick);
     }
   }
-  // 3. Sans classement : le defaut, puis les plus rapides mesures.
-  ajoute(DEFAULT_SERVER_ID);
+  // 3. Sans classement : le defaut, puis les plus rapides mesures. Inconnu de la
+  //    carte, le defaut passe apres ceux qu'elle connait (meme regle qu'au 2).
+  if (!vivants?.size || vivants.has(DEFAULT_SERVER_ID)) ajoute(DEFAULT_SERVER_ID);
   const groups = getServersByLang(serverPerfRank);
   const rapides = [...groups.multi, ...groups.vo, ...groups.vf].map((s: any) => s.id);
   /* Ceux que la carte connait d'abord (14/12/2026). Sans ordre de langues choisi
      (premiere visite), on attendait le « non » d'anizone puis de megaplay avec
      l'adresse d'un voir-anime deja en main : 2 s perdues (20646). */
   if (vivants) rapides.filter((id) => vivants.has(id)).forEach(ajoute);
+  ajoute(DEFAULT_SERVER_ID);
   rapides.forEach(ajoute);
   /* Frembed est classe premier (CDN direct, ~100 ms) mais son catalogue
      ne compte que quelques centaines de fiches : hors de cette liste, le
@@ -315,7 +317,10 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
   const choisi = connu;
   if (choisi && sansFrembed([choisi], info.id).length)
     void Promise.race([dispoP, sleep(150)]).then((d) => {
-      if (!ac.signal.aborted && !(d as Dispo | null | void)?.absent?.includes(choisi))
+      const la = d ? presents(d as Dispo) : [];
+      if (ac.signal.aborted || (d as Dispo | null | void)?.absent?.includes(choisi)) return;
+      // Un lecteur par defaut que la carte ne connait pas, quand elle en connait : pas d'appel.
+      if (choisi !== DEFAULT_SERVER_ID || !la.length || la.includes(choisi))
         void resolveSource({ ...params, server: choisi }, { priority: "high" });
     });
 

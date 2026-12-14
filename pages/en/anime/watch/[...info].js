@@ -1187,12 +1187,12 @@ export default function Watch({
           deprioriser: sansVf,
         });
       if (guess) setActiveServer(guess);
-    } else if (!prefUtile && !ouvrable(DEFAULT_SERVER_ID)) {
-      /* Aucun ordre de langues, et le lecteur par defaut n'a pas l'episode : un
-         lecteur que la carte connait, plutot que d'attendre son refus. */
+    } else if (!prefUtile && okEp.size && (!okEp.has(DEFAULT_SERVER_ID) || !ouvrable(DEFAULT_SERVER_ID))) {
+      /* Aucun ordre de langues, et la carte ne connait pas le lecteur par defaut
+         ici : un de ceux qu'elle connait, plutot que 1 a 3 s a attendre un refus. */
       const prevu = getPlannedServer(aniId);
       const s =
-        (ouvrable(prevu) && prevu) ||
+        (ouvrable(prevu) && okEp.has(prevu) && prevu) ||
         pickServerForLangs(null, { failed: new Set([...triedFailedRef.current, ...absentsEp, ...rates]), confirmed: okEp });
       if (s) setActiveServer(s);
     }
