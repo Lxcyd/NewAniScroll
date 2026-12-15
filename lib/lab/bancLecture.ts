@@ -327,7 +327,7 @@ function reperesReseau(e: Essai): void {
   const apres = listes[1] || listes[0];
   const media = (r: PerformanceResourceTiming) =>
     !listes.includes(r) &&
-    !/\/api\/|\/_next\/|\/_vercel\//.test(r.name) &&
+    !/\/api\/|\/_next\/|\/_vercel\/|\.html?(\?|$)|\/embed-/.test(r.name) &&
     /^(fetch|xmlhttprequest|video|other)$/.test(r.initiatorType);
   /* CE QUI A FAIT ATTENDRE L'IMAGE (Luc, 15/12 : « 1er segment » a 754 ms, image
      a 1974). Le premier fichier media arrive est souvent le SON, ou un init :
@@ -338,8 +338,12 @@ function reperesReseau(e: Essai): void {
     const avant = rs.filter((r) => media(r) && r.responseEnd <= e.t0 + image.t);
     const der = avant[avant.length - 1];
     // Son nom court (ex. video/00001.m4s), pour voir si c'est le son ou l'image.
-    const nom = der ? der.name.split("?")[0].split("/").slice(-2).join("/") : "";
-    if (der) pose(`dernier fichier avant l'image (${nom}, ${Math.round(der.duration)} ms)`, der);
+    const court = (r: PerformanceResourceTiming) => r.name.split("?")[0].split("/").slice(-2).join("/");
+    if (der) pose(`dernier fichier avant l'image (${court(der)}, ${Math.round(der.duration)} ms)`, der);
+    /* Lecture PROGRESSIVE (ansembed, vidmoly, megaplay) : l'image sort avant la fin
+       du segment, qui finit donc apres elle. */
+    const enCours = rs.find((r) => media(r) && r.startTime < e.t0 + image.t && r.responseEnd > e.t0 + image.t);
+    if (enCours) pose(`segment fini APRÈS l'image : lecture progressive (${court(enCours)})`, enCours);
   }
   if (apres) {
     pose(
