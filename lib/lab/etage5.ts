@@ -23,6 +23,9 @@ import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { getPrefetchedSource, sourceKey, warmChain } from "@/lib/watch/sourcePrefetch";
 import { lacheVideo } from "@/lib/watch/videoGardee";
 import { candidatsDe } from "@/lib/watch/lanceLecture";
+import { getAnimeServer } from "@/lib/prefs/animeServerPref";
+import { getEffectiveLangOrder } from "@/lib/prefs/langPref";
+import { getServerPref } from "@/lib/prefs/serverPref";
 import {
   audioDeDepart,
   blobMaster,
@@ -116,6 +119,21 @@ async function resousChaud(e: Essai): Promise<Flux> {
     server = essais[0] || "";
     if (!server) return { kind: "erreur", message: "aucun lecteur connu par la carte", server: "auto" };
     repere(e, `candidats : ${essais.join(", ")}`);
+    /* POURQUOI ce premier (Luc, 16/12 : « anizone-multi en auto pour Solo
+       Leveling ? ») : les preferences que `candidatsDe` lit, dans son ordre. */
+    const serie = getAnimeServer(e.id);
+    const global = getServerPref();
+    const langues = getEffectiveLangOrder();
+    repere(
+      e,
+      `préférences : ${[
+        serie && `mémorisé pour la série ${serie}`,
+        global && `lecteur préféré ${global}`,
+        `langues ${langues ? langues.join(" > ") : "non choisies"}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")}`,
+    );
   }
   e.server = server;
   essais.forEach(preconnecte);

@@ -491,6 +491,21 @@ export async function warmStream(
       return false;
     }
   }
+  /* ADRESSES DEVINEES (16/12/2026, plan lecture rapide, etape 1) : sur le
+     reseau vmpx/vmptp (ansembed, vidmoly), master, playlist de la variante et
+     segments partagent le meme dossier et le meme jeton ; on les demandait
+     l'un APRES l'autre (master 150-1000 ms, playlist 120-270, segment ensuite).
+     La playlist et le debut du 1er segment partent maintenant AVEC le master.
+     Deviner faux ne coute qu'une petite requete (et au plus DEVINE_OCTETS) :
+     la suite lit le vrai master et ne prend la memoire que si l'adresse
+     concorde. */
+  const devine = direct && opts.plein ? devineVmpx(depart) : null;
+  if (devine) {
+    void lisManifeste(devine.variante);
+    const { image, serveur } = opts;
+    if ((opts.at || 0) < 1 && image && serveur && peutGarderHls() && progressifActif(serveur) && (opts.retenu?.() ?? true))
+      void prechargeSegment(devine.segment, commeLeLecteur() as any, DEVINE_OCTETS);
+  }
   try {
     const text = await lisManifeste(depart);
     if (text === null) return false;
@@ -581,6 +596,23 @@ export async function warmStream(
     // mais rien a chauffer non plus.
     return false;
   }
+}
+
+/** Le debut du 1er segment devine, avant de connaitre le debit du master :
+    ~2-4 s de 900p-1080p vmpx (le debit connu, ~3 s, en demande autant). */
+const DEVINE_OCTETS = 1024 * 1024;
+
+/** Playlist et 1er segment de la meilleure variante d'un master vmpx/vmptp,
+    devines sur son adresse : `…/<id>_,n,l,.urlset/master.m3u8?Q` ou
+    `…/<id>_n/master.m3u8?Q` → `…/<id>_n/index-v1-a1.m3u8?Q` et
+    `…/<id>_n/seg-1-v1-a1.ts?Q` (la 1re lettre de la liste est la plus haute
+    qualite, verifie le 16/12/2026 : n = 900p/1080p, l = 480p). */
+export function devineVmpx(master: string): { variante: string; segment: string } | null {
+  const m = /^(https:\/\/[^/]+\.vmp[a-z]*\.online\/hls2\/.+?\/)([a-z0-9]+)_(?:,([a-z]),[a-z,]*\.urlset|([a-z]))\/master\.m3u8(\?.*)?$/i.exec(master);
+  if (!m) return null;
+  const dossier = `${m[1]}${m[2]}_${m[3] || m[4]}/`;
+  const q = m[5] || "";
+  return { variante: `${dossier}index-v1-a1.m3u8${q}`, segment: `${dossier}seg-1-v1-a1.ts${q}` };
 }
 
 /** Ce qu'on precharge d'une lecture : de quoi tenir pendant que le lecteur va
