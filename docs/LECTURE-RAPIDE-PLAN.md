@@ -246,3 +246,33 @@ anizone 700. Fichiers bruts : scratchpad de session (diag-sec.txt, diag-mega.txt
 Phase 0 → Phase 1 (mesure) → Phase 2 point par point (une case à cocher
 chacun, gain mesuré seul) → Phase 3 (avec Luc : touche au serveur et aux
 quotas) → report sur le site, à part, avec son accord.
+
+## Suite du 16/12/2026 — frembed, vidmoly, ansembed (Luc : « optimise encore bcp »)
+
+Base remplie d'abord (veille des lecteurs sur les ép. 1-3 des 15 titres du banc :
+ep_hosts, frembed_ep, as_lien). Banc étage 5, survol 300 ms, profil neuf, 1re image en ms
+après le clic, médiane sur 5 titres :
+
+| Lecteur | avant | après | quoi |
+| --- | --: | --: | --- |
+| vidmoly | 1 661 (847-2 446) | 480 (222-812) | adresses devinées |
+| ansembed | 812 (608-858) | 433 (344-1 002) | adresses devinées |
+| frembed | ~1 380 (881-1 484, hors CDN lent) | 1 043 (688-1 373) | inchangé : débit |
+
+- **Adresses devinées** (`devineVmpx`, sourcePrefetch) : sur vmpx, vmptp et vmbox
+  (nginx-vod), master, playlist et segments partagent dossier et jeton ; la playlist de la
+  1re qualité de la liste et 1 Mo du 1er segment partent AVEC le master. Deviner faux =
+  une petite requête perdue.
+- **frembed** : le mode progressif n'avance pas l'image (segment fMP4 d'un bloc, image
+  après le dernier octet, vérifié au banc avec `LS='{"aniscroll:hlsProgressive":"1"}'`) ;
+  3 plages parallèles = même temps (840-1 460 contre 840-970 ms) : limité par le débit de
+  la ligne. Reste à partir plus tôt. Le CDN (free.finepulfe.xyz) a parfois 2,5-4,6 s
+  d'attente par requête : rien à faire côté client, sinon un autre lecteur en auto.
+- **Segment tiré deux fois** : hors progressif, le lecteur n'attendait la chauffe que 6 s
+  puis retéléchargeait le segment à côté d'elle (8,5 Mo ×2, 1re image à 28 s). Il attend
+  désormais tant que des octets arrivent.
+- **Auto, étage 5** : le suivant part après 1 s de silence (2,5 s) ; pas encore sur le site.
+- Ouvert : vidmoly, la vidéo cachée n'a parfois pas décodé ses ~750 Ko de début (3,7 s de
+  vidéo, image-clé comprise, vérifié à ffprobe) et attendait la suite au clic ; non
+  reproduit depuis les adresses devinées. Avec le lecteur imposé et la piste son : la
+  chauffe frembed a pris audio_1, le lecteur sans vidéo cachée audio_0.
