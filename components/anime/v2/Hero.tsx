@@ -536,9 +536,13 @@ export default function Hero({
                   role={canCycle ? "button" : undefined}
                   aria-label={canCycle ? t("anime.showNextArtwork") : undefined}
                   title={canCycle ? t("anime.clickForAnotherArtwork") : undefined}
+                  /* Plus de masque de bords sur la clearart (15/12/2026, Luc :
+                     « enleve le truc de transparence ») : il la rendait
+                     translucide sur trois cotes. hStyles.titleArt reste
+                     defini, en attendant le choix d'un vrai adoucissement. */
                   style={{
                     ...(titleImage.kind === "clearart"
-                      ? hStyles.titleArt
+                      ? { ...hStyles.titleArtPlain, filter: undefined }
                       : hStyles.titleArtPlain),
                     cursor: canCycle ? "pointer" : undefined,
                     opacity: fading ? 0 : 1,
