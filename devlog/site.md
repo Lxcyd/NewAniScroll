@@ -6,6 +6,15 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-15 — La bannière de la fiche clignotait au retour du lecteur
+
+Luc : bouton retour du lecteur → la grande image du haut de la fiche « s'enlève et réapparaît ». Filmé sur dev (`tools/browser-check/retour-fiche.mjs`, une visite : fiche → Regarder → retour, écran image par image et opacité des grandes images) : l'animation venait de la `<img>` elle-même, opacité 1 → 0 en 200 ms puis 1 d'un coup.
+
+- Cause : le fondu d'arrivée du site (`lib/ui/imageFade.ts`, 07/12) appelait `img.animate([{ opacity: 0 }])`. Une image-clé seule est l'**arrivée** de l'animation, pas le départ : toute image retenue par le fondu s'affichait, s'effaçait, puis revenait. Ça touchait tout le site depuis le 07/12, pas que la fiche. Correctif : `offset: 0`.
+- Et la bannière n'aurait pas dû passer par le fondu : elle est en cache. Mais une image en `srcset` n'est jamais `complete` à son insertion (la taille se choisit après). L'outil garde maintenant les adresses déjà peintes dans l'onglet (`seen`) et ne retient plus celles-là.
+- Vérifié sur dev après déploiement (L'Attaque des Titans, One Piece) : bannière et affiche à opacité 1 dès la première image de la fiche, aucun creux.
+- Pas touché : le logo du titre (clearart) rejoue son entrée en fondu au retour (`MM_FADE_UP_CSS` du Hero), c'est voulu.
+
 ## 2026-12-14 — « Sortie » et « À JOUR » sur la même carte
 
 Widget « En cours de visionnage » : bandeau « Sortie », et « À JOUR » à droite alors que l'épisode n'était pas vu. La liste du profil vient d'une copie (jusqu'à 24 h) : `nextAiringEpisode` y reste celui d'avant la sortie. Le bandeau lisait l'heure, mais « À JOUR » et « N restants » comptaient toujours `nextEpisode - 1`.
