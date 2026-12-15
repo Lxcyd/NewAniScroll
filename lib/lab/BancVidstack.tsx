@@ -15,6 +15,7 @@ import { useMemo, useRef } from "react";
 import { configHls, gardeUneFamille, poseePlancher } from "@/lib/watch/hlsConfig";
 import { getLoaderMemoire, loadHlsLibrary } from "@/lib/watch/playerCode";
 import { FragAvecMemoire } from "@/lib/watch/segmentPreload";
+import { activePiste } from "@/lib/watch/nativeHls";
 import { donneHls, rejoueHls } from "@/lib/watch/hlsGarde";
 import { annonceSource, prendsVideo, prete, rejoue, type VideoGardee } from "@/lib/watch/videoGardee";
 import { froidActif, reglagesFroids, repere, type Essai, type Flux } from "./bancLecture";
@@ -86,6 +87,17 @@ export default function BancVidstack({
       }}
       onProviderSetup={(provider: any) => {
         if (provider?.video) surVideo(provider.video);
+        /* Chemin par pistes (audioTracks) : la langue du chip, des que les pistes
+           sont la (comme UniversalPlayer). */
+        const langue = flux.kind === "natif" ? flux.langue : undefined;
+        const v: HTMLVideoElement | undefined = provider?.video;
+        if (langue && v) {
+          const pose = () => activePiste(v, langue);
+          if (!pose()) {
+            v.addEventListener("loadedmetadata", pose, { once: true });
+            (v as any).audioTracks?.addEventListener?.("addtrack", pose);
+          }
+        }
         const g = repriseRef.current;
         /* Instance reprise de la chauffe : manifeste, playlist et 1er segment sont
            arrives AVANT (souvent avant le clic) ; ses evenements ne sont que

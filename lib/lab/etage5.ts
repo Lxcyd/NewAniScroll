@@ -135,7 +135,8 @@ async function resousChaud(e: Essai): Promise<Flux> {
       parServeur.set(s, d);
       repere(e, `${d?.carte ? "source (carte)" : "source"}${auto ? ` ${s}` : ""}`);
       const s0 = d?.streams?.[0] || d?.sources?.[0];
-      if (s0?.native) chauffeNatif(e, s0, pos);
+      // Pas sur le chemin par pistes : le navigateur y choisit sa variante lui-meme.
+      if (s0?.native && !pistesNatives()) chauffeNatif(e, s0, pos);
     },
     onPlanned: (s) => {
       retenu = s;
@@ -177,7 +178,14 @@ async function resousChaud(e: Essai): Promise<Flux> {
   }
   const s = data.streams?.[0] || data.sources?.[0];
   if (!s) return { kind: "erreur", message: "reponse sans flux", server };
-  if (s.native && peutLireHlsNatif() && !pistesNatives()) {
+  /* Navigateur qui expose `audioTracks` (Safari, et le Chrome de Luc le 15/12) :
+     comme UniversalPlayer, le master D'ORIGINE en natif, langue par piste. Il
+     partait sur hls.js, que le CDN d'anizone refuse (CORS) : ecran noir. */
+  if (s.native && peutLireHlsNatif() && pistesNatives()) {
+    repere(e, "natif par pistes (audioTracks)");
+    return { kind: "natif", url: s.url, server, via: "chauffe", cleImage, pos, natifTexte: s.url, langue: s.audioLang } as FluxChaud;
+  }
+  if (s.native && peutLireHlsNatif()) {
     const langue = audioDeDepart(s.native, s.audioLang);
     return {
       kind: "natif",

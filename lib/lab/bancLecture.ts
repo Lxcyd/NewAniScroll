@@ -26,7 +26,8 @@ import { playbackUrl } from "@/lib/watch/streamUrl";
 export type Repere = { nom: string; t: number };
 export type Flux =
   | { kind: "hls"; url: string; direct: boolean; server: string; via: string }
-  | { kind: "natif"; url: string; server: string; via: string }
+  /** `langue` : seulement sur le chemin par pistes (audioTracks), a activer a l'arrivee des pistes. */
+  | { kind: "natif"; url: string; server: string; via: string; langue?: string }
   | { kind: "erreur"; message: string; server: string };
 
 export type Essai = {
@@ -180,7 +181,11 @@ async function resous(e: Essai): Promise<Flux> {
 
   const s = data.streams?.[0] || data.sources?.[0];
   if (!s) return { kind: "erreur", message: "reponse sans flux", server };
-  if (s.native && peutLireHlsNatif() && !pistesNatives()) {
+  // Navigateur a `audioTracks` (Safari, Chrome de Luc) : master d'origine, comme UniversalPlayer.
+  if (s.native && peutLireHlsNatif() && pistesNatives()) {
+    return { kind: "natif", url: s.url, server, via, langue: s.audioLang };
+  }
+  if (s.native && peutLireHlsNatif()) {
     return { kind: "natif", url: blobMaster(s.native, audioDeDepart(s.native, s.audioLang)), server, via };
   }
   const url = playbackUrl(s, data.referer);
