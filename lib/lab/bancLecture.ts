@@ -182,6 +182,8 @@ async function resous(e: Essai): Promise<Flux> {
   const s = data.streams?.[0] || data.sources?.[0];
   if (!s) return { kind: "erreur", message: "reponse sans flux", server };
   // WebKit (Safari, iOS) : master d'origine, comme UniversalPlayer.
+  if (s.native && !peutLireHlsNatif())
+    return { kind: "erreur", message: "anizone : ce navigateur ne lit pas le HLS natif (le site cache ce lecteur ici)", server };
   if (s.native && peutLireHlsNatif() && pistesNatives()) {
     return { kind: "natif", url: s.url, server, via, langue: s.audioLang };
   }

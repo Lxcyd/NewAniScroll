@@ -18,7 +18,8 @@ import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { getAnimeServer } from "@/lib/prefs/animeServerPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import { getServerPref } from "@/lib/prefs/serverPref";
-import { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
+import SERVERS, { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
+import { lisibleIci } from "@/lib/watch/serverVisibility";
 import { chargeDispo, dispoConnue, presents, sourceCarte, type Dispo } from "@/lib/watch/dispo";
 import { echecsRecents } from "@/lib/prefs/echecsLecture";
 import { sleep } from "@/lib/utils/sleep";
@@ -227,8 +228,16 @@ export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo |
      la page de lecture. */
   const vivants = dispo?.carte ? new Set(presents(dispo)) : null;
   const liste: string[] = [];
+  /* Un lecteur que ce navigateur ne sait pas lire n'en est pas un (15/12/2026) :
+     anizone sans HLS natif (Firefox, Chrome d'avant sa mise a jour). La page de
+     lecture cache son chip (lisibleIci) ; la fiche le prechauffait quand meme,
+     et le lecteur reellement ouvert partait a froid. */
+  const illisible = (id: string) => {
+    const s = (SERVERS as any[]).find((x) => x.id === id);
+    return !!s && !lisibleIci(s);
+  };
   const ajoute = (id?: string | null) => {
-    if (id && !liste.includes(id) && !morts.has(id)) liste.push(id);
+    if (id && !liste.includes(id) && !morts.has(id) && !illisible(id)) liste.push(id);
   };
   // 1. L'exception memorisee pour cette serie, ou le lecteur epingle…
   ajoute(pinned);

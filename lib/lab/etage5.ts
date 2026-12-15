@@ -38,6 +38,10 @@ import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { enCours, lance, repere, type Essai, type Flux } from "./bancLecture";
 
 export const SURVOL_MS = 80;
+
+/** anizone sur un navigateur sans HLS natif : le site cache ce lecteur (lisibleIci). */
+export const ILLISIBLE =
+  "anizone : ce navigateur ne lit pas le HLS natif (Firefox, ou Chrome pas encore à jour). Le site cache ce lecteur ici.";
 const ABANDON_MS = 1500;
 
 /* Les hotes connus de chaque lecteur : la connexion s'ouvre au survol, avant
@@ -136,7 +140,7 @@ async function resousChaud(e: Essai): Promise<Flux> {
       repere(e, `${d?.carte ? "source (carte)" : "source"}${auto ? ` ${s}` : ""}`);
       const s0 = d?.streams?.[0] || d?.sources?.[0];
       // Pas sur le chemin par pistes : le navigateur y choisit sa variante lui-meme.
-      if (s0?.native && !pistesNatives()) chauffeNatif(e, s0, pos);
+      if (s0?.native && peutLireHlsNatif() && !pistesNatives()) chauffeNatif(e, s0, pos);
     },
     onPlanned: (s) => {
       retenu = s;
@@ -181,6 +185,7 @@ async function resousChaud(e: Essai): Promise<Flux> {
   /* WebKit (Safari, iOS ; cf. pistesNatives, qui ecarte depuis le 15/12 les Chrome a `audioTracks`) :
      comme UniversalPlayer, le master D'ORIGINE en natif, langue par piste. Il
      partait sur hls.js, que le CDN d'anizone refuse (CORS) : ecran noir. */
+  if (s.native && !peutLireHlsNatif()) return { kind: "erreur", message: ILLISIBLE, server };
   if (s.native && peutLireHlsNatif() && pistesNatives()) {
     repere(e, "natif par pistes (audioTracks)");
     return { kind: "natif", url: s.url, server, via: "chauffe", cleImage, pos, natifTexte: s.url, langue: s.audioLang } as FluxChaud;
