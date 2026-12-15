@@ -10,7 +10,6 @@
  * `window.__bancFini` porte le resultat pour un banc CDP.
  */
 import Head from "next/head";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
@@ -149,9 +148,10 @@ export default function BancVoir() {
         <meta name="robots" content="noindex" />
       </Head>
       <main className="mx-auto max-w-5xl px-4 py-6 font-karla text-white">
-        <Link href="/en/lab/lecture" className="text-sm text-white/60 underline">
+        {/* Un vrai chargement, pas le routeur : la liste repart a froid (cf. index.tsx). */}
+        <a href="/fr/lab/lecture" className="text-sm text-white/60 underline">
           ← liste
-        </Link>
+        </a>
         {etage >= 3 ? (
           essai && fluxVidstack ? (
             <BancVidstack essai={essai} flux={fluxVidstack} surVideo={(v) => suis(essai, v)} />

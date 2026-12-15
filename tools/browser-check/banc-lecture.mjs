@@ -34,15 +34,23 @@ const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let n = 0;
 const attente = new Map();
+// Reponses depuis le clic : servies par le cache du navigateur ou par le reseau.
+let reponses = [];
 ws.onmessage = (m) => {
   const msg = JSON.parse(m.data);
   if (msg.id && attente.has(msg.id)) { attente.get(msg.id)(msg); attente.delete(msg.id); }
+  else if (msg.method === "Network.responseReceived") {
+    const r = msg.params.response;
+    if (/\.m3u8|\.ts(\?|$)|\.m4s|seg-|\/api\/v2\/(source|availability)|proxy/.test(r.url))
+      reponses.push({ url: r.url, cache: r.fromDiskCache || r.fromPrefetchCache || r.fromServiceWorker || r.fromMemoryCache });
+  }
 };
 const cdp = (method, params = {}) => new Promise((res) => { const id = ++n; attente.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
 const ev = async (expr) => (await cdp("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
 
 await cdp("Page.enable");
 await cdp("Runtime.enable");
+await cdp("Network.enable");
 // Sans cette ligne, le pare-feu Cloudflare repond 403 a HeadlessChrome.
 await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
 
@@ -72,6 +80,11 @@ for (const essai of essais) {
       await dors(250);
       hydratee = await ev(`(() => { const b = document.querySelector('[data-banc]'); return !!b && Object.keys(b).some((k) => k.startsWith('__reactProps')); })()`);
     }
+    // Le nettoyage des caches (index.tsx) doit etre fini avant le clic.
+    for (let i = 0; i < 40; i++) {
+      if (await ev(`!!document.querySelector('[data-banc-pret]')`)) break;
+      await dors(250);
+    }
     // La fenetre du changelog (profil neuf) couvre la liste : la fermer.
     for (let i = 0; i < 12; i++) {
       const ferme = await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, button')].find((x) => /Compris/.test(x.innerText)); b?.click(); return !!b; })()`);
@@ -79,6 +92,7 @@ for (const essai of essais) {
       await dors(250);
     }
     await ev("delete window.__bancFini");
+    reponses = [];
     // L'episode, puis un vrai clic souris sur le bouton du lecteur.
     await ev(`(() => { const b = document.querySelector('[data-banc="${id}:${lecteur}"]'); const i = b?.closest('tr')?.querySelector('input'); if (i) { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(i, '${ep}'); i.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
     await dors(300);
@@ -97,6 +111,8 @@ for (const essai of essais) {
   const erreur = await ev(`document.querySelector('.text-red-400')?.innerText || ''`);
   console.log(`\n${essai} (etage ${etage}, lecteur pris ${t.server || "?"})${erreur ? "  ERREUR " + erreur : ""}`);
   console.log("  " + t.reperes.map((r) => `${r.nom} ${r.t}`).join(" · "));
+  const enCache = reponses.filter((r) => r.cache);
+  console.log(`  depuis le cache du navigateur : ${enCache.length}/${reponses.length}${enCache.length ? "  " + enCache.map((r) => r.url.replace(/^https?:\/\//, "").slice(0, 60)).join(" | ") : ""}`);
   for (const r of t.requetes) console.log(`    +${String(r.debut).padStart(5)} ${String(r.duree).padStart(5)} ms  ${r.nom}`);
   lignes.push([essai, t.reperes.find((r) => r.nom === "1re image")?.t ?? "—"]);
 }

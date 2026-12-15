@@ -4,11 +4,21 @@
  * Un clic sur un lecteur lance la resolution de la video PUIS change de page
  * (routeur, comme le site) : on mesure le chemin « clic -> premiere image » sans
  * passer par la fiche. Detail des etages : lib/lab/bancLecture.ts.
+ *
+ * A CHAQUE ARRIVEE sur la liste (Luc, 15/12 : un episode deja vu repartait en
+ * 200 ms au lieu de 8 s, meme apres Ctrl+Maj+R) : la page se recharge si l'on
+ * revient par le routeur (memoire JS du site), puis `videTout` vide le cache
+ * HTTP, les caches d'API du service worker et les memoires de lecture. Le CODE
+ * (pages du banc, hls.js, Vidstack, page de lecture) est recharge aussitot :
+ * on mesure la video a froid, pas le telechargement du site.
  */
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { historique, lance, lanceVraiePage, LECTEURS, repere, videHistorique, vraiePage, type Trace } from "@/lib/lab/bancLecture";
+import { historique, lance, lanceVraiePage, LECTEURS, repere, videHistorique, videTout, vraiePage, type Trace } from "@/lib/lab/bancLecture";
+
+/** Deja montee une fois dans ce document : on revient par le routeur. */
+let dejaMontee = false;
 
 const ANIMES: [number, string, number][] = [
   [154587, "Frieren", 28],
@@ -36,8 +46,25 @@ export default function BancLecture() {
   const [depart, setDepart] = useState<"clic" | "page">("clic");
   const [eps, setEps] = useState<Record<number, number>>({});
   const [histo, setHisto] = useState<Trace[]>([]);
+  /** null : nettoyage en cours ; sinon ce qui a ete vide. */
+  const [vide, setVide] = useState<string[] | null>(null);
 
   useEffect(() => {
+    // Retour par le routeur : la memoire JS du site (sources, carte, extraction
+    // vidmoly) est encore la. Seul un rechargement l'efface.
+    if (dejaMontee) {
+      window.location.reload();
+      return;
+    }
+    dejaMontee = true;
+    void videTout().then((fait) => {
+      setVide(fait);
+      // Le code a chaud, la video a froid.
+      void router.prefetch("/en/lab/lecture/voir");
+      void router.prefetch(vraiePage(1, 1, "x"));
+      void import("hls.js");
+      void import("@/lib/lab/BancVidstack");
+    });
     setHisto(historique());
     try {
       const r = JSON.parse(localStorage.getItem("banc:lecture:reglages") || "{}");
@@ -53,6 +80,7 @@ export default function BancLecture() {
 
   const ouvre = (id: number, lecteur: string) => {
     const ep = eps[id] || 1;
+    if (!vide) return;
     if (etage === 4) {
       // La vraie page : le site choisit son lecteur et fait sa propre preparation.
       const e = lanceVraiePage(id, ep, "site");
@@ -75,8 +103,11 @@ export default function BancLecture() {
         <title>Banc de lecture • AniScroll</title>
         <meta name="robots" content="noindex" />
       </Head>
-      <main className="mx-auto max-w-5xl px-4 py-8 font-karla text-white">
+      <main className="mx-auto max-w-5xl px-4 py-8 font-karla text-white" data-banc-pret={vide ? "1" : undefined}>
         <h1 className="text-2xl font-bold">Banc de lecture</h1>
+        <p className={`mt-1 text-xs ${vide ? "text-emerald-400" : "text-amber-300"}`}>
+          {vide ? `À froid : ${vide.join(", ")} vidés.` : "Nettoyage des caches…"}
+        </p>
         <p className="mt-1 text-sm text-white/60">
           Clic sur un lecteur → page de lecture nue. Les temps sont comptés depuis le clic.
         </p>
@@ -129,7 +160,7 @@ export default function BancLecture() {
                       key={l}
                       data-banc={`${id}:${l}`}
                       onClick={() => ouvre(id, l)}
-                      disabled={(l === "auto" && etage === 0) || (l !== "auto" && etage === 4)}
+                      disabled={!vide || (l === "auto" && etage === 0) || (l !== "auto" && etage === 4)}
                       className={`${bouton} bg-white/10 hover:bg-white/25 disabled:opacity-30`}
                     >
                       {court(l)}

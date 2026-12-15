@@ -213,6 +213,52 @@ export function lanceVraiePage(id: number, ep: number, lecteur: string): Essai {
   return e;
 }
 
+/* ── Repartir a froid ───────────────────────────────────────────────────── */
+
+/** Ce que le site APPREND en lisant (debit, classement, dernier lecteur qui a
+    marche, echecs...) : vide a chaque retour sur la liste. Les PREFERENCES
+    (langues, lecteur choisi a la main) et la progression restent. */
+const MEMOIRES_LOCALES = [
+  "aniscroll:hlsBandwidth",
+  "srv:frembed",
+  "aniscroll:serverPerf",
+  "aniscroll:serverPerf:shared",
+  "aniscroll:echecsLecture",
+  "aniscroll:earlyPick",
+  "aniscroll:animeHost",
+  "aniscroll:aired-ahead",
+];
+const MEMOIRES_SESSION = ["aniscroll:image", "aniscroll:natif"];
+/** Caches d'API du service worker (next.config.js) ; ceux du code restent. */
+const CACHES_SW = ["apis", "apis-static", "others"];
+
+/** Cache HTTP (Clear-Site-Data), caches d'API du service worker, memoires de
+    lecture. Rend ce qui a ete fait, pour l'afficher. */
+export async function videTout(): Promise<string[]> {
+  const fait: string[] = [];
+  try {
+    const r = await fetch("/api/lab/vide-cache", { cache: "no-store" });
+    fait.push(r.ok ? "cache HTTP" : `cache HTTP : ${r.status}`);
+  } catch {
+    fait.push("cache HTTP : échec");
+  }
+  try {
+    let n = 0;
+    for (const nom of CACHES_SW) if (await caches.delete(nom)) n++;
+    fait.push(`service worker (${n} cache${n > 1 ? "s" : ""})`);
+  } catch {
+    /* pas de Cache Storage */
+  }
+  let n = 0;
+  for (const k of MEMOIRES_LOCALES) {
+    if (localStorage.getItem(k) != null) n++;
+    localStorage.removeItem(k);
+  }
+  for (const k of MEMOIRES_SESSION) sessionStorage.removeItem(k);
+  fait.push(`mémoires de lecture (${n})`);
+  return fait;
+}
+
 /* ── Historique ─────────────────────────────────────────────────────────── */
 
 export type Trace = Omit<Essai, "flux"> & { requetes: { nom: string; debut: number; duree: number }[] };
