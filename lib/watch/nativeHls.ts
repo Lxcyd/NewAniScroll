@@ -93,13 +93,20 @@ const hauteurInf = (inf: string) => Number((inf.match(/RESOLUTION=\d+x(\d+)/) ||
    plus haute variante, sinon Chrome part en 720p. Decide UNE fois par page
    (`window.__asNatifHaut`, partage avec le script du <head>) : le prechauffage
    et le lecteur doivent viser les memes fichiers. Si la lecture cale, le
-   lecteur appelle `baisseNatif` et remonte le master complet. */
+   lecteur appelle `baisseNatif` et remonte le master complet.
+   TOUJOURS LA MEILLEURE depuis le 15/12/2026 (decision de Luc : « prend la
+   meilleure qualite »). Le seuil `downlink >= 8` lisait une estimation de
+   Chrome grossiere au chargement de la page : sur la meme machine fibree, le
+   banc a eu 720p puis 1080p. Seule l'economie de donnees demandee par le
+   visiteur garde toutes les variantes ; un calage repete passe par
+   `baisseNatif`, comme avant. A changer AVEC le script du <head>
+   (lib/watch/earlySource.ts, NATIF_SCRIPT). */
 function natifHaut(): boolean {
   if (typeof window === "undefined") return false;
   const w = window as any;
   if (typeof w.__asNatifHaut !== "boolean") {
     const c = (navigator as any).connection;
-    w.__asNatifHaut = (c?.downlink || 0) >= 8 && !c?.saveData;
+    w.__asNatifHaut = !c?.saveData;
   }
   return w.__asNatifHaut;
 }
