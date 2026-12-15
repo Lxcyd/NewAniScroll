@@ -218,6 +218,8 @@ export function suisVideo(e: Essai, v: HTMLVideoElement, fini: () => void): () =
   }
   const evts: [string, () => void][] = [
     ["loadedmetadata", () => repere(e, "métadonnées")],
+    // La duree vue par la page : Infinity = Vidstack croit a un direct (cf. rejoue).
+    ["durationchange", () => repere(e, `durée ${Number.isFinite(v.duration) ? v.duration.toFixed(1) : String(v.duration)}`)],
     ["canplay", () => repere(e, "canplay")],
     ["playing", () => repere(e, "playing")],
   ];
