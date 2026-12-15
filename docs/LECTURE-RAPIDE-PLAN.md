@@ -155,7 +155,21 @@ segment. Le lecteur lui-même (Vidstack, configHls) ne coûte rien de mesurable.
   (`navigator.connection.downlink`, une fois par page, grossière au chargement). Proposition :
   décider sur le débit RÉELLEMENT mesuré (`aniscroll:hlsBandwidth`) et ne lire `downlink`
   qu'à défaut. Touche au site : décision de Luc.
-- Prochaine étape : phase 3 (/source), soumise à Luc.
+- 22 tranché par Luc (« prend la meilleure qualité ») : anizone toujours en haut, sauf
+  économie de données (814612dd).
+- Phase 3 (« prends le plus rapide ») : Server-Timing détaillé par étape dans /source
+  (cache, limiteur, verrou, chaque appel des résolveurs), puis :
+  - catalogue frembed : 3 allers-retours Turso en série → 1 (plus de CREATE TABLE) :
+    199 → 25 ms ;
+  - ansembed : un repère « inconnu:lien » de la copie (69 % des panneaux en ont) dont
+    l'adresse est déjà dans `as_lien` prend le chemin rapide (HEAD, comme un vivant) au
+    lieu de panneau + lien.php par le Worker (217 + 347 ms) ;
+  - écarté : deviner la variante frembed pour la sonder en parallèle (`video-N`, N dépend
+    des pistes : il faudrait sonder plusieurs adresses sur un CDN qui limite) ;
+  - restent incompressibles côté serveur : api-frembed + sonde du master (~200-300 ms),
+    page + extraction megaplay (~500 ms).
+- Banc : « vidéo à froid » ouvre désormais un épisode JAMAIS ouvert avec ce lecteur (le
+  cache HTTP des CDN et /source côté serveur ne se vident pas depuis une page).
 
 ## Ordre
 
