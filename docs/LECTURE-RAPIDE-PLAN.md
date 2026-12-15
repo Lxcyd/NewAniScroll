@@ -192,6 +192,26 @@ anizone 700. Fichiers bruts : scratchpad de session (diag-sec.txt, diag-mega.txt
 | D8 | warmChain lançait le candidat suivant après un lecteur prouvé | site | 1 /source + 1 segment | corrigé (d72d8282) |
 | D9 | la fiche préchauffait anizone sans HLS natif | site | chauffe perdue | corrigé (64dbced2) |
 
+### Suites (15/12/2026, après-midi) — Luc : « vasy » pour A, C, D, E ; B attend son accord
+
+- **A (D1a)** : table `frembed_ep` (lib/db/frembedEp.ts) — la réponse /source
+  frembed SANS les manifestes, gardée 2 jours (le domaine du CDN tourne),
+  écrite par /source, lue par la carte (une ligne, clé primaire) et ajoutée à
+  la carte déjà en Redis. `ep_hosts` ne gardait que des verdicts, jamais
+  d'adresse. Un flux direct de la carte qui ne joue pas redemande /source une
+  fois. Banc étage 5, survol 300 ms : Frieren ép. 18 sans adresse 1752 ms
+  (/source 807 ms), ép. 19 avec 1517 ms, **aucun /source** ; le reste est le
+  1er segment vidéo (3,5-6 Mo, ~1 s), D5.
+- **D (D2)** : `resolveSource` et la page de lecture attendent la carte en
+  vol 150 ms au plus avant /source. anizone ép. 20 : 428 ms (700 avant),
+  ansembed Death Note ép. 6 : 675 ms (1722-2620 au diagnostic), zéro /source.
+- **C (D4)** : les 4 derniers CDN ansembed/vidmoly vus (localStorage
+  `aniscroll:cdn-vus`) préconnectés à la fiche et au survol. Invisible au banc
+  (profil neuf à chaque essai) : ne sert qu'au visiteur qui revient.
+- **E (D7)** : c'était le code de BancVidstack, chargé seulement au rendu.
+  Demandé dès l'ouverture de la page : « flux prêt » → « vidstack : prêt »
+  = 7-9 ms. Le site précharge déjà le sien (preloadPlayerCode).
+
 ## Ordre
 
 Phase 0 → Phase 1 (mesure) → Phase 2 point par point (une case à cocher
