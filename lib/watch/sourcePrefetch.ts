@@ -602,16 +602,21 @@ export async function warmStream(
     ~2-4 s de 900p-1080p vmpx (le debit connu, ~3 s, en demande autant). */
 const DEVINE_OCTETS = 1024 * 1024;
 
-/** Playlist et 1er segment de la meilleure variante d'un master vmpx/vmptp,
-    devines sur son adresse : `…/<id>_,n,l,.urlset/master.m3u8?Q` ou
-    `…/<id>_n/master.m3u8?Q` → `…/<id>_n/index-v1-a1.m3u8?Q` et
-    `…/<id>_n/seg-1-v1-a1.ts?Q` (la 1re lettre de la liste est la plus haute
-    qualite, verifie le 16/12/2026 : n = 900p/1080p, l = 480p). */
+/** Playlist et 1er segment de la meilleure variante d'un master du reseau de
+    voir-anime/anime-sama (nginx-vod : vmpx, vmptp, vmbox), devines sur son
+    adresse. Liste de qualites `<prefixe>,<q1>,<q2>,.urlset/master.m3u8?Q` →
+    `<prefixe><q1>/index-v1-a1.m3u8?Q` et `<prefixe><q1>/seg-1-v1-a1.ts?Q` ;
+    une seule qualite `<dossier>/master.m3u8?Q` → `<dossier>/index-v1-a1.m3u8?Q`.
+    La 1re de la liste est la plus haute (verifie le 16/12/2026 : vmpx `_,n,l,`
+    n = 900p/1080p, l = 480p ; vmbox `…,z…,r…,` le lecteur prend z). */
 export function devineVmpx(master: string): { variante: string; segment: string } | null {
-  const m = /^(https:\/\/[^/]+\.vmp[a-z]*\.online\/hls2\/.+?\/)([a-z0-9]+)_(?:,([a-z]),[a-z,]*\.urlset|([a-z]))\/master\.m3u8(\?.*)?$/i.exec(master);
-  if (!m) return null;
-  const dossier = `${m[1]}${m[2]}_${m[3] || m[4]}/`;
-  const q = m[5] || "";
+  const hote = /^https:\/\/[^/]+\.(vmp[a-z]*\.online|vmbox\.space)\//i;
+  if (!hote.test(master)) return null;
+  const liste = /^(https:\/\/[^?]+\/)([^/,]*),([^,/]+),[^/]*\.urlset\/master\.m3u8(\?.*)?$/i.exec(master);
+  const seule = liste ? null : /^(https:\/\/[^?]+\/)([^/,]+)\/master\.m3u8(\?.*)?$/i.exec(master);
+  const dossier = liste ? `${liste[1]}${liste[2]}${liste[3]}/` : seule ? `${seule[1]}${seule[2]}/` : null;
+  if (!dossier) return null;
+  const q = (liste ? liste[4] : seule![3]) || "";
   return { variante: `${dossier}index-v1-a1.m3u8${q}`, segment: `${dossier}seg-1-v1-a1.ts${q}` };
 }
 

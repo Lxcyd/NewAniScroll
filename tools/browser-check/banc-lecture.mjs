@@ -102,6 +102,9 @@ for (const essai of essais) {
     await cdp("Page.navigate", { url: `${SITE}/fr/lab/lecture` });
     await dors(2500);
     await ev(`localStorage.setItem("banc:lecture:reglages", ${JSON.stringify(reglages)})`);
+    // LS='{"aniscroll:hlsProgressive":"1"}' : d'autres cles posees avant l'essai (interrupteurs du site).
+    for (const [k, v] of Object.entries(JSON.parse(process.env.LS || "{}")))
+      await ev(`localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(String(v))})`);
     await cdp("Page.reload");
     // Hydratee : React a pose ses proprietes sur le bouton (sinon le clic tombe dans le vide).
     let hydratee = false;

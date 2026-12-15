@@ -310,7 +310,19 @@ export class FragAvecMemoire {
        un telechargement bloque ne doit pas geler le lecteur. Un debut seul :
        sa suite tout de suite. */
     reprendsSegments(contexte.url);
-    Promise.race([vol.p, new Promise((r) => setTimeout(r, 6000))]).then(() => {
+    /* Le plafond ne compte que l'ARRET : tant que des octets arrivent, on
+       attend ce telechargement. Couper a 6 s fixes relancait le meme segment
+       de zero a cote de lui (frembed au CDN lent, 16/12/2026 : 8,5 Mo tires
+       deux fois, la 1re image a 28 s au lieu de ~20). */
+    const tantQuilAvance = new Promise<void>((r) => {
+      let vu = vol.recu;
+      const t = window.setInterval(() => {
+        if (vol.etat !== "cours" || vol.recu === vu) return void (window.clearInterval(t), r());
+        vu = vol.recu;
+      }, 6000);
+      void vol.p.finally(() => (window.clearInterval(t), r()));
+    });
+    tantQuilAvance.then(() => {
       if (this.fini || this.inner.stats.aborted) return;
       const b = prendSegment(contexte.url);
       if (b) this.sert(b, contexte, config, rappels);
