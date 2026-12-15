@@ -30,7 +30,7 @@ import {
   vraiePage,
   type Trace,
 } from "@/lib/lab/bancLecture";
-import { appuie, garde, quitte, survole } from "@/lib/lab/etage5";
+import { appuie, approche, garde, quitte, survole } from "@/lib/lab/etage5";
 
 /** Deja montee une fois dans ce document : on revient par le routeur. */
 let dejaMontee = false;
@@ -185,7 +185,11 @@ export default function BancLecture() {
         <table className="mt-6 w-full text-sm">
           <tbody>
             {ANIMES.map(([id, titre, max]) => (
-              <tr key={id} className="border-b border-white/10">
+              <tr
+                key={id}
+                className="border-b border-white/10"
+                onPointerEnter={() => etage === 5 && vide && approche(id, ["auto", ...LECTEURS].map((l) => epDe(id, l)))}
+              >
                 <td className="py-2 pr-3">{titre}</td>
                 <td className="pr-3">
                   ép.{" "}

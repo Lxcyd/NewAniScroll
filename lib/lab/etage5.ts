@@ -169,6 +169,19 @@ async function resousChaud(e: Essai): Promise<Flux> {
   return { kind: "hls", url, direct: !!s.directUrl, server, via: "chauffe", cleImage, pos } as FluxChaud;
 }
 
+/**
+ * APPROCHE (15/12/2026, amelioration n°1 apres les captures de Luc) : la souris
+ * entre sur la LIGNE d'un anime, avant le bouton. On y prend ce qui ne coute
+ * presque rien et qui pesait sur le chemin : la carte (210 ms au survol du
+ * bouton, Frieren a froid) et les connexions aux hotes des lecteurs (DNS + TLS,
+ * compris dans les 365 ms de l'embed voembed). AUCUNE video : un seul episode
+ * se telecharge, celui du bouton survole.
+ */
+export function approche(id: number, eps: number[]): void {
+  for (const ep of new Set(eps)) void chargeDispo(id, ep, "sub");
+  for (const famille of Object.keys(HOTES)) preconnecte(famille);
+}
+
 let minuterie = 0;
 let abandon = 0;
 
@@ -203,5 +216,37 @@ function prechauffe(id: number, ep: number, lecteur: string): Essai {
   lacheVideo(); // la precedente, d'un autre bouton
   preloadPlayerCode(); // le fournisseur HLS de Vidstack et le chargeur a memoire
   performance.setResourceTimingBufferSize(3000);
-  return lance(id, ep, lecteur, 5, "clic", performance.now(), "survol", resousChaud);
+  const e = lance(id, ep, lecteur, 5, "clic", performance.now(), "survol", resousChaud);
+  ecouteVideoCachee(e);
+  return e;
+}
+
+/**
+ * Le temps ou la video CACHEE a sa 1re image (Luc, 15/12 : « on est cense
+ * recuperer la premiere frame pour l'afficher le plus tot possible »). La chauffe
+ * du site la cree par `document.createElement("video")` (hlsGarde, nativeHls) :
+ * on l'intercepte le temps de la chauffe seulement, puis on rend la main
+ * (`prete`, a la reprise, pose sa propre interception).
+ */
+function ecouteVideoCachee(e: Essai): void {
+  const d = document as any;
+  const avant = Object.prototype.hasOwnProperty.call(d, "createElement") ? d.createElement : null;
+  const natif = avant || Document.prototype.createElement;
+  const espion = function (this: Document, tag: string, ...rest: any[]) {
+    const el = (natif as any).call(this, tag, ...rest);
+    if (String(tag).toLowerCase() === "video") {
+      const v = el as HTMLVideoElement;
+      v.addEventListener("loadedmetadata", () => repere(e, "vidéo cachée : métadonnées"), { once: true });
+      v.addEventListener("loadeddata", () => repere(e, "1re image décodée (cachée)"), { once: true });
+    }
+    return el;
+  };
+  d.createElement = espion;
+  const rends = () => {
+    if (d.createElement !== espion) return; // quelqu'un d'autre a pris la main depuis
+    if (avant) d.createElement = avant;
+    else delete d.createElement;
+  };
+  void e.flux.finally(rends);
+  window.setTimeout(rends, 10_000);
 }

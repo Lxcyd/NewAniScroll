@@ -152,7 +152,7 @@ for (const essai of essais) {
   const v = (x) => String(x == null || x < 0 ? "-" : x).padStart(4);
   for (const r of reponses.filter((x) => !x.cache))
     console.log(`    ${String(r.proto || "?").padEnd(6)} ${v(r.dns)} ${v(r.connexion)} ${v(r.tls)}  ${v(r.attente)}     ${v(r.telechargement)}  ${String(r.ko ?? "?").padStart(5)}  ${r.url.replace(/^https?:\/\//, "").slice(0, 70)}`);
-  lignes.push([essai, t.reperes.find((r) => r.nom === "1re image")?.t ?? "—", t.qualite]);
+  lignes.push([essai, t.reperes.find((r) => r.nom === "1re image affichée" || r.nom === "1re image")?.t ?? "—", t.qualite]);
 }
 console.log("\n1re image (ms depuis le clic) :", lignes.map(([e, v, q]) => `${e}=${v}${q ? ` (${q}p)` : ""}`).join("  "));
 ws.close();

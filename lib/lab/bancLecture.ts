@@ -200,14 +200,38 @@ export function suisVideo(e: Essai, v: HTMLVideoElement, fini: () => void): () =
   evts.forEach(([n, f]) => v.addEventListener(n, f));
   let vu = false;
   let arret = false;
+  let clos = false;
+  const finis = () => {
+    if (clos) return;
+    clos = true;
+    fini();
+  };
+  const vv: any = v;
+  /* « lecture partie » (Luc, 15/12) : une image AFFICHEE ne dit pas que la
+     video avance. Preuve : une image presentee dont le temps media depasse celui
+     de la premiere. L'essai se range la-dessus (ou 3 s apres l'image). */
+  let t0Media: number | null = null;
+  const suisLecture = () => {
+    const parTemps = () => {
+      if (arret || clos) return;
+      if (t0Media == null) t0Media = v.currentTime;
+      else if (!v.paused && v.currentTime > t0Media + 0.01) {
+        repere(e, "lecture partie");
+        return finis();
+      }
+      if (typeof vv.requestVideoFrameCallback === "function") vv.requestVideoFrameCallback(parTemps);
+      else window.setTimeout(parTemps, 40);
+    };
+    parTemps();
+    window.setTimeout(finis, 3000);
+  };
   const surImage = () => {
     if (vu || arret) return;
     vu = true;
     e.qualite = v.videoHeight || undefined;
-    repere(e, "1re image");
-    fini();
+    repere(e, "1re image affichée");
+    suisLecture();
   };
-  const vv: any = v;
   if (v.readyState >= 2) {
     /* Etage 5 : la video arrive DEJA decodee (video cachee de la chauffe). Une
        video en pause ne presente plus d'image : la sienne se voit des qu'elle
