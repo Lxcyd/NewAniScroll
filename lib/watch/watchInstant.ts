@@ -92,6 +92,7 @@ async function chauffeLien(href: string): Promise<void> {
     import("@/lib/watch/progress"),
   ]);
   preloadPlayerCode();
+  void import("@/lib/watch/streamUrl").then((m) => m.preconnecteCdnVus());
   /* L'info complete (fiche commune, une requete de bord) : la page de lecture
      s'ouvre avec, au lieu de `info: null` (accueil, profil ; 12/12/2026). */
   const connue = infoConnue(id);

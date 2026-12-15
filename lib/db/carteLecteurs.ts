@@ -35,6 +35,7 @@ import SERVERS from "@/lib/servers";
 import { getAsLien } from "./asLien";
 import { ABSENT_TRUST_S } from "./epHosts";
 import { FREMBED_RETIRES } from "./frembedCatalog";
+import { FREMBED_EP_FRAIS_S, SQL_FREMBED_EP } from "./frembedEp";
 import { getTursoClient } from "./turso";
 
 /** Anime-sama : pistes VF multiples, la copie `vf` n'est pas forcement la bonne
@@ -91,13 +92,24 @@ export function lisCopies(
   ligneAz: any | null,
   frembed = false,
   sansVf = false,
+  lignesFr: any[] = [],
 ): { verdicts: Map<string, { v: "ok" | "probable" | "absent"; vu: number }>; sources: Record<string, any> } {
   const verdicts = new Map<string, { v: "ok" | "probable" | "absent"; vu: number }>();
   const sources: Record<string, any> = {};
 
   /* Sans lui, une VO que frembed seul possede cederait la place a une VF sure. */
-  if (frembed && !FREMBED_RETIRES.has(aniId))
+  if (frembed && !FREMBED_RETIRES.has(aniId)) {
     for (const id of ["frembed", "frembed-vo"]) verdicts.set(id, { v: "probable", vu: 0 });
+    /* La reponse /source d'il y a moins de 2 jours (lib/db/frembedEp) : adresse
+       sans jeton, le clic s'epargne /source (~750 ms). */
+    for (const r of lignesFr) {
+      const id = String(r.server);
+      const d = json(r.data);
+      if (!verdicts.has(id) || !d?.streams?.length) continue;
+      verdicts.set(id, { v: "ok", vu: Number(r.checked_at) || 0 });
+      sources[id] = { ...d, carte: true };
+    }
+  }
 
   /* vu 0 : le moindre « je l'ai vu » d'un visiteur l'emporte. */
   if (sansVf) verdicts.set("animesama-ansembed", { v: "absent", vu: 0 });
@@ -246,7 +258,7 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   const db = getTursoClient();
   if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep)) return null;
   try {
-    const [as, va, az, eh, fr, svf] = await db.batch(
+    const [as, va, az, eh, fr, svf, fre] = await db.batch(
       [
         { sql: SQL_AS, args: [ep, aniId] },
         { sql: SQL_VA, args: [ep, aniId] },
@@ -254,12 +266,13 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
         { sql: SQL_EH, args: [aniId, sub === "dub" ? "dub" : "sub", ep] },
         { sql: SQL_FR, args: [aniId] },
         { sql: SQL_SANS_VF, args: [aniId] },
+        { sql: SQL_FREMBED_EP, args: [aniId, ep, Math.floor(Date.now() / 1000) - FREMBED_EP_FRAIS_S] },
       ],
       "read",
     );
     const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
     return fusionne(
-      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf),
+      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[]),
       eh.rows as any[],
     );
   } catch (e: any) {

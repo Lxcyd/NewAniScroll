@@ -63,6 +63,14 @@ assert.ok(c.absent.includes("animesama-ansembed") && c.ok.includes(VA), "fiche a
 c = fusionne(lisCopies(1, 3, [], [], null, false, true), [eh("animesama-ansembed", 1, T - 9e6)], T);
 assert.ok(c.ok.includes("animesama-ansembed") && !c.absent.length, "un visiteur l'a vu jouer : il l'emporte");
 
+// frembed : l'adresse retenue (frembed_ep) allume le chip et sert la source ; sans catalogue, rien.
+const fr = { server: "frembed-vo", checked_at: T - 60, data: JSON.stringify({ streams: [{ url: "https://cdn/x/master.m3u8", directUrl: true }] }) };
+c = fusionne(lisCopies(1, 3, [], [], null, true, false, [fr]), [], T);
+assert.ok(c.ok.includes("frembed-vo") && c.sources?.["frembed-vo"]?.carte, "frembed retenu : ok + adresse de la carte");
+assert.ok(c.probable?.includes("frembed") && !c.sources?.frembed, "l'autre chip frembed reste probable");
+c = fusionne(lisCopies(1, 3, [], [], null, false, false, [fr]), [], T);
+assert.ok(!c.ok.includes("frembed-vo") && !c.sources, "hors catalogue : la ligne retenue ne sert pas");
+
 c = carte([], []);
 assert.deepEqual([c.ok, c.absent, c.sources], [[], [], undefined], "rien de connu (correspondance broken, anizone pas encore copie) : inconnu, pas absent");
 

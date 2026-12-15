@@ -40,7 +40,7 @@ import {
   setVerifiedServer,
   warmChain,
 } from "@/lib/watch/sourcePrefetch";
-import { playbackUrl } from "@/lib/watch/streamUrl";
+import { playbackUrl, preconnecteCdnVus } from "@/lib/watch/streamUrl";
 import { lacheVideoDe } from "@/lib/watch/videoGardee";
 
 type Lecture = { id: number; ep: number; quand: number; ac: AbortController; cible: Promise<string>; candidats: string[] };
@@ -309,6 +309,7 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
 
   const params = paramsDe(info, resumeEp);
   const dispoP = chargeDispo(info.id, resumeEp, "sub");
+  preconnecteCdnVus(); // CDN ansembed/vidmoly deja vus : ~180 ms de connexion d'avance
 
   /* La disponibilite et la source ENSEMBLE quand un lecteur a deja joue cet
      anime : il a toutes les chances d'etre le bon, et `warmChain` reprendra

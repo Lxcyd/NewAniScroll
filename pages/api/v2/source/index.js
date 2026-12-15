@@ -10,6 +10,7 @@ import { getAsLien, putAsLien } from "@/lib/db/asLien";
 import { lienAnsembedCopie } from "@/lib/db/carteLecteurs";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
+import { putFrembedEp } from "@/lib/db/frembedEp";
 import { ANIZONE_SERVERS, resolveAnizone } from "@/lib/anizone/resolve";
 import { getFribbEntry, lookupFribbEntry } from "@/lib/fribb/fribbMap";
 import { resolveSeasonNumber } from "@/lib/anilist/resolveSeason";
@@ -4853,6 +4854,8 @@ async function handler(req, res) {
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
+    // Adresse sans jeton : la carte la donnera au prochain clic (lib/db/frembedEp).
+    waitUntil(putFrembedEp(Number(aniId), Number(episode), server, data));
     return sendOk(data);
   }
 

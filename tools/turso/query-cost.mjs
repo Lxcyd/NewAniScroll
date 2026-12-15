@@ -183,6 +183,14 @@ const CASES = [
     max: 5,
   },
   {
+    name: "carte des lecteurs : adresse frembed (frembed_ep)",
+    db: "cache",
+    source: ["lib/db/frembedEp.ts", "FROM frembed_ep WHERE ani_id = ? AND ep = ? AND checked_at > ?"],
+    sql: "SELECT server, data, checked_at FROM frembed_ep WHERE ani_id = ? AND ep = ? AND checked_at > ?",
+    args: [ONE, 1, 0],
+    max: 5,
+  },
+  {
     name: "carte des lecteurs : anime-sama (as_panneau)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "a.langue = p.lang"],

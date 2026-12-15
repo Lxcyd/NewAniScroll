@@ -17,7 +17,12 @@ import { useEffect, useRef, useState } from "react";
 import { froidActif, reglagesFroids, repere, reprends, suisVideo, termineApres, type Essai, type Flux, type Trace } from "@/lib/lab/bancLecture";
 import { configHls, gardeUneFamille, poseePlancher } from "@/lib/watch/hlsConfig";
 
-const BancVidstack = dynamic(() => import("@/lib/lab/BancVidstack"), { ssr: false });
+/* Le code du lecteur, demande DES l'ouverture de la page (et non au rendu du
+   composant) : le trou de 50 a 400 ms entre « flux prêt » et le moteur Vidstack
+   (diagnostic D7, 15/12/2026) se lit dans les reperes « code vidstack prêt »,
+   « rendu vidstack », « vidstack : moteur ». */
+const chargeVidstack = () => import("@/lib/lab/BancVidstack");
+const BancVidstack = dynamic(chargeVidstack, { ssr: false });
 
 export default function BancVoir() {
   const router = useRouter();
@@ -58,6 +63,7 @@ export default function BancVoir() {
     setErreur("");
     setFluxVidstack(null);
     repere(e, "page montée");
+    if (etage >= 3) void chargeVidstack().then(() => repere(e, "code vidstack prêt"));
     let mort = false;
     let fait = false;
     finRef.current = () => {

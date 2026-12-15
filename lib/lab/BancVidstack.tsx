@@ -43,6 +43,7 @@ export default function BancVidstack({
   /* La video cachee, demandee UNE fois, avant que Vidstack ne cree la sienne. */
   const repriseRef = useRef<VideoGardee | null | undefined>(undefined);
   if (repriseRef.current === undefined) {
+    repere(essai, "rendu vidstack");
     const g = fc ? prendsVideo(fc.cleImage, pos, natif ? fc.natifTexte || "" : flux.url) : null;
     repriseRef.current = g;
     if (fc) repere(essai, g ? (g.hls ? "vidéo cachée + hls.js repris" : "vidéo cachée reprise") : "pas de vidéo cachée");
@@ -86,6 +87,7 @@ export default function BancVidstack({
         if (g?.hls && provider.video === g.video) donneHls(provider, g, src.src);
       }}
       onProviderSetup={(provider: any) => {
+        repere(essai, "vidstack : prêt");
         if (provider?.video) surVideo(provider.video);
         /* Chemin par pistes (audioTracks) : la langue du chip, des que les pistes
            sont la (comme UniversalPlayer). */

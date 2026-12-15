@@ -223,6 +223,30 @@ export async function resolveSource(
   const enRoute = requetes.get(key);
   if (enRoute) return enRoute;
 
+  /* La carte EN VOL d'abord, 150 ms au plus (15/12/2026, diagnostic D) : elle
+     porte souvent l'adresse (anizone, vidmoly, frembed), et /source partait
+     quand meme — une invocation et un scrape pour rien. lanceLecture le
+     faisait deja ; la chaine de prechauffe et la page de lecture non. */
+  const carteEnVol = dispoDemandee(params.aniId, params.episode, params.sub);
+  if (carteEnVol) {
+    const p = Promise.race([carteEnVol, new Promise((r) => setTimeout(r, 150))])
+      .then(() => getPrefetchedSource(key) || lanceSource(params, opts, key))
+      .finally(() => {
+        if (inflight.get(key) === p) inflight.delete(key);
+      });
+    inflight.set(key, p);
+    return p;
+  }
+  return lanceSource(params, opts, key);
+}
+
+function lanceSource(
+  params: Parameters<typeof resolveSource>[0],
+  opts: Parameters<typeof resolveSource>[1] = {},
+  key: string,
+): Promise<any | null> {
+  const enRoute = requetes.get(key);
+  if (enRoute) return enRoute;
   const requete = requestSource(
     {
       server: params.server,
@@ -340,8 +364,9 @@ export async function warmChain(
     }
     if (opts.signal?.aborted) return false;
     /* L'adresse de nos copies ne rend rien : /source, qui la controle, une fois,
-       avant de declarer ce lecteur mort. */
-    if (!ok && data.carte && ce && !encore) {
+       avant de declarer ce lecteur mort. Flux direct compris depuis que la carte
+       porte l'adresse frembed (domaine CDN tournant, 15/12/2026). */
+    if (!ok && data.carte && !encore) {
       ecarteSourceCarte(params.aniId, params.episode, server, params.sub);
       return tenter(server, rang, true);
     }

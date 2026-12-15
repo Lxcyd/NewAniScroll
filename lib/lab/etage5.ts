@@ -32,7 +32,7 @@ import {
   prechargeNatif,
   variantesGardees,
 } from "@/lib/watch/nativeHls";
-import { playbackUrl, preconnectOrigin, PROXY_BASE } from "@/lib/watch/streamUrl";
+import { playbackUrl, preconnectOrigin, preconnecteCdnVus, PROXY_BASE } from "@/lib/watch/streamUrl";
 import { getResumeTime } from "@/lib/watch/progress";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { enCours, lance, repere, type Essai, type Flux } from "./bancLecture";
@@ -227,6 +227,7 @@ async function resousChaud(e: Essai): Promise<Flux> {
 export function approche(id: number, eps: number[]): void {
   for (const ep of new Set(eps)) void chargeDispo(id, ep, "sub");
   for (const famille of Object.keys(HOTES)) preconnecte(famille);
+  preconnecteCdnVus(); // comme le site (lanceLecture, survol d'un lien)
 }
 
 let minuterie = 0;

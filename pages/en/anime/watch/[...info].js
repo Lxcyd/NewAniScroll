@@ -76,7 +76,7 @@ import { getCachedAnime } from "@/lib/db/anime";
 import { watchPageProps, unairedTtl } from "@/lib/watch/watchProps";
 import { redis } from "@/lib/redis";
 import { FENTRY_KEY } from "@/lib/anime/cacheKeys";
-import { dispoKey, dispoConnue, chargeDispo, retiensDispo, presents, ecarteSourceCarte } from "@/lib/watch/dispo";
+import { dispoKey, dispoConnue, dispoDemandee, chargeDispo, retiensDispo, presents, ecarteSourceCarte } from "@/lib/watch/dispo";
 import { lisInstantane } from "@/lib/db/carteLecteurs";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
@@ -2242,6 +2242,15 @@ export default function Watch({
       prefetched = await enVol.catch(() => null);
       if (signal?.aborted) return;
     }
+    /* La carte en vol, 150 ms au plus, avant de lancer /source (15/12/2026,
+       diagnostic D) : anizone et vidmoly payaient /source alors que la carte,
+       arrivee juste apres, portait deja l'adresse. */
+    const carteEnVol = prefetched ? null : dispoDemandee(mediaId, parseInt(epiNumber), sub);
+    if (carteEnVol) {
+      await Promise.race([carteEnVol.catch(() => null), new Promise((r) => setTimeout(r, 150))]);
+      if (signal?.aborted) return;
+      prefetched = getPrefetchedSource(cleSource);
+    }
     if (prefetched && !signal?.aborted) {
       markSourceMs();
       if (prefetched.carte) noteSourceResolved(mediaId, epiNumber, prefetched);
@@ -3394,7 +3403,9 @@ export default function Watch({
             onError={(reason) => {
               /* L'adresse de nos copies ne rend rien : /source, qui la controle,
                  avant de declarer ce lecteur mort. */
-              if (reason === "carte") {
+              /* Un flux direct de la carte (frembed : domaine CDN tournant ; anizone)
+                 qui ne joue pas : meme traitement, /source une fois (15/12/2026). */
+              if (reason === "carte" || (hlsData?.carte && !hlsData?.clientExtract)) {
                 if (!hlsData?.carte) return;
                 diag("carte", { server: server.id, morte: true });
                 ecarteSourceCarte(idAnime, parseInt(epiNumber), server.id, dub ? "dub" : "sub");

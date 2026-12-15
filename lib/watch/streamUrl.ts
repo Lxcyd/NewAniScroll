@@ -55,3 +55,30 @@ export function preconnectOrigin(url: string | null | undefined): void {
   link.crossOrigin = "anonymous";
   document.head.appendChild(link);
 }
+
+/* LES CDN DEJA VUS (15/12/2026, diagnostic C). Le CDN d'ansembed/vidmoly
+   (prx-1566-ant-r.vmpx.online…) n'est connu qu'apres l'extraction de l'embed, et
+   il parle HTTP/1.1 : ~180 ms de connexion payes a ce moment-la. Mais d'un
+   episode a l'autre ce sont souvent LES MEMES hotes : on garde les derniers vus,
+   et le survol leur ouvre la connexion d'avance. */
+const CLE_CDN = "aniscroll:cdn-vus";
+const CDN_GARDES = 4;
+export function retiensCdn(url: string | null | undefined): void {
+  if (!url || typeof localStorage === "undefined") return;
+  try {
+    const o = new URL(url).origin;
+    const vus: string[] = JSON.parse(localStorage.getItem(CLE_CDN) || "[]");
+    if (vus[0] === o) return;
+    localStorage.setItem(CLE_CDN, JSON.stringify([o, ...vus.filter((x) => x !== o)].slice(0, CDN_GARDES)));
+  } catch {
+    /* stockage plein ou interdit : rien de grave */
+  }
+}
+export function preconnecteCdnVus(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    for (const o of JSON.parse(localStorage.getItem(CLE_CDN) || "[]")) preconnectOrigin(o);
+  } catch {
+    /* rien */
+  }
+}
