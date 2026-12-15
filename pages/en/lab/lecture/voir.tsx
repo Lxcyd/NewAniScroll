@@ -13,7 +13,7 @@ import Head from "next/head";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
-import { repere, reprends, suisVideo, termineApres, type Essai, type Flux, type Trace } from "@/lib/lab/bancLecture";
+import { froidActif, reglagesFroids, repere, reprends, suisVideo, termineApres, type Essai, type Flux, type Trace } from "@/lib/lab/bancLecture";
 import { configHls, gardeUneFamille, poseePlancher } from "@/lib/watch/hlsConfig";
 
 const BancVidstack = dynamic(() => import("@/lib/lab/BancVidstack"), { ssr: false });
@@ -76,7 +76,7 @@ export default function BancVoir() {
       etage < 3
         ? import("hls.js").then((m: any) => {
             repere(e, "hls.js chargé");
-            return m.default || m;
+            return m;
           })
         : null;
     if (v && etage < 3) suis(e, v);
@@ -101,13 +101,17 @@ export default function BancVoir() {
         v.removeAttribute("crossorigin");
         v.src = flux.url;
       } else {
-        const Hls = await hlsLib!;
+        const mod = await hlsLib!;
+        const Hls = mod.default || mod;
         if (mort) return;
         if (!Hls?.isSupported?.()) return setErreur("hls.js non supporté");
-        const config =
-          etage >= 2
-            ? configHls({ serveur: flux.server, direct: flux.direct, position: 0, fLoader: Hls.DefaultConfig.loader })
-            : {};
+        const froid = froidActif() ? reglagesFroids(mod.FetchLoader) : null;
+        const config = {
+          ...(etage >= 2
+            ? configHls({ serveur: flux.server, direct: flux.direct, position: 0, fLoader: froid ? undefined : Hls.DefaultConfig.loader })
+            : null),
+          ...froid,
+        };
         hls = new Hls(config);
         const E = Hls.Events;
         hls.on(E.MANIFEST_PARSED, () => {
@@ -168,6 +172,12 @@ export default function BancVoir() {
               {essai.depart}
             </div>
             {erreur && <div className="mt-1 text-red-400">{erreur}</div>}
+            {essai.server?.startsWith("anizone") && (
+              <div className="mt-1 text-amber-300">
+                anizone se lit en HLS natif : la page ne peut pas contourner le cache de Chrome. Pour un essai à froid,
+                fenêtre privée ou « Disable cache » dans DevTools (onglet Network).
+              </div>
+            )}
             <table className="mt-2 text-xs" data-banc-reperes>
               <tbody>
                 {essai.reperes.map((r, i) => (

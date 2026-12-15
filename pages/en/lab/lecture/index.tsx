@@ -44,6 +44,7 @@ export default function BancLecture() {
   const router = useRouter();
   const [etage, setEtage] = useState(0);
   const [depart, setDepart] = useState<"clic" | "page">("clic");
+  const [froid, setFroid] = useState(true);
   const [eps, setEps] = useState<Record<number, number>>({});
   const [histo, setHisto] = useState<Trace[]>([]);
   /** null : nettoyage en cours ; sinon ce qui a ete vide. */
@@ -70,13 +71,14 @@ export default function BancLecture() {
       const r = JSON.parse(localStorage.getItem("banc:lecture:reglages") || "{}");
       if (r.etage != null) setEtage(r.etage);
       if (r.depart) setDepart(r.depart);
+      if (r.froid === false) setFroid(false);
     } catch {
       /* rien */
     }
   }, []);
   useEffect(() => {
-    localStorage.setItem("banc:lecture:reglages", JSON.stringify({ etage, depart }));
-  }, [etage, depart]);
+    localStorage.setItem("banc:lecture:reglages", JSON.stringify({ etage, depart, froid }));
+  }, [etage, depart, froid]);
 
   const ouvre = (id: number, lecteur: string) => {
     const ep = eps[id] || 1;
@@ -108,6 +110,10 @@ export default function BancLecture() {
         <p className={`mt-1 text-xs ${vide ? "text-emerald-400" : "text-amber-300"}`}>
           {vide ? `À froid : ${vide.join(", ")} vidés.` : "Nettoyage des caches…"}
         </p>
+        <p className="mt-1 text-xs text-white/40">
+          Étages 0 à 3 : hls.js contourne le cache (case « vidéo à froid »). anizone (lecteur natif) et l'étage 4 (vraie
+          page) lisent le cache de Chrome : pour eux, fenêtre privée ou « Disable cache » dans DevTools.
+        </p>
         <p className="mt-1 text-sm text-white/60">
           Clic sur un lecteur → page de lecture nue. Les temps sont comptés depuis le clic.
         </p>
@@ -135,6 +141,10 @@ export default function BancLecture() {
                 {d === "clic" ? "au clic" : "à l'arrivée"}
               </button>
             ))}
+          </label>
+          <label className="flex items-center gap-2" title="hls.js relit manifestes et segments sur le réseau (fetch no-store)">
+            <input type="checkbox" checked={froid} onChange={(e) => setFroid(e.target.checked)} />
+            vidéo à froid
           </label>
         </div>
 

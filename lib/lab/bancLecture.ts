@@ -215,6 +215,29 @@ export function lanceVraiePage(id: number, ep: number, lecteur: string): Essai {
 
 /* ── Repartir a froid ───────────────────────────────────────────────────── */
 
+/**
+ * Les fichiers des CDN video ne se VIDENT pas depuis la page : Clear-Site-Data
+ * ne touche que notre origine (mesure du 15/12, 7 reponses frembed sur 11 encore
+ * servies par le disque). On les CONTOURNE : hls.js passe par fetch, en
+ * `no-store`. Rien a faire pour le HLS natif (anizone) ni pour la vraie page
+ * (etage 4) : profil neuf, fenetre privee ou « Disable cache » des DevTools.
+ */
+export function reglagesFroids(FetchLoader: any): Record<string, any> {
+  return {
+    loader: FetchLoader,
+    fetchSetup: (ctx: any, init: any) => new Request(ctx.url, { ...init, cache: "no-store" }),
+  };
+}
+
+/** Le mode froid est-il actif (reglage de la liste, oui par defaut) ? */
+export function froidActif(): boolean {
+  try {
+    return JSON.parse(localStorage.getItem("banc:lecture:reglages") || "{}").froid !== false;
+  } catch {
+    return true;
+  }
+}
+
 /** Ce que le site APPREND en lisant (debit, classement, dernier lecteur qui a
     marche, echecs...) : vide a chaque retour sur la liste. Les PREFERENCES
     (langues, lecteur choisi a la main) et la progression restent. */

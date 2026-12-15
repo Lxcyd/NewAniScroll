@@ -6,7 +6,11 @@
 //
 //   SITE=https://dev.aniscroll.com (defaut)   DEPART=page : resolution a l'arrivee, pas au clic
 //   DIRECT=1 : lien direct vers la page nue (sans passer par la liste)
-// Un profil Chrome neuf par lancement ; chaque essai reste borne (30 s).
+//   CHAUD=1 : garder le cache HTTP entre deux essais (sinon tout est vide avant chacun)
+// Avant chaque essai, `Network.clearBrowserCache` vide TOUT le cache HTTP, CDN
+// compris (la page, elle, ne peut que les contourner : anizone et l'etage 4 lui
+// echappent). La liste recharge ensuite le code ; seule la video part a froid.
+// Chaque essai reste borne (30 s).
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,6 +71,7 @@ const attendsFin = async () => {
 const lignes = [];
 for (const essai of essais) {
   const [id, ep, lecteur] = essai.split(":");
+  if (!process.env.CHAUD) await cdp("Network.clearBrowserCache");
   if (process.env.DIRECT) {
     await cdp("Page.navigate", { url: `${SITE}/fr/lab/lecture/voir?id=${id}&ep=${ep}&lecteur=${lecteur}&etage=${etage}` });
   } else {
@@ -85,6 +90,8 @@ for (const essai of essais) {
       if (await ev(`!!document.querySelector('[data-banc-pret]')`)) break;
       await dors(250);
     }
+    // Laisser la liste recharger le code (prefetch des pages, hls.js, Vidstack).
+    await dors(1500);
     // La fenetre du changelog (profil neuf) couvre la liste : la fermer.
     for (let i = 0; i < 12; i++) {
       const ferme = await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, button')].find((x) => /Compris/.test(x.innerText)); b?.click(); return !!b; })()`);

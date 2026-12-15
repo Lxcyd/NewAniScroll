@@ -5,10 +5,11 @@
  * obligatoire, sinon Vidstack ne rend rien).
  */
 import { isHLSProvider, MediaPlayer, MediaProvider } from "@vidstack/react";
+import { FetchLoader } from "hls.js";
 import { useMemo } from "react";
 import { configHls, gardeUneFamille, poseePlancher } from "@/lib/watch/hlsConfig";
 import { loadHlsLibrary } from "@/lib/watch/playerCode";
-import { repere, type Essai, type Flux } from "./bancLecture";
+import { froidActif, reglagesFroids, repere, type Essai, type Flux } from "./bancLecture";
 
 export default function BancVidstack({
   essai,
@@ -43,6 +44,7 @@ export default function BancVidstack({
         provider.config = {
           ...provider.config,
           ...configHls({ serveur: flux.server, direct: flux.kind === "hls" && flux.direct, position: 0, fLoader: undefined }),
+          ...(froidActif() ? reglagesFroids(FetchLoader) : null),
         };
       }}
       onProviderSetup={(provider: any) => {
