@@ -225,6 +225,18 @@ anizone 700. Fichiers bruts : scratchpad de session (diag-sec.txt, diag-mega.txt
 - **B** : le cron existe (`apprendre.mjs`, job `adresses` d'anime-sama-parite,
   2 800 adresses par nuit, les plus populaires d'abord), posé le 14/12 et jamais
   encore exécuté au 15/12 ; 39 433 repères sans adresse, ~14 nuits.
+- **B lancé à la main le 15/12** (Luc : « procède à B ») : 479 adresses
+  apprises sur 484 demandes (titres populaires d'abord), puis arrêt seul sur
+  5 refus d'anime-sama ; reste ~43 000, le passage de la nuit reprend.
+- **frembed : master dans la carte** (44cb6fdc + b33daffb) : frembed_ep garde
+  les manifestes ≤ 4 Ko (le master), semés dans hlsPreload par sourceCarte ; et
+  une ligne frembed_ep suffit même hors frembed_catalog (Frieren passe par les
+  sondes). Frieren VO, survol 300 ms : 1752 (sans adresse) → 1517 (adresse) →
+  **1071 ms** ; le segment part dès le survol. Reste le 1er segment fMP4 (6 Mo,
+  ~1,1 s, non progressif).
+- **Carte froide** : Server-Timing sur availability. Fonction froide : app
+  125 ms (redis 55, base 64) mais 1 015 ms reçus ; chaude 225 ms. Les 1,3 s vues
+  au geste réel = démarrage à froid sur dev (peu de trafic), pas notre code.
 - **E (D7)** : c'était le code de BancVidstack, chargé seulement au rendu.
   Demandé dès l'ouverture de la page : « flux prêt » → « vidstack : prêt »
   = 7-9 ms. Le site précharge déjà le sien (preloadPlayerCode).
