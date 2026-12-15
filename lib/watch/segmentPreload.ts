@@ -44,8 +44,30 @@ type Vol = {
   p: Promise<boolean>;
   /** Vrai des les PREMIERS octets : le CDN sert ce segment. */
   debut: Promise<boolean>;
+  /** Le debut seul est arrive ; la suite attend `reprendsSegments` (le clic). */
+  enPause?: boolean;
 };
 const enVol = new Map<string, Vol>();
+
+/* LE DEBUT SEUL (15/12/2026, demande de Luc : « réduit un max la taille du
+   segment récupéré en amont »). Un segment vmpx fait 2 a 10 Mo pour ~10 s ;
+   l'image et les premieres secondes n'en demandent qu'une fraction. Avec
+   `partiel`, la fiche ne prend que ces octets-la, et la SUITE du meme segment
+   part au clic (`reprendsSegments`), lue au fil de l'eau derriere : le lecteur
+   joue le debut pendant qu'elle arrive. Une fiche quittee sans clic n'a coute
+   que le debut. */
+const pauses = new Map<string, () => void>();
+/** Repris AVANT que le debut ait fini d'arriver : pas de pause, la suite enchaine. */
+const dejaRepris = new Set<string>();
+
+/** La suite des segments laisses au debut : on va lire (clic, lecteur monte). */
+export function reprendsSegments(url?: string): void {
+  for (const k of url ? [cle(url)] : Array.from(new Set([...pauses.keys(), ...enVol.keys()]))) {
+    const go = pauses.get(k);
+    if (go) go();
+    else if (enVol.has(k)) dejaRepris.add(k);
+  }
+}
 
 /** La cle : l'adresse sans sa query. Un jeton tournant y vit souvent ; le
     fichier, lui, est le meme — une reextraction ne retelecharge pas 10 Mo. */
@@ -98,6 +120,8 @@ function colle(morceaux: Uint8Array[], n: number): ArrayBuffer {
 export function prechargeSegment(
   url: string,
   init: RequestInit & { priority?: string } = {},
+  /** Octets a prendre d'avance (0 = tout) ; la suite attend `reprendsSegments`. */
+  partiel = 0,
 ): Promise<boolean> {
   if (typeof window === "undefined" || !url) return Promise.resolve(false);
   const k = cle(url);
@@ -113,20 +137,52 @@ export function prechargeSegment(
   let dit: (ok: boolean) => void = () => {};
   vol.debut = new Promise((r) => (dit = r));
   const signale = () => vol.abonnes.forEach((f) => f());
-  vol.p = fetch(url, sansSignal)
+  /** Ajoute le corps d'une reponse, `saute` premiers octets exclus (un 200
+      rendu a une demande de suite : le fichier entier, debut compris). */
+  const lit = async (r: Response, saute = 0) => {
+    const lecteur = r.body!.getReader();
+    for (;;) {
+      const { done, value } = await lecteur.read();
+      if (done) break;
+      let m = value;
+      if (m && saute > 0) {
+        const n = Math.min(saute, m.byteLength);
+        saute -= n;
+        m = m.subarray(n);
+      }
+      if (m?.byteLength) {
+        vol.morceaux.push(m);
+        vol.recu += m.byteLength;
+        dit(true);
+        signale();
+      }
+    }
+  };
+  const avecPlage = (plage: string) => ({ ...sansSignal, headers: { ...(sansSignal.headers || {}), Range: plage } });
+  vol.p = fetch(url, partiel > 0 ? avecPlage(`bytes=0-${partiel - 1}`) : sansSignal)
     .then(async (r) => {
       if (!r.ok || !r.body) return false;
-      vol.total = Number(r.headers.get("content-length")) || 0;
-      const lecteur = r.body.getReader();
-      for (;;) {
-        const { done, value } = await lecteur.read();
-        if (done) break;
-        if (value?.byteLength) {
-          vol.morceaux.push(value);
-          vol.recu += value.byteLength;
-          dit(true);
+      // 206 : « bytes 0-N/TOTAL ». Un 200 (plage ignoree) : le segment entier, comme avant.
+      const taille = r.status === 206 ? Number(/\/(\d+)\s*$/.exec(r.headers.get("content-range") || "")?.[1]) : 0;
+      vol.total = taille || Number(r.headers.get("content-length")) || 0;
+      await lit(r);
+      if (taille && vol.recu > 0 && vol.recu < taille) {
+        /* Le debut est la : on attend le clic. Ce qui reste en lot chez un
+           lecteur qui suit (la video cachee) lui est livre maintenant. */
+        if (!dejaRepris.delete(k)) {
+          vol.enPause = true;
           signale();
+          const go = await new Promise<boolean>((res) => {
+            pauses.set(k, () => res(true));
+            setTimeout(() => res(false), PEREMPTION_MS);
+          });
+          pauses.delete(k);
+          vol.enPause = false;
+          if (!go) return false;
         }
+        const r2 = await fetch(url, avecPlage(`bytes=${vol.recu}-`));
+        if (!r2.ok || !r2.body) return false;
+        await lit(r2, r2.status === 206 ? 0 : vol.recu);
       }
       if (!vol.recu) return false;
       if (!vol.pris) {
@@ -140,6 +196,7 @@ export function prechargeSegment(
       dit(ok);
       vol.etat = ok ? "ok" : "echec";
       enVol.delete(k);
+      dejaRepris.delete(k);
       signale();
       return ok;
     });
@@ -153,8 +210,9 @@ export function prechargeSegment(
 export function prechargeSegmentDebut(
   url: string,
   init: RequestInit & { priority?: string } = {},
+  partiel = 0,
 ): Promise<boolean> {
-  const p = prechargeSegment(url, init);
+  const p = prechargeSegment(url, init, partiel);
   return enVol.get(cle(url))?.debut ?? p;
 }
 
@@ -191,7 +249,9 @@ export function prendSegment(url: string): ArrayBuffer | null {
 export class FragAvecMemoire {
   inner: any;
   fini = false;
+  hlsConfig: any;
   constructor(config: any) {
+    this.hlsConfig = config;
     this.inner = new config.loader(config);
   }
   get stats() {
@@ -204,6 +264,9 @@ export class FragAvecMemoire {
     return this.inner.context;
   }
   load(contexte: any, config: any, rappels: any) {
+    /* Un vrai lecteur (tampon normal, pas les ~10 s de la video cachee,
+       hlsGarde) : la suite d'un segment laisse au debut part maintenant. */
+    if (contexte?.url && Number(this.hlsConfig?.maxBufferLength) > 10) reprendsSegments(contexte.url);
     const entier = contexte?.url && !contexte.rangeEnd;
     const buf = entier ? prendSegment(contexte.url) : null;
     if (buf) return this.sert(buf, contexte, config, rappels);
@@ -215,7 +278,9 @@ export class FragAvecMemoire {
     const progressif = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
     if (progressif) return this.suit(vol, contexte, config, rappels);
     /* Sans progressif hls.js veut le segment entier de toute facon. Plafond :
-       un telechargement bloque ne doit pas geler le lecteur. */
+       un telechargement bloque ne doit pas geler le lecteur. Un debut seul :
+       sa suite tout de suite. */
+    reprendsSegments(contexte.url);
     Promise.race([vol.p, new Promise((r) => setTimeout(r, 6000))]).then(() => {
       if (this.fini || this.inner.stats.aborted) return;
       const b = prendSegment(contexte.url);
@@ -254,6 +319,8 @@ export class FragAvecMemoire {
         lotN += m.byteLength;
         if (lotN >= seuil) pousse();
       }
+      // Debut seul arrive (`partiel`) : tout ce qu'on a, pour l'image.
+      if (vol.enPause) pousse();
       if (vol.etat === "cours") return;
       vol.abonnes.delete(avance);
       // Un autre lecteur suit encore le meme vol : il lui faut la fin.

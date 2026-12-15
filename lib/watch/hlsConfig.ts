@@ -53,7 +53,7 @@ const HLS_PROGRESSIVE = false;
    etre entier pour etre decode. */
 const PROGRESSIF_HOTES = (serverId?: string | null) =>
   serverId === "megaplay" || /^(voiranime-vidmoly|animesama-ansembed)/.test(serverId || "");
-function progressifActif(serverId?: string | null): boolean {
+export function progressifActif(serverId?: string | null): boolean {
   try {
     const v = localStorage.getItem("aniscroll:hlsProgressive");
     if (v === "1") return true;

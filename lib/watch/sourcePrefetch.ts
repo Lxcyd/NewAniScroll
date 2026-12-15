@@ -19,7 +19,8 @@ import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin } from "./streamUrl";
 import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
-import { prechargeSegment, prechargeSegmentDebut, segmentEnMemoire } from "./segmentPreload";
+import { prechargeSegment, prechargeSegmentDebut, reprendsSegments, segmentEnMemoire } from "./segmentPreload";
+import { progressifActif } from "./hlsConfig";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
 import { gardeVideoHls, peutGarderHls } from "./hlsGarde";
 import { estGardee, estPrise } from "./videoGardee";
@@ -518,7 +519,18 @@ export async function warmStream(
     if (opts.plein && !video.plages) {
       const init = commeLeLecteur();
       if (video.map) void prechargeSegment(absolu(video.map, baseUrl), init as any);
-      const verdict = prechargeSegmentDebut(premier, init as any);
+      /* LE DEBUT SEUL du segment (15/12/2026, Luc) quand la video cachee le
+         decode au fil de l'eau (TS progressif, CDN direct) : DEBUT_PARTIEL_S
+         secondes a partir de la reprise, au debit annonce par le master ; la
+         suite part au clic (segmentPreload, reprendsSegments). Sinon entier. */
+      const { image, serveur } = opts;
+      const cachee = !!(image && serveur && direct && peutGarderHls() && (opts.retenu?.() ?? true));
+      const debit = variante ? debitDe(text, variante) : 0;
+      const partiel =
+        cachee && progressifActif(serveur) && debit > 0
+          ? Math.max(512 * 1024, Math.round((debit / 8) * (Math.max(0, at - video.debut) + DEBUT_PARTIEL_S)))
+          : 0;
+      const verdict = prechargeSegmentDebut(premier, init as any, partiel);
       /* Frembed met le son dans une piste A PART : sans elle, l'image attendait
          le son au clic (12/12/2026). */
       const son = variante ? pisteSon(text, variante, source.audioLang) : null;
@@ -533,7 +545,6 @@ export async function warmStream(
         : null;
       // Les suivants apres le premier : il garde toute la bande passante.
       void (async () => {
-        const { image, serveur } = opts;
         /* La video cachee que le lecteur reprendra : elle prend elle-meme la
            suite (12/12/2026). Apres le son, qu'elle trouve alors en vol. */
         if (image && serveur && peutGarderHls() && (opts.retenu?.() ?? true)) {
@@ -550,6 +561,8 @@ export async function warmStream(
           }).catch(() => false);
           if (garde) return;
         }
+        // Pas de video cachee pour lire le debut : le segment entier, comme avant.
+        if (partiel) reprendsSegments(premier);
         await prechargeSegment(premier, init as any);
         // Pris entre-temps par le lecteur : plus rien a decoder d'avance.
         if (image && segmentEnMemoire(premier)) void prepareImage(image, baseUrl, at);
@@ -572,6 +585,18 @@ export async function warmStream(
 /** Ce qu'on precharge d'une lecture : de quoi tenir pendant que le lecteur va
     chercher la suite. */
 const DEBUT_S = 10;
+/** Ce que la fiche prend d'avance quand la video cachee lit au fil de l'eau :
+    l'image, puis de quoi jouer pendant que la suite arrive (Luc : « si 2 s
+    suffisent »). Une seconde de marge. */
+const DEBUT_PARTIEL_S = 3;
+
+/** Le debit annonce (bits/s) d'une variante du master, 0 si inconnu. */
+function debitDe(master: string, variante: string): number {
+  const lignes = master.split("\n").map((l) => l.trim());
+  const i = lignes.indexOf(variante);
+  const inf = lignes.slice(0, Math.max(0, i)).reverse().find((l) => l.startsWith("#EXT-X-STREAM-INF"));
+  return Number(/[:,]BANDWIDTH=(\d+)/.exec(inf || "")?.[1]) || 0;
+}
 
 /** Les segments d'une playlist qui couvrent [at, at + duree] (un au moins), et
     son segment d'initialisation (fMP4). `plages` : segments decoupes dans un
@@ -582,19 +607,25 @@ function morceauxDe(playlist: string, at: number, duree: number) {
   let dernier: string | null = null;
   let cumul = 0;
   let d = 0;
+  /** L'heure de debut du premier segment retenu (la reprise peut tomber dedans). */
+  let debut = 0;
   for (const l of playlist.split("\n").map((x) => x.trim())) {
     if (l.startsWith("#EXT-X-MAP:") && !map) map = /URI="([^"]+)"/.exec(l)?.[1] ?? null;
     if (l.startsWith("#EXTINF:")) d = parseFloat(l.slice(8)) || 0;
     if (!l || l.startsWith("#")) continue;
     dernier = l;
     cumul += d;
+    if (cumul <= at) {
+      d = 0;
+      continue;
+    }
+    if (!segments.length) debut = cumul - d;
     d = 0;
-    if (cumul <= at) continue;
     segments.push(l);
     if (cumul >= at + duree) break;
   }
   if (!segments.length && dernier) segments.push(dernier);
-  return { map, segments, plages: /#EXT-X-BYTERANGE|#EXT-X-MAP:[^\n]*BYTERANGE/.test(playlist) };
+  return { map, segments, debut, plages: /#EXT-X-BYTERANGE|#EXT-X-MAP:[^\n]*BYTERANGE/.test(playlist) };
 }
 
 /** La playlist son (EXT-X-MEDIA) que le lecteur prendra avec cette variante :
