@@ -149,6 +149,23 @@ for (const essai of essais) {
     console.log(essai, ": rien apres 35 s", etat);
     continue;
   }
+  /* APRES=<ms> : la lecture continue-t-elle SANS COUPURE ? (15/12/2026, segment
+     pris « debut seul » par la fiche : la suite doit arriver avant la fin des
+     ~3 s prises d'avance.) Releve toutes les 250 ms de la position de la video. */
+  if (Number(process.env.APRES) > 0) {
+    const releves = [];
+    for (let i = 0; i < Number(process.env.APRES) / 250; i++) {
+      releves.push(await ev(`(() => { const v = [...document.querySelectorAll('video')].find((x) => x.isConnected && x.currentTime > 0) || document.querySelector('video'); return v ? [Math.round(v.currentTime * 100) / 100, v.readyState, v.paused] : null; })()`));
+      await dors(250);
+    }
+    let bloque = 0, pire = 0, courant = 0;
+    for (let i = 1; i < releves.length; i++) {
+      const [a] = releves[i - 1] || [], [b, , pause] = releves[i] || [];
+      if (!pause && b === a) { courant += 250; bloque += 250; pire = Math.max(pire, courant); } else courant = 0;
+    }
+    if (process.env.DEBUG) console.log("  releves", JSON.stringify(releves));
+    console.log(`\n  apres le banc (${process.env.APRES} ms) : position ${releves[0]?.[0]} -> ${releves.at(-1)?.[0]} s, arrets ${bloque} ms (le plus long ${pire} ms)`);
+  }
   const erreur = await ev(`document.querySelector('.text-red-400')?.innerText || ''`);
   console.log(`\n${essai} (etage ${etage}, lecteur pris ${t.server || "?"}, qualite ${t.qualite ? t.qualite + "p" : "?"}${SURVOL ? `, survol ${SURVOL} ms` : ""})${erreur ? "  ERREUR " + erreur : ""}`);
   console.log("  " + t.reperes.map((r) => `${r.nom} ${r.t}`).join(" · "));

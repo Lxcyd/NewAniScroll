@@ -170,11 +170,15 @@ export function prechargeSegment(
   vol.p = fetch(url, partiel > 0 ? avecPlage(`bytes=0-${partiel - 1}`) : sansSignal)
     .then(async (r) => {
       if (!r.ok || !r.body) return false;
-      // 206 : « bytes 0-N/TOTAL ». Un 200 (plage ignoree) : le segment entier, comme avant.
-      const taille = r.status === 206 ? Number(/\/(\d+)\s*$/.exec(r.headers.get("content-range") || "")?.[1]) : 0;
-      vol.total = taille || Number(r.headers.get("content-length")) || 0;
+      /* Un 200 (plage ignoree) : le segment entier, comme avant. Un 206 : la
+         taille totale serait dans Content-Range, mais le CDN ne l'expose pas en
+         CORS (lu null : le debut passait pour le segment ENTIER, la lecture
+         restait bloquee, 15/12/2026). Tout le debut demande recu = il en reste
+         probablement ; sinon le segment etait plus court, il est complet. */
+      const plage = r.status === 206 && partiel > 0;
+      vol.total = plage ? 0 : Number(r.headers.get("content-length")) || 0;
       await lit(r);
-      if (taille && vol.recu > 0 && vol.recu < taille) {
+      if (plage && vol.recu >= partiel) {
         /* Le debut est la : on attend le clic. Ce qui reste en lot chez un
            lecteur qui suit (la video cachee) lui est livre maintenant. */
         if (!dejaRepris.delete(k)) {
@@ -189,8 +193,11 @@ export function prechargeSegment(
           if (!go) return false;
         }
         const r2 = await fetch(url, avecPlage(`bytes=${vol.recu}-`));
-        if (!r2.ok || !r2.body) return false;
-        await lit(r2, r2.status === 206 ? 0 : vol.recu);
+        // 416 : le segment faisait exactement la taille du debut, il est complet.
+        if (r2.status !== 416) {
+          if (!r2.ok || !r2.body) return false;
+          await lit(r2, r2.status === 206 ? 0 : vol.recu);
+        }
       }
       if (!vol.recu) return false;
       if (!vol.pris) {
