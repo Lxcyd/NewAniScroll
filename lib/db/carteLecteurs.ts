@@ -284,6 +284,28 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
 const TTL_S = 18 * 60 * 60;
 
 /**
+ * Une adresse apprise APRES que la carte est entree dans Redis (frembed : la
+ * carte est lue au survol, /source repond ensuite) : on l'y ajoute, sinon elle
+ * attendrait la relecture de la carte (6 h). Deux commandes Redis, seulement
+ * quand la ligne de la base a change. Ne leve jamais.
+ */
+export async function ajouteSourceCarte(aniId: number, ep: number, server: string, data: any): Promise<void> {
+  if (!redis || !data) return;
+  const cle = dispoKey(aniId, ep, "sub");
+  try {
+    const d = parseDispo(await redis.get(cle));
+    if (!d.carte) return; // pas de carte en cache : la prochaine lecture de la base la verra
+    d.sources = { ...d.sources, [server]: { ...data, carte: true } };
+    if (!d.ok.includes(server)) d.ok.push(server);
+    d.absent = d.absent.filter((x) => x !== server);
+    if (d.probable) d.probable = d.probable.filter((x) => x !== server);
+    await redis.set(cle, JSON.stringify(d), "EX", TTL_S);
+  } catch {
+    /* la carte reste telle quelle */
+  }
+}
+
+/**
  * L'instantane complet d'un episode : Redis s'il porte une carte de moins de
  * CARTE_TTL_MS (30 min sans aucune adresse), sinon la base (et Redis est rempli apres la reponse).
  * `brut` : la valeur Redis si l'appelant l'a deja lue. Ne leve jamais.

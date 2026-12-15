@@ -36,24 +36,24 @@ const REECRIT_S = 12 * 3600;
 
 export const SQL_FREMBED_EP = `SELECT server, data, checked_at FROM frembed_ep WHERE ani_id = ? AND ep = ? AND checked_at > ?`;
 
-/** Retient la reponse /source d'un chip frembed. Ne leve jamais. */
-export async function putFrembedEp(aniId: number, ep: number, server: string, reponse: any): Promise<void> {
+/** Retient la reponse /source d'un chip frembed. Rend la donnee ecrite (null :
+    rien de neuf, ou echec). Ne leve jamais. */
+export async function putFrembedEp(aniId: number, ep: number, server: string, reponse: any): Promise<any | null> {
   const db = getTursoClient();
-  if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep) || !reponse?.streams?.length) return;
-  const data = JSON.stringify({
-    ...reponse,
-    streams: reponse.streams.map(({ manifestes, ...s }: any) => s),
-  });
-  if (data.length > 16384) return;
+  if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep) || !reponse?.streams?.length) return null;
+  const objet = { ...reponse, streams: reponse.streams.map(({ manifestes, ...s }: any) => s) };
+  const data = JSON.stringify(objet);
+  if (data.length > 16384) return null;
   try {
     await ensureTable();
-    await db.execute({
+    const r = await db.execute({
       sql: `INSERT INTO frembed_ep (ani_id, ep, server, data, checked_at) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(ani_id, ep, server) DO UPDATE SET data = excluded.data, checked_at = excluded.checked_at
             WHERE frembed_ep.data != excluded.data OR frembed_ep.checked_at < excluded.checked_at - ${REECRIT_S}`,
       args: [aniId, ep, server, data, Math.floor(Date.now() / 1000)],
     });
+    return r.rowsAffected > 0 ? objet : null;
   } catch {
-    /* une ecriture ratee ne coute qu'un /source au prochain clic */
+    return null; // une ecriture ratee ne coute qu'un /source au prochain clic
   }
 }

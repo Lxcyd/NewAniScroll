@@ -7,7 +7,7 @@ import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractor
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getPlayerMap, getPlayerMapEntry, upsertPlayerMap, flagPlayerMap } from "@/lib/db/playerMap";
 import { getAsLien, putAsLien } from "@/lib/db/asLien";
-import { lienAnsembedCopie } from "@/lib/db/carteLecteurs";
+import { ajouteSourceCarte, lienAnsembedCopie } from "@/lib/db/carteLecteurs";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
 import { putFrembedEp } from "@/lib/db/frembedEp";
@@ -4855,7 +4855,11 @@ async function handler(req, res) {
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
     // Adresse sans jeton : la carte la donnera au prochain clic (lib/db/frembedEp).
-    waitUntil(putFrembedEp(Number(aniId), Number(episode), server, data));
+    waitUntil(
+      putFrembedEp(Number(aniId), Number(episode), server, data).then(
+        (neuf) => neuf && ajouteSourceCarte(Number(aniId), Number(episode), server, neuf),
+      ),
+    );
     return sendOk(data);
   }
 
