@@ -199,6 +199,23 @@ async function resous(e: Essai): Promise<Flux> {
 
 /** Pose les reperes de cette video ; `fini` a la 1re image. Rend le nettoyage. */
 export function suisVideo(e: Essai, v: HTMLVideoElement, fini: () => void): () => void {
+  /* QUI DEPLACE LA LECTURE (16/12, Luc : « pas l'impression que ce soit le debut
+     de l'anime » ; banc : lecture a 1 422 s sur un ep. de 1 430 s). Chaque
+     ecriture de currentTime devient un repere, avec la fonction appelante. */
+  if (!Object.prototype.hasOwnProperty.call(v, "currentTime")) {
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime")!;
+    Object.defineProperty(v, "currentTime", {
+      configurable: true,
+      get() {
+        return d.get!.call(this);
+      },
+      set(t: number) {
+        const pile = (new Error().stack || "").split("\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/\(.*\/([^/]+)\)$/, "($1)")).join(" < ");
+        if (Math.abs(t - d.get!.call(this)) > 1) repere(e, `saut à ${Number(t).toFixed(1)} s ← ${pile.slice(0, 160)}`);
+        d.set!.call(this, t);
+      },
+    });
+  }
   const evts: [string, () => void][] = [
     ["loadedmetadata", () => repere(e, "métadonnées")],
     ["canplay", () => repere(e, "canplay")],
