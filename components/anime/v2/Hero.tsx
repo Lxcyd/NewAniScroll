@@ -381,19 +381,30 @@ export default function Hero({
       {/* Banner. The navbar floats over its top ~72px with white chrome — see
           the useNavBackdrop call above, which flips it to dark chrome when this
           artwork is light. */}
-      <div style={hStyles.banner}>
-        {info.bannerImage && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={info.bannerImage}
-            srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
-            sizes="100vw"
-            alt=""
-            style={hStyles.bannerImg}
-          />
-        )}
-        <div style={hStyles.bannerFade} />
+      {/* LA BANNIERE RESTE EN PLACE AU DEFILEMENT (15/12/2026, Luc) : le
+          contenu glisse par-dessus et un voile noir monte sur l'image
+          (globals.css, as-hero-fixe / as-hero-voile, pilotes par le defilement
+          au compositeur). Le calque est decoupe a la boite du Hero (`clip`, qui
+          n'est pas un conteneur de defilement) : l'image descendue ne deborde
+          pas sur les onglets. Sans animation-timeline (Firefox), rien ne
+          change. */}
+      <div style={hStyles.bannerClip} aria-hidden>
+        <div style={hStyles.banner} className="as-hero-fixe">
+          {info.bannerImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={info.bannerImage}
+              srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
+              sizes="100vw"
+              alt=""
+              style={hStyles.bannerImg}
+            />
+          )}
+          <div style={hStyles.bannerFade} />
+          <div className="as-hero-voile" />
+        </div>
       </div>
+      <div style={{ height: hStyles.banner.height }} />
 
       <div style={hStyles.contentWrap}>
         <div style={hStyles.grid} className="anime-hero-grid">
@@ -797,6 +808,12 @@ const hStyles: Record<string, CSSProperties> = {
     marginRight: -1,
     // No border-bottom: the banner fade already resolves to var(--bg-0), so a
     // 1px line here just reintroduces the hard seam we're trying to avoid.
+  },
+  bannerClip: {
+    position: "absolute",
+    inset: 0,
+    overflow: "clip",
+    pointerEvents: "none",
   },
   banner: {
     position: "relative",

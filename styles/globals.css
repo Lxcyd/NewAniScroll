@@ -889,6 +889,41 @@ a {
 .as-premiere.as-apparait {
   animation: as-apparait 0.5s cubic-bezier(0.4, 0, 0.6, 1);
 }
+/* LA BANNIERE DE LA FICHE NE BOUGE PAS (15/12/2026, Luc) : l'image descend
+   exactement de ce que la page monte (elle parait fixe), le contenu passe
+   dessus, et un voile noir l'assombrit. Pilote par le defilement de la PAGE
+   (`root` : la pop-up fait defiler la fenetre elle aussi ; `nearest` prendrait
+   <body>, conteneur de defilement inerte a cause de son overflow-x). Le Hero
+   decoupe le calque a sa boite (components/anime/v2/Hero.tsx). Pas de garde
+   reduced-motion : rien ne bouge a l'ecran, c'est l'inverse d'un mouvement. */
+.as-hero-voile {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-0, #060609);
+  opacity: 0;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .as-hero-fixe {
+    animation: as-hero-fixe linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 2000px;
+    will-change: transform;
+  }
+  @keyframes as-hero-fixe {
+    from { transform: translateY(0); }
+    to { transform: translateY(2000px); }
+  }
+  .as-hero-voile {
+    animation: as-hero-voile linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 420px;
+  }
+  @keyframes as-hero-voile {
+    from { opacity: 0; }
+    to { opacity: 0.88; }
+  }
+}
 .as-image-couvre .vds-buffering-indicator {
   display: none;
 }
