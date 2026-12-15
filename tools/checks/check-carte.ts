@@ -69,7 +69,9 @@ c = fusionne(lisCopies(1, 3, [], [], null, true, false, [fr]), [], T);
 assert.ok(c.ok.includes("frembed-vo") && c.sources?.["frembed-vo"]?.carte, "frembed retenu : ok + adresse de la carte");
 assert.ok(c.probable?.includes("frembed") && !c.sources?.frembed, "l'autre chip frembed reste probable");
 c = fusionne(lisCopies(1, 3, [], [], null, false, false, [fr]), [], T);
-assert.ok(!c.ok.includes("frembed-vo") && !c.sources, "hors catalogue : la ligne retenue ne sert pas");
+assert.ok(c.ok.includes("frembed-vo") && c.sources?.["frembed-vo"], "hors frembed_catalog (titre servi par les sondes) : la ligne retenue sert quand meme");
+c = fusionne(lisCopies(139587, 3, [], [], null, false, false, [fr]), [], T);
+assert.ok(!c.ok.includes("frembed-vo"), "titre retire de frembed : la ligne ne sert pas");
 
 // Repere non controle (« inconnu:lien ») dont l'adresse est apprise (as_lien) : probable + adresse.
 const inconnu = { ...as("vivant", 0), l: JSON.stringify([["https://ansembed.net/aslien/7", "inconnu:lien", 0]]) };

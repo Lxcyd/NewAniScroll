@@ -111,14 +111,16 @@ export function lisCopies(
   const sources: Record<string, any> = {};
 
   /* Sans lui, une VO que frembed seul possede cederait la place a une VF sure. */
-  if (frembed && !FREMBED_RETIRES.has(aniId)) {
-    for (const id of ["frembed", "frembed-vo"]) verdicts.set(id, { v: "probable", vu: 0 });
+  if (!FREMBED_RETIRES.has(aniId)) {
+    if (frembed) for (const id of ["frembed", "frembed-vo"]) verdicts.set(id, { v: "probable", vu: 0 });
     /* La reponse /source d'il y a moins de 2 jours (lib/db/frembedEp) : adresse
-       sans jeton, le clic s'epargne /source (~750 ms). */
+       sans jeton, le clic s'epargne /source (~750 ms). Preuve suffisante a elle
+       seule : un titre que /source sert par les sondes n'est pas forcement dans
+       frembed_catalog (Frieren, 15/12/2026). */
     for (const r of lignesFr) {
       const id = String(r.server);
       const d = json(r.data);
-      if (!verdicts.has(id) || !d?.streams?.length) continue;
+      if (!/^frembed(-vo)?$/.test(id) || !d?.streams?.length) continue;
       verdicts.set(id, { v: "ok", vu: Number(r.checked_at) || 0 });
       sources[id] = { ...d, carte: true };
     }
