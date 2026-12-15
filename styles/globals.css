@@ -917,11 +917,17 @@ a {
   .as-hero-voile {
     animation: as-hero-voile linear both;
     animation-timeline: scroll(root block);
-    animation-range: 0 420px;
+    animation-range: 0 600px;
   }
+  /* Noir COMPLET a 600 px (Luc, 15/12 : a 0,88 l'image restait « un poil trop
+     longtemps », puis le fondu du bas du calque remontait sur elle comme un
+     voile) : l'image s'eteint d'un bloc bien avant que ce bord n'arrive
+     (calque de 1600 px, fondu sur ses 400 derniers : il atteint l'image
+     vers 840 px de defilement). */
   @keyframes as-hero-voile {
-    from { opacity: 0; }
-    to { opacity: 0.88; }
+    0% { opacity: 0; }
+    60% { opacity: 0.88; }
+    100% { opacity: 1; }
   }
 }
 .as-image-couvre .vds-buffering-indicator {
