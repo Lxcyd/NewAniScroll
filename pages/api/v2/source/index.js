@@ -1,4 +1,4 @@
-import { withTiming } from "@/lib/http/withTiming";
+import { chrono, withTiming } from "@/lib/http/withTiming";
 import { rateLimiterRedis, redis, redisAvailable } from "@/lib/redis";
 import { waitUntil } from "@/lib/http/waitUntil";
 import * as cheerio from "cheerio";
@@ -630,9 +630,9 @@ async function getFrembedStream(serverKey, aniId, episode) {
      correspondance n'attend pas ce resultat ; le `catch` muet garde alors son
      rejet hors des « unhandled rejections », et l'appel attendu plus bas
      relit la meme promesse, erreur comprise. */
-  const saisonP = detectSeasonNumber(aniId);
+  const saisonP = chrono("saison", detectSeasonNumber(aniId));
   saisonP.catch(() => {});
-  const first = await lookupFribbEntry(Number(aniId));
+  const first = await chrono("fribb", lookupFribbEntry(Number(aniId)));
   const fribb = first.ok ? first.entry : await getFribbEntry(Number(aniId));
 
   // FILMS. Frembed catalogues them under the TMDB *movie* id, on a `type=movie`
@@ -664,7 +664,7 @@ async function getFrembedStream(serverKey, aniId, episode) {
 
   // A film has no coordinates to detect, to walk, or to remap: one id, one file.
   const seasonNum = asMovie ? null : await saisonP;
-  let payload = await fetchFrembedPayload(tmdbId, seasonNum, episode);
+  let payload = await chrono("api-frembed", fetchFrembedPayload(tmdbId, seasonNum, episode));
   if (!payload) return null;
 
   let source = frembedSource(payload);
@@ -682,7 +682,7 @@ async function getFrembedStream(serverKey, aniId, episode) {
   const master = source.url;
 
   // Prove the CDN before painting a chip — see frembedProbeMaster.
-  const probe = await frembedProbeMaster(master);
+  const probe = await chrono("sonde-master", frembedProbeMaster(master));
   if (probe.transient) throw new TransientSourceError(probe.reason);
   if (probe.absent) {
     dlog(`[frembed] ${probe.reason} for ${master}`);
@@ -705,8 +705,8 @@ async function getFrembedStream(serverKey, aniId, episode) {
      Un 404/410 sur la variante est une absence (le fichier n'est plus la) ; le
      reste est passager et laisse le chip en place, comme pour le master. */
   const [variante, subtitles] = await Promise.all([
-    frembedProbeVariant(probe.manifest, master),
-    frembedSubtitles(probe.manifest, master, def.subtitlePref),
+    chrono("sonde-variante", frembedProbeVariant(probe.manifest, master)),
+    chrono("sous-titres", frembedSubtitles(probe.manifest, master, def.subtitlePref)),
   ]);
   if (variante?.transient) throw new TransientSourceError(variante.reason);
   if (variante?.absent) {
@@ -4350,7 +4350,7 @@ async function handler(req, res) {
   const canCache = redis && server && aniId && episode != null;
   if (canCache) {
     try {
-      const cached = await redis.get(cacheKey);
+      const cached = await chrono("cache", redis.get(cacheKey));
       if (cached) {
         if (isNotFoundSentinel(cached)) {
           // Negative cache hit — skip the expensive scrape entirely. This is
@@ -4377,7 +4377,7 @@ async function handler(req, res) {
   if (redis && !isInternal) {
     try {
       const ipAddress = getClientIp(req) || "unknown";
-      await rateLimiterRedis.consume(ipAddress);
+      await chrono("limiteur", rateLimiterRedis.consume(ipAddress));
     } catch (error) {
       // rate-limiter-flexible rejects with a RateLimiterRes (has msBeforeNext)
       // on a genuine quota hit, but with a plain Error when its Redis store is
@@ -4399,7 +4399,7 @@ async function handler(req, res) {
   // off (no Redis / missing key params) since there's nothing to coordinate on.
   let isLeader = true;
   if (canCache) {
-    isLeader = await acquireScrapeLock(cacheKey);
+    isLeader = await chrono("verrou", acquireScrapeLock(cacheKey));
     if (!isLeader) {
       const leaderResult = await waitForLeaderResult(cacheKey);
       if (leaderResult === LEADER_BUSY) {
@@ -4727,7 +4727,7 @@ async function handler(req, res) {
 
   if (server === "megaplay") {
     const malId =
-            Number((await getMediaMeta(aniId, { dbFirst: true }))?.idMal) ||
+            Number((await chrono("meta", getMediaMeta(aniId, { dbFirst: true })))?.idMal) ||
       null;
     /* La route MAL d'abord, la route AniList en secours : les deux resolvent le
        meme fichier (verifie — `mal/52991/1/sub` et `ani/154587/1/sub` rendent
@@ -4746,7 +4746,7 @@ async function handler(req, res) {
     let injoignable = false;
     for (const url of routes) {
       try {
-        const r = await fetchViaWorker(url);
+        const r = await chrono("page-megaplay", fetchViaWorker(url));
         if (!r.ok) {
           injoignable = true;
           continue;
@@ -4765,7 +4765,7 @@ async function handler(req, res) {
         // donc on encadre. Leur page, elle, saura se debrouiller.
         if (!idFichier) return sendOk({ iframe: url }, { repli: true });
 
-        const extrait = await extraireMegaplay(idFichier);
+        const extrait = await chrono("extraction-megaplay", extraireMegaplay(idFichier));
         if (extrait) return sendOk(extrait);
         // repli : leur lecteur vaut mieux qu'aucun
         return sendOk({ iframe: url }, { repli: true });
@@ -4824,7 +4824,7 @@ async function handler(req, res) {
        pas une resolution qui a echoue : le client peut le cacher sans risque.
        Table vide (jamais synchronisee) = on ne sait pas, et on repasse par le
        chemin complet — une panne de synchro ne doit pas eteindre frembed. */
-    if (!(await frembedPeutAvoir(aniId))) {
+    if (!(await chrono("catalogue", frembedPeutAvoir(aniId)))) {
       dlog(`[frembed] ${aniId} hors catalogue — absent sans resolution`);
       return sendNotFound("Source not found", { hard: true, memo: false });
     }
@@ -4854,10 +4854,10 @@ async function handler(req, res) {
 
   // Anime-Sama (VF + VOSTFR) â€” returns iframe embed URL
   if (ANIMESAMA_SERVERS[server]) {
-    const searchTitle = await resolveTitle();
+    const searchTitle = await chrono("titre", resolveTitle());
     if (!searchTitle) return sendNotFound("Could not resolve anime title");
     const { data, retry, hostDown } = await resolveProvider(() =>
-      getAnimeSamaIframe(server, searchTitle, episode, aniId),
+      chrono("anime-sama", getAnimeSamaIframe(server, searchTitle, episode, aniId)),
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
