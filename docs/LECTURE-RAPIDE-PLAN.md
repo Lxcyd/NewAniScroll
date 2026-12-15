@@ -213,6 +213,18 @@ anizone 700. Fichiers bruts : scratchpad de session (diag-sec.txt, diag-mega.txt
   ~60 ms : 1581 → 596-873 ms, aucun /source. Couverture faible : seuls les
   épisodes déjà ouverts ont leur adresse (Frieren 1, 7, 9 ; AoT 10) — le reste
   est B. Les cartes déjà en Redis ne la voient qu'à leur relecture (≤ 6 h).
+- **Début de segment seul** (Luc : « réduit un max la taille du segment
+  récupéré en amont », 347a3697 + 84ed402d + e7ca90c7) : en lecture
+  progressive d'un CDN direct (ansembed, vidmoly), la fiche ne prend que 3 s
+  (débit du master, requête Range) et la vidéo cachée garde 3 s de tampon ; la
+  suite du même segment part au clic. Frieren ép. 1 : 10,3 Mo → 1,8 Mo avant le
+  clic, 1re image 176-186 ms, lecture continue sur 10 s sans arrêt
+  (`APRES=10000` de clic-video.mjs). Piège : `Content-Range` n'est pas lisible
+  en CORS chez vmptp, se fier au 206. frembed (fMP4 d'un bloc) et megaplay
+  (Worker) inchangés.
+- **B** : le cron existe (`apprendre.mjs`, job `adresses` d'anime-sama-parite,
+  2 800 adresses par nuit, les plus populaires d'abord), posé le 14/12 et jamais
+  encore exécuté au 15/12 ; 39 433 repères sans adresse, ~14 nuits.
 - **E (D7)** : c'était le code de BancVidstack, chargé seulement au rendu.
   Demandé dès l'ouverture de la page : « flux prêt » → « vidstack : prêt »
   = 7-9 ms. Le site précharge déjà le sien (preloadPlayerCode).

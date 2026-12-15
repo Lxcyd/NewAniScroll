@@ -143,6 +143,17 @@ for (let i = 0; i < 300 && !tJoue; i++) {
   if (!tJoue && s?.rs >= 2 && s?.ct > 0.05) tJoue = dt;
   await dors(20);
 }
+/* APRES=<ms> : la lecture continue-t-elle sans coupure ? Position, etat et
+   pause de CHAQUE <video> de la page, toutes les 500 ms (15/12/2026 : segment
+   pris « debut seul » par la fiche, la suite doit arriver a temps). */
+if (Number(process.env.APRES) > 0) {
+  // Profil neuf : le lecteur attend souvent un appui sur lecture ; on le fait, muet.
+  await ev(`(() => { const v = [...document.querySelectorAll('video')].find((x) => /^blob:/.test(x.currentSrc)); if (v) { v.muted = true; v.play().catch(() => {}); } })()`);
+  for (let i = 0; i < Number(process.env.APRES) / 500; i++) {
+    console.log(`  +${Date.now() - t0} ms`, await ev(`JSON.stringify([...document.querySelectorAll('video')].map((v) => [(v.currentSrc || '').slice(0, 20), +v.currentTime.toFixed(2), v.readyState, v.paused, v.isConnected]))`));
+    await dors(500);
+  }
+}
 console.log(`URL ${tUrl} ms | <video> ${tVideo} ms | 1re image ${tImage} ms | lecture ${tJoue} ms | « Chargement » vu: ${vuChargement} | roue vue: ${vuRoue} | barre du haut: ${tBarre == null ? 'jamais' : tBarre + ' ms'} | squelette: ${tSquelette == null ? 'jamais' : tSquelette + ' ms'}`);
 if (process.env.FRAMES) {
   await dors(Math.max(0, 3500 - (Date.now() - t0)));
