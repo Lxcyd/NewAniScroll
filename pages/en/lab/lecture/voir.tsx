@@ -1,18 +1,23 @@
 /**
  * BANC DE LECTURE, la page nue (15/12/2026, Luc) — /fr/lab/lecture/voir?id=&ep=&lecteur=&etage=
  *
- * Une <video>, rien d'autre. Reprend la resolution lancee au clic par la liste,
- * ou la lance (lien direct : chrono depuis le debut de la navigation). Les
- * reperes s'affichent au fil de l'eau ; a la premiere image, l'essai et les
+ * Etages 0-2 : une <video> et hls.js. Etage 3 : le moteur Vidstack du site
+ * (lib/lab/BancVidstack). L'etage 4 ne passe pas ici : la liste ouvre la vraie
+ * page de lecture.
+ * Reprend la resolution lancee au clic par la liste, ou la lance (lien direct :
+ * chrono depuis le debut de la navigation). A la premiere image, l'essai et les
  * requetes reseau sont ranges dans l'historique (lib/lab/bancLecture.ts).
  * `window.__bancFini` porte le resultat pour un banc CDP.
  */
 import Head from "next/head";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
-import { enregistre, repere, reprends, type Essai, type Trace } from "@/lib/lab/bancLecture";
+import { repere, reprends, suisVideo, termineApres, type Essai, type Flux, type Trace } from "@/lib/lab/bancLecture";
 import { configHls, gardeUneFamille, poseePlancher } from "@/lib/watch/hlsConfig";
+
+const BancVidstack = dynamic(() => import("@/lib/lab/BancVidstack"), { ssr: false });
 
 export default function BancVoir() {
   const router = useRouter();
@@ -21,6 +26,12 @@ export default function BancVoir() {
   const [, rafraichis] = useState(0);
   const [fini, setFini] = useState<Trace | null>(null);
   const [erreur, setErreur] = useState("");
+  const [fluxVidstack, setFluxVidstack] = useState<Exclude<Flux, { kind: "erreur" }> | null>(null);
+  // Une seule fin par essai, quel que soit le moteur.
+  const finRef = useRef<() => void>(() => {});
+  const suiviRef = useRef<{ v: HTMLVideoElement; stop: () => void } | null>(null);
+
+  const etage = Number(router.query.etage) || 0;
 
   useEffect(() => {
     const maj = () => rafraichis((n) => n + 1);
@@ -28,80 +39,81 @@ export default function BancVoir() {
     return () => window.removeEventListener("banc:repere", maj);
   }, []);
 
+  const suis = (e: Essai, v: HTMLVideoElement) => {
+    if (suiviRef.current?.v === v) return;
+    suiviRef.current?.stop();
+    suiviRef.current = { v, stop: suisVideo(e, v, () => finRef.current()) };
+  };
+
   useEffect(() => {
     if (!router.isReady) return;
     const id = Number(router.query.id);
     const ep = Number(router.query.ep) || 1;
     const lecteur = String(router.query.lecteur || "auto");
-    const etage = Number(router.query.etage) || 0;
-    const v = videoRef.current;
-    if (!id || !v) return;
+    if (!id) return;
 
     const e = reprends(id, ep, lecteur, etage);
     setEssai(e);
     setFini(null);
     setErreur("");
+    setFluxVidstack(null);
     repere(e, "page montée");
-    // hls.js part en parallele de la source, comme sur le site.
-    const hlsLib = import("hls.js").then((m: any) => {
-      repere(e, "hls.js chargé");
-      return m.default || m;
-    });
-
-    let hls: any = null;
     let mort = false;
-    const termine = () => {
-      if (mort) return;
-      // Un tour de plus : les dernieres entrees reseau arrivent apres l'image.
-      window.setTimeout(() => !mort && setFini(enregistre(e)), 300);
+    let fait = false;
+    finRef.current = () => {
+      if (fait || mort) return;
+      fait = true;
+      window.clearTimeout(abandon);
+      termineApres(e, (t) => !mort && setFini(t));
     };
     const abandon = window.setTimeout(() => {
       repere(e, "abandon 30 s");
-      termine();
+      finRef.current();
     }, 30_000);
 
-    const evts: [string, () => void][] = [
-      ["loadedmetadata", () => repere(e, "métadonnées")],
-      ["canplay", () => repere(e, "canplay")],
-      ["playing", () => repere(e, "playing")],
-    ];
-    evts.forEach(([n, f]) => v.addEventListener(n, f));
-    const surImage = () => {
-      repere(e, "1re image");
-      window.clearTimeout(abandon);
-      termine();
-    };
-    const vv: any = v;
-    if (typeof vv.requestVideoFrameCallback === "function") vv.requestVideoFrameCallback(surImage);
-    else vv.addEventListener("loadeddata", surImage, { once: true });
+    const v = videoRef.current;
+    // hls.js part en parallele de la source, comme sur le site (Vidstack charge le sien).
+    const hlsLib =
+      etage < 3
+        ? import("hls.js").then((m: any) => {
+            repere(e, "hls.js chargé");
+            return m.default || m;
+          })
+        : null;
+    if (v && etage < 3) suis(e, v);
 
+    let hls: any = null;
     void (async () => {
       const flux = await e.flux;
       if (mort) return;
       repere(e, "flux prêt");
       if (flux.kind === "erreur") {
         setErreur(flux.message);
-        window.clearTimeout(abandon);
-        termine();
+        finRef.current();
         return;
       }
+      if (etage >= 3) {
+        setFluxVidstack(flux);
+        return;
+      }
+      if (!v) return;
       v.muted = true;
       if (flux.kind === "natif") {
         v.removeAttribute("crossorigin");
         v.src = flux.url;
       } else {
-        const Hls = await hlsLib;
+        const Hls = await hlsLib!;
         if (mort) return;
         if (!Hls?.isSupported?.()) return setErreur("hls.js non supporté");
         const config =
-          e.etage >= 2
+          etage >= 2
             ? configHls({ serveur: flux.server, direct: flux.direct, position: 0, fLoader: Hls.DefaultConfig.loader })
             : {};
         hls = new Hls(config);
         const E = Hls.Events;
         hls.on(E.MANIFEST_PARSED, () => {
           repere(e, "manifeste");
-          if (e.etage >= 2) {
+          if (etage >= 2) {
             if (flux.server === "megaplay") gardeUneFamille(hls);
             poseePlancher(hls);
           }
@@ -119,12 +131,16 @@ export default function BancVoir() {
     return () => {
       mort = true;
       window.clearTimeout(abandon);
-      evts.forEach(([n, f]) => v.removeEventListener(n, f));
+      suiviRef.current?.stop();
+      suiviRef.current = null;
       hls?.destroy();
-      v.removeAttribute("src");
-      v.load();
+      if (v) {
+        v.removeAttribute("src");
+        v.load();
+      }
     };
-  }, [router.isReady, router.query.id, router.query.ep, router.query.lecteur, router.query.etage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.isReady, router.query.id, router.query.ep, router.query.lecteur, etage]);
 
   return (
     <>
@@ -136,7 +152,15 @@ export default function BancVoir() {
         <Link href="/en/lab/lecture" className="text-sm text-white/60 underline">
           ← liste
         </Link>
-        <video ref={videoRef} controls playsInline muted className="mt-3 aspect-video w-full bg-black" />
+        {etage >= 3 ? (
+          essai && fluxVidstack ? (
+            <BancVidstack essai={essai} flux={fluxVidstack} surVideo={(v) => suis(essai, v)} />
+          ) : (
+            <div className="mt-3 aspect-video w-full bg-black" />
+          )
+        ) : (
+          <video ref={videoRef} controls playsInline muted className="mt-3 aspect-video w-full bg-black" />
+        )}
         {essai && (
           <div className="mt-3 text-sm">
             <div className="text-white/60">

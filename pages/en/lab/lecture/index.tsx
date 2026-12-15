@@ -8,7 +8,7 @@
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { historique, lance, LECTEURS, videHistorique, type Trace } from "@/lib/lab/bancLecture";
+import { historique, lance, lanceVraiePage, LECTEURS, repere, videHistorique, vraiePage, type Trace } from "@/lib/lab/bancLecture";
 
 const ANIMES: [number, string, number][] = [
   [154587, "Frieren", 28],
@@ -53,6 +53,17 @@ export default function BancLecture() {
 
   const ouvre = (id: number, lecteur: string) => {
     const ep = eps[id] || 1;
+    if (etage === 4) {
+      // La vraie page : le site choisit son lecteur et fait sa propre preparation.
+      const e = lanceVraiePage(id, ep, "site");
+      const monte = () => {
+        repere(e, "page montée");
+        router.events.off("routeChangeComplete", monte);
+      };
+      router.events.on("routeChangeComplete", monte);
+      void router.push(vraiePage(id, ep, "animesama-ansembed"));
+      return;
+    }
     if (depart === "clic") lance(id, ep, lecteur, etage, "clic");
     void router.push(`/en/lab/lecture/voir?id=${id}&ep=${ep}&lecteur=${lecteur}&etage=${etage}`);
   };
@@ -73,7 +84,7 @@ export default function BancLecture() {
         <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
           <label className="flex items-center gap-2">
             Étage
-            {[0, 1, 2].map((n) => (
+            {[0, 1, 2, 3, 4].map((n) => (
               <button key={n} onClick={() => setEtage(n)} className={`${bouton} ${etage === n ? "bg-white text-black" : "bg-white/10"}`}>
                 {n}
               </button>
@@ -83,6 +94,8 @@ export default function BancLecture() {
             {etage === 0 && "0 : /source + hls.js d'usine"}
             {etage === 1 && "1 : + carte des lecteurs"}
             {etage === 2 && "2 : + carte + réglages hls.js du site"}
+            {etage === 3 && "3 : + Vidstack (moteur du lecteur du site, sans habillage)"}
+            {etage === 4 && "4 : la vraie page de lecture (le site choisit le lecteur)"}
           </span>
           <label className="flex items-center gap-2">
             Départ
@@ -116,7 +129,7 @@ export default function BancLecture() {
                       key={l}
                       data-banc={`${id}:${l}`}
                       onClick={() => ouvre(id, l)}
-                      disabled={l === "auto" && etage === 0}
+                      disabled={(l === "auto" && etage === 0) || (l !== "auto" && etage === 4)}
                       className={`${bouton} bg-white/10 hover:bg-white/25 disabled:opacity-30`}
                     >
                       {court(l)}

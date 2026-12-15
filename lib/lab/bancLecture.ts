@@ -10,6 +10,9 @@
  *   etage 1 — + la carte des lecteurs (/api/v2/availability) : choix du lecteur
  *             (`auto`) et adresse deja connue, comme le site
  *   etage 2 — + les reglages hls.js du site (configHls)
+ *   etage 3 — + Vidstack, le moteur du lecteur du site, sans habillage
+ *   etage 4 — la VRAIE page de lecture (le site choisit son lecteur et fait
+ *             tout lui-meme) ; on n'y pose qu'un observateur
  *
  * Rien ici n'est importe par le site : supprimer ce fichier et pages/en/lab/lecture
  * ne change rien ailleurs.
@@ -127,6 +130,87 @@ async function resous(e: Essai): Promise<Flux> {
   const url = playbackUrl(s, data.referer);
   if (!url) return { kind: "erreur", message: "flux local (episode en plusieurs parties)", server };
   return { kind: "hls", url, direct: !!s.directUrl, server, via };
+}
+
+/* ── La <video> suivie ──────────────────────────────────────────────────── */
+
+/** Pose les reperes de cette video ; `fini` a la 1re image. Rend le nettoyage. */
+export function suisVideo(e: Essai, v: HTMLVideoElement, fini: () => void): () => void {
+  const evts: [string, () => void][] = [
+    ["loadedmetadata", () => repere(e, "métadonnées")],
+    ["canplay", () => repere(e, "canplay")],
+    ["playing", () => repere(e, "playing")],
+  ];
+  evts.forEach(([n, f]) => v.addEventListener(n, f));
+  let vu = false;
+  const surImage = () => {
+    if (vu) return;
+    vu = true;
+    repere(e, "1re image");
+    fini();
+  };
+  const vv: any = v;
+  if (typeof vv.requestVideoFrameCallback === "function") vv.requestVideoFrameCallback(surImage);
+  else v.addEventListener("loadeddata", surImage, { once: true });
+  return () => evts.forEach(([n, f]) => v.removeEventListener(n, f));
+}
+
+/** Range l'essai apres un tour (les dernieres entrees reseau arrivent apres l'image). */
+export function termineApres(e: Essai, quand: (t: Trace) => void = () => {}): void {
+  window.setTimeout(() => quand(enregistre(e)), 300);
+}
+
+/**
+ * ETAGE 4 : la VRAIE page de lecture. On n'y a pas la main : un observateur pose
+ * au clic suit la premiere <video> du lecteur (`.vds-player`) qui commence a
+ * charger, les apercus et la video cachee de la fiche exceptes. Il se retire
+ * seul a la 1re image, ou au bout de 30 s.
+ */
+export function suisVraiePage(e: Essai): void {
+  let fin: (() => void) | null = null;
+  let fait = false;
+  const clos = () => {
+    if (fait) return;
+    fait = true;
+    document.removeEventListener("loadstart", surDebut, true);
+    window.clearTimeout(abandon);
+    fin?.();
+    termineApres(e);
+  };
+  const surDebut = (ev: Event) => {
+    const v = ev.target as HTMLVideoElement;
+    if (fin || v?.tagName !== "VIDEO" || !v.closest(".vds-player")) return;
+    repere(e, "lecteur du site : chargement");
+    fin = suisVideo(e, v, clos);
+  };
+  document.addEventListener("loadstart", surDebut, true);
+  const abandon = window.setTimeout(() => {
+    repere(e, "abandon 30 s");
+    clos();
+  }, 30_000);
+}
+
+/** L'adresse de la vraie page de lecture (forme de lib/anime/watchCta.ts). */
+export const vraiePage = (id: number, ep: number, lecteur: string) =>
+  `/en/anime/watch/${id}/banc?id=${lecteur}-${id}-${ep}&num=${ep}`;
+
+/** Un essai d'etage 4 : pas de resolution a nous, le site fait la sienne. */
+export function lanceVraiePage(id: number, ep: number, lecteur: string): Essai {
+  const e: Essai = {
+    cle: cleDe(id, ep, lecteur, 4),
+    id,
+    ep,
+    lecteur,
+    etage: 4,
+    depart: "clic",
+    t0: performance.now(),
+    quand: Date.now(),
+    reperes: [],
+    flux: Promise.resolve({ kind: "erreur", message: "", server: lecteur }),
+  };
+  repere(e, "clic");
+  suisVraiePage(e);
+  return e;
 }
 
 /* ── Historique ─────────────────────────────────────────────────────────── */
