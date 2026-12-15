@@ -325,9 +325,25 @@ function reperesReseau(e: Essai): void {
   pose("manifeste", listes[0]);
   pose("playlist niveau", listes[1]);
   const apres = listes[1] || listes[0];
+  const media = (r: PerformanceResourceTiming) =>
+    !listes.includes(r) &&
+    !/\/api\/|\/_next\/|\/_vercel\//.test(r.name) &&
+    /^(fetch|xmlhttprequest|video|other)$/.test(r.initiatorType);
+  /* CE QUI A FAIT ATTENDRE L'IMAGE (Luc, 15/12 : « 1er segment » a 754 ms, image
+     a 1974). Le premier fichier media arrive est souvent le SON, ou un init :
+     l'image attend le segment VIDEO, le plus gros (frembed : 1,5 s pour lui
+     seul). D'ou le dernier fichier recu avant elle. */
+  const image = e.reperes.find((x) => x.nom === "1re image affichée" || x.nom === "1re image");
+  if (image) {
+    const avant = rs.filter((r) => media(r) && r.responseEnd <= e.t0 + image.t);
+    const der = avant[avant.length - 1];
+    // Son nom court (ex. video/00001.m4s), pour voir si c'est le son ou l'image.
+    const nom = der ? der.name.split("?")[0].split("/").slice(-2).join("/") : "";
+    if (der) pose(`dernier fichier avant l'image (${nom}, ${Math.round(der.duration)} ms)`, der);
+  }
   if (apres) {
     pose(
-      "1er segment",
+      "1er fichier média reçu",
       rs.find(
         (r) =>
           r.startTime >= apres.startTime &&

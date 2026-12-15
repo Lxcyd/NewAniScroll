@@ -358,6 +358,11 @@ export async function warmChain(
 
   const enCours: Promise<boolean>[] = [];
   for (let i = 0; i < liste.length; i++) {
+    /* Un candidat lance « en doute » a pu aboutir pendant qu'on attendait le
+       suivant : on n'en lance pas un de plus (15/12/2026, banc : ansembed prouve a
+       2,5 s, frembed-vo lance quand meme a 4,9 s, un /source et un segment pour
+       rien). */
+    if (meilleurRang < Infinity) return;
     const essai = tenter(liste[i], i);
     enCours.push(essai);
     // Mort tout de suite, ou muet passe le delai : on lance le suivant. Un

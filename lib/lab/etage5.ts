@@ -132,7 +132,13 @@ async function resousChaud(e: Essai): Promise<Flux> {
     }
   });
   let retenu = "";
-  await warmChain(essais, params, {
+  /* On part DES QUE la chaine a un lecteur prouve jouable (`onPlanned`), comme la
+     page de lecture : attendre la fin de la chaine, c'etait attendre les
+     candidats suivants (Luc, 15/12 : ansembed decode a 2,8 s, image a 5,9 s
+     derriere megaplay et frembed). */
+  let planifie: () => void = () => {};
+  const auPremier = new Promise<void>((r) => (planifie = r));
+  const chaine = warmChain(essais, params, {
     plein: true,
     max: essais.length,
     onStream: (s, d) => {
@@ -143,11 +149,14 @@ async function resousChaud(e: Essai): Promise<Flux> {
       if (s0?.native && peutLireHlsNatif() && !pistesNatives()) chauffeNatif(e, s0, pos);
     },
     onPlanned: (s) => {
+      if (retenu) return; // le premier prouve ; la page de lecture ne rechange pas en route
       retenu = s;
       if (auto) repere(e, `retenu : ${s}`);
+      planifie();
     },
     onFailed: (s) => auto && repere(e, `écarté : ${s}`),
   });
+  await Promise.race([chaine, auPremier]);
   /* Le retenu par la chaine (flux prouve jouable) ; a defaut, le premier qui a
      repondu (lecteur impose : sa reponse, meme si son flux a echoue). */
   if (retenu && parServeur.has(retenu)) server = e.server = retenu;
