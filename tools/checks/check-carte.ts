@@ -71,6 +71,14 @@ assert.ok(c.probable?.includes("frembed") && !c.sources?.frembed, "l'autre chip 
 c = fusionne(lisCopies(1, 3, [], [], null, false, false, [fr]), [], T);
 assert.ok(!c.ok.includes("frembed-vo") && !c.sources, "hors catalogue : la ligne retenue ne sert pas");
 
+// Repere non controle (« inconnu:lien ») dont l'adresse est apprise (as_lien) : probable + adresse.
+const inconnu = { ...as("vivant", 0), l: JSON.stringify([["https://ansembed.net/aslien/7", "inconnu:lien", 0]]) };
+const appris = new Map([[7, "https://ansembed.net/embed-xyz.html"]]);
+c = fusionne(lisCopies(1, 3, [inconnu], [], null, false, false, [], appris), [], T);
+assert.ok(c.probable?.includes(AS) && c.sources?.[AS]?.clientExtract?.embedUrl === "https://ansembed.net/embed-xyz.html", "inconnu + as_lien : adresse servie");
+c = fusionne(lisCopies(1, 3, [{ ...inconnu, note: "verify:ok", off: 1 }], [], null, false, false, [], appris), [], T);
+assert.ok(!c.sources, "inconnu + as_lien mais correspondance pas sure : pas d'adresse");
+
 c = carte([], []);
 assert.deepEqual([c.ok, c.absent, c.sources], [[], [], undefined], "rien de connu (correspondance broken, anizone pas encore copie) : inconnu, pas absent");
 

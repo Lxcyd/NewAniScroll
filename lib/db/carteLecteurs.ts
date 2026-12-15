@@ -66,6 +66,17 @@ const SQL_SANS_VF = `
 SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf
   FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
  WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`;
+/* Les adresses deja apprises (as_lien) des reperes que la copie n'a pas pu
+   controler (« inconnu:lien » : Frieren entier depuis le 13/11, 2 496 panneaux
+   sur 3 614). Sans elles la carte n'avait pas d'adresse et le clic payait
+   /source : 823 ms (Frieren ep. 1, 15/12/2026). Cle primaire de as_lien. */
+const SQL_AS_LIEN = `
+SELECT l.n, l.u
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+  CROSS JOIN json_each(json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"')) j
+  CROSS JOIN as_lien l ON l.n = CAST(substr(json_extract(j.value, '$[0]'), instr(json_extract(j.value, '$[0]'), '/aslien/') + 8) AS INTEGER)
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'
+   AND json_extract(j.value, '$[1]') LIKE 'inconnu%'`;
 const SQL_FR = `SELECT 1 FROM frembed_catalog WHERE anilist_id = ?`;
 const SQL_EH = `SELECT server, ok, ver, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?`;
 
@@ -93,6 +104,7 @@ export function lisCopies(
   frembed = false,
   sansVf = false,
   lignesFr: any[] = [],
+  asLiens: Map<number, string> = new Map(),
 ): { verdicts: Map<string, { v: "ok" | "probable" | "absent"; vu: number }>; sources: Record<string, any> } {
   const verdicts = new Map<string, { v: "ok" | "probable" | "absent"; vu: number }>();
   const sources: Record<string, any> = {};
@@ -123,22 +135,32 @@ export function lisCopies(
     const liens: any[] = json(r.l) || [];
     const bons = liens.filter((l) => /ansembed\./i.test(String(l?.[0])));
     if (!bons.length) continue;
-    const vivant = bons.find((l) => l[1] === "vivant");
-    if (!vivant) {
-      if (bons.every((l) => l[1] === "mort"))
-        verdicts.set(id, { v: "absent", vu: Math.max(...bons.map((l) => Number(l[2]) || 0)) / 1000 });
-      // Un reencodage chez l'hote (« Video Processing », 503) ne se lit pas.
-      else if (!bons.every((l) => /^(traitement|inconnu:503|mort)$/.test(String(l[1])))) verdicts.set(id, { v: "probable", vu: 0 });
-      continue;
-    }
-    verdicts.set(id, { v: "ok", vu: (Number(vivant[2]) || 0) / 1000 });
     /* Adresse directe seulement si la garde de saison du resolveur ne rejugerait
        pas la ligne, ou si la fiche anime-sama affiche CET id AniList. */
     const sure =
       /^(verify:alignement-anime-sama|manuel)/.test(String(r.note || "")) ||
       (Number(r.fiche) === aniId && /^saison1$/i.test(dir) && !Number(r.off));
+    const suite = Number(r.nb_ep) > ep + Number(r.off) ? { nextAired: true } : null;
+    const vivant = bons.find((l) => l[1] === "vivant");
+    if (!vivant) {
+      if (bons.every((l) => l[1] === "mort"))
+        verdicts.set(id, { v: "absent", vu: Math.max(...bons.map((l) => Number(l[2]) || 0)) / 1000 });
+      // Un reencodage chez l'hote (« Video Processing », 503) ne se lit pas.
+      else if (!bons.every((l) => /^(traitement|inconnu:503|mort)$/.test(String(l[1])))) {
+        verdicts.set(id, { v: "probable", vu: 0 });
+        /* Repere non controle dont l'adresse est deja apprise (as_lien) : comme
+           lienAnsembedCopie cote /source. Si elle ne rend rien, /source une fois. */
+        const appris = bons
+          .filter((l) => String(l[1]).startsWith("inconnu"))
+          .map((l) => asLiens.get(Number(/\/aslien\/(\d+)/.exec(String(l[0]))?.[1])))
+          .find((u) => /^https?:\/\/(?:www\.)?ansembed\.net\/embed-/i.test(String(u || "")));
+        if (sure && appris) sources[id] = { ...embed(appris), ...suite };
+      }
+      continue;
+    }
+    verdicts.set(id, { v: "ok", vu: (Number(vivant[2]) || 0) / 1000 });
     const u = adresse(vivant);
-    if (sure && u) sources[id] = { ...embed(u), ...(Number(r.nb_ep) > ep + Number(r.off) ? { nextAired: true } : null) };
+    if (sure && u) sources[id] = { ...embed(u), ...suite };
   }
 
   for (const r of lignesVa) {
@@ -258,7 +280,7 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   const db = getTursoClient();
   if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep)) return null;
   try {
-    const [as, va, az, eh, fr, svf, fre] = await db.batch(
+    const [as, va, az, eh, fr, svf, fre, asl] = await db.batch(
       [
         { sql: SQL_AS, args: [ep, aniId] },
         { sql: SQL_VA, args: [ep, aniId] },
@@ -267,12 +289,14 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
         { sql: SQL_FR, args: [aniId] },
         { sql: SQL_SANS_VF, args: [aniId] },
         { sql: SQL_FREMBED_EP, args: [aniId, ep, Math.floor(Date.now() / 1000) - FREMBED_EP_FRAIS_S] },
+        { sql: SQL_AS_LIEN, args: [ep, aniId] },
       ],
       "read",
     );
     const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
+    const asLiens = new Map(asl.rows.map((x: any) => [Number(x.n), String(x.u)]));
     return fusionne(
-      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[]),
+      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens),
       eh.rows as any[],
     );
   } catch (e: any) {

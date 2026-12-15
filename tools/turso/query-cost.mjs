@@ -183,6 +183,19 @@ const CASES = [
     max: 5,
   },
   {
+    name: "carte des lecteurs : adresses apprises (as_lien)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "CROSS JOIN as_lien l ON l.n = CAST(substr(json_extract(j.value, '$[0]')"],
+    sql: `SELECT l.n, l.u
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+  CROSS JOIN json_each(json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"')) j
+  CROSS JOIN as_lien l ON l.n = CAST(substr(json_extract(j.value, '$[0]'), instr(json_extract(j.value, '$[0]'), '/aslien/') + 8) AS INTEGER)
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'
+   AND json_extract(j.value, '$[1]') LIKE 'inconnu%'`,
+    args: [1, ONE],
+    max: 100,
+  },
+  {
     name: "carte des lecteurs : adresse frembed (frembed_ep)",
     db: "cache",
     source: ["lib/db/frembedEp.ts", "FROM frembed_ep WHERE ani_id = ? AND ep = ? AND checked_at > ?"],
