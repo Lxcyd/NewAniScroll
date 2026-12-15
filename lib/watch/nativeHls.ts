@@ -109,7 +109,7 @@ export function baisseNatif(): boolean {
   (window as any).__asNatifHaut = false;
   return true;
 }
-function variantesGardees(m: NativeMaster) {
+export function variantesGardees(m: NativeMaster) {
   const hd = m.variants.filter((v) => hauteurInf(v.inf) >= 720);
   const tri = (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
   return natifHaut() ? tri.slice(0, 1) : tri;

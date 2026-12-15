@@ -22,7 +22,15 @@
 import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { getPrefetchedSource, sourceKey, warmChain } from "@/lib/watch/sourcePrefetch";
 import { lacheVideo } from "@/lib/watch/videoGardee";
-import { audioDeDepart, blobMaster, masterUnePiste, peutLireHlsNatif, pistesNatives, prechargeNatif } from "@/lib/watch/nativeHls";
+import {
+  audioDeDepart,
+  blobMaster,
+  masterUnePiste,
+  peutLireHlsNatif,
+  pistesNatives,
+  prechargeNatif,
+  variantesGardees,
+} from "@/lib/watch/nativeHls";
 import { playbackUrl, preconnectOrigin, PROXY_BASE } from "@/lib/watch/streamUrl";
 import { getResumeTime } from "@/lib/watch/progress";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
@@ -54,6 +62,29 @@ function preconnecte(lecteur: string) {
       document.head.appendChild(l);
     } else preconnectOrigin(h);
   }
+}
+
+/**
+ * anizone (HLS natif). La video cachee charge, un a un : playlist video,
+ * 00000.ts video, playlist son, 00000.ts son, puis 00001.ts des deux — Chrome
+ * attend ce 2e segment avant la 1re image (mesure du 15/12 : 0,6 s d'attente).
+ * On met dans le cache HTTP, EN PARALLELE et avant elle, tout ce qu'elle ne
+ * demande pas tout de suite. Pas ce qu'elle demande d'emblee (playlist et 1er
+ * segment video) : deux requetes en vol ne se partagent pas, il etait
+ * telecharge deux fois. Debut d'episode seulement (playlist opaque : on ne
+ * sait nommer que 00000, 00001…).
+ */
+function chauffeNatif(e: Essai, s: any, pos: number) {
+  if (pos > 0) return void prechargeNatif(s, { segments: false });
+  const m = s.native;
+  const vs = variantesGardees(m);
+  const video = vs[vs.length - 1]?.uri; // celle que Chrome prend
+  const langue = audioDeDepart(m, s.audioLang);
+  const son = (m.audios.find((x: any) => x.language === langue) || m.audios[0])?.uri;
+  const seg = (p: string, n: number) => new URL(`0000${n}.ts`, p).toString();
+  const urls = [son, son && seg(son, 0), son && seg(son, 1), video && seg(video, 1)].filter(Boolean) as string[];
+  for (const u of urls) fetch(u, { mode: "no-cors", credentials: "include", priority: "high" } as RequestInit).catch(() => {});
+  repere(e, `anizone : ${urls.length} fichiers en parallèle`);
 }
 
 /** Les infos d'un flux, a partir de ce que la chauffe a mis en memoire. */
@@ -91,14 +122,8 @@ async function resousChaud(e: Essai): Promise<Flux> {
     onStream: (_s, d) => {
       data = d;
       repere(e, d?.carte ? "source (carte)" : "source");
-      /* anizone : la video native cachee chargerait playlist puis segment, son
-         puis image, un a un. Les quatre partent ici ensemble dans le cache HTTP,
-         AVANT elle, comme le script du <head> de la vraie page (etage 4 : 0,9 s). */
       const s0 = d?.streams?.[0] || d?.sources?.[0];
-      if (s0?.native) {
-        prechargeNatif(s0, { segments: !(pos > 0) });
-        repere(e, "anizone : 4 fichiers en parallèle");
-      }
+      if (s0?.native) chauffeNatif(e, s0, pos);
     },
   });
   if (!data) {
