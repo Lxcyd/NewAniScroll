@@ -32,6 +32,7 @@ import { carteFraiche, DISPO_VERSION, dispoKey, parseDispo, type Dispo } from "@
 import { waitUntil } from "@/lib/http/waitUntil";
 import { redis } from "@/lib/redis";
 import SERVERS from "@/lib/servers";
+import { getAsLien } from "./asLien";
 import { ABSENT_TRUST_S } from "./epHosts";
 import { FREMBED_RETIRES } from "./frembedCatalog";
 import { getTursoClient } from "./turso";
@@ -219,8 +220,22 @@ export async function lienAnsembedCopie(
       sql: `SELECT nb_ep, json_extract(liens, '$."' || CAST(? AS INTEGER) || '"') l FROM as_panneau WHERE slug = ? AND dossier = ? AND langue = ?`,
       args: [num, slug, dossier, langue],
     });
-    const l = ((json(r.rows[0]?.l) || []) as any[]).find((x) => x?.[1] === "vivant" && adresse(x));
-    return l ? { url: adresse(l)!, nextAired: Number(r.rows[0].nb_ep) > num } : null;
+    const liens = (json(r.rows[0]?.l) || []) as any[];
+    const nextAired = Number(r.rows[0]?.nb_ep) > num;
+    const l = liens.find((x) => x?.[1] === "vivant" && adresse(x));
+    if (l) return { url: adresse(l)!, nextAired };
+    /* Phase 3 du plan lecture rapide (15/12/2026) : un repere que la copie n'a
+       pas pu controler (« inconnu:lien », Frieren entier depuis le 13/11) mais
+       dont l'adresse est deja apprise dans as_lien. Sans ca, panneau + lien.php
+       par le Worker : 560 ms. L'appelant la controle (HEAD) comme une vivante ;
+       un repere « mort » n'est jamais repris. */
+    for (const x of liens) {
+      const n = Number(/\/aslien\/(\d+)/.exec(String(x?.[0] || ""))?.[1]);
+      if (!n || !String(x?.[1] || "").startsWith("inconnu")) continue;
+      const g = await getAsLien(n);
+      if (g && /^https?:\/\/(?:www\.)?ansembed\.net\/embed-/i.test(g.u)) return { url: g.u, nextAired };
+    }
+    return null;
   } catch {
     return null;
   }
