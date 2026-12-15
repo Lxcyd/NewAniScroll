@@ -196,6 +196,8 @@ export function suisVraiePage(e: Essai): void {
     document.removeEventListener("loadstart", surDebut, true);
     window.clearTimeout(abandon);
     suivies.forEach((stop) => stop());
+    // Les memes etapes que les etages 0-3, lues apres coup dans le minutage reseau.
+    reperesReseau(e);
     termineApres(e);
   };
   const surDebut = (ev: Event) => {
@@ -211,9 +213,51 @@ export function suisVraiePage(e: Essai): void {
   }, 30_000);
 }
 
-/** L'adresse de la vraie page de lecture (forme de lib/anime/watchCta.ts). */
-export const vraiePage = (id: number, ep: number, lecteur: string) =>
-  `/en/anime/watch/${id}/banc?id=${lecteur}-${id}-${ep}&num=${ep}`;
+/**
+ * Etage 4 sans observateur dans le lecteur : les etapes se relisent dans le
+ * minutage reseau (fin de chaque reponse), avec les noms des etages 0-3 pour
+ * comparer ligne a ligne. Premiere playlist = manifeste, deuxieme = playlist de
+ * niveau, premiere requete video qui suit = 1er segment. Les reponses servies
+ * avant l'arrivee (cache, script d'avance du <head>) comptent a leur fin.
+ */
+function reperesReseau(e: Essai): void {
+  const rs = (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+    .filter((r) => r.startTime >= e.t0 - 5)
+    .sort((a, b) => a.responseEnd - b.responseEnd);
+  const pose = (nom: string, r?: PerformanceResourceTiming) => {
+    if (r && !e.reperes.some((x) => x.nom === nom)) e.reperes.push({ nom, t: Math.round(r.responseEnd - e.t0) });
+  };
+  pose("carte", rs.find((r) => r.name.includes("/api/v2/availability")));
+  pose("source", rs.find((r) => r.name.includes("/api/v2/source")));
+  const listes = rs.filter((r) => /\.m3u8(\?|$)|\/m3u8|playlist/.test(r.name) && !r.name.includes("/api/"));
+  pose("manifeste", listes[0]);
+  pose("playlist niveau", listes[1]);
+  const apres = listes[1] || listes[0];
+  if (apres) {
+    pose(
+      "1er segment",
+      rs.find(
+        (r) =>
+          r.startTime >= apres.startTime &&
+          !listes.includes(r) &&
+          !r.name.includes("/api/") &&
+          /^(fetch|xmlhttprequest|video|other)$/.test(r.initiatorType),
+      ),
+    );
+  }
+  e.reperes.sort((a, b) => a.t - b.t);
+}
+
+/**
+ * L'adresse de la vraie page de lecture (forme de lib/anime/watchCta.ts).
+ * Avec un lecteur, `?server=` l'impose pour CE chargement seulement, sans rien
+ * epingler (pages/en/anime/watch/[...info].js, point 0 du choix) ; « site » ou
+ * « auto » laisse la page choisir comme pour un visiteur.
+ */
+export const vraiePage = (id: number, ep: number, lecteur: string) => {
+  const impose = lecteur !== "auto" && lecteur !== "site";
+  return `/en/anime/watch/${id}/banc?id=${impose ? lecteur : "site"}-${id}-${ep}&num=${ep}${impose ? `&server=${lecteur}` : ""}`;
+};
 
 /** Un essai d'etage 4 : pas de resolution a nous, le site fait la sienne. */
 export function lanceVraiePage(id: number, ep: number, lecteur: string): Essai {
@@ -228,6 +272,7 @@ export function lanceVraiePage(id: number, ep: number, lecteur: string): Essai {
     quand: Date.now(),
     reperes: [],
     flux: Promise.resolve({ kind: "erreur", message: "", server: lecteur }),
+    server: lecteur === "site" ? undefined : lecteur,
   };
   repere(e, "clic");
   suisVraiePage(e);

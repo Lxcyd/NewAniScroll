@@ -85,14 +85,14 @@ export default function BancLecture() {
     const ep = eps[id] || 1;
     if (!vide) return;
     if (etage === 4) {
-      // La vraie page : le site choisit son lecteur et fait sa propre preparation.
-      const e = lanceVraiePage(id, ep, "site");
+      // La vraie page : `auto` la laisse choisir son lecteur, sinon `?server=` l'impose.
+      const e = lanceVraiePage(id, ep, lecteur === "auto" ? "site" : lecteur);
       const monte = () => {
         repere(e, "page montée");
         router.events.off("routeChangeComplete", monte);
       };
       router.events.on("routeChangeComplete", monte);
-      void router.push(vraiePage(id, ep, "animesama-ansembed"));
+      void router.push(vraiePage(id, ep, lecteur));
       return;
     }
     if (depart === "clic") lance(id, ep, lecteur, etage, "clic");
@@ -133,7 +133,7 @@ export default function BancLecture() {
             {etage === 1 && "1 : + carte des lecteurs"}
             {etage === 2 && "2 : + carte + réglages hls.js du site"}
             {etage === 3 && "3 : + Vidstack (moteur du lecteur du site, sans habillage)"}
-            {etage === 4 && "4 : la vraie page de lecture (le site choisit le lecteur)"}
+            {etage === 4 && "4 : la vraie page de lecture (auto : le site choisit ; sinon lecteur imposé)"}
           </span>
           <label className="flex items-center gap-2">
             Départ
@@ -171,7 +171,7 @@ export default function BancLecture() {
                       key={l}
                       data-banc={`${id}:${l}`}
                       onClick={() => ouvre(id, l)}
-                      disabled={!vide || (l === "auto" && etage === 0) || (l !== "auto" && etage === 4)}
+                      disabled={!vide || (l === "auto" && etage === 0)}
                       className={`${bouton} bg-white/10 hover:bg-white/25 disabled:opacity-30`}
                     >
                       {court(l)}
