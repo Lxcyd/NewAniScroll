@@ -42,7 +42,7 @@ function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string
   const base = { maxHeight: 300, maxWidth: "100%", width: "auto", objectFit: "contain" as const, marginTop: -40 };
   /* Clearart opaque, sans masque de bords, comme Hero.tsx (15/12/2026). */
   const style =
-    logo.kind === "clearart" ? base : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
+    logo.kind === "clearart" ? { ...base, borderRadius: 12 } : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
   return (
     <span style={{ display: "inline-block", animation: logoEntranceStyle(delay), willChange: "transform, opacity" }}>
       <style>{MM_FADE_UP_CSS}</style>

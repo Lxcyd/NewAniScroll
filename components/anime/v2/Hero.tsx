@@ -951,13 +951,15 @@ const hStyles: Record<string, CSSProperties> = {
   },
   /* La clearart, opaque et sans masque (15/12/2026, Luc : « enleve totalement
      le code pour la transparence sur le logo »). L'ancien masque de bords
-     (luminance, trois cotes) la rendait translucide. */
+     (luminance, trois cotes) la rendait translucide. Coins arrondis comme
+     la couverture (12 px) : ils adoucissent les bords ou l'image est coupee. */
   titleArt: {
     maxHeight: 300,
     maxWidth: "100%",
     width: "auto",
     objectFit: "contain",
     marginTop: -40,
+    borderRadius: 12,
   } as CSSProperties,
   /* Le logo seul (typographie du titre) : une ombre portee pour le detacher. */
   titleArtPlain: {
