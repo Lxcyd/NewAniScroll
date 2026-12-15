@@ -814,6 +814,11 @@ const hStyles: Record<string, CSSProperties> = {
     inset: 0,
     overflow: "clip",
     pointerEvents: "none",
+    /* Le bas de la boite fond l'image descendue au lieu de la trancher net
+       au ras des onglets. Au repos l'image n'y descend pas (360 px de
+       banniere, ~570 de Hero) : rien ne change avant le defilement. */
+    maskImage: "linear-gradient(to bottom, #000 calc(100% - 140px), transparent)",
+    WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 140px), transparent)",
   },
   banner: {
     position: "relative",
