@@ -171,6 +171,27 @@ segment. Le lecteur lui-même (Vidstack, configHls) ne coûte rien de mesurable.
 - Banc : « vidéo à froid » ouvre désormais un épisode JAMAIS ouvert avec ce lecteur (le
   cache HTTP des CDN et /source côté serveur ne se vident pas depuis une page).
 
+## Diagnostic du 15/12/2026 (nuit) — clic sec, profil neuf, épisodes jamais ouverts
+
+1re image affichée, ms après le clic (étage 5 sans survol = pire cas) : frembed 1616-2174,
+ansembed 1722-2620, vidmoly 1423 (900p), megaplay 1696-3105 (une fois rien en 30 s),
+anizone 700. Fichiers bruts : scratchpad de session (diag-sec.txt, diag-mega.txt).
+
+| # | Problème | Lecteurs | Coût mesuré | Piste |
+| --- | --- | --- | --- | --- |
+| D1 | /source sur le chemin critique | frembed, ansembed, megaplay | 600-1830 ms | voir D1a-c |
+| D1a | frembed : API + sonde master + sonde variante en série | frembed | ~370 ms serveur | l'adresse est STABLE (premium-m9wj07 identique à des heures d'écart) : la garder en base et la mettre dans la carte → 0 |
+| D1b | ansembed : repère non résolu → panneau + lien.php par le Worker | ansembed | 300-1400 ms | remplir as_lien (Worker, accord de Luc) |
+| D1c | coût fixe d'un appel : Cloudflare → Vercel (cdg1) → fonction (dub1) | tous | ~200 ms (HIT Cloudflare : 58 ms) | rien de simple |
+| D2 | /source part EN PLUS de la carte qui a déjà l'adresse | anizone, vidmoly, ansembed | 0 ms gagné, 1 invocation perdue | attendre la carte ≤ 150 ms (déjà fait par lanceLecture, pas par resolveSource) |
+| D3 | carte froide (bord vide) | tous | 40-540 ms | — |
+| D4 | CDN vmpx/vmptp en HTTP/1.1 : chaque connexion neuve DNS+TCP+TLS | ansembed, vidmoly | ~180 ms par connexion, master 200-450 ms | les mêmes hôtes reviennent (prx-1566-ant-r.vmpx.online ×3) : les mémoriser et les ouvrir à l'approche |
+| D5 | 1er segment frembed : 5,7 Mo d'un bloc (1080p), non progressif | frembed | 0,8-1,3 s | aucun sans perte de qualité : seulement partir plus tôt (survol) |
+| D6 | segment megaplay par notre Worker (nekotube) | megaplay | 200-1970 ms | — |
+| D7 | 400 ms entre « flux prêt » et le lecteur (frembed Frieren 12) | banc | 50-400 ms | à instrumenter |
+| D8 | warmChain lançait le candidat suivant après un lecteur prouvé | site | 1 /source + 1 segment | corrigé (d72d8282) |
+| D9 | la fiche préchauffait anizone sans HLS natif | site | chauffe perdue | corrigé (64dbced2) |
+
 ## Ordre
 
 Phase 0 → Phase 1 (mesure) → Phase 2 point par point (une case à cocher
