@@ -57,6 +57,14 @@ const enVol = new Map<string, Vol>();
    joue le debut pendant qu'elle arrive. Une fiche quittee sans clic n'a coute
    que le debut. */
 const pauses = new Map<string, () => void>();
+/** Octets par seconde de la variante prechauffee (annonce du master), pour
+    tailler le debut des segments que la video cachee demande elle-meme. */
+let octetsParS = 0;
+export function noteDebit(bitsParS: number): void {
+  if (bitsParS > 0) octetsParS = bitsParS / 8;
+}
+/** Secondes prises d'avance (Luc : « si 2 s suffisent »), une de marge. */
+export const DEBUT_PARTIEL_S = 3;
 /** Repris AVANT que le debut ait fini d'arriver : pas de pause, la suite enchaine. */
 const dejaRepris = new Set<string>();
 
@@ -270,6 +278,20 @@ export class FragAvecMemoire {
     const entier = contexte?.url && !contexte.rangeEnd;
     const buf = entier ? prendSegment(contexte.url) : null;
     if (buf) return this.sert(buf, contexte, config, rappels);
+    /* La video CACHEE (tampon de quelques secondes, hlsGarde) qui demande un
+       segment au reseau, en lecture progressive : le debut seul, comme le 1er
+       (un 1er segment court la faisait telecharger le 2e en entier, 7,7 Mo,
+       avant tout clic ; 15/12/2026). */
+    const progressifIci = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
+    if (
+      entier &&
+      progressifIci &&
+      octetsParS > 0 &&
+      !String(contexte.url).startsWith(PROXY_BASE) && // megaplay : un segment Worker, entier
+      Number(this.hlsConfig?.maxBufferLength) <= DEBUT_PARTIEL_S &&
+      !enVol.has(cle(contexte.url))
+    )
+      void prechargeSegment(contexte.url, { referrerPolicy: "no-referrer" }, Math.max(512 * 1024, Math.round(octetsParS * DEBUT_PARTIEL_S)));
     /* Clic pendant que la fiche (ou le toucher, sur mobile) le telecharge
        encore : on suit CE telechargement plutot que d'en lancer un second. */
     const vol = entier ? enVol.get(cle(contexte.url)) : undefined;

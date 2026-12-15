@@ -14,9 +14,9 @@
  * ses ecouteurs (`rejoueHls`) avec ce qu'ils ont manque.
  */
 
-import { configHls, gardeUneFamille, noteInitPts, poseePlancher, choisisPisteSon } from "./hlsConfig";
+import { configHls, gardeUneFamille, noteInitPts, poseePlancher, choisisPisteSon, progressifActif } from "./hlsConfig";
 import { getLoaderMemoire, loadHlsLibrary } from "./playerCode";
-import { FragAvecMemoire } from "./segmentPreload";
+import { DEBUT_PARTIEL_S, FragAvecMemoire } from "./segmentPreload";
 import { estGardee, estPrise, gardeVideo, lacheVideo, videoGardeeActive, type VideoGardee } from "./videoGardee";
 
 type Ecoute = { nom: string; fn: (...a: any[]) => void; ctx: any };
@@ -61,7 +61,10 @@ export async function gardeVideoHls(o: {
   });
   /* Cachee, elle ne prend que le debut : ~10 s d'un CDN direct, un seul segment
      par le Worker (megaplay), comme le prechauffage qu'elle remplace. */
-  const cache = o.direct ? 10 : 1;
+  /* Lecture progressive d'un CDN direct (ansembed, vidmoly) : DEBUT_PARTIEL_S
+     seulement, segments pris « debut seul » (segmentPreload) ; la suite au clic
+     (Luc, 15/12/2026 : « réduit un max la taille du segment récupéré en amont »). */
+  const cache = o.direct ? (progressifActif(o.serveur) ? DEBUT_PARTIEL_S : 10) : 1;
   const hls = new Hls({ ...config, maxBufferLength: cache, maxMaxBufferLength: cache });
   const E = Hls.Events;
   const vus: Record<string, any> = {};

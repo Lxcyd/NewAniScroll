@@ -19,7 +19,7 @@ import { bandwidthKey, pickStartVariant } from "./hlsBandwidth";
 import { playbackUrl, preconnectOrigin } from "./streamUrl";
 import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
-import { prechargeSegment, prechargeSegmentDebut, reprendsSegments, segmentEnMemoire } from "./segmentPreload";
+import { DEBUT_PARTIEL_S, noteDebit, prechargeSegment, prechargeSegmentDebut, reprendsSegments, segmentEnMemoire } from "./segmentPreload";
 import { progressifActif } from "./hlsConfig";
 import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
 import { gardeVideoHls, peutGarderHls } from "./hlsGarde";
@@ -526,6 +526,7 @@ export async function warmStream(
       const { image, serveur } = opts;
       const cachee = !!(image && serveur && direct && peutGarderHls() && (opts.retenu?.() ?? true));
       const debit = variante ? debitDe(text, variante) : 0;
+      if (cachee) noteDebit(debit);
       const partiel =
         cachee && progressifActif(serveur) && debit > 0
           ? Math.max(512 * 1024, Math.round((debit / 8) * (Math.max(0, at - video.debut) + DEBUT_PARTIEL_S)))
@@ -585,10 +586,6 @@ export async function warmStream(
 /** Ce qu'on precharge d'une lecture : de quoi tenir pendant que le lecteur va
     chercher la suite. */
 const DEBUT_S = 10;
-/** Ce que la fiche prend d'avance quand la video cachee lit au fil de l'eau :
-    l'image, puis de quoi jouer pendant que la suite arrive (Luc : « si 2 s
-    suffisent »). Une seconde de marge. */
-const DEBUT_PARTIEL_S = 3;
 
 /** Le debit annonce (bits/s) d'une variante du master, 0 si inconnu. */
 function debitDe(master: string, variante: string): number {
