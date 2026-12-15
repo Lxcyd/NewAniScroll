@@ -149,6 +149,30 @@ export function annonceSource(provider: any, source: { src: string; type: string
 
 /** Les evenements de chargement deja passes, pour ceux qui viennent d'arriver. */
 export function rejoue(video: HTMLVideoElement, avantCanplay?: () => void): void {
+  /* PAS AVANT UNE DUREE FINIE (16/12/2026, Luc : « pas l'impression que ce soit
+     le debut de l'anime »). hls.js ne pose la duree de la MediaSource qu'un peu
+     apres les premieres images : reprise trop tot, la video dit `Infinity`.
+     Vidstack en tire « direct » (`live` = duree non finie), saute au bord du
+     direct a `playing` (seekableEnd - 2 : 1 422 s sur un episode de 1 430 s,
+     banc) et n'accepte plus de duree ensuite. On attend la vraie, 2 s au plus. */
+  if (video.readyState >= 1 && !Number.isFinite(video.duration)) {
+    let fait = false;
+    const go = () => {
+      if (fait || (!Number.isFinite(video.duration) && !limite)) return;
+      fait = true;
+      video.removeEventListener("durationchange", go);
+      window.clearTimeout(t);
+      rejoueMaintenant(video, avantCanplay);
+    };
+    let limite = false;
+    const t = window.setTimeout(() => ((limite = true), go()), 2000);
+    video.addEventListener("durationchange", go);
+    return;
+  }
+  rejoueMaintenant(video, avantCanplay);
+}
+
+function rejoueMaintenant(video: HTMLVideoElement, avantCanplay?: () => void): void {
   const rs = video.readyState;
   const dis = (t: string) => video.dispatchEvent(new Event(t));
   const dits = ["loadstart"];
