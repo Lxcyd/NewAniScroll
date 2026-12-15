@@ -655,7 +655,7 @@ export default function Hero({
 
           {/* COL 3 — list status + fav + share */}
           <div style={hStyles.rightCol}>
-            <div style={hStyles.actionsPanel}>
+            <div style={hStyles.actionsPanel} className="as-hero-actions">
               <button
                 onClick={onOpenListEditor}
                 style={{

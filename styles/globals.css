@@ -930,6 +930,15 @@ a {
     100% { opacity: 1; }
   }
 }
+/* Les boutons d'action du haut de fiche (liste, favori, file, partager)
+   floutent la banniere derriere eux, comme les plaques du profil
+   (15/12/2026, Luc : 13 px). Seulement les boutons de premier niveau : pas
+   ce qu'ils ouvriraient. */
+.as-hero-actions > button,
+.as-hero-actions > div > button {
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
+}
 .as-image-couvre .vds-buffering-indicator {
   display: none;
 }
