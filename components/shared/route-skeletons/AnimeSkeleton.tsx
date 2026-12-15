@@ -31,12 +31,6 @@ export type AnimePeek = {
   description?: string | null;
 };
 
-const ART_MASK = [
-  "linear-gradient(to right, #222 0%, #fff 5%, #fff 100%)",
-  "linear-gradient(to left, #222 0%, #fff 5%, #fff 100%)",
-  "linear-gradient(to top, #222 0%, #fff 10%, #fff 100%)",
-].join(", ");
-
 /** Les cotes de Hero.tsx (hStyles.titleArt / titleArtPlain), dans la même
  *  enveloppe (span en ligne, marge -40) : le logo ne saute pas quand la fiche
  *  prend le relais. L'entrée est lancée ici, la fiche la reprend
@@ -46,21 +40,9 @@ function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string
   // Resté à l'écran jusqu'ici : la fiche qui prend le relais ne rejoue rien.
   useEffect(() => () => logoLeft([logo.url]), [logo.url]);
   const base = { maxHeight: 300, maxWidth: "100%", width: "auto", objectFit: "contain" as const, marginTop: -40 };
+  /* Clearart opaque, sans masque de bords, comme Hero.tsx (15/12/2026). */
   const style =
-    logo.kind === "clearart"
-      ? {
-          ...base,
-          maskImage: ART_MASK,
-          WebkitMaskImage: ART_MASK,
-          maskSize: "100% 100%",
-          WebkitMaskSize: "100% 100%",
-          maskRepeat: "no-repeat",
-          WebkitMaskRepeat: "no-repeat",
-          maskMode: "luminance",
-          maskComposite: "intersect",
-          WebkitMaskComposite: "source-in",
-        }
-      : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
+    logo.kind === "clearart" ? base : { ...base, filter: "drop-shadow(0 14px 36px rgba(0,0,0,0.7))" };
   return (
     <span style={{ display: "inline-block", animation: logoEntranceStyle(delay), willChange: "transform, opacity" }}>
       <style>{MM_FADE_UP_CSS}</style>

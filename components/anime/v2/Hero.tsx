@@ -507,12 +507,8 @@ export default function Hero({
           {/* COL 2 — title art + stats + chips */}
           <div style={hStyles.centerCol}>
             {titleImage && currentTitleUrl ? (
-              /* Wrapper carries the entrance animation. Putting it on
-                 the <img> directly is unreliable: the <img> has a
-                 `mask-image` and in Chromium `transform` interacts
-                 oddly with masked elements (the mask is re-rasterised
-                 each frame, sometimes cancelling visible translation).
-                 The wrapper has no mask so the transform reads cleanly.
+              /* Wrapper carries the entrance animation (it used to dodge
+                 the clearart's edge mask, removed 15/12/2026).
                  `key` forces remount per anime so the animation
                  restarts even when the image is browser-cached. */
               <span
@@ -536,13 +532,9 @@ export default function Hero({
                   role={canCycle ? "button" : undefined}
                   aria-label={canCycle ? t("anime.showNextArtwork") : undefined}
                   title={canCycle ? t("anime.clickForAnotherArtwork") : undefined}
-                  /* Plus de masque de bords sur la clearart (15/12/2026, Luc :
-                     « enleve le truc de transparence ») : il la rendait
-                     translucide sur trois cotes. hStyles.titleArt reste
-                     defini, en attendant le choix d'un vrai adoucissement. */
                   style={{
                     ...(titleImage.kind === "clearart"
-                      ? { ...hStyles.titleArtPlain, filter: undefined }
+                      ? hStyles.titleArt
                       : hStyles.titleArtPlain),
                     cursor: canCycle ? "pointer" : undefined,
                     opacity: fading ? 0 : 1,
@@ -957,48 +949,17 @@ const hStyles: Record<string, CSSProperties> = {
     paddingTop: 75,
     minWidth: 0,
   },
-  titleArt: (() => {
-    /* Subtle fade on LEFT + RIGHT + BOTTOM edges, top stays opaque.
-       Implementation: three stacked CSS linear-gradient masks with
-       `mask-composite: source-in` (= the spec's `intersect`, but the
-       `source-in` spelling actually works on Chromium where the
-       intersect keyword has been broken for years).
-
-       Each gradient is white in the "keep" band and fades to a very
-       dark grey at the cropped edge — never pure black, so the fade
-       is a soft hint rather than a chunky vignette. */
-    const masks = [
-      // left edge fade
-      "linear-gradient(to right, #222 0%, #fff 5%, #fff 100%)",
-      // right edge fade
-      "linear-gradient(to left, #222 0%, #fff 5%, #fff 100%)",
-      // bottom edge fade (top stays opaque)
-      "linear-gradient(to top, #222 0%, #fff 10%, #fff 100%)",
-    ].join(", ");
-    return {
-      maxHeight: 300,
-      maxWidth: "100%",
-      width: "auto",
-      objectFit: "contain",
-      marginTop: -40,
-      maskImage: masks,
-      WebkitMaskImage: masks,
-      maskSize: "100% 100%",
-      WebkitMaskSize: "100% 100%",
-      maskRepeat: "no-repeat",
-      WebkitMaskRepeat: "no-repeat",
-      maskMode: "luminance",
-      WebkitMaskMode: "luminance",
-      // `source-in` = paint the source only where ALL masks are
-      // visible. Composite is applied between adjacent layers, so
-      // with N sources we need N-1 composite ops — `source-in` for
-      // all of them yields the AND of every gradient.
-      maskComposite: "intersect",
-      WebkitMaskComposite: "source-in",
-    } as CSSProperties;
-  })(),
-  /* No mask: used for `logo` titleImages (stylised title typography)
-     where any edge fade would chew letters. */
+  /* La clearart, opaque et sans masque (15/12/2026, Luc : « enleve totalement
+     le code pour la transparence sur le logo »). L'ancien masque de bords
+     (luminance, trois cotes) la rendait translucide. */
+  titleArt: {
+    maxHeight: 300,
+    maxWidth: "100%",
+    width: "auto",
+    objectFit: "contain",
+    marginTop: -40,
+  } as CSSProperties,
+  /* Le logo seul (typographie du titre) : une ombre portee pour le detacher. */
   titleArtPlain: {
     maxHeight: 300,
     maxWidth: "100%",
