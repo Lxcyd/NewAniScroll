@@ -41,6 +41,23 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **`configHls` (étage 2) ne change rien de net** : le départ en qualité max prend le
   segment 1080p de vidmoly (1,7 s contre 0,77 s en `_l` à l'étage 0). C'est le choix de Luc
   (qualité d'abord).
+- **Étage 3 (Vidstack nu)** : anizone 2161, frembed 3569, vidmoly 1579, megaplay 2197 ms. Le
+  moteur du lecteur n'ajoute rien de mesurable.
+- **Étage 4 (vraie page, lecteur choisi par le site, VF sur profil neuf)** : 1623 à 3821 ms à
+  froid. Un clic y lance **8 `/source`** (anizone, frembed, ansembed, megaplay, VF et VO)
+  pour les chips, plus `runtimes` (0,6 s) et `preview` (0,67 s). Un essai (Spy x Family) sans
+  image en 30 s ; rejoué, 1472 ms : l'observateur suit maintenant toutes les `<video>` du
+  lecteur, en cas de bascule.
+- **Le cache faussait tout** (Luc : 8 s puis 200 ms sur le même épisode, Ctrl+Maj+R
+  compris). Le cache HTTP de Chrome est partitionné par site : `Clear-Site-Data: "cache"`
+  ne vide que notre origine, laisse les fichiers des CDN, et bloque la page plusieurs
+  secondes. Essayé puis retiré. À la place : hls.js du banc passe par `FetchLoader` en
+  `no-store`, `/source` et la carte aussi (case « vidéo à froid ») ; retour sur la liste =
+  rechargement (mémoire JS) + caches d'API du service worker + mémoires de lecture (débit,
+  classement, dernier lecteur, échecs). Le natif (anizone) et l'étage 4 échappent à la page :
+  le pilote CDP fait `Network.clearBrowserCache` avant chaque essai. Reste, inévitable : le
+  CDN de l'hôte et le bord de Vercel ont l'épisode chaud au second passage (971 contre
+  2385 ms sur frembed), et Chrome réutilise ses connexions.
 
 ## 14/12/2026 (soir) : les sauts de 5 s sur anizone
 

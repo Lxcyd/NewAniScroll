@@ -185,21 +185,24 @@ export function termineApres(e: Essai, quand: (t: Trace) => void = () => {}): vo
  * seul a la 1re image, ou au bout de 30 s.
  */
 export function suisVraiePage(e: Essai): void {
-  let fin: (() => void) | null = null;
+  /* Toutes les <video> du lecteur : si le premier lecteur echoue, le site bascule
+     sur un autre, parfois dans une nouvelle balise (essai Spy x Family du 15/12,
+     30 s sans image en ne suivant que la premiere). */
+  const suivies = new Map<HTMLVideoElement, () => void>();
   let fait = false;
   const clos = () => {
     if (fait) return;
     fait = true;
     document.removeEventListener("loadstart", surDebut, true);
     window.clearTimeout(abandon);
-    fin?.();
+    suivies.forEach((stop) => stop());
     termineApres(e);
   };
   const surDebut = (ev: Event) => {
     const v = ev.target as HTMLVideoElement;
-    if (fin || v?.tagName !== "VIDEO" || !v.closest(".vds-player")) return;
-    repere(e, "lecteur du site : chargement");
-    fin = suisVideo(e, v, clos);
+    if (fait || v?.tagName !== "VIDEO" || !v.closest(".vds-player") || suivies.has(v)) return;
+    repere(e, suivies.size ? `lecteur du site : autre video (${suivies.size + 1})` : "lecteur du site : chargement");
+    suivies.set(v, suisVideo(e, v, clos));
   };
   document.addEventListener("loadstart", surDebut, true);
   const abandon = window.setTimeout(() => {
