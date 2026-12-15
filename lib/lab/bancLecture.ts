@@ -275,6 +275,10 @@ export function lanceVraiePage(id: number, ep: number, lecteur: string): Essai {
     server: lecteur === "site" ? undefined : lecteur,
   };
   repere(e, "clic");
+  /* Le navigateur ne garde que 250 entrees de minutage : la vraie page (images,
+     scripts) les remplit avant la video, et les etapes de reperesReseau manquent. */
+  performance.clearResourceTimings();
+  performance.setResourceTimingBufferSize(3000);
   suisVraiePage(e);
   return e;
 }
