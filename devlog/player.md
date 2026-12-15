@@ -6,6 +6,50 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 15/12/2026 (soir) : étage 5, la chauffe du site au survol — plan lecture rapide
+
+Plan complet : [docs/LECTURE-RAPIDE-PLAN.md](../docs/LECTURE-RAPIDE-PLAN.md) (règle n°1 :
+aucune perte de qualité ; on respecte les limites des hôtes).
+
+- **Étage 4 avec lecteur imposé** : `?server=<id>` (point 0 du choix de la page) impose le
+  lecteur pour ce chargement sans rien épingler. Étapes relues dans le minutage réseau
+  (tampon de `performance` porté à 3000 entrées, la vraie page le remplissait). Vraie page :
+  ~1,2 s perdues entre l'adresse reçue et le début du chargement du lecteur (frembed,
+  vidmoly, megaplay) ; anizone y va plus vite que l'étage 3 grâce au script du `<head>`.
+- **Étage 5** (lib/lab/etage5.ts) = étage 3 + ce que la fiche fait déjà, lancé au SURVOL
+  (80 ms) ou à l'appui : `warmChain([lecteur], { plein })` (carte et /source en course,
+  extraction, manifestes et 1er segment en mémoire, `<video>` cachée + instance hls.js) ;
+  au clic, BancVidstack la reprend comme UniversalPlayer (`prendsVideo`, `donneHls`,
+  `rejoue`). Une chauffe à la fois ; sortie sans clic → jetée après 1,5 s. Le site avait
+  déjà `testBandwidth: false`, `startFragPrefetch`, progressif pour megaplay/vidmoly/ansembed.
+- **Phase 0 (pilote CDP : DNS, connexion, TLS, attente, téléchargement, protocole)** :
+  - frembed : 1er segment **15,5 Mo** en 1080p, réponse en 66-125 ms puis ~11 Mo/s :
+    c'est du DÉBIT, pas un serveur lent. fMP4 d'un bloc : pas de décodage progressif.
+  - **/source à froid : 0,7 à 2,0 s** (frembed, megaplay), dont `app;dur=223` : le reste est
+    le trajet Cloudflare → Vercel (fonction à `dub1`, Dublin) et les démarrages à froid.
+  - ansembed : CDN vmpx en **HTTP/1.1** (connexion + TLS ~170 ms à chaque nouvelle) ;
+    l'étage 3 y ouvrait deux connexions pour le même master.
+  - anizone : h3, rapide ; Chrome natif attend le **2e segment** (son et image) avant la
+    1re image, et une requête en vol ne se partage pas (00000.ts téléchargé deux fois si
+    préchargé en même temps que la vidéo cachée).
+- **Mesures (1re image en ms depuis le clic, épisodes jamais ouverts)** :
+
+  | lecteur | ét. 3 | ét. 5 clic sec | ét. 5 survol 300 ms | ét. 5 survol 1 s |
+  | --- | --: | --: | --: | --: |
+  | frembed | 2744-4564 | 2661 | 1541 | **860** |
+  | megaplay | 2121-2612 | 1855 | **1057** | 1221 (/source 1,1 s) |
+  | ansembed | 1458-2230 | 2298 | 1406 | **918** |
+  | anizone | 1708-1775 | 1829 | 1227-1629 | — |
+
+  Qualité 1080p partout, sauf anizone : 720p ou 1080p selon `natifHaut()`, qui lit
+  `navigator.connection.downlink` une fois par page — estimation grossière en début de page
+  (même machine : 720p puis 1080p). Défaut du SITE, à trancher par Luc.
+- **Ce qui reste** : /source à froid (0,7-2 s) domine dès que le survol est court → phase 3
+  (plus d'adresses dans la carte, /source au plus près). Puis la chaîne après /source :
+  ansembed 0,6 s (extraction + HTTP/1.1), megaplay 0,85 s (Worker). frembed : le segment
+  de 15 Mo ne se raccourcit pas sans baisser la qualité ; seul un survol plus long l'absorbe.
+  Vu une fois : ~390 ms de fil principal bloqué entre « flux prêt » et la reprise (frembed).
+
 ## 15/12/2026 : banc de lecture par étages, du clic à la 1re image sans la fiche
 
 - **Le banc** : `/fr/lab/lecture` (liste de 15 animes, un bouton par lecteur) puis

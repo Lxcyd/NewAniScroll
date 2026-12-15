@@ -143,6 +143,20 @@ segment. Le lecteur lui-même (Vidstack, configHls) ne coûte rien de mesurable.
 - Qualité ≥ étage 3 sur 100 % des essais.
 - Survol sans clic : au plus 1 épisode chargé, ≤ 1 segment par piste.
 
+## État au 15/12/2026 (soir)
+
+- Phase 0 faite (pilote CDP) ; phase 1 faite au banc (étage 5, chaîne du site au survol) :
+  survol 1 s → 0,86-1,2 s, survol 300 ms → 1,06-1,54 s, en 1080p (étage 3 : 1,5-4,6 s).
+  Détail et chiffres : devlog/player.md.
+- Constats qui réorientent : frembed est limité par le DÉBIT (segment de 15,5 Mo), pas par
+  son serveur ; /source à froid (0,7-2 s) est le premier poste dès que le survol est court ;
+  ansembed est en HTTP/1.1.
+- **22. anizone part en 720p** quand `natifHaut()` lit une estimation de connexion basse
+  (`navigator.connection.downlink`, une fois par page, grossière au chargement). Proposition :
+  décider sur le débit RÉELLEMENT mesuré (`aniscroll:hlsBandwidth`) et ne lire `downlink`
+  qu'à défaut. Touche au site : décision de Luc.
+- Prochaine étape : phase 3 (/source), soumise à Luc.
+
 ## Ordre
 
 Phase 0 → Phase 1 (mesure) → Phase 2 point par point (une case à cocher
