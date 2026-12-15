@@ -24,6 +24,7 @@ if (!essais.length) {
 const SITE = process.env.SITE || "https://dev.aniscroll.com";
 // Temps de survol avant l'appui (ms) : 0 = clic sec, ~300 = une main humaine.
 const SURVOL = Number(process.env.SURVOL || 0);
+const APPROCHE = Number(process.env.APPROCHE || 0);
 const PORT = 9363;
 const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
@@ -129,6 +130,13 @@ for (const essai of essais) {
     const box = await ev(`(() => { const b = document.querySelector('[data-banc="${id}:${lecteur}"]'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     if (!box) { console.log(essai, ": bouton introuvable"); continue; }
     if (process.env.DEBUG) console.log("hydratee", hydratee, "sous le clic :", await ev(`(() => { const e = document.elementFromPoint(${box.x}, ${box.y}); return e ? e.tagName + ' ' + (e.getAttribute('data-banc') || e.className).toString().slice(0, 80) : null; })()`));
+    /* APPROCHE=<ms> : la souris entre d'abord sur la ligne (titre de l'anime),
+       comme une vraie main qui s'approche du bouton (etage 5 : carte + connexions). */
+    if (APPROCHE) {
+      const titre = await ev(`(() => { const r = document.querySelector('[data-banc="${id}:${lecteur}"]').closest('tr').querySelector('td').getBoundingClientRect(); return { x: r.x + 10, y: r.y + r.height / 2 }; })()`);
+      await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: titre.x, y: titre.y });
+      await dors(APPROCHE);
+    }
     // Le survol d'abord (etage 5 : la chauffe part apres 80 ms), puis l'appui.
     await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
     if (SURVOL) await dors(SURVOL);

@@ -523,7 +523,8 @@ async function frembedProbeVariant(manifest, masterUrl) {
   if (!/^\s*#EXTM3U/.test(corps)) {
     return { transient: true, reason: "frembed variant returned a non-playlist body" };
   }
-  return { ok: true };
+  // Le texte aussi : la reponse le transporte au navigateur (cf. `manifestes`).
+  return { ok: true, url, corps };
 }
 
 /**
@@ -728,6 +729,18 @@ async function getFrembedStream(serverKey, aniId, episode) {
         // of its two French subtitle tracks goes with it.
         audioLang: def.audioLang,
         subtitlePref: def.subtitlePref,
+        /* Le master et la 1re variante, DEJA lus par les sondes ci-dessus
+           (15/12/2026, phase 3 du plan lecture rapide) : le navigateur les
+           met en memoire pour hls.js (lib/watch/hlsPreload, semeManifestes) et
+           economise deux allers-retours au CDN (253 + 151 ms mesures). Sans
+           jeton ni Referer, VOD statique : le meme texte pour tout le monde.
+           Plafonne a 64 Ko chacun (la reponse vit aussi en Redis). */
+        manifestes: Object.fromEntries(
+          [
+            [master, probe.manifest],
+            ...(variante?.ok ? [[variante.url, variante.corps]] : []),
+          ].filter(([, t]) => typeof t === "string" && t.length < 65536),
+        ),
       },
     ],
     // Lifted out of the master and handed over as ordinary sidecar tracks —
@@ -1159,8 +1172,12 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
       }
 
       if (!iframeUrl) {
+        /* Le titre n'arrive qu'ici (15/12/2026) : le chemin player_map + copie
+           ne s'en sert pas, il ne l'attend plus (271 ms mesures). */
+        const titre = await title;
+        if (!titre) return null;
         const found = await chrono("heuristique", resolveAnimeSamaHeuristically(
-          serverKey, serverDef, title, episode, episodeIndex, aniId, langPath, mapRow,
+          serverKey, serverDef, titre, episode, episodeIndex, aniId, langPath, mapRow,
           excludeLangs,
         ));
         iframeUrl = found?.url || null;
@@ -2908,8 +2925,11 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
       }
     }
     if (!slug) {
+      // Le titre n'arrive qu'ici (15/12/2026) : player_map, ancre et copie s'en passent.
+      const titre = await title;
+      if (!titre) return null;
       const seasonNum = await detectSeasonNumber(aniId);
-      slug = await findVoiranimeSlug(title, aniId, isVF, seasonNum);
+      slug = await findVoiranimeSlug(titre, aniId, isVF, seasonNum);
       if (trace) trace.resolvedSlug = { seasonNum, slug };
       if (!slug) {
         // No page of its own — try the season it continues. See
@@ -2921,7 +2941,7 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
           // second one.
           viaPrequelOffset = viaPrequel.episode - Number(episode);
         } else {
-          dlog(`[voiranime] No slug found for ${title} (${lang}, S${seasonNum})`);
+          dlog(`[voiranime] No slug found for ${titre} (${lang}, S${seasonNum})`);
           return null;
         }
       }
@@ -4854,10 +4874,13 @@ async function handler(req, res) {
 
   // Anime-Sama (VF + VOSTFR) â€” returns iframe embed URL
   if (ANIMESAMA_SERVERS[server]) {
-    const searchTitle = await chrono("titre", resolveTitle());
-    if (!searchTitle) return sendNotFound("Could not resolve anime title");
+    /* Le titre part SANS etre attendu (phase 3 du plan lecture rapide) : seules
+       les heuristiques d'anime-sama le lisent, le chemin player_map + copie non.
+       Sans titre, elles concluent a l'absence comme avant (404). */
+    const titreP = chrono("titre", resolveTitle());
+    titreP.catch(() => {}); // lu plus loin, ou jamais : pas de rejet orphelin
     const { data, retry, hostDown } = await resolveProvider(() =>
-      chrono("anime-sama", getAnimeSamaIframe(server, searchTitle, episode, aniId)),
+      chrono("anime-sama", getAnimeSamaIframe(server, titreP, episode, aniId)),
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
@@ -4866,10 +4889,11 @@ async function handler(req, res) {
 
   // voiranime.cx (VF + VOSTFR) â€” Madara/WordPress source
   if (VOIRANIME_SERVERS[server]) {
-    const searchTitle = await resolveTitle();
-    if (!searchTitle) return sendNotFound("Could not resolve anime title");
+    // Meme chose qu'anime-sama : le titre part sans etre attendu, seul le dernier recours le lit.
+    const titreP = chrono("titre", resolveTitle());
+    titreP.catch(() => {});
     const { data, retry, hardAbsent, hostDown } = await resolveProvider(() =>
-      getVoiranimeIframe(server, searchTitle, episode, aniId, null),
+      chrono("voir-anime", getVoiranimeIframe(server, titreP, episode, aniId, null)),
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (hardAbsent) return sendNotFound(hardAbsent, { hard: true });

@@ -52,6 +52,21 @@ function frais(e: Entree | undefined): e is Entree {
   return !!e && Date.now() - e.at < PEREMPTION_MS;
 }
 
+/**
+ * Les playlists que le SERVEUR a deja lues (15/12/2026, phase 3 du plan lecture
+ * rapide) : /source frembed sonde le master et sa 1re variante avant de
+ * repondre, et renvoie leur texte (`streams[].manifestes`). Les deposer ici
+ * epargne au navigateur ces deux allers-retours au CDN (253 + 151 ms mesures).
+ * Seulement des playlists (#EXTM3U), et jamais par-dessus une entree fraiche.
+ */
+export function semeManifestes(m: Record<string, string> | null | undefined): void {
+  if (typeof window === "undefined" || !m || typeof m !== "object") return;
+  for (const [url, texte] of Object.entries(m)) {
+    if (typeof texte !== "string" || !/^\s*#EXTM3U/.test(texte) || frais(magasin.get(url))) continue;
+    magasin.set(url, { texte, at: Date.now() });
+  }
+}
+
 /** Va chercher un manifeste et le garde. Sans effet s'il est deja en memoire. */
 export function prechargeManifeste(url: string, opts: { variantes?: number } = {}): void {
   if (typeof window === "undefined" || !url) return;
