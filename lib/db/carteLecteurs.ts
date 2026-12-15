@@ -30,6 +30,7 @@ import { ANIZONE_SERVERS, chipAnizone } from "@/lib/anizone/resolve";
 import { getEpisodeParts } from "@/lib/multipartEpisodes";
 import { carteFraiche, DISPO_VERSION, dispoKey, parseDispo, type Dispo } from "@/lib/watch/dispo";
 import { waitUntil } from "@/lib/http/waitUntil";
+import { chrono } from "@/lib/http/withTiming";
 import { redis } from "@/lib/redis";
 import SERVERS from "@/lib/servers";
 import { getAsLien } from "./asLien";
@@ -336,10 +337,10 @@ export async function ajouteSourceCarte(aniId: number, ep: number, server: strin
  */
 export async function lisInstantane(aniId: number, ep: number, sub: string, brut?: string | null): Promise<Dispo> {
   const cle = dispoKey(aniId, ep, sub);
-  const raw = brut !== undefined ? brut : redis ? await redis.get(cle).catch(() => null) : null;
+  const raw = brut !== undefined ? brut : redis ? await chrono("redis", redis.get(cle).catch(() => null)) : null;
   const d = parseDispo(raw);
   if (carteFraiche(d)) return d;
-  const carte = await construisCarte(aniId, ep, sub);
+  const carte = await chrono("carte", construisCarte(aniId, ep, sub));
   if (!carte) return d;
   /* Un verdict publie a l'instant peut n'etre encore que dans Redis. */
   if (!d.carte) for (const id of d.ok) if (!carte.ok.includes(id) && !carte.absent.includes(id)) carte.ok.push(id);

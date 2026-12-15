@@ -3,6 +3,7 @@ import { setEdgeErrorCache } from "@/lib/http/edgeCache";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { putEpHosts } from "@/lib/db/epHosts";
 import { lisInstantane } from "@/lib/db/carteLecteurs";
+import { withTiming } from "@/lib/http/withTiming";
 import { DISPO_VERSION, dispoKey, parseDispo } from "@/lib/watch/dispo";
 
 /**
@@ -108,7 +109,7 @@ const cleanIds = (arr) =>
       ].slice(0, 40)
     : [];
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!redis) {
     // No cache layer configured — behave as a permanent miss so the client
     // just falls back to its normal probe fan-out.
@@ -229,3 +230,7 @@ export default async function handler(req, res) {
 
   return res.status(405).json({ error: "GET or POST only" });
 }
+
+/* Server-Timing (15/12/2026) : redis, carte (base) — la carte froide a mis 1,3 s
+   sur le geste reel de Luc (fiche en pop-up, clic a 1 s). */
+export default withTiming("availability", handler);

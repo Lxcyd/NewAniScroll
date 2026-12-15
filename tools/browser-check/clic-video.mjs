@@ -34,7 +34,7 @@ ws.onmessage = (m) => {
     ws.send(JSON.stringify({ id: ++n, method: "Page.screencastFrameAck", params: { sessionId: msg.params.sessionId } }));
   }
   else if (msg.method === "Runtime.exceptionThrown") errs.push(msg.params.exceptionDetails?.exception?.description?.slice(0, 300));
-  else if (msg.method === "Network.requestWillBeSent") reqs.push({ t: Date.now(), url: msg.params.request.url, id: msg.params.requestId, pile: (function f(st){ return st ? st.callFrames.slice(0,6).map(c => `${c.functionName||'?'}@${c.url.split('/').pop()}:${c.lineNumber}:${c.columnNumber}`).join(' < ') + (st.parent ? ' || ' + (st.parent.description||'') + ' ' + f(st.parent) : '') : ''; })(msg.params.initiator?.stack) });
+  else if (msg.method === "Network.requestWillBeSent") reqs.push({ t: Date.now(), url: msg.params.request.url, plage: msg.params.request.headers?.Range || msg.params.request.headers?.range || "", id: msg.params.requestId, pile: (function f(st){ return st ? st.callFrames.slice(0,6).map(c => `${c.functionName||'?'}@${c.url.split('/').pop()}:${c.lineNumber}:${c.columnNumber}`).join(' < ') + (st.parent ? ' || ' + (st.parent.description||'') + ' ' + f(st.parent) : '') : ''; })(msg.params.initiator?.stack) });
   else if (msg.method === "Network.loadingFinished") fin.set(msg.params.requestId, "fini " + msg.params.encodedDataLength + " o @" + Date.now());
   else if (msg.method === "Network.loadingFailed") fin.set(msg.params.requestId, "ECHEC " + msg.params.errorText + (msg.params.canceled ? " (annule)" : "") + " @" + Date.now());
 };
@@ -165,7 +165,7 @@ if (process.env.FRAMES) {
 }
 const apres = reqs.filter((r) => r.t >= t0);
 console.log("segments apres le clic :", apres.filter((r) => seg(r.url)).map((r) => `${r.t - t0}ms ${r.url.slice(0, 90)}`).slice(0, 6));
-if (process.env.TOUT) writeFileSync(process.env.TOUT, reqs.map((r) => `+${r.t - tOuvre} ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - tOuvre))} ${r.url.slice(0, 160)}`).join("\n"));
+if (process.env.TOUT) writeFileSync(process.env.TOUT, reqs.map((r) => `+${r.t - tOuvre} ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - tOuvre))} ${r.plage ? "[" + r.plage + "] " : ""}${r.url.slice(0, 160)}`).join("\n"));
 console.log("api apres le clic :", apres.filter((r) => /\/api\/v2|_next\/data|\.m3u8|seasons|chunks|hls/.test(r.url) && !/cover|\.ts\?/.test(r.url)).map((r) => `${r.t - t0}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`).slice(0, 30));
 for (const r of apres.filter((r) => /api\/v2\/source/.test(r.url))) console.log("PILE", r.t - t0, r.url.slice(-50), "\n   ", r.pile.slice(0, 900));
 console.log("CHRONO :", JSON.stringify((await ev("(() => { const tl = window.__tl.slice().sort((a, b) => +a.split(' ')[0] - +b.split(' ')[0]).filter(x => !/ append /.test(x)); const i = tl.findIndex(x => / CLIC$/.test(x)); const b = +tl[i].split(' ')[0]; return tl.slice(i).slice(0, 40).map(x => (+x.split(' ')[0] - b) + 'ms ' + x.split(' ').slice(1).join(' ')); })()")), null, 1));
