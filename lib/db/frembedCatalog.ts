@@ -28,26 +28,8 @@ export type FrembedCatalogRow = {
   kind: "tv" | "movie";
 };
 
-const TABLE = `
-CREATE TABLE IF NOT EXISTS frembed_catalog (
-  anilist_id  INTEGER PRIMARY KEY,
-  tmdb_id     INTEGER NOT NULL,
-  kind        TEXT    NOT NULL,
-  updated_at  INTEGER NOT NULL
-);`;
-
-let tableEnsured = false;
-async function ensureTable(): Promise<void> {
-  if (tableEnsured) return;
-  const db = getTursoClient();
-  if (!db) return;
-  try {
-    await db.execute(TABLE);
-  } catch {
-    /* course entre deux lambdas : la table existe, c'est tout ce qu'on voulait */
-  }
-  tableEnsured = true;
-}
+/* La table `frembed_catalog` (anilist_id, tmdb_id, kind, updated_at) est creee
+   par tools/frembed/sync-catalog.mjs ; le site ne fait que la lire. */
 
 /* Memo par lambda : la liste tient en memoire (quelques centaines d'entiers) et
    ne bouge qu'une fois par nuit. Sans lui, chaque sonde de chip paierait une
@@ -79,26 +61,29 @@ export async function getFrembedAnilistIds(): Promise<Set<number>> {
   if (!db) return new Set();
   enVol = (async () => {
     try {
-      await ensureTable();
-      const r = await db.execute("SELECT anilist_id FROM frembed_catalog");
-      const ids = new Set(r.rows.map((row: any) => Number(row.anilist_id)));
-      /* Plus les titres que la liste publique oublie mais que l'API du lecteur
-         sert (~1/3 des animes hors liste, mesure du 28/09/2026), sondes chaque
-         nuit par le meme script — cf. `frembed_probe`. Table absente (sonde
-         jamais lancee) = on s'en tient a la liste. */
-      try {
-        const s = await db.execute(`
+      /* Phase 3 du plan lecture rapide (15/12/2026) : les deux lectures partent
+         ENSEMBLE, et plus de CREATE TABLE avant (la table vient du script de
+         synchro) : 3 allers-retours Turso en serie -> 1, sur le chemin froid de
+         /source frembed (199 ms mesures). Table absente = erreur = liste vide
+         = ancien chemin, comme avant. */
+      const sondes = db
+        .execute(`
           SELECT f.anilist_id FROM frembed_probe p
           JOIN fribb_map f ON f.tmdb_tv_id = p.tmdb_id
           WHERE p.hosted = 1 AND p.kind = 'tv'
           UNION
           SELECT f.anilist_id FROM frembed_probe p
           JOIN fribb_map f ON f.tmdb_movie_id = p.tmdb_id
-          WHERE p.hosted = 1 AND p.kind = 'movie'`);
-        if (ids.size) for (const row of s.rows as any[]) ids.add(Number(row.anilist_id));
-      } catch {
-        /* pas de sonde : la liste seule */
-      }
+          WHERE p.hosted = 1 AND p.kind = 'movie'`)
+        /* Plus les titres que la liste publique oublie mais que l'API du lecteur
+           sert (~1/3 des animes hors liste, mesure du 28/09/2026), sondes chaque
+           nuit par le meme script — cf. `frembed_probe`. Table absente (sonde
+           jamais lancee) = on s'en tient a la liste. */
+        .catch(() => null);
+      const r = await db.execute("SELECT anilist_id FROM frembed_catalog");
+      const ids = new Set(r.rows.map((row: any) => Number(row.anilist_id)));
+      const s = await sondes;
+      if (ids.size && s) for (const row of s.rows as any[]) ids.add(Number(row.anilist_id));
       for (const id of FREMBED_RETIRES.keys()) ids.delete(id);
       memo = { ids, at: Date.now() };
       return ids;

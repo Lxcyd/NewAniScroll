@@ -1028,7 +1028,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
     // rows let us skip the source entirely instead of re-probing (and possibly
     // re-guessing WRONG) on every cold start.
     const nowS = Math.floor(Date.now() / 1000);
-    const mapRow = await getPlayerMapEntry(aniId, "animesama", langPath);
+    const mapRow = await chrono("player-map", getPlayerMapEntry(aniId, "animesama", langPath));
     if (
       mapRow &&
       (mapRow.status === "absent" || mapRow.status === "broken") &&
@@ -1082,7 +1082,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
       )
     ) {
       const dirSeason = Number((mapRow.seasonDir.match(/saison\s*(\d+)/i) || [])[1] || 1);
-      const expectedSeason = await detectSeasonNumber(aniId);
+      const expectedSeason = await chrono("saison-as", detectSeasonNumber(aniId));
       if (dirSeason !== expectedSeason) {
         dlog(`[anime-sama] player_map ${mapRow.seasonDir} implies S${dirSeason} but resolver says S${expectedSeason} — ignoring poisoned row`);
         // `proven` : on ne soupconne pas, on vient de calculer que le panneau
@@ -1098,10 +1098,10 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
        froid, et 429 pendant la copie nocturne. La copie a deja l'adresse ; le
        HEAD la controle, et un lien mort ou inconnu prend le chemin d'avant. */
     if (mapPanelCoherent && mapRow?.status === "verified" && mapRow.slug && mapRow.seasonDir) {
-      const c = await lienAnsembedCopie(
+      const c = await chrono("lien-copie", lienAnsembedCopie(
         mapRow.slug, mapRow.seasonDir, langPath, Number(episode) + (mapRow.epOffset || 0),
-      );
-      if (c && (await isVidmolyEmbedAlive(c.url))) {
+      ));
+      if (c && (await chrono("embed-vivant", isVidmolyEmbedAlive(c.url)))) {
         dlog(`[anime-sama] copie : ${mapRow.slug}/${mapRow.seasonDir} ep ${episode} -> ${c.url}`);
         return {
           clientExtract: { type: "vidmoly", embedUrl: c.url },
@@ -1135,14 +1135,14 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
         mapRow?.seasonDir &&
         (mapRow.status === "verified" || mapRow.status === "heuristic")
       ) {
-        const fast = await fetchPanelIframe(
+        const fast = await chrono("panneau", fetchPanelIframe(
           mapRow.slug,
           mapRow.seasonDir,
           langPath,
           serverDef,
           episodeIndex + (mapRow.epOffset || 0),
           excludeLangs,
-        );
+        ));
         if (fast.panelOk) {
           resolvedViaMap = true;
           iframeUrl = fast.iframeUrl;
@@ -1159,17 +1159,17 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
       }
 
       if (!iframeUrl) {
-        const found = await resolveAnimeSamaHeuristically(
+        const found = await chrono("heuristique", resolveAnimeSamaHeuristically(
           serverKey, serverDef, title, episode, episodeIndex, aniId, langPath, mapRow,
           excludeLangs,
-        );
+        ));
         iframeUrl = found?.url || null;
         langDir = found?.langDir || null;
         nextAired = found?.nextAired === true;
       }
       if (!iframeUrl) return null;
 
-      const finalized = await finalizeAnimeSamaIframe(serverKey, serverDef, iframeUrl);
+      const finalized = await chrono("finalise", finalizeAnimeSamaIframe(serverKey, serverDef, iframeUrl));
       if (finalized) return nextAired ? { ...finalized, nextAired: true } : finalized;
 
       // Candidat mort. Sans repertoire identifie on ne saurait pas quoi
