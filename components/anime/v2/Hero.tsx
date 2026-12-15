@@ -809,16 +809,24 @@ const hStyles: Record<string, CSSProperties> = {
     // No border-bottom: the banner fade already resolves to var(--bg-0), so a
     // 1px line here just reintroduces the hard seam we're trying to avoid.
   },
+  /* Le calque DEBORDE du Hero, vers le bas (Luc, 15/12 : decoupee au bas du
+     Hero, l'image « passait derriere un voile » au lieu de s'assombrir — son
+     bord montait avec la page). Elle reste donc entiere derriere les onglets
+     et le synopsis : le bloc qui suit le Hero est en `position: relative`
+     (InfoPage, FicheSheet), donc peint APRES ce calque, sans z-index ni
+     contexte d'empilement (la visionneuse d'Artworks, `fixed` sans portail,
+     garde sa place au-dessus de la barre). Le bas du calque fond l'image
+     quand la page a beaucoup defile. */
   bannerClip: {
     position: "absolute",
-    inset: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1600,
     overflow: "clip",
     pointerEvents: "none",
-    /* Le bas de la boite fond l'image descendue au lieu de la trancher net
-       au ras des onglets. Au repos l'image n'y descend pas (360 px de
-       banniere, ~570 de Hero) : rien ne change avant le defilement. */
-    maskImage: "linear-gradient(to bottom, #000 calc(100% - 140px), transparent)",
-    WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 140px), transparent)",
+    maskImage: "linear-gradient(to bottom, #000 calc(100% - 400px), transparent)",
+    WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 400px), transparent)",
   },
   banner: {
     position: "relative",

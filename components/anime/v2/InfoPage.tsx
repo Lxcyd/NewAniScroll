@@ -84,6 +84,9 @@ export default function InfoPage({
 
       <div
         style={{
+          /* Peint au-dessus de la banniere qui reste en place (Hero.tsx,
+             bannerClip) : `relative` sans z-index, pas de contexte d'empilement. */
+          position: "relative",
           maxWidth: 1380,
           margin: "0 auto",
           padding: "0 28px 48px",
