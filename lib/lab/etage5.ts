@@ -159,6 +159,10 @@ async function resousChaud(e: Essai): Promise<Flux> {
   const chaine = warmChain(essais, params, {
     plein: true,
     max: essais.length,
+    /* 1 s au lieu de 2,5 (plan lecture rapide, etape 4, 16/12/2026) : un
+       lecteur sain repond en quelques centaines de ms ; frembed muet sur Solo
+       Leveling ep. 1 coutait 2,3 s avant que vidmoly parte. Au banc d'abord. */
+    douteMs: 1000,
     onStream: (s, d) => {
       parServeur.set(s, d);
       repere(e, `${d?.carte ? "source (carte)" : "source"}${auto ? ` ${s}` : ""}`);
