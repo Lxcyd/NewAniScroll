@@ -174,6 +174,7 @@ export default function BancVoir() {
         )}
         {essai && (
           <div className="mt-3 text-sm">
+            <div className="flex items-start justify-between gap-4">
             <div className="text-white/60">
               {essai.id} ép.{essai.ep} · lecteur {essai.server || essai.lecteur} · étage {essai.etage} · départ{" "}
               {essai.depart}
@@ -184,6 +185,8 @@ export default function BancVoir() {
                   · déjà ouvert : fichiers en cache, temps faussés (case « épisode neuf » ou autre épisode)
                 </span>
               )}
+            </div>
+            <TempsFinal essai={essai} />
             </div>
             {erreur && <div className="mt-1 text-red-400">{erreur}</div>}
             {essai.server?.startsWith("anizone") && (
@@ -229,5 +232,21 @@ export default function BancVoir() {
         )}
       </main>
     </>
+  );
+}
+
+/** Le temps qui compte (Luc, 16/12) : 1re image affichée, et la vidéo qui
+    avance vraiment (« lecture partie »), en ms depuis le clic. */
+function TempsFinal({ essai }: { essai: { reperes: { nom: string; t: number }[] } }) {
+  const t = (nom: string) => essai.reperes.find((r) => r.nom === nom)?.t;
+  const image = t("1re image affichée") ?? t("1re image");
+  const joue = t("lecture partie");
+  return (
+    <div className="shrink-0 text-right tabular-nums" data-banc-final>
+      <div className="text-2xl font-bold">{joue != null ? `${joue} ms` : image != null ? `${image} ms` : "…"}</div>
+      <div className="text-xs text-white/50">
+        1re image {image != null ? `${image} ms` : "…"} · lecture {joue != null ? `${joue} ms` : "…"}
+      </div>
+    </div>
   );
 }

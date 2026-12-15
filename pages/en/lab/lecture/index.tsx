@@ -252,6 +252,7 @@ export default function BancLecture() {
               <th>lecteur</th>
               <th>ét.</th>
               <th>départ</th>
+              <th className="pr-2 text-right">image / lecture</th>
               <th>repères (ms depuis le clic)</th>
             </tr>
           </thead>
@@ -264,6 +265,10 @@ export default function BancLecture() {
                 <td className="pr-2">{court(h.server || h.lecteur)}</td>
                 <td className="pr-2">{h.etage}</td>
                 <td className="pr-2">{h.depart}</td>
+                <td className="whitespace-nowrap pr-2 text-right font-semibold tabular-nums">
+                  {h.reperes.find((r) => r.nom === "1re image affichée" || r.nom === "1re image")?.t ?? "—"} /{" "}
+                  {h.reperes.find((r) => r.nom === "lecture partie")?.t ?? "—"} ms
+                </td>
                 <td>{h.reperes.map((r) => `${r.nom} ${r.t}`).join(" · ")}</td>
               </tr>
             ))}
