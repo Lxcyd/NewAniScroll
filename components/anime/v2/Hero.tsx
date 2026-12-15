@@ -1025,6 +1025,8 @@ const hStyles: Record<string, CSSProperties> = {
     color: "color-mix(in srgb, var(--brand-primary, #ff7a91) 75%, #fff)",
     fontSize: 12,
     fontWeight: 600,
+    WebkitBackdropFilter: "blur(13px)",
+    backdropFilter: "blur(13px)",
   },
   studioChip: {
     display: "flex",
@@ -1034,6 +1036,8 @@ const hStyles: Record<string, CSSProperties> = {
     background: "rgba(74,143,255,0.1)",
     border: "1px solid rgba(74,143,255,0.3)",
     borderRadius: 999,
+    WebkitBackdropFilter: "blur(13px)",
+    backdropFilter: "blur(13px)",
     color: "#7ec8ff",
     fontSize: 12,
     fontWeight: 600,
