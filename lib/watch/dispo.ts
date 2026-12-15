@@ -12,6 +12,7 @@
  * l'autre, trois toasts « n'a pas repondu » — alors que l'instantane les
  * donnait tous trois absents, et Ansembed VO / Vidmoly VO presents.
  */
+import { semeManifestes } from "./hlsPreload";
 
 /* Bump quand la RESOLUTION change, pas seulement ce fichier : voir l'historique
    des versions dans pages/api/v2/availability.js. */
@@ -136,7 +137,11 @@ const ecartees = new Set<string>();
 
 export function sourceCarte(aniId: number | string, episode: number | string, server: string, sub: string): any | null {
   const k = dispoKey(aniId, episode, sub);
-  return (!ecartees.has(`${k}:${server}`) && dispoConnue(aniId, episode, sub)?.sources?.[server]) || null;
+  const s = (!ecartees.has(`${k}:${server}`) && dispoConnue(aniId, episode, sub)?.sources?.[server]) || null;
+  /* Le master frembed que la carte porte (lib/db/frembedEp) : en memoire pour
+     hls.js et la chauffe, un aller-retour au CDN de moins. */
+  for (const x of s?.streams || []) semeManifestes(x?.manifestes);
+  return s;
 }
 
 /** L'adresse de la carte n'a pas joue : /source la remplace pour cet onglet. */

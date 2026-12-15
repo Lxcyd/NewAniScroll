@@ -41,7 +41,21 @@ export const SQL_FREMBED_EP = `SELECT server, data, checked_at FROM frembed_ep W
 export async function putFrembedEp(aniId: number, ep: number, server: string, reponse: any): Promise<any | null> {
   const db = getTursoClient();
   if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep) || !reponse?.streams?.length) return null;
-  const objet = { ...reponse, streams: reponse.streams.map(({ manifestes, ...s }: any) => s) };
+  /* Les petits manifestes seulement (le master, ~1 Ko) : la carte les donne au
+     navigateur avec l'adresse, qui s'epargne un aller-retour au CDN (391 ms,
+     Frieren ep. 19). La playlist de la variante (jusqu'a 64 Ko) reste dehors :
+     elle alourdirait chaque carte. */
+  const petits = (m: any) =>
+    m && typeof m === "object"
+      ? Object.fromEntries(Object.entries(m).filter(([, t]) => typeof t === "string" && t.length <= 4096))
+      : undefined;
+  const objet = {
+    ...reponse,
+    streams: reponse.streams.map(({ manifestes, ...s }: any) => {
+      const m = petits(manifestes);
+      return m && Object.keys(m).length ? { ...s, manifestes: m } : s;
+    }),
+  };
   const data = JSON.stringify(objet);
   if (data.length > 16384) return null;
   try {
