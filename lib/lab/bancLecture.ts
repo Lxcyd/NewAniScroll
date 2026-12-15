@@ -401,6 +401,53 @@ export async function videTout(): Promise<string[]> {
   return fait;
 }
 
+/* ── Episodes deja ouverts ─────────────────────────────────────────────── */
+
+/**
+ * LE SEUL VRAI FROID : UN EPISODE JAMAIS OUVERT (Luc, 15/12 : « apres avoir
+ * charge une fois une video elle charge tres tres rapidement apres »). Ce qui
+ * survit au nettoyage, et qu'aucune page ne peut vider : le cache HTTP de Chrome
+ * pour les fichiers des CDN (segments, playlists, lecteur natif d'anizone,
+ * etage 4, prechauffe de l'etage 5), le cache `/source` du serveur (Redis 20 min)
+ * et la copie du bord. En mode froid, chaque clic prend donc le premier episode
+ * jamais ouvert par le banc avec ce lecteur, a partir de celui demande.
+ * Memoire a part de l'historique : « vider » l'historique ne rend pas un episode
+ * froid.
+ */
+const CLE_OUVERTS = "banc:lecture:ouverts";
+const SITE = new Set(["auto", "site"]);
+
+function ouverts(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CLE_OUVERTS) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Ouvert avec ce lecteur, ou par le site qui a pu le choisir (et inversement). */
+function dejaOuvert(o: Set<string>, id: number, ep: number, lecteur: string): boolean {
+  const p = `${id}:${ep}:`;
+  if (SITE.has(lecteur)) return [...o].some((k) => k.startsWith(p));
+  return o.has(p + lecteur) || o.has(p + "auto") || o.has(p + "site");
+}
+
+/** L'episode a ouvrir : `ep` s'il est neuf, sinon le suivant jamais ouvert (puis depuis 1). `neuf` faux : tous deja vus. */
+export function episodeFroid(id: number, ep: number, max: number, lecteur: string): { ep: number; neuf: boolean } {
+  const o = ouverts();
+  for (let i = 0; i < max; i++) {
+    const n = ((ep - 1 + i) % max) + 1;
+    if (!dejaOuvert(o, id, n, lecteur)) return { ep: n, neuf: true };
+  }
+  return { ep, neuf: false };
+}
+
+export function noteOuvert(id: number, ep: number, lecteur: string): void {
+  const o = ouverts();
+  o.add(`${id}:${ep}:${lecteur}`);
+  localStorage.setItem(CLE_OUVERTS, JSON.stringify([...o]));
+}
+
 /* ── Historique ─────────────────────────────────────────────────────────── */
 
 export type Trace = Omit<Essai, "flux"> & {

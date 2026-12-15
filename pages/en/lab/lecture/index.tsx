@@ -18,7 +18,9 @@ import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import {
   basculeAuClic,
+  episodeFroid,
   historique,
+  noteOuvert,
   lance,
   lanceVraiePage,
   LECTEURS,
@@ -93,9 +95,20 @@ export default function BancLecture() {
     localStorage.setItem("banc:lecture:reglages", JSON.stringify({ etage, depart, froid }));
   }, [etage, depart, froid]);
 
+  /** L'episode que ce bouton ouvrira : en mode froid, le premier jamais ouvert
+      avec ce lecteur (le meme pour le survol, l'appui et le clic). */
+  const epDe = (id: number, lecteur: string) => {
+    const voulu = eps[id] || 1;
+    if (!froid) return voulu;
+    const max = ANIMES.find((a) => a[0] === id)?.[2] || voulu;
+    return episodeFroid(id, voulu, Math.max(max, voulu), etage === 4 && lecteur === "auto" ? "site" : lecteur).ep;
+  };
+
   const ouvre = (id: number, lecteur: string) => {
-    const ep = eps[id] || 1;
     if (!vide) return;
+    const ep = epDe(id, lecteur);
+    noteOuvert(id, ep, etage === 4 && lecteur === "auto" ? "site" : lecteur);
+    if (ep !== (eps[id] || 1)) setEps({ ...eps, [id]: ep });
     if (etage === 4) {
       // La vraie page : `auto` la laisse choisir son lecteur, sinon `?server=` l'impose.
       const e = lanceVraiePage(id, ep, lecteur === "auto" ? "site" : lecteur);
@@ -129,8 +142,10 @@ export default function BancLecture() {
           {vide ? `À froid : ${vide.join(", ")} vidés.` : "Nettoyage des caches…"}
         </p>
         <p className="mt-1 text-xs text-white/40">
-          Étages 0 à 3 : hls.js contourne le cache (case « vidéo à froid »). anizone (lecteur natif) et l'étage 4 (vraie
-          page) lisent le cache de Chrome : pour eux, fenêtre privée ou « Disable cache » dans DevTools.
+          « Vidéo à froid » : chaque clic ouvre le premier épisode JAMAIS ouvert avec ce lecteur à partir de celui
+          demandé (le numéro avance tout seul). Seul vrai froid : les fichiers des CDN restent dans le cache de Chrome et
+          /source dans celui du serveur (20 min), et aucune page ne peut les vider. Les connexions déjà ouvertes, elles,
+          restent chaudes (comme pour un visiteur qui navigue).
         </p>
         <p className="mt-1 text-sm text-white/60">
           Clic sur un lecteur → page de lecture nue. Les temps sont comptés depuis le clic.
@@ -161,7 +176,7 @@ export default function BancLecture() {
               </button>
             ))}
           </label>
-          <label className="flex items-center gap-2" title="hls.js relit manifestes et segments sur le réseau (fetch no-store)">
+          <label className="flex items-center gap-2" title="épisode jamais ouvert à chaque clic, et hls.js relit manifestes et segments sur le réseau (fetch no-store)">
             <input type="checkbox" checked={froid} onChange={(e) => setFroid(e.target.checked)} />
             vidéo à froid
           </label>
@@ -189,8 +204,8 @@ export default function BancLecture() {
                       key={l}
                       data-banc={`${id}:${l}`}
                       onClick={() => ouvre(id, l)}
-                      onPointerEnter={() => etage === 5 && vide && survole(id, eps[id] || 1, l)}
-                      onPointerDown={() => etage === 5 && vide && appuie(id, eps[id] || 1, l)}
+                      onPointerEnter={() => etage === 5 && vide && survole(id, epDe(id, l), l)}
+                      onPointerDown={() => etage === 5 && vide && appuie(id, epDe(id, l), l)}
                       onPointerLeave={() => etage === 5 && quitte()}
                       disabled={!vide || (l === "auto" && etage === 0)}
                       className={`${bouton} bg-white/10 hover:bg-white/25 disabled:opacity-30`}
