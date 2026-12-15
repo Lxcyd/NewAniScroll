@@ -869,6 +869,24 @@ a {
 .as-premiere-off {
   opacity: 0;
 }
+
+/* LA PREMIERE IMAGE ARRIVE EN FONDU (15/12/2026, Luc : « la premiere image
+   apparait sans animation »). Deux chemins la posaient d'un coup : la video
+   cachee de la fiche, reprise par le lecteur avec son image deja peinte
+   (lib/watch/videoGardee), et l'image preparee (PremiereImage). Le voile noir
+   n'avait pas de fondu a faire : il naissait deja efface. Un fondu a l'ENTREE
+   de l'element, depuis le noir du lecteur, comme celui du voile (0,25 s).
+   Une video montee noire (chemin ordinaire) le fait sous le voile : invisible.
+   Garde sous reduced-motion : un fondu n'est pas un mouvement. */
+@keyframes as-apparait {
+  from {
+    opacity: 0;
+  }
+}
+.vds-player [data-media-provider] video,
+.as-premiere.as-apparait {
+  animation: as-apparait 0.25s ease-out;
+}
 .as-image-couvre .vds-buffering-indicator {
   display: none;
 }

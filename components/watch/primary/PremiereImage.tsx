@@ -6,6 +6,11 @@ const useLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 /** Au-dela, une vraie attente : on la signale. */
 const ROUE_MS = 1500;
 
+/* Les images deja montrees : le fondu d'entree (globals.css, as-apparait) ne
+   joue qu'a la PREMIERE apparition. Le canvas passe de l'attente au lecteur
+   dans un nouvel element : le rejouer la ferait clignoter. */
+const montrees = new WeakSet<HTMLCanvasElement>();
+
 /**
  * La premiere image de la video, preparee par la fiche (lib/watch/premiereImage),
  * a la place de tout ecran d'attente. Le canvas est DEPLACE et non recopie :
@@ -13,6 +18,10 @@ const ROUE_MS = 1500;
  */
 export default function PremiereImage({ image, off = false }: { image: Image; off?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [apparait] = useState(() => !montrees.has(image.canvas));
+  useEffect(() => {
+    montrees.add(image.canvas);
+  }, [image]);
   useLayout(() => {
     const boite = ref.current;
     if (!boite) return;
@@ -30,7 +39,7 @@ export default function PremiereImage({ image, off = false }: { image: Image; of
     return () => window.clearTimeout(id);
   }, [off]);
   return (
-    <div className={`as-premiere${off ? " as-premiere-off" : ""}`} aria-hidden>
+    <div className={`as-premiere${apparait ? " as-apparait" : ""}${off ? " as-premiere-off" : ""}`} aria-hidden>
       <div ref={ref} className="h-full w-full" />
       {roue && (
         <div className="absolute inset-0 grid place-items-center">
