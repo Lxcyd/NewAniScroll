@@ -1,0 +1,171 @@
+/**
+ * BANC DE LECTURE PAR ETAGES (15/12/2026, Luc) — /fr/lab/lecture
+ *
+ * But : partir d'un lecteur NU (une source, une <video>) et rajouter les couches
+ * du site une a une, pour voir laquelle coute. Chaque essai pose des reperes
+ * (ms depuis le clic) et les garde dans localStorage pour comparer.
+ *
+ *   etage 0 — /api/v2/source sur le lecteur choisi, hls.js aux reglages d'usine
+ *             (HLS natif pour anizone, extraction navigateur pour vidmoly)
+ *   etage 1 — + la carte des lecteurs (/api/v2/availability) : choix du lecteur
+ *             (`auto`) et adresse deja connue, comme le site
+ *   etage 2 — + les reglages hls.js du site (configHls)
+ *
+ * Rien ici n'est importe par le site : supprimer ce fichier et pages/en/lab/lecture
+ * ne change rien ailleurs.
+ */
+
+import { requestSource } from "@/lib/watch/sourceRequest";
+import { chargeDispo, presents } from "@/lib/watch/dispo";
+import { audioDeDepart, blobMaster, peutLireHlsNatif, pistesNatives } from "@/lib/watch/nativeHls";
+import { playbackUrl } from "@/lib/watch/streamUrl";
+
+export type Repere = { nom: string; t: number };
+export type Flux =
+  | { kind: "hls"; url: string; direct: boolean; server: string; via: string }
+  | { kind: "natif"; url: string; server: string; via: string }
+  | { kind: "erreur"; message: string; server: string };
+
+export type Essai = {
+  cle: string;
+  id: number;
+  ep: number;
+  lecteur: string;
+  etage: number;
+  depart: "clic" | "page";
+  /** performance.now() du clic (0 sur un lien direct : debut de navigation). */
+  t0: number;
+  quand: number;
+  reperes: Repere[];
+  flux: Promise<Flux>;
+  /** Le lecteur reellement pris (utile en `auto`). */
+  server?: string;
+};
+
+/** Lecteurs proposes par la liste, en VO (la couverture la plus large). */
+export const LECTEURS = ["anizone-vo", "frembed-vo", "voiranime-vidmoly-vo", "animesama-ansembed-vo", "megaplay"];
+
+const cleDe = (id: number, ep: number, lecteur: string, etage: number) => `${id}:${ep}:${lecteur}:${etage}`;
+
+let courant: Essai | null = null;
+
+export function repere(e: Essai, nom: string): void {
+  if (e.reperes.some((r) => r.nom === nom)) return;
+  e.reperes.push({ nom, t: Math.round(performance.now() - e.t0) });
+  (window as any).__banc = e;
+  window.dispatchEvent(new CustomEvent("banc:repere"));
+}
+
+/** Demarre la resolution (au clic, ou a l'arrivee sur la page). */
+export function lance(id: number, ep: number, lecteur: string, etage: number, depart: "clic" | "page", t0 = performance.now()): Essai {
+  const e: Essai = {
+    cle: cleDe(id, ep, lecteur, etage),
+    id,
+    ep,
+    lecteur,
+    etage,
+    depart,
+    t0,
+    quand: Date.now(),
+    reperes: [],
+    flux: Promise.resolve({ kind: "erreur", message: "", server: lecteur }),
+  };
+  courant = e;
+  repere(e, depart === "clic" ? "clic" : "page");
+  e.flux = resous(e).catch((err) => ({ kind: "erreur", message: String(err?.message || err), server: e.server || lecteur }));
+  return e;
+}
+
+/** L'essai lance au clic pour cette page, sinon un nouveau (lien direct, rechargement). */
+export function reprends(id: number, ep: number, lecteur: string, etage: number): Essai {
+  if (courant && courant.cle === cleDe(id, ep, lecteur, etage) && performance.now() - courant.t0 < 30_000) return courant;
+  // Lien direct : le chrono part du debut de la navigation.
+  return lance(id, ep, lecteur, etage, "page", 0);
+}
+
+async function resous(e: Essai): Promise<Flux> {
+  let server = e.lecteur;
+  let data: any = null;
+  let via = "source";
+
+  if (e.etage >= 1) {
+    const d = await chargeDispo(e.id, e.ep, "sub");
+    repere(e, "carte");
+    if (server === "auto") server = presents(d)[0] || "";
+    if (server && d?.sources?.[server]) {
+      data = d.sources[server];
+      via = "carte";
+    }
+  }
+  if (!server) return { kind: "erreur", message: "aucun lecteur connu par la carte", server: "auto" };
+  if (server === "auto") return { kind: "erreur", message: "« auto » demande l'etage 1 (la carte)", server };
+  e.server = server;
+
+  if (!data) {
+    const out = await requestSource({ server, aniId: e.id, episode: e.ep, sub: "sub" }, { priority: "high" });
+    repere(e, "source");
+    if (out.kind !== "ok") return { kind: "erreur", message: `/source : ${out.kind}`, server };
+    data = out.data;
+  } else {
+    repere(e, "source (carte)");
+  }
+
+  const ce = data.clientExtract;
+  if (ce?.type === "vidmoly" && ce.embedUrl) {
+    const { extractVidmolyClient } = await import("@/lib/clientVidmoly");
+    const r: any = await extractVidmolyClient(ce.embedUrl);
+    repere(e, "extraction vidmoly");
+    if (!r?.masterUrl) return { kind: "erreur", message: `vidmoly : ${r?.error || "rien"}`, server };
+    return { kind: "hls", url: r.masterUrl, direct: true, server, via };
+  }
+
+  const s = data.streams?.[0] || data.sources?.[0];
+  if (!s) return { kind: "erreur", message: "reponse sans flux", server };
+  if (s.native && peutLireHlsNatif() && !pistesNatives()) {
+    return { kind: "natif", url: blobMaster(s.native, audioDeDepart(s.native, s.audioLang)), server, via };
+  }
+  const url = playbackUrl(s, data.referer);
+  if (!url) return { kind: "erreur", message: "flux local (episode en plusieurs parties)", server };
+  return { kind: "hls", url, direct: !!s.directUrl, server, via };
+}
+
+/* ── Historique ─────────────────────────────────────────────────────────── */
+
+export type Trace = Omit<Essai, "flux"> & { requetes: { nom: string; debut: number; duree: number }[] };
+const CLE_HISTO = "banc:lecture:v1";
+
+export function historique(): Trace[] {
+  try {
+    return JSON.parse(localStorage.getItem(CLE_HISTO) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+/** Les requetes reseau parties depuis le clic (source, carte, manifestes, segments). */
+export function requetesDepuis(t0: number): Trace["requetes"] {
+  return (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+    .filter((r) => r.startTime >= t0 - 5 && /\/api\/v2\/|\.m3u8|\.ts(\?|$)|\.m4s|\.mp4|seg-|embed|proxy/.test(r.name))
+    .slice(0, 25)
+    .map((r) => ({
+      nom: r.name.replace(/^https?:\/\//, "").slice(0, 90),
+      debut: Math.round(r.startTime - t0),
+      duree: Math.round(r.duration),
+    }));
+}
+
+export function enregistre(e: Essai): Trace {
+  const { flux: _f, ...reste } = e;
+  const t: Trace = { ...reste, requetes: requetesDepuis(e.t0) };
+  try {
+    localStorage.setItem(CLE_HISTO, JSON.stringify([t, ...historique()].slice(0, 40)));
+  } catch {
+    /* plein : tant pis */
+  }
+  (window as any).__bancFini = t;
+  return t;
+}
+
+export function videHistorique(): void {
+  localStorage.removeItem(CLE_HISTO);
+}
