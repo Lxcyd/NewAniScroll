@@ -208,7 +208,7 @@ export function fermeLecture(id: number): void {
    repondait pas, plus personne ne prenait le relais et la page de
    lecture repartait a froid. `warmChain` ne lance le suivant que sur une
    mort ou un doute, donc le cas normal coute toujours UNE resolution. */
-async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo | null>): Promise<string[]> {
+export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo | null>): Promise<string[]> {
   const pinned = getAnimeServer(info.id) || getServerPref();
   const order = getEffectiveLangOrder();
   /* Les hotes que l'instantane a prouves SANS source pour cet episode.

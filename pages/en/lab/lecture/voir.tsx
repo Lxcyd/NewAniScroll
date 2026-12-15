@@ -173,6 +173,11 @@ export default function BancVoir() {
               {essai.depart}
               {essai.qualite ? ` · qualité ${essai.qualite}p` : ""}
               {essai.qualiteMax ? ` (max du fichier ${essai.qualiteMax}p)` : ""}
+              {router.query.deja === "1" && (
+                <span className="ml-2 text-amber-300">
+                  · déjà ouvert : fichiers en cache, temps faussés (case « épisode neuf » ou autre épisode)
+                </span>
+              )}
             </div>
             {erreur && <div className="mt-1 text-red-400">{erreur}</div>}
             {essai.server?.startsWith("anizone") && (

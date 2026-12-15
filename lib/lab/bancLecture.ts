@@ -475,6 +475,11 @@ export function episodeFroid(id: number, ep: number, max: number, lecteur: strin
   return { ep, neuf: false };
 }
 
+/** Deja ouvert par le banc avec ce lecteur : ses fichiers sont dans le cache de Chrome. */
+export function estOuvert(id: number, ep: number, lecteur: string): boolean {
+  return dejaOuvert(ouverts(), id, ep, lecteur);
+}
+
 export function noteOuvert(id: number, ep: number, lecteur: string): void {
   const o = ouverts();
   o.add(`${id}:${ep}:${lecteur}`);

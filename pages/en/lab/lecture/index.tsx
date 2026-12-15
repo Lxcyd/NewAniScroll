@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import {
   basculeAuClic,
   episodeFroid,
+  estOuvert,
   historique,
   noteOuvert,
   lance,
@@ -60,6 +61,8 @@ export default function BancLecture() {
   const [etage, setEtage] = useState(0);
   const [depart, setDepart] = useState<"clic" | "page">("clic");
   const [froid, setFroid] = useState(true);
+  /** Avancer seul jusqu'au premier episode jamais ouvert (Luc, 15/12 : non par defaut). */
+  const [neuf, setNeuf] = useState(false);
   const [eps, setEps] = useState<Record<number, number>>({});
   const [histo, setHisto] = useState<Trace[]>([]);
   /** null : nettoyage en cours ; sinon ce qui a ete vide. */
@@ -87,19 +90,20 @@ export default function BancLecture() {
       if (r.etage != null) setEtage(r.etage);
       if (r.depart) setDepart(r.depart);
       if (r.froid === false) setFroid(false);
+      if (r.neuf === true) setNeuf(true);
     } catch {
       /* rien */
     }
   }, []);
   useEffect(() => {
-    localStorage.setItem("banc:lecture:reglages", JSON.stringify({ etage, depart, froid }));
-  }, [etage, depart, froid]);
+    localStorage.setItem("banc:lecture:reglages", JSON.stringify({ etage, depart, froid, neuf }));
+  }, [etage, depart, froid, neuf]);
 
-  /** L'episode que ce bouton ouvrira : en mode froid, le premier jamais ouvert
-      avec ce lecteur (le meme pour le survol, l'appui et le clic). */
+  /** L'episode que ce bouton ouvrira : celui demande ; avec « episode neuf », le
+      premier jamais ouvert avec ce lecteur (le meme au survol, a l'appui, au clic). */
   const epDe = (id: number, lecteur: string) => {
     const voulu = eps[id] || 1;
-    if (!froid) return voulu;
+    if (!neuf) return voulu;
     const max = ANIMES.find((a) => a[0] === id)?.[2] || voulu;
     return episodeFroid(id, voulu, Math.max(max, voulu), etage === 4 && lecteur === "auto" ? "site" : lecteur).ep;
   };
@@ -107,7 +111,10 @@ export default function BancLecture() {
   const ouvre = (id: number, lecteur: string) => {
     if (!vide) return;
     const ep = epDe(id, lecteur);
-    noteOuvert(id, ep, etage === 4 && lecteur === "auto" ? "site" : lecteur);
+    const cle = etage === 4 && lecteur === "auto" ? "site" : lecteur;
+    // Deja ouvert : ses fichiers sont en cache, les temps sont faux (signale sur la page de lecture).
+    const deja = estOuvert(id, ep, cle) ? "&deja=1" : "";
+    noteOuvert(id, ep, cle);
     if (ep !== (eps[id] || 1)) setEps({ ...eps, [id]: ep });
     if (etage === 4) {
       // La vraie page : `auto` la laisse choisir son lecteur, sinon `?server=` l'impose.
@@ -126,7 +133,7 @@ export default function BancLecture() {
       garde();
       basculeAuClic(e);
     } else if (depart === "clic") lance(id, ep, lecteur, etage, "clic");
-    void router.push(`/en/lab/lecture/voir?id=${id}&ep=${ep}&lecteur=${lecteur}&etage=${etage}`);
+    void router.push(`/en/lab/lecture/voir?id=${id}&ep=${ep}&lecteur=${lecteur}&etage=${etage}${deja}`);
   };
 
   const bouton = "rounded px-2 py-1 text-xs font-semibold";
@@ -142,10 +149,9 @@ export default function BancLecture() {
           {vide ? `À froid : ${vide.join(", ")} vidés.` : "Nettoyage des caches…"}
         </p>
         <p className="mt-1 text-xs text-white/40">
-          « Vidéo à froid » : chaque clic ouvre le premier épisode JAMAIS ouvert avec ce lecteur à partir de celui
-          demandé (le numéro avance tout seul). Seul vrai froid : les fichiers des CDN restent dans le cache de Chrome et
-          /source dans celui du serveur (20 min), et aucune page ne peut les vider. Les connexions déjà ouvertes, elles,
-          restent chaudes (comme pour un visiteur qui navigue).
+          Un épisode déjà ouvert garde ses fichiers dans le cache de Chrome (CDN) et /source dans celui du serveur
+          (20 min) : aucune page ne peut les vider. Son essai est signalé « déjà ouvert » sur la page de lecture. La case
+          « épisode neuf » fait avancer le numéro jusqu'au premier jamais ouvert avec ce lecteur.
         </p>
         <p className="mt-1 text-sm text-white/60">
           Clic sur un lecteur → page de lecture nue. Les temps sont comptés depuis le clic.
@@ -179,6 +185,10 @@ export default function BancLecture() {
           <label className="flex items-center gap-2" title="épisode jamais ouvert à chaque clic, et hls.js relit manifestes et segments sur le réseau (fetch no-store)">
             <input type="checkbox" checked={froid} onChange={(e) => setFroid(e.target.checked)} />
             vidéo à froid
+          </label>
+          <label className="flex items-center gap-2" title="le numéro avance seul jusqu'au premier épisode jamais ouvert avec ce lecteur">
+            <input type="checkbox" checked={neuf} onChange={(e) => setNeuf(e.target.checked)} />
+            épisode neuf
           </label>
         </div>
 

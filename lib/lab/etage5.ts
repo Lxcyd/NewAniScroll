@@ -22,6 +22,7 @@
 import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { getPrefetchedSource, sourceKey, warmChain } from "@/lib/watch/sourcePrefetch";
 import { lacheVideo } from "@/lib/watch/videoGardee";
+import { candidatsDe } from "@/lib/watch/lanceLecture";
 import {
   audioDeDepart,
   blobMaster,
@@ -98,17 +99,27 @@ async function resousChaud(e: Essai): Promise<Flux> {
     return d;
   });
   let server = e.lecteur;
-  if (server === "auto" || server === "site") {
-    server = presents(await carte)[0] || "";
+  /* « auto » = le CHOIX DU SITE (15/12, Luc : Frieren partait sur vidmoly 900p,
+     JJK ep 8 sur un vidmoly en « Video Processing » sans relais) : les
+     candidats de la fiche (`candidatsDe` : epingle, dernier lecteur de la serie,
+     ordre de langues, carte), chauffes en CHAINE comme elle le fait — le suivant
+     part si le premier est mort ou douteux. */
+  let essais = [server];
+  const auto = server === "auto" || server === "site";
+  if (auto) {
+    essais = await candidatsDe({ id: e.id }, e.ep, carte);
+    if (!essais.length) essais = presents(await carte).slice(0, 3);
+    server = essais[0] || "";
     if (!server) return { kind: "erreur", message: "aucun lecteur connu par la carte", server: "auto" };
+    repere(e, `candidats : ${essais.join(", ")}`);
   }
   e.server = server;
-  preconnecte(server);
+  essais.forEach(preconnecte);
 
   const params = { aniId: e.id, episode: e.ep, sub };
   const pos = getResumeTime(e.id, e.ep);
   let data: any = null;
-  let essais = [server];
+  const parServeur = new Map<string, any>();
   /* Repli VF (plan, point 8) : la carte dit la VO absente, on prend la VF du
      meme lecteur plutot que d'echouer. */
   void carte.then((d) => {
@@ -116,16 +127,30 @@ async function resousChaud(e: Essai): Promise<Flux> {
       repere(e, "VO absente → VF");
     }
   });
+  let retenu = "";
   await warmChain(essais, params, {
     plein: true,
-    max: 1,
-    onStream: (_s, d) => {
-      data = d;
-      repere(e, d?.carte ? "source (carte)" : "source");
+    max: essais.length,
+    onStream: (s, d) => {
+      parServeur.set(s, d);
+      repere(e, `${d?.carte ? "source (carte)" : "source"}${auto ? ` ${s}` : ""}`);
       const s0 = d?.streams?.[0] || d?.sources?.[0];
       if (s0?.native) chauffeNatif(e, s0, pos);
     },
+    onPlanned: (s) => {
+      retenu = s;
+      if (auto) repere(e, `retenu : ${s}`);
+    },
+    onFailed: (s) => auto && repere(e, `écarté : ${s}`),
   });
+  /* Le retenu par la chaine (flux prouve jouable) ; a defaut, le premier qui a
+     repondu (lecteur impose : sa reponse, meme si son flux a echoue). */
+  if (retenu && parServeur.has(retenu)) server = e.server = retenu;
+  data = parServeur.get(server) || (auto ? null : parServeur.values().next().value) || null;
+  if (!data && auto) {
+    const [s, d] = [...parServeur.entries()][0] || [];
+    if (s) (server = e.server = s), (data = d);
+  }
   if (!data) {
     const d = await carte;
     const vf = server.endsWith("-vo") ? server.slice(0, -3) : "";
