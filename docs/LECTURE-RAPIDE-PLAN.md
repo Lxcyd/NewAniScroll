@@ -208,6 +208,11 @@ anizone 700. Fichiers bruts : scratchpad de session (diag-sec.txt, diag-mega.txt
 - **C (D4)** : les 4 derniers CDN ansembed/vidmoly vus (localStorage
   `aniscroll:cdn-vus`) préconnectés à la fiche et au survol. Invisible au banc
   (profil neuf à chaque essai) : ne sert qu'au visiteur qui revient.
+- **D1b, partie sans Worker** (972c1345) : la carte lit aussi as_lien pour
+  les repères « inconnu » (même batch, 7-11 lignes). Frieren ép. 1 auto, survol
+  ~60 ms : 1581 → 596-873 ms, aucun /source. Couverture faible : seuls les
+  épisodes déjà ouverts ont leur adresse (Frieren 1, 7, 9 ; AoT 10) — le reste
+  est B. Les cartes déjà en Redis ne la voient qu'à leur relecture (≤ 6 h).
 - **E (D7)** : c'était le code de BancVidstack, chargé seulement au rendu.
   Demandé dès l'ouverture de la page : « flux prêt » → « vidstack : prêt »
   = 7-9 ms. Le site précharge déjà le sien (preloadPlayerCode).
