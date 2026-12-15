@@ -46,7 +46,18 @@ export function peutLireHlsNatif(): boolean {
  * donne donc le master D'ORIGINE et on choisit la langue en activant sa piste.
  */
 export function pistesNatives(): boolean {
-  return typeof HTMLMediaElement !== "undefined" && "audioTracks" in HTMLMediaElement.prototype;
+  return (
+    typeof HTMLMediaElement !== "undefined" &&
+    "audioTracks" in HTMLMediaElement.prototype &&
+    /* WEBKIT SEUL (15/12/2026). Un Chrome qui expose aussi `audioTracks`
+       (fonctions experimentales activees : le Chrome de Luc) prenait le chemin
+       de Safari alors qu'il lit tres bien un master en blob: — et y perdait
+       tout le prechauffage d'anizone (aucune video cachee, aucun fichier en
+       avance). Seul WebKit refuse le blob: ; sur iOS, Chrome/Edge/Firefox SONT
+       WebKit et leur UA ne porte pas « Chrome/ » (CriOS, EdgiOS, FxiOS). Meme
+       regle dans le script du <head> (earlySource.ts, NATIF_SCRIPT). */
+    !/Chrome\//.test(navigator.userAgent)
+  );
 }
 
 /** Active la piste son `language` (code complet du master, puis code court,

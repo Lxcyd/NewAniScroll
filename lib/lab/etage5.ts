@@ -178,7 +178,7 @@ async function resousChaud(e: Essai): Promise<Flux> {
   }
   const s = data.streams?.[0] || data.sources?.[0];
   if (!s) return { kind: "erreur", message: "reponse sans flux", server };
-  /* Navigateur qui expose `audioTracks` (Safari, et le Chrome de Luc le 15/12) :
+  /* WebKit (Safari, iOS ; cf. pistesNatives, qui ecarte depuis le 15/12 les Chrome a `audioTracks`) :
      comme UniversalPlayer, le master D'ORIGINE en natif, langue par piste. Il
      partait sur hls.js, que le CDN d'anizone refuse (CORS) : ecran noir. */
   if (s.native && peutLireHlsNatif() && pistesNatives()) {

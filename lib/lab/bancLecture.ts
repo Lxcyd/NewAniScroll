@@ -181,7 +181,7 @@ async function resous(e: Essai): Promise<Flux> {
 
   const s = data.streams?.[0] || data.sources?.[0];
   if (!s) return { kind: "erreur", message: "reponse sans flux", server };
-  // Navigateur a `audioTracks` (Safari, Chrome de Luc) : master d'origine, comme UniversalPlayer.
+  // WebKit (Safari, iOS) : master d'origine, comme UniversalPlayer.
   if (s.native && peutLireHlsNatif() && pistesNatives()) {
     return { kind: "natif", url: s.url, server, via, langue: s.audioLang };
   }

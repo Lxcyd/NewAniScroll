@@ -74,7 +74,8 @@ export type EarlySource = { url: string; promise: Promise<Response> };
  * 15/12/2026), sinon la plus basse >= 720p ; segment `00000.ts` seulement si la lecture part du debut
  * (cf. getResumeTime : reprise >= 5 s et pas dans les 30 dernieres). Si les
  * deux derivent, on precharge une piste que le lecteur ne prendra pas : de la
- * bande passante perdue, jamais une panne. Safari (audioTracks) : rien.
+ * bande passante perdue, jamais une panne. Safari (audioTracks, WebKit seul : un
+ * Chrome qui l'expose lit le blob:, cf. pistesNatives) : rien.
  * `r.clone()` lit une copie : la page relit la reponse d'origine.
  */
 /**
@@ -112,7 +113,7 @@ if(bon&&!la&&!vu++)return;if(bon&&!la)pose(x,x.videoWidth,x.videoHeight);
 if(bon||la||++n>400){clearInterval(id);x.removeAttribute("src");x.load();URL.revokeObjectURL(b);}},30);};
 try{var gn=JSON.parse(sessionStorage.getItem("aniscroll:natif")||"null");if(gn&&gn.cle===cle)decode(gn.inf,gn.uri);}catch(e){}`;
 
-const NATIF_SCRIPT = `if(!("audioTracks" in HTMLMediaElement.prototype)&&document.createElement("video").canPlayType("application/vnd.apple.mpegurl")){
+const NATIF_SCRIPT = `if(!("audioTracks" in HTMLMediaElement.prototype&&!/Chrome\\//.test(navigator.userAgent))&&document.createElement("video").canPlayType("application/vnd.apple.mpegurl")){
 pr.then(function(r){return r.ok?r.clone().json():null;}).then(function(d){
 var src=d&&((d.sources&&d.sources[0])||(d.streams&&d.streams[0]));var n=src&&src.native;if(!n)return;
 var au=n.audios||[],a=null,i;for(i=0;i<au.length&&!a;i++)if(src.audioLang&&au[i].lang===src.audioLang)a=au[i];
