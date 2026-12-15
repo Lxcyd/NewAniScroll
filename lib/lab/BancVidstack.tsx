@@ -87,6 +87,13 @@ export default function BancVidstack({
       onProviderSetup={(provider: any) => {
         if (provider?.video) surVideo(provider.video);
         const g = repriseRef.current;
+        /* Instance reprise de la chauffe : manifeste, playlist et 1er segment sont
+           arrives AVANT (souvent avant le clic) ; ses evenements ne sont que
+           rejoues, et le 1er FRAG_LOADED entendu ici est le segment SUIVANT, mis
+           en reserve apres l'image (Luc, 15/12 : « 1er segment » a 1,5-3 s apres
+           une 1re image a 90 ms). Les vrais temps se relisent dans le minutage
+           reseau a la fin de l'essai (bancLecture, reperesReseau). */
+        const repris = !!g?.hls && provider?.video === g?.video;
         if (g && provider?.video === g.video) {
           repriseRef.current = null;
           g.video.preload = "auto";
@@ -97,12 +104,14 @@ export default function BancVidstack({
         repere(essai, "hls.js chargé");
         const E = hls.constructor.Events;
         hls.on(E.MANIFEST_PARSED, () => {
-          repere(essai, "manifeste");
+          repere(essai, repris ? "manifeste (rejoué)" : "manifeste");
+          const max = Math.max(0, ...(hls.levels || []).map((l: any) => l?.height || 0));
+          if (max) essai.qualiteMax = max;
           if (flux.server === "megaplay") gardeUneFamille(hls);
           poseePlancher(hls);
         });
-        hls.on(E.LEVEL_LOADED, () => repere(essai, "playlist niveau"));
-        hls.on(E.FRAG_LOADED, () => repere(essai, "1er segment"));
+        hls.on(E.LEVEL_LOADED, () => repere(essai, repris ? "playlist niveau (rejouée)" : "playlist niveau"));
+        hls.on(E.FRAG_LOADED, () => repere(essai, repris ? "segment suivant (réserve)" : "1er segment"));
       }}
     >
       <MediaProvider />

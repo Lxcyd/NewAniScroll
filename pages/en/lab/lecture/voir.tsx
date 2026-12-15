@@ -172,6 +172,7 @@ export default function BancVoir() {
               {essai.id} ép.{essai.ep} · lecteur {essai.server || essai.lecteur} · étage {essai.etage} · départ{" "}
               {essai.depart}
               {essai.qualite ? ` · qualité ${essai.qualite}p` : ""}
+              {essai.qualiteMax ? ` (max du fichier ${essai.qualiteMax}p)` : ""}
             </div>
             {erreur && <div className="mt-1 text-red-400">{erreur}</div>}
             {essai.server?.startsWith("anizone") && (

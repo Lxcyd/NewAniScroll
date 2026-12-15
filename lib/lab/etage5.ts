@@ -138,7 +138,8 @@ async function resousChaud(e: Essai): Promise<Flux> {
   }
   data = data || getPrefetchedSource(sourceKey(e.id, e.ep, server, sub));
   if (!data) return { kind: "erreur", message: "/source : rien (absent ou lecteur mort)", server };
-  repere(e, "chauffe lancée");
+  // warmChain rend la main quand TOUT est pret (extraction, manifestes, debut de la video).
+  repere(e, "chauffe finie");
 
   const cleImage = sourceKey(e.id, e.ep, server, sub);
   const ce = data.clientExtract;

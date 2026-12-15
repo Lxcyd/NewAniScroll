@@ -47,6 +47,8 @@ export type Essai = {
   debut?: number;
   /** Hauteur de l'image a la 1re image : la qualite ne doit jamais baisser. */
   qualite?: number;
+  /** La plus haute variante du manifeste (hls.js), pour juger `qualite`. */
+  qualiteMax?: number;
 };
 
 /** Lecteurs proposes par la liste, en VO (la couverture la plus large). */
@@ -227,7 +229,14 @@ export function suisVideo(e: Essai, v: HTMLVideoElement, fini: () => void): () =
 
 /** Range l'essai apres un tour (les dernieres entrees reseau arrivent apres l'image). */
 export function termineApres(e: Essai, quand: (t: Trace) => void = () => {}): void {
-  window.setTimeout(() => quand(enregistre(e)), 300);
+  window.setTimeout(() => {
+    // Etage 5 : manifeste, playlist et 1er segment arrives pendant la chauffe, lus au reseau.
+    if (e.etage === 5) {
+      reperesReseau(e);
+      window.dispatchEvent(new CustomEvent("banc:repere"));
+    }
+    quand(enregistre(e));
+  }, 300);
 }
 
 /**
@@ -274,7 +283,7 @@ export function suisVraiePage(e: Essai): void {
  */
 function reperesReseau(e: Essai): void {
   const rs = (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-    .filter((r) => r.startTime >= e.t0 - 5)
+    .filter((r) => r.startTime >= (e.debut ?? e.t0) - 5)
     .sort((a, b) => a.responseEnd - b.responseEnd);
   const pose = (nom: string, r?: PerformanceResourceTiming) => {
     if (r && !e.reperes.some((x) => x.nom === nom)) e.reperes.push({ nom, t: Math.round(r.responseEnd - e.t0) });
@@ -466,7 +475,14 @@ export function historique(): Trace[] {
 /** Les requetes reseau parties depuis le clic (source, carte, manifestes, segments). */
 export function requetesDepuis(t0: number, depuis = t0): Trace["requetes"] {
   return (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-    .filter((r) => r.startTime >= depuis - 5 && /\/api\/v2\/|\.m3u8|\.ts(\?|$)|\.m4s|\.mp4|seg-|embed|proxy/.test(r.name))
+    /* Les segments aussi quand leur nom ne dit rien (vmbox, 15/12) : toute
+       requete fetch/xhr/video hors code du site. */
+    .filter(
+      (r) =>
+        r.startTime >= depuis - 5 &&
+        (/\/api\/v2\/|\.m3u8|\.ts(\?|$)|\.m4s|\.mp4|seg-|embed|proxy/.test(r.name) ||
+          (/^(fetch|xmlhttprequest|video|other)$/.test(r.initiatorType) && !/\/_next\/|\/api\//.test(r.name))),
+    )
     .slice(0, 30)
     .map((r) => ({
       nom: r.name.replace(/^https?:\/\//, "").slice(0, 90),
