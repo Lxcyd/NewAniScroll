@@ -877,7 +877,9 @@ a {
    n'avait pas de fondu a faire : il naissait deja efface. Un fondu a l'ENTREE
    de l'element, depuis le noir du lecteur, comme celui du voile (0,25 s).
    Une video montee noire (chemin ordinaire) le fait sous le voile : invisible.
-   Garde sous reduced-motion : un fondu n'est pas un mouvement. */
+   Garde sous reduced-motion : un fondu n'est pas un mouvement.
+   0,5 s et une courbe douce (Luc, meme jour : 0,25 s ease-out « un poil
+   rapide » — l'ease-out faisait l'essentiel dans les premieres 50 ms). */
 @keyframes as-apparait {
   from {
     opacity: 0;
@@ -885,7 +887,7 @@ a {
 }
 .vds-player [data-media-provider] video,
 .as-premiere.as-apparait {
-  animation: as-apparait 0.25s ease-out;
+  animation: as-apparait 0.5s cubic-bezier(0.4, 0, 0.6, 1);
 }
 .as-image-couvre .vds-buffering-indicator {
   display: none;
