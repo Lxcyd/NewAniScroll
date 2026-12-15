@@ -22,7 +22,7 @@
 import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { getPrefetchedSource, sourceKey, warmChain } from "@/lib/watch/sourcePrefetch";
 import { lacheVideo } from "@/lib/watch/videoGardee";
-import { audioDeDepart, blobMaster, masterUnePiste, peutLireHlsNatif, pistesNatives } from "@/lib/watch/nativeHls";
+import { audioDeDepart, blobMaster, masterUnePiste, peutLireHlsNatif, pistesNatives, prechargeNatif } from "@/lib/watch/nativeHls";
 import { playbackUrl, preconnectOrigin, PROXY_BASE } from "@/lib/watch/streamUrl";
 import { getResumeTime } from "@/lib/watch/progress";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
@@ -88,9 +88,17 @@ async function resousChaud(e: Essai): Promise<Flux> {
   await warmChain(essais, params, {
     plein: true,
     max: 1,
-    onStream: (s, d) => {
+    onStream: (_s, d) => {
       data = d;
       repere(e, d?.carte ? "source (carte)" : "source");
+      /* anizone : la video native cachee chargerait playlist puis segment, son
+         puis image, un a un. Les quatre partent ici ensemble dans le cache HTTP,
+         AVANT elle, comme le script du <head> de la vraie page (etage 4 : 0,9 s). */
+      const s0 = d?.streams?.[0] || d?.sources?.[0];
+      if (s0?.native) {
+        prechargeNatif(s0, { segments: !(pos > 0) });
+        repere(e, "anizone : 4 fichiers en parallèle");
+      }
     },
   });
   if (!data) {
