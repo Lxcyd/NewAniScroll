@@ -6,6 +6,42 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 15/12/2026 : banc de lecture par étages, du clic à la 1re image sans la fiche
+
+- **Le banc** : `/fr/lab/lecture` (liste de 15 animes, un bouton par lecteur) puis
+  `/fr/lab/lecture/voir` (une `<video>` nue). Le clic lance la résolution puis change de page
+  par le routeur. Étage 0 = `/source` + hls.js d'usine ; 1 = + carte (`/availability`) ;
+  2 = + `configHls` et plancher 720p. Code isolé dans lib/lab/bancLecture.ts, rien du site ne
+  l'importe. Pilote : `node tools/browser-check/banc-lecture.mjs <etage> <id:ep:lecteur>...`
+  (ferme la fenêtre du changelog, attend l'hydratation, sinon le clic tombe dans le vide).
+- **Mesures (dev, profil neuf, épisodes jamais ouverts, 1re image en ms depuis le clic)** :
+
+  | lecteur | ét. 0 | ét. 1 | ét. 2 |
+  | --- | --: | --: | --: |
+  | anizone-vo | 2663 | 1667 | 1751 |
+  | frembed-vo | 3333 | 4815 | 4316 |
+  | vidmoly-vo | 2604 | 1841 | 2688 |
+  | ansembed-vo | 3423 | 3033 | 2872 |
+  | megaplay | 2369 | 1844 | 2326 |
+
+- **Ce qui coûte, dans l'ordre** :
+  1. **`/api/v2/source`** : 0,5 à 1,3 s à chaque clic quand la carte n'a pas l'adresse
+     (frembed, ansembed, megaplay : adresses à jeton). La carte coûte 0,3 à 0,5 s et
+     l'évite pour anizone et vidmoly. Le banc enchaîne carte puis `/source` ; le site les
+     fait courir ensemble (`ouCarte`).
+  2. **Premier segment** : frembed 1,6 à 2,5 s (gros `00001.m4s`, la vidéo attend sa fin),
+     ansembed 1,3 à 1,7 s, vidmoly 0,8 à 1,7 s en 1080p, megaplay 0,8 s par le Worker,
+     anizone 0,4 à 0,6 s.
+  3. **anizone natif** : Chrome enchaîne playlist vidéo → segment vidéo → playlist son →
+     segment son, un à la fois (~1,3 s). Les tirer ensemble au clic (`prechargeNatif`) devrait
+     en rendre la moitié.
+  4. Extraction vidmoly/ansembed : page d'embed 0,2 à 0,27 s ; le master et la playlist de
+     niveau partent DEUX fois en parallèle (extracteur + hls.js), sans coût en temps.
+  5. Négligeables : changement de page 25 à 65 ms ; hls.js chargé en parallèle.
+- **`configHls` (étage 2) ne change rien de net** : le départ en qualité max prend le
+  segment 1080p de vidmoly (1,7 s contre 0,77 s en `_l` à l'étage 0). C'est le choix de Luc
+  (qualité d'abord).
+
 ## 14/12/2026 (soir) : les sauts de 5 s sur anizone
 
 - **Cause** : le lecteur HLS natif de Chrome garde ~10 s d'avance et charge un fichier à la

@@ -1,0 +1,105 @@
+// Pilote le banc /fr/lab/lecture (15/12/2026) : clic reel sur le bouton d'un
+// lecteur dans la liste, attente de `window.__bancFini`, affichage des reperes.
+//
+//   node tools/browser-check/banc-lecture.mjs <etage> <id:ep:lecteur> [<id:ep:lecteur> ...]
+//   ex. node tools/browser-check/banc-lecture.mjs 0 154587:5:anizone-vo 16498:7:megaplay
+//
+//   SITE=https://dev.aniscroll.com (defaut)   DEPART=page : resolution a l'arrivee, pas au clic
+//   DIRECT=1 : lien direct vers la page nue (sans passer par la liste)
+// Un profil Chrome neuf par lancement ; chaque essai reste borne (30 s).
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [etage = "0", ...essais] = process.argv.slice(2);
+if (!essais.length) {
+  console.log("usage : banc-lecture.mjs <etage> <id:ep:lecteur> ...");
+  process.exit(1);
+}
+const SITE = process.env.SITE || "https://dev.aniscroll.com";
+const PORT = 9363;
+const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+  "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
+  "--no-first-run", "--disable-gpu", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1400,900",
+], { stdio: "ignore" });
+const dors = (ms) => new Promise((r) => setTimeout(r, ms));
+let pret = false;
+for (let i = 0; i < 60 && !pret; i++) {
+  pret = await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true, () => false);
+  if (!pret) await dors(300);
+}
+const tab = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let n = 0;
+const attente = new Map();
+ws.onmessage = (m) => {
+  const msg = JSON.parse(m.data);
+  if (msg.id && attente.has(msg.id)) { attente.get(msg.id)(msg); attente.delete(msg.id); }
+};
+const cdp = (method, params = {}) => new Promise((res) => { const id = ++n; attente.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async (expr) => (await cdp("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
+
+await cdp("Page.enable");
+await cdp("Runtime.enable");
+// Sans cette ligne, le pare-feu Cloudflare repond 403 a HeadlessChrome.
+await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
+
+const reglages = JSON.stringify({ etage: Number(etage), depart: process.env.DEPART === "page" ? "page" : "clic" });
+const attendsFin = async () => {
+  for (let i = 0; i < 70; i++) {
+    const t = await ev("window.__bancFini ? JSON.stringify(window.__bancFini) : null");
+    if (t) return JSON.parse(t);
+    await dors(500);
+  }
+  return null;
+};
+
+const lignes = [];
+for (const essai of essais) {
+  const [id, ep, lecteur] = essai.split(":");
+  if (process.env.DIRECT) {
+    await cdp("Page.navigate", { url: `${SITE}/fr/lab/lecture/voir?id=${id}&ep=${ep}&lecteur=${lecteur}&etage=${etage}` });
+  } else {
+    await cdp("Page.navigate", { url: `${SITE}/fr/lab/lecture` });
+    await dors(2500);
+    await ev(`localStorage.setItem("banc:lecture:reglages", ${JSON.stringify(reglages)})`);
+    await cdp("Page.reload");
+    // Hydratee : React a pose ses proprietes sur le bouton (sinon le clic tombe dans le vide).
+    let hydratee = false;
+    for (let i = 0; i < 60 && !hydratee; i++) {
+      await dors(250);
+      hydratee = await ev(`(() => { const b = document.querySelector('[data-banc]'); return !!b && Object.keys(b).some((k) => k.startsWith('__reactProps')); })()`);
+    }
+    // La fenetre du changelog (profil neuf) couvre la liste : la fermer.
+    for (let i = 0; i < 12; i++) {
+      const ferme = await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, button')].find((x) => /Compris/.test(x.innerText)); b?.click(); return !!b; })()`);
+      if (ferme) { await dors(600); break; }
+      await dors(250);
+    }
+    await ev("delete window.__bancFini");
+    // L'episode, puis un vrai clic souris sur le bouton du lecteur.
+    await ev(`(() => { const b = document.querySelector('[data-banc="${id}:${lecteur}"]'); const i = b?.closest('tr')?.querySelector('input'); if (i) { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(i, '${ep}'); i.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
+    await dors(300);
+    const box = await ev(`(() => { const b = document.querySelector('[data-banc="${id}:${lecteur}"]'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    if (!box) { console.log(essai, ": bouton introuvable"); continue; }
+    if (process.env.DEBUG) console.log("hydratee", hydratee, "sous le clic :", await ev(`(() => { const e = document.elementFromPoint(${box.x}, ${box.y}); return e ? e.tagName + ' ' + (e.getAttribute('data-banc') || e.className).toString().slice(0, 80) : null; })()`));
+    await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
+    await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
+  }
+  const t = await attendsFin();
+  if (!t) {
+    const etat = await ev(`JSON.stringify({ url: location.href, banc: window.__banc && window.__banc.reperes, texte: document.body.innerText.slice(0, 300) })`);
+    console.log(essai, ": rien apres 35 s", etat);
+    continue;
+  }
+  const erreur = await ev(`document.querySelector('.text-red-400')?.innerText || ''`);
+  console.log(`\n${essai} (etage ${etage}, lecteur pris ${t.server || "?"})${erreur ? "  ERREUR " + erreur : ""}`);
+  console.log("  " + t.reperes.map((r) => `${r.nom} ${r.t}`).join(" · "));
+  for (const r of t.requetes) console.log(`    +${String(r.debut).padStart(5)} ${String(r.duree).padStart(5)} ms  ${r.nom}`);
+  lignes.push([essai, t.reperes.find((r) => r.nom === "1re image")?.t ?? "—"]);
+}
+console.log("\n1re image (ms depuis le clic) :", lignes.map(([e, v]) => `${e}=${v}`).join("  "));
+ws.close();
+chrome.kill();
