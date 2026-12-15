@@ -16,7 +16,19 @@
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { historique, lance, lanceVraiePage, LECTEURS, repere, videHistorique, videTout, vraiePage, type Trace } from "@/lib/lab/bancLecture";
+import {
+  basculeAuClic,
+  historique,
+  lance,
+  lanceVraiePage,
+  LECTEURS,
+  repere,
+  videHistorique,
+  videTout,
+  vraiePage,
+  type Trace,
+} from "@/lib/lab/bancLecture";
+import { appuie, garde, quitte, survole } from "@/lib/lab/etage5";
 
 /** Deja montee une fois dans ce document : on revient par le routeur. */
 let dejaMontee = false;
@@ -95,7 +107,12 @@ export default function BancLecture() {
       void router.push(vraiePage(id, ep, lecteur));
       return;
     }
-    if (depart === "clic") lance(id, ep, lecteur, etage, "clic");
+    if (etage === 5) {
+      // La chauffe est partie au survol (ou a l'appui) : le chrono passe au clic.
+      const e = appuie(id, ep, lecteur);
+      garde();
+      basculeAuClic(e);
+    } else if (depart === "clic") lance(id, ep, lecteur, etage, "clic");
     void router.push(`/en/lab/lecture/voir?id=${id}&ep=${ep}&lecteur=${lecteur}&etage=${etage}`);
   };
 
@@ -122,7 +139,7 @@ export default function BancLecture() {
         <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
           <label className="flex items-center gap-2">
             Étage
-            {[0, 1, 2, 3, 4].map((n) => (
+            {[0, 1, 2, 3, 4, 5].map((n) => (
               <button key={n} onClick={() => setEtage(n)} className={`${bouton} ${etage === n ? "bg-white text-black" : "bg-white/10"}`}>
                 {n}
               </button>
@@ -134,6 +151,7 @@ export default function BancLecture() {
             {etage === 2 && "2 : + carte + réglages hls.js du site"}
             {etage === 3 && "3 : + Vidstack (moteur du lecteur du site, sans habillage)"}
             {etage === 4 && "4 : la vraie page de lecture (auto : le site choisit ; sinon lecteur imposé)"}
+            {etage === 5 && "5 : étage 3 + la chauffe du site lancée au survol (temps négatifs = avant le clic)"}
           </span>
           <label className="flex items-center gap-2">
             Départ
@@ -171,6 +189,9 @@ export default function BancLecture() {
                       key={l}
                       data-banc={`${id}:${l}`}
                       onClick={() => ouvre(id, l)}
+                      onPointerEnter={() => etage === 5 && vide && survole(id, eps[id] || 1, l)}
+                      onPointerDown={() => etage === 5 && vide && appuie(id, eps[id] || 1, l)}
+                      onPointerLeave={() => etage === 5 && quitte()}
                       disabled={!vide || (l === "auto" && etage === 0)}
                       className={`${bouton} bg-white/10 hover:bg-white/25 disabled:opacity-30`}
                     >

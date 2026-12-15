@@ -43,6 +43,10 @@ export type Essai = {
   flux: Promise<Flux>;
   /** Le lecteur reellement pris (utile en `auto`). */
   server?: string;
+  /** Etage 5 : performance.now() de l'intention (survol), avant le clic. */
+  debut?: number;
+  /** Hauteur de l'image a la 1re image : la qualite ne doit jamais baisser. */
+  qualite?: number;
 };
 
 /** Lecteurs proposes par la liste, en VO (la couverture la plus large). */
@@ -60,7 +64,17 @@ export function repere(e: Essai, nom: string): void {
 }
 
 /** Demarre la resolution (au clic, ou a l'arrivee sur la page). */
-export function lance(id: number, ep: number, lecteur: string, etage: number, depart: "clic" | "page", t0 = performance.now()): Essai {
+export function lance(
+  id: number,
+  ep: number,
+  lecteur: string,
+  etage: number,
+  depart: "clic" | "page",
+  t0 = performance.now(),
+  premier: string = depart === "clic" ? "clic" : "page",
+  /** Etage 5 : la chaine de preparation du site (lib/lab/etage5). */
+  resolveur: (e: Essai) => Promise<Flux> = resous,
+): Essai {
   const e: Essai = {
     cle: cleDe(id, ep, lecteur, etage),
     id,
@@ -74,14 +88,36 @@ export function lance(id: number, ep: number, lecteur: string, etage: number, de
     flux: Promise.resolve({ kind: "erreur", message: "", server: lecteur }),
   };
   courant = e;
-  repere(e, depart === "clic" ? "clic" : "page");
-  e.flux = resous(e).catch((err) => ({ kind: "erreur", message: String(err?.message || err), server: e.server || lecteur }));
+  repere(e, premier);
+  e.flux = resolveur(e).catch((err) => ({ kind: "erreur", message: String(err?.message || err), server: e.server || lecteur }));
   return e;
+}
+
+/** L'essai en cours (etage 5 : celui lance au survol), s'il porte cette cle. */
+export function enCours(id: number, ep: number, lecteur: string, etage: number): Essai | null {
+  return courant && courant.cle === cleDe(id, ep, lecteur, etage) && performance.now() - (courant.debut ?? courant.t0) < 30_000
+    ? courant
+    : null;
+}
+
+/**
+ * Etage 5 : l'essai lance au survol passe a l'heure du clic. Les reperes
+ * d'avant deviennent negatifs (« fait avant le clic »), tout reste compte
+ * depuis le clic comme aux autres etages.
+ */
+export function basculeAuClic(e: Essai): void {
+  const now = performance.now();
+  const d = now - e.t0;
+  e.debut = e.debut ?? e.t0;
+  for (const r of e.reperes) r.t = Math.round(r.t - d);
+  e.t0 = now;
+  repere(e, "clic");
 }
 
 /** L'essai lance au clic pour cette page, sinon un nouveau (lien direct, rechargement). */
 export function reprends(id: number, ep: number, lecteur: string, etage: number): Essai {
-  if (courant && courant.cle === cleDe(id, ep, lecteur, etage) && performance.now() - courant.t0 < 30_000) return courant;
+  const c = enCours(id, ep, lecteur, etage);
+  if (c) return c;
   // Lien direct : le chrono part du debut de la navigation.
   return lance(id, ep, lecteur, etage, "page", 0);
 }
@@ -161,16 +197,32 @@ export function suisVideo(e: Essai, v: HTMLVideoElement, fini: () => void): () =
   ];
   evts.forEach(([n, f]) => v.addEventListener(n, f));
   let vu = false;
+  let arret = false;
   const surImage = () => {
-    if (vu) return;
+    if (vu || arret) return;
     vu = true;
+    e.qualite = v.videoHeight || undefined;
     repere(e, "1re image");
     fini();
   };
   const vv: any = v;
-  if (typeof vv.requestVideoFrameCallback === "function") vv.requestVideoFrameCallback(surImage);
+  if (v.readyState >= 2) {
+    /* Etage 5 : la video arrive DEJA decodee (video cachee de la chauffe). Une
+       video en pause ne presente plus d'image : la sienne se voit des qu'elle
+       est dans la page, a la peinture suivante. */
+    repere(e, "vidéo déjà décodée");
+    const attends = () => {
+      if (arret) return;
+      if (v.isConnected) requestAnimationFrame(() => requestAnimationFrame(surImage));
+      else requestAnimationFrame(attends);
+    };
+    attends();
+  } else if (typeof vv.requestVideoFrameCallback === "function") vv.requestVideoFrameCallback(surImage);
   else v.addEventListener("loadeddata", surImage, { once: true });
-  return () => evts.forEach(([n, f]) => v.removeEventListener(n, f));
+  return () => {
+    arret = true;
+    evts.forEach(([n, f]) => v.removeEventListener(n, f));
+  };
 }
 
 /** Range l'essai apres un tour (les dernieres entrees reseau arrivent apres l'image). */
@@ -351,7 +403,9 @@ export async function videTout(): Promise<string[]> {
 
 /* ── Historique ─────────────────────────────────────────────────────────── */
 
-export type Trace = Omit<Essai, "flux"> & { requetes: { nom: string; debut: number; duree: number }[] };
+export type Trace = Omit<Essai, "flux"> & {
+  requetes: { nom: string; debut: number; duree: number; attente?: number; ko?: number }[];
+};
 const CLE_HISTO = "banc:lecture:v1";
 
 export function historique(): Trace[] {
@@ -363,20 +417,25 @@ export function historique(): Trace[] {
 }
 
 /** Les requetes reseau parties depuis le clic (source, carte, manifestes, segments). */
-export function requetesDepuis(t0: number): Trace["requetes"] {
+export function requetesDepuis(t0: number, depuis = t0): Trace["requetes"] {
   return (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-    .filter((r) => r.startTime >= t0 - 5 && /\/api\/v2\/|\.m3u8|\.ts(\?|$)|\.m4s|\.mp4|seg-|embed|proxy/.test(r.name))
-    .slice(0, 25)
+    .filter((r) => r.startTime >= depuis - 5 && /\/api\/v2\/|\.m3u8|\.ts(\?|$)|\.m4s|\.mp4|seg-|embed|proxy/.test(r.name))
+    .slice(0, 30)
     .map((r) => ({
       nom: r.name.replace(/^https?:\/\//, "").slice(0, 90),
       debut: Math.round(r.startTime - t0),
       duree: Math.round(r.duration),
+      /* Phase 0 du plan : attente de la 1re reponse (latence de l'hote) et
+         taille. 0 sans Timing-Allow-Origin chez l'hote : alors inconnu. */
+      attente: r.responseStart > 0 ? Math.round(r.responseStart - r.startTime) : undefined,
+      ko: r.encodedBodySize ? Math.round(r.encodedBodySize / 1024) : undefined,
     }));
 }
 
 export function enregistre(e: Essai): Trace {
   const { flux: _f, ...reste } = e;
-  const t: Trace = { ...reste, requetes: requetesDepuis(e.t0) };
+  // Etage 5 : les requetes parties au survol, AVANT le clic, comptent aussi (debut negatif).
+  const t: Trace = { ...reste, requetes: requetesDepuis(e.t0, e.debut ?? e.t0) };
   try {
     localStorage.setItem(CLE_HISTO, JSON.stringify([t, ...historique()].slice(0, 40)));
   } catch {

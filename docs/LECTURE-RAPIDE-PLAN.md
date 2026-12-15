@@ -1,0 +1,150 @@
+# Lecture rapide — plan (15/12/2026)
+
+But : la 1re image **sans attente perceptible** après le clic, **sans perdre en
+qualité**, sur tous les lecteurs. Tout se met au point dans le banc
+(`/fr/lab/lecture`, nouvel **étage 5**) ; rien ne touche le site avant que les
+mesures le justifient et que Luc dise oui.
+
+## Règles du chantier
+
+1. **Zéro perte de qualité.** La variante choisie à l'étage 5 doit être au moins
+   celle de l'étage 3 (le banc la note : « qualité : 1080p »). Pas de départ en
+   basse qualité, pas d'image floue, pas de plancher abaissé. On rend la MÊME
+   qualité plus vite.
+2. Survol → préchargement **d'un seul épisode à la fois**, après 80 ms de survol.
+3. Toutes les requêtes indépendantes partent **ensemble**.
+4. Ce qui est chargé est gardé **en mémoire** et **réutilisé tel quel** au clic
+   (le banc compte « servi depuis la chauffe » par fichier).
+5. Préchargement **annulé** dès qu'il devient inutile ; il s'arrête au 1er segment.
+6. Mesures **par lecteur** (frembed, megaplay, ansembed, anizone, vidmoly),
+   épisodes jamais ouverts, médiane de plusieurs essais.
+7. **On respecte les limites des hébergeurs** : on réduit et on étale nos
+   requêtes, on lit leurs 429 (`Retry-After`). Pas de rotation d'IP ni de faux
+   en-têtes pour passer sous un blocage. C'est ce qui garde les lecteurs vivants
+   (ansembed : faux 404 après ~150 requêtes par IP).
+
+## Où part le temps aujourd'hui (étage 3, à froid, ms depuis le clic)
+
+| Lecteur | carte | /source | ensuite | 1re image | goulot |
+| --- | --: | --: | --- | --: | --- |
+| frembed | 546 | 889 | 1er segment 1 508 ms à lui seul | 2 744 | débit de l'hôte sur un gros segment 1080p |
+| megaplay | 221 | 774 | playlist via notre proxy 696, segment 586 | 2 121 | /source + proxy |
+| ansembed | 164 | 611 | extraction 200, manifeste lu 2 fois | 1 458 | série |
+| anizone | 176 | (carte) | son puis image, l'un après l'autre | 1 708 | série |
+
+Tout est **en série** : carte → /source → extraction → manifeste → playlist →
+segment. Le lecteur lui-même (Vidstack, configHls) ne coûte rien de mesurable.
+
+## Phase 0 — Mesurer ce qu'on ne voit pas encore (avant toute optimisation)
+
+- **Latence ou débit ?** Pour chaque requête : DNS, connexion TCP/QUIC, TLS,
+  attente de la 1re réponse (TTFB), téléchargement, taille et protocole
+  (HTTP/1.1, 2 ou 3). Lus par le pilote CDP (`Network.responseReceived` →
+  `timing`), qui les voit même quand l'hôte ne les expose pas à la page
+  (`Timing-Allow-Origin`). Un segment lent par latence se soigne par
+  le parallèle ; un segment lent par débit, par le streaming progressif ou le
+  découpage.
+- **Server-Timing sur `/source`** : Redis, Turso, extraction, région de la
+  fonction. On saura si les 300-600 ms sont du réseau, un démarrage à froid ou
+  du calcul.
+- **Qualité choisie** et **segment de test de débit** : vérifier si hls.js
+  télécharge un segment basse qualité juste pour mesurer le débit (`testBandwidth`).
+  Si oui, c'est un téléchargement perdu à chaque lecture, sur le site aussi.
+- **Comportement des hôtes** : acceptent-ils les requêtes par plage (`Range`) ?
+  Combien de connexions parallèles ? Où sont leurs serveurs (TTFB depuis Paris) ?
+  frembed a-t-il plusieurs miroirs ? Mesure ponctuelle, quelques requêtes.
+
+## Phase 1 — Étage 5 : tout avant le clic, tout en parallèle (banc)
+
+1. **Intention** : survol de 80 ms, puis appui (≈100 ms avant le clic) ; sur
+   téléphone, le toucher. Un nouveau survol annule le précédent ; sortie sans
+   clic → annulation après 1,5 s ; onglet caché → annulation.
+2. **Préconnexion au survol** (`preconnect` + `dns-prefetch`) vers le domaine
+   du lecteur survolé (ansembed, anizone, proxy, domaine frembed du moment),
+   avant même que /source réponde. Aujourd'hui le site ne la pose qu'une fois
+   l'adresse du flux connue (`preconnectOrigin` dans warmStream). Aucun
+   téléchargement. Le navigateur garde ensuite la connexion (HTTP/2-3) pour
+   manifeste et segments : ne jamais casser cette réutilisation (même
+   `credentials`, même mode CORS que le lecteur, sinon Chrome ouvre une
+   seconde connexion).
+3. **Carte et `/source` en même temps.**
+4. **Adresses devinées en parallèle du manifeste** (une erreur = une petite
+   requête perdue, jamais une panne) :
+   - frembed : `video/index.m3u8`, `init.mp4`, `00001.m4s`, piste audio — tout
+     se lit dans le chemin du master : 4 allers-retours → 1 ;
+   - ansembed/vidmoly : la playlist `…_n/index-v1-a1.m3u8` se lit dans le master ;
+   - anizone : `playlist.m3u8` + `00000.ts` son ET image (le script de tête du site).
+5. **Chauffe hls.js** (`startFragPrefetch`) pour ce qui ne se devine pas, **à la
+   qualité que prendra le vrai lecteur** (même config, même plancher).
+6. **Mémoire partagée** : une requête en cours est partagée, pas relancée ; le
+   vrai lecteur lit la mémoire d'abord (le site a déjà `loaderMemoire` pour les
+   manifestes, on l'étend aux segments).
+7. **vidmoly : un seul manifeste** (celui de l'extraction).
+8. **Repli VF** quand la carte dit la VO absente.
+
+## Phase 2 — La même qualité, plus vite (banc)
+
+9. **Streaming progressif** (`progressive: true` d'hls.js, avec le chargeur
+   fetch) : la vidéo se décode PENDANT le téléchargement du segment, pas après.
+   frembed : la 1re image après le premier morceau au lieu des 1,5 s du segment
+   entier. Même fichier, même qualité. Option dite expérimentale chez hls.js :
+   à mesurer et à éprouver (sous-titres, pistes audio).
+10. **Segment découpé en plages parallèles** si l'hôte accepte `Range` et bride
+    par connexion : 2-3 morceaux à la fois, recollés. Même octets, plus vite.
+    Seulement si la phase 0 montre un bridage par connexion.
+11. **Tampon court jusqu'à la 1re image** : le 2e segment ne part qu'après, il
+    ne vole pas la bande passante du 1er. Le tampon normal revient ensuite.
+12. **Course au manifeste** : quand plusieurs lecteurs ont l'épisode dans la
+    langue voulue, demander leurs manifestes (quelques Ko) et prendre le plus
+    rapide à répondre. Aucun segment en double.
+13. **Relance d'un segment trop lent** : si le 1er segment n'a pas commencé
+    après X ms (CDN rotatif de megaplay), une seconde requête part ; la première
+    arrivée gagne, l'autre est annulée.
+14. **Adopter l'instance de chauffe** : Vidstack reprend l'instance hls.js déjà
+    chaude (rien à relire, débit déjà estimé).
+15. **Image décodée avant le clic** : une `<video>` cachée décode la 1re image
+    au survol ; au clic elle est déplacée dans la page (son tampon suit). Seule
+    voie vers un vrai 0 ms. Dépend de ce que Vidstack accepte.
+
+## Phase 3 — Accès plus rapide aux serveurs (côté serveur)
+
+16. **Plus de `/source`** : les copies des lecteurs (ep_hosts, player_map) mettent
+    l'adresse dans la carte pour plus de lecteurs. megaplay en tête si son
+    adresse est stable assez longtemps.
+17. **`/source` au plus près** : cache court au bord (Cloudflare) par épisode, et
+    lecture directe de Redis sans passer par Turso sur le chemin chaud.
+18. **Proxy megaplay** : playlists en cache au bord (TTL court), segments en
+    cache longue durée (immuables). Vérifier si seuls les manifestes ont besoin
+    du proxy (CORS) : segments en direct = un saut de moins et moins de
+    requêtes Worker.
+19. **Bord chauffé pour les nouveautés** : quand la veille voit sortir un épisode
+    populaire, elle demande une fois son 1er segment par le proxy ; le premier
+    visiteur le trouve déjà au bord. Budget borné (quota Worker).
+20. **Early Hints (103)** sur la page de lecture : préconnexion aux hôtes vidéo
+    avant même le HTML.
+21. **Hôte le plus rapide pour CE visiteur** : la mémoire de performances
+    (`aniscroll:serverPerf`) retient le TTFB réel par hôte et départage les
+    lecteurs de même langue.
+
+## Rester sous les limites (et donc rester servis)
+
+| Qui | Limite connue | Ce que le plan fait |
+| --- | --- | --- |
+| ansembed | ~150 req/qq min par IP → faux 404 | extraction dans le navigateur du visiteur (sa propre IP) ; un survol = 1 épisode ; plafond de chauffes par minute |
+| megaplay | 429 si on insiste | lire `Retry-After`, cache au bord, aucune relance en rafale |
+| Worker Cloudflare | requêtes par jour | segments direct si possible, cache au bord, chauffe des nouveautés bornée |
+| Vercel (/source) | Fluid CPU par mois | plus d'adresses dans la carte, cache au bord ; un survol annulé ne relance rien |
+| Upstash / Turso | commandes / lignes lues | aucune nouvelle requête de masse ; les ajouts passent par query-cost.mjs |
+
+## Critères de réussite
+
+- Survol ≥ 300 ms puis clic : 1re image **< 300 ms** (médiane) sur chaque lecteur.
+- Clic sec, sans survol : **−40 %** par rapport à l'étage 3.
+- Qualité ≥ étage 3 sur 100 % des essais.
+- Survol sans clic : au plus 1 épisode chargé, ≤ 1 segment par piste.
+
+## Ordre
+
+Phase 0 → Phase 1 (mesure) → Phase 2 point par point (une case à cocher
+chacun, gain mesuré seul) → Phase 3 (avec Luc : touche au serveur et aux
+quotas) → report sur le site, à part, avec son accord.

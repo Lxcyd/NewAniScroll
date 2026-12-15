@@ -3,7 +3,8 @@
  *
  * Etages 0-2 : une <video> et hls.js. Etage 3 : le moteur Vidstack du site
  * (lib/lab/BancVidstack). L'etage 4 ne passe pas ici : la liste ouvre la vraie
- * page de lecture.
+ * page de lecture. Etage 5 : l'etage 3 qui reprend la chauffe du survol
+ * (lib/lab/etage5).
  * Reprend la resolution lancee au clic par la liste, ou la lance (lien direct :
  * chrono depuis le debut de la navigation). A la premiere image, l'essai et les
  * requetes reseau sont ranges dans l'historique (lib/lab/bancLecture.ts).
@@ -158,7 +159,7 @@ export default function BancVoir() {
         </a>
         {etage >= 3 ? (
           essai && fluxVidstack ? (
-            <BancVidstack essai={essai} flux={fluxVidstack} surVideo={(v) => suis(essai, v)} />
+            <BancVidstack essai={essai} flux={fluxVidstack} surVideo={(v) => suis(essai, v)} chaud={etage === 5} />
           ) : (
             <div className="mt-3 aspect-video w-full bg-black" />
           )
@@ -170,6 +171,7 @@ export default function BancVoir() {
             <div className="text-white/60">
               {essai.id} ép.{essai.ep} · lecteur {essai.server || essai.lecteur} · étage {essai.etage} · départ{" "}
               {essai.depart}
+              {essai.qualite ? ` · qualité ${essai.qualite}p` : ""}
             </div>
             {erreur && <div className="mt-1 text-red-400">{erreur}</div>}
             {essai.server?.startsWith("anizone") && (

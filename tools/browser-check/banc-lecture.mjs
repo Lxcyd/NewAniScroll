@@ -22,6 +22,8 @@ if (!essais.length) {
   process.exit(1);
 }
 const SITE = process.env.SITE || "https://dev.aniscroll.com";
+// Temps de survol avant l'appui (ms) : 0 = clic sec, ~300 = une main humaine.
+const SURVOL = Number(process.env.SURVOL || 0);
 const PORT = 9363;
 const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
@@ -45,8 +47,29 @@ ws.onmessage = (m) => {
   if (msg.id && attente.has(msg.id)) { attente.get(msg.id)(msg); attente.delete(msg.id); }
   else if (msg.method === "Network.responseReceived") {
     const r = msg.params.response;
-    if (/\.m3u8|\.ts(\?|$)|\.m4s|seg-|\/api\/v2\/(source|availability)|proxy/.test(r.url))
-      reponses.push({ url: r.url, cache: r.fromDiskCache || r.fromPrefetchCache || r.fromServiceWorker || r.fromMemoryCache });
+    if (/\.m3u8|\.ts(\?|$)|\.m4s|\.mp4|seg-|embed-|\/api\/v2\/(source|availability)|proxy/.test(r.url)) {
+      /* Phase 0 du plan : chaque requete decoupee (ms). Chrome les donne meme
+         quand l'hote ne les expose pas a la page (Timing-Allow-Origin). */
+      const t = r.timing;
+      const d = (a, b) => (t && t[a] >= 0 && t[b] >= 0 ? Math.round(t[b] - t[a]) : null);
+      reponses.push({
+        id: msg.params.requestId,
+        url: r.url,
+        cache: r.fromDiskCache || r.fromPrefetchCache || r.fromServiceWorker || r.fromMemoryCache,
+        proto: r.protocol,
+        dns: d("dnsStart", "dnsEnd"),
+        connexion: d("connectStart", "connectEnd"),
+        tls: d("sslStart", "sslEnd"),
+        attente: d("sendEnd", "receiveHeadersEnd"),
+        entetes: t ? t.requestTime * 1000 + t.receiveHeadersEnd : null,
+      });
+    }
+  } else if (msg.method === "Network.loadingFinished") {
+    const x = reponses.find((r) => r.id === msg.params.requestId);
+    if (x) {
+      x.ko = Math.round(msg.params.encodedDataLength / 1024);
+      if (x.entetes) x.telechargement = Math.round(msg.params.timestamp * 1000 - x.entetes);
+    }
   }
 };
 const cdp = (method, params = {}) => new Promise((res) => { const id = ++n; attente.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
@@ -106,6 +129,9 @@ for (const essai of essais) {
     const box = await ev(`(() => { const b = document.querySelector('[data-banc="${id}:${lecteur}"]'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     if (!box) { console.log(essai, ": bouton introuvable"); continue; }
     if (process.env.DEBUG) console.log("hydratee", hydratee, "sous le clic :", await ev(`(() => { const e = document.elementFromPoint(${box.x}, ${box.y}); return e ? e.tagName + ' ' + (e.getAttribute('data-banc') || e.className).toString().slice(0, 80) : null; })()`));
+    // Le survol d'abord (etage 5 : la chauffe part apres 80 ms), puis l'appui.
+    await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
+    if (SURVOL) await dors(SURVOL);
     await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
     await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
   }
@@ -116,13 +142,18 @@ for (const essai of essais) {
     continue;
   }
   const erreur = await ev(`document.querySelector('.text-red-400')?.innerText || ''`);
-  console.log(`\n${essai} (etage ${etage}, lecteur pris ${t.server || "?"})${erreur ? "  ERREUR " + erreur : ""}`);
+  console.log(`\n${essai} (etage ${etage}, lecteur pris ${t.server || "?"}, qualite ${t.qualite ? t.qualite + "p" : "?"}${SURVOL ? `, survol ${SURVOL} ms` : ""})${erreur ? "  ERREUR " + erreur : ""}`);
   console.log("  " + t.reperes.map((r) => `${r.nom} ${r.t}`).join(" · "));
   const enCache = reponses.filter((r) => r.cache);
   console.log(`  depuis le cache du navigateur : ${enCache.length}/${reponses.length}${enCache.length ? "  " + enCache.map((r) => r.url.replace(/^https?:\/\//, "").slice(0, 60)).join(" | ") : ""}`);
   for (const r of t.requetes) console.log(`    +${String(r.debut).padStart(5)} ${String(r.duree).padStart(5)} ms  ${r.nom}`);
-  lignes.push([essai, t.reperes.find((r) => r.nom === "1re image")?.t ?? "—"]);
+  // Phase 0 : ou part le temps de chaque requete (ms ; « - » = connexion deja ouverte).
+  console.log("  reseau  proto  dns  conn  tls  attente  telech.    Ko  adresse");
+  const v = (x) => String(x == null || x < 0 ? "-" : x).padStart(4);
+  for (const r of reponses.filter((x) => !x.cache))
+    console.log(`    ${String(r.proto || "?").padEnd(6)} ${v(r.dns)} ${v(r.connexion)} ${v(r.tls)}  ${v(r.attente)}     ${v(r.telechargement)}  ${String(r.ko ?? "?").padStart(5)}  ${r.url.replace(/^https?:\/\//, "").slice(0, 70)}`);
+  lignes.push([essai, t.reperes.find((r) => r.nom === "1re image")?.t ?? "—", t.qualite]);
 }
-console.log("\n1re image (ms depuis le clic) :", lignes.map(([e, v]) => `${e}=${v}`).join("  "));
+console.log("\n1re image (ms depuis le clic) :", lignes.map(([e, v, q]) => `${e}=${v}${q ? ` (${q}p)` : ""}`).join("  "));
 ws.close();
 chrome.kill();

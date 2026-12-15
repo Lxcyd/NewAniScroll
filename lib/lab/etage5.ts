@@ -1,0 +1,173 @@
+/**
+ * ETAGE 5 du banc de lecture (15/12/2026) — docs/LECTURE-RAPIDE-PLAN.md
+ *
+ * L'etage 3 (Vidstack) + la preparation DU SITE, lancee au SURVOL du bouton au
+ * lieu du clic : rien n'est reecrit ici, on branche ce que la fiche fait deja.
+ *
+ *   survol 80 ms → carte (chargeDispo) ET `warmChain([lecteur], { plein })`,
+ *                  qui fait elle-meme :
+ *                    /source en course avec la carte (`ouCarte`),
+ *                    extraction vidmoly,
+ *                    manifestes en memoire (hlsPreload),
+ *                    1er segment + piste son en memoire (segmentPreload),
+ *                    <video> cachee decodee + son instance hls.js (hlsGarde) ;
+ *                  anizone : sa <video> native cachee (prechargeVideoNative).
+ *   clic         → la page reprend la video cachee (BancVidstack en `reprise`),
+ *                  comme UniversalPlayer (prendsVideo / donneHls / rejoue).
+ *
+ * Une seule chauffe a la fois (`gardeVideo` detruit la precedente) ; sortie du
+ * bouton sans clic → abandon apres 1,5 s.
+ */
+
+import { chargeDispo, presents } from "@/lib/watch/dispo";
+import { getPrefetchedSource, sourceKey, warmChain } from "@/lib/watch/sourcePrefetch";
+import { lacheVideo } from "@/lib/watch/videoGardee";
+import { audioDeDepart, blobMaster, masterUnePiste, peutLireHlsNatif, pistesNatives } from "@/lib/watch/nativeHls";
+import { playbackUrl, preconnectOrigin, PROXY_BASE } from "@/lib/watch/streamUrl";
+import { getResumeTime } from "@/lib/watch/progress";
+import { preloadPlayerCode } from "@/lib/watch/playerCode";
+import { enCours, lance, repere, type Essai, type Flux } from "./bancLecture";
+
+export const SURVOL_MS = 80;
+const ABANDON_MS = 1500;
+
+/* Les hotes connus de chaque lecteur : la connexion s'ouvre au survol, avant
+   meme la reponse de /source (plan, phase 1, point 2). frembed change de
+   domaine : le sien se pose quand la source arrive (preconnectOrigin). */
+const HOTES: Record<string, string[]> = {
+  anizone: ["https://seiryuu.vid-cdn.xyz"],
+  "animesama-ansembed": ["https://ansembed.net"],
+  "voiranime-vidmoly": ["https://voembed.net"],
+  megaplay: [],
+};
+function preconnecte(lecteur: string) {
+  const famille = Object.keys(HOTES).find((k) => lecteur.startsWith(k));
+  const hotes = [...(famille ? HOTES[famille] : []), ...(lecteur === "megaplay" ? [PROXY_BASE] : [])];
+  for (const h of hotes) {
+    /* Le <video> natif (anizone) charge SANS CORS : une connexion ouverte en
+       mode anonyme serait d'un autre lot, Chrome en rouvrirait une. */
+    if (famille === "anizone") {
+      if (document.querySelector(`link[rel=preconnect][href="${h}"]:not([crossorigin])`)) continue;
+      const l = document.createElement("link");
+      l.rel = "preconnect";
+      l.href = h;
+      document.head.appendChild(l);
+    } else preconnectOrigin(h);
+  }
+}
+
+/** Les infos d'un flux, a partir de ce que la chauffe a mis en memoire. */
+export type FluxChaud = Exclude<Flux, { kind: "erreur" }> & { cleImage: string; pos: number; natifTexte?: string };
+
+async function resousChaud(e: Essai): Promise<Flux> {
+  const sub = "sub" as const;
+  // La carte part tout de suite : `ouCarte` la fait courir contre /source.
+  const carte = chargeDispo(e.id, e.ep, sub).then((d) => {
+    repere(e, "carte");
+    return d;
+  });
+  let server = e.lecteur;
+  if (server === "auto" || server === "site") {
+    server = presents(await carte)[0] || "";
+    if (!server) return { kind: "erreur", message: "aucun lecteur connu par la carte", server: "auto" };
+  }
+  e.server = server;
+  preconnecte(server);
+
+  const params = { aniId: e.id, episode: e.ep, sub };
+  const pos = getResumeTime(e.id, e.ep);
+  let data: any = null;
+  let essais = [server];
+  /* Repli VF (plan, point 8) : la carte dit la VO absente, on prend la VF du
+     meme lecteur plutot que d'echouer. */
+  void carte.then((d) => {
+    if (server.endsWith("-vo") && d?.absent.includes(server) && !d.absent.includes(server.slice(0, -3))) {
+      repere(e, "VO absente → VF");
+    }
+  });
+  await warmChain(essais, params, {
+    plein: true,
+    max: 1,
+    onStream: (s, d) => {
+      data = d;
+      repere(e, d?.carte ? "source (carte)" : "source");
+    },
+  });
+  if (!data) {
+    const d = await carte;
+    const vf = server.endsWith("-vo") ? server.slice(0, -3) : "";
+    if (vf && d && !d.absent.includes(vf)) {
+      server = e.server = vf;
+      essais = [vf];
+      repere(e, "repli VF");
+      await warmChain(essais, params, { plein: true, max: 1, onStream: (_s, x) => ((data = x), repere(e, "source VF")) });
+    }
+  }
+  data = data || getPrefetchedSource(sourceKey(e.id, e.ep, server, sub));
+  if (!data) return { kind: "erreur", message: "/source : rien (absent ou lecteur mort)", server };
+  repere(e, "chauffe lancée");
+
+  const cleImage = sourceKey(e.id, e.ep, server, sub);
+  const ce = data.clientExtract;
+  if (ce?.type === "vidmoly" && ce.embedUrl) {
+    const { peekWarmVidmoly } = await import("@/lib/clientVidmoly");
+    const master = await peekWarmVidmoly(ce.embedUrl);
+    repere(e, "extraction vidmoly");
+    if (!master) return { kind: "erreur", message: "vidmoly : extraction vide", server };
+    return { kind: "hls", url: master, direct: true, server, via: "chauffe", cleImage, pos } as FluxChaud;
+  }
+  const s = data.streams?.[0] || data.sources?.[0];
+  if (!s) return { kind: "erreur", message: "reponse sans flux", server };
+  if (s.native && peutLireHlsNatif() && !pistesNatives()) {
+    const langue = audioDeDepart(s.native, s.audioLang);
+    return {
+      kind: "natif",
+      url: blobMaster(s.native, langue),
+      server,
+      via: "chauffe",
+      cleImage,
+      pos,
+      natifTexte: masterUnePiste(s.native, langue),
+    } as FluxChaud;
+  }
+  const url = playbackUrl(s, data.referer);
+  if (!url) return { kind: "erreur", message: "flux local (episode en plusieurs parties)", server };
+  return { kind: "hls", url, direct: !!s.directUrl, server, via: "chauffe", cleImage, pos } as FluxChaud;
+}
+
+let minuterie = 0;
+let abandon = 0;
+
+/** Survol : la chauffe part apres SURVOL_MS, une seule a la fois. */
+export function survole(id: number, ep: number, lecteur: string): void {
+  window.clearTimeout(abandon);
+  window.clearTimeout(minuterie);
+  if (enCours(id, ep, lecteur, 5)) return;
+  minuterie = window.setTimeout(() => prechauffe(id, ep, lecteur), SURVOL_MS);
+}
+
+/** Appui : l'intention est sure, on n'attend plus. */
+export function appuie(id: number, ep: number, lecteur: string): Essai {
+  window.clearTimeout(minuterie);
+  window.clearTimeout(abandon);
+  return enCours(id, ep, lecteur, 5) || prechauffe(id, ep, lecteur);
+}
+
+/** Sortie du bouton sans clic : la chauffe est jetee passe ABANDON_MS. */
+export function quitte(): void {
+  window.clearTimeout(minuterie);
+  window.clearTimeout(abandon);
+  abandon = window.setTimeout(() => lacheVideo(), ABANDON_MS);
+}
+
+/** Annule l'abandon programme (le clic est parti). */
+export function garde(): void {
+  window.clearTimeout(abandon);
+}
+
+function prechauffe(id: number, ep: number, lecteur: string): Essai {
+  lacheVideo(); // la precedente, d'un autre bouton
+  preloadPlayerCode(); // le fournisseur HLS de Vidstack et le chargeur a memoire
+  performance.setResourceTimingBufferSize(3000);
+  return lance(id, ep, lecteur, 5, "clic", performance.now(), "survol", resousChaud);
+}
