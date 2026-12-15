@@ -18,8 +18,8 @@
  * ne change rien ailleurs.
  */
 
-import { requestSource } from "@/lib/watch/sourceRequest";
-import { chargeDispo, presents } from "@/lib/watch/dispo";
+import { requestSource, sourceRequestUrl } from "@/lib/watch/sourceRequest";
+import { chargeDispo, parseDispo, presents, type Dispo } from "@/lib/watch/dispo";
 import { audioDeDepart, blobMaster, peutLireHlsNatif, pistesNatives } from "@/lib/watch/nativeHls";
 import { playbackUrl } from "@/lib/watch/streamUrl";
 
@@ -92,7 +92,13 @@ async function resous(e: Essai): Promise<Flux> {
   let via = "source";
 
   if (e.etage >= 1) {
-    const d = await chargeDispo(e.id, e.ep, "sub");
+    // Meme lecture que `chargeDispo`, sans le cache du navigateur en mode froid.
+    const d: Dispo | null = froidActif()
+      ? await fetch(`/api/v2/availability?aniId=${e.id}&episode=${e.ep}&sub=sub`, { cache: "no-store" } as RequestInit)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => (j ? parseDispo({ ...j, ok: j.servers }) : null))
+          .catch(() => null)
+      : await chargeDispo(e.id, e.ep, "sub");
     repere(e, "carte");
     if (server === "auto") server = presents(d)[0] || "";
     if (server && d?.sources?.[server]) {
@@ -105,10 +111,22 @@ async function resous(e: Essai): Promise<Flux> {
   e.server = server;
 
   if (!data) {
-    const out = await requestSource({ server, aniId: e.id, episode: e.ep, sub: "sub" }, { priority: "high" });
-    repere(e, "source");
-    if (out.kind !== "ok") return { kind: "erreur", message: `/source : ${out.kind}`, server };
-    data = out.data;
+    const params = { server, aniId: e.id, episode: e.ep, sub: "sub" as const };
+    if (froidActif()) {
+      /* Meme adresse que le site, mais sans le cache du navigateur (la copie du
+         bord de Vercel, elle, reste : c'est celle qu'a le visiteur suivant). */
+      const r = await fetch(sourceRequestUrl(params), { cache: "no-store", priority: "high" } as RequestInit);
+      repere(e, "source");
+      const corps: any = await r.json().catch(() => null);
+      if (!r.ok || !corps || corps.absent || corps.error)
+        return { kind: "erreur", message: `/source : ${corps?.absent ? "absent" : corps?.error ? "erreur" : r.status}`, server };
+      data = corps;
+    } else {
+      const out = await requestSource(params, { priority: "high" });
+      repere(e, "source");
+      if (out.kind !== "ok") return { kind: "erreur", message: `/source : ${out.kind}`, server };
+      data = out.data;
+    }
   } else {
     repere(e, "source (carte)");
   }
