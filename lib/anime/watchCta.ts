@@ -110,6 +110,16 @@ export function watchCta(
     }
   }
 
+  /* Au-dela du dernier episode (15/12/2026, Akane-banashi : 12/12 vus, statut
+     encore « Prevu ») : « progression + 1 » visait un episode 13 qui n'existe
+     pas, et le lecteur disait « serveur indisponible ». On reste sur le
+     dernier, comme pour une serie a jour. */
+  const total = info.episodes;
+  if (!isNotYetReleased && !isCompleted && !nextEp && total && total > 0 && epNum > total) {
+    epNum = total;
+    href = epUrl(total);
+  }
+
   let comingSoonLine: string | null = null;
   if (isNotYetReleased) {
     const airingAt = info.nextAiringEpisode?.airingAt;

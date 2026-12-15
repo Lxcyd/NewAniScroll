@@ -53,8 +53,13 @@ export function unairedTtl(media: any, epiNumber: unknown): number | null {
   const pasSorti =
     (media.status === "NOT_YET_RELEASED" && (!next?.airingAt || sortSec > 0)) ||
     (next?.episode && sortSec > 0 && numDemande >= next.episode);
-  if (!pasNumero && !pasSorti) return null;
-  return pasNumero ? 3600 : sortSec > 0 ? Math.max(1, Math.min(60, Math.floor(sortSec))) : 60;
+  /* Serie TERMINEE et numero au-dela de son total (15/12/2026 : l'episode 13
+     d'Akane-banashi, 12 episodes, s'ouvrait sur « serveur indisponible »).
+     Seulement FINISHED : une serie en cours peut voir son total corrige. */
+  const auDela =
+    media.status === "FINISHED" && Number(media.episodes) > 0 && Number.isInteger(numDemande) && numDemande > Number(media.episodes);
+  if (!pasNumero && !pasSorti && !auDela) return null;
+  return pasNumero || auDela ? 3600 : sortSec > 0 ? Math.max(1, Math.min(60, Math.floor(sortSec))) : 60;
 }
 
 /** Les props telles que getServerSideProps les rend (valeurs de query : des chaines). */
