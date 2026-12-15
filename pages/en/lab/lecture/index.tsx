@@ -7,10 +7,11 @@
  *
  * A CHAQUE ARRIVEE sur la liste (Luc, 15/12 : un episode deja vu repartait en
  * 200 ms au lieu de 8 s, meme apres Ctrl+Maj+R) : la page se recharge si l'on
- * revient par le routeur (memoire JS du site), puis `videTout` vide le cache
- * HTTP, les caches d'API du service worker et les memoires de lecture. Le CODE
- * (pages du banc, hls.js, Vidstack, page de lecture) est recharge aussitot :
- * on mesure la video a froid, pas le telechargement du site.
+ * revient par le routeur (memoire JS du site), puis `videTout` vide les caches
+ * d'API du service worker et les memoires de lecture ; hls.js contourne le
+ * cache HTTP (case « video a froid »). Le CODE (pages du banc, hls.js,
+ * Vidstack, page de lecture) est recharge aussitot : on mesure la video a
+ * froid, pas le telechargement du site.
  */
 import Head from "next/head";
 import { useRouter } from "next/router";

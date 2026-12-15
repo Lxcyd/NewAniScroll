@@ -255,16 +255,13 @@ const MEMOIRES_SESSION = ["aniscroll:image", "aniscroll:natif"];
 /** Caches d'API du service worker (next.config.js) ; ceux du code restent. */
 const CACHES_SW = ["apis", "apis-static", "others"];
 
-/** Cache HTTP (Clear-Site-Data), caches d'API du service worker, memoires de
-    lecture. Rend ce qui a ete fait, pour l'afficher. */
+/** Caches d'API du service worker et memoires de lecture. Rend ce qui a ete
+    fait, pour l'afficher. PAS de Clear-Site-Data : essaye le 15/12, il bloquait
+    la page plusieurs secondes et laissait les fichiers des CDN en place (le
+    cache HTTP de Chrome est partitionne par site, il ne vide que notre
+    origine). Les fichiers video sont contournes (`reglagesFroids`). */
 export async function videTout(): Promise<string[]> {
   const fait: string[] = [];
-  try {
-    const r = await fetch("/api/lab/vide-cache", { cache: "no-store" });
-    fait.push(r.ok ? "cache HTTP" : `cache HTTP : ${r.status}`);
-  } catch {
-    fait.push("cache HTTP : échec");
-  }
   try {
     let n = 0;
     for (const nom of CACHES_SW) if (await caches.delete(nom)) n++;
