@@ -129,7 +129,30 @@ const ECHECS_MAX = 6;
 const succes = () => {
   echecs = 0;
 };
+/* NAVIGATEUR MORT (16/12/2026). Depuis le 15/12 17:25, un episode (pxi2ewau/11)
+   faisait depasser le delai puis fermer la page de Chrome ; chaque requete
+   suivante echouait alors sur une page morte (« Target page, context or browser
+   has been closed »), le coupe-circuit comptait 6 echecs et le passage
+   s'arretait — a chaque heure, puisque ce titre ouvre la file des suites. Ces
+   echecs-la ne disent rien d'anizone : on relance Chrome (3 fois par passage au
+   plus) et on continue. L'episode fautif reste un trou, repris au passage
+   suivant, sans plus bloquer les autres titres. */
+const NAVIGATEUR_MORT = /Target page, context or browser has been closed|delai depasse \(navigateur\)/;
+let relances = 0;
+async function relanceNavigateur(e) {
+  if (!NAVIGATEUR_MORT.test(e?.message || "") || relances >= 3) return false;
+  relances++;
+  console.log(`  ↻ navigateur relance (${relances}/3) apres : ${e.message.slice(0, 80)}`);
+  await acces.fermer().catch(() => {});
+  const neuf = await installe();
+  if (!neuf) throw new Arret("anizone refuse le navigateur relance");
+  acces = neuf;
+  return true;
+}
+
+/** Rend true si le navigateur a ete relance (l'episode en cause n'est pas reessaye). */
 const echec = async (e) => {
+  if (await relanceNavigateur(e)) return true;
   if (++echecs >= ECHECS_MAX) throw new Arret(`${ECHECS_MAX} echecs d'affilee : anizone instable`);
   // 429 : leur limiteur parle, on lui laisse une minute.
   if (/429/.test(e?.message || "")) await dort(60_000);
@@ -152,8 +175,8 @@ async function serie(slug, depuis = 1) {
       } catch (e) {
         if (e instanceof Bloque) throw e;
         console.log(`  ✗ ${slug}/${ep} : ${e.message}`);
-        await echec(e);
-        if (essai) return { n, complet: false };
+        // Un episode qui a tue le navigateur n'est pas reessaye dans ce passage.
+        if ((await echec(e)) || essai) return { n, complet: false };
         await dort(10_000);
       }
     }
@@ -300,7 +323,7 @@ async function principal() {
 }
 
 console.log("— acces a anizone");
-const acces = await installe();
+let acces = await installe();
 if (!acces) {
   console.error("\n⛔ anizone refuse cette machine par tous les moyens essayes (voir ci-dessus).");
   process.exit(1);
