@@ -5,7 +5,7 @@
  * sur toutes les tranches), puis de temps en temps. N'ECRIT RIEN : il rend un
  * rapport et la liste des (titre, lecteur) a repasser.
  *
- *   npx tsx tools/sondes/audit.mts [--echantillon=2000] [--md=rapport.md] [--json=a-repasser.json]
+ *   npx tsx tools/sondes/audit.mts [--echantillon=2000] [--md=rapport.md] [--json=a-repasser.json] [--si-fini]
  *
  * Quatre controles :
  *  1. AVANCEMENT : curseurs par tranche, titres et episodes sondes par lecteur.
@@ -41,6 +41,11 @@ const arg = (n: string, d?: string) => {
 const ECHANTILLON = Number(arg("echantillon", "2000"));
 const MD = arg("md");
 const JSON_OUT = arg("json");
+/* --si-fini : ne rend le rapport (--md, --json) que si les TRANCHES tranches ont
+   fini leur premier tour. Lance chaque jour par veille-lecteurs.yml (job audit),
+   qui ouvre alors l'issue de rappel une seule fois. */
+const SI_FINI = process.argv.includes("--si-fini");
+const TRANCHES = Number(arg("tranches", "4"));
 
 const { createClient } = await import("@libsql/client");
 const { copiesSeules } = await import("../../lib/db/carteLecteurs");
@@ -61,7 +66,15 @@ dis("## 1. Avancement\n");
 dis("| tranche | tour | popularité atteinte | mis à jour |\n| --- | --: | --: | --- |");
 for (const c of cur.rows)
   dis(`| ${c.tranche} | ${c.tour} | ${c.popularite} | ${new Date(Number(c.maj) * 1000).toISOString().slice(0, 16)} |`);
-if (cur.rows.some((c: any) => Number(c.tour) < 1)) dis("\n⚠ Au moins une tranche n'a pas fini son premier tour : l'audit est partiel.");
+/* `tour` vaut 1 pendant le premier tour du catalogue, 2 une fois la tranche revenue au debut. */
+const fini = cur.rows.length >= TRANCHES && cur.rows.every((c: any) => Number(c.tour) >= 2);
+if (!fini) {
+  dis("\n⚠ Au moins une tranche n'a pas fini son premier tour : l'audit est partiel.");
+  if (SI_FINI) {
+    console.log("--si-fini : premier tour pas fini, pas de rapport.");
+    process.exit(0);
+  }
+}
 
 const eh = await db.execute("SELECT ani_id, sub, ep, server, ok, checked_at FROM ep_hosts WHERE source = 'veille'");
 type V = { ani: number; sub: string; ep: number; server: string; ok: number; at: number };

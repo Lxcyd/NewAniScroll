@@ -175,3 +175,61 @@ jobs:
                 await github.rest.issues.update({ owner, repo, issue_number: i.number, state: "closed" });
               }
             }
+
+  # RAPPEL D'AUDIT (16/12/2026, demande de Luc) : quand les 4 tranches ont fini
+  # leur premier tour du catalogue, tools/sondes/audit.mts (lecture seule) rend
+  # son rapport et une issue « Audit de la veille des lecteurs » l'apporte a
+  # Luc, UNE fois (label audit-veille). Avant : 4 lignes lues, rien d'autre.
+  audit:
+    needs: veille
+    if: ${{ always() && inputs.ancienne != true && inputs.dry != true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deja rappele ?
+        id: deja
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const l = await github.rest.issues.listForRepo({ owner, repo, state: "all", labels: "audit-veille", per_page: 1 });
+            core.setOutput("oui", l.data.length ? "1" : "");
+      - uses: actions/checkout@v5
+        if: ${{ !steps.deja.outputs.oui }}
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        if: ${{ !steps.deja.outputs.oui }}
+        with:
+          node-version: "22"
+          cache: "npm"
+      - if: ${{ !steps.deja.outputs.oui }}
+        run: npm ci --ignore-scripts
+      - name: Audit si le premier tour est fini
+        if: ${{ !steps.deja.outputs.oui }}
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: npx --yes tsx tools/sondes/audit.mts --si-fini --md=rapport.md --json=a-repasser.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !steps.deja.outputs.oui && hashFiles('rapport.md') != '' }}
+        with:
+          name: audit-veille
+          path: |
+            rapport.md
+            a-repasser.json
+          retention-days: 90
+      - name: Issue de rappel
+        if: ${{ !steps.deja.outputs.oui && hashFiles('rapport.md') != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const { owner, repo } = context.repo;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            try { await github.rest.issues.createLabel({ owner, repo, name: "audit-veille", color: "0e8a16" }); } catch {}
+            const rapport = fs.readFileSync("rapport.md", "utf8").slice(0, 60000);
+            await github.rest.issues.create({ owner, repo, labels: ["audit-veille"],
+              title: "Audit de la veille des lecteurs : premier tour du catalogue fini",
+              body: `@${owner}\n\nLe premier tour est fini : a relire avec Claude (« fais l'audit de la veille »). ` +
+                    `Liste a repasser : artefact audit-veille du [passage](${run}). ` +
+                    `Reste le volet OP/ED (python -m eval.status, check_coherence.py).\n\n${rapport}` });
