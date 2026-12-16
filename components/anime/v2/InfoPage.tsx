@@ -1,5 +1,6 @@
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Hero from "./Hero";
+import { fonduBarre } from "@/lib/ui/fonduBarre";
 import Tabs from "./Tabs";
 import Recommendations from "./Recommendations";
 import { FanartsMeta, SeasonInfo, TitleImage } from "./helpers";
@@ -83,6 +84,8 @@ export default function InfoPage({
       />
 
       <div
+        ref={fonduBarre}
+        className="as-fondu-barre"
         style={{
           /* Peint au-dessus de la banniere qui reste en place (Hero.tsx,
              bannerClip) : `relative` sans z-index, pas de contexte d'empilement. */

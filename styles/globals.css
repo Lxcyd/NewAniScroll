@@ -930,6 +930,23 @@ a {
     100% { opacity: 1; }
   }
 }
+/* LE CONTENU S'EFFACE SOUS LA BARRE (16/12/2026, Luc ; lib/ui/fonduBarre.ts).
+   Sur la fiche, la barre reste transparente ; chaque bloc qui defile se dissout
+   entre le bas de la barre (--as-nav-h, 64 px) et 64 px plus bas. `--as-fo` = la
+   distance du haut du bloc au-dessus du haut de l'ecran, posee a chaque image. */
+html.as-nav-fondu .as-navbar {
+  background-color: transparent !important;
+}
+html.as-nav-fondu .as-fondu-barre {
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--as-fo, -9999px) + 60px), #000 calc(var(--as-fo, -9999px) + 124px));
+  mask-image: linear-gradient(180deg, transparent calc(var(--as-fo, -9999px) + 60px), #000 calc(var(--as-fo, -9999px) + 124px));
+}
+/* Un calque fixe rendu dans un bloc masque (visionneuse d'Artworks) serait
+   masque avec lui : le masque tombe tant qu'il est ouvert. */
+html.as-nav-fondu .as-fondu-barre:has(.as-hors-fondu) {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 /* Les boutons d'action du haut de fiche (liste, favori, file, partager)
    floutent la banniere derriere eux, comme les plaques du profil
    (15/12/2026, Luc : 13 px). Seulement les boutons de premier niveau : pas
