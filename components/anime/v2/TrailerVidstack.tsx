@@ -1,7 +1,7 @@
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 import { MediaPlayer, MediaProvider, useMediaPlayer, type MediaPlayerInstance } from "@vidstack/react";
-import { SunIcon } from "@vidstack/react/icons";
+import { MdWbSunny } from "react-icons/md";
 import { useEffect, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
@@ -132,7 +132,7 @@ function AmbientMenuItem() {
       className="vds-menu-button"
       onClick={() => setAmbientLights(!on)}
     >
-      <SunIcon className="vds-menu-button-icon" />
+      <MdWbSunny className="vds-menu-button-icon" />
       <span className="vds-menu-button-label">{t("player.ambientLights")}</span>
       <span className="vds-menu-button-hint">{on ? t("player.on") : t("player.off")}</span>
     </button>,
