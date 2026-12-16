@@ -431,7 +431,24 @@ if (opt("sonde")) {
 
 try {
   await tables(db);
-  await principal();
+  /* 403 EN COURS DE PASSAGE (16/12/2026) : en mode chrome, le passage de 13:00
+     a range ~160 episodes puis pris un 403 apres ~35 min — le cookie du test
+     Cloudflare (cf_clearance) a expire. Le passage repasse alors le MEME test
+     (nouveau navigateur), deux fois au plus, et reprend ou il en etait (les
+     episodes ranges sont sautes). Un 403 des le depart reste un arret net. */
+  for (let reprise = 0; ; reprise++) {
+    try {
+      await principal();
+      break;
+    } catch (e) {
+      if (!(e instanceof Bloque) || acces.mode === "direct" || reprise >= 2 || !reste()) throw e;
+      console.log(`\n↻ ${e.message} en cours de passage : nouveau test anti-robot (${reprise + 1}/2)`);
+      await acces.fermer().catch(() => {});
+      const neuf = await installe();
+      if (!neuf) throw e;
+      acces = neuf;
+    }
+  }
 } catch (e) {
   if (e instanceof Bloque) {
     console.error(`\n⛔ ${e.message} en cours de passage (mode ${acces.mode}).`);
