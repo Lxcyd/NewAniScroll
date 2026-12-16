@@ -1041,11 +1041,12 @@ a {
 /* Le titre est en haut a gauche (comme YouTube) : pas une seconde fois dans
    la barre du bas. */
 .as-trailer-player .vds-chapter-title {
-  display: none;
+  /* Cache mais garde sa place : c'est lui qui pousse parametres et plein
+     ecran a droite de la barre (display:none les ramenait a gauche). */
+  visibility: hidden;
 }
-/* Le titre, en haut a gauche, sur un flou SANS BORD : le calque flou deborde
-   du texte et s'efface vers ses quatre cotes (deux degrades croises), pas de
-   boite ni de rupture nette. */
+/* Le titre, en haut a gauche comme YouTube, sans fond (le flou derriere a
+   ete retire le 16/12/2026, Luc) : une ombre portee le garde lisible. */
 .as-trailer-titre {
   position: absolute;
   left: 18px;
@@ -1061,21 +1062,6 @@ a {
 .as-trailer-player[data-paused] .as-trailer-titre {
   opacity: 1;
 }
-.as-trailer-titre::before {
-  content: "";
-  position: absolute;
-  inset: -18px -36px;
-  z-index: -1;
-  background: rgba(0, 0, 0, 0.22);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  --as-fade-x: linear-gradient(to right, transparent, #000 34px, #000 calc(100% - 34px), transparent);
-  --as-fade-y: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 16px), transparent);
-  -webkit-mask-image: var(--as-fade-x), var(--as-fade-y);
-  mask-image: var(--as-fade-x), var(--as-fade-y);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
 .as-trailer-titre span {
   display: block;
   position: relative;
@@ -1083,7 +1069,7 @@ a {
   font-weight: 600;
   line-height: 1.3;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

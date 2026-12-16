@@ -923,7 +923,10 @@ export function OverviewHead({ info }: Props) {
 }
 
 const tStyles: Record<string, CSSProperties> = {
-  overviewWrap: { display: "flex", flexDirection: "column", gap: 28 },
+  /* `isolation` : le halo de la bande-annonce (TrailerGlow, z-index -1) se
+     range au fond de CE contexte, sous les cartes voisines, au lieu de se
+     peindre par-dessus (16/12/2026, Luc). */
+  overviewWrap: { display: "flex", flexDirection: "column", gap: 28, isolation: "isolate" },
   detailsCard: {
     padding: 16,
     background: "var(--bg-2)",

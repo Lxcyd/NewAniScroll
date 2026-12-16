@@ -114,7 +114,9 @@ export default function TrailerTile({
   };
 
   return (
-    <div style={{ position: "relative", isolation: "isolate", width: "100%", ...style }}>
+    /* Pas d'`isolation` ici : le halo (z-index -1) doit descendre jusqu'au
+       contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
+    <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
         <TrailerGlow ytId={ytId} image={hd.src} live={lance && !pleinEcran} zoom={zoom} playerRef={lecteur} />
       )}
