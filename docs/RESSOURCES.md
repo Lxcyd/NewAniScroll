@@ -236,6 +236,21 @@ TOUTES les pistes son en `EXT-X-MEDIA`, TS chiffres AES-128, sous-titres .ass ;
 CORS `https://anizone.to` seul sur tout, Worker Cloudflare refuse (403). Lu en
 HLS NATIF (no-cors). Aucun id AniList/MAL ; recherche par le composant Livewire
 `pages.anime-index` (`?search=` en GET ne marche pas).
+**Index complet** (16/12/2026) : `/anime` rend les 24 premiers titres dans
+`items: JSON.parse('…')` + `nextCursor` ; la suite par `loadPage(curseur)` du
+meme composant (24 par appel, ~0,6 s). Chaque titre : slug, `title_list`
+(toutes langues), type, `start_year`, `episode_count`, `is_ongoing`, tags. Tris
+`title-asc/desc`, `release-*`, `added-*` (« Last Added » = nouveautes du
+catalogue). Lu par `indexComplet` (lib/anizone/core.mjs) : la copie apparie en
+local au lieu de chercher titre par titre. `/episode` = index des derniers
+episodes, `/tag` = tags avec leur nombre de titres (non exploites).
+
+**Pages d'index des autres sources (verifie le 16/12/2026)** : anime-sama
+`/catalogue/?page=1..55` (~48 fiches par page, type et drapeaux de langue par
+carte, aucun compteur par genre) et voir-anime (sitemaps `wp-manga-sitemap*.xml`
+avec `lastmod`) sont DEJA lus en entier par les copies de nuit. Les pages genre
+de voir-anime (« Action 2826 »…) comptent un titre dans chaque genre : la somme
+ne dit pas la taille du catalogue, le sitemap si.
 
 **anime-sama** (`anime-sama.tv` depuis le 12/12/2026, avant `.to` ; domaine
 tournant, l'adresse du moment est toujours sur <https://anime-sama.pw/>, qui liste

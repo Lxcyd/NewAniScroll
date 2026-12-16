@@ -11,6 +11,7 @@
  *   node tools/anizone/seed.mjs --map                tous les titres connus
  *   node tools/anizone/seed.mjs --sonde              anizone joignable d'ici ?
  *   options : --force (relit les episodes deja ranges), --dry (n'ecrit rien),
+ *             --sans-index (recherche titre par titre),
  *             --budget N (minutes, arret propre avant)
  *
  * L'acces passe par tools/anizone/transport.mjs : direct avec des en-tetes de
@@ -21,17 +22,19 @@
  *      le titre ENTIER est range, pas seulement l'episode ;
  *   2. les SUITES : l'episode d'apres le dernier range, pour les titres en
  *      cours (AniList) ou incomplets (serie coupee par un budget precedent) ;
- *   3. la DECOUVERTE : les animes AniList par popularite, jamais cherches sur
- *      anizone — tout leur catalogue finit par y passer.
+ *   3. la DECOUVERTE : les titres de NOTRE catalogue qui s'apparient a l'index
+ *      complet d'anizone (2 424 titres, 38 387 episodes au 16/12/2026), par
+ *      popularite. Sans index lisible : recherche titre par titre comme avant.
  *
  * Rythme : une page toutes les 4 s (cf. PAUSE_MS), une minute de pause sur un
  * 429. Turso : l'etape 2 lit anizone_ep en entier (1 ligne par
  * episode range, ~10 000 a terme) ; le reste lit par cle primaire.
  */
 
+import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { createClient } from "@libsql/client";
 import { loadEnv } from "../turso/lib.mjs";
-import { Bloque, capture, ecrisEpisode, lisEpisode, reglages, tables, trouve } from "../../lib/anizone/core.mjs";
+import { apparie, base, Bloque, capture, ecrisEpisode, indexComplet, lisEpisode, norm, reglages, tables, trouve } from "../../lib/anizone/core.mjs";
 import { installe } from "./transport.mjs";
 
 loadEnv();
@@ -110,8 +113,15 @@ async function slugDe(media) {
   });
   const row = r.rows[0];
   if (row && Number(row.expires_at) > Date.now() / 1000) return row.slug ?? null;
-  const t = await trouve(media);
-  await dort(PAUSE_MS);
+  let t;
+  if (index) {
+    // Appariement local sur l'index complet : aucune requete chez anizone.
+    const it = apparie(media, index);
+    t = it ? { slug: it.slug, title: it.main_title || null, episodes: Number(it.episode_count) || null } : null;
+  } else {
+    t = await trouve(media);
+    await dort(PAUSE_MS);
+  }
   await ecrisMap(media.id, t);
   return t?.slug ?? null;
 }
@@ -278,11 +288,96 @@ async function suites() {
   }
 }
 
+/* INDEX (16/12/2026). Chercher titre par titre coutait jusqu'a 4 recherches par
+   titre AniList, et la plupart des titres au-dela des plus populaires ne sont
+   pas sur anizone : la decouverte du catalogue entier aurait pris ~4 mois. Leur
+   index A-Z (lib/anizone/core.mjs indexComplet) donne tous leurs titres en
+   ~N/24 appels legers ; l'appariement se fait ensuite en local. S'il ne se lit
+   pas, la recherche d'avant reprend (--sans-index la force). */
+let index = null;
+/* Le parcours prend ~4 min (101 pages a 2 s) : il est garde en base, compresse
+   (une ligne, ~200 Ko), et refait une fois par jour seulement. */
+const INDEX_MAX_S = 20 * 3600;
+async function chargeIndex() {
+  if (opt("sans-index")) return;
+  try {
+    await db.execute("CREATE TABLE IF NOT EXISTS anizone_index (k TEXT PRIMARY KEY, br BLOB NOT NULL, maj INTEGER NOT NULL)");
+    const r = await db.execute("SELECT br, maj FROM anizone_index WHERE k = 'tout'");
+    const row = r.rows[0];
+    if (row && Date.now() / 1000 - Number(row.maj) < INDEX_MAX_S) {
+      index = JSON.parse(brotliDecompressSync(Buffer.from(row.br)).toString("utf8"));
+      console.log(`  index anizone : ${index.length} titres (en base, ${Math.round((Date.now() / 1000 - Number(row.maj)) / 3600)} h)`);
+      return;
+    }
+    const t0 = Date.now();
+    index = await indexComplet({ log: console.log });
+    console.log(`  index anizone : ${index.length} titres en ${Math.round((Date.now() - t0) / 1000)} s`);
+    // Le strict utile a l'appariement (pas les tags ni les couvertures).
+    const leger = index.map(({ slug, main_title, title_list, type, start_year, episode_count, is_ongoing }) => ({
+      slug, main_title, title_list, type, start_year, episode_count, is_ongoing,
+    }));
+    if (!DRY)
+      await db.execute({
+        sql: "INSERT OR REPLACE INTO anizone_index (k, br, maj) VALUES ('tout', ?, ?)",
+        args: [brotliCompressSync(Buffer.from(JSON.stringify(leger))), Math.floor(Date.now() / 1000)],
+      });
+  } catch (e) {
+    if (e instanceof Bloque) throw e;
+    console.log(`  index anizone illisible (${e.message}) : recherche titre par titre`);
+    index = null;
+  }
+}
+
+/* Avec l'index, la decouverte part de NOTRE catalogue (table anime, ~23 000
+   lignes lues par passage, mesure du 16/12 : ~1 % du quota Turso a 8 passages
+   par jour) et non de l'API AniList (400 pages a 2,5 s) : seuls les titres qui
+   s'apparient a l'index passent par `titre`. Les autres ne coutent rien et ne
+   sont pas ecrits (ils seront reessayes gratuitement au passage suivant). */
+async function decouverteIndex(connus, max) {
+  const parCle = new Map();
+  for (const it of index)
+    for (const t of [it.main_title, ...Object.values(it.title_list || {})])
+      for (const k of [norm(t), base(t)]) if (k) (parCle.get(k) || parCle.set(k, new Set()).get(k)).add(it);
+  const r = await db.execute(`SELECT id, json_extract(data,'$.title') t, json_extract(data,'$.synonyms') s,
+      json_extract(data,'$.seasonYear') y, json_extract(data,'$.startDate.year') sy, json_extract(data,'$.format') f,
+      json_extract(data,'$.episodes') e, json_extract(data,'$.status') st, json_extract(data,'$.popularity') p
+    FROM anime WHERE COALESCE(json_extract(data,'$.isAdult'), 0) = 0`);
+  const lis = (x) => {
+    try {
+      return JSON.parse(x);
+    } catch {
+      return null;
+    }
+  };
+  const aFaire = [];
+  for (const x of r.rows) {
+    const id = Number(x.id);
+    if (connus.has(id)) continue;
+    const title = lis(x.t) || {};
+    const synonyms = lis(x.s) || [];
+    const m = { id, title, synonyms, seasonYear: x.y, startDate: { year: x.sy }, format: x.f, episodes: x.e, status: x.st };
+    const cand = new Set();
+    for (const t of [title.romaji, title.english, title.native, ...synonyms])
+      for (const k of [norm(t), base(t)]) for (const it of parCle.get(k) || []) cand.add(it);
+    if (cand.size && apparie(m, [...cand])) aFaire.push({ m, p: Number(x.p) || 0 });
+  }
+  aFaire.sort((a, b) => b.p - a.p);
+  console.log(`  ${aFaire.length} titre(s) du catalogue s'apparient a l'index et restent a ranger`);
+  let faits = 0;
+  for (const { m } of aFaire) {
+    if (!reste() || faits >= max) return;
+    await titre(m);
+    faits++;
+  }
+}
+
 async function decouverte(max = Infinity) {
+  await chargeIndex();
   const r = await db.execute("SELECT ani_id, expires_at FROM anizone_map");
   const now = Date.now() / 1000;
   const connus = new Set(r.rows.filter((x) => Number(x.expires_at) > now).map((x) => Number(x.ani_id)));
-  console.log(`\n— decouverte (${connus.size} titres deja cherches)`);
+  console.log(`\n— decouverte (${connus.size} titres deja cherches${index ? ", par l'index" : ""})`);
+  if (index) return decouverteIndex(connus, max);
   let faits = 0;
   for (let page = 1; reste() && faits < max; page++) {
     const d = await anilist(
