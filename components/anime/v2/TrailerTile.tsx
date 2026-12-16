@@ -1,19 +1,50 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
+import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
+import { useDataSaver } from "@/lib/prefs/dataSaver";
+import { useAmbientLights } from "@/lib/prefs/ambientLights";
+import TrailerGlow from "./TrailerGlow";
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
+
+/** Plafond du rognage des bandes noires (meme regle que TrailerStage, MAX_ZOOM). */
+const MAX_ZOOM = 1.6;
+
+/**
+ * La vignette en HD : `maxresdefault` (1280×720), puis `hq720`, puis l'adresse
+ * rangee (souvent `hqdefault`, 480×360 avec bandes). Une vignette YouTube
+ * absente repond par une image grise de 120×90 — c'est sa largeur qui la
+ * trahit (meme cascade que MusicCard).
+ */
+function useHdThumb(ytId: string, thumb?: string | null) {
+  const list = useMemo(() => {
+    const base = `https://i.ytimg.com/vi/${ytId}`;
+    return [`${base}/maxresdefault.jpg`, `${base}/hq720.jpg`, thumb || `${base}/hqdefault.jpg`];
+  }, [ytId, thumb]);
+  const [i, setI] = useState(0);
+  useEffect(() => setI(0), [list]);
+  const next = () => setI((k) => Math.min(k + 1, list.length - 1));
+  return {
+    src: list[i],
+    onLoad: (e: React.SyntheticEvent<HTMLImageElement>) => {
+      if (e.currentTarget.naturalWidth <= 120 && i < list.length - 1) next();
+    },
+    onError: () => {
+      if (i < list.length - 1) next();
+    },
+  };
+}
 
 /**
  * La vignette de la bande-annonce, qui devient le lecteur sur place (11/12/2026,
  * Luc : « la video doit se lire directement dans la page », avec notre propre
  * interface — cf. TrailerVidstack).
  *
- * - Avant la lecture : l'image, le bouton, et le texte (type, titre, site) sur
- *   un fond FLOUTE (verre depoli) qui le detache de l'image.
- * - En lecture : rien par-dessus, nos commandes Vidstack.
- * - En pause : le texte revient en haut, sur le meme flou, sans bloquer les
- *   commandes du bas (clics traversants).
+ * - Avant la lecture : l'image HD, le bouton, et le titre en haut a gauche
+ *   (comme YouTube) sur un flou sans bord net (16/12/2026).
+ * - En lecture : nos commandes Vidstack ; le titre revient avec elles.
+ * - Autour : les lumieres d'ambiance (TrailerGlow), reglables dans le menu.
  *
  * Le lecteur se monte des que la main approche (survol, focus, doigt pose) :
  * l'iframe YouTube est prete au clic, qui lance alors le son tout de suite.
@@ -22,8 +53,6 @@ export default function TrailerTile({
   ytId,
   thumb,
   title,
-  kind = "OFFICIAL TRAILER",
-  site = "YouTube",
   style,
 }: {
   ytId: string;
@@ -35,10 +64,34 @@ export default function TrailerTile({
 }) {
   const [arme, setArme] = useState(false);
   const [veut, setVeut] = useState(false);
-  const [joue, setJoue] = useState(false);
   const [lance, setLance] = useState(false);
   const lecteur = useRef<any>(null);
-  const image = thumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
+  const hd = useHdThumb(ytId, thumb);
+
+  /* Bandes noires incrustees dans la video : rognees par un agrandissement. */
+  const [bars, setBars] = useState<TrailerBars>(() => peekBars(ytId));
+  useEffect(() => {
+    let vivant = true;
+    void detectBars(ytId).then((b) => vivant && setBars(b));
+    return () => {
+      vivant = false;
+    };
+  }, [ytId]);
+  const zoom = Math.min(MAX_ZOOM, Math.max(1, 1 / (1 - 2 * bars.tb), 1 / (1 - 2 * bars.lr)));
+
+  /* Lumieres d'ambiance : pas sous Economie de donnees, pas au doigt, pas en
+     plein ecran (invisibles, et un second decodeur pour rien). */
+  const ambiance = useAmbientLights();
+  const dataSaver = useDataSaver();
+  const [touch, setTouch] = useState(false);
+  const [pleinEcran, setPleinEcran] = useState(false);
+  useEffect(() => {
+    setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+    const fs = () => setPleinEcran(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", fs);
+    return () => document.removeEventListener("fullscreenchange", fs);
+  }, []);
+  const halo = ambiance && !dataSaver && !touch;
 
   const armer = () => {
     if (arme) return;
@@ -57,55 +110,55 @@ export default function TrailerTile({
     } else if (veut) setLance(true);
   };
   const surLecture = (p: boolean) => {
-    setJoue(p);
     if (p) setLance(true);
   };
 
-  const texte = (
-    <div style={S.verre}>
-      <span className="mono" style={S.kind}>
-        {kind}
-      </span>
-      <div style={S.titre}>{title}</div>
-      <div style={S.meta}>{site}</div>
-    </div>
-  );
-
   return (
-    <div
-      style={{ ...S.cadre, ...style }}
-      onPointerEnter={armer}
-      onFocus={armer}
-      onTouchStart={armer}
-    >
-      {arme && (
-        <div style={{ position: "absolute", inset: 0 }}>
-          <TrailerVidstack ytId={ytId} title={title} poster={image} autoPlay={veut} onPlaying={surLecture} playerRef={lecteur} />
-        </div>
+    <div style={{ position: "relative", isolation: "isolate", width: "100%", ...style }}>
+      {halo && (
+        <TrailerGlow ytId={ytId} image={hd.src} live={lance && !pleinEcran} zoom={zoom} playerRef={lecteur} />
       )}
-
-      {/* Avant la premiere lecture : la vignette entiere, cliquable. */}
-      {!lance && (
-        <button type="button" onClick={lire} aria-label={`${kind} — ${title}`} style={S.couverture}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt="" loading="lazy" decoding="async" style={S.image} />
-          <div style={S.voile}>
-            <div style={{ ...S.play, opacity: veut ? 0.6 : 1 }}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
-                <polygon points="5 3 19 12 5 21" />
-              </svg>
-            </div>
+      <div style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
+        {arme && (
+          <div style={{ position: "absolute", inset: 0 }}>
+            <TrailerVidstack
+              ytId={ytId}
+              title={title}
+              poster={hd.src}
+              autoPlay={veut}
+              zoom={zoom}
+              onPlaying={surLecture}
+              playerRef={lecteur}
+            />
           </div>
-          <div style={{ position: "absolute", left: 12, bottom: 12, maxWidth: "calc(100% - 24px)" }}>{texte}</div>
-        </button>
-      )}
+        )}
 
-      {/* En pause apres un debut de lecture : le texte, en haut, sans bloquer. */}
-      {lance && !joue && (
-        <div style={{ position: "absolute", left: 12, top: 12, maxWidth: "calc(100% - 24px)", pointerEvents: "none", zIndex: 20 }}>
-          {texte}
-        </div>
-      )}
+        {/* Avant la premiere lecture : la vignette entiere, cliquable. */}
+        {!lance && (
+          <button type="button" onClick={lire} aria-label={title} style={S.couverture}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={hd.src}
+              onLoad={hd.onLoad}
+              onError={hd.onError}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              style={S.image}
+            />
+            <div style={S.voile}>
+              <div style={{ ...S.play, opacity: veut ? 0.6 : 1 }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
+                  <polygon points="5 3 19 12 5 21" />
+                </svg>
+              </div>
+            </div>
+            <div className="as-trailer-titre as-trailer-titre--on">
+              <span>{title}</span>
+            </div>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -139,7 +192,7 @@ const S: Record<string, CSSProperties> = {
     inset: 0,
     display: "grid",
     placeItems: "center",
-    background: "radial-gradient(circle at center, rgba(0,0,0,0.15), rgba(0,0,0,0.5))",
+    background: "radial-gradient(circle at center, rgba(0,0,0,0.1), rgba(0,0,0,0.35))",
   },
   play: {
     width: 64,
@@ -151,27 +204,4 @@ const S: Record<string, CSSProperties> = {
     boxShadow: "0 12px 30px color-mix(in srgb, var(--accent, #E94560) 40%, transparent)",
     transition: "opacity 150ms",
   },
-  /* Le flou derriere le texte (demande de Luc) : verre depoli sombre. */
-  verre: {
-    display: "inline-flex",
-    flexDirection: "column",
-    gap: 3,
-    padding: "10px 14px",
-    borderRadius: 10,
-    background: "rgba(10,10,16,0.38)",
-    backdropFilter: "blur(14px) saturate(1.2)",
-    WebkitBackdropFilter: "blur(14px) saturate(1.2)",
-    border: "1px solid rgba(255,255,255,0.08)",
-    maxWidth: "100%",
-  },
-  kind: { fontSize: 10, color: "rgba(255,255,255,0.75)", letterSpacing: "0.12em", fontWeight: 700 },
-  titre: {
-    fontSize: 16,
-    fontWeight: 600,
-    color: "white",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  meta: { fontSize: 11.5, color: "rgba(255,255,255,0.65)" },
 };

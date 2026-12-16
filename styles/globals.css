@@ -1014,8 +1014,91 @@ a {
    which can't see our mode — the screen is taken on <html> so an episode change
    can't drop it — so it would read "Enter fullscreen" while fullscreen. Kept in
    the DOM (not unmounted) because the observer anchors our host on it. */
-.vds-player .vds-fullscreen-button {
+.vds-player:not(.as-trailer-player) .vds-fullscreen-button {
   display: none !important;
+}
+
+/* ── Bande-annonce de la fiche (TrailerVidstack, 16/12/2026) ───────────────
+   L'iframe YouTube montee ×200 puis reduite : son interface (titre, logo,
+   bouton) est dessinee en PIXELS et disparait a la reduction, la video garde
+   le cadre. Meme procede que l'apercu au survol (TrailerStage, SCALE).
+   `--as-yt-zoom` (>= 1) agrandit encore pour rogner les bandes noires
+   incrustees, centre. Remplace le `height: 1000%` de Vidstack. */
+.as-trailer-player [data-media-provider] {
+  overflow: hidden;
+}
+.as-trailer-player iframe.vds-youtube {
+  position: absolute;
+  aspect-ratio: auto;
+  width: calc(20000% * var(--as-yt-zoom, 1)) !important;
+  height: calc(20000% * var(--as-yt-zoom, 1)) !important;
+  left: calc((1 - var(--as-yt-zoom, 1)) * 50%);
+  top: calc((1 - var(--as-yt-zoom, 1)) * 50%);
+  transform: scale(0.005);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* Le titre est en haut a gauche (comme YouTube) : pas une seconde fois dans
+   la barre du bas. */
+.as-trailer-player .vds-chapter-title {
+  display: none;
+}
+/* Le titre, en haut a gauche, sur un flou SANS BORD : le calque flou deborde
+   du texte et s'efface vers ses quatre cotes (deux degrades croises), pas de
+   boite ni de rupture nette. */
+.as-trailer-titre {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  max-width: calc(100% - 120px);
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.as-trailer-titre--on,
+.as-trailer-player[data-controls] .as-trailer-titre,
+.as-trailer-player[data-paused] .as-trailer-titre {
+  opacity: 1;
+}
+.as-trailer-titre::before {
+  content: "";
+  position: absolute;
+  inset: -18px -36px;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  --as-fade-x: linear-gradient(to right, transparent, #000 34px, #000 calc(100% - 34px), transparent);
+  --as-fade-y: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  -webkit-mask-image: var(--as-fade-x), var(--as-fade-y);
+  mask-image: var(--as-fade-x), var(--as-fade-y);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.as-trailer-titre span {
+  display: block;
+  position: relative;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* La ligne « Lumieres d'ambiance » portee dans le menu des parametres :
+   pleine largeur comme les autres, cachee quand un sous-menu est ouvert. */
+.vds-settings-menu-items > .as-ambient-item {
+  display: block;
+  width: 100%;
+}
+.vds-settings-menu-items:has(> .vds-menu[data-open]) > .as-ambient-item {
+  display: none;
+}
+.as-ambient-item .vds-menu-button-hint {
+  margin-left: auto;
 }
 .vds-player [data-checked],
 .vds-player [data-selected] {

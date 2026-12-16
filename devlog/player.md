@@ -4275,3 +4275,11 @@ Luc : « la première image ne charge pas en 0,11 s ». Les mesures précédente
 Reste : anizone charge d'abord 0:00 (2 segments) avant de sauter à la reprise. Essayés hors du site, sans gain : `#EXT-X-START` (ignoré par Chrome), `#t=`, segments demandés en parallèle.
 
 Piège de mesure : les deux premiers passages après un déploiement servent encore l'ancienne version. Vérifier que `/source` part avant ~0,4 s.
+
+## 16/12/2026 — Bande-annonce de la fiche : plein écran, ×200, halo, titre
+
+- Plein écran : le bouton de Vidstack revient pour `.as-trailer-player` (globals.css le cache pour UniversalPlayer seul).
+- L'iframe YouTube de Vidstack est montée ×200 puis réduite (même procédé que TrailerStage) ; `--as-yt-zoom` rogne les bandes noires (trailerBars). Remplace le `height: 1000%` de Vidstack.
+- Lumières d'ambiance : `TrailerGlow`, seconde copie muette floutée (60 px) calée sur l'horloge de Vidstack ; vignette floutée avant la lecture. Pas sous Économie de données, au doigt, ni en plein écran. Réglage = même clé `ambient_lights` que la page de lecture (lib/prefs/ambientLights.ts), ligne portée dans le menu des paramètres de Vidstack (1.9 n'a pas de slots).
+- Vignette HD : maxresdefault → hq720 → adresse rangée (120 px de large = absente).
+- Titre seul en haut à gauche, flou sans bord (masque à deux dégradés croisés) ; visible avec les commandes et en pause ; retiré de la barre du bas.
