@@ -54,9 +54,6 @@ type HeroProps = {
   favRank?: number | null;
 };
 
-/* Hero montes qui ont pose la banniere sous la barre (cf. l'effet as-nav-banniere). */
-let porteursNav = 0;
-
 export default function Hero({
   info,
   titleImage,
@@ -321,37 +318,6 @@ export default function Hero({
   // The navbar floats over the top of the banner: tell it what it's sitting on
   // so it can flip to dark chrome over light artwork.
   useNavBackdrop(info.bannerImage);
-  /* La barre de navigation prolonge la banniere (NavBar, as-nav-fond) : elle
-     lit l'image ici, celle que le <img> a REELLEMENT chargee (currentSrc, parmi
-     le srcSet), pour ne rien telecharger deux fois. Seulement quand la
-     banniere reste en place au defilement (animation-timeline) : sans elle, la
-     barre garde son fond uni. */
-  const banniereRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    const img = banniereRef.current;
-    const html = document.documentElement;
-    if (!img || !info.bannerImage || !CSS.supports?.("animation-timeline: scroll()")) return;
-    /* Deux Hero peuvent se chevaucher (haut de fiche de la pop-up, puis fiche
-       entiere) : le dernier pose, et seul le depart du DERNIER porteur retire. */
-    let pose_ = false;
-    const pose = () => {
-      const u = img.currentSrc || img.src;
-      if (!u || pose_) return;
-      pose_ = true;
-      porteursNav++;
-      html.style.setProperty("--as-nav-banniere", `url("${u.replace(/"/g, '\\"')}")`);
-      html.classList.add("as-nav-banniere");
-    };
-    if (img.complete && img.naturalWidth) pose();
-    else img.addEventListener("load", pose, { once: true });
-    return () => {
-      img.removeEventListener("load", pose);
-      if (!pose_) return;
-      if (--porteursNav > 0) return;
-      html.classList.remove("as-nav-banniere");
-      html.style.removeProperty("--as-nav-banniere");
-    };
-  }, [info.bannerImage]);
 
   // Single-episode entries (movies, specials, short OVAs) don't have a
   // meaningful "EP NN" or "S<n>" — they're standalone units. Detect them
@@ -427,7 +393,6 @@ export default function Hero({
           {info.bannerImage && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              ref={banniereRef}
               src={info.bannerImage}
               srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
               sizes="100vw"

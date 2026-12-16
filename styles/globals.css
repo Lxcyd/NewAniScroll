@@ -930,45 +930,6 @@ a {
     100% { opacity: 1; }
   }
 }
-/* LA BARRE DE NAVIGATION PROLONGE LA BANNIERE DE LA FICHE (16/12/2026, Luc :
-   « assombrissement en haut de la banniere = celui en bas de la nav bar, et en
-   haut de la nav bar inferieur »). La banniere reste en place en haut de
-   l'ecran (as-hero-fixe) : la barre en montre la MEME tranche — meme image
-   (--as-nav-banniere, posee par Hero), meme boite (pleine largeur + 1 px de
-   chaque cote, 360 px, cover a 35 %), meme degrade (bannerFade de Hero.tsx) et
-   meme voile au defilement (as-hero-voile). Elle reste opaque : le contenu qui
-   remonte passe dessous, cache. Sans animation-timeline, la classe n'est
-   jamais posee : fond uni comme avant. */
-.as-nav-fond {
-  display: none;
-}
-@supports (animation-timeline: scroll()) {
-  html.as-nav-banniere .as-navbar {
-    background-color: transparent !important;
-  }
-  html.as-nav-banniere .as-nav-fond {
-    display: block;
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: -1;
-    background: var(--bg-0, #060609);
-  }
-  .as-nav-fond > * {
-    position: absolute;
-    top: 0;
-    left: -1px;
-    width: calc(100% + 2px);
-    height: 360px;
-  }
-  .as-nav-fond-img {
-    background: var(--as-nav-banniere) center 35% / cover no-repeat;
-  }
-  .as-nav-fond-fade {
-    background: linear-gradient(180deg, rgba(6,6,9,0) 0%, rgba(6,6,9,0.06) 22%, rgba(6,6,9,0.16) 40%, rgba(6,6,9,0.34) 56%, rgba(6,6,9,0.58) 70%, rgba(6,6,9,0.82) 84%, var(--bg-0) 100%);
-  }
-}
 /* Les boutons d'action du haut de fiche (liste, favori, file, partager)
    floutent la banniere derriere eux, comme les plaques du profil
    (15/12/2026, Luc : 13 px). Seulement les boutons de premier niveau : pas
