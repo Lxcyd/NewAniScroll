@@ -17,15 +17,19 @@
 name: "[Stats] stats-site"
 
 on:
-  schedule:
-    - cron: "40 6 * * *"
-    - cron: "12 * * * *"
+  # Horaire : le Worker aniscroll-veille (worker-veille/src/index.js) lance cette
+  # tache par workflow_dispatch. Les horaires GitHub (`schedule`) partaient avec
+  # 14 a 21 h de retard et doublaient les lancements du Worker (16/12/2026).
   workflow_dispatch:
     inputs:
       tout:
         description: "Recalculer aussi les sections hebdomadaires"
         type: boolean
         default: false
+      sections:
+        description: "Sections seules (le Worker passe automatisations chaque heure ; vide = tout)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -62,8 +66,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         # Aucune dependance : le script parle a Turso par HTTP.
         run: |
-          if [ "${{ github.event.schedule }}" = "12 * * * *" ]; then
-            node tools/stats/instantane.mjs --sections=automatisations
+          if [ -n "${{ inputs.sections }}" ]; then
+            node tools/stats/instantane.mjs --sections=${{ inputs.sections }}
           else
             node tools/stats/instantane.mjs ${{ inputs.tout && '--tout' || '' }}
           fi

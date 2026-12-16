@@ -23,11 +23,9 @@
 name: "[Images] wallhaven"
 
 on:
-  schedule:
-    # Un seul creneau depuis le 08/12/2026 : le rattrapage est fini, un passage
-    # ne prend plus qu'une minute, et chacun lisait ~30 000 lignes Turso
-    # (~2,7 M par mois a trois par jour, pour quelques images neuves).
-    - cron: "10 8 * * *"
+  # Horaire : le Worker aniscroll-veille (worker-veille/src/index.js) lance cette
+  # tache par workflow_dispatch. Les horaires GitHub (`schedule`) partaient avec
+  # 14 a 21 h de retard et doublaient les lancements du Worker (16/12/2026).
   workflow_dispatch:
     inputs:
       minutes:
