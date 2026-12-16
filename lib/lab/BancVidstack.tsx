@@ -66,6 +66,9 @@ export default function BancVidstack({
       preload="auto"
       preferNativeHLS={natif}
       {...(natif ? { streamType: "on-demand" as const } : {})}
+      /* Ce que Vidstack croit lire (16/12 : saut a la fin = il se croyait en direct). */
+      onStreamTypeChange={(t: any) => repere(essai, `vidstack : flux ${t}`)}
+      onDurationChange={(d: any) => repere(essai, `vidstack : durée ${Number.isFinite(d) ? Math.round(d) : String(d)}`)}
       onProviderChange={(provider: any) => {
         repere(essai, "vidstack : moteur");
         const g = repriseRef.current;
