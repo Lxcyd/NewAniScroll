@@ -27,8 +27,9 @@
 name: "[Lecteurs] anizone-seed"
 
 on:
-  schedule:
-    - cron: "17 * * * *" # chaque heure
+  # Horaire : le Worker aniscroll-veille (worker-veille/src/index.js) lance cette
+  # tache par workflow_dispatch. Les horaires GitHub (`schedule`) partaient avec
+  # 14 a 21 h de retard et doublaient les lancements du Worker (16/12/2026).
   workflow_dispatch:
     inputs:
       ids:
