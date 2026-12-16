@@ -2047,3 +2047,23 @@ Le Fluid Active CPU a explosé (**6h24 / 4h**, pic isolé **1h20 le 18/07**, pui
 - profil : generique (la forme varie par compte), avatar et pseudo du compte connecte s'il s'agit du sien ; manga = page « bientot », rien a couvrir.
 
 **Mesure locale :** apparition a 130-180 ms sur chaque page ; disparition au premier rendu de la vraie page. A valider sur dev au prochain push.
+
+## 16/12/2026 — Un seul horloger (le Worker), veille des lecteurs v2 sur tout le catalogue
+
+**Demande (Luc) :** utiliser tout le temps machine gratuit tant que le rattrapage (OP/ED, lecteurs en base) n'est pas fini, sans doublons ni pannes en cascade, avec le moins possible de CPU Vercel et de Turso ; la veille des lecteurs ne couvrait que 0,09 % des épisodes.
+
+**Constats (gh api, Turso) :**
+- les horaires GitHub (`schedule`) partaient 14 à 21 h en retard et en sautaient : oped-lot 1 passage/jour au lieu de 4 ; son enchaînement (13/12) n'a jamais servi, car un `schedule` lit le workflow de **main** (ancienne version) ;
+- doublons : anime-sama-parite, anizone-seed, veille lancés à l'heure par le Worker ET en retard par GitHub ; les retards tombaient sur les 12 machines de l'OP/ED (refresh-cache annulé 4 fois sur 5, faute de machine) ;
+- les 0,09 % ne comptaient que `ep_hosts` : les copies connaissent déjà 91 045 épisodes voir-anime vivants et 20 558 anime-sama vivants, plus 39 052 liens anime-sama jamais contrôlés. Les vrais trous sont megaplay, frembed et ces liens.
+
+**Fait :**
+- `worker-veille` : table horaire unique `dues()`, plan de charge ≤ 20 machines (fenêtre 02:40-05:10 réservée à la copie de nuit) ; oped-lot lancé sur sa branche, seulement s'il ne tourne pas déjà ;
+- workflows : `schedule` retiré partout (PR #45 vers main, workflows seuls), `copies-externes` `quoi: quotidien`, `stats-site` `sections` ; `horloger-filet.yml` ouvre un ticket et relance si le Worker se tait 2 h ;
+- oped-lot.yml (dev + branche oped-lot) : pas de passage dans la fenêtre de nuit, un passage s'arrête à 02:40 ;
+- **veille v2** (`tools/sondes/veille.mts`) : 4 machines, une tranche du catalogue chacune par popularité, curseur `sondes_curseur` ; chaque sonde exécute la route `/api/v2/source` dans la machine (`source-locale.mts`) : mêmes verdicts que la page, **zéro appel au site** ; tout sauf anime-sama lu en direct (comme le lot OP/ED), Worker plafonné à 200 appels par machine et par passage ; témoin par lecteur (Frieren 1) avant d'écrire un absent, sinon pause 5 min → 3 h ; anime-sama / voir-anime seulement sur correspondance `verified` de la même langue ; recontrôle = un quart de l'âge de l'épisode (6 h → 30 j) ;
+- **copie anizone bloquée depuis le 15/12 17:25** : un épisode (pxi2ewau/11) tuait la page de Chrome, les requêtes suivantes échouaient sur une page morte, 6 échecs arrêtaient le passage à chaque heure. On relance Chrome (3 fois par passage) et l'épisode fautif n'est pas réessayé.
+
+**Mesures :** requêtes de la veille au queryCost — fenêtre 400 lignes pour 200 titres (27 475 pour 25 avant correction), player_map 5 (9 223 sans `+status`). Essai à sec sur GitHub : 4 × 300 sondes en 2 min, 0 à 31 appels Worker par machine ; un témoin frembed muet a bien jeté 5 absents au lieu de les écrire.
+
+**Reste :** déployer le Worker après la fusion de #45 ; OP/ED ↔ veille (lot.py raisonne en MAL + saisons anime-sama, ep_hosts en AniList : raccord à mesurer avant de sauter quoi que ce soit) ; audit de fin de rattrapage.
