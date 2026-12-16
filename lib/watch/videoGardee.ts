@@ -149,22 +149,27 @@ export function annonceSource(provider: any, source: { src: string; type: string
 
 /** Les evenements de chargement deja passes, pour ceux qui viennent d'arriver. */
 export function rejoue(video: HTMLVideoElement, avantCanplay?: () => void): void {
-  /* PAS AVANT UNE DUREE FINIE (16/12/2026, Luc : « pas l'impression que ce soit
-     le debut de l'anime »). hls.js ne pose la duree de la MediaSource qu'un peu
-     apres les premieres images : reprise trop tot, la video dit `Infinity`.
-     Vidstack en tire « direct » (`live` = duree non finie), saute au bord du
-     direct a `playing` (seekableEnd - 2 : 1 422 s sur un episode de 1 430 s,
-     banc) et n'accepte plus de duree ensuite. On attend la vraie, 2 s au plus. */
-  if (video.readyState >= 1 && !Number.isFinite(video.duration)) {
+  /* PAS AVANT UNE DUREE (16/12/2026, Luc : « pas l'impression que ce soit le
+     debut de l'anime »). Le fournisseur HLS de Vidstack declenche `canplay` des
+     qu'il voit LEVEL_LOADED (rejoue par `rejoueHls`) et fixe alors sa duree a la
+     fin de `seekable`. Repris trop tot, la MediaSource n'a pas encore de duree :
+     `seekable` est vide, Vidstack retient Infinity, se croit en DIRECT, saute a
+     `playing` vers la position de synchro du direct (fin - 30 s : 1 422 s sur
+     1 452, banc) et refuse ensuite la vraie duree, qu'il tient pour celle d'un
+     direct. `loadstart` part tout de suite (Vidstack se met a ecouter les vrais
+     evenements), le reste attend une duree et un `seekable`, 2 s au plus. */
+  const pret = () => Number.isFinite(video.duration) && video.seekable.length > 0;
+  if (!pret()) {
+    video.dispatchEvent(new Event("loadstart"));
     let fait = false;
+    let limite = false;
     const go = () => {
-      if (fait || (!Number.isFinite(video.duration) && !limite)) return;
+      if (fait || (!pret() && !limite)) return;
       fait = true;
       video.removeEventListener("durationchange", go);
       window.clearTimeout(t);
-      rejoueMaintenant(video, avantCanplay);
+      rejoueMaintenant(video, avantCanplay, true);
     };
-    let limite = false;
     const t = window.setTimeout(() => ((limite = true), go()), 2000);
     video.addEventListener("durationchange", go);
     return;
@@ -172,10 +177,10 @@ export function rejoue(video: HTMLVideoElement, avantCanplay?: () => void): void
   rejoueMaintenant(video, avantCanplay);
 }
 
-function rejoueMaintenant(video: HTMLVideoElement, avantCanplay?: () => void): void {
+function rejoueMaintenant(video: HTMLVideoElement, avantCanplay?: () => void, dejaLoadstart = false): void {
   const rs = video.readyState;
   const dis = (t: string) => video.dispatchEvent(new Event(t));
-  const dits = ["loadstart"];
+  const dits = dejaLoadstart ? [] : ["loadstart"];
   if (rs >= 1) dits.push("durationchange", "loadedmetadata");
   if (rs >= 2) dits.push("loadeddata", "progress");
   dits.splice(0).forEach(dis);
