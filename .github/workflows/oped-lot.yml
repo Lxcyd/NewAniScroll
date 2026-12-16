@@ -33,8 +33,9 @@
 name: "[OP/ED] oped-lot"
 
 on:
-  schedule:
-    - cron: "23 */6 * * *"
+  # Horaire : le Worker aniscroll-veille (worker-veille/src/index.js) lance cette
+  # tache par workflow_dispatch. Les horaires GitHub (`schedule`) partaient avec
+  # 14 a 21 h de retard et doublaient les lancements du Worker (16/12/2026).
   workflow_dispatch:
     inputs:
       minutes:
@@ -62,9 +63,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      travail: ${{ steps.p.outputs.travail }}
+      travail: ${{ steps.f.outputs.travail || steps.p.outputs.travail }}
+      minutes: ${{ steps.f.outputs.minutes }}
     steps:
+      # La copie de nuit d'anime-sama / voir-anime prend les 20 machines du compte
+      # de 03:10 a ~05:00 UTC (worker-veille/src/index.js). Un passage ne part pas
+      # entre 02:40 et 05:10, et un passage lance avant s'arrete a 02:40 : sinon
+      # ses 12 machines feraient attendre la copie pendant 5 h (16/12/2026).
+      # Le Worker relance le lot a 05:20.
+      - name: fenetre (copie de nuit)
+        id: f
+        run: |
+          t=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) ))
+          voulu=${{ inputs.minutes || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[passage]') && '20') || '320' }}
+          if [ "$t" -ge 160 ] && [ "$t" -lt 310 ]; then
+            echo "fenetre de la copie de nuit (02:40-05:10 UTC) : pas de passage, le Worker relance a 05:20" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "travail=non" >> "$GITHUB_OUTPUT"; echo "minutes=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Avant 02:40, moins ~25 min de mise en route (partage, ffmpeg, dependances).
+          reste=$(( (160 - t + 1440) % 1440 - 25 ))
+          m=$(( voulu < reste ? voulu : reste ))
+          if [ "$m" -lt 30 ]; then
+            echo "moins de 30 min avant la copie de nuit : pas de passage" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "travail=non" >> "$GITHUB_OUTPUT"; echo "minutes=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "minutes=$m" >> "$GITHUB_OUTPUT"
+          echo "passage de $m min par tranche (voulu $voulu)"
       - uses: actions/checkout@v4
+        if: steps.f.outputs.travail != 'non'
         with:
           ref: oped-lot
           path: code
@@ -72,17 +98,22 @@ jobs:
             tools/opening-detector-v2
             lib
       - uses: actions/checkout@v4
+        if: steps.f.outputs.travail != 'non'
         with:
           ref: oped-data
           path: data
       - uses: actions/setup-python@v5
+        if: steps.f.outputs.travail != 'non'
         with:
           python-version: "3.12"
       - run: pip install -q -r code/tools/opening-detector-v2/requirements.txt cryptography
+        if: steps.f.outputs.travail != 'non'
       - name: garde-fous du lot (sans reseau)
+        if: steps.f.outputs.travail != 'non'
         working-directory: code/tools/opening-detector-v2
         run: OPED_TMP=/tmp/oped python -m eval.test_lot
       - name: partage du travail restant
+        if: steps.f.outputs.travail != 'non'
         id: p
         working-directory: code/tools/opening-detector-v2
         run: |
@@ -90,6 +121,7 @@ jobs:
             --out "$GITHUB_WORKSPACE/data/catalogue" --repartir 12 --parts "$GITHUB_WORKSPACE/parts.json" | tee -a "$GITHUB_STEP_SUMMARY"
           python -c "import json;d=json.load(open('$GITHUB_WORKSPACE/parts.json'));print('travail='+('oui' if sum(d['charge']) else 'non'))" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        if: steps.f.outputs.travail != 'non'
         with:
           name: partage
           path: parts.json
@@ -170,7 +202,7 @@ jobs:
           python lot.py --anime-list "$GITHUB_WORKSPACE/data/catalogue.json" \
             --out "$GITHUB_WORKSPACE/data/catalogue" --parts "$GITHUB_WORKSPACE/parts.json" --tranche "${{ matrix.k }}/$TRANCHES" \
             --no-archive --no-canary --sans-pause --compact --workers 3 \
-            --max-minutes "${{ inputs.minutes || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[passage]') && '20') || '320' }}" > /tmp/lot.log 2>&1
+            --max-minutes "${{ needs.partage.outputs.minutes }}" > /tmp/lot.log 2>&1
           rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           cp /tmp/lot.log "$GITHUB_WORKSPACE/lot-${{ matrix.k }}.log"
