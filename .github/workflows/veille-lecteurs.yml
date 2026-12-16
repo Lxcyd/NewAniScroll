@@ -1,12 +1,30 @@
-# Veille des lecteurs par episode (10/12/2026) — tools/veille-lecteurs/veille.mjs
+# Veille des lecteurs par episode — v2 (16/12/2026) : tools/sondes/veille.mts
 #
-# Rafraichit `ep_hosts` : nouveaux episodes des titres en cours, puis les
-# verdicts les plus vieux. Budget BORNE (--max sondes /api/v2/source sur
-# dev.aniscroll.com, compte Vercel de dev ; 1 a 3 appels Worker par sonde non
-# cachee). Decision de Luc : « passif + veille bornee ».
+# Remplit `ep_hosts` pour TOUT le catalogue, par popularite : quatre machines,
+# une tranche chacune (ani_id % 4), chacune avec sa propre IP (les hotes limitent
+# par IP). Chaque sonde execute la route /api/v2/source DANS la machine
+# (tools/sondes/source-locale.mts) : memes verdicts que la page, AUCUN appel a
+# aniscroll.com, donc aucun CPU Vercel. Ce que les copies tranchent deja
+# (anime-sama, voir-anime, anizone) n'est pas resonde.
 #
-# Un cron ne tourne que depuis la branche par defaut (main) : ce fichier ne
-# s'active qu'une fois arrive sur main. Le code, lui, est lu sur dev.
+# Lancee par le Worker aniscroll-veille (worker-veille/src/index.js) toutes les
+# 2 h hors de la copie de nuit ; chaque passage reprend au curseur de sa tranche
+# (table sondes_curseur). Quand tout le catalogue est a jour, un passage ne
+# trouve plus que les episodes « dus » (nouveaux, ou a recontroler) et finit en
+# quelques minutes : le cout retombe seul.
+#
+# Budgets par machine et par passage : --max sondes (ecritures Turso : 10 M par
+# mois pour tout le compte), --worker appels au Worker (100 000 par jour,
+# partages avec la lecture video de la prod), --minutes.
+#
+# Un lecteur dont le TEMOIN (Frieren 1) ne repond plus est mis en pause, ses
+# absents ne sont pas ecrits ; le job `alerte` ouvre un ticket (mail a Luc) si un
+# lecteur finit en panne sur au moins la moitie des machines, et le ferme quand
+# il remarche.
+#
+# L'ancienne veille (v1, sondes par dev.aniscroll.com) reste disponible :
+# `ancienne: true`.
+
 name: "[Lecteurs] veille-lecteurs"
 
 on:
@@ -16,13 +34,23 @@ on:
   workflow_dispatch:
     inputs:
       max:
-        description: "Sondes au plus"
-        default: "2000"
+        description: "Sondes au plus, par machine"
+        default: "3000"
+      minutes:
+        description: "Minutes de travail, par machine"
+        default: "100"
       ep:
-        description: "Episodes explicites (ani:ep:sub,...) — vide = nouveaux + vieux"
+        description: "v1 seulement : episodes explicites (ani:ep:sub,...)"
+        default: ""
+      ids:
+        description: "v2 : titres explicites (ids AniList, virgules) a la place du catalogue"
         default: ""
       dry:
         description: "Ne rien ecrire"
+        type: boolean
+        default: false
+      ancienne:
+        description: "Lancer la v1 (tools/veille-lecteurs/veille.mjs, sondes par dev.aniscroll.com)"
         type: boolean
         default: false
 
@@ -30,22 +58,24 @@ concurrency:
   group: veille-lecteurs
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
-  veille:
+  veille-v1:
+    if: ${{ inputs.ancienne == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
           ref: dev
-
       - uses: actions/setup-node@v5
         with:
           node-version: "20"
-
       - name: Installer le strict necessaire
         run: npm install --no-save @libsql/client@^0.17
-
       - name: Veille
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
@@ -55,3 +85,93 @@ jobs:
             --max=${{ inputs.max || '2000' }} \
             ${{ inputs.ep && format('--ep={0}', inputs.ep) || '' }} \
             ${{ inputs.dry == true && '--dry' || '' }}
+
+  veille:
+    if: ${{ inputs.ancienne != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+      # La route du site s'execute ici : il faut ses dependances.
+      - run: npm ci --ignore-scripts
+      - name: Veille (tranche ${{ matrix.k }}/4)
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          set -o pipefail
+          npx --yes tsx tools/sondes/veille.mts \
+            --tranche=${{ matrix.k }}/4 \
+            --max=${{ inputs.max || '3000' }} \
+            --minutes=${{ inputs.minutes || '100' }} \
+            ${IDS:+--ids=$IDS} \
+            ${{ inputs.dry == true && '--dry' || '' }} \
+            --bilan=bilan-${{ matrix.k }}.json \
+            2>&1 | grep -vE '^\[(frembed|anime-sama|voiranime|megaplay|source|carte|vidmoly|anizone)' | tail -400
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilan-${{ matrix.k }}
+          path: bilan-${{ matrix.k }}.json
+          retention-days: 14
+
+  alerte:
+    needs: veille
+    if: ${{ always() && inputs.ancienne != true && inputs.dry != true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bilan-*
+          path: bilans
+      - name: tickets (mail a Luc)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const path = require("path");
+            const bilans = [];
+            for (const d of fs.existsSync("bilans") ? fs.readdirSync("bilans") : [])
+              for (const f of fs.readdirSync(path.join("bilans", d)))
+                bilans.push(JSON.parse(fs.readFileSync(path.join("bilans", d, f), "utf8")));
+            const { owner, repo } = context.repo;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const total = (k) => bilans.reduce((s, b) => s + (b[k] || 0), 0);
+            let resume = `${bilans.length}/4 machines, ${total("sondes")} sondes, ${total("titres")} titres, ${total("appelsWorker")} appels Worker, ${total("reportes")} reportes\n\n| lecteur | ok | absent | ambigu | jetes | pannes | en panne a la fin |\n|---|--:|--:|--:|--:|--:|--:|\n`;
+            const parLecteur = {};
+            for (const b of bilans)
+              for (const [s, x] of Object.entries(b.lecteurs || {})) {
+                const p = (parLecteur[s] ||= { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, enPanne: 0 });
+                for (const k of ["ok", "absent", "ambigu", "jetes", "pannes"]) p[k] += x[k] || 0;
+                if (x.enPauseFin) p.enPanne++;
+              }
+            for (const [s, p] of Object.entries(parLecteur))
+              resume += `| ${s} | ${p.ok} | ${p.absent} | ${p.ambigu} | ${p.jetes} | ${p.pannes} | ${p.enPanne}/${bilans.length} |\n`;
+            await core.summary.addRaw(resume).write();
+            if (!bilans.length) return core.setFailed("aucun bilan de machine");
+            const LABEL = "veille-lecteurs";
+            try { await github.rest.issues.createLabel({ owner, repo, name: LABEL, color: "d93f0b" }); } catch {}
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: "open", labels: LABEL });
+            for (const [s, p] of Object.entries(parLecteur)) {
+              const title = `Veille : lecteur ${s} en panne`;
+              const i = open.find((x) => x.title === title);
+              if (p.enPanne * 2 >= bilans.length) {
+                const body = `Le temoin de **${s}** (Frieren 1) ne repond plus sur ${p.enPanne}/${bilans.length} machines a la fin du passage : ${p.pannes} pause(s), ${p.jetes} absent(s) NON ecrits. Lecteur en panne, ou il bloque nos IP.\n\nRien de faux n'a ete ecrit ; ses episodes seront repris au passage suivant.\n\nPassage : ${run}`;
+                if (i) await github.rest.issues.createComment({ owner, repo, issue_number: i.number, body: `Toujours en panne.\n\nPassage : ${run}` });
+                else await github.rest.issues.create({ owner, repo, title, labels: [LABEL], body: `@${owner}\n\n${body}` });
+              } else if (i && p.ok > 0) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: i.number, body: `**${s}** remarche (${p.ok} ok sur ce passage).\n\nPassage : ${run}` });
+                await github.rest.issues.update({ owner, repo, issue_number: i.number, state: "closed" });
+              }
+            }

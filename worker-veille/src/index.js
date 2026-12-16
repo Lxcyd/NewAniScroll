@@ -57,8 +57,10 @@ export function dues(d, env = {}) {
   // garde de la fenetre de nuit. Quatre creneaux de secours.
   if (a(5, 2) || a(10, 5) || a(16, 2) || a(21, 5)) add("oped-lot.yml", "oped-lot", {}, true);
 
-  // Veille des lecteurs par episode (sondes sur dev.aniscroll.com).
-  if (a(2, 2)) add("veille-lecteurs.yml", REF);
+  // Veille des lecteurs par episode (v2, tools/sondes/veille.mts : 4 machines,
+  // ~100 min, aucun appel au site). Toutes les 2 h de 05:40 a 23:40 : le
+  // passage de 23:40 finit vers 01:30, rien ne deborde sur la copie de nuit.
+  if (dz === 4 && h % 2 === 1 && h >= 5) add("veille-lecteurs.yml", LECTEURS);
 
   // Catalogue AniList : avant la copie de nuit (75 + 120 min au plus).
   if (a(0, 3)) add("refresh-cache.yml", REF);

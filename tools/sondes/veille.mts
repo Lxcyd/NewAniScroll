@@ -1,0 +1,468 @@
+/**
+ * VEILLE DES LECTEURS, v2 (16/12/2026) — remplit `ep_hosts` pour TOUT le
+ * catalogue, sur les machines GitHub, sans aucun appel au site.
+ *
+ *   npx tsx tools/sondes/veille.mts [--tranche=0/4] [--minutes=110] [--max=3000]
+ *        [--dry] [--ids=21,154587] [--bilan=fichier.json]
+ *
+ * POURQUOI. La v1 (tools/veille-lecteurs/veille.mjs) ne reprenait que les
+ * episodes deja vus par un visiteur (238 au 16/12) et payait chaque sonde d'une
+ * invocation Vercel. La lecture instantanee depend de ce que la base sait : ici
+ * on parcourt le catalogue par popularite, et chaque sonde execute la route
+ * /api/v2/source DANS ce processus (source-locale.mts) : memes regles que la
+ * page, zero CPU Vercel.
+ *
+ * CE QU'ON NE SONDE PAS (pas de double passage) :
+ *   - anizone* : la route ne fait que relire anizone_ep (copie anizone-seed) ;
+ *   - un lecteur que nos copies tranchent deja (anime-sama / voir-anime
+ *     `vivant` ou `mort`, lu par construisCarte comme la page) et qu'aucun
+ *     verdict de la veille n'a encore date : la copie de la nuit le recontrole ;
+ *   - un verdict de la veille encore frais (voir `du`).
+ *
+ * PAS DE FAUX ABSENTS. Un lecteur peut tomber, nous limiter ou nous bloquer
+ * quelques minutes. Les `absent` d'un lecteur sont retenus (pas ecrits) jusqu'a
+ * ce que son TEMOIN (un episode qu'il sert, Frieren 1) reponde encore ; temoin
+ * muet = lecteur en PANNE : les absents retenus sont jetes, le lecteur passe en
+ * pause (5 min, 20 min, 1 h, 3 h), les autres continuent. Une reponse ambigue
+ * (5xx, delai, provisoire) n'ecrit jamais rien.
+ *
+ * BUDGETS (par machine et par passage) : --max sondes (Turso : 10 M d'ecritures
+ * par mois pour tout le compte), --worker appels au Worker (100 000 par jour,
+ * partages avec la lecture video de la prod), --minutes de travail.
+ */
+import { writeFileSync } from "node:fs";
+
+/* ── Le Worker : direct d'abord, compte et plafond ─────────────────────────
+   La route passe par proxy.aniscroll.com pour anime-sama, megaplay, voir-anime…
+   Mesure du 16/12 : ~1 appel Worker par sonde, dont 2/3 pour megaplay — a
+   100 000 sondes par jour, tout le quota du Worker (100 000/jour, partage avec
+   la lecture video de la prod). Comme le lot OP/ED (bridge/resolve.mjs,
+   OPED_DIRECT) : tout ce qui n'est pas anime-sama est lu EN DIRECT depuis cette
+   machine, avec le Referer que le Worker aurait pose ; le Worker ne sert que
+   pour anime-sama (refuse les IP de datacenter) ou si le direct est refuse
+   (403, 429, panne). Chaque appel reel est compte ; au plafond, l'appel echoue
+   (reponse ambigue : rien n'est ecrit) et anime-sama attend le passage suivant. */
+const args = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, "").split("=");
+    return [k, v ?? "1"];
+  }),
+);
+const MAX = Number(args.max || 3000);
+const WORKER_MAX = Number(args.worker || 200);
+const MINUTES = Number(args.minutes || 110);
+const DRY = !!args.dry;
+const [K, N] = String(args.tranche || "0/1").split("/").map(Number);
+const FIN = Date.now() + MINUTES * 60_000;
+const reste = () => Date.now() < FIN && sondes < MAX;
+
+let appelsWorker = 0;
+let lusEnDirect = 0;
+const vraiFetch = globalThis.fetch;
+const UA_DIRECT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+/** Le Referer que le Worker pose (worker/src/index.js, detectReferer), comme bridge/resolve.mjs. */
+const refererPour = (cible: string) => {
+  if (/vmwesa\.|vidmoly\./.test(cible)) return "https://vidmoly.net/";
+  if (/mewstream\.buzz|lostproject\.club|megaplay\.buzz|nexabloom\./.test(cible)) return "https://megaplay.buzz/";
+  return new URL(cible).origin + "/";
+};
+globalThis.fetch = (async (input: any, init: any = {}) => {
+  const href = typeof input === "string" ? input : input?.url || String(input);
+  if (!href.startsWith("https://proxy.aniscroll.com")) return vraiFetch(input, init);
+  const q = new URL(href).searchParams;
+  const cible = q.get("url");
+  if (cible && !/anime-sama\./i.test(cible)) {
+    try {
+      const r = await vraiFetch(cible, {
+        ...init,
+        headers: {
+          ...(init.headers || {}),
+          "User-Agent": UA_DIRECT,
+          Referer: q.get("referer") || refererPour(cible),
+          Accept: "*/*",
+          "Accept-Language": "en-US,en;q=0.9,fr;q=0.8",
+          ...(/megaplay\.buzz\/stream\/getSources/.test(cible) ? { "X-Requested-With": "XMLHttpRequest" } : {}),
+        },
+      });
+      // Une reponse 4xx de l'hote est une reponse (le Worker aurait la meme) ;
+      // seuls un refus (403, 429) ou une panne valent un essai par le Worker.
+      if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 403 && r.status !== 429)) {
+        lusEnDirect++;
+        return r;
+      }
+    } catch {}
+  }
+  if (appelsWorker >= WORKER_MAX) throw new Error("plafond Worker de la veille atteint");
+  appelsWorker++;
+  if (process.env.SONDES_TRACE_WORKER) console.error(`[worker] ${(cible || href).slice(0, 110)}`);
+  return vraiFetch(input, init);
+}) as typeof fetch;
+
+const { createClient } = await import("@libsql/client");
+const { source, lis } = await import("./source-locale.mts");
+const { construisCarte } = await import("../../lib/db/carteLecteurs");
+const { DISPO_VERSION } = await import("../../lib/watch/dispo");
+const SERVERS: any[] = (await import("../../lib/servers.js")).default as any;
+
+const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN! });
+const maintenant = () => Math.floor(Date.now() / 1000);
+const JOUR = 86400;
+
+/** Les lecteurs sondes, et leur rythme PAR MACHINE (chaque machine a son IP). */
+const RYTHME: Record<string, { conc: number; ecartMs: number }> = {
+  megaplay: { conc: 3, ecartMs: 0 },
+  frembed: { conc: 2, ecartMs: 250 },
+  "frembed-vo": { conc: 2, ecartMs: 250 },
+  "voiranime-vidmoly": { conc: 2, ecartMs: 250 },
+  "voiranime-vidmoly-vo": { conc: 2, ecartMs: 250 },
+  // ansembed rend de faux 404 apres ~150 requetes en quelques minutes par IP.
+  "animesama-ansembed": { conc: 1, ecartMs: 2000 },
+  "animesama-ansembed-vo": { conc: 1, ecartMs: 2000 },
+};
+const SONDES = SERVERS.map((s) => s.id).filter((id) => RYTHME[id]);
+const TEMOINS: [number, number][] = [
+  [154587, 1], // Frieren 1 : servi par les 10 lecteurs (banc du 16/12/2026)
+  [154587, 2],
+];
+
+/* ── Quand revoir un verdict ───────────────────────────────────────────────
+   Un episode recent change : un lecteur l'ajoute avec un jour ou deux de
+   retard, un autre le retire. Intervalle = un quart de son age (entre 6 h et
+   30 jours) : J+0, ~J+1, ~J+3, ~J+7, ~J+30… ; un episode ancien, tous les
+   30 jours (present) ou 14 jours (absent). */
+function du(ok: boolean, vu: number, sortiLe: number | null): boolean {
+  const age = maintenant() - vu;
+  if (sortiLe && maintenant() - sortiLe < 120 * JOUR) {
+    const intervalle = Math.min(30 * JOUR, Math.max(6 * 3600, (maintenant() - sortiLe) / 4));
+    return age > intervalle;
+  }
+  return age > (ok ? 30 : 14) * JOUR;
+}
+
+/* ── Disjoncteur et temoins ────────────────────────────────────────────── */
+type Etat = {
+  pauseJusqua: number;
+  pauses: number;
+  absentsRetenus: { ani: number; ep: number }[];
+  ambigusDeSuite: number;
+  bilan: { ok: number; absent: number; ambigu: number; jetes: number; pannes: number; temoins: number };
+};
+const etats = new Map<string, Etat>(
+  SONDES.map((s) => [
+    s,
+    { pauseJusqua: 0, pauses: 0, absentsRetenus: [], ambigusDeSuite: 0, bilan: { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, temoins: 0 } },
+  ]),
+);
+const PAUSES_MS = [5, 20, 60, 180].map((m) => m * 60_000);
+const ecritures: { ani: number; ep: number; server: string; ok: number }[] = [];
+let sondes = 0;
+let reportes = 0; // (episode, lecteur) laisses pour le tour suivant : lecteur en pause ou plafond Worker
+
+async function ecrisEnAttente(force = false) {
+  if (!ecritures.length || (!force && ecritures.length < 50)) return;
+  const lot = ecritures.splice(0);
+  if (DRY) return;
+  const t = maintenant();
+  for (let essai = 0; essai < 3; essai++) {
+    try {
+      await db.batch(
+        lot.map((e) => ({
+          sql: `INSERT INTO ep_hosts (ani_id, sub, ep, server, ok, ver, source, checked_at)
+                VALUES (?, 'sub', ?, ?, ?, ?, 'veille', ?)
+                ON CONFLICT(ani_id, sub, ep, server) DO UPDATE SET
+                  ok = excluded.ok, ver = excluded.ver, source = excluded.source, checked_at = excluded.checked_at`,
+          args: [e.ani, e.ep, e.server, e.ok, DISPO_VERSION, t],
+        })),
+        "write",
+      );
+      return;
+    } catch (e: any) {
+      console.log(`  ✗ ecriture Turso (${e?.code || e?.message}) — essai ${essai + 1}/3`);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+  console.log(`  ✗ ${lot.length} verdict(s) perdus (Turso muet)`);
+}
+
+/** Le temoin repond-il encore ? Oui = les absents retenus sont vrais. */
+async function temoinRepond(server: string): Promise<boolean> {
+  const e = etats.get(server)!;
+  e.bilan.temoins++;
+  for (const [ani, ep] of TEMOINS) {
+    try {
+      if (lis(await source(server, ani, ep, "sub")).verdict === "ok") return true;
+    } catch {}
+  }
+  return false;
+}
+
+/* Plusieurs sondes du meme lecteur tournent a la fois : une seule verification. */
+const verifEnCours = new Map<string, Promise<void>>();
+function verifie(server: string): Promise<void> {
+  if (!verifEnCours.has(server)) verifEnCours.set(server, verifieSeul(server).finally(() => verifEnCours.delete(server)));
+  return verifEnCours.get(server)!;
+}
+async function verifieSeul(server: string) {
+  const e = etats.get(server)!;
+  if (await temoinRepond(server)) {
+    for (const a of e.absentsRetenus) ecritures.push({ ...a, server, ok: 0 });
+    e.bilan.absent += e.absentsRetenus.length;
+    e.absentsRetenus = [];
+    e.ambigusDeSuite = 0;
+    e.pauses = 0;
+    return;
+  }
+  e.bilan.jetes += e.absentsRetenus.length;
+  e.bilan.pannes++;
+  const p = PAUSES_MS[Math.min(e.pauses, PAUSES_MS.length - 1)];
+  e.pauses++;
+  e.pauseJusqua = Date.now() + p;
+  console.log(
+    `  ⏸ ${server} : temoin muet — ${e.absentsRetenus.length} absent(s) jete(s), pause ${p / 60_000} min`,
+  );
+  e.absentsRetenus = [];
+  e.ambigusDeSuite = 0;
+}
+
+async function sonde(server: string, ani: number, ep: number) {
+  const e = etats.get(server)!;
+  sondes++;
+  let v: ReturnType<typeof lis>;
+  try {
+    v = lis(await source(server, ani, ep, "sub"));
+  } catch (x: any) {
+    v = { verdict: null, detail: x?.message || "erreur" };
+  }
+  if (v.verdict === "ok") {
+    ecritures.push({ ani, ep, server, ok: 1 });
+    e.bilan.ok++;
+    e.ambigusDeSuite = 0;
+  } else if (v.verdict === "absent") {
+    e.absentsRetenus.push({ ani, ep });
+    if (new Set(e.absentsRetenus.map((a) => a.ani)).size >= 5 || e.absentsRetenus.length >= 40) await verifie(server);
+  } else {
+    e.bilan.ambigu++;
+    if (++e.ambigusDeSuite >= 5) await verifie(server);
+  }
+  await ecrisEnAttente();
+}
+
+/* ── Les titres, par popularite, une tranche par machine ───────────────── */
+type Titre = { id: number; pop: number; status: string; dernier: number; prochainLe: number | null; prochainEp: number | null };
+
+async function curseur(): Promise<{ pop: number; id: number; tour: number }> {
+  await db.execute(`CREATE TABLE IF NOT EXISTS sondes_curseur (
+    tranche TEXT PRIMARY KEY, popularite INTEGER, ani_id INTEGER, tour INTEGER, maj INTEGER)`);
+  const r = await db.execute({ sql: "SELECT popularite, ani_id, tour FROM sondes_curseur WHERE tranche = ?", args: [`${K}/${N}`] });
+  const x = r.rows[0];
+  return x ? { pop: Number(x.popularite), id: Number(x.ani_id), tour: Number(x.tour) } : { pop: 2 ** 31, id: 0, tour: 1 };
+}
+async function avance(c: { pop: number; id: number; tour: number }) {
+  if (DRY) return;
+  await db.execute({
+    sql: `INSERT INTO sondes_curseur (tranche, popularite, ani_id, tour, maj) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(tranche) DO UPDATE SET popularite = excluded.popularite, ani_id = excluded.ani_id, tour = excluded.tour, maj = excluded.maj`,
+    args: [`${K}/${N}`, c.pop, c.id, c.tour, maintenant()],
+  });
+}
+
+const COLONNES = `id, popularity, status, json_extract(data, '$.episodes') eps,
+  json_extract(data, '$.nextAiringEpisode.episode') prochain, json_extract(data, '$.nextAiringEpisode.airingAt') prochainLe`;
+const REGARDABLES = `is_adult = 0 AND status IN ('FINISHED', 'RELEASING') AND (type IS NULL OR type = 'ANIME')`;
+const titreDe = (x: any): Titre => ({
+  id: Number(x.id),
+  pop: Number(x.popularity) || 0,
+  status: String(x.status),
+  dernier: x.prochain ? Number(x.prochain) - 1 : Number(x.eps) || 0,
+  prochainEp: x.prochain ? Number(x.prochain) : null,
+  prochainLe: x.prochainLe ? Number(x.prochainLe) : null,
+});
+
+/**
+ * Les 200 lignes qui suivent le curseur (ordre popularite puis id,
+ * decroissants), filtrees ici : la tranche, les titres regardables. Tous les
+ * filtres dans le SQL faisaient lacher l'index idx_anime_popularity : 27 475
+ * lignes lues par fenetre de 25 titres (queryCost, 16/12/2026) ; ainsi ~400
+ * pour 200. `dernier` = la derniere ligne LUE, gardee ou non : le curseur la
+ * depasse une fois la fenetre faite.
+ */
+async function fenetre(c: { pop: number; id: number }): Promise<{ titres: Titre[]; dernier: { pop: number; id: number } | null }> {
+  const COLS = `${COLONNES}, is_adult, type`;
+  const memePop = c.id
+    ? (await db.execute({ sql: `SELECT ${COLS} FROM anime WHERE popularity = ? AND id < ? ORDER BY id DESC LIMIT 200`, args: [c.pop, c.id] })).rows
+    : [];
+  const lignes = memePop.length
+    ? memePop
+    : (await db.execute({ sql: `SELECT ${COLS} FROM anime WHERE popularity < ? ORDER BY popularity DESC, id DESC LIMIT 200`, args: [c.pop] })).rows;
+  const der = lignes[lignes.length - 1];
+  return {
+    titres: lignes
+      .filter(
+        (x: any) =>
+          Number(x.id) % N === K &&
+          !Number(x.is_adult) &&
+          (x.status === "FINISHED" || x.status === "RELEASING") &&
+          (x.type == null || x.type === "ANIME"),
+      )
+      .map(titreDe),
+    dernier: der ? { pop: Number(der.popularity) || 0, id: Number(der.id) } : null,
+  };
+}
+
+/** Date de sortie approchee d'un episode d'une serie en cours (hebdomadaire). */
+const sortiLe = (t: Titre, ep: number) =>
+  t.prochainLe && t.prochainEp ? t.prochainLe - (t.prochainEp - ep) * 7 * JOUR : null;
+
+/** Le travail d'un titre : [ep, server] dus, episode 1 et dernier d'abord. */
+async function travail(t: Titre, seulement?: number[]): Promise<[number, string][]> {
+  if (t.dernier < 1) return [];
+  const eh = await db.execute({
+    sql: "SELECT ep, server, ok, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = 'sub' AND source != 'oped'",
+    args: [t.id],
+  });
+  const vu = new Map(eh.rows.map((x: any) => [`${x.ep}:${x.server}`, { ok: Number(x.ok) === 1, vu: Number(x.checked_at) }]));
+  /* anime-sama / voir-anime : seulement si la correspondance est verifiee. Sans
+     elle, la route part CHERCHER le titre chez eux (catalogue anime-sama par le
+     Worker, pages voir-anime : 503 au Worker) — c'est le metier des copies de
+     nuit et de verify-player-map, pas de la veille (mesure du 16/12 : 57 appels
+     Worker pour 60 sondes, tous pour ces recherches). */
+  /* Par LANGUE : une correspondance VO verifiee ne dit rien de la VF (mesure : le
+     lecteur VF de voir-anime partait chercher 64 fois sur des titres VO seuls). */
+  const pm = await db.execute({
+    sql: "SELECT DISTINCT source, lang FROM player_map WHERE ani_id = ? AND +status = 'verified'",
+    args: [t.id],
+  });
+  const verifies = new Set(pm.rows.map((x: any) => `${x.source}:${x.lang === "vf" ? "vf" : "vo"}`));
+  const famille = (s: string) => (/^animesama/.test(s) ? "animesama" : /^voiranime/.test(s) ? "voiranime" : null);
+  const sondables = SONDES.filter((s) => {
+    const f = famille(s);
+    return !f || verifies.has(`${f}:${/-vo$/.test(s) ? "vo" : "vf"}`);
+  });
+  const eps =(seulement || [1, t.dernier, ...Array.from({ length: Math.max(0, t.dernier - 2) }, (_, i) => i + 2)]).filter(
+    (e, i, a) => e >= 1 && e <= t.dernier && a.indexOf(e) === i,
+  );
+  const out: [number, string][] = [];
+  for (const ep of eps) {
+    let carte: Awaited<ReturnType<typeof construisCarte>> | undefined;
+    for (const server of sondables) {
+      const v = vu.get(`${ep}:${server}`);
+      if (v) {
+        if (du(v.ok, v.vu, sortiLe(t, ep))) out.push([ep, server]);
+        continue;
+      }
+      // Jamais sonde par la veille : la copie le tranche-t-elle deja ?
+      if (carte === undefined) carte = await construisCarte(t.id, ep, "sub");
+      const tranche = carte && (carte.ok.includes(server) || carte.absent.includes(server));
+      if (!tranche) out.push([ep, server]);
+    }
+  }
+  return out;
+}
+
+/** Sonde un titre, lecteur par lecteur, chacun a son rythme. Rend false si le budget a coupe. */
+async function sondeTitre(t: Titre, taches: [number, string][]): Promise<boolean> {
+  const parServeur = new Map<string, number[]>();
+  for (const [ep, s] of taches) parServeur.set(s, [...(parServeur.get(s) || []), ep]);
+  let coupe = false;
+  await Promise.all(
+    Array.from(parServeur, async ([server, eps]) => {
+      const { conc, ecartMs } = RYTHME[server];
+      const e = etats.get(server)!;
+      let i = 0;
+      await Promise.all(
+        Array.from({ length: conc }, async () => {
+          while (i < eps.length) {
+            // Seul le budget arrete le titre (le curseur l'attendra). Un lecteur en
+            // pause, ou anime-sama au plafond du Worker, ne bloque pas le
+            // catalogue : ses episodes restent « dus » et reviennent au tour suivant.
+            if (!reste()) return void (coupe = true);
+            if (Date.now() < e.pauseJusqua || (/^animesama/.test(server) && appelsWorker >= WORKER_MAX)) {
+              reportes += eps.length - i;
+              i = eps.length; // les autres fils de ce lecteur s arretent aussi
+              return;
+            }
+            await sonde(server, t.id, eps[i++]);
+            if (ecartMs) await new Promise((r) => setTimeout(r, ecartMs));
+          }
+        }),
+      );
+    }),
+  );
+  return !coupe;
+}
+
+/* ── Le passage ────────────────────────────────────────────────────────── */
+const bilan: any = { tranche: `${K}/${N}`, titres: 0, enCours: 0, catalogue: 0, finTour: false };
+const debut = Date.now();
+
+// 1. Les series en cours de la tranche d'abord : leurs derniers episodes.
+const enCours = (
+  await db.execute({
+    sql: `SELECT ${COLONNES} FROM anime WHERE ${REGARDABLES} AND status = 'RELEASING' AND id % ? = ?
+           ORDER BY popularity DESC LIMIT 200`,
+    args: [N, K],
+  })
+).rows.map(titreDe);
+for (const t of enCours) {
+  if (!reste()) break;
+  const recents = await travail(t, [t.dernier, t.dernier - 1, t.dernier - 2]);
+  if (recents.length) {
+    await sondeTitre(t, recents);
+    bilan.enCours++;
+  }
+}
+
+// 2. Le catalogue, a partir du curseur de la tranche.
+const ids = String(args.ids || "")
+  .split(",")
+  .map(Number)
+  .filter((n) => n > 0);
+if (ids.length) {
+  const r = await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`, args: ids });
+  for (const t of r.rows.map(titreDe)) if (reste()) await sondeTitre(t, await travail(t)), bilan.titres++;
+} else {
+  let c = await curseur();
+  bilan.tourDebut = c.tour;
+  dehors: while (reste()) {
+    const f = await fenetre(c);
+    if (!f.dernier) {
+      // Bout du catalogue : le tour suivant ne reprendra que ce qui est du.
+      c = { pop: 2 ** 31, id: 0, tour: c.tour + 1 };
+      bilan.finTour = true;
+      await avance(c);
+      break;
+    }
+    for (const t of f.titres) {
+      const taches = await travail(t);
+      if (taches.length && !(await sondeTitre(t, taches))) break dehors; // titre inacheve : on le reprendra
+      bilan.titres++;
+      bilan.catalogue++;
+      // Le curseur avance tous les 10 titres (une ecriture Turso chacun).
+      c = { pop: t.pop, id: t.id, tour: c.tour };
+      if (bilan.catalogue % 10 === 0) await avance(c);
+      if (!reste()) break dehors;
+    }
+    // Fenetre finie : on depasse aussi les lignes ecartees (autre tranche, adulte…).
+    c = { ...f.dernier, tour: c.tour };
+    await avance(c);
+  }
+  await avance(c);
+  bilan.curseur = c;
+}
+
+// Fin : les absents encore retenus passent par le temoin.
+for (const [s, e] of etats) if (e.absentsRetenus.length) await verifie(s);
+await ecrisEnAttente(true);
+
+bilan.sondes = sondes;
+bilan.appelsWorker = appelsWorker;
+bilan.lusEnDirect = lusEnDirect;
+bilan.reportes = reportes;
+bilan.minutes = Math.round((Date.now() - debut) / 60_000);
+bilan.lecteurs = Object.fromEntries(
+  Array.from(etats, ([s, e]) => [s, { ...e.bilan, enPauseFin: Date.now() < e.pauseJusqua }]),
+);
+console.log(`\n${JSON.stringify(bilan, null, 1)}${DRY ? "\n(--dry : rien ecrit)" : ""}`);
+if (args.bilan) writeFileSync(String(args.bilan), JSON.stringify(bilan));
+process.exit(0);
