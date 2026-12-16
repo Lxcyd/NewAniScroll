@@ -930,22 +930,6 @@ a {
     100% { opacity: 1; }
   }
 }
-/* LA BARRE QUI SE CACHE (16/12/2026, Luc ; NavBar, as-nav-cachee) : elle
-   remonte hors de l'ecran en descendant la page, redescend par le meme chemin
-   en remontant. `translate` (propriete a part) et non `transform` : la barre
-   porte deja un `transform: translateZ(0)` en ligne, que les deux composent.
-   Sortie un peu plus vive que l'entree. GARDEE sous reduced-motion : 64 px,
-   pas un grand deplacement, et Luc la veut (son poste repond `reduce`). */
-.as-navbar {
-  translate: 0 0;
-  transition: translate 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, background-color 0.2s linear, color 0.2s linear;
-}
-.as-navbar.as-nav-cachee {
-  translate: 0 -110%;
-  opacity: 0;
-  pointer-events: none;
-  transition: translate 0.34s cubic-bezier(0.55, 0, 0.75, 0.2), opacity 0.28s ease 0.04s, background-color 0.2s linear;
-}
 /* Les boutons d'action du haut de fiche (liste, favori, file, partager)
    floutent la banniere derriere eux, comme les plaques du profil
    (15/12/2026, Luc : 13 px). Seulement les boutons de premier niveau : pas
