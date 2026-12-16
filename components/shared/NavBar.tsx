@@ -142,7 +142,11 @@ export function Navbar({
     const read = () => {
       frame = 0;
       const y = getScrollPosition().y;
-      setScrolled((prev) => (prev === y >= scrollP ? prev : y >= scrollP));
+      /* Sur une fiche, la barre prolonge la banniere (as-nav-banniere, cf.
+         Hero) : pas de fond uni a 20 px. Les textes ne repassent en blanc
+         qu'une fois le voile assez sombre (~0,4 a 200 px). */
+      const seuil = document.documentElement.classList.contains("as-nav-banniere") ? 200 : scrollP;
+      setScrolled((prev) => (prev === y >= seuil ? prev : y >= seuil));
       setPastTopButton((prev) =>
         prev === y >= TOP_BUTTON_AT ? prev : y >= TOP_BUTTON_AT,
       );
@@ -203,6 +207,16 @@ export function Navbar({
           willChange: "transform",
         }}
       >
+        {/* LA BANNIERE DE LA FICHE, PROLONGEE SOUS LA BARRE (16/12/2026, Luc) :
+            meme image, meme cadrage, meme degrade et meme voile au defilement
+            que le Hero (globals.css, as-nav-fond) — la barre continue
+            l'assombrissement de l'image au lieu de poser un fond uni. Cache
+            hors fiche. */}
+        <div className="as-nav-fond" aria-hidden>
+          <div className="as-nav-fond-img" />
+          <div className="as-nav-fond-fade" />
+          <div className="as-hero-voile" />
+        </div>
         {/* Three-zone layout:
             - LEFT: logo + nav links, stretched to fill its half.
             - CENTER: search bar, absolutely positioned in the viewport
