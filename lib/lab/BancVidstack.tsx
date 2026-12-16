@@ -80,6 +80,17 @@ export default function BancVidstack({
         const g = repriseRef.current;
         if (g && !g.hls && provider?.video === g.video) annonceSource(provider, src);
         if (provider?.video) surVideo(provider.video);
+        /* Reprise (16/12, Luc : image a 6,2 s puis « saut a 0,1 s », lecture a
+           11,2 s). Vidstack met sa propre position (0) en file et l'applique a
+           son `can-play` : la lecture, deja a la reprise, revenait a 0:00,1 et
+           retelechargeait le debut. Le site remplace cette valeur en file
+           (viseVidstack, UniversalPlayer) ; le banc ne le faisait pas. */
+        if (pos > 0) {
+          try {
+            const p = lecteur.current;
+            if (p && !p.state.canPlay) p.currentTime = pos;
+          } catch {}
+        }
         if (!isHLSProvider(provider)) return;
         provider.library = loadHlsLibrary;
         provider.config = {
@@ -134,7 +145,12 @@ export default function BancVidstack({
           poseePlancher(hls);
         });
         hls.on(E.LEVEL_LOADED, () => repere(essai, repris ? "playlist niveau (rejouée)" : "playlist niveau"));
-        hls.on(E.FRAG_LOADED, () => repere(essai, repris ? "segment suivant (réserve)" : "1er segment"));
+        /* Le type dit lequel : « 1er segment audio » arrive souvent bien avant
+           l'image, qui attend le 1er segment VIDEO (main). */
+        hls.on(E.FRAG_LOADED, (_: any, d: any) => {
+          const type = d?.frag?.type === "main" ? "vidéo" : d?.frag?.type || "";
+          repere(essai, repris ? `segment suivant (réserve) ${type}` : `1er segment ${type}`);
+        });
       }}
     >
       <MediaProvider />
