@@ -54,6 +54,9 @@ type HeroProps = {
   favRank?: number | null;
 };
 
+/* Hero montes qui demandent la barre qui se cache (as-nav-auto). */
+let porteursNav = 0;
+
 export default function Hero({
   info,
   titleImage,
@@ -318,6 +321,20 @@ export default function Hero({
   // The navbar floats over the top of the banner: tell it what it's sitting on
   // so it can flip to dark chrome over light artwork.
   useNavBackdrop(info.bannerImage);
+  /* Sur la fiche, la barre de navigation se cache en descendant et revient en
+     remontant (NavBar, html.as-nav-auto ; 16/12/2026, Luc). Deux Hero peuvent
+     se chevaucher (haut de fiche de la pop-up, puis fiche entiere) : seul le
+     depart du DERNIER retire la classe. */
+  useEffect(() => {
+    porteursNav++;
+    document.documentElement.classList.add("as-nav-auto");
+    return () => {
+      if (--porteursNav <= 0) {
+        porteursNav = 0;
+        document.documentElement.classList.remove("as-nav-auto");
+      }
+    };
+  }, []);
 
   // Single-episode entries (movies, specials, short OVAs) don't have a
   // meaningful "EP NN" or "S<n>" — they're standalone units. Detect them

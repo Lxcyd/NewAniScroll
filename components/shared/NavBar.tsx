@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { isFrameAsset } from "@/lib/profile/frames";
@@ -86,6 +86,13 @@ export function Navbar({
   const titlePref = useTitlePref();
   const { t } = useTranslation();
   const [scrolled, setScrolled] = useState(false);
+  /* BARRE QUI SE CACHE (16/12/2026, Luc) : sur la fiche (html.as-nav-auto,
+     pose par Hero), elle monte hors de l'ecran quand on descend et redescend
+     quand on remonte, ou quand la souris approche du haut. Jamais cachee en
+     haut de page, ni pendant qu'on s'en sert (survol, focus : recherche,
+     menus). Animation : globals.css, .as-nav-cachee. */
+  const [cachee, setCachee] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
   const [pastTopButton, setPastTopButton] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
@@ -159,6 +166,47 @@ export function Navbar({
       window.removeEventListener("scroll", handleScroll);
     };
   }, [scrollP]);
+
+  useEffect(() => {
+    let dernierY = getScrollPosition().y;
+    let frame = 0;
+    const auto = () => document.documentElement.classList.contains("as-nav-auto");
+    const occupee = () => {
+      const n = navRef.current;
+      return !!n && (n.matches(":hover") || n.contains(document.activeElement));
+    };
+    const lis = () => {
+      frame = 0;
+      const y = getScrollPosition().y;
+      const d = y - dernierY;
+      // Quelques pixels de tremblement (pave tactile) ne decident rien.
+      if (Math.abs(d) < 6) return;
+      dernierY = y;
+      if (!auto() || y < 120) return setCachee(false);
+      if (d > 0 && !occupee()) setCachee(true);
+      else if (d < 0) setCachee(false);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(lis);
+    };
+    // La souris dans la bande du haut fait revenir la barre.
+    const onMove = (e: MouseEvent) => {
+      if (e.clientY <= 72) setCachee(false);
+    };
+    // Plus de fiche (navigation) : la barre revient.
+    const obs = new MutationObserver(() => {
+      if (!auto()) setCachee(false);
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      obs.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("mousemove", onMove);
+    };
+  }, []);
   /* ── Chrome colour ──
      The navbar is white-on-transparent, which vanishes over a light banner
      (see lib/color/navContrast: the hero measures the pixels under us). Flip to
@@ -190,11 +238,13 @@ export function Navbar({
         //     into the navbar's box.
         //   - `backface-visibility: hidden` hints to the compositor that
         //     the navbar is fully opaque, killing edge-sampling artefacts.
-        className={`as-navbar fixed top-0 left-0 right-0 z-[9999] w-full ${PAD_X} py-2 rounded-none border-0 ${
+        ref={navRef}
+        onFocusCapture={() => setCachee(false)}
+        className={`as-navbar fixed top-0 left-0 right-0 z-[9999] w-full ${PAD_X} py-2 rounded-none border-0 ${cachee ? "as-nav-cachee" : ""} ${
           bgHover ? "hover:bg-tersier" : ""
         } ${scrolled ? "bg-tersier" : ""} ${
           onLight ? "nav-on-light" : ""
-        } transition-colors duration-200 ease-linear`}
+        }`}
         style={{
           borderRadius: 0,
           transform: "translateZ(0)",
