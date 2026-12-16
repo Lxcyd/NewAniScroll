@@ -308,6 +308,31 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   }
 }
 
+/**
+ * Ce que disent les COPIES seules pour un episode, sans les verdicts d'ep_hosts
+ * (memes requetes que construisCarte). Pour l'audit des sondes
+ * (tools/sondes/audit.mts) : comparer copie et sonde. Le site ne l'appelle pas.
+ */
+export async function copiesSeules(aniId: number, ep: number): Promise<Map<string, { v: "ok" | "probable" | "absent"; vu: number }> | null> {
+  const db = getTursoClient();
+  if (!db) return null;
+  const [as, va, az, fr, svf, fre, asl] = await db.batch(
+    [
+      { sql: SQL_AS, args: [ep, aniId] },
+      { sql: SQL_VA, args: [ep, aniId] },
+      { sql: SQL_AZ, args: [aniId, ep] },
+      { sql: SQL_FR, args: [aniId] },
+      { sql: SQL_SANS_VF, args: [aniId] },
+      { sql: SQL_FREMBED_EP, args: [aniId, ep, Math.floor(Date.now() / 1000) - FREMBED_EP_FRAIS_S] },
+      { sql: SQL_AS_LIEN, args: [ep, aniId] },
+    ],
+    "read",
+  );
+  const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
+  const asLiens = new Map(asl.rows.map((x: any) => [Number(x.n), String(x.u)]));
+  return lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens).verdicts;
+}
+
 const TTL_S = 18 * 60 * 60;
 
 /**
