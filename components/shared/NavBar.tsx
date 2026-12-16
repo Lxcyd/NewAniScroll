@@ -142,7 +142,7 @@ export function Navbar({
     const read = () => {
       frame = 0;
       const y = getScrollPosition().y;
-      /* Sur la fiche, la barre reste transparente (lib/ui/fonduBarre) : sur une
+      /* Sur la fiche, la barre reste transparente (components/anime/v2/CalqueBarre) : sur une
          banniere claire, ses textes ne repassent en blanc qu'une fois le voile
          assez sombre (~0,4 a 200 px). */
       const seuil = document.documentElement.classList.contains("as-nav-fondu") ? 200 : scrollP;

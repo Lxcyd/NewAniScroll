@@ -22,7 +22,7 @@ import { genreLabel } from "@/lib/i18n/genreLabel";
 import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
-import { fonduBarre } from "@/lib/ui/fonduBarre";
+import CalqueBarre from "@/components/anime/v2/CalqueBarre";
 import QueueButton from "./QueueButton";
 import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
 
@@ -406,8 +406,9 @@ export default function Hero({
         </div>
       </div>
       <div style={{ height: hStyles.banner.height }} />
+      <CalqueBarre image={info.bannerImage} fade={hStyles.bannerFade.background as string} />
 
-      <div style={hStyles.contentWrap} ref={fonduBarre} className="as-fondu-barre">
+      <div style={hStyles.contentWrap}>
         <div style={hStyles.grid} className="anime-hero-grid">
           {/* COL 1 — cover + watch button */}
           <div style={hStyles.leftCol}>

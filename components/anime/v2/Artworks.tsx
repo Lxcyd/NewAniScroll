@@ -363,9 +363,6 @@ export default function Artworks({
         <div
           onClick={() => setLightbox(null)}
           style={aStyles.lightbox}
-          /* Rendue DANS le corps de la fiche, que lib/ui/fonduBarre masque : cette
-             classe leve le masque tant qu'elle est ouverte (globals.css). */
-          className="as-hors-fondu"
           role="dialog"
           aria-modal="true"
         >

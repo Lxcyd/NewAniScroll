@@ -20,7 +20,6 @@
  * Monté par _app au repos (son code n'est pas dans le chunk commun).
  */
 import { readFavouriteIds } from "@/lib/anilist/favouritesCache";
-import { fonduBarre } from "@/lib/ui/fonduBarre";
 import { useRouter } from "next/router";
 import { createPortal } from "react-dom";
 import {
@@ -217,7 +216,7 @@ function HeroHead({ props, userName, guest }: { props: any; userName?: string | 
           ratingRank={ratingRank}
           favRank={null}
         />
-        <div ref={fonduBarre} className="as-fondu-barre" style={{ position: "relative", maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
+        <div style={{ position: "relative", maxWidth: 1380, margin: "0 auto", padding: "0 28px 48px", display: "flex", flexDirection: "column", gap: 32 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
             <TabBar tabs={tabList(info, props.fanartsMeta ?? null, null, t)} active="overview" />
             <div>
