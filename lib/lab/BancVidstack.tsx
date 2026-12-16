@@ -42,6 +42,7 @@ export default function BancVidstack({
 
   /* La video cachee, demandee UNE fois, avant que Vidstack ne cree la sienne. */
   const repriseRef = useRef<VideoGardee | null | undefined>(undefined);
+  const lecteur = useRef<any>(null);
   if (repriseRef.current === undefined) {
     repere(essai, "rendu vidstack");
     const g = fc ? prendsVideo(fc.cleImage, pos, natif ? fc.natifTexte || "" : flux.url) : null;
@@ -69,6 +70,11 @@ export default function BancVidstack({
       /* Ce que Vidstack croit lire (16/12 : saut a la fin = il se croyait en direct). */
       onStreamTypeChange={(t: any) => repere(essai, `vidstack : flux ${t}`)}
       onDurationChange={(d: any) => repere(essai, `vidstack : durée ${Number.isFinite(d) ? Math.round(d) : String(d)}`)}
+      ref={lecteur}
+      onPlaying={() => {
+        const st = lecteur.current?.state;
+        if (st) repere(essai, `vidstack à playing : live ${st.live} · type ${st.streamType} · durée ${st.duration} · seekable fin ${st.seekableEnd} · début ${st.started}`);
+      }}
       onProviderChange={(provider: any) => {
         repere(essai, "vidstack : moteur");
         const g = repriseRef.current;
