@@ -1074,6 +1074,17 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* La vignette de la bande-annonce s'efface quand la video joue VRAIMENT
+   (TrailerTile) : le meme fondu que la premiere image de la page de lecture
+   (`as-apparait` : 0,5 s, courbe douce), garde sous reduced-motion (un fondu
+   n'est pas un mouvement). */
+.as-trailer-cover {
+  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1);
+}
+.as-trailer-cover-off {
+  opacity: 0;
+  pointer-events: none;
+}
 /* La ligne « Lumieres d'ambiance » portee dans le menu des parametres :
    pleine largeur comme les autres, cachee quand un sous-menu est ouvert. */
 .vds-settings-menu-items > .as-ambient-item {

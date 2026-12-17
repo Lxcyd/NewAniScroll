@@ -66,8 +66,15 @@ export default function TrailerTile({
 }) {
   const [arme, setArme] = useState(false);
   const [veut, setVeut] = useState(false);
+  /** La video joue a l'ecran : la vignette s'efface (fondu), le halo suit. */
   const [lance, setLance] = useState(false);
+  /** La vignette est partie (fin du fondu) : on la demonte. */
+  const [couvertureOff, setCouvertureOff] = useState(false);
   const lecteur = useRef<any>(null);
+  /** Position au clic : la video « joue » quand son horloge la depasse. */
+  const baseRef = useRef<number | null>(null);
+  /** Demarrage a blanc au survol : non | en cours | pret. */
+  const chaudRef = useRef<"non" | "en cours" | "pret">("non");
   const hd = useHdThumb(ytId, thumb);
 
   /* Bandes noires incrustees dans la video : rognees par un agrandissement. */
@@ -98,19 +105,82 @@ export default function TrailerTile({
     preloadPlayerCode();
     setArme(true);
   };
+
+  /*
+   * LANCEMENT INSTANTANE (17/12/2026, Luc : « une demi-seconde noire »).
+   *
+   * Deux causes. La vignette partait des que YouTube annoncait « lecture »,
+   * avant la premiere image : on voyait le noir du lecteur. Elle reste donc
+   * jusqu'a la PREUVE que des images passent (l'horloge avance, meme regle que
+   * l'apercu au survol, TrailerStage), puis s'efface en fondu.
+   * Et YouTube met ~0,5-0,8 s a sortir sa premiere image d'une video jamais
+   * lancee. Au survol, le lecteur demarre donc a blanc, MUET et cache sous la
+   * vignette, puis se met en pause des la premiere image : au clic la video
+   * est deja chargee et repart aussitot, avec le son. Pas au doigt ni sous
+   * Economie de donnees (aucun flux pour rien).
+   */
+  useEffect(() => {
+    if (!arme) return;
+    let stop: (() => void) | null = null;
+    const attendre = setInterval(() => {
+      const p = lecteur.current;
+      if (!p?.subscribe) return;
+      clearInterval(attendre);
+      stop = p.subscribe(({ canPlay, playing, currentTime }: any) => {
+        if (canPlay && chaudRef.current === "non" && baseRef.current === null && !dataSaver && !touch) {
+          chaudRef.current = "en cours";
+          p.muted = true;
+          Promise.resolve(p.play()).catch(() => {
+            chaudRef.current = "pret";
+          });
+        }
+        if (chaudRef.current === "en cours" && baseRef.current === null && playing && currentTime > 0) {
+          chaudRef.current = "pret";
+          p.pause();
+        }
+        if (baseRef.current !== null && playing && currentTime > baseRef.current + 0.04) setLance(true);
+      });
+    }, 50);
+    return () => {
+      clearInterval(attendre);
+      stop?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arme]);
+
+  /* Le fondu de la vignette fini, on la demonte (duree = .as-trailer-cover). */
+  useEffect(() => {
+    if (!lance) return;
+    const t = setTimeout(() => setCouvertureOff(true), 520);
+    return () => clearTimeout(t);
+  }, [lance]);
+
   const lire = () => {
     armer();
+    const deja = veut;
     setVeut(true);
-    /* Lecteur deja pret (monte au survol) : on le lance nous-memes, dans le
-       geste du clic. Sinon `autoplay` le lancera des qu'il sera pret. Si le
-       navigateur refuse, on decouvre le lecteur : son bouton prend le relais. */
     const p = lecteur.current;
     if (p?.state?.canPlay) {
+      /* Dans le geste du clic : le son est permis. */
+      baseRef.current = p.state.currentTime || 0;
+      let muet = false;
+      try {
+        muet = localStorage.getItem("aniscroll:muted") === "1";
+      } catch {
+        /* rien */
+      }
+      p.muted = muet;
       Promise.resolve(p.play()).catch(() => setLance(true));
-    } else if (veut) setLance(true);
-  };
-  const surLecture = (p: boolean) => {
-    if (p) setLance(true);
+    } else if (deja) {
+      /* Deuxieme clic et toujours rien : le bouton du lecteur prend le relais. */
+      setLance(true);
+    } else {
+      /* Pas encore pret : `autoplay` le lancera. */
+      baseRef.current = 0;
+    }
+    /* Filet : si aucune image ne vient (lecture refusee), on decouvre le
+       lecteur et son bouton. */
+    setTimeout(() => setLance(true), 4000);
   };
 
   return (
@@ -118,7 +188,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={lance} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} live={arme} zoom={zoom} playerRef={lecteur} />
       )}
       <div style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
@@ -129,15 +199,21 @@ export default function TrailerTile({
               poster={hd.src}
               autoPlay={veut}
               zoom={zoom}
-              onPlaying={surLecture}
+              onPlaying={() => {}}
               playerRef={lecteur}
             />
           </div>
         )}
 
         {/* Avant la premiere lecture : la vignette entiere, cliquable. */}
-        {!lance && (
-          <button type="button" onClick={lire} aria-label={title} style={S.couverture}>
+        {!couvertureOff && (
+          <button
+            type="button"
+            onClick={lire}
+            aria-label={title}
+            className={`as-trailer-cover${lance ? " as-trailer-cover-off" : ""}`}
+            style={S.couverture}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={hd.src}

@@ -39,13 +39,20 @@ const BLUR_PX = 36;
 /** De combien le halo depasse le lecteur, de chaque cote. */
 const SPREAD = 1.04;
 const OPACITY = 0.7;
-const SYNC_TOLERANCE_S = 0.3;
-const SYNC_COOLDOWN_MS = 2500;
+/**
+ * Recalage (17/12/2026, Luc : « pas parfaitement synchronise »). Etait 0,3 s
+ * toutes les 2,5 s au plus : a une coupe de plan, la lumiere changeait un
+ * tiers de seconde a cote. Les deux horloges sont maintenant extrapolees entre
+ * leurs messages (sinon la gigue des messages passe pour de la derive et on
+ * recalerait sans fin), ce qui permet un seuil serre.
+ */
+const SYNC_TOLERANCE_S = 0.12;
+const SYNC_COOLDOWN_MS = 1200;
 const PAUSED_FRAME_TOLERANCE_S = 0.1;
 const STATE_RETRY_MS = 1000;
 /** Avance de la copie : son flou lui coute une image de compositeur (TrailerStage, GLOW_LEAD_S). */
 const LEAD_S = 0.025;
-const TICK_MS = 250;
+const TICK_MS = 100;
 const PLAYING = 1;
 const PAUSED = 2;
 
@@ -59,7 +66,7 @@ export default function TrailerGlow({
   ytId: string;
   /** La vignette : la lumiere avant la lecture, et le repli. */
   image: string;
-  /** Monter la copie video (la lecture a commence). */
+  /** Monter la copie video (des que le lecteur est monte, au survol : prete au clic). */
   live: boolean;
   zoom: number;
   playerRef: MutableRefObject<MediaPlayerInstance | null>;
@@ -109,14 +116,28 @@ export default function TrailerGlow({
     const handshake = setInterval(listen, 200);
     const stopHandshake = setTimeout(() => clearInterval(handshake), 5000);
 
+    /* L'horloge du lecteur visible, extrapolee entre ses mises a jour. */
+    let mainT = -1;
+    let mainSeen = 0;
+    let rate = 1;
     const tick = setInterval(() => {
       const p = playerRef.current;
       if (!p || !loadedRef.current || document.hidden) return;
       const st = p.state;
-      const t = st.currentTime;
       const now = performance.now();
+      if (st.currentTime !== mainT) {
+        mainT = st.currentTime;
+        mainSeen = now;
+      }
+      const r = st.playbackRate || 1;
+      if (r !== rate) {
+        rate = r;
+        post("setPlaybackRate", [r]);
+      }
+      const t = st.playing ? mainT + ((now - mainSeen) / 1000) * rate : st.currentTime;
       const glowT =
-        atRef.current + (stateRef.current === PLAYING && seenRef.current ? (now - seenRef.current) / 1000 : 0);
+        atRef.current +
+        (stateRef.current === PLAYING && seenRef.current ? ((now - seenRef.current) / 1000) * rate : 0);
       if (st.playing) {
         if (stateRef.current !== PLAYING && now - lastFixRef.current > STATE_RETRY_MS) {
           lastFixRef.current = now;
@@ -125,6 +146,10 @@ export default function TrailerGlow({
         if (now - lastSyncRef.current > SYNC_COOLDOWN_MS && Math.abs(glowT - t - LEAD_S) > SYNC_TOLERANCE_S) {
           lastSyncRef.current = now;
           post("seekTo", [Math.max(0, t + LEAD_S), true]);
+          /* Tenu pour fait jusqu'au prochain message : sinon le tour suivant
+             mesure encore l'ancien ecart. */
+          atRef.current = t + LEAD_S;
+          seenRef.current = now;
         }
       } else if (now - lastFixRef.current > STATE_RETRY_MS) {
         if (stateRef.current === PLAYING || Math.abs(atRef.current - t) > PAUSED_FRAME_TOLERANCE_S) {
