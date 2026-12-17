@@ -4299,3 +4299,14 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   planches `i.ytimg.com/sb/…`) : juste depuis un PC, mais YouTube repond **429** au Worker
   Cloudflare des le 2e appel (verifie dans Chrome sur dev). Luc : pas de vignettes. Code retire
   (revert de 96418c0d), Worker de test redeploye sans la route. Cf. docs/RESSOURCES.md.
+
+## 17/12/2026 — Bande-annonce : clic lent, lumieres apres play/pause rapide
+
+- Mesure dans Chrome sur dev (son interdit sans clic, comme le Chrome de Luc) : prechargee,
+  la bande-annonce part 0,3 s apres le clic ; cliquee avant la fin du prechargement, 2,4 s
+  (attente du repos jusqu'a 2 s, puis 1,8 s d'initialisation YouTube, a trois lecteurs avec la
+  copie des lumieres et la video de fond de la fiche). Repos borne a 300 ms ; la copie des
+  lumieres ne se monte qu'une fois le lecteur pret (ou au clic).
+- Lumieres decalees apres un play-pause rapide : la copie ne recevait qu'un ordre par seconde
+  (STATE_RETRY_MS), elle jouait sous une image figee puis sautait. Lecture/pause suivies au tour
+  meme, etat de la copie tenu pour acquis, pas de saut de recalage 0,6 s apres une reprise.

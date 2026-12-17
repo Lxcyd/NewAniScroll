@@ -52,6 +52,11 @@ const PAUSED_FRAME_TOLERANCE_S = 0.1;
 const STATE_RETRY_MS = 1000;
 /** Avance de la copie : son flou lui coute une image de compositeur (TrailerStage, GLOW_LEAD_S). */
 const LEAD_S = 0.025;
+/**
+ * Apres une reprise, la copie met ~0,1-0,3 s a repartir : pas de recalage par
+ * saut pendant ce temps (un saut fait une image noire dans le halo).
+ */
+const RESUME_GRACE_MS = 600;
 const TICK_MS = 100;
 const PLAYING = 1;
 const PAUSED = 2;
@@ -139,6 +144,8 @@ export default function TrailerGlow({
     let mainT = -1;
     let mainSeen = 0;
     let rate = 1;
+    /** Dernier etat lecture/pause du lecteur vu par ce tour. */
+    let mainPlaying: boolean | null = null;
     const tick = setInterval(() => {
       const p = playerRef.current;
       if (!p || !loadedRef.current || document.hidden) return;
@@ -157,6 +164,41 @@ export default function TrailerGlow({
       const glowT =
         atRef.current +
         (stateRef.current === PLAYING && seenRef.current ? ((now - seenRef.current) / 1000) * rate : 0);
+      /*
+       * LECTURE / PAUSE SUIVIES AU TOUR MEME (17/12/2026, Luc : « play pause
+       * tres vite, les lumieres ne vont plus avec l'image puis se remettent »).
+       * Les ordres ne partaient qu'une fois par seconde (STATE_RETRY_MS) : apres
+       * un play-pause rapide, la copie continuait a jouer sous une image figee,
+       * puis sautait en arriere d'un coup. Un changement d'etat part maintenant
+       * tout de suite, et l'etat de la copie est tenu pour acquis jusqu'a son
+       * prochain message (sinon un message en retard relancerait l'ancien).
+       * Le delai d'une seconde ne borne plus que les RELANCES du meme ordre.
+       */
+      const playing = !!st.playing;
+      if (playing !== mainPlaying) {
+        const premier = mainPlaying === null;
+        mainPlaying = playing;
+        if (!premier) {
+          lastFixRef.current = now;
+          atRef.current = glowT;
+          seenRef.current = now;
+          if (playing) {
+            post("playVideo");
+            stateRef.current = PLAYING;
+            lastSyncRef.current = Math.max(lastSyncRef.current, now - SYNC_COOLDOWN_MS + RESUME_GRACE_MS);
+          } else {
+            post("pauseVideo");
+            stateRef.current = PAUSED;
+            /* Ne sauter que si l'image differe vraiment : la copie s'arrete
+               d'elle-meme a moins d'une image du lecteur. */
+            if (Math.abs(glowT - t) > PAUSED_FRAME_TOLERANCE_S) {
+              post("seekTo", [t, true]);
+              atRef.current = t;
+            }
+          }
+          return;
+        }
+      }
       if (st.playing) {
         if (stateRef.current !== PLAYING && now - lastFixRef.current > STATE_RETRY_MS) {
           lastFixRef.current = now;

@@ -89,6 +89,13 @@ export default function TrailerTile({
   const baseRef = useRef<number | null>(null);
   /** Demarrage a blanc au survol : non | en cours | pret. */
   const chaudRef = useRef<"non" | "en cours" | "pret">("non");
+  /**
+   * La copie des lumieres (une 2e iframe YouTube) attend que le lecteur soit
+   * pret (17/12/2026, Luc : « met bcp de temps a se jouer au clic ») : montees
+   * ensemble, avec la video de fond de la fiche, trois lecteurs YouTube se
+   * disputaient le demarrage (1,8 s avant de pouvoir jouer, mesure sur dev).
+   */
+  const [copieOk, setCopieOk] = useState(false);
   const hd = useHdThumb(ytId, thumb);
 
   /* Bandes noires incrustees dans la video : rognees par un agrandissement. */
@@ -128,7 +135,8 @@ export default function TrailerTile({
    * Ce que ca coute : RIEN a nos quotas (tout vient de YouTube, aucun appel
    * Vercel ni Turso) ; au visiteur, le script du lecteur YouTube et le debut de
    * la video, quelques Mo. D'ou trois bornes :
-   *  - au repos (`requestIdleCallback`) : le script de YouTube ne dispute pas le
+   *  - au repos (`requestIdleCallback`, 300 ms au plus : a 2 s, un clic rapide
+   *    tombait avant la fin du prechargement, 2,4 s d'attente) : le script de YouTube ne dispute pas le
    *    fil principal a l'ouverture de la fiche ;
    *  - seulement quand la bande-annonce approche de l'ecran (600 px) : une
    *    fiche quittee avant d'y descendre ne paie rien ;
@@ -149,8 +157,8 @@ export default function TrailerTile({
           preloadPlayerCode();
           setArme(true);
         };
-        if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: 2000 });
-        else timer = setTimeout(go, 800);
+        if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: 300 });
+        else timer = setTimeout(go, 150);
       },
       { rootMargin: "600px" },
     );
@@ -188,11 +196,13 @@ export default function TrailerTile({
           p.muted = true;
           Promise.resolve(p.play()).catch(() => {
             chaudRef.current = "pret";
+            setCopieOk(true);
           });
         }
         if (chaudRef.current === "en cours" && baseRef.current === null && playing && currentTime > 0) {
           chaudRef.current = "pret";
           p.pause();
+          setCopieOk(true);
         }
         if (baseRef.current !== null && playing && currentTime > baseRef.current + 0.04) setLance(true);
       });
@@ -213,6 +223,7 @@ export default function TrailerTile({
 
   const lire = () => {
     armer();
+    setCopieOk(true);
     const deja = veut;
     setVeut(true);
     const p = lecteur.current;
@@ -244,7 +255,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={arme} montrer={lance} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} live={arme && copieOk} montrer={lance} zoom={zoom} playerRef={lecteur} />
       )}
       <div ref={cadreRef} style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
