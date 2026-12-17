@@ -20,6 +20,7 @@
  *   [vars] / secrets: TURSO_ADMIN_URL, TURSO_ADMIN_TOKEN  (for /w/track)
  */
 
+import { handleStoryboard } from "./storyboard.js";
 import { handleUpload } from "./uploads.js";
 
 function cors(extra = {}) {
@@ -298,6 +299,10 @@ export async function handleEdgeEndpoint(request, env, ctx) {
     return new Response(null, { status: 204, headers: cors() });
   }
 
+  /* Vignettes de la barre des bandes-annonces YouTube (storyboard.js). */
+  if (pathname.startsWith("/w/sb/") && request.method === "GET") {
+    return handleStoryboard(pathname);
+  }
   if (pathname === "/w/broadcast" && request.method === "GET") {
     return handleBroadcast(env);
   }

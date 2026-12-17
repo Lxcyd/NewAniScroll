@@ -255,6 +255,7 @@ export default function TrailerTile({
               poster={hd.src}
               autoPlay={veut}
               zoom={zoom}
+              apercus={lance}
               onPlaying={() => {}}
               playerRef={lecteur}
             />
