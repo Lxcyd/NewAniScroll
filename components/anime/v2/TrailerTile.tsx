@@ -225,12 +225,28 @@ export default function TrailerTile({
               style={S.image}
             />
             <div style={S.voile}>
-              <div style={S.play}>
-                {/* Triangle aux coins arrondis (16/12/2026, Luc). */}
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
-                  <path d="M7 5.4v13.2a1.4 1.4 0 0 0 2.13 1.2l10.4-6.6a1.4 1.4 0 0 0 0-2.4L9.13 4.2A1.4 1.4 0 0 0 7 5.4z" />
-                </svg>
-              </div>
+              {veut ? (
+                /* Clic recu, image pas encore la : la roue de la page de
+                   lecture (UniversalPlayer, meme taille, meme rose), tout de
+                   suite — le clic se voit. */
+                <div
+                  role="status"
+                  className="animate-spin rounded-full"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    border: "3px solid rgba(255,255,255,0.18)",
+                    borderTopColor: "#E94560",
+                  }}
+                />
+              ) : (
+                <div className="as-trailer-play" style={S.play}>
+                  {/* Triangle aux coins arrondis (16/12/2026, Luc). */}
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
+                    <path d="M7 5.4v13.2a1.4 1.4 0 0 0 2.13 1.2l10.4-6.6a1.4 1.4 0 0 0 0-2.4L9.13 4.2A1.4 1.4 0 0 0 7 5.4z" />
+                  </svg>
+                </div>
+              )}
             </div>
             <div className="as-trailer-titre as-trailer-titre--on">
               <span>{title}</span>

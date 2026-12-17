@@ -1085,6 +1085,18 @@ a {
   opacity: 0;
   pointer-events: none;
 }
+/* Le bouton play reagit comme celui de la page de lecture (UniversalPlayer :
+   hover:scale-105 active:scale-95, 150 ms) — survol de TOUTE la vignette,
+   puisque c'est elle qui est cliquable. */
+.as-trailer-play {
+  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.as-trailer-cover:hover .as-trailer-play {
+  transform: scale(1.05);
+}
+.as-trailer-cover:active .as-trailer-play {
+  transform: scale(0.95);
+}
 /* La ligne « Lumieres d'ambiance » portee dans le menu des parametres :
    pleine largeur comme les autres, cachee quand un sous-menu est ouvert. */
 .vds-settings-menu-items > .as-ambient-item {
