@@ -59,9 +59,19 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "20"
+      # Le vidage est fait ; le rechauffage n'est qu'un bonus. Une panne du
+      # registre npm (ETIMEDOUT/ENETUNREACH, 17/12/2026) ne doit pas rendre le
+      # job rouge : 3 essais, puis on renonce sans echouer.
+      # Sans package.json : sinon npm installe TOUT le site (prisma et son
+      # postinstall) — meme parade que anime-sama-parite.yml. warm-pages.mjs
+      # n'importe que dotenv et @libsql/client.
       - name: Install only what the script needs
-        run: npm install --no-save @libsql/client@^0.17 dotenv@^17
+        id: install
+        continue-on-error: true
+        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 dotenv@^17 && exit 0; sleep 20; done; exit 1
       - name: Warm the pages that matter
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
