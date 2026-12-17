@@ -121,6 +121,48 @@ export default function TrailerTile({
   };
 
   /*
+   * PRECHARGE DES L'OUVERTURE DE LA FICHE (17/12/2026, Luc), plus seulement au
+   * survol : le lecteur se monte et demarre a blanc (cf. plus bas) sans attendre
+   * la souris, et le clic est instantane meme sans survol prealable.
+   *
+   * Ce que ca coute : RIEN a nos quotas (tout vient de YouTube, aucun appel
+   * Vercel ni Turso) ; au visiteur, le script du lecteur YouTube et le debut de
+   * la video, quelques Mo. D'ou trois bornes :
+   *  - au repos (`requestIdleCallback`) : le script de YouTube ne dispute pas le
+   *    fil principal a l'ouverture de la fiche ;
+   *  - seulement quand la bande-annonce approche de l'ecran (600 px) : une
+   *    fiche quittee avant d'y descendre ne paie rien ;
+   *  - jamais au doigt ni sous Economie de donnees.
+   */
+  const cadreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (arme || touch || dataSaver) return;
+    const el = cadreRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let idle = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        const go = () => {
+          preloadPlayerCode();
+          setArme(true);
+        };
+        if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: 2000 });
+        else timer = setTimeout(go, 800);
+      },
+      { rootMargin: "600px" },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (idle) window.cancelIdleCallback?.(idle);
+      if (timer) clearTimeout(timer);
+    };
+  }, [arme, touch, dataSaver]);
+
+  /*
    * LANCEMENT INSTANTANE (17/12/2026, Luc : « une demi-seconde noire »).
    *
    * Deux causes. La vignette partait des que YouTube annoncait « lecture »,
@@ -204,7 +246,7 @@ export default function TrailerTile({
       {halo && (
         <TrailerGlow ytId={ytId} image={hd.src} live={arme} montrer={lance} zoom={zoom} playerRef={lecteur} />
       )}
-      <div style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
+      <div ref={cadreRef} style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
           <div style={{ position: "absolute", inset: 0 }}>
             <TrailerVidstack
