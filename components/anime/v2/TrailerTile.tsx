@@ -99,7 +99,8 @@ export default function TrailerTile({
   /**
    * Clic arrive avant que le lecteur soit pret (~2 s apres l'ouverture, YouTube
    * ne fait pas plus vite) : une roue, mais seulement si l'attente depasse
-   * ROUE_APRES_MS — un lancement prechauffe (0,3 s) n'en montre jamais
+   * ROUE_APRES_MS — un lancement prechauffe (0,3 s) n'en montre jamais (a 250 ms
+   * elle clignotait juste avant l'image)
    * (17/12/2026, Luc : « met un icone de chargement »).
    */
   const [roue, setRoue] = useState(false);
@@ -235,6 +236,15 @@ export default function TrailerTile({
       } catch {
         /* rien */
       }
+      /* Clic pendant le demarrage a blanc (muet, avant la premiere image) :
+         rendre le son a une video qui joue la fait mettre en pause par le
+         navigateur, et elle ne repartait que ~1 s plus tard (mesure : 1,5 s au
+         lieu de 0,3). Pause d'abord, puis lecture avec le son : le cas qui
+         marche. */
+      if (chaudRef.current === "en cours") {
+        chaudRef.current = "pret";
+        p.pause();
+      }
       p.muted = muet;
       Promise.resolve(p.play()).catch(() => setLance(true));
     } else if (deja) {
@@ -329,7 +339,7 @@ export default function TrailerTile({
   );
 }
 
-const ROUE_APRES_MS = 250;
+const ROUE_APRES_MS = 400;
 
 const S: Record<string, CSSProperties> = {
   cadre: {
