@@ -16,8 +16,9 @@ import type { MediaPlayerInstance } from "@vidstack/react";
  *   saut) ; un ecart de plus de SYNC_TOLERANCE_S est rattrape par un saut.
  * - En pause : la copie se fige sur la meme image.
  *
- * Le parent ne la monte pas sous Economie de donnees, au doigt (un second
- * decodeur coute trop a un telephone) ni en plein ecran.
+ * Le parent ne la monte pas sous Economie de donnees ni au doigt (un second
+ * decodeur coute trop a un telephone). En plein ecran elle reste calee, pour
+ * ne pas changer a la sortie.
  */
 
 const ORIGIN = "https://www.youtube-nocookie.com";
@@ -27,6 +28,19 @@ const SCALE = 200;
 const BLUR_PX = 60;
 /** De combien le halo depasse le lecteur, de chaque cote. */
 const SPREAD = 1.12;
+/**
+ * Portee du halo hors du lecteur, en px, et longueur du degrade qui l'eteint.
+ *
+ * Le flou n'a pas de bord a lui : il s'etale jusqu'a ce qu'un conteneur de la
+ * fiche le coupe — d'ou la ligne verticale nette vue a droite le 16/12/2026
+ * (Luc), ~90 px apres le lecteur. Un masque l'eteint donc lui-meme : plein au
+ * bord du lecteur, nul a REACH_PX, avant toute coupe.
+ */
+const REACH_PX = 80;
+const FADE_MASK = [
+  `linear-gradient(to right, transparent, #000 ${REACH_PX}px, #000 calc(100% - ${REACH_PX}px), transparent)`,
+  `linear-gradient(to bottom, transparent, #000 ${REACH_PX}px, #000 calc(100% - ${REACH_PX}px), transparent)`,
+].join(", ");
 const SYNC_TOLERANCE_S = 0.3;
 const SYNC_COOLDOWN_MS = 2500;
 const PAUSED_FRAME_TOLERANCE_S = 0.1;
@@ -145,9 +159,19 @@ export default function TrailerGlow({
       aria-hidden
       style={{
         position: "absolute",
-        inset: 0,
+        inset: -REACH_PX,
         zIndex: -1,
         pointerEvents: "none",
+        WebkitMaskImage: FADE_MASK,
+        maskImage: FADE_MASK,
+        WebkitMaskComposite: "source-in",
+        maskComposite: "intersect",
+      }}
+    >
+    <div
+      style={{
+        position: "absolute",
+        inset: REACH_PX,
         transform: `scale(${SPREAD})`,
         filter: `blur(${BLUR_PX}px) saturate(1.8)`,
         opacity: 0.85,
@@ -198,6 +222,7 @@ export default function TrailerGlow({
           />
         </div>
       )}
+    </div>
     </div>
   );
 }

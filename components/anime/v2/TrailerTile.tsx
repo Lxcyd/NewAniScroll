@@ -79,17 +79,15 @@ export default function TrailerTile({
   }, [ytId]);
   const zoom = Math.min(MAX_ZOOM, Math.max(1, 1 / (1 - 2 * bars.tb), 1 / (1 - 2 * bars.lr)));
 
-  /* Lumieres d'ambiance : pas sous Economie de donnees, pas au doigt, pas en
-     plein ecran (invisibles, et un second decodeur pour rien). */
+  /* Lumieres d'ambiance : pas sous Economie de donnees, pas au doigt.
+     ELLES RESTENT CALEES EN PLEIN ECRAN (16/12/2026, Luc) : demontee a
+     l'entree, la copie repartait de zero a la sortie et la lumiere changeait
+     sous une video en pause. */
   const ambiance = useAmbientLights();
   const dataSaver = useDataSaver();
   const [touch, setTouch] = useState(false);
-  const [pleinEcran, setPleinEcran] = useState(false);
   useEffect(() => {
     setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches);
-    const fs = () => setPleinEcran(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", fs);
-    return () => document.removeEventListener("fullscreenchange", fs);
   }, []);
   const halo = ambiance && !dataSaver && !touch;
 
@@ -118,7 +116,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={lance && !pleinEcran} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} live={lance} zoom={zoom} playerRef={lecteur} />
       )}
       <div style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
@@ -149,9 +147,10 @@ export default function TrailerTile({
               style={S.image}
             />
             <div style={S.voile}>
-              <div style={{ ...S.play, opacity: veut ? 0.6 : 1 }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
-                  <polygon points="5 3 19 12 5 21" />
+              <div style={S.play}>
+                {/* Triangle aux coins arrondis (16/12/2026, Luc). */}
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
+                  <path d="M7 5.4v13.2a1.4 1.4 0 0 0 2.13 1.2l10.4-6.6a1.4 1.4 0 0 0 0-2.4L9.13 4.2A1.4 1.4 0 0 0 7 5.4z" />
                 </svg>
               </div>
             </div>
@@ -171,7 +170,6 @@ const S: Record<string, CSSProperties> = {
     aspectRatio: "16/9",
     borderRadius: 12,
     overflow: "hidden",
-    border: "1px solid var(--line, #252938)",
     background: "#000",
     display: "block",
     width: "100%",
@@ -200,10 +198,10 @@ const S: Record<string, CSSProperties> = {
     width: 64,
     height: 64,
     borderRadius: 32,
-    background: "color-mix(in srgb, var(--accent, #E94560) 95%, transparent)",
+    /* Plein, pas translucide (16/12/2026, Luc). */
+    background: "var(--accent, #E94560)",
     display: "grid",
     placeItems: "center",
     boxShadow: "0 12px 30px color-mix(in srgb, var(--accent, #E94560) 40%, transparent)",
-    transition: "opacity 150ms",
   },
 };

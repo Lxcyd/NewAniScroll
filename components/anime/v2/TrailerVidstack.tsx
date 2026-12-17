@@ -1,13 +1,19 @@
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
-import { MediaPlayer, MediaProvider, useMediaPlayer, type MediaPlayerInstance } from "@vidstack/react";
-import { MdWbSunny } from "react-icons/md";
-import { useEffect, useState, type MutableRefObject } from "react";
+import {
+  MediaPlayer,
+  MediaProvider,
+  useMediaPlayer,
+  useMediaState,
+  type MediaPlayerInstance,
+} from "@vidstack/react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
 import { VIDSTACK_FR } from "@/lib/i18n/vidstackFr";
+import { SettingsToggleRow } from "@/components/watch/primary/settingsRows";
 import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
 
 /**
@@ -81,18 +87,70 @@ export default function TrailerVidstack({
         <span>{title}</span>
       </div>
       <AmbientMenuItem />
+      <VolumePartage />
     </MediaPlayer>
   );
 }
 
 /**
- * La ligne « Lumieres d'ambiance » du menu des parametres de Vidstack.
+ * Le volume du lecteur des episodes (16/12/2026, Luc) : memes cles
+ * (`aniscroll:volume`, `aniscroll:muted`, cf. UniversalPlayer). Relu quand la
+ * video est prete ; ecrit seulement apres un geste sur le lecteur, pour que la
+ * restauration elle-meme n'ecrase rien.
+ */
+function VolumePartage() {
+  const player = useMediaPlayer();
+  const volume = useMediaState("volume");
+  const muted = useMediaState("muted");
+  const canPlay = useMediaState("canPlay");
+  const touche = useRef(false);
+
+  useEffect(() => {
+    if (!player || !canPlay) return;
+    try {
+      const v = parseFloat(localStorage.getItem("aniscroll:volume") ?? "");
+      if (Number.isFinite(v)) player.volume = Math.min(1, Math.max(0, v));
+      if (localStorage.getItem("aniscroll:muted") === "1") player.muted = true;
+    } catch {
+      /* stockage refuse : volume par defaut */
+    }
+  }, [player, canPlay]);
+
+  useEffect(() => {
+    const el = player?.el;
+    if (!el) return;
+    const arme = () => {
+      touche.current = true;
+    };
+    el.addEventListener("pointerdown", arme, true);
+    el.addEventListener("keydown", arme, true);
+    return () => {
+      el.removeEventListener("pointerdown", arme, true);
+      el.removeEventListener("keydown", arme, true);
+    };
+  }, [player]);
+
+  useEffect(() => {
+    if (!touche.current) return;
+    try {
+      localStorage.setItem("aniscroll:volume", String(Math.min(1, Math.max(0, volume))));
+      localStorage.setItem("aniscroll:muted", muted ? "1" : "0");
+    } catch {
+      /* best-effort */
+    }
+  }, [volume, muted]);
+
+  return null;
+}
+
+/**
+ * La ligne « Lumieres d'ambiance » du menu des parametres de Vidstack : la MEME
+ * que celle de la page de lecture (SettingsToggleRow, icone ampoule,
+ * interrupteur rose), meme reglage (`ambient_lights`).
  *
  * Vidstack 1.9 n'offre pas d'emplacement pour ajouter une ligne a ce menu : la
- * ligne y est donc portee (portal) une fois le conteneur du menu dans le DOM.
- * Habillee des classes de Vidstack (`vds-menu-button`, libelle, indication),
- * elle se range avec les autres ; cachee quand un sous-menu est ouvert
- * (globals.css).
+ * ligne y est donc portee (portal) une fois le conteneur du menu dans le DOM ;
+ * cachee quand un sous-menu est ouvert (globals.css).
  */
 function AmbientMenuItem() {
   const player = useMediaPlayer();
@@ -125,17 +183,13 @@ function AmbientMenuItem() {
 
   if (!host) return null;
   return createPortal(
-    <button
-      type="button"
-      role="menuitemcheckbox"
-      aria-checked={on}
-      className="vds-menu-button"
-      onClick={() => setAmbientLights(!on)}
-    >
-      <MdWbSunny className="vds-menu-button-icon" />
-      <span className="vds-menu-button-label">{t("player.ambientLights")}</span>
-      <span className="vds-menu-button-hint">{on ? t("player.on") : t("player.off")}</span>
-    </button>,
+    <SettingsToggleRow
+      label={t("player.ambientLights")}
+      enabled={on}
+      onToggle={setAmbientLights}
+      // Material "lightbulb_outline", comme la page de lecture.
+      iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
+    />,
     host,
   );
 }
