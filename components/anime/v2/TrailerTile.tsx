@@ -96,6 +96,13 @@ export default function TrailerTile({
    * disputaient le demarrage (1,8 s avant de pouvoir jouer, mesure sur dev).
    */
   const [copieOk, setCopieOk] = useState(false);
+  /**
+   * Clic arrive avant que le lecteur soit pret (~2 s apres l'ouverture, YouTube
+   * ne fait pas plus vite) : une roue, mais seulement si l'attente depasse
+   * ROUE_APRES_MS — un lancement prechauffe (0,3 s) n'en montre jamais
+   * (17/12/2026, Luc : « met un icone de chargement »).
+   */
+  const [roue, setRoue] = useState(false);
   const hd = useHdThumb(ytId, thumb);
 
   /* Bandes noires incrustees dans la video : rognees par un agrandissement. */
@@ -134,11 +141,10 @@ export default function TrailerTile({
    *
    * Ce que ca coute : RIEN a nos quotas (tout vient de YouTube, aucun appel
    * Vercel ni Turso) ; au visiteur, le script du lecteur YouTube et le debut de
-   * la video, quelques Mo. D'ou deux bornes :
-   *  - au repos (`requestIdleCallback`, 300 ms au plus : a 2 s, un clic rapide
-   *    tombait avant la fin du prechargement, 2,4 s d'attente) : le script de
-   *    YouTube ne dispute pas le fil principal a l'ouverture de la fiche ;
+   * la video, quelques Mo. Une borne :
    *  - jamais au doigt ni sous Economie de donnees.
+   * Sans attendre le repos : il en coutait jusqu'a 2 s, puis 0,3 s, et un clic
+   * rapide tombait avant la fin du prechargement.
    * Plus d'attente que la bande-annonce approche de l'ecran (17/12/2026, Luc :
    * « encore tres lent au clic ») : le lecteur met ~2 s a etre pret, et qui
    * descendait droit a la video cliquait avant (mesure dans la fiche en pop-up :
@@ -156,18 +162,10 @@ export default function TrailerTile({
       l.href = href;
       document.head.appendChild(l);
     }
-    const go = () => {
-      preloadPlayerCode();
-      setArme(true);
-    };
-    let idle = 0;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: 300 });
-    else timer = setTimeout(go, 150);
-    return () => {
-      if (idle) window.cancelIdleCallback?.(idle);
-      if (timer) clearTimeout(timer);
-    };
+    /* Tout de suite, plus au repos (17/12/2026) : apres un rechargement le
+       lecteur n'est pret que ~2,1 s plus tard, chaque dixieme compte. */
+    preloadPlayerCode();
+    setArme(true);
   }, [arme, touch, dataSaver]);
 
   /*
@@ -226,6 +224,7 @@ export default function TrailerTile({
     setCopieOk(true);
     const deja = veut;
     setVeut(true);
+    setTimeout(() => setRoue(true), ROUE_APRES_MS);
     const p = lecteur.current;
     if (p?.state?.canPlay) {
       /* Dans le geste du clic : le son est permis. */
@@ -291,9 +290,24 @@ export default function TrailerTile({
               decoding="async"
               style={S.image}
             />
-            {/* Au clic le bouton disparait d'un coup, sans roue : la video a ete
-                prechargee au survol (17/12/2026, Luc). */}
+            {/* Au clic le bouton disparait d'un coup ; la roue ne vient que si
+                le lecteur n'etait pas encore pret (cf. `roue`). */}
             <div style={S.centre}>
+              {veut && roue && !lance && (
+                <svg className="animate-spin" width="56" height="56" viewBox="0 0 50 50" aria-hidden="true">
+                  <circle cx="25" cy="25" r="20" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="4" />
+                  <circle
+                    cx="25"
+                    cy="25"
+                    r="20"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray="40 126"
+                  />
+                </svg>
+              )}
               {!veut && (
                 <div className="as-trailer-play" style={S.play}>
                   {/* Triangle aux coins arrondis (16/12/2026, Luc). Sans
@@ -314,6 +328,8 @@ export default function TrailerTile({
     </div>
   );
 }
+
+const ROUE_APRES_MS = 250;
 
 const S: Record<string, CSSProperties> = {
   cadre: {

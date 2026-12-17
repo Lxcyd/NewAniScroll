@@ -4313,3 +4313,7 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
 - Suite (« encore tres lent ») : mesure dans la fiche ouverte en pop-up, le prechargement
   n'attendait que l'approche de l'ecran (600 px) puis ~2 s : qui descendait droit a la video
   cliquait avant. Prechargement a l'ouverture de la fiche, ou qu'elle soit, + preconnect YouTube.
+- Suite (« 2 s au clic apres rechargement ») : mesure apres rechargement, lecteur pret a ~2,1 s
+  (YouTube ~0,9 s d'init + demarrage a blanc) ; un clic avant attend. Plus d'attente du repos
+  (montage immediat) et roue de chargement si le lancement depasse 250 ms (jamais vue quand
+  le lecteur est prechauffe : 0,3 s).
