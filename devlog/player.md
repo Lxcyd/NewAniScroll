@@ -4310,3 +4310,6 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
 - Lumieres decalees apres un play-pause rapide : la copie ne recevait qu'un ordre par seconde
   (STATE_RETRY_MS), elle jouait sous une image figee puis sautait. Lecture/pause suivies au tour
   meme, etat de la copie tenu pour acquis, pas de saut de recalage 0,6 s apres une reprise.
+- Suite (« encore tres lent ») : mesure dans la fiche ouverte en pop-up, le prechargement
+  n'attendait que l'approche de l'ecran (600 px) puis ~2 s : qui descendait droit a la video
+  cliquait avant. Prechargement a l'ouverture de la fiche, ou qu'elle soit, + preconnect YouTube.

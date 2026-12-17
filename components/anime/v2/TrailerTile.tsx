@@ -134,37 +134,37 @@ export default function TrailerTile({
    *
    * Ce que ca coute : RIEN a nos quotas (tout vient de YouTube, aucun appel
    * Vercel ni Turso) ; au visiteur, le script du lecteur YouTube et le debut de
-   * la video, quelques Mo. D'ou trois bornes :
+   * la video, quelques Mo. D'ou deux bornes :
    *  - au repos (`requestIdleCallback`, 300 ms au plus : a 2 s, un clic rapide
-   *    tombait avant la fin du prechargement, 2,4 s d'attente) : le script de YouTube ne dispute pas le
-   *    fil principal a l'ouverture de la fiche ;
-   *  - seulement quand la bande-annonce approche de l'ecran (600 px) : une
-   *    fiche quittee avant d'y descendre ne paie rien ;
+   *    tombait avant la fin du prechargement, 2,4 s d'attente) : le script de
+   *    YouTube ne dispute pas le fil principal a l'ouverture de la fiche ;
    *  - jamais au doigt ni sous Economie de donnees.
+   * Plus d'attente que la bande-annonce approche de l'ecran (17/12/2026, Luc :
+   * « encore tres lent au clic ») : le lecteur met ~2 s a etre pret, et qui
+   * descendait droit a la video cliquait avant (mesure dans la fiche en pop-up :
+   * 0,7 a 2,4 s d'attente). Il part donc a l'ouverture de la fiche, ou qu'elle
+   * soit dans la page.
    */
   const cadreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (arme || touch || dataSaver) return;
-    const el = cadreRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    /* Les connexions YouTube d'abord : ~0,1-0,3 s de gagnes sur le lecteur. */
+    for (const href of ["https://www.youtube-nocookie.com", "https://www.youtube.com", "https://i.ytimg.com"]) {
+      if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
+      const l = document.createElement("link");
+      l.rel = "preconnect";
+      l.href = href;
+      document.head.appendChild(l);
+    }
+    const go = () => {
+      preloadPlayerCode();
+      setArme(true);
+    };
     let idle = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        const go = () => {
-          preloadPlayerCode();
-          setArme(true);
-        };
-        if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: 300 });
-        else timer = setTimeout(go, 150);
-      },
-      { rootMargin: "600px" },
-    );
-    io.observe(el);
+    if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: 300 });
+    else timer = setTimeout(go, 150);
     return () => {
-      io.disconnect();
       if (idle) window.cancelIdleCallback?.(idle);
       if (timer) clearTimeout(timer);
     };
