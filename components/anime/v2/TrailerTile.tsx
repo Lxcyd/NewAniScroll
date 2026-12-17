@@ -1,17 +1,31 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
+/* Import statique : le halo (la vignette floutee) est dans le HTML serveur et
+   charge avec la vignette elle-meme, pas apres le JS (17/12/2026, Luc). */
+import TrailerGlow from "./TrailerGlow";
 import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
-/* Le moteur de lumiere (WebGL) ne pese pas sur l'ouverture de la fiche. */
-const TrailerGlow = dynamic(() => import("./TrailerGlow"), { ssr: false });
+
 
 /** Plafond du rognage des bandes noires (meme regle que TrailerStage, MAX_ZOOM). */
 const MAX_ZOOM = 1.6;
+
+/**
+ * LES COINS : UN MASQUE, PAS UN CLIP — la methode du 28/10/2026 (TrailerStage,
+ * STAGE_MASK). L'iframe YouTube est une surface a part : `border-radius` comme
+ * `clip-path` la decoupent avec leur propre lissage, et au pixel du coin le noir
+ * du fond passait dessous (pixels noirs signales par Luc le 17/12). Un masque
+ * s'applique une seule fois, a l'image finale de tout le cadre. SVG sans taille
+ * propre : il prend celle du cadre, le rayon reste de 12 px.
+ */
+const COINS_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' rx='12'/></svg>",
+)}")`;
 
 /**
  * La vignette en HD : `maxresdefault` (1280×720), puis `hq720`, puis l'adresse
@@ -224,25 +238,15 @@ export default function TrailerTile({
               decoding="async"
               style={S.image}
             />
-            <div style={S.voile}>
-              {veut ? (
-                /* Clic recu, image pas encore la : la roue de la page de
-                   lecture (UniversalPlayer, meme taille, meme rose), tout de
-                   suite — le clic se voit. */
-                <div
-                  role="status"
-                  className="animate-spin rounded-full"
-                  style={{
-                    width: 44,
-                    height: 44,
-                    border: "3px solid rgba(255,255,255,0.18)",
-                    borderTopColor: "#E94560",
-                  }}
-                />
-              ) : (
+            {/* Au clic le bouton disparait d'un coup, sans roue : la video a ete
+                prechargee au survol (17/12/2026, Luc). */}
+            <div style={S.centre}>
+              {!veut && (
                 <div className="as-trailer-play" style={S.play}>
-                  {/* Triangle aux coins arrondis (16/12/2026, Luc). */}
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 3 }} aria-hidden="true">
+                  {/* Triangle aux coins arrondis (16/12/2026, Luc). Sans
+                      decalage ajoute : sa boite est deja ~1,6 px a droite du
+                      centre, la correction optique d'un triangle. */}
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="white" aria-hidden="true">
                     <path d="M7 5.4v13.2a1.4 1.4 0 0 0 2.13 1.2l10.4-6.6a1.4 1.4 0 0 0 0-2.4L9.13 4.2A1.4 1.4 0 0 0 7 5.4z" />
                   </svg>
                 </div>
@@ -262,8 +266,11 @@ const S: Record<string, CSSProperties> = {
   cadre: {
     position: "relative",
     aspectRatio: "16/9",
-    borderRadius: 12,
     overflow: "hidden",
+    WebkitMaskImage: COINS_MASK,
+    maskImage: COINS_MASK,
+    WebkitMaskSize: "100% 100%",
+    maskSize: "100% 100%",
     background: "#000",
     display: "block",
     width: "100%",
@@ -281,12 +288,12 @@ const S: Record<string, CSSProperties> = {
     textAlign: "left",
   },
   image: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" },
-  voile: {
+  /* Sans voile sombre (17/12/2026, Luc) : la vignette telle quelle. */
+  centre: {
     position: "absolute",
     inset: 0,
     display: "grid",
     placeItems: "center",
-    background: "radial-gradient(circle at center, rgba(0,0,0,0.1), rgba(0,0,0,0.35))",
   },
   play: {
     width: 64,

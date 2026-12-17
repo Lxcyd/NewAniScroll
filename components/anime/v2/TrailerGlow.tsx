@@ -80,6 +80,17 @@ export default function TrailerGlow({
   const lastFixRef = useRef(0);
   /** La copie montre une vraie image : on peut passer de la vignette a elle. */
   const [shown, setShown] = useState(false);
+  /**
+   * La vignette du halo est chargee : il apparait en fondu (17/12/2026, Luc).
+   * `complete` relu au montage : une image deja en cache peut finir avant
+   * l'hydratation, et son `load` manque serait un halo invisible pour toujours.
+   */
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [imgPrete, setImgPrete] = useState(false);
+  useEffect(() => {
+    const img = imgRef.current;
+    setImgPrete(!!img && img.complete && img.naturalWidth > 0);
+  }, [image]);
 
   const post = (func: string, args: unknown[] = []) => {
     if (!loadedRef.current) return;
@@ -192,10 +203,22 @@ export default function TrailerGlow({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        ref={imgRef}
         src={image}
         alt=""
         decoding="async"
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+        onLoad={() => setImgPrete(true)}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          /* Meme fondu que la premiere image de la page de lecture
+             (`as-apparait` : 0,5 s, courbe douce). */
+          opacity: imgPrete ? 1 : 0,
+          transition: "opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1)",
+        }}
       />
       {live && (
         <div

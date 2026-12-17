@@ -1085,17 +1085,22 @@ a {
   opacity: 0;
   pointer-events: none;
 }
-/* Le bouton play reagit comme celui de la page de lecture (UniversalPlayer :
-   hover:scale-105 active:scale-95, 150 ms) — survol de TOUTE la vignette,
-   puisque c'est elle qui est cliquable. */
+/* Le bouton play grossit un peu SOUS LA SOURIS, lui seul (17/12/2026, Luc) ;
+   au clic il disparait d'un coup (TrailerTile), donc pas d'etat appuye. */
 .as-trailer-play {
   transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.as-trailer-cover:hover .as-trailer-play {
+.as-trailer-play:hover {
   transform: scale(1.05);
 }
-.as-trailer-cover:active .as-trailer-play {
-  transform: scale(0.95);
+/* Les coins de la bande-annonce sont decoupes par le MASQUE de son cadre
+   (TrailerTile, COINS_MASK — methode du 28/10/2026) : pas de seconde decoupe
+   par le clip-path generique de `.vds-player`, dont le lissage propre
+   laissait des pixels noirs aux coins (17/12/2026). */
+.as-trailer-player {
+  clip-path: none !important;
+  --video-border-radius: 0px;
+  border-radius: 0 !important;
 }
 /* La ligne « Lumieres d'ambiance » portee dans le menu des parametres :
    pleine largeur comme les autres, cachee quand un sous-menu est ouvert. */
