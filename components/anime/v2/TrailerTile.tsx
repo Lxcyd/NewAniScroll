@@ -4,9 +4,11 @@ import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
-import TrailerGlow from "./TrailerGlow";
+
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
+/* Le moteur de lumiere (WebGL) ne pese pas sur l'ouverture de la fiche. */
+const TrailerGlow = dynamic(() => import("./TrailerGlow"), { ssr: false });
 
 /** Plafond du rognage des bandes noires (meme regle que TrailerStage, MAX_ZOOM). */
 const MAX_ZOOM = 1.6;
@@ -116,7 +118,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={lance} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} live={lance} playerRef={lecteur} />
       )}
       <div style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
