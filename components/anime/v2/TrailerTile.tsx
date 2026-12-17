@@ -104,6 +104,8 @@ export default function TrailerTile({
    * (17/12/2026, Luc : « met un icone de chargement »).
    */
   const [roue, setRoue] = useState(false);
+  /** Clic pendant le demarrage a blanc : attend sa 1re image, puis pause, puis son. */
+  const relanceRef = useRef<null | "attend" | "pause">(null);
   const hd = useHdThumb(ytId, thumb);
 
   /* Bandes noires incrustees dans la video : rognees par un agrandissement. */
@@ -189,19 +191,36 @@ export default function TrailerTile({
       const p = lecteur.current;
       if (!p?.subscribe) return;
       clearInterval(attendre);
-      stop = p.subscribe(({ canPlay, playing, currentTime }: any) => {
+      stop = p.subscribe(({ canPlay, playing, paused, currentTime }: any) => {
         if (canPlay && chaudRef.current === "non" && baseRef.current === null && !dataSaver && !touch) {
           chaudRef.current = "en cours";
           p.muted = true;
           Promise.resolve(p.play()).catch(() => {
             chaudRef.current = "pret";
             setCopieOk(true);
+            /* Demarrage muet refuse : la relance avec le son se fait directement. */
+            if (relanceRef.current === "attend") {
+              relanceRef.current = null;
+              baseRef.current = p.state.currentTime || 0;
+              p.muted = muetVoulu();
+              Promise.resolve(p.play()).catch(() => setLance(true));
+            }
           });
         }
         if (chaudRef.current === "en cours" && baseRef.current === null && playing && currentTime > 0) {
           chaudRef.current = "pret";
           p.pause();
           setCopieOk(true);
+          if (relanceRef.current === "attend") relanceRef.current = "pause";
+        }
+        /* Clic arrive pendant le demarrage a blanc : la premiere image est la,
+           la video s'est arretee dessus, on la relance AVEC le son — la meme
+           sequence que le clic sur un lecteur deja prechauffe. */
+        if (relanceRef.current === "pause" && paused && !playing) {
+          relanceRef.current = null;
+          baseRef.current = currentTime || 0;
+          p.muted = muetVoulu();
+          Promise.resolve(p.play()).catch(() => setLance(true));
         }
         if (baseRef.current !== null && playing && currentTime > baseRef.current + 0.04) setLance(true);
       });
@@ -227,25 +246,21 @@ export default function TrailerTile({
     setVeut(true);
     setTimeout(() => setRoue(true), ROUE_APRES_MS);
     const p = lecteur.current;
-    if (p?.state?.canPlay) {
+    if (!touch && !dataSaver && chaudRef.current !== "pret" && !deja) {
+      /*
+       * Lecteur pas encore prechauffe (17/12/2026, mesures apres rechargement) :
+       * - lui rendre le son pendant qu'il demarre muet le fait mettre en pause
+       *   par le navigateur (1,5 s avant l'image) ;
+       * - pause puis lecture d'un coup pendant qu'il charge : YouTube ne
+       *   repart plus du tout.
+       * On laisse donc le demarrage a blanc aller a sa premiere image, puis
+       * la relance avec le son se fait dans `subscribe` (cf. relanceRef).
+       */
+      relanceRef.current = "attend";
+    } else if (p?.state?.canPlay) {
       /* Dans le geste du clic : le son est permis. */
       baseRef.current = p.state.currentTime || 0;
-      let muet = false;
-      try {
-        muet = localStorage.getItem("aniscroll:muted") === "1";
-      } catch {
-        /* rien */
-      }
-      /* Clic pendant le demarrage a blanc (muet, avant la premiere image) :
-         rendre le son a une video qui joue la fait mettre en pause par le
-         navigateur, et elle ne repartait que ~1 s plus tard (mesure : 1,5 s au
-         lieu de 0,3). Pause d'abord, puis lecture avec le son : le cas qui
-         marche. */
-      if (chaudRef.current === "en cours") {
-        chaudRef.current = "pret";
-        p.pause();
-      }
-      p.muted = muet;
+      p.muted = muetVoulu();
       Promise.resolve(p.play()).catch(() => setLance(true));
     } else if (deja) {
       /* Deuxieme clic et toujours rien : le bouton du lecteur prend le relais. */
@@ -273,7 +288,7 @@ export default function TrailerTile({
               ytId={ytId}
               title={title}
               poster={hd.src}
-              autoPlay={veut}
+              autoPlay={veut && (touch || dataSaver)}
               zoom={zoom}
               onPlaying={() => {}}
               playerRef={lecteur}
@@ -340,6 +355,15 @@ export default function TrailerTile({
 }
 
 const ROUE_APRES_MS = 400;
+
+/** Le son coupe voulu par le visiteur (meme cle que le lecteur des episodes). */
+function muetVoulu(): boolean {
+  try {
+    return localStorage.getItem("aniscroll:muted") === "1";
+  } catch {
+    return false;
+  }
+}
 
 const S: Record<string, CSSProperties> = {
   cadre: {
