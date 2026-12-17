@@ -1,4 +1,5 @@
 import { SettingsToggleRow, TogglePill } from "./settingsRows";
+import { PLAYER_DEFAULT_VOLUME } from "@/lib/prefs/playerVolumeDefault";
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
@@ -501,13 +502,14 @@ const RUNWAY_TIMEOUT_MS = 45_000;
 const MEMO_KEY = "as:firstframe:v2";
 const MEMO_KEY_LEGACY = "as:firstframe";
 const MEMO_MAX = 300;
-/** Le volume garde (0…1), ou null si personne n'y a jamais touche. */
+/** Le volume garde (0…1) ; sans choix du visiteur, PLAYER_DEFAULT_VOLUME
+ *  (0,5 depuis le 17/12/2026 — Vidstack partait a 1). */
 const volumeGarde = (): number | null => {
   try {
     const v = parseFloat(localStorage.getItem("aniscroll:volume") ?? "");
-    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : PLAYER_DEFAULT_VOLUME;
   } catch {
-    return null;
+    return PLAYER_DEFAULT_VOLUME;
   }
 };
 

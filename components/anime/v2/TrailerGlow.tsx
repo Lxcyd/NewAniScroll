@@ -60,6 +60,7 @@ export default function TrailerGlow({
   ytId,
   image,
   live,
+  montrer,
   zoom,
   playerRef,
 }: {
@@ -68,6 +69,13 @@ export default function TrailerGlow({
   image: string;
   /** Monter la copie video (des que le lecteur est monte, au survol : prete au clic). */
   live: boolean;
+  /**
+   * La video joue a l'ecran : la lumiere passe de la vignette a la copie.
+   * Pas avant (17/12/2026, Luc : « voile au survol ») : prechargee au survol,
+   * la copie se fige sur la premiere image de la bande-annonce, souvent noire,
+   * et le halo s'eteignait autour d'une vignette qui, elle, ne bougeait pas.
+   */
+  montrer: boolean;
   zoom: number;
   playerRef: MutableRefObject<MediaPlayerInstance | null>;
 }) {
@@ -227,7 +235,7 @@ export default function TrailerGlow({
             inset: 0,
             overflow: "hidden",
             background: "#000",
-            opacity: shown ? 1 : 0,
+            opacity: shown && montrer ? 1 : 0,
             transition: "opacity 400ms",
           }}
         >

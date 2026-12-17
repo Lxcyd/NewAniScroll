@@ -15,6 +15,7 @@ import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
 import { VIDSTACK_FR } from "@/lib/i18n/vidstackFr";
 import { SettingsToggleRow } from "@/components/watch/primary/settingsRows";
 import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
+import { PLAYER_DEFAULT_VOLUME } from "@/lib/prefs/playerVolumeDefault";
 
 /**
  * LA BANDE-ANNONCE, LUE DANS LA FICHE AVEC NOTRE LECTEUR (11/12/2026, Luc).
@@ -109,7 +110,7 @@ function VolumePartage() {
     if (!player || !canPlay) return;
     try {
       const v = parseFloat(localStorage.getItem("aniscroll:volume") ?? "");
-      if (Number.isFinite(v)) player.volume = Math.min(1, Math.max(0, v));
+      player.volume = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : PLAYER_DEFAULT_VOLUME;
       if (localStorage.getItem("aniscroll:muted") === "1") player.muted = true;
     } catch {
       /* stockage refuse : volume par defaut */

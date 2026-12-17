@@ -1081,6 +1081,12 @@ a {
 .as-trailer-cover {
   transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1);
 }
+/* La vignette ne change pas au survol (17/12/2026, Luc) : la fiche eclaircit
+   tous ses boutons survoles (`.root button:hover`, anime/v2/styles.module.css),
+   et la vignette EST un bouton. */
+.as-trailer-cover:hover {
+  filter: none !important;
+}
 .as-trailer-cover-off {
   opacity: 0;
   pointer-events: none;

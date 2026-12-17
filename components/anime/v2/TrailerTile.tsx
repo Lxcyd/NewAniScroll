@@ -202,7 +202,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={arme} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} live={arme} montrer={lance} zoom={zoom} playerRef={lecteur} />
       )}
       <div style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
