@@ -4317,3 +4317,8 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   (YouTube ~0,9 s d'init + demarrage a blanc) ; un clic avant attend. Plus d'attente du repos
   (montage immediat) et roue de chargement si le lancement depasse 250 ms (jamais vue quand
   le lecteur est prechauffe : 0,3 s).
+- Clic avant la fin du prechauffage (mesure apres rechargement, Chrome visible, son interdit
+  sans clic) : rendre le son pendant le demarrage muet = pause du navigateur ; pause+lecture d'un
+  coup = YouTube ne repart plus. Sequence retenue : laisser le demarrage muet aller a sa 1re
+  image, pause, puis lecture avec le son (relanceRef). Clic a 1,0 s -> image a +1,8 s ; a 1,5 s
+  -> +1,3 s ; a 3 s -> +0,3 s. Plancher = YouTube (~2,1 s apres l'ouverture). Roue a 400 ms.
