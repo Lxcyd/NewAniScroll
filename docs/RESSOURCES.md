@@ -155,6 +155,7 @@ Le son d'une iframe YouTube est hors d'atteinte d'une page : aucune lib ne le li
 | librosa (ci-dessus) | ❌ rejete par Luc (outil local trop lourd) |
 | Piped / Invidious (copie du son) | ❌ mort : 1 instance sur 12 repond, 10/10 refus a froid (devlog/preview.md, 14/08) |
 | Notre Worker `worker-ytaudio/` (copie analysee) | ❌ essaye le 17/10 puis RETIRE : l'extracteur InnerTube des trailers ressuscite, refuse en bloc (`LOGIN_REQUIRED`, 2 morceaux, 2 clients, avec et sans identite) — YouTube juge l'ADRESSE (datacenter), pas le volume |
+| Planches de vignettes YouTube (`playerStoryboardSpecRenderer` de la page watch → `i.ytimg.com/sb/…`, adresse signee) | ❌ 17/12/2026 essaye pour les vignettes de la barre des bandes-annonces de la fiche, puis RETIRE : marche depuis un PC, mais le Worker Cloudflare recoit 429 de YouTube des le 2e appel (adresses de sortie partagees). Les planches elles-memes (webp, sans CORS) se chargent partout |
 | Estimation tempo (Deezer `bpm`) + structure (LRCLIB, paroles synchronisees, CORS ouvert) | ❌ mesure le 17/10 sur 69 generiques AnimeThemes : paroles 19 %, tempo 9 %, l'un des deux 25 % ; titres romaji, niche |
 | Voies restantes, non retenues | recuperation depuis une connexion DOMESTIQUE (PC de Luc) stockee dans R2 ; partage d'onglet `getDisplayMedia` (fenetre a chaque visite) ; cookies d'un compte ; proxy residentiel payant |
 

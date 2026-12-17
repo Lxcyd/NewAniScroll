@@ -82,7 +82,5 @@ export default function StoryboardLayout({
     };
   }, [storyboard?.sprite, storyboard?.interval, storyboard?.width, storyboard?.height, armed]);
 
-  /* Une planche refaite ici l'emporte ; sinon celles qu'on nous passe (la
-     bande-annonce de la fiche, /w/sb du Worker). */
-  return <DefaultVideoLayout {...props} thumbnails={vtt ?? props.thumbnails} />;
+  return <DefaultVideoLayout {...props} thumbnails={vtt} />;
 }

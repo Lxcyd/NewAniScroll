@@ -4293,14 +4293,9 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
 - Aperçu d'image sur la barre : faisable. La page watch publique de YouTube donne `playerStoryboardSpecRenderer.spec` (planches i.ytimg.com/sb/…, 200, cache 6 h, testé 17/12) ; il faut un service serveur pour la lire (page de 1,4 Mo) → en attente de la décision de Luc (Worker ou Vercel).
 - 17/12 : préchargement à l'ouverture de la fiche (plus seulement au survol) : au repos (`requestIdleCallback`, 2 s max), quand la tuile est à moins de 600 px de l'écran, jamais au doigt ni en Économie de données. Aucun coût Vercel/Turso (tout vient de YouTube).
 
-## 17/12/2026 — Vignettes au survol de la barre des bandes-annonces
+## 17/12/2026 — Vignettes de la barre des bandes-annonces : essayees puis retirees
 
-- Route `GET /w/sb/<id>` sur le Worker du proxy ([worker/src/storyboard.js](../worker/src/storyboard.js)) :
-  lit EN FLUX la page watch YouTube jusqu'a `playerStoryboardSpecRenderer` (~850 Ko sur 1,4 Mo),
-  coupe, et rend un WebVTT des planches `i.ytimg.com/sb/…` (niveau 160×90). ~2,4 ms de CPU JS
-  par appel (mesure Node sur la page reelle) ; reponse gardee 5 h dans le cache devant le Worker
-  (les signatures des planches vivent ~6 h), echec garde 1 h.
-- Client : `TrailerVidstack` passe `thumbnails` a `StoryboardLayout` seulement une fois la
-  bande-annonce LANCEE (`apercus={lance}`) — une fiche ouverte sans lecture ne coute rien.
-- Reste a verifier une fois le Worker deploye : que YouTube reponde pareil aux IP Cloudflare
-  (pas de page de consentement / anti-robot).
+- Route `/w/sb/<id>` sur le Worker (lecture en flux de la page watch YouTube → WebVTT des
+  planches `i.ytimg.com/sb/…`) : juste depuis un PC, mais YouTube repond **429** au Worker
+  Cloudflare des le 2e appel (verifie dans Chrome sur dev). Luc : pas de vignettes. Code retire
+  (revert de 96418c0d), Worker de test redeploye sans la route. Cf. docs/RESSOURCES.md.

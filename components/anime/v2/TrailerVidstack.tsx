@@ -17,8 +17,6 @@ import { SettingsToggleRow } from "@/components/watch/primary/settingsRows";
 import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
 import { PLAYER_DEFAULT_VOLUME } from "@/lib/prefs/playerVolumeDefault";
 
-const PROXY_BASE = process.env.NEXT_PUBLIC_PROXY_BASE || "https://proxy.aniscroll.com";
-
 /**
  * LA BANDE-ANNONCE, LUE DANS LA FICHE AVEC NOTRE LECTEUR (11/12/2026, Luc).
  *
@@ -49,7 +47,6 @@ export default function TrailerVidstack({
   poster,
   autoPlay,
   zoom = 1,
-  apercus = false,
   onPlaying,
   playerRef,
 }: {
@@ -59,9 +56,6 @@ export default function TrailerVidstack({
   autoPlay: boolean;
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;
-  /** La bande-annonce est lancee : demander les vignettes de la barre. Pas
-      avant : une fiche ouverte sans lecture ne coute pas une requete au Worker. */
-  apercus?: boolean;
   onPlaying: (playing: boolean) => void;
   /** L'instance, pour que le clic sur la vignette lance la lecture lui-meme :
       `autoplay` n'est lu qu'au chargement, et le lecteur est deja pret
@@ -86,9 +80,6 @@ export default function TrailerVidstack({
     >
       <MediaProvider />
       <StoryboardLayout
-        /* Vignettes au survol de la barre (17/12/2026, Luc) : les planches de
-           YouTube, adresse signee lue par le Worker (worker/src/storyboard.js). */
-        thumbnails={apercus ? `${PROXY_BASE}/w/sb/${ytId}` : undefined}
         icons={defaultLayoutIcons}
         translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
       />
