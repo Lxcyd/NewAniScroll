@@ -35,7 +35,7 @@ import { redis } from "@/lib/redis";
 import SERVERS from "@/lib/servers";
 import { getAsLien } from "./asLien";
 import { ABSENT_TRUST_S } from "./epHosts";
-import { FREMBED_RETIRES } from "./frembedCatalog";
+import { FREMBED_RETIRES, frembedPeutAvoir } from "./frembedCatalog";
 import { FREMBED_EP_FRAIS_S, SQL_FREMBED_EP } from "./frembedEp";
 import { getTursoClient } from "./turso";
 
@@ -106,9 +106,18 @@ export function lisCopies(
   sansVf = false,
   lignesFr: any[] = [],
   asLiens: Map<number, string> = new Map(),
+  frembedHors = false,
 ): { verdicts: Map<string, { v: "ok" | "probable" | "absent"; vu: number }>; sources: Record<string, any> } {
   const verdicts = new Map<string, { v: "ok" | "probable" | "absent"; vu: number }>();
   const sources: Record<string, any> = {};
+
+  /* Hors de la liste de frembed (sa liste publique + nos sondes de nuit) : la
+     route /source repond « absent » sans meme demander a frembed
+     (frembedPeutAvoir, `hard`). La carte le dit aussi (18/12/2026) : la page
+     n'essaie plus un lecteur qui ne peut pas repondre, et la veille cesse
+     d'ecrire un « absent » par episode du catalogue (~100 000 lignes par jour,
+     99,6 % des verdicts frembed). vu 0 : un « ok » vu par un visiteur gagne. */
+  if (frembedHors) for (const id of ["frembed", "frembed-vo"]) verdicts.set(id, { v: "absent", vu: 0 });
 
   /* Sans lui, une VO que frembed seul possede cederait la place a une VF sure. */
   if (!FREMBED_RETIRES.has(aniId)) {
@@ -283,6 +292,8 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   const db = getTursoClient();
   if (!db || !Number.isInteger(aniId) || !Number.isInteger(ep)) return null;
   try {
+    /* Liste en memoire (10 min par instance) : en parallele du batch, pas en plus. */
+    const horsP = frembedPeutAvoir(aniId).then((p) => !p, () => false);
     const [as, va, az, eh, fr, svf, fre, asl] = await db.batch(
       [
         { sql: SQL_AS, args: [ep, aniId] },
@@ -299,7 +310,7 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
     const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
     const asLiens = new Map(asl.rows.map((x: any) => [Number(x.n), String(x.u)]));
     return fusionne(
-      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens),
+      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens, await horsP),
       eh.rows as any[],
     );
   } catch (e: any) {

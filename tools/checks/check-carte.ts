@@ -73,6 +73,12 @@ assert.ok(c.ok.includes("frembed-vo") && c.sources?.["frembed-vo"], "hors frembe
 c = fusionne(lisCopies(139587, 3, [], [], null, false, false, [fr]), [], T);
 assert.ok(!c.ok.includes("frembed-vo"), "titre retire de frembed : la ligne ne sert pas");
 
+// Hors de la liste frembed (18/12/2026) : absent sans sonde, mais un visiteur qui l'a vu jouer gagne.
+c = fusionne(lisCopies(1, 3, [], [va("vivant", T)], null, false, false, [], new Map(), true), [], T);
+assert.ok(c.absent.includes("frembed") && c.absent.includes("frembed-vo") && c.ok.includes(VA), "hors liste frembed : les deux chips absents");
+c = fusionne(lisCopies(1, 3, [], [], null, false, false, [], new Map(), true), [eh("frembed-vo", 1, T - 50)], T);
+assert.ok(c.ok.includes("frembed-vo") && c.absent.includes("frembed"), "hors liste mais vu jouer : ok");
+
 // Repere non controle (« inconnu:lien ») dont l'adresse est apprise (as_lien) : probable + adresse.
 const inconnu = { ...as("vivant", 0), l: JSON.stringify([["https://ansembed.net/aslien/7", "inconnu:lien", 0]]) };
 const appris = new Map([[7, "https://ansembed.net/embed-xyz.html"]]);

@@ -102,6 +102,7 @@ globalThis.fetch = (async (input: any, init: any = {}) => {
 const { createClient } = await import("@libsql/client");
 const { source, lis } = await import("./source-locale.mts");
 const { construisCarte } = await import("../../lib/db/carteLecteurs");
+const { frembedPeutAvoir } = await import("../../lib/db/frembedCatalog");
 const { DISPO_VERSION } = await import("../../lib/watch/dispo");
 const SERVERS: any[] = (await import("../../lib/servers.js")).default as any;
 
@@ -335,7 +336,12 @@ async function travail(t: Titre, seulement?: number[]): Promise<[number, string]
   });
   const verifies = new Set(pm.rows.map((x: any) => `${x.source}:${x.lang === "vf" ? "vf" : "vo"}`));
   const famille = (s: string) => (/^animesama/.test(s) ? "animesama" : /^voiranime/.test(s) ? "voiranime" : null);
+  /* frembed hors de sa liste (liste publique + sondes de nuit) : la route
+     repond « absent » sans le demander, et la carte le dit deja (18/12/2026).
+     Le sonder ecrivait ~100 000 « absent » par jour, 99,6 % des verdicts frembed. */
+  const frembedPossible = await frembedPeutAvoir(t.id);
   const sondables = SONDES.filter((s) => {
+    if (/^frembed/.test(s) && !frembedPossible) return false;
     const f = famille(s);
     return !f || verifies.has(`${f}:${/-vo$/.test(s) ? "vo" : "vf"}`);
   });

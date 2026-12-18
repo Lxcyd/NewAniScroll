@@ -4322,3 +4322,16 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   coup = YouTube ne repart plus. Sequence retenue : laisser le demarrage muet aller a sa 1re
   image, pause, puis lecture avec le son (relanceRef). Clic a 1,0 s -> image a +1,8 s ; a 1,5 s
   -> +1,3 s ; a 3 s -> +0,3 s. Plancher = YouTube (~2,1 s apres l'ouverture). Roue a 400 ms.
+
+## 18/12/2026 — frembed : 0,4 % d'« ok » dans la veille, pas une panne
+
+- ep_hosts : 147 000 verdicts frembed, 99,6 % « absent », ~100 000 ecrits par jour depuis la
+  veille v2 (16/12). Verifie : les absents sont VRAIS (titres hors de la liste frembed — Black
+  Lagoon 404 chez eux ; Erased n'a que la VOSTFR), la route les rend `hard` sans demander a
+  frembed (frembedPeutAvoir, 1 283 fiches). C'etait de l'ecriture pour rien (~3 M/mois sur 10 M).
+- Carte des lecteurs : frembed « absent » hors liste (meme regle que la route, vu 0 : un visiteur
+  qui l'a vu jouer gagne). Veille : ne sonde plus frembed hors liste.
+- Domaine : frembed.rest -> frembed.cv (302, l'ancien Referer prend 403) ; constante mise a jour
+  (route, sync-catalog, ponts OP/ED). La route suivait deja la redirection.
+- Lot OP/ED : « 60 % de la VF a refaire » = lignes `lecteur_en_pause` du 07 au 12/12 (megaplay 403,
+  disjoncteur) ; le lot les reprend depuis le 14/12, VOSTFR d'abord, VF en cours (8 249 trouves le 17/12).
