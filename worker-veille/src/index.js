@@ -52,6 +52,9 @@ export function dues(d, env = {}) {
   if (a(3, 1)) add("anime-sama-parite.yml", LECTEURS, { sources: "toutes" });
   if (h % 2 === 0 && dz === 3) add("anime-sama-parite.yml", LECTEURS, { sources: "frais" });
   if (h % 3 === 1 && dz === 0) add("anizone-seed.yml", LECTEURS);
+  // Les adresses anime-sama (apprendre.mjs, ~1 h) : loin de la copie de nuit,
+  // pendant laquelle anime-sama refuse notre Worker (18/12/2026).
+  if (a(12, 4)) add("anime-sama-parite.yml", LECTEURS, { sources: "adresses" });
 
   // Lot OP/ED : la branche `oped-lot` porte le workflow qui s'enchaine et la
   // garde de la fenetre de nuit. Quatre creneaux de secours.

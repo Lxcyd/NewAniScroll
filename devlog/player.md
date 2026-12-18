@@ -4335,3 +4335,13 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   (route, sync-catalog, ponts OP/ED). La route suivait deja la redirection.
 - Lot OP/ED : « 60 % de la VF a refaire » = lignes `lecteur_en_pause` du 07 au 12/12 (megaplay 403,
   disjoncteur) ; le lot les reprend depuis le 14/12, VOSTFR d'abord, VF en cours (8 249 trouves le 17/12).
+
+## 18/12/2026 — Adresses anime-sama : leur propre creneau, pause au lieu d'arret
+
+- Bilan avant/apres l'horloger (16/12) : copies et veille a l'heure (anime-sama 13 passages/jour,
+  veille 10, anizone 8) ; veille v2 ~20 000 verdicts/jour sur ~1 400 titres (100/jour avant).
+- MAIS l'apprentissage des adresses (apprendre.mjs) s'arretait chaque nuit apres ~60 demandes
+  (« anime-sama refuse ») : lance juste apres la copie a 20 machines. 49 et 64 adresses les 16 et
+  17/12, 43 010 inconnues. Desormais : `sources: adresses` (son propre passage, sans copie, groupe
+  de concurrence a part), lance a 12:40 UTC par le Worker aniscroll-veille ; 5 refus de suite =
+  pause 10 min puis reprise (3 fois au plus).

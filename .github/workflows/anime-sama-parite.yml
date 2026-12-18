@@ -29,8 +29,11 @@ run-name: "[Lecteurs] anime-sama-parite (${{ inputs.sources || 'schedule' }})"
 # episodes du jour, ~2 min) toutes les 2 h. Le `schedule` ci-dessous n'est qu'un
 # secours : il part avec 8 a 16 h de retard et s'arrete si la copie est deja faite.
 # Jamais deux copies ensemble : elles ecrivent les memes lignes.
+# Sauf l'apprentissage des adresses (`adresses`, ~1 h) : son ecriture ne passe que
+# si la ligne n'a pas bouge (apprendre.mjs, `AND liens = ?`), il ne retient donc
+# pas les copies des episodes du jour.
 concurrency:
-  group: copies-lecteurs
+  group: ${{ inputs.sources == 'adresses' && 'adresses-anime-sama' || 'copies-lecteurs' }}
   cancel-in-progress: false
 
 on:
@@ -42,7 +45,7 @@ on:
       sources:
         description: "Quelles copies lancer"
         type: choice
-        options: [toutes, frais, anime-sama, voir-anime]
+        options: [toutes, frais, anime-sama, voir-anime, adresses]
         default: toutes
       budget_va:
         description: "voir-anime : liens hors temoins controles par tranche"
@@ -100,7 +103,7 @@ jobs:
           --paralleles=3 --budget-vie=40 --attente-max=5 --md="$GITHUB_STEP_SUMMARY"
 
   copie:
-    if: ${{ github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais') }}
+    if: ${{ github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses') }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -134,11 +137,14 @@ jobs:
   # ── Les adresses derriere les reperes, UNE machine, une demande a la fois ───
   # Les vingt ensemble se faisaient refuser (cf. tools/anime-sama/apprendre.mjs).
   # Meme plafond Worker qu'avant : 3 000 demandes, au lieu de 150 x 20.
+  # SON PROPRE PASSAGE depuis le 18/12/2026 (`sources: adresses`, 12:40 UTC par le
+  # Worker aniscroll-veille) : lance juste apres la copie de nuit, il s'arretait
+  # au bout d'une minute, anime-sama freinant encore notre Worker (49 et 64
+  # adresses les 16 et 17/12, ~2 800 prevues).
   adresses:
-    needs: copie
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais')) }}
+    if: ${{ inputs.sources == 'adresses' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
@@ -157,7 +163,7 @@ jobs:
   parite:
     needs: copie
     # Meme si une tranche a echoue : la table garde l'etat d'avant.
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -186,7 +192,7 @@ jobs:
   # reseau qu'ansembed (limite par IP), d'ou les vingt tranches.
   copie-va:
     needs: parite
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -214,7 +220,7 @@ jobs:
 
   parite-va:
     needs: copie-va
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -244,7 +250,7 @@ jobs:
   # concurrence 4, mesure du 20/09/2026). Detail : tools/player-map/verify-player-map.mjs.
   player-map:
     needs: parite-va
-    if: ${{ !cancelled() && inputs.sources != 'frais' }}
+    if: ${{ !cancelled() && inputs.sources != 'frais' && inputs.sources != 'adresses' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

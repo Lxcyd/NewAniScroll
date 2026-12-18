@@ -33,6 +33,16 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 const MAX = Number(args.max || 3000);
 const PAUSE = Number(args.pause || 1000);
 const REFUS_MAX = 5;
+/**
+ * Cinq refus de suite : PAUSE, puis on reprend, au plus PAUSES_MAX fois
+ * (18/12/2026). L'arret immediat coupait chaque nuit apres ~60 demandes : la
+ * tache partait juste apres la copie a 20 machines, quand anime-sama freine
+ * encore notre Worker (49 puis 64 adresses apprises au lieu de ~2 800). Elle
+ * a maintenant son propre creneau (Worker aniscroll-veille, 12:40 UTC).
+ */
+const PAUSE_REFUS_MS = Number(args["pause-refus"] || 10 * 60_000);
+const PAUSES_MAX = Number(args["pauses-max"] || 3);
+let pausesFaites = 0;
 const WORKER = process.env.PROXY_BASE || "https://proxy.aniscroll.com";
 const AS = "https://anime-sama.tv"; // domaine tournant, cf. copie.mjs
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,10 +56,20 @@ async function lis(url, referer) {
     const r = await fetch(`${WORKER}/?url=${encodeURIComponent(url)}&referer=${encodeURIComponent(referer)}`, { signal: AbortSignal.timeout(20000) });
     const texte = await r.text();
     /* Un refus : 429 ou 5xx. Un 404 (panneau retire) est une reponse. */
-    if (r.status === 429 || r.status >= 500) { refus++; return null; }
+    if (r.status === 429 || r.status >= 500) { await refuse(); return null; }
     refus = 0;
     return r.status === 200 ? texte : "";
-  } catch { refus++; return null; }
+  } catch { await refuse(); return null; }
+}
+
+/** Un refus de plus ; au cinquieme de suite, pause puis reprise (tant qu'il en reste). */
+async function refuse() {
+  refus++;
+  if (refus < REFUS_MAX || pausesFaites >= PAUSES_MAX) return;
+  pausesFaites++;
+  console.log(`  anime-sama refuse (${refus} de suite) : pause ${PAUSE_REFUS_MS / 60_000} min (${pausesFaites}/${PAUSES_MAX})`);
+  await dors(PAUSE_REFUS_MS);
+  refus = 0;
 }
 
 /* Deux lectures de table par passage : as_panneau (~3 600 lignes) et la popularite
@@ -103,6 +123,6 @@ for (const p of aFaire) {
   const [maj] = await db.batch(ops, "write");
   ecrites += maj.rowsAffected;
 }
-const recap = `adresses : ${apprises} apprise(s) sur ${demandes} demande(s), ${duSite} reprise(s) du site, ${vides} reponse(s) vide(s) · ${ecrites} panneau(x) ecrit(s) · ${requetes} requetes Worker${refus >= REFUS_MAX ? " · ARRET : anime-sama refuse" : ""} · reste ${reste - apprises - duSite}`;
+const recap = `adresses : ${apprises} apprise(s) sur ${demandes} demande(s), ${duSite} reprise(s) du site, ${vides} reponse(s) vide(s) · ${ecrites} panneau(x) ecrit(s) · ${requetes} requetes Worker${pausesFaites ? ` · ${pausesFaites} pause(s)` : ""}${refus >= REFUS_MAX ? " · ARRET : anime-sama refuse" : ""} · reste ${reste - apprises - duSite}`;
 console.log(recap);
 if (args.md) fs.appendFileSync(args.md, `## Adresses anime-sama\n\n${recap}\n`);
