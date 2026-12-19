@@ -7,7 +7,8 @@
  * sont jamais relus. Une requete par episode, au CDN seulement (la liste d'une
  * variante, dont l'adresse est en base) : leur site n'est pas sollicite.
  * Par popularite, reprend ou il s'est arrete (ce qui manque dans lien_duree).
- * Suite : node tools/sondes/durees-copies.mjs.
+ * Suite : node tools/sondes/durees-copies.mjs. Chaque nuit aussi (parite-va), pour
+ * les durees que seed.mjs a ratees.
  */
 import { createClient } from "@libsql/client";
 import { loadEnv } from "../turso/lib.mjs";
@@ -25,7 +26,7 @@ const UA =
 
 await ecrisLiens(db, new Map()); // rien a ecrire : la table nait avec le premier lot
 const faits = new Set(
-  (await db.execute("SELECT u FROM lien_duree WHERE u LIKE 'http%'").catch(() => ({ rows: [] }))).rows.map((x) => x.u),
+  (await db.execute("SELECT u FROM lien_duree WHERE u >= 'http' AND u < 'httq'").catch(() => ({ rows: [] }))).rows.map((x) => x.u),
 );
 const titres = (
   await db.execute({
