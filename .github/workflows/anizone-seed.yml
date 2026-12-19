@@ -89,6 +89,15 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool
           google-chrome --version
 
+      # Les durees des episodes deja ranges. Leur CDN seulement (l'adresse est en
+      # base) : ni le site d'anizone, ni Chrome, ni Tor. Avant la sonde, pour
+      # avancer meme quand le site refuse ; s'arrete seule apres 10 refus.
+      - name: Durees (CDN seul)
+        continue-on-error: true
+        run: |
+          node tools/anizone/durees.mjs --minutes=${{ inputs.ids && '1' || '8' }}
+          node tools/sondes/durees-copies.mjs
+
       # Ecran virtuel realiste : le defaut de xvfb-run (640x480, 8 bits) se remarque.
       - name: Sonde (direct, puis Chrome)
         id: sonde
