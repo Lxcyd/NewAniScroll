@@ -13,6 +13,7 @@
 import SERVERS from "@/lib/servers";
 import { requestSource } from "@/lib/watch/sourceRequest";
 import { playbackUrl } from "@/lib/watch/streamUrl";
+import { chargeDispo } from "@/lib/watch/dispo";
 import * as clientVidmoly from "@/lib/clientVidmoly";
 
 export type StudioEpisode = { n: number; title: string | null; img: string | null };
@@ -145,15 +146,10 @@ export async function availableServers(
   }
   await Promise.all(
     (["sub", "dub"] as const).map(async (sub) => {
-      try {
-        const r = await fetch(`/api/v2/availability?aniId=${aniId}&episode=${n}&sub=${sub}`, { signal });
-        if (!r.ok) return;
-        const d = await r.json();
-        for (const s of d?.servers ?? []) if (subOf(s) === sub) ok.add(s);
-        for (const s of d?.absent ?? []) if (subOf(s) === sub) failed.add(s);
-      } catch {
-        /* sans instantané : on sonde */
-      }
+      // `null` : pas d'instantané, on sonde.
+      const d = await chargeDispo(aniId, n, sub);
+      for (const s of d?.ok ?? []) if (subOf(s) === sub) ok.add(s);
+      for (const s of d?.absent ?? []) if (subOf(s) === sub) failed.add(s);
     }),
   );
   if (ok.size) emit(false);

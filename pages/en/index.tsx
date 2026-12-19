@@ -1108,123 +1108,68 @@ export default function Home({
 
   const popular = populars?.data;
 
+  /* La ligne Postgres du compte (reglage « profil prive »), creee une fois :
+     retenue par appareil, renvoyee chaque semaine. */
   useEffect(() => {
-    async function userData() {
-      let data: UserDataType | null = null;
-      if (userSession?.name) {
-        // The POST is an idempotent "create if missing" and the GET below falls
-        // back to the local history whether the user is missing (404) or empty,
-        // so the two no longer wait on each other: one round-trip instead of two.
-        /* The row only has to be created once: remember per device that it
-           was, and re-send weekly so a row deleted server-side still comes
-           back. It was one function invocation + one Prisma write on every
-           home load of every signed-in visitor. */
-        const ensuredKey = `as:userEnsured:${sessions.user.name}`;
-        let ensuredRecently = false;
-        try {
-          const at = Number(localStorage.getItem(ensuredKey) || 0);
-          ensuredRecently = Date.now() - at < 7 * 24 * 3600 * 1000;
-        } catch {}
-        const ensureUser = ensuredRecently
-          ? Promise.resolve()
-          : fetch(`/api/user/profile`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                name: sessions.user.name,
-              }),
-            })
-              .then((r) => {
-                if (r.ok) {
-                  try {
-                    localStorage.setItem(ensuredKey, String(Date.now()));
-                  } catch {}
-                }
-              })
-              .catch(() => {});
-        try {
-          const res = await fetch(
-            `/api/user/profile?name=${sessions.user.name}`
-          );
-          if (res.ok) data = await res.json();
-        } catch (error) {
-          console.error(error);
+    const name = userSession?.name;
+    if (!name) return;
+    const ensuredKey = `as:userEnsured:${name}`;
+    try {
+      if (Date.now() - Number(localStorage.getItem(ensuredKey) || 0) < 7 * 24 * 3600 * 1000) return;
+    } catch {}
+    fetch(`/api/user/profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    })
+      .then((r) => {
+        if (r.ok) {
+          try {
+            localStorage.setItem(ensuredKey, String(Date.now()));
+          } catch {}
         }
-        await ensureUser;
-      }
-      // Read the device-local watch history (artplayer_settings) — works for
-      // everyone, signed in or not. Most-recent-first, deduped by aniId.
-      const readLocalHistory = (): any[] => {
-        let parsed: Record<string, any> | null = null;
-        try {
-          const raw = localStorage.getItem("artplayer_settings");
-          parsed = raw ? JSON.parse(raw) : null;
-        } catch {}
-        if (!parsed || typeof parsed !== "object") return [];
-        const arr = (Object.values(parsed) as any[]).sort(
-          (a: any, b: any) =>
-            new Date(b?.createdAt || 0).getTime() -
-            new Date(a?.createdAt || 0).getTime(),
-        );
-        const seenIds = new Set<string>();
-        const seenTitles = new Set<string>();
-        return arr.filter((entry: any) => {
-          if (entry?.aniId) {
-            const key = String(entry.aniId);
-            if (seenIds.has(key)) return false;
-            seenIds.add(key);
-            return true;
-          }
-          const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
-          if (!titleKey || seenTitles.has(titleKey)) return false;
-          seenTitles.add(titleKey);
+      })
+      .catch(() => {});
+  }, [userSession?.name]);
+
+  /* « Continuer » = l'historique de l'appareil, que cloudSync garde egal a celui
+     du compte (19/12/2026). L'accueil attendait avant lui une fonction Vercel et
+     Postgres (0,2 a 1,2 s, a chaque retour) pour des lignes sans anime, ni titre,
+     ni image (368 sur 368, plus ecrites depuis le 30/07) : jamais affichables. */
+  useEffect(() => {
+    const readLocalHistory = (): any[] => {
+      let parsed: Record<string, any> | null = null;
+      try {
+        const raw = localStorage.getItem("artplayer_settings");
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch {}
+      if (!parsed || typeof parsed !== "object") return [];
+      const arr = (Object.values(parsed) as any[]).sort(
+        (a: any, b: any) =>
+          new Date(b?.createdAt || 0).getTime() -
+          new Date(a?.createdAt || 0).getTime(),
+      );
+      const seenIds = new Set<string>();
+      const seenTitles = new Set<string>();
+      return arr.filter((entry: any) => {
+        if (entry?.aniId) {
+          const key = String(entry.aniId);
+          if (seenIds.has(key)) return false;
+          seenIds.add(key);
           return true;
-        });
-      };
-
-      if (!data) {
-        // Anonymous / Prisma-less session → device-local history only.
-        const local = readLocalHistory();
-        if (local.length) setUser(local);
-      } else {
-        // Sort most-recent-first before dedup. The Prisma query already
-        // orders by createdDate desc, but rows with a null/stale createdDate
-        // (older entries, or ones created via createList without a watch
-        // update) land in an undefined position, so the carousel order ended
-        // up wrong. Re-sorting on the client makes it deterministic and
-        // consistent with the anonymous (localStorage) branch above.
-        const newFirst = [...(data?.WatchListEpisode ?? [])].sort(
-          (a, b) =>
-            new Date(b?.createdDate || 0).getTime() -
-            new Date(a?.createdDate || 0).getTime(),
-        );
-
-        // Dedup by aniId (most reliable) falling back to aniTitle.
-        const seenIds = new Set<string>();
-        const seenTitles = new Set<string>();
-        const filteredData = newFirst.filter((entry) => {
-          if (entry?.aniId) {
-            const key = String(entry.aniId);
-            if (seenIds.has(key)) return false;
-            seenIds.add(key);
-            return true;
-          }
-          const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
-          if (!titleKey || seenTitles.has(titleKey)) return false;
-          seenTitles.add(titleKey);
-          return true;
-        });
-        // A signed-in user with an empty server list (e.g. they only ever
-        // watched anonymously, or the Prisma write failed) should still see
-        // their device-local history rather than an empty section.
-        setUser(filteredData.length ? filteredData : readLocalHistory());
-      }
-
-    }
-    userData();
-  }, [userSession?.name, removed]);
+        }
+        const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
+        if (!titleKey || seenTitles.has(titleKey)) return false;
+        seenTitles.add(titleKey);
+        return true;
+      });
+    };
+    const lis = () => setUser(readLocalHistory());
+    lis();
+    // Le compte vient de rendre l'historique d'un autre appareil.
+    window.addEventListener("aniscroll:cloudPull", lis);
+    return () => window.removeEventListener("aniscroll:cloudPull", lis);
+  }, [removed]);
 
   useEffect(() => {
     async function userData() {

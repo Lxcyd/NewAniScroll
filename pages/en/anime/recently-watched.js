@@ -30,28 +30,9 @@ export default function RecentlyWatched() {
 
   useEffect(() => {
     setLoading(true);
-    const fetchData = async () => {
-      // 1. Try the Prisma-backed user profile first (when signed in).
-      //    If Prisma isn't configured or the user has no rows yet, we
-      //    fall through to localStorage so the page never goes blank.
-      let serverList = null;
-      if (sessions?.user?.name) {
-        try {
-          const res = await fetch(
-            `/api/user/profile?name=${encodeURIComponent(sessions.user.name)}`,
-            { cache: "no-store" },
-          );
-          if (res.ok) {
-            const json = await res.json();
-            serverList = Array.isArray(json?.WatchListEpisode)
-              ? json.WatchListEpisode
-              : null;
-          }
-        } catch {}
-      }
-
-      // 2. Read localStorage as a fallback / merge source so we still show
-      //    anonymous watch history.
+    const fetchData = () => {
+      /* L'historique de l'appareil, egal a celui du compte (cloudSync). Les
+         lignes Postgres lues avant n'etaient jamais affichables (19/12/2026). */
       let localList = [];
       try {
         const dat = JSON.parse(localStorage.getItem("artplayer_settings"));
@@ -67,16 +48,7 @@ export default function RecentlyWatched() {
         (i?.watchId || i?.aniId) &&
         (i?.image || i?.cover || i?.aniTitle || i?.title);
 
-      // 3. Prefer the server list — but judge it on its RENDERABLE rows, not
-      //    its raw length. A signed-in user can have Prisma rows that carry
-      //    no image/title (created via list-sync, or by a failed episode
-      //    update): the old `serverList.length > 0` test then locked us onto
-      //    a list the display filter dropped entirely, rendering this page
-      //    blank while the home carousel (which falls back to localStorage)
-      //    showed the same history fine.
-      const serverShown = (serverList || []).filter(displayable);
-      const localShown = localList.filter(displayable);
-      const merged = serverShown.length > 0 ? serverShown : localShown;
+      const merged = localList.filter(displayable);
 
       // Sort most-recent-first. The server query orders by createdDate desc,
       // but rows with a null/stale createdDate land in an undefined spot, and
@@ -91,7 +63,9 @@ export default function RecentlyWatched() {
       setLoading(false);
     };
     fetchData();
-  }, [sessions?.user?.name, remove]);
+    window.addEventListener("aniscroll:cloudPull", fetchData);
+    return () => window.removeEventListener("aniscroll:cloudPull", fetchData);
+  }, [remove]);
 
   /* Retire l'entree de l'historique de CET appareil (artplayer_settings) : par
      id d'episode, puis toutes celles de l'anime. Commun aux deux cas — compte
@@ -124,36 +98,11 @@ export default function RecentlyWatched() {
     }
   };
 
-  const removeItem = async (id, aniId) => {
+  const removeItem = (id, aniId) => {
+    removeLocal(id, aniId);
+    if (aniId || id) setRemoved(aniId || id);
     if (sessions?.user?.name) {
-      removeLocal(id, aniId);
-
-      // update client
-      setRemoved(id || aniId);
-
-      /* OPTIMISTE (20/11/2026) : la ligne part tout de suite, la base suit. */
-      const data = await fetch(`/api/user/update/episode`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: sessions?.user?.name,
-          id,
-          aniId,
-        }),
-      })
-        .then((res) => res.json())
-        .catch(() => null);
-
-      if (data?.message === "Episode deleted") {
-        notify.success(t("home.episodeRemoved"), {
-          position: "bottom-right",
-        });
-      }
-    } else {
-      removeLocal(id, aniId);
-      if (aniId || id) setRemoved(aniId || id);
+      notify.success(t("home.episodeRemoved"), { position: "bottom-right" });
     }
   };
 

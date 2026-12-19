@@ -368,98 +368,15 @@ export default function Content({
     }
   };
 
-  const removeItem = async (id: string, aniId: string) => {
-    if (userName) {
-      if (id) {
-        // remove from local storage
-        const artplayerSettings =
-          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
-        if (artplayerSettings[id]) {
-          delete artplayerSettings[id];
-          localStorage.setItem(
-            "artplayer_settings",
-            JSON.stringify(artplayerSettings)
-          );
-          touchHistory();
-        }
-      }
-      if (aniId) {
-        const currentData =
-          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
-
-        const updatedData: { [key: string]: any } = {};
-
-        for (const key in currentData) {
-          const item = currentData[key];
-          if (item.aniId !== aniId) {
-            updatedData[key] = item;
-          }
-        }
-
-        localStorage.setItem("artplayer_settings", JSON.stringify(updatedData));
-        touchHistory();
-      }
-
-      // update client
-      setRemoved(id || aniId);
-
-      /* OPTIMISTE (20/11/2026) : la carte disparait tout de suite, la base
-         suit en arriere-plan. Avant, la carte attendait le DELETE — et une
-         panne reseau la laissait en place sans un mot. */
-      fetch(`/api/user/update/episode`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: userName,
-          id,
-          aniId,
-        }),
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.message === "Episode deleted") {
-            notify.success(t("home.episodeRemoved"));
-          }
-        })
-        .catch(() => {});
-    } else {
-      if (id) {
-        // remove from local storage
-        const artplayerSettings =
-          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
-        if (artplayerSettings[id]) {
-          delete artplayerSettings[id];
-          localStorage.setItem(
-            "artplayer_settings",
-            JSON.stringify(artplayerSettings)
-          );
-          touchHistory();
-        }
-        setRemoved(id);
-      }
-      if (aniId) {
-        const currentData =
-          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
-
-        // Create a new object to store the updated data
-        const updatedData: { [key: string]: any } = {};
-
-        // Iterate through the current data and copy items with different aniId to the updated object
-        for (const key in currentData) {
-          const item = currentData[key];
-          if (item.aniId !== aniId) {
-            updatedData[key] = item;
-          }
-        }
-
-        // Update localStorage with the filtered data
-        localStorage.setItem("artplayer_settings", JSON.stringify(updatedData));
-        touchHistory();
-        setRemoved(aniId);
-      }
-    }
+  const removeItem = (id: string, aniId: string) => {
+    const courant = JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
+    const garde = Object.fromEntries(
+      Object.entries(courant).filter(([k, v]: [string, any]) => !(id && k === String(id)) && !(aniId && v?.aniId === aniId)),
+    );
+    localStorage.setItem("artplayer_settings", JSON.stringify(garde));
+    touchHistory();
+    setRemoved(id || aniId);
+    if (userName) notify.success(t("home.episodeRemoved"));
   };
 
   // Don't render anything for an empty Recently Watched section — the

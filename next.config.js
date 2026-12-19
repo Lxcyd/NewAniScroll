@@ -406,6 +406,17 @@ module.exports = withPWA({
          default-src ni script/frame/connect/media/img-src : ce qui n'est pas
          nommé reste libre. Les routes relais posent leur propre CSP
          `sandbox`, qui remplace celle-ci. */
+      /* L'ETIQUETTE DU DEPLOIEMENT (19/12/2026). Chaque push vidait TOUT le cache
+         Cloudflare, donnees comprises : 434 des 886 fonctions comptees sur dev
+         apres un push refaisaient des fiches et des apercus inchanges.
+         purge-cf-cache.yml vide desormais ce qui porte `build`. N'en portent
+         pas : les reponses dont l'ADRESSE change quand leur contenu change
+         (`?v=` des fiches et apercus, le texte lui-meme pour translate).
+         Changer la forme d'une de ces trois routes = changer sa version. */
+      {
+        source: "/:path((?!api/v2/(?:fiche|preview|translate)(?:/|$)).*)",
+        headers: [{ key: "Cache-Tag", value: "build" }],
+      },
       {
         source: "/:path*",
         headers: [
