@@ -107,7 +107,19 @@ jobs:
           done
           echo
           echo "ANIZONE_PROXY=socks5://127.0.0.1:9050" >> "$GITHUB_ENV"
-          ANIZONE_PROXY=socks5://127.0.0.1:9050 xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/seed.mjs --sonde
+          # Une sortie Tor peut etre refusee elle aussi (18/12/2026, 04:00) :
+          # jusqu'a 3 sorties differentes avant d'abandonner.
+          for essai in 1 2 3; do
+            ANIZONE_PROXY=socks5://127.0.0.1:9050 xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/seed.mjs --sonde && exit 0
+            [ "$essai" = 3 ] && exit 1
+            echo "— sortie Tor refusee, nouveau circuit (essai $((essai + 1))/3)"
+            sudo systemctl restart tor || sudo service tor restart
+            for i in $(seq 1 30); do
+              curl -s --max-time 10 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip && break
+              sleep 3
+            done
+            echo
+          done
 
       - name: Seed
         env:

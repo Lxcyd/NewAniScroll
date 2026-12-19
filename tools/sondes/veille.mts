@@ -106,15 +106,40 @@ const { frembedPeutAvoir } = await import("../../lib/db/frembedCatalog");
 const { DISPO_VERSION } = await import("../../lib/watch/dispo");
 const SERVERS: any[] = (await import("../../lib/servers.js")).default as any;
 
-const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN! });
+/* TURSO A SES TROUS (18/12/2026, passage de 19:40) : un 502 sur une simple
+   lecture faisait tomber la machine entiere au bout de 70 min, bilan perdu.
+   Une erreur passagere (5xx, coupure reseau) est retentee 3 fois (1 s, 4 s,
+   10 s) ; les ecritures sont des upserts, les rejouer est sans effet de bord. */
+const turso = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN! });
+const passagere = (e: any) =>
+  /\b5\d\d\b|ECONNRESET|ETIMEDOUT|EAI_AGAIN|fetch failed|socket|network|timed? ?out/i.test(
+    `${e?.message ?? e} ${e?.cause?.message ?? ""} ${e?.cause?.status ?? ""}`,
+  );
+async function encore<T>(quoi: string, f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f();
+    } catch (e: any) {
+      if (i >= 3 || !passagere(e)) throw e;
+      console.log(`  ↻ Turso (${quoi}) : ${String(e?.message ?? e).slice(0, 80)} — nouvel essai ${i + 1}/3`);
+      await new Promise((r) => setTimeout(r, [1000, 4000, 10000][i]));
+    }
+  }
+}
+const db = {
+  execute: (q: any) => encore("lecture", () => turso.execute(q)),
+  batch: (q: any, mode?: any) => encore("ecriture", () => turso.batch(q, mode)),
+};
 const maintenant = () => Math.floor(Date.now() / 1000);
 const JOUR = 86400;
 
 /** Les lecteurs sondes, et leur rythme PAR MACHINE (chaque machine a son IP). */
 const RYTHME: Record<string, { conc: number; ecartMs: number }> = {
   megaplay: { conc: 3, ecartMs: 0 },
-  frembed: { conc: 2, ecartMs: 250 },
-  "frembed-vo": { conc: 2, ecartMs: 250 },
+  /* 19/12/2026 : son temoin tombait muet 6 a 9 fois par passage depuis les
+     machines GitHub (repond toujours ok d'ici) : un peu moins vite. */
+  frembed: { conc: 1, ecartMs: 600 },
+  "frembed-vo": { conc: 1, ecartMs: 600 },
   "voiranime-vidmoly": { conc: 2, ecartMs: 250 },
   "voiranime-vidmoly-vo": { conc: 2, ecartMs: 250 },
   // ansembed rend de faux 404 apres ~150 requetes en quelques minutes par IP.
@@ -186,15 +211,28 @@ async function ecrisEnAttente(force = false) {
   console.log(`  ✗ ${lot.length} verdict(s) perdus (Turso muet)`);
 }
 
-/** Le temoin repond-il encore ? Oui = les absents retenus sont vrais. */
+/** Le temoin repond-il encore ? Oui = les absents retenus sont vrais.
+ *  Deux tours, le second apres 15 s : un refus de quelques secondes (limiteur
+ *  de l'hote) ne vaut plus une panne et des absents jetes (19/12/2026). Muet,
+ *  la reponse est ecrite au journal : sans elle on ne pouvait pas savoir
+ *  pourquoi frembed tombait. */
 async function temoinRepond(server: string): Promise<boolean> {
   const e = etats.get(server)!;
   e.bilan.temoins++;
-  for (const [ani, ep] of TEMOINS) {
-    try {
-      if (lis(await source(server, ani, ep, "sub")).verdict === "ok") return true;
-    } catch {}
+  let vu = "";
+  for (let tour = 0; tour < 2; tour++) {
+    if (tour) await new Promise((r) => setTimeout(r, 15_000));
+    for (const [ani, ep] of TEMOINS) {
+      try {
+        const v: any = lis(await source(server, ani, ep, "sub"));
+        if (v.verdict === "ok") return true;
+        vu = `${v.verdict}${v.detail ? ` (${String(v.detail).slice(0, 80)})` : ""}`;
+      } catch (err: any) {
+        vu = `erreur ${String(err?.message ?? err).slice(0, 80)}`;
+      }
+    }
   }
+  console.log(`  ? ${server} : temoin → ${vu}`);
   return false;
 }
 
