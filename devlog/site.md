@@ -18,6 +18,10 @@ Le serveur n'était pas en cause (~260 ms) : le navigateur montait tout.
   l'adresse de la couverture. 66,9 → 55,4 Ko compressés pour 695 titres, sans perte
   (`tools/checks/check-pack.ts`). `profile_digest` reste en v1 : la prod le lit.
 - Vérifié en local à 695 et 3 475 titres : toutes les cartes arrivent, sans doublon.
+- **Mesuré sur dev** (mobile, CPU ×4, médianes de 3) : à 3 475 titres, blocage 2,8 → 1,9 s, fin du
+  travail 7,3 → 6,1 s, éléments 5 161 → 2 591. À 695 titres, blocage INCHANGÉ (1,7 s) : il vient de
+  la page elle-même (tous les widgets montés, calculs de style et de mise en page), pas de la liste.
+  Onglet Badges : 1,8 → 2,2 s au même banc, sans code touché de ce côté ; non expliqué.
 - **Piège** : en défilement automatique la vitrine doit rendre tout (elle boucle) : couper sur
   `more`, pas sur `limit`.
 
