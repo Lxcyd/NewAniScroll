@@ -33,7 +33,8 @@ import type { AppProps } from "next/app";
 import type { i18n as I18n } from "i18next";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
-import { AfterLoad } from "@/lib/ui/afterLoad";
+import { AfterLoad, apresChargement } from "@/lib/ui/afterLoad";
+import { oublieListes } from "@/lib/home/homeStore";
 import { installPageTransitions } from "@/lib/ui/pageTransition";
 import { installImageFade } from "@/lib/ui/imageFade";
 
@@ -100,13 +101,12 @@ function FicheSheetGate() {
   useEffect(() => {
     const stop = installPopupLinks();
     onSheetWanted(() => setOn(true));
-    const ric = (window as any).requestIdleCallback;
-    const h = ric ? ric(() => setOn(true), { timeout: 4000 }) : window.setTimeout(() => setOn(true), 2500);
+    let vivant = true;
+    void apresChargement().then(() => vivant && setOn(true));
     return () => {
+      vivant = false;
       stop();
       onSheetWanted(null);
-      if (ric) (window as any).cancelIdleCallback?.(h);
-      else window.clearTimeout(h);
     };
   }, []);
   return on ? <FicheSheet /> : null;
@@ -137,6 +137,7 @@ function SessionBridge() {
     // Révoquée côté serveur (mot de passe changé ailleurs, 29/11/2026).
     if ((data as any)?.user?.revoked) void signOut({ redirect: false });
     publishSession(status, data);
+    if (status === "unauthenticated") oublieListes();
   }, [status, data]);
   return null;
 }
@@ -282,14 +283,7 @@ function BadgesBootstrap() {
     (async () => {
       /* Attendre que le navigateur souffle : l'import (~16 Ko gz) et la
          première évaluation complète tombaient en pleine hydratation. */
-      await new Promise<void>((resolve) => {
-        const w = window as any;
-        if (typeof w.requestIdleCallback === "function") {
-          w.requestIdleCallback(() => resolve(), { timeout: 4000 });
-        } else {
-          setTimeout(resolve, 1500);
-        }
-      });
+      await apresChargement();
       if (cancelled) return;
       const badges = await import("@/lib/badges/evaluate");
       if (cancelled) return;
@@ -356,12 +350,18 @@ function HoverPreviewGate() {
     /* Et l'ecran tactile, depuis l'apercu a l'appui long (HoverPreviewProvider,
        `touchMode`). Le chunk n'est charge qu'ici, apres l'hydratation. */
     const touch = window.matchMedia("(hover: none) and (pointer: coarse)");
+    let vivant = true;
     const apply = () => {
-      if (mq.matches || touch.matches) setPointer(true);
+      if (mq.matches) setPointer(true);
+      // Au doigt, l'apercu demande un appui long : l'image de la page d'abord.
+      else if (touch.matches) void apresChargement().then(() => vivant && setPointer(true));
     };
     apply();
     mq.addEventListener?.("change", apply);
-    return () => mq.removeEventListener?.("change", apply);
+    return () => {
+      vivant = false;
+      mq.removeEventListener?.("change", apply);
+    };
   }, []);
   return pointer ? <HoverPreviewProvider /> : null;
 }
@@ -616,7 +616,8 @@ export default function App({
   useEffect(() => {
     // Import differe : serverPerf tire lib/servers, inutile au premier rendu
     // de chaque page — ce travail part deja sur temps mort.
-    import("@/lib/watch/serverPerf")
+    apresChargement()
+      .then(() => import("@/lib/watch/serverPerf"))
       .then((m) => m.chargerPriorPartage())
       .catch(() => {});
   }, []);
@@ -880,17 +881,10 @@ export default function App({
       document.removeEventListener("visibilitychange", onBack);
     };
 
-    const ric = (window as any).requestIdleCallback;
-    if (typeof ric === "function") {
-      const id = ric(() => void run(), { timeout: 4000 });
-      return () => {
-        (window as any).cancelIdleCallback?.(id);
-        stopRetry();
-      };
-    }
-    const tid = setTimeout(() => void run(), 2000);
+    let vivant = true;
+    void apresChargement().then(() => (vivant ? run() : undefined));
     return () => {
-      clearTimeout(tid);
+      vivant = false;
       stopRetry();
     };
   }, []);
