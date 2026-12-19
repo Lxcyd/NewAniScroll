@@ -6,6 +6,19 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 19/12/2026 (nuit) : une VOSTFR de frembed affichée en « VF » (Ragna Crimson)
+
+Luc : ép. 3 en VF, son japonais. Le fichier n'a qu'une piste son sans langue, l'API l'étiquette
+« Premium » tout court, et une étiquette muette se lisait « français ».
+
+- Règle (`lib/watch/frembedAudio.js`) : piste UNIQUE de langue inconnue + sous-titres français
+  complets + pas de « VF » dans le nom = VOSTFR. Test : `tools/checks/check-frembed-audio.ts`.
+- Passée sur les 26 043 réponses de `frembed_ep` : 14 épisodes corrigés, tous de Ragna Crimson ; les
+  203 vraies VF à piste inconnue s'appellent « Premium VF » et n'ont pas de sous-titres.
+- **Piège** : la carte relit les lignes SANS l'étiquette. Garde côté VF seulement, sinon ~120 titres
+  VO à piste muette disparaissaient.
+- Clé `src:v15f3`. La prod garde l'ancienne règle jusqu'à la prochaine release.
+
 ## 19/12/2026 (soir) : série terminée à 0, vidéo prête à la position gardée
 
 - **Série terminée = départ à 0** (Luc), sauf « En revisionnage ». Règle dans `getResumeTime`

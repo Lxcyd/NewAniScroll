@@ -67,6 +67,12 @@ jobs:
       - name: Memoire de l'accueil
         run: npx --yes tsx tools/checks/check-accueil.ts
 
+      - name: Profil, transport de la liste sans perte
+        run: npx --yes tsx tools/checks/check-pack.ts
+
+      - name: Langue des fichiers frembed
+        run: npx --yes tsx tools/checks/check-frembed-audio.ts
+
       - name: Durees des episodes (tools/sondes/duree.mjs)
         run: node tools/checks/check-durees.mjs
 

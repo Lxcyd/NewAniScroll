@@ -37,6 +37,7 @@ import { getAsLien } from "./asLien";
 import { ABSENT_TRUST_S } from "./epHosts";
 import { FREMBED_RETIRES, frembedPeutAvoir } from "./frembedCatalog";
 import { FREMBED_EP_FRAIS_S, SQL_FREMBED_EP } from "./frembedEp";
+import { frembedCarriesAudio } from "@/lib/watch/frembedAudio";
 import { getTursoClient } from "./turso";
 
 /** Anime-sama : pistes VF multiples, la copie `vf` n'est pas forcement la bonne
@@ -130,6 +131,12 @@ export function lisCopies(
       const id = String(r.server);
       const d = json(r.data);
       if (!/^frembed(-vo)?$/.test(id) || !d?.streams?.length) continue;
+      /* La ligne peut dater d'avant une correction de langue, ou venir de la
+         prod : une VOSTFR rangee en VF ne passe pas (Ragna Crimson, 19/12/2026).
+         Cote VF seulement : l'etiquette n'est pas gardee dans la ligne, et sans
+         elle ~120 titres VO a piste muette seraient rejetes a tort. */
+      const master = d.streams[0].manifestes?.[d.streams[0].url];
+      if (id === "frembed" && master && !frembedCarriesAudio(master, "", "fr")) continue;
       verdicts.set(id, { v: "ok", vu: Number(r.checked_at) || 0 });
       sources[id] = { ...d, carte: true };
     }

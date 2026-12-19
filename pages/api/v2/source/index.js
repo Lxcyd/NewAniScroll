@@ -11,6 +11,7 @@ import { ajouteSourceCarte, lienAnsembedCopie } from "@/lib/db/carteLecteurs";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
 import { putFrembedEp } from "@/lib/db/frembedEp";
+import { FREMBED_LANG_ALIASES, frembedCarriesAudio } from "@/lib/watch/frembedAudio";
 import { ANIZONE_SERVERS, resolveAnizone } from "@/lib/anizone/resolve";
 import { getFribbEntry, lookupFribbEntry } from "@/lib/fribb/fribbMap";
 import { resolveSeasonNumber } from "@/lib/anilist/resolveSeason";
@@ -316,41 +317,6 @@ function frembedSource(payload) {
 }
 
 /**
- * Does this master actually carry the audio the chip stands for?
- *
- * Series are uniform — every one of the 12 sampled on 2026-08-31 answers with a
- * single `Premium` source whose master declares both `fr` and `ja` renditions,
- * which is why both chips could be painted unconditionally. FILMS are not: they
- * come as `Premium` (same dual-audio shape) OR as `Free VF`, a single muxed
- * French track with no rendition list and no subtitles at all (Your Name,
- * measured). Painting the VO chip on one of those hands a viewer who asked for
- * the Japanese original a French dub, silently — the player pins the `ja`
- * rendition, finds none, and plays what's there.
- *
- * So: trust the rendition list when the master publishes one, and fall back to
- * the source label when it doesn't (that label is then the ONLY language signal
- * in the payload). An unreadable label reads as French — frembed is a French
- * host and its single-track uploads are dubs.
- */
-function frembedCarriesAudio(manifest, label, audioLang) {
-  const langs = [];
-  for (const line of manifest.split(/\r?\n/)) {
-    if (!/^#EXT-X-MEDIA:/.test(line) || !/TYPE=AUDIO/.test(line)) continue;
-    const m = line.match(/LANGUAGE="([^"]*)"/);
-    // Les pistes audio observees portent "fr"/"ja", les sous-titres "fra"/"eng" :
-    // le manifeste melange les deux normes, donc on passe par les memes alias
-    // que les sous-titres avant de comparer. Un `slice(0,2)` seul ferait de
-    // "jpn" un "jp" qui ne vaut aucun `audioLang`, et effacerait le chip VO.
-    if (m) {
-      const raw = m[1].toLowerCase();
-      langs.push(FREMBED_LANG_ALIASES[raw] || raw.slice(0, 2));
-    }
-  }
-  if (langs.length) return langs.includes(audioLang);
-  return (/vostfr|\bvo\b|sub/i.test(label) ? "ja" : "fr") === audioLang;
-}
-
-/**
  * The master's subtitle renditions, resolved to plain .vtt urls.
  *
  * WHY SIDECAR AND NOT IN-MANIFEST. hls.js renders text tracks natively by
@@ -436,9 +402,6 @@ async function frembedSubtitles(manifest, masterUrl, subtitlePref) {
   }
   return tracks;
 }
-
-/** ISO 639-2 → 639-1 for the codes frembed actually emits. */
-const FREMBED_LANG_ALIASES = { fra: "fr", fre: "fr", eng: "en", jpn: "ja" };
 
 /**
  * LIVENESS PROBE — does the CDN actually serve this master?
@@ -4241,6 +4204,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // f2 (frembed seul, 28/09/2026) : orpheline les absences « hors catalogue »
   // gardees 6 h avant que le catalogue s'etende aux titres sondes — et separe
   // ces cles de celles qu'ecrirait un code qui ne connait pas encore la sonde.
+  // f3 (19/12/2026) : des VOSTFR gardees comme VF (lib/watch/frembedAudio).
   // v16 (01/11/2026) : ~60 lignes player_map anime-sama corrigees a la main
   // (tools/player-map/correctifs-2026-11-01.mjs) — elles servaient le panneau
   // d'un autre anime ; leurs URL en cache, gardees chaudes, sont orphelines.
@@ -4251,7 +4215,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // (flux par le Worker, refuse par leur CDN) ne doivent plus etre servies.
   // az3 (meme jour) : servi depuis anizone_ep, sous-titres fr/en seulement.
   // az4 (01/12/2026) : `storyboard`, les vignettes de survol de la barre.
-  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az4" : "v18";
+  const v = FREMBED_SERVERS[server] ? "v15f3" : ANIZONE_SERVERS[server] ? "az4" : "v18";
   return `src:${v}:${server}:${aniId}:${episode}:${sub || "sub"}`;
 }
 
