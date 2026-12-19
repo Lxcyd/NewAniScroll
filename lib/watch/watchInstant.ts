@@ -99,6 +99,14 @@ const modules = () =>
     import("@/lib/watch/streamUrl"),
   ]);
 
+/** Le code de la page de lecture elle-meme (aucune fonction : `prefetch` ne tire
+    que le JS d'une page a getServerSideProps). Sans lui, un fichier lent depasse
+    l'attente de Next (3,8 s), qui RECHARGE toute la page : la video preparee
+    etait perdue (19/12/2026, depart depuis l'accueil). */
+function codeDeLaPage(href: string): void {
+  void Router.prefetch(href.replace(/^\/fr\//, "/en/")).catch(() => {});
+}
+
 async function chauffeLien(moi: Intention): Promise<void> {
   const { href } = moi;
   const query = watchQueryOf(href.replace(/^\/fr\//, "/en/"));
@@ -123,6 +131,7 @@ async function chauffeLien(moi: Intention): Promise<void> {
     await modules();
   if (moi.mort) return void deja.delete(k);
   preloadPlayerCode();
+  codeDeLaPage(href);
   preconnecteCdnVus();
   const connue = infoConnue(id);
   if (connue && unairedTtl(connue, ep) != null) return;
@@ -318,8 +327,12 @@ export function installWatchIntent(): () => void {
     /* Le code de la preparation et du lecteur, au repos, la ou un lien de lecture
        est a l'ecran : au premier survol ces fichiers passaient avant la video. */
     if (!actif || (navigator as any).connection?.saveData || window.matchMedia?.("(pointer: coarse)").matches) return;
-    if (!document.querySelector('a[href*="/anime/watch/"], [data-lecture]')) return;
-    const go = () => void modules().then(([{ preloadPlayerCode }]) => preloadPlayerCode()).catch(() => {});
+    const lien = document.querySelector('a[href*="/anime/watch/"], [data-lecture]');
+    if (!lien) return;
+    const go = () => {
+      codeDeLaPage(adresseDe(lien));
+      void modules().then(([{ preloadPlayerCode }]) => preloadPlayerCode()).catch(() => {});
+    };
     if ("requestIdleCallback" in window) window.requestIdleCallback(go, { timeout: 5000 });
     else go();
   }, CARTES_REPOS_MS);
