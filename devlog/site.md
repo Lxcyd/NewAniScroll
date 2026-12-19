@@ -6,6 +6,35 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-19 — Accueil : retour instantané et visible d'abord
+
+Luc : « elle est très longue, surtout pour charger les images, et quand on y revient elle se recharge ».
+
+- **Retour** (`lib/home/homeStore.ts`) : props, listes AniList, « Ajouts récents », diapo et rangées
+  gardés dans l'onglet, puis remis au routeur sur `routeChangeStart` (`installHomeReturn`). Tout est
+  dans le PREMIER rendu : c'est la hauteur fausse qui faisait tomber Retour 750 à 990 px trop bas.
+  Props 30 min, listes 5 min, relues dès qu'une entrée change. Copie légère en `localStorage`
+  (`aniscroll.home`) pour F5, effacée à la déconnexion.
+- **Piège** : marquer la copie « à jour » au DÉPART de la requête perdait la réponse si la page
+  était remontée entre-temps. Un numéro de version, posé à l'arrivée (`modifs()`).
+- **Sans survol, plus de** bannières d'aperçus (1,45 Mo) ni de lecteur YouTube. Cartes cachées à
+  droite : après `load`, rangée à moins de 200 px (au lieu de 1 200).
+- **Mobile** : l'image principale, demandée à 0,35 s, finissait à 4,4 s : une trentaine de fichiers
+  de fond partaient à l'hydratation. Ils attendent `apresChargement()`. La fenêtre de connexion était
+  chargée fermée, sur toutes les pages : `dynamic` ne suffit pas, il faut `useMountedOnce`.
+
+| dev, médianes | avant | après |
+| --- | --: | --: |
+| Retour : position | 750 px d'écart | exacte |
+| Retour : requêtes de données | 2 (3 avec un compte) | 0 |
+| Mobile 4G lente, LCP | 4,7 s | 3,1 s |
+| PC, poids | 7,9 Mo | 5,6 Mo |
+
+- **Non tenu** : PC visé à 3,5 Mo. Restent 1,5 Mo d'affiches qu'AniList ne sert qu'en PNG (wsrv bloque
+  son domaine) et 0,76 Mo de vidéo des nouveautés, à la première visite seulement.
+- Outils : `tools/browser-check/retour-accueil.mjs` (connecte / modifie / panne),
+  `tools/checks/check-accueil.ts` (build-test), `lourdes` et `avant` dans `perf-measure.mjs`.
+
 ## 2026-12-15 — La bannière de la fiche clignotait au retour du lecteur
 
 Luc : bouton retour du lecteur → la grande image du haut de la fiche « s'enlève et réapparaît ». Filmé sur dev (`tools/browser-check/retour-fiche.mjs`, une visite : fiche → Regarder → retour, écran image par image et opacité des grandes images) : l'animation venait de la `<img>` elle-même, opacité 1 → 0 en 200 ms puis 1 d'un coup.
