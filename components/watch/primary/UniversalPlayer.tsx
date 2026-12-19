@@ -840,9 +840,11 @@ function CustomControls({
 // play/pause in the control bar. Only rendered when there IS a next episode.
 // Navigation goes through navigateToEpisode so fullscreen is preserved.
 function NextEpisodeButton({
+  href,
   onClick,
   onWarm,
 }: {
+  href: string;
   onClick: () => void;
   onWarm: () => void;
 }) {
@@ -850,6 +852,8 @@ function NextEpisodeButton({
   return (
     <button
       type="button"
+      // Survol : la video de cet episode (lib/watch/watchInstant).
+      data-lecture={href}
       onClick={onClick}
       // Warm the next route on hover/focus. Beyond the obvious latency win this
       // keeps the fullscreen handoff inside the browser's user-activation
@@ -7426,6 +7430,7 @@ export default function UniversalPlayer({
           rationale as the group above. Hidden on the last episode (no href). */}
       {nextEpisodeHref && navHostAttached && navHostRef.current && createPortal(
         <NextEpisodeButton
+          href={nextEpisodeHref}
           onClick={() =>
             navigateToEpisode(router, nextEpisodeHref, isFullscreen)
           }

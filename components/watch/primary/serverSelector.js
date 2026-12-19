@@ -65,6 +65,7 @@ export default function ServerSelector({
   failedServers,
   confirmedServers,
   degradedServers,
+  onPrepare,
 }) {
   const { t } = useTranslation();
   // Ordre par le rang MESURE sur cet appareil ; identique au rang statique tant
@@ -93,6 +94,7 @@ export default function ServerSelector({
   );
   const [picked, setPicked] = useState(null);
   const [hovered, setHovered] = useState(null);
+  const poseRef = useRef(0);
   const lang =
     (picked && visibleByLang[picked] && picked) || activeLang || available[0];
 
@@ -158,8 +160,15 @@ export default function ServerSelector({
               type="button"
               title={raisonLisible(failedServers, server.id)}
               onClick={() => onChange(server.id)}
-              onMouseEnter={() => setHovered(server.id)}
-              onMouseLeave={() => setHovered(null)}
+              onMouseEnter={() => {
+                setHovered(server.id);
+                clearTimeout(poseRef.current);
+                poseRef.current = setTimeout(() => onPrepare?.(server.id), 80);
+              }}
+              onMouseLeave={() => {
+                setHovered(null);
+                clearTimeout(poseRef.current);
+              }}
               // Les teintes de l'accent passent par color-mix en style inline :
               // `action` vaut `var(--brand-primary, …)`, et Tailwind v3 ne sait
               // pas injecter d'alpha dans une var() — `bg-action/20` ne genere

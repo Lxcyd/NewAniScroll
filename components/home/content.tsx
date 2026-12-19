@@ -691,6 +691,9 @@ export default function Content({
                           <button
                             type="button"
                             className="flex flex-col items-center group/next relative"
+                            data-lecture={`/en/anime/watch/${i.aniId}/${i.provider}?id=${encodeURIComponent(
+                              i?.nextId || ""
+                            )}&num=${i?.nextNumber}${i?.dub ? `&dub=${i?.dub}` : ""}`}
                             onClick={() => {
                               router.push(
                                 `/en/anime/watch/${i.aniId}/${

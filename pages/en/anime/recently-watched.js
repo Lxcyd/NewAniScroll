@@ -360,6 +360,7 @@ function HistoryCard({ i, t, router, removeItem }) {
             <button
               type="button"
               className="group/next relative flex items-center justify-center"
+              data-lecture={`/en/anime/watch/${i.aniId}/${i.provider}?id=${encodeURIComponent(i?.nextId)}&num=${i?.nextNumber}`}
               onClick={() =>
                 router.push(
                   `/en/anime/watch/${i.aniId}/${i.provider}?id=${encodeURIComponent(
