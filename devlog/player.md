@@ -6,7 +6,7 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
-## 19/12/2026 (soir) : série terminée à 0, vidéo prête à la position gardée, affiches grises
+## 19/12/2026 (soir) : série terminée à 0, vidéo prête à la position gardée
 
 - **Série terminée = départ à 0** (Luc), sauf « En revisionnage ». Règle dans `getResumeTime`
   (lib/watch/progress.ts) ; les ids viennent de `aniscroll.finies`, tenue par lib/list/finies.ts
@@ -25,12 +25,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
   - anizone : le son part en parallèle aussi en reprise (Chrome lit 00000 et 00001 d'abord).
   Non corrigé, car sans effet mesuré : segment demandé dès la playlist devinée (elle arrive en
   même temps que le master) ; déplacer une vidéo cachée au lieu de la refaire.
-- **Affiches grises (admin)** : gris = un lecteur au moins sans réponse sûre pour un épisode
-  sorti. tools/sondes/couverture.mts (~400 000 lignes lues, 31 s) écrit une ligne ; lancé par la
-  veille des lecteurs, une fois par 20 h, donc rien à déployer sur l'horloger. Au 19/12 : 1 749
-  complets, 21 017 gris (top 100 : 32 ; top 1 000 : 313), surtout faute de correspondance
-  anime-sama ou voir-anime vérifiée.
-- Pilotes : `lecture-regles.mjs` (13 cas), `affiches-grises.mjs`, `REPRISE=` dans `clic-video.mjs`.
+- **Affiches grises (admin)** : retirées le jour même à la demande de Luc (code du commit b874ab12).
+- Pilotes : `lecture-regles.mjs` (13 cas), `REPRISE=` dans `clic-video.mjs`.
 
 ## 15/12/2026 (soir) : étage 5, la chauffe du site au survol — plan lecture rapide
 

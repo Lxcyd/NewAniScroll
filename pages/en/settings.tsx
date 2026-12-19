@@ -31,8 +31,6 @@ import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTa
 import { setFichePopup, useFichePopup } from "@/lib/prefs/fichePopup";
 import { useHideSpoilers, setHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useShowAdult, setShowAdult } from "@/lib/prefs/adultPrefs";
-import { useAffichesGrises, setAffichesGrises } from "@/lib/prefs/couverturePrefs";
-import { isAdminSession } from "@/lib/auth/isAdmin";
 import {
   usePreviewPrefs,
   setPreviewEnabled,
@@ -431,7 +429,6 @@ export default function Settings() {
   const fichePopup = useFichePopup();
   const hideSpoilers = useHideSpoilers();
   const showAdult = useShowAdult();
-  const affichesGrises = useAffichesGrises();
   const previewPrefs = usePreviewPrefs();
   const serverPref = useServerPref();
   const serverPerfEnabled = useServerPerfEnabled();
@@ -948,14 +945,6 @@ export default function Settings() {
                 checked={showAdult}
                 onChange={setShowAdult}
               />
-              {isAdminSession(session) && (
-                <Toggle
-                  label={t("settings.browsing.coverage")}
-                  desc={t("settings.browsing.coverageDesc")}
-                  checked={affichesGrises}
-                  onChange={setAffichesGrises}
-                />
-              )}
               <Toggle
                 label={t("settings.browsing.hoverPreview")}
                 desc={t("settings.browsing.hoverPreviewDesc")}
