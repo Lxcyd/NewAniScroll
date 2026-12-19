@@ -138,7 +138,7 @@ ws.onmessage = (m) => {
     return;
   }
   const p = msg.params;
-  if (msg.method === "Network.requestWillBeSent") reqs.set(p.requestId, { type: p.type || "Other", octets: 0 });
+  if (msg.method === "Network.requestWillBeSent") reqs.set(p.requestId, { type: p.type || "Other", octets: 0, url: p.request.url });
   if (msg.method === "Network.responseReceived") {
     const r = reqs.get(p.requestId);
     if (r) r.type = p.type || r.type;
@@ -217,6 +217,8 @@ for (const [nom, pr] of Object.entries(PROFILS)) {
           .map((r) => [Math.round(r.startTime), Math.round(r.responseEnd), new URL(r.name).pathname.slice(-70)]);
         return { ttfb: nav.responseStart, load: nav.loadEventEnd, ...window.__p, avant };
       })()`);
+      /* Les plus lourdes, en Ko (19/12/2026) : `brut[profil][page][n].lourdes`. */
+      if (t) t.lourdes = [...reqs.values()].sort((a, b) => b.octets - a.octets).slice(0, 60).map((r) => [Math.round(r.octets / 1024), r.type, r.url.slice(0, 140)]);
       const ko = { js: 0, css: 0, font: 0, img: 0, total: 0 };
       for (const r of reqs.values()) {
         const k = r.type === "Script" ? "js" : r.type === "Stylesheet" ? "css" : r.type === "Font" ? "font" : r.type === "Image" ? "img" : null;

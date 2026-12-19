@@ -23,6 +23,7 @@ import { isAdminSession } from "@/lib/auth/isAdmin";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useNavOnLight } from "@/lib/color/navContrast";
 import { useTranslation } from "react-i18next";
+import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 
 /* How far down the page the "back to top" button appears. This used to be
    inlined as `scrollPosition?.y ?? 0 >= 180`, which parses as
@@ -88,6 +89,8 @@ export function Navbar({
   const [scrolled, setScrolled] = useState(false);
   const [pastTopButton, setPastTopButton] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  // Sans cette garde, `dynamic` la chargeait (10 fichiers) a chaque page.
+  const authMonte = useMountedOnce(authOpen);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
   const [sheetOpen, setSheetOpen] = useState(false);
   const touchMenu = () =>
@@ -490,11 +493,13 @@ export function Navbar({
           </div>
         </div>
       </nav>
-      <AuthModal
-        open={authOpen}
-        initialView={authView}
-        onClose={() => setAuthOpen(false)}
-      />
+      {authMonte && (
+        <AuthModal
+          open={authOpen}
+          initialView={authView}
+          onClose={() => setAuthOpen(false)}
+        />
+      )}
       {sheetOpen && (
         <AccountSheet open={sheetOpen} onClose={() => setSheetOpen(false)} onAuth={openAuth} />
       )}
