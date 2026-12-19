@@ -21,7 +21,7 @@ import { lisManifeste } from "./hlsPreload";
 import { getResumeTime } from "./progress";
 import { DEBUT_PARTIEL_S, noteDebit, prechargeSegment, prechargeSegmentDebut, reprendsSegments, segmentEnMemoire } from "./segmentPreload";
 import { progressifActif } from "./hlsConfig";
-import { prechargeNatif, prechargeVideoNative } from "./nativeHls";
+import { chauffeNatif, prechargeNatif, prechargeVideoNative } from "./nativeHls";
 import { gardeVideoHls, peutGarderHls } from "./hlsGarde";
 import { estGardee, estPrise } from "./videoGardee";
 import { premiereImage, prepareImage, retiensImage } from "./premiereImage";
@@ -108,6 +108,11 @@ export function clearPrefetchedSourcesFor(aniId: number | string): void {
 type Pari = { planned: string; verifie: boolean; recales: Set<string> };
 
 const planned = new Map<string, Pari>();
+
+/** Un autre episode se prepare : les verdicts du precedent ne valent plus. */
+export function oubliePari(aniId: number | string): void {
+  planned.delete(String(aniId));
+}
 
 function pari(aniId: number | string): Pari {
   const k = String(aniId);
@@ -342,7 +347,7 @@ export async function warmChain(
        n'importe quel flux direct. Sans ca, le seul lecteur qu'on ne validait
        pas etait celui par defaut. */
     let ok: boolean;
-    const retenu = () => rang <= meilleurRang;
+    const retenu = () => rang <= meilleurRang && !opts.signal?.aborted;
     const image = sourceKey(params.aniId, params.episode, server, params.sub);
     const ce = data.clientExtract;
     if (ce?.type === "vidmoly" && ce.embedUrl) {
@@ -452,8 +457,10 @@ export async function warmStream(
   if (source.native) {
     const { image, at = 0 } = opts;
     const manque = image && !premiereImage(image, at);
-    if (opts.plein && (opts.retenu?.() ?? true)) prechargeVideoNative(source, at, image || "", manque ? (v) => retiensImage(image, at, v) : undefined);
-    else prechargeNatif(source);
+    if (opts.plein && (opts.retenu?.() ?? true)) {
+      chauffeNatif(source, at);
+      prechargeVideoNative(source, at, image || "", manque ? (v) => retiensImage(image, at, v) : undefined);
+    } else prechargeNatif(source);
     return true;
   }
   const direct = source.directUrl === true;
@@ -504,7 +511,7 @@ export async function warmStream(
     void lisManifeste(devine.variante);
     const { image, serveur } = opts;
     if ((opts.at || 0) < 1 && image && serveur && peutGarderHls() && progressifActif(serveur) && (opts.retenu?.() ?? true))
-      void prechargeSegment(devine.segment, commeLeLecteur() as any, DEVINE_OCTETS);
+      void prechargeSegment(devine.segment, commeLeLecteur() as any, DEVINE_OCTETS, image);
   }
   try {
     const text = await lisManifeste(depart);
@@ -533,7 +540,8 @@ export async function warmStream(
        clic. Verdict des les premiers octets, le reste finit derriere. */
     if (opts.plein && !video.plages) {
       const init = commeLeLecteur();
-      if (video.map) void prechargeSegment(absolu(video.map, baseUrl), init as any);
+      const charge = (u: string) => prechargeSegment(u, init as any, 0, opts.image);
+      if (video.map) void charge(absolu(video.map, baseUrl));
       /* LE DEBUT SEUL du segment (15/12/2026, Luc) quand la video cachee le
          decode au fil de l'eau (TS progressif, CDN direct) : DEBUT_PARTIEL_S
          secondes a partir de la reprise, au debit annonce par le master ; la
@@ -546,7 +554,7 @@ export async function warmStream(
         cachee && progressifActif(serveur) && debit > 0
           ? Math.max(512 * 1024, Math.round((debit / 8) * (Math.max(0, at - video.debut) + DEBUT_PARTIEL_S)))
           : 0;
-      const verdict = prechargeSegmentDebut(premier, init as any, partiel);
+      const verdict = prechargeSegmentDebut(premier, init as any, partiel, image);
       /* Frembed met le son dans une piste A PART : sans elle, l'image attendait
          le son au clic (12/12/2026). */
       const son = variante ? pisteSon(text, variante, source.audioLang) : null;
@@ -556,7 +564,7 @@ export async function warmStream(
             const sonUrl = absolu(son, depart);
             const audio = morceauxDe(p, at, direct ? DEBUT_S : 0);
             if (audio.plages) return;
-            for (const s of [audio.map, ...audio.segments]) if (s) void prechargeSegment(absolu(s, sonUrl), init as any);
+            for (const s of [audio.map, ...audio.segments]) if (s) void charge(absolu(s, sonUrl));
           })
         : null;
       // Les suivants apres le premier : il garde toute la bande passante.
@@ -579,10 +587,13 @@ export async function warmStream(
         }
         // Pas de video cachee pour lire le debut : le segment entier, comme avant.
         if (partiel) reprendsSegments(premier);
-        await prechargeSegment(premier, init as any);
+        await charge(premier);
         // Pris entre-temps par le lecteur : plus rien a decoder d'avance.
         if (image && segmentEnMemoire(premier)) void prepareImage(image, baseUrl, at);
-        for (const s of video.segments.slice(1)) await prechargeSegment(absolu(s, baseUrl), init as any);
+        for (const s of video.segments.slice(1)) {
+          if (signal?.aborted) return;
+          await charge(absolu(s, baseUrl));
+        }
       })();
       return verdict;
     }

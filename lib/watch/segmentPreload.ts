@@ -46,6 +46,9 @@ type Vol = {
   debut: Promise<boolean>;
   /** Le debut seul est arrive ; la suite attend `reprendsSegments` (le clic). */
   enPause?: boolean;
+  /** `sourceKey` de l'episode prepare : un clic ne relance que les siens. */
+  groupe: string;
+  ac: AbortController;
 };
 const enVol = new Map<string, Vol>();
 
@@ -56,7 +59,7 @@ const enVol = new Map<string, Vol>();
    part au clic (`reprendsSegments`), lue au fil de l'eau derriere : le lecteur
    joue le debut pendant qu'elle arrive. Une fiche quittee sans clic n'a coute
    que le debut. */
-const pauses = new Map<string, () => void>();
+const pauses = new Map<string, (go: boolean) => void>();
 /** Octets par seconde de la variante prechauffee (annonce du master), pour
     tailler le debut des segments que la video cachee demande elle-meme. */
 let octetsParS = 0;
@@ -68,12 +71,27 @@ export const DEBUT_PARTIEL_S = 3;
 /** Repris AVANT que le debut ait fini d'arriver : pas de pause, la suite enchaine. */
 const dejaRepris = new Set<string>();
 
-/** La suite des segments laisses au debut : on va lire (clic, lecteur monte). */
-export function reprendsSegments(url?: string): void {
-  for (const k of url ? [cle(url)] : Array.from(new Set([...pauses.keys(), ...enVol.keys()]))) {
-    const go = pauses.get(k);
-    if (go) go();
-    else if (enVol.has(k)) dejaRepris.add(k);
+const relance = (k: string) => {
+  const go = pauses.get(k);
+  if (go) go(true);
+  else if (enVol.has(k)) dejaRepris.add(k);
+};
+/** La suite d'un segment laisse au debut : un lecteur va le lire. */
+export function reprendsSegments(url: string): void {
+  relance(cle(url));
+}
+/** La suite de ceux de CET episode (`sourceKey`) : on va lire. Pas des autres :
+    cliquer l'episode 9 faisait finir aussi le segment de l'episode 1 prepare par
+    la fiche, 5 a 8 Mo pris a la video attendue (mesure du 19/12/2026). */
+export function reprendsGroupe(groupe: string): void {
+  for (const [k, v] of Array.from(enVol)) if (!v.groupe || v.groupe === groupe) relance(k);
+}
+/** L'intention est retombee (souris partie sans clic) : on arrete les siens. */
+export function abandonneSegments(prefixe: string): void {
+  for (const [k, v] of Array.from(enVol)) {
+    if (!v.groupe.startsWith(prefixe)) continue;
+    pauses.get(k)?.(false);
+    v.ac.abort();
   }
 }
 
@@ -130,18 +148,25 @@ export function prechargeSegment(
   init: RequestInit & { priority?: string } = {},
   /** Octets a prendre d'avance (0 = tout) ; la suite attend `reprendsSegments`. */
   partiel = 0,
+  /** `sourceKey` de l'episode (cf. `reprendsGroupe`). */
+  groupe = "",
 ): Promise<boolean> {
   if (typeof window === "undefined" || !url) return Promise.resolve(false);
   const k = cle(url);
   if (segmentEnMemoire(url)) return Promise.resolve(true);
   const deja = enVol.get(k);
-  if (deja) return deja.p;
+  if (deja) {
+    if (groupe) deja.groupe = groupe;
+    return deja.p;
+  }
   /* Sans le signal de la fiche : il l'annulait a chaque relance de son effet
      (8 Mo jetes puis retires, mesure le 10/12) et au clic, c'est-a-dire au
      moment precis ou le lecteur en a besoin. Un seul segment, CDN direct, rien
      au quota : on le laisse finir. */
-  const { signal: _ignore, ...sansSignal } = init as any;
-  const vol: Vol = { morceaux: [], recu: 0, total: 0, etat: "cours", pris: false, abonnes: new Set(), p: null as any, debut: null as any };
+  const { signal: _ignore, ...reste } = init as any;
+  const ac = new AbortController();
+  const sansSignal = { ...reste, signal: ac.signal };
+  const vol: Vol = { groupe, ac, morceaux: [], recu: 0, total: 0, etat: "cours", pris: false, abonnes: new Set(), p: null as any, debut: null as any };
   let dit: (ok: boolean) => void = () => {};
   vol.debut = new Promise((r) => (dit = r));
   const signale = () => vol.abonnes.forEach((f) => f());
@@ -185,7 +210,7 @@ export function prechargeSegment(
           vol.enPause = true;
           signale();
           const go = await new Promise<boolean>((res) => {
-            pauses.set(k, () => res(true));
+            pauses.set(k, res);
             setTimeout(() => res(false), PEREMPTION_MS);
           });
           pauses.delete(k);
@@ -226,8 +251,9 @@ export function prechargeSegmentDebut(
   url: string,
   init: RequestInit & { priority?: string } = {},
   partiel = 0,
+  groupe = "",
 ): Promise<boolean> {
-  const p = prechargeSegment(url, init, partiel);
+  const p = prechargeSegment(url, init, partiel, groupe);
   return enVol.get(cle(url))?.debut ?? p;
 }
 
@@ -298,7 +324,7 @@ export class FragAvecMemoire {
       Number(this.hlsConfig?.maxBufferLength) <= DEBUT_PARTIEL_S &&
       !enVol.has(cle(contexte.url))
     )
-      void prechargeSegment(contexte.url, { referrerPolicy: "no-referrer" }, Math.max(512 * 1024, Math.round(octetsParS * DEBUT_PARTIEL_S)));
+      void prechargeSegment(contexte.url, { referrerPolicy: "no-referrer" }, Math.max(512 * 1024, Math.round(octetsParS * DEBUT_PARTIEL_S)), this.hlsConfig?.asGroupe);
     /* Clic pendant que la fiche (ou le toucher, sur mobile) le telecharge
        encore : on suit CE telechargement plutot que d'en lancer un second. */
     const vol = entier ? enVol.get(cle(contexte.url)) : undefined;

@@ -65,7 +65,7 @@ export async function gardeVideoHls(o: {
      seulement, segments pris « debut seul » (segmentPreload) ; la suite au clic
      (Luc, 15/12/2026 : « réduit un max la taille du segment récupéré en amont »). */
   const cache = o.direct ? (progressifActif(o.serveur) ? DEBUT_PARTIEL_S : 10) : 1;
-  const hls = new Hls({ ...config, maxBufferLength: cache, maxMaxBufferLength: cache });
+  const hls = new Hls({ ...config, maxBufferLength: cache, maxMaxBufferLength: cache, asGroupe: o.cle });
   const E = Hls.Events;
   const vus: Record<string, any> = {};
   const note = (nom: string, d: any) => (vus[nom] = d);

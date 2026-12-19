@@ -35,15 +35,17 @@ import {
   getPrefetchedSource,
   sourceKey,
   markPlannedFailed,
+  oubliePari,
   resolveSource,
   setPlannedServer,
   setVerifiedServer,
   warmChain,
 } from "@/lib/watch/sourcePrefetch";
 import { playbackUrl, preconnecteCdnVus } from "@/lib/watch/streamUrl";
+import { abandonneSegments } from "@/lib/watch/segmentPreload";
 import { lacheVideoDe } from "@/lib/watch/videoGardee";
 
-type Lecture = { id: number; ep: number; quand: number; ac: AbortController; cible: Promise<string>; candidats: string[] };
+type Lecture = { id: number; ep: number; quand: number; ac: AbortController; cible: Promise<string>; candidats: string[]; finie?: boolean; prouve?: string };
 let courante: Lecture | null = null;
 /** Au-dela, une relance reverifie (les sources vivent 20 min). */
 const VALIDE_MS = 5 * 60_000;
@@ -52,6 +54,56 @@ const VALIDE_MS = 5 * 60_000;
 export function cibleLecture(id: number): Promise<string> {
   return courante?.id === id ? courante.cible : Promise.resolve(DEFAULT_SERVER_ID);
 }
+
+/* ── LA PAGE DE LECTURE REJOINT LA CHAINE (19/12/2026) ─────────────────────
+   Clic avant la fin de la preparation : la page ouvre le premier candidat, mais
+   la chaine peut en prouver un autre avant lui. Elle le dit ici, et la page le
+   suit tant qu'aucune image n'est affichee. */
+const ecoutes = new Set<() => void>();
+export function surPreuve(f: () => void): () => void {
+  ecoutes.add(f);
+  return () => void ecoutes.delete(f);
+}
+/** Le lecteur que la chaine a prouve jouable pour cet episode, ou "". */
+export function lecteurProuve(id: number | string, ep: number): string {
+  return (courante?.id === Number(id) && courante.ep === ep && courante.prouve) || "";
+}
+/** La chaine de cet episode essaie encore ses lecteurs, replis compris. */
+export function chaineActive(id: number | string, ep: number): boolean {
+  return courante?.id === Number(id) && courante.ep === ep && !courante.finie;
+}
+
+/** Le lecteur que la page de lecture a ouvert : celui de ses autres episodes. */
+let actif: { id: number; server: string } | null = null;
+export function declareLecteur(id: number | string, server: string): void {
+  actif = { id: Number(id), server };
+}
+export function lecteurActif(id: number | string): string {
+  return actif?.id === Number(id) ? actif.server : "";
+}
+
+/** La souris est partie sans cliquer : la video, les segments et les lecteurs de
+    repli que CE survol avait lances s'arretent. */
+export function abandonneLecture(id: number, ep: number): void {
+  if (courante?.id === id && courante.ep === ep) {
+    arreteLecture(id);
+    oubliePari(id);
+  }
+  lacheVideoDe(`${id}:${ep}`);
+  abandonneSegments(`${id}:${ep}:`);
+}
+
+/** `aniscroll:chauffe5 = "0"` : les delais et l'abandon d'avant le 19/12/2026. */
+export function chauffe5(): boolean {
+  try {
+    return localStorage.getItem("aniscroll:chauffe5") !== "0";
+  } catch {
+    return true;
+  }
+}
+/** Un lecteur sain repond en quelques centaines de ms ; muet 1 s, le suivant
+    part avec lui (2,5 s avant : frembed muet coutait 2,3 s, banc du 16/12). */
+const DOUTE_MS = 1000;
 
 /** On quitte cet anime : plus aucun lecteur de repli a essayer. */
 export function arreteLecture(id: number): void {
@@ -299,10 +351,15 @@ export function prepareSecours(id: number, ep: number, sauf: string): void {
 }
 
 /** `presse` : la souris est sur « Regarder ». On n'attend pas qu'un lecteur muet
-    s'avoue vaincu pour preparer le suivant. */
-export function lanceLecture(info: any, resumeEp: number, { presse = false } = {}): void {
-  if (courante?.id === info.id && courante?.ep === resumeEp && Date.now() - courante!.quand < VALIDE_MS) return;
+    s'avoue vaincu pour preparer le suivant.
+    `premier` : depuis la page de lecture, le lecteur qui joue ; il passe devant,
+    et seuls ceux de sa langue le remplacent, s'il est MORT sur cet episode.
+    Rend `true` si cet appel a lance la preparation. */
+export function lanceLecture(info: any, resumeEp: number, { presse = false, premier = "" } = {}): boolean {
+  if (courante?.id === info.id && courante?.ep === resumeEp && Date.now() - courante!.quand < VALIDE_MS) return false;
   courante?.ac.abort();
+  // Les verdicts sont par anime : ceux d'un autre episode faussaient celui-ci.
+  if (!premier && courante?.id === info.id) oubliePari(info.id);
   const ac = new AbortController();
   const moi: Lecture = { id: info.id, ep: resumeEp, quand: Date.now(), ac, cible: Promise.resolve(DEFAULT_SERVER_ID), candidats: [] };
   courante = moi;
@@ -317,7 +374,7 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
   /* Sinon le lecteur que la page prendrait sans ambiguite (12/12/2026) : la
      source n'attend plus disponibilite puis catalogue VF. Jamais un lecteur VF
      pour une serie qui n'en a pas. */
-  let connu = getAnimeServer(info.id) || getServerPref() || getAnimeHost(info.id);
+  let connu = premier || getAnimeServer(info.id) || getServerPref() || getAnimeHost(info.id);
   if (!connu) {
     const pari = serveurAnticipe(info.id, null, dispoConnue(info.id, resumeEp, "sub"));
     if (pari && (vfPossible(info.idMal) || !getServersByLang().vf.some((x: any) => x.id === pari))) connu = pari;
@@ -334,7 +391,12 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
         void resolveSource({ ...params, server: choisi }, { priority: "high" });
     });
 
-  const candidatsP = candidatsDe(info, resumeEp, dispoP);
+  const candidatsP = candidatsDe(info, resumeEp, dispoP).then(async (c) => {
+    if (!premier) return c;
+    const langue = (s: string) => (SERVERS as any[]).find((x) => x.id === s)?.lang;
+    const absent = (await dispoP)?.absent.includes(premier);
+    return [...(absent ? [] : [premier]), ...c.filter((s) => s !== premier && langue(s) === langue(premier))].slice(0, 3);
+  });
   moi.cible = candidatsP.then((c) => c[0] || DEFAULT_SERVER_ID);
   void candidatsP.then((candidats) => {
     if (ac.signal.aborted) return;
@@ -344,7 +406,8 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
        c'est lui que la page de lecture suit. Publier le pari comme un
        verdict etait le defaut signale : dix secondes sur la page info,
        clic, frembed demarre et echoue alors qu'on avait de quoi savoir. */
-    setPlannedServer(info.id, candidats[0] || DEFAULT_SERVER_ID);
+    if (!premier) setPlannedServer(info.id, candidats[0] || DEFAULT_SERVER_ID);
+    const morts = new Set<string>();
     moi.candidats = candidats;
     const sur = !!dispoConnue(info.id, resumeEp, "sub")?.ok.includes(candidats[0]);
     void warmChain(
@@ -353,7 +416,7 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
       {
         signal: ac.signal,
         // Un lecteur que personne n'a vu marcher n'a pas droit a 2,5 s d'attente.
-        douteMs: presse ? 600 : sur ? undefined : 900,
+        douteMs: premier ? undefined : chauffe5() ? DOUTE_MS : presse ? 600 : sur ? undefined : 900,
         /* Le segment ENTIER du lecteur retenu, des la fiche, sur
            ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
            economie de donnees le prennent a l'intention (warmWatchPath).
@@ -362,11 +425,18 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
         plein: !(navigator as any).connection?.saveData && !window.matchMedia?.("(pointer: coarse)").matches,
         onPlanned: (srv) => {
           if (ac.signal.aborted) return;
-          setVerifiedServer(info.id, srv);
+          /* D'un episode a l'autre on garde son lecteur : un autre ne le
+             remplace que s'il est mort, pas s'il est lent. */
+          if (premier && srv !== premier && candidats[0] === premier && !morts.has(premier)) return;
+          if (!premier) setVerifiedServer(info.id, srv);
           moi.cible = Promise.resolve(srv);
+          if (moi.prouve === srv) return;
+          moi.prouve = srv;
+          ecoutes.forEach((f) => f());
         },
         onFailed: (srv) => {
-          if (!ac.signal.aborted) markPlannedFailed(info.id, srv);
+          morts.add(srv);
+          if (!ac.signal.aborted && !premier) markPlannedFailed(info.id, srv);
         },
         /* L'extraction de l'embed (ansembed/vidmoly) est faite par le
            NAVIGATEUR : elle ne coute rien au quota, et c'est le poste le
@@ -378,6 +448,7 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false } = {
           if (ce?.type === "vidmoly" && ce.embedUrl) warmVidmolyClient(ce.embedUrl);
         },
       },
-    );
+    ).finally(() => (moi.finie = true));
   });
+  return true;
 }

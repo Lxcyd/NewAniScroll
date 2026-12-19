@@ -56,6 +56,33 @@ export function preconnectOrigin(url: string | null | undefined): void {
   document.head.appendChild(link);
 }
 
+/* Les hotes connus de chaque lecteur (banc de lecture, 15/12/2026) : la
+   connexion s'ouvre au survol, avant de savoir l'adresse du flux. frembed change
+   de domaine, le sien vient de la carte. megaplay : notre Worker, une connexion
+   n'est pas un appel facture. */
+const HOTES: [string, string][] = [
+  ["anizone", "https://seiryuu.vid-cdn.xyz"],
+  ["animesama-ansembed", "https://ansembed.net"],
+  ["voiranime-vidmoly", "https://voembed.net"],
+  ["megaplay", PROXY_BASE],
+];
+/** Sans argument : tous les lecteurs (survol, on ne sait pas encore lequel). */
+export function preconnecteLecteur(lecteur?: string): void {
+  if (typeof document === "undefined") return;
+  for (const [famille, hote] of HOTES) {
+    if (lecteur ? !lecteur.startsWith(famille) : famille === "megaplay") continue;
+    if (famille !== "anizone") preconnectOrigin(hote);
+    /* Le <video> natif charge SANS CORS : une connexion anonyme serait d'un
+       autre lot, Chrome en rouvrirait une. */
+    else if (!document.querySelector(`link[rel=preconnect][href="${hote}"]:not([crossorigin])`)) {
+      const l = document.createElement("link");
+      l.rel = "preconnect";
+      l.href = hote;
+      document.head.appendChild(l);
+    }
+  }
+}
+
 /* LES CDN DEJA VUS (15/12/2026, diagnostic C). Le CDN d'ansembed/vidmoly
    (prx-1566-ant-r.vmpx.online…) n'est connu qu'apres l'extraction de l'embed, et
    il parle HTTP/1.1 : ~180 ms de connexion payes a ce moment-la. Mais d'un

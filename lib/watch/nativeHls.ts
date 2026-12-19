@@ -176,6 +176,37 @@ export function prechargeNatif(
   }
 }
 
+/**
+ * LE DEBUT EN PARALLELE (banc de lecture, 15/12/2026 ; site, 19/12/2026). La
+ * video cachee charge un a un : playlist video, 00000.ts, playlist son, son
+ * 00000.ts, puis 00001.ts des deux — et Chrome attend ce 2e segment avant la 1re
+ * image (0,6 s). On met dans le cache HTTP, avant elle, ce qu'elle ne demande
+ * pas tout de suite. Jamais ce qu'elle demande d'emblee : deux requetes en vol ne
+ * se partagent pas, il serait telecharge deux fois. Debut d'episode seulement
+ * (playlist opaque : on ne sait nommer que 00000, 00001…).
+ */
+export function chauffeNatif(
+  source: { native?: NativeMaster; audioLang?: string | null } | null | undefined,
+  at = 0,
+): void {
+  const m = source?.native;
+  if (!m || at > 0 || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
+  if (window.matchMedia?.("(pointer: coarse)").matches) return;
+  const vs = variantesGardees(m);
+  const video = vs[vs.length - 1]?.uri; // celle que Chrome prend
+  const langue = audioDeDepart(m, source?.audioLang);
+  const son = (m.audios.find((x) => x.language === langue) || m.audios[0])?.uri;
+  const seg = (p: string, n: number) => new URL(`0000${n}.ts`, p).toString();
+  const tete: string[] = (window as any).__asNatifPre || [];
+  for (const u of [son, son && seg(son, 0), son && seg(son, 1), video && seg(video, 1)]) {
+    if (!u || dejaChauffe.has(u) || tete.includes(u)) continue;
+    dejaChauffe.add(u);
+    fetch(u, { mode: "no-cors", credentials: "include", priority: "high" } as RequestInit).catch(() => {
+      dejaChauffe.delete(u);
+    });
+  }
+}
+
 /* L'AVANCE QUE CHROME NE PREND PAS (14/12/2026, Luc : les sauts de 5 s). Son
    lecteur natif ne garde que ~10 s d'avance et charge un fichier a la fois (video,
    son, cle) : au troisieme appui sur la fleche on sort du tampon, 0,8 a 1,4 s par

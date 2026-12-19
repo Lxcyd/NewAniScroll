@@ -19,7 +19,7 @@
  */
 
 import type { HlsGarde } from "./hlsGarde";
-import { reprendsSegments } from "./segmentPreload";
+import { reprendsGroupe } from "./segmentPreload";
 
 export type VideoGardee = {
   /** `sourceKey` : anime, episode, lecteur, langue. */
@@ -89,8 +89,8 @@ export function lacheVideo(saufEpisode?: string): void {
   g.fin();
 }
 
-/** Detruit la video gardee si elle est de cet anime : la fiche suivante a
-    peut-etre deja la sienne. */
+/** Detruit la video gardee si elle est de cet anime (ou `id:ep`) : la fiche
+    suivante a peut-etre deja la sienne. */
 export function lacheVideoDe(aniId: number | string): void {
   if (gardee?.cle.startsWith(`${aniId}:`)) lacheVideo();
 }
@@ -100,7 +100,7 @@ export function lacheVideoDe(aniId: number | string): void {
 export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee | null {
   sansGardee = { cle, a: Date.now() };
   // On va lire : la suite des segments que la fiche n'a pris qu'au debut.
-  reprendsSegments();
+  reprendsGroupe(cle);
   if (!gardee || episodeDe(gardee.cle) !== episodeDe(cle)) return null;
   if (!estGardee(cle, pos, flux) || gardee.video.error || !videoGardeeActive()) {
     lacheVideo();

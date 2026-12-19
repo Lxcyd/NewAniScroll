@@ -32,10 +32,8 @@ import {
   masterUnePiste,
   peutLireHlsNatif,
   pistesNatives,
-  prechargeNatif,
-  variantesGardees,
 } from "@/lib/watch/nativeHls";
-import { playbackUrl, preconnectOrigin, preconnecteCdnVus, PROXY_BASE } from "@/lib/watch/streamUrl";
+import { playbackUrl, preconnecteCdnVus, preconnecteLecteur } from "@/lib/watch/streamUrl";
 import { getResumeTime } from "@/lib/watch/progress";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
 import { enCours, lance, repere, type Essai, type Flux } from "./bancLecture";
@@ -46,54 +44,6 @@ export const SURVOL_MS = 80;
 export const ILLISIBLE =
   "anizone : ce navigateur ne lit pas le HLS natif (Firefox, ou Chrome pas encore à jour). Le site cache ce lecteur ici.";
 const ABANDON_MS = 1500;
-
-/* Les hotes connus de chaque lecteur : la connexion s'ouvre au survol, avant
-   meme la reponse de /source (plan, phase 1, point 2). frembed change de
-   domaine : le sien se pose quand la source arrive (preconnectOrigin). */
-const HOTES: Record<string, string[]> = {
-  anizone: ["https://seiryuu.vid-cdn.xyz"],
-  "animesama-ansembed": ["https://ansembed.net"],
-  "voiranime-vidmoly": ["https://voembed.net"],
-  megaplay: [],
-};
-function preconnecte(lecteur: string) {
-  const famille = Object.keys(HOTES).find((k) => lecteur.startsWith(k));
-  const hotes = [...(famille ? HOTES[famille] : []), ...(lecteur === "megaplay" ? [PROXY_BASE] : [])];
-  for (const h of hotes) {
-    /* Le <video> natif (anizone) charge SANS CORS : une connexion ouverte en
-       mode anonyme serait d'un autre lot, Chrome en rouvrirait une. */
-    if (famille === "anizone") {
-      if (document.querySelector(`link[rel=preconnect][href="${h}"]:not([crossorigin])`)) continue;
-      const l = document.createElement("link");
-      l.rel = "preconnect";
-      l.href = h;
-      document.head.appendChild(l);
-    } else preconnectOrigin(h);
-  }
-}
-
-/**
- * anizone (HLS natif). La video cachee charge, un a un : playlist video,
- * 00000.ts video, playlist son, 00000.ts son, puis 00001.ts des deux — Chrome
- * attend ce 2e segment avant la 1re image (mesure du 15/12 : 0,6 s d'attente).
- * On met dans le cache HTTP, EN PARALLELE et avant elle, tout ce qu'elle ne
- * demande pas tout de suite. Pas ce qu'elle demande d'emblee (playlist et 1er
- * segment video) : deux requetes en vol ne se partagent pas, il etait
- * telecharge deux fois. Debut d'episode seulement (playlist opaque : on ne
- * sait nommer que 00000, 00001…).
- */
-function chauffeNatif(e: Essai, s: any, pos: number) {
-  if (pos > 0) return void prechargeNatif(s, { segments: false });
-  const m = s.native;
-  const vs = variantesGardees(m);
-  const video = vs[vs.length - 1]?.uri; // celle que Chrome prend
-  const langue = audioDeDepart(m, s.audioLang);
-  const son = (m.audios.find((x: any) => x.language === langue) || m.audios[0])?.uri;
-  const seg = (p: string, n: number) => new URL(`0000${n}.ts`, p).toString();
-  const urls = [son, son && seg(son, 0), son && seg(son, 1), video && seg(video, 1)].filter(Boolean) as string[];
-  for (const u of urls) fetch(u, { mode: "no-cors", credentials: "include", priority: "high" } as RequestInit).catch(() => {});
-  repere(e, `anizone : ${urls.length} fichiers en parallèle`);
-}
 
 /** Les infos d'un flux, a partir de ce que la chauffe a mis en memoire. */
 export type FluxChaud = Exclude<Flux, { kind: "erreur" }> & { cleImage: string; pos: number; natifTexte?: string };
@@ -136,7 +86,7 @@ async function resousChaud(e: Essai): Promise<Flux> {
     );
   }
   e.server = server;
-  essais.forEach(preconnecte);
+  essais.forEach((x) => preconnecteLecteur(x));
 
   const params = { aniId: e.id, episode: e.ep, sub };
   const pos = getResumeTime(e.id, e.ep);
@@ -166,9 +116,6 @@ async function resousChaud(e: Essai): Promise<Flux> {
     onStream: (s, d) => {
       parServeur.set(s, d);
       repere(e, `${d?.carte ? "source (carte)" : "source"}${auto ? ` ${s}` : ""}`);
-      const s0 = d?.streams?.[0] || d?.sources?.[0];
-      // Pas sur le chemin par pistes : le navigateur y choisit sa variante lui-meme.
-      if (s0?.native && peutLireHlsNatif() && !pistesNatives()) chauffeNatif(e, s0, pos);
     },
     onPlanned: (s) => {
       if (retenu) return; // le premier prouve ; la page de lecture ne rechange pas en route
@@ -248,7 +195,8 @@ async function resousChaud(e: Essai): Promise<Flux> {
  */
 export function approche(id: number, eps: number[]): void {
   for (const ep of new Set(eps)) void chargeDispo(id, ep, "sub");
-  for (const famille of Object.keys(HOTES)) preconnecte(famille);
+  preconnecteLecteur();
+  preconnecteLecteur("megaplay");
   preconnecteCdnVus(); // comme le site (lanceLecture, survol d'un lien)
 }
 
