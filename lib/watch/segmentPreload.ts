@@ -71,6 +71,12 @@ export const DEBUT_PARTIEL_S = 3;
 /** Repris AVANT que le debut ait fini d'arriver : pas de pause, la suite enchaine. */
 const dejaRepris = new Set<string>();
 
+/** Demandes en ce moment au reseau par le LECTEUR lui-meme. Sur un clic rapide,
+    il passait quelques ms avant la chaine, qui redemandait le meme segment a cote
+    de lui : deux telechargements se partageaient le debit, la 1re image attendait
+    jusqu'a 10 s (19/12/2026, reprise a 300 s). */
+const chezLecteur = new Set<string>();
+
 const relance = (k: string) => {
   const go = pauses.get(k);
   if (go) go(true);
@@ -153,7 +159,7 @@ export function prechargeSegment(
 ): Promise<boolean> {
   if (typeof window === "undefined" || !url) return Promise.resolve(false);
   const k = cle(url);
-  if (segmentEnMemoire(url)) return Promise.resolve(true);
+  if (segmentEnMemoire(url) || chezLecteur.has(k)) return Promise.resolve(true);
   const deja = enVol.get(k);
   if (deja) {
     if (groupe) deja.groupe = groupe;
@@ -290,6 +296,8 @@ export function prendSegment(url: string): ArrayBuffer | null {
 export class FragAvecMemoire {
   inner: any;
   fini = false;
+  /** Le segment que ce chargeur demande lui-meme au reseau. */
+  auReseau = "";
   hlsConfig: any;
   constructor(config: any) {
     this.hlsConfig = config;
@@ -328,7 +336,18 @@ export class FragAvecMemoire {
     /* Clic pendant que la fiche (ou le toucher, sur mobile) le telecharge
        encore : on suit CE telechargement plutot que d'en lancer un second. */
     const vol = entier ? enVol.get(cle(contexte.url)) : undefined;
-    if (!vol) return this.inner.load(contexte, config, rappels);
+    if (!vol) {
+      if (!entier || !(Number(this.hlsConfig?.maxBufferLength) > 10)) return this.inner.load(contexte, config, rappels);
+      chezLecteur.add((this.auReseau = cle(contexte.url)));
+      const rend = (f: any) => f && ((...a: any[]) => (this.rends(), f(...a)));
+      return this.inner.load(contexte, config, {
+        ...rappels,
+        onSuccess: rend(rappels.onSuccess),
+        onError: rend(rappels.onError),
+        onTimeout: rend(rappels.onTimeout),
+        onAbort: rend(rappels.onAbort),
+      });
+    }
     this.inner.context = contexte;
     const progressif = !!rappels.onProgress && Number.isFinite(config?.highWaterMark);
     if (progressif) return this.suit(vol, contexte, config, rappels);
@@ -354,6 +373,10 @@ export class FragAvecMemoire {
       if (b) this.sert(b, contexte, config, rappels);
       else this.inner.load(contexte, config, rappels);
     });
+  }
+  private rends() {
+    if (this.auReseau) chezLecteur.delete(this.auReseau);
+    this.auReseau = "";
   }
   /** Livre les octets du telechargement en cours au fur et a mesure, par
       paquets d'au moins `highWaterMark` (comme le FetchLoader). */
@@ -444,11 +467,13 @@ export class FragAvecMemoire {
     });
   }
   abort() {
+    this.rends();
     this.fini = true;
     this.inner.stats.aborted = true;
     this.inner.abort?.();
   }
   destroy() {
+    this.rends();
     this.fini = true;
     this.inner.destroy?.();
   }

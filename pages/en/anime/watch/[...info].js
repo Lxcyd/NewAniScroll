@@ -662,6 +662,10 @@ export default function Watch({
   // gate, the very first fetch already targets the preferred server.
   const [serverResolved, setServerResolved] = useState(false);
   const [hlsData, setHlsData]           = useState(null);
+  /* A quel episode et quel lecteur appartient `hlsData` (19/12/2026). Il survit un
+     rendu au changement d'episode : le lecteur du 10 se montait avec le flux du 9,
+     et jetait la video cachee du 10, prete (frembed, anizone, megaplay). */
+  const hlsCleRef = useRef("");
   const [hlsLoading, setHlsLoading]     = useState(false);
   // Map<serverId, reason string> — failed servers (kept for tracking, hidden from UI)
   const [failedServers, setFailedServers] = useState(new Map());
@@ -2297,6 +2301,7 @@ export default function Watch({
       if (prefetched.carte) noteSourceResolved(mediaId, epiNumber, prefetched);
       warmClientExtract(prefetched, getResumeTime(mediaId, epiNumber));
       prechargeFluxActif(prefetched);
+      hlsCleRef.current = cleSource;
       setHlsData(prefetched);
       setHlsLoading(false);
       markConfirmed(serverId);
@@ -2421,6 +2426,7 @@ export default function Watch({
         markSourceMs();
         warmClientExtract(data, getResumeTime(mediaId, epiNumber));
         prechargeFluxActif(data);
+        hlsCleRef.current = cleSource;
         setHlsData(data);
         /* Une adresse de la carte n'est PAS rangee : morte, elle serait relue ici
            a la place de /source, en boucle (cf. onError, « carte »). */
@@ -3313,8 +3319,10 @@ export default function Watch({
     const idAnime = info?.id ?? Number(aniId);
     const server = getServer(activeServer);
     const needsBackend = server.type === "hls" || server.type === "api";
+    const cleFlux = sourceKey(idAnime, parseInt(epiNumber), server.id, dub ? "dub" : "sub");
+    const fluxDunAutre = !!hlsData && !hlsData.error && hlsCleRef.current !== cleFlux;
 
-    if (!episodeNavigation || (needsBackend && hlsLoading)) {
+    if (!episodeNavigation || (needsBackend && (hlsLoading || fluxDunAutre))) {
       /* Passe le delai, l'erreur remplace la roue : un spinner qui ne s'arrete
          pas ne dit ni ce qui manque ni quoi faire. C'est le « spinner infini »
          signale le 29/08/2026. */
@@ -3394,7 +3402,7 @@ export default function Watch({
             pageMs={pageMsRef.current}
             poster={posterUrl}
             image={imagePrete}
-            imageCle={sourceKey(idAnime, parseInt(epiNumber), server.id, dub ? "dub" : "sub")}
+            imageCle={cleFlux}
             serverId={server.id}
             nextEpisodeHref={nextEpisodeHref}
             prevEpisodeHref={prevEpisodeHref}

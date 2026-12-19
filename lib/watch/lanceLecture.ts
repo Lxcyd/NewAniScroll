@@ -28,7 +28,7 @@ import { serveurAnticipe } from "@/lib/watch/earlySource";
 import { sansFrembed } from "@/lib/watch/frembedCatalog";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { prechargeNatif } from "@/lib/watch/nativeHls";
-import { episodeLocal } from "@/lib/watch/progress";
+import { episodeLocal, FINIES_EVENT, getResumeTime } from "@/lib/watch/progress";
 import { serverPerfRank } from "@/lib/watch/serverPerf";
 import {
   clearPrefetchedSourcesFor,
@@ -45,7 +45,7 @@ import { playbackUrl, preconnecteCdnVus } from "@/lib/watch/streamUrl";
 import { abandonneSegments } from "@/lib/watch/segmentPreload";
 import { lacheVideoDe } from "@/lib/watch/videoGardee";
 
-type Lecture = { id: number; ep: number; quand: number; ac: AbortController; cible: Promise<string>; candidats: string[]; finie?: boolean; prouve?: string };
+type Lecture = { id: number; ep: number; /** La position preparee. */ at: number; refais: () => void; quand: number; ac: AbortController; cible: Promise<string>; candidats: string[]; finie?: boolean; prouve?: string };
 let courante: Lecture | null = null;
 /** Au-dela, une relance reverifie (les sources vivent 20 min). */
 const VALIDE_MS = 5 * 60_000;
@@ -67,6 +67,23 @@ export function surPreuve(f: () => void): () => void {
 /** Le lecteur que la chaine a prouve jouable pour cet episode, ou "". */
 export function lecteurProuve(id: number | string, ep: number): string {
   return (courante?.id === Number(id) && courante.ep === ep && courante.prouve) || "";
+}
+/* LA POSITION ARRIVE APRES LA FICHE (19/12/2026) : juste apres une connexion, le
+   compte rend ses positions et sa liste une fois la video deja preparee, a 0. On
+   la refait a la bonne place (l'adresse est en main : aucun appel chez nous). */
+let suivie = false;
+function suisPosition(): void {
+  if (suivie) return;
+  suivie = true;
+  const verifie = () => {
+    const c = courante;
+    if (!c || c.ac.signal.aborted || Math.abs(getResumeTime(c.id, c.ep) - c.at) < 0.5) return;
+    // L'episode ouvert joue deja : il n'y a plus rien a preparer.
+    const num = parseInt(new URLSearchParams(window.location.search).get("num") || "", 10);
+    if (window.location.pathname.includes(`/anime/watch/${c.id}`) && num === c.ep) return;
+    c.refais();
+  };
+  for (const e of ["aniscroll:cloudPullDone", FINIES_EVENT]) window.addEventListener(e, verifie);
 }
 /** La chaine de cet episode essaie encore ses lecteurs, replis compris. */
 export function chaineActive(id: number | string, ep: number): boolean {
@@ -356,12 +373,20 @@ export function prepareSecours(id: number, ep: number, sauf: string): void {
     et seuls ceux de sa langue le remplacent, s'il est MORT sur cet episode.
     Rend `true` si cet appel a lance la preparation. */
 export function lanceLecture(info: any, resumeEp: number, { presse = false, premier = "" } = {}): boolean {
-  if (courante?.id === info.id && courante?.ep === resumeEp && Date.now() - courante!.quand < VALIDE_MS) return false;
+  const at = getResumeTime(info.id, resumeEp);
+  if (
+    courante?.id === info.id &&
+    courante?.ep === resumeEp &&
+    Math.abs(courante!.at - at) < 0.5 &&
+    Date.now() - courante!.quand < VALIDE_MS
+  )
+    return false;
+  suisPosition();
   courante?.ac.abort();
   // Les verdicts sont par anime : ceux d'un autre episode faussaient celui-ci.
   if (!premier && courante?.id === info.id) oubliePari(info.id);
   const ac = new AbortController();
-  const moi: Lecture = { id: info.id, ep: resumeEp, quand: Date.now(), ac, cible: Promise.resolve(DEFAULT_SERVER_ID), candidats: [] };
+  const moi: Lecture = { id: info.id, ep: resumeEp, at, refais: () => void lanceLecture(info, resumeEp, { presse, premier }), quand: Date.now(), ac, cible: Promise.resolve(DEFAULT_SERVER_ID), candidats: [] };
   courante = moi;
 
   const params = paramsDe(info, resumeEp);

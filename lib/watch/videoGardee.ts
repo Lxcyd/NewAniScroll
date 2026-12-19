@@ -38,7 +38,7 @@ const GARDE_MS = 10 * 60_000;
 let gardee: (VideoGardee & { fin: () => void; minuterie: number }) | null = null;
 
 /** La derniere passee au lecteur : ne pas en remonter une seconde a cote. */
-let prise: { cle: string; video: HTMLVideoElement; a: number } | null = null;
+let prise: { cle: string; video: HTMLVideoElement; a: number; pos: number; g: VideoGardee } | null = null;
 
 /** Le lecteur s'est monte sans video gardee : il a la sienne. La fiche, encore
     en train d'attendre son manifeste, en montait alors une seconde a cote : deux
@@ -98,6 +98,12 @@ export function lacheVideoDe(aniId: number | string): void {
 /** Le lecteur la prend : elle est a lui. Meme episode mais autre lecteur ou
     autre position : elle ne servira plus, on la detruit. */
 export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee | null {
+  /* React peut rejouer un premier rendu et jeter le precedent (StrictMode, rendu
+     interrompu) : la meme demande, tant que personne n'a pose la balise, rend la
+     meme video. Rendre « rien » laissait la balise promise sans son hls.js, et la
+     lecture retombait de 300 s a 0 (19/12/2026). */
+  if (prise && prise.cle === cle && prise.pos === pos && !prise.video.parentNode && Date.now() - prise.a < 1000 && memeFlux(prise.g.flux, flux))
+    return prise.g;
   sansGardee = { cle, a: Date.now() };
   // On va lire : la suite des segments que la fiche n'a pris qu'au debut.
   reprendsGroupe(cle);
@@ -110,7 +116,7 @@ export function prendsVideo(cle: string, pos: number, flux: string): VideoGardee
   gardee = null;
   sansGardee = null;
   window.clearTimeout(g.minuterie);
-  prise = { cle, video: g.video, a: Date.now() };
+  prise = { cle, video: g.video, a: Date.now(), pos, g };
   return g;
 }
 

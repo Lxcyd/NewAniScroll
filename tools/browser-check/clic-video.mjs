@@ -7,6 +7,7 @@
 //   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
 //   TOUT=<fichier> : toutes les requetes (debut, fin, ms depuis l ouverture).
 //   MAX=30000 : attendre la 1re image jusque-la (bascule apres une panne), arret des qu elle parait.
+//   REPRISE=300 : une position gardee de deux jours sur l episode vise.
 //   SURVOL=300 : duree du survol avant le clic (600 par defaut).
 //   DEPART=accueil EP=3 : lien de lecture pose sur l'accueil (« Continuer »), aucune fiche visitee.
 //   DEPART=lecture EP=3 : depuis la page de lecture de l'episode EP-1, clic dans sa liste d'episodes.
@@ -63,6 +64,14 @@ if (MOBILE) {
   await cdp("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
 }
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { window.__del = []; window.__tl = []; const T = (x) => window.__tl.push(Math.round(performance.now()) + ' ' + x); const ab = SourceBuffer.prototype.appendBuffer; SourceBuffer.prototype.appendBuffer = function (b) { T('append ' + (b.byteLength||0)); return ab.call(this, b); }; const ams = MediaSource.prototype.addSourceBuffer; MediaSource.prototype.addSourceBuffer = function (m) { T('addSourceBuffer ' + m); return ams.call(this, m); }; for (const e of ['loadstart','loadedmetadata','loadeddata','canplay','playing','waiting','seeking','seeked']) document.addEventListener(e, (ev) => { if (ev.target.tagName === 'VIDEO' && !/apercu/.test(ev.target.currentSrc)) T('video ' + e + ' rs' + ev.target.readyState); }, true); window.__clic = () => T('CLIC'); { const dct = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'); Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return dct.get.call(this); }, set(x) { if (this.isConnected) T('SAUT ' + dct.get.call(this).toFixed(2) + ' -> ' + Number(x).toFixed(2) + ' :: ' + (new Error().stack || '').split('\\n').slice(2, 7).map(l => l.trim().replace(/https?:[^ ]*\\//, '')).join(' < ')); dct.set.call(this, x); } }); } try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__tl.push(Math.round(e.startTime) + ' LONGTASK ' + Math.round(e.duration) + 'ms ' + (e.attribution?.[0]?.containerSrc || '')); }).observe({ type: 'longtask', buffered: true }); } catch {} const d = Map.prototype.delete; Map.prototype.delete = function (k) { if (typeof k === 'string' && k.startsWith('${ANI}:') && this.has(k)) window.__del.push(Math.round(performance.now()) + ' ' + k + ' ' + location.pathname + ' :: ' + (new Error().stack || '').split('\\n').slice(2, 7).map(x => x.trim().replace(/https?:[^ ]*\\//, '')).join(' < ')); return d.call(this, k); }; })()` });
+if (process.env.REPRISE) {
+  // Une position gardee il y a deux jours : hors de la seance en cours.
+  const cle = `${ANI}:${process.env.EP || 1}`;
+  process.env.SEED_LS = JSON.stringify({
+    ...JSON.parse(process.env.SEED_LS || "{}"),
+    "aniscroll:progress": { [cle]: { time: Number(process.env.REPRISE), duration: 1470, updatedAt: Date.now() - 2 * 864e5, watched: 290 } },
+  });
+}
 if (process.env.SEED_LS) {
   await cdp("Page.navigate", { url: new URL(url).origin + "/robots.txt" });
   await dors(1500);
