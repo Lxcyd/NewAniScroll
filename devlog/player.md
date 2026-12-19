@@ -4355,17 +4355,20 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
 - Dev, vidmoly, Frieren, survol 300 ms, 1re image (3 essais, episodes differents avant et apres, CDN
   tres variable) : accueil 1322/933/843 -> 572/823/581 ms ; liste de la page de lecture
   588/513 -> 704/508/407 ; episode suivant 233/195/214 -> 306/87/97 ; liste de la FICHE
-  1692/1125 -> 1735/1068/1098 : pas de gain la. `/source` par lecture : 1 a 4 -> 0 ou 1.
+  1692/1125 -> 755/805/1100 une fois anizone retire (1735/1068/1098 au premier push). Controle final,
+  ep. 15-16 : accueil 931/883, liste 534/976, suivant 175/249. `/source` par lecture : 1 a 4 -> 0 ou 1.
 - Survol de 30 affiches sans clic (local) : 0 `/source`, 9 cartes, 0 video par le Worker.
 - « Loader can only be used once » (hls.js) : un segment prepare qui echoue ou qu'on abandonne laissait
   le chargeur marque demarre, le repli reseau levait et l'image ne venait jamais. Remis a zero.
-- megaplay : son CDN rend par moments 429 a NOTRE Worker (3 a 4 titres sur 8 ; 200 depuis le PC avec
+- megaplay : son CDN rend par moments 429 a NOTRE Worker (3 titres sur 6, puis 3 sur 8 ; 200 depuis le PC avec
   les memes adresses). Pas un lecteur mort. Le lecteur attendait les 4 relances d'hls.js, 11 s de noir
-  (avant ce chantier aussi) : deux refus avant la 1re image = bascule, 2,6 s mesurees en local.
+  (avant ce chantier aussi) : deux refus avant la 1re image = bascule, 2,6 s en local, 2,0 s sur dev (un essai).
 - Fiche : anizone partait en double (3 a 6 Mo), le doute a 1 s tombait pendant le chargement de la
   page. 2,5 s quand la carte annonce le lecteur present ; 1 s au survol.
 - Essaye et retire : clip OP/ED prepare au survol (mediane 1051 ms contre 745 au clic sec, 3 echecs
   sur 6 contre 1 sur 6, animethemes supporte mal la double connexion) ; code du lecteur de
   bande-annonce a l'appui et preconnexions sans crossorigin (aucun gain mesure).
 - Outils : `clic-video.mjs` (DEPART, MAX, BILAN), `survol-quota.mjs`, `lecture-regles.mjs` (lecteur
-  impose, `?t=`, reprise, choix a la main, enchainement : 6/6 en local).
+  impose, `?t=`, reprise, choix a la main, enchainement : 6/6 en local et sur dev).
+- Veille locale finie pour megaplay et frembed ; controle au hasard frembed : 30 « ok » au manifeste
+  lisible, 30 « absent » confirmes.

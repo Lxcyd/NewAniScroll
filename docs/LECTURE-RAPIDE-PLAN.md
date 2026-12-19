@@ -283,8 +283,7 @@ Porté : moteur commun, doute à 1 s, intention à 80 ms, abandon, page de lectu
 épisode suivant avec replis. Chiffres et essais retirés : `devlog/player.md`, 19/12/2026.
 
 Ouvert :
-- liste des épisodes de la fiche : ~1,1 s contre ~0,6 s depuis l'accueil, cause non trouvée (YouTube
-  bloqué n'y change rien de mesurable) ;
+- liste des épisodes de la fiche : 0,75 à 1,1 s, encore au-dessus de l'accueil certains jours ;
 - megaplay : le 429 de son CDN à notre Worker ; on bascule plus vite, on ne le répare pas ;
 - à mesurer une fois leurs copies locales finies : ansembed, anizone.
 - non testés : watch party, Firefox.
