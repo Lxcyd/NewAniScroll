@@ -6,6 +6,11 @@
 //   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
 //   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
 //   TOUT=<fichier> : toutes les requetes (debut, fin, ms depuis l ouverture).
+//   SURVOL=300 : duree du survol avant le clic (600 par defaut).
+//   DEPART=accueil EP=3 : lien de lecture pose sur l'accueil (« Continuer »), aucune fiche visitee.
+//   DEPART=lecture EP=3 : depuis la page de lecture de l'episode EP-1, clic dans sa liste d'episodes.
+//   DEPART=suivant EP=3 : meme depart, la video est menee a sa fin : bouton « suivant » (ou enchainement).
+//   La ligne BILAN compte /source, cartes, Worker et octets, du debut du geste a l'image.
 //   GPU=1 : avec la carte graphique (sinon rendu logiciel : la lumiere d'ambiance y bloque parfois 1 s).
 // Fiche -> attente (prechauffage) -> survol « Regarder » -> clic : temps jusqu'a la 1re image, segments demandes apres le clic.
 import { spawn } from "node:child_process";
@@ -63,6 +68,8 @@ if (process.env.SEED_LS) {
     await ev(`localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(typeof v === "string" ? v : JSON.stringify(v))})`);
 }
 const POPUP = !!process.env.POPUP;
+const DEPART = process.env.DEPART || "";
+const lecture = (ep) => `/fr/anime/watch/${ANI}/watch?id=megaplay-${ANI}-${ep}&num=${ep}`;
 let tOuvre = 0;
 if (POPUP) {
   await cdp("Page.navigate", { url: new URL(url).origin + "/fr" });
@@ -75,6 +82,15 @@ if (POPUP) {
   await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: 340, y: 340, button: "left", clickCount: 1 });
   await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: 340, y: 340, button: "left", clickCount: 1 });
   await ev(`document.getElementById('banc-lien')?.remove()`);
+} else if (DEPART === "accueil") {
+  await cdp("Page.navigate", { url: new URL(url).origin + "/fr" });
+  await dors(7000);
+  await ev(`(() => { const a = document.createElement('a'); a.href = ${JSON.stringify(lecture(process.env.EP))}; a.textContent = 'lecture'; a.id = 'banc-lien'; a.style.cssText = 'position:fixed;left:300px;top:300px;width:80px;height:80px;z-index:99999'; a.onclick = (e) => { e.preventDefault(); window.next.router.push(a.getAttribute('href').replace(/^\\/fr/, '/en')); }; document.body.appendChild(a); })()`);
+  tOuvre = Date.now();
+} else if (DEPART) {
+  tOuvre = Date.now();
+  await cdp("Page.navigate", { url: new URL(url).origin + lecture(Number(process.env.EP) - 1) });
+  for (let i = 0; i < 100; i++) { await dors(200); if (await ev(`[...document.querySelectorAll('[data-media-player] video')].some(v => v.readyState >= 2)`)) break; }
 } else {
   tOuvre = Date.now();
   await cdp("Page.navigate", { url });
@@ -93,7 +109,7 @@ console.log("segments pendant la fiche :", reqs.filter((r) => seg(r.url)).map((r
   console.log(`PRET AVANT LE CLIC : ${prets.length} segment(s), ${(oct / 1e6).toFixed(1)} Mo, a +${quand} ms de l'ouverture`);
 }
 const EP = process.env.EP;
-if (EP) {
+if (EP && DEPART !== "accueil" && DEPART !== "suivant") {
   // La liste est dans l'onglet « Episodes » de la fiche, montee au defilement.
   await ev(`[...document.querySelectorAll('button, [role=tab]')].find(b => /^(Épisodes|Episodes)/.test(b.innerText.trim()))?.click()`);
   await dors(1200);
@@ -103,15 +119,24 @@ if (EP) {
     if (ok) break;
   }
 }
-const LIEN = `(() => { const a = [...document.querySelectorAll(${EP ? `'a[href*="/anime/watch/"][href*="num=${EP}"]'` : `'a[href*="/anime/watch/${ANI}/"]'`})].filter(x => x.getBoundingClientRect().width > 0).sort((x, y) => !!y.closest('[role=dialog]') - !!x.closest('[role=dialog]'))[0]; if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`;
+if (DEPART === "lecture" || DEPART === "suivant")
+  await ev(`(() => { const v = document.querySelector('[data-media-player] video'); window.__src0 = v?.currentSrc; if (v) { v.muted = true; v.play().catch(() => {}); } })()`);
+if (DEPART === "suivant") {
+  await ev(`(() => { const v = document.querySelector('[data-media-player] video'); if (v) v.currentTime = v.duration - 45; })()`);
+  await dors(Number(process.env.FIN || 12000));
+}
+const LIEN = DEPART === "suivant" ? `(() => { const b = [...document.querySelectorAll('[data-media-player] button, [data-media-player] a')].find(x => /suivant|next/i.test((x.getAttribute('aria-label') || '') + ' ' + (x.title || '') + ' ' + x.innerText) && x.getBoundingClientRect().width > 0); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: b.innerText || b.getAttribute('aria-label') }; })()` : `(() => { const a = [...document.querySelectorAll(${EP ? `'a[href*="/anime/watch/"][href*="num=${EP}"]'` : `'a[href*="/anime/watch/${ANI}/"]'`})].filter(x => x.getBoundingClientRect().width > 0).sort((x, y) => !!y.closest('[role=dialog]') - !!x.closest('[role=dialog]'))[0]; if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2, href: a.getAttribute('href') }; })()`;
 let box = await ev(LIEN);
 // Le bouton n'est pas encore la : personne ne peut cliquer, on l'attend.
 for (let i = 0; i < 50 && !box; i++) { await dors(100); box = await ev(LIEN); }
 console.log("api pendant la fiche :", reqs.filter((r) => /\/api\/v2\/(source|availability|fiche\/X)|m3u8/.test(r.url)).map((r) => `+${r.t - t00}ms ${r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)} -> ${(fin.get(r.id) || "en cours").replace(/@(\d+)/, (_, x) => "@+" + (x - t00) + "ms")}`));
 console.log("bouton :", box?.href);
 if (!box) { chrome.kill(); process.exit(1); }
+const tGeste = DEPART ? Date.now() : tOuvre;
+if (DEPART) console.log("sous la souris :", await ev(`(() => { const e = document.elementFromPoint(${box.x}, ${box.y}); return e && e.tagName + " " + (e.closest("a")?.getAttribute("href") || e.closest("button")?.getAttribute("aria-label") || String(e.className).slice(0, 80)) + " | dialogue : " + (document.querySelector("[role=dialog]")?.innerText || "").slice(0, 60); })()`));
+if (process.env.PHOTO) writeFileSync(process.env.PHOTO, Buffer.from((await cdp("Page.captureScreenshot", { format: "jpeg", quality: 60 })).result.data, "base64"));
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
-await dors(600);
+await dors(Number(process.env.SURVOL || 600));
 console.log("api au survol :", reqs.filter((r) => r.t > Date.now() - 700 && /\/api\/v2|m3u8|\.ts\?/.test(r.url)).map((r) => r.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)));
 if (process.env.FRAMES) await cdp("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: 1280, maxHeight: 720 });
 console.log("blocages avant le clic :", await ev("window.__tl.filter(x => / LONGTASK | addSourceBuffer video/.test(x)).join(' | ')"));
@@ -128,7 +153,7 @@ if (MOBILE) {
 let couvAvant = null;
 let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false, tBarre = null, tSquelette = null;
 for (let i = 0; i < 300 && !tJoue; i++) {
-  const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '')); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]'), barre: !!document.querySelector('#nprogress .bar'), squelette: !!document.querySelector('[data-route-skeleton], .as-route-skeleton') }; })()`);
+  const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '') && !(window.__src0 && x.currentSrc === window.__src0)); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]'), barre: !!document.querySelector('#nprogress .bar'), squelette: !!document.querySelector('[data-route-skeleton], .as-route-skeleton') }; })()`);
   const dt = Date.now() - t0;
   // Ce qui couvre la video, et la lumiere : une ligne a chaque changement.
   const couv = await ev(`(() => { const q = (x) => document.querySelector(x); const o = (e) => e ? (+getComputedStyle(e).opacity).toFixed(1) : '-'; const im = q('.as-poster'); const am = q('.ambientlight__projectors')?.parentElement; return 'premiere ' + o(q('.as-premiere')) + ' | voile ' + o(q('.as-cover')) + ' | vignette ' + o(im) + (im ? (im.complete && im.naturalWidth ? ' chargee' : ' en route') : '') + ' | halo ' + o(am) + ' x' + document.querySelectorAll('.ambientlight__projectors').length + ' | roue ' + (q('.vds-buffering-indicator') ? getComputedStyle(q('.vds-buffering-indicator')).display + o(q('.vds-buffering-indicator svg')) : '-') + ' | lance ' + !!q('[data-started]'); })()`);
@@ -162,6 +187,13 @@ if (process.env.FRAMES) {
   const b = await ev(`(() => { const r = document.querySelector('[data-media-player]')?.getBoundingClientRect(); return r && [r.x / innerWidth, r.y / innerHeight, r.right / innerWidth, r.bottom / innerHeight]; })()`);
   writeFileSync(join(process.env.FRAMES, "lecteur.json"), JSON.stringify(b));
   console.log(`IMAGES D'ECRAN : ${cadres.length}`);
+}
+{
+  const g = reqs.filter((r) => r.t >= tGeste && r.t <= t0 + (tJoue ?? 10000));
+  const nb = (re) => g.filter((r) => re.test(r.url)).length;
+  const mo = (x) => (x.reduce((s, r) => s + Number((fin.get(r.id) || "").match(/fini (\d+)/)?.[1] || 0), 0) / 1e6).toFixed(1);
+  const v = await ev(`(() => { const x = document.querySelector('[data-media-player] video'); return x ? { ct: +x.currentTime.toFixed(2), h: x.videoHeight, q: location.search } : null; })()`);
+  console.log(`BILAN image ${tImage} | joue ${tJoue} | position ${v?.ct} | ${v?.h}p | source ${nb(/\/api\/v2\/source/)} | carte ${nb(/\/api\/v2\/availability/)} | worker ${nb(/proxy\.aniscroll/)} | Mo video avant clic ${mo(g.filter((r) => r.t < t0 && seg(r.url)))} | flux ${[...new Set(g.filter((r) => /m3u8/.test(r.url)).map((r) => new URL(r.url).host))].join(",")}`);
 }
 const apres = reqs.filter((r) => r.t >= t0);
 console.log("segments apres le clic :", apres.filter((r) => seg(r.url)).map((r) => `${r.t - t0}ms ${r.url.slice(0, 90)}`).slice(0, 6));

@@ -591,7 +591,12 @@ export default function Info({
     return () => {
       fichesMontees.set(id, (fichesMontees.get(id) || 1) - 1);
       // Partie pour de bon (et non remontee pour son slug) : plus de repli a chauffer.
-      window.setTimeout(() => (fichesMontees.get(id) || 0) > 0 || arreteLecture(id), 100);
+      /* …sauf si on part LA REGARDER : la page de lecture suit la chaine et
+         l'arrete a la premiere image (19/12/2026). */
+      window.setTimeout(() => {
+        if ((fichesMontees.get(id) || 0) > 0) return;
+        if (!new RegExp(`/anime/watch/${id}(?:[/?#]|$)`).test(window.location.pathname)) arreteLecture(id);
+      }, 100);
       window.setTimeout(() => {
         /* La fiche se DEMONTE puis se REMONTE quand l'adresse recoit son slug
            (mesure le 10/12 : purge 2 s apres, sur la fiche meme) : la nouvelle

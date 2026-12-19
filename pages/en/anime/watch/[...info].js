@@ -106,12 +106,13 @@ import { recordWatchToday } from "@/lib/stats/streak";
 import { serverToHost } from "@/lib/hostRegistry";
 import { useTranslation } from "react-i18next";
 import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
-import { chaufferPourClic, ouCarte, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
-import { preconnectOrigin, playbackUrl } from "@/lib/watch/streamUrl";
+import { ouCarte, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
+import { preconnectOrigin, preconnecteLecteur, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { prechargeNatif } from "@/lib/watch/nativeHls";
-import { lacheVideo } from "@/lib/watch/videoGardee";
+import { lacheVideo, lacheVideoDe } from "@/lib/watch/videoGardee";
 import { requestSource } from "@/lib/watch/sourceRequest";
+import { arreteLecture, chaineActive, declareLecteur, lanceLecture, lecteurProuve, surPreuve } from "@/lib/watch/lanceLecture";
 import { noteSourceResolved } from "@/lib/watch/airedAhead";
 import { echecsRecents, noteEchec } from "@/lib/prefs/echecsLecture";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
@@ -986,52 +987,92 @@ export default function Watch({
      ou le « suivant » apparait (debut de l'ED, ou la fin de l'episode) : le
      jeton est frais au moment du saut, et surtout ca marche aussi pour
      l'ENCHAINEMENT AUTOMATIQUE, qui ne survole jamais rien. */
+  /* La chaine de la fiche (lib/watch/lanceLecture), avec le lecteur qui joue en
+     tete : s'il est mort sur cet episode, un autre de la meme langue est pret a
+     sa place (19/12/2026). Survoler la liste ou le bouton « suivant » passe par
+     lib/watch/watchInstant, la meme chaine. */
+  const aPreparerRef = useRef(null);
   const prepareEpisode = useCallback(
-    /* `plein` : jusqu'a la premiere image (l'episode suivant, quand celui-ci se
-       termine). Au survol de la liste c'est watchInstant qui s'en charge, apres
-       150 ms : la souris qui traverse la liste ne telecharge rien. */
-    async (numero, plein = false) => {
-      if (!info?.id || !numero) return;
+    (numero) => {
       const episode = parseInt(numero);
-      if (!Number.isFinite(episode)) return;
+      if (!info?.id || !Number.isFinite(episode)) return;
+      aPreparerRef.current = episode;
       const sub = dub ? "dub" : "sub";
-      const marque = `ep:${episode}:${activeServer}:${plein}`;
-      if (dejaPrechauffeRef.current.has(marque)) return;
-      dejaPrechauffeRef.current.add(marque);
       // L'instantane de l'episode suivant : au changement d'episode, le choix
       // du lecteur et les chips le trouveront deja en main.
       void chargeDispo(info.id, episode, sub);
-      let data = getPrefetchedSource(sourceKey(info.id, episode, activeServer, sub));
-      if (!data) {
-        data = await resolveSource(
-          {
-            aniId: info.id,
-            episode,
-            server: activeServer,
-            sub,
-            title: info?.title?.romaji || info?.title?.english,
-            mediaMeta: { idMal: info?.idMal ?? null },
-          },
-          { priority: "low" },
-        );
-      }
-      if (!data) return;
-      // Extraction navigateur (gratuite pour nous) + manifeste : le gros du
-      // demarrage, fait pendant que l'episode courant se termine.
-      warmClientExtract(data, getResumeTime(info.id, episode));
-      if (plein && !navigator.connection?.saveData && !window.matchMedia?.("(pointer: coarse)").matches) {
-        void chaufferPourClic(info.id, episode, sub, activeServer);
-        return;
-      }
-      const flux = data?.streams?.[0] || data?.sources?.[0];
-      // Pas un flux natif (anizone) : son CDN refuse tout fetch() venu d'ici.
-      if (flux?.directUrl && !flux.native && /\.m3u8(\?|$)/i.test(flux.url || "")) {
-        preconnectOrigin(flux.url);
-        prechargeManifeste(flux.url);
-      }
+      if (!dub && !navigator.connection?.saveData) return void lanceLecture(info, episode, { premier: activeServer });
+      void resolveSource(
+        { aniId: info.id, episode, server: activeServer, sub, mediaMeta: { idMal: info?.idMal ?? null } },
+        { priority: "low" },
+      ).then((data) => data && warmClientExtract(data, getResumeTime(info.id, episode)));
     },
-    [info?.id, info?.idMal, info?.title, dub, activeServer],
+    [info, dub, activeServer],
   );
+  /* Un survol abandonne a pris la place de la video du suivant : on la remonte
+     (ses fichiers sont encore en memoire). */
+  useEffect(() => {
+    aPreparerRef.current = null;
+    const refait = () => aPreparerRef.current && prepareEpisode(aPreparerRef.current);
+    window.addEventListener("aniscroll:chauffe-lachee", refait);
+    return () => window.removeEventListener("aniscroll:chauffe-lachee", refait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aniId, epiNumber, activeServer]);
+
+  /* Souris posee sur un autre lecteur : son adresse et ses manifestes. Pas de
+     seconde video. Cinq par episode au plus : `/source` ne part que pour un
+     lecteur dont on n'a pas encore l'adresse. */
+  const lecteursPreparesRef = useRef(new Set());
+  const prepareLecteur = useCallback(
+    async (serverId) => {
+      const cle = `${epiNumber}:${serverId}`;
+      const faits = lecteursPreparesRef.current;
+      if (!info?.id || !epiNumber || serverId === activeServerRef.current || faits.has(cle)) return;
+      if ([...faits].filter((c) => c.startsWith(`${epiNumber}:`)).length >= 5) return;
+      faits.add(cle);
+      preconnecteLecteur(serverId);
+      const data = await resolveSource(
+        { aniId: info.id, episode: parseInt(epiNumber), server: serverId, sub: dub ? "dub" : "sub", mediaMeta: { idMal: info?.idMal ?? null } },
+        { priority: "low" },
+      );
+      if (!data) return;
+      warmClientExtract(data, getResumeTime(info.id, epiNumber));
+      // Par le Worker (megaplay), rien avant le clic.
+      if ((data.streams?.[0] || data.sources?.[0])?.directUrl) prechargeFluxActif(data);
+    },
+    [info?.id, info?.idMal, epiNumber, dub],
+  );
+
+  /* REJOINDRE LA CHAINE (19/12/2026). Clic avant la fin de la preparation : la
+     page ouvre le premier candidat pendant que la chaine en prouve peut-etre un
+     autre. Tant qu'aucune image n'est la, on suit celui qu'elle a prouve, une
+     seule fois, dans la meme langue, et jamais contre un choix de la personne.
+     La premiere image arrete tout : plus de repli a chauffer. */
+  const imageVueRef = useRef("");
+  const suiviRef = useRef("");
+  useEffect(() => {
+    if (aniId) declareLecteur(aniId, activeServer);
+  }, [aniId, activeServer]);
+  useEffect(() => {
+    if (!serverResolved || !aniId || !epiNumber) return;
+    const ep = parseInt(epiNumber);
+    const cle = `${aniId}:${ep}`;
+    const suis = () => {
+      const s = lecteurProuve(aniId, ep);
+      const cur = activeServerRef.current;
+      if (!s || s === cur || imageVueRef.current === cle || suiviRef.current === cle) return;
+      if (new URLSearchParams(window.location.search).get("server") || getAnimeServer(aniId) || getServerPref()) return;
+      const [a, b] = [getServer(s), getServer(cur)];
+      if (!a || (a.lang !== b?.lang && a.lang !== "multi") || triedFailedRef.current.has(s)) return;
+      suiviRef.current = cle;
+      basculeVoulueRef.current = true; // choisi, pas subi : aucun message
+      diag("suit-chaine", { server: cur, vers: s });
+      setActiveServer(s);
+    };
+    suis();
+    return surPreuve(suis);
+  }, [serverResolved, aniId, epiNumber]);
+  useEffect(() => () => void (aniId && arreteLecture(Number(aniId))), [aniId]);
 
   // Load the user's saved preferred server after hydration.
   // Done in useEffect (not lazy useState) to avoid SSR/CSR mismatch.
@@ -2293,7 +2334,9 @@ export default function Watch({
       resolveSource({ aniId: mediaId, episode: parseInt(epiNumber), server, sub }, { priority: "high" });
     const suivant = pickNextServer(serverId);
     const apres = suivant ? pickNextServer(serverId, { apres: [suivant] }) : null;
-    if (suivant && !dispoConnue(mediaId, epiNumber, sub)?.ok.includes(serverId)) {
+    /* La chaine de la fiche ou du survol essaie deja les replis : la page n'en
+       demande pas deux de plus (19/12/2026). */
+    if (suivant && !chaineActive(mediaId, parseInt(epiNumber)) && !dispoConnue(mediaId, epiNumber, sub)?.ok.includes(serverId)) {
       void demande(suivant);
       if (apres) void demande(apres);
     }
@@ -2439,55 +2482,18 @@ export default function Watch({
     // rejouer le MEME lecteur ne change aucune dependance et l'effet dort.
   }, [activeServer, fetchStreamSource, serverResolved, tentative]);
 
-  // ── Prefetch the NEXT episode ──────────────────────────────
-  // When the user hits "Next episode", nothing is warm: the source resolves from
-  // scratch, then the manifest + opening segments are fetched cold. We close that
-  // gap by resolving the next episode's source on the ACTIVE server a few seconds
-  // after the current one has settled — cheap (one /api/v2/source call, usually a
-  // Redis hit), and it (a) seeds the shared prefetch cache so switching reads it
-  // instantly, and (b) for megaplay triggers the server-side edge pre-warm (see
-  // source/index.js) so the next episode's opening is a cache HIT on arrival.
-  // Fire-and-forget, low priority, aborted on episode/server change.
+  // ── L'EPISODE SUIVANT : sa carte, cinq secondes apres le depart ──────────
+  /* Seulement la carte des lecteurs (reponse de bord) : elle porte le plus
+     souvent l'adresse. `/api/v2/source` partait ici a CHAQUE ouverture d'episode,
+     meme quitte au bout d'une minute (19/12/2026). Il ne part plus qu'a
+     l'approche de la fin (`prepareEpisode`) ou au survol, et si la carte n'a pas
+     l'adresse. */
   useEffect(() => {
-    if (!serverResolved || !info?.id) return;
     const nextNum = episodeNavigation?.next?.number;
-    if (nextNum == null) return;
-    const sub = dub ? "dub" : "sub";
-    // Already have it cached? Don't re-resolve.
-    if (getPrefetchedSource(sourceKey(info.id, parseInt(nextNum), activeServer, sub))) {
-      return;
-    }
-    const ctrl = new AbortController();
-    // Wait until the active stream has settled so this never competes with the
-    // request the user is actually waiting on.
-    const delay = setTimeout(async () => {
-      if (!activeSourceSettledRef.current) return;
-      try {
-        const out = await requestSource(
-          {
-            server: activeServer,
-            aniId: info.id,
-            episode: parseInt(nextNum),
-            sub,
-            title: info?.title?.romaji || info?.title?.english,
-            malId: info?.idMal ?? null,
-          },
-          { signal: ctrl.signal, priority: "low" },
-        );
-        if (out.kind !== "ok") return;
-        setPrefetchedSource(
-          sourceKey(info.id, parseInt(nextNum), activeServer, sub),
-          out.data,
-        );
-      } catch {
-        /* aborted or offline — the next-episode click just resolves normally */
-      }
-    }, 5000);
-    return () => {
-      clearTimeout(delay);
-      ctrl.abort();
-    };
-  }, [serverResolved, info?.id, activeServer, dub, episodeNavigation?.next?.number, info?.idMal]);
+    if (!serverResolved || !info?.id || nextNum == null) return;
+    const t = setTimeout(() => void chargeDispo(info.id, parseInt(nextNum), dub ? "dub" : "sub"), 5000);
+    return () => clearTimeout(t);
+  }, [serverResolved, info?.id, dub, episodeNavigation?.next?.number]);
 
   // ── Pre-check all servers on page load ─────────────────────
   // Probes are batched (max N concurrent) to avoid overwhelming the dev server
@@ -2551,6 +2557,15 @@ export default function Watch({
     // a recovered host is rediscovered well within the snapshot's TTL (18 h), while the
     // per-visit Upstash cost drops ~p×. See DEVLOG 2026-07-30.
     const SNAPSHOT_ABSENT_REPROBE_P = 0.2;
+    /* La carte des copies est la (19/12/2026) : la veille des lecteurs
+       (tools/sondes/veille.mts) recontrole deja les absents. On ne re-sonde plus
+       que les derniers episodes d'une serie en cours, ou un lecteur arrive
+       souvent en retard, et une fois sur cinquante. */
+    const enCours = info?.status === "RELEASING";
+    const sortis = info?.nextAiringEpisode?.episode ? info.nextAiringEpisode.episode - 1 : info?.episodes || 0;
+    const recent = enCours && parseInt(epiNumber) >= sortis - 1;
+    const chanceAbsent = () =>
+      dispoConnue(info.id, epiNumber, dub ? "dub" : "sub")?.carte ? (recent ? 0.02 : 0) : SNAPSHOT_ABSENT_REPROBE_P;
     let cancelled = false;
 
     // Session-level probe result cache. Hydrate CONFIRMED probes from
@@ -2923,7 +2938,7 @@ export default function Watch({
         // rediscover an absence a previous visitor already confirmed. This is
         // the dominant steady-state Upstash saving. Servers with NO snapshot
         // verdict yet (genuine unknowns) always probe.
-        if (snapshotAbsent.has(s.id) && Math.random() >= SNAPSHOT_ABSENT_REPROBE_P) {
+        if (snapshotAbsent.has(s.id) && Math.random() >= chanceAbsent()) {
           return false;
         }
         return true;
@@ -3396,9 +3411,16 @@ export default function Watch({
               diag("doute", { server: server.id, raison });
               prewarmNext(server.id);
             }}
-            onPrepareNextEpisode={() => prepareEpisode(nextEp?.number, true)}
+            onPrepareNextEpisode={() => prepareEpisode(nextEp?.number)}
             onFirstFrame={() => {
               premiereImageRef.current = true;
+              const [ani, ep] = episodeCourantRef.current || [];
+              const cle = `${ani}:${parseInt(ep)}`;
+              if (imageVueRef.current === cle) return;
+              imageVueRef.current = cle;
+              // Image la : plus de repli a essayer, ni de seconde video cachee.
+              if (chaineActive(ani, parseInt(ep))) arreteLecture(Number(ani));
+              lacheVideoDe(cle);
             }}
             onError={(reason) => {
               /* L'adresse de nos copies ne rend rien : /source, qui la controle,
@@ -3493,7 +3515,6 @@ export default function Watch({
       episode={episodesList}
       track={episodeNavigation}
       dub={dub}
-      onPrepareEpisode={prepareEpisode}
       /* La duree d'un episode depend de l'ENCODAGE, donc du lecteur : la liste
          a besoin de savoir lequel est actif pour afficher la bonne
          (cf. /api/v2/runtimes). */
@@ -3803,6 +3824,7 @@ export default function Watch({
                 <ServerSelector
                   activeServer={activeServer}
                   onChange={handleServerChange}
+                  onPrepare={prepareLecteur}
                   failedServers={failedServers}
                   confirmedServers={confirmedServers}
                   degradedServers={degradedServers}
