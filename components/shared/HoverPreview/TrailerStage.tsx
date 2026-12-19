@@ -654,18 +654,25 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     const claim = () => {
       release = onFirstTrailer((id) => setBootId((cur) => cur ?? id));
     };
-    const idle = window.requestIdleCallback;
-    if (typeof idle === "function") {
-      const handle = idle(claim, { timeout: 3000 });
-      return () => {
-        window.cancelIdleCallback?.(handle);
-        release?.();
-      };
-    }
-    // Safari has no idle callback; a plain delay is the same intent, coarser.
-    const timer = setTimeout(claim, 1500);
+    /* Au premier mouvement de souris APRES `load`, plus au simple repos
+       (19/12/2026) : le lecteur YouTube pese plusieurs Mo et partait sur
+       l'accueil avec les affiches, meme pour qui ne survole jamais rien. Une
+       souris qui bouge precede toujours le premier survol. */
+    let fini = false;
+    let idleId: number | null = null;
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || document.readyState !== "complete") return;
+      document.removeEventListener("pointermove", onMove);
+      const go = () => !fini && claim();
+      // Safari has no idle callback; a plain delay is the same intent, coarser.
+      if (typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(go, { timeout: 1500 });
+      else setTimeout(go, 300);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
     return () => {
-      clearTimeout(timer);
+      fini = true;
+      document.removeEventListener("pointermove", onMove);
+      if (idleId != null) window.cancelIdleCallback?.(idleId);
       release?.();
     };
   }, [bootId]);

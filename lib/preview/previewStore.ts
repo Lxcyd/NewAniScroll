@@ -103,7 +103,19 @@ export function peekPreview(id: number): PreviewData | null | undefined {
   return cache.get(id);
 }
 
-export function fetchPreview(id: number): Promise<PreviewData | null> {
+/**
+ * `avecImage` : la banniere aussi. Faux pour une carte seulement a l'ecran
+ * (lib/preview/viewportPrefetch) : 150 a 270 Ko piece, 1,45 Mo a l'ouverture de
+ * l'accueil sans un seul survol. Elle part au survol, ou quand la souris
+ * s'arrete pres de la carte (lib/fiche/viewport, meme image que la fiche).
+ */
+export function fetchPreview(id: number, avecImage = true): Promise<PreviewData | null> {
+  const p = chargePreview(id);
+  if (avecImage) void p.then((d) => d && warmImage(d.bannerImage ?? d.coverImage?.large));
+  return p;
+}
+
+function chargePreview(id: number): Promise<PreviewData | null> {
   if (cache.has(id)) return Promise.resolve(cache.get(id) ?? null);
   const pending = inFlight.get(id);
   if (pending) return pending;
@@ -125,7 +137,6 @@ export function fetchPreview(id: number): Promise<PreviewData | null> {
       }
       const json = (await res.json()) as PreviewData;
       cache.set(id, json);
-      warmImage(json.bannerImage ?? json.coverImage?.large);
       announceTrailer(json.trailer?.id);
       return json;
     } catch {
