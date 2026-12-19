@@ -24,6 +24,7 @@
  */
 import { useEffect } from "react";
 import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
+import { HERO_BANNER_H } from "@/lib/images/heroFade";
 
 let porteurs = 0;
 
@@ -38,7 +39,7 @@ export default function CalqueBarre({ image, fade }: { image?: string | null; fa
 
   return (
     <div className="as-calque-barre" aria-hidden>
-      <div style={{ position: "relative", height: 360, overflow: "hidden" }}>
+      <div style={{ position: "relative", height: HERO_BANNER_H, overflow: "hidden" }}>
         {image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img

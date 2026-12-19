@@ -25,6 +25,7 @@ import { useNavBackdrop } from "@/lib/color/navContrast";
 import CalqueBarre from "@/components/anime/v2/CalqueBarre";
 import QueueButton from "./QueueButton";
 import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
+import { HERO_BANNER_H, HERO_FLOW_H, heroFade } from "@/lib/images/heroFade";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -405,7 +406,7 @@ export default function Hero({
           <div className="as-hero-voile" />
         </div>
       </div>
-      <div style={{ height: hStyles.banner.height }} />
+      <div style={{ height: HERO_FLOW_H }} />
       <CalqueBarre image={info.bannerImage} fade={hStyles.bannerFade.background as string} />
 
       <div style={hStyles.contentWrap}>
@@ -829,7 +830,7 @@ const hStyles: Record<string, CSSProperties> = {
   banner: {
     position: "relative",
     width: "100%",
-    height: 360,
+    height: HERO_BANNER_H,
     overflow: "hidden",
   },
   bannerImg: {
@@ -843,12 +844,8 @@ const hStyles: Record<string, CSSProperties> = {
   bannerFade: {
     position: "absolute",
     inset: 0,
-    /* Banner-to-page fade — long and soft, NO hard edge. The image may stay
-       fairly clear up top; the point is that it dissolves smoothly all the way
-       into the page background with no visible seam. Steady ramp, many stops to
-       avoid banding, resolving to exactly bg-0 at the very bottom. */
-    background:
-      "linear-gradient(180deg, rgba(6,6,9,0) 0%, rgba(6,6,9,0.06) 22%, rgba(6,6,9,0.16) 40%, rgba(6,6,9,0.34) 56%, rgba(6,6,9,0.58) 70%, rgba(6,6,9,0.82) 84%, var(--bg-0) 100%)",
+    /* Long et doux, sans bord visible, jusqu'a bg-0 exactement : cf. heroFade. */
+    background: heroFade("var(--bg-0)"),
   },
   seasonPill: {
     position: "absolute",
@@ -872,7 +869,7 @@ const hStyles: Record<string, CSSProperties> = {
     maxWidth: 1380,
     margin: "0 auto",
     padding: "0 28px 36px",
-    // Overlaps the banner. Kept in step with the banner height (360) + fade so
+    // Overlaps the banner. Kept in step with HERO_FLOW_H (360) so
     // the poster/title sit at the same visual spot: when the banner grew from
     // 280→360 (+80) this moved -160→-240 to hold that position.
     marginTop: -240,

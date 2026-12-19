@@ -58,6 +58,8 @@ const LEAD_S = 0.025;
  */
 const RESUME_GRACE_MS = 600;
 const TICK_MS = 100;
+/** Rallumage : ecart tolere avec le lecteur avant de remontrer la copie. */
+const REVEAL_TOLERANCE_S = 0.3;
 const PLAYING = 1;
 const PAUSED = 2;
 
@@ -66,6 +68,7 @@ export default function TrailerGlow({
   image,
   live,
   montrer,
+  allume,
   zoom,
   playerRef,
 }: {
@@ -81,6 +84,14 @@ export default function TrailerGlow({
    * et le halo s'eteignait autour d'une vignette qui, elle, ne bougeait pas.
    */
   montrer: boolean;
+  /**
+   * Le reglage « Lumieres d'ambiance ». Eteint, la copie reste montee, en pause
+   * et cachee (19/12/2026, Luc : « elles reviennent de la mauvaise couleur ») :
+   * demontee, elle repartait de zero et la vignette eclairait la video le temps
+   * que YouTube recharge. Au rallumage, rien n'apparait avant qu'elle soit
+   * recalee sur le lecteur.
+   */
+  allume: boolean;
   zoom: number;
   playerRef: MutableRefObject<MediaPlayerInstance | null>;
 }) {
@@ -105,10 +116,41 @@ export default function TrailerGlow({
     setImgPrete(!!img && img.complete && img.naturalWidth > 0);
   }, [image]);
 
+  /** Faux tant que la copie n'est pas recalee : le halo reste cache. Une copie
+      montee en pleine lecture (reglage allume apres coup) part aussi cachee. */
+  const [cale, setCale] = useState(!montrer);
+  const allumeRef = useRef(allume);
+  const caleRef = useRef(!montrer);
+  const mainPlayingRef = useRef<boolean | null>(null);
+  /** Dernier temps ANNONCE par la copie (atRef, lui, est parfois suppose). */
+  const reelRef = useRef({ t: -1, vu: 0, avance: false });
+
   const post = (func: string, args: unknown[] = []) => {
     if (!loadedRef.current) return;
     frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), ORIGIN);
   };
+
+  const premierRef = useRef(true);
+  useEffect(() => {
+    allumeRef.current = allume;
+    if (premierRef.current) {
+      premierRef.current = false;
+      return;
+    }
+    if (!allume) {
+      post("pauseVideo");
+      stateRef.current = PAUSED;
+      return;
+    }
+    /* Avant la premiere lecture c'est la vignette qui eclaire, a raison. */
+    caleRef.current = !montrer;
+    setCale(!montrer);
+    mainPlayingRef.current = null;
+    reelRef.current.avance = false;
+    lastFixRef.current = 0;
+    lastSyncRef.current = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allume]);
 
   useEffect(() => {
     if (!live) return;
@@ -123,8 +165,12 @@ export default function TrailerGlow({
       const info = data?.info;
       const t = info?.currentTime;
       if (typeof t === "number") {
+        const reel = reelRef.current;
+        reel.avance = t > reel.t && t - reel.t < 1;
+        reel.t = t;
+        reel.vu = performance.now();
         atRef.current = t;
-        seenRef.current = performance.now();
+        seenRef.current = reel.vu;
         if (t > 0.15) setShown(true);
       }
       const s = data?.event === "onStateChange" ? info : info?.playerState;
@@ -144,11 +190,11 @@ export default function TrailerGlow({
     let mainT = -1;
     let mainSeen = 0;
     let rate = 1;
-    /** Dernier etat lecture/pause du lecteur vu par ce tour. */
-    let mainPlaying: boolean | null = null;
+    /* Dernier etat lecture/pause du lecteur vu par ce tour : mainPlayingRef. */
+    mainPlayingRef.current = null;
     const tick = setInterval(() => {
       const p = playerRef.current;
-      if (!p || !loadedRef.current || document.hidden) return;
+      if (!p || !loadedRef.current || document.hidden || !allumeRef.current) return;
       const st = p.state;
       const now = performance.now();
       if (st.currentTime !== mainT) {
@@ -161,6 +207,16 @@ export default function TrailerGlow({
         post("setPlaybackRate", [r]);
       }
       const t = st.playing ? mainT + ((now - mainSeen) / 1000) * rate : st.currentTime;
+      if (!caleRef.current) {
+        const { t: reelT, vu, avance } = reelRef.current;
+        const la = st.playing
+          ? avance && stateRef.current === PLAYING && Math.abs(reelT + ((now - vu) / 1000) * rate - t) < REVEAL_TOLERANCE_S
+          : Math.abs(reelT - t) < REVEAL_TOLERANCE_S;
+        if (la) {
+          caleRef.current = true;
+          setCale(true);
+        }
+      }
       const glowT =
         atRef.current +
         (stateRef.current === PLAYING && seenRef.current ? ((now - seenRef.current) / 1000) * rate : 0);
@@ -175,9 +231,9 @@ export default function TrailerGlow({
        * Le delai d'une seconde ne borne plus que les RELANCES du meme ordre.
        */
       const playing = !!st.playing;
-      if (playing !== mainPlaying) {
-        const premier = mainPlaying === null;
-        mainPlaying = playing;
+      if (playing !== mainPlayingRef.current) {
+        const premier = mainPlayingRef.current === null;
+        mainPlayingRef.current = playing;
         if (!premier) {
           lastFixRef.current = now;
           atRef.current = glowT;
@@ -248,7 +304,8 @@ export default function TrailerGlow({
         pointerEvents: "none",
         transform: `scale(${SPREAD})`,
         filter: `blur(${BLUR_PX}px) saturate(1.8)`,
-        opacity: OPACITY,
+        opacity: allume && cale ? OPACITY : 0,
+        transition: "opacity 400ms",
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}

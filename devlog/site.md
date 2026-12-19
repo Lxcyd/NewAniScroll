@@ -6,6 +6,19 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-19 — Fiche : lumières de la bande-annonce rallumées à la bonne couleur, bannière fondue plus doucement
+
+- **Lumières** (Luc : « elles reviennent de la mauvaise couleur, celle du thumbnail ») : éteindre le
+  réglage démontait `TrailerGlow`, donc sa copie YouTube. Au rallumage la vignette éclairait la vidéo
+  le temps du rechargement. La copie reste maintenant montée, en pause et cachée (prop `allume`), et
+  le halo ne revient qu'une fois son horloge ANNONCÉE à moins de 0,3 s de celle du lecteur. Mesuré en
+  local : retour après ~0,3 s en lecture, immédiat en pause, vignette jamais remontrée. Réglage allumé
+  en pleine lecture pour la première fois : rien avant que la copie soit calée (non testé).
+- **Bannière** (Luc : « transition encore plus smooth ») : la rampe finissait à pleine pente, on voyait
+  où l'image s'arrêtait. Courbe en S et image jusqu'à 460 px (360 avant), contenu inchangé. Pas plus
+  haut : une bannière AniList fait 1900×400. `lib/images/heroFade.ts`, partagé par le Hero, le calque
+  sous la barre et le squelette. Fiche mobile inchangée.
+
 ## 2026-12-19 — Accueil : retour instantané et visible d'abord
 
 Luc : « elle est très longue, surtout pour charger les images, et quand on y revient elle se recharge ».

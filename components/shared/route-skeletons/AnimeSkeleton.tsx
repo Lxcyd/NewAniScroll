@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { logoEntranceDelay, logoEntranceStyle, logoLeft, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
 import { Bone } from "./Bone";
+import { HERO_BANNER_H, HERO_FLOW_H, heroFade } from "@/lib/images/heroFade";
 
 /*
  * LA FICHE ANIME, EN APERÇU REMPLI (25/11/2026, Luc).
@@ -52,8 +53,7 @@ function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string
   );
 }
 
-const FADE_DESKTOP =
-  "linear-gradient(180deg, rgba(12,13,16,0) 0%, rgba(12,13,16,0.06) 22%, rgba(12,13,16,0.16) 40%, rgba(12,13,16,0.34) 56%, rgba(12,13,16,0.58) 70%, rgba(12,13,16,0.82) 84%, #0c0d10 100%)";
+const FADE_DESKTOP = heroFade("#0c0d10");
 const FADE_MOBILE =
   "linear-gradient(180deg, rgba(10,11,16,0) 0%, rgba(10,11,16,0.06) 22%, rgba(10,11,16,0.16) 40%, rgba(10,11,16,0.34) 56%, rgba(10,11,16,0.58) 70%, rgba(10,11,16,0.82) 84%, #0a0b10 100%)";
 
@@ -112,8 +112,8 @@ function Genres({ genres, center = true }: { genres: string[]; center?: boolean 
 function Desktop({ peek }: { peek: AnimePeek }) {
   return (
     <div style={{ background: "#0c0d10", minHeight: "100%" }}>
-      <Banner src={peek.banner} color={peek.color} height={360} position="center 35%" fade={FADE_DESKTOP} />
-      <div style={{ maxWidth: 1380, margin: "-240px auto 0", padding: "0 28px 36px", position: "relative", zIndex: 2 }}>
+      <Banner src={peek.banner} color={peek.color} height={HERO_BANNER_H} position="center 35%" fade={FADE_DESKTOP} />
+      <div style={{ maxWidth: 1380, margin: `${HERO_FLOW_H - HERO_BANNER_H - 240}px auto 0`, padding: "0 28px 36px", position: "relative", zIndex: 2 }}>
         <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr) auto", columnGap: 32 }}>
           {/* COL 1 — couverture + bouton Regarder */}
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

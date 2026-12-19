@@ -129,7 +129,13 @@ export default function TrailerTile({
   useEffect(() => {
     setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches);
   }, []);
-  const halo = ambiance && !dataSaver && !touch;
+  /* Eteindre le reglage ne demonte plus une copie deja chargee : elle attend en
+     pause, cachee, et revient a la bonne image (cf. `allume`, TrailerGlow). */
+  const [copieGardee, setCopieGardee] = useState(false);
+  useEffect(() => {
+    if (ambiance && copieOk) setCopieGardee(true);
+  }, [ambiance, copieOk]);
+  const halo = (ambiance || copieGardee) && !dataSaver && !touch;
 
   const armer = () => {
     if (arme) return;
@@ -279,7 +285,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={arme && copieOk} montrer={lance} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} live={arme && copieOk} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
       )}
       <div ref={cadreRef} style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
         {arme && (
