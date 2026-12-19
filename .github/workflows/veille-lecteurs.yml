@@ -119,6 +119,14 @@ jobs:
             ${{ inputs.dry == true && '--dry' || '' }} \
             --bilan=bilan-${{ matrix.k }}.json \
             2>&1 | grep -vE '^\[(frembed|anime-sama|voiranime|megaplay|source|carte|vidmoly|anizone)' | tail -400
+      # Les affiches grises de l'admin : une machine, une fois par jour.
+      - name: Couverture des lecteurs
+        if: ${{ matrix.k == 0 && inputs.dry != true }}
+        continue-on-error: true
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: npx --yes tsx tools/sondes/couverture.mts --si-vieux=20
       - uses: actions/upload-artifact@v4
         if: always()
         with:

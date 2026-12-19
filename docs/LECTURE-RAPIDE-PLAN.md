@@ -287,3 +287,4 @@ Ouvert :
 - megaplay : le 429 de son CDN à notre Worker ; on bascule plus vite, on ne le répare pas ;
 - à mesurer une fois leurs copies locales finies : ansembed, anizone.
 - non testés : watch party, Firefox.
+- reprise à une position gardée : causes et corrections dans `devlog/player.md`, 19/12/2026 (soir).

@@ -62,6 +62,16 @@ const OK = "(w.serie_ok IS NULL OR w.serie_ok = 1)";
 
 const CASES = [
   {
+    /* Les affiches grises de l'admin (19/12/2026) : une ligne, deja calculee. */
+    name: "couverture des lecteurs (admin)",
+    db: "cache",
+    optional: true,
+    source: ["pages/api/v2/admin/couverture.ts", "SELECT data FROM couverture_lecteurs WHERE k = 'tout'"],
+    sql: "SELECT data FROM couverture_lecteurs WHERE k = 'tout'",
+    args: [],
+    max: 2,
+  },
+  {
     name: "galerie fanart.tv d'un anime (loadFanarts)",
     db: "fanarts",
     source: ["lib/db/fanarts.ts", "AND +nsfw_label IN (${placeholders})"],

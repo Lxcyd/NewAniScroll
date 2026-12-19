@@ -10,6 +10,7 @@ import Router, { useRouter } from "next/router";
 import RouteProgress from "@/components/shared/RouteProgress";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
+import { isAdminSession } from "@/lib/auth/isAdmin";
 import { SkeletonTheme } from "react-loading-skeleton";
 import { SearchProvider, useSearch } from "@/lib/context/isOpenState";
 import { WatchPageProvider } from "@/lib/context/watchPageProvider";
@@ -363,6 +364,13 @@ function HoverPreviewGate() {
     return () => mq.removeEventListener?.("change", apply);
   }, []);
   return pointer ? <HoverPreviewProvider /> : null;
+}
+
+/* Le code et la liste ne partent que pour l'admin (components/admin/AffichesGrises). */
+const AffichesGrises = dynamic(() => import("@/components/admin/AffichesGrises"), { ssr: false });
+function AffichesGrisesGate() {
+  const { data: session } = useSession();
+  return isAdminSession(session) ? <AffichesGrises /> : null;
 }
 
 /** Les ids des series terminees, pour la reprise a 0 (lib/list/finies). */
@@ -965,6 +973,7 @@ export default function App({
                 <SyncBootstrap />
                 <CloudSyncBootstrap />
                 <FiniesBootstrap />
+                <AffichesGrisesGate />
                 <BadgesBootstrap />
                 {/* La notification d'achievement. Comme <NoticeStack/>, elle
                     vit HORS de <Component> : un badge peut tomber pendant une
