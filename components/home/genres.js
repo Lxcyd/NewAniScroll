@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // Full AniList genre list with a representative cover for each. The search
@@ -34,6 +34,21 @@ const g = [
 export default function Genres() {
   const { t } = useTranslation();
   const scrollRef = useRef(null);
+  // Bas de page : les affiches attendent qu'on s'en approche (19/12/2026).
+  const [proche, setProche] = useState(false);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return setProche(true);
+    const io = new IntersectionObserver(
+      (es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        setProche(true);
+        io.disconnect();
+      },
+      { rootMargin: "800px 0px" },
+    );
+    io.observe(scrollRef.current);
+    return () => io.disconnect();
+  }, []);
   // Drag-to-scroll state. `moved` flips true once the pointer travels past
   // the threshold so the click-capture handler can swallow the navigation
   // — otherwise a horizontal drag would also follow the genre <Link>.
@@ -99,14 +114,15 @@ export default function Genres() {
                   {a.name}
                 </h1>
               </div>
-              <Image
+              {proche && <Image
+                fetchPriority="low"
                 src={a.img}
                 alt={a.name}
                 width={1000}
                 height={1000}
                 draggable={false}
                 className="object-cover shrink-0 h-[190px] w-[135px] lg:h-[265px] lg:w-[230px] rounded-md pointer-events-none"
-              />
+              />}
             </Link>
           ))}
         </div>

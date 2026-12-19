@@ -26,6 +26,7 @@
  */
 import { PREVIEW_ATTR } from "@/lib/preview/anchor";
 import { getClickTarget } from "@/lib/prefs/clickTarget";
+import { propsAccueil } from "@/lib/home/homeStore";
 
 const HOVER_INTENT_MS = 150;
 
@@ -208,8 +209,30 @@ function menuRoute(path: string): { route: string; query: string; asPath: string
   return null;
 }
 
+/**
+ * LE RETOUR A L'ACCUEIL, SANS REQUETE (19/12/2026, lib/home/homeStore.ts).
+ *
+ * Next emet `routeChangeStart` avant de lire son cache de donnees : on y depose
+ * les props de l'accueil deja vu dans cet onglet (logo, menu, bouton Retour ;
+ * `/fr` est reecrit en `/en` avant le calcul de l'adresse). A installer une fois.
+ */
+export function installHomeReturn(router: any): void {
+  if (typeof window === "undefined" || !router?.events || router.__asHomeReturn) return;
+  router.__asHomeReturn = true;
+  router.events.on("routeChangeStart", (url: string, opts?: { shallow?: boolean }) => {
+    if (opts?.shallow || !/^\/(?:en|fr)\/?(?:#|$)/.test(url)) return;
+    const pageProps = propsAccueil();
+    const href = pageProps && dataHref("/en", "", "/en");
+    if (!href) return;
+    const json = { pageProps, __N_SSP: true };
+    const text = JSON.stringify(json);
+    handToRouter(href, new Response(text, { status: 200, headers: { "content-type": "application/json" } }), text, 10_000, json);
+  });
+}
+
 export function warmMenuPage(path: string): void {
   const r = menuRoute(path);
+  if (r?.route === "/en" && propsAccueil()) return; // deja en memoire
   if (!r || window.location.pathname.replace(/\/+$/, "") === r.asPath) return;
   const href = dataHref(r.route, r.query, r.asPath);
   if (href) warm(href, ANIME_HOLD_MS);

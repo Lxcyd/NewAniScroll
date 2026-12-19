@@ -36,9 +36,10 @@ type ListMap = Map<number, UserListEntry>;
 /** Émis à chaque changement de la copie (enregistrement, liste rechargée) :
  *  le profil du propriétaire s'y abonne (lib/profile/liveEntries). */
 export const USER_LIST_EVENT = "aniscroll:userlist";
-function announce(): void {
+/** `modif` : une entree a change (et non la liste simplement relue). */
+function announce(modif = false): void {
   try {
-    window.dispatchEvent(new Event(USER_LIST_EVENT));
+    window.dispatchEvent(new CustomEvent(USER_LIST_EVENT, { detail: { modif } }));
   } catch {
     /* hors navigateur */
   }
@@ -294,5 +295,5 @@ export function patchListEntry(
   else map.delete(aniId);
   memCache.set(userName, { map, ts: Date.now() });
   writeSession(userName, Array.from(map.values()));
-  announce();
+  announce(true);
 }

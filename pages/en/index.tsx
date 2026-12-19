@@ -1,9 +1,8 @@
 import { aniListData, aniListHomepageBatch } from "@/lib/anilist/AniList";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import Footer from "@/components/shared/footer";
-import Image from "next/image";
 import Content from "@/components/home/content";
 import CarouselSkeleton from "@/components/home/CarouselSkeleton";
 import { useTranslation } from "react-i18next";
@@ -39,10 +38,13 @@ import {
   TitleImage,
 } from "@/components/anime/v2/helpers";
 import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
-import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { fanartSrcNow, useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
 import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
+import { coverUrl } from "@/lib/images/cover";
+import { useAfterLoadAll } from "@/lib/ui/afterLoad";
+import { dejaVenu, FRAIS_MS, gardeProps, gardeRecent, recentConnu, vue } from "@/lib/home/homeStore";
 
 /* Which titles get the hero, and in what order — Hayase's algorithm
    (hayase-app/interface, src/lib/components/ui/banner/full-banner.svelte,
@@ -393,7 +395,11 @@ function HeroBanner({
           ]
         : [];
 
-  const [idx, setIdx] = useState(0);
+  // De retour sur l'accueil : la diapo qu'on regardait (lib/home/homeStore.ts).
+  const [idx, setIdx] = useState(() => (dejaVenu() && vue.diapo < list.length ? vue.diapo : 0));
+  useEffect(() => {
+    vue.diapo = idx;
+  }, [idx]);
   // `dir` drives the slide direction of the entrance animation so manual
   // prev/next feel directional (content slides in from the side you came
   // from) while the auto-advance always slides left→right.
@@ -503,6 +509,23 @@ function HeroBanner({
     }, wait);
     return () => window.clearTimeout(t);
   }, [list.length, idx, held]);
+
+  /* LA DIAPO SUIVANTE, PRETE AVANT SON TOUR (19/12/2026) : son fond et son logo
+     ne partaient qu'au changement, et le heros passait par un fond vide. Une
+     seule a la fois, apres le chargement de la page, jamais sous une fiche. */
+  const charge = useAfterLoadAll();
+  useEffect(() => {
+    if (!charge || asleep || covering || list.length < 2) return;
+    if ((navigator as any).connection?.saveData) return;
+    const e = list[(idx + 1) % list.length];
+    const fond = window.matchMedia("(min-width: 1024px)").matches
+      ? e.bannerImage || e.coverImage?.extraLarge
+      : e.coverImage?.extraLarge || e.bannerImage;
+    void Promise.all([import("@/lib/fiche/store"), import("@/lib/fiche/scheduler")]).then(([{ decodeImage }, { P }]) => {
+      for (const u of [fond, fanartSrcNow(e.titleImage?.url)]) if (u) void decodeImage(u, P.INTENT_IMG).catch(() => {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charge, asleep, covering, idx, entries]);
 
   // Pre-translate EVERY carousel synopsis up front (the moment the list +
   // language are known), in parallel, so by the time the carousel auto-
@@ -945,16 +968,20 @@ function HeroBanner({
                       }`}
                     >
                       {e.coverImage?.extraLarge && !covering ? (
-                        <Image
-                          src={e.coverImage.extraLarge}
+                        // La taille de la case (126 px) : 230 px suffisent, la
+                        // grande (460 px, ~110 Ko) pour un ecran haute densite.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={coverUrl(e.coverImage, "card") ?? e.coverImage.extraLarge}
+                          srcSet={`${coverUrl(e.coverImage, "card") ?? e.coverImage.extraLarge} 1x, ${e.coverImage.extraLarge} 2x`}
+                          loading="lazy"
+                          decoding="async"
                           alt={
                             e.title?.english ||
                             e.title?.romaji ||
                             "thumbnail"
                           }
-                          fill
-                          sizes="126px"
-                          className="object-cover transition-transform duration-500 group-hover:scale-110"
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                       ) : (
                         <div className="absolute inset-0 bg-white/5" />
@@ -1001,15 +1028,51 @@ interface Image {
   medium: string;
 }
 
-export default function Home({
-  detail,
-  populars,
-  upComing,
-  firstTrend,
-  heroEntries,
-  thisSeason,
-  movies,
-}: HomeProps) {
+/** L'historique de l'appareil, un anime par ligne, le plus recent d'abord. */
+function readLocalHistory(): any[] {
+  let parsed: Record<string, any> | null = null;
+  try {
+    const raw = localStorage.getItem("artplayer_settings");
+    parsed = raw ? JSON.parse(raw) : null;
+  } catch {}
+  if (!parsed || typeof parsed !== "object") return [];
+  const arr = (Object.values(parsed) as any[]).sort(
+    (a: any, b: any) =>
+      new Date(b?.createdAt || 0).getTime() -
+      new Date(a?.createdAt || 0).getTime(),
+  );
+  const seenIds = new Set<string>();
+  const seenTitles = new Set<string>();
+  return arr.filter((entry: any) => {
+    if (entry?.aniId) {
+      const key = String(entry.aniId);
+      if (seenIds.has(key)) return false;
+      seenIds.add(key);
+      return true;
+    }
+    const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
+    if (!titleKey || seenTitles.has(titleKey)) return false;
+    seenTitles.add(titleKey);
+    return true;
+  });
+}
+
+export default function Home(pageProps: HomeProps) {
+  const {
+    detail,
+    populars,
+    upComing,
+    firstTrend,
+    heroEntries,
+    thisSeason,
+    movies,
+  } = pageProps;
+  /* Tout ce que la page affiche est dans son PREMIER rendu quand on y revient :
+     sinon sa hauteur change apres coup et Retour tombe au mauvais endroit. */
+  useEffect(() => {
+    gardeProps({ detail, populars, upComing, firstTrend, heroEntries, thisSeason, movies });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
   const { data: sessions }: any = useSession();
   const userSession: SessionTypes = sessions?.user;
   const { t } = useTranslation();
@@ -1033,23 +1096,25 @@ export default function Home({
     // Only this call feeds a carousel from the recommendations page.
     withRecs: true,
   });
-  const currentAnime = release;
   const currentLoading = releaseLoading;
   const planLoading = releaseLoading;
 
   const router = useRouter();
 
   const [schedules, setSchedules] = useState(null);
-  const [anime, setAnime] = useState([]);
+  const [anime, setAnime] = useState<any[]>(() => (dejaVenu() && upComing) || []);
 
-  const [recentAdded, setRecentAdded] = useState([]);
+  const [recentAdded, setRecentAdded] = useState<any[]>(() => recentConnu()?.data ?? []);
 
   async function getRecent() {
     const data = await fetch(`/api/v2/etc/recent/1`)
       .then((res) => res.json())
       .catch((err) => console.log(err));
 
-    setRecentAdded(data?.results);
+    // Un echec, ou une liste vide (AniList en panne), garde ce qui est affiche.
+    if (!data?.results?.length) return;
+    gardeRecent(data.results);
+    setRecentAdded(data.results);
   }
 
   useEffect(() => {
@@ -1061,7 +1126,8 @@ export default function Home({
   }, [userSession?.version]);
 
   useEffect(() => {
-    getRecent();
+    const connu = recentConnu();
+    if (!connu || Date.now() - connu.at > FRAIS_MS) getRecent();
   }, []);
 
   const update = () => {
@@ -1074,37 +1140,30 @@ export default function Home({
     }
   }, [upComing]);
 
-  const [releaseData, setReleaseData] = useState<any[]>([]);
-
-  useEffect(() => {
-    function getRelease() {
-      let releasingAnime: any[] = [];
-      let progress: any[] = [];
-      let seenIds = new Set<number>(); // Create a Set to store the IDs of seen anime
-      (release as any[]).forEach((list: any) => {
-        list.entries.forEach((entry: any) => {
-          if (
-            entry.media.status === "RELEASING" &&
-            !seenIds.has(entry.media.id)
-          ) {
-            releasingAnime.push(entry.media);
-            seenIds.add(entry.media.id); // Add the ID to the Set
-          }
-          progress.push(entry);
-        });
+  const [releaseData, prog] = useMemo(() => {
+    const releasingAnime: any[] = [];
+    const progress: any[] = [];
+    const seenIds = new Set<number>();
+    ((release || []) as any[]).forEach((list: any) => {
+      list.entries.forEach((entry: any) => {
+        if (entry.media.status === "RELEASING" && !seenIds.has(entry.media.id)) {
+          releasingAnime.push(entry.media);
+          seenIds.add(entry.media.id);
+        }
+        progress.push(entry);
       });
-      setReleaseData(releasingAnime);
-      if (progress.length > 0) setProg(progress);
-    }
-    getRelease();
+    });
+    return [releasingAnime, progress];
   }, [release]);
 
-  const [listAnime, setListAnime] = useState<any[] | null>();
-  const [planned, setPlanned] = useState<any[] | null>(null);
-  const [user, setUser] = useState<any[] | null>(null);
-  const [removed, setRemoved] = useState();
+  const [listAnime, planned] = useMemo(() => {
+    const de = (status: string): any[] =>
+      (userSession?.name && (release || []).find((l) => l.status === status)?.entries.map(({ media }) => media).filter(Boolean)) || [];
+    return [de("CURRENT"), de("PLANNING")];
+  }, [release, userSession?.name]);
 
-  const [prog, setProg] = useState<any[] | null>();
+  const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
+  const [removed, setRemoved] = useState();
 
   const popular = populars?.data;
 
@@ -1137,66 +1196,12 @@ export default function Home({
      Postgres (0,2 a 1,2 s, a chaque retour) pour des lignes sans anime, ni titre,
      ni image (368 sur 368, plus ecrites depuis le 30/07) : jamais affichables. */
   useEffect(() => {
-    const readLocalHistory = (): any[] => {
-      let parsed: Record<string, any> | null = null;
-      try {
-        const raw = localStorage.getItem("artplayer_settings");
-        parsed = raw ? JSON.parse(raw) : null;
-      } catch {}
-      if (!parsed || typeof parsed !== "object") return [];
-      const arr = (Object.values(parsed) as any[]).sort(
-        (a: any, b: any) =>
-          new Date(b?.createdAt || 0).getTime() -
-          new Date(a?.createdAt || 0).getTime(),
-      );
-      const seenIds = new Set<string>();
-      const seenTitles = new Set<string>();
-      return arr.filter((entry: any) => {
-        if (entry?.aniId) {
-          const key = String(entry.aniId);
-          if (seenIds.has(key)) return false;
-          seenIds.add(key);
-          return true;
-        }
-        const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
-        if (!titleKey || seenTitles.has(titleKey)) return false;
-        seenTitles.add(titleKey);
-        return true;
-      });
-    };
     const lis = () => setUser(readLocalHistory());
     lis();
     // Le compte vient de rendre l'historique d'un autre appareil.
     window.addEventListener("aniscroll:cloudPull", lis);
     return () => window.removeEventListener("aniscroll:cloudPull", lis);
   }, [removed]);
-
-  useEffect(() => {
-    async function userData() {
-      if (!userSession?.name) return;
-
-      const getMedia =
-        currentAnime.find((item) => item.status === "CURRENT") || null;
-      const listAnime = getMedia?.entries
-        .map(({ media }) => media)
-        .filter((media) => media);
-
-      const planned = currentAnime
-        .find((item) => item.status === "PLANNING")
-        ?.entries.map(({ media }) => media)
-        .filter((media) => media);
-
-      if (listAnime) {
-        setListAnime(listAnime);
-      }
-      if (planned) {
-        setPlanned(planned);
-      }
-    }
-    userData();
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userSession?.name, currentAnime]);
 
   function removeHtmlTags(text: string): string {
     return text?.replace(/<[^>]+>/g, "");

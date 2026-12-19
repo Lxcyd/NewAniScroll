@@ -88,6 +88,16 @@ function whenLoadedAll(): Promise<void> {
   return waitingAll;
 }
 
+/**
+ * Le travail de fond de _app (badges, synchro, code de la fiche et de l'apercu) :
+ * apres `load` + repos, 10 s au plus. Mesure le 19/12/2026 en 4G lente : ses ~30
+ * fichiers partaient a l'hydratation, pendant l'image principale de l'accueil,
+ * demandee a 0,35 s et arrivee a 4,4 s.
+ */
+export function apresChargement(): Promise<void> {
+  return Promise.race([whenLoadedAll(), new Promise<void>((r) => window.setTimeout(r, 10_000))]);
+}
+
 export function useAfterLoadAll(): boolean {
   const [ok, setOk] = useState(() => readyAll);
   useEffect(() => {

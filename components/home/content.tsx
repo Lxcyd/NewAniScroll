@@ -1,5 +1,5 @@
 import Link from "next/link";
-import React, { useState, useRef, useEffect, Fragment } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, Fragment } from "react";
 import Image from "next/image";
 import {
   ChevronRightIcon,
@@ -21,7 +21,8 @@ import { useEdgeFade } from "@/lib/ui/edgeFade";
 import { notify } from "@/lib/notifications/noticeStore";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
 import { coverUrl } from "@/lib/images/cover";
-import { useAfterLoad } from "@/lib/ui/afterLoad";
+import { useAfterLoad, useAfterLoadAll } from "@/lib/ui/afterLoad";
+import { dejaVenu, vue } from "@/lib/home/homeStore";
 import { useSheetCovering } from "@/lib/fiche/popupLinks";
 import { formatCountdownCompact } from "@/lib/utils/getTimes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
@@ -59,6 +60,9 @@ type UserDataTypes = {
   userProfileId: string;
   watchId: string;
 };
+
+// Le serveur ne connait pas useLayoutEffect (avertissement de React).
+const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Cartes visibles d'une rangée si sa mesure échoue (bureau : ~7). */
 const VISIBLE_CARDS = 8;
@@ -219,8 +223,20 @@ export default function Content({
      droite partent, en priorité BASSE. Les visibles gardent le chargement
      différé du navigateur : les faire partir toutes ensemble (15 au lieu de ~7)
      partageait le débit et une rangée atteinte vite arrivait vide. `visibleN`
-     est mesuré sur la rangée (~7 sur ordinateur, 2-3 sur téléphone). */
-  const [visibleN, setVisibleN] = useState<number | null>(null);
+     est mesuré sur la rangée (~7 sur ordinateur, 2-3 sur téléphone).
+     19/12/2026 : la page d'abord (`load` + repos), et seulement la rangée qu'on
+     a presque sous les yeux. A 1 200 px, trois rangées partaient d'un coup à
+     l'ouverture (75 affiches, 4,6 Mo), sans que personne n'ait défilé. */
+  const [revenu] = useState(dejaVenu);
+  const charge = useAfterLoadAll();
+  const [visibleN, setVisibleN] = useState<number | null>(() => (revenu ? vue.visibles[ids] ?? null : null));
+  useEffect(() => {
+    if (visibleN != null) vue.visibles[ids] = visibleN;
+  }, [ids, visibleN]);
+  // De retour : la rangée là où on l'avait laissée (lib/home/homeStore.ts).
+  useAvantPeinture(() => {
+    if (revenu && ref.current && vue.rangees[ids]) ref.current.scrollLeft = vue.rangees[ids];
+  }, [ids, revenu]);
   useEffect(() => {
     const el = ref.current;
     if (!el || visibleN != null) return;
@@ -236,15 +252,15 @@ export default function Content({
         setVisibleN(mesure());
         io.disconnect();
       },
-      { rootMargin: "1200px 0px" },
+      { rootMargin: "200px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
   }, [visibleN]);
   /** Chargement et priorité de la carte n°`idx` de la rangée. */
   const imgLoad = (idx: number) =>
-    visibleN == null || idx < visibleN
-      ? ({ loading: "lazy", fetchPriority: "auto" } as const)
+    visibleN == null || idx < visibleN || !charge
+      ? ({ loading: revenu && visibleN != null ? "eager" : "lazy", fetchPriority: "auto" } as const)
       : ({ loading: "eager", fetchPriority: "low" } as const);
 
   useEffect(() => {
@@ -281,6 +297,7 @@ export default function Content({
   };
 
   const handleScroll = (e: any) => {
+    vue.rangees[ids] = e.target.scrollLeft;
     const scrollLeft = e.target.scrollLeft > 31;
     const scrollRight =
       e.target.scrollLeft < e.target.scrollWidth - e.target.clientWidth;
