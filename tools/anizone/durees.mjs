@@ -41,8 +41,11 @@ const titres = (
 
 const acces = "acces" in args ? await installe() : null;
 const lus = new Map();
-const bilan = { titres: 0, dejaFaits: 0, lus: 0, rates: 0, statuts: {} };
+const bilan = { titres: 0, dejaFaits: 0, lus: 0, rates: 0, statuts: {}, perimes: [] };
 let deSuite = 0;
+// 404 = fichier remplace chez eux (leur copie entiere a change d'adresse), pas un
+// refus : trois dans un titre et on passe au suivant. Cinq titres de suite, la c'est une panne.
+let perimesDeSuite = 0;
 dehors: for (const slug of titres) {
   const eps = (
     await db.execute({
@@ -51,6 +54,7 @@ dehors: for (const slug of titres) {
       args: [slug],
     })
   ).rows;
+  let absents = 0;
   for (const e of eps) {
     if (faits.has(cleLien(e.src))) {
       bilan.dejaFaits++;
@@ -61,8 +65,10 @@ dehors: for (const slug of titres) {
       continue;
     }
     let s = null;
+    let statut = 0;
     try {
       const r = await fetch(e.v, { headers: { "User-Agent": UA, Referer: "https://anizone.to/" }, signal: AbortSignal.timeout(15_000) });
+      statut = r.status;
       bilan.statuts[r.status] = (bilan.statuts[r.status] || 0) + 1;
       s = r.ok ? dureeListe(await r.text()) : null;
     } catch (x) {
@@ -72,6 +78,17 @@ dehors: for (const slug of titres) {
       lus.set(cleLien(e.src), s);
       bilan.lus++;
       deSuite = 0;
+      perimesDeSuite = 0;
+    } else if (statut === 404) {
+      bilan.rates++;
+      await dors(ECART);
+      if (++absents < 3) continue;
+      bilan.perimes.push(slug);
+      if (++perimesDeSuite >= 5) {
+        console.log("5 titres de suite en 404 : arret (panne ou adresses changees)");
+        break dehors;
+      }
+      break;
     } else {
       bilan.rates++;
       if (++deSuite >= 10) {
