@@ -4277,6 +4277,7 @@ export default function UniversalPlayer({
     const MAX_RECOVERIES = 4; // within the rolling window before giving up
 
     let nonFatales = 0;
+    let refusSegment = 0;
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (!detail) return;
@@ -4327,6 +4328,18 @@ export default function UniversalPlayer({
          suit pas — on prepare le suivant sans rien interrompre. */
       if (!detail.fatal) {
         if (++nonFatales >= 2) emettreDoute("erreurs de chargement repetees");
+        /* Le CDN REFUSE le segment deux fois et aucune image n'est la : les
+           relances d'hls.js (1, 2, 4 s) laissaient l'ecran noir 11 s alors que
+           le lecteur suivant etait pret (megaplay en 429, 19/12/2026). Une fois
+           une image affichee, on garde toutes les relances. */
+        const refus = detail.response?.code || detail.response?.status;
+        if (
+          detail.details === "fragLoadError" &&
+          [401, 403, 404, 410, 429].includes(refus) &&
+          ++refusSegment >= 2 &&
+          (playerEl.querySelector<HTMLVideoElement>("video")?.readyState ?? 0) < 2
+        )
+          onError?.(`Stream HTTP ${refus}`);
         return;
       }
       const status = detail.response?.code || detail.response?.status;

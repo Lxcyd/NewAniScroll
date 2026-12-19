@@ -6,6 +6,7 @@
 //   SEED_LS='{"cle":"valeur"}' : localStorage pose avant la fiche (lecteur retenu, ordre des langues...).
 //   FRAMES=<dossier vide> : enregistre l'ecran image par image du clic a +3,5 s (ms.jpg), a lire avec frames-lumiere.py.
 //   TOUT=<fichier> : toutes les requetes (debut, fin, ms depuis l ouverture).
+//   MAX=30000 : attendre la 1re image jusque-la (bascule apres une panne), arret des qu elle parait.
 //   SURVOL=300 : duree du survol avant le clic (600 par defaut).
 //   DEPART=accueil EP=3 : lien de lecture pose sur l'accueil (« Continuer »), aucune fiche visitee.
 //   DEPART=lecture EP=3 : depuis la page de lecture de l'episode EP-1, clic dans sa liste d'episodes.
@@ -47,7 +48,8 @@ const cdp = (method, params = {}) => new Promise((res) => { const id = ++n; wait
 const ev = async (expr) => (await cdp("Runtime.evaluate", { expression: expr, returnByValue: true })).result?.result?.value;
 
 await cdp("Network.enable");
-if (process.env.BLOQUE) await cdp("Network.setBlockedURLs", { urls: process.env.BLOQUE.split(",") });
+// Les « Nouveautes » s'ouvrent sur un profil neuf et prennent le clic : toujours bloquees.
+await cdp("Network.setBlockedURLs", { urls: ["*changelog-popup*", ...(process.env.BLOQUE ? process.env.BLOQUE.split(",") : [])] });
 await cdp("Runtime.enable");
 await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
 await cdp("Page.enable");
@@ -152,7 +154,8 @@ if (MOBILE) {
 }
 let couvAvant = null;
 let tUrl = null, tVideo = null, tImage = null, tJoue = null, vuChargement = false, vuRoue = false, tBarre = null, tSquelette = null;
-for (let i = 0; i < 300 && !tJoue; i++) {
+const MAX = Number(process.env.MAX || 0);
+for (let i = 0; MAX ? Date.now() - t0 < MAX && !tImage : i < 300 && !tJoue; i++) {
   const s = await ev(`(() => { const v = [...document.querySelectorAll('video')].find(x => !/apercu/.test(x.currentSrc || x.src || '') && !(window.__src0 && x.currentSrc === window.__src0)); const zone = document.querySelector('[data-media-player], .aspect-video'); const tx = zone?.innerText || ''; return { quoi: (tx.match(/.{0,40}(Chargement|Loading).{0,40}/s) || [''])[0], p: location.pathname, v: !!v, rs: v ? v.readyState : -1, ct: v ? v.currentTime : 0, txt: /Chargement|Loading/.test(document.querySelector('[data-media-player], .aspect-video')?.innerText || ''), roue: !!document.querySelector('.aspect-video svg.animate-spin, .aspect-video [class*=spin]'), barre: !!document.querySelector('#nprogress .bar'), squelette: !!document.querySelector('[data-route-skeleton], .as-route-skeleton') }; })()`);
   const dt = Date.now() - t0;
   // Ce qui couvre la video, et la lumiere : une ligne a chaque changement.
@@ -189,7 +192,7 @@ if (process.env.FRAMES) {
   console.log(`IMAGES D'ECRAN : ${cadres.length}`);
 }
 {
-  const g = reqs.filter((r) => r.t >= tGeste && r.t <= t0 + (tJoue ?? 10000));
+  const g = reqs.filter((r) => r.t >= tGeste && r.t <= t0 + (tJoue ?? (MAX ? tImage ?? MAX : 10000)));
   const nb = (re) => g.filter((r) => re.test(r.url)).length;
   const mo = (x) => (x.reduce((s, r) => s + Number((fin.get(r.id) || "").match(/fini (\d+)/)?.[1] || 0), 0) / 1e6).toFixed(1);
   const v = await ev(`(() => { const x = document.querySelector('[data-media-player] video'); return x ? { ct: +x.currentTime.toFixed(2), h: x.videoHeight, q: location.search } : null; })()`);

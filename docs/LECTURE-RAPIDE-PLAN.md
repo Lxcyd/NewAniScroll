@@ -276,3 +276,15 @@ après le clic, médiane sur 5 titres :
   vidéo, image-clé comprise, vérifié à ffprobe) et attendait la suite au clic ; non
   reproduit depuis les adresses devinées. Avec le lecteur imposé et la piste son : la
   chauffe frembed a pris audio_1, le lecteur sans vidéo cachée audio_0.
+
+## Suite du 19/12/2026 — l'étage 5 est sur le site (dev)
+
+Porté : moteur commun, doute à 1 s, intention à 80 ms, abandon, page de lecture qui suit la chaîne,
+épisode suivant avec replis. Chiffres et essais retirés : `devlog/player.md`, 19/12/2026.
+
+Ouvert :
+- liste des épisodes de la fiche : ~1,1 s contre ~0,6 s depuis l'accueil, cause non trouvée (YouTube
+  bloqué n'y change rien de mesurable) ;
+- megaplay : le 429 de son CDN à notre Worker ; on bascule plus vite, on ne le répare pas ;
+- à mesurer une fois leurs copies locales finies : ansembed, anizone.
+- non testés : watch party, Firefox.

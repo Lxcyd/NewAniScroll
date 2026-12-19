@@ -409,14 +409,17 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false, prem
     if (!premier) setPlannedServer(info.id, candidats[0] || DEFAULT_SERVER_ID);
     const morts = new Set<string>();
     moi.candidats = candidats;
-    const sur = !!dispoConnue(info.id, resumeEp, "sub")?.ok.includes(candidats[0]);
+    const sur = presents(dispoConnue(info.id, resumeEp, "sub")).includes(candidats[0]);
     void warmChain(
       candidats,
       params,
       {
         signal: ac.signal,
         // Un lecteur que personne n'a vu marcher n'a pas droit a 2,5 s d'attente.
-        douteMs: premier ? undefined : chauffe5() ? DOUTE_MS : presse ? 600 : sur ? undefined : 900,
+        /* Fiche qui se charge, lecteur annonce present : on garde 2,5 s. A 1 s la
+           page elle-meme le retardait, et anizone etait prepare en double (3 a
+           6 Mo, 19/12/2026). */
+        douteMs: premier ? undefined : chauffe5() ? (presse || !sur ? DOUTE_MS : undefined) : presse ? 600 : sur ? undefined : 900,
         /* Le segment ENTIER du lecteur retenu, des la fiche, sur
            ordinateur seulement (decision de Luc, 10/12/2026) : mobile et
            economie de donnees le prennent a l'intention (warmWatchPath).

@@ -395,7 +395,12 @@ export class FragAvecMemoire {
       if (vol.etat === "echec") {
         /* Rien de livre : le chemin normal, comme si de rien n'etait. Sinon
            une erreur de chargement : hls.js retente le fragment. */
-        if (!envoye && !lotN) return void this.inner.load(contexte, config, rappels);
+        if (!envoye && !lotN) {
+          /* hls.js refuse un chargeur deja demarre (« Loader can only be used
+             once ») : sans cette remise a zero, aucune image (19/12/2026). */
+          stats.loading.start = 0;
+          return void this.inner.load(contexte, config, rappels);
+        }
         return void rappels.onError?.({ code: 0, text: "segment interrompu" }, contexte, null, stats);
       }
       pousse();
