@@ -26,11 +26,18 @@
  * pause (5 min, 20 min, 1 h, 3 h), les autres continuent. Une reponse ambigue
  * (5xx, delai, provisoire) n'ecrit jamais rien.
  *
+ * LA DUREE AU PASSAGE (19/12/2026, idee de Luc) : le controle d'un lecteur lit
+ * deja de quoi la connaitre. frembed : dans la reponse. ansembed / voir-anime :
+ * la page d'embed, dont la route ne demandait que l'en-tete (HEAD -> GET).
+ * megaplay : UNE lecture de plus, la liste des segments, sur leur CDN. Ecrite
+ * dans episode_runtimes. Une duree ratee ne change jamais un verdict.
+ *
  * BUDGETS (par machine et par passage) : --max sondes (Turso : 10 M d'ecritures
  * par mois pour tout le compte), --worker appels au Worker (100 000 par jour,
  * partages avec la lecture video de la prod), --minutes de travail.
  */
 import { appendFileSync, writeFileSync } from "node:fs";
+import { cleLien, dureeListe, dureePage, premiereVariante, sqlDuree } from "./duree.mjs";
 
 /* ── Le Worker : direct d'abord, compte et plafond ─────────────────────────
    La route passe par proxy.aniscroll.com pour anime-sama, megaplay, voir-anime…
@@ -77,7 +84,49 @@ const refererPour = (cible: string) => {
   if (/mewstream\.buzz|lostproject\.club|megaplay\.buzz|nexabloom\./.test(cible)) return "https://megaplay.buzz/";
   return new URL(cible).origin + "/";
 };
+/* Ce que les controles ont lu et qui porte la duree : pages d'embed et masters,
+   par adresse. Les promesses ne rejettent jamais (null = illisible). */
+const pagesLues = new Map<string, Promise<number | null>>();
+const mastersLus = new Map<string, Promise<string | null>>();
+const getSourcesEnVol = new Map<string, Promise<Response>>();
+const garde = <T>(m: Map<string, T>, k: string, v: T) => {
+  m.set(k, v);
+  if (m.size > 500) m.delete(m.keys().next().value!);
+};
+
 globalThis.fetch = (async (input: any, init: any = {}) => {
+  const href = typeof input === "string" ? input : input?.url || String(input);
+  /* La route demande « cette page existe-t-elle ? » (HEAD). On lit la page : meme
+     requete, meme statut, et la duree est dedans. La reponse part des les
+     en-tetes : une lecture lente ne peut pas changer le verdict. */
+  if (init?.method === "HEAD" && /^https?:\/\/(www\.)?(ansembed|voembed|vidmoly)\.[a-z]+\/embed-/i.test(href)) {
+    const r = await vraiFetch(input, { ...init, method: "GET" });
+    if (r.ok) garde(pagesLues, cleLien(href)!, r.text().then(dureePage).catch(() => null));
+    else void r.body?.cancel().catch(() => {});
+    return new Response(null, { status: r.status });
+  }
+  /* La route demande getSources DEUX fois a la fois (Worker et direct). Ici les
+     deux partent de la meme machine : une seule suffit. */
+  const gs = /megaplay\.buzz(?:\/|%2F)stream(?:\/|%2F)getSources(?:\?|%3F)id(?:=|%3D)(\d+)/i.exec(href)?.[1];
+  if (gs) {
+    let p = getSourcesEnVol.get(gs);
+    if (!p) {
+      p = parWorkerOuDirect(
+        `https://proxy.aniscroll.com/?url=${encodeURIComponent(`https://megaplay.buzz/stream/getSources?id=${gs}`)}`,
+        { signal: AbortSignal.timeout(10_000) },
+      );
+      getSourcesEnVol.set(gs, p);
+      void p.catch(() => {}).finally(() => getSourcesEnVol.delete(gs));
+    }
+    return (await p).clone();
+  }
+  const r = await parWorkerOuDirect(input, init);
+  const cible = href.startsWith("https://proxy.aniscroll.com") ? new URL(href).searchParams.get("url") : null;
+  if (r.ok && cible && /\/master\.m3u8/.test(cible)) garde(mastersLus, cible, r.clone().text().catch(() => null));
+  return r;
+}) as typeof fetch;
+
+async function parWorkerOuDirect(input: any, init: any = {}): Promise<Response> {
   const href = typeof input === "string" ? input : input?.url || String(input);
   if (!href.startsWith("https://proxy.aniscroll.com")) return vraiFetch(input, init);
   const q = new URL(href).searchParams;
@@ -107,13 +156,15 @@ globalThis.fetch = (async (input: any, init: any = {}) => {
   appelsWorker++;
   if (process.env.SONDES_TRACE_WORKER) console.error(`[worker] ${(cible || href).slice(0, 110)}`);
   return vraiFetch(input, init);
-}) as typeof fetch;
+}
 
 const { createClient } = await import("@libsql/client");
 const { source, lis } = await import("./source-locale.mts");
 const { construisCarte } = await import("../../lib/db/carteLecteurs");
 const { frembedPeutAvoir } = await import("../../lib/db/frembedCatalog");
 const { DISPO_VERSION } = await import("../../lib/watch/dispo");
+const { serverToHost } = await import("../../lib/hostRegistry.js");
+const { ouvreEncMegaplay } = await import("../../lib/extractors.js");
 const SERVERS: any[] = (await import("../../lib/servers.js")).default as any;
 
 /* TURSO A SES TROUS (18/12/2026, passage de 19:40) : un 502 sur une simple
@@ -259,13 +310,143 @@ const malDe = new Map<number, number>();
 const { megaplayPage } = await import("./megaplay-leger.mts");
 const megaplayLeger = (ani: number, ep: number) => megaplayPage(ani, malDe.get(ani) || null, ep, fetchMegaplay);
 
-/** Le verdict d'une sonde, quel que soit le chemin. */
-async function verdictDe(server: string, ani: number, ep: number): Promise<{ verdict: "ok" | "absent" | null; detail: string; refus?: boolean }> {
-  if (LOCAL && server === "megaplay") return megaplayLeger(ani, ep);
+/** Le verdict d'une sonde, quel que soit le chemin. `duree` : a appeler si « ok ». */
+async function verdictDe(
+  server: string,
+  ani: number,
+  ep: number,
+): Promise<{ verdict: "ok" | "absent" | null; detail: string; refus?: boolean; duree?: () => Promise<number | null> }> {
+  if (LOCAL && server === "megaplay") {
+    const v = await megaplayLeger(ani, ep);
+    return { ...v, duree: () => dureeMegaplayLeger(v.id) };
+  }
   try {
-    return lis(await source(server, ani, ep, "sub")) as any;
+    const r = await source(server, ani, ep, "sub");
+    return { ...(lis(r) as any), duree: () => dureeDe(r.body) };
   } catch (x: any) {
     return { verdict: null, detail: x?.message || "erreur" };
+  }
+}
+
+/* ── La duree de l'episode, avec ce que le controle vient de lire ──────── */
+const SANS_DUREE = !!args["sans-duree"];
+const MEGAPLAY = { "User-Agent": UA_DIRECT, Referer: "https://megaplay.buzz/" };
+const lisTexte = async (u: string, headers: any) => {
+  const r = await vraiFetch(u, { headers, signal: AbortSignal.timeout(10_000) });
+  return r.ok ? await r.text() : null;
+};
+/* LE CDN DE MEGAPLAY refuse (429) au-dela de ~2,5 requetes par seconde et par IP
+   (mesure du 19/12/2026 : 322 durees ratees sur 553 a pleine vitesse, 0 sur 60 a
+   allure calme). D'ou une file a part, a debit fixe, que les verdicts
+   n'attendent pas ; pleine, elle laisse la duree au prochain passage. */
+const CDN_ECART_MS = 700;
+const CDN_FILE_MAX = 40;
+let cdnProchain = 0;
+const enFile = new Set<Promise<void>>();
+async function lisCdn(u: string): Promise<{ status: number; texte: string | null }> {
+  const t = Math.max(Date.now(), cdnProchain);
+  cdnProchain = t + CDN_ECART_MS;
+  if (t > Date.now()) await new Promise((r) => setTimeout(r, t - Date.now()));
+  const r = await vraiFetch(u, { headers: MEGAPLAY, signal: AbortSignal.timeout(10_000) });
+  if (r.status === 429) cdnProchain = Math.max(cdnProchain, Date.now() + 10_000);
+  return { status: r.status, texte: r.ok ? await r.text() : null };
+}
+/** Duree d'un flux megaplay : la liste d'une variante. Son nom est toujours le
+ *  meme ; on ne lit le master que s'il ne l'est pas. */
+async function dureeFlux(master: string): Promise<number | null> {
+  let t = await mastersLus.get(master);
+  if (!t && /\/master\.m3u8/.test(master)) {
+    const d = await lisCdn(new URL("index-f1-v1-a1.m3u8", master).href);
+    if (d.status === 429) return null;
+    const s = dureeListe(d.texte);
+    if (s) return s;
+  }
+  t ??= (await lisCdn(master)).texte;
+  if (!t) return null;
+  const v = premiereVariante(t, master);
+  return dureeListe(v ? (await lisCdn(v)).texte : t);
+}
+/* Deja connues : le fichier de megaplay ne change guere, on ne relit pas. */
+const dejaMegaplay = new Map<string, Promise<Set<number>>>();
+const dejaLa = (mal: number, lang: string) => {
+  const k = `${mal}|${lang}`;
+  let p = dejaMegaplay.get(k);
+  if (!p) {
+    p = db
+      .execute({
+        sql: "SELECT episode FROM episode_runtimes WHERE mal_id = ? AND lang = ? AND host = 'megaplay' AND source = 'veille'",
+        args: [mal, lang],
+      })
+      .then((r: any) => new Set<number>(r.rows.map((x: any) => Number(x.episode))))
+      .catch(() => new Set<number>());
+    dejaMegaplay.set(k, p!);
+  }
+  return p!;
+};
+/** Leur limiteur repond 503 une fois sur quatre en rafale ; la route compte alors
+ *  le lecteur present sans avoir lu la page. Une relecture, une seule, plus tard. */
+async function dureeEmbed(u: string): Promise<number | null> {
+  const lue = pagesLues.get(cleLien(u)!);
+  if (lue) return lue;
+  await new Promise((r) => setTimeout(r, 4_000));
+  return dureePage(await lisTexte(u, { "User-Agent": UA_DIRECT }));
+}
+async function dureeDe(b: any): Promise<number | null> {
+  const x = b?.clientExtract;
+  if (x) {
+    // Episode en deux parties : la somme, ou rien s'il en manque une.
+    const parties: (number | null)[] = [];
+    for (const u of x.embedUrls || [x.embedUrl]) parties.push(await dureeEmbed(u));
+    return parties.length && parties.every((s) => s) ? parties.reduce((a: number, s: any) => a + s, 0) : null;
+  }
+  const f = b?.streams?.[0];
+  for (const t of Object.values(f?.manifestes || {})) {
+    const s = dureeListe(t);
+    if (s) return s;
+  }
+  return b?.referer === MEGAPLAY.Referer && f?.url ? dureeFlux(f.url) : null;
+}
+/** Mode local : la sonde legere ne lit que la page, il faut getSources en plus. */
+async function dureeMegaplayLeger(id?: string): Promise<number | null> {
+  if (!id) return null;
+  const r = await fetchMegaplay(`https://megaplay.buzz/stream/getSources?id=${id}`, {
+    headers: { ...MEGAPLAY, "X-Requested-With": "XMLHttpRequest" },
+    signal: AbortSignal.timeout(20_000),
+  });
+  const u = r.ok ? ouvreEncMegaplay((await r.json())?.enc) : null;
+  return u ? dureeFlux(u) : null;
+}
+const durees: any[] = [];
+async function releveDuree(server: string, ani: number, ep: number, releve?: () => Promise<number | null>) {
+  const mal = malDe.get(ani);
+  const cible = serverToHost(server);
+  if (SANS_DUREE || !releve || !mal || !cible) return;
+  const b = etats.get(server)!.bilan;
+  if (cible.host === "megaplay") {
+    if ((await dejaLa(mal, cible.lang)).has(ep)) return;
+    if (enFile.size >= CDN_FILE_MAX) return void b.dureesReportees++;
+    const p: Promise<void> = noteDuree(server, ani, mal, ep, cible, releve).finally(() => enFile.delete(p));
+    enFile.add(p);
+    return;
+  }
+  await noteDuree(server, ani, mal, ep, cible, releve);
+}
+async function noteDuree(server: string, ani: number, mal: number, ep: number, cible: any, releve: () => Promise<number | null>) {
+  const b = etats.get(server)!.bilan;
+  const s = await releve().catch(() => null);
+  if (!s) return void b.sansDuree++;
+  b.durees++;
+  durees.push(sqlDuree(mal, ep, cible.lang, cible.host, s));
+  if (args["trace-durees"]) appendFileSync(String(args["trace-durees"]), JSON.stringify({ ani, mal, ep, server, s }) + "\n");
+}
+async function ecrisDurees(force = false) {
+  if (!durees.length || (!force && durees.length < 50)) return;
+  const lot = durees.splice(0);
+  if (DRY) return;
+  try {
+    await db.batch(lot, "write");
+  } catch (e: any) {
+    console.log(`  ✗ ${lot.length} duree(s) perdues (${String(e?.message ?? e).slice(0, 80)})`);
   }
 }
 
@@ -297,12 +478,12 @@ type Etat = {
   pauses: number;
   absentsRetenus: { ani: number; ep: number }[];
   ambigusDeSuite: number;
-  bilan: { ok: number; absent: number; ambigu: number; jetes: number; pannes: number; temoins: number };
+  bilan: { ok: number; absent: number; ambigu: number; jetes: number; pannes: number; temoins: number; durees: number; sansDuree: number; dureesReportees: number };
 };
 const etats = new Map<string, Etat>(
   SONDES.map((s) => [
     s,
-    { pauseJusqua: 0, pauses: 0, absentsRetenus: [], ambigusDeSuite: 0, bilan: { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, temoins: 0 } },
+    { pauseJusqua: 0, pauses: 0, absentsRetenus: [], ambigusDeSuite: 0, bilan: { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, temoins: 0, durees: 0, sansDuree: 0, dureesReportees: 0 } },
   ]),
 );
 const PAUSES_MS = [5, 20, 60, 180].map((m) => m * 60_000);
@@ -432,6 +613,7 @@ async function sonde(server: string, ani: number, ep: number) {
     ecritures.push({ ani, ep, server, ok: 1 });
     e.bilan.ok++;
     e.ambigusDeSuite = 0;
+    await releveDuree(server, ani, ep, v.duree);
   } else if (v.verdict === "absent") {
     e.absentsRetenus.push({ ani, ep });
     if (new Set(e.absentsRetenus.map((a) => a.ani)).size >= 5 || e.absentsRetenus.length >= 40) await verifie(server);
@@ -440,6 +622,7 @@ async function sonde(server: string, ani: number, ep: number) {
     if (++e.ambigusDeSuite >= 5) await verifie(server);
   }
   await ecrisEnAttente();
+  await ecrisDurees();
 }
 
 /* ── Les titres, par popularite, une tranche par machine ───────────────── */
@@ -773,6 +956,8 @@ if (ids.length) {
 // Fin : les absents encore retenus passent par le temoin.
 for (const [s, e] of etats) if (e.absentsRetenus.length) await verifie(s);
 await ecrisEnAttente(true);
+await Promise.all(enFile);
+await ecrisDurees(true);
 
 bilan.sondes = sondes;
 bilan.ecrits = ecrits;

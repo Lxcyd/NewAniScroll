@@ -156,16 +156,16 @@ jobs:
             const { owner, repo } = context.repo;
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             const total = (k) => bilans.reduce((s, b) => s + (b[k] || 0), 0);
-            let resume = `${bilans.length}/4 machines, ${total("sondes")} sondes, ${total("titres")} titres, ${total("appelsWorker")} appels Worker, ${total("reportes")} reportes\n\n| lecteur | ok | absent | ambigu | jetes | pannes | en panne a la fin |\n|---|--:|--:|--:|--:|--:|--:|\n`;
+            let resume = `${bilans.length}/4 machines, ${total("sondes")} sondes, ${total("titres")} titres, ${total("appelsWorker")} appels Worker, ${total("reportes")} reportes\n\n| lecteur | ok | absent | ambigu | jetes | pannes | en panne a la fin | durees | sans duree | reportees |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n`;
             const parLecteur = {};
             for (const b of bilans)
               for (const [s, x] of Object.entries(b.lecteurs || {})) {
-                const p = (parLecteur[s] ||= { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, enPanne: 0 });
-                for (const k of ["ok", "absent", "ambigu", "jetes", "pannes"]) p[k] += x[k] || 0;
+                const p = (parLecteur[s] ||= { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, durees: 0, sansDuree: 0, dureesReportees: 0, enPanne: 0 });
+                for (const k of ["ok", "absent", "ambigu", "jetes", "pannes", "durees", "sansDuree", "dureesReportees"]) p[k] += x[k] || 0;
                 if (x.enPauseFin) p.enPanne++;
               }
             for (const [s, p] of Object.entries(parLecteur))
-              resume += `| ${s} | ${p.ok} | ${p.absent} | ${p.ambigu} | ${p.jetes} | ${p.pannes} | ${p.enPanne}/${bilans.length} |\n`;
+              resume += `| ${s} | ${p.ok} | ${p.absent} | ${p.ambigu} | ${p.jetes} | ${p.pannes} | ${p.enPanne}/${bilans.length} | ${p.durees} | ${p.sansDuree} | ${p.dureesReportees} |\n`;
             await core.summary.addRaw(resume).write();
             if (!bilans.length) return core.setFailed("aucun bilan de machine");
             const LABEL = "veille-lecteurs";

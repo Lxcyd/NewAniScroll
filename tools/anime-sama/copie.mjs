@@ -24,6 +24,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
+import { cleLien, dureePage, ecrisLiens } from "../sondes/duree.mjs";
 import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 
 const JOURS_VIE = 14;
@@ -295,6 +296,11 @@ async function direct(url) {
   }
 }
 const flux = (t) => /master\.m3u8|sources\s*:/.test(t);
+/* La page lue pour savoir si le lien vit porte aussi la duree de la video
+   (19/12/2026) : relevee au passage, reliee aux episodes par
+   tools/sondes/durees-copies.mjs. */
+const dureesLues = new Map();
+const noteDuree = (url, html) => { const s = dureePage(html); if (s) dureesLues.set(cleLien(url), s); };
 
 /* ── Le TEMOIN : un 404 n'est une mort que si un lien vivant repond encore ──
    Lecon du 30/10/2026 (bis) : apres la rafale, ansembed a BLOQUE l'IP du PC et
@@ -385,14 +391,14 @@ async function vieUneFois(pseudoOuUrl) {
   try {
     if (bloque) return "inconnu:bloque";
     let r = await direct(url);
-    if (r.status === 200 && flux(r.texte)) return "vivant";
+    if (r.status === 200 && flux(r.texte)) { noteDuree(url, r.texte); return "vivant"; }
     // Encore en cours d'encodage chez eux (Shugo Chara, 30/10) : ni jouable, ni mort.
     if (r.status === 200 && /<title>\s*Video Processing/i.test(r.texte)) return "traitement";
     if (r.status === 404) {
       await dors(2000);
       r = await direct(url);
       if (r.status === 404) return (await mortConfirmee("direct")) ? "mort" : "bloque";
-      if (r.status === 200 && flux(r.texte)) return "vivant";
+      if (r.status === 200 && flux(r.texte)) { noteDuree(url, r.texte); return "vivant"; }
     }
     /* Toute autre reponse (delai depasse, 403, 429, 5xx) : la mesure du 30/10
        montre qu'ansembed RALENTIT puis se tait apres ~150 requetes par IP en
@@ -542,6 +548,7 @@ function noterChangement(cle, avant, apres) {
 /** Une ligne par panneau ; n'ecrit que si le CONTENU a change (empreinte sans les dates). */
 async function ecrire(fiches, empreintes, vivantsAvant) {
   if (!db) return 0;
+  await ecrisLiens(db, dureesLues);
   const ops = [];
   for (const f of fiches) {
     for (const p of f.panneaux || []) {

@@ -4415,3 +4415,18 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   telechargement. Piste : lire le morceau au fil de l'eau au lieu de l'attendre entier.
 - « Segment annule puis redemande » : pas reproduit, rien change.
 - Bancs `/lab/lecture` et `/lab/fiche-popup` retires (portes sur le site ; tout est dans git).
+
+## 19/12/2026 — La duree de chaque episode, relevee pendant le controle des lecteurs
+
+- `tools/sondes/veille.mts` ecrit dans `episode_runtimes` la duree de chaque « ok » (idee de Luc : le controle
+  la lit deja). frembed : 0 requete de plus ; ansembed / voir-anime : HEAD -> GET, meme taux de refus ;
+  megaplay : une liste de segments. Verdicts identiques sur 91 sondes, 71 durees sur 71.
+- Les copies de nuit notent la duree par LIEN (`lien_duree`) ; `tools/sondes/durees-copies.mjs` relie aux
+  episodes par `player_map` verifie. anizone : `seed.mjs`, et `tools/anizone/durees.mjs` pour l'existant.
+- Cle de la table refaite `(mal_id, lang, host, episode)` : l'ancienne lisait tous les lecteurs pour une
+  saison. Ancienne table gardee : `episode_runtimes_avant_1219`. Meme SQL cote prod.
+- Deux pieges : la route compte « present » un embed en 503 (limiteur), donc sans page lue — une relecture
+  4 s apres ; le CDN de megaplay rend 429 au-dela de ~2,5 requetes/s — file a part, que les verdicts
+  n'attendent pas.
+- Pages d'embed : secondes tronquees, rangees a +0,5 s ; seuil d'envoi des visiteurs porte de 0,5 a 1,5 s.
+- Plan, etat et reste a faire : `docs/DUREES-EPISODES-PLAN.md`.

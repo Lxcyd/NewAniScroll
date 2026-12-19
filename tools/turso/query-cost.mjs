@@ -156,6 +156,16 @@ const CASES = [
     max: 10,
   },
   {
+    /* One Piece : le pire cas. Avec `episode` avant `host` dans la cle, la saison
+       d'un lecteur lisait les lignes de tous (19/12/2026). */
+    name: "durees d'une saison sur un lecteur (episode_runtimes)",
+    db: "cache",
+    source: ["lib/db/episodeRuntimes.ts", "WHERE mal_id = ? AND lang = ? AND host = ?"],
+    sql: "SELECT episode, seconds FROM episode_runtimes WHERE mal_id = ? AND lang = ? AND host = ?",
+    args: [21, "vostfr", "megaplay"],
+    max: 2_000,
+  },
+  {
     name: "carte des lecteurs : verdicts (ep_hosts)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?"],

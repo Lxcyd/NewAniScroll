@@ -15,7 +15,7 @@
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-export type VerdictLeger = { verdict: "ok" | "absent" | null; detail: string; refus?: boolean };
+export type VerdictLeger = { verdict: "ok" | "absent" | null; detail: string; refus?: boolean; id?: string };
 
 export async function megaplayPage(ani: number, mal: number | null, ep: number, f: typeof fetch = fetch): Promise<VerdictLeger> {
   const routes = [mal ? `https://megaplay.buzz/stream/mal/${mal}/${ep}/sub` : null, `https://megaplay.buzz/stream/ani/${ani}/${ep}/sub`].filter(
@@ -40,7 +40,8 @@ export async function megaplayPage(ani: number, mal: number | null, ep: number, 
       continue;
     }
     const html = await r.text();
-    if (/data-id="\d+"/.test(html) || /<title>\s*File\s+\d+/i.test(html)) return { verdict: "ok", detail: "page" };
+    const id = /data-id="(\d+)"/.exec(html)?.[1];
+    if (id || /<title>\s*File\s+\d+/i.test(html)) return { verdict: "ok", detail: "page", id };
     if (/<title>\s*Error\s*-\s*MegaPlay/i.test(html) && /Error Code/i.test(html)) {
       erreurs++;
       continue;

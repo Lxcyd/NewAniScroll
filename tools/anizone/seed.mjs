@@ -35,6 +35,7 @@ import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { createClient } from "@libsql/client";
 import { loadEnv } from "../turso/lib.mjs";
 import { apparie, base, Bloque, capture, ecrisEpisode, indexComplet, lisEpisode, norm, reglages, tables, trouve } from "../../lib/anizone/core.mjs";
+import { cleLien, dureeListe, ecrisLiens } from "../sondes/duree.mjs";
 import { installe } from "./transport.mjs";
 
 loadEnv();
@@ -180,7 +181,7 @@ async function serie(slug, depuis = 1) {
     let cap;
     for (let essai = 0; !cap; essai++) {
       try {
-        cap = await capture(slug, ep);
+        cap = await capture(slug, ep, { duree: true });
         succes();
       } catch (e) {
         if (e instanceof Bloque) throw e;
@@ -201,6 +202,8 @@ async function serie(slug, depuis = 1) {
         try {
           await ecrisEpisode(db, slug, ep, cap);
           ecrit = true;
+          const s = dureeListe(cap.liste);
+          if (s) await ecrisLiens(db, new Map([[cleLien(cap.ep.src), s]]));
         } catch (e) {
           console.log(`  ✗ ${slug}/${ep} : ecriture Turso (${e?.cause?.code || e?.code || e.message})`);
           if (!essai) await dort(5_000);

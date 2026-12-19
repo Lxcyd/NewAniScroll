@@ -27,6 +27,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
+import { cleLien, dureePage, ecrisLiens } from "../sondes/duree.mjs";
 import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 import { lireMeta, ancrer as ancrerParEmpreinte } from "./empreinte.mjs";
 
@@ -157,6 +158,11 @@ async function direct(url) {
   } catch { return { status: 0, texte: "" }; }
 }
 const flux = (t) => /master\.m3u8|sources\s*:/.test(t);
+/* La page lue pour savoir si le lien vit porte aussi la duree de la video
+   (19/12/2026) : relevee au passage, reliee aux episodes par
+   tools/sondes/durees-copies.mjs. */
+const dureesLues = new Map();
+const noteDuree = (url, html) => { const s = dureePage(html); if (s) dureesLues.set(cleLien(url), s); };
 // Frieren 1 et One Piece 1 (vostfr), lus sur leurs pages le 31/10/2026.
 const TEMOINS_DEFAUT = ["https://voembed.net/embed-oqqsbnualojj.html", "https://voembed.net/embed-symfsv4m2h5a.html"];
 let temoin = null, bloque = false;
@@ -206,13 +212,13 @@ async function vieUneFois(url) {
   try {
     if (bloque) return "inconnu:bloque";
     let r = await direct(url);
-    if (r.status === 200 && flux(r.texte)) return "vivant";
+    if (r.status === 200 && flux(r.texte)) { noteDuree(url, r.texte); return "vivant"; }
     if (r.status === 200 && /<title>\s*Video Processing/i.test(r.texte)) return "traitement";
     if (r.status === 404) {
       await dors(2000);
       r = await direct(url);
       if (r.status === 404) { temoinCache = [0, false]; return (await temoinVivant()) ? "mort" : "bloque"; }
-      if (r.status === 200 && flux(r.texte)) return "vivant";
+      if (r.status === 200 && flux(r.texte)) { noteDuree(url, r.texte); return "vivant"; }
     }
     temoinCache = [0, false];
     if (!(await temoinVivant())) return "bloque";
@@ -268,6 +274,7 @@ async function ecrire(p, avant) {
   const contenu = JSON.stringify([p.lastmod, p.romaji, p.natif, p.type, p.debut, p.anilist, p.ancre,
     Object.entries(p.episodes).map(([n, e]) => [n, e[0], e[1], e[2]])]);
   const empreinte = createHash("sha1").update(contenu).digest("hex").slice(0, 16);
+  if (dureesLues.size >= 100) await ecrisLiens(db, dureesLues);
   // Rien de change et aucun controle pendant ce passage : rien a ecrire.
   if (avant?.empreinte === empreinte && !Object.values(p.episodes).some((e) => e[3] >= DEBUT || e[4] >= DEBUT)) return 0;
   const vAvant = avant ? Number(avant.nb_vivants) : undefined;
@@ -451,6 +458,7 @@ let k = 0;
 await Promise.all(Array.from({ length: Number(args.concurrence || 6) }, async () => {
   while (k < tPages.length) await traiter(tPages[k++]);
 }));
+await ecrisLiens(db, dureesLues);
 const duree = Math.round((Date.now() - t0) / 1000);
 console.log(`\nbilan ${JSON.stringify(bilan)}`);
 console.log(`requetes : voir-anime ${compteur.va} (erreurs ${compteur.vaErreurs}), voembed ${compteur.vie}, AniList ${compteur.anilist} — ${duree} s`);

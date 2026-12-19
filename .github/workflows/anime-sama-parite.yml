@@ -239,6 +239,15 @@ jobs:
         # --imposer : la page alignee sur AniList (ancre titre+date, nombres
         # d'episodes exacts) l'emporte sur la devinette par titres du resolveur.
         run: node tools/voir-anime/parite.mjs --corriger=3000 --imposer --direct --md="$GITHUB_STEP_SUMMARY" || true
+      # Les durees lues pendant les controles de la nuit (lien_duree), reliees aux
+      # episodes une fois les correspondances a jour. Aucune requete aux lecteurs.
+      - name: Durees des episodes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: node tools/sondes/durees-copies.mjs
 
   # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
   # Entretient `player_map` : reprend les lignes `heuristic` et celles dont

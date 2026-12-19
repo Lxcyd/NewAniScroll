@@ -124,6 +124,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-19 — **La duree de chaque episode, par lecteur** : relevee par la veille au moment ou elle verifie le lecteur, par les copies de nuit et par `seed.mjs` ; cle de `episode_runtimes` refaite, CDN megaplay limite a ~2,5 requetes/s
 - 2026-12-15 — **Banc de lecture par étages** (`/fr/lab/lecture`, `banc-lecture.mjs`) : du clic à la 1re image sans la fiche, 1,7 à 4,8 s ; `/source` (0,5-1,3 s) et le 1er segment (0,4-2,5 s) font l'essentiel ; anizone natif charge ses 4 fichiers un par un → [player](player.md)
 - 2026-12-14 — **Copies des lecteurs à l'heure, adresse la plus rapide gagnante** : les crons GitHub partaient avec 8 à 16 h de retard (dernier épisode sorti prêt pour 39 séries sur 49, 44 après rattrapage) ; option `frais`, adresses anime-sama apprises par une seule machine ; la carte et `/source` font la course → [player](player.md)
 - 2026-12-14 — **Sauts de 5 s sur anizone** : le lecteur natif de Chrome n'a que ~10 s d'avance ; on range les segments voisins dans le cache HTTP (`suisNatif`), 0,8-1,4 s → ~0,1 s, rien sur une ligne lente → [player](player.md)
