@@ -76,6 +76,28 @@ function trackPlayed(key: string, time: number): { w: number; s: number } {
   return a;
 }
 
+/**
+ * UNE SERIE TERMINEE REPART DE 0 (19/12/2026, Luc), sauf « En revisionnage ».
+ * Les ids des series au statut Termine, tenus par lib/list/finies ; cle absente :
+ * la reprise habituelle. Prefixe a point : hors de la sauvegarde du compte.
+ * La meme regle est ecrite en ES5 dans lib/watch/earlySource.ts (IMAGE_SCRIPT).
+ */
+export const FINIES_KEY = "aniscroll.finies";
+export const FINIES_EVENT = "aniscroll:finies";
+/** La seance en cours garde sa position : recharger ne renvoie pas a 0. */
+export const SEANCE_MS = 30 * 60_000;
+
+let finies: { texte: string | null; ids: Set<number> } = { texte: null, ids: new Set() };
+function serieFinie(aniId: number | string): boolean {
+  try {
+    const texte = localStorage.getItem(FINIES_KEY);
+    if (texte !== finies.texte) finies = { texte, ids: new Set(JSON.parse(texte || "[]")) };
+    return finies.ids.has(Number(aniId));
+  } catch {
+    return false;
+  }
+}
+
 /** Sous une minute réellement regardée, un épisode n'est pas « vu ». */
 export const GLANCE_SECONDS = 60;
 
@@ -246,6 +268,13 @@ export function getResumeTime(
   if (!entry) return 0;
   if (isCompleted(entry)) return 0;
   if (entry.time < MIN_SAVE_SECONDS) return 0;
+  if (serieFinie(aniId)) {
+    /* Deja lu dans cette page (changement de lecteur) : ou l'on en est, pas
+       l'ancienne position, que la base garde tant qu'une minute n'est pas revue. */
+    const ici = played.get(progressKey(aniId, episode));
+    if (ici) return ici.t < MIN_SAVE_SECONDS ? 0 : Math.round(ici.t * 100) / 100;
+    if (Date.now() - entry.updatedAt > SEANCE_MS) return 0;
+  }
   /* Au centieme : le navigateur arrondit `currentTime`, et le lecteur compare
      la position atteinte a celle-ci A L'EGALITE (un ecart = un saut de plus). */
   return Math.round(entry.time * 100) / 100;

@@ -365,6 +365,21 @@ function HoverPreviewGate() {
   return pointer ? <HoverPreviewProvider /> : null;
 }
 
+/** Les ids des series terminees, pour la reprise a 0 (lib/list/finies). */
+function FiniesBootstrap() {
+  const { data: session, status } = useSession();
+  const nom = (session as any)?.user?.name as string | undefined;
+  useEffect(() => {
+    if (status === "loading") return;
+    const maj = () => void import("@/lib/list/finies").then((m) => m.majFinies(nom)).catch(() => {});
+    maj();
+    const evts = ["aniscroll:localList:change", "aniscroll:userlist", "aniscroll:cloudPullDone"];
+    evts.forEach((e) => window.addEventListener(e, maj));
+    return () => evts.forEach((e) => window.removeEventListener(e, maj));
+  }, [nom, status]);
+  return null;
+}
+
 function CloudSyncBootstrap() {
   const { data: session, status } = useSession();
   const { t } = useTranslation();
@@ -949,6 +964,7 @@ export default function App({
                 <SessionBridge />
                 <SyncBootstrap />
                 <CloudSyncBootstrap />
+                <FiniesBootstrap />
                 <BadgesBootstrap />
                 {/* La notification d'achievement. Comme <NoticeStack/>, elle
                     vit HORS de <Component> : un badge peut tomber pendant une

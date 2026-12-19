@@ -59,6 +59,7 @@
 /** Ou la promesse attend. Un seul objet, remplace a chaque chargement. */
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { FREMBED_CATALOG_KEY } from "./frembedCatalog";
+import { FINIES_KEY, SEANCE_MS } from "./progress";
 
 export const EARLY_SOURCE_KEY = "__asEarlySource";
 
@@ -87,11 +88,13 @@ export type EarlySource = { url: string; promise: Promise<Response> };
  * source. `pose` la met dans le cadre du lecteur
  * rendu par le serveur ([data-image-depart]) ; la page la reprend ensuite
  * (`adopteImageDepart`). Un lien horodate vise ailleurs : rien.
- * Position : meme regle que getResumeTime.
+ * Position (P, lue aussi par NATIF_SCRIPT) : meme regle que getResumeTime,
+ * serie terminee comprise.
  */
 const IMAGE_SCRIPT = `var P=0,cle=aniId+":"+ep+":"+s+":"+sub,pose=null;
 try{var g0=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
-if(g0&&g0.time>=5&&!(g0.duration&&g0.time>=g0.duration-30))P=Math.round(g0.time*100)/100;}catch(e){}
+if(g0&&g0.time>=5&&!(g0.duration&&g0.time>=g0.duration-30))P=Math.round(g0.time*100)/100;
+if(P&&Date.now()-g0.updatedAt>${SEANCE_MS}&&JSON.parse(localStorage.getItem("${FINIES_KEY}")||"[]").indexOf(+aniId)>=0)P=0;}catch(e){}
 if(!/[?&]tf?=/.test(location.search))pose=function(src,w,h){
 if(!w||!h)return;
 var k=Math.min(1,1920/w),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
@@ -122,8 +125,7 @@ var ha=window.__asNatifHaut;if(typeof ha!=="boolean"){var cx=navigator.connectio
 var vs=n.variants||[],hd=[],v=null;for(i=0;i<vs.length;i++)if(+((vs[i].inf.match(/RESOLUTION=\\d+x(\\d+)/)||[])[1]||0)>=720)hd.push(vs[i]);
 if(!hd.length)hd=vs;var bw=function(x){return +((x.inf.match(/BANDWIDTH=(\\d+)/)||[])[1]||0);};
 for(i=0;i<hd.length;i++)if(!v||(ha?bw(hd[i])>bw(v):bw(hd[i])<bw(v)))v=hd[i];
-var deb=true;try{var pg=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
-if(pg&&pg.time>=5&&!(pg.duration&&pg.time>=pg.duration-30))deb=false;}catch(e){}
+var deb=!P;
 var l=[v&&v.uri,a&&a.uri],z=window.__asNatifPre=window.__asNatifPre||[];
 var go=function(x){if(z.indexOf(x)>=0)return;z.push(x);fetch(x,{mode:"no-cors",credentials:"include",priority:"low"}).catch(function(){});};
 for(i=0;i<2;i++){if(!l[i])continue;go(l[i]);

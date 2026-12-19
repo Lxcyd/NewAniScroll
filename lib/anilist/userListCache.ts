@@ -253,6 +253,11 @@ export function peekListEntry(userName: string, aniId: number): UserListEntry | 
   return undefined;
 }
 
+/** Toute la liste en copie, sans reseau ; undefined si elle n'est pas la. */
+export function peekUserList(userName: string): ReadonlyMap<number, UserListEntry> | undefined {
+  return hasUserList(userName) ? memCache.get(userName)?.map : undefined;
+}
+
 /** True when we have a cached list for this user (so a missing entry reliably
  *  means "not in list" rather than "not loaded yet"). */
 export function hasUserList(userName: string): boolean {

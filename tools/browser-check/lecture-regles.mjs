@@ -4,6 +4,10 @@
 //   impose  ?server= gagne sur le lecteur epingle       minute  ?t= respecte
 //   reprise position sauvee, et la lecture avance       main    lecteur choisi a la main, garde
 //   auto    fin d'episode -> le suivant, a 0            debut   depart a 0, la lecture avance
+// Serie terminee (19/12/2026), position gardee de deux jours a 400 s :
+//   finie   repart de 0        revoir  « En revisionnage » : 400      encours  « En cours » : 400
+//   seance  terminee mais regardee il y a une minute : 400            lien     terminee + ?t=300 : 300
+//   change  terminee, 10 s lues, changement de lecteur : ni 0 ni 400  tard     la position arrive apres la fiche
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +24,19 @@ ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)
 const cdp = (method, params = {}, sessionId) => new Promise((res) => { const id = ++n; wait.set(id, res); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 const watch = (ep, q = "") => `/fr/anime/watch/${ID}/watch?id=megaplay-${ID}-${ep}&num=${ep}${q}`;
 const V = `[...document.querySelectorAll('[data-media-player] video')].find(x => x.currentSrc && !/apercu/.test(x.currentSrc))`;
+const liste = (ep, status, ageMs) => ({
+  "aniscroll:localList": JSON.stringify({ [ID]: { mediaId: ID, status, score: null, progress: 28, total: 28, startedAt: null, completedAt: null, notes: null, updatedAt: Date.now() } }),
+  "aniscroll:progress": JSON.stringify({ [`${ID}:${ep}`]: { time: 400, duration: 1470, updatedAt: Date.now() - ageMs, watched: 390 } }),
+});
+const VIEUX = 2 * 864e5;
 const CAS = {
+  finie: { avant: "/fr", url: watch(6), depart: [0, 3], ls: liste(6, "COMPLETED", VIEUX) },
+  revoir: { avant: "/fr", url: watch(6), depart: [397, 406], ls: liste(6, "REPEATING", VIEUX) },
+  encours: { avant: "/fr", url: watch(6), depart: [397, 406], ls: liste(6, "CURRENT", VIEUX) },
+  seance: { avant: "/fr", url: watch(6), depart: [397, 406], ls: liste(6, "COMPLETED", 60e3) },
+  lien: { avant: "/fr", url: watch(5, "&t=300"), depart: [297, 306], ls: liste(5, "COMPLETED", VIEUX) },
+  change: { avant: "/fr", url: watch(7), depart: [9, 40], clic: true, lit: 10, ls: liste(7, "COMPLETED", VIEUX) },
+  tard: { url: `/fr/anime/${ID}`, depart: [297, 306], tard: 300 },
   debut: { url: watch(4), depart: [0, 3] },
   impose: { url: watch(4, "&server=frembed-vo"), depart: [0, 3], hote: /finepulfe/ },
   minute: { url: watch(5, "&t=300"), depart: [297, 306] },
@@ -41,17 +57,36 @@ for (const [nom, c] of Object.entries(CAS)) {
   await cdp("Network.setBlockedURLs", { urls: ["*changelog-popup*"] }, s);
   const ls = { preferred_server: "voiranime-vidmoly-vo", lang_pref_order: '["vo","vf","multi"]', ...c.ls };
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.__p) { sessionStorage.__p = 1; for (const [k, x] of Object.entries(${JSON.stringify(ls)})) localStorage.setItem(k, x); }` }, s);
-  await cdp("Page.navigate", { url: site + c.url }, s);
   const notes = [];
+  if (c.avant) {
+    await cdp("Page.navigate", { url: site + c.avant }, s);
+    notes.push("finies " + (await jusqua(`localStorage.getItem("aniscroll.finies")`)));
+  }
+  await cdp("Page.navigate", { url: site + c.url }, s);
+  if (c.tard) {
+    const seg = () => recu.filter((r) => r.s === s && /seg-\d+-/.test(r.url)).map((r) => +/seg-(\d+)-/.exec(r.url)[1]);
+    const attends = async (f) => { const t = Date.now(); while (Date.now() - t < 25000) { if (f()) return true; await dors(50); } return false; };
+    notes.push("prepare a 0 : " + (await attends(() => seg().includes(1))));
+    await ev(`localStorage.setItem("aniscroll:progress", JSON.stringify({ "${ID}:1": { time: ${c.tard}, duration: 1470, updatedAt: Date.now() - ${VIEUX}, watched: 290 } })); window.dispatchEvent(new CustomEvent("aniscroll:cloudPullDone"))`);
+    notes.push("refait a la position : " + (await attends(() => seg().some((x) => x > 10))));
+    await jusqua(`(() => { const a = document.querySelector('a[href*="/anime/watch/${ID}/"]'); if (!a) return null; a.click(); return true; })()`);
+    await jusqua(`/anime.watch/.test(location.pathname)`);
+  }
   const image = () => jusqua(`(() => { const v = ${V}; return v && v.readyState >= 2 && v.videoHeight ? v.videoHeight + 'p' : null; })()`);
   const joue = () => ev(`(() => { const v = ${V}; if (v) { v.muted = true; v.play().catch(() => {}); } })()`);
   let ok = !!notes.push("image " + (await image()));
+  if (c.lit) {
+    const d0 = await ev(`${V}?.currentTime`);
+    ok &&= d0 < 3; notes.push("ouvre a " + d0?.toFixed(1));
+    await joue();
+    await jusqua(`${V}?.currentTime > ${c.lit}`, 40000);
+  }
   if (c.clic) {
     const avant = recu.length;
     const puce = await jusqua(`(() => { const b = [...document.querySelectorAll('button')].find(b => /^(\\S+ )*Frembed$/i.test(b.innerText.trim())); if (!b) return null; b.click(); return b.innerText.trim(); })()`, 20000);
     const vu = await (async () => { const t = Date.now(); while (Date.now() - t < 20000) { if (recu.slice(avant).some((r) => r.s === s && /finepulfe.*m3u8/.test(r.url))) return true; await dors(50); } return false; })();
     ok &&= !!puce && vu; notes.push(`puce ${puce}, flux frembed ${vu}`);
-    await jusqua(`(() => { const v = ${V}; return v && v.readyState >= 2 && v.currentTime < 60; })()`);
+    await jusqua(`(() => { const v = ${V}; return v && v.readyState >= 2 && v.currentTime < 60${c.lit ? " && v.currentTime > 5 && !v.seeking" : ""}; })()`);
   }
   if (c.fin) {
     await joue();
