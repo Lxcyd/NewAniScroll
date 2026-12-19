@@ -2079,3 +2079,4 @@ But : finir de remplir `ep_hosts` (megaplay connu pour 28 % des 259 045 episodes
 - anime-sama passe en direct depuis une IP residentielle : 0 appel Worker.
 - `databaseUsage` veut des dates completes (`…T00:00:00Z`), sinon HTTP 400.
 - Sans `--local`, `veille.mts` (cron) garde son comportement.
+- **Faux absents ansembed (trouves et corriges dans la nuit)** : apres ~600 sondes en 10 min, ansembed rend de faux 404 une minute ou deux ; le temoin, interroge une fois le blocage leve, validait tout le lot. 462 absents resondes lentement : 91 faux (remis ok), 371 vrais. Desormais un absent ansembed/vidmoly est constate DEUX fois, a 90 s d'ecart au moins, entre deux temoins (`confirme`, cron compris) ; en local, VF et VO partagent un robinet a 1 sonde / 2 s. Voir-anime : 1 faux sur 40.

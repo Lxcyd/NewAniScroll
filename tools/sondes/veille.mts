@@ -240,6 +240,11 @@ if (robinets.has("frembed") && robinets.has("frembed-vo")) {
   const commun = new Robinet(1, Number(args["frembed-ecart"] || 1500));
   robinets.set("frembed", commun).set("frembed-vo", commun);
 }
+/* ansembed VF et VO : meme hote aussi, qui bloque apres ~600 sondes en 10 min. */
+if (robinets.has("animesama-ansembed") && robinets.has("animesama-ansembed-vo")) {
+  const commun = new Robinet(1, 2000);
+  robinets.set("animesama-ansembed", commun).set("animesama-ansembed-vo", commun);
+}
 
 /* ── megaplay, sonde legere (mode local) ──────────────────────────────────
    La route (pages/api/v2/source/index.js, server === "megaplay") rend « ok »
@@ -360,12 +365,41 @@ function verifie(server: string): Promise<void> {
   if (!verifEnCours.has(server)) verifEnCours.set(server, verifieSeul(server).finally(() => verifEnCours.delete(server)));
   return verifEnCours.get(server)!;
 }
+/* UN TEMOIN NE SUFFIT PAS POUR ansembed / vidmoly (19/12/2026). Apres ~600
+   sondes en 10 min, ansembed rend de faux 404 une minute ou deux ; les absents
+   de ce trou etaient retenus, puis le temoin interroge une fois le blocage LEVE
+   les validait tous (8 faux sur 9 recontroles). Un absent doit donc etre
+   constate DEUX fois, a 90 s d'ecart au moins, la seconde entre deux temoins
+   valides. Ce qui repond « ok » est ecrit ok ; le reste n'est pas ecrit. */
+const A_CONFIRMER = /ansembed|vidmoly/;
+async function confirme(server: string, lot: { ani: number; ep: number }[]) {
+  const e = etats.get(server)!;
+  await new Promise((r) => setTimeout(r, 90_000));
+  const encoreAbsents: typeof lot = [];
+  let revenus = 0;
+  for (const a of lot) {
+    const v = await verdictDe(server, a.ani, a.ep);
+    if (v.verdict === "absent") encoreAbsents.push(a);
+    else if (v.verdict === "ok") {
+      ecritures.push({ ...a, server, ok: 1 });
+      e.bilan.ok++;
+      revenus++;
+    } else aReprendre.push({ ...a, server, motif: String(v.detail || "ambigu").slice(0, 60) });
+    await new Promise((r) => setTimeout(r, Math.max(1000, RYTHME[server].ecartMs)));
+  }
+  if (revenus) console.log(`  ↻ ${server} : ${revenus} faux absent(s) sur ${lot.length} rattrape(s) a la confirmation`);
+  if (!encoreAbsents.length || (await temoinRepond(server))) return encoreAbsents;
+  e.bilan.jetes += encoreAbsents.length;
+  for (const a of encoreAbsents) aReprendre.push({ ...a, server, motif: "temoin muet a la confirmation" });
+  return [];
+}
 async function verifieSeul(server: string) {
   const e = etats.get(server)!;
   if (await temoinRepond(server)) {
-    for (const a of e.absentsRetenus) ecritures.push({ ...a, server, ok: 0 });
-    e.bilan.absent += e.absentsRetenus.length;
-    e.absentsRetenus = [];
+    const lot = e.absentsRetenus.splice(0);
+    const surs = A_CONFIRMER.test(server) && lot.length ? await confirme(server, lot) : lot;
+    for (const a of surs) ecritures.push({ ...a, server, ok: 0 });
+    e.bilan.absent += surs.length;
     e.ambigusDeSuite = 0;
     e.pauses = 0;
     return;

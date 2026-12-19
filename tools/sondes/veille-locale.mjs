@@ -33,8 +33,10 @@ const MINUTES = Number(args.minutes || 60);
 const DOSSIER = join(process.env.LOCALAPPDATA || ".", "aniscroll-veille");
 mkdirSync(DOSSIER, { recursive: true });
 const JOURNAL = join(DOSSIER, "journal.log");
-const ETAT = join(DOSSIER, "etat.json");
-const VERROU = join(DOSSIER, "pid");
+/* `--files=copies` : une partie des files seulement, avec son etat et son verrou. */
+const SUFFIXE = args.files ? `-${args.files.replace(/,/g, "-")}` : "";
+const ETAT = join(DOSSIER, `etat${SUFFIXE}.json`);
+const VERROU = join(DOSSIER, `pid${SUFFIXE}`);
 
 loadEnv();
 /* Comme le workflow : sans Redis, aucune reponse en cache ne masque l'etat reel
@@ -92,7 +94,7 @@ const FILES = [
   { nom: "megaplay", seuls: "megaplay", max: 35_000, extra: ["--titres=24"], lent: ["--megaplay-par-s=2", "--megaplay-fixe"] },
   { nom: "copies", seuls: "animesama-ansembed,animesama-ansembed-vo,voiranime-vidmoly,voiranime-vidmoly-vo", max: 12_000, extra: [], lent: [] },
   { nom: "frembed", seuls: "frembed,frembed-vo", max: 3_000, extra: ["--titres=4"], lent: ["--frembed-ecart=4000"] },
-];
+].filter((x) => !args.files || args.files.split(",").includes(x.nom));
 
 function passage(file, extra, bilanFichier) {
   rmSync(bilanFichier, { force: true });
@@ -191,7 +193,7 @@ for (const r of restes) parMotif[`${r.server} — ${r.motif}`] = (parMotif[`${r.
 etat.fin = new Date().toISOString();
 sauve();
 writeFileSync(
-  join(DOSSIER, "rapport.md"),
+  join(DOSSIER, `rapport${SUFFIXE}.md`),
   [
     `# Veille locale — ${etat.debut} → ${etat.fin}`,
     ``,
