@@ -32,7 +32,7 @@ import {
 } from "@/lib/profile/insights";
 import { lastAired } from "@/lib/profile/aired";
 import type { ProfileEntry } from "@/lib/profile/types";
-import { Bar, EmptyBlock, useRowsEntrance } from "./common";
+import { Bar, EmptyBlock, useGrowing, useRowsEntrance } from "./common";
 
 /**
  * Les widgets alimentés par la LISTE du profil.
@@ -110,7 +110,12 @@ const SHELF_MAX = 60;
  * seul endroit du site qui en a besoin, et une dépendance de plus pour quarante
  * lignes de fusion de listes serait un mauvais échange.
  */
-function useShelfTransition(shown: ProfileEntry[], resetKey = 0) {
+function useShelfTransition(
+  shown: ProfileEntry[],
+  resetKey = 0,
+  /** La liste ENTIÈRE, dont `shown` est le début rendu (useGrowing). */
+  all: ProfileEntry[] = shown,
+) {
   const [cards, setCards] = useState<ShelfCard[]>(() =>
     shown.map((e) => ({ e, state: "enter" as const })),
   );
@@ -128,7 +133,12 @@ function useShelfTransition(shown: ProfileEntry[], resetKey = 0) {
     setCards(shown.map((e) => ({ e, state: "in" as const })));
   }
 
+  /* Une carte que le défilement vient de faire rendre était déjà dans la liste :
+     elle est posée telle quelle, sans se déplier. */
+  const known = useRef<Set<number> | null>(null);
   useEffect(() => {
+    const before = known.current;
+    known.current = new Set(all.map((e) => e.mediaId));
     setCards((prev) => {
       const nextIds = new Set(shown.map((e) => e.mediaId));
       const held = new Map(
@@ -136,7 +146,7 @@ function useShelfTransition(shown: ProfileEntry[], resetKey = 0) {
       );
       const merged: ShelfCard[] = shown.map((e) => {
         const old = held.get(e.mediaId);
-        return old ? { ...old, e } : { e, state: "enter" };
+        return old ? { ...old, e } : { e, state: before?.has(e.mediaId) ? "in" : "enter" };
       });
       // Les partantes — celles qui viennent de sortir de la liste comme celles
       // dont l'animation court encore — reprennent leur ancienne place.
@@ -152,7 +162,7 @@ function useShelfTransition(shown: ProfileEntry[], resetKey = 0) {
       // Rien n'a bougé : ne pas remplacer l'état, sinon cet effet se rappelle.
       return same ? prev : merged;
     });
-  }, [shown]);
+  }, [shown, all]);
 
   // Le dépliage : une frame après leur montage, les arrivantes passent à `in`
   // et la transition CSS a enfin deux états entre lesquels aller. Deux rAF, pas
@@ -428,7 +438,9 @@ export function FavoritesBlock({
     };
   }, [source, ref]);
 
-  const cards = useShelfTransition(live, resetKey);
+  const { limit, more, end } = useGrowing(ref, autoScroll ? 0 : live.length);
+  const drawn = useMemo(() => (more ? live.slice(0, limit) : live), [live, limit, more]);
+  const cards = useShelfTransition(drawn, resetKey, live);
   useShelfReflow(ref, cards, resetKey, fade !== "idle");
 
   /* Les bords estompés, communs à tous les carrousels du site (cf.
@@ -684,6 +696,7 @@ export function FavoritesBlock({
             </p>
           </Link>
         ))}
+        {more ? <span ref={end} aria-hidden className="w-px shrink-0" /> : null}
       </div>
     </div>
   );
@@ -2389,6 +2402,10 @@ export function SeasonBlock({
      d'avant, la nouvelle, une `transform` de l'une vers l'autre relâchée à
      l'image suivante. Les cartes qui arrivent apparaissent en fondu. */
   const gridRef = useRef<HTMLDivElement>(null);
+  const { limit, more, end } = useGrowing(gridRef, items.length);
+  /* Les titres de la mesure précédente, rendus ou non : une carte que le
+     défilement a fait rendre depuis n'est pas une nouvelle venue. */
+  const listed = useRef(new Set<string>());
   type Box = { left: number; top: number; width: number; height: number };
   const boxes = useRef(new Map<string, Box>());
   const mountedAt = useRef(0);
@@ -2398,6 +2415,8 @@ export function SeasonBlock({
   useIsoLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
+    const before = listed.current;
+    listed.current = new Set(items.map((e) => String(e.mediaId)));
     /* LA TOUTE PREMIÈRE LECTURE ATTEND LA PEINTURE (26/11/2026, passe vitesse,
        comme StatusesBlock et la vitrine) : au montage rien ne glisse ni ne
        fond, on ne fait que noter les boîtes — et les lire ici forçait la mise
@@ -2458,7 +2477,7 @@ export function SeasonBlock({
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
           moves.push([card, `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`]);
         }
-      } else if (!first) {
+      } else if (!first && !before.has(k)) {
         card.classList.add("as-fade-in");
       }
     }
@@ -2504,7 +2523,7 @@ export function SeasonBlock({
             : `repeat(auto-fill, minmax(${small ? "11rem" : large ? "26rem" : "15rem"}, 1fr))`,
       }}
     >
-      {items.map((e, idx) => {
+      {(more ? items.slice(0, limit) : items).map((e, idx) => {
         const live = isAiring(e);
         /* L'intertitre d'un groupe, posé devant sa première carte, sur toute
            la largeur de la grille. */
@@ -2668,6 +2687,7 @@ export function SeasonBlock({
           </Fragment>
         );
       })}
+      {more ? <span ref={end} aria-hidden className="col-span-full h-px" /> : null}
     </div>
   );
 }

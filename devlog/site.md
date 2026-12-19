@@ -6,6 +6,21 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-19 — Profil : les grosses listes ne coûtent plus au chargement
+
+Luc : « optimise énormément le chargement du profil, beaucoup de gens ont beaucoup d'anime ».
+Le serveur n'était pas en cause (~260 ms) : le navigateur montait tout.
+
+- **« En cours » et la vitrine** (`useGrowing`, widgets/common.tsx) : 24 cartes, puis la suite par
+  tranches au défilement, en transition. Compteurs et glissements calculés sur la liste entière ;
+  une carte rendue par le défilement n'est pas une nouvelle venue (ni fondu ni dépliage).
+- **Transport v3** (`packEntries`) : colonnes transposées, titre double écrit une fois, id ôté de
+  l'adresse de la couverture. 66,9 → 55,4 Ko compressés pour 695 titres, sans perte
+  (`tools/checks/check-pack.ts`). `profile_digest` reste en v1 : la prod le lit.
+- Vérifié en local à 695 et 3 475 titres : toutes les cartes arrivent, sans doublon.
+- **Piège** : en défilement automatique la vitrine doit rendre tout (elle boucle) : couper sur
+  `more`, pas sur `limit`.
+
 ## 2026-12-19 — Accueil : l'image du carrousel reste fixe et s'assombrit au défilement
 
 Luc : le même effet que la bannière de la fiche. Mêmes classes (`as-hero-fixe`, `as-hero-voile`,

@@ -215,6 +215,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-19 — **Profil : les grosses listes ne coûtent plus au chargement** : « En cours » et la vitrine rendues au fil du défilement (24 cartes d'abord), liste transposée (66,9 → 55,4 Ko compressés), `profile_digest` inchangé
 - 2026-12-19 — **Accueil : l'image du carrousel reste fixe et s'assombrit au défilement**, comme la bannière de la fiche ; barre transparente, position et ombre gardées sous une fiche ouverte ; PC seulement
 - 2026-12-19 — **Fiche : lumières de la bande-annonce et fondu de la bannière** : la copie YouTube du halo reste montée, en pause, quand on éteint (plus de vignette au rallumage) ; fondu en courbe S partagé (`lib/images/heroFade.ts`)
 - 2026-12-19 — **Accueil : retour instantané et visible d'abord** : props, listes, diapo et rangées gardées dans l'onglet (0 requête, position exacte), aperçus et YouTube au survol seulement, code de fond après l'image principale ; LCP mobile 4,7 → 3,1 s, PC 7,9 → 5,6 Mo (3,5 visés)
