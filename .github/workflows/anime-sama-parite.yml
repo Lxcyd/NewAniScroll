@@ -247,9 +247,7 @@ jobs:
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        run: |
-          node tools/anizone/durees.mjs --minutes=10 || true
-          node tools/sondes/durees-copies.mjs
+        run: node tools/sondes/durees-copies.mjs
 
   # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
   # Entretient `player_map` : reprend les lignes `heuristic` et celles dont

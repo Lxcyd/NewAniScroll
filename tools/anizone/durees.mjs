@@ -7,10 +7,13 @@
  * sont jamais relus. Une requete par episode, au CDN seulement (la liste d'une
  * variante, dont l'adresse est en base) : leur site n'est pas sollicite.
  * Par popularite, reprend ou il s'est arrete (ce qui manque dans lien_duree).
- * Suite : node tools/sondes/durees-copies.mjs. Chaque nuit aussi (parite-va), pour
- * les durees que seed.mjs a ratees.
+ * Suite : node tools/sondes/durees-copies.mjs.
+ *
+ * --acces : par le meme acces que seed.mjs (tools/anizone/transport.mjs). GitHub en
+ * a besoin, leur CDN y repond 403 en direct (19/12/2026) ; un PC, non.
  */
 import { createClient } from "@libsql/client";
+import { installe } from "./transport.mjs";
 import { loadEnv } from "../turso/lib.mjs";
 import { dureeListe, ecrisLiens, cleLien } from "../sondes/duree.mjs";
 
@@ -36,6 +39,7 @@ const titres = (
   })
 ).rows.map((x) => x.slug);
 
+const acces = "acces" in args ? await installe() : null;
 const lus = new Map();
 const bilan = { titres: 0, dejaFaits: 0, lus: 0, rates: 0, statuts: {} };
 let deSuite = 0;
@@ -82,4 +86,5 @@ dehors: for (const slug of titres) {
 }
 await ecrisLiens(db, lus);
 console.log(JSON.stringify(bilan));
+await acces?.fermer().catch(() => {});
 process.exit(0);

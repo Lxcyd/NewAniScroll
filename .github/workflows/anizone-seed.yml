@@ -89,15 +89,6 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool
           google-chrome --version
 
-      # Les durees des episodes deja ranges. Leur CDN seulement (l'adresse est en
-      # base) : ni le site d'anizone, ni Chrome, ni Tor. Avant la sonde, pour
-      # avancer meme quand le site refuse ; s'arrete seule apres 10 refus.
-      - name: Durees (CDN seul)
-        continue-on-error: true
-        run: |
-          node tools/anizone/durees.mjs --minutes=${{ inputs.ids && '1' || '8' }}
-          node tools/sondes/durees-copies.mjs
-
       # Ecran virtuel realiste : le defaut de xvfb-run (640x480, 8 bits) se remarque.
       - name: Sonde (direct, puis Chrome)
         id: sonde
@@ -136,3 +127,14 @@ jobs:
         run: |
           if [ -n "$IDS" ]; then MODE="--ids $IDS"; else MODE="--auto"; fi
           xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/seed.mjs $MODE --budget 45 ${{ inputs.dry == true && '--dry' || '' }}
+
+      # Les durees des episodes ranges sans elle (seed.mjs releve celle des
+      # nouveaux). Meme acces que le semis : leur CDN repond 403 a GitHub en
+      # direct (mesure du 19/12/2026). S'arrete seule apres 10 refus.
+      - name: Durees manquantes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 9
+        run: |
+          xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/durees.mjs --acces --minutes=6 || true
+          node tools/sondes/durees-copies.mjs
