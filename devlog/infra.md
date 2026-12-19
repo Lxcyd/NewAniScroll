@@ -2067,3 +2067,15 @@ Le Fluid Active CPU a explosé (**6h24 / 4h**, pic isolé **1h20 le 18/07**, pui
 **Mesures :** requêtes de la veille au queryCost — fenêtre 400 lignes pour 200 titres (27 475 pour 25 avant correction), player_map 5 (9 223 sans `+status`). Essai à sec sur GitHub : 4 × 300 sondes en 2 min, 0 à 31 appels Worker par machine ; un témoin frembed muet a bien jeté 5 absents au lieu de les écrire.
 
 **Reste :** déployer le Worker après la fusion de #45 ; OP/ED ↔ veille (lot.py raisonne en MAL + saisons anime-sama, ep_hosts en AniList : raccord à mesurer avant de sauter quoi que ce soit) ; audit de fin de rattrapage.
+
+## 19/12/2026 — Veille des lecteurs en local (`tools/sondes/veille-locale.mjs`)
+
+But : finir de remplir `ep_hosts` (megaplay connu pour 28 % des 259 045 episodes) sans attendre le cron.
+
+- **megaplay = sa page seule** (`megaplay-leger.mts`) : la route rend « ok » des que la page est valide, l'extraction ne change pas le verdict. Banc `banc-megaplay.mts` : 300 episodes, 0 ecart ; puis 30 ok + 30 absents de l'essai repasses par la route, 60/60.
+- **Limite megaplay = par IP, en requetes/s** : 0 refus jusqu'a 7/s, ~8 acceptees/s au-dela quel que soit le parallelisme. Plus de fils n'accelere rien. Debit tenu : ~6,5 sondes/s.
+- **frembed** : VF et VO frappent le meme hote ; 600 ms chacun = moitie de 503 ; un robinet commun a 1,5 s. Ses trous au milieu d'une saison (Jujutsu Kaisen 4-14) sont vrais, reproduits a 5 s d'ecart.
+- **Trois files** (megaplay / ansembed + voir-anime / frembed), curseurs `local-*` : melangees, ansembed (1 sonde / 2 s) bridait megaplay a 1/s.
+- anime-sama passe en direct depuis une IP residentielle : 0 appel Worker.
+- `databaseUsage` veut des dates completes (`…T00:00:00Z`), sinon HTTP 400.
+- Sans `--local`, `veille.mts` (cron) garde son comportement.

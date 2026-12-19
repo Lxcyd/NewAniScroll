@@ -30,7 +30,7 @@
  * par mois pour tout le compte), --worker appels au Worker (100 000 par jour,
  * partages avec la lecture video de la prod), --minutes de travail.
  */
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 
 /* ── Le Worker : direct d'abord, compte et plafond ─────────────────────────
    La route passe par proxy.aniscroll.com pour anime-sama, megaplay, voir-anime…
@@ -53,6 +53,16 @@ const WORKER_MAX = Number(args.worker || 200);
 const MINUTES = Number(args.minutes || 110);
 const DRY = !!args.dry;
 const [K, N] = String(args.tranche || "0/1").split("/").map(Number);
+/* MODE LOCAL (19/12/2026, tools/sondes/veille-locale.mjs) : depuis une IP
+   residentielle, toute une nuit. Sonde megaplay legere (sa page seule, voir
+   megaplayLeger), robinets globaux par lecteur au lieu d'un rythme par titre,
+   plusieurs titres a la fois, carte des copies sautee pour megaplay. Sans
+   --local, rien ne change pour le cron. */
+const LOCAL = !!args.local;
+const DIRECT_AS = !!args["direct-as"];
+/** Cle du curseur : `--cle=local` pour ne pas toucher aux tranches du cron. */
+const CLE = String(args.cle || `${K}/${N}`);
+const TITRES_EN_VOL = Number(args.titres || 16);
 const FIN = Date.now() + MINUTES * 60_000;
 const reste = () => Date.now() < FIN && sondes < MAX;
 
@@ -72,7 +82,7 @@ globalThis.fetch = (async (input: any, init: any = {}) => {
   if (!href.startsWith("https://proxy.aniscroll.com")) return vraiFetch(input, init);
   const q = new URL(href).searchParams;
   const cible = q.get("url");
-  if (cible && !/anime-sama\./i.test(cible)) {
+  if (cible && (DIRECT_AS || !/anime-sama\./i.test(cible))) {
     try {
       const r = await vraiFetch(cible, {
         ...init,
@@ -146,7 +156,117 @@ const RYTHME: Record<string, { conc: number; ecartMs: number }> = {
   "animesama-ansembed": { conc: 1, ecartMs: 2000 },
   "animesama-ansembed-vo": { conc: 1, ecartMs: 2000 },
 };
-const SONDES = SERVERS.map((s) => s.id).filter((id) => RYTHME[id]);
+/** `--seuls=megaplay,frembed` : ces lecteurs seulement (mode local : un lecteur
+ *  lent ne doit pas retenir les titres dont megaplay a besoin). */
+const SEULS = args.seuls ? new Set(String(args.seuls).split(",")) : null;
+const SONDES = SERVERS.map((s) => s.id).filter((id) => RYTHME[id] && (!SEULS || SEULS.has(id)));
+
+/* ── Mode local : un robinet par lecteur, partage par tous les titres ─────
+   `max` sondes a la fois ; apres chaque sonde, la place reste prise `ecartMs`
+   (meme regle que le rythme par titre : ansembed garde 1 sonde / 2 s).
+   megaplay limite PAR IP en requetes/s, pas en parallele (mesure du 19/12 depuis
+   une IP residentielle : 0 refus jusqu'a 7 req/s, ~8 acceptees/s au-dela, quel
+   que soit le parallelisme). Son robinet garde donc 16 places et c'est le
+   CADENCEUR de requetes qui s'adapte : depart 6/s, +0,25 toutes les 200
+   reponses propres (jusqu'a 7,5), x0,7 et 30 s de calme sur un refus (429/403,
+   defi Cloudflare) ou 5 ambigus de suite. */
+let mpParSec = Number(args["megaplay-par-s"] || 6);
+const MP_PAR_S_MAX = Number(args["megaplay-par-s-max"] || 7.5);
+let mpProchain = 0;
+const fetchMegaplay = (async (u: any, init?: any) => {
+  const t = Math.max(Date.now(), mpProchain);
+  mpProchain = t + 1000 / mpParSec;
+  if (t > Date.now()) await new Promise((r) => setTimeout(r, t - Date.now()));
+  return vraiFetch(u, init);
+}) as typeof fetch;
+class Robinet {
+  actifs = 0;
+  file: (() => void)[] = [];
+  calmeJusqua = 0;
+  propres = 0;
+  ambigus = 0;
+  constructor(public max: number, public ecartMs: number, public adaptatif = false) {}
+  async prends() {
+    for (;;) {
+      const calme = this.calmeJusqua - Date.now();
+      if (calme > 0) await new Promise((r) => setTimeout(r, calme));
+      else if (this.actifs >= this.max) await new Promise<void>((r) => this.file.push(r));
+      else break;
+    }
+    this.actifs++;
+  }
+  /** `vide` : place prise mais rien sonde (budget fini, pause) — pas d'ecart a tenir. */
+  rends(vide = false) {
+    const libere = () => {
+      this.actifs--;
+      this.file.shift()?.();
+    };
+    if (this.ecartMs && !vide) setTimeout(libere, this.ecartMs);
+    else libere();
+  }
+  note(propre: boolean, refus: boolean) {
+    if (!this.adaptatif) return;
+    if (refus || (!propre && ++this.ambigus >= 5)) {
+      // Un refus deja compte pendant le calme ne re-baisse pas le rythme.
+      if (Date.now() >= this.calmeJusqua) {
+        mpParSec = Math.max(1, Math.round(mpParSec * 0.7 * 100) / 100);
+        this.calmeJusqua = Date.now() + 30_000;
+        mpProchain = this.calmeJusqua;
+        console.log(`  ↓ megaplay : ${refus ? "refus" : "5 ambigus"} — ${mpParSec} req/s, 30 s de calme`);
+      }
+      this.propres = this.ambigus = 0;
+      return;
+    }
+    if (propre) {
+      this.ambigus = 0;
+      if (++this.propres >= 200) {
+        this.propres = 0;
+        if (mpParSec < MP_PAR_S_MAX) mpParSec = Math.min(MP_PAR_S_MAX, mpParSec + 0.25);
+      }
+    }
+  }
+}
+const robinets = new Map<string, Robinet>(
+  SONDES.map((s) => [
+    s,
+    s === "megaplay"
+      ? new Robinet(16, 0, !args["megaplay-fixe"])
+      : new Robinet(RYTHME[s].conc, RYTHME[s].ecartMs),
+  ]),
+);
+/* frembed VF et VO frappent le MEME hote : un seul robinet, 1 sonde / 1,5 s (a
+   600 ms chacun, la moitie des reponses etaient des 503 ; a 2,5 s, aucune). */
+if (robinets.has("frembed") && robinets.has("frembed-vo")) {
+  const commun = new Robinet(1, Number(args["frembed-ecart"] || 1500));
+  robinets.set("frembed", commun).set("frembed-vo", commun);
+}
+
+/* ── megaplay, sonde legere (mode local) ──────────────────────────────────
+   La route (pages/api/v2/source/index.js, server === "megaplay") rend « ok »
+   des que la page de l'episode est valide — meme quand l'extraction du flux
+   echoue (repli iframe, que lis() compte ok). Le verdict ne depend donc que de
+   la page : on ne lit qu'elle (1 requete au lieu de 3-4), MAL d'abord puis
+   AniList, avec les deux memes marqueurs. PLUS STRICTE que la route pour
+   l'absent : seulement sur LEUR page d'erreur (« Error - MegaPlay » + « Error
+   Code ») pour toutes les routes ; toute autre page (defi Cloudflare, vide,
+   5xx) est ambigue et n'ecrit rien. */
+const malDe = new Map<number, number>();
+const { megaplayPage } = await import("./megaplay-leger.mts");
+const megaplayLeger = (ani: number, ep: number) => megaplayPage(ani, malDe.get(ani) || null, ep, fetchMegaplay);
+
+/** Le verdict d'une sonde, quel que soit le chemin. */
+async function verdictDe(server: string, ani: number, ep: number): Promise<{ verdict: "ok" | "absent" | null; detail: string; refus?: boolean }> {
+  if (LOCAL && server === "megaplay") return megaplayLeger(ani, ep);
+  try {
+    return lis(await source(server, ani, ep, "sub")) as any;
+  } catch (x: any) {
+    return { verdict: null, detail: x?.message || "erreur" };
+  }
+}
+
+/* Ce qui n'a pas pu etre tranche (ambigu, ou absent jete par une panne du
+   temoin) : ecrit en JSONL pour une reprise lente en fin de nuit. */
+const aReprendre: { ani: number; ep: number; server: string; motif: string }[] = [];
 const TEMOINS: [number, number][] = [
   [154587, 1], // Frieren 1 : servi par les 10 lecteurs (banc du 16/12/2026)
   [154587, 2],
@@ -183,6 +303,7 @@ const etats = new Map<string, Etat>(
 const PAUSES_MS = [5, 20, 60, 180].map((m) => m * 60_000);
 const ecritures: { ani: number; ep: number; server: string; ok: number }[] = [];
 let sondes = 0;
+let ecrits = 0;
 let reportes = 0; // (episode, lecteur) laisses pour le tour suivant : lecteur en pause ou plafond Worker
 
 async function ecrisEnAttente(force = false) {
@@ -202,6 +323,7 @@ async function ecrisEnAttente(force = false) {
         })),
         "write",
       );
+      ecrits += lot.length;
       return;
     } catch (e: any) {
       console.log(`  ✗ ecriture Turso (${e?.code || e?.message}) — essai ${essai + 1}/3`);
@@ -223,13 +345,9 @@ async function temoinRepond(server: string): Promise<boolean> {
   for (let tour = 0; tour < 2; tour++) {
     if (tour) await new Promise((r) => setTimeout(r, 15_000));
     for (const [ani, ep] of TEMOINS) {
-      try {
-        const v: any = lis(await source(server, ani, ep, "sub"));
-        if (v.verdict === "ok") return true;
-        vu = `${v.verdict}${v.detail ? ` (${String(v.detail).slice(0, 80)})` : ""}`;
-      } catch (err: any) {
-        vu = `erreur ${String(err?.message ?? err).slice(0, 80)}`;
-      }
+      const v = await verdictDe(server, ani, ep);
+      if (v.verdict === "ok") return true;
+      vu = `${v.verdict}${v.detail ? ` (${String(v.detail).slice(0, 80)})` : ""}`;
     }
   }
   console.log(`  ? ${server} : temoin → ${vu}`);
@@ -253,6 +371,7 @@ async function verifieSeul(server: string) {
     return;
   }
   e.bilan.jetes += e.absentsRetenus.length;
+  for (const a of e.absentsRetenus) aReprendre.push({ ...a, server, motif: "temoin muet" });
   e.bilan.pannes++;
   const p = PAUSES_MS[Math.min(e.pauses, PAUSES_MS.length - 1)];
   e.pauses++;
@@ -267,12 +386,14 @@ async function verifieSeul(server: string) {
 async function sonde(server: string, ani: number, ep: number) {
   const e = etats.get(server)!;
   sondes++;
-  let v: ReturnType<typeof lis>;
-  try {
-    v = lis(await source(server, ani, ep, "sub"));
-  } catch (x: any) {
-    v = { verdict: null, detail: x?.message || "erreur" };
+  const v = await verdictDe(server, ani, ep);
+  if (args.trace) appendFileSync(String(args.trace), JSON.stringify({ t: Date.now(), server, ani, ep, v: v.verdict, d: v.detail }) + "\n");
+  if (LOCAL) {
+    const r = robinets.get(server)!;
+    r.note(v.verdict !== null, !!v.refus);
+    if (v.verdict === null && /^frembed/.test(server)) r.calmeJusqua = Date.now() + 10_000; // 503 = leur limiteur
   }
+  if (v.verdict === null) aReprendre.push({ ani, ep, server, motif: String(v.detail || "ambigu").slice(0, 60) });
   if (v.verdict === "ok") {
     ecritures.push({ ani, ep, server, ok: 1 });
     e.bilan.ok++;
@@ -293,7 +414,7 @@ type Titre = { id: number; pop: number; status: string; dernier: number; prochai
 async function curseur(): Promise<{ pop: number; id: number; tour: number }> {
   await db.execute(`CREATE TABLE IF NOT EXISTS sondes_curseur (
     tranche TEXT PRIMARY KEY, popularite INTEGER, ani_id INTEGER, tour INTEGER, maj INTEGER)`);
-  const r = await db.execute({ sql: "SELECT popularite, ani_id, tour FROM sondes_curseur WHERE tranche = ?", args: [`${K}/${N}`] });
+  const r = await db.execute({ sql: "SELECT popularite, ani_id, tour FROM sondes_curseur WHERE tranche = ?", args: [CLE] });
   const x = r.rows[0];
   return x ? { pop: Number(x.popularite), id: Number(x.ani_id), tour: Number(x.tour) } : { pop: 2 ** 31, id: 0, tour: 1 };
 }
@@ -302,14 +423,14 @@ async function avance(c: { pop: number; id: number; tour: number }) {
   await db.execute({
     sql: `INSERT INTO sondes_curseur (tranche, popularite, ani_id, tour, maj) VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(tranche) DO UPDATE SET popularite = excluded.popularite, ani_id = excluded.ani_id, tour = excluded.tour, maj = excluded.maj`,
-    args: [`${K}/${N}`, c.pop, c.id, c.tour, maintenant()],
+    args: [CLE, c.pop, c.id, c.tour, maintenant()],
   });
 }
 
 const COLONNES = `id, popularity, status, json_extract(data, '$.episodes') eps,
-  json_extract(data, '$.nextAiringEpisode.episode') prochain, json_extract(data, '$.nextAiringEpisode.airingAt') prochainLe`;
+  json_extract(data, '$.nextAiringEpisode.episode') prochain, json_extract(data, '$.nextAiringEpisode.airingAt') prochainLe, json_extract(data, '$.idMal') mal`;
 const REGARDABLES = `is_adult = 0 AND status IN ('FINISHED', 'RELEASING') AND (type IS NULL OR type = 'ANIME')`;
-const titreDe = (x: any): Titre => ({
+const titreDe = (x: any): Titre => (Number(x.mal) > 0 && malDe.set(Number(x.id), Number(x.mal)), {
   id: Number(x.id),
   pop: Number(x.popularity) || 0,
   status: String(x.status),
@@ -396,6 +517,11 @@ async function travail(t: Titre, seulement?: number[]): Promise<[number, string]
         continue;
       }
       // Jamais sonde par la veille : la copie le tranche-t-elle deja ?
+      // (megaplay : aucune copie, la carte ne le tranche jamais — 8 lectures epargnees)
+      if (LOCAL && server === "megaplay") {
+        out.push([ep, server]);
+        continue;
+      }
       if (carte === undefined) carte = await construisCarte(t.id, ep, "sub");
       const tranche = carte && (carte.ok.includes(server) || carte.absent.includes(server));
       if (!tranche) out.push([ep, server]);
@@ -406,6 +532,7 @@ async function travail(t: Titre, seulement?: number[]): Promise<[number, string]
 
 /** Sonde un titre, lecteur par lecteur, chacun a son rythme. Rend false si le budget a coupe. */
 async function sondeTitre(t: Titre, taches: [number, string][]): Promise<boolean> {
+  if (LOCAL) return sondeTitreLocal(t, taches);
   const parServeur = new Map<string, number[]>();
   for (const [ep, s] of taches) parServeur.set(s, [...(parServeur.get(s) || []), ep]);
   let coupe = false;
@@ -436,6 +563,34 @@ async function sondeTitre(t: Titre, taches: [number, string][]): Promise<boolean
   return !coupe;
 }
 
+/** Mode local : chaque sonde passe par le robinet GLOBAL de son lecteur. */
+async function sondeTitreLocal(t: Titre, taches: [number, string][]): Promise<boolean> {
+  let coupe = false;
+  await Promise.all(
+    taches.map(async ([ep, server]) => {
+      const r = robinets.get(server)!;
+      const e = etats.get(server)!;
+      if (!reste()) return void (coupe = true);
+      await r.prends();
+      let vide = true;
+      try {
+        if (!reste()) return void (coupe = true);
+        /* Une file dediee (--seuls) ATTEND la fin de la pause : sauter ses titres
+           ferait defiler le catalogue sans rien sonder, et croire le tour fini. */
+        while (SEULS && Date.now() < e.pauseJusqua && reste())
+          await new Promise((ok) => setTimeout(ok, Math.min(5000, Math.max(50, e.pauseJusqua - Date.now()))));
+        if (!reste()) return void (coupe = true);
+        if (Date.now() < e.pauseJusqua || (!DIRECT_AS && /^animesama/.test(server) && appelsWorker >= WORKER_MAX)) return void reportes++;
+        vide = false;
+        await sonde(server, t.id, ep);
+      } finally {
+        r.rends(vide);
+      }
+    }),
+  );
+  return !coupe;
+}
+
 /* ── Le passage ────────────────────────────────────────────────────────── */
 const bilan: any = { tranche: `${K}/${N}`, titres: 0, enCours: 0, catalogue: 0, finTour: false };
 const debut = Date.now();
@@ -448,13 +603,24 @@ const enCours = (
     args: [N, K],
   })
 ).rows.map(titreDe);
-for (const t of enCours) {
-  if (!reste()) break;
+const faisEnCours = async (t: Titre) => {
+  if (!reste()) return;
   const recents = await travail(t, [t.dernier, t.dernier - 1, t.dernier - 2]);
   if (recents.length) {
     await sondeTitre(t, recents);
     bilan.enCours++;
   }
+};
+if (args.liste) {
+  // reprise d'une liste : rien d'autre
+} else if (LOCAL) {
+  const file = [...enCours];
+  await Promise.all(Array.from({ length: TITRES_EN_VOL }, async () => {
+    while (file.length && reste()) await faisEnCours(file.shift()!);
+  }));
+} else for (const t of enCours) {
+  if (!reste()) break;
+  await faisEnCours(t);
 }
 
 // 2. Le catalogue, a partir du curseur de la tranche.
@@ -465,6 +631,81 @@ const ids = String(args.ids || "")
 if (ids.length) {
   const r = await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`, args: ids });
   for (const t of r.rows.map(titreDe)) if (reste()) await sondeTitre(t, await travail(t)), bilan.titres++;
+} else if (args.liste) {
+  // Reprise des cas difficiles : (ani, ep, lecteur) d'un fichier JSONL, sans adaptation.
+  const { readFileSync } = await import("node:fs");
+  const lignes = readFileSync(String(args.liste), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const vus = new Set<string>();
+  const parTitre = new Map<number, [number, string][]>();
+  for (const l of lignes) {
+    const k = `${l.ani}:${l.ep}:${l.server}`;
+    if (vus.has(k) || !robinets.has(l.server)) continue;
+    vus.add(k);
+    parTitre.set(l.ani, [...(parTitre.get(l.ani) || []), [l.ep, l.server]]);
+  }
+  const ids = [...parTitre.keys()];
+  for (let i = 0; i < ids.length && reste(); i += 100) {
+    const lot = ids.slice(i, i + 100);
+    const r = await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${lot.map(() => "?").join(",")})`, args: lot });
+    await Promise.all(r.rows.map(titreDe).map((t) => sondeTitre(t, parTitre.get(t.id)!).then(() => bilan.titres++)));
+  }
+  bilan.liste = vus.size;
+} else if (LOCAL) {
+  /* Plusieurs titres en vol ; le curseur ne depasse que la tete des titres
+     FINIS dans l'ordre (un titre coupe par le budget sera repris). */
+  let c = await curseur();
+  bilan.tourDebut = c.tour;
+  const enVol = new Set<Promise<void>>();
+  const ordre: { t: Titre; fini: boolean }[] = [];
+  let lecture: { pop: number; id: number } = { pop: c.pop, id: c.id }; // derniere ligne LUE
+  let avances = 0;
+  let coupe = false;
+  const avanceTete = async () => {
+    while (ordre.length && ordre[0].fini) {
+      const { t } = ordre.shift()!;
+      c = { pop: t.pop, id: t.id, tour: c.tour };
+      if (++avances % 25 === 0) await avance(c);
+    }
+    // Rien en attente : le curseur peut sauter les lignes ecartees deja lues.
+    if (!ordre.length && !coupe) c = { ...lecture, tour: c.tour };
+  };
+  dehors: while (reste() && !coupe) {
+    const f = await fenetre(lecture);
+    if (!f.dernier) {
+      await Promise.all(enVol);
+      await avanceTete();
+      if (!coupe && !ordre.length) {
+        c = { pop: 2 ** 31, id: 0, tour: c.tour + 1 };
+        bilan.finTour = true;
+      }
+      break;
+    }
+    for (const t of f.titres) {
+      while (enVol.size >= TITRES_EN_VOL) await Promise.race(enVol);
+      await avanceTete();
+      if (!reste() || coupe) break dehors;
+      const place = { t, fini: false };
+      ordre.push(place);
+      const p: Promise<void> = (async () => {
+        const taches = await travail(t);
+        if (taches.length && !(await sondeTitre(t, taches))) return void (coupe = true);
+        place.fini = true;
+        bilan.titres++;
+        bilan.catalogue++;
+      })()
+        .catch((e) => {
+          console.log(`  ✗ titre ${t.id} : ${String(e?.message ?? e).slice(0, 100)}`);
+          coupe = true;
+        })
+        .finally(() => enVol.delete(p));
+      enVol.add(p);
+    }
+    lecture = f.dernier;
+  }
+  await Promise.all(enVol);
+  await avanceTete();
+  await avance(c);
+  bilan.curseur = c;
 } else {
   let c = await curseur();
   bilan.tourDebut = c.tour;
@@ -500,6 +741,12 @@ for (const [s, e] of etats) if (e.absentsRetenus.length) await verifie(s);
 await ecrisEnAttente(true);
 
 bilan.sondes = sondes;
+bilan.ecrits = ecrits;
+if (LOCAL) bilan.megaplayParSec = mpParSec;
+if (args["reprendre-out"] && aReprendre.length) {
+  appendFileSync(String(args["reprendre-out"]), aReprendre.map((x) => JSON.stringify(x)).join("\n") + "\n");
+}
+bilan.aReprendre = aReprendre.length;
 bilan.appelsWorker = appelsWorker;
 bilan.lusEnDirect = lusEnDirect;
 bilan.reportes = reportes;
