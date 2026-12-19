@@ -28,14 +28,20 @@ import { HERO_BANNER_H } from "@/lib/images/heroFade";
 
 let porteurs = 0;
 
-export default function CalqueBarre({ image, fade }: { image?: string | null; fade: string }) {
+/** Garde la barre transparente tant que l'appelant est monte (aussi l'accueil). */
+export function useNavFondu(actif = true) {
   useEffect(() => {
+    if (!actif) return;
     const html = document.documentElement;
     if (porteurs++ === 0) html.classList.add("as-nav-fondu");
     return () => {
       if (--porteurs === 0) html.classList.remove("as-nav-fondu");
     };
-  }, []);
+  }, [actif]);
+}
+
+export default function CalqueBarre({ image, fade }: { image?: string | null; fade: string }) {
+  useNavFondu();
 
   return (
     <div className="as-calque-barre" aria-hidden>

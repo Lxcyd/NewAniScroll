@@ -350,6 +350,9 @@ export default function FicheSheet() {
          ferait un plan à part, et l'aperçu au survol — z-80, dans body —
          passait dessous) : ses couches gardent celles d'une vraie page. */
       Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0", zIndex: "0" });
+      // L'image du carrousel de l'accueil reste ou ce defilement l'a laissee (globals.css).
+      root.style.setProperty("--as-fige-y", String(savedY.current));
+      root.setAttribute("data-fige", "");
       root.setAttribute("aria-hidden", "true");
       const anim = openAnim.current;
       anim?.then(() => {
@@ -364,6 +367,8 @@ export default function FicheSheet() {
     if (!root || root.style.position !== "fixed") return;
     wakeUnder(root);
     Object.assign(root.style, { position: "", top: "", left: "", right: "", zIndex: "" });
+    root.style.removeProperty("--as-fige-y");
+    root.removeAttribute("data-fige");
     root.removeAttribute("aria-hidden");
     if (restore) window.scrollTo({ top: savedY.current, behavior: "instant" as ScrollBehavior });
   }, []);
@@ -559,7 +564,10 @@ export default function FicheSheet() {
         // L'accueil se montre depuis son haut à la fermeture.
         savedY.current = 0;
         const root = document.getElementById("__next");
-        if (root?.style.position === "fixed") root.style.top = "0px";
+        if (root?.style.position === "fixed") {
+          root.style.top = "0px";
+          root.style.setProperty("--as-fige-y", "0");
+        }
         adopting.current = false;
         const q = afterAdopt.current;
         afterAdopt.current = [];

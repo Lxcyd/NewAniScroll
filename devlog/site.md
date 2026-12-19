@@ -6,6 +6,21 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-19 — Accueil : l'image du carrousel reste fixe et s'assombrit au défilement
+
+Luc : le même effet que la bannière de la fiche. Mêmes classes (`as-hero-fixe`, `as-hero-voile`,
+`as-calque-barre`), au compositeur, PC seulement (mobile et Firefox inchangés).
+
+- Le fond de la diapo est sorti dans `HeroFond` (pages/en/index.tsx), peint deux fois : sous les
+  rangées (`-z-10`, conteneur en `isolate`) et dans le calque fixe sous la barre transparente.
+- **Sous une fiche ouverte**, la fenêtre défile pour la fiche : l'image aurait sauté pendant le fondu
+  d'ouverture et de fermeture. `FicheSheet` pose `data-fige` et `--as-fige-y` sur `#__next`, le CSS
+  en déduit la position et l'ombre (même courbe que `as-hero-voile` : changer l'une = changer l'autre).
+- **Rangées** : les dégradés pleins sous les flèches faisaient une bande sur l'image. Retirés, le
+  masque `as-fade-x` fait déjà le bord.
+- **Piège, en local seulement** : fermer « Nouveautés » arrête l'avance automatique du carrousel
+  (déjà le cas avant ce changement ; dev.aniscroll.com tourne). Ne pas le chercher dans le héros.
+
 ## 2026-12-19 — Fiche : lumières de la bande-annonce rallumées à la bonne couleur, bannière fondue plus doucement
 
 - **Lumières** (Luc : « elles reviennent de la mauvaise couleur, celle du thumbnail ») : éteindre le

@@ -422,7 +422,7 @@ export default function Content({
       <div className="relative flex items-center lg:gap-2">
         <div
           onClick={slideLeft}
-          className={`flex items-center mb-5 cursor-pointer hover:text-action absolute left-0 bg-gradient-to-r from-[#0c0d10] z-40 h-full hover:opacity-100 ${
+          className={`flex items-center mb-5 cursor-pointer hover:text-action absolute left-0 z-40 h-full hover:opacity-100 ${
             scrollLeft ? "lg:visible" : "invisible"
           }`}
         >
@@ -764,7 +764,7 @@ export default function Content({
           height={30}
           width={30}
           xmlns="http://www.w3.org/2000/svg"
-          className={`hidden md:block mb-5 cursor-pointer hover:text-action absolute right-0 bg-gradient-to-l from-[#0c0d10] z-40 h-full hover:opacity-100 hover:bg-gradient-to-l ${
+          className={`hidden md:block mb-5 cursor-pointer hover:text-action absolute right-0 z-40 h-full hover:opacity-100 ${
             scrollRight ? "visible" : "hidden"
           }`}
         >

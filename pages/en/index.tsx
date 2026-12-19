@@ -30,6 +30,7 @@ import GetMedia from "@/lib/anilist/getMedia";
 import { getGreetingKey } from "@/lib/utils/getGreetings";
 import { redis } from "@/lib/redis";
 import { Navbar } from "@/components/shared/NavBar";
+import { useNavFondu } from "@/components/anime/v2/CalqueBarre";
 import { useRouter } from "next/router";
 import { loadFanarts } from "@/lib/db/fanarts";
 import {
@@ -362,6 +363,116 @@ const STATUS_TAG: Record<string, { labelKey: string; dot: string }> = {
   HIATUS: { labelKey: "home.tagHiatus", dot: "bg-amber-400" },
 };
 
+/** La boite du heros : le fond, son double sous la barre et le contenu la partagent. */
+const HERO_BOX =
+  "relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[min(74svh,620px)] max-lg:min-h-[460px] w-full";
+
+/** Le fond de la diapo : image, degrades, voile du defilement. */
+function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
+  // Fall back to coverImage when there's no banner (rare for top trending
+  // but happens on brand-new entries). Cover stretched is uglier but still
+  // gives us something to layer the gradient on.
+  const bg = active.bannerImage || active.coverImage?.extraLarge || null;
+  const accent = active.coverImage?.color || "#E94560";
+  const mobileBg = active.coverImage?.extraLarge || active.bannerImage || null;
+  return (
+    <>
+      {/* Background banner. Keyed on the entry id so React swaps the
+          <img> cleanly; framer-motion cross-fades + slow Ken-Burns zoom. */}
+      {/* initial={false}: the slide present at first render is drawn at
+          its final state, so the server HTML shows the banner instead of
+          an opacity-0 box that waited for hydration + a 0.8 s fade (it was
+          the page's LCP element). Later slides still cross-fade. */}
+      <AnimatePresence mode="popLayout" initial={false}>
+        <m.div
+          key={`bg-${active.id}`}
+          // Opacity-only crossfade. The previous 8 s Ken-Burns `scale`
+          // animation ran continuously behind ~6 backdrop-blur layers
+          // (badges, buttons, pills) — every animated frame forced the
+          // browser to recompute all those blurs, which is what made the
+          // hero stutter badly on first load (before images/layers were
+          // warm). A static background lets the blurs composite once.
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.8 }}
+          className="absolute inset-0"
+        >
+          {bg && !covering ? (
+            /* <picture> with a desktop-only <source>: this hero lives in a
+               `hidden lg:block` box, and next/image's `priority` preloaded
+               its w1280 banner on phones too, where it is never shown and
+               competed with the real mobile LCP. Below lg the <img> keeps a
+               1×1 transparent GIF, so nothing is fetched. The preload is
+               re-declared with the same media query. */
+            <>
+              {preload && (
+                <Head>
+                  <link
+                    rel="preload"
+                    as="image"
+                    href={bg}
+                    media="(min-width: 1024px)"
+                    // @ts-expect-error fetchPriority not in the link typings
+                    fetchpriority="high"
+                  />
+                  {mobileBg && (
+                    <link
+                      rel="preload"
+                      as="image"
+                      href={mobileBg}
+                      media="(max-width: 1023px)"
+                      // @ts-expect-error fetchPriority not in the link typings
+                      fetchpriority="high"
+                    />
+                  )}
+                </Head>
+              )}
+              <picture>
+                <source media="(min-width: 1024px)" srcSet={bg} />
+                {/* Telephone : la POCHETTE (portrait). La banniere, 4,75:1,
+                    recadree dans un ecran en hauteur n'en montrait qu'un
+                    morceau flou. */}
+                {mobileBg && <source media="(max-width: 1023px)" srcSet={mobileBg} />}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+                  alt=""
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover object-center"
+                />
+              </picture>
+            </>
+          ) : (
+            <div
+              className="absolute inset-0"
+              style={{ backgroundColor: accent }}
+            />
+          )}
+        </m.div>
+      </AnimatePresence>
+
+      {/* Cinematic gradients. Left fade boosts text contrast on the
+          logo + CTA stack. */}
+      <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/55 to-transparent max-lg:hidden" />
+      {/* Tall bottom fade — the seam-killer. Uses EXPLICIT primary
+          (#0c0d10) colour stops, not pure black, so it melts into the
+          identically-coloured page below with no visible line. The
+          bottom 20% is solid primary across the FULL width (both edges),
+          then fades up — identical left and right, no asymmetric dark
+          patch (the old bottom-left black vignette caused that). */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to top, #0c0d10 0%, #0c0d10 20%, rgba(12,13,16,0.65) 48%, rgba(12,13,16,0) 100%)",
+        }}
+      />
+      <div className="as-hero-voile" />
+    </>
+  );
+}
+
 function HeroBanner({
   entries,
   firstTrend,
@@ -376,6 +487,17 @@ function HeroBanner({
   const { t, i18n } = useTranslation();
   // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
   const covering = useSheetCovering();
+  // La barre reste transparente au-dessus de l'image, sur PC seulement : sur
+  // telephone le heros commence sous elle.
+  const [grandEcran, setGrandEcran] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const lit = () => setGrandEcran(mq.matches);
+    lit();
+    mq.addEventListener("change", lit);
+    return () => mq.removeEventListener("change", lit);
+  }, []);
+  useNavFondu(grandEcran);
   // Stable list: SSR-provided entries, falling back to a single entry
   // synthesised from firstTrend when the fanart fetch returned empty.
   const list: HeroEntry[] =
@@ -574,21 +696,15 @@ function HeroBanner({
   const title =
     active.title?.english || active.title?.romaji || "Untitled";
   const statusInfo = active.status ? STATUS_TAG[active.status] : null;
-  // Fall back to coverImage when there's no banner (rare for top trending
-  // but happens on brand-new entries). Cover stretched is uglier but still
-  // gives us something to layer the gradient on.
-  const bg = active.bannerImage || active.coverImage?.extraLarge || null;
-  const accent = active.coverImage?.color || "#E94560";
 
   /* Telephone : la meme vitrine, pas une autre. Elle etait `hidden lg:block`,
      l'accueil mobile commencait directement aux rangees. Tout ce qui l'adapte
      porte un prefixe `max-lg:` (le PC ne change pas), et un balayage du doigt
      passe au titre suivant / precedent — les fleches du rail sont lg-only. */
-  const mobileBg = active.coverImage?.extraLarge || active.bannerImage || null;
   const swipe = { x: 0, y: 0 };
   return (
     <div
-      className="relative w-full overflow-hidden"
+      className="relative w-full"
       onTouchStart={(e) => {
         swipe.x = e.touches[0].clientX;
         swipe.y = e.touches[0].clientY;
@@ -599,6 +715,25 @@ function HeroBanner({
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)();
       }}
     >
+      {/* L'IMAGE RESTE EN PLACE AU DEFILEMENT (19/12/2026, Luc : le meme effet que
+          la banniere de la fiche, components/anime/v2/Hero.tsx). Sur PC : le
+          contenu glisse dessus, un voile l'assombrit, et le calque fixe la
+          repeint sous la barre (globals.css, as-hero-fixe / as-hero-voile /
+          as-calque-barre). `-z-10` la met sous les rangees, dans le plan de la
+          page (`isolate` sur son conteneur). Pas de bord visible en bas : a
+          2000 px le voile est plein depuis longtemps. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[2000px] overflow-clip" aria-hidden>
+        <div className={`as-hero-fixe as-hero-accueil ${HERO_BOX}`}>
+          <HeroFond active={active} covering={covering} preload={idx === 0} />
+        </div>
+      </div>
+      {grandEcran && (
+        <div className="as-calque-barre as-hero-accueil" aria-hidden>
+          <div className={`${HERO_BOX} bg-primary`}>
+            <HeroFond active={active} covering={covering} preload={false} />
+          </div>
+        </div>
+      )}
       {/* Height is tied to the VIEWPORT, not to an aspect ratio, and that is the
           whole point: the fold has to land between the "Recently Watched"
           heading and its first row of cards. A fixed 780px box couldn't promise
@@ -619,99 +754,7 @@ function HeroBanner({
 
           NOT measured in a browser: the 3rem comes from the heading's own
           type scale. If the cards still show, this is the number to raise. */}
-      <div className="relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[min(74svh,620px)] max-lg:min-h-[460px] w-full">
-        {/* Background banner. Keyed on the entry id so React swaps the
-            <img> cleanly; framer-motion cross-fades + slow Ken-Burns zoom. */}
-        {/* initial={false}: the slide present at first render is drawn at
-            its final state, so the server HTML shows the banner instead of
-            an opacity-0 box that waited for hydration + a 0.8 s fade (it was
-            the page's LCP element). Later slides still cross-fade. */}
-        <AnimatePresence mode="popLayout" initial={false}>
-          <m.div
-            key={`bg-${active.id}`}
-            // Opacity-only crossfade. The previous 8 s Ken-Burns `scale`
-            // animation ran continuously behind ~6 backdrop-blur layers
-            // (badges, buttons, pills) — every animated frame forced the
-            // browser to recompute all those blurs, which is what made the
-            // hero stutter badly on first load (before images/layers were
-            // warm). A static background lets the blurs composite once.
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8 }}
-            className="absolute inset-0"
-          >
-            {bg && !covering ? (
-              /* <picture> with a desktop-only <source>: this hero lives in a
-                 `hidden lg:block` box, and next/image's `priority` preloaded
-                 its w1280 banner on phones too, where it is never shown and
-                 competed with the real mobile LCP. Below lg the <img> keeps a
-                 1×1 transparent GIF, so nothing is fetched. The preload is
-                 re-declared with the same media query. */
-              <>
-                {idx === 0 && (
-                  <Head>
-                    <link
-                      rel="preload"
-                      as="image"
-                      href={bg}
-                      media="(min-width: 1024px)"
-                      // @ts-expect-error fetchPriority not in the link typings
-                      fetchpriority="high"
-                    />
-                    {mobileBg && (
-                      <link
-                        rel="preload"
-                        as="image"
-                        href={mobileBg}
-                        media="(max-width: 1023px)"
-                        // @ts-expect-error fetchPriority not in the link typings
-                        fetchpriority="high"
-                      />
-                    )}
-                  </Head>
-                )}
-                <picture>
-                  <source media="(min-width: 1024px)" srcSet={bg} />
-                  {/* Telephone : la POCHETTE (portrait). La banniere, 4,75:1,
-                      recadree dans un ecran en hauteur n'en montrait qu'un
-                      morceau flou. */}
-                  {mobileBg && <source media="(max-width: 1023px)" srcSet={mobileBg} />}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-                    alt=""
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover object-center"
-                  />
-                </picture>
-              </>
-            ) : (
-              <div
-                className="absolute inset-0"
-                style={{ backgroundColor: accent }}
-              />
-            )}
-          </m.div>
-        </AnimatePresence>
-
-        {/* Cinematic gradients. Left fade boosts text contrast on the
-            logo + CTA stack. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/55 to-transparent max-lg:hidden" />
-        {/* Tall bottom fade — the seam-killer. Uses EXPLICIT primary
-            (#0c0d10) colour stops, not pure black, so it melts into the
-            identically-coloured page below with no visible line. The
-            bottom 20% is solid primary across the FULL width (both edges),
-            then fades up — identical left and right, no asymmetric dark
-            patch (the old bottom-left black vignette caused that). */}
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to top, #0c0d10 0%, #0c0d10 20%, rgba(12,13,16,0.65) 48%, rgba(12,13,16,0) 100%)",
-          }}
-        />
-
+      <div className={`${HERO_BOX} overflow-hidden`}>
         {/* Content column */}
         <div className="absolute inset-0 flex">
           {/* justify-END, not justify-between: the whole block (logo, tags,
@@ -1249,7 +1292,7 @@ export default function Home(pageProps: HomeProps) {
       </Head>
 
       <Navbar withNav={true} home={true} />
-      <div className="h-auto w-screen bg-primary text-[#dbdcdd] pt-16 lg:pt-0">
+      <div className="isolate h-auto w-screen bg-primary text-[#dbdcdd] pt-16 lg:pt-0">
         <HeroBanner
           entries={heroEntries}
           firstTrend={firstTrend}
