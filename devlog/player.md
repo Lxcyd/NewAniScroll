@@ -4398,3 +4398,20 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   impose, `?t=`, reprise, choix a la main, enchainement : 6/6 en local et sur dev).
 - Veille locale finie pour megaplay et frembed ; controle au hasard frembed : 30 « ok » au manifeste
   lisible, 30 « absent » confirmes.
+
+## 19/12/2026 — Departs lents : deux blocages du reseau, un vrai defaut
+
+- Les deux departs a 5,2 s et 7,8 s mesures dans la journee n'etaient pas `/availability` : dans les traces,
+  AniList, TMDB et notre site etaient figes au meme instant (reseau du PC, copies locales en cours). Avant
+  d'accuser une route, regarder si les AUTRES hotes attendent aussi.
+- **Vrai defaut trouve dessous** : depuis l'accueil, le code de la page de lecture n'etait demande qu'au
+  clic. Un fichier plus lent que l'attente de Next (3,8 s) fait recharger toute la page, et la video
+  preparee est perdue. `Router.prefetch` au repos et a l'intention (`watchInstant`, aucune fonction).
+- Dev, 2 tours, 1re image en ms, survol 300 ms, episode 10 (la fiche, elle, prepare l'episode 1) :
+  vidmoly a 0 : fiche 893/743, accueil 759 (l'autre essai : Chrome pas demarre) ; a 300 s : fiche
+  1731/3350, accueil 760/1939. frembed a 0 : fiche 2378/2500, accueil 4038/2595 ; a 300 s : fiche
+  3662/2758, accueil 2697/3525. Pas de rechargement complet.
+- frembed : son 1er morceau 1080p pese 9 a 15 Mo ; 300 ms de survol ne suffisent pas, on attend son
+  telechargement. Piste : lire le morceau au fil de l'eau au lieu de l'attendre entier.
+- « Segment annule puis redemande » : pas reproduit, rien change.
+- Bancs `/lab/lecture` et `/lab/fiche-popup` retires (portes sur le site ; tout est dans git).

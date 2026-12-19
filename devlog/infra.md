@@ -2080,3 +2080,25 @@ But : finir de remplir `ep_hosts` (megaplay connu pour 28 % des 259 045 episodes
 - `databaseUsage` veut des dates completes (`…T00:00:00Z`), sinon HTTP 400.
 - Sans `--local`, `veille.mts` (cron) garde son comportement.
 - **Faux absents ansembed (trouves et corriges dans la nuit)** : apres ~600 sondes en 10 min, ansembed rend de faux 404 une minute ou deux ; le temoin, interroge une fois le blocage leve, validait tout le lot. 462 absents resondes lentement : 91 faux (remis ok), 371 vrais. Desormais un absent ansembed/vidmoly est constate DEUX fois, a 90 s d'ecart au moins, entre deux temoins (`confirme`, cron compris) ; en local, VF et VO partagent un robinet a 1 sonde / 2 s. Voir-anime : 1 faux sur 40.
+
+## 19/12/2026 — Combien de fonctions coute un visiteur, et la purge ciblee de dev
+
+- **L'instrument** : `vc.mjs dev logs function-invocations --json --since 28m` (Hobby : 30 min au plus,
+  au-dela c'est payant) donne route, CPU, duree et `ttfbMs` de CHAQUE invocation. `functionDurationMs`
+  compte le travail d'apres reponse (`waitUntil`) : des fiches « a 2,5 s » repondaient en 40 a 340 ms.
+- Releve de 20 min sur dev juste apres un push : 886 invocations, dont 434 pour `fiche` et `preview`.
+  4 min de navigation reelle = 390 invocations et 11,4 s de CPU.
+- **Cause** : chaque deploiement vidait tout l'hote chez Cloudflare, donnees comprises. Parcours fixe
+  (`tools/browser-check/parcours-appels.mjs` : accueil, 3 fiches, 3 lectures, retours) : 158 fonctions
+  juste apres un push, 13 une fois le cache chaud.
+- **Purge ciblee** : `next.config.js` pose `Cache-Tag: build-<branche>` partout sauf `fiche`, `preview`
+  (`?v=`) et `translate` (adresse = texte) ; `purge-cf-cache.yml` vide cette etiquette sur dev. Verifie a
+  la main : page MISS, fiche toujours HIT. L'etiquette porte la branche parce qu'une purge par etiquette
+  vaut pour TOUTE la zone, prod comprise. Prod, lancement a la main ou refus de Cloudflare : l'hote entier.
+  **Changer la forme d'une de ces trois reponses = changer sa version**, un push ne les vide plus.
+- **Accueil et « Vus recemment »** : plus de `GET /api/user/profile` (18 appels en 4 min chez Luc, mediane
+  350 ms). Les 368 lignes Postgres n'avaient ni anime, ni titre, ni image : l'historique affiche venait
+  deja toujours de l'appareil (garde egal au compte par cloudSync). Route `user/update/episode` retiree.
+- `account/sync` : 0 envoi identique sur 7 dans le parcours simule, donc pas de filtre ajoute.
+- **Piege** : retirer `nextjs-progressbar` a casse le build Vercel, `nprogress` venait de lui ; le
+  `node_modules` local le cachait. Avant de retirer une dependance : `npm ci` + `tsc` dans un dossier neuf.

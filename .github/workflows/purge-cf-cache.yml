@@ -43,10 +43,21 @@ jobs:
           elif echo "$ENVIRONMENT" | grep -q "aniscroll-dev"; then HOSTS='"dev.aniscroll.com"'
           else HOSTS='"aniscroll.com","www.aniscroll.com"'; fi
           sleep 30
-          curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/9acc1df2c93a82f0bf5e80e873185ef2/purge_cache" \
-            -H "Authorization: Bearer $CF_PURGE_TOKEN" -H "Content-Type: application/json" \
-            --data "{\"hosts\":[$HOSTS]}"
-          echo; echo "vide : $HOSTS"
+          purge() {
+            curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/9acc1df2c93a82f0bf5e80e873185ef2/purge_cache" \
+              -H "Authorization: Bearer $CF_PURGE_TOKEN" -H "Content-Type: application/json" --data "$1"
+          }
+          # Dev : seulement ce qui depend du code (en-tete Cache-Tag pose par
+          # next.config.js) ; fiches, apercus et traductions survivent au push.
+          # Refus de Cloudflare, lancement a la main ou prod : l'hote entier. La
+          # prod (releases rares) garde la purge complete : ses copies d'avant
+          # l'etiquette ne seraient pas videes.
+          if [ -z "$INPUT_HOST" ] && [ "$HOSTS" = '"dev.aniscroll.com"' ] && purge '{"tags":["build","build-dev"]}'; then
+            echo; echo "vide : etiquette build-dev"
+          else
+            purge "{\"hosts\":[$HOSTS]}"
+            echo; echo "vide : $HOSTS"
+          fi
           # Le site a rechauffer : le premier hote vide.
           SITE="https://$(echo "$HOSTS" | cut -d'"' -f2)"
           echo "SITE=$SITE" >> "$GITHUB_ENV"
