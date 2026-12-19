@@ -75,6 +75,16 @@ droits, DMCA deja vu) · 🔑 cle / compte requis · 🐢 limite de debit severe
 - **ani.pm** : banniere = backdrop TMDB reencode en WebP 3 tailles (`/banners/t/<id>.webp`, `-1600`, `-p` recadrage portrait mobile), cache Cloudflare 1 mois ; cover = fichier AniList identique a l'octet, resservi via `/api/anime/cover?key=<sha256>` (`x-artwork-store: owned-origin`).
 - **reanime.to** : cadres d'avatar Discord (372, 42 categories) servis par `static.anicdn.cc/avatar-decorations/<slug>.avif|webp` ; catalogue `/api/v1/frames`.
 
+### Extraits video par episode (apercu au survol, cherche le 19/12/2026)
+
+| Source | Ce qu'elle apporte | Chez nous |
+| --- | --- | --- |
+| anizone `teaser.webp` (meme dossier que le master) | 10 s muettes par episode, 320x180 a 8 i/s, moment au hasard, ~450 Ko | ❌ 27 % de nos episodes lisibles, 80 % du top 500 ; qualite faible |
+| [Sakugabooru](https://www.sakugabooru.com) | Scenes d'animation choisies a la main, mp4 ; API `post.json?tags=` sans cle, numero d'episode dans `source` (`#19`) | ⏳ inegal : Frieren 26/28 episodes, Death Note 7/37, Blue Lock 6/24 ; ~5 Mo le fichier, spoils possibles |
+| TMDB `/tv/{id}/season/{s}/episode/{e}/videos` | Videos officielles (YouTube) par episode | ❌ presque vide : 0 sur 10 pour 4 titres sur 6 |
+| trace.moe | Extrait de la scene trouvee a partir d'une image | ❌ 100 recherches par IP, une a la fois : pas fait pour un catalogue |
+| Fabrication maison (ffmpeg, megaplay) | 97 % de nos episodes lisibles ; essai : 640x360 a 24 i/s, 100 a 310 Ko les 10 s | ⏳ pas decide |
+
 ### Cadres d'avatar (decorations)
 | Source | Contenu | Note |
 | --- | --- | --- |
