@@ -17,9 +17,12 @@ Plan du 19/12/2026 (demande de Luc).
 > - Une durée megaplay déjà relevée n'est pas relue : un fichier remplacé chez eux garderait l'ancienne
 >   (lot 4, point 2, pas fait).
 > - Le seuil d'écriture est d'une seconde, pas de 0,5 (troncature des pages).
-> - **Reste, sur accord de Luc** : rattrapage anizone (~19 700 épisodes, ~3 h 30), rattrapage megaplay
+> - **Reste, sur accord de Luc** : rattrapage megaplay
 >   (sinon au fil des passages de la veille), purge des anciens lecteurs et de
 >   `episode_runtimes_avant_1219`, lots 4 et 5.
+>
+> - anizone, anciens épisodes : le cron GitHub `anizone-seed` en lit environ 420 par passage (8 par jour), et un
+>   rattrapage complet tourne depuis le PC le 19/12.
 >
 > La suite est le plan d'origine, avec ses estimations d'avant mesure.
 

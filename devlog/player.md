@@ -4429,4 +4429,6 @@ Piège de mesure : les deux premiers passages après un déploiement servent enc
   4 s apres ; le CDN de megaplay rend 429 au-dela de ~2,5 requetes/s — file a part, que les verdicts
   n'attendent pas.
 - Pages d'embed : secondes tronquees, rangees a +0,5 s ; seuil d'envoi des visiteurs porte de 0,5 a 1,5 s.
+- anizone depuis GitHub : leur CDN repond 403 en direct (10 sur 10), 200 par l'acces du semis (420 sur 420 en
+  6 min). `durees.mjs --acces`, derniere etape de `anizone-seed.yml`, huit passages par jour.
 - Plan, etat et reste a faire : `docs/DUREES-EPISODES-PLAN.md`.
