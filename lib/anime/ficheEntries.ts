@@ -40,7 +40,6 @@ export { FICHE_V }; // lib/anime/cacheKeys.ts
 /** Langues de l'interface : rien d'autre n'est bâti (une langue inventée
     serait un manqué et des traductions Google pour rien). */
 export const FICHE_LANGS = new Set(["en", "fr"]);
-export const MAX_IDS = 12;
 
 const PAGE_CACHE_KEY = PAGE_KEY; // lib/anime/cacheKeys.ts
 /* La fiche joint l'arbre des relations : sa version en fait partie (un arbre
@@ -104,17 +103,6 @@ export function synopsisOf(info: any): string {
   const parsed = parseDescription(info?.description);
   const text = parsed.text || info?.malMeta?.synopsis || "";
   return String(text).trim();
-}
-
-export function parseIds(raw: unknown): number[] {
-  const s = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof s !== "string") return [];
-  const ids = new Set<number>();
-  for (const part of s.split(",")) {
-    const n = Number(part);
-    if (Number.isInteger(n) && n > 0) ids.add(n);
-  }
-  return [...ids].sort((a, b) => a - b).slice(0, MAX_IDS);
 }
 
 function ttlFor(entry: FicheEntry, lang: string): number {

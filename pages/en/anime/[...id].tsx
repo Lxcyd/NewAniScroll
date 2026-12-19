@@ -107,7 +107,7 @@ type InfoTypes = {
   /** L'URL SIGNÉE de la carte de partage (V2-A-8, 28/11/2026 ; lib/og/sign.ts),
    *  calculée au rendu serveur : le secret ne va pas au navigateur. */
   ogImageUrl?: string | null;
-  /** Rendue dans la pop-up de l'essai /lab/fiche-popup (jamais par le
+  /** Rendue dans la pop-up, components/fiche/FicheSheet (jamais par le
    *  serveur) : sans Navbar ni Footer, prechauffage du lecteur retarde. */
   popup?: boolean;
 };

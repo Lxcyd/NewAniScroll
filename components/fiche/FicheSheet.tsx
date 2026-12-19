@@ -689,7 +689,6 @@ export default function FicheSheet() {
       return true;
     };
     const install = () => {
-      if (/\/lab\/fiche-popup/.test(window.location.pathname)) return;
       router.beforePopState(handler as any);
     };
     install();

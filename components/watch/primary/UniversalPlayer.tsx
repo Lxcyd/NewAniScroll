@@ -282,6 +282,36 @@ type Props = {
 // clean than drop the user onto the end card.
 const END_GUARD = 15;
 
+/** Le cadre « OP » / « ED » des reglages de saut. */
+function BadgeGenerique({ sigle }: { sigle: string }) {
+  return (
+    <>
+      <rect
+        x="2.5"
+        y="6"
+        width="19"
+        height="12"
+        rx="3.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <text
+        x="12"
+        y="15.4"
+        textAnchor="middle"
+        fontFamily="Space Grotesk, system-ui, sans-serif"
+        fontSize="8.2"
+        fontWeight="700"
+        letterSpacing="0.3"
+        fill="currentColor"
+      >
+        {sigle}
+      </text>
+    </>
+  );
+}
+
 /**
  * Ou la lecture doit commencer : le `?t=` d'un lien (s'il vise CE lecteur), ou
  * le point de reprise sauvegarde. UN seul calcul, lu par la reprise (qui pose
@@ -7513,30 +7543,7 @@ export default function UniversalPlayer({
               onToggle={(v) => setPlayerPrefs({ autoSkipIntro: v })}
               // "OP" badge — rounded outline frame with the opening monogram.
               iconNode={
-                <>
-                  <rect
-                    x="2.5"
-                    y="6"
-                    width="19"
-                    height="12"
-                    rx="3.2"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                  />
-                  <text
-                    x="12"
-                    y="15.4"
-                    textAnchor="middle"
-                    fontFamily="Space Grotesk, system-ui, sans-serif"
-                    fontSize="8.2"
-                    fontWeight="700"
-                    letterSpacing="0.3"
-                    fill="currentColor"
-                  >
-                    OP
-                  </text>
-                </>
+                <BadgeGenerique sigle="OP" />
               }
             />
             <SettingsToggleRow
@@ -7545,30 +7552,7 @@ export default function UniversalPlayer({
               onToggle={(v) => setPlayerPrefs({ autoSkipOutro: v })}
               // "ED" badge — same frame with the ending monogram.
               iconNode={
-                <>
-                  <rect
-                    x="2.5"
-                    y="6"
-                    width="19"
-                    height="12"
-                    rx="3.2"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                  />
-                  <text
-                    x="12"
-                    y="15.4"
-                    textAnchor="middle"
-                    fontFamily="Space Grotesk, system-ui, sans-serif"
-                    fontSize="8.2"
-                    fontWeight="700"
-                    letterSpacing="0.3"
-                    fill="currentColor"
-                  >
-                    ED
-                  </text>
-                </>
+                <BadgeGenerique sigle="ED" />
               }
             />
             <SettingsToggleRow

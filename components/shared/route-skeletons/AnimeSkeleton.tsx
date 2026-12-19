@@ -197,7 +197,7 @@ function Desktop({ peek }: { peek: AnimePeek }) {
 }
 
 /** Sous le haut de fiche : onglets et premier bloc. Seul, sous le vrai Hero
- *  quand la pop-up a déjà les données (pages/en/lab/fiche-popup.tsx). */
+ *  quand la pop-up a déjà les données (components/fiche/FicheSheet.tsx). */
 export function DesktopBelow({ peek }: { peek: Pick<AnimePeek, "description"> }) {
   return (
     <>

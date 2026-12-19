@@ -755,7 +755,7 @@ function buildPopularity(
 }
 
 /* ── Morceaux partagés avec le haut de fiche de la pop-up ───────────────
-   (pages/en/lab/fiche-popup.tsx, OverviewHead plus bas) : la même chose
+   (components/fiche/FicheSheet.tsx, OverviewHead plus bas) : la même chose
    peinte au même endroit, la fiche qui la remplace ne bouge rien. */
 
 function SynopsisSection({ text, source }: { text: string; source: string | null }) {

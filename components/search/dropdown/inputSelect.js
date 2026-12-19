@@ -1,11 +1,10 @@
 import { Fragment } from "react";
 import { Combobox, Transition } from "@headlessui/react";
 import {
-  CheckIcon,
   ChevronDownIcon,
   MagnifyingGlassIcon,
 } from "@heroicons/react/20/solid";
-import React from "react";
+import OptionLabel from "./OptionLabel";
 import { useRouter } from "next/router";
 
 export default function InputSelect({
@@ -81,24 +80,7 @@ export default function InputSelect({
                   value={item}
                 >
                   {({ selected, active }) => (
-                    <React.Fragment>
-                      <span
-                        className={`block truncate ${
-                          selected ? "font-medium text-white" : "font-normal"
-                        }`}
-                      >
-                        {item.name}
-                      </span>
-                      {selected ? (
-                        <span
-                          className={`absolute inset-y-0 right-0 flex items-center pl-3 pr-1 ${
-                            active ? "text-white" : "text-action"
-                          }`}
-                        >
-                          <CheckIcon className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </React.Fragment>
+                    <OptionLabel item={item} selected={selected} active={active} />
                   )}
                 </Combobox.Option>
               ))

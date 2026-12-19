@@ -157,16 +157,3 @@ export function background() {
   if (ric) ric(go, { timeout: 1500 });
   else window.setTimeout(go, 300);
 }
-
-export function isForeground() {
-  return fg;
-}
-
-/** Pour les mesures (script CDP) : ce que la file fait en ce moment. */
-export function queueState() {
-  return {
-    fg,
-    running: [...running.values()].map((t) => `${t.prio}:${t.key}`),
-    waiting: waiting.length,
-  };
-}

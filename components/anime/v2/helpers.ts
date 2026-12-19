@@ -600,7 +600,7 @@ function isWalkable(node: { type?: string; format?: string } | null): boolean {
    AniList tags a thematic / narrative prequel (One Piece → MONSTERS,
    the Ryuma one-shot) as PREQUEL — it's an ONA so it'd otherwise count
    as a prior season. */
-function pickChainEdge(
+export function pickChainEdge(
   edges: Array<{ relationType: string; node: any }>,
   relationType: "PREQUEL" | "SEQUEL",
   currentTitle?: AnyTitle | null,

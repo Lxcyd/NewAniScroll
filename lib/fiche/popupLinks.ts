@@ -18,8 +18,8 @@
  * les options force la vraie page.
  *
  * Pas d'interception : touche Ctrl/Cmd/Maj/Alt, autre bouton, `target`, lien
- * `data-no-popup`, page de lecture (la vidéo continuerait dessous), essai
- * /lab/fiche-popup (il a la sienne), préférence coupée.
+ * `data-no-popup`, page de lecture (la vidéo continuerait dessous),
+ * préférence coupée.
  */
 import { useSyncExternalStore } from "react";
 import { getFichePopup } from "@/lib/prefs/fichePopup";
@@ -123,7 +123,6 @@ export function onSheetWanted(fn: (() => void) | null) {
 
 function pageAllows(): boolean {
   const p = window.location.pathname;
-  if (/\/lab\/fiche-popup/.test(p)) return false;
   if (/^\/(?:en|fr)\/anime\/watch\//.test(p)) return false;
   return getFichePopup();
 }

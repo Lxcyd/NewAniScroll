@@ -261,10 +261,6 @@ export function decodeImage(src: string, prio: Prio): Promise<void> {
   return p;
 }
 
-export function isDecoded(src: string): boolean {
-  return decoded.has(src);
-}
-
 /** Intention sur une carte (survol de 80 ms, appui) : la fiche et ses images.
     Un titre manquant passe ici par `/_next/data` (l'ancien chemin du survol). */
 export function intent(id: number) {

@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Combobox, Transition } from "@headlessui/react";
-import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
-import React from "react";
+import { ChevronDownIcon } from "@heroicons/react/20/solid";
+import OptionLabel from "./OptionLabel";
 import { useTranslation } from "react-i18next";
 
 /* Une ligne de la liste (genre ou tag) : les deux listes la dessinaient a
@@ -17,24 +17,7 @@ function SelectorOption({ item, activeText }) {
       value={item}
     >
       {({ selected, active }) => (
-        <React.Fragment>
-          <span
-            className={`block truncate ${
-              selected ? "font-medium text-white" : "font-normal"
-            }`}
-          >
-            {item.name}
-          </span>
-          {selected ? (
-            <span
-              className={`absolute inset-y-0 right-0 flex items-center pl-3 pr-1 ${
-                active ? "text-white" : "text-action"
-              }`}
-            >
-              <CheckIcon className="h-5 w-5" aria-hidden="true" />
-            </span>
-          ) : null}
-        </React.Fragment>
+        <OptionLabel item={item} selected={selected} active={active} />
       )}
     </Combobox.Option>
   );
