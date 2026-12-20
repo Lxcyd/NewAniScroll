@@ -6,6 +6,49 @@ embed nu, geo-blocage).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-20 — La bande-annonce démarre avant que la carte s'ouvre
+
+**Mesuré sur dev** (`tools/browser-check/apercu-trailer.mjs`, vrai survol, Chrome
+sans écran, médianes depuis le dernier mouvement de souris ; la carte s'ouvre
+à ~310 ms) :
+
+| | avant | après |
+| --- | --: | --: |
+| première carte, image | 1 673 ms | 338 ms |
+| cartes suivantes (9), image | 1 414 ms | 332 ms |
+| retour sur l'affiche précédente (4), image | 1 347 ms | 318 ms |
+
+**Où passait le temps.** YouTube joue 400 à 550 ms après la demande. Le reste
+était à nous : la vidéo n'était demandée qu'à l'ouverture (300 ms perdues), puis
+restait cachée ~650 ms de trop. La preuve d'image était écrite
+`if (at < REWOUND) … else if (at > ADVANCED)` : le `else` l'exigeait à 0,5 s
+d'horloge, pas à 0,15.
+
+**Ce qui change** (`TrailerStage`, `stageStore`, `HoverPreviewProvider`) :
+
+- après 80 ms sur une affiche, sa vidéo part cachée et muette, s'arrête sur sa
+  première image et attend la carte. Choix de Luc : l'affiche survolée
+  seulement, pas les voisines. Rien d'avance au doigt ni sous Économie de données ;
+- la preuve est nominative : les messages d'état portent `videoData.video_id`.
+  Un ordre avalé par un lecteur occupé se voit donc, et se redit après 500 ms ;
+- une seconde piste (`hover2`) naît 1,5 s après la première bande-annonce
+  montrée. La vidéo précédente y reste chargée ;
+- la copie floutée se charge APRÈS l'image (elle lui disputait le démarrage) et
+  ne s'allume qu'une fois calée à 0,12 s. L'affiche éclaire jusque-là (~0,8 s) ;
+- son refusé par Chrome (laissé ouvert le 24/09) : la vidéo continue en muet, le
+  réglage enregistré n'est pas touché ;
+- une vidéo prête suit l'opacité d'entrée de sa carte ;
+- preconnect sans `crossOrigin`, avec www.youtube.com en plus. Effet propre non mesuré.
+
+**À ne pas casser** : une vidéo préparée n'appelle jamais `reveal()` et reste
+muette ; `reveal()` annule les pauses redites du rangement, sinon elles arrêtent
+la vidéo remontrée.
+
+**Vérifié** : pause, son partagé entre les deux pistes, Échap, défilement,
+éditeur de liste, clic vers la fiche, balayage (silence 4 s après), vidéo bloquée
+(Prison School), Économie de données, son refusé. Appels au site inchangés
+(`survol-quota.mjs`). Non testé : Firefox et Safari.
+
 ## 2026-09-24 — En pause, la lumière gardait les couleurs d'autres scènes
 
 **Le symptôme** (carte Hell Mode) : trailer en pause sur un plan gris et

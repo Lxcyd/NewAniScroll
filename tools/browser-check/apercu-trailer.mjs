@@ -24,6 +24,7 @@ const chrome = spawn(process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/
   "--no-first-run", "--mute-audio", "--window-size=1600,900", "--hide-scrollbars",
   ...(process.env.SON_REFUSE ? [] : ["--autoplay-policy=no-user-gesture-required"]),
 ], { stdio: "ignore" });
+process.on("uncaughtException", (e) => { console.error(e); chrome.kill(); process.exit(1); });
 for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await dors(300); } }
 const tab = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
 const ws = new WebSocket(tab.webSocketDebuggerUrl);
@@ -115,6 +116,7 @@ const survol = async (id, reste = 4500) => {
   if (!(await pos(id))) return null;
   await dors(700);
   const c = await pos(id);
+  if (!c) return null; // retiree entre-temps par un carrousel
   const { jm, jv } = JSON.parse(await ev(`JSON.stringify({ jm: __j.msgs.length, jv: __j.vues.length })`));
   if (process.env.CAPTURES) { trames = []; await cdp("Page.startScreencast", { format: "jpeg", quality: 80, everyNthFrame: 1 }); }
   for (const k of [40, 25, 12, 4, 0]) { await souris(c.x - k, c.y + k); await dors(16); }
@@ -141,7 +143,7 @@ const survol = async (id, reste = 4500) => {
   return { id, carte: r(carte), image: r(image), bouge: r(bouge), lueur: r(vues.find((v) => v.g)?.t), derniere: msgs.filter((m) => m.s && m.p !== undefined).at(-1)?.p };
 };
 const sors = async (ms = 900) => { await souris(5, 450); await souris(4, 450); await dors(ms); };
-const dit = (nom, r) => console.log(`${nom.padEnd(10)} ${String(r?.id).padStart(7)}  carte ${String(r?.carte).padStart(5)}  image ${String(r?.image).padStart(5)}  bouge ${String(r?.bouge).padStart(5)}  lueur ${String(r?.lueur).padStart(5)}  (position finale ${r?.derniere?.toFixed?.(1)})`);
+const dit = (nom, r) => console.log(`${nom.padEnd(10)} ${String(r?.id ?? "absente").padStart(7)}  carte ${String(r?.carte).padStart(5)}  image ${String(r?.image).padStart(5)}  bouge ${String(r?.bouge).padStart(5)}  lueur ${String(r?.lueur).padStart(5)}  (position finale ${r?.derniere?.toFixed?.(1)})`);
 const res = { url, date: new Date().toISOString(), premiere: null, suivantes: [], retours: [] };
 await sors();
 for (const [i, c] of liste.entries()) {
@@ -163,7 +165,7 @@ const bruyants = Object.entries(res.apresBalayage).filter(([, l]) => l.e === 1 |
 console.log(`apres balayage : ${Object.keys(res.apresBalayage).length} lecteurs, ${bruyants.length} encore en lecture ${bruyants.length ? JSON.stringify(bruyants) : ""}`);
 const med = (l, k) => { const v = l.map((x) => x?.[k]).filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
 for (const [nom, l] of [["suivantes", res.suivantes], ["retours", res.retours]])
-  console.log(`MEDIANE ${nom} (${l.length}, dont ${l.filter((x) => x?.image == null).length} jamais montrees) : carte ${med(l, "carte")}  image ${med(l, "image")}  bouge ${med(l, "bouge")}  lueur ${med(l, "lueur")}`);
+  console.log(`MEDIANE ${nom} (${l.length}, dont ${l.filter((x) => x && x.image == null).length} jamais montrees, ${l.filter((x) => !x).length} absentes) : carte ${med(l, "carte")}  image ${med(l, "image")}  bouge ${med(l, "bouge")}  lueur ${med(l, "lueur")}`);
 if (errs.length) console.log("erreurs page :", [...new Set(errs)].join("\n"));
 if (sortie) writeFileSync(sortie, JSON.stringify(res, null, 1));
 ws.close(); chrome.kill(); process.exit(0);

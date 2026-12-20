@@ -87,6 +87,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Apercu au survol & bandes-annonces — [`devlog/preview.md`](preview.md)
 
+- 2026-12-20 — La bande-annonce démarre avant que la carte s'ouvre : image à 332 ms au lieu de 1 414 (dev) ; vidéo lancée cachée dès 80 ms de survol, un `else` la cachait ~650 ms de trop, seconde piste pour les retours, lueur chargée après l'image
 - 2026-09-24 — En pause, la lumière gardait les couleurs d'autres scènes : le lecteur visible se met en pause TOUT SEUL quand le son est refusé (visiteur sans clic), la copie floutée muette continuait ; elle suit désormais l'état rapporté, pas seulement nos ordres
 - 2026-09-21 — Le son du trailer qui continuait en fond sans carte : un `pauseVideo` avalé par un chargement, puis `reveal()` (et son `unMute`) appelé par le listener sans carte ouverte
 - 2026-08-16 — Le trailer de la carte, parfois noir, et qui marchait « au bout de plusieurs essais »
