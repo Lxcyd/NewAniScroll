@@ -15,6 +15,11 @@ bouge, toujours un bloc par image. Cartes, titres et hauteurs sont là d'emblée
 - Au repos : 5 blocs sur 12 montés sur PC, 3 sur 12 sur mobile. Jusqu'en bas en 1 s : au pire un bloc
   visible vide 58 ms (PC, local), 0 sur mobile.
 - En réorganisation, tout monte comme avant (on voit la grille entière).
+- **Mesuré sur dev** (mobile, CPU ×4, médianes) : à 695 titres, blocage 1,6-1,8 → 0,6-0,7 s, fin du
+  travail 5,2-5,4 → 2,1-2,7 s, éléments 2 388 → 1 183. À 3 475 titres, 1,8 → 0,6 s et 5,3 → 2,3 s.
+  Le poids de la liste ne se voit plus à l'ouverture.
+- **Méthode** : témoin = le MÊME build, `IntersectionObserver` forcé à une marge énorme pour nos
+  blocs, en alternance. Rejouer la page d'un ancien build ne marche pas (fichiers partis, 0 ms).
 - **Piège** : le code des blocs (`preloadBlocks`) reste chargé d'avance, sinon le premier défilement
   attendrait le réseau.
 
@@ -33,7 +38,8 @@ Le serveur n'était pas en cause (~260 ms) : le navigateur montait tout.
 - **Mesuré sur dev** (mobile, CPU ×4, médianes de 3) : à 3 475 titres, blocage 2,8 → 1,9 s, fin du
   travail 7,3 → 6,1 s, éléments 5 161 → 2 591. À 695 titres, blocage INCHANGÉ (1,7 s) : il vient de
   la page elle-même (tous les widgets montés, calculs de style et de mise en page), pas de la liste.
-  Onglet Badges : 1,8 → 2,2 s au même banc, sans code touché de ce côté ; non expliqué.
+  Onglet Badges : 1,8 → 2,2 s au même banc, artefact probable : le 20/12, le même build donne tantôt
+  0,06 s, tantôt ~1,9 s (une tâche tardive tombe dans cet onglet ou dans le suivant).
 - **Piège** : en défilement automatique la vitrine doit rendre tout (elle boucle) : couper sur
   `more`, pas sur `limit`.
 
