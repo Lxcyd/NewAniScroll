@@ -257,15 +257,20 @@ export default function WidgetGrid({
      UNE tâche de 1,4 s — leur rendu React plus leur toute première mise en
      page (781 ms), alors qu'un bloc déjà monté se remet en page en moins d'une
      milliseconde. Les blocs VISIBLES à l'arrivée (plus un demi-écran)
-     montent ensemble, comme avant : la première image est la même. Les
-     autres suivent un par image, bien avant qu'on puisse défiler jusqu'à
-     eux ; leur carte (fond, flou, titre) est là dès le début, à sa taille,
-     donc rien ne bouge. Les entrées animées des blocs se déclenchent à la
-     visibilité : elles se jouent comme avant. Une fois la vague passée, tout
-     bloc s'affiche aussitôt (ajout depuis le studio, autre onglet). */
+     montent ensemble, comme avant : la première image est la même. Leur carte
+     (fond, flou, titre) est là dès le début, à sa taille, donc rien ne
+     bouge. Les entrées animées des blocs se déclenchent à la visibilité :
+     elles se jouent comme avant.
+     LES AUTRES ATTENDENT QU'ON APPROCHE (20/12/2026, accord de Luc). Ils
+     suivaient d'office, un par image : sur un téléphone, la page restait
+     occupée à préparer des blocs que personne n'allait peut-être voir. Un
+     demi-écran d'avance au repos, un écran et demi dès le premier défilement,
+     toujours un par image. En réorganisation, tout monte : on voit la grille
+     entière, et un bloc ajouté s'affiche aussitôt. */
   const wave = useRef<Set<string> | null>(null);
   const [waveDone, setWaveDone] = useState(false);
   const [, waveTick] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
   const dragRef = useRef<Drag | null>(null);
   /* Le rectangle de DÉPART, en unités de grille, plus le mode. Le rendu en a
      besoin — la taille qui suit le curseur se calcule à partir de lui — et un
@@ -874,37 +879,68 @@ export default function WidgetGrid({
 
   /* La première vague, au premier rendu qui connaît la largeur (celui qui
      précède la première peinture, cf. la mesure en `useLayoutEffect`). */
-  if (width && !waveDone && !wave.current) {
+  if (width && shown.length && !waveDone && !wave.current) {
     const limit = (typeof window !== "undefined" ? window.innerHeight * 1.5 : Infinity) - hostTop.current;
     wave.current = new Set(shown.filter((it) => livePixels(it).top < limit).map((it) => it.i));
   }
   const revealed = (id: string) => waveDone || !!wave.current?.has(id);
-  /* La suite : un bloc par image, dans l'ordre de lecture. */
-  const nextInWave =
-    !waveDone && wave.current
-      ? shown
-          .filter((it) => !wave.current!.has(it.i))
-          .sort((a, b) => livePixels(a).top - livePixels(b).top || livePixels(a).left - livePixels(b).left)[0]?.i ?? null
-      : undefined;
+  /* La suite : un bloc par image, dans l'ordre de lecture (cf. `wave`). */
+  const gridIds = shown.map((it) => it.i).join(",");
+  const waiting = !!width && !waveDone && shown.some((it) => !revealed(it.i));
   useEffect(() => {
-    if (nextInWave === undefined) return;
-    if (nextInWave === null) {
-      setWaveDone(true);
+    if (!waiting || scrolled) return;
+    /* En capture : le défilement peut être celui d'un conteneur, pas de la page. */
+    const on = (e: Event) => {
+      if (e.target === document || (e.target as Node).contains?.(hostRef.current)) setScrolled(true);
+    };
+    window.addEventListener("scroll", on, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", on, { capture: true });
+  }, [waiting, scrolled]);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !wave.current) return;
+    if (!waiting) {
+      if (editing) setWaveDone(true);
       return;
     }
+    const queue: string[] = [];
+    let r = 0;
     let t = 0;
     /* Après une peinture (rAF puis tâche) : chaque bloc a sa propre tâche. */
-    const r = requestAnimationFrame(() => {
-      t = window.setTimeout(() => {
-        wave.current?.add(nextInWave);
-        waveTick((n) => n + 1);
-      }, 0);
-    });
+    const pump = () => {
+      r = requestAnimationFrame(() => {
+        t = window.setTimeout(() => {
+          r = 0;
+          const id = queue.shift();
+          if (id) {
+            wave.current?.add(id);
+            waveTick((n) => n + 1);
+          }
+          if (queue.length) pump();
+        }, 0);
+      });
+    };
+    const io = new IntersectionObserver(
+      (es) => {
+        const near = es
+          .filter((e) => editing || e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
+        for (const e of near) {
+          io.unobserve(e.target);
+          queue.push((e.target as HTMLElement).dataset.widget!);
+        }
+        if (!r && queue.length) pump();
+      },
+      { rootMargin: scrolled ? "150% 0px" : "50% 0px" },
+    );
+    for (const card of Array.from(host.querySelectorAll<HTMLElement>("[data-widget]")))
+      if (!wave.current.has(card.dataset.widget!)) io.observe(card);
     return () => {
+      io.disconnect();
       cancelAnimationFrame(r);
       clearTimeout(t);
     };
-  }, [nextInWave]);
+  }, [waiting, scrolled, editing, gridIds]);
 
   return (
     <div ref={hostRef} className={`relative w-full ${drag ? "as-grid-dragging" : ""}`} style={{ height }}>

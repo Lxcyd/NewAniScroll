@@ -6,6 +6,18 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-20 — Profil : les widgets du bas attendent qu'on approche
+
+Accord de Luc. `WidgetGrid` montait les blocs visibles puis TOUS les autres, un par image. La suite
+dépend maintenant du défilement : un demi-écran d'avance au repos, un écran et demi dès que la page
+bouge, toujours un bloc par image. Cartes, titres et hauteurs sont là d'emblée : rien ne bouge.
+
+- Au repos : 5 blocs sur 12 montés sur PC, 3 sur 12 sur mobile. Jusqu'en bas en 1 s : au pire un bloc
+  visible vide 58 ms (PC, local), 0 sur mobile.
+- En réorganisation, tout monte comme avant (on voit la grille entière).
+- **Piège** : le code des blocs (`preloadBlocks`) reste chargé d'avance, sinon le premier défilement
+  attendrait le réseau.
+
 ## 2026-12-19 — Profil : les grosses listes ne coûtent plus au chargement
 
 Luc : « optimise énormément le chargement du profil, beaucoup de gens ont beaucoup d'anime ».
