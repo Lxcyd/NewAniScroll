@@ -20,7 +20,7 @@ import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { onFirstTrailer } from "@/lib/preview/previewStore";
 import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
 import { isFatalTrailerError, markTrailerBlocked } from "@/lib/preview/trailerBlocked";
-import { getStage, subscribeStage, type StageScene } from "./stageStore";
+import { getPrepared, getStage, openSecondLane, subscribeStage, type StageScene } from "./stageStore";
 
 /**
  * ONE trailer player for the whole session, drawn over whichever card is open.
@@ -142,8 +142,25 @@ const STAGE_MASK = `url("data:image/svg+xml,${encodeURIComponent(
  * `currentTime` moving is not a timer, it is the player reporting that real
  * frames are going past — which cannot be true while it is still laying itself
  * out. So that is what the frame waits for, and nothing else.
+ *
+ * ET LA PREUVE EST NOMINATIVE (20/12/2026). Chaque message d'état porte
+ * `videoData.video_id` : « cette vidéo-ci joue, à telle position » se lit donc
+ * directement. Avant, faute d'id, il fallait avoir vu l'horloge au début puis
+ * plus loin — et un `else` mal placé n'acceptait la seconde moitié qu'au-delà
+ * de REWOUND : 0,5 s de vidéo cachée, ~650 ms d'attente avec la cadence des
+ * messages, sur chaque carte. L'ancienne règle reste en repli pour un lecteur
+ * qui n'annoncerait pas d'id.
  */
-const ADVANCED = 0.15;
+const ADVANCED = 0.04;
+/** Au-delà, la vidéo est rembobinée à l'affichage ; en deçà, un `seekTo` coûterait
+ *  un rechargement pour rendre un quart de seconde. */
+const REWIND_OVER_S = 0.3;
+/** Un ordre envoyé à un lecteur occupé est perdu : délai avant de le redire. */
+const RESEND_MS = 500;
+const RESEND_MAX = 6;
+/** Chrome a refusé le son et figé l'image : cf. le ticker. Un geste le rend. */
+let soundRefused = false;
+const soundBlocked = () => soundRefused && !navigator.userActivation?.hasBeenActive;
 /** Below this, the clock belongs to the video we just asked for, not the last one. */
 const REWOUND = 0.5;
 
@@ -168,6 +185,7 @@ const PLAYING = 1;
 const PAUSED = 2;
 const ENDED = 0;
 const BUFFERING = 3;
+const CUED = 5;
 
 /**
  * THE AMBIENT LIGHT IS A SECOND PLAYER, and the idea is Hayase's (see
@@ -194,7 +212,6 @@ const BUFFERING = 3;
  * colour, not a picture.
  */
 const MIRRORED = new Set([
-  "loadVideoById",
   "playVideo",
   "pauseVideo",
   "seekTo",
@@ -223,6 +240,8 @@ const MIRRORED = new Set([
  * once after a switch, not every few seconds over jitter that nobody can see.
  */
 const SYNC_TOLERANCE_S = 0.3;
+/** Écart exigé avant d'ALLUMER la lueur (un saut mesuré coûte ~20 ms). */
+const GLOW_START_TOLERANCE_S = 0.12;
 /** And never two corrections in a row without giving the first one time to land. */
 const SYNC_COOLDOWN_MS = 2500;
 
@@ -338,7 +357,17 @@ const GLOW_SWEEP_S = 9;
  * stage from one another — see stageStore for why that had to stop being one
  * shared player.
  */
-export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }) {
+export default function TrailerStage({
+  scene = "hover",
+  bootWith = null,
+  onShown,
+}: {
+  scene?: StageScene;
+  /** Naître tout de suite, calé sur cette vidéo (la seconde piste). */
+  bootWith?: string | null;
+  /** Une bande-annonce vient d'être montrée. */
+  onShown?: (id: string) => void;
+}) {
   /* Nommé `…Scene` et pas `subscribe` : ce fichier a déjà un `subscribe`, celui
      de l'abonnement postMessage du lecteur (voir plus bas). */
   const subscribeToScene = useCallback(
@@ -351,6 +380,9 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     sceneSnapshot,
     () => null,
   );
+  /** La vidéo de l'affiche sous la souris, avant que sa carte ne s'ouvre. */
+  const preparedSnapshot = useCallback(() => getPrepared(scene), [scene]);
+  const preparedId = useSyncExternalStore(subscribeToScene, preparedSnapshot, () => null);
   /**
    * No second decoder on a device whose owner asked us to spare it.
    *
@@ -431,7 +463,9 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
    * replaced by the first card anyway. So the first trailer the page hears about
    * is used, and the boot is spent at idle rather than on the first card's back.
    */
-  const [bootId, setBootId] = useState<string | null>(null);
+  const [bootId, setBootId] = useState<string | null>(bootWith);
+  const bootIdRef = useRef(bootId);
+  bootIdRef.current = bootId;
 
   /** Has the frame navigated to YouTube yet? See `post`. */
   const loadedRef = useRef(false);
@@ -477,6 +511,43 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
    * the first is worth deferring for.
    */
   const aliveRef = useRef(false);
+  /**
+   * OÙ EN EST LA VIDÉO VOULUE (20/12/2026) — le « démarrage à blanc » de la
+   * fiche (TrailerTile), porté au survol.
+   *
+   *   rien    personne ne la demande, ou elle a échoué ;
+   *   charge  demandée, en lecture muette et cachée, pas encore prouvée ;
+   *   prete   première image prouvée : en pause si la carte n'est pas ouverte ;
+   *   retour  montrée puis quittée : en train de revenir à son début.
+   *
+   * Une vidéo `prete` s'affiche à l'instant où la carte s'ouvre. Tant qu'aucune
+   * carte ne la tient, elle est muette et n'est JAMAIS révélée (son fantôme).
+   */
+  const phaseRef = useRef<"rien" | "charge" | "prete" | "retour">("rien");
+  /** Vidéo voulue : celle de la carte, sinon celle de l'affiche survolée. */
+  const wantedRef = useRef<string | null>(null);
+  const shownAttachmentRef = useRef<typeof attachment>(null);
+  /** L'id que le lecteur annonce, et l'état qu'il a dit en dernier. */
+  const reportedIdRef = useRef<string | null>(null);
+  const stateRef = useRef<unknown>(undefined);
+  const sentAtRef = useRef(0);
+  const resendsRef = useRef(0);
+  const proofTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shownAtRef = useRef(0);
+  /** La pause vient du bouton, pas du navigateur. */
+  const userPausedRef = useRef(false);
+  const onShownRef = useRef(onShown);
+  onShownRef.current = onShown;
+  /** La copie floutée : la vidéo demandée, celle annoncée, et si elle éclaire. */
+  const glowIdRef = useRef<string | null>(null);
+  const glowReportedRef = useRef<string | null>(null);
+  const glowSentRef = useRef(0);
+  const glowLiveRef = useRef(false);
+  const glowSeeksRef = useRef(0);
+  const [glowLive, setGlowLive] = useState(false);
+  /** Monter l'iframe de lueur. La première piste l'a d'emblée (au repos), la
+   *  seconde seulement quand elle sert : un lecteur de moins en mémoire. */
+  const [glowMounted, setGlowMounted] = useState(scene !== "hover2");
   /** Handlers of the live attachment, read from inside the message listener. */
   const handlersRef = useRef(attachment?.handlers ?? null);
   handlersRef.current = attachment?.handlers ?? null;
@@ -519,7 +590,9 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
      * exists to be looked at through a heavy blur and must never be heard, and
      * it is born muted so there is nothing to undo.
      */
-    if (glowLoadedRef.current && MIRRORED.has(func)) {
+    // Seulement si la copie est sur la même vidéo, et pendant l'affichage : elle
+    // ne se charge qu'après l'image (cf. loadGlow).
+    if (shownRef.current && glowIdRef.current === loadedIdRef.current && MIRRORED.has(func)) {
       postGlow(func, args);
     }
   }, []);
@@ -564,9 +637,39 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     post("setOption", ["cc", "track", {}]);
   }, [post]);
 
+  /**
+   * LA LUEUR APRÈS L'IMAGE. Les deux lecteurs demandaient la même vidéo au même
+   * instant et se disputaient le démarrage (même défaut que sur la fiche, corrigé
+   * le 17/12). La copie part donc de zéro une fois l'image montrée ; le ticker la
+   * cale, puis l'allume. D'ici là, la carte garde la lumière de son affiche.
+   */
+  const loadGlow = useCallback(() => {
+    const id = loadedIdRef.current;
+    if (!id || !shownRef.current) return;
+    glowIdRef.current = id;
+    glowSentRef.current = performance.now();
+    postGlow("mute");
+    if (glowReportedRef.current === id) {
+      postGlow("seekTo", [atRef.current + GLOW_LEAD_S, true]);
+      postGlow("playVideo");
+    } else {
+      postGlow("loadVideoById", [id]);
+    }
+  }, [postGlow]);
+
   const reveal = useCallback(() => {
     if (shownRef.current) return;
     shownRef.current = true;
+    // Les pauses redites au rangement arrêteraient la vidéo qu'on remontre.
+    parkTimersRef.current.forEach(clearTimeout);
+    parkTimersRef.current = [];
+    shownAtRef.current = performance.now();
+    userPausedRef.current = false;
+    /* Relus à chaque affichage : deux pistes partagent ce réglage, et celui qui
+       vient d'être changé sur l'autre doit valoir ici. */
+    wantMutedRef.current = readMuted();
+    volumeRef.current = readVolume() ?? volumeRef.current;
+    setVolume(volumeRef.current);
     // The video is up and its modules exist: this is the moment the answer
     // sticks, and it is per showing, so no trailer escapes it.
     silenceCaptions();
@@ -584,19 +687,14 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
      * buffer, which is exactly why this is done at the reveal rather than by
      * starting later. The trailer is watched from its first frame again.
      */
-    post("seekTo", [0, true]);
-    /*
-     * The copy is sent to the same place, plus its head start — and separately,
-     * because the mirrored seek above may not survive: a player still finishing
-     * a load drops what is aimed at it, which is exactly how the copy used to
-     * end up half a second ahead. Sent here rather than a moment later so its
-     * rebuffer happens while the layer is still fading in, where nobody sees it.
-     */
-    postGlow("seekTo", [GLOW_LEAD_S, true]);
-    // The clock is back at zero as of NOW, and the ticker must not spend the
-    // next message-less second extrapolating from the position the seek just
-    // threw away — which is the whole of the trailer's hidden head start.
-    atRef.current = 0;
+    if (atRef.current > REWIND_OVER_S) {
+      post("seekTo", [0, true]);
+      atRef.current = 0;
+    }
+    // Prête d'avance, elle attendait en pause sur sa première image.
+    post("playVideo");
+    // The clock starts as of NOW, and the ticker must not spend the next
+    // message-less second extrapolating from an older position.
     atSeenRef.current = performance.now();
     runningRef.current = true;
     pausedSinceRef.current = 0;
@@ -613,9 +711,138 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
      * the next one unless they are asserted again.
      */
     post("setVolume", [Math.round(volumeRef.current * 100)]);
-    post(wantMutedRef.current ? "mute" : "unMute");
-    setMuted(wantMutedRef.current);
-  }, [post, postGlow, silenceCaptions]);
+    const quiet = wantMutedRef.current || soundBlocked();
+    post(quiet ? "mute" : "unMute");
+    setMuted(quiet);
+    setGlowMounted(true);
+    loadGlow();
+    if (loadedIdRef.current) onShownRef.current?.(loadedIdRef.current);
+  }, [post, loadGlow, silenceCaptions]);
+
+  /** La première image est là : la montrer, ou s'y arrêter en attendant la carte. */
+  const markReady = useCallback(() => {
+    if (proofTimerRef.current) clearTimeout(proofTimerRef.current);
+    proofTimerRef.current = null;
+    if (phaseRef.current !== "charge") return;
+    phaseRef.current = "prete";
+    if (attachedRef.current) return reveal();
+    silenceCaptions();
+    post("mute");
+    post("pauseVideo");
+  }, [post, reveal, silenceCaptions]);
+
+  /** Envoyer (ou renvoyer) la vidéo voulue au lecteur, toujours en silence. */
+  const send = useCallback(
+    (id: string) => {
+      sentAtRef.current = performance.now();
+      /*
+       * MUTE FIRST — a player that SURVIVES its card carries the last card's
+       * volume, and `loadVideoById` starts playing at once: the new trailer was
+       * audible while the picture was still hidden. Silence is asserted before
+       * every load and lifted again in `reveal`, with the picture.
+       */
+      post("mute");
+      const same =
+        loadedIdRef.current === id &&
+        (reportedIdRef.current === null || reportedIdRef.current === id);
+      if (!same) {
+        loadedIdRef.current = id;
+        // `loadVideoById` starts playing on its own — measured.
+        post("loadVideoById", [id]);
+      } else if (aliveRef.current) {
+        // Already on this video: rewind and play rather than reload it.
+        playedRef.current = true;
+        post("seekTo", [0, true]);
+        post("playVideo");
+      } else {
+        // Still booting: a command now would be dropped, so the first message
+        // it sends carries the play instead (and a backstop, should it not come).
+        wantPlayRef.current = true;
+        if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
+        forceTimerRef.current = setTimeout(() => {
+          if (playedRef.current || !wantPlayRef.current) return;
+          wantPlayRef.current = false;
+          playedRef.current = true;
+          post("playVideo");
+        }, FORCE_PLAY_MS);
+      }
+    },
+    [post],
+  );
+
+  /** Démarrer `id` depuis son début, caché et muet. */
+  const start = useCallback(
+    (id: string) => {
+      parkTimersRef.current.forEach(clearTimeout);
+      parkTimersRef.current = [];
+      if (proofTimerRef.current) clearTimeout(proofTimerRef.current);
+      proofTimerRef.current = null;
+      phaseRef.current = "charge";
+      resendsRef.current = 0;
+      rewoundRef.current = false;
+      atRef.current = 0;
+      atSeenRef.current = 0;
+      /*
+       * Ask what this trailer's own black bars are, if any: three 4 KB images
+       * that race the video's own start, so the frame is shown already cropped.
+       * Too late (`shownRef`), it is not re-cropped in front of the viewer —
+       * the answer is cached for the next hover.
+       */
+      setBars(peekBars(id));
+      void detectBars(id).then((b) => {
+        if (wantedRef.current === id && !shownRef.current) setBars(b);
+      });
+      // Caché, mais DANS l'écran et à sa taille : un lecteur hors champ est
+      // bridé par le navigateur, et un lecteur de 0 × 0 choisit la pire qualité.
+      const box = boxRef.current;
+      if (box && !attachedRef.current) {
+        box.style.left = "0px";
+        box.style.top = "0px";
+      }
+      if (bootIdRef.current === null) {
+        // Nobody warmed us in time — this one pays the boot.
+        loadedIdRef.current = id;
+        pendingIdRef.current = id;
+        setBootId(id);
+      } else if (!loadedRef.current) {
+        pendingIdRef.current = id;
+      } else {
+        send(id);
+      }
+    },
+    [send],
+  );
+
+  /**
+   * Plus personne ne regarde : muet, arrêté, et de retour au début.
+   *
+   * MUET D'ABORD, ET REDIT — le son fantôme qu'on ne pouvait plus arrêter (21/09).
+   * Un `pauseVideo` visant un lecteur qui finit un `loadVideoById` est ignoré :
+   * quitter une jaquette pendant le chargement laissait le trailer tourner caché.
+   * On redit donc la pause après le chargement probable ; le listener fait le
+   * reste. Le retour au début laisse la vidéo prête à resservir telle quelle.
+   */
+  const park = useCallback(() => {
+    if (proofTimerRef.current) clearTimeout(proofTimerRef.current);
+    proofTimerRef.current = null;
+    if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
+    wantPlayRef.current = false;
+    pendingIdRef.current = null;
+    const quiet = () => {
+      post("mute");
+      post("pauseVideo");
+      postGlow("pauseVideo");
+    };
+    quiet();
+    if (phaseRef.current === "prete" && atRef.current > REWIND_OVER_S) {
+      phaseRef.current = "retour";
+      post("seekTo", [0, true]);
+    } else if (phaseRef.current === "charge") {
+      phaseRef.current = "rien";
+    }
+    parkTimersRef.current.forEach(clearTimeout);
+    parkTimersRef.current = [400, 1200, 3000].map((ms) => setTimeout(quiet, ms));
+  }, [post, postGlow]);
 
   // Seed from the PREVIEW's own setting — these controls must not touch the
   // watch player's volume.
@@ -648,7 +875,8 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
    * wantPlayRef).
    */
   useEffect(() => {
-    if (bootId !== null) return;
+    // La seconde piste naît avec son id, jamais d'elle-même.
+    if (bootId !== null || scene === "hover2") return;
     if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     let release: (() => void) | null = null;
     const claim = () => {
@@ -675,171 +903,57 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       if (idleId != null) window.cancelIdleCallback?.(idleId);
       release?.();
     };
-  }, [bootId]);
+  }, [bootId, scene]);
 
   /**
-   * Point the player at the newly opened card — or park it when none is open.
+   * Point the player at the video that is wanted — hidden while only the pointer
+   * asks for it, shown once a card does — or park it when nobody does.
    */
   useEffect(() => {
-    if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
-    if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
-    shownRef.current = false;
-    rewoundRef.current = false;
-    atRef.current = 0;
-    atSeenRef.current = 0;
-    runningRef.current = false;
-    glowAtRef.current = 0;
-    glowSeenRef.current = 0;
-    lastSyncRef.current = 0;
-    pausedSinceRef.current = 0;
-    lastGlowStateFixRef.current = 0;
-    setVisible(false);
-    // The button must not open on the pause icon because the LAST card was left
-    // paused — the state belongs to the showing, not to the player.
-    setPaused(false);
-    setShowControls(false);
-    setCursorOn(false);
-    originRef.current = null;
-    lastPointRef.current = null;
-    parkTimersRef.current.forEach(clearTimeout);
-    parkTimersRef.current = [];
+    const wanted = attachment?.id ?? preparedId;
+    const before = wantedRef.current;
+    wantedRef.current = wanted;
+    const changedCard = shownAttachmentRef.current !== attachment;
 
-    if (!attachment) {
-      // Parked: paused rather than left running behind a card nobody is looking
-      // at. The next card replaces the video outright, so nothing is lost.
-      /*
-       * MUET D'ABORD, ET REDIT — le son fantôme qu'on ne pouvait plus arrêter.
-       *
-       * Un `pauseVideo` visant un lecteur qui finit un `loadVideoById` est
-       * ignoré (même règle que la charge perdue du backstop). Quitter une
-       * jaquette pendant le chargement laissait donc le trailer tourner caché,
-       * et le listener finissait par le « révéler » — `unMute` compris — sans
-       * aucune carte pour porter les contrôles : du son en fond jusqu'au
-       * rechargement. Le profil, lourd, rend ce chargement lent et la fenêtre
-       * large. On ne joue plus rien au réveil (`wantPlayRef`), on coupe le son,
-       * et on redit la pause après le chargement probable ; le listener fait le
-       * reste (cf. PARQUÉ).
-       */
-      wantPlayRef.current = false;
-      const park = () => {
-        post("mute");
-        post("pauseVideo");
-      };
-      park();
-      parkTimersRef.current = [400, 1200, 3000].map((ms) => setTimeout(park, ms));
+    if (changedCard) {
+      shownAttachmentRef.current = attachment;
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+      shownRef.current = false;
+      runningRef.current = false;
+      pausedSinceRef.current = 0;
+      lastSyncRef.current = 0;
+      lastGlowStateFixRef.current = 0;
+      glowLiveRef.current = false;
+      glowSeeksRef.current = 0;
+      setGlowLive(false);
+      setVisible(false);
+      // The button must not open on the pause icon because the LAST card was left
+      // paused — the state belongs to the showing, not to the player.
+      setPaused(false);
+      setShowControls(false);
+      setCursorOn(false);
+      originRef.current = null;
+      lastPointRef.current = null;
+    }
+
+    if (!wanted) {
+      if (before || changedCard) park();
       return;
     }
+    // Déjà en route ou prête : ne JAMAIS recharger, c'est tout l'intérêt.
+    const going = phaseRef.current === "charge" || phaseRef.current === "prete";
+    if (wanted !== loadedIdRef.current && wanted !== pendingIdRef.current) start(wanted);
+    else if (!going && (attachment || phaseRef.current === "rien")) start(wanted);
+    else if (!attachment) {
+      // La carte a rendu la scène (éditeur de liste), la souris est encore là.
+      if (changedCard) park();
+      return;
+    }
+    if (!attachment || !changedCard) return;
 
     openedAtRef.current = Date.now();
+    if (phaseRef.current === "prete") reveal();
 
-    /*
-     * Ask what this trailer's own black bars are, if any.
-     *
-     * Started here rather than at reveal so it races the ~800 ms the video takes
-     * to start: three 4 KB images off a host we already preconnect nearly always
-     * land first, and the frame is shown already cropped. `peekBars` fills in
-     * synchronously for a trailer seen before, so a second hover never re-crops
-     * in front of the viewer.
-     */
-    setBars(peekBars(attachment.id));
-    const wanted = attachment.id;
-    void detectBars(wanted).then((b) => {
-      // The pointer may have moved on to another card while those loaded.
-      if (getStage(scene)?.id !== wanted) return;
-      /*
-       * Too late to crop THIS showing, and that is deliberate. Changing the
-       * player's size resizes a ×200 iframe and makes it lay itself out again;
-       * doing that under a trailer the visitor is already watching trades a
-       * black edge for a jolt in the middle of the picture. The answer is
-       * cached, so the next hover on this trailer is cropped from the start.
-       */
-      if (shownRef.current) return;
-      setBars(b);
-    });
-
-    if (bootId === null) {
-      // Nobody warmed us in time — this card pays the boot, as every card used
-      // to. See onFirstTrailer below for the path that normally gets here first.
-      loadedIdRef.current = attachment.id;
-      setBootId(attachment.id);
-      return;
-    }
-
-    if (!loadedRef.current) {
-      pendingIdRef.current = attachment.id;
-    } else if (attachment.id === loadedIdRef.current) {
-      /*
-       * The player is already on this video: start it where it stands rather
-       * than reloading, which would throw away the one video already fetched.
-       *
-       * AND IT IS PROBABLY PAUSED, which is the whole of a reported bug. Every
-       * close parks the player with `pauseVideo`, and the viewer can pause it
-       * themselves; coming back to the same card therefore lands on a stopped
-       * player. Two things then went wrong at once, and both are asked for
-       * here instead of being waited for:
-       *
-       *  - The play was deferred to the next message from the player, which
-       *    only ever helps a player still waking up. A paused, idle one says
-       *    nothing at all, so nothing arrived to trigger it and the trailer sat
-       *    there until the 1.8 s backstop fired.
-       *  - The reveal waits for the clock to be seen at the START of the video
-       *    and then to move. Resumed at eight seconds in, that proof can never
-       *    be met, so the picture stayed hidden behind the banner for the full
-       *    4 s of the other backstop. Measured on dev, both delays in series.
-       *
-       * Seeking to zero is not a workaround for the second: the reveal seeks
-       * there anyway, on purpose (see `reveal`), so the trailer is meant to be
-       * watched from its first frame. Doing it now simply makes the rewind real
-       * before the proof is asked for.
-       */
-      post("mute");
-      if (aliveRef.current) {
-        playedRef.current = true;
-        post("seekTo", [0, true]);
-        post("playVideo");
-      } else {
-        // Still booting: a command now would be dropped, so the first message
-        // it sends carries the play instead.
-        wantPlayRef.current = true;
-      }
-    } else {
-      loadedIdRef.current = attachment.id;
-      /*
-       * MUTE FIRST — this is the sound-before-image fix, and it is a fault this
-       * design introduced by itself.
-       *
-       * A player that dies with its card cannot leak anything into the next one.
-       * A player that SURVIVES carries the last card's volume, and
-       * `loadVideoById` starts playing at once: the new trailer was therefore
-       * audible from its first frame while the picture was still hidden waiting
-       * for the clock to move. Silence is asserted before every load and lifted
-       * again in `reveal`, on the same instant as the picture.
-       */
-      post("mute");
-      // `loadVideoById` starts playing on its own — measured, and the reason
-      // there is no play call here. Sending one immediately after would be
-      // dropped anyway: the player ignores commands aimed at a video it has not
-      // finished loading.
-      post("loadVideoById", [attachment.id]);
-    }
-
-    /*
-     * The two backstops, armed PER CARD rather than once at boot.
-     *
-     * Armed once, they would only ever have protected the first card — and the
-     * failure they exist for (a message that never arrives) is not one that only
-     * happens once. Without `autoplay` in the URL a player that is never told to
-     * play never plays, so a lost message would leave a card on its banner for
-     * good; this file has shipped that failure once already.
-     */
-    if (wantPlayRef.current) {
-      forceTimerRef.current = setTimeout(() => {
-        if (playedRef.current) return;
-        wantPlayRef.current = false;
-        playedRef.current = true;
-        post("playVideo");
-      }, FORCE_PLAY_MS);
-    }
     /*
      * AND THE REVEAL BACKSTOP IS NOT A BLIND REVEAL — that is the black card.
      *
@@ -869,6 +983,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
      */
     retriedRef.current = false;
     const backstop = () => {
+      if (!attachedRef.current) return;
       // Already showing: this timer is not cleared by a successful reveal, and
       // the reveal rewinds the clock to zero. Without this line, a trailer that
       // was revealed a moment before the four seconds are up would read as
@@ -882,6 +997,8 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       const id = loadedIdRef.current;
       if (!retriedRef.current && id) {
         retriedRef.current = true;
+        phaseRef.current = "charge";
+        rewoundRef.current = false;
         post("mute");
         post("loadVideoById", [id]);
         revealTimerRef.current = setTimeout(backstop, REVEAL_ANYWAY_MS);
@@ -893,7 +1010,30 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       handlersRef.current?.onHide(true);
     };
     revealTimerRef.current = setTimeout(backstop, REVEAL_ANYWAY_MS);
-  }, [attachment, bootId, post, reveal, scene]);
+  }, [attachment, preparedId, park, post, reveal, start]);
+
+  /**
+   * UN ORDRE PERDU SE REDIT. Un lecteur qui finit une charge ignore la suivante :
+   * un balayage laissait la carte sur la mauvaise vidéo jusqu'au filet de 4 s.
+   * L'id annoncé dit lequel des deux cas on est — mauvaise vidéo : la redemander ;
+   * bonne vidéo à l'arrêt : la relancer.
+   */
+  useEffect(() => {
+    if (!preparedId && !attachment) return;
+    const timer = setInterval(() => {
+      const id = wantedRef.current;
+      if (!id || phaseRef.current !== "charge" || !loadedRef.current || !aliveRef.current) return;
+      if (performance.now() - sentAtRef.current < RESEND_MS || resendsRef.current >= RESEND_MAX) return;
+      const wrong = reportedIdRef.current !== null && reportedIdRef.current !== id;
+      if (!wrong && stateRef.current !== PAUSED && stateRef.current !== CUED) return;
+      resendsRef.current++;
+      sentAtRef.current = performance.now();
+      post("mute");
+      if (wrong) post("loadVideoById", [id]);
+      else post("playVideo");
+    }, 150);
+    return () => clearInterval(timer);
+  }, [preparedId, attachment, post]);
 
   /**
    * Draw over the card's video slot, and keep doing so.
@@ -920,7 +1060,16 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     const el = attachment.el;
     let raf = 0;
     let last = "";
+    /* Une vidéo prête d'avance se montre pendant l'entrée de la carte (0,3 s) :
+       elle en prend l'opacité, sinon elle est pleine sur une carte translucide. */
+    const card = el.closest<HTMLElement>(".as-preview-root");
+    const born = performance.now();
+    let entering = true;
     const tick = () => {
+      if (entering) {
+        entering = !!card && performance.now() - born < 600;
+        box.style.setProperty("--card-in", entering && card ? getComputedStyle(card).opacity : "1");
+      }
       const r = el.getBoundingClientRect();
       const key = `${r.left}|${r.top}|${r.width}|${r.height}`;
       if (key !== last) {
@@ -977,9 +1126,10 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        */
       if (e.source === glowFrameRef.current?.contentWindow) {
         const gi = data?.info as
-          | { currentTime?: unknown; playerState?: unknown }
+          | { currentTime?: unknown; playerState?: unknown; videoData?: { video_id?: string } }
           | null
           | undefined;
+        if (gi?.videoData?.video_id) glowReportedRef.current = gi.videoData.video_id;
         const t = gi?.currentTime;
         if (typeof t === "number") {
           glowAtRef.current = t;
@@ -988,8 +1138,16 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
         // Son état aussi : c'est lui qui dit si une pause relayée a été obéie.
         const gs = data?.event === "onStateChange" ? data.info : gi?.playerState;
         if (gs !== undefined) glowStateRef.current = gs;
+        // Partie sans carte (pause avalée par un chargement) : à l'arrêt aussi.
+        if (!attachedRef.current && (gs === PLAYING || gs === BUFFERING)) {
+          postGlow("mute");
+          postGlow("pauseVideo");
+        }
         return;
       }
+      // L'autre piste et le lecteur de la fiche parlent depuis la même origine.
+      if (e.source !== frameRef.current?.contentWindow) return;
+      if (!aliveRef.current && scene === "hover2") openSecondLane(true);
       // Anything at all from the player means it is past its boot and will obey
       // a command sent right now. See the attach effect.
       aliveRef.current = true;
@@ -1004,6 +1162,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       if (data?.event === "onError") {
         const code = data.info;
         if (isFatalTrailerError(code)) markTrailerBlocked(loadedIdRef.current ?? "");
+        phaseRef.current = "rien";
         handlersRef.current?.onHide(true);
         return;
       }
@@ -1016,11 +1175,14 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        * `playerState` inside — and in practice that is the one that turns up.
        */
       const info = data?.info as
-        | { playerState?: unknown; currentTime?: unknown }
+        | { playerState?: unknown; currentTime?: unknown; videoData?: { video_id?: string } }
         | null
         | undefined;
       const state = data?.event === "onStateChange" ? data.info : info?.playerState;
       const at = info?.currentTime;
+      const said = info?.videoData?.video_id;
+      if (said) reportedIdRef.current = said;
+      if (state !== undefined) stateRef.current = state;
 
       /*
        * PARQUÉ : aucune carte ne tient la scène, donc rien ne doit jouer — et
@@ -1028,8 +1190,15 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        * lecteur qui annonce qu'il joue malgré la pause (pause avalée par un
        * chargement) est remis au silence et à l'arrêt, sur-le-champ.
        */
-      if (!attachedRef.current) {
+      if (!attachedRef.current && phaseRef.current !== "charge") {
         wantPlayRef.current = false;
+        // Revenue sur sa première image, à l'arrêt : elle peut resservir.
+        if (typeof at === "number") {
+          atRef.current = at;
+          if (phaseRef.current === "retour" && state === PAUSED && at < REWIND_OVER_S) {
+            phaseRef.current = "prete";
+          }
+        }
         if (state === PLAYING || state === BUFFERING) {
           post("mute");
           post("pauseVideo");
@@ -1062,8 +1231,19 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       if (typeof at === "number") {
         atRef.current = at;
         atSeenRef.current = performance.now();
-        if (at < REWOUND) rewoundRef.current = true;
-        else if (rewoundRef.current && at > ADVANCED) reveal();
+        if (phaseRef.current === "charge") {
+          /* `playerState` n'accompagne pas toutes les positions : c'est la
+             dernière annonce qui compte, et elle est datée du bon id. */
+          const named = reportedIdRef.current === loadedIdRef.current;
+          if (reportedIdRef.current !== null) {
+            if (named && stateRef.current === PLAYING && at > 0 && !proofTimerRef.current) {
+              // L'horloge avance : la preuve est acquise à ADVANCED, inutile
+              // d'attendre le message suivant (~250 ms) pour la lire.
+              proofTimerRef.current = setTimeout(markReady, Math.max(0, (ADVANCED - at) * 1000));
+            }
+          } else if (at < REWOUND && !rewoundRef.current) rewoundRef.current = true;
+          else if (rewoundRef.current && at > ADVANCED) markReady();
+        }
       }
 
       /*
@@ -1124,7 +1304,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       clearInterval(handshake);
       clearTimeout(stopHandshake);
     };
-  }, [bootId, post, reveal, subscribe]);
+  }, [bootId, markReady, post, postGlow, scene, subscribe]);
 
   /**
    * AND AGAIN ON EVERY CARD, because the boot handshake expires.
@@ -1142,7 +1322,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
    * re-sending what it would have sent anyway.
    */
   useEffect(() => {
-    if (!attachment) return;
+    if (!attachment && !preparedId) return;
     subscribe();
     const again = setInterval(subscribe, 200);
     const stop = setTimeout(() => clearInterval(again), 2000);
@@ -1150,7 +1330,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       clearInterval(again);
       clearTimeout(stop);
     };
-  }, [attachment, subscribe]);
+  }, [attachment, preparedId, subscribe]);
 
   /**
    * WHERE THE TRAILER IS, ON OUR OWN CLOCK — the glow's only source of motion.
@@ -1176,10 +1356,65 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       // The same proof the reveal waits for: until the clock has been seen at
       // the start of THIS video, the position still belongs to the previous
       // one — and a sweep started from the middle of nowhere is a jump.
-      if (!shownRef.current || !rewoundRef.current) return;
+      if (!shownRef.current) return;
       const now = performance.now();
       const elapsed = runningRef.current ? (now - atSeenRef.current) / 1000 : 0;
       const t = atRef.current + elapsed;
+
+      /*
+       * LE SON REFUSÉ. Sans geste sur la page, Chrome peut refuser une lecture
+       * sonore : il met la vidéo en pause au moment du `unMute`, et la carte
+       * restait figée sur sa première image. Une pause que personne n'a demandée,
+       * juste après l'affichage, est ce refus : mieux vaut l'image sans le son
+       * que ni l'une ni l'autre. Le réglage enregistré n'est PAS touché, et le
+       * son revient au premier clic du visiteur.
+       */
+      if (
+        pausedSinceRef.current &&
+        now - pausedSinceRef.current > 350 &&
+        now - shownAtRef.current < 4000 &&
+        !userPausedRef.current &&
+        !wantMutedRef.current &&
+        !soundBlocked() &&
+        !navigator.userActivation?.hasBeenActive
+      ) {
+        soundRefused = true;
+        pausedSinceRef.current = 0;
+        setMuted(true);
+        post("mute");
+        post("playVideo");
+      }
+
+      /*
+       * Allumer la lueur : sur la bonne vidéo, dans le même état que l'image et
+       * calée sur elle. Une charge avalée se redemande, comme pour l'image.
+       */
+      const glowUp =
+        glowReportedRef.current === loadedIdRef.current &&
+        glowStateRef.current === (runningRef.current ? PLAYING : PAUSED);
+      if (!glowLiveRef.current) {
+        const lead = runningRef.current ? GLOW_LEAD_S : 0;
+        const gt = glowAtRef.current + (runningRef.current ? (now - glowSeenRef.current) / 1000 : 0);
+        /* Plus serré que SYNC_TOLERANCE_S : le recalage se fait éteint, où
+           personne ne le voit. Après trois essais, la tolérance ordinaire. */
+        const near = glowSeeksRef.current < 3 ? GLOW_START_TOLERANCE_S : SYNC_TOLERANCE_S;
+        if (glowUp && Math.abs(gt - t - lead) < near) {
+          glowLiveRef.current = true;
+          lastSyncRef.current = now;
+          for (const m of ["captions", "cc"]) {
+            postGlow("unloadModule", [m]);
+            postGlow("setOption", [m, "track", {}]);
+          }
+          setGlowLive(true);
+          handlersRef.current?.onGlow?.();
+        } else if (glowUp && runningRef.current && now - lastSyncRef.current > 700) {
+          glowSeeksRef.current++;
+          lastSyncRef.current = now;
+          postGlow("seekTo", [t + GLOW_LEAD_S, true]);
+        } else if (!glowUp && runningRef.current && now - glowSentRef.current > 2500) {
+          loadGlow();
+        }
+      }
 
       /*
        * Pull the light back onto the picture when it has slipped.
@@ -1188,7 +1423,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        * two clocks and not two message arrival times — otherwise the jitter
        * between updates would look like drift and this would seek for ever.
        */
-      if (runningRef.current && glowSeenRef.current && now - lastSyncRef.current > SYNC_COOLDOWN_MS) {
+      if (glowLiveRef.current && runningRef.current && glowSeenRef.current && now - lastSyncRef.current > SYNC_COOLDOWN_MS) {
         const glowT = glowAtRef.current + (now - glowSeenRef.current) / 1000;
         // Against the head start, not against zero: the copy is meant to run
         // GLOW_LEAD_S ahead, so that is the offset being held, and a correction
@@ -1251,10 +1486,12 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       handlersRef.current?.onProgress(cycle > 1 ? 2 - cycle : cycle);
     }, PROGRESS_TICK_MS);
     return () => clearInterval(timer);
-  }, [attachment, postGlow]);
+  }, [attachment, loadGlow, post, postGlow]);
 
   useEffect(
     () => () => {
+      if (scene === "hover2") openSecondLane(false);
+      if (proofTimerRef.current) clearTimeout(proofTimerRef.current);
       if (idleRef.current) clearTimeout(idleRef.current);
       if (cursorTimerRef.current) clearTimeout(cursorTimerRef.current);
       if (volCloseRef.current) clearTimeout(volCloseRef.current);
@@ -1262,7 +1499,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
       if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
       parkTimersRef.current.forEach(clearTimeout);
     },
-    [],
+    [scene],
   );
 
   const applyMuted = (next: boolean) => {
@@ -1302,6 +1539,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
     // The local clock follows the button for the same reason the icon does: the
     // player's confirmation is a round trip, and until it lands the glow would
     // otherwise keep drifting through a trailer that has stopped.
+    userPausedRef.current = !paused;
     if (paused) {
       post("playVideo");
       setPaused(false);
@@ -1476,7 +1714,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
        * carries it, and is cut short below the picture — light off a screen does
        * not wrap round to backlight the text under it.
        */}
-      {!dataSaver && !touch && (
+      {!dataSaver && !touch && glowMounted && (
         <div
           className="pointer-events-none fixed z-[79]"
           aria-hidden
@@ -1502,7 +1740,7 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
               // carries that clipped picture out past its own edges. That
               // outward bleed is the halo.
               filter: `blur(${GLOW_BLUR_PX}px) saturate(1.8)`,
-              opacity: visible && attachment ? 1 : 0,
+              opacity: visible && attachment && glowLive ? 1 : 0,
               transition: "opacity 240ms",
             }}
           >
@@ -1545,12 +1783,10 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
                 // Same trap as the visible frame: `about:blank` fires onLoad too.
                 if (!e.currentTarget.getAttribute("src")) return;
                 glowLoadedRef.current = true;
-                // It boots on the same video as the visible player but silent,
-                // and every transport command since is mirrored to it.
-                glowFrameRef.current?.contentWindow?.postMessage(
-                  JSON.stringify({ event: "command", func: "mute", args: [] }),
-                  ORIGIN,
-                );
+                // Born silent; it loads its video once the picture is up.
+                postGlow("mute");
+                subscribe();
+                loadGlow();
               }}
               className="pointer-events-none"
             />
@@ -1600,8 +1836,9 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
         WebkitMaskSize: "100% 100%",
         maskSize: "100% 100%",
         /*
-         * Position and size are written by the layout effect, NOT here — React
-         * would otherwise reassert them on every render and undo the follow.
+         * Position and size are written by the layout effect. The constants below
+         * are only what the box is BORN with (React never rewrites an unchanged
+         * value): a trailer prepared before any card has opened needs a real box.
          *
          * Parked, this keeps the size of the last card it drew rather than
          * collapsing to nothing: a player resized to 0 × 0 re-measures itself,
@@ -1610,7 +1847,11 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
          * for the same reason is worse still — a detached iframe can be dropped
          * by the browser, and this one staying alive IS the feature.
          */
-        opacity: visible && attachment ? 1 : 0,
+        left: 0,
+        top: 0,
+        width: 364,
+        height: 211,
+        opacity: visible && attachment ? "var(--card-in, 1)" : 0,
         pointerEvents: attachment ? "auto" : "none",
         /*
          * The pointer gets out of the way of the picture it just summoned, and
@@ -1698,16 +1939,9 @@ export default function TrailerStage({ scene = "hover" }: { scene?: StageScene }
           const pending = pendingIdRef.current;
           if (!pending) return;
           pendingIdRef.current = null;
-          post("mute");
-          // La carte est déjà partie : ne rien lancer derrière elle.
-          if (!attachedRef.current) return;
-          if (pending === loadedIdRef.current) {
-            // It wants the video we were born with: start it, don't reload it.
-            wantPlayRef.current = true;
-          } else {
-            loadedIdRef.current = pending;
-            post("loadVideoById", [pending]);
-          }
+          // La souris est déjà partie : ne rien lancer derrière elle.
+          if (wantedRef.current !== pending) return;
+          send(pending);
         }}
         className="pointer-events-none"
       />

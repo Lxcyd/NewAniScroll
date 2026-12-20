@@ -28,7 +28,13 @@
  * created on demand — two is a decision, not an accident.
  */
 
-export type StageScene = "hover" | "music";
+/**
+ * `hover2` est la SECONDE PISTE du survol (20/12/2026), pas une autre scène :
+ * personne ne la demande par son nom. Les cartes réservent « hover », et
+ * {@link laneFor} choisit le lecteur — celui qui a déjà la vidéo, sinon celui
+ * qui ne montre rien. Revenir sur l'affiche précédente la retrouve donc chargée.
+ */
+export type StageScene = "hover" | "hover2" | "music";
 
 export type StageHandlers = {
   /** Live transport state — the card paints its banner whenever this is false. */
@@ -43,6 +49,11 @@ export type StageHandlers = {
    * and this is what tells it which one the video is near.
    */
   onProgress: (p: number) => void;
+  /**
+   * La copie floutée éclaire enfin la carte : l'affiche peut lui céder la
+   * lumière. Elle arrive APRÈS l'image, cf. TrailerStage.
+   */
+  onGlow?: () => void;
 };
 
 export type StageAttachment = {
@@ -65,9 +76,64 @@ function listenersFor(scene: StageScene) {
   return set;
 }
 
+/** Vidéo à démarrer d'avance, cachée et muette. Cf. {@link prepareTrailer}. */
+const prepared = new Map<StageScene, string | null>();
+/** Dernière vidéo confiée à chaque piste, et quand. */
+const lastId = new Map<StageScene, string>();
+const usedAt = new Map<StageScene, number>();
+const HOVER_LANES: StageScene[] = ["hover", "hover2"];
+let secondLane = false;
+
+/** La seconde piste répond : elle peut servir. */
+export function openSecondLane(on: boolean) {
+  secondLane = on;
+}
+
+function laneFor(id: string): StageScene {
+  if (!secondLane) return "hover";
+  const same = HOVER_LANES.find((l) => lastId.get(l) === id);
+  if (same) return same;
+  const free = HOVER_LANES.filter((l) => !current.get(l));
+  return (free.length ? free : HOVER_LANES).reduce((a, b) =>
+    (usedAt.get(b) ?? 0) < (usedAt.get(a) ?? 0) ? b : a,
+  );
+}
+
+function claim(lane: StageScene, id: string) {
+  lastId.set(lane, id);
+  usedAt.set(lane, performance.now());
+}
+
+function setPrepared(lane: StageScene, id: string | null) {
+  if ((prepared.get(lane) ?? null) === id) return;
+  prepared.set(lane, id);
+  for (const l of listenersFor(lane)) l();
+}
+
+/**
+ * La souris est sur une affiche : démarrer sa bande-annonce avant l'ouverture
+ * de la carte. `null` = elle est partie.
+ */
+export function prepareTrailer(id: string | null) {
+  const lane = id ? laneFor(id) : null;
+  for (const l of HOVER_LANES) if (l !== lane) setPrepared(l, null);
+  if (!id || !lane) return;
+  // Une seule piste, et une carte la tient encore : elle garde son lecteur.
+  const held = current.get(lane);
+  if (held && held.id !== id) return;
+  claim(lane, id);
+  setPrepared(lane, id);
+}
+
+export function getPrepared(scene: StageScene): string | null {
+  return prepared.get(scene) ?? null;
+}
+
 export function attachStage(scene: StageScene, next: StageAttachment) {
-  current.set(scene, next);
-  for (const l of listenersFor(scene)) l();
+  const lane = scene === "hover" && next ? laneFor(next.id) : scene;
+  if (next) claim(lane, next.id);
+  current.set(lane, next);
+  for (const l of listenersFor(lane)) l();
 }
 
 /**
@@ -77,8 +143,9 @@ export function attachStage(scene: StageScene, next: StageAttachment) {
  * and with a pointer moving between posters, that ordering happens constantly.
  */
 export function detachStage(scene: StageScene, el: HTMLElement) {
-  if (current.get(scene)?.el !== el) return;
-  attachStage(scene, null);
+  for (const lane of scene === "hover" ? HOVER_LANES : [scene]) {
+    if (current.get(lane)?.el === el) attachStage(lane, null);
+  }
 }
 
 export function getStage(scene: StageScene): StageAttachment {

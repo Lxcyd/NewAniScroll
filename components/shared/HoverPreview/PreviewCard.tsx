@@ -157,6 +157,9 @@ export default function PreviewCard({
   /* Remis à zéro au changement d'anime : la carte est réutilisée d'un titre à
      l'autre, et la porte doit se refermer avec le trailer qu'elle gardait. */
   useEffect(() => setEverPlayed(false), [id]);
+  /** La copie floutée éclaire la carte : jusque-là, la lumière de l'affiche reste. */
+  const [glowLive, setGlowLive] = useState(false);
+  const onGlow = useCallback(() => setGlowLive(true), []);
   /*
    * The glow mounts WITH the player, not after it.
    *
@@ -352,10 +355,11 @@ export default function PreviewCard({
     const el = slotRef.current;
     if (!el || !trailerId || hideFrame || listOpen || blocked) return;
     setProgress(null);
+    setGlowLive(false);
     attachStage("hover", {
       el,
       id: trailerId,
-      handlers: { onPlaying: onPlayingChange, onHide, onProgress },
+      handlers: { onPlaying: onPlayingChange, onHide, onProgress, onGlow },
     });
     return () => {
       detachStage("hover", el);
@@ -363,7 +367,7 @@ export default function PreviewCard({
       // has already moved on. Put the artwork back ourselves.
       onPlayingChange(false);
     };
-  }, [trailerId, hideFrame, listOpen, blocked, onPlayingChange, onHide, onProgress]);
+  }, [trailerId, hideFrame, listOpen, blocked, onPlayingChange, onHide, onProgress, onGlow]);
 
   /*
    * The info page's episode cell: "5/12 EP", or just "12 EP", with the runtime
@@ -507,11 +511,13 @@ export default function PreviewCard({
            * 240 ms. Under Data Saver there is no second player, so this stays
            * and keeps doing the job.
            */
-          /* `everPlayed` ET PAS `playing` : une pause ne doit pas rendre la
+          /* `glowLive` (20/12/2026) : la copie démarre après l'image, l'affiche
+             éclaire en attendant. Même porte à sens unique que `everPlayed`,
+             ET PAS `playing` : une pause ne doit pas rendre la
              main à l'affiche (cf. la note sur `everPlayed` plus haut). Sans
              `liveGlow` — Data Saver, pas de second lecteur — cette couche est
              la seule lumière et ne s'efface jamais. */
-          opacity: everPlayed && liveGlow ? 0 : 1,
+          opacity: glowLive && liveGlow ? 0 : 1,
           transition: "opacity 240ms",
         }}
       >

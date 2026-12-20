@@ -5,10 +5,13 @@ import { useRouter } from "next/router";
 import { PREVIEW_ATTR } from "@/lib/preview/anchor";
 import { isPreviewLocked, onPreviewUnlocked } from "@/lib/preview/previewLock";
 import { fetchPreview } from "@/lib/preview/previewStore";
+import { isTrailerBlocked } from "@/lib/preview/trailerBlocked";
+import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { startViewportPrefetch } from "@/lib/preview/viewportPrefetch";
 import { usePreviewPrefs } from "@/lib/prefs/previewPrefs";
 import PreviewCard, { type AnchorRect } from "./PreviewCard";
 import TrailerStage from "./TrailerStage";
+import { prepareTrailer } from "./stageStore";
 
 /**
  * Site-wide anime hover preview — a port of Hayase's card preview
@@ -34,6 +37,14 @@ import TrailerStage from "./TrailerStage";
 
 /** Below this the popup would cover most of the viewport — not worth showing. */
 const MIN_VIEWPORT_WIDTH = 1024;
+
+/**
+ * Temps passé sur une affiche avant d'y démarrer la bande-annonce, cachée et
+ * muette (20/12/2026). Le délai d'ouverture (300 ms par défaut) était perdu :
+ * la vidéo n'était demandée qu'une fois la carte ouverte. Assez long pour
+ * qu'une souris qui traverse une rangée ne charge rien.
+ */
+const PREPARE_MS = 80;
 
 type OpenState = {
   id: number;
@@ -112,6 +123,8 @@ export default function HoverPreviewProvider() {
       // per session and per region (rr3---sn-<random>), so pinning one would
       // warm a door this visitor will never walk through.
       ["preconnect", "https://i.ytimg.com"],
+      // Le code du lecteur lui-même (TrailerTile le chauffe aussi).
+      ["preconnect", "https://www.youtube.com"],
       /*
        * The player's anti-bot script comes off google.com, and it is IN the
        * boot's critical path — the player will not start without it.
@@ -127,7 +140,9 @@ export default function HoverPreviewProvider() {
       const link = document.createElement("link");
       link.rel = rel;
       link.href = href;
-      link.crossOrigin = "";
+      // PAS de `crossOrigin` : ces connexions servent à une iframe et à ses
+      // scripts, qui en ouvrent des « créditées ». Anonymes, elles ne sont pas
+      // réutilisées et tout était rouvert au moment du survol.
       document.head.appendChild(link);
       return link;
     });
@@ -172,9 +187,34 @@ export default function HoverPreviewProvider() {
       pendingEl = null;
     };
 
+    /** L'affiche dont on prépare la vidéo. Survit à l'ouverture de sa carte :
+     *  la lâcher là mettrait en pause la vidéo que la carte vient réclamer. */
+    let preparedEl: HTMLElement | null = null;
+    let prepTimer: ReturnType<typeof setTimeout> | null = null;
+    const unprepare = () => {
+      if (prepTimer) clearTimeout(prepTimer);
+      prepTimer = null;
+      preparedEl = null;
+      prepareTrailer(null);
+    };
+    const prepare = (el: HTMLElement) => {
+      if (preparedEl === el) return;
+      unprepare();
+      if (getDataSaver()) return;
+      const id = Number(el.getAttribute(PREVIEW_ATTR));
+      if (!Number.isFinite(id) || id <= 0) return;
+      preparedEl = el;
+      prepTimer = setTimeout(async () => {
+        prepTimer = null;
+        const trailer = (await fetchPreview(id))?.trailer?.id;
+        if (preparedEl !== el || !trailer || isTrailerBlocked(trailer)) return;
+        prepareTrailer(trailer);
+      }, PREPARE_MS);
+    };
 
     const close = () => {
       cancel();
+      unprepare();
       // The card has a dialog of its own open — reaching for it means leaving
       // the card, and that must not be read as "done with the preview".
       if (isPreviewLocked()) return;
@@ -227,8 +267,12 @@ export default function HoverPreviewProvider() {
       // Already showing this card — nothing to do.
       if (openRef.current?.el === el) return;
       // A drag in progress, or a click being made: not a hover.
-      if (boutonEnfonce(e)) return cancel();
+      if (boutonEnfonce(e)) {
+        unprepare();
+        return cancel();
+      }
       armCountdown(el);
+      prepare(el);
       // Start the fetch immediately: the wait for stillness buys nothing here,
       // and the card is mounted before the response lands either way.
       const id = Number(el.getAttribute(PREVIEW_ATTR));
@@ -411,6 +455,7 @@ export default function HoverPreviewProvider() {
 
     return () => {
       cancel();
+      unprepare();
       unsubscribe();
       document.removeEventListener("pointerover", onPointerOver, true);
       document.removeEventListener("pointermove", onPointerMove, true);
@@ -550,6 +595,18 @@ export default function HoverPreviewProvider() {
     };
   }, [touchMode]);
 
+  /*
+   * LE SECOND LECTEUR naît quand la première bande-annonce est à l'écran, au
+   * repos : jamais en concurrence avec elle, et jamais pour qui n'en regarde
+   * aucune. Il garde la vidéo précédente chargée. Ni au doigt ni sous Économie
+   * de données.
+   */
+  const [second, setSecond] = useState<string | null>(null);
+  const bearSecond = useCallback((id: string) => {
+    if (getDataSaver() || window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+    setTimeout(() => setSecond((cur) => cur ?? id), 1500);
+  }, []);
+
   // A popup surviving into the next page would float over unrelated content.
   useEffect(() => {
     const hide = () => setOpen(null);
@@ -577,7 +634,8 @@ export default function HoverPreviewProvider() {
         until the first card claims it, so a visitor who never hovers never
         loads it.
       */}
-      <TrailerStage />
+      <TrailerStage onShown={bearSecond} />
+      {second && <TrailerStage scene="hover2" bootWith={second} />}
       {open && (
         <PreviewCard
           // Remount on id change: the card owns its fetch and its position, and
