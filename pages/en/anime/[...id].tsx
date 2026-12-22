@@ -644,7 +644,7 @@ export default function Info({
 
   function handleClose() {
     setOpen(false);
-    if (typeof document !== "undefined") document.body.style.overflow = "auto";
+    if (typeof document !== "undefined") document.body.style.overflow = "";
   }
 
   const title = info?.title?.english || info?.title?.romaji || "Anime";

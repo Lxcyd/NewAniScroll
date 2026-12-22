@@ -57,6 +57,8 @@ import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFiche, load
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
+import { usePullDismiss } from "@/lib/mobile/usePullDismiss";
+import { setOffset } from "@/lib/mobile/spring";
 import { registerAdopter, registerOpener, setSheetCovering, setUnderAsleep } from "@/lib/fiche/popupLinks";
 
 const ROUTE = "/en/anime/[...id]";
@@ -666,6 +668,37 @@ export default function FicheSheet() {
   const closeRef = useRef(close);
   closeRef.current = close;
 
+  /* Au doigt : tirer la fiche vers le bas la ferme (docs/mobile/GESTES.md). La
+     page dessous se reveille des que le doigt la decouvre. */
+  usePullDismiss(sheet, {
+    active: openId != null,
+    onStart: () => {
+      // Rien a montrer dessous tant que l'accueil n'y est pas, ni pendant un fondu.
+      if (adopting.current || closing.current) return false;
+      const el = sheet.current;
+      if (!el || el.getAnimations().some((a) => a.playState === "running")) return false;
+      wakeUnder(document.getElementById("__next"));
+      el.setAttribute("data-pulled", "");
+    },
+    onProgress: (p) => {
+      if (chrome.current) chrome.current.style.opacity = p ? String(Math.max(0, 1 - p * 6)) : "";
+    },
+    onCancel: () => {
+      sheet.current?.removeAttribute("data-pulled");
+      const root = document.getElementById("__next");
+      if (root && openIdRef.current != null && !closing.current) sleepUnder(root);
+    },
+    onDismiss: () => closeRef.current(),
+  });
+  // Tiree depuis une fiche ouverte par une autre : celle d'avant revient en place.
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el?.hasAttribute("data-pulled")) return;
+    setOffset(el, 0);
+    el.removeAttribute("data-pulled");
+    if (chrome.current) chrome.current.style.opacity = "";
+  }, [openId]);
+
   /* Retour / Avant. Une seule place chez Next (`beforePopState`) : reposée à
      chaque changement de page (l'essai /lab la prend et la rend). */
   useEffect(() => {
@@ -831,7 +864,7 @@ export default function FicheSheet() {
           <AnimeSkeleton peek={peek} mobile={mobile} />
         ) : null}
       </div>
-      <div ref={chrome} className="pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: navH + 20 }}>
+      <div ref={chrome} className="as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: navH + 20 }}>
         <button
           ref={closeBtn}
           type="button"

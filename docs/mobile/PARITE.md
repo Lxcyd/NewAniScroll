@@ -11,7 +11,8 @@ Fait = vérifié au banc et à l'œil. Une ligne ne passe à « fait » qu'aprè
 | Ordre des langues | fait | |
 | Note, confirmations, sens de synchronisation, sous-titres | migré | Scénario au banc |
 | Bibliothèque de blocs, ajout d'ami, animes en commun | migré | Vérifier connecté |
-| Fiche anime, graphe des relations | à faire (lot 2) | Graphe invisible chez Luc : à reproduire sous WebKit |
+| Fiche : onglets, tirer pour fermer, graphe, OP/ED, notes, images, saisons | fait | Fluidité à confirmer sur iPhone |
+| Fiche : poids des images | à faire (lot 7) | Bannière et affiche servies à la taille du PC |
 | Lecture, raccourcis, épisodes | à faire (lot 3) | |
 | Accueil, découvrir, recherche, programme, listes | à faire (lot 4) | Menus `as-sfp` à passer en panneau |
 | Profil, studio | à faire (lot 5) | |

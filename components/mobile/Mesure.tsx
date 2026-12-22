@@ -39,7 +39,7 @@ export default function Mesure({ onStop }: { onStop: () => void }) {
     return () => cancelAnimationFrame(id);
   }, []);
   return (
-    <div className="fixed left-2 z-[20000] rounded-lg bg-black/85 py-1.5 pl-2.5 pr-1 font-mono text-[11px] leading-snug text-white" style={{ top: "calc(env(safe-area-inset-top) + 70px)", contain: "content" }}>
+    <div className="fixed left-2 z-[20000] rounded-lg bg-black/[0.85] py-1.5 pl-2.5 pr-1 font-mono text-[11px] leading-snug text-white" style={{ top: "calc(env(safe-area-inset-top) + 70px)", contain: "content" }}>
       <button type="button" onClick={onStop} aria-label="Fermer la mesure" className="float-right grid h-9 w-9 place-items-center text-white/60">✕</button>
       <b className={vue && vue.ips < 50 ? "text-red-400" : "text-green-400"}>{vue?.ips ?? "…"} img/s</b>
       <br />95 % sous {vue?.p95 ?? "…"} ms

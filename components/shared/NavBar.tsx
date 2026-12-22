@@ -230,7 +230,7 @@ export function Navbar({
               type="button"
               onClick={() => setIsOpen(true)}
               title={t("nav.search")}
-              className={`hidden lg:flex absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 items-center gap-2 w-[320px] h-9 px-4 rounded-full ring-1 transition-[background-color,color,box-shadow] ${
+              className={`as-nav-search hidden lg:flex absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 items-center gap-2 w-[320px] h-9 px-4 rounded-full ring-1 transition-[background-color,color,box-shadow] ${
                 onLight
                   ? "bg-black/[0.06] hover:bg-black/10 ring-black/10 text-black/60 hover:text-black/80"
                   : "bg-white/10 hover:bg-white/15 ring-white/10 text-white/70 hover:text-white/90"

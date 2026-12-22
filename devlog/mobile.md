@@ -2,6 +2,32 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Lot 2 : la fiche anime
+
+**Fait :** barre d'onglets collante, glisser entre onglets, tirer pour fermer,
+graphe cadré sur l'anime ouvert (filtres en panneau, élan, double appui), OP/ED et
+saisons en panneau, notes et images en plein écran avec pincement, appui sur le
+logo pour le suivant comme sur PC. Banc : `tools/browser-check/mobile-fiche.mjs`.
+
+**Bugs trouvés**
+- **Graphe sans affiches sur téléphone** quand la fiche était ouverte directement :
+  `coversOk` manquait aux dépendances du plateau mémorisé. Avec un cadrage trop
+  petit pour être lu, c'est l'explication probable du « graphe absent » de Luc.
+- **Défaut du lot 1 :** fermer un panneau par le geste retour remontait la fiche en
+  haut. Pour un événement émis sur `window`, les écouteurs partent dans l'ordre
+  d'inscription, `capture` ou non : Next passait avant nous. Le banc vérifie
+  maintenant que Next ne voit pas ce retour.
+- `position: sticky` ne prenait pas : `<body>` défilait à cause de son
+  `overflow-x: hidden`, et `handleClose` lui posait `overflow: auto` en dur.
+- iPad vertical : colonne Détails écrasée à quelques pixels. iPad couché :
+  recherche par-dessus les liens du menu. Les deux existaient avant ; une fenêtre
+  PC de ces largeurs change donc aussi.
+
+**Leçons**
+- Tailwind 3.3 n'a pas les opacités `/15`, `/45`, `/55`, et `action` (variable CSS)
+  n'en accepte aucune : la classe ne peint rien, sans erreur. Écrire `/[0.15]`,
+  ou `color-mix`. `BannerStudio` en contient beaucoup : à voir au lot 5.
+
 ## 2026-12-22 — Lot 1 : kit, panneaux du bas, geste retour
 
 **Demande de Luc :** refonte complète téléphone + tablette. Toute pop-up monte du

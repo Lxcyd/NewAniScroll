@@ -50,6 +50,12 @@ const exit = useSheetExit(onClose);
 qui lit `ref.current` y trouve `null`. Utiliser un état :
 `const [el, setEl] = useState(null)` puis `ref={setEl}`.
 
+## `ImageViewer`
+
+Images en plein écran au doigt : glisser, pincer, double appui, tirer pour fermer.
+Montée ouverte par son parent, démontée dans `onClose`. Exemple : `Artworks.tsx`
+(le PC garde sa propre fenêtre).
+
 ## Ressort (`lib/mobile/spring.ts`)
 
 `springTo(el, cible, { velocity, preset })` : `sheet`, `snappy` (petite pièce) ou

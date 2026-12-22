@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import {
   CSSProperties,
   ReactNode,
@@ -525,7 +527,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
         {/* Right side: search + sub/dub + view modes. The SEARCH works for every
             panel (episodes, films, OP-ED) — each filters its own list; the
             sub/dub toggle and view modes only make sense for the episode list. */}
-        <div style={tStyles.epActions}>
+        <div className="as-ep-tools" style={tStyles.epActions}>
           {/* Search */}
           <div style={tStyles.searchWrap}>
             <svg
@@ -878,8 +880,9 @@ function SeasonPicker({
       : null;
 
   // Close on outside click / Escape.
+  const touch = useTouchUI();
   useEffect(() => {
-    if (!open) return;
+    if (!open || touch) return; // le panneau du bas se ferme lui-meme
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
@@ -892,7 +895,7 @@ function SeasonPicker({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("click", onClick);
     };
-  }, [open]);
+  }, [open, touch]);
 
   // "Season N" is only meaningful when the franchise actually has multiple
   // seasons. For a single-entry franchise (a standalone anime, or a remake we
@@ -988,36 +991,8 @@ function SeasonPicker({
     textDecoration: "none",
   };
 
-  return (
-    <div style={{ ...tStyles.seasonTabs, position: "relative" }}>
-      {loneRedirectId ? (
-        <Link href={infoHref(loneRedirectId, i18n.language)} style={triggerStyle}>
-          {triggerInner}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            // A Films / OP-ED tab owns the list right now → clicking the season
-            // pill returns to the episode list (its own content). Multi-season
-            // anime ALSO open the dropdown so a season can be picked; a
-            // single-season anime (One Piece) has no dropdown but must still be
-            // able to come back here, which this handles.
-            if (!highlight) onActivate();
-            if (hasMany) setOpen((o) => !o);
-          }}
-          style={triggerStyle}
-        >
-          {triggerInner}
-        </button>
-      )}
-
-      {open && hasMany && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          style={tStyles.seasonMenu}
-        >
+  const rows = open || touch ? (
+    <>
           {list.map((s) => {
             const films = s.variants ?? [];
             const grouped = films.length > 0;
@@ -1169,6 +1144,45 @@ function SeasonPicker({
               </div>
             );
           })}
+    </>
+  ) : null;
+
+  return (
+    <div style={{ ...tStyles.seasonTabs, position: "relative" }}>
+      {loneRedirectId ? (
+        <Link href={infoHref(loneRedirectId, i18n.language)} style={triggerStyle}>
+          {triggerInner}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            // A Films / OP-ED tab owns the list right now → clicking the season
+            // pill returns to the episode list (its own content). Multi-season
+            // anime ALSO open the dropdown so a season can be picked; a
+            // single-season anime (One Piece) has no dropdown but must still be
+            // able to come back here, which this handles.
+            if (!highlight) onActivate();
+            if (hasMany) setOpen((o) => !o);
+          }}
+          style={triggerStyle}
+        >
+          {triggerInner}
+        </button>
+      )}
+
+      {hasMany && touch && (
+        <Sheet open={open} onClose={() => setOpen(false)} title={t("anime.season")} contentClassName={`${styles.tokens} as-season-sheet px-3 pb-6`}>
+          {rows}
+        </Sheet>
+      )}
+      {open && hasMany && !touch && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={tStyles.seasonMenu}
+        >
+          {rows}
         </div>
       )}
     </div>
@@ -1329,6 +1343,7 @@ function DetailedList({
             <Link
               key={ep.number}
               href={locked ? "#" : watchHref(info, ep, isDub, activeAnimeId)}
+              className="as-ep-row"
               style={{
                 ...tStyles.epRow,
                 height: DETAILED_ROW - 8, // fixed so windowing math stays exact
@@ -1360,7 +1375,7 @@ function DetailedList({
                   <KindTag kind={ep.kind} />
                 </div>
                 <div style={tStyles.epTitle}>{epTitle(ep, hideSpoilers)}</div>
-                <div style={tStyles.epMeta}>
+                <div className="as-ep-meta" style={tStyles.epMeta}>
                   {ep.duration && <span>{ep.duration} min</span>}
                   {ep.duration && <span style={tStyles.dotSep} />}
                   <span>{isDub ? "Dub" : "Sub"}</span>
@@ -1368,7 +1383,7 @@ function DetailedList({
                   {ep.aired && <span>{formatAired(ep.aired, i18n.language)}</span>}
                 </div>
               </div>
-              <span style={{ ...tStyles.epPlay, pointerEvents: "none" }}>
+              <span className={locked ? undefined : "as-ep-play"} style={{ ...tStyles.epPlay, pointerEvents: "none" }}>
                 {locked ? t("anime.notReleased") : current ? t("anime.resume") : watched ? t("anime.replay") : t("anime.play")}
               </span>
             </Link>

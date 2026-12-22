@@ -24,6 +24,9 @@ import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { pushLayer } from "@/lib/mobile/backStack";
+import Sheet from "@/components/mobile/Sheet";
 
 /**
  * Franchise graph — a port of Hayase's relations view.
@@ -151,6 +154,17 @@ const fitView = (boxW: number, boxH: number, boardW: number, boardH: number) => 
  * can produce; anything else is a bug waiting for a big enough show.
  */
 const MIN_SCALE = 0.01;
+/**
+ * AU DOIGT, UN PLATEAU CADRE EN ENTIER EST ILLISIBLE (22/12/2026, Luc : « le
+ * graphe n'y est pas »). Une franchise de trois rangs tombait a 0,3 dans les
+ * 358 px d'un telephone : des titres de 4 px. On ne descend donc pas sous cette
+ * echelle au cadrage ; on vise la carte de la fiche, et le reste s'explore. Le
+ * bouton ↻ garde la vue d'ensemble.
+ */
+const TOUCH_READ_SCALE = 0.88;
+/** Un telephone n'a pas la place de l'air laisse entre les cartes sur PC. */
+const TOUCH_NODE_SEP = 34;
+const TOUCH_RANK_SEP = 74;
 /** The other end, raised with the floor: 2.5 was no obstacle to reading a card,
  *  but "no real limit" reads both ways and nothing breaks up here. */
 const MAX_SCALE = 4;
@@ -731,6 +745,48 @@ function FilterMenu({
   );
 }
 
+/** Une ligne a interrupteur, dans le panneau de filtres du mobile. */
+function SwitchRow({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-[52px] w-full items-center justify-between gap-4 text-left font-karla text-[15px] font-semibold text-white">
+      {label}
+      <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${on ? "bg-action" : "bg-white/[0.15]"}`}>
+        <span className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on ? "translate-x-5" : ""}`} />
+      </span>
+    </button>
+  );
+}
+
+function ChipGroup({ title, allLabel, options, selected, onPick, onClear }: {
+  title: string;
+  allLabel: string;
+  options: { value: string; label: string }[];
+  selected: Set<string>;
+  onPick: (v: string) => void;
+  onClear: () => void;
+}) {
+  const chip = (key: string, label: string, on: boolean, press: () => void) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={on}
+      onClick={press}
+      className={`min-h-[44px] rounded-full px-4 font-karla text-[14px] font-semibold capitalize ring-1 ring-inset ${on ? "bg-[color-mix(in_srgb,var(--brand-primary)_15%,transparent)] text-action ring-[color-mix(in_srgb,var(--brand-primary)_50%,transparent)]" : "bg-white/[0.05] text-white/75 ring-white/10"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <section className="mt-5">
+      <h3 className="mb-2.5 font-karla text-[12px] font-bold uppercase tracking-wider text-white/[0.45]">{title}</h3>
+      <div className="flex flex-wrap gap-2">
+        {chip(ALL_ROW, allLabel, selected.size === 0, onClear)}
+        {options.map((o) => chip(o.value, o.label, selected.has(o.value), () => onPick(o.value)))}
+      </div>
+    </section>
+  );
+}
+
 export default function RelationsGraph({
   open,
   onClose,
@@ -743,6 +799,7 @@ export default function RelationsGraph({
   // Sur téléphone les affiches du graphe (~45 pour One Piece, 2,5 Mo)
   // attendent la fin du chargement : elles étouffaient la bannière (07/12).
   const coversOk = useAfterLoad();
+  const touch = useTouchUI();
   /**
    * The graph is alive whenever it is on screen at all — inline or expanded.
    * Everything below keys off this rather than `open`, except the things that
@@ -898,6 +955,7 @@ export default function RelationsGraph({
    *  graph is broken" into "the graph is still counting". */
   const [walking, setWalking] = useState(false);
   const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const queryRef = useRef("");
   queryRef.current = query;
   /**
@@ -986,6 +1044,8 @@ export default function RelationsGraph({
    * change of franchise, whose ids the old view means nothing about.
    */
   const touchedView = useRef(false);
+  /** Au doigt, ↻ alterne entre la vue lisible et la franchise entiere. */
+  const overview = useRef(false);
   /**
    * The card the view is held onto across a re-layout, with the screen position
    * it had. Whichever one is nearest the middle of the box — see the effect.
@@ -1024,6 +1084,14 @@ export default function RelationsGraph({
       body.style.overflow = prev.bodyOverflow;
     };
   }, [open, onClose]);
+
+  /* Au doigt, le geste retour referme le plein ecran (docs/mobile/GESTES.md). */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open || !touch) return;
+    return pushLayer(() => closeRef.current());
+  }, [open, touch]);
 
   /**
    * The viewer's list, read once per opening from the session-wide cache —
@@ -1286,12 +1354,13 @@ export default function RelationsGraph({
     }
     const spine = steps.length > 1 ? new Map(steps.map((id, i) => [id, i])) : null;
 
+    const tight = touch && rankDir === "TB";
     const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
     g.setGraph({
       rankdir: rankDir,
-      edgesep: EDGE_SEP,
-      nodesep: NODE_SEP,
-      ranksep: covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
+      edgesep: tight ? TOUCH_NODE_SEP : EDGE_SEP,
+      nodesep: tight ? TOUCH_NODE_SEP : NODE_SEP,
+      ranksep: tight ? TOUCH_RANK_SEP : covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
       ranker: RANKER,
     });
     for (const n of allNodes) g.setNode(String(n.id), { width: n.w, height: n.h });
@@ -1410,6 +1479,7 @@ export default function RelationsGraph({
     nearSet,
     covers,
     rankDir,
+    touch,
   ]);
 
   /** Whether the franchise has anything printed at all — a chip that filters
@@ -1429,6 +1499,26 @@ export default function RelationsGraph({
   }, [tree.edges]);
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+
+  /** Le cadrage de depart : tout le plateau, ou au doigt une vue lisible
+   *  centree sur l'anime de la fiche (cf. TOUCH_READ_SCALE). */
+  const frame = (boxW: number, boxH: number) => {
+    const boardW = width + PAD * 2;
+    const boardH = height + PAD * 2;
+    const whole = fitView(boxW, boxH, boardW, boardH);
+    const here = nodes.find((n) => n.id === currentId);
+    if (!touch || whole.scale >= TOUCH_READ_SCALE || !here) return whole;
+    const s = TOUCH_READ_SCALE;
+    /* Centre sur la carte, sans montrer de vide au-dela du plateau ; un plateau
+       plus petit que la boite dans un sens y reste centre. */
+    const along = (box: number, board: number, at: number) =>
+      board * s <= box ? (box - board * s) / 2 : Math.min(0, Math.max(box - board * s, box / 2 - at * s));
+    return {
+      scale: s,
+      x: along(boxW, boardW, here.x + PAD + here.w / 2),
+      y: along(boxH, boardH, here.y + PAD + here.h / 2),
+    };
+  };
 
   /**
    * The watch order starting from the selected entry.
@@ -1503,12 +1593,15 @@ export default function RelationsGraph({
     // across instead — the key is still marked, so this pass stays skipped.
     if (touchedView.current) return;
 
-    const v = fitView(box.clientWidth, box.clientHeight, width + PAD * 2, height + PAD * 2);
+    const v = frame(box.clientWidth, box.clientHeight);
     setScale(v.scale);
     setOffset({ x: v.x, y: v.y });
     touchedView.current = false;
+    overview.current = false;
     viewport.current = { w: box.clientWidth, h: box.clientHeight };
-  }, [active, width, height, open]);
+    // `frame` lit `nodes`, dont `width` et `height` sont la signature.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, width, height, open, touch]);
 
   /**
    * Hold the same CARD still when the layout is rebuilt under the view.
@@ -1756,9 +1849,11 @@ export default function RelationsGraph({
     if (!box) return;
     touchedView.current = true;
     const p = posOf(n);
+    const s = touch ? Math.max(scale, TOUCH_READ_SCALE) : scale;
+    if (s !== scale) setScale(s);
     setOffset({
-      x: box.clientWidth / 2 - (p.x + PAD + n.w / 2) * scale,
-      y: box.clientHeight / 2 - (p.y + PAD + n.h / 2) * scale,
+      x: box.clientWidth / 2 - (p.x + PAD + n.w / 2) * s,
+      y: box.clientHeight / 2 - (p.y + PAD + n.h / 2) * s,
     });
   };
 
@@ -2069,6 +2164,7 @@ export default function RelationsGraph({
     const k = next / s;
     const o = liveOffset.current;
     const moved = { x: px - (px - o.x) * k, y: py - (py - o.y) * k };
+    stopGlide();
     liveOffset.current = moved;
     touchedView.current = true;
     setScale(next);
@@ -2085,7 +2181,11 @@ export default function RelationsGraph({
   const fitBoard = () => {
     const box = canvasRef.current;
     if (!box || !width || !height) return;
-    const v = fitView(box.clientWidth, box.clientHeight, width + PAD * 2, height + PAD * 2);
+    stopGlide();
+    overview.current = touch && !overview.current;
+    const v = overview.current
+      ? fitView(box.clientWidth, box.clientHeight, width + PAD * 2, height + PAD * 2)
+      : frame(box.clientWidth, box.clientHeight);
     setScale(v.scale);
     setOffset({ x: v.x, y: v.y });
     // The button's whole job is a clean slate, so the framing goes back to
@@ -2123,9 +2223,10 @@ export default function RelationsGraph({
    * PAGE : il la fait defiler (`touch-action: pan-y`) et un appui ouvre une
    * carte. Prendre le doigt pour deplacer le plateau piegeait le defilement des
    * qu'on posait le pouce sur le graphe — 380 px de page qui ne defilent plus.
-   * Pour explorer : ⤢, le plein ecran, ou un doigt deplace et deux doigts
-   * zooment (pincement ancre entre les deux doigts, comme la molette l'est sur
-   * le curseur).
+   * Glisser DE COTE reste au plateau : la page ne defile pas dans ce sens.
+   * Pour explorer : ⤢, le plein ecran, ou un doigt deplace (avec de l'elan),
+   * deux doigts zooment (pincement ancre entre les deux doigts, comme la molette
+   * l'est sur le curseur) et un double appui rapproche.
    *
    * Tout ce qui suit ne concerne que `pointerType === "touch"` : la souris garde
    * exactement son chemin.
@@ -2135,6 +2236,38 @@ export default function RelationsGraph({
   /** Un glisser au doigt vient de deplacer le plateau : l'appui qui le termine
    *  n'ouvre pas la carte sous le doigt. */
   const touchPanned = useRef(false);
+  /** Les dernieres positions du doigt, pour l'elan au relachement. */
+  const trail = useRef<{ t: number; x: number; y: number }[]>([]);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const glideId = useRef(0);
+  /** Arrete l'elan la ou il en est, et publie cette position. */
+  const stopGlide = () => {
+    if (!glideId.current) return;
+    cancelAnimationFrame(glideId.current);
+    glideId.current = 0;
+    setOffset(liveOffset.current);
+  };
+  useEffect(() => () => cancelAnimationFrame(glideId.current), [open]);
+  const glide = (vx: number, vy: number) => {
+    let before = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(32, now - before);
+      before = now;
+      const o = liveOffset.current;
+      const next = { x: o.x + vx * dt, y: o.y + vy * dt };
+      liveOffset.current = next;
+      if (boardRef.current) boardRef.current.style.transform = boardTransform(next, scaleRef.current);
+      const k = Math.exp(-dt / 240);
+      vx *= k;
+      vy *= k;
+      if (Math.hypot(vx, vy) > 0.03) glideId.current = requestAnimationFrame(step);
+      else {
+        glideId.current = 0;
+        setOffset(liveOffset.current);
+      }
+    };
+    glideId.current = requestAnimationFrame(step);
+  };
   const pinchGeom = () => {
     const [a, b] = Array.from(touchPts.current.values());
     const r = canvasRef.current?.getBoundingClientRect();
@@ -2147,8 +2280,10 @@ export default function RelationsGraph({
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "touch") {
-      if (embedded && !open) return; // le doigt est a la page
+      stopGlide();
       touchPanned.current = false;
+      if (embedded && !open && touchPts.current.size) return; // pincer : en plein ecran
+      trail.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }];
       touchPts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touchPts.current.size === 2) {
         // Deuxieme doigt : on passe du glisser au pincement. Le point du
@@ -2172,6 +2307,9 @@ export default function RelationsGraph({
       ox: liveOffset.current.x,
       oy: liveOffset.current.y,
     };
+    // Au doigt : pas de rendu ni de capture avant un vrai glissement, l'appui
+    // doit arriver a la carte.
+    if (e.pointerType === "touch") return;
     setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -2189,9 +2327,15 @@ export default function RelationsGraph({
         if (boardRef.current) boardRef.current.style.transform = boardTransform(next, s);
         return;
       }
-      if (drag.current && Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) > 8) {
+      if (drag.current && !touchPanned.current) {
+        if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) <= 8) return;
         touchPanned.current = true;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        // Repartir d'ici : le plateau ne saute pas des 8 px du seuil.
+        drag.current.x = e.clientX;
+        drag.current.y = e.clientY;
       }
+      trail.current = [...trail.current.filter((q) => e.timeStamp - q.t < 90), { t: e.timeStamp, x: e.clientX, y: e.clientY }];
     }
     if (!drag.current) return;
     const next = {
@@ -2204,7 +2348,8 @@ export default function RelationsGraph({
     if (boardRef.current) boardRef.current.style.transform = boardTransform(next, scale);
   };
   const onPointerUp = (e?: React.PointerEvent) => {
-    if (e?.pointerType === "touch" && touchPts.current.delete(e.pointerId)) {
+    if (e?.pointerType === "touch") {
+      if (!touchPts.current.delete(e.pointerId)) return;
       const p = pinch.current;
       if (p) {
         // Fin du pincement : on publie l'echelle et la position atteintes. Le
@@ -2217,6 +2362,31 @@ export default function RelationsGraph({
         setDragging(false);
         return;
       }
+      const moved = !!drag.current && touchPanned.current;
+      drag.current = null;
+      if (moved) {
+        setOffset(liveOffset.current);
+        touchedView.current = true;
+        const first = trail.current[0];
+        const dt = e.timeStamp - (first?.t ?? 0);
+        // `pointercancel` : la page a pris le geste, pas d'elan.
+        if (e.type === "pointerup" && first && dt > 8 && dt < 120) {
+          const vx = (e.clientX - first.x) / dt;
+          const vy = (e.clientY - first.y) / dt;
+          if (Math.hypot(vx, vy) > 0.15) glide(vx, vy);
+        }
+        return;
+      }
+      // Double appui a cote d'une carte : se rapprocher du point touche.
+      if (e.type !== "pointerup" || !open || (e.target as Element).closest?.("a, button")) return;
+      const last = lastTap.current;
+      lastTap.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (last && e.timeStamp - last.t < 300 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+        lastTap.current = null;
+        const r = canvasRef.current?.getBoundingClientRect();
+        if (r) zoomAt(1.7, e.clientX - r.left, e.clientY - r.top);
+      }
+      return;
     }
     const panned = !!drag.current;
     drag.current = null;
@@ -2301,6 +2471,7 @@ export default function RelationsGraph({
               key={`l${i}`}
               style={{
                 ...gStyles.edgeLabel,
+                ...(touch ? { fontSize: 10.5 } : null),
                 left: x,
                 top: y,
                 ...(lit
@@ -2452,6 +2623,7 @@ export default function RelationsGraph({
               {/* Dismiss a card you don't care about; the reset button in
                   the control bar brings every dismissed one back. */}
               <button
+                className="as-graph-hide"
                 style={gStyles.nodeClose}
                 onPointerDown={(ev) => ev.stopPropagation()}
                 onClick={(ev) => {
@@ -2495,6 +2667,7 @@ export default function RelationsGraph({
                       {n.title}
                     </div>
                     <div
+                      className="as-graph-meta"
                       style={{ ...gStyles.nodeMeta }}
                     >
                       <span>{FORMAT_LABEL[n.format] ?? n.format}</span>
@@ -2509,7 +2682,8 @@ export default function RelationsGraph({
               ) : (
                 <>
                   <div style={gStyles.nodeTitle}>{n.title}</div>
-                  <div style={{ ...gStyles.nodeMeta }}>
+                  <div className="as-graph-meta"
+                      style={{ ...gStyles.nodeMeta }}>
                     <span>{FORMAT_LABEL[n.format] ?? n.format}</span>
                     <span>
                       {n.episodes
@@ -2545,6 +2719,9 @@ export default function RelationsGraph({
       listMap,
       dragId,
       covers,
+      // Sans eux, une fiche ouverte directement gardait des cartes sans affiche.
+      coversOk,
+      touch,
       clickTarget,
       open,
       width,
@@ -2595,6 +2772,39 @@ export default function RelationsGraph({
     );
   }
 
+  const searchField = (
+          <label className="as-graph-search" style={gStyles.searchBox}>
+            <Icon d={ICON.search} size={13} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("anime.graphSearch", { defaultValue: "Search the graph" })}
+              style={gStyles.searchInput}
+              spellCheck={false}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                style={gStyles.searchClear}
+                aria-label={t("anime.graphSearchClear", { defaultValue: "Clear search" })}
+              >
+                <Icon d={ICON.close} size={11} />
+              </button>
+            )}
+          </label>
+  );
+  /** Au doigt : combien de reglages s'ecartent de la vue de depart. */
+  const filterCount =
+    Number(wholeFranchise) + Number(showManga) + Number(!covers) + onlyRelations.size + onlyFormats.size;
+  const toggleIn = (set: typeof setOnlyRelations) => (v: string) =>
+    set((prev) => {
+      const next = new Set(prev);
+      if (next.has(v)) next.delete(v);
+      else next.add(v);
+      return next;
+    });
+
   /** Title, search and filters. The expanded view only — the preview is a
    *  window onto the board, not a place to run a query from. */
   const header = (
@@ -2619,6 +2829,18 @@ export default function RelationsGraph({
         </span>
         )}
 
+        {touch ? (
+          <div className="as-graph-tools">
+            {walking && <span style={gStyles.walking}>{t("anime.graphWalking", { defaultValue: "still loading…" })}</span>}
+            <button type="button" className="as-graph-filter-btn" data-on={filterCount > 0 ? "" : undefined} onClick={() => setFiltersOpen(true)}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M7 12h10M10 17h4" />
+              </svg>
+              {t("anime.graphFilters", { defaultValue: "Filters" })}
+              {filterCount > 0 ? ` · ${filterCount}` : ""}
+            </button>
+          </div>
+        ) : (
         <div className="as-graph-filters" style={{ ...gStyles.filters, ...(open ? null : gStyles.filtersEmbedded) }}>
           {/* The overlay says this next to its title; in the page the row is
               all there is, so it says it here. */}
@@ -2627,26 +2849,7 @@ export default function RelationsGraph({
               {t("anime.graphWalking", { defaultValue: "still loading…" })}
             </span>
           )}
-          <label className="as-graph-search" style={gStyles.searchBox}>
-            <Icon d={ICON.search} size={13} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("anime.graphSearch", { defaultValue: "Search the graph" })}
-              style={gStyles.searchInput}
-              spellCheck={false}
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                style={gStyles.searchClear}
-                aria-label={t("anime.graphSearchClear", { defaultValue: "Clear search" })}
-              >
-                <Icon d={ICON.close} size={11} />
-              </button>
-            )}
-          </label>
+          {searchField}
           {/* Only when the default view actually leaves something out. */}
           {(wholeFranchise || cut > 0) && (
             <button
@@ -2727,6 +2930,8 @@ export default function RelationsGraph({
             allLabel={t("anime.graphAll", { defaultValue: "All" })}
           />
         </div>
+        )}
+        {touch && open && searchField}
 
         {open && (
         <button
@@ -2767,6 +2972,8 @@ export default function RelationsGraph({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        data-no-swipe=""
         onPointerEnter={() => {
           if (dwell.current == null) dwell.current = window.setTimeout(() => preloadRef.current(), GRAPH_DWELL_MS);
         }}
@@ -2814,7 +3021,7 @@ export default function RelationsGraph({
         )}
 
         {/* Zoom, expand, reset, and a way out. */}
-        <div style={gStyles.controls} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="as-graph-controls" style={gStyles.controls} onPointerDown={(e) => e.stopPropagation()}>
           <button style={gStyles.ctrlBtn} onClick={() => zoomBy(1.2)} aria-label="Zoom +" title="Zoom +">
             <Icon d={ICON.add} />
           </button>
@@ -2854,13 +3061,44 @@ export default function RelationsGraph({
       </div>
   );
 
+  const filterSheet = touch ? (
+    <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t("anime.graphFilters", { defaultValue: "Filters" })} contentClassName="px-4 pb-6">
+      <div className="flex flex-col gap-1">
+        {(wholeFranchise || cut > 0) && (
+          <SwitchRow label={t("anime.graphWholeFranchise", { defaultValue: "Whole franchise" })} on={wholeFranchise} onChange={setWholeFranchise} />
+        )}
+        {hasManga && <SwitchRow label={t("anime.graphShowManga", { defaultValue: "Manga" })} on={showManga} onChange={setShowManga} />}
+        <SwitchRow label={t("anime.graphCompact", { defaultValue: "Text only" })} on={!covers} onChange={(v) => setCovers(!v)} />
+      </div>
+      {relationKinds.length > 1 && (
+        <ChipGroup
+          title={t("anime.graphRelations", { defaultValue: "Relations" })}
+          allLabel={t("anime.graphAll", { defaultValue: "All" })}
+          options={relationKinds.map((r) => ({ value: r, label: t(`anime.rel.${r}`, { defaultValue: r.replace(/_/g, " ").toLowerCase() }) }))}
+          selected={onlyRelations}
+          onPick={toggleIn(setOnlyRelations)}
+          onClear={() => setOnlyRelations(new Set())}
+        />
+      )}
+      <ChipGroup
+        title={t("anime.graphFormats", { defaultValue: "Formats" })}
+        allLabel={t("anime.graphAll", { defaultValue: "All" })}
+        options={["TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL", "ONA"].map((f) => ({ value: f, label: FORMAT_LABEL[f] ?? f }))}
+        selected={onlyFormats}
+        onPick={toggleIn(setOnlyFormats)}
+        onClear={() => setOnlyFormats(new Set())}
+      />
+    </Sheet>
+  ) : null;
+
   // The preview: the board in the page, with its own controls and nothing
   // else. Expanding is the ⤢ in those controls, or the caller's own button.
   if (!open) {
     return (
       <div ref={shellRef} style={gStyles.embedShell}>
         {header}
-        <div style={gStyles.embedWrap}>{board}</div>
+        <div className="as-graph-embed" style={gStyles.embedWrap}>{board}</div>
+        {filterSheet}
       </div>
     );
   }
@@ -2899,9 +3137,10 @@ export default function RelationsGraph({
   // Expanded from the page: the inline box keeps its place in the layout while
   // the board is away, so closing the overlay doesn't drop the info page back
   // by four hundred pixels under the reader.
-  if (!embedded) return overlay;
+  if (!embedded) return <>{overlay}{filterSheet}</>;
   return (
     <>
+      {filterSheet}
       <div style={gStyles.embedWrap}>
         <div style={gStyles.empty}>
           {t("anime.graphExpanded", { defaultValue: "Opened in full screen" })}

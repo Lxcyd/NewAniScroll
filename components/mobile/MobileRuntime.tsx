@@ -1,5 +1,6 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import "@/lib/mobile/backStack"; // doit s'inscrire avant le routeur de Next
 import { installPressFeedback } from "@/lib/mobile/pressFeedback";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 

@@ -1,3 +1,7 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import Sheet from "@/components/mobile/Sheet";
+import v2 from "./styles.module.css";
 import {
   CSSProperties,
   useEffect,
@@ -391,6 +395,8 @@ function ThemePlayerModal({
 }) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
 
   const nc = theme.videoNc;
   const credited = theme.videoCredited;
@@ -401,12 +407,13 @@ function ThemePlayerModal({
   const activeUrl = active?.url ?? theme.video?.url ?? undefined;
 
   useEffect(() => {
+    if (touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, touch]);
 
   // Preserve playback position across a credits/no-credits switch: capture the
   // current time before the src swaps, restore it once the new clip can seek.
@@ -439,21 +446,8 @@ function ThemePlayerModal({
 
   const showToggle = !!(nc && credited);
 
-  return createPortal(
-    <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.dialog} onClick={(e) => e.stopPropagation()}>
-        <div style={styles.dialogHead}>
-          <div style={{ minWidth: 0 }}>
-            <div style={styles.dialogTitle}>
-              {theme.slug || kindWord} · {theme.song || kindWord}
-            </div>
-            <div style={styles.dialogSub}>
-              {[seasonLabel, theme.artists.join(", ") || null]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
-          </div>
-          <div style={styles.headActions}>
+  const credits = (
+    <>
             {showToggle ? (
               <div style={styles.creditsControl}>
                 <span style={styles.creditsLabel}>
@@ -489,6 +483,48 @@ function ThemePlayerModal({
                   : t("anime.onlyNoCredits", { defaultValue: "Creditless only" })}
               </span>
             )}
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet
+        {...exit}
+        title={
+          <span className="block min-w-0">
+            <span className="block truncate">{theme.slug || kindWord} · {theme.song || kindWord}</span>
+            <span className="mt-0.5 block truncate font-karla text-[12px] font-medium text-white/[0.55]">
+              {[seasonLabel, theme.artists.join(", ") || null].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+        }
+        label={theme.song || kindWord}
+        contentClassName={`${v2.tokens} as-oped-sheet px-4 pb-6`}
+      >
+        <div data-no-sheet-drag="" className="overflow-hidden rounded-xl bg-black">
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+          <video ref={videoRef} src={activeUrl} controls autoPlay playsInline className="aspect-video w-full" />
+        </div>
+        <div className="mt-4 flex justify-center">{credits}</div>
+      </Sheet>
+    );
+
+  return createPortal(
+    <div style={styles.overlay} onClick={onClose}>
+      <div style={styles.dialog} onClick={(e) => e.stopPropagation()}>
+        <div style={styles.dialogHead}>
+          <div style={{ minWidth: 0 }}>
+            <div style={styles.dialogTitle}>
+              {theme.slug || kindWord} · {theme.song || kindWord}
+            </div>
+            <div style={styles.dialogSub}>
+              {[seasonLabel, theme.artists.join(", ") || null]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+          </div>
+          <div style={styles.headActions}>
+            {credits}
             <button type="button" onClick={onClose} style={styles.closeBtn} aria-label="Close">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <line x1="6" y1="6" x2="18" y2="18" />

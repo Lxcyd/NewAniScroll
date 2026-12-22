@@ -4,6 +4,9 @@
 | --- | --- | --- |
 | Bord gauche, bouton retour | Ferme la couche du dessus | `lib/mobile/backStack.ts` |
 | Tirer vers le bas | Ferme le panneau | `Sheet` |
+| Tirer la fiche vers le bas, depuis le haut | La ferme et découvre la page dessous | `usePullDismiss` |
+| Glisser sur le contenu | Change d'onglet | `useSwipeTabs` |
+| Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Appui sur l'onglet ouvert | Remonte en haut | `MobileNav` |
 
@@ -18,6 +21,9 @@ couche pousse une entrée d'historique, et le geste natif la retire.
   animation, on ne rejoue pas la nôtre.
 - La fiche en pop-up (`FicheSheet`) a son propre historique, plus ancien. Les
   panneaux passent avant elle.
+- `backStack` doit s'inscrire à `popstate` **avant le routeur de Next** : il est
+  donc importé par `MobileRuntime`. L'importer plus tard laisse Next rejouer la
+  page et remonter le défilement.
 - Ne jamais appeler `history.back()` à la main pour fermer une couche.
 
 ## Le retour d'appui
@@ -25,6 +31,12 @@ couche pousse une entrée d'historique, et le geste natif la retire.
 Un écouteur pour tout le site, sur la propriété `scale` : les `transform` et les
 transitions du bouton ne sont pas touchés. `data-no-press` l'exclut, `as-press`
 l'ajoute à un lien. Au-delà de 120 px de haut, rien ne bouge.
+
+## Glisser entre onglets
+
+`useSwipeTabs(corps, onglets, onglet, setOnglet)`. Ignorés : les 26 premiers
+pixels à gauche (Safari), ce qui défile déjà à l'horizontale, les champs, et tout
+ce qui porte `data-no-swipe`. La barre d'onglets reste le chemin sans geste.
 
 ## Règles
 

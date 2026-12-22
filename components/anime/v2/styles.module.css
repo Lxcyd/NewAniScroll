@@ -133,9 +133,12 @@
   opacity: 0.5;
 }
 
+/* iPad vertical. `1fr` ecrasait la colonne Details a quelques pixels : ses
+   voisins sont poses en colonne 2, qui prenait toute la place. */
 @media (max-width: 900px) {
   .responsiveGrid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 250px minmax(0, 1fr) !important;
+    column-gap: 22px !important;
   }
 }
 

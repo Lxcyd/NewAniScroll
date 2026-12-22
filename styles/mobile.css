@@ -78,6 +78,9 @@
   .as-graph-header-open {
     padding: max(12px, env(safe-area-inset-top)) 12px 12px !important;
   }
+  .as-graph-tools {
+    order: 1;
+  }
   .as-graph-title {
     order: 1;
     flex: 1 1 auto;
@@ -85,19 +88,15 @@
     white-space: normal !important;
   }
   .as-graph-close {
+    display: grid !important;
+    place-items: center;
+    padding: 0 !important;
     order: 2;
     width: 40px !important;
     height: 40px !important;
   }
-  .as-graph-filters {
-    order: 3;
-    flex: 1 1 100% !important;
-    justify-content: flex-start !important;
-  }
-  .as-graph-filters button {
-    min-height: 34px;
-  }
   .as-graph-search {
+    order: 3;
     flex: 1 1 100%;
     margin-right: 0 !important;
     min-height: 38px;
@@ -459,4 +458,287 @@
 .as-search-sheet > div,
 .as-search-sheet > div > :last-child {
   box-shadow: none;
+}
+
+/* ── Graphe des relations, au doigt ─────────────────────────────────────── */
+.as-graph-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.as-graph-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #252938);
+  background: var(--bg-2, #161924);
+  color: var(--txt-1, #c4c8d4);
+  font-size: 13px;
+  font-weight: 600;
+}
+.as-graph-filter-btn[data-on] {
+  border-color: var(--brand-primary, #ff3b5c);
+  color: var(--brand-primary, #ff3b5c);
+}
+@media (pointer: coarse) {
+  .as-graph-close {
+    flex: 0 0 44px;
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .as-graph-controls button {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 10px !important;
+  }
+  .as-graph-meta {
+    font-size: 10.5px !important;
+  }
+  /* « Masquer cette carte » : une vraie cible en plein ecran. Dans la page, le
+     pouce qui fait defiler la toucherait. */
+  .as-graph-embed .as-graph-hide {
+    display: none !important;
+  }
+  .as-graph-hide {
+    top: 0 !important;
+    right: 0 !important;
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .as-graph-overlay {
+    animation: asGraphIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .as-graph-overlay .as-graph-controls {
+    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@keyframes asGraphIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-graph-overlay {
+    animation: none !important;
+  }
+}
+
+/* ── Visionneuse d'images (components/mobile/ImageViewer.tsx) ───────────── */
+.as-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  color: #fff;
+  overscroll-behavior: contain;
+  animation: asGraphIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-viewer-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.as-viewer-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.as-viewer-strip::-webkit-scrollbar {
+  display: none;
+}
+.as-viewer-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.as-viewer-slide img {
+  max-width: 100vw;
+  max-height: 100dvh;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.as-viewer-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(8px, env(safe-area-inset-top)) 10px 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  pointer-events: none;
+}
+.as-viewer-bar button {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(20 20 26 / 0.72);
+}
+
+/* ── Fiche anime, au doigt ──────────────────────────────────────────────── */
+/* Tiree vers le bas : un element `fixed` se cale alors sur la feuille et plus
+   sur l'ecran. La barre d'onglets du bas garde sa place sur la feuille. */
+.as-fiche-sheet[data-pulled] {
+  clip-path: inset(0 round 22px 22px 0 0);
+  will-change: transform;
+}
+.as-fiche-sheet[data-pulled] .as-tabbar {
+  top: calc(100dvh - 60px - env(safe-area-inset-bottom));
+  bottom: auto;
+}
+/* `!important` : les fenetres posent `overflow` en style direct sur <body>, ce
+   qui decollerait la barre. Au doigt elles bloquent le defilement elles-memes. */
+body[data-fiche-tabs] {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+.as-fiche-tabs {
+  position: sticky;
+  z-index: 20;
+  background: #0a0b10;
+}
+/* La croix de la fiche se pose au bout de la barre : les onglets s'y fondent. */
+.as-fiche-tabs::after {
+  content: "";
+  position: sticky;
+  right: 0;
+  flex: 0 0 72px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #0a0b10 28%);
+}
+@media (max-width: 767px) {
+  .as-fiche-chrome {
+    top: 66px !important;
+    right: 14px;
+  }
+}
+@media (pointer: coarse) {
+  .as-fs-inner {
+    touch-action: none;
+    padding-top: max(14px, env(safe-area-inset-top)) !important;
+    padding-bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (pointer: coarse) {
+  .as-no-live-blur {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .as-touch-44 {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (pointer: coarse) {
+  .as-ep-tools {
+    width: 100%;
+    flex-wrap: nowrap !important;
+  }
+  .as-ep-tools > div {
+    flex: 1;
+    min-width: 0 !important;
+    height: 44px;
+    box-sizing: border-box;
+  }
+  .as-ep-tools input {
+    font-size: 16px !important; /* en dessous, Safari zoome la page */
+  }
+  .as-ep-tools > button {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+.as-season-sheet button {
+  min-height: 52px;
+}
+.as-oped-sheet button {
+  min-height: 44px;
+}
+
+/* Ligne d'episode : sur telephone la place manque. Le bouton garde sa pastille et
+   perd son mot (« Vu » et « A suivre » sont deja dits a cote du numero). */
+@media (max-width: 767px) {
+  .as-ep-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0 !important;
+    font-size: 0 !important;
+  }
+  .as-ep-play::before {
+    content: "";
+    width: 12px;
+    height: 14px;
+    margin-left: 3px;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .as-ep-row {
+    gap: 10px !important;
+  }
+  .as-ep-row > :first-child {
+    width: 108px !important;
+  }
+  .as-ep-meta {
+    gap: 5px !important;
+    white-space: nowrap;
+  }
+  .as-ep-meta > span {
+    flex-shrink: 0;
+  }
+  .as-ep-meta > span:last-child {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* iPad couche : la recherche centree recouvrait les derniers liens du menu. Elle
+   prend la place libre entre eux et les icones. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .as-nav-search {
+    left: 620px !important;
+    right: 250px;
+    width: auto !important;
+    --tw-translate-x: 0 !important;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1139px) {
+  .as-nav-search {
+    left: auto !important;
+    right: 262px;
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  .as-nav-search > :not(svg) {
+    display: none;
+  }
 }

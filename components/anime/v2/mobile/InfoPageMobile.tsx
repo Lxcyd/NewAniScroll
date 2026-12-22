@@ -42,7 +42,7 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
 import { useNavBackdrop } from "@/lib/color/navContrast";
-import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import {
@@ -64,7 +64,14 @@ import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
 import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
 import { notify } from "@/lib/notifications/noticeStore";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { useRouter } from "next/router";
+
+/** Bas des barres collees au-dessus du contenu des onglets. */
+function stickyTop(body: HTMLElement) {
+  const bar = body.previousElementSibling as HTMLElement | null;
+  return bar ? bar.offsetHeight + parseFloat(getComputedStyle(bar).top || "0") : 0;
+}
 
 type Props = {
   info: AniListInfoTypes;
@@ -123,11 +130,21 @@ export default function InfoPageMobile({
       window.removeEventListener("popstate", sync);
     };
   }, [info.id]);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const setTab = (next: TabId) => {
+    if (next === tab) return;
     setTabState(next);
+    // Plus bas que les onglets : le nouveau commence en haut, sous la barre.
+    const body = bodyRef.current;
+    if (body) {
+      const top = body.getBoundingClientRect().top + window.scrollY - stickyTop(body);
+      if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
+    }
     const hash = next === "overview" ? "" : `#${next}`;
     replaceUrlPreservingState(window.location.pathname + window.location.search + hash);
   };
+
+  useSwipeTabs(bodyRef, VALID_TABS, tab, setTab);
 
   /* `characters` is stripped from the SSR payload; the SSR ships this count
      instead so the badge is right without the rows. */
@@ -181,6 +198,8 @@ export default function InfoPageMobile({
             artworks: artCount,
           }}
         />
+        {/* Assez haut pour que changer d'onglet ne fasse pas remonter la page. */}
+        <div ref={bodyRef} style={{ minHeight: "calc(100dvh - 180px)" }}>
         {tab === "overview" && <MOverview info={info} seasonList={seasonList} />}
         {tab === "episodes" && (
           <div style={S.tabBox}>
@@ -216,6 +235,7 @@ export default function InfoPageMobile({
             />
           </div>
         )}
+        </div>
         <MRecs info={info} />
         <div style={{ height: 40 }} />
       </div>
@@ -258,7 +278,23 @@ function MHero({
     info.coverImage?.extraLarge || info.coverImage?.large;
   // Hydration-safe: proxy URL on SSR + first client render, swaps to origin
   // only after mount if the CF quota is flagged exhausted.
-  const titleImageSrc = useFanartSrc(titleImage?.url);
+  // Appui sur le logo : le suivant, comme sur PC (Hero.tsx). L'image est decodee
+  // pendant le fondu, sinon l'ancienne reapparait un instant.
+  const queue = titleImage?.kind === "clearart" ? titleImage.queue || [] : [];
+  const canCycle = queue.length > 1;
+  const [logo, setLogo] = useState({ of: titleImage?.url, i: 0, fading: false });
+  const logoAt = logo.of === titleImage?.url ? logo.i : 0;
+  const titleImageSrc = useFanartSrc(canCycle ? queue[logoAt] : titleImage?.url);
+  const nextLogo = async () => {
+    if (logo.fading) return;
+    const of = titleImage?.url;
+    const i = (logoAt + 1) % queue.length;
+    setLogo({ of, i: logoAt, fading: true });
+    const img = new Image();
+    img.src = fanartSrcNow(queue[i]) as string;
+    await Promise.all([new Promise((r) => window.setTimeout(r, 180)), img.decode().catch(() => {})]);
+    setLogo({ of, i, fading: false });
+  };
   const rating =
     typeof info.averageScore === "number" ? (info.averageScore / 10).toFixed(2) : "—";
   const ratingRank =
@@ -348,7 +384,12 @@ function MHero({
               /* CF transformation quota exhausted → proxied URL 429s →
                  fall back to the original fanart.tv file. */
               onError={onFanartError}
+              onClick={canCycle ? nextLogo : undefined}
+              role={canCycle ? "button" : undefined}
+              aria-label={canCycle ? t("anime.showNextArtwork") : undefined}
               style={{
+                opacity: logo.fading ? 0 : 1,
+                transition: "opacity 180ms ease",
                 maxHeight: 130,
                 maxWidth: "80%",
                 objectFit: "contain",
@@ -388,7 +429,7 @@ function MHero({
               <>
                 <Star fill="#f6c544" />
                 <span style={{ fontSize: 18, fontWeight: 700, color: "#f6c544" }}>{rating}</span>
-                <span style={{ fontSize: 10.5, color: "#8a8fa3" }}>/10</span>
+                <span style={{ fontSize: 11, color: "#8a8fa3" }}>/10</span>
               </>
             }
             label={ratingRank ? t("anime.rated", { rank: ratingRank }) : t("anime.average")}
@@ -403,7 +444,7 @@ function MHero({
                 </span>
               </>
             }
-            label="FAVORITES"
+            label={t("anime.statFavorites").toUpperCase()}
           />
           <Divider />
           <Stat
@@ -554,7 +595,7 @@ function MHero({
                 >
                   <div
                     style={{
-                      fontSize: 9.5,
+                      fontSize: 11,
                       fontWeight: 700,
                       letterSpacing: "0.14em",
                       opacity: 0.9,
@@ -785,13 +826,34 @@ function MTabs({
     },
     { id: "artworks", label: t("anime.artworks"), count: counts.artworks || undefined },
   ];
+  const bar = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(64);
+  useEffect(() => {
+    const el = bar.current;
+    const nav = (el?.closest(".as-fiche-sheet") ?? document).querySelector(".as-navbar");
+    if (nav) setTop(Math.round(nav.getBoundingClientRect().height) - 1);
+    // `overflow-x: hidden` fait de <body> un conteneur de defilement : rien n'y colle.
+    document.body.setAttribute("data-fiche-tabs", "");
+    return () => {
+      if (!document.querySelector(".as-fiche-tabs")) document.body.removeAttribute("data-fiche-tabs");
+    };
+  }, []);
+  // L'onglet ouvert reste visible dans la barre (glisser, lien partage).
+  useEffect(() => {
+    const el = bar.current;
+    const on = el?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [tab]);
   return (
     <div
-      className="hide-scroll"
+      ref={bar}
+      role="tablist"
+      className="hide-scroll as-fiche-tabs"
       style={{
+        top,
         display: "flex",
         gap: 4,
-        padding: "0 16px",
+        padding: "0 0 0 16px", // a droite, le fondu de `.as-fiche-tabs::after`
         marginTop: 18,
         borderBottom: "1px solid #252938",
         overflowX: "auto",
@@ -802,8 +864,12 @@ function MTabs({
         return (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={active}
             onClick={() => setTab(t.id)}
             style={{
+              flexShrink: 0,
+              minHeight: 46,
               display: "flex",
               alignItems: "center",
               gap: 6,
@@ -823,7 +889,7 @@ function MTabs({
             {t.count != null && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 600,
                   padding: "1px 6px",
                   borderRadius: 4,
@@ -947,7 +1013,10 @@ function MOverview({
               fontSize: 12,
               fontWeight: 600,
               color: "var(--accent)",
-              padding: "6px 0 0",
+              // 44 px sous le doigt, sans ecarter la section suivante.
+              minHeight: 44,
+              padding: "0 16px 0 0",
+              marginBottom: -14,
               display: "flex",
               alignItems: "center",
               gap: 4,
@@ -1015,7 +1084,7 @@ function MOverview({
             >
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   color: "#5e6478",
                   letterSpacing: "0.1em",
                   fontWeight: 600,
@@ -1094,7 +1163,7 @@ function MOverview({
                   padding: "8px 11px",
                   margin: "-8px 0",
                   borderRadius: 8,
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: 600,
                   letterSpacing: "0.06em",
                   background: spoilers ? "var(--accent-soft)" : "var(--bg-2)",
@@ -1157,7 +1226,7 @@ function MOverview({
                 </div>
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     color: "#8a8fa3",
                     minWidth: 30,
                     textAlign: "right",
@@ -1341,6 +1410,7 @@ function MTrailer({
   bannerFallback?: string | null;
   title: string;
 }) {
+  const { t } = useTranslation();
   const [playing, setPlaying] = useState(false);
   /**
    * Same rule as the desktop overview: a video that cannot be watched from this
@@ -1460,17 +1530,17 @@ function MTrailer({
       >
         <div
           style={{
-            fontSize: 9,
+            fontSize: 11,
             color: "rgba(255,255,255,0.7)",
             letterSpacing: "0.12em",
             fontWeight: 700,
             fontFamily: "ui-monospace, monospace",
           }}
         >
-          OFFICIAL TRAILER
+          {t("anime.officialTrailer").toUpperCase()}
         </div>
         <div style={{ fontSize: 13, fontWeight: 600, marginTop: 3 }}>
-          Watch on {trailer.site === "youtube" ? "YouTube" : trailer.site}
+          {t("anime.watchOnSite", { site: trailer.site === "youtube" ? "YouTube" : trailer.site })}
         </div>
       </div>
     </button>
@@ -1579,7 +1649,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                   display: "flex",
                   alignItems: "center",
                   gap: 6,
-                  fontSize: 10,
+                  fontSize: 11,
                   color: "#5e6478",
                 }}
               >
@@ -1618,7 +1688,7 @@ function Stat({ top, label }: { top: React.ReactNode; label: string }) {
       </div>
       <div
         style={{
-          fontSize: 9.5,
+          fontSize: 11,
           color: "#5e6478",
           letterSpacing: "0.1em",
           fontWeight: 600,
@@ -1696,15 +1766,15 @@ const S: Record<string, React.CSSProperties> = {
   },
   scroller: {
     flex: 1,
-    overflowY: "auto",
-    overflowX: "hidden",
-    WebkitOverflowScrolling: "touch",
+    // `clip` et pas `hidden` : c'est la fenetre qui defile, et un ancetre
+    // defilant empecherait la barre d'onglets de coller.
+    overflowX: "clip",
   },
   tabBox: {
     padding: "20px 16px 0",
   },
   kicker: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: 700,
     letterSpacing: "0.14em",
     color: "#5e6478",
@@ -1717,7 +1787,7 @@ const S: Record<string, React.CSSProperties> = {
     background: "var(--accent-soft)",
     border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)",
     color: "var(--accent-2)",
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: 600,
   },
   chipBlue: {
@@ -1727,7 +1797,7 @@ const S: Record<string, React.CSSProperties> = {
     background: "rgba(74,143,255,0.1)",
     border: "1px solid rgba(74,143,255,0.3)",
     color: "#7ec8ff",
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: 600,
   },
 };

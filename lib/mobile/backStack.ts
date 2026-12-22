@@ -8,9 +8,12 @@
  *
  * TROIS PIEGES, traites ici et nulle part ailleurs :
  *
- *  1. Next ecoute `popstate` et RECHARGERAIT les donnees de la page. On ecoute
- *     en capture, donc avant lui, et on arrete l'evenement quand il est a nous.
- *     Meme chose pour la fiche en pop-up (components/fiche/FicheSheet).
+ *  1. Next ecoute `popstate` et REJOUERAIT la page (donnees, defilement remis en
+ *     haut, fiche remontree). Il faut passer AVANT lui et arreter l'evenement
+ *     quand il est a nous. `capture` n'y suffit pas : pour un evenement emis sur
+ *     `window`, les ecouteurs partent dans l'ordre d'INSCRIPTION. On s'inscrit
+ *     donc au chargement du module, importe par _app (MobileRuntime), avant que
+ *     Next ne cree son routeur.
  *  2. Un panneau ferme par un bouton doit retirer son entree, mais `back()` est
  *     asynchrone : si l'appui ouvre aussi une page ou une fiche, le retour
  *     fermerait CELLE-LA. On attend donc un instant, et on y renonce si une
@@ -88,10 +91,12 @@ function push(id: number) {
   window.history.pushState({ ...(window.history.state || {}), [KEY]: id }, "");
 }
 
+// Au chargement du module, pas a la premiere couche : cf. piege 1.
+if (typeof window !== "undefined") window.addEventListener("popstate", onPop, true);
+
 function install() {
   if (installed) return;
   installed = true;
-  window.addEventListener("popstate", onPop, true);
   Router.events.on("routeChangeStart", () => (navigating = true));
   const end = () => (navigating = false);
   Router.events.on("routeChangeComplete", end);

@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import ImageViewer from "@/components/mobile/ImageViewer";
 import { CSSProperties, useEffect, useState } from "react";
 import { collectArtworks } from "./helpers";
 import { useFanarts } from "@/lib/hooks/useFanarts";
@@ -64,6 +66,7 @@ export default function Artworks({
   bannerFallback,
 }: Props) {
   const { t } = useTranslation();
+  const touch = useTouchUI();
   /* This body only mounts once the Artworks tab is selected, so fetching here
      IS the lazy load. Shared memo with <Episodes>, so opening both costs one
      request. */
@@ -221,7 +224,7 @@ export default function Artworks({
           fontSize: 13,
         }}
       >
-        No artworks available for this title.
+        {t("anime.noArtworks")}
       </div>
     );
   }
@@ -325,7 +328,7 @@ export default function Artworks({
                 {typeLabel(a.type)}
               </span>
             </div>
-            <span style={aStyles.expand}>
+            <span className="as-no-live-blur" style={aStyles.expand}>
               <svg
                 width="12"
                 height="12"
@@ -359,7 +362,15 @@ export default function Artworks({
         </div>
       )}
 
-      {lightbox && (
+      {lightbox && touch && (
+        <ImageViewer
+          images={visible.map((a) => ({ src: resolveFanartSrc((a as any).fullUrl || a.url, proxyDown) as string, alt: typeLabel(a.type) }))}
+          index={Math.max(0, visible.findIndex((a) => ((a as any).fullUrl || a.url) === lightbox))}
+          onClose={() => setLightbox(null)}
+          onError={onFanartError}
+        />
+      )}
+      {lightbox && !touch && (
         <div
           onClick={() => setLightbox(null)}
           style={aStyles.lightbox}
