@@ -24,7 +24,11 @@
     "showMore": "Show more",
     "showLess": "Show less",
     "done": "Done",
-    "holdToConfirm": "Hold…"
+    "holdToConfirm": "Hold…",
+    "soonTitle": "{{feature}} is under construction",
+    "soonManga": "Manga reading isn't shipped yet. We're focusing on the anime experience first — manga will land once the player work is settled.",
+    "backHome": "Back home",
+    "mangaPlural": "Manga"
   },
   "footer": {
     "disclaimer": "This site does not store any files on our server, we only linked to the media which is hosted on 3rd party services.",
@@ -67,6 +71,7 @@
     "signupBody": "Your current list and settings are carried over to the new account.",
     "signupAction": "Create my account",
     "forgotTitle": "Forgotten password",
+    "linkIncomplete": "This link is incomplete. Open the one from your email, or ask for a new one.",
     "forgotBody": "Enter your address and we'll send you a link to choose a new password.",
     "forgotAction": "Send the link",
     "identifierLabel": "E-mail, or username#tag",
@@ -418,7 +423,9 @@
     "completed": "Completed",
     "noSearchResults": "No episodes match your search.",
     "minutesShort": "{{count}} min",
-    "hoursShort": "{{count}} h"
+    "hoursShort": "{{count}} h",
+    "episodeN": "Episode",
+    "episodeNum": "Episode {{num}}"
   },
   "report": {
     "title": "Report",
@@ -1768,7 +1775,11 @@
     "format": "Format",
     "season": "Season",
     "year": "Year",
-    "any": "Any"
+    "any": "Any",
+    "episodes_one": "{{count}} Episode",
+    "episodes_other": "{{count}} Episodes",
+    "chapters_one": "{{count}} Chapter",
+    "chapters_other": "{{count}} Chapters"
   },
   "schedule": {
     "byTime": "By time",
@@ -2003,6 +2014,7 @@
     "graphHint": "Drag to pan · scroll to zoom",
     "graphFit": "Fit to screen",
     "graphReset": "Reset layout",
+    "officialSite": "Official Site",
     "statFavorites": "Favorites",
     "officialTrailer": "Official trailer",
     "watchOnSite": "Watch on {{site}}",

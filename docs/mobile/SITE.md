@@ -1,0 +1,220 @@
+# Tous les écrans du site
+
+Généré par `tools/browser-check/site-map.mjs` : ne pas modifier à la main. Admin exclu.
+« vu » = captures regardées sur téléphone, avec l'encoche. Les statuts sont dans `site-map.json`.
+
+```mermaid
+flowchart LR
+  subgraph F0["Entrée"]
+    accueil["Accueil"]
+    racine["Racine"]
+  end
+  subgraph F1["Anime et manga"]
+    fiche["Fiche anime"]
+    manga["Manga (à venir)"]
+    lecture["Lecture"]
+  end
+  subgraph F2["Catalogues"]
+    populaires["Populaires"]
+    tendances["Tendances"]
+    recents["Épisodes récents"]
+    vus["Vus récemment"]
+    recherche["Recherche"]
+    programme["Programme"]
+    decouvrir["Découvrir"]
+  end
+  subgraph F3["Personnel"]
+    maliste["Profil d'invité"]
+    moi["Mon profil"]
+    profil["Profil public"]
+  end
+  subgraph F4["Compte"]
+    reglages["Réglages"]
+    anilist["Retour de connexion AniList"]
+    motdepasse["Nouveau mot de passe"]
+  end
+  subgraph F5["Pages cachées"]
+    apropos["À propos"]
+    contact["Contact"]
+    dmca["DMCA"]
+    sources["Sources"]
+    retire["Contenu retiré"]
+    introuvable["404"]
+    erreur["Erreur"]
+    horsligne["Hors ligne"]
+    labo["Labo mobile"]
+  end
+  accueil --> fiche
+  accueil --> lecture
+  accueil --> populaires
+  accueil --> tendances
+  accueil --> recents
+  accueil --> vus
+  accueil --> recherche
+  accueil --> decouvrir
+  accueil --> programme
+  accueil --> reglages
+  accueil --> apropos
+  accueil --> dmca
+  accueil --> sources
+  accueil --> contact
+  racine --> accueil
+  fiche --> lecture
+  fiche --> recherche
+  manga --> accueil
+  lecture --> fiche
+  populaires --> fiche
+  tendances --> fiche
+  recents --> fiche
+  recents --> lecture
+  vus --> lecture
+  recherche --> fiche
+  programme --> fiche
+  decouvrir --> fiche
+  maliste --> fiche
+  maliste --> reglages
+  moi --> profil
+  profil --> fiche
+  profil --> reglages
+  reglages --> apropos
+  reglages --> dmca
+  reglages --> sources
+  reglages --> contact
+  anilist --> accueil
+  motdepasse --> accueil
+  apropos --> accueil
+  contact --> accueil
+  dmca --> accueil
+  sources --> accueil
+  retire --> accueil
+  introuvable --> accueil
+  erreur --> accueil
+  horsligne --> accueil
+```
+
+## Entrée
+
+| Écran | On y arrive par | Onglets | États | Mobile |
+| --- | --- | --- | --- | --- |
+| [Accueil](../../pages/en/index.tsx) | Icône, onglet Accueil | – | invité vide, invité avec reprise, connecté, chargement | vu |
+| [Racine](../../pages/index.tsx) | Redirigée vers l'accueil | – | – | redirection, rien à voir |
+
+## Anime et manga
+
+| Écran | On y arrive par | Onglets | États | Mobile |
+| --- | --- | --- | --- | --- |
+| [Fiche anime](../../pages/en/anime/%5B...id%5D.tsx) | Toucher une carte (panneau) ou lien direct (page) | Aperçu, Épisodes, Notes, Personnages, Visuels | chargement, titre très long, film, à venir, 18+, manga | vu |
+| [Manga (à venir)](../../pages/en/manga/%5B...id%5D.tsx) | Lien direct | – | – | vu |
+| [Lecture](../../pages/en/anime/watch/%5B...info%5D.js) | Fiche, reprise de l'accueil, notifications | Épisodes, Regarder ensemble | chargement, lecteur en erreur, paysage | vu, sans vraie vidéo (banc local) |
+
+## Catalogues
+
+| Écran | On y arrive par | Onglets | États | Mobile |
+| --- | --- | --- | --- | --- |
+| [Populaires](../../pages/en/anime/popular.js) | Accueil, titre de rangée | – | – | vu |
+| [Tendances](../../pages/en/anime/trending.js) | Accueil, titre de rangée | – | – | vu (même page que Populaires) |
+| [Épisodes récents](../../pages/en/anime/recent.js) | Accueil, titre de rangée | – | – | vu |
+| [Vus récemment](../../pages/en/anime/recently-watched.js) | Accueil, titre de rangée | – | vide, rempli | vu |
+| [Recherche](../../pages/en/search/%5B...param%5D.tsx) | Menu, genres et tags de la fiche | – | résultats, aucun résultat, filtres actifs, chargement | vu |
+| [Programme](../../pages/en/schedule/index.tsx) | Onglet Programme | – | jour vide, chargement | vu |
+| [Découvrir](../../pages/en/discover.tsx) | Onglet Découvrir | – | chargement, paysage | vu |
+
+## Personnel
+
+| Écran | On y arrive par | Onglets | États | Mobile |
+| --- | --- | --- | --- | --- |
+| [Profil d'invité](../../pages/en/my-list.tsx) | Onglet Profil sans compte | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
+| [Mon profil](../../pages/en/profile/me.tsx) | Onglet Profil avec compte | – | – | à revoir |
+| [Profil public](../../pages/en/profile/%5Buser%5D.tsx) | Mon profil, amis, lien partagé | Aperçu, Liste, Stats, Badges, Amis | le mien, celui d'un autre, privé, introuvable, édition des blocs, studio | à revoir |
+
+## Compte
+
+| Écran | On y arrive par | Onglets | États | Mobile |
+| --- | --- | --- | --- | --- |
+| [Réglages](../../pages/en/settings.tsx) | Menu, profil | une puce par section | invité, connecté | vu, en invité |
+| [Retour de connexion AniList](../../pages/en/auth/anilist.tsx) | AniList | – | en cours, échec | vu |
+| [Nouveau mot de passe](../../pages/reset-password.tsx) | Courriel | – | lien valable, lien sans jeton | vu |
+
+## Pages cachées
+
+| Écran | On y arrive par | Onglets | États | Mobile |
+| --- | --- | --- | --- | --- |
+| [À propos](../../pages/en/about.tsx) | Pied de page | – | – | vu |
+| [Contact](../../pages/en/contact.tsx) | Pied de page | – | – | vu |
+| [DMCA](../../pages/en/dmca.tsx) | Pied de page | – | – | vu |
+| [Sources](../../pages/en/sources.tsx) | Pied de page | – | – | vu |
+| [Contenu retiré](../../pages/en/removed.tsx) | Titre retiré du site | – | – | vu |
+| [404](../../pages/404.tsx) | Adresse inconnue | – | – | vu |
+| [Erreur](../../pages/_error.tsx) | Panne du serveur | – | – | à revoir |
+| [Hors ligne](../../pages/_offline.tsx) | Pas de réseau | – | – | vu |
+| [Labo mobile](../../pages/en/lab/mobile.tsx) | Adresse directe seulement | – | – | vu |
+
+## Panneaux, fenêtres et menus
+
+| Panneau | Ouvert depuis | Mobile |
+| --- | --- | --- |
+| [Fiche en panneau](../../components/fiche/FicheSheet.tsx) | toute carte | à revoir |
+| [Recherche rapide](../../components/shared/searchPalette.tsx) | barre du haut | à revoir |
+| [Connexion et inscription](../../components/auth/AuthModal.tsx) | barre du haut, réglages | vu |
+| [Notifications](../../components/shared/NotificationBell.tsx) | barre du haut | vu |
+| [Nouveautés](../../components/shared/ChangelogModal.tsx) | menu, badge de version | vu |
+| [Nouveautés à l'ouverture](../../components/shared/changelogs.tsx) | nouvelle version | à revoir |
+| [Signaler un problème](../../components/shared/ReportModal.tsx) | menu, lecteur | vu |
+| [Notice empilée](../../components/shared/NoticeStack.tsx) | automatique | à revoir |
+| [Badge débloqué](../../components/shared/AchievementToast.tsx) | automatique | vu |
+| [Noter](../../components/shared/RateModal.tsx) | fin d'un anime | à revoir |
+| [Éditeur de liste](../../components/shared/listEditor.tsx) | fiche, cartes, profil | vu |
+| [Confirmation dangereuse](../../components/shared/DangerConfirmModal.tsx) | réglages | à revoir |
+| [Sens de synchronisation](../../components/shared/SyncDirectionModal.tsx) | réglages, connexion | à revoir |
+| [Volume au survol](../../components/shared/HoverVolume.tsx) | PC seulement | sans objet : PC seulement |
+| [Aperçu au survol](../../components/shared/HoverPreview/HoverPreviewProvider.tsx) | PC ; appui long au doigt | à revoir |
+| [Carte d'aperçu](../../components/shared/HoverPreview/PreviewCard.tsx) | PC ; appui long au doigt | à revoir |
+| [Retirer de l'historique](../../components/home/historyOptions.js) | accueil, vus récemment | vu |
+| [Filtres de recherche](../../components/search/TouchFilters.tsx) | recherche | vu |
+| [Pour toi](../../components/discover/ForYouPanel.tsx) | découvrir | vu, vide (sans compte) |
+| [Réglages du défilement](../../components/discover/ScrollerSettingsPanel.tsx) | découvrir | vu |
+| [Choix de la saison](../../components/anime/v2/Episodes.tsx) | fiche, épisodes | vu |
+| [Openings et endings](../../components/anime/v2/OpEdPanel.tsx) | fiche, épisodes | à revoir |
+| [Graphe des relations](../../components/anime/v2/RelationsGraph.tsx) | fiche, aperçu | vu |
+| [Bande-annonce](../../components/anime/v2/TrailerVidstack.tsx) | fiche, aperçu | à revoir |
+| [Notes par épisode](../../components/anime/v2/ScoresTab.tsx) | fiche, notes | à revoir |
+| [Image en plein écran](../../components/anime/v2/Artworks.tsx) | fiche, visuels | vu |
+| [Trier et filtrer](../../components/profile/ListSortFilter.tsx) | profil, liste | vu |
+| [Gérer les listes](../../components/profile/ListManager.tsx) | profil, liste | vu |
+| [Choix d'une liste](../../components/profile/ProfileList.tsx) | profil, liste | vu |
+| [Tirage au sort](../../components/profile/RandomReveal.tsx) | profil, liste | à revoir |
+| [Badge en détail](../../components/profile/ProfileBadges.tsx) | profil, badges | vu |
+| [Ajouter un ami](../../components/profile/ProfileFriends.tsx) | profil, amis | à revoir |
+| [Bibliothèque de blocs](../../components/profile/BlockLibrary.tsx) | profil, édition | à revoir |
+| [Réinitialiser les blocs](../../components/profile/ResetWidgetsButton.tsx) | profil, édition | à revoir |
+| [Réglages d'un bloc](../../components/profile/WidgetGrid.tsx) | profil, édition | à revoir |
+| [Choix d'un réglage de bloc](../../components/profile/WidgetSettings.tsx) | profil, édition | à revoir |
+| [Jour du calendrier](../../components/profile/widgets/CalendarBlock.tsx) | profil, bloc calendrier | à revoir |
+| [Détail d'activité](../../components/profile/widgets/HeatmapBlock.tsx) | profil, bloc activité | à revoir |
+| [Aperçu d'un titre de bloc](../../components/profile/widgets/ListBlocks.tsx) | profil, blocs de liste | à revoir |
+| [Animes en commun](../../components/profile/widgets/ExtraBlocks.tsx) | profil d'un autre | à revoir |
+| [Bannière et musique](../../components/profile/ProfileHero.tsx) | profil | à revoir |
+| [Astuce son](../../components/profile/SoundTip.tsx) | profil avec musique | à revoir |
+| [Studio du profil](../../components/profile/BannerStudio.tsx) | profil, modifier | à revoir |
+| [Visite du studio](../../components/profile/StudioTour.tsx) | première ouverture du studio | à revoir |
+| [Ordre des langues](../../components/watch/primary/LangPreferenceModal.tsx) | première lecture, réglages | vu |
+| [Raccourcis](../../components/watch/primary/ShortcutEditor.tsx) | réglages, lecteur | vu |
+| [Style des sous-titres](../../components/watch/primary/SubtitleSettings.tsx) | lecteur, réglages | à revoir |
+| [Menus du lecteur](../../components/watch/primary/UniversalPlayer.tsx) | lecteur | à revoir |
+| [Aperçu de la barre de lecture](../../components/watch/primary/HoverPreview.tsx) | lecteur | à revoir |
+| [Passer l'opening](../../components/watch/primary/SkipOverlay.tsx) | lecteur | à revoir |
+| [Liste d'épisodes](../../components/watch/secondary/episodeLists.tsx) | lecture | à revoir |
+| [Regarder ensemble](../../components/watch/party/WatchPartyPanel.tsx) | lecture | à revoir |
+| [Discussion plein écran](../../components/watch/party/FullscreenChat.tsx) | lecture à plusieurs | à revoir |
+| [Émojis](../../components/watch/party/EmojiButton.tsx) | lecture à plusieurs | à revoir |
+| [Serveur, langue, couleur](../../pages/en/settings.tsx) | réglages | vu |
+
+## Redirections
+
+| Adresse | Arrivée |
+| --- | --- |
+| `/` | accueil |
+| `/donate` | Ko-fi |
+| `/changelogs` | GitHub |
+| `/github` | GitHub |
+| `/discord` | Discord |

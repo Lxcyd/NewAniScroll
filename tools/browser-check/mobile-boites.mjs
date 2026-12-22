@@ -15,11 +15,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { telephone, dors } from "./telephone.mjs";
 
-const [base, dossier, ...chemins] = process.argv.slice(2);
-if (!chemins.length) { console.error("usage : mobile-boites.mjs <base> <dossier> <chemin...>"); process.exit(2); }
-const W = Number(process.env.W || 390), H = Number(process.env.H || 844);
-const ENCOCHE = Number(process.env.ENCOCHE ?? 59), ECRANS = Number(process.env.ECRANS || 4);
-
 /** Jouee dans la page, une fois par ecran. */
 export const releve = (premier) => {
   const vw = innerWidth, vh = innerHeight, vus = [];
@@ -31,7 +26,7 @@ export const releve = (premier) => {
   const dit = (type, el, detail) => { if (!el.closest?.("[data-audit-ok]")) vus.push(`${type} ${nom(el)} ${detail}`); };
   const st = new Map();
   const css = (el) => { let s = st.get(el); if (!s) st.set(el, (s = getComputedStyle(el))); return s; };
-  const cache = (el) => { for (let p = el; p && p !== document.documentElement; p = p.parentElement) { const s = css(p); if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05 || s.clipPath === "inset(50%)") return true; } return false; };
+  const cache = (el) => { if (el.checkVisibility && !el.checkVisibility() || el.id === "__next-route-announcer__") return true; for (let p = el; p && p !== document.documentElement; p = p.parentElement) { const s = css(p); if (p.classList.contains("sr-only") || s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05 || s.clipPath === "inset(50%)") return true; } return false; };
   const ecran = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
   const plein = (c) => c && c !== "transparent" && !/, 0\)$|\/ 0\)$/.test(c);
   // Une boite : ce que l'oeil lit comme un cadre (fond, bordure, anneau).
@@ -48,6 +43,7 @@ export const releve = (premier) => {
     const fs = parseFloat(enLigne.fontSize);
     // La boite de ligne depasse le dessin des lettres : seule l'encre compte.
     const encre = { top: r.top + Math.max(0, (r.height / Math.max(1, g.getClientRects().length) - fs * 0.95) / 2), bottom: r.bottom - Math.max(0, (r.height / Math.max(1, g.getClientRects().length) - fs * 1.05) / 2), left: r.left, right: r.right };
+    let dedans = false; // deja dans sa boite : seule une coupe plus haut compte encore
     for (let p = t.parentElement, n = 0; p && p !== document.body && n < 14; p = p.parentElement, n++) {
       const s = css(p), b = p.getBoundingClientRect();
       if (s.display === "inline" || s.display === "contents") continue;
@@ -58,8 +54,8 @@ export const releve = (premier) => {
       const points = s.textOverflow === "ellipsis" || s.webkitLineClamp !== "none";
       if (coupe && points) break;
       if (coupe && (dx > 2 || dy > 2)) { if (dx < r.width && dy < r.height) dit("COUPE", t.parentElement, `de ${Math.round(Math.max(dx, dy))} px par ${nom(p).slice(0, 60)}`); break; }
-      if (boite(s) && (dx > 2 || dy > 2)) { dit("SORT", t.parentElement, `de ${Math.round(Math.max(dx, dy))} px de ${nom(p).slice(0, 60)}`); break; }
-      if (boite(s) && b.width < vw - 2) break;
+      if (!dedans && boite(s) && (dx > 2 || dy > 2)) { dit("SORT", t.parentElement, `de ${Math.round(Math.max(dx, dy))} px de ${nom(p).slice(0, 60)}`); break; }
+      if (boite(s) && b.width < vw - 2) dedans = true;
     }
     if (r.right > vw + 1 || r.left < -1) {
       let ok = false;
@@ -90,7 +86,7 @@ export const releve = (premier) => {
      contenu passe normalement sous les barres : seuls comptent les elements
      fixes entre eux. */
   const fixe = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) if (/fixed|sticky/.test(css(p).position)) return p; return null; };
-  const couche = document.querySelector(".as-sheet-root[data-open], [role=dialog]:not([aria-hidden=true])");
+  const couche = [...document.querySelectorAll(".as-sheet-root[data-open], [role=dialog]:not([aria-hidden=true]), [role=alertdialog]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 20 && r.height > 20 && css(e).visibility !== "hidden"; }).pop();
   for (const b of actifs) {
     const r = b.getBoundingClientRect();
     if (!ecran(r) || cache(b) || css(b).pointerEvents === "none" || b.disabled) continue;
@@ -109,6 +105,7 @@ export const releve = (premier) => {
     if (!e || b.contains(e) || e.contains(b) || e.closest("label")?.contains(b)) continue;
     const fb = fixe(b), fe = fixe(e);
     if (fe && fe !== fb && !fb && (!premier || y > vh * 0.6)) continue; // passe sous une barre
+    if (fe?.classList.contains("as-tabbar") && fb && css(fb).position === "sticky") continue; // pas encore colle
     if (fe && +css(fe).zIndex > 1e8) continue; // notification de badge, cinq secondes
     dit("RECOUVERT", b, `par ${nom(e).slice(0, 60)}`);
   }
@@ -116,6 +113,11 @@ export const releve = (premier) => {
   return vus;
 };
 
+if (process.argv[1]?.endsWith("mobile-boites.mjs")) {
+const [base, dossier, ...chemins] = process.argv.slice(2);
+if (!chemins.length) { console.error("usage : mobile-boites.mjs <base> <dossier> <chemin...>"); process.exit(2); }
+const W = Number(process.env.W || 390), H = Number(process.env.H || 844);
+const ENCOCHE = Number(process.env.ENCOCHE ?? 59), ECRANS = Number(process.env.ECRANS || 4);
 const deja = new Set();
 mkdirSync(dossier, { recursive: true });
 const tel = await telephone({ w: W, h: H, encoche: ENCOCHE });
@@ -149,3 +151,4 @@ for (const c of chemins) {
 writeFileSync(join(dossier, "boites.json"), JSON.stringify(rapport, null, 1));
 await tel.ferme();
 process.exit(total ? 1 : 0);
+}

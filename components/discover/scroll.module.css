@@ -1381,6 +1381,45 @@
     padding-bottom: 20px;
   }
 }
+/* Telephone couche : l'affiche a gauche, le texte a droite. Empiles, l'affiche
+   faisait 90 px et les boutons passaient sous la barre d'onglets. */
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+  .contentWrapper {
+    flex-direction: row;
+    align-items: center;
+    gap: 28px;
+    max-width: 720px;
+    padding: calc(var(--as-nav-h) + 4px) 24px 12px;
+  }
+  .imageSection {
+    flex: 0 0 auto;
+    height: 100%;
+  }
+  .animeImage {
+    max-height: 100%;
+    max-width: none;
+    min-height: 0;
+  }
+  .infoSection {
+    flex: 1 1 0;
+    max-width: none;
+    padding-top: 0;
+    gap: 6px;
+  }
+  .title,
+  .titleLong,
+  .titleVeryLong {
+    font-size: 22px;
+    -webkit-line-clamp: 1;
+  }
+  .descriptionPreview {
+    -webkit-line-clamp: 2;
+  }
+  .actions {
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+}
 @media (hover: none) and (pointer: coarse) {
   .swsetOpenBtn,
   .forYouBtn {

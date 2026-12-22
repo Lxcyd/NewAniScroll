@@ -1,8 +1,11 @@
 import { CheckIcon } from "@heroicons/react/20/solid";
 import React from "react";
+import { useTranslation } from "react-i18next";
+import { optionLabel } from "@/lib/i18n/mediaLabel";
 
 /** Le libelle d'une ligne et sa coche : le meme dans les trois selecteurs. */
 export default function OptionLabel({ item, selected, active }) {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <span
@@ -10,7 +13,7 @@ export default function OptionLabel({ item, selected, active }) {
           selected ? "font-medium text-white" : "font-normal"
         }`}
       >
-        {item.name}
+        {optionLabel(t, item)}
       </span>
       {selected ? (
         <span

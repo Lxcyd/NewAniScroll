@@ -1,5 +1,9 @@
 import { AniListInfoTypes, Edge } from "@/lib/types/info/AnilistInfoTypes";
 import type { TFunction } from "i18next";
+import i18n from "i18next";
+import { formatLabel, seasonLabel } from "@/lib/i18n/mediaLabel";
+
+const enFr = () => (i18n.language || "").toLowerCase().startsWith("fr");
 
 /**
  * i18n-aware variants of the pretty* display helpers. The plain pretty*
@@ -143,6 +147,9 @@ export function formatFuzzyDate(d: {
   day?: number | null;
 } | null): string | null {
   if (!d?.year) return null;
+  if (enFr() && d.month) {
+    return new Date(d.year, d.month - 1, d.day ?? 1).toLocaleDateString("fr", { ...(d.day ? { day: "numeric" } : null), month: "short", year: "numeric" });
+  }
   const m = d.month ? MONTHS[d.month - 1] : null;
   if (m && d.day) return `${m} ${d.day}, ${d.year}`;
   if (m) return `${m} ${d.year}`;
@@ -153,14 +160,14 @@ export function formatAiredRange(info: AniListInfoTypes): string | null {
   const start = formatFuzzyDate(info.startDate);
   const end = info.endDate ? formatFuzzyDate(info.endDate) : null;
   if (!start) return null;
-  if (info.status === "RELEASING") return `${start} – Present`;
+  if (info.status === "RELEASING") return enFr() ? `Depuis le ${start}` : `${start} – Present`;
   if (end && end !== start) return `${start} – ${end}`;
   return start;
 }
 
 export function prettySeason(info: AniListInfoTypes): string | null {
   if (info.season && info.seasonYear) {
-    return `${capitalize(info.season)} ${info.seasonYear}`;
+    return `${seasonLabel(i18n.t.bind(i18n) as TFunction, info.season)} ${info.seasonYear}`;
   }
   if (info.seasonYear) return String(info.seasonYear);
   return null;
@@ -185,6 +192,7 @@ export function prettyStatus(status: string | null): string {
 
 export function prettyFormat(fmt: string | null): string {
   if (!fmt) return "N/A";
+  if (enFr() && formatLabel(fmt) !== fmt) return formatLabel(fmt);
   return fmt
     .replace(/_/g, " ")
     .toLowerCase()

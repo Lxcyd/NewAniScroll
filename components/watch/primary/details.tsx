@@ -253,7 +253,7 @@ export default function Details({
                   </span>
                 </div>
                 <div className="mt-1.5 text-[10px] font-semibold tracking-[0.1em] text-[#5e6478]">
-                  FAVORITES
+                  {t("anime.statFavorites").toUpperCase()}
                 </div>
               </div>
               <div className="h-10 w-px bg-[#252938]" />

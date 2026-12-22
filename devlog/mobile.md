@@ -2,6 +2,29 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Deuxième passe, lots B et C : le graphe et le tour des écrans
+
+**`docs/mobile/SITE.md`** : 27 pages, 55 panneaux, leurs liens et leur statut. Il
+est généré ; `site-map.mjs --check` (dans build-test) échoue sur un écran absent.
+**`mobile-panneaux.mjs`** appuie sur chaque bouton et capture ce qui s'ouvre.
+
+**Causes communes**
+- `bg-action/15`, `ring-white/15`, `text-white/45`… : 22 teintes (~230 usages) ne
+  produisaient **aucun style**. Tailwind 3.3 n'a ni ces paliers, ni d'opacité sur
+  une variable CSS ; `ring-1` prenait son bleu par défaut. Rétablies sous 1024 px
+  et au doigt pour fonds, bordures et anneaux. Textes et PC inchangés, en attente
+  d'une décision de Luc.
+- Les constantes d'AniList passaient en anglais : `lib/i18n/mediaLabel.ts`.
+- Espaces insécables dans `fr.json` (« » » et « : » seuls en début de ligne).
+
+**Écrans** : bannière du profil prolongée derrière la barre ; notice de badge sur
+une plaque opaque ; Découvrir couché en deux colonnes ; barre de chargement sous
+l'encoche ; reprise du profil, ruban d'épisode, « Serveur par défaut » remis en
+boîte ; sortie sur « Contenu retiré » ; lien de mot de passe incomplet signalé.
+
+**Poids** : le service worker téléchargeait 4,8 Mo à chaque version chez chaque
+visiteur, dont 3,1 Mo de vidéos des nouveautés. Elles ne partent plus d'avance.
+
 ## 2026-12-22 — Deuxième passe, lot A : l'encoche
 
 **Le trou dans les tests.** Luc ouvre le site depuis l'écran d'accueil : la barre

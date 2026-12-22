@@ -3,6 +3,7 @@ import { Combobox, Transition } from "@headlessui/react";
 import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import OptionLabel from "./OptionLabel";
 import { useTranslation } from "react-i18next";
+import { optionLabel } from "@/lib/i18n/mediaLabel";
 
 /* Une ligne de la liste (genre ou tag) : les deux listes la dessinaient a
    l'identique, a la couleur du survol pres. */
@@ -38,7 +39,7 @@ export default function MultiSelector({
     query === ""
       ? data
       : data.filter((item) =>
-          item.name
+          optionLabel(t, item)
             .toLowerCase()
             .replace(/\s+/g, "")
             .includes(query.toLowerCase().replace(/\s+/g, ""))
@@ -48,7 +49,7 @@ export default function MultiSelector({
     query === ""
       ? other
       : other.filter((item) =>
-          item.name
+          optionLabel(t, item)
             .toLowerCase()
             .replace(/\s+/g, "")
             .includes(query.toLowerCase().replace(/\s+/g, ""))
@@ -61,7 +62,7 @@ export default function MultiSelector({
         <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-secondary text-left shadow-md focus:outline-none sm:text-sm">
           <Combobox.Input
             className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 bg-secondary text-gray-300 focus:ring-0 outline-none"
-            displayValue={(item) => item?.map((item) => item?.name).join(", ")}
+            displayValue={(item) => item?.map((item) => optionLabel(t, item)).join(", ")}
             placeholder={t("search.any")}
             onChange={(event) => setQuery(event.target.value)}
           />

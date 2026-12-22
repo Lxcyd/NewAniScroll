@@ -308,7 +308,9 @@ const withPWA = require("next-pwa")({
   // fonts/ (25/10/2026) : les polices de la fiche anime (Space Grotesk,
   // JetBrains Mono), 21 fichiers / 240 Ko — chargées par la fiche seule, à la
   // demande, comme toutes les autres polices du site (cf. `horsPrecache`).
-  publicExcludes: ["!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*"],
+  // changelog/*.mp4 : 3,1 Mo telecharges par CHAQUE visiteur a chaque version,
+  // pour une fenetre rarement ouverte. Ils se chargent a la demande.
+  publicExcludes: ["!changelog/**/*", "!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*"],
   /* Fontsource ships every subset in .woff2 AND legacy .woff: the precache
      manifest listed all 434 font files (5.6 MB) and every new visitor fetched
      them after `load`, each one a billed edge request. Since 22/09 no font is

@@ -1,8 +1,10 @@
+import { seasonLabel as saison } from "@/lib/i18n/mediaLabel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { genreLabel } from "@/lib/i18n/genreLabel";
 import { useSession } from "next-auth/react";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -305,7 +307,7 @@ function RecCard({
     : null;
   const seasonLabel =
     a.season && a.seasonYear
-      ? `${a.season.charAt(0)}${a.season.slice(1).toLowerCase()} ${a.seasonYear}`
+      ? `${saison(t, a.season)} ${a.seasonYear}`
       : a.seasonYear
       ? String(a.seasonYear)
       : null;
@@ -355,7 +357,7 @@ function RecCard({
             )}
             {a.genres?.slice(0, 3).map((g) => (
               <span key={g} className={styles.statGenre}>
-                {g}
+                {genreLabel(t, g)}
               </span>
             ))}
           </div>

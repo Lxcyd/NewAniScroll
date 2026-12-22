@@ -16,7 +16,9 @@ for (let i = 0; i < 60; i++) {
   if (await fetch("http://127.0.0.1:4723/status").then((r) => r.ok, () => false)) break;
 }
 const wd = async (m, u, b, delai = 150000) => {
-  const r = await fetch("http://127.0.0.1:4723" + u, { method: m, body: b ? JSON.stringify(b) : undefined, signal: AbortSignal.timeout(delai) });
+  // Le pilote ferme les connexions au repos : en reprendre une donnait « fetch
+  // failed » avant meme la fiche (deux essais perdus). Une neuve a chaque fois.
+  const r = await fetch("http://127.0.0.1:4723" + u, { method: m, headers: { connection: "close" }, body: b ? JSON.stringify(b) : undefined, signal: AbortSignal.timeout(delai) });
   const j = await r.json();
   if (j.value?.error) throw new Error(j.value.error + " " + j.value.message);
   return j.value;

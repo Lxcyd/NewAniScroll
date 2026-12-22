@@ -53,6 +53,11 @@ ne vaut rien** (tout le premier passage l'a manqué).
 - Dans les bancs : `ENCOCHE=59` (14 Pro et suivants), `47` (13 et 14), `0`
   (onglet Safari).
 
+## Tous les écrans
+
+[SITE.md](SITE.md) : chaque page et panneau, avec son statut. Une nouvelle page ou
+un nouveau panneau s'ajoute dans `tools/browser-check/site-map.mjs`, sinon la CI échoue.
+
 ## Où vit quoi
 
 - `components/mobile/` : le kit et ce qui n'existe que sur mobile
@@ -67,6 +72,8 @@ dev recompile et recharge, il invente des échecs.
 
 ```sh
 node tools/browser-check/mobile-boites.mjs http://localhost:3124 captures /en /en/settings # textes hors de leur boîte, boutons recouverts, icônes décentrées ; captures à regarder
+node tools/browser-check/mobile-panneaux.mjs http://localhost:3124 captures /en/settings # appuie sur tout, capture chaque panneau
+node tools/browser-check/site-map.mjs # regénère SITE.md, la liste de tous les écrans
 node tools/browser-check/mobile-gestes.mjs http://localhost:3124 captures  # gestes, ~50 s
 node tools/browser-check/mobile-fiche.mjs http://localhost:3124 captures   # fiche anime, ~50 s
 node tools/browser-check/mobile-matrice.mjs …                              # six tailles

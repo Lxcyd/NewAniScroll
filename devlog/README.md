@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 9 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 10 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-22 — **Deuxième passe, lots B et C** : graphe des écrans `docs/mobile/SITE.md` contrôlé en CI, `mobile-panneaux.mjs`, 22 teintes Tailwind sans effet, service worker allégé de 3,1 Mo
 - 2026-12-22 — **Deuxième passe, lot A : l'encoche** : `--as-nav-h` partout, `as-bleed`, croix de la fiche retirée au téléphone, bancs avec encoche simulée, `mobile-boites.mjs`
 - 2026-12-22 — Lot 7 : budgets de fluidité mesurés et tenus, catalogues à la largeur de l'écran, vignettes du programme, économie de données respectée par la fiche
 - 2026-12-22 — Lot 6 : réglages, raccourcis, pages fixes, hors ligne et admin au doigt ; sommaire des réglages qui recouvrait la page sous 1280 px ; plantage de la fiche revu dans Safari iOS

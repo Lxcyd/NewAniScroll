@@ -1,3 +1,5 @@
+import { genreLabel } from "@/lib/i18n/genreLabel";
+import { seasonLabel as saison } from "@/lib/i18n/mediaLabel";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUturnLeftIcon, InformationCircleIcon, PlayIcon } from "@heroicons/react/24/solid";
@@ -101,7 +103,7 @@ function ScrollCard({
   const banner = anime.bannerImage || cover;
   const seasonLabel =
     anime.season && anime.seasonYear
-      ? `${anime.season.charAt(0) + anime.season.slice(1).toLowerCase()} ${anime.seasonYear}`
+      ? `${saison(t, anime.season)} ${anime.seasonYear}`
       : anime.seasonYear
       ? String(anime.seasonYear)
       : "";
@@ -219,7 +221,7 @@ function ScrollCard({
           )}
 
           {anime.genres?.length ? (
-            <p className={styles.genres}>{anime.genres.slice(0, 4).join(" • ")}</p>
+            <p className={styles.genres}>{anime.genres.slice(0, 4).map((g) => genreLabel(t, g)).join(" • ")}</p>
           ) : null}
 
           <div className={styles.stats}>

@@ -543,10 +543,10 @@ export default function Content({
                             alt="episode-badge"
                             width={200}
                             height={100}
-                            className="w-24 lg:w-32 absolute top-1 -right-[12px] lg:-right-[17px] z-40"
+                            className="as-ep-ruban w-24 lg:w-32 absolute top-1 -right-[12px] lg:-right-[17px] z-40"
                           />
-                          <p className="absolute z-40 text-center w-[86px] lg:w-[110px] top-1 -right-2 lg:top-[5.5px] lg:-right-2 font-karla text-sm lg:text-base">
-                            Episode{" "}
+                          <p className="as-ep-tag absolute z-40 text-center w-[86px] lg:w-[110px] top-1 -right-2 lg:top-[5.5px] lg:-right-2 font-karla text-sm lg:text-base">
+                            {t("home.episodeN")}{" "}
                             <span className="text-white">
                               {anime?.currentEpisode || anime?.episodeNumber}
                             </span>
@@ -665,7 +665,7 @@ export default function Content({
                             title={i?.title || i?.aniTitle}
                           >
                             {i?.title === i.aniTitle
-                              ? `Episode ${i.episode}`
+                              ? t("home.episodeNum", { num: i.episode })
                               : i?.title || i?.aniTitle}
                           </h1>
                         </div>

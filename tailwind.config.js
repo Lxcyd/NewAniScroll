@@ -119,8 +119,30 @@ module.exports = {
     }),
     require("tailwindcss-animate"),
     customVariants,
+    teintesMobiles,
   ],
 };
+
+/* `bg-action/15`, `ring-action/40`… ne produisent RIEN : la couleur est une
+   variable CSS, Tailwind ne sait pas lui donner d'opacite. Un anneau `ring-1`
+   prenait alors le bleu par defaut. Retablies au telephone et a la tablette
+   seulement : le PC garde le rendu qu'on lui connait (docs/mobile/README.md). */
+function teintesMobiles({ addUtilities }) {
+  const noms = { action: "var(--brand-primary, #E94560)", "as-accent": "var(--brand-primary, #E94560)" };
+  const props = { bg: "backgroundColor", text: "color", border: "borderColor", ring: "--tw-ring-color" };
+  const regles = {};
+  for (const [nom, c] of Object.entries(noms))
+    for (const n of [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95])
+      for (const [p, prop] of Object.entries(props))
+        regles[`.${p}-${nom}\\/${n}`] = { "@media (max-width: 1023px), (pointer: coarse)": { [prop]: `color-mix(in srgb, ${c} ${n}%, transparent)` } };
+  // Paliers absents de Tailwind 3.3 : meme sort. Le TEXTE reste comme sur PC.
+  const tons = { white: "255 255 255", black: "0 0 0", "red-500": "239 68 68" };
+  for (const [nom, c] of Object.entries(tons))
+    for (const n of [12, 15, 35, 45, 55, 65, 85])
+      for (const p of ["bg", "border", "ring"])
+        regles[`.${p}-${nom}\\/${n}`] = { "@media (max-width: 1023px), (pointer: coarse)": { [props[p]]: `rgb(${c} / ${n / 100})` } };
+  addUtilities(regles);
+}
 
 function customVariants({ addVariant, matchVariant }) {
   // Strict version of `.group` to help with nesting.

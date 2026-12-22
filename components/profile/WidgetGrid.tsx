@@ -825,7 +825,10 @@ export default function WidgetGrid({
   let stackH = 0;
   if (stacked) {
     for (const it of shown.slice().sort((a, b) => a.y - b.y || a.x - b.x)) {
-      const h = it.h * ROW + (it.h - 1) * GAP;
+      const grille = it.h * ROW + (it.h - 1) * GAP;
+      /* « Reprendre » : l'image passe au-dessus du texte (styles/mobile.css),
+         il lui faut la hauteur d'un 16:9 et de son texte. */
+      const h = /^resume\b/.test(it.i) ? Math.max(grille, Math.round(((width - 40) * 9) / 16) + 200) : grille;
       stackRects.set(it.i, { left: 0, top: stackH, width, height: h });
       stackH += h + GAP;
     }

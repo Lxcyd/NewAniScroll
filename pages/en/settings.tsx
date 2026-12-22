@@ -1065,7 +1065,7 @@ export default function Settings() {
               </div>
               {/* Default server (preferred_server). Empty = Auto (site default,
                   remembers whatever the user clicks in the player). */}
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3 max-sm:flex-col max-sm:gap-3">
                 <div className="min-w-0">
                   <div className="text-sm font-medium">
                     {t("settings.player.defaultServer")}

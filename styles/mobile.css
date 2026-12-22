@@ -408,6 +408,12 @@
   .as-navbar .nav-chrome {
     min-width: 40px;
     min-height: 40px;
+    display: grid;
+    place-items: center;
+  }
+  .as-bell-n {
+    top: 2px;
+    right: 1px;
   }
 }
 
@@ -531,11 +537,23 @@
   }
   /* Voile de la notification de badge : les anneaux de flou deviennent une
      teinte fondue. Le texte garde son contour et ses halos. */
-  .as-ach-blur > span {
+  .as-ach-blur > span:not(.c1) {
     display: none;
   }
   .as-ach-blur {
-    background: radial-gradient(closest-side, rgb(10 10 16 / 0.86), rgb(10 10 16 / 0.62) 55%, transparent);
+    inset: 8px 0 8px 14px;
+    width: auto;
+    height: auto;
+    transform: none;
+  }
+  /* Une plaque : sans flou, le texte se melangeait a celui de la page. */
+  .as-ach-blur .c1 {
+    border-radius: 22px;
+    clip-path: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(18 19 27 / 0.96);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 34px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -924,6 +942,14 @@ body[data-fiche-tabs] {
 }
 /* Avant la premiere lecture, le gros bouton : pas les deux petits dessous. */
 .as-touch-player:is(:has(.as-start), :has(~ .as-start)) .vds-video-layout[data-size="sm"] :is(.vds-play-button, [data-slot="moopa-nav-controls-host"]) {
+  visibility: hidden;
+}
+/* « Suivant » a droite prend 56 px : autant a gauche, et lecture reste au
+   milieu. Pendant un chargement l'anneau occupe ce milieu, pas les deux. */
+.as-touch-player .vds-video-layout[data-size="sm"] .vds-play-button:has(~ [data-slot="moopa-nav-controls-host"] > button) {
+  margin-left: 56px;
+}
+.as-touch-player:is([data-waiting], :not([data-can-play])) .vds-video-layout[data-size="sm"] .vds-play-button {
   visibility: hidden;
 }
 /* Pincer en plein ecran : la video remplit l'ecran. */
@@ -1499,9 +1525,19 @@ body[data-fiche-tabs] {
     padding: 5px 8px;
     font-size: 12.5px;
   }
+  /* Le ruban « Episode » se plie autour de l'affiche sur PC. Ici les affiches se
+     touchent presque : il s'arrete net a leur bord. */
+  .as-ep-ruban {
+    width: 104px;
+    right: -14px;
+    clip-path: inset(0 14px 0 0);
+  }
   .as-ep-tag {
-    font-size: 12.5px;
-    line-height: 22px;
+    right: 3px;
+    width: 80px;
+    text-align: right;
+    font-size: 12px;
+    line-height: 24px;
     white-space: nowrap;
   }
 }
@@ -1542,11 +1578,67 @@ body[data-fiche-tabs] {
   /* Une banniere en bandeau fait ~80 px de haut sur telephone et tablette en hauteur, la barre du site
      64 : le pseudo passait dessous. L'image entiere commence sous la barre, son
      halo remplit le haut. */
+  .as-hero-head {
+    display: flow-root;
+  }
   .as-hero-measured {
     margin-top: calc(var(--as-nav-h) - 4px);
   }
+  .as-hero-above {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--as-nav-h) + 40px);
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent);
+    mask-image: linear-gradient(#000 70%, transparent);
+  }
+  .as-hero-above > div {
+    position: absolute;
+    inset: -30px;
+    background-size: cover;
+    background-position: 50% 0;
+    filter: blur(16px) saturate(1.15);
+  }
+  /* Le bord haut de l'image se fond dans son prolongement. */
+  .as-hero-above + .as-hero-measured .as-strip-fade {
+    --as-strip-mask: linear-gradient(180deg, transparent 0%, #000 22%, rgb(0 0 0 / 0.89) 40%, rgb(0 0 0 / 0.64) 58%, rgb(0 0 0 / 0.34) 74%, rgb(0 0 0 / 0.11) 89%, transparent 100%);
+  }
   .as-hero-measured .as-hero-tools {
     top: 8px;
+  }
+}
+@media (max-width: 631px) {
+  /* « Reprendre » : a cote d'une vignette, la colonne de texte fait 100 px et
+     coupait « Plus d'infos ». L'image passe au-dessus (WidgetGrid lui donne la
+     hauteur). */
+  .as-widget .as-resume-in:not(.as-resume-stacked) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-resume-art {
+    width: 100%;
+    height: auto;
+    max-width: none;
+    min-height: 0;
+    flex: 1;
+    aspect-ratio: auto;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-resume-text {
+    container-type: inline-size;
+    flex: none;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-widget-lead {
+    font-size: 19px;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-widget-btn {
+    height: 40px;
+    padding-inline: 18px;
+    font-size: 13px;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-widget-play {
+    width: 52px;
+    height: 52px;
   }
 }
 @media (max-width: 1023px) {
@@ -1725,6 +1817,24 @@ body[data-fiche-tabs] {
     text-align: center;
     gap: 6px;
   }
+  .as-contact h1 {
+    font-size: 26px;
+    margin-bottom: 4px;
+  }
+  .as-contact p:not(:last-child) {
+    font-weight: 400;
+    color: rgb(255 255 255 / 0.65);
+    text-wrap: balance;
+  }
+  .as-contact a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 12px;
+    padding: 0 22px;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.07);
+  }
 }
 @media (hover: none) and (pointer: coarse) {
   .as-settings button:not([role="switch"], .rounded-full),
@@ -1830,5 +1940,12 @@ body[data-fiche-tabs] {
   .as-catalogue {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 20px 14px;
+  }
+}
+
+/* Une indication trop longue finit par « … », pas au milieu d'une lettre. */
+@media (max-width: 1023px), (pointer: coarse) {
+  input:placeholder-shown {
+    text-overflow: ellipsis;
   }
 }

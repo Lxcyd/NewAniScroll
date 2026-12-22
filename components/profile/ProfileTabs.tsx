@@ -160,7 +160,7 @@ export default function ProfileTabs({
             onPointerEnter={() => onIntent?.(tab.key)}
             onFocus={() => onIntent?.(tab.key)}
             aria-current={on ? "page" : undefined}
-            className={`relative shrink-0 rounded-full px-4 max-sm:px-3 py-2 font-karla text-[13px] font-bold transition-colors duration-300 sm:px-[18px] ${
+            className={`relative shrink-0 rounded-full px-4 max-sm:px-[clamp(8px,2.6vw,12px)] py-2 font-karla text-[13px] font-bold transition-colors duration-300 sm:px-[18px] ${
               on
                 ? /* Son propre fond seulement tant que la pilule n'est pas posée. */
                   `text-white ${pill ? "" : "bg-action shadow-glow"}`

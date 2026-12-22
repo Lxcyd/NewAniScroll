@@ -9,6 +9,7 @@ import { useRouter } from "next/router";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { Episode } from "@/lib/types/api/Episode";
 import { useTranslation } from "react-i18next";
+import { seasonName } from "@/lib/i18n/mediaLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useSyncPrefs } from "@/lib/prefs/syncPrefs";
@@ -1265,7 +1266,7 @@ export default function EpisodeLists({
                       >
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate text-[12.5px] font-semibold">
-                            {s.label || `${t("anime.season")} ${s.number}`}
+                            {(s.label && seasonName(s.label)) || `${t("anime.season")} ${s.number}`}
                           </span>
                           {sub && (
                             <span
@@ -1325,7 +1326,7 @@ export default function EpisodeLists({
                 className="bg-white/[0.04] text-[#f4f5f8] transition-colors hover:bg-white/[0.08] flex h-[26px] items-center gap-1.5 rounded-lg pl-2.5 pr-2 text-[11px] font-semibold outline-none"
               >
                 <span className="max-w-[150px] truncate">
-                  {activeSeason?.label || `${t("anime.season")} ${activeSeason?.number ?? 1}`}
+                  {(activeSeason?.label && seasonName(activeSeason.label)) || `${t("anime.season")} ${activeSeason?.number ?? 1}`}
                 </span>
                 <ChevronDownIcon
                   className="h-3 w-3 shrink-0 transition-transform"

@@ -15,6 +15,7 @@ import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { seasonName } from "@/lib/i18n/mediaLabel";
 import { infoHref, seasonSubtitle, slugifyTitle } from "./helpers";
 import {
   buildEpisodeImagePool,
@@ -1018,7 +1019,7 @@ function SeasonPicker({
                   }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>{s.label}</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>{seasonName(s.label)}</span>
                     <span style={{ fontSize: 10.5, color: "var(--txt-3)" }}>{seasonSub}</span>
                   </div>
                   {rowActive && (
@@ -1113,7 +1114,7 @@ function SeasonPicker({
 
             return (
               <div key={`grp-${s.id}`} style={tStyles.seasonGroup}>
-                <div style={tStyles.formatSeasonHeader}>{s.label}</div>
+                <div style={tStyles.formatSeasonHeader}>{seasonName(s.label)}</div>
                 <div style={tStyles.formatWrap}>
                   <div style={tStyles.formatLabel}>
                     {t("anime.watchIn", { defaultValue: "Watch in" })}

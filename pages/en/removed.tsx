@@ -1,4 +1,5 @@
 import { Navbar } from "@/components/shared/NavBar";
+import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -34,11 +35,14 @@ export default function RemovedPage() {
           </p>
           <p
             className={`opacity-0 ${
-              readMore ? "opacity-100" : ""
+              readMore ? "opacity-100" : "max-lg:hidden"
             } transition-all duration-200 p-2 bg-secondary rounded-md font-roboto text-sm lg:text-base text-zinc-300`}
           >
             {t("removed.explanation")}
           </p>
+          <Link href="/en" className="flex min-h-[48px] items-center rounded-xl bg-action px-6 font-bold text-white lg:hidden">
+            {t("common.backHome")}
+          </Link>
         </div>
       </div>
     </>

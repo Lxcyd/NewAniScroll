@@ -602,7 +602,7 @@ view === "grid" ? (
         ) : null}
 
         {/* Menu Statut */}
-        <div data-list-dd className="relative min-w-0 flex-[2_1_150px]">
+        <div data-list-dd className="relative min-w-0 flex-[2_1_150px] max-sm:basis-[92px]">
           <button
             type="button"
             aria-expanded={menu === "status"}
@@ -627,7 +627,7 @@ view === "grid" ? (
         </div>
 
         {/* Menu Listes perso */}
-        <div data-list-dd className="relative min-w-0 flex-[2_1_150px]">
+        <div data-list-dd className="relative min-w-0 flex-[2_1_150px] max-sm:basis-[92px]">
           <button
             type="button"
             aria-expanded={menu === "list"}

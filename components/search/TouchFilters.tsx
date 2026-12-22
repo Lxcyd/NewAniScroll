@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { optionLabel } from "@/lib/i18n/mediaLabel";
 import Sheet from "@/components/mobile/Sheet";
 
 export type FilterOption = { name: string; value: string; type?: string };
@@ -60,14 +61,14 @@ export default function TouchFilters({
   const toggle = (o: FilterOption) =>
     setDraft({ ...draft, genre: has(o) ? picked.filter((x) => x?.value !== o.value) : [...picked, o] });
   const q = query.trim().toLowerCase();
-  const match = (o: FilterOption) => !q || o.name.toLowerCase().includes(q);
+  const match = (o: FilterOption) => !q || o.name.toLowerCase().includes(q) || optionLabel(t, o).toLowerCase().includes(q);
   const shownGenres = genres.filter(match);
   // Un tag choisi reste visible, pour pouvoir l'enlever.
   const shownTags = q ? tags.filter(match) : tags.filter((o, i) => i < FIRST_TAGS || has(o));
 
   const chip = (o: FilterOption, on: boolean, onClick: () => void) => (
     <button key={o.value} type="button" aria-pressed={on} onClick={onClick} className="as-chip">
-      {o.name}
+      {optionLabel(t, o)}
     </button>
   );
   const single = (key: "format" | "season" | "year", label: string, options: FilterOption[], row = false) => (

@@ -101,10 +101,10 @@ export default function Recent() {
                   alt="episode-badge"
                   width={200}
                   height={100}
-                  className="w-24 lg:w-28 absolute top-1 -right-[13px] lg:-right-[15px] z-40"
+                  className="as-ep-ruban w-24 lg:w-28 absolute top-1 -right-[13px] lg:-right-[15px] z-40"
                 />
                 <p className="as-ep-tag absolute z-40 text-center w-[80px] lg:w-[100px] top-[5px] -right-2 lg:top-[4px] lg:-right-3 font-karla text-sm lg:text-base">
-                  Episode{" "}
+                  {t("home.episodeN")}{" "}
                   <span className="text-white">
                     {i?.episodeNumber || i?.currentEpisode}
                   </span>

@@ -22,7 +22,8 @@ import {
   yearOptions,
 } from "@/components/search/selection";
 import InputSelect from "@/components/search/dropdown/inputSelect";
-import { Cog6ToothIcon, TrashIcon } from "@heroicons/react/20/solid";
+import { AdjustmentsHorizontalIcon, Cog6ToothIcon, TrashIcon } from "@heroicons/react/20/solid";
+import { formatLabel, optionLabel, statusLabel } from "@/lib/i18n/mediaLabel";
 import TouchFilters from "@/components/search/TouchFilters";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import useDebounce from "@/lib/hooks/useDebounce";
@@ -445,13 +446,13 @@ export default function Card({
                 onClick={handleVisible}
               >
                 {touch && picked.length ? <span className="as-list-ib-badge">{picked.length}</span> : null}
-                <Cog6ToothIcon className="w-5 h-5" />
+                {touch ? <AdjustmentsHorizontalIcon className="w-5 h-5" /> : <Cog6ToothIcon className="w-5 h-5" />}
               </div>
               <SearchByImage setMedia={setData} setData={setImageSearch} />
               <div
                 role="button"
                 aria-label={t("listMenu.reset")}
-                className="as-touch-44 py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
+                className={`${touch && !picked.length && !search && !imageSearch ? "hidden " : ""}as-touch-44 py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group`}
                 onClick={trash}
               >
                 <TrashIcon className="w-5 h-5" />
@@ -461,8 +462,8 @@ export default function Card({
           {touch && picked.length ? (
             <div className="as-chips as-chips-row px-5 xl:px-0">
               {picked.map(({ o, off }: any) => (
-                <button key={`${o.type}:${o.value}`} type="button" aria-pressed className="as-chip" onClick={off} aria-label={`${o.name} ✕`}>
-                  {o.name} <span aria-hidden>✕</span>
+                <button key={`${o.type}:${o.value}`} type="button" aria-pressed className="as-chip" onClick={off} aria-label={`${optionLabel(t, o)} ✕`}>
+                  {optionLabel(t, o)} <span aria-hidden>✕</span>
                 </button>
               ))}
             </div>
@@ -583,11 +584,23 @@ export default function Card({
                           </h1>
                         </Link>
                         <h2 className="font-outfit xl:text-[15px] text-[11px] font-light pt-2 text-[#8B8B8B]">
-                          {anime.format || <p>-</p>} &#183;{" "}
-                          {anime.status || <p>-</p>} &#183;{" "}
-                          {anime.episodes
-                            ? `${anime.episodes || "N/A"} Episodes`
-                            : `${anime.chapters || "N/A"} Chapters`}
+                          {[
+                            formatLabel(anime.format),
+                            statusLabel(t, anime.status),
+                            anime.episodes
+                              ? t("search.episodes", { count: anime.episodes })
+                              : anime.chapters
+                                ? t("search.chapters", { count: anime.chapters })
+                                : "",
+                          ]
+                            .map((x, i, l) => !x ? null : (
+                              /* Trois colonnes au telephone : l'etat « Termine » part,
+                                 sinon la ligne finissait sur un point orphelin. */
+                              <span key={i} className={`whitespace-nowrap ${i === 1 && l[2] ? "max-sm:hidden" : ""}`}>
+                                {l.slice(0, i).some(Boolean) ? " \u00b7 " : ""}
+                                {x}
+                              </span>
+                            ))}
                         </h2>
                       </div>
                     );
@@ -609,8 +622,8 @@ export default function Card({
                         />
                       </div>
                       <div>
-                        <h1 className="font-outfit w-[320px] font-bold xl:text-base text-[15px] pt-4 line-clamp-2">
-                          <Skeleton width={120} height={26} />
+                        <h1 className="font-outfit w-[320px] max-lg:w-full font-bold xl:text-base text-[15px] pt-4 line-clamp-2">
+                          <Skeleton className="max-lg:!w-4/5" width={120} height={26} />
                         </h1>
                       </div>
                     </div>

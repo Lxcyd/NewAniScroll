@@ -49,6 +49,11 @@ jobs:
         # doigt) ou un nouveau flou en direct, premiere cause de lag sur iPhone.
         run: node tools/checks/check-mobile.mjs
 
+      - name: Graphe des ecrans a jour (docs/mobile/SITE.md)
+        # Echoue si une page, une redirection ou un panneau n'est pas dans le
+        # graphe : un ecran oublie n'est jamais verifie sur mobile.
+        run: node tools/browser-check/site-map.mjs --check
+
       - name: Historique AniList protege (lib/list/protectHistory.ts)
         # Echoue si une ecriture automatique peut de nouveau remplacer une date
         # ou retrograder un Termine (cf. tools/checks/check-anilist-history.mjs).

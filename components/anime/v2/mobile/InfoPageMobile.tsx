@@ -23,15 +23,15 @@ import {
   TitleImage,
   formatAiredRange,
   LIST_COLORS,
-  prettyStatus as helpersPrettyStatus,
   prettyFormat,
   prettySource,
   prettySeason,
   stripHtml,
   compactNumber,
   statusLabel as statusLabelI18n,
-  countryLabel,
+  STATUS_TO_LIST,
   listLabel,
+  countryLabel,
   malDetails,
 } from "../helpers";
 import { useTranslation } from "react-i18next";
@@ -481,18 +481,6 @@ function MHero({
               {genreLabel(t, g)}
             </span>
           ))}
-          {studios.length > 0 && genres.length > 0 && (
-            <span
-              style={{
-                flexShrink: 0,
-                width: 1,
-                height: 14,
-                background: "#2f3447",
-                margin: "0 3px",
-                alignSelf: "center",
-              }}
-            />
-          )}
           {studios.map((s: string) => (
             <span key={s} style={S.chipBlue}>
               {s}
@@ -666,14 +654,12 @@ function MActions({
 }) {
   const { t } = useTranslation();
   // Keep the English label as the color key (LIST_COLORS), translate display.
-  const label = statusLabel ? helpersPrettyStatus(statusLabel) : "Add to list";
+  const label = (statusLabel && STATUS_TO_LIST[statusLabel]) || "Add to List";
   // Show a neutral placeholder while a signed-in user's status is still loading
   // so the button doesn't flash "Add to list" then flip to the real status.
   const labelDisplay = !statusResolved
     ? "…"
-    : statusLabel
-    ? statusLabelI18n(t, statusLabel)
-    : t("list.addToList");
+    : listLabel(t, label);
   const color = LIST_COLORS[label] || "#8a8fa3";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1266,7 +1252,7 @@ function MOverview({
             style={{ display: "flex", flexDirection: "column", gap: 7 }}
           >
             {externalLinks.map((s: any) => {
-              const color = s.color || "#4a8fff";
+              const color = siteColor(s.color);
               return (
                 <a
                   key={s.url}
@@ -1297,7 +1283,7 @@ function MOverview({
                       textOverflow: "ellipsis",
                     }}
                   >
-                    {s.site}
+                    {s.site === "Official Site" ? t("anime.officialSite") : s.site}
                   </span>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: "#5e6478", flexShrink: 0 }}>
                     <polyline points="9 18 15 12 9 6" />
@@ -1333,6 +1319,15 @@ const M_COLORFUL_ICON_SITES = new Set(
    the site is an inherently full-colour brand (Disney+, Viki, …). No icon →
    a brand-coloured play-button glyph (no favicon lookup). Mirrors the
    reference project's AnimeDetailPopup icon logic and the desktop SiteLogo. */
+/** X et TikTok declarent du noir : invisible sur ce fond. */
+function siteColor(c?: string | null): string {
+  if (!c) return "#4a8fff";
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
+  if (!m) return c;
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16));
+  return 0.3 * r + 0.59 * g + 0.11 * b < 45 ? "#e6e8ee" : c;
+}
+
 function MSiteLogo({ site, color }: { site: any; color: string }) {
   const [failed, setFailed] = useState(false);
   const icon: string | null = site.icon || null;

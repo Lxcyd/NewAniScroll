@@ -60,12 +60,12 @@ const gestes = async (t, v) => {
   const c = await cadre(t);
   const milieu = c.y + c.h * 0.4;
   const avant = await t.lis(COMMANDES);
-  await tape(t, c.x + c.w / 2, milieu);
+  await tape(t, c.x + c.w * 0.34, milieu);
   await dors(500);
   v("un appui bascule les commandes", (await t.lis(COMMANDES)) !== avant, { avant });
   await dors(1500);
   v("et elles restent", (await t.lis(COMMANDES)) !== avant);
-  await tape(t, c.x + c.w / 2, milieu);
+  await tape(t, c.x + c.w * 0.34, milieu);
   await dors(700);
   v("un second appui les recache", (await t.lis(COMMANDES)) === avant);
   v("un appui ne met pas en pause", !(await t.lis(`${V}.paused`)));
@@ -100,7 +100,7 @@ const gestes = async (t, v) => {
   v("glisser avance la video", d > 15 && d < 60, d);
   v("l'indication disparait", !(await t.lis("!!document.querySelector('.as-gest-scrub')")));
   const y = await t.lis("scrollY");
-  await t.glisse(200, milieu + 40, 200, milieu - 60, 200);
+  await t.glisse(c.x + c.w * 0.34, milieu + 40, c.x + c.w * 0.34, milieu - 60, 200);
   await dors(500);
   v("glisser vers le haut fait defiler la page", (await t.lis("scrollY")) > y + 30);
 };

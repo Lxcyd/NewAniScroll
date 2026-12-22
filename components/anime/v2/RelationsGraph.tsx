@@ -20,6 +20,8 @@ import { noFichePopup } from "@/lib/fiche/popupLinks";
 import { P as FICHE_P } from "@/lib/fiche/scheduler";
 import { loadFiche } from "@/lib/fiche/store";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import { formatLabel } from "@/lib/i18n/mediaLabel";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
@@ -653,6 +655,11 @@ const FORMAT_LABEL: Record<string, string> = {
   MANHWA: "Manhwa",
   NOVEL: "Light Novel",
   ONE_SHOT: "One-shot",
+};
+/** Le mot francais quand il existe, sinon le libelle d'origine. */
+const formatName = (f: string) => {
+  const l = formatLabel(f);
+  return l !== f ? l : i18n.language?.startsWith("fr") && f === "TV" ? "Série TV" : FORMAT_LABEL[f] ?? f;
 };
 
 /**
@@ -2670,7 +2677,7 @@ export default function RelationsGraph({
                       className="as-graph-meta"
                       style={{ ...gStyles.nodeMeta }}
                     >
-                      <span>{FORMAT_LABEL[n.format] ?? n.format}</span>
+                      <span>{formatName(n.format)}</span>
                       <span>
                         {n.episodes
                           ? t("preview.episodeCount", { count: n.episodes })
@@ -2684,7 +2691,7 @@ export default function RelationsGraph({
                   <div style={gStyles.nodeTitle}>{n.title}</div>
                   <div className="as-graph-meta"
                       style={{ ...gStyles.nodeMeta }}>
-                    <span>{FORMAT_LABEL[n.format] ?? n.format}</span>
+                    <span>{formatName(n.format)}</span>
                     <span>
                       {n.episodes
                         ? t("preview.episodeCount", { count: n.episodes })
@@ -2915,7 +2922,7 @@ export default function RelationsGraph({
             onToggle={() => setOpenMenu((m) => (m === "fmt" ? null : "fmt"))}
             options={["TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL", "ONA"].map((f) => ({
               value: f,
-              label: FORMAT_LABEL[f] ?? f,
+              label: formatName(f),
             }))}
             selected={onlyFormats}
             onPick={(v) =>
@@ -2955,6 +2962,8 @@ export default function RelationsGraph({
   const board = (
       <div
         ref={canvasRef}
+        /* Une carte qui se deplace au doigt : ce qui en sort n'est pas coupe. */
+        data-audit-ok
         style={{
           ...gStyles.canvas,
           /* La main n'apparait qu'une fois le plateau arme — cf. `armedRef`.
@@ -3083,7 +3092,7 @@ export default function RelationsGraph({
       <ChipGroup
         title={t("anime.graphFormats", { defaultValue: "Formats" })}
         allLabel={t("anime.graphAll", { defaultValue: "All" })}
-        options={["TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL", "ONA"].map((f) => ({ value: f, label: FORMAT_LABEL[f] ?? f }))}
+        options={["TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL", "ONA"].map((f) => ({ value: f, label: formatName(f) }))}
         selected={onlyFormats}
         onPick={toggleIn(setOnlyFormats)}
         onClear={() => setOnlyFormats(new Set())}

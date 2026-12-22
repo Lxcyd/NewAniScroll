@@ -10,6 +10,7 @@
  */
 import type { NextRouter } from "next/router";
 import type { TFunction } from "i18next";
+import i18n from "i18next";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { slugifyTitle } from "@/components/anime/v2/helpers";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
@@ -29,6 +30,12 @@ export function parseEpNumFromWatchUrl(url?: string): number | null {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** « Oct 4, 2026 », en francais « 4 oct. 2026 ». */
+function dateCourte(y: number, m: number, d?: number): string {
+  if (!(i18n.language || "").toLowerCase().startsWith("fr")) return d ? `${MONTHS[m]} ${d}, ${y}` : `${MONTHS[m]} ${y}`;
+  return new Date(y, m, d ?? 1).toLocaleDateString("fr", { ...(d ? { day: "numeric" } : null), month: "short", year: "numeric" });
+}
 
 export type WatchCta = {
   /** Pas encore diffuse : pas d'episode a lire, le bouton annonce la date. */
@@ -125,11 +132,10 @@ export function watchCta(
     const airingAt = info.nextAiringEpisode?.airingAt;
     if (airingAt) {
       const d = new Date(airingAt * 1000);
-      comingSoonLine = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+      comingSoonLine = dateCourte(d.getFullYear(), d.getMonth(), d.getDate());
     } else if (info.startDate?.year) {
       const sd = info.startDate;
-      const month = sd.month ? MONTHS[sd.month - 1] : null;
-      comingSoonLine = month ? `${month} ${sd.year}` : String(sd.year);
+      comingSoonLine = sd.month ? dateCourte(Number(sd.year), sd.month - 1) : String(sd.year);
     }
   }
   return { isNotYetReleased, isCompleted, label, href, epNum, comingSoonLine, nextEp };

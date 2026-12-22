@@ -1296,7 +1296,14 @@ export default function ProfileHero({
         </div>,
       ) : null}
 
-      <header className="as-bleed relative z-10 w-full">
+      <header className="as-bleed as-hero-head relative z-10 w-full">
+        {/* Telephone : la banniere entiere commence sous la barre du site ; la
+            meme image, floue, remplit le haut de l'ecran (styles/mobile.css). */}
+        {bandStyle && !studio && banner.url && banner.kind !== "video" ? (
+          <div aria-hidden className="as-hero-above hidden max-lg:block">
+            <div style={{ backgroundImage: `url(${JSON.stringify(banner.url)})` }} />
+          </div>
+        ) : null}
       <div
         className={`relative w-full overflow-hidden ${
           asPage ? "as-hero-band" : "as-hero-band-slim"
