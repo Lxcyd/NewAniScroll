@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUturnLeftIcon, InformationCircleIcon, PlayIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
@@ -95,6 +95,29 @@ function ScrollCard({
   chargerImages = true,
 }: Props) {
   const { t } = useTranslation();
+  const tiltRaf = useRef(0);
+  const onTilt = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const card = e.currentTarget.closest("[data-card]") as HTMLElement | null;
+    if (card?.dataset.dragging) return;
+    if (tiltRaf.current) return;
+    const img = e.currentTarget;
+    const cx = e.clientX;
+    const cy = e.clientY;
+    tiltRaf.current = requestAnimationFrame(() => {
+      tiltRaf.current = 0;
+      const r = img.getBoundingClientRect();
+      const tx = ((cx - r.left) / r.width - 0.5) * 16;
+      const ty = ((cy - r.top) / r.height - 0.5) * -16;
+      img.style.setProperty("--tx", `${tx.toFixed(1)}deg`);
+      img.style.setProperty("--ty", `${ty.toFixed(1)}deg`);
+    });
+  }, []);
+  const onTiltLeave = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    e.currentTarget.style.removeProperty("--tx");
+    e.currentTarget.style.removeProperty("--ty");
+  }, []);
   const title =
     anime.title?.english || anime.title?.romaji || anime.title?.native || "Anime";
   const cover = anime.coverImage?.extraLarge || anime.coverImage?.large || "";
@@ -145,6 +168,7 @@ function ScrollCard({
         style={chargerImages ? { backgroundImage: `url('${banner}')` } : undefined}
       />
       <div className={styles.gradientOverlay} />
+      <div className={styles.noiseOverlay} aria-hidden />
 
       {/* Swipe feathers (active card only) — gradient built from status colour */}
       {isActive && (
@@ -195,6 +219,8 @@ function ScrollCard({
             className={styles.animeImage}
             style={chargerImages ? { backgroundImage: `url('${cover}')` } : undefined}
             onClick={() => onOpenDetails(anime)}
+            onPointerMove={onTilt}
+            onPointerLeave={onTiltLeave}
           />
         </div>
 
