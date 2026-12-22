@@ -13,7 +13,7 @@ if (!url || !out) { console.error("usage : retour-fiche.mjs <url fiche> <dossier
 mkdirSync(out, { recursive: true });
 const PORT = 9363;
 const ANI = (url.match(/anime\/(\d+)/) || [])[1];
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
   "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900",
 ], { stdio: "ignore" });

@@ -11,7 +11,7 @@ import ts from "typescript"; import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process"; import { mkdtempSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
 const dors=(ms)=>new Promise(r=>setTimeout(r,ms));
 const [base,audio="0_ja",h="1080"]=process.argv.slice(2); const avance=process.env.AVANCE!=="0"; const PORT=9377;
-const ch=spawn("C:/Program Files/Google/Chrome/Application/chrome.exe",["--headless=new",`--remote-debugging-port=${PORT}`,`--user-data-dir=${mkdtempSync(join(tmpdir(),"cdp-"))}`,"--no-first-run","--mute-audio","--autoplay-policy=no-user-gesture-required",...(process.env.NOGPU?["--disable-gpu"]:[])],{stdio:"ignore"});
+const ch=spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"),["--headless=new",`--remote-debugging-port=${PORT}`,`--user-data-dir=${mkdtempSync(join(tmpdir(),"cdp-"))}`,"--no-first-run","--mute-audio","--autoplay-policy=no-user-gesture-required",...(process.env.NOGPU?["--disable-gpu"]:[])],{stdio:"ignore"});
 try{
 for(let i=0;i<60;i++){try{await fetch(`http://127.0.0.1:${PORT}/json/version`).then(async r=>console.log((await r.json()).Browser));break}catch{await dors(300)}}
 const tab=await fetch(`http://127.0.0.1:${PORT}/json/new?https://example.com/`,{method:"PUT"}).then(r=>r.json());

@@ -39,7 +39,7 @@ if (!url) {
 
 const CHROME =
   process.env.CHROME_PATH ||
-  "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9355);
 
 const profil = mkdtempSync(join(tmpdir(), "aniscroll-cdp-"));

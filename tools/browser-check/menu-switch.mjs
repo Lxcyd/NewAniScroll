@@ -42,7 +42,7 @@ if (!SORTIE) {
   process.exit(2);
 }
 const ORIGINE = process.argv[3] || "http://localhost:3123";
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9374);
 const PROFILS = { bureau: 1, "cpu x4": 4 };
 const PARCOURS = ["Bannière", "Mur d'animés", "Image", "Bannière", "Image", "Mur d'animés", "Image"];

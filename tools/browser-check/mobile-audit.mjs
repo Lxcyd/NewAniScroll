@@ -15,6 +15,7 @@
  *
  * Meme principe que watch-check.mjs : Chrome deja installe + WebSocket de
  * Node 22, aucune dependance. MOBILE_W / MOBILE_H changent l'ecran.
+ * Toutes les tailles d'un coup, en parallele : mobile-matrice.mjs.
  */
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
@@ -33,10 +34,10 @@ mkdirSync(sortie, { recursive: true });
 const BUREAU = process.env.BUREAU === "1";
 const W = Number(process.env.MOBILE_W || (BUREAU ? 1440 : 390));
 const H = Number(process.env.MOBILE_H || (BUREAU ? 900 : 844));
-const ATTENTE = Number(process.env.ATTENTE_MS || 6000);
+const ATTENTE = Number(process.env.ATTENTE_MS || 9000);
 const UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 // Port tire au hasard : le Chrome d'un passage precedent peut le tenir encore.
 const PORT = Number(process.env.CDP_PORT || 9400 + Math.floor(Math.random() * 500));
 
@@ -59,15 +60,38 @@ const ws = new WebSocket(onglet.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let n = 0;
 const attente = new Map();
+/* Page prete = document charge ET reseau calme depuis CALME_MS. ATTENTE_MS n'est
+   plus qu'un plafond : une page legere n'attend plus pour rien, une page qui
+   garde une connexion ouverte (flux, sondage) s'arrete au plafond. */
+const CALME_MS = Number(process.env.CALME_MS || 1200);
+const enCours = new Set();
+let dernierReseau = 0;
+function suitReseau(msg) {
+  if (msg.method === "Network.requestWillBeSent") { enCours.add(msg.params.requestId); dernierReseau = Date.now(); }
+  else if (msg.method === "Network.loadingFinished" || msg.method === "Network.loadingFailed") {
+    enCours.delete(msg.params.requestId); dernierReseau = Date.now();
+  }
+}
+async function pagePrete() {
+  const fin = Date.now() + ATTENTE;
+  await dors(500);
+  while (Date.now() < fin) {
+    const r = await envoie("Runtime.evaluate", { expression: "document.readyState", returnByValue: true });
+    if (r.result?.result?.value === "complete" && !enCours.size && Date.now() - dernierReseau > CALME_MS) return;
+    await dors(150);
+  }
+}
 ws.onmessage = (m) => {
   const msg = JSON.parse(m.data);
   if (msg.id && attente.has(msg.id)) { attente.get(msg.id)(msg); attente.delete(msg.id); }
+  suitReseau(msg);
 };
 const envoie = (method, params = {}) =>
   new Promise((res) => { const id = ++n; attente.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
 
 await envoie("Page.enable");
 await envoie("Runtime.enable");
+await envoie("Network.enable");
 /* BLOQUER : motifs d'URL refusés au navigateur (séparés par des virgules), ex.
    BLOQUER='*\/api/v2/admin/*'. Pour regarder une mise en page sans déclencher
    les requêtes qu'elle ferait — les routes admin lisent anime_fanarts, la
@@ -167,8 +191,10 @@ const rapport = [];
 for (const chemin of chemins) {
   const url = base.replace(/\/$/, "") + chemin;
   const slug = chemin.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "racine";
+  enCours.clear();
+  dernierReseau = Date.now();
   await envoie("Page.navigate", { url });
-  await dors(ATTENTE);
+  await pagePrete();
   // La fenetre « Nouveautes » s'ouvre au premier passage d'un profil neuf :
   // la fermer comme un visiteur, sinon elle masque le haut de chaque page.
   await envoie("Runtime.evaluate", {

@@ -33,7 +33,7 @@ if (!url) {
   console.error("usage : node tools/browser-check/player-timeline.mjs <url> [secondes]");
   process.exit(1);
 }
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9359);
 const profil = mkdtempSync(join(tmpdir(), "aniscroll-cdp-"));
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`,

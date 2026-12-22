@@ -19,7 +19,7 @@ const anime = U.pathname.match(/watch\/(\d+)/)[1];
 const ep = U.searchParams.get("num");
 const PORT = 9381;
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
   "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900",
   "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu",

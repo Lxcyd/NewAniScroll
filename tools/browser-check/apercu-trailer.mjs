@@ -19,7 +19,7 @@ const [url, sortie] = process.argv.slice(2);
 const N = Number(process.env.N || 8);
 const PORT = Number(process.env.CDP_PORT || 9371);
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn(process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn(process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
   "--no-first-run", "--mute-audio", "--window-size=1600,900", "--hide-scrollbars",
   ...(process.env.SON_REFUSE ? [] : ["--autoplay-policy=no-user-gesture-required"]),

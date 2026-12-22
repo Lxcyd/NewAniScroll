@@ -6,7 +6,7 @@ const url = process.argv[2];
 const PW = process.env.PLAYWRIGHT_CORE; // chemin de playwright-core/index.mjs (installe hors du depot)
 if (!PW) { console.error("PLAYWRIGHT_CORE=<chemin vers playwright-core/index.mjs> requis"); process.exit(2); }
 const { chromium } = await import(pathToFileURL(PW).href);
-const b = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const b = await chromium.launch({ executablePath: (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), headless: true });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "fr-FR",
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" });
 const page = await ctx.newPage();

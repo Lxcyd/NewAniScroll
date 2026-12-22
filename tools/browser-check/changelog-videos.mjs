@@ -50,7 +50,7 @@ const SCENES = {
 
 const W = 1920, H = 1080, PORT = 9363; // mise en page 1080p, sortie 720p
 const profile = mkdtempSync(join(tmpdir(), "as-rec-"));
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
   "--no-first-run", "--no-default-browser-check", "--mute-audio", "--hide-scrollbars",
   `--window-size=${W},${H}`,

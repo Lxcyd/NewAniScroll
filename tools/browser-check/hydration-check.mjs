@@ -47,7 +47,7 @@ const CHEMINS = process.argv.slice(3).length
 
 const CHROME =
   process.env.CHROME_PATH ||
-  "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9357);
 
 const profil = mkdtempSync(join(tmpdir(), "aniscroll-hydra-"));

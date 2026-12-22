@@ -15,7 +15,7 @@ const [site, ...modes] = process.argv.slice(2);
 if (!site) { console.error("usage : retour-accueil.mjs <site> [connecte] [panne]"); process.exit(2); }
 const connecte = modes.includes("connecte"), panne = modes.includes("panne"), modifie = panne || modes.includes("modifie");
 const PORT = 9377, dors = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", "--window-size=1600,900"], { stdio: "ignore" });
+const chrome = spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", "--window-size=1600,900"], { stdio: "ignore" });
 for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await dors(300); } }
 const tab = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));

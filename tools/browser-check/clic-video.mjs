@@ -23,7 +23,7 @@ import { join } from "node:path";
 const [url, attenteFiche = "8000"] = process.argv.slice(2);
 const PORT = 9362;
 const ANI = (url.match(/anime\/(\d+)/) || [])[1];
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", [
+const chrome = spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`,
   "--no-first-run", ...(process.env.GPU ? [] : ["--disable-gpu"]), "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900",
 ], { stdio: "ignore" });

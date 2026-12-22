@@ -15,7 +15,7 @@ import { join } from "node:path";
 const [site = "https://dev.aniscroll.com", choix = ""] = process.argv.slice(2);
 const PORT = 9365, ID = 154587;
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--disable-gpu", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900"], { stdio: "ignore" });
+const chrome = spawn((process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable"), ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--disable-gpu", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1600,900"], { stdio: "ignore" });
 let v; for (let i = 0; i < 100 && !v; i++) v = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => dors(200));
 const ws = new WebSocket(v.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));

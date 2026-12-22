@@ -24,7 +24,7 @@ if (!url) {
   console.error("usage : node tools/browser-check/saut-trace.mjs <url> [passages]");
   process.exit(1);
 }
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const TEMOIN = `(() => {
