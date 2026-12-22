@@ -5,6 +5,7 @@ import {
   clearPrefetchedSourcesFor,
 } from "@/lib/watch/sourcePrefetch";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
+import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { lacheVideoDe } from "@/lib/watch/videoGardee";
 import { arreteLecture, cibleLecture, lanceLecture } from "@/lib/watch/lanceLecture";
@@ -469,7 +470,7 @@ export default function Info({
       // une connexion économe ou en 2G : ~280 Ko gz que la page de lecture
       // chargera de toute façon si l'on clique « Regarder ».
       const conn = (navigator as any).connection;
-      if (!conn?.saveData && !/2g/.test(conn?.effectiveType || "")) {
+      if (!getDataSaver() && !conn?.saveData && !/2g/.test(conn?.effectiveType || "")) {
         preloadPlayerCode();
       }
 

@@ -3,6 +3,11 @@
 **Budgets**, processeur ralenti ×4 : 95 % des images sous 16,7 ms au défilement,
 réaction à l'appui sous 100 ms, aucun débordement horizontal.
 
+`node tools/browser-check/mobile-budget.mjs <base>` les mesure page par page
+(`PASSE=2` : une fois tout monté). Relevé du 22/12/2026 : 16,8 ms partout ; au
+premier passage, « Ma liste » monte à 33 ms, le temps de monter ses blocs un par
+un. Le halo flou de sa bannière n'y est pour rien (mesuré avec et sans).
+
 ## Mesurer sur un vrai iPhone
 
 Aucun simulateur ne reproduit son lag. Ouvrir n'importe quelle page avec

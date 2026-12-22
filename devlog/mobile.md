@@ -2,6 +2,22 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Lot 7 : poids, fluidité, tablette
+
+**Mesuré** (`mobile-budget.mjs`, processeur ×4) : 16,8 ms par image au 95e
+centile, appui sous 35 ms, aucun flou recalculé en direct. Les images ne dépassent
+pas ce que l'écran affiche ; le poids restant est du code, dont le lecteur
+préchargé exprès sur la fiche.
+
+**Corrigé**
+- Catalogues : cartes de largeur fixe, coupées à droite sur iPhone Pro Max et
+  entourées de vide sur tablette.
+- iPad couché (et fenêtre PC de 1024 à 1279 px) : les affiches de l'accueil
+  recouvraient « Plus d'infos ». Deux affiches au lieu de cinq.
+- iPad en hauteur : le pseudo du profil passait sous la barre du site.
+- Programme : vignettes de 50 px servies en 460 px (PC compris).
+- « Économie de données » n'empêchait pas la fiche de précharger le lecteur.
+
 ## 2026-12-22 — Lot 6 : réglages, pages restantes, synchronisation
 
 **Fait :** lecteur par défaut et couleur en panneau, curseurs sur toute la largeur,

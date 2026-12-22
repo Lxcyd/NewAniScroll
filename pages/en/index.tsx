@@ -1004,7 +1004,9 @@ function HeroBanner({
                       // markup — see railHeld.
                       {...previewAnchor(e.id)}
                       onClick={() => go(realIdx, k === 0 ? 0 : 1)}
-                      className={`group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-[transform,border-color] duration-300 hover:scale-[1.06] ${
+                      /* Sous 1280 px, cinq affiches passaient sur « Plus d'infos » et
+                         le resume (iPad couche, petite fenetre) : deux y tiennent. */
+                      className={`${k > 1 ? "max-xl:hidden " : ""}group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-[transform,border-color] duration-300 hover:scale-[1.06] ${
                         isCurrent
                           ? "border-2 border-action"
                           : "border border-white/10 hover:border-action/60"

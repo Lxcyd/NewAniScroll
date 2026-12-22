@@ -298,7 +298,7 @@
 /* ── Profil : la bande du haut (ProfileHero, `.as-hero-band-slim`) ─────────
    170 px au plancher, et l'identite (avatar 6 rem, nom, mention) posee en bas
    en mesure ~150 : son haut passait sous la barre du site (64 px). */
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   :root {
     --as-hero-slim: clamp(240px, 21vw, 46vh);
   }
@@ -1467,8 +1467,8 @@ body[data-fiche-tabs] {
 }
 
 /* ── Profil ───────────────────────────────────────────────────────────────── */
-@media (max-width: 767px) {
-  /* Une banniere en bandeau fait ~80 px de haut sur telephone, la barre du site
+@media (max-width: 1023px) {
+  /* Une banniere en bandeau fait ~80 px de haut sur telephone et tablette en hauteur, la barre du site
      64 : le pseudo passait dessous. L'image entiere commence sous la barre, son
      halo remplit le haut. */
   .as-hero-measured {
@@ -1724,4 +1724,40 @@ body[data-fiche-tabs] {
 }
 .as-key[aria-pressed="true"] {
   background: var(--brand-primary, #e94560);
+}
+
+/* ── Catalogues (populaires, tendances, ajouts recents) ───────────────────────
+   Des cartes de 150 px fixes : trois debordaient a 430 px, quatre laissaient un
+   quart de tablette vide. La carte prend sa colonne. */
+@media (max-width: 1023px) {
+  .as-catalogue {
+    width: 100%;
+    gap: 14px 10px;
+    padding-inline: 6px;
+  }
+  .as-catalogue > div {
+    width: auto;
+    min-width: 0;
+  }
+  .as-catalogue > div > a {
+    width: 100%;
+    padding-inline: 0;
+  }
+  .as-catalogue [class*="w-[140px]"] {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 14 / 19;
+  }
+}
+@media (min-width: 375px) and (max-width: 1023px) {
+  .as-catalogue {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .as-catalogue {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
 }

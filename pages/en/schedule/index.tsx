@@ -488,8 +488,9 @@ export default function Schedule({ schedule }: any) {
                           const m = s.media;
                           if (!m || !m.id) return null;
                           const cover =
-                            m.coverImage?.extraLarge ||
+                            /* 230 px de large : la vignette en fait 50. */
                             m.coverImage?.large ||
+                            m.coverImage?.extraLarge ||
                             "/logo.png";
                           const mediaType = (m.type || "ANIME").toLowerCase();
                           return (
@@ -571,8 +572,9 @@ export default function Schedule({ schedule }: any) {
                       const m = s.media;
                       if (!m || !m.id) return null;
                       const cover =
-                        m.coverImage?.extraLarge ||
+                        /* 230 px de large : la vignette en fait 50. */
                         m.coverImage?.large ||
+                        m.coverImage?.extraLarge ||
                         "/logo.png";
 
                       return (

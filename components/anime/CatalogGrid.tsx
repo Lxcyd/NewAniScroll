@@ -97,7 +97,7 @@ export default function CatalogGrid({
             <h1 className="text-xl">{t(headingKey)}</h1>
           </Link>
         </div>
-        <div className="grid grid-cols-2 xs:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6 gap-3 max-w-6xl pt-16">
+        <div className="as-catalogue grid grid-cols-2 xs:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6 gap-3 max-w-6xl pt-16">
           {data?.map((i, index) => (
             <div
               key={index}
