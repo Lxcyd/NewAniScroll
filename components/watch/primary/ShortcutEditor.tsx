@@ -396,7 +396,7 @@ export default function ShortcutEditor({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
+      className="as-no-live-blur fixed inset-0 z-[9999] flex items-center justify-center px-4"
       style={{
         // Blurred glass over the player — NOT a black sheet.
         background: "rgba(0, 0, 0, 0.45)",

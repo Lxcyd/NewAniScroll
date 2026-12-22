@@ -577,7 +577,7 @@ export default function SkipOverlay({
         <button
           type="button"
           onClick={() => skipTo(active.end, active.type)}
-          className="aniscroll-skip-btn"
+          className="aniscroll-skip-btn as-no-live-blur as-touch-44"
           style={btnStyle}
         >
           {t(SEGMENT_LABEL_KEY[active.type])}
@@ -596,7 +596,7 @@ export default function SkipOverlay({
         <button
           type="button"
           onClick={goToNextEpisode}
-          className="aniscroll-next-btn"
+          className="aniscroll-next-btn as-no-live-blur as-touch-44"
           style={{
             ...btnStyle,
             background: "linear-gradient(135deg, #ff3b5c 0%, #e8294b 100%)",

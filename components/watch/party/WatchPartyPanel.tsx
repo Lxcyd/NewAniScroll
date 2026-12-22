@@ -13,6 +13,8 @@ import MemberMenu from "./MemberMenu";
 import ChatText from "./ChatText";
 import ChatComposer, { type ChatComposerHandle } from "./ChatComposer";
 import EmojiButton from "./EmojiButton";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { replaceShortcodes } from "@/lib/watch2gether/animeEmojis";
 import { isAnimeSticker } from "@/lib/watch2gether/animeStickers";
 
@@ -263,15 +265,16 @@ function ActiveRoom({ party, onClose }: { party: PartyContext; onClose?: () => v
      A la souris les deux viennent au survol (group-hover) ; un ecran tactile
      ne survole pas, et l'hote ne pouvait ni exclure ni rendre muet. */
   const [openMember, setOpenMember] = useState<string | null>(null);
+  const touch = useTouchUI();
   const membersRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!openMember) return;
+    if (!openMember || touch) return; // au doigt, le panneau se ferme lui-meme
     const onDown = (e: PointerEvent) => {
       if (!membersRef.current?.contains(e.target as Node)) setOpenMember(null);
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
-  }, [openMember]);
+  }, [openMember, touch]);
 
   const toggleLock = () => {
     if (lockBusy) return;
@@ -325,10 +328,14 @@ function ActiveRoom({ party, onClose }: { party: PartyContext; onClose?: () => v
     }
   };
 
+  const menu = (m: (typeof members)[number]) => (
+    <MemberMenu member={m} transferHost={transferHost} mute={mute} blockPlayback={blockPlayback} kick={kick} ban={ban} />
+  );
+
   return (
     <>
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+      <div className="as-party-head flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-2">
           <IoPeople className="text-action" size={18} />
           <span className="text-sm font-semibold">{t("party.title")}</span>
@@ -408,15 +415,15 @@ function ActiveRoom({ party, onClose }: { party: PartyContext; onClose?: () => v
               {/* Host moderation menu — on HOVER (mouse) or on TAP (opened),
                   directly under the avatar. */}
               {canModerate && (
-                <div data-member-menu className={`absolute left-1/2 top-7 z-[90] w-max min-w-[150px] -translate-x-1/2 pt-1 group-hover:block ${opened ? "block" : "hidden"}`}>
-                  <MemberMenu
-                    member={m}
-                    transferHost={transferHost}
-                    mute={mute}
-                    blockPlayback={blockPlayback}
-                    kick={kick}
-                    ban={ban}
-                  />
+                <div data-member-menu onClick={touch ? (e) => e.stopPropagation() : undefined} className={touch ? "" : `absolute left-1/2 top-7 z-[90] w-max min-w-[150px] -translate-x-1/2 pt-1 group-hover:block ${opened ? "block" : "hidden"}`}>
+                  {touch ? (
+                    <Sheet open={opened} onClose={() => setOpenMember(null)} title={m.name} contentClassName="as-touch-rows px-2 pb-4">
+                      {/* Une action faite, le panneau s'en va. */}
+                      <div onClick={(e) => (e.target as Element).closest("button") && setOpenMember(null)}>{menu(m)}</div>
+                    </Sheet>
+                  ) : (
+                    menu(m)
+                  )}
                 </div>
               )}
               {/* Fixed-size avatar box so badges never shift alignment. The
@@ -491,7 +498,7 @@ function ActiveRoom({ party, onClose }: { party: PartyContext; onClose?: () => v
               ref={composerRef}
               placeholder={amMuted ? t("party.muted") : t("party.message")}
               onSubmit={send}
-              className={`flex-1 rounded-md bg-white/10 px-3 py-2 text-sm focus:bg-white/15 ${
+              className={`flex-1 rounded-md bg-white/10 px-3 py-2 text-sm focus:bg-white/15 [@media(pointer:coarse)]:text-[16px] ${
                 amMuted ? "pointer-events-none opacity-60" : ""
               }`}
             />
@@ -501,7 +508,8 @@ function ActiveRoom({ party, onClose }: { party: PartyContext; onClose?: () => v
             <button
               type="button"
               onClick={() => send(composerRef.current?.getText() || "")}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-action text-white"
+              aria-label={t("party.send")}
+              className="as-touch-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-action text-white"
             >
               <IoSend size={16} />
             </button>

@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { BsEmojiSmile } from "react-icons/bs";
 import { ANIME_EMOJIS, ANIME_EMOJI_MAP } from "@/lib/watch2gether/animeEmojis";
 import { ANIME_STICKERS, ANIME_STICKER_MAP } from "@/lib/watch2gether/animeStickers";
@@ -94,6 +96,7 @@ export default function EmojiButton({ onPick, fullscreen, className = "", bare, 
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const touch = useTouchUI();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   // `query` is what the input shows (updates instantly so typing feels native);
   // `debouncedQuery` is what actually drives filtering, lagged a frame or two so
@@ -125,7 +128,7 @@ export default function EmojiButton({ onPick, fullscreen, className = "", bare, 
 
   // Close on outside click / Escape.
   useEffect(() => {
-    if (!open) return;
+    if (!open || touch) return;
     const onDown = (e: MouseEvent) => {
       if (panelRef.current?.contains(e.target as Node) || btnRef.current?.contains(e.target as Node))
         return;
@@ -138,7 +141,7 @@ export default function EmojiButton({ onPick, fullscreen, className = "", bare, 
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, touch]);
 
   // Reset search each time the picker opens, refresh recents, and land on the
   // combined "Popular" tab (recents + anime customs).
@@ -310,32 +313,13 @@ export default function EmojiButton({ onPick, fullscreen, className = "", bare, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cat, q, open]);
 
-  const panel =
-    open && pos && portalTarget
-      ? createPortal(
-          <div
-            ref={panelRef}
-            className="scrollbar-hide"
-            style={{
-              position: "fixed",
-              top: pos.top,
-              left: pos.left,
-              width: PANEL_W,
-              height: PANEL_H,
-              display: "flex",
-              flexDirection: "column",
-              zIndex: 2147483000,
-              background: "#212127",
-              border: "1px solid rgba(255,255,255,0.1)",
-              borderRadius: 12,
-              boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-              overflow: "hidden",
-            }}
-          >
+  const content = (
+    <>
             {/* Search */}
             <div style={{ padding: "8px 8px 6px" }}>
               <input
-                autoFocus
+                // Au doigt, le clavier cacherait la grille des l'ouverture.
+                autoFocus={!touch}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("party.emojiSearch")}
@@ -435,6 +419,36 @@ export default function EmojiButton({ onPick, fullscreen, className = "", bare, 
                 <div style={{ ...labelStyle, marginTop: 12 }}>{t("party.emojiNoMatch")}</div>
               )}
             </div>
+    </>
+  );
+
+  const panel = touch ? (
+    <Sheet open={open} onClose={() => setOpen(false)} label="Emoji" maxHeight="62dvh" fill contentClassName="as-emoji-sheet flex min-h-0 flex-col">
+      {content}
+    </Sheet>
+  ) :
+    open && pos && portalTarget
+      ? createPortal(
+          <div
+            ref={panelRef}
+            className="scrollbar-hide"
+            style={{
+              position: "fixed",
+              top: pos.top,
+              left: pos.left,
+              width: PANEL_W,
+              height: PANEL_H,
+              display: "flex",
+              flexDirection: "column",
+              zIndex: 2147483000,
+              background: "#212127",
+              border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: 12,
+              boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
+              overflow: "hidden",
+            }}
+          >
+            {content}
           </div>,
           portalTarget,
         )
@@ -450,7 +464,7 @@ export default function EmojiButton({ onPick, fullscreen, className = "", bare, 
         className={
           bare
             ? className
-            : `flex h-9 w-9 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white ${className}`
+            : `as-touch-44 flex h-9 w-9 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white ${className}`
         }
       >
         {children ?? <BsEmojiSmile size={18} />}

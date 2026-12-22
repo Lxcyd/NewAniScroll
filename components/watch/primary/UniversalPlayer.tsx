@@ -20,6 +20,12 @@ import HoverPreview from "./HoverPreview";
 import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
 import SubtitleSettings from "./SubtitleSettings";
 import SkipOverlay from "./SkipOverlay";
+import GestureOverlay from "./GestureOverlay";
+import { usePlayerGestures, useTouchFullscreen } from "@/lib/player/usePlayerGestures";
+import { useTouchMenus } from "@/lib/player/useTouchMenus";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import Sheet from "@/components/mobile/Sheet";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 // Overlays that only ever mount behind a condition — kept out of the player
@@ -630,7 +636,9 @@ function LiveAmbient({
 
     // 60 fps : la limite reglee dans l'extension de reference (03/10). A 30,
     // le halo retardait d'une image sur la video aux coupes de plan.
-    const SAMPLE_INTERVAL_MS = 1000 / 60;
+    // Au doigt, 15 suffisent : le halo est flou et lent, et chaque dessin
+    // coutait un flou plein ecran a la puce du telephone.
+    const SAMPLE_INTERVAL_MS = 1000 / (window.matchMedia("(pointer: coarse)").matches ? 15 : 60);
 
     // Pause sampling entirely when the tab is hidden OR the player is scrolled
     // out of view. Browsers already throttle rAF in background tabs, but the
@@ -957,9 +965,14 @@ function SubtitleMenu({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  /* Au doigt : le panneau du bas, comme partout ailleurs. */
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
+  const leave = touch ? exit.onClose : onClose;
 
   // Close on outside click / Escape.
   useEffect(() => {
+    if (touch) return;
     const onDown = (e: MouseEvent) => {
       if (
         ref.current &&
@@ -979,7 +992,7 @@ function SubtitleMenu({
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [onClose, anchorEl]);
+  }, [onClose, anchorEl, touch]);
 
   // Position via `bottom` (anchored above the controls bar) and let the menu
   // size to its content. `maxHeight` is clamped to whatever fits between the
@@ -1035,58 +1048,8 @@ function SubtitleMenu({
     return () => cancelAnimationFrame(r);
   }, [pos]);
 
-  if (!playerEl || !pos) return null;
-  const computedMaxHeight = pos.maxHeight;
-
-  const menuNode = (
-    <div
-      ref={ref}
-      role="menu"
-      /* Ouvert tant qu'il est monté : la découpe du lecteur se lève
-         (globals.css, `.vds-player:not(:has(.vds-menu-items[data-open]))`). */
-      data-open=""
-      aria-label={t("player.subtitleTrackSelection")}
-      // Tag with Vidstack's menu class + aria-hidden="false" so the
-      // rest of the layer (notably SkipOverlay's auto-hide observer)
-      // treats this popover as a first-class Vidstack menu and the
-      // Skip / Next Episode buttons fade out while it's open — same
-      // behaviour as the chapters / settings menus.
-      className="vds-menu-items"
-      aria-hidden="false"
-      style={{
-        position: "fixed",
-        right: pos.right,
-        bottom: pos.bottom,
-        /* Au-dessus du gros bouton de lecture, qui se peignait PAR-DESSUS le
-           menu et barrait deux ou trois lignes de la liste (signale le
-           30/08/2026). 50 ne suffisait pas : le bouton central de Vidstack est
-           dans son propre contexte d'empilement, peint apres. On reste sous la
-           pile de notices (10001), qui doit rester au-dessus de tout. */
-        zIndex: 10000,
-        minWidth: 200,
-        // Match Vidstack: max-height is 60% of player height (already
-        // baked into pos.maxHeight via the geometry calc above).
-        maxHeight: computedMaxHeight,
-        // Match Vidstack's settings menu visual: dark bg, subtle blur, same
-        // padding scale, same border radius.
-        backgroundColor: "var(--media-menu-bg, rgb(10 10 10 / 0.95))",
-        backdropFilter: "blur(4px)",
-        border: "var(--media-menu-border, 1px solid rgb(255 255 255 / 0.1))",
-        borderRadius: "var(--media-menu-border-radius, 8px)",
-        boxShadow: "var(--media-menu-box-shadow, 1px 1px 1px rgb(10 10 10 / 0.5))",
-        color: "#fff",
-        fontFamily: "var(--media-font-family, sans-serif)",
-        fontSize: 14,
-        display: "flex",
-        flexDirection: "column",
-        overscrollBehavior: "contain",
-        // Vidstack's exact enter animation: translateY(12px → 0) + fade,
-        // 0.3s ease-out. Matches the Settings menu byte-for-byte.
-        opacity: entered ? 1 : 0,
-        transform: entered ? "translateY(0)" : "translateY(12px)",
-        transition: "opacity 0.3s ease-out, transform 0.3s ease-out",
-      }}
-    >
+  const content = (
+    <>
       {/* Pinned header with the master ON/OFF toggle. Activates the previously
           active track if the user had picked one, otherwise the default. */}
       <div
@@ -1129,7 +1092,7 @@ function SubtitleMenu({
           selected={false}
           onClick={() => {
             onCustomize();
-            onClose();
+            leave();
           }}
           icon={
             <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 14, height: 14 }}>
@@ -1175,13 +1138,74 @@ function SubtitleMenu({
                 // Picking a track always enables subs (and switches if
                 // another was active).
                 onSelect(i);
-                onClose();
+                leave();
               }}
             />
           );
         })}
       </div>
+    </>
+  );
 
+  if (touch)
+    return (
+      <Sheet {...exit} title={t("player.subtitles")} contentClassName="as-touch-rows px-2 pb-4">
+        {content}
+      </Sheet>
+    );
+  if (!playerEl || !pos) return null;
+  const computedMaxHeight = pos.maxHeight;
+
+  const menuNode = (
+    <div
+      ref={ref}
+      role="menu"
+      /* Ouvert tant qu'il est monté : la découpe du lecteur se lève
+         (globals.css, `.vds-player:not(:has(.vds-menu-items[data-open]))`). */
+      data-open=""
+      aria-label={t("player.subtitleTrackSelection")}
+      // Tag with Vidstack's menu class + aria-hidden="false" so the
+      // rest of the layer (notably SkipOverlay's auto-hide observer)
+      // treats this popover as a first-class Vidstack menu and the
+      // Skip / Next Episode buttons fade out while it's open — same
+      // behaviour as the chapters / settings menus.
+      className="vds-menu-items as-own-menu"
+      aria-hidden="false"
+      style={{
+        position: "fixed",
+        right: pos.right,
+        bottom: pos.bottom,
+        /* Au-dessus du gros bouton de lecture, qui se peignait PAR-DESSUS le
+           menu et barrait deux ou trois lignes de la liste (signale le
+           30/08/2026). 50 ne suffisait pas : le bouton central de Vidstack est
+           dans son propre contexte d'empilement, peint apres. On reste sous la
+           pile de notices (10001), qui doit rester au-dessus de tout. */
+        zIndex: 10000,
+        minWidth: 200,
+        // Match Vidstack: max-height is 60% of player height (already
+        // baked into pos.maxHeight via the geometry calc above).
+        maxHeight: computedMaxHeight,
+        // Match Vidstack's settings menu visual: dark bg, subtle blur, same
+        // padding scale, same border radius.
+        backgroundColor: "var(--media-menu-bg, rgb(10 10 10 / 0.95))",
+        backdropFilter: "blur(4px)",
+        border: "var(--media-menu-border, 1px solid rgb(255 255 255 / 0.1))",
+        borderRadius: "var(--media-menu-border-radius, 8px)",
+        boxShadow: "var(--media-menu-box-shadow, 1px 1px 1px rgb(10 10 10 / 0.5))",
+        color: "#fff",
+        fontFamily: "var(--media-font-family, sans-serif)",
+        fontSize: 14,
+        display: "flex",
+        flexDirection: "column",
+        overscrollBehavior: "contain",
+        // Vidstack's exact enter animation: translateY(12px → 0) + fade,
+        // 0.3s ease-out. Matches the Settings menu byte-for-byte.
+        opacity: entered ? 1 : 0,
+        transform: entered ? "translateY(0)" : "translateY(12px)",
+        transition: "opacity 0.3s ease-out, transform 0.3s ease-out",
+      }}
+    >
+      {content}
     </div>
   );
 
@@ -1350,6 +1374,7 @@ function SettingsActionRow({
     return (
       <a
         role="menuitem"
+        data-menu-action=""
         tabIndex={0}
         className="vds-menu-button as-menu-row"
         href={href}
@@ -1363,6 +1388,7 @@ function SettingsActionRow({
   return (
     <div
       role="menuitem"
+      data-menu-action=""
       tabIndex={0}
       onClick={(e) => {
         e.stopPropagation();
@@ -1733,7 +1759,7 @@ function CenterPlayButton({
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 grid place-items-center"
+      className="as-start pointer-events-none absolute inset-0 grid place-items-center"
       style={{ zIndex: 15 }}
     >
       <button
@@ -3627,6 +3653,10 @@ export default function UniversalPlayer({
         const menuRoot = itemsEl.closest<HTMLElement>(".vds-settings-menu");
         const isOpen =
           menuRoot?.hasAttribute("data-open") ||
+          /* Sur telephone le menu vit dans <body>, loin de sa racine, et en
+             `position: fixed` : `offsetParent` y est toujours nul. Nos lignes
+             (lumieres, sauts, sous-titres…) n'y apparaissaient jamais. */
+          itemsEl.getAttribute("aria-hidden") === "false" ||
           itemsEl.offsetParent !== null;
         if (!isOpen) itemsEl = null;
       }
@@ -3757,6 +3787,17 @@ export default function UniversalPlayer({
     return () =>
       playerEl.removeEventListener("dblclick", onDblClick, { capture: true });
   }, [playerElState]);
+
+  // Au doigt : nos gestes, plein ecran a la rotation, menus en panneau du bas.
+  const gestureHint = usePlayerGestures(playerRef, playerElState, {
+    enabled: isTouch,
+    blocked: () => !!partyRef.current?.amPlaybackBlocked,
+  });
+  useTouchFullscreen(isTouch, isFullscreen, () => {
+    const v = playerElState?.querySelector("video");
+    return !!v && (!v.paused || v.played.length > 0);
+  });
+  useTouchMenus(isTouch);
 
   // ── Click the time readout → copy the timestamped link ──
   // Same action as the `copyTimestamp` shortcut, on the one bit of chrome that
@@ -7269,7 +7310,7 @@ export default function UniversalPlayer({
         // No bg-black here, deliberately — see the `.vds-player` background
         // rule in globals.css. The picture already paints its own black box;
         // a second one behind it only showed through the rounded corners.
-        className="vds-player relative z-10 h-full w-full overflow-visible"
+        className={`vds-player relative z-10 h-full w-full overflow-visible${isTouch ? " as-touch-player" : ""}`}
         src={playerSrc}
         // Lecture native (anizone) : hls.js ne peut rien lire sur ce CDN.
         preferNativeHLS={!!nativeM}
@@ -7609,7 +7650,9 @@ export default function UniversalPlayer({
                 {subMode === "soft" && subtitleTracks.length > 0 && (
                   <SettingsActionRow
                     label={t("player.subtitles")}
-                    onClick={openSubtitles}
+                    /* Au doigt, le menu se ferme d'abord (useTouchMenus) : ouvert
+                       avant, le panneau prendrait pour lui l'Echap qui le ferme. */
+                    onClick={touchUi ? () => window.setTimeout(openSubtitles, 0) : openSubtitles}
                     iconPath="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-9 11H6v-2h5v2zm7 0h-5v-2h5v2zm0-4H6V9h12v2z"
                   />
                 )}
@@ -7701,6 +7744,8 @@ export default function UniversalPlayer({
           direct={bestStream!.directUrl === true}
         />
       )}
+
+      {gestureHint && playerElState && createPortal(<GestureOverlay hint={gestureHint} />, playerElState)}
 
       {/* Big centred play button — the MANUAL start affordance, shown only when
           autoplay is OFF. One click plays WITH sound. With autoplay ON the video

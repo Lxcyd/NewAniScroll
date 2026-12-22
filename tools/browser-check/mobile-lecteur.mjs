@@ -1,0 +1,284 @@
+/**
+ * Le lecteur au doigt : appuis, glissement, menus en panneau, plein ecran, rotation.
+ *   node tools/browser-check/mobile-lecteur.mjs [base] [dossier-photos]
+ * `SEUL=gestes,menus` n'en rejoue que quelques-uns. La vraie page de lecture, mais
+ * une video de mire (ffmpeg) a la place de la source : aucun lecteur distant appele.
+ */
+import { execFileSync } from "node:child_process";
+import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { dors, scenarios } from "./telephone.mjs";
+
+const BASE = process.argv[2] || "http://localhost:3124";
+const PHOTOS = process.argv[3] || null;
+if (PHOTOS) mkdirSync(PHOTOS, { recursive: true });
+const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
+
+const MIRE = join(tmpdir(), "aniscroll-mire.mp4");
+if (!existsSync(MIRE)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=600", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "-g", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", MIRE]);
+const TAILLE = statSync(MIRE).size;
+const serveur = http.createServer((q, r) => {
+  const h = { "access-control-allow-origin": "*", "accept-ranges": "bytes", "content-type": "video/mp4" };
+  const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || "");
+  if (!m) { r.writeHead(200, { ...h, "content-length": TAILLE }); return createReadStream(MIRE).pipe(r); }
+  const a = +m[1], b = m[2] ? +m[2] : TAILLE - 1;
+  r.writeHead(206, { ...h, "content-range": `bytes ${a}-${b}/${TAILLE}`, "content-length": b - a + 1 });
+  createReadStream(MIRE, { start: a, end: b }).pipe(r);
+});
+await new Promise((r) => serveur.listen(0, r));
+const VIDEO = `http://localhost:${serveur.address().port}/v.mp4`;
+
+const FAUX = `(()=>{const f=window.fetch;const vtt=(l)=>"data:text/vtt,"+encodeURIComponent("WEBVTT\\n\\n00:00.000 --> 09:59.000\\n"+l+"\\n");
+const st=(n,c)=>({url:vtt(n),src:vtt(n),file:vtt(n),lang:n,label:n,language:c});
+window.fetch=function(u){const s=String(u?.url||u);if(s.includes("/api/v2/source"))return Promise.resolve(new Response(JSON.stringify({streams:[{url:"${VIDEO}",directUrl:true,isM3U8:false,quality:"720p"}],subtitles:[st("English","en"),st("French","fr")]}),{status:200,headers:{"content-type":"application/json"}}));return f.apply(this,arguments)};
+try{localStorage.setItem("lang_pref_order",'["vo","vf","multi"]');localStorage.setItem("ambient_lights","false")}catch{}})()`;
+// Halo eteint : sans carte graphique il retarde les appuis de 800 ms.
+
+const V = "document.querySelector('[data-media-player] video')";
+const PLEIN = "document.querySelector('[data-media-player]')?.hasAttribute('data-fullscreen')";
+const COMMANDES = "document.querySelector('[data-media-player] .vds-controls')?.hasAttribute('data-visible')";
+const MENU = "document.querySelector('.vds-menu-items:not([data-submenu])[aria-hidden=false]')";
+const ouvre = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
+  await t.va(`${BASE}/en/anime/watch/154587/watch?id=megaplay-154587-2&num=2`);
+  v("la video se charge", await t.attends(`${V}?.readyState>=2`, 22000));
+  await t.lis(`(${V}.muted=true,${V}.play().catch(()=>{}),0)`);
+  await t.attends(`${V}.currentTime>0.3`, 6000);
+  await t.lis(`(${V}.currentTime=200,0)`);
+  await dors(3200); // les commandes se cachent
+};
+const montre = (t, sel) => t.lis(`(document.querySelector(${JSON.stringify(sel)})?.scrollIntoView({block:'center',behavior:'instant'}),0)`);
+const cadre = (t) => t.lis("(()=>{const r=document.querySelector('[data-media-player]').getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height}})()");
+const tape = async (t, x, y) => { await t.doigt("touchStart", [[x, y]]); await dors(35); await t.doigt("touchEnd", []); };
+const temps = (t) => t.lis(`${V}.currentTime`);
+const tourne = async (t, w, h) => { await t.cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true, screenWidth: w, screenHeight: h, screenOrientation: { type: w > h ? "landscapePrimary" : "portraitPrimary", angle: w > h ? 90 : 0 } }); await dors(900); };
+
+const gestes = async (t, v) => {
+  await ouvre(t, v);
+  const c = await cadre(t);
+  const milieu = c.y + c.h * 0.4;
+  const avant = await t.lis(COMMANDES);
+  await tape(t, c.x + c.w / 2, milieu);
+  await dors(500);
+  v("un appui bascule les commandes", (await t.lis(COMMANDES)) !== avant, { avant });
+  await dors(1500);
+  v("et elles restent", (await t.lis(COMMANDES)) !== avant);
+  await tape(t, c.x + c.w / 2, milieu);
+  await dors(700);
+  v("un second appui les recache", (await t.lis(COMMANDES)) === avant);
+  v("un appui ne met pas en pause", !(await t.lis(`${V}.paused`)));
+  // En pause : sous charge, la lecture fausserait les ecarts mesures.
+  await t.lis(`(${V}.pause(),0)`);
+  await dors(300);
+  let a = await temps(t);
+  await tape(t, c.x + c.w * 0.85, milieu); await dors(110); await tape(t, c.x + c.w * 0.85, milieu); await dors(150);
+  await photo(t, "saut");
+  v("l'indication de saut s'affiche", await t.lis("!!document.querySelector('.as-gest-jump[data-side=right]')"));
+  await dors(150);
+  await tape(t, c.x + c.w * 0.85, milieu); await dors(500);
+  let d = (await temps(t)) - a;
+  v("double appui a droite, puis un de plus : +20 s", d > 19 && d < 21, d);
+  v("et pas de plein ecran", !(await t.lis(PLEIN)));
+  await dors(900);
+  a = await temps(t);
+  await tape(t, c.x + c.w * 0.15, milieu); await dors(110); await tape(t, c.x + c.w * 0.15, milieu); await dors(500);
+  d = (await temps(t)) - a;
+  v("double appui a gauche : -10 s", d < -9 && d > -11, d);
+  await dors(900);
+  a = await temps(t);
+  await t.doigt("touchStart", [[120, milieu]]);
+  for (let i = 1; i <= 10; i++) { await t.doigt("touchMove", [[120 + i * 16, milieu]]); await dors(16); }
+  await photo(t, "glisse");
+  v("le temps vise s'affiche", await t.lis("!!document.querySelector('.as-gest-scrub')"));
+  const pendant = await temps(t);
+  await t.doigt("touchEnd", []);
+  await dors(600);
+  d = (await temps(t)) - a;
+  v("rien ne bouge avant le relachement", pendant - a < 0.5, pendant - a);
+  v("glisser avance la video", d > 15 && d < 60, d);
+  v("l'indication disparait", !(await t.lis("!!document.querySelector('.as-gest-scrub')")));
+  const y = await t.lis("scrollY");
+  await t.glisse(200, milieu + 40, 200, milieu - 60, 200);
+  await dors(500);
+  v("glisser vers le haut fait defiler la page", (await t.lis("scrollY")) > y + 30);
+};
+
+const menus = async (t, v) => {
+  await ouvre(t, v);
+  const c = await cadre(t);
+  const ouvreMenu = async () => {
+    if (!(await t.lis(COMMANDES))) { await tape(t, c.x + c.w / 2, c.y + c.h * 0.35); await dors(500); }
+    await t.touche(".vds-settings-menu > .vds-menu-button, .vds-settings-menu .vds-menu-button");
+    const ok = await t.attends(MENU, 3000);
+    await dors(700);
+    return ok;
+  };
+  v("les parametres s'ouvrent", await ouvreMenu());
+  await photo(t, "parametres");
+  const p = await t.lis(`(()=>{const e=${MENU},r=e.getBoundingClientRect();return{bas:Math.round(innerHeight-r.bottom),gauche:Math.round(r.left),droite:Math.round(innerWidth-r.right),haut:Math.round(r.top),op:getComputedStyle(e).opacity,petits:[...e.querySelectorAll('[role^=menuitem]')].filter(b=>b.offsetHeight&&b.offsetHeight<44).length,dessus:e.contains(document.elementFromPoint(innerWidth/2,r.top+40))}})()`);
+  v("le menu est colle en bas", p.bas === 0 && p.gauche === p.droite && p.haut > 40 && p.op === "1" && p.dessus, p);
+  v("nos lignes y sont (lumieres, sauts…)", (await t.lis(`${MENU}.querySelectorAll('.as-menu-row').length`)) >= 4, await t.lis(`${MENU}.innerText`));
+  v("ses lignes font 44 px", p.petits === 0, p);
+  await t.lis("(history.back(),0)");
+  v("le geste retour ferme le menu", await t.attends(`!${MENU}`, 3000));
+  v("et reste sur la page", (await t.lis("location.pathname")).includes("/watch"));
+  await dors(700);
+  v("il se rouvre", await ouvreMenu());
+  const h = await t.lis(`${MENU}.getBoundingClientRect().top`);
+  await t.glisse(195, h + 14, 195, h + 260, 220);
+  v("tirer vers le bas ferme", await t.attends(`!${MENU}`, 3000));
+  await dors(900);
+  v("il se rouvre encore", await ouvreMenu());
+  await tape(t, 195, 60);
+  v("toucher a cote ferme", await t.attends(`!${MENU}`, 3000));
+  await dors(700);
+  v("le voile est parti", !(await t.lis("!!document.querySelector('.as-menu-veil')")));
+  v("aucune entree d'historique en trop", (await t.lis("typeof history.state?.__asLayer")) === "undefined", await t.lis("JSON.stringify(history.state).slice(0,200)"));
+  const ligne = (re) => `([...${MENU}.querySelectorAll('[role^=menuitem]')].find(b=>b.offsetHeight&&${re}.test(b.textContent)))`;
+  v("il se rouvre pour la vitesse", await ouvreMenu());
+  await t.lis(`(${ligne("/Speed/")}.scrollIntoView({block:'end',behavior:'instant'}),0)`);
+  await dors(300);
+  await t.touche(ligne("/Speed/"));
+  await dors(900);
+  await photo(t, "vitesse");
+  const plage = await t.lis(`(()=>{const m=${MENU},e=m?.querySelector('[data-submenu] [role=slider], [data-submenu] [role=menuitemradio]');const r=e?.getBoundingClientRect();return r?{h:r.height,dedans:r.top>m.getBoundingClientRect().top&&r.bottom<=innerHeight}:null})()`);
+  v("le reglage de vitesse est visible", plage && plage.h > 0 && plage.dedans, plage);
+  await tape(t, 195, 60);
+  await t.attends(`!${MENU}`, 3000);
+  await dors(900);
+  v("il se rouvre pour les sous-titres", await ouvreMenu());
+  await t.touche(ligne("/^Subtitles/"));
+  const pistes = "document.querySelector('.as-sheet-root[data-open] .as-touch-rows')";
+  v("les sous-titres montent du bas", await t.attends(pistes, 3000));
+  await dors(800);
+  await photo(t, "sous-titres");
+  await t.touche(`([...${pistes}.querySelectorAll('[role=menuitemradio]')].find(b=>/French/.test(b.textContent)))`);
+  v("choisir une langue ferme le panneau", await t.attends(`!${pistes}`, 3000));
+  v("et change les sous-titres", await t.attends("/French/.test(document.querySelector('.vds-captions')?.textContent||'')", 4000));
+  await dors(700);
+  v("le menu est bien parti", !(await t.lis(`!!${MENU}||!!document.querySelector('.as-menu-veil')`)));
+  v("toujours aucune entree en trop", (await t.lis("typeof history.state?.__asLayer")) === "undefined");
+};
+
+const plein = async (t, v) => {
+  await ouvre(t, v);
+  await tourne(t, 844, 390);
+  v("tourner met en plein ecran", await t.lis(PLEIN));
+  await photo(t, "couche");
+  const c = await cadre(t);
+  v("la video remplit l'ecran", c.w >= 843 && c.h >= 389, c);
+  await t.doigt("touchStart", [[380, 190], [460, 190]]);
+  for (let i = 1; i <= 8; i++) { await t.doigt("touchMove", [[380 - i * 12, 190], [460 + i * 12, 190]]); await dors(16); }
+  await t.doigt("touchEnd", []);
+  await dors(200);
+  v("pincer remplit", (await t.lis(`getComputedStyle(${V}).objectFit`)) === "cover");
+  await tourne(t, 390, 844);
+  v("redresser en sort", !(await t.lis(PLEIN)));
+  const p = await cadre(t);
+  await tape(t, p.x + p.w / 2, p.y + p.h * 0.35); await dors(110); await tape(t, p.x + p.w / 2, p.y + p.h * 0.35);
+  v("double appui au centre : plein ecran", await t.attends(PLEIN, 2000));
+  await dors(500);
+  await photo(t, "plein-vertical");
+  await t.glisse(195, 300, 195, 520, 250);
+  v("tirer vers le bas en sort", await t.attends(`!${PLEIN}`, 2000));
+  await dors(700);
+  await tape(t, p.x + p.w / 2, p.y + p.h * 0.35); await dors(110); await tape(t, p.x + p.w / 2, p.y + p.h * 0.35);
+  await t.attends(PLEIN, 2000);
+  await dors(500);
+  await t.lis("(history.back(),0)");
+  v("le geste retour en sort", await t.attends(`!${PLEIN}`, 2000));
+  v("sans quitter la page", (await t.lis("location.pathname")).includes("/watch"));
+};
+
+const autour = async (t, v) => {
+  await ouvre(t, v);
+  await t.lis("(document.querySelector('.as-servers').scrollIntoView({block:'center',behavior:'instant'}),0)");
+  await dors(500);
+  await photo(t, "serveurs");
+  const petits = (sel) => t.lis(`JSON.stringify([...document.querySelectorAll('${sel}')].filter(b=>b.offsetWidth&&(b.offsetHeight<40||b.offsetWidth<40)).map(b=>(b.textContent||b.ariaLabel||'').trim().slice(0,20)+' '+b.offsetWidth+'x'+b.offsetHeight))`);
+  let p = await petits(".as-servers button");
+  v("serveurs et langues a la taille du doigt", p === "[]", p);
+  await t.lis("(document.querySelector('.as-eptools').scrollIntoView({block:'center',behavior:'instant'}),0)");
+  await dors(500);
+  await photo(t, "episodes");
+  p = await petits(".as-eptools button, .as-eptools a, .as-eptools input");
+  v("barre des episodes a la taille du doigt", p === "[]", p);
+  v("rien ne deborde", (await t.lis("document.documentElement.scrollWidth-innerWidth")) <= 0);
+  if (await t.lis("!!document.querySelector('.as-eptools > div:not(.as-eptools-search) > button')")) {
+    await t.touche(".as-eptools > div:not(.as-eptools-search) > button");
+    v("les saisons montent du bas", await t.attends("document.querySelector('.as-sheet-root[data-open] .as-touch-rows button')", 3000));
+    await dors(700);
+    await photo(t, "saisons");
+    await t.lis("(history.back(),0)");
+    v("le geste retour les ferme", await t.attends("!document.querySelector('.as-sheet-root[data-open]')", 3000));
+  }
+};
+
+/* « Regarder ensemble » sans serveur : la reponse de `join` est jouee ici. */
+const SALON = `(()=>{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{"content-type":"application/json"}}));
+const m=(id,name)=>({userId:id,name,online:true,isHost:id==="moi"});
+window.fetch=function(u){const s=String(u?.url||u);if(!s.includes("/watch2gether/"))return f.apply(this,arguments);if(s.includes("/join"))return j({me:{userId:"moi"},members:[m("moi","Moi"),m("ami","Un ami")],chat:[{id:"1",userId:"ami",name:"Un ami",text:"Salut",ts:Date.now()}],snapshot:{aniId:"154587",epiNumber:"2",dub:false,server:"anizone",position:200,paused:true,rate:1,hostId:"moi",updatedAt:Date.now(),positionKnown:true}});return j({})}})()`;
+const PANNEAU = "document.querySelector('.as-sheet-root[data-open]')";
+const salon = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: SALON });
+  await t.va(`${BASE}/en/anime/watch/154587/watch?id=megaplay-154587-2&num=2&party=ABCDEF`);
+  v("le salon s'ouvre", await t.attends("document.querySelector('.as-party-head')&&document.querySelectorAll('[data-member-menu]').length", 20000));
+  await dors(1500);
+  await montre(t, ".as-party-head");
+  await photo(t, "salon");
+  const petits = await t.lis("JSON.stringify([...document.querySelectorAll('.as-party-head button')].filter(b=>b.offsetWidth).filter(b=>b.offsetHeight<44||b.offsetWidth<44).map(b=>b.textContent))");
+  v("en-tete a la taille du doigt", petits === "[]", petits);
+  await t.touche("([...document.querySelectorAll('[data-member-menu]')].map(e=>e.parentElement).find(e=>e.offsetWidth))");
+  v("le menu d'un membre monte du bas", await t.attends(PANNEAU + "?.querySelectorAll('.as-touch-rows button').length>=5", 3000));
+  await dors(600);
+  await photo(t, "membre");
+  await tape(t, 195, 60);
+  v("toucher a cote le ferme", await t.attends(`!${PANNEAU}`, 3000));
+  await dors(900);
+  v("et il ne se rouvre pas", !(await t.lis(`!!${PANNEAU}`)));
+  await t.touche("button[title=Emoji]");
+  v("les emojis montent du bas", await t.attends(PANNEAU + "?.querySelectorAll('.w2g-emoji-btn').length>10", 4000));
+  await dors(700);
+  await photo(t, "emojis");
+  await t.lis("(history.back(),0)");
+  v("le geste retour les ferme", await t.attends(`!${PANNEAU}`, 3000));
+  await dors(700);
+  await t.lis("(window.scrollTo({top:0,behavior:'instant'}),0)");
+  await tourne(t, 844, 390);
+  if (!(await t.lis(PLEIN))) { await tape(t, 422, 150); await dors(110); await tape(t, 422, 150); await dors(900); }
+  v("plein ecran", await t.lis(PLEIN));
+  if (!(await t.lis(COMMANDES))) { await tape(t, 422, 120); await dors(700); }
+  await photo(t, "salon-couche");
+  await t.touche(".as-fs-chat");
+  v("le chat s'ouvre en plein ecran", await t.attends(PANNEAU + "?.querySelector('.w2g-fs-send')", 3000));
+  await dors(700);
+  await photo(t, "chat-couche");
+  await t.lis("(history.back(),0)");
+  v("le geste retour ferme le chat", await t.attends(`!${PANNEAU}`, 3000));
+  v("et reste en plein ecran", await t.lis(PLEIN));
+};
+
+const tablette = async (t, v) => {
+  await ouvre(t, v);
+  await photo(t, "ipad");
+  const c = await cadre(t);
+  if (!(await t.lis(COMMANDES))) { await tape(t, c.x + c.w / 2, c.y + c.h * 0.35); await dors(500); }
+  await t.touche(".vds-settings-menu > .vds-menu-button, .vds-settings-menu .vds-menu-button");
+  v("les parametres s'ouvrent", await t.attends(MENU, 3000));
+  await dors(700);
+  await photo(t, "ipad-parametres");
+  const p = await t.lis(`(()=>{const e=${MENU},r=e.getBoundingClientRect();return{bas:Math.round(innerHeight-r.bottom),w:r.width,ecart:Math.round(Math.abs(r.left-(innerWidth-r.right))),dessus:e.contains(document.elementFromPoint(innerWidth/2,r.top+40))}})()`);
+  v("en panneau centre du bas", p.bas === 0 && p.w <= 641 && p.ecart <= 2 && p.dessus, p);
+  await tape(t, 60, 500);
+  v("toucher a cote ferme", await t.attends(`!${MENU}`, 3000));
+};
+tablette.options = { w: 820, h: 1180 };
+
+const seul = process.env.SEUL?.split(",");
+const tous = { gestes, menus, plein, autour, salon, tablette };
+const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
+console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
+process.exit(ko ? 1 : 0);

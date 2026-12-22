@@ -7,6 +7,11 @@
 | Tirer la fiche vers le bas, depuis le haut | La ferme et découvre la page dessous | `usePullDismiss` |
 | Glisser sur le contenu | Change d'onglet | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
+| Lecteur : appui | Montre ou cache les commandes | `lib/player/usePlayerGestures.ts` |
+| Lecteur : double appui | ±10 s sur les côtés (chaque appui de plus en ajoute), plein écran au centre | idem |
+| Lecteur : glisser de côté | Avance ou recule, appliqué au relâchement | idem |
+| Lecteur en plein écran | Tirer vers le bas en sort, pincer remplit l'écran | idem |
+| Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Appui sur l'onglet ouvert | Remonte en haut | `MobileNav` |
 
@@ -31,6 +36,17 @@ couche pousse une entrée d'historique, et le geste natif la retire.
 Un écouteur pour tout le site, sur la propriété `scale` : les `transform` et les
 transitions du bouton ne sont pas touchés. `data-no-press` l'exclut, `as-press`
 l'ajoute à un lien. Au-delà de 120 px de haut, rien ne bouge.
+
+## Le lecteur
+
+- Les gestes de Vidstack sont cachés par `.as-touch-player` : les siens et les
+  nôtres partaient ensemble. Ce qui doit garder son appui dans le lecteur porte
+  `data-no-gesture`.
+- Vidstack montre lui-même les commandes à chaque appui : lire leur état **avant**
+  (`pointerdown`), jamais au relâchement.
+- Ses menus sont créés par lui : `useTouchMenus` leur ajoute le voile, le geste
+  retour et le tirer-pour-fermer ; `mobile.css` leur donne la forme d'un panneau.
+- Un lecteur en iframe garde sa propre interface : aucun de ces gestes n'y passe.
 
 ## Glisser entre onglets
 

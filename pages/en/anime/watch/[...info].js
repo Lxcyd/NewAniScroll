@@ -3229,7 +3229,7 @@ export default function Watch({
 
   // Ouverture / fermeture de l'editeur de liste.
   function handleOpen()  { setOpen(true);  document.body.style.overflow = "hidden"; }
-  function handleClose() { setOpen(false); document.body.style.overflow = "auto";   }
+  function handleClose() { setOpen(false); document.body.style.overflow = ""; }
 
   /* La vignette de l'episode. Connue des que la liste d'episodes est la,
      c'est-a-dire bien avant la source : d'ou le `preload` en <Head> plus bas.

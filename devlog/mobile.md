@@ -2,6 +2,34 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Lot 3 : le lecteur
+
+**Fait :** gestes du lecteur (table dans `docs/mobile/GESTES.md`), plein écran en
+tournant le téléphone, menus de Vidstack, sous-titres, saisons, emojis, menu d'un
+membre et chat plein écran en panneau du bas ; serveurs, langues et barre des
+épisodes à 44 px. Banc : `tools/browser-check/mobile-lecteur.mjs` (vraie page,
+vidéo de mire, salon simulé).
+
+**Bugs trouvés**
+- **Le menu Paramètres du téléphone ne montrait que « Vitesse »** : lumières, sauts
+  d'opening, sous-titres, téléchargement et capture n'y étaient jamais ajoutés. Le test de
+  visibilité lisait `offsetParent`, toujours nul pour un élément `fixed`.
+- Un double appui sautait ET changeait de plein écran (gestes de Vidstack + dblclick).
+- Chat plein écran : il ne s'ouvrait qu'au survol, donc jamais proprement au doigt.
+- `handleClose` de la page de lecture laissait `overflow: auto` en dur sur `<body>`.
+- Gros bouton de démarrage posé sur les deux petits.
+
+**Leçons**
+- Sans carte graphique, les lumières d'ambiance retardent chaque appui de 800 ms :
+  le banc les éteint, sinon un geste juste passe pour un bug.
+- Un menu dans une couche `isolate` sans position passe sous la barre du bas quel
+  que soit son `z-index` (tablette) : `data-menu-up` hisse ses parents.
+- Le clic dans un `Sheet` remonte l'arbre **React**, pas le DOM : `closest()` ne
+  voit pas le parent qui l'a ouvert, il faut `stopPropagation`.
+- Une ligne de menu qui ouvre un panneau : l'action de la ligne, puis la fermeture
+  du menu, puis le panneau. Fermer d'abord démonte la ligne avant son `onClick` ;
+  ouvrir d'abord donne au panneau l'Échap destiné au menu.
+
 ## 2026-12-22 — La fiche plantait sur iPhone en descendant
 
 **Signalé par Luc :** on ouvre la fiche, on descend, rien ne charge, la page se ferme.

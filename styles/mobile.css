@@ -742,3 +742,307 @@ body[data-fiche-tabs] {
     display: none;
   }
 }
+
+/* ── Lecteur au doigt (lib/player/usePlayerGestures, useTouchMenus) ──────────
+   `.as-touch-player` n'est pose que sur un ecran tactile. */
+.as-touch-player {
+  /* Le defilement vertical reste a la page ; l'horizontal avance la video. */
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.as-touch-player[data-fullscreen] {
+  touch-action: none;
+}
+/* Les gestes de Vidstack partaient en plus du double-clic : un double appui
+   sautait ET changeait de plein ecran. Caches, ils sont inactifs. */
+.as-touch-player .vds-gesture {
+  display: none !important;
+}
+.as-touch-player .vds-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.as-touch-player .vds-video-layout[data-size="sm"] [data-slot="moopa-nav-controls-host"] > button {
+  margin-left: 12px;
+}
+/* Avant la premiere lecture, le gros bouton : pas les deux petits dessous. */
+.as-touch-player:is(:has(.as-start), :has(~ .as-start)) .vds-video-layout[data-size="sm"] :is(.vds-play-button, [data-slot="moopa-nav-controls-host"]) {
+  visibility: hidden;
+}
+/* Pincer en plein ecran : la video remplit l'ecran. */
+[data-fill] > .as-touch-player[data-fullscreen] [data-media-provider] video {
+  object-fit: cover;
+}
+/* L'encoche et la barre d'accueil, telephone couche. */
+.as-touch-player[data-fullscreen] .vds-controls {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.as-gest-jump,
+.as-gest-scrub {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-family: var(--font-karla, Karla), sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.as-gest-jump {
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  gap: 4px;
+  font-size: 15px;
+  background: rgba(255, 255, 255, 0.14);
+  animation: as-gest-in 0.6s ease-out both;
+}
+.as-gest-jump[data-side="left"] {
+  left: 0;
+  border-radius: 0 50% 50% 0 / 0 100% 100% 0;
+}
+.as-gest-jump[data-side="right"] {
+  right: 0;
+  border-radius: 50% 0 0 50% / 100% 0 0 100%;
+}
+.as-gest-arrows {
+  font-size: 18px;
+  letter-spacing: -3px;
+}
+.as-gest-scrub {
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.as-gest-scrub b {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.as-gest-scrub span {
+  margin-top: 2px;
+  font-size: 15px;
+  opacity: 0.8;
+}
+@keyframes as-gest-in {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Les menus de Vidstack en panneau du bas (telephone ET tablette). */
+.as-menu-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9999998;
+  background: rgba(0, 0, 0, 0.6);
+  touch-action: none;
+  pointer-events: auto;
+  animation: as-menu-veil 0.22s ease-out;
+}
+[data-menu-up] {
+  z-index: 9999990 !important;
+}
+[data-menu-up="static"] {
+  position: relative;
+}
+@media (hover: none) and (pointer: coarse) {
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu) {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    transform: translate3d(0, var(--as-drag, 0px), 0) !important;
+    width: 100% !important;
+    max-width: 640px;
+    height: auto !important;
+    max-height: min(74dvh, 620px);
+    margin: 0 auto;
+    padding: 26px 10px max(14px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    background-color: #16161e;
+    backdrop-filter: none;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+    font-size: 16px;
+    scrollbar-width: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s ease;
+  }
+  .vds-menu-items[data-dragged] {
+    transition: none !important;
+  }
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu)[aria-hidden="false"] {
+    opacity: 1;
+    animation: as-menu-up 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu)[aria-hidden="true"] {
+    animation: as-menu-down 0.2s ease-in forwards;
+  }
+  /* La poignee. */
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu)::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 38px;
+    height: 5px;
+    margin-left: -19px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .vds-menu-items:not(.as-own-menu) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+    width: 100%;
+    min-height: 50px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  /* Un sous-menu ouvert (Vitesse) est seul a l'ecran. */
+  .vds-settings-menu-items:has(.vds-menu[data-open]) > [data-slot="moopa-settings-host"] {
+    display: none !important;
+  }
+  .as-touch-rows :is([role="switch"], [role="menuitem"], [role="menuitemradio"], button) {
+    min-height: 50px;
+    font-size: 16px;
+  }
+}
+/* Autour du lecteur : memes elements que sur PC, a la taille du doigt. */
+@media (hover: none) and (pointer: coarse) {
+  .as-servers button {
+    min-height: 44px;
+    padding-inline: 10px;
+    justify-content: center;
+  }
+  .as-servers-lang > :is(button, span:not([aria-hidden])) {
+    display: grid;
+    min-height: 40px;
+    padding-inline: 14px;
+    place-items: center;
+    font-size: 12px;
+  }
+  .as-eptools {
+    flex-wrap: wrap;
+  }
+  .as-eptools > :is(button, a),
+  .as-eptools > div:not(.as-eptools-search),
+  .as-eptools > div > button {
+    height: 44px;
+    min-width: 44px;
+    font-size: 13px;
+  }
+  .as-eptools > div:not(.as-eptools-search) span {
+    font-size: 13px;
+  }
+  /* Le compte d'episodes prend la place libre ; la recherche a sa ligne. */
+  .as-eptools > div:has(> span):not(.as-eptools-search) {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .as-eptools-search {
+    order: 9;
+    flex-basis: 100%;
+  }
+  .as-eptools-search input {
+    height: 44px;
+    padding-left: 34px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  .as-eptools-search svg {
+    left: 12px;
+    width: 15px;
+    height: 15px;
+  }
+}
+/* Regarder ensemble. */
+.as-fs-chat {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  /* Sous la rangee du haut, loin de « Passer l'intro ». */
+  top: calc(64px + env(safe-area-inset-top));
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  pointer-events: auto;
+}
+.vds-player:not([data-controls]) .as-fs-chat {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-party-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .as-party-head button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  /* Le panneau est deja le cadre du menu. */
+  .as-touch-rows > div > .bg-black\/95 {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .as-emoji-sheet .w2g-emoji-btn {
+    min-height: 42px;
+    font-size: 26px !important;
+    line-height: 38px !important;
+  }
+  .as-emoji-sheet [title][style*="width: 30px"] {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 21px !important;
+  }
+  .as-emoji-sheet div {
+    background-color: transparent !important;
+  }
+}
+/* Sur un telephone les langues passent au-dessus, en trois parts egales. */
+@media (hover: none) and (pointer: coarse) and (max-width: 640px) {
+  .as-servers {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+  }
+  .as-servers-lang {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .as-servers-lang > :is(button, span:not([aria-hidden])) {
+    flex: 1;
+  }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 385px) {
+  .as-eptools > div:has(> span):not(.as-eptools-search) > span:first-child {
+    display: none;
+  }
+}
+@keyframes as-menu-veil {
+  from { opacity: 0; }
+}
+@keyframes as-menu-up {
+  from { transform: translate3d(0, 100%, 0); }
+}
+@keyframes as-menu-down {
+  from { opacity: 1; }
+  to { opacity: 1; transform: translate3d(0, 100%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-gest-jump,
+  .as-menu-veil,
+  .vds-menu-items:not([data-submenu]) {
+    animation-duration: 0.01ms !important;
+  }
+}

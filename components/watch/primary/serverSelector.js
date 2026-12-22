@@ -128,7 +128,7 @@ export default function ServerSelector({
        au depart, cette fois reellement appliquee : c'est le contraste des chips
        qui porte la lisibilite, pas un aplat sombre. */
     <div
-      className="relative z-10 flex items-center gap-3 rounded-xl ring-1 ring-white/[0.06] px-3 py-2"
+      className="as-servers relative z-10 flex items-center gap-3 rounded-xl ring-1 ring-white/[0.06] px-3 py-2"
       style={{ background: "rgba(20,22,31,0.15)" }}
     >
       <span className="hidden sm:block shrink-0 text-[14px] font-karla font-bold uppercase tracking-[0.12em] text-white/75">
@@ -250,7 +250,7 @@ export default function ServerSelector({
       {available.length > 0 && (
         <div
           ref={tabsRef}
-          className="relative shrink-0 flex items-center gap-0.5 rounded-lg bg-black/30 p-0.5"
+          className="as-servers-lang relative shrink-0 flex items-center gap-0.5 rounded-lg bg-black/30 p-0.5"
         >
           {/* Le calque qui glisse. Il est pose SOUS les onglets (z-0 contre
               z-10) et porte le fond opaque + le liseré que chaque onglet actif

@@ -34,6 +34,8 @@ import {
    lecture l'utilise deja pour sa rangee de recommandations. Le panneau les
    porte donc a son tour, ce qui lui donne `--line-2` / `--txt-3` et, avec eux,
    l'ascenseur `.customScroll` de cette meme feuille. */
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import v2Styles from "@/components/anime/v2/styles.module.css";
 import { seasonSubtitle } from "@/components/anime/v2/helpers";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
@@ -846,10 +848,11 @@ export default function EpisodeLists({
      libelle ("Season 2 Part 2") et un sous-titre, et deux cours d'une meme
      saison partagent le meme `number` — "Saison 2" deux fois dans le natif.
      Meme rendu que le SeasonPicker de la page d'info. */
+  const touch = useTouchUI();
   const [seasonOpen, setSeasonOpen] = useState(false);
   const activeSeason = seasons.find((s) => String(s.id) === String(info?.id));
   useEffect(() => {
-    if (!seasonOpen) return;
+    if (!seasonOpen || touch) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSeasonOpen(false);
     const onClick = () => setSeasonOpen(false);
     window.addEventListener("keydown", onKey);
@@ -858,7 +861,7 @@ export default function EpisodeLists({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("click", onClick);
     };
-  }, [seasonOpen]);
+  }, [seasonOpen, touch]);
 
   // Titles/images live in `map` (the provider's episode metadata); a run
   // without usable art falls back to number-only rows, as before.
@@ -1216,52 +1219,8 @@ export default function EpisodeLists({
     };
   }
 
-  return (
-    /* `lg:h-full` + the flex chain below: the card stretches to whatever the
-       page gives this column, and the scroll area — not the card — absorbs the
-       overflow. `min-h-0` at each level because a flex item won't shrink below
-       its content otherwise, which would push the scrollbar out of view.
-       La LARGEUR marche pareil : elle etait figee ici (24rem/32rem), heritee de
-       l'epoque ou la colonne de la page etait fixe elle aussi. Depuis que cette
-       colonne est le reste (`1fr`), une largeur figee laissait le surplus en
-       marge a droite — la page avait donc l'air decentree. */
-    <div className={`${v2Styles.tokens} flex w-full shrink-0 flex-col gap-2 lg:h-full`}>
-      <div
-        className="rounded-xl border lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
-        style={{ borderColor: T.line, background: "rgba(16,18,26,0.6)" }}
-      >
-        {/* ── Header: season · range · view mode ── */}
-        <div
-          ref={headRef}
-          className="relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
-        >
-          {/* Le bouton retour (11/12/2026, Luc) : a gauche de la saison. */}
-          <PageBackButton fallbackHref={info?.id ? `/en/anime/${info.id}` : "/en"} />
-          {seasons.length > 1 && (
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSeasonOpen((o) => !o);
-                }}
-                className="bg-white/[0.04] text-[#f4f5f8] transition-colors hover:bg-white/[0.08] flex h-[26px] items-center gap-1.5 rounded-lg pl-2.5 pr-2 text-[11px] font-semibold outline-none"
-              >
-                <span className="max-w-[150px] truncate">
-                  {activeSeason?.label || `${t("anime.season")} ${activeSeason?.number ?? 1}`}
-                </span>
-                <ChevronDownIcon
-                  className="h-3 w-3 shrink-0 transition-transform"
-                  style={{ transform: seasonOpen ? "rotate(180deg)" : "none" }}
-                />
-              </button>
-              {seasonOpen && (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className={`${v2Styles.customScroll} absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
-                  style={{ background: T.bg2, borderColor: T.line2 }}
-                >
-                  {seasons.map((s) => {
+  /* Menu sur PC, panneau du bas au doigt : memes lignes. */
+  const seasonRows = seasons.map((s) => {
                     const rowActive = String(s.id) === String(info?.id);
                     const soon = s.status === "NOT_YET_RELEASED";
                     // Meme ligne que le selecteur de la page d'info, et
@@ -1332,8 +1291,65 @@ export default function EpisodeLists({
                         )}
                       </button>
                     );
-                  })}
+                  });
+
+  return (
+    /* `lg:h-full` + the flex chain below: the card stretches to whatever the
+       page gives this column, and the scroll area — not the card — absorbs the
+       overflow. `min-h-0` at each level because a flex item won't shrink below
+       its content otherwise, which would push the scrollbar out of view.
+       La LARGEUR marche pareil : elle etait figee ici (24rem/32rem), heritee de
+       l'epoque ou la colonne de la page etait fixe elle aussi. Depuis que cette
+       colonne est le reste (`1fr`), une largeur figee laissait le surplus en
+       marge a droite — la page avait donc l'air decentree. */
+    <div className={`${v2Styles.tokens} flex w-full shrink-0 flex-col gap-2 lg:h-full`}>
+      <div
+        className="rounded-xl border lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+        style={{ borderColor: T.line, background: "rgba(16,18,26,0.6)" }}
+      >
+        {/* ── Header: season · range · view mode ── */}
+        <div
+          ref={headRef}
+          className="as-eptools relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
+        >
+          {/* Le bouton retour (11/12/2026, Luc) : a gauche de la saison. */}
+          <PageBackButton fallbackHref={info?.id ? `/en/anime/${info.id}` : "/en"} />
+          {seasons.length > 1 && (
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSeasonOpen((o) => !o);
+                }}
+                className="bg-white/[0.04] text-[#f4f5f8] transition-colors hover:bg-white/[0.08] flex h-[26px] items-center gap-1.5 rounded-lg pl-2.5 pr-2 text-[11px] font-semibold outline-none"
+              >
+                <span className="max-w-[150px] truncate">
+                  {activeSeason?.label || `${t("anime.season")} ${activeSeason?.number ?? 1}`}
+                </span>
+                <ChevronDownIcon
+                  className="h-3 w-3 shrink-0 transition-transform"
+                  style={{ transform: seasonOpen ? "rotate(180deg)" : "none" }}
+                />
+              </button>
+              {seasonOpen && !touch && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className={`${v2Styles.customScroll} absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
+                  style={{ background: T.bg2, borderColor: T.line2 }}
+                >
+                  {seasonRows}
                 </div>
+              )}
+              {touch && (
+                <Sheet
+                  open={seasonOpen}
+                  onClose={() => setSeasonOpen(false)}
+                  title={t("anime.season")}
+                  contentClassName="as-touch-rows px-2 pb-4"
+                >
+                  {seasonRows}
+                </Sheet>
               )}
             </div>
           )}
@@ -1381,7 +1397,7 @@ export default function EpisodeLists({
               sauter : sur une serie longue, voir les trois lignes qui
               correspondent vaut mieux que d'etre depose au milieu de mille
               autres. */}
-          <div className="relative min-w-0 flex-1">
+          <div className="as-eptools-search relative min-w-0 flex-1">
             <svg
               width="12"
               height="12"

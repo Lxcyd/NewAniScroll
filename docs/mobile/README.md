@@ -57,6 +57,7 @@ node tools/browser-check/mobile-fiche.mjs http://localhost:3124 captures   # fic
 node tools/browser-check/mobile-matrice.mjs …                              # six tailles
 node tools/browser-check/pc-fenetres.mjs  <référence> <branche> sortie     # fenêtres PC
 node tools/browser-check/pc-regression.mjs <référence> <branche> sortie    # pages PC
+node tools/browser-check/mobile-lecteur.mjs http://localhost:3124 captures # lecteur, ~90 s (ffmpeg requis)
 node tools/checks/check-mobile.mjs                                         # garde-fou
 ```
 

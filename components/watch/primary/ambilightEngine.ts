@@ -82,6 +82,10 @@ export class AmbilightEngine {
     this.videoContainerElem = root;
     this.settings = {
       ...DEFAULT_SETTINGS,
+      /* Au doigt, un quart de la resolution : 7/255 d'ecart au pire sur le rendu,
+         et 26 images/s au lieu de 6 dans un Chrome sans carte graphique
+         (22/12/2026). */
+      ...(window.matchMedia("(pointer: coarse)").matches ? { resolution: 100 } : null),
       webGL,
       blur2,
       setWarning: (text: string) => {
