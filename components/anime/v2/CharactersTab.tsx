@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from "react";
+import React, { CSSProperties, useEffect, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 
@@ -115,11 +115,11 @@ export default function CharactersTab({ info }: Props) {
   }
   return (
     <div style={cStyles.grid}>
-      {edges.map((e) => {
+      {edges.map((e, i) => {
         const va = e.voiceActors?.[0];
         const role = (e.role || "").toUpperCase();
         return (
-          <div key={e.node.id} style={cStyles.card}>
+          <div key={e.node.id} className="as-stagger" style={{ "--i": i, ...cStyles.card } as React.CSSProperties}>
             <div style={cStyles.img}>
               {e.node.image?.large ? (
                 // eslint-disable-next-line @next/next/no-img-element

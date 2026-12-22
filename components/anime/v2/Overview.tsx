@@ -1,4 +1,5 @@
 import { CSSProperties, useEffect, useMemo, useState } from "react";
+import { useBlurReveal } from "@/lib/ui/blurReveal";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
   formatAiredRange,
@@ -42,6 +43,7 @@ export default function Overview({ info }: Props) {
   const [spoilers, setSpoilers] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const tagDescs = useTagDescriptions();
+  useBlurReveal();
 
   const details = useMemo(
     () => buildDetails(info, t, i18n.language),
@@ -164,7 +166,7 @@ export default function Overview({ info }: Props) {
                 heading={
                   // Without the kicker's bottom margin: on a row whose items
                   // are centred, it would push the word off the line.
-                  <div style={{ ...tStyles.secKicker, marginBottom: 0 }}>
+                  <div className="as-blur-h2" style={{ ...tStyles.secKicker, marginBottom: 0 }}>
                     {t("anime.sectionRelations")}
                   </div>
                 }
@@ -214,7 +216,7 @@ export default function Overview({ info }: Props) {
                   marginBottom: 12,
                 }}
               >
-                <div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionTags")}</div>
+                <div className="as-blur-h2" style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionTags")}</div>
                 {allTags.some((t) => t.isMediaSpoiler || t.isGeneralSpoiler) && (
                   <button
                     onClick={() => setSpoilers((s) => !s)}
@@ -320,7 +322,7 @@ export default function Overview({ info }: Props) {
                 flexDirection: "column",
               }}
             >
-              <div style={tStyles.secKicker}>{t("anime.sectionExternalSites")}</div>
+              <div className="as-blur-h2" style={tStyles.secKicker}>{t("anime.sectionExternalSites")}</div>
               <div
                 className={styles.customScroll}
                 style={{
@@ -405,7 +407,7 @@ export default function Overview({ info }: Props) {
                   marginBottom: 12,
                 }}
               >
-                <div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionTrailer")}</div>
+                <div className="as-blur-h2" style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionTrailer")}</div>
                 {allTags.some((t) => t.isMediaSpoiler || t.isGeneralSpoiler) && (
                   <span
                     aria-hidden
@@ -491,7 +493,7 @@ export default function Overview({ info }: Props) {
           )}
 
           <section>
-            <div style={tStyles.secKicker}>{t("anime.sectionPopularity")}</div>
+            <div className="as-blur-h2" style={tStyles.secKicker}>{t("anime.sectionPopularity")}</div>
             <div
               style={{
                 display: "grid",
@@ -762,7 +764,7 @@ function SynopsisSection({ text, source }: { text: string; source: string | null
   const { t } = useTranslation();
   return (
     <section>
-      <div style={tStyles.secKicker}>{t("anime.sectionSynopsis")}</div>
+      <div className="as-blur-h2" style={tStyles.secKicker}>{t("anime.sectionSynopsis")}</div>
       {text ? (
         <p style={tStyles.synopsisText}>{text}</p>
       ) : (
@@ -858,7 +860,7 @@ export function RelationsPlaceholder() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
       <div style={{ minHeight: EMBED_HEADER_H, display: "flex", alignItems: "center" }}>
-        <div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>
+        <div className="as-blur-h2" style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>
       </div>
       <div
         aria-busy="true"
@@ -908,7 +910,7 @@ export function OverviewHead({ info }: Props) {
                   paquet, il peint au clic au lieu d'attendre la fiche. */}
               <RelationsGraph
                 embedded
-                heading={<div style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>}
+                heading={<div className="as-blur-h2" style={{ ...tStyles.secKicker, marginBottom: 0 }}>{t("anime.sectionRelations")}</div>}
                 open={graphOpen}
                 onExpand={() => setGraphOpen(true)}
                 onClose={() => setGraphOpen(false)}
