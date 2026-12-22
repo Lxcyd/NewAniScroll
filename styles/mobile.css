@@ -36,6 +36,10 @@
   .as-route-skeleton {
     padding-top: var(--as-nav-extra);
   }
+  /* Opaque des sa premiere image : le fondu retardait la reponse a l'appui. */
+  .as-route-skeleton {
+    animation: none;
+  }
   #__next .as-bleed {
     margin-top: calc(-1 * var(--as-nav-extra));
   }
@@ -1947,5 +1951,19 @@ body[data-fiche-tabs] {
 @media (max-width: 1023px), (pointer: coarse) {
   input:placeholder-shown {
     text-overflow: ellipsis;
+  }
+}
+
+/* ── Retour d'appui (23/12/2026) ─────────────────────────────────────────────
+   Le surlignage natif est coupe (globals.css) et rien ne le remplacait : une
+   carte ou un onglet touche ne montrait rien avant l'ecran suivant (150 a 300 ms
+   sur un telephone moyen). `:active` est peint sans attendre le JavaScript.
+   `:where` : une opacite posee par le composant garde le dessus. Exclus : le
+   lecteur video et les voiles plein ecran qui ferment un panneau. */
+@media (hover: none) and (pointer: coarse) {
+  :where(a[href], button, [role="button"], [role="tab"], [role="option"], [role="menuitem"], summary):where(
+      :not(:disabled, [aria-disabled="true"], .fixed.inset-0, .absolute.inset-0, media-player *)
+    ):active {
+    opacity: 0.62;
   }
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Router from "next/router";
 import { peekPreview } from "@/lib/preview/previewStore";
 import { getPrefetchedInfo } from "@/lib/watch/infoPrefetch";
@@ -133,10 +134,44 @@ function animePeek(id: number, titlePref: any): AnimePeek {
   };
 }
 
+/* ── Au doigt, l'ecran suivant est peint AVANT que la page se monte ──
+   Une page deja en memoire (lecture, accueil) enchainait dans la meme tache : le
+   squelette etait dans le document, mais rien ne s'affichait avant la fin du
+   montage (500 ms sur un telephone moyen, mesure le 23/12/2026). Le routeur
+   attend donc cette image-la ; les donnees, elles, partent sans attendre. */
+let peint: Promise<void> | null = null;
+let depart = 0;
+
+function attendPeinture(): void {
+  peint = new Promise((r) => {
+    requestAnimationFrame(() => setTimeout(r, 0));
+    setTimeout(r, 120); // onglet cache : pas d'image a attendre
+  });
+}
+
+function installPaintFirst(router: any): void {
+  if (!router?.getRouteInfo || router.__asPaintFirst) return;
+  router.__asPaintFirst = true;
+  const original = router.getRouteInfo.bind(router);
+  router.getRouteInfo = async (args: any) => {
+    const mien = depart;
+    const attente = args?.isQueryUpdating ? null : peint;
+    const info = await original(args);
+    if (attente) {
+      await attente;
+      // Une autre navigation est partie pendant l'attente : celle-ci s'efface,
+      // comme le fait le routeur (getCancelledHandler).
+      if (mien !== depart) throw Object.assign(new Error("Navigation remplacee"), { cancelled: true });
+    }
+    return info;
+  };
+}
+
 export default function RouteSkeleton() {
   const [target, setTarget] = useState<Target | null>(null);
   const titlePref = useTitlePref();
   const mobile = useIsMobile();
+  const host = useRef<HTMLElement | null>(null);
   const { data: session } = useSession();
   const ownProfile = profileHref(session?.user);
 
@@ -145,6 +180,7 @@ export default function RouteSkeleton() {
   useEffect(() => installWatchInstant((Router as any).router), []);
   useEffect(() => installHomeReturn((Router as any).router), []);
   useEffect(() => installWatchIntent(), []);
+  useEffect(() => installPaintFirst((Router as any).router), []);
 
   useEffect(() => {
     document.addEventListener("pointerdown", rememberTouchedCard, { capture: true, passive: true });
@@ -166,6 +202,8 @@ export default function RouteSkeleton() {
     const onStart = (url: string, opts?: { shallow?: boolean }) => {
       clear();
       setTarget(null);
+      depart++;
+      peint = null;
       if (opts?.shallow) return;
       const next = parseTarget(url);
       if (!next) return;
@@ -175,7 +213,16 @@ export default function RouteSkeleton() {
       // Une page vers elle-meme : son contenu d'avant reste a l'ecran.
       if (here && samePage(here, next)) return;
       if (next.kind === "search" && here?.kind === "search") return;
-      timer = setTimeout(() => setTarget(next), SHOW_AFTER_MS);
+      /* Au doigt, sans attendre : sur un telephone, monter la page prend toujours
+         plus de 120 ms, et l'attente ne faisait que figer l'ecran. */
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        /* Une fiche en pop-up couvre la page figee (FicheSheet, `data-fige`) : le
+           squelette se pose au-dessus d'elle, dans <body>. */
+        host.current = document.getElementById("__next")?.hasAttribute("data-fige") ? document.body : null;
+        setTarget(next);
+        attendPeinture();
+      }
+      else timer = setTimeout(() => setTarget(next), SHOW_AFTER_MS);
     };
     const onEnd = () => {
       clear();
@@ -230,7 +277,7 @@ export default function RouteSkeleton() {
       break;
   }
 
-  return (
+  const ecran = (
     <div
       aria-busy="true"
       aria-live="polite"
@@ -249,4 +296,5 @@ export default function RouteSkeleton() {
       {body}
     </div>
   );
+  return host.current ? createPortal(ecran, host.current) : ecran;
 }

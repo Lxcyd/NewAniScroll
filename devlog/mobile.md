@@ -2,6 +2,28 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Deuxième passe, lot G : la réponse à l'appui
+
+Mesuré en local, 4G simulée, processeur ÷ 4, un passage par version : de l'appui
+à l'écran suivant, Ma liste 262 → 83 ms, Programme 128 → 61, Découvrir 110 → 78,
+lecture depuis la fiche 556 → 139.
+
+- **Le squelette était dans le document, pas à l'écran.** Une page déjà en mémoire
+  se montait dans la même tâche. `installPaintFirst` (RouteSkeleton) fait attendre
+  une image au routeur, au doigt seulement ; les données partent sans attendre.
+- **La fiche couvrait le squelette** (page figée dessous) : il se pose alors dans
+  `<body>`, et la feuille ne se démonte qu'après.
+- Au doigt : ni délai de 120 ms, ni fondu du squelette. Souris inchangée.
+- `:active` assombrit liens et boutons au doigt (`:where`, donc sans priorité sur
+  une opacité posée). Le doigt simulé de Chrome ne le déclenche pas : à voir sur
+  un vrai téléphone.
+- Vignette de la bande-annonce (~120 Ko) à 350 px de l'écran, au doigt.
+- Icône de l'écran d'accueil : `start_url` `/en`, sans la redirection de `/`
+  (`id` reste `/`, c'est la même application).
+
+**Pas de gain** sur l'ouverture de la fiche en pop-up (~150 à 330 ms selon le
+passage) : l'appui s'y voit par `:active`. Le contenu reste à 0,6-1,9 s.
+
 ## 2026-12-22 — Deuxième passe, lots B et C : le graphe et le tour des écrans
 
 **`docs/mobile/SITE.md`** : 27 pages, 55 panneaux, leurs liens et leur statut. Il

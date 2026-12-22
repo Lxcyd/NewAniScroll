@@ -765,10 +765,21 @@ export default function FicheSheet() {
         adoptNow.current = null;
         afterAdopt.current = [];
       }
-      openSeq.current++;
+      const seq = ++openSeq.current;
       depth.current = 0;
-      unfreeze(false);
-      reset();
+      const partir = () => {
+        router.events.off("beforeHistoryChange", partir);
+        if (seq !== openSeq.current || openIdRef.current == null) return;
+        unfreeze(false);
+        reset();
+      };
+      /* Au doigt : demonter la fiche fige un telephone 300 ms. Le squelette de la
+         page suivante, pose par-dessus (RouteSkeleton), est peint d'abord :
+         le routeur l'attend, `beforeHistoryChange` vient donc apres. */
+      if (!window.matchMedia("(pointer: coarse)").matches) return partir();
+      router.events.on("beforeHistoryChange", partir);
+      window.setTimeout(partir, 150);
+      returnFocus.current = null; // on quitte la page : rien ou revenir
     };
     router.events.on("routeChangeStart", onStart);
     return () => router.events.off("routeChangeStart", onStart);

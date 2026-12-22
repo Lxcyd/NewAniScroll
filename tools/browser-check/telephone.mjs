@@ -43,12 +43,14 @@ export async function telephone({ w = 390, h = 844, cpu = 1, pc = false, encoche
   const att = new Map();
   const erreurs = [];
   const requetes = [];
+  const flux = new Map(); // octets reels par requete, videos et tiers compris
   const urls = new Map(), rates = []; // requetes echouees : url et motif
   ws.onmessage = (m) => {
     const x = JSON.parse(m.data);
     if (x.id) { att.get(x.id)?.(x); att.delete(x.id); }
     else if (x.method === "Runtime.exceptionThrown") erreurs.push(x.params.exceptionDetails.exception?.description?.slice(0, 300) || x.params.exceptionDetails.text);
-    else if (x.method === "Network.requestWillBeSent") { requetes.push(x.params.request.url); urls.set(x.params.requestId, x.params.request.url); }
+    else if (x.method === "Network.dataReceived") { const f = flux.get(x.params.requestId); if (f) { f.o += x.params.encodedDataLength; f.fin = x.params.timestamp; } }
+    else if (x.method === "Network.requestWillBeSent") { requetes.push(x.params.request.url); flux.set(x.params.requestId, { url: x.params.request.url, prio: x.params.request.initialPriority, debut: x.params.timestamp, fin: 0, o: 0 }); urls.set(x.params.requestId, x.params.request.url); }
     else if (x.method === "Network.loadingFailed") rates.push(`${x.params.errorText}${x.params.canceled ? " (annulee)" : ""} ${urls.get(x.params.requestId)}`);
   };
   const cdp = (method, params = {}) => new Promise((r) => { const id = ++n; att.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
@@ -102,7 +104,7 @@ export async function telephone({ w = 390, h = 844, cpu = 1, pc = false, encoche
     await doigt("touchEnd", []);
   };
   return {
-    cdp, lis, attends, glisse, touche, ou, doigt, erreurs, requetes, rates, w, h,
+    cdp, lis, attends, glisse, touche, ou, doigt, erreurs, requetes, rates, flux, w, h,
     async va(url) { await cdp("Page.navigate", { url }); await attends("document.readyState==='complete'", 40000); await attends("window.next?.router?.isReady", 15000); await dors(900); },
     retour: () => lis("history.back()"),
     async photo(f) { const c = await cdp("Page.captureScreenshot", { format: "png" }); writeFileSync(f, Buffer.from(c.result.data, "base64")); },

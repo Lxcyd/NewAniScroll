@@ -133,6 +133,18 @@ export default function TrailerTile({
   useEffect(() => {
     setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches);
   }, []);
+  /* Au doigt, la vignette (~120 Ko) attend qu'on approche : le chargement
+     differe du navigateur la prenait 1 250 px a l'avance, donc avant l'image
+     principale de la fiche (23/12/2026). */
+  const vignette = useRef<HTMLImageElement>(null);
+  const [proche, setProche] = useState(false);
+  useEffect(() => {
+    const el = vignette.current;
+    if (!touch || proche || !el) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setProche(true), { rootMargin: "350px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [touch, proche]);
   /* Eteindre le reglage ne demonte plus une copie deja chargee : elle attend en
      pause, cachee, et revient a la bonne image (cf. `allume`, TrailerGlow). */
   const [copieGardee, setCopieGardee] = useState(false);
@@ -325,7 +337,8 @@ export default function TrailerTile({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={hd.src}
+              ref={vignette}
+              src={touch === false || proche ? hd.src : undefined}
               onLoad={hd.onLoad}
               onError={hd.onError}
               alt=""
