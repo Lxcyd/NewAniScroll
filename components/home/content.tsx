@@ -31,24 +31,6 @@ import { previewAnchor } from "@/lib/preview/anchor";
 import { useTranslation } from "react-i18next";
 import { sectionLabel } from "@/lib/i18n/sectionLabel";
 
-// SpotlightCard : halo radial qui suit la souris via --mx / --my (CSS vars).
-// Un seul slot rAF partagé entre toutes les cartes — une seule peut être
-// survolée à la fois, donc un seul frame suffit.
-let _spotlightRaf = 0;
-function onSpotlightMove(e: React.PointerEvent<HTMLAnchorElement>) {
-  if (e.pointerType !== "mouse") return;
-  if (_spotlightRaf) return;
-  const el = e.currentTarget;
-  const cx = e.clientX;
-  const cy = e.clientY;
-  _spotlightRaf = requestAnimationFrame(() => {
-    _spotlightRaf = 0;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", ((cx - r.left) / r.width * 100).toFixed(1) + "%");
-    el.style.setProperty("--my", ((cy - r.top) / r.height * 100).toFixed(1) + "%");
-  });
-}
-
 type ContentProps = {
   ids: string;
   section: string;
@@ -494,10 +476,9 @@ export default function Content({
                           ? animeHref(anime.id, clickTarget)
                           : `/en/${type}/${anime.id}`
                       }
-                      className="hover:scale-105 hover:shadow-lg duration-300 ease-out group relative as-spotlight rounded-md"
+                      className="hover:scale-105 hover:shadow-lg duration-300 ease-out group relative"
                       draggable={false}
                       onDragStart={(e) => e.preventDefault()}
-                      onPointerMove={onSpotlightMove}
                     >
                       {ids === "onGoing" && (
                         <div className="h-[190px] lg:h-[265px] w-[135px] lg:w-[185px] bg-gradient-to-b from-transparent to-black/90 absolute z-40 rounded-md whitespace-normal font-karla group">

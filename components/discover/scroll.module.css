@@ -81,18 +81,6 @@
   contain: strict;
 }
 
-/* Noise texture statique sur le fond — opacity 0.03, mix-blend-mode overlay.
-   Le layer GPU est déjà là (card a will-change:transform), zéro coût composite. */
-.noiseOverlay {
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: 0.03;
-  mix-blend-mode: overlay;
-  pointer-events: none;
-  z-index: 1;
-}
-
 .gradientOverlay {
   position: absolute;
   inset: 0;
@@ -253,11 +241,6 @@
   flex-shrink: 0;
   will-change: transform;
   position: relative;
-  /* GlareHover : perspective 3D via --tx / --ty écrit par JS (pointermove rAF).
-     Pendant le drag, useCardDrag écrit transform inline → override CSS → OK.
-     Au repos (--tx/--ty non définis) : valeur zéro → pas de tilt. */
-  transform: perspective(1000px) rotateX(var(--ty, 0deg)) rotateY(var(--tx, 0deg));
-  transition: transform 300ms ease-out;
   /* Keep the drag clean when it starts on the poster: no selection / native
      drag, and let the pointer logic own the gesture. */
   user-select: none;
@@ -293,8 +276,10 @@
     max-width: min(54vw, 300px);
     min-height: 120px;
   }
-  /* Le tilt 3D (--tx/--ty) remplace le scale au survol.
-     Le scale reste géré par le JS GlareHover via perspective. */
+  .animeImage:hover {
+    transform: scale(1.02);
+    transition: transform 0.2s ease;
+  }
 }
 
 @media (min-width: 1025px) {
@@ -662,13 +647,6 @@
 /* Drop expensive GPU effects during the drag */
 .dragging .animeImage {
   box-shadow: none;
-}
-
-/* Pendant le drag (data-dragging posé par useCardDrag), la transition CSS du
-   tilt 3D est supprimée — useCardDrag gère son propre timing inline. */
-:global([data-dragging="true"]) .animeImage {
-  box-shadow: none;
-  transition: none !important;
 }
 
 .dragging .swipeHint {

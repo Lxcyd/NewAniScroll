@@ -487,22 +487,6 @@ function HeroBanner({
   const { t, i18n } = useTranslation();
   // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
   const covering = useSheetCovering();
-
-  // Cursor spotlight : halo radial 600px qui suit la souris via CSS vars.
-  const heroRef = useRef<HTMLDivElement>(null);
-  const spotlightRaf = useRef(0);
-  const onHeroPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse") return;
-    if (spotlightRaf.current) return;
-    spotlightRaf.current = requestAnimationFrame(() => {
-      spotlightRaf.current = 0;
-      const el = heroRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      el.style.setProperty("--cursor-x", ((e.clientX - r.left) / r.width * 100).toFixed(1) + "%");
-      el.style.setProperty("--cursor-y", ((e.clientY - r.top) / r.height * 100).toFixed(1) + "%");
-    });
-  }, []);
   // La barre reste transparente au-dessus de l'image, sur PC seulement : sur
   // telephone le heros commence sous elle.
   const [grandEcran, setGrandEcran] = useState(false);
@@ -720,9 +704,7 @@ function HeroBanner({
   const swipe = { x: 0, y: 0 };
   return (
     <div
-      ref={heroRef}
-      className="relative w-full as-hero-cursor-spotlight"
-      onPointerMove={onHeroPointerMove}
+      className="relative w-full"
       onTouchStart={(e) => {
         swipe.x = e.touches[0].clientX;
         swipe.y = e.touches[0].clientY;
@@ -807,7 +789,7 @@ function HeroBanner({
               (`text-lg` → 1.75rem). If this still reads unevenly, the value to
               tune is this one, and the reason it isn't a round number is the
               half-leading above. */}
-          <div className="flex w-full xl:w-[60%] lg:w-[65%] flex-col justify-end gap-8 pt-16 pb-2 pl-[7%] pr-8 max-lg:gap-4 max-lg:px-4 max-lg:pb-1 as-hero-title-sweep">
+          <div className="flex w-full xl:w-[60%] lg:w-[65%] flex-col justify-end gap-8 pt-16 pb-2 pl-[7%] pr-8 max-lg:gap-4 max-lg:px-4 max-lg:pb-1">
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               <m.div
                 key={`stack-${active.id}`}
@@ -1326,31 +1308,6 @@ export default function Home(pageProps: HomeProps) {
           stripDescription={removeHtmlTags}
         />
 
-        {/* Marquee manifesto — Epicenter 2 (pure CSS, aria-hidden) */}
-        <div
-          className="overflow-hidden h-10 bg-white/[0.02] border-y border-white/[0.04]"
-          aria-hidden="true"
-        >
-          <div
-            className="as-marquee-track flex items-center gap-8 text-[11px] text-white/25 font-outfit uppercase tracking-[0.18em] select-none whitespace-nowrap"
-            style={{ "--as-marquee-speed": "50s" } as React.CSSProperties}
-          >
-            {[0, 1].map((n) => (
-              <span key={n} className="flex items-center gap-8">
-                <span>Trending</span><span className="text-action/40">·</span>
-                <span>Cinematic</span><span className="text-action/40">·</span>
-                <span>Community</span><span className="text-action/40">·</span>
-                <span>Free</span><span className="text-action/40">·</span>
-                <span>Discovery</span><span className="text-action/40">·</span>
-                <span>Simulcast</span><span className="text-action/40">·</span>
-                <span>Scores</span><span className="text-action/40">·</span>
-                <span>Schedule</span><span className="text-action/40">·</span>
-                <span>Watchlist</span><span className="text-action/40">·</span>
-                <span>No Ads</span><span className="text-action/40">·</span>
-              </span>
-            ))}
-          </div>
-        </div>
 
         {sessions && (
           <div className="flex items-center justify-center lg:bg-none mt-4 lg:mt-0 w-screen">

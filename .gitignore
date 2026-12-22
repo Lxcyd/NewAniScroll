@@ -64,3 +64,6 @@ public/fonds/
 __pycache__/
 *.pyc
 tools/ost-resolver/backfill.log
+
+# Claude Code — reglages perso
+.claude/settings.local.json

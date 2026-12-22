@@ -85,7 +85,7 @@ export default function Genres() {
   };
 
   return (
-    <div className="antialiased as-genres-easter">
+    <div className="antialiased">
       <div className="flex items-center justify-between lg:justify-normal lg:gap-3 px-5">
         <h1 className="font-karla text-[20px] font-bold">{t("home.topGenres")}</h1>
         <ChevronRightIcon className="w-5 h-5" />

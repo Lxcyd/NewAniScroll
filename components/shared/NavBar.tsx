@@ -87,7 +87,6 @@ export function Navbar({
   const titlePref = useTitlePref();
   const { t } = useTranslation();
   const [scrolled, setScrolled] = useState(false);
-  const [glassed, setGlassed] = useState(false);
   const [pastTopButton, setPastTopButton] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   // Sans cette garde, `dynamic` la chargeait (10 fichiers) a chaque page.
@@ -149,11 +148,8 @@ export function Navbar({
       /* Sur la fiche, la barre reste transparente (components/anime/v2/CalqueBarre) : sur une
          banniere claire, ses textes ne repassent en blanc qu'une fois le voile
          assez sombre (~0,4 a 200 px). */
-      const fondu = document.documentElement.classList.contains("as-nav-fondu");
-      const seuil = fondu ? 200 : scrollP;
+      const seuil = document.documentElement.classList.contains("as-nav-fondu") ? 200 : scrollP;
       setScrolled((prev) => (prev === y >= seuil ? prev : y >= seuil));
-      const shouldGlass = !fondu && y >= 60;
-      setGlassed((prev) => (prev === shouldGlass ? prev : shouldGlass));
       setPastTopButton((prev) =>
         prev === y >= TOP_BUTTON_AT ? prev : y >= TOP_BUTTON_AT,
       );
@@ -205,8 +201,7 @@ export function Navbar({
           bgHover ? "hover:bg-tersier" : ""
         } ${scrolled ? "bg-tersier" : ""} ${
           onLight ? "nav-on-light" : ""
-        } transition-[background-color,backdrop-filter,border-color] duration-200 ease-linear`}
-        data-glass={glassed ? "true" : undefined}
+        } transition-colors duration-200 ease-linear`}
         style={{
           borderRadius: 0,
           transform: "translateZ(0)",
