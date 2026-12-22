@@ -97,8 +97,8 @@ function readMenuWidth(): number | null {
  * fait le centrage — une seule origine pour les deux temps, sans quoi le cadre
  * sauterait au passage de l'un à l'autre.
  *
- * Sous 1024 px il n'y a pas la place d'une colonne : le cadre reste centré à
- * l'échelle du premier temps.
+ * Sous 1024 px et en hauteur (téléphone, tablette), pas de colonne : on empile
+ * (voir plus bas).
  */
 export function sceneGeometry(
   W: number,
@@ -126,7 +126,9 @@ export function sceneGeometry(
      lisent `--as-scene-menu-top` / `--as-scene-menu-bottom` (styles/mobile.css).
      Le profil garde sa largeur de mise en page de telephone : zoom = zoneW / W,
      presque 1, il reste lisible. */
-  if (W < 768 && H > W) {
+  /* La TABLETTE EN HAUTEUR s'empile aussi : le menu recouvrait le profil. Le
+     format COUCHE, lui, prend la geometrie du bureau (colonne a cote). */
+  if (W < 1024 && H > W) {
     const m = 10;
     const phoneTop = 56;
     const zoneW = W - 2 * m;
@@ -153,27 +155,6 @@ export function sceneGeometry(
         "--as-scene-frame-left": px(m),
         "--as-scene-frame-right": px(m),
         "--as-scene-frame-bottom": px(phoneTop + zoneH),
-      },
-    };
-  }
-  if (W < 1024) {
-    return {
-      fit: first,
-      zoom: first,
-      vars: {
-        ...common,
-        "--as-scene-zoom": num(first),
-        "--as-scene-dock-x": px(firstLeft),
-        "--as-scene-dock-y": px(firstTop),
-        "--as-scene-dock-w": px(W),
-        "--as-scene-dock-h": px(H),
-        "--as-scene-menu-left": px(W * 0.015),
-        "--as-scene-menu-w": px(Math.min(440, Math.max(300, W * 0.24))),
-        "--as-scene-gap": px(W * 0.015),
-        "--as-scene-menu-from": "0px",
-        "--as-scene-frame-left": px(firstLeft),
-        "--as-scene-frame-right": px(firstLeft),
-        "--as-scene-frame-bottom": px(firstTop + first * H),
       },
     };
   }

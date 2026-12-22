@@ -55,6 +55,12 @@ Une liste de choix : `contentClassName="as-touch-list px-3 pb-4"` et des lignes
 `as-list-opt`. Des filtres : `as-chips` / `as-chip` (exemple :
 `components/search/TouchFilters.tsx`).
 
+Les menus `Dropdown` et `MultiDropdown` (`WidgetSettings.tsx`) passent seuls en
+panneau au doigt ; `title` donne le titre de ce panneau.
+
+`.as-sheet-root` est à z-index 10005 : au-dessus du studio (10003-10004), sous sa
+visite guidée (10009).
+
 **Piège :** le contenu est monté un rendu *après* `open`. Un effet sur `[open]`
 qui lit `ref.current` y trouve `null`. Utiliser un état :
 `const [el, setEl] = useState(null)` puis `ref={setEl}`.

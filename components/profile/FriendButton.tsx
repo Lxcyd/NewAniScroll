@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import {
   FRIENDS_ERROR_EVENT,
   friendAction,
@@ -145,10 +146,16 @@ function Buttons({
 
   if (state === "out")
     return (
-      <button type="button" disabled={busy} onClick={() => run("remove")} className={`group ${quiet}`}>
+      <button
+        type="button"
+        disabled={busy}
+        /* Au doigt, pas de survol pour annoncer « Annuler » : le premier appui le montre. */
+        onClick={() => (isTouchUI() && !armed ? setArmed(true) : run("remove"))}
+        className={`group ${quiet}`}
+      >
         <PersonIcon />
-        <span className="group-hover:hidden">{t("profile.friends.sent")}</span>
-        <span className="hidden group-hover:inline">{t("profile.friends.cancel")}</span>
+        <span className={armed ? "hidden" : "[@media(hover:hover)]:group-hover:hidden"}>{t("profile.friends.sent")}</span>
+        <span className={armed ? "" : "hidden [@media(hover:hover)]:group-hover:inline"}>{t("profile.friends.cancel")}</span>
       </button>
     );
 

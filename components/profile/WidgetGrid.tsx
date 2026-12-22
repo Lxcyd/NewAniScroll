@@ -17,6 +17,8 @@ import {
   type GridItem,
 } from "@/lib/profile/grid";
 import { lazyBlock } from "./widgets/lazy";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 /* Le panneau de réglages n'existe qu'en édition : son code (et celui de ses
    listes déroulantes) se charge à l'entrée en édition, pas avec la page
    (26/11/2026, passe vitesse). */
@@ -245,6 +247,11 @@ export default function WidgetGrid({
   removable = true,
 }: Props) {
   const { t } = useTranslation();
+  const touch = useTouchUI();
+  /** Un lacher de bloc produit aussi un clic : il ne doit pas ouvrir ses reglages. */
+  const droppedAt = useRef(0);
+  /* Le bloc du panneau, garde pendant qu'il redescend. */
+  const lastSettings = useRef<string | null>(null);
   const boundsOf = useCallback(
     (id: string) => limits?.(id) ?? DEFAULT_BOUNDS,
     [limits],
@@ -360,7 +367,7 @@ export default function WidgetGrid({
      panneau arrêtent tous deux la propagation du pointerdown — c'est leur
      `draggableCancel` — donc l'écouteur ne les voit jamais. */
   useEffect(() => {
-    if (!settings) return;
+    if (!settings || touch) return; // au doigt, un panneau : il se ferme lui-meme
     const away = () => setSettings(null);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSettings(null);
@@ -371,7 +378,7 @@ export default function WidgetGrid({
       window.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", onKey);
     };
-  }, [settings]);
+  }, [settings, touch]);
   useEffect(() => {
     if (!editing) setSettings(null);
     else WidgetSettings.preload().catch(() => {});
@@ -413,7 +420,7 @@ export default function WidgetGrid({
   const NAV_CLEARANCE = 96;
   const BOTTOM_MARGIN = 16;
   useEffect(() => {
-    if (!settings) return;
+    if (!settings || touch) return;
     const id = requestAnimationFrame(() => {
       const el = panelRef.current;
       const host = hostRef.current;
@@ -436,7 +443,7 @@ export default function WidgetGrid({
       if (delta) (scroller ?? window).scrollBy({ top: delta, behavior: "smooth" });
     });
     return () => cancelAnimationFrame(id);
-  }, [settings]);
+  }, [settings, touch]);
 
   /* La disposition en cours est lue dans un ref pendant un glissement : les
      handlers sont posés une fois sur window et ne doivent pas dépendre d'un
@@ -479,6 +486,7 @@ export default function WidgetGrid({
     document.documentElement.classList.remove("as-dragging");
     setDrag(null);
     setOffset({ dx: 0, dy: 0 });
+    if (d) droppedAt.current = performance.now();
     if (d) onLayout(compact(layoutRef.current));
     setLive(null);
   }, [onLayout, width]);
@@ -942,6 +950,90 @@ export default function WidgetGrid({
     };
   }, [waiting, scrolled, editing, gridIds]);
 
+  /* LES REGLAGES AU DOIGT : tout ce que portent les coins de la carte, en un
+     panneau. Nom, taille, contenu, reglages, retrait. */
+  function touchPanel() {
+    if (settings) lastSettings.current = settings;
+    const id = settings ?? lastSettings.current;
+    const it = id ? layoutRef.current.find((o) => o.i === id) : null;
+    const chrome = it ? renderBlock(it.i) : null;
+    const close = () => setSettings(null);
+    if (!it || !chrome) return <Sheet open={false} onClose={close}>{null}</Sheet>;
+    const b = boundsOf(it.i);
+    const step = (dw: number, dh: number) => onLayout(resizeItem(layoutRef.current, it.i, it.w + dw, it.h + dh, b));
+    const can = (dw: number, dh: number) => {
+      const [w, h] = clampSize(it.w + dw, it.h + dh, b);
+      return w !== it.w || h !== it.h;
+    };
+    const stepper = (label: string, value: number, dw: number, dh: number) => (
+      <div className="flex flex-1 items-center justify-between gap-2 rounded-xl bg-white/[0.05] p-1.5 pl-3">
+        <span className="font-karla text-[13px] text-white/60">{label}</span>
+        <span className="flex items-center">
+          <button type="button" className="grid h-11 w-10 place-items-center text-xl disabled:opacity-25" aria-label={`${label} −`} disabled={!can(-dw, -dh)} onClick={() => step(-dw, -dh)}>−</button>
+          <span className="min-w-[1.25rem] text-center font-outfit font-bold tabular-nums">{value}</span>
+          <button type="button" className="grid h-11 w-10 place-items-center text-xl disabled:opacity-25" aria-label={`${label} +`} disabled={!can(dw, dh)} onClick={() => step(dw, dh)}>+</button>
+        </span>
+      </div>
+    );
+    return (
+      <Sheet open={editing && !!settings} onClose={close} title={chrome.title} contentClassName="px-3 pb-4">
+        <div className="flex flex-col gap-2 px-2 pb-2">
+          {onRename ? (
+            <input
+              value={chrome.name ?? ""}
+              onChange={(e) => onRename(it.i, e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              placeholder={chrome.defaultName ?? ""}
+              maxLength={48}
+              enterKeyHint="done"
+              aria-label={t("profile.widgets.rename")}
+              className="h-12 w-full rounded-xl bg-white/[0.06] px-3 text-white outline-none placeholder:text-white/35 focus:ring-1 focus:ring-action"
+            />
+          ) : null}
+          <div className="flex gap-2">
+            {b.square ? (
+              stepper(t("profile.widgets.size"), it.w, 1, 1)
+            ) : (
+              <>
+                {stepper(t("profile.widgets.width"), it.w, 1, 0)}
+                {stepper(t("profile.widgets.height"), it.h, 0, 1)}
+              </>
+            )}
+          </div>
+          {chrome.editor ? (
+            <button
+              type="button"
+              className="as-sheet-btn"
+              onClick={() => {
+                close();
+                setContentEdit(it.i);
+              }}
+            >
+              {chrome.editor.label}
+            </button>
+          ) : null}
+        </div>
+        <WidgetSettings bare options={options?.(it.i) ?? []} onOption={(key, value) => onOption?.(it.i, key, value)} onClose={close} />
+        {removable ? (
+          <div className="px-2 pt-2">
+            <button
+              type="button"
+              className="as-sheet-btn w-full !text-[#ff8fa3]"
+              onClick={() => {
+                close();
+                onLayout(compact(layoutRef.current.filter((o) => o.i !== it.i)));
+              }}
+            >
+              {t("profile.widgets.remove")}
+            </button>
+          </div>
+        ) : null}
+      </Sheet>
+    );
+  }
+
   return (
     <div ref={hostRef} className={`relative w-full ${drag ? "as-grid-dragging" : ""}`} style={{ height }}>
       {/* Où le bloc tombera s'il est lâché maintenant — pour un déplacement
@@ -1007,6 +1099,16 @@ export default function WidgetGrid({
                redimensionnement (dans startDrag) et le moins — ce qui est
                exactement le rôle du `draggableCancel` de la bibliothèque. */
             onPointerDown={(e) => startDrag(it.i, "move", e)}
+            /* Au doigt : un appui bref ouvre les reglages du bloc (les icones de
+               28 px ne tiennent pas dans une case de telephone), un appui long
+               l'attrape. */
+            onClick={
+              touch && editing && contentEdit !== it.i
+                ? () => {
+                    if (performance.now() - droppedAt.current > 400) setSettings(it.i);
+                  }
+                : undefined
+            }
             /* `as-widget` fait de la carte un CONTENEUR DE REQUETE (styles/
                globals.css) : le contenu d'un bloc peut alors grandir avec la
                taille qu'on lui a donnee, sans que ni la grille ni le bloc n'aient
@@ -1141,7 +1243,7 @@ export default function WidgetGrid({
                     le champ démarre le glissement de la carte qui le porte, et
                     on ne peut jamais poser le curseur. Même raison que pour le
                     moins et le coin. */}
-                {editing && onRename ? (
+                {editing && onRename && !touch ? (
                   <input
                     value={chrome.name ?? ""}
                     onChange={(e) => onRename(it.i, e.target.value)}
@@ -1208,7 +1310,7 @@ export default function WidgetGrid({
                 seconde pastille sur une carte qui en a déjà une, celle de la
                 couleur du bloc, et se lirait comme un élément du bloc plutôt
                 que comme une commande. */}
-            {editing && removable ? (
+            {editing && removable && !touch ? (
               <button
                 type="button"
                 /* Le `draggableCancel` du moins : sans lui, appuyer dessus
@@ -1237,7 +1339,7 @@ export default function WidgetGrid({
             {/* Les réglages du bloc. Même boîte de 28 px que le moins, posée
                 juste à sa gauche (`right-7`) : les deux commandes du coin se
                 lisent comme une paire, pas comme deux trouvailles. */}
-            {editing ? (
+            {editing && !touch ? (
               <button
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -1257,7 +1359,7 @@ export default function WidgetGrid({
 
             {/* Le crayon, à gauche de la roue (`right-14`), même boîte de 28 px :
                 il édite le CONTENU du bloc, la roue en règle l'affichage. */}
-            {editing && chrome.editor ? (
+            {editing && chrome.editor && (!touch || contentEdit === it.i) ? (
               <button
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -1268,7 +1370,7 @@ export default function WidgetGrid({
                 aria-label={chrome.editor.label}
                 aria-pressed={contentEdit === it.i}
                 title={chrome.editor.label}
-                className={`absolute right-14 top-0 z-[2] flex h-7 w-7 items-start justify-end p-[7px] transition-colors ${
+                className={`absolute ${touch ? "right-0" : "right-14"} top-0 z-[2] flex h-7 w-7 items-start justify-end p-[7px] transition-colors ${
                   contentEdit === it.i ? "text-action" : "text-white/60 hover:text-white"
                 }`}
               >
@@ -1284,7 +1386,7 @@ export default function WidgetGrid({
               <div
                 onPointerDown={(e) => startDrag(it.i, "resize", e)}
                 title={t("profile.widgets.resize")}
-                className="absolute bottom-0 right-0 flex h-7 w-7 cursor-nwse-resize items-end justify-end p-[7px]"
+                className="as-widget-corner absolute bottom-0 right-0 flex h-7 w-7 cursor-nwse-resize items-end justify-end p-[7px]"
                 style={{ touchAction: "none" }}
               >
                 <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" className="h-3 w-3 text-white/60">
@@ -1324,8 +1426,9 @@ export default function WidgetGrid({
           Sa largeur suit la carte, entre 240 et 320 px — un bloc de quatre
           colonnes n'a pas besoin d'un panneau de 1 000 px de large. (180-260
           jusqu'au 25/10/2026, élargi avec ses textes : illisible, dit Luc.) */}
+      {touch ? touchPanel() : null}
       {(() => {
-        const it = editing && settings ? shown.find((o) => o.i === settings) : null;
+        const it = editing && settings && !touch ? shown.find((o) => o.i === settings) : null;
         if (!it) return null;
         const rect = livePixels(it);
         const w = Math.max(240, Math.min(320, rect.width - 16));

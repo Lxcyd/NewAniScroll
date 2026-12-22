@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import FramedAvatar from "@/components/profile/FramedAvatar";
 import { AVATAR_FOCUS_Y, AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, type AvatarCrop } from "@/lib/profile/dressing";
 
@@ -53,7 +54,18 @@ export default function AvatarCropper({
   const box = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ px: number; py: number; x: number; y: number; size: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const stop = () => {
+  const touch = useTouchUI();
+  /* Deux doigts : l'ecart zoome (la molette du PC). */
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; zoom: number } | null>(null);
+  const lastTap = useRef(0);
+  const gap2 = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
+  const stop = (e: React.PointerEvent) => {
+    fingers.current.delete(e.pointerId);
+    pinch.current = null;
     drag.current = null;
     setDragging(false);
   };
@@ -77,9 +89,9 @@ export default function AvatarCropper({
   const zoomPct = ((c.zoom - AVATAR_ZOOM_MIN) / (AVATAR_ZOOM_MAX - AVATAR_ZOOM_MIN)) * 100;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-white/[0.035] px-4 py-3 ring-1 ring-white/10">
+    <div className="as-crop flex flex-col gap-3 rounded-2xl bg-white/[0.035] px-4 py-3 ring-1 ring-white/10">
       {/* L'aperçu. */}
-      <div className="flex flex-col items-center gap-2">
+      <div className="as-crop-view flex flex-col items-center gap-2">
         <div className="relative grid h-40 w-40 place-items-center">
           <FramedAvatar src={src} name={name} crop={c} px={384} sizeClass="h-36 w-36" textClass="text-5xl" />
           <div
@@ -91,13 +103,34 @@ export default function AvatarCropper({
             onPointerDown={(e) => {
               if (!src) return;
               e.currentTarget.setPointerCapture(e.pointerId);
+              fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (fingers.current.size === 2) {
+                pinch.current = { d: gap2(), zoom: c.zoom };
+                drag.current = null;
+                return;
+              }
+              if (e.pointerType === "touch") {
+                /* Double appui : recentre (Safari n'envoie pas de `dblclick` ici). */
+                if (e.timeStamp - lastTap.current < 300) {
+                  lastTap.current = 0;
+                  onCrop(null);
+                  return;
+                }
+                lastTap.current = e.timeStamp;
+              }
               const r = e.currentTarget.getBoundingClientRect();
               drag.current = { px: e.clientX, py: e.clientY, x: c.x, y: c.y, size: r.width };
               setDragging(true);
             }}
             onPointerMove={(e) => {
+              if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (pinch.current && fingers.current.size === 2) {
+                set({ ...cur.current, zoom: (pinch.current.zoom * gap2()) / pinch.current.d });
+                return;
+              }
               const d = drag.current;
               if (!d) return;
+              if (Math.hypot(e.clientX - d.px, e.clientY - d.py) > 8) lastTap.current = 0;
               const k = 140 / (cur.current.zoom / 100);
               set({
                 ...cur.current,
@@ -153,7 +186,7 @@ export default function AvatarCropper({
           </div>
         </div>
         <span className="text-center font-karla text-[11px] leading-snug text-white/40">
-          {t("profile.studioAvatarCropHint")}
+          {t(touch ? "profile.studioAvatarCropHintTouch" : "profile.studioAvatarCropHint")}
         </span>
       </div>
 
@@ -187,7 +220,7 @@ export default function AvatarCropper({
               aria-label={t("profile.studioAvatarZoom")}
             />
           </span>
-          <span className="w-11 shrink-0 text-right font-karla text-[12px] font-bold tabular-nums text-white/80">
+          <span className="as-crop-pct w-11 shrink-0 text-right font-karla text-[12px] font-bold tabular-nums text-white/80">
             {Math.round(c.zoom)} %
           </span>
           {/* Recentrer, au bout du zoom : la remise à zéro suit le réglage. */}
@@ -196,6 +229,7 @@ export default function AvatarCropper({
             onClick={() => onCrop(null)}
             disabled={!crop}
             title={t("profile.studioAvatarRecenter")}
+            aria-label={t("profile.studioAvatarRecenter")}
             className={pill}
           >
             <ArrowPathIcon className="h-4 w-4" strokeWidth={1.8} />

@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 5 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 6 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-22 — Lot 5 : profil et studio au doigt (reglages des blocs, badges et calendrier en panneau, menu du studio extensible, cadrage au pincement) ; studio illisible sur tablette en hauteur et sans barre en paysage corrige
 - 2026-12-22 — Lot 4 : navigation et listes (filtres de recherche, Decouvrir au-dessus de la barre, jours du programme colles et glissables, Ma liste en panneaux, notices qui ne couvrent plus rien) ; annees 2025-2027 absentes du filtre
 - 2026-12-22 — Lot 3 : le lecteur au doigt (appuis, glissement, plein ecran en tournant, menus du bas, salon) ; le menu Parametres du telephone ne montrait que « Vitesse »
 - 2026-12-22 — Fiche qui plantait sur iPhone : lecteur YouTube monte sur chaque fiche avec un iframe de 71 600 px ; plus rien sans appui, taille normale au doigt

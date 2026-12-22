@@ -1,3 +1,4 @@
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GridSkeleton } from "./TabSkeletons";
 import { useTranslation } from "react-i18next";
@@ -1134,7 +1135,8 @@ export default function ProfileOverview({
    */
   function widgetOptions(id: string): WidgetOption[] {
     const def = blockDef(id);
-    return blockOptions(id).map((o) => {
+    /* « Bulles au survol » : au doigt, un jour du calendrier ouvre un panneau. */
+    return blockOptions(id).filter((o) => o.key !== "calBubbles" || !isTouchUI()).map((o) => {
       const common = {
         key: o.key,
         label: t(`profile.widgets.options.${o.key}`),

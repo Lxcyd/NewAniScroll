@@ -17,5 +17,6 @@ Fait = vérifié au banc et à l'œil. Une ligne ne passe à « fait » qu'aprè
 | Accueil, découvrir, recherche, programme, catalogues, historique | fait (lot 4) | `mobile-listes.mjs` |
 | Ma liste : trier et filtrer, listes, couleur, tirage | fait (lot 4) | Formats et saisons à revoir avec un vrai compte |
 | Notices | fait (lot 4) | |
-| Profil, studio | à faire (lot 5) | |
+| Profil : onglets, blocs, badges, calendrier, musique | fait (lot 5) | `mobile-profil.mjs` ; amis et favoris à revoir avec un vrai compte |
+| Studio du profil | fait (lot 5) | Clavier, pincement et bibliothèque de cadres à confirmer en vrai |
 | Paramètres, compte, admin, synchronisation | à faire (lot 6) | Relire le compte au retour au premier plan |

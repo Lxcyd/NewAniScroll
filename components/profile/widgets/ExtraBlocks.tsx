@@ -1947,6 +1947,8 @@ function ThemeEditor({
               /* Toute la carte se saisit (03/11/2026, Luc), sauf la croix. */
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                /* Au doigt, seule la poignee attrape : le reste de la ligne fait defiler. */
+                if (e.pointerType === "touch" && !(e.target as HTMLElement).closest("[data-grip]")) return;
                 e.preventDefault();
                 e.stopPropagation();
                 if (bodyRef.current) startRowDrag(bodyRef.current, e.pointerId, i, e.clientY, move);
@@ -1958,7 +1960,7 @@ function ThemeEditor({
               className="as-swap-row group/row flex min-w-0 cursor-grab touch-none select-none items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-[5px] hover:border-white/10 hover:bg-white/[0.065]"
             >
               <span
-                className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60"
+                data-grip className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60"
               >
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden>
                   <circle cx="9" cy="6" r="1.6" />
@@ -2131,6 +2133,8 @@ export function AffinityEditor({
               /* Toute la carte se saisit, sauf la case. */
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                /* Au doigt, seule la poignee attrape : le reste de la ligne fait defiler. */
+                if (e.pointerType === "touch" && !(e.target as HTMLElement).closest("[data-grip]")) return;
                 e.preventDefault();
                 e.stopPropagation();
                 if (bodyRef.current) startRowDrag(bodyRef.current, e.pointerId, i, e.clientY, move);
@@ -2138,7 +2142,7 @@ export function AffinityEditor({
               style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}
               className="as-swap-row group/row flex min-w-0 cursor-grab touch-none select-none items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-[5px] hover:border-white/10 hover:bg-white/[0.065]"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60">
+              <span data-grip className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden>
                   <circle cx="9" cy="6" r="1.6" />
                   <circle cx="15" cy="6" r="1.6" />

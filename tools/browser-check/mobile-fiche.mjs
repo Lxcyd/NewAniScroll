@@ -167,7 +167,7 @@ const images = async (t, v) => {
   if (!(await t.lis(`!!${vignette}`))) return v("une image a ouvrir", false);
   await t.lis(`(${vignette}.scrollIntoView({block:"center",behavior:"instant"}),0)`);
   await dors(700);
-  await t.touche(".as-trailer-cover");
+  await t.touche(vignette);
   v("l'image s'ouvre en plein ecran", await t.attends("document.querySelector('.as-viewer')", 4000));
   await dors(1500);
   await photo(t, "image-ouverte");

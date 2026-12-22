@@ -55,6 +55,16 @@ l'ajoute à un lien. Au-delà de 120 px de haut, rien ne bouge.
 pixels à gauche (Safari), ce qui défile déjà à l'horizontale, les champs, et tout
 ce qui porte `data-no-swipe`. La barre d'onglets reste le chemin sans geste.
 
+## Profil et studio
+
+- Un bloc en réorganisation : appui = réglages en panneau, appui long = déplacer,
+  coin = agrandir. Un lâcher produit aussi un clic : `droppedAt` l'ignore.
+- Listes à réordonner : `data-drag-row` sur la ligne (elle défile), `data-grip`
+  sur la poignée (elle attrape).
+- Le menu du studio s'agrandit par sa poignée (appui ou glisser) et monte seul
+  au-dessus du clavier (`data-kb`, `--as-studio-kb`).
+- Cadrage de l'avatar : un doigt cadre, deux doigts zooment, double appui recentre.
+
 ## Règles
 
 - Cible d'au moins 44 px, champ de saisie d'au moins 16 px (sinon Safari zoome).

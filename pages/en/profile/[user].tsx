@@ -74,6 +74,7 @@ import {
 import type { HistoryRow } from "@/lib/profile/history";
 import { trailersFor } from "@/lib/db/anime";
 import ProfileTabs from "@/components/profile/ProfileTabs";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import FriendButton from "@/components/profile/FriendButton";
 /* Liste, Stats, Badges : hors du chunk d'entree, precharges au repos (cf.
    components/profile/lazyTabs.ts). */
@@ -453,6 +454,21 @@ function ProfileView({
     setTab(key);
     ecrireOnglet(key);
   }, [markSwitch]);
+  const panelsRef = useRef<HTMLDivElement>(null);
+  const hasFriends = !!identity.tag;
+  const tabKeys = useMemo(() => ["overview", "list", ...(hasFriends ? ["friends"] : []), "stats", "badges"], [hasFriends]);
+  useSwipeTabs(
+    panelsRef,
+    tabKeys,
+    tab,
+    (key) => {
+      changeTab(key);
+      /* Le nouvel onglet commence a son debut, barre d'onglets en vue. */
+      const top = (panelsRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 140;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    },
+    !picker,
+  );
   /* Sur quoi l'onglet « Ma liste » s'ouvre quand on n'y arrive pas en cliquant
      dessus mais en cliquant une colonne de l'histogramme des notes. Un objet
      neuf à chaque clic : c'est son identité qui rejoue le filtre, donc cliquer
@@ -657,6 +673,8 @@ function ProfileView({
           {!isOwner && identity.tag ? <FriendButton tag={identity.tag} /> : null}
         </div>
 
+        {/* Au doigt : glisser d'un onglet a l'autre (docs/mobile/GESTES.md). */}
+        <div ref={panelsRef}>
         {kt.skeleton("overview") ? <GridSkeleton layout={skeletonLayout(!!isOwner, undefined, profileLayout ?? null)} /> : null}
         {kt.mounted("overview") ? (
           <KeepAlivePanel {...kt.panel("overview")}>
@@ -754,6 +772,7 @@ function ProfileView({
             />
           </KeepAlivePanel>
         ) : null}
+        </div>
         </div>
         </div>
       </div>

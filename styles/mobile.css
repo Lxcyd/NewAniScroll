@@ -173,7 +173,28 @@
    W < 768 && H > W) : profil en haut, menu ouvert dessous, barre des reglages
    en bas. Les conteneurs du studio sont places en classes Tailwind qui lisent
    les variables du bureau ; ici on les recale sur la pile. */
-@media (max-width: 767px) and (orientation: portrait) {
+@media (max-width: 1023px) and (orientation: portrait) {
+  /* Agrandi par sa poignee, ou pousse par le clavier. */
+  .as-scene-ui-left[data-tall],
+  .as-scene-ui-left[data-kb] {
+    top: var(--as-scene-top) !important;
+  }
+  .as-scene-ui-left[data-kb] {
+    bottom: calc(var(--as-studio-kb, 0px) + 8px) !important;
+    z-index: 40;
+  }
+  /* Badges : les places et la grille defilent ensemble, la grille n'avait
+     presque plus de hauteur. */
+  .as-badge-picker,
+  .as-badge-picker > section {
+    flex: none;
+  }
+  .as-badge-picker .as-scroller {
+    overflow: visible;
+  }
+  .as-badge-picker .h-28 {
+    height: 6rem;
+  }
   /* Le menu ouvert : sous le profil, au-dessus de la barre. */
   .as-scene-ui-left {
     top: var(--as-scene-menu-top) !important;
@@ -204,6 +225,63 @@
   }
   .as-scene-ui-top {
     padding-top: env(safe-area-inset-top);
+  }
+}
+/* Couche (telephone) : la barre garde la geometrie du bureau, ses cases
+   defilent. */
+@media (max-width: 1023px) and (orientation: landscape) {
+  .as-scene-menus {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .as-scene-menus > .as-scene-box:not(.flex-none) {
+    flex: 0 0 auto;
+    min-width: 132px;
+  }
+}
+@media (max-height: 500px) and (max-width: 1023px) {
+  /* La colonne est etroite : la phrase debordait de sa carte. */
+  .as-layout-hint {
+    display: none;
+  }
+}
+/* Telephone : le cadrage de l'avatar tient sur une rangee (l'image a gauche, la
+   consigne et le zoom a droite), sinon la liste des personnages disparait. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .as-crop {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 4px;
+    align-content: center;
+    padding-block: 6px;
+  }
+  .as-crop-view {
+    display: contents;
+  }
+  .as-crop-view > div {
+    zoom: 0.58;
+    grid-row: span 2;
+  }
+  .as-crop-view > span {
+    align-self: end;
+    text-align: left;
+    font-size: 12.5px;
+  }
+  .as-crop > div:last-child {
+    align-self: center;
+  }
+  .as-crop label,
+  .as-crop-pct {
+    display: none;
+  }
+  /* « Recentrer » garde sa fleche : son texte mangeait le curseur. */
+  .as-crop > div:last-child button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
   }
 }
 
@@ -241,6 +319,12 @@
   }
   input[type="range"] {
     min-height: 32px;
+  }
+  /* Curseur pose sur un rail de 16 px : il deborde autant en haut qu'en bas,
+     sinon le bouton tombe sous le rail. */
+  .as-range input[type="range"] {
+    inset: -8px 0;
+    height: 32px;
   }
 }
 
@@ -295,7 +379,7 @@
 .as-sheet-root {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: 10005; /* au-dessus du studio (10003-10004) */
   overscroll-behavior: contain;
 }
 .as-sheet-root:not([data-open]) {
@@ -1379,5 +1463,172 @@ body[data-fiche-tabs] {
   .as-toast-page {
     left: 16px;
     width: auto !important;
+  }
+}
+
+/* ── Profil ───────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  /* Une banniere en bandeau fait ~80 px de haut sur telephone, la barre du site
+     64 : le pseudo passait dessous. L'image entiere commence sous la barre, son
+     halo remplit le haut. */
+  .as-hero-measured {
+    margin-top: calc(60px + env(safe-area-inset-top));
+  }
+  .as-hero-measured .as-hero-tools {
+    top: 8px;
+  }
+}
+@media (max-width: 1023px) {
+  /* La case de musique au-dessus de la barre d'onglets. */
+  body.has-tabbar .as-music-corner {
+    right: 14px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-profile-tabs > button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .as-hero-tools > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .as-friend-x {
+    min-width: 40px;
+    height: 40px;
+    top: 0;
+    right: 0;
+    opacity: 1;
+  }
+  /* Les fleches des blocs gardent leur dessin, la zone d'appui grandit. */
+  [data-widget] button.h-7:not(.absolute),
+  [data-widget] button.h-6:not(.absolute) {
+    position: relative;
+  }
+  [data-widget] button.h-7::after,
+  [data-widget] button.h-6::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+/* Studio : pas de barre du site au-dessus du profil, la bande remonte. */
+.as-stage.is-fixed .as-hero-measured {
+  margin-top: 0;
+}
+/* Le voile du menu Widgets (autre onglet ouvert) : une teinte, pas de flou. */
+@media (hover: none) and (pointer: coarse) {
+  [data-widgets-veil].backdrop-blur-\[2\.5px\] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(12 13 16 / 0.4);
+  }
+}
+/* Tablette en hauteur : deux blocs par rangee dans la bibliotheque. */
+@media (min-width: 600px) and (max-width: 1023px) and (orientation: portrait) {
+  .as-widget-lib {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* La poignee du menu du studio (montee au doigt seulement). */
+.as-studio-grip {
+  display: none;
+}
+@media (max-width: 1023px) and (orientation: portrait) {
+  .as-studio-grip {
+    display: grid;
+    place-items: center;
+    flex: none;
+    height: 22px;
+    margin-bottom: -12px;
+    position: relative;
+    z-index: 11;
+    touch-action: none;
+  }
+  .as-studio-grip::before {
+    content: "";
+    width: 38px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.24);
+  }
+  .as-studio-grip::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0 -2px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Commandes du studio : la zone d'appui grandit, pas le dessin. */
+  .as-scene-ui-top button {
+    min-height: 40px;
+    padding-inline: 18px;
+    font-size: 13px;
+  }
+  .as-scene-ui-left button:is(.h-7, .h-6):not(.absolute),
+  .as-scene-ui-bottom button.h-7 {
+    position: relative;
+  }
+  .as-scene-ui-left button:is(.h-7, .h-6):not(.absolute)::after,
+  .as-scene-ui-left .as-badge-x::after,
+  .as-scene-ui-bottom button.h-7::after {
+    content: "";
+    position: absolute;
+    inset: -9px -4px;
+  }
+  /* Sous 16 px, Safari zoome la page a la saisie. */
+  .as-scene-ui-left input:not([type="range"]) {
+    font-size: 16px;
+  }
+  .as-widget-set input[type="text"] {
+    font-size: 16px;
+  }
+}
+/* Menus des reglages de blocs, en panneau. */
+.as-dd-touch button {
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.as-widget-set .le-dd-trigger {
+  min-height: 44px;
+  font-size: 15px;
+}
+.as-widget-set input[type="text"] {
+  min-height: 40px;
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Le coin qui agrandit un bloc : attrapable sans viser. */
+  .as-widget-corner {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Lignes a reordonner (generiques, amis) : la poignee attrape, la ligne defile. */
+  [data-drag-row] {
+    touch-action: pan-y !important;
+  }
+  [data-drag-row] [data-grip] {
+    position: relative;
+    touch-action: none;
+  }
+  [data-drag-row] [data-grip]::after {
+    content: "";
+    position: absolute;
+    inset: -20px -10px;
+  }
+  /* La croix d'un personnage en edition. */
+  [data-char] > button::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+/* Ecrans etroits : « Beta » touchait la cloche. */
+@media (max-width: 379px) {
+  .as-navbar .as-logo-beta {
+    display: none;
   }
 }

@@ -885,6 +885,9 @@
     },
     "widgets": {
       "add": "Add a block",
+      "size": "Size",
+      "width": "Width",
+      "height": "Height",
       "addWidget": "Add a widget",
       "rearrange": "Rearrange",
       "done": "Done",
@@ -1490,6 +1493,10 @@
     "studioKind_badges": "Badges",
     "studioBadgesSection": "Featured badges",
     "studioBadgesHint": "Drag up to {{max}} badges onto the slots (or click them): they show next to your name, in that order.",
+    "studioMenuBigger": "Enlarge the menu",
+    "studioMenuSmaller": "Shrink the menu",
+    "studioBadgesHintTouch": "Tap up to {{max}} badges: they show next to your name, in that order.",
+    "studioAvatarCropHintTouch": "Drag to frame · pinch to zoom · double-tap to recenter",
     "studioBadgesDrop": "Drop a badge here",
     "studioBadgesRemove": "Remove {{name}}",
     "studioBadgesSearch": "Search a badge…",
@@ -1711,6 +1718,7 @@
       "widgets": {
         "title": "Widgets",
         "body": "Add blocks from the menu: stats, calendar, bingo, favourites… On your profile, grab a block to move it, drag its corner to resize it, and its gear sets its options.",
+        "bodyTouch": "Add blocks from the menu: stats, calendar, bingo, favourites… On your profile, tap a block to open its settings, hold it to move it, drag its corner to resize it.",
         "spot": "Drag the blocks to arrange them"
       },
       "avatar": {

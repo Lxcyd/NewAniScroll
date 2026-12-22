@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useScrollMemory } from "@/lib/profile/scrollMemory";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { SparklesIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { BY_ID } from "@/lib/badges/catalog";
 import BadgeDefs from "./badges/BadgeDefs";
@@ -82,6 +83,7 @@ export default function BadgePicker({
       void import("@/lib/badges/facts").then((f) => f.recordFlag("pinMythic")).catch(() => {});
     }
   };
+  const touch = useTouchUI();
   const [over, setOver] = useState<number | null>(null);
   const full = chosen.length >= FEATURED_MAX;
   /* Le menu Badges du studio : sa liste retrouve sa hauteur à la réouverture
@@ -132,7 +134,7 @@ export default function BadgePicker({
      consigne et les trois places), dessous ce dans quoi on pioche (le menu de
      rareté et la grille, seule partie qui défile). */
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="as-badge-picker flex min-h-0 flex-1 flex-col gap-3">
       <BadgeDefs />
       <section className="grid shrink-0 gap-3 rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.07]">
       {hint}
@@ -186,14 +188,14 @@ export default function BadgePicker({
                     title={t("profile.studioBadgesRemove", {
                       name: nameOf(id)
                     })}
-                    className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+                    className="as-badge-x absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
                   >
                     <XMarkIcon className="h-4 w-4" />
                   </button>
                 </>
               ) : (
-                <span className="font-karla text-xs text-white/40">
-                  {t("profile.studioBadgesDrop")}
+                <span className={touch ? "font-outfit text-2xl font-bold text-white/20" : "font-karla text-xs text-white/40"}>
+                  {touch ? i + 1 : t("profile.studioBadgesDrop")}
                 </span>
               )}
             </div>

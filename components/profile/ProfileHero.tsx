@@ -1070,7 +1070,7 @@ export default function ProfileHero({
         /* `pointer-events-none` : réduite, la case garde sa boîte de 240 px
            (elle rétrécit en transform) et cette boîte vide bloquait la molette.
            Seule la case visible reprend le pointeur (MusicCard). */
-        <div ref={sceneCard} className="pointer-events-none fixed bottom-6 right-6 z-40">
+        <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <MusicCard
             className="h-[240px] w-[240px]"
             art={
@@ -1132,7 +1132,7 @@ export default function ProfileHero({
           petit carré hors survol. Seulement sans musique : celle-ci a déjà sa
           case, et la vidéo se tait sous elle. Hors studio : il a la sienne. */}
       {(trailer || (video && !!banner.url)) && showCard && !banner.music ? (
-        <div ref={sceneCard} className="pointer-events-none fixed bottom-6 right-6 z-40">
+        <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <MusicCard
             className="h-[240px] w-[240px]"
             art={
@@ -1189,7 +1189,7 @@ export default function ProfileHero({
            lumière d'ambiance, lecture au centre, volume en haut à droite. La
            bande-annonce y est aussi, comme les autres. Les bornes et le fondu
            du studio valent pour elle (YouTubeMusic pilote le lecteur). */
-        <div ref={sceneCard} className="pointer-events-none fixed bottom-6 right-6 z-40">
+        <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <YouTubeMusic
             /* Remonté au retour du studio : pas de départ muet d'office, c'est
                l'effet du retour (`setSound`) qui relance — ou non, selon ce
@@ -1300,7 +1300,7 @@ export default function ProfileHero({
       <div
         className={`relative w-full overflow-hidden ${
           asPage ? "as-hero-band" : "as-hero-band-slim"
-        }`}
+        }${bandStyle ? " as-hero-measured" : ""}`}
         /* `svh` : la hauteur de l'écran barre d'adresse comprise, sinon sur un
            téléphone le bas de l'identité passe sous la barre au chargement.
            MOINS 6,5 rem : les onglets dépassent en bas du premier écran et
@@ -1359,7 +1359,7 @@ export default function ProfileHero({
             `z-20`, AU-DESSUS de l'identité (`z-10`, posée après) : en vitrine,
             sa boîte pleine largeur remonte jusqu'ici une fois les badges sous
             le pseudo, et avalait le clic du bouton bannière (16/10/2026). */}
-        <div className="absolute right-3 top-[4.75rem] z-20 flex flex-wrap items-center justify-end gap-2 md:right-6">
+        <div className="as-hero-tools absolute right-3 top-[4.75rem] z-20 flex flex-wrap items-center justify-end gap-2 md:right-6">
           {/* Plus de pastille « Bannière — <anime> » (26/11/2026, Luc) : le
               nom de l'image ne s'affiche plus sur les profils. */}
           {/* Plus d'icône de son ici (17/10/2026) : la musique YouTube se

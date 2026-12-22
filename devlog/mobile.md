@@ -2,6 +2,29 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Lot 5 : profil et studio
+
+**Fait :** glisser entre les onglets du profil ; badges, jour du calendrier et
+réglages d'un bloc en panneau ; case de musique qui s'ouvre d'un appui ; studio
+utilisable au doigt (menu extensible, clavier, listes en panneau, cadrage par
+pincement). Banc : `tools/browser-check/mobile-profil.mjs`.
+
+**Bugs trouvés**
+- Le pseudo et l'avatar passaient sous la barre du site quand la bannière est un
+  bandeau.
+- **Studio sur tablette en hauteur : le menu recouvrait le profil ; téléphone
+  couché : la barre des menus n'avait plus de hauteur**, on ne pouvait plus en
+  changer. `sceneGeometry` empile désormais tout écran en hauteur sous 1024 px, et
+  prend la colonne du bureau en largeur.
+- Studio sur téléphone : le cadrage de l'avatar et les places des badges
+  mangeaient la liste à choisir.
+- Curseurs (`.as-range`) : au doigt, le bouton tombait 8 px sous son rail, à cause
+  de la hauteur minimale de 32 px ajoutée plus tôt.
+- Les croix visibles au survol seulement (avatars importés) ne l'étaient jamais.
+
+**Leçon :** un écouteur « appui ailleurs » sur `window` ferme aussi quand on
+touche l'intérieur d'un panneau, qui est porté par `body` : le couper au doigt.
+
 ## 2026-12-22 — Lot 4 : navigation et listes
 
 **Fait :** filtres de recherche en panneau, avec les filtres actifs retirables sous

@@ -12,6 +12,7 @@ import ProfileHero, {
 } from "@/components/profile/ProfileHero";
 import type { ListFocus } from "@/components/profile/ProfileList";
 import ProfileTabs from "@/components/profile/ProfileTabs";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import ProfileAside from "@/components/profile/ProfileAside";
 import ProfileOverview, { skeletonLayout } from "@/components/profile/ProfileOverview";
 import ProfileStage from "@/components/profile/ProfileStage";
@@ -57,6 +58,8 @@ import type { Dressing } from "@/lib/profile/dressing";
  * favourite-anime banner, stats, grouped list), because "signed out" should mean
  * a different source of data, not a lesser page.
  */
+
+const LOCAL_TABS = ["overview", "list", "stats", "badges"];
 
 /** `useLayoutEffect` au navigateur, `useEffect` au serveur (qui l'ignorerait
  *  en avertissant). */
@@ -108,6 +111,19 @@ export default function LocalProfile() {
     setTab(key);
     ecrireOnglet(key);
   }, [markSwitch]);
+  const panelsRef = useRef<HTMLDivElement>(null);
+  useSwipeTabs(
+    panelsRef,
+    LOCAL_TABS,
+    tab,
+    (key) => {
+      changeTab(key);
+      /* Le nouvel onglet commence a son debut, barre d'onglets en vue. */
+      const top = (panelsRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 140;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    },
+    !picker,
+  );
   /* Lu en direct : un badge debloque pendant qu'on est sur la page doit
      apparaitre dans l'onglet sans rechargement. */
   const badgeState = useBadgeState();
@@ -259,6 +275,8 @@ export default function LocalProfile() {
               visiteur sans compte est propriétaire de sa page, donc il peut la
               réorganiser — sa disposition vit sur l'appareil, et rejoindra le
               compte le jour où il en crée un (cf. lib/prefs/profileLayout.ts). */}
+          {/* Au doigt : glisser d'un onglet a l'autre (docs/mobile/GESTES.md). */}
+          <div ref={panelsRef}>
           {kt.skeleton("overview") ? <GridSkeleton layout={skeletonLayout(true)} /> : null}
           {kt.mounted("overview") ? (
             <KeepAlivePanel {...kt.panel("overview")}>
@@ -313,6 +331,8 @@ export default function LocalProfile() {
               />
             </KeepAlivePanel>
           ) : null}
+
+          </div>
 
           <p className="mt-8 text-xs text-white/40">
             {t("myList.localDesc")}{" "}

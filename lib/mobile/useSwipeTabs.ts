@@ -29,8 +29,10 @@ export function useSwipeTabs<T extends string>(
   tabs: readonly T[],
   tab: T,
   setTab: (t: T) => void,
+  /** Coupe le geste (le studio de profil ouvert, par exemple). */
+  enabled = true,
 ) {
-  const touch = useTouchUI();
+  const touch = useTouchUI() && enabled;
   const state = useRef({ tabs, tab, setTab });
   state.current = { tabs, tab, setTab };
   /** Sens d'arrivee du prochain onglet : 1 = depuis la droite, 0 = sans glisser. */

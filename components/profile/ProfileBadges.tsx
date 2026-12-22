@@ -24,6 +24,9 @@ import { memo, startTransition, useDeferredValue, useEffect, useLayoutEffect, us
 import { Freeze } from "@/lib/profile/useKeepAliveTabs";
 import { BadgeViewSkeleton } from "./TabSkeletons";
 import { createPortal } from "react-dom";
+import Sheet from "@/components/mobile/Sheet";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Image from "next/image";
 import Link from "next/link";
 import { MdFormatListBulleted } from "react-icons/md";
@@ -1431,23 +1434,37 @@ function PopShell({
   const { t } = useTranslation();
   /* La fenêtre de « Trier & filtrer » (21/11/2026, Luc) : mêmes classes, même
      voile, même entrée et même sortie. Seule sa largeur est celle d'une liste. */
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
   const [open, setOpen] = useState(true);
   const { shown, closing } = useSheetPresence(open);
-  useScrollLock(true);
+  useScrollLock(!touch);
 
   useEffect(() => {
     if (!shown) onClose();
   }, [shown, onClose]);
 
   useEffect(() => {
+    if (touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [touch]);
 
   if (typeof document === "undefined") return null;
+
+  if (touch)
+    return (
+      <Sheet
+        {...exit}
+        title={<span className="flex items-center gap-3"><span className="min-w-0 flex-1">{title}</span>{meta ? <span className="as-sfp-rv shrink-0">{meta}</span> : null}</span>}
+        contentClassName="px-4 pb-5 pt-1"
+      >
+        {children}
+      </Sheet>
+    );
 
   return createPortal(
     <div

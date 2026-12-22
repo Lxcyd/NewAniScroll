@@ -99,6 +99,8 @@ import type { StudioBridge } from "@/components/profile/ProfileHero";
 import { FrameTileImage, cropStyle } from "@/components/profile/FramedAvatar";
 import LayoutThumb from "@/components/profile/LayoutThumb";
 import BadgePicker from "@/components/profile/BadgePicker";
+import Sheet from "@/components/mobile/Sheet";
+import { isTouchUI, useTouchUI } from "@/lib/mobile/useTouchUI";
 import StudioTour, { type TourScope } from "@/components/profile/StudioTour";
 import { FEATURED_MAX } from "@/components/profile/FeaturedBadges";
 import BadgeDefs from "@/components/profile/badges/BadgeDefs";
@@ -1068,14 +1070,38 @@ export default function BannerStudio({
   /** Le tirage du tri « au hasard » : rechoisir ce tri relance la donne. */
   const [frameSeed, setFrameSeed] = useState(1);
   const frameSortRef = useRef<HTMLDivElement | null>(null);
+  const touch = useTouchUI();
   useEffect(() => {
-    if (!frameSortOpen) return;
+    if (!frameSortOpen || touch) return;
     const close = (e: PointerEvent) => {
       if (!frameSortRef.current?.contains(e.target as Node)) setFrameSortOpen(false);
     };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
-  }, [frameSortOpen]);
+  }, [frameSortOpen, touch]);
+  /* TELEPHONE ET TABLETTE EN HAUTEUR : le menu occupe la moitie basse. Sa
+     poignee (appui, ou glisser vers le haut / le bas) l'agrandit par-dessus le
+     profil. Le clavier le fait monter de lui-meme, au-dessus des touches. */
+  const [menuTall, setMenuTall] = useState(false);
+  const gripFrom = useRef<number | null>(null);
+  const gripDrag = useRef(-1e4);
+  const menuBox = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!touch || !vv) return;
+    const fit = () => {
+      const covered = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const kb = covered > 80 && vv.scale < 1.05 && menuBox.current?.contains(document.activeElement) ? covered : 0;
+      menuBox.current?.style.setProperty("--as-studio-kb", `${kb}px`);
+      menuBox.current?.toggleAttribute("data-kb", kb > 0);
+    };
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, [touch]);
   /** Cases par ligne : moins = plus grandes. */
   const [frameCols, setFrameCols] = useState(4);
   /* LES CADRES SE MONTENT PAR LOTS. 688 cases d'un coup figeaient l'onglet
@@ -2503,7 +2529,8 @@ export default function BannerStudio({
          est passée la liste. */
       setPick(null);
     });
-    requestAnimationFrame(() => search.current?.focus());
+    /* Au doigt, le champ leverait le clavier sur le menu qu'on vient d'ouvrir. */
+    if (!isTouchUI()) requestAnimationFrame(() => search.current?.focus());
   }, []);
   /* Le menu ouvert, lu par le tour du studio à son départ (pour le rouvrir
      à la fin) sans le redessiner à chaque changement. */
@@ -3134,7 +3161,7 @@ export default function BannerStudio({
               onClick={remove}
               title={t("profile.studioAvatarImportRemove")}
               aria-label={t("profile.studioAvatarImportRemove")}
-              className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-white/80 opacity-0 ring-1 ring-white/15 transition-opacity hover:text-white focus-visible:opacity-100 group-hover/tile:opacity-100"
+              className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-white/80 opacity-0 ring-1 ring-white/15 transition-opacity hover:text-white focus-visible:opacity-100 group-hover/tile:opacity-100 [@media(hover:none)]:opacity-100"
             >
               <XMarkIcon className="h-3.5 w-3.5" />
             </button>
@@ -3394,7 +3421,7 @@ export default function BannerStudio({
                   <div className="grid gap-1.5 pt-1">
                     <span className="flex items-center justify-between font-karla text-[11px] font-bold uppercase tracking-[.12em] text-white/45">
                       {t("profile.studioBadgeScale", "Taille sur le profil")}
-                      <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 normal-case tracking-normal text-white/80">
+                      <span className="whitespace-nowrap rounded-md bg-white/[0.07] px-1.5 py-0.5 normal-case tracking-normal text-white/80">
                         {draft.badgeScale ?? 100} %
                       </span>
                     </span>
@@ -3422,7 +3449,7 @@ export default function BannerStudio({
                 }
                 hint={
                   <p className="text-xs leading-relaxed text-white/55">
-                    {t("profile.studioBadgesHint", { max: FEATURED_MAX })}
+                    {t(touch ? "profile.studioBadgesHintTouch" : "profile.studioBadgesHint", { max: FEATURED_MAX })}
                   </p>
                 }
                 owned={owned}
@@ -3518,7 +3545,7 @@ export default function BannerStudio({
           <div key={key} className="grid gap-1.5">
             <span className="flex items-center justify-between font-karla text-[11px] font-bold uppercase tracking-[.12em] text-white/45">
               {label}
-              <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 normal-case tracking-normal text-white/80">
+              <span className="whitespace-nowrap rounded-md bg-white/[0.07] px-1.5 py-0.5 normal-case tracking-normal text-white/80">
                 {v} %
               </span>
             </span>
@@ -3592,7 +3619,7 @@ export default function BannerStudio({
                     >
                       {t(`profile.studioLayout_${id}`)}
                     </span>
-                    <span className="text-xs leading-snug text-white/50">
+                    <span className="as-layout-hint text-xs leading-snug text-white/50">
                       {t(`profile.studioLayoutHint_${id}`)}
                     </span>
                   </span>
@@ -3679,7 +3706,7 @@ export default function BannerStudio({
                 </div>
                 </>
               )}
-              <div className="grid gap-2.5">
+              <div className="as-widget-lib grid gap-2.5">
               {BLOCKS.map((b) => {
                 const on = posed.has(b.id);
                 return (
@@ -4993,7 +5020,7 @@ export default function BannerStudio({
           setAnimeId(a.mediaId);
           setQuery("");
           setCursor(0);
-          search.current?.focus();
+          if (!isTouchUI()) search.current?.focus();
         },
       }));
     if (others.length) out.push({ title: t("profile.studioOtherAnime"), rows: others });
@@ -5974,6 +6001,8 @@ export default function BannerStudio({
               dans 768 px, ce sont des timbres-poste ; le reste des onglets, lui,
               est fait de lignes de texte et n'a rien a gagner a s'etaler. */}
           <div
+            ref={menuBox}
+            data-tall={menuTall ? "" : undefined}
             className={
               inColumn
                 ? `pointer-events-none absolute bottom-[22px] left-[var(--as-scene-menu-left)] top-[var(--as-scene-top)] z-30 flex w-[var(--as-scene-menu-w)] ${
@@ -5993,7 +6022,30 @@ export default function BannerStudio({
                       : "max-w-3xl"
               }`}
             >
-              <div className="relative z-10 flex items-center gap-3 border-b border-white/[0.07] px-4 py-3.5">
+              {inColumn && touch ? (
+                <button
+                  type="button"
+                  className="as-studio-grip"
+                  aria-expanded={menuTall}
+                  aria-label={t(menuTall ? "profile.studioMenuSmaller" : "profile.studioMenuBigger")}
+                  onClick={(e) => {
+                    /* Le clic qui suit un glisser basculerait une seconde fois. */
+                    if (e.timeStamp - gripDrag.current > 350) setMenuTall((o) => !o);
+                  }}
+                  onPointerDown={(e) => {
+                    gripFrom.current = e.clientY;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerUp={(e) => {
+                    const dy = gripFrom.current == null ? 0 : e.clientY - gripFrom.current;
+                    gripFrom.current = null;
+                    if (Math.abs(dy) < 14) return;
+                    gripDrag.current = e.timeStamp;
+                    setMenuTall(dy < 0);
+                  }}
+                />
+              ) : null}
+              <div className="as-studio-head relative z-10 flex items-center gap-3 border-b border-white/[0.07] px-4 py-3.5">
                 {/* L'onglet Couleur n'a rien à chercher : ses couleurs tiennent
                     toutes à l'écran. Il porte donc son titre, pas un champ qui
                     ne filtrerait rien. */}
@@ -6132,7 +6184,32 @@ export default function BannerStudio({
                             {t(`profile.studioFrameSort_${frameSort}`)}
                             <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform ${frameSortOpen ? "rotate-180" : ""}`} />
                           </button>
-                          {frameSortOpen ? (
+                          {touch ? (
+                            <Sheet
+                              open={frameSortOpen}
+                              onClose={() => setFrameSortOpen(false)}
+                              title={t("profile.studioFrameSortLabel")}
+                              contentClassName="as-touch-list px-3 pb-4"
+                            >
+                              {FRAME_SORTS.map((s) => (
+                                <button
+                                  key={s}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={frameSort === s}
+                                  className="as-list-opt"
+                                  onClick={() => {
+                                    if (s === "random") setFrameSeed((n) => n + 1);
+                                    setFrameSort(s);
+                                    setFrameSortOpen(false);
+                                  }}
+                                >
+                                  <span className="min-w-0 flex-1 text-left">{t(`profile.studioFrameSort_${s}`)}</span>
+                                  {frameSort === s ? <CheckIcon className="h-5 w-5 text-action" /> : null}
+                                </button>
+                              ))}
+                            </Sheet>
+                          ) : frameSortOpen ? (
                             <ul
                               role="listbox"
                               aria-label={t("profile.studioFrameSortLabel")}
@@ -7475,8 +7552,9 @@ function WallPanel({
      le studio, lui, n'a rien à fermer sur cette touche. */
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const touch = useTouchUI();
   useEffect(() => {
-    if (!menu) return;
+    if (!menu || touch) return; // au doigt, un panneau : il se ferme lui-meme
     const down = (e: MouseEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
     };
@@ -7489,7 +7567,7 @@ function WallPanel({
       document.removeEventListener("mousedown", down);
       window.removeEventListener("keydown", key);
     };
-  }, [menu]);
+  }, [menu, touch]);
 
   const meta = (id: string) => {
     const custom = id.startsWith("custom:") ? id.slice("custom:".length) : null;
@@ -7584,6 +7662,47 @@ function WallPanel({
   const statuts = lists.filter((l) => !meta(l.id).custom);
   const perso = lists.filter((l) => meta(l.id).custom);
   const DIR_ICON = { up: ArrowUpIcon, down: ArrowDownIcon, alt: ArrowsUpDownIcon } as const;
+
+  const choixListes = (
+    <>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={wall.lists.length === 0}
+                  onClick={() => set({ lists: [] })}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left font-karla text-[12.5px] font-bold text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white"
+                >
+                  <span
+                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-full ring-1 ${
+                      wall.lists.length === 0 ? "bg-action ring-action" : "ring-white/25"
+                    }`}
+                  >
+                    {wall.lists.length === 0 ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{t("profile.studioWallAll")}</span>
+                  <span className="tabular-nums text-white/35">{withCover.length}</span>
+                </button>
+                {statuts.length ? (
+                  <>
+                    <p className="px-2.5 pb-1 pt-2.5 font-karla text-[10.5px] font-bold uppercase tracking-[.12em] text-white/30">
+                      {t("profile.studioWallStatuses")}
+                    </p>
+                    {statuts.map((l) => row(l.id, l.n))}
+                  </>
+                ) : null}
+                {perso.length ? (
+                  <>
+                    <p className="px-2.5 pb-1 pt-2.5 font-karla text-[10.5px] font-bold uppercase tracking-[.12em] text-white/30">
+                      {t("profile.studioWallCustom")}
+                    </p>
+                    {perso.map((l) => row(l.id, l.n))}
+                  </>
+                ) : null}
+                <p className="border-t border-white/[0.06] px-2.5 pb-1 pt-2 font-karla text-[11px] text-white/35">
+                  {t("profile.studioWallListsHint")}
+                </p>
+    </>
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-1">
@@ -7797,47 +7916,16 @@ function WallPanel({
               <span className="flex min-w-0 flex-1 items-center">{resume}</span>
               <ChevronDownIcon className={`h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 ${menu ? "rotate-180" : ""}`} />
             </button>
-            {menu ? (
+            {touch ? (
+              <Sheet open={menu} onClose={() => setMenu(false)} title={t("profile.studioWallLists")} contentClassName="as-dd-touch px-3 pb-4">
+                {choixListes}
+              </Sheet>
+            ) : menu ? (
               <div
                 role="menu"
                 className="as-acc-in absolute left-0 right-0 top-full z-30 mt-1.5 max-h-[22rem] overflow-y-auto rounded-xl as-menu-bg p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.6)] ring-1 ring-white/10 as-scroller"
               >
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={wall.lists.length === 0}
-                  onClick={() => set({ lists: [] })}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left font-karla text-[12.5px] font-bold text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white"
-                >
-                  <span
-                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-full ring-1 ${
-                      wall.lists.length === 0 ? "bg-action ring-action" : "ring-white/25"
-                    }`}
-                  >
-                    {wall.lists.length === 0 ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{t("profile.studioWallAll")}</span>
-                  <span className="tabular-nums text-white/35">{withCover.length}</span>
-                </button>
-                {statuts.length ? (
-                  <>
-                    <p className="px-2.5 pb-1 pt-2.5 font-karla text-[10.5px] font-bold uppercase tracking-[.12em] text-white/30">
-                      {t("profile.studioWallStatuses")}
-                    </p>
-                    {statuts.map((l) => row(l.id, l.n))}
-                  </>
-                ) : null}
-                {perso.length ? (
-                  <>
-                    <p className="px-2.5 pb-1 pt-2.5 font-karla text-[10.5px] font-bold uppercase tracking-[.12em] text-white/30">
-                      {t("profile.studioWallCustom")}
-                    </p>
-                    {perso.map((l) => row(l.id, l.n))}
-                  </>
-                ) : null}
-                <p className="border-t border-white/[0.06] px-2.5 pb-1 pt-2 font-karla text-[11px] text-white/35">
-                  {t("profile.studioWallListsHint")}
-                </p>
+                {choixListes}
               </div>
             ) : null}
           </div>
@@ -8111,8 +8199,14 @@ function SceneBox({
     }
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
   }, [active]);
+  /* Au doigt la rangee defile : la case ouverte vient a l'ecran. */
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active && isTouchUI()) box.current?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [active]);
   return (
     <div
+      ref={box}
       data-tour={tour}
       onClick={
         onOpen
@@ -8609,8 +8703,9 @@ function ServerMenu({
   const [box, setBox] = useState<DOMRect | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const touch = useTouchUI();
   useEffect(() => {
-    if (!box) return;
+    if (!box || touch) return;
     const outside = (e: MouseEvent) => {
       const n = e.target as Node;
       if (!btn.current?.contains(n) && !list.current?.contains(n)) setBox(null);
@@ -8624,7 +8719,7 @@ function ServerMenu({
       document.removeEventListener("mousedown", outside);
       window.removeEventListener("keydown", esc);
     };
-  }, [box]);
+  }, [box, touch]);
 
   const none = done && ids.length === 0;
   const has = ids.length > 0;
@@ -8649,7 +8744,31 @@ function ServerMenu({
           <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform ${box ? "" : "rotate-180"}`} />
         ) : null}
       </button>
-      {box && has
+      {touch ? (
+        <Sheet
+          open={!!box && has}
+          onClose={() => setBox(null)}
+          title={t("profile.studioServer")}
+          contentClassName="as-touch-list px-3 pb-4"
+        >
+          {ids.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="option"
+              aria-selected={id === value}
+              className="as-list-opt"
+              onClick={() => {
+                onPick(id);
+                setBox(null);
+              }}
+            >
+              <span className="min-w-0 flex-1 text-left">{serverLabel(id)}</span>
+              {id === value ? <CheckIcon className="h-5 w-5 text-action" /> : null}
+            </button>
+          ))}
+        </Sheet>
+      ) : box && has
         ? createPortal(
         <ul
           ref={list}

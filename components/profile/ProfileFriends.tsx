@@ -604,7 +604,7 @@ function RemoveFriend({ tag }: { tag: string }) {
         await friendAction(tag, "remove");
         setBusy(false);
       }}
-      className={`absolute right-2 top-2 flex h-6 items-center justify-center rounded-full font-karla text-[11px] font-bold transition-[opacity,background-color,color,width] ${
+      className={`as-friend-x absolute right-2 top-2 flex h-6 items-center justify-center rounded-full font-karla text-[11px] font-bold transition-[opacity,background-color,color,width] ${
         armed
           ? "bg-action px-2.5 text-white opacity-100"
           : "w-6 text-white/40 opacity-0 hover:bg-white/[0.1] hover:text-white focus-visible:opacity-100 group-hover:opacity-100"

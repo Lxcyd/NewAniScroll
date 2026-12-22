@@ -885,6 +885,9 @@
     },
     "widgets": {
       "add": "Ajouter un bloc",
+      "size": "Taille",
+      "width": "Largeur",
+      "height": "Hauteur",
       "addWidget": "Ajouter un widget",
       "rearrange": "Réorganiser",
       "done": "Terminer",
@@ -1490,6 +1493,10 @@
     "studioKind_badges": "Badges",
     "studioBadgesSection": "Badges mis en avant",
     "studioBadgesHint": "Glisse jusqu'à {{max}} badges sur les places (ou clique-les) : ils s'affichent à côté de ton pseudo, dans cet ordre.",
+    "studioMenuBigger": "Agrandir le menu",
+    "studioMenuSmaller": "Réduire le menu",
+    "studioBadgesHintTouch": "Touche jusqu'à {{max}} badges : ils s'affichent à côté de ton pseudo, dans cet ordre.",
+    "studioAvatarCropHintTouch": "Glisse pour cadrer · pince pour zoomer · double appui pour recentrer",
     "studioBadgesDrop": "Dépose un badge ici",
     "studioBadgesRemove": "Retirer {{name}}",
     "studioBadgesSearch": "Rechercher un badge…",
@@ -1711,6 +1718,7 @@
       "widgets": {
         "title": "Les widgets",
         "body": "Ajoute des blocs depuis le menu : statistiques, calendrier, bingo, favoris… Sur ton profil, attrape un bloc pour le déplacer, tire son coin pour l'agrandir, et sa roue règle ses options.",
+        "bodyTouch": "Ajoute des blocs depuis le menu : statistiques, calendrier, bingo, favoris… Sur ton profil, touche un bloc pour ouvrir ses réglages, garde le doigt dessus pour le déplacer, tire son coin pour l'agrandir.",
         "spot": "Glisse les blocs pour les ranger"
       },
       "avatar": {
