@@ -1890,11 +1890,15 @@ export default function TrailerStage({
         style={{
           position: "absolute",
           border: 0,
-          width: `${SCALE * zoom * 100}%`,
-          height: `${SCALE * zoom * 100}%`,
+          /* Au doigt, trois fois la hauteur au lieu de ×200 : un iframe de
+             70 000 px fait fermer la page par Safari iOS (22/12/2026). La video
+             reste centree dans le tiers visible, l'interface de YouTube tombe
+             hors du cadre. Meme regle que `.as-trailer-player` (globals.css). */
+          width: `${(touch ? 1 : SCALE) * zoom * 100}%`,
+          height: `${(touch ? 3 : SCALE) * zoom * 100}%`,
           left: `${(-(zoom - 1) / 2) * 100}%`,
-          top: `${(-(zoom - 1) / 2) * 100}%`,
-          transform: `scale(${1 / SCALE})`,
+          top: touch ? `${50 - 150 * zoom}%` : `${(-(zoom - 1) / 2) * 100}%`,
+          transform: touch ? "none" : `scale(${1 / SCALE})`,
           // Top-left, otherwise the reduction re-centres and shifts the picture.
           transformOrigin: "0 0",
           /*

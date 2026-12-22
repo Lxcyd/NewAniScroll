@@ -55,6 +55,30 @@ const tirer = async (t, v) => {
   await photo(t, "apres-tirer");
 };
 
+/* Safari iOS fermait la page (22/12/2026) : un iframe YouTube de 71 600 px de
+   large monte sur chaque fiche. Aucun iframe sans appui, et jamais geant. */
+const bandeAnnonce = async (t, v) => {
+  v("la fiche se charge", await ouvre(t));
+  await dors(2500);
+  v("aucun iframe a l'ouverture", (await t.lis("document.querySelectorAll('iframe').length")) === 0);
+  const vignette = "document.querySelector('.as-trailer-cover')";
+  v("la vignette est la", await t.attends(vignette, 8000));
+  await montre(t, ".as-trailer-cover");
+  await dors(500);
+  await t.glisse(190, 430, 190, 330, 250);
+  await dors(1200);
+  v("defiler dessus ne monte rien", (await t.lis("document.querySelectorAll('iframe').length")) === 0);
+  await montre(t, ".as-trailer-cover");
+  await dors(500);
+  await t.touche(".as-trailer-cover");
+  v("l'appui monte le lecteur", await t.attends("document.querySelector('iframe.vds-youtube')", 12000));
+  const taille = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube');return [e.offsetWidth,e.offsetHeight]})()");
+  v("l'iframe reste a taille humaine", taille[0] < 1000 && taille[1] < 1500, taille);
+  v("la vignette s'efface", await t.attends("!document.querySelector('.as-trailer-cover')", 9000));
+  await dors(1500);
+  await photo(t, "bande-annonce");
+};
+
 const onglets = async (t, v) => {
   v("la fiche se charge", await ouvre(t));
   await photo(t, "haut");
@@ -143,7 +167,7 @@ const images = async (t, v) => {
   if (!(await t.lis(`!!${vignette}`))) return v("une image a ouvrir", false);
   await t.lis(`(${vignette}.scrollIntoView({block:"center",behavior:"instant"}),0)`);
   await dors(700);
-  await t.touche(vignette);
+  await t.touche(".as-trailer-cover");
   v("l'image s'ouvre en plein ecran", await t.attends("document.querySelector('.as-viewer')", 4000));
   await dors(1500);
   await photo(t, "image-ouverte");
@@ -207,7 +231,7 @@ const panneaux = async (t, v) => {
 };
 
 const seul = process.env.SEUL?.split(",");
-const tous = { onglets, graphe, images, panneaux, tirer };
+const tous = { onglets, graphe, images, panneaux, tirer, bandeAnnonce };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

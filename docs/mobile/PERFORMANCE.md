@@ -28,4 +28,9 @@ Les remplacements vivent dans `styles/mobile.css`, sous `(pointer: coarse)`.
 - N'animer que `transform`, `scale` et `opacity`.
 - Fenêtres chargées à la première ouverture (`dynamic` + `useMountedOnce`).
 - Images à la taille affichée, via `lib/images/imgProxy.ts`.
+- **Pas d'iframe agrandi puis réduit** (le ×200 qui cache l'interface de YouTube sur
+  PC) : 70 000 px de large, et Safari ferme la page. Au doigt : largeur normale,
+  trois fois la hauteur, centré dans un cadre qui coupe.
+- **Un état « au doigt » part de `null`, pas de `false`** : sinon les effets du
+  premier rendu se croient sur PC et lancent ce qu'on voulait éviter.
 - Pas de `:has()` sur `body` : Safari revalide toute la page à chaque mutation.

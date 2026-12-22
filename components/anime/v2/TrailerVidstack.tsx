@@ -48,6 +48,7 @@ export default function TrailerVidstack({
   autoPlay,
   zoom = 1,
   onPlaying,
+  onAutoPlayFail,
   playerRef,
 }: {
   ytId: string;
@@ -57,6 +58,8 @@ export default function TrailerVidstack({
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;
   onPlaying: (playing: boolean) => void;
+  /** Lecture automatique refusee (Safari iOS, avec le son) : montrer le bouton. */
+  onAutoPlayFail?: () => void;
   /** L'instance, pour que le clic sur la vignette lance la lecture lui-meme :
       `autoplay` n'est lu qu'au chargement, et le lecteur est deja pret
       (monte au survol) quand le clic arrive. */
@@ -74,6 +77,7 @@ export default function TrailerVidstack({
       autoplay={autoPlay}
       playsinline
       load="eager"
+      onAutoplayFail={onAutoPlayFail}
       onPlay={() => onPlaying(true)}
       onPause={() => onPlaying(false)}
       onEnded={() => onPlaying(false)}

@@ -62,7 +62,7 @@ function useHdThumb(ytId: string, thumb?: string | null) {
  * - En lecture : nos commandes Vidstack ; le titre revient avec elles.
  * - Autour : les lumieres d'ambiance (TrailerGlow), reglables dans le menu.
  *
- * Le lecteur se monte des que la main approche (survol, focus, doigt pose) :
+ * Le lecteur se monte des que la main approche (survol, focus ; au doigt, a l'appui) :
  * l'iframe YouTube est prete au clic, qui lance alors le son tout de suite.
  */
 export default function TrailerTile({
@@ -125,7 +125,11 @@ export default function TrailerTile({
      sous une video en pause. */
   const ambiance = useAmbientLights();
   const dataSaver = useDataSaver();
-  const [touch, setTouch] = useState(false);
+  /* `null` tant qu'on ne sait pas (22/12/2026). Parti de `false`, l'effet de
+     prechargement ci-dessous passait AVANT la reponse, dans le meme rendu : le
+     lecteur YouTube se montait sur chaque fiche au telephone, et Safari iOS
+     fermait la page en arrivant dessus. */
+  const [touch, setTouch] = useState<boolean | null>(null);
   useEffect(() => {
     setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches);
   }, []);
@@ -162,7 +166,7 @@ export default function TrailerTile({
    */
   const cadreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (arme || touch || dataSaver) return;
+    if (arme || touch !== false || dataSaver) return;
     /* Les connexions YouTube d'abord : ~0,1-0,3 s de gagnes sur le lecteur. */
     for (const href of ["https://www.youtube-nocookie.com", "https://www.youtube.com", "https://i.ytimg.com"]) {
       if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
@@ -287,14 +291,22 @@ export default function TrailerTile({
       {halo && (
         <TrailerGlow ytId={ytId} image={hd.src} live={arme && copieOk} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
       )}
-      <div ref={cadreRef} style={S.cadre} onPointerEnter={armer} onFocus={armer} onTouchStart={armer}>
+      <div
+        ref={cadreRef}
+        style={S.cadre}
+        /* Au doigt, seul un vrai appui monte le lecteur (`lire`) : un doigt pose
+           ici, c'est le plus souvent un defilement. */
+        onPointerEnter={(e) => e.pointerType !== "touch" && armer()}
+        onFocus={() => touch === false && armer()}
+      >
         {arme && (
           <div style={{ position: "absolute", inset: 0 }}>
             <TrailerVidstack
               ytId={ytId}
               title={title}
               poster={hd.src}
-              autoPlay={veut && (touch || dataSaver)}
+              autoPlay={veut && (!!touch || dataSaver)}
+              onAutoPlayFail={() => setLance(true)}
               zoom={zoom}
               onPlaying={() => {}}
               playerRef={lecteur}

@@ -2,6 +2,22 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — La fiche plantait sur iPhone en descendant
+
+**Signalé par Luc :** on ouvre la fiche, on descend, rien ne charge, la page se ferme.
+
+**Trouvé :** `TrailerTile` (17/12) devait ne jamais précharger au doigt. Son état
+`touch` partait de `false` et l'effet de préchargement passait avant la réponse : le
+lecteur YouTube se montait sur chaque fiche. Son iframe, agrandi ×200, mesurait
+71 600 × 40 275 px. L'aperçu par appui long avait le même iframe.
+
+**Fait :** rien ne se monte avant un vrai appui (un doigt posé en défilant ne compte
+plus) ; au doigt, l'iframe fait la largeur du cadre et trois fois sa hauteur. PC
+inchangé. Scénario `bandeAnnonce` dans `mobile-fiche.mjs`.
+
+**Pas prouvé :** le plantage lui-même n'a été reproduit ni dans Chrome ni dans
+WebKitGTK. Seul un iPhone (ou le simulateur, branche `ios-essai`) le confirmera.
+
 ## 2026-12-22 — Lot 2 : la fiche anime
 
 **Fait :** barre d'onglets collante, glisser entre onglets, tirer pour fermer,

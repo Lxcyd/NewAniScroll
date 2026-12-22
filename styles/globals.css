@@ -1066,6 +1066,18 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
+/* AU DOIGT, PAS DE ×200 (22/12/2026) : l'iframe mesurait 71 600 × 40 275 px et
+   Safari iOS fermait la page. Trois fois la hauteur du cadre suffit : la video
+   reste centree dans le tiers visible, l'interface de YouTube tombe au-dessus
+   et en dessous, hors du cadre. */
+@media (hover: none) and (pointer: coarse) {
+  .as-trailer-player iframe.vds-youtube {
+    width: calc(100% * var(--as-yt-zoom, 1)) !important;
+    height: calc(300% * var(--as-yt-zoom, 1)) !important;
+    top: calc(50% - 150% * var(--as-yt-zoom, 1));
+    transform: none;
+  }
+}
 /* Le titre est en haut a gauche (comme YouTube) : pas une seconde fois dans
    la barre du bas. */
 .as-trailer-player .vds-chapter-title {
