@@ -1,0 +1,35 @@
+# Gestes
+
+| Geste | Effet | Où |
+| --- | --- | --- |
+| Bord gauche, bouton retour | Ferme la couche du dessus | `lib/mobile/backStack.ts` |
+| Tirer vers le bas | Ferme le panneau | `Sheet` |
+| Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
+| Appui sur l'onglet ouvert | Remonte en haut | `MobileNav` |
+
+## Le retour
+
+Safari gère lui-même le balayage depuis le bord : **ne pas le réécrire**. Chaque
+couche pousse une entrée d'historique, et le geste natif la retire.
+
+- `pushLayer(close)` rend la fonction à appeler quand la couche se ferme
+  autrement. `Sheet` le fait déjà.
+- `PopStateEvent.hasUAVisualTransition` (iOS 18+) : Safari a déjà joué son
+  animation, on ne rejoue pas la nôtre.
+- La fiche en pop-up (`FicheSheet`) a son propre historique, plus ancien. Les
+  panneaux passent avant elle.
+- Ne jamais appeler `history.back()` à la main pour fermer une couche.
+
+## Le retour d'appui
+
+Un écouteur pour tout le site, sur la propriété `scale` : les `transform` et les
+transitions du bouton ne sont pas touchés. `data-no-press` l'exclut, `as-press`
+l'ajoute à un lien. Au-delà de 120 px de haut, rien ne bouge.
+
+## Règles
+
+- Cible d'au moins 44 px, champ de saisie d'au moins 16 px (sinon Safari zoome).
+- Un `touchmove` qui bloque le défilement doit être posé avec
+  `{ passive: false }` ; React ne le permet pas.
+- `touch-action: none` sur ce qui se glisse, et `data-no-sheet-drag`.
+- Aucune fonction accessible **seulement** par un geste : toujours un bouton.

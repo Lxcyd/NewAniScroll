@@ -1,7 +1,7 @@
 import "@/lib/fonts";
 import "../styles/globals.css";
 import "react-loading-skeleton/dist/skeleton.css";
-/* Tout le CSS propre au telephone, dans son fichier (cf. docs/MOBILE-PLAN.md) :
+/* Tout le CSS propre au telephone, dans son fichier (cf. docs/mobile/README.md) :
    chaque regle y est sous une media query mobile, le PC ne le lit pas. */
 import "../styles/mobile.css";
 import Head from "next/head";
@@ -19,6 +19,7 @@ import { unixTimestampToRelativeTime } from "@/lib/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
+import MobileRuntime from "@/components/mobile/MobileRuntime";
 import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -945,6 +946,7 @@ export default function App({
           <WatchPageProvider>
             <SkeletonTheme baseColor="#232329" highlightColor="#2a2a32">
                 <NoticeStack />
+                <MobileRuntime />
                 {/* Holds fullscreen (and shows the pink loading bar) while the
                     player navigates to another episode. Must live OUTSIDE
                     <Component> so it survives the navigation. */}

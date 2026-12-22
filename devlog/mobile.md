@@ -1,0 +1,33 @@
+# Mobile & tablette
+
+Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
+
+## 2026-12-22 — Lot 1 : kit, panneaux du bas, geste retour
+
+**Demande de Luc :** refonte complète téléphone + tablette. Toute pop-up monte du
+bas, gestes d'une vraie app, rendu identique au PC, et surtout ne rien casser.
+
+**Décisions**
+- Le balayage depuis le bord appartient à Safari. On ne le réécrit pas : chaque
+  couche a son entrée d'historique (`lib/mobile/backStack.ts`).
+- Ressort maison en Web Animations plutôt qu'une dépendance : il tourne sur le
+  compositeur et repart avec la vitesse du doigt. `linear()` ne sait pas le faire.
+- `useTouchUI` (interaction) est distinct de `useIsMobile` (mise en page), pour
+  l'iPad couché.
+- Le PC garde son JSX d'origine dans chaque fenêtre migrée. Vérifié au pixel :
+  seuls écarts, le numéro d'invité tiré au hasard et une vidéo en lecture.
+
+**Leçons**
+- `Sheet` monte son contenu un rendu après `open` : un effet sur `[open]` qui lit
+  `ref.current` y trouve `null` (cartes de langue invisibles, vu avant livraison).
+- Une sortie sur ressort finit bien après avoir quitté l'écran. `until` la coupe
+  là, sinon le démontage attend pour rien.
+- Mesurer avec trois Chrome en parallèle fait croire à des blocages de plusieurs
+  secondes. Seul : 0,7 s. Toujours refaire seul avant de conclure.
+- AniList (30 requêtes par minute) fait passer les fiches locales en 404 pendant
+  45 s : une panne du banc, pas du site.
+- `next-pwa` lit `/` à l'installation du service worker. Changer de page à ce
+  moment donne un « Failed to fetch » sans conséquence.
+
+**Vu, pas corrigé :** sur PC, le badge « Read to the end » peut tomber à
+l'ouverture du changelog, avant l'arrivée du texte (panneau encore court).

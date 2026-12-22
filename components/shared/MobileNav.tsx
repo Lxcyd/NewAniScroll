@@ -100,7 +100,17 @@ export default function MobileNav(_props: MobileNavProps) {
           return (
             <li key={label} className="flex min-w-0 flex-1">
               {href ? (
-                <Link href={href} className={cls} aria-current={on ? "page" : undefined}>
+                <Link
+                  href={href}
+                  className={`${cls} as-press`}
+                  aria-current={on ? "page" : undefined}
+                  onClick={(e) => {
+                    // Appui sur l'onglet deja ouvert : remonter, comme dans une app.
+                    if (path.replace(/\/$/, "") !== href.split(/[?#]/)[0] || window.scrollY < 40) return;
+                    e.preventDefault();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
                   {inner}
                 </Link>
               ) : (

@@ -4,7 +4,7 @@
  * REGLE : chaque regle de ce fichier vit sous une media query qui exclut le PC
  * (largeur < 1024 px, ou pointeur tactile). Le PC ne doit pas changer d'un
  * pixel — c'est verifie a chaque etape par tools/browser-check/compare-captures.mjs
- * contre des captures de reference. Voir docs/MOBILE-PLAN.md.
+ * contre des captures de reference. Voir docs/mobile/README.md.
  *
  * Fichier separe de globals.css (4300 lignes, tres remanie sur dev) pour que la
  * fusion de la branche mobile ne se batte pas avec lui.
@@ -378,6 +378,14 @@
   .backdrop-blur-md {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
+  }
+  /* Voile de la notification de badge : les anneaux de flou deviennent une
+     teinte fondue. Le texte garde son contour et ses halos. */
+  .as-ach-blur > span {
+    display: none;
+  }
+  .as-ach-blur {
+    background: radial-gradient(closest-side, rgb(10 10 16 / 0.86), rgb(10 10 16 / 0.62) 55%, transparent);
   }
 }
 

@@ -44,6 +44,11 @@ jobs:
         # dur ou si le registre est incoherent (cf. tools/checks/check-lecteurs.mjs).
         run: node tools/checks/check-lecteurs.mjs
 
+      - name: Garde-fou mobile (docs/mobile)
+        # Echoue sur une nouvelle fenetre hors du kit (elle doit monter du bas au
+        # doigt) ou un nouveau flou en direct, premiere cause de lag sur iPhone.
+        run: node tools/checks/check-mobile.mjs
+
       - name: Historique AniList protege (lib/list/protectHistory.ts)
         # Echoue si une ecriture automatique peut de nouveau remplacer une date
         # ou retrograder un Termine (cf. tools/checks/check-anilist-history.mjs).

@@ -1,0 +1,22 @@
+{
+ "fenetre": {
+  "components/profile/BannerStudio.tsx": 1,
+  "components/watch/primary/ShortcutEditor.tsx": 1,
+  "pages/en/settings.tsx": 1
+ },
+ "flou": {
+  "components/anime/v2/Artworks.tsx": 2,
+  "components/anime/v2/Hero.tsx": 3,
+  "components/anime/v2/OpEdPanel.tsx": 2,
+  "components/profile/BannerStudio.tsx": 2,
+  "components/profile/BlockLibrary.tsx": 1,
+  "components/profile/ProfileFriends.tsx": 1,
+  "components/profile/widgets/ExtraBlocks.tsx": 1,
+  "components/shared/RateModal.tsx": 1,
+  "components/watch/party/FullscreenChat.tsx": 3,
+  "components/watch/primary/ShortcutEditor.tsx": 1,
+  "components/watch/primary/SkipOverlay.tsx": 1,
+  "components/watch/primary/UniversalPlayer.tsx": 1,
+  "components/watch/primary/VideoStats.tsx": 1
+ }
+}

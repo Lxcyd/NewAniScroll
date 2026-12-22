@@ -1,0 +1,56 @@
+# Le kit
+
+## Choisir
+
+| Besoin | Composant |
+| --- | --- |
+| Fenêtre au même contenu sur PC et mobile | `AdaptiveDialog` |
+| Fenêtre au rendu PC particulier (animation, plein écran) | `useTouchUI()` + `Sheet`, rendu PC gardé tel quel |
+| Fenêtre que son parent démonte | `Sheet` + `useSheetExit` |
+| Note sur 10 | `StarSlider` |
+| Bouton « mou » | rien à faire ; `as-press` sur un lien |
+
+## `AdaptiveDialog`
+
+```tsx
+<AdaptiveDialog open={open} onClose={close} label="Noter" sheetTitle="Noter">
+  …
+</AdaptiveDialog>
+```
+
+`panelClassName` n'habille que le PC. `dismissible={false}` : ni voile ni
+glissement ne ferment ; le geste retour appelle quand même `onClose`.
+
+## `Sheet`
+
+```tsx
+<Sheet open={open} onClose={close} title="Filtres" footer={<Appliquer />}>…</Sheet>
+```
+
+| Propriété | Effet |
+| --- | --- |
+| `title`, `footer` | Fixes ; seul le corps défile |
+| `fill` | Hauteur constante, pour une liste qui change (recherche) |
+| `bareHeader` | Le contenu dessine son en-tête, la poignée se pose dessus |
+| `onExited` | Appelé après la sortie |
+| `contentClassName="as-sheet-column"` | Filtres fixes, seule `.as-scroller` défile |
+
+Dans le contenu : `data-sheet-grip` (toujours tirable), `data-no-sheet-drag`
+(jamais : curseurs, cartes à glisser).
+
+Garder le composant **monté** et piloter `open`. Démonté d'un coup, il ne joue
+pas sa sortie. Si le parent démonte :
+
+```tsx
+const exit = useSheetExit(onClose);
+<Sheet {...exit}>…</Sheet>   // les boutons appellent exit.onClose
+```
+
+**Piège :** le contenu est monté un rendu *après* `open`. Un effet sur `[open]`
+qui lit `ref.current` y trouve `null`. Utiliser un état :
+`const [el, setEl] = useState(null)` puis `ref={setEl}`.
+
+## Ressort (`lib/mobile/spring.ts`)
+
+`springTo(el, cible, { velocity, preset })` : `sheet`, `snappy` (petite pièce) ou
+`exit` (sans rebond). N'anime que `transform`.

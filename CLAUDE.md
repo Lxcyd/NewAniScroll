@@ -95,6 +95,15 @@ lecteur interdit (code 5) ; le site leve au build si un chip pointe un lecteur
 Ne jamais ecrire une liste de lecteurs a la main. (Pose le 07/10/2026 : sibnet,
 dit mort, et uqload, dit retire, tournaient encore au lot et s'affichaient.)
 
+## Mobile : tout ce qui se voit doit marcher au doigt
+
+Avant d'ajouter ou de modifier une fonction visible, lire
+[docs/mobile/README.md](docs/mobile/README.md). L'essentiel : toute fenetre passe
+par `AdaptiveDialog` ou `Sheet` (elle monte du bas au doigt), aucune fonction PC
+absente du mobile, aucun nouveau `backdrop-filter` au doigt, et le PC ne bouge pas
+d'un pixel. Le skill `/porter-mobile` deroule la marche a suivre ;
+[check-mobile.mjs](tools/checks/check-mobile.mjs) tourne dans build-test.
+
 ## Le reste
 
 - **Prod = `main`**, dev = `dev`. Mesurer l'ecart sur le REMOTE

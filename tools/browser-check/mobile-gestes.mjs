@@ -209,6 +209,40 @@ const langue = async (t, v) => {
   v("confirmer ferme", await t.attends(FERME, 5000));
 };
 
+const vitrine = async (t, v) => {
+  await t.va(BASE + "/en/lab/mobile");
+  const b = (re) => `([...document.querySelectorAll('main button')].find(b=>${re}.test(b.innerText)))`;
+  // L'appui enfonce le bouton, et le relacher le rend a sa taille.
+  const p = await t.ou(b("/court/"));
+  await t.doigt("touchStart", [[p.x, p.y]]);
+  await dors(220);
+  const enfonce = await t.lis(`getComputedStyle(${b("/court/")}).scale`);
+  v("le bouton s'enfonce sous le doigt", enfonce !== "none" && Number(enfonce) < 1, enfonce);
+  await t.doigt("touchEnd", []);
+  v("panneau court", await t.attends(OUVERT, 5000));
+  await dors(900);
+  v("le bouton est revenu a sa taille", ["none", "1"].includes(await t.lis(`getComputedStyle(${b("/court/")}).scale`)));
+  await t.retour();
+  await t.attends(FERME, 5000);
+  await dors(500);
+  await t.touche(b("/non refermable/"));
+  await t.attends(OUVERT, 5000);
+  await dors(700);
+  const s = await t.ou(".as-sheet");
+  await t.glisse(t.w / 2, s.t + 12, t.w / 2, t.h - 5, 200);
+  await dors(700);
+  v("non refermable : le glissement ne ferme pas", await t.lis("!!(" + OUVERT + ")"));
+  await t.touche(".as-sheet button.bg-action");
+  v("son bouton ferme", await t.attends(FERME, 5000));
+  await dors(500);
+  await t.touche(b("/long/"));
+  await t.attends(OUVERT, 5000);
+  await dors(700);
+  const f = await t.ou(".as-sheet-footer button");
+  v("le pied reste visible", f.b <= t.h && f.h >= 44, f);
+  await photo(t, "vitrine");
+};
+
 const paysage = async (t, v) => {
   await t.va(BASE + "/en/settings");
   v("couche : le panneau s'ouvre", await ouvreCompte(t));
@@ -242,7 +276,7 @@ const premiereVisite = async (t, v) => {
 
 // `SEUL=recherche,editeur` n'en rejoue que quelques-uns.
 const seul = process.env.SEUL?.split(",");
-const tous = { editeur, premiereVisite, panneau, enchaine, surFiche, recherche, langue, paysage, souris };
+const tous = { editeur, premiereVisite, panneau, enchaine, surFiche, recherche, langue, vitrine, paysage, souris };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

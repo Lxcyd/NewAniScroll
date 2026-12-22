@@ -81,9 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 1 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
+
+### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
+
+- 2026-12-22 — Lot 1 : le kit mobile, quinze fenetres en panneau du bas, le geste retour par couche, le retour d'appui ; bancs de gestes et de fenetres PC
 
 ### Apercu au survol & bandes-annonces — [`devlog/preview.md`](preview.md)
 

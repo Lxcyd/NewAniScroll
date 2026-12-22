@@ -1,0 +1,66 @@
+# Mobile : point d'entrée
+
+Téléphone et tablette. À lire avant toute modification visible au doigt ;
+les autres fichiers se lisent à la demande.
+
+| Fichier | Quand |
+| --- | --- |
+| [PORTER-UNE-FEATURE.md](PORTER-UNE-FEATURE.md) | Une fonction existe sur PC, il la faut sur mobile |
+| [KIT.md](KIT.md) | Choisir un composant |
+| [GESTES.md](GESTES.md) | Toucher à un geste ou au bouton retour |
+| [PERFORMANCE.md](PERFORMANCE.md) | Ça rame, un flou, une image, une mesure |
+| [PARITE.md](PARITE.md) | Savoir ce qui est fait et ce qui reste |
+
+Vitrine : `/en/lab/mobile`.
+
+## Règle d'or : ne rien casser, ne rien bâcler
+
+Demande explicite de Luc (décembre 2026) : prendre le temps, minutie et détail
+sont la clé.
+
+- Lire le composant, ses usages et son devlog **avant** de le modifier. Beaucoup
+  de choix étranges corrigent un vrai bug.
+- Lister tout ce que l'écran sait faire (états vides, erreurs, invité, connecté,
+  français), puis tout recocher après.
+- Le PC ne bouge pas d'un pixel. Une régression arrête le travail.
+- Regarder chaque capture. Un audit vert ne suffit pas.
+- Dire ce qui n'a pas été vérifié.
+
+## Les cinq règles
+
+1. **Même site, autre présentation.** Mêmes adresses, mêmes données. La logique
+   commune va dans `lib/`, jamais en double.
+2. **La largeur choisit la mise en page, le pointeur choisit l'interaction.**
+   `useIsMobile()` pour la première, `useTouchUI()` pour la seconde. Un iPad
+   couché garde la mise en page large avec les gestes.
+3. **Toute fenêtre monte du bas** : `Sheet` ou `AdaptiveDialog`.
+4. **Aucune fonction PC absente.** Survol → appui ou appui long ; clic droit →
+   panneau ; clavier → geste ou bouton.
+5. **Visuellement identique, techniquement allégé.** On change la technique d'un
+   effet, pas son apparence.
+
+## Où vit quoi
+
+- `components/mobile/` : le kit et ce qui n'existe que sur mobile
+- `lib/mobile/` : ressort, pile de retours, détection, retour d'appui
+- `styles/mobile.css` : tout le CSS mobile, sous une media query
+- `tools/browser-check/` : bancs de test
+
+## Vérifier
+
+Sur un build de production (`next build && next start -p 3124`) : le serveur de
+dev recompile et recharge, il invente des échecs.
+
+```sh
+node tools/browser-check/mobile-gestes.mjs http://localhost:3124 captures  # gestes, ~50 s
+node tools/browser-check/mobile-matrice.mjs …                              # six tailles
+node tools/browser-check/pc-fenetres.mjs  <référence> <branche> sortie     # fenêtres PC
+node tools/browser-check/pc-regression.mjs <référence> <branche> sortie    # pages PC
+node tools/checks/check-mobile.mjs                                         # garde-fou
+```
+
+`SEUL=recherche,editeur` ne rejoue que ces scénarios. La référence est un
+`git worktree` d'`origin/dev`, construit et servi sur un autre port.
+
+**Piège :** en local sans `.env`, les fiches viennent d'AniList (30 requêtes par
+minute). Au-delà, elles répondent 404 pendant 45 s : ce n'est pas un bug du site.

@@ -1,0 +1,31 @@
+# Performance
+
+**Budgets**, processeur ralenti ×4 : 95 % des images sous 16,7 ms au défilement,
+réaction à l'appui sous 100 ms, aucun débordement horizontal.
+
+## Mesurer sur un vrai iPhone
+
+Aucun simulateur ne reproduit son lag. Ouvrir n'importe quelle page avec
+`?mesure=1` : un panneau donne les images par seconde, la pire image et la part
+d'images lentes des 5 dernières secondes. Une capture suffit.
+
+## Les flous
+
+`backdrop-filter` se recalcule à **chaque image** : c'est la première cause de
+lag sur iPhone. `filter: blur` sur une image fixe n'est calculé qu'une fois.
+
+| Cas | Remplacement, même rendu |
+| --- | --- |
+| Voile derrière une fenêtre | Teinte plus dense, sans flou |
+| Pastille sur une image | Fond sombre à 60 %, déjà le cas |
+| Verre sur une image fixe | Copie déjà floutée de l'image, découpée |
+| Fond d'ambiance | Image minuscule floutée par wsrv, agrandie |
+
+Les remplacements vivent dans `styles/mobile.css`, sous `(pointer: coarse)`.
+
+## Le reste
+
+- N'animer que `transform`, `scale` et `opacity`.
+- Fenêtres chargées à la première ouverture (`dynamic` + `useMountedOnce`).
+- Images à la taille affichée, via `lib/images/imgProxy.ts`.
+- Pas de `:has()` sur `body` : Safari revalide toute la page à chaque mutation.
