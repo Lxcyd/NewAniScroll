@@ -69,7 +69,7 @@ export default function Recent() {
       <MobileNav />
       <main className="flex flex-col gap-2 items-center min-h-screen w-screen px-2 relative pb-10">
         <div className="z-50 bg-primary pt-5 pb-3 shadow-md shadow-primary w-full fixed px-3">
-          <Link href="/en" className="flex gap-2 items-center font-karla">
+          <Link href="/en" className="as-back flex gap-2 items-center font-karla">
             <ChevronLeftIcon className="w-5 h-5" />
             <h1 className="text-xl">{t("home.freshlyAdded")}</h1>
           </Link>
@@ -103,7 +103,7 @@ export default function Recent() {
                   height={100}
                   className="w-24 lg:w-28 absolute top-1 -right-[13px] lg:-right-[15px] z-40"
                 />
-                <p className="absolute z-40 text-center w-[80px] lg:w-[100px] top-[5px] -right-2 lg:top-[4px] lg:-right-3 font-karla text-sm lg:text-base">
+                <p className="as-ep-tag absolute z-40 text-center w-[80px] lg:w-[100px] top-[5px] -right-2 lg:top-[4px] lg:-right-3 font-karla text-sm lg:text-base">
                   Episode{" "}
                   <span className="text-white">
                     {i?.episodeNumber || i?.currentEpisode}

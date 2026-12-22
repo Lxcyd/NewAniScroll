@@ -1,5 +1,7 @@
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTranslation } from "react-i18next";
 import { useScrollLock, useSheetPresence } from "./useSheetPresence";
 import { countryLabel, prettyFormat, prettySource, statusLabel } from "@/components/anime/v2/helpers";
@@ -96,7 +98,14 @@ export default function ListSortFilter({
   }
   const [pillsOpen, setPillsOpen] = useState(false);
   const [pillsHidden, setPillsHidden] = useState(0);
-  const pillsRef = useRef<HTMLDivElement>(null);
+  const pillsRef = useRef<HTMLDivElement | null>(null);
+  /* Dans le panneau du bas, la rangee est montee un rendu apres l'ouverture. */
+  const [pillsEl, setPillsEl] = useState<HTMLDivElement | null>(null);
+  const holdPills = useCallback((el: HTMLDivElement | null) => {
+    pillsRef.current = el;
+    setPillsEl(el);
+  }, []);
+  const touch = useTouchUI();
   const pillOrder = useRef<string[]>([]);
   /* PLUSIEURS DÉPLIANTS OUVERTS À LA FOIS (20/11/2026, Luc) : chacun garde
      son ouverture, sa recherche et son onglet. */
@@ -141,11 +150,11 @@ export default function ListSortFilter({
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!sortOpen) return;
+    if (!sortOpen || touch) return; // au doigt, un panneau : il se ferme lui-meme
     const away = (e: MouseEvent) => !sortRef.current?.contains(e.target as Node) && setSortOpen(false);
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
-  }, [sortOpen]);
+  }, [sortOpen, touch]);
   const sortOpenRef = useRef(sortOpen);
   sortOpenRef.current = sortOpen;
 
@@ -162,6 +171,7 @@ export default function ListSortFilter({
     if (!open) return;
     setPick(null);
     setSortOpen(false);
+    if (touch) return;
     // Échap ferme d'abord le menu de tri, puis le panneau.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -170,12 +180,12 @@ export default function ListSortFilter({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, touch]);
 
   /* Page figée jusqu'à la fin de l'animation de fermeture (`shown`), sinon
      elle bouge pendant. */
-  const { shown, closing } = useSheetPresence(open);
-  useScrollLock(shown);
+  const { shown, closing } = useSheetPresence(open, touch ? 720 : 220);
+  useScrollLock(shown && !touch);
 
   /* Combien de filtres actifs tiennent sur la ligne : on cache le surplus par
      la fin jusqu'à ce que « Voir plus » rentre sur la première ligne. */
@@ -220,9 +230,9 @@ export default function ListSortFilter({
     });
     ro.observe(box);
     return () => ro.disconnect();
-  }, [shown, mounted, pillsOpen, draftKey]);
+  }, [shown, mounted, pillsOpen, draftKey, pillsEl]);
 
-  if (!shown || !mounted) return null;
+  if (!shown || !mounted) return touch ? <Sheet open={false} onClose={onClose}>{null}</Sheet> : null;
 
   const f = draft;
   const set = (patch: Partial<ListFilters>) => {
@@ -557,10 +567,25 @@ export default function ListSortFilter({
   pillOrder.current = order;
   pills.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 
-  return createPortal(
-    <div className={`as-sfp-overlay${closing ? " is-closing" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && leaveRef.current()}>
-      <div className="as-sfp" role="dialog" aria-modal="true" aria-label={t("listMenu.sortFilter")}>
-        <div className="as-sfp-head has-pills">
+  const sortRows = SORT_KEYS.map((k) => (
+    <button
+      key={k}
+      type="button"
+      role="option"
+      aria-selected={f.sort === k}
+      className={`as-list-opt${f.sort === k ? " is-on" : ""}`}
+      onClick={() => {
+        setSortOpen(false);
+        set({ sort: k, desc: k !== "title" });
+      }}
+    >
+      {t(`listMenu.sort.${k}`)}
+    </button>
+  ));
+
+  const inner = (
+      <>
+        <div className="as-sfp-head has-pills" data-sheet-grip="">
           <div className="as-sfp-hl">
             <h3>{t("listMenu.sortFilter")}</h3>
             {active ? <span className="as-sfp-badge">{active}</span> : null}
@@ -569,7 +594,7 @@ export default function ListSortFilter({
               Luc) : une ligne qui ne pousse rien ; le surplus derrière « Voir
               plus », qui agrandit l'en-tête vers le bas. */}
           <div className="as-sfp-activewrap">
-            <div ref={pillsRef} className={`as-sfp-active${pillsOpen ? " is-open" : ""}`}>
+            <div ref={holdPills} className={`as-sfp-active${pillsOpen ? " is-open" : ""}`}>
               {pills.map((p) => (
                 <button key={p.key} type="button" className="as-sfp-chip is-on" onClick={p.off} aria-label={`${p.label} ✕`}>
                   {p.label}
@@ -614,24 +639,12 @@ export default function ListSortFilter({
                       <span>{t(`listMenu.sort.${f.sort}`)}</span>
                       <Chevron className="as-sfp-chev" />
                     </button>
-                    {sortOpen ? (
-                      <div className="as-list-menu" role="listbox">
-                        {SORT_KEYS.map((k) => (
-                          <button
-                            key={k}
-                            type="button"
-                            role="option"
-                            aria-selected={f.sort === k}
-                            className={`as-list-opt${f.sort === k ? " is-on" : ""}`}
-                            onClick={() => {
-                              setSortOpen(false);
-                              set({ sort: k, desc: k !== "title" });
-                            }}
-                          >
-                            {t(`listMenu.sort.${k}`)}
-                          </button>
-                        ))}
-                      </div>
+                    {touch ? (
+                      <Sheet open={sortOpen} onClose={() => setSortOpen(false)} title={t("listMenu.sortBy")} contentClassName="as-touch-list px-3 pb-4">
+                        <div role="listbox">{sortRows}</div>
+                      </Sheet>
+                    ) : sortOpen ? (
+                      <div className="as-list-menu" role="listbox">{sortRows}</div>
                     ) : null}
                   </div>
                   <button type="button" className="as-sfp-dir" onClick={() => set({ desc: !f.desc })}>
@@ -715,6 +728,18 @@ export default function ListSortFilter({
             <span className="as-sfp-of">{t("listMenu.outOf", { total: entries.length })}</span>
           </button>
         </div>
+      </>
+  );
+  if (touch)
+    return (
+      <Sheet open={open} onClose={() => leaveRef.current()} label={t("listMenu.sortFilter")} contentClassName="as-sfp as-in-sheet">
+        {inner}
+      </Sheet>
+    );
+  return createPortal(
+    <div className={`as-sfp-overlay${closing ? " is-closing" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && leaveRef.current()}>
+      <div className="as-sfp" role="dialog" aria-modal="true" aria-label={t("listMenu.sortFilter")}>
+        {inner}
       </div>
     </div>,
     document.body,

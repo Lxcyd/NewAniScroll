@@ -6,6 +6,7 @@ import {
 } from "@heroicons/react/20/solid";
 import OptionLabel from "./OptionLabel";
 import { useRouter } from "next/router";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 
 export default function InputSelect({
   data,
@@ -18,6 +19,7 @@ export default function InputSelect({
   inputRef,
 }) {
   const router = useRouter();
+  const touch = useTouchUI();
 
   function handleChange(event) {
     setSelected(event);
@@ -29,6 +31,16 @@ export default function InputSelect({
       <div className="relative mt-1 z-[55] w-full">
         <div className="flex items-center gap-2 mb-2 relative">
           <span className="font-bold text-lg">{label}</span>
+          {touch ? (
+            /* Deux choix : deux boutons, pas une liste a derouler. */
+            <span role="group" className="as-seg">
+              {data.map((item) => (
+                <button key={item.value} type="button" aria-pressed={selected.value === item.value} onClick={() => selected.value !== item.value && handleChange(item)}>
+                  {item.name}
+                </button>
+              ))}
+            </span>
+          ) : (
           <Combobox.Button className="py-[2px] bg-secondary/70 rounded text-sm font-karla flex items-center px-2">
             {selected.name}
             <ChevronDownIcon
@@ -36,12 +48,14 @@ export default function InputSelect({
               aria-hidden="true"
             />
           </Combobox.Button>
+          )}
         </div>
         <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-secondary text-left shadow-md focus:outline-none sm:text-sm">
           <input
             type="text"
             value={query || ""}
-            className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 bg-secondary text-gray-300 focus:ring-0 outline-none"
+            className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 bg-secondary text-gray-300 focus:ring-0 outline-none [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[16px]"
+            enterKeyHint="search"
             onKeyDown={keyDown}
             onChange={(e) => setQuery(e.target.value)}
             ref={inputRef}

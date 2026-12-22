@@ -23,6 +23,8 @@ import {
 } from "@/components/search/selection";
 import InputSelect from "@/components/search/dropdown/inputSelect";
 import { Cog6ToothIcon, TrashIcon } from "@heroicons/react/20/solid";
+import TouchFilters from "@/components/search/TouchFilters";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import useDebounce from "@/lib/hooks/useDebounce";
 import { Navbar } from "@/components/shared/NavBar";
 import SearchByImage, {
@@ -215,6 +217,16 @@ export default function Card({
   }, [query]);
 
   const [isVisible, setIsVisible] = useState(false);
+  /* Au doigt (iPad couche compris) : les filtres en panneau, pas en listes. */
+  const touch = useTouchUI();
+  const picked = [
+    ...(Array.isArray(genre) ? genre : []).filter(Boolean).map((g: any) => ({ o: g, off: () => setGenre(genre.filter((x: any) => x?.value !== g.value)) })),
+    ...[
+      [format, setFormat],
+      [season, setSeason],
+      [year, setYear],
+    ].filter(([v]) => v).map(([v, set]) => ({ o: v, off: () => set(undefined) })),
+  ];
 
   const showAdult = useShowAdult();
   const [page, setPage] = useState(1);
@@ -399,7 +411,7 @@ export default function Card({
       <main className="w-screen min-h-screen z-40 py-14 lg:py-24">
         <div className="max-w-screen-xl flex flex-col gap-3 mx-auto">
           <div className="w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
-            <div className="hidden lg:flex items-end w-full gap-5 z-50">
+            <div className={touch ? "hidden" : "hidden lg:flex items-end w-full gap-5 z-50"}>
               <InputSelect
                 inputRef={inputRef}
                 data={mediaType}
@@ -412,7 +424,7 @@ export default function Card({
               />
               {filterControls}
             </div>
-            <div className="w-full lg:hidden">
+            <div className={touch ? "w-full min-w-0" : "w-full lg:hidden"}>
               <InputSelect
                 inputRef={inputRef}
                 data={mediaType}
@@ -427,21 +439,53 @@ export default function Card({
 
             <div className="flex gap-2">
               <div
-                className="lg:hidden py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
+                role="button"
+                aria-label={t("search.filters")}
+                className={`${touch ? "" : "lg:hidden "}as-touch-44 relative py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group`}
                 onClick={handleVisible}
               >
+                {touch && picked.length ? <span className="as-list-ib-badge">{picked.length}</span> : null}
                 <Cog6ToothIcon className="w-5 h-5" />
               </div>
               <SearchByImage setMedia={setData} setData={setImageSearch} />
               <div
-                className="py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
+                role="button"
+                aria-label={t("listMenu.reset")}
+                className="as-touch-44 py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
                 onClick={trash}
               >
                 <TrashIcon className="w-5 h-5" />
               </div>
             </div>
           </div>
-          {isVisible && (
+          {touch && picked.length ? (
+            <div className="as-chips as-chips-row px-5 xl:px-0">
+              {picked.map(({ o, off }: any) => (
+                <button key={`${o.type}:${o.value}`} type="button" aria-pressed className="as-chip" onClick={off} aria-label={`${o.name} ✕`}>
+                  {o.name} <span aria-hidden>✕</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {touch ? (
+            <TouchFilters
+              open={isVisible}
+              onClose={() => setIsVisible(false)}
+              value={{ genre, format, season, year }}
+              onApply={(f) => {
+                setGenre(f.genre ?? undefined);
+                setFormat(f.format ?? undefined);
+                setSeason(f.season ?? undefined);
+                setYear(f.year ?? undefined);
+              }}
+              formats={index === 0 ? animeFormatOptions : mangaFormatOptions}
+              seasons={seasonOptions}
+              years={[...yearOptions].reverse()}
+              genres={genreOptions}
+              tags={tagsOption}
+            />
+          ) : null}
+          {isVisible && !touch && (
             <div className="lg:hidden w-full flex justify-center z-40">
               <div className="grid grid-cols-2 grid-rows-2 place-items-center w-full px-5 z-30 gap-4">
                 {filterControls}

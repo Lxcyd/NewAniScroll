@@ -14,6 +14,8 @@ Fait = vérifié au banc et à l'œil. Une ligne ne passe à « fait » qu'aprè
 | Fiche : onglets, tirer pour fermer, graphe, OP/ED, notes, images, saisons | fait | Fluidité à confirmer sur iPhone |
 | Fiche : poids des images | à faire (lot 7) | Bannière et affiche servies à la taille du PC |
 | Lecture, menus, épisodes, regarder ensemble | fait (lot 3) | `mobile-lecteur.mjs` ; éditeur de raccourcis : clavier seulement |
-| Accueil, découvrir, recherche, programme, listes | à faire (lot 4) | Menus `as-sfp` à passer en panneau |
+| Accueil, découvrir, recherche, programme, catalogues, historique | fait (lot 4) | `mobile-listes.mjs` |
+| Ma liste : trier et filtrer, listes, couleur, tirage | fait (lot 4) | Formats et saisons à revoir avec un vrai compte |
+| Notices | fait (lot 4) | |
 | Profil, studio | à faire (lot 5) | |
 | Paramètres, compte, admin, synchronisation | à faire (lot 6) | Relire le compte au retour au premier plan |

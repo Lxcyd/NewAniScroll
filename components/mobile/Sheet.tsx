@@ -147,6 +147,8 @@ export default function Sheet({
     const p = panel.current;
     if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
+      // Un panneau ouvert par-dessus celui-ci garde le clavier pour lui.
+      if (Array.from(document.querySelectorAll(".as-sheet-root[data-open]")).pop() !== root.current) return;
       if (e.key === "Escape" && canDismiss.current) {
         e.stopPropagation();
         requestClose();

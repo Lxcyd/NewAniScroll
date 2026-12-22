@@ -1742,6 +1742,9 @@
     "empty": "Your list is empty — finish an episode or import a list to get started."
   },
   "search": {
+    "filters": "Filters",
+    "showResults": "Show results",
+    "searchGenre": "Search a genre or tag…",
     "label": "Search",
     "nothingFound": "Oops!",
     "nothingFoundSub": "Nothing's Found...",
@@ -1757,6 +1760,8 @@
     "any": "Any"
   },
   "schedule": {
+    "byTime": "By time",
+    "byDay": "By day",
     "title": "Schedule",
     "nextAiring": "Next Airing",
     "airingNow": "Airing Now",

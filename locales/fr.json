@@ -1742,6 +1742,9 @@
     "empty": "Votre liste est vide — terminez un épisode ou importez une liste pour commencer."
   },
   "search": {
+    "filters": "Filtres",
+    "showResults": "Voir les résultats",
+    "searchGenre": "Chercher un genre ou un tag…",
     "label": "Rechercher",
     "nothingFound": "Oups !",
     "nothingFoundSub": "Aucun résultat...",
@@ -1757,6 +1760,8 @@
     "any": "Tous"
   },
   "schedule": {
+    "byTime": "Par heure",
+    "byDay": "Par jour",
     "title": "Programme",
     "nextAiring": "Prochaine diffusion",
     "airingNow": "En diffusion",

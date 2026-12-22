@@ -1,5 +1,7 @@
 import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useListFields } from "@/lib/profile/listFields";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import ViewSwitch, { VIEWS, type View } from "./ViewSwitch";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -125,6 +127,7 @@ export default function ProfileList({
     [withFields, showAdult],
   );
   const titlePref = useTitlePref();
+  const touch = useTouchUI();
   const clickTarget = useClickTarget();
   const [status, setStatus] = useState(focus?.status || "all");
   const [list, setList] = useState<string>("");
@@ -225,7 +228,7 @@ export default function ProfileList({
 
   // Un clic hors des menus Statut / Listes les referme.
   useEffect(() => {
-    if (!menu) return;
+    if (!menu || touch) return; // au doigt, un panneau : il se ferme lui-meme
     const close = (e: MouseEvent) => {
       if (!(e.target as HTMLElement).closest?.("[data-list-dd]")) setMenu("");
     };
@@ -236,7 +239,7 @@ export default function ProfileList({
       document.removeEventListener("mousedown", close);
       document.removeEventListener("keydown", esc);
     };
-  }, [menu]);
+  }, [menu, touch]);
 
   const titleOf = useCallback((e: ProfileEntry) => pickTitle(e.title, titlePref), [titlePref]);
 
@@ -521,6 +524,16 @@ view === "grid" ? (
     );
   }
 
+  /* Statut et Listes : menu sous le champ sur PC, panneau du bas au doigt. */
+  const dropdown = (key: "status" | "list", title: string, items: React.ReactNode) =>
+    touch ? (
+      <Sheet open={menu === key} onClose={() => setMenu("")} title={title} contentClassName="as-touch-list px-3 pb-4">
+        {items}
+      </Sheet>
+    ) : menu === key ? (
+      <div className="as-list-menu" ref={placeMenu}>{items}</div>
+    ) : null;
+
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -603,14 +616,14 @@ view === "grid" ? (
             </span>
             <Chevron className="shrink-0 opacity-50" />
           </button>
-          {menu === "status" ? (
-            <div className="as-list-menu" ref={placeMenu}>
+          {dropdown("status", t("listMenu.status"), (
+            <>
               <MenuItem on={status === "all"} onClick={() => { setStatus("all"); setMenu(""); }} label={t("listMenu.allStatuses")} count={base.length} />
               {(editable ? reg.statusOrder : STATUS_ORDER).filter((s) => statusCounts[s] || customStatusOf(s)).map((s) => (
                 <MenuItem key={s} on={status === s} onClick={() => { setStatus(s); setMenu(""); }} color={statusColor(s)} label={statusName(s)} count={statusCounts[s]} />
               ))}
-            </div>
-          ) : null}
+            </>
+          ))}
         </div>
 
         {/* Menu Listes perso */}
@@ -628,8 +641,8 @@ view === "grid" ? (
             </span>
             <Chevron className="shrink-0 opacity-50" />
           </button>
-          {menu === "list" ? (
-            <div className="as-list-menu" ref={placeMenu}>
+          {dropdown("list", t("listMenu.lists"), (
+            <>
               <MenuItem on={!activeList} onClick={() => { setList(""); setMenu(""); }} label={t("listMenu.allEntries")} count={base.length} />
               {localLists.length || anilistLists.length ? (
                 /* Dans l'ordre réglé au gestionnaire (registre `customOrder`). */
@@ -646,8 +659,8 @@ view === "grid" ? (
               ) : (
                 <p className="px-2.5 py-2 text-xs text-white/40">{t("listMenu.noCustomLists")}</p>
               )}
-            </div>
-          ) : null}
+            </>
+          ))}
         </div>
 
         {/* Choix de vue */}
@@ -846,7 +859,7 @@ function Row({
           le statut passe SOUS le titre, en pastille, devant la méta — sans le
           liseré coloré à gauche. La droite ne garde que les chiffres. */}
       <div className="min-w-0 flex-1">
-        <p className="as-hover-title truncate text-base font-semibold">{title}</p>
+        <p className="as-hover-title as-row-title truncate text-base font-semibold">{title}</p>
         <div className="mt-1.5 flex min-w-0 items-center gap-2">
           <span
             className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
@@ -867,13 +880,13 @@ function Row({
       ) : null}
       {entry.favourite ? <HeartIcon className="h-[18px] w-[18px] shrink-0 text-action" /> : null}
       {/* Les épisodes dans une case, centrés, jumelle neutre de celle de la note (08/11, Luc). */}
-      <span className="min-w-[5.5rem] shrink-0 whitespace-nowrap rounded-lg bg-white/[0.07] px-2.5 py-1.5 text-center text-sm font-semibold tabular-nums text-white/75 ring-1 ring-white/[0.08]">
+      <span className="as-row-ep min-w-[5.5rem] shrink-0 whitespace-nowrap rounded-lg bg-white/[0.07] px-2.5 py-1.5 text-center text-sm font-semibold tabular-nums text-white/75 ring-1 ring-white/[0.08]">
         {progress}
       </span>
       {entry.score ? (
         <span className="w-12 shrink-0 rounded-lg bg-as-score/10 py-1.5 text-center text-sm font-bold text-as-score">{entry.score}</span>
       ) : (
-        <span className="w-12 shrink-0" />
+        <span className="w-12 shrink-0 max-sm:hidden" />
       )}
     </Link>
   );

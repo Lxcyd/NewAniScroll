@@ -113,11 +113,13 @@ export default function SearchByImage({
       <label
         className={`${
           searchPalette ? "w-9 h-9" : "py-2 px-2"
-        } bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group`}
+        } as-touch-44 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group`}
       >
         <PhotoIcon className="w-6 h-6" />
         <input
           type="file"
+          accept="image/*"
+          aria-label="Image"
           name="image"
           onChange={handleImageSelect}
           className="hidden"

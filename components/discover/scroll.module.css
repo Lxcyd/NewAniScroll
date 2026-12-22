@@ -1369,3 +1369,52 @@
 }
 /* Pulsation d'opacite : pas un mouvement, gardee sous `reduce`
    (vocabulaire de mouvement, styles/globals.css). */
+
+/* Telephone et tablette : la barre d'onglets du bas (60 px, styles/mobile.css)
+   recouvrait les boutons Infos et Regarder. La page s'arrete au-dessus. */
+@media (max-width: 1023px) {
+  .app {
+    height: calc(100dvh - 60px - env(safe-area-inset-bottom));
+  }
+  .contentWrapper {
+    padding-bottom: 20px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .swsetOpenBtn,
+  .forYouBtn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .forYouBtn {
+    right: 68px;
+  }
+  .undoBadge {
+    right: 124px;
+    height: 44px;
+  }
+  /* Telephone : l'un sous l'autre dans la marge, sans mordre sur l'affiche. */
+  @media (max-width: 639px) {
+    .forYouBtn {
+      top: calc(124px + env(safe-area-inset-top));
+      right: 16px;
+    }
+    .undoBadge {
+      right: 68px;
+    }
+  }
+  .actionInfo,
+  .actionWatch {
+    min-height: 46px;
+  }
+  .swsetZoneEdit {
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .swsetPickerItem {
+    min-height: 50px;
+    font-size: 15px;
+  }
+}

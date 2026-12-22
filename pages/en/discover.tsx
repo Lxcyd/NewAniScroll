@@ -67,7 +67,8 @@ export default function Discover() {
 
   // ── Viewport height drives card height (re-measured on resize) ──
   useEffect(() => {
-    const measure = () => setCardHeight(window.innerHeight);
+    // Sur telephone, la barre du bas prend sa part : la carte suit son cadre.
+    const measure = () => setCardHeight(containerRef.current?.clientHeight || window.innerHeight);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -362,7 +363,7 @@ export default function Discover() {
           <>
             <button
               type="button"
-              className={styles.forYouBtn}
+              className={`as-no-live-blur ${styles.forYouBtn}`}
               onClick={() => setShowForYou(true)}
               title={t("recommend.title")}
               aria-label={t("recommend.title")}
@@ -371,7 +372,7 @@ export default function Discover() {
             </button>
             <button
               type="button"
-              className={styles.swsetOpenBtn}
+              className={`as-no-live-blur ${styles.swsetOpenBtn}`}
               onClick={() => setShowSettings(true)}
               title={t("discover.swipeSettings")}
               aria-label={t("discover.swipeSettings")}

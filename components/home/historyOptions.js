@@ -1,10 +1,36 @@
 import { Menu, Transition } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
-import React, { Fragment } from "react";
+import React, { Fragment, useState } from "react";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTranslation } from "react-i18next";
 
 export default function HistoryOptions({ remove, watchId, aniId }) {
   const { t } = useTranslation();
+  const touch = useTouchUI();
+  const [open, setOpen] = useState(false);
+  if (touch) {
+    const act = (a, b) => () => {
+      setOpen(false);
+      // La carte part avec la ligne : laisser d'abord le panneau redescendre.
+      setTimeout(() => remove(a, b), 260);
+    };
+    return (
+      <>
+        <button type="button" aria-label={t("home.removeFromHistory")} onClick={() => setOpen(true)}>
+          <XMarkIcon />
+        </button>
+        <Sheet open={open} onClose={() => setOpen(false)} title={t("home.removeFromHistory")} contentClassName="as-touch-list px-3 pb-4">
+          <button type="button" className="as-list-opt" onClick={act(watchId, null)}>
+            {t("home.deleteJustThisEpisode")}
+          </button>
+          <button type="button" className="as-list-opt is-danger" onClick={act(null, aniId)}>
+            {t("home.deleteAllEpisodes")}
+          </button>
+        </Sheet>
+      </>
+    );
+  }
   return (
     <Menu as="div" className="relative inline-block text-left">
       <div>

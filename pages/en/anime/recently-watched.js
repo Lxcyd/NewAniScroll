@@ -165,7 +165,7 @@ export default function RecentlyWatched() {
           <div className="max-w-screen-2xl mx-auto px-4 md:px-8 pt-20 md:pt-24 pb-7">
             <Link
               href="/en"
-              className="inline-flex gap-1.5 items-center font-karla text-sm text-gray-400 hover:text-white transition-colors mb-5"
+              className="as-touch-44 inline-flex gap-1.5 items-center font-karla text-sm text-gray-400 hover:text-white transition-colors mb-5"
             >
               <ChevronLeftIcon className="w-4 h-4" />
               {t("nav.home", { defaultValue: "Home" })}
@@ -197,7 +197,7 @@ export default function RecentlyWatched() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("home.searchHistory")}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-2.5 font-karla text-sm text-white placeholder:text-gray-500 outline-none focus:border-action/60 focus:bg-white/[0.07] transition-colors"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-2.5 font-karla text-sm [@media(pointer:coarse)]:text-[16px] text-white placeholder:text-gray-500 outline-none focus:border-action/60 focus:bg-white/[0.07] transition-colors"
                 />
               </div>
             )}
@@ -303,7 +303,7 @@ function HistoryCard({ i, t, router, removeItem }) {
     <div className="group/item flex flex-col gap-2.5">
       <div className="relative aspect-video rounded-xl overflow-hidden">
         {/* Hover actions */}
-        <div className="absolute z-40 top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 transition-[transform,opacity] duration-200 ease-out">
+        <div className="as-hist-actions absolute z-40 top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 transition-[transform,opacity] duration-200 ease-out">
           <HistoryOptions remove={removeItem} watchId={i.watchId} aniId={i.aniId} />
           {i?.nextId && (
             <button
@@ -393,7 +393,7 @@ function HistoryCard({ i, t, router, removeItem }) {
         </Link>
         <Link
           href={watchHref}
-          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white/5 hover:bg-action/15 border border-white/10 hover:border-action/40 px-2.5 py-1.5 text-xs font-karla font-semibold text-gray-200 hover:text-action transition-colors"
+          className="as-touch-44 shrink-0 inline-flex items-center gap-1 rounded-lg bg-white/5 hover:bg-action/15 border border-white/10 hover:border-action/40 px-2.5 py-1.5 text-xs font-karla font-semibold text-gray-200 hover:text-action transition-colors"
         >
           <PlayIcon className="w-3.5 h-3.5" />
           {t("home.resume")}

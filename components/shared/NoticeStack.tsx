@@ -23,6 +23,7 @@ import {
   type NoticeType,
 } from "@/lib/notifications/noticeStore";
 import { usePlayerSurface } from "@/lib/notifications/playerSurface";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 
 // Per-type palette. Values mirror sonner 1.0.3 richColors (dark theme) so the
 // look is identical to the toasts we're replacing.
@@ -67,6 +68,38 @@ const GAP = 14; // px between fully-expanded cards (sonner uses ~14)
 // heights. Cards stay at full size (no scale) so that top-edge distance is the
 // literal, constant gap the design calls for.
 const PEEK = 14;
+
+/** Au doigt, une notice se chasse d'un geste vers le cote. Pose sur la propriete
+ *  `translate` : `transform` appartient a la pile. */
+// Hors du rendu : une notice qui arrive pendant le geste ne le fait pas oublier.
+let x0: number | null = null;
+const swipe = (id: string | number) => {
+  const settle = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+    if (x0 === null) return;
+    const el = e.currentTarget;
+    const dx = e.clientX - x0;
+    x0 = null;
+    const gone = !cancelled && Math.abs(dx) > 70;
+    const a = el.animate(
+      { translate: gone ? `${Math.sign(dx) * window.innerWidth}px` : "0px" },
+      { duration: gone ? 180 : 260, easing: "cubic-bezier(.22,1,.36,1)" },
+    );
+    if (gone) a.onfinish = () => { el.style.translate = ""; dismissNotice(id); };
+    else el.style.translate = "";
+  };
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isTouchUI() || (e.target as Element).closest("button")) return;
+      x0 = e.clientX;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (x0 !== null) e.currentTarget.style.translate = `${e.clientX - x0}px`;
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => settle(e),
+    onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => settle(e, true),
+  };
+};
 
 export default function NoticeStack() {
   const notices = useNotices();
@@ -132,7 +165,7 @@ export default function NoticeStack() {
 
   return createPortal(
     <div
-      className={"ip-toast-anchor" + (animateOff ? " ip-toast-no-anim" : "")}
+      className={"ip-toast-anchor" + (insidePlayer ? "" : " as-toast-page") + (visible.every((n) => !Number.isFinite(n.dur)) ? " is-lasting" : "") + (animateOff ? " ip-toast-no-anim" : "")}
       style={{
         // Inside player (fullscreen): absolute in the player root, lifted above
         // the control bar. Otherwise: fixed to the screen's bottom-right.
@@ -184,6 +217,7 @@ export default function NoticeStack() {
             aria-live="polite"
             className={"ip-toast-card" + (isFront ? " ip-toast-front" : "")}
             ref={(el) => recordHeight(n.id, el)}
+            {...(isFront ? swipe(n.id) : null)}
             style={{
               ["--collapsed-clip-bottom" as any]: `${Math.round(collapsedClipBottom)}px`,
               // Cards are display-only for hit-testing EXCEPT the front one (its
@@ -207,6 +241,7 @@ export default function NoticeStack() {
               <button
                 type="button"
                 aria-label="Close"
+                className="as-toast-x"
                 onClick={() => dismissNotice(n.id)}
                 style={{
                   position: "absolute",

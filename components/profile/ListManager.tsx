@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTranslation } from "react-i18next";
 import { customListColor, LIST_COLORS, STATUS_TO_LIST } from "@/components/anime/v2/helpers";
 import ColorPicker from "@/components/shared/ColorPicker";
@@ -94,10 +96,17 @@ export default function ListManager({
   useEffect(() => () => clearTimeout(confirmTimer.current), []);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const { shown, closing } = useSheetPresence(open);
+  const touch = useTouchUI();
+  const { shown, closing } = useSheetPresence(open, touch ? 720 : 220);
+  /* Au doigt, couleur et confirmation sont des panneaux : leur contenu reste
+     le temps de la sortie. */
+  const lastPalette = useRef<string | null>(null);
+  if (palette) lastPalette.current = palette;
+  const lastConfirm = useRef<Confirm | null>(null);
+  if (confirm) lastConfirm.current = confirm;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (confirm && !confirmLeaving) setConfirm(null);
@@ -106,10 +115,10 @@ export default function ListManager({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose, palette, leaving, confirm, confirmLeaving]);
+  }, [open, touch, onClose, palette, leaving, confirm, confirmLeaving]);
 
   /* Page figée derrière, jusqu'à la fin de l'animation de fermeture (`shown`). */
-  useScrollLock(shown);
+  useScrollLock(shown && !touch);
 
   /* RÉORDONNER COMME LES WIDGETS (08/11, Luc : « ça se TP au lieu de suivre le
      curseur ») : la ligne tenue SUIT le pointeur (translate), bloquée entre le
@@ -295,7 +304,7 @@ export default function ListManager({
     return orderCustom(rows, (x) => x.name, r.customOrder);
   }
 
-  if (!shown || !mounted) return null;
+  if (!shown || !mounted) return touch ? <Sheet open={false} onClose={onClose}>{null}</Sheet> : null;
 
   const customStatus = (s: string) =>
     s.startsWith(CUSTOM_STATUS) ? reg.statuses.find((x) => CUSTOM_STATUS + x.name === s) ?? null : null;
@@ -417,6 +426,7 @@ export default function ListManager({
   const grip = (kind: "status" | "custom", idx: number) => (
     <span
       className="as-lm-grip"
+      data-no-sheet-drag=""
       title={t("listMenu.manager.drag")}
       onPointerDown={startDrag(kind, idx)}
     >
@@ -437,10 +447,9 @@ export default function ListManager({
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
   );
 
-  return createPortal(
-    <div className={`as-sfp-overlay${closing ? " is-closing" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="as-sfp as-lm" role="dialog" aria-modal="true" aria-label={t("listMenu.manager.title")}>
-        <div className="as-sfp-head">
+  const inner = (
+      <>
+        <div className="as-sfp-head" data-sheet-grip="">
           <h3>{t("listMenu.manager.title")}</h3>
           <button type="button" className="as-sfp-x" onClick={onClose} aria-label={t("listMenu.close")}>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -591,6 +600,47 @@ export default function ListManager({
                 la ligne ne parle plus que pour dire qu'un nom est déjà pris. */}
             {clash ? <p className="as-lm-note">{t("listMenu.manager.exists")}</p> : null}
           </div>
+      </>
+  );
+
+  const ask = (c: Confirm) => (
+    <>
+      <span className="as-lm-ask-ico" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" /></svg>
+      </span>
+      <h4 id="as-lm-ask-t">{t("listMenu.manager.delTitle", { name: c.name })}</h4>
+      <p>{t(c.status ? "listMenu.manager.delStatus" : "listMenu.manager.delList")}</p>
+      <div className="as-lm-ask-btns">
+        <button type="button" autoFocus={!touch} onClick={() => setConfirm(null)}>{t("listMenu.manager.no")}</button>
+        <button type="button" className="is-danger" onClick={() => { c.run(); setConfirm(null); }}>{t("listMenu.manager.yes")}</button>
+      </div>
+    </>
+  );
+
+  if (touch) {
+    const p = palette ?? lastPalette.current;
+    const c = confirm ?? lastConfirm.current;
+    return (
+      <Sheet open={open} onClose={onClose} label={t("listMenu.manager.title")} contentClassName="as-sfp as-lm as-in-sheet">
+        {inner}
+        <Sheet open={!!palette && !leaving} onClose={() => setPalette(null)} title={t("listMenu.manager.color")} contentClassName="px-4 pb-5">
+          {p ? (
+            <div data-no-sheet-drag="" className="mx-auto max-w-[340px]">
+              <ColorPicker key={p} value={colorOf(p)} onChange={pickColor} />
+            </div>
+          ) : null}
+        </Sheet>
+        <Sheet open={!!confirm && !confirmLeaving} onClose={() => setConfirm(null)} role="alertdialog" label={c?.name} contentClassName="px-5 pb-5">
+          {c ? <div className="as-lm-ask as-in-sheet">{ask(c)}</div> : null}
+        </Sheet>
+      </Sheet>
+    );
+  }
+
+  return createPortal(
+    <div className={`as-sfp-overlay${closing ? " is-closing" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="as-sfp as-lm" role="dialog" aria-modal="true" aria-label={t("listMenu.manager.title")}>
+        {inner}
       </div>
       {popover()}
       {confirm ? (
@@ -599,15 +649,7 @@ export default function ListManager({
           onMouseDown={(e) => e.target === e.currentTarget && !confirmLeaving && setConfirm(null)}
         >
           <div className="as-lm-ask" role="alertdialog" aria-modal="true" aria-labelledby="as-lm-ask-t">
-            <span className="as-lm-ask-ico" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" /></svg>
-            </span>
-            <h4 id="as-lm-ask-t">{t("listMenu.manager.delTitle", { name: confirm.name })}</h4>
-            <p>{t(confirm.status ? "listMenu.manager.delStatus" : "listMenu.manager.delList")}</p>
-            <div className="as-lm-ask-btns">
-              <button type="button" autoFocus onClick={() => setConfirm(null)}>{t("listMenu.manager.no")}</button>
-              <button type="button" className="is-danger" onClick={() => { confirm.run(); setConfirm(null); }}>{t("listMenu.manager.yes")}</button>
-            </div>
+            {ask(confirm)}
           </div>
         </div>
       ) : null}

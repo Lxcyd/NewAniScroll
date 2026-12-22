@@ -166,7 +166,7 @@ function ScrollCard({
       {swipedStatus && onUndo && (
         <button
           type="button"
-          className={styles.undoBadge}
+          className={`as-no-live-blur ${styles.undoBadge}`}
           onClick={() => onUndo(anime)}
           style={{
             color: STATUS_COLOR[swipedStatus],

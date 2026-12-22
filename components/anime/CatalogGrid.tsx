@@ -92,7 +92,7 @@ export default function CatalogGrid({
       <MobileNav />
       <main className="flex flex-col gap-2 items-center min-h-screen w-screen px-2 relative pb-10">
         <div className="z-50 bg-primary pt-5 pb-3 shadow-md shadow-primary w-full fixed px-3">
-          <Link href="/en" className="flex gap-2 items-center font-karla">
+          <Link href="/en" className="as-back flex gap-2 items-center font-karla">
             <ChevronLeftIcon className="w-5 h-5" />
             <h1 className="text-xl">{t(headingKey)}</h1>
           </Link>

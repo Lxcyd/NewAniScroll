@@ -4,6 +4,8 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import {
   XMarkIcon,
   SparklesIcon,
@@ -45,6 +47,7 @@ export default function ForYouPanel({ isVisible, onClose }: Props) {
   const clickTarget = useClickTarget();
 
   const [mounted, setMounted] = useState(false);
+  const touch = useTouchUI();
   const [mode, setMode] = useState<RecommendMode>("all");
   const [loading, setLoading] = useState(false);
   const [recs, setRecs] = useState<Recommendation[]>([]);
@@ -132,29 +135,12 @@ export default function ForYouPanel({ isVisible, onClose }: Props) {
   // At the last card of the batch → offer regenerate instead of reroll.
   const atEnd = idx >= recs.length - 1;
 
-  if (!isVisible || !mounted) return null;
+  if (!mounted || (!isVisible && !touch)) return null;
 
   const current = recs[idx];
 
-  return createPortal(
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.screen} onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.headerTitle}>
-            <SparklesIcon className="h-5 w-5 text-as-accent" />
-            <span>{t("recommend.title")}</span>
-          </div>
-          <button
-            type="button"
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label={t("common.close")}
-          >
-            <XMarkIcon className="h-5 w-5" />
-          </button>
-        </div>
-
+  const content = (
+    <>
         {/* Mode toggle */}
         <div className={styles.modeRow}>
           <button
@@ -247,6 +233,47 @@ export default function ForYouPanel({ isVisible, onClose }: Props) {
             )}
           </div>
         )}
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet
+        open={isVisible}
+        onClose={onClose}
+        title={
+          <span className="flex items-center gap-2">
+            <SparklesIcon className="h-5 w-5 text-as-accent" />
+            {t("recommend.title")}
+          </span>
+        }
+        fill
+        contentClassName="as-foryou as-sheet-column"
+      >
+        {content}
+      </Sheet>
+    );
+
+  return createPortal(
+    <div className={styles.overlay} onClick={onClose}>
+      <div className={styles.screen} onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div className={styles.header}>
+          <div className={styles.headerTitle}>
+            <SparklesIcon className="h-5 w-5 text-as-accent" />
+            <span>{t("recommend.title")}</span>
+          </div>
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={onClose}
+            aria-label={t("common.close")}
+          >
+            <XMarkIcon className="h-5 w-5" />
+          </button>
+        </div>
+
+        {content}
       </div>
     </div>,
     document.body,

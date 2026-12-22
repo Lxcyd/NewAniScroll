@@ -615,7 +615,7 @@ export default function Content({
                       key={i.watchId}
                       className="flex flex-col gap-2 shrink-0 cursor-pointer relative group/item"
                     >
-                      <div className="absolute flex flex-col gap-1 z-40 top-1 right-1 transition-[transform,opacity,visibility] duration-200 ease-out opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible invisible ">
+                      <div className="as-hist-actions absolute flex flex-col gap-1 z-40 top-1 right-1 transition-[transform,opacity,visibility] duration-200 ease-out opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible invisible ">
                         <HistoryOptions
                           remove={removeItem}
                           watchId={i.watchId}

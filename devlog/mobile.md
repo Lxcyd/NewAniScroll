@@ -2,6 +2,31 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Lot 4 : navigation et listes
+
+**Fait :** filtres de recherche en panneau, avec les filtres actifs retirables sous
+le champ ; réglages et « Pour toi » de Découvrir ; programme à jours collés sous la
+barre et glissables ; suppression dans l'historique ; Ma liste entière (statut,
+listes, trier et filtrer, gestionnaire, couleur, tirage). Banc :
+`tools/browser-check/mobile-listes.mjs`.
+
+**Bugs trouvés**
+- Découvrir : « Info » et « Regarder » étaient sous la barre d'onglets. La page
+  prenait tout l'écran sans la compter.
+- **Le bandeau « AniList en panne » couvrait la barre d'onglets et le bas des
+  panneaux**, sans jamais partir. Il se pose au-dessus de la barre, passe derrière
+  un panneau ouvert et se chasse d'un glissement.
+- Historique : la croix n'apparaissait qu'au survol, donc jamais au doigt.
+- Recherche : le filtre d'année s'arrêtait à 2024 (PC compris).
+
+**Leçons**
+- `overflow-x: hidden` sur `<body>` empêche tout `position: sticky` : `clip` sur la
+  page concernée (`body:has(.as-sched-bar)`).
+- Captures du simulateur iOS : 120 px vides sous un panneau. C'est la zone que la
+  barre de Safari recouvre, pas un défaut.
+- Un banc doit imposer l'état d'AniList (`anilist-health`), sinon son bandeau
+  avale des appuis selon l'heure.
+
 ## 2026-12-22 — Lot 3 : le lecteur
 
 **Fait :** gestes du lecteur (table dans `docs/mobile/GESTES.md`), plein écran en

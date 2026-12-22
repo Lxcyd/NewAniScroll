@@ -21,6 +21,8 @@ import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useTranslation } from "react-i18next";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 
 /* Map an English weekday (the logical key used for sections / filtering)
    to its translated label. */
@@ -48,6 +50,8 @@ const day = [
   "Friday",
   "Saturday"
 ];
+
+const DAYS = ["All", ...day];
 
 const isAired = (timestamp: number | null) => {
   if (!timestamp) return false;
@@ -326,6 +330,15 @@ export default function Schedule({ schedule }: any) {
     }
   }, [filterDay]);
 
+  /* Au doigt : glisser d'un jour a l'autre (docs/mobile/GESTES.md). Plus bas que
+     la barre des jours, le nouveau jour commence a son debut. */
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const pickDay = (d) => {
+    setFilterDay(d);
+    if (isTouchUI() && window.scrollY > 0) window.scrollTo(0, 0);
+  };
+  useSwipeTabs(bodyRef, DAYS, filterDay, pickDay);
+
   return (
     <LazyMotion features={domAnimation}>
       <Head>
@@ -369,14 +382,15 @@ export default function Schedule({ schedule }: any) {
       <Navbar scrollP={10} toTop={true} />
       <div className="w-screen">
         <div className="flex flex-col mx-auto my-10 w-full mt-16 lg:mt-24 max-w-screen-2xl gap-10">
-          <div className="flex flex-col lg:flex-row gap-2 justify-between px-5">
+          <div className="as-sched-bar flex flex-col lg:flex-row gap-2 justify-between px-5">
             <ul
               ref={scrollContainerRef}
               className="flex overflow-x-scroll cust-scroll items-center gap-5 font-karla text-2xl font-semibold"
             >
               <button
                 type="button"
-                onClick={() => setFilterDay("All")}
+                onClick={() => pickDay("All")}
+                aria-pressed={filterDay === "All"}
                 className={`hover:text-action transition-[color] duration-200 ease-out cursor-pointer ${
                   filterDay === "All" ? "text-action" : ""
                 }`}
@@ -390,9 +404,10 @@ export default function Schedule({ schedule }: any) {
                   type="button"
                   onClick={() => {
                     setLoading(true);
-                    setFilterDay(i);
+                    pickDay(i);
                     setLoading(false);
                   }}
+                  aria-pressed={filterDay === i}
                   className={`py-2 lg:py-0 outline-none hover:text-action transition-colors duration-200 ease-out cursor-pointer ${
                     filterDay === i ? "text-action" : ""
                   }`}
@@ -401,14 +416,20 @@ export default function Schedule({ schedule }: any) {
                 </button>
               ))}
             </ul>
-            <div className="flex gap-3">
+            <div className="as-sched-view flex gap-3">
               <ClockIcon
+                role="button"
+                aria-label={t("schedule.byTime")}
+                aria-pressed={layout === 1}
                 className={`w-6 h-6 cursor-pointer ${
                   layout === 1 ? "text-action" : "text-white"
                 }`}
                 onClick={() => setLayout(1)}
               />
               <CalendarIcon
+                role="button"
+                aria-label={t("schedule.byDay")}
+                aria-pressed={layout === 2}
                 className={`w-6 h-6 cursor-pointer ${
                   layout === 2 ? "text-action" : "text-white"
                 }`}
@@ -417,6 +438,7 @@ export default function Schedule({ schedule }: any) {
             </div>
           </div>
 
+          <div ref={bodyRef} className="flex flex-col gap-10">
           {layout === 1 ? (
             !loading ? (
               Object.entries(
@@ -622,6 +644,7 @@ export default function Schedule({ schedule }: any) {
           ) : (
             <ScheduleSkeleton />
           )}
+          </div>
         </div>
       </div>
     </LazyMotion>

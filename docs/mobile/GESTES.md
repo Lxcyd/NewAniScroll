@@ -5,7 +5,7 @@
 | Bord gauche, bouton retour | Ferme la couche du dessus | `lib/mobile/backStack.ts` |
 | Tirer vers le bas | Ferme le panneau | `Sheet` |
 | Tirer la fiche vers le bas, depuis le haut | La ferme et découvre la page dessous | `usePullDismiss` |
-| Glisser sur le contenu | Change d'onglet | `useSwipeTabs` |
+| Glisser sur le contenu | Change d'onglet, de jour (programme) | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
 | Lecteur : appui | Montre ou cache les commandes | `lib/player/usePlayerGestures.ts` |
 | Lecteur : double appui | ±10 s sur les côtés (chaque appui de plus en ajoute), plein écran au centre | idem |
@@ -13,6 +13,7 @@
 | Lecteur en plein écran | Tirer vers le bas en sort, pincer remplit l'écran | idem |
 | Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
+| Glisser une notice de côté | La chasse | `NoticeStack` |
 | Appui sur l'onglet ouvert | Remonte en haut | `MobileNav` |
 
 ## Le retour

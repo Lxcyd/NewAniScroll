@@ -46,6 +46,15 @@ const exit = useSheetExit(onClose);
 <Sheet {...exit}>…</Sheet>   // les boutons appellent exit.onClose
 ```
 
+Un panneau qui en ouvre un autre : mettre le second `Sheet` **dans** le contenu
+du premier. Seul celui du dessus reçoit Échap.
+
+Une fenêtre PC à garder telle quelle (`as-sfp`, `as-lm`, `as-rr`) : la poser dans
+le `Sheet` avec la classe `as-in-sheet`, qui retire cadre, fond et animation.
+Une liste de choix : `contentClassName="as-touch-list px-3 pb-4"` et des lignes
+`as-list-opt`. Des filtres : `as-chips` / `as-chip` (exemple :
+`components/search/TouchFilters.tsx`).
+
 **Piège :** le contenu est monté un rendu *après* `open`. Un effet sur `[open]`
 qui lit `ref.current` y trouve `null`. Utiliser un état :
 `const [el, setEl] = useState(null)` puis `ref={setEl}`.
