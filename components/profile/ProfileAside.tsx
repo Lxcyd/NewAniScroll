@@ -63,7 +63,7 @@ export default function ProfileAside({
 
   return (
     <aside
-      className="as-stat-card sticky top-24 flex w-full flex-col overflow-hidden rounded-2xl ring-1 ring-white/10"
+      className="as-stat-card sticky top-[calc(6rem+var(--as-nav-extra))] flex w-full flex-col overflow-hidden rounded-2xl ring-1 ring-white/10"
       style={{ "--as-av": avatarScale / 100, "--as-nm": nameScale / 100 } as React.CSSProperties}
     >
       <div className="flex flex-col items-center gap-4 px-5 pb-5 pt-7 text-center">

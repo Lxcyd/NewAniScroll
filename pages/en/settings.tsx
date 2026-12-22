@@ -386,7 +386,7 @@ function SettingsNavMobile({ sections, active }: { sections: SectionDef[]; activ
   return (
     <div
       ref={barRef}
-      className="as-settings-bar xl:hidden fixed left-0 right-0 top-[64px] z-[800] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2"
+      className="as-settings-bar xl:hidden fixed left-0 right-0 top-[var(--as-nav-h)] z-[800] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2"
     >
       {sections.map(({ id, labelKey, Icon }) => (
         <button
@@ -862,7 +862,7 @@ export default function Settings() {
       <SettingsNavMobile sections={navSections} active={activeSection} />
 
       <div className="as-settings as-fade-in min-h-screen py-16 md:py-0">
-        <div className="max-w-screen-md w-full mx-auto px-4 pt-28 pb-10">
+        <div className="max-w-screen-md w-full mx-auto px-4 pt-28 max-xl:pt-36 pb-10">
           <h1 className="text-4xl font-bold mb-2 text-center">{t("settings.title")}</h1>
           <p className="text-white/60 mb-12 text-center">
             {t("settings.storedLocally")}

@@ -169,7 +169,7 @@ export default function InfoPageMobile({
        --bg-2…). Les corps d'onglets partages avec le PC (Episodes, ScoresTab,
        CharactersTab, Artworks, RelationsGraph) les lisent, et sans elles leurs
        bordures tombaient sur currentColor (blanc) et leurs fonds a rien. */
-    <div className={tokenStyles.tokens} style={S.root}>
+    <div className={`as-bleed ${tokenStyles.tokens}`} style={S.root}>
       {/* No mobile top bar here: the shared <Navbar> (z-[9999]) already
           renders the logo / nav / avatar across the top on this page, so a
           second sticky bar only poked its back button out from behind the
@@ -340,7 +340,7 @@ function MHero({
 
   return (
     <section style={{ position: "relative" }}>
-      <div style={{ position: "relative", height: 260, overflow: "hidden" }}>
+      <div style={{ position: "relative", height: "calc(260px + var(--as-nav-extra))", overflow: "hidden" }}>
         {banner && (
           <img
             src={banner}

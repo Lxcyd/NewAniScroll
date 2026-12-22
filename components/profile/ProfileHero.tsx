@@ -1296,7 +1296,7 @@ export default function ProfileHero({
         </div>,
       ) : null}
 
-      <header className="relative z-10 w-full">
+      <header className="as-bleed relative z-10 w-full">
       <div
         className={`relative w-full overflow-hidden ${
           asPage ? "as-hero-band" : "as-hero-band-slim"
@@ -1359,7 +1359,7 @@ export default function ProfileHero({
             `z-20`, AU-DESSUS de l'identité (`z-10`, posée après) : en vitrine,
             sa boîte pleine largeur remonte jusqu'ici une fois les badges sous
             le pseudo, et avalait le clic du bouton bannière (16/10/2026). */}
-        <div className="as-hero-tools absolute right-3 top-[4.75rem] z-20 flex flex-wrap items-center justify-end gap-2 md:right-6">
+        <div className="as-hero-tools absolute right-3 top-[calc(4.75rem+var(--as-nav-extra))] z-20 flex flex-wrap items-center justify-end gap-2 md:right-6">
           {/* Plus de pastille « Bannière — <anime> » (26/11/2026, Luc) : le
               nom de l'image ne s'affiche plus sur les profils. */}
           {/* Plus d'icône de son ici (17/10/2026) : la musique YouTube se

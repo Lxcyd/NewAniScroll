@@ -321,7 +321,7 @@ export default function Discover() {
 
       <Navbar scrollP={20} withNav={true} />
 
-      <div ref={containerRef} className={styles.app}>
+      <div ref={containerRef} className={`as-bleed ${styles.app}`}>
         <div className={styles.mainScroll}>
           {animes.map((anime, index) => {
             const distance = Math.abs(index - currentIndex);

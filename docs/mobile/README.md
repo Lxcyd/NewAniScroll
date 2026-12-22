@@ -39,6 +39,20 @@ sont la clé.
 5. **Visuellement identique, techniquement allégé.** On change la technique d'un
    effet, pas son apparence.
 
+## La barre du haut et l'encoche
+
+Luc ouvre le site depuis l'écran d'accueil de l'iPhone : la page passe sous
+l'encoche et la barre du haut mesure 103 à 115 px, pas 64. **Un test sans encoche
+ne vaut rien** (tout le premier passage l'a manqué).
+
+- Se caler sous la barre : `var(--as-nav-h)`. Jamais `64px` ni `top-16`.
+- `var(--as-nav-extra)` : ce qui dépasse de 64 px (0 sur PC et en onglet).
+- La page descend toute seule de `--as-nav-extra`. Si son image doit monter
+  jusqu'en haut de l'écran : classe `as-bleed`, et décaler le texte soi-même.
+- En bas : `env(safe-area-inset-bottom)`, plus 60 px de barre d'onglets.
+- Dans les bancs : `ENCOCHE=59` (14 Pro et suivants), `47` (13 et 14), `0`
+  (onglet Safari).
+
 ## Où vit quoi
 
 - `components/mobile/` : le kit et ce qui n'existe que sur mobile
@@ -52,6 +66,7 @@ Sur un build de production (`next build && next start -p 3124`) : le serveur de
 dev recompile et recharge, il invente des échecs.
 
 ```sh
+node tools/browser-check/mobile-boites.mjs http://localhost:3124 captures /en /en/settings # textes hors de leur boîte, boutons recouverts, icônes décentrées ; captures à regarder
 node tools/browser-check/mobile-gestes.mjs http://localhost:3124 captures  # gestes, ~50 s
 node tools/browser-check/mobile-fiche.mjs http://localhost:3124 captures   # fiche anime, ~50 s
 node tools/browser-check/mobile-matrice.mjs …                              # six tailles
@@ -78,5 +93,7 @@ Il ne dit rien de la fluidité, mais il voit les blocages.
 `SEUL=recherche,editeur` ne rejoue que ces scénarios. La référence est un
 `git worktree` d'`origin/dev`, construit et servi sur un autre port.
 
-**Piège :** en local sans `.env`, les fiches viennent d'AniList (30 requêtes par
-minute). Au-delà, elles répondent 404 pendant 45 s : ce n'est pas un bug du site.
+**Piège :** en local, les données viennent d'AniList (30 requêtes par minute).
+Au-delà, les pages arrivent vides ou en 404 : ce n'est pas un bug du site. Servir
+avec `NODE_OPTIONS="--require ./tools/browser-check/cache-anilist.cjs"`, qui garde
+les réponses sur le disque et attend au lieu d'échouer.

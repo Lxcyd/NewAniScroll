@@ -540,7 +540,7 @@ export default function AchievementToast() {
              à peine (1,2 px). Ce qui dépasse sur la barre ne peint presque
              rien — c'est la marge dont le flou a besoin pour s'éteindre. */
           position: "fixed",
-          top: 88,
+          top: "calc(88px + var(--as-nav-extra))",
           left: "50%",
           transform: "translateX(-50%)",
           zIndex: 999999999,

@@ -16,7 +16,14 @@ export const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 
 for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.once(s, () => process.exit(1)); // joue le menage
 
-export async function telephone({ w = 390, h = 844, cpu = 1, pc = false } = {}) {
+/** Zones sures de l'iPhone ouvert depuis l'ecran d'accueil (px CSS) : 47 = iPhone
+    13/14, 59 = 14 Pro et suivants. En onglet Safari elles valent 0. Couche,
+    l'encoche passe sur les cotes. `ENCOCHE=0` rejoue l'onglet. */
+export const zones = (haut, w, h) => (!haut ? { top: 0, right: 0, bottom: 0, left: 0 }
+  : w >= 768 && h >= 700 ? { top: 24, right: 0, bottom: 20, left: 0 } // iPad
+    : w > h ? { top: 0, right: haut, bottom: 21, left: haut } : { top: haut, right: 0, bottom: 34, left: 0 });
+
+export async function telephone({ w = 390, h = 844, cpu = 1, pc = false, encoche = Number(process.env.ENCOCHE || 0) } = {}) {
   const profil = mkdtempSync(join(tmpdir(), "as-tel-"));
   const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check", "--mute-audio",
     // Sans souris branchee, Chrome headless repond « hover: none » : un PC serait pris pour un ecran tactile.
@@ -50,6 +57,10 @@ export async function telephone({ w = 390, h = 844, cpu = 1, pc = false } = {}) 
   if (!pc) {
     await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await cdp("Emulation.setUserAgentOverride", { userAgent: UA, platform: "iPhone" });
+  }
+  if (encoche && !pc) {
+    const z = await cdp("Emulation.setSafeAreaInsetsOverride", { insets: zones(encoche, w, h) });
+    if (z.error) throw new Error("encoche : " + z.error.message);
   }
   if (cpu > 1) await cdp("Emulation.setCPUThrottlingRate", { rate: cpu });
   // La fenetre « Nouveautes » du premier passage recouvrirait chaque scenario

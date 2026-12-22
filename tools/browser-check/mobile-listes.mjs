@@ -112,7 +112,7 @@ async function programme(t, v) {
   await dors(400);
   const haut = await t.ou(".as-sched-bar");
   const nav = await t.ou(".as-navbar");
-  v("les jours restent sous la barre", haut.t >= 0 && haut.t < 90 && haut.t <= nav.b + 1, [haut.t, nav.b]);
+  v("les jours restent sous la barre", Math.abs(haut.t - nav.b) <= 1.5, [haut.t, nav.b]);
   await photo(t, "programme-defile");
   const versDroite = un !== "Saturday";
   await t.glisse(versDroite ? 330 : 90, 500, versDroite ? 70 : 330, 500, 160);

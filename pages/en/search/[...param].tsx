@@ -408,7 +408,7 @@ export default function Card({
         shrink={true}
         paddingY="py-1 lg:py-3"
       />
-      <main className="w-screen min-h-screen z-40 py-14 lg:py-24">
+      <main className="w-screen min-h-screen z-40 py-14 max-lg:pt-[4.5rem] lg:py-24">
         <div className="max-w-screen-xl flex flex-col gap-3 mx-auto">
           <div className="w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
             <div className={touch ? "hidden" : "hidden lg:flex items-end w-full gap-5 z-50"}>

@@ -841,7 +841,7 @@ function BadgeNav({
   }, [active]);
 
   return (
-    <div className="as-badge-nav as-stat-card sticky top-16 z-10 min-w-0 rounded-xl p-1.5 ring-1 ring-white/[.08] lg:top-20">
+    <div className="as-badge-nav as-stat-card sticky top-[var(--as-nav-h)] z-10 min-w-0 rounded-xl p-1.5 ring-1 ring-white/[.08] lg:top-[calc(5rem+var(--as-nav-extra))]">
     <div className="mb-1.5 flex items-baseline justify-between gap-2 border-b border-white/[.08] px-2.5 pb-2 pt-1">
       <p className="font-outfit m-0 shrink-0 whitespace-nowrap text-xl font-semibold leading-tight text-white">
         {done}

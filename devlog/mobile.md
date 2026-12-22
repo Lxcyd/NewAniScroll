@@ -2,6 +2,23 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Deuxième passe, lot A : l'encoche
+
+**Le trou dans les tests.** Luc ouvre le site depuis l'écran d'accueil : la barre
+du haut fait alors 103 à 115 px. Tous les bancs simulaient 0 px d'encoche. Puces
+des réglages, recherche, jours du programme, avatar du profil, bouton de la
+bannière : sous la barre depuis des semaines, bancs au vert.
+
+- Une seule hauteur, `--as-nav-h` ; la page descend d'elle-même, `as-bleed` pour
+  les images qui montent jusqu'en haut. `check-mobile.mjs` refuse les px en dur.
+- Accueil : la vitrine commençait sous la barre, d'où une bande noire en haut.
+- La croix de la fiche disparaît sur téléphone (demande de Luc).
+- Un dégradé derrière la barre : l'heure de l'iPhone, toujours blanche, était
+  illisible sur une bannière claire.
+- Téléphone couché : la page se range entre les deux zones sûres.
+- `mobile-boites.mjs` voit ce que l'audit ne voyait pas. Vérifié sur l'ancienne
+  version : il y retrouve les défauts signalés par Luc.
+
 ## 2026-12-22 — Lot 7 : poids, fluidité, tablette
 
 **Mesuré** (`mobile-budget.mjs`, processeur ×4) : 16,8 ms par image au 95e

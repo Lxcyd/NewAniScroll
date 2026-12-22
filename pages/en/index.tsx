@@ -365,7 +365,7 @@ const STATUS_TAG: Record<string, { labelKey: string; dot: string }> = {
 
 /** La boite du heros : le fond, son double sous la barre et le contenu la partagent. */
 const HERO_BOX =
-  "relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[min(74svh,620px)] max-lg:min-h-[460px] w-full";
+  "relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full";
 
 /** Le fond de la diapo : image, degrades, voile du defilement. */
 function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
@@ -1294,7 +1294,7 @@ export default function Home(pageProps: HomeProps) {
       </Head>
 
       <Navbar withNav={true} home={true} />
-      <div className="isolate h-auto w-screen bg-primary text-[#dbdcdd] pt-16 lg:pt-0">
+      <div className="isolate h-auto w-screen bg-primary text-[#dbdcdd] as-bleed">
         <HeroBanner
           entries={heroEntries}
           firstTrend={firstTrend}

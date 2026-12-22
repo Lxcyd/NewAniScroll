@@ -91,10 +91,10 @@ export default function MobileNav(_props: MobileNavProps) {
           const inner = (
             <>
               <I className="h-6 w-6" aria-hidden />
-              <span className="max-w-full truncate font-karla text-[11px] font-semibold leading-none">{label}</span>
+              <span className="max-w-full truncate font-karla text-[11px] font-semibold leading-[14px]">{label}</span>
             </>
           );
-          const cls = `flex h-full w-full flex-col items-center justify-center gap-1 transition-colors ${
+          const cls = `flex h-full w-full flex-col items-center justify-center gap-[3px] transition-colors ${
             on ? "text-action" : "text-white/60 active:text-white"
           }`;
           return (

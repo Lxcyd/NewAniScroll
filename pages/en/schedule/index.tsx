@@ -381,7 +381,7 @@ export default function Schedule({ schedule }: any) {
       </Head>
       <Navbar scrollP={10} toTop={true} />
       <div className="w-screen">
-        <div className="flex flex-col mx-auto my-10 w-full mt-16 lg:mt-24 max-w-screen-2xl gap-10">
+        <div className="flex flex-col mx-auto my-10 w-full mt-[4.5rem] lg:mt-24 max-w-screen-2xl gap-10">
           <div className="as-sched-bar flex flex-col lg:flex-row gap-2 justify-between px-5">
             <ul
               ref={scrollContainerRef}

@@ -90,7 +90,7 @@ const onglets = async (t, v) => {
   await t.lis("window.scrollBy({top:260,behavior:'instant'})");
   await dors(300);
   const barre = await t.ou(".as-fiche-tabs");
-  v("la barre colle sous l'entete", barre.t > 40 && barre.t < 90, barre);
+  v("la barre colle sous l'entete", Math.abs(barre.t - (await t.ou(".as-navbar")).b) <= 1.5, barre);
   await photo(t, "episodes");
   await t.glisse(320, 250, 90, 255, 180);
   await dors(900);
@@ -141,6 +141,8 @@ const graphe = async (t, v) => {
   await dors(500);
   v("Next n'a pas vu ce retour, la page n'a pas bouge", (await t.lis("__vu")) === 0 && (await t.lis("scrollY")) > 100, [await t.lis("__vu"), await t.lis("scrollY")]);
   const plein = "(document.querySelectorAll('.as-graph-controls button')[2])";
+  await t.lis(`(${plein}.scrollIntoView({block:'center',behavior:'instant'}),0)`);
+  await dors(400);
   await t.touche(plein);
   v("plein ecran : entree d'historique", await t.attends(COUCHE, 4000));
   await dors(1200);
@@ -197,6 +199,8 @@ const panneaux = async (t, v) => {
   await onglet(t, 2);
   await dors(600);
   const plein = "([...document.querySelectorAll('.as-touch-44')].at(-1))";
+  await t.lis(`(${plein}.scrollIntoView({block:'center',behavior:'instant'}),0)`);
+  await dors(400);
   await t.touche(plein);
   v("notes en plein ecran", await t.attends("document.querySelector('.as-fs-inner')", 4000));
   await dors(800);

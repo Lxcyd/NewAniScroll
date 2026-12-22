@@ -601,7 +601,7 @@
 /* Sits immediately left of the settings gear (gear: 32px wide at right:16px). */
 .undoBadge {
   position: absolute;
-  top: calc(72px + env(safe-area-inset-top));
+  top: calc(var(--as-nav-h) + 8px);
   right: 58px;
   z-index: 40;
   height: 32px;
@@ -656,7 +656,7 @@
 /* ========== SETTINGS GEAR (top-right, clears the fixed navbar) ========== */
 .swsetOpenBtn {
   position: absolute;
-  top: calc(72px + env(safe-area-inset-top));
+  top: calc(var(--as-nav-h) + 8px);
   right: 16px;
   z-index: 40;
   display: flex;
@@ -681,7 +681,7 @@
 /* "For You" recommendation button — sits left of the settings gear. */
 .forYouBtn {
   position: absolute;
-  top: calc(72px + env(safe-area-inset-top));
+  top: calc(var(--as-nav-h) + 8px);
   right: 56px;
   z-index: 40;
   display: flex;
@@ -1377,6 +1377,7 @@
     height: calc(100dvh - 60px - env(safe-area-inset-bottom));
   }
   .contentWrapper {
+    padding-top: calc(var(--as-nav-h) + 8px);
     padding-bottom: 20px;
   }
 }
@@ -1397,7 +1398,7 @@
   /* Telephone : l'un sous l'autre dans la marge, sans mordre sur l'affiche. */
   @media (max-width: 639px) {
     .forYouBtn {
-      top: calc(124px + env(safe-area-inset-top));
+      top: calc(var(--as-nav-h) + 60px);
       right: 16px;
     }
     .undoBadge {

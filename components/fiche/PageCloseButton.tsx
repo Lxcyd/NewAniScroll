@@ -67,7 +67,7 @@ export default function PageCloseButton({
   const close = usePageBack(fallbackHref);
 
   return (
-    <div className={`pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2 ${className}`} style={{ top: navH + 20 }}>
+    <div className={`as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2 ${className}`} style={{ top: navH + 20 }}>
       <button type="button" onClick={close} aria-label={t("anime.popupClose", { defaultValue: "Close" })} className={CLOSE_BTN}>
         {X_ICON}
       </button>

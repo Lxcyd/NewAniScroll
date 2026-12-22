@@ -11,8 +11,8 @@ import { Bone } from "./Bone";
 /* ── Accueil (pages/en/index.tsx) : HeroBanner plein ecran + carrousels ── */
 export function HomeSkeleton() {
   return (
-    <div className="w-screen bg-primary pt-16 lg:pt-0">
-      <div className="relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[min(74svh,620px)] max-lg:min-h-[460px] w-full overflow-hidden">
+    <div className="as-bleed w-screen bg-primary">
+      <div className="relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full overflow-hidden">
         <Bone className="absolute inset-0 !rounded-none !bg-white/[0.04]" />
         <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/30 to-transparent" />
         <div className="absolute bottom-[12%] left-[5%] flex w-[min(90%,560px)] flex-col gap-4">
@@ -44,7 +44,7 @@ export function HomeSkeleton() {
       peint la plus courante, et le compte connecte avec son propre avatar. ── */
 export function ProfileSkeleton({ name, avatar }: { name: string | null; avatar: string | null }) {
   return (
-    <div className="w-full bg-primary">
+    <div className="as-bleed w-full bg-primary">
       <div className="as-hero-band-slim relative w-full overflow-hidden">
         <Bone className="absolute inset-0 !rounded-none !bg-white/[0.04]" />
         <div className="absolute inset-0 bg-gradient-to-t from-primary to-transparent" />
@@ -82,7 +82,7 @@ export function ProfileSkeleton({ name, avatar }: { name: string | null; avatar:
 export function ScheduleSkeleton() {
   return (
     <div className="w-screen bg-primary">
-      <div className="mx-auto mt-16 flex w-full max-w-screen-2xl flex-col gap-10 lg:mt-24">
+      <div className="mx-auto mt-[4.5rem] flex w-full max-w-screen-2xl flex-col gap-10 lg:mt-24">
         <div className="flex gap-5 overflow-hidden px-5">
           {[44, 96, 64, 64, 90, 64, 96, 84].map((w, i) => (
             <Bone key={i} className="h-7 shrink-0" style={{ width: w }} delay={i * 50} />
@@ -115,7 +115,7 @@ export function ScheduleSkeleton() {
 /* ── Recherche (pages/en/search/[...param].tsx) : filtres + grille 2:3 ── */
 export function SearchSkeleton() {
   return (
-    <div className="min-h-screen w-screen bg-primary py-14 lg:py-24">
+    <div className="min-h-screen w-screen bg-primary py-14 max-lg:pt-[4.5rem] lg:py-24">
       <div className="mx-auto flex max-w-screen-xl flex-col gap-3">
         {/* Libelle au-dessus de chaque filtre, comme InputSelect. */}
         <div className="my-3 flex w-full items-end gap-2 px-5 lg:gap-5 xl:px-0">

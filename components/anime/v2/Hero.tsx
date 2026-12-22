@@ -374,7 +374,7 @@ export default function Hero({
       : "";
 
   return (
-    <section style={hStyles.hero}>
+    <section className="as-bleed" style={hStyles.hero}>
       {/* Entrance animation for the very first paint of the clearart.
           Subsequent cycle clicks use the opacity cross-fade above and
           skip this keyframe — we toggle the className off once the

@@ -151,7 +151,7 @@ export default function NotificationBell() {
           <div
             ref={panelRef}
             data-state={presence.state}
-            className="as-menu origin-top-right fixed right-2 left-2 top-16 w-auto sm:left-auto sm:right-4 sm:top-16 sm:w-80 max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
+            className="as-menu origin-top-right fixed right-2 left-2 top-[var(--as-nav-h)] w-auto sm:left-auto sm:right-4 sm:w-80 max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
           >
             <div className="px-4 py-3 border-b border-white/10 font-semibold text-sm">
               {t("notifications.title")}

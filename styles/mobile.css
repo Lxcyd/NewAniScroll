@@ -10,6 +10,69 @@
  * fusion de la branche mobile ne se batte pas avec lui.
  */
 
+/* ── LA HAUTEUR DE LA BARRE DU HAUT, ENCOCHE COMPRISE ──────────────────────
+   Ouvert depuis l'ecran d'accueil, le site passe sous l'encoche et la barre du
+   haut grandit : 64 px dans un onglet, 103 a 115 sur iPhone. Tout ce qui se
+   cale dessous utilise ces deux variables, JAMAIS 64 px en dur
+   (tools/checks/check-mobile.mjs) :
+     --as-nav-h      la hauteur entiere ;
+     --as-nav-extra  ce qu'elle depasse de 64 px (0 sur PC et en onglet).
+   La page entiere descend de --as-nav-extra : une page ecrite pour une barre de
+   64 px reste juste sans rien faire. Celle dont l'IMAGE doit monter jusqu'en
+   haut de l'ecran porte `as-bleed`, et decale elle-meme son texte. */
+:root {
+  --as-nav-extra: 0px;
+  --as-nav-h: 64px;
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  :root {
+    --as-nav-extra: max(0px, env(safe-area-inset-top, 0px) - 8px);
+    --as-nav-h: calc(64px + var(--as-nav-extra));
+  }
+  html {
+    scroll-padding-top: var(--as-nav-extra);
+  }
+  #__next,
+  .as-route-skeleton {
+    padding-top: var(--as-nav-extra);
+  }
+  #__next .as-bleed {
+    margin-top: calc(-1 * var(--as-nav-extra));
+  }
+}
+
+/* Telephone couche : l'encoche est sur le cote. La page se range entre les deux
+   zones sures (`w-screen` compte l'ecran entier, encoche comprise). */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #__next,
+  .as-fiche-sheet {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  #__next .w-screen,
+  .as-fiche-sheet .w-screen {
+    width: 100%;
+  }
+  .as-settings-bar,
+  .as-fixed-head {
+    padding-left: max(1rem, env(safe-area-inset-left)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right)) !important;
+  }
+}
+
+/* L'heure et la batterie de l'iPhone sont toujours blanches, les icones de la
+   barre aussi : sur une banniere claire (Frieren) rien ne se lisait. */
+@media (max-width: 1023px) {
+  .as-navbar:not(.bg-tersier):not(.nav-on-light)::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -28px;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgb(8 9 12 / 0.62), rgb(8 9 12 / 0.42) 55%, transparent);
+  }
+}
+
 /* ── Barre d'onglets du bas (components/shared/MobileNav.tsx) ─────────────
    La page garde sa fin visible : on lui ajoute en bas la hauteur de la barre
    (60 px) + la zone sure de l'iPhone. */
@@ -28,7 +91,7 @@
      visionnage) : cale sur la largeur, un 16:9 de 844 px faisait 475 de haut
      pour 390 d'ecran. 72 px = la barre du haut et un peu d'air. */
   #primary > :first-child {
-    width: min(100%, calc((100dvh - 72px) * 16 / 9)) !important;
+    width: min(100%, calc((100dvh - 8px - var(--as-nav-h)) * 16 / 9)) !important;
     margin-inline: auto;
   }
 }
@@ -300,7 +363,7 @@
    en mesure ~150 : son haut passait sous la barre du site (64 px). */
 @media (max-width: 1023px) {
   :root {
-    --as-hero-slim: clamp(240px, 21vw, 46vh);
+    --as-hero-slim: calc(clamp(240px, 21vw, 46vh) + var(--as-nav-extra));
   }
 }
 
@@ -331,9 +394,13 @@
 /* ── Barre du haut ────────────────────────────────────────────────────────
    Zones sures : en mode application (ajoutee a l'ecran d'accueil) la barre
    passe sous l'encoche. En navigateur ces valeurs valent 0. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .as-navbar {
+    padding-top: calc(0.5rem + var(--as-nav-extra));
+  }
+}
 @media (max-width: 1023px) {
   .as-navbar {
-    padding-top: max(0.5rem, env(safe-area-inset-top));
     padding-left: max(1rem, env(safe-area-inset-left));
     padding-right: max(1rem, env(safe-area-inset-right));
   }
@@ -701,19 +768,23 @@ body[data-fiche-tabs] {
   z-index: 20;
   background: #0a0b10;
 }
-/* La croix de la fiche se pose au bout de la barre : les onglets s'y fondent. */
+/* Il y a d'autres onglets a droite : la barre s'y fond. */
 .as-fiche-tabs::after {
   content: "";
   position: sticky;
   right: 0;
-  flex: 0 0 72px;
+  flex: 0 0 36px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, #0a0b10 28%);
+  background: linear-gradient(90deg, transparent, #0a0b10);
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  /* Pas de croix sur telephone (22/12/2026, Luc) : tirer vers le bas, le bord
+     gauche et la barre d'onglets ferment la fiche. Elle reste pour VoiceOver. */
   .as-fiche-chrome {
-    top: 66px !important;
-    right: 14px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 @media (pointer: coarse) {
@@ -1368,7 +1439,7 @@ body[data-fiche-tabs] {
   }
   .as-sched-bar {
     position: sticky;
-    top: calc(56px + env(safe-area-inset-top));
+    top: calc(var(--as-nav-h) - 1px);
     z-index: 30;
     flex-direction: row !important;
     align-items: center;
@@ -1472,7 +1543,7 @@ body[data-fiche-tabs] {
      64 : le pseudo passait dessous. L'image entiere commence sous la barre, son
      halo remplit le haut. */
   .as-hero-measured {
-    margin-top: calc(60px + env(safe-area-inset-top));
+    margin-top: calc(var(--as-nav-h) - 4px);
   }
   .as-hero-measured .as-hero-tools {
     top: 8px;
