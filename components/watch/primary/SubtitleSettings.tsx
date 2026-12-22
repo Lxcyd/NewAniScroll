@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useState } from "react";
 // @ts-ignore — react-dom types not installed but createPortal is exported
 import { createPortal } from "react-dom";
@@ -142,32 +144,12 @@ export default function SubtitleSettings({
     };
   }, []);
 
-  if (!open) return null;
+  const touch = useTouchUI();
+  if (!open && !touch) return null;
 
   const update = (patch: Partial<Settings>) => setS((p) => ({ ...p, ...patch }));
 
-  const panel = (
-    <div
-      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-card bg-as-card p-5 ring-1 ring-white/10"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-outfit text-lg font-bold text-white">{t("player.subtitles")}</h3>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
-            aria-label={t("player.close")}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-            </svg>
-          </button>
-        </div>
-
+  const content = (
         <div className="space-y-4 font-karla text-sm text-white/85">
           {/* Size */}
           <div>
@@ -332,6 +314,38 @@ export default function SubtitleSettings({
             </button>
           </div>
         </div>
+  );
+
+  if (touch)
+    return (
+      <Sheet open={open} onClose={onClose} title={t("player.subtitles")} contentClassName="px-5 pb-5 pt-1">
+        {content}
+      </Sheet>
+    );
+
+  const panel = (
+    <div
+      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-card bg-as-card p-5 ring-1 ring-white/10"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-outfit text-lg font-bold text-white">{t("player.subtitles")}</h3>
+          <button
+            onClick={onClose}
+            className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
+            aria-label={t("player.close")}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            </svg>
+          </button>
+        </div>
+
+        {content}
       </div>
     </div>
   );

@@ -107,6 +107,11 @@ if (process.env.COOKIE) {
   await envoie("Network.enable");
   await envoie("Network.setCookie", { name, value: rest.join("="), url: base });
 }
+// La pop-up de premiere visite couvre la page : la bloquer pour comparer celle-ci.
+if (process.env.SANS_NOUVEAUTES) {
+  await envoie("Network.enable");
+  await envoie("Network.setBlockedURLs", { urls: ["*/api/v2/changelog-popup*"] });
+}
 if (BUREAU) {
   await envoie("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 } else {

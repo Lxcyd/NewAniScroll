@@ -32,6 +32,8 @@
  * carte. Les fleches restent le repli clavier / petit ecran.
  */
 
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -168,7 +170,9 @@ export default function LangPreferenceModal({
 }) {
   const { t } = useTranslation();
   const [order, setOrder] = useState<Lang[]>(DEFAULT_LANG_ORDER);
-  const rowRef = useRef<HTMLDivElement>(null);
+  // Un etat, pas un ref : le panneau du bas monte son contenu un rendu apres
+  // `open`, et l'effet ci-dessous doit alors repartir.
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
   /** Largeur d'un emplacement, mesuree une fois (et a chaque resize). */
   const [slotW, setSlotW] = useState(0);
   /** Carte en cours de glissement + son deplacement courant, en px. */
@@ -181,16 +185,17 @@ export default function LangPreferenceModal({
   }, [open]);
 
   useEffect(() => {
-    const el = rowRef.current;
+    const el = row;
     if (!open || !el) return;
     const measure = () => setSlotW((el.clientWidth - GAP * 2) / 3);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [open]);
+  }, [open, row]);
 
-  if (!open) return null;
+  const touch = useTouchUI();
+  if (!open && !touch) return null;
 
   const step = slotW + GAP;
 
@@ -244,9 +249,8 @@ export default function LangPreferenceModal({
     onSave?.(order);
   };
 
-  return (
-    <div className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-2xl rounded-card bg-as-card ring-1 ring-white/10 shadow-poster p-6 sm:p-7">
+  const content = (
+    <>
         <h3 className="font-outfit text-lg font-semibold leading-tight">
           {t("player.langPref.title")}
         </h3>
@@ -286,7 +290,7 @@ export default function LangPreferenceModal({
             avant ca les translations valent 0, donc un classement enregistre
             non-standard s'afficherait une frame dans l'ordre du DOM. */}
         <div
-          ref={rowRef}
+          ref={setRow}
           style={{ opacity: slotW ? 1 : 0 }}
           className="relative flex gap-3 items-stretch"
         >
@@ -391,6 +395,22 @@ export default function LangPreferenceModal({
             {t("player.langPref.confirm")}
           </button>
         </div>
+    </>
+  );
+
+  /* Le choix est demande, pas propose : ni voile ni glissement ne ferment. Le
+     geste retour garde l'ordre affiche. */
+  if (touch)
+    return (
+      <Sheet open={open} onClose={save} dismissible={false} label={t("player.langPref.title")} contentClassName="px-5 pb-5 pt-2">
+        {content}
+      </Sheet>
+    );
+
+  return (
+    <div className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+      <div className="w-full max-w-2xl rounded-card bg-as-card ring-1 ring-white/10 shadow-poster p-6 sm:p-7">
+        {content}
       </div>
     </div>
   );

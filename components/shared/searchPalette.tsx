@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { recordFlag } from "@/lib/badges/facts";
@@ -100,6 +102,7 @@ export default function SearchPalette() {
   const { t } = useTranslation();
 
   const [query, setQuery] = useState<string>("");
+  const touch = useTouchUI();
 
   /* TROIS BADGES SECRETS SE JOUENT DANS CE CHAMP, et tous les trois se lisent
      au meme endroit : ce qu'on vient de taper. On compare sur une forme
@@ -290,41 +293,13 @@ export default function SearchPalette() {
     setQuery("");
   }, [isOpen]);
 
-  return (
-    <Transition appear show={isOpen} as={Fragment}>
-      <Dialog
-        as="div"
-        className="relative z-[6969]"
-        initialFocus={focusInput}
-        onClose={closeModal}
-      >
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black/90" />
-        </Transition.Child>
+  // Le clavier s'ouvre avec le panneau : la saisie prend le focus tout de suite,
+  // dans la foulee de l'appui (Safari refuse un focus tardif).
+  useEffect(() => {
+    if (isOpen && touch) focusInput.current?.focus({ preventScroll: true });
+  }, [isOpen, touch]);
 
-        <div className="fixed inset-0 overflow-y-auto">
-          {/* Telephone : calee en HAUT. Centree, le clavier qui monte a la
-              saisie recouvrait la liste des resultats. */}
-          <div className="flex min-h-full items-center justify-center p-4  text-center max-md:items-start max-md:pt-[max(16px,env(safe-area-inset-top))]">
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-200"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-100"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-              afterEnter={snapPanel}
-            >
-              <Dialog.Panel ref={panelRef} className="w-full max-w-2xl max-h-[68dvh] transform text-left transition-[opacity,transform]">
+  const palette = (
                 <Combobox
                   as="div"
                   className="max-w-2xl mx-auto rounded-lg shadow-2xl relative flex flex-col"
@@ -551,6 +526,51 @@ export default function SearchPalette() {
                   </Combobox.Options>
                   </div>
                 </Combobox>
+  );
+
+  if (touch)
+    return (
+      <Sheet open={isOpen} onClose={closeModal} label={t("nav.search")} fill contentClassName="as-search-sheet px-3 pb-3">
+        {palette}
+      </Sheet>
+    );
+
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      <Dialog
+        as="div"
+        className="relative z-[6969]"
+        initialFocus={focusInput}
+        onClose={closeModal}
+      >
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black/90" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-y-auto">
+          {/* Telephone : calee en HAUT. Centree, le clavier qui monte a la
+              saisie recouvrait la liste des resultats. */}
+          <div className="flex min-h-full items-center justify-center p-4  text-center max-md:items-start max-md:pt-[max(16px,env(safe-area-inset-top))]">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-200"
+              enterFrom="opacity-0 scale-95"
+              enterTo="opacity-100 scale-100"
+              leave="ease-in duration-100"
+              leaveFrom="opacity-100 scale-100"
+              leaveTo="opacity-0 scale-95"
+              afterEnter={snapPanel}
+            >
+              <Dialog.Panel ref={panelRef} className="w-full max-w-2xl max-h-[68dvh] transform text-left transition-[opacity,transform]">
+                {palette}
               </Dialog.Panel>
             </Transition.Child>
           </div>

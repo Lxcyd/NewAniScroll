@@ -1,3 +1,6 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import Sheet from "@/components/mobile/Sheet";
 import Image from "next/image";
 import { HeartIcon } from "@/components/profile/HeartIcon";
 /* Sans URL en bas de l'écran au survol (QuietLink). */
@@ -2453,8 +2456,11 @@ function CommonTitles({
     }
   };
   const sz = COMMON_SIZES[size];
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
 
   useEffect(() => {
+    if (touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -2469,7 +2475,7 @@ function CommonTitles({
       document.removeEventListener("keydown", onKey);
       root.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [onClose, touch]);
 
   const rows = useMemo(() => {
     const both = (x: { mine: number; theirs: number }) => x.mine > 0 && x.theirs > 0;
@@ -2509,12 +2515,7 @@ function CommonTitles({
       <HeartIcon className="absolute left-full top-1/2 ml-1 h-3.5 w-3.5 -translate-y-1/2 text-[#E94560]" aria-hidden={false} aria-label="♥" />
     ) : null;
 
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="fixed inset-0 z-[10060] flex items-start justify-center px-4 pt-[8vh]" role="dialog" aria-modal="true" aria-label={t("profile.blocks.affinity.commonWith", { name })}>
-      <button type="button" aria-label={t("common.close", { defaultValue: "Close" })} onClick={onClose} className="absolute inset-0 cursor-default bg-[rgba(5,5,10,.62)] backdrop-blur-[10px]" />
-      <div className="relative flex max-h-[84vh] w-full max-w-xl flex-col overflow-hidden rounded-[22px] as-menu-bg shadow-[0_28px_80px_rgba(0,0,0,.7)] ring-1 ring-white/[0.08]">
-        <div className="flex items-start gap-3 px-5 pb-3 pt-5">
+  const heading = (
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-outfit text-[18px] font-bold text-white">{t("profile.blocks.affinity.commonWith", { name })}</h3>
             <p className="mt-0.5 font-karla text-[12px] text-white/50">
@@ -2522,12 +2523,9 @@ function CommonTitles({
               {match.rated ? ` · ${t("profile.blocks.affinity.rated", { count: match.rated })}` : ""}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("common.close", { defaultValue: "Close" })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/50 hover:bg-white/[0.08] hover:text-white">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-4 w-4">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
+  );
+  const content = (
+    <>
         <div className="flex items-center gap-2 px-5 pb-2.5">
           <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/[0.05] px-3 ring-1 ring-inset ring-white/10 focus-within:ring-[rgba(233,69,96,.55)]">
             <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 shrink-0 text-white/40" aria-hidden><path d="M9.5,16q-2.72,0-4.61-1.89Q3,12.23 3,9.5Q3,6.77 4.89,4.89T9.5,3t4.61,1.89T16,9.5q0,1.1-0.35,2.07T14.7,13.3l5.6,5.6q0.28,0.28 0.28,0.7q0,0.42-0.28,0.7q-0.27,0.27-0.7,0.27T18.9,20.3l-5.6-5.6q-0.75,0.6-1.72,0.95T9.5,16Zm0-2q1.88,0 3.19-1.31T14,9.5T12.69,6.31T9.5,5T6.31,6.31T5,9.5t1.31,3.19T9.5,14Z" /></svg>
@@ -2599,7 +2597,7 @@ function CommonTitles({
               « pas alignés ») : la barre de défilement réduit la liste, il faut
               qu'elle réduise l'en-tête de la même largeur. Mêmes bords que les
               lignes (px-2) et mêmes colonnes (w-10, gap-3). */}
-          <div className="sticky top-0 z-[1] flex justify-end bg-[#13141a] px-2 pb-1 pt-1.5">
+          <div className="sticky top-0 z-[1] flex justify-end bg-[#13141a] px-2 pb-1 pt-1.5 [.as-sheet_&]:bg-[#17171f]">
             <span className="grid grid-cols-2 gap-3 font-karla text-[10px] font-bold uppercase tracking-wider text-white/40">
               <span className="w-16 text-center">{t("profile.blocks.affinity.you")}</span>
               <span className="w-16 truncate text-center">{name}</span>
@@ -2649,6 +2647,30 @@ function CommonTitles({
               )}</p>
           )}
         </div>
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet {...exit} fill label={t("profile.blocks.affinity.commonWith", { name })} title={heading} contentClassName="as-sheet-column">
+        {content}
+      </Sheet>
+    );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[10060] flex items-start justify-center px-4 pt-[8vh]" role="dialog" aria-modal="true" aria-label={t("profile.blocks.affinity.commonWith", { name })}>
+      <button type="button" aria-label={t("common.close", { defaultValue: "Close" })} onClick={onClose} className="absolute inset-0 cursor-default bg-[rgba(5,5,10,.62)] backdrop-blur-[10px]" />
+      <div className="relative flex max-h-[84vh] w-full max-w-xl flex-col overflow-hidden rounded-[22px] as-menu-bg shadow-[0_28px_80px_rgba(0,0,0,.7)] ring-1 ring-white/[0.08]">
+        <div className="flex items-start gap-3 px-5 pb-3 pt-5">
+          {heading}
+          <button type="button" onClick={onClose} aria-label={t("common.close", { defaultValue: "Close" })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/50 hover:bg-white/[0.08] hover:text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-4 w-4">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        {content}
       </div>
     </div>,
     document.body,

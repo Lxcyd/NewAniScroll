@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -98,6 +100,8 @@ const ReportModal: React.FC<Props> = ({ isOpen, setIsOpen, animeContext }) => {
     setAnimeNotes("");
     setImages([]);
   };
+
+  const touch = useTouchUI();
 
   // ── Image attachments ──────────────────────────────────────
   const fileToDataUrl = (file: File): Promise<string | null> =>
@@ -272,61 +276,8 @@ const ReportModal: React.FC<Props> = ({ isOpen, setIsOpen, animeContext }) => {
   // the user knows the feature exists.
   const animeTabDisabled = !animeContext;
 
-  return (
-    <Transition appear show={isOpen} as={Fragment}>
-      {/* Navbar sits at z-[9999] (cf. NavBar.tsx), so the modal must
-          beat it. */}
-      <Dialog as="div" className="relative z-[10000]" onClose={closeModal}>
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black bg-opacity-90" />
-        </Transition.Child>
-
-        <div className="fixed inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center p-4">
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-300"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-200"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-            >
-              <Dialog.Panel className="relative w-full max-w-md transition-all">
-                {/* Cap to viewport-ish so the inner form scrolls inside the
-                    modal (instead of relying on the outer overflow-y-auto,
-                    which on mobile hides its scrollbar entirely and made
-                    users miss the Submit button hidden below the fold).
-                    `scrollbar-thin` is from tailwind-scrollbar — gives a
-                    visible thin track on desktop. iOS Safari only shows
-                    scrollbars during active scroll, so we also draw a fade
-                    gradient at the bottom of the panel (see below) as a
-                    discoverability hint. */}
-                <div
-                  className="bg-secondary p-6 rounded-lg shadow-xl max-h-[85dvh] overflow-y-auto scrollbar-thin scrollbar-thumb-white/25 scrollbar-track-transparent"
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-action text-2xl font-semibold">
-                      {t("report.title")}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={closeModal}
-                      className="text-white/40 hover:text-white text-xl px-2 leading-none"
-                      aria-label="Close"
-                    >
-                      ×
-                    </button>
-                  </div>
-
+  const body = (
+    <>
                   {/* Tab switcher */}
                   <div className="flex gap-1 mb-5 bg-image rounded-lg p-1">
                     <TabBtn id="site">{t("report.siteBug")}</TabBtn>
@@ -407,6 +358,78 @@ const ReportModal: React.FC<Props> = ({ isOpen, setIsOpen, animeContext }) => {
                       </button>
                     </div>
                   </form>
+    </>
+  );
+
+  // Au doigt : panneau du bas (components/mobile). Le PC garde sa fenetre.
+  if (touch)
+    return (
+      <Sheet
+        open={isOpen}
+        onClose={closeModal}
+        title={<span className="text-action text-xl">{t("report.title")}</span>}
+        contentClassName="px-5 pb-5"
+      >
+        {body}
+      </Sheet>
+    );
+
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      {/* Navbar sits at z-[9999] (cf. NavBar.tsx), so the modal must
+          beat it. */}
+      <Dialog as="div" className="relative z-[10000]" onClose={closeModal}>
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black bg-opacity-90" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-300"
+              enterFrom="opacity-0 scale-95"
+              enterTo="opacity-100 scale-100"
+              leave="ease-in duration-200"
+              leaveFrom="opacity-100 scale-100"
+              leaveTo="opacity-0 scale-95"
+            >
+              <Dialog.Panel className="relative w-full max-w-md transition-all">
+                {/* Cap to viewport-ish so the inner form scrolls inside the
+                    modal (instead of relying on the outer overflow-y-auto,
+                    which on mobile hides its scrollbar entirely and made
+                    users miss the Submit button hidden below the fold).
+                    `scrollbar-thin` is from tailwind-scrollbar — gives a
+                    visible thin track on desktop. iOS Safari only shows
+                    scrollbars during active scroll, so we also draw a fade
+                    gradient at the bottom of the panel (see below) as a
+                    discoverability hint. */}
+                <div
+                  className="bg-secondary p-6 rounded-lg shadow-xl max-h-[85dvh] overflow-y-auto scrollbar-thin scrollbar-thumb-white/25 scrollbar-track-transparent"
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-action text-2xl font-semibold">
+                      {t("report.title")}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={closeModal}
+                      className="text-white/40 hover:text-white text-xl px-2 leading-none"
+                      aria-label="Close"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {body}
                 </div>
 
                 {/* Bottom-edge "more below" hint — sits over the scroll

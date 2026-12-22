@@ -93,6 +93,9 @@ export function Navbar({
   const authMonte = useMountedOnce(authOpen);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Monte au premier appui puis garde : demonte a la fermeture, le panneau
+  // disparaissait sans animation de sortie.
+  const sheetMonte = useMountedOnce(sheetOpen);
   const touchMenu = () =>
     typeof window !== "undefined" && window.matchMedia(TOUCH_MENU).matches;
 
@@ -500,7 +503,7 @@ export function Navbar({
           onClose={() => setAuthOpen(false)}
         />
       )}
-      {sheetOpen && (
+      {sheetMonte && (
         <AccountSheet open={sheetOpen} onClose={() => setSheetOpen(false)} onAuth={openAuth} />
       )}
       {/* Barre d'onglets du bas (< lg) — montee ici pour toutes les pages qui

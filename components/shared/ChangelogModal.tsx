@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 // @ts-ignore — react-dom types not installed but createPortal is exported
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import {
   IoAddCircleOutline,
   IoSyncOutline,
@@ -12,23 +14,57 @@ import {
 /** The changelog modal, split out of ChangelogButton and loaded on the first
  *  open. Portaled to <body> — see the note where the button mounts it. */
 export default function ChangelogModal({
+  open = true,
   onClose,
   loading,
   content,
 }: {
+  /** Au doigt seulement : le panneau reste monte pour jouer sa sortie. */
+  open?: boolean;
   onClose: () => void;
   loading: boolean;
   content: string | null;
 }) {
   const { t } = useTranslation();
-  return createPortal(
-    <ChangelogOverlay onClose={onClose}>
-      <div className="font-karla text-sm leading-relaxed text-white/85">
-        {loading && <p className="text-white/40">{t("common.loading")}</p>}
-        {content && <Markdown source={content} />}
-      </div>
-    </ChangelogOverlay>,
-    document.body,
+  const touch = useTouchUI();
+  const body = (
+    <div className="font-karla text-sm leading-relaxed text-white/85">
+      {loading && <p className="text-white/40">{t("common.loading")}</p>}
+      {content && <Markdown source={content} />}
+    </div>
+  );
+  if (touch)
+    return (
+      <Sheet open={open} onClose={onClose} label={t("nav.changelog")} contentClassName="px-5 pb-5">
+        <ReadToEnd ready={!!content}>{body}</ReadToEnd>
+      </Sheet>
+    );
+  if (!open) return null;
+  return createPortal(<ChangelogOverlay onClose={onClose}>{body}</ChangelogOverlay>, document.body);
+}
+
+/** Le badge « Lecteur de notes » (cf. ChangelogOverlay) dans le panneau du bas :
+    c'est le corps du panneau qui defile, on suit donc un repere en fin de texte. */
+function ReadToEnd({ ready, children }: { ready: boolean; children: React.ReactNode }) {
+  const end = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!ready || !el) return;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      import("@/lib/badges/facts")
+        .then((f) => f.recordFlag("changelog"))
+        .catch(() => {});
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ready]);
+  return (
+    <>
+      {children}
+      <div ref={end} className="h-px" aria-hidden />
+    </>
   );
 }
 

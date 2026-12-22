@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import dynamic from "next/dynamic";
 import { useTranslation } from "react-i18next";
 
@@ -69,6 +70,8 @@ export default function ChangelogButton() {
     return () => { cancelled = true; };
   }, [open, content, lang]);
 
+  const everOpened = useMountedOnce(open);
+
   // Close on Escape.
   useEffect(() => {
     if (!open) return;
@@ -115,8 +118,9 @@ export default function ChangelogButton() {
           stacking context, which would push it off-screen.
           We also lock the background scroll while the modal is open so
           mousewheel events anywhere on screen scroll the changelog. */}
-      {open && typeof document !== "undefined" && (
+      {(open || everOpened) && typeof document !== "undefined" && (
         <ChangelogModal
+          open={open}
           onClose={() => setOpen(false)}
           loading={loading}
           content={content}

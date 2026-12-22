@@ -1,3 +1,6 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import Sheet from "@/components/mobile/Sheet";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -359,8 +362,11 @@ function AddDialog({ onClose }: { onClose: () => void }) {
   const seq = useRef(0);
   const [tick, setTick] = useState(0);
   const [shown, setShown] = useState(false);
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
 
   useEffect(() => {
+    if (touch) return;
     const id = requestAnimationFrame(() => setShown(true));
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -370,7 +376,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
       cancelAnimationFrame(id);
       document.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, [onClose, touch]);
 
   useEffect(() => {
     const text = q.trim();
@@ -396,6 +402,69 @@ function AddDialog({ onClose }: { onClose: () => void }) {
     window.addEventListener(FRIENDS_EVENT, again);
     return () => window.removeEventListener(FRIENDS_EVENT, again);
   }, []);
+
+  const content = (
+    <>
+        <div className="px-5">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/40">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-5 w-5"><path d="M9.5,16q-2.72,0-4.61-1.89Q3,12.23 3,9.5Q3,6.77 4.89,4.89T9.5,3t4.61,1.89T16,9.5q0,1.1-0.35,2.07T14.7,13.3l5.6,5.6q0.28,0.28 0.28,0.7q0,0.42-0.28,0.7q-0.27,0.27-0.7,0.27T18.9,20.3l-5.6-5.6q-0.75,0.6-1.72,0.95T9.5,16Zm0-2q1.88,0 3.19-1.31T14,9.5T12.69,6.31T9.5,5T6.31,6.31T5,9.5t1.31,3.19T9.5,14Z" /></svg>
+            </span>
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("profile.friends.searchPlaceholder")}
+              className="w-full rounded-2xl bg-white/[0.05] py-3 pl-11 pr-10 font-karla text-[15px] text-white outline-none ring-1 ring-white/10 transition-shadow placeholder:text-white/35 focus:ring-2 focus:ring-white/25"
+            />
+            {searching ? (
+              <span className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
+            ) : null}
+          </div>
+        </div>
+
+        <div className="px-5 pt-2 empty:hidden">
+          <FriendErrorNote />
+        </div>
+        <div className="as-scroller max-h-[46vh] min-h-[7rem] overflow-y-auto px-3 py-3">
+          {res == null ? (
+            <p className="px-3 py-6 text-center font-karla text-[13px] leading-relaxed text-white/45">{t("profile.friends.searchHint")}</p>
+          ) : res.length ? (
+            res.map((c) => (
+              <div key={c.tag} className="as-swap-row flex items-center gap-3 rounded-2xl p-2.5 hover:bg-white/[0.05]">
+                <Link href={c.href} onClick={touch ? exit.onClose : onClose} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar card={c} size={40} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold text-white">{c.name}</span>
+                    <span className="block font-karla text-[11px] text-white/35">#{c.tag}</span>
+                  </span>
+                </Link>
+                {c.state === "blocked" ? (
+                  <ActionButton tag={c.tag} action="unblock" label={t("profile.friends.unblock")} />
+                ) : c.state === "friend" ? (
+                  <span className="px-2 font-karla text-[12px] font-bold text-white/45">{t("profile.friends.already")}</span>
+                ) : c.state === "out" ? (
+                  <ActionButton tag={c.tag} action="remove" label={t("profile.friends.cancel")} />
+                ) : c.state === "in" ? (
+                  <ActionButton tag={c.tag} action="accept" primary label={t("profile.friends.accept")} />
+                ) : (
+                  <ActionButton tag={c.tag} action="request" primary label={t("profile.friends.requestShort")} />
+                )}
+              </div>
+            ))
+          ) : (
+            <p className="px-3 py-6 text-center font-karla text-[13px] text-white/45">{t("profile.friends.noResult")}</p>
+          )}
+        </div>
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet {...exit} fill title={t("profile.friends.add")} contentClassName="as-sheet-column pt-1">
+        {content}
+      </Sheet>
+    );
 
   if (typeof document === "undefined") return null;
   return createPortal(
@@ -430,57 +499,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="px-5">
-          <div className="relative">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/40">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-5 w-5"><path d="M9.5,16q-2.72,0-4.61-1.89Q3,12.23 3,9.5Q3,6.77 4.89,4.89T9.5,3t4.61,1.89T16,9.5q0,1.1-0.35,2.07T14.7,13.3l5.6,5.6q0.28,0.28 0.28,0.7q0,0.42-0.28,0.7q-0.27,0.27-0.7,0.27T18.9,20.3l-5.6-5.6q-0.75,0.6-1.72,0.95T9.5,16Zm0-2q1.88,0 3.19-1.31T14,9.5T12.69,6.31T9.5,5T6.31,6.31T5,9.5t1.31,3.19T9.5,14Z" /></svg>
-            </span>
-            <input
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t("profile.friends.searchPlaceholder")}
-              className="w-full rounded-2xl bg-white/[0.05] py-3 pl-11 pr-10 font-karla text-[15px] text-white outline-none ring-1 ring-white/10 transition-shadow placeholder:text-white/35 focus:ring-2 focus:ring-white/25"
-            />
-            {searching ? (
-              <span className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
-            ) : null}
-          </div>
-        </div>
-
-        <div className="px-5 pt-2 empty:hidden">
-          <FriendErrorNote />
-        </div>
-        <div className="as-scroller max-h-[46vh] min-h-[7rem] overflow-y-auto px-3 py-3">
-          {res == null ? (
-            <p className="px-3 py-6 text-center font-karla text-[13px] leading-relaxed text-white/45">{t("profile.friends.searchHint")}</p>
-          ) : res.length ? (
-            res.map((c) => (
-              <div key={c.tag} className="as-swap-row flex items-center gap-3 rounded-2xl p-2.5 hover:bg-white/[0.05]">
-                <Link href={c.href} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
-                  <Avatar card={c} size={40} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold text-white">{c.name}</span>
-                    <span className="block font-karla text-[11px] text-white/35">#{c.tag}</span>
-                  </span>
-                </Link>
-                {c.state === "blocked" ? (
-                  <ActionButton tag={c.tag} action="unblock" label={t("profile.friends.unblock")} />
-                ) : c.state === "friend" ? (
-                  <span className="px-2 font-karla text-[12px] font-bold text-white/45">{t("profile.friends.already")}</span>
-                ) : c.state === "out" ? (
-                  <ActionButton tag={c.tag} action="remove" label={t("profile.friends.cancel")} />
-                ) : c.state === "in" ? (
-                  <ActionButton tag={c.tag} action="accept" primary label={t("profile.friends.accept")} />
-                ) : (
-                  <ActionButton tag={c.tag} action="request" primary label={t("profile.friends.requestShort")} />
-                )}
-              </div>
-            ))
-          ) : (
-            <p className="px-3 py-6 text-center font-karla text-[13px] text-white/45">{t("profile.friends.noResult")}</p>
-          )}
-        </div>
+        {content}
       </div>
     </div>,
     document.body,

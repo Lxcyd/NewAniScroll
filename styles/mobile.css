@@ -288,3 +288,167 @@
     transform: none !important;
   }
 }
+
+/* ── Le panneau qui monte du bas (components/mobile/Sheet.tsx) ─────────────
+   Ne se monte qu'au doigt ou sur un ecran etroit, donc hors media query. Aucun
+   flou : le voile est une simple teinte. La jupe (::after) prolonge le fond sous
+   l'ecran, pour que le rebond vers le haut ne decouvre pas la page. */
+.as-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overscroll-behavior: contain;
+}
+.as-sheet-root:not([data-open]) {
+  pointer-events: none;
+}
+.as-sheet-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  opacity: 0;
+}
+.as-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--as-kb, 0px);
+  margin-inline: auto;
+  max-width: 640px;
+  max-height: min(var(--as-sheet-max, 92dvh), calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--as-kb, 0px)));
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  background: #17171f;
+  color: #fff;
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.09);
+  outline: none;
+  will-change: transform;
+}
+.as-sheet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 120px;
+  background: inherit;
+}
+.as-sheet-handle {
+  display: grid;
+  place-items: center;
+  height: 24px;
+}
+.as-sheet-handle::before {
+  content: "";
+  width: 38px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.26);
+}
+.as-sheet-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.as-sheet > :last-child {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.as-sheet-root[data-keyboard] .as-sheet > :last-child {
+  padding-bottom: 16px;
+}
+.as-sheet-footer {
+  flex: none;
+  padding: 12px 16px 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+/* En dessous de 16 px, Safari zoome la page a la saisie. */
+.as-sheet :is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, select) {
+  font-size: 16px;
+}
+
+/* Le flou de ce qui est derriere se recalcule a chaque image : c'est lui qui fait
+   ramer l'iPhone. Les petites pastilles (fleches, boutons ronds) ont deja un fond
+   sombre a 60 % : sans flou, elles se lisent pareil. */
+@media (pointer: coarse) {
+  .backdrop-blur,
+  .backdrop-blur-sm,
+  .backdrop-blur-md {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+.as-sheet-fill {
+  height: 100dvh;
+}
+/* Recherche : la saisie reste en haut, seuls les resultats defilent. */
+.as-search-sheet,
+.as-search-sheet > div,
+.as-search-sheet > div > :last-child {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.as-search-sheet {
+  overflow: hidden;
+}
+.as-search-sheet > div {
+  flex: 1 1 auto;
+  width: 100%;
+}
+.as-search-sheet > div > :last-child {
+  flex: 0 1 auto;
+}
+.as-search-sheet [role="listbox"] {
+  max-height: none;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+/* Editeur de liste dans le panneau : le contenu garde ses styles
+   (styles/listEditor.css). Le flou de sa banniere reste : c'est un `filter` sur
+   une image fixe, calcule une seule fois, pas un `backdrop-filter`. */
+.list-editor-sheet .list-editor-header {
+  border-radius: 22px 22px 0 0;
+  padding-top: 18px;
+}
+.list-editor-sheet .list-editor-label {
+  font-size: 11px;
+}
+.list-editor-sheet .list-editor-body {
+  overflow: visible;
+}
+.list-editor-sheet .le-score-step-btn,
+.list-editor-sheet .list-editor-save-btn,
+.list-editor-sheet .list-editor-fav-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.list-editor-sheet :is(.le-score-bar-click, .list-editor-ep-bar) {
+  height: 12px;
+  margin-block: 8px;
+}
+.list-editor-sheet .list-editor-checkbox-row {
+  min-height: 44px;
+}
+
+/* Contenu qui gere sa propre zone defilante : l'en-tete et les filtres restent,
+   seule la liste (`.as-scroller`) bouge. */
+.as-sheet-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.as-sheet-column > .as-scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.as-search-sheet > div,
+.as-search-sheet > div > :last-child {
+  box-shadow: none;
+}
