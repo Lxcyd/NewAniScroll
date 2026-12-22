@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 6 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
-| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 7 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-22 — Lot 6 : réglages, raccourcis, pages fixes, hors ligne et admin au doigt ; sommaire des réglages qui recouvrait la page sous 1280 px ; plantage de la fiche revu dans Safari iOS
 - 2026-12-22 — Lot 5 : profil et studio au doigt (reglages des blocs, badges et calendrier en panneau, menu du studio extensible, cadrage au pincement) ; studio illisible sur tablette en hauteur et sans barre en paysage corrige
 - 2026-12-22 — Lot 4 : navigation et listes (filtres de recherche, Decouvrir au-dessus de la barre, jours du programme colles et glissables, Ma liste en panneaux, notices qui ne couvrent plus rien) ; annees 2025-2027 absentes du filtre
 - 2026-12-22 — Lot 3 : le lecteur au doigt (appuis, glissement, plein ecran en tournant, menus du bas, salon) ; le menu Parametres du telephone ne montrait que « Vitesse »
@@ -326,6 +327,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Comptes, identite & sauvegarde — [`devlog/comptes.md`](comptes.md)
 
+- 2026-12-22 — **Synchro : fusion par anime entre appareils** : un onglet resté ouvert effaçait les ajouts de l'autre ; relecture au premier plan (5 min), envois hors ligne repris, `check-sync.ts`
 - 2026-10-23 — **Panne AniList sans perte** : copie durable du compte (profil identique pendant une panne de toute durée), file d'envoi vers AniList rejouée à son retour avec les priorités de la synchro, cache de liste/favoris qui garde la dernière copie ; sauvegarde de la liste allégée du cache d'œuvre (frôlait 1 Mo, figée à 11 titres)
 - 2026-09-02 — « AniList ne synchronise plus » : une réponse 200 vide était écrite par-dessus la liste locale (et le pull tourne à chaque chargement de page)
 - 2026-08-30 — Trois etats d'identite, et l'invite qui n'existe pas en base

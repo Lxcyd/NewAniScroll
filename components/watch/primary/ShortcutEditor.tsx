@@ -28,6 +28,9 @@ import {
   setKeybindings,
   resetKeybindings,
 } from "@/lib/prefs/keybindings";
+import Sheet from "@/components/mobile/Sheet";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { shortcutIcon } from "./shortcutIcons";
 import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
 
@@ -185,14 +188,154 @@ function capGlyph(code: string, t: (k: string) => string): string {
   return CODE_LABEL[code]?.toUpperCase() ?? code.toUpperCase();
 }
 
-export default function ShortcutEditor({ onClose }: { onClose: () => void }) {
+/** Les raccourcis et la regle d'echange, communs au clavier du PC et a la liste
+    du telephone. */
+function useBinds() {
+  const [binds, setBinds] = useState<Keybindings>(() => getKeybindings());
+
+  const byCombo = useMemo(() => comboToAction(binds), [binds]);
+
+  const persist = useCallback((next: Keybindings) => {
+    setBinds(next);
+    setKeybindings(next);
+  }, []);
+
+  const actionForKey = useCallback(
+    (code: string): ShortcutAction | undefined => {
+      let found: ShortcutAction | undefined;
+      byCombo.forEach((action, combo) => {
+        // Only surface real catalog actions — a stale/bogus id must never paint
+        // a phantom binding with an empty "shortcuts.actions." label.
+        if (baseOf(combo) === code && KNOWN_ACTIONS.has(action)) found = action;
+      });
+      return found;
+    },
+    [byCombo],
+  );
+
+  /** Drop `action` on key `code`. If another action already sits there, the
+   *  two SWAP places (the resident moves to the key `action` came from) —
+   *  every action always stays bound; there is no unbind path. */
+  const dropOnKey = useCallback(
+    (action: ShortcutAction, code: string) => {
+      const from = binds[action] ? baseOf(binds[action] as string) : null;
+      const resident = actionForKey(code);
+      if (resident === action) return;
+      const next: Keybindings = { ...binds };
+      next[action] = code;
+      if (resident) next[resident] = from;
+      persist(next);
+    },
+    [binds, actionForKey, persist],
+  );
+
+  const resetAll = () => setBinds({ ...resetKeybindings() });
+
+  return { binds, actionForKey, dropOnKey, resetAll };
+}
+
+/** Au doigt : quarante touches ne tiennent pas dans 390 px et le glisser-deposer
+    HTML n'existe pas. Une ligne par action ; toucher une ligne ouvre le clavier
+    en grosses touches, toucher une touche l'attribue (et echange, comme au PC).
+    Sert surtout a une tablette avec clavier. */
+function ShortcutEditorTouch({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const { seekStep } = usePlayerPrefs();
+  const { binds, actionForKey, dropOnKey, resetAll } = useBinds();
+  const exit = useSheetExit(onClose);
+  const [picked, setPicked] = useState<ShortcutAction | null>(null);
+  const [picking, setPicking] = useState(false);
+  const icon = (id: ShortcutAction, size: number) => (
+    <svg viewBox="0 0 24 24" width={size} height={size} className="flex-none text-white/90" aria-hidden>
+      {shortcutIcon(id, { seekStep })}
+    </svg>
+  );
+  const groups = Array.from(new Set(ACTION_CATALOG.map((a) => a.group)));
+
+  return (
+    <Sheet
+      {...exit}
+      title={t("shortcuts.title")}
+      contentClassName="as-touch-list px-3 pb-4"
+      footer={
+        <button type="button" className="as-sheet-btn w-full" onClick={resetAll}>
+          {t("shortcuts.reset")}
+        </button>
+      }
+    >
+      <p className="px-2 pb-2 text-[13px] text-white/55">{t("shortcuts.touchHint")}</p>
+      {groups.map((g) => (
+        <section key={g}>
+          <h3 className="px-2 pb-1 pt-4 text-[13px] font-semibold text-white/50">{t(`shortcuts.groups.${g}`)}</h3>
+          {ACTION_CATALOG.filter((a) => a.group === g).map(({ id }) => (
+            <button
+              key={id}
+              type="button"
+              className="as-list-opt"
+              onClick={() => {
+                setPicked(id);
+                setPicking(true);
+              }}
+            >
+              {icon(id, 24)}
+              <span className="min-w-0 flex-1 text-left">{t(`shortcuts.actions.${id}`)}</span>
+              <kbd className="as-key-chip">
+                {binds[id] ? capGlyph(baseOf(binds[id] as string), t) : "–"}
+              </kbd>
+            </button>
+          ))}
+        </section>
+      ))}
+
+      <Sheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        title={picked ? t(`shortcuts.actions.${picked}`) : ""}
+        contentClassName="px-3 pb-5"
+      >
+        {ROWS.map((row, y) => (
+          <div key={y} className="as-key-row">
+            {row.map((k) => {
+              if (!k.code) return null;
+              const code = k.code;
+              const held = actionForKey(code);
+              const mine = held === picked;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={mine}
+                  aria-label={held ? `${capGlyph(code, t)} : ${t(`shortcuts.actions.${held}`)}` : capGlyph(code, t)}
+                  className="as-key"
+                  onClick={() => {
+                    if (picked) dropOnKey(picked, code);
+                    setPicking(false);
+                  }}
+                >
+                  <span>{capGlyph(code, t)}</span>
+                  {held && icon(held, 16)}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </Sheet>
+    </Sheet>
+  );
+}
+
+export default function ShortcutEditor(props: { onClose: () => void }) {
+  return useTouchUI() ? <ShortcutEditorTouch {...props} /> : <ShortcutEditorDesktop {...props} />;
+}
+
+function ShortcutEditorDesktop({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   /* Le pas d'avance/recul est reglable, et le clavier doit le MONTRER : deux
      chevrons disent « ca saute », pas « ca saute de combien ». Le nombre suit
      le curseur des Reglages en direct, les deux vivant dans le meme objet de
      preferences. */
   const { seekStep } = usePlayerPrefs();
-  const [binds, setBinds] = useState<Keybindings>(() => getKeybindings());
+  const { actionForKey, dropOnKey, resetAll } = useBinds();
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   // Manual drag ghost. setDragImage proved hopeless for the wide space bar
@@ -237,44 +380,6 @@ export default function ShortcutEditor({ onClose }: { onClose: () => void }) {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
-
-  const byCombo = useMemo(() => comboToAction(binds), [binds]);
-
-  const persist = useCallback((next: Keybindings) => {
-    setBinds(next);
-    setKeybindings(next);
-  }, []);
-
-  const actionForKey = useCallback(
-    (code: string): ShortcutAction | undefined => {
-      let found: ShortcutAction | undefined;
-      byCombo.forEach((action, combo) => {
-        // Only surface real catalog actions — a stale/bogus id must never paint
-        // a phantom binding with an empty "shortcuts.actions." label.
-        if (baseOf(combo) === code && KNOWN_ACTIONS.has(action)) found = action;
-      });
-      return found;
-    },
-    [byCombo],
-  );
-
-  /** Drop `action` on key `code`. If another action already sits there, the
-   *  two SWAP places (the resident moves to the key `action` came from) —
-   *  every action always stays bound; there is no unbind path. */
-  const dropOnKey = useCallback(
-    (action: ShortcutAction, code: string) => {
-      const from = binds[action] ? baseOf(binds[action] as string) : null;
-      const resident = actionForKey(code);
-      if (resident === action) return;
-      const next: Keybindings = { ...binds };
-      next[action] = code;
-      if (resident) next[resident] = from;
-      persist(next);
-    },
-    [binds, actionForKey, persist],
-  );
-
-  const resetAll = () => setBinds({ ...resetKeybindings() });
 
   const onDragStart = (e: React.DragEvent, action: ShortcutAction) => {
     e.dataTransfer.setData("text/plain", action);

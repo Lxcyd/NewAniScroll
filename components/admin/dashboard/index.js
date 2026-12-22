@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
 import { safeHref } from "../openImageInNewTab";
 import ReportImages from "../ReportImages";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 
 /**
  * Admin dashboard. Real Turso stats, broadcast control, recent bug reports,
@@ -140,6 +142,7 @@ function StatsGrid({ stats }) {
 
 // ── Broadcast card ──────────────────────────────────────────────────────
 function BroadcastCard({ broadcast, onUpdate }) {
+  const touch = useTouchUI();
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [startAt, setStartAt] = useState("");
@@ -248,6 +251,38 @@ function BroadcastCard({ broadcast, onUpdate }) {
 
   const isLive = broadcast?.show === true;
 
+  const dateForm = (
+    <>
+      <input
+        type="datetime-local"
+        value={datePickerValue}
+        onChange={(e) => setDatePickerValue(e.target.value)}
+        className="w-full px-3 py-2 rounded-md bg-as-surface text-white ring-1 ring-white/10 outline-none focus:ring-as-accent"
+      />
+      <p className="mt-2 text-[10px] text-white/40 font-karla">
+        The date is stored as a Unix timestamp and shown to each
+        visitor in their own timezone.
+      </p>
+      <div className="mt-4 flex gap-2">
+        <button
+          type="button"
+          onClick={() => setDatePickerOpen(false)}
+          className="flex-1 px-4 py-2 rounded-md bg-white/5 text-white/70 hover:bg-white/10"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={confirmDateToken}
+          disabled={!datePickerValue}
+          className="flex-1 px-4 py-2 rounded-md bg-action text-white font-semibold hover:bg-action/90 disabled:opacity-40"
+        >
+          Insert
+        </button>
+      </div>
+    </>
+  );
+
   return (
     <Card
       title="Global broadcast"
@@ -340,7 +375,10 @@ function BroadcastCard({ broadcast, onUpdate }) {
       </form>
 
       {/* Date-picker modal — confirms before injecting a token. */}
-      {datePickerOpen && (
+      <Sheet open={touch && datePickerOpen} onClose={() => setDatePickerOpen(false)} title="Insert date" contentClassName="px-4 pb-5 as-admin-sheet">
+        {dateForm}
+      </Sheet>
+      {!touch && datePickerOpen && (
         <div
           className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/70 p-4"
           onClick={() => setDatePickerOpen(false)}
@@ -352,33 +390,7 @@ function BroadcastCard({ broadcast, onUpdate }) {
             <h4 className="font-outfit font-bold text-white text-lg mb-3">
               Insert date
             </h4>
-            <input
-              type="datetime-local"
-              value={datePickerValue}
-              onChange={(e) => setDatePickerValue(e.target.value)}
-              className="w-full px-3 py-2 rounded-md bg-as-surface text-white ring-1 ring-white/10 outline-none focus:ring-as-accent"
-            />
-            <p className="mt-2 text-[10px] text-white/40 font-karla">
-              The date is stored as a Unix timestamp and shown to each
-              visitor in their own timezone.
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setDatePickerOpen(false)}
-                className="flex-1 px-4 py-2 rounded-md bg-white/5 text-white/70 hover:bg-white/10"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDateToken}
-                disabled={!datePickerValue}
-                className="flex-1 px-4 py-2 rounded-md bg-action text-white font-semibold hover:bg-action/90 disabled:opacity-40"
-              >
-                Insert
-              </button>
-            </div>
+            {dateForm}
           </div>
         </div>
       )}

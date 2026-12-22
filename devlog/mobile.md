@@ -2,6 +2,24 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-22 — Lot 6 : réglages, pages restantes, synchronisation
+
+**Fait :** lecteur par défaut et couleur en panneau, curseurs sur toute la largeur,
+boutons de 44 px, champs de 16 px ; raccourcis clavier en liste ; contact, contenu
+retiré, hors ligne (« Réessayer », et rechargement seul au retour du réseau) ;
+date et fiche d'un compte en panneau dans l'admin. Banc : `mobile-reglages.mjs`.
+La synchronisation est dans `comptes.md`.
+
+**Bugs trouvés**
+- **Réglages entre 768 et 1279 px (tablette, petite fenêtre PC) : le sommaire de
+  gauche était posé sur le texte.** La barre horizontale le remplace sous 1280 px.
+- L'éditeur de raccourcis était illisible sur téléphone : quarante touches de 8 px.
+- Interrupteurs éteints sans fond au doigt.
+
+**Plantage de la fiche sur iPhone (bd1d4673), vu dans Safari iOS :** un essai de
+chaque version au simulateur. L'ancienne ne répond plus au premier défilement ;
+la nouvelle descend et remonte, mémoire stable (~295 Mo).
+
 ## 2026-12-22 — Lot 5 : profil et studio
 
 **Fait :** glisser entre les onglets du profil ; badges, jour du calendrier et

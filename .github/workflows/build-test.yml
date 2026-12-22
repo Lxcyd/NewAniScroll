@@ -72,6 +72,11 @@ jobs:
       - name: Memoire de l'accueil
         run: npx --yes tsx tools/checks/check-accueil.ts
 
+      - name: Synchronisation entre deux appareils (lib/list/cloudSync.ts)
+        # Echoue si une copie perimee peut de nouveau effacer l'ajout d'un autre
+        # appareil (cf. tools/checks/check-sync.ts).
+        run: npx --yes tsx tools/checks/check-sync.ts
+
       - name: Profil, transport de la liste sans perte
         run: npx --yes tsx tools/checks/check-pack.ts
 

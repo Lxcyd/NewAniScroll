@@ -60,8 +60,19 @@ node tools/browser-check/pc-regression.mjs <référence> <branche> sortie    # p
 node tools/browser-check/mobile-lecteur.mjs http://localhost:3124 captures # lecteur, ~90 s (ffmpeg requis)
 node tools/browser-check/mobile-listes.mjs http://localhost:3124 captures  # accueil, recherche, programme, listes, ~70 s
 node tools/browser-check/mobile-profil.mjs http://localhost:3124 captures  # profil, badges, studio (3 formats), ~90 s
+node tools/browser-check/mobile-reglages.mjs http://localhost:3124 captures # réglages, compte, pages fixes, ~90 s
 node tools/checks/check-mobile.mjs                                         # garde-fou
 ```
+
+**Mémoire.** Une construction, deux serveurs et plusieurs Chrome ont déjà saturé
+et fait redémarrer la machine. Un seul lot à la fois : `POOL=1`, `TMPDIR` sur le
+disque (`/tmp` est en RAM), et un plafond :
+`systemd-run --user --scope -p MemoryMax=4G node …`.
+
+**Vrai Safari iOS.** Pousser sur la branche `ios-essai` lance
+`tools/ios/fiche.mjs` dans le simulateur d'Apple, sur GitHub (~30 min) : ouvrir
+la fiche, défiler, mesurer la mémoire. Captures publiques, donc jamais de compte.
+Il ne dit rien de la fluidité, mais il voit les blocages.
 
 `SEUL=recherche,editeur` ne rejoue que ces scénarios. La référence est un
 `git worktree` d'`origin/dev`, construit et servi sur un autre port.

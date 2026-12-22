@@ -13,10 +13,11 @@ Fait = vérifié au banc et à l'œil. Une ligne ne passe à « fait » qu'aprè
 | Bibliothèque de blocs, ajout d'ami, animes en commun | migré | Vérifier connecté |
 | Fiche : onglets, tirer pour fermer, graphe, OP/ED, notes, images, saisons | fait | Fluidité à confirmer sur iPhone |
 | Fiche : poids des images | à faire (lot 7) | Bannière et affiche servies à la taille du PC |
-| Lecture, menus, épisodes, regarder ensemble | fait (lot 3) | `mobile-lecteur.mjs` ; éditeur de raccourcis : clavier seulement |
+| Lecture, menus, épisodes, regarder ensemble | fait (lot 3) | `mobile-lecteur.mjs` ; raccourcis : une liste et de grosses touches au doigt |
 | Accueil, découvrir, recherche, programme, catalogues, historique | fait (lot 4) | `mobile-listes.mjs` |
 | Ma liste : trier et filtrer, listes, couleur, tirage | fait (lot 4) | Formats et saisons à revoir avec un vrai compte |
 | Notices | fait (lot 4) | |
 | Profil : onglets, blocs, badges, calendrier, musique | fait (lot 5) | `mobile-profil.mjs` ; amis et favoris à revoir avec un vrai compte |
 | Studio du profil | fait (lot 5) | Clavier, pincement et bibliothèque de cadres à confirmer en vrai |
-| Paramètres, compte, admin, synchronisation | à faire (lot 6) | Relire le compte au retour au premier plan |
+| Paramètres, compte, pages fixes, hors ligne, admin | fait (lot 6) | `mobile-reglages.mjs` (compte simulé) ; admin à revoir avec de vraies données |
+| Synchronisation entre appareils | fait (lot 6) | `tools/checks/check-sync.ts` ; à confirmer sur deux vrais appareils |

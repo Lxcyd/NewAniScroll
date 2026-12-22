@@ -1,0 +1,155 @@
+// LA SYNCHRONISATION ENTRE DEUX APPAREILS : rien ne se perd, rien ne ressuscite.
+//   npx tsx tools/checks/check-sync.ts        (aucun reseau, aucune base)
+// Le vrai lib/list/cloudSync.ts, une fois par appareil, face a la vraie fusion du
+// serveur (mergeTimed). L'horloge est simulee.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mergeTimed } from "@/lib/auth/userData";
+
+let now = 1_800_000_000_000;
+Date.now = () => now;
+const G = globalThis as any;
+const req = createRequire(import.meta.url);
+const avance = (s: number) => (now += s * 1000);
+
+/* ── Le compte ── */
+const compte = new Map<string, { payload: any; rev: number; updatedAt: number }>();
+let lectures = 0, coupe = false, panne = false;
+const json = (v: any, ok = true) => ({ ok, status: ok ? 200 : 500, headers: { get: () => null }, json: async () => JSON.parse(JSON.stringify(v)) });
+G.fetch = async (_u: string, o?: any) => {
+  if (coupe) throw new TypeError("Failed to fetch");
+  if (!o?.method) {
+    lectures++;
+    return panne ? json({}, false) : json({ data: [...compte].map(([kind, v]) => ({ kind, ...v })) });
+  }
+  const revs: any = {};
+  for (const [kind, envoi] of Object.entries<any>(JSON.parse(o.body).entries)) {
+    const a = compte.get(kind);
+    const payload = a && ["list", "recent", "progress"].includes(kind) ? mergeTimed(kind as any, a.payload, envoi) : envoi;
+    if (a && JSON.stringify(a.payload) === JSON.stringify(payload)) { revs[kind] = a.rev; continue; }
+    compte.set(kind, { payload, rev: (a?.rev ?? 0) + 1, updatedAt: now });
+    revs[kind] = compte.get(kind)!.rev;
+  }
+  return json({ revs });
+};
+
+/* ── Un appareil : son stockage, ses evenements, sa copie du module ── */
+class Stock { m = new Map<string, string>(); get length() { return this.m.size; } key(i: number) { return [...this.m.keys()][i] ?? null; } getItem(k: string) { return this.m.get(k) ?? null; } setItem(k: string, v: string) { this.m.set(k, String(v)); } removeItem(k: string) { this.m.delete(k); } }
+G.CustomEvent = class extends Event {}; G.StorageEvent = class extends Event {};
+let timers = new Map<number, () => void>();
+let tid = 0;
+G.setTimeout = ((f: () => void) => (timers.set(++tid, f), tid)) as any;
+G.clearTimeout = ((id: number) => void timers.delete(id)) as any;
+const repos = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
+
+function appareil() {
+  const win: any = new EventTarget(), doc: any = new EventTarget();
+  Object.assign(doc, { visibilityState: "visible", documentElement: { classList: { contains: () => false } } });
+  const local = new Stock(), session = new Stock(), miens = new Map<number, () => void>();
+  const entre = () => {
+    timers = miens;
+    Object.assign(G, { window: win, document: doc, localStorage: local, sessionStorage: session });
+    win.localStorage = local; win.sessionStorage = session; win.location = { pathname: "/" };
+    Object.defineProperty(G, "navigator", { value: { onLine: !coupe }, configurable: true });
+  };
+  entre();
+  const chemin = req.resolve("../../lib/list/cloudSync.ts");
+  delete req.cache[chemin];
+  const mod = req(chemin);
+  const lis = (k: string) => JSON.parse(local.getItem(k) || "{}");
+  const ecris = (k: string, v: any, ev: string) => { entre(); local.setItem(k, JSON.stringify(v)); win.dispatchEvent(new Event(ev)); };
+  return {
+    local, mod,
+    async ouvre() { entre(); await mod.pullAll().catch(() => {}); mod.start(); await this.envoie(); },
+    async envoie() { entre(); const dus = [...timers.values()]; timers.clear(); dus.forEach((f) => f()); await repos(); await repos(); },
+    async revient() { entre(); doc.visibilityState = "visible"; doc.dispatchEvent(new Event("visibilitychange")); await repos(); await this.envoie(); },
+    liste: () => Object.keys(lis("aniscroll:localList")).join(),
+    fiche: (id: number) => lis("aniscroll:localList")[id],
+    pose(id: number, plus: any = {}) { ecris("aniscroll:localList", { ...lis("aniscroll:localList"), [id]: { mediaId: id, progress: 0, ...lis("aniscroll:localList")[id], ...plus, updatedAt: now } }, "aniscroll:localList:change"); },
+    retire(id: number) { const l = lis("aniscroll:localList"); delete l[id]; ecris("aniscroll:localList", l, "aniscroll:localList:change"); },
+    vu(id: string) { ecris("artplayer_settings", { ...lis("artplayer_settings"), [id]: { createdAt: new Date(now).toISOString() } }, "aniscroll:history:change"); },
+    oublie(id: string) { const l = lis("artplayer_settings"); delete l[id]; ecris("artplayer_settings", l, "aniscroll:history:change"); },
+    historique: () => Object.keys(lis("artplayer_settings")).join(),
+    regle(k: string, v: string) { entre(); local.setItem(k, v); win.dispatchEvent(new Event("aniscroll:titlePref:change")); },
+  };
+}
+const surCompte = () => Object.keys(JSON.parse(compte.get("list")!.payload["aniscroll:localList"])).join();
+/* tsx compile ce fichier en CommonJS ou en module selon le projet : pas d'await nu. */
+async function essai() {
+  const { HISTORY_EVENT } = await import("@/lib/profile/history");
+  assert.equal(HISTORY_EVENT, "aniscroll:history:change", "nom de l'evenement d'historique");
+  const pc = appareil(), tel = appareil();
+  await pc.ouvre(); pc.pose(1); pc.pose(2); await pc.envoie();
+  avance(60); await tel.ouvre();
+  assert.equal(tel.liste(), "1,2", "le telephone recoit la liste");
+
+  // 1. L'onglet du telephone reste ouvert, le PC ajoute, le telephone modifie autre chose.
+  avance(600); pc.pose(3); await pc.envoie();
+  avance(60); tel.pose(1, { progress: 5 }); await tel.envoie();
+  assert.equal(surCompte(), "1,2,3", "une vieille copie n'efface plus l'ajout du PC");
+  assert.equal(tel.liste(), "1,2,3");
+
+  // 2. Retour au premier plan : le PC voit l'episode du telephone, sans recharger.
+  avance(600); await pc.revient();
+  assert.equal(pc.fiche(1).progress, 5, "relu au retour au premier plan");
+  const n = lectures; avance(60); await pc.revient();
+  assert.equal(lectures, n, "pas de relecture avant 5 min");
+
+  // 3. Une suppression reste une suppression, des deux cotes.
+  avance(600); pc.retire(2); await pc.envoie();
+  assert.equal(surCompte(), "1,3");
+  avance(600); await tel.revient();
+  assert.equal(tel.liste(), "1,3", "supprime sur le PC, supprime sur le telephone");
+  await tel.envoie(); avance(600); await pc.revient();
+  assert.equal(pc.liste(), "1,3", "et il ne revient pas");
+
+  // 4. Hors ligne : ajout, puis le PC ajoute aussi, puis retour du reseau.
+  coupe = true; tel.pose(4); await tel.envoie(); coupe = false;
+  avance(60); pc.pose(5); await pc.envoie();
+  avance(600); await tel.revient(); await tel.envoie();
+  assert.equal(tel.liste(), "1,3,4,5", "l'ajout hors ligne survit");
+  assert.equal(surCompte(), "1,3,4,5", "et il est parti");
+
+  // 5. Supprime ici, modifie la-bas ensuite : la modification gagne.
+  avance(600); await pc.revient();
+  avance(10); tel.retire(3);
+  avance(10); pc.pose(3, { progress: 9 }); await pc.envoie();
+  avance(30); await tel.envoie();
+  assert.equal(tel.fiche(3)?.progress, 9, "retouche apres la suppression : gardee");
+
+  // 6. Le compte repond une erreur : la vieille liste ne part pas.
+  avance(600); pc.pose(6); await pc.envoie();
+  avance(60); panne = true; tel.pose(1, { progress: 6 }); await tel.envoie(); panne = false;
+  assert.ok(surCompte().includes("6"), "compte illisible : rien n'est ecrase");
+  avance(600); await tel.revient(); await tel.envoie();
+  assert.equal(tel.fiche(1).progress, 6);
+  assert.equal(JSON.parse(compte.get("list")!.payload["aniscroll:localList"])[1].progress, 6, "la modification finit par partir");
+
+  // 7. Historique : pas de ligne qui revient, pas de ligne perdue.
+  pc.vu("a"); pc.vu("b"); await pc.envoie(); avance(600); await tel.revient();
+  assert.equal(tel.historique(), "a,b");
+  avance(600); pc.vu("c"); await pc.envoie();
+  avance(30); tel.oublie("a"); await tel.envoie();
+  assert.equal(tel.historique().split(",").sort().join(), "b,c", "retire ici, ajoute la-bas");
+  avance(600); await pc.revient();
+  assert.equal(pc.historique().split(",").sort().join(), "b,c");
+
+  // 8. Reglage change hors ligne : il n'est pas ecrase par une valeur plus ancienne.
+  pc.regle("aniscroll:titlePref", "romaji"); await pc.envoie(); avance(600); await tel.revient();
+  assert.equal(tel.local.getItem("aniscroll:titlePref"), "romaji");
+  avance(60); pc.regle("aniscroll:titlePref", "native"); await pc.envoie();
+  avance(60); coupe = true; tel.regle("aniscroll:titlePref", "english"); await tel.envoie(); coupe = false;
+  avance(600); await tel.revient(); await tel.envoie();
+  assert.equal(tel.local.getItem("aniscroll:titlePref"), "english", "le dernier choix gagne");
+  assert.equal(compte.get("prefs")!.payload["aniscroll:titlePref"], "english");
+
+  // 9. Au repos, plus personne n'ecrit : pas de renvoi sans fin.
+  for (let i = 0; i < 3; i++) { avance(600); await pc.revient(); avance(600); await tel.revient(); }
+  const revs = JSON.stringify([...compte].map(([k, v]) => [k, v.rev]));
+  for (let i = 0; i < 3; i++) { avance(600); await pc.revient(); avance(600); await tel.revient(); }
+  assert.equal(JSON.stringify([...compte].map(([k, v]) => [k, v.rev])), revs, "les deux appareils convergent");
+  assert.equal(pc.liste(), tel.liste());
+  assert.ok(![...Object.keys(compte.get("prefs")!.payload)].some((k) => /cloud/.test(k)), "les reperes de synchro restent sur l'appareil");
+  console.log("check-sync : OK");
+}
+essai().catch((e) => { console.error(e); process.exit(1); });

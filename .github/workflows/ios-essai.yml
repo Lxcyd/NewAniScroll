@@ -1,0 +1,50 @@
+name: "[Test] ios-essai"
+# Vrai Safari iOS, a la demande : pousser sur la branche `ios-essai`.
+# docs/mobile/README.md. Aucun compte, aucun secret : les captures sont publiques.
+on:
+  push:
+    branches: [ios-essai]
+permissions:
+  contents: read
+concurrency: { group: ios-essai, cancel-in-progress: true }
+jobs:
+  fiche:
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pour comparer a une ancienne version : ajouter { nom: avant, ref: <commit> }.
+          - { nom: apres, ref: "" }
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://u:p@localhost:5432/db
+      DIRECT_URL: postgresql://u:p@localhost:5432/db
+      NEXTAUTH_URL: http://localhost:3124
+      NEXTAUTH_SECRET: local-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: banc }
+      - uses: actions/checkout@v4
+        with: { path: site, ref: "${{ matrix.ref }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
+      - name: simulateur
+        run: |
+          sudo safaridriver --enable
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID" && (xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 &)
+      # --ignore-scripts : cf. build-test.yml (tfjs-node, jamais importe par le site).
+      - run: npm ci --no-audit --no-fund --ignore-scripts && npx prisma generate
+        working-directory: site
+      - run: npx next build > build.log 2>&1 || (tail -40 build.log; exit 1)
+        working-directory: site
+      - name: essai
+        run: |
+          (cd site && npx next start -p 3124 > ../serveur.log 2>&1 &)
+          sleep 6
+          node banc/tools/ios/fiche.mjs http://localhost:3124 ${{ matrix.nom }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ios-${{ matrix.nom }}", path: ios, retention-days: 3 }

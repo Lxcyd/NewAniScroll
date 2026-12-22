@@ -9,7 +9,7 @@ export default function RemovedPage() {
   return (
     <>
       <Navbar />
-      <div className="flex flex-col items-center justify-center h-dvh font-karla">
+      <div className="flex flex-col items-center justify-center h-dvh max-lg:min-h-[100dvh] max-lg:pb-[72px] max-lg:pt-20 font-karla">
         <div className="flex-col flex-center container space-y-2">
           <div className="h-24 w-24 lg:h-32 lg:w-32 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
@@ -23,7 +23,9 @@ export default function RemovedPage() {
             {t("removed.title")}
           </div>
           <p
-            className="hover:text-action text-zinc-500 cursor-pointer"
+            role="button"
+            tabIndex={0}
+            className="hover:text-action text-zinc-500 cursor-pointer max-lg:py-3"
             onClick={() => {
               setReadMore((prev) => !prev);
             }}

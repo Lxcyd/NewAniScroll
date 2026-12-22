@@ -209,6 +209,8 @@
       "fichePopup": "Open pages in a pop-up",
       "fichePopupDesc": "A click on an anime opens its page over the current one, instantly. Off: a normal page change.",
       "hoverPreviewDesc": "Show a card with the trailer when the pointer comes to rest on an anime.",
+      "holdPreview": "Preview on long press",
+      "holdPreviewDesc": "Hold your finger on an anime to open its card and trailer.",
       "hoverDelay": "Preview delay",
       "hoverDelayDesc": "How long the pointer must hold still on an anime before the card opens."
     },
@@ -590,6 +592,7 @@
     "configure": "Configure shortcuts",
     "settingsDesc": "Assign keys to video player actions",
     "dragHint": "Drag an icon onto the key you want.",
+    "touchHint": "Tap an action, then the key you want. If that key is taken, the two swap.",
     "unassigned": "Unassigned",
     "clear": "Clear",
     "reset": "Reset to defaults",
@@ -3137,6 +3140,10 @@
       "watch": "Watch",
       "reroll": "Reroll"
     }
+  },
+  "offline": {
+    "title": "You are Offline :\\",
+    "retry": "Retry"
   },
   "notFound": {
     "pageTitle": "Page not found",

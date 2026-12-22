@@ -1,9 +1,5 @@
 {
- "fenetre": {
-  "components/profile/BannerStudio.tsx": 1,
-  "components/watch/primary/ShortcutEditor.tsx": 1,
-  "pages/en/settings.tsx": 1
- },
+ "fenetre": {},
  "flou": {
   "components/anime/v2/Artworks.tsx": 2,
   "components/anime/v2/Hero.tsx": 3,

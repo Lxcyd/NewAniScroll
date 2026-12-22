@@ -1,7 +1,15 @@
 import Image from "next/image";
-import React from "react";
+import { useTranslation } from "react-i18next";
+import React, { useEffect } from "react";
 
 export default function Fallback() {
+  const { t } = useTranslation();
+  /* Le reseau revient : la page demandee se recharge seule. */
+  useEffect(() => {
+    const back = () => window.location.reload();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, []);
   return (
     <div className="w-screen h-screen flex-center flex-col gap-5">
       <div className="relative">
@@ -38,8 +46,15 @@ export default function Fallback() {
             d="M448 448L64 64"
           ></path>
         </svg>
-        <span>You are Offline :\</span>
+        <span>{t("offline.title")}</span>
       </p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="lg:hidden min-h-[48px] rounded-xl bg-action px-8 font-karla text-base font-bold text-white"
+      >
+        {t("offline.retry")}
+      </button>
     </div>
   );
 }

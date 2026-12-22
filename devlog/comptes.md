@@ -7,6 +7,26 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-22 — Deux appareils ne s'effacent plus l'un l'autre
+
+**Le bug.** Le serveur lit une ligne absente comme une suppression. Un onglet
+resté ouvert, qui n'avait relu le compte qu'à son chargement, renvoyait sa vieille
+liste entière : **les ajouts faits entre-temps sur l'autre appareil étaient
+effacés**. Et une relecture remplaçait la liste locale, modifications pas encore
+envoyées comprises.
+
+**Ce qui change** (`lib/list/cloudSync.ts` seul, ni serveur ni base) :
+- fusion ligne par ligne de `list` et `recent`, avec le dernier état commun
+  (`aniscroll:cloudBase`) : c'est lui qui distingue « supprimé ici » de « ajouté
+  là-bas » ;
+- relecture au retour au premier plan et du réseau, au plus toutes les 5 min, et
+  juste avant d'envoyer la liste ;
+- ce qui n'a pas pu partir (hors ligne, onglet fermé) est noté
+  (`aniscroll:cloudDirty`) et repart ; compte illisible = la liste attend.
+
+`tools/checks/check-sync.ts` joue neuf scénarios à deux appareils contre la vraie
+fusion du serveur ; l'ancien code échoue au premier. Lancé par `build-test.yml`.
+
 ## 2026-10-23 — Une panne d'AniList ne fait plus rien perdre
 
 **La simulation** (`ANILIST_SIMULATE_DOWN=1` ou `=long` dans l'env du serveur

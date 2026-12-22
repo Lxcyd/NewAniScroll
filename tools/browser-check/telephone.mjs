@@ -14,11 +14,16 @@ const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Pr
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 export const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 
+for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.once(s, () => process.exit(1)); // joue le menage
+
 export async function telephone({ w = 390, h = 844, cpu = 1, pc = false } = {}) {
   const profil = mkdtempSync(join(tmpdir(), "as-tel-"));
   const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check", "--mute-audio",
     // Sans souris branchee, Chrome headless repond « hover: none » : un PC serait pris pour un ecran tactile.
     ...(pc ? ["--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  // Un banc qui plante ne laisse ni Chrome ni profil derriere lui (/tmp est petit).
+  const menage = () => { try { chrome.kill("SIGKILL"); } catch { /* deja parti */ } try { rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* reste dans /tmp */ } };
+  process.once("exit", menage);
   const port = await new Promise((res, rej) => {
     let t = "";
     const non = setTimeout(() => rej(new Error("Chrome ne repond pas")), 20000);
@@ -90,7 +95,7 @@ export async function telephone({ w = 390, h = 844, cpu = 1, pc = false } = {}) 
     async va(url) { await cdp("Page.navigate", { url }); await attends("document.readyState==='complete'", 40000); await attends("window.next?.router?.isReady", 15000); await dors(900); },
     retour: () => lis("history.back()"),
     async photo(f) { const c = await cdp("Page.captureScreenshot", { format: "png" }); writeFileSync(f, Buffer.from(c.result.data, "base64")); },
-    async ferme() { ws.close(); await new Promise((r) => { chrome.once("exit", r); chrome.kill(); setTimeout(r, 3000); }); try { rmSync(profil, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch { /* un processus de Chrome ecrit encore : /tmp se videra */ } },
+    async ferme() { process.off("exit", menage); ws.close(); await new Promise((r) => { chrome.once("exit", r); chrome.kill(); setTimeout(r, 3000); }); try { rmSync(profil, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch { /* un processus de Chrome ecrit encore : /tmp se videra */ } },
   };
 }
 

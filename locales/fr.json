@@ -209,6 +209,8 @@
       "fichePopup": "Fiches en pop-up",
       "fichePopupDesc": "Un clic sur un anime ouvre sa fiche par-dessus la page, tout de suite. Coupé : un changement de page normal.",
       "hoverPreviewDesc": "Affiche une fiche avec la bande-annonce quand le pointeur s'arrête sur un anime.",
+      "holdPreview": "Aperçu à l'appui long",
+      "holdPreviewDesc": "Garde le doigt sur un anime pour ouvrir sa fiche et sa bande-annonce.",
       "hoverDelay": "Délai avant l'aperçu",
       "hoverDelayDesc": "Temps d'immobilité du pointeur sur un anime avant que la fiche s'ouvre."
     },
@@ -590,6 +592,7 @@
     "configure": "Configurer les raccourcis",
     "settingsDesc": "Assigner des touches aux actions du lecteur vidéo",
     "dragHint": "Glissez-déposez une icône sur la touche voulue.",
+    "touchHint": "Touche une action, puis la touche voulue. Si elle est déjà prise, les deux s'échangent.",
     "unassigned": "Non assigné",
     "clear": "Effacer",
     "reset": "Réinitialiser",
@@ -3137,6 +3140,10 @@
       "watch": "Regarder",
       "reroll": "Relancer"
     }
+  },
+  "offline": {
+    "title": "Tu es hors ligne :\\",
+    "retry": "Réessayer"
   },
   "notFound": {
     "pageTitle": "Page introuvable",

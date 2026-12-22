@@ -73,6 +73,8 @@ import {
   WrenchScrewdriverIcon,
   UserCircleIcon,
 } from "@heroicons/react/24/outline";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import AccountSection from "@/components/auth/AccountSection";
 import ColorPicker from "@/components/shared/ColorPicker";
 import { useSession, signIn, signOut } from "next-auth/react";
@@ -285,8 +287,9 @@ const SECTIONS: SectionDef[] = [
 /* Fixed left-rail navigation (Jikan-docs style): pinned to the left edge for
    the full viewport height and does NOT scroll with the page. Highlights the
    section currently in view (scroll-spy via IntersectionObserver) and
-   smooth-scrolls to a section on click. Hidden on small screens, where the
-   sections just stack. */
+   smooth-scrolls to a section on click. Hidden below 1280 px, where it would
+   sit ON TOP of the content (260 px of rail, 48rem of page): the horizontal
+   bar takes over. */
 const SIDEBAR_WIDTH = 260; // px — kept in sync with the content's left margin
 
 function SettingsNav({
@@ -342,7 +345,7 @@ function SettingsNav({
   return (
     <nav
       ref={navRef}
-      className="hidden md:flex flex-col gap-1 fixed left-[max(1rem,calc((100vw-48rem)/2-20.25rem))] top-44 z-30 overflow-y-auto"
+      className="as-settings-rail hidden xl:flex flex-col gap-1 fixed left-[max(1rem,calc((100vw-48rem)/2-20.25rem))] top-44 z-30 overflow-y-auto"
       style={{
         width: SIDEBAR_WIDTH,
         maxHeight: "calc(100vh - 12rem)",
@@ -368,7 +371,7 @@ function SettingsNav({
   );
 }
 
-/* Le meme sommaire, en barre horizontale sous la barre du haut (< md, la ou le
+/* Le meme sommaire, en barre horizontale sous la barre du haut (< xl, la ou le
    rail de gauche est masque). La page compte une quinzaine de sections : sans
    lui, un telephone n'avait que le defilement pour aller aux Notifications.
    La puce active suit la section a l'ecran (meme `active` que le rail) et se
@@ -383,7 +386,7 @@ function SettingsNavMobile({ sections, active }: { sections: SectionDef[]; activ
   return (
     <div
       ref={barRef}
-      className="as-settings-bar md:hidden fixed left-0 right-0 top-[64px] z-[800] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2"
+      className="as-settings-bar xl:hidden fixed left-0 right-0 top-[64px] z-[800] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2"
     >
       {sections.map(({ id, labelKey, Icon }) => (
         <button
@@ -415,6 +418,8 @@ export default function Settings() {
      after mount. Without this guard the SSR HTML would always show
      "en" selected and the client would flicker into the real value. */
   const livePref = useTitlePref();
+  const touch = useTouchUI();
+  const [serverOpen, setServerOpen] = useState(false);
   const { t } = useTranslation();
   // Session carries a custom `user.token` (AniList access token) not present in
   // next-auth's default Session type — `any` matches the codebase convention.
@@ -856,7 +861,7 @@ export default function Settings() {
       <SettingsNav sections={navSections} active={activeSection} />
       <SettingsNavMobile sections={navSections} active={activeSection} />
 
-      <div className="as-fade-in min-h-screen py-16 md:py-0">
+      <div className="as-settings as-fade-in min-h-screen py-16 md:py-0">
         <div className="max-w-screen-md w-full mx-auto px-4 pt-28 pb-10">
           <h1 className="text-4xl font-bold mb-2 text-center">{t("settings.title")}</h1>
           <p className="text-white/60 mb-12 text-center">
@@ -868,7 +873,7 @@ export default function Settings() {
           <AccountSection />
 
           {/* ── Language (anime titles + interface) ──────────────── */}
-          <section id="language" className="pb-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="language" className="pb-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.language.title")}</h2>
             <p className="text-white/60 text-sm mb-6">{t("settings.language.desc")}</p>
 
@@ -906,7 +911,7 @@ export default function Settings() {
           </section>
 
           {/* ── Browsing (click target, spoilers) ────────────────── */}
-          <section id="browsing" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="browsing" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.browsing.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.browsing.desc")}</p>
 
@@ -946,8 +951,8 @@ export default function Settings() {
                 onChange={setShowAdult}
               />
               <Toggle
-                label={t("settings.browsing.hoverPreview")}
-                desc={t("settings.browsing.hoverPreviewDesc")}
+                label={t(touch ? "settings.browsing.holdPreview" : "settings.browsing.hoverPreview")}
+                desc={t(touch ? "settings.browsing.holdPreviewDesc" : "settings.browsing.hoverPreviewDesc")}
                 checked={previewPrefs.enabled}
                 onChange={setPreviewEnabled}
               />
@@ -957,7 +962,9 @@ export default function Settings() {
                   that exists. `disabled` does the refusing — opacity alone
                   would still take a drag. */}
               <div
-                className={`flex items-center justify-between gap-4 py-3 ${
+                /* Au doigt, c'est l'appui long qui ouvre : pas de delai de survol. */
+                hidden={touch}
+                className={`${touch ? "hidden" : "flex"} items-center justify-between gap-4 py-3 ${
                   previewPrefs.enabled ? "" : "opacity-40"
                 }`}
               >
@@ -992,7 +999,7 @@ export default function Settings() {
           </section>
 
           {/* ── Video player ─────────────────────────────────────── */}
-          <section id="player" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="player" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.player.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.player.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
@@ -1067,6 +1074,40 @@ export default function Settings() {
                     {t("settings.player.defaultServerDesc")}
                   </div>
                 </div>
+                {touch ? (
+                  <>
+                    <button type="button" className="as-set-choice" aria-haspopup="listbox" onClick={() => setServerOpen(true)}>
+                      <span className="truncate">{SERVERS.find((x: { id: string }) => x.id === serverPref)?.name ?? t("settings.player.serverAuto")}</span>
+                      <span aria-hidden>▾</span>
+                    </button>
+                    <Sheet
+                      open={serverOpen}
+                      onClose={() => setServerOpen(false)}
+                      title={t("settings.player.defaultServer")}
+                      contentClassName="as-touch-list px-3 pb-4"
+                    >
+                      {[{ id: "", name: t("settings.player.serverAuto"), lang: "" }, ...SERVERS].map((x: { id: string; name: string; lang: string }) => (
+                        <button
+                          key={x.id || "auto"}
+                          type="button"
+                          role="option"
+                          aria-selected={serverPref === x.id}
+                          className="as-list-opt"
+                          onClick={() => {
+                            setServerPref(x.id);
+                            setServerOpen(false);
+                          }}
+                        >
+                          <span className="min-w-0 flex-1 text-left">
+                            {x.name}
+                            {x.lang ? ` (${x.lang === "vf" ? "VF" : x.lang === "vo" ? "VOSTFR" : "Multi"})` : ""}
+                          </span>
+                          {serverPref === x.id ? <span className="text-action" aria-hidden>✓</span> : null}
+                        </button>
+                      ))}
+                    </Sheet>
+                  </>
+                ) : (
                 <select
                   value={serverPref}
                   onChange={(e) => setServerPref(e.target.value)}
@@ -1081,6 +1122,7 @@ export default function Settings() {
                     </option>
                   ))}
                 </select>
+                )}
               </div>
               {/* Classement mesure des lecteurs. Le selecteur « serveur par
                   defaut » ci-dessus reste prioritaire : ceci ne decide que de
@@ -1184,7 +1226,7 @@ export default function Settings() {
           </section>
 
           {/* ── Notifications ────────────────────────────────────── */}
-          <section id="notifications" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="notifications" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.notif.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.notif.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
@@ -1223,7 +1265,7 @@ export default function Settings() {
 
               Un second interrupteur coupait le carillon du badge ; le carillon
               a été abandonné le 23/09 et il est parti avec. */}
-          <section id="badges" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="badges" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.badges.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.badges.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
@@ -1238,7 +1280,7 @@ export default function Settings() {
           </section>
 
           {/* ── Theme (accent colour) ────────────────────────────── */}
-          <section id="theme" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="theme" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.theme.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.theme.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 p-4">
@@ -1277,7 +1319,13 @@ export default function Settings() {
                         "conic-gradient(red, orange, yellow, lime, cyan, blue, magenta, red)",
                     }}
                   />
-                  {pickerOpen ? (
+                  {touch ? (
+                    <Sheet open={pickerOpen} onClose={() => setPickerOpen(false)} title={t("settings.theme.custom")} contentClassName="px-4 pb-5">
+                      <div data-no-sheet-drag>
+                        <ColorPicker value={accent} onChange={setAccent} />
+                      </div>
+                    </Sheet>
+                  ) : pickerOpen ? (
                     <>
                       <button
                         type="button"
@@ -1306,12 +1354,12 @@ export default function Settings() {
           </section>
 
           {/* ── AniList synchronisation ──────────────────────────── */}
-          <section id="sync" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="sync" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.sync.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.sync.desc")}</p>
 
             {/* Connected AniList account card */}
-            <div className="mb-4 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 flex items-center gap-4">
+            <div className="mb-4 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 flex items-center gap-4 max-sm:flex-wrap max-sm:[&>button]:w-full">
               {isLoggedIn ? (
                 <>
                   {/* Not `image.large`: that is only the AniList shape, and
@@ -1501,7 +1549,7 @@ export default function Settings() {
 
           {/* ── Profile visibility (any account) ─────────────────── */}
           {hasProfile && (
-            <section id="profile" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+            <section id="profile" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
               <h2 className="text-xl font-semibold mb-1">{t("settings.profile.title")}</h2>
               <p className="text-white/60 text-sm mb-4">{t("settings.profile.desc")}</p>
               <SegmentedPicker<Visibility>
@@ -1519,7 +1567,7 @@ export default function Settings() {
           )}
 
           {/* ── My list (local) ──────────────────────────────────── */}
-          <section id="list" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="list" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.list.title")}</h2>
             <p className="text-white/60 text-sm mb-4">
               {t("settings.list.desc", { count: localList.length })}
@@ -1609,7 +1657,7 @@ export default function Settings() {
           </section>
 
           {/* ── Advanced (maintenance) ────────────────────────────── */}
-          <section id="advanced" className="py-10 scroll-mt-24 max-md:scroll-mt-32">
+          <section id="advanced" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.advanced.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.advanced.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 divide-y divide-white/5">
