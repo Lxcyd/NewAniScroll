@@ -61,7 +61,7 @@ permissions:
 jobs:
   partage:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       travail: ${{ steps.f.outputs.travail || steps.p.outputs.travail }}
       minutes: ${{ steps.f.outputs.minutes }}
@@ -126,6 +126,29 @@ jobs:
           name: partage
           path: parts.json
           retention-days: 14
+      # ffmpeg telecharge UNE fois ici, installe hors reseau par les 12 tranches :
+      # le 21/12/2026 deux passages ont perdu une tranche sur un miroir apt lent
+      # (12 tirages au sort par passage). Si ce pas rate, les tranches retombent
+      # sur apt comme avant : continue-on-error.
+      - name: ffmpeg (paquets pour les tranches)
+        if: steps.p.outputs.travail == 'oui'
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          for i in 1 2 3; do
+            sudo timeout 120 apt-get update -qq && sudo timeout 180 apt-get install --download-only -y -qq ffmpeg > /dev/null && break
+            echo "apt : essai $i rate"; sleep 15
+          done
+          mkdir -p ffmpeg-debs && cp /var/cache/apt/archives/*.deb ffmpeg-debs/
+          ls ffmpeg-debs | wc -l
+      - uses: actions/upload-artifact@v4
+        if: steps.p.outputs.travail == 'oui'
+        continue-on-error: true
+        with:
+          name: ffmpeg-debs
+          path: ffmpeg-debs
+          retention-days: 1
+          if-no-files-found: error
 
   lot:
     needs: partage
@@ -175,9 +198,19 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h / | tail -1
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ffmpeg-debs
+          path: ffmpeg-debs
       - name: ffmpeg (chromaprint)
         timeout-minutes: 12
         run: |
+          if ls ffmpeg-debs/*.deb > /dev/null 2>&1 && sudo dpkg -i ffmpeg-debs/*.deb > /dev/null \
+             && ffmpeg -hide_banner -muxers 2>/dev/null | grep -qi chromaprint; then
+            echo "ffmpeg installe depuis le partage (sans apt)"; exit 0
+          fi
+          echo "paquets du partage absents ou inutilisables : apt"
           for i in 1 2 3; do
             sudo timeout 240 apt-get update -qq && sudo timeout 240 apt-get install -y -qq ffmpeg > /dev/null && break
             echo "apt : essai $i rate"; sleep 20
