@@ -22,6 +22,10 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 /* Le panneau de réglages n'existe qu'en édition : son code (et celui de ses
    listes déroulantes) se charge à l'entrée en édition, pas avec la page
    (26/11/2026, passe vitesse). */
+/* Le bingo sur telephone : ce que ses bords prennent en largeur (styles/mobile.css,
+   `.as-bingo-grid`), et la hauteur de tout ce qui n'est pas la grille. */
+const BINGO_BORDS = 20;
+const BINGO_TETE = 102;
 const WidgetSettings = lazyBlock(() => import("./WidgetSettings").then((m) => m.default));
 
 /* `useLayoutEffect` n'existe pas au rendu serveur — React y avertit. Ce module
@@ -828,7 +832,13 @@ export default function WidgetGrid({
       const grille = it.h * ROW + (it.h - 1) * GAP;
       /* « Reprendre » : l'image passe au-dessus du texte (styles/mobile.css),
          il lui faut la hauteur d'un 16:9 et de son texte. */
-      const h = /^resume\b/.test(it.i) ? Math.max(grille, Math.round(((width - 40) * 9) / 16) + 200) : grille;
+      /* Un bloc carre (le bingo) garde des cases carrees : sa hauteur suit sa
+         largeur, plus son titre et sa ligne d'etat (BINGO_TETE). */
+      const h = /^resume\b/.test(it.i)
+        ? Math.max(grille, Math.round(((width - 40) * 9) / 16) + 200)
+        : /^bingo\b/.test(it.i)
+          ? Math.round(width - BINGO_BORDS + BINGO_TETE)
+          : grille;
       stackRects.set(it.i, { left: 0, top: stackH, width, height: h });
       stackH += h + GAP;
     }

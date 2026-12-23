@@ -793,6 +793,10 @@ export function StatusesBlock({
   lists?: string[];
 }) {
   const { t } = useTranslation();
+  /* `lists` est souvent un tableau neuf au contenu identique : on compare le
+     contenu, sinon chaque rendu du profil remesurait les lignes (mise en page
+     forcee, ~200 ms sur un telephone, en plein defilement). */
+  const listsKey = lists.join("\n");
   const rows = useMemo(() => {
     const want = new Set(lists);
     const status = statusCounts(entries)
@@ -802,7 +806,8 @@ export function StatusesBlock({
       .filter((r) => want.has(`${CUSTOM_PREFIX}${r.key}`))
       .map((r) => ({ ...r, custom: true }));
     return [...status, ...mine];
-  }, [entries, lists]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, listsKey]);
   const custom = lists.length > 0 && lists.every((l) => l.startsWith(CUSTOM_PREFIX));
 
   /* COCHER / DÉCOCHER S'ANIME (25/10/2026, Luc) : la ligne cochée apparaît en

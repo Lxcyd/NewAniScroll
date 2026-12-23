@@ -114,8 +114,22 @@ export default function ServerSelector({
   const tabsRef = useRef(null);
   const [pill, setPill] = useState(null);
   useEffect(() => {
-    const el = tabsRef.current?.querySelector("[data-lang-active]");
-    setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+    const box = tabsRef.current;
+    const place = () => {
+      const el = box?.querySelector("[data-lang-active]");
+      setPill((p) => {
+        if (!el || !el.offsetWidth) return el ? p : null;
+        const n = { left: el.offsetLeft, width: el.offsetWidth };
+        return p && p.left === n.left && p.width === n.width ? p : n;
+      });
+    };
+    place();
+    /* Tourner le telephone change la largeur des onglets, pas leur liste : le
+       cadre gardait la mesure de l'autre sens (23/12/2026, Luc). */
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    return () => ro.disconnect();
   }, [lang, available.join("|")]);
 
   if (!servers.length) return null;

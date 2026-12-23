@@ -28,6 +28,7 @@ import { useFanarts } from "@/lib/hooks/useFanarts";
 import { getPrefetchedEpisodes, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { airedAhead, checkAiredAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
 import { useTranslation } from "react-i18next";
+import ScrollGrip from "@/components/shared/ScrollGrip";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 
 /** Episode title to display — a neutral "Episode N" when spoilers are hidden. */
@@ -648,14 +649,15 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
       )}
 
       {!loading && !error && eps && eps.length > 0 && (
+        <>
         <div
           ref={scrollBoxRef}
           onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
-          className={styles.customScroll}
+          className={`${styles.customScroll} as-grip-host`}
           style={{
             maxHeight,
             overflowY: "auto",
-            paddingRight: 4,
+            paddingRight: 8,
             /* Layered scroll fade so the bottom edge hints "more below"
                without occluding the last visible row. */
             background:
@@ -714,6 +716,8 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
             />
           )}
         </div>
+        <ScrollGrip target={scrollBoxRef} />
+        </>
       )}
       </>
       )}

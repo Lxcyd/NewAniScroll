@@ -88,7 +88,7 @@ import {
 } from "@/components/profile/lazyTabs";
 import { BadgesSkeleton, FriendsSkeleton, GridSkeleton, ListSkeleton } from "@/components/profile/TabSkeletons";
 import { KeepAlivePanel, useKeepAliveTabs } from "@/lib/profile/useKeepAliveTabs";
-import { ecrireOnglet, lireOnglet } from "@/lib/profile/tabHash";
+import { ecrireOnglet, lireOnglet, useVersListe } from "@/lib/profile/tabHash";
 import {
   mergeBadgeState,
   parseBadgeState,
@@ -455,6 +455,10 @@ function ProfileView({
     ecrireOnglet(key);
   }, [markSwitch]);
   const panelsRef = useRef<HTMLDivElement>(null);
+  useVersListe(panelsRef, () => {
+    markSwitch();
+    setTab("list");
+  });
   const hasFriends = !!identity.tag;
   const tabKeys = useMemo(() => ["overview", "list", ...(hasFriends ? ["friends"] : []), "stats", "badges"], [hasFriends]);
   useSwipeTabs(

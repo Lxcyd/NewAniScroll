@@ -41,6 +41,7 @@ import v2Styles from "@/components/anime/v2/styles.module.css";
 import { seasonSubtitle } from "@/components/anime/v2/helpers";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { useEpisodeAlert } from "@/lib/prefs/episodeAlerts";
+import ScrollGrip from "@/components/shared/ScrollGrip";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { airedAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
@@ -1476,7 +1477,7 @@ export default function EpisodeLists({
           /* Repere pour les lignes : c'est ce cadre, et non la fenetre, qui
              sert de reference aux observateurs qui prennent de l'avance. */
           data-eplist=""
-          className={`${v2Styles.customScroll} as-viewswap relative max-h-[60vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
+          className={`${v2Styles.customScroll} as-grip-host as-viewswap relative max-h-[60vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
             view === "grid"
               ? /* content-start : le conteneur est `flex-1` donc plus haut que
                    ses lignes ; sans ca `align-content: stretch` etire les rangees
@@ -1739,6 +1740,7 @@ export default function EpisodeLists({
             })
           )}
         </div>
+        <ScrollGrip target={listRef} />
 
         {/* Pas de compte a rebours pour un episode deja en ligne. */}
         {info?.nextAiringEpisode?.airingAt != null &&

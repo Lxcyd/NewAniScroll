@@ -8,7 +8,7 @@
 | Glisser sur le contenu | Change d'onglet, de jour (programme) | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
 | Lecteur : appui | Montre ou cache les commandes | `lib/player/usePlayerGestures.ts` |
-| Lecteur : double appui | ±10 s sur les côtés (chaque appui de plus en ajoute), plein écran au centre | idem |
+| Lecteur : double appui | Avance ou recule du pas choisi dans les réglages (`seekStep`), chaque appui de plus en ajoute ; plein écran au centre | idem |
 | Lecteur : glisser de côté | Avance ou recule, appliqué au relâchement | idem |
 | Lecteur en plein écran | Tirer vers le bas en sort, pincer remplit l'écran | idem |
 | Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
@@ -46,12 +46,19 @@ cartes s'assombrissent (`:active`, `mobile.css`) : jamais les deux à la fois.
 hauteur se donne en CSS (`dvh`, `--as-tab-h`, `--as-nav-h`) quand c'est possible.
 Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
 
-## Tirer pour rafraîchir
-
-Accueil, programme, profil, depuis l'icône d'accueil iOS. `data-no-pull` l'exclut.
-
 ## Le lecteur
 
+- **Deux habillages, un seul montage** (`TouchChrome.tsx`) : en portrait, lecture au
+  centre et tous les boutons en bas ; en plein écran, titre et sortie en haut,
+  reculer / lecture / avancer au centre. Le CSS choisit (`data-fullscreen`) :
+  tourner ne remonte rien.
+- Les commandes s'arrêtent aux bords de l'**image** (`--as-cote-g/-d`, calculés de
+  `--as-ratio`), pas de l'écran.
+- Au doigt, Vidstack reste dans sa forme large (`smallLayoutWhen: false`) ; l'autre
+  forme sème ses boutons en haut à droite.
+- Réglage rare : dans « Plus », pas dans la première page du menu.
+- Image dans l'image (`lib/player/pip.ts`) : la méthode de Safari d'abord. Un site
+  ouvert depuis l'écran d'accueil peut se la voir refuser : le bouton le dit.
 - Les gestes de Vidstack sont cachés par `.as-touch-player` : les siens et les
   nôtres partaient ensemble. Ce qui doit garder son appui dans le lecteur porte
   `data-no-gesture`.

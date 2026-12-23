@@ -429,7 +429,7 @@ body,
 
 /* Barre verticale des menus et panneaux (souris seulement) : fine et pale au
    repos, plus visible quand la souris entre dans le panneau, rose quand on la
-   tient. 12 px de zone de prise pour 4 px dessines (bordure transparente),
+   tient. 14 px de zone de prise pour 6 px dessines (bordure transparente),
    poignee de 40 px minimum, decollee des coins arrondis par la marge du rail.
    height: 0 garde les barres horizontales (carrousels) cachees. La page
    elle-meme reste sans barre : html/body portent `scrollbar-width: none`, qui
@@ -437,7 +437,7 @@ body,
 @media (hover: hover) and (pointer: fine) {
   *::-webkit-scrollbar {
     display: block;
-    width: 12px;
+    width: 14px;
     height: 0;
   }
   *::-webkit-scrollbar-track {
@@ -513,10 +513,13 @@ body,
    `.as-scroller` est le meme habillage, ouvert a qui en a besoin ailleurs (la
    frise des annees du profil). Meme regle et pas une copie : deux barres qui se
    ressemblent « presque » se remarquent plus qu'une barre partagee. */
+/* Firefox seulement : pose partout, `scrollbar-width` eteint l'habillage WebKit. */
+@supports not selector(::-webkit-scrollbar) {
 .score-pan-scroller,
 .as-scroller {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
 }
 .score-pan-scroller::-webkit-scrollbar,
 .as-scroller::-webkit-scrollbar {
@@ -1066,12 +1069,20 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, PAS DE ×200 (22/12/2026) : l'iframe mesurait 71 600 × 40 275 px et
-   Safari iOS fermait la page. Trois fois la hauteur du cadre suffit : la video
-   reste centree dans le tiers visible, l'interface de YouTube tombe au-dessus
-   et en dessous, hors du cadre. */
+/* AU DOIGT, ×6 ET NON ×200 (23/12/2026) : a ×200 l'iframe mesurait 71 600 ×
+   40 275 px et Safari iOS fermait la page. A ×6 le bouton central de YouTube ne
+   fait plus que 11 px, sous le notre ; et l'iframe est plus haute que la video
+   de 90 px de chaque cote, ou tombent son titre et sa barre, hors du cadre. */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player iframe.vds-youtube {
+    width: calc(600% * var(--as-yt-zoom, 1)) !important;
+    height: calc(600% * var(--as-yt-zoom, 1) + 180px) !important;
+    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 15px);
+    transform: scale(0.1666667);
+  }
+  /* Avant la lecture, sous la vignette, taille normale : YouTube ignore l'appui
+     tombe dans un cadre reduit, et la video partait sans le son. */
+  .as-trailer-direct iframe.vds-youtube {
     width: calc(100% * var(--as-yt-zoom, 1)) !important;
     height: calc(300% * var(--as-yt-zoom, 1)) !important;
     top: calc(50% - 150% * var(--as-yt-zoom, 1));
@@ -4777,27 +4788,24 @@ html.as-dragging .as-nudge {
    notes en fait deja l'exception, parce qu'il faut y voir qu'on peut se
    deplacer. Un widget qui deborde est exactement le meme cas, donc le meme
    habillage — juste plus fin, 8 px au lieu de 11, la carte etant petite. */
+/* Firefox seulement : pose partout, `scrollbar-width` eteint l'habillage WebKit. */
+@supports not selector(::-webkit-scrollbar) {
 .as-widget-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }
-.as-widget-scroll::-webkit-scrollbar {
-  display: block;
-  width: 8px;
-  height: 8px;
 }
-.as-widget-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-.as-widget-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.38);
-  background-clip: padding-box;
-}
-.as-widget-scroll::-webkit-scrollbar-corner {
-  background: transparent;
+/* Au doigt, un simple repere fin : rien a attraper dans une si petite carte. A la
+   souris, l'habillage commun (`*::-webkit-scrollbar`, plus haut). */
+@media (pointer: coarse) {
+  .as-widget-scroll::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  .as-widget-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -6808,4 +6816,43 @@ body.as-sticky-page { overflow-x: clip; }
 }
 .as-blur-h2[data-revealed] {
   animation-play-state: running;
+}
+
+/* ── La poignee de defilement au doigt (components/shared/ScrollGrip.tsx) ──── */
+.as-grip {
+  display: none;
+}
+@media (pointer: coarse) {
+  .as-grip-host {
+    padding-right: 24px !important;
+    scrollbar-width: none !important;
+  }
+  .as-grip-host::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+  }
+  .as-grip {
+    position: absolute;
+    z-index: 5;
+    width: 26px;
+    pointer-events: none;
+  }
+  .as-grip > div {
+    pointer-events: auto;
+    touch-action: none;
+    position: relative;
+    width: 26px;
+  }
+  .as-grip > div::before {
+    content: "";
+    position: absolute;
+    inset: 0 9px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.3);
+    transition: transform 0.16s ease-out, background-color 0.16s;
+  }
+  .as-grip[data-drag] > div::before {
+    background: var(--brand-primary, #e94560);
+    transform: scaleX(1.5);
+  }
 }

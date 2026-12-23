@@ -396,7 +396,10 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.8 }}
-          className="absolute inset-0"
+          /* 2 px de moins en bas : pendant le fondu, l'image depassait le degrade
+             d'une fraction de pixel et tracait une ligne (23/12/2026, Luc). Le bas
+             est deja opaque, rien d'autre ne change. */
+          className="absolute inset-0 max-lg:bottom-[2px]"
         >
           {bg && !covering ? (
             /* <picture> with a desktop-only <source>: this hero lives in a
@@ -466,6 +469,15 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
         style={{
           backgroundImage:
             "linear-gradient(to top, #0c0d10 0%, #0c0d10 20%, rgba(12,13,16,0.65) 48%, rgba(12,13,16,0) 100%)",
+        }}
+      />
+      {/* Le meme fondu en haut, sous l'heure et la batterie : l'image y etait
+          coupee net (telephone et tablette). */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--as-nav-h)+22%)] lg:hidden"
+        style={{
+          backgroundImage:
+            "linear-gradient(to bottom, #0c0d10 0%, rgba(12,13,16,0.82) 22%, rgba(12,13,16,0.38) 58%, rgba(12,13,16,0) 100%)",
         }}
       />
       <div className="as-hero-voile" />

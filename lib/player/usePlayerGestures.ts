@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MediaPlayerInstance } from "@vidstack/react";
 import { pushLayer } from "@/lib/mobile/backStack";
-import { isPlayerFullscreen, setPlayerFullscreen, togglePlayerFullscreen } from "./playerFullscreen";
+import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
+import { isPlayerFullscreen, setPlayerFullscreen, subscribePlayerFullscreen, togglePlayerFullscreen } from "./playerFullscreen";
 
 /** Ce que le geste en cours affiche par-dessus la video. */
 export type GestureHint =
@@ -13,7 +14,6 @@ const DOUBLE_MS = 230;
 const CHAIN_MS = 650;
 /** Le bord gauche appartient au geste retour de Safari. */
 const EDGE = 26;
-const JUMP = 10;
 /** Les commandes restent, le temps d'atteindre un bouton. */
 const IDLE_MS = 3500;
 /** Ce qui se touche pour lui-meme : la barre, les menus, les boutons. */
@@ -22,8 +22,8 @@ const OWN = ".as-menu-veil,button,a,input,textarea,iframe,[role=slider],.vds-sli
 /**
  * Le lecteur au doigt (docs/mobile/GESTES.md) :
  *  - appui : montre ou cache les commandes ;
- *  - double appui a gauche ou a droite : -10 s ou +10 s, chaque appui de plus en
- *    ajoute ; au centre : plein ecran ;
+ *  - double appui a gauche ou a droite : recule ou avance du pas choisi dans les
+ *    parametres (`seekStep`), chaque appui de plus en ajoute ; au centre : plein ecran ;
  *  - glisser a l'horizontale : avance ou recule, applique au relachement ;
  *  - plein ecran : tirer vers le bas en sort, pincer remplit l'ecran.
  *
@@ -72,8 +72,9 @@ export function usePlayerGestures(
     const jump = (side: -1 | 1) => {
       const v = video();
       if (!v || isBlocked.current()) return;
-      total += JUMP;
-      seek(v.currentTime + side * JUMP);
+      const step = getPlayerPrefs().seekStep;
+      total += step;
+      seek(v.currentTime + side * step);
       setHint({ kind: "jump", side, total, key: ++key });
       later(CHAIN_MS);
     };
@@ -216,8 +217,30 @@ export function usePlayerGestures(
 }
 
 /** Tourner le telephone met la video en plein ecran, le redresser en sort ; le
- *  geste retour sort du plein ecran avant de quitter la page. */
-export function useTouchFullscreen(enabled: boolean, fullscreen: boolean, started: () => boolean) {
+ *  geste retour sort du plein ecran avant de quitter la page. Entree et sortie
+ *  glissent d'un cadre a l'autre au lieu de sauter. */
+export function useTouchFullscreen(enabled: boolean, fullscreen: boolean, started: () => boolean, el: HTMLElement | null) {
+  const depart = useRef<DOMRect | null>(null);
+  useEffect(() => {
+    if (!enabled || !el) return;
+    // Prevenu AVANT que React ne change le cadre : c'est la place de depart.
+    return subscribePlayerFullscreen(() => {
+      depart.current = el.getBoundingClientRect();
+    });
+  }, [enabled, el]);
+  useLayoutEffect(() => {
+    const a = depart.current;
+    depart.current = null;
+    if (!a || !el || !a.width || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const b = el.getBoundingClientRect();
+    if (!b.width) return;
+    const k = Math.min(a.width / b.width, a.height / b.height);
+    const x = a.left + a.width / 2 - (b.left + b.width / 2);
+    const y = a.top + a.height / 2 - (b.top + b.height / 2);
+    if (Math.abs(k - 1) < 0.02 && Math.abs(x) + Math.abs(y) < 4) return;
+    el.animate([{ transform: `translate3d(${x}px,${y}px,0) scale(${k})` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.22,1,.36,1)" });
+  }, [fullscreen, el]);
+
   const auto = useRef(false);
   const ready = useRef(started);
   ready.current = started;

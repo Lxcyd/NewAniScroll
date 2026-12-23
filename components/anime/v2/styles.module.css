@@ -85,28 +85,14 @@
   font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* Re-enable visible scrollbars only inside opted-in panes.
-   Site-wide CSS hides every scrollbar; the Tags / External Sites cards
-   need their custom 8px scrollbar back. */
-.customScroll {
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--line-2) rgba(255, 255, 255, 0.04) !important;
-}
-.customScroll::-webkit-scrollbar {
-  width: 8px !important;
-  height: 8px !important;
-  display: block !important;
-}
-.customScroll::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-radius: 4px;
-}
-.customScroll::-webkit-scrollbar-thumb {
-  background: var(--line-2) !important;
-  border-radius: 4px;
-}
-.customScroll::-webkit-scrollbar-thumb:hover {
-  background: var(--txt-3) !important;
+/* Une liste qui defile dans sa boite : a la souris, l'habillage commun du site
+   (globals.css, `*::-webkit-scrollbar`), qui occupe sa propre place a droite du
+   contenu ; Firefox, sa barre fine. Au doigt : ScrollGrip. */
+@supports not selector(::-webkit-scrollbar) {
+  .customScroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
 }
 
 /* External-site rows ("Watch & More"): slide-right hover + press feedback.

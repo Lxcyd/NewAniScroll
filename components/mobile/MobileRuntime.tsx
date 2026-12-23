@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import "@/lib/mobile/backStack"; // doit s'inscrire avant le routeur de Next
 import { installPressFeedback } from "@/lib/mobile/pressFeedback";
 import { installPageMotion } from "@/lib/mobile/pageMotion";
-import { installPullRefresh } from "@/lib/mobile/pullRefresh";
 import { installRotation } from "@/lib/mobile/viewport";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 
@@ -17,7 +16,6 @@ export default function MobileRuntime() {
   useEffect(() => (touch ? installPressFeedback() : undefined), [touch]);
   useEffect(() => (touch ? installRotation() : undefined), [touch]);
   useEffect(() => (touch ? installPageMotion() : undefined), [touch]);
-  useEffect(() => (touch ? installPullRefresh() : undefined), [touch]);
   useEffect(() => {
     try {
       if (new URLSearchParams(location.search).get("mesure") === "1") sessionStorage.setItem(CLE, "1");

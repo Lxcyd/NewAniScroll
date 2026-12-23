@@ -1070,6 +1070,7 @@ export default function ProfileHero({
         /* `pointer-events-none` : réduite, la case garde sa boîte de 240 px
            (elle rétrécit en transform) et cette boîte vide bloquait la molette.
            Seule la case visible reprend le pointeur (MusicCard). */
+        <div className="as-music-rail">
         <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <MusicCard
             className="h-[240px] w-[240px]"
@@ -1125,6 +1126,7 @@ export default function ProfileHero({
             back={bgBack}
           />
         </div>
+        </div>
       ) : null}
 
       {/* LA CASE DU FOND VIDÉO (21/10/2026, Luc) : la même que celle de la
@@ -1132,6 +1134,7 @@ export default function ProfileHero({
           petit carré hors survol. Seulement sans musique : celle-ci a déjà sa
           case, et la vidéo se tait sous elle. Hors studio : il a la sienne. */}
       {(trailer || (video && !!banner.url)) && showCard && !banner.music ? (
+        <div className="as-music-rail">
         <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <MusicCard
             className="h-[240px] w-[240px]"
@@ -1170,6 +1173,7 @@ export default function ProfileHero({
             minimizable
           />
         </div>
+        </div>
       ) : null}
 
       {/* Le lecteur YouTube de la musique.
@@ -1189,6 +1193,7 @@ export default function ProfileHero({
            lumière d'ambiance, lecture au centre, volume en haut à droite. La
            bande-annonce y est aussi, comme les autres. Les bornes et le fondu
            du studio valent pour elle (YouTubeMusic pilote le lecteur). */
+        <div className="as-music-rail">
         <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <YouTubeMusic
             /* Remonté au retour du studio : pas de départ muet d'office, c'est
@@ -1245,6 +1250,7 @@ export default function ProfileHero({
               setBrowserMuted(true);
             }}
           />
+        </div>
         </div>
       ) : null}
       {asPage ? portal(

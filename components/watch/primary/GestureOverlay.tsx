@@ -1,4 +1,5 @@
 import type { GestureHint } from "@/lib/player/usePlayerGestures";
+import { Rounded } from "./materialRounded";
 
 const clock = (s: number) => {
   const t = Math.max(0, Math.round(s));
@@ -13,7 +14,7 @@ export default function GestureOverlay({ hint }: { hint: GestureHint }) {
   if (hint.kind === "jump")
     return (
       <div key={hint.key} aria-hidden className="as-gest-jump" data-side={hint.side < 0 ? "left" : "right"}>
-        <span className="as-gest-arrows">{hint.side < 0 ? "◀◀" : "▶▶"}</span>
+        <Rounded name={hint.side < 0 ? "rewind" : "forward"} className="as-gest-arrows" />
         <span>{hint.side < 0 ? "−" : "+"}{hint.total} s</span>
       </div>
     );

@@ -61,7 +61,14 @@ export function installRotation(): () => void {
     }
     y = window.scrollY;
     window.clearTimeout(minuterie);
-    minuterie = window.setTimeout(releveAncre, 140);
+    /* Le geste fini, et juste apres une image : la mise en page est propre, la lire
+       ne la force pas (180 ms sur le profil, processeur ralenti). */
+    minuterie = window.setTimeout(() => {
+      requestAnimationFrame(() => {
+        window.clearTimeout(minuterie);
+        minuterie = window.setTimeout(releveAncre, 0);
+      });
+    }, 260);
   };
 
   const replace = (etat: Etat | null) => {

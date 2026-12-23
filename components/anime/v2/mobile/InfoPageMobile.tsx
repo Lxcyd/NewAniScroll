@@ -822,24 +822,18 @@ function MTabs({
       if (!document.querySelector(".as-fiche-tabs")) document.body.removeAttribute("data-fiche-tabs");
     };
   }, []);
-  // L'onglet ouvert reste visible dans la barre (glisser, lien partage).
-  useEffect(() => {
-    const el = bar.current;
-    const on = el?.querySelector<HTMLElement>("[aria-selected=true]");
-    if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
-  }, [tab]);
   return (
     <div
       ref={bar}
       role="tablist"
-      className="hide-scroll as-fiche-tabs"
+      /* Les cinq onglets tiennent toujours a l'ecran : la barre ne defile dans
+         aucun sens (23/12/2026, Luc). */
+      className="as-fiche-tabs"
       style={{
         display: "flex",
-        gap: 4,
-        padding: "0 0 0 16px", // a droite, le fondu de `.as-fiche-tabs::after`
+        padding: "0 8px",
         marginTop: 18,
         borderBottom: "1px solid #252938",
-        overflowX: "auto",
       }}
     >
       {tabs.map((t) => {
@@ -851,13 +845,14 @@ function MTabs({
             aria-selected={active}
             onClick={() => setTab(t.id)}
             style={{
-              flexShrink: 0,
+              flex: "1 1 auto",
               minHeight: 46,
               display: "flex",
               alignItems: "center",
+              justifyContent: "center",
               gap: 6,
-              padding: "12px",
-              fontSize: 13,
+              padding: "12px 4px",
+              fontSize: "clamp(11.5px, 3.5vw, 14px)",
               fontWeight: 600,
               color: active ? "#f4f5f8" : "#8a8fa3",
               borderBottom: "2px solid",
@@ -871,6 +866,7 @@ function MTabs({
             {t.label}
             {t.count != null && (
               <span
+                className="as-fiche-compte"
                 style={{
                   fontSize: 11,
                   fontWeight: 600,
@@ -1017,7 +1013,8 @@ function MOverview({
       )}
 
       {trailer?.id && trailer?.site && (
-        <section>
+        /* Isolee : le halo (z-index -1) passait sous le fond de la fiche. */
+        <section style={{ isolation: "isolate" }}>
           <div style={S.kicker}>{t("anime.sectionTrailer")}</div>
           <MTrailer trailer={trailer} bannerFallback={info.bannerImage} title={pickTitle(info.title, titlePref)} />
         </section>

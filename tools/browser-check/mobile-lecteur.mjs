@@ -9,7 +9,7 @@ import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dors, scenarios } from "./telephone.mjs";
+import { dors, scenarios, zones } from "./telephone.mjs";
 
 const BASE = process.argv[2] || "http://localhost:3124";
 const PHOTOS = process.argv[3] || null;
@@ -53,7 +53,7 @@ const montre = (t, sel) => t.lis(`(document.querySelector(${JSON.stringify(sel)}
 const cadre = (t) => t.lis("(()=>{const r=document.querySelector('[data-media-player]').getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height}})()");
 const tape = async (t, x, y) => { await t.doigt("touchStart", [[x, y]]); await dors(35); await t.doigt("touchEnd", []); };
 const temps = (t) => t.lis(`${V}.currentTime`);
-const tourne = async (t, w, h) => { await t.cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true, screenWidth: w, screenHeight: h, screenOrientation: { type: w > h ? "landscapePrimary" : "portraitPrimary", angle: w > h ? 90 : 0 } }); await dors(900); };
+const tourne = async (t, w, h) => { await t.cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true, screenWidth: w, screenHeight: h, screenOrientation: { type: w > h ? "landscapePrimary" : "portraitPrimary", angle: w > h ? 90 : 0 } }); if (Number(process.env.ENCOCHE)) await t.cdp("Emulation.setSafeAreaInsetsOverride", { insets: zones(Number(process.env.ENCOCHE), w, h) }); await dors(900); };
 
 const gestes = async (t, v) => {
   await ouvre(t, v);
@@ -76,17 +76,20 @@ const gestes = async (t, v) => {
   await tape(t, c.x + c.w * 0.85, milieu); await dors(110); await tape(t, c.x + c.w * 0.85, milieu); await dors(150);
   v("l'indication de saut s'affiche", await t.lis("!!document.querySelector('.as-gest-jump[data-side=right]')"));
   await dors(150);
-  await tape(t, c.x + c.w * 0.85, milieu); await dors(500);
+  await tape(t, c.x + c.w * 0.85, milieu); await dors(200);
+  const affiche = await t.lis("document.querySelector('.as-gest-jump')?.textContent||''");
+  await dors(250);
   // Pas avant : une capture entre deux appuis depasse le delai du geste.
   await photo(t, "saut");
   let d = (await temps(t)) - a;
-  v("double appui a droite, puis un de plus : +20 s", d > 19 && d < 21, d);
+  v("double appui a droite, puis un de plus : 2 x 5 s (le reglage)", d > 9 && d < 11, d);
+  v("et l'affichage dit la meme chose", /10/.test(affiche), affiche);
   v("et pas de plein ecran", !(await t.lis(PLEIN)));
   await dors(900);
   a = await temps(t);
   await tape(t, c.x + c.w * 0.15, milieu); await dors(110); await tape(t, c.x + c.w * 0.15, milieu); await dors(500);
   d = (await temps(t)) - a;
-  v("double appui a gauche : -10 s", d < -9 && d > -11, d);
+  v("double appui a gauche : -5 s", d < -4 && d > -6, d);
   await dors(900);
   a = await temps(t);
   await t.doigt("touchStart", [[120, milieu]]);
@@ -106,6 +109,48 @@ const gestes = async (t, v) => {
   v("glisser vers le haut fait defiler la page", (await t.lis("scrollY")) > y + 30);
 };
 
+/* L'habillage du lecteur dans les deux sens (TouchChrome.tsx) : rien ne depasse
+   de l'image, rien en haut en portrait, et le pas choisi dans les reglages. */
+const VUS = `[...document.querySelectorAll('[data-media-player] :is(.as-tc button,.vds-controls button,.vds-controls .vds-slider,.vds-controls .vds-time-group)')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility==='visible'&&!e.closest('.vds-menu-items')).map(e=>{const r=e.getBoundingClientRect();return{n:(e.getAttribute('aria-label')||e.className).slice(0,26),g:Math.round(r.left),d:Math.round(r.right),h:Math.round(r.top),b:Math.round(r.bottom)}}).filter(r=>r.d>r.g)`;
+const IMAGE = `(()=>{const e=${V},r=e.getBoundingClientRect(),k=Math.min(r.width/e.videoWidth,r.height/e.videoHeight),w=e.videoWidth*k,h=e.videoHeight*k;return{g:Math.round(r.left+(r.width-w)/2),d:Math.round(r.right-(r.width-w)/2),h:Math.round(r.top+(r.height-h)/2),b:Math.round(r.bottom-(r.height-h)/2)}})()`;
+const montreBarre = async (t) => { if (!(await t.lis(COMMANDES))) { const c = await cadre(t); await tape(t, c.x + c.w * 0.3, c.y + c.h * 0.3); } await t.lis(`(${V}.pause(),0)`); await t.attends(COMMANDES, 2000); await dors(450); };
+const habillage = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{const k=${JSON.stringify("aniscroll:playerPrefs")};localStorage.setItem(k,JSON.stringify({...JSON.parse(localStorage.getItem(k)||"{}"),seekStep:15}))}catch{}` });
+  await ouvre(t, v);
+  await montreBarre(t);
+  await photo(t, "portrait");
+  let c = await cadre(t), i = await t.lis(IMAGE), b = await t.lis(VUS);
+  const chevauche = (l) => l.flatMap((x, n) => l.slice(n + 1).filter((y) => x.g < y.d - 1 && y.g < x.d - 1 && x.h < y.b - 1 && y.h < x.b - 1).map((y) => `${x.n} / ${y.n}`)).filter((s) => !/Seek/.test(s));
+  v("portrait : la video a des marges", c.x >= 8 && Math.abs(c.x - (t.w - c.x - c.w)) <= 1, c);
+  v("portrait : aucun bouton en haut", !b.some((x) => x.h < c.y + c.h * 0.2), b);
+  v("portrait : rien ne depasse de l'image", b.length > 4 && b.every((x) => x.g >= i.g - 1 && x.d <= i.d + 1 && x.b <= i.b + 1), { i, b });
+  v("portrait : aucun bouton sur un autre", !chevauche(b).length, chevauche(b));
+  await t.lis("(document.querySelector('.as-servers')?.scrollIntoView({block:'center',behavior:'instant'}),0)");
+  const o = await t.lis(`(()=>{const y=(s)=>document.querySelector(s)?.getBoundingClientRect().top??null;return{video:y('[data-media-player]'),serveurs:y('.as-servers'),episodes:y('.as-eptools'),boite:document.querySelector('.as-servers')?.getBoundingClientRect().left}})()`);
+  v("ordre : video, serveurs, episodes", o.video < o.serveurs && o.serveurs < o.episodes, o);
+  v("meme marge que la boite des serveurs", Math.abs(o.boite - c.x) <= 1, o);
+  await photo(t, "page");
+  const cadres = "JSON.stringify([...document.querySelectorAll('.as-servers *')].filter(e=>e.offsetWidth).map(e=>{const r=e.getBoundingClientRect(),q=document.querySelector('.as-servers').getBoundingClientRect();return [r.left-q.left,r.top-q.top,r.width,r.height].map(Math.round).join()}))";
+  const avant = await t.lis(cadres);
+  await t.lis(`(scrollTo({top:0,behavior:'instant'}),${V}.play(),0)`);
+  await tourne(t, 844, 390);
+  v("couche : plein ecran", await t.lis(PLEIN));
+  await dors(500);
+  await montreBarre(t);
+  await photo(t, "paysage");
+  i = await t.lis(IMAGE); b = await t.lis(VUS);
+  v("couche : rien ne depasse de l'image", b.length > 6 && b.every((x) => x.g >= i.g - 1 && x.d <= i.d + 1), { i, b });
+  v("couche : aucun bouton sur un autre", !chevauche(b).length, chevauche(b));
+  const a = await temps(t);
+  await t.touche(".as-tc-jump:last-child");
+  await dors(500);
+  v("le bouton avance du reglage (15 s)", Math.abs((await temps(t)) - a - 15) < 1, (await temps(t)) - a);
+  await tourne(t, 390, 844);
+  await dors(700);
+  v("redresse : les cadres des serveurs reviennent", (await t.lis(cadres)) === avant);
+  await photo(t, "redresse");
+};
+
 const menus = async (t, v) => {
   await ouvre(t, v);
   const c = await cadre(t);
@@ -120,7 +165,7 @@ const menus = async (t, v) => {
   await photo(t, "parametres");
   const p = await t.lis(`(()=>{const e=${MENU},r=e.getBoundingClientRect();return{bas:Math.round(innerHeight-r.bottom),gauche:Math.round(r.left),droite:Math.round(innerWidth-r.right),haut:Math.round(r.top),op:getComputedStyle(e).opacity,petits:[...e.querySelectorAll('[role^=menuitem]')].filter(b=>b.offsetHeight&&b.offsetHeight<44).length,dessus:e.contains(document.elementFromPoint(innerWidth/2,r.top+40))}})()`);
   v("le menu est colle en bas", p.bas === 0 && p.gauche === p.droite && p.haut > 40 && p.op === "1" && p.dessus, p);
-  v("nos lignes y sont (lumieres, sauts…)", (await t.lis(`${MENU}.querySelectorAll('.as-menu-row').length`)) >= 4, await t.lis(`${MENU}.innerText`));
+  v("nos lignes y sont (lumieres, plus…)", (await t.lis(`${MENU}.querySelectorAll('.as-menu-row').length`)) >= 2, await t.lis(`${MENU}.innerText`));
   v("ses lignes font 44 px", p.petits === 0, p);
   await t.lis("(history.back(),0)");
   v("le geste retour ferme le menu", await t.attends(`!${MENU}`, 3000));
@@ -178,14 +223,14 @@ const plein = async (t, v) => {
   await tourne(t, 390, 844);
   v("redresser en sort", !(await t.lis(PLEIN)));
   const p = await cadre(t);
-  await tape(t, p.x + p.w / 2, p.y + p.h * 0.35); await dors(110); await tape(t, p.x + p.w / 2, p.y + p.h * 0.35);
+  await tape(t, p.x + p.w / 2, p.y + p.h * 0.15); await dors(110); await tape(t, p.x + p.w / 2, p.y + p.h * 0.15);
   v("double appui au centre : plein ecran", await t.attends(PLEIN, 2000));
   await dors(500);
   await photo(t, "plein-vertical");
   await t.glisse(195, 300, 195, 520, 250);
   v("tirer vers le bas en sort", await t.attends(`!${PLEIN}`, 2000));
   await dors(700);
-  await tape(t, p.x + p.w / 2, p.y + p.h * 0.35); await dors(110); await tape(t, p.x + p.w / 2, p.y + p.h * 0.35);
+  await tape(t, p.x + p.w / 2, p.y + p.h * 0.15); await dors(110); await tape(t, p.x + p.w / 2, p.y + p.h * 0.15);
   await t.attends(PLEIN, 2000);
   await dors(500);
   await t.lis("(history.back(),0)");
@@ -308,7 +353,7 @@ const lumieres = async (t, v) => {
   v("elle ne fait pas deborder la page", (await t.lis("document.documentElement.scrollWidth")) <= t.w);
 };
 
-const tous = { lumieres, gestes, menus, plein, autour, salon, tablette };
+const tous = { lumieres, habillage, gestes, menus, plein, autour, salon, tablette };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

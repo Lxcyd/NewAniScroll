@@ -69,6 +69,7 @@ droits, DMCA deja vu) · 🔑 cle / compte requis · 🐢 limite de debit severe
 | [Pixiv](https://www.pixiv.net) | Fanarts originaux | ⏳ ⚖️ |
 | [Anime Characters Database](https://www.animecharactersdatabase.com) | Personnages, images, traits | ⏳ |
 | [wsrv.nl](https://wsrv.nl) | Proxy de redimensionnement / conversion WebP gratuit | ✅ [lib/images/imgProxy.ts] — BLOQUE le domaine AniList |
+| [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-400`, Apache 2.0) | Icones Google, variante Rounded, en SVG | ✅ copiees dans [components/watch/primary/materialRounded.tsx], pas de paquet installe |
 | [imgproxy](https://imgproxy.net), Cloudflare Images | Alternatives auto-hebergees / payantes | ⏳ |
 
 **Comment font les autres** (analyse du 08-09/10/2026) :

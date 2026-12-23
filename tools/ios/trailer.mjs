@@ -34,33 +34,43 @@ const essai = async (nom, f) => {
   for (const ms of [1000, 3000, 4000]) { await dors(ms); console.log(nom, await js(ETAT)); }
   await photo(nom);
 };
+/* La premiere adresse d'une session retombe parfois sur l'accueil : on verifie ou
+   l'on est, et on recommence. Chaque evenement de l'appui est note dans la page. */
 const ouvre = async (attente) => {
-  await wd("POST", S + "/url", { url: base + chemin });
-  await dors(8000);
-  await js(`(document.querySelector('.as-sheet-root[data-open] .as-sheet-footer button')?.click(),1)`);
-  await js(`(document.querySelector('.as-trailer-cover').scrollIntoView({block:'center'}),1)`);
+  for (let i = 1; ; i++) {
+    await wd("POST", S + "/url", { url: base + chemin });
+    let vu = false;
+    for (let n = 0; n < 20 && !vu; n++) { await dors(1500); vu = await js(`location.pathname.includes(${JSON.stringify(chemin.split("/").pop())})&&!!document.querySelector('.as-trailer-cover')`).catch(() => false); }
+    if (vu) break;
+    console.log("fiche pas la, essai", i, await js("location.pathname").catch(String));
+    if (i === 4) { await photo("absente"); throw new Error("la fiche ne s'ouvre pas"); }
+  }
+  await js(`(document.querySelector('.as-sheet-root[data-open] .as-sheet-footer button')?.click(),window.__ev=[],['pointerdown','touchstart','touchend','click','blur'].forEach(n=>addEventListener(n,e=>window.__ev.push(n+':'+(e.target?.className||e.target?.tagName||'fenetre').toString().slice(0,40)),true)),1)`);
+  await js(`(document.querySelector('.as-trailer-cover').scrollIntoView({block:'center',behavior:'instant'}),1)`);
   await dors(attente);
   console.log("avant l'appui", await js(ETAT));
 };
+/** Un vrai appui du doigt, a l'endroit de la vignette. */
+const doigt = async () => {
+  const p = JSON.parse(await js(`(()=>{const r=document.querySelector('.as-trailer-cover').getBoundingClientRect();return JSON.stringify({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)})})()`));
+  await wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "doigt", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x: p.x, y: p.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 60 }, { type: "pointerUp", button: 0 }] }] });
+  await dors(300);
+  console.log("appui en", p.x, p.y, await js("JSON.stringify(window.__ev)"));
+};
+/** Les lumieres en direct : la petite copie muette existe-t-elle, et joue-t-elle ? */
+const LUMIERES = `JSON.stringify({cadres:document.querySelectorAll('iframe').length,tailles:[...document.querySelectorAll('iframe')].map(e=>e.offsetWidth+'x'+e.offsetHeight)})`;
 let code = 0;
 try {
   // 1. Le lecteur est pret : l'appui tombe dans l'iframe.
   await ouvre(12000);
   await photo("avant");
-  await essai("direct", async () => {
-    const f = await wd("POST", S + "/element", { using: "css selector", value: "iframe.vds-youtube" });
-    await wd("POST", S + "/frame", { id: f });
-    try {
-      const b = await wd("POST", S + "/element", { using: "css selector", value: ".ytp-large-play-button, .ytmCuedOverlayPlayButton, button" });
-      await wd("POST", S + `/element/${Object.values(b)[0]}/click`, {});
-    } finally { await wd("POST", S + "/frame", { id: null }); }
-  });
+  await essai("direct", doigt);
+  await dors(6000);
+  console.log("lumieres", await js(LUMIERES));
+  await photo("lumieres");
   // 2. Appui trop tot : depart muet, puis « Activer le son ».
   await ouvre(300);
-  await essai("tot", async () => {
-    const c = await wd("POST", S + "/element", { using: "css selector", value: ".as-trailer-cover" });
-    await wd("POST", S + `/element/${Object.values(c)[0]}/click`, {});
-  });
+  await essai("tot", doigt);
 } catch (e) { code = 1; console.log("!!! ECHEC", String(e).slice(0, 400)); await photo("echec").catch(() => {}); }
 await wd("DELETE", S).catch(() => {});
 pilote.kill();

@@ -122,7 +122,7 @@ export default function TrailerTile({
   }, [ytId]);
   const zoom = Math.min(MAX_ZOOM, Math.max(1, 1 / (1 - 2 * bars.tb), 1 / (1 - 2 * bars.lr)));
 
-  /* Lumieres d'ambiance : pas sous Economie de donnees, pas au doigt.
+  /* Lumieres d'ambiance : pas sous Economie de donnees.
      ELLES RESTENT CALEES EN PLEIN ECRAN (16/12/2026, Luc) : demontee a
      l'entree, la copie repartait de zero a la sortie et la lumiere changeait
      sous une video en pause. */
@@ -244,7 +244,7 @@ export default function TrailerTile({
   useEffect(() => {
     if (ambiance && copieOk) setCopieGardee(true);
   }, [ambiance, copieOk]);
-  const halo = (ambiance || copieGardee) && !dataSaver && !touch;
+  const halo = (ambiance || (copieGardee && !touch)) && !dataSaver && (!touch || proche);
 
   const armer = () => {
     if (arme) return;
@@ -310,6 +310,12 @@ export default function TrailerTile({
           if (canPlay && !joue.current) setDirect(true);
           if (!paused && !joue.current) setRoue(true);
           if (playing && currentTime > 0.04) {
+            /* L'appui a aussi reveille les commandes de YouTube, ~3 s : les
+               notres les couvrent, puis s'effacent avec elles. */
+            if (!joue.current) {
+              p.controls?.show(0);
+              p.controls?.hide(3200);
+            }
             joue.current = true;
             setLance(true);
           }
@@ -423,15 +429,11 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} live={arme && copieOk} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
-      )}
-      {/* Au doigt : un halo fixe tire de la vignette. Les images de YouTube ne
-          se lisent pas, et la copie en direct du PC est un 2e lecteur. */}
-      {touch && proche && ambiance && !dataSaver && hd.src && (
-        <div aria-hidden className="as-trailer-halo" style={{ backgroundImage: `url(${JSON.stringify(hd.src)})` }} />
+        <TrailerGlow ytId={ytId} image={hd.src} leger={!!touch} live={arme && (touch ? lance : copieOk)} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
       )}
       <div
         ref={cadreRef}
+        className="as-trailer-cadre"
         style={S.cadre}
         /* Au doigt, seul un vrai appui monte le lecteur (`lire`) : un doigt pose
            ici, c'est le plus souvent un defilement. */

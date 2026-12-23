@@ -12,6 +12,8 @@ import { createPortal } from "react-dom";
 import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
+import TouchChrome from "@/components/watch/primary/TouchChrome";
+import { useTouchMenus } from "@/lib/player/useTouchMenus";
 import { VIDSTACK_FR } from "@/lib/i18n/vidstackFr";
 import { SettingsToggleRow } from "@/components/watch/primary/settingsRows";
 import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
@@ -72,10 +74,18 @@ export default function TrailerVidstack({
   playerRef?: MutableRefObject<MediaPlayerInstance | null>;
 }) {
   const { i18n } = useTranslation();
+  /* Au doigt : la meme interface que la page de lecture (TouchChrome). Monte
+     apres un appui ou une approche, donc toujours cote navigateur. */
+  const [touch] = useState(() => window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+  const own = useRef<MediaPlayerInstance | null>(null);
+  useTouchMenus(touch);
   return (
     <MediaPlayer
-      ref={playerRef as any}
-      className={`vds-player as-trailer-player h-full w-full${direct ? " as-trailer-direct" : ""}`}
+      ref={(p: MediaPlayerInstance | null) => {
+        own.current = p;
+        if (playerRef) playerRef.current = p;
+      }}
+      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : ""}`}
       style={{ "--as-yt-zoom": zoom }}
       src={`youtube/${ytId}`}
       title={title}
@@ -92,12 +102,14 @@ export default function TrailerVidstack({
       <MediaProvider />
       <StoryboardLayout
         icons={defaultLayoutIcons}
+        {...(touch ? { smallLayoutWhen: false } : {})}
         translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
       />
       {/* Le titre, comme YouTube : visible avec les commandes et en pause. */}
       <div className="as-trailer-titre" aria-hidden>
         <span>{title}</span>
       </div>
+      {touch && <TouchChrome playerRef={own} />}
       <AmbientMenuItem />
       <VolumePartage />
     </MediaPlayer>

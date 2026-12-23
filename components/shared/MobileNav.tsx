@@ -19,7 +19,7 @@ import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
-import { lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
+import { demandeListe, lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
 import type { AnimeReportContext } from "./ReportModal";
 
 const AccountSheet = dynamic(() => import("./mobile/AccountSheet"), { ssr: false });
@@ -105,19 +105,19 @@ export default function MobileNav({ report = null }: MobileNavProps) {
   const cls = (on: boolean) =>
     `as-tab flex h-full w-full flex-col items-center justify-center gap-[3px] transition-colors ${on ? "text-action" : "text-white/60"}`;
   const nom = "max-w-full truncate font-karla text-[11px] font-semibold leading-[14px]";
-  const lien = (href: string, label: string, on: boolean, Icon: any, IconOn: any) => {
+  const lien = (href: string, label: string, on: boolean, Icon: any, IconOn: any, clic?: (e: React.MouseEvent) => void) => {
     const I = on ? IconOn : Icon;
     return (
       <Link
         href={href}
         className={`${cls(on)} as-press`}
         aria-current={on ? "page" : undefined}
-        onClick={(e) => {
+        onClick={clic ?? ((e) => {
           // Appui sur l'onglet deja ouvert : remonter, comme dans une app.
           if (!on || path !== href.split(/[?#]/)[0] || window.scrollY < 40) return;
           e.preventDefault();
           window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        })}
       >
         <I className="h-6 w-6" aria-hidden />
         <span className={nom}>{label}</span>
@@ -151,18 +151,27 @@ export default function MobileNav({ report = null }: MobileNavProps) {
               <span className={nom}>{t("nav.search")}</span>
             </button>
           </li>
-          <li>{lien(`${profil}#list`, t("nav.myList"), chezMoi && surListe && !menu, BookmarkIcon, BookmarkSolid)}</li>
+          <li>{lien(`${profil}#list`, t("nav.myList"), chezMoi && surListe && !menu, BookmarkIcon, BookmarkSolid, (e) => {
+              // La section Ma liste, pas le haut du profil. Deja sur le profil :
+              // sur place, Next ne previendrait pas la page (tabHash.ts).
+              if (e.metaKey || e.ctrlKey) return;
+              if (chezMoi) e.preventDefault();
+              demandeListe(chezMoi);
+            })}</li>
           <li>
             <button type="button" className={`${cls(profilOn)} as-tab-profil`} aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}>
-              <span className={`relative grid h-[26px] w-[26px] place-items-center rounded-full ${profilOn ? "ring-2 ring-action" : ""}`}>
-                {avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={avatar} alt="" className="h-full w-full rounded-full object-cover" />
-                ) : (
-                  <span className="block h-full w-full overflow-hidden rounded-full bg-white/20">
+              {/* La photo dans SA boite ronde, comme dans la barre du PC : posee nue
+                  dans une grille, une photo en hauteur debordait du rond, sous le
+                  cadre, et on voyait deux images. Le cadre fait deja la bordure. */}
+              <span className={`relative block h-[26px] w-[26px] rounded-full ${profilOn && !isFrameAsset(cadre) ? "ring-2 ring-action" : ""}`}>
+                <span className="block h-[26px] w-[26px] overflow-hidden rounded-full bg-white/20">
+                  {avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatar} alt="" className="block h-[26px] w-[26px] max-w-none object-cover" />
+                  ) : (
                     <UserIcon className="h-full w-full translate-y-[2px]" aria-hidden />
-                  </span>
-                )}
+                  )}
+                </span>
                 {isFrameAsset(cadre) && (
                   <FrameImage asset={cadre} className="pointer-events-none absolute -left-[10%] -top-[10%] h-[120%] w-[120%] max-w-none select-none" />
                 )}

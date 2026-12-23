@@ -879,14 +879,11 @@ body[data-fiche-tabs] {
 .as-sched-bar[data-colle] {
   box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0a0b10, 0 calc(var(--as-nav-h) * -1) 0 #0a0b10;
 }
-/* Il y a d'autres onglets a droite : la barre s'y fond. */
-.as-fiche-tabs::after {
-  content: "";
-  position: sticky;
-  right: 0;
-  flex: 0 0 36px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, #0a0b10);
+/* Les compteurs ne tiennent a cote des cinq libelles que sur un ecran large. */
+@media (max-width: 599px) {
+  .as-fiche-compte {
+    display: none;
+  }
 }
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   /* Pas de croix sur telephone (22/12/2026, Luc) : tirer vers le bas, le bord
@@ -1023,35 +1020,206 @@ body[data-fiche-tabs] {
 }
 /* Les gestes de Vidstack partaient en plus du double-clic : un double appui
    sautait ET changeait de plein ecran. Caches, ils sont inactifs. */
-.as-touch-player .vds-gesture {
+.as-touch-player:not(.as-trailer-player) .vds-gesture {
   display: none !important;
 }
+/* La barre du bas : UNE forme, quel que soit le sens du telephone. Elle suit les
+   bords de l'IMAGE (`--as-cote-*`), pas ceux de l'ecran. */
+.as-touch-player {
+  --as-cote-g: 0px;
+  --as-cote-d: 0px;
+}
+.as-touch-player[data-fullscreen] {
+  --as-bande: calc((100vw - 100dvh * (var(--as-ratio, 16 / 9))) / 2);
+  --as-cote-g: max(env(safe-area-inset-left, 0px), var(--as-bande));
+  --as-cote-d: max(env(safe-area-inset-right, 0px), var(--as-bande));
+}
+[data-fill] > .as-touch-player[data-fullscreen] {
+  --as-cote-g: env(safe-area-inset-left, 0px);
+  --as-cote-d: env(safe-area-inset-right, 0px);
+}
+.as-touch-player .vds-controls {
+  padding: 0 var(--as-cote-d) 0 var(--as-cote-g);
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.28) 38%, rgb(0 0 0 / 0.28) 62%, rgb(0 0 0 / 0.5)) !important;
+  transition: opacity 0.22s ease-out, visibility 0.22s linear;
+}
+.as-touch-player[data-fullscreen] .vds-controls {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+.as-touch-player .vds-controls-group:nth-last-child(2) {
+  margin-bottom: -10px;
+  padding: 0 12px;
+}
+.as-touch-player .vds-controls-group:last-child {
+  padding: 0 6px 2px;
+}
 .as-touch-player .vds-button {
-  min-width: 44px;
-  min-height: 44px;
+  width: 42px;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
 }
-.as-touch-player .vds-video-layout[data-size="sm"] [data-slot="moopa-nav-controls-host"] > button {
-  margin-left: 12px;
+.as-touch-player .vds-button .vds-icon {
+  width: 28px;
+  height: 28px;
 }
-/* Avant la premiere lecture, le gros bouton : pas les deux petits dessous. */
-.as-touch-player:is(:has(.as-start), :has(~ .as-start)) .vds-video-layout[data-size="sm"] :is(.vds-play-button, [data-slot="moopa-nav-controls-host"]) {
+/* Lecture est au centre ; le volume est celui du telephone. */
+.as-touch-player .vds-controls :is(.vds-play-button, .vds-volume-slider, .vds-pip-button) {
+  display: none !important;
+}
+.as-touch-player .vds-time-group {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.as-touch-player .vds-time,
+.as-touch-player .vds-time-divider {
+  font-size: 13px;
+}
+/* Le titre du chapitre tient la place libre ; il ne se lit que s'il en a. */
+.as-touch-player:not([data-fullscreen]) .vds-chapter-title {
   visibility: hidden;
 }
-/* « Suivant » a droite prend 56 px : autant a gauche, et lecture reste au
-   milieu. Pendant un chargement l'anneau occupe ce milieu, pas les deux. */
-.as-touch-player .vds-video-layout[data-size="sm"] .vds-play-button:has(~ [data-slot="moopa-nav-controls-host"] > button) {
-  margin-left: 56px;
+/* La barre s'epaissit sous le doigt, avec un repere a la position. */
+.as-touch-player .vds-time-slider .vds-slider-thumb {
+  display: block !important;
+  width: 14px;
+  height: 14px;
+  background: var(--brand-primary, #e94560);
+  border: 0;
+  opacity: 1;
+  transition: scale 0.16s ease-out;
 }
-.as-touch-player:is([data-waiting], :not([data-can-play])) .vds-video-layout[data-size="sm"] .vds-play-button {
+.as-touch-player .vds-time-slider[data-dragging] .vds-slider-thumb {
+  scale: 1.45;
+}
+
+.as-touch-player .vds-chapter-title {
+  font-family: var(--font-karla, Karla), sans-serif;
+  font-size: 13px;
+}
+/* Les sous-titres montent au-dessus de la barre quand elle est la. */
+.as-touch-player .vds-captions {
+  transition: transform 0.22s ease-out;
+}
+.as-touch-player[data-controls] .vds-captions {
+  transform: translate3d(0, -50px, 0);
+}
+.as-touch-player[data-fullscreen][data-controls] .vds-captions {
+  transform: translate3d(0, calc(-72px - env(safe-area-inset-bottom, 0px)), 0);
+}
+
+.as-touch-player .as-skip-stack {
+  right: calc(var(--as-cote-d) + 12px) !important;
+}
+
+/* Centre et haut (components/watch/primary/TouchChrome.tsx). */
+.as-tc {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  opacity: 0;
   visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out, visibility 0.22s linear;
+}
+.as-touch-player[data-controls] .as-tc {
+  opacity: 1;
+  visibility: visible;
+}
+.as-tc button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.as-touch-player[data-controls] .as-tc button {
+  pointer-events: auto;
+}
+.as-tc-mid {
+  position: absolute;
+  inset: 0 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 9vw, 84px);
+}
+.as-tc-play {
+  width: 60px;
+  height: 60px;
+  background: rgb(0 0 0 / 0.42);
+}
+.as-tc-play svg {
+  width: 42px;
+  height: 42px;
+}
+.as-tc-jump {
+  width: 56px;
+  height: 56px;
+}
+.as-tc-jump svg {
+  width: 38px;
+  height: 38px;
+}
+.as-touch-player:not([data-fullscreen]) :is(.as-tc-jump, .as-tc-top) {
+  display: none;
+}
+.as-touch-player[data-fullscreen] .as-tc-mid {
+  inset: 0;
+}
+.as-touch-player[data-fullscreen] .as-tc-play {
+  width: 76px;
+  height: 76px;
+}
+.as-touch-player[data-fullscreen] .as-tc-play svg {
+  width: 54px;
+  height: 54px;
+}
+/* Avant la premiere lecture il y a le gros bouton ; pendant une attente, la roue. */
+.as-touch-player:is(:has(.as-start), :has(~ .as-start), [data-waiting], :not([data-can-play])) .as-tc-play {
+  visibility: hidden;
+}
+.as-tc-top {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: var(--as-cote-g);
+  right: var(--as-cote-d);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+}
+.as-tc-top button {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.as-tc-top svg {
+  width: 34px;
+  height: 34px;
+}
+.as-tc-top p {
+  min-width: 0;
+  font-family: var(--font-karla, Karla), sans-serif;
+  line-height: 1.25;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
+}
+.as-tc-top :is(b, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-tc-top b {
+  font-size: 16px;
+}
+.as-tc-top span {
+  font-size: 13px;
+  opacity: 0.72;
 }
 /* Pincer en plein ecran : la video remplit l'ecran. */
 [data-fill] > .as-touch-player[data-fullscreen] [data-media-provider] video {
   object-fit: cover;
-}
-/* L'encoche et la barre d'accueil, telephone couche. */
-.as-touch-player[data-fullscreen] .vds-controls {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .as-gest-jump,
@@ -1087,8 +1255,8 @@ body[data-fiche-tabs] {
   border-radius: 50% 0 0 50% / 100% 0 0 100%;
 }
 .as-gest-arrows {
-  font-size: 18px;
-  letter-spacing: -3px;
+  width: 44px;
+  height: 44px;
 }
 .as-gest-scrub {
   inset: 0;
@@ -1237,7 +1405,7 @@ body[data-fiche-tabs] {
 /* Regarder ensemble. */
 .as-fs-chat {
   position: absolute;
-  right: max(14px, env(safe-area-inset-right));
+  right: calc(var(--as-cote-d, 0px) + 12px);
   /* Sous la rangee du haut, loin de « Passer l'intro ». */
   top: calc(64px + env(safe-area-inset-top));
   display: grid;
@@ -1305,7 +1473,7 @@ body[data-fiche-tabs] {
     flex: 1;
   }
 }
-@media (hover: none) and (pointer: coarse) and (max-width: 385px) {
+@media (hover: none) and (pointer: coarse) and (max-width: 430px) {
   .as-eptools > div:has(> span):not(.as-eptools-search) > span:first-child {
     display: none;
   }
@@ -1741,11 +1909,79 @@ body[data-fiche-tabs] {
     height: 52px;
   }
 }
+/* Le bingo : des cases carrees d'environ 62 px en 5 x 5 (WidgetGrid.tsx donne la
+   hauteur). L'icone et trois lignes courtes ; le texte entier est dans le panneau. */
+@media (max-width: 639px) {
+  .as-bingo-grid {
+    margin-inline: -10px;
+    margin-bottom: -4px;
+    gap: 4px;
+  }
+  .as-bingo-cell {
+    padding: 2px !important;
+    gap: 1px;
+  }
+  .as-bingo-icon {
+    margin-bottom: 1px;
+    font-size: clamp(15px, 25cqw, 34px) !important;
+  }
+  .as-bingo-label {
+    padding-inline: 0;
+    font-size: clamp(9.5px, 12.5cqw, 17px) !important;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .as-bingo-count {
+    display: none;
+  }
+}
+.as-music-rail {
+  display: contents;
+}
 @media (max-width: 1023px) {
-  /* La case de musique au-dessus de la barre d'onglets. */
-  body.has-tabbar .as-music-corner {
+  /* La case de musique : collee au-dessus de la barre d'onglets, dans un rail qui
+     finit au pied de page (lib/profile/sceneCard.ts pose sa hauteur). */
+  .as-music-rail {
+    position: absolute;
+    top: 0;
     right: 14px;
-    bottom: calc(14px + var(--as-tab-h));
+    z-index: 40;
+    display: flex;
+    height: 100vh;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .as-music-rail > .as-music-corner {
+    position: sticky;
+    right: auto;
+    bottom: 14px;
+    padding-bottom: 14px;
+  }
+  body.has-tabbar .as-music-rail > .as-music-corner {
+    bottom: var(--as-tab-h);
+  }
+  /* Meme coin que la carte ; l'onglet ouvert remonte deja en haut. */
+  body:has(.as-music-rail) .as-totop {
+    display: none;
+  }
+  /* `overflow-x: hidden` fait de <body> un conteneur : rien n'y colle. */
+  body:has(.as-music-rail) {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+}
+/* La page s'arrete net, en haut comme au pied : pas de rebond qui decouvre le fond. */
+@media (max-width: 1366px) and (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  footer {
+    box-shadow: 0 60vh 0 60vh var(--surface-tertiary, #0c0d10);
+    clip-path: inset(0 0 -100vh 0);
   }
 }
 @media (hover: none) and (pointer: coarse) {
@@ -2097,18 +2333,18 @@ body[data-fiche-tabs] {
   white-space: nowrap;
   transform: translateX(-50%);
 }
-.as-trailer-halo {
-  position: absolute;
-  inset: -14px -10px;
-  z-index: -1;
-  background-position: center;
-  background-size: cover;
-  filter: blur(26px) saturate(1.25);
-  opacity: 0.55;
-  pointer-events: none;
+/* Le menu du lecteur est un panneau du bas : le masque des coins le couperait. */
+.as-trailer-cadre:has(.vds-menu-items[aria-hidden="false"]) {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  overflow: visible !important;
+}
+/* Pas de haut de plein ecran ici : le titre de la bande-annonce y est deja. */
+.as-trailer-player .as-tc-top {
+  display: none !important;
 }
 
-/* ── Mouvements d'application (lib/mobile/pageMotion.ts, pullRefresh.ts) ──── */
+/* ── Mouvements d'application (lib/mobile/pageMotion.ts) ──────────────── */
 @keyframes as-tab-pop {
   0% { transform: scale(0.78); }
   55% { transform: scale(1.1); }
@@ -2119,37 +2355,6 @@ body[data-fiche-tabs] {
     animation: as-tab-pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
-.as-pull {
-  position: fixed;
-  left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) - 44px);
-  z-index: 950;
-  display: grid;
-  width: 40px;
-  height: 40px;
-  margin-left: -20px;
-  place-items: center;
-  border-radius: 999px;
-  background: #22222c;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
-  color: rgb(255 255 255 / 0.7);
-  opacity: 0;
-  pointer-events: none;
-}
-.as-pull svg {
-  width: 20px;
-  height: 20px;
-}
-.as-pull[data-pret] {
-  color: var(--brand-primary, #e94560);
-}
-.as-pull[data-tourne] svg {
-  animation: spin 700ms linear infinite;
-}
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
 /* ── Fiche sur tablette (components/anime/v2/Hero.tsx) ──────────────────────
    Trois colonnes ne laissaient que 100 px au titre : les boutons passent sous
    lui, a cote de l'affiche. */

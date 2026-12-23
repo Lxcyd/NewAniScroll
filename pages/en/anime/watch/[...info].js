@@ -3409,6 +3409,10 @@ export default function Watch({
             malId={info?.idMal || null}
             aniListId={idAnime || null}
             episodeNumber={parseInt(epiNumber)}
+            title={(info?.title && pickTitle(info.title, titlePref)) || undefined}
+            subtitle={`${t("common.episode")} ${epiNumber}${
+              episodeNavigation?.playing?.title ? ` · ${fixApostrophes(episodeNavigation.playing.title)}` : ""
+            }`}
             onEpisodeComplete={handleEpisodeComplete}
             isFinalEpisode={isFinalEpisode}
             isSingleEpisode={isSingleEpisode}
@@ -3811,7 +3815,7 @@ export default function Watch({
               {/* Default (non-theater) player — no parent bg/overflow so ambient glow can extend outside */}
               {!theaterMode && (
                 <div
-                  className={`w-full flex-center ${
+                  className={`w-full flex-center max-lg:px-3 max-lg:pt-3 ${
                     aspectRatio === "4/3" ? "aspect-video" : ""
                   }`}
                 >
@@ -3851,7 +3855,7 @@ export default function Watch({
                  s'etendrait pas : il en CREERAIT une seconde, implicite, et la
                  fiche irait se ranger a cote du lecteur. Une colonne, pas de
                  span. */
-              className={`mt-4 flex w-full flex-col gap-5 px-3 lg:col-start-1 lg:row-start-2 lg:mt-8 lg:block lg:px-0 ${
+              className={`mt-4 flex w-full flex-col gap-5 px-3 max-lg:order-2 lg:col-start-1 lg:row-start-2 lg:mt-8 lg:block lg:px-0 ${
                 partyOpen || soloLayout ? "" : "lg:col-span-2"
               }`}
             >
@@ -3978,7 +3982,7 @@ export default function Watch({
             {!soloLayout && (
             <div
               id="secondary"
-              className={`relative lg:col-start-2 lg:row-start-1 ${
+              className={`relative max-lg:order-1 max-lg:px-3 lg:col-start-2 lg:row-start-1 ${
                 theaterMode ? "pt-5 lg:min-h-[30rem]" : "pt-4 lg:pt-0"
               }`}
             >
@@ -4023,7 +4027,7 @@ export default function Watch({
                 plus serree la faisait flotter entre le chat et la fiche, alignee
                 sur ni l'un ni l'autre. */}
             {partyOpen && (
-              <div className="relative mt-4 lg:col-start-2 lg:row-start-2 lg:mt-8">
+              <div className="relative mt-4 max-lg:order-1 max-lg:px-3 lg:col-start-2 lg:row-start-2 lg:mt-8">
                 <div className="lg:absolute lg:inset-0 lg:left-4 lg:flex lg:flex-col">
                   {episodeListBlock}
                 </div>

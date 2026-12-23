@@ -84,6 +84,54 @@ async function lecture(t, v) {
   await sansReste(t, v);
 }
 
+/* « Ma liste » amene a la liste, le bingo est carre, la carte musique suit la page
+   et la page s'arrete au pied (23/12/2026, Luc). */
+async function apercu(t, v) {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("aniscroll:profileBanner",JSON.stringify({kind:"color",color:"#243b55",music:{url:"${base}/x.mp3",title:"Essai",artist:"A",slug:"OP1",cover:null}}))}catch{}` });
+  await pret(t);
+  await t.va(base + "/en");
+  await dors(1500);
+  const lien = par("/list/i", ".as-tab");
+  const EN_VUE = "(()=>{const e=document.querySelector('.as-profile-tabs');if(location.hash!=='#list'||!e)return false;const y=e.getBoundingClientRect().top;return y>=0&&y<200})()";
+  await t.touche(lien);
+  v("Ma liste ouvre la liste, en vue", await t.attends(EN_VUE, 20000), await t.lis("location.hash+' '+scrollY"));
+  await dors(1500);
+  await photo(t, "ma-liste");
+  await t.touche("([...document.querySelectorAll('.as-profile-tabs button')][0])");
+  await dors(1500);
+  await t.lis("(scrollTo({top:0,behavior:'instant'}),0)");
+  await dors(400);
+  await t.touche(lien);
+  v("aussi depuis le profil", await t.attends(EN_VUE, 5000), await t.lis("location.hash+' '+scrollY"));
+  await t.touche("([...document.querySelectorAll('.as-profile-tabs button')][0])");
+  await dors(1500);
+  // La carte se place par le navigateur : aucun style ne change pendant le defilement.
+  await t.lis("(window.__m=0,new MutationObserver((m)=>window.__m+=m.length).observe(document.querySelector('.as-music-corner'),{attributes:true,attributeFilter:['style']}),0)");
+  const hauteurs = [];
+  for (let k = 0; k < 30; k++) {
+    await t.lis("(scrollBy({top:400,behavior:'instant'}),0)");
+    await dors(140);
+    hauteurs.push(await t.lis("[Math.round(document.querySelector('.as-music-corner').getBoundingClientRect().bottom),Math.round([...document.querySelectorAll('footer')].pop().getBoundingClientRect().top)]"));
+  }
+  v("la carte musique ne passe jamais sur le pied de page", hauteurs.every(([b, f]) => b <= f + 1), hauteurs.filter(([b, f]) => b > f + 1));
+  v("et rien ne la replace par script", (await t.lis("window.__m")) === 0, await t.lis("window.__m"));
+  await dors(600);
+  await photo(t, "pied");
+  await t.lis("(document.querySelector('[data-widget^=bingo]').scrollIntoView({block:'center',behavior:'instant'}),0)");
+  await dors(2200);
+  const c = await t.lis("[...document.querySelectorAll('.as-bingo-cell')].map(e=>[e.offsetWidth,e.offsetHeight])");
+  v("les cases du bingo sont carrees", c.length >= 9 && c.every(([w, h]) => Math.abs(w - h) <= 2), c.slice(0, 3));
+  await photo(t, "bingo");
+  await ouvre(t, v, ".as-bingo-cell", "case du bingo");
+  await photo(t, "bingo-case");
+  await t.lis("(history.back(),0)");
+  await dors(900);
+  // Tous les blocs : rien ne sort de sa carte sans pouvoir defiler.
+  const sortis = await t.lis("[...document.querySelectorAll('[data-widget]')].flatMap(w=>{const r=w.getBoundingClientRect();return [...w.querySelectorAll('svg,img,button,span')].filter(e=>{const q=e.getBoundingClientRect();if(!q.width||getComputedStyle(e).visibility==='hidden'||e.closest('.as-heat-grid'))return false;for(let p=e.parentElement;p&&p!==w;p=p.parentElement){const o=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(o.overflowX+o.overflowY))return false}return q.right>r.right+1||q.left<r.left-1||q.bottom>r.bottom+1}).slice(0,3).map(e=>w.dataset.widget+' '+e.tagName+' '+(e.textContent||'').slice(0,20))})");
+  v("rien ne sort d'un bloc", !sortis.length, sortis);
+  await sansReste(t, v);
+}
+
 async function badges(t, v) {
   await profil(t);
   await t.touche(par("/^\\s*Badges/", ".as-profile-tabs button"));
@@ -198,7 +246,7 @@ tablette.options = { w: 820, h: 1180 };
 async function couche(t, v) { await menus(t, v); }
 couche.options = { w: 844, h: 390 };
 
-const tous = { profil: lecture, badges, widgets, studio: menus, avatar, tablette, couche };
+const tous = { apercu, profil: lecture, badges, widgets, studio: menus, avatar, tablette, couche };
 const seul = process.env.SEUL?.split(",");
 const liste = Object.fromEntries(Object.entries(tous).filter(([n]) => !seul || seul.includes(n)).map(([n, f]) => {
   const g = async (t, v) => { await pret(t); await f(t, v); };

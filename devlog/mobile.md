@@ -2,6 +2,40 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Essai iPhone de Luc : lecteur, lecture, fiche, profil, barres
+
+- **Lecteur au doigt** : un seul montage, deux habillages (`TouchChrome.tsx`), et
+  Vidstack toujours dans sa forme large. Commandes bornées à l'image
+  (`--as-cote-*`). Pas d'avance = réglage `seekStep`. Réglages rares dans « Plus ».
+- **Image dans l'image** (`lib/player/pip.ts`) : méthode Safari d'abord ; refusée aux
+  sites de l'écran d'accueil d'après WebKit 303885, donc le bouton le dit.
+- **Cadres VOSTFR décalés après rotation** : la pastille était mesurée une fois ; un
+  `ResizeObserver` la suit.
+- **Bande-annonce** : iframe ×6 en lecture (à ×200 Safari fermait la page), mais à
+  taille normale AVANT : YouTube ignore l'appui tombé dans une iframe réduite, et la
+  vidéo partait sans le son.
+- **Ma liste depuis le profil** : Next change le `#` par `pushState`, sans
+  `hashchange`. `demandeListe` / `useVersListe` (`tabHash.ts`).
+- **Avatar en double** : la photo n'avait pas sa propre boîte ronde.
+- **Carte musique** : `position: sticky` dans un rail qui finit au pied de page ;
+  recalculée au défilement, elle avait une image de retard. `overflow-x: hidden` sur
+  `body` empêchait tout `sticky` : `clip` sur ces pages.
+- **Bingo** : la hauteur du bloc suit sa largeur (`BINGO_TETE`), une case ouvre un
+  panneau.
+- **Barres de défilement** : un habillage commun à la souris (`*::-webkit-scrollbar`,
+  14 px de prise, 6 dessinés). Chrome ignore cet habillage dès que
+  `scrollbar-width` est posé : réservé à Firefox. Au doigt, iOS ne laisse pas saisir
+  sa barre : `ScrollGrip` + classe `as-grip-host`.
+- Tirer pour rafraîchir : retiré partout.
+- **Halo de la bande-annonce invisible au doigt** : en `z-index: -1`, il passait
+  sous le fond de la page. Sa section prend `isolation: isolate`.
+- **Fluidité** : le bloc des statuts relisait la mise en page à chaque rendu, et
+  l'ancre de rotation à chaque défilement (`viewport.ts`, désormais 260 ms après).
+  Processeur ÷ 4, 95 % des images : Ma liste 366 → 200 ms au premier passage,
+  16,8 au second. Reste le montage du contenu : Découvrir 117, fiche 117 à 150.
+- **`pc-regression.mjs`** : sur la fiche, la capture pleine page perd parfois le
+  bandeau ou le halo. Refaire une capture d'écran simple avant de conclure.
+
 ## 2026-12-23 — Interface d'application, lots 3 à 7 : rotation, graphe, bande-annonce, lumières
 
 - **Rotation** (`lib/mobile/viewport.ts`) : iOS annonce sa taille en plusieurs fois
@@ -20,9 +54,7 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   YouTube ne répond parfois jamais à un lecteur : relancé après 7 s.
 - **Lumières** (`AmbiantLeger.tsx`) : la vidéo est copiée en 16 × 9 pixels et
   agrandie par la puce ; l'agrandissement EST le flou. Rien n'est dessiné en pause.
-- **Arrivée de page** (`pageMotion.ts`) et **tirer pour rafraîchir**
-  (`pullRefresh.ts`, depuis l'icône d'accueil iOS seulement : ailleurs le
-  navigateur le fait déjà).
+- **Arrivée de page** (`pageMotion.ts`).
 - Retour d'appui : l'enfoncement pour les boutons, l'assombrissement pour les
   liens et cartes ; les deux ensemble faisaient double emploi.
 

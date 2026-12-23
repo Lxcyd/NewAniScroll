@@ -21,6 +21,8 @@ import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
 import SubtitleSettings from "./SubtitleSettings";
 import SkipOverlay from "./SkipOverlay";
 import GestureOverlay from "./GestureOverlay";
+import TouchChrome from "./TouchChrome";
+import { enterPip, exitPip, inPip, useAutoPip } from "@/lib/player/pip";
 import { usePlayerGestures, useTouchFullscreen } from "@/lib/player/usePlayerGestures";
 import { useTouchMenus } from "@/lib/player/useTouchMenus";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -239,6 +241,9 @@ type Props = {
    *  cf. le bloc « Doute, puis constat de mort ». Jamais plus d'une fois par
    *  source, et sans interrompre la lecture en cours. */
   onDoubt?: (reason: string) => void;
+  /** Titre et « episode N · nom », en haut du plein ecran au doigt. */
+  title?: string;
+  subtitle?: string;
   ambient?: boolean;
   serverId?: string;
   /** Used as the download filename when the user hits the download button. */
@@ -795,6 +800,7 @@ const ICON_BTN_STYLE: React.CSSProperties = {
 };
 
 function CustomControls({
+  compact,
   downloadUrl,
   downloadFilename,
   downloadExt,
@@ -805,6 +811,8 @@ function CustomControls({
   castConnected,
   onCastClick,
 }: {
+  /** Au doigt : telechargement et diffusion passent dans « Plus ». */
+  compact: boolean;
   downloadUrl: string;
   downloadFilename: string;
   downloadExt: string;
@@ -818,7 +826,7 @@ function CustomControls({
   const { t } = useTranslation();
   return (
     <>
-      <a
+      {!compact && <a
         href={downloadUrl}
         download={downloadFilename}
         title={
@@ -833,7 +841,7 @@ function CustomControls({
         <svg viewBox="0 0 24 24" fill="currentColor" className="vds-icon">
           <path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z" />
         </svg>
-      </a>
+      </a>}
 
       {hasSubtitles && (
         <button
@@ -851,7 +859,7 @@ function CustomControls({
         </button>
       )}
 
-      {castAvailable && (
+      {castAvailable && !compact && (
         <button
           type="button"
           onClick={onCastClick}
@@ -1821,6 +1829,8 @@ export default function UniversalPlayer({
   pageMs,
   onError,
   onDoubt,
+  title,
+  subtitle,
   onPrepareNextEpisode,
   onFirstFrame,
   ambient = true,
@@ -2302,6 +2312,8 @@ export default function UniversalPlayer({
   // expanded inside the Settings menu. Lives at the player root so closing the
   // whole settings menu (below) can collapse it back to the main list.
   const [automationOpen, setAutomationOpen] = useState(false);
+  // Au doigt : le sous-menu « Plus » (rotation, capture, statistiques…).
+  const [moreOpen, setMoreOpen] = useState(false);
   // Same for the "Ambient lights" sub-panel (toggle + blur slider).
   const [ambientOpen, setAmbientOpen] = useState(false);
   // Lecture native (anizone) : la piste son choisie dans le menu, pour QUEL
@@ -2380,7 +2392,10 @@ export default function UniversalPlayer({
       (navigator.platform === "MacIntel" && (navigator as any).maxTouchPoints > 1);
     setIsIOS(ios);
     const mq = window.matchMedia("(max-width: 576px)");
-    const sync = () => setIsSmallLayout(mq.matches);
+    /* Au doigt, la barre garde partout sa forme large (cf. TouchChrome) : tout
+       en bas, et rien a remonter quand le telephone tourne. */
+    const coarse = ios || window.matchMedia("(pointer: coarse)").matches;
+    const sync = () => setIsSmallLayout(!coarse && mq.matches);
     sync();
     mq.addEventListener?.("change", sync);
     return () => mq.removeEventListener?.("change", sync);
@@ -3463,6 +3478,7 @@ export default function UniversalPlayer({
     if (!settingsHostAttached) {
       setAutomationOpen(false);
       setAmbientOpen(false);
+      setMoreOpen(false);
       setAudioOpen(false);
     }
   }, [settingsHostAttached]);
@@ -3797,8 +3813,9 @@ export default function UniversalPlayer({
   useTouchFullscreen(isTouch, isFullscreen, () => {
     const v = playerElState?.querySelector("video");
     return !!v && (!v.paused || v.played.length > 0);
-  });
+  }, playerElState);
   useTouchMenus(isTouch);
+  useAutoPip(playerElState, isTouch);
 
   // ── Click the time readout → copy the timestamped link ──
   // Same action as the `copyTimestamp` shortcut, on the one bit of chrome that
@@ -6615,23 +6632,12 @@ export default function UniversalPlayer({
   // servers have no element we can reach, so the button hides for those.
   const pipSupported =
     typeof document !== "undefined" &&
-    (document as any).pictureInPictureEnabled === true;
-  const togglePip = () => {
-    try {
-      const doc = document as any;
-      if (doc.pictureInPictureElement) {
-        doc.exitPictureInPicture?.();
-        return;
-      }
-      const video = playerRef.current?.el?.querySelector(
-        "video",
-      ) as HTMLVideoElement | null;
-      if (video && typeof video.requestPictureInPicture === "function") {
-        video.requestPictureInPicture().catch(() => {});
-      }
-    } catch {
-      /* PiP rejected (no user gesture / unsupported) — harmless */
-    }
+    ((document as any).pictureInPictureEnabled === true ||
+      typeof (HTMLVideoElement.prototype as any).webkitSetPresentationMode === "function");
+  const togglePip = async () => {
+    const video = (playerRef.current?.el?.querySelector("video") ?? null) as HTMLVideoElement | null;
+    if (inPip(video)) return void exitPip(video);
+    if (!(await enterPip(video))) showPlayerNotice(t("player.pipRefused"), 6000, "error");
   };
 
   // Browser-extraction path: suppress the iframe fallback until extraction
@@ -7290,7 +7296,9 @@ export default function UniversalPlayer({
       className={`relative h-full w-full${
         isFullscreen ? " aniscroll-player-fs" : ""
       }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
-      style={{ isolation: "isolate" }}
+      /* `--as-ratio` : la forme de l'image, pour que les commandes du plein ecran
+         s'arretent a ses bords (styles/mobile.css). */
+      style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
     >
       {ambientEnabled && auDoigt && (
         <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} />
@@ -7481,8 +7489,17 @@ export default function UniversalPlayer({
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
           icons={defaultLayoutIcons}
+          {...(isTouch ? { smallLayoutWhen: false } : {})}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
         />
+        {isTouch && (
+          <TouchChrome
+            playerRef={playerRef}
+            title={title}
+            subtitle={subtitle}
+            blocked={() => !!partyRef.current?.amPlaybackBlocked}
+          />
+        )}
       </MediaPlayer>
 
       {/* Custom buttons portaled INTO Vidstack's bottom control group, BEFORE
@@ -7497,6 +7514,7 @@ export default function UniversalPlayer({
           attached to the bar; those actions surface in the Settings menu. */}
       {!isSmallLayout && controlsHostAttached && controlsHostRef.current && createPortal(
         <CustomControls
+          compact={isTouch}
           downloadUrl={downloadUrl}
           downloadFilename={`${safeName}.${ext}`}
           downloadExt={ext}
@@ -7608,6 +7626,58 @@ export default function UniversalPlayer({
               iconPath="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"
             />
           </>
+        ) : moreOpen ? (
+          <>
+            <SettingsSubmenuHeader label={t("common.more")} onBack={() => setMoreOpen(false)} />
+                {pipSupported && (
+                  <SettingsActionRow
+                    label={t("player.pip")}
+                    onClick={togglePip}
+                    iconPath="M19 7h-8v6h8V7zm-2 4h-4V9h4v2zm4-8H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16.01H3V4.98h18v14.03z"
+                  />
+                )}
+                {castAvailable && (
+                  <SettingsActionRow
+                    label={castConnected ? t("player.casting") : t("player.cast")}
+                    onClick={requestCast}
+                    iconPath="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm18-7H5v1.63c3.96 1.28 7.09 4.41 8.37 8.37H19V7zM1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11zm20-7H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"
+                  />
+                )}
+                <SettingsActionRow
+                  label={t("shortcuts.actions.toggleStats")}
+                  onClick={() => runAction("toggleStats")}
+                  // Material "query_stats".
+                  iconPath="M19.88 18.47c.44-.7.7-1.51.7-2.39 0-2.49-2.01-4.5-4.5-4.5s-4.5 2.01-4.5 4.5 2.01 4.5 4.49 4.5c.88 0 1.7-.26 2.39-.7L21.58 23 23 21.58l-3.12-3.11zm-3.8.11c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zM3 13h3v8H3zm5-4h3v12H8zm5 .5h3v2.39c-1.15.25-2.17.84-2.96 1.66H13V9.5zM18 3h3v7.47c-.86-.6-1.88-.96-3-.96V3z"
+                />
+                <SettingsActionRow
+                  label={t("shortcuts.actions.screenshot")}
+                  onClick={() => runAction("screenshot")}
+                  // Material "photo_camera".
+                  iconPath="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
+                />
+                <SettingsActionRow
+                  label={t("shortcuts.actions.copyTimestamp")}
+                  onClick={() => runAction("copyTimestamp")}
+                  // Material "link".
+                  iconPath="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"
+                />
+                <SettingsActionRow
+                  label={t("shortcuts.actions.rotate")}
+                  onClick={() => runAction("rotate")}
+                  // Material "rotate_right".
+                  iconPath="M15.55 5.55 11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42 1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"
+                />
+                <SettingsActionRow
+                  label={
+                    ext === "m3u8"
+                      ? t("player.downloadM3u8")
+                      : `${t("player.download")} ${ext.toUpperCase()}`
+                  }
+                  href={downloadUrl}
+                  downloadFilename={`${safeName}.${ext}`}
+                  iconPath="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"
+                />
+          </>
         ) : ambientOpen ? (
           /* ── Ambient lights sub-panel ───────────────────────────────
              Drilled into from the "Ambient lights" row below: the on/off
@@ -7639,7 +7709,7 @@ export default function UniversalPlayer({
           </>
         ) : (
           <>
-            {isSmallLayout && (
+            {isSmallLayout && !touchUi && (
               <>
                 <SettingsActionRow
                   label={
@@ -7676,39 +7746,32 @@ export default function UniversalPlayer({
                 )}
               </>
             )}
+            {touchUi && (
+              <>
+                {subMode === "soft" && subtitleTracks.length > 0 && (
+                  <SettingsActionRow
+                    label={t("player.subtitles")}
+                    /* Au doigt, le menu se ferme d'abord (useTouchMenus) : ouvert
+                       avant, le panneau prendrait pour lui l'Echap qui le ferme. */
+                    onClick={touchUi ? () => window.setTimeout(openSubtitles, 0) : openSubtitles}
+                    iconPath="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-9 11H6v-2h5v2zm7 0h-5v-2h5v2zm0-4H6V9h12v2z"
+                  />
+                )}
+              </>
+            )}
             {audioMenuRow}
             {ambientMenuRow}
             {automationMenuRow}
             {/* No stats row here — the video-stats overlay is reachable via its
                 keyboard shortcut (toggleStats), not a menu toggle (per request). */}
             {touchUi ? (
-              /* Tactile : les actions que le PC n'offre qu'au clavier. */
-              <>
-                <SettingsActionRow
-                  label={t("shortcuts.actions.toggleStats")}
-                  onClick={() => runAction("toggleStats")}
-                  // Material "query_stats".
-                  iconPath="M19.88 18.47c.44-.7.7-1.51.7-2.39 0-2.49-2.01-4.5-4.5-4.5s-4.5 2.01-4.5 4.5 2.01 4.5 4.49 4.5c.88 0 1.7-.26 2.39-.7L21.58 23 23 21.58l-3.12-3.11zm-3.8.11c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zM3 13h3v8H3zm5-4h3v12H8zm5 .5h3v2.39c-1.15.25-2.17.84-2.96 1.66H13V9.5zM18 3h3v7.47c-.86-.6-1.88-.96-3-.96V3z"
-                />
-                <SettingsActionRow
-                  label={t("shortcuts.actions.screenshot")}
-                  onClick={() => runAction("screenshot")}
-                  // Material "photo_camera".
-                  iconPath="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
-                />
-                <SettingsActionRow
-                  label={t("shortcuts.actions.copyTimestamp")}
-                  onClick={() => runAction("copyTimestamp")}
-                  // Material "link".
-                  iconPath="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"
-                />
-                <SettingsActionRow
-                  label={t("shortcuts.actions.rotate")}
-                  onClick={() => runAction("rotate")}
-                  // Material "rotate_right".
-                  iconPath="M15.55 5.55 11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42 1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"
-                />
-              </>
+              /* Ce qui ne sert qu'une fois de temps en temps. */
+              <SettingsSubmenuRow
+                label={t("common.more")}
+                onOpen={() => setMoreOpen(true)}
+                // Material "more_horiz".
+                iconPath="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
+              />
             ) : (
               /* Opens the visual keyboard shortcut editor overlay. */
               <SettingsActionRow

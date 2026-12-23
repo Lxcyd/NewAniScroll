@@ -110,6 +110,11 @@ export function useTouchMenus(enabled: boolean) {
       if (!m) return;
       menu = null;
       mode = "idle";
+      /* Un sous-menu (vitesse, qualite) resterait ouvert : le menu se rouvrirait
+         dessus au lieu de sa premiere page. */
+      m.querySelectorAll<HTMLElement>('.vds-menu-items[data-submenu][aria-hidden="false"]').forEach((x) =>
+        x.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: false })),
+      );
       m.removeEventListener("click", act, true);
       m.removeEventListener("touchstart", start);
       m.removeEventListener("touchmove", move);

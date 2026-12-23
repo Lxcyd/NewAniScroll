@@ -75,3 +75,10 @@ Montée ouverte par son parent, démontée dans `onClose`. Exemple : `Artworks.t
 
 `springTo(el, cible, { velocity, preset })` : `sheet`, `snappy` (petite pièce) ou
 `exit` (sans rebond). N'anime que `transform`.
+
+## Liste qui défile dans sa boîte
+
+`<ScrollGrip target={ref} />` juste après la liste, et `as-grip-host` sur la liste :
+place réservée à droite et poignée à tirer. Au doigt seulement ; à la souris, la
+barre commune de `globals.css`. Ne pas poser `scrollbar-width` : Chrome éteint
+alors l'habillage commun.

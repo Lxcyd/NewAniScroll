@@ -28,7 +28,7 @@ import {
 import { BadgesSkeleton, GridSkeleton, ListSkeleton } from "@/components/profile/TabSkeletons";
 import { KeepAlivePanel, useKeepAliveTabs } from "@/lib/profile/useKeepAliveTabs";
 import { useBadgeState } from "@/lib/badges/store";
-import { ecrireOnglet, lireOnglet } from "@/lib/profile/tabHash";
+import { ecrireOnglet, lireOnglet, useVersListe } from "@/lib/profile/tabHash";
 import dynamic from "next/dynamic";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import type { StudioAnime } from "@/components/profile/BannerStudio";
@@ -112,6 +112,10 @@ export default function LocalProfile() {
     ecrireOnglet(key);
   }, [markSwitch]);
   const panelsRef = useRef<HTMLDivElement>(null);
+  useVersListe(panelsRef, () => {
+    markSwitch();
+    setTab("list");
+  });
   useSwipeTabs(
     panelsRef,
     LOCAL_TABS,

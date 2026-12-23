@@ -522,7 +522,7 @@ export function Navbar({
             pastTopButton
               ? "-translate-x-6 opacity-100"
               : "translate-x-[100%] opacity-0"
-          } as-above-tabbar transform transition-[opacity,transform] duration-as3 ease-as-out fixed bottom-24 lg:bottom-14 right-0 z-[500]`}
+          } as-totop as-above-tabbar transform transition-[opacity,transform] duration-as3 ease-as-out fixed bottom-24 lg:bottom-14 right-0 z-[500]`}
         >
           <ArrowUpCircleIcon className="w-10 h-10 text-white" />
         </button>

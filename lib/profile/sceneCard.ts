@@ -66,6 +66,22 @@ export function useAboveFooter(): (el: HTMLDivElement | null) => void {
   const update = useCallback(() => {
     const el = card.current;
     if (!el) return;
+    /* TELEPHONE ET TABLETTE (23/12/2026) : la case colle au bas de l'ecran dans un
+       rail qui s'arrete au pied de page (styles/mobile.css, `.as-music-rail`). Le
+       navigateur la fait suivre lui-meme : recalculee ici a chaque defilement,
+       elle arrivait une image en retard. Seule la hauteur du rail se mesure. */
+    const rail = el.closest<HTMLElement>(".as-music-rail");
+    if (rail && getComputedStyle(rail).display !== "contents") {
+      const feet = document.querySelectorAll("footer");
+      const foot = feet[feet.length - 1];
+      const h = foot ? Math.round(foot.getBoundingClientRect().top - rail.getBoundingClientRect().top) : 0;
+      if (h > 0 && rail.offsetHeight !== h) rail.style.height = `${h}px`;
+      if (lifted.current) {
+        lifted.current = 0;
+        el.style.marginBottom = "";
+      }
+      return;
+    }
     if (near.current === false) {
       /* Pied de page loin sous l'écran : la case est à sa place naturelle. */
       if (lifted.current) {
