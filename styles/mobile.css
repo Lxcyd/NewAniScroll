@@ -2344,6 +2344,11 @@ body[data-fiche-tabs] {
 .as-trailer-player .as-tc-top {
   display: none !important;
 }
+/* Pile au centre de l'image : il recouvre le bouton de YouTube, visible ~4 s
+   apres l'appui. */
+.as-trailer-player .as-tc-mid {
+  bottom: 0 !important;
+}
 
 /* ── Mouvements d'application (lib/mobile/pageMotion.ts) ──────────────── */
 @keyframes as-tab-pop {

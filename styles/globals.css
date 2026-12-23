@@ -1069,16 +1069,16 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×6 ET NON ×200 (23/12/2026) : a ×200 l'iframe mesurait 71 600 ×
-   40 275 px et Safari iOS fermait la page. A ×6 le bouton central de YouTube ne
-   fait plus que 11 px, sous le notre ; et l'iframe est plus haute que la video
+/* AU DOIGT, ×10 ET NON ×200 (23/12/2026) : a ×200 l'iframe mesurait 71 600 ×
+   40 275 px et Safari iOS fermait la page. A ×10 le bouton central de YouTube ne
+   fait plus que 6 px, sous le notre ; et l'iframe est plus haute que la video
    de 90 px de chaque cote, ou tombent son titre et sa barre, hors du cadre. */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player iframe.vds-youtube {
-    width: calc(600% * var(--as-yt-zoom, 1)) !important;
-    height: calc(600% * var(--as-yt-zoom, 1) + 180px) !important;
-    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 15px);
-    transform: scale(0.1666667);
+    width: calc(1000% * var(--as-yt-zoom, 1)) !important;
+    height: calc(1000% * var(--as-yt-zoom, 1) + 180px) !important;
+    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 9px);
+    transform: scale(0.1);
   }
   /* Avant la lecture, sous la vignette, taille normale : YouTube ignore l'appui
      tombe dans un cadre reduit, et la video partait sans le son. */

@@ -310,11 +310,11 @@ export default function TrailerTile({
           if (canPlay && !joue.current) setDirect(true);
           if (!paused && !joue.current) setRoue(true);
           if (playing && currentTime > 0.04) {
-            /* L'appui a aussi reveille les commandes de YouTube, ~3 s : les
+            /* L'appui a aussi reveille les commandes de YouTube, ~4 s : les
                notres les couvrent, puis s'effacent avec elles. */
             if (!joue.current) {
               p.controls?.show(0);
-              p.controls?.hide(3200);
+              p.controls?.hide(4200);
             }
             joue.current = true;
             setLance(true);

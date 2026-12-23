@@ -11,9 +11,10 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   sites de l'écran d'accueil d'après WebKit 303885, donc le bouton le dit.
 - **Cadres VOSTFR décalés après rotation** : la pastille était mesurée une fois ; un
   `ResizeObserver` la suit.
-- **Bande-annonce** : iframe ×6 en lecture (à ×200 Safari fermait la page), mais à
+- **Bande-annonce** : iframe ×10 en lecture (à ×200 Safari fermait la page), mais à
   taille normale AVANT : YouTube ignore l'appui tombé dans une iframe réduite, et la
-  vidéo partait sans le son.
+  vidéo partait sans le son. L'interface de YouTube reste ~4 s après l'appui : nos
+  boutons la couvrent d'autant, le nôtre pile au centre.
 - **Ma liste depuis le profil** : Next change le `#` par `pushState`, sans
   `hashchange`. `demandeListe` / `useVersListe` (`tabHash.ts`).
 - **Avatar en double** : la photo n'avait pas sa propre boîte ronde.
