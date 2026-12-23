@@ -1069,19 +1069,18 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×8 (24/12/2026) : a ×200 (71 600 × 40 275 px) puis a ×10 Safari iOS
-   fermait la page au lancement — mais l'iframe changeait alors de taille en pleine
-   lecture, avec une deuxieme video au meme instant. Ici elle nait a sa taille, et les
-   lumieres viennent apres. A ×4 le bouton de YouTube se voyait encore ; a ×8 il en
-   reste un point, que `.as-trailer-efface` floute. Plus haute que la video, elle met
-   le titre et la barre de YouTube hors du cadre. */
+/* AU DOIGT, ×32 (24/12/2026) : la methode du PC, au plus grand facteur que Safari iOS
+   supporte. Mesure sur simulateur : memoire egale de ×1 a ×32, page figee des ×64 (et
+   a ×200). Le bouton de YouTube n'y fait plus que 2 px, et la vignette reste devant tant
+   qu'il est la (TrailerTile, REVELE_S). L'iframe nait a sa taille et n'en change pas en
+   lecture. Plus haute que la video, elle met le titre et la barre hors du cadre. */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player {
-    --as-yt-fois: 8;
+    --as-yt-fois: 32;
   }
   /* Un telephone ou la page s'est deja fermee (lib/player/trailerSobre). */
   .as-trailer-player.as-trailer-sobre {
-    --as-yt-fois: 4;
+    --as-yt-fois: 8;
   }
   .as-trailer-player iframe.vds-youtube {
     width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
@@ -1100,31 +1099,6 @@ a {
     left: calc((1 - var(--as-yt-zoom, 1)) * 50%);
     top: calc(50% - 150% * var(--as-yt-zoom, 1));
     transform: none;
-  }
-  .as-trailer-efface-trait {
-    position: absolute;
-    inset: calc(50% - 5px) 0 auto;
-    height: 10px;
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    -webkit-mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
-    mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
-  }
-  .as-trailer-efface {
-    --d: calc(200px / var(--as-yt-fois));
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: var(--d);
-    height: var(--d);
-    margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
-    border-radius: 50%;
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(calc(var(--d) / 4));
-    backdrop-filter: blur(calc(var(--d) / 4));
-    -webkit-mask-image: radial-gradient(circle, #000 42%, transparent 70%);
-    mask-image: radial-gradient(circle, #000 42%, transparent 70%);
   }
 }
 /* Le titre est en haut a gauche (comme YouTube) : pas une seconde fois dans

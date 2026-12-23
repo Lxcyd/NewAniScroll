@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useListFields } from "@/lib/profile/listFields";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/profile/listFilter";
 import ListSortFilter, { Chevron } from "@/components/profile/ListSortFilter";
 import { useFenetres } from "@/components/profile/listeFenetre";
+import { poseRepere } from "@/lib/mobile/barre";
 import ListManager from "@/components/profile/ListManager";
 import RandomReveal from "@/components/profile/RandomReveal";
 import { CUSTOM_STATUS, EMPTY_REGISTRY, orderCustom, useListRegistry } from "@/lib/profile/listRegistry";
@@ -409,10 +410,20 @@ export default function ProfileList({
     if (grouped) for (const e of shown) c[e.status || "PLANNING"] = (c[e.status || "PLANNING"] || 0) + 1;
     return c;
   }, [grouped, shown]);
+  /* Une affiche deja montree reste, barre en main ou non (listeFenetre.ts). */
+  const affichees = useRef(new Set<number>());
+  const nues = useRef(new WeakMap<ProfileEntry, ProfileEntry>());
   const body = useMemo(() => {
     const panel = (toutes: ProfileEntry[], nom = "liste") => {
       const f = fenetre(nom, toutes.length);
-      const rows = f.fin - f.debut < toutes.length ? toutes.slice(f.debut, f.fin) : toutes;
+      const tranche = f.fin - f.debut < toutes.length ? toutes.slice(f.debut, f.fin) : toutes;
+      if (touch && !f.leger) tranche.forEach((e) => affichees.current.add(e.mediaId));
+      const nue = (e: ProfileEntry) => {
+        const n = nues.current.get(e) ?? { ...e, cover: null };
+        nues.current.set(e, n);
+        return n;
+      };
+      const rows = f.leger ? tranche.map((e) => (affichees.current.has(e.mediaId) ? e : nue(e))) : tranche;
       const rangs = touch ? { "data-rangs": nom, "data-total": toutes.length } : null;
       const cale = (h: number) =>
         h > 0 ? <div data-cale="" aria-hidden className="as-list-cale" style={{ height: h, ["--pas" as string]: `${f.pas!.haut}px` }} /> : null;
@@ -529,6 +540,23 @@ view === "grid" ? (
       </div>
     );
   }, [view, rows, grouped, groupCounts, clickTarget, titleOf, statusColor, statusName, t, touch, fenetre]);
+
+  /* Ce que dit la bulle de la barre : le titre au milieu de l'ecran, et son rang. */
+  useEffect(() => {
+    if (!touch) return;
+    return poseRepere(() => {
+      const milieu = window.innerHeight * 0.45;
+      const panneaux = [...(bodyEl.current?.querySelectorAll<HTMLElement>("[data-rangs]") ?? [])];
+      const p = panneaux.find((x) => x.getBoundingClientRect().bottom >= milieu) ?? panneaux[panneaux.length - 1];
+      if (!p || !p.offsetParent) return null;
+      const r = p.getBoundingClientRect();
+      const nom = p.dataset.rangs!;
+      const liste = grouped ? rows.filter((e) => (e.status || "PLANNING") === nom) : rows;
+      const n = Math.min(liste.length - 1, Math.max(0, Math.floor(((milieu - r.top) / r.height) * liste.length)));
+      const e = liste[n];
+      return e ? { titre: titleOf(e), detail: `${grouped ? `${statusName(nom)} · ` : ""}${n + 1} / ${liste.length}` } : null;
+    });
+  }, [touch, rows, grouped, titleOf, statusName]);
 
   if (entries.length === 0) {
     return (
@@ -828,7 +856,8 @@ function MenuItem({
   );
 }
 
-function Row({
+/* memo : barre en main, seules les lignes qui arrivent se calculent. */
+const Row = memo(function Row({
   entry,
   color,
   statusName,
@@ -905,7 +934,7 @@ function Row({
       )}
     </Link>
   );
-}
+});
 
 /* Un titre au hasard parmi `pool`, hors `skip` (tout `pool` si rien d'autre). */
 function drawFrom(pool: ProfileEntry[], skip: Set<number>): ProfileEntry | null {

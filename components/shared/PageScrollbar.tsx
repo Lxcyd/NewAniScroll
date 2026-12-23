@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { barreBouge, lisRepere, type Repere } from "@/lib/mobile/barre";
 
 /* LA BARRE DE LA PAGE DU PROFIL (27/11/2026, Luc). La barre native du
    navigateur reste cachée (globals.css) : celle-ci est dessinée à la main,
@@ -27,6 +28,7 @@ const HIDE_AFTER = 900;
 export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
+  const bulle = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
 
@@ -86,8 +88,10 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       }
       r.style.display = "";
       const lift = Math.max(0, window.scrollY - max);
-      if (coarse) r.toggleAttribute("data-foot", lift > 4);
-      else {
+      if (coarse) {
+        r.toggleAttribute("data-foot", lift > 4);
+        r.toggleAttribute("data-haut", window.scrollY < 80);
+      } else {
         r.style.top = `${TOP - lift}px`;
         /* Ce qui remonte sous la navigation est coupé, pas dessiné par-dessus. */
         r.style.clipPath = lift ? `inset(${lift}px 0 0 0)` : "";
@@ -124,13 +128,43 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       show();
     };
 
+    /* LA BULLE : sans elle, rien ne disait ou menait le doigt. Le titre de la liste, ou
+       le bloc du profil, au milieu de l'ecran. */
+    let blocs: { haut: number; titre: string }[] = [];
+    const releveBlocs = () => {
+      blocs = [...document.querySelectorAll<HTMLElement>("[data-widget]")]
+        .map((w) => ({ haut: w.getBoundingClientRect().top + window.scrollY, titre: w.querySelector("h1,h2,h3,h4")?.textContent?.trim() ?? "" }))
+        .filter((b) => b.titre && b.haut > 0)
+        .sort((a, b) => a.haut - b.haut);
+    };
+    const dit = (y: number) => {
+      const b = bulle.current;
+      if (!b) return;
+      const milieu = window.scrollY + window.innerHeight * 0.45;
+      const rep: Repere = lisRepere() ?? (blocs.length ? { titre: [...blocs].reverse().find((x) => x.haut <= milieu)?.titre ?? blocs[0].titre } : null);
+      b.toggleAttribute("data-on", !!rep);
+      if (!rep) return;
+      b.children[0].textContent = rep.titre;
+      b.children[1].textContent = rep.detail ?? "";
+      b.style.transform = `translate3d(0, ${y}px, 0) translateY(-50%)`;
+    };
+    const retient = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+    };
+
     const onThumbDown = (e: PointerEvent) => {
       e.preventDefault();
       e.stopPropagation();
       th.setPointerCapture(e.pointerId);
       drag = { y: e.clientY, scroll: window.scrollY };
       r.dataset.drag = "1";
-      if (coarse) document.documentElement.setAttribute("data-tire-barre", "");
+      if (!coarse) return;
+      document.documentElement.setAttribute("data-tire-barre", "");
+      navigator.vibrate?.(8);
+      releveBlocs();
+      barreBouge(true);
+      const m = metrics();
+      dit((Math.min(m.max, window.scrollY) / m.max) * (m.full - m.h) + m.h / 2);
     };
     const onThumbMove = (e: PointerEvent) => {
       if (!drag) return;
@@ -142,16 +176,29 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       if (!coarse) return window.scrollTo({ top: cible, behavior: "instant" as ScrollBehavior });
       /* Au doigt (24/12/2026, Luc : « pas fluide ») : la poignee colle au doigt tout de
          suite, la page suit au plus une fois par image. */
-      th.style.transform = `translateY(${(Math.min(max, cible) / max) * (full - h)}px)`;
+      const y = (Math.min(max, cible) / max) * (full - h);
+      th.style.transform = `translateY(${y}px)`;
       vers = cible;
       if (!suit)
         suit = requestAnimationFrame(() => {
           suit = 0;
+          if (!drag) return;
           window.scrollTo({ top: vers, behavior: "instant" as ScrollBehavior });
+          barreBouge(true); // la liste pose ses lignes dans cette image
+          dit((Math.min(max, vers) / max) * (full - h) + h / 2);
         });
     };
     const onThumbUp = () => {
+      if (!drag) return;
+      if (coarse && suit) {
+        // Le dernier mouvement du doigt compte : la page finit ou il s'est arrete.
+        cancelAnimationFrame(suit);
+        suit = 0;
+        window.scrollTo({ top: vers, behavior: "instant" as ScrollBehavior });
+      }
       drag = null;
+      bulle.current?.removeAttribute("data-on");
+      if (coarse) barreBouge(false);
       document.documentElement.removeAttribute("data-tire-barre");
       delete r.dataset.drag;
       show();
@@ -186,6 +233,11 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     r.addEventListener("pointerenter", onEnter);
     r.addEventListener("pointerleave", onLeave);
     r.addEventListener("pointerdown", onRailDown);
+    /* Le bord droit est aussi le geste « page suivante » de Safari : il prenait le doigt. */
+    if (coarse) {
+      th.addEventListener("touchstart", retient, { passive: false });
+      th.addEventListener("touchmove", retient, { passive: false });
+    }
     th.addEventListener("pointerdown", onThumbDown);
     th.addEventListener("pointermove", onThumbMove);
     th.addEventListener("pointerup", onThumbUp);
@@ -196,6 +248,9 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       ro.disconnect();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(suit);
+      if (drag) barreBouge(false);
+      th.removeEventListener("touchstart", retient);
+      th.removeEventListener("touchmove", retient);
       document.documentElement.removeAttribute("data-tire-barre");
       window.clearTimeout(hideTimer);
       window.removeEventListener("scroll", onScroll);
@@ -216,6 +271,12 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
   return createPortal(
     <div ref={rail} aria-hidden className="as-page-rail" data-no-swipe="" style={{ display: "none", top: touch ? undefined : NAV_TOP }}>
       <div ref={thumb} className="as-page-thumb" />
+      {touch && (
+        <div ref={bulle} className="as-page-bulle">
+          <b />
+          <span />
+        </div>
+      )}
     </div>,
     host,
   );

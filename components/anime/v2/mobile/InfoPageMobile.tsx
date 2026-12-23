@@ -1054,6 +1054,7 @@ function MOverview({
         <section>
           <div style={S.kicker}>{titre(t("anime.sectionSynopsis"))}</div>
           <p
+            data-copiable=""
             style={{
               fontSize: 13.5,
               lineHeight: 1.65,

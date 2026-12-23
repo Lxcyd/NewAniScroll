@@ -184,6 +184,8 @@ export default function TrailerTile({
   /** Appui avant que le lecteur soit pret : il partira seul, muet. */
   const [muet, setMuet] = useState(false);
   const joue = useRef(false);
+  /** L'horloge a ete vue a son debut (cf. REVELE_S). */
+  const debut = useRef(false);
   /** Quand le son a ete demande sans geste dans l'iframe : une pause juste apres
       est un refus de Safari. 0 : rien en attente. */
   const sonDemande = useRef(0);
@@ -235,8 +237,9 @@ export default function TrailerTile({
     if (!touch || dataSaver || simple || !el) return;
     let t = 0;
     let pres = false;
-    /* Rien avant le premier defilement (l'ouverture reste legere), rien si l'on
-       passe en trombe, et jamais de demontage en plein chargement : le lecteur
+    /* L'iframe agrandie est ce que la page a de plus lourd : elle ne vient que la
+       bande-annonce A L'ECRAN et la page immobile (24/12/2026 ; elle venait 500 px
+       avant, donc en traversant la fiche, et Safari fermait la page). Jamais non plus de demontage en plein chargement : le lecteur
        YouTube y cherchait son iframe disparue. */
     const juge = () => {
       window.clearTimeout(t);
@@ -245,7 +248,7 @@ export default function TrailerTile({
           t = window.setTimeout(() => {
             preloadPlayerCode();
             setArme(true);
-          }, 180);
+          }, POSE_MS);
       } else
         t = window.setTimeout(() => {
           const p = lecteur.current;
@@ -253,6 +256,7 @@ export default function TrailerTile({
           if (!p.state.canPlay) return juge();
           if (!p.state.paused) return;
           joue.current = false;
+          debut.current = false;
           setArme(false);
           setDirect(false);
           setVeut(false);
@@ -264,19 +268,22 @@ export default function TrailerTile({
           setMuet(false);
         }, 1500);
     };
+    const bouge = () => {
+      if (pres) juge(); // chaque pas repousse la pose
+    };
     const io = new IntersectionObserver(
       ([e]) => {
         pres = e.isIntersecting;
         juge();
       },
-      { rootMargin: "500px 0px" },
+      { threshold: 0.35 },
     );
     io.observe(el);
-    window.addEventListener("scroll", juge, { passive: true, once: true });
+    window.addEventListener("scroll", bouge, { passive: true });
     return () => {
       window.clearTimeout(t);
       io.disconnect();
-      window.removeEventListener("scroll", juge);
+      window.removeEventListener("scroll", bouge);
     };
   }, [touch, dataSaver, simple]);
   /* « Activer le son » : l'appui tombe dans l'iframe, on ne le voit pas, mais elle
@@ -326,9 +333,12 @@ export default function TrailerTile({
     setArme(false);
     setVeut(false);
     setLance(false);
+    setCouvertureOff(false);
     setDirect(false);
     setCache(false);
     setSonCoupe(false);
+    joue.current = false;
+    debut.current = false;
   }, [gel]);
 
   /* L'apercu : la video part toute seule, muette (le seul depart que Safari accepte
@@ -418,13 +428,17 @@ export default function TrailerTile({
       stop = p.subscribe(({ canPlay, playing, paused, currentTime }: any) => {
         if (touch) {
           if (sonDemande.current && joue.current && paused) return refuseSon();
-          if (playing && currentTime > 0.04) {
-            if (!joue.current) {
-              joue.current = true;
-              if (!sonDemande.current && !auto) demandeSon();
-            }
-            setLance(true);
+          if (!playing) return;
+          if (currentTime > 0.04 && !joue.current) {
+            joue.current = true;
+            if (!sonDemande.current && !auto) demandeSon();
           }
+          /* La solution du post de Luc (Stack Overflow 79995124) : l'image de la
+             bande-annonce reste devant jusqu'a ce que l'horloge ait ete vue sous une
+             demi-seconde, PUIS au-dessus. De vraies images passent, YouTube a range
+             son habillage. Le delai de `lire` decouvre quand meme si rien ne vient. */
+          if (currentTime < REVELE_S) debut.current = true;
+          else if (debut.current || currentTime > 4) setLance(true);
           return;
         }
         if (canPlay && chaudRef.current === "non" && baseRef.current === null && !dataSaver && !touch) {
@@ -669,6 +683,8 @@ export default function TrailerTile({
 const poseLumiere = (halo: JSX.Element, hote: HTMLElement | null) => (hote ? createPortal(halo, hote) : halo);
 
 const ROUE_APRES_MS = 400;
+const REVELE_S = 0.5;
+const POSE_MS = 450;
 
 /** Tout de suite, dans l'appui. `p.muted = x` ne fait que noter une preference que
     Vidstack applique plus tard : « muet » puis « avec le son » s'y annulaient, et la

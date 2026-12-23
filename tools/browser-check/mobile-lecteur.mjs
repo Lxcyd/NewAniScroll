@@ -91,6 +91,17 @@ const gestes = async (t, v) => {
   d = (await temps(t)) - a;
   v("double appui a gauche : -5 s", d < -4 && d > -6, d);
   await dors(900);
+  // En lecture : rien que « +5 s », ni boutons ni barre, du premier appui a la fin.
+  const VUES = "[...document.querySelectorAll('.vds-controls,.as-tc button,.vds-time-slider,.vds-mute-button')].filter(e=>{let o=1;for(let n=e;n&&n!==document.body;n=n.parentElement){const c=getComputedStyle(n);if(c.visibility==='hidden'||c.display==='none')return false;o*=+c.opacity}return o>0.02&&e.getClientRects().length}).length";
+  await t.lis(`(${V}.muted=true,${V}.play(),0)`);
+  await t.attends(`${VUES}===0`, 9000);
+  await t.lis(`(()=>{window.__vues=0;window.__t0=performance.now();window.__suit=1;(function f(){if(!window.__suit)return;{const n=${VUES};if(n)(window.__quand??=[]).push(Math.round(performance.now()-window.__t0));window.__vues=Math.max(window.__vues,n)};requestAnimationFrame(f)})()})()`);
+  await tape(t, c.x + c.w * 0.85, milieu); await dors(110); await tape(t, c.x + c.w * 0.85, milieu); await dors(200);
+  await photo(t, "saut-lecture");
+  await dors(1800);
+  v("en lecture, un saut ne ressort pas l'interface", (await t.lis("(window.__suit=0,window.__vues)")) === 0, await t.lis("[window.__vues,(window.__quand||[])[0],(window.__quand||[]).slice(-1)[0],(window.__quand||[]).length]"));
+  await t.lis(`(${V}.pause(),0)`);
+  await dors(300);
   a = await temps(t);
   await t.doigt("touchStart", [[120, milieu]]);
   for (let i = 1; i <= 10; i++) { await t.doigt("touchMove", [[120 + i * 16, milieu]]); await dors(16); }
@@ -402,14 +413,24 @@ const verrou = async (t, v) => {
   // Le volume : ce Chrome accepte `volume`, comme Android.
   await reveille();
   await t.touche(".vds-mute-button");
-  v("le haut-parleur ouvre un curseur", await t.attends("document.querySelector('.as-vol input')", 2000));
-  await dors(300);
+  v("le haut-parleur ouvre un curseur", await t.attends("document.querySelector('.as-vol[role=slider]')", 2000));
+  await dors(500);
   await photo(t, "volume");
-  const r = await t.ou(".as-vol input");
-  await t.glisse(r.x, r.y, r.x - r.w / 2 + 20, r.y, 200);
+  const r = await t.ou(".as-vol-piste");
+  /* Le doigt reste pose : le niveau le suit, au quart, a la moitie, aux trois quarts. */
+  const lus = [];
+  await t.doigt("touchStart", [[r.x + r.w / 2, r.y]]);
+  for (const f of [0.25, 0.5, 0.75, 0.3]) {
+    await t.doigt("touchMove", [[r.x - r.w / 2 + r.w * f, r.y]]);
+    await dors(120);
+    lus.push(Math.abs((await t.lis(`${V}.volume`)) - f) < 0.03);
+  }
+  await photo(t, "volume-tire");
+  await t.doigt("touchEnd", []);
+  v("le son suit le doigt a chaque niveau", lus.every(Boolean), lus);
   await dors(300);
-  const n = await t.lis("Number(document.querySelector('.as-vol input').value)");
-  v("il se regle", n > 0 && n < 0.35, n);
+  const n = await t.lis("Number(document.querySelector('.as-vol').getAttribute('aria-valuenow'))");
+  v("et reste ou il l'a laisse", Math.abs(n - 30) < 3, n);
   v("dans la barre, a droite du haut-parleur, sur la meme ligne", await t.lis("(()=>{const a=document.querySelector('.vds-mute-button').getBoundingClientRect(),b=document.querySelector('.as-vol').getBoundingClientRect();return Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<3&&Math.abs(b.left-a.right)<6})()"), await t.lis("JSON.stringify([document.querySelector('.vds-mute-button'),document.querySelector('.as-vol')].map(e=>e.getBoundingClientRect()))"));
   await t.touche(".vds-mute-button");
   await dors(300);
@@ -417,9 +438,9 @@ const verrou = async (t, v) => {
   await t.doigt("touchStart", [[c.x + 120, c.y - c.h * 0.3]]); await t.doigt("touchEnd", []);
   v("un appui a cote le range", await t.attends("!document.querySelector('.as-vol')", 2000));
 };
-/** iPhone : le volume du site est ignore. */
+/** iPhone : le volume est accepte, puis remis a 1 juste apres. */
 const iphone = async (t, v) => {
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(HTMLMediaElement.prototype,'volume',{configurable:true,get:()=>1,set(){}})" });
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(HTMLMediaElement.prototype,'volume',{configurable:true,get(){return this.__v??1},set(x){this.__v=x;setTimeout(()=>this.__v=1,0)}})" });
   await ouvre(t, v);
   const avant = await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')");
   const c = await t.ou(".as-touch-player");

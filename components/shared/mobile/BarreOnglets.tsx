@@ -139,7 +139,7 @@ function Barre() {
         className={`as-tabbar ${onWatch ? "as-tabbar-watch " : ""}fixed bottom-0 left-0 right-0 z-[900] lg:hidden border-t border-white/10 bg-[#17171f]`}
         style={{ paddingBottom: "var(--as-tab-bas)" }}
       >
-        <ul className="mx-auto flex h-[60px] max-w-[560px] items-stretch justify-around px-1 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-1">
+        <ul className="mx-auto flex h-[56px] max-w-[560px] items-stretch justify-around px-1 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-1">
           <li>{lien("/en", t("nav.home"), path === "/en" || path === "/en/" || path === "/", HomeIcon, HomeSolid)}</li>
           <li>{lien("/en/discover", t("nav.discover"), path.startsWith("/en/discover"), SparklesIcon, SparklesSolid)}</li>
           <li>

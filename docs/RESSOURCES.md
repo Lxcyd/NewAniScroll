@@ -365,6 +365,8 @@ jamais par l'iframe.
 | [Resend](https://resend.com) | E-mails (verification, mots de passe) | ✅ [lib/auth/mail.ts] |
 | Google Translate (endpoint public) | Traduction synopsis | ✅ [pages/api/v2/translate.ts] |
 | [Spaceship](https://www.spaceship.com) | Registrar du domaine | ✅ |
+| [API Stack Exchange](https://api.stackexchange.com) | Lire un post Stack Overflow quand le site bloque l'outil ; [79993522](https://stackoverflow.com/questions/79993522) = habillage de l'iframe YouTube | ✅ (lecture à la main) |
+| [WebKit Bugzilla](https://bugs.webkit.org) | Limites de Safari iOS : volume (241657), Web Audio et HLS (180696) | ✅ (lecture à la main) |
 | YouTube / Dailymotion | Trailers (seul YouTube est joue en fond de profil) | ✅ |
 
 ---

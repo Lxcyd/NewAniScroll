@@ -112,39 +112,11 @@ export default function TrailerVidstack({
       <div className="as-trailer-titre" aria-hidden>
         <span>{title}</span>
       </div>
-      {touch && <EffaceBouton />}
       {touch && <TouchChrome playerRef={own} />}
       <AmbientMenuItem />
       <VolumePartage />
     </MediaPlayer>
   );
-}
-
-/**
- * CE QUI RESTE DU BOUTON DE YOUTUBE, EFFACE (24/12/2026, Luc ; methode du 14/08/2026,
- * devlog/preview.md : « le calque qui ne retire rien a l'image »). Au doigt l'iframe
- * ne peut pas etre agrandie ×200 comme sur PC : a ×8 il reste un point de 4 px au
- * centre, ~4 s apres un depart, un saut ou une reprise. Un petit flou aux bords doux
- * le remplace par la video elle-meme.
- */
-const HABILLAGE_MS = 5000;
-function EffaceBouton() {
-  const playing = useMediaState("playing");
-  const seeking = useMediaState("seeking");
-  const [la, setLa] = useState(true);
-  useEffect(() => {
-    setLa(true);
-    if (!playing || seeking) return;
-    const t = window.setTimeout(() => setLa(false), HABILLAGE_MS);
-    return () => window.clearTimeout(t);
-  }, [playing, seeking]);
-  return la ? (
-    <>
-      <span className="as-trailer-efface" aria-hidden />
-      {/* Le voile de YouTube s'arrete au milieu de l'image par un trait. */}
-      <span className="as-trailer-efface-trait" aria-hidden />
-    </>
-  ) : null;
 }
 
 /**

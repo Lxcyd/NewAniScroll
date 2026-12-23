@@ -69,9 +69,39 @@ export function usePlayerGestures(
       const v = video();
       if (v && Number.isFinite(v.duration)) v.currentTime = Math.max(0, Math.min(v.duration - 0.1, t));
     };
+    /* Avancer pendant la lecture ne montre que « +5 s » : les commandes, que Vidstack
+       sort a chaque appui, se taisent le temps du saut (24/12/2026, Luc). */
+    let discret = 0;
+    /* Des le premier appui sur un cote : Vidstack y repond aussitot, avant qu'on sache
+       s'il y en aura un second. Sans second, les commandes viennent (minuterie `tap`). */
+    const attend = (x: number) => {
+      const r = el.getBoundingClientRect();
+      const at = (x - r.left) / r.width;
+      if (shown || !player.current || player.current.state.paused || (at >= 0.36 && at <= 0.64)) return;
+      window.clearTimeout(discret);
+      el.setAttribute("data-saut", "");
+    };
+    const parle = () => {
+      window.clearTimeout(discret);
+      el.removeAttribute("data-saut");
+    };
+    const seTait = () => {
+      const p = player.current;
+      if (!p || p.state.paused) return;
+      const cache = () => player.current && !player.current.state.paused && player.current.controls.hide(0);
+      el.setAttribute("data-saut", "");
+      cache();
+      window.clearTimeout(discret);
+      discret = window.setTimeout(() => {
+        cache();
+        // Une image de plus : Vidstack a retire `data-controls`.
+        discret = window.setTimeout(() => el.removeAttribute("data-saut"), 60);
+      }, CHAIN_MS + 150);
+    };
     const jump = (side: -1 | 1) => {
       const v = video();
       if (!v || isBlocked.current()) return;
+      seTait();
       const step = getPlayerPrefs().seekStep;
       total += step;
       seek(v.currentTime + side * step);
@@ -94,6 +124,7 @@ export function usePlayerGestures(
       x0 = p.clientX;
       y0 = p.clientY;
       t0 = e.timeStamp;
+      attend(x0);
     };
     const move = (e: TouchEvent) => {
       if (mode === "idle") return;
@@ -118,8 +149,12 @@ export function usePlayerGestures(
         } else if (isPlayerFullscreen() && dy > Math.abs(dx)) {
           mode = "pull";
           y0 = p.clientY;
-        } else return void (mode = "idle"); // la page defile
+        } else {
+          parle();
+          return void (mode = "idle"); // la page defile
+        }
         window.clearTimeout(tap);
+        parle();
       }
       if (e.cancelable) e.preventDefault();
       if (mode === "scrub") {
@@ -155,7 +190,7 @@ export function usePlayerGestures(
         if (e.type === "touchend" && pull > 90) setPlayerFullscreen(false);
         return;
       }
-      if (was !== "undecided" || e.type !== "touchend" || e.timeStamp - t0 > 450) return;
+      if (was !== "undecided" || e.type !== "touchend" || e.timeStamp - t0 > 450) return was === "undecided" ? parle() : undefined;
       // Pas de clic ni de double-clic fabriques derriere : tout se decide ici.
       if (e.cancelable) e.preventDefault();
       const r = el.getBoundingClientRect();
@@ -172,6 +207,7 @@ export function usePlayerGestures(
       }
       if (!side && gap < DOUBLE_MS + 60 && last.side === 0) {
         window.clearTimeout(tap);
+        parle();
         last = { t: 0, side: 0 };
         togglePlayerFullscreen();
         return;
@@ -181,6 +217,7 @@ export function usePlayerGestures(
       window.clearTimeout(tap);
       const hideAfter = shown;
       tap = window.setTimeout(() => {
+        parle();
         const p = player.current;
         if (!p) return;
         if (hideAfter) return p.controls.hide(0);
@@ -204,6 +241,7 @@ export function usePlayerGestures(
     return () => {
       window.clearTimeout(tap);
       window.clearTimeout(hide);
+      parle();
       el.removeEventListener("pointerdown", before, true);
       el.removeEventListener("touchstart", start);
       el.removeEventListener("touchmove", move);

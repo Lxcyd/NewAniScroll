@@ -59,7 +59,7 @@ l'encoche. **Un test sans encoche ne vaut rien.**
 - La page se décale toute seule de cet écart. Si son image doit monter jusqu'en
   haut de l'écran : classe `as-bleed`, et décaler le texte soi-même.
 - Une barre qui colle en haut : `useColle` remplit l'encoche de sa couleur.
-- En bas : `env(safe-area-inset-bottom)`, plus 60 px de barre d'onglets.
+- En bas : `env(safe-area-inset-bottom)`, plus 56 px de barre d'onglets (`--as-tab-h`).
 - Dans les bancs : `ENCOCHE=59` (14 Pro et suivants), `47` (13 et 14), `0`
   (onglet Safari).
 

@@ -535,6 +535,7 @@ export default function HoverPreviewProvider() {
         const rect = rectOf(el);
         if (!rect.width || !rect.height || !(id > 0)) return;
         void fetchPreview(id);
+        window.getSelection()?.removeAllRanges();
         swallowClick = true;
         navigator.vibrate?.(10);
         setOpen({ id, el, rect });

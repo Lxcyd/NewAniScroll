@@ -30,7 +30,7 @@ function Error({ statusCode }: any) {
       window.location.reload();
     } catch {}
   }, [recharge]);
-  if (recharge) return <div className="w-screen h-screen" />;
+  if (recharge) return <div style={{ minHeight: "100vh", background: "#0c0d10" }} />;
   return (
     <>
       <Head>

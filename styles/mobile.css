@@ -31,8 +31,8 @@
   /* La barre d'onglets du bas, zone sure comprise. */
   /* Le trait de l'iPhone occupe 13 px des 34 de la zone sure : les icones
      descendent jusqu'a lui (24/12/2026, Luc). */
-  --as-tab-bas: max(0px, env(safe-area-inset-bottom, 0px) - 18px);
-  --as-tab-h: calc(60px + var(--as-tab-bas));
+  --as-tab-bas: max(0px, env(safe-area-inset-bottom, 0px) - 26px);
+  --as-tab-h: calc(56px + var(--as-tab-bas));
 }
 @media (max-width: 1023px), (pointer: coarse) {
   :root {
@@ -320,6 +320,19 @@
   }
 }
 
+/* Un appui long ne selectionne rien : sur une affiche non selectionnable, iOS prenait
+   le texte voisin, toute la page en bleu (24/12/2026, Luc). Restent selectionnables les
+   champs et les textes qu'on peut vouloir copier. */
+@media (hover: none) and (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :is(input, textarea, [contenteditable="true"], [data-copiable]) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
 /* ── Apercu a l'appui long (HoverPreviewProvider, `touchMode`) ─────────────
    L'appui long d'une jaquette ouvre notre apercu, pas le menu natif « ouvrir
    le lien / enregistrer l'image » d'iOS, ni une selection de texte. */
@@ -820,6 +833,25 @@
   .as-graph-controls {
     flex-direction: column;
   }
+  /* Le plein ecran reste en bas, a sa place ; « revenir au depart » juste au-dessus,
+     puis les deux zooms (24/12/2026, Luc). */
+  .as-graph-controls [data-plein] {
+    order: 2;
+  }
+  .as-graph-controls [data-depart] {
+    order: 1;
+  }
+  .as-graph-controls button:not([data-plein]) {
+    --rang: 0;
+    transform-origin: 50% 100%;
+    animation: as-graph-sort 0.32s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rang) * 45ms) both;
+  }
+  .as-graph-controls button:nth-child(2) {
+    --rang: 1;
+  }
+  .as-graph-controls button:nth-child(1) {
+    --rang: 2;
+  }
   .as-graph-controls button {
     width: 44px !important;
     height: 44px !important;
@@ -847,8 +879,23 @@
     position: absolute;
     inset: -4px;
   }
+  /* Leur place reste reservee : elle laisse passer le doigt. */
+  .as-graph-embed .as-graph-controls {
+    pointer-events: none;
+  }
+  .as-graph-embed .as-graph-controls button {
+    pointer-events: auto;
+  }
+  /* Le menu se deroule depuis le bouton du bas, et y rentre : rien ne se demonte. */
+  .as-graph-embed .as-graph-controls button:not([data-plein]) {
+    animation: none;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rang) * 45ms), opacity 0.2s ease-out calc(var(--rang) * 45ms);
+  }
   .as-graph-embed > .as-graph-plateau:not([data-pris]) .as-graph-controls button:not([data-plein]) {
-    display: none !important;
+    opacity: 0;
+    transform: translateY(calc((var(--rang) + 1) * 41px)) scale(0.6);
+    pointer-events: none;
+    transition-delay: calc((2 - var(--rang)) * 25ms);
   }
   .as-graph-embed {
     transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out;
@@ -876,6 +923,12 @@
   }
   .as-graph-overlay .as-graph-controls {
     bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@keyframes as-graph-sort {
+  from {
+    opacity: 0;
+    transform: translateY(calc((var(--rang) + 1) * 50px)) scale(0.6);
   }
 }
 @keyframes asGraphIn {
@@ -1117,6 +1170,9 @@ body[data-fiche-tabs] {
 /* La croix, de retour sur telephone (23/12/2026, Luc) : sous l'encoche, a cote du
    geste vers le bas et du bord gauche. */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .as-fiche-chrome[data-dort] {
+    display: none;
+  }
   .as-fiche-chrome {
     top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
     right: calc(env(safe-area-inset-right, 0px) + 14px);
@@ -1308,20 +1364,84 @@ body[data-fiche-tabs] {
   position: absolute;
   z-index: 12;
   display: flex;
-  width: clamp(96px, 30%, 150px);
-  height: 44px;
+  width: clamp(120px, 34%, 190px);
+  height: 48px;
   align-items: center;
-  padding: 0 6px 0 2px;
+  padding: 0 14px 0 10px;
   transform: translateY(50%);
-  transform-origin: left center;
-  animation: as-vol-ouvre 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  outline: none;
   pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
 }
-@keyframes as-vol-ouvre {
+/* La piste s'etire depuis le haut-parleur, puis le bouton rond arrive ; et l'inverse. */
+.as-vol-piste {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  transition: height 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-vol[data-tire] .as-vol-piste {
+  height: 8px;
+}
+.as-vol-piste::before,
+.as-vol-piste > i {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.28);
+  transform-origin: 0 50%;
+  animation: as-vol-piste 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.as-vol-piste > i {
+  right: auto;
+  width: calc(var(--as-vol) * 100%);
+  background: var(--brand-primary, #ff3b5c);
+}
+.as-vol-piste > b {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--as-vol) * 100%);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.4);
+  animation: as-vol-rond 0.24s cubic-bezier(0.34, 1.4, 0.64, 1) 0.1s both;
+  transition: scale 0.16s ease-out;
+}
+.as-vol[data-tire] .as-vol-piste > b {
+  scale: 1.3;
+}
+.as-vol[data-part] {
+  pointer-events: none;
+}
+.as-vol[data-part] .as-vol-piste {
+  opacity: 0;
+  transform: scaleX(0.2);
+  transform-origin: 0 50%;
+  transition: opacity 0.18s ease-in, transform 0.2s ease-in;
+}
+.as-vol-mot {
+  transition: opacity 0.2s ease-in;
+}
+.as-vol-mot[data-part] {
+  opacity: 0;
+}
+@keyframes as-vol-piste {
   from {
-    opacity: 0;
-    transform: translateY(50%) scaleX(0.3);
+    transform: scaleX(0);
   }
+}
+@keyframes as-vol-rond {
+  from {
+    transform: scale(0);
+  }
+}
+.as-touch-player .vds-time-group {
+  transition: opacity 0.2s ease-out;
 }
 .as-touch-player[data-volume] .vds-time-group {
   opacity: 0;
@@ -1338,29 +1458,6 @@ body[data-fiche-tabs] {
 }
 .as-touch-player[data-fullscreen] .as-vol-mot {
   bottom: calc(66px + env(safe-area-inset-bottom, 0px));
-}
-.as-vol input {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  margin: 0;
-  background: none;
-  -webkit-appearance: none;
-  appearance: none;
-  touch-action: none;
-}
-.as-vol input::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--brand-primary, #ff3b5c) var(--as-vol), rgb(255 255 255 / 0.28) var(--as-vol));
-}
-.as-vol input::-webkit-slider-thumb {
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
-  border-radius: 50%;
-  background: #fff;
-  -webkit-appearance: none;
 }
 .as-vol-mot {
   left: 50%;
@@ -1524,22 +1621,41 @@ body[data-fiche-tabs] {
   top: 0;
   bottom: 0;
   width: 38%;
-  gap: 4px;
-  font-size: 15px;
-  background: rgba(255, 255, 255, 0.14);
+  gap: 2px;
+  font-size: 17px;
+  filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.55));
   animation: as-gest-in 0.6s ease-out both;
 }
 .as-gest-jump[data-side="left"] {
+  --vers: -10px;
   left: 0;
-  border-radius: 0 50% 50% 0 / 0 100% 100% 0;
 }
 .as-gest-jump[data-side="right"] {
+  --vers: 10px;
   right: 0;
-  border-radius: 50% 0 0 50% / 100% 0 0 100%;
 }
 .as-gest-arrows {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  animation: as-gest-file 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes as-gest-file {
+  from {
+    transform: translateX(calc(var(--vers) * -1));
+  }
+  to {
+    transform: translateX(var(--vers));
+  }
+}
+/* Pendant un saut, rien que lui (lib/player/usePlayerGestures.ts, `seTait`). */
+.as-touch-player[data-saut] :is(.vds-controls, .as-tc, .as-tc button, .as-vol, .vds-buffering-indicator) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+.as-touch-player[data-saut] .vds-captions {
+  transform: none !important;
 }
 .as-gest-scrub {
   inset: 0;
@@ -2616,11 +2732,13 @@ body[data-fiche-tabs] {
    qui se recompose. */
 @media (max-width: 1366px) and (pointer: coarse) {
   body {
-    transition: opacity 180ms ease-out;
+    transition: opacity 340ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  /* La page se replace pendant que l'ecran tourne : elle s'estompe, sans jamais
+     disparaitre. A zero, c'etait un ecran noir (24/12/2026, Luc). */
   html[data-tourne] body {
-    opacity: 0;
-    transition: none;
+    opacity: 0.35;
+    transition: opacity 90ms ease-in;
   }
 }
 
@@ -2773,11 +2891,16 @@ body[data-fiche-tabs] {
   .as-page-thumb,
   .as-page-rail:hover .as-page-thumb,
   .as-page-rail[data-drag] .as-page-thumb {
-    left: 0;
-    width: 26px;
+    left: -6px;
+    width: 32px;
     background: none;
     pointer-events: auto;
     touch-action: none;
+  }
+  /* En haut de page, le bouton palette du profil est juste a cote. */
+  .as-page-rail[data-haut] .as-page-thumb {
+    left: 0;
+    width: 26px;
   }
   .as-page-rail[data-foot] .as-page-thumb {
     pointer-events: none;
@@ -2791,10 +2914,11 @@ body[data-fiche-tabs] {
     width: 8px;
     border-radius: 99px;
     background: rgb(255 255 255 / 0.3);
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, width 0.15s ease;
   }
   .as-page-rail[data-drag] .as-page-thumb::before {
-    background: rgb(255 255 255 / 0.55);
+    width: 12px;
+    background: rgb(255 255 255 / 0.7);
   }
 }
 /* La poignee du menu du profil, dans la marge du panneau. */
@@ -2931,12 +3055,64 @@ body[data-fiche-tabs] {
 }
 
 /* Barre en main : rien d'autre ne travaille que le defilement. */
-html[data-tire-barre] #__next *,
-html[data-tire-barre] #__next *::before,
-html[data-tire-barre] #__next *::after {
+html[data-tire-barre] .as-stat-card {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  animation-play-state: paused !important;
+}
+/* Toutes de la meme hauteur : une ligne « hors ecran » estimee par le navigateur
+   comptait ses marges deux fois (112 px pour 96), et la barre menait a cote. */
+@media (max-width: 767px), (pointer: coarse) {
+  [data-rangs] > :is(.as-list-row, .as-list-card) {
+    content-visibility: visible;
+  }
+  [data-rangs] > .as-list-row {
+    height: 96px;
+    overflow: hidden;
+  }
+  [data-rangs] > .as-list-row-compact {
+    height: 40px;
+  }
+}
+/* Ou l'on est, pendant qu'on tire la barre (components/shared/PageScrollbar.tsx). */
+.as-page-bulle {
+  position: absolute;
+  top: 0;
+  right: 44px;
+  display: flex;
+  max-width: min(62vw, 280px);
+  width: max-content;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 14px;
+  background: #22222d;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-family: var(--font-karla, Karla), sans-serif;
+  opacity: 0;
+  padding: 9px 14px;
+  pointer-events: none;
+  transition: opacity 0.16s ease-out;
+}
+.as-page-bulle[data-on] {
+  opacity: 1;
+}
+.as-page-bulle > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-page-bulle > b {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.as-page-bulle > span {
+  color: rgb(255 255 255 / 0.6);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.as-page-bulle > span:empty {
+  display: none;
 }
 /* Lignes de la liste pas encore montees (components/profile/listeFenetre.ts) : leur place,
    avec un trait par ligne. */

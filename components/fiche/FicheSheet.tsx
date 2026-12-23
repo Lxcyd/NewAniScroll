@@ -1085,7 +1085,7 @@ export default function FicheSheet() {
           </Gel>
         </div>
       ))}
-      <div ref={chrome} hidden={dort} className="as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: `calc(${navH + 20}px + ${navH ? 0 : 1} * var(--as-nav-h))` }}>
+      <div ref={chrome} data-dort={dort || undefined} className="as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: `calc(${navH + 20}px + ${navH ? 0 : 1} * var(--as-nav-h))` }}>
         <button
           ref={closeBtn}
           type="button"

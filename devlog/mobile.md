@@ -2,6 +2,32 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Sixième essai de Luc : barre de défilement, bande-annonce ×32, saut discret
+
+- **Barre de défilement « au mauvais endroit »** : trois causes. Les lignes de Ma liste
+  faisaient 96 ou 112 px selon que `content-visibility` les avait dessinées (marges
+  comptées deux fois), et Safari ne rattrape pas ces changements comme Chrome. Chaque pas
+  lançait les affiches de tout ce qu'on traversait. Et rien ne disait où l'on était.
+  Hauteur unique par vue, lignes posées dans l'image du mouvement, affiches à l'arrêt,
+  bulle de repère. Mesuré dans WebKit, 800 titres : écart au doigt 0 px, hauteur constante.
+- **Fiche blanche qui recharge** : deux causes traitées, aucune prouvée sur l'iPhone.
+  L'iframe YouTube se montait 500 px avant d'être vue, donc en traversant la fiche : elle
+  attend maintenant d'être à l'écran, page immobile. Et `_error` recharge la page une fois
+  sur un écran vide : le fond du site est posé dès le premier octet.
+- **Bande-annonce** : solution du post de Luc (Stack Overflow 79995124), sans flou. Vignette
+  devant jusqu'à ce que l'horloge ait été vue sous 0,5 s puis au-dessus. Son ×200 fige
+  Safari iOS (simulateur : mémoire égale de ×1 à ×32, page qui ne répond plus dès ×64) :
+  ×32. Reste ~3 s le voile dégradé de YouTube, qu'aucun agrandissement n'enlève.
+- **Volume iPhone** : `video.volume` est accepté puis remis à 1 juste après, d'où un curseur
+  qui ne faisait que 0 et 100 %. Le contourner (Web Audio) est impossible en HLS natif, le
+  moteur de l'iPhone : pas de curseur là-bas, il suit le doigt partout ailleurs.
+- **Croix sur la page de lecture** : celle de la fiche endormie dessous. `flex` l'emportait
+  sur `hidden`.
+- **Sélection bleue** : sur un élément non sélectionnable, iOS prend le texte voisin. Plus
+  rien ne se sélectionne au doigt, sauf champs et `data-copiable`.
+- **Rotation** : la page s'estompe à 35 % au lieu de passer à zéro.
+- **Piège** : une poignée élargie recouvre les boutons du bord (la palette du profil).
+
 ## 2026-12-23 — Cinquième essai de Luc : pages gardées, barre unique, YouTube ×8
 
 - **Retours** : au doigt, la page de départ et les deux dernières fiches restent montées,

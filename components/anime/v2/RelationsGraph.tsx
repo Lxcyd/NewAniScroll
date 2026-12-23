@@ -3300,6 +3300,7 @@ export default function RelationsGraph({
             <Icon d={open ? ICON.fullscreenExit : ICON.fullscreen} />
           </button>
           <button
+            data-depart=""
             style={gStyles.ctrlBtn}
             onClick={() => {
               setMoved(new Map());

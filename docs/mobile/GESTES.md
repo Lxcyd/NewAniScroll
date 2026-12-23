@@ -87,9 +87,24 @@ Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
   (`pointerdown`), jamais au relâchement.
 - Ses menus sont créés par lui : `useTouchMenus` leur ajoute le voile, le geste
   retour et le tirer-pour-fermer ; `mobile.css` leur donne la forme d'un panneau.
-- Volume : curseur sur Android, dans la barre, à droite du haut-parleur (`VolumeDoigt`) ;
-  le temps s'efface pendant ce moment, un second appui coupe le son. Safari iPhone ignore le volume d'un site :
-  le bouton y coupe ou remet le son, rien de plus.
+- Sauter de X secondes **pendant la lecture** ne montre que « +5 s » : `data-saut` fait taire
+  les commandes dès le premier appui sur un côté, le temps de savoir s'il y en a un second.
+- Volume : curseur dans la barre, à droite du haut-parleur (`VolumeDoigt`), qui suit le doigt ;
+  un second appui coupe le son. L'iPhone accepte `video.volume` puis le remet à 1 **juste
+  après** : il faut le relire un instant plus tard, jamais tout de suite.
+
+## Barre de défilement de la page
+
+- `PageScrollbar` tient la poignée, `lib/mobile/barre.ts` prévient la page. Une longue liste
+  pose ses lignes dans l'image même du mouvement, sans les affiches tant que le doigt bouge.
+- **Toutes les lignes d'une vue ont la même hauteur** (`[data-rangs]`, `mobile.css`) : Safari
+  ne rattrape pas, comme Chrome, un contenu qui change de taille au-dessus de l'écran.
+- La bulle dit où l'on est : `poseRepere` pour une liste, sinon le titre du bloc.
+
+## Rien ne se sélectionne à l'appui long
+
+Le texte n'est pas sélectionnable au doigt. Un texte qu'on peut vouloir copier porte
+`data-copiable`.
 - Un lecteur en iframe garde sa propre interface : aucun de ces gestes n'y passe.
 
 ## Glisser entre onglets

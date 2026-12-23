@@ -59,6 +59,9 @@ export default class AppDocument extends Document<Props> {
             sert pour ne pas tirer la source d'un lecteur connu absent. */}
         {dispo && <script dangerouslySetInnerHTML={{ __html: `window.__asDispo=${inlineJson(dispo)}` }} />}
         <script dangerouslySetInnerHTML={{ __html: EARLY_SOURCE_SCRIPT }} />
+        {/* Le fond du site des le premier octet : avant sa feuille de style, une page
+            qui se recharge restait blanche (24/12/2026, Luc). */}
+        <style dangerouslySetInnerHTML={{ __html: ":where(html){background-color:#0c0d10}" }} />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/logo.png" />
         <meta name="theme-color" content="#0c0d10" />
