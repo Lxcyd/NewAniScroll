@@ -53,3 +53,89 @@
   border-color: rgba(102, 126, 234, 0.35) !important;
   color: #818cf8 !important;
 }
+
+/* ── Fiche mobile ─────────────────────────────────────────────────────────
+   InfoPageMobile ecrit ses couleurs en dur et le chantier mobile y travaille :
+   on les vise d'ici, sans toucher au fichier. Rendue par le navigateur sur
+   cette page (le serveur envoie la version PC), donc toujours en rgb(). Si la
+   palette est adoptee, passer ces couleurs aux variables et jeter ce bloc. */
+
+/* Fond #0a0b10, fondu sous l'affiche, barre d'onglets */
+.palette [style*="background: rgb(10, 11, 16)"] {
+  background-color: #0e0e16 !important;
+}
+.palette [style*="rgba(10, 11, 16, 0.82)"] {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 14, 22, 0) 0%,
+    rgba(14, 14, 22, 0.06) 22%,
+    rgba(14, 14, 22, 0.16) 40%,
+    rgba(14, 14, 22, 0.34) 56%,
+    rgba(14, 14, 22, 0.58) 70%,
+    rgba(14, 14, 22, 0.82) 84%,
+    #0e0e16 100%
+  ) !important;
+}
+.palette :global(.as-fiche-tabs) {
+  background: #0e0e16;
+}
+.palette :global(.as-fiche-tabs)[data-colle] {
+  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0e0e16, 0 calc(var(--as-nav-h) * -1) 0 #0e0e16;
+}
+.palette :global(.as-fiche-tabs)::after {
+  background: linear-gradient(90deg, transparent, #0e0e16);
+}
+
+/* Box #161924, elements #1d2030, traits #252938 et #2f3447 */
+.palette [style*="background: rgb(22, 25, 36)"] {
+  background-color: #18181f !important;
+}
+.palette [style*="background: rgb(29, 32, 48)"] {
+  background-color: #212129 !important;
+}
+.palette [style*="background: rgb(37, 41, 56)"] {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.palette [style*="solid rgb(37, 41, 56)"] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+/* Liens externes : le trait de gauche garde la couleur du site. */
+.palette [style*="rgb(37, 41, 56) rgb(37, 41, 56) rgb(37, 41, 56)"] {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+  border-right-color: rgba(255, 255, 255, 0.08) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+.palette [style*="background: rgb(94, 100, 120)"] {
+  background-color: #6b7280 !important;
+}
+.palette [style*="solid rgb(47, 52, 71)"] {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Textes. L'espace ou le debut : ne pas prendre `background-color:`. */
+.palette [style*=" color: rgb(244, 245, 248)"],
+.palette [style^="color: rgb(244, 245, 248)"] {
+  color: #ffffff !important;
+}
+.palette [style*=" color: rgb(196, 200, 212)"],
+.palette [style^="color: rgb(196, 200, 212)"] {
+  color: #d1d5db !important;
+}
+.palette [style*=";color:#8a8fa3"],
+.palette [style*=" color: rgb(138, 143, 163)"],
+.palette [style^="color: rgb(138, 143, 163)"] {
+  color: #9ca3af !important;
+}
+.palette [style*=" color: rgb(94, 100, 120)"],
+.palette [style^="color: rgb(94, 100, 120)"] {
+  color: #6b7280 !important;
+}
+
+/* Dore de la note, PC et mobile (#f6c544 en dur des deux cotes) */
+.palette [fill="#f6c544"] {
+  fill: #fbbf24;
+}
+.palette [style*="color:#f6c544"],
+.palette [style*="color: rgb(246, 197, 68)"] {
+  color: #fbbf24 !important;
+}

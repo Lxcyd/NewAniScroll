@@ -8,7 +8,7 @@ const ANIME_ID = "21827";
 
 /** Essai de palette : la vraie fiche, recoloree par components/lab/palette.module.css.
  *  Non indexee, sans lien public. */
-export default function LabPalette(props: any) {
+export default function LabPalette({ fiche }: { fiche: any }) {
   /* Sur <body> aussi : les fenetres (OP/ED, notes, graphe plein ecran) sont
      rendues hors de ce <div>. */
   useEffect(() => {
@@ -18,7 +18,7 @@ export default function LabPalette(props: any) {
 
   return (
     <div className={styles.palette}>
-      <Fiche {...props} />
+      <Fiche {...fiche} />
       <Head>
         <meta key="robots" name="robots" content="noindex" />
       </Head>
@@ -27,5 +27,9 @@ export default function LabPalette(props: any) {
 }
 
 export async function getServerSideProps(ctx: any) {
-  return ficheProps({ ...ctx, query: { ...ctx.query, id: [ANIME_ID] } });
+  const r: any = await ficheProps({ ...ctx, query: { ...ctx.query, id: [ANIME_ID] } });
+  /* Rangees sous `fiche` : a la racine, PageCloseButton y lit `info.id` et confie
+     la page a la pop-up (adoptFiche), qui la remplace par la fiche normale sur
+     l'accueil, sans la palette. */
+  return "props" in r ? { props: { fiche: r.props } } : r;
 }
