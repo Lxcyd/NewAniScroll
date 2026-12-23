@@ -1,0 +1,8 @@
+<!doctype html><meta name=viewport content="width=device-width"><button id=b style="width:300px;height:200px">jouer</button><video id=v playsinline width=300></video><script src=hls.min.js></script><script>
+const m=new URLSearchParams(location.search).get('m');window.r={m,mms:!!window.ManagedMediaSource,hls:window.Hls&&Hls.isSupported()};
+if(m==='mp4')v.src='son.mp4';if(m==='natif')v.src='son.m3u8';if(m==='hls'){v.disableRemotePlayback=true;const h=new Hls();h.loadSource('son.m3u8');h.attachMedia(v);h.on(Hls.Events.ERROR,(e,d)=>r.err=d.details)}
+const niv=(a)=>{const d=new Float32Array(a.fftSize);a.getFloatTimeDomainData(d);return +Math.sqrt(d.reduce((x,y)=>x+y*y,0)/d.length).toFixed(4)};
+b.onclick=async()=>{const c=new(window.AudioContext||webkitAudioContext)();const s=c.createMediaElementSource(v),g=c.createGain(),a=c.createAnalyser();s.connect(g);g.connect(a);a.connect(c.destination);
+try{await Promise.all([c.resume(),v.play()])}catch(e){r.play=String(e)}
+const w=(t)=>new Promise(x=>setTimeout(x,t));await w(2500);r.plein=niv(a);g.gain.value=.2;await w(800);r.bas=niv(a);g.gain.value=1;v.currentTime=14;await w(2500);r.apresSaut=niv(a);r.t=v.currentTime;r.etat=c.state;v.volume=.5;r.volTout=v.volume;await w(300);r.volApres=v.volume;r.fini=1};
+</script>
