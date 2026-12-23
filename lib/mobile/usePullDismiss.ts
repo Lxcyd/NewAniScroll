@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useRef } from "react";
-import { SPRINGS, setOffset, springTo } from "./spring";
+import { setOffset, springTo } from "./spring";
 import { useTouchUI } from "./useTouchUI";
 
 type Options = {
@@ -11,7 +11,7 @@ type Options = {
   onProgress?: (p: number) => void;
   /** Relachee trop tot : elle est revenue en place. */
   onCancel?: () => void;
-  /** Sortie de l'ecran. */
+  /** Lachee pour de bon : appele AU LACHER, la sortie joue pendant que l'on revient. */
   onDismiss: () => void;
 };
 
@@ -89,11 +89,17 @@ export function usePullDismiss(ref: RefObject<HTMLElement>, options: Options) {
       el.setAttribute("data-pulled", "lache"); // le CSS rend taille et coins en douceur
       if (e.type === "touchend" && v > -0.2 && dy + v * 200 > h * 0.22) {
         mode = "leaving";
-        void springTo(el, h, { velocity: v, preset: SPRINGS.exit, until: h }).then(() => {
-          mode = "idle";
-          opt.current.onDismiss();
-        });
+        /* Elle part a la vitesse du doigt, sans ressort a attendre (24/12/2026, Luc :
+           « qu'elle disparaisse plus vite »). */
+        const duree = Math.min(170, Math.max(90, (h - dy) / Math.max(v, 3.4)));
+        setOffset(el, h);
+        const fini = () => void (mode = "idle");
+        el.animate([{ transform: `translate3d(0,${dy}px,0)` }, { transform: `translate3d(0,${h}px,0)` }], {
+          duration: duree,
+          easing: "cubic-bezier(0.3,0.2,0.7,1)",
+        }).finished.then(fini, fini);
         opt.current.onProgress?.(1);
+        opt.current.onDismiss();
       } else {
         mode = "idle";
         const mine = ++settle;

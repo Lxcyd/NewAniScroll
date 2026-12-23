@@ -218,7 +218,7 @@ export default function RouteSkeleton() {
       if (window.matchMedia("(pointer: coarse)").matches) {
         /* Une fiche en pop-up couvre la page figee (FicheSheet, `data-fige`) : le
            squelette se pose au-dessus d'elle, dans <body>. */
-        host.current = document.getElementById("__next")?.hasAttribute("data-fige") ? document.body : null;
+        host.current = document.querySelector("[data-fige]") ? document.body : null;
         setTarget(next);
         attendPeinture();
       }
@@ -288,7 +288,8 @@ export default function RouteSkeleton() {
         // Sous la navbar (z-[9999]) et la barre de progression, qui restent
         // visibles et identiques d'une page a l'autre ; au-dessus de tout le
         // reste de l'ancienne page.
-        zIndex: 9000,
+        // Pose dans <body> (au doigt), il passe sous la barre du bas (z-900).
+        zIndex: host.current ? 890 : 9000,
         overflow: "hidden",
         background: "#0c0d10",
       }}

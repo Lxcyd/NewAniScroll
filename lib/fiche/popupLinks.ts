@@ -22,6 +22,8 @@
  * préférence coupée.
  */
 import { useSyncExternalStore } from "react";
+import { baseGardee, LECTURE } from "@/lib/mobile/gardees";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { getFichePopup } from "@/lib/prefs/fichePopup";
 
 const ANIME_LINK = /^\/(?:en|fr)\/anime\/(\d+)(?:\/[^/?#]*)?\/?$/;
@@ -51,22 +53,24 @@ export function registerOpener(fn: Open | null) {
 /* LA FICHE OUVERTE DIRECTEMENT, ADOPTÉE (06/12/2026, Luc) : la page
    /en/anime/<id> rendue par le serveur la confie à la feuille, qui la montre
    telle quelle et charge l'accueil dessous (components/fiche/PageCloseButton). */
-type Adopt = (id: number, props: any) => void;
+/** `surPlace` : fiche atteinte depuis une page du site (lecture ouverte par un lien) ; la
+    page principale se prepare dessous sans rien ajouter a l'historique. */
+type Adopt = (id: number, props: any, surPlace?: boolean) => void;
 let adopter: Adopt | null = null;
-let adoptQueued: { id: number; props: any } | null = null;
+let adoptQueued: { id: number; props: any; surPlace?: boolean } | null = null;
 export function registerAdopter(fn: Adopt | null) {
   adopter = fn;
   if (fn && adoptQueued) {
     const q = adoptQueued;
     adoptQueued = null;
-    fn(q.id, q.props);
+    fn(q.id, q.props, q.surPlace);
   }
 }
-export function adoptFiche(id: number, props: any) {
+export function adoptFiche(id: number, props: any, surPlace = false) {
   if (!pageAllows()) return;
-  if (adopter) adopter(id, props);
+  if (adopter) adopter(id, props, surPlace);
   else {
-    adoptQueued = { id, props };
+    adoptQueued = { id, props, surPlace };
     wanted?.();
   }
 }
@@ -123,7 +127,8 @@ export function onSheetWanted(fn: (() => void) | null) {
 
 function pageAllows(): boolean {
   const p = window.location.pathname;
-  if (/^\/(?:en|fr)\/anime\/watch\//.test(p)) return false;
+  // Au doigt, la page principale est gardee sous la lecture : la fiche se pose dessus.
+  if (LECTURE.test(p) && !(isTouchUI() && baseGardee())) return false;
   return getFichePopup();
 }
 

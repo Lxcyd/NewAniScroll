@@ -25,8 +25,6 @@ const apercu = async (t, v) => {
   await t.va(BASE + "/en/search/anime");
   v("des pochettes", await t.attends(POCHETTE, 25000));
   await dors(1200);
-  // Ce que le menu demande au telephone, sans l'ouvrir.
-  await t.lis("(window.__part=null,window.__copie=null,Object.defineProperty(navigator,'share',{configurable:true,value:(d)=>{window.__part=d;return Promise.resolve()}}),Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:(x)=>{window.__copie=x;return Promise.resolve()}}}),0)");
   const id = await t.lis(`${POCHETTE}.getAttribute('data-anime-preview')`);
   const c = await t.ou(POCHETTE);
   const chemin = await t.lis("location.pathname");
@@ -38,28 +36,27 @@ const apercu = async (t, v) => {
   };
   v("l'appui long ouvre le panneau", await ouvre());
   v("sans quitter la page", (await t.lis("location.pathname")) === chemin);
-  v("aucune video montee d'avance", !(await t.lis(`!!${PANNEAU}.querySelector('iframe')`)));
-  v("titre et quatre actions", (await t.lis(`!!${PANNEAU}.querySelector('h2').textContent&&${PANNEAU}.querySelectorAll('.as-apercu-ligne').length`)) === 4);
+  const BOUTONS = `[...${PANNEAU}.querySelectorAll('.as-apercu-corps :is(button, a)')]`;
+  v("les boutons de la carte du PC, ni partager ni copier", await t.lis(`${BOUTONS}.length>=4&&!/share|copy|partager|copier/i.test(${PANNEAU}.innerText)`), await t.lis(`${BOUTONS}.map(b=>b.getAttribute('aria-label')||b.innerText.slice(0,20))`));
   v("aucune carte flottante", !(await t.lis("!!document.querySelector('.as-preview-root')")));
   await photo(t, "apercu");
-  const ligne = (n) => `(${PANNEAU}.querySelectorAll('.as-apercu-ligne')[${n}])`;
-  await t.touche(ligne(1));
-  await dors(700);
-  v("partager", (await t.lis("window.__part?.url")) === `${BASE}/en/anime/${id}`, await t.lis("window.__part"));
-  await ouvre();
-  await t.touche(ligne(2));
-  await dors(700);
-  v("copier le lien", (await t.lis("window.__copie")) === `${BASE}/en/anime/${id}`);
-  await ouvre();
-  await t.touche(ligne(3));
-  v("ajouter : l'editeur", await t.attends("document.querySelector('.list-editor-save-btn')", 8000));
+  if (await t.lis(`!!${PANNEAU}.querySelector('.as-trailer-cadre')`)) {
+    v("la bande-annonce part seule, muette", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing][data-muted]')`, 15000));
+    await dors(1500);
+    await photo(t, "apercu-video");
+    v("lumieres au bord haut", await t.lis("!!document.querySelector('.as-apercu-lumiere')?.children.length"));
+    await t.touche(`(${PANNEAU}.querySelector('.as-apercu-touches > button:last-child'))`);
+    v("le bouton du son", await t.attends(`!${PANNEAU}.querySelector('.as-trailer-player').hasAttribute('data-muted')`, 4000));
+  }
+  await t.touche(`(${PANNEAU}.querySelector('.as-apercu-corps .as-preview-iconbtn:last-of-type'))`);
+  v("liste : l'editeur", await t.attends("document.querySelector('.list-editor-save-btn')", 8000));
   await dors(900);
   await t.retour();
   v("retour : il se ferme", await t.attends("!document.querySelector('.as-sheet-root')", 5000));
   await dors(600);
   await ouvre();
-  await t.touche(ligne(0));
-  v("ouvrir : la fiche", await t.attends(`location.pathname.includes('/anime/${id}')&&document.querySelector('.as-fiche-sheet .as-fiche-tabs')`, 20000));
+  await t.touche(`(${PANNEAU}.querySelector('.as-apercu-corps a[href$="/anime/${id}"]'))`);
+  v("titre : la fiche", await t.attends(`location.pathname.includes('/anime/${id}')&&document.querySelector('.as-fiche-sheet .as-fiche-tabs')`, 20000));
   await dors(1500);
   v("le panneau est parti", !(await t.lis("!!document.querySelector('.as-sheet-root')")));
   await t.touche("([...document.querySelectorAll('.as-fiche-chrome button')].pop())");

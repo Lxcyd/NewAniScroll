@@ -66,6 +66,13 @@ export default function PageCloseButton({
     if (nav) setNavH(Math.round(nav.getBoundingClientRect().height));
     const props = (window as any).__NEXT_DATA__?.props?.pageProps;
     if (animeId && directLanding() && Number(props?.info?.id) === animeId) adoptFiche(animeId, props);
+    /* Au doigt, atteinte depuis la lecture : la page principale se prepare dessous, pour
+       que la croix et le tirage la montrent (24/12/2026, Luc). */
+    else if (animeId && isTouchUI() && nextRouter()?.isSsr === false) {
+      const r = nextRouter();
+      const siens = r.components?.[r.state?.route]?.props?.pageProps;
+      if (Number(siens?.info?.id) === animeId) adoptFiche(animeId, siens, true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

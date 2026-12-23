@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { useTranslation } from "react-i18next";
-import { SpeakerWaveIcon, SpeakerXMarkIcon } from "@heroicons/react/24/solid";
 
 /** Safari sur iPhone ignore le volume regle par un site (WebKit 241657). */
 function volumeReglable() {
@@ -14,26 +13,37 @@ const FERME_APRES_MS = 3500;
 
 /**
  * Le volume au doigt (24/12/2026, Luc : « comme YouTube »). Un appui sur le
- * haut-parleur ouvre un curseur, avec le bouton muet a cote. Sur iPhone un
- * curseur serait sans effet : le bouton coupe ou remet le son, et un mot renvoie
- * aux boutons du telephone.
+ * haut-parleur ouvre le curseur DANS la barre, colle a sa droite, a la place du temps ;
+ * un second appui coupe ou remet le son. La ou un curseur serait sans effet (iPhone) :
+ * le bouton coupe ou remet le son, et un mot renvoie aux boutons du telephone.
  */
 export default function VolumeDoigt({ playerRef }: { playerRef: React.RefObject<MediaPlayerInstance> }) {
   const { t } = useTranslation();
   const volume = useMediaState("volume", playerRef);
   const muted = useMediaState("muted", playerRef);
   const [montre, setMontre] = useState<null | "curseur" | "mot">(null);
-  const [x, setX] = useState(0);
+  const [place, setPlace] = useState({ x: 0, y: 0 });
   const boite = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
 
+  const ouvert = useRef(false);
   const ferme = () => {
     window.clearTimeout(timer.current);
+    ouvert.current = false;
+    (playerRef.current?.el as HTMLElement | null | undefined)?.removeAttribute("data-volume");
     setMontre(null);
   };
   const plusTard = (ms = FERME_APRES_MS) => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(ferme, ms);
+  };
+
+  const coupe = () => {
+    const p = playerRef.current;
+    if (!p) return;
+    const muet = p.state.muted || p.state.volume === 0;
+    if (muet && p.state.volume === 0) p.provider?.setVolume(0.5);
+    p.provider?.setMuted(!muet);
   };
 
   useEffect(() => {
@@ -53,8 +63,15 @@ export default function VolumeDoigt({ playerRef }: { playerRef: React.RefObject<
       const p = playerRef.current;
       p?.controls.show(0);
       p?.controls.hide(FERME_APRES_MS + 400);
-      setX(b.getBoundingClientRect().left - el.getBoundingClientRect().left);
-      setMontre((v) => (v ? null : "curseur"));
+      if (ouvert.current) coupe();
+      else {
+        const r = b.getBoundingClientRect();
+        const cadre = el.getBoundingClientRect();
+        setPlace({ x: r.right - cadre.left, y: cadre.bottom - (r.top + r.bottom) / 2 });
+        ouvert.current = true;
+        el.setAttribute("data-volume", "");
+        setMontre("curseur");
+      }
       plusTard();
     };
     const clic = (e: MouseEvent) => {
@@ -89,22 +106,8 @@ export default function VolumeDoigt({ playerRef }: { playerRef: React.RefObject<
     plusTard();
   };
   const niveau = muted ? 0 : volume;
-  const Icone = niveau === 0 ? SpeakerXMarkIcon : SpeakerWaveIcon;
   return (
-    <div ref={boite} className="as-vol" style={{ left: `clamp(var(--as-cote-g), ${Math.round(x)}px, calc(100% - var(--as-cote-d) - 214px))` }} data-no-gesture="" data-no-sheet-drag="">
-      <button
-        type="button"
-        aria-label={t(niveau === 0 ? "player.unmute" : "player.mute")}
-        onClick={() => {
-          const p = playerRef.current;
-          if (!p) return;
-          if (niveau === 0 && volume === 0) p.provider?.setVolume(0.5);
-          p.provider?.setMuted(niveau !== 0);
-          plusTard();
-        }}
-      >
-        <Icone className="h-6 w-6" aria-hidden />
-      </button>
+    <div ref={boite} className="as-vol" style={{ left: place.x, bottom: place.y }} data-no-gesture="" data-no-sheet-drag="">
       <input
         type="range"
         min={0}

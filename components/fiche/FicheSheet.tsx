@@ -23,6 +23,7 @@ import { readFavouriteIds } from "@/lib/anilist/favouritesCache";
 import { useRouter } from "next/router";
 import { createPortal } from "react-dom";
 import {
+  memo,
   startTransition,
   useCallback,
   useEffect,
@@ -56,9 +57,11 @@ import { PREVIEW_ATTR } from "@/lib/preview/anchor";
 import { decodeImage, heroImages, intent, isMissing, isMobileUA, loadFiche, loadFicheOrPage, newPage, readyProps, seedReady, STALE_BUILD } from "@/lib/fiche/store";
 import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
-import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
+import { handWatchToRouter, setAnimeIntent } from "@/lib/navigation/warmAnimeData";
 import { usePullDismiss } from "@/lib/mobile/usePullDismiss";
 import { basePile, indexPile } from "@/lib/mobile/pile";
+import { baseGardee, LECTURE, lectureGardee, memePage, racinePage, revient, surLecture } from "@/lib/mobile/gardees";
+import { Gel } from "@/components/mobile/PagesGardees";
 import { oublieDepart } from "@/lib/mobile/backStack";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { tire } from "./PageCloseButton";
@@ -70,6 +73,16 @@ const HOME = "/en";
 const DECODE_WAIT_MS = 150;
 
 type Loaded = { Page: ComponentType<any>; props: any };
+/** Au doigt, une fiche recouverte par une autre reste montee, cachee : y revenir est
+    immediat (24/12/2026, Luc). Une seule : Safari ferme une page trop lourde. */
+type Gardee = { id: number; loaded: Loaded; peek: AnimePeek | null; y: number };
+const GARDEES_MAX = 1;
+
+/** Une fiche gardee ne se redessine pas quand sa voisine change. */
+const Contenu = memo(function Contenu({ loaded }: { loaded: Loaded }) {
+  const { Page, props } = loaded;
+  return <Page {...props} popup />;
+});
 
 /* ── La page dessous dort (07/12/2026, docs/FICHE-POIDS-PLAN.md §A) ───── */
 
@@ -259,6 +272,16 @@ export default function FicheSheet() {
   const [error, setError] = useState<string | null>(null);
   const [mobile, setMobile] = useState(false);
   const [navH, setNavH] = useState(64);
+  const [gardees, setGardees] = useState<Gardee[]>([]);
+  /** La lecture est ouverte par-dessus : la fiche dort, montee. */
+  const [dort, setDort] = useState(false);
+  const dortRef = useRef(false);
+  dortRef.current = dort;
+  /** Defilement de la fiche endormie, et celui a remettre a la prochaine peinture. */
+  const yFiche = useRef(0);
+  const yVoulu = useRef<number | null>(null);
+  /** Ou l'on en etait dans une fiche qui n'est plus montee. */
+  const positions = useRef(new Map<number, number>());
   const depth = useRef(0); // entrées d'historique poussées par la feuille
   const sheet = useRef<HTMLDivElement>(null);
   const chrome = useRef<HTMLDivElement>(null);
@@ -277,6 +300,8 @@ export default function FicheSheet() {
   /** Son numero dans la pile (lib/mobile/pile.ts). */
   const underIdx = useRef<number | null>(null);
   openIdRef.current = openId;
+  const etatRef = useRef({ loaded, peek, gardees });
+  etatRef.current = { loaded, peek, gardees };
   const trace = useRef<Trace | null>(null);
   /* La fiche peinte est une page ouverte (lib/fiche/pages) : ses
      recommandations et son graphe se préchargent à la vue. */
@@ -350,12 +375,12 @@ export default function FicheSheet() {
   /* La page dessous est figée à sa position ; la feuille, dans le flux du
      document, défile avec la fenêtre (barre de navigation et barre de
      défilement gardent leur logique). */
-  const freeze = useCallback(() => {
-    const root = document.getElementById("__next");
+  const freeze = useCallback((y?: number) => {
+    const root = racinePage();
     returnFocus.current = document.activeElement as HTMLElement | null;
     const nav = document.querySelector(".as-navbar") as HTMLElement | null;
     setNavH(nav ? Math.round(nav.getBoundingClientRect().height) : 64);
-    savedY.current = window.scrollY;
+    savedY.current = y ?? window.scrollY;
     openAnim.current = new Promise<void>((r) => (openDone.current = r));
     if (root) {
       /* `z-index: 0` : la page figée devient un plan à elle seule, sous la
@@ -375,7 +400,7 @@ export default function FicheSheet() {
     setUnderAsleep(true);
   }, []);
   const unfreeze = useCallback((restore: boolean) => {
-    const root = document.getElementById("__next");
+    const root = racinePage();
     setUnderAsleep(false);
     if (!root || root.style.position !== "fixed") return;
     wakeUnder(root);
@@ -388,7 +413,32 @@ export default function FicheSheet() {
 
   /** Affiche la fiche `id` (sans toucher à l'historique). */
   const show = useCallback(
-    (id: number, fallbackTitle: string | null = null) => {
+    (id: number, fallbackTitle: string | null = null, retour = false) => {
+      const avant = openIdRef.current;
+      const doigt = isTouchUI();
+      if (doigt) {
+        const e = etatRef.current;
+        const g = retour ? e.gardees.find((x) => x.id === id) : null;
+        if (g) {
+          /* Retour a la fiche d'avant : elle est la, a sa place. */
+          openSeq.current++;
+          yVoulu.current = g.y;
+          setOpenId(id);
+          setPeek(g.peek);
+          setLoaded(g.loaded);
+          setError(null);
+          setGardees([]);
+          background();
+          window.dispatchEvent(new CustomEvent("aniscroll:virtual-page", { detail: window.location.pathname }));
+          return;
+        }
+        if (avant != null && avant !== id) {
+          const y = dortRef.current ? yFiche.current : window.scrollY;
+          positions.current.set(avant, y);
+          setGardees(!retour && e.loaded ? [{ id: avant, loaded: e.loaded, peek: e.peek, y }, ...e.gardees.filter((x) => x.id !== id)].slice(0, GARDEES_MAX) : []);
+        }
+        yVoulu.current = retour ? positions.current.get(id) ?? 0 : 0;
+      }
       const seq = ++openSeq.current;
       const tr: Trace = { id, t0: performance.now() };
       const at = () => Math.round(performance.now() - tr.t0);
@@ -410,7 +460,7 @@ export default function FicheSheet() {
       setPeek(peekFor(id, pref, fallbackTitle));
       setLoaded(null);
       setError(null);
-      if (sheet.current) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      if (sheet.current && !doigt) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
       window.dispatchEvent(new CustomEvent("aniscroll:virtual-page", { detail: window.location.pathname }));
 
       if (!peekPreview(id) && !pre) {
@@ -474,7 +524,7 @@ export default function FicheSheet() {
   /** Ouvre (ou remplace) la fiche et pousse son URL. */
   const open = useCallback(
     (id: number, from?: HTMLAnchorElement | null) => {
-      if (id === openIdRef.current) return;
+      if (id === openIdRef.current && !dortRef.current) return;
       // Fiche adoptée dont l'accueil n'est pas encore dessous : on le charge
       // d'abord, la nouvelle fiche s'empile ensuite (comme depuis l'accueil).
       if (adopting.current) {
@@ -483,10 +533,14 @@ export default function FicheSheet() {
         return;
       }
       const prefix = /^\/fr(\/|$)/.test(window.location.pathname) ? "/fr" : "/en";
+      /* Depuis la lecture, au doigt : la page principale revient dessous et la fiche
+         se pose dessus, comme depuis elle. */
+      const b = surLecture() ? baseGardee() : null;
+      if (b) revient(false);
       if (openIdRef.current == null) {
-        under.current = nextRouter()?.asPath ?? window.location.pathname;
-        underKey.current = window.history.state?.key ?? null;
-        underIdx.current = indexPile();
+        under.current = b?.as ?? nextRouter()?.asPath ?? window.location.pathname;
+        underKey.current = b ? b.cle : window.history.state?.key ?? null;
+        underIdx.current = b?.idx ?? indexPile();
       }
       /* Un état que le routeur de Next comprend : Retour depuis une AUTRE page
          y ramène la vraie fiche. `fichePopup` et `under` disent qu'elle est à
@@ -505,7 +559,11 @@ export default function FicheSheet() {
         `${prefix}/anime/${id}`,
       );
       depth.current++;
-      if (openIdRef.current == null) freeze();
+      if (openIdRef.current == null) freeze(b?.y);
+      if (dortRef.current) {
+        setDort(false);
+        if (id === openIdRef.current) return void (yVoulu.current = 0);
+      }
       const title = from?.getAttribute("aria-label") || from?.getAttribute("title") || from?.textContent?.trim().split("\n")[0] || null;
       show(id, title && title.length < 120 ? title : null);
     },
@@ -532,7 +590,7 @@ export default function FicheSheet() {
   const afterAdopt = useRef<(() => void)[]>([]);
   const adoptY = useRef(0);
   const adopt = useCallback(
-    async (id: number, props: any) => {
+    async (id: number, props: any, surPlace = false) => {
       if (openIdRef.current != null || adopting.current) return;
       let Page: ComponentType<any>;
       try {
@@ -546,7 +604,8 @@ export default function FicheSheet() {
       adopting.current = true;
       setSheetCovering(true);
       adoptY.current = window.scrollY;
-      under.current = HOME;
+      const dessous = (surPlace && basePile()?.adresse) || HOME;
+      under.current = dessous;
       newPage();
       setPeek(peekFor(id, pref, null));
       setLoaded({ Page, props });
@@ -560,9 +619,11 @@ export default function FicheSheet() {
       };
       const done = () => {
         off();
-        underKey.current = window.history.state?.key ?? null;
-        underIdx.current = indexPile();
-        window.history.pushState(
+        const sous = nextRouter()?.asPath ?? dessous;
+        under.current = sous;
+        underKey.current = surPlace ? null : window.history.state?.key ?? null;
+        underIdx.current = surPlace ? null : indexPile();
+        window.history[surPlace ? "replaceState" : "pushState"](
           {
             __N: true,
             url: `${ROUTE}?id=${id}`,
@@ -570,7 +631,7 @@ export default function FicheSheet() {
             options: {},
             key: Math.random().toString(36).slice(2, 10),
             fichePopup: id,
-            under: HOME,
+            under: sous,
           },
           "",
           href,
@@ -578,7 +639,7 @@ export default function FicheSheet() {
         depth.current = 1;
         // L'accueil se montre depuis son haut à la fermeture.
         savedY.current = 0;
-        const root = document.getElementById("__next");
+        const root = racinePage();
         if (root?.style.position === "fixed") {
           root.style.top = "0px";
           root.style.setProperty("--as-fige-y", "0");
@@ -613,14 +674,14 @@ export default function FicheSheet() {
         r.events.on("routeChangeError", fail);
         // L'accueil se charge SOUS la feuille : aucun fondu de page a jouer.
         skipNextPageTransition();
-        r.replace(HOME, undefined, { scroll: false }).catch(fail);
+        r.replace(dessous, undefined, { scroll: false }).catch(fail);
       };
       const idle = () => {
         const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: any) => number) | undefined;
         if (ric) ric(go, { timeout: 4000 });
         else window.setTimeout(go, 1500);
       };
-      const onLoad = () => window.setTimeout(idle, 800);
+      const onLoad = () => window.setTimeout(surPlace ? go : idle, surPlace ? 250 : 800);
       adoptWait.current = true;
       afterAdopt.current = [];
       adoptNow.current = go;
@@ -649,6 +710,9 @@ export default function FicheSheet() {
     setOpenId(null);
     setLoaded(null);
     setPeek(null);
+    setGardees([]);
+    setDort(false);
+    positions.current.clear();
     background();
   }, []);
   const finish = useCallback(() => {
@@ -656,9 +720,13 @@ export default function FicheSheet() {
     closing.current = true;
     openSeq.current++;
     depth.current = 0;
-    wakeUnder(document.getElementById("__next"));
+    wakeUnder(racinePage());
     const el = sheet.current;
     if (!el) return reset();
+    // Tiree : elle est deja en train de sortir de l'ecran.
+    if (el.getAttribute("data-pulled") === "lache") {
+      return void Promise.all(el.getAnimations().filter((a) => !(a instanceof CSSTransition)).map((a) => a.finished)).then(reset, reset);
+    }
     const opts = { duration: 120, easing: "ease-in", fill: "forwards" as const };
     chrome.current?.animate([{ opacity: 1 }, { opacity: 0 }], opts);
     el.animate([{ opacity: 1 }, { opacity: 0 }], opts).finished.then(reset, reset);
@@ -684,6 +752,15 @@ export default function FicheSheet() {
         window.history.go(-pas);
         return;
       }
+      // Aucune page principale dans l'historique (lecture ouverte par un lien) : celle
+      // que l'on a preparee dessous prend la place de la fiche.
+      const e = nextRouter()?.state;
+      if (e && memePage(e.asPath, under.current)) {
+        const q = new URLSearchParams(e.query as any).toString();
+        underKey.current = Math.random().toString(36).slice(2, 10);
+        window.history.replaceState({ __N: true, url: e.pathname + (q ? `?${q}` : ""), as: e.asPath, options: {}, key: underKey.current }, "", e.asPath);
+        return finish();
+      }
     }
     if (depth.current > 1) window.history.back();
     else if (depth.current > 0) window.history.go(-depth.current);
@@ -691,17 +768,22 @@ export default function FicheSheet() {
   }, [finish]);
   const closeRef = useRef(close);
   closeRef.current = close;
+  useEffect(() => {
+    const ferme = () => openIdRef.current != null && !dortRef.current && closeRef.current();
+    window.addEventListener("aniscroll:ferme-fiche", ferme);
+    return () => window.removeEventListener("aniscroll:ferme-fiche", ferme);
+  }, []);
 
   /* Au doigt : tirer la fiche vers le bas la ferme (docs/mobile/GESTES.md). La
      page dessous se reveille des que le doigt la decouvre. */
   usePullDismiss(sheet, {
-    active: openId != null,
+    active: openId != null && !dort,
     onStart: () => {
       // Rien a montrer dessous tant que l'accueil n'y est pas, ni pendant un fondu.
       if (adopting.current || closing.current) return false;
       const el = sheet.current;
       if (!el || el.getAnimations().some((a) => a.playState === "running")) return false;
-      reveille(document.getElementById("__next"));
+      reveille(racinePage());
       el.setAttribute("data-pulled", "");
     },
     onProgress: (p) => {
@@ -719,10 +801,10 @@ export default function FicheSheet() {
      pixel). Seulement quand la fiche est posee en haut, d'ou elle se tire ; plus
      bas elle se rendort, le telephone a besoin de cette memoire. */
   useEffect(() => {
-    if (!loaded || !isTouchUI()) return;
+    if (!loaded || dort || !isTouchUI()) return;
     let timer = 0;
     const regarde = () => {
-      const root = document.getElementById("__next");
+      const root = racinePage();
       if (!root || adopting.current || closing.current || sheet.current?.hasAttribute("data-pulled")) return;
       if (window.scrollY < window.innerHeight * 0.5) reveille(root);
       else if (window.scrollY > window.innerHeight * 1.5) sleepUnder(root);
@@ -737,7 +819,15 @@ export default function FicheSheet() {
       window.clearTimeout(timer);
       window.removeEventListener("scroll", plusTard);
     };
-  }, [loaded]);
+  }, [loaded, dort]);
+  /* Au doigt, chaque fiche a sa position : la remettre avant la peinture. */
+  useLayoutEffect(() => {
+    if (openId == null || dort || yVoulu.current == null) return;
+    window.scrollTo({ top: yVoulu.current, behavior: "instant" as ScrollBehavior });
+    if (loaded) yVoulu.current = null;
+    // Ce qui depend du defilement (assombrissement, barre) se recalcule.
+    window.dispatchEvent(new Event("scroll"));
+  }, [openId, loaded, dort]);
   // Tiree depuis une fiche ouverte par une autre : celle d'avant revient en place.
   useLayoutEffect(() => {
     const el = sheet.current;
@@ -754,19 +844,55 @@ export default function FicheSheet() {
     const handler = () => {
       const st = window.history.state;
       const here = router.asPath;
+      const doigt = isTouchUI();
+      const b = doigt && surLecture() ? baseGardee() : null;
+      if (b) {
+        if (st?.fichePopup && memePage(st.under, b.as)) {
+          // De la lecture a la fiche qu'elle couvrait.
+          revient(false);
+          const id = Number(st.fichePopup);
+          if (openIdRef.current == null) {
+            under.current = b.as;
+            underKey.current = b.cle;
+            underIdx.current = b.idx;
+            freeze(b.y);
+          }
+          depth.current = Math.max(1, indexPile() - (underIdx.current ?? indexPile() - 1));
+          setDort(false);
+          if (id === openIdRef.current) yVoulu.current = yFiche.current;
+          else show(id, null, true);
+          return false;
+        }
+        if (st && !st.fichePopup && memePage(st.as, b.as)) {
+          // De la lecture a la page principale.
+          revient(true);
+          if (openIdRef.current != null) {
+            openSeq.current++;
+            depth.current = 0;
+            reset();
+          } else window.scrollTo({ top: b.y, behavior: "instant" as ScrollBehavior });
+          return false;
+        }
+      }
+      if (doigt && LECTURE.test(st?.as ?? "")) {
+        // Vers la lecture : la fiche s'endormira (`onStart`), et ses donnees sont la.
+        const l = lectureGardee();
+        if (l && memePage(l.as, st.as)) handWatchToRouter(l.as, l.props, 10_000);
+        return true;
+      }
       // Une fiche à nous, au-dessus de la page qui est là : on la montre ici.
-      if (st?.fichePopup && st.under === here) {
+      if (st?.fichePopup && (doigt ? memePage(st.under, here) : st.under === here)) {
         if (openIdRef.current == null) {
           under.current = st.under;
           freeze();
         }
         depth.current = Math.max(1, depth.current - 1);
-        show(Number(st.fichePopup));
+        show(Number(st.fichePopup), null, true);
         return false;
       }
       if (openIdRef.current != null) {
         // Revenu sur la page dessous : on ferme, sans navigation.
-        if (st?.key && st.key === underKey.current) {
+        if ((st?.key && st.key === underKey.current) || (doigt && memePage(st?.as, under.current))) {
           finish();
           return false;
         }
@@ -792,7 +918,7 @@ export default function FicheSheet() {
      on ferme. */
   useEffect(() => {
     const onPop = () => {
-      if (openIdRef.current == null || window.history.state?.fichePopup) return;
+      if (openIdRef.current == null || dortRef.current || surLecture() || window.history.state?.fichePopup) return;
       const st = window.history.state;
       if (!st?.key || st.key === underKey.current) finish();
     };
@@ -802,8 +928,25 @@ export default function FicheSheet() {
 
   /* Une vraie navigation (lecture, profil…) : la feuille s'en va tout de suite. */
   useEffect(() => {
-    const onStart = () => {
+    const onStart = (url: string, o?: { shallow?: boolean }) => {
       if (openIdRef.current == null) return;
+      if (isTouchUI() && LECTURE.test(url) && !adopting.current) {
+        /* La lecture passe devant : la fiche et la page principale restent, endormies. */
+        if (dortRef.current || o?.shallow) return;
+        yFiche.current = window.scrollY;
+        const endort = () => {
+          router.events.off("beforeHistoryChange", endort);
+          router.events.off("routeChangeError", rate);
+          setDort(true);
+        };
+        const rate = () => {
+          router.events.off("beforeHistoryChange", endort);
+          router.events.off("routeChangeError", rate);
+        };
+        router.events.on("beforeHistoryChange", endort);
+        router.events.on("routeChangeError", rate);
+        return;
+      }
       if (adopting.current) {
         // Notre propre `replace` vers l'accueil.
         if (!adoptWait.current) return;
@@ -835,7 +978,7 @@ export default function FicheSheet() {
   }, [router, unfreeze, reset]);
 
   useEffect(() => {
-    if (openId == null) return;
+    if (openId == null || dort) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector("[role=dialog]:not(.as-fiche-sheet)")) close();
     };
@@ -845,7 +988,7 @@ export default function FicheSheet() {
     const onFocus = (e: FocusEvent) => {
       const el = e.target as Element | null;
       if (!el || sheet.current?.contains(el) || chrome.current?.contains(el) || el.closest?.("[role=dialog]")) return;
-      if (document.getElementById("__next")?.contains(el)) closeBtn.current?.focus({ preventScroll: true });
+      if (racinePage()?.contains(el)) closeBtn.current?.focus({ preventScroll: true });
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
@@ -853,7 +996,7 @@ export default function FicheSheet() {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("focusin", onFocus);
     };
-  }, [openId, close]);
+  }, [openId, dort, close]);
 
   useEffect(() => () => unfreeze(true), [unfreeze]);
 
@@ -896,19 +1039,28 @@ export default function FicheSheet() {
   const ready = readyProps(openId);
   const title = loaded?.props?.info?.title ? pickTitle(loaded.props.info.title, pref) : peek?.title;
 
+  const doigt = isTouchUI();
+  const etat = Page && loaded ? "page" : error ? "error" : peek && !mobile && ready?.info ? "head" : "skeleton";
+  const CLASSE = `${heroStyles.page} as-fiche-sheet relative min-h-screen`;
+
   return createPortal(
     <>
       <div
+        // Au doigt, une boite par fiche : celle que l'on quitte garde la sienne.
+        key={doigt ? openId : "feuille"}
         ref={sheet}
-        role="dialog"
-        aria-modal="true"
+        role={dort ? undefined : "dialog"}
+        aria-modal={dort ? undefined : "true"}
         aria-label={title || "Fiche"}
-        className={`${heroStyles.page} as-fiche-sheet relative min-h-screen`}
-        data-state={Page && loaded ? "page" : error ? "error" : peek && !mobile && ready?.info ? "head" : "skeleton"}
+        className={CLASSE}
+        data-state={etat}
+        data-gardee={dort ? "" : undefined}
+        style={dort ? { top: -yFiche.current } : undefined}
       >
+        <Gel actif={dort}>
         <Navbar info={loaded?.props?.info ?? ready?.info} />
         {Page && loaded ? (
-          <Page key={openId} {...loaded.props} popup />
+          <Contenu key={openId} loaded={loaded} />
         ) : error ? (
           <div className="grid min-h-screen place-items-center p-10 text-center font-karla text-white/70">
             <div>
@@ -923,8 +1075,17 @@ export default function FicheSheet() {
         ) : peek ? (
           <AnimeSkeleton peek={peek} mobile={mobile} />
         ) : null}
+        </Gel>
       </div>
-      <div ref={chrome} className="as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: `calc(${navH + 20}px + ${navH ? 0 : 1} * var(--as-nav-h))` }}>
+      {gardees.map((g) => (
+        <div key={g.id} className={CLASSE} data-state="page" data-gardee="" aria-hidden style={{ top: -g.y }}>
+          <Gel actif>
+            <Navbar info={g.loaded.props?.info} />
+            <Contenu key={g.id} loaded={g.loaded} />
+          </Gel>
+        </div>
+      ))}
+      <div ref={chrome} hidden={dort} className="as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[9991] flex items-center gap-2" style={{ top: `calc(${navH + 20}px + ${navH ? 0 : 1} * var(--as-nav-h))` }}>
         <button
           ref={closeBtn}
           type="button"
@@ -935,7 +1096,7 @@ export default function FicheSheet() {
           {X_ICON}
         </button>
       </div>
-      <PageScrollbar />
+      {!dort && <PageScrollbar />}
     </>,
     document.body,
   );

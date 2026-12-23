@@ -48,6 +48,8 @@ type Props = {
   /** Faux : pas de petit trait en haut, quand le panneau commence par une image.
       Il se tire quand meme. */
   handle?: boolean;
+  /** Derriere le contenu, libre de depasser du panneau (lumieres). */
+  behind?: ReactNode;
   /** Poignee de defilement a tirer, quand le contenu depasse. */
   grip?: boolean;
 };
@@ -89,6 +91,7 @@ export default function Sheet({
   underKeyboard = false,
   grip: showGrip = false,
   handle = true,
+  behind,
 }: Props) {
   const exitedRef = useRef(onExited);
   exitedRef.current = onExited;
@@ -407,6 +410,7 @@ export default function Sheet({
     >
       <div ref={veil} className="as-sheet-veil" onClick={() => dismissible && requestClose()} />
       <div ref={panel} tabIndex={-1} className={`as-sheet${fill ? " as-sheet-fill" : ""}`} style={maxHeight ? ({ "--as-sheet-max": maxHeight } as React.CSSProperties) : undefined}>
+        {behind}
         <div data-sheet-grip="" className={bareHeader ? "absolute inset-x-0 top-0 z-20" : "shrink-0"}>
           {handle && <span className="as-sheet-handle" aria-hidden />}
           {title != null && title !== false && (

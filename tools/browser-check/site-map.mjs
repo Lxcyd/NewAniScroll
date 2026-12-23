@@ -58,6 +58,8 @@ export const REDIRECTIONS = { "/": "accueil", "/donate": "Ko-fi", "/changelogs":
 /** Panneaux, fenetres et menus : [nom, fichier, ou on l'ouvre]. */
 export const PANNEAUX = [
   ["Fiche en panneau", "components/fiche/FicheSheet.tsx", "toute carte"],
+  ["Aperçu à l'appui long", "components/shared/HoverPreview/PreviewSheet.tsx", "appui long sur une carte"],
+  ["Bande-annonce en plein écran", "components/anime/v2/TrailerTile.tsx", "fiche"],
   ["Recherche rapide", "components/shared/searchPalette.tsx", "onglet Recherche"],
   ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
   ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],

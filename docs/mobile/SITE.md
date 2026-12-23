@@ -154,6 +154,8 @@ flowchart LR
 | Panneau | Ouvert depuis | Mobile |
 | --- | --- | --- |
 | [Fiche en panneau](../../components/fiche/FicheSheet.tsx) | toute carte | vu |
+| [Aperçu à l'appui long](../../components/shared/HoverPreview/PreviewSheet.tsx) | appui long sur une carte | vu |
+| [Bande-annonce en plein écran](../../components/anime/v2/TrailerTile.tsx) | fiche | vu |
 | [Recherche rapide](../../components/shared/searchPalette.tsx) | onglet Recherche | vu |
 | [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | vu |
 | [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |

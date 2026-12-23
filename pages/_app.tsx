@@ -20,6 +20,8 @@ import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
+import PagesGardees from "@/components/mobile/PagesGardees";
+import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
 import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -998,7 +1000,7 @@ export default function App({
                     <RouteSkeleton />
                   </AfterLoad>
                   <FicheSheetGate />
-                  <Component {...pageProps} />
+                  <PagesGardees Component={Component} pageProps={pageProps} router={router} />
                   {/* Vercel Web Analytics — free, beacon-based, doesn't count
                       against the Hobby function quota and gives us per-page
                       visitor stats on the Vercel dashboard. Replaces / lives
@@ -1012,6 +1014,7 @@ export default function App({
                       balise envoyee en fin de page : aucun CPU Fluid. */}
                   {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && <SpeedInsights />}
                 </div>
+                <BarreOnglets />
               </SkeletonTheme>
           </WatchPageProvider>
         </SearchProvider>

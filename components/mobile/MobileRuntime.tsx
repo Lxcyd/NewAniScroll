@@ -4,6 +4,7 @@ import "@/lib/mobile/backStack"; // doit s'inscrire avant le routeur de Next
 import { installPressFeedback } from "@/lib/mobile/pressFeedback";
 import { installPageMotion } from "@/lib/mobile/pageMotion";
 import { installDialogLock } from "@/lib/mobile/dialogLock";
+import { installGardees } from "@/lib/mobile/gardees";
 import { installRotation } from "@/lib/mobile/viewport";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 
@@ -17,6 +18,7 @@ export default function MobileRuntime() {
   useEffect(() => (touch ? installPressFeedback() : undefined), [touch]);
   useEffect(() => (touch ? installRotation() : undefined), [touch]);
   useEffect(() => (touch ? installDialogLock() : undefined), [touch]);
+  useEffect(() => (touch ? installGardees() : undefined), [touch]);
   useEffect(() => (touch ? installPageMotion() : undefined), [touch]);
   useEffect(() => {
     try {

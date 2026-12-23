@@ -2,6 +2,29 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Cinquième essai de Luc : pages gardées, barre unique, YouTube ×8
+
+- **Retours** : au doigt, la page de départ et les deux dernières fiches restent montées,
+  endormies (`lib/mobile/gardees.ts`, `PagesGardees`). Revenir de la vidéo ne demande
+  plus rien au réseau. Au-delà de deux fiches, elles se reconstruisent depuis la mémoire.
+- **Barre du bas** : une seule, rendue par `_app` (`BarreOnglets`), jamais remontée.
+- **Bouton pause de YouTube** : deux causes. Le lecteur repassait à sa taille réelle quand
+  l'iPhone refusait le son, et ×4 laissait le bouton lisible. Maintenant ×8 dès le départ,
+  petit flou au centre 5 s, et l'image fixe couvre tout retour à la taille réelle. Un
+  trait d'un pixel (le bas du voile de YouTube) passe sous le même flou.
+- **Assombrissement de la fiche** : calculé en JS. L'animation CSS liée au défilement se
+  perdait quand la page changeait de hauteur.
+- **Graphe** : se glisse au premier contact, images comprises. À son bord, le geste
+  suivant fait défiler la page. Remplace « un appui le prend ».
+- **Listes longues** : seules les lignes proches de l'écran existent (`listeFenetre.ts`,
+  83 sur 800). Profil : tous les blocs se préparent, un par image, une fois la page calme.
+- **Appui long** : contenu de la carte PC (`PreviewBody`, commun aux deux).
+- **PC** : le carrousel prend l'affiche du téléphone, cadrée à 20 % du haut. Rien d'autre.
+- **Piège** : la barre étant hors des pages, un plein écran (studio du profil) doit poser
+  `as-scene-nav-hidden` pour la cacher.
+- **Piège de banc** : plus de trois Chrome à la fois inventent des échecs.
+- À confirmer sur l'iPhone : mémoire (×8 et pages gardées), son, bouton YouTube, fluidité.
+
 ## 2026-12-23 — Quatrième essai de Luc : pile de pages, bande-annonce, appui long
 
 - **Pile** (`lib/mobile/pile.ts`) : chaque entrée d'historique porte un numéro

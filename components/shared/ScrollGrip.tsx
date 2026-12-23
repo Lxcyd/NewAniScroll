@@ -21,10 +21,20 @@ export default function ScrollGrip({ target }: { target: RefObject<HTMLElement> 
     let h = 0; // hauteur du rail
     let t = 0; // hauteur de la poignee
     let max = 0;
+    let image = 0; // defilement demande, une fois par image
+    let mesurer = 0;
+    let vers = 0;
+    const tenue = () => r.hasAttribute("data-drag");
+    const pose = (y: number) => {
+      th.style.transform = `translate3d(0,${y}px,0)`;
+    };
     const place = () => {
-      th.style.transform = `translate3d(0,${max > 0 ? (Math.min(max, Math.max(0, el.scrollTop)) / max) * (h - t) : 0}px,0)`;
+      if (tenue()) return; // en main, elle suit le doigt
+      pose(max > 0 ? (Math.min(max, Math.max(0, el.scrollTop)) / max) * (h - t) : 0);
     };
     const measure = () => {
+      mesurer = 0;
+      if (tenue()) return;
       h = el.clientHeight - 8;
       max = el.scrollHeight - el.clientHeight;
       const on = max > 24 && h > 80;
@@ -47,13 +57,27 @@ export default function ScrollGrip({ target }: { target: RefObject<HTMLElement> 
       r.setAttribute("data-drag", "");
     };
     const move = (e: PointerEvent) => {
-      if (r.hasAttribute("data-drag")) el.scrollTop = s0 + ((e.clientY - y0) / Math.max(1, h - t)) * max;
+      if (!tenue()) return;
+      vers = Math.min(max, Math.max(0, s0 + ((e.clientY - y0) / Math.max(1, h - t)) * max));
+      pose((vers / max) * (h - t));
+      if (!image)
+        image = requestAnimationFrame(() => {
+          image = 0;
+          el.scrollTop = vers;
+        });
     };
-    const up = () => r.removeAttribute("data-drag");
-    const ro = new ResizeObserver(measure);
+    /* La liste a pu grandir pendant le geste : tout se remesure au lacher. */
+    const up = () => {
+      r.removeAttribute("data-drag");
+      plusTard();
+    };
+    const plusTard = () => {
+      if (!mesurer) mesurer = requestAnimationFrame(measure);
+    };
+    const ro = new ResizeObserver(plusTard);
     ro.observe(el);
     /* Le contenu change de hauteur sans que la liste en change. */
-    const mo = new MutationObserver(measure);
+    const mo = new MutationObserver(plusTard);
     mo.observe(el, { childList: true, subtree: true });
     el.addEventListener("scroll", place, { passive: true });
     th.addEventListener("pointerdown", down);
@@ -62,6 +86,8 @@ export default function ScrollGrip({ target }: { target: RefObject<HTMLElement> 
     th.addEventListener("pointercancel", up);
     measure();
     return () => {
+      cancelAnimationFrame(image);
+      cancelAnimationFrame(mesurer);
       ro.disconnect();
       mo.disconnect();
       el.removeEventListener("scroll", place);

@@ -19,6 +19,7 @@ import {
 import { lazyBlock } from "./widgets/lazy";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { apresChargement } from "@/lib/ui/afterLoad";
 /* Le panneau de réglages n'existe qu'en édition : son code (et celui de ses
    listes déroulantes) se charge à l'entrée en édition, pas avec la page
    (26/11/2026, passe vitesse). */
@@ -282,6 +283,17 @@ export default function WidgetGrid({
   const [waveDone, setWaveDone] = useState(false);
   const [, waveTick] = useState(0);
   const [scrolled, setScrolled] = useState(false);
+  /* AU DOIGT, TOUT SE PREPARE DES QUE LA PAGE EST CALME (24/12/2026, Luc : des widgets
+     vides ou lents quand on tire la barre) : un par image, apres le chargement. */
+  const [calme, setCalme] = useState(false);
+  useEffect(() => {
+    if (!touch) return;
+    let vivant = true;
+    void apresChargement().then(() => vivant && setCalme(true));
+    return () => {
+      vivant = false;
+    };
+  }, [touch]);
   const dragRef = useRef<Drag | null>(null);
   /* Le rectangle de DÉPART, en unités de grille, plus le mode. Le rendu en a
      besoin — la taille qui suit le curseur se calcule à partir de lui — et un
@@ -953,7 +965,7 @@ export default function WidgetGrid({
         }
         if (!r && queue.length) pump();
       },
-      { rootMargin: scrolled ? "150% 0px" : "50% 0px" },
+      { rootMargin: calme ? "100000px 0px" : scrolled ? "150% 0px" : "50% 0px" },
     );
     for (const card of Array.from(host.querySelectorAll<HTMLElement>("[data-widget]")))
       if (!wave.current.has(card.dataset.widget!)) io.observe(card);
@@ -962,7 +974,7 @@ export default function WidgetGrid({
       cancelAnimationFrame(r);
       clearTimeout(t);
     };
-  }, [waiting, scrolled, editing, gridIds]);
+  }, [waiting, scrolled, calme, editing, gridIds]);
 
   /* LES REGLAGES AU DOIGT : tout ce que portent les coins de la carte, en un
      panneau. Nom, taille, contenu, reglages, retrait. */

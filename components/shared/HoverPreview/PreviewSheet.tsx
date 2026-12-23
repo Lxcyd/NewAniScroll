@@ -1,27 +1,24 @@
 import { useRouter } from "next/router";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowTopRightOnSquareIcon, LinkIcon, PlusIcon, ShareIcon } from "@heroicons/react/24/outline";
 
 import Sheet from "@/components/mobile/Sheet";
-import { statusLabel } from "@/components/anime/v2/helpers";
-import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { peekLocalEntry } from "@/lib/list/localList";
-import { notify } from "@/lib/notifications/noticeStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { isTrailerBlocked } from "@/lib/preview/trailerBlocked";
+import PreviewBody from "./PreviewBody";
 
 const TrailerTile = dynamic(() => import("@/components/anime/v2/TrailerTile"), { ssr: false });
 const ListEditor = dynamic(() => import("@/components/shared/listEditor"), { ssr: false });
 
 /**
- * L'appui long sur un anime, au doigt (24/12/2026, Luc : « j'ai envie d'ouvrir
- * l'anime pour pouvoir le partager »). Un panneau du bas a la place de la carte
- * flottante du PC : l'image et sa bande-annonce, qui ne part que si on la lance,
- * puis ce qu'offre le menu d'un lien.
+ * L'appui long sur un anime, au doigt : la carte du PC, montee du bas de l'ecran
+ * (24/12/2026, Luc : « la meme interface »). Meme contenu (PreviewBody), la
+ * bande-annonce qui part seule et sans le son, et les lumieres d'ambiance sur le bord
+ * haut du panneau, le seul par ou elles puissent sortir.
  */
 export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: () => void }) {
   const { t } = useTranslation();
@@ -29,6 +26,7 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
   const pref = useTitlePref();
   const router = useRouter();
   const [vue, setVue] = useState<"apercu" | "liste" | "fini">("apercu");
+  const [lumiere, setLumiere] = useState<HTMLElement | null>(null);
   const [data, setData] = useState<PreviewData | null>(() => peekPreview(id) ?? null);
   useEffect(() => {
     let vivant = true;
@@ -37,74 +35,51 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
       vivant = false;
     };
   }, [id]);
+  /* L'iframe attend que le panneau soit en place : la monter pendant qu'il monte le
+     faisait saccader. */
+  const [pose, setPose] = useState(false);
+  useEffect(() => {
+    const tm = window.setTimeout(() => setPose(true), 380);
+    return () => window.clearTimeout(tm);
+  }, []);
 
   const title = data?.title ? pickTitle(data.title, pref) || "" : "";
-  const resume = useTranslatedText(data?.description ?? "");
   const bloquee = !!data?.trailer?.id && isTrailerBlocked(data.trailer.id);
   const image = data?.bannerImage ?? data?.coverImage?.extraLarge ?? data?.coverImage?.large ?? null;
   const entry = peekLocalEntry(id);
-  const adresse = () => `${window.location.origin}/en/anime/${id}`;
-  const fini = () => setVue("fini");
 
-  const copie = () => {
-    import("@/lib/badges/facts").then((f) => f.recordFlag("copyLink")).catch(() => {});
-    navigator.clipboard
-      ?.writeText(adresse())
-      .then(() => notify.success(t("anime.linkCopied")))
-      .catch(() => {});
-    fini();
+  /* Un panneau garde ses clics pour lui, et la fiche en pop-up y lirait un refus
+     (lib/fiche/popupLinks) : les liens de la carte passent par le routeur. */
+  const suis = (e: MouseEvent) => {
+    const lien = (e.target as Element).closest("a[href]");
+    if (!lien) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void router.push(lien.getAttribute("href")!);
+    setVue("fini");
   };
-  const partage = () => {
-    if (!navigator.share) return copie();
-    import("@/lib/badges/facts").then((f) => f.recordFlag("copyLink")).catch(() => {});
-    navigator.share({ title, url: adresse() }).then(fini, () => {});
-  };
-
-  const infos = data
-    ? [data.format?.replace(/_/g, " "), data.seasonYear, data.episodes ? t("preview.episodeCount", { count: data.episodes }) : null, data.status ? statusLabel(t, data.status) : null].filter(Boolean)
-    : [];
 
   return (
     <>
       <Sheet
         open={vue === "apercu"}
-        onClose={fini}
+        onClose={() => setVue("fini")}
         onExited={() => vue === "fini" && onClosed()}
         label={title || t("preview.moreInfo")}
         bareHeader
         contentClassName="as-apercu"
+        behind={<div ref={setLumiere} className="as-apercu-lumiere" aria-hidden />}
       >
         <div className="as-apercu-image">
-          {data?.trailer?.id && !bloquee ? (
-            <TrailerTile ytId={data.trailer.id} thumb={image} title={title} simple />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            image && <img src={image} alt="" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {image && <img src={image} alt="" />}
+          {data?.trailer?.id && !bloquee && pose && vue === "apercu" && (
+            <TrailerTile ytId={data.trailer.id} thumb={image} title={title} simple auto lumiere={lumiere} />
           )}
+          <div className="as-preview-videofade" aria-hidden />
         </div>
-        <div className="px-5 pt-4">
-          <h2 className="line-clamp-2 min-h-[26px] font-outfit text-xl font-bold leading-[26px]">{title}</h2>
-          <p className="mt-1 flex min-h-[20px] flex-wrap items-center gap-x-2 text-[13px] text-white/60">
-            {data?.averageScore != null && <b className="text-[#f5b942]">★ {(data.averageScore / 10).toFixed(2)}</b>}
-            <span>{infos.join(" · ")}</span>
-          </p>
-          <p className="mt-2 line-clamp-3 min-h-[60px] text-sm leading-5 text-white/75">{resume}</p>
-        </div>
-        <div className="mt-3 border-t border-white/10 px-2 py-2">
-          {/* Pas un lien : un panneau garde ses clics pour lui, et la fiche en
-              pop-up y lirait un refus (lib/fiche/popupLinks). */}
-          <Ligne
-            I={ArrowTopRightOnSquareIcon}
-            onClick={() => {
-              void router.push(`/en/anime/${id}`);
-              fini();
-            }}
-          >
-            {t("preview.open")}
-          </Ligne>
-          <Ligne I={ShareIcon} onClick={partage}>{t("anime.share")}</Ligne>
-          <Ligne I={LinkIcon} onClick={copie}>{t("preview.copyLink")}</Ligne>
-          <Ligne I={PlusIcon} onClick={() => data && setVue("liste")}>{t(entry?.status ? "preview.editEntry" : "preview.addToMyList")}</Ligne>
+        <div className="as-apercu-corps" onClickCapture={suis}>
+          <PreviewBody id={id} data={data} token={(session as any)?.user?.token ?? null} onOpenList={() => data && setVue("liste")} />
         </div>
       </Sheet>
       {vue === "liste" && data && (
@@ -121,18 +96,5 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
         />
       )}
     </>
-  );
-}
-
-function Icone({ I }: { I: typeof LinkIcon }) {
-  return <I className="h-6 w-6 shrink-0 text-white/70" aria-hidden />;
-}
-
-function Ligne({ I, onClick, children }: { I: typeof LinkIcon; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} className="as-apercu-ligne">
-      <Icone I={I} />
-      {children}
-    </button>
   );
 }

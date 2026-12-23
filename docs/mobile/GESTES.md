@@ -5,8 +5,8 @@
 | Bord gauche, bouton retour | Ferme la couche du dessus, sinon recule d'UNE page | `lib/mobile/backStack.ts` |
 | Tirer vers le bas | Ferme le panneau | `Sheet` |
 | Tirer la fiche vers le bas, depuis le haut | Comme la croix : vide la pile et ramène à la page principale | `usePullDismiss`, `PageCloseButton`, `pile.ts` |
-| Appui long sur un animé (listes, accueil) | Panneau : ouvrir, partager, copier, ajouter | `PreviewSheet` |
-| Appui dans le graphe | Le prend : le doigt le déplace. Un appui dehors le rend à la page | `RelationsGraph` |
+| Appui long sur un animé (listes, accueil) | Le contenu de la carte du PC, bande-annonce comprise, dans un panneau | `PreviewSheet` |
+| Glisser dans le graphe, images comprises | Le déplace tout de suite. Arrivé au bord, le geste suivant fait défiler la page | `RelationsGraph` |
 | Appui long sur une pochette (fiche, lecture) | L'aperçu d'image du système | `as-pochette` : jamais dans un lien |
 | Glisser sur le contenu | Change d'onglet, de jour (programme) | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
@@ -17,7 +17,7 @@
 | Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Glisser une notice de côté | La chasse | `NoticeStack` |
-| Appui sur l'onglet ouvert | Remonte en haut | `MobileNav` |
+| Appui sur l'onglet ouvert | Ferme la fiche ouverte, sinon remonte en haut | `BarreOnglets` |
 
 ## Le retour
 
@@ -36,6 +36,12 @@ couche pousse une entrée d'historique, et le geste natif la retire.
 - `lib/mobile/pile.ts` numérote les entrées et retient la dernière page principale
   (accueil, découvrir, recherche, ma liste, profil, programme) : `basePile()` dit de
   combien reculer. Sans page principale dans la pile (lien direct), on va à l'accueil.
+- **Pages gardées** (`lib/mobile/gardees.ts`, au doigt) : ouvrir la vidéo ne démonte pas
+  la page d'avant, qui dort (`data-gardee`). `revient()` la réaffiche et remet le
+  routeur de Next d'accord, sans requête. Ce qui tourne tout seul (vidéo, minuterie,
+  écouteur de `hash`) doit s'arrêter avec `useGel()` (`lib/mobile/gel.ts`).
+- `racinePage()` donne l'élément à figer ou à flouter sous un panneau : jamais
+  `#__next` en dur.
 - Ne jamais appeler `history.back()` à la main pour fermer une couche.
 
 ## La page derrière, et le zoom
@@ -81,7 +87,8 @@ Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
   (`pointerdown`), jamais au relâchement.
 - Ses menus sont créés par lui : `useTouchMenus` leur ajoute le voile, le geste
   retour et le tirer-pour-fermer ; `mobile.css` leur donne la forme d'un panneau.
-- Volume : curseur sur Android (`VolumeDoigt`). Safari iPhone ignore le volume d'un site :
+- Volume : curseur sur Android, dans la barre, à droite du haut-parleur (`VolumeDoigt`) ;
+  le temps s'efface pendant ce moment, un second appui coupe le son. Safari iPhone ignore le volume d'un site :
   le bouton y coupe ou remet le son, rien de plus.
 - Un lecteur en iframe garde sa propre interface : aucun de ces gestes n'y passe.
 

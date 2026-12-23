@@ -130,7 +130,7 @@ const surFiche = async (t, v) => {
   await t.touche(carte);
   v("la fiche s'ouvre en pop-up", await t.attends("document.querySelector('.as-fiche-sheet')", 25000));
   await dors(2500);
-  await t.touche(".as-fiche-sheet .as-tab-profil");
+  await t.touche(".as-tab-profil");
   v("panneau par-dessus la fiche", await t.attends(OUVERT, 15000));
   await dors(700);
   await t.retour();

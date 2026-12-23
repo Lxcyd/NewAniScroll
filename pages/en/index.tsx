@@ -379,11 +379,16 @@ const HAUT = "(max-width: 1023px) and (orientation: portrait)";
 const LARGE = "(min-width: 1024px), (orientation: landscape)";
 
 /** Le fond de la diapo : image, degrades, voile du defilement. */
+/** L'affiche sans texte du telephone, sur PC aussi (24/12/2026, Luc) ; l'image large
+    seulement quand TMDB n'a pas d'affiche (`mobileImage` est alors ce fond). */
+const heroLarge = (e: HeroEntry) =>
+  e.mobileImage && !e.mobileImage.includes("/original/") ? e.mobileImage : e.bannerImage || e.coverImage?.extraLarge || null;
+
 function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
   // Fall back to coverImage when there's no banner (rare for top trending
   // but happens on brand-new entries). Cover stretched is uglier but still
   // gives us something to layer the gradient on.
-  const bg = active.bannerImage || active.coverImage?.extraLarge || null;
+  const bg = heroLarge(active);
   const accent = active.coverImage?.color || "#E94560";
   const mobileBg = active.mobileImage || active.coverImage?.extraLarge || active.bannerImage || null;
   const bgSet = heroAccueilSrcSet(bg);
@@ -455,7 +460,9 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
                   src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
                   alt=""
                   decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover object-center"
+                  /* L'affiche est verticale : sur un ecran large, on en montre la tranche ou
+                     sont les visages. */
+                  className={`absolute inset-0 h-full w-full object-cover object-center ${bg === active.mobileImage ? "lg:object-[50%_20%] landscape:object-[50%_20%]" : ""}`}
                 />
               </picture>
             </>
@@ -666,7 +673,7 @@ function HeroBanner({
     if ((navigator as any).connection?.saveData) return;
     const e = list[(idx + 1) % list.length];
     // La meme image que <picture> prendra (HeroFond).
-    const large = e.bannerImage || e.coverImage?.extraLarge;
+    const large = heroLarge(e);
     const fond = window.matchMedia(LARGE).matches
       ? window.innerWidth * (window.devicePixelRatio || 1) > 1280
         ? heroAccueilSrcSet(large)?.split(", ")[1].split(" ")[0] || large

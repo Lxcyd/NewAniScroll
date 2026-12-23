@@ -53,6 +53,8 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     let hovered = false;
     let drag: { y: number; scroll: number } | null = null;
     let frame = 0;
+    let suit = 0;
+    let vers = 0;
 
     /* La barre couvre la page JUSQU'AU PIED DE PAGE, pas au-delà (27/11/2026,
        Luc) : la poignée est en butée quand le haut du <footer> atteint le bas
@@ -92,6 +94,8 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       }
       r.style.height = `${full}px`;
       th.style.height = `${h}px`;
+      // En main, la poignee suit le doigt (onThumbMove), pas la page.
+      if (drag && coarse) return;
       const p = Math.min(1, Math.max(0, window.scrollY / max));
       th.style.transform = `translateY(${p * (full - h)}px)`;
     };
@@ -126,6 +130,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       th.setPointerCapture(e.pointerId);
       drag = { y: e.clientY, scroll: window.scrollY };
       r.dataset.drag = "1";
+      if (coarse) document.documentElement.setAttribute("data-tire-barre", "");
     };
     const onThumbMove = (e: PointerEvent) => {
       if (!drag) return;
@@ -133,10 +138,21 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       const to = drag.scroll + ((e.clientY - drag.y) * max) / Math.max(1, full - h);
       /* Bloqué au début du pied de page (sauf si on est parti de plus bas). */
       const hi = Math.max(max, drag.scroll);
-      window.scrollTo({ top: Math.min(hi, Math.max(0, to)), behavior: "instant" as ScrollBehavior });
+      const cible = Math.min(hi, Math.max(0, to));
+      if (!coarse) return window.scrollTo({ top: cible, behavior: "instant" as ScrollBehavior });
+      /* Au doigt (24/12/2026, Luc : « pas fluide ») : la poignee colle au doigt tout de
+         suite, la page suit au plus une fois par image. */
+      th.style.transform = `translateY(${(Math.min(max, cible) / max) * (full - h)}px)`;
+      vers = cible;
+      if (!suit)
+        suit = requestAnimationFrame(() => {
+          suit = 0;
+          window.scrollTo({ top: vers, behavior: "instant" as ScrollBehavior });
+        });
     };
     const onThumbUp = () => {
       drag = null;
+      document.documentElement.removeAttribute("data-tire-barre");
       delete r.dataset.drag;
       show();
       if (aRefaire) {
@@ -179,6 +195,8 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     return () => {
       ro.disconnect();
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(suit);
+      document.documentElement.removeAttribute("data-tire-barre");
       window.clearTimeout(hideTimer);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", remeasure);

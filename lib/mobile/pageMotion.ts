@@ -13,16 +13,18 @@ import { prefersReducedMotion } from "./spring";
 const ONGLET = /^\/en(\/discover|\/search\/.*|\/my-list|\/profile\/.*)?\/?$/;
 const chemin = (u: string) => u.split(/[?#]/)[0].replace(/^\/fr(?=\/|$)/, "/en") || "/en";
 
-/** Le contenu de la page, sans la barre d'onglets ni ce qui est fixe. */
+/** Le contenu de la page affichee, sans ce qui est fixe. */
 const contenus = (): HTMLElement[] => {
-  let e = document.querySelector<HTMLElement>("#__next .as-tabbar");
-  for (let n = 0; e?.parentElement && e.parentElement.id !== "__next" && n < 4; n++, e = e.parentElement) {
-    const freres = [...e.parentElement.children].filter(
-      (x): x is HTMLElement => x instanceof HTMLElement && x !== e && !x.contains(e) && x.offsetHeight > 0 && getComputedStyle(x).position !== "fixed",
+  let e = document.querySelector<HTMLElement>(".as-page:not([data-gardee])");
+  // Descendre les boites a enfant unique : c'est leur contenu qui bouge.
+  for (let n = 0; e && n < 4; n++) {
+    const enfants = [...e.children].filter(
+      (x): x is HTMLElement => x instanceof HTMLElement && x.offsetHeight > 0 && getComputedStyle(x).position !== "fixed",
     );
-    if (freres.some((x) => x.offsetHeight > 240)) return freres;
+    if (enfants.length !== 1) return enfants;
+    e = enfants[0];
   }
-  return [];
+  return e ? [e] : [];
 };
 
 export function installPageMotion(): () => void {
@@ -36,7 +38,7 @@ export function installPageMotion(): () => void {
     avant = la;
     retour = false;
     // La fiche monte deja comme un panneau ; la lecture a son propre ecran noir.
-    if (!change || prefersReducedMotion() || document.querySelector(".as-fiche-sheet") || la.startsWith("/en/anime/watch")) return;
+    if (!change || prefersReducedMotion() || document.querySelector(".as-fiche-sheet:not([data-gardee])") || la.startsWith("/en/anime/watch")) return;
     document.documentElement.setAttribute("data-navigue", "");
     const glisse = !arriere && !ONGLET.test(la) && window.scrollY < 2;
     const images = glisse

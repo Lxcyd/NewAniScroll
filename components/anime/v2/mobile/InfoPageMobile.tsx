@@ -123,6 +123,8 @@ export default function InfoPageMobile({
      le montage (le serveur n'a pas le hash). */
   useEffect(() => {
     const sync = () => {
+      // Gardee sous une autre fiche : l'adresse n'est pas la sienne.
+      if (scrollRef.current?.closest("[data-gardee]")) return;
       const h = window.location.hash.replace(/^#/, "") as TabId;
       setTabState(VALID_TABS.includes(h) ? h : "overview");
     };
@@ -256,8 +258,8 @@ const HAUT_BANNIERE = "calc(260px + var(--as-nav-extra))";
 
 /**
  * La banniere ne bouge pas : le contenu passe dessus et elle s'assombrit, comme
- * sur PC (24/12/2026, Luc). `sticky` tient sur tous les iPhone ; le voile suit le
- * defilement en CSS, ou ici quand le navigateur ne sait pas le faire.
+ * sur PC (24/12/2026, Luc). `sticky` tient sur tous les iPhone ; le voile est
+ * calcule ici.
  */
 function MBanniere({ info }: { info: AniListInfoTypes }) {
   const banner = info.bannerImage || info.coverImage?.extraLarge;
@@ -265,20 +267,33 @@ function MBanniere({ info }: { info: AniListInfoTypes }) {
   // let it flip to dark when the artwork is light (lib/color/navContrast).
   useNavBackdrop(banner);
   const voile = useRef<HTMLDivElement>(null);
+  /* Toujours calcule, jamais laisse au CSS (24/12/2026, Luc : « il ne doit pas se
+     casser ») : `animation-timeline` se perdait quand la page changeait de hauteur
+     (une autre section) ou de defilement sans geste. Au retour d'une page gardee,
+     la fiche envoie elle-meme un `scroll` (components/fiche/FicheSheet). */
   useEffect(() => {
-    if (CSS.supports("animation-timeline: scroll()")) return;
+    const el = voile.current;
+    if (!el) return;
     let image = 0;
+    let vu = -1;
     const suit = () => {
-      image ||= requestAnimationFrame(() => {
-        image = 0;
-        const y = window.scrollY;
-        if (voile.current) voile.current.style.opacity = String(y < 190 ? Math.max(0, y / 190) * 0.88 : Math.min(1, 0.88 + (y - 190) / 1080));
-      });
+      image = 0;
+      // Une fiche gardee sous une autre garde son ombre.
+      if (el.closest("[data-gardee], [data-pulled]")) return;
+      const y = Math.max(0, window.scrollY);
+      const o = Math.round((y < 190 ? (y / 190) * 0.88 : Math.min(1, 0.88 + (y - 190) / 1080)) * 1000) / 1000;
+      if (o !== vu) el.style.opacity = String((vu = o));
     };
+    const demande = () => (image ||= requestAnimationFrame(suit));
     suit();
-    window.addEventListener("scroll", suit, { passive: true });
+    // La page change de hauteur : le navigateur peut ramener le defilement sans le dire.
+    const taille = new ResizeObserver(demande);
+    taille.observe(document.body);
+    const evts = ["scroll", "resize", "pageshow", "touchend", "hashchange"];
+    evts.forEach((n) => window.addEventListener(n, demande, { passive: true }));
     return () => {
-      window.removeEventListener("scroll", suit);
+      taille.disconnect();
+      evts.forEach((n) => window.removeEventListener(n, demande));
       cancelAnimationFrame(image);
     };
   }, []);
@@ -1198,8 +1213,29 @@ function MOverview({
 
       {tagsFull.length > 0 && (
         <section>
-          <div style={S.kicker}>{titre(t("anime.sectionTags"))}</div>
-          <MTags tags={tagsFull} isSpoiler={isSpoiler} hidden={spoilers ? 0 : (info.tags || []).filter(isSpoiler).length} hasSpoilers={hasSpoilers} onToggle={() => setSpoilers((v) => !v)} />
+          <div className="as-fiche-tete">
+            <div style={S.kicker}>{titre(t("anime.sectionTags"))}</div>
+            {hasSpoilers && (
+              <button type="button" className="as-fiche-spoilers" aria-pressed={spoilers} onClick={() => setSpoilers((v) => !v)}>
+                {/* Le meme oeil que sur PC (Overview.tsx). */}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {spoilers ? (
+                    <>
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </>
+                  ) : (
+                    <>
+                      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </>
+                  )}
+                </svg>
+                {t(spoilers ? "anime.hideSpoilers" : "anime.showSpoilers")}
+              </button>
+            )}
+          </div>
+          <MTags tags={tagsFull} isSpoiler={isSpoiler} />
         </section>
       )}
 
@@ -1683,15 +1719,9 @@ const TAGS_D_ABORD = 8;
 function MTags({
   tags,
   isSpoiler,
-  hidden,
-  hasSpoilers,
-  onToggle,
 }: {
   tags: any[];
   isSpoiler: (tag: any) => boolean;
-  hidden: number;
-  hasSpoilers: boolean;
-  onToggle: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [pick, setPick] = useState<string | null>(null);
@@ -1727,19 +1757,10 @@ function MTags({
           );
         })}
       </div>
-      {(reste > 0 || hasSpoilers) && (
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", columnGap: 16, marginTop: 4 }}>
-          {reste > 0 && (
-            <button type="button" className="as-fiche-plus" aria-expanded={tout} onClick={() => setTout((v) => !v)}>
-              {tout ? t("common.showLess") : `${t("common.showMore")} (${reste})`}
-            </button>
-          )}
-          {hasSpoilers && (
-            <button type="button" className="as-fiche-plus" aria-pressed={!hidden} onClick={onToggle}>
-              {hidden ? `${t("anime.showSpoilers")} (${hidden})` : t("anime.hideSpoilers")}
-            </button>
-          )}
-        </div>
+      {reste > 0 && (
+        <button type="button" className="as-fiche-plus" style={{ marginTop: 4 }} aria-expanded={tout} onClick={() => setTout((v) => !v)}>
+          {tout ? t("common.showLess") : `${t("common.showMore")} (${reste})`}
+        </button>
       )}
     </>
   );

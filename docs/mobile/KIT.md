@@ -73,7 +73,8 @@ qui lit `ref.current` y trouve `null`. Utiliser un état :
 ## `PreviewSheet`
 
 L'appui long sur un animé (`HoverPreviewProvider` choisit : carte au survol sur PC,
-panneau au doigt). Dans tout `Sheet`, ouvrir une fiche avec `router.push`, pas un lien :
+panneau au doigt). Les deux dessinent `PreviewBody` : y ajouter un bouton le met aux
+deux endroits. Dans tout `Sheet`, ouvrir une fiche avec `router.push`, pas un lien :
 le panneau arrête le clic avant qu'il n'ouvre la pop-up.
 
 ## `ImageViewer`
@@ -86,6 +87,12 @@ Montée ouverte par son parent, démontée dans `onClose`. Exemple : `Artworks.t
 
 `springTo(el, cible, { velocity, preset })` : `sheet`, `snappy` (petite pièce) ou
 `exit` (sans rebond). N'anime que `transform`.
+
+## Liste longue
+
+`useFenetres` (`components/profile/listeFenetre.ts`) ne monte que les lignes proches
+de l'écran et remplace les autres par une cale de même hauteur. À reprendre dès qu'une
+liste peut dépasser une centaine de lignes.
 
 ## Liste qui défile dans sa boîte
 

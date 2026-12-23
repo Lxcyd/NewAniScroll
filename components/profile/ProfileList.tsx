@@ -29,6 +29,7 @@ import {
   type SortKey,
 } from "@/lib/profile/listFilter";
 import ListSortFilter, { Chevron } from "@/components/profile/ListSortFilter";
+import { useFenetres } from "@/components/profile/listeFenetre";
 import ListManager from "@/components/profile/ListManager";
 import RandomReveal from "@/components/profile/RandomReveal";
 import { CUSTOM_STATUS, EMPTY_REGISTRY, orderCustom, useListRegistry } from "@/lib/profile/listRegistry";
@@ -322,8 +323,8 @@ export default function ProfileList({
   const [grown, setGrown] = useState<{ key: string; n: number }>({ key: "", n: FIRST_ROWS });
   const limit = grown.key === viewKey ? grown.n : FIRST_ROWS;
   const rows = useMemo(
-    () => (shown.length <= limit ? shown : shown.slice(0, limit)),
-    [shown, limit],
+    () => (touch || shown.length <= limit ? shown : shown.slice(0, limit)),
+    [shown, limit, touch],
   );
   const more = rows.length < shown.length;
   /* LA PLACE DES LIGNES À VENIR (27/11/2026, Luc : la barre de la page se
@@ -335,6 +336,7 @@ export default function ProfileList({
      taillée pour couvrir l'écran. */
   const bodyEl = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const fenetre = useFenetres(touch, bodyEl, viewKey);
   const perRow = useRef(0);
   useLayoutEffect(() => {
     const b = bodyEl.current;
@@ -408,7 +410,13 @@ export default function ProfileList({
     return c;
   }, [grouped, shown]);
   const body = useMemo(() => {
-    const panel = (rows: ProfileEntry[]) => (
+    const panel = (toutes: ProfileEntry[], nom = "liste") => {
+      const f = fenetre(nom, toutes.length);
+      const rows = f.fin - f.debut < toutes.length ? toutes.slice(f.debut, f.fin) : toutes;
+      const rangs = touch ? { "data-rangs": nom, "data-total": toutes.length } : null;
+      const cale = (h: number) =>
+        h > 0 ? <div data-cale="" aria-hidden className="as-list-cale" style={{ height: h, ["--pas" as string]: `${f.pas!.haut}px` }} /> : null;
+      return (
 view === "grid" ? (
         /* Un fond translucide (teinte et flou du profil) sous TOUTE la grille,
            comme les autres surfaces (08/11, Luc) : les titres ne se lisent plus
@@ -416,7 +424,8 @@ view === "grid" ? (
         /* 8 AFFICHES PAR LIGNE AU PLUS (20/11, Luc) : la case ne descend pas
            sous le huitième de la largeur (7 gouttières de 0,875rem retirées),
            ni sous 112 px — en dessous, la grille perd des colonnes. */
-        <div className="as-stat-card grid grid-cols-[repeat(auto-fill,minmax(max(112px,calc((100%_-_7*0.875rem)/8)),1fr))] gap-3.5 rounded-2xl p-3.5 ring-1 ring-white/[0.07] sm:p-4">
+        <div className="as-stat-card grid grid-cols-[repeat(auto-fill,minmax(max(112px,calc((100%_-_7*0.875rem)/8)),1fr))] gap-3.5 rounded-2xl p-3.5 ring-1 ring-white/[0.07] sm:p-4" {...rangs}>
+          {cale(f.haut)}
           {rows.map((e) => (
             <Link
               key={e.mediaId}
@@ -451,9 +460,11 @@ view === "grid" ? (
               </span>
             </Link>
           ))}
+          {cale(f.bas)}
         </div>
       ) : view === "compact" ? (
-        <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[0.07]">
+        <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[0.07]" {...rangs}>
+          {cale(f.haut)}
           {rows.map((e) => (
             <Link
               key={e.mediaId}
@@ -468,11 +479,13 @@ view === "grid" ? (
               <span className="truncate text-center text-xs tabular-nums text-white/50">{progressText(e, t)}</span>
             </Link>
           ))}
+          {cale(f.bas)}
         </div>
       ) : (
         /* UN SEUL panneau flou pour toute la liste, comme la vue compacte, plus
            une carte par anime (12/11, Luc). Un seul `backdrop-filter` aussi. */
-        <div className="as-stat-card flex flex-col overflow-hidden rounded-2xl ring-1 ring-white/[0.07]">
+        <div className="as-stat-card flex flex-col overflow-hidden rounded-2xl ring-1 ring-white/[0.07]" {...rangs}>
+          {cale(f.haut)}
           {rows.map((e) => (
             <Row
               key={e.mediaId}
@@ -484,9 +497,11 @@ view === "grid" ? (
               progress={progressText(e, t)}
             />
           ))}
+          {cale(f.bas)}
         </div>
       )
-    );
+      );
+    };
     if (!grouped) return panel(rows);
     /* Tri « Par liste » : un intertitre par statut, puis son propre panneau
        (16/11, Luc). Les lignes arrivent déjà rangées par statut. */
@@ -507,13 +522,13 @@ view === "grid" ? (
                 {statusName(s)}
                 <span className="text-[14px] font-semibold tabular-nums text-white/40">{groupCounts[s] ?? g.length}</span>
               </h3>
-              {panel(g)}
+              {panel(g, s)}
             </section>
           );
         })}
       </div>
     );
-  }, [view, rows, grouped, groupCounts, clickTarget, titleOf, statusColor, statusName, t]);
+  }, [view, rows, grouped, groupCounts, clickTarget, titleOf, statusColor, statusName, t, touch, fenetre]);
 
   if (entries.length === 0) {
     return (

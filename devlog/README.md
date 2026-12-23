@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 17 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 18 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-23 — **Cinquième essai de Luc** : pages gardées sous la vidéo, barre du bas unique, bande-annonce ×8, graphe au premier contact, listes fenêtrées, carrousel PC sur l'affiche du téléphone
 - 2026-12-23 — **Quatrième essai de Luc** : pile de pages (croix = tout, bord = une), bande-annonce sans toucher YouTube, appui long en panneau, pochettes 404, graphe à prendre, volume Android, `mobile-appuis.mjs`
 - 2026-12-23 — **Troisième essai de Luc** : bande-annonce ×4, trois retours depuis la fiche, page figée sous les fenêtres, plus de zoom, affiches TMDB au carrousel, recherche refaite, `mobile-retours.mjs`
 - 2026-12-23 — **Deuxième essai de Luc** : bande-annonce qui fermait Safari (iframe ×2 au plus, lumières différées, `trailerSobre`), sections des réglages seules à l'écran, barre du profil au doigt, recherche sous le clavier, couleurs de la fiche

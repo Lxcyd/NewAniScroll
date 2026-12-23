@@ -45,14 +45,15 @@ const tirer = async (t, v) => {
   await t.doigt("touchStart", [[190, 250]]);
   for (let i = 1; i <= 12; i++) { await t.doigt("touchMove", [[190, 250 + i * 18]]); await dors(16); }
   await photo(t, "tirer");
-  const pris = await t.lis("(()=>{const e=document.querySelector('.as-fiche-sheet'),n=document.getElementById('__next'),b=e.querySelector('.as-tabbar')?.getBoundingClientRect();return{top:e.getBoundingClientRect().top,cv:getComputedStyle(n).contentVisibility,barre:b&&b.bottom-e.getBoundingClientRect().top}})()");
+  const pris = await t.lis("(()=>{const e=document.querySelector('.as-fiche-sheet'),n=document.querySelector('.as-page'),b=document.querySelector('.as-tabbar').getBoundingClientRect(),r=e.getBoundingClientRect();return{top:r.top,l:r.width,cv:getComputedStyle(n).contentVisibility,barre:b.bottom}})()");
   v("la fiche suit le doigt", pris.top > 120, pris);
+  v("elle garde toute sa largeur, la barre ne bouge pas", pris.l === t.w && Math.abs(pris.barre - t.h) < 1, pris);
   v("la page dessous est visible", pris.cv !== "hidden", pris);
   await t.doigt("touchMove", [[190, 620]]);
   await t.doigt("touchEnd", []);
   v("tirer franchement : la fiche se ferme", await t.attends("!document.querySelector('.as-fiche-sheet')", 4000));
   await dors(500);
-  v("la recherche est revenue", (await t.lis("location.pathname")).includes("/search") && (await t.lis("getComputedStyle(document.getElementById('__next')).position")) !== "fixed");
+  v("la recherche est revenue", (await t.lis("location.pathname")).includes("/search") && (await t.lis("getComputedStyle(document.querySelector('.as-page')).position")) !== "fixed");
   await photo(t, "apres-tirer");
 };
 
@@ -72,13 +73,13 @@ const bandeAnnonce = async (t, v) => {
   v("rien ne joue sans appui", !(await t.lis(LECT + ".hasAttribute('data-playing')")));
   // Pas de capture ici : apres elle, Chrome sans ecran n'atteint plus l'iframe.
   const taille = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube');return [e.offsetWidth,e.offsetHeight]})()");
-  v("l'iframe reste a taille humaine", taille[0] < 1600 && taille[1] < 1500, taille);
+  v("l'iframe nait a sa taille (x8), jamais celle du PC", taille[0] > 2500 && taille[0] < 3300 && taille[1] < 2200, taille);
   await t.touche(".as-trailer-cover");
   v("un appui : la vignette s'efface", await t.attends("!document.querySelector('.as-trailer-cover:not(.as-trailer-cover-off)')", 12000));
   v("la video joue, avec le son", await t.lis(`(p=>p.hasAttribute('data-playing')&&!p.hasAttribute('data-muted'))(${LECT})`));
   await dors(1500);
   const joue = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube'),r=e.getBoundingClientRect(),c=document.querySelector('.as-trailer-cadre').getBoundingClientRect();return{l:e.offsetWidth,centre:Math.round(r.top+r.height/2-c.top-c.height/2),couvre:r.top<=c.top&&r.bottom>=c.bottom&&r.left<=c.left+1&&r.right>=c.right-1}})()");
-  v("en lecture : l'interface de YouTube est hors du cadre", joue.l < 1600 && joue.couvre && Math.abs(joue.centre) <= 2, joue);
+  v("en lecture : l'interface de YouTube est hors du cadre", joue.l > 2500 && joue.l < 3300 && joue.couvre && Math.abs(joue.centre) <= 2, joue);
   v("la lumiere passe devant le fond de la fiche", await t.lis("(()=>{for(let p=document.querySelector('.as-trailer-cadre').parentElement;p;p=p.parentElement){const c=getComputedStyle(p);if(c.isolation==='isolate')return true;if(!/, 0\\)$/.test(c.backgroundColor))return false}return false})()"));
   await photo(t, "bande-annonce");
   await t.lis(`(${LECT}.pause?.(),scrollTo({top:0,behavior:'instant'}),0)`);
@@ -143,11 +144,17 @@ const graphe = async (t, v) => {
   await dors(2500);
   await photo(t, "graphe");
   v("les affiches sont chargees", (await t.lis("[...document.querySelectorAll('.as-graph-embed img')].filter(i=>i.naturalWidth).length")) > 0);
-  const y = await t.lis("scrollY");
   await t.lis("(window.__vu=0,addEventListener('popstate',()=>__vu++),0)");
-  await t.glisse(190, 450, 195, 300, 200);
+  const ouEst = () => t.lis("[Math.round(scrollY),document.querySelector('.as-graph-plateau > div:not(.as-graph-controls)').style.transform]");
+  // Le doigt pose sur une affiche : le graphe suit tout de suite, la page ne bouge pas.
+  const im = await t.lis("(()=>{const b=document.querySelector('.as-graph-embed').getBoundingClientRect();const i=[...document.querySelectorAll('.as-graph-embed img')].map(e=>e.getBoundingClientRect()).find(r=>r.width>20&&r.left>b.left&&r.right<b.right&&r.top>b.top&&r.bottom<b.bottom);return i&&[i.left+i.width/2,i.top+i.height/2]})()");
+  v("une affiche ou poser le doigt", !!im);
+  const g0 = await ouEst();
+  await t.glisse(im[0], im[1], im[0] - 60, im[1] - 90, 300, 0, 20);
   await dors(700);
-  v("glisser vertical sur le graphe : la page defile", (await t.lis("scrollY")) > y + 60, [y, await t.lis("scrollY")]);
+  const g1 = await ouEst();
+  const d = (s) => s.match(/-?[\d.]+/g).map(Number);
+  v("depuis une affiche, il suit le doigt jusqu'au bout", g1[0] === g0[0] && Math.abs(d(g1[1])[1] - d(g0[1])[1] + 90) < 30, [g0, g1]);
   await montre(t, ".as-graph-embed");
   await dors(500);
   await t.glisse(300, 480, 140, 482, 200);
@@ -164,31 +171,13 @@ const graphe = async (t, v) => {
   await montre(t, ".as-graph-embed");
   await dors(400);
   await t.lis("(window.__vu=0,0)");
-  await t.touche("(document.querySelector('.as-graph-embed'))");
-  v("un appui donne la main au graphe", await t.attends("document.querySelector('.as-graph-plateau[data-pris]')", 3000));
-  v("sans l'ouvrir en grand", !(await t.lis(COUCHE)));
-  await dors(400);
-  await photo(t, "graphe-pris");
-  const ouEst = () => t.lis("[Math.round(scrollY),document.querySelector('.as-graph-plateau > div:not(.as-graph-controls)').style.transform]");
-  const e0 = await ouEst();
+  // Au bord du graphe, un nouveau glissement rend la page : on n'y reste pas coince.
+  const b0 = await t.lis("scrollY");
   const g = await t.ou(".as-graph-embed");
-  await t.glisse(200, g.y + 60, 190, g.y - 60, 200);
-  await dors(700);
-  const e1 = await ouEst();
-  v("un glissement deplace le graphe, pas la page", e1[0] === e0[0] && e1[1] !== e0[1], [e0, e1]);
-  await t.lis("(window.scrollBy({top:130,behavior:'instant'}),0)");
-  await dors(200);
-  await t.touche("(document.querySelector('.as-graph-embed').parentElement.firstElementChild)");
-  v("un appui dehors rend la page", await t.attends("!document.querySelector('.as-graph-plateau[data-pris]')", 3000));
-  await montre(t, ".as-graph-embed");
-  await dors(400);
-  const e2 = await ouEst();
-  await t.glisse(200, 500, 195, 360, 200);
-  await dors(700);
-  const e3 = await ouEst();
-  v("sans appui, le doigt defile la page", e3[0] > e2[0] + 40 && e3[1] === e2[1], [e2, e3]);
+  for (let k = 0; k < 14 && (await t.lis("scrollY")) === b0; k++) await t.glisse(200, g.y + 100, 200, g.y - 100, 120);
+  await dors(500);
+  v("arrive au bord, la page defile", (await t.lis("scrollY")) > b0 + 30, [b0, await t.lis("scrollY")]);
   const plein = "(document.querySelector('.as-graph-controls [data-plein]'))";
-  v("au repos, le seul bouton est le plein ecran", (await t.lis("[...document.querySelectorAll('.as-graph-embed .as-graph-controls button')].filter(b=>b.getClientRects().length).length")) === 1);
   await t.lis(`(${plein}.scrollIntoView({block:'center',behavior:'instant'}),0)`);
   await dors(400);
   await t.touche(plein);

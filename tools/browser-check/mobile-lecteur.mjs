@@ -410,9 +410,10 @@ const verrou = async (t, v) => {
   await dors(300);
   const n = await t.lis("Number(document.querySelector('.as-vol input').value)");
   v("il se regle", n > 0 && n < 0.35, n);
-  await t.touche(".as-vol button");
+  v("dans la barre, a droite du haut-parleur, sur la meme ligne", await t.lis("(()=>{const a=document.querySelector('.vds-mute-button').getBoundingClientRect(),b=document.querySelector('.as-vol').getBoundingClientRect();return Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<3&&Math.abs(b.left-a.right)<6})()"), await t.lis("JSON.stringify([document.querySelector('.vds-mute-button'),document.querySelector('.as-vol')].map(e=>e.getBoundingClientRect()))"));
+  await t.touche(".vds-mute-button");
   await dors(300);
-  v("le bouton d'a cote coupe le son", await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')"));
+  v("un second appui coupe le son", await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')"));
   await t.doigt("touchStart", [[c.x + 120, c.y - c.h * 0.3]]); await t.doigt("touchEnd", []);
   v("un appui a cote le range", await t.attends("!document.querySelector('.as-vol')", 2000));
 };

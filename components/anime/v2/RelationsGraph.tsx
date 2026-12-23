@@ -166,6 +166,10 @@ const MIN_SCALE = 0.01;
  * bouton ↻ garde la vue d'ensemble.
  */
 const TOUCH_READ_SCALE = 0.88;
+/** Le doigt a glisse : en dessous, c'est encore un appui. */
+const SEUIL_DOIGT = 4;
+/** Marge du bord du graphe a partir de laquelle la page prend la suite. */
+const BORD_GRAPHE = 10;
 /** Un telephone n'a pas la place de l'air laisse entre les cartes sur PC. */
 const TOUCH_NODE_SEP = 34;
 const TOUCH_RANK_SEP = 74;
@@ -2248,14 +2252,9 @@ export default function RelationsGraph({
   /**
    * Au doigt.
    *
-   * Dans la page (plateau integre, pas en plein ecran), un doigt appartient a la
-   * PAGE : il la fait defiler (`touch-action: pan-y`) et un appui ouvre une
-   * carte. Prendre le doigt pour deplacer le plateau piegeait le defilement des
-   * qu'on posait le pouce sur le graphe — 380 px de page qui ne defilent plus.
-   * Glisser DE COTE reste au plateau : la page ne defile pas dans ce sens.
-   * Pour explorer : ⤢, le plein ecran, ou un doigt deplace (avec de l'elan),
-   * deux doigts zooment (pincement ancre entre les deux doigts, comme la molette
-   * l'est sur le curseur) et un double appui rapproche.
+   * Un doigt deplace le plateau (avec de l'elan), deux doigts zooment (pincement
+   * ancre entre les deux, comme la molette l'est sur le curseur), un double appui
+   * rapproche en plein ecran. Dans la page, le doigt rendu a la page : cf. `doigt`.
    *
    * Tout ce qui suit ne concerne que `pointerType === "touch"` : la souris garde
    * exactement son chemin.
@@ -2377,13 +2376,9 @@ export default function RelationsGraph({
     };
   };
 
-  /**
-   * LE FOCUS DU GRAPHE, au doigt et dans la page (24/12/2026, Luc). Un appui dans le
-   * cadre le prend : des lors chaque glissement deplace le plateau, jamais la page.
-   * Un appui dehors rend la main. Au repos, le doigt fait defiler la page.
-   */
+  /** Au doigt, dans la page : le graphe vient de servir. Ne change que l'habillage
+      (cadre eclaire, boutons) ; un appui dehors l'eteint. */
   const [pris, setPris] = useState(false);
-  const auRepos = touch && !!embedded && !open && !pris;
   useEffect(() => {
     if (!pris) return;
     const dehors = (e: PointerEvent) => {
@@ -2397,7 +2392,6 @@ export default function RelationsGraph({
     if (e.pointerType === "touch") {
       stopGlide();
       touchPanned.current = false;
-      if (auRepos) return;
       trail.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }];
       touchPts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touchPts.current.size === 2) {
@@ -2409,7 +2403,6 @@ export default function RelationsGraph({
         geste(true);
         pinch.current = { d0: g.d, s0: s, bx: (g.mx - o.x) / s, by: (g.my - o.y) / s, s };
         drag.current = null;
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         return;
       }
       if (touchPts.current.size > 2) return;
@@ -2445,11 +2438,10 @@ export default function RelationsGraph({
         return;
       }
       if (drag.current && !touchPanned.current) {
-        if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) <= 8) return;
+        if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) <= SEUIL_DOIGT) return;
         touchPanned.current = true;
         geste(true);
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        // Repartir d'ici : le plateau ne saute pas des 8 px du seuil.
+        // Repartir d'ici : le plateau ne saute pas du seuil.
         drag.current.x = e.clientX;
         drag.current.y = e.clientY;
       }
@@ -2531,6 +2523,106 @@ export default function RelationsGraph({
   };
 
   /**
+   * LE DOIGT, PAR SES PROPRES EVENEMENTS (24/12/2026, Luc : « si je mets mon doigt sur
+   * une affiche, ca scrolle un tout petit peu puis ca s'arrete »). Les cartes hors de
+   * la vue sont retirees de la page pendant le geste : celle sous le doigt partait
+   * avec lui, et les evenements d'un element retire ne remontent plus. On ecoute donc
+   * l'element touche LUI-MEME, qui les recoit jusqu'au bout.
+   *
+   * Dans la page, le premier glissement prend le graphe, sans appui prealable, sauf :
+   *  - si la page defilait encore ;
+   *  - vers un bord deja atteint : la page prend la suite, comme deux listes
+   *    imbriquees. On ne reste donc jamais coince dessus.
+   */
+  const doigt = useRef({ down: onPointerDown, move: onPointerMove, up: onPointerUp });
+  doigt.current = { down: onPointerDown, move: onPointerMove, up: onPointerUp };
+  /** Le plateau a-t-il encore quelque chose a montrer dans ce sens ? */
+  const aMontrer = useRef<(dx: number, dy: number) => boolean>(() => true);
+  aMontrer.current = (dx, dy) => {
+    if (open || Math.abs(dx) > Math.abs(dy)) return true;
+    const h = viewport.current?.h ?? canvasRef.current?.clientHeight ?? 0;
+    const s = liveScale.current;
+    const haut = liveOffset.current.y + PAD * s;
+    return dy > 0 ? haut < BORD_GRAPHE : haut + height * s > h - BORD_GRAPHE;
+  };
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!touch || !el) return;
+    let defile = 0;
+    const surDefile = () => (defile = performance.now());
+    const enPointeur = (e: TouchEvent, t: Touch, type: string) =>
+      ({ pointerType: "touch", pointerId: t.identifier, clientX: t.clientX, clientY: t.clientY, timeStamp: e.timeStamp, type, target: t.target, currentTarget: el }) as unknown as React.PointerEvent;
+    let etat: "libre" | "attend" | "prend" | "page" = "libre";
+    let x0 = 0;
+    let y0 = 0;
+    const suivis = new Map<number, () => void>();
+    const debut = (e: TouchEvent) => {
+      if ((e.target as Element).closest(".as-graph-controls, .as-graph-hide")) return;
+      for (const t of Array.from(e.changedTouches)) {
+        const cible = t.target as Element;
+        const bouge = (ev: TouchEvent) => {
+          const moi = Array.from(ev.changedTouches).filter((x) => suivis.has(x.identifier));
+          if (etat === "page" || !moi.length) return;
+          if (etat === "attend" && touchPts.current.size < 2) {
+            const dx = moi[0].clientX - x0;
+            const dy = moi[0].clientY - y0;
+            if (Math.hypot(dx, dy) <= SEUIL_DOIGT) return;
+            if (!ev.cancelable || !aMontrer.current(dx, dy)) {
+              etat = "page";
+              touchPts.current.clear();
+              drag.current = null;
+              return;
+            }
+          }
+          if (etat === "attend") {
+            etat = "prend";
+            if (!open) setPris(true);
+          }
+          if (ev.cancelable) ev.preventDefault();
+          for (const x of moi) doigt.current.move(enPointeur(ev, x, "pointermove"));
+        };
+        const fin = (ev: TouchEvent) => {
+          for (const x of Array.from(ev.changedTouches)) {
+            if (x.identifier !== t.identifier) continue;
+            suivis.get(t.identifier)?.();
+            suivis.delete(t.identifier);
+            doigt.current.up(enPointeur(ev, x, ev.type === "touchend" ? "pointerup" : "pointercancel"));
+          }
+          if (!suivis.size) etat = "libre";
+        };
+        cible.addEventListener("touchmove", bouge as EventListener, { passive: false });
+        cible.addEventListener("touchend", fin as EventListener);
+        cible.addEventListener("touchcancel", fin as EventListener);
+        suivis.set(t.identifier, () => {
+          cible.removeEventListener("touchmove", bouge as EventListener);
+          cible.removeEventListener("touchend", fin as EventListener);
+          cible.removeEventListener("touchcancel", fin as EventListener);
+        });
+        if (etat === "libre") {
+          etat = !open && performance.now() - defile < 120 ? "page" : "attend";
+          x0 = t.clientX;
+          y0 = t.clientY;
+        }
+        if (etat !== "page") doigt.current.down(enPointeur(e, t, "pointerdown"));
+      }
+    };
+    el.addEventListener("touchstart", debut, { passive: true });
+    window.addEventListener("scroll", surDefile, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", debut);
+      window.removeEventListener("scroll", surDefile);
+      suivis.forEach((f) => f());
+      touchPts.current.clear();
+    };
+    // Le plateau change d'element en passant en plein ecran.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touch, open, mounted, active]);
+  /** A la souris seulement : le doigt a son chemin, juste au-dessus. */
+  const souris = (f: (e: React.PointerEvent) => void) => (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch") f(e);
+  };
+
+  /**
    * The board's contents, rebuilt only when what they DRAW changes.
    *
    * Panning and zooming move one transform; they do not change a single
@@ -2565,9 +2657,6 @@ export default function RelationsGraph({
       Math.max(pa.y + a.h, pb.y + b.h) + PAD > fenetre.y0
     );
   };
-  /** Dans la page et au doigt : le plateau laisse la page defiler tant qu'il n'est
-      pas choisi d'un appui (`pris`). */
-  const apercu = auRepos;
   const boardContent = useMemo(
     () => (
       <>
@@ -2705,12 +2794,6 @@ export default function RelationsGraph({
               onPointerMove={onNodePointerMove}
               onPointerUp={onNodePointerUp}
               onClick={(ev: React.MouseEvent) => {
-                if (apercu) {
-                  // L'appui remonte au plateau, qui prend la main.
-                  noFichePopup(ev);
-                  ev.preventDefault();
-                  return;
-                }
                 // Nothing to navigate to, so nothing to guard or announce.
                 if (n.manga) return;
                 // A card that was just dragged must not navigate — nor one the
@@ -2891,7 +2974,6 @@ export default function RelationsGraph({
       width,
       height,
       fenetre,
-      apercu,
       t,
     ],
   );
@@ -3135,18 +3217,14 @@ export default function RelationsGraph({
              annonce pour marcher. */
           cursor: dragging ? "grabbing" : armed ? "grab" : "default",
           ...(embedded && !open ? gStyles.canvasEmbedded : null),
-          // Dans la page, un doigt fait defiler la page (cf. onPointerDown).
-          // Sans effet a la souris.
-          ...(embedded && !open && !pris ? { touchAction: "pan-x pan-y" } : null),
+          // Dans la page, le premier mouvement decide qui defile (cf. `doigt`).
+          ...(embedded && !open ? { touchAction: "pan-y" } : null),
         }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onClick={(e) => {
-          if (!apercu || !nodes.length || (e.target as Element).closest("button, .as-graph-controls")) return;
-          setPris(true);
-        }}
+        onPointerDown={souris(onPointerDown)}
+        onPointerMove={souris(onPointerMove)}
+        onPointerUp={souris(onPointerUp)}
+        onPointerCancel={souris(onPointerUp)}
+        onClick={(e) => touch && !open && nodes.length > 0 && !(e.target as Element).closest("a, button") && setPris(true)}
         data-no-swipe=""
         onPointerEnter={() => {
           if (dwell.current == null) dwell.current = window.setTimeout(() => preloadRef.current(), GRAPH_DWELL_MS);
@@ -3154,7 +3232,7 @@ export default function RelationsGraph({
         onPointerLeave={(e) => {
           if (dwell.current != null) window.clearTimeout(dwell.current);
           dwell.current = null;
-          onPointerUp(e);
+          if (e.pointerType !== "touch") onPointerUp(e);
         }}
       >
         {/* `!active` : dans la page mais encore loin de l'ecran (cf. `approche`),

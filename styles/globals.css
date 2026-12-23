@@ -977,12 +977,12 @@ a {
 }
 @supports (animation-timeline: scroll()) {
   @media (min-width: 1024px) {
-    #__next[data-fige] .as-hero-fixe.as-hero-accueil {
+    :is(#__next, .as-page)[data-fige] .as-hero-fixe.as-hero-accueil {
       animation: none;
       transform: translateY(calc(min(var(--as-fige-y), 2000) * 1px));
     }
     /* La meme courbe que as-hero-voile : 0,88 a 360 px, 1 a 600 px. */
-    #__next[data-fige] .as-hero-accueil .as-hero-voile {
+    :is(#__next, .as-page)[data-fige] .as-hero-accueil .as-hero-voile {
       animation: none;
       opacity: min(var(--as-fige-y) * 0.88 / 360, 0.7 + var(--as-fige-y) * 0.0005, 1);
     }
@@ -1069,30 +1069,62 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×4 ET PAS PLUS (23/12/2026) : a ×200 (71 600 × 40 275 px) puis a ×10
-   Safari iOS fermait la page au lancement. L'iframe est plus haute que la video de
-   30 px de chaque cote a l'ecran : le titre et la barre de YouTube y tombent, hors
-   du cadre. Son bouton central (~15 px) passe sous le notre, qui floute ce qu'il a
-   derriere tant qu'il est la (`data-couvre`, TrailerTile). */
+/* AU DOIGT, ×8 (24/12/2026) : a ×200 (71 600 × 40 275 px) puis a ×10 Safari iOS
+   fermait la page au lancement — mais l'iframe changeait alors de taille en pleine
+   lecture, avec une deuxieme video au meme instant. Ici elle nait a sa taille, et les
+   lumieres viennent apres. A ×4 le bouton de YouTube se voyait encore ; a ×8 il en
+   reste un point, que `.as-trailer-efface` floute. Plus haute que la video, elle met
+   le titre et la barre de YouTube hors du cadre. */
 @media (hover: none) and (pointer: coarse) {
+  .as-trailer-player {
+    --as-yt-fois: 8;
+  }
+  /* Un telephone ou la page s'est deja fermee (lib/player/trailerSobre). */
+  .as-trailer-player.as-trailer-sobre {
+    --as-yt-fois: 4;
+  }
   .as-trailer-player iframe.vds-youtube {
-    width: calc(400% * var(--as-yt-zoom, 1)) !important;
-    height: calc(400% * var(--as-yt-zoom, 1) + 240px) !important;
+    width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
+    height: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1) + 240px) !important;
     left: 50%;
     top: 50%;
     /* 1 % de debord : l'arrondi laissait un pixel noir au bas de la video, une
        ligne nette au-dessus de la lumiere. */
-    transform: scale(0.2525) translate(-50%, -50%);
+    transform: scale(calc(1.01 / var(--as-yt-fois))) translate(-50%, -50%);
   }
-  /* Avant la lecture, sous la vignette, taille normale : YouTube ignore l'appui
-     tombe dans un cadre reduit, et la video partait sans le son. Et tout du long
-     sur un telephone ou la page s'est deja fermee (`sobre`, lib/player/trailerSobre). */
-  :is(.as-trailer-direct, .as-trailer-sobre) iframe.vds-youtube {
+  /* Le doigt doit toucher YouTube : taille normale, la seule ou il l'accepte, et
+     toujours sous notre vignette (`.as-trailer-ecran`, TrailerTile). */
+  .as-trailer-direct iframe.vds-youtube {
     width: calc(100% * var(--as-yt-zoom, 1)) !important;
     height: calc(300% * var(--as-yt-zoom, 1)) !important;
     left: calc((1 - var(--as-yt-zoom, 1)) * 50%);
     top: calc(50% - 150% * var(--as-yt-zoom, 1));
     transform: none;
+  }
+  .as-trailer-efface-trait {
+    position: absolute;
+    inset: calc(50% - 5px) 0 auto;
+    height: 10px;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    -webkit-mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
+    mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
+  }
+  .as-trailer-efface {
+    --d: calc(200px / var(--as-yt-fois));
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--d);
+    height: var(--d);
+    margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+    border-radius: 50%;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(calc(var(--d) / 4));
+    backdrop-filter: blur(calc(var(--d) / 4));
+    -webkit-mask-image: radial-gradient(circle, #000 42%, transparent 70%);
+    mask-image: radial-gradient(circle, #000 42%, transparent 70%);
   }
 }
 /* Le titre est en haut a gauche (comme YouTube) : pas une seconde fois dans
@@ -3199,7 +3231,7 @@ html.as-scene-leave .as-navbar {
 }
 /* Et elle s'efface dès qu'on entre en édition, au lieu de rester visible
    pendant tout le recul. */
-html.as-scene-nav-hidden .as-navbar {
+html.as-scene-nav-hidden :is(.as-navbar, .as-tabbar) {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;

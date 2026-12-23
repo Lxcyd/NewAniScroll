@@ -51,7 +51,7 @@ export function startPagePrefetch(pathname: string): () => void {
     idOf: animeIdOf,
     intents: false,
     // Figée sous la fiche en pop-up (components/fiche/FicheSheet `freeze`).
-    paused: () => root.getAttribute("aria-hidden") === "true",
+    paused: () => root.getAttribute("aria-hidden") === "true" || !!root.querySelector('[data-page="base"]:is([data-fige], [data-gardee])'),
   });
 }
 

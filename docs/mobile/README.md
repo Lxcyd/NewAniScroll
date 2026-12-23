@@ -43,7 +43,9 @@ sont la clé.
 
 **Pas de barre du haut sous 1024 px** (23/12/2026). Tout est en bas : Accueil,
 Découvrir, Recherche, Ma liste, Profil. Le dernier onglet ouvre le menu du profil
-(`AccountSheet`), qui porte notifications, signalement, langue… Une page
+(`AccountSheet`), qui porte notifications, signalement, langue… La barre est unique :
+`BarreOnglets`, rendue par `_app` hors des pages. Un plein écran la cache avec
+`as-scene-nav-hidden`. Une page
 secondaire reçoit sa flèche de retour de `MobileNav` (`SOUS_PAGE`). Une tablette
 couchée (≥ 1024 px) garde la barre du PC.
 

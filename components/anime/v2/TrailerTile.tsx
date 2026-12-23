@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { MdPause, MdPlayArrow, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
 /* Import statique : le halo (la vignette floutee) est dans le HTML serveur et
    charge avec la vignette elle-meme, pas apres le JS (17/12/2026, Luc). */
@@ -8,6 +10,7 @@ import TrailerGlow from "./TrailerGlow";
 import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
+import { useGel } from "@/lib/mobile/gel";
 import { debutTrailer, finTrailer, trailerSobre } from "@/lib/player/trailerSobre";
 
 
@@ -73,6 +76,8 @@ export default function TrailerTile({
   title,
   style,
   simple = false,
+  auto = false,
+  lumiere = null,
 }: {
   ytId: string;
   thumb?: string | null;
@@ -82,6 +87,10 @@ export default function TrailerTile({
   style?: CSSProperties;
   /** Dans un panneau : ni lumieres autour, ni lecteur prepare d'avance. */
   simple?: boolean;
+  /** Part toute seule, sans le son, avec les deux boutons de la carte du PC. */
+  auto?: boolean;
+  /** Ou poser les lumieres quand le cadre les couperait (panneau du bas). */
+  lumiere?: HTMLElement | null;
 }) {
   const { t } = useTranslation();
   const [arme, setArme] = useState(false);
@@ -158,13 +167,20 @@ export default function TrailerTile({
    * YouTube »). C'est le doigt pose dans l'iframe qui faisait sortir les commandes
    * de YouTube. L'appui reste donc sur notre vignette, la video part muette (le seul
    * depart que Safari accepte a coup sur), et le son est demande dans le meme appui.
-   * Refuse, Safari met en pause : on repart muet avec « Activer le son », et cet
-   * appui-la, lui, traverse jusqu'a l'iframe (`direct`) : c'est le geste qu'il exige.
+   * Refuse, Safari met en pause : on repart muet avec « Activer le son », qui le
+   * redemande de la meme facon. Refuse encore, il lui faut un doigt DANS l'iframe
+   * (`direct`) : elle reprend alors sa taille normale, la seule ou YouTube accepte
+   * l'appui, mais SOUS notre vignette, jusqu'a ce que son bouton soit parti. Montree
+   * a cette taille, elle affichait un bouton pause geant (24/12/2026, Luc).
    * Un seul lecteur, retire quand on s'eloigne : plusieurs iframes YouTube
    * faisaient fermer la page par Safari.
    */
   const [direct, setDirect] = useState(false);
   const [sonCoupe, setSonCoupe] = useState(false);
+  /** L'iframe a pris le doigt : la vignette reste le temps que YouTube range ses boutons. */
+  const [cache, setCache] = useState(false);
+  /** Le son a ete demande depuis « Activer le son ». */
+  const insiste = useRef(false);
   /** Appui avant que le lecteur soit pret : il partira seul, muet. */
   const [muet, setMuet] = useState(false);
   const joue = useRef(false);
@@ -173,13 +189,15 @@ export default function TrailerTile({
   const sonDemande = useRef(0);
   const demandeSon = () => {
     const p = lecteur.current;
-    if (!p || muetVoulu()) return;
-    if (sonRefuse()) return refuseSon();
+    if (!p || (muetVoulu() && !insiste.current)) return;
+    if (sonRefuse() && !insiste.current) return refuseSon();
     sonDemande.current = Date.now();
     couper(p, false);
     window.setTimeout(() => {
       if (sonDemande.current && lecteur.current?.state?.paused) refuseSon();
+      else if (sonDemande.current) setSonCoupe(false);
       sonDemande.current = 0;
+      insiste.current = false;
     }, 1400);
   };
   const refuseSon = () => {
@@ -190,7 +208,12 @@ export default function TrailerTile({
     couper(p, true);
     if (p.state.paused) Promise.resolve(p.play()).catch(() => setLance(true));
     setSonCoupe(true);
-    setDirect(true);
+    if (insiste.current) setDirect(true);
+    insiste.current = false;
+  };
+  const activeSon = () => {
+    insiste.current = true;
+    demandeSon();
   };
   /** La page s'est deja fermee pendant une bande-annonce sur ce telephone. */
   const [sobre, setSobre] = useState(false);
@@ -237,6 +260,7 @@ export default function TrailerTile({
           setCouvertureOff(false);
           setRoue(false);
           setSonCoupe(false);
+          setCache(false);
           setMuet(false);
         }, 1500);
     };
@@ -262,13 +286,10 @@ export default function TrailerTile({
     const pris = () => {
       const p = lecteur.current;
       if (!p || !cadreRef.current?.contains(document.activeElement)) return;
-      /* L'appui a aussi reveille les commandes de YouTube, ~4 s : les notres les
-         couvrent, puis s'effacent avec elles. */
-      p.controls?.show(0);
-      p.controls?.hide(4200);
-      const el = p.el as HTMLElement | undefined;
-      el?.setAttribute("data-couvre", "");
-      window.setTimeout(() => el?.removeAttribute("data-couvre"), 4600);
+      /* L'appui a aussi reveille les commandes de YouTube, ~4 s : la vignette les
+         couvre, on entend deja la video. */
+      setCache(true);
+      window.setTimeout(() => setCache(false), 4600);
       couper(p, false);
       setSonCoupe(false);
       setDirect(false);
@@ -296,7 +317,44 @@ export default function TrailerTile({
   useEffect(() => {
     if (ambiance && copieOk) setCopieGardee(true);
   }, [ambiance, copieOk]);
-  const halo = (ambiance || (copieGardee && !touch)) && !dataSaver && !simple && (!touch || proche);
+  const halo = (ambiance || (copieGardee && !touch)) && !dataSaver && (!simple || (auto && !!lumiere)) && (!touch || proche || auto);
+
+  /* La fiche passe sous une autre page : sa bande-annonce s'arrete et se demonte. */
+  const gel = useGel();
+  useEffect(() => {
+    if (!gel) return;
+    setArme(false);
+    setVeut(false);
+    setLance(false);
+    setDirect(false);
+    setCache(false);
+    setSonCoupe(false);
+  }, [gel]);
+
+  /* L'apercu : la video part toute seule, muette (le seul depart que Safari accepte
+     sans geste). Sous Economie de donnees, il faut appuyer. */
+  useEffect(() => {
+    if (!auto || dataSaver || touch === null) return;
+    debutTrailer();
+    preloadPlayerCode();
+    setMuet(true);
+    setArme(true);
+    setVeut(true);
+  }, [auto, dataSaver, touch]);
+  /* Ses deux boutons, ceux de la carte du PC (TrailerStage). */
+  const [boutons, setBoutons] = useState(false);
+  const [etat, setEtat] = useState({ pause: false, muet: true });
+  useEffect(() => {
+    if (!auto || !lance) return;
+    return lecteur.current?.subscribe?.(({ paused, muted }: any) =>
+      setEtat((e) => (e.pause === paused && e.muet === muted ? e : { pause: paused, muet: muted })),
+    );
+  }, [auto, lance, essai]);
+  useEffect(() => {
+    if (!boutons || etat.pause) return;
+    const t = window.setTimeout(() => setBoutons(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [boutons, etat.pause]);
 
   const armer = () => {
     if (arme) return;
@@ -363,7 +421,7 @@ export default function TrailerTile({
           if (playing && currentTime > 0.04) {
             if (!joue.current) {
               joue.current = true;
-              if (!sonDemande.current) demandeSon();
+              if (!sonDemande.current && !auto) demandeSon();
             }
             setLance(true);
           }
@@ -471,8 +529,9 @@ export default function TrailerTile({
     /* Pas d'`isolation` ici : le halo (z-index -1) doit descendre jusqu'au
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
-      {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} leger={!!touch} live={arme && (touch ? copieDoigt : copieOk)} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
+      {halo && poseLumiere(
+        <TrailerGlow ytId={ytId} image={hd.src} leger={!!touch} live={arme && (touch ? copieDoigt : copieOk)} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />,
+        lumiere,
       )}
       <div
         ref={cadreRef}
@@ -492,7 +551,7 @@ export default function TrailerTile({
               poster={hd.src}
               autoPlay={veut && (!!touch || dataSaver)}
               muet={!!touch && muet}
-              direct={direct && sonCoupe && lance}
+              direct={direct && lance}
               sobre={sobre}
               onAutoPlayFail={() => setLance(true)}
               zoom={zoom}
@@ -514,7 +573,7 @@ export default function TrailerTile({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={vignette}
-              src={touch === false || proche ? hd.src : undefined}
+              src={touch === false || proche || auto ? hd.src : undefined}
               onLoad={hd.onLoad}
               onError={hd.onError}
               alt=""
@@ -556,18 +615,58 @@ export default function TrailerTile({
             </div>
           </button>
         )}
-        {sonCoupe && lance && (
-          <span className="as-trailer-son" data-direct="" role="note">
+        {/* L'iframe a sa taille normale : jamais a decouvert. */}
+        {lance && (direct || cache) && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={hd.src} alt="" className="as-trailer-ecran" />
+        )}
+        {sonCoupe && lance && !auto && (
+          <button type="button" className="as-trailer-son" data-direct={direct || undefined} onClick={activeSon}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z" />
             </svg>
-            {t("anime.trailerSound")}
-          </span>
+            {t(direct ? "anime.trailerSoundAgain" : "anime.trailerSound")}
+          </button>
+        )}
+        {auto && lance && !direct && (
+          <div className="as-apercu-touches" data-on={boutons || etat.pause || undefined} onClick={() => setBoutons((v) => !v)}>
+            <button
+              type="button"
+              className="as-preview-videobtn"
+              aria-label={t(etat.pause ? "player.play" : "player.pause")}
+              onClick={(e) => {
+                e.stopPropagation();
+                const p = lecteur.current;
+                if (!p) return;
+                Promise.resolve(p.state.paused ? p.play() : p.pause()).catch(() => {});
+                setBoutons(true);
+              }}
+            >
+              {etat.pause ? <MdPlayArrow size={34} /> : <MdPause size={34} />}
+            </button>
+            <button
+              type="button"
+              className="as-preview-videobtn"
+              aria-label={t(etat.muet ? "player.unmute" : "player.mute")}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (etat.muet) activeSon();
+                else if (lecteur.current) couper(lecteur.current, true);
+              }}
+            >
+              {etat.muet ? <MdVolumeOff size={24} /> : <MdVolumeUp size={24} />}
+            </button>
+          </div>
+        )}
+        {auto && lance && direct && (
+          <span className="as-trailer-son" data-direct="" role="note">{t("anime.trailerSoundAgain")}</span>
         )}
       </div>
     </div>
   );
 }
+
+const poseLumiere = (halo: JSX.Element, hote: HTMLElement | null) => (hote ? createPortal(halo, hote) : halo);
 
 const ROUE_APRES_MS = 400;
 
