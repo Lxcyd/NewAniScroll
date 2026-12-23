@@ -709,10 +709,10 @@ export default function Hero({
                     display: "grid",
                     placeItems: "center",
                     borderRadius: 11,
-                    background: fav ? "rgba(255,59,92,0.08)" : "rgba(255,255,255,0.04)",
+                    background: fav ? "rgba(255,59,92,0.08)" : "var(--btn)",
                     border: fav
                       ? "1px solid rgba(255,59,92,0.3)"
-                      : "1px solid var(--line-2)",
+                      : "1px solid var(--btn-line)",
                     color: fav ? "var(--accent)" : "var(--txt-1)",
                     cursor: "pointer",
                     transition:
@@ -761,8 +761,8 @@ export default function Hero({
                     gap: 12,
                     padding: "14px 20px",
                     borderRadius: 11,
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid var(--line-2)",
+                    background: "var(--btn)",
+                    border: "1px solid var(--btn-line)",
                     color: "var(--txt-0)",
                     fontSize: 15,
                     fontWeight: 600,

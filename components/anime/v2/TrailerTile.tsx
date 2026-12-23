@@ -8,6 +8,7 @@ import TrailerGlow from "./TrailerGlow";
 import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
+import { debutTrailer, finTrailer, trailerSobre } from "@/lib/player/trailerSobre";
 
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
@@ -161,6 +162,21 @@ export default function TrailerTile({
   const [direct, setDirect] = useState(false);
   const [sonCoupe, setSonCoupe] = useState(false);
   const joue = useRef(false);
+  /** La page s'est deja fermee pendant une bande-annonce sur ce telephone. */
+  const [sobre, setSobre] = useState(false);
+  useEffect(() => {
+    if (!touch) return;
+    setSobre(trailerSobre());
+    return finTrailer;
+  }, [touch]);
+  /* La copie des lumieres part apres la video, jamais avec elle : deux lecteurs
+     YouTube qui demarrent ensemble, c'est la pointe de memoire de trop. */
+  const [copieDoigt, setCopieDoigt] = useState(false);
+  useEffect(() => {
+    if (!touch || !lance || sobre) return setCopieDoigt(false);
+    const t = window.setTimeout(() => setCopieDoigt(true), 1800);
+    return () => window.clearTimeout(t);
+  }, [touch, lance, sobre]);
   useEffect(() => {
     const el = cadreRef.current;
     if (!touch || dataSaver || !el) return;
@@ -308,13 +324,19 @@ export default function TrailerTile({
       stop = p.subscribe(({ canPlay, playing, paused, currentTime }: any) => {
         if (touch) {
           if (canPlay && !joue.current) setDirect(true);
-          if (!paused && !joue.current) setRoue(true);
+          if (!paused && !joue.current) {
+            setRoue(true);
+            debutTrailer();
+          }
           if (playing && currentTime > 0.04) {
             /* L'appui a aussi reveille les commandes de YouTube, ~4 s : les
                notres les couvrent, puis s'effacent avec elles. */
             if (!joue.current) {
               p.controls?.show(0);
               p.controls?.hide(4200);
+              const el = p.el as HTMLElement | undefined;
+              el?.setAttribute("data-couvre", "");
+              setTimeout(() => el?.removeAttribute("data-couvre"), 4600);
             }
             joue.current = true;
             setLance(true);
@@ -377,6 +399,7 @@ export default function TrailerTile({
   const lire = () => {
     if (touch) {
       joue.current = true;
+      debutTrailer();
       setVeut(true);
       setSonCoupe(true);
       setTimeout(() => setRoue(true), ROUE_APRES_MS);
@@ -429,7 +452,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
-        <TrailerGlow ytId={ytId} image={hd.src} leger={!!touch} live={arme && (touch ? lance : copieOk)} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
+        <TrailerGlow ytId={ytId} image={hd.src} leger={!!touch} live={arme && (touch ? copieDoigt : copieOk)} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
       )}
       <div
         ref={cadreRef}
@@ -450,6 +473,7 @@ export default function TrailerTile({
               autoPlay={veut && (!!touch || dataSaver)}
               muet={!!touch && veut && sonCoupe}
               direct={direct && !lance}
+              sobre={sobre}
               onAutoPlayFail={() => setLance(true)}
               zoom={zoom}
               onPlaying={() => {}}

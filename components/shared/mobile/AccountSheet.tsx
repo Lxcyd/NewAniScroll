@@ -84,7 +84,7 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
   };
 
   return (
-    <Sheet open={open} onClose={onClose} label={t("nav.profile")} contentClassName="px-4 pb-4">
+    <Sheet open={open} onClose={onClose} label={t("nav.profile")} grip contentClassName="px-4 pb-4">
       <nav className="grid gap-3" onClick={(e) => (e.target as Element).closest("a") && onClose()}>
         <Link href={profil} className="as-press flex items-center gap-3.5 rounded-2xl bg-white/[0.05] p-3.5">
           <span className="relative h-14 w-14 shrink-0">

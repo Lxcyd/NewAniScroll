@@ -3483,6 +3483,24 @@ export default function UniversalPlayer({
     }
   }, [settingsHostAttached]);
 
+  /* Au doigt, une section ouverte est seule a l'ecran (23/12/2026, Luc) : le CSS
+     cache le reste du menu d'apres `data-panel` (styles/mobile.css). */
+  const section = audioOpen ? "audio" : automationOpen ? "automation" : moreOpen ? "more" : ambientOpen ? "ambient" : "";
+  useLayoutEffect(() => {
+    const h = settingsHostRef.current;
+    if (!h) return;
+    const avant = h.dataset.panel;
+    if (section) {
+      h.dataset.panel = section;
+      delete h.dataset.retour;
+    } else {
+      delete h.dataset.panel;
+      if (avant && settingsHostAttached) h.dataset.retour = "";
+      else delete h.dataset.retour;
+    }
+    if (avant || section) h.closest(".vds-menu-items")?.scrollTo(0, 0);
+  }, [section, settingsHostAttached]);
+
   // Locate (and re-locate) Vidstack's bottom controls group + Settings menu
   // anchor. Vidstack remounts its layout in several situations — viewport
   // resize crossing the small/large breakpoint, fullscreen toggle, source
@@ -7588,7 +7606,7 @@ export default function UniversalPlayer({
              keeps the other's row where the main list had it, instead of
              hiding the rest of the menu. */
           <>
-            {ambientMenuRow}
+            {!touchUi && ambientMenuRow}
             <SettingsSubmenuHeader
               label={t("player.automation")}
               onBack={() => setAutomationOpen(false)}
@@ -7705,7 +7723,7 @@ export default function UniversalPlayer({
               // Material "blur_on" icon.
               iconPath="M6 13c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm-3 .5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zM6 5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm15 5.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zM14 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1zm0-3.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zm-11 10c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm7 7c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm0-17c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zM10 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1zm0 5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm8 .5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm3 8.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zM14 17c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 3.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm-4-12c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0 8.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm4-4.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-4c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"
             />
-            {automationMenuRow}
+            {!touchUi && automationMenuRow}
           </>
         ) : (
           <>

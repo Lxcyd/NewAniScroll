@@ -63,6 +63,9 @@
   --txt-3: #6b7280;
   --gold: #fbbf24;
   --blue: #818cf8;
+  /* Boutons secondaires (Partager, favori, file) : ses 7 % et 12 % de blanc. */
+  --btn: rgba(255, 255, 255, 0.07);
+  --btn-line: rgba(255, 255, 255, 0.12);
 }
 
 /* Barre d'onglets du telephone : son fond suit la fiche (styles/mobile.css

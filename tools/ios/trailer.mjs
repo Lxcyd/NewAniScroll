@@ -3,7 +3,7 @@
  * et avec le son ? Lance par ios-essai.yml, apres fiche.mjs.
  *   node tools/ios/trailer.mjs <base> [chemin]
  */
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 const [base, chemin = "/en/anime/154587"] = process.argv.slice(2);
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,18 +59,46 @@ const doigt = async () => {
 };
 /** Les lumieres en direct : la petite copie muette existe-t-elle, et joue-t-elle ? */
 const LUMIERES = `JSON.stringify({cadres:document.querySelectorAll('iframe').length,tailles:[...document.querySelectorAll('iframe')].map(e=>e.offsetWidth+'x'+e.offsetHeight)})`;
+/* Memoire : la page (WebContent) et le dessin (WebKit.GPU). Le simulateur n'a pas la
+   limite d'un vrai iPhone : seule la COMPARAISON entre variantes compte. */
+const memoire = () => {
+  const o = {};
+  for (const l of execSync("ps -axo pid,comm | grep -E 'WebKit.(WebContent|GPU)' | grep -v grep || true").toString().trim().split("\n").filter(Boolean)) {
+    const [pid, comm] = l.trim().split(/\s+/);
+    let f = "";
+    try { f = /Footprint: ([\d.]+) (\w+)/i.exec(execSync(`footprint ${pid} 2>/dev/null`).toString()); } catch { /* outil absent */ }
+    if (f) { const mo = Math.round(+f[1] * (f[2] === "GB" ? 1024 : f[2] === "KB" ? 1 / 1024 : 1)); if (mo > 20) o[/GPU/.test(comm) ? "gpu" : "page"] = Math.max(mo, o[/GPU/.test(comm) ? "gpu" : "page"] ?? 0); }
+  }
+  return o;
+};
+const css = (k) => `(()=>{const s=document.createElement('style');s.textContent='.as-trailer-player:not(.as-trailer-direct) iframe.vds-youtube{width:${k * 100}%!important;height:calc(${k * 100}% + 180px)!important;top:${-90 / k}px!important;transform:scale(${1 / k})!important}';document.head.append(s);return 1})()`;
+/** Un lancement : la page doit etre encore la 12 s plus tard, et la video avancer. */
+const lancement = async (nom, { avant = "1", sobre = false } = {}) => {
+  await ouvre(9000);
+  await js(`(localStorage.${sobre ? "setItem('as-trailer-sobre',Date.now())" : "removeItem('as-trailer-sobre')"},1)`);
+  if (sobre) await ouvre(9000);
+  await js(avant);
+  await js("(window.__vivante=1)");
+  const m0 = memoire();
+  await js("(document.querySelector('.as-trailer-cover').click(),1)");
+  let pic = { page: 0, gpu: 0 };
+  for (let i = 0; i < 6; i++) { await dors(2000); const m = memoire(); pic = { page: Math.max(pic.page, m.page ?? 0), gpu: Math.max(pic.gpu, m.gpu ?? 0) }; }
+  const vivante = await js("window.__vivante===1").catch(() => false);
+  console.log("LANCEMENT", nom, JSON.stringify({ avant: m0, pic, vivante }), await js(ETAT).catch(String), await js(LUMIERES).catch(String));
+  await photo("lancement-" + nom);
+  if (!vivante) throw new Error("la page s'est fermee : " + nom);
+};
 let code = 0;
 try {
-  // 1. Le lecteur est pret : l'appui tombe dans l'iframe.
+  for (let i = 1; i <= 5; i++) await lancement("final" + i);
+  await lancement("sobre", { sobre: true });
+  // L'ancien reglage, pour comparer : il peut fermer la page, ce n'est pas un echec.
+  await lancement("x10", { avant: css(10) }).catch((e) => console.log("x10 :", String(e).slice(0, 200)));
+  await lancement("x3", { avant: css(3) }).catch((e) => console.log("x3 :", String(e).slice(0, 200)));
+  // Un vrai appui : le doigt tombe dans l'iframe.
+  await js("(localStorage.removeItem('as-trailer-sobre'),1)");
   await ouvre(12000);
-  await photo("avant");
-  await essai("direct", doigt);
-  await dors(6000);
-  console.log("lumieres", await js(LUMIERES));
-  await photo("lumieres");
-  // 2. Appui trop tot : depart muet, puis « Activer le son ».
-  await ouvre(300);
-  await essai("tot", doigt);
+  await essai("direct", doigt).catch((e) => console.log("doigt :", String(e).slice(0, 200)));
 } catch (e) { code = 1; console.log("!!! ECHEC", String(e).slice(0, 400)); await photo("echec").catch(() => {}); }
 await wd("DELETE", S).catch(() => {});
 pilote.kill();

@@ -12,15 +12,19 @@ import { createPortal } from "react-dom";
    MONTAIT quand on descendait.
 
    Invisible au repos mais toujours là et cliquable : elle apparaît au survol
-   de sa bande et pendant le défilement. Souris seulement : au doigt, rien. */
+   de sa bande et pendant le défilement.
 
-const TOP = 72; // sous la barre de navigation fixe
-const BOTTOM = 16;
+   Au doigt (`touch`, 23/12/2026, Luc : « il manque la scroll bar dans le
+   profil ») : poignée toujours visible, 24 px de prise, entre l'encoche et la
+   barre d'onglets (styles/mobile.css). Elle s'efface devant le pied de page. */
+
+const NAV_TOP = 72; // sous la barre de navigation fixe
+const NAV_BOTTOM = 16;
 const FOOT_GAP = 12; // entre le bas du rail et le haut du pied de page
 const MIN_THUMB = 40;
 const HIDE_AFTER = 900;
 
-export default function PageScrollbar() {
+export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -30,7 +34,20 @@ export default function PageScrollbar() {
     const r = rail.current;
     const th = thumb.current;
     if (!r || !th) return;
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const coarse = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (coarse ? !touch : !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let TOP = NAV_TOP;
+    let BOTTOM = NAV_BOTTOM;
+    /* Les bords viennent du CSS : lui seul connaît l'encoche et la barre d'onglets. */
+    const edges = () => {
+      if (!coarse) return;
+      r.style.cssText = "";
+      const c = getComputedStyle(r);
+      TOP = parseFloat(c.top) || 0;
+      BOTTOM = parseFloat(c.bottom) || 0;
+      r.style.bottom = "auto";
+    };
+    edges();
 
     let hideTimer = 0;
     let hovered = false;
@@ -41,7 +58,7 @@ export default function PageScrollbar() {
        Luc) : la poignée est en butée quand le haut du <footer> atteint le bas
        du rail. Plus bas, toute la barre remonte avec la page, comme si elle en
        faisait partie : jamais par-dessus le pied de page, jamais retaillée. */
-    const metrics = () => {
+    const measure = () => {
       const doc = document.documentElement;
       const pageMax = doc.scrollHeight - window.innerHeight;
       const full = window.innerHeight - TOP - BOTTOM;
@@ -51,6 +68,9 @@ export default function PageScrollbar() {
       const h = Math.min(full, Math.max(MIN_THUMB, (full * window.innerHeight) / (max + window.innerHeight)));
       return { max, full, h };
     };
+    /* Au doigt, rien n'est remesuré pendant le défilement. */
+    let known: ReturnType<typeof measure> | null = null;
+    const metrics = () => (coarse ? (known ??= measure()) : measure());
 
     const place = () => {
       frame = 0;
@@ -64,9 +84,12 @@ export default function PageScrollbar() {
       }
       r.style.display = "";
       const lift = Math.max(0, window.scrollY - max);
-      r.style.top = `${TOP - lift}px`;
-      /* Ce qui remonte sous la navigation est coupé, pas dessiné par-dessus. */
-      r.style.clipPath = lift ? `inset(${lift}px 0 0 0)` : "";
+      if (coarse) r.toggleAttribute("data-foot", lift > 4);
+      else {
+        r.style.top = `${TOP - lift}px`;
+        /* Ce qui remonte sous la navigation est coupé, pas dessiné par-dessus. */
+        r.style.clipPath = lift ? `inset(${lift}px 0 0 0)` : "";
+      }
       r.style.height = `${full}px`;
       th.style.height = `${h}px`;
       const p = Math.min(1, Math.max(0, window.scrollY / max));
@@ -125,10 +148,17 @@ export default function PageScrollbar() {
       window.scrollTo({ top: (Math.max(0, Math.min(full - h, y)) / (full - h)) * max, behavior: "smooth" });
     };
 
-    const ro = new ResizeObserver(schedule);
+    const remeasure = () => {
+      if (coarse) {
+        known = null;
+        edges();
+      }
+      schedule();
+    };
+    const ro = new ResizeObserver(remeasure);
     ro.observe(document.body);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", schedule);
+    window.addEventListener("resize", remeasure);
     r.addEventListener("pointerenter", onEnter);
     r.addEventListener("pointerleave", onLeave);
     r.addEventListener("pointerdown", onRailDown);
@@ -143,7 +173,7 @@ export default function PageScrollbar() {
       cancelAnimationFrame(frame);
       window.clearTimeout(hideTimer);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", remeasure);
       r.removeEventListener("pointerenter", onEnter);
       r.removeEventListener("pointerleave", onLeave);
       r.removeEventListener("pointerdown", onRailDown);
@@ -152,13 +182,13 @@ export default function PageScrollbar() {
       th.removeEventListener("pointerup", onThumbUp);
       th.removeEventListener("pointercancel", onThumbUp);
     };
-  }, [host]);
+  }, [host, touch]);
 
   /* Dans <body> : un ancêtre transformé (la scène du studio) ferait de
      `position: fixed` un placement relatif à lui. */
   if (!host) return null;
   return createPortal(
-    <div ref={rail} aria-hidden className="as-page-rail" style={{ display: "none", top: TOP }}>
+    <div ref={rail} aria-hidden className="as-page-rail" data-no-swipe="" style={{ display: "none", top: touch ? undefined : NAV_TOP }}>
       <div ref={thumb} className="as-page-thumb" />
     </div>,
     host,

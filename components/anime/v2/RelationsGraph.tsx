@@ -3323,7 +3323,7 @@ const gStyles: Record<string, CSSProperties> = {
   overlay: {
     position: "fixed",
     inset: 0,
-    background: "#0a0a11",
+    background: "var(--bg-0)",
     // Above the navbar's z-[9999] — see the portal note on the return.
     zIndex: 10000,
     display: "flex",
@@ -3523,7 +3523,7 @@ const gStyles: Record<string, CSSProperties> = {
     borderRadius: 12,
     border: "1px solid var(--line)",
     overflow: "hidden",
-    background: "#0a0a11",
+    background: "var(--bg-0)",
   },
   canvas: {
     flex: 1,
@@ -3533,7 +3533,7 @@ const gStyles: Record<string, CSSProperties> = {
     // Hayase's board: one flat colour under a dot grid. The grid gives the pan
     // and zoom something to move against — without it, dragging an all-black
     // background reads as nothing happening.
-    background: "#0a0a11",
+    background: "var(--bg-0)",
     backgroundImage: "radial-gradient(circle, #2a2a30 1px, transparent 1px)",
     backgroundSize: "22px 22px",
     // The tile carries its dot in the middle, so tiling from a corner leaves
@@ -3552,7 +3552,7 @@ const gStyles: Record<string, CSSProperties> = {
    *  (it is what makes panning legible) but it gets a lighter ground so it
    *  doesn't read as a hole cut in the page. */
   canvasEmbedded: {
-    background: "#0a0a11",
+    background: "var(--bg-0)",
     backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
   },
   /** Zoom / fit / reset, bottom-right, out of the graph's way. */
@@ -3689,7 +3689,7 @@ const gStyles: Record<string, CSSProperties> = {
     // black bands above and below, which is the gap this replaces. Filling the
     // box costs a few pixels off the sides of the widest cards.
     objectFit: "cover",
-    background: "#0a0a11",
+    background: "var(--bg-0)",
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 2,
   },

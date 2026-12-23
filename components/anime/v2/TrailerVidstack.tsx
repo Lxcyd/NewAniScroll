@@ -50,6 +50,7 @@ export default function TrailerVidstack({
   autoPlay,
   muet = false,
   direct = false,
+  sobre = false,
   zoom = 1,
   onPlaying,
   onAutoPlayFail,
@@ -63,6 +64,8 @@ export default function TrailerVidstack({
   muet?: boolean;
   /** Au doigt, avant la lecture : le doigt atteint l'iframe (TrailerTile). */
   direct?: boolean;
+  /** Au doigt : jamais d'iframe agrandie (lib/player/trailerSobre). */
+  sobre?: boolean;
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;
   onPlaying: (playing: boolean) => void;
@@ -85,7 +88,7 @@ export default function TrailerVidstack({
         own.current = p;
         if (playerRef) playerRef.current = p;
       }}
-      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : ""}`}
+      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : ""}${sobre ? " as-trailer-sobre" : ""}`}
       style={{ "--as-yt-zoom": zoom }}
       src={`youtube/${ytId}`}
       title={title}

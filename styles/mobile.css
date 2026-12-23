@@ -602,6 +602,11 @@
 .as-sheet-root[data-keyboard] .as-sheet > :last-child {
   padding-bottom: 16px;
 }
+/* `underKeyboard` : le panneau garde sa hauteur et passe sous le clavier. */
+.as-sheet-root[data-under] .as-sheet {
+  bottom: 0;
+  max-height: min(var(--as-sheet-max, 92dvh), calc(100dvh - max(16px, env(safe-area-inset-top))));
+}
 .as-sheet-footer {
   flex: none;
   padding: 12px 16px 16px;
@@ -669,6 +674,15 @@
   max-height: none;
   min-height: 0;
   flex: 0 1 auto;
+}
+/* Clavier ouvert : le bloc descend dessous, et la fin de la liste remonte
+   au-dessus quand on defile. */
+[data-keyboard] .as-search-sheet > div > :last-child,
+[data-keyboard] .as-search-sheet [role="listbox"] {
+  flex: 1 1 auto;
+}
+[data-keyboard] .as-search-sheet [role="listbox"] {
+  padding-bottom: calc(var(--as-kb, 0px) + 4px) !important;
 }
 
 /* Editeur de liste dans le panneau : le contenu garde ses styles
@@ -880,6 +894,17 @@ body[data-fiche-tabs] {
 .as-sched-bar[data-colle] {
   box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0a0b10, 0 calc(var(--as-nav-h) * -1) 0 #0a0b10;
 }
+/* Un trait fin entre deux onglets, plus court que le texte. */
+.as-fiche-tabs > button + button::before {
+  content: "";
+  position: absolute;
+  left: -0.5px;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  margin-top: -7px;
+  background: rgb(255 255 255 / 0.18);
+}
 /* Les compteurs ne tiennent a cote des cinq libelles que sur un ecran large. */
 @media (max-width: 599px) {
   .as-fiche-compte {
@@ -1080,20 +1105,6 @@ body[data-fiche-tabs] {
 .as-touch-player:not([data-fullscreen]) .vds-chapter-title {
   visibility: hidden;
 }
-/* La barre s'epaissit sous le doigt, avec un repere a la position. */
-.as-touch-player .vds-time-slider .vds-slider-thumb {
-  display: block !important;
-  width: 14px;
-  height: 14px;
-  background: var(--brand-primary, #e94560);
-  border: 0;
-  opacity: 1;
-  transition: scale 0.16s ease-out;
-}
-.as-touch-player .vds-time-slider[data-dragging] .vds-slider-thumb {
-  scale: 1.45;
-}
-
 .as-touch-player .vds-chapter-title {
   font-family: var(--font-karla, Karla), sans-serif;
   font-size: 13px;
@@ -1187,17 +1198,8 @@ body[data-fiche-tabs] {
   right: var(--as-cote-d);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px 0 4px;
-}
-.as-tc-top button {
-  width: 48px;
-  height: 48px;
-  flex: none;
-}
-.as-tc-top svg {
-  width: 34px;
-  height: 34px;
+  min-height: 48px;
+  padding: 0 14px;
 }
 .as-tc-top p {
   min-width: 0;
@@ -1345,8 +1347,19 @@ body[data-fiche-tabs] {
     font-size: 16px;
   }
   /* Un sous-menu ouvert (Vitesse) est seul a l'ecran. */
-  .vds-settings-menu-items:has(.vds-menu[data-open]) > [data-slot="moopa-settings-host"] {
+  .vds-settings-menu-items:has(.vds-menu[data-open]) > :is([data-slot="moopa-settings-host"], .vds-menu:not([data-open])),
+  .vds-settings-menu-items:has(> [data-slot="moopa-settings-host"][data-panel]) > :not([data-slot="moopa-settings-host"]) {
     display: none !important;
+  }
+  /* Une section arrive de la droite ; au retour, la liste revient de la gauche.
+     L'hote est en `display: contents` : ce sont ses lignes qui bougent. */
+  [data-slot="moopa-settings-host"][data-panel] > *,
+  .vds-menu[data-submenu][data-open] > .vds-menu-items > * {
+    animation: as-section-entre 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-slot="moopa-settings-host"][data-retour] > *,
+  [data-slot="moopa-settings-host"][data-retour] ~ .vds-menu > .vds-menu-button {
+    animation: as-section-revient 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .as-touch-rows :is([role="switch"], [role="menuitem"], [role="menuitemradio"], button) {
     min-height: 50px;
@@ -2349,6 +2362,9 @@ body[data-fiche-tabs] {
 .as-trailer-player .as-tc-mid {
   bottom: 0 !important;
 }
+.as-trailer-player[data-couvre] .as-tc-play {
+  background: #24242c;
+}
 
 /* ── Mouvements d'application (lib/mobile/pageMotion.ts) ──────────────── */
 @keyframes as-tab-pop {
@@ -2379,4 +2395,62 @@ body[data-fiche-tabs] {
   .vds-video-layout > .vds-menu-items:not([aria-hidden]) {
     display: none !important;
   }
+}
+
+@keyframes as-section-entre {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+}
+@keyframes as-section-revient {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="moopa-settings-host"] > *,
+  .vds-settings-menu-items .vds-menu-items > *,
+  .vds-settings-menu-items .vds-menu-button {
+    animation: none !important;
+  }
+}
+
+/* ── La barre de la page, au doigt (components/shared/PageScrollbar.tsx) ── */
+@media (hover: none) and (pointer: coarse) {
+  .as-page-rail {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: 0;
+    bottom: calc(var(--as-tab-h, 0px) + 10px);
+    width: 24px;
+    opacity: 1;
+    pointer-events: none;
+  }
+  .as-page-rail[data-foot] {
+    opacity: 0;
+  }
+  .as-page-thumb,
+  .as-page-rail:hover .as-page-thumb,
+  .as-page-rail[data-drag] .as-page-thumb {
+    left: 0;
+    width: 24px;
+    background: none;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .as-page-rail[data-foot] .as-page-thumb {
+    pointer-events: none;
+  }
+  .as-page-thumb::before {
+    content: "";
+    position: absolute;
+    inset: 0 3px 0 auto;
+    width: 5px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.32);
+    transition: width 0.15s ease, background-color 0.15s ease;
+  }
+  .as-page-rail[data-drag] .as-page-thumb::before {
+    width: 8px;
+    background: var(--brand-primary, #e94560);
+  }
+}
+/* La poignee du menu du profil, dans la marge du panneau. */
+.as-sheet > .as-grip {
+  margin-left: 5px;
 }

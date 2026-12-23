@@ -871,7 +871,7 @@ export function RelationsPlaceholder() {
           /* Le fond du graphe DANS la page (`canvasEmbedded` de
              RelationsGraph), pas celui du plein écran : le noir pur
              paraissait un trou plus foncé jusqu'à l'arrivée du graphe. */
-          background: "#0a0a11",
+          background: "var(--bg-0)",
           backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
           backgroundSize: "22px 22px",
           backgroundPosition: "left center",

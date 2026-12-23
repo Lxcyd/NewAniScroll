@@ -31,9 +31,10 @@ const ORIGIN = "https://www.youtube-nocookie.com";
 /** ×200 puis reduite, comme TrailerStage : l'interface de YouTube (titre, barre)
     deviendrait sinon une tache lumineuse dans le halo. */
 const SCALE = 200;
-/** Au doigt : cadre reduit de moitie deux fois, et ×8 pour l'interface. */
+/** Au doigt : cadre reduit de moitie deux fois ; l'iframe n'y fait que ~270 px de
+    large, une grande copie faisait fermer la page par Safari. */
 const PETIT = 4;
-const SCALE_LEGER = 8;
+const SCALE_LEGER = 3;
 /**
  * Taille du halo — RETENUE (17/12/2026, Luc : « trop gros »). Flou et
  * debordement modestes : la lumiere reste pres du lecteur, s'eteint d'elle-meme

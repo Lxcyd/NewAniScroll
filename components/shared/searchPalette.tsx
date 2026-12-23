@@ -530,7 +530,7 @@ export default function SearchPalette() {
 
   if (touch)
     return (
-      <Sheet open={isOpen} onClose={closeModal} label={t("nav.search")} fill contentClassName="as-search-sheet px-3 pb-3">
+      <Sheet open={isOpen} onClose={closeModal} label={t("nav.search")} fill underKeyboard contentClassName="as-search-sheet px-3 pb-3">
         {palette}
       </Sheet>
     );

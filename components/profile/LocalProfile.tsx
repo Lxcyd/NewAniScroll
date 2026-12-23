@@ -1,3 +1,4 @@
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -220,6 +221,7 @@ export default function LocalProfile() {
           Le fondu d'arrivee n'est pas perdu : le conteneur du dessus le porte
           pour toute la page, papier peint compris. */}
       <div className="relative z-10">
+        <PageScrollbar touch />
         <div
           className={`mx-auto w-full max-w-screen-lg px-4 pb-16 pt-10 ${
             /* Agencement « column » : l'identité quitte le bandeau pour une

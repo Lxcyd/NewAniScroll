@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { closedByVisualGesture, pushLayer } from "@/lib/mobile/backStack";
+import ScrollGrip from "@/components/shared/ScrollGrip";
 import { currentOffset, prefersReducedMotion, rubber, setOffset, springTo, SPRINGS } from "@/lib/mobile/spring";
 
 /**
@@ -41,6 +42,11 @@ type Props = {
   /** Hauteur constante (recherche) : le panneau ne saute pas quand le contenu
       change. */
   fill?: boolean;
+  /** Le panneau garde sa hauteur et passe SOUS le clavier ; au contenu de laisser
+      `--as-kb` de vide en bas de sa liste (recherche). */
+  underKeyboard?: boolean;
+  /** Poignee de defilement a tirer, quand le contenu depasse. */
+  grip?: boolean;
 };
 
 /** Au lacher, on regarde ou l'elan aurait porte le panneau (vitesse x ces ms) :
@@ -49,6 +55,12 @@ type Props = {
 const MOMENTUM_MS = 220;
 const CLOSE_AT = 0.38;
 const NO_DRAG = "input[type=range], textarea, canvas, [data-no-sheet-drag]";
+
+/** Rend le clavier : la saisie du panneau perd le focus. */
+function dropKeyboard(panel: Element) {
+  const a = document.activeElement as HTMLElement | null;
+  if (a && panel.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur();
+}
 
 function scrollerOf(target: Element | null, stop: Element): HTMLElement | null {
   for (let el = target; el && el !== stop; el = el.parentElement) {
@@ -71,6 +83,8 @@ export default function Sheet({
   onExited,
   bareHeader = false,
   fill = false,
+  underKeyboard = false,
+  grip: showGrip = false,
 }: Props) {
   const exitedRef = useRef(onExited);
   exitedRef.current = onExited;
@@ -78,6 +92,7 @@ export default function Sheet({
   const root = useRef<HTMLDivElement>(null);
   const veil = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -110,6 +125,10 @@ export default function Sheet({
       p.dataset.shown = "1";
       return;
     }
+    /* Le clavier part EN MEME TEMPS que le panneau, qui descend jusque sous lui :
+       en deux temps, il s'arretait d'abord au bord du clavier. */
+    dropKeyboard(p);
+    const loin = p.offsetHeight + parseFloat(root.current?.style.getPropertyValue("--as-kb") || "0");
     let alive = true;
     const done = () => {
       if (!alive) return;
@@ -128,7 +147,7 @@ export default function Sheet({
       p.style.opacity = "0";
       p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(done, done);
     } else {
-      springTo(p, p.offsetHeight + 40, { velocity: exitVelocity.current, preset: SPRINGS.exit, until: p.offsetHeight }).then(done);
+      springTo(p, loin + 40, { velocity: exitVelocity.current, preset: SPRINGS.exit, until: loin }).then(done);
     }
     // Filet : onglet cache, animation jamais jouee.
     const t = window.setTimeout(done, 700);
@@ -184,9 +203,20 @@ export default function Sheet({
     const fit = () => {
       const covered = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       const kb = covered > 80 && vv.scale < 1.05 ? covered : 0;
+      const avant = parseFloat(r.style.getPropertyValue("--as-kb") || "0");
       r.style.setProperty("--as-kb", `${kb}px`);
       r.toggleAttribute("data-keyboard", kb > 0);
-      if (kb) (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
+      /* Le clavier s'en va : le panneau l'accompagne au lieu de tomber d'un coup,
+         et reste sous le doigt s'il est tenu. */
+      const p = panel.current;
+      if (p && !underKeyboard && kb < avant) {
+        if (heldRef.current) heldRef.current(avant - kb);
+        else {
+          setOffset(p, currentOffset(p) - (avant - kb));
+          springTo(p, 0);
+        }
+      }
+      if (kb && !underKeyboard) (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
     };
     fit();
     vv.addEventListener("resize", fit);
@@ -195,7 +225,7 @@ export default function Sheet({
       vv.removeEventListener("resize", fit);
       vv.removeEventListener("scroll", fit);
     };
-  }, [open, mounted]);
+  }, [open, mounted, underKeyboard]);
 
   /* Le doigt. Evenements tactiles et non « pointer » : seul un `touchmove` non
      passif peut dire « ce geste est a moi » avant que Safari ne defile. Ce meme
@@ -218,6 +248,14 @@ export default function Sheet({
     let grip = false;
     let trail: { t: number; y: number }[] = [];
     let derniere = 0;
+    const tire = () => {
+      mode = "drag";
+      dropKeyboard(p);
+      heldRef.current = (d) => {
+        base -= d;
+        setOffset(p, currentOffset(p) - d);
+      };
+    };
 
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
@@ -254,7 +292,7 @@ export default function Sheet({
         relais = !horizontal && !!scroller;
         if (horizontal && !grip) mode = "native";
         else if (grip || (dy > 0 && atTop) || !scroller) {
-          mode = "drag";
+          tire();
           y0 = touch.clientY;
         } else mode = "native";
       }
@@ -264,7 +302,7 @@ export default function Sheet({
          annulable), mais le contenu est en butee et ne rebondit pas
          (`overscroll-behavior-y: none`) : seul le panneau bouge. */
       if (mode === "native" && relais && scroller && scroller.scrollTop <= 0 && touch.clientY > derniere) {
-        mode = "drag";
+        tire();
         base = 0;
         y0 = derniere;
         trail = [];
@@ -317,6 +355,7 @@ export default function Sheet({
       return a && b && b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;
     }
     const end = (e: TouchEvent) => {
+      heldRef.current = null;
       if (mode === "drag") {
         const last = trail[trail.length - 1];
         // Doigt arrete avant de lacher : ce n'est pas un lancer.
@@ -350,13 +389,15 @@ export default function Sheet({
       r.removeEventListener("touchcancel", end);
     };
   }, [open, mounted, requestClose]);
+  /** Pendant que le doigt tient le panneau : le recaler si son bas bouge. */
+  const heldRef = useRef<((d: number) => void) | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
 
   if (!mounted || typeof document === "undefined") return null;
 
   return createPortal(
-    <div ref={root} className="as-sheet-root" data-open={open || undefined} role={role} aria-modal="true" aria-label={title ? undefined : label} aria-labelledby={title ? titleId : undefined}
+    <div ref={root} className="as-sheet-root" data-open={open || undefined} data-under={underKeyboard || undefined} role={role} aria-modal="true" aria-label={title ? undefined : label} aria-labelledby={title ? titleId : undefined}
       // Un clic dans un panneau ne doit pas remonter (par React) au bouton qui l'a ouvert.
       onClick={(e) => e.stopPropagation()}
     >
@@ -370,7 +411,8 @@ export default function Sheet({
             </div>
           )}
         </div>
-        <div className={`as-sheet-body ${contentClassName}`}>{children}</div>
+        {showGrip && <ScrollGrip target={body} />}
+        <div ref={body} className={`as-sheet-body ${contentClassName}`}>{children}</div>
         {footer && <div className="as-sheet-footer">{footer}</div>}
       </div>
     </div>,

@@ -719,10 +719,10 @@ function MActions({
             flexShrink: 0,
             background: fav
               ? "rgba(255,59,92,0.08)"
-              : "rgba(255,255,255,0.04)",
+              : "var(--btn)",
             border: fav
               ? "1px solid rgba(255,59,92,0.3)"
-              : "1px solid var(--line-2)",
+              : "1px solid var(--btn-line)",
             color: fav ? "#ff3b5c" : "var(--txt-1)",
             transition:
               "background .25s ease, border-color .25s ease, color .25s ease",
@@ -770,8 +770,8 @@ function MActions({
             justifyContent: "center",
             gap: 10,
             borderRadius: 11,
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid var(--line-2)",
+            background: "var(--btn)",
+            border: "1px solid var(--btn-line)",
             color: "var(--txt-0)",
             fontSize: 13,
             fontWeight: 600,
@@ -831,9 +831,9 @@ function MTabs({
       className="as-fiche-tabs"
       style={{
         display: "flex",
-        padding: "0 8px",
+        padding: "0 6px",
         marginTop: 18,
-        borderBottom: "1px solid #252938",
+        borderBottom: "1px solid var(--line)",
       }}
     >
       {tabs.map((t) => {
@@ -851,8 +851,9 @@ function MTabs({
               alignItems: "center",
               justifyContent: "center",
               gap: 6,
-              padding: "12px 4px",
-              fontSize: "clamp(11.5px, 3.5vw, 14px)",
+              position: "relative",
+              padding: "12px 5px",
+              fontSize: "clamp(11px, 3.3vw, 14px)",
               fontWeight: 600,
               color: active ? "var(--txt-0)" : "var(--txt-2)",
               borderBottom: "2px solid",

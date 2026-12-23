@@ -1,7 +1,6 @@
 import { useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { useTranslation } from "react-i18next";
 import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
-import { setPlayerFullscreen } from "@/lib/player/playerFullscreen";
 import { Rounded, RoundedJump } from "./materialRounded";
 
 /**
@@ -9,7 +8,7 @@ import { Rounded, RoundedJump } from "./materialRounded";
  * Vidstack, toujours dans sa forme large : UniversalPlayer, `smallLayoutWhen`).
  *
  *   portrait            lecture / pause au centre, rien en haut ;
- *   paysage, plein ecran  retour + titre en haut, reculer / lecture / avancer.
+ *   paysage, plein ecran  titre en haut, reculer / lecture / avancer.
  *
  * Tout est toujours monte, en fondu avec les commandes (`data-controls`, pose par
  * Vidstack sur le lecteur) : le CSS choisit (styles/mobile.css, « Lecteur au
@@ -55,9 +54,6 @@ export default function TouchChrome({
   return (
     <div className="as-tc">
       <div className="as-tc-top">
-        <button type="button" onClick={() => setPlayerFullscreen(false)} aria-label={t("player.exitFullscreen")}>
-          <Rounded name="down" />
-        </button>
         {title && (
           <p>
             <b>{title}</b>

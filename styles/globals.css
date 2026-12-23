@@ -1069,20 +1069,22 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×10 ET NON ×200 (23/12/2026) : a ×200 l'iframe mesurait 71 600 ×
-   40 275 px et Safari iOS fermait la page. A ×10 le bouton central de YouTube ne
-   fait plus que 6 px, sous le notre ; et l'iframe est plus haute que la video
-   de 90 px de chaque cote, ou tombent son titre et sa barre, hors du cadre. */
+/* AU DOIGT, ×3 ET PAS PLUS (23/12/2026) : a ×200 (71 600 × 40 275 px) puis a ×10
+   Safari iOS fermait la page au lancement. L'iframe est plus haute que la video de
+   90 px de chaque cote : le titre et la barre de YouTube y tombent, hors du cadre.
+   Son bouton central (~20 px) passe sous le notre, plein tant qu'il est la
+   (`data-couvre`, TrailerTile). */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player iframe.vds-youtube {
-    width: calc(1000% * var(--as-yt-zoom, 1)) !important;
-    height: calc(1000% * var(--as-yt-zoom, 1) + 180px) !important;
-    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 9px);
-    transform: scale(0.1);
+    width: calc(300% * var(--as-yt-zoom, 1)) !important;
+    height: calc(300% * var(--as-yt-zoom, 1) + 180px) !important;
+    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 30px);
+    transform: scale(0.3333333);
   }
   /* Avant la lecture, sous la vignette, taille normale : YouTube ignore l'appui
-     tombe dans un cadre reduit, et la video partait sans le son. */
-  .as-trailer-direct iframe.vds-youtube {
+     tombe dans un cadre reduit, et la video partait sans le son. Et tout du long
+     sur un telephone ou la page s'est deja fermee (`sobre`, lib/player/trailerSobre). */
+  :is(.as-trailer-direct, .as-trailer-sobre) iframe.vds-youtube {
     width: calc(100% * var(--as-yt-zoom, 1)) !important;
     height: calc(300% * var(--as-yt-zoom, 1)) !important;
     top: calc(50% - 150% * var(--as-yt-zoom, 1));

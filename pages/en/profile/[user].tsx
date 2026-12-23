@@ -597,7 +597,7 @@ function ProfileView({
           Le fondu d'arrivee n'est pas perdu : le conteneur du dessus le porte
           pour toute la page, papier peint compris. */}
       <div className="relative z-10">
-        <PageScrollbar />
+        <PageScrollbar touch />
         {/* L'agencement « column » sort l'identité du bandeau et la pose à
             gauche du contenu : les widgets occupent alors la place à sa droite,
             et continuent sous elle en défilant, la colonne restant collée en
