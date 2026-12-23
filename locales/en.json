@@ -428,6 +428,9 @@
     "minutesShort": "{{count}} min",
     "hoursShort": "{{count}} h",
     "episodeN": "Episode",
+    "dansTemps": "in {{temps}}",
+    "retard_one": "{{count}} episode behind",
+    "retard_other": "{{count}} episodes behind",
     "episodeNum": "Episode {{num}}"
   },
   "report": {
@@ -492,6 +495,10 @@
     "connectionIssueDesc": "We can't reach the server right now — this looks like a local network problem. Some features may be unavailable until the connection is back."
   },
   "player": {
+    "volume": "Volume",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "phoneVolume": "Use the buttons on your phone to change the volume",
     "nextEpisode": "Next episode",
     "previousEpisode": "Previous episode",
     "play": "Play",
@@ -713,6 +720,10 @@
     "moveDown": "Move down"
   },
   "preview": {
+    "open": "Open",
+    "copyLink": "Copy link",
+    "addToMyList": "Add to my list",
+    "editEntry": "Edit in my list",
     "watchNow": "Watch Now",
     "continue": "Continue",
     "rewatch": "Rewatch",
@@ -799,7 +810,7 @@
     "planToWatch": "Plan to watch",
     "planToRead": "Plan to read",
     "score": "Score",
-    "episodeProgress": "Episode progress",
+    "episodeProgress": "Episodes",
     "startDate": "Start date",
     "finishDate": "Finish date",
     "rewatches": "Rewatches",

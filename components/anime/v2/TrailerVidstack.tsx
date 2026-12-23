@@ -60,9 +60,9 @@ export default function TrailerVidstack({
   title: string;
   poster?: string | null;
   autoPlay: boolean;
-  /** Au doigt, depart sans le son : le seul que Safari accepte de lui-meme. */
+  /** Au doigt, lecteur pas encore pret a l'appui : il partira seul, sans le son. */
   muet?: boolean;
-  /** Au doigt, avant la lecture : le doigt atteint l'iframe (TrailerTile). */
+  /** Au doigt, son refuse : le doigt atteint l'iframe (TrailerTile). */
   direct?: boolean;
   /** Au doigt : jamais d'iframe agrandie (lib/player/trailerSobre). */
   sobre?: boolean;

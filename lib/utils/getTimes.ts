@@ -126,6 +126,16 @@ export function unixTimestampToRelativeTime(unixTimestamp: number) {
  * These two lived under the SAME name in two files, which is how you end up
  * "fixing" one and silently changing the other.
  */
+/** « 5 j 22 h », « 23 h 53 », « 12 min » : la meme duree, dans la langue du site. */
+export function formatCountdownCourt(sec: number, lang: string) {
+  if (!lang.startsWith("fr")) return formatCountdownCompact(sec);
+  const j = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (j) return `${j} j ${h} h`;
+  return h ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
+}
+
 export function formatCountdownCompact(sec: number) {
   const days = Math.floor(sec / (3600 * 24));
   const hours = Math.floor((sec % (3600 * 24)) / 3600);

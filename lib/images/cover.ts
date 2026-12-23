@@ -83,9 +83,14 @@ export function coverUrl(
  * Une carte d'affiche nette partout (23/12/2026, Luc : « tres pixelisees ») : la
  * petite sur un ecran ordinaire, la grande sur un ecran haute densite. 230 px
  * etires sur 405 pixels d'iPhone se voyaient. Rend `undefined` hors d'AniList.
+ *
+ * La grande n'est JAMAIS devinee : pour certains titres AniList n'a que la petite
+ * (`extraLarge` pointe alors sur /cover/medium/) et l'adresse fabriquee rendait 404,
+ * donc une carte vide (24/12/2026, Luc : « Horror Collector »).
  */
 export function cardSrcSet(cover: CoverImage | string | undefined): string | undefined {
+  const grande = typeof cover === "string" ? cover : cover?.extraLarge;
+  if (!grande || ANILIST_COVER.exec(grande)?.[2] !== "large") return undefined;
   const petite = coverUrl(cover, "card");
-  const grande = petite && coverUrl(petite, "full");
-  return petite && grande && grande !== petite ? `${petite} 1x, ${grande} 2x` : undefined;
+  return petite && grande !== petite ? `${petite} 1x, ${grande} 2x` : undefined;
 }

@@ -24,7 +24,7 @@ import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { useAfterLoad, useAfterLoadAll } from "@/lib/ui/afterLoad";
 import { dejaVenu, vue } from "@/lib/home/homeStore";
 import { useSheetCovering } from "@/lib/fiche/popupLinks";
-import { formatCountdownCompact } from "@/lib/utils/getTimes";
+import { formatCountdownCompact, formatCountdownCourt } from "@/lib/utils/getTimes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
@@ -107,7 +107,7 @@ export default function Content({
 }: ContentProps) {
   const titlePref = useTitlePref();
   const clickTarget = useClickTarget();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null!);
 
   // Native drag-to-scroll. We rolled our own (instead of
@@ -482,7 +482,7 @@ export default function Content({
                       onDragStart={(e) => e.preventDefault()}
                     >
                       {ids === "onGoing" && (
-                        <div className="h-[190px] lg:h-[265px] w-[135px] lg:w-[185px] bg-gradient-to-b from-transparent to-black/90 absolute z-40 rounded-md whitespace-normal font-karla group">
+                        <div className="as-encours h-[190px] lg:h-[265px] w-[135px] lg:w-[185px] bg-gradient-to-b from-transparent to-black/90 absolute z-40 rounded-md whitespace-normal font-karla group">
                           <div className="flex flex-col items-center h-full justify-end text-center pb-5">
                             <h1 className="line-clamp-1 w-[70%] text-[10px]">
                               {pickTitle(anime.title, titlePref)}
@@ -494,12 +494,10 @@ export default function Content({
                             {checkProgress(progress) && (
                               <div
                                 onClick={() => handleAlert(String(anime.id))}
-                                /* Tactile : pas de survol pour reveler le retard ;
-                                   il reste affiche tant qu'il n'a pas ete vu (le
-                                   meme appui qui efface la pastille l'efface). */
-                                className={`group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center ${
-                                  !clicked?.hasOwnProperty(anime.id) ? "[@media(hover:none)]:visible" : ""
-                                }`}
+                                /* Au doigt, ce calque n'existe pas (styles/mobile.css,
+                                   .as-encours) : il prenait le geste et la rangee ne
+                                   defilait plus ; le retard s'y ecrit dans la carte. */
+                                className="as-retard group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center"
                               >
                                 <h1 className="text-[12px] lg:text-sm pt-28 lg:pt-44 font-bold opacity-100">
                                   {checkProgress(progress)}
@@ -507,16 +505,28 @@ export default function Content({
                               </div>
                             )}
                             {anime.nextAiringEpisode && (
-                              <div className="flex gap-1 text-[13px] lg:text-base">
-                                <h1>
-                                  Episode {anime.nextAiringEpisode.episode} in
-                                </h1>
-                                <h1 className="font-bold">
-                                  {formatCountdownCompact(
-                                    anime?.nextAiringEpisode?.timeUntilAiring
-                                  )}
-                                </h1>
-                              </div>
+                              <>
+                                {/* Telephone : deux lignes entieres, jamais coupees ailleurs. */}
+                                <p className="flex flex-col whitespace-nowrap text-[13px] leading-[17px] lg:hidden">
+                                  <span>{t("home.episodeNum", { num: anime.nextAiringEpisode.episode })}</span>
+                                  <b>{t("home.dansTemps", { temps: formatCountdownCourt(anime?.nextAiringEpisode?.timeUntilAiring, i18n.language) })}</b>
+                                </p>
+                                <div className="hidden gap-1 text-base lg:flex">
+                                  <h1>
+                                    Episode {anime.nextAiringEpisode.episode} in
+                                  </h1>
+                                  <h1 className="font-bold">
+                                    {formatCountdownCompact(
+                                      anime?.nextAiringEpisode?.timeUntilAiring
+                                    )}
+                                  </h1>
+                                </div>
+                              </>
+                            )}
+                            {behind(progress) > 0 && !clicked?.hasOwnProperty(anime.id) && (
+                              <p className="mt-0.5 whitespace-nowrap text-[11px] leading-[14px] text-white/75 lg:hidden">
+                                {t("home.retard", { count: behind(progress) })}
+                              </p>
                             )}
                           </div>
                         </div>
@@ -532,6 +542,7 @@ export default function Content({
                             decoding="async"
                             src={image}
                             srcSet={cardSrcSet(anime.coverImage)}
+                            onError={(e) => e.currentTarget.removeAttribute("srcset")}
                             alt={pickTitle(anime.title, titlePref)}
                             width={500}
                             height={300}
@@ -782,6 +793,12 @@ export default function Content({
   );
 }
 
+
+/** Episodes sortis et pas encore vus. */
+function behind(entry?: { progress: any; media: any }): number {
+  const next = entry?.media?.nextAiringEpisode?.episode;
+  return next ? Math.max(0, next - (entry?.progress || 0) - 1) : 0;
+}
 
 function checkProgress(entry: { progress: any; media: any }) {
   const { progress, media } = entry;

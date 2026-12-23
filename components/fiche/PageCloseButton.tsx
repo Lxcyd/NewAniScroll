@@ -5,6 +5,9 @@ import { CLOSE_BTN, X_ICON } from "./closeButton";
 import { SPRINGS, setOffset, springTo } from "@/lib/mobile/spring";
 import { usePullDismiss } from "@/lib/mobile/usePullDismiss";
 import { adoptFiche } from "@/lib/fiche/popupLinks";
+import { basePile } from "@/lib/mobile/pile";
+import { oublieDepart } from "@/lib/mobile/backStack";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 
 /*
  * LA FICHE OUVERTE DIRECTEMENT = LA POP-UP SUR L'ACCUEIL (06/12/2026, Luc).
@@ -66,7 +69,7 @@ export default function PageCloseButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const close = usePageBack(fallbackHref);
+  const close = usePageBack(fallbackHref, true);
 
   /* Au doigt, tirer la page vers le bas revient aussi en arriere, comme dans la
      pop-up (23/12/2026, Luc) : ouverte depuis la page de lecture, la fiche est une
@@ -77,7 +80,11 @@ export default function PageCloseButton({
     onStart: () => {
       page.current?.setAttribute("data-pulled", "");
     },
-    onCancel: () => page.current?.removeAttribute("data-pulled"),
+    onProgress: (p) => tire(page.current, p),
+    onCancel: () => {
+      page.current?.removeAttribute("data-pulled");
+      tire(page.current, null);
+    },
     onDismiss: () => {
       close();
       // Rien a quoi revenir, ou la fiche d'un autre anime dans la meme page : en place.
@@ -87,6 +94,7 @@ export default function PageCloseButton({
         void springTo(el, 0, { preset: SPRINGS.sheet }).then(() => {
           setOffset(el, 0);
           el.removeAttribute("data-pulled");
+          tire(el, null);
         });
       }, 900);
     },
@@ -101,16 +109,32 @@ export default function PageCloseButton({
   );
 }
 
+/** Ce que le tirage retrecit et arrondit (styles/mobile.css, `[data-pulled]`) :
+    tout est joue au tiers de l'ecran. `null` : la feuille est revenue en place. */
+export function tire(el: HTMLElement | null, p: number | null) {
+  if (!el) return;
+  if (p === null) return el.style.removeProperty("--as-tire") as unknown as void;
+  el.style.setProperty("--as-tire", String(Math.min(1, p * 3)));
+}
+
 /** Revenir a la page d'avant du site (pas a pas dans l'historique), sinon a
-    `fallbackHref` ; fondu court. Partage par la croix de la fiche et le bouton
+    `fallbackHref` ; fondu court. `tout` : au doigt, vider la pile et rendre la
+    page principale (lib/mobile/pile.ts). Partage par la croix de la fiche et le bouton
     retour de la page de lecture. */
-export function usePageBack(fallbackHref: string = HOME) {
+export function usePageBack(fallbackHref: string = HOME, tout = false) {
   const router = useRouter();
   return () => {
     // Une navigation dans le site a déjà eu lieu dans cet onglet (profil →
     // recherche → fiche) : la page d'avant est la nôtre.
     const back = nextRouter()?.isSsr === false || (sameOriginReferrer() && window.history.length > 1);
-    const go = () => (back ? window.history.back() : void router.push(fallbackHref));
+    const base = tout && isTouchUI() ? basePile() : null;
+    const go = () => {
+      if (tout && isTouchUI()) {
+        oublieDepart();
+        return base ? window.history.go(-base.pas) : void router.replace(fallbackHref);
+      }
+      return back ? window.history.back() : void router.push(fallbackHref);
+    };
     const root = document.getElementById("__next");
     if (!root?.animate) return go();
     const anim = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-in", fill: "forwards" });

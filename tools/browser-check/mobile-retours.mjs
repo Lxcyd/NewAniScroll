@@ -1,5 +1,6 @@
 /**
- * Au doigt : les trois retours d'une fiche, la page immobile sous une fenetre, le
+ * Au doigt : la pile des pages (le bord recule d'une page, la croix et tirer vers
+ * le bas rendent la page principale : lib/mobile/pile.ts), les retours d'une fiche, la page immobile sous une fenetre, le
  * zoom coupe, les miniatures 16:9 et le bouton Enregistrer (23/12/2026).
  *   node tools/browser-check/mobile-retours.mjs [base] [dossier-photos]
  * `SEUL=croix,page` n'en rejoue que quelques-uns.
@@ -39,12 +40,14 @@ const depuisLecture = (geste) => async (t, v) => {
   v("la croix est visible en haut a droite", c && c.t < 70 && c.x > 330, c);
   await photo(t, "retour-" + geste);
   await gestes[geste](t);
-  v(`${geste} : retour a la lecture`, await t.attends(`${CHEMIN}.includes('/watch/')`, 6000), await t.lis(CHEMIN));
+  // Arrive par un lien direct sur la lecture : la page principale est l'accueil.
+  const la = geste === "bord" ? `${CHEMIN}.includes('/watch/')` : `/^\\/en\\/?$/.test(${CHEMIN})`;
+  v(`${geste} : retour ${geste === "bord" ? "a la lecture" : "a l'accueil"}`, await t.attends(la, 6000), await t.lis(CHEMIN));
   await dors(900);
   v("rien ne reste decale", await t.lis("!document.querySelector('[data-pulled]')&&Math.abs(document.getElementById('__next').getBoundingClientRect().left)<1"));
 };
 
-/** Accueil -> fiche A -> fiche B : chaque retour remonte d'UNE page. */
+/** Recherche -> fiche A -> fiche B : le bord remonte d'UNE page, le reste vide la pile. */
 const enchaine = async (t, v) => {
   await t.va(BASE + "/en/search/anime");
   const CARTE = "([...document.querySelectorAll('a[href*=\"/anime/\"]')].find(a=>/\\/anime\\/\\d+/.test(a.href)&&a.querySelector('img')&&a.getBoundingClientRect().top>150&&a.getBoundingClientRect().bottom<760))";
@@ -63,15 +66,106 @@ const enchaine = async (t, v) => {
       await t.lis("(document.querySelector('.as-fiche-sheet')?.scrollTo({top:0,behavior:'instant'}),0)");
       await dors(400);
       await gestes[g](t);
-      v(`${g} : retour a la fiche A`, await t.attends(`${CHEMIN}===${JSON.stringify(a)}`, 6000), await t.lis(CHEMIN));
-      await dors(1500);
+      if (g === "bord") {
+        v("bord : retour a la fiche A", await t.attends(`${CHEMIN}===${JSON.stringify(a)}`, 6000), await t.lis(CHEMIN));
+        await dors(1500);
+      }
     } else v("une recommandation dans la fiche", false);
+    if (g !== "bord") {
+      v(`${g} : tout droit a la recherche`, await t.attends("location.pathname.includes('/search')&&!document.querySelector('.as-fiche-sheet')", 6000), await t.lis(CHEMIN));
+      await dors(1000);
+      continue;
+    }
     await t.lis("(document.querySelector('.as-fiche-sheet')?.scrollTo({top:0,behavior:'instant'}),0)");
     await dors(300);
     await gestes[g](t);
     v(`${g} : retour a la recherche`, await t.attends("location.pathname.includes('/search')&&!document.querySelector('.as-fiche-sheet')", 6000), await t.lis(CHEMIN));
     await dors(1000);
   }
+};
+
+/** Les deux exemples de Luc (24/12/2026). */
+const FICHE = "document.querySelector('.as-fiche-tabs')";
+const LIEN = (id) => `(()=>{const a=document.createElement('a');a.href='/en/anime/${id}';a.textContent='x';a.style.cssText='position:absolute;top:0';(document.querySelector('.as-fiche-sheet')||document.getElementById('__next')).append(a);a.click();a.remove();return 1})()`;
+const est = (t, re, ms = 12000) => t.attends(`${re}.test(${CHEMIN})`, ms);
+const versLecture = async (t, id) => {
+  const B = `([...document.querySelectorAll('a[href*="/anime/watch/${id}"]')].filter(a=>a.getClientRects().length).pop())`;
+  await t.attends(B, 20000);
+  await dors(1200);
+  await t.lis(`(${B}.click(),0)`);
+  const ok = await est(t, `/watch\\/${id}/`, 20000);
+  await dors(2500);
+  return ok;
+};
+// La fenetre du premier passage (ordre des langues) prendrait le premier retour.
+const DEJA_VU = { source: `try{localStorage.setItem("lang_pref_order",'["vo","vf","multi"]')}catch{}` };
+const pile = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", DEJA_VU);
+  // profil -> A -> B -> video ; le bord rend B, puis A, puis le profil.
+  await t.va(BASE + "/en/my-list");
+  await dors(1500);
+  const monte = async () => {
+    await t.lis(LIEN(21));
+    v("fiche A", (await est(t, "/anime\\/21\\b/")) && (await t.attends(FICHE, 20000)));
+    await dors(1800);
+    await t.lis(LIEN(154587));
+    v("fiche B", (await est(t, "/anime\\/154587\\b/")) && (await t.attends(FICHE, 20000)));
+    await dors(1800);
+    v("video", await versLecture(t, 154587));
+  };
+  await monte();
+  await t.retour();
+  v("bord : B", await est(t, "/^\\/en\\/anime\\/154587\\b/"), await t.lis(CHEMIN));
+  await t.attends(FICHE, 15000);
+  await dors(1500);
+  await t.retour();
+  v("bord : A", await est(t, "/^\\/en\\/anime\\/21\\b/"), await t.lis(CHEMIN));
+  await dors(1500);
+  await t.retour();
+  v("bord : profil", await est(t, "/my-list/"), await t.lis(CHEMIN));
+  await dors(1500);
+  // Le meme chemin, la croix de B rend le profil d'un coup.
+  await monte();
+  await t.retour();
+  await est(t, "/^\\/en\\/anime\\/154587\\b/");
+  await t.attends(FICHE, 15000);
+  await dors(1500);
+  await t.touche(CROIX);
+  v("croix de B : profil", await est(t, "/my-list/"), await t.lis(CHEMIN));
+  await dors(1500);
+  v("rien ne reste decale", await t.lis("!document.querySelector('[data-pulled]')&&!document.querySelector('.as-fiche-sheet')"));
+};
+/** Fiche -> video -> autre fiche -> croix ; lien direct ; page rechargee. */
+const pile2 = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", DEJA_VU);
+  await t.va(BASE + "/en/discover");
+  await dors(1200);
+  await t.lis(LIEN(154587));
+  v("fiche", (await est(t, "/anime\\/154587/")) && (await t.attends(FICHE, 20000)));
+  await dors(1800);
+  v("video", await versLecture(t, 154587));
+  await t.lis(LIEN(21));
+  v("autre fiche", (await est(t, "/anime\\/21\\b/")) && (await t.attends(FICHE, 20000)));
+  await dors(2000);
+  await t.touche(CROIX);
+  v("croix : decouvrir", await est(t, "/discover/"), await t.lis(CHEMIN));
+  await dors(1500);
+  // Rechargee au milieu : la pile est gardee.
+  await t.lis(LIEN(21));
+  await est(t, "/anime\\/21\\b/");
+  await dors(2000);
+  await t.lis("(location.reload(),0)");
+  await dors(1500);
+  await t.attends("document.querySelector('.as-fiche-sheet .as-fiche-tabs')", 20000);
+  await dors(3500);
+  await t.touche(CROIX);
+  v("rechargee, croix : une page principale", await t.attends(`/^\\/en(\\/discover)?\\/?$/.test(${CHEMIN})&&!document.querySelector('.as-fiche-sheet')`, 8000), await t.lis(CHEMIN));
+  // Lien direct : l'accueil.
+  await t.va(BASE + "/en/anime/154587");
+  await t.attends(FICHE, 20000);
+  await dors(4000);
+  await t.touche(CROIX);
+  v("lien direct, croix : accueil", await t.attends(`/^\\/en\\/?$/.test(${CHEMIN})&&!document.querySelector('.as-fiche-sheet')`, 8000), await t.lis(CHEMIN));
 };
 
 /** Sous l'editeur, la page ne bouge pas, quel que soit l'endroit du doigt. */
@@ -130,7 +224,7 @@ const vignettes = async (t, v) => {
 };
 
 const enc = (f) => Object.assign(f, { options: { encoche: 47 } });
-const tous = { croix: enc(depuisLecture("croix")), bord: enc(depuisLecture("bord")), tirer: enc(depuisLecture("tirer")), enchaine: enc(enchaine), page: enc(page), zoom: enc(zoom), vignettes: enc(vignettes) };
+const tous = { croix: enc(depuisLecture("croix")), bord: enc(depuisLecture("bord")), tirer: enc(depuisLecture("tirer")), enchaine: enc(enchaine), pile: enc(pile), pile2: enc(pile2), page: enc(page), zoom: enc(zoom), vignettes: enc(vignettes) };
 const seuls = process.env.SEUL?.split(",");
 const ko = await scenarios(seuls ? Object.fromEntries(Object.entries(tous).filter(([n]) => seuls.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");

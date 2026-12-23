@@ -70,6 +70,12 @@ visite guidée (10009).
 qui lit `ref.current` y trouve `null`. Utiliser un état :
 `const [el, setEl] = useState(null)` puis `ref={setEl}`.
 
+## `PreviewSheet`
+
+L'appui long sur un animé (`HoverPreviewProvider` choisit : carte au survol sur PC,
+panneau au doigt). Dans tout `Sheet`, ouvrir une fiche avec `router.push`, pas un lien :
+le panneau arrête le clic avant qu'il n'ouvre la pop-up.
+
 ## `ImageViewer`
 
 Images en plein écran au doigt : glisser, pincer, double appui, tirer pour fermer.

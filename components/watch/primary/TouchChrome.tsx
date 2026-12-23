@@ -1,6 +1,7 @@
 import { useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { useTranslation } from "react-i18next";
 import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
+import VolumeDoigt from "./VolumeDoigt";
 import { Rounded, RoundedJump } from "./materialRounded";
 
 /**
@@ -52,6 +53,8 @@ export default function TouchChrome({
   };
 
   return (
+    <>
+    <VolumeDoigt playerRef={playerRef} />
     <div className="as-tc">
       <div className="as-tc-top">
         {title && (
@@ -73,5 +76,6 @@ export default function TouchChrome({
         </button>
       </div>
     </div>
+    </>
   );
 }

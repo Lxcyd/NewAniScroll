@@ -139,6 +139,10 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       drag = null;
       delete r.dataset.drag;
       show();
+      if (aRefaire) {
+        aRefaire = false;
+        remeasure();
+      }
     };
     /* Un clic sur le rail : la poignée vient se centrer sous le pointeur. */
     const onRailDown = (e: PointerEvent) => {
@@ -148,7 +152,11 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       window.scrollTo({ top: (Math.max(0, Math.min(full - h, y)) / (full - h)) * max, behavior: "smooth" });
     };
 
+    /* Barre en main : la page charge des blocs en defilant et change de hauteur ;
+       remesurer alors faisait sauter la poignee sous le doigt (24/12/2026). */
+    let aRefaire = false;
     const remeasure = () => {
+      if (drag) return void (aRefaire = true);
       if (coarse) {
         known = null;
         edges();

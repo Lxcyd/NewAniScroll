@@ -428,6 +428,9 @@
     "minutesShort": "{{count}} min",
     "hoursShort": "{{count}} h",
     "episodeN": "Épisode",
+    "dansTemps": "dans {{temps}}",
+    "retard_one": "{{count}} épisode de retard",
+    "retard_other": "{{count}} épisodes de retard",
     "episodeNum": "Épisode {{num}}"
   },
   "report": {
@@ -492,6 +495,10 @@
     "connectionIssueDesc": "Impossible de joindre le serveur pour le moment — cela ressemble à un problème de réseau local. Certaines fonctionnalités peuvent être indisponibles jusqu'au rétablissement de la connexion."
   },
   "player": {
+    "volume": "Volume",
+    "mute": "Couper le son",
+    "unmute": "Remettre le son",
+    "phoneVolume": "Le volume se règle avec les boutons du téléphone",
     "nextEpisode": "Épisode suivant",
     "previousEpisode": "Épisode précédent",
     "play": "Lecture",
@@ -713,6 +720,10 @@
     "moveDown": "Descendre"
   },
   "preview": {
+    "open": "Ouvrir",
+    "copyLink": "Copier le lien",
+    "addToMyList": "Ajouter à ma liste",
+    "editEntry": "Modifier dans ma liste",
     "watchNow": "Regarder",
     "continue": "Reprendre",
     "rewatch": "Revoir",
@@ -799,7 +810,7 @@
     "planToWatch": "Prévu",
     "planToRead": "Prévu",
     "score": "Note",
-    "episodeProgress": "Progression des épisodes",
+    "episodeProgress": "Épisodes",
     "startDate": "Date de début",
     "finishDate": "Date de fin",
     "rewatches": "Revisionnages",

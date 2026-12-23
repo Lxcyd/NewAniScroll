@@ -2,6 +2,30 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Quatrième essai de Luc : pile de pages, bande-annonce, appui long
+
+- **Pile** (`lib/mobile/pile.ts`) : chaque entrée d'historique porte un numéro
+  (`__asIdx`), la dernière page principale est retenue. Bord gauche = une page ; croix
+  et tirer = tout, par un seul `history.go(-n)`. Le PC garde sa croix d'avant.
+- **Pochettes en 404 : notre faute.** On fabriquait l'adresse `/cover/large/` ; elle
+  n'existe pas pour tous. N'utiliser que l'`extraLarge` donné par AniList.
+- **Bande-annonce** : le doigt ne touche plus jamais YouTube, sinon son bouton pause
+  s'affiche. Départ muet, son demandé dans le même appui, « Activer le son » si refusé.
+- **Vidstack** : `player.muted = x` est différé et regroupé ; pour un effet immédiat,
+  `player.provider.setMuted(x)`.
+- **Volume** : Safari iPhone ignore `volume` (WebKit 241657). Curseur sur Android
+  seulement ; le contournement Web Audio est écarté (WebKit 276813).
+- **Appui long** = `PreviewSheet` (ouvrir, partager, copier, ajouter). Dans un `Sheet`,
+  ouvrir une fiche par `router.push` : le clic d'un lien y est arrêté.
+- **Menus du lecteur** : un `!important` empêchait l'animation de fermeture ; elle passe
+  par `translate`.
+- **Graphe** : un appui le prend, un appui dehors le rend. **Barre du profil** : mesures
+  figées pendant qu'on la tient, la page change de hauteur en chargeant ses blocs.
+- PC : « Épisodes » dans l'éditeur, carrousel en 1920 px, rien d'autre.
+- **Pièges de banc** : `pc-regression` ment sous charge (la référence diffère d'elle-même) :
+  le rejouer seul avec `TRANCHES=1`. Une capture juste avant un appui fait rater l'iframe.
+- À confirmer sur l'iPhone : le son au premier appui, la fluidité de la sortie en tirant.
+
 ## 2026-12-23 — Troisième essai de Luc : retours, zoom, netteté, recherche
 
 - **Bande-annonce ×4** (×2 laissait voir YouTube, ×200 et ×10 fermaient la page). À

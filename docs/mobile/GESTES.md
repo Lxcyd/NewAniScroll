@@ -2,9 +2,11 @@
 
 | Geste | Effet | Où |
 | --- | --- | --- |
-| Bord gauche, bouton retour | Ferme la couche du dessus | `lib/mobile/backStack.ts` |
+| Bord gauche, bouton retour | Ferme la couche du dessus, sinon recule d'UNE page | `lib/mobile/backStack.ts` |
 | Tirer vers le bas | Ferme le panneau | `Sheet` |
-| Tirer la fiche vers le bas, depuis le haut | La ferme ; en vraie page (depuis la lecture), revient à la page d'avant sur fond uni | `usePullDismiss`, `PageCloseButton` |
+| Tirer la fiche vers le bas, depuis le haut | Comme la croix : vide la pile et ramène à la page principale | `usePullDismiss`, `PageCloseButton`, `pile.ts` |
+| Appui long sur un animé (listes, accueil) | Panneau : ouvrir, partager, copier, ajouter | `PreviewSheet` |
+| Appui dans le graphe | Le prend : le doigt le déplace. Un appui dehors le rend à la page | `RelationsGraph` |
 | Appui long sur une pochette (fiche, lecture) | L'aperçu d'image du système | `as-pochette` : jamais dans un lien |
 | Glisser sur le contenu | Change d'onglet, de jour (programme) | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
@@ -31,6 +33,9 @@ couche pousse une entrée d'historique, et le geste natif la retire.
 - `backStack` doit s'inscrire à `popstate` **avant le routeur de Next** : il est
   donc importé par `MobileRuntime`. L'importer plus tard laisse Next rejouer la
   page et remonter le défilement.
+- `lib/mobile/pile.ts` numérote les entrées et retient la dernière page principale
+  (accueil, découvrir, recherche, ma liste, profil, programme) : `basePile()` dit de
+  combien reculer. Sans page principale dans la pile (lien direct), on va à l'accueil.
 - Ne jamais appeler `history.back()` à la main pour fermer une couche.
 
 ## La page derrière, et le zoom
@@ -76,6 +81,8 @@ Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
   (`pointerdown`), jamais au relâchement.
 - Ses menus sont créés par lui : `useTouchMenus` leur ajoute le voile, le geste
   retour et le tirer-pour-fermer ; `mobile.css` leur donne la forme d'un panneau.
+- Volume : curseur sur Android (`VolumeDoigt`). Safari iPhone ignore le volume d'un site :
+  le bouton y coupe ou remet le son, rien de plus.
 - Un lecteur en iframe garde sa propre interface : aucun de ces gestes n'y passe.
 
 ## Glisser entre onglets

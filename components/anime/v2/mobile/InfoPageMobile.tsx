@@ -41,7 +41,7 @@ import { useTrailerBlocked } from "@/lib/preview/useTrailerBlocked";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
-import { useColle } from "@/lib/mobile/useColle";
+import { useEdgeFade } from "@/lib/ui/edgeFade";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
@@ -71,10 +71,10 @@ import { useRouter } from "next/router";
 /** Les titres de section sont ecrits en capitales dans les traductions (PC). */
 const titre = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
-/** Bas des barres collees au-dessus du contenu des onglets. */
-function stickyTop(body: HTMLElement) {
+/** Place a garder au-dessus du contenu des onglets : leur barre et l'encoche. */
+function placeOnglets(body: HTMLElement) {
   const bar = body.previousElementSibling as HTMLElement | null;
-  return bar ? bar.offsetHeight + parseFloat(getComputedStyle(bar).top || "0") : 0;
+  return (bar?.offsetHeight ?? 0) + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
 }
 
 type Props = {
@@ -138,10 +138,10 @@ export default function InfoPageMobile({
   const setTab = (next: TabId) => {
     if (next === tab) return;
     setTabState(next);
-    // Plus bas que les onglets : le nouveau commence en haut, sous la barre.
+    // Plus bas que les onglets : on y remonte, le nouveau commence en haut.
     const body = bodyRef.current;
     if (body) {
-      const top = body.getBoundingClientRect().top + window.scrollY - stickyTop(body);
+      const top = body.getBoundingClientRect().top + window.scrollY - placeOnglets(body);
       if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
     }
     const hash = next === "overview" ? "" : `#${next}`;
@@ -180,6 +180,10 @@ export default function InfoPageMobile({
           navbar logo. The shared navbar's logo is the home affordance and
           the browser/OS provides back, so the redundant bar is dropped. */}
       <div ref={scrollRef} className="as-coupe-bord" style={S.scroller}>
+        <MBanniere info={info} />
+        {/* Positionne, sans z-index : peint par-dessus la banniere, sans devenir
+            un plan a part (les menus de la bande-annonce y resteraient pris). */}
+        <div style={{ position: "relative", marginTop: `calc(-1 * ${HAUT_BANNIERE})` }}>
         <MHero
           info={info}
           title={title}
@@ -242,7 +246,63 @@ export default function InfoPageMobile({
         </div>
         <MRecs info={info} />
         <div style={{ height: 40 }} />
+        </div>
       </div>
+    </div>
+  );
+}
+
+const HAUT_BANNIERE = "calc(260px + var(--as-nav-extra))";
+
+/**
+ * La banniere ne bouge pas : le contenu passe dessus et elle s'assombrit, comme
+ * sur PC (24/12/2026, Luc). `sticky` tient sur tous les iPhone ; le voile suit le
+ * defilement en CSS, ou ici quand le navigateur ne sait pas le faire.
+ */
+function MBanniere({ info }: { info: AniListInfoTypes }) {
+  const banner = info.bannerImage || info.coverImage?.extraLarge;
+  // The shared <Navbar> floats over the top of this banner with white chrome —
+  // let it flip to dark when the artwork is light (lib/color/navContrast).
+  useNavBackdrop(banner);
+  const voile = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (CSS.supports("animation-timeline: scroll()")) return;
+    let image = 0;
+    const suit = () => {
+      image ||= requestAnimationFrame(() => {
+        image = 0;
+        const y = window.scrollY;
+        if (voile.current) voile.current.style.opacity = String(y < 190 ? Math.max(0, y / 190) * 0.88 : Math.min(1, 0.88 + (y - 190) / 1080));
+      });
+    };
+    suit();
+    window.addEventListener("scroll", suit, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", suit);
+      cancelAnimationFrame(image);
+    };
+  }, []);
+  return (
+    <div className="as-fiche-banniere as-bord-a-bord" style={{ height: HAUT_BANNIERE }} aria-hidden>
+      {banner && (
+        <img
+          src={banner}
+          alt=""
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%" }}
+        />
+      )}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          // Long, soft banner-to-page fade (matches the desktop Hero): no
+          // hard edge — the image dissolves smoothly all the way into the page
+          // background, resolving to bg at the very bottom.
+          background:
+            "linear-gradient(180deg, rgba(14,14,22,0) 0%, rgba(14,14,22,0.06) 22%, rgba(14,14,22,0.16) 40%, rgba(14,14,22,0.34) 56%, rgba(14,14,22,0.58) 70%, rgba(14,14,22,0.82) 84%, var(--bg-0) 100%)",
+        }}
+      />
+      <div ref={voile} className="as-fiche-voile" />
     </div>
   );
 }
@@ -274,10 +334,6 @@ function MHero({
   onToggleFav: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const banner = info.bannerImage || info.coverImage?.extraLarge;
-  // The shared <Navbar> floats over the top of this banner with white chrome —
-  // let it flip to dark when the artwork is light (lib/color/navContrast).
-  useNavBackdrop(banner);
   const cover =
     info.coverImage?.extraLarge || info.coverImage?.large;
   // Hydration-safe: proxy URL on SSR + first client render, swaps to origin
@@ -328,34 +384,37 @@ function MHero({
   useEffect(() => {
     setNextEpDate(nextEpAt ? formatNextEpDate(nextEpAt, i18n.language, { short: true, capitalize: true }) : null);
   }, [nextEpAt, i18n.language]);
+  // Episodes, comme le PC (Hero.tsx) : « 7/12 » en cours de diffusion, « 1102+ »
+  // pour une serie sans fin connue.
+  const sortis = info.nextAiringEpisode?.episode ? Math.max(0, info.nextAiringEpisode.episode - 1) : null;
+  const epLabel =
+    info.status === "RELEASING" && sortis != null
+      ? info.episodes
+        ? `${sortis}/${info.episodes}`
+        : `${sortis}+`
+      : info.episodes
+        ? `${info.episodes}`
+        : "?";
+  /* Le trait entre genres et studio : seulement s'ils sont sur la meme ligne. Il
+     garde sa place une fois cache, sinon le retour a la ligne changerait. */
+  const puces = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = puces.current;
+    const trait = el?.querySelector<HTMLElement>("[data-trait]");
+    if (!el || !trait) return;
+    const lis = () => {
+      const avant = trait.previousElementSibling as HTMLElement;
+      const apres = trait.nextElementSibling as HTMLElement;
+      trait.style.visibility = Math.abs(avant.offsetTop - apres.offsetTop) < 4 ? "" : "hidden";
+    };
+    const ro = new ResizeObserver(lis);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [info.id, i18n.language, genres.length, studios.length]);
   return (
     <section style={{ position: "relative" }}>
-      <div className="as-bord-a-bord" style={{ position: "relative", height: "calc(260px + var(--as-nav-extra))", overflow: "hidden" }}>
-        {banner && (
-          <img
-            src={banner}
-            alt=""
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              objectPosition: "center 30%",
-            }}
-          />
-        )}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            // Long, soft banner-to-page fade (matches the desktop Hero): no
-            // hard edge — the image dissolves smoothly all the way into the page
-            // background, resolving to bg at the very bottom.
-            background:
-              "linear-gradient(180deg, rgba(14,14,22,0) 0%, rgba(14,14,22,0.06) 22%, rgba(14,14,22,0.16) 40%, rgba(14,14,22,0.34) 56%, rgba(14,14,22,0.58) 70%, rgba(14,14,22,0.82) 84%, var(--bg-0) 100%)",
-          }}
-        />
+      {/* La place de la banniere : elle est dessous, fixe ; le logo, lui, defile. */}
+      <div style={{ position: "relative", height: HAUT_BANNIERE }}>
         <div
           style={{
             position: "absolute",
@@ -439,33 +498,30 @@ function MHero({
           <Stat
             top={
               <>
-                <span style={{ fontSize: 15, fontWeight: 700 }}>
-                  {statusLabelI18n(t, info.status || null)}
-                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "relative", top: 1, color: "var(--txt-1)" }} aria-hidden>
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="m10 9 5 3-5 3z" fill="currentColor" />
+                </svg>
+                <span style={{ fontSize: 17, fontWeight: 700 }}>{epLabel}</span>
+                <span style={{ fontSize: 11, color: "var(--txt-2)" }}>EP</span>
               </>
             }
-            label={t("anime.detailStatus").toUpperCase()}
+            label={statusLabelI18n(t, info.status || null).toUpperCase()}
           />
         </div>
 
-        {/* Chips — centred, with a soft fade on the right edge in case
-            the row overflows so the user knows it's scrollable. */}
         <div
-          className="hide-scroll"
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            flexWrap: "wrap",
-            gap: 5,
-            overflowX: "auto",
-            marginTop: 14,
-          }}
+          ref={puces}
+          style={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 5, marginTop: 14 }}
         >
           {genres.map((g) => (
             <span key={g} style={S.chipPink}>
               {genreLabel(t, g)}
             </span>
           ))}
+          {genres.length > 0 && studios.length > 0 && (
+            <span data-trait="" aria-hidden style={{ width: 1, height: 16, margin: "0 3px", background: "rgb(255 255 255 / 0.28)" }} />
+          )}
           {studios.map((s: string) => (
             <span key={s} style={S.chipBlue}>
               {s}
@@ -799,9 +855,37 @@ function MTabs({
     { id: "artworks", label: t("anime.artworks"), count: counts.artworks || undefined },
   ];
   const bar = useRef<HTMLDivElement>(null);
-  useColle(bar, true, "data-onglets-colles");
+  const bulle = useRef<HTMLSpanElement>(null);
+  /* La bulle rose glisse d'une section a l'autre. Posee d'un coup au montage et
+     quand la barre change de largeur ; animee seulement quand la section change. */
+  const posee = useRef<TabId | null>(null);
   useEffect(() => {
-    // `overflow-x: hidden` fait de <body> un conteneur de defilement : rien n'y colle.
+    const el = bar.current;
+    const b = bulle.current;
+    if (!el || !b) return;
+    const place = (anime: boolean) => {
+      const mot = el.querySelector<HTMLElement>('[aria-selected="true"] > .as-fiche-onglet');
+      if (!mot || !mot.offsetWidth) return;
+      const bouton = mot.parentElement as HTMLElement;
+      b.style.transition = anime ? "" : "none";
+      b.style.width = `${mot.offsetWidth}px`;
+      b.style.height = `${mot.offsetHeight}px`;
+      b.style.transform = `translate3d(${bouton.offsetLeft + mot.offsetLeft}px,${bouton.offsetTop + mot.offsetTop}px,0)`;
+      b.style.opacity = "1";
+    };
+    place(posee.current !== null && posee.current !== tab);
+    posee.current = tab;
+    let premier = true;
+    const ro = new ResizeObserver(() => {
+      if (!premier) place(false);
+      premier = false;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tab]);
+  useEffect(() => {
+    // `overflow-x: hidden` fait de <body> un conteneur de defilement : la
+    // banniere n'y collerait pas.
     document.body.setAttribute("data-fiche-tabs", "");
     return () => {
       if (!document.querySelector(".as-fiche-tabs")) document.body.removeAttribute("data-fiche-tabs");
@@ -821,6 +905,7 @@ function MTabs({
         borderBottom: "1px solid var(--line)",
       }}
     >
+      <span ref={bulle} className="as-fiche-bulle" aria-hidden />
       {tabs.map((t) => {
         const active = tab === t.id;
         return (
@@ -840,7 +925,8 @@ function MTabs({
               padding: 0,
               fontSize: "clamp(11px, 3.3vw, 14px)",
               fontWeight: 600,
-              color: active ? "var(--txt-0)" : "var(--txt-2)",
+              color: active ? "#fff" : "var(--txt-2)",
+              transition: "color 0.2s ease-out",
               whiteSpace: "nowrap",
               background: "none",
               cursor: "pointer",
@@ -911,8 +997,7 @@ function MOverview({
     ...malDetails(info, t, i18n.language),
   ].filter(([, v]) => !!v) as Array<[string, string]>;
 
-  /* Tous les tags, en pastilles (23/12/2026, Luc : comme son autre site) ; les
-     spoilers derriere un bouton, en dore et en tete une fois montres. */
+  /* Les spoilers derriere un bouton, et en tete une fois montres. */
   const [spoilers, setSpoilers] = useState(false);
   const isSpoiler = (x: any) => x.isMediaSpoiler || x.isGeneralSpoiler;
   const hasSpoilers = (info.tags || []).some(isSpoiler);
@@ -1423,6 +1508,8 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
     .map((n: any) => n.mediaRecommendation)
     .filter(Boolean)
     .slice(0, 12);
+  const rangee = useRef<HTMLDivElement>(null);
+  const bords = useEdgeFade(rangee, recs.length);
   if (!recs.length) return null;
   return (
     <section style={{ padding: "28px 16px 0" }}>
@@ -1441,17 +1528,14 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
         </div>
       </div>
       <div
-        className="hide-scroll"
+        ref={rangee}
+        onScroll={bords}
+        className="hide-scroll as-fade-x"
         style={{
           display: "flex",
           gap: 11,
           overflowX: "auto",
           padding: "14px 0 4px",
-          // `x mandatory` made iOS Safari treat a tap as the start of a
-          // scroll-snap and swallow the click on the card's <Link>, so recs
-          // were untappable on mobile. `proximity` keeps a light snap without
-          // stealing taps.
-          scrollSnapType: "x proximity",
         }}
       >
         {recs.map((r: any) => {
@@ -1466,7 +1550,6 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
               href={`/en/anime/${r.id}`}
               style={{
                 flex: "0 0 124px",
-                scrollSnapAlign: "start",
                 display: "flex",
                 flexDirection: "column",
                 gap: 6,
@@ -1488,6 +1571,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                   <img
                     src={cover}
                     srcSet={cardSrcSet(r.coverImage)}
+                    onError={(e) => e.currentTarget.removeAttribute("srcset")}
                     alt=""
                     loading="lazy"
                     decoding="async"
@@ -1568,7 +1652,7 @@ function Stat({ top, label }: { top: React.ReactNode; label: string }) {
   );
 }
 function Divider() {
-  return <div style={{ width: 1, height: 30, background: "var(--line)" }} />;
+  return <div style={{ width: 1, height: 32, background: "rgb(255 255 255 / 0.2)" }} />;
 }
 function Star({ fill = "var(--gold)", size = 13 }: { fill?: string; size?: number }) {
   return (
@@ -1591,8 +1675,11 @@ function Heart({ fill = "#ff3b5c" }: { fill?: string }) {
   );
 }
 
-/* Les tags en pastilles. Sur PC la description est une infobulle au survol ; au
-   doigt, un appui la montre sous les pastilles (et un second la retire). */
+const TAGS_D_ABORD = 8;
+
+/* Les tags comme sur PC : nom, barre, pourcentage (24/12/2026, Luc). La
+   description y est une infobulle au survol ; au doigt, un appui la deplie sous sa
+   ligne (et un second la replie). */
 function MTags({
   tags,
   isSpoiler,
@@ -1608,35 +1695,51 @@ function MTags({
 }) {
   const { t, i18n } = useTranslation();
   const [pick, setPick] = useState<string | null>(null);
+  const [tout, setTout] = useState(false);
   /* La description vient du dictionnaire des tags, chargé au premier appui
      (lib/anime/tagDescriptions, FICHE-POIDS-PLAN §C). */
   const descs = useTagDescriptions();
-  const chosen = tags.find((x) => x.name === pick);
-  const desc = chosen ? tagDescription(chosen, descs) : null;
+  const reste = tags.length - TAGS_D_ABORD;
   return (
     <>
       <div className="as-fiche-tags">
-        {tags.map((tag) => (
-          <button
-            key={tag.name}
-            type="button"
-            className="as-fiche-tag"
-            data-spoiler={isSpoiler(tag) || undefined}
-            aria-expanded={pick === tag.name}
-            onClick={() => {
-              void loadTagDescriptions();
-              setPick((v) => (v === tag.name ? null : tag.name));
-            }}
-          >
-            {translateTag(tag.name, i18n.language)} <span>{tag.rank || 0}%</span>
-          </button>
-        ))}
+        {(tout ? tags : tags.slice(0, TAGS_D_ABORD)).map((tag) => {
+          const desc = pick === tag.name ? tagDescription(tag, descs) : null;
+          return (
+            <button
+              key={tag.name}
+              type="button"
+              className="as-fiche-tag"
+              data-spoiler={isSpoiler(tag) || undefined}
+              aria-expanded={pick === tag.name}
+              onClick={() => {
+                void loadTagDescriptions();
+                setPick((v) => (v === tag.name ? null : tag.name));
+              }}
+            >
+              <span>{translateTag(tag.name, i18n.language)}</span>
+              <i>
+                <i style={{ width: `${tag.rank || 0}%` }} />
+              </i>
+              <b>{tag.rank || 0}%</b>
+              {desc && <em>{desc}</em>}
+            </button>
+          );
+        })}
       </div>
-      {desc && <p style={{ margin: "10px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "var(--txt-2)" }}>{desc}</p>}
-      {hasSpoilers && (
-        <button type="button" className="as-fiche-spoiler" aria-pressed={!hidden} onClick={onToggle}>
-          <span>{hidden ? `${t("anime.showSpoilers")} (${hidden})` : t("anime.hideSpoilers")}</span>
-        </button>
+      {(reste > 0 || hasSpoilers) && (
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", columnGap: 16, marginTop: 4 }}>
+          {reste > 0 && (
+            <button type="button" className="as-fiche-plus" aria-expanded={tout} onClick={() => setTout((v) => !v)}>
+              {tout ? t("common.showLess") : `${t("common.showMore")} (${reste})`}
+            </button>
+          )}
+          {hasSpoilers && (
+            <button type="button" className="as-fiche-plus" aria-pressed={!hidden} onClick={onToggle}>
+              {hidden ? `${t("anime.showSpoilers")} (${hidden})` : t("anime.hideSpoilers")}
+            </button>
+          )}
+        </div>
       )}
     </>
   );

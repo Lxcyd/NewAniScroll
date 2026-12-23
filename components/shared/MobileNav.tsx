@@ -104,7 +104,7 @@ export default function MobileNav({ report = null }: MobileNavProps) {
 
   const cls = (on: boolean) =>
     `as-tab flex h-full w-full flex-col items-center justify-center gap-[3px] transition-colors ${on ? "text-action" : "text-white/60"}`;
-  const nom = "max-w-full truncate font-karla text-[11px] font-semibold leading-[14px]";
+  const nom = "max-w-full truncate font-karla text-[12px] font-bold leading-[14px]";
   const lien = (href: string, label: string, on: boolean, Icon: any, IconOn: any, clic?: (e: React.MouseEvent) => void) => {
     const I = on ? IconOn : Icon;
     return (
@@ -140,7 +140,7 @@ export default function MobileNav({ report = null }: MobileNavProps) {
       <nav
         aria-label="Navigation"
         className={`as-tabbar ${onWatch ? "as-tabbar-watch " : ""}fixed bottom-0 left-0 right-0 z-[900] lg:hidden border-t border-white/10 bg-[#17171f]`}
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{ paddingBottom: "var(--as-tab-bas)" }}
       >
         <ul className="mx-auto flex h-[60px] max-w-[560px] items-stretch justify-around px-1 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-1">
           <li>{lien("/en", t("nav.home"), path === "/en" || path === "/en/" || path === "/", HomeIcon, HomeSolid)}</li>

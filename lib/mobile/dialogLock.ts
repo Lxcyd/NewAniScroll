@@ -10,7 +10,7 @@
  *    (`touch-action`, styles/mobile.css) et `gesturestart` s'en chargent. Le graphe
  *    et la visionneuse d'images ont leur propre pincement, en `touchmove`.
  */
-const FENETRE = '[role="dialog"]:not(.as-fiche-sheet), [role="alertdialog"], .as-overlay, .as-viewer, .as-graph-overlay, .as-sheet-root';
+const FENETRE = '[role="dialog"]:not(.as-fiche-sheet), [role="alertdialog"], .as-overlay, .as-viewer, .as-graph-overlay, .as-sheet-root, .as-menu-veil, .vds-menu-items:not([data-submenu]):not(.as-own-menu)';
 
 function defile(el: Element | null, stop: Element, axe: "x" | "y", sens: number) {
   for (let n = el; n; n = n === stop ? null : n.parentElement) {

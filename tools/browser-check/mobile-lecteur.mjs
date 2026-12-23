@@ -371,7 +371,65 @@ const lumieres = async (t, v) => {
   v("elle ne fait pas deborder la page", (await t.lis("document.documentElement.scrollWidth")) <= t.w);
 };
 
-const tous = { lumieres, habillage, gestes, menus, plein, autour, salon, tablette };
+/** Rien ne bouge derriere un menu, sa sortie est animee, et le volume se regle. */
+const verrou = async (t, v) => {
+  await ouvre(t, v);
+  const c = await t.ou(".as-touch-player");
+  const reveille = async () => {
+    if (await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-controls')")) return;
+    await t.doigt("touchStart", [[c.x, c.y - c.h * 0.2]]); await dors(40); await t.doigt("touchEnd", []);
+    await dors(500);
+  };
+  await t.lis("(window.scrollTo({top:40,behavior:'instant'}),0)");
+  await dors(300);
+  await reveille();
+  await t.touche("(document.querySelector('.vds-settings-menu .vds-menu-button'))");
+  v("le menu s'ouvre", await t.attends(MENU, 4000));
+  await dors(800);
+  const y0 = await t.lis("scrollY");
+  const m = await t.ou(`(${MENU})`);
+  for (const [a, b] of [[m.t + 12, m.t - 140], [120, 330], [m.t + 12, m.t + 40]]) { await t.glisse(195, a, 195, b, 200, 120); await dors(250); }
+  v("la page ne bouge pas derriere", (await t.lis("scrollY")) === y0, [y0, await t.lis("scrollY")]);
+  if (!(await t.lis(`!!${MENU}`))) { await reveille(); await t.touche("(document.querySelector('.vds-settings-menu .vds-menu-button'))"); await t.attends(MENU, 4000); await dors(800); }
+  const h0 = (await t.ou(`(${MENU})`)).t;
+  /* La sortie se mesure image par image. */
+  await t.lis(`(()=>{const e=${MENU};window.__h=[];const g=()=>{window.__h.push(e.isConnected&&e.getClientRects().length?Math.round(e.getBoundingClientRect().top):-1);if(window.__h.length<40)requestAnimationFrame(g)};requestAnimationFrame(g);return 0})()`);
+  await t.doigt("touchStart", [[195, 60]]); await t.doigt("touchEnd", []);
+  await dors(1000);
+  const h = await t.lis("window.__h");
+  v("la fermeture est animee", h.filter((x) => x > h0 + 8 && x < 844).length >= 4, h);
+  v("aucune bulle de survol", !(await t.lis("[...document.querySelectorAll('.vds-tooltip-content')].some(e=>e.getClientRects().length)")));
+  // Le volume : ce Chrome accepte `volume`, comme Android.
+  await reveille();
+  await t.touche(".vds-mute-button");
+  v("le haut-parleur ouvre un curseur", await t.attends("document.querySelector('.as-vol input')", 2000));
+  await dors(300);
+  await photo(t, "volume");
+  const r = await t.ou(".as-vol input");
+  await t.glisse(r.x, r.y, r.x - r.w / 2 + 20, r.y, 200);
+  await dors(300);
+  const n = await t.lis("Number(document.querySelector('.as-vol input').value)");
+  v("il se regle", n > 0 && n < 0.35, n);
+  await t.touche(".as-vol button");
+  await dors(300);
+  v("le bouton d'a cote coupe le son", await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')"));
+  await t.doigt("touchStart", [[c.x + 120, c.y - c.h * 0.3]]); await t.doigt("touchEnd", []);
+  v("un appui a cote le range", await t.attends("!document.querySelector('.as-vol')", 2000));
+};
+/** iPhone : le volume du site est ignore. */
+const iphone = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(HTMLMediaElement.prototype,'volume',{configurable:true,get:()=>1,set(){}})" });
+  await ouvre(t, v);
+  const avant = await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')");
+  const c = await t.ou(".as-touch-player");
+  if (!(await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-controls')"))) { await t.doigt("touchStart", [[c.x, c.y - 50]]); await t.doigt("touchEnd", []); await dors(500); }
+  await t.touche(".vds-mute-button");
+  v("un mot, pas de curseur", (await t.attends("document.querySelector('.as-vol-mot')", 2000)) && !(await t.lis("!!document.querySelector('.as-vol')")));
+  await photo(t, "volume-iphone");
+  v("et le son est coupe ou remis", (await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')")) !== avant);
+};
+
+const tous = { lumieres, habillage, gestes, menus, plein, autour, salon, tablette, verrou, iphone };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

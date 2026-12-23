@@ -17,7 +17,7 @@ for (const id of ids.length ? ids : ["21", "154587"]) {
   await dors(3000);
   await t.lis("(document.querySelector('.as-graph-embed').scrollIntoView({block:'center',behavior:'instant'}),0)");
   await dors(3500);
-  await t.touche("(document.querySelector('.as-graph-embed'))");
+  await t.touche("(document.querySelector('.as-graph-controls [data-plein]'))");
   if (!(await t.attends("typeof history.state?.__asLayer==='number'", 4000))) { console.log("✗", id, "le plein ecran ne s'ouvre pas"); ko++; await t.ferme(); continue; }
   await dors(2000);
   await t.photo(join(dossier, `graphe-${id}-1.png`));

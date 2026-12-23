@@ -10,6 +10,7 @@ import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { startViewportPrefetch } from "@/lib/preview/viewportPrefetch";
 import { usePreviewPrefs } from "@/lib/prefs/previewPrefs";
 import PreviewCard, { type AnchorRect } from "./PreviewCard";
+import PreviewSheet from "./PreviewSheet";
 import TrailerStage from "./TrailerStage";
 import { prepareTrailer } from "./stageStore";
 
@@ -475,7 +476,7 @@ export default function HoverPreviewProvider() {
   }, [enabled, prefs.delay]);
 
   /**
-   * AU DOIGT : un appui long ouvre l'apercu.
+   * AU DOIGT : un appui long ouvre l'apercu, en panneau du bas (PreviewSheet).
    *
    * Le survol n'existe pas sur un ecran tactile, et l'apercu (bande-annonce,
    * synopsis, ajout a la liste) etait donc tout simplement absent du telephone.
@@ -489,11 +490,11 @@ export default function HoverPreviewProvider() {
   const [touchMode, setTouchMode] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(hover: none) and (pointer: coarse)");
-    const apply = () => setTouchMode(prefs.enabled && mq.matches);
+    const apply = () => setTouchMode(mq.matches);
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, [prefs.enabled]);
+  }, []);
 
   useEffect(() => {
     if (!touchMode) return;
@@ -517,10 +518,9 @@ export default function HoverPreviewProvider() {
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      const node = e.target as Element | null;
-      if (node?.closest?.("[data-preview-popup]")) return;
-      // Un appui hors de la carte ouverte la ferme (sauf dialogue de la carte).
-      if (openRef.current && !isPreviewLocked()) setOpen(null);
+      // Safari ne donne pas toujours de `click` apres un appui long : l'attendre
+      // encore mangerait l'appui suivant, celui du panneau.
+      swallowClick = false;
       const el = anchorAt(e.target);
       if (!el || e.touches.length !== 1) return cancel();
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -555,43 +555,20 @@ export default function HoverPreviewProvider() {
     const onContextMenu = (e: Event) => {
       if (anchorAt(e.target)) e.preventDefault();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-    };
-    let raf = 0;
-    const onScroll = () => {
-      if (raf || !openRef.current) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const live = openRef.current;
-        if (!live) return;
-        if (!live.el.isConnected) return setOpen(null);
-        live.rect = rectOf(live.el);
-        rectListener.current?.(live.rect);
-      });
-    };
-    const unsubscribe = onPreviewUnlocked(() => setOpen(null));
-
     document.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
     document.addEventListener("touchmove", onTouchMove, { capture: true, passive: true });
     document.addEventListener("touchend", cancel, true);
     document.addEventListener("touchcancel", cancel, true);
     document.addEventListener("click", onClick, true);
     document.addEventListener("contextmenu", onContextMenu, true);
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("scroll", onScroll, true);
     return () => {
       cancel();
-      unsubscribe();
-      if (raf) cancelAnimationFrame(raf);
       document.removeEventListener("touchstart", onTouchStart, true);
       document.removeEventListener("touchmove", onTouchMove, true);
       document.removeEventListener("touchend", cancel, true);
       document.removeEventListener("touchcancel", cancel, true);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("contextmenu", onContextMenu, true);
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("scroll", onScroll, true);
     };
   }, [touchMode]);
 
@@ -603,7 +580,7 @@ export default function HoverPreviewProvider() {
    */
   const [second, setSecond] = useState<string | null>(null);
   const bearSecond = useCallback((id: string) => {
-    if (getDataSaver() || window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+    if (getDataSaver()) return;
     setTimeout(() => setSecond((cur) => cur ?? id), 1500);
   }, []);
 
@@ -621,6 +598,8 @@ export default function HoverPreviewProvider() {
   }, [router]);
 
   if ((!enabled && !touchMode) || typeof document === "undefined") return null;
+
+  if (touchMode) return open ? <PreviewSheet key={open.id} id={open.id} onClosed={() => setOpen(null)} /> : null;
 
   return createPortal(
     <>
@@ -644,7 +623,6 @@ export default function HoverPreviewProvider() {
           id={open.id}
           rect={open.rect}
           subscribeRect={subscribeRect}
-          touch={touchMode}
         />
       )}
     </>,

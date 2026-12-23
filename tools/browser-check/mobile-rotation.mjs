@@ -36,8 +36,9 @@ const CAS = {
 };
 
 /* Un element par chemin dans l'arbre : comparer « le 3e lien » apres un
-   changement de contenu inventerait des ecarts. */
-const RELEVE = `(()=>{const o={},r=(e,k,d)=>{if(d>26||/^(SCRIPT|STYLE|IFRAME|CANVAS|VIDEO|NOSCRIPT)$/.test(e.tagName))return;const b=e.getBoundingClientRect();if(b.width&&b.height&&b.bottom>-400&&b.top<innerHeight+400&&getComputedStyle(e).visibility!=="hidden")o[k]=[b.left,b.top,b.width,b.height].map(Math.round).concat((typeof e.className==="string"?e.className:"").slice(0,70)+" «"+(e.textContent||"").trim().slice(0,24)+"»");let i=0;for(const c of e.children)r(c,k+"/"+c.tagName[0]+i++,d+1)};r(document.body,"",0);return o})()`;
+   changement de contenu inventerait des ecarts. Un bloc en plein glissement
+   (le carrousel change seul toutes les 7 s) est laisse de cote. */
+const RELEVE = `(()=>{const o={},r=(e,k,d)=>{if(d>26||/^(SCRIPT|STYLE|IFRAME|CANVAS|VIDEO|NOSCRIPT)$/.test(e.tagName)||/translateX\\((?!0(px)?\\))/.test(e.style.transform))return;const b=e.getBoundingClientRect();if(b.width&&b.height&&b.bottom>-400&&b.top<innerHeight+400&&getComputedStyle(e).visibility!=="hidden")o[k]=[b.left,b.top,b.width,b.height].map(Math.round).concat((typeof e.className==="string"?e.className:"").slice(0,70)+" «"+(e.textContent||"").trim().slice(0,24)+"»");let i=0;for(const c of e.children)r(c,k+"/"+c.tagName[0]+i++,d+1)};r(document.body,"",0);return o})()`;
 const REPERE = `(()=>{let e=document.elementFromPoint(195,innerHeight*0.45);while(e&&!(e.textContent||"").trim())e=e.parentElement;return e?(e.textContent||"").trim().slice(0,60):""})()`;
 const FLOU = `[...document.getAnimations()].forEach(a=>{try{if(a.effect?.getComputedTiming().iterations===Infinity)a.pause()}catch{}})`;
 

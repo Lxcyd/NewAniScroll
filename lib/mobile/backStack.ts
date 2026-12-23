@@ -21,6 +21,7 @@
  *  3. Une entree morte se saute toute seule quand on revient dessus.
  */
 import Router from "next/router";
+import "./pile"; // numerote l'historique : lui aussi avant le routeur de Next
 
 type Layer = { id: number; close: () => void };
 
@@ -85,6 +86,14 @@ function onPop(e: PopStateEvent) {
     e.stopImmediatePropagation();
     window.history.back();
   }
+}
+
+/** Un grand retour va partir (croix d'une fiche) : l'entree d'un panneau tout
+    juste ferme n'a plus a etre retiree, elle est comprise dedans. */
+export function oublieDepart() {
+  if (!leaving) return;
+  window.clearTimeout(leaving.timer);
+  leaving = null;
 }
 
 function push(id: number) {

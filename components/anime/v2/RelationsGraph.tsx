@@ -2377,11 +2377,27 @@ export default function RelationsGraph({
     };
   };
 
+  /**
+   * LE FOCUS DU GRAPHE, au doigt et dans la page (24/12/2026, Luc). Un appui dans le
+   * cadre le prend : des lors chaque glissement deplace le plateau, jamais la page.
+   * Un appui dehors rend la main. Au repos, le doigt fait defiler la page.
+   */
+  const [pris, setPris] = useState(false);
+  const auRepos = touch && !!embedded && !open && !pris;
+  useEffect(() => {
+    if (!pris) return;
+    const dehors = (e: PointerEvent) => {
+      if (!canvasRef.current?.contains(e.target as Node)) setPris(false);
+    };
+    document.addEventListener("pointerdown", dehors, true);
+    return () => document.removeEventListener("pointerdown", dehors, true);
+  }, [pris]);
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "touch") {
       stopGlide();
       touchPanned.current = false;
-      if (embedded && !open && touchPts.current.size) return; // pincer : en plein ecran
+      if (auRepos) return;
       trail.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }];
       touchPts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touchPts.current.size === 2) {
@@ -2549,8 +2565,9 @@ export default function RelationsGraph({
       Math.max(pa.y + a.h, pb.y + b.h) + PAD > fenetre.y0
     );
   };
-  /** Dans la page et au doigt, le plateau est un apercu : un appui l'agrandit. */
-  const apercu = touch && !!embedded && !open;
+  /** Dans la page et au doigt : le plateau laisse la page defiler tant qu'il n'est
+      pas choisi d'un appui (`pris`). */
+  const apercu = auRepos;
   const boardContent = useMemo(
     () => (
       <>
@@ -2689,7 +2706,7 @@ export default function RelationsGraph({
               onPointerUp={onNodePointerUp}
               onClick={(ev: React.MouseEvent) => {
                 if (apercu) {
-                  // L'appui remonte au plateau, qui s'agrandit.
+                  // L'appui remonte au plateau, qui prend la main.
                   noFichePopup(ev);
                   ev.preventDefault();
                   return;
@@ -3104,6 +3121,8 @@ export default function RelationsGraph({
   const board = (
       <div
         ref={canvasRef}
+        className="as-graph-plateau"
+        data-pris={pris || undefined}
         /* Une carte qui se deplace au doigt : ce qui en sort n'est pas coupe. */
         data-audit-ok
         style={{
@@ -3118,15 +3137,15 @@ export default function RelationsGraph({
           ...(embedded && !open ? gStyles.canvasEmbedded : null),
           // Dans la page, un doigt fait defiler la page (cf. onPointerDown).
           // Sans effet a la souris.
-          ...(embedded && !open ? { touchAction: "pan-y" } : null),
+          ...(embedded && !open && !pris ? { touchAction: "pan-x pan-y" } : null),
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={(e) => {
-          if (!apercu || touchPanned.current || !nodes.length || (e.target as Element).closest("button, .as-graph-controls")) return;
-          onExpand?.();
+          if (!apercu || !nodes.length || (e.target as Element).closest("button, .as-graph-controls")) return;
+          setPris(true);
         }}
         data-no-swipe=""
         onPointerEnter={() => {
@@ -3186,6 +3205,7 @@ export default function RelationsGraph({
             <Icon d={ICON.remove} />
           </button>
           <button
+            data-plein=""
             style={gStyles.ctrlBtn}
             onClick={toggleFullscreen}
             aria-label={

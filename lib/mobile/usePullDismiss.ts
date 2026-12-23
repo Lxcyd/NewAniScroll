@@ -64,6 +64,7 @@ export function usePullDismiss(ref: RefObject<HTMLElement>, options: Options) {
         if (down < 5 && side < 5 && down > -5) return;
         if (down <= side || window.scrollY > 0 || !e.cancelable || opt.current.onStart?.() === false) return void (mode = "idle");
         mode = "drag";
+        el.setAttribute("data-pulled", "");
         settle++;
         y0 = p.clientY;
       }
@@ -85,6 +86,7 @@ export function usePullDismiss(ref: RefObject<HTMLElement>, options: Options) {
       const last = trail[trail.length - 1];
       const v = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
       const h = window.innerHeight;
+      el.setAttribute("data-pulled", "lache"); // le CSS rend taille et coins en douceur
       if (e.type === "touchend" && v > -0.2 && dy + v * 200 > h * 0.22) {
         mode = "leaving";
         void springTo(el, h, { velocity: v, preset: SPRINGS.exit, until: h }).then(() => {

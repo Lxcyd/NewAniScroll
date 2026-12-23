@@ -57,7 +57,7 @@ type Props = {
     donc aussi bien qu'un long geste lent, comme sur iOS. */
 const MOMENTUM_MS = 220;
 const CLOSE_AT = 0.38;
-const NO_DRAG = "input[type=range], textarea, canvas, [data-no-sheet-drag]";
+const NO_DRAG = "input[type=range], [role=slider], textarea, canvas, [data-no-sheet-drag]";
 
 /** Rend le clavier : la saisie du panneau perd le focus. */
 function dropKeyboard(panel: Element) {

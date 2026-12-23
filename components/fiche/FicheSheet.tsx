@@ -58,6 +58,10 @@ import { startPagePrefetch, watchFiche } from "@/lib/fiche/pages";
 import { warmAround } from "@/lib/fiche/around";
 import { setAnimeIntent } from "@/lib/navigation/warmAnimeData";
 import { usePullDismiss } from "@/lib/mobile/usePullDismiss";
+import { basePile, indexPile } from "@/lib/mobile/pile";
+import { oublieDepart } from "@/lib/mobile/backStack";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
+import { tire } from "./PageCloseButton";
 import { setOffset } from "@/lib/mobile/spring";
 import { registerAdopter, registerOpener, setSheetCovering, setUnderAsleep } from "@/lib/fiche/popupLinks";
 
@@ -87,10 +91,15 @@ function sleepUnder(root: HTMLElement) {
   });
 }
 
+/** La page dessous se redessine, ses vidéos restent arrêtées. */
+function reveille(root: HTMLElement | null) {
+  root?.style.removeProperty("content-visibility");
+}
+
 /** Avant tout ce qui doit revoir la page : le fondu de fermeture, le retour
     au défilement (sans hauteur, la page reviendrait en haut). */
 function wakeUnder(root: HTMLElement | null) {
-  if (root) root.style.removeProperty("content-visibility");
+  reveille(root);
   sleptVideos.forEach((v) => v.isConnected && v.play().catch(() => {}));
   sleptVideos.clear();
 }
@@ -265,6 +274,8 @@ export default function FicheSheet() {
   /** La page dessous : son asPath, et la clé de son entrée d'historique (Next). */
   const under = useRef<string>("");
   const underKey = useRef<string | null>(null);
+  /** Son numero dans la pile (lib/mobile/pile.ts). */
+  const underIdx = useRef<number | null>(null);
   openIdRef.current = openId;
   const trace = useRef<Trace | null>(null);
   /* La fiche peinte est une page ouverte (lib/fiche/pages) : ses
@@ -475,6 +486,7 @@ export default function FicheSheet() {
       if (openIdRef.current == null) {
         under.current = nextRouter()?.asPath ?? window.location.pathname;
         underKey.current = window.history.state?.key ?? null;
+        underIdx.current = indexPile();
       }
       /* Un état que le routeur de Next comprend : Retour depuis une AUTRE page
          y ramène la vraie fiche. `fichePopup` et `under` disent qu'elle est à
@@ -549,6 +561,7 @@ export default function FicheSheet() {
       const done = () => {
         off();
         underKey.current = window.history.state?.key ?? null;
+        underIdx.current = indexPile();
         window.history.pushState(
           {
             __N: true,
@@ -651,15 +664,26 @@ export default function FicheSheet() {
     el.animate([{ opacity: 1 }, { opacity: 0 }], opts).finished.then(reset, reset);
   }, [reset]);
 
-  /** Fermer = revenir d'UN cran (06/12/2026, Luc) : une fiche ouverte depuis
-      une autre ramène à celle-ci (Retour la remontre, cf. beforePopState) ;
-      la première ramène à la page dessous. */
+  /** Au doigt, fermer = TOUT fermer (24/12/2026, Luc) : retour d'un coup a la
+      page principale, le bord gauche recule d'une fiche. Au PC, fermer = revenir
+      d'UN cran (06/12/2026, Luc) : une fiche ouverte depuis une autre ramène à
+      celle-ci (Retour la remontre, cf. beforePopState) ; la première ramène à la
+      page dessous. */
   const close = useCallback(() => {
     if (adopting.current) {
       // Fiche adoptée, accueil pas encore dessous : on le charge, puis on ferme.
       afterAdopt.current.push(() => closeRef.current());
       adoptNow.current?.();
       return;
+    }
+    if (isTouchUI()) {
+      const dessous = underIdx.current != null ? indexPile() - underIdx.current : 0;
+      const pas = basePile()?.pas ?? dessous;
+      if (pas > 0) {
+        oublieDepart();
+        window.history.go(-pas);
+        return;
+      }
     }
     if (depth.current > 1) window.history.back();
     else if (depth.current > 0) window.history.go(-depth.current);
@@ -677,25 +701,50 @@ export default function FicheSheet() {
       if (adopting.current || closing.current) return false;
       const el = sheet.current;
       if (!el || el.getAnimations().some((a) => a.playState === "running")) return false;
-      wakeUnder(document.getElementById("__next"));
+      reveille(document.getElementById("__next"));
       el.setAttribute("data-pulled", "");
     },
     onProgress: (p) => {
+      tire(sheet.current, p);
       if (chrome.current) chrome.current.style.opacity = p ? String(Math.max(0, 1 - p * 6)) : "";
     },
     onCancel: () => {
       sheet.current?.removeAttribute("data-pulled");
-      const root = document.getElementById("__next");
-      if (root && openIdRef.current != null && !closing.current) sleepUnder(root);
+      tire(sheet.current, null);
     },
     onDismiss: () => closeRef.current(),
   });
+  /* La page dessous est redessinee AVANT le geste (24/12/2026, Luc : la sortie
+     « lag un peu » — tout l'accueil se redessinait sous le doigt au premier
+     pixel). Seulement quand la fiche est posee en haut, d'ou elle se tire ; plus
+     bas elle se rendort, le telephone a besoin de cette memoire. */
+  useEffect(() => {
+    if (!loaded || !isTouchUI()) return;
+    let timer = 0;
+    const regarde = () => {
+      const root = document.getElementById("__next");
+      if (!root || adopting.current || closing.current || sheet.current?.hasAttribute("data-pulled")) return;
+      if (window.scrollY < window.innerHeight * 0.5) reveille(root);
+      else if (window.scrollY > window.innerHeight * 1.5) sleepUnder(root);
+    };
+    const plusTard = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => idle(regarde, 600), 180);
+    };
+    timer = window.setTimeout(() => idle(regarde), 900);
+    window.addEventListener("scroll", plusTard, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", plusTard);
+    };
+  }, [loaded]);
   // Tiree depuis une fiche ouverte par une autre : celle d'avant revient en place.
   useLayoutEffect(() => {
     const el = sheet.current;
     if (!el?.hasAttribute("data-pulled")) return;
     setOffset(el, 0);
     el.removeAttribute("data-pulled");
+    tire(el, null);
     if (chrome.current) chrome.current.style.opacity = "";
   }, [openId]);
 

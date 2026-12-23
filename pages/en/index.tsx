@@ -44,6 +44,7 @@ import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
 import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { coverUrl } from "@/lib/images/cover";
+import { heroAccueilSrcSet } from "@/lib/images/heroBannerSrc";
 import { useAfterLoadAll } from "@/lib/ui/afterLoad";
 import { dejaVenu, FRAIS_MS, gardeProps, gardeRecent, recentConnu, vue } from "@/lib/home/homeStore";
 
@@ -372,6 +373,11 @@ const STATUS_TAG: Record<string, { labelKey: string; dot: string }> = {
 const HERO_BOX =
   "as-hero-box as-bord-a-bord relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full";
 
+/** L'affiche en hauteur pour un ecran en hauteur, l'image large sinon : couche, le
+    telephone n'en montrait qu'une bande (24/12/2026, Luc). */
+const HAUT = "(max-width: 1023px) and (orientation: portrait)";
+const LARGE = "(min-width: 1024px), (orientation: landscape)";
+
 /** Le fond de la diapo : image, degrades, voile du defilement. */
 function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
   // Fall back to coverImage when there's no banner (rare for top trending
@@ -380,6 +386,7 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
   const bg = active.bannerImage || active.coverImage?.extraLarge || null;
   const accent = active.coverImage?.color || "#E94560";
   const mobileBg = active.mobileImage || active.coverImage?.extraLarge || active.bannerImage || null;
+  const bgSet = heroAccueilSrcSet(bg);
   return (
     <>
       {/* Background banner. Keyed on the entry id so React swaps the
@@ -420,7 +427,8 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
                     rel="preload"
                     as="image"
                     href={bg}
-                    media="(min-width: 1024px)"
+                    {...(bgSet ? { imageSrcSet: bgSet, imageSizes: "100vw" } : {})}
+                    media={LARGE}
                     // @ts-expect-error fetchPriority not in the link typings
                     fetchpriority="high"
                   />
@@ -429,7 +437,7 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
                       rel="preload"
                       as="image"
                       href={mobileBg}
-                      media="(max-width: 1023px)"
+                      media={HAUT}
                       // @ts-expect-error fetchPriority not in the link typings
                       fetchpriority="high"
                     />
@@ -437,11 +445,11 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
                 </Head>
               )}
               <picture>
-                <source media="(min-width: 1024px)" srcSet={bg} />
+                <source media={LARGE} srcSet={bgSet ?? bg} sizes="100vw" />
                 {/* Telephone : l'affiche sans texte de TMDB (`mobileImage`), a
                     defaut la pochette. La banniere AniList, 4,75:1, recadree en
                     hauteur, n'en montrait qu'un morceau flou. */}
-                {mobileBg && <source media="(max-width: 1023px)" srcSet={mobileBg} />}
+                {mobileBg && <source media={HAUT} srcSet={mobileBg} />}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
@@ -657,9 +665,13 @@ function HeroBanner({
     if (!charge || asleep || covering || list.length < 2) return;
     if ((navigator as any).connection?.saveData) return;
     const e = list[(idx + 1) % list.length];
-    const fond = window.matchMedia("(min-width: 1024px)").matches
-      ? e.bannerImage || e.coverImage?.extraLarge
-      : e.coverImage?.extraLarge || e.bannerImage;
+    // La meme image que <picture> prendra (HeroFond).
+    const large = e.bannerImage || e.coverImage?.extraLarge;
+    const fond = window.matchMedia(LARGE).matches
+      ? window.innerWidth * (window.devicePixelRatio || 1) > 1280
+        ? heroAccueilSrcSet(large)?.split(", ")[1].split(" ")[0] || large
+        : large
+      : e.mobileImage || e.coverImage?.extraLarge || e.bannerImage;
     void Promise.all([import("@/lib/fiche/store"), import("@/lib/fiche/scheduler")]).then(([{ decodeImage }, { P }]) => {
       for (const u of [fond, fanartSrcNow(e.titleImage?.url)]) if (u) void decodeImage(u, P.INTENT_IMG).catch(() => {});
     });

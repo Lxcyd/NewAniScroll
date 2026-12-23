@@ -12,6 +12,12 @@ export function heroBannerSrcSet(url: string | null | undefined): string | null 
   return m ? `${url} 1280w, ${m[1]}original${m[2]} 3840w` : null;
 }
 
+/** Le carrousel de l'accueil : 1 920 px au plus, l'original fait souvent 3 840. */
+export function heroAccueilSrcSet(url: string | null | undefined): string | null {
+  const m = url?.match(TMDB_W1280);
+  return m ? `${url} 1280w, ${m[1]}w1920${m[2]} 1920w` : null;
+}
+
 /** L'URL que le navigateur prendra dans ce srcset, avec `sizes="100vw"`. */
 export function heroBannerChosen(url: string): string {
   const m = url.match(TMDB_W1280);
