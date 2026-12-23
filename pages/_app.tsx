@@ -21,6 +21,7 @@ import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
 import PagesGardees from "@/components/mobile/PagesGardees";
+import { veilleAffiches } from "@/lib/images/affichesManquantes";
 import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
 import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
@@ -567,6 +568,7 @@ export default function App({
     return null;
   });
 
+  useEffect(() => veilleAffiches(), []);
   /* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Sur l'instance
      REELLE du routeur (`Router.router`) : celle de useRouter est une copie
      publique, sans `sub`. */

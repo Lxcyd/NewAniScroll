@@ -16,8 +16,9 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   sur un écran vide : le fond du site est posé dès le premier octet.
 - **Bande-annonce** : solution du post de Luc (Stack Overflow 79995124), sans flou. Vignette
   devant jusqu'à ce que l'horloge ait été vue sous 0,5 s puis au-dessus. Son ×200 fige
-  Safari iOS (simulateur : mémoire égale de ×1 à ×32, page qui ne répond plus dès ×64) :
-  ×32. Reste ~3 s le voile dégradé de YouTube, qu'aucun agrandissement n'enlève.
+  Safari iOS (simulateur : mémoire égale de ×1 à ×32, page qui ne répond plus dès ×64, avec un
+  faux lecteur ; pas mesuré avec le vrai YouTube, faute de machine) : ×32.
+  À ×16 le point et un trait restent visibles sur fond blanc. Reste ~3 s le voile dégradé de YouTube, qu'aucun agrandissement n'enlève.
 - **Volume iPhone** : `video.volume` est accepté puis remis à 1 juste après, d'où un curseur
   qui ne faisait que 0 et 100 %. Le contourner (Web Audio) est impossible en HLS natif, le
   moteur de l'iPhone : pas de curseur là-bas, il suit le doigt partout ailleurs.
@@ -29,6 +30,9 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 - **Carrousel d'accueil** : retour aux images d'origine, demandé par Luc. L'affiche TMDB
   (plus nette) est souvent un tout autre dessin que l'image large : le téléphone et le PC ne
   montraient pas la même chose (Overgeared). Pochette AniList au téléphone, image large au PC.
+- **« NO IMAGE » alors que l'affiche existe** : AniList l'avait ajoutée après la mise en cache
+  de l'accueil. Toute image vide affichée redemande la vraie, en un lot, du navigateur à
+  AniList (`lib/images/affichesManquantes.ts`) : ni Vercel ni Turso.
 - **Piège** : une poignée élargie recouvre les boutons du bord (la palette du profil).
 
 ## 2026-12-23 — Cinquième essai de Luc : pages gardées, barre unique, YouTube ×8

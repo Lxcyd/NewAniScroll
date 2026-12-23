@@ -1069,9 +1069,8 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×32 (24/12/2026) : la methode du PC, au plus grand facteur que Safari iOS
-   supporte. Mesure sur simulateur : memoire egale de ×1 a ×32, page figee des ×64 (et
-   a ×200). Le bouton de YouTube n'y fait plus que 2 px, et la vignette reste devant tant
+/* AU DOIGT, ×32 (24/12/2026) : la methode du PC, a un facteur que Safari iOS supporte. Mesure sur simulateur : memoire egale de ×1 a ×32, page figee des ×64 (et
+   a ×200). A ×16 le bouton de YouTube et un trait se voyaient encore sur fond blanc, et la vignette reste devant tant
    qu'il est la (TrailerTile, REVELE_S). L'iframe nait a sa taille et n'en change pas en
    lecture. Plus haute que la video, elle met le titre et la barre hors du cadre. */
 @media (hover: none) and (pointer: coarse) {
