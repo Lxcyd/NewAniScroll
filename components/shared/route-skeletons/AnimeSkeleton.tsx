@@ -53,9 +53,9 @@ function Logo({ logo, alt }: { logo: NonNullable<AnimePeek["logo"]>; alt: string
   );
 }
 
-const FADE_DESKTOP = heroFade("#0c0d10");
+const FADE_DESKTOP = heroFade("#0e0e16");
 const FADE_MOBILE =
-  "linear-gradient(180deg, rgba(10,11,16,0) 0%, rgba(10,11,16,0.06) 22%, rgba(10,11,16,0.16) 40%, rgba(10,11,16,0.34) 56%, rgba(10,11,16,0.58) 70%, rgba(10,11,16,0.82) 84%, #0a0b10 100%)";
+  "linear-gradient(180deg, rgba(14,14,22,0) 0%, rgba(14,14,22,0.06) 22%, rgba(14,14,22,0.16) 40%, rgba(14,14,22,0.34) 56%, rgba(14,14,22,0.58) 70%, rgba(14,14,22,0.82) 84%, #0e0e16 100%)";
 
 function Banner({ src, color, height, position, fade }: { src: string | null; color?: string | null; height: number | string; position: string; fade: string }) {
   return (
@@ -68,7 +68,7 @@ function Banner({ src, color, height, position, fade }: { src: string | null; co
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: position }}
         />
       ) : color ? (
-        <div style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 30% 20%, ${color}, transparent 70%), linear-gradient(160deg, ${color} 0%, #0c0d10 85%)`, opacity: 0.55 }} />
+        <div style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 30% 20%, ${color}, transparent 70%), linear-gradient(160deg, ${color} 0%, #0e0e16 85%)`, opacity: 0.55 }} />
       ) : (
         <Bone className="absolute inset-0 !rounded-none" />
       )}
@@ -111,7 +111,7 @@ function Genres({ genres, center = true }: { genres: string[]; center?: boolean 
 
 function Desktop({ peek }: { peek: AnimePeek }) {
   return (
-    <div style={{ background: "#0c0d10", minHeight: "100%" }}>
+    <div style={{ background: "#0e0e16", minHeight: "100%" }}>
       <Banner src={peek.banner} color={peek.color} height={HERO_BANNER_H} position="center 35%" fade={FADE_DESKTOP} />
       <div style={{ maxWidth: 1380, margin: `${HERO_FLOW_H - HERO_BANNER_H - 240}px auto 0`, padding: "0 28px 36px", position: "relative", zIndex: 2 }}>
         <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr) auto", columnGap: 32 }}>
@@ -234,7 +234,7 @@ export function DesktopBelow({ peek }: { peek: Pick<AnimePeek, "description"> })
 
 function Mobile({ peek }: { peek: AnimePeek }) {
   return (
-    <div style={{ background: "#0a0b10", minHeight: "100%" }}>
+    <div style={{ background: "#0e0e16", minHeight: "100%" }}>
       <div style={{ position: "relative" }}>
         <Banner src={peek.banner} color={peek.color} height="calc(260px + var(--as-nav-extra))" position="center 30%" fade={FADE_MOBILE} />
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 22, display: "flex", justifyContent: "center", padding: "0 24px" }}>

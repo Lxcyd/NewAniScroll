@@ -742,7 +742,7 @@ function buildPopularity(
   const na = t("status.na");
   return [
     [t("anime.popularity"), popular ? `#${popular}` : na, "var(--accent)"],
-    [t("anime.rating"), rated ? `#${rated}` : na, "#f6c544"],
+    [t("anime.rating"), rated ? `#${rated}` : na, "var(--gold)"],
     [t("anime.seasonal"), seasonal ? `#${seasonal}` : na, "#2dd47a"],
     [
       t("anime.members"),
@@ -871,7 +871,7 @@ export function RelationsPlaceholder() {
           /* Le fond du graphe DANS la page (`canvasEmbedded` de
              RelationsGraph), pas celui du plein écran : le noir pur
              paraissait un trou plus foncé jusqu'à l'arrivée du graphe. */
-          background: "#08080b",
+          background: "#0a0a11",
           backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
           backgroundSize: "22px 22px",
           backgroundPosition: "left center",

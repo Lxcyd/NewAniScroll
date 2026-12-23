@@ -1178,7 +1178,7 @@ function SeasonPicker({
       )}
 
       {hasMany && touch && (
-        <Sheet open={open} onClose={() => setOpen(false)} title={t("anime.season")} contentClassName={`${styles.tokens} as-season-sheet px-3 pb-6`}>
+        <Sheet open={open} onClose={() => setOpen(false)} title={t("anime.season")} contentClassName={`${styles.fiche} as-season-sheet px-3 pb-6`}>
           {rows}
         </Sheet>
       )}

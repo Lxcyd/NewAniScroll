@@ -44,6 +44,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { Navbar } from "@/components/shared/NavBar";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import InfoPage from "@/components/anime/v2/InfoPage";
+import ficheStyles from "@/components/anime/v2/styles.module.css";
 import PageCloseButton from "@/components/fiche/PageCloseButton";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
@@ -676,7 +677,7 @@ export default function Info({
   if (info?.isAdult && showAdult !== true) return <AdultBlocked />;
 
   return (
-    <>
+    <div className={ficheStyles.page}>
       <Head>
         <title>AniScroll • Beta</title>
         <meta
@@ -868,7 +869,7 @@ export default function Info({
       </main>
 
       {!popup && <Footer />}
-    </>
+    </div>
   );
 }
 

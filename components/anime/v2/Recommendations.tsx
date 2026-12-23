@@ -124,7 +124,7 @@ export default function Recommendations({ items, forTitle }: Props) {
                 )}
                 {r.averageScore != null && (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill="#f6c544">
+                    <svg width="9" height="9" viewBox="0 0 24 24" fill="var(--gold, #f6c544)">
                       <polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9" />
                     </svg>
                     {(r.averageScore / 10).toFixed(1)}

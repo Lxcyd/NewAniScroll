@@ -558,10 +558,10 @@ export default function Hero({
                 <>
                   <div style={hStyles.statBlock}>
                     <div style={hStyles.statTop}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#f6c544">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--gold)">
                         <polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9" />
                       </svg>
-                      <span style={{ ...hStyles.statBig, color: "#f6c544" }} className="display">
+                      <span style={{ ...hStyles.statBig, color: "var(--gold)" }} className="display">
                         {rating}
                       </span>
                       <span style={hStyles.statTiny}>/10</span>
@@ -915,7 +915,7 @@ const hStyles: Record<string, CSSProperties> = {
      "scheduled / informational" rather than the brand-red CTA. No glow
      shadow because there's nothing to click through to. */
   watchBtnDisabled: {
-    background: "linear-gradient(135deg, #2b3147 0%, #1a1f30 100%)",
+    background: "linear-gradient(135deg, #2c2c37 0%, #212129 100%)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
     cursor: "default",
   },
@@ -1032,12 +1032,12 @@ const hStyles: Record<string, CSSProperties> = {
     alignItems: "center",
     gap: 6,
     padding: "5px 11px",
-    background: "rgba(74,143,255,0.1)",
-    border: "1px solid rgba(74,143,255,0.3)",
+    background: "rgba(102,126,234,0.12)",
+    border: "1px solid rgba(102,126,234,0.35)",
     borderRadius: 999,
     WebkitBackdropFilter: "blur(13px)",
     backdropFilter: "blur(13px)",
-    color: "#7ec8ff",
+    color: "var(--blue)",
     fontSize: 12,
     fontWeight: 600,
   },

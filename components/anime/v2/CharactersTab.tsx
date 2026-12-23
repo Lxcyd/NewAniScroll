@@ -34,8 +34,8 @@ export function fetchCharacters(id: number): Promise<any> {
 
 const ROLE_COLOR: Record<string, string> = {
   MAIN: "var(--accent)",
-  SUPPORTING: "#5e6478",
-  BACKGROUND: "#5e6478",
+  SUPPORTING: "var(--txt-3)",
+  BACKGROUND: "var(--txt-3)",
 };
 
 export default function CharactersTab({ info }: Props) {

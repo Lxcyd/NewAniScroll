@@ -854,7 +854,7 @@ export default function FicheSheet() {
         role="dialog"
         aria-modal="true"
         aria-label={title || "Fiche"}
-        className="as-fiche-sheet relative min-h-screen bg-primary"
+        className={`${heroStyles.page} as-fiche-sheet relative min-h-screen`}
         data-state={Page && loaded ? "page" : error ? "error" : peek && !mobile && ready?.info ? "head" : "skeleton"}
       >
         <Navbar info={loaded?.props?.info ?? ready?.info} />

@@ -14,6 +14,7 @@ import { useRouter } from "next/router";
 import { createPortal } from "react-dom";
 import dagre from "@dagrejs/dagre";
 import { EMBED_HEADER_H } from "./helpers";
+import v2 from "./styles.module.css";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
@@ -2741,7 +2742,7 @@ export default function RelationsGraph({
                       ? "var(--brand-primary, #ff3b5c)"
                       : lit
                         ? "rgba(255,59,92,.5)"
-                        : "#26262d",
+                        : "var(--line)",
                 // The text still names the selection, so a finished card
                 // that is also selected doesn't lose that.
                 color: isSelected ? "var(--brand-primary, #ff3b5c)" : "var(--txt-0)",
@@ -3269,7 +3270,7 @@ export default function RelationsGraph({
       role="dialog"
       aria-modal="true"
       aria-label={t("anime.relationsGraphTitle", { defaultValue: "Franchise timeline" })}
-      className="as-graph-overlay"
+      className={`${v2.fiche} as-graph-overlay`}
       style={gStyles.overlay}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -3322,7 +3323,7 @@ const gStyles: Record<string, CSSProperties> = {
   overlay: {
     position: "fixed",
     inset: 0,
-    background: "#000",
+    background: "#0a0a11",
     // Above the navbar's z-[9999] — see the portal note on the return.
     zIndex: 10000,
     display: "flex",
@@ -3400,7 +3401,7 @@ const gStyles: Record<string, CSSProperties> = {
     padding: 4,
     borderRadius: 8,
     border: "1px solid var(--line)",
-    background: "rgba(16,16,20,.98)",
+    background: "rgba(24,24,31,.98)",
     boxShadow: "0 10px 24px rgba(0,0,0,.55)",
     // Above the board, which draws its own stacking contexts.
     zIndex: 5,
@@ -3522,7 +3523,7 @@ const gStyles: Record<string, CSSProperties> = {
     borderRadius: 12,
     border: "1px solid var(--line)",
     overflow: "hidden",
-    background: "#000",
+    background: "#0a0a11",
   },
   canvas: {
     flex: 1,
@@ -3532,7 +3533,7 @@ const gStyles: Record<string, CSSProperties> = {
     // Hayase's board: one flat colour under a dot grid. The grid gives the pan
     // and zoom something to move against — without it, dragging an all-black
     // background reads as nothing happening.
-    background: "#000",
+    background: "#0a0a11",
     backgroundImage: "radial-gradient(circle, #2a2a30 1px, transparent 1px)",
     backgroundSize: "22px 22px",
     // The tile carries its dot in the middle, so tiling from a corner leaves
@@ -3551,7 +3552,7 @@ const gStyles: Record<string, CSSProperties> = {
    *  (it is what makes panning legible) but it gets a lighter ground so it
    *  doesn't read as a hole cut in the page. */
   canvasEmbedded: {
-    background: "#08080b",
+    background: "#0a0a11",
     backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
   },
   /** Zoom / fit / reset, bottom-right, out of the graph's way. */
@@ -3563,7 +3564,7 @@ const gStyles: Record<string, CSSProperties> = {
     gap: 6,
     padding: 5,
     borderRadius: 8,
-    background: "rgba(20,20,24,.92)",
+    background: "rgba(24,24,31,.92)",
     border: "1px solid var(--line)",
     zIndex: 3,
   },
@@ -3597,12 +3598,12 @@ const gStyles: Record<string, CSSProperties> = {
     display: "grid",
     placeItems: "center",
   },
-  /* TextNode.svelte: 150px wide, bordered, #111 body under a #1e1e1e header. */
+  /* TextNode.svelte: 150px wide, bordered, --bg-2 body under a --bg-3 header. */
   node: {
     position: "absolute",
     display: "block",
-    background: "#111",
-    border: "1px solid #26262d",
+    background: "var(--bg-2)",
+    border: "1px solid var(--line)",
     borderRadius: 3,
     fontSize: 12,
     fontWeight: 600,
@@ -3611,7 +3612,7 @@ const gStyles: Record<string, CSSProperties> = {
     transition: "border-color .2s ease",
   },
   nodeTitle: {
-    background: "#1e1e1e",
+    background: "var(--bg-3)",
     fontWeight: 700,
     // Top padding clears the dismiss button — see NODE_CLOSE_CLEAR. Overridden
     // whole by `nodeTitleSide` when covers are on, which has no such clash.
@@ -3688,7 +3689,7 @@ const gStyles: Record<string, CSSProperties> = {
     // black bands above and below, which is the gap this replaces. Filling the
     // box costs a few pixels off the sides of the widest cards.
     objectFit: "cover",
-    background: "#0b0b0e",
+    background: "#0a0a11",
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 2,
   },
@@ -3710,7 +3711,7 @@ const gStyles: Record<string, CSSProperties> = {
   edgeLabel: {
     position: "absolute",
     transform: "translate(-50%, -50%)",
-    background: "#0d0d12",
+    background: "var(--bg-0)",
     border: "1px solid var(--line)",
     borderRadius: 3,
     padding: "2px 5px",

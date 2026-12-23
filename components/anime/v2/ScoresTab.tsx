@@ -536,10 +536,10 @@ export default function ScoresTab({ info, seasonList }: Props) {
   // Porte dans <body>, comme le graphe des relations : rendu dans l'onglet, un
   // ancetre (transform / contexte d'empilement) piegeait le `fixed` et le
   // z-index, et l'affiche, le logo, les recommandations passaient par-dessus.
-  // Hors de la fiche, les variables (--txt-*, --line...) viennent de `.tokens`.
+  // Hors de la fiche, les variables (--txt-*, --line...) viennent de `.fiche`.
   if (fullscreen) {
     return createPortal(
-      <div className={v2.tokens} style={s.fsOverlay}>
+      <div className={v2.fiche} style={s.fsOverlay}>
         <div className="as-fs-inner" style={s.fsInner}>{body}</div>
       </div>,
       document.body,
@@ -988,7 +988,7 @@ const s: Record<string, CSSProperties> = {
     position: "fixed",
     inset: 0,
     zIndex: 10000,
-    background: "var(--surface-bg, #0e0e16)",
+    background: "var(--bg-0)",
     color: "var(--txt-0)",
     fontFamily: '"Inter", system-ui, sans-serif',
     boxSizing: "border-box",
