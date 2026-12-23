@@ -3567,7 +3567,7 @@ export default function Watch({
          que l'ecran, sans pointeur) — il passait par-dessus et floutait
          l'en-tete. La fiche (details.tsx) est en z-10 pour la meme raison. */
       <div className="mb-4 max-lg:relative max-lg:z-10 lg:mb-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-        <div className="h-[60vh] max-h-[520px] lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1">
+        <div className="as-party-box h-[60vh] max-h-[520px] lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1">
           <WatchPartyPanel
             party={party}
             lobby={{ aniId: info?.id, epiNumber, dub, server: activeServer }}

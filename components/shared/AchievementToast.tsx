@@ -62,6 +62,9 @@ const OUT_MS = 620;     // le retrait du jeton
    par l'ellipse. Le total reste sous le `maxWidth` du conteneur : 104 (jeton)
    + 360 − 10 (chevauchement) = 454, pour 470 disponibles. */
 const CARD_W = 360;
+/* Sur un telephone, la carte s'arrete avant le bord (le jeton prend ~106 px a
+   gauche) : la condition passe a la ligne au lieu d'etre coupee. PC : 360 px. */
+const CARD_CSS = `min(${CARD_W}px, calc(100vw - 120px))`;
 /** Le côté du jeton dans la notification. Plus gros que dans la liste : il est
  *  seul à l'écran pendant tout le premier temps, c'est lui le spectacle. */
 const TOKEN = 104;
@@ -814,10 +817,10 @@ export default function AchievementToast() {
             }
           }}
           style={{
-            ["--as-ach-w" as string]: `${CARD_W}px`,
+            ["--as-ach-w" as string]: CARD_CSS,
             overflow: "hidden",
             whiteSpace: "nowrap",
-            width: opened ? CARD_W : 0,
+            width: opened ? CARD_CSS : 0,
             marginLeft: -10,
             padding: opened ? "14px 26px 14px 22px" : "14px 0",
             position: "relative",
@@ -881,7 +884,7 @@ export default function AchievementToast() {
                  ses marges) : sans elle, le texte se replierait à chaque pixel
                  de l'ouverture en largeur de la carte. */
               whiteSpace: "normal",
-              width: CARD_W - 48,
+              width: `calc(${CARD_CSS} - 48px)`,
               animation: line(phase, 110),
             }}
           >

@@ -21,7 +21,7 @@ import { P as FICHE_P } from "@/lib/fiche/scheduler";
 import { loadFiche } from "@/lib/fiche/store";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
-import { formatLabel } from "@/lib/i18n/mediaLabel";
+import { formatLabel, statusLabel } from "@/lib/i18n/mediaLabel";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
@@ -2681,7 +2681,7 @@ export default function RelationsGraph({
                       <span>
                         {n.episodes
                           ? t("preview.episodeCount", { count: n.episodes })
-                          : n.status || ""}
+                          : statusLabel(t, n.status)}
                       </span>
                     </div>
                   </div>
@@ -2695,7 +2695,7 @@ export default function RelationsGraph({
                     <span>
                       {n.episodes
                         ? t("preview.episodeCount", { count: n.episodes })
-                        : n.status || ""}
+                        : statusLabel(t, n.status)}
                     </span>
                   </div>
                 </>

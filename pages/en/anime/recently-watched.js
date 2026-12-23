@@ -162,7 +162,7 @@ export default function RecentlyWatched() {
                 "radial-gradient(1200px 400px at 15% -20%, color-mix(in srgb, var(--brand-primary, #E94560) 22%, transparent), transparent 70%)",
             }}
           />
-          <div className="max-w-screen-2xl mx-auto px-4 md:px-8 pt-[calc(2.5rem+var(--as-nav-extra))] sm:pt-[calc(5rem+var(--as-nav-extra))] md:pt-[calc(6rem+var(--as-nav-extra))] pb-7">
+          <div className="max-w-screen-2xl mx-auto px-4 md:px-8 pt-[calc(0.75rem+var(--as-nav-h))] lg:pt-[calc(6rem+var(--as-nav-extra))] pb-7">
             <Link
               href="/en"
               className="as-touch-44 inline-flex gap-1.5 items-center font-karla text-sm text-gray-400 hover:text-white transition-colors mb-5"

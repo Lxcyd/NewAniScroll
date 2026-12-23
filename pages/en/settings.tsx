@@ -73,6 +73,8 @@ import {
   WrenchScrewdriverIcon,
   UserCircleIcon,
 } from "@heroicons/react/24/outline";
+import { ChevronLeftIcon } from "@heroicons/react/24/outline";
+import { usePageBack } from "@/components/fiche/PageCloseButton";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import AccountSection from "@/components/auth/AccountSection";
@@ -386,8 +388,9 @@ function SettingsNavMobile({ sections, active }: { sections: SectionDef[]; activ
   return (
     <div
       ref={barRef}
-      className="as-settings-bar xl:hidden fixed left-0 right-0 top-[var(--as-nav-h)] z-[800] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2"
+      className="as-settings-bar xl:hidden fixed left-0 right-0 top-0 lg:top-[var(--as-nav-h)] z-[895] flex gap-2 overflow-x-auto scrollbar-hide border-b border-white/10 bg-[#0c0d10] px-4 py-2 max-lg:pt-[calc(var(--as-nav-h)+0.5rem)]"
     >
+      <SettingsBack />
       {sections.map(({ id, labelKey, Icon }) => (
         <button
           key={id}
@@ -403,6 +406,18 @@ function SettingsNavMobile({ sections, active }: { sections: SectionDef[]; activ
         </button>
       ))}
     </div>
+  );
+}
+
+/** Retour, colle au bord de la barre des sections (il n'y a plus de barre du haut
+    sous 1024 px). */
+function SettingsBack() {
+  const { t } = useTranslation();
+  const back = usePageBack();
+  return (
+    <button type="button" onClick={back} aria-label={t("common.back")} className="sticky -left-4 z-10 -my-2 -ml-4 grid shrink-0 place-items-center bg-[#0c0d10] px-2 text-white lg:hidden">
+      <ChevronLeftIcon className="h-6 w-6" strokeWidth={2.2} />
+    </button>
   );
 }
 

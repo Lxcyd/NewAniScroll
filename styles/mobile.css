@@ -19,7 +19,12 @@
      --as-nav-extra  ce qu'elle depasse de 64 px (0 sur PC et en onglet).
    La page entiere descend de --as-nav-extra : une page ecrite pour une barre de
    64 px reste juste sans rien faire. Celle dont l'IMAGE doit monter jusqu'en
-   haut de l'ecran porte `as-bleed`, et decale elle-meme son texte. */
+   haut de l'ecran porte `as-bleed`, et decale elle-meme son texte.
+
+   SOUS 1024 px IL N'Y A PLUS DE BARRE DU HAUT (23/12/2026) : --as-nav-h ne vaut
+   plus que l'encoche, et --as-nav-extra devient NEGATIF. Les pages, ecrites pour
+   64 px de barre, remontent d'autant (marge, une marge interne ne peut pas etre
+   negative). Une tablette couchee (>= 1024 px) garde la barre. */
 :root {
   --as-nav-extra: 0px;
   --as-nav-h: 64px;
@@ -44,6 +49,61 @@
     margin-top: calc(-1 * var(--as-nav-extra));
   }
 }
+@media (max-width: 1023px) {
+  :root {
+    --as-nav-h: env(safe-area-inset-top, 0px);
+    --as-nav-extra: calc(env(safe-area-inset-top, 0px) - 64px);
+  }
+  html {
+    scroll-padding-top: var(--as-nav-h);
+  }
+  #__next,
+  .as-route-skeleton {
+    padding-top: 0;
+    margin-top: var(--as-nav-extra);
+  }
+  /* L'heure et la batterie restent lisibles sur ce qui defile dessous. */
+  .as-haut-voile {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 890;
+    height: calc(env(safe-area-inset-top, 0px) * 1.25);
+    pointer-events: none;
+    background: linear-gradient(180deg, rgb(8 9 12 / 0.72), rgb(8 9 12 / 0.5) 60%, transparent);
+  }
+  /* Retour d'une page secondaire : dans le flux, il defile avec elle et pousse
+     son titre. 64 px = la barre que la page croit avoir. */
+  .as-sous-page {
+    position: relative;
+    z-index: 5;
+    height: 44px;
+  }
+  .as-sous-page > button {
+    position: absolute;
+    top: 68px;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.07);
+    color: #fff;
+  }
+  .as-sous-page-nu {
+    height: 0;
+    z-index: 30;
+  }
+  .as-sous-page-nu > button {
+    background: rgb(12 13 16 / 0.6);
+  }
+  .as-sous-page > h1 {
+    position: absolute;
+    top: 68px;
+    left: calc(max(12px, env(safe-area-inset-left, 0px)) + 56px);
+    font: 700 26px/44px var(--font-outfit, Outfit), sans-serif;
+  }
+}
 
 /* Telephone couche : l'encoche est sur le cote. La page se range entre les deux
    zones sures (`w-screen` compte l'ecran entier, encoche comprise). */
@@ -61,19 +121,6 @@
   .as-fixed-head {
     padding-left: max(1rem, env(safe-area-inset-left)) !important;
     padding-right: max(1rem, env(safe-area-inset-right)) !important;
-  }
-}
-
-/* L'heure et la batterie de l'iPhone sont toujours blanches, les icones de la
-   barre aussi : sur une banniere claire (Frieren) rien ne se lisait. */
-@media (max-width: 1023px) {
-  .as-navbar:not(.bg-tersier):not(.nav-on-light)::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 -28px;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(180deg, rgb(8 9 12 / 0.62), rgb(8 9 12 / 0.42) 55%, transparent);
   }
 }
 
@@ -150,7 +197,7 @@
   }
   .as-graph-title {
     order: 1;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     white-space: normal !important;
   }
@@ -220,6 +267,12 @@
     padding-top: 8px !important;
     padding-bottom: 8px !important;
     font-size: 13px !important;
+  }
+}
+/* Couche, l'iPhone remonte les commandes au-dessus de sa barre : le bouton aussi. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .as-skip-stack[data-controls="on"] {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 
@@ -403,23 +456,6 @@
     padding-top: calc(0.5rem + var(--as-nav-extra));
   }
 }
-@media (max-width: 1023px) {
-  .as-navbar {
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-  }
-  /* Cibles tactiles : 40 px minimum pour les icones de la barre. */
-  .as-navbar .nav-chrome {
-    min-width: 40px;
-    min-height: 40px;
-    display: grid;
-    place-items: center;
-  }
-  .as-bell-n {
-    top: 2px;
-    right: 1px;
-  }
-}
 
 /* ── Lecteurs YouTube « x200 » du profil (PlateBackground, YouTubeMusic) ────
    Pour cacher l'habillage de YouTube, l'iframe est montee a 200 fois la taille
@@ -510,8 +546,14 @@
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* Vertical `none` et non `contain` : sinon Safari fait rebondir le contenu
+     seul, sur un fond immobile. Le panneau suit le doigt (Sheet.tsx). */
+  overscroll-behavior: contain none;
   -webkit-overflow-scrolling: touch;
+}
+.as-sheet .overflow-y-auto,
+.as-sheet .overflow-y-scroll {
+  overscroll-behavior-y: none;
 }
 .as-sheet > :last-child {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
@@ -787,8 +829,15 @@ body[data-fiche-tabs] {
 }
 .as-fiche-tabs {
   position: sticky;
+  top: calc(var(--as-nav-h) - 1px);
   z-index: 20;
   background: #0a0b10;
+}
+/* Collee, la barre remplit l'encoche de sa couleur (lib/mobile/useColle.ts). Une
+   ombre et non un pseudo-element : la barre defile de cote, elle le couperait. */
+.as-fiche-tabs[data-colle],
+.as-sched-bar[data-colle] {
+  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0a0b10, 0 calc(var(--as-nav-h) * -1) 0 #0a0b10;
 }
 /* Il y a d'autres onglets a droite : la barre s'y fond. */
 .as-fiche-tabs::after {
@@ -1163,6 +1212,13 @@ body[data-fiche-tabs] {
 .vds-player:not([data-controls]) .as-fs-chat {
   opacity: 0;
   pointer-events: none;
+}
+/* Le salon tient entre la video et la barre d'onglets : avec l'encoche, 60vh
+   faisait passer le champ de discussion dessous. 30 px d'ecarts, 61 de barre. */
+@media (max-width: 1023px) and (orientation: portrait) {
+  .as-party-box {
+    height: clamp(300px, calc(100dvh - var(--as-nav-h) - 56.25vw - 91px - env(safe-area-inset-bottom, 0px)), 520px);
+  }
 }
 @media (hover: none) and (pointer: coarse) {
   .as-party-head {
@@ -1586,7 +1642,7 @@ body[data-fiche-tabs] {
     display: flow-root;
   }
   .as-hero-measured {
-    margin-top: calc(var(--as-nav-h) - 4px);
+    margin-top: calc(var(--as-nav-h) + 6px);
   }
   .as-hero-above {
     position: absolute;
@@ -1605,7 +1661,7 @@ body[data-fiche-tabs] {
   }
   /* Le bord haut de l'image se fond dans son prolongement. */
   .as-hero-above + .as-hero-measured .as-strip-fade {
-    --as-strip-mask: linear-gradient(180deg, transparent 0%, #000 22%, rgb(0 0 0 / 0.89) 40%, rgb(0 0 0 / 0.64) 58%, rgb(0 0 0 / 0.34) 74%, rgb(0 0 0 / 0.11) 89%, transparent 100%);
+    --as-strip-mask: linear-gradient(180deg, transparent 0%, rgb(0 0 0 / 0.5) 20%, #000 42%, rgb(0 0 0 / 0.89) 48%, rgb(0 0 0 / 0.64) 58%, rgb(0 0 0 / 0.34) 74%, rgb(0 0 0 / 0.11) 89%, transparent 100%);
   }
   .as-hero-measured .as-hero-tools {
     top: 8px;
@@ -1793,13 +1849,6 @@ body[data-fiche-tabs] {
     inset: -8px;
   }
 }
-/* Ecrans etroits : « Beta » touchait la cloche. */
-@media (max-width: 379px) {
-  .as-navbar .as-logo-beta {
-    display: none;
-  }
-}
-
 /* ── Parametres, pages fixes ──────────────────────────────────────────────── */
 @media (max-width: 639px) {
   /* Une ligne a curseur : le texte sur toute la largeur, le curseur dessous. */

@@ -2,6 +2,23 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Interface d'application, lot 1 : plus de barre du haut
+
+Demande de Luc : « dans une vraie interface mobile, on n'a pas de navbar ».
+
+- **Cinq onglets** : Accueil, Découvrir, Recherche, Ma liste, Profil. Le Programme
+  passe dans le menu du profil avec notifications, saison, réglages et le reste.
+- **`--as-nav-extra` devient négatif** (encoche − 64 px) : les pages restent écrites
+  pour 64 px de barre et remontent par une *marge*, une marge interne ne pouvant
+  pas être négative. PC et tablette couchée : rien ne change.
+- Barre masquée en CSS (`max-lg:hidden`), pas en JS : aucun saut au chargement.
+- Une barre collante laissait voir la page dans l'encoche : `useColle`.
+- **Panneaux : un seul geste.** Le geste était attribué une fois pour toutes au
+  contenu ou au panneau ; Safari faisait rebondir le contenu seul sur un fond
+  immobile. Arrivé en haut, le même doigt emmène le panneau, et inversement.
+- Partis avec : salon sous la barre d'onglets, croix du graphe, statuts traduits,
+  notice de badge trop large, studio sous l'encoche, « Passer l'intro » couché.
+
 ## 2026-12-23 — Deuxième passe, lot G : la réponse à l'appui
 
 Mesuré en local, 4G simulée, processeur ÷ 4, un passage par version : de l'appui

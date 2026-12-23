@@ -116,15 +116,15 @@ flowchart LR
 | [Épisodes récents](../../pages/en/anime/recent.js) | Accueil, titre de rangée | – | – | vu |
 | [Vus récemment](../../pages/en/anime/recently-watched.js) | Accueil, titre de rangée | – | vide, rempli | vu |
 | [Recherche](../../pages/en/search/%5B...param%5D.tsx) | Menu, genres et tags de la fiche | – | résultats, aucun résultat, filtres actifs, chargement | vu |
-| [Programme](../../pages/en/schedule/index.tsx) | Onglet Programme | – | jour vide, chargement | vu |
+| [Programme](../../pages/en/schedule/index.tsx) | Menu du profil | – | jour vide, chargement | vu |
 | [Découvrir](../../pages/en/discover.tsx) | Onglet Découvrir | – | chargement, paysage | vu |
 
 ## Personnel
 
 | Écran | On y arrive par | Onglets | États | Mobile |
 | --- | --- | --- | --- | --- |
-| [Profil d'invité](../../pages/en/my-list.tsx) | Onglet Profil sans compte | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
-| [Mon profil](../../pages/en/profile/me.tsx) | Onglet Profil avec compte | – | – | à revoir |
+| [Profil d'invité](../../pages/en/my-list.tsx) | Onglet Ma liste ou menu du profil, sans compte | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
+| [Mon profil](../../pages/en/profile/me.tsx) | Menu du profil, avec compte | – | – | à revoir |
 | [Profil public](../../pages/en/profile/%5Buser%5D.tsx) | Mon profil, amis, lien partagé | Aperçu, Liste, Stats, Badges, Amis | le mien, celui d'un autre, privé, introuvable, édition des blocs, studio | à revoir |
 
 ## Compte
@@ -154,9 +154,10 @@ flowchart LR
 | Panneau | Ouvert depuis | Mobile |
 | --- | --- | --- |
 | [Fiche en panneau](../../components/fiche/FicheSheet.tsx) | toute carte | à revoir |
-| [Recherche rapide](../../components/shared/searchPalette.tsx) | barre du haut | à revoir |
-| [Connexion et inscription](../../components/auth/AuthModal.tsx) | barre du haut, réglages | vu |
-| [Notifications](../../components/shared/NotificationBell.tsx) | barre du haut | vu |
+| [Recherche rapide](../../components/shared/searchPalette.tsx) | onglet Recherche | à revoir |
+| [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | à revoir |
+| [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |
+| [Notifications](../../components/shared/NotificationBell.tsx) | menu du profil | vu |
 | [Nouveautés](../../components/shared/ChangelogModal.tsx) | menu, badge de version | vu |
 | [Nouveautés à l'ouverture](../../components/shared/changelogs.tsx) | nouvelle version | à revoir |
 | [Signaler un problème](../../components/shared/ReportModal.tsx) | menu, lecteur | vu |

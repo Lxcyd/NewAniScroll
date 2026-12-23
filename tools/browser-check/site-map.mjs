@@ -31,11 +31,11 @@ export const PAGES = [
   { id: "recents", famille: "Catalogues", nom: "Épisodes récents", page: "en/anime/recent.js", urls: ["/en/anime/recent"], acces: "Accueil, titre de rangée", vers: ["fiche", "lecture"] },
   { id: "vus", famille: "Catalogues", nom: "Vus récemment", page: "en/anime/recently-watched.js", urls: ["/en/anime/recently-watched"], acces: "Accueil, titre de rangée", etats: ["vide", "rempli"], vers: ["lecture"] },
   { id: "recherche", famille: "Catalogues", nom: "Recherche", page: "en/search/[...param].tsx", urls: ["/en/search/anime", "/en/search/manga", "/en/search/anime?genres=Action", "/en/search/anime?season=fall&seasonYear=2025", "/en/search/anime?search=zzzzqqqq"], acces: "Menu, genres et tags de la fiche", etats: ["résultats", "aucun résultat", "filtres actifs", "chargement"], vers: ["fiche"] },
-  { id: "programme", famille: "Catalogues", nom: "Programme", page: "en/schedule/index.tsx", urls: ["/en/schedule"], acces: "Onglet Programme", etats: ["jour vide", "chargement"], vers: ["fiche"] },
+  { id: "programme", famille: "Catalogues", nom: "Programme", page: "en/schedule/index.tsx", urls: ["/en/schedule"], acces: "Menu du profil", etats: ["jour vide", "chargement"], vers: ["fiche"] },
   { id: "decouvrir", famille: "Catalogues", nom: "Découvrir", page: "en/discover.tsx", urls: ["/en/discover"], acces: "Onglet Découvrir", etats: ["chargement", "paysage"], vers: ["fiche"] },
 
-  { id: "maliste", famille: "Personnel", nom: "Profil d'invité", page: "en/my-list.tsx", urls: ["/en/my-list"], acces: "Onglet Profil sans compte", onglets: ["Aperçu", "Liste", "Stats", "Badges"], etats: ["liste vide", "liste remplie"], vers: ["fiche", "reglages"] },
-  { id: "moi", famille: "Personnel", nom: "Mon profil", page: "en/profile/me.tsx", urls: ["/en/profile/me"], acces: "Onglet Profil avec compte", vers: ["profil"] },
+  { id: "maliste", famille: "Personnel", nom: "Profil d'invité", page: "en/my-list.tsx", urls: ["/en/my-list"], acces: "Onglet Ma liste ou menu du profil, sans compte", onglets: ["Aperçu", "Liste", "Stats", "Badges"], etats: ["liste vide", "liste remplie"], vers: ["fiche", "reglages"] },
+  { id: "moi", famille: "Personnel", nom: "Mon profil", page: "en/profile/me.tsx", urls: ["/en/profile/me"], acces: "Menu du profil, avec compte", vers: ["profil"] },
   { id: "profil", famille: "Personnel", nom: "Profil public", page: "en/profile/[user].tsx", urls: [], acces: "Mon profil, amis, lien partagé", onglets: ["Aperçu", "Liste", "Stats", "Badges", "Amis"], etats: ["le mien", "celui d'un autre", "privé", "introuvable", "édition des blocs", "studio"], vers: ["fiche", "profil", "reglages"] },
 
   { id: "reglages", famille: "Compte", nom: "Réglages", page: "en/settings.tsx", urls: ["/en/settings"], acces: "Menu, profil", onglets: ["une puce par section"], etats: ["invité", "connecté"], vers: ["apropos", "dmca", "sources", "contact"] },
@@ -58,9 +58,10 @@ export const REDIRECTIONS = { "/": "accueil", "/donate": "Ko-fi", "/changelogs":
 /** Panneaux, fenetres et menus : [nom, fichier, ou on l'ouvre]. */
 export const PANNEAUX = [
   ["Fiche en panneau", "components/fiche/FicheSheet.tsx", "toute carte"],
-  ["Recherche rapide", "components/shared/searchPalette.tsx", "barre du haut"],
-  ["Connexion et inscription", "components/auth/AuthModal.tsx", "barre du haut, réglages"],
-  ["Notifications", "components/shared/NotificationBell.tsx", "barre du haut"],
+  ["Recherche rapide", "components/shared/searchPalette.tsx", "onglet Recherche"],
+  ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
+  ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],
+  ["Notifications", "components/shared/NotificationBell.tsx", "menu du profil"],
   ["Nouveautés", "components/shared/ChangelogModal.tsx", "menu, badge de version"],
   ["Nouveautés à l'ouverture", "components/shared/changelogs.tsx", "nouvelle version"],
   ["Signaler un problème", "components/shared/ReportModal.tsx", "menu, lecteur"],
@@ -132,7 +133,7 @@ export function manques() {
   for (const [, s] of bloc.slice(0, bloc.indexOf("\n  },")).matchAll(/source: "([^"]+)"/g)) if (!(s in REDIRECTIONS)) out.push(`redirection absente : ${s}`);
   const panneaux = new Set(PANNEAUX.map((p) => p[1]));
   for (const f of git("grep", "-lE", "<(Sheet|AdaptiveDialog|ImageViewer)\\b|createPortal\\(|role=\"(alert)?dialog\"", "--", "components", "pages")) {
-    if (/^(components|pages)\/admin\/|^components\/mobile\/|lab\/mobile|PageScrollbar/.test(f)) continue;
+    if (/^(components|pages)\/admin\/|^components\/mobile\/|lab\/mobile|PageScrollbar|RouteSkeleton/.test(f)) continue;
     if (!panneaux.has(f)) out.push(`panneau absent du graphe : ${f}`);
   }
   const ids = new Set(PAGES.map((p) => p.id));

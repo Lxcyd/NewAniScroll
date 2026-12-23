@@ -200,7 +200,7 @@ export function Navbar({
         //     into the navbar's box.
         //   - `backface-visibility: hidden` hints to the compositor that
         //     the navbar is fully opaque, killing edge-sampling artefacts.
-        className={`as-navbar fixed top-0 left-0 right-0 z-[9999] w-full ${PAD_X} py-2 rounded-none border-0 ${
+        className={`as-navbar max-lg:hidden fixed top-0 left-0 right-0 z-[9999] w-full ${PAD_X} py-2 rounded-none border-0 ${
           bgHover ? "hover:bg-tersier" : ""
         } ${scrolled ? "bg-tersier" : ""} ${
           onLight ? "nav-on-light" : ""
@@ -506,9 +506,9 @@ export function Navbar({
       {sheetMonte && (
         <AccountSheet open={sheetOpen} onClose={() => setSheetOpen(false)} onAuth={openAuth} />
       )}
-      {/* Barre d'onglets du bas (< lg) — montee ici pour toutes les pages qui
-          ont une barre du haut ; invisible sur PC (lg:hidden). */}
-      <MobileNav />
+      {/* Sous 1024 px, plus de barre du haut (23/12/2026, Luc) : la barre
+          d'onglets et le menu du profil la remplacent ; invisible sur PC. */}
+      <MobileNav report={animeReportContext} />
       {toTop && (
         <button
           type="button"

@@ -12,7 +12,7 @@ const PHOTOS = process.argv[3] || null;
 if (PHOTOS) mkdirSync(PHOTOS, { recursive: true });
 const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
 
-const AVATAR = ".as-navbar button[title]:has(.rounded-full svg), .as-navbar button.rounded-full.w-10";
+const AVATAR = ".as-tab-profil";
 const OUVERT = "document.querySelector('.as-sheet-root[data-open]')";
 // Ferme = plus de panneau OUVERT. Son demontage suit l'animation : sans carte
 // graphique et a trois navigateurs, il peut tarder (seul : ~0,5 s, mesure).
@@ -92,24 +92,29 @@ const enchaine = async (t, v) => {
   await dors(1200);
   v("sans entree morte ni panneau", (await t.lis("location.pathname")).endsWith("/schedule") && (await t.lis(FERME)));
 
-  for (const [nom, sel] of [["notifications", ".as-navbar button[aria-label]:has(path[d^='M12 22c'])"], ["nouveautes", ".as-navbar button:has(polyline)"], ["signalement", "([...document.querySelectorAll('.as-navbar button.w-9')].find(b=>!b.querySelector('polyline')))"]]) {
-    await t.touche(sel);
+  for (const [nom, sel] of [["notifications", "document.querySelectorAll('.as-sheet nav .grid button')[document.querySelectorAll('.as-sheet nav .grid button').length-1]"], ["nouveautes", "document.querySelector('.as-sheet nav .divide-y > button')"], ["signalement", "document.querySelectorAll('.as-sheet nav .divide-y > button')[1]"]]) {
+    await ouvreCompte(t);
+    await t.touche(`(${sel})`);
+    await t.attends("document.querySelectorAll('.as-sheet-root[data-open]').length>1", 15000);
     v(`${nom} : monte du bas`, await t.attends(OUVERT, 15000));
     await dors(1100);
     await photo(t, nom);
-    const s = await t.ou(".as-sheet");
+    const s = await t.ou("([...document.querySelectorAll('.as-sheet')].pop())");
     v(`${nom} : tient dans l'ecran`, s && s.t >= 0 && Math.abs(s.b - t.h) < 2 && s.w <= t.w, s);
     if (nom === "nouveautes") {
       await t.glisse(190, 700, 190, 300, 200);
       await dors(500);
-      const d = await t.lis("document.querySelector('.as-sheet-body').scrollTop");
+      const d = await t.lis("[...document.querySelectorAll('.as-sheet-body')].pop().scrollTop");
       v("nouveautes : le contenu defile", d > 100, d);
       await t.glisse(190, 400, 190, 460, 200, 100);
       await dors(300);
       v("nouveautes : remonter ne ferme pas", await t.lis(OUVERT + "!=null"));
     }
     await t.retour();
-    v(`${nom} : retour ferme`, await t.attends(FERME, 5000));
+    v(`${nom} : retour ramene au menu`, await t.attends("document.querySelectorAll('.as-sheet-root[data-open]').length===1", 5000));
+    await dors(700);
+    await t.retour();
+    v(`${nom} : second retour ferme`, await t.attends(FERME, 5000));
     await dors(400);
   }
 };
@@ -123,7 +128,7 @@ const surFiche = async (t, v) => {
   await t.touche(carte);
   v("la fiche s'ouvre en pop-up", await t.attends("document.querySelector('.as-fiche-sheet')", 25000));
   await dors(2500);
-  await t.touche(".as-fiche-sheet .as-navbar button.rounded-full.w-10");
+  await t.touche(".as-fiche-sheet .as-tab-profil");
   v("panneau par-dessus la fiche", await t.attends(OUVERT, 15000));
   await dors(700);
   await t.retour();

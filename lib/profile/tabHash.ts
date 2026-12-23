@@ -40,6 +40,10 @@ export function lireOnglet(): ProfileTabKey {
     : "overview";
 }
 
+/** Emis quand un clic change l'onglet : `replaceState` ne previent personne, et la
+    barre du bas allume « Ma liste » ou « Profil » selon lui. */
+export const TAB_EVENT = "aniscroll:profile-tab";
+
 /** Poser l'onglet dans l'adresse. À n'appeler que sur un geste de l'utilisateur
  *  (cf. l'en-tête : la restauration, elle, ne doit rien réécrire). */
 export function ecrireOnglet(tab: string): void {
@@ -48,4 +52,5 @@ export function ecrireOnglet(tab: string): void {
   replaceUrlPreservingState(
     window.location.pathname + window.location.search + fragment,
   );
+  window.dispatchEvent(new Event(TAB_EVENT));
 }

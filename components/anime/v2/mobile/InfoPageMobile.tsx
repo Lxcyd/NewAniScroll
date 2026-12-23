@@ -41,6 +41,7 @@ import { useTrailerBlocked } from "@/lib/preview/useTrailerBlocked";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
+import { useColle } from "@/lib/mobile/useColle";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
@@ -813,11 +814,8 @@ function MTabs({
     { id: "artworks", label: t("anime.artworks"), count: counts.artworks || undefined },
   ];
   const bar = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState(64);
+  useColle(bar);
   useEffect(() => {
-    const el = bar.current;
-    const nav = (el?.closest(".as-fiche-sheet") ?? document).querySelector(".as-navbar");
-    if (nav) setTop(Math.round(nav.getBoundingClientRect().height) - 1);
     // `overflow-x: hidden` fait de <body> un conteneur de defilement : rien n'y colle.
     document.body.setAttribute("data-fiche-tabs", "");
     return () => {
@@ -836,7 +834,6 @@ function MTabs({
       role="tablist"
       className="hide-scroll as-fiche-tabs"
       style={{
-        top,
         display: "flex",
         gap: 4,
         padding: "0 0 0 16px", // a droite, le fondu de `.as-fiche-tabs::after`

@@ -111,7 +111,7 @@ async function programme(t, v) {
   await t.lis("window.scrollTo(0,900)");
   await dors(400);
   const haut = await t.ou(".as-sched-bar");
-  const nav = await t.ou(".as-navbar");
+  const nav = { b: await t.lis("document.querySelector('.as-haut-voile').offsetHeight/1.25") };
   v("les jours restent sous la barre", Math.abs(haut.t - nav.b) <= 1.5, [haut.t, nav.b]);
   await photo(t, "programme-defile");
   const versDroite = un !== "Saturday";

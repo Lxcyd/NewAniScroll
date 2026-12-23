@@ -39,6 +39,9 @@
     "about": "À propos"
   },
   "nav": {
+    "guest": "Invité",
+    "viewProfile": "Voir mon profil",
+    "currentSeason": "Saison en cours",
     "home": "Accueil",
     "search": "Rechercher",
     "season": "Saison",

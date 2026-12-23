@@ -90,14 +90,14 @@ export default function CatalogGrid({
         <meta name="description" content={metaDescription} />
       </Head>
       <MobileNav />
-      <main className="flex flex-col gap-2 items-center min-h-screen w-screen px-2 relative pb-10">
+      <main className="as-bleed flex flex-col gap-2 items-center min-h-screen w-screen px-2 relative pb-10">
         <div className="as-fixed-head z-50 bg-primary pt-[calc(1.25rem+env(safe-area-inset-top))] pb-3 shadow-md shadow-primary w-full fixed top-0 px-3">
           <Link href="/en" className="as-back flex gap-2 items-center font-karla">
             <ChevronLeftIcon className="w-5 h-5" />
             <h1 className="text-xl">{t(headingKey)}</h1>
           </Link>
         </div>
-        <div className="as-catalogue grid grid-cols-2 xs:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6 gap-3 max-w-6xl pt-16">
+        <div className="as-catalogue grid grid-cols-2 xs:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6 gap-3 max-w-6xl pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-16">
           {data?.map((i, index) => (
             <div
               key={index}

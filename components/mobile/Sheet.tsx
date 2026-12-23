@@ -213,8 +213,11 @@ export default function Sheet({
     let offset = 0;
     let height = 1;
     let scroller: HTMLElement | null = null;
+    /** Le contenu defile (ou va defiler) dans le meme geste. */
+    let relais = false;
     let grip = false;
     let trail: { t: number; y: number }[] = [];
+    let derniere = 0;
 
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
@@ -229,6 +232,9 @@ export default function Sheet({
       grip = !!target.closest("[data-sheet-grip]");
       height = p.offsetHeight || 1;
       trail = [{ t: e.timeStamp, y: y0 }];
+      derniere = y0;
+      relais = false;
+      offset = 0;
       mode = !p.contains(target) ? "native" : target.closest(NO_DRAG) ? "native" : "undecided";
       if (mode === "undecided") {
         // Rattraper un panneau encore en mouvement.
@@ -245,15 +251,50 @@ export default function Sheet({
         if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
         const horizontal = Math.abs(dx) > Math.abs(dy);
         const atTop = !scroller || scroller.scrollTop <= 0;
+        relais = !horizontal && !!scroller;
         if (horizontal && !grip) mode = "native";
         else if (grip || (dy > 0 && atTop) || !scroller) {
           mode = "drag";
           y0 = touch.clientY;
         } else mode = "native";
       }
+      /* UN SEUL GESTE (23/12/2026, Luc : « un fond qui reste statique »). Le doigt
+         fait remonter le contenu jusqu'en haut et continue : il emmene alors le
+         PANNEAU, fond compris. Safari a deja pris ce geste (`touchmove` non
+         annulable), mais le contenu est en butee et ne rebondit pas
+         (`overscroll-behavior-y: none`) : seul le panneau bouge. */
+      if (mode === "native" && relais && scroller && scroller.scrollTop <= 0 && touch.clientY > derniere) {
+        mode = "drag";
+        base = 0;
+        y0 = derniere;
+        trail = [];
+      }
+      derniere = touch.clientY;
+      if (mode === "drag" && relais && base + touch.clientY - y0 < 0 && !e.cancelable) {
+        // Remonte plus haut que sa place : le contenu reprend son defilement.
+        mode = "native";
+        setOffset(p, 0);
+        v.style.opacity = "1";
+        offset = 0;
+        return;
+      }
       if (mode === "drag") {
         if (e.cancelable) e.preventDefault();
         const raw = base + touch.clientY - y0;
+        if (relais && !grip && scroller) {
+          if (raw < 0) {
+            // Le panneau est repose, le doigt monte encore : le contenu suit.
+            if (offset !== 0) {
+              offset = 0;
+              setOffset(p, 0);
+              v.style.opacity = "1";
+            }
+            scroller.scrollTop = -raw;
+            trail = [];
+            return;
+          }
+          if (scroller.scrollTop > 0) scroller.scrollTop = 0;
+        }
         offset = raw < 0 ? rubber(raw, 60) : canDismiss.current ? raw : rubber(raw, 90);
         setOffset(p, offset);
         if (canDismiss.current) v.style.opacity = String(Math.max(0, Math.min(1, 1 - (offset / height) * 0.9)));

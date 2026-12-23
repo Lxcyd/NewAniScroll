@@ -16,6 +16,7 @@ import {
   transformSchedule
 } from "@/lib/utils/schedulesUtils";
 
+import { useColle } from "@/lib/mobile/useColle";
 import { scheduleQuery } from "@/lib/graphql/query";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
@@ -333,6 +334,8 @@ export default function Schedule({ schedule }: any) {
   /* Au doigt : glisser d'un jour a l'autre (docs/mobile/GESTES.md). Plus bas que
      la barre des jours, le nouveau jour commence a son debut. */
   const bodyRef = useRef<HTMLDivElement>(null);
+  const barreRef = useRef<HTMLDivElement>(null);
+  useColle(barreRef);
   const pickDay = (d) => {
     setFilterDay(d);
     if (isTouchUI() && window.scrollY > 0) window.scrollTo(0, 0);
@@ -382,7 +385,7 @@ export default function Schedule({ schedule }: any) {
       <Navbar scrollP={10} toTop={true} />
       <div className="w-screen">
         <div className="flex flex-col mx-auto my-10 w-full mt-[4.5rem] lg:mt-24 max-w-screen-2xl gap-10">
-          <div className="as-sched-bar flex flex-col lg:flex-row gap-2 justify-between px-5">
+          <div ref={barreRef} className="as-sched-bar flex flex-col lg:flex-row gap-2 justify-between px-5">
             <ul
               ref={scrollContainerRef}
               className="flex overflow-x-scroll cust-scroll items-center gap-5 font-karla text-2xl font-semibold"

@@ -90,7 +90,7 @@ const onglets = async (t, v) => {
   await t.lis("window.scrollBy({top:260,behavior:'instant'})");
   await dors(300);
   const barre = await t.ou(".as-fiche-tabs");
-  v("la barre colle sous l'entete", Math.abs(barre.t - (await t.ou(".as-navbar")).b) <= 1.5, barre);
+  v("la barre colle sous l'entete", Math.abs(barre.t - (await t.lis("document.querySelector('.as-haut-voile').offsetHeight/1.25"))) <= 1.5, barre);
   await photo(t, "episodes");
   await t.glisse(320, 250, 90, 255, 180);
   await dors(900);

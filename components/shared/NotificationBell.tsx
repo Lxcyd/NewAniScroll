@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
@@ -20,14 +20,22 @@ import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
  * `position: fixed` resolve against THAT ancestor, not the viewport, which
  * pushed the panel off-screen on mobile. The portal escapes that.
  */
-export default function NotificationBell() {
+type Props = {
+  /** Remplace la cloche (tuile du menu de profil) ; toujours en panneau. */
+  trigger?: (open: () => void, unread: number) => ReactNode;
+  /** Une notification suivie : le menu qui la porte se ferme aussi. */
+  onNavigate?: () => void;
+};
+
+export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
   const { t } = useTranslation();
   const { notifications, unreadCount, markAllRead } = useNotifications();
   const clickTarget = useClickTarget();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const presence = usePresence(open, 100);
-  const touch = useTouchUI();
+  const doigt = useTouchUI();
+  const touch = doigt || !!trigger;
   const ref = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -88,7 +96,10 @@ export default function NotificationBell() {
                   <li key={n.id}>
                     <Link
                       href={animeHref(n.mediaId, clickTarget)}
-                      onClick={() => setOpen(false)}
+                      onClick={() => {
+                        setOpen(false);
+                        onNavigate?.();
+                      }}
                       className="flex gap-3 px-4 py-3 hover:bg-white/5 transition-colors"
                     >
                       {n.coverImage ? (
@@ -115,6 +126,16 @@ export default function NotificationBell() {
             )}
     </>
   );
+
+  if (trigger)
+    return (
+      <>
+        {trigger(toggle, unreadCount)}
+        <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} contentClassName="pb-2">
+          {list}
+        </Sheet>
+      </>
+    );
 
   return (
     <div className="relative flex items-center" ref={ref}>

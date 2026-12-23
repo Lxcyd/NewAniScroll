@@ -39,16 +39,24 @@ sont la clé.
 5. **Visuellement identique, techniquement allégé.** On change la technique d'un
    effet, pas son apparence.
 
-## La barre du haut et l'encoche
+## Navigation et encoche
+
+**Pas de barre du haut sous 1024 px** (23/12/2026). Tout est en bas : Accueil,
+Découvrir, Recherche, Ma liste, Profil. Le dernier onglet ouvre le menu du profil
+(`AccountSheet`), qui porte notifications, signalement, langue… Une page
+secondaire reçoit sa flèche de retour de `MobileNav` (`SOUS_PAGE`). Une tablette
+couchée (≥ 1024 px) garde la barre du PC.
 
 Luc ouvre le site depuis l'écran d'accueil de l'iPhone : la page passe sous
-l'encoche et la barre du haut mesure 103 à 115 px, pas 64. **Un test sans encoche
-ne vaut rien** (tout le premier passage l'a manqué).
+l'encoche. **Un test sans encoche ne vaut rien.**
 
-- Se caler sous la barre : `var(--as-nav-h)`. Jamais `64px` ni `top-16`.
-- `var(--as-nav-extra)` : ce qui dépasse de 64 px (0 sur PC et en onglet).
-- La page descend toute seule de `--as-nav-extra`. Si son image doit monter
-  jusqu'en haut de l'écran : classe `as-bleed`, et décaler le texte soi-même.
+- `var(--as-nav-h)` : ce qui est pris en haut. L'encoche seule sous 1024 px, 64 px
+  sur PC. Jamais `64px` ni `top-16` en dur.
+- `var(--as-nav-extra)` : l'écart avec 64 px. **Négatif sous 1024 px**, donc
+  toujours dans un `calc()` et jamais seul dans un `padding` ou une hauteur.
+- La page se décale toute seule de cet écart. Si son image doit monter jusqu'en
+  haut de l'écran : classe `as-bleed`, et décaler le texte soi-même.
+- Une barre qui colle en haut : `useColle` remplit l'encoche de sa couleur.
 - En bas : `env(safe-area-inset-bottom)`, plus 60 px de barre d'onglets.
 - Dans les bancs : `ENCOCHE=59` (14 Pro et suivants), `47` (13 et 14), `0`
   (onglet Safari).

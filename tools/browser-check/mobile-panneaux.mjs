@@ -24,7 +24,7 @@ await tel.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListen
 
 const OUVERTS = `[...document.querySelectorAll('.as-sheet-root[data-open],[role=dialog],[role=alertdialog],[role=menu],.as-viewer')].filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>20&&r.height>20&&s.visibility!=="hidden"&&r.top<innerHeight&&r.bottom>0&&!e.closest(".as-ach-blur")})`;
 const cle = `(b=>((b.getAttribute("aria-label")||b.title||b.innerText||String(b.className)).trim().replace(/\\s+/g," ").replace(/\\d+/g,"#").slice(0,40)))`;
-const BOUTONS = `[...document.querySelectorAll('button,[role=button],[role=tab]')].filter(b=>b.offsetWidth&&b.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!b.disabled&&!b.closest('.as-tabbar')${process.env.BARRE ? "" : "&&!b.closest('.as-navbar')"})`;
+const BOUTONS = `[...document.querySelectorAll('button,[role=button],[role=tab]')].filter(b=>b.offsetWidth&&b.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!b.disabled&&!b.closest('.as-tabbar li:not(:last-child)')${process.env.BARRE ? "" : "&&!b.closest('.as-navbar')"})`;
 const SAUF = process.env.SAUF ? new RegExp(process.env.SAUF, "i") : null;
 const vus = new Set(), deja = new Set();
 let total = 0;
