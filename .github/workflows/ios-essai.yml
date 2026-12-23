@@ -6,24 +6,21 @@ on:
     branches: [ios-essai]
 permissions:
   contents: read
-concurrency: { group: ios-essai-2, cancel-in-progress: true }
+concurrency: { group: ios-essai-3, cancel-in-progress: true }
 jobs:
-  fiche:
-    strategy: { fail-fast: false, matrix: { quoi: [son, synth, yt] } }
-    runs-on: macos-15
-    timeout-minutes: 14
+  yt:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel], quoi: [a, b] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
       - name: simulateur
         run: |
-          sudo safaridriver --enable
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
       - name: essai
-        run: node tools/ios/echelle/essai.mjs ${{ matrix.quoi }}
-        timeout-minutes: 9
+        run: node tools/ios/yt/essai.mjs ${{ matrix.quoi }}
+        timeout-minutes: 15
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'ios-${{ matrix.quoi }}', path: ios, retention-days: 3 }
+        with: { name: 'yt-${{ matrix.os }}-${{ matrix.quoi }}', path: ios, retention-days: 3 }

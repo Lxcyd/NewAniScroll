@@ -1,0 +1,15 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;background:#112;color:#fff;font:14px monospace">
+<div id=h style="height:160px"></div><div id=c style="position:relative;width:100vw;height:56.25vw;background:#000;overflow:hidden"></div><pre id=o></pre><script>
+const q=new URLSearchParams(location.search),k=+q.get('k'),cas=q.get('cas'),v=q.get('v'),O='https://www.youtube-nocookie.com';
+const c=document.getElementById('c');
+if(q.get('masque')){const m=`url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' rx='12'/></svg>")}")`;c.style.webkitMaskImage=m;c.style.webkitMaskSize='100% 100%'}
+const cadre=(hote,k)=>{const f=document.createElement('iframe');f.allow='autoplay; encrypted-media';f.style.cssText=`position:absolute;border:0;left:0;top:0;width:${k*100}%;height:${k*100}%;transform:scale(${1/k});transform-origin:0 0`;
+f.src=`${O}/embed/${v}?enablejsapi=1&controls=0&mute=1&autoplay=1&playsinline=1&rel=0&iv_load_policy=3`;hote.append(f);return f};
+const f=cadre(c,k);let t=-1,e=null,n=0,dure=null,qual=null;
+addEventListener('message',m=>{if(m.source!==f.contentWindow)return;try{const d=JSON.parse(m.data);if(d.info){if(typeof d.info.currentTime==='number')t=d.info.currentTime;if(d.info.playerState!==undefined)e=d.info.playerState;if(d.info.playbackQuality)qual=d.info.playbackQuality}if(d.event==='onError')e='err'+d.info}catch{}});
+if(q.get('deux'))setTimeout(()=>{const g=document.createElement('div');g.style.cssText='position:absolute;left:37.5%;top:500px;width:25%;height:14vw;transform:scale(4.16);filter:blur(5px) saturate(1.7);opacity:.7;overflow:hidden';document.body.append(g);cadre(g,3)},4000);
+const dit=(s)=>fetch(`/r?cas=${cas}&s=${s}&n=${n++}&t=${t.toFixed(2)}&e=${e}&q=${qual}`,{keepalive:true}).catch(()=>{});
+dit('charge');setInterval(()=>{f.contentWindow?.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),O);o.textContent=cas+' '+t.toFixed(2)+' '+e;dit('bat')},400);
+const cmd=(func,args=[])=>f.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),O);
+if(q.get('gestes')){setTimeout(()=>{cmd('pauseVideo');dit('pause')},9000);setTimeout(()=>{cmd('playVideo');dit('reprise')},11000);setTimeout(()=>{cmd('seekTo',[40,true]);dit('saut')},15000)}
+</script>
