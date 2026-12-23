@@ -48,6 +48,9 @@ const exit = useSheetExit(onClose);
 <Sheet {...exit}>…</Sheet>   // les boutons appellent exit.onClose
 ```
 
+`handle={false}` quand le panneau commence par une image : pas de petit trait dessus,
+il se tire quand même.
+
 Un panneau qui en ouvre un autre : mettre le second `Sheet` **dans** le contenu
 du premier. Seul celui du dessus reçoit Échap.
 

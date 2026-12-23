@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | Bord gauche, bouton retour | Ferme la couche du dessus | `lib/mobile/backStack.ts` |
 | Tirer vers le bas | Ferme le panneau | `Sheet` |
-| Tirer la fiche vers le bas, depuis le haut | La ferme et découvre la page dessous | `usePullDismiss` |
+| Tirer la fiche vers le bas, depuis le haut | La ferme ; en vraie page (depuis la lecture), revient à la page d'avant sur fond uni | `usePullDismiss`, `PageCloseButton` |
+| Appui long sur une pochette (fiche, lecture) | L'aperçu d'image du système | `as-pochette` : jamais dans un lien |
 | Glisser sur le contenu | Change d'onglet, de jour (programme) | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
 | Lecteur : appui | Montre ou cache les commandes | `lib/player/usePlayerGestures.ts` |
@@ -32,6 +33,15 @@ couche pousse une entrée d'historique, et le geste natif la retire.
   page et remonter le défilement.
 - Ne jamais appeler `history.back()` à la main pour fermer une couche.
 
+## La page derrière, et le zoom
+
+`lib/mobile/dialogLock.ts`, posé une fois par `MobileRuntime` :
+
+- sous une fenêtre, un geste qui n'a rien à faire défiler est retenu. Une nouvelle
+  fenêtre porte donc `role="dialog"` ;
+- la page ne se zoome pas (`touch-action` sur `html`, `gesturestart`). Un écran qui
+  zoome (graphe, images) gère son pincement lui-même.
+
 ## Le retour d'appui
 
 Un écouteur pour tout le site, sur la propriété `scale` : les `transform` et les
@@ -58,7 +68,7 @@ Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
   forme sème ses boutons en haut à droite.
 - Réglage rare : dans « Plus », pas dans la première page du menu.
 - Image dans l'image (`lib/player/pip.ts`) : la méthode de Safari d'abord. Un site
-  ouvert depuis l'écran d'accueil peut se la voir refuser : le bouton le dit.
+  ouvert depuis l'écran d'accueil se la voit refuser : le bouton y est caché.
 - Les gestes de Vidstack sont cachés par `.as-touch-player` : les siens et les
   nôtres partaient ensemble. Ce qui doit garder son appui dans le lecteur porte
   `data-no-gesture`.

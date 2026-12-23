@@ -84,6 +84,7 @@ node tools/browser-check/mobile-panneaux.mjs http://localhost:3124 captures /en/
 node tools/browser-check/site-map.mjs # regénère SITE.md, la liste de tous les écrans
 node tools/browser-check/mobile-gestes.mjs http://localhost:3124 captures  # gestes, ~50 s
 node tools/browser-check/mobile-fiche.mjs http://localhost:3124 captures   # fiche anime, ~50 s
+node tools/browser-check/mobile-retours.mjs http://localhost:3124 captures # retours, page figée, zoom, 16:9, ~60 s
 node tools/browser-check/mobile-matrice.mjs …                              # six tailles
 node tools/browser-check/pc-fenetres.mjs  <référence> <branche> sortie     # fenêtres PC
 node tools/browser-check/pc-regression.mjs <référence> <branche> sortie    # pages PC

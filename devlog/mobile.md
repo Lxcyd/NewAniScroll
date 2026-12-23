@@ -2,6 +2,28 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Troisième essai de Luc : retours, zoom, netteté, recherche
+
+- **Bande-annonce ×4** (×2 laissait voir YouTube, ×200 et ×10 fermaient la page). À
+  confirmer sur un vrai iPhone ; le filet `trailerSobre` reste. La « ligne noire »
+  était UN pixel d'arrondi au bas de l'iframe, souligné par la lumière : 1 % de débord.
+- **Revenir** : croix visible au téléphone, et tirer vers le bas marche aussi quand la
+  fiche est une vraie page (ouverte depuis la lecture). La croix s'écarte de la barre
+  d'onglets : `useColle` pose `data-onglets-colles` = `approche` ou `colle`.
+- **La page derrière et le zoom** : `lib/mobile/dialogLock.ts`. `overflow` sur `<body>`
+  ne suffisait pas, la fiche l'annule pour sa barre collante.
+- **Bouton Enregistrer transparent** : `listEditor.css` est importé avant la remise à
+  zéro de Tailwind, qui gagne à égalité. Corrigé au PC aussi.
+- **Netteté** : carrousel du téléphone = affiche TMDB sans texte en 1280 px
+  (`pickPoster`, gardée dans le cache d'images existant) ; `cardSrcSet` sert 460 px aux
+  écrans denses. 460 px est le maximum d'AniList.
+- **Image dans l'image en quittant l'app : abandonnée sur iPhone** (WebKit 303885).
+  Bouton caché depuis l'écran d'accueil ; Android la garde.
+- Fiche : tags en pastilles, titres de section blancs, statut seul, graphe en colonne.
+- **Pièges de banc** : le geste du bord est à Safari, on le rejoue par `history.back()` ;
+  trop de bancs de suite et AniList ne répond plus (« gave up waiting for token »), la
+  recherche est alors vide.
+
 ## 2026-12-23 — Deuxième essai de Luc : bande-annonce qui plante, réglages, clavier
 
 - **La bande-annonce fermait la page** au lancement : l'iframe passait d'un coup à dix
