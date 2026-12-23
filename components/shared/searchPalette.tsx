@@ -302,7 +302,7 @@ export default function SearchPalette() {
   const palette = (
                 <Combobox
                   as="div"
-                  className="max-w-2xl mx-auto rounded-lg shadow-2xl relative flex flex-col"
+                  className={touch ? "as-pal" : "max-w-2xl mx-auto rounded-lg shadow-2xl relative flex flex-col"}
                   onChange={(e: any) => {
                     handleChange(e);
                     setData(null);
@@ -310,6 +310,18 @@ export default function SearchPalette() {
                     setQuery("");
                   }}
                 >
+                  {touch ? (
+                    <div className="as-pal-choix">
+                      <div className="as-seg">
+                        {(["ANIME", "MANGA"] as const).map((k) => (
+                          <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}>
+                            {k === "ANIME" ? "Anime" : "Manga"}
+                          </button>
+                        ))}
+                      </div>
+                      <SearchByImage searchPalette={true} setIsOpen={setIsOpen} />
+                    </div>
+                  ) : (
                   <div className="flex justify-between py-1 font-karla">
                     {/* Raccourci clavier : rien a dire a un ecran tactile. */}
                     <div className="flex items-center px-2 gap-2 [@media(hover:none)]:hidden">
@@ -389,9 +401,10 @@ export default function SearchPalette() {
                       />
                     </div>
                   </div>
+                  )}
                   {/* Saisie et résultats dans UN bloc, de la couleur des cases. */}
-                  <div className="mt-1 overflow-hidden rounded-2xl border border-white/10 bg-[#101116] shadow-2xl">
-                  <div className="flex items-center gap-3 px-5 text-base font-medium">
+                  <div className={touch ? "as-pal-corps" : "mt-1 overflow-hidden rounded-2xl border border-white/10 bg-[#101116] shadow-2xl"}>
+                  <div className={touch ? "as-pal-saisie" : "flex items-center gap-3 px-5 text-base font-medium"} data-sheet-grip={touch ? "" : undefined}>
                     <MagnifyingGlassIcon className="h-5 w-5 shrink-0 text-white/55" />
                     <Combobox.Input
                       ref={focusInput}
@@ -421,7 +434,7 @@ export default function SearchPalette() {
                   </div>
                   <Combobox.Options
                     static
-                    className="as-scroller flex max-h-[50dvh] flex-col gap-2 overflow-y-auto border-t border-white/10 empty:hidden [&:has(>li)]:p-2"
+                    className={`as-scroller flex flex-col gap-2 overflow-y-auto empty:hidden ${touch ? "as-pal-liste" : "max-h-[50dvh] border-t border-white/10 [&:has(>li)]:p-2"}`}
                   >
                     {!loading ? (
                       <Fragment>

@@ -261,7 +261,7 @@ const autour = async (t, v) => {
   await t.lis("(document.querySelector('.as-servers').scrollIntoView({block:'center',behavior:'instant'}),0)");
   await dors(500);
   await photo(t, "serveurs");
-  const petits = (sel) => t.lis(`JSON.stringify([...document.querySelectorAll('${sel}')].filter(b=>b.offsetWidth&&(b.offsetHeight<40||b.offsetWidth<40)).map(b=>(b.textContent||b.ariaLabel||'').trim().slice(0,20)+' '+b.offsetWidth+'x'+b.offsetHeight))`);
+  const petits = (sel) => t.lis(`JSON.stringify([...document.querySelectorAll('${sel}')].filter(b=>{const z=getComputedStyle(b,'::after'),h=b.offsetHeight-(z.position==='absolute'?parseFloat(z.top)+parseFloat(z.bottom):0);return b.offsetWidth&&(h<40||b.offsetWidth<40)}).map(b=>(b.textContent||b.ariaLabel||'').trim().slice(0,20)+' '+b.offsetWidth+'x'+b.offsetHeight))`);
   let p = await petits(".as-servers button");
   v("serveurs et langues a la taille du doigt", p === "[]", p);
   await t.lis("(document.querySelector('.as-eptools').scrollIntoView({block:'center',behavior:'instant'}),0)");

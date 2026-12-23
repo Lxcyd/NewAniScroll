@@ -42,7 +42,7 @@ import {
   tmdbImageUrl,
   type TmdbImages,
 } from "./client";
-import { pickBackdrop, pickLogo } from "./pick";
+import { pickBackdrop, pickLogo, pickPoster } from "./pick";
 import { healLater, isOffline, noteBlocked } from "@/lib/anilist/offline";
 
 export interface TmdbAnimeImages {
@@ -50,6 +50,8 @@ export interface TmdbAnimeImages {
   backdrop: string | null;
   /** English title art (clear art / logo), transparent PNG. */
   logo: string | null;
+  /** Affiche en hauteur sans texte, pour le heros du telephone. */
+  poster?: string | null;
 }
 
 const EMPTY: TmdbAnimeImages = { backdrop: null, logo: null };
@@ -179,18 +181,24 @@ export async function resolveTmdbTarget(
  */
 export async function getTmdbAnimeImages(
   anilistId: number,
+  /** Le heros de l'accueil veut aussi l'affiche : une ligne gardee sans elle se refait. */
+  wantPoster = false,
 ): Promise<TmdbAnimeImages> {
   if (!Number.isFinite(anilistId) || anilistId <= 0) return EMPTY;
   if (!tmdbEnabled()) return EMPTY;
 
   const cached = await getCachedTmdbImages(anilistId);
-  if (cached) return { backdrop: cached.backdrop, logo: cached.logo };
+  if (cached && !(wantPoster && cached.reason === "ok" && cached.poster === undefined)) {
+    return { backdrop: cached.backdrop, logo: cached.logo, poster: cached.poster ?? null };
+  }
+  /** TMDB muet : ce qu'on avait deja vaut mieux que rien. */
+  const repli: TmdbAnimeImages = cached ? { backdrop: cached.backdrop, logo: cached.logo, poster: null } : EMPTY;
 
   // Hors ligne : ni Fribb/ani.zip ni TMDB pendant le paquet (cf. animeMeta).
   if (isOffline()) {
     noteBlocked(`tmdb:${anilistId}`);
-    healLater(`tmdb:${anilistId}`, () => getTmdbAnimeImages(anilistId));
-    return EMPTY;
+    healLater(`tmdb:${anilistId}`, () => getTmdbAnimeImages(anilistId, wantPoster));
+    return repli;
   }
 
   const refuse = async (
@@ -214,7 +222,7 @@ export async function getTmdbAnimeImages(
   };
 
   const target = await resolveTmdbTarget(anilistId);
-  if (!target) return await refuse(target === null ? "no-tmdb-id" : "no-fribb");
+  if (!target) return cached ? repli : await refuse(target === null ? "no-tmdb-id" : "no-fribb");
 
   const { id: tmdbId, kind } = target;
   const images =
@@ -222,20 +230,23 @@ export async function getTmdbAnimeImages(
 
   // null from the client is a failed request (or a 404), not "no images" —
   // it must not be cached as a refusal.
-  if (!images) return await refuse("tmdb-error", tmdbId, kind);
+  if (!images) return cached ? repli : await refuse("tmdb-error", tmdbId, kind);
 
   const backdrop = tmdbImageUrl(pickBackdrop(images)?.file_path, BACKDROP_SIZE);
   const logo = tmdbImageUrl(pickLogo(images)?.file_path, LOGO_SIZE);
+
+  const poster = tmdbImageUrl(pickPoster(images)?.file_path, "w1280");
 
   if (!backdrop && !logo) return await refuse("no-images", tmdbId, kind);
 
   await setCachedTmdbImages(anilistId, {
     backdrop,
     logo,
+    poster,
     reason: "ok",
     tmdbId,
     kind,
   });
-  return { backdrop, logo };
+  return { backdrop, logo, poster };
 }
 

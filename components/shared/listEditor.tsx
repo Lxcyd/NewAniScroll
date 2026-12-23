@@ -1094,7 +1094,7 @@ const ListEditor: React.FC<ListEditorProps> = ({
 
   if (touch)
     return (
-      <Sheet open={shown} onClose={close} onExited={closeNow} label={title} bareHeader contentClassName="list-editor-sheet">
+      <Sheet open={shown} onClose={close} onExited={closeNow} label={title} bareHeader handle={!banner} contentClassName="list-editor-sheet">
         {content}
       </Sheet>
     );

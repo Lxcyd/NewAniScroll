@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MediaRecommendation } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
-import { coverUrl } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useDragScroll } from "@/lib/ui/dragScroll";
 import { useEdgeFade } from "@/lib/ui/edgeFade";
@@ -97,6 +97,7 @@ export default function Recommendations({ items, forTitle }: Props) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={coverUrl(r.coverImage, "card")!}
+                  srcSet={cardSrcSet(r.coverImage)}
                   alt={r.title?.romaji || ""}
                   loading="lazy"
                   decoding="async"

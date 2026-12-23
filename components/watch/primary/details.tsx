@@ -5,6 +5,7 @@ import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import {
   statusLabel,
   parseDescription,
@@ -74,6 +75,16 @@ type DetailsProps = {
   confined?: boolean;
 };
 
+/** La pochette : un lien a la souris, une simple image au doigt. */
+function CoverLink({ touch, href, children }: { touch: boolean; href: string; children: ReactNode }) {
+  if (touch) return <div className="as-pochette h-full w-full">{children}</div>;
+  return (
+    <Link href={href} className="block h-full w-full">
+      {children}
+    </Link>
+  );
+}
+
 export default function Details({
   info,
   epiNumber,
@@ -86,6 +97,7 @@ export default function Details({
   confined = false,
 }: DetailsProps) {
   const { t, i18n } = useTranslation();
+  const touch = useTouchUI();
 
   // Same treatment as the info page's Overview: strip the "(Source: …)" tail
   // out of the body and show it as an attribution line, rather than leaving
@@ -199,7 +211,8 @@ export default function Details({
         className="h-[190px] w-[132px] max-sm:h-[138px] max-sm:w-[96px] shrink-0 overflow-hidden rounded-poster shadow-poster lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:h-full lg:w-full"
       >
         {info ? (
-          <Link href={`/en/anime/${info.id}`} className="block h-full w-full">
+/* Au doigt, un appui long agrandit l'image ; seul le titre mene a la fiche. */
+          <CoverLink touch={touch} href={`/en/anime/${info.id}`}>
             <Image
               /* La MEME image que la fiche (extraLarge, 10/12/2026) : servie
                  par le cache du navigateur en arrivant de la fiche, et nette
@@ -210,7 +223,7 @@ export default function Details({
               height={1000}
               className="h-full w-full object-cover duration-300 ease-out hover:scale-[1.03]"
             />
-          </Link>
+          </CoverLink>
         ) : (
           <Skeleton height={190} width={132} />
         )}

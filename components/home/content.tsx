@@ -20,7 +20,7 @@ const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false })
 import { useEdgeFade } from "@/lib/ui/edgeFade";
 import { notify } from "@/lib/notifications/noticeStore";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
-import { coverUrl } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { useAfterLoad, useAfterLoadAll } from "@/lib/ui/afterLoad";
 import { dejaVenu, vue } from "@/lib/home/homeStore";
 import { useSheetCovering } from "@/lib/fiche/popupLinks";
@@ -526,13 +526,18 @@ export default function Content({
                           <div className="absolute bg-gradient-to-b from-black/30 to-transparent from-5% to-30% top-0 z-30 w-full h-full rounded" />
                         )}
                         {image && imgsOk && (
-                          <Image
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
                             draggable={false}
+                            decoding="async"
                             src={image}
+                            srcSet={cardSrcSet(anime.coverImage)}
                             alt={pickTitle(anime.title, titlePref)}
                             width={500}
                             height={300}
-                            {...imgLoad(idx)}
+                            loading={imgLoad(idx).loading}
+                            // @ts-expect-error fetchPriority not in lib.dom yet
+                            fetchpriority={imgLoad(idx).fetchPriority}
                             className="z-20 h-[190px] w-[135px] lg:h-[265px] lg:w-[185px] object-cover rounded-md brightness-90"
                           />
                         )}

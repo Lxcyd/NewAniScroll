@@ -403,7 +403,7 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
            perd son anticrenelage des que la couche est composee.
            (`blur-lg` est l'exception assumee : masquer un spoiler EST un
            filtre, et cette carte-la ne grandit pas plus mal qu'une autre.) */
-        className={`h-[110px] w-full rounded-lg object-cover transition-opacity duration-200 ${
+        className={`h-[110px] max-lg:h-full w-full rounded-lg object-cover transition-opacity duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         } ${blurred ? "blur-lg" : ""}`}
       />}
@@ -1477,7 +1477,7 @@ export default function EpisodeLists({
           /* Repere pour les lignes : c'est ce cadre, et non la fenetre, qui
              sert de reference aux observateurs qui prennent de l'avance. */
           data-eplist=""
-          className={`${v2Styles.customScroll} as-grip-host as-viewswap relative max-h-[60vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
+          className={`${v2Styles.customScroll} as-grip-host as-viewswap relative max-h-[55vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
             view === "grid"
               ? /* content-start : le conteneur est `flex-1` donc plus haut que
                    ses lignes ; sans ca `align-content: stretch` etire les rangees
@@ -1632,7 +1632,7 @@ export default function EpisodeLists({
                     f.playing ? "as-eplive cursor-default" : "cursor-pointer"
                   }`}
                 >
-                  <div className="relative h-[110px] w-[43%] shrink-0 overflow-hidden rounded-lg shadow-[4px_0px_5px_0px_rgba(0,0,0,0.3)] lg:w-[42%]">
+                  <div className="as-epvign relative h-[110px] w-[43%] shrink-0 overflow-hidden rounded-lg shadow-[4px_0px_5px_0px_rgba(0,0,0,0.3)] lg:w-[42%]">
                     {hasArt && f.parsedImage && (
                       <Thumb
                         src={f.parsedImage}
@@ -1690,7 +1690,7 @@ export default function EpisodeLists({
                        accent, la vignette assombrie et l'icone de lecture —
                        l'eteindre en plus le faisait passer pour indisponible,
                        alors que c'est celui qu'on regarde. */
-                    className="flex h-full w-full select-none flex-col gap-1.5 overflow-hidden p-3.5"
+                    className="flex h-full w-full select-none flex-col gap-1.5 overflow-hidden p-3.5 as-epcorps"
                   >
                     {/* Un titre long passe a la ligne au lieu d'etre coupe :
                         deux lignes tiennent dans la hauteur de la vignette, et

@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import { CLOSE_BTN, X_ICON } from "./closeButton";
+import { SPRINGS, setOffset, springTo } from "@/lib/mobile/spring";
+import { usePullDismiss } from "@/lib/mobile/usePullDismiss";
 import { adoptFiche } from "@/lib/fiche/popupLinks";
 
 /*
@@ -65,6 +67,30 @@ export default function PageCloseButton({
   }, []);
 
   const close = usePageBack(fallbackHref);
+
+  /* Au doigt, tirer la page vers le bas revient aussi en arriere, comme dans la
+     pop-up (23/12/2026, Luc) : ouverte depuis la page de lecture, la fiche est une
+     vraie page. Dessous, le fond uni : la page d'avant n'est plus montee. */
+  const page = useMemo(() => ({ get current() { return document.querySelector<HTMLElement>("[data-fiche-page]"); } }) as RefObject<HTMLElement>, []);
+  usePullDismiss(page, {
+    active: !!animeId,
+    onStart: () => {
+      page.current?.setAttribute("data-pulled", "");
+    },
+    onCancel: () => page.current?.removeAttribute("data-pulled"),
+    onDismiss: () => {
+      close();
+      // Rien a quoi revenir, ou la fiche d'un autre anime dans la meme page : en place.
+      const el = page.current;
+      window.setTimeout(() => {
+        if (!el?.isConnected) return;
+        void springTo(el, 0, { preset: SPRINGS.sheet }).then(() => {
+          setOffset(el, 0);
+          el.removeAttribute("data-pulled");
+        });
+      }, 900);
+    },
+  });
 
   return (
     <div className={`as-fiche-chrome pointer-events-none fixed right-6 lg:right-10 z-[60] flex items-center gap-2 ${className}`} style={{ top: `calc(${navH + 20}px + ${navH ? 0 : 1} * var(--as-nav-h))` }}>

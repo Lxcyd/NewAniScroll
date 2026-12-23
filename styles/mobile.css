@@ -652,45 +652,102 @@
 .as-sheet-fill {
   height: 100dvh;
 }
-/* Recherche : la saisie reste en haut, seuls les resultats defilent. */
-.as-search-sheet,
-.as-search-sheet > div,
-.as-search-sheet > div > :last-child {
+/* Recherche (23/12/2026, Luc : « ca superpose ») : trois etages separes, poses
+   sur le panneau. La saisie, le choix Anime / Manga, puis les resultats, seuls a
+   defiler. L'ordre du code reste celui du PC. */
+.as-search-sheet {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.as-search-sheet {
   overflow: hidden;
 }
-.as-search-sheet > div {
+.as-pal {
+  display: flex;
   flex: 1 1 auto;
-  width: 100%;
-}
-.as-search-sheet > div > :last-child {
-  flex: 0 1 auto;
-}
-.as-search-sheet [role="listbox"] {
-  max-height: none;
+  flex-direction: column;
   min-height: 0;
-  flex: 0 1 auto;
 }
-/* Clavier ouvert : le bloc descend dessous, et la fin de la liste remonte
-   au-dessus quand on defile. */
-[data-keyboard] .as-search-sheet > div > :last-child,
-[data-keyboard] .as-search-sheet [role="listbox"] {
+.as-pal-corps {
+  display: contents;
+}
+.as-pal-saisie {
+  order: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 50px;
+  padding-inline: 16px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+}
+.as-pal-saisie button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  place-items: center;
+}
+.as-pal-choix {
+  order: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+.as-pal-choix label {
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+}
+.as-pal-liste {
+  order: 3;
   flex: 1 1 auto;
+  min-height: 0;
+  margin-inline: -12px;
+  padding: 2px 12px 4px;
 }
-[data-keyboard] .as-search-sheet [role="listbox"] {
-  padding-bottom: calc(var(--as-kb, 0px) + 4px) !important;
+/* Clavier ouvert : la liste passe dessous, sa fin remonte au-dessus. */
+[data-keyboard] .as-pal-liste {
+  padding-bottom: calc(var(--as-kb, 0px) + 4px);
 }
 
 /* Editeur de liste dans le panneau : le contenu garde ses styles
    (styles/listEditor.css). Le flou de sa banniere reste : c'est un `filter` sur
    une image fixe, calcule une seule fois, pas un `backdrop-filter`. */
-.list-editor-sheet .list-editor-header {
+.list-editor-sheet {
+  overflow-x: hidden;
   border-radius: 22px 22px 0 0;
-  padding-top: 18px;
+}
+/* La banniere descend derriere « Statut » et s'y efface (23/12/2026, Luc : comme
+   son autre site), au lieu de finir avec l'en-tete. */
+.list-editor-sheet .list-editor-header {
+  overflow: visible;
+  padding-top: 10px;
+}
+.list-editor-sheet .list-editor-header::after {
+  display: none;
+}
+.list-editor-sheet .list-editor-banner {
+  inset: 0 0 -64px;
+  filter: brightness(0.6) blur(5px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(#000 0%, rgb(0 0 0 / 0.92) 25%, rgb(0 0 0 / 0.68) 45%, rgb(0 0 0 / 0.36) 65%, rgb(0 0 0 / 0.12) 83%, transparent 100%);
+  mask-image: linear-gradient(#000 0%, rgb(0 0 0 / 0.92) 25%, rgb(0 0 0 / 0.68) 45%, rgb(0 0 0 / 0.36) 65%, rgb(0 0 0 / 0.12) 83%, transparent 100%);
+}
+.list-editor-sheet .list-editor-body {
+  position: relative;
+}
+/* `listEditor.css` passe avant les styles de base de Tailwind, qui rendent le fond
+   de tout bouton transparent : ici un selecteur plus fort. */
+.list-editor-sheet .le-dd-trigger,
+.list-editor-sheet .le-custom-chip:not(.on) {
+  background-color: rgb(255 255 255 / 0.05);
+}
+.list-editor-sheet .list-editor-fav-btn:not(.is-fav) {
+  background-color: rgb(255 255 255 / 0.12);
+}
+.list-editor-sheet .le-delete-btn {
+  background-color: rgb(239 68 68 / 0.08);
 }
 .list-editor-sheet .list-editor-label {
   font-size: 11px;
@@ -725,10 +782,6 @@
   min-height: 0;
   max-height: none;
 }
-.as-search-sheet > div,
-.as-search-sheet > div > :last-child {
-  box-shadow: none;
-}
 
 /* ── Graphe des relations, au doigt ─────────────────────────────────────── */
 .as-graph-tools {
@@ -759,6 +812,10 @@
     flex: 0 0 44px;
     width: 44px !important;
     height: 44px !important;
+  }
+  /* Le graphe se lit de haut en bas : ses boutons aussi (23/12/2026, Luc). */
+  .as-graph-controls {
+    flex-direction: column;
   }
   .as-graph-controls button {
     width: 44px !important;
@@ -894,16 +951,69 @@ body[data-fiche-tabs] {
 .as-sched-bar[data-colle] {
   box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0a0b10, 0 calc(var(--as-nav-h) * -1) 0 #0a0b10;
 }
-/* Un trait fin entre deux onglets, plus court que le texte. */
-.as-fiche-tabs > button + button::before {
+/* L'onglet ouvert porte une pastille grise ; les autres, rien : c'est l'espace
+   qui les separe (23/12/2026, Luc : les traits « un poil bizarres »). */
+.as-fiche-onglet {
+  padding: 7px clamp(6px, 2vw, 16px);
+  border-radius: 99px;
+  transition: background-color 0.18s ease-out;
+}
+.as-fiche-tabs > [aria-selected="true"] > .as-fiche-onglet {
+  background: rgb(255 255 255 / 0.11);
+}
+/* Tags en pastilles, spoilers en dore. */
+.as-fiche-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.as-fiche-tag {
+  position: relative;
+  padding: 5px 11px;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.05);
+  color: rgb(255 255 255 / 0.76);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.as-fiche-tag::after {
   content: "";
   position: absolute;
-  left: -0.5px;
-  top: 50%;
-  width: 1px;
-  height: 14px;
-  margin-top: -7px;
-  background: rgb(255 255 255 / 0.18);
+  inset: -4px;
+}
+.as-fiche-tag > span {
+  color: rgb(255 255 255 / 0.42);
+}
+.as-fiche-tag[aria-expanded="true"] {
+  border-color: rgb(255 255 255 / 0.26);
+  background: rgb(255 255 255 / 0.11);
+  color: #fff;
+}
+.as-fiche-tag[data-spoiler],
+.as-fiche-tag[data-spoiler] > span,
+.as-fiche-spoiler > span {
+  border-color: rgb(184 158 82 / 0.34);
+  background: rgb(52 45 18 / 0.34);
+  color: rgb(222 198 128 / 0.82);
+}
+.as-fiche-tag[data-spoiler] > span {
+  background: none;
+}
+.as-fiche-spoiler {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  place-items: center;
+}
+.as-fiche-spoiler > span {
+  padding: 6px 15px;
+  border-width: 1px;
+  border-style: dashed;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 /* Les compteurs ne tiennent a cote des cinq libelles que sur un ecran large. */
 @media (max-width: 599px) {
@@ -911,15 +1021,31 @@ body[data-fiche-tabs] {
     display: none;
   }
 }
+/* La croix, de retour sur telephone (23/12/2026, Luc) : sous l'encoche, a cote du
+   geste vers le bas et du bord gauche. */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  /* Pas de croix sur telephone (22/12/2026, Luc) : tirer vers le bas, le bord
-     gauche et la barre d'onglets ferment la fiche. Elle reste pour VoiceOver. */
   .as-fiche-chrome {
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 14px);
   }
+}
+/* La barre d'onglets prend cette place : la croix passe dessous des qu'elle
+   arrive, puis la suit une fois collee (useColle). */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .as-fiche-chrome {
+    transition: transform 0.18s ease-out;
+  }
+  body[data-onglets-colles="approche"] .as-fiche-chrome {
+    transform: translateY(100px);
+  }
+  body[data-onglets-colles="colle"] .as-fiche-chrome {
+    transform: translateY(46px);
+  }
+}
+[data-fiche-page][data-pulled] {
+  overflow: clip;
+  border-radius: 22px 22px 0 0;
+  will-change: transform;
 }
 @media (pointer: coarse) {
   .as-fs-inner {
@@ -990,8 +1116,10 @@ body[data-fiche-tabs] {
   .as-ep-row {
     gap: 10px !important;
   }
+  /* 16:9 : la ligne est plus basse plutot que l'image carree. */
   .as-ep-row > :first-child {
-    width: 108px !important;
+    width: 112px !important;
+    height: 63px !important;
   }
   .as-ep-meta {
     gap: 5px !important;
@@ -1036,7 +1164,7 @@ body[data-fiche-tabs] {
    `.as-touch-player` n'est pose que sur un ecran tactile. */
 .as-touch-player {
   /* Le defilement vertical reste a la page ; l'horizontal avance la video. */
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -1368,15 +1496,34 @@ body[data-fiche-tabs] {
 }
 /* Autour du lecteur : memes elements que sur PC, a la taille du doigt. */
 @media (hover: none) and (pointer: coarse) {
+  /* Pastilles fines (23/12/2026, Luc : « gros bloc ») : 34 px a l'oeil, 44 sous le
+     doigt par la zone invisible. */
+  .as-servers > div:not(.as-servers-lang) {
+    gap: 10px 8px;
+  }
   .as-servers button {
-    min-height: 44px;
-    padding-inline: 10px;
+    position: relative;
     justify-content: center;
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 99px;
+  }
+  .as-servers button::after {
+    content: "";
+    position: absolute;
+    inset: -5px -4px;
+  }
+  .as-servers-lang > button::after {
+    inset: -9px 0 -5px;
+  }
+  .as-servers-lang,
+  .as-servers-lang > [aria-hidden] {
+    border-radius: 99px;
   }
   .as-servers-lang > :is(button, span:not([aria-hidden])) {
     display: grid;
-    min-height: 40px;
-    padding-inline: 14px;
+    min-height: 30px;
+    padding-inline: 12px;
     place-items: center;
     font-size: 12px;
   }
@@ -2362,8 +2509,17 @@ body[data-fiche-tabs] {
 .as-trailer-player .as-tc-mid {
   bottom: 0 !important;
 }
+/* Meme bouton que la page de lecture ; le flou, sur ce seul rond, efface ce qui
+   depasse du bouton de YouTube (~15 px a ×4). */
 .as-trailer-player:is([data-couvre], [data-paused]) .as-tc-play {
-  background: #24242c;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-trailer-play {
+    background: rgb(0 0 0 / 0.42) !important;
+    box-shadow: none !important;
+  }
 }
 
 /* ── Mouvements d'application (lib/mobile/pageMotion.ts) ──────────────── */
@@ -2447,10 +2603,38 @@ body[data-fiche-tabs] {
   }
   .as-page-rail[data-drag] .as-page-thumb::before {
     width: 8px;
-    background: var(--brand-primary, #e94560);
+    background: rgb(255 255 255 / 0.55);
   }
 }
 /* La poignee du menu du profil, dans la marge du panneau. */
 .as-sheet > .as-grip {
   margin-left: 5px;
+}
+
+/* ── Episodes de la page de lecture : une vraie vignette 16:9, dans une carte plus
+   basse (23/12/2026, Luc : « quasiment carree »). ── */
+@media (max-width: 1023px) {
+  .as-epcard {
+    height: 86px;
+  }
+  .as-epcard > .as-epvign {
+    width: 153px;
+    height: 86px;
+  }
+  .as-epcard > .as-epcorps {
+    gap: 2px;
+    padding: 9px 12px;
+  }
+}
+
+/* ── La page ne se zoome pas (lib/mobile/dialogLock.ts) ; l'appui long sur une
+   pochette ouvre l'agrandissement de l'iPhone. ── */
+@media (hover: none) and (pointer: coarse) {
+  html {
+    touch-action: pan-x pan-y;
+  }
+  .as-pochette img {
+    -webkit-touch-callout: default;
+    pointer-events: auto;
+  }
 }

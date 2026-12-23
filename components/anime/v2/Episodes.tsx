@@ -453,12 +453,23 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
   /* The scroll container's max-height drives "show N at a time". We
      compute it from the row geometry so detailed/compact/grid modes
      each stop at their own N. */
-  const maxHeight = useMemo(() => {
+  const touch = useTouchUI();
+  /* Au doigt, la liste laisse toujours voir la page autour d'elle : assez de place
+     pour faire defiler la page et non la liste (23/12/2026, Luc). */
+  const [plafond, setPlafond] = useState(Infinity);
+  useEffect(() => {
+    if (!touch) return setPlafond(Infinity);
+    const mesure = () => setPlafond(Math.max(260, Math.round(window.innerHeight * 0.58)));
+    mesure();
+    window.addEventListener("resize", mesure);
+    return () => window.removeEventListener("resize", mesure);
+  }, [touch]);
+  const maxHeight = Math.min(plafond, useMemo(() => {
     if (view === "detailed") return VISIBLE_ROWS.detailed * ROW_HEIGHT.detailed + 8;
     if (view === "compact") return VISIBLE_ROWS.compact * ROW_HEIGHT.compact + 8;
     // grid mode: roughly 3 rows of ~170px (cover + label)
     return 3 * 175 + 8;
-  }, [view]);
+  }, [view]));
 
   return (
     <div>

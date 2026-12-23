@@ -68,7 +68,7 @@ export default function Sources() {
           content="The open databases and communities whose data powers AniScroll."
         />
         <meta property="og:image" content="/logo.png" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
         <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
 

@@ -60,6 +60,19 @@ export function pickBackdrop(images: TmdbImages | null | undefined): TmdbImage |
 }
 
 /**
+ * L'affiche en hauteur SANS TEXTE la mieux notee, ou null (23/12/2026, Luc : le
+ * carrousel du telephone « tres pixelise »). Il etirait la pochette AniList, 460 px
+ * de large au mieux, sur un ecran de ~1 200 px. Sans texte seulement : le logo se
+ * pose dessus. Assez large pour ne pas refaire le meme flou.
+ */
+export function pickPoster(images: TmdbImages | null | undefined): TmdbImage | null {
+  const list = images?.posters;
+  if (!Array.isArray(list)) return null;
+  const candidates = list.filter((i) => i.iso_639_1 == null && i.aspect_ratio < 0.8 && i.width >= 1000 && i.file_path);
+  return candidates.sort(byVote)[0] ?? null;
+}
+
+/**
  * Best English landscape logo (clear art), or null.
  *
  * `iso_639_1 == null` is NOT accepted here even though the backdrop picker

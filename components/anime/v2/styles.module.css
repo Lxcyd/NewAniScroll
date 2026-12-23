@@ -51,11 +51,14 @@
 
   --bg-0: #0e0e16;
   --bg-1: #15151d;
-  --bg-2: #18181f;
+  --bg-2: #15151d;
   /* Le meme : --bg-2 n'est plus un degrade, Episodes.tsx le melange encore. */
-  --bg-2-solid: #18181f;
+  --bg-2-solid: #15151d;
   --bg-3: #212129;
-  --line: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.05);
+  /* Liens vers les sites : ses 4 % et 7 % de blanc, un cran plus clairs. */
+  --bg-site: #18181f;
+  --line-site: rgba(255, 255, 255, 0.07);
   --line-2: rgba(255, 255, 255, 0.18);
   --txt-0: #ffffff;
   --txt-1: #d1d5db;

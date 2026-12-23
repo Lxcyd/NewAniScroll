@@ -58,7 +58,7 @@ import dynamic from "next/dynamic";
 /* Le graphe (et dagre) dans son propre chunk : il ne dessine rien avant le
    montage, inutile de le mettre dans le premier chargement de la page. */
 const RelationsGraph = dynamic(() => import("../RelationsGraph"), { ssr: false });
-import { coverUrl } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
 import TrailerTile from "@/components/anime/v2/TrailerTile";
 import tokenStyles from "../styles.module.css";
@@ -67,6 +67,9 @@ import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta"
 import { notify } from "@/lib/notifications/noticeStore";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { useRouter } from "next/router";
+
+/** Les titres de section sont ecrits en capitales dans les traductions (PC). */
+const titre = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 /** Bas des barres collees au-dessus du contenu des onglets. */
 function stickyTop(body: HTMLElement) {
@@ -325,20 +328,6 @@ function MHero({
   useEffect(() => {
     setNextEpDate(nextEpAt ? formatNextEpDate(nextEpAt, i18n.language, { short: true, capitalize: true }) : null);
   }, [nextEpAt, i18n.language]);
-  // Episodes, comme le PC (Hero.tsx) : « 7/12 » en cours de diffusion, « 1102+ »
-  // pour une serie sans fin connue.
-  const airedSoFar = info.nextAiringEpisode?.episode
-    ? Math.max(0, info.nextAiringEpisode.episode - 1)
-    : null;
-  const epLabel =
-    info.status === "RELEASING" && airedSoFar != null
-      ? info.episodes
-        ? `${airedSoFar}/${info.episodes}`
-        : `${airedSoFar}+`
-      : info.episodes
-      ? `${info.episodes}`
-      : "?";
-
   return (
     <section style={{ position: "relative" }}>
       <div className="as-bord-a-bord" style={{ position: "relative", height: "calc(260px + var(--as-nav-extra))", overflow: "hidden" }}>
@@ -418,11 +407,10 @@ function MHero({
       <div style={{ padding: "14px 16px 0" }}>
         <div
           style={{
-            display: "flex",
+            /* Trois colonnes egales : chaque valeur est centree dans la sienne. */
+            display: "grid",
+            gridTemplateColumns: "1fr 1px 1fr 1px 1fr",
             alignItems: "center",
-            gap: 16,
-            flexWrap: "wrap",
-            justifyContent: "center",
           }}
         >
           <Stat
@@ -451,16 +439,12 @@ function MHero({
           <Stat
             top={
               <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "relative", top: 1, color: "var(--txt-1)" }}>
-                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                  <path d="m10 9 5 3-5 3z" fill="currentColor" />
-                </svg>
-                <span style={{ fontSize: 16, fontWeight: 700 }}>
-                  {epLabel}
+                <span style={{ fontSize: 15, fontWeight: 700 }}>
+                  {statusLabelI18n(t, info.status || null)}
                 </span>
               </>
             }
-            label={`${info.duration ? `EP · ${info.duration}min` : "EP"} · ${statusLabelI18n(t, info.status || null)}`}
+            label={t("anime.detailStatus").toUpperCase()}
           />
         </div>
 
@@ -499,6 +483,7 @@ function MHero({
           }}
         >
           <div
+            className="as-pochette"
             style={{
               width: 120,
               flexShrink: 0,
@@ -814,7 +799,7 @@ function MTabs({
     { id: "artworks", label: t("anime.artworks"), count: counts.artworks || undefined },
   ];
   const bar = useRef<HTMLDivElement>(null);
-  useColle(bar);
+  useColle(bar, true, "data-onglets-colles");
   useEffect(() => {
     // `overflow-x: hidden` fait de <body> un conteneur de defilement : rien n'y colle.
     document.body.setAttribute("data-fiche-tabs", "");
@@ -852,19 +837,16 @@ function MTabs({
               justifyContent: "center",
               gap: 6,
               position: "relative",
-              padding: "12px 5px",
+              padding: 0,
               fontSize: "clamp(11px, 3.3vw, 14px)",
               fontWeight: 600,
               color: active ? "var(--txt-0)" : "var(--txt-2)",
-              borderBottom: "2px solid",
-              borderColor: active ? "var(--accent)" : "transparent",
-              marginBottom: -1,
               whiteSpace: "nowrap",
               background: "none",
               cursor: "pointer",
             }}
           >
-            {t.label}
+            <span className="as-fiche-onglet">{t.label}</span>
             {t.count != null && (
               <span
                 className="as-fiche-compte"
@@ -929,10 +911,9 @@ function MOverview({
     ...malDetails(info, t, i18n.language),
   ].filter(([, v]) => !!v) as Array<[string, string]>;
 
-  /* Tous les tags, comme sur PC : spoilers derriere le meme bouton (en tete et
-     en couleur une fois montres), et une liste repliee a 8 qu'on deplie. */
+  /* Tous les tags, en pastilles (23/12/2026, Luc : comme son autre site) ; les
+     spoilers derriere un bouton, en dore et en tete une fois montres. */
   const [spoilers, setSpoilers] = useState(false);
-  const [allTags, setAllTags] = useState(false);
   const isSpoiler = (x: any) => x.isMediaSpoiler || x.isGeneralSpoiler;
   const hasSpoilers = (info.tags || []).some(isSpoiler);
   const byRank = (a: any, b: any) => (b.rank || 0) - (a.rank || 0);
@@ -940,7 +921,6 @@ function MOverview({
     ...(spoilers ? (info.tags || []).filter(isSpoiler).sort(byRank) : []),
     ...(info.tags || []).filter((x: any) => !isSpoiler(x)).sort(byRank),
   ];
-  const tags = allTags ? tagsFull : tagsFull.slice(0, 8);
 
   const externalLinks = (info as any).externalLinks || [];
   const trailer = info.trailer;
@@ -972,7 +952,7 @@ function MOverview({
     >
       {description && (
         <section>
-          <div style={S.kicker}>{t("anime.sectionSynopsis")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionSynopsis"))}</div>
           <p
             style={{
               fontSize: 13.5,
@@ -1016,7 +996,7 @@ function MOverview({
       {trailer?.id && trailer?.site && (
         /* Isolee : le halo (z-index -1) passait sous le fond de la fiche. */
         <section style={{ isolation: "isolate" }}>
-          <div style={S.kicker}>{t("anime.sectionTrailer")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionTrailer"))}</div>
           <MTrailer trailer={trailer} bannerFallback={info.bannerImage} title={pickTitle(info.title, titlePref)} />
         </section>
       )}
@@ -1033,7 +1013,7 @@ function MOverview({
             embedded
             heading={
               <div style={{ ...S.kicker, marginBottom: 0 }}>
-                {t("anime.sectionRelations")}
+                {titre(t("anime.sectionRelations"))}
               </div>
             }
             open={graphOpen}
@@ -1045,7 +1025,7 @@ function MOverview({
       ) : null}
 
       <section>
-        <div style={S.kicker}>{t("anime.sectionPopularity")}</div>
+        <div style={S.kicker}>{titre(t("anime.sectionPopularity"))}</div>
         <div
           style={{
             display: "grid",
@@ -1092,7 +1072,7 @@ function MOverview({
 
       {details.length > 0 && (
         <section>
-          <div style={S.kicker}>{t("anime.sectionDetails")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionDetails"))}</div>
           <div
             style={{
               background: "var(--bg-2)",
@@ -1114,11 +1094,11 @@ function MOverview({
                     i < details.length - 1 ? "1px solid var(--line)" : "none",
                 }}
               >
-                <span style={{ fontSize: 11.5, color: "var(--txt-3)" }}>{k}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--txt-3)" }}>{k}</span>
                 <span
                   style={{
-                    fontSize: 12.5,
-                    color: "var(--txt-1)",
+                    fontSize: 13,
+                    color: "var(--txt-0)",
                     fontWeight: 500,
                     textAlign: "right",
                   }}
@@ -1131,118 +1111,16 @@ function MOverview({
         </section>
       )}
 
-      {tags.length > 0 && (
+      {tagsFull.length > 0 && (
         <section>
-          <div style={{ ...S.kicker, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span>{t("anime.sectionTags")}</span>
-            {hasSpoilers && (
-              <button
-                type="button"
-                onClick={() => setSpoilers((v) => !v)}
-                aria-pressed={spoilers}
-                style={{
-                  padding: "8px 11px",
-                  margin: "-8px 0",
-                  borderRadius: 8,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: "0.06em",
-                  background: spoilers ? "var(--accent-soft)" : "var(--bg-2)",
-                  border: spoilers
-                    ? "1px solid color-mix(in srgb, var(--accent) 40%, transparent)"
-                    : "1px solid var(--line)",
-                  color: spoilers ? "var(--accent)" : "var(--txt-2)",
-                }}
-              >
-                {spoilers ? t("anime.hideSpoilers") : t("anime.showSpoilers")}
-              </button>
-            )}
-          </div>
-          <div
-            style={{
-              background: "var(--bg-2)",
-              border: "1px solid var(--line)",
-              borderRadius: 12,
-              padding: 14,
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
-            {tags.map((tag: any) => (
-              <MTagRow key={tag.name} tag={tag}>
-              <div
-                style={{ display: "flex", alignItems: "center", gap: 10 }}
-              >
-                <span
-                  style={{
-                    fontSize: 11.5,
-                    color: isSpoiler(tag) ? "var(--accent)" : "var(--txt-1)",
-                    flex: "0 0 110px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {translateTag(tag.name, i18n.language)}
-                </span>
-                <div
-                  style={{
-                    flex: 1,
-                    height: 5,
-                    background: "var(--bg-3)",
-                    borderRadius: 3,
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      height: "100%",
-                      width: `${tag.rank || 0}%`,
-                      background:
-                        "linear-gradient(90deg, var(--accent), var(--accent-2))",
-                      borderRadius: 3,
-                    }}
-                  />
-                </div>
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: "var(--txt-2)",
-                    minWidth: 30,
-                    textAlign: "right",
-                    fontFamily: "ui-monospace, monospace",
-                  }}
-                >
-                  {tag.rank || 0}%
-                </span>
-              </div>
-              </MTagRow>
-            ))}
-            {tagsFull.length > 8 && (
-              <button
-                type="button"
-                onClick={() => setAllTags((v) => !v)}
-                style={{
-                  alignSelf: "flex-start",
-                  minHeight: 40,
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  color: "var(--accent)",
-                }}
-              >
-                {allTags
-                  ? t("common.showLess")
-                  : `${t("common.showMore")} (${tagsFull.length - 8})`}
-              </button>
-            )}
-          </div>
+          <div style={S.kicker}>{titre(t("anime.sectionTags"))}</div>
+          <MTags tags={tagsFull} isSpoiler={isSpoiler} hidden={spoilers ? 0 : (info.tags || []).filter(isSpoiler).length} hasSpoilers={hasSpoilers} onToggle={() => setSpoilers((v) => !v)} />
         </section>
       )}
 
       {externalLinks.length > 0 && (
         <section>
-          <div style={S.kicker}>{t("anime.sectionExternalSites")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionExternalSites"))}</div>
           <div
             style={{ display: "flex", flexDirection: "column", gap: 7 }}
           >
@@ -1259,8 +1137,8 @@ function MOverview({
                     alignItems: "center",
                     gap: 11,
                     padding: "11px 13px",
-                    background: "var(--bg-2)",
-                    border: "1px solid var(--line)",
+                    background: "var(--bg-site)",
+                    border: "1px solid var(--line-site)",
                     borderRadius: 10,
                     borderLeft: `3px solid ${color}`,
                     textDecoration: "none",
@@ -1547,17 +1425,16 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
     .slice(0, 12);
   if (!recs.length) return null;
   return (
-    <section style={{ padding: "28px 0 0" }}>
+    <section style={{ padding: "28px 16px 0" }}>
       <div
         style={{
-          padding: "0 16px",
           display: "flex",
           alignItems: "flex-end",
           justifyContent: "space-between",
         }}
       >
         <div>
-          <div style={S.kicker}>{t("anime.sectionRecommendations")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionRecommendations"))}</div>
           <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
             {t("anime.becauseWatching", { title: pickTitle(info.title, titlePref) })}
           </div>
@@ -1569,7 +1446,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
           display: "flex",
           gap: 11,
           overflowX: "auto",
-          padding: "14px 16px 4px",
+          padding: "14px 0 4px",
           // `x mandatory` made iOS Safari treat a tap as the start of a
           // scroll-snap and swallow the click on the card's <Link>, so recs
           // were untappable on mobile. `proximity` keeps a light snap without
@@ -1610,6 +1487,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                 {cover && (
                   <img
                     src={cover}
+                    srcSet={cardSrcSet(r.coverImage)}
                     alt=""
                     loading="lazy"
                     decoding="async"
@@ -1672,8 +1550,8 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
 /* ─── Utility components ──────────────────────────────────── */
 function Stat({ top, label }: { top: React.ReactNode; label: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minWidth: 0, padding: "0 6px", textAlign: "center" }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 5, height: 24, lineHeight: "24px" }}>
         {top}
       </div>
       <div
@@ -1713,33 +1591,54 @@ function Heart({ fill = "#ff3b5c" }: { fill?: string }) {
   );
 }
 
-/* Une ligne de tag. Sur PC sa description est une infobulle au survol ; au
-   doigt, un appui la deplie sous la ligne (et un second la replie). */
-function MTagRow({ tag, children }: { tag: { id?: number | null; description?: string | null }; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+/* Les tags en pastilles. Sur PC la description est une infobulle au survol ; au
+   doigt, un appui la montre sous les pastilles (et un second la retire). */
+function MTags({
+  tags,
+  isSpoiler,
+  hidden,
+  hasSpoilers,
+  onToggle,
+}: {
+  tags: any[];
+  isSpoiler: (tag: any) => boolean;
+  hidden: number;
+  hasSpoilers: boolean;
+  onToggle: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [pick, setPick] = useState<string | null>(null);
   /* La description vient du dictionnaire des tags, chargé au premier appui
      (lib/anime/tagDescriptions, FICHE-POIDS-PLAN §C). */
   const descs = useTagDescriptions();
-  const desc = tagDescription(tag, descs);
-  if (descs && !desc) return <>{children}</>;
+  const chosen = tags.find((x) => x.name === pick);
+  const desc = chosen ? tagDescription(chosen, descs) : null;
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-expanded={open}
-      onClick={() => {
-        void loadTagDescriptions();
-        setOpen((v) => !v);
-      }}
-      style={{ cursor: "pointer" }}
-    >
-      {children}
-      {open && (
-        <div style={{ fontSize: 12, lineHeight: 1.5, color: "var(--txt-2)", padding: "6px 0 2px" }}>
-          {desc}
-        </div>
+    <>
+      <div className="as-fiche-tags">
+        {tags.map((tag) => (
+          <button
+            key={tag.name}
+            type="button"
+            className="as-fiche-tag"
+            data-spoiler={isSpoiler(tag) || undefined}
+            aria-expanded={pick === tag.name}
+            onClick={() => {
+              void loadTagDescriptions();
+              setPick((v) => (v === tag.name ? null : tag.name));
+            }}
+          >
+            {translateTag(tag.name, i18n.language)} <span>{tag.rank || 0}%</span>
+          </button>
+        ))}
+      </div>
+      {desc && <p style={{ margin: "10px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "var(--txt-2)" }}>{desc}</p>}
+      {hasSpoilers && (
+        <button type="button" className="as-fiche-spoiler" aria-pressed={!hidden} onClick={onToggle}>
+          <span>{hidden ? `${t("anime.showSpoilers")} (${hidden})` : t("anime.hideSpoilers")}</span>
+        </button>
       )}
-    </div>
+    </>
   );
 }
 
@@ -1763,11 +1662,11 @@ const S: Record<string, React.CSSProperties> = {
   tabBox: {
     padding: "20px 16px 0",
   },
+  /* Titres de section blancs, comme le site de reference (23/12/2026, Luc). */
   kicker: {
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: 700,
-    letterSpacing: "0.14em",
-    color: "var(--txt-3)",
+    color: "var(--txt-0)",
     marginBottom: 10,
   },
   chipPink: {

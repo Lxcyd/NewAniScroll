@@ -78,3 +78,14 @@ export function coverUrl(
   const any = cover.extraLarge || cover.large || cover.medium;
   return any ? atSegment(any, size) : null;
 }
+
+/**
+ * Une carte d'affiche nette partout (23/12/2026, Luc : « tres pixelisees ») : la
+ * petite sur un ecran ordinaire, la grande sur un ecran haute densite. 230 px
+ * etires sur 405 pixels d'iPhone se voyaient. Rend `undefined` hors d'AniList.
+ */
+export function cardSrcSet(cover: CoverImage | string | undefined): string | undefined {
+  const petite = coverUrl(cover, "card");
+  const grande = petite && coverUrl(petite, "full");
+  return petite && grande && grande !== petite ? `${petite} 1x, ${grande} 2x` : undefined;
+}

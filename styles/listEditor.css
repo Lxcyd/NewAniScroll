@@ -163,8 +163,12 @@
 .list-editor-fav-btn:active { transform: scale(0.88); }
 .list-editor-fav-btn.is-fav { background: rgba(233, 69, 96, 0.2); border-color: var(--brand-primary); color: var(--brand-primary); }
 
-.list-editor-save-btn {
+/* Le fond a part, plus fort : ce fichier passe avant les styles de base de Tailwind,
+   qui rendent tout bouton transparent (il n'etait rose qu'au survol). */
+button.list-editor-save-btn:not(:hover) {
   background: var(--brand-primary);
+}
+.list-editor-save-btn {
   border: none;
   border-radius: 10px;
   color: white;

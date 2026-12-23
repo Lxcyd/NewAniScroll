@@ -1,4 +1,4 @@
-import { coverUrl, type CoverImage } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl, type CoverImage } from "@/lib/images/cover";
 import { Key, useEffect, useRef, useState } from "react";
 import { useShowAdult } from "@/lib/prefs/adultPrefs";
 import Skeleton from "react-loading-skeleton";
@@ -555,15 +555,16 @@ export default function Card({
                             paddingTop: "145%", // 2:3 aspect ratio (3/2 * 100%)
                           }}
                         >
-                          <Image
-                            className="object-cover"
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            className="absolute inset-0 h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                            srcSet={cardSrcSet(anime.coverImage as CoverImage)}
                             /* Taille carte (230 px, comme CatalogGrid) au lieu de
                                l'extraLarge (20/11) : ~4x moins d'octets par vignette. */
-                            src={coverUrl(anime.coverImage as CoverImage, "card") || anime.coverImage.extraLarge}
+                            src={coverUrl(anime.coverImage as CoverImage, "card") || (anime.coverImage.extraLarge as string)}
                             alt={pickTitle(anime.title, titlePref)}
-                            sizes="(min-width: 808px) 50vw, 100vw"
-                            quality={100}
-                            fill
                           />
                         </Link>
                         <Link

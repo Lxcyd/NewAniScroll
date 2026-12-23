@@ -122,7 +122,7 @@ export default function RandomReveal({
   );
   if (touch)
     return (
-      <Sheet open={open} onClose={onClose} bareHeader label={t("listMenu.randomPick", { title: v.title })} contentClassName="as-rr as-in-sheet">
+      <Sheet open={open} onClose={onClose} bareHeader handle={false} label={t("listMenu.randomPick", { title: v.title })} contentClassName="as-rr as-in-sheet">
         {inner}
       </Sheet>
     );

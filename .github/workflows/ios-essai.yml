@@ -47,6 +47,21 @@ jobs:
           node banc/tools/ios/fiche.mjs http://localhost:3124 ${{ matrix.nom }} || rate=1
           node banc/tools/ios/trailer.mjs http://localhost:3124 || rate=1
           exit ${rate:-0}
+      # Hors WebDriver : son voile bloque tout doigt dans la page.
+      - name: appui long sur la pochette
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          open -a Simulator
+          xcrun simctl openurl booted http://localhost:3124/en/anime/154587
+          sleep 25
+          xcrun simctl io booted screenshot ios/appui-0.png
+          screencapture -x ios/appui-bureau.png || true
+          (sleep 4; xcrun simctl io booted screenshot ios/appui-1-tenu.png) &
+          swift banc/tools/ios/appui.swift 0.2 0.58 9
+          sleep 2
+          xcrun simctl io booted screenshot ios/appui-2-lache.png
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "ios-${{ matrix.nom }}", path: ios, retention-days: 3 }

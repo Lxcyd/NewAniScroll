@@ -45,6 +45,9 @@ type Props = {
   /** Le panneau garde sa hauteur et passe SOUS le clavier ; au contenu de laisser
       `--as-kb` de vide en bas de sa liste (recherche). */
   underKeyboard?: boolean;
+  /** Faux : pas de petit trait en haut, quand le panneau commence par une image.
+      Il se tire quand meme. */
+  handle?: boolean;
   /** Poignee de defilement a tirer, quand le contenu depasse. */
   grip?: boolean;
 };
@@ -85,6 +88,7 @@ export default function Sheet({
   fill = false,
   underKeyboard = false,
   grip: showGrip = false,
+  handle = true,
 }: Props) {
   const exitedRef = useRef(onExited);
   exitedRef.current = onExited;
@@ -404,7 +408,7 @@ export default function Sheet({
       <div ref={veil} className="as-sheet-veil" onClick={() => dismissible && requestClose()} />
       <div ref={panel} tabIndex={-1} className={`as-sheet${fill ? " as-sheet-fill" : ""}`} style={maxHeight ? ({ "--as-sheet-max": maxHeight } as React.CSSProperties) : undefined}>
         <div data-sheet-grip="" className={bareHeader ? "absolute inset-x-0 top-0 z-20" : "shrink-0"}>
-          <span className="as-sheet-handle" aria-hidden />
+          {handle && <span className="as-sheet-handle" aria-hidden />}
           {title != null && title !== false && (
             <div id={titleId} className="px-5 pb-3 pt-1 font-outfit text-lg font-semibold">
               {title}

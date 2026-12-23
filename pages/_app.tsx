@@ -921,7 +921,7 @@ export default function App({
           sures (encoche, barre d'accueil) et `env(safe-area-inset-*)` vaut 0.
           Les pages qui posent leur propre balise viewport ont la meme valeur. */}
       <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
       </Head>
       {/* Le SDK Google Cast n'est plus charge ici, sur TOUTES les pages : le
           lecteur (UniversalPlayer) l'injecte lui-meme a son montage, seul

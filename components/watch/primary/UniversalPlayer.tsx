@@ -6648,8 +6648,10 @@ export default function UniversalPlayer({
   // survives navigating the site / switching tabs. Only available on direct
   // streams (a real <video> element) and browsers that support the API — iframe
   // servers have no element we can reach, so the button hides for those.
+  // Refusee par iOS aux sites ouverts depuis l'ecran d'accueil (WebKit 303885).
   const pipSupported =
     typeof document !== "undefined" &&
+    (navigator as any).standalone !== true &&
     ((document as any).pictureInPictureEnabled === true ||
       typeof (HTMLVideoElement.prototype as any).webkitSetPresentationMode === "function");
   const togglePip = async () => {

@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import Footer from "@/components/shared/footer";
 import MobileNav from "@/components/shared/MobileNav";
 import { useInfiniteScroll } from "@/lib/hooks/useInfiniteScroll";
-import { coverUrl } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
@@ -112,8 +112,12 @@ export default function CatalogGrid({
                 className="p-2"
                 title={pickTitle(i.title, titlePref)}
               >
-                <Image
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  loading="lazy"
+                  decoding="async"
                   src={coverUrl(i.coverImage, "card") || ""}
+                  srcSet={cardSrcSet(i.coverImage)}
                   alt={pickTitle(i.title, titlePref)}
                   width={500}
                   height={500}

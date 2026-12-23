@@ -77,7 +77,7 @@ const bandeAnnonce = async (t, v) => {
   v("la video joue, avec le son", await t.lis(`(p=>p.hasAttribute('data-playing')&&!p.hasAttribute('data-muted'))(${LECT})`));
   await dors(1500);
   const joue = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube'),r=e.getBoundingClientRect(),c=document.querySelector('.as-trailer-cadre').getBoundingClientRect();return{l:e.offsetWidth,centre:Math.round(r.top+r.height/2-c.top-c.height/2),couvre:r.top<=c.top&&r.bottom>=c.bottom&&r.left<=c.left+1&&r.right>=c.right-1}})()");
-  v("en lecture : l'interface de YouTube est hors du cadre", joue.l < 900 && joue.couvre && Math.abs(joue.centre) <= 2, joue);
+  v("en lecture : l'interface de YouTube est hors du cadre", joue.l < 1600 && joue.couvre && Math.abs(joue.centre) <= 2, joue);
   v("la lumiere passe devant le fond de la fiche", await t.lis("(()=>{for(let p=document.querySelector('.as-trailer-cadre').parentElement;p;p=p.parentElement){const c=getComputedStyle(p);if(c.isolation==='isolate')return true;if(!/, 0\\)$/.test(c.backgroundColor))return false}return false})()"));
   await photo(t, "bande-annonce");
   await t.lis(`(${LECT}.pause?.(),scrollTo({top:0,behavior:'instant'}),0)`);

@@ -182,7 +182,7 @@ export async function getServerSideProps(ctx: any) {
         // Turso row warm / one HTTP call cold (30-day TTL).
         const [fanarts, tmdb] = await Promise.all([
           loadFanarts(id).catch(() => null),
-          getTmdbAnimeImages(id).catch(() => ({ backdrop: null, logo: null })),
+          getTmdbAnimeImages(id, true).catch(() => ({ backdrop: null, logo: null, poster: null })),
         ]);
         return {
           id: it?.id,
@@ -192,6 +192,9 @@ export async function getServerSideProps(ctx: any) {
           // AniList's bannerImage is a 1900×400 letterbox crop the 21:9 hero
           // has to stretch; a TMDB backdrop is native 1280×720 key art.
           bannerImage: tmdb.backdrop || it?.bannerImage || null,
+          /* Telephone : l'affiche sans texte ; sinon le grand fond, en taille
+             d'origine (recadre en hauteur, 1 280 px n'en laissent que 720). */
+          mobileImage: tmdb.poster || tmdb.backdrop?.replace("/w1280/", "/original/") || null,
           description: it?.description || "",
           status: it?.status || null,
           /* TMDB logo FIRST, fanart.tv behind it (user decision, 2026-08-08).
@@ -330,6 +333,8 @@ type HeroEntry = {
   id: number;
   title: { english: string | null; romaji: string | null };
   coverImage: { extraLarge?: string; color?: string } | null;
+  /** Image en hauteur du telephone, en haute definition. */
+  mobileImage?: string | null;
   bannerImage: string | null;
   description: string;
   status: string | null;
@@ -374,7 +379,7 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
   // gives us something to layer the gradient on.
   const bg = active.bannerImage || active.coverImage?.extraLarge || null;
   const accent = active.coverImage?.color || "#E94560";
-  const mobileBg = active.coverImage?.extraLarge || active.bannerImage || null;
+  const mobileBg = active.mobileImage || active.coverImage?.extraLarge || active.bannerImage || null;
   return (
     <>
       {/* Background banner. Keyed on the entry id so React swaps the
@@ -433,9 +438,9 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
               )}
               <picture>
                 <source media="(min-width: 1024px)" srcSet={bg} />
-                {/* Telephone : la POCHETTE (portrait). La banniere, 4,75:1,
-                    recadree dans un ecran en hauteur n'en montrait qu'un
-                    morceau flou. */}
+                {/* Telephone : l'affiche sans texte de TMDB (`mobileImage`), a
+                    defaut la pochette. La banniere AniList, 4,75:1, recadree en
+                    hauteur, n'en montrait qu'un morceau flou. */}
                 {mobileBg && <source media="(max-width: 1023px)" srcSet={mobileBg} />}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

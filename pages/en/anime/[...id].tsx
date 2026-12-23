@@ -832,7 +832,7 @@ export default function Info({
       )}
 
 
-      <main>
+      <main data-fiche-page={popup ? undefined : ""}>
         {isMobile ? (
           <InfoPageMobile
             info={info}
