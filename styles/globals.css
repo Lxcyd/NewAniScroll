@@ -1069,17 +1069,17 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×3 ET PAS PLUS (23/12/2026) : a ×200 (71 600 × 40 275 px) puis a ×10
+/* AU DOIGT, ×2 ET PAS PLUS (23/12/2026) : a ×200 (71 600 × 40 275 px) puis a ×10
    Safari iOS fermait la page au lancement. L'iframe est plus haute que la video de
    90 px de chaque cote : le titre et la barre de YouTube y tombent, hors du cadre.
-   Son bouton central (~20 px) passe sous le notre, plein tant qu'il est la
+   Son bouton central (~30 px) passe sous le notre, plein tant qu'il est la
    (`data-couvre`, TrailerTile). */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player iframe.vds-youtube {
-    width: calc(300% * var(--as-yt-zoom, 1)) !important;
-    height: calc(300% * var(--as-yt-zoom, 1) + 180px) !important;
-    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 30px);
-    transform: scale(0.3333333);
+    width: calc(200% * var(--as-yt-zoom, 1)) !important;
+    height: calc(200% * var(--as-yt-zoom, 1) + 180px) !important;
+    top: calc((1 - var(--as-yt-zoom, 1)) * 50% - 45px);
+    transform: scale(0.5);
   }
   /* Avant la lecture, sous la vignette, taille normale : YouTube ignore l'appui
      tombe dans un cadre reduit, et la video partait sans le son. Et tout du long

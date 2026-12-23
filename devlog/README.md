@@ -88,7 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
-- 2026-12-23 — **Deuxième essai de Luc** : bande-annonce qui fermait Safari (iframe ×3 au plus, lumières différées, `trailerSobre`), sections des réglages seules à l'écran, barre du profil au doigt, recherche sous le clavier, couleurs de la fiche
+- 2026-12-23 — **Deuxième essai de Luc** : bande-annonce qui fermait Safari (iframe ×2 au plus, lumières différées, `trailerSobre`), sections des réglages seules à l'écran, barre du profil au doigt, recherche sous le clavier, couleurs de la fiche
 - 2026-12-23 — **Essai iPhone de Luc** : lecteur à deux habillages, page de lecture réordonnée, bande-annonce sans interface YouTube, Ma liste, bingo carré, carte musique collée, barres de défilement communes et poignée au doigt
 - 2026-12-23 — **Interface d'application, lots 3 à 7** : rotation à source unique, graphe virtualisé, bande-annonce avec le son au premier appui, lumières légères, arrivée de page, tirer pour rafraîchir
 - 2026-12-23 — **Interface d'application, lot 1** : plus de barre du haut sous 1024 px, onglets Ma liste et Profil, menu du profil, `--as-nav-extra` négatif, geste continu des panneaux

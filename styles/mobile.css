@@ -2362,7 +2362,7 @@ body[data-fiche-tabs] {
 .as-trailer-player .as-tc-mid {
   bottom: 0 !important;
 }
-.as-trailer-player[data-couvre] .as-tc-play {
+.as-trailer-player:is([data-couvre], [data-paused]) .as-tc-play {
   background: #24242c;
 }
 

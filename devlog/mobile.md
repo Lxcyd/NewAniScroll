@@ -5,8 +5,10 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 ## 2026-12-23 — Deuxième essai de Luc : bande-annonce qui plante, réglages, clavier
 
 - **La bande-annonce fermait la page** au lancement : l'iframe passait d'un coup à dix
-  fois le cadre pendant qu'une deuxième iframe (les lumières) démarrait. Désormais ×3
-  au plus, copie des lumières de ~270 px montée 1,8 s APRÈS la vidéo. MESURE_IOS
+  fois le cadre pendant qu'une deuxième iframe (les lumières) démarrait. Désormais ×2
+  au plus, copie des lumières de ~270 px montée 1,8 s APRÈS la vidéo. Cause
+  probable, PAS prouvée : le simulateur de GitHub ne lit pas la vidéo (image noire),
+  toutes les variantes y survivent, l'ancien ×10 compris. Seul un vrai iPhone tranche.
 - **Filet** (`lib/player/trailerSobre.ts`) : un repère posé au lancement et retrouvé à
   l'ouverture suivante = page fermée. Pendant deux semaines, halo fixe et iframe à
   taille normale sur ce téléphone.
@@ -34,7 +36,7 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   sites de l'écran d'accueil d'après WebKit 303885, donc le bouton le dit.
 - **Cadres VOSTFR décalés après rotation** : la pastille était mesurée une fois ; un
   `ResizeObserver` la suit.
-- **Bande-annonce** : iframe ×10 en lecture (ramenée à ×3, entrée au-dessus ; à ×200 Safari fermait la page), mais à
+- **Bande-annonce** : iframe ×10 en lecture (ramenée à ×2, entrée au-dessus ; à ×200 Safari fermait la page), mais à
   taille normale AVANT : YouTube ignore l'appui tombé dans une iframe réduite, et la
   vidéo partait sans le son. L'interface de YouTube reste ~4 s après l'appui : nos
   boutons la couvrent d'autant, le nôtre pile au centre.
