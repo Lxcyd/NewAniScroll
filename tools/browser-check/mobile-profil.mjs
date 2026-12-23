@@ -70,7 +70,8 @@ const SANS_CHEVAUCHER = "(()=>{const c=(s)=>document.querySelector(s).getBoundin
 async function lecture(t, v) {
   await profil(t);
   const nom = await t.ou("(document.querySelector('.as-hero-measured h1,.as-hero-band-slim h1,header h1'))");
-  v("le pseudo est sous la barre du site", nom && nom.t >= 56, nom);
+  /* Plus de barre du haut au doigt : seule l'encoche compte. */
+  v("le pseudo est sous l'encoche", nom && nom.t >= Number(process.env.ENCOCHE || 0) + 8, nom);
   await photo(t, "profil");
   const un = await t.lis("location.hash");
   await t.lis("document.querySelector('.as-profile-tabs').scrollIntoView({block:'start'});scrollBy(0,-80)");

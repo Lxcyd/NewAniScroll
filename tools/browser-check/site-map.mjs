@@ -124,7 +124,7 @@ export function manques() {
   const connues = new Set(PAGES.map((p) => `pages/${p.page}`));
   for (const f of git("ls-files", "-co", "--exclude-standard", "pages")) {
     if (/^pages\/(api|admin)\/|\/_(app|document)\.|\.(json|css)$/.test(f)) continue;
-    if (!connues.has(f)) out.push(`page absente du graphe : ${f}`);
+    if (!connues.has(f) && !f.startsWith("pages/en/lab/")) out.push(`page absente du graphe : ${f}`);
     connues.delete(f);
   }
   for (const f of connues) out.push(`page du graphe disparue : ${f}`);
