@@ -6,11 +6,12 @@ on:
     branches: [ios-essai]
 permissions:
   contents: read
-concurrency: { group: ios-essai, cancel-in-progress: true }
+concurrency: { group: ios-essai-2, cancel-in-progress: true }
 jobs:
   fiche:
+    strategy: { fail-fast: false, matrix: { quoi: [son, synth, yt] } }
     runs-on: macos-15
-    timeout-minutes: 50
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,7 +21,9 @@ jobs:
           sudo safaridriver --enable
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
-      - run: node tools/ios/echelle/essai.mjs
+      - name: essai
+        run: node tools/ios/echelle/essai.mjs ${{ matrix.quoi }}
+        timeout-minutes: 9
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: ios-echelle, path: ios, retention-days: 3 }
+        with: { name: 'ios-${{ matrix.quoi }}', path: ios, retention-days: 3 }
