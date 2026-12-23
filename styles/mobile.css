@@ -213,16 +213,17 @@
    Les styles du composant sont en ligne, d'ou les !important. */
 @media (max-width: 767px) {
   /* Le plein ecran est porte dans <body>, hors de `.tokens` (styles.module.css
-     de la fiche) : ses puces perdaient bordure et fond. Memes valeurs. */
+     de la fiche) : ses puces perdaient bordure et fond. Memes valeurs que
+     `.fiche`. */
   .as-graph-overlay {
-    --bg-2: #161924;
-    --bg-3: #1d2030;
-    --line: #252938;
-    --line-2: #2f3447;
-    --txt-0: #f4f5f8;
-    --txt-1: #c4c8d4;
-    --txt-2: #8a8fa3;
-    --txt-3: #5e6478;
+    --bg-2: #18181f;
+    --bg-3: #212129;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-2: rgba(255, 255, 255, 0.18);
+    --txt-0: #ffffff;
+    --txt-1: #d1d5db;
+    --txt-2: #9ca3af;
+    --txt-3: #6b7280;
   }
   .as-graph-header {
     flex-wrap: wrap !important;

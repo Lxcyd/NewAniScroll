@@ -37,24 +37,59 @@
   --purple: #b07cff;
 }
 
-.root {
+/* LA FICHE (23/12/2026, Luc) : fond noir bleute, box, textes et couleurs
+   secondaires repris de l'autre AniScroll (s00295653.github.io/AniScroll). Ses
+   box sont des voiles blancs (3, 4 et 8 %) sur #0e0e16 ; ici leur equivalent
+   OPAQUE, parce que nos menus deroulants flottent au-dessus du contenu.
+   Le rose (--accent*) ne change pas.
+
+   A poser sur la fiche ET sur tout ce qu'elle ouvre hors d'elle (panneaux,
+   plein ecran). Pas dans `.tokens` : la page de lecture les emprunte et garde
+   les siens tant que Luc n'a pas etendu cette palette au reste du site. */
+.fiche {
   composes: tokens;
 
-  /* LA FICHE (09/12/2026, Luc) : le fond noir du studio de profil (#060609,
-     .as-scene-back de globals.css) et, pour les boîtes, le style des menus
-     déroulants du profil (.as-list-menu / .le-dd-compact.as-dd-page) : dégradé
-     145° rgb(20,22,28) → rgb(12,13,16) et liseré blanc à 10 %. Seulement ici,
-     pas dans `.tokens` : les autres pages qui empruntent les jetons (rail de
-     la page watch…) gardent les leurs. --bg-1/--bg-2 ne sont lus que par des
-     `background:` ; là où l'un sert de COULEUR dans un dégradé, lire
-     --bg-2-solid (Episodes.tsx). */
-  --bg-0: #060609;
-  /* Un cran plus sombre que le menu (09/12, Luc : « pas fan du gris clair des
-     box ») : même dégradé à 145° et même liseré, rapprochés du fond. */
-  --bg-1: linear-gradient(145deg, rgb(14, 15, 19), rgb(9, 9, 12));
-  --bg-2: linear-gradient(145deg, rgb(14, 15, 19), rgb(9, 9, 12));
-  --bg-2-solid: rgb(11, 12, 15);
+  --bg-0: #0e0e16;
+  --bg-1: #15151d;
+  --bg-2: #18181f;
+  /* Le meme : --bg-2 n'est plus un degrade, Episodes.tsx le melange encore. */
+  --bg-2-solid: #18181f;
+  --bg-3: #212129;
   --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --txt-0: #ffffff;
+  --txt-1: #d1d5db;
+  --txt-2: #9ca3af;
+  --txt-3: #6b7280;
+  --gold: #fbbf24;
+  --blue: #818cf8;
+}
+
+/* Barre d'onglets du telephone : son fond suit la fiche (styles/mobile.css
+   l'ecrit en dur). `!important` : le trait est en style direct. */
+.fiche :global(.as-fiche-tabs) {
+  background: var(--bg-0);
+  border-bottom-color: var(--line) !important;
+}
+.fiche :global(.as-fiche-tabs)[data-colle] {
+  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 var(--bg-0), 0 calc(var(--as-nav-h) * -1) 0 var(--bg-0);
+}
+.fiche :global(.as-fiche-tabs)::after {
+  background: linear-gradient(90deg, transparent, var(--bg-0));
+}
+
+/* Autour de la fiche (page et pop-up) : barre du haut et pied de page au meme
+   fond, sans couture. Les autres pages gardent #0c0d10. */
+.page {
+  --surface-tertiary: #0e0e16;
+  background-color: #0e0e16;
+}
+.page footer > div {
+  background-color: #0e0e16;
+}
+
+.root {
+  composes: fiche;
 
   background: var(--bg-0);
   color: var(--txt-0);

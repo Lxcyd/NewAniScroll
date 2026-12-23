@@ -499,7 +499,7 @@ function ThemePlayerModal({
           </span>
         }
         label={theme.song || kindWord}
-        contentClassName={`${v2.tokens} as-oped-sheet px-4 pb-6`}
+        contentClassName={`${v2.fiche} as-oped-sheet px-4 pb-6`}
       >
         <div data-no-sheet-drag="" className="overflow-hidden rounded-xl bg-black">
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
@@ -510,7 +510,7 @@ function ThemePlayerModal({
     );
 
   return createPortal(
-    <div style={styles.overlay} onClick={onClose}>
+    <div className={v2.fiche} style={styles.overlay} onClick={onClose}>
       <div style={styles.dialog} onClick={(e) => e.stopPropagation()}>
         <div style={styles.dialogHead}>
           <div style={{ minWidth: 0 }}>

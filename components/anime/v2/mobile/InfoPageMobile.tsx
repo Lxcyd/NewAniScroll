@@ -166,11 +166,11 @@ export default function InfoPageMobile({
   const artCount = fanartsMeta?.total || 0;
 
   return (
-    /* `styles.tokens` : les variables de couleur du design (--accent, --line,
+    /* `styles.fiche` : les variables de couleur du design (--accent, --line,
        --bg-2…). Les corps d'onglets partages avec le PC (Episodes, ScoresTab,
        CharactersTab, Artworks, RelationsGraph) les lisent, et sans elles leurs
        bordures tombaient sur currentColor (blanc) et leurs fonds a rien. */
-    <div className={`as-bleed ${tokenStyles.tokens}`} style={S.root}>
+    <div className={`as-bleed ${tokenStyles.fiche}`} style={S.root}>
       {/* No mobile top bar here: the shared <Navbar> (z-[9999]) already
           renders the logo / nav / avatar across the top on this page, so a
           second sticky bar only poked its back button out from behind the
@@ -364,7 +364,7 @@ function MHero({
             // hard edge — the image dissolves smoothly all the way into the page
             // background, resolving to bg at the very bottom.
             background:
-              "linear-gradient(180deg, rgba(10,11,16,0) 0%, rgba(10,11,16,0.06) 22%, rgba(10,11,16,0.16) 40%, rgba(10,11,16,0.34) 56%, rgba(10,11,16,0.58) 70%, rgba(10,11,16,0.82) 84%, #0a0b10 100%)",
+              "linear-gradient(180deg, rgba(14,14,22,0) 0%, rgba(14,14,22,0.06) 22%, rgba(14,14,22,0.16) 40%, rgba(14,14,22,0.34) 56%, rgba(14,14,22,0.58) 70%, rgba(14,14,22,0.82) 84%, var(--bg-0) 100%)",
           }}
         />
         <div
@@ -428,9 +428,9 @@ function MHero({
           <Stat
             top={
               <>
-                <Star fill="#f6c544" />
-                <span style={{ fontSize: 18, fontWeight: 700, color: "#f6c544" }}>{rating}</span>
-                <span style={{ fontSize: 11, color: "#8a8fa3" }}>/10</span>
+                <Star fill="var(--gold)" />
+                <span style={{ fontSize: 18, fontWeight: 700, color: "var(--gold)" }}>{rating}</span>
+                <span style={{ fontSize: 11, color: "var(--txt-2)" }}>/10</span>
               </>
             }
             label={ratingRank ? t("anime.rated", { rank: ratingRank }) : t("anime.average")}
@@ -451,7 +451,7 @@ function MHero({
           <Stat
             top={
               <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "relative", top: 1, color: "#c4c8d4" }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "relative", top: 1, color: "var(--txt-1)" }}>
                   <rect x="3" y="5" width="18" height="14" rx="2" />
                   <path d="m10 9 5 3-5 3z" fill="currentColor" />
                 </svg>
@@ -507,7 +507,7 @@ function MHero({
               border: "1px solid rgba(255,255,255,0.1)",
               boxShadow: "0 18px 40px rgba(0,0,0,0.6)",
               aspectRatio: "3/4",
-              background: "#1d2030",
+              background: "var(--bg-3)",
             }}
           >
             {cover && (
@@ -722,8 +722,8 @@ function MActions({
               : "rgba(255,255,255,0.04)",
             border: fav
               ? "1px solid rgba(255,59,92,0.3)"
-              : "1px solid #2f3447",
-            color: fav ? "#ff3b5c" : "#c4c8d4",
+              : "1px solid var(--line-2)",
+            color: fav ? "#ff3b5c" : "var(--txt-1)",
             transition:
               "background .25s ease, border-color .25s ease, color .25s ease",
           }}
@@ -771,8 +771,8 @@ function MActions({
             gap: 10,
             borderRadius: 11,
             background: "rgba(255,255,255,0.04)",
-            border: "1px solid #2f3447",
-            color: "#f4f5f8",
+            border: "1px solid var(--line-2)",
+            color: "var(--txt-0)",
             fontSize: 13,
             fontWeight: 600,
           }}
@@ -859,7 +859,7 @@ function MTabs({
               padding: "12px",
               fontSize: 13,
               fontWeight: 600,
-              color: active ? "#f4f5f8" : "#8a8fa3",
+              color: active ? "var(--txt-0)" : "var(--txt-2)",
               borderBottom: "2px solid",
               borderColor: active ? "var(--accent)" : "transparent",
               marginBottom: -1,
@@ -877,8 +877,8 @@ function MTabs({
                   padding: "1px 6px",
                   borderRadius: 4,
                   fontFamily: "ui-monospace, monospace",
-                  background: active ? "var(--accent-soft)" : "#1d2030",
-                  color: active ? "var(--accent-2)" : "#5e6478",
+                  background: active ? "var(--accent-soft)" : "var(--bg-3)",
+                  color: active ? "var(--accent-2)" : "var(--txt-3)",
                 }}
               >
                 {t.count}
@@ -959,7 +959,7 @@ function MOverview({
     info.rankings?.find((r) => r.type === "RATED" && r.season)?.rank ?? null;
   const popularityStats: Array<[string, string, string]> = [
     [t("anime.popularity"), popRank ? `#${popRank}` : compactNumber(popularity ?? null) || "—", "#ff7a91"],
-    [t("anime.rating"), ratingRank ? `#${ratingRank}` : "—", "#f6c544"],
+    [t("anime.rating"), ratingRank ? `#${ratingRank}` : "—", "var(--gold)"],
     [t("anime.seasonal"), seasonalRank ? `#${seasonalRank}` : "—", "#2dd47a"],
     [t("anime.members"), compactNumber(favourites ?? null) || "—", "#7ec8ff"],
   ];
@@ -980,7 +980,7 @@ function MOverview({
             style={{
               fontSize: 13.5,
               lineHeight: 1.65,
-              color: "#c4c8d4",
+              color: "var(--txt-1)",
               margin: 0,
               display: "-webkit-box",
               WebkitBoxOrient: "vertical",
@@ -1060,15 +1060,15 @@ function MOverview({
               key={k}
               style={{
                 padding: "12px 14px",
-                background: "#161924",
-                border: "1px solid #252938",
+                background: "var(--bg-2)",
+                border: "1px solid var(--line)",
                 borderRadius: 10,
               }}
             >
               <div
                 style={{
                   fontSize: 11,
-                  color: "#5e6478",
+                  color: "var(--txt-3)",
                   letterSpacing: "0.1em",
                   fontWeight: 600,
                 }}
@@ -1097,8 +1097,8 @@ function MOverview({
           <div style={S.kicker}>{t("anime.sectionDetails")}</div>
           <div
             style={{
-              background: "#161924",
-              border: "1px solid #252938",
+              background: "var(--bg-2)",
+              border: "1px solid var(--line)",
               borderRadius: 12,
               padding: "4px 14px",
             }}
@@ -1113,14 +1113,14 @@ function MOverview({
                   gap: 12,
                   padding: "10px 0",
                   borderBottom:
-                    i < details.length - 1 ? "1px solid #252938" : "none",
+                    i < details.length - 1 ? "1px solid var(--line)" : "none",
                 }}
               >
-                <span style={{ fontSize: 11.5, color: "#5e6478" }}>{k}</span>
+                <span style={{ fontSize: 11.5, color: "var(--txt-3)" }}>{k}</span>
                 <span
                   style={{
                     fontSize: 12.5,
-                    color: "#c4c8d4",
+                    color: "var(--txt-1)",
                     fontWeight: 500,
                     textAlign: "right",
                   }}
@@ -1162,8 +1162,8 @@ function MOverview({
           </div>
           <div
             style={{
-              background: "#161924",
-              border: "1px solid #252938",
+              background: "var(--bg-2)",
+              border: "1px solid var(--line)",
               borderRadius: 12,
               padding: 14,
               display: "flex",
@@ -1179,7 +1179,7 @@ function MOverview({
                 <span
                   style={{
                     fontSize: 11.5,
-                    color: isSpoiler(tag) ? "var(--accent)" : "#c4c8d4",
+                    color: isSpoiler(tag) ? "var(--accent)" : "var(--txt-1)",
                     flex: "0 0 110px",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -1192,7 +1192,7 @@ function MOverview({
                   style={{
                     flex: 1,
                     height: 5,
-                    background: "#1d2030",
+                    background: "var(--bg-3)",
                     borderRadius: 3,
                     overflow: "hidden",
                   }}
@@ -1210,7 +1210,7 @@ function MOverview({
                 <span
                   style={{
                     fontSize: 11,
-                    color: "#8a8fa3",
+                    color: "var(--txt-2)",
                     minWidth: 30,
                     textAlign: "right",
                     fontFamily: "ui-monospace, monospace",
@@ -1261,12 +1261,12 @@ function MOverview({
                     alignItems: "center",
                     gap: 11,
                     padding: "11px 13px",
-                    background: "#161924",
-                    border: "1px solid #252938",
+                    background: "var(--bg-2)",
+                    border: "1px solid var(--line)",
                     borderRadius: 10,
                     borderLeft: `3px solid ${color}`,
                     textDecoration: "none",
-                    color: "#f4f5f8",
+                    color: "var(--txt-0)",
                   }}
                 >
                   <MSiteLogo site={s} color={color} />
@@ -1282,7 +1282,7 @@ function MOverview({
                   >
                     {s.site === "Official Site" ? t("anime.officialSite") : s.site}
                   </span>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: "#5e6478", flexShrink: 0 }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: "var(--txt-3)", flexShrink: 0 }}>
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
                 </a>
@@ -1441,7 +1441,7 @@ function MTrailer({
           aspectRatio: "16/9",
           borderRadius: 12,
           overflow: "hidden",
-          border: "1px solid #252938",
+          border: "1px solid var(--line)",
           background: "#000",
         }}
       >
@@ -1462,7 +1462,7 @@ function MTrailer({
         aspectRatio: "16/9",
         borderRadius: 12,
         overflow: "hidden",
-        border: "1px solid #252938",
+        border: "1px solid var(--line)",
         background: "#000",
         padding: 0,
         cursor: "pointer",
@@ -1605,8 +1605,8 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                   aspectRatio: "3/4",
                   borderRadius: 9,
                   overflow: "hidden",
-                  border: "1px solid #252938",
-                  background: "#1d2030",
+                  border: "1px solid var(--line)",
+                  background: "var(--bg-3)",
                 }}
               >
                 {cover && (
@@ -1642,7 +1642,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                   alignItems: "center",
                   gap: 6,
                   fontSize: 11,
-                  color: "#5e6478",
+                  color: "var(--txt-3)",
                 }}
               >
                 {r.seasonYear && <span>{r.seasonYear}</span>}
@@ -1652,13 +1652,13 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                       width: 2,
                       height: 2,
                       borderRadius: 1,
-                      background: "#5e6478",
+                      background: "var(--txt-3)",
                     }}
                   />
                 )}
                 {score && (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-                    <Star fill="#f6c544" size={8} />
+                    <Star fill="var(--gold)" size={8} />
                     {score}
                   </span>
                 )}
@@ -1681,7 +1681,7 @@ function Stat({ top, label }: { top: React.ReactNode; label: string }) {
       <div
         style={{
           fontSize: 11,
-          color: "#5e6478",
+          color: "var(--txt-3)",
           letterSpacing: "0.1em",
           fontWeight: 600,
         }}
@@ -1692,9 +1692,9 @@ function Stat({ top, label }: { top: React.ReactNode; label: string }) {
   );
 }
 function Divider() {
-  return <div style={{ width: 1, height: 30, background: "#252938" }} />;
+  return <div style={{ width: 1, height: 30, background: "var(--line)" }} />;
 }
-function Star({ fill = "#f6c544", size = 13 }: { fill?: string; size?: number }) {
+function Star({ fill = "var(--gold)", size = 13 }: { fill?: string; size?: number }) {
   return (
     <svg
       width={size}
@@ -1737,7 +1737,7 @@ function MTagRow({ tag, children }: { tag: { id?: number | null; description?: s
     >
       {children}
       {open && (
-        <div style={{ fontSize: 12, lineHeight: 1.5, color: "#8a8fa3", padding: "6px 0 2px" }}>
+        <div style={{ fontSize: 12, lineHeight: 1.5, color: "var(--txt-2)", padding: "6px 0 2px" }}>
           {desc}
         </div>
       )}
@@ -1751,8 +1751,8 @@ const S: Record<string, React.CSSProperties> = {
     position: "relative",
     width: "100%",
     minHeight: "100vh",
-    background: "#0a0b10",
-    color: "#f4f5f8",
+    background: "var(--bg-0)",
+    color: "var(--txt-0)",
     display: "flex",
     flexDirection: "column",
   },
@@ -1769,7 +1769,7 @@ const S: Record<string, React.CSSProperties> = {
     fontSize: 11,
     fontWeight: 700,
     letterSpacing: "0.14em",
-    color: "#5e6478",
+    color: "var(--txt-3)",
     marginBottom: 10,
   },
   chipPink: {
@@ -1786,9 +1786,9 @@ const S: Record<string, React.CSSProperties> = {
     flexShrink: 0,
     padding: "3px 9px",
     borderRadius: 999,
-    background: "rgba(74,143,255,0.1)",
-    border: "1px solid rgba(74,143,255,0.3)",
-    color: "#7ec8ff",
+    background: "rgba(102,126,234,0.12)",
+    border: "1px solid rgba(102,126,234,0.35)",
+    color: "var(--blue)",
     fontSize: 11,
     fontWeight: 600,
   },

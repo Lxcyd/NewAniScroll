@@ -6,6 +6,20 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-23 — Fiche : nouvelle palette (fond #0e0e16), PC et mobile
+
+Luc : reprendre les fonds, box et couleurs secondaires de son autre site (s00295653.github.io/AniScroll),
+garder le rose. Essayée d'abord sur une page de test (`/en/lab/palette`, supprimée), puis passée ici.
+`#0e0e16` deviendra le fond de TOUT le site, plus tard : accueil, réglages, lecture et profil gardent le leur.
+
+- **Une seule source** : `.fiche` (components/anime/v2/styles.module.css). À poser aussi sur ce que la fiche
+  ouvre hors d'elle (panneaux, plein écran). `.tokens` n'a pas bougé : la page de lecture l'emprunte.
+- La fiche mobile écrivait ses couleurs en dur : elle lit maintenant les variables. Le trait de la barre
+  d'onglets reste en dur dans `MTabs` (chantier mobile en cours), couvert par `.fiche :global(.as-fiche-tabs)`.
+- Le graphe en plein écran et la fenêtre OP/ED du PC n'avaient aucune variable : ils portent `.fiche`.
+- **Piège** : une page qui rend la fiche avec `pageProps.info` à la racine est adoptée par la pop-up
+  (`PageCloseButton`), qui la remplace. L'essai a d'abord montré l'ancienne palette pour cette raison.
+
 ## 2026-12-20 — Profil : les widgets du bas attendent qu'on approche
 
 Accord de Luc. `WidgetGrid` montait les blocs visibles puis TOUS les autres, un par image. La suite
