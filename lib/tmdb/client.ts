@@ -79,8 +79,6 @@ export interface TmdbSeasonSummary {
    browser downloads. Same reasoning as lib/images/cover.ts. */
 export type BackdropSize = "w780" | "w1280";
 export type LogoSize = "w300" | "w500";
-/** L'affiche en hauteur du heros de l'accueil, au telephone. */
-export type PosterSize = "w1280";
 /* `w780` n'est pas dans les `still_sizes` que TMDB annonce (w92/w185/w300/
    original) — les listes de /configuration sont indicatives, le CDN sert
    n'importe quel jeton de taille pour n'importe quel chemin. Verifie le
@@ -91,7 +89,7 @@ export type StillSize = "w300" | "w500" | "w780";
 /* `original` is allowed for exactly one caller: the Artworks lightbox, where
    the visitor asked to see the image full size and the weight is the point.
    Never use it for a grid tile or a hero. */
-export type ImageSize = BackdropSize | LogoSize | PosterSize | StillSize | "original";
+export type ImageSize = BackdropSize | LogoSize | StillSize | "original";
 
 /** Build a displayable URL from TMDB's bare `file_path` ("/abc.jpg"). */
 export function tmdbImageUrl(

@@ -26,6 +26,9 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 - **Sélection bleue** : sur un élément non sélectionnable, iOS prend le texte voisin. Plus
   rien ne se sélectionne au doigt, sauf champs et `data-copiable`.
 - **Rotation** : la page s'estompe à 35 % au lieu de passer à zéro.
+- **Carrousel d'accueil** : retour aux images d'origine, demandé par Luc. L'affiche TMDB
+  (plus nette) est souvent un tout autre dessin que l'image large : le téléphone et le PC ne
+  montraient pas la même chose (Overgeared). Pochette AniList au téléphone, image large au PC.
 - **Piège** : une poignée élargie recouvre les boutons du bord (la palette du profil).
 
 ## 2026-12-23 — Cinquième essai de Luc : pages gardées, barre unique, YouTube ×8

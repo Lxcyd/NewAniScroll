@@ -44,7 +44,6 @@ import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
 import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { coverUrl } from "@/lib/images/cover";
-import { heroAccueilSrcSet } from "@/lib/images/heroBannerSrc";
 import { useAfterLoadAll } from "@/lib/ui/afterLoad";
 import { dejaVenu, FRAIS_MS, gardeProps, gardeRecent, recentConnu, vue } from "@/lib/home/homeStore";
 
@@ -183,7 +182,7 @@ export async function getServerSideProps(ctx: any) {
         // Turso row warm / one HTTP call cold (30-day TTL).
         const [fanarts, tmdb] = await Promise.all([
           loadFanarts(id).catch(() => null),
-          getTmdbAnimeImages(id, true).catch(() => ({ backdrop: null, logo: null, poster: null })),
+          getTmdbAnimeImages(id).catch(() => ({ backdrop: null, logo: null })),
         ]);
         return {
           id: it?.id,
@@ -193,9 +192,6 @@ export async function getServerSideProps(ctx: any) {
           // AniList's bannerImage is a 1900×400 letterbox crop the 21:9 hero
           // has to stretch; a TMDB backdrop is native 1280×720 key art.
           bannerImage: tmdb.backdrop || it?.bannerImage || null,
-          /* Telephone : l'affiche sans texte ; sinon le grand fond, en taille
-             d'origine (recadre en hauteur, 1 280 px n'en laissent que 720). */
-          mobileImage: tmdb.poster || tmdb.backdrop?.replace("/w1280/", "/original/") || null,
           description: it?.description || "",
           status: it?.status || null,
           /* TMDB logo FIRST, fanart.tv behind it (user decision, 2026-08-08).
@@ -334,8 +330,6 @@ type HeroEntry = {
   id: number;
   title: { english: string | null; romaji: string | null };
   coverImage: { extraLarge?: string; color?: string } | null;
-  /** Image en hauteur du telephone, en haute definition. */
-  mobileImage?: string | null;
   bannerImage: string | null;
   description: string;
   status: string | null;
@@ -379,10 +373,10 @@ const HAUT = "(max-width: 1023px) and (orientation: portrait)";
 const LARGE = "(min-width: 1024px), (orientation: landscape)";
 
 /** Le fond de la diapo : image, degrades, voile du defilement. */
-/** L'affiche sans texte du telephone, sur PC aussi (24/12/2026, Luc) ; l'image large
-    seulement quand TMDB n'a pas d'affiche (`mobileImage` est alors ce fond). */
-const heroLarge = (e: HeroEntry) =>
-  e.mobileImage && !e.mobileImage.includes("/original/") ? e.mobileImage : e.bannerImage || e.coverImage?.extraLarge || null;
+/** Les images d'origine, sur les deux ecrans (24/12/2026, Luc) : l'affiche de TMDB, plus
+    nette, est souvent un tout autre dessin que l'image large (Overgeared). */
+const heroLarge = (e: HeroEntry) => e.bannerImage || e.coverImage?.extraLarge || null;
+const heroHaut = (e: HeroEntry) => e.coverImage?.extraLarge || e.bannerImage || null;
 
 function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
   // Fall back to coverImage when there's no banner (rare for top trending
@@ -390,8 +384,7 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
   // gives us something to layer the gradient on.
   const bg = heroLarge(active);
   const accent = active.coverImage?.color || "#E94560";
-  const mobileBg = active.mobileImage || active.coverImage?.extraLarge || active.bannerImage || null;
-  const bgSet = heroAccueilSrcSet(bg);
+  const mobileBg = heroHaut(active);
   return (
     <>
       {/* Background banner. Keyed on the entry id so React swaps the
@@ -432,7 +425,6 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
                     rel="preload"
                     as="image"
                     href={bg}
-                    {...(bgSet ? { imageSrcSet: bgSet, imageSizes: "100vw" } : {})}
                     media={LARGE}
                     // @ts-expect-error fetchPriority not in the link typings
                     fetchpriority="high"
@@ -450,19 +442,16 @@ function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: 
                 </Head>
               )}
               <picture>
-                <source media={LARGE} srcSet={bgSet ?? bg} sizes="100vw" />
-                {/* Telephone : l'affiche sans texte de TMDB (`mobileImage`), a
-                    defaut la pochette. La banniere AniList, 4,75:1, recadree en
-                    hauteur, n'en montrait qu'un morceau flou. */}
+                <source media={LARGE} srcSet={bg} />
+                {/* Telephone : la pochette, en hauteur. La banniere, 4,75:1, n'en montrait
+                    qu'un morceau flou. */}
                 {mobileBg && <source media={HAUT} srcSet={mobileBg} />}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
                   alt=""
                   decoding="async"
-                  /* L'affiche est verticale : sur un ecran large, on en montre la tranche ou
-                     sont les visages. */
-                  className={`absolute inset-0 h-full w-full object-cover object-center ${bg === active.mobileImage ? "lg:object-[50%_20%] landscape:object-[50%_20%]" : ""}`}
+                  className="absolute inset-0 h-full w-full object-cover object-center"
                 />
               </picture>
             </>
@@ -673,12 +662,7 @@ function HeroBanner({
     if ((navigator as any).connection?.saveData) return;
     const e = list[(idx + 1) % list.length];
     // La meme image que <picture> prendra (HeroFond).
-    const large = heroLarge(e);
-    const fond = window.matchMedia(LARGE).matches
-      ? window.innerWidth * (window.devicePixelRatio || 1) > 1280
-        ? heroAccueilSrcSet(large)?.split(", ")[1].split(" ")[0] || large
-        : large
-      : e.mobileImage || e.coverImage?.extraLarge || e.bannerImage;
+    const fond = window.matchMedia(LARGE).matches ? heroLarge(e) : heroHaut(e);
     void Promise.all([import("@/lib/fiche/store"), import("@/lib/fiche/scheduler")]).then(([{ decodeImage }, { P }]) => {
       for (const u of [fond, fanartSrcNow(e.titleImage?.url)]) if (u) void decodeImage(u, P.INTENT_IMG).catch(() => {});
     });

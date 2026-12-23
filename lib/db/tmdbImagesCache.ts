@@ -42,9 +42,6 @@ export interface TmdbImagesCacheValue {
   backdrop: string | null;
   /** Full display URL of the English title logo, or null. */
   logo: string | null;
-  /** Affiche en hauteur sans texte (heros du telephone). Absente des lignes
-      d'avant le 23/12/2026 : l'accueil, seul a la demander, les refait. */
-  poster?: string | null;
   /** Why this is what it is — kept so a bad mapping is diagnosable later. */
   reason: TmdbImagesReason;
   tmdbId: number | null;
