@@ -59,24 +59,39 @@ const tirer = async (t, v) => {
    large monte sur chaque fiche. Aucun iframe sans appui, et jamais geant. */
 const bandeAnnonce = async (t, v) => {
   v("la fiche se charge", await ouvre(t));
-  await dors(2500);
+  await dors(1500);
   v("aucun iframe a l'ouverture", (await t.lis("document.querySelectorAll('iframe').length")) === 0);
-  const vignette = "document.querySelector('.as-trailer-cover')";
-  v("la vignette est la", await t.attends(vignette, 8000));
+  const LECT = "document.querySelector('.as-trailer-player')";
   await montre(t, ".as-trailer-cover");
-  await dors(500);
-  await t.glisse(190, 430, 190, 330, 250);
-  await dors(1200);
-  v("defiler dessus ne monte rien", (await t.lis("document.querySelectorAll('iframe').length")) === 0);
-  await montre(t, ".as-trailer-cover");
-  await dors(500);
-  await t.touche(".as-trailer-cover");
-  v("l'appui monte le lecteur", await t.attends("document.querySelector('iframe.vds-youtube')", 12000));
+  v("a l'approche, le lecteur se monte", await t.attends("document.querySelector('iframe.vds-youtube')", 15000));
+  v("un seul lecteur", (await t.lis("document.querySelectorAll('iframe').length")) === 1);
+  v("pret : l'appui traverse la vignette", await t.attends("document.querySelector('.as-trailer-cover')&&getComputedStyle(document.querySelector('.as-trailer-cover')).pointerEvents==='none'", 15000));
+  const dessus = await t.lis("(()=>{const r=document.querySelector('.as-trailer-cover').getBoundingClientRect();return [.5,.15,.85].map(k=>document.elementFromPoint(r.left+r.width/2,r.top+r.height*k)?.tagName).join()})()");
+  v("le doigt touche l'iframe elle-meme", dessus === "IFRAME,IFRAME,IFRAME", dessus);
+  v("rien ne joue sans appui", !(await t.lis(LECT + ".hasAttribute('data-playing')")));
+  // Pas de capture ici : apres elle, Chrome sans ecran n'atteint plus l'iframe.
   const taille = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube');return [e.offsetWidth,e.offsetHeight]})()");
   v("l'iframe reste a taille humaine", taille[0] < 1000 && taille[1] < 1500, taille);
-  v("la vignette s'efface", await t.attends("!document.querySelector('.as-trailer-cover')", 9000));
+  await t.touche(".as-trailer-cover");
+  v("un appui : la vignette s'efface", await t.attends("!document.querySelector('.as-trailer-cover:not(.as-trailer-cover-off)')", 12000));
+  v("la video joue, avec le son", await t.lis(`(p=>p.hasAttribute('data-playing')&&!p.hasAttribute('data-muted'))(${LECT})`));
   await dors(1500);
   await photo(t, "bande-annonce");
+  await t.lis(`(${LECT}.pause?.(),scrollTo({top:0,behavior:'instant'}),0)`);
+  await dors(600);
+  // Appui trop tot : depart sans le son, et le bouton pour l'activer.
+  await t.va(FICHE);
+  await t.attends("document.querySelector('.as-trailer-cover')", 15000);
+  await montre(t, ".as-trailer-cover");
+  await t.touche(".as-trailer-cover");
+  v("appui avant que le lecteur soit pret : la video part", await t.attends("!document.querySelector('.as-trailer-cover:not(.as-trailer-cover-off)')", 15000));
+  if (await t.lis("!!document.querySelector('.as-trailer-son')")) {
+    await dors(1200);
+    await t.touche(".as-trailer-son");
+    await dors(900);
+    await photo(t, "bande-annonce-son");
+    v("« Activer le son » rend le son", await t.lis(`!${LECT}.hasAttribute('data-muted')&&!document.querySelector('.as-trailer-son')`));
+  } else v("le lecteur etait deja pret : son direct", await t.lis(`!${LECT}.hasAttribute('data-muted')`));
 };
 
 const onglets = async (t, v) => {
@@ -140,6 +155,15 @@ const graphe = async (t, v) => {
   v("retour : filtres fermes", await t.attends(FERME, 4000));
   await dors(500);
   v("Next n'a pas vu ce retour, la page n'a pas bouge", (await t.lis("__vu")) === 0 && (await t.lis("scrollY")) > 100, [await t.lis("__vu"), await t.lis("scrollY")]);
+  await montre(t, ".as-graph-embed");
+  await dors(400);
+  await t.lis("(window.__vu=0,0)");
+  await t.touche("(document.querySelector('.as-graph-embed'))");
+  v("un appui sur l'apercu l'ouvre en plein ecran", await t.attends(COUCHE, 4000));
+  await dors(900);
+  await t.retour();
+  await dors(900);
+  v("retour : l'apercu est la", !(await t.lis(COUCHE)));
   const plein = "(document.querySelectorAll('.as-graph-controls button')[2])";
   await t.lis(`(${plein}.scrollIntoView({block:'center',behavior:'instant'}),0)`);
   await dors(400);

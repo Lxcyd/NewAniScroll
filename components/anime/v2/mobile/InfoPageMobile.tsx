@@ -176,7 +176,7 @@ export default function InfoPageMobile({
           second sticky bar only poked its back button out from behind the
           navbar logo. The shared navbar's logo is the home affordance and
           the browser/OS provides back, so the redundant bar is dropped. */}
-      <div ref={scrollRef} style={S.scroller}>
+      <div ref={scrollRef} className="as-coupe-bord" style={S.scroller}>
         <MHero
           info={info}
           title={title}
@@ -341,7 +341,7 @@ function MHero({
 
   return (
     <section style={{ position: "relative" }}>
-      <div style={{ position: "relative", height: "calc(260px + var(--as-nav-extra))", overflow: "hidden" }}>
+      <div className="as-bord-a-bord" style={{ position: "relative", height: "calc(260px + var(--as-nav-extra))", overflow: "hidden" }}>
         {banner && (
           <img
             src={banner}

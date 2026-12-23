@@ -1,6 +1,8 @@
 import { genreLabel } from "@/lib/i18n/genreLabel";
 import { seasonLabel as saison } from "@/lib/i18n/mediaLabel";
 import { memo } from "react";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import FondDoux from "./FondDoux";
 import { useTranslation } from "react-i18next";
 import { ArrowUturnLeftIcon, InformationCircleIcon, PlayIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
@@ -97,6 +99,7 @@ function ScrollCard({
   chargerImages = true,
 }: Props) {
   const { t } = useTranslation();
+  const touch = useTouchUI();
   const title =
     anime.title?.english || anime.title?.romaji || anime.title?.native || "Anime";
   const cover = anime.coverImage?.extraLarge || anime.coverImage?.large || "";
@@ -142,10 +145,14 @@ function ScrollCard({
       }`}
       style={{ transform: `translateY(${translateY}px)`, height: `${cardHeight}px` }}
     >
-      <div
-        className={styles.bgImage}
-        style={chargerImages ? { backgroundImage: `url('${banner}')` } : undefined}
-      />
+      {touch ? (
+        <FondDoux className={styles.bgImage} src={chargerImages ? banner : null} />
+      ) : (
+        <div
+          className={styles.bgImage}
+          style={chargerImages ? { backgroundImage: `url('${banner}')` } : undefined}
+        />
+      )}
       <div className={styles.gradientOverlay} />
 
       {/* Swipe feathers (active card only) — gradient built from status colour */}

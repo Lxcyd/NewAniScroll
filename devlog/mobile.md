@@ -2,6 +2,30 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Interface d'application, lots 3 à 7 : rotation, graphe, bande-annonce, lumières
+
+- **Rotation** (`lib/mobile/viewport.ts`) : iOS annonce sa taille en plusieurs fois
+  et chaque composant mesurait au mauvais moment. Un seul module attend que
+  largeur, hauteur et encoche soient stables 130 ms, envoie UN `resize`, puis remet
+  la page où elle était. Banc `mobile-rotation.mjs` : 20 écrans, aller et retour.
+- Couché : `--as-tab-h` (barre compacte de 44 px), images d'un bord à l'autre
+  (`as-bord-a-bord`). Un ancêtre qui coupe prend `as-coupe-bord`.
+- **Graphe au doigt** : seules les cartes proches de l'écran existent, un dessin par
+  image sans rendu React. One Piece, processeur ÷ 4 : 95 % des images à 16,8 ms
+  (`mobile-graphe.mjs`). Dans la fiche c'est un aperçu : un appui l'ouvre.
+- **Bande-annonce** : Safari ne donne le son que si le doigt touche l'iframe
+  elle-même. Le lecteur se prépare à l'approche (un seul, retiré loin), et la
+  vignette laisse passer le doigt. Appui trop tôt : départ muet et « Activer le
+  son ». Le démonter en plein chargement levait une exception dans Vidstack ;
+  YouTube ne répond parfois jamais à un lecteur : relancé après 7 s.
+- **Lumières** (`AmbiantLeger.tsx`) : la vidéo est copiée en 16 × 9 pixels et
+  agrandie par la puce ; l'agrandissement EST le flou. Rien n'est dessiné en pause.
+- **Arrivée de page** (`pageMotion.ts`) et **tirer pour rafraîchir**
+  (`pullRefresh.ts`, depuis l'icône d'accueil iOS seulement : ailleurs le
+  navigateur le fait déjà).
+- Retour d'appui : l'enfoncement pour les boutons, l'assombrissement pour les
+  liens et cartes ; les deux ensemble faisaient double emploi.
+
 ## 2026-12-23 — Interface d'application, lot 1 : plus de barre du haut
 
 Demande de Luc : « dans une vraie interface mobile, on n'a pas de navbar ».

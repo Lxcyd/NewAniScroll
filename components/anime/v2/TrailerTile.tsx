@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
+import { useTranslation } from "react-i18next";
 import { preloadPlayerCode } from "@/lib/watch/playerCode";
 /* Import statique : le halo (la vignette floutee) est dans le HTML serveur et
    charge avec la vignette elle-meme, pas apres le JS (17/12/2026, Luc). */
@@ -78,6 +79,7 @@ export default function TrailerTile({
   site?: string;
   style?: CSSProperties;
 }) {
+  const { t } = useTranslation();
   const [arme, setArme] = useState(false);
   const [veut, setVeut] = useState(false);
   /** La video joue a l'ecran : la vignette s'efface (fondu), le halo suit. */
@@ -85,6 +87,7 @@ export default function TrailerTile({
   /** La vignette est partie (fin du fondu) : on la demonte. */
   const [couvertureOff, setCouvertureOff] = useState(false);
   const lecteur = useRef<any>(null);
+  const cadreRef = useRef<HTMLDivElement>(null);
   /** Position au clic : la video « joue » quand son horloge la depasse. */
   const baseRef = useRef<number | null>(null);
   /** Demarrage a blanc au survol : non | en cours | pret. */
@@ -145,6 +148,96 @@ export default function TrailerTile({
     io.observe(el);
     return () => io.disconnect();
   }, [touch, proche]);
+  /*
+   * AU DOIGT : LE LECTEUR SE PREPARE A L'APPROCHE, SANS RIEN JOUER, ET L'APPUI
+   * TOMBE DEDANS (23/12/2026, Luc : « on doit cliquer comme si c'etait un embed
+   * YouTube classique »). Safari n'autorise le son que si le doigt touche le
+   * lecteur lui-meme : cree apres l'appui, il refusait de partir. Des qu'il est
+   * pret, la vignette laisse donc passer le doigt jusqu'a l'iframe. Pas encore
+   * pret : depart sans le son, tout de suite, et « Activer le son ».
+   * Un seul lecteur, retire quand on s'eloigne : plusieurs iframes YouTube
+   * faisaient fermer la page par Safari.
+   */
+  const [direct, setDirect] = useState(false);
+  const [sonCoupe, setSonCoupe] = useState(false);
+  const joue = useRef(false);
+  useEffect(() => {
+    const el = cadreRef.current;
+    if (!touch || dataSaver || !el) return;
+    let t = 0;
+    let pres = false;
+    /* Rien avant le premier defilement (l'ouverture reste legere), rien si l'on
+       passe en trombe, et jamais de demontage en plein chargement : le lecteur
+       YouTube y cherchait son iframe disparue. */
+    const juge = () => {
+      window.clearTimeout(t);
+      if (pres) {
+        if (window.scrollY > 0)
+          t = window.setTimeout(() => {
+            preloadPlayerCode();
+            setArme(true);
+          }, 180);
+      } else
+        t = window.setTimeout(() => {
+          const p = lecteur.current;
+          if (!p?.state) return;
+          if (!p.state.canPlay) return juge();
+          if (!p.state.paused) return;
+          joue.current = false;
+          setArme(false);
+          setDirect(false);
+          setVeut(false);
+          setLance(false);
+          setCouvertureOff(false);
+          setRoue(false);
+          setSonCoupe(false);
+        }, 1500);
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        pres = e.isIntersecting;
+        juge();
+      },
+      { rootMargin: "500px 0px" },
+    );
+    io.observe(el);
+    window.addEventListener("scroll", juge, { passive: true, once: true });
+    return () => {
+      window.clearTimeout(t);
+      io.disconnect();
+      window.removeEventListener("scroll", juge);
+    };
+  }, [touch, dataSaver]);
+  /* L'appui tombe dans l'iframe : on ne le voit pas, mais elle prend le focus.
+     Si rien n'est parti peu apres (YouTube l'a avale), on lance nous-memes. */
+  const lireRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!direct || lance || veut) return;
+    let t = 0;
+    const pris = () => {
+      if (!cadreRef.current?.contains(document.activeElement)) return;
+      setRoue(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        if (!joue.current && lecteur.current?.state?.paused) lireRef.current();
+      }, 1200);
+    };
+    window.addEventListener("blur", pris);
+    return () => {
+      window.removeEventListener("blur", pris);
+      window.clearTimeout(t);
+    };
+  }, [direct, lance, veut]);
+  /* Il arrive que YouTube ne reponde jamais a un lecteur (1 fois sur 6 au banc) :
+     on le remonte, deux fois au plus. */
+  const [essai, setEssai] = useState(0);
+  useEffect(() => {
+    if (!touch || !arme || essai > 1) return;
+    const t = window.setTimeout(() => {
+      if (lecteur.current?.state && !lecteur.current.state.canPlay) setEssai((n) => n + 1);
+    }, 7000);
+    return () => window.clearTimeout(t);
+  }, [touch, arme, essai]);
   /* Eteindre le reglage ne demonte plus une copie deja chargee : elle attend en
      pause, cachee, et revient a la bonne image (cf. `allume`, TrailerGlow). */
   const [copieGardee, setCopieGardee] = useState(false);
@@ -176,7 +269,6 @@ export default function TrailerTile({
    * 0,7 a 2,4 s d'attente). Il part donc a l'ouverture de la fiche, ou qu'elle
    * soit dans la page.
    */
-  const cadreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (arme || touch !== false || dataSaver) return;
     /* Les connexions YouTube d'abord : ~0,1-0,3 s de gagnes sur le lecteur. */
@@ -214,6 +306,15 @@ export default function TrailerTile({
       if (!p?.subscribe) return;
       clearInterval(attendre);
       stop = p.subscribe(({ canPlay, playing, paused, currentTime }: any) => {
+        if (touch) {
+          if (canPlay && !joue.current) setDirect(true);
+          if (!paused && !joue.current) setRoue(true);
+          if (playing && currentTime > 0.04) {
+            joue.current = true;
+            setLance(true);
+          }
+          return;
+        }
         if (canPlay && chaudRef.current === "non" && baseRef.current === null && !dataSaver && !touch) {
           chaudRef.current = "en cours";
           p.muted = true;
@@ -252,7 +353,7 @@ export default function TrailerTile({
       stop?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arme]);
+  }, [arme, essai]);
 
   /* Le fondu de la vignette fini, on la demonte (duree = .as-trailer-cover). */
   useEffect(() => {
@@ -261,7 +362,26 @@ export default function TrailerTile({
     return () => clearTimeout(t);
   }, [lance]);
 
+  const activerSon = () => {
+    const p = lecteur.current;
+    if (p) p.muted = false;
+    setSonCoupe(false);
+  };
+
   const lire = () => {
+    if (touch) {
+      joue.current = true;
+      setVeut(true);
+      setSonCoupe(true);
+      setTimeout(() => setRoue(true), ROUE_APRES_MS);
+      const p = lecteur.current;
+      if (p?.state?.canPlay) {
+        p.muted = true;
+        Promise.resolve(p.play()).catch(() => setLance(true));
+      } else armer(); // `autoplay` muet le lancera
+      setTimeout(() => setLance(true), 6000);
+      return;
+    }
     armer();
     setCopieOk(true);
     const deja = veut;
@@ -296,12 +416,19 @@ export default function TrailerTile({
     setTimeout(() => setLance(true), 4000);
   };
 
+  lireRef.current = lire;
+
   return (
     /* Pas d'`isolation` ici : le halo (z-index -1) doit descendre jusqu'au
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && (
         <TrailerGlow ytId={ytId} image={hd.src} live={arme && copieOk} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />
+      )}
+      {/* Au doigt : un halo fixe tire de la vignette. Les images de YouTube ne
+          se lisent pas, et la copie en direct du PC est un 2e lecteur. */}
+      {touch && proche && ambiance && !dataSaver && hd.src && (
+        <div aria-hidden className="as-trailer-halo" style={{ backgroundImage: `url(${JSON.stringify(hd.src)})` }} />
       )}
       <div
         ref={cadreRef}
@@ -314,10 +441,13 @@ export default function TrailerTile({
         {arme && (
           <div style={{ position: "absolute", inset: 0 }}>
             <TrailerVidstack
+              key={essai}
               ytId={ytId}
               title={title}
               poster={hd.src}
               autoPlay={veut && (!!touch || dataSaver)}
+              muet={!!touch && veut && sonCoupe}
+              direct={direct && !lance}
               onAutoPlayFail={() => setLance(true)}
               zoom={zoom}
               onPlaying={() => {}}
@@ -333,7 +463,7 @@ export default function TrailerTile({
             onClick={lire}
             aria-label={title}
             className={`as-trailer-cover${lance ? " as-trailer-cover-off" : ""}`}
-            style={S.couverture}
+            style={direct && !veut ? { ...S.couverture, pointerEvents: "none" } : S.couverture}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -378,6 +508,14 @@ export default function TrailerTile({
             <div className="as-trailer-titre as-trailer-titre--on">
               <span>{title}</span>
             </div>
+          </button>
+        )}
+        {sonCoupe && lance && !muetVoulu() && (
+          <button type="button" onClick={activerSon} className="as-trailer-son">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z" />
+            </svg>
+            {t("anime.trailerSound")}
           </button>
         )}
       </div>

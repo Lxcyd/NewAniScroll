@@ -117,6 +117,7 @@ import {
 } from "@/lib/watch/nativeHls";
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
+import AmbiantLeger from "./AmbiantLeger";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
 import { choisisPisteSon, configHls, coupeProgressif, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
 import { donneHls, rejoueHls } from "@/lib/watch/hlsGarde";
@@ -636,9 +637,8 @@ function LiveAmbient({
 
     // 60 fps : la limite reglee dans l'extension de reference (03/10). A 30,
     // le halo retardait d'une image sur la video aux coupes de plan.
-    // Au doigt, 15 suffisent : le halo est flou et lent, et chaque dessin
-    // coutait un flou plein ecran a la puce du telephone.
-    const SAMPLE_INTERVAL_MS = 1000 / (window.matchMedia("(pointer: coarse)").matches ? 15 : 60);
+    // Au doigt : AmbiantLeger, pas ce moteur.
+    const SAMPLE_INTERVAL_MS = 1000 / 60;
 
     // Pause sampling entirely when the tab is hidden OR the player is scrolled
     // out of view. Browsers already throttle rAF in background tabs, but the
@@ -2986,6 +2986,7 @@ export default function UniversalPlayer({
   // Data Saver disables the live ambient-light sampling (a constant canvas read
   // + blur, the heaviest visual work the player does).
   const dataSaver = useDataSaver();
+  const auDoigt = useTouchUI();
   const ambientEnabled =
     ambient && ctxAmbient && !dataSaver && !isFullscreen;
 
@@ -7291,7 +7292,10 @@ export default function UniversalPlayer({
       }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
       style={{ isolation: "isolate" }}
     >
-      {ambientEnabled && (
+      {ambientEnabled && auDoigt && (
+        <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} />
+      )}
+      {ambientEnabled && !auDoigt && (
         <LiveAmbient
           playerRef={playerRef}
           ecran={ecran}

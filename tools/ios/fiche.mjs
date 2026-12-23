@@ -23,7 +23,12 @@ const wd = async (m, u, b, delai = 150000) => {
   if (j.value?.error) throw new Error(j.value.error + " " + j.value.message);
   return j.value;
 };
-const s = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" } } });
+// Le simulateur met parfois plusieurs minutes a etre pret (« host application never became ready »).
+let s;
+for (let i = 1; !s; i++) {
+  try { s = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" } } }); }
+  catch (e) { console.log("session, essai", i, String(e).slice(0, 160)); if (i === 4) throw e; await dors(30000); }
+}
 const S = "/session/" + s.sessionId;
 console.log(JSON.stringify(s.capabilities));
 const js = (script) => wd("POST", S + "/execute/sync", { script: "return " + script, args: [] });

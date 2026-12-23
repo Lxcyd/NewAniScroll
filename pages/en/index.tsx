@@ -365,7 +365,7 @@ const STATUS_TAG: Record<string, { labelKey: string; dot: string }> = {
 
 /** La boite du heros : le fond, son double sous la barre et le contenu la partagent. */
 const HERO_BOX =
-  "relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full";
+  "as-hero-box as-bord-a-bord relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full";
 
 /** Le fond de la diapo : image, degrades, voile du defilement. */
 function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
@@ -722,7 +722,7 @@ function HeroBanner({
           as-calque-barre). `-z-10` la met sous les rangees, dans le plan de la
           page (`isolate` sur son conteneur). Pas de bord visible en bas : a
           2000 px le voile est plein depuis longtemps. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[2000px] overflow-clip" aria-hidden>
+      <div className="pointer-events-none as-coupe-bord absolute inset-x-0 top-0 -z-10 h-[2000px] overflow-clip" aria-hidden>
         <div className={`as-hero-fixe as-hero-accueil ${HERO_BOX}`}>
           <HeroFond active={active} covering={covering} preload={idx === 0} />
         </div>
@@ -789,7 +789,7 @@ function HeroBanner({
               (`text-lg` → 1.75rem). If this still reads unevenly, the value to
               tune is this one, and the reason it isn't a round number is the
               half-leading above. */}
-          <div className="flex w-full xl:w-[60%] lg:w-[65%] flex-col justify-end gap-8 pt-16 pb-2 pl-[7%] pr-8 max-lg:gap-4 max-lg:px-4 max-lg:pb-1">
+          <div className="as-bord-texte flex w-full xl:w-[60%] lg:w-[65%] flex-col justify-end gap-8 pt-16 pb-2 pl-[7%] pr-8 max-lg:gap-4 max-lg:px-4 max-lg:pb-1">
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               <m.div
                 key={`stack-${active.id}`}

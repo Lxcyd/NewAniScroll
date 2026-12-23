@@ -12,7 +12,7 @@ import { Bone } from "./Bone";
 export function HomeSkeleton() {
   return (
     <div className="as-bleed w-screen bg-primary">
-      <div className="relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full overflow-hidden">
+      <div className="as-hero-box as-bord-a-bord relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full overflow-hidden">
         <Bone className="absolute inset-0 !rounded-none !bg-white/[0.04]" />
         <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/30 to-transparent" />
         <div className="absolute bottom-[12%] left-[5%] flex w-[min(90%,560px)] flex-col gap-4">

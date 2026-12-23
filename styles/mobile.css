@@ -28,6 +28,8 @@
 :root {
   --as-nav-extra: 0px;
   --as-nav-h: 64px;
+  /* La barre d'onglets du bas, zone sure comprise. */
+  --as-tab-h: calc(60px + env(safe-area-inset-bottom, 0px));
 }
 @media (max-width: 1023px), (pointer: coarse) {
   :root {
@@ -117,6 +119,44 @@
   .as-fiche-sheet .w-screen {
     width: 100%;
   }
+  /* Les images, elles, vont d'un bord a l'autre de l'ecran. */
+  .as-bord-a-bord:not(.as-bord-a-bord .as-bord-a-bord) {
+    width: auto;
+    margin-inline: calc(-1 * env(safe-area-inset-left, 0px)) calc(-1 * env(safe-area-inset-right, 0px));
+  }
+  .as-bord-a-bord .as-bord-texte {
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+  .as-coupe-bord {
+    overflow-x: visible !important;
+  }
+  .as-bord-a-bord .as-hero-tools {
+    margin-right: env(safe-area-inset-right, 0px);
+  }
+  .as-bord-a-bord > .as-bord-dedans {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  /* 460 px de haut au moins, sur 390 d'ecran : les boutons passaient dessous. */
+  .as-hero-box {
+    height: calc(100dvh - var(--as-tab-h) - 24px);
+    min-height: 0;
+  }
+  /* Barre d'onglets compacte : icone et nom cote a cote. */
+  :root {
+    --as-tab-h: calc(44px + min(env(safe-area-inset-bottom, 0px), 10px));
+  }
+  .as-tabbar {
+    padding-bottom: min(env(safe-area-inset-bottom, 0px), 10px) !important;
+  }
+  .as-tabbar > ul {
+    height: 43px;
+    max-width: 680px;
+  }
+  .as-tabbar .as-tab {
+    flex-direction: row;
+    gap: 7px;
+  }
   .as-settings-bar,
   .as-fixed-head {
     padding-left: max(1rem, env(safe-area-inset-left)) !important;
@@ -157,11 +197,11 @@
 }
 @media (max-width: 1023px) {
   body.has-tabbar {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    padding-bottom: var(--as-tab-h);
   }
   /* Les boutons flottants (retour en haut, etc.) remontent au-dessus d'elle. */
   body.has-tabbar .as-above-tabbar {
-    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(16px + var(--as-tab-h)) !important;
   }
 }
 
@@ -818,7 +858,7 @@
   will-change: transform;
 }
 .as-fiche-sheet[data-pulled] .as-tabbar {
-  top: calc(100dvh - 60px - env(safe-area-inset-bottom));
+  top: calc(100dvh - var(--as-tab-h));
   bottom: auto;
 }
 /* `!important` : les fenetres posent `overflow` en style direct sur <body>, ce
@@ -1217,7 +1257,7 @@ body[data-fiche-tabs] {
    faisait passer le champ de discussion dessous. 30 px d'ecarts, 61 de barre. */
 @media (max-width: 1023px) and (orientation: portrait) {
   .as-party-box {
-    height: clamp(300px, calc(100dvh - var(--as-nav-h) - 56.25vw - 91px - env(safe-area-inset-bottom, 0px)), 520px);
+    height: clamp(300px, calc(100dvh - var(--as-nav-h) - 56.25vw - 31px - var(--as-tab-h)), 520px);
   }
 }
 @media (hover: none) and (pointer: coarse) {
@@ -1610,7 +1650,7 @@ body[data-fiche-tabs] {
     bottom: calc(16px + env(safe-area-inset-bottom)) !important;
   }
   body.has-tabbar .as-toast-page {
-    bottom: calc(72px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(12px + var(--as-tab-h)) !important;
   }
   .as-toast-page.is-lasting {
     z-index: 9999 !important;
@@ -1705,7 +1745,7 @@ body[data-fiche-tabs] {
   /* La case de musique au-dessus de la barre d'onglets. */
   body.has-tabbar .as-music-corner {
     right: 14px;
-    bottom: calc(74px + env(safe-area-inset-bottom));
+    bottom: calc(14px + var(--as-tab-h));
   }
 }
 @media (hover: none) and (pointer: coarse) {
@@ -2008,11 +2048,124 @@ body[data-fiche-tabs] {
    carte ou un onglet touche ne montrait rien avant l'ecran suivant (150 a 300 ms
    sur un telephone moyen). `:active` est peint sans attendre le JavaScript.
    `:where` : une opacite posee par le composant garde le dessus. Exclus : le
-   lecteur video et les voiles plein ecran qui ferment un panneau. */
+   lecteur video et les voiles plein ecran qui ferment un panneau.
+   Liens et cartes seulement : les boutons s'enfoncent (lib/mobile/pressFeedback),
+   les deux ensemble faisaient double emploi. */
 @media (hover: none) and (pointer: coarse) {
-  :where(a[href], button, [role="button"], [role="tab"], [role="option"], [role="menuitem"], summary):where(
-      :not(:disabled, [aria-disabled="true"], .fixed.inset-0, .absolute.inset-0, media-player *)
+  :where(a[href], [role="option"], [role="menuitem"], summary):where(
+      :not([aria-disabled="true"], .as-press, .fixed.inset-0, .absolute.inset-0, media-player *)
     ):active {
     opacity: 0.62;
+  }
+}
+
+/* ── Rotation (lib/mobile/viewport.ts) ──────────────────────────────────────
+   Le temps que l'ecran annonce sa taille definitive, on ne montre pas la page
+   qui se recompose. */
+@media (max-width: 1366px) and (pointer: coarse) {
+  body {
+    transition: opacity 180ms ease-out;
+  }
+  html[data-tourne] body {
+    opacity: 0;
+    transition: none;
+  }
+}
+
+/* ── Bande-annonce au doigt (components/anime/v2/TrailerTile.tsx) ─────────── */
+/* Avant la lecture, le doigt traverse nos commandes jusqu'a l'iframe. */
+.as-trailer-direct * {
+  pointer-events: none !important;
+}
+.as-trailer-direct iframe.vds-youtube {
+  pointer-events: auto !important;
+}
+.as-trailer-son {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  z-index: 20;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.94);
+  color: #0d0e12;
+  font: 700 15px/1 var(--font-karla, Karla), sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.as-trailer-halo {
+  position: absolute;
+  inset: -14px -10px;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  filter: blur(26px) saturate(1.25);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ── Mouvements d'application (lib/mobile/pageMotion.ts, pullRefresh.ts) ──── */
+@keyframes as-tab-pop {
+  0% { transform: scale(0.78); }
+  55% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-navigue] .as-tab[aria-current="page"] > svg {
+    animation: as-tab-pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+.as-pull {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) - 44px);
+  z-index: 950;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  place-items: center;
+  border-radius: 999px;
+  background: #22222c;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  color: rgb(255 255 255 / 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+.as-pull svg {
+  width: 20px;
+  height: 20px;
+}
+.as-pull[data-pret] {
+  color: var(--brand-primary, #e94560);
+}
+.as-pull[data-tourne] svg {
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Fiche sur tablette (components/anime/v2/Hero.tsx) ──────────────────────
+   Trois colonnes ne laissaient que 100 px au titre : les boutons passent sous
+   lui, a cote de l'affiche. */
+@media (max-width: 1023px) {
+  .anime-hero-grid {
+    grid-template-columns: 240px minmax(0, 1fr) !important;
+    grid-template-rows: 1fr auto;
+  }
+  .anime-hero-grid > :first-child {
+    grid-row: 1 / 3;
+  }
+}
+
+/* Menu du lecteur pas encore initialise : ni visible, ni sous le doigt. */
+@media (pointer: coarse) {
+  .vds-video-layout > .vds-menu-items:not([aria-hidden]) {
+    display: none !important;
   }
 }

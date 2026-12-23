@@ -44,7 +44,9 @@ jobs:
         run: |
           (cd site && npx next start -p 3124 > ../serveur.log 2>&1 &)
           sleep 6
-          node banc/tools/ios/fiche.mjs http://localhost:3124 ${{ matrix.nom }}
+          node banc/tools/ios/fiche.mjs http://localhost:3124 ${{ matrix.nom }} || rate=1
+          node banc/tools/ios/trailer.mjs http://localhost:3124 || rate=1
+          exit ${rate:-0}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "ios-${{ matrix.nom }}", path: ios, retention-days: 3 }

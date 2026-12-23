@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 12 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 13 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-23 — **Interface d'application, lots 3 à 7** : rotation à source unique, graphe virtualisé, bande-annonce avec le son au premier appui, lumières légères, arrivée de page, tirer pour rafraîchir
 - 2026-12-23 — **Interface d'application, lot 1** : plus de barre du haut sous 1024 px, onglets Ma liste et Profil, menu du profil, `--as-nav-extra` négatif, geste continu des panneaux
 - 2026-12-23 — **Deuxième passe, lot G : la réponse à l'appui** : écran suivant peint avant le montage de la page (`installPaintFirst`), `:active` au doigt, vignette de bande-annonce différée, `start_url` `/en`
 - 2026-12-22 — **Deuxième passe, lots B et C** : graphe des écrans `docs/mobile/SITE.md` contrôlé en CI, `mobile-panneaux.mjs`, 22 teintes Tailwind sans effet, service worker allégé de 3,1 Mo

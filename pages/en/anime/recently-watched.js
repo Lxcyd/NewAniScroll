@@ -153,7 +153,7 @@ export default function RecentlyWatched() {
 
       <div className="as-bleed min-h-screen w-full relative pb-16">
         {/* ── Hero header ───────────────────────────────────────────────── */}
-        <div className="relative overflow-hidden border-b border-white/10">
+        <div className="as-bord-a-bord relative overflow-hidden border-b border-white/10">
           {/* Accent wash background */}
           <div
             className="absolute inset-0 -z-10"
@@ -162,7 +162,7 @@ export default function RecentlyWatched() {
                 "radial-gradient(1200px 400px at 15% -20%, color-mix(in srgb, var(--brand-primary, #E94560) 22%, transparent), transparent 70%)",
             }}
           />
-          <div className="max-w-screen-2xl mx-auto px-4 md:px-8 pt-[calc(0.75rem+var(--as-nav-h))] lg:pt-[calc(6rem+var(--as-nav-extra))] pb-7">
+          <div className="as-bord-texte max-w-screen-2xl mx-auto px-4 md:px-8 pt-[calc(0.75rem+var(--as-nav-h))] lg:pt-[calc(6rem+var(--as-nav-extra))] pb-7">
             <Link
               href="/en"
               className="as-touch-44 inline-flex gap-1.5 items-center font-karla text-sm text-gray-400 hover:text-white transition-colors mb-5"

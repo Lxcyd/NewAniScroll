@@ -40,8 +40,8 @@ const V = "document.querySelector('[data-media-player] video')";
 const PLEIN = "document.querySelector('[data-media-player]')?.hasAttribute('data-fullscreen')";
 const COMMANDES = "document.querySelector('[data-media-player] .vds-controls')?.hasAttribute('data-visible')";
 const MENU = "document.querySelector('.vds-menu-items:not([data-submenu])[aria-hidden=false]')";
-const ouvre = async (t, v) => {
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
+const ouvre = async (t, v, lumiere = false) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: lumiere ? FAUX.replace('"ambient_lights","false"', '"ambient_lights","true"') : FAUX });
   await t.va(`${BASE}/en/anime/watch/154587/watch?id=megaplay-154587-2&num=2`);
   v("la video se charge", await t.attends(`${V}?.readyState>=2`, 22000));
   await t.lis(`(${V}.muted=true,${V}.play().catch(()=>{}),0)`);
@@ -74,10 +74,11 @@ const gestes = async (t, v) => {
   await dors(300);
   let a = await temps(t);
   await tape(t, c.x + c.w * 0.85, milieu); await dors(110); await tape(t, c.x + c.w * 0.85, milieu); await dors(150);
-  await photo(t, "saut");
   v("l'indication de saut s'affiche", await t.lis("!!document.querySelector('.as-gest-jump[data-side=right]')"));
   await dors(150);
   await tape(t, c.x + c.w * 0.85, milieu); await dors(500);
+  // Pas avant : une capture entre deux appuis depasse le delai du geste.
+  await photo(t, "saut");
   let d = (await temps(t)) - a;
   v("double appui a droite, puis un de plus : +20 s", d > 19 && d < 21, d);
   v("et pas de plein ecran", !(await t.lis(PLEIN)));
@@ -278,7 +279,36 @@ const tablette = async (t, v) => {
 tablette.options = { w: 820, h: 1180 };
 
 const seul = process.env.SEUL?.split(",");
-const tous = { gestes, menus, plein, autour, salon, tablette };
+/* Les lumieres d'ambiance au doigt (components/watch/primary/AmbiantLeger.tsx). */
+const lumieres = async (t, v) => {
+  await ouvre(t, v, true);
+  const C = "document.querySelector('.as-ambiant-leger')";
+  v("le moteur leger est la, pas celui du PC", await t.attends(C, 6000) && !(await t.lis("!!document.querySelector('.ambientlight__projector')")));
+  await t.lis(`(${V}.muted=true,${V}.play(),0)`);
+  v("la lumiere s'allume", await t.attends(`${C}.style.opacity==='1'`, 6000));
+  await dors(2500);
+  await photo(t, "lumieres");
+  const EMPREINTE = `(()=>{const d=${C}.getContext('2d').getImageData(0,0,80,64).data;let s=0;for(let i=0;i<d.length;i+=4)s=(s*31+d[i]+d[i+1]*3+d[i+3]*7)>>>0;return s})()`;
+  const a = await t.lis(EMPREINTE);
+  await dors(1200);
+  v("elle suit la video", (await t.lis(EMPREINTE)) !== a);
+  v("les bords sont transparents", await t.lis(`(()=>{const c=${C}.getContext('2d');return [[0,0],[79,0],[0,63],[40,0],[0,32]].every(([x,y])=>c.getImageData(x,y,1,1).data[3]<14)})()`));
+  await t.lis(`(${V}.pause(),0)`);
+  await dors(1800);
+  const dessins = await t.lis(`new Promise(ok=>{const p=CanvasRenderingContext2D.prototype,o=p.drawImage;let n=0;p.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{p.drawImage=o;ok(n)},1200)})`);
+  v("en pause, plus rien n'est dessine", dessins === 0, dessins);
+  const B = `(()=>{const r=${C}.getBoundingClientRect(),q=document.querySelector('[data-media-player]').getBoundingClientRect();return [r.left-q.left,r.top-q.top,r.width-q.width,r.height-q.height].map(Math.round).join()})()`;
+  const avant = await t.lis(B);
+  for (const [w, h] of [[844, 390], [390, 844]]) {
+    await t.cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true, screenWidth: w, screenHeight: h });
+    await dors(1400);
+    if (w > h) await photo(t, "lumieres-couche");
+  }
+  v("apres rotation, elle entoure toujours le lecteur", (await t.lis(B)) === avant, [avant, await t.lis(B)]);
+  v("elle ne fait pas deborder la page", (await t.lis("document.documentElement.scrollWidth")) <= t.w);
+};
+
+const tous = { lumieres, gestes, menus, plein, autour, salon, tablette };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

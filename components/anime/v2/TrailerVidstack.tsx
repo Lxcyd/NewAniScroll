@@ -46,6 +46,8 @@ export default function TrailerVidstack({
   title,
   poster,
   autoPlay,
+  muet = false,
+  direct = false,
   zoom = 1,
   onPlaying,
   onAutoPlayFail,
@@ -55,6 +57,10 @@ export default function TrailerVidstack({
   title: string;
   poster?: string | null;
   autoPlay: boolean;
+  /** Au doigt, depart sans le son : le seul que Safari accepte de lui-meme. */
+  muet?: boolean;
+  /** Au doigt, avant la lecture : le doigt atteint l'iframe (TrailerTile). */
+  direct?: boolean;
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;
   onPlaying: (playing: boolean) => void;
@@ -69,12 +75,13 @@ export default function TrailerVidstack({
   return (
     <MediaPlayer
       ref={playerRef as any}
-      className="vds-player as-trailer-player h-full w-full"
+      className={`vds-player as-trailer-player h-full w-full${direct ? " as-trailer-direct" : ""}`}
       style={{ "--as-yt-zoom": zoom }}
       src={`youtube/${ytId}`}
       title={title}
       poster={poster || undefined}
       autoplay={autoPlay}
+      muted={muet || undefined}
       playsinline
       load="eager"
       onAutoplayFail={onAutoPlayFail}

@@ -1300,14 +1300,14 @@ export default function ProfileHero({
         {/* Telephone : la banniere entiere commence sous la barre du site ; la
             meme image, floue, remplit le haut de l'ecran (styles/mobile.css). */}
         {bandStyle && !studio && banner.url && banner.kind !== "video" ? (
-          <div aria-hidden className="as-hero-above hidden max-lg:block">
+          <div aria-hidden className="as-hero-above as-bord-a-bord hidden max-lg:block">
             <div style={{ backgroundImage: `url(${JSON.stringify(banner.url)})` }} />
           </div>
         ) : null}
       <div
         className={`relative w-full overflow-hidden ${
           asPage ? "as-hero-band" : "as-hero-band-slim"
-        }${bandStyle ? " as-hero-measured" : ""}`}
+        }${bandStyle ? " as-hero-measured" : ""}${studio ? "" : " as-bord-a-bord"}`}
         /* `svh` : la hauteur de l'écran barre d'adresse comprise, sinon sur un
            téléphone le bas de l'identité passe sous la barre au chargement.
            MOINS 6,5 rem : les onglets dépassent en bas du premier écran et
@@ -1392,7 +1392,7 @@ export default function ProfileHero({
             fait exception : son avatar doit MORDRE sur le bord de la plaque, ce
             qui n'est possible qu'en le rendant sous elle. */}
         {onArtwork && !asColumn && !medallion ? (
-          <div className="absolute inset-x-0 bottom-0 z-10">{identity}</div>
+          <div className="as-bord-dedans absolute inset-x-0 bottom-0 z-10">{identity}</div>
         ) : null}
       </div>
 

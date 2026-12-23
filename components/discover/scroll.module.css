@@ -1374,7 +1374,7 @@
    recouvrait les boutons Infos et Regarder. La page s'arrete au-dessus. */
 @media (max-width: 1023px) {
   .app {
-    height: calc(100dvh - 60px - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--as-tab-h));
   }
   .contentWrapper {
     padding-top: calc(var(--as-nav-h) + 8px);
@@ -1389,7 +1389,16 @@
     align-items: center;
     gap: 28px;
     max-width: 720px;
-    padding: calc(var(--as-nav-h) + 4px) 24px 12px;
+    padding: calc(var(--as-nav-h) + 12px) 24px 12px;
+  }
+  .app .swsetOpenBtn {
+    right: max(16px, env(safe-area-inset-right));
+  }
+  .app .forYouBtn {
+    right: calc(max(16px, env(safe-area-inset-right)) + 52px);
+  }
+  .app .undoBadge {
+    right: calc(max(16px, env(safe-area-inset-right)) + 108px);
   }
   .imageSection {
     flex: 0 0 auto;

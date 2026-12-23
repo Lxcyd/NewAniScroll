@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -925,7 +925,8 @@ export default function WidgetGrid({
           const id = queue.shift();
           if (id) {
             wave.current?.add(id);
-            waveTick((n) => n + 1);
+            // Interruptible : le doigt passe avant un bloc qui se monte.
+            startTransition(() => waveTick((n) => n + 1));
           }
           if (queue.length) pump();
         }, 0);

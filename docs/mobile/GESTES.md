@@ -36,7 +36,19 @@ couche pousse une entrée d'historique, et le geste natif la retire.
 
 Un écouteur pour tout le site, sur la propriété `scale` : les `transform` et les
 transitions du bouton ne sont pas touchés. `data-no-press` l'exclut, `as-press`
-l'ajoute à un lien. Au-delà de 120 px de haut, rien ne bouge.
+l'ajoute à un lien. Au-delà de 120 px de haut, rien ne bouge. Les liens et les
+cartes s'assombrissent (`:active`, `mobile.css`) : jamais les deux à la fois.
+
+## Rotation
+
+`lib/mobile/viewport.ts` attend la taille définitive, puis envoie **un seul**
+`resize` : un composant qui mesure s'abonne à `resize`, sans minuterie à lui. Une
+hauteur se donne en CSS (`dvh`, `--as-tab-h`, `--as-nav-h`) quand c'est possible.
+Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
+
+## Tirer pour rafraîchir
+
+Accueil, programme, profil, depuis l'icône d'accueil iOS. `data-no-pull` l'exclut.
 
 ## Le lecteur
 

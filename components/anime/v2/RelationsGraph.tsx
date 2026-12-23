@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  startTransition,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -669,6 +670,9 @@ const formatName = (f: string) => {
  * unticking the last value and "showing everything" are the same state, and
  * without a row to press you can only reach it by unticking one by one.
  */
+/** Jusqu'a ce nombre de cartes, le plateau est dessine en entier au doigt. */
+const GRAPH_ENTIER_MAX = 12;
+
 /** Stands in for the "All" row, which has no value of its own to be keyed on. */
 const ALL_ROW = "__all__";
 
@@ -841,7 +845,7 @@ export default function RelationsGraph({
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          setApproche(true);
+          startTransition(() => setApproche(true));
           io.disconnect();
         }
       },
@@ -1041,7 +1045,21 @@ export default function RelationsGraph({
   // Every other way the view moves — the fit, a search re-centring, a resize —
   // still goes through state, and the live position follows it. Only a pan in
   // progress owns this ref, so its own writes are not overwritten mid-gesture.
-  if (!drag.current) liveOffset.current = offset;
+  // Au doigt, l'elan et le pincement aussi (`gesteRef`).
+  const gesteRef = useRef(false);
+  const liveScale = useRef(scale);
+  if (!drag.current && !gesteRef.current) {
+    liveOffset.current = offset;
+    liveScale.current = scale;
+  }
+  /**
+   * AU DOIGT, SEULES LES CARTES PROCHES DE L'ECRAN EXISTENT (23/12/2026, Luc :
+   * « on a du mal a scroller »). Le plateau de One Piece fait plusieurs milliers
+   * de pixels : porte par la puce graphique en entier, il saturait la memoire de
+   * l'iPhone, et repeint a chaque image, il trainait derriere le doigt. En
+   * coordonnees du plateau ; `null` = tout (souris, petit plateau).
+   */
+  const [fenetre, setFenetre] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** Cleared whenever the board changes size, so the fit runs again. */
   const fittedFor = useRef<string>("");
   /**
@@ -1730,7 +1748,10 @@ export default function RelationsGraph({
       // clamped zoom with an unclamped offset moves the board by a factor it
       // was never scaled by, and the view slides off the corner.
       const s = scaleRef.current;
-      const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s * Math.min(w / prev.w, h / prev.h)));
+      /* Au doigt, le zoom ne change qu'aux doigts : une rotation (en deux temps,
+         l'en-tete se replie apres) retrecissait le plateau a l'aller ET au
+         retour. */
+      const next = touch ? s : Math.min(MAX_SCALE, Math.max(MIN_SCALE, s * Math.min(w / prev.w, h / prev.h)));
       const k = next / s;
       const o = liveOffset.current;
       const framed = {
@@ -1747,7 +1768,7 @@ export default function RelationsGraph({
     // box and the overlay, so the observer has to follow that move — and
     // `mounted` for the same reason as the wheel below: there is no canvas to
     // observe on the pass before it flips.
-  }, [active, open, mounted]);
+  }, [active, open, mounted, touch]);
 
   /**
    * Wheel-to-zoom, bound by hand so it can refuse the page its scroll.
@@ -2247,29 +2268,99 @@ export default function RelationsGraph({
   const trail = useRef<{ t: number; x: number; y: number }[]>([]);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const glideId = useRef(0);
+  /** Le geste (ou son elan) commence et finit : une couche a part pendant qu'il
+   *  dure, et un rendu net a la fin. */
+  const geste = (v: boolean) => {
+    gesteRef.current = v;
+    if (boardRef.current) boardRef.current.style.willChange = v ? "transform" : "";
+  };
+  /** La fenetre de cartes a dessiner autour de la vue. On ne la change que si la
+   *  vue approche de son bord : un rendu de quelques cartes, de loin en loin. */
+  const fenetreRef = useRef(fenetre);
+  fenetreRef.current = fenetre;
+  const suisVue = () => {
+    const box = viewport.current ?? { w: canvasRef.current?.clientWidth ?? 0, h: canvasRef.current?.clientHeight ?? 0 };
+    if (!touch || nodes.length <= GRAPH_ENTIER_MAX || !box.w || !box.h) {
+      if (fenetreRef.current) setFenetre(null);
+      return;
+    }
+    const s = liveScale.current;
+    const o = liveOffset.current;
+    const vue = (m: number) => ({
+      x0: (-o.x - box.w * m) / s,
+      y0: (-o.y - box.h * m) / s,
+      x1: (-o.x + box.w * (1 + m)) / s,
+      y1: (-o.y + box.h * (1 + m)) / s,
+    });
+    const f = fenetreRef.current;
+    const v = vue(0.2);
+    const large = f && f.x1 - f.x0 > ((box.w * 2.2) / s) * 1.7;
+    if (f && !large && f.x0 <= v.x0 && f.y0 <= v.y0 && f.x1 >= v.x1 && f.y1 >= v.y1) return;
+    fenetreRef.current = vue(0.6);
+    setFenetre(fenetreRef.current);
+  };
+  /* Avant la peinture, a chaque rendu : ne coute qu'une comparaison. */
+  useIsoLayoutEffect(() => {
+    if (active && !gesteRef.current) suisVue();
+  });
+  /** UN dessin par image, quel que soit le rythme du doigt. */
+  const dessinId = useRef(0);
+  const dessine = () => {
+    if (dessinId.current) return;
+    dessinId.current = requestAnimationFrame(() => {
+      dessinId.current = 0;
+      if (boardRef.current) boardRef.current.style.transform = boardTransform(liveOffset.current, liveScale.current);
+      suisVue();
+    });
+  };
+  /** Jusqu'ou le plateau peut aller : son bord s'arrete au milieu de l'ecran. */
+  const bornes = (s: number) => {
+    const w = viewport.current?.w ?? 0;
+    const h = viewport.current?.h ?? 0;
+    return { x0: w / 2 - (width + PAD * 2) * s, x1: w / 2, y0: h / 2 - (height + PAD * 2) * s, y1: h / 2 };
+  };
+  const borne = (o: { x: number; y: number }, s: number) => {
+    const b = bornes(s);
+    return { x: Math.min(b.x1, Math.max(b.x0, o.x)), y: Math.min(b.y1, Math.max(b.y0, o.y)) };
+  };
   /** Arrete l'elan la ou il en est, et publie cette position. */
   const stopGlide = () => {
     if (!glideId.current) return;
     cancelAnimationFrame(glideId.current);
     glideId.current = 0;
+    geste(false);
     setOffset(liveOffset.current);
   };
-  useEffect(() => () => cancelAnimationFrame(glideId.current), [open]);
+  useEffect(() => () => {
+    cancelAnimationFrame(glideId.current);
+    cancelAnimationFrame(dessinId.current);
+    glideId.current = 0;
+    dessinId.current = 0;
+    gesteRef.current = false;
+  }, [open]);
+  /** L'elan, puis le retour elastique si le plateau a depasse son bord. */
   const glide = (vx: number, vy: number) => {
     let before = performance.now();
+    geste(true);
     const step = (now: number) => {
-      const dt = Math.min(32, now - before);
+      const dt = Math.min(32, Math.max(1, now - before));
       before = now;
       const o = liveOffset.current;
-      const next = { x: o.x + vx * dt, y: o.y + vy * dt };
+      const dedans = borne(o, liveScale.current);
+      const hx = dedans.x - o.x;
+      const hy = dedans.y - o.y;
+      const rappel = 1 - Math.exp(-dt / 90);
+      const next = { x: o.x + vx * dt + hx * rappel, y: o.y + vy * dt + hy * rappel };
       liveOffset.current = next;
-      if (boardRef.current) boardRef.current.style.transform = boardTransform(next, scaleRef.current);
-      const k = Math.exp(-dt / 240);
-      vx *= k;
-      vy *= k;
-      if (Math.hypot(vx, vy) > 0.03) glideId.current = requestAnimationFrame(step);
+      if (boardRef.current) boardRef.current.style.transform = boardTransform(next, liveScale.current);
+      suisVue();
+      // Freine bien plus fort passe le bord.
+      vx *= Math.exp(-dt / (hx ? 45 : 325));
+      vy *= Math.exp(-dt / (hy ? 45 : 325));
+      if (Math.hypot(vx, vy) > 0.02 || Math.hypot(hx, hy) > 0.5) glideId.current = requestAnimationFrame(step);
       else {
         glideId.current = 0;
+        geste(false);
         setOffset(liveOffset.current);
       }
     };
@@ -2298,6 +2389,7 @@ export default function RelationsGraph({
         const g = pinchGeom();
         const s = scaleRef.current;
         const o = liveOffset.current;
+        geste(true);
         pinch.current = { d0: g.d, s0: s, bx: (g.mx - o.x) / s, by: (g.my - o.y) / s, s };
         drag.current = null;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -2330,13 +2422,15 @@ export default function RelationsGraph({
         const next = { x: g.mx - p.bx * s, y: g.my - p.by * s };
         p.s = s;
         liveOffset.current = next;
+        liveScale.current = s;
         touchPanned.current = true;
-        if (boardRef.current) boardRef.current.style.transform = boardTransform(next, s);
+        dessine();
         return;
       }
       if (drag.current && !touchPanned.current) {
         if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) <= 8) return;
         touchPanned.current = true;
+        geste(true);
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         // Repartir d'ici : le plateau ne saute pas des 8 px du seuil.
         drag.current.x = e.clientX;
@@ -2349,6 +2443,13 @@ export default function RelationsGraph({
       x: drag.current.ox + (e.clientX - drag.current.x),
       y: drag.current.oy + (e.clientY - drag.current.y),
     };
+    if (e.pointerType === "touch") {
+      // Passe le bord, le plateau resiste.
+      const b = borne(next, liveScale.current);
+      liveOffset.current = { x: b.x + (next.x - b.x) * 0.35, y: b.y + (next.y - b.y) * 0.35 };
+      dessine();
+      return;
+    }
     liveOffset.current = next;
     // Straight to the element. The board is one transformed div, so this is the
     // whole of what a pan changes — see boardRef.
@@ -2364,6 +2465,8 @@ export default function RelationsGraph({
         pinch.current = null;
         drag.current = null;
         touchedView.current = true;
+        geste(false);
+        liveOffset.current = borne(liveOffset.current, p.s);
         setScale(p.s);
         setOffset(liveOffset.current);
         setDragging(false);
@@ -2372,7 +2475,6 @@ export default function RelationsGraph({
       const moved = !!drag.current && touchPanned.current;
       drag.current = null;
       if (moved) {
-        setOffset(liveOffset.current);
         touchedView.current = true;
         const first = trail.current[0];
         const dt = e.timeStamp - (first?.t ?? 0);
@@ -2380,8 +2482,13 @@ export default function RelationsGraph({
         if (e.type === "pointerup" && first && dt > 8 && dt < 120) {
           const vx = (e.clientX - first.x) / dt;
           const vy = (e.clientY - first.y) / dt;
-          if (Math.hypot(vx, vy) > 0.15) glide(vx, vy);
+          // `glide` publie la position a l'arrivee : aucun rendu au lacher.
+          if (Math.hypot(vx, vy) > 0.15) return glide(vx, vy);
         }
+        const b = borne(liveOffset.current, liveScale.current);
+        if (Math.hypot(b.x - liveOffset.current.x, b.y - liveOffset.current.y) > 1) return glide(0, 0);
+        geste(false);
+        setOffset(liveOffset.current);
         return;
       }
       // Double appui a cote d'une carte : se rapprocher du point touche.
@@ -2418,18 +2525,43 @@ export default function RelationsGraph({
    * the time. Everything the tree reads is a dependency below; a value
    * missing from that list would freeze the picture it belongs to.
    */
+  const dansFenetre = (n?: GNode) => {
+    if (!n) return false;
+    if (!fenetre) return !touch || nodes.length <= GRAPH_ENTIER_MAX;
+    const p = posOf(n);
+    const x = p.x + PAD;
+    const y = p.y + PAD;
+    return x < fenetre.x1 && x + n.w > fenetre.x0 && y < fenetre.y1 && y + n.h > fenetre.y0;
+  };
+  /** Une ligne se dessine si le rectangle entre ses deux cartes touche la vue. */
+  const ligneVisible = (e: GEdge) => {
+    if (!fenetre) return !touch || nodes.length <= GRAPH_ENTIER_MAX;
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) return false;
+    const pa = posOf(a);
+    const pb = posOf(b);
+    return (
+      Math.min(pa.x, pb.x) + PAD < fenetre.x1 &&
+      Math.max(pa.x + a.w, pb.x + b.w) + PAD > fenetre.x0 &&
+      Math.min(pa.y, pb.y) + PAD < fenetre.y1 &&
+      Math.max(pa.y + a.h, pb.y + b.h) + PAD > fenetre.y0
+    );
+  };
+  /** Dans la page et au doigt, le plateau est un apercu : un appui l'agrandit. */
+  const apercu = touch && !!embedded && !open;
   const boardContent = useMemo(
     () => (
       <>
         {/* Edges under the nodes, so a line reaching a card disappears
             behind it rather than crossing it. Dashed, like Hayase's. */}
         <svg
-          width={width + PAD * 2}
-          height={height + PAD * 2}
+          width={touch ? 1 : width + PAD * 2}
+          height={touch ? 1 : height + PAD * 2}
           style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}
         >
           {edges.map((e, i) => {
-            const p = edgeGeom(e);
+            const p = ligneVisible(e) ? edgeGeom(e) : null;
             if (!p) return null;
             const d = p.d;
             const touches = near ? e.from === hover || e.to === hover : null;
@@ -2456,7 +2588,7 @@ export default function RelationsGraph({
             view: an unlabelled edge says two things are related, which the
             list already said. */}
         {edges.map((e, i) => {
-          const p = edgeGeom(e);
+          const p = ligneVisible(e) ? edgeGeom(e) : null;
           if (!p) return null;
           // The middle of the line, always. The control points sit level
           // with their own ends, so the curve's midpoint IS the midpoint of
@@ -2500,6 +2632,7 @@ export default function RelationsGraph({
         })}
 
         {nodes.map((n) => {
+          if (!dansFenetre(n)) return null;
           const step = chain?.order.get(n.id);
           const lit = step !== undefined;
           const isSelected = n.id === selected;
@@ -2554,6 +2687,12 @@ export default function RelationsGraph({
               onPointerMove={onNodePointerMove}
               onPointerUp={onNodePointerUp}
               onClick={(ev: React.MouseEvent) => {
+                if (apercu) {
+                  // L'appui remonte au plateau, qui s'agrandit.
+                  noFichePopup(ev);
+                  ev.preventDefault();
+                  return;
+                }
                 // Nothing to navigate to, so nothing to guard or announce.
                 if (n.manga) return;
                 // A card that was just dragged must not navigate — nor one the
@@ -2733,6 +2872,8 @@ export default function RelationsGraph({
       open,
       width,
       height,
+      fenetre,
+      apercu,
       t,
     ],
   );
@@ -2982,6 +3123,10 @@ export default function RelationsGraph({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onClick={(e) => {
+          if (!apercu || touchPanned.current || !nodes.length || (e.target as Element).closest("button, .as-graph-controls")) return;
+          onExpand?.();
+        }}
         data-no-swipe=""
         onPointerEnter={() => {
           if (dwell.current == null) dwell.current = window.setTimeout(() => preloadRef.current(), GRAPH_DWELL_MS);
@@ -3018,11 +3163,13 @@ export default function RelationsGraph({
               // The live position, not the committed one: a render landing mid-
               // pan (a hover, a search keystroke) must not snap the board back
               // to where the gesture started.
-              transform: boardTransform(liveOffset.current, scale),
+              transform: boardTransform(liveOffset.current, gesteRef.current ? liveScale.current : scale),
               transformOrigin: "0 0",
               position: "relative",
-              width: width + PAD * 2,
-              height: height + PAD * 2,
+              // Au doigt, la couche graphique ne couvre que les cartes dessinees.
+              width: touch ? 1 : width + PAD * 2,
+              height: touch ? 1 : height + PAD * 2,
+              ...(gesteRef.current ? { willChange: "transform" } : null),
             }}
           >
             {boardContent}

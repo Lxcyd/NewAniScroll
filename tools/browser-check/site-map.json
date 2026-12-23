@@ -1,10 +1,19 @@
 {
- "accueil": "vu", "fiche": "vu", "manga": "vu", "lecture": "vu, sans vraie vidéo (banc local)", "populaires": "vu", "tendances": "vu (même page que Populaires)", "recents": "vu", "vus": "vu", "recherche": "vu", "programme": "vu", "decouvrir": "vu",
- "maliste": "vu", "reglages": "vu, en invité", "anilist": "vu", "motdepasse": "vu", "apropos": "vu", "contact": "vu", "dmca": "vu", "sources": "vu", "retire": "vu", "introuvable": "vu", "horsligne": "vu", "labo": "vu", "racine": "redirection, rien à voir",
- "components/auth/AuthModal.tsx": "vu", "components/shared/NotificationBell.tsx": "vu", "components/shared/ChangelogModal.tsx": "vu", "components/shared/ReportModal.tsx": "vu", "components/shared/AchievementToast.tsx": "vu", "components/shared/listEditor.tsx": "vu",
- "components/home/historyOptions.js": "vu", "components/search/TouchFilters.tsx": "vu", "components/discover/ForYouPanel.tsx": "vu, vide (sans compte)", "components/discover/ScrollerSettingsPanel.tsx": "vu",
- "components/anime/v2/Episodes.tsx": "vu", "components/anime/v2/RelationsGraph.tsx": "vu", "components/anime/v2/Artworks.tsx": "vu",
- "components/profile/ListSortFilter.tsx": "vu", "components/profile/ListManager.tsx": "vu", "components/profile/ProfileList.tsx": "vu", "components/profile/ProfileBadges.tsx": "vu",
- "components/watch/primary/LangPreferenceModal.tsx": "vu", "components/watch/primary/ShortcutEditor.tsx": "vu", "pages/en/settings.tsx": "vu",
- "components/shared/HoverVolume.tsx": "sans objet : PC seulement"
+  "accueil": "vu", "fiche": "vu", "manga": "vu", "lecture": "vu, sans vraie vidéo (banc local)", "populaires": "vu",
+  "tendances": "vu (même page que Populaires)", "recents": "vu", "vus": "vu", "recherche": "vu", "programme": "vu", "decouvrir": "vu",
+  "maliste": "vu", "reglages": "vu, en invité", "anilist": "vu", "motdepasse": "vu", "apropos": "vu", "contact": "vu", "dmca": "vu", "sources": "vu",
+  "retire": "vu", "introuvable": "vu", "horsligne": "vu", "labo": "vu", "racine": "redirection, rien à voir", "components/auth/AuthModal.tsx": "vu",
+  "components/shared/NotificationBell.tsx": "vu", "components/shared/ChangelogModal.tsx": "vu", "components/shared/ReportModal.tsx": "vu",
+  "components/shared/AchievementToast.tsx": "vu", "components/shared/listEditor.tsx": "vu", "components/home/historyOptions.js": "vu",
+  "components/search/TouchFilters.tsx": "vu", "components/discover/ForYouPanel.tsx": "vu, vide (sans compte)",
+  "components/discover/ScrollerSettingsPanel.tsx": "vu", "components/anime/v2/Episodes.tsx": "vu", "components/anime/v2/RelationsGraph.tsx": "vu",
+  "components/anime/v2/Artworks.tsx": "vu", "components/profile/ListSortFilter.tsx": "vu", "components/profile/ListManager.tsx": "vu",
+  "components/profile/ProfileList.tsx": "vu", "components/profile/ProfileBadges.tsx": "vu", "components/watch/primary/LangPreferenceModal.tsx": "vu",
+  "components/watch/primary/ShortcutEditor.tsx": "vu", "pages/en/settings.tsx": "vu",
+  "components/shared/HoverVolume.tsx": "sans objet : PC seulement", "components/fiche/FicheSheet.tsx": "vu",
+  "components/shared/searchPalette.tsx": "vu", "components/shared/mobile/AccountSheet.tsx": "vu", "components/anime/v2/ScoresTab.tsx": "vu",
+  "components/anime/v2/TrailerVidstack.tsx": "vu", "components/profile/BannerStudio.tsx": "vu", "components/profile/StudioTour.tsx": "vu",
+  "components/profile/WidgetGrid.tsx": "vu", "components/profile/BlockLibrary.tsx": "vu", "components/watch/primary/UniversalPlayer.tsx": "vu",
+  "components/watch/primary/SkipOverlay.tsx": "vu", "components/watch/secondary/episodeLists.tsx": "vu",
+  "components/watch/party/WatchPartyPanel.tsx": "vu", "components/watch/party/EmojiButton.tsx": "vu", "components/anime/v2/OpEdPanel.tsx": "vu"
 }

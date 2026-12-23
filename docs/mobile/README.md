@@ -91,6 +91,8 @@ node tools/browser-check/mobile-lecteur.mjs http://localhost:3124 captures # lec
 node tools/browser-check/mobile-listes.mjs http://localhost:3124 captures  # accueil, recherche, programme, listes, ~70 s
 node tools/browser-check/mobile-profil.mjs http://localhost:3124 captures  # profil, badges, studio (3 formats), ~90 s
 node tools/browser-check/mobile-reglages.mjs http://localhost:3124 captures # réglages, compte, pages fixes, ~90 s
+node tools/browser-check/mobile-rotation.mjs http://localhost:3124 captures  # portrait, paysage, portrait : mêmes mesures ; par groupes de 8
+node tools/browser-check/mobile-graphe.mjs http://localhost:3124 captures    # graphe plein écran, processeur ×4, rotation
 node tools/browser-check/mobile-budget.mjs http://localhost:3124            # fluidité, flous, appui, processeur ×4
 node tools/checks/check-mobile.mjs                                         # garde-fou
 ```

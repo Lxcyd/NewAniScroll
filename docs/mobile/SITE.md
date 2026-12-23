@@ -153,9 +153,9 @@ flowchart LR
 
 | Panneau | Ouvert depuis | Mobile |
 | --- | --- | --- |
-| [Fiche en panneau](../../components/fiche/FicheSheet.tsx) | toute carte | à revoir |
-| [Recherche rapide](../../components/shared/searchPalette.tsx) | onglet Recherche | à revoir |
-| [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | à revoir |
+| [Fiche en panneau](../../components/fiche/FicheSheet.tsx) | toute carte | vu |
+| [Recherche rapide](../../components/shared/searchPalette.tsx) | onglet Recherche | vu |
+| [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | vu |
 | [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |
 | [Notifications](../../components/shared/NotificationBell.tsx) | menu du profil | vu |
 | [Nouveautés](../../components/shared/ChangelogModal.tsx) | menu, badge de version | vu |
@@ -175,10 +175,10 @@ flowchart LR
 | [Pour toi](../../components/discover/ForYouPanel.tsx) | découvrir | vu, vide (sans compte) |
 | [Réglages du défilement](../../components/discover/ScrollerSettingsPanel.tsx) | découvrir | vu |
 | [Choix de la saison](../../components/anime/v2/Episodes.tsx) | fiche, épisodes | vu |
-| [Openings et endings](../../components/anime/v2/OpEdPanel.tsx) | fiche, épisodes | à revoir |
+| [Openings et endings](../../components/anime/v2/OpEdPanel.tsx) | fiche, épisodes | vu |
 | [Graphe des relations](../../components/anime/v2/RelationsGraph.tsx) | fiche, aperçu | vu |
-| [Bande-annonce](../../components/anime/v2/TrailerVidstack.tsx) | fiche, aperçu | à revoir |
-| [Notes par épisode](../../components/anime/v2/ScoresTab.tsx) | fiche, notes | à revoir |
+| [Bande-annonce](../../components/anime/v2/TrailerVidstack.tsx) | fiche, aperçu | vu |
+| [Notes par épisode](../../components/anime/v2/ScoresTab.tsx) | fiche, notes | vu |
 | [Image en plein écran](../../components/anime/v2/Artworks.tsx) | fiche, visuels | vu |
 | [Trier et filtrer](../../components/profile/ListSortFilter.tsx) | profil, liste | vu |
 | [Gérer les listes](../../components/profile/ListManager.tsx) | profil, liste | vu |
@@ -186,9 +186,9 @@ flowchart LR
 | [Tirage au sort](../../components/profile/RandomReveal.tsx) | profil, liste | à revoir |
 | [Badge en détail](../../components/profile/ProfileBadges.tsx) | profil, badges | vu |
 | [Ajouter un ami](../../components/profile/ProfileFriends.tsx) | profil, amis | à revoir |
-| [Bibliothèque de blocs](../../components/profile/BlockLibrary.tsx) | profil, édition | à revoir |
+| [Bibliothèque de blocs](../../components/profile/BlockLibrary.tsx) | profil, édition | vu |
 | [Réinitialiser les blocs](../../components/profile/ResetWidgetsButton.tsx) | profil, édition | à revoir |
-| [Réglages d'un bloc](../../components/profile/WidgetGrid.tsx) | profil, édition | à revoir |
+| [Réglages d'un bloc](../../components/profile/WidgetGrid.tsx) | profil, édition | vu |
 | [Choix d'un réglage de bloc](../../components/profile/WidgetSettings.tsx) | profil, édition | à revoir |
 | [Jour du calendrier](../../components/profile/widgets/CalendarBlock.tsx) | profil, bloc calendrier | à revoir |
 | [Détail d'activité](../../components/profile/widgets/HeatmapBlock.tsx) | profil, bloc activité | à revoir |
@@ -196,18 +196,18 @@ flowchart LR
 | [Animes en commun](../../components/profile/widgets/ExtraBlocks.tsx) | profil d'un autre | à revoir |
 | [Bannière et musique](../../components/profile/ProfileHero.tsx) | profil | à revoir |
 | [Astuce son](../../components/profile/SoundTip.tsx) | profil avec musique | à revoir |
-| [Studio du profil](../../components/profile/BannerStudio.tsx) | profil, modifier | à revoir |
-| [Visite du studio](../../components/profile/StudioTour.tsx) | première ouverture du studio | à revoir |
+| [Studio du profil](../../components/profile/BannerStudio.tsx) | profil, modifier | vu |
+| [Visite du studio](../../components/profile/StudioTour.tsx) | première ouverture du studio | vu |
 | [Ordre des langues](../../components/watch/primary/LangPreferenceModal.tsx) | première lecture, réglages | vu |
 | [Raccourcis](../../components/watch/primary/ShortcutEditor.tsx) | réglages, lecteur | vu |
 | [Style des sous-titres](../../components/watch/primary/SubtitleSettings.tsx) | lecteur, réglages | à revoir |
-| [Menus du lecteur](../../components/watch/primary/UniversalPlayer.tsx) | lecteur | à revoir |
+| [Menus du lecteur](../../components/watch/primary/UniversalPlayer.tsx) | lecteur | vu |
 | [Aperçu de la barre de lecture](../../components/watch/primary/HoverPreview.tsx) | lecteur | à revoir |
-| [Passer l'opening](../../components/watch/primary/SkipOverlay.tsx) | lecteur | à revoir |
-| [Liste d'épisodes](../../components/watch/secondary/episodeLists.tsx) | lecture | à revoir |
-| [Regarder ensemble](../../components/watch/party/WatchPartyPanel.tsx) | lecture | à revoir |
+| [Passer l'opening](../../components/watch/primary/SkipOverlay.tsx) | lecteur | vu |
+| [Liste d'épisodes](../../components/watch/secondary/episodeLists.tsx) | lecture | vu |
+| [Regarder ensemble](../../components/watch/party/WatchPartyPanel.tsx) | lecture | vu |
 | [Discussion plein écran](../../components/watch/party/FullscreenChat.tsx) | lecture à plusieurs | à revoir |
-| [Émojis](../../components/watch/party/EmojiButton.tsx) | lecture à plusieurs | à revoir |
+| [Émojis](../../components/watch/party/EmojiButton.tsx) | lecture à plusieurs | vu |
 | [Serveur, langue, couleur](../../pages/en/settings.tsx) | réglages | vu |
 
 ## Redirections

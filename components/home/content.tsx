@@ -1,5 +1,5 @@
 import Link from "next/link";
-import React, { useState, useRef, useEffect, useLayoutEffect, Fragment } from "react";
+import React, { startTransition, useState, useRef, useEffect, useLayoutEffect, Fragment } from "react";
 import Image from "next/image";
 import {
   ChevronRightIcon,
@@ -249,7 +249,8 @@ export default function Content({
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
-        setVisibleN(mesure());
+        const n = mesure();
+        startTransition(() => setVisibleN(n));
         io.disconnect();
       },
       { rootMargin: "200px 0px" },
