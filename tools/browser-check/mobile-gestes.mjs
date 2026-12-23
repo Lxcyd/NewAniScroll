@@ -23,6 +23,8 @@ const poignee = (t) => t.ou(".as-sheet-handle");
 const panneau = async (t, v) => {
   await t.va(BASE + "/en/settings");
   await t.lis("window.scrollTo({top:300,behavior:\"instant\"})");
+  // Une notification de badge arrive en haut, sous l'appui « sur le fond ».
+  await t.lis("(()=>{const s=document.createElement('style');s.textContent='[class*=as-ach]{pointer-events:none!important}';document.head.append(s);return 0})()");
   const y = await t.lis("scrollY");
   v("l'avatar ouvre le panneau", await ouvreCompte(t));
   await photo(t, "compte");

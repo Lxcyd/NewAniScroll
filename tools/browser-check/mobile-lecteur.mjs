@@ -183,6 +183,23 @@ const menus = async (t, v) => {
   v("le voile est parti", !(await t.lis("!!document.querySelector('.as-menu-veil')")));
   v("aucune entree d'historique en trop", (await t.lis("typeof history.state?.__asLayer")) === "undefined", await t.lis("JSON.stringify(history.state).slice(0,200)"));
   const ligne = (re) => `([...${MENU}.querySelectorAll('[role^=menuitem]')].find(b=>b.offsetHeight&&${re}.test(b.textContent)))`;
+  /* Une section ouverte est seule a l'ecran, a l'aller comme au retour. */
+  const lignes = () => t.lis(`[...${MENU}.querySelectorAll('.vds-menu-button,[role^=menuitem],input[type=range]')].filter(b=>b.offsetHeight).map(b=>b.textContent.trim().slice(0,24))`);
+  v("il se rouvre pour les sections", await ouvreMenu());
+  const liste = await lignes();
+  for (const [nom, re, intrus] of [["lumieres", "/^Ambient/", /Speed|Automation|More|Subtitles/], ["automatisation", "/^Automation/", /Speed|Ambient|More|Subtitles/], ["plus", "/^More/", /Speed|Ambient|Automation|Subtitles/]]) {
+    await t.touche(ligne(re));
+    await dors(500);
+    const l = await lignes();
+    await photo(t, "section-" + nom);
+    v(`${nom} : seule a l'ecran`, l.length > 1 && !l.slice(1).some((x) => intrus.test(x)), l);
+    await t.touche(`(${MENU}.querySelector('[data-panel] > *'))`);
+    await dors(500);
+    v(`${nom} : le retour rend la liste`, JSON.stringify(await lignes()) === JSON.stringify(liste), await lignes());
+  }
+  await tape(t, 195, 60);
+  await t.attends(`!${MENU}`, 3000);
+  await dors(900);
   v("il se rouvre pour la vitesse", await ouvreMenu());
   await t.lis(`(${ligne("/Speed/")}.scrollIntoView({block:'end',behavior:'instant'}),0)`);
   await dors(300);
@@ -211,6 +228,7 @@ const menus = async (t, v) => {
 const plein = async (t, v) => {
   await ouvre(t, v);
   await tourne(t, 844, 390);
+  v("ni boule sur la barre, ni bouton a cote du titre", (await t.lis("[...document.querySelectorAll('.vds-time-slider .vds-slider-thumb,.as-tc-top button')].filter(e=>e.offsetWidth).length")) === 0);
   v("tourner met en plein ecran", await t.lis(PLEIN));
   await photo(t, "couche");
   const c = await cadre(t);

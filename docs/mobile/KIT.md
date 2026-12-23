@@ -32,6 +32,8 @@ glissement ne ferment ; le geste retour appelle quand même `onClose`.
 | `title`, `footer` | Fixes ; seul le corps défile |
 | `fill` | Hauteur constante, pour une liste qui change (recherche) |
 | `bareHeader` | Le contenu dessine son en-tête, la poignée se pose dessus |
+| `underKeyboard` | Le panneau passe sous le clavier ; la liste se garde `--as-kb` de vide en bas (recherche) |
+| `grip` | Poignée de défilement à tirer quand le contenu dépasse (`ScrollGrip`) |
 | `onExited` | Appelé après la sortie |
 | `contentClassName="as-sheet-column"` | Filtres fixes, seule `.as-scroller` défile |
 

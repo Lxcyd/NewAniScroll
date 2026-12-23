@@ -2,6 +2,29 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-23 — Deuxième essai de Luc : bande-annonce qui plante, réglages, clavier
+
+- **La bande-annonce fermait la page** au lancement : l'iframe passait d'un coup à dix
+  fois le cadre pendant qu'une deuxième iframe (les lumières) démarrait. Désormais ×3
+  au plus, copie des lumières de ~270 px montée 1,8 s APRÈS la vidéo. MESURE_IOS
+- **Filet** (`lib/player/trailerSobre.ts`) : un repère posé au lancement et retrouvé à
+  l'ouverture suivante = page fermée. Pendant deux semaines, halo fixe et iframe à
+  taille normale sur ce téléphone.
+- L'interface de YouTube est couverte sur les DEUX chemins (appui direct, départ muet) :
+  bouton pause plein pendant 4,6 s (`data-couvre`).
+- **Réglages** : `data-panel` sur l'hôte des lignes, le CSS cache le reste du menu. Au
+  PC, « Automatisation » et « Lumières » gardent la ligne de l'autre, c'est voulu.
+- Plus de repère rond sur la barre de lecture ni de flèche à côté du titre.
+- **Profil** : `PageScrollbar touch`, aussi montée sur le profil sans compte.
+- **Clavier** (`Sheet`) : la recherche passe dessous (`underKeyboard`). À la fermeture, le
+  panneau s'arrêtait au bord du clavier : sa course ne comptait pas `--as-kb`, et la
+  saisie gardait le focus.
+- **Couleurs de la fiche** : graphe et trait des onglets encore en dur ; boutons
+  secondaires à 7 % / 12 % de blanc (`--btn`, `--btn-line`), comme le site de référence.
+- **Piège de banc** : une notification de badge peut prendre un appui « sur le fond ». Et
+  YouTube finit par ignorer les appuis d'un Chrome automatisé : passer par le clic de
+  la vignette (départ muet) pour juger le rendu.
+
 ## 2026-12-23 — Essai iPhone de Luc : lecteur, lecture, fiche, profil, barres
 
 - **Lecteur au doigt** : un seul montage, deux habillages (`TouchChrome.tsx`), et
@@ -11,7 +34,7 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   sites de l'écran d'accueil d'après WebKit 303885, donc le bouton le dit.
 - **Cadres VOSTFR décalés après rotation** : la pastille était mesurée une fois ; un
   `ResizeObserver` la suit.
-- **Bande-annonce** : iframe ×10 en lecture (à ×200 Safari fermait la page), mais à
+- **Bande-annonce** : iframe ×10 en lecture (ramenée à ×3, entrée au-dessus ; à ×200 Safari fermait la page), mais à
   taille normale AVANT : YouTube ignore l'appui tombé dans une iframe réduite, et la
   vidéo partait sans le son. L'interface de YouTube reste ~4 s après l'appui : nos
   boutons la couvrent d'autant, le nôtre pile au centre.

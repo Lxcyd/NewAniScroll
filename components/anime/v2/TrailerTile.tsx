@@ -162,6 +162,8 @@ export default function TrailerTile({
   const [direct, setDirect] = useState(false);
   const [sonCoupe, setSonCoupe] = useState(false);
   const joue = useRef(false);
+  /** Nos commandes ont deja couvert celles de YouTube, une fois par lecteur. */
+  const couvert = useRef(false);
   /** La page s'est deja fermee pendant une bande-annonce sur ce telephone. */
   const [sobre, setSobre] = useState(false);
   useEffect(() => {
@@ -200,6 +202,7 @@ export default function TrailerTile({
           if (!p.state.canPlay) return juge();
           if (!p.state.paused) return;
           joue.current = false;
+          couvert.current = false;
           setArme(false);
           setDirect(false);
           setVeut(false);
@@ -331,7 +334,8 @@ export default function TrailerTile({
           if (playing && currentTime > 0.04) {
             /* L'appui a aussi reveille les commandes de YouTube, ~4 s : les
                notres les couvrent, puis s'effacent avec elles. */
-            if (!joue.current) {
+            if (!couvert.current) {
+              couvert.current = true;
               p.controls?.show(0);
               p.controls?.hide(4200);
               const el = p.el as HTMLElement | undefined;
