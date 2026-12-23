@@ -9,59 +9,18 @@ permissions:
 concurrency: { group: ios-essai, cancel-in-progress: true }
 jobs:
   fiche:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Pour comparer a une ancienne version : ajouter { nom: avant, ref: <commit> }.
-          - { nom: apres, ref: "" }
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
-      DATABASE_URL: postgresql://u:p@localhost:5432/db
-      DIRECT_URL: postgresql://u:p@localhost:5432/db
-      NEXTAUTH_URL: http://localhost:3124
-      NEXTAUTH_SECRET: local-test-only
     steps:
       - uses: actions/checkout@v4
-        with: { path: banc }
-      - uses: actions/checkout@v4
-        with: { path: site, ref: "${{ matrix.ref }}" }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
+        with: { node-version: 22 }
       - name: simulateur
         run: |
           sudo safaridriver --enable
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | head -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$UDID" && (xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 &)
-      # --ignore-scripts : cf. build-test.yml (tfjs-node, jamais importe par le site).
-      - run: npm ci --no-audit --no-fund --ignore-scripts && npx prisma generate
-        working-directory: site
-      - run: npx next build > build.log 2>&1 || (tail -40 build.log; exit 1)
-        working-directory: site
-      - name: essai
-        run: |
-          (cd site && npx next start -p 3124 > ../serveur.log 2>&1 &)
-          sleep 6
-          node banc/tools/ios/fiche.mjs http://localhost:3124 ${{ matrix.nom }} || rate=1
-          node banc/tools/ios/trailer.mjs http://localhost:3124 || rate=1
-          exit ${rate:-0}
-      # Hors WebDriver : son voile bloque tout doigt dans la page.
-      - name: appui long sur la pochette
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 6
-        run: |
-          open -a Simulator
-          xcrun simctl openurl booted http://localhost:3124/en/anime/154587
-          sleep 25
-          xcrun simctl io booted screenshot ios/appui-0.png
-          screencapture -x ios/appui-bureau.png || true
-          (sleep 4; xcrun simctl io booted screenshot ios/appui-1-tenu.png) &
-          swift banc/tools/ios/appui.swift 0.2 0.58 9
-          sleep 2
-          xcrun simctl io booted screenshot ios/appui-2-lache.png
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
+      - run: node tools/ios/echelle/essai.mjs
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "ios-${{ matrix.nom }}", path: ios, retention-days: 3 }
+        with: { name: ios-echelle, path: ios, retention-days: 3 }

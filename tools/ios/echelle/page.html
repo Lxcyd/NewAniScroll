@@ -1,0 +1,5 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;background:#112">
+<div id=c style="position:relative;width:360px;height:203px;overflow:hidden;background:#000"></div><script>
+const q=new URLSearchParams(location.search),k=+q.get('k'),yt=q.get('yt');
+const f=document.createElement('iframe');f.allow='autoplay; encrypted-media';f.style.cssText=`position:absolute;border:0;left:0;top:0;width:${k*100}%;height:${k*100}%;transform:scale(${1/k});transform-origin:0 0`;
+f.src=yt?`https://www.youtube-nocookie.com/embed/${yt}?enablejsapi=1&controls=0&mute=1&autoplay=1&playsinline=1`:'cadre.html';c.append(f)</script>
