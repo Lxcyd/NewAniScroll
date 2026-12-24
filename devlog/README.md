@@ -88,7 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
-- 2026-12-24 — **Bande-annonce, départ caché** : YouTube n'affiche rien quand on rend seulement le son, ×0,25 sous la vignette, appui → image 0,06 s, iOS et moteur 627.1
+- 2026-12-24 — **Bande-annonce, départ caché (essayé, retiré : on attend iOS)** : YouTube n'affiche rien quand on rend seulement le son, ×0,25 sous la vignette, appui → image 0,06 s, iOS et moteur 627.1
 - 2026-12-24 — **Douzième essai de Luc** : bande-annonce visible dès la première image (4,7 → 0,7 s), calcul de la mémoire des couches YouTube
 - 2026-12-24 — **Onzième essai de Luc** : page tuée puis relancée par WebKit, `reloadOnOnline` coupé, journal de la bande-annonce, `lib/ui/recharge.ts`, hauteur et dessin direct dans `/en/lab/trailer`
 - 2026-12-24 — **Dixième essai de Luc** : barre du profil, `clientY` faux sur iOS quand la page défile sous le doigt (`screenY`), rectangle du lab

@@ -2,8 +2,10 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
-## 2026-12-24 — Bande-annonce : partir avant l'appui, au lieu d'agrandir plus
+## 2026-12-24 — Bande-annonce : départ caché avant l'appui, essayé puis RETIRÉ
 
+- **Retiré le jour même, décision de Luc : on garde ×9 et la vidéo dès sa première image, et on attend
+  la mise à jour d'iOS (« Dessin direct »).** Ne pas le remettre sans sa demande. Code : `c0699aba`.
 - **YouTube montre son voile et son bouton à chaque départ, reprise ou saut, mais rien du tout quand
   on rend seulement le son à une vidéo qui tourne déjà**, même à ×1. Mesuré avec le vrai lecteur :
   `seekTo(0)`, pause puis lecture, `loadVideoById` font tous revenir l'habillage ; `unMute` et
