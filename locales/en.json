@@ -831,21 +831,39 @@
   "notifications": {
     "title": "Notifications",
     "empty": "You're all caught up.",
-    "toutEffacer": "Clear all",
-    "enlever": "Remove",
+    "enlever": "Delete",
     "remettre": "Restore",
     "annuler": "Undo",
     "aujourdhui": "Today",
     "hier": "Yesterday",
     "semaine": "This week",
     "avant": "Earlier",
-    "enlevee_one": "Notification removed",
-    "enlevee_other": "{{count}} notifications removed",
+    "enlevee_one": "Notification deleted",
+    "enlevee_other": "{{count}} notifications deleted",
     "recues": "Received",
     "historique": "History",
-    "historiqueVide": "Nothing removed yet.",
+    "historiqueVide": "Nothing deleted yet.",
     "historiqueNote": "Kept for 60 days, then deleted.",
-    "effacerTests": "Clear tests"
+    "effacerTests": "Clear tests",
+    "fermer": "Close",
+    "largeur": "Resize",
+    "filtrer": "Filter",
+    "filtre": {
+      "tout": "All",
+      "episode": "Episodes",
+      "suite": "Sequels",
+      "avoir": "To watch",
+      "ami": "Friends",
+      "resume": "Resume"
+    },
+    "effacer": {
+      "tout": "Clear all",
+      "episode": "Clear episodes",
+      "suite": "Clear sequels",
+      "avoir": "Clear to watch",
+      "ami": "Clear friends",
+      "resume": "Clear resume"
+    }
   },
   "rate": {
     "title": "How was it?",

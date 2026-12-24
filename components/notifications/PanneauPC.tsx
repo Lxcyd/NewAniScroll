@@ -1,0 +1,112 @@
+import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { connecte, fermePanneau, LARGEUR, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
+import { useCloche } from "./Cloche";
+
+const MODALE = '[role="dialog"][aria-modal="true"],[role="alertdialog"],[role="menu"]';
+const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].some((e) => !e.matches(".as-fiche-sheet") && e.getClientRects().length > 0);
+
+/** Le panneau des notifications sur PC, a droite du site (lib/notifications/panneau). */
+export default function PanneauPC() {
+  const { t } = useTranslation();
+  const { ouvert, largeur, flotte, cache } = usePanneau();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(surveille, []);
+
+  /* Echap ferme d'abord la fenetre du dessus. En capture : avant que celle-ci disparaisse. */
+  useEffect(() => {
+    if (!ouvert || cache) return;
+    const touche = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || modaleOuverte()) return;
+      const dedans = ref.current?.contains(document.activeElement);
+      // Une fiche ouverte a gauche prend Echap pour elle, sauf si on est dans le panneau.
+      if (!dedans && document.querySelector(".as-fiche-sheet:not([data-gardee])")) return;
+      if (dedans) e.stopPropagation();
+      fermePanneau();
+    };
+    /* Par-dessus la page, un clic a cote le ferme ; a cote d'elle, jamais. */
+    const dehors = (e: MouseEvent) => {
+      const c = e.target as Element;
+      if (!flotte || ref.current?.contains(c) || c.closest?.("[data-cloche-pc]") || c.closest?.(MODALE)) return;
+      fermePanneau();
+    };
+    document.addEventListener("keydown", touche, true);
+    document.addEventListener("mousedown", dehors);
+    return () => {
+      document.removeEventListener("keydown", touche, true);
+      document.removeEventListener("mousedown", dehors);
+    };
+  }, [ouvert, cache, flotte]);
+
+  if (!ouvert) return null;
+
+  const tire = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    let l = largeur;
+    let image = 0;
+    const racine = document.documentElement;
+    racine.classList.add("as-dock-tire");
+    const bouge = (p: PointerEvent) => {
+      l = largeur + x0 - p.clientX;
+      image ||= requestAnimationFrame(() => {
+        image = 0;
+        regleLargeur(l);
+      });
+    };
+    const fin = () => {
+      cancelAnimationFrame(image);
+      racine.classList.remove("as-dock-tire");
+      el.removeEventListener("pointermove", bouge);
+      el.removeEventListener("pointerup", fin);
+      el.removeEventListener("pointercancel", fin);
+      regleLargeur(l, true);
+    };
+    el.addEventListener("pointermove", bouge);
+    el.addEventListener("pointerup", fin);
+    el.addEventListener("pointercancel", fin);
+  };
+
+  return createPortal(
+    <>
+      {!flotte && !cache && <div className="as-dock-bord" aria-hidden />}
+      <aside ref={ref} className="as-panneau text-white" data-panneau="" data-flotte={flotte || undefined} hidden={cache} aria-label={t("notifications.title")}>
+        {!flotte && (
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label={t("notifications.largeur")}
+            aria-valuemin={LARGEUR.min}
+            aria-valuemax={LARGEUR.max}
+            aria-valuenow={largeur}
+            title={t("notifications.largeur")}
+            className="as-dock-poignee"
+            onPointerDown={tire}
+            onDoubleClick={() => regleLargeur(LARGEUR.office, true)}
+            onKeyDown={(e) => {
+              const d = e.key === "ArrowLeft" ? 20 : e.key === "ArrowRight" ? -20 : 0;
+              if (d) regleLargeur(largeur + d, true);
+            }}
+          />
+        )}
+        <Contenu visible={!cache} flotte={flotte} />
+      </aside>
+    </>,
+    document.body,
+  );
+}
+
+function Contenu({ visible, flotte }: { visible: boolean; flotte: boolean }) {
+  const { entete, corps } = useCloche({ open: visible, pc: true, onClose: fermePanneau, onSuivie: flotte ? fermePanneau : undefined, onAuth: connecte });
+  return (
+    <>
+      <div className="shrink-0 px-4 pb-3 pt-4">{entete}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">{corps}</div>
+    </>
+  );
+}

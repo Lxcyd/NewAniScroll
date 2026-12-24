@@ -6900,3 +6900,260 @@ body.as-sticky-page { overflow-x: clip; }
     transform: scale(1.12) translateX(2%);
   }
 }
+
+/* ── LE PANNEAU DES NOTIFICATIONS, SUR PC (components/notifications/PanneauPC) ────
+   24/12/2026, Luc : « comme le studio, a droite les notifications, a gauche la page ».
+   Rien n'est retreci : la page se remet en forme dans ce qui reste de la fenetre. Tout
+   tient a `[data-dock]` et `--as-dock` sur <html> (lib/notifications/panneau) ; panneau
+   ferme, aucune de ces regles ne s'applique.
+   UN ELEMENT FIXE NOUVEAU, colle au bord droit ou large de tout l'ecran, s'ajoute ici
+   (ou pose lui-meme `right: var(--as-dock, 0px)`). */
+.as-panneau {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 10062;
+  display: flex;
+  flex-direction: column;
+  width: var(--as-panneau, 480px);
+  background: #060609;
+}
+.as-panneau[hidden] {
+  display: none;
+}
+.as-panneau[data-flotte] {
+  max-width: 100vw;
+  border-radius: 20px 0 0 20px;
+  background: #0c0d12;
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+/* Le bord du site : deux coins arrondis, du meme fond que le panneau. */
+.as-dock-bord {
+  position: fixed;
+  inset: 0 var(--as-dock, 0px) 0 0;
+  z-index: 10061;
+  pointer-events: none;
+  clip-path: inset(0);
+}
+.as-dock-bord::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0 20px 20px 0;
+  box-shadow: 0 0 0 40px #060609, inset -1px 0 0 rgba(255, 255, 255, 0.08);
+}
+.as-dock-poignee {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.as-dock-poignee::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 4px;
+  height: 56px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateY(-50%);
+  transition: background-color 0.15s ease, height 0.2s ease;
+}
+.as-dock-poignee:is(:hover, :focus-visible)::after,
+html.as-dock-tire .as-dock-poignee::after {
+  height: 96px;
+  background: var(--brand-primary, #e94560);
+}
+html.as-dock-tire,
+html.as-dock-tire * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+html.as-dock-tire iframe {
+  pointer-events: none;
+}
+
+html[data-dock] body {
+  margin-right: var(--as-dock);
+}
+html[data-dock] :is(.fixed.inset-0, .as-navbar, .as-fixed-head, .as-settings-bar, .as-calque-barre, .as-page-plate, .as-totop, .list-editor-overlay, .as-sfp-overlay, .as-lm-ask-veil, .aniscroll-ep-transition) {
+  right: var(--as-dock);
+}
+html[data-dock] :is(.as-navbar, .as-fixed-head) {
+  width: auto;
+  left: 0;
+}
+html[data-dock] :is(.as-music-corner, .as-fiche-chrome) {
+  right: calc(var(--as-dock) + 1.5rem);
+}
+html[data-dock] .as-page-rail {
+  right: calc(var(--as-dock) + 4px);
+}
+/* La barre du haut : la recherche quitte le centre, ou les liens la rejoignent, et prend ce
+   qui reste entre eux et les icones. */
+html[data-dock] .as-nav-search {
+  left: auto;
+  right: 204px;
+  width: clamp(36px, calc(100vw - var(--as-dock) - 900px), 320px);
+  padding-inline: 8px;
+  transform: translateY(-50%);
+}
+html[data-dock-serre] .as-navbar ul {
+  gap: 0.7rem;
+  margin-left: -0.9rem;
+  font-size: 15px;
+}
+/* La recherche : les filtres passent a la ligne, une affiche de moins par rangee. */
+html[data-dock-moyen] :is(.as-rech-haut, .as-rech-grille) {
+  padding-inline: 1.25rem;
+}
+html[data-dock-serre] .as-rech-filtres {
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+html[data-dock-moyen] .as-rech-grille {
+  width: 100%;
+  gap: 2.5rem 1.25rem;
+}
+html[data-dock-serre] .as-rech-grille {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+html[data-dock-serre] .as-rech-grille h2 span {
+  white-space: normal;
+}
+/* L'accueil : deux vignettes, comme dans une fenetre de moins de 1280 px. */
+html[data-dock-moyen] .as-vignette-bis {
+  display: none;
+}
+/* La page de lecture : une colonne, la liste des episodes sous le lecteur. */
+html[data-dock-serre] #default {
+  --player-col: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-dock-serre] #default > * {
+  grid-column: 1;
+  grid-row: auto;
+}
+html[data-dock-serre] #default > #secondary {
+  height: 480px;
+  margin-top: 1rem;
+}
+html[data-dock-serre] #default > #secondary > div {
+  left: 0;
+}
+/* Ses boutons se calaient sur la colonne des episodes, qui n'est plus a cote. */
+html[data-dock-serre] .as-watch-details {
+  grid-template-columns: 160px minmax(0, 1fr) 13rem;
+  column-gap: 1.25rem;
+}
+html[data-dock-serre] .as-watch-details > aside {
+  padding-left: 0;
+}
+/* La fiche : affiche et boutons plus etroits, le titre et les genres gardent leur place. */
+html[data-dock-serre] .anime-hero-grid {
+  grid-template-columns: 200px minmax(0, 1fr) auto !important;
+  column-gap: 20px !important;
+}
+html[data-dock-serre] .anime-hero-grid > div:first-child :is(img, button, a) {
+  max-width: 200px;
+}
+html[data-dock-serre] .as-hero-actions {
+  min-width: 220px !important;
+}
+/* Les reglages : le sommaire de gauche demande 1280 px de page. */
+html[data-dock-moyen] .as-settings-rail {
+  display: none;
+}
+html[data-dock-moyen] .as-settings-bar {
+  display: flex;
+}
+
+/* L'ouverture et la fermeture : l'ancienne page se resserre en se fondant dans la nouvelle,
+   le panneau glisse avec elle. `k` = largeur d'arrivee / de depart de la page. */
+html.as-vt-dock .as-panneau {
+  view-transition-name: as-panneau;
+}
+html.as-vt-dock::view-transition {
+  background: #060609;
+}
+html.as-vt-dock::view-transition-group(*),
+html.as-vt-dock::view-transition-old(*),
+html.as-vt-dock::view-transition-new(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--as-scene-ease);
+}
+html.as-vt-dock::view-transition-old(root),
+html.as-vt-dock::view-transition-new(root) {
+  transform-origin: 0 0;
+  mix-blend-mode: normal;
+}
+html.as-vt-dock::view-transition-old(root) {
+  animation-name: as-dock-part;
+}
+html.as-vt-dock::view-transition-new(root) {
+  animation-name: as-dock-vient;
+}
+html.as-vt-dock::view-transition-new(as-panneau) {
+  animation-name: as-panneau-vient;
+}
+html.as-vt-dock::view-transition-old(as-panneau) {
+  animation-name: as-panneau-part;
+}
+@keyframes as-dock-part {
+  to { transform: scale(var(--as-dock-k, 1)); }
+}
+@keyframes as-dock-vient {
+  from { opacity: 0; transform: scale(var(--as-dock-ki, 1)); }
+}
+@keyframes as-panneau-vient {
+  from { transform: translateX(100%); }
+}
+@keyframes as-panneau-part {
+  to { transform: translateX(100%); }
+}
+
+/* ── Les cartes de notification ─────────────────────────────────────────── */
+/* La carte se deplie sur sa bande-annonce (PC, au survol). */
+.as-carte-scene {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-carte-scene[data-ouverte] {
+  grid-template-rows: 1fr;
+}
+.as-carte-scene > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.as-carte-scene .as-apercu-image {
+  --as-preview-bg: #0c0d12;
+  max-height: none;
+  border-radius: 0;
+}
+/* La croix de la carte est a droite : le son passe a gauche. */
+.as-carte-scene .as-apercu-touches > button:last-child {
+  right: auto;
+  left: 8px;
+}
+.as-carte-scene:hover .as-apercu-touches > button:first-child {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* L'appui long montre l'apercu, ou rien : jamais le menu de lien du telephone. */
+[data-carte],
+[data-carte] :is(a, img) {
+  -webkit-touch-callout: none;
+}
+[data-liste] [data-carte] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* L'historique garde 60 jours : ce qui n'est pas a l'ecran ne se dessine pas. */
+[data-historique] [data-ligne] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 146px;
+}

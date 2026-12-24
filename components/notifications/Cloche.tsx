@@ -3,15 +3,16 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
-import { enleve, marqueLues, remets, useBoite } from "@/lib/notifications/boite";
+import { enleve, marqueLues, remets, useBoite, type Ligne } from "@/lib/notifications/boite";
 import { etatPush, proposePush, VEUT } from "@/lib/notifications/push";
+import { familleDe, FILTRES, type Filtre } from "@/lib/notifications/types";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import ListeNotifs from "./ListeNotifs";
 
 /**
  * LE MENU DES NOTIFICATIONS, UN SEUL (24/12/2026, Luc : « je veux garder un seul menu et pas
  * 36 000 ») : recues et historique au meme endroit, sans changer de page ni de hauteur.
- * Panneau du bas au doigt (`ClocheSheet`), volet sous la cloche sur PC (NotificationBell).
+ * Panneau du bas au doigt (`ClocheSheet`), panneau de droite sur PC (PanneauPC).
  */
 const ONGLETS = ["recues", "historique"] as const;
 type Onglet = (typeof ONGLETS)[number];
@@ -19,9 +20,11 @@ const ANNULE_MS = 5000;
 /** La duree du depart, dans Glisse. */
 const DEPART_MS = 180;
 
-export type PropsCloche = { open: boolean; onClose: () => void; /** Allumer demande un compte. */ onAuth?: () => void };
+export type PropsCloche = { open: boolean; onClose: () => void; /** Allumer demande un compte. */ onAuth?: () => void; /** Une carte suivie ; d'office, le menu se ferme. */ onSuivie?: () => void; /** Sa croix, a cote du titre. */ pc?: boolean };
 
-export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: ReactNode; corps: ReactNode } {
+const rien = () => {};
+
+export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : onClose }: PropsCloche): { entete: ReactNode; corps: ReactNode } {
   const { t } = useTranslation();
   const tn = (k: string, o?: object) => String(t(`notifications.${k}`, o as any));
   const { lignes } = useNotifications();
@@ -33,13 +36,17 @@ export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: Rea
   const [partent, setPartent] = useState<Set<string>>(() => new Set());
   const [annulable, setAnnulable] = useState<string[] | null>(null);
   const [proposable, setProposable] = useState(false);
+  const [filtre, setFiltre] = useState<Filtre>("tout");
+  const [filtres, setFiltres] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setOnglet("recues");
+    setFiltre("tout");
+    setFiltres(false);
     setNeuves(new Set());
     setAnnulable(null);
-    setProposable(!!uid && ["eteint", "a-installer"].includes(etatPush(uid)));
+    setProposable(!!uid && ["eteint", "a-installer", "refuse"].includes(etatPush(uid)));
   }, [open, uid]);
   /* Vues ici = lues : la pastille s'eteint, mais les nouvelles restent en evidence. */
   useEffect(() => {
@@ -58,6 +65,16 @@ export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: Rea
   const histoire = useMemo(() => tout.filter((l) => l.retire && l.n.genre !== "bienvenue").sort((a, b) => b.retire! - a.retire!), [tout]);
   const prises = useMemo(() => new Set(lignes.flatMap((l) => (l.n.oeuvre && !l.n.ami ? [l.n.oeuvre.id] : []))), [lignes]);
 
+  const montrees = onglet === "recues" ? lignes : histoire;
+  const nombres = useMemo(() => {
+    const m = new Map<Filtre, number>([["tout", montrees.length]]);
+    for (const l of montrees) m.set(familleDe(l.n.genre) as Filtre, (m.get(familleDe(l.n.genre) as Filtre) ?? 0) + 1);
+    return m;
+  }, [montrees]);
+  /* La derniere d'une categorie est partie, ou l'autre onglet n'en a pas : tout. */
+  const actif: Filtre = nombres.get(filtre) ? filtre : "tout";
+  const affichees = useMemo(() => (actif === "tout" ? montrees : montrees.filter((l: Ligne) => familleDe(l.n.genre) === actif)), [montrees, actif]);
+
   const ote = (cles: string[], o: { partie?: boolean; repondue?: boolean } = {}) => {
     const va = () => {
       enleve(cles);
@@ -69,7 +86,7 @@ export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: Rea
     window.setTimeout(va, DEPART_MS);
   };
   const active = () => {
-    onClose();
+    if (!pc) onClose();
     if (uid) return proposePush();
     try {
       localStorage.setItem(VEUT, String(Date.now()));
@@ -79,27 +96,66 @@ export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: Rea
 
   const entete = (
     <div className="font-karla" data-entete="">
-      <div className="flex min-h-[44px] items-center justify-between gap-3">
-        <h2 className="font-outfit text-[28px] font-bold leading-tight">{tn("title")}</h2>
-        {onglet === "recues" && lignes.length > 0 && (
-          <button type="button" data-efface="" onClick={() => ote(lignes.map((l) => l.n.cle))} className="min-h-[36px] shrink-0 rounded-full bg-white/10 px-3.5 text-[13.5px] font-semibold text-white/85 transition hover:bg-white/15 hover:text-white max-lg:min-h-[44px]">
-            {tn("toutEffacer")}
+      <div className="flex min-h-[44px] items-center gap-2">
+        <h2 className="min-w-0 flex-1 truncate font-outfit text-[28px] font-bold leading-tight">{tn("title")}</h2>
+        {onglet === "recues" && affichees.length > 0 && (
+          <button type="button" data-efface="" onClick={() => ote(affichees.map((l) => l.n.cle))} className="min-h-[36px] shrink-0 rounded-full bg-white/10 px-3.5 text-[13.5px] font-semibold text-white/85 transition hover:bg-white/15 hover:text-white max-lg:min-h-[44px]">
+            {tn(`effacer.${actif}`)}
+          </button>
+        )}
+        {pc && (
+          <button type="button" data-ferme="" onClick={onClose} aria-label={tn("fermer")} title={tn("fermer")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         )}
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-xl bg-white/[0.07] p-1" role="tablist">
-        {ONGLETS.map((o) => (
-          <button key={o} type="button" role="tab" aria-selected={onglet === o} data-onglet={o} onClick={() => setOnglet(o)} className={`min-h-[36px] rounded-lg text-[14.5px] font-semibold transition-colors max-lg:min-h-[44px] ${onglet === o ? "bg-white/15 text-white" : "text-white/60 hover:text-white"}`}>
-            {tn(o)}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        {/* Deux cases egales : la pastille rose glisse d'une case, sans rien mesurer. */}
+        <div className="relative grid grid-cols-2 rounded-full bg-white/[0.08] p-[3px]" role="tablist">
+          <span aria-hidden className="absolute inset-y-[3px] left-[3px] w-[calc(50%-3px)] rounded-full bg-action shadow-[0_2px_10px_rgba(233,69,96,.45)] transition-transform duration-[420ms] ease-[cubic-bezier(.3,1.35,.45,1)]" style={{ transform: onglet === "historique" ? "translateX(100%)" : "none" }} />
+          {ONGLETS.map((o) => (
+            <button key={o} type="button" role="tab" aria-selected={onglet === o} data-onglet={o} onClick={() => setOnglet(o)} className={`relative min-h-[30px] rounded-full px-3.5 text-[13.5px] font-semibold transition-colors duration-200 after:absolute after:inset-x-0 after:-inset-y-2 max-lg:min-h-[34px] ${onglet === o ? "text-white" : "text-white/60 hover:text-white"}`}>
+              {tn(o)}
+            </button>
+          ))}
+        </div>
+        {nombres.get("tout")! > 0 && (
+          <button
+            type="button"
+            data-filtrer=""
+            aria-expanded={filtres}
+            onClick={() => setFiltres(!filtres)}
+            className={`relative flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-[13.5px] font-semibold transition after:absolute after:inset-x-0 after:-inset-y-1 max-lg:min-h-[40px] ${actif !== "tout" ? "bg-action text-white" : "bg-white/10 text-white/85 hover:bg-white/15 hover:text-white"}`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+              <path d="M4 7h16M7 12h10M10 17h4" />
+            </svg>
+            {tn(actif === "tout" ? "filtrer" : `filtre.${actif}`)}
           </button>
-        ))}
+        )}
+      </div>
+      <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${filtres && nombres.get("tout")! > 0 ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr] opacity-0"}`}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="-mx-1 flex flex-wrap gap-1.5 px-1 pt-2.5" role="group" aria-label={tn("filtrer")} data-filtres="">
+            {(["tout", ...FILTRES] as Filtre[])
+              .filter((f) => nombres.get(f))
+              .map((f) => (
+                <button key={f} type="button" data-filtre={f} aria-pressed={actif === f} onClick={() => setFiltre(f)} className={`flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors max-lg:min-h-[40px] ${actif === f ? "bg-action text-white" : "bg-white/[0.08] text-white/75 hover:bg-white/15 hover:text-white"}`}>
+                  {tn(`filtre.${f}`)}
+                  <span className={`text-[12px] tabular-nums ${actif === f ? "text-white/85" : "text-white/45"}`}>{nombres.get(f)}</span>
+                </button>
+              ))}
+          </div>
+        </div>
       </div>
     </div>
   );
 
-  const vide = (onglet === "recues" ? lignes : histoire).length === 0;
+  const vide = montrees.length === 0;
   const corps = (
-    <Corps onglet={onglet} setOnglet={setOnglet}>
+    <Corps onglet={onglet} setOnglet={setOnglet} filtre={actif}>
       {onglet === "recues" && proposable && !lignes.some((l) => l.n.genre === "bienvenue") && (
         <button type="button" onClick={active} data-activer="" className="mb-3 flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl bg-white/[0.07] px-4 py-2.5 text-left text-[14px] font-semibold transition hover:bg-white/10">
           {t("settings.notif.push.eteint")}
@@ -117,9 +173,9 @@ export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: Rea
         </div>
       )}
       {onglet === "recues" ? (
-        <ListeNotifs lignes={lignes} neuves={neuves} partent={partent} onEnleve={ote} onSuivie={onClose} onActive={active} />
+        <ListeNotifs key={actif} lignes={affichees} neuves={neuves} partent={partent} onEnleve={ote} onSuivie={onSuivie} onActive={active} />
       ) : (
-        !vide && <ListeNotifs historique lignes={histoire} prises={prises} onSuivie={onClose} />
+        !vide && <ListeNotifs key={actif} historique lignes={affichees} prises={prises} onSuivie={onSuivie} />
       )}
       {annulable && onglet === "recues" && (
         <div className="as-fade-in sticky bottom-2 z-20 mt-auto flex items-center justify-between gap-3 rounded-2xl bg-[#2b2d39] py-1 pl-4 pr-1.5 text-[14px] shadow-xl ring-1 ring-white/10" role="status">
@@ -143,12 +199,12 @@ export function useCloche({ open, onClose, onAuth }: PropsCloche): { entete: Rea
 }
 
 /** Monte avec le panneau : le geste d'onglet s'accroche a l'element present. */
-function Corps({ onglet, setOnglet, children }: { onglet: Onglet; setOnglet: (o: Onglet) => void; children: ReactNode }) {
+function Corps({ onglet, setOnglet, filtre, children }: { onglet: Onglet; filtre: Filtre; setOnglet: (o: Onglet) => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useSwipeTabs(ref, ONGLETS, onglet, setOnglet);
   useEffect(() => {
     ref.current?.parentElement?.scrollTo(0, 0);
-  }, [onglet]);
+  }, [onglet, filtre]);
   return (
     <div ref={ref} data-cloche={onglet} className="flex flex-1 shrink-0 flex-col px-4 pb-4 font-karla lg:px-3.5">
       {children}

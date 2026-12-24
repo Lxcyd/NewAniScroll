@@ -986,7 +986,7 @@ const s: Record<string, CSSProperties> = {
   },
   fsOverlay: {
     position: "fixed",
-    inset: 0,
+    inset: "0 var(--as-dock, 0px) 0 0",
     zIndex: 10000,
     background: "var(--bg-0)",
     color: "var(--txt-0)",

@@ -64,7 +64,7 @@ export const PANNEAUX = [
   ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
   ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],
   ["Notifications", "components/notifications/Cloche.tsx", "menu du profil"],
-  ["Notifications, volet du PC", "components/shared/NotificationBell.tsx", "cloche de la barre du haut"],
+  ["Notifications, panneau du PC", "components/notifications/PanneauPC.tsx", "cloche de la barre du haut"],
   ["Activer les notifications", "components/notifications/PropositionPush.tsx", "première connexion, ou la cloche"],
   ["Guide des notifications", "components/notifications/GuideNotifs.tsx", "réglages, ou la proposition"],
   ["Nouveautés", "components/shared/ChangelogModal.tsx", "menu, badge de version"],

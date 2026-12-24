@@ -160,7 +160,7 @@ flowchart LR
 | [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | vu |
 | [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |
 | [Notifications](../../components/notifications/Cloche.tsx) | menu du profil | à revoir |
-| [Notifications, volet du PC](../../components/shared/NotificationBell.tsx) | cloche de la barre du haut | vu |
+| [Notifications, panneau du PC](../../components/notifications/PanneauPC.tsx) | cloche de la barre du haut | vu |
 | [Activer les notifications](../../components/notifications/PropositionPush.tsx) | première connexion, ou la cloche | à revoir |
 | [Guide des notifications](../../components/notifications/GuideNotifs.tsx) | réglages, ou la proposition | à revoir |
 | [Nouveautés](../../components/shared/ChangelogModal.tsx) | menu, badge de version | vu |

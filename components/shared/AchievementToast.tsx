@@ -544,7 +544,7 @@ export default function AchievementToast() {
              rien — c'est la marge dont le flou a besoin pour s'éteindre. */
           position: "fixed",
           top: "calc(88px + var(--as-nav-extra))",
-          left: "50%",
+          left: "calc(50% - var(--as-dock, 0px) / 2)",
           transform: "translateX(-50%)",
           zIndex: 999999999,
           display: "flex",

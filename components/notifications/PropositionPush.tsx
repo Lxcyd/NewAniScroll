@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import AdaptiveDialog, { DIALOG_OVERLAY_FICHE, DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog";
 import { ESSAI } from "@/lib/notifications/essai";
 import { notify } from "@/lib/notifications/noticeStore";
-import { cetAppareil, etatPush, PROPOSE_EVENT, reprends, VEUT } from "@/lib/notifications/push";
+import { cetAppareil, demandeSeule, etatPush, PROPOSE_EVENT, reprends, retiensDemande, VEUT } from "@/lib/notifications/push";
 import { useActivation } from "@/lib/notifications/useActivation";
 import { getTitlePref } from "@/lib/prefs/titlePref";
 import CarteNotif from "./CarteNotif";
@@ -15,7 +15,8 @@ import GuideNotifs, { type Guide } from "./GuideNotifs";
  * « ACTIVER LES NOTIFICATIONS ? », des qu'un compte se connecte ou lie AniList sur CET appareil
  * (24/12/2026, Luc) : une fois pour chacun des deux, tant qu'elles sont eteintes ici. La cloche
  * la rouvre. Jamais par-dessus une autre fenetre ni pendant un episode : elle attend. C'est
- * l'appui sur « Activer » qui declenche la demande du systeme (useActivation).
+ * l'appui sur « Activer » qui declenche la demande du systeme (useActivation) ; Chrome et Edge
+ * sur PC l'ouvrent d'eux-memes avec la fenetre, une fois par compte (`demandeSeule`).
  */
 const CLE = "aniscroll:ici:proposee";
 const vues = (): string[] | null => {
@@ -76,9 +77,22 @@ export default function PropositionPush({ uid, anilist }: { uid: string; anilist
     return () => window.clearTimeout(id);
   }, [ouverte, uid, anilist]);
 
+  /* La question du navigateur en meme temps que la fenetre (24/12/2026, Luc). */
+  const demande = useRef(allume);
+  demande.current = allume;
+  useEffect(() => {
+    if (!ouverte || !demandeSeule(uid)) return;
+    const id = window.setTimeout(() => {
+      retiensDemande(uid);
+      void demande.current(); // refusee : la fenetre dit ou la rouvrir ; ignoree : « Activer » reste
+    }, 500);
+    return () => window.clearTimeout(id);
+  }, [ouverte, uid]);
+
   useEffect(() => {
     const v = vues();
-    if (!v || (v.includes(uid) && (!anilist || v.includes(`${uid}:anilist`)) && !veut())) return;
+    /* Deja vue avant que la question s'ouvre seule : une derniere fois. */
+    if (!v || (!demandeSeule(uid) && v.includes(uid) && (!anilist || v.includes(`${uid}:anilist`)) && !veut())) return;
     let calme = 0;
     let la = true;
     let id = 0;

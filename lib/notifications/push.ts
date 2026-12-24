@@ -140,6 +140,30 @@ async function inscrit(uid: string, auto: boolean): Promise<AppareilVu[] | null>
   return r.appareils;
 }
 
+const DEMANDEE = "aniscroll:ici:demandee";
+const demandees = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(DEMANDEE) || "[]");
+  } catch {
+    return ["*"]; // stockage refuse : on redemanderait a chaque page
+  }
+};
+/**
+ * Chrome et Edge sur PC ouvrent leur question sans qu'on ait clique ; Firefox et Safari exigent
+ * un geste. UNE FOIS PAR COMPTE : apres quelques questions ignorees, Chrome la bloque seul.
+ */
+export const demandeSeule = (uid: string): boolean => {
+  if (cetAppareil().sorte !== "pc" || !("Notification" in window) || Notification.permission !== "default") return false;
+  const marques: { brand: string }[] = (navigator as any).userAgentData?.brands ?? [];
+  const l = demandees();
+  return marques.some((b) => b.brand === "Chromium") && !l.includes(uid) && !l.includes("*");
+};
+export const retiensDemande = (uid: string) => {
+  try {
+    localStorage.setItem(DEMANDEE, JSON.stringify([...demandees(), uid].slice(-20)));
+  } catch {}
+};
+
 /** A appeler DANS l'appui : Safari refuse la demande d'autorisation hors d'un geste. */
 export async function allume(uid: string): Promise<AppareilVu[] | null> {
   const p = await Notification.requestPermission();

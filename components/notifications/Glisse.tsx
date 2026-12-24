@@ -9,9 +9,10 @@ const BORD = 26;
 const SEUIL = 0.34;
 
 /**
- * Glisser vers la gauche enleve (docs/mobile/GESTES.md). La carte decouvre un fond rouge et sa
- * corbeille, qui grandit avec le geste ; passe le seuil, elle grossit d'un coup : lacher suffit.
- * Sur PC, une croix au survol ou au clavier. `data-no-swipe` : les onglets laissent ce geste.
+ * Glisser vers la gauche supprime, au doigt et a la souris (docs/mobile/GESTES.md). La carte
+ * decouvre un fond rouge et sa corbeille, qui grandit avec le geste ; passe le seuil, elle
+ * grossit d'un coup : lacher suffit. Sur PC, une croix aussi, au survol ou au clavier.
+ * `data-no-swipe` : les onglets laissent ce geste.
  *
  * `onEnleve(vrai)` : la carte est deja partie. `part` : la faire partir (croix, tout effacer).
  */
@@ -27,7 +28,13 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
     const el = ref.current;
     if (!part || !el) return;
     const reduit = prefersReducedMotion();
-    const a = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: reduit ? "none" : "translate3d(-48px,0,0)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
+    const a = el.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: reduit ? "none" : "translate3d(-48px,0,0)" }
+      ],
+      { duration: 180, easing: "ease-in", fill: "forwards" }
+    );
     return () => a.cancel();
   }, [part]);
 
@@ -35,10 +42,11 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
     const el = ref.current;
     const f = fond.current;
     const i = icone.current;
-    if (!el || !f || !i || !doigt) return;
+    if (!el || !f || !i) return;
     let mode: "rien" | "attend" | "tire" = "rien";
     let x0 = 0;
     let y0 = 0;
+    let t0 = 0;
     let dx = 0;
     let l = 1;
     let arme = false;
@@ -52,81 +60,133 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       f.toggleAttribute("data-arme", arme);
       if (arme) navigator.vibrate?.(8);
     };
-    const debut = (e: TouchEvent) => {
-      const p = e.touches[0];
-      mode = e.touches.length === 1 && p.clientX > BORD ? "attend" : "rien";
-      x0 = p.clientX;
-      y0 = p.clientY;
+    const prend = (x: number, y: number, t: number) => {
+      mode = "attend";
+      x0 = x;
+      y0 = y;
+      t0 = t;
       dx = 0;
       l = el.offsetWidth || 1;
-      trace = [{ t: e.timeStamp, x: x0 }];
+      trace = [{ t, x }];
     };
-    const bouge = (e: TouchEvent) => {
-      if (mode === "rien") return;
-      const p = e.touches[0];
+    /** Vrai : la carte suit, le geste est a nous. */
+    const suit = (x: number, y: number, t: number): boolean => {
+      if (mode === "rien") return false;
       if (mode === "attend") {
-        const ax = Math.abs(p.clientX - x0);
-        const ay = Math.abs(p.clientY - y0);
-        if (ax < 8 && ay < 8) return;
-        if (e.touches.length > 1 || ax < ay * 1.3) return void (mode = "rien");
+        const ax = Math.abs(x - x0);
+        const ay = Math.abs(y - y0);
+        if (ax < 8 && ay < 8) return false;
+        // L'appui long a ouvert l'apercu : le doigt qui bouge ensuite n'est plus pour la carte.
+        if (ax < ay * 1.3 || (doigt && t - t0 > 450)) {
+          mode = "rien";
+          return false;
+        }
         mode = "tire";
         // Rattrapee en plein retour : elle repart d'ou elle est.
-        x0 = p.clientX - currentOffset(el, "x");
+        x0 = x - currentOffset(el, "x");
       }
-      if (e.cancelable) e.preventDefault();
-      dx = p.clientX - x0;
-      trace = [...trace.filter((q) => e.timeStamp - q.t < 90), { t: e.timeStamp, x: p.clientX }];
+      dx = x - x0;
+      trace = [...trace.filter((q) => t - q.t < 90), { t, x }];
       setOffset(el, dx < 0 ? dx : rubber(dx, 40), "x");
       peint(dx);
+      return true;
     };
-    const fin = (e: TouchEvent) => {
+    const lache = (va: boolean) => {
       if (mode !== "tire") return void (mode = "rien");
       mode = "rien";
       const a = trace[0];
       const b = trace[trace.length - 1];
       const v = b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;
-      if (e.type === "touchend" && dx < 0 && v < 0.1 && -(dx + v * 160) > l * SEUIL) {
+      if (va && dx < 0 && v < 0.1 && -(dx + v * 160) > l * SEUIL) {
         if (prefersReducedMotion()) return fait.current(true);
         if (!arme) f.toggleAttribute("data-arme", (arme = true));
         f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: "forwards" });
         void springTo(el, -l - 40, { axis: "x", velocity: v, preset: SPRINGS.exit, until: -l }).then((arrivee) => arrivee && fait.current(true));
       } else void springTo(el, 0, { axis: "x", velocity: v }).then((arrivee) => arrivee && peint(0));
     };
-    el.addEventListener("touchstart", debut, { passive: true });
-    el.addEventListener("touchmove", bouge, { passive: false });
-    el.addEventListener("touchend", fin);
-    el.addEventListener("touchcancel", fin);
+
+    if (doigt) {
+      const debut = (e: TouchEvent) => {
+        const p = e.touches[0];
+        if (e.touches.length === 1 && p.clientX > BORD) prend(p.clientX, p.clientY, e.timeStamp);
+        else mode = "rien";
+      };
+      const bouge = (e: TouchEvent) => {
+        if (mode === "attend" && e.touches.length > 1) mode = "rien";
+        if (suit(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp) && e.cancelable) e.preventDefault();
+      };
+      const fin = (e: TouchEvent) => lache(e.type === "touchend");
+      el.addEventListener("touchstart", debut, { passive: true });
+      el.addEventListener("touchmove", bouge, { passive: false });
+      el.addEventListener("touchend", fin);
+      el.addEventListener("touchcancel", fin);
+      return () => {
+        el.removeEventListener("touchstart", debut);
+        el.removeEventListener("touchmove", bouge);
+        el.removeEventListener("touchend", fin);
+        el.removeEventListener("touchcancel", fin);
+      };
+    }
+
+    /* A la souris : on attrape la carte et on la tire. Le clic qui suit n'en est pas un. */
+    let tiree = false;
+    const bouge = (e: PointerEvent) => {
+      if (!e.buttons) return fin(e); // lachee hors de la fenetre
+      if (suit(e.clientX, e.clientY, e.timeStamp)) {
+        tiree = true;
+        el.style.cursor = "grabbing";
+        e.preventDefault();
+      }
+    };
+    const fin = (e: PointerEvent) => {
+      window.removeEventListener("pointermove", bouge);
+      window.removeEventListener("pointerup", fin);
+      window.removeEventListener("pointercancel", fin);
+      el.style.cursor = "";
+      lache(e.type === "pointerup");
+      window.setTimeout(() => (tiree = false), 0);
+    };
+    const debut = (e: PointerEvent) => {
+      if (e.button || e.pointerType === "touch" || (e.target as Element).closest("[data-scene]")) return;
+      prend(e.clientX, e.clientY, e.timeStamp);
+      window.addEventListener("pointermove", bouge);
+      window.addEventListener("pointerup", fin);
+      window.addEventListener("pointercancel", fin);
+    };
+    const clic = (e: MouseEvent) => {
+      if (!tiree) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const natif = (e: DragEvent) => e.preventDefault(); // le glisser-deposer d'un lien
+    el.addEventListener("pointerdown", debut);
+    el.addEventListener("click", clic, true);
+    el.addEventListener("dragstart", natif);
     return () => {
-      el.removeEventListener("touchstart", debut);
-      el.removeEventListener("touchmove", bouge);
-      el.removeEventListener("touchend", fin);
-      el.removeEventListener("touchcancel", fin);
+      el.removeEventListener("pointerdown", debut);
+      el.removeEventListener("click", clic, true);
+      el.removeEventListener("dragstart", natif);
+      window.removeEventListener("pointermove", bouge);
+      window.removeEventListener("pointerup", fin);
+      window.removeEventListener("pointercancel", fin);
     };
   }, [doigt]);
 
   return (
     <div className="group/glisse relative" data-no-swipe="">
-      {doigt && (
-        <span ref={fond} aria-hidden data-corbeille="" className="group/fond absolute inset-px overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
-          <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1 text-white">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 transition-transform duration-200 ease-[cubic-bezier(.34,1.8,.5,1)] group-data-[arme]/fond:scale-125">
-              <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.8v5M13.7 10.8v5" />
-            </svg>
-            <span className="text-[12.5px] font-bold opacity-0 transition-opacity duration-150 group-data-[arme]/fond:opacity-100">{enlever}</span>
-          </span>
+      {/* Exactement la place de la carte, invisible au repos. */}
+      <span ref={fond} aria-hidden data-corbeille="" className="group/fond absolute inset-0 overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
+        <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1 text-white">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 transition-transform duration-200 ease-[cubic-bezier(.34,1.8,.5,1)] group-data-[arme]/fond:scale-125">
+            <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.8v5M13.7 10.8v5" />
+          </svg>
+          <span className="text-[12.5px] font-bold opacity-0 transition-opacity duration-150 group-data-[arme]/fond:opacity-100">{enlever}</span>
         </span>
-      )}
+      </span>
       <div ref={ref} className="relative">
         {children}
         {!doigt && (
-          <button
-            type="button"
-            onClick={() => onEnleve(false)}
-            aria-label={enlever}
-            title={enlever}
-            data-enleve=""
-            className="absolute bottom-3 right-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80 opacity-0 transition hover:bg-black/90 hover:text-white focus-visible:opacity-100 group-hover/glisse:opacity-100"
-          >
+          <button type="button" onClick={() => onEnleve(false)} aria-label={enlever} title={enlever} data-enleve="" className="absolute right-2.5 top-2.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80 opacity-0 transition hover:bg-black/90 hover:text-white focus-visible:opacity-100 group-hover/glisse:opacity-100">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>

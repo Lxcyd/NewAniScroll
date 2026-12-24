@@ -761,7 +761,7 @@ const styles: Record<string, CSSProperties> = {
   },
   overlay: {
     position: "fixed",
-    inset: 0,
+    inset: "0 var(--as-dock, 0px) 0 0",
     zIndex: 999,
     background: "rgba(0,0,0,0.7)",
     backdropFilter: "blur(6px)",

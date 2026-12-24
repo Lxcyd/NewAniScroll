@@ -634,7 +634,7 @@ export default function ProfileHero({
      cuts, which is the whole point. */
   const bandStyle =
     !asPage && ratio
-      ? { height: `min(calc(100vw / ${ratio.toFixed(3)}), 46vh)` }
+      ? { height: `min(calc((100vw - var(--as-dock, 0px)) / ${ratio.toFixed(3)}), 46vh)` }
       : undefined;
 
   /* A strip carries a composition — a logo, a character, a title — and the

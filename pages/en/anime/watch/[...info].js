@@ -3524,7 +3524,9 @@ export default function Watch({
       map={mapEpisode}
       providerId={provider}
       watchId={watchId}
-      episode={episodesList}
+      /* Changement d'anime depuis la lecture : `info` repasse par null, et la liste
+         de l'ancien faisait planter la page (24/12/2026). */
+      episode={info ? episodesList : undefined}
       track={episodeNavigation}
       dub={dub}
       /* La duree d'un episode depend de l'ENCODAGE, donc du lecteur : la liste

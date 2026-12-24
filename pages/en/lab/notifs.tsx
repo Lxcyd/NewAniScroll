@@ -27,7 +27,6 @@ export default function LabNotifs() {
           ))}
         </div>
         {liste.map((n) => <CarteNotif key={n.cle} notif={n} langue={fr ? "fr" : "en"} pref="english" />)}
-        {liste.slice(-3).map((n) => <CarteNotif key={`c${n.cle}`} notif={n} langue={fr ? "fr" : "en"} pref="english" compacte />)}
       </main>
       <GuideNotifs guide={guide} onClose={() => setGuide(null)} />
     </>

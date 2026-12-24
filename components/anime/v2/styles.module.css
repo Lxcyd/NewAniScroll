@@ -169,6 +169,12 @@
   }
 }
 
+/* La meme, quand c'est le panneau des notifications qui prend la place (PC). */
+:global(html[data-dock-serre]) .responsiveGrid {
+  grid-template-columns: 250px minmax(0, 1fr) !important;
+  column-gap: 22px !important;
+}
+
 /* Artworks masonry: responsive column count via class-based overrides
    on the inline-styled container. We can't use inline styles for media
    queries, so the column-count is set here and applied via .artworkCols

@@ -831,21 +831,39 @@
   "notifications": {
     "title": "Notifications",
     "empty": "Tu es à jour.",
-    "toutEffacer": "Tout effacer",
-    "enlever": "Enlever",
+    "enlever": "Supprimer",
     "remettre": "Remettre",
     "annuler": "Annuler",
     "aujourdhui": "Aujourd’hui",
     "hier": "Hier",
     "semaine": "Cette semaine",
     "avant": "Plus tôt",
-    "enlevee_one": "Notification enlevée",
-    "enlevee_other": "{{count}} notifications enlevées",
+    "enlevee_one": "Notification supprimée",
+    "enlevee_other": "{{count}} notifications supprimées",
     "recues": "Reçues",
     "historique": "Historique",
-    "historiqueVide": "Rien d’enlevé pour l’instant.",
+    "historiqueVide": "Rien de supprimé pour l’instant.",
     "historiqueNote": "Gardées 60 jours, puis effacées.",
-    "effacerTests": "Effacer les tests"
+    "effacerTests": "Effacer les tests",
+    "fermer": "Fermer",
+    "largeur": "Régler la largeur",
+    "filtrer": "Filtrer",
+    "filtre": {
+      "tout": "Tout",
+      "episode": "Épisodes",
+      "suite": "Suites",
+      "avoir": "À voir",
+      "ami": "Amis",
+      "resume": "À reprendre"
+    },
+    "effacer": {
+      "tout": "Tout effacer",
+      "episode": "Effacer les épisodes",
+      "suite": "Effacer les suites",
+      "avoir": "Effacer les « À voir »",
+      "ami": "Effacer les amis",
+      "resume": "Effacer les reprises"
+    }
   },
   "rate": {
     "title": "Alors, ce verdict ?",

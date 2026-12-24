@@ -1,57 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import ClocheSheet, { useCloche } from "@/components/notifications/Cloche";
-import { usePresence } from "@/lib/hooks/usePresence";
+import ClocheSheet from "@/components/notifications/Cloche";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { basculePanneau, poseConnexion, usePanneau } from "@/lib/notifications/panneau";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 
 /**
- * La cloche de la barre du haut (docs/NOTIFICATIONS.md) ; son menu est dans
- * components/notifications/Cloche. Closes on outside click / Escape.
- *
- * The panel is rendered through a portal to <body> because the navbar has a
- * `transform` (translateZ for the blur fix) — a transformed ancestor makes
- * `position: fixed` resolve against THAT ancestor, not the viewport.
+ * La cloche de la barre du haut (docs/NOTIFICATIONS.md). A la souris elle ouvre et ferme le
+ * panneau de droite, qui vit hors de la page (components/notifications/PanneauPC) ; au doigt,
+ * le panneau du bas.
  */
 export default function NotificationBell({ onAuth }: { onAuth?: () => void }) {
   const { t } = useTranslation();
   const { nonLues: unreadCount } = useNotifications();
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const presence = usePresence(open, 100);
+  const { ouvert: panneau } = usePanneau();
   const touch = useTouchUI();
-  const ref = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const toggle = () => setOpen(!open);
-  const ferme = () => setOpen(false);
-
-  useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    if (!open || touch) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      // Ignore clicks on the bell wrapper AND the portaled panel.
-      if (ref.current?.contains(target) || panelRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, touch]);
+  const auth = useRef(onAuth);
+  auth.current = onAuth;
+  useEffect(() => poseConnexion(() => auth.current?.()), []);
 
   return (
-    <div className="relative flex items-center" ref={ref}>
+    <div className="relative flex items-center">
       <button
         type="button"
-        onClick={toggle}
+        data-cloche-pc=""
+        aria-expanded={touch ? open : panneau}
+        onClick={() => (touch ? setOpen(!open) : basculePanneau())}
         aria-label={t("notifications.title")}
         title={t("notifications.title")}
         /* nav-chrome: recoloured when the navbar sits on light artwork
@@ -68,35 +43,7 @@ export default function NotificationBell({ onAuth }: { onAuth?: () => void }) {
         )}
       </button>
 
-      {touch ? (
-        <ClocheSheet open={open} onClose={ferme} onAuth={onAuth} />
-      ) : (
-        presence.mounted &&
-        mounted &&
-        createPortal(
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label={t("notifications.title")}
-            data-state={presence.state}
-            /* Hauteur fixe : passer a l'historique ne fait rien sauter. */
-            className="as-menu fixed left-2 right-2 top-[var(--as-nav-h)] z-[10000] flex h-[min(85vh,calc(100vh-var(--as-nav-h)-16px))] origin-top-right flex-col overflow-hidden rounded-2xl bg-secondary text-white shadow-2xl ring-1 ring-white/10 sm:left-auto sm:right-4 sm:w-[480px]"
-          >
-            <Volet open={open} onClose={ferme} onAuth={onAuth} />
-          </div>,
-          document.body,
-        )
-      )}
+      {touch && <ClocheSheet open={open} onClose={() => setOpen(false)} onAuth={onAuth} />}
     </div>
-  );
-}
-
-function Volet(props: { open: boolean; onClose: () => void; onAuth?: () => void }) {
-  const { entete, corps } = useCloche(props);
-  return (
-    <>
-      <div className="shrink-0 px-4 pb-3 pt-3.5">{entete}</div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">{corps}</div>
-    </>
   );
 }

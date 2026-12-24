@@ -3421,7 +3421,7 @@ const NAV_KEYFRAMES = `@keyframes anig-nav {
 const gStyles: Record<string, CSSProperties> = {
   overlay: {
     position: "fixed",
-    inset: 0,
+    inset: "0 var(--as-dock, 0px) 0 0",
     background: "var(--bg-0)",
     // Above the navbar's z-[9999] — see the portal note on the return.
     zIndex: 10000,

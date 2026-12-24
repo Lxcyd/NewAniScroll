@@ -388,7 +388,7 @@ export default function FicheSheet() {
          feuille. La feuille n'a donc pas besoin de z-index (en avoir un en
          ferait un plan à part, et l'aperçu au survol — z-80, dans body —
          passait dessous) : ses couches gardent celles d'une vraie page. */
-      Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "0", zIndex: "0" });
+      Object.assign(root.style, { position: "fixed", top: `${-savedY.current}px`, left: "0", right: "var(--as-dock, 0px)", zIndex: "0" });
       // L'image du carrousel de l'accueil reste ou ce defilement l'a laissee (globals.css).
       root.style.setProperty("--as-fige-y", String(savedY.current));
       root.setAttribute("data-fige", "");

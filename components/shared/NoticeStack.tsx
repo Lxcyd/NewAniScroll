@@ -170,7 +170,7 @@ export default function NoticeStack() {
         // Inside player (fullscreen): absolute in the player root, lifted above
         // the control bar. Otherwise: fixed to the screen's bottom-right.
         position: insidePlayer ? "absolute" : "fixed",
-        right: 16,
+        right: insidePlayer ? 16 : "calc(16px + var(--as-dock, 0px))",
         bottom: insidePlayer ? 88 : 16,
         zIndex: insidePlayer ? 60 : 999999999,
         width: "min(356px, 86vw)",

@@ -2,6 +2,21 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Notifications, lot 4 : panneau à droite sur PC, filtres, bande-annonce dans la carte
+
+- Mode d'emploi : `docs/NOTIFICATIONS.md`. Sur PC, le site se resserre à gauche (`--as-dock`) et le
+  panneau reste ouvert d'une page à l'autre. Fermé, le PC est identique au pixel.
+- **Changer d'anime depuis la lecture plantait la page**, panneau ou non : `info` repasse par `null` et la
+  liste de l'ancien lisait `info.id`. La page d'erreur rechargeait seule, donc personne ne l'avait vu.
+- **La barre du profil s'affichait sur la lecture** : page gardée dessous, barre portée dans `body`.
+  `PageScrollbar` lit maintenant `GelContext`.
+- **Lignes claires dans les coins** : un voile posé sur une image arrondie laisse passer sa bordure.
+  L'image est assombrie par un masque, le liseré peint au-dessus.
+- **Une carte repliée dès la sortie de la souris** faisait remonter les suivantes, qui s'ouvraient à leur tour.
+- **Pièges de banc** : `env.sh` fait un `cd`, le sourcer avant de changer de dossier ; un premier envoi
+  par Google peut dépasser 35 s machine chargée ; dix essais par 10 min, puis 429.
+- iPhone : ni image ni retrait de « from … » pour une app web. Rendu iPhone et Chrome de Luc pas vus.
+
 ## 2026-12-24 — Notifications, lot 3 : un seul menu, une notification = une chose
 
 - Retour de Luc : « un seul menu et pas 36 000 ». Page `/en/notifications`, piles, filtres et lien

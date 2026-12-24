@@ -1,16 +1,18 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import Link from "next/link";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { marqueLues, remets, type Ligne } from "@/lib/notifications/boite";
-import { pageDe } from "@/lib/notifications/textes";
+import { gros, pageDe } from "@/lib/notifications/textes";
 import type { Langue, Notif } from "@/lib/notifications/types";
 import { prefersReducedMotion, springTo, SPRINGS } from "@/lib/mobile/spring";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTitlePref } from "@/lib/prefs/titlePref";
 import BoutonsNotif from "./BoutonsNotif";
-import CarteNotif from "./CarteNotif";
+import CarteNotif, { DOUX } from "./CarteNotif";
 import Glisse from "./Glisse";
+import SceneCarte, { REPLI_MS } from "./SceneCarte";
+import { useDeplie } from "./useDeplie";
 
-/** Les cartes par jour : celles de la cloche, ou l'historique. Une carte = une chose. */
+/** Les cartes par jour : celles de la cloche, ou l'historique, les memes. Une carte = une chose. */
 type Props = {
   lignes: Ligne[];
   /** Celles qu'on n'avait pas vues en ouvrant : elles restent en evidence le temps de lire. */
@@ -45,6 +47,8 @@ export default function ListeNotifs({ lignes, neuves, historique, prises, parten
   const pref = useTitlePref() === "en" ? "english" : "romaji";
   const tn = (k: string) => String(t(`notifications.${k}`));
   const boite = useRef<HTMLDivElement>(null);
+  const doigt = useTouchUI();
+  const { ouverte, ferme, gestes } = useDeplie(!historique);
   const jours = useMemo(() => parJour(lignes, historique ? (l) => l.retire ?? l.n.creeLe : (l) => l.n.creeLe), [lignes, historique]);
 
   /* Une carte partie : la suite glisse a sa nouvelle place au lieu de sauter. Seul `transform`
@@ -65,6 +69,14 @@ export default function ListeNotifs({ lignes, neuves, historique, prises, parten
     places.current = neuf;
   }, [jours]);
 
+  /* Une carte se deplie ou se replie : les places changent sans que rien ne soit parti. */
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      boite.current?.querySelectorAll<HTMLElement>("[data-place]").forEach((el) => places.current.set(el.dataset.place!, el.offsetTop));
+    }, REPLI_MS + 40);
+    return () => window.clearTimeout(id);
+  }, [ouverte]);
+
   const vue = (n: Notif): Notif => (neuves?.has(n.cle) ? { ...n, luLe: null } : n);
   const suit = (n: Notif) => () => {
     marqueLues([n.cle]);
@@ -76,24 +88,34 @@ export default function ListeNotifs({ lignes, neuves, historique, prises, parten
     </h3>
   );
 
+  /** L'anime d'une carte : l'apercu au doigt, la bande-annonce sur PC. */
+  const anime = (n: Notif) => (n.oeuvre && !n.ami && n.genre !== "bienvenue" ? n.oeuvre : null);
+
   if (historique)
     return (
       <div ref={boite} className="relative" data-historique="">
         {jours.map((j) => (
-          <section key={j.nom} className="pb-4">
+          <section key={j.nom} className="pb-3">
             {titreJour(j)}
-            <div className="overflow-hidden rounded-2xl bg-white/[0.05]">
-              {j.lignes.map((l) => (
-                <div key={l.n.cle} data-place={l.n.cle} data-ligne={l.n.cle} className="flex items-center gap-1 border-b border-white/[0.06] pr-2 last:border-0">
-                  <Link href={pageDe(l.n)} prefetch={false} onClick={onSuivie} className="min-w-0 flex-1 transition [@media(hover:hover)]:hover:bg-white/[0.04]">
-                    <CarteNotif notif={l.n} langue={langue} pref={pref} compacte />
-                  </Link>
-                  {/* Remplacee par une plus recente : la remettre ferait deux cartes. */}
-                  {!(l.n.oeuvre && !l.n.ami && prises?.has(l.n.oeuvre.id)) && (
-                    <button type="button" data-remet="" onClick={() => remets([l.n.cle])} className="min-h-[44px] shrink-0 rounded-lg px-2.5 text-[13px] font-semibold text-action transition hover:bg-white/10">
-                      {tn("remettre")}
-                    </button>
-                  )}
+            <div className="space-y-2.5">
+              {j.lignes.map(({ n }) => (
+                <div key={n.cle} data-place={n.cle} data-ligne={n.cle}>
+                  <CarteNotif
+                    notif={n}
+                    langue={langue}
+                    pref={pref}
+                    apercu={doigt && !!anime(n)}
+                    lien={pageDe(n)}
+                    onAppui={onSuivie}
+                    actions={
+                      /* Remplacee par une plus recente : la remettre ferait deux cartes. */
+                      n.oeuvre && !n.ami && prises?.has(n.oeuvre.id) ? null : (
+                        <button type="button" data-remet="" onClick={() => remets([n.cle])} className={`${DOUX} pointer-events-auto transition hover:bg-white/30 active:scale-[.97]`}>
+                          {tn("remettre")}
+                        </button>
+                      )
+                    }
+                  />
                 </div>
               ))}
             </div>
@@ -104,18 +126,28 @@ export default function ListeNotifs({ lignes, neuves, historique, prises, parten
     );
 
   return (
-    <div ref={boite} className="relative" data-liste="">
+    <div ref={boite} className="relative" data-liste="" {...gestes}>
       {jours.map((j) => (
         <section key={j.nom} className="pb-3">
           {titreJour(j)}
           <div className="space-y-2.5">
             {j.lignes.map(({ n }) => (
-              <div key={n.cle} data-place={n.cle} data-ligne={n.cle}>
-                <Glisse onEnleve={(partie) => onEnleve?.([n.cle], { partie })} enlever={tn("enlever")} part={partent?.has(n.cle)}>
+              <div key={n.cle} data-place={n.cle} data-ligne={n.cle} data-deplie={anime(n)?.id}>
+                <Glisse
+                  onEnleve={(partie) => {
+                    if (ouverte?.cle === n.cle) ferme();
+                    onEnleve?.([n.cle], { partie });
+                  }}
+                  enlever={tn("enlever")}
+                  part={partent?.has(n.cle)}
+                >
                   <CarteNotif
                     notif={vue(n)}
                     langue={langue}
                     pref={pref}
+                    croix={!doigt}
+                    apercu={doigt && !!anime(n)}
+                    scene={!doigt && anime(n) && <SceneCarte trailer={ouverte?.cle === n.cle ? ouverte.trailer : null} image={n.oeuvre!.banniere ?? n.oeuvre!.affiche} titre={gros(n, langue, pref)} />}
                     {...(n.genre === "bienvenue" ? { onAppui: onActive } : { lien: pageDe(n), onAppui: suit(n) })}
                     actions={<BoutonsNotif n={n} langue={langue} onSuivie={suit(n)} onFini={() => onEnleve?.([n.cle], { repondue: true })} onActive={onActive} />}
                   />

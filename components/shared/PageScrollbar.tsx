@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { barreBouge, CLE_RELEVE } from "@/lib/mobile/barre";
+import { useGel } from "@/lib/mobile/gel";
 
 /* LA BARRE DE LA PAGE DU PROFIL (27/11/2026, Luc). La barre native du
    navigateur reste cachée (globals.css) : celle-ci est dessinée à la main,
@@ -29,7 +30,10 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => setHost(document.body), []);
+  /* Posee dans <body>, elle restait affichee quand la lecture passait devant la page
+     (PagesGardees, 24/12/2026, Luc). */
+  const dort = useGel();
+  useEffect(() => setHost(dort ? null : document.body), [dort]);
 
   useEffect(() => {
     const r = rail.current;

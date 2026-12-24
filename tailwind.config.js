@@ -16,6 +16,8 @@ module.exports = {
       ...defaultTheme.screens,
     },
     extend: {
+      /* `w-screen` : la largeur ou vit la page, panneau des notifications deduit (PC). */
+      width: { screen: "calc(100vw - var(--as-dock, 0px))" },
       animation: {
         text: "text 5s ease infinite",
       },

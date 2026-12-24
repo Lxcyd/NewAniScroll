@@ -411,8 +411,8 @@ export default function Card({
       />
       <main className="w-screen min-h-screen z-40 py-14 max-lg:pt-[4.5rem] lg:py-24">
         <div className="max-w-screen-xl flex flex-col gap-3 mx-auto">
-          <div className="w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
-            <div className={touch ? "hidden" : "hidden lg:flex items-end w-full gap-5 z-50"}>
+          <div className="as-rech-haut w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
+            <div className={touch ? "hidden" : "as-rech-filtres hidden lg:flex items-end w-full gap-5 z-50"}>
               <InputSelect
                 inputRef={inputRef}
                 data={mediaType}
@@ -499,7 +499,7 @@ export default function Card({
               key="card-keys"
               className={`${
                 imageSearch ? "hidden" : ""
-              } grid pt-3 px-5 xl:px-0 xxs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-6 justify-items-center grid-cols-2 w-screen xl:w-auto xl:gap-7 gap-5 gap-y-10`}
+              } as-rech-grille grid pt-3 px-5 xl:px-0 xxs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-6 justify-items-center grid-cols-2 w-screen xl:w-auto xl:gap-7 gap-5 gap-y-10`}
             >
               {loading
                 ? ""

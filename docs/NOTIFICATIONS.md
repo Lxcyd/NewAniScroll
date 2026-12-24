@@ -24,6 +24,8 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 
 - **Un seul menu** ([Cloche.tsx](../components/notifications/Cloche.tsx)) : Reçues et Historique au même
   endroit, sans page ni panneau de plus. Au doigt, il prend la place du menu du profil (`ouvreCloche`).
+- **Filtrer** (Épisodes, Suites, À voir, Amis, À reprendre) vaut aussi pour l'historique, et « Tout
+  effacer » n'efface alors que ce qui est affiché (`FILTRES`, types.ts).
 - **Une carte = une chose.** Un animé n'a qu'une carte, la plus récente (`doublons`, dans regles.ts) ; les
   autres passent dans l'historique. Le retard se lit sur le bouton : « Reprendre à l'épisode 1158 ».
 - **Les boutons font ce qu'ils disent** ([BoutonsNotif](../components/notifications/BoutonsNotif.tsx)) :
@@ -42,6 +44,21 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - L'appui sur une alerte : le service worker note l'adresse (`aniscroll-appui`), la page la lit à son
   réveil. iOS peut geler l'app avant que le message n'arrive.
 - Remplir la cloche du seul compte inscrit : `tools/notifs/remplis.ts cloche`, `alertes 8` ou `images`.
+
+## Le panneau de droite (PC)
+
+- [panneau.ts](../lib/notifications/panneau.ts) tient l'état et pose `--as-dock` et `data-dock` sur
+  `<html>` ; [PanneauPC](../components/notifications/PanneauPC.tsx) vit dans `_app` et survit aux pages.
+- La page se remet **vraiment** en forme : `body` prend une marge. Fermé, aucune règle ne s'applique.
+- **Tout nouvel élément fixe calé à droite, ou large de tout l'écran, doit suivre `--as-dock`** : la liste
+  est dans `styles/globals.css`, ou `right: var(--as-dock, 0px)` sur place. En JS : `largeurPage()`.
+- `lg:` et `xl:` regardent la fenêtre, pas la place restante : `data-dock-moyen` (moins de 1280 px) et
+  `data-dock-serre` (moins de 1180 px) font le relais.
+- Sous 1280 px de fenêtre il passe par-dessus la page ; plein écran et studio l'effacent.
+- **La carte qui se déplie** ([useDeplie](../components/notifications/useDeplie.ts)), à l'essai : mêmes
+  réglages que l'aperçu des affiches. Elle reste ouverte tant qu'une autre ne la remplace pas.
+- **La question de Chrome** s'ouvre avec notre fenêtre, une seule fois par compte et par appareil
+  (`aniscroll:ici:demandee`). Firefox et Safari exigent un clic.
 
 ## Reste à faire (envoi automatique)
 
@@ -103,5 +120,5 @@ Les tables se créent seules au premier appel.
 `tools/browser-check/notifs.mjs` contre un serveur local et des bases `file:` : droits entre deux
 comptes, vrai abonnement et vrai push par Google, site ouvert, déconnexion, guides, cartes.
 `tools/browser-check/boite.mjs` : la cloche (appuis, gestes, deux
-appareils, accueil, badges, droits, amis, activation). La clé `NEXT_PUBLIC_VAPID_KEY` doit être là
+appareils, accueil, badges, droits, amis, activation, `SEUL=panneau`). La clé `NEXT_PUBLIC_VAPID_KEY` doit être là
 **à la compilation**. Redessiner les images d'essai : `tools/notifs/dessine.ts`.

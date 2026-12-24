@@ -33,6 +33,10 @@ export const GENRES = {
 export type Genre = keyof typeof GENRES;
 export const familleDe = (g: Genre): Famille => GENRES[g];
 
+/** Les filtres de la cloche, dans l'ordre. L'accueil n'est que dans « Tout ». */
+export const FILTRES = ["episode", "suite", "avoir", "ami", "resume"] as const satisfies readonly Famille[];
+export type Filtre = "tout" | (typeof FILTRES)[number];
+
 export type Titres = { english?: string | null; romaji?: string | null; native?: string | null };
 
 /** Une oeuvre, avec ce qu'il faut pour la dessiner. */

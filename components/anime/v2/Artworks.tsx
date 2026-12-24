@@ -196,7 +196,7 @@ export default function Artworks({
     body.style.top = `-${scrollY}px`;
     body.style.left = "0";
     body.style.right = "0";
-    body.style.width = "100%";
+    body.style.width = "calc(100% - var(--as-dock, 0px))";
 
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -510,7 +510,7 @@ const aStyles: Record<string, CSSProperties> = {
     position: "fixed",
     top: 0,
     left: 0,
-    right: 0,
+    right: "var(--as-dock, 0px)",
     bottom: 0,
     /* Darker tint + blur. The page behind the modal stays scroll-locked
        (cf. the body.overflow=hidden in the effect), so the backdrop is
@@ -529,7 +529,7 @@ const aStyles: Record<string, CSSProperties> = {
     cursor: "zoom-out",
   },
   lightboxImg: {
-    maxWidth: "min(1400px, calc(100vw - 48px))",
+    maxWidth: "min(1400px, calc(100vw - var(--as-dock, 0px) - 48px))",
     /* Subtract the same top+bottom padding that the lightbox container
        reserves so the bitmap never overflows underneath the navbar. */
     maxHeight: "calc(100vh - 112px)",
@@ -546,7 +546,7 @@ const aStyles: Record<string, CSSProperties> = {
     /* Sit just below the navbar so it's always reachable, even when the
        lightboxImg is tall and pushes against the top padding. */
     top: 80,
-    right: 16,
+    right: "calc(16px + var(--as-dock, 0px))",
     width: 40,
     height: 40,
     borderRadius: 20,

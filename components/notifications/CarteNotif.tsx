@@ -11,15 +11,22 @@ import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
  * l'alerte qui apparait et l'apercu des reglages.
  *
  * Avec `lien`, toute la carte mene a la page ; les `actions` (BoutonsNotif) sont posees
- * par-dessus. Sans, c'est un dessin. Le voile est assez dense pour que le texte reste lisible
- * sur une banniere blanche. Aucun flou en direct (docs/mobile).
+ * par-dessus. Sans, c'est un dessin. Aucun flou en direct (docs/mobile).
+ *
+ * L'IMAGE EST ASSOMBRIE PAR UN MASQUE, pas par un voile pose dessus, et le lisere passe
+ * PAR-DESSUS (24/12/2026, Luc : « des petites lignes blanches » dans les coins). Dans l'arrondi,
+ * chaque couche est lissee a part : sous un voile, la banniere claire depassait d'un filet.
  */
 type Props = {
   notif: Notif;
   langue: Langue;
   pref?: PrefTitre;
-  /** Les anciennes, deja lues : une ligne au lieu d'une carte. */
-  compacte?: boolean;
+  /** Sa bande-annonce, au-dessus du texte (ListeNotifs, PC). */
+  scene?: ReactNode;
+  /** Une croix viendra en haut a droite : lui laisser la place. */
+  croix?: boolean;
+  /** L'appui long ouvre l'apercu de l'anime (HoverPreviewProvider). */
+  apercu?: boolean;
   /** La banniere avance un peu, une fois : l'alerte qui vient d'arriver. */
   arrive?: boolean;
   /** Les vrais boutons, a la place de leur dessin. */
@@ -103,72 +110,62 @@ function Visuel({ n }: { n: Notif }) {
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
+export default function CarteNotif({ notif: n, langue, pref, scene, croix, apercu, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
   const m = mots(n, langue, pref);
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
   const lu = !!n.luLe;
   const quand = n.creeLe ? depuis(n.creeLe, langue, maintenant) : null;
 
-  if (compacte)
-    return (
-      <span className={`flex items-center gap-3 rounded-xl px-2.5 py-2 text-left ${className}`} data-carte="compacte">
-        {n.ami && !n.oeuvre ? <Ami n={n} taille="h-9 w-9" /> : <Affiche o={n.oeuvre ?? n.autres?.[0]} l={36} h={50} className="!rounded-md !shadow-none" />}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-semibold text-white/85">{titre}</span>
-          <span className="block truncate text-[12.5px] text-white/55">{m.phrase}</span>
-        </span>
-        {quand && <span className="shrink-0 text-[11.5px] tabular-nums text-white/45">{quand}</span>}
-      </span>
-    );
-
   const deLami = n.ami && !n.oeuvre ? n.ami : null;
   const fond = deLami ? deLami.fond : n.oeuvre?.banniere || n.autres?.find((o) => o.banniere)?.banniere;
   const affiche = grandeAffiche(n.oeuvre?.affiche || n.autres?.[0]?.affiche);
   const appui = !!(lien || onAppui);
   const partout = "absolute inset-0 z-[1] rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70";
+  const image = `absolute inset-0 -z-10 h-full w-full object-cover ${lu ? "opacity-75" : ""}`;
   return (
-    <span
+    <div
       data-carte={n.genre}
-      className={`relative isolate block overflow-hidden rounded-2xl bg-[#16171f] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
-      style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.09)" : `inset 0 0 0 1px ${c}59` }}
+      data-anime-preview={apercu ? n.oeuvre?.id : undefined}
+      className={`relative isolate block overflow-hidden rounded-2xl bg-[#0c0d12] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
     >
-      {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
-          droit, a la sienne. */}
-      {fond ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={fondDe(fond)} alt="" loading="lazy" decoding="async" onError={secours(fond)} className={`absolute inset-0 -z-20 h-full w-full object-cover ${lu ? "opacity-75" : ""} ${arrive ? "as-carte-avance" : ""}`} />
-      ) : (
-        affiche && (
-          <span className={`absolute inset-y-0 right-0 -z-20 w-[52%] [mask-image:linear-gradient(90deg,transparent,#000_60%)] ${lu ? "opacity-75" : ""}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={aTaille(affiche, 460)} alt="" loading="lazy" decoding="async" onError={secours(affiche)} className="h-full w-full object-cover object-[50%_22%]" />
+      {scene}
+      <div className="relative">
+        {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
+            droit, a la sienne. */}
+        {fond ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={fondDe(fond)} alt="" loading="lazy" decoding="async" draggable={false} onError={secours(fond)} className={`${image} [mask-image:linear-gradient(90deg,rgba(0,0,0,.07),rgba(0,0,0,.18)_50%,rgba(0,0,0,.54))] ${arrive ? "as-carte-avance" : ""}`} />
+        ) : (
+          affiche && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={aTaille(affiche, 460)} alt="" loading="lazy" decoding="async" draggable={false} onError={secours(affiche)} className={`${image} !left-auto right-0 !w-[52%] object-[50%_22%] [mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.34)_60%,rgba(0,0,0,.54))]`} />
+          )
+        )}
+        {deLami && !fond && <span className="absolute inset-0 -z-10 opacity-40" style={{ background: `linear-gradient(100deg, transparent 20%, ${deLami.teinte ?? "#1f7a5a"})` }} />}
+        <div className={`flex gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
+          <Visuel n={n} />
+          <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
+            <span className={`flex items-baseline gap-2 ${croix ? "pr-9" : ""}`}>
+              <span className="min-w-0 truncate text-[13px] font-bold" style={{ color: c }}>{m.etiquette}</span>
+              {n.test && <span className="shrink-0 rounded bg-white/20 px-1.5 text-[10.5px] font-bold leading-[16px] text-white/90">Test</span>}
+            </span>
+            <span className="mt-0.5 line-clamp-2 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
+            <span className="mt-1 line-clamp-2 text-[13.5px] leading-[1.35] text-white/85">{m.phrase}</span>
+            <span className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
+              {actions === undefined ? <span className={PLEIN}>{m.action}</span> : actions}
+              {quand && <span data-quand="" className="ml-auto shrink-0 self-end pb-0.5 text-[12px] font-semibold tabular-nums leading-none text-white/75">{quand}</span>}
+            </span>
           </span>
-        )
-      )}
-      {deLami && !fond && <span className="absolute inset-0 -z-20" style={{ background: `linear-gradient(100deg, #16171f 20%, ${deLami.teinte ?? "#1f7a5a"})` }} />}
-      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,18,.93)_0%,rgba(12,13,18,.82)_50%,rgba(12,13,18,.46)_100%)]" />
-      {!lu && <span className="absolute inset-y-0 left-0 z-10 w-[3px]" style={{ background: c }} />}
+        </div>
+      </div>
       {lien ? (
-        <Link href={lien} prefetch={false} onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
+        <Link href={lien} prefetch={false} draggable={false} onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
       ) : (
         onAppui && <button type="button" onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
       )}
-      <span className={`flex gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
-        <Visuel n={n} />
-        <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
-          <span className="flex items-baseline gap-2">
-            <span className="min-w-0 truncate text-[13px] font-bold" style={{ color: c }}>{m.etiquette}</span>
-            {n.test && <span className="shrink-0 rounded bg-white/20 px-1.5 text-[10.5px] font-bold leading-[16px] text-white/90">Test</span>}
-            {quand && <span className="ml-auto shrink-0 text-[12px] font-semibold tabular-nums text-white/85">{quand}</span>}
-          </span>
-          <span className="mt-0.5 line-clamp-2 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
-          <span className="mt-1 line-clamp-2 text-[13.5px] leading-[1.35] text-white/85">{m.phrase}</span>
-          <span className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
-            {actions ?? <span className={PLEIN}>{m.action}</span>}
-          </span>
-        </span>
-      </span>
-    </span>
+      {!lu && <span className="pointer-events-none absolute inset-y-6 left-0 z-[3] w-[3px] rounded-r-full" style={{ background: c }} />}
+      <span className="pointer-events-none absolute inset-0 z-[4] rounded-2xl" style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.1)" : `inset 0 0 0 1px ${c}73` }} />
+    </div>
   );
 }

@@ -284,7 +284,7 @@ export default function RouteSkeleton() {
       className="as-route-skeleton"
       style={{
         position: "fixed",
-        inset: 0,
+        inset: "0 var(--as-dock, 0px) 0 0",
         // Sous la navbar (z-[9999]) et la barre de progression, qui restent
         // visibles et identiques d'une page a l'autre ; au-dessus de tout le
         // reste de l'ancienne page.

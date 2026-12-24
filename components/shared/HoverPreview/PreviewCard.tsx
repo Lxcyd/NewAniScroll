@@ -19,6 +19,7 @@ import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { peekLocalEntry, useLocalList } from "@/lib/list/localList";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
+import { largeurPage } from "@/lib/notifications/panneau";
 import { lockPreview, unlockPreview } from "@/lib/preview/previewLock";
 import PreviewBody from "./PreviewBody";
 import TrailerAmbient from "./TrailerAmbient";
@@ -218,7 +219,7 @@ export default function PreviewCard({
    */
   const placeAt = (r: AnchorRect) => ({
     left: Math.round(
-      Math.max(EDGE_GAP, Math.min(r.left + r.width / 2 - WIDTH / 2, window.innerWidth - WIDTH - EDGE_GAP)),
+      Math.max(EDGE_GAP, Math.min(r.left + r.width / 2 - WIDTH / 2, largeurPage() - WIDTH - EDGE_GAP)),
     ),
     top: Math.round(r.top + r.height / 2 - HEIGHT / 2),
   });

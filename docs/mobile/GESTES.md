@@ -17,6 +17,7 @@
 | Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Glisser une notice de côté | La chasse | `NoticeStack` |
+| Appui long sur une notification | L'aperçu de l'animé, comme sur une affiche ; le fermer ramène aux notifications | `data-anime-preview`, `notifications/CarteNotif` |
 | Glisser une notification vers la gauche | Découvre une corbeille ; passé le tiers, elle grossit et lâcher enlève. « Annuler » 5 s. Jamais depuis le bord gauche | `notifications/Glisse` |
 | Appui sur l'onglet ouvert | Ferme la fiche ouverte, sinon remonte en haut | `BarreOnglets` |
 

@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|amis|activer|accueil|badges|droits` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -43,7 +43,7 @@ for (const n of [1, 2, 3]) {
 const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) => {
   const t = await telephone(taille ?? (pc ? { w: 1280, h: 900, pc } : { w: 390, h: 844 }));
   if (n) await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: typeof n === "string" ? n : J[n], url: BASE, httpOnly: true });
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify([${N.map((n) => `'boite-${n}'`).join()}]));`}}catch{}` });
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify([${N.map((n) => `'boite-${n}'`).join()}]));localStorage.setItem('aniscroll:ici:demandee',localStorage.getItem('aniscroll:ici:proposee'));`}}catch{}` });
   /* Deux appareils aux reglages differents : le site demande d'abord lesquels garder. */
   t.tranche = async () => {
     const b = "[...document.querySelectorAll('[role=alertdialog] button')].find(x=>/Garder celles du compte/.test(x.innerText))";
@@ -55,7 +55,7 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
   };
   t.cloche = async () => {
     await t.tranche();
-    if (pc) await t.lis("document.querySelector('button.nav-chrome[aria-label=Notifications]').click()");
+    if (pc) await t.lis("document.querySelector('.as-panneau')||document.querySelector('button.nav-chrome[aria-label=Notifications]').click()");
     else {
       await t.touche("([...document.querySelectorAll('nav a, nav button')].filter(x=>x.getBoundingClientRect().top>400&&/Profil/.test(x.innerText||x.ariaLabel)).pop())");
       const b = "document.querySelector('[data-ouvre-cloche]')";
@@ -142,7 +142,7 @@ const parties = {
             const ok = await t.attends(arrivee === "fiche" ? `${la} && ${FICHE}` : la, 12000);
             await dors(2500); // et y reste, cloche partie
             if (t.erreurs.length > vues) { vues = t.erreurs.length; console.log(`  erreur de page : ${q} ${depart} ${genre} ${but} ${String(t.erreurs.at(-1)).slice(0, 160)}`); }
-            const reste = await t.lis(`${la} && !(document.querySelector('[data-cloche]')?.closest('.as-sheet,.as-menu')?.getBoundingClientRect().top < innerHeight - 5)`);
+            const reste = await t.lis(pc ? `${la} && !!document.querySelector('.as-panneau [data-cloche]')` : `${la} && !(document.querySelector('[data-cloche]')?.closest('.as-sheet,.as-panneau')?.getBoundingClientRect().top < innerHeight - 5)`);
             v(`${q} depuis ${depart.slice(0, 16)} : ${genre} ouvre ${arrivee}`, ok && reste, await t.lis("location.href"));
             if (genre === "suite-annoncee" && depart === "/en" && !pc) {
               await t.retour();
@@ -166,7 +166,7 @@ const parties = {
     const histo = "document.querySelectorAll('[data-historique] [data-ligne]').length";
     const onglet = (o) => `document.querySelector('[data-onglet=${o}]')`;
     const enBase = async (n, w) => Number((await db.execute(`SELECT count(*) c FROM boite WHERE user_id='boite-${n}' AND ${w}`)).rows[0].c);
-    const haut = "Math.round(document.querySelector('[data-cloche]').closest('.as-sheet,.as-menu').getBoundingClientRect().height)";
+    const haut = "Math.round(document.querySelector('[data-cloche]').closest('.as-sheet,.as-panneau').getBoundingClientRect().height)";
     const tel = async () => {
       const t = await ouvre(2);
       try {
@@ -332,6 +332,153 @@ const parties = {
     await Promise.all([tel(), pc()]);
   },
 
+  /* Le panneau de droite, les filtres, le glisser a la souris, la carte qui se deplie ; l'appui
+     long au telephone, et la barre du profil sous la lecture. */
+  async panneau() {
+    const lignes = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes";
+    const nb = `${lignes}.filter(l=>!l.retire).length`;
+    const L = "[data-liste] [data-ligne][data-deplie]";
+    const pc = async () => {
+      const t = await ouvre(1, { pc: true, taille: { w: 1600, h: 900, pc: true } });
+      const souris = (type, x, y, plus = {}) => t.cdp("Input.dispatchMouseEvent", { type, x, y, pointerType: "mouse", ...plus });
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await dors(1200);
+        const avantL = await t.lis("document.querySelector('.as-navbar').getBoundingClientRect().width");
+        await t.cloche();
+        const m = await t.lis("({nav:document.querySelector('.as-navbar').getBoundingClientRect().right,corps:document.body.getBoundingClientRect().right,p:document.querySelector('.as-panneau').getBoundingClientRect().left,large:document.documentElement.scrollWidth})");
+        v("pc : le site se resserre a cote du panneau", avantL === 1600 && m.nav === 1120 && m.corps === 1120 && m.p === 1120 && m.large <= 1600, [avantL, m]);
+        /* Filtres */
+        await t.lis("document.querySelector('[data-filtrer]').click()");
+        await dors(500);
+        if (photos) await t.photo(join(photos, "panneau-filtres.png"));
+        const n0 = await t.lis(nb);
+        const nAmis = Number(await t.lis("document.querySelector('[data-filtre=ami] span').innerText"));
+        await t.lis("document.querySelector('[data-filtre=ami]').click()");
+        await dors(400);
+        v("filtre amis : que des amis, et leur nombre", await t.lis(`[...document.querySelectorAll('[data-liste] [data-carte]')].every(x=>/^ami/.test(x.dataset.carte)) && document.querySelectorAll('[data-liste] [data-carte]').length===${nAmis}`));
+        v("le bouton dit ce qu'il efface", /amis/.test(await t.lis("document.querySelector('[data-efface]').innerText")));
+        await t.lis("document.querySelector('[data-efface]').click()");
+        await dors(900);
+        v("effacer sous filtre : seulement eux", (await t.lis(nb)) === n0 - nAmis && (await t.lis("document.querySelectorAll('[data-liste] [data-carte]').length")) > 5, [n0, nAmis, await t.lis(nb)]);
+        await t.lis("document.querySelector('[data-annule]').click()");
+        await dors(600);
+        await t.lis("document.querySelector('[data-filtre=tout]')?.click()");
+        await dors(400);
+        /* Tirer a la souris */
+        const u0 = await t.lis("location.href");
+        const n1 = await t.lis(nb);
+        const tireA = async (dx, mi) => {
+          const p = await t.ou(L);
+          const x = p.x + 60;
+          await souris("mouseMoved", x, p.y);
+          await souris("mousePressed", x, p.y, { button: "left", buttons: 1, clickCount: 1 });
+          for (let i = 1; i <= 12; i++) { await souris("mouseMoved", x + (dx * i) / 12, p.y, { button: "left", buttons: 1 }); await dors(16); }
+          if (mi) {
+            const r = await t.lis(`(()=>{const c=document.querySelector('${L} [data-corbeille]').getBoundingClientRect(),k=document.querySelector('${L} [data-carte]').getBoundingClientRect();return [c.top-k.top,c.bottom-k.bottom]})()`);
+            v("le rouge a exactement la hauteur de la carte", r.every((d) => Math.abs(d) < 0.01), r);
+            await dors(250);
+            if (photos) await t.photo(join(photos, "panneau-tire.png"));
+          }
+          await dors(120);
+          await souris("mouseReleased", x + dx, p.y, { button: "left", clickCount: 1 });
+          await dors(1100);
+        };
+        await tireA(-50);
+        v("pc : petit geste, elle revient et rien ne s'ouvre", (await t.lis(nb)) === n1 && (await t.lis("location.href")) === u0);
+        await tireA(-260, true);
+        v("pc : tiree, elle part, sans ouvrir la page", (await t.lis(nb)) === n1 - 1 && (await t.lis("location.href")) === u0, [n1, await t.lis(nb), await t.lis("location.href")]);
+        v("les mots", /supprimée/.test(await t.lis("document.querySelector('[data-annule]').parentElement.innerText")));
+        /* La carte se deplie */
+        const p = await t.ou(L);
+        await souris("mouseMoved", p.x, p.y + 1);
+        await souris("mouseMoved", p.x, p.y);
+        const depliee = await t.attends("document.querySelector('[data-scene][data-ouverte]')", 9000);
+        await dors(700);
+        v("pc : arretee sur une carte, elle se deplie", depliee && (await t.lis("document.querySelector('[data-scene]').offsetHeight")) > 200);
+        if (photos) await t.photo(join(photos, "panneau-deplie-0.png"));
+        await dors(3500);
+        if (photos) await t.photo(join(photos, "panneau-deplie.png"));
+        const deuxieme = `[...document.querySelectorAll('${L}')][1]`;
+        await t.lis(`${deuxieme}.scrollIntoView({block:'center'})`);
+        await dors(300);
+        const q = await t.ou(`(${deuxieme})`);
+        const cle = await t.lis(`${deuxieme}.dataset.ligne`);
+        await souris("mouseMoved", q.x, q.y + 1);
+        await souris("mouseMoved", q.x, q.y);
+        await dors(2500);
+        v("la suivante grandit sous la souris, qui y reste", await t.lis(`document.elementFromPoint(${q.x},${q.y})?.closest('[data-ligne]')?.dataset.ligne===${JSON.stringify(cle)} && document.querySelectorAll('[data-scene]').length===1`));
+        await souris("mouseMoved", 300, 500);
+        await dors(900);
+        v("la souris partie, tout se replie", (await t.lis("document.querySelectorAll('[data-scene]').length")) === 0);
+        /* Largeur */
+        const g = await t.ou(".as-dock-poignee");
+        await souris("mousePressed", g.x, 400, { button: "left", buttons: 1, clickCount: 1 });
+        for (let i = 1; i <= 10; i++) { await souris("mouseMoved", g.x - 12 * i, 400, { button: "left", buttons: 1 }); await dors(25); }
+        await souris("mouseReleased", g.x - 120, 400, { button: "left", clickCount: 1 });
+        await dors(400);
+        const l1 = await t.lis("document.querySelector('.as-panneau').offsetWidth");
+        v("poignee : 600 px, le site suit", l1 === 600 && (await t.lis("document.body.getBoundingClientRect().right")) === 1000, l1);
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await dors(800);
+        await t.cloche();
+        v("largeur retenue", (await t.lis("document.querySelector('.as-panneau').offsetWidth")) === 600);
+        await t.lis("document.querySelector('.as-dock-poignee').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+        await dors(300);
+        v("double-clic : 480", (await t.lis("document.querySelector('.as-panneau').offsetWidth")) === 480);
+        const echap = () => t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await souris("mousePressed", 500, 500, { button: "right", buttons: 2, clickCount: 1 });
+        await dors(300);
+        v("cliquer dans la page ne le ferme pas", await t.lis("!!document.querySelector('.as-panneau')"));
+        await echap();
+        await dors(900);
+        v("Echap : ferme, la page reprend toute la largeur", await t.lis("!document.querySelector('.as-panneau') && document.body.getBoundingClientRect().right===innerWidth && !document.documentElement.hasAttribute('data-dock')"));
+        v("panneau : aucune exception", !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
+      } finally { await t.ferme(); }
+    };
+    const tel = async () => {
+      const t = await ouvre(1);
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await dors(1500);
+        await t.cloche();
+        const n0 = await t.lis(nb);
+        const e = await t.ou("[data-liste] [data-anime-preview]");
+        await t.doigt("touchStart", [[e.x, e.t + 30]]);
+        await dors(700);
+        for (let x = 10; x <= 200; x += 20) await t.doigt("touchMove", [[e.x - x, e.t + 30]]);
+        await t.doigt("touchEnd", []);
+        const ap = "document.querySelector('.as-apercu')";
+        v("tel : appui long, l'apercu du site", await t.attends(ap, 4000));
+        await dors(1500);
+        if (photos) await t.photo(join(photos, "tel-appui-long.png"));
+        v("tel : bouger apres l'appui long ne supprime rien", (await t.lis(nb)) === n0);
+        await t.retour();
+        await dors(1200);
+        v("tel : ferme, on retrouve les notifications", await t.lis(`!${ap} && !!document.querySelector('[data-cloche]')`));
+        /* La barre du profil sous la lecture */
+        const barre = "[...document.querySelectorAll('.as-page-rail')].some(r=>getComputedStyle(r).display!=='none'&&+getComputedStyle(r).opacity>0&&r.offsetHeight>0)";
+        await t.va(`${BASE}/en/profile/me`);
+        await t.attends("document.querySelector('.as-page-rail')", 12000);
+        await dors(1500);
+        await t.lis("document.body.style.minHeight='6000px'");
+        await dors(500);
+        const chezLui = await t.lis(barre);
+        await t.lis("window.next.router.push('/en/anime/watch/21/x?num=1')");
+        await t.attends("location.pathname.includes('/watch/')", 15000);
+        await dors(3000);
+        v("barre du profil : absente de la lecture", chezLui && !(await t.lis(barre)), [chezLui, await t.lis(barre)]);
+        for (let i = 0; i < 3 && !(await t.lis("location.pathname.includes('/profile')")); i++) { await t.retour(); await dors(1500); } // la lecture recrit son adresse
+        await dors(1500);
+        v("et de retour sur le profil", await t.lis(barre));
+      } finally { await t.ferme(); }
+    };
+    await Promise.all([pc(), tel()]);
+  },
+
   /* Accepter et refuser pour de vrai, entre comptes du banc ; l'activation sur PC. */
   async amis() {
     const ami = (n, action, tag) => fetch(`${BASE}/api/v2/account/friends`, { method: "POST", headers: entete(n), body: JSON.stringify({ action, tag }) }).then((r) => r.json());
@@ -398,6 +545,19 @@ const parties = {
       await droit("granted");
       v("autorise pendant que la page est ouverte : tout s'allume seul", await t.attends(`!${pop} && document.querySelector('[data-push]').dataset.push==='allume'`, 45000), await t.lis("document.querySelector('[data-push]').dataset.push+' '+(document.querySelector('.ip-toast-card')?.innerText||'')"));
       if (photos) await t.photo(join(photos, "pc-debloque.png"));
+      /* La question s'ouvre seule avec la fenetre, une fois. */
+      const t2 = await ouvre(8, { pc: true, vierge: true });
+      try {
+        await t2.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__q=0;Notification.requestPermission=()=>{window.__q++;return new Promise(()=>{})}" });
+        await t2.va(`${BASE}/en`);
+        v("la fenetre s'ouvre, la question avec elle, sans clic", (await t2.attends(pop, 20000)) && (await t2.attends("window.__q===1", 3000)));
+        await dors(1800);
+        v("question sans reponse : la fenetre dit ou elle est", await t2.lis(`!!${pop}.querySelector('[data-consigne]')`));
+        if (photos) await t2.photo(join(photos, "pc-question.png"));
+        await t2.va(`${BASE}/en`);
+        await dors(6000);
+        v("une seule fois", (await t2.lis("window.__q")) === 0);
+      } finally { await t2.ferme(); }
       v("activer : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
     } finally { await t.ferme(); }
   },

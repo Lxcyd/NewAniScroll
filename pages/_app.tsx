@@ -78,6 +78,8 @@ const AnilistHealthBanner = dynamic(
 const PushRuntime = dynamic(() => import("@/components/notifications/PushRuntime"), {
   ssr: false,
 });
+/* Le panneau des notifications sur PC : hors des pages, il reste quand on navigue. */
+const PanneauPC = dynamic(() => import("@/components/notifications/PanneauPC"), { ssr: false });
 const HoverPreviewProvider = dynamic(
   () => import("@/components/shared/HoverPreview/HoverPreviewProvider"),
   { ssr: false },
@@ -998,6 +1000,7 @@ export default function App({
                   <ChangeLogs />
                   <AnilistHealthBanner />
                   <PushRuntime />
+                  <PanneauPC />
                 </AfterLoad>
                 <SessionBridge />
                 <SyncBootstrap />

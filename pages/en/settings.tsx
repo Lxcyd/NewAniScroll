@@ -352,7 +352,7 @@ function SettingsNav({
   return (
     <nav
       ref={navRef}
-      className="as-settings-rail hidden xl:flex flex-col gap-1 fixed left-[max(1rem,calc((100vw-48rem)/2-20.25rem))] top-44 z-30 overflow-y-auto"
+      className="as-settings-rail hidden xl:flex flex-col gap-1 fixed left-[max(1rem,calc((100vw-var(--as-dock,0px)-48rem)/2-20.25rem))] top-44 z-30 overflow-y-auto"
       style={{
         width: SIDEBAR_WIDTH,
         maxHeight: "calc(100vh - 12rem)",
