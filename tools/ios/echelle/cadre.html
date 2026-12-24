@@ -2,5 +2,5 @@
 <video src=son.mp4 muted autoplay loop playsinline></video>
 <div class=l style="background:linear-gradient(#0008,transparent)"></div><div class=l style="background:radial-gradient(#fff4,#0000)"></div><div class=l style="background:linear-gradient(transparent,#000a)"></div><div class="l b"></div>
 <script>/* Comme YouTube : l'habillage s'en va ~4 s apres le depart. */
-setTimeout(()=>document.querySelectorAll('.l').forEach(e=>e.style.display='none'),4000);
+setTimeout(()=>document.querySelectorAll('.l').forEach(e=>e.style.opacity=0),4000);
 setInterval(()=>parent.postMessage([innerWidth,devicePixelRatio,+document.querySelector('video').currentTime.toFixed(1)],'*'),500)</script>

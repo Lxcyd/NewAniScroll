@@ -1,11 +1,13 @@
 <!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;background:#112">
 <div id=c style="position:relative;width:360px;height:203px;overflow:hidden;background:#000"><div id=w style="position:absolute;inset:0"></div></div><script>
-/* m : plein (comme le site), fente (petite fenetre jusqu'a 5 s), zoom (zoom CSS, sans transform) */
-const q=new URLSearchParams(location.search),k=+q.get('k'),m=q.get('m');
+/* k : facteur ; h : hauteur de l'iframe, en hauteurs de video ; o : f (fenetre ouverte d'un coup), p (par etapes), r (rien : pleine des le depart) */
+const q=new URLSearchParams(location.search),k=+q.get('k'),h=+q.get('h'),o=q.get('o');
 window.pire=0;let d=performance.now();requestAnimationFrame(function i(t){pire=Math.max(pire,t-d);d=t;requestAnimationFrame(i)});
-if(m==='fente')w.style.clip='rect(92px,198px,111px,162px)';
+const clip=(p)=>{w.style.clip=p>=1?'auto':`rect(${101-101*p-1}px,${180+180*p+1}px,${102+101*p+1}px,${180-180*p-1}px)`};
+if(o!=='r')clip(.05);
 const f=document.createElement('iframe');
-f.style.cssText=m==='zoom'?`position:absolute;border:0;left:0;top:-203px;width:${360*k}px;height:${609*k}px;zoom:${1/k}`
-:`position:absolute;border:0;left:50%;top:50%;width:${k*100}%;height:${k*(m==='bas'?100:300)}%;transform:scale(${1.01/k}) translate(-50%,-50%);transform-origin:0 0`;
-f.src='cadre.html';w.append(f);setTimeout(()=>{w.style.clip='auto'},5000);
+f.style.cssText=`position:absolute;border:0;left:50%;top:50%;width:${k*100}%;height:${k*h*100}%;transform:scale(${1.01/k}) translate(-50%,-50%);transform-origin:0 0`;
+f.src='cadre.html';w.append(f);
+if(o==='f')setTimeout(()=>clip(1),5000);
+if(o==='p')[.2,.4,.6,.8,1].forEach((p,i)=>setTimeout(()=>clip(p),4400+i*220));
 addEventListener('message',e=>window.dedans=e.data)</script>

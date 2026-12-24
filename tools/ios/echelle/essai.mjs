@@ -1,7 +1,7 @@
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-const QUOI = process.argv[2], T0 = Date.now(); setTimeout(() => { console.log("TEMPS ECOULE"); process.exit(0); }, 480000);
+const QUOI = process.argv[2], T0 = Date.now(); setTimeout(() => { console.log("TEMPS ECOULE"); process.exit(0); }, 600000);
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 createServer((q, r) => { const f = q.url.split("?")[0].slice(1); let d; try { d = readFileSync("tools/ios/echelle/" + f); } catch { r.statusCode = 404; return r.end(); }
   r.setHeader("content-type", { html: "text/html", js: "text/javascript", mp4: "video/mp4", m3u8: "application/vnd.apple.mpegurl", ts: "video/mp2t" }[f.split(".").pop()] || "text/plain"); r.setHeader("accept-ranges", "bytes");
@@ -17,13 +17,12 @@ const mem = () => { let t = 0; const d = []; for (const l of execSync("ps -axo p
 const js = (x) => wd("POST", S + "/execute/sync", { script: "return " + x, args: [] });
 /* La memoire de TOUTE la machine : les surfaces de dessin n'apparaissent dans aucun processus. */
 const prise = () => { const v = execSync("vm_stat").toString(), p = +/page size of (\d+)/.exec(v)[1], n = (x) => +new RegExp(x + ":\\s+(\\d+)").exec(v)[1]; return Math.round((n("Anonymous pages") + n("Pages wired down") + n("Pages occupied by compressor")) * p / 1048576); };
-for (const [m, k] of QUOI.split(",").map((x) => x.split(":")).map(([m, k]) => [m, +k])) try {
-  await wd("POST", S + "/url", { url: "about:blank" }); await dors(1500);
+for (const c of QUOI.split(",")) try {
+  const [h, k, o] = c.split(":");
+  await wd("POST", S + "/url", { url: "about:blank" }); await dors(2500);
   const v0 = prise();
-  await wd("POST", S + "/url", { url: `http://localhost:8099/page.html?k=${k}&m=${m}` });
-  let a = 0; for (let i = 0; i < 6; i++) { await dors(500); a = Math.max(a, prise() - v0); } const t = Date.now(); await js("1"); const rep = Date.now() - t;
-  await dors(5500);
-  console.log("ECHELLE", m, "x" + k, "| Mo pris au lancement", a, "| apres", prise() - v0, "| reponse ms", rep, "| pire image, dedans", await js("JSON.stringify([Math.round(window.pire),window.dedans||null])"));
-  writeFileSync(`ios/e-${m}-${k}.png`, Buffer.from(await wd("GET", S + "/screenshot"), "base64"));
-} catch (e) { console.log("ECHELLE", m, "x" + k, "ERREUR", String(e).slice(0, 100)); }
+  await wd("POST", S + "/url", { url: `http://localhost:8099/page.html?k=${k}&h=${h}&o=${o}` });
+  const T = Date.now(); let depart = 0, apres = 0; while (Date.now() - T < 8500) { await dors(350); const x = prise() - v0; if (Date.now() - T < 4300) depart = Math.max(depart, x); else apres = Math.max(apres, x); }
+  console.log("ECHELLE", "h" + h, "x" + k, o, "| pic au depart", depart, "| pic apres", apres, "| fin", prise() - v0, "| pire image, dedans", await js("JSON.stringify([Math.round(window.pire),window.dedans||null])"));
+} catch (e) { console.log("ECHELLE", c, "ERREUR", String(e).slice(0, 100)); }
 await wd("DELETE", S).catch(() => {}); pilote.kill(); process.exit(0);
