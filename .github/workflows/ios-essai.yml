@@ -17,16 +17,8 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
-          open -a Simulator; mkdir -p ios
-          node tools/ios/barre/serveur.mjs &
-          swiftc tools/ios/barre/glisse.swift -o glisse
-          sleep 15
-          for i in 1 2; do for m in client ecran; do
-            xcrun simctl openurl booted "http://localhost:8099/?m=$m&i=$i"; sleep 12
-            xcrun simctl io booted screenshot ios/$i-$m-0.png
-            ./glisse 0.86 0.22 0.55 3; sleep 2
-            xcrun simctl io booted screenshot ios/$i-$m-1.png
-          done; done
+          sudo safaridriver --enable
+          node tools/ios/barre/pilote.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'b-${{ matrix.os }}', path: ios, retention-days: 3 }

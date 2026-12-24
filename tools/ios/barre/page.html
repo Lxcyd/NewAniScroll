@@ -3,7 +3,7 @@
 #t{position:fixed;right:0;top:100px;width:120px;height:60px;background:#e46;touch-action:none;z-index:9}</style><div id=l></div><div id=t></div><script>
 /* La barre du site, reduite a son calcul. m=client (avant) ou ecran (apres). */
 const m=new URLSearchParams(location.search).get('m'),N=800;l.innerHTML=Array.from({length:N},(_,i)=>`<div class=r>${i}</div>`).join('');
-let d=null,part=0,log=[];const C=()=>innerHeight-100-100-60,M=()=>document.documentElement.scrollHeight-innerHeight;
+var d=null,part=0,log=[];const C=()=>innerHeight-100-100-60,M=()=>document.documentElement.scrollHeight-innerHeight;
 t.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});t.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const mene=()=>{if(!d)return;scrollTo({top:part*M(),behavior:'instant'});requestAnimationFrame(mene)};
 t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);d={dans:e.clientY-t.getBoundingClientRect().top,k:e.clientY-e.screenY};requestAnimationFrame(mene)};
