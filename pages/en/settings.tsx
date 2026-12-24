@@ -25,7 +25,8 @@ import {
   useWatchProvider,
   AMBIENT_BLUR_MIN,
 } from "@/lib/context/watchPageProvider";
-import { RECENT_CHOICES, useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
+import { CaseNombre, Curseur } from "@/components/shared/Curseur";
+import { RECENT_CURSEUR, RECENT_MAX, useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { useBadgePrefs, setBadgeFx } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
 import { setFichePopup, useFichePopup } from "@/lib/prefs/fichePopup";
@@ -1260,22 +1261,31 @@ export default function Settings() {
                   />
                   {k === "newEpisode" && notifPrefs.newEpisode && (
                     <div className="py-3" data-recent="">
-                      <div className="text-sm font-medium">{t("settings.notif.recent")}</div>
-                      <div className="mt-0.5 text-xs text-white/50">{t("settings.notif.recentDesc")}</div>
-                      <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label={t("settings.notif.recent")}>
-                        {RECENT_CHOICES.map((j) => (
-                          <button
-                            key={j}
-                            type="button"
-                            role="radio"
-                            aria-checked={notifPrefs.recentDays === j}
-                            onClick={() => setNotifPrefs({ recentDays: j })}
-                            className={`min-h-[36px] rounded-full px-3.5 text-[13px] font-semibold transition max-lg:min-h-[44px] ${notifPrefs.recentDays === j ? "bg-action text-white" : "bg-white/10 text-white/75 hover:bg-white/15"}`}
-                          >
-                            {t(`settings.notif.jours${j}`)}
-                          </button>
-                        ))}
+                      <div className="flex items-center gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium">{t("settings.notif.recent")}</div>
+                          <div className="mt-0.5 text-xs text-white/50">{t("settings.notif.recentDesc")}</div>
+                        </div>
+                        <label className="flex shrink-0 items-center gap-2 text-sm text-white/70">
+                          <CaseNombre
+                            value={notifPrefs.recentDays}
+                            bounds={[1, RECENT_MAX]}
+                            zero="∞"
+                            label={t("settings.notif.recent")}
+                            onCommit={(v) => setNotifPrefs({ recentDays: v })}
+                            className="h-9 w-14 px-2 text-[15px] max-lg:h-11 max-lg:w-16"
+                          />
+                          <span className="min-w-[58px]">{t("settings.notif.jours", { count: notifPrefs.recentDays, context: notifPrefs.recentDays ? undefined : "toujours" })}</span>
+                        </label>
                       </div>
+                      {/* Un cran apres 90 jours : toujours. Une valeur tapee plus haut reste a 90. */}
+                      <Curseur
+                        min={1}
+                        max={RECENT_CURSEUR + 1}
+                        value={notifPrefs.recentDays === 0 ? RECENT_CURSEUR + 1 : Math.min(notifPrefs.recentDays, RECENT_CURSEUR)}
+                        label={t("settings.notif.recent")}
+                        onChange={(v) => setNotifPrefs({ recentDays: v > RECENT_CURSEUR ? 0 : v })}
+                      />
                     </div>
                   )}
                 </Fragment>

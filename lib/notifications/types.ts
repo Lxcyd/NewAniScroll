@@ -38,6 +38,9 @@ export type Titres = { english?: string | null; romaji?: string | null; native?:
 /** Une oeuvre, avec ce qu'il faut pour la dessiner. */
 export type Oeuvre = { id: number; titre: Titres; affiche?: string | null; banniere?: string | null };
 
+/** Quelqu'un. `fond` : l'image de son profil, sinon sa couleur. */
+export type Ami = { nom: string; tag: string; avatar?: string | null; cadre?: string | null; fond?: string | null; teinte?: string | null };
+
 export type Notif = {
   /** Unique par personne : le meme fait ne peut pas etre signale deux fois. */
   cle: string;
@@ -56,7 +59,7 @@ export type Notif = {
   autres?: Oeuvre[];
   /** Une date (epoch ms) : sortie, report. */
   date?: number | null;
-  ami?: { nom: string; tag: string; avatar?: string | null; cadre?: string | null };
+  ami?: Ami;
   /** Adresse relative, quand elle ne se deduit pas du reste (salon, demande d'ami). */
   lien?: string;
   /** Fausse notification, pour essayer (tools/notifs, « Envoyer un essai »). */

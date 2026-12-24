@@ -14,6 +14,26 @@ export const titreDe = (o: Oeuvre | undefined, pref: PrefTitre = "romaji"): stri
 const jour = (ms: number, l: Langue) =>
   new Intl.DateTimeFormat(l === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(ms);
 
+/** Un groupe commence au premier episode pas encore vu, pas au dernier. */
+const premier = (n: Notif) => Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1);
+
+/** Ce qu'une carte sait faire sans quitter la cloche. Le reste ouvre sa page. */
+export type Geste = "liste" | "accepte" | "refuse";
+export function gestes(n: Notif, l: Langue): { principal?: Geste; second?: { geste: Geste; mot: string } } {
+  const fr = l === "fr";
+  if (n.genre === "ami-demande") return { principal: "accepte", second: { geste: "refuse", mot: fr ? "Refuser" : "Decline" } };
+  if (n.genre === "suite-annoncee") return { principal: "liste" };
+  if (n.genre === "suite-debut" || n.genre === "suite-existe") return { second: { geste: "liste", mot: fr ? "À voir plus tard" : "Watch later" } };
+  return {};
+}
+/** Ce que la carte repond une fois le bouton touche. */
+export function reponse(g: Geste, n: Notif, l: Langue): string {
+  const fr = l === "fr";
+  if (g === "liste") return fr ? "Ajouté à ta liste" : "Added to your list";
+  if (g === "refuse") return fr ? "Demande refusée" : "Request declined";
+  return fr ? `${n.ami?.nom ?? ""} et toi êtes amis` : `${n.ami?.nom ?? ""} and you are now friends`;
+}
+
 type Mots = { etiquette: string; phrase: string; action: string };
 
 export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
@@ -22,22 +42,23 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
   const lang = n.langue === "vf" ? (fr ? "VF" : "dub") : n.langue === "vostfr" ? (fr ? "VOSTFR" : "sub") : "";
   const en = lang ? (fr ? ` en ${lang}` : ` (${lang})`) : "";
   const regarder = fr ? "Regarder" : "Watch";
+  const commencer = fr ? "Commencer" : "Start watching";
+  const voir = (ep?: number) => (ep ? (fr ? `Regarder l’épisode ${ep}` : `Watch episode ${ep}`) : regarder);
+  const ajouter = fr ? "Ajouter à ma liste" : "Add to my list";
   const ami = n.ami?.nom ?? "";
   switch (n.genre) {
     case "episode":
       /* Sans langue, on sait seulement qu'il est diffuse, pas qu'une copie existe : ne pas
-         promettre « disponible ». */
-      if (!lang)
-        return (n.n ?? 1) > 1
-          ? m(fr ? "Nouveaux épisodes" : "New episodes", fr ? `${n.n} épisodes à voir, jusqu’au ${n.ep}` : `${n.n} episodes to watch, up to ${n.ep}`, regarder)
-          : m(fr ? "Nouvel épisode" : "New episode", fr ? `L’épisode ${n.ep} est sorti` : `Episode ${n.ep} is out`, regarder);
-      return (n.n ?? 1) > 1
-        ? m(fr ? "Nouveaux épisodes" : "New episodes", fr ? `${n.n} épisodes disponibles${en}, jusqu’au ${n.ep}` : `${n.n} episodes available${en}, up to ${n.ep}`, regarder)
-        : m(fr ? "Nouvel épisode" : "New episode", fr ? `L’épisode ${n.ep} est disponible${en}` : `Episode ${n.ep} is available${en}`, regarder);
+         promettre « disponible ». Du retard : c'est le bouton qui le dit, pas la phrase. */
+      return m(
+        fr ? "Nouvel épisode" : "New episode",
+        lang ? (fr ? `L’épisode ${n.ep} est disponible${en}` : `Episode ${n.ep} is available${en}`) : fr ? `L’épisode ${n.ep} est sorti` : `Episode ${n.ep} is out`,
+        (n.n ?? 1) > 1 ? (fr ? `Reprendre à l’épisode ${premier(n)}` : `Resume at episode ${premier(n)}`) : voir(n.ep),
+      );
     case "episode-vf":
-      return m(fr ? "Nouvel épisode VF" : "New dubbed episode", fr ? `L’épisode ${n.ep} est disponible en VF` : `Episode ${n.ep} is available dubbed`, regarder);
+      return m(fr ? "Nouvel épisode VF" : "New dubbed episode", fr ? `L’épisode ${n.ep} est disponible en VF` : `Episode ${n.ep} is available dubbed`, voir(n.ep));
     case "finale":
-      return m(fr ? "Dernier épisode" : "Season finale", fr ? `L’épisode ${n.ep}, le dernier de la saison, est disponible` : `Episode ${n.ep}, the season finale, is available`, regarder);
+      return m(fr ? "Dernier épisode" : "Season finale", fr ? `L’épisode ${n.ep}, le dernier de la saison, est disponible` : `Episode ${n.ep}, the season finale, is available`, voir(n.ep));
     case "report":
       return m(
         fr ? "Épisode repoussé" : "Episode delayed",
@@ -46,17 +67,17 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
           : fr ? `L’épisode ${n.ep} n’a plus de date` : `Episode ${n.ep} no longer has a date`,
       );
     case "suite-annoncee":
-      return m(fr ? "Suite annoncée" : "Sequel announced", n.avant ? (fr ? `La suite de ${titreDe(n.avant, pref)} est annoncée` : `The sequel to ${titreDe(n.avant, pref)} is announced`) : fr ? "Une suite est annoncée" : "A sequel is announced");
+      return m(fr ? "Suite annoncée" : "Sequel announced", n.avant ? (fr ? `La suite de ${titreDe(n.avant, pref)} est annoncée` : `The sequel to ${titreDe(n.avant, pref)} is announced`) : fr ? "Une suite est annoncée" : "A sequel is announced", ajouter);
     case "suite-date":
       return m(fr ? "Date de sortie" : "Release date", n.date ? (fr ? `Sortie prévue le ${jour(n.date, l)}` : `Coming on ${jour(n.date, l)}`) : fr ? "La date de sortie a changé" : "The release date changed");
     case "suite-debut":
-      return m(fr ? "La suite commence" : "The sequel is here", !lang ? (fr ? "La diffusion a commencé" : "It has started airing") : fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+      return m(fr ? "La suite commence" : "The sequel is here", !lang ? (fr ? "La diffusion a commencé" : "It has started airing") : fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, commencer);
     case "suite-existe":
-      return m(fr ? "Suite à voir" : "Sequel to watch", n.avant ? (fr ? `La suite de ${titreDe(n.avant, pref)}, pas encore dans ta liste` : `The sequel to ${titreDe(n.avant, pref)}, not in your list yet`) : fr ? "Il existe une suite" : "There is a sequel", regarder);
+      return m(fr ? "Suite à voir" : "Sequel to watch", n.avant ? (fr ? `La suite de ${titreDe(n.avant, pref)}, pas encore dans ta liste` : `The sequel to ${titreDe(n.avant, pref)}, not in your list yet`) : fr ? "Il existe une suite" : "There is a sequel", commencer);
     case "derive":
       return m(fr ? "Dans le même univers" : "Same universe", n.avant ? (fr ? `Une nouvelle histoire liée à ${titreDe(n.avant, pref)}` : `A new story related to ${titreDe(n.avant, pref)}`) : fr ? "Une nouvelle histoire est annoncée" : "A new story is announced");
     case "avoir-debut":
-      return m(fr ? "De ta liste À voir" : "From your plan to watch", !lang ? (fr ? "Le premier épisode est sorti" : "The first episode is out") : fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+      return m(fr ? "De ta liste À voir" : "From your plan to watch", !lang ? (fr ? "Le premier épisode est sorti" : "The first episode is out") : fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, commencer);
     case "saison-complete": {
       const reste = (n.n ?? 0) - (n.ep ?? 1) + 1;
       return m(
@@ -64,7 +85,7 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
         (n.ep ?? 1) > 1
           ? fr ? `C’est fini : il te reste ${reste} épisode${reste > 1 ? "s" : ""}` : `It has ended: ${reste} episode${reste > 1 ? "s" : ""} left`
           : fr ? `Les ${n.n} épisodes sont sortis, prêts à être enchaînés` : `All ${n.n} episodes are out, ready to binge`,
-        regarder,
+        (n.ep ?? 1) > 1 ? (fr ? `Continuer à l’épisode ${n.ep}` : `Continue at episode ${n.ep}`) : commencer,
       );
     }
     case "bande-annonce":
@@ -72,9 +93,9 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
     case "vf-arrive":
       return m(fr ? "Arrive en VF" : "Now dubbed", fr ? "Cet anime est maintenant disponible en VF" : "This anime is now available dubbed", regarder);
     case "ami-demande":
-      return m(fr ? "Demande d’ami" : "Friend request", fr ? `${ami} veut t’ajouter en ami` : `${ami} wants to be your friend`, fr ? "Répondre" : "Reply");
+      return m(fr ? "Demande d’ami" : "Friend request", fr ? `${ami} veut t’ajouter en ami` : `${ami} wants to be your friend`, fr ? "Accepter" : "Accept");
     case "ami-accepte":
-      return m(fr ? "Nouvel ami" : "New friend", fr ? `${ami} a accepté ta demande` : `${ami} accepted your request`);
+      return m(fr ? "Nouvel ami" : "New friend", fr ? `${ami} a accepté ta demande` : `${ami} accepted your request`, fr ? "Voir son profil" : "View profile");
     case "ami-invite":
       return m(fr ? "Regarder ensemble" : "Watch together", n.oeuvre ? (fr ? `${ami} t’invite à regarder ${titreDe(n.oeuvre, pref)}` : `${ami} invites you to watch ${titreDe(n.oeuvre, pref)}`) : fr ? `${ami} t’invite dans son salon` : `${ami} invites you to their party`, fr ? "Rejoindre" : "Join");
     case "resume-soir":
@@ -85,7 +106,7 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
       return m(fr ? "Bienvenue" : "Welcome", fr ? "Active les notifications pour savoir dès qu’un épisode sort" : "Turn on notifications to know when an episode is out", fr ? "Activer" : "Turn on");
     case "reprendre":
       if (!n.ep) return m(fr ? "À reprendre" : "Pick it back up", fr ? "En pause depuis un moment" : "Paused for a while", regarder);
-      return m(fr ? "À reprendre" : "Pick it back up", fr ? `Arrêté à l’épisode ${n.ep}` : `You stopped at episode ${n.ep}`, regarder);
+      return m(fr ? "À reprendre" : "Pick it back up", fr ? `Arrêté à l’épisode ${n.ep}` : `You stopped at episode ${n.ep}`, fr ? `Reprendre à l’épisode ${n.ep + 1}` : `Resume at episode ${n.ep + 1}`);
   }
 }
 
@@ -102,10 +123,12 @@ export function lienDe(n: Notif): string {
   if (!n.oeuvre) return "/en";
   const lire: Notif["genre"][] = ["episode", "episode-vf", "finale", "suite-debut", "suite-existe", "avoir-debut", "vf-arrive", "saison-complete", "reprendre"];
   if (!lire.includes(n.genre)) return `/en/anime/${n.oeuvre.id}`;
-  // Un groupe commence au premier episode du groupe, pas au dernier.
-  const ep = n.genre === "episode" ? Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1) : n.genre === "reprendre" ? (n.ep ?? 0) + 1 : n.ep ?? 1;
+  const ep = n.genre === "episode" ? premier(n) : n.genre === "reprendre" ? (n.ep ?? 0) + 1 : n.ep ?? 1;
   return watchPath(n.oeuvre.id, ep);
 }
+
+/** Le reste de la carte, hors du bouton : l'anime ou la personne. */
+export const pageDe = (n: Notif): string => (n.oeuvre && !n.ami && n.genre !== "bienvenue" ? `/en/anime/${n.oeuvre.id}` : lienDe(n));
 
 /** Ce que l'appareil affiche. `discret` : rien de personnel sur l'ecran verrouille. */
 export function chargeDe(

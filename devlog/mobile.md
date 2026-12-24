@@ -2,6 +2,18 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Notifications, lot 3 : un seul menu, une notification = une chose
+
+- Retour de Luc : « un seul menu et pas 36 000 ». Page `/en/notifications`, piles, filtres et lien
+  Réglages supprimés ; historique sur place, à hauteur fixe ; au doigt, la cloche remplace le menu du profil.
+- **Un bouton posé dans un lien** obligeait à une seule action par carte : le lien est maintenant étiré
+  sous le contenu, les boutons par-dessus. D'où Accepter, Refuser et « À voir plus tard » dans la carte.
+- **Un profil privé ne prête pas sa bannière.** La copie du réglage rangée sur le compte répond d'abord
+  (`lirePrive`), la base des profils ensuite, parfois lente à s'éveiller.
+- **Un refus retenu par Chrome** ne se redemande pas : une consigne, puis `permissions.onchange` termine seul.
+- iOS impose « from <nom de l'icône> » aux apps web, et ignorerait les images (deux essais envoyés à Luc).
+- **Piège de banc** : `NEXT_PUBLIC_VAPID_KEY` absente à la compilation, et plus aucune proposition ne s'ouvre.
+
 ## 2026-12-24 — Notifications, lot 2 : la cloche, les règles, l'accueil
 
 - Mode d'emploi : `docs/NOTIFICATIONS.md`. Boîte partagée entre appareils, glisser pour enlever,

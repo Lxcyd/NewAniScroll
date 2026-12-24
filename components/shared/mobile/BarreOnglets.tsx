@@ -15,6 +15,7 @@ import { FrameImage } from "@/components/profile/FramedAvatar";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { useSearch } from "@/lib/context/isOpenState";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
+import { CLOCHE_EVENT } from "@/lib/notifications/cloche";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
@@ -22,6 +23,7 @@ import { demandeListe, lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
 import { signalementCourant } from "@/lib/mobile/signalement";
 import type { AnimeReportContext } from "../ReportModal";
 
+const ClocheSheet = dynamic(() => import("@/components/notifications/Cloche"), { ssr: false });
 const AccountSheet = dynamic(() => import("./AccountSheet"), { ssr: false });
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
 
@@ -53,6 +55,13 @@ function Barre() {
   const [auth, setAuth] = useState<"signin" | "signup" | null>(null);
   const [vueAuth, setVueAuth] = useState<"signin" | "signup">("signin");
   const authMonte = useMountedOnce(!!auth);
+  const [cloche, setCloche] = useState(false);
+  const clocheMontee = useMountedOnce(cloche);
+  useEffect(() => {
+    const ouvre = () => setCloche(true);
+    window.addEventListener(CLOCHE_EVENT, ouvre);
+    return () => window.removeEventListener(CLOCHE_EVENT, ouvre);
+  }, []);
 
   useEffect(() => {
     document.body.classList.add("has-tabbar");
@@ -194,6 +203,16 @@ function Barre() {
           onAuth={(vue) => {
             setVueAuth(vue);
             setAuth(vue);
+          }}
+        />
+      )}
+      {clocheMontee && (
+        <ClocheSheet
+          open={cloche}
+          onClose={() => setCloche(false)}
+          onAuth={() => {
+            setVueAuth("signin");
+            setAuth("signin");
           }}
         />
       )}

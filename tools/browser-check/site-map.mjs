@@ -38,7 +38,6 @@ export const PAGES = [
   { id: "moi", famille: "Personnel", nom: "Mon profil", page: "en/profile/me.tsx", urls: ["/en/profile/me"], acces: "Menu du profil, avec compte", vers: ["profil"] },
   { id: "profil", famille: "Personnel", nom: "Profil public", page: "en/profile/[user].tsx", urls: [], acces: "Mon profil, amis, lien partagé", onglets: ["Aperçu", "Liste", "Stats", "Badges", "Amis"], etats: ["le mien", "celui d'un autre", "privé", "introuvable", "édition des blocs", "studio"], vers: ["fiche", "profil", "reglages"] },
 
-  { id: "notifications", famille: "Personnel", nom: "Notifications", page: "en/notifications.tsx", urls: ["/en/notifications"], acces: "Cloche, « Tout voir »", onglets: ["Reçues", "Historique"], etats: ["vide", "remplie", "piles", "filtrée"], vers: ["fiche", "lecture", "profil", "reglages"] },
   { id: "reglages", famille: "Compte", nom: "Réglages", page: "en/settings.tsx", urls: ["/en/settings"], acces: "Menu, profil", onglets: ["une puce par section"], etats: ["invité", "connecté"], vers: ["apropos", "dmca", "sources", "contact"] },
   { id: "anilist", famille: "Compte", nom: "Retour de connexion AniList", page: "en/auth/anilist.tsx", urls: ["/en/auth/anilist"], acces: "AniList", etats: ["en cours", "échec"], vers: ["accueil"] },
   { id: "motdepasse", famille: "Compte", nom: "Nouveau mot de passe", page: "reset-password.tsx", urls: ["/reset-password", "/reset-password?token=test"], acces: "Courriel", etats: ["lien valable", "lien sans jeton"], vers: ["accueil"] },
@@ -64,7 +63,8 @@ export const PANNEAUX = [
   ["Recherche rapide", "components/shared/searchPalette.tsx", "onglet Recherche"],
   ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
   ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],
-  ["Notifications", "components/shared/NotificationBell.tsx", "menu du profil"],
+  ["Notifications", "components/notifications/Cloche.tsx", "menu du profil"],
+  ["Notifications, volet du PC", "components/shared/NotificationBell.tsx", "cloche de la barre du haut"],
   ["Activer les notifications", "components/notifications/PropositionPush.tsx", "première connexion, ou la cloche"],
   ["Guide des notifications", "components/notifications/GuideNotifs.tsx", "réglages, ou la proposition"],
   ["Nouveautés", "components/shared/ChangelogModal.tsx", "menu, badge de version"],

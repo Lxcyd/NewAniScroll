@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import FramedAvatar from "@/components/profile/FramedAvatar";
 import { aTaille, couleurDe, fondDe, grandeAffiche } from "@/lib/notifications/style";
@@ -5,13 +6,13 @@ import { gros, mots, type PrefTitre } from "@/lib/notifications/textes";
 import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
 
 /**
- * LA CARTE D'UNE NOTIFICATION : la banniere en fond, l'affiche a gauche, l'info a droite
- * (24/12/2026, Luc). Un seul composant pour la cloche, l'alerte qui apparait et l'apercu des
- * reglages ; `lib/notifications/image.ts` dessine la meme pour Android et Windows.
+ * LA CARTE D'UNE NOTIFICATION : la banniere (de l'anime, ou du profil de l'ami) en fond,
+ * l'affiche a gauche, l'info a droite (24/12/2026, Luc). Un seul composant pour la cloche,
+ * l'alerte qui apparait et l'apercu des reglages.
  *
- * Ne porte ni lien ni clic : c'est a celui qui la pose de l'envelopper. Le voile est assez
- * dense a gauche pour que le texte reste lisible sur une banniere blanche. Aucun flou en
- * direct (docs/mobile).
+ * Avec `lien`, toute la carte mene a la page ; les `actions` (BoutonsNotif) sont posees
+ * par-dessus. Sans, c'est un dessin. Le voile est assez dense pour que le texte reste lisible
+ * sur une banniere blanche. Aucun flou en direct (docs/mobile).
  */
 type Props = {
   notif: Notif;
@@ -21,11 +22,18 @@ type Props = {
   compacte?: boolean;
   /** La banniere avance un peu, une fois : l'alerte qui vient d'arriver. */
   arrive?: boolean;
-  /** A la place du bouton d'action. */
+  /** Les vrais boutons, a la place de leur dessin. */
   actions?: ReactNode;
+  lien?: string;
+  onAppui?: () => void;
   maintenant?: number;
   className?: string;
 };
+
+/** 44 px au doigt : le vide autour du bouton compte. */
+const BOUTON = "relative inline-flex min-h-[32px] items-center justify-center rounded-full px-3.5 text-[13px] font-bold [text-shadow:none] after:absolute after:-inset-x-1 after:-inset-y-1.5";
+export const PLEIN = `${BOUTON} bg-white text-[#14151c]`;
+export const DOUX = `${BOUTON} bg-white/20 text-white`;
 
 export function depuis(ms: number, l: Langue, now = Date.now()): string {
   const min = Math.max(0, Math.round((now - ms) / 60_000));
@@ -95,7 +103,7 @@ function Visuel({ n }: { n: Notif }) {
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, actions, maintenant, className = "" }: Props) {
+export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
   const m = mots(n, langue, pref);
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
@@ -114,12 +122,15 @@ export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, a
       </span>
     );
 
-  const fond = n.oeuvre?.banniere || n.autres?.find((o) => o.banniere)?.banniere;
+  const deLami = n.ami && !n.oeuvre ? n.ami : null;
+  const fond = deLami ? deLami.fond : n.oeuvre?.banniere || n.autres?.find((o) => o.banniere)?.banniere;
   const affiche = grandeAffiche(n.oeuvre?.affiche || n.autres?.[0]?.affiche);
+  const appui = !!(lien || onAppui);
+  const partout = "absolute inset-0 z-[1] rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70";
   return (
     <span
       data-carte={n.genre}
-      className={`relative isolate block overflow-hidden rounded-2xl bg-[#16171f] text-left font-karla text-white ${className}`}
+      className={`relative isolate block overflow-hidden rounded-2xl bg-[#16171f] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
       style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.09)" : `inset 0 0 0 1px ${c}59` }}
     >
       {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
@@ -135,20 +146,26 @@ export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, a
           </span>
         )
       )}
-      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,18,.94)_0%,rgba(12,13,18,.8)_46%,rgba(12,13,18,.38)_100%)]" />
+      {deLami && !fond && <span className="absolute inset-0 -z-20" style={{ background: `linear-gradient(100deg, #16171f 20%, ${deLami.teinte ?? "#1f7a5a"})` }} />}
+      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,18,.93)_0%,rgba(12,13,18,.82)_50%,rgba(12,13,18,.46)_100%)]" />
       {!lu && <span className="absolute inset-y-0 left-0 z-10 w-[3px]" style={{ background: c }} />}
-      <span className="flex gap-3.5 p-3">
+      {lien ? (
+        <Link href={lien} prefetch={false} onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
+      ) : (
+        onAppui && <button type="button" onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
+      )}
+      <span className={`flex gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
         <Visuel n={n} />
         <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
           <span className="flex items-baseline gap-2">
-            <span className="min-w-0 truncate text-[12.5px] font-bold" style={{ color: c }}>{m.etiquette}</span>
+            <span className="min-w-0 truncate text-[13px] font-bold" style={{ color: c }}>{m.etiquette}</span>
             {n.test && <span className="shrink-0 rounded bg-white/20 px-1.5 text-[10.5px] font-bold leading-[16px] text-white/90">Test</span>}
-            {quand && <span className="ml-auto shrink-0 text-[11.5px] tabular-nums text-white/60">{quand}</span>}
+            {quand && <span className="ml-auto shrink-0 text-[12px] font-semibold tabular-nums text-white/85">{quand}</span>}
           </span>
-          <span className="mt-0.5 line-clamp-2 font-outfit text-[16px] font-semibold leading-[1.22] [text-wrap:balance]">{titre}</span>
-          <span className="mt-1 line-clamp-2 text-[13px] leading-[1.35] text-white/80">{m.phrase}</span>
-          <span className="mt-auto flex flex-wrap gap-2 pt-2">
-            {actions ?? <span className="rounded-full bg-white px-3.5 py-1 text-[12.5px] font-bold text-[#14151c] [text-shadow:none]">{m.action}</span>}
+          <span className="mt-0.5 line-clamp-2 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
+          <span className="mt-1 line-clamp-2 text-[13.5px] leading-[1.35] text-white/85">{m.phrase}</span>
+          <span className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
+            {actions ?? <span className={PLEIN}>{m.action}</span>}
           </span>
         </span>
       </span>

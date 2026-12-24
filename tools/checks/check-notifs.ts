@@ -1,8 +1,8 @@
 // CE QUE LA CLOCHE SIGNALE (lib/notifications/regles.ts).
 //   npx tsx tools/checks/check-notifs.ts        (aucun reseau, aucune base)
 import assert from "node:assert/strict";
-import { faits, perimees, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
-import { chargeDe, lienDe, mots } from "@/lib/notifications/textes";
+import { doublons, faits, perimees, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
+import { chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
 import { GENRES, type Genre, type Notif } from "@/lib/notifications/types";
 import { DEFAULT_NOTIF_PREFS as D, type NotifPrefs } from "@/lib/prefs/notifPrefs";
 import { remplissage } from "@/lib/notifications/essais";
@@ -78,6 +78,23 @@ est(perimees([c("episode", 1, { ep: 8 })], [c("episode", 1, { ep: 9 })], [e(1, "
 est(perimees([c("episode", 1, { ep: 8 })], [c("episode", 2, { ep: 9 })], []), [], "un autre anime ne la remplace pas");
 est(perimees([c("episode", 1, { ep: 8, test: true })], [], [e(1, "CURRENT", 20)]), [], "les tests restent");
 est(perimees([c("suite-debut", 9, { ep: 1 })], [], [e(9, "CURRENT", 1)]), ["suite-debut:9:1"], "suite commencee");
+
+/* Un anime, une carte : la plus recente (Luc, lot 3) */
+const d = (...l: Notif[]) => [...doublons(l)];
+est(d(c("episode", 1, { ep: 8 }), { ...c("episode", 1, { ep: 9 }), creeLe: T + 1 }), ["episode:1:8"], "la plus recente reste");
+est(d(c("suite-debut", 1, { ep: 1 }), { ...c("episode", 1, { ep: 2 }), creeLe: T - 1 }), ["episode:1:2"], "meme de genres differents");
+est(d(c("episode", 1, { ep: 8 }), c("episode", 2, { ep: 8 })), [], "deux animes, deux cartes");
+est(d(c("episode", 1, { ep: 8 }), { ...c("episode", 1, { ep: 9, test: true }), creeLe: T + 1 }), [], "un essai n'en chasse pas une vraie");
+est(d({ ...c("ami-invite", 1), ami: { nom: "A", tag: "1" } }, { ...c("ami-invite", 1), cle: "b", ami: { nom: "B", tag: "2" } }), [], "deux amis, deux cartes");
+
+/* Les boutons */
+const retard = faits({ entrees: [e(21, "CURRENT", 1157)], suivis: [], fiches: new Map([[21, { ...air(1160, 9000), episodes: null }]]), suites: new Map(), reglages: D, maintenant: T })[0];
+est([mots(retard, "fr").action, /num=1158$/.test(lienDe(retard)), pageDe(retard)], ["Reprendre à l’épisode 1158", true, "/en/anime/21"], "trois de retard");
+est(mots(c("episode", 1, { ep: 8, n: 1 }), "fr").action, "Regarder l’épisode 8", "a jour");
+est(mots(c("saison-complete", 1, { ep: 9, n: 12 }), "fr").action, "Continuer à l’épisode 9", "saison entamee");
+est(mots(c("saison-complete", 1, { ep: 1, n: 12 }), "fr").action, "Commencer", "saison pas commencee");
+est(gestes(c("ami-demande", 1), "fr"), { principal: "accepte", second: { geste: "refuse", mot: "Refuser" } }, "demande d'ami");
+est(gestes(c("suite-annoncee", 1), "fr"), { principal: "liste" }, "suite annoncee");
 
 /* Chaque genre a ses mots et une adresse du site, dans les deux langues. */
 for (const genre of Object.keys(GENRES) as Genre[])

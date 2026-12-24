@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|accueil|badges|droits` : une partie.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|amis|activer|accueil|badges|droits` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -16,9 +16,10 @@ const photos = process.argv[2];
 let ko = 0;
 const v = (quoi, ok, detail = "") => { if (!ok) ko++; console.log(`${ok ? "✓" : "✗"} ${quoi}${ok || detail === "" ? "" : "  → " + JSON.stringify(detail)}`); };
 
-const moi = (n, plus = {}) => ({ uid: `boite-${n}`, tag: `88800${n}`, username: `Boite${n}`, name: `Boite${n}`, role: "user", sv: 0, ...plus });
+const tagDe = (n) => String(888000 + n);
+const moi = (n, plus = {}) => ({ uid: `boite-${n}`, tag: tagDe(n), username: `Boite${n}`, name: `Boite${n}`, role: "user", sv: 0, ...plus });
 const jeton = (n, plus) => jwt.encode({ token: moi(n, plus), secret: NEXTAUTH_SECRET });
-const N = [1, 2, 3, 4, 5, 6, 7];
+const N = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const J = Object.fromEntries(await Promise.all(N.map(async (n) => [n, await jeton(n)])));
 const entete = (n) => ({ ...(n ? { cookie: `next-auth.session-token=${J[n]}` } : {}), "content-type": "application/json", connection: "close" });
 const poste = async (n, corps) => { const r = await fetch(`${BASE}/api/v2/account/notifications`, { method: "POST", headers: entete(n), body: JSON.stringify(corps) }); return { s: r.status, d: await r.json().catch(() => null) }; };
@@ -28,7 +29,8 @@ await fetch(`${BASE}/api/v2/account/push`, { headers: entete(1) }); // cree les 
 await boite(1);
 const u = createClient({ url: TURSO_USERS_URL });
 const db = createClient({ url: TURSO_NOTIFS_URL });
-for (const n of N) await u.execute({ sql: "INSERT OR IGNORE INTO users (id, tag, username, username_lower, created_at, last_seen_at) VALUES (?,?,?,?,?,?)", args: [`boite-${n}`, `88800${n}`, `Boite${n}`, `boite${n}`, Date.now(), Date.now()] });
+await Promise.all([u, db].map((c) => c.execute("PRAGMA busy_timeout = 5000"))); // le serveur ecrit en meme temps
+for (const n of N) await u.execute({ sql: "INSERT OR IGNORE INTO users (id, tag, username, username_lower, created_at, last_seen_at) VALUES (?,?,?,?,?,?)", args: [`boite-${n}`, tagDe(n), `Boite${n}`, `boite${n}`, Date.now(), Date.now()] });
 await db.batch(["DELETE FROM boite WHERE user_id LIKE 'boite-%'", "DELETE FROM appareils"], "write");
 await u.batch(["DELETE FROM auth_throttle WHERE key LIKE 'friend-%boite-%'", "DELETE FROM friend_blocks WHERE user_id LIKE 'boite-%'", "DELETE FROM friends WHERE user_id LIKE 'boite-%'", "DELETE FROM user_data WHERE user_id LIKE 'boite-%'"], "write");
 /* La vraie commande de remplissage, un compte inscrit a la fois. */
@@ -41,7 +43,7 @@ for (const n of [1, 2, 3]) {
 const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) => {
   const t = await telephone(taille ?? (pc ? { w: 1280, h: 900, pc } : { w: 390, h: 844 }));
   if (n) await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: typeof n === "string" ? n : J[n], url: BASE, httpOnly: true });
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify(['boite-1','boite-2','boite-3','boite-4','boite-5','boite-6','boite-7']));`}}catch{}` });
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify([${N.map((n) => `'boite-${n}'`).join()}]));`}}catch{}` });
   /* Deux appareils aux reglages differents : le site demande d'abord lesquels garder. */
   t.tranche = async () => {
     const b = "[...document.querySelectorAll('[role=alertdialog] button')].find(x=>/Garder celles du compte/.test(x.innerText))";
@@ -56,7 +58,7 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
     if (pc) await t.lis("document.querySelector('button.nav-chrome[aria-label=Notifications]').click()");
     else {
       await t.touche("([...document.querySelectorAll('nav a, nav button')].filter(x=>x.getBoundingClientRect().top>400&&/Profil/.test(x.innerText||x.ariaLabel)).pop())");
-      const b = "[...document.querySelectorAll('[role=dialog] button')].find(x=>/Notifications/.test(x.innerText))";
+      const b = "document.querySelector('[data-ouvre-cloche]')";
       await t.attends(b, 8000);
       await dors(700);
       await t.touche(`(${b})`);
@@ -94,7 +96,7 @@ const parties = {
     await ami(6, "request", "888007");
     await dors(400);
     b = await boite(7);
-    v("demande d'ami : dans la cloche de l'autre, avec son nom", b.lignes[0]?.n?.ami?.nom === "Boite6" && b.lignes[0].n.lien === "/en/profile/me#friends", b);
+    v("demande d'ami : dans la cloche de l'autre, avec son nom", b.lignes[0]?.n?.ami?.nom === "Boite6" && /^\/en\/profile\/Boite6-888006$/.test(b.lignes[0].n.lien), b);
     v("l'identifiant interne ne sort pas", !JSON.stringify(b).includes("boite-6"));
     v("aucun nom dans la base", !JSON.stringify((await db.execute("SELECT donnees FROM boite WHERE user_id='boite-7'")).rows).includes("Boite6"));
     await ami(7, "accept", "888006");
@@ -112,7 +114,8 @@ const parties = {
       const t = await ouvre(1, { pc });
       let vues = 0;
       try {
-        const cas = [["suite-annoncee", "fiche"], ["episode", "lecture"], ["suite-debut", "lecture"], ["avoir-debut", "lecture"], ["saison-complete", "lecture"]];
+        /* Le bouton ouvre la lecture ; le reste de la carte, l'anime. */
+        const cas = [["suite-annoncee", "fiche"], ["episode", "lecture"], ["suite-debut", "lecture"], ["avoir-debut", "lecture"], ["saison-complete", "lecture"], ["episode", "fiche"]];
         {
           for (const [genre, arrivee] of depart === "/en" ? cas : cas.slice(0, 2)) {
             await t.va(BASE + depart);
@@ -122,15 +125,23 @@ const parties = {
             if (depart.includes("watch") && genre === cas[0][0]) await t.attends(`!!${lecteurs}`, 12000);
             if (await t.lis(`!!${lecteurs}`)) { await t.lis(`${lecteurs}.click()`); await dors(1200); } // premiere lecture
             await t.cloche();
-            const e = `[...document.querySelectorAll('[data-cloche] a [data-carte=${genre}]')][0]`;
+            const e = `document.querySelector('[data-cloche] [data-carte=${genre}] ${arrivee === "fiche" ? "[data-ouvre]" : "[data-geste=ouvre]"}')`;
             if (!(await t.lis(`!!${e}`))) { v(`${q} ${depart} ${genre} : carte presente`, false); continue; }
-            const but = await t.lis(`${e}.closest('a').getAttribute('href')`);
-            await t.clic(e);
+            const but = await t.lis(`${e}.getAttribute('href')`);
+            if (pc || arrivee !== "fiche") await t.clic(e);
+            else { // le haut de la carte, loin du bouton
+              await t.lis(`${e}.scrollIntoView({block:"center"})`);
+              await dors(250);
+              const r = await t.lis(`(r=>({x:r.x+r.width/2,y:r.y+22}))(${e}.getBoundingClientRect())`);
+              await t.doigt("touchStart", [[r.x, r.y]]);
+              await dors(40);
+              await t.doigt("touchEnd", []);
+            }
             const chemin = but.split("?")[0].replace(/^\/en/, "").match(/^.*?\/\d+/)[0]; // la page recrit la suite
             const la = `location.pathname.includes(${JSON.stringify(chemin)})`;
             const ok = await t.attends(arrivee === "fiche" ? `${la} && ${FICHE}` : la, 12000);
             await dors(2500); // et y reste, cloche partie
-            if (t.erreurs.length > vues) { vues = t.erreurs.length; console.log(`  erreur de page : ${q} ${depart} ${genre} ${but}`); }
+            if (t.erreurs.length > vues) { vues = t.erreurs.length; console.log(`  erreur de page : ${q} ${depart} ${genre} ${but} ${String(t.erreurs.at(-1)).slice(0, 160)}`); }
             const reste = await t.lis(`${la} && !(document.querySelector('[data-cloche]')?.closest('.as-sheet,.as-menu')?.getBoundingClientRect().top < innerHeight - 5)`);
             v(`${q} depuis ${depart.slice(0, 16)} : ${genre} ouvre ${arrivee}`, ok && reste, await t.lis("location.href"));
             if (genre === "suite-annoncee" && depart === "/en" && !pc) {
@@ -144,16 +155,18 @@ const parties = {
         v(`${q} : aucune exception`, !t.erreurs.filter((x) => !/AbortError|Loading chunk|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
-    const departs = ["/en", "/en/anime/21", "/en/anime/watch/21/x?num=1"];
+    const departs = ["/en", "/en/anime/21", "/en/anime/watch/21/x?num=1"].filter((d, i) => !process.env.DEPART || process.env.DEPART.includes(i));
     await Promise.all([true, false].map(async (pc) => { for (const d of departs) await un(pc, d); }));
   },
 
   async gestes() {
-    /* Compte dans la boite : la cloche s'arrete a 12 piles, une autre prend la place. */
-    const nb = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>!l.retire&&l.n.genre!=='bienvenue').length";
-    const vues = "document.querySelectorAll('[data-cloche] [data-ligne]').length";
-    const L = "[data-cloche] [data-ligne]:not([data-ligne^=bienvenue])";
+    const lignes = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes";
+    const nb = `${lignes}.filter(l=>!l.retire&&l.n.genre!=='bienvenue').length`;
+    const L = "[data-liste] [data-ligne]:not([data-ligne^=bienvenue])";
+    const histo = "document.querySelectorAll('[data-historique] [data-ligne]').length";
+    const onglet = (o) => `document.querySelector('[data-onglet=${o}]')`;
     const enBase = async (n, w) => Number((await db.execute(`SELECT count(*) c FROM boite WHERE user_id='boite-${n}' AND ${w}`)).rows[0].c);
+    const haut = "Math.round(document.querySelector('[data-cloche]').closest('.as-sheet,.as-menu').getBoundingClientRect().height)";
     const tel = async () => {
       const t = await ouvre(2);
       try {
@@ -162,10 +175,32 @@ const parties = {
         await dors(1000);
         await t.cloche();
         if (photos) await t.photo(join(photos, "tel-cloche.png"));
-        v("tel : lu en ouvrant", await t.attends("!JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.some(l=>!l.n.luLe&&!l.retire)", 3000));
+        v("tel : un seul panneau", (await t.lis("document.querySelectorAll('.as-sheet').length")) === 1);
+        v("tel : lu en ouvrant", await t.attends(`!${lignes}.some(l=>!l.n.luLe&&!l.retire)`, 3000));
+        const cartes = await t.lis("[...document.querySelectorAll('[data-liste] a[data-ouvre][href*=\"/en/anime/\"]')].map(a=>a.getAttribute('href'))");
+        v("tel : une carte par anime", new Set(cartes).size === cartes.length && cartes.length > 15, cartes.length);
+        v("tel : le retard dit ou reprendre", /1158/.test(await t.lis("[...document.querySelectorAll('[data-geste=ouvre]')].find(a=>/watch\\/21\\//.test(a.href))?.innerText")));
+
+        /* Glisser */
         const avant = await t.lis(nb);
         const p = await t.ou(L);
+        const corbeille = `document.querySelector('${L} [data-corbeille]')`;
+        await t.doigt("touchStart", [[330, p.y]]);
+        for (let x = 320; x >= 270; x -= 10) await t.doigt("touchMove", [[x, p.y]]);
+        await dors(200);
+        const avantSeuil = await t.lis(`${corbeille}.hasAttribute('data-arme')`);
+        if (photos) await t.photo(join(photos, "tel-glisse-1.png"));
+        for (let x = 260; x >= 150; x -= 10) await t.doigt("touchMove", [[x, p.y]]);
+        await dors(250);
+        v("tel : la corbeille previent au bon moment", !avantSeuil && (await t.lis(`${corbeille}.hasAttribute('data-arme')`)));
+        if (photos) await t.photo(join(photos, "tel-glisse-2.png"));
+        for (let x = 160; x <= 300; x += 10) await t.doigt("touchMove", [[x, p.y]]);
+        await t.doigt("touchEnd", []);
+        await dors(900);
+        v("tel : ramenee avant le seuil, elle revient", (await t.lis(nb)) === avant && (await t.lis(`getComputedStyle(${corbeille}.nextElementSibling).transform`)) === "none" && (await t.lis(`${corbeille}.style.opacity`)) === "0");
         await t.glisse(330, p.y, 60, p.y + 4, 180);
+        await dors(120);
+        if (photos) await t.photo(join(photos, "tel-ferme-place.png"));
         await dors(900);
         v("tel : glisser enleve", (await t.lis(nb)) === avant - 1 && (await t.lis("!!document.querySelector('[data-annule]')")), [avant, await t.lis(nb)]);
         if (photos) await t.photo(join(photos, "tel-enlevee.png"));
@@ -176,31 +211,53 @@ const parties = {
         await t.glisse(300, p2.y, 250, p2.y, 200, 150);
         await dors(600);
         v("tel : petit geste : elle revient", (await t.lis(nb)) === avant && (await t.lis("!!document.querySelector('[data-cloche]')")));
-        const plie = await t.lis(vues);
-        await t.clic("document.querySelector('[data-pile] button')");
-        await dors(600);
-        v("tel : une pile s'ouvre", (await t.lis(vues)) > plie, [plie, await t.lis(vues)]);
-        if (photos) await t.photo(join(photos, "tel-pile.png"));
-        await t.lis(`document.querySelector('${L}').scrollIntoView({block:'center'})`);
-        await dors(300);
-        const p3 = await t.ou(L);
-        await t.glisse(330, p3.y, 60, p3.y, 180);
+        await t.glisse(330, p2.y, 60, p2.y, 180);
         await dors(2500);
-        v("tel : enlevee dans la base", (await enBase(2, "retire_le > (strftime('%s','now')-60)*1000")) === 1);
-        await t.clic("document.querySelector('[data-tout]')");
-        v("tel : « Tout voir » ouvre la page", await t.attends("document.querySelector('[data-notifications=recues] [data-ligne]')", 12000));
-        await dors(1500);
-        if (photos) await t.photo(join(photos, "tel-page.png"));
+        v("tel : enlevee dans la base", (await enBase(2, "retire_le > (strftime('%s','now')-60)*1000 AND cle NOT IN (SELECT cle FROM boite WHERE ani_id IN (21,145064))")) === 1);
+
+        /* L'historique, sur place */
+        const h0 = await t.lis(haut);
+        await t.touche("[data-onglet=historique]");
+        v("tel : l'historique s'ouvre sur place", (await t.attends(`${histo}>=10`, 4000)) && (await t.lis("location.pathname")).length <= 4, await t.lis(histo));
+        await dors(600);
+        v("tel : la hauteur ne change pas", (await t.lis(haut)) === h0, [h0, await t.lis(haut)]);
         v("tel : rien ne depasse", (await t.lis("document.documentElement.scrollWidth")) <= 390);
-        await t.clic("[...document.querySelectorAll('[role=tab]')].find(x=>/Historique/.test(x.innerText))");
-        v("tel : l'historique liste les enlevees", await t.attends("document.querySelectorAll('[data-historique] [data-ligne]').length>=10", 4000), await t.lis("document.querySelectorAll('[data-historique] [data-ligne]').length"));
-        await dors(800);
         if (photos) await t.photo(join(photos, "tel-historique.png"));
-        const h = await t.lis("document.querySelectorAll('[data-historique] [data-ligne]').length");
-        await t.clic("[...document.querySelectorAll('[data-historique] button')][0]");
+        const h = await t.lis(histo);
+        await t.clic("document.querySelector('[data-remet]')");
         await dors(500);
-        v("tel : « Remettre » la rend", (await t.lis("document.querySelectorAll('[data-historique] [data-ligne]').length")) === h - 1);
-        await dors(1800);
+        v("tel : « Remettre » la rend", (await t.lis(histo)) === h - 1);
+        await t.touche("[data-onglet=recues]");
+        await dors(500);
+
+        /* Les boutons d'une carte d'essai ne font rien pour de vrai */
+        const reseau = "(window.__posts||[]).filter(x=>/friends/.test(x)).length";
+        await t.lis("(()=>{const f=window.fetch;window.__posts=[];window.fetch=(...a)=>{if(a[1]?.method==='POST')window.__posts.push(String(a[0]));return f(...a)}})()");
+        for (const [genre, geste, dit] of [["ami-demande", "accepte", /amis/], ["ami-demande", "refuse", /refusée/], ["suite-annoncee", "liste", /Ajouté/], ["suite-debut", "liste", /Ajouté/]]) {
+          const n0 = await t.lis(nb);
+          const e = `document.querySelector('[data-liste] [data-carte=${genre}] [data-geste=${geste}]')`;
+          await t.clic(e);
+          await dors(350);
+          const mot = await t.lis("document.querySelector('[data-dit]')?.innerText");
+          if (photos && geste !== "refuse") await t.photo(join(photos, `tel-dit-${geste}-${genre}.png`));
+          await dors(2900);
+          v(`tel : ${genre}, ${geste} : repond sur place puis s'en va`, dit.test(mot || "") && /test/.test(mot) && (await t.lis(nb)) === n0 - 1, [mot, n0, await t.lis(nb)]);
+        }
+        v("tel : carte d'essai : aucun ami touche, liste intacte", (await t.lis(reseau)) === 0 && (await t.lis("Object.keys(JSON.parse(localStorage.getItem('aniscroll:localList')||'{}')).length")) === 0);
+        await t.touche("[data-efface]");
+        await dors(120);
+        if (photos) await t.photo(join(photos, "tel-efface-mi.png"));
+        await dors(700);
+        if (photos) await t.photo(join(photos, "tel-vide.png"));
+        v("tel : tout effacer, puis annuler", (await t.lis(nb)) === 0);
+        await t.touche("[data-annule]");
+        await dors(700);
+        v("tel : tout est revenu", (await t.lis(nb)) > 10, await t.lis(nb));
+        await dors(1500);
+        await t.retour();
+        await dors(900);
+        v("tel : retour ferme la cloche, rien dessous", !(await t.lis("document.querySelectorAll('.as-sheet').length")));
+
         /* Un second appareil du meme compte */
         const t2 = await ouvre(2, { pc: true });
         try {
@@ -209,15 +266,15 @@ const parties = {
           await dors(1500);
           const p1 = await t2.lis("document.querySelector('.as-bell-n')?.innerText");
           v("autre appareil : deja lu, seulement le « 1 » de l'accueil", p1 === "1", p1);
-          await t2.va(`${BASE}/en/notifications`);
-          await t2.attends("document.querySelector('[data-tests]')", 8000);
+          await t2.va(`${BASE}/en/settings#notifications`);
+          await t2.attends("document.querySelector('[data-tests]')", 12000);
           await t2.lis("document.querySelector('[data-tests]').click()");
           await dors(1500);
-          v("effacer les tests : page vide", !(await t2.lis("!!document.querySelector('[data-ligne]:not([data-ligne^=bienvenue])')")));
+          v("effacer les tests, depuis les reglages", !(await t2.lis(`${lignes}.some(l=>l.n.test)`)) && !(await t2.lis("!!document.querySelector('[data-tests]')")));
         } finally { await t2.ferme(); }
-        await t.va(`${BASE}/en/notifications`);
+        await t.va(`${BASE}/en`);
         await dors(4000);
-        v("effaces aussi sur le telephone", !(await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.some(l=>l.n.test)")));
+        v("effaces aussi sur le telephone", !(await t.lis(`${lignes}.some(l=>l.n.test)`)));
         v("tel : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
@@ -235,29 +292,114 @@ const parties = {
         const p = await t.ou(L);
         await t.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y });
         await dors(400);
-        v("pc : croix au survol", (await t.lis("getComputedStyle(document.querySelector('"+L+" [data-enleve]')).opacity")) === "1");
+        v("pc : croix au survol", (await t.lis("getComputedStyle(document.querySelector('" + L + " [data-enleve]')).opacity")) === "1");
         await t.lis(`document.querySelector('${L} [data-enleve]').click()`);
-        await dors(500);
+        await dors(700);
         v("pc : la croix enleve, la cloche reste ouverte", (await t.lis(nb)) === avant - 1 && (await t.lis("!!document.querySelector('[data-cloche]')")));
+        const h0 = await t.lis(haut);
+        await t.lis(`${onglet("historique")}.click()`);
+        await dors(1200);
+        v("pc : l'historique au meme endroit, meme hauteur", (await t.lis(histo)) >= 10 && (await t.lis(haut)) === h0);
+        if (photos) await t.photo(join(photos, "pc-historique.png"));
+        await t.lis(`${onglet("recues")}.click()`);
+        await dors(400);
         await t.lis("document.querySelector('[data-efface]').click()");
         await dors(2500);
-        v("pc : tout effacer", (await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.every(l=>l.retire||l.n.genre==='bienvenue')")) && (await enBase(3, "retire_le IS NULL")) === 0, await enBase(3, "retire_le IS NULL"));
-        await t.va(`${BASE}/en/notifications`);
-        await dors(1500);
-        await t.lis("[...document.querySelectorAll('[role=tab]')][1].click()");
-        await dors(1200);
-        if (photos) await t.photo(join(photos, "pc-historique.png"));
+        v("pc : tout effacer", (await t.lis(`${lignes}.every(l=>l.retire||l.n.genre==='bienvenue')`)) && (await enBase(3, "retire_le IS NULL")) === 0, await enBase(3, "retire_le IS NULL"));
         await t.va(`${BASE}/en/settings#notifications`);
         await t.attends("document.querySelector('[data-recent]')", 8000);
         await t.lis("document.querySelector('#notifications').scrollIntoView()");
         await dors(1500);
         const etats = await t.lis("[...document.querySelectorAll('#notifications [role=switch]')].slice(-8).map(x=>x.ariaChecked).join()");
         v("reglages d'office", etats === "true,true,true,true,true,false,false,false", etats);
+        /* « Regardee depuis moins de » : un curseur, une case */
+        const pose = (sel, val) => t.lis(`(()=>{const e=document.querySelector('[data-recent] ${sel}');e.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'${val}');e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()})()`);
+        const jours = () => t.lis("JSON.parse(localStorage.getItem('aniscroll:notifPrefs')||'{}').recentDays");
         if (photos) await t.photo(join(photos, "pc-reglages.png"));
+        await pose("input[type=range]", 45);
+        const a = await jours();
+        await pose("input[type=text]", 17);
+        const b = await jours();
+        await pose("input[type=text]", 999);
+        const c = await jours();
+        await pose("input[type=range]", 91);
+        await dors(300);
+        v("curseur 45, case 17, 999 ramene a 365, au bout : toujours", [a, b, c, await jours()].join() === "45,17,365,0" && /Toujours/.test(await t.lis("document.querySelector('[data-recent]').innerText")), [a, b, c, await jours()]);
+        if (photos) await t.photo(join(photos, "pc-toujours.png"));
         v("pc : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
     await Promise.all([tel(), pc()]);
+  },
+
+  /* Accepter et refuser pour de vrai, entre comptes du banc ; l'activation sur PC. */
+  async amis() {
+    const ami = (n, action, tag) => fetch(`${BASE}/api/v2/account/friends`, { method: "POST", headers: entete(n), body: JSON.stringify({ action, tag }) }).then((r) => r.json());
+    const etat = async (a, b) => (await u.execute({ sql: "SELECT state FROM friends WHERE user_id=? AND friend_id=?", args: [`boite-${a}`, `boite-${b}`] })).rows[0]?.state ?? "rien";
+    await u.execute({ sql: "UPDATE users SET profile_banner=? WHERE id='boite-8'", args: [JSON.stringify({ url: "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21827-ROucgYiiiSpR.jpg", kind: "image" })] });
+    const visible = (n, p) => u.execute({ sql: "UPDATE users SET profile_private=? WHERE id=?", args: [JSON.stringify({ k: `u:boite-${n}`, p, f: false, at: Date.now() }), `boite-${n}`] });
+    await u.execute({ sql: "UPDATE users SET profile_banner=(SELECT profile_banner FROM users WHERE id='boite-8') WHERE id='boite-10'" });
+    await Promise.all([visible(8, false), visible(10, true)]);
+    await ami(8, "request", "888009");
+    await ami(10, "request", "888009");
+    await dors(500);
+    const t = await ouvre(9, { pc: true });
+    try {
+      await t.va(`${BASE}/en`);
+      await t.pret();
+      await dors(800);
+      await t.cloche();
+      if (photos) await t.photo(join(photos, "pc-amis.png"));
+      const carte = (nom) => `[...document.querySelectorAll('[data-liste] [data-carte=ami-demande]')].find(x=>x.innerText.includes('${nom}'))`;
+      const fond = (nom) => t.lis(`!!${carte(nom)}.querySelector('img[src*="21827-ROucg"]')`);
+      v("banniere de l'ami, sauf profil prive", (await fond("Boite8")) && !(await fond("Boite10")));
+      v("deux demandes, chacune sa carte", (await t.lis("document.querySelectorAll('[data-carte=ami-demande]').length")) === 2);
+      await t.lis(`${carte("Boite8")}.querySelector('[data-geste=accepte]').click()`);
+      await t.lis(`${carte("Boite10")}.querySelector('[data-geste=refuse]').click()`);
+      await dors(1500);
+      const mots = await t.lis("[...document.querySelectorAll('[data-dit]')].map(x=>x.innerText).join('|')");
+      if (photos) await t.photo(join(photos, "pc-amis-dit.png"));
+      v("accepte et refuse dans la carte", /êtes amis/.test(mots) && /refusée/.test(mots), mots);
+      v("dans la base : l'un ami, l'autre rien", (await etat(9, 8)) === "friend" && (await etat(8, 9)) === "friend" && (await etat(9, 10)) === "rien", [await etat(9, 8), await etat(9, 10)]);
+      await dors(3000);
+      v("les deux cartes sont parties", (await t.lis("document.querySelectorAll('[data-carte=ami-demande]').length")) === 0);
+
+      /* Une carte d'essai prend un vrai ami : la refuser ne le retire pas. */
+      await db.execute({ sql: "INSERT INTO boite (user_id,cle,genre,donnees,cree_le,maj) VALUES ('boite-9','test:ami-0','ami-demande',?,?,?)", args: [JSON.stringify({ test: true, de: "un-ami" }), Date.now(), Date.now()] });
+      await t.va(`${BASE}/en`);
+      await t.attends("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.some(l=>l.n.cle==='test:ami-0')", 10000);
+      await dors(1000);
+      await t.cloche();
+      v("essai : le vrai premier ami", await t.lis(`!!${carte("Boite8")}`));
+      await t.lis(`${carte("Boite8")}.querySelector('[data-geste=refuse]').click()`);
+      await dors(3500);
+      v("essai refuse : l'ami est toujours la", (await etat(9, 8)) === "friend");
+      v("amis : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
+    } finally { await t.ferme(); }
+  },
+
+  async activer() {
+    const t = await ouvre(4, { pc: true, vierge: true });
+    try {
+      const droit = (setting) => t.cdp("Browser.setPermission", { origin: BASE, permission: { name: "notifications" }, setting });
+      await droit("denied");
+      await t.va(`${BASE}/en/settings#notifications`);
+      const pop = "document.querySelector('[data-proposition]')";
+      await t.attends("document.querySelector('[data-push]')", 12000);
+      v("bloque : une seule consigne dans les reglages", await t.attends("document.querySelector('[data-push=refuse] [data-consigne]')", 5000));
+      if (!(await t.attends(pop, 9000))) await t.lis("window.dispatchEvent(new Event('aniscroll:push:propose'))");
+      await t.attends(pop, 3000);
+      await dors(700);
+      v("bloque : la fenetre dit ou cliquer, sans guide", (await t.lis(`!!${pop}.querySelector('[data-consigne]')`)) && !(await t.lis("!!document.querySelector('[data-guide]')")));
+      if (photos) await t.photo(join(photos, "pc-bloque.png"));
+      await t.lis(`${pop}.querySelector('button').click()`);
+      await dors(900);
+      v("bloque : « Reessayer » garde la consigne", await t.lis(`!!${pop}?.querySelector('[data-consigne]')`));
+      await droit("granted");
+      v("autorise pendant que la page est ouverte : tout s'allume seul", await t.attends(`!${pop} && document.querySelector('[data-push]').dataset.push==='allume'`, 45000), await t.lis("document.querySelector('[data-push]').dataset.push+' '+(document.querySelector('.ip-toast-card')?.innerText||'')"));
+      if (photos) await t.photo(join(photos, "pc-debloque.png"));
+      v("activer : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
+    } finally { await t.ferme(); }
   },
 
   async accueil() {
@@ -273,7 +415,7 @@ const parties = {
         v(`${q} : pas de fenetre sans compte`, !(await t.lis(`!!${pop}`)));
         await t.cloche();
         if (photos) await t.photo(join(photos, `${q}-bienvenue.png`));
-        await t.clic("document.querySelector('[data-accueil]')");
+        await t.clic("document.querySelector('[data-geste=active]')");
         v(`${q} : « Activer » sans compte ouvre la connexion`, await t.attends("[...document.querySelectorAll('[role=dialog] input[type=password], input[type=password]')].some(x=>x.getClientRects().length)", 8000));
         /* Il se connecte : la fenetre reprend. */
         await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: J[4], url: BASE, httpOnly: true });
@@ -309,7 +451,7 @@ const parties = {
       try {
         await t.va(`${BASE}/en`);
         // Deux copies des reglages : la question passe d'abord, la proposition attend.
-        await t.attends("[...document.querySelectorAll('[role=alertdialog]')].some(x=>x.getClientRects().length)", 10000);
+        await t.attends("[...document.querySelectorAll('[role=alertdialog]')].some(x=>x.getClientRects().length)", 30000);
         await dors(2500);
         if (photos) await t.photo(join(photos, "pc-conflit.png"));
         await t.tranche();

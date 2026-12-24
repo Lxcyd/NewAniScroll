@@ -3,9 +3,12 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
 import { installe, useInstallable } from "@/lib/notifications/installe";
-import { allume, appel, cetAppareil, etatPush, eteint, idIci, PUSH_EVENT, type AppareilVu, type EtatPush } from "@/lib/notifications/push";
+import { effaceTests, useBoite } from "@/lib/notifications/boite";
+import { useActivation } from "@/lib/notifications/useActivation";
+import { appel, cetAppareil, etatPush, eteint, idIci, PUSH_EVENT, type AppareilVu, type EtatPush } from "@/lib/notifications/push";
 import type { Langue } from "@/lib/notifications/types";
 import { depuis } from "./CarteNotif";
+import { OuAutoriser } from "./PropositionPush";
 import GuideNotifs, { type Guide } from "./GuideNotifs";
 
 /** « Sur cet appareil » et « Mes appareils », dans les reglages des notifications. */
@@ -22,10 +25,16 @@ export default function PanneauPush() {
   const [etat, setEtat] = useState<EtatPush | null>(null);
   const [liste, setListe] = useState<AppareilVu[]>([]);
   const [ferme, setFerme] = useState(false);
-  const [occupe, setOccupe] = useState(false);
+  const [enCours, setOccupe] = useState(false);
+  const aTests = useBoite().some((l) => l.n.test);
   const [guide, setGuide] = useState<Guide | null>(null);
   const installable = useInstallable();
   const tk = useCallback((k: string, o?: object) => String(t(`settings.notif.push.${k}`, o as any)), [t]);
+
+  const { occupe: demande, cachee, setBloque, active: allume } = useActivation(uid, setListe);
+  const occupe = enCours || demande;
+  // Bloque : on guette, et tout s'allume des que c'est autorise.
+  useEffect(() => setBloque(etat === "refuse"), [etat, setBloque]);
 
   useEffect(() => {
     const lis = () => setEtat(etatPush(uid));
@@ -63,8 +72,7 @@ export default function PanneauPush() {
       setOccupe(false);
     }
   };
-  // Le premier appel de `allume` doit rester dans l'appui (Safari) : rien d'attendu avant.
-  const active = () => fais(async () => setListe((await allume(uid!)) ?? []));
+  const active = () => void allume().then((m) => m && notify.error(tk(CONNUES.includes(m) ? m : "erreur")));
   const coupe = () =>
     fais(async () => {
       const id = idIci();
@@ -98,23 +106,28 @@ export default function PanneauPush() {
           <div className="text-[15px] font-semibold leading-snug">{cle === "indisponible" ? tk("indisponible") : tk(!uid && etat === "allume" ? "eteint" : cle)}</div>
           {cle !== "indisponible" && (
             <div className="mt-0.5 text-[13px] leading-snug text-white/60">
-              {tk(allumable && !uid && status !== "loading" ? "connexion" : `${!uid && etat === "allume" ? "eteint" : cle}Desc`)}
+              {tk(allumable && !uid && status !== "loading" ? "connexion" : etat === "refuse" && sorte === "pc" ? "bloqueDesc" : `${!uid && etat === "allume" ? "eteint" : cle}Desc`)}
             </div>
           )}
         </div>
       </div>
+      {uid && etat === "refuse" && sorte === "pc" && <OuAutoriser texte={tk("ouAutoriser")} />}
+      {cachee && <OuAutoriser texte={tk("ouRepondre")} />}
       {cle !== "indisponible" && (
         <div className="mt-3.5 flex flex-wrap gap-2">
           {uid && etat === "eteint" && <button type="button" className={PLEIN} disabled={occupe} onClick={active}>{tk(occupe ? "activation" : "activer")}</button>}
           {uid && etat === "allume" && (
             <>
               <button type="button" className={PLEIN} disabled={occupe} onClick={essai}>{tk("essai")}</button>
+              {aTests && <button type="button" data-tests="" className={DOUX} disabled={occupe} onClick={() => void fais(effaceTests)}>{t("notifications.effacerTests")}</button>}
               <button type="button" className={DOUX} disabled={occupe} onClick={coupe}>{tk("couper")}</button>
               <button type="button" className={DOUX} onClick={() => setGuide(regles)}>{tk("aide")}</button>
             </>
           )}
           {etat === "a-installer" && <button type="button" className={PLEIN} onClick={() => setGuide("ios")}>{tk("guide")}</button>}
-          {etat === "refuse" && <button type="button" className={PLEIN} onClick={() => setGuide(regles)}>{tk("guide")}</button>}
+          {etat === "refuse" && sorte !== "pc" && <button type="button" className={PLEIN} onClick={() => setGuide(regles)}>{tk("guide")}</button>}
+          {uid && etat === "refuse" && sorte === "pc" && <button type="button" className={PLEIN} disabled={occupe} onClick={active}>{tk(occupe ? "activation" : "reessayer")}</button>}
+          {uid && aTests && etat !== "allume" && <button type="button" data-tests="" className={DOUX} disabled={occupe} onClick={() => void fais(effaceTests)}>{t("notifications.effacerTests")}</button>}
         </div>
       )}
       {installable && (

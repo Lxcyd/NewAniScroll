@@ -1,14 +1,15 @@
 /**
- * Redessine les images du bouton « Envoyer un essai » (public/notifs/essai-*.jpg).
- *   npx tsx tools/notifs/dessine.ts [dossier]   → PNG, a compresser en JPEG qualite 84
+ * Redessine les images des alertes d'essai (public/notifs/essai-<n>-<langue>.jpg), une par
+ * modele de lib/notifications/essais.ts (ALERTES).
+ *   npx tsx tools/notifs/dessine.ts [dossier]      (il faut ImageMagick)
  */
-import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { ALERTES } from "../../lib/notifications/essais";
 import { carteEnPng } from "../../lib/notifications/image";
-import { ESSAI } from "../../lib/notifications/essai";
-import { exemples } from "../../lib/notifications/exemples";
 
-const ou = process.argv[2] ?? ".";
+const ou = process.argv[2] ?? "public/notifs";
 (async () => {
-  for (const l of ["fr", "en"] as const) fs.writeFileSync(`${ou}/essai-${l}.png`, await carteEnPng(ESSAI, l, "english"));
-  if (process.argv[3]) for (const n of exemples(Date.now()).slice(1, 5)) fs.writeFileSync(`${ou}/ex-${n.genre}-${n.n ?? 0}.png`, await carteEnPng(n, "fr", "english"));
+  for (const [i, a] of ALERTES.entries())
+    for (const l of ["fr", "en"] as const)
+      execFileSync("magick", ["png:-", "-strip", "-quality", "82", `${ou}/essai-${i}-${l}.jpg`], { input: await carteEnPng({ ...a, cle: "x", creeLe: 0 }, l, "english") });
 })();

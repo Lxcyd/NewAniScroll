@@ -6,9 +6,10 @@ import { ajoute, arrivee, enleve, marqueLues } from "@/lib/notifications/boite";
 import { ESSAI } from "@/lib/notifications/essai";
 import { dismissNotice, notify } from "@/lib/notifications/noticeStore";
 import { etatPush, PUSH_EVENT, reprends, siDeconnecte, verifie } from "@/lib/notifications/push";
-import { lienDe } from "@/lib/notifications/textes";
+import { pageDe } from "@/lib/notifications/textes";
 import type { Notif } from "@/lib/notifications/types";
 import { getTitlePref } from "@/lib/prefs/titlePref";
+import BoutonsNotif from "./BoutonsNotif";
 import CarteNotif from "./CarteNotif";
 import PropositionPush from "./PropositionPush";
 
@@ -54,18 +55,27 @@ export default function PushRuntime() {
     };
     const montre = (n: Notif) => {
       const id = `notif:${n.cle}`;
-      const ouvre = () => {
+      const suivie = () => {
         dismissNotice(id);
         marqueLues([n.cle]);
-        void router.push(lienDe(n));
+      };
+      const finie = () => {
+        dismissNotice(id);
+        enleve([n.cle]);
       };
       notify.message("", {
         id,
         duration: 9000,
         carte: (
-          <button type="button" onClick={ouvre} className="block w-full">
-            <CarteNotif notif={n} langue={getLang()} pref={getTitlePref() === "en" ? "english" : "romaji"} arrive />
-          </button>
+          <CarteNotif
+            notif={n}
+            langue={getLang()}
+            pref={getTitlePref() === "en" ? "english" : "romaji"}
+            arrive
+            lien={pageDe(n)}
+            onAppui={suivie}
+            actions={<BoutonsNotif n={n} langue={getLang()} onSuivie={suivie} onFini={finie} />}
+          />
         ),
       });
     };

@@ -1,8 +1,12 @@
+import type { Row } from "@libsql/client";
 import { usersDb } from "./turso-users";
 import { notifsDb } from "./turso-notifs";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { profileHref } from "@/lib/profile/href";
-import { GENRES, familleDe, type Notif, type Oeuvre } from "@/lib/notifications/types";
+import { normalizeDressing, type Dressing } from "@/lib/profile/dressing";
+import { lirePrive, visibilityOf } from "@/lib/profile/visibility";
+import { isVideoUpload } from "@/lib/upload/media";
+import { GENRES, familleDe, type Ami, type Notif, type Oeuvre } from "@/lib/notifications/types";
 import type { Recu } from "@/lib/notifications/boite";
 
 /**
@@ -60,23 +64,67 @@ export async function lisBoite(userId: string, depuis: number): Promise<Recu | n
     }
     if (n || depuis > 0) lignes.push({ cle, n, retire: x.retire_le == null ? null : Number(x.retire_le), maj: Number(x.maj) });
   }
-  if (amis.size) {
-    const ids = [...amis.keys()];
-    const u = await (await usersDb())?.execute({
-      sql: `SELECT id, tag, username, anilist_name, avatar_url, anilist_avatar_url FROM users WHERE id IN (${ids.map(() => "?").join(",")}) AND status = 'active'`,
-      args: ids,
-    });
-    for (const a of u?.rows ?? []) {
-      const nom = String(a.anilist_name || a.username || `Guest#${a.tag}`);
-      for (const n of amis.get(String(a.id)) ?? []) {
-        n.ami = { nom, tag: String(a.tag), avatar: pickAvatar({ avatarUrl: a.avatar_url, anilistAvatarUrl: a.anilist_avatar_url }) };
-        n.lien = n.genre === "ami-demande" ? "/en/profile/me#friends" : profileHref({ name: nom, tag: a.tag });
-      }
-    }
-  }
+  if (amis.size) await nommeAmis(userId, amis);
   // Un compte supprime depuis : sa carte n'a plus de nom a montrer.
   for (const l of lignes) if (l.n && familleDe(l.n.genre) === "ami" && !l.n.ami) l.n = null;
   return { jusque, lignes };
+}
+
+/** Une carte d'essai montre un vrai ami du lecteur : le premier de sa liste. */
+export const UN_AMI = "un-ami";
+const COLS = "id, tag, username, anilist_name, avatar_url, anilist_avatar_url, profile_banner, profile_private";
+
+async function nommeAmis(userId: string, amis: Map<string, Notif[]>) {
+  const db = await usersDb();
+  if (!db) return;
+  const ids = [...amis.keys()].filter((x) => x !== UN_AMI);
+  const [u, essai] = await Promise.all([
+    ids.length ? db.execute({ sql: `SELECT ${COLS} FROM users WHERE id IN (${ids.map(() => "?").join(",")}) AND status = 'active'`, args: ids }) : null,
+    amis.has(UN_AMI)
+      ? db.execute({ sql: `SELECT ${COLS} FROM users WHERE status = 'active' AND id = (SELECT friend_id FROM friends WHERE user_id = ? AND state = 'friend' LIMIT 1)`, args: [userId] })
+      : null,
+  ]);
+  const pose = async (a: Row, notifs: Notif[]) => {
+    const nom = String(a.anilist_name || a.username || `Guest#${a.tag}`);
+    const ami: Ami = { nom, tag: String(a.tag), avatar: pickAvatar({ avatarUrl: a.avatar_url, anilistAvatarUrl: a.anilist_avatar_url }), ...(await parure(a)) };
+    for (const n of notifs) {
+      n.ami = ami;
+      n.lien = profileHref({ name: nom, tag: a.tag });
+    }
+  };
+  await Promise.all([
+    ...(u?.rows ?? []).map((a) => pose(a, amis.get(String(a.id)) ?? [])),
+    ...(essai?.rows ?? []).map((a) => pose(a, amis.get(UN_AMI)!)),
+  ]);
+}
+
+/** Le fond, le cadre et l'avatar choisis pour le profil. Rien d'un profil qui n'est pas public,
+    ni si on ne peut pas le savoir a temps. */
+async function parure(a: Row): Promise<Partial<Ami>> {
+  try {
+    const qui = { id: String(a.id), username: a.username == null ? null : String(a.username), anilistName: a.anilist_name == null ? null : String(a.anilist_name) };
+    const { legacyKeyOf, readLegacySetting } = await import("@/lib/auth/legacyProfile");
+    // La copie rangee sur le compte (15 min), sinon la base des profils, parfois lente a s'eveiller.
+    const copie = lirePrive(a.profile_private == null ? null : String(a.profile_private), legacyKeyOf(qui));
+    const ouvert = copie
+      ? !copie.private
+      : await Promise.race([
+          readLegacySetting(qui).then((x) => visibilityOf(x?.setting as any) === "public"),
+          new Promise<boolean>((ok) => setTimeout(() => ok(false), 4000)),
+        ]);
+    if (!ouvert) return {};
+    const d = normalizeDressing(a.profile_banner);
+    return { ...fondDe(d), ...(d?.frame ? { cadre: d.frame } : {}), ...(d?.avatar && !isVideoUpload(d.avatar) ? { avatar: d.avatar } : {}) };
+  } catch {
+    return {};
+  }
+}
+/** Une image fixe : celle du fond, la vignette d'une video, sinon la couleur. */
+function fondDe(d: Dressing | null): Partial<Ami> {
+  if (!d) return {};
+  if (d.color) return { teinte: d.color };
+  const fond = image(d.url && !/\.(mp4|webm|ogg|mp3)(\?|$)/i.test(d.url) ? d.url : d.videoCover ?? (d.trailerId ? `https://i.ytimg.com/vi/${d.trailerId}/hqdefault.jpg` : null));
+  return fond ? { fond } : {};
 }
 
 /** `false` : base absente. */

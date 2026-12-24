@@ -150,6 +150,35 @@ export async function allume(uid: string): Promise<AppareilVu[] | null> {
   return inscrit(uid, false);
 }
 
+/** Previent des que l'autorisation est donnee, d'ou qu'elle vienne : la question du navigateur,
+    ou ses reglages pendant que la page est ouverte. */
+export function guetteAutorisation(f: () => void): () => void {
+  let la = true;
+  let etat: PermissionStatus | null = null;
+  const lis = () => {
+    if (!la || Notification.permission !== "granted") return;
+    fin();
+    f();
+  };
+  const fin = () => {
+    la = false;
+    etat?.removeEventListener("change", lis);
+    document.removeEventListener("visibilitychange", lis);
+    window.removeEventListener("focus", lis);
+  };
+  navigator.permissions
+    ?.query({ name: "notifications" })
+    .then((e) => {
+      if (!la) return;
+      etat = e;
+      e.addEventListener("change", lis);
+    })
+    .catch(() => {});
+  document.addEventListener("visibilitychange", lis);
+  window.addEventListener("focus", lis);
+  return fin;
+}
+
 /** Coupe cet appareil. L'adresse d'envoi meurt chez Apple ou Google, meme sans reseau ici. */
 export async function eteint(oublie = true): Promise<void> {
   const reg = await navigator.serviceWorker?.getRegistration();

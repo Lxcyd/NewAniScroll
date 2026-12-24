@@ -1,9 +1,9 @@
-import { ESSAI, imageEssai } from "./essai";
-import type { Notif, Oeuvre } from "./types";
+import { ESSAI } from "./essai";
+import type { Ami, Notif, Oeuvre } from "./types";
 
 /**
  * DE FAUSSES NOTIFICATIONS, pour essayer la cloche et les alertes (marquees « Test », cle
- * `test:`). Titres tres longs, sans banniere, piles, amis : les cas difficiles. Serveur et
+ * `test:`). Titres tres longs, sans banniere, amis : les cas difficiles. Serveur et
  * outils seulement (tools/notifs/remplis.ts, « Envoyer un essai »).
  */
 const m = "https://s4.anilist.co/file/anilistcdn/media/anime/";
@@ -42,37 +42,45 @@ const FRIEREN = ESSAI.oeuvre!;
 
 type Modele = Omit<Notif, "cle" | "creeLe" | "test">;
 const ep = (oeuvre: Oeuvre, n: number, plus: Partial<Modele> = {}): Modele => ({ genre: "episode", oeuvre, ep: n, ...plus });
-const ami = (nom: string) => ({ nom, tag: "000000", avatar: null });
+const perso = (f: string) => `https://s4.anilist.co/file/anilistcdn/character/large/${f}`;
+const ami = (nom: string, avatar?: string, fond?: string | null, teinte?: string): Ami => ({ nom, tag: "000000", avatar: avatar ? perso(avatar) : null, fond, teinte });
+const demande = (a: Ami): Modele => ({ genre: "ami-demande", ami: a, lien: "/en/profile/me#friends" });
+const HARU = ami("Haru", "b176754-PCnpqIOkjhFk.png", VIOLET.banniere);
+const MIKA = ami("Mika_92", "b127212-FVm2tD0erQ5B.png", JJK.banniere);
+const LEO = ami("Léo", "b89028-8w1I9o1ISHMg.png", null, "#1f6f5c");
 
-/** Une alerte differente a chaque appui sur « Envoyer un essai ». */
-const ALERTES: Modele[] = [
+/** Une alerte differente a chaque appui sur « Envoyer un essai » : une par sorte. */
+export const ALERTES: Modele[] = [
   ep(FRIEREN, 8, { langue: "vostfr" }),
   { genre: "suite-debut", oeuvre: SOLO2, avant: SOLO, ep: 1 },
-  ep(OP, 1160),
+  ep(OP, 1160, { n: 3 }),
   { genre: "avoir-debut", oeuvre: DUNGEON, ep: 1 },
-  { genre: "saison-complete", oeuvre: BLUEBOX, n: 25, ep: 1 },
-  ep(JJK2, 14, { langue: "vf" }),
   { genre: "saison-complete", oeuvre: SPY, n: 12, ep: 9 },
-  { genre: "suite-debut", oeuvre: SLIME4, ep: 1 },
-  ep(BOCCHI, 12),
-  ep(CSM, 7, { n: 3 }),
+  ep(JJK2, 14, { langue: "vf" }),
+  { genre: "suite-annoncee", oeuvre: MASHLE },
+  demande(HARU),
 ];
 export function essaiSuivant(now: number, i = Math.floor(Math.random() * ALERTES.length)): Notif {
   return { ...ALERTES[i % ALERTES.length], cle: `test:${now}`, creeLe: now, luLe: null, test: true };
 }
-/** L'image de l'alerte : la carte dessinee si elle existe, sinon la banniere. */
-export const imageDe = (n: Notif, langue: "fr" | "en", origine: string) =>
-  n.oeuvre?.id === FRIEREN.id && n.ep === ESSAI.ep ? origine + imageEssai(langue) : n.oeuvre?.banniere ?? null;
+/** Sa carte dessinee : la banniere en fond, l'affiche a droite (tools/notifs/dessine.ts). */
+export const imageDe = (n: Notif, langue: "fr" | "en", origine: string) => {
+  const i = ALERTES.findIndex((a) => a.genre === n.genre && a.ep === n.ep && a.oeuvre?.id === n.oeuvre?.id);
+  return i < 0 ? n.oeuvre?.banniere ?? null : `${origine}/notifs/essai-${i}-${langue}.jpg`;
+};
 
 const H = 3_600_000;
-/** Une cloche bien remplie : [il y a tant d'heures, modele, lue, enlevee]. */
-export function remplissage(now: number): { n: Notif; retire: number | null }[] {
+/** Une cloche bien remplie : [il y a tant d'heures, modele, lue, enlevee]. `de` : un vrai ami
+    du compte, choisi par le site a la lecture (lib/db/boite, UN_AMI). */
+export function remplissage(now: number): { n: Notif; retire: number | null; de?: string }[] {
   const l: [number, Modele, 1?, 1?][] = [
     [0.05, ep(FRIEREN, 8)],
     [0.4, { genre: "suite-debut", oeuvre: SOLO2, avant: SOLO, ep: 1 }],
-    [0.9, { genre: "ami-demande", ami: ami("Haru"), lien: "/en/profile/me#friends" }],
+    [0.7, demande(ami("Un ami"))],
+    [0.9, demande(HARU)],
+    [1.2, demande(MIKA)],
     [1.5, { genre: "avoir-debut", oeuvre: DUNGEON, ep: 1 }],
-    [2.2, ep(OP, 1160)],
+    [2.2, ep(OP, 1160, { n: 3 })],
     [2.6, ep(OP, 1159)],
     [2.9, ep(OP, 1158)],
     [3.3, { genre: "saison-complete", oeuvre: BLUEBOX, n: 25, ep: 1 }],
@@ -84,7 +92,8 @@ export function remplissage(now: number): { n: Notif; retire: number | null }[] 
     [29, { genre: "saison-complete", oeuvre: SPY, n: 12, ep: 9 }],
     [30, { genre: "suite-annoncee", oeuvre: ALYA }],
     [31, { genre: "suite-debut", oeuvre: OSHI2, avant: OSHI, ep: 1 }, 1],
-    [33, { genre: "ami-accepte", ami: ami("Lucie avec un pseudo vraiment très long"), lien: "/en/profile/me#friends" }, 1],
+    [33, { genre: "ami-accepte", ami: ami("Lucie avec un pseudo vraiment très long", "b40882-dsj7IP943WFF.jpg", AOT.banniere), lien: "/en/profile/me#friends" }, 1],
+    [34, { genre: "ami-accepte", ami: LEO, lien: "/en/profile/me#friends" }, 1],
     [52, ep(KIMETSU, 26), 1],
     [54, ep(BOCCHI, 12), 1],
     [70, { genre: "avoir-debut", oeuvre: MUSHOKU2, ep: 1 }, 1],
@@ -109,8 +118,10 @@ export function remplissage(now: number): { n: Notif; retire: number | null }[] 
     [330, ep(BLUEBOX, 25), 1, 1],
     [500, { genre: "reprendre", oeuvre: AOT, ep: 12 }, 1, 1],
   ];
+  /* Une cle neuve a chaque fois : un appareil garde sinon ce qu'il avait enleve. */
+  const lot = Math.floor(now / 1000).toString(36);
   return l.map(([h, x, lue, enlevee], i) => {
     const quand = Math.floor(now - h * H);
-    return { n: { ...x, cle: `test:s${i}`, creeLe: quand, luLe: lue ? quand + H / 6 : null, test: true }, retire: enlevee ? quand + H / 4 : null };
+    return { n: { ...x, cle: `test:${lot}-${i}`, creeLe: quand, luLe: lue ? quand + H / 6 : null, test: true }, retire: enlevee ? quand + H / 4 : null, ...(x.ami?.nom === "Un ami" ? { de: "un-ami" } : {}) };
   });
 }

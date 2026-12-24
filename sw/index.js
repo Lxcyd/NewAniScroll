@@ -27,6 +27,12 @@ async function recoit(event) {
   } catch {
     /* charge illisible : on montre quand meme quelque chose */
   }
+  /* Le format « Declarative Web Push » d'Apple : iOS l'affiche sans nous, les autres navigateurs
+     nous le donnent tel quel. */
+  if (c.web_push === 8030 && c.notification) {
+    const n = c.notification;
+    c = { titre: n.title, corps: n.body, lien: n.navigate, tag: n.tag, icone: n.icon, image: n.image, force: true };
+  }
   const pages = await fenetres();
   const visible = pages.filter((p) => p.visibilityState === "visible");
   if (c.notif) for (const p of pages) p.postMessage({ type: "notif", notif: c.notif, montre: visible.includes(p) && !c.force && !SAFARI });

@@ -122,6 +122,23 @@ export function faits({ entrees, suivis, fiches, suites, reglages: r, maintenant
   return out;
 }
 
+/** UN ANIME, UNE CARTE (Luc) : la plus recente. Rend les cles des autres, pour l'historique. */
+export function doublons(actives: Notif[]): Set<string> {
+  const dernier = new Map<string, Notif>();
+  const out = new Set<string>();
+  for (const n of actives) {
+    if (!n.oeuvre?.id || n.ami) continue;
+    // Une carte d'essai n'en chasse pas une vraie.
+    const id = `${n.test ? "t" : ""}${n.oeuvre.id}`;
+    const d = dernier.get(id);
+    if (!d || n.creeLe > d.creeLe) {
+      if (d) out.add(d.cle);
+      dernier.set(id, n);
+    } else out.add(n.cle);
+  }
+  return out;
+}
+
 /**
  * Les cartes encore dans la cloche qui ne disent plus rien : l'episode a ete vu, une carte plus
  * recente du meme anime la remplace. Elles passent d'elles-memes dans l'historique.

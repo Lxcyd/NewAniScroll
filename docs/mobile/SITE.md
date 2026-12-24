@@ -27,7 +27,6 @@ flowchart LR
     maliste["Profil d'invité"]
     moi["Mon profil"]
     profil["Profil public"]
-    notifications["Notifications"]
   end
   subgraph F4["Compte"]
     reglages["Réglages"]
@@ -77,10 +76,6 @@ flowchart LR
   moi --> profil
   profil --> fiche
   profil --> reglages
-  notifications --> fiche
-  notifications --> lecture
-  notifications --> profil
-  notifications --> reglages
   reglages --> apropos
   reglages --> dmca
   reglages --> sources
@@ -131,7 +126,6 @@ flowchart LR
 | [Profil d'invité](../../pages/en/my-list.tsx) | Onglet Ma liste ou menu du profil, sans compte | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
 | [Mon profil](../../pages/en/profile/me.tsx) | Menu du profil, avec compte | – | – | à revoir |
 | [Profil public](../../pages/en/profile/%5Buser%5D.tsx) | Mon profil, amis, lien partagé | Aperçu, Liste, Stats, Badges, Amis | le mien, celui d'un autre, privé, introuvable, édition des blocs, studio | à revoir |
-| [Notifications](../../pages/en/notifications.tsx) | Cloche, « Tout voir » | Reçues, Historique | vide, remplie, piles, filtrée | à revoir |
 
 ## Compte
 
@@ -165,7 +159,8 @@ flowchart LR
 | [Recherche rapide](../../components/shared/searchPalette.tsx) | onglet Recherche | vu |
 | [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | vu |
 | [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |
-| [Notifications](../../components/shared/NotificationBell.tsx) | menu du profil | vu |
+| [Notifications](../../components/notifications/Cloche.tsx) | menu du profil | à revoir |
+| [Notifications, volet du PC](../../components/shared/NotificationBell.tsx) | cloche de la barre du haut | vu |
 | [Activer les notifications](../../components/notifications/PropositionPush.tsx) | première connexion, ou la cloche | à revoir |
 | [Guide des notifications](../../components/notifications/GuideNotifs.tsx) | réglages, ou la proposition | à revoir |
 | [Nouveautés](../../components/shared/ChangelogModal.tsx) | menu, badge de version | vu |

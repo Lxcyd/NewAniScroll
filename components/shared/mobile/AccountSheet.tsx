@@ -24,7 +24,8 @@ import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
 import { getCurrentSeason } from "@/lib/utils/getTimes";
 import ChangelogButton from "../ChangelogButton";
-import NotificationBell from "../NotificationBell";
+import { ouvreCloche } from "@/lib/notifications/cloche";
+import { useNotifications } from "@/lib/notifications/useNotifications";
 import ReportButton from "../ReportButton";
 import type { AnimeReportContext } from "../ReportModal";
 
@@ -34,8 +35,8 @@ import type { AnimeReportContext } from "../ReportModal";
  * barre du haut portait : notifications, signalement, nouveautes, Discord,
  * langue — plus Programme et Parametres.
  *
- * Notifications, nouveautes et signalement s'ouvrent PAR-DESSUS : les fermer
- * ramene ici.
+ * Nouveautes et signalement s'ouvrent PAR-DESSUS : les fermer ramene ici. Les
+ * notifications, elles, prennent sa place (24/12/2026, Luc : pas de menu dans un menu).
  */
 type Props = {
   open: boolean;
@@ -60,6 +61,7 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
     return () => window.removeEventListener(LANG_EVENT, onChange);
   }, []);
 
+  const { nonLues } = useNotifications();
   const season = getCurrentSeason();
   const avatar = pickAvatar(session?.user);
   const cadre = session?.user?.frame;
@@ -120,20 +122,22 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
 
         <div className="grid grid-cols-2 gap-3">
           <Link href="/en/schedule" className={TUILE}>{tuile(CalendarDaysIcon, t("nav.schedule"))}</Link>
-          <NotificationBell
-            onNavigate={onClose}
-            onAuth={() => onAuth("signin")}
-            trigger={(ouvre, nonLus) => (
-              <button type="button" onClick={ouvre} className={TUILE}>
-                {tuile(BellIcon, t("notifications.title"))}
-                {nonLus > 0 && (
-                  <span className="absolute right-3.5 top-3.5 h-[22px] min-w-[22px] rounded-full bg-action px-1.5 text-center text-[12px] font-bold leading-[22px] text-white">
-                    {nonLus > 9 ? "9+" : nonLus}
-                  </span>
-                )}
-              </button>
+          <button
+            type="button"
+            data-ouvre-cloche=""
+            onClick={() => {
+              onClose();
+              ouvreCloche();
+            }}
+            className={TUILE}
+          >
+            {tuile(BellIcon, t("notifications.title"))}
+            {nonLues > 0 && (
+              <span className="absolute right-3.5 top-3.5 h-[22px] min-w-[22px] rounded-full bg-action px-1.5 text-center text-[12px] font-bold leading-[22px] text-white">
+                {nonLues > 9 ? "9+" : nonLues}
+              </span>
             )}
-          />
+          </button>
           <Link href={`/en/search/anime?season=${season.toLowerCase()}&year=${new Date().getFullYear()}`} className={TUILE}>
             {tuile(SunIcon, t("nav.currentSeason"))}
           </Link>

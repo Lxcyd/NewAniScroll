@@ -36,7 +36,9 @@ export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
   resume: false,
   recentDays: 30,
 };
-export const RECENT_CHOICES = [7, 14, 30, 90, 0];
+/** Le curseur va de 1 a 90 jours, puis « toujours » ; la case accepte jusqu'a un an. */
+export const RECENT_CURSEUR = 90;
+export const RECENT_MAX = 365;
 
 const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays">>> = {
   episode: "newEpisode",

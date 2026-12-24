@@ -1,7 +1,6 @@
 import type { Notif } from "./types";
 
-/** La notification du bouton « Envoyer un essai » : une vraie, avec une image deja dessinee
-    (tools/notifs/dessine-essai.mts). */
+/** L'exemple montre par la fenetre d'activation, et premiere des alertes d'essai. */
 export const ESSAI: Notif = {
   cle: "essai",
   genre: "episode",
@@ -15,4 +14,3 @@ export const ESSAI: Notif = {
     banniere: "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587-ivXNJ23SM1xB.jpg",
   },
 };
-export const imageEssai = (langue: "fr" | "en") => `/notifs/essai-${langue}.jpg`;
