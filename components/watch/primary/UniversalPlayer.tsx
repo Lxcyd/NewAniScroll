@@ -1,5 +1,5 @@
 import { SettingsToggleRow, TogglePill } from "./settingsRows";
-import { PLAYER_DEFAULT_VOLUME } from "@/lib/prefs/playerVolumeDefault";
+import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
@@ -547,6 +547,7 @@ const MEMO_MAX = 300;
 /** Le volume garde (0…1) ; sans choix du visiteur, PLAYER_DEFAULT_VOLUME
  *  (0,5 depuis le 17/12/2026 — Vidstack partait a 1). */
 const volumeGarde = (): number | null => {
+  if (volumeDuTelephone()) return 1;
   try {
     const v = parseFloat(localStorage.getItem("aniscroll:volume") ?? "");
     return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : PLAYER_DEFAULT_VOLUME;
@@ -5175,7 +5176,7 @@ export default function UniversalPlayer({
   useEffect(() => {
     if (!volArmedRef.current) return;
     try {
-      if (typeof volumeState === "number") {
+      if (typeof volumeState === "number" && !volumeDuTelephone()) {
         localStorage.setItem(
           "aniscroll:volume",
           String(Math.min(1, Math.max(0, volumeState))),

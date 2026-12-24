@@ -10,3 +10,11 @@
  * restent a 0,15 (previewVolume.ts).
  */
 export const PLAYER_DEFAULT_VOLUME = 0.5;
+
+/**
+ * AU DOIGT, LE TELEPHONE REGLE LE SON (24/12/2026, Luc) : ses boutons decident du niveau,
+ * le lecteur est toujours a fond et n'a qu'un bouton, coupe ou non. Un niveau choisi
+ * ailleurs y est ignore, et rien n'y est enregistre.
+ */
+export const volumeDuTelephone = () =>
+  typeof window !== "undefined" && window.matchMedia("(hover: none) and (pointer: coarse)").matches;

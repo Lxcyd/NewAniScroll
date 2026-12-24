@@ -1069,21 +1069,18 @@ a {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* AU DOIGT, ×32 (24/12/2026) : la methode du PC, a un facteur que Safari iOS supporte. Mesure sur simulateur : memoire egale de ×1 a ×32, page figee des ×64 (et
-   a ×200). A ×16 le bouton de YouTube et un trait se voyaient encore sur fond blanc, et la vignette reste devant tant
-   qu'il est la (TrailerTile, REVELE_S). L'iframe nait a sa taille et n'en change pas en
-   lecture. Plus haute que la video, elle met le titre et la barre hors du cadre. */
+/* AU DOIGT : la methode du PC, au facteur que ce telephone supporte (`--as-yt-fois`,
+   lib/player/trailerSobre). L'iframe nait a sa taille et n'en change pas en lecture.
+   TROIS FOIS PLUS HAUTE que la video, qui y reste centree : le voile gris de YouTube couvre
+   la moitie haute de SON cadre, a ×200 comme a ×5 ; il n'en reste ici que la fin, presque
+   transparente. Le titre et la barre sont dehors aussi. */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player {
-    --as-yt-fois: 32;
-  }
-  /* Un telephone ou la page s'est deja fermee (lib/player/trailerSobre). */
-  .as-trailer-player.as-trailer-sobre {
-    --as-yt-fois: 8;
+    --as-yt-fois: 5;
   }
   .as-trailer-player iframe.vds-youtube {
     width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
-    height: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1) + 240px) !important;
+    height: calc(300% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
     left: 50%;
     top: 50%;
     /* 1 % de debord : l'arrondi laissait un pixel noir au bas de la video, une

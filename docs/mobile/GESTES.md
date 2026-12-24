@@ -89,17 +89,21 @@ Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
   retour et le tirer-pour-fermer ; `mobile.css` leur donne la forme d'un panneau.
 - Sauter de X secondes **pendant la lecture** ne montre que « +5 s » : `data-saut` fait taire
   les commandes dès le premier appui sur un côté, le temps de savoir s'il y en a un second.
-- Volume : curseur dans la barre, à droite du haut-parleur (`VolumeDoigt`), qui suit le doigt ;
-  un second appui coupe le son. L'iPhone accepte `video.volume` puis le remet à 1 **juste
-  après** : il faut le relire un instant plus tard, jamais tout de suite.
+- Volume : un seul bouton, son activé ou coupé. La vidéo reste à 100 % et ce sont les boutons
+  du téléphone qui règlent (`volumeDuTelephone`). Ni curseur ni message : demandé le 24/12/2026.
 
 ## Barre de défilement de la page
 
-- `PageScrollbar` tient la poignée, `lib/mobile/barre.ts` prévient la page. Une longue liste
-  pose ses lignes dans l'image même du mouvement, sans les affiches tant que le doigt bouge.
+- `PageScrollbar` tient la poignée, `lib/mobile/barre.ts` prévient la page. Le doigt donne une
+  part de la course, reposée à chaque image sur la hauteur **du moment**.
+- **Tirer ne doit rien créer, ni rien demander au réseau.** Les lignes se montent par tranches
+  dès que l'onglet est calme (`listeFenetre.ts`), les petites affiches sont gardées par le
+  service worker (`affiches-liste`), et `lib/fiche/viewport.ts` attend le lâcher.
+- Au doigt, une longue liste utilise `LienLeger` : `next/link` observe chaque ligne.
+- Un flou de carte se pose sur `.as-voile` (la taille de l'écran), jamais sur toute la liste.
 - **Toutes les lignes d'une vue ont la même hauteur** (`[data-rangs]`, `mobile.css`) : Safari
   ne rattrape pas, comme Chrome, un contenu qui change de taille au-dessus de l'écran.
-- La bulle dit où l'on est : `poseRepere` pour une liste, sinon le titre du bloc.
+- Aucun texte à côté de la barre : demandé le 24/12/2026.
 
 ## Rien ne se sélectionne à l'appui long
 

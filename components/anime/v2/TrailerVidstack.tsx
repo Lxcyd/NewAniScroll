@@ -17,7 +17,7 @@ import { useTouchMenus } from "@/lib/player/useTouchMenus";
 import { VIDSTACK_FR } from "@/lib/i18n/vidstackFr";
 import { SettingsToggleRow } from "@/components/watch/primary/settingsRows";
 import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
-import { PLAYER_DEFAULT_VOLUME } from "@/lib/prefs/playerVolumeDefault";
+import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
 
 /**
  * LA BANDE-ANNONCE, LUE DANS LA FICHE AVEC NOTRE LECTEUR (11/12/2026, Luc).
@@ -50,7 +50,7 @@ export default function TrailerVidstack({
   autoPlay,
   muet = false,
   direct = false,
-  sobre = false,
+  fois,
   zoom = 1,
   onPlaying,
   onAutoPlayFail,
@@ -64,8 +64,8 @@ export default function TrailerVidstack({
   muet?: boolean;
   /** Au doigt, son refuse deux fois : le doigt atteint l'iframe, sous notre vignette (TrailerTile). */
   direct?: boolean;
-  /** Au doigt : iframe deux fois moins agrandie (lib/player/trailerSobre). */
-  sobre?: boolean;
+  /** Au doigt : de combien l'iframe est agrandie (lib/player/trailerSobre). */
+  fois?: number;
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;
   onPlaying: (playing: boolean) => void;
@@ -88,8 +88,8 @@ export default function TrailerVidstack({
         own.current = p;
         if (playerRef) playerRef.current = p;
       }}
-      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : ""}${sobre ? " as-trailer-sobre" : ""}`}
-      style={{ "--as-yt-zoom": zoom }}
+      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : ""}`}
+      style={{ "--as-yt-zoom": zoom, ...(fois ? { "--as-yt-fois": fois } : {}) }}
       src={`youtube/${ytId}`}
       title={title}
       poster={poster || undefined}
@@ -136,7 +136,7 @@ function VolumePartage() {
     if (!player || !canPlay) return;
     try {
       const v = parseFloat(localStorage.getItem("aniscroll:volume") ?? "");
-      player.volume = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : PLAYER_DEFAULT_VOLUME;
+      player.volume = volumeDuTelephone() ? 1 : Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : PLAYER_DEFAULT_VOLUME;
       if (localStorage.getItem("aniscroll:muted") === "1") player.muted = true;
     } catch {
       /* stockage refuse : volume par defaut */
@@ -160,7 +160,7 @@ function VolumePartage() {
   useEffect(() => {
     if (!touche.current) return;
     try {
-      localStorage.setItem("aniscroll:volume", String(Math.min(1, Math.max(0, volume))));
+      if (!volumeDuTelephone()) localStorage.setItem("aniscroll:volume", String(Math.min(1, Math.max(0, volume))));
       localStorage.setItem("aniscroll:muted", muted ? "1" : "0");
     } catch {
       /* best-effort */

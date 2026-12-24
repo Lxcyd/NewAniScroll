@@ -75,7 +75,7 @@ const css = (k) => `(()=>{const s=document.createElement('style');s.textContent=
 /** Un lancement : la page doit etre encore la 12 s plus tard, et la video avancer. */
 const lancement = async (nom, { avant = "1", sobre = false } = {}) => {
   await ouvre(9000);
-  await js(`(localStorage.${sobre ? "setItem('as-trailer-sobre',Date.now())" : "removeItem('as-trailer-sobre')"},1)`);
+  await js(`(localStorage.${sobre ? "setItem('as-trailer-sobre2',Date.now())" : "removeItem('as-trailer-sobre2')"},1)`);
   if (sobre) await ouvre(9000);
   await js(avant);
   await js("(window.__vivante=1)");
@@ -96,7 +96,7 @@ try {
   await lancement("x10", { avant: css(10) }).catch((e) => console.log("x10 :", String(e).slice(0, 200)));
   await lancement("x3", { avant: css(3) }).catch((e) => console.log("x3 :", String(e).slice(0, 200)));
   // Un vrai appui : le doigt tombe dans l'iframe.
-  await js("(localStorage.removeItem('as-trailer-sobre'),1)");
+  await js("(localStorage.removeItem('as-trailer-sobre2'),1)");
   await ouvre(12000);
   await essai("direct", doigt).catch((e) => console.log("doigt :", String(e).slice(0, 200)));
 } catch (e) { code = 1; console.log("!!! ECHEC", String(e).slice(0, 400)); await photo("echec").catch(() => {}); }

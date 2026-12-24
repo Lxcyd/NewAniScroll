@@ -42,7 +42,8 @@ const apercu = async (t, v) => {
   await photo(t, "apercu");
   if (await t.lis(`!!${PANNEAU}.querySelector('.as-trailer-cadre')`)) {
     v("la bande-annonce part seule, muette", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing][data-muted]')`, 15000));
-    await dors(1500);
+    v("la vignette s'efface une fois YouTube range", await t.attends(`!!${PANNEAU}.querySelector('.as-apercu-touches')`, 12000));
+    await dors(600);
     await photo(t, "apercu-video");
     v("lumieres au bord haut", await t.lis("!!document.querySelector('.as-apercu-lumiere')?.children.length"));
     await t.touche(`(${PANNEAU}.querySelector('.as-apercu-touches > button:last-child'))`);

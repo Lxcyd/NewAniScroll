@@ -382,7 +382,7 @@ const lumieres = async (t, v) => {
   v("elle ne fait pas deborder la page", (await t.lis("document.documentElement.scrollWidth")) <= t.w);
 };
 
-/** Rien ne bouge derriere un menu, sa sortie est animee, et le volume se regle. */
+/** Rien ne bouge derriere un menu, sa sortie est animee, et le son se coupe d'un appui. */
 const verrou = async (t, v) => {
   await ouvre(t, v);
   const c = await t.ou(".as-touch-player");
@@ -410,48 +410,21 @@ const verrou = async (t, v) => {
   const h = await t.lis("window.__h");
   v("la fermeture est animee", h.filter((x) => x > h0 + 8 && x < 844).length >= 4, h);
   v("aucune bulle de survol", !(await t.lis("[...document.querySelectorAll('.vds-tooltip-content')].some(e=>e.getClientRects().length)")));
-  // Le volume : ce Chrome accepte `volume`, comme Android.
+  // Le volume : un bouton, rien d'autre. Le niveau est celui du telephone.
   await reveille();
-  await t.touche(".vds-mute-button");
-  v("le haut-parleur ouvre un curseur", await t.attends("document.querySelector('.as-vol[role=slider]')", 2000));
-  await dors(500);
+  const muet = () => t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')");
+  const avant = await muet();
+  await t.touche(".vds-mute-button"); await dors(500);
+  v("le haut-parleur coupe ou remet le son", (await muet()) !== avant);
+  v("ni curseur ni message", !(await t.lis("[...document.querySelectorAll('[class*=as-vol],.as-touch-player .vds-volume-slider')].some(e=>e.getClientRects().length)")));
   await photo(t, "volume");
-  const r = await t.ou(".as-vol-piste");
-  /* Le doigt reste pose : le niveau le suit, au quart, a la moitie, aux trois quarts. */
-  const lus = [];
-  await t.doigt("touchStart", [[r.x + r.w / 2, r.y]]);
-  for (const f of [0.25, 0.5, 0.75, 0.3]) {
-    await t.doigt("touchMove", [[r.x - r.w / 2 + r.w * f, r.y]]);
-    await dors(120);
-    lus.push(Math.abs((await t.lis(`${V}.volume`)) - f) < 0.03);
-  }
-  await photo(t, "volume-tire");
-  await t.doigt("touchEnd", []);
-  v("le son suit le doigt a chaque niveau", lus.every(Boolean), lus);
-  await dors(300);
-  const n = await t.lis("Number(document.querySelector('.as-vol').getAttribute('aria-valuenow'))");
-  v("et reste ou il l'a laisse", Math.abs(n - 30) < 3, n);
-  v("dans la barre, a droite du haut-parleur, sur la meme ligne", await t.lis("(()=>{const a=document.querySelector('.vds-mute-button').getBoundingClientRect(),b=document.querySelector('.as-vol').getBoundingClientRect();return Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<3&&Math.abs(b.left-a.right)<6})()"), await t.lis("JSON.stringify([document.querySelector('.vds-mute-button'),document.querySelector('.as-vol')].map(e=>e.getBoundingClientRect()))"));
-  await t.touche(".vds-mute-button");
-  await dors(300);
-  v("un second appui coupe le son", await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')"));
-  await t.doigt("touchStart", [[c.x + 120, c.y - c.h * 0.3]]); await t.doigt("touchEnd", []);
-  v("un appui a cote le range", await t.attends("!document.querySelector('.as-vol')", 2000));
-};
-/** iPhone : le volume est accepte, puis remis a 1 juste apres. */
-const iphone = async (t, v) => {
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(HTMLMediaElement.prototype,'volume',{configurable:true,get(){return this.__v??1},set(x){this.__v=x;setTimeout(()=>this.__v=1,0)}})" });
-  await ouvre(t, v);
-  const avant = await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')");
-  const c = await t.ou(".as-touch-player");
-  if (!(await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-controls')"))) { await t.doigt("touchStart", [[c.x, c.y - 50]]); await t.doigt("touchEnd", []); await dors(500); }
-  await t.touche(".vds-mute-button");
-  v("un mot, pas de curseur", (await t.attends("document.querySelector('.as-vol-mot')", 2000)) && !(await t.lis("!!document.querySelector('.as-vol')")));
-  await photo(t, "volume-iphone");
-  v("et le son est coupe ou remis", (await t.lis("document.querySelector('.as-touch-player').hasAttribute('data-muted')")) !== avant);
+  await reveille();
+  await t.touche(".vds-mute-button"); await dors(500);
+  v("un second appui revient", (await muet()) === avant);
+  v("la video est a 100 %, meme avec un vieux reglage", (await t.lis(`${V}.volume`)) === 1, await t.lis(`${V}.volume`));
 };
 
-const tous = { lumieres, habillage, gestes, menus, plein, autour, salon, tablette, verrou, iphone };
+const tous = { lumieres, habillage, gestes, menus, plein, autour, salon, tablette, verrou };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

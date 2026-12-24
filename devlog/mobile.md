@@ -2,6 +2,27 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Septième essai de Luc : page qui se ferme, vieille version, barre, volume
+
+- **Appui long qui recharge la page** : cause probable, pas reproduite. ×32 avait été envoyé
+  sans mesure avec le vrai YouTube, et les lumières ouvraient un second lecteur. Au doigt : un
+  seul lecteur, ×5, lumières tirées de la vignette. Un plantage repasse à ×3 pour deux semaines.
+- **Un morceau de code raté rechargeait la page** (`FicheSheet`, `_error`) sans second essai. Vu
+  sur l'ancienne version comme la nouvelle, dans Chrome. `lib/ui/morceaux.ts` redemande deux fois.
+- **Vieille version** : cause probable, pas reproduite. `Cache-Control: public, max-age=60` laissait
+  le téléphone rouvrir un ancien document et ses fichiers. Pages en `no-store` pour le
+  navigateur, en-tête du CDN inchangé (`cdnCacheControl.ts`) ; `/cache-neuf.txt` vide l'existant.
+- **Icône YouTube** : YouTube refuse de lire sur les machines GitHub (« not a bot »), donc aucun
+  essai sur iPhone simulé. ×200 marche dans Chrome PC mais garde le voile gris, qui couvre la
+  moitié haute du cadre à toute taille. D'où un cadre **trois fois plus haut** que la vidéo, la
+  vignette devant 4 s, une tache floue au centre 4,6 s après une reprise ou un saut.
+  `/en/lab/trailer` essaie jusqu'à ×200 sur un vrai téléphone et garde la plus grande taille qui tient.
+- **Barre** : le flou studio couvrait une carte de 76 000 px ; l'animation d'entrée se rejouait sur
+  chaque ligne ; chaque ligne traversée demandait `/api/v2/fiche` (du quota Vercel aussi) ;
+  `next/link` observait chaque ligne. 800 titres, processeur ×4, Chrome sans carte graphique :
+  p95 de 601 à 170 ms, écart 0 px, 0 ligne créée. La fluidité réelle reste à voir sur l'iPhone.
+- **Bulle, curseur et message de volume retirés** à la demande de Luc.
+
 ## 2026-12-24 — Sixième essai de Luc : barre de défilement, bande-annonce ×32, saut discret
 
 - **Barre de défilement « au mauvais endroit »** : trois causes. Les lignes de Ma liste

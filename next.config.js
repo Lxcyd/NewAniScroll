@@ -80,6 +80,19 @@ const runtimeCaching = [
       expiration: { maxEntries: 40, maxAgeSeconds: 7 * 24 * 60 * 60 },
     },
   },
+  /* Les petites affiches de Ma liste au telephone (lib/mobile/affichesNettes.ts), gardees
+     pour toute la liste : ~10 Ko chacune, servies par AniList, rien chez nous. `cors` :
+     une reponse opaque cacherait une erreur, gardee deux mois. */
+  {
+    urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/small\/.*/i,
+    handler: "CacheFirst",
+    options: {
+      cacheName: "affiches-liste",
+      expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+      fetchOptions: { mode: "cors", credentials: "omit" },
+      cacheableResponse: { statuses: [200] },
+    },
+  },
   {
     urlPattern: /\.(?:jpg|jpeg|gif|png|svg|ico|webp)$/i,
     handler: "StaleWhileRevalidate",
@@ -388,6 +401,7 @@ module.exports = withPWA({
   async headers() {
     const semaine = "public, max-age=604800, stale-while-revalidate=2592000";
     return [
+      { source: "/cache-neuf.txt", headers: [{ key: "Clear-Site-Data", value: '"cache"' }, { key: "Cache-Control", value: "no-store" }] }, // lib/mobile/cacheNeuf.ts
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=2592000" }] },
       { source: "/fonds/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/emojis/:path*", headers: [{ key: "Cache-Control", value: semaine }] },

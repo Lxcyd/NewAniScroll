@@ -1,0 +1,85 @@
+/**
+ * La barre de defilement du profil, tiree au doigt, dans les conditions d'un vrai compte :
+ * 800 titres avec affiches, fond floute (studio), onglet OUVERT AU DOIGT (son animation
+ * d'entree se rejouait sur chaque ligne creee), processeur ralenti.
+ *   node tools/browser-check/mobile-barre.mjs <base> <dossier-captures>
+ *   SEUL=cartes,grille,compacte,badges,tuiles,apercu,stats   CPU=4   POOL=2
+ * Le Chrome du banc dessine sans carte graphique : le flou y coute cher. Juger la
+ * fluidite avec FLOU=0, tout le reste avec le flou.
+ */
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { scenarios, dors } from "./telephone.mjs";
+
+const [base, photos] = process.argv.slice(2);
+if (!base || !photos) { console.error("usage : node tools/browser-check/mobile-barre.mjs <base> <dossier>"); process.exit(2); }
+mkdirSync(photos, { recursive: true });
+const N = Number(process.env.N || 800);
+// De vraies affiches : une page de 50 titres suffit, AniList n'est pas la question ici.
+const affiches = await fetch("https://graphql.anilist.co", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "{Page(perPage:50){media(sort:POPULARITY_DESC,type:ANIME){coverImage{extraLarge}}}}" }) }).then((r) => r.json()).then((j) => j.data.Page.media.map((m) => m.coverImage.extraLarge)).catch(() => ["https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"]);
+const LISTE = Object.fromEntries(Array.from({ length: N }, (_, i) => [i + 1, { mediaId: i + 1, status: ["COMPLETED", "COMPLETED", "CURRENT", "PLANNING"][i % 4], score: i % 11, progress: i % 12, total: 12, title: { romaji: `Titre numero ${i + 1}${i % 4 ? "" : " avec un nom nettement plus long que les autres"}`, english: null }, coverImage: affiches[i % affiches.length] ?? null, startedAt: null, completedAt: null, notes: null, updatedAt: 1.7e12 + i * 1e6, genres: ["Action"], year: 2000 + (i % 24), format: "TV", studio: "MADHOUSE" }]));
+const seme = (vue) => `try{localStorage.setItem("aniscroll:localList",${JSON.stringify(JSON.stringify(LISTE))});localStorage.setItem("as-profile-list-view",${JSON.stringify(vue)});localStorage.setItem("as-profile-badges-view",${JSON.stringify(vue)});localStorage.setItem("as-cache-neuf","2")}catch{}
+addEventListener("DOMContentLoaded",()=>{const d=document.documentElement,p=()=>{if(${Number(process.env.FLOU ?? 1)}&&!d.classList.contains("as-plate-frosted")){d.classList.add("as-plate-frosted");d.style.setProperty("--as-plate-blur","11px")}};p();new MutationObserver(p).observe(d,{attributes:true,attributeFilter:["class"]})})`;
+
+/** Images par image : ecart poignee/doigt, trous a l'ecran, hauteur, lignes creees. */
+const ESPION = `(()=>{const th=document.querySelector('.as-page-thumb'),r=document.querySelector('.as-page-rail');const o=window.__b={img:[],haut:[],vide:0,sans:0,crees:0,ecart:0,n:0,fin:false};let der=performance.now();
+addEventListener('pointermove',e=>o.y=e.clientY,true);addEventListener('pointerdown',e=>{const t=th.getBoundingClientRect();o.dans=e.clientY-t.top;o.y=e.clientY},true);
+o.long=[];new PerformanceObserver(l=>{for(const x of l.getEntries())o.long.push(Math.round(x.duration))}).observe({type:'longtask'});
+const mo=new MutationObserver(l=>{for(const m of l)for(const a of m.addedNodes)if(a.matches?.('.as-list-row,.as-list-card,.as-badge-row'))o.crees++});mo.observe(document.body,{childList:true,subtree:true});
+const f=()=>{if(o.fin)return;const n=performance.now();o.img.push(n-der);der=n;o.n++;const max=document.documentElement.scrollHeight-innerHeight;o.haut.push(max);
+const t=th.getBoundingClientRect(),R=r.getBoundingClientRect(),c=R.height-t.height;const voulu=Math.min(c,Math.max(0,o.y-R.top-o.dans));if(o.dans!==undefined&&r.hasAttribute('data-drag'))o.ecart=Math.max(o.ecart,Math.abs(t.top-R.top-voulu));
+if(document.querySelector('[data-rangs]')?.offsetParent)for(const y of [.25,.5,.75]){const e=document.elementFromPoint(150,innerHeight*y);if(e?.closest('.as-list-cale'))o.vide++;}
+for(const i of document.querySelectorAll('[data-rangs] img')){const b=i.getBoundingClientRect();if(b.top>0&&b.bottom<innerHeight&&!(i.complete&&i.naturalWidth))o.sans++}
+requestAnimationFrame(f)};requestAnimationFrame(f);return 1})()`;
+
+const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: seme(vue) });
+  await t.va(base + "/en/my-list");
+  await t.attends("document.querySelector('.as-profile-tabs')", 25000);
+  await dors(2500);
+  if (ongletRe) {
+    await t.touche(`([...document.querySelectorAll('.as-profile-tabs button')].find(b=>${ongletRe}.test(b.textContent)))`);
+    const t0 = Date.now();
+    v("l'onglet se prepare en entier", await t.attends(pretSi, 25000), await t.lis("document.querySelectorAll('[data-rangs] > a').length"));
+    console.log(`  (${vue} : pret en ${Date.now() - t0} ms)`);
+    await dors(1200);
+  }
+  if (/adges/.test(ongletRe ?? "")) await dors(9000); // les notifications de badges couvrent le haut du rail
+  await t.lis("scrollTo(0,0)"); await dors(400);
+  // Un lancer : la barre est prise pendant que la page glisse encore.
+  await t.glisse(180, 600, 180, 300, 70, 0, 5);
+  await dors(500);
+  const p = await t.ou(".as-page-thumb");
+  await t.lis(ESPION);
+  await t.doigt("touchStart", [[p.x, p.y]]);
+  await dors(150);
+  v("la barre est prise", await t.lis("document.querySelector('.as-page-rail').hasAttribute('data-drag')"));
+  const y0 = p.y, bas = 720;
+  let y = y0;
+  for (const [cible, ms] of [[bas, 500], [y0 + 40, 350], [bas - 150, 1500], [bas - 60, 900], [y0 + 200, 250]]) {
+    const de = y, t0 = Date.now();
+    for (let f = 0; f < 1; ) { f = Math.min(1, (Date.now() - t0) / ms); y = de + (cible - de) * f; await t.doigt("touchMove", [[p.x, y]]); await dors(8); }
+  }
+  await dors(250);
+  const tenu = await t.lis("[scrollY,document.querySelector('.as-page-thumb').getBoundingClientRect().top]");
+  if (vue !== "x") await t.photo(join(photos, `barre-${ongletRe ? vue + (/adges/.test(ongletRe) ? "-badges" : "") : "apercu"}.png`));
+  await t.doigt("touchEnd", []);
+  await dors(700);
+  const lache = await t.lis("[scrollY,document.querySelector('.as-page-thumb').getBoundingClientRect().top]");
+  const b = await t.lis("(()=>{const o=window.__b;o.fin=true;const i=o.img.slice(2).sort((a,b)=>a-b);return{p50:Math.round(i[i.length>>1]),p95:Math.round(i[Math.floor(i.length*.95)]),max:Math.round(i.at(-1)),n:o.n,haut:Math.max(...o.haut)-Math.min(...o.haut),vide:o.vide,sans:o.sans,crees:o.crees,ecart:+o.ecart.toFixed(1),long:o.long}})()");
+  v("la poignee colle au doigt", b.ecart < 1.5, b);
+  v("rien ne saute au lacher", Math.abs(tenu[0] - lache[0]) < 2 && Math.abs(tenu[1] - lache[1]) < 2, [tenu, lache]);
+  v("la page garde sa hauteur", b.haut < 2, b);
+  v("aucune ligne creee pendant le geste", b.crees === 0, b);
+  v("aucun trou, aucune affiche absente", b.vide === 0 && b.sans === 0, b);
+  if (process.env.FLOU === "0") v("fluide", b.p95 <= 50, b);
+  console.log("  ", ongletRe ?? "apercu", vue, JSON.stringify(b));
+}, { options: { cpu: Number(process.env.CPU || 4) } });
+
+const LISTE_PRETE = `document.querySelectorAll('[data-rangs] > a').length===${N}`;
+const L = "/list|liste/i", B = "/badges/i", BP = "document.querySelectorAll('.as-badge-row').length>90";
+const tous = { cartes: essai(L, "cards", LISTE_PRETE), grille: essai(L, "grid", LISTE_PRETE), compacte: essai(L, "compact", LISTE_PRETE), badges: essai(B, "cards", BP), tuiles: essai(B, "grid", BP), apercu: essai(null, "x"), stats: essai("/stat/i", "x", "true") };
+const seul = process.env.SEUL?.split(",");
+const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos });
+console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
+process.exit(ko ? 1 : 0);

@@ -11,7 +11,7 @@ import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBar
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useGel } from "@/lib/mobile/gel";
-import { debutTrailer, finTrailer, trailerSobre } from "@/lib/player/trailerSobre";
+import { debutTrailer, finTrailer, foisTrailer, FOIS_DEFAUT, FOIS_INVISIBLE } from "@/lib/player/trailerSobre";
 
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
@@ -217,21 +217,24 @@ export default function TrailerTile({
     insiste.current = true;
     demandeSon();
   };
-  /** La page s'est deja fermee pendant une bande-annonce sur ce telephone. */
-  const [sobre, setSobre] = useState(false);
+  const [fois, setFois] = useState(FOIS_DEFAUT);
+  /** Depuis quand la video tourne sans s'arreter (0 : arretee). */
+  const depuis = useRef(0);
+  /** Une tache floue au centre, sur le bouton que YouTube montre ~4 s a chaque reprise
+      et a chaque saut : a ×5 il fait encore 14 px. */
+  const [tache, setTache] = useState(false);
+  const tacheT = useRef(0);
+  const couvre = () => {
+    window.clearTimeout(tacheT.current);
+    setTache(true);
+    tacheT.current = window.setTimeout(() => setTache(false), TACHE_MS);
+  };
+  useEffect(() => () => window.clearTimeout(tacheT.current), []);
   useEffect(() => {
     if (!touch) return;
-    setSobre(trailerSobre());
+    setFois(foisTrailer());
     return finTrailer;
   }, [touch]);
-  /* La copie des lumieres part apres la video, jamais avec elle : deux lecteurs
-     YouTube qui demarrent ensemble, c'est la pointe de memoire de trop. */
-  const [copieDoigt, setCopieDoigt] = useState(false);
-  useEffect(() => {
-    if (!touch || !lance || sobre) return setCopieDoigt(false);
-    const t = window.setTimeout(() => setCopieDoigt(true), 1800);
-    return () => window.clearTimeout(t);
-  }, [touch, lance, sobre]);
   useEffect(() => {
     const el = cadreRef.current;
     if (!touch || dataSaver || simple || !el) return;
@@ -425,20 +428,23 @@ export default function TrailerTile({
       const p = lecteur.current;
       if (!p?.subscribe) return;
       clearInterval(attendre);
-      stop = p.subscribe(({ canPlay, playing, paused, currentTime }: any) => {
+      stop = p.subscribe(({ canPlay, playing, paused, seeking, currentTime }: any) => {
         if (touch) {
           if (sonDemande.current && joue.current && paused) return refuseSon();
-          if (!playing) return;
+          if (seeking || (playing && !depuis.current)) couvre();
+          if (!playing) return void (depuis.current = 0);
+          depuis.current ||= performance.now();
           if (currentTime > 0.04 && !joue.current) {
             joue.current = true;
             if (!sonDemande.current && !auto) demandeSon();
           }
           /* La solution du post de Luc (Stack Overflow 79995124) : l'image de la
              bande-annonce reste devant jusqu'a ce que l'horloge ait ete vue sous une
-             demi-seconde, PUIS au-dessus. De vraies images passent, YouTube a range
-             son habillage. Le delai de `lire` decouvre quand meme si rien ne vient. */
+             demi-seconde, PUIS au-dessus : de vraies images passent. Au doigt YouTube
+             pose en plus un voile gris, quel que soit l'agrandissement : on attend qu'il parte. Le delai de
+             `lire` decouvre quand meme si rien ne vient. */
           if (currentTime < REVELE_S) debut.current = true;
-          else if (debut.current || currentTime > 4) setLance(true);
+          else if ((debut.current || currentTime > 4) && performance.now() - depuis.current > DECOUVRE_MS) setLance(true);
           return;
         }
         if (canPlay && chaudRef.current === "non" && baseRef.current === null && !dataSaver && !touch) {
@@ -502,7 +508,7 @@ export default function TrailerTile({
         armer(); // `autoplay` muet le lancera
       }
       setVeut(true);
-      setTimeout(() => setLance(true), 6000);
+      setTimeout(() => setLance(true), 9000);
       return;
     }
     armer();
@@ -544,7 +550,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && poseLumiere(
-        <TrailerGlow ytId={ytId} image={hd.src} leger={!!touch} live={arme && (touch ? copieDoigt : copieOk)} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />,
+        <TrailerGlow ytId={ytId} image={hd.src} live={!touch && arme && copieOk} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />,
         lumiere,
       )}
       <div
@@ -566,7 +572,7 @@ export default function TrailerTile({
               autoPlay={veut && (!!touch || dataSaver)}
               muet={!!touch && muet}
               direct={direct && lance}
-              sobre={sobre}
+              fois={touch ? fois : undefined}
               onAutoPlayFail={() => setLance(true)}
               zoom={zoom}
               onPlaying={() => {}}
@@ -629,6 +635,7 @@ export default function TrailerTile({
             </div>
           </button>
         )}
+        {touch && lance && fois < FOIS_INVISIBLE && <div className="as-trailer-tache" data-on={tache || undefined} aria-hidden />}
         {/* L'iframe a sa taille normale : jamais a decouvert. */}
         {lance && (direct || cache) && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -684,6 +691,8 @@ const poseLumiere = (halo: JSX.Element, hote: HTMLElement | null) => (hote ? cre
 
 const ROUE_APRES_MS = 400;
 const REVELE_S = 0.5;
+const DECOUVRE_MS = 4000;
+const TACHE_MS = 4600;
 const POSE_MS = 450;
 
 /** Tout de suite, dans l'appui. `p.muted = x` ne fait que noter une preference que

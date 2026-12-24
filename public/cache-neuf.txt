@@ -1,0 +1,1 @@
+Cette adresse vide le cache du navigateur (next.config.js, lib/mobile/cacheNeuf.ts).

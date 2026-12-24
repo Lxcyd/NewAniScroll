@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { barreBouge, lisRepere, type Repere } from "@/lib/mobile/barre";
+import { barreBouge } from "@/lib/mobile/barre";
 
 /* LA BARRE DE LA PAGE DU PROFIL (27/11/2026, Luc). La barre native du
    navigateur reste cachée (globals.css) : celle-ci est dessinée à la main,
@@ -28,7 +28,6 @@ const HIDE_AFTER = 900;
 export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
-  const bulle = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
 
@@ -53,10 +52,10 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
 
     let hideTimer = 0;
     let hovered = false;
-    let drag: { y: number; scroll: number } | null = null;
+    let drag: { y: number; scroll: number; dans: number; full: number; h: number } | null = null;
     let frame = 0;
     let suit = 0;
-    let vers = 0;
+    let part = 0; // au doigt : ou en est la poignee sur sa course, de 0 a 1
 
     /* La barre couvre la page JUSQU'AU PIED DE PAGE, pas au-delà (27/11/2026,
        Luc) : la poignée est en butée quand le haut du <footer> atteint le bas
@@ -78,6 +77,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
 
     const place = () => {
       frame = 0;
+      if (drag && coarse) return; // en main, la poignee suit le doigt (onThumbMove)
       const { max, full, h } = metrics();
       /* Peu à faire défiler (un onglet presque vide) : pas de barre. Une
          poignée de plus de 60 % du rail n'apprend rien et encombre (27/11,
@@ -98,8 +98,6 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       }
       r.style.height = `${full}px`;
       th.style.height = `${h}px`;
-      // En main, la poignee suit le doigt (onThumbMove), pas la page.
-      if (drag && coarse) return;
       const p = Math.min(1, Math.max(0, window.scrollY / max));
       th.style.transform = `translateY(${p * (full - h)}px)`;
     };
@@ -128,25 +126,19 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       show();
     };
 
-    /* LA BULLE : sans elle, rien ne disait ou menait le doigt. Le titre de la liste, ou
-       le bloc du profil, au milieu de l'ecran. */
-    let blocs: { haut: number; titre: string }[] = [];
-    const releveBlocs = () => {
-      blocs = [...document.querySelectorAll<HTMLElement>("[data-widget]")]
-        .map((w) => ({ haut: w.getBoundingClientRect().top + window.scrollY, titre: w.querySelector("h1,h2,h3,h4")?.textContent?.trim() ?? "" }))
-        .filter((b) => b.titre && b.haut > 0)
-        .sort((a, b) => a.haut - b.haut);
-    };
-    const dit = (y: number) => {
-      const b = bulle.current;
-      if (!b) return;
-      const milieu = window.scrollY + window.innerHeight * 0.45;
-      const rep: Repere = lisRepere() ?? (blocs.length ? { titre: [...blocs].reverse().find((x) => x.haut <= milieu)?.titre ?? blocs[0].titre } : null);
-      b.toggleAttribute("data-on", !!rep);
-      if (!rep) return;
-      b.children[0].textContent = rep.titre;
-      b.children[1].textContent = rep.detail ?? "";
-      b.style.transform = `translate3d(0, ${y}px, 0) translateY(-50%)`;
+    /* Au doigt (24/12/2026, Luc) : la poignee dit une PART de la page, et la page y va sur
+       sa hauteur du moment. Calcule sur la hauteur prise au depart, un bloc arrive en
+       chemin decalait tout, et la page sautait au lacher. Revu a chaque image tant que le
+       doigt tient : si la page glissait encore, son elan ne l'emporte plus. */
+    const mene = () => {
+      suit = 0;
+      if (!drag) return;
+      const cible = part * metrics().max;
+      if (Math.abs(window.scrollY - cible) > 0.7) {
+        window.scrollTo({ top: cible, behavior: "instant" as ScrollBehavior });
+        barreBouge(true); // la liste pose ses lignes dans cette image
+      }
+      suit = requestAnimationFrame(mene);
     };
     const retient = (e: TouchEvent) => {
       if (e.cancelable) e.preventDefault();
@@ -156,56 +148,48 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       e.preventDefault();
       e.stopPropagation();
       th.setPointerCapture(e.pointerId);
-      drag = { y: e.clientY, scroll: window.scrollY };
+      const m = metrics();
+      const dans = e.clientY - th.getBoundingClientRect().top;
+      drag = { y: e.clientY, scroll: window.scrollY, dans, full: m.full, h: m.h };
       r.dataset.drag = "1";
       if (!coarse) return;
       document.documentElement.setAttribute("data-tire-barre", "");
       navigator.vibrate?.(8);
-      releveBlocs();
+      part = Math.min(1, window.scrollY / m.max);
       barreBouge(true);
-      const m = metrics();
-      dit((Math.min(m.max, window.scrollY) / m.max) * (m.full - m.h) + m.h / 2);
+      cancelAnimationFrame(suit);
+      suit = requestAnimationFrame(mene);
     };
     const onThumbMove = (e: PointerEvent) => {
       if (!drag) return;
+      if (coarse) {
+        const course = Math.max(1, drag.full - drag.h);
+        const y = Math.min(course, Math.max(0, e.clientY - r.getBoundingClientRect().top - drag.dans));
+        th.style.transform = `translateY(${y}px)`;
+        part = y / course;
+        return;
+      }
       const { max, full, h } = metrics();
       const to = drag.scroll + ((e.clientY - drag.y) * max) / Math.max(1, full - h);
       /* Bloqué au début du pied de page (sauf si on est parti de plus bas). */
       const hi = Math.max(max, drag.scroll);
-      const cible = Math.min(hi, Math.max(0, to));
-      if (!coarse) return window.scrollTo({ top: cible, behavior: "instant" as ScrollBehavior });
-      /* Au doigt (24/12/2026, Luc : « pas fluide ») : la poignee colle au doigt tout de
-         suite, la page suit au plus une fois par image. */
-      const y = (Math.min(max, cible) / max) * (full - h);
-      th.style.transform = `translateY(${y}px)`;
-      vers = cible;
-      if (!suit)
-        suit = requestAnimationFrame(() => {
-          suit = 0;
-          if (!drag) return;
-          window.scrollTo({ top: vers, behavior: "instant" as ScrollBehavior });
-          barreBouge(true); // la liste pose ses lignes dans cette image
-          dit((Math.min(max, vers) / max) * (full - h) + h / 2);
-        });
+      window.scrollTo({ top: Math.min(hi, Math.max(0, to)), behavior: "instant" as ScrollBehavior });
     };
     const onThumbUp = () => {
       if (!drag) return;
-      if (coarse && suit) {
+      if (coarse) {
         // Le dernier mouvement du doigt compte : la page finit ou il s'est arrete.
         cancelAnimationFrame(suit);
+        mene();
+        cancelAnimationFrame(suit);
         suit = 0;
-        window.scrollTo({ top: vers, behavior: "instant" as ScrollBehavior });
       }
       drag = null;
-      bulle.current?.removeAttribute("data-on");
       if (coarse) barreBouge(false);
       document.documentElement.removeAttribute("data-tire-barre");
       delete r.dataset.drag;
       show();
-      if (aRefaire) {
-        aRefaire = false;
-        remeasure();
-      }
+      if (coarse) remeasure();
     };
     /* Un clic sur le rail : la poignée vient se centrer sous le pointeur. */
     const onRailDown = (e: PointerEvent) => {
@@ -215,13 +199,10 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       window.scrollTo({ top: (Math.max(0, Math.min(full - h, y)) / (full - h)) * max, behavior: "smooth" });
     };
 
-    /* Barre en main : la page charge des blocs en defilant et change de hauteur ;
-       remesurer alors faisait sauter la poignee sous le doigt (24/12/2026). */
-    let aRefaire = false;
     const remeasure = () => {
-      if (drag) return void (aRefaire = true);
       if (coarse) {
         known = null;
+        if (drag) return; // sa hauteur neuve sert des l'image suivante (mene)
         edges();
       }
       schedule();
@@ -271,12 +252,6 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
   return createPortal(
     <div ref={rail} aria-hidden className="as-page-rail" data-no-swipe="" style={{ display: "none", top: touch ? undefined : NAV_TOP }}>
       <div ref={thumb} className="as-page-thumb" />
-      {touch && (
-        <div ref={bulle} className="as-page-bulle">
-          <b />
-          <span />
-        </div>
-      )}
     </div>,
     host,
   );

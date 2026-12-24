@@ -21,6 +21,8 @@ import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
 import PagesGardees from "@/components/mobile/PagesGardees";
+import { videVieuxCache } from "@/lib/mobile/cacheNeuf";
+import { redemandeMorceaux } from "@/lib/ui/morceaux";
 import { veilleAffiches } from "@/lib/images/affichesManquantes";
 import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
 import { useAchievement } from "@/lib/badges/achievementStore";
@@ -40,6 +42,8 @@ import { AfterLoad, apresChargement } from "@/lib/ui/afterLoad";
 import { oublieListes } from "@/lib/home/homeStore";
 import { installPageTransitions } from "@/lib/ui/pageTransition";
 import { installImageFade } from "@/lib/ui/imageFade";
+
+redemandeMorceaux();
 
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
@@ -569,6 +573,7 @@ export default function App({
   });
 
   useEffect(() => veilleAffiches(), []);
+  useEffect(videVieuxCache, []);
   /* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Sur l'instance
      REELLE du routeur (`Router.router`) : celle de useRouter est une copie
      publique, sans `sub`. */

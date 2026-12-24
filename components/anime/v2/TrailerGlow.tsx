@@ -16,11 +16,9 @@ import type { MediaPlayerInstance } from "@vidstack/react";
  *   saut) ; un ecart de plus de SYNC_TOLERANCE_S est rattrape par un saut.
  * - En pause : la copie se fige sur la meme image.
  *
- * Le parent ne la monte pas sous Economie de donnees. Au doigt (`leger`,
- * 23/12/2026) elle n'existe que pendant la lecture, dans un cadre quatre fois
- * plus petit que la puce graphique agrandit : YouTube y sert sa plus petite
- * qualite et le flou porte sur seize fois moins de pixels. En plein ecran elle reste calee, pour
- * ne pas changer a la sortie.
+ * Le parent ne la monte pas sous Economie de donnees, ni au doigt (24/12/2026) : deux
+ * lecteurs YouTube, c'etait trop pour Safari, qui fermait la page ; la vignette y eclaire
+ * seule. En plein ecran elle reste calee, pour ne pas changer a la sortie.
  *
  * 17/12/2026 : essaye entre-temps, le moteur de la page de lecture
  * (AmbilightEngine) ne peut projeter que les 3 images publiques de YouTube —
@@ -31,10 +29,6 @@ const ORIGIN = "https://www.youtube-nocookie.com";
 /** ×200 puis reduite, comme TrailerStage : l'interface de YouTube (titre, barre)
     deviendrait sinon une tache lumineuse dans le halo. */
 const SCALE = 200;
-/** Au doigt : cadre reduit de moitie deux fois ; l'iframe n'y fait que ~270 px de
-    large, une grande copie faisait fermer la page par Safari. */
-const PETIT = 4;
-const SCALE_LEGER = 3;
 /**
  * Taille du halo — RETENUE (17/12/2026, Luc : « trop gros »). Flou et
  * debordement modestes : la lumiere reste pres du lecteur, s'eteint d'elle-meme
@@ -77,10 +71,7 @@ export default function TrailerGlow({
   allume,
   zoom,
   playerRef,
-  leger = false,
 }: {
-  /** Au doigt : la version legere (cf. PETIT). */
-  leger?: boolean;
   ytId: string;
   /** La vignette : la lumiere avant la lecture, et le repli. */
   image: string;
@@ -104,8 +95,6 @@ export default function TrailerGlow({
   zoom: number;
   playerRef: MutableRefObject<MediaPlayerInstance | null>;
 }) {
-  const echelle = leger ? SCALE_LEGER : SCALE;
-  const tolerance = leger ? 0.35 : SYNC_TOLERANCE_S;
   const frameRef = useRef<HTMLIFrameElement>(null);
   const loadedRef = useRef(false);
   const atRef = useRef(0);
@@ -271,7 +260,7 @@ export default function TrailerGlow({
           lastFixRef.current = now;
           post("playVideo");
         }
-        if (now - lastSyncRef.current > SYNC_COOLDOWN_MS && Math.abs(glowT - t - LEAD_S) > tolerance) {
+        if (now - lastSyncRef.current > SYNC_COOLDOWN_MS && Math.abs(glowT - t - LEAD_S) > SYNC_TOLERANCE_S) {
           lastSyncRef.current = now;
           post("seekTo", [Math.max(0, t + LEAD_S), true]);
           /* Tenu pour fait jusqu'au prochain message : sinon le tour suivant
@@ -312,16 +301,9 @@ export default function TrailerGlow({
         position: "absolute",
         zIndex: -1,
         pointerEvents: "none",
-        ...(leger
-          ? {
-              left: `${50 - 50 / PETIT}%`,
-              top: `${50 - 50 / PETIT}%`,
-              width: `${100 / PETIT}%`,
-              height: `${100 / PETIT}%`,
-              transform: `scale(${PETIT * SPREAD})`,
-              filter: `blur(${22 / PETIT}px) saturate(1.7)`,
-            }
-          : { inset: 0, transform: `scale(${SPREAD})`, filter: `blur(${BLUR_PX}px) saturate(1.8)` }),
+        inset: 0,
+        transform: `scale(${SPREAD})`,
+        filter: `blur(${BLUR_PX}px) saturate(1.8)`,
         opacity: allume && cale ? OPACITY : 0,
         transition: "opacity 400ms",
       }}
@@ -365,11 +347,11 @@ export default function TrailerGlow({
             style={{
               position: "absolute",
               border: 0,
-              width: `${echelle * zoom * 100}%`,
-              height: `${echelle * zoom * 100}%`,
+              width: `${SCALE * zoom * 100}%`,
+              height: `${SCALE * zoom * 100}%`,
               left: `${(-(zoom - 1) / 2) * 100}%`,
               top: `${(-(zoom - 1) / 2) * 100}%`,
-              transform: `scale(${1 / echelle})`,
+              transform: `scale(${1 / SCALE})`,
               transformOrigin: "0 0",
               pointerEvents: "none",
             }}

@@ -944,20 +944,25 @@ function BadgeListImpl({
       hidden={hidden}
     />
   ));
+  /* Au doigt : le flou du profil a la taille de l'ecran (styles/mobile.css). Sans effet
+     ailleurs, ou il n'est pas affiche. */
+  const voile = <div aria-hidden className="as-voile"><i /></div>;
   /* Grille et Compacte : UN panneau flou par section, comme Ma liste. */
   if (view === "grid") {
     return (
       <div className="as-stat-card grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 rounded-2xl p-2.5 ring-1 ring-white/[.07] sm:p-3">
+        {voile}
         {items}
       </div>
     );
   }
   if (view === "compact") {
-    return <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[.07]">{items}</div>;
+    return <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[.07]">{voile}{items}</div>;
   }
   /* Même boîte de fond que la grille de tuiles. */
   return (
     <div className="as-stat-card flex flex-col gap-1.5 rounded-2xl p-2.5 ring-1 ring-white/[.07] sm:p-3">
+      {voile}
       {items}
     </div>
   );
