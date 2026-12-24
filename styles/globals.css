@@ -1094,6 +1094,7 @@ a {
      muette hors de vue ne part pas. */
   .as-trailer-fente {
     clip: rect(90px, 200px, 110px, 170px);
+    isolation: isolate; /* nos commandes restent sous la vignette */
   }
   /* Le doigt doit toucher YouTube : taille normale, la seule ou il l'accepte, et
      toujours sous notre vignette (`.as-trailer-ecran`, TrailerTile). */

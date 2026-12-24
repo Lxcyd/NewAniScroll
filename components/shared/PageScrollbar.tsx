@@ -52,7 +52,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
 
     let hideTimer = 0;
     let hovered = false;
-    let drag: { y: number; scroll: number; dans: number; full: number; h: number; doigt: number } | null = null;
+    let drag: { y: number; scroll: number; dans: number; full: number; h: number; doigt: number; ecran: number } | null = null;
     let frame = 0;
     let suit = 0;
     let part = 0; // au doigt : ou en est la poignee sur sa course, de 0 a 1
@@ -150,7 +150,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       th.setPointerCapture(e.pointerId);
       const m = metrics();
       const dans = e.clientY - th.getBoundingClientRect().top;
-      drag = { y: e.clientY, scroll: window.scrollY, dans, full: m.full, h: m.h, doigt: e.clientY };
+      drag = { y: e.clientY, scroll: window.scrollY, dans, full: m.full, h: m.h, doigt: e.clientY, ecran: e.clientY - e.screenY };
       r.dataset.drag = "1";
       if (!coarse) return;
       document.documentElement.setAttribute("data-tire-barre", "");
@@ -170,7 +170,11 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     const onThumbMove = (e: PointerEvent) => {
       if (!drag) return;
       if (coarse) {
-        drag.doigt = e.clientY;
+        /* `screenY`, JAMAIS `clientY` : Safari iOS note le doigt depuis le haut de la PAGE
+           puis en retire le defilement du moment. La page qu'on deplace nous-memes n'est pas
+           encore la ou il le croit, `clientY` se trompe d'autant, et la poignee partait dans
+           tous les sens, surtout sur une longue page (24/12/2026, Luc). */
+        drag.doigt = e.screenX || e.screenY ? e.screenY + drag.ecran : e.clientY; // zero partout : doigt simule
         return suisDoigt();
       }
       const { max, full, h } = metrics();

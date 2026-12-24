@@ -35,9 +35,16 @@ const tempsGpu = () => {
   return Object.keys(m).reduce((n, p) => n + (m[p].gpu && mien(p) ? m[p].t : 0), 0);
 };
 
+/** Safari iOS note le doigt depuis le haut de la PAGE, puis en retire un defilement qui n'est
+    pas celui de l'ecran : `clientY` se trompe de ce que la page vient de parcourir. Chrome non,
+    d'ou une barre « juste » ici et folle sur l'iPhone. `screenY`, lui, est juste partout. */
+const COMME_IOS = `(()=>{const g=Object.getOwnPropertyDescriptor(MouseEvent.prototype,'clientY').get;window.__vraiY=e=>g.call(e);let a=0,b=0;const f=()=>{a=b;b=scrollY;requestAnimationFrame(f)};requestAnimationFrame(f);
+/* un doigt simule n'a pas de screenY */Object.defineProperty(PointerEvent.prototype,'screenY',{get(){return g.call(this)+47}});
+Object.defineProperty(PointerEvent.prototype,'clientY',{get(){const y=g.call(this);return this.type==='pointermove'&&document.documentElement.hasAttribute('data-tire-barre')?y+scrollY-a:y}})})()`;
+
 /** Images par image : ecart poignee/doigt, trous a l'ecran, hauteur, lignes creees. */
 const ESPION = `(()=>{const th=document.querySelector('.as-page-thumb'),r=document.querySelector('.as-page-rail');const o=window.__b={img:[],haut:[],vide:0,sans:0,crees:0,ecart:0,n:0,fin:false};let der=performance.now();
-addEventListener('pointermove',e=>o.y=e.clientY,true);addEventListener('pointerdown',e=>{const t=th.getBoundingClientRect();o.dans=e.clientY-t.top;o.y=e.clientY},true);
+addEventListener('pointermove',e=>o.y=__vraiY(e),true);addEventListener('pointerdown',e=>{const t=th.getBoundingClientRect();o.dans=e.clientY-t.top;o.y=e.clientY},true);
 o.long=[];new PerformanceObserver(l=>{for(const x of l.getEntries())o.long.push(Math.round(x.duration))}).observe({type:'longtask'});
 const mo=new MutationObserver(l=>{for(const m of l)for(const a of m.addedNodes)if(a.matches?.('.as-list-row,.as-list-card,.as-badge-row'))o.crees++});mo.observe(document.body,{childList:true,subtree:true});
 const f=()=>{if(o.fin)return;const n=performance.now();o.img.push(n-der);der=n;o.n++;const max=document.documentElement.scrollHeight-innerHeight;o.haut.push(max);
@@ -48,6 +55,7 @@ requestAnimationFrame(f)};requestAnimationFrame(f);return 1})()`;
 
 const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: seme(vue) });
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMME_IOS });
   await t.va(base + "/en/my-list");
   await t.attends("document.querySelector('.as-profile-tabs')", 25000);
   await dors(2500);

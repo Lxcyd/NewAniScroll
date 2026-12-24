@@ -3075,3 +3075,8 @@ body[data-fiche-tabs] {
   background: rgb(255 255 255 / 0.1);
   font-weight: 700;
 }
+
+/* /en/lab/trailer : sans nos commandes, pour ne juger que l'habillage de YouTube. */
+.as-lab-nu :is(.as-tc, .vds-controls, .as-trailer-titre, .vds-buffering-indicator) {
+  display: none !important;
+}

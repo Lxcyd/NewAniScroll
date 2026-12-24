@@ -60,9 +60,10 @@ export default function LabTrailer() {
     setOuvert(!leger);
     if (fois == null || !leger) return;
     let vue = 0;
+    const debut = performance.now();
     const t = window.setInterval(() => {
       if ((lecteur.current?.state?.currentTime ?? 0) > 0.5) vue ||= performance.now();
-      if (vue && performance.now() - vue > 4000) setOuvert(true);
+      if ((vue && performance.now() - vue > 4000) || performance.now() - debut > 9000) setOuvert(true);
     }, 200);
     return () => window.clearInterval(t);
   }, [fois, passe, leger]);
@@ -186,7 +187,7 @@ export default function LabTrailer() {
         )}
         <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
           {fois != null && (
-            <div className={`absolute inset-0 ${ouvert ? "" : "as-trailer-fente"}`}>
+            <div className={`as-lab-nu absolute inset-0 ${ouvert ? "" : "as-trailer-fente"}`}>
               <TrailerVidstack key={`${fois}-${passe}`} ytId={VIDEO} title="" autoPlay muet fois={fois} onPlaying={() => {}} playerRef={lecteur} />
             </div>
           )}
@@ -195,7 +196,7 @@ export default function LabTrailer() {
             <img src={`https://i.ytimg.com/vi/${VIDEO}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
           )}
         </div>
-        <p className="font-karla text-[15px] text-white/70">Appuie sur une taille : la vidéo joue tant que tu veux.</p>
+        <p className="font-karla text-[15px] text-white/70">Appuie sur une taille : la vidéo joue tant que tu veux. Nos boutons sont cachés ici : ce qui reste au centre vient de YouTube, et rétrécit quand la taille monte.</p>
         <div className="grid grid-cols-4 gap-2">
           {TAILLES.map((n) => (
             <button key={n} type="button" onClick={() => libre(n)} className={`${bouton} ${fois === n && !passe ? "bg-action" : "bg-white/[0.07] ring-1 ring-white/10"}`}>

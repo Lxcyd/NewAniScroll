@@ -2,6 +2,21 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Dixième essai de Luc : la barre du profil, `clientY` faux sur iOS
+
+- **Cause de « ça va dans tous les sens »** : Safari iOS envoie le doigt en coordonnées de la
+  PAGE et en retire le défilement que connaît le script (WebKit, `NativeWebTouchEventIOS.mm`,
+  `Touch.cpp`). Quand c'est nous qui défilons, les deux ne sont pas à la même image : `clientY`
+  se trompe de ce que la page vient de parcourir, la poignée saute, la page repart. Pire sur une
+  longue page : Ma liste, Badges. **Tout glissé qui fait défiler la page lit `screenY`.**
+- **Le flou n'était pas la cause** (Luc : aucun changement avec ou sans). Il coûte à la carte
+  graphique, son retrait pendant le geste reste.
+- `mobile-barre.mjs` imite maintenant ce défaut (`COMME_IOS`) : l'ancienne barre s'écarte du doigt
+  de 196 à 379 px, la nouvelle de moins de 1,5. Chrome ne l'a pas : un banc vert n'y prouvait rien.
+- **Rectangle au milieu de `/en/lab/trailer`** : notre bouton pause, vu à travers le timbre du
+  départ allégé, PAR-DESSUS la vignette (`isolation` manquait). Nos commandes y sont cachées : ce
+  qui reste au centre vient de YouTube et change bien avec la taille.
+
 ## 2026-12-24 — Neuvième essai de Luc : la bande-annonce purgée, ×9 et départ allégé
 
 - **Cause** : Safari iOS dessine l'habillage de YouTube à sa taille AGRANDIE, puis le réduit.
