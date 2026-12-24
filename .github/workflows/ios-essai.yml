@@ -9,7 +9,7 @@ permissions:
 concurrency: { group: ios-essai-3, cancel-in-progress: true }
 jobs:
   yt:
-    strategy: { fail-fast: false, matrix: { os: [macos-15], quoi: ['plein:5,9,16,32,48', 'plein:9,40,64,100', 'fente:5,9,16,32,48', 'fente:9,40,64,100', 'zoom:5,9,32,100'] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel], quoi: ['plein:5,fente:5,plein:9,fente:9,plein:16,fente:16,fente:32,fente:64,fente:100', 'bas:9,bas:16,zoom:9,zoom:16,bas:32,zoom:32,plein:20,plein:24,plein:32'] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

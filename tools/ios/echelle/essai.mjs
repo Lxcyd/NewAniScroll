@@ -14,15 +14,16 @@ const wd = async (m, u, b) => { const r = await fetch("http://127.0.0.1:4723" + 
 let s; for (let i = 1; !s; i++) { try { s = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" } } }); } catch (e) { console.log("session", i, String(e).slice(0, 160)); if (i === 5) throw e; await dors(20000); } }
 const S = "/session/" + s.sessionId; console.log(JSON.stringify(s.capabilities));
 const mem = () => { let t = 0; const d = []; for (const l of execSync("ps -axo pid,rss,command | grep -iE 'WebKit|SpringBoard|backboardd' | grep -v grep | grep -i sim || true").toString().trim().split("\n").filter(Boolean)) { const [pid, rss, cmd] = l.trim().split(/\s+/); let f; try { f = /Footprint: ([\d.]+) (\w+)/i.exec(execSync(`footprint ${pid} 2>/dev/null`, { timeout: 8000 }).toString()); } catch {} const mo = f ? Math.round(f[1] * (f[2] === "GB" ? 1024 : f[2] === "KB" ? 1 / 1024 : 1)) : -1; d.push(cmd.split("/").pop().replace("com.apple.", "") + ":" + mo + "/" + Math.round(rss / 1024)); t += Math.max(0, mo); } return t + " Mo  " + d.join(" "); };
-const [m, liste] = QUOI.split(":");
 const js = (x) => wd("POST", S + "/execute/sync", { script: "return " + x, args: [] });
-for (const k of liste.split(",").map(Number)) try {
+/* La memoire de TOUTE la machine : les surfaces de dessin n'apparaissent dans aucun processus. */
+const prise = () => { const v = execSync("vm_stat").toString(), p = +/page size of (\d+)/.exec(v)[1], n = (x) => +new RegExp(x + ":\\s+(\\d+)").exec(v)[1]; return Math.round((n("Anonymous pages") + n("Pages wired down") + n("Pages occupied by compressor")) * p / 1048576); };
+for (const [m, k] of QUOI.split(",").map((x) => x.split(":")).map(([m, k]) => [m, +k])) try {
   await wd("POST", S + "/url", { url: "about:blank" }); await dors(1500);
-  console.log("ECHELLE", m, "vide", mem());
+  const v0 = prise();
   await wd("POST", S + "/url", { url: `http://localhost:8099/page.html?k=${k}&m=${m}` });
-  await dors(1500); const a = mem(); const t = Date.now(); await js("1"); const rep = Date.now() - t;
-  await dors(6500);
-  console.log("ECHELLE", m, "x" + k, "| lancement", a, "| apres", mem(), "| reponse ms", rep, "| pire image, dedans", await js("JSON.stringify([Math.round(window.pire),window.dedans||null])"));
+  let a = 0; for (let i = 0; i < 6; i++) { await dors(500); a = Math.max(a, prise() - v0); } const t = Date.now(); await js("1"); const rep = Date.now() - t;
+  await dors(5500);
+  console.log("ECHELLE", m, "x" + k, "| Mo pris au lancement", a, "| apres", prise() - v0, "| reponse ms", rep, "| pire image, dedans", await js("JSON.stringify([Math.round(window.pire),window.dedans||null])"));
   writeFileSync(`ios/e-${m}-${k}.png`, Buffer.from(await wd("GET", S + "/screenshot"), "base64"));
-} catch (e) { console.log("ECHELLE", m, "x" + k, "ERREUR", String(e).slice(0, 160), mem()); }
+} catch (e) { console.log("ECHELLE", m, "x" + k, "ERREUR", String(e).slice(0, 100)); }
 await wd("DELETE", S).catch(() => {}); pilote.kill(); process.exit(0);
