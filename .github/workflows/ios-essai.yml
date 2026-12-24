@@ -1,26 +1,32 @@
 name: "[Test] ios-essai"
-# Vrai Safari iOS, a la demande : pousser sur la branche `ios-essai`.
-# docs/mobile/README.md. Aucun compte, aucun secret : les captures sont publiques.
+# Vrai Safari iOS, a la demande : pousser sur la branche `ios-essai`. Aucun compte, aucun secret.
 on:
   push:
     branches: [ios-essai]
 permissions:
   contents: read
-concurrency: { group: ios-essai-3, cancel-in-progress: true }
+concurrency: { group: ios-essai-4, cancel-in-progress: true }
 jobs:
-  yt:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel], quoi: ['plein:5,fente:5,plein:9,fente:9,plein:16,fente:16,fente:32,fente:64,fente:100', 'bas:9,bas:16,zoom:9,zoom:16,bas:32,zoom:32,plein:20,plein:24,plein:32'] } }
+  barre:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: simulateur
+      - name: essai
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
-      - name: essai
-        run: node tools/ios/echelle/essai.mjs ${{ matrix.quoi }}
-        timeout-minutes: 15
+          open -a Simulator; mkdir -p ios
+          node tools/ios/barre/serveur.mjs &
+          swiftc tools/ios/barre/glisse.swift -o glisse
+          sleep 15
+          for i in 1 2; do for m in client ecran; do
+            xcrun simctl openurl booted "http://localhost:8099/?m=$m&i=$i"; sleep 12
+            xcrun simctl io booted screenshot ios/$i-$m-0.png
+            ./glisse 0.86 0.22 0.55 3; sleep 2
+            xcrun simctl io booted screenshot ios/$i-$m-1.png
+          done; done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'e-${{ strategy.job-index }}', path: ios, retention-days: 3 }
+        with: { name: 'b-${{ matrix.os }}', path: ios, retention-days: 3 }

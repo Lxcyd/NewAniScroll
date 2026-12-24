@@ -1,0 +1,12 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0;background:#112;color:#fff;font:16px sans-serif}.r{height:96px;border-bottom:1px solid #345;background:linear-gradient(90deg,#223,#446)}
+#t{position:fixed;right:0;top:100px;width:120px;height:60px;background:#e46;touch-action:none;z-index:9}</style><div id=l></div><div id=t></div><script>
+/* La barre du site, reduite a son calcul. m=client (avant) ou ecran (apres). */
+const m=new URLSearchParams(location.search).get('m'),N=800;l.innerHTML=Array.from({length:N},(_,i)=>`<div class=r>${i}</div>`).join('');
+let d=null,part=0,log=[];const C=()=>innerHeight-100-100-60,M=()=>document.documentElement.scrollHeight-innerHeight;
+t.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});t.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+const mene=()=>{if(!d)return;scrollTo({top:part*M(),behavior:'instant'});requestAnimationFrame(mene)};
+t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);d={dans:e.clientY-t.getBoundingClientRect().top,k:e.clientY-e.screenY};requestAnimationFrame(mene)};
+t.onpointermove=e=>{if(!d)return;const y=m==='ecran'?e.screenY+d.k:e.clientY,v=Math.min(C(),Math.max(0,y-100-d.dans));t.style.transform=`translateY(${v}px)`;part=v/C();log.push([Math.round(e.clientY),Math.round(e.screenY+d.k),Math.round(v)])};
+const fin=e=>{if(!d)return;d=null;fetch('/log?m='+m,{method:'POST',body:JSON.stringify({type:e.type,log})})};t.onpointerup=fin;t.onpointercancel=fin;
+fetch('/log?m=pret-'+m,{method:'POST',body:JSON.stringify([innerWidth,innerHeight,M()])})</script>
