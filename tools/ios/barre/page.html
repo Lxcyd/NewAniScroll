@@ -6,7 +6,7 @@ const m=new URLSearchParams(location.search).get('m'),N=800;l.innerHTML=Array.fr
 var d=null,part=0,log=[];const C=()=>innerHeight-100-100-60,M=()=>document.documentElement.scrollHeight-innerHeight;
 t.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});t.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const mene=()=>{if(!d)return;scrollTo({top:part*M(),behavior:'instant'});requestAnimationFrame(mene)};
-t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);d={dans:e.clientY-t.getBoundingClientRect().top,k:e.clientY-e.screenY};requestAnimationFrame(mene)};
-t.onpointermove=e=>{if(!d)return;const y=m==='ecran'?e.screenY+d.k:e.clientY,v=Math.min(C(),Math.max(0,y-100-d.dans));t.style.transform=`translateY(${v}px)`;part=v/C();log.push([Math.round(e.clientY),Math.round(e.screenY+d.k),Math.round(v)])};
-const fin=e=>{if(!d)return;d=null;fetch('/log?m='+m,{method:'POST',body:JSON.stringify({type:e.type,log})})};t.onpointerup=fin;t.onpointercancel=fin;
+t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);d={dans:e.clientY-t.getBoundingClientRect().top,k:e.clientY-e.screenY};log=[['bas',Math.round(e.clientY),Math.round(e.screenY),Math.round(d.dans)]];requestAnimationFrame(mene)};
+t.onpointermove=e=>{if(!d)return;const y=m==='ecran'?e.screenY+d.k:e.clientY,v=Math.min(C(),Math.max(0,y-100-d.dans));t.style.transform=`translateY(${v}px)`;part=v/C();log.push([Math.round(e.clientY),Math.round(e.screenY),Math.round(v),Math.round(scrollY)])};
+const fin=e=>{if(!d)return;d=null;log.push([e.type])};t.onpointerup=fin;t.onpointercancel=fin;
 fetch('/log?m=pret-'+m,{method:'POST',body:JSON.stringify([innerWidth,innerHeight,M()])})</script>
