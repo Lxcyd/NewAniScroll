@@ -51,6 +51,8 @@ export default function TrailerVidstack({
   muet = false,
   direct = false,
   fois,
+  haut,
+  dessineZoom = false,
   zoom = 1,
   onPlaying,
   onAutoPlayFail,
@@ -66,6 +68,10 @@ export default function TrailerVidstack({
   direct?: boolean;
   /** Au doigt : de combien l'iframe est agrandie (lib/player/trailerSobre). */
   fois?: number;
+  /** Au doigt : hauteur de l'iframe, en hauteurs de video. */
+  haut?: number;
+  /** Au doigt : `zoom` au lieu d'une reduction (lib/player/trailerSobre, `zoomDessine`). */
+  dessineZoom?: boolean;
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;
   onPlaying: (playing: boolean) => void;
@@ -88,8 +94,8 @@ export default function TrailerVidstack({
         own.current = p;
         if (playerRef) playerRef.current = p;
       }}
-      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : ""}`}
-      style={{ "--as-yt-zoom": zoom, ...(fois ? { "--as-yt-fois": fois } : {}) }}
+      className={`vds-player as-trailer-player h-full w-full${touch ? " as-touch-player" : ""}${direct ? " as-trailer-direct" : dessineZoom ? " as-trailer-zoom" : ""}`}
+      style={{ "--as-yt-zoom": zoom, ...(fois ? { "--as-yt-fois": fois } : {}), ...(haut ? { "--as-yt-haut": haut } : {}) }}
       src={`youtube/${ytId}`}
       title={title}
       poster={poster || undefined}

@@ -2,6 +2,7 @@ import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import Head from "next/head";
 import Link from "next/link";
+import { recharge as rechargePage } from "@/lib/ui/recharge";
 import { useEffect, useState } from "react";
 
 /* UNE RECHARGE AVANT D'AFFICHER L'ERREUR (12/12/2026). Une erreur cote
@@ -27,7 +28,7 @@ function Error({ statusCode }: any) {
     if (!recharge) return;
     try {
       sessionStorage.setItem(RECHARGE_KEY, String(Date.now()));
-      window.location.reload();
+      rechargePage("erreur dans la page");
     } catch {}
   }, [recharge]);
   if (recharge) return <div style={{ minHeight: "100vh", background: "#0c0d10" }} />;

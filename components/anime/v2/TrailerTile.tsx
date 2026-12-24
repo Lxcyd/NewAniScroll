@@ -11,7 +11,7 @@ import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBar
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useGel } from "@/lib/mobile/gel";
-import { debutTrailer, finTrailer, foisTrailer, FOIS_DEFAUT, FOIS_INVISIBLE } from "@/lib/player/trailerSobre";
+import { FOIS_DEFAUT, FOIS_INVISIBLE, HAUT_DEFAUT, reglageTrailer, reprise, repriseRendue, suisTrailer, type Reglage } from "@/lib/player/trailerSobre";
 
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
@@ -217,7 +217,10 @@ export default function TrailerTile({
     insiste.current = true;
     demandeSon();
   };
-  const [fois, setFois] = useState(FOIS_DEFAUT);
+  const [reglage, setReglage] = useState<Reglage>({ fois: FOIS_DEFAUT, haut: HAUT_DEFAUT, zoom: false });
+  const { fois } = reglage;
+  /** La page a ete tuee en pleine bande-annonce : ou elle en etait, a rendre a l'appui. */
+  const reprend = useRef(0);
   /** Depuis quand la video tourne sans s'arreter (0 : arretee). */
   const depuis = useRef(0);
   /** Une tache floue au centre, sur le bouton que YouTube montre ~4 s a chaque reprise
@@ -232,9 +235,25 @@ export default function TrailerTile({
   useEffect(() => () => window.clearTimeout(tacheT.current), []);
   useEffect(() => {
     if (!touch) return;
-    setFois(foisTrailer());
-    return finTrailer;
-  }, [touch]);
+    setReglage(reglageTrailer());
+    const r = reprise(ytId);
+    if (!r) return;
+    reprend.current = r.temps;
+    const t = window.setTimeout(() => {
+      if (window.scrollY < 40 && r.y > 200) window.scrollTo({ top: r.y, behavior: "instant" as ScrollBehavior });
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [touch, ytId]);
+  /* Le journal, tant que l'iframe est montee (lib/player/trailerSobre). */
+  const etape = useRef<"prepare" | "lance" | "affiche">("prepare");
+  etape.current = lance ? "affiche" : veut ? "lance" : "prepare";
+  useEffect(() => {
+    if (!touch || !arme) return;
+    return suisTrailer(ytId, reglage, () => {
+      const s = lecteur.current?.state;
+      return { etape: etape.current, temps: s?.currentTime ?? 0, joue: !!s?.playing };
+    });
+  }, [touch, arme, ytId, reglage]);
   useEffect(() => {
     const el = cadreRef.current;
     if (!touch || dataSaver || simple || !el) return;
@@ -348,7 +367,6 @@ export default function TrailerTile({
      sans geste). Sous Economie de donnees, il faut appuyer. */
   useEffect(() => {
     if (!auto || dataSaver || touch === null) return;
-    debutTrailer();
     preloadPlayerCode();
     setMuet(true);
     setArme(true);
@@ -436,6 +454,10 @@ export default function TrailerTile({
           depuis.current ||= performance.now();
           if (currentTime > 0.04 && !joue.current) {
             joue.current = true;
+            // Au fournisseur : Vidstack ignore un saut demande si tot.
+            if (reprend.current > 6) p.provider?.setCurrentTime?.(reprend.current - 1);
+            reprend.current = 0;
+            repriseRendue(ytId);
             if (!sonDemande.current && !auto) demandeSon();
           }
           /* La solution du post de Luc (Stack Overflow 79995124) : l'image de la
@@ -496,7 +518,6 @@ export default function TrailerTile({
 
   const lire = () => {
     if (touch) {
-      debutTrailer();
       setTimeout(() => setRoue(true), ROUE_APRES_MS);
       const p = lecteur.current;
       if (p?.state?.canPlay) {
@@ -573,6 +594,8 @@ export default function TrailerTile({
               muet={!!touch && muet}
               direct={direct && lance}
               fois={touch ? fois : undefined}
+              haut={touch ? reglage.haut : undefined}
+              dessineZoom={!!touch && reglage.zoom}
               onAutoPlayFail={() => setLance(true)}
               zoom={zoom}
               onPlaying={() => {}}

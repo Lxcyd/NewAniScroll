@@ -2,6 +2,26 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Onzième essai de Luc : d'où vient le rechargement au-delà de ×10
+
+- **Le moteur relance une page tuée** : WebKit, `tryReloadAfterProcessTermination`. Opera sur iPhone
+  est le même moteur, d'où le même effet. Aucun script ne peut le bloquer : la page n'existe plus.
+- **Et le site se rechargeait lui-même au retour du réseau** (wifi vers 4G) : `reloadOnOnline` vaut
+  `true` d'office dans next-pwa. Vérifié : l'ancienne version recharge, la nouvelle non. Suspect
+  sérieux des rechargements « au hasard » des essais précédents. Coupé, PC compris. Les deux
+  autres passent par `lib/ui/recharge.ts` : ils disent pourquoi et attendent la fin de la vidéo.
+- **Journal** (`lib/player/trailerSobre.ts`) : 4 battements par seconde ; `/en/lab/trailer` dit au
+  retour si la page a été tuée (à quelle étape, après combien), rechargée, quittée, ou rechargée
+  par le site. Après une page tuée : même endroit, même seconde, un cran plus bas.
+- **Mesuré au simulateur** (`vm_stat`, habillage à `opacity: 0` comme chez YouTube) : peu au départ
+  (timbre), puis à l'affichage ×9 ~380-760 Mo, ×12 ~575-710, ×16 ~680-1200, ×24 ~1700. Bruit fort
+  d'une machine à l'autre. **Ouvrir par étapes : aucun gain, écarté. Iframe moins haute (×1,5 au lieu de
+  ×3) : gain irrégulier**, donc un bouton du lab, pas le réglage d'office.
+- **Dessin direct** (`zoom` CSS, détecté par `zoomDessine`) : ×100 sans surcoût dans Chrome ; sur
+  iPhone il attend le correctif WebKit du 11/11/2026. Bouton du lab, jamais essayé sur Safari.
+- **Piège** : une carte de bande-annonce se remonte ; « une seule fois par page » se marque quand c'est
+  fait, pas quand c'est lu.
+
 ## 2026-12-24 — Dixième essai de Luc : la barre du profil, `clientY` faux sur iOS
 
 - **Cause de « ça va dans tous les sens »** : Safari iOS envoie le doigt en coordonnées de la

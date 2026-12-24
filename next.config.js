@@ -309,6 +309,9 @@ const withPWA = require("next-pwa")({
   register: true,
   disable: process.env.NODE_ENV === "development",
   skipWaiting: true,
+  /* `true` d'office : la page se rechargeait a chaque retour du reseau (wifi vers 4G), en
+     pleine lecture (24/12/2026, Luc). */
+  reloadOnOnline: false,
   runtimeCaching,
   // Keep the ~250 watch-party emoji/sticker assets OUT of the SW precache
   // manifest. They're only ever needed inside a watch-party room (a tiny

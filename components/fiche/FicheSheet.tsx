@@ -45,6 +45,7 @@ import Hero from "@/components/anime/v2/Hero";
 import heroStyles from "@/components/anime/v2/styles.module.css";
 import { parseDescription, slugifyTitle } from "@/components/anime/v2/helpers";
 import PageScrollbar from "@/components/shared/PageScrollbar";
+import { recharge } from "@/lib/ui/recharge";
 import { getLang } from "@/lib/i18n/languagePref";
 import { peekTranslation } from "@/lib/i18n/useTranslatedText";
 import { seedListStatus, resumeWatchUrl } from "@/lib/list/seedStatus";
@@ -513,7 +514,7 @@ export default function FicheSheet() {
           /* Site redéployé depuis l'ouverture de l'onglet : l'URL est déjà
              celle de la fiche, la recharger ouvre la page complète à jour. */
           if (e?.message === STALE_BUILD || e?.name === "ChunkLoadError" || /Loading (CSS )?chunk/.test(String(e?.message)))
-            return void window.location.reload();
+            return recharge("nouvelle version du site");
           setError(String(e?.message || e));
           background();
         });

@@ -1077,15 +1077,24 @@ a {
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player {
     --as-yt-fois: 9;
+    --as-yt-haut: 3;
   }
   .as-trailer-player iframe.vds-youtube {
     width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
-    height: calc(300% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
+    height: calc(100% * var(--as-yt-haut) * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
     left: 50%;
     top: 50%;
     /* 1 % de debord : l'arrondi laissait un pixel noir au bas de la video, une
        ligne nette au-dessus de la lumiere. */
     transform: scale(calc(1.01 / var(--as-yt-fois))) translate(-50%, -50%);
+  }
+  /* Les pourcentages ne suivent pas `zoom` : c'est la page DANS l'iframe qui se croit `fois`
+     plus grande. */
+  .as-trailer-zoom iframe.vds-youtube {
+    width: calc(101% * var(--as-yt-zoom, 1)) !important;
+    height: calc(101% * var(--as-yt-haut) * var(--as-yt-zoom, 1)) !important;
+    zoom: calc(1 / var(--as-yt-fois));
+    transform: translate(-50%, -50%);
   }
   /* DEPART ALLEGE (24/12/2026) : tant que la vignette couvre la video, Safari ne voit de
      l'iframe qu'un timbre. Il ne dessine que ce qui est visible : l'habillage de YouTube,
