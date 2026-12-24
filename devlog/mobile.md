@@ -2,6 +2,18 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Notifications, lot 1 : le socle (iPhone, Android, PC)
+
+- Mode d'emploi : `docs/NOTIFICATIONS.md`. Abonnement, service worker, « Mes appareils », guides,
+  carte illustrée, bouton d'essai. Rien n'est encore envoyé tout seul.
+- **`web-push` 4 n'a plus d'export par défaut** et ses types datent de la 3 : `import webpush` compile
+  et échoue à l'exécution. Importer `{ sendNotification }`.
+- **Google répond parfois 410 dans les secondes qui suivent un abonnement, puis livre.** Un appareil
+  de moins de 10 min a une seconde chance et n'est jamais effacé pour ça.
+- **Piège de banc** : le Chrome du poste installe tout seul l'extension KDE après ~2 s, ce qui tue le
+  service worker du site (« Operation has failed »). `telephone.mjs` passe `--disable-extensions`.
+- Pas vu : un vrai iPhone, un vrai Android.
+
 ## 2026-12-24 — Bande-annonce : départ caché avant l'appui, essayé puis RETIRÉ
 
 - **Retiré le jour même, décision de Luc : on garde ×9 et la vidéo dès sa première image, et on attend

@@ -306,6 +306,9 @@ function horsPrecache({ asset, compilation }) {
 
 const withPWA = require("next-pwa")({
   dest: "public",
+  /* Les notifications site ferme. Le defaut de next-pwa est `worker/`, qui est ici le proxy
+     video Cloudflare. */
+  customWorkerDir: "sw",
   register: true,
   disable: process.env.NODE_ENV === "development",
   skipWaiting: true,
@@ -326,7 +329,9 @@ const withPWA = require("next-pwa")({
   // demande, comme toutes les autres polices du site (cf. `horsPrecache`).
   // changelog/*.mp4 : 3,1 Mo telecharges par CHAQUE visiteur a chaque version,
   // pour une fenetre rarement ouverte. Ils se chargent a la demande.
-  publicExcludes: ["!changelog/**/*", "!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*"],
+  /* cache-neuf.txt vide le cache du navigateur a chaque lecture : jamais d'avance. Les images
+     des notifications et les icones d'installation ne servent qu'au systeme. */
+  publicExcludes: ["!cache-neuf.txt", "!notifs/**/*", "!apple-icon.png", "!icon-maskable.png", "!changelog/**/*", "!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*"],
   /* Fontsource ships every subset in .woff2 AND legacy .woff: the precache
      manifest listed all 434 font files (5.6 MB) and every new visitor fetched
      them after `load`, each one a billed edge request. Since 22/09 no font is

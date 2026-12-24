@@ -7,6 +7,7 @@
 
 import type { Row } from "@libsql/client";
 import { dropFriends, moveFriends } from "./friends";
+import { deplaceNotifs, oublieNotifs } from "../db/turso-notifs";
 import { usersDb as db } from "../db/turso-users";
 import { mintTag, ulid } from "./ids";
 import { open, seal } from "./secretBox";
@@ -428,6 +429,7 @@ export async function attachOrAbsorbAniList(
   await client.batch(statements as any, "write");
   /* Ses amis passent au compte qui l'absorbe (lib/auth/friends.ts). */
   await moveFriends(source.id, target.id).catch((err) => console.error("[users] moveFriends", err));
+  await deplaceNotifs(source.id, target.id).catch((err) => console.error("[users] deplaceNotifs", err?.message));
   console.info(`[users] AniList-only account #${source.tag} absorbed into #${target.tag}`);
   return findById(userId);
 }
@@ -657,6 +659,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   await client.execute({ sql: `DELETE FROM user_data WHERE user_id = ?`, args: [userId] });
   await client.execute({ sql: `DELETE FROM auth_tokens WHERE user_id = ?`, args: [userId] });
   await dropFriends(userId);
+  await oublieNotifs(userId).catch((e) => console.error("[notifs] suppression", e?.message));
   await client.execute({ sql: `DELETE FROM users WHERE id = ?`, args: [userId] });
 }
 

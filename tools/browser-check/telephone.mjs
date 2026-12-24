@@ -26,6 +26,8 @@ export const zones = (haut, w, h) => (!haut ? { top: 0, right: 0, bottom: 0, lef
 export async function telephone({ w = 390, h = 844, cpu = 1, pc = false, encoche = Number(process.env.ENCOCHE || 0) } = {}) {
   const profil = mkdtempSync(join(tmpdir(), "as-tel-"));
   const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check", "--mute-audio",
+    // Une extension posee par le systeme (KDE) s'installe apres 2 s et tue le service worker du site.
+    "--disable-extensions",
     // Sans souris branchee, Chrome headless repond « hover: none » : un PC serait pris pour un ecran tactile.
     ...(pc ? ["--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   // Un banc qui plante ne laisse ni Chrome ni profil derriere lui (/tmp est petit).

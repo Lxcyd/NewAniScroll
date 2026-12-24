@@ -1,0 +1,69 @@
+import type { NextApiRequest, NextApiResponse } from "next";
+import { requireUser } from "@/lib/auth/session";
+import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
+import { abonne, appareilsDe, changeAppareil, ciblesDe, idAppareil } from "@/lib/notifications/appareils";
+import { pousseA } from "@/lib/notifications/envoi";
+import { ESSAI, imageEssai } from "@/lib/notifications/essai";
+import { chargeDe } from "@/lib/notifications/textes";
+
+/**
+ * Les appareils qui recoivent les notifications (docs/NOTIFICATIONS.md).
+ *
+ *   GET                                     → { appareils }
+ *   POST { action: "abonne", sub, … }       → cet appareil recoit, pour CE compte
+ *   POST { action: "retire"|"coupe"|"rallume", id }
+ *   POST { action: "essai", id? }           → une vraie notification d'essai
+ *
+ * L'identite vient du cookie. JSON seulement : un formulaire d'un autre site ne passe pas.
+ */
+const ID = /^[0-9a-f]{32}$/;
+
+function origine(req: NextApiRequest): string {
+  const h = String(req.headers.host ?? "");
+  return /^(?:[a-z0-9-]+\.)?aniscroll\.com$/.test(h) ? `https://${h}` : `http://${h}`;
+}
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader("Cache-Control", "private, no-store");
+  if (req.method !== "GET" && req.method !== "POST") return res.status(405).json({ error: "method" });
+  if (req.method === "POST" && !String(req.headers["content-type"] ?? "").startsWith("application/json"))
+    return res.status(415).json({ error: "json" });
+
+  const moi = await requireUser(req, res);
+  if (!moi) return;
+  if (!memoryThrottle(`push:${moi.id}`, 60, 600_000).ok) return res.status(429).json({ error: "rate" });
+
+  try {
+    if (req.method === "POST") {
+      const b = req.body ?? {};
+      if (b.action === "abonne") {
+        const r = await abonne(moi.id, b.sub, { nom: b.nom, sorte: b.sorte, langue: b.langue, fuseau: b.fuseau, auto: b.auto === true, ancien: b.ancien, origine: origine(req) });
+        if (r === "retire") return res.status(200).json({ retire: true });
+        if (r !== "ok") return res.status(r === "indisponible" ? 503 : 400).json({ error: r });
+        return res.status(200).json({ id: idAppareil(b.sub.endpoint), appareils: await appareilsDe(moi.id) });
+      }
+      if (b.id !== undefined && !ID.test(String(b.id))) return res.status(400).json({ error: "id" });
+      if (b.action === "essai") {
+        const t = await checkThrottle(`push-essai:${moi.id}`, 10, 600_000);
+        if (!t.ok) return res.status(429).json({ error: "rate" });
+        const cibles = await ciblesDe(moi.id, b.id);
+        /* Cle neuve a chaque essai : sinon le second remplacerait le premier sans sonner. */
+        const cle = `essai:${Date.now()}`;
+        const r = await pousseA(cibles, (c) => ({
+          ...chargeDe({ ...ESSAI, cle, creeLe: Date.now() }, c.langue, { image: c.origine + imageEssai(c.langue) }),
+          tag: cle,
+          force: true,
+        }));
+        return res.status(200).json(r);
+      }
+      if (!b.id || !["retire", "coupe", "rallume"].includes(b.action)) return res.status(400).json({ error: "action" });
+      await changeAppareil(moi.id, b.id, b.action);
+    }
+    const appareils = await appareilsDe(moi.id);
+    if (!appareils) return res.status(503).json({ error: "indisponible" });
+    return res.status(200).json({ appareils });
+  } catch (e) {
+    console.error("[push]", (e as Error)?.message);
+    return res.status(503).json({ error: "indisponible" });
+  }
+}

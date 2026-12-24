@@ -1,0 +1,111 @@
+import { watchPath } from "./liens";
+import { familleDe, type Charge, type Langue, type Notif, type Oeuvre } from "./types";
+
+/**
+ * Les mots des notifications, en un seul endroit : la carte du site, l'ecran verrouille et
+ * l'image dessinee disent la meme chose. Hors d'i18next parce que le serveur et la tache
+ * GitHub les ecrivent aussi.
+ */
+export type PrefTitre = "english" | "romaji" | "native";
+
+export const titreDe = (o: Oeuvre | undefined, pref: PrefTitre = "romaji"): string =>
+  (o && (o.titre[pref] || o.titre.romaji || o.titre.english || o.titre.native)) || "";
+
+const jour = (ms: number, l: Langue) =>
+  new Intl.DateTimeFormat(l === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(ms);
+
+type Mots = { etiquette: string; phrase: string; action: string };
+
+export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
+  const fr = l === "fr";
+  const m = (etiquette: string, phrase: string, action = fr ? "Voir" : "View"): Mots => ({ etiquette, phrase, action });
+  const lang = n.langue === "vf" ? (fr ? "VF" : "dub") : n.langue === "vostfr" ? (fr ? "VOSTFR" : "sub") : "";
+  const en = lang ? (fr ? ` en ${lang}` : ` (${lang})`) : "";
+  const regarder = fr ? "Regarder" : "Watch";
+  const ami = n.ami?.nom ?? "";
+  switch (n.genre) {
+    case "episode":
+      return (n.n ?? 1) > 1
+        ? m(fr ? "Nouveaux épisodes" : "New episodes", fr ? `${n.n} épisodes disponibles${en}, jusqu’au ${n.ep}` : `${n.n} episodes available${en}, up to ${n.ep}`, regarder)
+        : m(fr ? "Nouvel épisode" : "New episode", fr ? `L’épisode ${n.ep} est disponible${en}` : `Episode ${n.ep} is available${en}`, regarder);
+    case "episode-vf":
+      return m(fr ? "Nouvel épisode VF" : "New dubbed episode", fr ? `L’épisode ${n.ep} est disponible en VF` : `Episode ${n.ep} is available dubbed`, regarder);
+    case "finale":
+      return m(fr ? "Dernier épisode" : "Season finale", fr ? `L’épisode ${n.ep}, le dernier de la saison, est disponible` : `Episode ${n.ep}, the season finale, is available`, regarder);
+    case "report":
+      return m(
+        fr ? "Épisode repoussé" : "Episode delayed",
+        n.date
+          ? fr ? `L’épisode ${n.ep} sortira le ${jour(n.date, l)}` : `Episode ${n.ep} now airs on ${jour(n.date, l)}`
+          : fr ? `L’épisode ${n.ep} n’a plus de date` : `Episode ${n.ep} no longer has a date`,
+      );
+    case "suite-annoncee":
+      return m(fr ? "Suite annoncée" : "Sequel announced", n.avant ? (fr ? `La suite de ${titreDe(n.avant, pref)} est annoncée` : `The sequel to ${titreDe(n.avant, pref)} is announced`) : fr ? "Une suite est annoncée" : "A sequel is announced");
+    case "suite-date":
+      return m(fr ? "Date de sortie" : "Release date", n.date ? (fr ? `Sortie prévue le ${jour(n.date, l)}` : `Coming on ${jour(n.date, l)}`) : fr ? "La date de sortie a changé" : "The release date changed");
+    case "suite-debut":
+      return m(fr ? "La suite commence" : "The sequel is here", fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+    case "derive":
+      return m(fr ? "Dans le même univers" : "Same universe", n.avant ? (fr ? `Une nouvelle histoire liée à ${titreDe(n.avant, pref)}` : `A new story related to ${titreDe(n.avant, pref)}`) : fr ? "Une nouvelle histoire est annoncée" : "A new story is announced");
+    case "avoir-debut":
+      return m(fr ? "De ta liste À voir" : "From your plan to watch", fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+    case "saison-complete":
+      return m(fr ? "Saison complète" : "Season complete", fr ? `Les ${n.n} épisodes sont disponibles, prêts à être enchaînés` : `All ${n.n} episodes are available, ready to binge`, regarder);
+    case "bande-annonce":
+      return m(fr ? "Bande-annonce" : "Trailer", fr ? "Une nouvelle bande-annonce est sortie" : "A new trailer is out");
+    case "vf-arrive":
+      return m(fr ? "Arrive en VF" : "Now dubbed", fr ? "Cet anime est maintenant disponible en VF" : "This anime is now available dubbed", regarder);
+    case "ami-demande":
+      return m(fr ? "Demande d’ami" : "Friend request", fr ? `${ami} veut t’ajouter en ami` : `${ami} wants to be your friend`, fr ? "Répondre" : "Reply");
+    case "ami-accepte":
+      return m(fr ? "Nouvel ami" : "New friend", fr ? `${ami} a accepté ta demande` : `${ami} accepted your request`);
+    case "ami-invite":
+      return m(fr ? "Regarder ensemble" : "Watch together", n.oeuvre ? (fr ? `${ami} t’invite à regarder ${titreDe(n.oeuvre, pref)}` : `${ami} invites you to watch ${titreDe(n.oeuvre, pref)}`) : fr ? `${ami} t’invite dans son salon` : `${ami} invites you to their party`, fr ? "Rejoindre" : "Join");
+    case "resume-soir":
+      return m(fr ? "Résumé du soir" : "Evening recap", fr ? `${n.n} nouveautés dans tes animés` : `${n.n} updates for your anime`);
+    case "resume-semaine":
+      return m(fr ? "Ta semaine" : "Your week", fr ? `${n.n} sorties à venir cette semaine` : `${n.n} releases coming this week`);
+    case "reprendre":
+      return m(fr ? "À reprendre" : "Pick it back up", fr ? `Arrêté à l’épisode ${n.ep}` : `You stopped at episode ${n.ep}`, regarder);
+  }
+}
+
+/** Le titre en grand : l'oeuvre, la personne, ou les oeuvres d'un resume. */
+export function gros(n: Notif, l: Langue, pref?: PrefTitre): string {
+  if (familleDe(n.genre) === "ami") return n.ami?.nom ?? "AniScroll";
+  if (familleDe(n.genre) === "resume" && n.genre !== "reprendre") return n.autres?.map((o) => titreDe(o, pref)).join(", ") || mots(n, l, pref).etiquette;
+  return titreDe(n.oeuvre, pref) || mots(n, l, pref).etiquette;
+}
+
+export function lienDe(n: Notif): string {
+  if (n.lien?.startsWith("/") && !n.lien.startsWith("//")) return n.lien;
+  if (!n.oeuvre) return "/en";
+  const lire: Notif["genre"][] = ["episode", "episode-vf", "finale", "suite-debut", "avoir-debut", "vf-arrive", "saison-complete", "reprendre"];
+  if (!lire.includes(n.genre)) return `/en/anime/${n.oeuvre.id}`;
+  // Un groupe commence au premier episode du groupe, pas au dernier.
+  const ep = n.genre === "episode" ? Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1) : n.genre === "saison-complete" ? 1 : n.ep ?? 1;
+  return watchPath(n.oeuvre.id, ep);
+}
+
+/** Ce que l'appareil affiche. `discret` : rien de personnel sur l'ecran verrouille. */
+export function chargeDe(
+  n: Notif,
+  l: Langue,
+  o: { pref?: PrefTitre; discret?: boolean; image?: string | null; pastille?: number } = {},
+): Charge {
+  const m = mots(n, l, o.pref);
+  const lien = lienDe(n);
+  if (o.discret)
+    return { titre: "AniScroll", corps: l === "fr" ? "Tu as une nouveauté" : "You have something new", lien, tag: "discret", pastille: o.pastille };
+  return {
+    titre: gros(n, l, o.pref),
+    corps: m.phrase,
+    lien,
+    tag: `${familleDe(n.genre)}:${n.oeuvre?.id ?? n.ami?.tag ?? n.genre}`,
+    icone: n.oeuvre?.affiche ?? n.ami?.avatar ?? undefined,
+    image: o.image ?? undefined,
+    pastille: o.pastille,
+    actions: [{ action: "ouvrir", title: m.action }],
+    notif: n,
+  };
+}

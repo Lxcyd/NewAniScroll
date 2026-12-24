@@ -35,6 +35,8 @@ export interface Notice {
   important?: boolean;
   className?: string;
   action?: NoticeAction;
+  /** Dessine sa propre carte (components/notifications) : ni fond, ni icone, ni marges. */
+  carte?: ReactNode;
   onDismiss?: () => void;
 }
 
@@ -51,6 +53,8 @@ export interface NotifyOptions {
   important?: boolean;
   className?: string;
   action?: NoticeAction;
+  /** Dessine sa propre carte (components/notifications) : ni fond, ni icone, ni marges. */
+  carte?: ReactNode;
   onDismiss?: () => void;
 }
 
@@ -109,6 +113,7 @@ function push(msg: string, opts: NotifyOptions = {}): string | number {
     dur: opts.duration ?? DEFAULT_DUR,
     important: opts.important,
     className: opts.className,
+    carte: opts.carte,
     action: opts.action,
     onDismiss: opts.onDismiss,
   };

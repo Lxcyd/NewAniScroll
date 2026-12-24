@@ -6887,3 +6887,16 @@ body.as-sticky-page { overflow-x: clip; }
     transform: scaleX(1.5);
   }
 }
+
+/* La banniere d'une notification qui arrive avance un peu, une seule fois
+   (components/notifications/CarteNotif). Un zoom lent : pas sous `reduce`. */
+@media (prefers-reduced-motion: no-preference) {
+  .as-carte-avance {
+    animation: as-carte-avance 5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes as-carte-avance {
+  from {
+    transform: scale(1.12) translateX(2%);
+  }
+}

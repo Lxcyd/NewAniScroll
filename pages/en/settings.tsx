@@ -87,6 +87,10 @@ import { visibilityOf, visibilitySetting, type Visibility } from "@/lib/profile/
 /* Trois dialogues qui rendent `null` tant qu'ils sont fermes (`if (!open)
    return null`) : la page statique a le meme HTML, et leur code arrive apres
    l'hydratation au lieu de la retarder. */
+const PanneauPush = dynamic(() => import("@/components/notifications/PanneauPush"), {
+  ssr: false,
+  loading: () => <div className="mb-4 h-[104px] rounded-xl bg-white/5 ring-1 ring-white/10" />,
+});
 const SyncDirectionModal = dynamic(
   () => import("@/components/shared/SyncDirectionModal"),
   { ssr: false },
@@ -1244,6 +1248,7 @@ export default function Settings() {
           <section id="notifications" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.notif.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.notif.desc")}</p>
+            <PanneauPush />
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
               <Toggle
                 label={t("settings.notif.newEpisode")}

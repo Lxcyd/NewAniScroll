@@ -63,7 +63,7 @@ export default class AppDocument extends Document<Props> {
             qui se recharge restait blanche (24/12/2026, Luc). */}
         <style dangerouslySetInnerHTML={{ __html: ":where(html){background-color:#0c0d10}" }} />
         <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/logo.png" />
+        <link rel="apple-touch-icon" href="/apple-icon.png" />
         <meta name="theme-color" content="#0c0d10" />
         {/* Les covers et bannieres viennent d'AniList sur toutes les pages :
             ouvrir la connexion pendant que le HTML se lit, pas a la premiere

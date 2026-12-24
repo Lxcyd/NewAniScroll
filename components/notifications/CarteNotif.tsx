@@ -1,0 +1,144 @@
+import type { ReactNode } from "react";
+import FramedAvatar from "@/components/profile/FramedAvatar";
+import { aTaille, couleurDe } from "@/lib/notifications/style";
+import { gros, mots, type PrefTitre } from "@/lib/notifications/textes";
+import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
+
+/**
+ * LA CARTE D'UNE NOTIFICATION : la banniere en fond, l'affiche a gauche, l'info a droite
+ * (24/12/2026, Luc). Un seul composant pour la cloche, l'alerte qui apparait et l'apercu des
+ * reglages ; `lib/notifications/image.ts` dessine la meme pour Android et Windows.
+ *
+ * Ne porte ni lien ni clic : c'est a celui qui la pose de l'envelopper. Le voile est assez
+ * dense a gauche pour que le texte reste lisible sur une banniere blanche. Aucun flou en
+ * direct (docs/mobile).
+ */
+type Props = {
+  notif: Notif;
+  langue: Langue;
+  pref?: PrefTitre;
+  /** Les anciennes, deja lues : une ligne au lieu d'une carte. */
+  compacte?: boolean;
+  /** La banniere avance un peu, une fois : l'alerte qui vient d'arriver. */
+  arrive?: boolean;
+  /** A la place du bouton d'action. */
+  actions?: ReactNode;
+  maintenant?: number;
+  className?: string;
+};
+
+export function depuis(ms: number, l: Langue, now = Date.now()): string {
+  const min = Math.max(0, Math.round((now - ms) / 60_000));
+  const fr = l === "fr";
+  if (min < 1) return fr ? "à l’instant" : "now";
+  if (min < 60) return `${min} min`;
+  if (min < 1440) return `${Math.floor(min / 60)} h`;
+  if (min < 10_080) return fr ? `${Math.floor(min / 1440)} j` : `${Math.floor(min / 1440)} d`;
+  return new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", { day: "numeric", month: "short" }).format(ms);
+}
+
+/* Une image qui ne vient pas du service de tailles se recharge a sa source, une fois. */
+const secours = (url?: string | null) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+  const el = e.currentTarget;
+  if (url && el.dataset.secours !== "1") {
+    el.dataset.secours = "1";
+    el.src = url;
+  } else el.style.visibility = "hidden";
+};
+
+const Affiche = ({ o, l, h, className = "" }: { o?: Oeuvre; l: number; h: number; className?: string }) => (
+  <span className={`block shrink-0 overflow-hidden rounded-[10px] bg-white/10 shadow-[0_6px_18px_rgba(0,0,0,.55)] ring-1 ring-white/15 ${className}`} style={{ width: l, height: h }}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {o?.affiche && <img src={aTaille(o.affiche, l * 2, h * 2)} alt="" width={l} height={h} loading="lazy" decoding="async" onError={secours(o.affiche)} className="h-full w-full object-cover" />}
+  </span>
+);
+
+const Ami = ({ n, taille }: { n: Notif; taille: string }) => (
+  <FramedAvatar src={n.ami!.avatar} frame={n.ami!.cadre} name={n.ami!.nom} sizeClass={taille} textClass="text-lg" px={128} />
+);
+
+function Visuel({ n }: { n: Notif }) {
+  if (n.ami && !n.oeuvre)
+    return (
+      <span className="grid w-[84px] shrink-0 place-items-center">
+        <Ami n={n} taille="h-16 w-16" />
+      </span>
+    );
+  if (n.ami)
+    return (
+      <span className="relative shrink-0">
+        <Affiche o={n.oeuvre} l={84} h={120} />
+        <span className="absolute -bottom-1 -right-1 rounded-full shadow-[0_2px_8px_rgba(0,0,0,.6)]">
+          <Ami n={n} taille="h-9 w-9" />
+        </span>
+      </span>
+    );
+  /* La saison terminee depasse derriere la nouvelle ; plusieurs sorties, en eventail. */
+  const derriere = (n.avant ? [n.avant] : n.autres ?? []).slice(0, 2);
+  if (!derriere.length) return <Affiche o={n.oeuvre} l={84} h={120} />;
+  return (
+    <span className="relative block h-[120px] shrink-0" style={{ width: 84 + derriere.length * 15 }}>
+      {derriere.map((o, i) => (
+        <span key={o.id} className="absolute bottom-0 left-0 block origin-bottom" style={{ transform: `translateX(${(i + 1) * 17}px) rotate(${(i + 1) * 5}deg) scale(${0.95 - i * 0.05})`, zIndex: 2 - i, filter: `brightness(${0.62 - i * 0.12})` }}>
+          <Affiche o={o} l={84} h={120} />
+        </span>
+      ))}
+      <span className="absolute left-0 top-0 z-[3] block">
+        <Affiche o={n.oeuvre ?? n.autres?.[0]} l={84} h={120} />
+      </span>
+    </span>
+  );
+}
+
+export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, actions, maintenant, className = "" }: Props) {
+  const m = mots(n, langue, pref);
+  const titre = gros(n, langue, pref);
+  const c = couleurDe(n.genre);
+  const lu = !!n.luLe;
+  const quand = n.creeLe ? depuis(n.creeLe, langue, maintenant) : null;
+
+  if (compacte)
+    return (
+      <span className={`flex items-center gap-3 rounded-xl px-2.5 py-2 text-left ${className}`} data-carte="compacte">
+        {n.ami && !n.oeuvre ? <Ami n={n} taille="h-9 w-9" /> : <Affiche o={n.oeuvre ?? n.autres?.[0]} l={36} h={50} className="!rounded-md !shadow-none" />}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] font-semibold text-white/85">{titre}</span>
+          <span className="block truncate text-[12.5px] text-white/55">{m.phrase}</span>
+        </span>
+        {quand && <span className="shrink-0 text-[11.5px] tabular-nums text-white/45">{quand}</span>}
+      </span>
+    );
+
+  const fond = n.oeuvre?.banniere || n.autres?.find((o) => o.banniere)?.banniere || n.avant?.banniere;
+  /* Sans banniere : l'affiche agrandie. Le service la rend minuscule, l'agrandir la fond. */
+  const affiche = n.oeuvre?.affiche || n.autres?.[0]?.affiche;
+  const src = fond ? aTaille(fond, 960) : affiche ? aTaille(affiche, 24) : undefined;
+  return (
+    <span
+      data-carte={n.genre}
+      className={`relative isolate block overflow-hidden rounded-2xl bg-[#16171f] text-left font-karla text-white ${className}`}
+      style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.09)" : `inset 0 0 0 1px ${c}59` }}
+    >
+      {src && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={src} alt="" loading="lazy" decoding="async" onError={secours(fond || affiche)} className={`absolute inset-0 -z-20 h-full w-full object-cover ${lu ? "opacity-55" : ""} ${arrive ? "as-carte-avance" : ""}`} />
+      )}
+      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,18,.95)_0%,rgba(12,13,18,.88)_48%,rgba(12,13,18,.52)_100%)]" />
+      {!lu && <span className="absolute inset-y-0 left-0 z-10 w-[3px]" style={{ background: c }} />}
+      <span className="flex gap-3.5 p-3">
+        <Visuel n={n} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 truncate text-[12.5px] font-bold" style={{ color: c }}>{m.etiquette}</span>
+            {quand && <span className="ml-auto shrink-0 text-[11.5px] tabular-nums text-white/60">{quand}</span>}
+          </span>
+          <span className="mt-0.5 line-clamp-2 font-outfit text-[16px] font-semibold leading-[1.22] [text-wrap:balance]">{titre}</span>
+          <span className="mt-1 line-clamp-2 text-[13px] leading-[1.35] text-white/80">{m.phrase}</span>
+          <span className="mt-auto flex flex-wrap gap-2 pt-2">
+            {actions ?? <span className="rounded-full bg-white px-3.5 py-1 text-[12.5px] font-bold text-[#14151c]">{m.action}</span>}
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}

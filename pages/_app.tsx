@@ -28,6 +28,7 @@ import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
 import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
 import { notify } from "@/lib/notifications/noticeStore";
+import "@/lib/notifications/installe";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { getSyncPrefs, setSyncPrefs } from "@/lib/prefs/syncPrefs";
@@ -72,6 +73,10 @@ const AnilistHealthBanner = dynamic(
   () => import("../components/shared/AnilistHealthBanner"),
   { ssr: false },
 );
+/* Notifications site ferme : reveille l'abonnement, montre la carte, suit l'appui. */
+const PushRuntime = dynamic(() => import("@/components/notifications/PushRuntime"), {
+  ssr: false,
+});
 const HoverPreviewProvider = dynamic(
   () => import("@/components/shared/HoverPreview/HoverPreviewProvider"),
   { ssr: false },
@@ -965,6 +970,7 @@ export default function App({
                 <AfterLoad>
                   <ChangeLogs />
                   <AnilistHealthBanner />
+                  <PushRuntime />
                 </AfterLoad>
                 <SessionBridge />
                 <SyncBootstrap />
