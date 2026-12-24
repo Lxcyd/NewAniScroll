@@ -563,7 +563,7 @@ export default function TrailerTile({
         onFocus={() => touch === false && armer()}
       >
         {arme && (
-          <div style={{ position: "absolute", inset: 0 }}>
+          <div style={{ position: "absolute", inset: 0 }} className={touch && !lance ? "as-trailer-fente" : undefined}>
             <TrailerVidstack
               key={essai}
               ytId={ytId}

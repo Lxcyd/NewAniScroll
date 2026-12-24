@@ -1,7 +1,7 @@
 import Head from "next/head";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { etatTrailer, FOIS_DEFAUT, FOIS_SOBRE, retiensFois } from "@/lib/player/trailerSobre";
+import { cranSous, etatTrailer, FOIS_DEFAUT, FOIS_MAX, FOIS_MIN, retiensFois } from "@/lib/player/trailerSobre";
 
 const TrailerVidstack = dynamic(() => import("@/components/anime/v2/TrailerVidstack"), { ssr: false });
 
@@ -13,7 +13,7 @@ const TrailerVidstack = dynamic(() => import("@/components/anime/v2/TrailerVidst
  * arriere-plan, le telephone la ferme pour d'autres raisons (la premiere version accusait
  * Safari dans tous les cas, meme dans Opera). Non indexee, sans lien public.
  */
-const TAILLES = [5, 8, 16, 32, 64, 100, 200];
+const TAILLES = [5, 9, 16, 32, 64, 100, 200];
 const JOUE_MS = 8000;
 const PAUSE_MS = 900;
 const TROU_MS = 1500;
@@ -43,7 +43,6 @@ const marque = (sortie?: Etat["sortie"]) => {
   if (e) range({ ...e, sortie });
 };
 const dors = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const avant = (n: number) => TAILLES.filter((x) => x < n).pop() ?? FOIS_SOBRE;
 
 export default function LabTrailer() {
   const [faits, setFaits] = useState<Resultat[]>([]);
@@ -51,8 +50,22 @@ export default function LabTrailer() {
   const [passe, setPasse] = useState(0); // 0 : lecture libre
   const [service, setService] = useState<{ fois: number; tuee: boolean } | null>(null);
   const [note, setNote] = useState("");
+  const [saisie, setSaisie] = useState("");
   const lecteur = useRef<any>(null);
   const tour = useRef(0);
+  /* Le depart de la fiche, a l'identique : un timbre, puis la video entiere. */
+  const [leger, setLeger] = useState(true);
+  const [ouvert, setOuvert] = useState(false);
+  useEffect(() => {
+    setOuvert(!leger);
+    if (fois == null || !leger) return;
+    let vue = 0;
+    const t = window.setInterval(() => {
+      if ((lecteur.current?.state?.currentTime ?? 0) > 0.5) vue ||= performance.now();
+      if (vue && performance.now() - vue > 4000) setOuvert(true);
+    }, 200);
+    return () => window.clearInterval(t);
+  }, [fois, passe, leger]);
 
   useEffect(() => {
     const e = lis();
@@ -60,7 +73,7 @@ export default function LabTrailer() {
     if (e?.fois) {
       const recharge = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
       const tuee = !e.sortie;
-      if (tuee) retiensFois(avant(e.fois));
+      if (tuee) retiensFois(cranSous(e.fois));
       setFaits([
         ...e.faits,
         {
@@ -101,6 +114,10 @@ export default function LabTrailer() {
     range({ faits: [], fois: n });
     setFois(n);
   };
+
+  /** « 9 », « x9 » ou « 7,5 ». */
+  const voulu = Number(saisie.replace(/[x×\s]/gi, "").replace(",", "."));
+  const valable = saisie.trim() !== "" && voulu >= FOIS_MIN && voulu <= FOIS_MAX;
 
   const garde = (n: number | null) => {
     retiensFois(n);
@@ -169,7 +186,13 @@ export default function LabTrailer() {
         )}
         <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
           {fois != null && (
-            <TrailerVidstack key={`${fois}-${passe}`} ytId={VIDEO} title="" autoPlay muet fois={fois} onPlaying={() => {}} playerRef={lecteur} />
+            <div className={`absolute inset-0 ${ouvert ? "" : "as-trailer-fente"}`}>
+              <TrailerVidstack key={`${fois}-${passe}`} ytId={VIDEO} title="" autoPlay muet fois={fois} onPlaying={() => {}} playerRef={lecteur} />
+            </div>
+          )}
+          {fois != null && !ouvert && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`https://i.ytimg.com/vi/${VIDEO}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
           )}
         </div>
         <p className="font-karla text-[15px] text-white/70">Appuie sur une taille : la vidéo joue tant que tu veux.</p>
@@ -183,6 +206,32 @@ export default function LabTrailer() {
             Arrêter
           </button>
         </div>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            if (valable) libre(voulu);
+          }}
+        >
+          <input
+            value={saisie}
+            onChange={(e) => setSaisie(e.target.value)}
+            inputMode="decimal"
+            enterKeyHint="go"
+            autoComplete="off"
+            aria-label="Autre taille"
+            placeholder={`Autre taille, de ${FOIS_MIN} à ${FOIS_MAX}`}
+            className="min-h-[48px] min-w-0 flex-1 rounded-xl bg-white/[0.07] px-4 font-karla text-[16px] text-white outline-none ring-1 ring-white/10 placeholder:text-white/40 focus:ring-white/40"
+          />
+          <button type="submit" disabled={!valable} className="min-h-[48px] shrink-0 rounded-xl bg-action px-5 font-karla text-[15px] font-bold disabled:opacity-40">
+            {valable ? `Essayer ×${voulu}` : "Essayer"}
+          </button>
+        </form>
+        <button type="button" role="switch" aria-checked={leger} disabled={passe > 0} onClick={() => (arrete(), setLeger((v) => !v))} className={`${bouton} flex items-center justify-between bg-white/[0.07] px-4 ring-1 ring-white/10`}>
+          Départ allégé (comme sur la fiche)
+          <span className={leger ? "text-emerald-400" : "text-white/50"}>{leger ? "Oui" : "Non"}</span>
+        </button>
         {fois != null && !passe && (
           <button type="button" onClick={() => garde(fois)} className={`${bouton} bg-action`}>
             Garder ×{fois} sur ce téléphone

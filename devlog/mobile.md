@@ -2,6 +2,22 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Neuvième essai de Luc : la bande-annonce purgée, ×9 et départ allégé
+
+- **Cause** : Safari iOS dessine l'habillage de YouTube à sa taille AGRANDIE, puis le réduit.
+  La mémoire suit donc le carré du facteur. Simulateur, faux lecteur, hauteur ×3 du site :
+  ×5 ~320 Mo au lancement, ×9 ~800, ×16 ~1500, page figée à ×20-×32. Le banc du sixième essai
+  (« égal jusqu'à ×32 ») n'avait pas cette hauteur ×3 et ne lisait que les processus : la
+  mémoire de dessin ne s'y voit pas, il faut `vm_stat`.
+- **Départ allégé** (`.as-trailer-fente`) : tant que la vignette couvre la vidéo, Safari ne voit
+  qu'un timbre de l'iframe et ne dessine que lui. À ×9 : 1173 → 466 Mo et 447 → 162 Mo (deux
+  machines), pire image 3 à 11 fois plus courte. `clip`, pas `clip-path`. YouTube part quand même.
+- **×9 d'office** : ×32 allégé reprend 1,6 à 1,9 Go une fois découvert. Une page tuée fait
+  descendre d'UN cran (9 → 5), plus d'un coup à ×5. `/en/lab/trailer` : valeur libre, 3 à 200.
+- **Écarté** : `zoom` CSS sur l'iframe. Il dessinerait petit d'emblée, mais WebKit ne le fait que
+  depuis un correctif du 11/11/2026 (eb1454acac), absent des iPhone actuels. À reprendre plus tard.
+  La définition n'y est pour rien : YouTube choisit 1080p à ×9 comme à ×100.
+
 ## 2026-12-24 — Huitième essai de Luc : ×100, listes fantômes, la vraie cause de la barre
 
 - **La barre du profil** : le flou du studio (26 px par défaut), un calque par carte, refait à

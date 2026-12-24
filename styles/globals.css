@@ -1076,7 +1076,7 @@ a {
    transparente. Le titre et la barre sont dehors aussi. */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player {
-    --as-yt-fois: 100;
+    --as-yt-fois: 9;
   }
   .as-trailer-player iframe.vds-youtube {
     width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
@@ -1086,6 +1086,14 @@ a {
     /* 1 % de debord : l'arrondi laissait un pixel noir au bas de la video, une
        ligne nette au-dessus de la lumiere. */
     transform: scale(calc(1.01 / var(--as-yt-fois))) translate(-50%, -50%);
+  }
+  /* DEPART ALLEGE (24/12/2026) : tant que la vignette couvre la video, Safari ne voit de
+     l'iframe qu'un timbre. Il ne dessine que ce qui est visible : l'habillage de YouTube,
+     present ces 4 s-la et agrandi autant que l'iframe, ne lui coute presque rien. `clip` et
+     pas `clip-path` : un masque ne reduit pas ce que WebKit dessine. Pas zero : une video
+     muette hors de vue ne part pas. */
+  .as-trailer-fente {
+    clip: rect(90px, 200px, 110px, 170px);
   }
   /* Le doigt doit toucher YouTube : taille normale, la seule ou il l'accepte, et
      toujours sous notre vignette (`.as-trailer-ecran`, TrailerTile). */
