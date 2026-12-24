@@ -14,18 +14,15 @@ const wd = async (m, u, b) => { const r = await fetch("http://127.0.0.1:4723" + 
 let s; for (let i = 1; !s; i++) { try { s = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" } } }); } catch (e) { console.log("session", i, String(e).slice(0, 160)); if (i === 5) throw e; await dors(20000); } }
 const S = "/session/" + s.sessionId; console.log(JSON.stringify(s.capabilities));
 const mem = () => { let t = 0; const d = []; for (const l of execSync("ps -axo pid,rss,command | grep -iE 'WebKit|SpringBoard|backboardd' | grep -v grep | grep -i sim || true").toString().trim().split("\n").filter(Boolean)) { const [pid, rss, cmd] = l.trim().split(/\s+/); let f; try { f = /Footprint: ([\d.]+) (\w+)/i.exec(execSync(`footprint ${pid} 2>/dev/null`, { timeout: 8000 }).toString()); } catch {} const mo = f ? Math.round(f[1] * (f[2] === "GB" ? 1024 : f[2] === "KB" ? 1 / 1024 : 1)) : -1; d.push(cmd.split("/").pop().replace("com.apple.", "") + ":" + mo + "/" + Math.round(rss / 1024)); t += Math.max(0, mo); } return t + " Mo  " + d.join(" "); };
-if (QUOI === "son") for (const m of ["mp4", "hls", "natif"]) try {
-  await wd("POST", S + "/url", { url: `http://localhost:8099/son.html?m=${m}` }); await dors(3000);
-  const el = await wd("POST", S + "/element", { using: "css selector", value: "#b" }); await wd("POST", `${S}/element/${Object.values(el)[0]}/click`, {});
-  await dors(9000); console.log("SON", JSON.stringify(await wd("POST", S + "/execute/sync", { script: "return window.r", args: [] })));
-} catch (e) { console.log("SON", m, "ERREUR", String(e).slice(0, 200)); }
-if (QUOI !== "son") for (const yt of [QUOI === "yt" ? "6vMuWuWlW4I" : ""]) for (const k of [1, 4, 8, 16, 32, 64, 200, 1]) {
-  try {
-    await wd("POST", S + "/url", { url: "about:blank" }); await dors(1500);
-    await wd("POST", S + "/url", { url: `http://localhost:8099/page.html?k=${k}&yt=${yt}` }); await dors(yt ? 7000 : 3500);
-    const l = await wd("POST", S + "/execute/sync", { script: "const f=document.querySelector('iframe');return f?f.offsetWidth+'x'+f.offsetHeight:'RECHARGEE'", args: [] });
-    console.log(Math.round((Date.now() - T0) / 1000) + "s", "ECHELLE", yt ? "yt" : "synth", "x" + k, l, mem());
-    writeFileSync(`ios/e-${yt ? "yt" : "s"}-${k}.png`, Buffer.from(await wd("GET", S + "/screenshot"), "base64"));
-  } catch (e) { console.log("ECHELLE", yt, k, "ERREUR", String(e).slice(0, 200)); }
-}
+const [m, liste] = QUOI.split(":");
+const js = (x) => wd("POST", S + "/execute/sync", { script: "return " + x, args: [] });
+for (const k of liste.split(",").map(Number)) try {
+  await wd("POST", S + "/url", { url: "about:blank" }); await dors(1500);
+  console.log("ECHELLE", m, "vide", mem());
+  await wd("POST", S + "/url", { url: `http://localhost:8099/page.html?k=${k}&m=${m}` });
+  await dors(1500); const a = mem(); const t = Date.now(); await js("1"); const rep = Date.now() - t;
+  await dors(6500);
+  console.log("ECHELLE", m, "x" + k, "| lancement", a, "| apres", mem(), "| reponse ms", rep, "| pire image, dedans", await js("JSON.stringify([Math.round(window.pire),window.dedans||null])"));
+  writeFileSync(`ios/e-${m}-${k}.png`, Buffer.from(await wd("GET", S + "/screenshot"), "base64"));
+} catch (e) { console.log("ECHELLE", m, "x" + k, "ERREUR", String(e).slice(0, 160), mem()); }
 await wd("DELETE", S).catch(() => {}); pilote.kill(); process.exit(0);

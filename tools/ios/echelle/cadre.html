@@ -1,2 +1,6 @@
 <!doctype html><style>*{margin:0}body{background:#000;overflow:hidden}div,video{position:absolute;inset:0;width:100%;height:100%}.l{will-change:transform}.b{left:50%;top:50%;width:68px;height:48px;background:red;right:auto;bottom:auto}</style>
-<div class=l style="background:linear-gradient(#0008,transparent)"></div><div class=l style="background:radial-gradient(#fff4,#0000)"></div><div class=l style="background:linear-gradient(transparent,#000a);opacity:.9"></div><div class="l b"></div>
+<video src=son.mp4 muted autoplay loop playsinline></video>
+<div class=l style="background:linear-gradient(#0008,transparent)"></div><div class=l style="background:radial-gradient(#fff4,#0000)"></div><div class=l style="background:linear-gradient(transparent,#000a)"></div><div class="l b"></div>
+<script>/* Comme YouTube : l'habillage s'en va ~4 s apres le depart. */
+setTimeout(()=>document.querySelectorAll('.l').forEach(e=>e.style.display='none'),4000);
+setInterval(()=>parent.postMessage([innerWidth,devicePixelRatio,+document.querySelector('video').currentTime.toFixed(1)],'*'),500)</script>

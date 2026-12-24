@@ -1,5 +1,11 @@
 <!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;background:#112">
-<div id=c style="position:relative;width:360px;height:203px;overflow:hidden;background:#000"></div><script>
-const q=new URLSearchParams(location.search),k=+q.get('k'),yt=q.get('yt');
-const f=document.createElement('iframe');f.allow='autoplay; encrypted-media';f.style.cssText=`position:absolute;border:0;left:0;top:0;width:${k*100}%;height:${k*100}%;transform:scale(${1/k});transform-origin:0 0`;
-f.src=yt?`https://www.youtube-nocookie.com/embed/${yt}?enablejsapi=1&controls=0&mute=1&autoplay=1&playsinline=1`:'cadre.html';c.append(f)</script>
+<div id=c style="position:relative;width:360px;height:203px;overflow:hidden;background:#000"><div id=w style="position:absolute;inset:0"></div></div><script>
+/* m : plein (comme le site), fente (petite fenetre jusqu'a 5 s), zoom (zoom CSS, sans transform) */
+const q=new URLSearchParams(location.search),k=+q.get('k'),m=q.get('m');
+window.pire=0;let d=performance.now();requestAnimationFrame(function i(t){pire=Math.max(pire,t-d);d=t;requestAnimationFrame(i)});
+if(m==='fente')w.style.clip='rect(92px,198px,111px,162px)';
+const f=document.createElement('iframe');
+f.style.cssText=m==='zoom'?`position:absolute;border:0;left:0;top:-203px;width:${360*k}px;height:${609*k}px;zoom:${1/k}`
+:`position:absolute;border:0;left:50%;top:50%;width:${k*100}%;height:${k*300}%;transform:scale(${1.01/k}) translate(-50%,-50%);transform-origin:0 0`;
+f.src='cadre.html';w.append(f);setTimeout(()=>{w.style.clip='auto'},5000);
+addEventListener('message',e=>window.dedans=e.data)</script>
