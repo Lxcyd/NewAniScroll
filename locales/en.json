@@ -327,7 +327,11 @@
           "pcr2d": "Windows: Settings, System, Notifications. Turn your browser on and Do not disturb off.",
           "pcr3": "Keep the browser running",
           "pcr3d": "Minimised or with no AniScroll window is fine. Fully closed, it gets nothing."
-        }
+        },
+        "popTitre": "Know the moment an episode is out",
+        "popDesc": "New episodes and sequels of your anime, even when AniScroll is closed.",
+        "plusTard": "Later",
+        "popNote": "Change it any time in Settings, Notifications."
       }
     },
     "badges": {
@@ -807,12 +811,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "You're all caught up.",
-    "newEpisode": "Episode {{episode}} is out",
-    "newEpisodes": "{{count}} new episodes (up to ep {{episode}})",
-    "resumeBody": "Paused for {{days}} days — pick it back up?",
-    "nextSeasonFreshBody": "A new sequel is airing — continue the story",
-    "nextSeasonOldBody": "There's a sequel you haven't watched yet"
+    "empty": "You're all caught up."
   },
   "rate": {
     "title": "How was it?",

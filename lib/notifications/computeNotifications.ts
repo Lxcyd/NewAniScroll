@@ -33,10 +33,17 @@ export type AppNotification = {
   mediaId: number;
   title: string;
   coverImage: string | null;
+  bannerImage?: string | null;
   /** Latest aired episode (new-episode) — drives the body copy. */
   episode?: number;
   /** How many unwatched aired episodes (new-episode). */
   count?: number;
+  /** Where the user stopped (resume). */
+  progress?: number;
+  /** The completed season this one follows (next-season). */
+  after?: { id: number; title: string; coverImage: string | null };
+  /** AniList status of the sequel (next-season). */
+  status?: string | null;
   /** Days since last activity (resume). */
   days?: number;
   /** The sequel anime to point at (next-season). The notification links here. */
@@ -63,7 +70,7 @@ function localTitle(e: LocalEntry, titlePref: TitlePref): string {
    session » de l'onglet), memes durees de validite, seules les reponses
    reussies y entrent. Stockage refuse (navigation privee, quota) : on retombe
    sur le seul cache memoire, comme avant. */
-const SESSION_KEY = "aniscroll:notifCache:v1";
+const SESSION_KEY = "aniscroll:notifCache:v2";
 
 function persistCaches(): void {
   if (typeof window === "undefined") return;
@@ -109,7 +116,7 @@ let airingCache: {
   data: Map<number, AiringInfo>;
 } | null = null;
 
-type AiringInfo = { lastAired: number | null; releasing: boolean };
+type AiringInfo = { lastAired: number | null; releasing: boolean; banner?: string | null };
 
 /** Batch-fetch airing status + latest-aired-episode for the given media ids. */
 async function fetchAiring(ids: number[]): Promise<Map<number, AiringInfo>> {
@@ -128,7 +135,7 @@ async function fetchAiring(ids: number[]): Promise<Map<number, AiringInfo>> {
         query: `query ($ids: [Int]) {
           Page(perPage: 50) {
             media(id_in: $ids, type: ANIME) {
-              id status episodes nextAiringEpisode { episode }
+              id status episodes bannerImage nextAiringEpisode { episode }
             }
           }
         }`,
@@ -149,7 +156,7 @@ async function fetchAiring(ids: number[]): Promise<Map<number, AiringInfo>> {
           : typeof m?.episodes === "number"
             ? m.episodes
             : null;
-      out.set(id, { lastAired, releasing: m?.status === "RELEASING" });
+      out.set(id, { lastAired, releasing: m?.status === "RELEASING", banner: m?.bannerImage ?? null });
     }
     // Only cache a real (successful) response so a transient failure isn't
     // remembered for 15 min.
@@ -167,6 +174,7 @@ type Sequel = {
   id: number;
   title: any;
   coverImage: string | null;
+  bannerImage?: string | null;
   status: string | null;
   /** Whether the sequel only recently started / is about to air (drives whether
    *  we notify immediately vs. mention it occasionally). */
@@ -194,7 +202,7 @@ async function fetchSequels(ids: number[]): Promise<Map<number, Sequel>> {
                     node {
                       id type format status
                       startDate { year month day }
-                      title { english romaji userPreferred } coverImage { large }
+                      title { english romaji userPreferred } coverImage { large } bannerImage
                     }
                   }
                 }
@@ -230,6 +238,7 @@ async function fetchSequels(ids: number[]): Promise<Map<number, Sequel>> {
                   id: Number(seq.node.id),
                   title: seq.node.title,
                   coverImage: seq.node.coverImage?.large ?? null,
+                  bannerImage: seq.node.bannerImage ?? null,
                   status: seq.node.status ?? null,
                   startedAt,
                 }
@@ -447,6 +456,7 @@ export async function computeNotifications(
       mediaId: e.mediaId,
       title: e.title,
       coverImage: e.coverImage,
+      bannerImage: info.banner,
       episode: lastAired,
       count: behind,
       sortAt: now, // freshest concern — sort to the top
@@ -473,6 +483,9 @@ export async function computeNotifications(
       mediaId: seq.id, // link straight to the sequel
       title: pickTitle(seq.title ?? null, titlePref),
       coverImage: seq.coverImage,
+      bannerImage: seq.bannerImage,
+      status: seq.status,
+      after: { id: e.mediaId, title: localTitle(e, titlePref), coverImage: e.coverImage ?? null },
       fresh,
       sequel: {
         id: seq.id,
@@ -552,6 +565,7 @@ export async function computeNotifications(
       mediaId: e.mediaId,
       title: localTitle(e, titlePref),
       coverImage: e.coverImage ?? null,
+      progress: e.progress ?? 0,
       days: Math.floor((now - last) / DAY_MS),
       sortAt: last,
     });

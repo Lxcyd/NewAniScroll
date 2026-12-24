@@ -13,6 +13,8 @@ const BASE = process.env.BASE || "http://localhost:3124";
 const { NEXTAUTH_SECRET, TURSO_USERS_URL, TURSO_NOTIFS_URL } = process.env;
 if (!/^http:\/\/localhost/.test(BASE) || ![TURSO_USERS_URL, TURSO_NOTIFS_URL].every((u) => u?.startsWith("file:"))) throw new Error("banc local seulement");
 const photos = process.argv[2];
+/** `SEUL=cloche` ou `SEUL=tel` : une partie, pour les lancer en parallele. Le reste va ensemble. */
+const joue = (x) => !process.env.SEUL || process.env.SEUL === x;
 let ko = 0;
 const v = (quoi, ok, detail = "") => { if (!ok) ko++; console.log(`${ok ? "✓" : "✗"} ${quoi}${ok || detail === "" ? "" : "  → " + JSON.stringify(detail)}`); };
 
@@ -28,6 +30,7 @@ const u = createClient({ url: TURSO_USERS_URL });
 for (const n of [1, 2]) await u.execute({ sql: "INSERT OR IGNORE INTO users (id, tag, username, username_lower, created_at, last_seen_at) VALUES (?,?,?,?,?,?)", args: [`banc-${n}`, `99900${n}`, `Banc${n}`, `banc${n}`, Date.now(), Date.now()] });
 const db = createClient({ url: TURSO_NOTIFS_URL });
 
+if (joue("base")) {
 /* ── Le serveur ── */
 const sub = (x) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/banc-${x}`, keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } });
 v("sans compte : refuse", (await api(null)).s === 401);
@@ -65,7 +68,15 @@ const t = await telephone({ w: 1280, h: 900, pc: true });
 try {
   await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: J[0], url: BASE, httpOnly: true });
   await t.cdp("Browser.grantPermissions", { origin: BASE, permissions: ["notifications"] });
+  /* Premiere connexion : la fenetre se propose, une fois. */
+  await t.va(`${BASE}/en/settings`);
+  v("premiere connexion : la fenetre s'ouvre", await t.attends("!!document.querySelector('[data-proposition]')", 20000));
+  await dors(700);
+  if (photos) await t.photo(join(photos, "pc-proposition.png"));
+  await t.lis("[...document.querySelectorAll('[data-proposition] button')][1].click()");
   await t.va(`${BASE}/en/settings#notifications`);
+  await dors(5000);
+  v("« Plus tard » : elle ne revient pas", !(await t.lis("!!document.querySelector('[data-proposition]')")));
   await t.attends("!!document.querySelector('[data-push]')", 15000);
   v("panneau : eteint, pret a allumer", (await t.lis("document.querySelector('[data-push]').dataset.push")) === "eteint", await t.lis("document.querySelector('[data-push]').innerText"));
   if (photos) await t.photo(join(photos, "pc-eteint.png"));
@@ -77,7 +88,7 @@ try {
   if (allume) {
     await t.lis("[...document.querySelectorAll('[data-push] button')].find(b=>/essai|test/i.test(b.innerText)).click()");
     let l = [];
-    for (let i = 0; i < 20 && !l.length; i++) { await dors(700); l = JSON.parse((await t.lis(montrees)) || "[]"); }
+    for (let i = 0; i < 50 && !l.length; i++) { await dors(700); l = JSON.parse((await t.lis(montrees)) || "[]"); }
     v("essai reel : l'alerte du systeme est affichee", l.length === 1 && /Frieren/.test(l[0].t) && /episode|épisode/i.test(l[0].b) && /essai-/.test(l[0].i ?? "") && /badge/.test(l[0].g), l);
     if (photos) await t.photo(join(photos, "pc-allume.png"));
     /* Site ouvert, sous les yeux : la carte du site, pas l'alerte du systeme. */
@@ -109,11 +120,47 @@ try {
   }
   v("aucune exception", !t.erreurs.length, t.erreurs.slice(0, 3));
 } finally { await t.ferme(); }
+}
+
+if (joue("cloche")) {
+/* ── La cloche, avec une petite liste ── */
+const m0 = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/";
+const vieux = Date.now() - 90 * 86400000;
+const liste = Object.fromEntries([[21, "ONE PIECE", "CURRENT", 1100, "bx21-ELSYx3yMPcKM.jpg"], [154587, "Sousou no Frieren", "COMPLETED", 28, "bx154587-qQTzQnEJJ3oB.jpg"], [101922, "Kimetsu no Yaiba", "PAUSED", 9, "bx101922-WBsBl0ClmgYL.jpg"]]
+  .map(([mediaId, romaji, status, progress, c]) => [mediaId, { mediaId, status, progress, score: null, total: null, title: { romaji, english: romaji }, coverImage: m0 + c, updatedAt: vieux, activityAt: vieux }]));
+const POSE = `try{localStorage.setItem('aniscroll:localList',${JSON.stringify(JSON.stringify(liste))});localStorage.setItem('aniscroll:lang','fr')}catch{}`;
+for (const pc of [true, false]) {
+  const c = await telephone(pc ? { w: 1280, h: 900, pc } : { w: 390, h: 844 });
+  const q = pc ? "pc" : "tel";
+  try {
+    await c.cdp("Page.addScriptToEvaluateOnNewDocument", { source: POSE });
+    await c.va(`${BASE}/en/settings`);
+    if (!pc) await c.lis("[...document.querySelectorAll('nav a, nav button')].filter(x=>/Profil/.test(x.innerText||x.ariaLabel)).pop().click()");
+    const b = pc ? "document.querySelector('button.nav-chrome[aria-label=Notifications]')" : "[...document.querySelectorAll('[role=dialog] button')].find(x=>/Notifications/.test(x.innerText))";
+    await c.attends(`!!${b}`, 10000);
+    await dors(5000);
+    await c.lis(`${b}.click()`);
+    await dors(2500);
+    const g = await c.lis("[...document.querySelectorAll('[data-cloche] [data-carte]')].map(x=>x.dataset.carte).join()");
+    v(`${q} : la cloche montre des cartes`, /episode|suite|reprendre/.test(g || ""), g);
+    if (photos) await c.photo(join(photos, `${q}-cloche.png`));
+    v(`${q} : aucune exception`, !c.erreurs.length, c.erreurs.slice(0, 2));
+  } finally { await c.ferme(); }
+}
+}
+
+if (joue("tel")) {
 /* ── Le telephone : guides et cartes ── */
 const m = await telephone({ w: 390, h: 844 });
 try {
   await m.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "delete window.PushManager" }); // Safari hors ecran d'accueil
   await m.cdp("Network.setCookie", { name: "next-auth.session-token", value: J[0], url: BASE, httpOnly: true });
+  await m.va(`${BASE}/en/settings`);
+  v("telephone : la fenetre s'ouvre", await m.attends("!!document.querySelector('[data-proposition]')", 20000));
+  await dors(1200);
+  if (photos) await m.photo(join(photos, "tel-proposition.png"));
+  await m.lis("[...document.querySelectorAll('[data-proposition] button')][1].click()");
+  await dors(800);
   await m.va(`${BASE}/en/settings#notifications`);
   await m.attends("!!document.querySelector('[data-push]')", 15000);
   v("iPhone dans Safari : invite a installer", (await m.lis("document.querySelector('[data-push]').dataset.push")) === "iosInstalle");
@@ -131,5 +178,7 @@ try {
   if (photos) for (const [i, y] of [0, 700, 1400].entries()) { await m.lis(`scrollTo(0,${y})`); await dors(1200); await m.photo(join(photos, `tel-cartes-${i}.png`)); }
   v("telephone : aucune exception", !m.erreurs.length, m.erreurs.slice(0, 3));
 } finally { await m.ferme(); }
+}
+
 console.log(ko ? `${ko} echec(s)` : "tout passe");
 process.exit(ko ? 1 : 0);

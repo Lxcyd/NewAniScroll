@@ -327,7 +327,11 @@
           "pcr2d": "Windows : Paramètres, Système, Notifications. Allume ton navigateur et coupe « Ne pas déranger ».",
           "pcr3": "Laisse le navigateur ouvert",
           "pcr3d": "Même réduit ou sans fenêtre AniScroll. Fermé pour de bon, il ne reçoit rien."
-        }
+        },
+        "popTitre": "Sois prévenu dès qu’un épisode sort",
+        "popDesc": "Nouveaux épisodes et suites de tes animés, même quand AniScroll est fermé.",
+        "plusTard": "Plus tard",
+        "popNote": "Modifiable dans Réglages, Notifications."
       }
     },
     "badges": {
@@ -807,12 +811,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "Vous êtes à jour.",
-    "newEpisode": "L'épisode {{episode}} est sorti",
-    "newEpisodes": "{{count}} nouveaux épisodes (jusqu'à l'épisode {{episode}})",
-    "resumeBody": "En pause depuis {{days}} jours — on reprend ?",
-    "nextSeasonFreshBody": "Une suite vient de sortir — continuez l'histoire",
-    "nextSeasonOldBody": "Il existe une suite que vous n'avez pas encore vue"
+    "empty": "Vous êtes à jour."
   },
   "rate": {
     "title": "Alors, ce verdict ?",

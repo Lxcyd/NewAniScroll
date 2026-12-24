@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import Image from "next/image";
+import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { usePresence } from "@/lib/hooks/usePresence";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
-import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
+import CarteNotif from "@/components/notifications/CarteNotif";
+import { etatPush, proposePush } from "@/lib/notifications/push";
+import { lienDe } from "@/lib/notifications/textes";
+import { versCarte } from "@/lib/notifications/versCarte";
 
 /**
  * NavBar bell — in-app notifications (new episodes + resume reminders).
- * Computed client-side from the local list + AniList airing schedule; no push.
+ * Computed client-side from the local list + AniList airing schedule; push is
+ * separate (docs/NOTIFICATIONS.md).
  * The dropdown closes on outside click / Escape, and opening it marks all
  * current notifications as read (clears the unread badge).
  *
@@ -28,9 +32,13 @@ type Props = {
 };
 
 export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
-  const { t } = useTranslation();
-  const { notifications, unreadCount, markAllRead } = useNotifications();
-  const clickTarget = useClickTarget();
+  const { t, i18n } = useTranslation();
+  const { notifications, unreadCount, isRead, markAllRead } = useNotifications();
+  const { data: session } = useSession();
+  const uid: string | undefined = (session as any)?.user?.uid;
+  /* Ouvrir eteint la pastille, mais les nouvelles restent en evidence le temps de les lire. */
+  const [neuves, setNeuves] = useState<Set<string>>(() => new Set());
+  const [proposable, setProposable] = useState(false);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const presence = usePresence(open, 100);
@@ -62,69 +70,52 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
   }, [open, touch]);
 
   const toggle = () => {
-    setOpen((o) => {
-      const next = !o;
+    if (!open) {
+      setNeuves(new Set(notifications.filter((n) => !isRead(n.id)).map((n) => n.id)));
+      setProposable(!!uid && ["eteint", "a-installer"].includes(etatPush(uid)));
       // Opening clears the badge — the user has now seen them.
-      if (next && unreadCount > 0) markAllRead();
-      return next;
-    });
+      if (unreadCount > 0) markAllRead();
+    }
+    setOpen(!open);
   };
 
-  const bodyFor = (n: (typeof notifications)[number]): string => {
-    if (n.kind === "new-episode") {
-      return (n.count ?? 1) > 1
-        ? t("notifications.newEpisodes", { count: n.count, episode: n.episode })
-        : t("notifications.newEpisode", { episode: n.episode });
-    }
-    if (n.kind === "next-season") {
-      return n.fresh
-        ? t("notifications.nextSeasonFreshBody")
-        : t("notifications.nextSeasonOldBody");
-    }
-    return t("notifications.resumeBody", { days: n.days });
+  const ferme = () => {
+    setOpen(false);
+    onNavigate?.();
   };
-
   const list = (
-    <>
-            {notifications.length === 0 ? (
-              <div className="px-4 py-8 text-center text-white/50 text-sm">
-                {t("notifications.empty")}
-              </div>
-            ) : (
-              <ul className="divide-y divide-white/5">
-                {notifications.map((n) => (
-                  <li key={n.id}>
-                    <Link
-                      href={animeHref(n.mediaId, clickTarget)}
-                      onClick={() => {
-                        setOpen(false);
-                        onNavigate?.();
-                      }}
-                      className="flex gap-3 px-4 py-3 hover:bg-white/5 transition-colors"
-                    >
-                      {n.coverImage ? (
-                        <Image
-                          src={n.coverImage}
-                          alt=""
-                          width={40}
-                          height={56}
-                          className="w-10 h-14 object-cover rounded-md shrink-0 ring-1 ring-white/10"
-                        />
-                      ) : (
-                        <div className="w-10 h-14 rounded-md bg-white/10 shrink-0" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium line-clamp-1">{n.title}</div>
-                        <div className="text-xs text-white/60 mt-0.5 line-clamp-2">
-                          {bodyFor(n)}
-                        </div>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-    </>
+    <div className="space-y-2 p-2.5 max-lg:px-4" data-cloche>
+      {proposable && (
+        <button
+          type="button"
+          onClick={() => {
+            ferme();
+            proposePush();
+          }}
+          className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-left text-[13px] font-semibold transition hover:bg-white/10"
+        >
+          {t("settings.notif.push.eteint")}
+          <span className="shrink-0 text-action">{t("settings.notif.push.activer")}</span>
+        </button>
+      )}
+      {notifications.length === 0 ? (
+        <div className="px-4 py-8 text-center text-sm text-white/50">{t("notifications.empty")}</div>
+      ) : (
+        notifications.map((a) => {
+          const n = versCarte(a, !neuves.has(a.id));
+          return (
+            <Link key={a.id} href={lienDe(n)} onClick={ferme} className="block rounded-2xl transition hover:brightness-110">
+              <CarteNotif notif={n} langue={i18n.language?.startsWith("fr") ? "fr" : "en"} />
+            </Link>
+          );
+        })
+      )}
+    </div>
+  );
+  const reglages = (
+    <Link href="/en/settings#notifications" onClick={ferme} className="text-[13px] font-semibold text-white/60 transition hover:text-white max-lg:block max-lg:py-3 max-lg:text-center">
+      {t("nav.settings")}
+    </Link>
   );
 
   if (trigger)
@@ -133,6 +124,7 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
         {trigger(toggle, unreadCount)}
         <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} contentClassName="pb-2">
           {list}
+          {reglages}
         </Sheet>
       </>
     );
@@ -162,6 +154,7 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
       {touch && (
         <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} contentClassName="pb-2">
           {list}
+          {reglages}
         </Sheet>
       )}
 
@@ -172,10 +165,11 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
           <div
             ref={panelRef}
             data-state={presence.state}
-            className="as-menu origin-top-right fixed right-2 left-2 top-[var(--as-nav-h)] w-auto sm:left-auto sm:right-4 sm:w-80 max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
+            className="as-menu origin-top-right fixed right-2 left-2 top-[var(--as-nav-h)] w-auto sm:left-auto sm:right-4 sm:w-[440px] max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
           >
-            <div className="px-4 py-3 border-b border-white/10 font-semibold text-sm">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 font-semibold text-sm">
               {t("notifications.title")}
+              {reglages}
             </div>
             {list}
           </div>,

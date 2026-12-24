@@ -8,6 +8,7 @@ import { lienDe } from "@/lib/notifications/textes";
 import type { Notif } from "@/lib/notifications/types";
 import { getTitlePref } from "@/lib/prefs/titlePref";
 import CarteNotif from "./CarteNotif";
+import PropositionPush from "./PropositionPush";
 
 /** Montre la carte quand le site est ouvert, suit l'appui sur une alerte du systeme, et
     tient l'abonnement en vie. Monte par _app. */
@@ -65,5 +66,5 @@ export default function PushRuntime() {
     document.addEventListener("visibilitychange", vide);
     return () => document.removeEventListener("visibilitychange", vide);
   }, []);
-  return null;
+  return uid ? <PropositionPush key={uid} uid={uid} /> : null;
 }

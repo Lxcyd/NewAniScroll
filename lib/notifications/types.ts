@@ -15,6 +15,7 @@ export const GENRES = {
   "suite-annoncee": "suite",
   "suite-date": "suite",
   "suite-debut": "suite",
+  "suite-existe": "suite",
   derive: "suite",
   "avoir-debut": "avoir",
   "saison-complete": "avoir",

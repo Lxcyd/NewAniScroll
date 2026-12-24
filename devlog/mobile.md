@@ -12,6 +12,10 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   de moins de 10 min a une seconde chance et n'est jamais effacé pour ça.
 - **Piège de banc** : le Chrome du poste installe tout seul l'extension KDE après ~2 s, ce qui tue le
   service worker du site (« Operation has failed »). `telephone.mjs` passe `--disable-extensions`.
+- **La cloche montre les cartes** (demande de Luc, avancé du lot 3) : mêmes alertes qu'avant, calculées
+  dans la page. Elle dit « est sorti », pas « disponible » : sans langue, on ne sait que la diffusion.
+- **Fenêtre « activer » à la première connexion** (`PropositionPush`), une fois par compte et par
+  appareil, jamais pendant un épisode ni sur une autre fenêtre. La cloche la rouvre.
 - Pas vu : un vrai iPhone, un vrai Android.
 
 ## 2026-12-24 — Bande-annonce : départ caché avant l'appui, essayé puis RETIRÉ

@@ -25,6 +25,12 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
   const ami = n.ami?.nom ?? "";
   switch (n.genre) {
     case "episode":
+      /* Sans langue, on sait seulement qu'il est diffuse, pas qu'une copie existe : ne pas
+         promettre « disponible ». */
+      if (!lang)
+        return (n.n ?? 1) > 1
+          ? m(fr ? "Nouveaux épisodes" : "New episodes", fr ? `${n.n} épisodes à voir, jusqu’au ${n.ep}` : `${n.n} episodes to watch, up to ${n.ep}`, regarder)
+          : m(fr ? "Nouvel épisode" : "New episode", fr ? `L’épisode ${n.ep} est sorti` : `Episode ${n.ep} is out`, regarder);
       return (n.n ?? 1) > 1
         ? m(fr ? "Nouveaux épisodes" : "New episodes", fr ? `${n.n} épisodes disponibles${en}, jusqu’au ${n.ep}` : `${n.n} episodes available${en}, up to ${n.ep}`, regarder)
         : m(fr ? "Nouvel épisode" : "New episode", fr ? `L’épisode ${n.ep} est disponible${en}` : `Episode ${n.ep} is available${en}`, regarder);
@@ -44,7 +50,9 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
     case "suite-date":
       return m(fr ? "Date de sortie" : "Release date", n.date ? (fr ? `Sortie prévue le ${jour(n.date, l)}` : `Coming on ${jour(n.date, l)}`) : fr ? "La date de sortie a changé" : "The release date changed");
     case "suite-debut":
-      return m(fr ? "La suite commence" : "The sequel is here", fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+      return m(fr ? "La suite commence" : "The sequel is here", !lang ? (fr ? "La diffusion a commencé" : "It has started airing") : fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+    case "suite-existe":
+      return m(fr ? "Suite à voir" : "Sequel to watch", n.avant ? (fr ? `La suite de ${titreDe(n.avant, pref)}, pas encore dans ta liste` : `The sequel to ${titreDe(n.avant, pref)}, not in your list yet`) : fr ? "Il existe une suite" : "There is a sequel", regarder);
     case "derive":
       return m(fr ? "Dans le même univers" : "Same universe", n.avant ? (fr ? `Une nouvelle histoire liée à ${titreDe(n.avant, pref)}` : `A new story related to ${titreDe(n.avant, pref)}`) : fr ? "Une nouvelle histoire est annoncée" : "A new story is announced");
     case "avoir-debut":
@@ -66,6 +74,7 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
     case "resume-semaine":
       return m(fr ? "Ta semaine" : "Your week", fr ? `${n.n} sorties à venir cette semaine` : `${n.n} releases coming this week`);
     case "reprendre":
+      if (!n.ep) return m(fr ? "À reprendre" : "Pick it back up", fr ? "En pause depuis un moment" : "Paused for a while", regarder);
       return m(fr ? "À reprendre" : "Pick it back up", fr ? `Arrêté à l’épisode ${n.ep}` : `You stopped at episode ${n.ep}`, regarder);
   }
 }
@@ -80,7 +89,7 @@ export function gros(n: Notif, l: Langue, pref?: PrefTitre): string {
 export function lienDe(n: Notif): string {
   if (n.lien?.startsWith("/") && !n.lien.startsWith("//")) return n.lien;
   if (!n.oeuvre) return "/en";
-  const lire: Notif["genre"][] = ["episode", "episode-vf", "finale", "suite-debut", "avoir-debut", "vf-arrive", "saison-complete", "reprendre"];
+  const lire: Notif["genre"][] = ["episode", "episode-vf", "finale", "suite-debut", "suite-existe", "avoir-debut", "vf-arrive", "saison-complete", "reprendre"];
   if (!lire.includes(n.genre)) return `/en/anime/${n.oeuvre.id}`;
   // Un groupe commence au premier episode du groupe, pas au dernier.
   const ep = n.genre === "episode" ? Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1) : n.genre === "saison-complete" ? 1 : n.ep ?? 1;

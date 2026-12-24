@@ -11,6 +11,11 @@ const CLE = "aniscroll:push";
 const VAPID = process.env.NEXT_PUBLIC_VAPID_KEY || "";
 export const PUSH_EVENT = "aniscroll:push:change";
 
+const PROPOSE = "aniscroll:push:propose";
+/** Ouvre la fenetre « activer les notifications » (components/notifications/PropositionPush). */
+export const proposePush = () => window.dispatchEvent(new Event(PROPOSE));
+export const PROPOSE_EVENT = PROPOSE;
+
 type Memoire = { uid: string; id: string; adresse: string; vu: number };
 export type AppareilVu = { id: string; nom: string; sorte: "ios" | "android" | "pc"; actif: boolean; creeLe: number; vuLe: number };
 
