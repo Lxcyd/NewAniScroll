@@ -2,6 +2,22 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Bande-annonce : partir avant l'appui, au lieu d'agrandir plus
+
+- **YouTube montre son voile et son bouton à chaque départ, reprise ou saut, mais rien du tout quand
+  on rend seulement le son à une vidéo qui tourne déjà**, même à ×1. Mesuré avec le vrai lecteur :
+  `seekTo(0)`, pause puis lecture, `loadVideoById` font tous revenir l'habillage ; `unMute` et
+  `setPlaybackRate`, non.
+- **Départ caché** (`TrailerTile`, au doigt) : bande-annonce à l'écran, elle part muette sous la
+  vignette à ×0,25 ; l'appui remet ×1 et le son. Appui → image : 0,7 s → 0,06 s. Prix : ~1,7 s du
+  début perdues après 7 s d'attente. Sans appui : retour à 0 toutes les 5 s de vidéo, arrêt au
+  3e tour (~1 min). Rien sous Économie de données. Appui avant la fin du voile : on le voit finir.
+- **Piège** : l'iframe doit naître muette (`muted`). Sinon Vidstack rend le son juste après notre
+  `mute`, et le navigateur refuse le départ sans geste : lecteur bloqué en `data-waiting`.
+- **Dessin direct** : le correctif WebKit est dans le moteur 627.1 ; iOS 27.3 est en 626.1 et la bêta
+  27.4 en 626.2. Pas avant la version d'après, sans doute au printemps 2027.
+- Pas essayé sur un vrai iPhone : le départ muet sans geste, et le son rendu par l'appui.
+
 ## 2026-12-24 — Douzième essai de Luc : la vidéo tout de suite
 
 - La vignette ne reste plus 4 s devant la vidéo : elle part à la première image. De l'appui à la

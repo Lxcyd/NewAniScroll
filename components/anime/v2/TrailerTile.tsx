@@ -181,9 +181,23 @@ export default function TrailerTile({
   const [cache, setCache] = useState(false);
   /** Le son a ete demande depuis « Activer le son ». */
   const insiste = useRef(false);
-  /** Appui avant que le lecteur soit pret : il partira seul, muet. */
-  const [muet, setMuet] = useState(false);
   const joue = useRef(false);
+  /*
+   * LE DEPART CACHE (24/12/2026). YouTube montre son voile et son bouton ~4 s a chaque
+   * depart, reprise ou saut, mais RIEN quand on rend seulement le son a une video qui
+   * tourne deja (mesure avec le vrai lecteur, meme sans agrandir l'iframe). Pret, le
+   * lecteur part donc muet sous la vignette, au ralenti pour ne pas manger le debut :
+   * l'appui remet la vitesse et le son. Refuse (economie d'energie) : depart ordinaire.
+   */
+  const tourne = useRef<"non" | "demande" | "oui" | "fini">("non");
+  const tours = useRef(0);
+  /** L'appui a eu lieu : la video est pour le visiteur, plus un depart cache. */
+  const voulu = useRef(false);
+  const arreteDepart = () => {
+    tourne.current = "non";
+    tours.current = 0;
+    voulu.current = false;
+  };
   /** Quand le son a ete demande sans geste dans l'iframe : une pause juste apres
       est un refus de Safari. 0 : rien en attente. */
   const sonDemande = useRef(0);
@@ -249,7 +263,7 @@ export default function TrailerTile({
     if (!touch || !arme) return;
     return suisTrailer(ytId, reglage, () => {
       const s = lecteur.current?.state;
-      return { etape: etape.current, temps: s?.currentTime ?? 0, joue: !!s?.playing };
+      return { etape: etape.current, temps: s?.currentTime ?? 0, joue: !!s?.playing && etape.current !== "prepare" };
     });
   }, [touch, arme, ytId, reglage]);
   useEffect(() => {
@@ -274,8 +288,9 @@ export default function TrailerTile({
           const p = lecteur.current;
           if (!p?.state) return;
           if (!p.state.canPlay) return juge();
-          if (!p.state.paused) return;
+          if (!p.state.paused && voulu.current) return;
           joue.current = false;
+          arreteDepart();
           setArme(false);
           setDirect(false);
           setVeut(false);
@@ -284,7 +299,6 @@ export default function TrailerTile({
           setRoue(false);
           setSonCoupe(false);
           setCache(false);
-          setMuet(false);
         }, 1500);
     };
     const bouge = () => {
@@ -357,6 +371,7 @@ export default function TrailerTile({
     setCache(false);
     setSonCoupe(false);
     joue.current = false;
+    arreteDepart();
   }, [gel]);
 
   /* L'apercu : la video part toute seule, muette (le seul depart que Safari accepte
@@ -364,7 +379,7 @@ export default function TrailerTile({
   useEffect(() => {
     if (!auto || dataSaver || touch === null) return;
     preloadPlayerCode();
-    setMuet(true);
+    voulu.current = true;
     setArme(true);
     setVeut(true);
   }, [auto, dataSaver, touch]);
@@ -438,16 +453,39 @@ export default function TrailerTile({
   useEffect(() => {
     if (!arme) return;
     let stop: (() => void) | null = null;
+    tourne.current = "non"; // lecteur neuf
     const attendre = setInterval(() => {
       const p = lecteur.current;
       if (!p?.subscribe) return;
       clearInterval(attendre);
       stop = p.subscribe(({ canPlay, playing, paused, seeking, currentTime }: any) => {
         if (touch) {
+          if (canPlay && !voulu.current && tourne.current === "non") {
+            tourne.current = "demande";
+            couper(p, true);
+            Promise.resolve(p.play()).catch(() => {
+              if (tourne.current === "demande") tourne.current = "fini";
+            });
+            return;
+          }
           if (sonDemande.current && joue.current && paused) return refuseSon();
           if (seeking || (playing && !depuis.current)) couvre();
           if (!playing) return void (depuis.current = 0);
           depuis.current ||= performance.now();
+          if (!voulu.current) {
+            if (tourne.current === "demande") {
+              tourne.current = "oui";
+              p.provider?.setPlaybackRate?.(RALENTI);
+            } else if (currentTime > DEPART_MAX_S && !seeking && tourne.current === "oui") {
+              /* Personne n'appuie : retour au debut, puis arret (data, batterie). */
+              if (++tours.current >= DEPART_TOURS) {
+                tourne.current = "fini";
+                p.pause();
+              }
+              p.provider?.setCurrentTime?.(0);
+            }
+            return;
+          }
           if (currentTime > 0.04 && !joue.current) {
             joue.current = true;
             // Au fournisseur : Vidstack ignore un saut demande si tot.
@@ -515,12 +553,21 @@ export default function TrailerTile({
     if (touch) {
       setTimeout(() => setRoue(true), ROUE_APRES_MS);
       const p = lecteur.current;
-      if (p?.state?.canPlay) {
+      voulu.current = true;
+      p?.provider?.setPlaybackRate?.(1);
+      if (tourne.current === "oui" && p?.state?.playing) {
+        /* Elle tourne deja sous la vignette : on la montre et on rend le son, rien d'autre. */
+        joue.current = true;
+        if (reprend.current > 6) p.provider?.setCurrentTime?.(reprend.current - 1);
+        reprend.current = 0;
+        repriseRendue(ytId);
+        setLance(true);
+        demandeSon();
+      } else if (p?.state?.canPlay) {
         couper(p, true);
         Promise.resolve(p.play()).catch(() => setLance(true));
         if (!sonRefuse()) demandeSon();
       } else {
-        setMuet(true);
         armer(); // `autoplay` muet le lancera
       }
       setVeut(true);
@@ -586,7 +633,7 @@ export default function TrailerTile({
               title={title}
               poster={hd.src}
               autoPlay={veut && (!!touch || dataSaver)}
-              muet={!!touch && muet}
+              muet={!!touch} /* nee muette : sinon Vidstack rend le son avant le depart cache */
               direct={direct && lance}
               fois={touch ? fois : undefined}
               haut={touch ? reglage.haut : undefined}
@@ -710,6 +757,10 @@ const poseLumiere = (halo: JSX.Element, hote: HTMLElement | null) => (hote ? cre
 const ROUE_APRES_MS = 400;
 const TACHE_MS = 4600;
 const POSE_MS = 450;
+/** Le depart cache : la vitesse la plus lente de YouTube, jusqu'ou il va, combien de fois. */
+const RALENTI = 0.25;
+const DEPART_MAX_S = 5;
+const DEPART_TOURS = 3;
 
 /** Tout de suite, dans l'appui. `p.muted = x` ne fait que noter une preference que
     Vidstack applique plus tard : « muet » puis « avec le son » s'y annulaient, et la

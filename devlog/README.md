@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 25 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 26 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-24 — **Bande-annonce, départ caché** : YouTube n'affiche rien quand on rend seulement le son, ×0,25 sous la vignette, appui → image 0,06 s, iOS et moteur 627.1
 - 2026-12-24 — **Douzième essai de Luc** : bande-annonce visible dès la première image (4,7 → 0,7 s), calcul de la mémoire des couches YouTube
 - 2026-12-24 — **Onzième essai de Luc** : page tuée puis relancée par WebKit, `reloadOnOnline` coupé, journal de la bande-annonce, `lib/ui/recharge.ts`, hauteur et dessin direct dans `/en/lab/trailer`
 - 2026-12-24 — **Dixième essai de Luc** : barre du profil, `clientY` faux sur iOS quand la page défile sous le doigt (`screenY`), rectangle du lab
