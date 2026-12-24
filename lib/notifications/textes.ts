@@ -56,9 +56,17 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
     case "derive":
       return m(fr ? "Dans le même univers" : "Same universe", n.avant ? (fr ? `Une nouvelle histoire liée à ${titreDe(n.avant, pref)}` : `A new story related to ${titreDe(n.avant, pref)}`) : fr ? "Une nouvelle histoire est annoncée" : "A new story is announced");
     case "avoir-debut":
-      return m(fr ? "De ta liste À voir" : "From your plan to watch", fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
-    case "saison-complete":
-      return m(fr ? "Saison complète" : "Season complete", fr ? `Les ${n.n} épisodes sont disponibles, prêts à être enchaînés` : `All ${n.n} episodes are available, ready to binge`, regarder);
+      return m(fr ? "De ta liste À voir" : "From your plan to watch", !lang ? (fr ? "Le premier épisode est sorti" : "The first episode is out") : fr ? `Le premier épisode est disponible${en}` : `The first episode is available${en}`, regarder);
+    case "saison-complete": {
+      const reste = (n.n ?? 0) - (n.ep ?? 1) + 1;
+      return m(
+        fr ? "Saison complète" : "Season complete",
+        (n.ep ?? 1) > 1
+          ? fr ? `C’est fini : il te reste ${reste} épisode${reste > 1 ? "s" : ""}` : `It has ended: ${reste} episode${reste > 1 ? "s" : ""} left`
+          : fr ? `Les ${n.n} épisodes sont sortis, prêts à être enchaînés` : `All ${n.n} episodes are out, ready to binge`,
+        regarder,
+      );
+    }
     case "bande-annonce":
       return m(fr ? "Bande-annonce" : "Trailer", fr ? "Une nouvelle bande-annonce est sortie" : "A new trailer is out");
     case "vf-arrive":
@@ -73,6 +81,8 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
       return m(fr ? "Résumé du soir" : "Evening recap", fr ? `${n.n} nouveautés dans tes animés` : `${n.n} updates for your anime`);
     case "resume-semaine":
       return m(fr ? "Ta semaine" : "Your week", fr ? `${n.n} sorties à venir cette semaine` : `${n.n} releases coming this week`);
+    case "bienvenue":
+      return m(fr ? "Bienvenue" : "Welcome", fr ? "Active les notifications pour savoir dès qu’un épisode sort" : "Turn on notifications to know when an episode is out", fr ? "Activer" : "Turn on");
     case "reprendre":
       if (!n.ep) return m(fr ? "À reprendre" : "Pick it back up", fr ? "En pause depuis un moment" : "Paused for a while", regarder);
       return m(fr ? "À reprendre" : "Pick it back up", fr ? `Arrêté à l’épisode ${n.ep}` : `You stopped at episode ${n.ep}`, regarder);
@@ -88,11 +98,12 @@ export function gros(n: Notif, l: Langue, pref?: PrefTitre): string {
 
 export function lienDe(n: Notif): string {
   if (n.lien?.startsWith("/") && !n.lien.startsWith("//")) return n.lien;
+  if (n.genre === "bienvenue") return "/en/settings#notifications";
   if (!n.oeuvre) return "/en";
   const lire: Notif["genre"][] = ["episode", "episode-vf", "finale", "suite-debut", "suite-existe", "avoir-debut", "vf-arrive", "saison-complete", "reprendre"];
   if (!lire.includes(n.genre)) return `/en/anime/${n.oeuvre.id}`;
   // Un groupe commence au premier episode du groupe, pas au dernier.
-  const ep = n.genre === "episode" ? Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1) : n.genre === "saison-complete" ? 1 : n.ep ?? 1;
+  const ep = n.genre === "episode" ? Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1) : n.genre === "reprendre" ? (n.ep ?? 0) + 1 : n.ep ?? 1;
   return watchPath(n.oeuvre.id, ep);
 }
 

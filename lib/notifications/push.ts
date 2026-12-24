@@ -3,11 +3,13 @@ import { getLang } from "@/lib/i18n/languagePref";
 /**
  * L'ABONNEMENT DE CET APPAREIL, cote navigateur (docs/NOTIFICATIONS.md).
  *
- * `aniscroll:push` retient pour QUEL compte l'appareil a ete allume : a la deconnexion on
+ * `aniscroll:ici:push` retient pour QUEL compte l'appareil a ete allume : a la deconnexion on
  * coupe, et a la reconnexion du meme compte on rallume sans rien redemander. Un autre compte
- * sur le meme appareil repart de zero.
+ * sur le meme appareil repart de zero. `ici:` = jamais recopie par la synchro du compte.
  */
-const CLE = "aniscroll:push";
+const CLE = "aniscroll:ici:push";
+/** Jusqu'au 24/12/2026 : recopie d'un appareil a l'autre avec les reglages. */
+const VIEILLE = "aniscroll:push";
 const VAPID = process.env.NEXT_PUBLIC_VAPID_KEY || "";
 export const PUSH_EVENT = "aniscroll:push:change";
 
@@ -15,6 +17,8 @@ const PROPOSE = "aniscroll:push:propose";
 /** Ouvre la fenetre « activer les notifications » (components/notifications/PropositionPush). */
 export const proposePush = () => window.dispatchEvent(new Event(PROPOSE));
 export const PROPOSE_EVENT = PROPOSE;
+/** « Activer » touche sans compte : la fenetre reprend des la connexion. */
+export const VEUT = "aniscroll:ici:veut";
 
 type Memoire = { uid: string; id: string; adresse: string; vu: number };
 export type AppareilVu = { id: string; nom: string; sorte: "ios" | "android" | "pc"; actif: boolean; creeLe: number; vuLe: number };
@@ -33,6 +37,19 @@ const ecris = (m: Memoire | null) => {
   } catch {}
   window.dispatchEvent(new Event(PUSH_EVENT));
 };
+
+let reprise: Promise<void> | null = null;
+/** Reprend l'ancienne memoire, si l'abonnement est bien celui de CET appareil. */
+export const reprends = () =>
+  (reprise ??= (async () => {
+    const v = localStorage.getItem(VIEILLE);
+    if (!v) return;
+    localStorage.removeItem(VIEILLE);
+    const m = JSON.parse(v) as Memoire | null;
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    // Venue d'un autre appareil : son identifiant n'est pas le notre, `verifie` en refera un.
+    if (sub && m?.uid && !lis()) ecris(sub.endpoint === m.adresse ? m : { uid: m.uid, id: "", adresse: "", vu: 0 });
+  })().catch(() => {}));
 
 export type Appareil = { sorte: "ios" | "android" | "pc"; nom: string; app: boolean };
 
@@ -66,7 +83,7 @@ export function etatPush(uid?: string | null): EtatPush {
   return Notification.permission === "granted" && m && (!uid || m.uid === uid) ? "allume" : "eteint";
 }
 
-export const idIci = () => lis()?.id ?? null;
+export const idIci = () => lis()?.id || null;
 
 const octets = (b64: string) => {
   const s = atob(b64.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(b64.length / 4) * 4, "="));
@@ -106,7 +123,7 @@ async function inscrit(uid: string, auto: boolean): Promise<AppareilVu[] | null>
   const r = await appel({
     action: "abonne",
     auto,
-    ancien: lis()?.id,
+    ancien: lis()?.id || undefined,
     sub: sub.toJSON(),
     nom: a.nom,
     sorte: a.sorte,
@@ -145,6 +162,7 @@ const JOUR = 86_400_000;
 
 /** A chaque ouverture : iOS peut perdre un abonnement sans prevenir, on le refait. */
 export async function verifie(uid: string): Promise<void> {
+  await reprends();
   const m = lis();
   if (!m || m.uid !== uid || !VAPID || !("PushManager" in window) || Notification.permission !== "granted") return;
   const sub = await (await pret()).pushManager.getSubscription();
@@ -154,6 +172,7 @@ export async function verifie(uid: string): Promise<void> {
 
 /** Deconnecte pour de bon ? Une panne de reseau se presente pareil : on redemande. */
 export async function siDeconnecte(): Promise<void> {
+  await reprends();
   if (!lis()) return;
   const r = await fetch("/api/auth/session").catch(() => null);
   if (!r?.ok) return;

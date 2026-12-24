@@ -23,6 +23,7 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS boite (
     user_id TEXT NOT NULL, cle TEXT NOT NULL, genre TEXT NOT NULL, ani_id INTEGER, donnees TEXT NOT NULL,
     cree_le INTEGER NOT NULL, lu_le INTEGER, pousse_le INTEGER, retenu INTEGER NOT NULL DEFAULT 0,
+    retire_le INTEGER, maj INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, cle)
   ) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS idx_boite_date ON boite(user_id, cree_le)`,
@@ -31,6 +32,14 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS suivi (user_id TEXT PRIMARY KEY, donnees TEXT NOT NULL, empreinte TEXT NOT NULL, maj INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS etat (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
+
+/** Colonnes venues apres la creation de la base (24/12/2026) : l'historique, et la date du
+    dernier changement pour ne relire que lui. */
+const AJOUTS = [
+  "ALTER TABLE boite ADD COLUMN retire_le INTEGER",
+  "ALTER TABLE boite ADD COLUMN maj INTEGER NOT NULL DEFAULT 0",
+];
+const INDEX_MAJ = "CREATE INDEX IF NOT EXISTS idx_boite_maj ON boite(user_id, maj)";
 
 let client: Client | null = null;
 let pret: Promise<void> | null = null;
@@ -51,14 +60,20 @@ async function prepare(db: Client) {
   const la = await schemaAlreadyThere(db, {
     tables: {
       appareils: ["fuseau", "vu_le"],
-      boite: ["retenu"],
+      boite: ["retenu", "retire_le", "maj"],
       reglages: ["donnees"],
       suivi: ["empreinte"],
       etat: ["v"],
     },
-    indexes: ["idx_appareils_user", "idx_boite_date"],
+    indexes: ["idx_appareils_user", "idx_boite_date", "idx_boite_maj"],
   });
-  if (!la) for (const sql of TABLES) await db.execute(sql);
+  if (la) return;
+  for (const sql of TABLES) await db.execute(sql);
+  for (const sql of AJOUTS)
+    await db.execute(sql).catch((e) => {
+      if (!/duplicate column/i.test(String(e?.message))) throw e;
+    });
+  await db.execute(INDEX_MAJ);
 }
 
 /** Tout ce qu'on garde d'un compte. A la suppression du compte. */

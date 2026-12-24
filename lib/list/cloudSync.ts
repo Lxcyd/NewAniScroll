@@ -20,6 +20,7 @@ import { leaveIfExpired } from "@/lib/auth/sessionExpired";
 import { LOCAL_LIST_EVENT } from "./localList";
 import { QUEUE_EVENT } from "./queue";
 import { HISTORY_EVENT } from "../profile/history";
+import { depuisQuand, recoit, type Recu } from "../notifications/boite";
 import { DATA_KINDS, type DataKind } from "../auth/userData";
 import { mergeIntoLocal } from "../badges/store";
 import { mergeFactsIntoLocal } from "../badges/facts";
@@ -284,11 +285,20 @@ const PREFS_EXCLUDED = new Set<string>([
   "aniscroll:anilistOutbox",
   /* B-6 : l'empreinte de la dernière collection sauvegardée, propre à l'appareil. */
   "aniscroll:badgesSynced",
+  /* L'abonnement push d'UN appareil et « fenetre deja montree » : recopies par le
+     compte, l'iPhone allume faisait taire la proposition sur le PC (24/12/2026). */
+  "aniscroll:push",
+  "aniscroll:pushProposee",
+  "aniscroll:notifReadIds",
+  "aniscroll:resumeReminder",
+  "aniscroll:sequelMention",
 ]);
+/** Tout ce qui commence ainsi est propre a l'appareil, par convention. */
+const ICI = "aniscroll:ici:";
 
 function isPrefsKey(key: string): boolean {
   if (!key.startsWith("aniscroll:")) return false;
-  if (PREFS_EXCLUDED.has(key)) return false;
+  if (PREFS_EXCLUDED.has(key) || key.startsWith(ICI)) return false;
   // Per-anime score caches: volume of rows, no value off this device.
   if (key.startsWith("aniscroll:scores:")) return false;
   return true;
@@ -370,6 +380,8 @@ function writeKind(payload: unknown): void {
   if (!payload || typeof payload !== "object") return;
   for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
     if (typeof value !== "string") continue;
+    // Une vieille sauvegarde du compte porte encore ces cles d'appareil.
+    if (key.startsWith(ICI) || key.startsWith("aniscroll:push")) continue;
     try {
       localStorage.setItem(key, key === LIST_KEY ? withLocalCache(value) : value);
     } catch {
@@ -471,14 +483,17 @@ async function doPull(options?: { force?: boolean }): Promise<PullResult> {
   if (typeof window === "undefined") return result;
 
   const askedAt = Date.now();
-  const res = await fetch(ENDPOINT);
+  const res = await fetch(`${ENDPOINT}?boite=${depuisQuand()}`);
   if (!res.ok) {
     void leaveIfExpired(res); // 29/11/2026
     return result;
   }
-  const { data } = (await res.json()) as {
+  const { data, boite } = (await res.json()) as {
     data: { kind: DataKind; payload: unknown; rev: number; updatedAt?: number }[];
+    /** Absente : pas de reponse cette fois. `null` : pas de notifications ici. */
+    boite?: Recu | null;
   };
+  if (boite !== undefined) recoit(boite);
   const dirty = readDirty();
 
   const revs = readRevs();

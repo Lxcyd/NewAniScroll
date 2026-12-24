@@ -202,13 +202,18 @@ export function installPopupLinks(): () => void {
   const onClick = (e: MouseEvent) => {
     const hit = popupTarget(e);
     if (!hit || !pageAllows()) return;
-    /* Ceux qui passent APRÈS nous gardent la parole : un `preventDefault` ou
-       un `stopPropagation` sur ce clic veut dire « pas de navigation » — le
-       `onClickCapture` des carrousels après un glissement (lib/ui/dragScroll,
-       accueil), l'appui long de l'aperçu. On les écoute avant de rien empêcher
-       nous-mêmes (notre propre `preventDefault` ne compte pas). */
+    /* Ceux qui passent APRÈS nous gardent la parole : un `preventDefault` sur ce
+       clic veut dire « pas de navigation » — le `onClickCapture` des carrousels
+       après un glissement (lib/ui/dragScroll, accueil), l'appui long de l'aperçu.
+       On les écoute avant de rien empêcher nous-mêmes (notre propre
+       `preventDefault` ne compte pas).
+       `stopPropagation` ne le dit que d'un BOUTON posé dans le lien : une fenêtre
+       ou un panneau arrête tous ses clics, et ses liens de fiche étaient morts
+       (24/12/2026 : la cloche au doigt). */
     const ev = e as any;
-    for (const k of ["preventDefault", "stopPropagation", "stopImmediatePropagation"] as const) {
+    const bouton = (e.target as Element).closest?.("button,[role=button]");
+    const veto = bouton && hit.a.contains(bouton) ? (["preventDefault", "stopPropagation", "stopImmediatePropagation"] as const) : (["preventDefault"] as const);
+    for (const k of veto) {
       const orig = ev[k];
       ev[k] = function (this: Event) {
         ev[NO_POPUP] = true;

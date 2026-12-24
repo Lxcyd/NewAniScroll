@@ -1,0 +1,148 @@
+import type { Notif, Oeuvre } from "./types";
+
+/**
+ * QUOI SIGNALER (docs/NOTIFICATIONS.md). Module pur : ni navigateur, ni base, ni heure cachee.
+ * La cloche s'en sert ; l'envoi automatique s'en servira tel quel.
+ * Verifie par tools/checks/check-notifs.ts.
+ *
+ * Une notification = un fait nouveau, sur un anime qui concerne la personne, avec quelque
+ * chose a faire. Rien n'est signale avant d'etre SORTI, sauf « suite annoncee », eteinte
+ * d'office.
+ */
+const JOUR = 86_400_000;
+/** Une sortie est une nouvelle pendant 60 jours, une fin de saison pendant 14. */
+export const SORTIE_JOURS = 60;
+export const FIN_JOURS = 14;
+/** Au-dela, on n'annonce plus chaque sortie : une seule carte pour la serie. */
+export const RETARD_MAX = 3;
+/** « A reprendre » : rien vu depuis un mois ; un autre tous les 3 jours. */
+const REPRISE_JOURS = 30;
+const TOUR_JOURS = 3;
+
+export type Reglages = {
+  newEpisode: boolean; nextSeason: boolean; planned: boolean; complete: boolean;
+  announced: boolean; oldSequel: boolean; resume: boolean; recentDays: number;
+};
+export type Entree = {
+  statut: string | null;
+  vus: number;
+  /** Dernier episode VU (ms), pas la derniere synchro ; null = inconnu. */
+  activite: number | null;
+  oeuvre: Oeuvre;
+};
+/** « Prevenez-moi », pose sur une serie : a partir de cet episode, sans condition. */
+export type Suivi = { depuis: number; oeuvre: Oeuvre };
+export type Fiche = {
+  statut: string | null;
+  episodes: number | null;
+  /** Dernier episode diffuse ; null = inconnu. */
+  sortis: number | null;
+  debut: number | null;
+  fin?: number | null;
+};
+export type Suite = { oeuvre: Oeuvre; fiche: Fiche };
+
+export type Donnees = {
+  entrees: Entree[];
+  suivis: Suivi[];
+  /** Par anime : ceux de la liste en cours de diffusion, ou finis depuis peu. */
+  fiches: Map<number, Fiche>;
+  /** Par anime TERMINE dans la liste : sa suite. */
+  suites: Map<number, Suite | null>;
+  reglages: Reglages;
+  maintenant: number;
+};
+
+const sorti = (f: Fiche, now: number) => (f.statut === "RELEASING" || f.statut === "FINISHED") && !(f.debut != null && f.debut > now);
+const recent = (ms: number | null | undefined, jours: number, now: number) => ms != null && now - ms <= jours * JOUR && ms <= now;
+/** Un au hasard, mais le meme pendant 3 jours. */
+const duTour = <T,>(l: T[], now: number): T[] => (l.length ? [l[Math.floor(now / (TOUR_JOURS * JOUR)) % l.length]] : []);
+
+export function faits({ entrees, suivis, fiches, suites, reglages: r, maintenant: now }: Donnees): Notif[] {
+  const out: Notif[] = [];
+  const pose = (genre: Notif["genre"], cle: string, x: Partial<Notif>) => out.push({ cle, genre, creeLe: now, luLe: null, ...x });
+  const dansLaListe = new Map(entrees.map((e) => [e.oeuvre.id, e]));
+
+  /* Nouvel episode */
+  if (r.newEpisode) {
+    const suivi = new Map(suivis.map((s) => [s.oeuvre.id, s]));
+    const attendus = [
+      ...entrees
+        .filter((e) => e.statut === "CURRENT" && (suivi.has(e.oeuvre.id) || r.recentDays === 0 || recent(e.activite, r.recentDays, now)))
+        .map((e) => ({ oeuvre: e.oeuvre, vus: e.vus })),
+      ...suivis
+        .filter((s) => dansLaListe.get(s.oeuvre.id)?.statut !== "CURRENT")
+        .map((s) => ({ oeuvre: s.oeuvre, vus: Math.max(s.depuis - 1, dansLaListe.get(s.oeuvre.id)?.vus ?? 0) })),
+    ];
+    for (const { oeuvre, vus } of attendus) {
+      const f = fiches.get(oeuvre.id);
+      if (f?.statut !== "RELEASING" || f.sortis == null) continue;
+      const n = f.sortis - vus;
+      if (n > 0) pose("episode", `episode:${oeuvre.id}:${n > RETARD_MAX ? "retard" : f.sortis}`, { oeuvre, ep: f.sortis, n });
+    }
+  }
+
+  for (const e of entrees) {
+    const f = fiches.get(e.oeuvre.id);
+    if (!f) continue;
+    /* Un anime de « A voir » commence */
+    if (r.planned && e.statut === "PLANNING" && e.vus === 0 && f.statut === "RELEASING" && (f.sortis ?? 0) >= 1 && recent(f.debut, SORTIE_JOURS, now))
+      pose("avoir-debut", `avoir:${e.oeuvre.id}`, { oeuvre: e.oeuvre, ep: 1 });
+    /* Saison finie, il en reste */
+    if (r.complete && (e.statut === "PLANNING" || e.statut === "CURRENT") && f.statut === "FINISHED" && recent(f.fin, FIN_JOURS, now) && (f.episodes ?? 0) > 1 && e.vus < f.episodes!)
+      pose("saison-complete", `complete:${e.oeuvre.id}`, { oeuvre: e.oeuvre, n: f.episodes!, ep: e.vus + 1 });
+  }
+
+  /* Les suites des animes termines */
+  const vieilles: { avant: Oeuvre; s: Suite }[] = [];
+  const vues = new Set<number>();
+  for (const e of entrees) {
+    if (e.statut !== "COMPLETED") continue;
+    const s = suites.get(e.oeuvre.id);
+    if (!s || dansLaListe.has(s.oeuvre.id) || vues.has(s.oeuvre.id)) continue;
+    vues.add(s.oeuvre.id);
+    const avant: Oeuvre = { id: e.oeuvre.id, titre: e.oeuvre.titre };
+    if (!sorti(s.fiche, now)) {
+      if (r.announced) pose("suite-annoncee", `annonce:${s.oeuvre.id}`, { oeuvre: s.oeuvre, avant });
+    } else if (recent(s.fiche.debut, SORTIE_JOURS, now)) {
+      if (r.nextSeason) pose("suite-debut", `suite:${s.oeuvre.id}`, { oeuvre: s.oeuvre, avant, ep: 1 });
+    } else vieilles.push({ avant, s });
+  }
+  if (r.oldSequel) for (const { avant, s } of duTour(vieilles, now)) pose("suite-existe", `existe:${s.oeuvre.id}`, { oeuvre: s.oeuvre, avant, ep: 1 });
+
+  /* A reprendre */
+  if (r.resume) {
+    const prises = new Set(out.map((n) => n.oeuvre?.id));
+    const l = entrees
+      .filter((e) => (e.statut === "PAUSED" || e.statut === "CURRENT") && e.activite != null && now - e.activite > REPRISE_JOURS * JOUR && !prises.has(e.oeuvre.id))
+      .sort((a, b) => b.activite! - a.activite!)
+      .slice(0, 20);
+    for (const e of duTour(l, now)) pose("reprendre", `reprendre:${e.oeuvre.id}`, { oeuvre: e.oeuvre, ep: e.vus });
+  }
+  return out;
+}
+
+/**
+ * Les cartes encore dans la cloche qui ne disent plus rien : l'episode a ete vu, une carte plus
+ * recente du meme anime la remplace. Elles passent d'elles-memes dans l'historique.
+ */
+export function perimees(actives: Notif[], neufs: Notif[], entrees: Entree[]): string[] {
+  const vus = new Map(entrees.map((e) => [e.oeuvre.id, e]));
+  const SUITE_DE: Partial<Record<Notif["genre"], Notif["genre"][]>> = {
+    episode: ["episode", "saison-complete"],
+    "avoir-debut": ["episode", "saison-complete"],
+    "suite-annoncee": ["suite-debut", "episode"],
+  };
+  const UN_SEUL = ["suite-existe", "reprendre"];
+  return actives
+    .filter((n) => {
+      if (n.test || !n.oeuvre) return false;
+      const e = vus.get(n.oeuvre.id);
+      if (n.genre === "episode" && e && n.ep != null && e.vus >= n.ep) return true;
+      if (n.genre === "saison-complete" && e && (e.statut === "COMPLETED" || e.vus >= (n.n ?? Infinity))) return true;
+      if (["avoir-debut", "suite-debut", "suite-existe"].includes(n.genre) && e && e.vus > 0) return true;
+      if (n.genre === "reprendre" && e && e.vus > (n.ep ?? 0)) return true;
+      return neufs.some((x) => x.cle !== n.cle && (UN_SEUL.includes(n.genre) ? x.genre === n.genre : x.oeuvre?.id === n.oeuvre!.id && SUITE_DE[n.genre]?.includes(x.genre)));
+    })
+    .map((n) => n.cle);
+}

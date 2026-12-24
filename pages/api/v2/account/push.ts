@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { abonne, appareilsDe, changeAppareil, ciblesDe, idAppareil } from "@/lib/notifications/appareils";
 import { pousseA } from "@/lib/notifications/envoi";
-import { ESSAI, imageEssai } from "@/lib/notifications/essai";
+import { depose } from "@/lib/db/boite";
+import { essaiSuivant, imageDe } from "@/lib/notifications/essais";
 import { chargeDe } from "@/lib/notifications/textes";
 
 /**
@@ -48,12 +49,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!t.ok) return res.status(429).json({ error: "rate" });
         const cibles = await ciblesDe(moi.id, b.id);
         /* Cle neuve a chaque essai : sinon le second remplacerait le premier sans sonner. */
-        const cle = `essai:${Date.now()}`;
-        const r = await pousseA(cibles, (c) => ({
-          ...chargeDe({ ...ESSAI, cle, creeLe: Date.now() }, c.langue, { image: c.origine + imageEssai(c.langue) }),
-          tag: cle,
-          force: true,
-        }));
+        const n = essaiSuivant(Date.now());
+        await depose(moi.id, n);
+        const r = await pousseA(cibles, (c) => ({ ...chargeDe(n, c.langue, { pref: "english", image: imageDe(n, c.langue, c.origine) }), tag: n.cle, force: true }));
         return res.status(200).json(r);
       }
       if (!b.id || !["retire", "coupe", "rallume"].includes(b.action)) return res.status(400).json({ error: "action" });

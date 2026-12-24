@@ -89,7 +89,7 @@ try {
     await t.lis("[...document.querySelectorAll('[data-push] button')].find(b=>/essai|test/i.test(b.innerText)).click()");
     let l = [];
     for (let i = 0; i < 50 && !l.length; i++) { await dors(700); l = JSON.parse((await t.lis(montrees)) || "[]"); }
-    v("essai reel : l'alerte du systeme est affichee", l.length === 1 && /Frieren/.test(l[0].t) && /episode|épisode/i.test(l[0].b) && /essai-/.test(l[0].i ?? "") && /badge/.test(l[0].g), l);
+    v("essai reel : l'alerte du systeme est affichee", l.length === 1 && l[0].t && l[0].b && /^https?:/.test(l[0].i ?? "") && /badge/.test(l[0].g), l);
     if (photos) await t.photo(join(photos, "pc-allume.png"));
     /* Site ouvert, sous les yeux : la carte du site, pas l'alerte du systeme. */
     const pub = await t.lis("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.forEach(n=>n.close()))");
@@ -127,7 +127,7 @@ if (joue("cloche")) {
 const m0 = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/";
 const vieux = Date.now() - 90 * 86400000;
 const liste = Object.fromEntries([[21, "ONE PIECE", "CURRENT", 1100, "bx21-ELSYx3yMPcKM.jpg"], [154587, "Sousou no Frieren", "COMPLETED", 28, "bx154587-qQTzQnEJJ3oB.jpg"], [101922, "Kimetsu no Yaiba", "PAUSED", 9, "bx101922-WBsBl0ClmgYL.jpg"]]
-  .map(([mediaId, romaji, status, progress, c]) => [mediaId, { mediaId, status, progress, score: null, total: null, title: { romaji, english: romaji }, coverImage: m0 + c, updatedAt: vieux, activityAt: vieux }]));
+  .map(([mediaId, romaji, status, progress, c]) => [mediaId, { mediaId, status, progress, score: null, total: null, title: { romaji, english: romaji }, coverImage: m0 + c, updatedAt: Date.now(), activityAt: mediaId === 21 ? Date.now() - 3 * 86400000 : vieux }]));
 const POSE = `try{localStorage.setItem('aniscroll:localList',${JSON.stringify(JSON.stringify(liste))});localStorage.setItem('aniscroll:lang','fr')}catch{}`;
 for (const pc of [true, false]) {
   const c = await telephone(pc ? { w: 1280, h: 900, pc } : { w: 390, h: 844 });
@@ -142,7 +142,8 @@ for (const pc of [true, false]) {
     await c.lis(`${b}.click()`);
     await dors(2500);
     const g = await c.lis("[...document.querySelectorAll('[data-cloche] [data-carte]')].map(x=>x.dataset.carte).join()");
-    v(`${q} : la cloche montre des cartes`, /episode|suite|reprendre/.test(g || ""), g);
+    // Vu il y a 3 jours : prevenu. Fini ou en pause depuis 90 jours : rien.
+    v(`${q} : la cloche ne dit que l'utile`, (g || "").split(",").sort().join() === "bienvenue,episode", g);
     if (photos) await c.photo(join(photos, `${q}-cloche.png`));
     v(`${q} : aucune exception`, !c.erreurs.length, c.erreurs.slice(0, 2));
   } finally { await c.ferme(); }

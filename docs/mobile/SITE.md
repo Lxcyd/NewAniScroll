@@ -27,6 +27,7 @@ flowchart LR
     maliste["Profil d'invité"]
     moi["Mon profil"]
     profil["Profil public"]
+    notifications["Notifications"]
   end
   subgraph F4["Compte"]
     reglages["Réglages"]
@@ -76,6 +77,10 @@ flowchart LR
   moi --> profil
   profil --> fiche
   profil --> reglages
+  notifications --> fiche
+  notifications --> lecture
+  notifications --> profil
+  notifications --> reglages
   reglages --> apropos
   reglages --> dmca
   reglages --> sources
@@ -126,6 +131,7 @@ flowchart LR
 | [Profil d'invité](../../pages/en/my-list.tsx) | Onglet Ma liste ou menu du profil, sans compte | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
 | [Mon profil](../../pages/en/profile/me.tsx) | Menu du profil, avec compte | – | – | à revoir |
 | [Profil public](../../pages/en/profile/%5Buser%5D.tsx) | Mon profil, amis, lien partagé | Aperçu, Liste, Stats, Badges, Amis | le mien, celui d'un autre, privé, introuvable, édition des blocs, studio | à revoir |
+| [Notifications](../../pages/en/notifications.tsx) | Cloche, « Tout voir » | Reçues, Historique | vide, remplie, piles, filtrée | à revoir |
 
 ## Compte
 

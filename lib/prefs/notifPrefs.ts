@@ -1,41 +1,75 @@
 /**
- * In-app notification preferences (local, per-device).
- *
- * Same pattern as lib/prefs/syncPrefs.ts: a single localStorage key, a
- * CustomEvent for same-tab notification, and a hook returning the live value.
- *
- * Each toggle gates one of the notification kinds computed in
- * lib/notifications/computeNotifications.ts. When a toggle is off, that kind is
- * simply not emitted (so it also doesn't count toward the unread badge).
+ * Quelles notifications on veut (docs/NOTIFICATIONS.md). Range avec les reglages du compte
+ * (lib/list/cloudSync, categorie `prefs`) : le meme choix sur tous les appareils. ALLUMER les
+ * alertes du systeme, au contraire, se fait appareil par appareil (lib/notifications/push).
  */
-
 import { useEffect, useState } from "react";
+import type { Genre } from "@/lib/notifications/types";
 
 export type NotifPrefs = {
-  /** A CURRENT anime has aired episodes beyond your progress. */
+  /** Nouvel episode d'une serie regardee recemment. */
   newEpisode: boolean;
-  /** A COMPLETED anime has a sequel you don't have in your list. */
+  /** Suite SORTIE d'un anime termine. */
   nextSeason: boolean;
-  /** Nudge to pick back up an anime you stalled on a while ago. */
+  /** Un anime de la liste « A voir » commence. */
+  planned: boolean;
+  /** Saison terminee, il reste des episodes. */
+  complete: boolean;
+  friends: boolean;
+  /** Suite annoncee, pas encore sortie. */
+  announced: boolean;
+  /** Vieille suite jamais vue. */
+  oldSequel: boolean;
   resume: boolean;
+  /** « Regardee recemment », en jours ; 0 = toujours. */
+  recentDays: number;
 };
 
 export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
   newEpisode: true,
   nextSeason: true,
-  resume: true,
+  planned: true,
+  complete: true,
+  friends: true,
+  announced: false,
+  oldSequel: false,
+  resume: false,
+  recentDays: 30,
 };
+export const RECENT_CHOICES = [7, 14, 30, 90, 0];
+
+const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays">>> = {
+  episode: "newEpisode",
+  "episode-vf": "newEpisode",
+  finale: "newEpisode",
+  report: "newEpisode",
+  "suite-debut": "nextSeason",
+  "suite-annoncee": "announced",
+  "suite-date": "announced",
+  derive: "announced",
+  "suite-existe": "oldSequel",
+  "avoir-debut": "planned",
+  "saison-complete": "complete",
+  "ami-demande": "friends",
+  "ami-accepte": "friends",
+  "ami-invite": "friends",
+  reprendre: "resume",
+};
+export function genreVoulu(g: Genre, p: NotifPrefs): boolean {
+  const k = PREF_DE[g];
+  return !k || p[k];
+}
 
 const KEY = "aniscroll:notifPrefs";
 export const NOTIF_PREFS_EVENT = "aniscroll:notifPrefs:change";
+/** Version 2 (24/12/2026, Luc) : « A reprendre » repasse sur Non, meme allume avant. */
+const V = 2;
 
 export function getNotifPrefs(): NotifPrefs {
   if (typeof window === "undefined") return DEFAULT_NOTIF_PREFS;
   try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULT_NOTIF_PREFS;
-    // Merge over defaults so a stored object missing a newer field is safe.
-    return { ...DEFAULT_NOTIF_PREFS, ...JSON.parse(raw) };
+    const { v, ...lu } = JSON.parse(window.localStorage.getItem(KEY) || "{}");
+    return { ...DEFAULT_NOTIF_PREFS, ...lu, ...(v === V ? {} : { resume: false }) };
   } catch {
     return DEFAULT_NOTIF_PREFS;
   }
@@ -45,7 +79,7 @@ export function setNotifPrefs(patch: Partial<NotifPrefs>): NotifPrefs {
   const next = { ...getNotifPrefs(), ...patch };
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
+      window.localStorage.setItem(KEY, JSON.stringify({ ...next, v: V }));
     } catch {
       /* best-effort */
     }

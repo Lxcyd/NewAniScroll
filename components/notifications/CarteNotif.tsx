@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import FramedAvatar from "@/components/profile/FramedAvatar";
-import { aTaille, couleurDe } from "@/lib/notifications/style";
+import { aTaille, couleurDe, fondDe, grandeAffiche } from "@/lib/notifications/style";
 import { gros, mots, type PrefTitre } from "@/lib/notifications/textes";
 import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
 
@@ -49,7 +49,7 @@ const secours = (url?: string | null) => (e: React.SyntheticEvent<HTMLImageEleme
 const Affiche = ({ o, l, h, className = "" }: { o?: Oeuvre; l: number; h: number; className?: string }) => (
   <span className={`block shrink-0 overflow-hidden rounded-[10px] bg-white/10 shadow-[0_6px_18px_rgba(0,0,0,.55)] ring-1 ring-white/15 ${className}`} style={{ width: l, height: h }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {o?.affiche && <img src={aTaille(o.affiche, l * 2, h * 2)} alt="" width={l} height={h} loading="lazy" decoding="async" onError={secours(o.affiche)} className="h-full w-full object-cover" />}
+    {o?.affiche && <img src={aTaille(o.affiche, l * 3, h * 3)} alt="" width={l} height={h} loading="lazy" decoding="async" onError={secours(o.affiche)} className="h-full w-full object-cover" />}
   </span>
 );
 
@@ -73,8 +73,13 @@ function Visuel({ n }: { n: Notif }) {
         </span>
       </span>
     );
-  /* La saison terminee depasse derriere la nouvelle ; plusieurs sorties, en eventail. */
-  const derriere = (n.avant ? [n.avant] : n.autres ?? []).slice(0, 2);
+  if (n.genre === "bienvenue")
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img src={n.oeuvre?.affiche ?? "/icon-192.png"} alt="" width={76} height={76} className="mt-1 h-[76px] w-[76px] shrink-0 self-start rounded-[18px] shadow-[0_6px_18px_rgba(0,0,0,.55)]" />
+    );
+  /* Plusieurs sorties, en eventail. Jamais la saison d'avant derriere sa suite (Luc). */
+  const derriere = (n.autres ?? []).slice(n.oeuvre ? 0 : 1, n.oeuvre ? 2 : 3);
   if (!derriere.length) return <Affiche o={n.oeuvre} l={84} h={120} />;
   return (
     <span className="relative block h-[120px] shrink-0" style={{ width: 84 + derriere.length * 15 }}>
@@ -109,33 +114,41 @@ export default function CarteNotif({ notif: n, langue, pref, compacte, arrive, a
       </span>
     );
 
-  const fond = n.oeuvre?.banniere || n.autres?.find((o) => o.banniere)?.banniere || n.avant?.banniere;
-  /* Sans banniere : l'affiche agrandie. Le service la rend minuscule, l'agrandir la fond. */
-  const affiche = n.oeuvre?.affiche || n.autres?.[0]?.affiche;
-  const src = fond ? aTaille(fond, 960) : affiche ? aTaille(affiche, 24) : undefined;
+  const fond = n.oeuvre?.banniere || n.autres?.find((o) => o.banniere)?.banniere;
+  const affiche = grandeAffiche(n.oeuvre?.affiche || n.autres?.[0]?.affiche);
   return (
     <span
       data-carte={n.genre}
       className={`relative isolate block overflow-hidden rounded-2xl bg-[#16171f] text-left font-karla text-white ${className}`}
       style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.09)" : `inset 0 0 0 1px ${c}59` }}
     >
-      {src && (
+      {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
+          droit, a la sienne. */}
+      {fond ? (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={src} alt="" loading="lazy" decoding="async" onError={secours(fond || affiche)} className={`absolute inset-0 -z-20 h-full w-full object-cover ${lu ? "opacity-55" : ""} ${arrive ? "as-carte-avance" : ""}`} />
+        <img src={fondDe(fond)} alt="" loading="lazy" decoding="async" onError={secours(fond)} className={`absolute inset-0 -z-20 h-full w-full object-cover ${lu ? "opacity-75" : ""} ${arrive ? "as-carte-avance" : ""}`} />
+      ) : (
+        affiche && (
+          <span className={`absolute inset-y-0 right-0 -z-20 w-[52%] [mask-image:linear-gradient(90deg,transparent,#000_60%)] ${lu ? "opacity-75" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={aTaille(affiche, 460)} alt="" loading="lazy" decoding="async" onError={secours(affiche)} className="h-full w-full object-cover object-[50%_22%]" />
+          </span>
+        )
       )}
-      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,18,.95)_0%,rgba(12,13,18,.88)_48%,rgba(12,13,18,.52)_100%)]" />
+      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,18,.94)_0%,rgba(12,13,18,.8)_46%,rgba(12,13,18,.38)_100%)]" />
       {!lu && <span className="absolute inset-y-0 left-0 z-10 w-[3px]" style={{ background: c }} />}
       <span className="flex gap-3.5 p-3">
         <Visuel n={n} />
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
           <span className="flex items-baseline gap-2">
             <span className="min-w-0 truncate text-[12.5px] font-bold" style={{ color: c }}>{m.etiquette}</span>
+            {n.test && <span className="shrink-0 rounded bg-white/20 px-1.5 text-[10.5px] font-bold leading-[16px] text-white/90">Test</span>}
             {quand && <span className="ml-auto shrink-0 text-[11.5px] tabular-nums text-white/60">{quand}</span>}
           </span>
           <span className="mt-0.5 line-clamp-2 font-outfit text-[16px] font-semibold leading-[1.22] [text-wrap:balance]">{titre}</span>
           <span className="mt-1 line-clamp-2 text-[13px] leading-[1.35] text-white/80">{m.phrase}</span>
           <span className="mt-auto flex flex-wrap gap-2 pt-2">
-            {actions ?? <span className="rounded-full bg-white px-3.5 py-1 text-[12.5px] font-bold text-[#14151c]">{m.action}</span>}
+            {actions ?? <span className="rounded-full bg-white px-3.5 py-1 text-[12.5px] font-bold text-[#14151c] [text-shadow:none]">{m.action}</span>}
           </span>
         </span>
       </span>

@@ -17,6 +17,7 @@
 | Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Glisser une notice de côté | La chasse | `NoticeStack` |
+| Glisser une notification vers la gauche | L'enlève, « Annuler » 5 s. Jamais depuis le bord gauche | `notifications/Glisse` |
 | Appui sur l'onglet ouvert | Ferme la fiche ouverte, sinon remonte en haut | `BarreOnglets` |
 
 ## Le retour

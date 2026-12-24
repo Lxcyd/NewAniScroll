@@ -497,6 +497,29 @@ const CASES = [
     args: ["zzzqc", "zzzqc\uffff"],
     max: 20,
   },
+  {
+    /* La cloche, a chaque synchro : seulement ce qui a bouge. Le compte qui a la
+       plus grosse boite, tout deja lu : le cas de presque toutes les lectures. */
+    name: "cloche, rien de neuf (lisBoite)",
+    db: "notifs",
+    optional: true,
+    source: ["lib/db/boite.ts", "FROM boite WHERE user_id = ? AND maj > ? LIMIT 400"],
+    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, maj FROM boite
+          WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND maj > ? LIMIT 400`,
+    args: [Date.now()],
+    max: 10,
+  },
+  {
+    /* Un appareil neuf : toute la boite, bornee a 200 lignes par le menage. */
+    name: "cloche, appareil neuf (lisBoite)",
+    db: "notifs",
+    optional: true,
+    source: ["lib/db/boite.ts", "const GARDE_MAX = 200;"],
+    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, maj FROM boite
+          WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND maj > ? LIMIT 400`,
+    args: [0],
+    max: 450,
+  },
 ];
 
 let failed = 0;

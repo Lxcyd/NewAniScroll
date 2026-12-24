@@ -1,0 +1,147 @@
+import { usersDb } from "./turso-users";
+import { notifsDb } from "./turso-notifs";
+import { pickAvatar } from "@/lib/auth/avatar";
+import { profileHref } from "@/lib/profile/href";
+import { GENRES, familleDe, type Notif, type Oeuvre } from "@/lib/notifications/types";
+import type { Recu } from "@/lib/notifications/boite";
+
+/**
+ * La boite des notifications, cote serveur (client : lib/notifications/boite.ts). Chaque
+ * ecriture date la ligne (`maj`) ; un appareil ne relit que ce qui a bouge depuis sa derniere
+ * lecture : le plus souvent, aucune ligne.
+ *
+ * Aucun nom ici : un ami est range par son identifiant interne, son nom est relu dans la base
+ * des comptes au moment de montrer la carte.
+ */
+export const LOT = 60;
+const JOUR = 86_400_000;
+const GARDE_MS = 60 * JOUR;
+const GARDE_MAX = 200;
+const CLE = /^[a-z][a-z-]*:[\w:.-]{1,80}$/;
+
+const texte = (s: unknown, max: number) => (typeof s === "string" && s ? s.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max) : null);
+const entier = (x: unknown, max = 100_000) => (Number.isInteger(x) && (x as number) >= 0 && (x as number) <= max ? (x as number) : undefined);
+const image = (u: unknown) => (typeof u === "string" && u.length <= 500 && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null);
+function oeuvre(o: any): Oeuvre | undefined {
+  const id = entier(o?.id, 10_000_000);
+  if (!id) return undefined;
+  return { id, titre: { english: texte(o.titre?.english, 200), romaji: texte(o.titre?.romaji, 200) }, affiche: image(o.affiche), banniere: image(o.banniere) };
+}
+/** Ce qu'un navigateur a le droit de ranger, dans SA boite : ses sorties, jamais un ami ni un lien. */
+function propre(n: any): Notif | null {
+  if (!n || typeof n.genre !== "string" || !Object.hasOwn(GENRES, n.genre)) return null;
+  const genre = n.genre as Notif["genre"];
+  const o = oeuvre(n.oeuvre);
+  if (!o || ["ami", "accueil"].includes(familleDe(genre))) return null;
+  const avant = oeuvre(n.avant);
+  return { cle: "", genre, creeLe: 0, oeuvre: o, ep: entier(n.ep), n: entier(n.n), ...(avant ? { avant: { id: avant.id, titre: avant.titre } } : {}) };
+}
+const moment = (x: unknown, now: number) => (typeof x === "number" && x > now - GARDE_MS ? Math.min(Math.floor(x), now) : null);
+
+export async function lisBoite(userId: string, depuis: number): Promise<Recu | null> {
+  const db = await notifsDb();
+  if (!db) return null;
+  /* Deux secondes de recouvrement : une ecriture en vol pendant la lecture serait perdue. */
+  const jusque = Date.now() - 2000;
+  const r = await db.execute({
+    sql: "SELECT cle, genre, donnees, cree_le, lu_le, retire_le, maj FROM boite WHERE user_id = ? AND maj > ? LIMIT 400",
+    args: [userId, depuis],
+  });
+  const lignes: Recu["lignes"] = [];
+  const amis = new Map<string, Notif[]>();
+  for (const x of r.rows) {
+    const cle = String(x.cle);
+    let n: Notif | null = null;
+    if (x.donnees) {
+      n = { ...JSON.parse(String(x.donnees)), cle, genre: x.genre, creeLe: Number(x.cree_le), luLe: x.lu_le == null ? null : Number(x.lu_le) } as Notif;
+      const id = (n as any).de as string | undefined;
+      if (id) amis.set(id, [...(amis.get(id) ?? []), n]);
+      delete (n as any).de;
+    }
+    if (n || depuis > 0) lignes.push({ cle, n, retire: x.retire_le == null ? null : Number(x.retire_le), maj: Number(x.maj) });
+  }
+  if (amis.size) {
+    const ids = [...amis.keys()];
+    const u = await (await usersDb())?.execute({
+      sql: `SELECT id, tag, username, anilist_name, avatar_url, anilist_avatar_url FROM users WHERE id IN (${ids.map(() => "?").join(",")}) AND status = 'active'`,
+      args: ids,
+    });
+    for (const a of u?.rows ?? []) {
+      const nom = String(a.anilist_name || a.username || `Guest#${a.tag}`);
+      for (const n of amis.get(String(a.id)) ?? []) {
+        n.ami = { nom, tag: String(a.tag), avatar: pickAvatar({ avatarUrl: a.avatar_url, anilistAvatarUrl: a.anilist_avatar_url }) };
+        n.lien = n.genre === "ami-demande" ? "/en/profile/me#friends" : profileHref({ name: nom, tag: a.tag });
+      }
+    }
+  }
+  // Un compte supprime depuis : sa carte n'a plus de nom a montrer.
+  for (const l of lignes) if (l.n && familleDe(l.n.genre) === "ami" && !l.n.ami) l.n = null;
+  return { jusque, lignes };
+}
+
+/** `false` : base absente. */
+export async function rangeBoite(userId: string, lignes: unknown[]): Promise<boolean> {
+  const db = await notifsDb();
+  if (!db) return false;
+  const now = Date.now();
+  let neuves = false;
+  const ops = lignes.slice(0, LOT).flatMap((l: any) => {
+    if (typeof l?.cle !== "string" || !CLE.test(l.cle)) return [];
+    const lu = moment(l.lu, now);
+    const retire = moment(l.retire, now);
+    const n = l.n && !l.cle.startsWith("test:") ? propre(l.n) : null;
+    if (!n) return [{ sql: "UPDATE boite SET lu_le = COALESCE(lu_le, ?), retire_le = ?, maj = ? WHERE user_id = ? AND cle = ?", args: [lu, retire, now, userId, l.cle] }];
+    neuves = true;
+    const { cle: _c, genre, creeLe: _d, ...d } = n;
+    return [
+      {
+        sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(user_id, cle) DO UPDATE SET donnees = excluded.donnees, lu_le = COALESCE(boite.lu_le, excluded.lu_le),
+                retire_le = COALESCE(boite.retire_le, excluded.retire_le), maj = excluded.maj`,
+        args: [userId, l.cle, genre, d.oeuvre!.id, JSON.stringify(d), moment(l.n.creeLe, now) ?? now, lu, retire, now],
+      },
+    ];
+  });
+  if (!ops.length) return true;
+  await db.batch(neuves ? [...ops, ...menage(userId, now)] : ops, "write");
+  return true;
+}
+
+/** 60 jours et 200 lignes au plus, au moment d'en ajouter. */
+const menage = (userId: string, now: number) => [
+  { sql: "DELETE FROM boite WHERE user_id = ? AND cree_le < ?", args: [userId, now - GARDE_MS] },
+  { sql: "DELETE FROM boite WHERE user_id = ? AND cree_le < (SELECT cree_le FROM boite WHERE user_id = ? ORDER BY cree_le DESC LIMIT 1 OFFSET ?)", args: [userId, userId, GARDE_MAX - 1] },
+];
+
+/** Une notification ecrite par le serveur. `de` = l'identifiant interne d'un ami. */
+export async function depose(userId: string, n: Notif, o: { de?: string; retire?: number | null } = {}): Promise<void> {
+  const db = await notifsDb();
+  if (!db) return;
+  const { cle, genre, creeLe, luLe, ...d } = n;
+  const now = Date.now();
+  await db.batch(
+    [
+      {
+        sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(user_id, cle) DO UPDATE SET genre = excluded.genre, donnees = excluded.donnees, cree_le = excluded.cree_le,
+                lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj`,
+        args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now],
+      },
+      ...menage(userId, now),
+    ],
+    "write",
+  );
+}
+
+export async function retireDeBoite(userId: string, cle: string): Promise<void> {
+  const now = Date.now();
+  await (await notifsDb())?.execute({ sql: "UPDATE boite SET retire_le = COALESCE(retire_le, ?), lu_le = COALESCE(lu_le, ?), maj = ? WHERE user_id = ? AND cle = ?", args: [now, now, now, userId, cle] });
+}
+
+/** Vides et non supprimees : les autres appareils doivent l'apprendre. Le menage les emporte. */
+export async function effaceTests(userId: string): Promise<boolean> {
+  const db = await notifsDb();
+  if (!db) return false;
+  await db.execute({ sql: "UPDATE boite SET donnees = '', maj = ? WHERE user_id = ? AND cle >= 'test:' AND cle < 'test;' AND donnees != ''", args: [Date.now(), userId] });
+  return true;
+}

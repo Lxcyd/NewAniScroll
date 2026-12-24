@@ -8,6 +8,7 @@ export const COULEURS: Record<Famille, string> = {
   avoir: "#FFBE5C",
   ami: "#56D6A4",
   resume: "#BBA2FF",
+  accueil: "#FF5D78",
 };
 export const couleurDe = (g: Genre) => COULEURS[familleDe(g)];
 
@@ -16,3 +17,12 @@ export function aTaille(url: string | null | undefined, w: number, h?: number): 
   const u = wsrvUrl(url);
   return u ? `${u}&w=${w}${h ? `&h=${h}&fit=cover&a=top` : ""}` : url || undefined;
 }
+
+/** Le fond d'une carte : une banniere AniList fait 1900 x 400, on en garde toute la hauteur
+    (nette jusqu'a 3 pixels par point), recadree au centre. */
+export const fondDe = (url: string | null | undefined): string | undefined => {
+  const u = wsrvUrl(url);
+  return u ? `${u}&w=1200&h=400&fit=cover&a=center` : url || undefined;
+};
+/** AniList range la meme affiche en 230 et en 460 px de large. */
+export const grandeAffiche = (url?: string | null) => url?.replace("/cover/medium/bx", "/cover/large/bx") || null;

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import AdaptiveDialog, { DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog";
+import AdaptiveDialog, { DIALOG_OVERLAY_FICHE, DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog";
 
 /** Les gestes a faire hors du site, appareil par appareil : installer sur iPhone, ou lever
     un blocage. */
@@ -27,7 +27,7 @@ export default function GuideNotifs({ guide, onClose }: { guide: Guide | null; o
   const g = guide ?? "ios";
   const titre = t(`settings.notif.push.g.${g === "ios" ? "iosTitre" : "refusTitre"}`);
   return (
-    <AdaptiveDialog open={!!guide} onClose={onClose} label={titre} sheetTitle={titre} escape panelClassName={`${DIALOG_PANEL} !max-w-md`}>
+    <AdaptiveDialog open={!!guide} onClose={onClose} label={titre} sheetTitle={titre} escape overlayClassName={DIALOG_OVERLAY_FICHE} panelClassName={`${DIALOG_PANEL} !max-w-md`}>
       <h3 className="mb-4 font-outfit text-lg font-semibold max-lg:hidden">{titre}</h3>
       <ol className="space-y-1" data-guide={g}>
         {Array.from({ length: PAS[g] }, (_, i) => {

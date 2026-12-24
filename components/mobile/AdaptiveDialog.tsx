@@ -32,6 +32,8 @@ type Props = {
 
 export const DIALOG_OVERLAY =
   "as-overlay fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4";
+/** Par-dessus une fiche ouverte (z 9991), pour une fenetre qui s'ouvre toute seule. */
+export const DIALOG_OVERLAY_FICHE = DIALOG_OVERLAY.replace("z-[100] ", "z-[10000] ");
 export const DIALOG_PANEL = "as-dialog w-full max-w-sm rounded-xl bg-secondary ring-1 ring-white/10 p-6";
 
 export default function AdaptiveDialog({

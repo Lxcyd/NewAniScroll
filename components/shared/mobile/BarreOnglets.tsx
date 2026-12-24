@@ -45,7 +45,7 @@ function Barre() {
   // `useSearch()` peut rendre `undefined` : les pages d'erreur
   // sont hors du fournisseur. On ne fait pas tomber la barre pour un bouton.
   const search = useSearch();
-  const { unreadCount } = useNotifications();
+  const { nonLues: unreadCount } = useNotifications();
   const [menu, setMenu] = useState(false);
   /** L'anime a l'ecran quand le menu s'ouvre, pour « Signaler un probleme ». */
   const [report, setReport] = useState<AnimeReportContext | null>(null);

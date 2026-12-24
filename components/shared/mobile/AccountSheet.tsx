@@ -122,6 +122,7 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
           <Link href="/en/schedule" className={TUILE}>{tuile(CalendarDaysIcon, t("nav.schedule"))}</Link>
           <NotificationBell
             onNavigate={onClose}
+            onAuth={() => onAuth("signin")}
             trigger={(ouvre, nonLus) => (
               <button type="button" onClick={ouvre} className={TUILE}>
                 {tuile(BellIcon, t("notifications.title"))}

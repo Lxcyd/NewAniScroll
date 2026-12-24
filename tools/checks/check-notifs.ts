@@ -1,0 +1,95 @@
+// CE QUE LA CLOCHE SIGNALE (lib/notifications/regles.ts).
+//   npx tsx tools/checks/check-notifs.ts        (aucun reseau, aucune base)
+import assert from "node:assert/strict";
+import { faits, perimees, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
+import { chargeDe, lienDe, mots } from "@/lib/notifications/textes";
+import { GENRES, type Genre, type Notif } from "@/lib/notifications/types";
+import { DEFAULT_NOTIF_PREFS as D, type NotifPrefs } from "@/lib/prefs/notifPrefs";
+import { remplissage } from "@/lib/notifications/essais";
+
+const J = 86_400_000;
+const T = 1_800_000_000_000;
+const o = (id: number) => ({ id, titre: { romaji: `A${id}` } });
+const e = (id: number, statut: string, vus: number, jours: number | null = 1): Entree => ({ statut, vus, activite: jours == null ? null : T - jours * J, oeuvre: o(id) });
+const air = (sortis: number | null, debut = 40): Fiche => ({ statut: "RELEASING", episodes: 12, sortis, debut: T - debut * J });
+const suite = (statut: string, debut: number | null): Suite => ({ oeuvre: o(9), fiche: { statut, episodes: 12, sortis: null, debut: debut == null ? null : T - debut * J } });
+const cles = (x: { l?: Entree[]; f?: [number, Fiche][]; s?: [number, Suite | null][]; suivis?: Suivi[]; r?: Partial<NotifPrefs> }) =>
+  faits({ entrees: x.l ?? [], suivis: x.suivis ?? [], fiches: new Map(x.f ?? []), suites: new Map(x.s ?? []), reglages: { ...D, ...x.r }, maintenant: T }).map((n) => n.cle);
+let n = 0;
+const est = (vu: unknown, attendu: unknown, quoi: string) => (n++, assert.deepEqual(vu, attendu, quoi));
+
+/* Les reglages d'office demandes par Luc le 24/12/2026. */
+est([D.newEpisode, D.nextSeason, D.announced, D.resume, D.oldSequel, D.recentDays], [true, true, false, false, false, 30], "reglages d'office");
+
+/* Nouvel episode */
+const un = (jours: number | null, r?: Partial<NotifPrefs>) => cles({ l: [e(1, "CURRENT", 7, jours)], f: [[1, air(8)]], r });
+est(un(1), ["episode:1:8"], "regardee hier");
+est(un(29), ["episode:1:8"], "il y a 29 jours");
+est(un(31), [], "il y a 31 jours");
+est(un(31, { recentDays: 90 }), ["episode:1:8"], "31 jours, reglee sur 3 mois");
+est(un(8, { recentDays: 7 }), [], "8 jours, reglee sur 1 semaine");
+est(un(900, { recentDays: 0 }), ["episode:1:8"], "toujours");
+est(un(null), [], "import sans date de visionnage : inconnue, donc rien");
+est(un(1, { newEpisode: false }), [], "eteint");
+est(cles({ l: [e(1, "CURRENT", 8)], f: [[1, air(8)]] }), [], "deja vu");
+est(cles({ l: [e(1, "CURRENT", 5)], f: [[1, air(8)]] }), ["episode:1:8"], "3 de retard : encore par episode");
+est(cles({ l: [e(1, "CURRENT", 4)], f: [[1, air(8)]] }), ["episode:1:retard"], "4 de retard : une seule carte");
+est(cles({ l: [e(1, "CURRENT", 4)], f: [[1, air(9)]] }), ["episode:1:retard"], "et la meme la semaine suivante");
+est(cles({ l: [e(1, "CURRENT", 7)], f: [[1, air(null)]] }), [], "diffusion inconnue");
+est(cles({ l: [e(1, "PAUSED", 7)], f: [[1, air(8)]] }), [], "en pause");
+est(cles({ suivis: [{ depuis: 8, oeuvre: o(1) }], f: [[1, air(8)]] }), ["episode:1:8"], "suivie, hors de la liste");
+est(cles({ suivis: [{ depuis: 9, oeuvre: o(1) }], f: [[1, air(8)]] }), [], "suivie, pas encore sorti");
+est(cles({ l: [e(1, "CURRENT", 7, 400)], suivis: [{ depuis: 2, oeuvre: o(1) }], f: [[1, air(8)]] }), ["episode:1:8"], "suivie : passe malgre la duree, une fois");
+
+/* Suites */
+const s = (x: Suite | null, r?: Partial<NotifPrefs>, l: Entree[] = []) => cles({ l: [e(1, "COMPLETED", 12, 300), ...l], s: [[1, x]], r });
+est(s(suite("NOT_YET_RELEASED", null)), [], "Chainsaw Man 2027 : rien d'office");
+est(s(suite("NOT_YET_RELEASED", -400), { announced: true }), ["annonce:9"], "annoncee, si on le demande");
+est(s(suite("RELEASING", 3)), ["suite:9"], "sortie il y a 3 jours");
+est(s(suite("RELEASING", -1)), [], "marquee en diffusion, mais demain");
+est(s(suite("FINISHED", 59)), ["suite:9"], "59 jours");
+est(s(suite("FINISHED", 61)), [], "61 jours : vieille");
+est(s(suite("FINISHED", 61), { oldSequel: true }), ["existe:9"], "vieille, si on le demande");
+est(s(suite("RELEASING", 3), {}, [e(9, "PLANNING", 0)]), [], "deja dans la liste");
+est(s(suite("CANCELLED", null), { oldSequel: true }), [], "annulee");
+est(s(null), [], "pas de suite");
+est(cles({ l: [e(1, "COMPLETED", 12), e(2, "COMPLETED", 12)], s: [[1, suite("RELEASING", 3)], [2, suite("RELEASING", 3)]] }), ["suite:9"], "une suite pour deux animes : une carte");
+
+/* A voir, saison complete */
+est(cles({ l: [e(1, "PLANNING", 0, null)], f: [[1, air(1, 2)]] }), ["avoir:1"], "A voir commence");
+est(cles({ l: [e(1, "PLANNING", 0, null)], f: [[1, air(0, -2)]] }), [], "pas encore");
+est(cles({ l: [e(21, "PLANNING", 0, null)], f: [[21, air(1160, 9000)]] }), [], "One Piece dans A voir : pas une nouvelle");
+const fini = (jours: number): Fiche => ({ statut: "FINISHED", episodes: 12, sortis: 12, debut: T - 100 * J, fin: T - jours * J });
+est(cles({ l: [e(1, "PLANNING", 0, null)], f: [[1, fini(2)]] }), ["complete:1"], "saison finie, a voir");
+est(cles({ l: [e(1, "CURRENT", 9)], f: [[1, fini(2)]] }), ["complete:1"], "saison finie, il en reste");
+est(cles({ l: [e(1, "CURRENT", 12)], f: [[1, fini(2)]] }), [], "finie et vue");
+est(cles({ l: [e(1, "PLANNING", 0, null)], f: [[1, fini(20)]] }), [], "finie il y a 20 jours");
+
+/* A reprendre */
+est(cles({ l: [e(1, "PAUSED", 5, 60)] }), [], "a reprendre : eteint d'office");
+est(cles({ l: [e(1, "PAUSED", 5, 60)], r: { resume: true } }), ["reprendre:1"], "allume");
+est(cles({ l: [e(1, "PAUSED", 5, 3)], r: { resume: true } }), [], "trop tot");
+
+/* Ce qui ne dit plus rien s'en va */
+const c = (genre: Genre, id: number, x: Partial<Notif> = {}): Notif => ({ cle: `${genre}:${id}:${x.ep ?? ""}`, genre, creeLe: T, oeuvre: o(id), ...x });
+est(perimees([c("episode", 1, { ep: 8 })], [], [e(1, "CURRENT", 8)]), ["episode:1:8"], "episode vu entre-temps");
+est(perimees([c("episode", 1, { ep: 8 })], [], [e(1, "CURRENT", 7)]), [], "pas encore vu, AniList muet : elle reste");
+est(perimees([c("episode", 1, { ep: 8 })], [c("episode", 1, { ep: 9 })], [e(1, "CURRENT", 7)]), ["episode:1:8"], "remplacee par la suivante");
+est(perimees([c("episode", 1, { ep: 8 })], [c("episode", 2, { ep: 9 })], []), [], "un autre anime ne la remplace pas");
+est(perimees([c("episode", 1, { ep: 8, test: true })], [], [e(1, "CURRENT", 20)]), [], "les tests restent");
+est(perimees([c("suite-debut", 9, { ep: 1 })], [], [e(9, "CURRENT", 1)]), ["suite-debut:9:1"], "suite commencee");
+
+/* Chaque genre a ses mots et une adresse du site, dans les deux langues. */
+for (const genre of Object.keys(GENRES) as Genre[])
+  for (const l of ["fr", "en"] as const) {
+    const x = c(genre, 1, { ep: 2, n: 12, ami: { nom: "Haru", tag: "0" } });
+    const m = mots(x, l);
+    assert.ok(m.etiquette && m.phrase && m.action && !/undefined|null|NaN/.test(m.phrase), `${genre} ${l} : ${m.phrase}`);
+    assert.match(lienDe(x), /^\/en/);
+  }
+est(lienDe(c("reprendre", 1, { ep: 9 })).includes("10"), true, "reprendre : l'episode d'apres");
+est(lienDe({ ...c("episode", 1), lien: "//evil.example" }).startsWith("/en"), true, "jamais une autre adresse");
+const faux = remplissage(T);
+est(new Set(faux.map((x) => x.n.cle)).size, faux.length, "essais : cles uniques");
+for (const x of faux) assert.ok(Buffer.byteLength(JSON.stringify(chargeDe(x.n, "fr"))) < 3500, x.n.cle);
+console.log(`check-notifs : OK (${n} cas)`);

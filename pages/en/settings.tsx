@@ -25,7 +25,7 @@ import {
   useWatchProvider,
   AMBIENT_BLUR_MIN,
 } from "@/lib/context/watchPageProvider";
-import { useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
+import { RECENT_CHOICES, useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { useBadgePrefs, setBadgeFx } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
 import { setFichePopup, useFichePopup } from "@/lib/prefs/fichePopup";
@@ -59,7 +59,7 @@ const importExport = () => import("@/lib/list/importExport");
 const syncEngine = () => import("@/lib/list/syncEngine");
 import { useLocalList, clearLocalList } from "@/lib/list/localList";
 import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   LanguageIcon,
   PlayCircleIcon,
@@ -1250,24 +1250,36 @@ export default function Settings() {
             <p className="text-white/60 text-sm mb-4">{t("settings.notif.desc")}</p>
             <PanneauPush />
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
-              <Toggle
-                label={t("settings.notif.newEpisode")}
-                desc={t("settings.notif.newEpisodeDesc")}
-                checked={notifPrefs.newEpisode}
-                onChange={(v) => setNotifPrefs({ newEpisode: v })}
-              />
-              <Toggle
-                label={t("settings.notif.nextSeason")}
-                desc={t("settings.notif.nextSeasonDesc")}
-                checked={notifPrefs.nextSeason}
-                onChange={(v) => setNotifPrefs({ nextSeason: v })}
-              />
-              <Toggle
-                label={t("settings.notif.resume")}
-                desc={t("settings.notif.resumeDesc")}
-                checked={notifPrefs.resume}
-                onChange={(v) => setNotifPrefs({ resume: v })}
-              />
+              {(["newEpisode", "nextSeason", "planned", "complete", "friends", "announced", "oldSequel", "resume"] as const).map((k) => (
+                <Fragment key={k}>
+                  <Toggle
+                    label={t(`settings.notif.${k}`)}
+                    desc={t(`settings.notif.${k}Desc`)}
+                    checked={notifPrefs[k]}
+                    onChange={(v) => setNotifPrefs({ [k]: v })}
+                  />
+                  {k === "newEpisode" && notifPrefs.newEpisode && (
+                    <div className="py-3" data-recent="">
+                      <div className="text-sm font-medium">{t("settings.notif.recent")}</div>
+                      <div className="mt-0.5 text-xs text-white/50">{t("settings.notif.recentDesc")}</div>
+                      <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label={t("settings.notif.recent")}>
+                        {RECENT_CHOICES.map((j) => (
+                          <button
+                            key={j}
+                            type="button"
+                            role="radio"
+                            aria-checked={notifPrefs.recentDays === j}
+                            onClick={() => setNotifPrefs({ recentDays: j })}
+                            className={`min-h-[36px] rounded-full px-3.5 text-[13px] font-semibold transition max-lg:min-h-[44px] ${notifPrefs.recentDays === j ? "bg-action text-white" : "bg-white/10 text-white/75 hover:bg-white/15"}`}
+                          >
+                            {t(`settings.notif.jours${j}`)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </Fragment>
+              ))}
             </div>
             <p className="text-white/40 text-xs mt-3">{t("settings.notif.note")}</p>
           </section>

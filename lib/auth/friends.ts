@@ -22,7 +22,10 @@
  */
 
 import type { Row } from "@libsql/client";
+import crypto from "node:crypto";
+import { depose, retireDeBoite } from "../db/boite";
 import { usersDb as db } from "../db/turso-users";
+import { waitUntil } from "../http/waitUntil";
 import { pickAvatar } from "./avatar";
 import { profileHref } from "../profile/href";
 import { visibilityOf } from "../profile/visibility";
@@ -163,6 +166,14 @@ export async function relation(userId: string, tag: string): Promise<FriendState
   return (r.rows[0]?.state as FriendState | "blocked") ?? "none";
 }
 
+/* La cloche de l'autre (lib/db/boite.ts). L'identifiant interne ne sort pas : la cle en est
+   une empreinte. Une panne la-bas ne fait jamais echouer une demande. */
+const cleAmi = (quoi: "demande" | "accepte", qui: string) => `ami:${quoi}:${crypto.createHash("sha256").update(qui).digest("hex").slice(0, 20)}`;
+const cloche = (p: Promise<unknown>) => waitUntil(p.catch((e) => console.error("[cloche ami]", e?.message)));
+const previens = (a: string, de: string, quoi: "demande" | "accepte") =>
+  cloche(depose(a, { cle: cleAmi(quoi, de), genre: `ami-${quoi}`, creeLe: Date.now() }, { de }));
+const plusRien = (a: string, de: string) => cloche(Promise.all([retireDeBoite(a, cleAmi("demande", de)), retireDeBoite(a, cleAmi("accepte", de))]));
+
 export type FriendAction = "request" | "accept" | "remove" | "block" | "unblock";
 
 /**
@@ -205,6 +216,8 @@ export async function act(
       ],
       "write",
     );
+    plusRien(userId, other);
+    plusRien(other, userId);
     return "blocked";
   }
   if (action === "unblock") {
@@ -234,6 +247,10 @@ export async function act(
 
   if (action === "remove") {
     await client.batch(dropPair, "write");
+    if (cur) {
+      plusRien(userId, other);
+      plusRien(other, userId);
+    }
     return "none";
   }
 
@@ -261,7 +278,11 @@ export async function act(
       ],
       "write",
     );
-    if (res[0].rowsAffected) return "friend";
+    if (res[0].rowsAffected) {
+      cloche(retireDeBoite(userId, cleAmi("demande", other)));
+      previens(other, userId, "accepte");
+      return "friend";
+    }
     return ((await relation(userId, tag)) as FriendState | "none" | null) ?? "none";
   }
 
@@ -296,6 +317,7 @@ export async function act(
   );
   /* L'autre a demandé au même instant : sa demande est passée la première. */
   if (!ins[0].rowsAffected) return ((await relation(userId, tag)) as FriendState | "none" | null) ?? "none";
+  if (!blockedMe) previens(other, userId, "demande");
   return "out";
 }
 

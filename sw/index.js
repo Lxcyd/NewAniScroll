@@ -45,7 +45,7 @@ async function recoit(event) {
     renotify: !!c.tag,
     timestamp: Date.now(),
     actions: c.actions || [],
-    data: { lien: interne(c.lien) },
+    data: { lien: interne(c.lien), cle: c.notif && c.notif.cle },
   });
 }
 
@@ -60,6 +60,13 @@ const demande = (page, lien) =>
     };
     page.postMessage({ type: "ouvre", lien }, [canal.port2]);
   });
+
+/** L'app iPhone gelee ou fermee n'entend ni le message ni l'adresse d'ouverture : elle lit
+    ceci en se reveillant (PushRuntime). */
+async function note(lien, cle) {
+  const c = await caches.open("aniscroll-appui");
+  await c.put("/__appui", new Response(JSON.stringify({ lien, cle, t: Date.now() })));
+}
 
 async function ouvre(lien) {
   const pages = await fenetres();
@@ -78,5 +85,7 @@ async function ouvre(lien) {
 self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(ouvre(interne(event.notification.data && event.notification.data.lien)));
+  const d = event.notification.data || {};
+  const lien = interne(d.lien);
+  event.waitUntil(note(lien, d.cle).catch(() => {}).then(() => ouvre(lien)));
 });

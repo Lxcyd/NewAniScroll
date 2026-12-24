@@ -3,21 +3,18 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
+import { enleve, marqueLues } from "@/lib/notifications/boite";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { usePresence } from "@/lib/hooks/usePresence";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
-import CarteNotif from "@/components/notifications/CarteNotif";
-import { etatPush, proposePush } from "@/lib/notifications/push";
-import { lienDe } from "@/lib/notifications/textes";
-import { versCarte } from "@/lib/notifications/versCarte";
+import ListeNotifs from "@/components/notifications/ListeNotifs";
+import { etatPush, proposePush, VEUT } from "@/lib/notifications/push";
 
 /**
- * NavBar bell — in-app notifications (new episodes + resume reminders).
- * Computed client-side from the local list + AniList airing schedule; push is
- * separate (docs/NOTIFICATIONS.md).
- * The dropdown closes on outside click / Escape, and opening it marks all
- * current notifications as read (clears the unread badge).
+ * LA CLOCHE (docs/NOTIFICATIONS.md) : ce qu'on n'a pas encore enleve, comme le centre de
+ * notifications d'un telephone. L'historique et le reste sont dans « Tout voir ».
+ * Closes on outside click / Escape ; opening it marks everything as read.
  *
  * The panel is rendered through a portal to <body> because the navbar has a
  * `transform` (translateZ for the blur fix) — a transformed ancestor makes
@@ -29,11 +26,14 @@ type Props = {
   trigger?: (open: () => void, unread: number) => ReactNode;
   /** Une notification suivie : le menu qui la porte se ferme aussi. */
   onNavigate?: () => void;
+  /** Ouvre la connexion : allumer les notifications demande un compte. */
+  onAuth?: () => void;
 };
+const MAX_PILES = 12;
 
-export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
-  const { t, i18n } = useTranslation();
-  const { notifications, unreadCount, isRead, markAllRead } = useNotifications();
+export default function NotificationBell({ trigger, onNavigate, onAuth }: Props = {}) {
+  const { t } = useTranslation();
+  const { lignes, nonLues: unreadCount } = useNotifications();
   const { data: session } = useSession();
   const uid: string | undefined = (session as any)?.user?.uid;
   /* Ouvrir eteint la pastille, mais les nouvelles restent en evidence le temps de les lire. */
@@ -71,10 +71,10 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
 
   const toggle = () => {
     if (!open) {
-      setNeuves(new Set(notifications.filter((n) => !isRead(n.id)).map((n) => n.id)));
+      setNeuves(new Set(lignes.filter((l) => !l.n.luLe).map((l) => l.n.cle)));
       setProposable(!!uid && ["eteint", "a-installer"].includes(etatPush(uid)));
       // Opening clears the badge — the user has now seen them.
-      if (unreadCount > 0) markAllRead();
+      marqueLues(lignes.map((l) => l.n.cle));
     }
     setOpen(!open);
   };
@@ -83,32 +83,42 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
     setOpen(false);
     onNavigate?.();
   };
+  const active = () => {
+    ferme();
+    if (uid) return proposePush();
+    try {
+      localStorage.setItem(VEUT, String(Date.now()));
+    } catch {}
+    onAuth?.();
+  };
+  const accueil = lignes.some((l) => l.n.genre === "bienvenue");
   const list = (
-    <div className="space-y-2 p-2.5 max-lg:px-4" data-cloche>
-      {proposable && (
+    <div className="p-2.5 font-karla max-lg:px-4" data-cloche>
+      {proposable && !accueil && (
         <button
           type="button"
-          onClick={() => {
-            ferme();
-            proposePush();
-          }}
-          className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-left text-[13px] font-semibold transition hover:bg-white/10"
+          onClick={active}
+          data-activer=""
+          className="mb-2 flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-left text-[13px] font-semibold transition hover:bg-white/10"
         >
           {t("settings.notif.push.eteint")}
           <span className="shrink-0 text-action">{t("settings.notif.push.activer")}</span>
         </button>
       )}
-      {notifications.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-white/50">{t("notifications.empty")}</div>
-      ) : (
-        notifications.map((a) => {
-          const n = versCarte(a, !neuves.has(a.id));
-          return (
-            <Link key={a.id} href={lienDe(n)} onClick={ferme} className="block rounded-2xl transition hover:brightness-110">
-              <CarteNotif notif={n} langue={i18n.language?.startsWith("fr") ? "fr" : "en"} />
-            </Link>
-          );
-        })
+      {lignes.length === 0 && <div className="px-4 py-8 text-center text-sm text-white/50">{t("notifications.empty")}</div>}
+      <ListeNotifs lignes={lignes} neuves={neuves} max={MAX_PILES} onSuivie={ferme} onActive={active} />
+    </div>
+  );
+  /* Toujours a portee, meme sous quarante cartes. */
+  const pied = (
+    <div className="flex gap-2 font-karla">
+      <Link href="/en/notifications" onClick={ferme} data-tout="" className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-white/10 text-[14px] font-semibold transition hover:bg-white/15">
+        {t("notifications.toutVoir")}
+      </Link>
+      {lignes.length > 0 && (
+        <button type="button" data-efface="" onClick={() => enleve(lignes.map((l) => l.n.cle))} className="min-h-[44px] flex-1 rounded-xl bg-white/[0.05] text-[14px] font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">
+          {t("notifications.toutEffacer")}
+        </button>
       )}
     </div>
   );
@@ -122,7 +132,7 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
     return (
       <>
         {trigger(toggle, unreadCount)}
-        <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} contentClassName="pb-2">
+        <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} footer={pied} contentClassName="pb-2">
           {list}
           {reglages}
         </Sheet>
@@ -152,7 +162,7 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
 
       {/* Au doigt : panneau du bas, comme toute fenetre (components/mobile). */}
       {touch && (
-        <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} contentClassName="pb-2">
+        <Sheet open={open} onClose={() => setOpen(false)} title={t("notifications.title")} footer={pied} contentClassName="pb-2">
           {list}
           {reglages}
         </Sheet>
@@ -165,13 +175,14 @@ export default function NotificationBell({ trigger, onNavigate }: Props = {}) {
           <div
             ref={panelRef}
             data-state={presence.state}
-            className="as-menu origin-top-right fixed right-2 left-2 top-[var(--as-nav-h)] w-auto sm:left-auto sm:right-4 sm:w-[440px] max-h-[70vh] overflow-y-auto rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
+            className="as-menu origin-top-right fixed right-2 left-2 top-[var(--as-nav-h)] w-auto sm:left-auto sm:right-4 sm:w-[440px] max-h-[70vh] flex flex-col overflow-hidden rounded-xl bg-secondary ring-1 ring-white/10 shadow-2xl z-[10000]"
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 font-semibold text-sm">
               {t("notifications.title")}
               {reglages}
             </div>
-            {list}
+            <div className="min-h-0 overflow-y-auto overscroll-contain">{list}</div>
+            <div className="border-t border-white/10 p-2.5">{pied}</div>
           </div>,
           document.body
         )}

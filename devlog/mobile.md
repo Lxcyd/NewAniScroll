@@ -2,6 +2,24 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Notifications, lot 2 : la cloche, les règles, l'accueil
+
+- Mode d'emploi : `docs/NOTIFICATIONS.md`. Boîte partagée entre appareils, glisser pour enlever,
+  historique, page `/en/notifications`, réglages par type, faux contenus d'essai.
+- **Aucun lien vers une fiche ne marchait dans un panneau.** `Sheet` arrête la propagation, et
+  `popupLinks` y lisait un refus d'ouvrir. Seul `preventDefault` refuse désormais ; `stopPropagation`
+  ne compte que depuis un bouton posé dans le lien.
+- **La fenêtre « activer » ne venait pas sur PC** : sa mémoire (`aniscroll:pushProposee`) voyageait avec
+  les réglages du compte, donc l'iPhone la faisait taire partout. D'où la convention `aniscroll:ici:*`.
+- **Et elle s'ouvrait derrière la fiche sur PC** (z 100 contre 9991), en se croyant vue :
+  `DIALOG_OVERLAY_FICHE` pour une fenêtre qui s'ouvre toute seule.
+- **Badges regagnés à chaque connexion** : jugés avant l'arrivée de ceux du compte. On l'attend, 20 s au plus.
+- **Fonds flous** : bannière demandée à 200 px de haut pour 430 affichés. Taille d'origine, et l'affiche
+  nette à droite quand il n'y a pas de bannière.
+- **Piège de banc** : la première ligne de la cloche peut être la carte d'accueil, qui n'est ni en base
+  ni dans l'historique ; et la cloche s'arrête à 12 piles, compter la boîte plutôt que l'écran.
+- Pas vu : l'appui sur une alerte d'un vrai iPhone.
+
 ## 2026-12-24 — Notifications, lot 1 : le socle (iPhone, Android, PC)
 
 - Mode d'emploi : `docs/NOTIFICATIONS.md`. Abonnement, service worker, « Mes appareils », guides,

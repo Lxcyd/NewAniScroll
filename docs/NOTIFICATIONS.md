@@ -1,8 +1,45 @@
 # Notifications
 
 Une notification = un fait nouveau, sur un animé qui concerne la personne, avec quelque chose à
-faire. Le reste va dans la cloche ou n'existe pas. État : **lot 1 (socle) fait** ; l'envoi
-automatique arrive au lot 2.
+faire. État : **socle et cloche faits** ; l'envoi automatique, site fermé, est le lot suivant.
+
+## Ce qui prévient
+
+Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
+`tools/checks/check-notifs.ts` ; l'envoi automatique reprendra le même module. Réglages :
+[notifPrefs.ts](../lib/prefs/notifPrefs.ts).
+
+| Alerte | D'office |
+| --- | --- |
+| Nouvel épisode d'une série regardée depuis moins d'un mois (1 sem., 2 sem., 1 mois, 3 mois, toujours) | oui |
+| Suite **sortie** d'un animé terminé, depuis moins de 60 jours | oui |
+| Un animé « À voir » commence | oui |
+| Saison complète, il reste des épisodes | oui |
+| Demande d'ami reçue ou acceptée | oui |
+| Suite annoncée, ancienne suite, « À reprendre » | non |
+
+« Regardée » = la date du dernier épisode vu, pas celle d'un import ou d'une synchro.
+
+## La cloche
+
+- **La boîte** ([boite.ts](../lib/notifications/boite.ts)) vit sur l'appareil ; avec un compte, elle est
+  recopiée dans la table `boite` ([lib/db/boite.ts](../lib/db/boite.ts)). Lu ou enlevé ici = pareil partout.
+- **Lecture** jointe à `GET /api/v2/account/sync` : seulement ce qui a bougé. **Écriture** groupée. Aucun
+  appel de plus par page ; plafond mesuré dans `tools/turso/query-cost.mjs`.
+- 60 jours et 200 lignes par compte. Une clé enlevée ne revient jamais d'elle-même.
+- **Un navigateur ne range que ses propres sorties** : ni ami, ni lien. Un ami est rangé par son
+  identifiant interne, son nom relu dans la base des comptes à l'affichage.
+- La carte **Bienvenue** (le « 1 » de la première visite) appartient à l'appareil, jamais au compte.
+- `/en/notifications` : tout, par famille, et l'historique avec « Remettre ».
+- **Toute clé `aniscroll:ici:*` reste sur l'appareil** : la synchro du compte l'ignore.
+- L'appui sur une alerte : le service worker note l'adresse (`aniscroll-appui`), la page la lit à son
+  réveil. iOS peut geler l'app avant que le message n'arrive.
+- Remplir la cloche du seul compte inscrit : `tools/notifs/remplis.ts cloche`, ou `alertes 5`.
+
+## Reste à faire (envoi automatique)
+
+Épisode réellement disponible dans la langue choisie, heures calmes 23 h – 8 h, 5 alertes par jour au
+plus, résumé du soir, réglage par animé, invitations d'amis, VF, reports.
 
 ## Le chemin d'un push
 
@@ -56,4 +93,5 @@ Les tables se créent seules au premier appel.
 
 `tools/browser-check/notifs.mjs` contre un serveur local et des bases `file:` : droits entre deux
 comptes, vrai abonnement et vrai push par Google, site ouvert, déconnexion, guides, cartes.
-Redessiner l'image de l'essai : `tools/notifs/dessine.ts`.
+`tools/browser-check/boite.mjs` : la cloche (appuis, gestes, deux
+appareils, accueil, badges, droits). Redessiner l'image de l'essai : `tools/notifs/dessine.ts`.

@@ -5,7 +5,7 @@
  */
 
 /** La famille donne la couleur de la carte et le filtre de la cloche. */
-export type Famille = "episode" | "suite" | "avoir" | "ami" | "resume";
+export type Famille = "episode" | "suite" | "avoir" | "ami" | "resume" | "accueil";
 
 export const GENRES = {
   episode: "episode",
@@ -27,6 +27,7 @@ export const GENRES = {
   "resume-soir": "resume",
   "resume-semaine": "resume",
   reprendre: "resume",
+  bienvenue: "accueil",
 } as const satisfies Record<string, Famille>;
 
 export type Genre = keyof typeof GENRES;
@@ -58,6 +59,8 @@ export type Notif = {
   ami?: { nom: string; tag: string; avatar?: string | null; cadre?: string | null };
   /** Adresse relative, quand elle ne se deduit pas du reste (salon, demande d'ami). */
   lien?: string;
+  /** Fausse notification, pour essayer (tools/notifs, « Envoyer un essai »). */
+  test?: boolean;
 };
 
 export type Langue = "fr" | "en";

@@ -5,6 +5,7 @@ import "react-loading-skeleton/dist/skeleton.css";
    chaque regle y est sous une media query mobile, le PC ne le lit pas. */
 import "../styles/mobile.css";
 import Head from "next/head";
+import * as boite from "@/lib/notifications/boite";
 import dynamic from "next/dynamic";
 import Router, { useRouter } from "next/router";
 import RouteProgress from "@/components/shared/RouteProgress";
@@ -282,6 +283,21 @@ function SyncBootstrap() {
  * Chargé en différé : le module n'entre pas dans le bundle initial, et rien de
  * tout ceci ne tourne avant que la page soit rendue.
  */
+/** Vrai quand la synchro a depose les donnees du compte ; faux apres 20 s sans elles. */
+function badgesDuCompte(): Promise<boolean> {
+  if ((window as any).__aniscrollCloudPulled) return Promise.resolve(true);
+  return new Promise((ok) => {
+    const fini = (v: boolean) => () => {
+      clearTimeout(t);
+      window.removeEventListener("aniscroll:cloudPullDone", oui);
+      ok(v);
+    };
+    const oui = fini(true);
+    const t = setTimeout(fini(false), 20_000);
+    window.addEventListener("aniscroll:cloudPullDone", oui);
+  });
+}
+
 function BadgesBootstrap() {
   const { data: session, status } = useSession();
   const createdAt = (session as any)?.user?.createdAt as number | undefined;
@@ -304,10 +320,23 @@ function BadgesBootstrap() {
          compté depuis une date inventée. */
       badges.setAccountCreatedAt(createdAt ?? null);
       badges.setSignedIn(status === "authenticated");
+      /* Les gestes qui n'appartiennent a aucune page (sequence de touches,
+         console, changements de langue en rafale). Deux ecouteurs et un
+         intervalle qui s'eteint : rien qui tourne en continu. */
+      const { startGestures } = await import("@/lib/badges/gestures");
+      const stopGestures = startGestures();
+      stop = stopGestures;
+      /* CONNECTE : les badges du compte d'abord (24/12/2026, Luc : « AniList lie »
+         regagne a chaque connexion). La deconnexion vide la collection de
+         l'appareil ; evaluer avant que le compte l'ait rendue, c'est annoncer
+         comme neuf ce qu'il possede deja. Sans reponse (panne, conflit), on evalue
+         quand meme, mais les ETATS ci-dessous attendent la prochaine page. */
+      const complet = status !== "authenticated" || (await badgesDuCompte());
+      if (cancelled) return stopGestures();
       /* « Compte lie » se LIT sur la session : il n'y a aucun geste a
          intercepter, et le lire ici le rend retroactif pour tous ceux qui
          avaient deja lie leur compte avant que les badges existent. */
-      if (anilistLinked || hasAvatar) {
+      if (complet && (anilistLinked || hasAvatar)) {
         const { recordFlag } = await import("@/lib/badges/facts");
         if (anilistLinked) recordFlag("anilistLinked");
         /* Idem pour « Avatar » : la photo de profil est un ETAT, pas un geste.
@@ -316,11 +345,6 @@ function BadgesBootstrap() {
         if (hasAvatar) recordFlag("avatar");
       }
       const stopEval = badges.start();
-      /* Les gestes qui n'appartiennent a aucune page (sequence de touches,
-         console, changements de langue en rafale). Deux ecouteurs et un
-         intervalle qui s'eteint : rien qui tourne en continu. */
-      const { startGestures } = await import("@/lib/badges/gestures");
-      const stopGestures = startGestures();
       stop = () => { stopEval(); stopGestures(); };
     })();
     return () => {
@@ -420,6 +444,7 @@ function CloudSyncBootstrap() {
          rien a oublier, et le chunk (cloudSync + listes, file, historique,
          badges) n'est pas telecharge — c'est le cas de tout visiteur anonyme.
          La cle est recopiee de REV_KEY (lib/list/cloudSync.ts). */
+      boite.deviens(uid ?? null);
       if (!uid) {
         try {
           if (!localStorage.getItem("aniscroll:cloudRev")) return;
@@ -444,6 +469,8 @@ function CloudSyncBootstrap() {
       } catch {
         // A failed pull must not stop the pushes: the device stays the source
         // of truth and will re-pull on the next load.
+      } finally {
+        boite.synchroFinie();
       }
       if (!cancelled) stop = cloud.start();
       /* Le fil d'activité AniList (03/11/2026) : en arrière-plan, sans bloquer
