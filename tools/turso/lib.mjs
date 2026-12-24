@@ -30,6 +30,7 @@ export const DATABASES = {
   fanarts: { name: "aniscroll-fanarts", url: "TURSO_FANARTS_DATABASE_URL", token: "TURSO_FANARTS_AUTH_TOKEN" },
   admin: { name: "aniscroll-admin", url: "TURSO_ADMIN_URL", token: "TURSO_ADMIN_TOKEN" },
   users: { name: "aniscroll-users", url: "TURSO_USERS_URL", token: "TURSO_USERS_TOKEN" },
+  notifs: { name: "aniscroll-notifs", url: "TURSO_NOTIFS_URL", token: "TURSO_NOTIFS_TOKEN" },
 };
 
 const arg = (v) =>

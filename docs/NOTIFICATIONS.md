@@ -28,6 +28,10 @@ Windows dans [image.ts](../lib/notifications/image.ts). Toutes les formes : `/en
 | `NEXT_PUBLIC_VAPID_KEY` | clé publique, lue **à la compilation** |
 | `VAPID_PRIVATE_KEY` | clé privée ; **la changer désabonne tout le monde** |
 
+Les quatre sont sur le projet Vercel **dev** (Production) et dans les secrets GitHub depuis le
+24/12/2026. **La prod n'en a aucune** : y passer = les ajouter au projet prod, avec les mêmes clés.
+Les tables se créent seules au premier appel.
+
 ## Règles à ne pas casser
 
 - **La base des comptes n'est jamais lue par la tâche GitHub.** `aniscroll-notifs` ne contient ni
