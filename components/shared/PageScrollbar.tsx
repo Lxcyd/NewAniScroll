@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { barreBouge } from "@/lib/mobile/barre";
+import { barreBouge, CLE_RELEVE } from "@/lib/mobile/barre";
 
 /* LA BARRE DE LA PAGE DU PROFIL (27/11/2026, Luc). La barre native du
    navigateur reste cachée (globals.css) : celle-ci est dessinée à la main,
@@ -52,7 +52,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
 
     let hideTimer = 0;
     let hovered = false;
-    let drag: { y: number; scroll: number; dans: number; full: number; h: number } | null = null;
+    let drag: { y: number; scroll: number; dans: number; full: number; h: number; doigt: number } | null = null;
     let frame = 0;
     let suit = 0;
     let part = 0; // au doigt : ou en est la poignee sur sa course, de 0 a 1
@@ -150,7 +150,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       th.setPointerCapture(e.pointerId);
       const m = metrics();
       const dans = e.clientY - th.getBoundingClientRect().top;
-      drag = { y: e.clientY, scroll: window.scrollY, dans, full: m.full, h: m.h };
+      drag = { y: e.clientY, scroll: window.scrollY, dans, full: m.full, h: m.h, doigt: e.clientY };
       r.dataset.drag = "1";
       if (!coarse) return;
       document.documentElement.setAttribute("data-tire-barre", "");
@@ -160,14 +160,18 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       cancelAnimationFrame(suit);
       suit = requestAnimationFrame(mene);
     };
+    const suisDoigt = () => {
+      if (!drag) return;
+      const course = Math.max(1, drag.full - drag.h);
+      const y = Math.min(course, Math.max(0, drag.doigt - r.getBoundingClientRect().top - drag.dans));
+      th.style.transform = `translateY(${y}px)`;
+      part = y / course;
+    };
     const onThumbMove = (e: PointerEvent) => {
       if (!drag) return;
       if (coarse) {
-        const course = Math.max(1, drag.full - drag.h);
-        const y = Math.min(course, Math.max(0, e.clientY - r.getBoundingClientRect().top - drag.dans));
-        th.style.transform = `translateY(${y}px)`;
-        part = y / course;
-        return;
+        drag.doigt = e.clientY;
+        return suisDoigt();
       }
       const { max, full, h } = metrics();
       const to = drag.scroll + ((e.clientY - drag.y) * max) / Math.max(1, full - h);
@@ -202,7 +206,17 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     const remeasure = () => {
       if (coarse) {
         known = null;
-        if (drag) return; // sa hauteur neuve sert des l'image suivante (mene)
+        if (drag) {
+          /* La barre d'adresse d'Opera ou de Safari se replie en chemin : la course grandit
+             sous le doigt, sinon la poignee sautait au lacher. */
+          const { full } = metrics();
+          if (full !== drag.full) {
+            drag.full = full;
+            r.style.height = `${full}px`;
+            suisDoigt();
+          }
+          return; // la hauteur neuve de la page sert des l'image suivante (mene)
+        }
         edges();
       }
       schedule();
@@ -224,8 +238,17 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     th.addEventListener("pointerup", onThumbUp);
     th.addEventListener("pointercancel", onThumbUp);
     place();
+    let finReleve: (() => void) | null = null;
+    let parti = false;
+    try {
+      if (coarse && localStorage.getItem(CLE_RELEVE)) void import("@/lib/mobile/releveBarre").then((m) => !parti && (finReleve = m.poseReleve()));
+    } catch {
+      /* stockage refuse : pas de releve */
+    }
 
     return () => {
+      parti = true;
+      finReleve?.();
       ro.disconnect();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(suit);

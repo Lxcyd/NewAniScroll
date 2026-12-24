@@ -1,27 +1,27 @@
 import Head from "next/head";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { FOIS_DEFAUT, retiensFois } from "@/lib/player/trailerSobre";
+import { etatTrailer, FOIS_DEFAUT, FOIS_SOBRE, retiensFois } from "@/lib/player/trailerSobre";
 
 const TrailerVidstack = dynamic(() => import("@/components/anime/v2/TrailerVidstack"), { ssr: false });
 
 /**
- * JUSQU'OU CE TELEPHONE TIENT LA BANDE-ANNONCE AGRANDIE (24/12/2026, Luc : « ×200 »). Le
- * simulateur d'Apple ne peut pas jouer YouTube : la seule mesure possible est ici, sur le
- * vrai telephone. Chaque taille joue quelques secondes ; un repere pose avant dit, si Safari
- * ferme la page, laquelle etait de trop. La plus grande qui tient trois lancements de suite
- * est retenue pour toutes les bandes-annonces (lib/player/trailerSobre).
- * Non indexee, sans lien public.
+ * JUSQU'OU CE TELEPHONE TIENT LA BANDE-ANNONCE AGRANDIE (24/12/2026, Luc). Le simulateur
+ * d'Apple ne peut pas jouer YouTube : la seule mesure possible est ici, sur le vrai telephone.
+ * Un repere pose avant chaque taille dit, au retour, ce qui a arrete la page. SEULE une page
+ * tuee sans prevenir accuse la taille : rechargee ou quittee, elle envoie `pagehide` ; en
+ * arriere-plan, le telephone la ferme pour d'autres raisons (la premiere version accusait
+ * Safari dans tous les cas, meme dans Opera). Non indexee, sans lien public.
  */
 const TAILLES = [5, 8, 16, 32, 64, 100, 200];
 const JOUE_MS = 8000;
 const PAUSE_MS = 900;
 const TROU_MS = 1500;
 const VIDEO = "6vMuWuWlW4I";
-const EN_COURS = "as-lab-trailer";
+const EN_COURS = "as-lab-trailer2";
 
 type Resultat = { fois: number; ok: boolean; note: string };
-type Etat = { faits: Resultat[]; fois: number | null };
+type Etat = { faits: Resultat[]; fois: number; sortie?: "partie" | "fond" };
 
 const lis = (): Etat | null => {
   try {
@@ -38,102 +38,165 @@ const range = (e: Etat | null) => {
     /* stockage refuse : une page fermee ne sera pas reconnue */
   }
 };
+const marque = (sortie?: Etat["sortie"]) => {
+  const e = lis();
+  if (e) range({ ...e, sortie });
+};
 const dors = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const avant = (n: number) => TAILLES.filter((x) => x < n).pop() ?? FOIS_SOBRE;
 
 export default function LabTrailer() {
   const [faits, setFaits] = useState<Resultat[]>([]);
   const [fois, setFois] = useState<number | null>(null);
-  const [passe, setPasse] = useState(0);
-  const [retenu, setRetenu] = useState<number | null>(null);
+  const [passe, setPasse] = useState(0); // 0 : lecture libre
+  const [service, setService] = useState<{ fois: number; tuee: boolean } | null>(null);
+  const [note, setNote] = useState("");
   const lecteur = useRef<any>(null);
-  const vivant = useRef(true);
+  const tour = useRef(0);
 
-  const conclut = (l: Resultat[]) => {
-    const bon = l.filter((r) => r.ok).pop()?.fois ?? FOIS_DEFAUT;
-    retiensFois(bon);
-    setRetenu(bon);
-    range(null);
-  };
-
-  /* Un repere encore la : la page s'est fermee pendant cette taille. */
   useEffect(() => {
-    vivant.current = true;
     const e = lis();
+    range(null);
     if (e?.fois) {
-      const l = [...e.faits, { fois: e.fois, ok: false, note: "Safari a fermé la page" }];
-      setFaits(l);
-      conclut(l);
+      const recharge = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
+      const tuee = !e.sortie;
+      if (tuee) retiensFois(avant(e.fois));
+      setFaits([
+        ...e.faits,
+        {
+          fois: e.fois,
+          ok: false,
+          note: tuee ? "page tuée par le téléphone" : e.sortie === "fond" ? "page fermée en arrière-plan" : recharge ? "page rechargée" : "page quittée",
+        },
+      ]);
+      if (!tuee) setNote("La taille n’y est pour rien : le réglage ne change pas.");
     }
+    setService(etatTrailer());
+    const part = () => marque("partie");
+    const revient = () => marque(undefined);
+    // En partant, le navigateur envoie `pagehide` PUIS « cachee » : le depart l'emporte.
+    const vue = () => lis()?.sortie !== "partie" && marque(document.hidden ? "fond" : undefined);
+    window.addEventListener("pagehide", part);
+    window.addEventListener("pageshow", revient);
+    document.addEventListener("visibilitychange", vue);
     return () => {
-      vivant.current = false;
+      tour.current++;
+      range(null);
+      window.removeEventListener("pagehide", part);
+      window.removeEventListener("pageshow", revient);
+      document.removeEventListener("visibilitychange", vue);
     };
   }, []);
 
-  const joue = async (n: number, k: number) => {
-    setPasse(k);
-    setFois(n);
-    let pire = 0;
-    let der = performance.now();
-    let tourne = true;
-    const image = (t: number) => {
-      pire = Math.max(pire, t - der);
-      der = t;
-      if (tourne) requestAnimationFrame(image);
-    };
-    requestAnimationFrame(image);
-    await dors(JOUE_MS);
-    tourne = false;
-    const temps = lecteur.current?.state?.currentTime ?? 0;
+  const arrete = () => {
+    tour.current++;
+    range(null);
     setFois(null);
-    await dors(PAUSE_MS);
-    return { temps, pire };
+    setPasse(0);
+  };
+
+  const libre = (n: number) => {
+    arrete();
+    setNote("");
+    range({ faits: [], fois: n });
+    setFois(n);
+  };
+
+  const garde = (n: number | null) => {
+    retiensFois(n);
+    setService(etatTrailer());
   };
 
   const commence = async () => {
-    setRetenu(null);
+    arrete();
+    setNote("");
+    const moi = tour.current;
     const l: Resultat[] = [];
     setFaits(l);
     for (const n of TAILLES) {
-      let note = "";
-      for (let k = 1; k <= 3 && !note; k++) {
+      let souci = "";
+      for (let k = 1; k <= 3 && !souci; k++) {
         range({ faits: [...l], fois: n });
-        const { temps, pire } = await joue(n, k);
-        if (!vivant.current) return range(null);
-        if (temps < 1.5) note = "la vidéo n'a pas démarré";
-        else if (pire > TROU_MS) note = `page figée ${(pire / 1000).toFixed(1)} s`;
+        setPasse(k);
+        setFois(n);
+        let pire = 0;
+        let der = performance.now();
+        let tourne = true;
+        let cachee = false;
+        const image = (t: number) => {
+          pire = Math.max(pire, t - der);
+          der = t;
+          cachee ||= document.hidden;
+          if (tourne) requestAnimationFrame(image);
+        };
+        const cache = () => (cachee = true);
+        document.addEventListener("visibilitychange", cache);
+        requestAnimationFrame(image);
+        await dors(JOUE_MS);
+        tourne = false;
+        document.removeEventListener("visibilitychange", cache);
+        if (tour.current !== moi) return;
+        const temps = lecteur.current?.state?.currentTime ?? 0;
+        setFois(null);
+        await dors(PAUSE_MS);
+        if (tour.current !== moi) return;
+        if (cachee) souci = "page passée en arrière-plan";
+        else if (temps < 1.5) souci = "la vidéo n’a pas démarré";
+        else if (pire > TROU_MS) souci = `page figée ${(pire / 1000).toFixed(1)} s`;
       }
-      l.push({ fois: n, ok: !note, note: note || "tient" });
+      l.push({ fois: n, ok: !souci, note: souci || "tient" });
       setFaits([...l]);
-      if (note) break;
+      if (souci) break;
     }
-    conclut(l);
+    arrete();
+    setNote("Essai fini. Choisis une taille plus haut pour la garder.");
   };
 
-  const enCours = fois != null || (faits.length > 0 && retenu == null) || passe > 0;
+  const bouton = "min-h-[48px] w-full rounded-xl font-karla text-[15px] font-bold";
   return (
     <>
       <Head>
         <title>Essai de la bande-annonce</title>
         <meta name="robots" content="noindex" />
       </Head>
-      <main className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-4 px-4 pb-10 pt-[max(24px,env(safe-area-inset-top))] text-white">
+      <main className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-4 px-4 pb-28 pt-[max(24px,env(safe-area-inset-top))] text-white">
         <h1 className="font-outfit text-2xl font-bold">Essai de la bande-annonce</h1>
-        <p className="font-karla text-[15px] leading-relaxed text-white/70">
-          Chaque taille joue trois fois, en {TAILLES.length} étapes : environ 4 minutes. Garde la page ouverte. Si elle se recharge, c’est normal : la taille d’avant est retenue.
-        </p>
+        {service && (
+          <p className="font-karla text-[15px] leading-relaxed text-white/70" data-service={service.fois}>
+            En service sur ce téléphone : <b className="text-white">×{service.fois}</b>.
+            {service.tuee && " Baissé tout seul : le téléphone a tué une page pendant une bande-annonce."}
+          </p>
+        )}
         <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
           {fois != null && (
             <TrailerVidstack key={`${fois}-${passe}`} ytId={VIDEO} title="" autoPlay muet fois={fois} onPlaying={() => {}} playerRef={lecteur} />
           )}
         </div>
-        <button
-          type="button"
-          disabled={enCours && retenu == null}
-          onClick={() => void commence()}
-          className="min-h-[48px] w-full rounded-xl bg-action font-karla text-[15px] font-bold text-white disabled:opacity-50"
-        >
-          {fois != null ? `×${fois}, essai ${passe} sur 3` : enCours && retenu == null ? "Un instant" : retenu != null ? "Recommencer" : "Commencer"}
+        <p className="font-karla text-[15px] text-white/70">Appuie sur une taille : la vidéo joue tant que tu veux.</p>
+        <div className="grid grid-cols-4 gap-2">
+          {TAILLES.map((n) => (
+            <button key={n} type="button" onClick={() => libre(n)} className={`${bouton} ${fois === n && !passe ? "bg-action" : "bg-white/[0.07] ring-1 ring-white/10"}`}>
+              ×{n}
+            </button>
+          ))}
+          <button type="button" onClick={arrete} disabled={fois == null} className={`${bouton} bg-white/[0.07] ring-1 ring-white/10 disabled:opacity-40`}>
+            Arrêter
+          </button>
+        </div>
+        {fois != null && !passe && (
+          <button type="button" onClick={() => garde(fois)} className={`${bouton} bg-action`}>
+            Garder ×{fois} sur ce téléphone
+          </button>
+        )}
+        {service && (service.tuee || service.fois !== FOIS_DEFAUT) && (
+          <button type="button" onClick={() => garde(null)} className={`${bouton} bg-white/[0.07] ring-1 ring-white/10`}>
+            Revenir à ×{FOIS_DEFAUT}
+          </button>
+        )}
+        <button type="button" disabled={passe > 0} onClick={() => void commence()} className={`${bouton} bg-white/[0.07] ring-1 ring-white/10 disabled:opacity-50`}>
+          {passe ? `×${fois ?? ""}, essai ${passe} sur 3` : "Tout essayer à la suite (4 min)"}
         </button>
+        {note && <p className="font-karla text-[15px] text-white/70">{note}</p>}
         <ul className="flex flex-col gap-2 font-karla text-[15px]">
           {faits.map((r) => (
             <li key={r.fois} className="flex justify-between rounded-xl bg-white/[0.05] px-4 py-3">
@@ -142,14 +205,6 @@ export default function LabTrailer() {
             </li>
           ))}
         </ul>
-        {retenu != null && (
-          <>
-            <p className="font-karla text-[15px] font-bold">Retenu : ×{retenu}, pour toutes les bandes-annonces de ce téléphone.</p>
-            <button type="button" onClick={() => { retiensFois(null); setRetenu(FOIS_DEFAUT); }} className="min-h-[48px] w-full rounded-xl bg-white/[0.07] font-karla text-[15px] font-bold ring-1 ring-white/10">
-              Revenir à ×{FOIS_DEFAUT}
-            </button>
-          </>
-        )}
       </main>
     </>
   );

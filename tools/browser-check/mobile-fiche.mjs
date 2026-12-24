@@ -58,7 +58,7 @@ const tirer = async (t, v) => {
 };
 
 /* Safari iOS fermait la page (22/12/2026) : un iframe YouTube de 71 600 px de
-   large monte sur chaque fiche. Aucun iframe sans appui, et jamais geant. */
+   large monte sur chaque fiche. Aucun iframe sans appui. ×100 depuis le 24/12/2026, a la demande de Luc. */
 const bandeAnnonce = async (t, v) => {
   v("la fiche se charge", await ouvre(t));
   await dors(1500);
@@ -73,13 +73,13 @@ const bandeAnnonce = async (t, v) => {
   v("rien ne joue sans appui", !(await t.lis(LECT + ".hasAttribute('data-playing')")));
   // Pas de capture ici : apres elle, Chrome sans ecran n'atteint plus l'iframe.
   const taille = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube');return [e.offsetWidth,e.offsetHeight]})()");
-  v("l'iframe nait a sa taille (x5), jamais celle du PC", taille[0] > 1500 && taille[0] < 2100 && taille[1] < 3600, taille);
+  v("l'iframe nait a sa taille (x100, demande de Luc)", taille[0] > 30000 && taille[0] < 42000, taille);
   await t.touche(".as-trailer-cover");
   v("un appui : la vignette s'efface", await t.attends("!document.querySelector('.as-trailer-cover:not(.as-trailer-cover-off)')", 12000));
   v("la video joue, avec le son", await t.lis(`(p=>p.hasAttribute('data-playing')&&!p.hasAttribute('data-muted'))(${LECT})`));
   await dors(1500);
   const joue = await t.lis("(()=>{const e=document.querySelector('iframe.vds-youtube'),r=e.getBoundingClientRect(),c=document.querySelector('.as-trailer-cadre').getBoundingClientRect();return{l:e.offsetWidth,centre:Math.round(r.top+r.height/2-c.top-c.height/2),couvre:r.top<=c.top&&r.bottom>=c.bottom&&r.left<=c.left+1&&r.right>=c.right-1}})()");
-  v("en lecture : l'interface de YouTube est hors du cadre", joue.l > 1500 && joue.l < 2100 && joue.couvre && Math.abs(joue.centre) <= 2, joue);
+  v("en lecture : l'interface de YouTube est hors du cadre", joue.l > 30000 && joue.l < 42000 && joue.couvre && Math.abs(joue.centre) <= 2, joue);
   v("la lumiere passe devant le fond de la fiche", await t.lis("(()=>{for(let p=document.querySelector('.as-trailer-cadre').parentElement;p;p=p.parentElement){const c=getComputedStyle(p);if(c.isolation==='isolate')return true;if(!/, 0\\)$/.test(c.backgroundColor))return false}return false})()"));
   await photo(t, "bande-annonce");
   await t.lis(`(${LECT}.pause?.(),scrollTo({top:0,behavior:'instant'}),0)`);

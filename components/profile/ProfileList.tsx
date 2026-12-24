@@ -1,3 +1,4 @@
+import { LISTE_MOOPA, useCustomListNames } from "@/lib/anilist/customLists";
 import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useListFields } from "@/lib/profile/listFields";
 import Sheet from "@/components/mobile/Sheet";
@@ -275,12 +276,15 @@ export default function ProfileList({
     () => (editable ? reg.statusOrder : STATUS_ORDER).filter((s) => !s.startsWith(CUSTOM_STATUS)),
     [editable, reg.statusOrder],
   );
-  /* Les listes perso d'AniList, lues sur les entrées. */
+  /* Les listes perso d'AniList : lues sur les entrées, plus celles, vides, que
+     l'éditeur propose aussi (24/12/2026, Luc). */
+  const nomsAniList = useCustomListNames(editable);
   const anilistLists = useMemo(() => {
     const c = new Map<string, number>();
     for (const e of base) for (const n of e.customLists ?? []) c.set(n, (c.get(n) || 0) + 1);
+    for (const n of nomsAniList ?? []) if (!c.has(n) && n !== LISTE_MOOPA) c.set(n, 0);
     return [...c.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [base]);
+  }, [base, nomsAniList]);
   /* Les listes créées dans AniScroll (registre), dans l'ordre du gestionnaire,
      comptées sur la liste affichée. Une liste AniList du même nom l'emporte. */
   const localLists = useMemo(() => {

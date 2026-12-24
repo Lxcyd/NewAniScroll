@@ -1,22 +1,22 @@
 /**
  * DE COMBIEN AGRANDIR LA BANDE-ANNONCE AU DOIGT (24/12/2026). L'iframe YouTube est montee en
  * grand puis reduite : plus c'est grand, plus son interface devient minuscule (×200 sur PC).
- * Mais Safari ferme sans prevenir une page trop lourde, et rien ne dit d'avance jusqu'ou un
- * telephone tient : le simulateur ne peut pas jouer YouTube. Donc :
- *  - ×5 d'office, l'habillage restant couvert (TrailerTile, `DECOUVRE_MS` et la tache) ;
- *  - la page /en/lab/trailer essaie plus grand SUR le telephone et retient ce qui tient ;
+ * Le simulateur d'Apple ne peut pas jouer YouTube : seul un vrai telephone dit jusqu'ou il
+ * tient. Donc :
+ *  - ×100 d'office, demande par Luc ;
+ *  - la page /en/lab/trailer essaie les autres tailles et retient celle qu'on choisit ;
  *  - le filet : un repere est pose au lancement et retire une fois la lecture lancee pour de
- *    bon. Le retrouver a l'ouverture suivante, c'est une page fermee en plein lancement : la
- *    taille retenue est oubliee, et ×3 pendant deux semaines.
+ *    bon, ou si la page se ferme d'elle-meme (`pagehide`, arriere-plan). Le retrouver a
+ *    l'ouverture suivante, c'est une page tuee en plein lancement : ×5 pendant deux semaines.
  */
-const REPERE = "as-trailer-lancement2";
-const SOBRE = "as-trailer-sobre2";
-const RETENU = "as-trailer-fois";
+const REPERE = "as-trailer-lancement3";
+const SOBRE = "as-trailer-sobre3";
+const RETENU = "as-trailer-fois2";
 const DUREE_MS = 14 * 86_400_000;
 const SUR_APRES_MS = 25_000;
 
-export const FOIS_DEFAUT = 5;
-const FOIS_SOBRE = 3;
+export const FOIS_DEFAUT = 100;
+export const FOIS_SOBRE = 5;
 /** A partir de la, l'habillage de YouTube fait moins d'un pixel ou presque. */
 export const FOIS_INVISIBLE = 64;
 
@@ -45,7 +45,8 @@ export function debutTrailer() {
   window.addEventListener("pagehide", finTrailer);
 }
 
-export function foisTrailer(): number {
+/** La taille en service, et si c'est le filet qui l'a baissee. */
+export function etatTrailer(): { fois: number; tuee: boolean } {
   try {
     if (localStorage.getItem(REPERE)) {
       localStorage.removeItem(REPERE);
@@ -53,18 +54,20 @@ export function foisTrailer(): number {
       localStorage.setItem(SOBRE, String(Date.now()));
     }
     const n = Number(localStorage.getItem(RETENU));
-    if (n >= FOIS_DEFAUT && n <= 200) return n;
-    return Date.now() - Number(localStorage.getItem(SOBRE) || 0) < DUREE_MS ? FOIS_SOBRE : FOIS_DEFAUT;
+    if (n >= 3 && n <= 200) return { fois: n, tuee: false };
+    const tuee = Date.now() - Number(localStorage.getItem(SOBRE) || 0) < DUREE_MS;
+    return { fois: tuee ? FOIS_SOBRE : FOIS_DEFAUT, tuee };
   } catch {
-    return FOIS_DEFAUT;
+    return { fois: FOIS_DEFAUT, tuee: false };
   }
 }
+export const foisTrailer = () => etatTrailer().fois;
 
-/** Ce que ce telephone a tenu (/en/lab/trailer) ; `null` : retour au reglage d'office. */
+/** Choisie sur /en/lab/trailer ; `null` : retour au reglage d'office. */
 export function retiensFois(n: number | null) {
   try {
     localStorage.removeItem(SOBRE);
-    if (n && n > FOIS_DEFAUT) localStorage.setItem(RETENU, String(n));
+    if (n) localStorage.setItem(RETENU, String(n));
     else localStorage.removeItem(RETENU);
   } catch {
     /* stockage refuse : le reglage d'office */

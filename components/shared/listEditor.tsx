@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
-import { peekListEntry, patchListEntry, UserListEntry } from "@/lib/anilist/userListCache";
+import { listIsUsed, peekListEntry, patchListEntry, UserListEntry } from "@/lib/anilist/userListCache";
 import {
   peekLocalEntry,
   upsertLocalEntry,
@@ -26,6 +26,7 @@ import { deleteMediaListEntry } from "@/lib/list/anilistPush";
    depuis que le menu déroulant des réglages de widget peint les mêmes
    pastilles : deux hachages parallèles auraient fini par diverger. */
 import { customListColor } from "@/components/anime/v2/helpers";
+import { LISTE_MOOPA, useCustomListNames } from "@/lib/anilist/customLists";
 import { toggleInLocalList, toggleInLocalStatus, useListRegistry } from "@/lib/profile/listRegistry";
 
 /**
@@ -137,15 +138,10 @@ const ListEditor: React.FC<ListEditorProps> = ({
       : 0) ??
     0;
 
-  // Names of the user's AniList custom lists (synced into the session at login).
-  const availableCustomLists: string[] = Array.isArray(session?.user?.list)
-    ? session.user.list
-    : [];
   /* Les listes créées dans le gestionnaire « + » du profil (registre de cet
      appareil, lib/profile/listRegistry.ts). Elles ne partent pas chez AniList :
      un clic range ou retire le titre tout de suite, sans attendre « Save ». */
   const listRegistry = useListRegistry();
-  const localCustomLists = listRegistry.lists.filter((l) => !availableCustomLists.includes(l.name));
 
   // null = "not in list". We do NOT seed from the caller's `stats` prop: that
   // value comes from the info page's own (sometimes stale / not-yet-resolved)
@@ -164,7 +160,16 @@ const ListEditor: React.FC<ListEditorProps> = ({
   const [notes, setNotes] = useState<string>("");
   const [favorited, setFavorited] = useState<boolean>(false);
   // Names of the custom lists this entry is currently on (toggled by chips).
-  const [customLists, setCustomLists] = useState<string[]>([]);
+  const [chosenLists, setCustomLists] = useState<string[]>([]);
+  /* Les noms qu'AniList a MAINTENANT ; ceux de la connexion en attendant la réponse
+     (24/12/2026, Luc : une liste supprimée là-bas restait proposée ici). */
+  const liveListNames = useCustomListNames();
+  const listNames: string[] = liveListNames ?? (Array.isArray(session?.user?.list) ? session.user.list : []);
+  const customLists = liveListNames ? chosenLists.filter((n) => liveListNames.includes(n)) : chosenLists;
+  const availableCustomLists = listNames.filter(
+    (n) => n !== LISTE_MOOPA || customLists.includes(n) || listIsUsed(session?.user?.name, n),
+  );
+  const localCustomLists = listRegistry.lists.filter((l) => !listNames.includes(l.name));
 
   const [statusOpen, setStatusOpen] = useState(false);
   const [saving, setSaving] = useState(false);

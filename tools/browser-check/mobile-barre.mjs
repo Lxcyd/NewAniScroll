@@ -4,10 +4,11 @@
  * d'entree se rejouait sur chaque ligne creee), processeur ralenti.
  *   node tools/browser-check/mobile-barre.mjs <base> <dossier-captures>
  *   SEUL=cartes,grille,compacte,badges,tuiles,apercu,stats   CPU=4   POOL=2
- * Le Chrome du banc dessine sans carte graphique : le flou y coute cher. Juger la
- * fluidite avec FLOU=0, tout le reste avec le flou.
+ * LES IMAGES DE LA PAGE NE VOIENT PAS LE FLOU : 17 ms avec comme sans, alors que la carte
+ * graphique passe de 7 a 68 % (24/12/2026, la barre declaree fluide a tort). D'ou `gpu` :
+ * le temps du processus graphique de Chrome pendant le geste.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { scenarios, dors } from "./telephone.mjs";
 
@@ -19,7 +20,20 @@ const N = Number(process.env.N || 800);
 const affiches = await fetch("https://graphql.anilist.co", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "{Page(perPage:50){media(sort:POPULARITY_DESC,type:ANIME){coverImage{extraLarge}}}}" }) }).then((r) => r.json()).then((j) => j.data.Page.media.map((m) => m.coverImage.extraLarge)).catch(() => ["https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"]);
 const LISTE = Object.fromEntries(Array.from({ length: N }, (_, i) => [i + 1, { mediaId: i + 1, status: ["COMPLETED", "COMPLETED", "CURRENT", "PLANNING"][i % 4], score: i % 11, progress: i % 12, total: 12, title: { romaji: `Titre numero ${i + 1}${i % 4 ? "" : " avec un nom nettement plus long que les autres"}`, english: null }, coverImage: affiches[i % affiches.length] ?? null, startedAt: null, completedAt: null, notes: null, updatedAt: 1.7e12 + i * 1e6, genres: ["Action"], year: 2000 + (i % 24), format: "TV", studio: "MADHOUSE" }]));
 const seme = (vue) => `try{localStorage.setItem("aniscroll:localList",${JSON.stringify(JSON.stringify(LISTE))});localStorage.setItem("as-profile-list-view",${JSON.stringify(vue)});localStorage.setItem("as-profile-badges-view",${JSON.stringify(vue)});localStorage.setItem("as-cache-neuf","2")}catch{}
-addEventListener("DOMContentLoaded",()=>{const d=document.documentElement,p=()=>{if(${Number(process.env.FLOU ?? 1)}&&!d.classList.contains("as-plate-frosted")){d.classList.add("as-plate-frosted");d.style.setProperty("--as-plate-blur","11px")}};p();new MutationObserver(p).observe(d,{attributes:true,attributeFilter:["class"]})})`;
+addEventListener("DOMContentLoaded",()=>{const d=document.documentElement,p=()=>{if(${Number(process.env.FLOU ?? 1)}&&!d.classList.contains("as-plate-frosted")){d.classList.add("as-plate-frosted");d.style.setProperty("--as-plate-blur","26px")}};p();new MutationObserver(p).observe(d,{attributes:true,attributeFilter:["class"]})})`;
+
+/** Temps processeur (ms) du processus graphique des Chrome lances par ce banc (Linux). */
+const tempsGpu = () => {
+  const m = {};
+  try {
+    for (const p of readdirSync("/proc")) if (/^\d+$/.test(p)) try {
+      const s = readFileSync(`/proc/${p}/stat`, "utf8"), f = s.slice(s.lastIndexOf(")") + 2).split(" ");
+      m[p] = { pere: f[1], t: (+f[11] + +f[12]) * 10, gpu: /type=gpu-process/.test(readFileSync(`/proc/${p}/cmdline`, "utf8")) };
+    } catch { /* deja parti */ }
+  } catch { return 0; }
+  const mien = (p) => { for (let k = 0; p && k < 8; k++, p = m[p]?.pere) if (p === String(process.pid)) return true; return false; };
+  return Object.keys(m).reduce((n, p) => n + (m[p].gpu && mien(p) ? m[p].t : 0), 0);
+};
 
 /** Images par image : ecart poignee/doigt, trous a l'ecran, hauteur, lignes creees. */
 const ESPION = `(()=>{const th=document.querySelector('.as-page-thumb'),r=document.querySelector('.as-page-rail');const o=window.__b={img:[],haut:[],vide:0,sans:0,crees:0,ecart:0,n:0,fin:false};let der=performance.now();
@@ -53,6 +67,7 @@ const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
   await t.lis(ESPION);
   await t.doigt("touchStart", [[p.x, p.y]]);
   await dors(150);
+  const g0 = tempsGpu(), tg = Date.now();
   v("la barre est prise", await t.lis("document.querySelector('.as-page-rail').hasAttribute('data-drag')"));
   const y0 = p.y, bas = 720;
   let y = y0;
@@ -60,6 +75,7 @@ const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
     const de = y, t0 = Date.now();
     for (let f = 0; f < 1; ) { f = Math.min(1, (Date.now() - t0) / ms); y = de + (cible - de) * f; await t.doigt("touchMove", [[p.x, y]]); await dors(8); }
   }
+  const gpu = Math.round(((tempsGpu() - g0) / (Date.now() - tg)) * 100);
   await dors(250);
   const tenu = await t.lis("[scrollY,document.querySelector('.as-page-thumb').getBoundingClientRect().top]");
   if (vue !== "x") await t.photo(join(photos, `barre-${ongletRe ? vue + (/adges/.test(ongletRe) ? "-badges" : "") : "apercu"}.png`));
@@ -72,7 +88,9 @@ const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
   v("la page garde sa hauteur", b.haut < 2, b);
   v("aucune ligne creee pendant le geste", b.crees === 0, b);
   v("aucun trou, aucune affiche absente", b.vide === 0 && b.sans === 0, b);
-  if (process.env.FLOU === "0") v("fluide", b.p95 <= 50, b);
+  // Un scenario a la fois (POOL=1), sinon les Chrome s'additionnent.
+  if (process.env.POOL === "1") v("la carte graphique respire", gpu <= 30, gpu + " %");
+  if (process.env.CPU === "1") v("fluide", b.p95 <= 50, b);
   console.log("  ", ongletRe ?? "apercu", vue, JSON.stringify(b));
 }, { options: { cpu: Number(process.env.CPU || 4) } });
 

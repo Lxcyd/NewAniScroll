@@ -297,3 +297,9 @@ export function patchListEntry(
   writeSession(userName, Array.from(map.values()));
   announce(true);
 }
+
+/** Un titre au moins est-il dans cette liste personnalisée ? (copie déjà en mémoire) */
+export function listIsUsed(userName: string | null | undefined, list: string): boolean {
+  const map = userName ? memCache.get(userName)?.map : null;
+  return !!map && [...map.values()].some((e) => e.customLists.includes(list));
+}

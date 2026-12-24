@@ -254,39 +254,8 @@ export const authOptions: NextAuthOptions = {
         async request(context) {
           const data = await viewerOf(context.tokens.access_token as string);
 
-          const userLists = data.Viewer?.mediaListOptions?.animeList?.customLists;
-
-          /* Creating the custom list is a courtesy, not a condition of signing
-             in. It used to run unguarded, so a hiccup on this second call —
-             AniList answering HTML, a rate limit — took the whole sign-in down
-             with it, when the identity had already been established. */
-          if (!userLists?.includes("Watched using Moopa")) {
-            try {
-              await fetch("https://graphql.anilist.co/", {
-                signal: AbortSignal.timeout(5000),
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  ...(context.tokens.access_token && {
-                    Authorization: `Bearer ${context.tokens.access_token}`,
-                  }),
-                },
-                body: JSON.stringify({
-                  query: `
-                  mutation($lists: [String]){
-                    UpdateUser(animeListOptions: { customLists: $lists }){
-                      id
-                    }
-                  }
-                `,
-                  variables: { lists: [...(userLists || []), "Watched using Moopa"] },
-                }),
-              });
-            } catch (err) {
-              console.warn("[nextauth] custom list not created:", (err as any)?.message);
-            }
-          }
-
+          /* Se connecter n'ecrit plus rien chez AniList (24/12/2026) : la connexion y creait
+             « Watched using Moopa », que Luc ne pouvait pas supprimer sans la voir revenir. */
           return {
             token: context.tokens.access_token,
             name: data.Viewer.name,

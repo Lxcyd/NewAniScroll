@@ -100,6 +100,10 @@ Vérifier avec `mobile-rotation.mjs` : l'arrivée doit égaler le départ.
   dès que l'onglet est calme (`listeFenetre.ts`), les petites affiches sont gardées par le
   service worker (`affiches-liste`), et `lib/fiche/viewport.ts` attend le lâcher.
 - Au doigt, une longue liste utilise `LienLeger` : `next/link` observe chaque ligne.
+- **Barre en main, ni flou ni fond animé** (`html[data-tire-barre]`, `mobile.css`) : c'était la
+  vraie cause des saccades. `requestAnimationFrame` ne voit pas ce coût ; `mobile-barre.mjs`
+  mesure le processus graphique, et `/en/lab/barre` compare à l'œil sur un vrai téléphone.
+- La hauteur de l'écran change en plein geste (barre d'adresse) : la course suit, la poignée non.
 - Un flou de carte se pose sur `.as-voile` (la taille de l'écran), jamais sur toute la liste.
 - **Toutes les lignes d'une vue ont la même hauteur** (`[data-rangs]`, `mobile.css`) : Safari
   ne rattrape pas, comme Chrome, un contenu qui change de taille au-dessus de l'écran.

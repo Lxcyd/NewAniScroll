@@ -2,6 +2,21 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Huitième essai de Luc : ×100, listes fantômes, la vraie cause de la barre
+
+- **La barre du profil** : le flou du studio (26 px par défaut), un calque par carte, refait à
+  chaque pas. Travail de la carte graphique, sans et avec : Aperçu 7 → 42 %, Badges 7 → 68 %,
+  Statistiques 5 → 25 % (87 % avec un fond animé). Retiré pendant le geste : 6 à 8 %. **L'entrée
+  d'avant la disait fluide à tort** : banc lancé flou éteint, et les images de la page restent à
+  17 ms dans tous les cas. La course suit aussi la barre d'adresse d'Opera et de Safari.
+- **Bande-annonce ×100** d'office, demandé par Luc. `/en/lab/trailer` accusait Safari dès que la
+  page revenait, même rechargée ou quittée, même dans Opera. Seule une page partie sans
+  `pagehide` et au premier plan compte ; lecture libre à toutes les tailles.
+- **Listes AniList** : la connexion recréait « Watched using Moopa » chez chaque membre (héritage
+  de Moopa), et l'éditeur montrait les noms du jour de la connexion. `lib/anilist/customLists.ts`
+  les relit depuis le navigateur ; une liste vide apparaît. Se connecter n'écrit plus rien
+  chez AniList. **En production, l'ancienne connexion la recrée encore** jusqu'au passage en `main`.
+
 ## 2026-12-24 — Septième essai de Luc : page qui se ferme, vieille version, barre, volume
 
 - **Appui long qui recharge la page** : cause probable, pas reproduite. ×32 avait été envoyé

@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 20 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 21 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-24 — **Huitième essai de Luc** : flou retiré barre en main (la vraie cause), bande-annonce ×100, noms des listes AniList relus, plus de « Watched using Moopa », `/en/lab/barre`
 - 2026-12-24 — **Septième essai de Luc** : un seul lecteur YouTube à ×5, pages `no-store` au navigateur, liste montée d'avance, volume du téléphone, `/en/lab/trailer`, `mobile-barre.mjs`
 - 2026-12-24 — **Sixième essai de Luc** : barre de défilement exacte (hauteur unique, bulle), bande-annonce ×32 sans flou, saut discret, volume qui suit le doigt, menu du graphe, rotation sans noir
 - 2026-12-23 — **Cinquième essai de Luc** : pages gardées sous la vidéo, barre du bas unique, bande-annonce ×8, graphe au premier contact, listes fenêtrées, carrousel PC sur l'affiche du téléphone

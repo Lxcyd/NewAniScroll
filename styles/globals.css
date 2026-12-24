@@ -1076,7 +1076,7 @@ a {
    transparente. Le titre et la barre sont dehors aussi. */
 @media (hover: none) and (pointer: coarse) {
   .as-trailer-player {
-    --as-yt-fois: 5;
+    --as-yt-fois: 100;
   }
   .as-trailer-player iframe.vds-youtube {
     width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
