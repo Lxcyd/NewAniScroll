@@ -28,7 +28,6 @@ const TAILLES = [5, 9, 10, 12, 16, 24, 32, 100];
 const HAUTEURS = [1, 1.5, 2, 3];
 const VIDEO = "6vMuWuWlW4I";
 const ID = "lab";
-const COUVRE_MS = 4000;
 
 const s1 = (ms: number) => (Math.max(0, ms) / 1000).toFixed(1).replace(".", ",") + " s";
 const mode = (r: Reglage) => `×${r.fois}, hauteur ×${String(r.haut).replace(".", ",")}${r.zoom ? ", dessin direct" : ""}`;
@@ -76,7 +75,7 @@ export default function LabTrailer() {
     void zoomDessine().then(setDirect);
   }, []);
 
-  /* Le depart de la fiche, a l'identique : notre image devant, un timbre dessous, puis la video. */
+  /* Le depart de la fiche, a l'identique : notre image, puis la video des sa premiere image. */
   useEffect(() => {
     setOuvert(false);
     setDuree(0);
@@ -86,14 +85,14 @@ export default function LabTrailer() {
     const debut = performance.now();
     const t = window.setInterval(() => {
       const n = performance.now();
-      if ((lecteur.current?.state?.currentTime ?? 0) > 0.5) vue ||= n;
-      if ((vue && n - vue > COUVRE_MS) || n - debut > 9000) {
+      if ((lecteur.current?.state?.currentTime ?? 0) > 0.04) vue ||= n;
+      if (vue || n - debut > 9000) {
         affichee ||= n;
         setOuvert(true);
         setPartie(!!vue);
         setDuree(Math.floor((n - affichee) / 1000));
       }
-    }, 200);
+    }, 60);
     const fin = suisTrailer(ID, joue, () => {
       const s = lecteur.current?.state;
       return { etape: ouvertRef.current ? "affiche" : s?.playing ? "lance" : "prepare", temps: s?.currentTime ?? 0, joue: !!s?.playing };

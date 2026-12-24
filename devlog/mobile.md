@@ -2,6 +2,16 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-24 — Douzième essai de Luc : la vidéo tout de suite
+
+- La vignette ne reste plus 4 s devant la vidéo : elle part à la première image. De l'appui à la
+  vidéo visible : 4,7 s → 0,7 s. **Choix de Luc : le voile et le point de YouTube se voient ~4 s,
+  minuscules. Ne pas remettre d'attente pour les cacher.** Le timbre ne sert plus qu'au chargement.
+- **Pourquoi tant de mémoire** : une couche de YouTube, à ×9 sur un écran à 3 pixels par point, fait
+  10 530 × 5 920 pixels × 4 octets, soit ~250 Mo (×12 ~440 Mo, ×100 ~30 Go). WebKit plafonne chaque
+  couche à 156 Mo (`cMaxScaledTiledLayerMemorySize`), mais YouTube en empile plusieurs, même
+  transparentes. La vidéo, elle, ne coûte presque rien.
+
 ## 2026-12-24 — Onzième essai de Luc : d'où vient le rechargement au-delà de ×10
 
 - **Le moteur relance une page tuée** : WebKit, `tryReloadAfterProcessTermination`. Opera sur iPhone

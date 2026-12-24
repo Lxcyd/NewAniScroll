@@ -184,8 +184,6 @@ export default function TrailerTile({
   /** Appui avant que le lecteur soit pret : il partira seul, muet. */
   const [muet, setMuet] = useState(false);
   const joue = useRef(false);
-  /** L'horloge a ete vue a son debut (cf. REVELE_S). */
-  const debut = useRef(false);
   /** Quand le son a ete demande sans geste dans l'iframe : une pause juste apres
       est un refus de Safari. 0 : rien en attente. */
   const sonDemande = useRef(0);
@@ -278,7 +276,6 @@ export default function TrailerTile({
           if (!p.state.canPlay) return juge();
           if (!p.state.paused) return;
           joue.current = false;
-          debut.current = false;
           setArme(false);
           setDirect(false);
           setVeut(false);
@@ -360,7 +357,6 @@ export default function TrailerTile({
     setCache(false);
     setSonCoupe(false);
     joue.current = false;
-    debut.current = false;
   }, [gel]);
 
   /* L'apercu : la video part toute seule, muette (le seul depart que Safari accepte
@@ -455,18 +451,17 @@ export default function TrailerTile({
           if (currentTime > 0.04 && !joue.current) {
             joue.current = true;
             // Au fournisseur : Vidstack ignore un saut demande si tot.
-            if (reprend.current > 6) p.provider?.setCurrentTime?.(reprend.current - 1);
+            const saute = reprend.current > 6;
+            if (saute) p.provider?.setCurrentTime?.(reprend.current - 1);
             reprend.current = 0;
             repriseRendue(ytId);
             if (!sonDemande.current && !auto) demandeSon();
+            if (saute) return; // l'image d'apres sera la bonne
           }
-          /* La solution du post de Luc (Stack Overflow 79995124) : l'image de la
-             bande-annonce reste devant jusqu'a ce que l'horloge ait ete vue sous une
-             demi-seconde, PUIS au-dessus : de vraies images passent. Au doigt YouTube
-             pose en plus un voile gris, quel que soit l'agrandissement : on attend qu'il parte. Le delai de
-             `lire` decouvre quand meme si rien ne vient. */
-          if (currentTime < REVELE_S) debut.current = true;
-          else if ((debut.current || currentTime > 4) && performance.now() - depuis.current > DECOUVRE_MS) setLance(true);
+          /* TOUT DE SUITE (24/12/2026, Luc : « je veux qu'on voie la video en direct ») : des
+             que l'horloge avance, une vraie image passe. La vignette restait 4 s devant, le temps
+             que YouTube range son habillage : on le laisse voir, minuscule. */
+          if (currentTime > 0.04 && !seeking) setLance(true);
           return;
         }
         if (canPlay && chaudRef.current === "non" && baseRef.current === null && !dataSaver && !touch) {
@@ -713,8 +708,6 @@ export default function TrailerTile({
 const poseLumiere = (halo: JSX.Element, hote: HTMLElement | null) => (hote ? createPortal(halo, hote) : halo);
 
 const ROUE_APRES_MS = 400;
-const REVELE_S = 0.5;
-const DECOUVRE_MS = 4000;
 const TACHE_MS = 4600;
 const POSE_MS = 450;
 

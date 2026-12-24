@@ -1098,7 +1098,7 @@ a {
   }
   /* DEPART ALLEGE (24/12/2026) : tant que la vignette couvre la video, Safari ne voit de
      l'iframe qu'un timbre. Il ne dessine que ce qui est visible : l'habillage de YouTube,
-     present ces 4 s-la et agrandi autant que l'iframe, ne lui coute presque rien. `clip` et
+     agrandi autant que l'iframe, ne lui coute presque rien pendant le chargement. `clip` et
      pas `clip-path` : un masque ne reduit pas ce que WebKit dessine. Pas zero : une video
      muette hors de vue ne part pas. */
   .as-trailer-fente {
@@ -1157,6 +1157,11 @@ a {
    n'est pas un mouvement). */
 .as-trailer-cover {
   transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1);
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-trailer-cover {
+    transition-duration: 0.15s;
+  }
 }
 /* La vignette ne change pas au survol (17/12/2026, Luc) : la fiche eclaircit
    tous ses boutons survoles (`.root button:hover`, anime/v2/styles.module.css),
