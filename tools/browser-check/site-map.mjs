@@ -64,6 +64,8 @@ export const PANNEAUX = [
   ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
   ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],
   ["Notifications", "components/shared/NotificationBell.tsx", "menu du profil"],
+  ["Activer les notifications", "components/notifications/PropositionPush.tsx", "première connexion, ou la cloche"],
+  ["Guide des notifications", "components/notifications/GuideNotifs.tsx", "réglages, ou la proposition"],
   ["Nouveautés", "components/shared/ChangelogModal.tsx", "menu, badge de version"],
   ["Nouveautés à l'ouverture", "components/shared/changelogs.tsx", "nouvelle version"],
   ["Signaler un problème", "components/shared/ReportModal.tsx", "menu, lecteur"],
