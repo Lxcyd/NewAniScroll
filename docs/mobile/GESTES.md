@@ -53,7 +53,9 @@ couche pousse une entrée d'historique, et le geste natif la retire.
 - sous une fenêtre, un geste qui n'a rien à faire défiler est retenu. Une nouvelle
   fenêtre porte donc `role="dialog"` ;
 - la page ne se zoome pas (`touch-action` sur `html`, `gesturestart`). Un écran qui
-  zoome (graphe, images) gère son pincement lui-même.
+  zoome (graphe, images) gère son pincement lui-même ;
+- `overscroll-behavior-y: none` va sur `html`, **jamais sur `body`** : Chrome Android y
+  arrête le geste et la page ne défile plus. Contrôle : `SEUL=defile` de `mobile-gestes.mjs`.
 
 ## Le retour d'appui
 

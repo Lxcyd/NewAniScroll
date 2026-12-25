@@ -2,6 +2,14 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Android : la page ne défilait plus au doigt
+
+- **Cause** : `overscroll-behavior-y: none` posé aussi sur `body`, que `overflow-x: hidden` transforme en zone de
+  défilement vide. Chrome récent y arrête le geste au lieu de le passer à la page. Rejoué sous Chrome 159 : accueil,
+  réglages, ma liste et recherche restaient à 0 ; le programme défilait (`body` y est en `clip`). Règle gardée sur `html`.
+- **Pas expliqué** : signalé comme « ça défile quelques instants puis plus » ; au banc, bloqué dès le premier geste.
+- **Leçon** : aucun banc ne vérifiait qu'une page défile. `mobile-gestes.mjs` a maintenant `defile`.
+
 ## 2026-12-25 — Lot 13 : plus de notification « en retard d'une », squelettes partout
 
 - **L'appui iPhone ouvrait la notification d'avant.** Rejoué au banc sur le lot 12 : iOS retire l'alerte 3 s après, on

@@ -281,9 +281,25 @@ const premiereVisite = async (t, v) => {
   v("il ferme", await t.attends(FERME, 5000));
 };
 
+/* `overscroll-behavior: none` sur <body> bloquait la page sous Chrome Android (25/12/2026). */
+const defile = async (t, v) => {
+  for (const page of ["/en", "/en/settings", "/en/search/anime"]) {
+    await t.va(BASE + page);
+    await t.lis("window.scrollTo({top:0,behavior:'instant'})");
+    await t.attends("document.documentElement.scrollHeight > innerHeight + 700");
+    const ys = [];
+    for (let i = 0; i < 2; i++) {
+      await t.glisse(200, 650, 200, 300, 220, 100);
+      await dors(300);
+      ys.push(await t.lis("Math.round(scrollY)"));
+    }
+    v(`${page} defile au doigt, deux fois de suite`, ys[0] > 200 && ys[1] > ys[0] + 200, ys);
+  }
+};
+
 // `SEUL=recherche,editeur` n'en rejoue que quelques-uns.
 const seul = process.env.SEUL?.split(",");
-const tous = { editeur, premiereVisite, panneau, enchaine, surFiche, recherche, langue, vitrine, paysage, souris };
+const tous = { defile, editeur, premiereVisite, panneau, enchaine, surFiche, recherche, langue, vitrine, paysage, souris };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);

@@ -2319,10 +2319,11 @@ body[data-fiche-tabs] {
     overflow-y: visible !important;
   }
 }
-/* La page s'arrete net, en haut comme au pied : pas de rebond qui decouvre le fond. */
+/* La page s'arrete net, en haut comme au pied : pas de rebond qui decouvre le fond.
+   JAMAIS sur <body> : son `overflow-x: hidden` en fait une zone de defilement vide, et
+   Chrome Android y arretait le geste ; la page ne defilait plus (25/12/2026). */
 @media (max-width: 1366px) and (pointer: coarse) {
-  html,
-  body {
+  html {
     overscroll-behavior-y: none;
   }
   footer {
