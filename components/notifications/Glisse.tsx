@@ -8,6 +8,10 @@ const BORD = 26;
 
 /** Part de la largeur a partir de laquelle lacher enleve. */
 const SEUIL = 0.34;
+/** A la souris (26/12/2026, Luc : en plein ecran la carte partait seule dans la marge, loin de sa place toute
+    rouge) : jamais plus de 220 px pour armer, puis la carte resiste ; elle est coupee au bord de sa place. */
+const SEUIL_PC = 220;
+const RESTE_PC = 60;
 
 /**
  * Glisser vers la gauche supprime, au doigt et a la souris (docs/mobile/GESTES.md). La carte
@@ -50,15 +54,16 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
     let t0 = 0;
     let dx = 0;
     let l = 1;
+    let seuil = 1;
     let arme = false;
     let trace: { t: number; x: number }[] = [];
     const peint = (d: number) => {
       const vu = Math.max(0, -d);
       f.style.opacity = vu > 1 ? "1" : "0";
-      const part = Math.min(1, vu / (l * SEUIL));
+      const part = Math.min(1, vu / seuil);
       i.style.transform = `translate3d(${-Math.max(vu / 2, 36)}px,0,0) scale(${0.4 + part * 0.6})`;
       i.style.opacity = String(0.25 + part * 0.75);
-      if (arme === vu > l * SEUIL) return;
+      if (arme === vu >= seuil) return;
       arme = !arme;
       f.toggleAttribute("data-arme", arme);
       if (arme) navigator.vibrate?.(8);
@@ -70,6 +75,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       t0 = t;
       dx = 0;
       l = el.offsetWidth || 1;
+      seuil = doigt ? l * SEUIL : Math.min(l * SEUIL, SEUIL_PC);
       trace = [{ t, x }];
     };
     /** Vrai : la carte suit, le geste est a nous. */
@@ -89,8 +95,9 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       }
       dx = x - x0;
       trace = [...trace.filter((q) => t - q.t < 90), { t, x }];
-      setOffset(el, dx < 0 ? dx : rubber(dx, 40), "x");
-      peint(dx);
+      const ou = dx >= 0 ? rubber(dx, 40) : doigt || -dx < seuil ? dx : -seuil - rubber(-dx - seuil, RESTE_PC);
+      setOffset(el, ou, "x");
+      peint(ou);
       return true;
     };
     const lache = (va: boolean) => {
@@ -99,7 +106,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       const a = trace[0];
       const b = trace[trace.length - 1];
       const v = b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;
-      if (va && dx < 0 && v < 0.1 && -(dx + v * 160) > l * SEUIL) {
+      if (va && dx < 0 && v < 0.1 && -(dx + v * 160) > seuil) {
         if (!arme) f.toggleAttribute("data-arme", (arme = true));
         f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: "forwards" });
         void springTo(el, -l - 40, { axis: "x", velocity: v, preset: SPRINGS.exit, until: -l }).then((arrivee) => arrivee && fait.current(true));
@@ -191,7 +198,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
   }, [doigt]);
 
   return (
-    <div className="group/glisse relative" data-no-swipe="">
+    <div className={`group/glisse relative ${doigt ? "" : "overflow-hidden rounded-2xl"}`} data-place-carte="" data-no-swipe="">
       {/* Exactement la place de la carte, invisible au repos. */}
       <span ref={fond} aria-hidden data-corbeille="" className="absolute inset-0 overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
         <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1.5 text-white">

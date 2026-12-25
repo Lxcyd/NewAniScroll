@@ -18,7 +18,7 @@
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Glisser une notice de côté | La chasse | `NoticeStack` |
 | Appui long sur une notification | Rien (25/12/2026, Luc) : toucher ouvre la fiche, glisser supprime | `notifications/Glisse` |
-| Glisser une notification vers la gauche | Découvre une corbeille ; passé le tiers, elle grossit et lâcher enlève. « Annuler » 5 s. Jamais depuis le bord gauche | `notifications/Glisse` |
+| Glisser une notification vers la gauche | Découvre une corbeille ; passé le tiers, elle grossit et lâcher enlève. « Annuler » 5 s. Jamais depuis le bord gauche. À la souris : 220 px au plus pour armer, puis la carte résiste, coupée au bord de sa place | `notifications/Glisse` |
 | Appui sur l'onglet ouvert | Ferme la fiche ouverte, sinon remonte en haut | `BarreOnglets` |
 
 ## Le retour

@@ -476,6 +476,20 @@ const parties = {
         const mn = await molettes(t, COTES);
         v("plein ecran, notifications : la molette partout", defilent(mn), mn);
         await t.lis("(document.querySelector('.as-volet[data-la] [data-defile]').scrollTo({top:0,behavior:'instant'}),0)");
+        /* Tiree bien trop a gauche, a la souris : elle s'arrete, coupee au bord de sa place (26/12/2026, Luc). */
+        {
+          const p = await t.ou(L), n2 = await t.lis(nb);
+          await souris("mousePressed", p.x + 300, p.y, { button: "left", buttons: 1, clickCount: 1 });
+          for (let i = 1; i <= 20; i++) { await souris("mouseMoved", p.x + 300 - 50 * i, p.y, { button: "left", buttons: 1 }); await dors(16); }
+          await dors(200);
+          const g = await t.lis(`(()=>{const c=document.querySelector('${L} [data-carte]').getBoundingClientRect(),k=document.querySelector('${L} [data-place-carte]');return {d:Math.round(k.getBoundingClientRect().left-c.left),coupe:getComputedStyle(k).overflowX,arme:k.firstElementChild.hasAttribute('data-arme')}})()`);
+          v("plein ecran : tiree trop loin, la carte reste a sa place", g.d >= 220 && g.d <= 280 && g.coupe === "hidden" && g.arme, g);
+          if (photos) await t.photo(join(photos, "plein-tire.png"));
+          for (let i = 19; i >= 0; i--) { await souris("mouseMoved", p.x + 300 - 50 * i, p.y, { button: "left", buttons: 1 }); await dors(16); }
+          await souris("mouseReleased", p.x + 300, p.y, { button: "left", clickCount: 1 });
+          await dors(900);
+          v("plein ecran : ramenee, elle n'est pas supprimee", (await t.lis(nb)) === n2, [n2, await t.lis(nb)]);
+        }
         /* La derniere image de l'animation est deja le panneau : rien ne saute (25/12/2026, Luc). */
         const ou = "[...document.querySelectorAll('.as-volet[data-la] :is([data-place],h2,[data-ferme],[data-efface])')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top]}).filter(r=>r[1]>0&&r[1]<innerHeight)";
         await t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });

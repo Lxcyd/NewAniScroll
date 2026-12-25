@@ -6869,6 +6869,9 @@ html[data-panneau-plein] .as-panneau [data-cartes] {
 html[data-panneau-plein] .as-panneau [data-carte] {
   zoom: 1.5;
 }
+html[data-panneau-plein] .as-panneau :is([data-place-carte], [data-corbeille]) {
+  border-radius: 24px;
+}
 html[data-panneau-bascule] .as-panneau [data-sections] {
   overflow: visible;
 }
