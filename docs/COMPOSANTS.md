@@ -81,7 +81,7 @@ variante, on l'ajoute au composant.
   ([Attente](../components/notifications/Attente.tsx)) à la place exacte des vraies. « Tu es à jour » attend la réponse. Changer la hauteur de l'en-tête = changer aussi `Attente` (banc `SEUL=gris`).
 - D'un menu à l'autre, un volet glisse à la place de l'autre (`.as-volet`).
 - **Le contenu bouge avec lui** ([plein.ts](../lib/notifications/plein.ts)), jamais un fondu à la fin ; cartes ×1,5, **une par ligne**, 880 px de large (Luc, 26/12/2026).
-- **Le contour noir de la page** ne bouge pas : un simple fondu à l'ouverture. Animé depuis les bords, essayé puis retiré (Luc, 26/12/2026).
+- **Le contour noir de la page** (8 px, `Bord` dans PanneauPC) rentre des bords de l'écran avec le panneau et y repart avec lui.
 - **Toutes les cartes ont la même hauteur** : 164 px, PC et mobile ([CarteNotif](../components/notifications/CarteNotif.tsx)). La changer =
   changer aussi `Attente`. L'heure est à côté de l'étiquette ; carte étroite : le second bouton prend son mot court (`court`, textes.ts).
 - **Plein écran** (à l'essai) : `BoutonPlein`, à gauche de la croix. La page dessous ne bouge pas ; Échap, ou suivre

@@ -88,7 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
-- 2026-12-26 — **Notifications** : cartes d'une seule hauteur, une par ligne en plein écran, molette partout dans le panneau → [mobile](mobile.md)
+- 2026-12-26 — **Notifications** : cartes d'une seule hauteur, une par ligne en plein écran, contour noir animé, molette partout dans le panneau → [mobile](mobile.md)
 - 2026-12-25 — **Android : la page ne défilait plus** : `overscroll-behavior-y: none` retiré de `body`, scénario `defile` dans `mobile-gestes.mjs` → [mobile](mobile.md)
 - 2026-12-25 — **Lot 14** : une alerte mène à sa page (lecture, VF, fiche, profil), même app déjà ouverte ; deux navigations coup sur coup au téléphone → [mobile](mobile.md)
 - 2026-12-25 — **Lot 13** : l'appui iPhone n'ouvre plus la notification d'avant (un seul arbitre), squelettes des notifications et des paramètres → [mobile](mobile.md)

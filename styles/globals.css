@@ -6791,19 +6791,11 @@ html[data-panneau-la] .as-panneau [data-ligne] {
     opacity: 0.5;
   }
 }
-.as-dock-bord {
-  animation: as-bord-entre 0.4s ease;
-}
 /* Jamais invisibles, jamais en retard (25/12/2026, Luc : « une boite noire completement vide ») :
    elles glissent avec le panneau, chacune un peu plus loin que celle du dessus. */
 @keyframes as-notif-entre {
   from {
     translate: calc(16px + var(--i, 0) * 10px) 0;
-  }
-}
-@keyframes as-bord-entre {
-  from {
-    opacity: 0;
   }
 }
 .as-panneau[hidden] {
@@ -6927,8 +6919,8 @@ html[data-panneau-plein] :is(.as-overlay, [data-fenetres] .fixed.inset-0, .fixed
   overflow: hidden;
   pointer-events: none;
 }
-.as-dock-bord::before {
-  content: "";
+.as-dock-cadre {
+  transform-origin: 0 0;
   position: absolute;
   inset: 8px var(--as-dock, 0px) 8px 8px;
   border-radius: 18px;
