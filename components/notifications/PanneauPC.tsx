@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
@@ -18,40 +18,6 @@ function ReglagesAttendus() {
 
 const MODALE = '[role="dialog"][aria-modal="true"],[role="alertdialog"],[role="menu"]';
 const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].some((e) => !e.matches(".as-fiche-sheet") && e.getClientRects().length > 0);
-
-/**
- * LE CONTOUR NOIR DE LA PAGE, ANIME (26/12/2026, Luc) : il rentre des bords de l'ecran avec le panneau et y
- * repart avec lui, pour les notifications comme pour les reglages. `transform` seul : la page se remet en
- * forme au meme moment. `net` (video en plein ecran, studio) : il disparait d'un coup.
- */
-const DEHORS = 6; // au-dela de l'ecran, sinon les coins arrondis s'y voient encore
-function Bord({ la, net }: { la: boolean; net: boolean }) {
-  const [monte, setMonte] = useState(la);
-  if (la && !monte) setMonte(true);
-  const cadre = useRef<HTMLDivElement>(null);
-  const anim = useRef<Animation | null>(null);
-  useLayoutEffect(() => {
-    const el = cadre.current;
-    if (!el) return;
-    const enRoute = anim.current?.playState === "running" ? getComputedStyle(el).transform : null;
-    anim.current?.cancel();
-    anim.current = null;
-    if (!la && net) return setMonte(false);
-    const { offsetWidth: w, offsetHeight: h, offsetLeft: x, offsetTop: y } = el;
-    const large = `translate(${-x - DEHORS}px, ${-y - DEHORS}px) scale(${(w + x + 2 * DEHORS) / w}, ${(h + 2 * (y + DEHORS)) / h})`;
-    const a = el.animate(
-      [{ transform: enRoute ?? (la ? large : "none") }, { transform: la ? "none" : large }],
-      la ? { duration: 440, easing: "cubic-bezier(.32,.72,0,1)" } : { duration: 320, easing: "cubic-bezier(.4,0,.8,.6)", fill: "forwards" },
-    );
-    if (!la) a.onfinish = () => setMonte(false);
-    anim.current = a;
-  }, [la, net]);
-  return monte ? (
-    <div className="as-dock-bord" aria-hidden>
-      <div ref={cadre} className="as-dock-cadre" />
-    </div>
-  ) : null;
-}
 
 /** Le panneau de droite sur PC (lib/notifications/panneau) : notifications ou reglages. Toujours
     monte, hors de l'ecran quand il est ferme : les cartes et leurs images sont pretes au clic. */
@@ -170,7 +136,7 @@ export default function PanneauPC() {
 
   return createPortal(
     <>
-      <Bord la={ouvert && !flotte && !cache} net={cache} />
+      {ouvert && !flotte && !cache && <div className="as-dock-bord" aria-hidden />}
       <aside ref={ref} className={`as-panneau text-white${arrive ? " as-panneau-arrive" : ""}`} style={{ "--as-cartes": `${Math.max(880, (largeur - 52) * 1.5)}px`, ...(arrive && { "--as-depart": arrive }) } as CSSProperties} data-panneau="" data-ouvert={ouvert || undefined} data-flotte={flotte || undefined} hidden={cache} aria-label={t(reglages ? "nav.settings" : "notifications.title")}>
         {!flotte && (
           <div

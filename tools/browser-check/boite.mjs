@@ -90,10 +90,6 @@ const ANNULE = "[...document.querySelectorAll('button')].find(b=>b.innerText.tri
 /** Le trajet d'un panneau, image par image : `lance` part, on note ou il est pendant `ms`. */
 const trajet = (t, quoi, cote, lance, ms = 900) =>
   t.lis(`new Promise(ok=>{const l=[],t0=performance.now();(${lance});(function f(){const e=document.querySelector('${quoi}');if(e&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1){const x=Math.round(e.getBoundingClientRect().${cote});if(l[l.length-1]!==x)l.push(x)}performance.now()-t0<${ms}?requestAnimationFrame(f):ok(l)})()})`);
-/** Le contour noir de la page, image par image : son bord haut, et `null` quand il n'est plus la. */
-const contour = (t, lance, ms = 900) =>
-  t.lis(`new Promise(ok=>{const l=[],t0=performance.now();${lance};(function f(){const e=document.querySelector('.as-dock-cadre'),y=e?Math.round(e.getBoundingClientRect().top*10)/10:null;if(!l.length||l[l.length-1]!==y)l.push(y);performance.now()-t0<${ms}?requestAnimationFrame(f):ok(l)})()})`);
-const monte = (l) => l.every((y, i) => !i || y >= l[i - 1]);
 const CARTES = "[...new Set([...document.querySelectorAll('[data-liste] [data-carte]')].map(e=>e.offsetHeight))]";
 /** La molette a cinq endroits : ce que le volet affiche a defile, et la page derriere. */
 const molettes = async (t, points) => {
@@ -383,19 +379,6 @@ const parties = {
         v("pc : le panneau entre en glissant, meme animations coupees", entre.length >= 8 && entre[0] > 1450, entre);
         const sort = await trajet(t, ".as-panneau", "left", "document.querySelector('[data-cloche-pc]').click()");
         v("pc : et sort en glissant", sort.length >= 8 && sort[sort.length - 1] > 1500, sort);
-        /* Le contour, pour les deux menus (26/12/2026, Luc). */
-        for (const [nom, b] of [["notifications", "[data-cloche-pc]"], ["reglages", "a[data-reglages-pc]"]]) {
-          const clic = `document.querySelector('${b}').click()`;
-          const o = (await contour(t, clic)).filter((y) => y !== null);
-          v(`contour, ${nom} : il rentre du bord de l'ecran`, o.length >= 6 && o[0] < 0 && o[o.length - 1] === 8 && monte(o), o);
-          const f = await contour(t, clic);
-          v(`contour, ${nom} : il y repart`, f.length >= 6 && f[f.length - 1] === null && monte([...f.slice(0, -1)].reverse()), f);
-          await contour(t, clic);
-          const re = await contour(t, `${clic};setTimeout(()=>${clic},190)`, 1100);
-          v(`contour, ${nom} : rouvert en route, sans saut`, !re.includes(null) && re[re.length - 1] === 8 && re.every((y, i) => !i || Math.abs(y - re[i - 1]) < 6), re);
-          await t.lis(clic);
-          await dors(900);
-        }
         await t.cloche();
         const h = await t.lis(CARTES);
         v("cartes : une seule hauteur", h.length === 1, h);
