@@ -26,6 +26,8 @@
 
 import SERVERS from "@/lib/servers";
 import { readStore, writeStore, putRecent } from "./animeKeyedStore";
+import { accordeLangue, dansSaLangue } from "./animeLangPref";
+import { getServerPref } from "./serverPref";
 
 const KEY = "aniscroll:animeServer";
 /** Plafond du nombre de series memorisees (les plus anciennes sautent). */
@@ -54,7 +56,7 @@ export function getAnimeServer(aniId: string | number | null | undefined): strin
      faut aller cliquer ailleurs pour s'en defaire. Corriger a l'ecriture seule
      aurait laisse le defaut en place chez ceux qui l'avaient deja rencontre —
      c'est-a-dire exactement ceux qui s'en plaignaient. */
-  if (def && !def.lecteurExterne) return id;
+  if (def && !def.lecteurExterne) return dansSaLangue(aniId, id);
   delete store[String(aniId)];
   write(store);
   return "";
@@ -70,5 +72,12 @@ export function setAnimeServer(
   const key = String(aniId);
   putRecent(store, key, serverId, MAX);
   write(store);
+  accordeLangue(aniId, serverId);
+}
+
+/** Le lecteur choisi : celui de cet anime, sinon celui epingle dans les Reglages. Jamais dans une
+    autre langue que celle choisie sur la fiche. */
+export function getPinnedServer(aniId: string | number | null | undefined): string {
+  return getAnimeServer(aniId) || dansSaLangue(aniId, getServerPref());
 }
 

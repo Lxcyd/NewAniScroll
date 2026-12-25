@@ -29,6 +29,7 @@ import { getPrefetchedEpisodes, prefetchEpisodeList } from "@/lib/watch/episodeP
 import { airedAhead, checkAiredAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
 import { useTranslation } from "react-i18next";
 import ScrollGrip from "@/components/shared/ScrollGrip";
+import { useLangueChoisie, useLangues } from "@/lib/watch/useLangues";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 
 /** Episode title to display — a neutral "Episode N" when spoilers are hidden. */
@@ -220,7 +221,6 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
   const [eps, setEps] = useState<EpisodeRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isDub, setIsDub] = useState(false);
   const [view, setView] = useState<ViewMode>("detailed");
   // Live scroll offset of the episode list container, feeding the windowing
   // (only the visible rows are rendered — see useWindowedSlice).
@@ -273,6 +273,11 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
   const activeSeasonId =
     source.kind === "episodes" ? source.id : source.ids[0];
 
+  /* Les langues de la saison affichee, et celle qu'on y ouvre (lib/watch/useLangues). */
+  const langues = useLangues(activeSeasonId, activeSeasonId === info.id ? info.idMal : seasonList?.find((s) => s.id === activeSeasonId)?.idMal);
+  const [langue, choisisLangue] = useLangueChoisie(activeSeasonId);
+  const vf = source.kind === "episodes" ? langues?.eps ?? null : null;
+
   /* Which panel the main list area shows. The season selector drives the
      "episodes" panel; the Films / OP-ED tab buttons swap the whole list out for
      their own content (mutually exclusive with episodes). */
@@ -322,9 +327,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
     };
 
     const epUrl = (id: number, releasing: boolean) =>
-      `/api/v2/episode/${id}?releasing=${releasing ? "true" : "false"}${
-        isDub ? "&dub=true" : ""
-      }`;
+      `/api/v2/episode/${id}?releasing=${releasing ? "true" : "false"}`;
 
     if (source.kind === "films") {
       // Fetch each film, then flatten into one numbered "Film N" list. Every
@@ -374,7 +377,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
     // [...id] prefetchEpisodeList): paint it now instead of issuing the same
     // request and flashing the loading rows while it comes back from cache.
     const warm =
-      source.id === info.id ? getPrefetchedEpisodes(info.id, isDub) : null;
+      source.id === info.id ? getPrefetchedEpisodes(info.id, false) : null;
     if (warm) {
       setEps(mapProvider(warm));
       setLoading(false);
@@ -389,7 +392,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
     // plutot que de doubler la requete (20/11). Sinon, le fetch direct garde
     // le message d'erreur de l'API.
     (source.id === info.id
-      ? prefetchEpisodeList(info.id, { releasing, dub: isDub })
+      ? prefetchEpisodeList(info.id, { releasing })
       : Promise.resolve(null)
     )
       .then((shared) => shared ?? fetch(epUrl(source.id, releasing)).then((r) => r.json()))
@@ -412,14 +415,14 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
     return () => {
       cancelled = true;
     };
-  }, [source, info.id, info.status, info.duration, isDub, t]);
+  }, [source, info.id, info.status, info.duration, t]);
 
   // Reset the windowed scroll to the top when the shown set changes (mode,
   // filter, season/source) so we don't stay scrolled into empty space.
   useEffect(() => {
     if (scrollBoxRef.current) scrollBoxRef.current.scrollTop = 0;
     setScrollTop(0);
-  }, [view, filter, source, isDub, panel]);
+  }, [view, filter, source, panel]);
 
   // Report the main episode panel's real length to the Tabs bar (badge). Only
   // when showing the episodes source — films/OP-ED reuse `eps` for their own
@@ -572,19 +575,15 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
             />
           </div>
 
-          {/* Sub/Dub only matters for the episode player. */}
-          {panel === "episodes" && (
-          <button
-            style={{
-              ...tStyles.smallBtn,
-              background: isDub ? "var(--accent-soft)" : "var(--bg-2)",
-              color: isDub ? "var(--accent)" : "var(--txt-1)",
-              borderColor: isDub ? "color-mix(in srgb, var(--accent) 30%, transparent)" : "var(--line)",
-            }}
-            onClick={() => setIsDub((b) => !b)}
-          >
-            {isDub ? "Dub" : "Sub"}
-          </button>
+          {/* La langue de cet anime, seulement s'il existe en VF. */}
+          {panel === "episodes" && langues?.vf && (
+            <span className="as-langue" role="group" aria-label={t("anime.detailLangues")} data-vf={langue === "vf" || undefined}>
+              {(["vo", "vf"] as const).map((l) => (
+                <button key={l} type="button" aria-pressed={langue === l} data-langue={l} onClick={() => choisisLangue(l)}>
+                  {t(l === "vf" ? "anime.langueVf" : "anime.epSub")}
+                </button>
+              ))}
+            </span>
           )}
 
           {/* View-mode switch — applies to every panel (episodes, films,
@@ -696,7 +695,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
               eps={filtered}
               progress={progress}
               info={info}
-              isDub={isDub}
+              vf={vf}
               activeAnimeId={activeSeasonId}
               otherSeason={activeSeasonId !== info.id}
               scrollTop={scrollTop}
@@ -707,7 +706,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
               eps={filtered}
               progress={progress}
               info={info}
-              isDub={isDub}
+              vf={vf}
               activeAnimeId={activeSeasonId}
               otherSeason={activeSeasonId !== info.id}
               scrollTop={scrollTop}
@@ -719,7 +718,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
               progress={progress}
               info={info}
               imagePool={imagePool}
-              isDub={isDub}
+              vf={vf}
               activeAnimeId={activeSeasonId}
               otherSeason={activeSeasonId !== info.id}
               scrollTop={scrollTop}
@@ -747,7 +746,8 @@ type ListProps = {
   /** Landscape art to vary episode thumbs with, built once by <Episodes>.
    *  Only DetailedList renders thumbs, so compact/grid leave it unset. */
   imagePool?: string[];
-  isDub: boolean;
+  /** Les episodes connus en VF, ou null. */
+  vf: Set<number> | null;
   /** Forwarded to watchHref so episode links go to the active season's
    *  AniList id rather than the page's own id. */
   activeAnimeId: number;
@@ -763,7 +763,6 @@ type ListProps = {
 function watchHref(
   info: AniListInfoTypes,
   ep: EpisodeRow,
-  isDub: boolean,
   /** When set, navigate to the watch page for this AniList id rather
    *  than info.id — used by the season switcher so clicking an episode
    *  of S2 from the S1 info page sends the user to the right player. */
@@ -775,9 +774,7 @@ function watchHref(
   // loaded metadata, so when an override season is picked the slug self-heals
   // to that season's title on arrival. Falls back to "watch" when unresolved.
   const slug = slugifyTitle(info?.title) || "watch";
-  return `/en/anime/watch/${id}/${slug}?id=${ep.id}&num=${ep.number}${
-    isDub ? "&dub=true" : ""
-  }`;
+  return `/en/anime/watch/${id}/${slug}?id=${ep.id}&num=${ep.number}`;
 }
 
 function classifyEp(
@@ -1336,7 +1333,7 @@ function DetailedList({
   progress,
   info,
   imagePool = [],
-  isDub,
+  vf,
   activeAnimeId,
   otherSeason,
   scrollTop,
@@ -1358,7 +1355,7 @@ function DetailedList({
           return (
             <Link
               key={ep.number}
-              href={locked ? "#" : watchHref(info, ep, isDub, activeAnimeId)}
+              href={locked ? "#" : watchHref(info, ep, activeAnimeId)}
               className="as-ep-row"
               style={{
                 ...tStyles.epRow,
@@ -1394,7 +1391,7 @@ function DetailedList({
                 <div className="as-ep-meta" style={tStyles.epMeta}>
                   {ep.duration && <span>{ep.duration} min</span>}
                   {ep.duration && <span style={tStyles.dotSep} />}
-                  <span>{isDub ? "Dub" : "Sub"}</span>
+                  <span>{t(vf?.has(ep.number) ? "anime.epSubVf" : "anime.epSub")}</span>
                   {ep.aired && <span style={tStyles.dotSep} />}
                   {ep.aired && <span>{formatAired(ep.aired, i18n.language)}</span>}
                 </div>
@@ -1417,7 +1414,6 @@ function CompactList({
   eps,
   progress,
   info,
-  isDub,
   activeAnimeId,
   otherSeason,
   scrollTop,
@@ -1438,7 +1434,7 @@ function CompactList({
         return (
           <Link
             key={ep.number}
-            href={locked ? "#" : watchHref(info, ep, isDub, activeAnimeId)}
+            href={locked ? "#" : watchHref(info, ep, activeAnimeId)}
             style={{
               ...tStyles.compactRow,
               height: COMPACT_ROW - 4,
@@ -1497,7 +1493,6 @@ function GridView({
   eps,
   progress,
   info,
-  isDub,
   activeAnimeId,
   otherSeason,
   scrollTop,
@@ -1534,7 +1529,7 @@ function GridView({
         return (
           <Link
             key={ep.number}
-            href={locked ? "#" : watchHref(info, ep, isDub, activeAnimeId)}
+            href={locked ? "#" : watchHref(info, ep, activeAnimeId)}
             style={{
               ...tStyles.gridTile,
               opacity: locked ? 0.55 : 1,

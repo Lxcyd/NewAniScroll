@@ -263,6 +263,19 @@ aucune perte de qualité ; on respecte les limites des hôtes).
 - Verifie sur dev : accueil (Overgeared ep. 1, ansembed) et fiche (anizone),
   0.30 du debut a la fin, image a 80 ms (clic 3 s apres la pop-up).
 
+## 2026-12-25 — La langue se choisit sur la fiche (Sub / VF)
+
+- **Une préférence par animé** (`lib/prefs/animeLangPref.ts`), au-dessus de l'ordre général. Le filtre est
+  DANS `getAnimeServer`, `getAnimeHost` et `getPinnedServer` : tous leurs lecteurs en héritent, et un
+  lecteur retenu dans l'autre langue ne passe plus devant.
+- **Même règle recopiée dans `earlySource`** (fonction et script du `<head>`) : la changer dans les deux.
+- **`earlyPick` n'est pas écrit** quand un animé a sa langue : l'ordre d'une série deviendrait celui de toutes.
+- **Lecteur prouvé pour un autre épisode** : la fiche prépare l'épisode suivant (peut-être sans VF, donc en Sub)
+  et on en clique un autre, qui en a une. `contreSaLangue` l'écarte.
+- **La VF par épisode** vient des copies (`lib/db/languesAnime.ts`, `/api/v2/langues`, au bord 6 h). Sinon du
+  catalogue des doublages, par animé entier : on n'écrit alors rien sur les épisodes.
+- L'ancien bouton « Sub / Dub » de la fiche ouvrait le doublage ANGLAIS de megaplay ; il est remplacé.
+
 ## 2026-11-27 — Chantier vitesse des lecteurs : progressif ansembed, prechauffage Worker repare, Workers Caching
 
 Demande de Luc : lecteurs « le plus rapides possible sans les casser », qualite inchangee (depart au

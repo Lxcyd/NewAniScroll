@@ -6926,12 +6926,32 @@ body.as-sticky-page { overflow-x: clip; }
   background: #060609;
   visibility: hidden;
   transform: translateX(100%);
-  transition: transform 0.26s cubic-bezier(0.3, 0, 0.9, 0.7), visibility 0s 0.26s;
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.8, 0.6), visibility 0s 0.32s;
 }
 html[data-panneau-la] .as-panneau {
   visibility: visible;
   transform: none;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Partie trop vite, elle ne se voyait pas (25/12/2026, Luc : « c'est instantane »). */
+  transition: transform 0.44s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-panneau-la] .as-panneau [data-ligne] {
+    animation: as-notif-entre 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(90ms + var(--i, 0) * 45ms) backwards;
+  }
+  .as-dock-bord {
+    animation: as-bord-entre 0.4s ease;
+  }
+}
+@keyframes as-notif-entre {
+  from {
+    opacity: 0;
+    translate: 44px 0;
+  }
+}
+@keyframes as-bord-entre {
+  from {
+    opacity: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html .as-panneau {
@@ -7019,8 +7039,12 @@ html[data-dock] :is(.as-navbar, .as-fixed-head) {
   width: auto;
   left: 0;
 }
-html[data-dock] :is(.as-music-corner, .as-fiche-chrome) {
+html[data-dock] .as-music-corner {
   right: calc(var(--as-dock) + 1.5rem);
+}
+/* Sous l'avatar, comme panneau ferme (`lg:right-10`). */
+html[data-dock] .as-fiche-chrome {
+  right: calc(var(--as-dock) + 2.5rem);
 }
 html[data-dock] .as-page-rail {
   right: calc(var(--as-dock) + 4px);
@@ -7031,6 +7055,18 @@ html[data-dock] .as-page-rail {
 .as-nav-rang {
   container: as-nav / inline-size;
 }
+/* Le champ glisse vers la loupe et s'y fond, dans les deux sens (25/12/2026, Luc). */
+.as-nav-rang .as-nav-search {
+  transition: width 0.42s cubic-bezier(0.32, 0.72, 0, 1), left 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, visibility 0s, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.as-nav-rang .as-nav-loupe {
+  display: flex;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transition: width 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, visibility 0s 0.42s, background-color 0.15s ease, color 0.15s ease;
+}
 @container as-nav (max-width: 1434px) {
   .as-nav-rang .as-nav-search {
     width: calc(100cqw - 1114px);
@@ -7038,10 +7074,18 @@ html[data-dock] .as-page-rail {
 }
 @container as-nav (max-width: 1294px) {
   .as-nav-rang .as-nav-search {
-    display: none;
+    left: calc(100% - 218px); /* la place de la loupe, devant les quatre icones et l'avatar */
+    width: 36px;
+    padding-inline: 8px;
+    visibility: hidden;
+    opacity: 0;
+    transition-delay: 0s, 0s, 0.2s, 0.42s, 0s, 0s, 0s;
   }
   .as-nav-rang .as-nav-loupe {
-    display: flex;
+    width: 2.25rem;
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s, 0.24s, 0s, 0s, 0s;
   }
 }
 html[data-dock-serre] .as-navbar ul {
@@ -7124,18 +7168,6 @@ html[data-dock-moyen] .as-settings-bar {
 
 /* ── Les cartes de notification ─────────────────────────────────────────── */
 /* La carte se deplie sur sa bande-annonce (PC, au survol). */
-.as-carte-scene {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.as-carte-scene[data-ouverte] {
-  grid-template-rows: 1fr;
-}
-.as-carte-scene > div {
-  min-height: 0;
-  overflow: hidden;
-}
 /* La proposition d'activer, sur PC : la page floutee derriere. */
 @media (hover: hover) and (pointer: fine) {
   .as-voile-flou {
@@ -7149,12 +7181,12 @@ html[data-dock-moyen] .as-settings-bar {
   background: color-mix(in srgb, var(--c) 15%, transparent);
   opacity: 0;
   transform: translateY(-6px) scale(0.94);
-  transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: opacity 0.12s ease, transform 0.12s ease, translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), box-shadow 0.2s ease, background-color 0.18s ease, color 0.18s ease;
 }
 [data-la] > .as-filtre {
   opacity: 1;
   transform: none;
-  transition: opacity 0.28s ease calc(var(--i) * 38ms), transform 0.38s cubic-bezier(0.22, 1.25, 0.4, 1) calc(var(--i) * 38ms), background-color 0.18s ease, color 0.18s ease;
+  transition: opacity 0.28s ease calc(var(--i) * 38ms), transform 0.38s cubic-bezier(0.22, 1.25, 0.4, 1) calc(var(--i) * 38ms), translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), box-shadow 0.2s ease, background-color 0.18s ease, color 0.18s ease;
 }
 @media (hover: hover) {
   .as-filtre:hover {
@@ -7167,12 +7199,84 @@ html[data-dock-moyen] .as-settings-bar {
 }
 /* La corbeille : `--ouvre` va de 0 a 1 avec le geste (Glisse). */
 .as-couvercle {
-  transform-origin: 19.5px 7px;
-  transform: translateY(calc(var(--ouvre, 0) * -1px)) rotate(calc(var(--ouvre, 0) * 20deg));
+  transform-origin: 20px 6px;
+  transform: translateY(calc(var(--ouvre, 0) * -1.6px)) rotate(calc(var(--ouvre, 0) * 7deg));
 }
 [data-corbeille][data-arme] .as-couvercle {
-  transform: translateY(-2px) rotate(44deg);
-  transition: transform 0.26s cubic-bezier(0.34, 1.8, 0.5, 1);
+  transform: translateY(-3px) rotate(17deg);
+  transition: transform 0.3s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+/* La langue d'un anime, au-dessus de ses episodes (components/anime/v2/Episodes). */
+.as-langue {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-2);
+  isolation: isolate;
+}
+.as-langue::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px 50% 3px 3px;
+  border-radius: 7px;
+  background: var(--accent);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-langue[data-vf]::before {
+  transform: translateX(100%);
+}
+.as-langue > button {
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--txt-2);
+  transition: color 0.2s ease;
+}
+.as-langue > button[aria-pressed="true"] {
+  color: #fff;
+}
+@media (hover: hover) {
+  .as-langue > button:hover {
+    color: #fff;
+  }
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  .as-langue {
+    height: 44px;
+  }
+}
+/* Les boutons du menu et de ses cartes : ils se soulevent sous la souris, s'enfoncent au clic.
+   `translate` et `scale` : `transform` a ses propres delais sur les filtres. */
+.as-vif {
+  transition: translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), background-color 0.15s ease, color 0.15s ease, box-shadow 0.2s ease;
+}
+@media (hover: hover) {
+  .as-vif:hover,
+  .as-filtre:hover {
+    translate: 0 -2px;
+    scale: 1.03;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+  .as-vif.bg-white:hover {
+    box-shadow: 0 4px 20px rgba(255, 255, 255, 0.34);
+  }
+  .as-vif:is(.bg-white\/10, .bg-white\/20):hover {
+    color: #fff;
+    background-color: rgba(255, 255, 255, 0.32);
+  }
+}
+.as-vif:active,
+.as-filtre:active {
+  translate: none;
+  scale: 0.94;
+  transition-duration: 0.08s;
 }
 /* L'appui long montre l'apercu, ou rien : jamais le menu de lien du telephone. */
 [data-carte],

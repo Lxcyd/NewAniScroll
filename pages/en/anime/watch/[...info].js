@@ -82,14 +82,14 @@ import { waitUntil } from "@/lib/http/waitUntil";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
-import { getServerPref } from "@/lib/prefs/serverPref";
 import {
   getLangOrder,
   getEffectiveLangOrder,
   isLangPrefEnabled,
   pickServerForLangs,
 } from "@/lib/prefs/langPref";
-import { getAnimeServer, setAnimeServer } from "@/lib/prefs/animeServerPref";
+import { getAnimeServer, getPinnedServer, setAnimeServer } from "@/lib/prefs/animeServerPref";
+import { contreSaLangue, getAnimeLang } from "@/lib/prefs/animeLangPref";
 import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { chargeFrembedCatalog, frembedPossible } from "@/lib/watch/frembedCatalog";
 import { chargeDubCatalog, vfPossible } from "@/lib/watch/dubCatalog";
@@ -1065,7 +1065,7 @@ export default function Watch({
       const s = lecteurProuve(aniId, ep);
       const cur = activeServerRef.current;
       if (!s || s === cur || imageVueRef.current === cle || suiviRef.current === cle) return;
-      if (new URLSearchParams(window.location.search).get("server") || getAnimeServer(aniId) || getServerPref()) return;
+      if (new URLSearchParams(window.location.search).get("server") || getPinnedServer(aniId)) return;
       const [a, b] = [getServer(s), getServer(cur)];
       if (!a || (a.lang !== b?.lang && a.lang !== "multi") || triedFailedRef.current.has(s)) return;
       suiviRef.current = cle;
@@ -1106,8 +1106,9 @@ export default function Watch({
     // Les deux premiers empruntent le meme chemin (`preferredServerRef`) : ils
     // sont appliques d'emblee, et si l'anime ne les offre pas, le filet de
     // securite plus bas retombe sur un serveur confirme.
-    // Via getServerPref/getAnimeServer (et non localStorage brut) : ils ecartent
-    // — et purgent — une preference qui designe un serveur retire, cf.
+    // Choisie sur la fiche, la langue de cet anime ecarte ceux de l'autre
+    // (animeLangPref). Via getPinnedServer (et non localStorage brut) : il ecarte
+    // — et purge — une preference qui designe un serveur retire, cf.
     // lib/prefs/serverPref.ts.
     //   0. un `?server=<id>` dans l'URL — lien de verification (page de
     //      controle des timings OP/ED) : il impose le lecteur pour CE
@@ -1115,7 +1116,7 @@ export default function Watch({
     const serveurUrl = new URLSearchParams(window.location.search).get("server");
     const impose = serveurUrl && getServer(serveurUrl) ? serveurUrl : null;
     if (impose) triedFailedRef.current.delete(impose);
-    const pref = impose || getAnimeServer(aniId) || getServerPref() || null;
+    const pref = impose || getPinnedServer(aniId) || null;
     preferredServerRef.current = pref;
 
     /* Ce que la page info a PROUVE mort pendant que la personne lisait la
@@ -1137,7 +1138,7 @@ export default function Watch({
        meme, et le chip s'allume si une VF existe malgre tout — ~2 % des cas,
        MyDubList recensant les doublages officiels quand anime-sama heberge
        parfois autre chose. */
-    const sansVf = vfPossible(info?.idMal) ? null : ["vf"];
+    const sansVf = getAnimeLang(aniId) === "vf" || vfPossible(info?.idMal) ? null : ["vf"];
     sansVfRef.current = sansVf;
     /* Le lecteur IMPOSE par l'URL n'herite pas d'un echec de la page info :
        ce verdict le remettait dans les deux memoires juste apres qu'on l'en
@@ -1185,7 +1186,7 @@ export default function Watch({
     // ouvre la popup (une seule fois, elle n'a pas de sortie « sans reponse »)
     // et on ne touche a rien pour CE chargement. Eteint dans les Reglages, on
     // ne propose rien et on n'applique rien.
-    const langOrder = getEffectiveLangOrder();
+    const langOrder = getEffectiveLangOrder(aniId);
     langOrderRef.current = langOrder;
     if (!getLangOrder() && isLangPrefEnabled()) setLangModalOpen(true);
     // Un serveur explicitement epingle (Reglages > lecteur par defaut) reste
@@ -1196,8 +1197,9 @@ export default function Watch({
        a fait, pendant que la personne lisait la fiche, exactement le test que
        cette page ferait en ouvrant le lecteur. Il ne passe pas avant un choix
        EXPLICITE (epinglage), qui reste la volonte de l'utilisateur. */
-    const verifie =
-      isPlannedVerified(aniId) && ouvrable(getPlannedServer(aniId)) ? getPlannedServer(aniId) : "";
+    /* Prepare pour un autre episode, il peut etre dans la langue qu'on n'a pas choisie. */
+    const prepare = contreSaLangue(aniId, getPlannedServer(aniId), dispoEp?.carte ? [...okEp] : null) ? "" : getPlannedServer(aniId);
+    const verifie = isPlannedVerified(aniId) && ouvrable(prepare) ? prepare : "";
     /* A defaut de preuve fraiche, le souvenir : le lecteur qui a REELLEMENT
        rendu une image pour cette serie la derniere fois (animeHostMemory).
        Sur les series ou le mieux classe n'existe pas — frembed absent, le cas
@@ -1223,7 +1225,7 @@ export default function Watch({
       // voir echouer aussitot.
       const exclus = new Set([...triedFailedRef.current, ...absentsEp, ...rates]);
       const guess =
-        (ouvrable(getPlannedServer(aniId)) ? getPlannedServer(aniId) : "") ||
+        (ouvrable(prepare) ? prepare : "") ||
         (okEp.size
           ? pickServerForLangs(langOrder, { failed: exclus, confirmed: okEp, deprioriser: sansVf })
           : null) ||
@@ -1235,7 +1237,7 @@ export default function Watch({
     } else if (!prefUtile && okEp.size && (!okEp.has(DEFAULT_SERVER_ID) || !ouvrable(DEFAULT_SERVER_ID))) {
       /* Aucun ordre de langues, et la carte ne connait pas le lecteur par defaut
          ici : un de ceux qu'elle connait, plutot que 1 a 3 s a attendre un refus. */
-      const prevu = getPlannedServer(aniId);
+      const prevu = prepare;
       const s =
         (ouvrable(prevu) && okEp.has(prevu) && prevu) ||
         pickServerForLangs(null, { failed: new Set([...triedFailedRef.current, ...absentsEp, ...rates]), confirmed: okEp });
@@ -1268,7 +1270,8 @@ export default function Watch({
        ici pour une serie sans VF serait rejoue tel quel sur une serie qui en a
        une. On prefere ne rien ecrire : le chargement suivant retombe sur le
        comportement d'avant, qui est correct, simplement moins rapide. */
-    if (langOrder && !sansVf) {
+    // Ni quand la langue a ete choisie pour cet anime : l'ordre n'est pas le general.
+    if (langOrder && !sansVf && !getAnimeLang(aniId)) {
       const ordre = [];
       /* L'ordre COMPLET, plus seulement les quatre premiers (12/12/2026) : le
          script du <head> y cherche le premier lecteur que l'instantane donne

@@ -82,7 +82,7 @@ export default function BoutonsNotif({ n, langue, onSuivie, onFini, onActive }: 
 
   const m = mots(n, langue);
   const { principal, second } = gestes(n, langue);
-  const vivant = "pointer-events-auto transition hover:brightness-90 active:scale-[.97] disabled:opacity-60";
+  const vivant = "pointer-events-auto disabled:opacity-60";
   if (dit)
     return (
       <span role="status" data-dit="" className="flex min-h-[32px] items-center gap-1.5 text-[13.5px] font-bold">

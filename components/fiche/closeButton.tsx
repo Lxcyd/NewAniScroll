@@ -11,5 +11,8 @@ export const X_ICON = (
   </svg>
 );
 
-export const CLOSE_BTN =
-  "pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-[rgba(48,48,58,0.82)] text-white/90 shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur outline-none transition-[background-color,color,transform] duration-150 hover:bg-action hover:text-white active:scale-90 focus-visible:bg-[rgba(72,72,86,0.9)]";
+/** Sans sa taille : les cartes de notification la prennent plus petite (25/12/2026, Luc : une
+    seule croix pour tous les menus). */
+export const CROIX =
+  "pointer-events-auto grid place-items-center rounded-full bg-[rgba(48,48,58,0.66)] text-white/90 shadow-[0_4px_14px_rgba(0,0,0,0.45)] outline-none transition-[background-color,color,transform,opacity] duration-150 hover:bg-action hover:text-white active:scale-90 focus-visible:bg-[rgba(72,72,86,0.9)]";
+export const CLOSE_BTN = `${CROIX} h-10 w-10 backdrop-blur`;

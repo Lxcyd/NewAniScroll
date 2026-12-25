@@ -15,9 +15,9 @@ import { watchCta } from "@/lib/anime/watchCta";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { seedListStatus } from "@/lib/list/seedStatus";
 import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
-import { getAnimeServer } from "@/lib/prefs/animeServerPref";
+import { getAnimeLang } from "@/lib/prefs/animeLangPref";
+import { getPinnedServer } from "@/lib/prefs/animeServerPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
-import { getServerPref } from "@/lib/prefs/serverPref";
 import SERVERS, { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
 import { lisibleIci } from "@/lib/watch/serverVisibility";
 import { chargeDispo, dispoConnue, presents, sourceCarte, type Dispo } from "@/lib/watch/dispo";
@@ -121,6 +121,18 @@ export function chauffe5(): boolean {
 /** Un lecteur sain repond en quelques centaines de ms ; muet 1 s, le suivant
     part avec lui (2,5 s avant : frembed muet coutait 2,3 s, banc du 16/12). */
 const DOUTE_MS = 1000;
+
+/** Une autre langue vient d'etre choisie : ce qui se preparait n'est plus le bon lecteur. */
+export function relanceLecture(id: number): void {
+  const c = courante;
+  oubliePari(id);
+  if (c?.id !== id) return;
+  arreteLecture(id);
+  lacheVideoDe(id);
+  c.refais();
+}
+/** Demandee sur la fiche, la VF est essayee meme sans doublage officiel connu. */
+const vfPermise = (info: any) => getAnimeLang(info.id) === "vf" || vfPossible(info.idMal);
 
 /** On quitte cet anime : plus aucun lecteur de repli a essayer. */
 export function arreteLecture(id: number): void {
@@ -279,8 +291,8 @@ export function fermeLecture(id: number): void {
    lecture repartait a froid. `warmChain` ne lance le suivant que sur une
    mort ou un doute, donc le cas normal coute toujours UNE resolution. */
 export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo | null>): Promise<string[]> {
-  const pinned = getAnimeServer(info.id) || getServerPref();
-  const order = getEffectiveLangOrder();
+  const pinned = getPinnedServer(info.id);
+  const order = getEffectiveLangOrder(info.id);
   /* Les hotes que l'instantane a prouves SANS source pour cet episode.
      Vide sur un instantane ancien (forme historique : un simple tableau
      de confirmes, donc `absent` absent) — on retombe alors sur le choix
@@ -322,7 +334,7 @@ export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo |
      d'ordre sans les retirer — la liste est tronquee a 3, donc ils n'y
      figureront pas, mais ils restent atteignables par les sondes de la
      page de lecture. */
-  const sansVf = vfPossible(info.idMal) ? null : (["vf"] as const);
+  const sansVf = vfPermise(info) ? null : (["vf"] as const);
   if (order) {
     for (let i = 0; i < 3; i++) {
       /* Un seul appel, la ou il y en avait deux : le second n'etait qu'un
@@ -399,10 +411,10 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false, prem
   /* Sinon le lecteur que la page prendrait sans ambiguite (12/12/2026) : la
      source n'attend plus disponibilite puis catalogue VF. Jamais un lecteur VF
      pour une serie qui n'en a pas. */
-  let connu = premier || getAnimeServer(info.id) || getServerPref() || getAnimeHost(info.id);
+  let connu = premier || getPinnedServer(info.id) || getAnimeHost(info.id);
   if (!connu) {
     const pari = serveurAnticipe(info.id, null, dispoConnue(info.id, resumeEp, "sub"));
-    if (pari && (vfPossible(info.idMal) || !getServersByLang().vf.some((x: any) => x.id === pari))) connu = pari;
+    if (pari && (vfPermise(info) || !getServersByLang().vf.some((x: any) => x.id === pari))) connu = pari;
   }
   /* La carte d'abord, 150 ms au plus : elle porte le plus souvent la source, et
      l'appel a /source n'a plus lieu d'etre. */

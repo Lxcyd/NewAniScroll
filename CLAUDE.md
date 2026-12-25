@@ -104,6 +104,14 @@ absente du mobile, aucun nouveau `backdrop-filter` au doigt, et le PC ne bouge p
 d'un pixel. Le skill `/porter-mobile` deroule la marche a suivre ;
 [check-mobile.mjs](tools/checks/check-mobile.mjs) tourne dans build-test.
 
+## Tests : selon le risque (Luc, 25/12/2026)
+
+- **Couleur, taille, texte, position** : pas de test ni de banc, Luc juge.
+- **Geste, animation, fluidite, lecture video** : UN essai cible sur ce point.
+- **Compte, securite, base de donnees** : test complet.
+
+Types, compilation et controles CI restent, une fois, avant le push.
+
 ## Le reste
 
 - **Prod = `main`**, dev = `dev`. Mesurer l'ecart sur le REMOTE

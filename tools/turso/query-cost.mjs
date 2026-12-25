@@ -236,6 +236,44 @@ const CASES = [
     max: 50,
   },
   {
+    name: "langues d'un anime (fiche) : anime-sama VF",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "+p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'"],
+    sql: `SELECT p.ep_offset off, p.season_dir dir, a.langue, a.liens
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'`,
+    args: [ONE],
+    max: 50,
+  },
+  {
+    name: "langues d'un anime (fiche) : voir-anime VF",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "+p.source = 'voiranime' AND +p.status = 'verified' AND +p.lang = 'vf'"],
+    sql: `SELECT p.ep_offset off, v.episodes
+  FROM player_map p CROSS JOIN va_page v ON v.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified' AND +p.lang = 'vf'`,
+    args: [ONE],
+    max: 50,
+  },
+  {
+    // One Piece : le plus long, une ligne par episode.
+    name: "langues d'un anime (fiche) : anizone, tous les episodes",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT ep, json_extract(data, '$.son') son FROM anizone_ep"],
+    sql: `SELECT ep, json_extract(data, '$.son') son FROM anizone_ep
+ WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?)`,
+    args: [21],
+    max: 2_500,
+  },
+  {
+    name: "langues d'un anime (fiche) : frembed",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT ep, data FROM frembed_ep WHERE ani_id = ? AND +server = 'frembed'"],
+    sql: "SELECT ep, data FROM frembed_ep WHERE ani_id = ? AND +server = 'frembed'",
+    args: [21],
+    max: 2_500,
+  },
+  {
     name: "carte des lecteurs : anizone (anizone_ep)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "(SELECT slug FROM anizone_map WHERE ani_id = ?)"],

@@ -1071,6 +1071,21 @@ body[data-fiche-tabs] {
   top: 0;
   overflow: hidden;
 }
+/* L'image et son reflet (mobile/BanniereImage) : `--haut` = la place de l'heure. */
+.as-fiche-img {
+  --haut: max(0px, env(safe-area-inset-top, 0px) - 10px);
+  position: absolute;
+  top: var(--haut);
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--haut));
+  object-fit: cover;
+  object-position: center 30%;
+}
+.as-fiche-reflet {
+  top: calc(2 * var(--haut) - 100%);
+  transform: scaleY(-1);
+}
 .as-fiche-voile {
   position: absolute;
   inset: 0;

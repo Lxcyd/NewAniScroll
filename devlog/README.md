@@ -77,17 +77,18 @@ construit depuis `git log --since=<derniere release>`.
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
-| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 50 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
+| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 51 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 31 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 32 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-25 — **Notifications, lot 6** : plus de bande-annonce ni d'historique, « Annuler » dans la notice du site, ouverture du panneau visible, bannière sous l'encoche (reflet)
 - 2026-12-25 — **Notifications, lot 5** : panneau immédiat (variable CSS héritée : 0,7 s), cartes dépliées par le bas, « Activer » une seule fois, noms d'appareils, bancs à la vraie souris
 - 2026-12-24 — **Notifications, lot 4** : panneau à droite sur PC (`--as-dock`), filtres, bande-annonce dans la carte, appui long, plantage lecture → autre anime corrigé
 - 2026-12-24 — **Notifications, lot 3** : un seul menu, une carte par animé, boutons dans la carte, corbeille au glisser, bannière des amis, activation PC en un clic
@@ -160,6 +161,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-25 — **La langue se choisit sur la fiche** : Sub / VF par animé (`animeLangPref`), VF par épisode d'après les copies (`/api/v2/langues`), même règle dans `earlySource` → [player](player.md)
 - 2026-12-19 — **Une VOSTFR de frembed affichée en « VF »** (Ragna Crimson) : piste son sans langue + sous-titres français complets = VO ; 14 épisodes sur 26 043 réponses → [player](player.md)
 - 2026-12-19 — **La duree de chaque episode, par lecteur** : relevee par la veille au moment ou elle verifie le lecteur, par les copies de nuit et par `seed.mjs` ; cle de `episode_runtimes` refaite, CDN megaplay limite a ~2,5 requetes/s
 - 2026-12-15 — **Banc de lecture par étages** (`/fr/lab/lecture`, `banc-lecture.mjs`) : du clic à la 1re image sans la fiche, 1,7 à 4,8 s ; `/source` (0,5-1,3 s) et le 1er segment (0,4-2,5 s) font l'essentiel ; anizone natif charge ses 4 fichiers un par un → [player](player.md)

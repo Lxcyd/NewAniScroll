@@ -60,6 +60,8 @@ import dynamic from "next/dynamic";
 const RelationsGraph = dynamic(() => import("../RelationsGraph"), { ssr: false });
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import BanniereImage from "./BanniereImage";
+import { useLangues } from "@/lib/watch/useLangues";
 import TrailerTile from "@/components/anime/v2/TrailerTile";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
@@ -299,13 +301,7 @@ function MBanniere({ info }: { info: AniListInfoTypes }) {
   }, []);
   return (
     <div className="as-fiche-banniere as-bord-a-bord" style={{ height: HAUT_BANNIERE }} aria-hidden>
-      {banner && (
-        <img
-          src={banner}
-          alt=""
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%" }}
-        />
-      )}
+      {banner && <BanniereImage src={banner} />}
       <div
         style={{
           position: "absolute",
@@ -983,6 +979,7 @@ function MOverview({
   const titlePref = useTitlePref();
   const [exp, setExp] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
+  const langues = useLangues(info.id, info.idMal);
   // MAL's synopsis stands in only when AniList has none (see withMalMeta).
   const description = useTranslatedText(
     stripHtml(info.description || "") || info.malMeta?.synopsis || "",
@@ -1009,6 +1006,7 @@ function MOverview({
     [t("anime.detailStudios"), studios || null],
     [t("anime.detailProducers"), producers || null],
     [t("anime.detailCountry"), countryLabel(t, (info as any).countryOfOrigin || null)],
+    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
     ...malDetails(info, t, i18n.language),
   ].filter(([, v]) => !!v) as Array<[string, string]>;
 

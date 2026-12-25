@@ -361,6 +361,7 @@ jamais par l'iframe.
 | [moewalls.com](https://moewalls.com) | ~5 000 fonds animés anime (catégorie anime, 313 pages) ; aperçu `wp-content/uploads/preview/<année>/<nom>-preview.webm`, téléchargement `go.moewalls.com/download.php?video=<data-url du bouton>` | 🧪 fonds Custom (24/10/2026) — ⚖️ fan-arts et extraits |
 | [Upstash Redis](https://upstash.com) | Cache + etat W2G ; Free 500 K cmd/mois | ✅ — dev et prod PARTAGENT une base (a separer) |
 | [Turso](https://turso.tech) | SQLite distribue : player_map, skips, fanarts, runtimes | ✅ |
+| [Lucide animé](https://lucide-animated.com) ([pqoqubbw/icons](https://github.com/pqoqubbw/icons)) | Icônes animées, licence MIT : la corbeille des notifications (`delete`), redessinée sans leur bibliothèque | ✅ [components/notifications/Glisse.tsx] |
 | [web-push](https://github.com/web-push-libs/web-push) | Envoi des notifications push (Apple, Google, Mozilla, Windows), gratuit, sans compte : `docs/NOTIFICATIONS.md` | ✅ |
 | Postgres (Prisma) | Comptes, donnees utilisateur | ✅ |
 | [Resend](https://resend.com) | E-mails (verification, mots de passe) | ✅ [lib/auth/mail.ts] |

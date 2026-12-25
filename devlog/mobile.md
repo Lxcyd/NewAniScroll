@@ -2,6 +2,19 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Notifications, lot 6 : plus simples, et le haut de la bannière sous l'encoche
+
+- **Retirés** : bande-annonce dans les cartes, « Reçues / Historique ». Un panneau de notifications n'est pas
+  une boîte mail ; supprimer suffit, avec « Annuler » dans la notice du site.
+- **« Les boutons ne marchent pas »** voulait dire : aucune réaction au survol ni au clic. Un bouton qui
+  répond sans bouger passe pour cassé (`as-vif`).
+- **L'ouverture du panneau semblait instantanée** : 0,28 s avec une courbe qui faisait presque tout le trajet
+  dès les premières images. La durée ne suffit pas, la courbe compte autant.
+- **Un élément masqué par `display:none` ne s'anime pas** : la recherche se resserre maintenant en largeur
+  et en opacité ; ce qui est recalé d'un coup y va en glissant (FLIP dans panneau.ts).
+- **Bannière** : dans l'app, l'image passait sous l'heure (59 px). Elle commence dessous et son reflet
+  remplit le haut (BanniereImage).
+
 ## 2026-12-25 — Notifications, lot 5 : panneau immédiat, cartes par le bas, « Activer » une seule fois
 
 - **Les boutons « ne marchaient pas » sur PC** : la carte se dépliait vers le haut et les descendait de

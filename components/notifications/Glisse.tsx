@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { currentOffset, prefersReducedMotion, rubber, setOffset, springTo, SPRINGS } from "@/lib/mobile/spring";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { CROIX, X_ICON } from "@/components/fiche/closeButton";
 
 /** Le bord gauche appartient au geste retour du telephone. */
 const BORD = 26;
@@ -149,7 +150,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       window.setTimeout(() => (tiree = false), 0);
     };
     const debut = (e: PointerEvent) => {
-      if (e.button || e.pointerType === "touch" || (e.target as Element).closest("[data-scene]")) return;
+      if (e.button || e.pointerType === "touch") return;
       prend(e.clientX, e.clientY, e.timeStamp);
       window.addEventListener("pointermove", bouge);
       window.addEventListener("pointerup", fin);
@@ -178,22 +179,22 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
     <div className="group/glisse relative" data-no-swipe="">
       {/* Exactement la place de la carte, invisible au repos. */}
       <span ref={fond} aria-hidden data-corbeille="" className="group/fond absolute inset-0 overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
-        <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1 text-white">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 overflow-visible transition-transform duration-200 ease-[cubic-bezier(.34,1.8,.5,1)] group-data-[arme]/fond:scale-125">
-            <path d="M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.8v5M13.7 10.8v5" />
-            {/* Le couvercle, sur sa charniere de droite : il s'ouvre du cote de la carte. */}
-            <path d="M4.5 7h15M9.5 7V4.5h5V7" className="as-couvercle" />
-          </svg>
+        <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1.5 text-white">
+          {/* Dessin et couvercle qui se leve : « delete » de pqoqubbw/icons (MIT). */}
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-white/[0.16] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(.34,1.6,.5,1)] group-data-[arme]/fond:scale-110 group-data-[arme]/fond:bg-white group-data-[arme]/fond:text-[#e5383b]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 overflow-visible">
+              <path d="M3 6h18M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" className="as-couvercle" />
+              <path d="M19 8v12c0 1-1 2-2 2H7c-1 0-2-1-2-2V8M10 11.5v5.5M14 11.5v5.5" />
+            </svg>
+          </span>
           <span className="text-[12.5px] font-bold opacity-0 transition-opacity duration-150 group-data-[arme]/fond:opacity-100">{enlever}</span>
         </span>
       </span>
       <div ref={ref} className="relative">
         {children}
         {!doigt && (
-          <button type="button" onClick={() => onEnleve(false)} aria-label={enlever} title={enlever} data-enleve="" className="absolute right-2.5 top-2.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80 opacity-0 transition hover:bg-black/90 hover:text-white focus-visible:opacity-100 group-hover/glisse:opacity-100">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+          <button type="button" onClick={() => onEnleve(false)} aria-label={enlever} title={enlever} data-enleve="" className={`${CROIX} absolute right-2.5 top-2.5 z-10 h-8 w-8 opacity-0 focus-visible:opacity-100 group-hover/glisse:opacity-100`}>
+            {X_ICON}
           </button>
         )}
       </div>

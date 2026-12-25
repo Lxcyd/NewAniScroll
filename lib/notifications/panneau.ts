@@ -82,6 +82,13 @@ const previent = () => {
 /** Ouvert ou en train de l'etre : `etat` ne suit que deux images plus tard. */
 let voulu = false;
 
+/** Ce qui se recale avec la page mais se verrait sauter : il y va en glissant. */
+const GLISSENT = ".as-nav-search, .as-nav-droite, .as-fiche-chrome";
+const milieu = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return r.left + r.width / 2;
+};
+
 /** Le panneau part tout de suite ; le reste du travail attend qu'il soit en route. */
 function bascule(la: boolean, change: () => void) {
   if (voulu === la) return;
@@ -92,8 +99,13 @@ function bascule(la: boolean, change: () => void) {
     if (fait || voulu !== la) return;
     fait = true;
     const avant = dock();
+    const suivent = prefersReducedMotion() ? [] : [...document.querySelectorAll<HTMLElement>(GLISSENT)].map((el) => ({ el, x: milieu(el) }));
     change();
     previent();
+    for (const { el, x } of suivent) {
+      const d = x - milieu(el);
+      if (Math.abs(d) > 1) el.animate([{ translate: `${d}px 0` }, { translate: "0 0" }], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
+    }
     // La page prend sa nouvelle largeur d'un coup : un fondu court, sans rien deplacer.
     if (avant !== dock() && !prefersReducedMotion()) document.getElementById("__next")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   };

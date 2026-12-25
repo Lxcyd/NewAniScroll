@@ -22,12 +22,12 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 
 ## La cloche
 
-- **Un seul menu** ([Cloche.tsx](../components/notifications/Cloche.tsx)) : Reçues et Historique au même
-  endroit, sans page ni panneau de plus. Au doigt, il prend la place du menu du profil (`ouvreCloche`).
-- **Filtrer** (Épisodes, Suites, À voir, Amis, À reprendre) vaut aussi pour l'historique, et « Tout
-  effacer » n'efface alors que ce qui est affiché (`FILTRES`, types.ts).
+- **Un seul menu** ([Cloche.tsx](../components/notifications/Cloche.tsx)) : « Filtrer » et « Tout
+  effacer », rien d'autre. Au doigt, il prend la place du menu du profil (`ouvreCloche`).
+- **Filtrer** (Épisodes, Suites, À voir, Amis, À reprendre) s'applique aussi à « Tout
+  effacer », qui n'efface alors que ce qui est affiché (`FILTRES`, types.ts).
 - **Une carte = une chose.** Un animé n'a qu'une carte, la plus récente (`doublons`, dans regles.ts) ; les
-  autres passent dans l'historique. Le retard se lit sur le bouton : « Reprendre à l'épisode 1158 ».
+  autres disparaissent. Le retard se lit sur le bouton : « Reprendre à l'épisode 1158 ».
 - **Les boutons font ce qu'ils disent** ([BoutonsNotif](../components/notifications/BoutonsNotif.tsx)) :
   accepter, refuser et ajouter à sa liste se font dans la carte. Le reste de la carte ouvre l'animé ou le profil.
 - **Sur une carte « Test », ils ne font rien pour de vrai** : elle peut montrer un vrai ami (`UN_AMI`).
@@ -37,6 +37,8 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - **Lecture** jointe à `GET /api/v2/account/sync` : seulement ce qui a bougé. **Écriture** groupée. Aucun
   appel de plus par page ; plafond mesuré dans `tools/turso/query-cost.mjs`.
 - 60 jours et 200 lignes par compte. Une clé enlevée ne revient jamais d'elle-même.
+- **Supprimée = supprimée**, sur tous les appareils, sans historique (25/12/2026). La base garde la clé
+  (`retire`) pour qu'elle ne revienne pas. « Annuler » est dans la notice du site (`notify`), 5 s.
 - **Un navigateur ne range que ses propres sorties** : ni ami, ni lien. Un ami est rangé par son
   identifiant interne, son nom relu dans la base des comptes à l'affichage.
 - La carte **Bienvenue** (le « 1 » de la première visite) appartient à l'appareil, jamais au compte.
@@ -60,9 +62,10 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - `lg:` et `xl:` regardent la fenêtre, pas la place restante : `data-dock-moyen` (moins de 1280 px) et
   `data-dock-serre` (moins de 1180 px) font le relais.
 - Sous 1280 px de fenêtre il passe par-dessus la page ; plein écran et studio l'effacent.
-- **La carte qui se déplie** ([useDeplie](../components/notifications/useDeplie.ts)) s'ouvre **par le
-  bas** : son haut ne bouge jamais, ses boutons non plus. Délai et lecteur des affiches (`TrailerStage`,
-  avec `hote`). Rien ne s'ouvre quand la souris est sur un bouton.
+- **Pas de bande-annonce ni de carte qui se déplie** (essayé, retiré le 25/12/2026) : cliquer la carte
+  ouvre la page.
+- **L'ouverture doit se voir** : 0,44 s, courbe douce, les cartes arrivent l'une après l'autre. La barre du
+  haut et la croix de la fiche glissent avec la page (`GLISSENT`, panneau.ts).
 - **La recherche** se resserre puis devient une loupe quand la barre est étroite (`as-nav`, globals.css).
 
 ## La fenêtre « Activer »

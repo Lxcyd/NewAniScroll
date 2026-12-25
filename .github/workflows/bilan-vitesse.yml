@@ -1,0 +1,30 @@
+name: "[Stats] bilan-vitesse"
+
+# Ce qui est pret pour demarrer une video tout de suite, et ce qui reste a
+# remplir : tools/stats/bilan-vitesse.mjs. Lecture seule, moins de 4,5 M de
+# lignes (0,9 % du mois). Pas d'horaire : a la main, ou quand le script change.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "tools/stats/bilan-vitesse.mjs"
+      - ".github/workflows/bilan-vitesse.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  bilan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: node tools/stats/bilan-vitesse.mjs

@@ -20,6 +20,7 @@
  * sorti (jamais depose quand l'info le dit) et un titre retire (l'API media
  * repond 410, la page redirige comme le faisait le serveur).
  */
+import { contreSaLangue } from "@/lib/prefs/animeLangPref";
 import Router from "next/router";
 import { handWatchToRouter } from "@/lib/navigation/warmAnimeData";
 import { unairedTtl, watchPageProps, watchQueryOf } from "@/lib/watch/watchProps";
@@ -157,7 +158,9 @@ async function chauffeLien(moi: Intention): Promise<void> {
   ]);
   if (moi.mort) return void deja.delete(k);
   const permis = (s: string) => (s && !dispo?.absent.includes(s) ? s : "");
-  const srv = force || permis(premier) || permis(sp.getPlannedServer(id)) || serveurAnticipe(id, null, dispo);
+  const connus = dispo?.carte ? [...dispo.ok, ...(dispo.probable || [])] : null;
+  const prevu = contreSaLangue(id, sp.getPlannedServer(id), connus) ? "" : sp.getPlannedServer(id);
+  const srv = force || permis(premier) || permis(prevu) || serveurAnticipe(id, null, dispo);
   const adresse = srv ? sp.getPrefetchedSource(sp.sourceKey(id, ep, srv, sub)) : null;
   if (!adresse && !moi.appui && ++payants > PAYANTS_MAX_PAGE) {
     moi.plafond = true;

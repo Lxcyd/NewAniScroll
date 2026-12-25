@@ -31,6 +31,7 @@ import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
 import TrailerTile from "./TrailerTile";
+import { useLangues, type Langues } from "@/lib/watch/useLangues";
 import { loadTagDescriptions, tagDescription, useTagDescriptions } from "@/lib/anime/tagDescriptions";
 
 type Props = {
@@ -45,9 +46,10 @@ export default function Overview({ info }: Props) {
   const tagDescs = useTagDescriptions();
   useBlurReveal();
 
+  const langues = useLangues(info.id, info.idMal);
   const details = useMemo(
-    () => buildDetails(info, t, i18n.language),
-    [info, t, i18n.language],
+    () => buildDetails(info, t, i18n.language, langues),
+    [info, t, i18n.language, langues],
   );
   const allTags = info.tags || [];
   const visibleTags = useMemo(() => {
@@ -524,6 +526,7 @@ function buildDetails(
   info: AniListInfoTypes,
   t: TFunction,
   lang: string,
+  langues: Langues | null,
 ): Array<[string, string]> {
   const studios = (info.studios?.edges || []).filter((e) => e.isMain).map((e) => e.node.name);
   const producers = (info.studios?.edges || [])
@@ -543,6 +546,8 @@ function buildDetails(
     [t("anime.detailStudios"), studios.length > 0 ? studios.join(", ") : na],
     [t("anime.detailProducers"), producers.length > 0 ? producers.slice(0, 2).join(", ") : na],
     [t("anime.detailCountry"), countryLabel(t, info.countryOfOrigin)],
+    /* La ligne est la des le depart : rien ne se decale quand la reponse arrive. */
+    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
     ...malDetails(info, t, lang),
   ];
 }
@@ -885,7 +890,8 @@ export function RelationsPlaceholder() {
  *  le haut de fiche de la pop-up, avant la fiche. */
 export function OverviewHead({ info }: Props) {
   const { t, i18n } = useTranslation();
-  const details = useMemo(() => buildDetails(info, t, i18n.language), [info, t, i18n.language]);
+  const langues = useLangues(info.id, info.idMal);
+  const details = useMemo(() => buildDetails(info, t, i18n.language, langues), [info, t, i18n.language, langues]);
   const parsed = useMemo(() => {
     const p = parseDescription(info.description);
     if (p.text || !info.malMeta?.synopsis) return p;

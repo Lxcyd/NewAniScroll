@@ -83,6 +83,8 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
   t.pret = () => t.attends("JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').jusque>0", 20000);
   return t;
 };
+/** « Annuler », dans la notice du site. */
+const ANNULE = "[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Annuler'&&b.closest('.ip-toast-card,.as-toast-page'))";
 const FICHE = "document.querySelector('.as-fiche-sheet,[data-fiche-page]')";
 const parties = {
   async droits() {
@@ -176,10 +178,7 @@ const parties = {
     const lignes = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes";
     const nb = `${lignes}.filter(l=>!l.retire&&l.n.genre!=='bienvenue').length`;
     const L = "[data-liste] [data-ligne]:not([data-ligne^=bienvenue])";
-    const histo = "document.querySelectorAll('[data-historique] [data-ligne]').length";
-    const onglet = (o) => `document.querySelector('[data-onglet=${o}]')`;
     const enBase = async (n, w) => Number((await db.execute(`SELECT count(*) c FROM boite WHERE user_id='boite-${n}' AND ${w}`)).rows[0].c);
-    const haut = "Math.round(document.querySelector('[data-cloche]').closest('.as-sheet,.as-panneau').getBoundingClientRect().height)";
     const tel = async () => {
       const t = await ouvre(2);
       try {
@@ -215,9 +214,9 @@ const parties = {
         await dors(120);
         if (photos) await t.photo(join(photos, "tel-ferme-place.png"));
         await dors(900);
-        v("tel : glisser enleve", (await t.lis(nb)) === avant - 1 && (await t.lis("!!document.querySelector('[data-annule]')")), [avant, await t.lis(nb)]);
+        v("tel : glisser enleve", (await t.lis(nb)) === avant - 1 && (await t.lis(`!!${ANNULE}`)), [avant, await t.lis(nb)]);
         if (photos) await t.photo(join(photos, "tel-enlevee.png"));
-        await t.touche("[data-annule]");
+        await t.touche(`(${ANNULE})`);
         await dors(700);
         v("tel : annuler la remet", (await t.lis(nb)) === avant);
         const p2 = await t.ou(L);
@@ -228,21 +227,7 @@ const parties = {
         await dors(2500);
         v("tel : enlevee dans la base", (await enBase(2, "retire_le > (strftime('%s','now')-60)*1000 AND cle NOT IN (SELECT cle FROM boite WHERE ani_id IN (21,145064))")) === 1);
 
-        /* L'historique, sur place */
-        const h0 = await t.lis(haut);
-        await t.touche("[data-onglet=historique]");
-        v("tel : l'historique s'ouvre sur place", (await t.attends(`${histo}>=10`, 4000)) && (await t.lis("location.pathname")).length <= 4, await t.lis(histo));
-        await dors(600);
-        v("tel : la hauteur ne change pas", (await t.lis(haut)) === h0, [h0, await t.lis(haut)]);
-        v("tel : rien ne depasse", (await t.lis("document.documentElement.scrollWidth")) <= 390);
-        if (photos) await t.photo(join(photos, "tel-historique.png"));
-        const h = await t.lis(histo);
-        await t.clic("document.querySelector('[data-remet]')");
-        await dors(500);
-        v("tel : « Remettre » la rend", (await t.lis(histo)) === h - 1);
-        await t.touche("[data-onglet=recues]");
-        await dors(500);
-
+        await dors(3500); // la notice s'en va
         /* Les boutons d'une carte d'essai ne font rien pour de vrai */
         const reseau = "(window.__posts||[]).filter(x=>/friends/.test(x)).length";
         await t.lis("(()=>{const f=window.fetch;window.__posts=[];window.fetch=(...a)=>{if(a[1]?.method==='POST')window.__posts.push(String(a[0]));return f(...a)}})()");
@@ -263,7 +248,7 @@ const parties = {
         await dors(700);
         if (photos) await t.photo(join(photos, "tel-vide.png"));
         v("tel : tout effacer, puis annuler", (await t.lis(nb)) === 0);
-        await t.touche("[data-annule]");
+        await t.touche(`(${ANNULE})`);
         await dors(700);
         v("tel : tout est revenu", (await t.lis(nb)) > 10, await t.lis(nb));
         await dors(1500);
@@ -309,13 +294,6 @@ const parties = {
         await t.lis(`document.querySelector('${L} [data-enleve]').click()`);
         await dors(700);
         v("pc : la croix enleve, la cloche reste ouverte", (await t.lis(nb)) === avant - 1 && (await t.lis("!!document.querySelector('[data-cloche]')")));
-        const h0 = await t.lis(haut);
-        await t.lis(`${onglet("historique")}.click()`);
-        await dors(1200);
-        v("pc : l'historique au meme endroit, meme hauteur", (await t.lis(histo)) >= 10 && (await t.lis(haut)) === h0);
-        if (photos) await t.photo(join(photos, "pc-historique.png"));
-        await t.lis(`${onglet("recues")}.click()`);
-        await dors(400);
         await t.lis("document.querySelector('[data-efface]').click()");
         await dors(2500);
         v("pc : tout effacer", (await t.lis(`${lignes}.every(l=>l.retire||l.n.genre==='bienvenue')`)) && (await enBase(3, "retire_le IS NULL")) === 0, await enBase(3, "retire_le IS NULL"));
@@ -345,12 +323,12 @@ const parties = {
     await Promise.all([tel(), pc()]);
   },
 
-  /* Le panneau de droite, les filtres, le glisser a la souris, la carte qui se deplie ; l'appui
+  /* Le panneau de droite, les filtres, le glisser a la souris ; l'appui
      long au telephone, et la barre du profil sous la lecture. */
   async panneau() {
     const lignes = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes";
     const nb = `${lignes}.filter(l=>!l.retire).length`;
-    const L = "[data-liste] [data-ligne][data-deplie]";
+    const L = "[data-liste] [data-ligne]:not([data-ligne^=bienvenue])";
     const pc = async () => {
       const t = await ouvre(1, { pc: true, taille: { w: 1600, h: 900, pc: true } });
       const souris = (type, x, y, plus = {}) => t.cdp("Input.dispatchMouseEvent", { type, x, y, pointerType: "mouse", ...plus });
@@ -375,7 +353,7 @@ const parties = {
         await t.lis("document.querySelector('[data-efface]').click()");
         await dors(900);
         v("effacer sous filtre : seulement eux", (await t.lis(nb)) === n0 - nAmis && (await t.lis("document.querySelectorAll('[data-liste] [data-carte]').length")) > 5, [n0, nAmis, await t.lis(nb)]);
-        await t.lis("document.querySelector('[data-annule]').click()");
+        await t.lis(`${ANNULE}.click()`);
         await dors(600);
         await t.lis("document.querySelector('[data-filtre=tout]')?.click()");
         await dors(400);
@@ -402,37 +380,8 @@ const parties = {
         v("pc : petit geste, elle revient et rien ne s'ouvre", (await t.lis(nb)) === n1 && (await t.lis("location.href")) === u0);
         await tireA(-260, true);
         v("pc : tiree, elle part, sans ouvrir la page", (await t.lis(nb)) === n1 - 1 && (await t.lis("location.href")) === u0, [n1, await t.lis(nb), await t.lis("location.href")]);
-        v("les mots", /supprimée/.test(await t.lis("document.querySelector('[data-annule]').parentElement.innerText")));
-        /* La carte se deplie */
-        const p = await t.ou(L);
-        await souris("mouseMoved", p.x, p.y + 1);
-        await souris("mouseMoved", p.x, p.y);
-        const depliee = await t.attends("document.querySelector('[data-scene][data-ouverte]')", 9000);
-        await dors(700);
-        v("le haut de la carte n'a pas bouge", Math.abs((await t.ou(L)).t - p.t) < 1);
-        v("pc : arretee sur une carte, elle se deplie", depliee && (await t.lis("document.querySelector('[data-scene]').offsetHeight")) > 200);
-        if (photos) await t.photo(join(photos, "panneau-deplie-0.png"));
-        await dors(3500);
-        if (photos) await t.photo(join(photos, "panneau-deplie.png"));
-        const deuxieme = `[...document.querySelectorAll('${L}')][1]`;
-        await t.lis(`${deuxieme}.scrollIntoView({block:'center'})`);
-        await dors(300);
-        const q = await t.ou(`(${deuxieme})`);
-        const cle = await t.lis(`${deuxieme}.dataset.ligne`);
-        await souris("mouseMoved", q.x, q.y + 1);
-        await souris("mouseMoved", q.x, q.y);
-        await dors(2500);
-        const surBouton = `${deuxieme}.querySelector('[data-geste]')`;
-        v("la suivante s'ouvre sous la souris, qui y reste", await t.lis(`document.elementFromPoint(${q.x},${q.y})?.closest('[data-ligne]')?.dataset.ligne===${JSON.stringify(cle)} && document.querySelectorAll('[data-scene]').length===1`));
+        v("les mots", /supprimée/.test(await t.lis(`${ANNULE}.closest(".ip-toast-card,.as-toast-page").innerText`)));
         await souris("mouseMoved", 300, 500);
-        await dors(900);
-        const b = await t.ou(`(${surBouton})`);
-        await souris("mouseMoved", b.x, b.y);
-        await dors(2500);
-        v("arretee sur un bouton, rien ne s'ouvre", (await t.lis("document.querySelectorAll('[data-scene]').length")) === 0);
-        await souris("mouseMoved", 300, 500);
-        await dors(900);
-        v("la souris partie, tout se replie", (await t.lis("document.querySelectorAll('[data-scene]').length")) === 0);
         /* Largeur */
         const g = await t.ou(".as-dock-poignee");
         await souris("mousePressed", g.x, 400, { button: "left", buttons: 1, clickCount: 1 });

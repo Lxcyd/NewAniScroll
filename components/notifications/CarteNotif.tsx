@@ -21,8 +21,6 @@ type Props = {
   notif: Notif;
   langue: Langue;
   pref?: PrefTitre;
-  /** Sa bande-annonce, sous le texte (ListeNotifs, PC). */
-  scene?: ReactNode;
   /** Une autre phrase (l'exemple de la fenetre d'activation). */
   phrase?: string;
   /** Une croix viendra en haut a droite : lui laisser la place. */
@@ -41,8 +39,8 @@ type Props = {
 
 /** 44 px au doigt : le vide autour du bouton compte. */
 const BOUTON = "relative inline-flex min-h-[32px] items-center justify-center rounded-full px-3.5 text-[13px] font-bold [text-shadow:none] after:absolute after:-inset-x-1 after:-inset-y-1.5";
-export const PLEIN = `${BOUTON} bg-white text-[#14151c]`;
-export const DOUX = `${BOUTON} bg-white/20 text-white`;
+export const PLEIN = `as-vif ${BOUTON} bg-white text-[#14151c]`;
+export const DOUX = `as-vif ${BOUTON} bg-white/20 text-white`;
 
 export function depuis(ms: number, l: Langue, now = Date.now()): string {
   const min = Math.max(0, Math.round((now - ms) / 60_000));
@@ -112,7 +110,7 @@ function Visuel({ n }: { n: Notif }) {
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, phrase, scene, croix, apercu, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
+export default function CarteNotif({ notif: n, langue, pref, phrase, croix, apercu, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
   const m = { ...mots(n, langue, pref), ...(phrase ? { phrase } : {}) };
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
@@ -161,7 +159,6 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, scene, croi
         </div>
         {!lu && <span className="pointer-events-none absolute inset-y-6 left-0 z-[3] w-[3px] rounded-r-full" style={{ background: c }} />}
       </div>
-      {scene}
       {lien ? (
         <Link href={lien} prefetch={false} draggable={false} onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
       ) : (

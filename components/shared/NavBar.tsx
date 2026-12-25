@@ -319,7 +319,7 @@ export function Navbar({
           {/* Right: avatar / sign-in. Fixed at the right edge — its margin
               from the right edge equals the logo's margin from the left,
               both controlled by the parent's symmetric PAD_X. */}
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="as-nav-droite flex shrink-0 items-center gap-4">
             {/* Discord + report + changelog — sit just left of the avatar so
                 users can always reach them no matter what page they're on.
                 They share a tight gap so they read as a group, not separate

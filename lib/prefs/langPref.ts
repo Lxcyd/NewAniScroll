@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import SERVERS from "@/lib/servers";
+import { getAnimeLang } from "./animeLangPref";
 import { serverPerfRankFrozen } from "@/lib/watch/serverPerf";
 
 export type Lang = "vf" | "vo" | "multi";
@@ -112,9 +113,12 @@ export function useLangPrefEnabled(): boolean {
  * L'ordre REELLEMENT applicable : `null` si l'utilisateur n'a pas repondu OU si
  * la fonctionnalite est eteinte. C'est ce que consomme la page de lecture ;
  * `getLangOrder()` (brut) reste pour l'edition dans la popup.
+ * `aniId` : la langue choisie sur la fiche de cet anime passe en tete.
  */
-export function getEffectiveLangOrder(): Lang[] | null {
-  return isLangPrefEnabled() ? getLangOrder() : null;
+export function getEffectiveLangOrder(aniId?: string | number | null): Lang[] | null {
+  const order = isLangPrefEnabled() ? getLangOrder() : null;
+  const voulue = getAnimeLang(aniId);
+  return voulue ? [voulue, ...(order || DEFAULT_LANG_ORDER).filter((l) => l !== voulue)] : order;
 }
 
 type ServerDef = { id: string; lang: Lang; speed?: number };
