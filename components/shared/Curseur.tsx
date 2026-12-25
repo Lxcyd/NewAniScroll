@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 
-/** Le curseur et la case a taper, communs aux widgets du profil et aux reglages. */
-
 /**
- * Le curseur à UNE poignée (« Titres par ligne », 25/10/2026). Même rail, même
- * pouce et même pastille de valeur que la plage à deux poignées (`.as-range`) :
- * un seul `<input type="range">` dans la même boîte.
+ * LES CURSEURS DU SITE (docs/COMPOSANTS.md) : une poignée (`Curseur`), deux (`Plage`), et la
+ * case à taper. Aucun `<input type="range">` ailleurs (tools/checks/check-composants.mjs).
  */
+
+const RAIL = "absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]";
+const PLEIN = "absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action";
+
+/** Rail fin, remplissage d'accent, une poignée, et le rail entier cliquable (le « Flou » du
+    studio, 25/10/2026). `className` : sa largeur et ses marges, « w-32 » dans une ligne. */
 export function Curseur({
   min,
   max,
@@ -14,41 +17,62 @@ export function Curseur({
   zeroLabel,
   step = 1,
   onChange,
+  onReset,
   label,
+  texte,
+  disabled,
+  id,
+  className = "mt-2.5 w-full",
 }: {
   min: number;
   max: number;
   value: number;
   zeroLabel?: string;
   step?: number;
-  input?: [number, number];
   onChange: (v: number) => void;
+  /** Double-clic : la valeur d'origine. */
+  onReset?: () => void;
   label: string;
+  /** La valeur dite aux lecteurs d'écran (« 80 % »). */
+  texte?: string;
+  disabled?: boolean;
+  id?: string;
+  className?: string;
 }) {
   /* La case peut dépasser le rail (« 2500 ») : le rail reste alors plein. */
   const shown = Math.min(max, Math.max(min, value));
-  /* LE CURSEUR DU « FLOU » DU STUDIO, À L'IDENTIQUE (25/10/2026, Luc) : rail
-     fin, remplissage d'accent, une poignée, et le rail entier cliquable
-     (`pointerEvents: auto` en ligne, `.as-range` coupant les clics sinon). La
-     valeur s'affiche dans la pastille à droite du titre (cf. plus bas). */
   return (
-    <span className="as-range relative mt-2.5 block h-4 w-full min-w-0">
-      <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-      <span
-        className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-        style={{ width: `${((shown - min) / (max - min)) * 100}%` }}
-      />
+    <span className={`as-range relative block h-4 min-w-0 ${disabled ? "opacity-45" : ""} ${className}`}>
+      <span className={RAIL} />
+      <span className={`${PLEIN} left-0`} style={{ width: `${((shown - min) / (max - min)) * 100}%` }} />
       <input
+        id={id}
         type="range"
         min={min}
         max={max}
         step={step}
         value={shown}
+        disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{ pointerEvents: "auto" }}
+        onDoubleClick={onReset}
+        // `.as-range` coupe les clics sur le rail, pour la plage a deux poignees.
+        style={{ pointerEvents: disabled ? "none" : "auto" }}
         aria-label={label}
-        aria-valuetext={value === 0 && zeroLabel ? zeroLabel : String(value)}
+        aria-valuetext={texte ?? (value === 0 && zeroLabel ? zeroLabel : String(value))}
       />
+    </span>
+  );
+}
+
+/** Deux poignées, bornes comprises. Elles ne se croisent pas. */
+export function Plage({ min, max, step, from, to, onChange }: { min: number; max: number; step: number; from: number; to: number; onChange: (from: number, to: number) => void }) {
+  const pct = (v: number) => ((v - min) / (max - min)) * 100;
+  return (
+    <span className="as-range relative h-4 flex-1">
+      <span className={RAIL} />
+      <span className={PLEIN} style={{ left: `${pct(from)}%`, right: `${100 - pct(to)}%` }} />
+      <input type="range" min={min} max={max} step={step} value={from} onChange={(e) => onChange(Math.min(Number(e.target.value), to), to)} />
+      <input type="range" min={min} max={max} step={step} value={to} onChange={(e) => onChange(from, Math.max(Number(e.target.value), from))} />
     </span>
   );
 }

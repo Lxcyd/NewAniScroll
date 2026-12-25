@@ -1,3 +1,4 @@
+import { Curseur } from "@/components/shared/Curseur";
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -598,14 +599,7 @@ function BulkRefreshCard({ onSuccess }) {
       </p>
       <div className="flex flex-col gap-3">
         <Field label={`Batch size (1-50): ${limit}`}>
-          <input
-            type="range"
-            min={1}
-            max={50}
-            value={limit}
-            onChange={(e) => setLimit(Number(e.target.value))}
-            className="w-full accent-as-accent"
-          />
+          <Curseur min={1} max={50} value={limit} label="Batch size" onChange={setLimit} className="w-full" />
         </Field>
         <button
           type="button"

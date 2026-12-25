@@ -609,62 +609,6 @@ export async function warmStream(
   }
 }
 
-/**
- * Le debit REEL d'un autre lecteur, la ou l'on en est de l'episode (25/12/2026,
- * lib/watch/serveurLent) : le segment HD a jouer, lu MESURE_MS au plus. `besoin`
- * est la pointe annoncee par le master, donc une marge. `null` : pas mesurable
- * (flux du Worker, natif, MP4, moins de 720p) ou en panne.
- */
-export async function mesureDebit(data: any, at: number): Promise<{ bps: number; besoin: number } | null> {
-  const MESURE_MS = 2500;
-  const OCTETS = 4e6;
-  const ac = new AbortController();
-  const coupe = setTimeout(() => ac.abort(), 5000);
-  try {
-    let master = "";
-    if (data?.clientExtract?.type === "vidmoly") {
-      const { warmVidmolyClient, peekWarmVidmoly } = await import("../clientVidmoly");
-      warmVidmolyClient(data.clientExtract.embedUrl);
-      master = (await peekWarmVidmoly(data.clientExtract.embedUrl)) || "";
-    } else if (!data?.clientExtract) {
-      const s = data?.sources?.[0] ?? data?.streams?.[0];
-      if (s?.directUrl && !s.native && /\.m3u8(\?|$)/i.test(s.url || "")) master = playbackUrl(s, data?.referer) || "";
-    }
-    const texte = master && (await lisManifeste(master));
-    const variante = texte && pickStartVariant(texte, "");
-    if (!texte || !variante) return null;
-    const lignes = texte.split("\n").map((l) => l.trim());
-    const info = lignes.slice(0, lignes.indexOf(variante)).reverse().find((l) => l.startsWith("#EXT-X-STREAM-INF")) || "";
-    if (Number(/RESOLUTION=\d+x(\d+)/.exec(info)?.[1] || 0) < 720) return null;
-    const base = new URL(variante, master).toString();
-    const playlist = await lisManifeste(base);
-    const seg = playlist && morceauxDe(playlist, at, 0).segments[0];
-    if (!seg) return null;
-    const r = await fetch(new URL(seg, base), { signal: ac.signal, referrerPolicy: "no-referrer" });
-    if (!r.ok || !r.body) return null;
-    const lecteur = r.body.getReader();
-    const debut = performance.now();
-    let recu = 0;
-    let ms = 0;
-    // La montee en regime du debut ne compte pas, si la suite suffit a juger.
-    let lance: { recu: number; ms: number } | null = null;
-    for (;;) {
-      const { done, value } = await lecteur.read();
-      recu += value?.byteLength || 0;
-      ms = performance.now() - debut;
-      if (!lance && ms > 400) lance = { recu, ms };
-      if (done || recu > OCTETS || ms > MESURE_MS) break;
-    }
-    if (lance && ms - lance.ms > 600) (recu -= lance.recu), (ms -= lance.ms);
-    ac.abort();
-    return { bps: (recu * 8000) / Math.max(ms, 50), besoin: debitDe(texte, variante) };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(coupe);
-  }
-}
-
 /** Le debut du 1er segment devine, avant de connaitre le debit du master :
     ~2-4 s de 900p-1080p vmpx (le debit connu, ~3 s, en demande autant). */
 const DEVINE_OCTETS = 1024 * 1024;

@@ -15,7 +15,7 @@ import { chargeDe } from "@/lib/notifications/textes";
  *   POST { action: "abonne", sub, … }       → cet appareil recoit, pour CE compte
  *   POST { action: "retire"|"coupe"|"rallume", id }
  *   POST { action: "renomme", id, nom }
- *   POST { action: "essai", id? }           → une vraie notification d'essai
+ *   POST { action: "essai", id?, sauf? }    → une vraie alerte, rangee aussi dans la cloche
  *
  * L'identite vient du cookie. JSON seulement : un formulaire d'un autre site ne passe pas.
  */
@@ -53,10 +53,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!t.ok) return res.status(429).json({ error: "rate" });
         const cibles = await ciblesDe(moi.id, b.id);
         /* Cle neuve a chaque essai : sinon le second remplacerait le premier sans sonner. */
-        const n = essaiSuivant(Date.now());
+        const sauf: string[] = Array.isArray(b.sauf) ? b.sauf.slice(0, 60).map(String) : [];
+        const n = essaiSuivant(Date.now(), sauf);
         await depose(moi.id, n);
         const r = await pousseA(cibles, (c) => ({ ...chargeDe(n, c.langue, { pref: "english", image: imageDe(n, c.langue, c.origine) }), tag: n.cle, force: true }));
-        return res.status(200).json(r);
+        return res.status(200).json({ ...r, notif: n });
       }
       if (!b.id || !["retire", "coupe", "rallume", "renomme"].includes(b.action)) return res.status(400).json({ error: "action" });
       if (b.action === "renomme") await renomme(moi.id, b.id, b.nom);

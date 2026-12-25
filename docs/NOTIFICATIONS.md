@@ -30,7 +30,7 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
   autres disparaissent. Le retard se lit sur le bouton : « Reprendre à l'épisode 1158 ».
 - **Les boutons font ce qu'ils disent** ([BoutonsNotif](../components/notifications/BoutonsNotif.tsx)) :
   accepter, refuser et ajouter à sa liste se font dans la carte. Le reste de la carte ouvre l'animé ou le profil.
-- **Sur une carte « Test », ils ne font rien pour de vrai** : elle peut montrer un vrai ami (`UN_AMI`).
+- **Sur une carte d’essai (clé `test:`), ils ne font rien pour de vrai** : elle peut montrer un vrai ami (`UN_AMI`).
 - La carte d'un ami a **la bannière de son profil** (`parure`, lib/db/boite.ts), sauf profil privé ou réservé aux amis.
 - **La boîte** ([boite.ts](../lib/notifications/boite.ts)) vit sur l'appareil ; avec un compte, elle est
   recopiée dans la table `boite` ([lib/db/boite.ts](../lib/db/boite.ts)). Lu ou enlevé ici = pareil partout.
@@ -86,8 +86,12 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 
 ## L'arrivée et les essais
 
-- Toute nouvelle ligne récente joue l'animation des badges ([arrivees.ts](../lib/notifications/arrivees.ts),
-  [ArriveeNotif](../components/notifications/ArriveeNotif.tsx)). Plusieurs d'un coup : une carte, « 3 nouveautés ».
+- **Pas de pop-up** (25/12/2026, Luc). Quand le nombre augmente, la cloche se balance et sa pastille rebondit
+  ([useSonne.ts](../lib/notifications/useSonne.ts)) ; au doigt, la pastille de l'onglet Profil.
+- **Un essai a l'air d'une vraie** : ni étiquette, ni barre à gauche. Seule la clé `test:` le trahit, pour « Effacer ».
+- **« Envoyer une vraie alerte »** : l'API rend la notification et la page la range tout de suite (`essaieAlerte`).
+  Une alerte reçue pendant que la page dormait est gardée par le service worker (`/__recues`) et lue au réveil :
+  l'iPhone gèle la page, le message ne lui parvenait jamais.
 - Réglages → Notifications → « Tester » : genre, une ou trois, remplir, effacer. Sans compte ni alerte allumée.
 - **Images** : AniList en direct (wsrv.nl le refuse, jusqu'à 8 s perdues par image), affiche moyenne de 40 Ko.
 

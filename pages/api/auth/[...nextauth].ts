@@ -129,6 +129,8 @@ function accountClaims(user: UserRecord) {
     anilistName: user.anilistName ?? null,
     // The resolved picture: the account's own, AniList's when it has none.
     avatarUrl: pickAvatar(user),
+    /* Celle d'AniList seule : la carte « AniList » des reglages. */
+    anilistAvatar: user.anilistAvatarUrl ?? null,
     /* Pour le badge « Un an déjà » : _app.tsx la lisait sur la session, qui ne
        l'a jamais portée — le badge restait non mesurable (24/11/2026). */
     createdAt: user.createdAt ?? null,
@@ -444,6 +446,11 @@ export const authOptions: NextAuthOptions = {
         const record = await findById(String((token as any).uid)).catch(() => null);
         if (record) (token as any).anilistName = record.anilistName ?? null; // null : on ne relit plus
       }
+      /* Sessions ouvertes avant l'image d'AniList dans le jeton : idem. */
+      if ((token as any).uid && (token as any).anilistId && (token as any).anilistAvatar === undefined) {
+        const record = await findById(String((token as any).uid)).catch(() => null);
+        if (record) (token as any).anilistAvatar = record.anilistAvatarUrl ?? null;
+      }
       /* Sessions ouvertes avant l'avatar du studio dans la barre : une lecture,
          puis le jeton réémis le porte. */
       if ((token as any).uid && (token as any).frame === undefined) {
@@ -488,6 +495,7 @@ export const authOptions: NextAuthOptions = {
         // AniList — same names and meanings as before this file grew accounts
         anilistId: t.anilistId ?? null,
         avatarUrl: t.avatarUrl ?? null,
+        anilistAvatar: t.anilistAvatar ?? null,
         profileAvatar: t.profileAvatar ?? null,
         frame: t.frame ?? null,
         createdAt: t.createdAt ?? null,

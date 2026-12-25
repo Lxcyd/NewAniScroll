@@ -2,7 +2,7 @@ import { recordFlag } from "@/lib/badges/facts";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import AniListLogo from "@/components/media/aniList";
-import { pickAvatar } from "@/lib/auth/avatar";
+import { avatarFrom } from "@/lib/auth/avatar";
 import {
   getTitlePref,
   setTitlePref,
@@ -23,6 +23,8 @@ import {
   AMBIENT_BLUR_MIN,
 } from "@/lib/context/watchPageProvider";
 import { CaseNombre, Curseur } from "@/components/shared/Curseur";
+import BarreListe from "@/components/shared/BarreListe";
+import BoutonPlein from "@/components/notifications/BoutonPlein";
 import { RECENT_CURSEUR, RECENT_MAX, useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { useBadgePrefs, setBadgeFx } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
@@ -559,6 +561,7 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
 
   // ── Import / export state ────────────────────────────────────────
   const isLoggedIn = !!session?.user?.token;
+  const avatarAnilist = avatarFrom((session?.user as any)?.anilistAvatar);
   /* La visibilité du profil vaut pour TOUT compte, AniList ou non : un compte
      AniScroll seul a aussi des amis. */
   const hasProfile = isLoggedIn || !!session?.user?.uid;
@@ -1004,18 +1007,15 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <input
-                    type="range"
+                  <Curseur
                     min={PREVIEW_MIN_DELAY}
                     max={PREVIEW_MAX_DELAY}
                     step={50}
                     value={previewPrefs.delay}
                     disabled={!previewPrefs.enabled}
-                    onChange={(e) => {
-                      const ms = parseInt(e.target.value, 10);
-                      if (Number.isFinite(ms)) setPreviewDelay(ms);
-                    }}
-                    className="w-32 accent-action cursor-pointer disabled:cursor-not-allowed"
+                    label={t("settings.browsing.hoverDelay")}
+                    onChange={setPreviewDelay}
+                    className="w-32"
                   />
                   <span className="text-sm tabular-nums text-white/80 w-12 text-right">
                     {(previewPrefs.delay / 1000).toFixed(1)}s
@@ -1183,14 +1183,13 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <input
-                    type="range"
+                  <Curseur
                     min={AMBIENT_BLUR_MIN}
                     max={100}
-                    step={1}
                     value={ambientBlur}
-                    onChange={(e) => setAmbientBlur(e.target.value)}
-                    className="w-32 accent-action cursor-pointer"
+                    label={t("settings.player.ambientBlur")}
+                    onChange={setAmbientBlur}
+                    className="w-32"
                   />
                   <span className="text-sm tabular-nums text-white/80 w-12 text-right">
                     {ambientBlur}%
@@ -1212,17 +1211,13 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <input
-                    type="range"
+                  <Curseur
                     min={SEEK_STEP_MIN}
                     max={SEEK_STEP_MAX}
-                    step={1}
                     value={playerPrefs.seekStep}
-                    onChange={(e) => {
-                      const s = parseInt(e.target.value, 10);
-                      if (Number.isFinite(s)) setPlayerPrefs({ seekStep: s });
-                    }}
-                    className="w-32 accent-action cursor-pointer"
+                    label={t("settings.player.seekStep")}
+                    onChange={(s) => setPlayerPrefs({ seekStep: s })}
+                    className="w-32"
                   />
                   <span className="text-sm tabular-nums text-white/80 w-12 text-right">
                     {playerPrefs.seekStep}s
@@ -1412,12 +1407,10 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
             <div className="mb-4 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 flex items-center gap-4 max-sm:flex-wrap max-sm:[&>button]:w-full">
               {isLoggedIn ? (
                 <>
-                  {/* Not `image.large`: that is only the AniList shape, and
-                      reading it alone left this circle empty for anyone who
-                      signed in with a password. */}
-                  {pickAvatar(session?.user) ? (
+                  {/* L'avatar d'AniList, jamais celui choisi ici (25/12/2026, Luc). */}
+                  {avatarAnilist ? (
                     <Image
-                      src={pickAvatar(session?.user) as string}
+                      src={avatarAnilist}
                       alt={session?.user?.name || "avatar"}
                       width={48}
                       height={48}
@@ -1429,7 +1422,7 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold truncate">
-                        {session?.user?.name}
+                        {(session?.user as any)?.anilistName || session?.user?.name}
                       </span>
                       <span className="scale-[55%] origin-left -ml-1">
                         <AniListLogo />
@@ -1511,18 +1504,14 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <input
-                    type="range"
+                  <Curseur
                     min={0}
                     max={100}
                     step={5}
                     value={Math.round(syncPrefs.syncThreshold * 100)}
-                    onChange={(e) => {
-                      const pct = parseInt(e.target.value, 10);
-                      if (Number.isFinite(pct))
-                        setSyncPrefs({ syncThreshold: pct / 100 });
-                    }}
-                    className="w-32 accent-action cursor-pointer"
+                    label={t("settings.sync.threshold")}
+                    onChange={(pct) => setSyncPrefs({ syncThreshold: pct / 100 })}
+                    className="w-32"
                   />
                   <span className="text-sm tabular-nums text-white/80 w-10 text-right">
                     {Math.round(syncPrefs.syncThreshold * 100)}%
@@ -1754,18 +1743,22 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
   if (panneau)
     return (
       <>
-        <div className="flex shrink-0 items-center gap-2 px-4 pb-3 pt-4 font-karla">
+        <div className="as-plein-large flex shrink-0 items-center gap-2 px-4 pb-3 pt-4 font-karla">
           <h2 className="min-w-0 flex-1 truncate font-outfit text-[28px] font-bold leading-tight">{t("settings.title")}</h2>
+          <BoutonPlein />
           <button type="button" data-ferme="" onClick={onClose} aria-label={t("notifications.fermer")} title={t("notifications.fermer")} className={`${CLOSE_BTN} shrink-0`}>
             {X_ICON}
           </button>
         </div>
+        <div className="as-reglages-corps relative flex min-h-0 flex-1 flex-col">
         <SettingsNavMobile sections={navSections} active={activeSection} va={va} panneau />
-        <div ref={racine} data-defile="" data-reglages="" className="as-settings as-reglages-panneau min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-6">
+        <div ref={racine} data-defile="" data-reglages="" className="as-settings as-reglages-panneau scrollbar-hide min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-6">
           {sections}
         </div>
+        <BarreListe />
+        </div>
         {/* Hors du panneau : une fenetre s'ouvre au milieu du site. */}
-        {createPortal(fenetres, document.body)}
+        {createPortal(<div data-fenetres="">{fenetres}</div>, document.body)}
       </>
     );
   return (

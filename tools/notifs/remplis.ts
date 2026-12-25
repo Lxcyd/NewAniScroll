@@ -10,7 +10,7 @@ import { depose, effaceTests } from "../../lib/db/boite";
 import { notifsDb } from "../../lib/db/turso-notifs";
 import { ciblesDe, type Cible } from "../../lib/notifications/appareils";
 import { pousseA } from "../../lib/notifications/envoi";
-import { essaiSuivant, imageDe, remplissage } from "../../lib/notifications/essais";
+import { essaiNo, imageDe, remplissage } from "../../lib/notifications/essais";
 import { chargeDe } from "../../lib/notifications/textes";
 
 const PAUSE = 15_000;
@@ -26,7 +26,7 @@ const [quoi, combien] = process.argv.slice(2);
     return console.log(`${l.length} cartes deposees`);
   }
   if (quoi === "images") {
-    const n = essaiSuivant(Date.now(), 0);
+    const n = essaiNo(Date.now(), 0);
     const texte = (c: { langue: string }, i: number) => (c.langue === "fr" ? { titre: `Essai d’image ${i} sur 2`, corps: "Vois-tu une image avec ce message ?" } : { titre: `Picture test ${i} of 2`, corps: "Can you see a picture with this message?" });
     console.log(1, JSON.stringify(await pousseA(await ciblesDe(qui), (c) => ({ ...texte(c, 1), lien: "/en/anime/154587", tag: `image1:${n.cle}`, image: imageDe(n, c.langue, c.origine) ?? undefined, force: true }))));
     await new Promise((ok) => setTimeout(ok, PAUSE));
@@ -40,7 +40,7 @@ const [quoi, combien] = process.argv.slice(2);
   if (quoi !== "alertes") return console.log("cloche | alertes [n] | images");
   for (let i = 0; i < Number(combien || 8); i++) {
     if (i) await new Promise((ok) => setTimeout(ok, PAUSE));
-    const n = essaiSuivant(Date.now(), i);
+    const n = essaiNo(Date.now(), i);
     await depose(qui, n);
     console.log(i + 1, JSON.stringify(await pousseA(await ciblesDe(qui), (c) => ({ ...chargeDe(n, c.langue, { pref: "english", image: imageDe(n, c.langue, c.origine) }), tag: n.cle, force: true }))));
   }

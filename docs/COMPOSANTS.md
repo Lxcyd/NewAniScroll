@@ -9,22 +9,25 @@ variante, on l'ajoute au composant.
 
 | Le mot | Le fichier | Contrôle automatique |
 | --- | --- | --- |
-| Barre de défilement (scrollbar) | [styles/scrollbar.css](../styles/scrollbar.css), [PageScrollbar](../components/shared/PageScrollbar.tsx), [ScrollGrip](../components/shared/ScrollGrip.tsx) | `check-composants` |
-| Curseur (slider) | [Curseur](../components/shared/Curseur.tsx) ; note sur 10 au doigt : [StarSlider](../components/mobile/StarSlider.tsx) | |
+| Barre de défilement (scrollbar) | [styles/scrollbar.css](../styles/scrollbar.css), [PageScrollbar](../components/shared/PageScrollbar.tsx), [BarreListe](../components/shared/BarreListe.tsx), [ScrollGrip](../components/shared/ScrollGrip.tsx) | `check-composants` |
+| Curseur (slider) | [Curseur](../components/shared/Curseur.tsx) ; note sur 10 au doigt : [StarSlider](../components/mobile/StarSlider.tsx) | `check-composants` |
 | Interrupteur (toggle) | `Toggle` dans [Reglages](../components/settings/Reglages.tsx) | |
 | Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
 | Panneau du bas (mobile) | [Sheet](../components/mobile/Sheet.tsx), guide : [KIT.md](mobile/KIT.md) | `check-mobile` |
 | Panneau de droite (PC) | [PanneauPC](../components/notifications/PanneauPC.tsx) et [panneau.ts](../lib/notifications/panneau.ts) | |
 | Notice (petit message) | [noticeStore](../lib/notifications/noticeStore.ts), dessinée par [NoticeStack](../components/shared/NoticeStack.tsx) | |
-| Animation d'arrivée (badge, notification) | [arrivee.tsx](../components/shared/arrivee.tsx) | |
+| Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
+| Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement
 
 - **Un seul style, celui du profil** : blanc discret, plus clair au survol, encore plus quand on la
   tient. **Jamais rose.** Couleurs : `--as-barre`, `--as-barre-survol`, `--as-barre-tenue`.
-- **Épaisse** (6 px, 8 au survol) pour une page entière : `<PageScrollbar />`.
-- **Fine** (4 px, 6 au survol) pour un menu, un panneau, une liste : **rien à écrire**, elle est d'office.
+- **Invisible au repos** : elle apparaît au défilement ou sous la souris.
+- **Épaisse** (6 px, 8 au survol) : `<PageScrollbar />` pour une page entière, `<BarreListe />` pour un panneau de
+  droite (posée juste après ce qui défile, qui porte `scrollbar-hide`).
+- **Fine** (4 px, 6 au survol) pour un menu, une liste : **rien à écrire**, elle est d'office.
   12 px se laissent attraper, même si 4 seulement sont dessinés.
 - `.as-scroller` : la montrer aussi à l'horizontale, et au doigt.
 - Au doigt, une longue liste reçoit `ScrollGrip`, à poser juste après la liste (`as-grip-host`).
@@ -33,8 +36,11 @@ variante, on l'ajoute au composant.
 
 ## Curseur
 
-- `Curseur` : rail fin, remplissage d'accent, une poignée, tout le rail cliquable. La valeur va dans une
-  case à taper à droite du titre, pas sur la poignée.
+- `Curseur` : rail fin, remplissage d'accent, une poignée, tout le rail cliquable. `Plage` : deux poignées. La
+  valeur va dans une case à taper à droite du titre, pas sur la poignée.
+- `className` pour sa largeur (« w-32 »), `disabled`, `onReset` pour le double-clic.
+- **Aucun `<input type="range">` ailleurs.** Seule exception : la plage du tri de « Ma liste » et son histogramme,
+  aux mêmes couleurs.
 - Au doigt, un curseur dans un `Sheet` porte `data-no-sheet-drag`.
 
 ## Interrupteur
@@ -61,7 +67,11 @@ variante, on l'ajoute au composant.
 ## Panneau de droite
 
 - Un seul à la fois : `ouvrePanneau("notifs")` ou `ouvrePanneau("reglages")`. Ouvrir l'un remplace l'autre.
-- La page se resserre à côté. Largeur réglable, retenue ; double-clic sur la poignée : 480 px.
+- La page se resserre à côté. Largeur réglable, retenue : 490 px d'office, 730 au plus,
+  jamais plus de la moitié de l'écran. Double-clic sur la poignée : 490.
+- D'un menu à l'autre, un volet glisse à la place de l'autre (`.as-volet`).
+- **Plein écran** (à l'essai) : `BoutonPlein`, à gauche de la croix. La page dessous ne bouge pas ; Échap, ou suivre
+  un lien, revient au panneau.
 - Curseur dedans : **la page ne défile jamais**, même si le contenu tient sans barre (`molette`, PanneauPC).
 - Un nouveau contenu = une valeur de plus dans `Quoi` ([panneau.ts](../lib/notifications/panneau.ts)).
 - Les réglages y sont **à l'essai** : retirer `onClick` dans
@@ -74,8 +84,7 @@ variante, on l'ajoute au composant.
 
 ## Animation d'arrivée
 
-- L'image surgit en haut au centre, puis la carte s'ouvre à côté, tient quelques secondes, se referme.
-- Survolée, elle attend. En plein écran, elle attend la sortie. **Jamais deux à la fois** : badges et
-  notifications partagent la scène (`poseScene`, [arrivees.ts](../lib/notifications/arrivees.ts)).
-- Elle joue même quand l'appareil coupe les animations (choix de Luc).
-- Durées et courbes : seulement dans `arrivee.tsx`.
+- Réservée aux badges : l'image surgit en haut au centre, puis la carte s'ouvre à côté et se referme.
+- Une notification n'a **pas de pop-up** : la cloche se balance, la pastille rebondit (`useSonne`).
+- Les deux jouent même quand l'appareil coupe les animations (choix de Luc).
+- Durées et courbes : seulement dans leur fichier.

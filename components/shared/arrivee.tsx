@@ -1,9 +1,8 @@
 /**
- * L'ANIMATION D'ARRIVEE, COMMUNE AUX BADGES ET AUX NOTIFICATIONS (25/12/2026, Luc : « quelque
- * chose de tres similaire »). Un objet surgit en haut au centre, sa carte s'ouvre a cote, elle
- * tient quelques secondes (le survol la retient), puis tout repart par ou c'est venu.
- *   AchievementToast (badge) · components/notifications/ArriveeNotif (notification)
- * Le dessin est dans les keyframes asAch* de globals.css. Fiche : docs/COMPOSANTS.md.
+ * L'ANIMATION D'ARRIVEE D'UN BADGE (AchievementToast). Un objet surgit en haut au centre, sa carte
+ * s'ouvre a cote, elle tient quelques secondes (le survol la retient), puis tout repart par ou
+ * c'est venu. Les notifications l'ont eue une journee : Luc a prefere la cloche qui sonne
+ * (lib/notifications/useSonne). Le dessin est dans les keyframes asAch* de globals.css.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 

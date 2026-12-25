@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { marqueLues, type Ligne } from "@/lib/notifications/boite";
+import { usePanneau } from "@/lib/notifications/panneau";
 import { pageDe } from "@/lib/notifications/textes";
 import type { Langue, Notif } from "@/lib/notifications/types";
 import { springTo, SPRINGS } from "@/lib/mobile/spring";
@@ -48,21 +49,26 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
 
   /* Une carte partie : la suite glisse a sa nouvelle place au lieu de sauter. Seul `transform`
      bouge, donc fluide meme avec quarante cartes. */
-  const places = useRef(new Map<string, number>());
+  const { plein } = usePanneau();
+  const enPlein = useRef(plein);
+  const places = useRef(new Map<string, { x: number; y: number }>());
   useLayoutEffect(() => {
-    const neuf = new Map<string, number>();
-    const deja = places.current.size > 0;
+    const neuf = new Map<string, { x: number; y: number }>();
+    // Passage en plein ecran : tout change de place, le panneau s'anime lui-meme.
+    const deja = places.current.size > 0 && enPlein.current === plein;
+    enPlein.current = plein;
     boite.current?.querySelectorAll<HTMLElement>("[data-place]").forEach((el) => {
       const cle = el.dataset.place!;
-      const y = el.offsetTop;
-      neuf.set(cle, y);
+      const { offsetLeft: x, offsetTop: y } = el;
+      neuf.set(cle, { x, y });
       if (!deja) return;
       const avant = places.current.get(cle);
       if (avant == null) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
-      else if (Math.abs(avant - y) > 1 && Math.abs(avant - y) < 1200) void springTo(el, 0, { from: avant - y, preset: SPRINGS.exit });
+      else if (Math.abs(avant.x - x) > 1) el.animate([{ transform: `translate(${avant.x - x}px, ${avant.y - y}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.32,.72,0,1)" });
+      else if (Math.abs(avant.y - y) > 1 && Math.abs(avant.y - y) < 1200) void springTo(el, 0, { from: avant.y - y, preset: SPRINGS.exit });
     });
     places.current = neuf;
-  }, [jours]);
+  }, [jours, plein]);
 
   const vue = (n: Notif): Notif => (neuves?.has(n.cle) ? { ...n, luLe: null } : n);
   const suit = (n: Notif) => () => {
@@ -80,7 +86,7 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
       {jours.map((j) => (
         <section key={j.nom} className="pb-3">
           {titreJour(j)}
-          <div className="space-y-2.5">
+          <div className="space-y-2.5" data-cartes="">
             {j.lignes.map(({ n }) => (
               <div key={n.cle} className="relative" data-place={n.cle} data-ligne={n.cle} style={{ ["--i" as any]: Math.min(8, rang.get(n.cle) ?? 8) }}>
                 <Glisse

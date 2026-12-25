@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { EPISODE_ALERTS_EVENT } from "@/lib/prefs/episodeAlerts";
-import { genreVoulu, getNotifPrefs, NOTIF_PREFS_EVENT, useNotifPrefs, type NotifPrefs } from "@/lib/prefs/notifPrefs";
-import { ajoute, enleve, filtreArrivees, quandPret, toutes, useActives, type Ligne } from "./boite";
+import { genreVoulu, NOTIF_PREFS_EVENT, useNotifPrefs, type NotifPrefs } from "@/lib/prefs/notifPrefs";
+import { ajoute, enleve, quandPret, toutes, useActives, type Ligne } from "./boite";
 import { computeNotifications, entreesLocales, heuresRappels, prochaineSortie, trouveBanniere } from "./computeNotifications";
 import { envoieRappels, eteintRappels } from "./rappels";
 import { doublons, perimees, sansRedite } from "./regles";
@@ -69,7 +69,6 @@ const revient = () => {
 };
 function demarre() {
   if (montages++ === 0) {
-    filtreArrivees((n) => voulue(n, getNotifPrefs()));
     document.addEventListener("visibilitychange", revient);
     programme();
     for (const e of EVENEMENTS) window.addEventListener(e, programme);

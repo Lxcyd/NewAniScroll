@@ -3,7 +3,7 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { HEART_PATH, HEART_VIEWBOX } from "@/components/profile/HeartIcon";
 import { useTranslation } from "react-i18next";
-import { CaseNombre, Curseur } from "@/components/shared/Curseur";
+import { CaseNombre, Curseur, Plage } from "@/components/shared/Curseur";
 
 import type { WidgetOption } from "./WidgetGrid";
 
@@ -557,13 +557,6 @@ export function MultiDropdown({
 /**
  * La plage de notes — le double curseur du panneau de tri de « Ma liste ».
  *
- * DEUX `<input type="range">` SUPERPOSÉS, pas un composant. C'est la façon
- * connue de faire un double curseur sans dépendance : les deux occupent la même
- * boîte, le rail visible est peint dessous, et chacun ne reçoit le pointeur que
- * sur sa poignée (`pointer-events: none` sur la piste, `auto` sur le pouce, cf.
- * `.as-range` dans globals.css). Sans cette règle, celui du dessus attraperait
- * tous les clics et la borne basse serait injoignable.
- *
  * Les deux bornes ne se croisent pas : chacune s'arrête au pas suivant l'autre,
  * plutôt que de les échanger en cours de glissement — un intervalle qui se
  * retourne sous la main est désorientant, et « de 8 à 3 » ne veut rien dire.
@@ -583,7 +576,6 @@ export function Range({
   to: number;
   onChange: (from: number, to: number) => void;
 }) {
-  const pct = (v: number) => ((v - min) / (max - min)) * 100;
   const show = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
   return (
@@ -592,30 +584,7 @@ export function Range({
         <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-karla text-[13px] font-bold text-white/80">
           {show(from)}
         </span>
-        <span className="as-range relative h-4 flex-1">
-          {/* Le rail, puis le segment retenu par-dessus. */}
-          <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.16]" />
-          <span
-            className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-            style={{ left: `${pct(from)}%`, right: `${100 - pct(to)}%` }}
-          />
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={from}
-            onChange={(e) => onChange(Math.min(Number(e.target.value), to), to)}
-          />
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={to}
-            onChange={(e) => onChange(from, Math.max(Number(e.target.value), from))}
-          />
-        </span>
+        <Plage min={min} max={max} step={step} from={from} to={to} onChange={onChange} />
         <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-karla text-[13px] font-bold text-white/80">
           {show(to)}
         </span>

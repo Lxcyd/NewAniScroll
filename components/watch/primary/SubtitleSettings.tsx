@@ -1,3 +1,4 @@
+import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useState } from "react";
@@ -156,14 +157,14 @@ export default function SubtitleSettings({
             <label className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-white/50">
               {t("player.size")} <span className="font-mono normal-case text-white/80">{s.size}%</span>
             </label>
-            <input
-              type="range"
+            <Curseur
               min={50}
               max={250}
               step={5}
               value={s.size}
-              onChange={(e) => update({ size: +e.target.value })}
-              className="w-full accent-as-accent"
+              label={t("player.size")}
+              onChange={(v) => update({ size: v })}
+              className="w-full"
             />
           </div>
 
@@ -172,14 +173,14 @@ export default function SubtitleSettings({
             <label className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-white/50">
               {t("player.position")} <span className="font-mono normal-case text-white/80">{s.position}%</span>
             </label>
-            <input
-              type="range"
+            <Curseur
               min={50}
               max={100}
               step={1}
               value={s.position}
-              onChange={(e) => update({ position: +e.target.value })}
-              className="w-full accent-as-accent"
+              label={t("player.position")}
+              onChange={(v) => update({ position: v })}
+              className="w-full"
             />
             <div className="mt-0.5 flex justify-between text-[10px] text-white/40">
               <span>middle</span>
@@ -192,14 +193,14 @@ export default function SubtitleSettings({
             <label className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-white/50">
               {t("player.lineHeight")} <span className="font-mono normal-case text-white/80">{s.lineHeight}%</span>
             </label>
-            <input
-              type="range"
+            <Curseur
               min={100}
               max={250}
               step={5}
               value={s.lineHeight}
-              onChange={(e) => update({ lineHeight: +e.target.value })}
-              className="w-full accent-as-accent"
+              label={t("player.lineHeight")}
+              onChange={(v) => update({ lineHeight: v })}
+              className="w-full"
             />
             <div className="mt-0.5 flex justify-between text-[10px] text-white/40">
               <span>tight</span>
@@ -250,15 +251,15 @@ export default function SubtitleSettings({
                 onChange={(e) => update({ bgColor: e.target.value })}
                 className="h-8 w-14 cursor-pointer rounded border-0 bg-transparent"
               />
-              <input
-                type="range"
+              <Curseur
                 min={0}
                 max={1}
                 step={0.05}
                 value={s.bgAlpha}
-                onChange={(e) => update({ bgAlpha: +e.target.value })}
-                className="w-24 accent-as-accent"
-                title={`Opacity ${Math.round(s.bgAlpha * 100)}%`}
+                label={t("player.bgColor")}
+                texte={`${Math.round(s.bgAlpha * 100)} %`}
+                onChange={(v) => update({ bgAlpha: v })}
+                className="w-24"
               />
             </div>
           </div>

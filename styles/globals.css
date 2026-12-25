@@ -3822,6 +3822,12 @@ html.as-dragging .as-nudge {
 .as-range input[type="range"]:focus {
   outline: none;
 }
+.as-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+.as-range input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: default;
+}
 .as-range input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
@@ -6207,18 +6213,20 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-dual { display: flex; align-items: center; gap: 10px; }
 .as-sfp-num { width: 58px; flex: none; padding: 6px 4px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 12px; font-weight: 700; text-align: center; outline: none; font-variant-numeric: tabular-nums; }
 .as-sfp-num:focus { border-color: rgba(233,69,96,.55); background: rgba(233,69,96,.08); }
-.as-sfp-slider { flex: 1; position: relative; height: 32px; min-width: 0; cursor: pointer; }
-.as-sfp-track { position: absolute; left: 11px; right: 11px; top: 50%; transform: translateY(-50%); height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); pointer-events: none; }
-.as-sfp-fill { position: absolute; top: 50%; transform: translateY(-50%); height: 5px; border-radius: 3px; background: var(--brand-primary, #E94560); box-shadow: 0 0 6px rgba(233,69,96,.35); pointer-events: none; }
+/* Le curseur du site a deux poignees (docs/COMPOSANTS.md) : meme rail, meme poignee que
+   `.as-range`, plus grosse au doigt. `--p` : sa taille, lue aussi par ListSortFilter. */
+.as-sfp-slider { --p: 13px; flex: 1; position: relative; height: 32px; min-width: 0; cursor: pointer; }
+@media (pointer: coarse) { .as-sfp-slider { --p: 22px; } }
+.as-sfp-track { position: absolute; left: calc(var(--p) / 2); right: calc(var(--p) / 2); top: 50%; transform: translateY(-50%); height: 3px; border-radius: 99px; background: rgba(255,255,255,.14); pointer-events: none; }
+.as-sfp-fill { position: absolute; top: 50%; transform: translateY(-50%); height: 3px; border-radius: 99px; background: var(--brand-primary, #E94560); pointer-events: none; }
 .as-sfp-range { position: absolute; inset: 0; width: 100%; height: 32px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; outline: none; }
 .as-sfp-range::-webkit-slider-runnable-track { background: none; height: 32px; }
 .as-sfp-range::-moz-range-track { background: none; }
-.as-sfp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: 5px; border-radius: 50%; background: #fff; border: 2.5px solid var(--brand-primary, #E94560); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; pointer-events: all; transition: transform .15s, box-shadow .15s; }
+.as-sfp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: var(--p); height: var(--p); margin-top: calc((32px - var(--p)) / 2); border-radius: 50%; background: #fff; border: 2px solid var(--brand-primary, #E94560); box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; pointer-events: all; transition: transform .15s; }
 /* Sans anneau rose autour du curseur (20/11/2026, Luc) : il grossit seulement,
    au survol comme au clavier. */
-.as-sfp-range::-webkit-slider-thumb:hover { transform: scale(1.15); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
-.as-sfp-range::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2.5px solid var(--brand-primary, #E94560); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; pointer-events: all; }
-.as-sfp-range:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
+.as-sfp-range::-webkit-slider-thumb:hover, .as-sfp-range:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
+.as-sfp-range::-moz-range-thumb { box-sizing: border-box; width: var(--p); height: var(--p); border-radius: 50%; background: #fff; border: 2px solid var(--brand-primary, #E94560); box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; pointer-events: all; }
 .as-sfp-dds { padding: 8px 0 6px; }
 /* Les dépliants Genres / Studio / Tags : le dessin de la référence
    (sort-filter-popup.css de l'ancienne AniScroll, 12/11/2026). Ouvert, l'en-tête
@@ -6718,19 +6726,6 @@ body.as-sticky-page { overflow-x: clip; }
   }
 }
 
-/* La banniere d'une notification qui arrive avance un peu, une seule fois
-   (components/notifications/CarteNotif). Un zoom lent : pas sous `reduce`. */
-@media (prefers-reduced-motion: no-preference) {
-  .as-carte-avance {
-    animation: as-carte-avance 5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-}
-@keyframes as-carte-avance {
-  from {
-    transform: scale(1.12) translateX(2%);
-  }
-}
-
 /* ── LE PANNEAU DES NOTIFICATIONS, SUR PC (components/notifications/PanneauPC) ────
    24/12/2026, Luc : « comme le studio, a droite les notifications, a gauche la page ».
    Rien n'est retreci : la page se remet en forme dans ce qui reste de la fenetre. Tout
@@ -6746,13 +6741,13 @@ body.as-sticky-page { overflow-x: clip; }
 @property --as-panneau {
   syntax: "<length>";
   inherits: false;
-  initial-value: 480px;
+  initial-value: 490px;
 }
 .as-panneau {
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 10062;
-  width: var(--as-panneau, 480px);
+  width: var(--as-panneau, 490px);
   background: #060609;
   visibility: hidden;
   transform: translateX(100%);
@@ -6798,6 +6793,87 @@ html[data-panneau-la] .as-panneau [data-ligne] {
   border-radius: 18px;
   background: #0d0e14;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+/* Notifications et reglages, l'un glisse a la place de l'autre (25/12/2026, Luc). Rien quand le
+   panneau est ferme : il arrive avec le bon. */
+.as-volet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+  opacity: 0;
+}
+.as-volet[data-volet="notifs"] {
+  transform: translateX(-64px);
+}
+.as-volet[data-volet="reglages"] {
+  transform: translateX(64px);
+}
+.as-volet[data-la] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+.as-panneau[data-ouvert] .as-volet {
+  transition: transform 0.44s cubic-bezier(0.25, 0.6, 0.3, 1), opacity 0.2s ease-out, visibility 0s 0.44s;
+}
+.as-panneau[data-ouvert] .as-volet[data-la] {
+  transition: transform 0.44s cubic-bezier(0.25, 0.6, 0.3, 1), opacity 0.3s ease-out, visibility 0s;
+}
+
+/* PLEIN ECRAN (`basculePlein`, lib/notifications/panneau) : cartes en colonnes, sommaire des
+   reglages a gauche. Les fenetres des reglages passent devant. */
+html[data-panneau-plein] .as-panneau {
+  width: 100vw;
+  max-width: none;
+}
+html[data-panneau-plein] .as-panneau-boite {
+  inset: 8px;
+}
+html[data-panneau-plein] .as-dock-poignee {
+  display: none;
+}
+html[data-panneau-plein] .as-panneau .as-plein-large {
+  padding-inline: max(16px, calc((100% - 1360px) / 2));
+}
+html[data-panneau-plein] .as-panneau [data-cartes] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(410px, 100%), 1fr));
+  gap: 12px;
+}
+html[data-panneau-plein] .as-panneau [data-cartes] > * {
+  margin: 0;
+}
+html[data-panneau-plein] .as-reglages-corps {
+  flex-direction: row;
+  gap: 24px;
+  padding-inline: max(16px, calc((100% - 1360px) / 2));
+}
+html[data-panneau-plein] .as-reglages-corps [data-sections] {
+  width: 260px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden auto;
+  border: 0;
+  padding: 4px 0 24px;
+}
+html[data-panneau-plein] .as-reglages-corps [data-sec] {
+  border-radius: 10px;
+  --tw-ring-color: transparent !important;
+}
+html[data-panneau-plein] .as-reglages-panneau > * {
+  max-width: 800px;
+  margin-inline: auto;
+}
+html[data-panneau-plein] :is(.as-overlay, .fixed.inset-0[role="dialog"]:not(.as-fiche-sheet), [data-fenetres]) {
+  z-index: 10065 !important;
+}
+html[data-panneau-plein] [data-fenetres] {
+  position: relative;
+}
+html[data-panneau-plein] :is(.as-overlay, [data-fenetres] .fixed.inset-0, .fixed.inset-0[role="dialog"]:not(.as-fiche-sheet)) {
+  right: 0;
 }
 .as-panneau[data-flotte] {
   max-width: 100vw;
@@ -6872,7 +6948,7 @@ html[data-dock] .as-music-corner {
 html[data-dock] .as-fiche-chrome {
   right: calc(var(--as-dock) + 2.5rem);
 }
-html[data-dock] .as-page-rail {
+html[data-dock] .as-page-rail:not(.as-rail-liste) {
   right: calc(var(--as-dock) + 4px);
 }
 /* LA RECHERCHE RESTE AU CENTRE DE LA PAGE, panneau ouvert ou non (25/12/2026, Luc). Elle se

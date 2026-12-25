@@ -27,7 +27,17 @@ async function appuiEnAttente(): Promise<{ lien: string; cle?: string } | null> 
   return Date.now() - a.t < 120_000 ? a : null;
 }
 
-/** Montre la notification quand le site est ouvert (ArriveeNotif), suit l'appui sur une alerte du systeme,
+/** Les alertes arrivees pendant que la page dormait (`garde`, sw/index.js). */
+async function recuesEndormie(): Promise<Notif[]> {
+  if (!("caches" in window)) return [];
+  const c = await caches.open("aniscroll-appui");
+  const r = await c.match("/__recues");
+  if (!r) return [];
+  await c.delete("/__recues");
+  return r.json();
+}
+
+/** Range dans la cloche une alerte recue site ouvert, suit l'appui sur une alerte du systeme,
     accueille une premiere visite et tient l'abonnement en vie. Monte par _app. */
 export default function PushRuntime() {
   const router = useRouter();
@@ -44,7 +54,10 @@ export default function PushRuntime() {
     };
     const suis = () => {
       if (document.hidden) return;
-      void appuiEnAttente()
+      void recuesEndormie()
+        .then((l) => l.forEach(arrivee))
+        .catch(() => {})
+        .then(appuiEnAttente)
         .then((a) => {
           if (!a) return;
           if (a.cle) marqueLues([a.cle]);
@@ -59,9 +72,7 @@ export default function PushRuntime() {
         suis(); // efface la note, sinon elle rejouerait l'appui au prochain retour
         va(d.lien);
       }
-      if (d?.type === "notif") {
-        arrivee(d.notif as Notif, !!d.montre);
-      }
+      if (d?.type === "notif") arrivee(d.notif as Notif);
     };
     suis();
     const sw = navigator.serviceWorker;

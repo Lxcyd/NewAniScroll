@@ -1,4 +1,5 @@
 import { WIDGETS_SAVE_EVENT } from "@/lib/profile/widgetBridge";
+import { Curseur } from "@/components/shared/Curseur";
 import Image from "next/image";
 import { audioFirst } from "@/lib/animethemes/audioUrl";
 import { useScrollMemory } from "@/lib/profile/scrollMemory";
@@ -3425,26 +3426,16 @@ export default function BannerStudio({
                         {draft.badgeScale ?? 100} %
                       </span>
                     </span>
-                    <span className="as-range relative block h-4 w-full">
-                      <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-                      <span
-                        className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-                        style={{
-                          width: `${(((draft.badgeScale ?? 100) - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100}%`,
-                        }}
-                      />
-                      <input
-                        type="range"
-                        min={SCALE_MIN}
-                        max={SCALE_MAX}
-                        step={5}
-                        value={draft.badgeScale ?? 100}
-                        onChange={(e) => patch({ badgeScale: clampScale(e.target.value) })}
-                        onDoubleClick={() => patch({ badgeScale: 100 })}
-                        style={{ pointerEvents: "auto" }}
-                        aria-label={t("profile.studioBadgeScale", "Taille sur le profil")}
-                      />
-                    </span>
+                    <Curseur
+                      min={SCALE_MIN}
+                      max={SCALE_MAX}
+                      step={5}
+                      value={draft.badgeScale ?? 100}
+                      onChange={(v) => patch({ badgeScale: clampScale(v) })}
+                      onReset={() => patch({ badgeScale: 100 })}
+                      label={t("profile.studioBadgeScale", "Taille sur le profil")}
+                      className="w-full"
+                    />
                   </div>
                 }
                 hint={
@@ -3549,24 +3540,16 @@ export default function BannerStudio({
                 {v} %
               </span>
             </span>
-            <span className="as-range relative block h-4 w-full">
-              <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-              <span
-                className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-                style={{ width: `${((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100}%` }}
-              />
-              <input
-                type="range"
-                min={SCALE_MIN}
-                max={SCALE_MAX}
-                step={5}
-                value={v}
-                onChange={(e) => patch({ [key]: clampScale(e.target.value) })}
-                onDoubleClick={() => patch({ [key]: 100 })}
-                style={{ pointerEvents: "auto" }}
-                aria-label={label}
-              />
-            </span>
+            <Curseur
+              min={SCALE_MIN}
+              max={SCALE_MAX}
+              step={5}
+              value={v}
+              onChange={(n) => patch({ [key]: clampScale(n) })}
+              onReset={() => patch({ [key]: 100 })}
+              label={label}
+              className="w-full"
+            />
           </div>
         );
       };
@@ -4001,7 +3984,7 @@ export default function BannerStudio({
                 <span className="font-karla text-[11px] font-bold uppercase tracking-[.12em] text-white/35">
                   {t("profile.studioPatternZoom")}
                 </span>
-                <StudioRange
+                <Curseur className="w-full"
                   value={zoom}
                   min={PATTERN_ZOOM_MIN}
                   max={PATTERN_ZOOM_MAX}
@@ -4042,7 +4025,7 @@ export default function BannerStudio({
                     draft.patternAnim ? "" : "pointer-events-none opacity-35"
                   }`}
                 >
-                  <StudioRange
+                  <Curseur className="w-full"
                     value={speed}
                     min={PATTERN_SPEED_MIN}
                     max={PATTERN_SPEED_MAX}
@@ -7437,8 +7420,6 @@ export default function BannerStudio({
               ) : null}
             </SceneBox>
 
-            {/* Le curseur du flou reprend `as-range`, celui des réglages de
-                widget. Une seule poignée : on lui rend le clic sur le rail. */}
             <SceneBox
               label={t("profile.studioBlur")}
               extra={
@@ -7451,25 +7432,15 @@ export default function BannerStudio({
                 </span>
               }
             >
-              <span className="as-range relative block h-4 w-full">
-                <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-                <span
-                  className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-                  style={{ width: `${((draft.blur - MIN_BLUR) / (MAX_BLUR - MIN_BLUR)) * 100}%` }}
-                />
-                <input
-                  type="range"
-                  min={MIN_BLUR}
-                  max={MAX_BLUR}
-                  step={2}
-                  value={draft.blur}
-                  onChange={(e) => patch({ blur: clampBlur(e.target.value) })}
-                  /* En ligne : `.as-range input[type=range]` coupe les clics
-                     avec une spécificité qu'un utilitaire seul ne dépasse pas. */
-                  style={{ pointerEvents: "auto" }}
-                  aria-label={t("profile.studioBlur")}
-                />
-              </span>
+              <Curseur
+                min={MIN_BLUR}
+                max={MAX_BLUR}
+                step={2}
+                value={draft.blur}
+                onChange={(v) => patch({ blur: clampBlur(v) })}
+                label={t("profile.studioBlur")}
+                className="w-full"
+              />
             </SceneBox>
           </div>
           </div>
@@ -7989,7 +7960,7 @@ function WallPanel({
           <div>
             {label(t("profile.studioWallSpeed"))}
             <div className="flex items-center gap-2.5">
-              <StudioRange
+              <Curseur className="w-full"
                 value={wall.speed}
                 min={WALL_SPEED_MIN}
                 max={WALL_SPEED_MAX}
@@ -8060,45 +8031,6 @@ function PatternGrid({ count, fill, children }: { count: number; fill: boolean; 
         {children}
       </div>
     </div>
-  );
-}
-
-/** Le curseur `as-range` du studio (rail, remplissage, poignée native). */
-function StudioRange({
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  label,
-}: {
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (v: number) => void;
-  label: string;
-}) {
-  return (
-    <span className="as-range relative block h-4 w-full min-w-0">
-      <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-      <span
-        className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-        style={{ width: `${((value - min) / (max - min)) * 100}%` }}
-      />
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        /* En ligne : `.as-range input[type=range]` coupe les clics avec une
-           spécificité qu'un utilitaire seul ne dépasse pas. */
-        style={{ pointerEvents: "auto" }}
-        aria-label={label}
-      />
-    </span>
   );
 }
 

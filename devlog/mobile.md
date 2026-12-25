@@ -2,6 +2,21 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 9 : la cloche sonne, plein écran, un seul curseur
+
+- **Plus de pop-up d'arrivée** : la cloche se balance, la pastille rebondit (`useSonne`). Essais sans étiquette ni
+  barre à gauche : des vraies.
+- **« Envoyer une vraie alerte » n'arrivait pas dans la cloche.** Rangée au serveur, mais la page ne l'apprenait que
+  par un message du service worker, que l'iPhone gelé ne reçoit pas, et la synchro ne repart qu'après 5 min.
+  L'API la rend, et le service worker garde ce qui arrive pendant que la page dort (`/__recues`).
+- **Panneau** : 490 px d'office, 730 au plus, moitié de l'écran au plus ; volets qui glissent ; plein écran par
+  `clip-path` sur une mise en page déjà posée, donc rien ne se recalcule pendant l'animation.
+- **La barre du panneau n'était pas celle du profil** : native, 4 px, toujours visible. `BarreListe` dessine la même.
+  La fine du navigateur est désormais invisible tant que la souris n'est pas sur sa liste.
+- **`Curseur` partout** (réglages, sous-titres, studio, avatar, lecteur, administration), et le contrôle le tient.
+- **Avatar AniList** à part dans la session (`anilistAvatar`), relu une fois pour les sessions déjà ouvertes.
+- **Horloger déployé** avec `rappels.yml` : `env.sh` du banc change de dossier, faire le `cd` après.
+
 ## 2026-12-25 — Lot 8 : images rapides, arrivée animée, rappels, réglages à droite, une règle par élément
 
 - **Images des notifications en minutes** : wsrv.nl refuse maintenant AniList, chaque image attendait ce

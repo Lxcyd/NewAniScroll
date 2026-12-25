@@ -1,5 +1,6 @@
 /**
- * Un element, un fichier (docs/COMPOSANTS.md). Refuse toute barre de defilement habillee hors de
+ * Un element, un fichier (docs/COMPOSANTS.md). Refuse un `<input type="range">` hors de
+ * components/shared/Curseur.tsx, et toute barre de defilement habillee hors de
  * styles/scrollbar.css. La cacher (`scrollbar-width: none`, `display: none`) reste permis partout.
  */
 import { execFileSync } from "node:child_process";
@@ -14,13 +15,17 @@ const REGLES = [
 ];
 const fichiers = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "styles", "components", "pages", "lib"], { encoding: "utf8" })
   .split("\n").filter((f) => /\.(css|tsx?|jsx?)$/.test(f) && f !== "styles/scrollbar.css");
+/* La plage du tri a son histogramme et son rail a elle, aux couleurs du composant. */
+const CURSEURS = ["components/shared/Curseur.tsx", "components/profile/ListSortFilter.tsx"];
 const ko = [];
 for (const f of fichiers) {
   let src;
   try { src = readFileSync(f, "utf8"); } catch { continue; } // supprime, pas encore indexe
   src = src.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")); // un commentaire n'habille rien
+  if (!CURSEURS.includes(f) && !f.endsWith(".css"))
+    for (const m of src.matchAll(/type=(?:\{?["'])range["']/g)) ko.push(`${f}:${src.slice(0, m.index).split("\n").length} : curseur hors de components/shared/Curseur.tsx`);
   for (const re of REGLES)
     for (const m of src.matchAll(re)) ko.push(`${f}:${src.slice(0, m.index).split("\n").length} : « ${m[0]} »`);
 }
-console.log(ko.length ? `check-composants : ${ko.length} probleme(s), la barre de defilement vit dans styles/scrollbar.css (docs/COMPOSANTS.md)\n${ko.join("\n")}` : "check-composants : OK");
+console.log(ko.length ? `check-composants : ${ko.length} probleme(s). La barre de defilement vit dans styles/scrollbar.css, le curseur dans Curseur.tsx (docs/COMPOSANTS.md)\n${ko.join("\n")}` : "check-composants : OK");
 process.exit(ko.length ? 1 : 0);

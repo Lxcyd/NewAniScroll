@@ -17,6 +17,7 @@ import { useSearch } from "@/lib/context/isOpenState";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import { CLOCHE_EVENT } from "@/lib/notifications/cloche";
 import { useNotifications } from "@/lib/notifications/useNotifications";
+import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
 import { demandeListe, lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
@@ -48,6 +49,7 @@ function Barre() {
   // sont hors du fournisseur. On ne fait pas tomber la barre pour un bouton.
   const search = useSearch();
   const { nonLues: unreadCount } = useNotifications();
+  const { pastille } = useSonne(unreadCount);
   const [menu, setMenu] = useState(false);
   /** L'anime a l'ecran quand le menu s'ouvre, pour « Signaler un probleme ». */
   const [report, setReport] = useState<AnimeReportContext | null>(null);
@@ -185,7 +187,7 @@ function Barre() {
                   <FrameImage asset={cadre} className="pointer-events-none absolute -left-[10%] -top-[10%] h-[120%] w-[120%] max-w-none select-none" />
                 )}
                 {unreadCount > 0 && (
-                  <span className="absolute -right-2 -top-1 h-4 min-w-[16px] rounded-full bg-action px-1 text-center text-[10px] font-bold leading-4 text-white ring-2 ring-[#17171f]">
+                  <span ref={pastille} data-pastille="" className="absolute -right-2 -top-1 h-4 min-w-[16px] rounded-full bg-action px-1 text-center text-[10px] font-bold leading-4 text-white ring-2 ring-[#17171f]">
                     {unreadCount > 9 ? "9+" : unreadCount}
                   </span>
                 )}

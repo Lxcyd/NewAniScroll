@@ -1,10 +1,12 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
-import { connecte, fermePanneau, LARGEUR, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
+import { connecte, fermePanneau, LARGEUR, quittePlein, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
+import BarreListe from "@/components/shared/BarreListe";
 import { useCloche } from "./Cloche";
 
 const Reglages = dynamic(() => import("@/components/settings/Reglages"), { ssr: false });
@@ -16,16 +18,23 @@ const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].
     monte, hors de l'ecran quand il est ferme : les cartes et leurs images sont pretes au clic. */
 export default function PanneauPC() {
   const { t } = useTranslation();
-  const { ouvert, quoi, largeur, flotte, cache } = usePanneau();
+  const { ouvert, quoi, largeur, flotte, cache, plein } = usePanneau();
   const reglages = quoi === "reglages";
-  /* Les reglages restent dessines pendant que le panneau s'en va, puis se demontent (ce qui
-     lance ce qu'ils gardent pour la sortie, comme la mise en pause automatique). */
+  /* Les reglages restent dessines pendant qu'ils s'en vont, avec le panneau ou devant les
+     notifications, puis se demontent (ce qui lance ce qu'ils gardent pour la sortie, comme la
+     mise en pause automatique). */
+  const voit = ouvert && reglages;
   const [reste, setReste] = useState(false);
   useEffect(() => {
-    if (ouvert) return setReste(true);
+    if (voit) return setReste(true);
     const id = window.setTimeout(() => setReste(false), 400);
     return () => window.clearTimeout(id);
-  }, [ouvert]);
+  }, [voit]);
+  const { events } = useRouter();
+  useEffect(() => {
+    events.on("routeChangeStart", quittePlein);
+    return () => events.off("routeChangeStart", quittePlein);
+  }, [events]);
   const doigt = useTouchUI();
   const eco = useDataSaver();
   const ref = useRef<HTMLElement>(null);
@@ -36,11 +45,12 @@ export default function PanneauPC() {
     if (!ouvert || cache) return;
     const touche = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || modaleOuverte()) return;
-      const dedans = ref.current?.contains(document.activeElement);
+      const dedans = plein || ref.current?.contains(document.activeElement);
       // Une fiche ouverte a gauche prend Echap pour elle, sauf si on est dans le panneau.
       if (!dedans && document.querySelector(".as-fiche-sheet:not([data-gardee])")) return;
       if (dedans) e.stopPropagation();
-      fermePanneau();
+      if (plein) quittePlein();
+      else fermePanneau();
     };
     /* Par-dessus la page, un clic a cote le ferme ; a cote d'elle, jamais. */
     const dehors = (e: MouseEvent) => {
@@ -54,7 +64,7 @@ export default function PanneauPC() {
       document.removeEventListener("keydown", touche, true);
       document.removeEventListener("mousedown", dehors);
     };
-  }, [ouvert, cache, flotte]);
+  }, [ouvert, cache, flotte, plein]);
 
   /* Le curseur est dans le panneau : la page ne defile jamais. `overscroll-behavior` ne suffit pas
      quand la liste tient sans defiler (peu de notifications) ; React ecoute la molette en passif. */
@@ -129,12 +139,13 @@ export default function PanneauPC() {
           />
         )}
         <div className="as-panneau-boite">
-          {(ouvert || !eco) && (
-            <div className={reglages ? "hidden" : "contents"}>
-              <Contenu visible={ouvert && !cache && !reglages} flotte={flotte} />
-            </div>
-          )}
-          {reglages && (ouvert || reste) && <Reglages panneau onClose={fermePanneau} />}
+          {/* Deux volets : l'un glisse a la place de l'autre (`.as-volet`). */}
+          <div className="as-volet" data-volet="notifs" data-la={!reglages || undefined}>
+            {(ouvert || !eco) && <Contenu visible={ouvert && !cache && !reglages} flotte={flotte} />}
+          </div>
+          <div className="as-volet" data-volet="reglages" data-la={reglages || undefined}>
+            {(voit || reste) && <Reglages panneau onClose={fermePanneau} />}
+          </div>
         </div>
       </aside>
     </>,
@@ -146,8 +157,9 @@ function Contenu({ visible, flotte }: { visible: boolean; flotte: boolean }) {
   const { entete, corps } = useCloche({ open: visible, pc: true, onClose: fermePanneau, onSuivie: flotte ? fermePanneau : undefined, onAuth: connecte });
   return (
     <>
-      <div className="shrink-0 px-4 pb-3 pt-4">{entete}</div>
-      <div data-defile="" className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">{corps}</div>
+      <div className="as-plein-large shrink-0 px-4 pb-3 pt-4">{entete}</div>
+      <div data-defile="" className="scrollbar-hide flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">{corps}</div>
+      <BarreListe />
     </>
   );
 }

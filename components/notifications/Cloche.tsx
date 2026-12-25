@@ -3,13 +3,13 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
-import { menuOuvert } from "@/lib/notifications/arrivees";
 import { enleve, marqueLues, remets, type Ligne } from "@/lib/notifications/boite";
 import { proposePush, VEUT } from "@/lib/notifications/push";
 import { COULEURS } from "@/lib/notifications/style";
 import { familleDe, FILTRES, type Filtre } from "@/lib/notifications/types";
 import { notify } from "@/lib/notifications/noticeStore";
 import { useNotifications } from "@/lib/notifications/useNotifications";
+import BoutonPlein from "./BoutonPlein";
 import ListeNotifs from "./ListeNotifs";
 
 /**
@@ -38,11 +38,6 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
   const [filtre, setFiltre] = useState<Filtre>("tout");
   const [filtres, setFiltres] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    menuOuvert(true);
-    return () => menuOuvert(false);
-  }, [open]);
   useEffect(() => {
     if (!open) return;
     setFiltre("tout");
@@ -98,6 +93,7 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
     <div className="font-karla" data-entete="">
       <div className="flex min-h-[44px] items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate font-outfit text-[28px] font-bold leading-tight">{tn("title")}</h2>
+        {pc && <BoutonPlein />}
         {pc && (
           <button type="button" data-ferme="" onClick={onClose} aria-label={tn("fermer")} title={tn("fermer")} className={`${CLOSE_BTN} shrink-0`}>
             {X_ICON}
@@ -180,7 +176,7 @@ function Corps({ filtre, children }: { filtre: Filtre; children: ReactNode }) {
     ref.current?.parentElement?.scrollTo(0, 0);
   }, [filtre]);
   return (
-    <div ref={ref} data-cloche="" className="flex flex-1 shrink-0 flex-col px-4 pb-4 font-karla lg:px-3.5">
+    <div ref={ref} data-cloche="" className="as-plein-large flex flex-1 shrink-0 flex-col px-4 pb-4 font-karla lg:px-3.5">
       {children}
     </div>
   );

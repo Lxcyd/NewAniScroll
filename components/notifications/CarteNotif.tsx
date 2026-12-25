@@ -7,8 +7,9 @@ import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
 
 /**
  * LA CARTE D'UNE NOTIFICATION : la banniere (de l'anime, ou du profil de l'ami) en fond,
- * l'affiche a gauche, l'info a droite (24/12/2026, Luc). Un seul composant pour la cloche,
- * l'alerte qui apparait et l'apercu des reglages.
+ * l'affiche a gauche, l'info a droite (24/12/2026, Luc). Un seul composant pour la cloche et
+ * l'apercu des reglages. Non lue : son contour prend la couleur du genre, rien de plus
+ * (25/12/2026, Luc : pas de barre a gauche, un essai a l'air d'une vraie).
  *
  * Avec `lien`, toute la carte mene a la page ; les `actions` (BoutonsNotif) sont posees
  * par-dessus. Sans, c'est un dessin. Aucun flou en direct (docs/mobile).
@@ -25,8 +26,6 @@ type Props = {
   phrase?: string;
   /** Une croix viendra en haut a droite : lui laisser la place. */
   croix?: boolean;
-  /** La banniere avance un peu, une fois : l'alerte qui vient d'arriver. */
-  arrive?: boolean;
   /** Les vrais boutons, a la place de leur dessin. */
   actions?: ReactNode;
   lien?: string;
@@ -128,7 +127,7 @@ export function Visuel({ n, vite }: { n: Notif; vite?: boolean }) {
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arrive, actions, lien, onAppui, maintenant, vite, className = "" }: Props) {
+export default function CarteNotif({ notif: n, langue, pref, phrase, croix, actions, lien, onAppui, maintenant, vite, className = "" }: Props) {
   const m = { ...mots(n, langue, pref), ...(phrase ? { phrase } : {}) };
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
@@ -151,7 +150,7 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arri
         {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
             droit, a la sienne. */}
         {fond ? (
-          <Photo src={fondDe(fond)} source={fond} vite={vite} style={voile} className={`${image} [mask-image:linear-gradient(90deg,rgba(0,0,0,.07),rgba(0,0,0,.18)_50%,rgba(0,0,0,.54))] ${arrive ? "as-carte-avance" : ""}`} />
+          <Photo src={fondDe(fond)} source={fond} vite={vite} style={voile} className={`${image} [mask-image:linear-gradient(90deg,rgba(0,0,0,.07),rgba(0,0,0,.18)_50%,rgba(0,0,0,.54))]`} />
         ) : (
           affiche && (
             <Photo src={aTaille(affiche, 460)} source={affiche} vite={vite} style={voile} className={`${image} !left-auto right-0 !w-[52%] object-[50%_22%] [mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.34)_60%,rgba(0,0,0,.54))]`} />
@@ -161,10 +160,7 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arri
         <div className={`flex gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
           <Visuel n={n} vite={vite} />
           <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
-            <span className={`flex items-baseline gap-2 ${croix ? "pr-9" : ""}`}>
-              <span className="min-w-0 truncate text-[13px] font-bold" style={{ color: c }}>{m.etiquette}</span>
-              {n.test && <span className="shrink-0 rounded bg-white/20 px-1.5 text-[10.5px] font-bold leading-[16px] text-white/90">Test</span>}
-            </span>
+            <span className={`truncate text-[13px] font-bold ${croix ? "pr-9" : ""}`} style={{ color: c }}>{m.etiquette}</span>
             <span className="mt-0.5 line-clamp-2 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
             <span className="mt-1 line-clamp-2 text-[13.5px] leading-[1.35] text-white/85">{m.phrase}</span>
             <span className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
@@ -173,7 +169,6 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arri
             </span>
           </span>
         </div>
-        {!lu && <span className="pointer-events-none absolute inset-y-6 left-0 z-[3] w-[3px] rounded-r-full" style={{ background: c }} />}
       </div>
       {lien ? (
         <Link href={lien} prefetch={false} draggable={false} onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />

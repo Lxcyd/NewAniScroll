@@ -3,7 +3,7 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
 import { installe, useInstallable } from "@/lib/notifications/installe";
-import { effaceTests, useBoite } from "@/lib/notifications/boite";
+import { effaceTests, essaieAlerte, useBoite } from "@/lib/notifications/boite";
 import { useActivation } from "@/lib/notifications/useActivation";
 import { appel, cetAppareil, etatPush, eteint, idIci, PUSH_EVENT, type AppareilVu, type EtatPush } from "@/lib/notifications/push";
 import type { Langue } from "@/lib/notifications/types";
@@ -116,7 +116,7 @@ export default function PanneauPush() {
     });
   const essai = () =>
     fais(async () => {
-      const r = await appel({ action: "essai" });
+      const r = await essaieAlerte((sauf) => appel({ action: "essai", sauf }));
       if (r.envoyes) notify.success(tk("essaiParti", { count: r.envoyes }));
       else notify.error(tk("essaiRien"));
     });

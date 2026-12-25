@@ -392,7 +392,8 @@ export default function ListSortFilter({
             onClick={(e) => {
               if (!e.currentTarget.dataset.track) return;
               const r = e.currentTarget.getBoundingClientRect();
-              const ratio = Math.min(1, Math.max(0, (e.clientX - r.left - 11) / (r.width - 22)));
+              const p = parseFloat(getComputedStyle(e.currentTarget).getPropertyValue("--p"));
+              const ratio = Math.min(1, Math.max(0, (e.clientX - r.left - p / 2) / (r.width - p)));
               pickAt(lo + ratio * span);
             }}
           >
@@ -400,8 +401,8 @@ export default function ListSortFilter({
             <div
               className="as-sfp-fill"
               style={{
-                left: `calc(11px + (100% - 22px) * ${(a - lo) / span})`,
-                right: `calc(11px + (100% - 22px) * ${(hi - b) / span})`,
+                left: `calc(var(--p) / 2 + (100% - var(--p)) * ${(a - lo) / span})`,
+                right: `calc(var(--p) / 2 + (100% - var(--p)) * ${(hi - b) / span})`,
               }}
             />
             {[0, 1].map((i) => (

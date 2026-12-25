@@ -2,8 +2,8 @@ import { ESSAI } from "./essai";
 import { familleDe, type Ami, type Filtre, type Notif, type Oeuvre } from "./types";
 
 /**
- * DE FAUSSES NOTIFICATIONS, pour essayer la cloche et les alertes (marquees « Test », cle
- * `test:`). Titres tres longs, sans banniere, amis : les cas difficiles. Serveur et
+ * DE FAUSSES NOTIFICATIONS, pour essayer la cloche et les alertes. Rien ne les distingue des
+ * vraies a l'ecran (25/12/2026, Luc) ; leur cle `test:` sert a les effacer. Titres tres longs, sans banniere, amis : les cas difficiles. Serveur et
  * outils seulement (tools/notifs/remplis.ts, « Envoyer un essai »).
  */
 const m = "https://s4.anilist.co/file/anilistcdn/media/anime/";
@@ -49,7 +49,8 @@ const HARU = ami("Haru", "b176754-PCnpqIOkjhFk.png", VIOLET.banniere);
 const MIKA = ami("Mika_92", "b127212-FVm2tD0erQ5B.png", JJK.banniere);
 const LEO = ami("Léo", "b89028-8w1I9o1ISHMg.png", null, "#1f6f5c");
 
-/** Une alerte differente a chaque appui sur « Envoyer un essai » : une par sorte. */
+/** « Envoyer une vraie alerte » : une differente a chaque appui, tant que la cloche ne les a pas
+    toutes (`sauf`, des `quoiDe`) ; un anime n'y a qu'une carte. */
 export const ALERTES: Modele[] = [
   ep(FRIEREN, 8, { langue: "vostfr" }),
   { genre: "suite-debut", oeuvre: SOLO2, avant: SOLO, ep: 1 },
@@ -70,9 +71,14 @@ const PLUS: Modele[] = [
   { genre: "reprendre", oeuvre: DEATH, ep: 24 },
   { genre: "reprendre", oeuvre: KAGUYA, ep: 7 },
 ];
-export function essaiSuivant(now: number, i = Math.floor(Math.random() * ALERTES.length)): Notif {
-  return { ...ALERTES[i % ALERTES.length], cle: `test:${now}`, creeLe: now, luLe: null, test: true };
+const auHasard = <T,>(l: T[]): T => l[Math.floor(Math.random() * l.length)];
+export function essaiSuivant(now: number, sauf: string[] = []): Notif {
+  const libres = (l: Modele[]) => l.filter((a) => !sauf.includes(quoiDe(a)));
+  const l = [ALERTES, PLUS].map(libres).find((x) => x.length) ?? ALERTES;
+  return { ...auHasard(l), cle: `test:${now}`, creeLe: now, luLe: null, test: true };
 }
+/** L'alerte numero `i` : ses images (tools/notifs/remplis.ts). */
+export const essaiNo = (now: number, i: number): Notif => ({ ...ALERTES[i % ALERTES.length], cle: `test:${now}`, creeLe: now, luLe: null, test: true });
 /** Des essais d'une famille, tous differents (Reglages, « Tester »). */
 export const quoiDe = (n: Pick<Notif, "oeuvre" | "ami">) => String(n.oeuvre?.id ?? n.ami?.nom);
 /** `sauf` : deja dans la cloche (`quoiDe`). Un anime n'y a qu'une carte : le reprendre ne

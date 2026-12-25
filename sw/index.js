@@ -20,6 +20,14 @@ const interne = (lien) => {
 };
 const fenetres = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
 
+/** Une page gelee (iPhone) n'entend pas le message : elle lit ceci en se reveillant (PushRuntime). */
+async function garde(notif) {
+  const c = await caches.open("aniscroll-appui");
+  const r = await c.match("/__recues");
+  const l = r ? await r.json() : [];
+  await c.put("/__recues", new Response(JSON.stringify([...l, notif].slice(-20))));
+}
+
 async function recoit(event) {
   let c = {};
   try {
@@ -35,7 +43,10 @@ async function recoit(event) {
   }
   const pages = await fenetres();
   const visible = pages.filter((p) => p.visibilityState === "visible");
-  if (c.notif) for (const p of pages) p.postMessage({ type: "notif", notif: c.notif, montre: visible.includes(p) && !c.force && !SAFARI });
+  if (c.notif) {
+    for (const p of pages) p.postMessage({ type: "notif", notif: c.notif });
+    if (!visible.length) await garde(c.notif).catch(() => {});
+  }
   if (typeof c.pastille === "number" && self.navigator.setAppBadge) {
     await (c.pastille > 0 ? self.navigator.setAppBadge(c.pastille) : self.navigator.clearAppBadge()).catch(() => {});
   }

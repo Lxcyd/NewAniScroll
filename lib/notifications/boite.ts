@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { annonce, tais } from "./arrivees";
 import { GENRES, type Filtre, type Notif } from "./types";
 
 /**
@@ -113,28 +112,18 @@ export function recoit(r: Recu | null | undefined) {
   const e = lis();
   if (!e.uid) return;
   const par = new Map(e.lignes.map((l) => [l.n.cle, l]));
-  const neuves: Notif[] = [];
   for (const x of r.lignes) {
     const l = par.get(x.cle);
-    // Arrivee d'ailleurs depuis la derniere lecture. Un appareil neuf, lui, decouvre tout.
-    if (!l && x.n && !x.retire && !x.n.luLe && e.jusque && x.n.creeLe > Date.now() - JOUR) neuves.push(x.n);
     if (!x.n) par.delete(x.cle);
     else if (l?.sale && l.maj) l.maj = x.maj; // change ici, pas encore parti : le plus recent gagne
     else par.set(x.cle, { n: { ...x.n, luLe: x.n.luLe ?? l?.n.luLe ?? null }, retire: x.retire, maj: x.maj });
   }
   ecris({ ...e, jusque: r.jusque, lignes: [...par.values()] });
-  signale(neuves);
   programme();
 }
-/** Ce que l'animation d'arrivee doit dire : le filtre des reglages est pose par useNotifications. */
-let voulue: (n: Notif) => boolean = () => true;
-export const filtreArrivees = (f: typeof voulue) => void (voulue = f);
-const signale = (l: Notif[]) => annonce(l.filter((n) => n.genre !== "bienvenue" && voulue(n)));
-
 /* ── Changer ── */
 function change(cles: Set<string>, f: (l: Ligne) => Ligne) {
   const e = lis();
-  if (cles.size) tais([...cles]);
   let bouge = false;
   const lignes = e.lignes.map((l) => {
     if (!cles.has(l.n.cle)) return l;
@@ -156,13 +145,11 @@ export function ajoute(notifs: Notif[]) {
   if (!notifs.length) return;
   const e = lis();
   const par = new Map(e.lignes.map((l) => [l.n.cle, l]));
-  const neuves: Notif[] = [];
   let bouge = false;
   for (const n of notifs) {
     const l = par.get(n.cle);
     if (!l) {
       par.set(n.cle, { n, maj: 0, sale: 2 });
-      neuves.push(n);
     }
     else if (!l.retire && !l.n.ami && (l.n.ep !== n.ep || l.n.n !== n.n)) par.set(n.cle, { ...l, n: { ...l.n, ep: n.ep, n: n.n }, sale: 2 });
     else continue;
@@ -170,16 +157,13 @@ export function ajoute(notifs: Notif[]) {
   }
   if (!bouge) return;
   ecris({ ...e, lignes: [...par.values()] });
-  signale(neuves);
   programme();
 }
-/** Une alerte arrivee par push : le serveur l'a deja. `montre` : l'appareil n'a rien affiche. */
-export function arrivee(n: Notif, montre: boolean) {
+/** Une alerte arrivee par push : le serveur l'a deja. */
+export function arrivee(n: Notif) {
   const e = lis();
-  if (!montre) tais([n.cle]);
   if (!e.uid || !(n.genre in GENRES) || e.lignes.some((l) => l.n.cle === n.cle)) return;
   ecris({ ...e, lignes: [{ n, maj: 1 }, ...e.lignes] });
-  if (montre) signale([n]);
 }
 
 /* ── Les essais (Reglages, Notifications) ── */
@@ -194,11 +178,21 @@ async function essaie(corps: object, ici: () => Promise<Ligne[]>) {
   const l = await ici();
   const apres = lis();
   ecris({ ...apres, lignes: [...l, ...apres.lignes] });
-  signale(l.filter((x) => !x.retire && !x.n.luLe).map((x) => x.n));
+}
+const dejaEssayes = async () => {
+  const { quoiDe } = await import("./essais");
+  return lis().lignes.filter((l) => l.n.test && !l.retire).map((l) => quoiDe(l.n)).slice(0, 60);
+};
+/** « Envoyer une vraie alerte » : `envoie` la demande au serveur, qui la range ; la page la montre
+    sans attendre que le systeme la lui dise (il ne le fait pas toujours, surtout l'iPhone). */
+export async function essaieAlerte<R extends { notif: Notif }>(envoie: (sauf: string[]) => Promise<R>): Promise<R> {
+  const r = await envoie(await dejaEssayes());
+  arrivee(r.notif);
+  return r;
 }
 export async function envoieEssais(famille: Filtre, combien: number) {
-  const { essaisDe, quoiDe } = await import("./essais");
-  const sauf = lis().lignes.filter((l) => l.n.test && !l.retire).map((l) => quoiDe(l.n)).slice(0, 60);
+  const { essaisDe } = await import("./essais");
+  const sauf = await dejaEssayes();
   await essaie({ action: "essais", famille, combien, sauf }, async () => essaisDe(famille, combien, Date.now(), sauf).map((n) => ({ n, maj: 0 })));
 }
 export async function remplisCloche() {

@@ -282,18 +282,14 @@ aucune perte de qualité ; on respecte les limites des hôtes).
 - Verifie sur dev : accueil (Overgeared ep. 1, ansembed) et fiche (anizone),
   0.30 du debut a la fin, image a 80 ms (clic 3 s apres la pop-up).
 
-## 2026-12-25 — Un serveur trop lent ne laisse plus l'écran noir
+## 2026-12-25 — Un épisode lent à cause de son serveur (compris, rien de changé)
 
-Heavy Knight 8 en VF : 0,8 Mbit/s chez `prx-de-w-3`, 50 sur Blue Box 5 (`prx-fr-t-2`), même lecteur, même
-connexion. Le 1080p en demande 3 à 6, et il n'existe que du 1080p et du 480p : avec le plancher à 720p
-(01/11), l'image n'arrivait jamais. Anime-sama passait parce que son lecteur part en 480p.
+Heavy Knight 8 en VF : 0,2 à 2 Mbit/s chez `prx-de-w-3`, 50 sur Blue Box 5 (`prx-fr-t-2`), même lecteur, même
+connexion. Le 1080p en demande 3 à 6, et il n'existe que du 1080p et du 480p : avec le plancher à 720p (01/11),
+la lecture part, mais tard. Anime-sama passe parce que son lecteur peut partir en 480p.
 
-- [serveurLent.ts](../lib/watch/serveurLent.ts) mesure les octets reçus. Sous 70 % du débit nécessaire, sur
-  4 s, réserve presque vide : la page mesure deux autres lecteurs **de la même langue** (`mesureDebit`) et
-  prend le premier qui tient la HD ; sinon la qualité baisse, et remonte après trois segments confortables.
-- **« Qualité d'abord » ne bouge pas ailleurs** : flux directs seulement (megaplay livre lentement son premier
-  segment, puis tout va bien), jamais si la qualité est choisie à la main.
-- Banc, serveur bridé : à 0,8 Mbit/s, 480p à 12 s (jamais d'image avant) ; à 7 et 50, 1080p.
+- Essayé puis **retiré le même jour** (Luc) : quitter le lecteur lent ou descendre en 480p. Le choix automatique du
+  lecteur reste tel quel ; ne rien ajouter de propre à un serveur sans le demander.
 
 ## 2026-12-25 — La langue se choisit sur la fiche (Sub / VF)
 

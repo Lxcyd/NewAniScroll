@@ -15,21 +15,23 @@ import { useSyncExternalStore } from "react";
  * glisser (`data-panneau-la`), et la page se remet en forme deux images plus tard, pendant qu'il
  * arrive. Avant, une transition de page attendait cette remise en forme pour commencer.
  */
-export const LARGEUR = { min: 400, max: 720, office: 480 };
+export const LARGEUR = { min: 400, max: 730, office: 490 };
 /** En dessous, la page de gauche ne tient plus sa mise en page de PC. */
-const SITE_MIN = 800;
+const SITE_MIN = 790;
 const CLE = "aniscroll:ici:panneau";
 
 export type Quoi = "notifs" | "reglages";
-type Etat = { ouvert: boolean; quoi: Quoi; largeur: number; /** Par-dessus la page. */ flotte: boolean; cache: boolean };
-const FERME: Etat = { ouvert: false, quoi: "notifs", largeur: LARGEUR.office, flotte: false, cache: false };
+type Etat = { ouvert: boolean; quoi: Quoi; largeur: number; /** Par-dessus la page. */ flotte: boolean; cache: boolean; /** Toute la fenetre. */ plein: boolean };
+const FERME: Etat = { ouvert: false, quoi: "notifs", largeur: LARGEUR.office, flotte: false, cache: false, plein: false };
 let etat = FERME;
 const ecoutent = new Set<() => void>();
 
-const borne = (l: number) => Math.round(Math.max(LARGEUR.min, Math.min(l, LARGEUR.max, Math.max(LARGEUR.min, window.innerWidth - SITE_MIN))));
+/** Jamais plus de la moitie de l'ecran. */
+const borne = (l: number) => Math.round(Math.max(LARGEUR.min, Math.min(l, LARGEUR.max, window.innerWidth - SITE_MIN, window.innerWidth / 2)));
 const voulue = () => {
   try {
-    return Number(localStorage.getItem(CLE)) || LARGEUR.office;
+    const l = Number(localStorage.getItem(CLE));
+    return l && l !== 480 ? l : LARGEUR.office; // 480 : l'ancienne largeur d'office
   } catch {
     return LARGEUR.office;
   }
@@ -64,6 +66,7 @@ function applique() {
   if (d) l.setProperty("--as-dock", `${d}px`);
   else l.removeProperty("--as-dock");
   r.toggleAttribute("data-dock", d > 0);
+  r.toggleAttribute("data-panneau-plein", etat.plein);
   // Les seuils `lg` et `xl` regardent la fenetre, pas ce qu'il en reste.
   r.toggleAttribute("data-dock-serre", d > 0 && window.innerWidth - d < 1180);
   r.toggleAttribute("data-dock-moyen", d > 0 && window.innerWidth - d < 1280);
@@ -122,7 +125,49 @@ export function ouvrePanneau(quoi: Quoi = "notifs") {
   ouvre();
 }
 const ouvre = () => bascule(true, () => pose({ ouvert: true, ...mesure() }));
-export const fermePanneau = () => bascule(false, () => pose({ ouvert: false }));
+export function fermePanneau() {
+  bascule(false, () => pose({ ouvert: false }));
+  // Il s'en va tel qu'il est ; la prochaine fois, a sa largeur.
+  if (etat.plein) window.setTimeout(() => !voulu && pose({ plein: false }), 420);
+}
+
+/**
+ * PLEIN ECRAN (essai demande par Luc, 25/12/2026) : le panneau s'etend depuis la droite et
+ * revient par le meme chemin. La page, dessous, ne se remet pas en forme : seule la decoupe du
+ * panneau bouge, sur une mise en page deja posee.
+ */
+const PLEIN_MS = 420;
+let enRoute = false;
+export async function basculePlein(): Promise<void> {
+  const el = document.querySelector<HTMLElement>(".as-panneau");
+  if (enRoute || !el || !etat.ouvert) return;
+  enRoute = true;
+  const petit = { clipPath: `inset(0 0 0 calc(100% - ${etat.largeur}px))` };
+  const grand = { clipPath: "inset(0 0 0 0)" };
+  const o: KeyframeAnimationOptions = { duration: PLEIN_MS, easing: "cubic-bezier(.32,.72,0,1)", fill: "forwards" };
+  const boite = el.querySelector(".as-panneau-boite");
+  const fondu = () => boite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+  try {
+    if (!etat.plein) {
+      pose({ plein: true });
+      fondu();
+      const a = el.animate([petit, grand], o);
+      await a.finished;
+      a.cancel();
+    } else {
+      const a = el.animate([grand, petit], o);
+      await a.finished;
+      pose({ plein: false });
+      a.cancel();
+      fondu();
+    }
+  } catch {
+    /* animation annulee : le panneau est parti */
+  } finally {
+    enRoute = false;
+  }
+}
+export const quittePlein = () => void (etat.plein && voulu && basculePlein());
 export const basculePanneau = (quoi: Quoi = "notifs") => (voulu && etat.quoi === quoi ? fermePanneau() : ouvrePanneau(quoi));
 
 /** `fin` : la poignee est lachee, on retient. */

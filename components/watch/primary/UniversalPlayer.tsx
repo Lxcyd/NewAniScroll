@@ -1,3 +1,4 @@
+import { Curseur } from "@/components/shared/Curseur";
 import { SettingsToggleRow, TogglePill } from "./settingsRows";
 import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
 import "@vidstack/react/player/styles/default/theme.css";
@@ -121,7 +122,6 @@ import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
 import AmbiantLeger from "./AmbiantLeger";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
-import { surveilleLenteur } from "@/lib/watch/serveurLent";
 import { choisisPisteSon, configHls, coupeProgressif, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
 import { donneHls, rejoueHls } from "@/lib/watch/hlsGarde";
 import { annonceSource, prendsVideo, prete, rejoue, type VideoGardee } from "@/lib/watch/videoGardee";
@@ -242,9 +242,6 @@ type Props = {
    *  cf. le bloc « Doute, puis constat de mort ». Jamais plus d'une fois par
    *  source, et sans interrompre la lecture en cours. */
   onDoubt?: (reason: string) => void;
-  /** Le serveur video ne suit pas (lib/watch/serveurLent) : la page cherche un
-   *  autre lecteur, rapide et en HD. Vrai si elle bascule. */
-  onTropLent?: (m: { bps: number; at: number }) => Promise<boolean>;
   /** Titre et « episode N · nom », en haut du plein ecran au doigt. */
   title?: string;
   subtitle?: string;
@@ -1584,23 +1581,7 @@ function SettingsSliderRow({
         <path d={iconPath} />
       </svg>
       <span style={{ flexShrink: 0 }}>{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={1}
-        value={value}
-        disabled={disabled}
-        aria-label={label}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          margin: "0 10px",
-          accentColor: "#E94560",
-          cursor: disabled ? "default" : "pointer",
-        }}
-      />
+      <Curseur min={min} max={max} value={value} disabled={disabled} label={label} onChange={onChange} className="mx-2.5 flex-1" />
       <span
         style={{
           opacity: 0.6,
@@ -1834,7 +1815,6 @@ export default function UniversalPlayer({
   pageMs,
   onError,
   onDoubt,
-  onTropLent,
   title,
   subtitle,
   onPrepareNextEpisode,
@@ -1896,10 +1876,6 @@ export default function UniversalPlayer({
   /* L'alerte « ca sent mauvais », au plus une par source. Le raisonnement est
      avec les deux effets qui l'emettent (« Doute, puis constat de mort »). */
   const douteEmisRef = useRef(false);
-  const tropLentRef = useRef(onTropLent);
-  tropLentRef.current = onTropLent;
-  const lenteurRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => lenteurRef.current?.(), []);
   const emettreDoute = useCallback(
     (raison: string) => {
       if (douteEmisRef.current) return;
@@ -2193,13 +2169,6 @@ export default function UniversalPlayer({
           (hls as any).on("hlsLevelsUpdated", plancher);
         } catch {}
         plancher();
-        lenteurRef.current?.();
-        lenteurRef.current = directPlaybackRef.current
-          ? surveilleLenteur(hls, {
-              cherche: (m) => tropLentRef.current?.(m) ?? Promise.resolve(false),
-              message: (h) => t("player.serveurLentQualite", { h }),
-            })
-          : null;
       }
       // Force Maximum Quality: pin hls.js to the top level (a fixed level
       // disables ABR auto-switching). Not from the manifest on: the start level

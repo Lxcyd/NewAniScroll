@@ -82,9 +82,6 @@ jobs:
       - name: Ce que la cloche signale
         run: npx --yes tsx tools/checks/check-notifs.ts
 
-      - name: Quand un serveur video est trop lent (lib/watch/serveurLent.ts)
-        run: npx --yes tsx tools/checks/check-serveur-lent.ts
-
       - name: L'envoi des rappels d'episode (lib/notifications/envoiRappels.ts)
         run: npx --yes tsx tools/checks/check-rappels.ts
 

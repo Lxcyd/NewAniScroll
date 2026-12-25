@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import FramedAvatar from "@/components/profile/FramedAvatar";
 import { AVATAR_FOCUS_Y, AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, type AvatarCrop } from "@/lib/profile/dressing";
@@ -201,25 +202,16 @@ export default function AvatarCropper({
           >
             {t("profile.studioAvatarZoom")}
           </label>
-          <span className="as-range relative block h-4 min-w-0 flex-1">
-            <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-            <span
-              className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-              style={{ width: `${zoomPct}%` }}
-            />
-            <input
-              id="as-avatar-zoom"
-              type="range"
-              min={AVATAR_ZOOM_MIN}
-              max={AVATAR_ZOOM_MAX}
-              step={1}
-              value={c.zoom}
-              onChange={(e) => set({ ...c, zoom: Number(e.target.value) })}
-              onDoubleClick={() => set({ ...c, zoom: 100 })}
-              style={{ pointerEvents: "auto" }}
-              aria-label={t("profile.studioAvatarZoom")}
-            />
-          </span>
+          <Curseur
+            id="as-avatar-zoom"
+            min={AVATAR_ZOOM_MIN}
+            max={AVATAR_ZOOM_MAX}
+            value={c.zoom}
+            onChange={(zoom) => set({ ...c, zoom })}
+            onReset={() => set({ ...c, zoom: 100 })}
+            label={t("profile.studioAvatarZoom")}
+            className="flex-1"
+          />
           <span className="as-crop-pct w-11 shrink-0 text-right font-karla text-[12px] font-bold tabular-nums text-white/80">
             {Math.round(c.zoom)} %
           </span>

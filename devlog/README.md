@@ -88,6 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-25 — **Lot 9** : la cloche sonne au lieu d'une pop-up, vraie alerte rangée aussitôt, panneau en plein écran, `Curseur` et barre du profil partout → [mobile](mobile.md)
 - 2026-12-25 — **Lot 8** : images AniList en direct (wsrv.nl les refuse), animation d'arrivée, rappels site fermé, réglages dans le panneau de droite, `docs/COMPOSANTS.md` et une seule barre de défilement
 - 2026-12-25 — **Lot 7** : le panneau s'anime même animations coupées, « durée · Sub/VF · date », appui long sans effet, tache floue retirée
 - 2026-12-25 — **Notifications, lot 6** : plus de bande-annonce ni d'historique, « Annuler » dans la notice du site, ouverture du panneau visible, bannière sous l'encoche (reflet)
@@ -163,7 +164,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
-- 2026-12-25 — **Serveur vidéo vraiment trop lent** : autre lecteur HD de la même langue, sinon 480p le temps que ça passe (`serveurLent.ts`) → [player](player.md)
+- 2026-12-25 — **Épisode lent à cause de son serveur** : cause mesurée, contournement essayé puis retiré → [player](player.md)
 - 2026-12-25 — **La langue se choisit sur la fiche** : Sub / VF par animé (`animeLangPref`), VF par épisode d'après les copies (`/api/v2/langues`), même règle dans `earlySource` → [player](player.md)
 - 2026-12-19 — **Une VOSTFR de frembed affichée en « VF »** (Ragna Crimson) : piste son sans langue + sous-titres français complets = VO ; 14 épisodes sur 26 043 réponses → [player](player.md)
 - 2026-12-25 — **Une panne ne vide plus la base** : second échec exigé, chute en masse suspecte jamais écrite, ticket ; durées manquantes redevenues dues, contrôle étalé (`tools/sondes/credible.mjs`)
