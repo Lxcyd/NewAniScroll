@@ -38,6 +38,7 @@ const TABLES = [
 const AJOUTS = [
   "ALTER TABLE boite ADD COLUMN retire_le INTEGER",
   "ALTER TABLE boite ADD COLUMN maj INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE appareils ADD COLUMN surnom TEXT", // le nom choisi (25/12/2026) ; `nom` se reecrit seul
 ];
 const INDEX_MAJ = "CREATE INDEX IF NOT EXISTS idx_boite_maj ON boite(user_id, maj)";
 
@@ -59,7 +60,7 @@ export async function notifsDb(): Promise<Client | null> {
 async function prepare(db: Client) {
   const la = await schemaAlreadyThere(db, {
     tables: {
-      appareils: ["fuseau", "vu_le"],
+      appareils: ["fuseau", "vu_le", "surnom"],
       boite: ["retenu", "retire_le", "maj"],
       reglages: ["donnees"],
       suivi: ["empreinte"],

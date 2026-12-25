@@ -21,8 +21,10 @@ type Props = {
   notif: Notif;
   langue: Langue;
   pref?: PrefTitre;
-  /** Sa bande-annonce, au-dessus du texte (ListeNotifs, PC). */
+  /** Sa bande-annonce, sous le texte (ListeNotifs, PC). */
   scene?: ReactNode;
+  /** Une autre phrase (l'exemple de la fenetre d'activation). */
+  phrase?: string;
   /** Une croix viendra en haut a droite : lui laisser la place. */
   croix?: boolean;
   /** L'appui long ouvre l'apercu de l'anime (HoverPreviewProvider). */
@@ -62,7 +64,7 @@ const secours = (url?: string | null) => (e: React.SyntheticEvent<HTMLImageEleme
 };
 
 const Affiche = ({ o, l, h, className = "" }: { o?: Oeuvre; l: number; h: number; className?: string }) => (
-  <span className={`block shrink-0 overflow-hidden rounded-[10px] bg-white/10 shadow-[0_6px_18px_rgba(0,0,0,.55)] ring-1 ring-white/15 ${className}`} style={{ width: l, height: h }}>
+  <span className={`block shrink-0 overflow-hidden rounded-[10px] bg-white/10 shadow-[0_0_0_1px_rgba(255,255,255,.14),0_6px_18px_rgba(0,0,0,.55)] ${className}`} style={{ width: l, height: h }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {o?.affiche && <img src={aTaille(o.affiche, l * 3, h * 3)} alt="" width={l} height={h} loading="lazy" decoding="async" onError={secours(o.affiche)} className="h-full w-full object-cover" />}
   </span>
@@ -110,8 +112,8 @@ function Visuel({ n }: { n: Notif }) {
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, scene, croix, apercu, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
-  const m = mots(n, langue, pref);
+export default function CarteNotif({ notif: n, langue, pref, phrase, scene, croix, apercu, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
+  const m = { ...mots(n, langue, pref), ...(phrase ? { phrase } : {}) };
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
   const lu = !!n.luLe;
@@ -129,7 +131,6 @@ export default function CarteNotif({ notif: n, langue, pref, scene, croix, aperc
       data-anime-preview={apercu ? n.oeuvre?.id : undefined}
       className={`relative isolate block overflow-hidden rounded-2xl bg-[#0c0d12] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
     >
-      {scene}
       <div className="relative">
         {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
             droit, a la sienne. */}
@@ -158,13 +159,14 @@ export default function CarteNotif({ notif: n, langue, pref, scene, croix, aperc
             </span>
           </span>
         </div>
+        {!lu && <span className="pointer-events-none absolute inset-y-6 left-0 z-[3] w-[3px] rounded-r-full" style={{ background: c }} />}
       </div>
+      {scene}
       {lien ? (
         <Link href={lien} prefetch={false} draggable={false} onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
       ) : (
         onAppui && <button type="button" onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
       )}
-      {!lu && <span className="pointer-events-none absolute inset-y-6 left-0 z-[3] w-[3px] rounded-r-full" style={{ background: c }} />}
       <span className="pointer-events-none absolute inset-0 z-[4] rounded-2xl" style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.1)" : `inset 0 0 0 1px ${c}73` }} />
     </div>
   );

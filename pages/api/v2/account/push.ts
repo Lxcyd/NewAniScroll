@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
-import { abonne, appareilsDe, changeAppareil, ciblesDe, idAppareil } from "@/lib/notifications/appareils";
+import { abonne, appareilsDe, changeAppareil, ciblesDe, idAppareil, renomme } from "@/lib/notifications/appareils";
 import { pousseA } from "@/lib/notifications/envoi";
 import { depose } from "@/lib/db/boite";
 import { essaiSuivant, imageDe } from "@/lib/notifications/essais";
@@ -13,6 +13,7 @@ import { chargeDe } from "@/lib/notifications/textes";
  *   GET                                     → { appareils }
  *   POST { action: "abonne", sub, … }       → cet appareil recoit, pour CE compte
  *   POST { action: "retire"|"coupe"|"rallume", id }
+ *   POST { action: "renomme", id, nom }
  *   POST { action: "essai", id? }           → une vraie notification d'essai
  *
  * L'identite vient du cookie. JSON seulement : un formulaire d'un autre site ne passe pas.
@@ -54,8 +55,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const r = await pousseA(cibles, (c) => ({ ...chargeDe(n, c.langue, { pref: "english", image: imageDe(n, c.langue, c.origine) }), tag: n.cle, force: true }));
         return res.status(200).json(r);
       }
-      if (!b.id || !["retire", "coupe", "rallume"].includes(b.action)) return res.status(400).json({ error: "action" });
-      await changeAppareil(moi.id, b.id, b.action);
+      if (!b.id || !["retire", "coupe", "rallume", "renomme"].includes(b.action)) return res.status(400).json({ error: "action" });
+      if (b.action === "renomme") await renomme(moi.id, b.id, b.nom);
+      else await changeAppareil(moi.id, b.id, b.action);
     }
     const appareils = await appareilsDe(moi.id);
     if (!appareils) return res.status(503).json({ error: "indisponible" });

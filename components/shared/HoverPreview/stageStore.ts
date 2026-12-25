@@ -62,6 +62,9 @@ export type StageAttachment = {
   /** YouTube video id. */
   id: string;
   handlers: StageHandlers;
+  /** La liste qui defile autour de l'emplacement (panneau des notifications, 25/12/2026) : le
+      lecteur passe au-dessus d'elle, s'arrete a ses bords, et lui rend la molette et le clic. */
+  hote?: HTMLElement;
 } | null;
 
 const current = new Map<StageScene, StageAttachment>();

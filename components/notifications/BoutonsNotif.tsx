@@ -53,7 +53,7 @@ export default function BoutonsNotif({ n, langue, onSuivie, onFini, onActive }: 
 
   const fais = async (g: Geste) => {
     if (occupe) return;
-    if (n.test) return setDit(`${reponse(g, n, langue)} (test)`);
+    if (n.test) return setDit(reponse(g, n, langue));
     setOccupe(true);
     try {
       if (g === "liste") {
@@ -89,7 +89,10 @@ export default function BoutonsNotif({ n, langue, onSuivie, onFini, onActive }: 
         <svg viewBox="0 0 24 24" fill="none" stroke="#56D6A4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0" aria-hidden="true">
           <path d="m5 12.5 4.5 4.5L19 7.5" />
         </svg>
-        {dit}
+        <span>
+          {dit}
+          {n.test && <span className="block text-[12px] font-semibold leading-tight text-white/70">{langue === "fr" ? "Carte de test : rien n’a été fait" : "Test card: nothing was done"}</span>}
+        </span>
       </span>
     );
   return (

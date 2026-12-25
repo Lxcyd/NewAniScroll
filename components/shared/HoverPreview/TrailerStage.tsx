@@ -129,6 +129,10 @@ const MAX_ZOOM = 1.6;
 const STAGE_MASK = `url("data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' rx='12'/><rect y='50%' width='100%' height='50%'/></svg>",
 )}")`;
+/** Sous une carte de notification : ce sont ses coins du bas qui s'arrondissent. */
+const MASQUE_BAS = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' rx='16'/><rect width='100%' height='50%'/></svg>",
+)}")`;
 
 /**
  * REVEAL ON PROOF, NOT ON A CLOCK — the rule that finally kills the boot frame.
@@ -1071,6 +1075,11 @@ export default function TrailerStage({
         box.style.setProperty("--card-in", entering && card ? getComputedStyle(card).opacity : "1");
       }
       const r = el.getBoundingClientRect();
+      const h = attachment.hote?.getBoundingClientRect();
+      if (h) {
+        const coupe = `inset(${Math.max(0, h.top - r.top)}px 0 ${Math.max(0, r.bottom - h.bottom)}px)`;
+        if (box.style.clipPath !== coupe) box.style.clipPath = coupe;
+      }
       const key = `${r.left}|${r.top}|${r.width}|${r.height}`;
       if (key !== last) {
         last = key;
@@ -1093,7 +1102,17 @@ export default function TrailerStage({
       raf = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(raf);
+    /* Le lecteur n'est pas DANS la liste : sans relais, la molette y defilerait la page. */
+    const roule = (e: WheelEvent) => {
+      e.preventDefault();
+      attachment.hote!.scrollTop += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+    };
+    if (attachment.hote) box.addEventListener("wheel", roule, { passive: false });
+    return () => {
+      cancelAnimationFrame(raf);
+      box.removeEventListener("wheel", roule);
+      box.style.clipPath = "";
+    };
   }, [attachment, bootId]);
 
   /**
@@ -1671,6 +1690,8 @@ export default function TrailerStage({
    * why the captions module is also unloaded over the API once the player
    * answers.
    */
+  const hote = attachment?.hote;
+  const masque = hote ? MASQUE_BAS : STAGE_MASK;
   const src =
     bootId === null
       ? undefined
@@ -1740,7 +1761,7 @@ export default function TrailerStage({
               // carries that clipped picture out past its own edges. That
               // outward bleed is the halo.
               filter: `blur(${GLOW_BLUR_PX}px) saturate(1.8)`,
-              opacity: visible && attachment && glowLive ? 1 : 0,
+              opacity: visible && attachment && !hote && glowLive ? 1 : 0,
               transition: "opacity 240ms",
             }}
           >
@@ -1818,7 +1839,8 @@ export default function TrailerStage({
          titre de la carte : voir openFromPreview. Visible ou encore en
          chargement (opacité 0), ce calque est là où le visiteur clique. */
       onClick={(e) => {
-        if (scene === "hover" && attachment) openFicheFromPreview(e, attachment.el);
+        if (hote) attachment!.el.closest("[data-carte]")?.querySelector<HTMLElement>("[data-ouvre]")?.click();
+        else if (scene === "hover" && attachment) openFicheFromPreview(e, attachment.el);
       }}
       onPointerLeave={sleep}
       style={{
@@ -1831,8 +1853,9 @@ export default function TrailerStage({
          * le liseré sombre. Un masque s'applique une fois, à l'image finale de
          * tout le bloc — mesuré propre, aucun pixel du bord sous ses voisins.
          */
-        WebkitMaskImage: STAGE_MASK,
-        maskImage: STAGE_MASK,
+        WebkitMaskImage: masque,
+        maskImage: masque,
+        zIndex: hote ? 10063 : undefined,
         WebkitMaskSize: "100% 100%",
         maskSize: "100% 100%",
         /*
@@ -1955,7 +1978,7 @@ export default function TrailerStage({
           the picture, not to the chrome, and the whole complaint was that it
           vanished the moment the trailer replaced the artwork. See globals.css,
           where both copies share one declaration. */}
-      <div aria-hidden className="as-preview-videofade" />
+      {!hote && <div aria-hidden className="as-preview-videofade" />}
 
       {/* Scrim so the icons stay legible over a bright frame. */}
       <div

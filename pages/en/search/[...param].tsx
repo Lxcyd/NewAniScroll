@@ -597,7 +597,7 @@ export default function Card({
                             .map((x, i, l) => !x ? null : (
                               /* Trois colonnes au telephone : l'etat « Termine » part,
                                  sinon la ligne finissait sur un point orphelin. */
-                              <span key={i} className={`whitespace-nowrap ${i === 1 && l[2] ? "max-sm:hidden" : ""}`}>
+                              <span key={i} className={`as-rech-titre whitespace-nowrap ${i === 1 && l[2] ? "max-sm:hidden" : ""}`}>
                                 {l.slice(0, i).some(Boolean) ? " \u00b7 " : ""}
                                 {x}
                               </span>

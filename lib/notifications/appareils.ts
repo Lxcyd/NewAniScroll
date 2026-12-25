@@ -67,6 +67,7 @@ export async function abonne(
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET
             actif = CASE WHEN appareils.user_id = excluded.user_id AND ? THEN appareils.actif ELSE 1 END,
+            surnom = CASE WHEN appareils.user_id = excluded.user_id THEN appareils.surnom END,
             user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, origine = excluded.origine,
             nom = excluded.nom, sorte = excluded.sorte, langue = excluded.langue, fuseau = excluded.fuseau,
             adresse = excluded.adresse, echecs = 0, vu_le = excluded.vu_le`,
@@ -81,7 +82,7 @@ export async function abonne(
 export async function appareilsDe(userId: string): Promise<Appareil[] | null> {
   const db = await notifsDb();
   if (!db) return null;
-  const r = await db.execute({ sql: "SELECT id, nom, sorte, actif, cree_le, vu_le FROM appareils WHERE user_id = ? AND actif >= 0 ORDER BY vu_le DESC", args: [userId] });
+  const r = await db.execute({ sql: "SELECT id, COALESCE(surnom, nom) AS nom, sorte, actif, cree_le, vu_le FROM appareils WHERE user_id = ? AND actif >= 0 ORDER BY vu_le DESC", args: [userId] });
   return r.rows.map((x) => ({
     id: String(x.id), nom: String(x.nom), sorte: x.sorte as Sorte, actif: !!x.actif, creeLe: Number(x.cree_le), vuLe: Number(x.vu_le),
   }));
@@ -95,6 +96,11 @@ export async function ciblesDe(userId: string, seulement?: string): Promise<Cibl
     args: seulement ? [userId, seulement] : [userId],
   });
   return r.rows as unknown as Cible[];
+}
+
+/** Vide : le nom d'origine revient. */
+export async function renomme(userId: string, id: string, nom: unknown): Promise<void> {
+  await (await notifsDb())?.execute({ sql: "UPDATE appareils SET surnom = ? WHERE id = ? AND user_id = ?", args: [propre(nom, 40) || null, id, userId] });
 }
 
 /** Toujours borne au compte : un identifiant d'appareil d'autrui ne fait rien. */

@@ -8,6 +8,10 @@ import { dismissNotice, notify } from "@/lib/notifications/noticeStore";
 import { etatPush, PUSH_EVENT, reprends, siDeconnecte, verifie } from "@/lib/notifications/push";
 import { pageDe } from "@/lib/notifications/textes";
 import type { Notif } from "@/lib/notifications/types";
+import { toutes } from "@/lib/notifications/boite";
+import { aTaille, fondDe } from "@/lib/notifications/style";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
+import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { getTitlePref } from "@/lib/prefs/titlePref";
 import BoutonsNotif from "./BoutonsNotif";
 import CarteNotif from "./CarteNotif";
@@ -137,6 +141,18 @@ export default function PushRuntime() {
       window.removeEventListener(PUSH_EVENT, fait);
     };
   }, [uid, status]);
+
+  /* La cloche prete avant l'appui, au telephone : son code et les images du premier ecran. Sur PC,
+     le panneau est deja monte (PanneauPC). */
+  useEffect(() => {
+    if (!isTouchUI() || getDataSaver()) return;
+    const id = window.setTimeout(() => {
+      void import("./Cloche");
+      for (const { n } of toutes().filter((l) => !l.retire).slice(0, 4))
+        for (const src of [aTaille(n.oeuvre?.affiche, 252, 360), fondDe(n.oeuvre?.banniere)]) if (src) new Image().src = src;
+    }, 2500);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // Le site est sous les yeux : la pastille de l'icone n'a plus lieu d'etre.
   useEffect(() => {

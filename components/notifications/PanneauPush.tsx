@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -10,6 +10,41 @@ import type { Langue } from "@/lib/notifications/types";
 import { depuis } from "./CarteNotif";
 import { OuAutoriser } from "./PropositionPush";
 import GuideNotifs, { type Guide } from "./GuideNotifs";
+
+/** Un nom qu'on touche pour le changer : trois « Linux, Chrome » se confondent. */
+export function NomAppareil({ nom, ici, mots, onChange }: { nom: string; ici: string | null; mots: [string, string]; onChange: (nom: string) => void }) {
+  const [ecrit, setEcrit] = useState<string | null>(null);
+  const annule = useRef(false);
+  if (ecrit === null)
+    return (
+      <button type="button" data-renomme="" title={mots[1]} aria-label={`${mots[1]} : ${nom}`} onClick={() => setEcrit(nom)} className="group/nom flex min-h-[28px] max-w-full items-center gap-1.5 text-left text-sm font-medium max-lg:min-h-[36px]">
+        <span className="truncate">{nom}{ici && <span className="text-white/50"> ({ici})</span>}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 shrink-0 text-white/40 transition group-hover/nom:text-white" aria-hidden="true">
+          <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+        </svg>
+      </button>
+    );
+  return (
+    <input
+      autoFocus
+      value={ecrit}
+      maxLength={40}
+      aria-label={mots[0]}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setEcrit(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") annule.current = true;
+        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+      }}
+      onBlur={() => {
+        if (!annule.current && ecrit.trim() !== nom) onChange(ecrit.trim());
+        annule.current = false;
+        setEcrit(null);
+      }}
+      className="h-9 w-full max-w-[260px] rounded-lg bg-white/10 px-2.5 text-sm font-medium outline-none ring-1 ring-white/20 focus:ring-white/50 max-lg:text-base"
+    />
+  );
+}
 
 /** « Sur cet appareil » et « Mes appareils », dans les reglages des notifications. */
 const BOUTON = "min-h-[40px] rounded-lg px-3.5 text-sm font-semibold transition disabled:opacity-50 max-lg:min-h-[44px]";
@@ -145,7 +180,7 @@ export default function PanneauPush() {
               return (
                 <li key={a.id} className="flex items-center gap-3 py-2.5" data-appareil={ici ? "ici" : "autre"}>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{a.nom}{ici && <span className="text-white/50"> ({tk("ici")})</span>}</div>
+                    <NomAppareil nom={a.nom} ici={ici ? tk("ici") : null} mots={[tk("nom"), tk("renommer")]} onChange={(nom) => void fais(async () => setListe((await appel({ action: "renomme", id: a.id, nom })).appareils))} />
                     <div className="text-xs text-white/50">{!a.actif ? tk("muet") : ici ? tk("vuIci") : tk("vu", { quand: depuis(a.vuLe, langue) })}</div>
                   </div>
                   <button

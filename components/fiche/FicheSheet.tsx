@@ -44,7 +44,6 @@ import { OverviewHead } from "@/components/anime/v2/Overview";
 import Hero from "@/components/anime/v2/Hero";
 import heroStyles from "@/components/anime/v2/styles.module.css";
 import { parseDescription, slugifyTitle } from "@/components/anime/v2/helpers";
-import PageScrollbar from "@/components/shared/PageScrollbar";
 import { recharge } from "@/lib/ui/recharge";
 import { getLang } from "@/lib/i18n/languagePref";
 import { peekTranslation } from "@/lib/i18n/useTranslatedText";
@@ -1097,7 +1096,6 @@ export default function FicheSheet() {
           {X_ICON}
         </button>
       </div>
-      {!dort && <PageScrollbar />}
     </>,
     document.body,
   );

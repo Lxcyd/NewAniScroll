@@ -938,7 +938,7 @@ function MTabs({
               gap: 6,
               position: "relative",
               padding: 0,
-              fontSize: "clamp(11px, 3.3vw, 14px)",
+              fontSize: "clamp(11px, 3.2vw, 14px)",
               fontWeight: 600,
               color: active ? "#fff" : "var(--txt-2)",
               transition: "color 0.2s ease-out",

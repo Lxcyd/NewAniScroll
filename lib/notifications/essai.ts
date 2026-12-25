@@ -1,6 +1,6 @@
 import type { Notif } from "./types";
 
-/** L'exemple montre par la fenetre d'activation, et premiere des alertes d'essai. */
+/** L'exemple montre par la fenetre d'activation. */
 export const ESSAI: Notif = {
   cle: "essai",
   genre: "episode",

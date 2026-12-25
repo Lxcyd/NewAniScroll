@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { enleve, marqueLues, remets, useBoite, type Ligne } from "@/lib/notifications/boite";
-import { etatPush, proposePush, VEUT } from "@/lib/notifications/push";
+import { proposePush, VEUT } from "@/lib/notifications/push";
+import { COULEURS } from "@/lib/notifications/style";
 import { familleDe, FILTRES, type Filtre } from "@/lib/notifications/types";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import ListeNotifs from "./ListeNotifs";
@@ -35,7 +36,6 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
   const [neuves, setNeuves] = useState<Set<string>>(() => new Set());
   const [partent, setPartent] = useState<Set<string>>(() => new Set());
   const [annulable, setAnnulable] = useState<string[] | null>(null);
-  const [proposable, setProposable] = useState(false);
   const [filtre, setFiltre] = useState<Filtre>("tout");
   const [filtres, setFiltres] = useState(false);
 
@@ -46,8 +46,7 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
     setFiltres(false);
     setNeuves(new Set());
     setAnnulable(null);
-    setProposable(!!uid && ["eteint", "a-installer", "refuse"].includes(etatPush(uid)));
-  }, [open, uid]);
+  }, [open]);
   /* Vues ici = lues : la pastille s'eteint, mais les nouvelles restent en evidence. */
   useEffect(() => {
     if (!open) return;
@@ -127,7 +126,8 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
             data-filtrer=""
             aria-expanded={filtres}
             onClick={() => setFiltres(!filtres)}
-            className={`relative flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-[13.5px] font-semibold transition after:absolute after:inset-x-0 after:-inset-y-1 max-lg:min-h-[40px] ${actif !== "tout" ? "bg-action text-white" : "bg-white/10 text-white/85 hover:bg-white/15 hover:text-white"}`}
+            className={`relative flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-[13.5px] font-semibold transition after:absolute after:inset-x-0 after:-inset-y-1 max-lg:min-h-[40px] ${actif !== "tout" ? "text-[#14151c]" : "bg-white/10 text-white/85 hover:bg-white/20 hover:text-white"}`}
+            style={actif !== "tout" ? { background: COULEURS[actif] } : undefined}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
               <path d="M4 7h16M7 12h10M10 17h4" />
@@ -138,15 +138,27 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
       </div>
       <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${filtres && nombres.get("tout")! > 0 ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr] opacity-0"}`}>
         <div className="min-h-0 overflow-hidden">
-          <div className="-mx-1 flex flex-wrap gap-1.5 px-1 pt-2.5" role="group" aria-label={tn("filtrer")} data-filtres="">
+          <div className="-mx-1 flex flex-wrap gap-1.5 px-1 pt-2.5" role="group" aria-label={tn("filtrer")} data-filtres="" data-la={filtres || undefined}>
             {(["tout", ...FILTRES] as Filtre[])
               .filter((f) => nombres.get(f))
-              .map((f) => (
-                <button key={f} type="button" data-filtre={f} aria-pressed={actif === f} onClick={() => setFiltre(f)} className={`flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors max-lg:min-h-[40px] ${actif === f ? "bg-action text-white" : "bg-white/[0.08] text-white/75 hover:bg-white/15 hover:text-white"}`}>
-                  {tn(`filtre.${f}`)}
-                  <span className={`text-[12px] tabular-nums ${actif === f ? "text-white/85" : "text-white/45"}`}>{nombres.get(f)}</span>
-                </button>
-              ))}
+              .map((f, i) => {
+                const c = f === "tout" ? "#ffffff" : COULEURS[f];
+                const pris = actif === f;
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    data-filtre={f}
+                    aria-pressed={pris}
+                    onClick={() => setFiltre(f)}
+                    className="as-filtre flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold max-lg:min-h-[40px]"
+                    style={{ ["--c" as any]: c, ["--i" as any]: i }}
+                  >
+                    {tn(`filtre.${f}`)}
+                    <span className="text-[12px] tabular-nums opacity-65">{nombres.get(f)}</span>
+                  </button>
+                );
+              })}
           </div>
         </div>
       </div>
@@ -156,12 +168,6 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
   const vide = montrees.length === 0;
   const corps = (
     <Corps onglet={onglet} setOnglet={setOnglet} filtre={actif}>
-      {onglet === "recues" && proposable && !lignes.some((l) => l.n.genre === "bienvenue") && (
-        <button type="button" onClick={active} data-activer="" className="mb-3 flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl bg-white/[0.07] px-4 py-2.5 text-left text-[14px] font-semibold transition hover:bg-white/10">
-          {t("settings.notif.push.eteint")}
-          <span className="shrink-0 rounded-full bg-action px-3.5 py-1.5 text-[13px] font-bold">{t("settings.notif.push.activer")}</span>
-        </button>
-      )}
       {vide && (
         <div className="grid flex-1 place-items-center px-6 py-10 text-center text-[15px] text-white/55">
           <div>

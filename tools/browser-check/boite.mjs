@@ -43,7 +43,7 @@ for (const n of [1, 2, 3]) {
 const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) => {
   const t = await telephone(taille ?? (pc ? { w: 1280, h: 900, pc } : { w: 390, h: 844 }));
   if (n) await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: typeof n === "string" ? n : J[n], url: BASE, httpOnly: true });
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify([${N.map((n) => `'boite-${n}'`).join()}]));localStorage.setItem('aniscroll:ici:demandee',localStorage.getItem('aniscroll:ici:proposee'));`}}catch{}` });
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify([${N.map((n) => `'boite-${n}','pc:boite-${n}'`).join()}]));`}}catch{}` });
   /* Deux appareils aux reglages differents : le site demande d'abord lesquels garder. */
   t.tranche = async () => {
     const b = "[...document.querySelectorAll('[role=alertdialog] button')].find(x=>/Garder celles du compte/.test(x.innerText))";
@@ -55,7 +55,7 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
   };
   t.cloche = async () => {
     await t.tranche();
-    if (pc) await t.lis("document.querySelector('.as-panneau')||document.querySelector('button.nav-chrome[aria-label=Notifications]').click()");
+    if (pc) await t.lis("document.querySelector('.as-panneau[data-ouvert]')||document.querySelector('[data-cloche-pc]').click()");
     else {
       await t.touche("([...document.querySelectorAll('nav a, nav button')].filter(x=>x.getBoundingClientRect().top>400&&/Profil/.test(x.innerText||x.ariaLabel)).pop())");
       const b = "document.querySelector('[data-ouvre-cloche]')";
@@ -63,10 +63,23 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
       await dors(700);
       await t.touche(`(${b})`);
     }
-    await t.attends("document.querySelector('[data-cloche]')", 8000);
+    await t.attends(pc ? "document.querySelector('.as-panneau[data-ouvert] [data-cloche]')" : "document.querySelector('[data-cloche]')", 8000);
     await dors(900);
   };
-  t.clic = (e) => (pc ? t.lis(`${e}.click()`) : t.lis(`${e}.scrollIntoView({block:'center'})`).then(() => dors(250)).then(() => t.touche(`(${e})`)));
+  /* Sur PC, une vraie souris : elle arrive, s'arrete, appuie. `.click()` a cache des boutons qui se
+     derobaient sous elle (25/12/2026). */
+  const souris = (type, x, y, b) => t.cdp("Input.dispatchMouseEvent", { type, x, y, pointerType: "mouse", button: b ? "left" : "none", buttons: type === "mousePressed" ? 1 : 0, clickCount: b ? 1 : 0 });
+  t.clicPC = async (e, attente = 60) => {
+    await t.lis(`${e}.scrollIntoView({block:'nearest'})`);
+    await dors(150);
+    const p = await t.lis(`(r=>({x:r.x+r.width/2,y:r.y+r.height/2}))(${e}.getBoundingClientRect())`);
+    for (let i = 5; i >= 0; i--) { await souris("mouseMoved", p.x - i * 9, p.y - i * 7); await dors(15); }
+    await dors(attente);
+    await souris("mousePressed", p.x, p.y, true);
+    await dors(70);
+    await souris("mouseReleased", p.x, p.y, true);
+  };
+  t.clic = (e) => (pc ? t.clicPC(e) : t.lis(`${e}.scrollIntoView({block:'center'})`).then(() => dors(250)).then(() => t.touche(`(${e})`)));
   t.pret = () => t.attends("JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').jusque>0", 20000);
   return t;
 };
@@ -142,7 +155,7 @@ const parties = {
             const ok = await t.attends(arrivee === "fiche" ? `${la} && ${FICHE}` : la, 12000);
             await dors(2500); // et y reste, cloche partie
             if (t.erreurs.length > vues) { vues = t.erreurs.length; console.log(`  erreur de page : ${q} ${depart} ${genre} ${but} ${String(t.erreurs.at(-1)).slice(0, 160)}`); }
-            const reste = await t.lis(pc ? `${la} && !!document.querySelector('.as-panneau [data-cloche]')` : `${la} && !(document.querySelector('[data-cloche]')?.closest('.as-sheet,.as-panneau')?.getBoundingClientRect().top < innerHeight - 5)`);
+            const reste = await t.lis(pc ? `${la} && !!document.querySelector('.as-panneau[data-ouvert] [data-cloche]')` : `${la} && !(document.querySelector('[data-cloche]')?.closest('.as-sheet,.as-panneau')?.getBoundingClientRect().top < innerHeight - 5)`);
             v(`${q} depuis ${depart.slice(0, 16)} : ${genre} ouvre ${arrivee}`, ok && reste, await t.lis("location.href"));
             if (genre === "suite-annoncee" && depart === "/en" && !pc) {
               await t.retour();
@@ -396,6 +409,7 @@ const parties = {
         await souris("mouseMoved", p.x, p.y);
         const depliee = await t.attends("document.querySelector('[data-scene][data-ouverte]')", 9000);
         await dors(700);
+        v("le haut de la carte n'a pas bouge", Math.abs((await t.ou(L)).t - p.t) < 1);
         v("pc : arretee sur une carte, elle se deplie", depliee && (await t.lis("document.querySelector('[data-scene]').offsetHeight")) > 200);
         if (photos) await t.photo(join(photos, "panneau-deplie-0.png"));
         await dors(3500);
@@ -408,7 +422,14 @@ const parties = {
         await souris("mouseMoved", q.x, q.y + 1);
         await souris("mouseMoved", q.x, q.y);
         await dors(2500);
-        v("la suivante grandit sous la souris, qui y reste", await t.lis(`document.elementFromPoint(${q.x},${q.y})?.closest('[data-ligne]')?.dataset.ligne===${JSON.stringify(cle)} && document.querySelectorAll('[data-scene]').length===1`));
+        const surBouton = `${deuxieme}.querySelector('[data-geste]')`;
+        v("la suivante s'ouvre sous la souris, qui y reste", await t.lis(`document.elementFromPoint(${q.x},${q.y})?.closest('[data-ligne]')?.dataset.ligne===${JSON.stringify(cle)} && document.querySelectorAll('[data-scene]').length===1`));
+        await souris("mouseMoved", 300, 500);
+        await dors(900);
+        const b = await t.ou(`(${surBouton})`);
+        await souris("mouseMoved", b.x, b.y);
+        await dors(2500);
+        v("arretee sur un bouton, rien ne s'ouvre", (await t.lis("document.querySelectorAll('[data-scene]').length")) === 0);
         await souris("mouseMoved", 300, 500);
         await dors(900);
         v("la souris partie, tout se replie", (await t.lis("document.querySelectorAll('[data-scene]').length")) === 0);
@@ -431,10 +452,10 @@ const parties = {
         const echap = () => t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await souris("mousePressed", 500, 500, { button: "right", buttons: 2, clickCount: 1 });
         await dors(300);
-        v("cliquer dans la page ne le ferme pas", await t.lis("!!document.querySelector('.as-panneau')"));
+        v("cliquer dans la page ne le ferme pas", await t.lis("!!document.querySelector('.as-panneau[data-ouvert]')"));
         await echap();
         await dors(900);
-        v("Echap : ferme, la page reprend toute la largeur", await t.lis("!document.querySelector('.as-panneau') && document.body.getBoundingClientRect().right===innerWidth && !document.documentElement.hasAttribute('data-dock')"));
+        v("Echap : ferme, la page reprend toute la largeur", await t.lis("!document.querySelector('.as-panneau[data-ouvert]') && document.body.getBoundingClientRect().right===innerWidth && !document.documentElement.hasAttribute('data-dock')"));
         v("panneau : aucune exception", !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
@@ -501,10 +522,12 @@ const parties = {
       const fond = (nom) => t.lis(`!!${carte(nom)}.querySelector('img[src*="21827-ROucg"]')`);
       v("banniere de l'ami, sauf profil prive", (await fond("Boite8")) && !(await fond("Boite10")));
       v("deux demandes, chacune sa carte", (await t.lis("document.querySelectorAll('[data-carte=ami-demande]').length")) === 2);
-      await t.lis(`${carte("Boite8")}.querySelector('[data-geste=accepte]').click()`);
-      await t.lis(`${carte("Boite10")}.querySelector('[data-geste=refuse]').click()`);
-      await dors(1500);
-      const mots = await t.lis("[...document.querySelectorAll('[data-dit]')].map(x=>x.innerText).join('|')");
+      await t.clic(`${carte("Boite8")}.querySelector('[data-geste=accepte]')`);
+      await dors(400);
+      const mots1 = await t.lis("[...document.querySelectorAll('[data-dit]')].map(x=>x.innerText).join('|')");
+      await t.clic(`${carte("Boite10")}.querySelector('[data-geste=refuse]')`);
+      await dors(900);
+      const mots = mots1 + "|" + (await t.lis("[...document.querySelectorAll('[data-dit]')].map(x=>x.innerText).join('|')"));
       if (photos) await t.photo(join(photos, "pc-amis-dit.png"));
       v("accepte et refuse dans la carte", /êtes amis/.test(mots) && /refusée/.test(mots), mots);
       v("dans la base : l'un ami, l'autre rien", (await etat(9, 8)) === "friend" && (await etat(8, 9)) === "friend" && (await etat(9, 10)) === "rien", [await etat(9, 8), await etat(9, 10)]);
@@ -518,7 +541,7 @@ const parties = {
       await dors(1000);
       await t.cloche();
       v("essai : le vrai premier ami", await t.lis(`!!${carte("Boite8")}`));
-      await t.lis(`${carte("Boite8")}.querySelector('[data-geste=refuse]').click()`);
+      await t.clic(`${carte("Boite8")}.querySelector('[data-geste=refuse]')`);
       await dors(3500);
       v("essai refuse : l'ami est toujours la", (await etat(9, 8)) === "friend");
       v("amis : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
@@ -545,19 +568,52 @@ const parties = {
       await droit("granted");
       v("autorise pendant que la page est ouverte : tout s'allume seul", await t.attends(`!${pop} && document.querySelector('[data-push]').dataset.push==='allume'`, 45000), await t.lis("document.querySelector('[data-push]').dataset.push+' '+(document.querySelector('.ip-toast-card')?.innerText||'')"));
       if (photos) await t.photo(join(photos, "pc-debloque.png"));
-      /* La question s'ouvre seule avec la fenetre, une fois. */
+      /* Sur PC : a la premiere ouverture des notifications, une fois ; la question part du clic. */
       const t2 = await ouvre(8, { pc: true, vierge: true });
       try {
-        await t2.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__q=0;Notification.requestPermission=()=>{window.__q++;return new Promise(()=>{})}" });
+        await t2.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__q=0;Notification.requestPermission=()=>{window.__q++;window.__geste=navigator.userActivation.isActive;return new Promise(()=>{})}" });
         await t2.va(`${BASE}/en`);
-        v("la fenetre s'ouvre, la question avec elle, sans clic", (await t2.attends(pop, 20000)) && (await t2.attends("window.__q===1", 3000)));
+        await t2.pret();
+        await dors(4000);
+        v("rien ne s'ouvre a l'arrivee sur le site", !(await t2.lis(`!!${pop}`)));
+        await t2.cloche();
+        v("elle s'ouvre avec les notifications, sans poser la question", (await t2.attends(pop, 5000)) && (await t2.lis("window.__q")) === 0);
+        await dors(900);
+        const c = await t2.lis(`(()=>{const r=${pop}.getBoundingClientRect(),v=document.querySelector('.as-voile-flou'),h=document.elementFromPoint(innerWidth-60,300);return {x:r.left+r.width/2,l:innerWidth,flou:getComputedStyle(v).backdropFilter,dessus:v.contains(h),trait:/L.épisode 8 est disponible/.test(${pop}.innerText)}})()`);
+        v("au centre, tout est floute derriere, panneau compris ; l'exemple", Math.abs(c.x - c.l / 2) < 2 && /blur/.test(c.flou) && c.dessus && c.trait, c);
+        if (photos) await t2.photo(join(photos, "pc-question.png"));
+        await t2.clic(`${pop}.querySelector('button')`);
+        v("« Activer » pose la question, dans le geste", (await t2.attends("window.__q===1", 3000)) && (await t2.lis("window.__geste")));
         await dors(1800);
         v("question sans reponse : la fenetre dit ou elle est", await t2.lis(`!!${pop}.querySelector('[data-consigne]')`));
-        if (photos) await t2.photo(join(photos, "pc-question.png"));
         await t2.va(`${BASE}/en`);
-        await dors(6000);
-        v("une seule fois", (await t2.lis("window.__q")) === 0);
+        await t2.pret();
+        await dors(800);
+        await t2.cloche();
+        await dors(2500);
+        v("une seule fois", !(await t2.lis(`!!${pop}`)) && (await t2.lis("window.__q")) === 0);
       } finally { await t2.ferme(); }
+      /* Trois PC du meme compte, un nom a chacun. */
+      for (const i of [1, 2, 3]) await db.execute({ sql: "INSERT OR REPLACE INTO appareils (id,user_id,nom,adresse,p256dh,auth,origine,sorte,langue,actif,cree_le,vu_le) VALUES (?,'boite-10','Linux, Chrome',?,'p','a','','pc','fr',1,?,?)", args: [String(i).repeat(32), `https://push.example/${i}`, Date.now() - i * 1000, Date.now() - i * 1000] });
+      const t3 = await ouvre(10, { pc: true });
+      try {
+        const noms = "[...document.querySelectorAll('[data-appareil] [data-renomme]')].map(x=>x.innerText.trim()).sort().join('|')";
+        const va3 = async () => { await t3.va(`${BASE}/en/settings#notifications`); await t3.attends("document.querySelectorAll('[data-appareil]').length>=3", 15000); await dors(1500); await t3.tranche(); };
+        await va3();
+        v("trois PC listes", (await t3.lis("document.querySelectorAll('[data-appareil]').length")) === 3);
+        await t3.clic("document.querySelectorAll('[data-renomme]')[1]");
+        await dors(300);
+        await t3.cdp("Input.insertText", { text: "PC du salon" });
+        await t3.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        await t3.cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        await dors(1200);
+        if (photos) await t3.photo(join(photos, "pc-appareils.png"));
+        await va3();
+        v("un seul renomme, et garde", (await t3.lis(noms)) === "Linux, Chrome|Linux, Chrome|PC du salon", await t3.lis(noms));
+        await t3.clic("document.querySelectorAll('[data-appareil] [role=switch]')[0]");
+        await dors(1200);
+        v("un interrupteur ne coupe que le sien", (await db.execute("SELECT count(*) c FROM appareils WHERE user_id='boite-10' AND actif=0")).rows[0].c == 1);
+      } finally { await t3.ferme(); }
       v("activer : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
     } finally { await t.ferme(); }
   },
@@ -588,6 +644,11 @@ const parties = {
         await t.va(`${BASE}/en`);
         await dors(5000);
         v(`${q} : « Plus tard » : elle ne revient pas`, !(await t.lis(`!!${pop}`)));
+        if (pc) {
+          await t.cloche();
+          await dors(2000);
+          v("pc : ni en rouvrant les notifications", !(await t.lis(`!!${pop}`)));
+        }
         /* AniList vient d'etre lie. */
         await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: await jeton(4, { anilistId: 1, aniId: 1 }), url: BASE, httpOnly: true });
         v(`${q} : aucune exception`, !t.erreurs.length, t.erreurs.slice(0, 2));
@@ -597,6 +658,9 @@ const parties = {
       const t = await ouvre(5, { pc: true, vierge: true });
       try {
         await t.va(`${BASE}/en/anime/21`);
+        await t.pret();
+        await dors(800);
+        await t.cloche();
         v("depuis une fiche : la fenetre s'ouvre aussi", await t.attends(pop, 15000));
         await dors(900);
         const p = await t.ou("[data-proposition]");
@@ -615,6 +679,8 @@ const parties = {
         await dors(2500);
         if (photos) await t.photo(join(photos, "pc-conflit.png"));
         await t.tranche();
+        await t.pret();
+        await t.cloche();
         v("compte deja passe par un iPhone : la fenetre s'ouvre sur le PC", await t.attends(pop, 15000));
         await dors(6500);
         v("la memoire de l'iPhone n'est pas recopiee, les vrais reglages si", await t.lis("!localStorage.getItem('aniscroll:push')&&!localStorage.getItem('aniscroll:pushProposee')&&localStorage.getItem('aniscroll:titlePref')==='romaji'"));

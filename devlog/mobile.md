@@ -2,6 +2,21 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Notifications, lot 5 : panneau immédiat, cartes par le bas, « Activer » une seule fois
+
+- **Les boutons « ne marchaient pas » sur PC** : la carte se dépliait vers le haut et les descendait de
+  219 px entre l'arrivée de la souris et le clic. Le banc cliquait par programme et ne le voyait pas ; il
+  utilise maintenant une vraie souris. Règle : rien ne bouge au-dessus de ce qu'on vise.
+- **Une variable CSS sur `<html>` recalcule toute la page** : 0,7 s sur One Piece, à l'ouverture du
+  panneau et à chaque image de la poignée. `--as-dock` n'est plus héritée et ne touche que ses lecteurs.
+  `w-screen` en est un, par `tailwind.config.js` : oublié d'abord, le lecteur vidéo ne rétrécissait plus.
+- **`html[attribut] … > *` ou `… :is(img, a)`** coûtent pareil : viser des classes.
+- **Lumières d'ambiance derrière la carte** : essayées, retirées, coupées net par le bord de la liste.
+- **Barre de défilement de la fiche** retirée ; elle n'apparaissait que dans la pop-up.
+- `ring-white/15` n'existe pas dans cette version de Tailwind : l'anneau retombe sur le bleu d'office.
+- **Pièges de banc** : trois parties de `boite.mjs` ensemble chargent la machine et faussent les gestes ;
+  deux au plus. Deux processus en même temps s'effacent leurs données.
+
 ## 2026-12-24 — Notifications, lot 4 : panneau à droite sur PC, filtres, bande-annonce dans la carte
 
 - Mode d'emploi : `docs/NOTIFICATIONS.md`. Sur PC, le site se resserre à gauche (`--as-dock`) et le

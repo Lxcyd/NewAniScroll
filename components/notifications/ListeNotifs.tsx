@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { marqueLues, remets, type Ligne } from "@/lib/notifications/boite";
-import { gros, pageDe } from "@/lib/notifications/textes";
+import { pageDe } from "@/lib/notifications/textes";
 import type { Langue, Notif } from "@/lib/notifications/types";
 import { prefersReducedMotion, springTo, SPRINGS } from "@/lib/mobile/spring";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -126,13 +126,13 @@ export default function ListeNotifs({ lignes, neuves, historique, prises, parten
     );
 
   return (
-    <div ref={boite} className="relative" data-liste="" {...gestes}>
+    <div ref={boite} className="relative isolate" data-liste="" {...gestes}>
       {jours.map((j) => (
         <section key={j.nom} className="pb-3">
           {titreJour(j)}
           <div className="space-y-2.5">
             {j.lignes.map(({ n }) => (
-              <div key={n.cle} data-place={n.cle} data-ligne={n.cle} data-deplie={anime(n)?.id}>
+              <div key={n.cle} className="relative" data-place={n.cle} data-ligne={n.cle} data-deplie={anime(n)?.id}>
                 <Glisse
                   onEnleve={(partie) => {
                     if (ouverte?.cle === n.cle) ferme();
@@ -147,7 +147,7 @@ export default function ListeNotifs({ lignes, neuves, historique, prises, parten
                     pref={pref}
                     croix={!doigt}
                     apercu={doigt && !!anime(n)}
-                    scene={!doigt && anime(n) && <SceneCarte trailer={ouverte?.cle === n.cle ? ouverte.trailer : null} image={n.oeuvre!.banniere ?? n.oeuvre!.affiche} titre={gros(n, langue, pref)} />}
+                    scene={!doigt && anime(n) && <SceneCarte trailer={ouverte?.cle === n.cle ? ouverte.trailer : null} image={n.oeuvre!.banniere ?? n.oeuvre!.affiche} />}
                     {...(n.genre === "bienvenue" ? { onAppui: onActive } : { lien: pageDe(n), onAppui: suit(n) })}
                     actions={<BoutonsNotif n={n} langue={langue} onSuivie={suit(n)} onFini={() => onEnleve?.([n.cle], { repondue: true })} onActive={onActive} />}
                   />

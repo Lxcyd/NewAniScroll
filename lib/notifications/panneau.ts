@@ -1,13 +1,17 @@
 import { useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
+import { prefersReducedMotion } from "@/lib/mobile/spring";
 
 /**
  * LE PANNEAU DES NOTIFICATIONS SUR PC (24/12/2026, Luc) : il prend sa place a droite et le
- * site se remet en forme dans la largeur restante (`--as-dock` sur <html>, styles/globals.css).
+ * site se remet en forme dans la largeur restante (`--as-dock`, styles/globals.css).
  * Il vit hors des pages (_app) : on clique une carte, la page change a gauche, il reste.
  *
  * Trop peu de place (< 1280 px) : il passe par-dessus, sans rien resserrer. Plein ecran et
  * studio : il s'efface, et revient apres.
+ *
+ * IL EST DEJA DESSINE, HORS DE L'ECRAN, AVANT LE CLIC (25/12/2026) : le clic ne fait que le
+ * glisser (`data-panneau-la`), et la page se remet en forme deux images plus tard, pendant qu'il
+ * arrive. Avant, une transition de page attendait cette remise en forme pour commencer.
  */
 export const LARGEUR = { min: 400, max: 720, office: 480 };
 /** En dessous, la page de gauche ne tient plus sa mise en page de PC. */
@@ -32,12 +36,30 @@ export const dock = () => (etat.ouvert && !etat.flotte && !etat.cache ? etat.lar
 /** La largeur ou vit la page. */
 export const largeurPage = () => window.innerWidth - dock();
 
+/**
+ * LA LARGEUR N'EST POSEE QUE SUR CE QUI LA LIT, jamais sur <html> (25/12/2026). Heritee, elle
+ * faisait recalculer toute la page a chaque changement : 720 ms sur One Piece (15 000 elements),
+ * a l'ouverture et a chaque image de la poignee. Ici, une vingtaine. `@property` (globals.css)
+ * coupe l'heritage ; un element qui la lit dans son `style` est pris tout seul, un autre, par
+ * une classe, s'ajoute a cette liste.
+ */
+const LISENT =
+  "body,.w-screen,.as-panneau,.as-dock-bord::before,.as-settings-rail,.fixed.inset-0,.as-navbar,.as-fixed-head,.as-settings-bar,.as-calque-barre,.as-page-plate,.as-totop,.list-editor-overlay,.as-sfp-overlay,.as-lm-ask-veil,.aniscroll-ep-transition,.as-music-corner,.as-fiche-chrome,.as-page-rail,[style*=\"--as-dock\"]";
+let regle: CSSStyleDeclaration | undefined;
+function largeurs(): CSSStyleDeclaration {
+  if (regle) return regle;
+  const s = document.head.appendChild(document.createElement("style"));
+  s.textContent = `${LISENT}{}`;
+  return (regle = (s.sheet!.cssRules[0] as CSSStyleRule).style);
+}
+
 function applique() {
   const r = document.documentElement;
   const d = dock();
-  r.style.setProperty("--as-panneau", `${etat.largeur}px`);
-  if (d) r.style.setProperty("--as-dock", `${d}px`);
-  else r.style.removeProperty("--as-dock");
+  const l = largeurs();
+  l.setProperty("--as-panneau", `${etat.largeur}px`);
+  if (d) l.setProperty("--as-dock", `${d}px`);
+  else l.removeProperty("--as-dock");
   r.toggleAttribute("data-dock", d > 0);
   // Les seuils `lg` et `xl` regardent la fenetre, pas ce qu'il en reste.
   r.toggleAttribute("data-dock-serre", d > 0 && window.innerWidth - d < 1180);
@@ -57,36 +79,32 @@ const previent = () => {
   interne = false;
 };
 
-/** Le site se resserre pendant que le panneau entre : deux images animees par le compositeur,
-    quel que soit le poids de la page. */
-function anime(change: () => void) {
-  const doc = document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<void>; finished: Promise<void> } };
-  if (typeof doc.startViewTransition !== "function" || document.hidden) {
+/** Ouvert ou en train de l'etre : `etat` ne suit que deux images plus tard. */
+let voulu = false;
+
+/** Le panneau part tout de suite ; le reste du travail attend qu'il soit en route. */
+function bascule(la: boolean, change: () => void) {
+  if (voulu === la) return;
+  voulu = la;
+  document.documentElement.toggleAttribute("data-panneau-la", la);
+  let fait = false;
+  const suite = () => {
+    if (fait || voulu !== la) return;
+    fait = true;
+    const avant = dock();
     change();
-    return previent();
-  }
-  const r = document.documentElement;
-  const avant = largeurPage();
-  r.classList.add("as-vt-dock");
-  const vt = doc.startViewTransition(() => {
-    flushSync(change);
-    const k = largeurPage() / avant;
-    r.style.setProperty("--as-dock-k", String(k));
-    r.style.setProperty("--as-dock-ki", String(1 / k));
     previent();
-  });
-  vt.ready.catch(() => {});
-  vt.finished.catch(() => {}).finally(() => r.classList.remove("as-vt-dock"));
+    // La page prend sa nouvelle largeur d'un coup : un fondu court, sans rien deplacer.
+    if (avant !== dock() && !prefersReducedMotion()) document.getElementById("__next")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+  };
+  requestAnimationFrame(() => requestAnimationFrame(suite));
+  window.setTimeout(suite, 120); // onglet cache : pas d'image
 }
 
-export function ouvrePanneau() {
-  if (etat.ouvert) return;
-  anime(() => pose({ ouvert: true, largeur: borne(voulue()), flotte: window.innerWidth < SITE_MIN + LARGEUR.office }));
-}
-export function fermePanneau() {
-  if (etat.ouvert) anime(() => pose({ ouvert: false }));
-}
-export const basculePanneau = () => (etat.ouvert ? fermePanneau() : ouvrePanneau());
+const mesure = () => ({ largeur: borne(voulue()), flotte: window.innerWidth < SITE_MIN + LARGEUR.office });
+export const ouvrePanneau = () => bascule(true, () => pose({ ouvert: true, ...mesure() }));
+export const fermePanneau = () => bascule(false, () => pose({ ouvert: false }));
+export const basculePanneau = () => (voulu ? fermePanneau() : ouvrePanneau());
 
 /** `fin` : la poignee est lachee, on retient. */
 export function regleLargeur(l: number, fin = false) {
@@ -110,17 +128,17 @@ export function surveille(): () => void {
     }
   };
   const taille = () => {
-    if (interne || !etat.ouvert) return;
-    const flotte = window.innerWidth < SITE_MIN + LARGEUR.office;
-    const largeur = borne(voulue());
+    if (interne) return;
+    const { flotte, largeur } = mesure();
     if (flotte !== etat.flotte || largeur !== etat.largeur) pose({ flotte, largeur });
-    else applique();
+    else if (etat.ouvert) applique();
   };
   const mo = new MutationObserver(vois);
   mo.observe(r, { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("fullscreenchange", vois);
   window.addEventListener("resize", taille);
   vois();
+  taille(); // sa largeur, des avant la premiere ouverture
   return () => {
     mo.disconnect();
     document.removeEventListener("fullscreenchange", vois);

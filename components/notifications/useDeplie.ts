@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { prepareTrailer } from "@/components/shared/HoverPreview/stageStore";
 import { usePreviewPrefs } from "@/lib/prefs/previewPrefs";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -6,15 +7,19 @@ import { fetchPreview } from "@/lib/preview/previewStore";
 import { isTrailerBlocked } from "@/lib/preview/trailerBlocked";
 
 /**
- * LA CARTE QUI SE DEPLIE SUR SA BANDE-ANNONCE, sur PC (24/12/2026, Luc, a l'essai) : la souris
- * s'arrete sur une carte, elle s'ouvre. Memes reglages que l'apercu des affiches.
+ * LA CARTE QUI SE DEPLIE SUR SA BANDE-ANNONCE, sur PC : la souris s'arrete sur une carte, elle
+ * s'ouvre PAR LE BAS, avec le delai et le lecteur des affiches du site.
  *
- * ELLE RESTE OUVERTE TANT QU'UNE AUTRE NE LA REMPLACE PAS, ou que la souris n'a pas quitte la
- * liste. Repliee des la sortie, celles du dessous remontaient de sa hauteur et la souris tombait
- * sur une autre carte, qui s'ouvrait a son tour. Echangees dans le meme temps, la carte visee
- * grandit vers le haut et reste sous la souris.
+ * LE HAUT DE LA CARTE NE BOUGE JAMAIS (25/12/2026) : depliee vers le haut, elle faisait descendre
+ * ses boutons de 219 px entre l'arrivee de la souris et le clic, qui tombait sur la video. Et
+ * rien ne s'ouvre tant que la souris est sur un bouton (Luc).
+ *
+ * Elle reste ouverte tant qu'une autre ne la remplace pas, ou que la souris n'a pas quitte la
+ * liste. Celle qui se referme AU-DESSUS remonterait la carte visee : la liste defile d'autant.
  */
 export type Depliee = { cle: string; trailer: string } | null;
+/** Le lecteur est pose par-dessus la liste, pas dedans : y passer n'est pas la quitter. */
+const DEDANS = "[data-liste],[data-preview-popup]";
 
 export function useDeplie(actif: boolean) {
   const { enabled, delay } = usePreviewPrefs();
@@ -27,6 +32,7 @@ export function useDeplie(actif: boolean) {
 
   const annule = () => {
     window.clearTimeout(minuteur.current);
+    if (visee.current) prepareTrailer(null);
     visee.current = null;
   };
   const ferme = useCallback(() => {
@@ -38,21 +44,63 @@ export function useDeplie(actif: boolean) {
     if (!permis) ferme();
   }, [permis, ferme]);
 
+  useEffect(() => {
+    if (!ouverte) return;
+    const sort = (e: Event) => {
+      if (!(e.target as Element).closest?.(DEDANS)) ferme();
+    };
+    document.addEventListener("pointerover", sort);
+    document.documentElement.addEventListener("pointerleave", ferme);
+    return () => {
+      document.removeEventListener("pointerover", sort);
+      document.documentElement.removeEventListener("pointerleave", ferme);
+    };
+  }, [ouverte, ferme]);
+
   const bouge = (e: PointerEvent) => {
     if (!permis || e.pointerType !== "mouse") return;
-    if (e.buttons) return annule(); // on la tire, ou on clique
-    const ligne = (e.target as Element).closest<HTMLElement>("[data-deplie]");
+    const sur = e.target as Element;
+    // On la tire, on clique, ou on vise un bouton.
+    if (e.buttons || sur.closest("button, a:not([data-ouvre])")) return annule();
+    const ligne = sur.closest<HTMLElement>("[data-deplie]");
     const cle = ligne?.dataset.ligne;
     const id = Number(ligne?.dataset.deplie);
     if (!cle || !id || cle === ouverte?.cle) return annule();
     window.clearTimeout(minuteur.current);
-    if (visee.current !== cle) void fetchPreview(id); // la reponse arrive pendant l'attente
-    visee.current = cle;
+    if (visee.current !== cle) {
+      visee.current = cle;
+      // La video demarre cachee pendant l'attente, comme sous une affiche.
+      void fetchPreview(id).then((p) => {
+        const t = p?.trailer?.id;
+        if (visee.current === cle && t && !isTrailerBlocked(t)) prepareTrailer(t);
+      });
+    }
     minuteur.current = window.setTimeout(async () => {
       const trailer = (await fetchPreview(id))?.trailer?.id;
       if (visee.current !== cle || !trailer || isTrailerBlocked(trailer)) return;
+      visee.current = null;
       setOuverte({ cle, trailer });
-    }, Math.max(350, delay));
+      tiens(ligne!);
+    }, delay);
   };
-  return { ouverte, ferme, gestes: permis ? { onPointerMove: bouge, onPointerLeave: ferme } : {} };
+  const quitte = () => {
+    if (!ouverte) annule();
+  };
+  return { ouverte, ferme, gestes: permis ? { onPointerMove: bouge, onPointerLeave: quitte } : {} };
+}
+
+/** Garde la carte a sa place a l'ecran pendant que celle d'au-dessus se referme. */
+function tiens(ligne: HTMLElement) {
+  let boite: HTMLElement | null = ligne.parentElement;
+  while (boite && !/auto|scroll/.test(getComputedStyle(boite).overflowY)) boite = boite.parentElement;
+  if (!boite) return;
+  const b = boite;
+  const y = ligne.getBoundingClientRect().top;
+  const fin = performance.now() + 500;
+  const pas = () => {
+    const d = ligne.getBoundingClientRect().top - y;
+    if (d < -0.5) b.scrollTop += d;
+    if (ligne.isConnected && performance.now() < fin) requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(pas);
 }

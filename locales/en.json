@@ -334,8 +334,10 @@
         },
         "popTitre": "Know the moment an episode is out",
         "popDesc": "New episodes and sequels of your anime, even when AniScroll is closed.",
-        "plusTard": "Later",
-        "popNote": "Change it any time in Settings, Notifications."
+        "exemple": "Episode 8 is available",
+        "nom": "Device name",
+        "renommer": "Rename",
+        "plusTard": "Later"
       },
       "planned": "A planned anime starts",
       "plannedDesc": "The first episode of a title in your plan to watch is out.",

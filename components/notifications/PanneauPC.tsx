@@ -1,16 +1,21 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { connecte, fermePanneau, LARGEUR, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
 import { useCloche } from "./Cloche";
 
 const MODALE = '[role="dialog"][aria-modal="true"],[role="alertdialog"],[role="menu"]';
 const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].some((e) => !e.matches(".as-fiche-sheet") && e.getClientRects().length > 0);
 
-/** Le panneau des notifications sur PC, a droite du site (lib/notifications/panneau). */
+/** Le panneau des notifications sur PC, a droite du site (lib/notifications/panneau). Toujours
+    monte, hors de l'ecran quand il est ferme : ses cartes et leurs images sont pretes au clic. */
 export default function PanneauPC() {
   const { t } = useTranslation();
   const { ouvert, largeur, flotte, cache } = usePanneau();
+  const doigt = useTouchUI();
+  const eco = useDataSaver();
   const ref = useRef<HTMLElement>(null);
   useEffect(surveille, []);
 
@@ -39,7 +44,7 @@ export default function PanneauPC() {
     };
   }, [ouvert, cache, flotte]);
 
-  if (!ouvert) return null;
+  if (doigt && !ouvert) return null;
 
   const tire = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button) return;
@@ -73,8 +78,8 @@ export default function PanneauPC() {
 
   return createPortal(
     <>
-      {!flotte && !cache && <div className="as-dock-bord" aria-hidden />}
-      <aside ref={ref} className="as-panneau text-white" data-panneau="" data-flotte={flotte || undefined} hidden={cache} aria-label={t("notifications.title")}>
+      {ouvert && !flotte && !cache && <div className="as-dock-bord" aria-hidden />}
+      <aside ref={ref} className="as-panneau text-white" data-panneau="" data-ouvert={ouvert || undefined} data-flotte={flotte || undefined} hidden={cache} aria-label={t("notifications.title")}>
         {!flotte && (
           <div
             role="separator"
@@ -94,7 +99,9 @@ export default function PanneauPC() {
             }}
           />
         )}
-        <Contenu visible={!cache} flotte={flotte} />
+        <div className="as-panneau-boite">
+          {(ouvert || !eco) && <Contenu visible={ouvert && !cache} flotte={flotte} />}
+        </div>
       </aside>
     </>,
     document.body,
@@ -106,7 +113,7 @@ function Contenu({ visible, flotte }: { visible: boolean; flotte: boolean }) {
   return (
     <>
       <div className="shrink-0 px-4 pb-3 pt-4">{entete}</div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">{corps}</div>
+      <div data-defile="" className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">{corps}</div>
     </>
   );
 }

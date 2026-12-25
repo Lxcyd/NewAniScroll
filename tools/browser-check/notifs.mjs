@@ -68,9 +68,12 @@ const t = await telephone({ w: 1280, h: 900, pc: true });
 try {
   await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: J[0], url: BASE, httpOnly: true });
   await t.cdp("Browser.grantPermissions", { origin: BASE, permissions: ["notifications"] });
-  /* Premiere connexion : la fenetre se propose, une fois. */
+  /* Premiere ouverture des notifications : la fenetre se propose, une fois. */
   await t.va(`${BASE}/en/settings`);
-  v("premiere connexion : la fenetre s'ouvre", await t.attends("!!document.querySelector('[data-proposition]')", 20000));
+  await t.attends("!!document.querySelector('[data-cloche-pc]')", 15000);
+  await dors(2500);
+  await t.lis("document.querySelector('[data-cloche-pc]').click()");
+  v("premiere ouverture des notifications : la fenetre s'ouvre", await t.attends("!!document.querySelector('[data-proposition]')", 20000));
   await dors(700);
   if (photos) await t.photo(join(photos, "pc-proposition.png"));
   await t.lis("[...document.querySelectorAll('[data-proposition] button')][1].click()");
@@ -136,7 +139,7 @@ for (const pc of [true, false]) {
     await c.cdp("Page.addScriptToEvaluateOnNewDocument", { source: POSE });
     await c.va(`${BASE}/en/settings`);
     if (!pc) await c.lis("[...document.querySelectorAll('nav a, nav button')].filter(x=>/Profil/.test(x.innerText||x.ariaLabel)).pop().click()");
-    const b = pc ? "document.querySelector('button.nav-chrome[aria-label=Notifications]')" : "[...document.querySelectorAll('[role=dialog] button')].find(x=>/Notifications/.test(x.innerText))";
+    const b = pc ? "document.querySelector('[data-cloche-pc]')" : "[...document.querySelectorAll('[role=dialog] button')].find(x=>/Notifications/.test(x.innerText))";
     await c.attends(`!!${b}`, 10000);
     await dors(5000);
     await c.lis(`${b}.click()`);

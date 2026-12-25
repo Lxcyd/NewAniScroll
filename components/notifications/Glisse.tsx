@@ -10,8 +10,8 @@ const SEUIL = 0.34;
 
 /**
  * Glisser vers la gauche supprime, au doigt et a la souris (docs/mobile/GESTES.md). La carte
- * decouvre un fond rouge et sa corbeille, qui grandit avec le geste ; passe le seuil, elle
- * grossit d'un coup : lacher suffit. Sur PC, une croix aussi, au survol ou au clavier.
+ * decouvre un fond rouge et sa corbeille, qui grandit et dont le couvercle se souleve avec le
+ * geste ; passe le seuil, il s'ouvre en grand : lacher suffit. Sur PC, une croix aussi, au survol ou au clavier.
  * `data-no-swipe` : les onglets laissent ce geste.
  *
  * `onEnleve(vrai)` : la carte est deja partie. `part` : la faire partir (croix, tout effacer).
@@ -54,7 +54,9 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
     const peint = (d: number) => {
       const vu = Math.max(0, -d);
       f.style.opacity = vu > 1 ? "1" : "0";
-      i.style.transform = `translate3d(${-Math.max(vu / 2, 36)}px,0,0) scale(${Math.min(1, 0.4 + (vu / (l * SEUIL)) * 0.6)})`;
+      const part = Math.min(1, vu / (l * SEUIL));
+      i.style.transform = `translate3d(${-Math.max(vu / 2, 36)}px,0,0) scale(${0.4 + part * 0.6})`;
+      i.style.setProperty("--ouvre", String(part));
       if (arme === vu > l * SEUIL) return;
       arme = !arme;
       f.toggleAttribute("data-arme", arme);
@@ -177,8 +179,10 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       {/* Exactement la place de la carte, invisible au repos. */}
       <span ref={fond} aria-hidden data-corbeille="" className="group/fond absolute inset-0 overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
         <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1 text-white">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 transition-transform duration-200 ease-[cubic-bezier(.34,1.8,.5,1)] group-data-[arme]/fond:scale-125">
-            <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.8v5M13.7 10.8v5" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 overflow-visible transition-transform duration-200 ease-[cubic-bezier(.34,1.8,.5,1)] group-data-[arme]/fond:scale-125">
+            <path d="M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.8v5M13.7 10.8v5" />
+            {/* Le couvercle, sur sa charniere de droite : il s'ouvre du cote de la carte. */}
+            <path d="M4.5 7h15M9.5 7V4.5h5V7" className="as-couvercle" />
           </svg>
           <span className="text-[12.5px] font-bold opacity-0 transition-opacity duration-150 group-data-[arme]/fond:opacity-100">{enlever}</span>
         </span>

@@ -1087,7 +1087,7 @@ body[data-fiche-tabs] {
 }
 .as-fiche-onglet {
   position: relative;
-  padding: 7px clamp(6px, 2vw, 16px);
+  padding: 7px clamp(3px, 1.4vw, 16px);
 }
 .as-fiche-bulle {
   position: absolute;

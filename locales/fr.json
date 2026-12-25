@@ -334,8 +334,10 @@
         },
         "popTitre": "Sois prévenu dès qu’un épisode sort",
         "popDesc": "Nouveaux épisodes et suites de tes animés, même quand AniScroll est fermé.",
-        "plusTard": "Plus tard",
-        "popNote": "Modifiable dans Réglages, Notifications."
+        "exemple": "L’épisode 8 est disponible",
+        "nom": "Nom de l’appareil",
+        "renommer": "Renommer",
+        "plusTard": "Plus tard"
       },
       "planned": "Un animé à voir commence",
       "plannedDesc": "Le premier épisode d’un titre de ta liste À voir est sorti.",

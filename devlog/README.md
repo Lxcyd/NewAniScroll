@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 30 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 31 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 2 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-25 — **Notifications, lot 5** : panneau immédiat (variable CSS héritée : 0,7 s), cartes dépliées par le bas, « Activer » une seule fois, noms d'appareils, bancs à la vraie souris
 - 2026-12-24 — **Notifications, lot 4** : panneau à droite sur PC (`--as-dock`), filtres, bande-annonce dans la carte, appui long, plantage lecture → autre anime corrigé
 - 2026-12-24 — **Notifications, lot 3** : un seul menu, une carte par animé, boutons dans la carte, corbeille au glisser, bannière des amis, activation PC en un clic
 - 2026-12-24 — **Notifications, lot 2** : cloche partagée entre appareils, glisser et historique, liens de fiche morts dans les panneaux, clés `aniscroll:ici:*`, badges regagnés, `boite.mjs`

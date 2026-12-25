@@ -47,18 +47,31 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 
 ## Le panneau de droite (PC)
 
-- [panneau.ts](../lib/notifications/panneau.ts) tient l'état et pose `--as-dock` et `data-dock` sur
-  `<html>` ; [PanneauPC](../components/notifications/PanneauPC.tsx) vit dans `_app` et survit aux pages.
+- [panneau.ts](../lib/notifications/panneau.ts) tient l'état et pose `data-dock` sur `<html>` ;
+  [PanneauPC](../components/notifications/PanneauPC.tsx) vit dans `_app` et survit aux pages.
+- **Il est toujours monté, dessiné hors de l'écran** : le clic ne fait que le glisser
+  (`data-panneau-la`), la page se remet en forme deux images plus tard. Ouvert = `[data-ouvert]`.
+- **`--as-dock` n'est jamais hérité** : posé sur `<html>`, il recalculait 15 000 éléments sur One Piece
+  (0,7 s, et à chaque image de la poignée). Il n'est posé que sur la liste `LISENT` et sur tout
+  élément qui le lit dans son `style`. Même raison : aucun `html[data-dock…] … > *` ni balise nue.
 - La page se remet **vraiment** en forme : `body` prend une marge. Fermé, aucune règle ne s'applique.
 - **Tout nouvel élément fixe calé à droite, ou large de tout l'écran, doit suivre `--as-dock`** : la liste
-  est dans `styles/globals.css`, ou `right: var(--as-dock, 0px)` sur place. En JS : `largeurPage()`.
+  est dans `styles/globals.css` et dans `LISENT`, ou `right: var(--as-dock, 0px)` dans son `style`. En JS : `largeurPage()`.
 - `lg:` et `xl:` regardent la fenêtre, pas la place restante : `data-dock-moyen` (moins de 1280 px) et
   `data-dock-serre` (moins de 1180 px) font le relais.
 - Sous 1280 px de fenêtre il passe par-dessus la page ; plein écran et studio l'effacent.
-- **La carte qui se déplie** ([useDeplie](../components/notifications/useDeplie.ts)), à l'essai : mêmes
-  réglages que l'aperçu des affiches. Elle reste ouverte tant qu'une autre ne la remplace pas.
-- **La question de Chrome** s'ouvre avec notre fenêtre, une seule fois par compte et par appareil
-  (`aniscroll:ici:demandee`). Firefox et Safari exigent un clic.
+- **La carte qui se déplie** ([useDeplie](../components/notifications/useDeplie.ts)) s'ouvre **par le
+  bas** : son haut ne bouge jamais, ses boutons non plus. Délai et lecteur des affiches (`TrailerStage`,
+  avec `hote`). Rien ne s'ouvre quand la souris est sur un bouton.
+- **La recherche** se resserre puis devient une loupe quand la barre est étroite (`as-nav`, globals.css).
+
+## La fenêtre « Activer »
+
+- **PC : une seule fois par compte et par appareil**, à la première ouverture des notifications
+  (`pc:<uid>` dans `aniscroll:ici:proposee`), page floutée. Ensuite, tout est dans les réglages.
+- **Téléphone** : dès qu'un compte se connecte, ou lie AniList.
+- La question du navigateur part du clic, jamais avant : sans geste, Chrome la réduit à une pastille.
+- **Mes appareils** : 12 au plus, chacun son nom (`surnom`) et son interrupteur.
 
 ## Reste à faire (envoi automatique)
 

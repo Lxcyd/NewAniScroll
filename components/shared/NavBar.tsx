@@ -223,7 +223,7 @@ export function Navbar({
             regardless of how many nav items are rendered.
             min-h drives the navbar's overall height; items are centered
             inside via items-center on the flex row. */}
-        <div className="relative flex items-center w-full gap-6 min-h-[48px]">
+        <div className="as-nav-rang relative flex items-center w-full gap-6 min-h-[48px]">
           {/* Centered search bar — geometric center of the viewport. */}
           {withNav && (
             <button
@@ -320,34 +320,25 @@ export function Navbar({
               from the right edge equals the logo's margin from the left,
               both controlled by the parent's symmetric PAD_X. */}
           <div className="flex shrink-0 items-center gap-4">
-            {/* Mobile-only search icon — desktop has the inline pill above. */}
-            <button
-              type="button"
-              title={t("nav.search")}
-              onClick={() => setIsOpen(true)}
-              className="hidden flex-center w-[26px] h-[26px]"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  fill="none"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M15 15l6 6m-11-4a7 7 0 110-14 7 7 0 010 14z"
-                ></path>
-              </svg>
-            </button>
             {/* Discord + report + changelog — sit just left of the avatar so
                 users can always reach them no matter what page they're on.
                 They share a tight gap so they read as a group, not separate
                 icons. Discord is first (leftmost) and opens in a new tab. */}
             <div className="flex items-center gap-0">
+              {/* Pas la place pour le champ : `.as-nav-rang`, styles/globals.css. */}
+              {withNav && (
+                <button
+                  type="button"
+                  title={t("nav.search")}
+                  aria-label={t("nav.search")}
+                  onClick={() => setIsOpen(true)}
+                  className="as-nav-loupe nav-chrome hidden h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" className="h-5 w-5" aria-hidden>
+                    <path d="M15 15l6 6m-11-4a7 7 0 110-14 7 7 0 010 14z" />
+                  </svg>
+                </button>
+              )}
               <a
                 href="https://discord.gg/CbrFwstYfC"
                 target="_blank"
