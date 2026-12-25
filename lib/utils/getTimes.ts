@@ -8,30 +8,11 @@ export function convertUnixToTime(timestamp: number) {
   return `${formattedHours}:${formattedMinutes} ${ampm}`;
 }
 
-export function getCurrentSeason() {
-  const now = new Date();
-  const month = now.getMonth() + 1; // getMonth() returns 0-based index
-
-  switch (month) {
-    case 12:
-    case 1:
-    case 2:
-      return "WINTER";
-    case 3:
-    case 4:
-    case 5:
-      return "SPRING";
-    case 6:
-    case 7:
-    case 8:
-      return "SUMMER";
-    case 9:
-    case 10:
-    case 11:
-      return "FALL";
-    default:
-      return "UNKNOWN SEASON";
-  }
+/** La saison en cours au sens d'AniList : par trimestre civil (hiver =
+ *  janvier-mars). Decembre est donc encore l'automne de la meme annee ; compte
+ *  comme hiver, le lien ouvrait une saison finie depuis neuf mois. */
+export function getCurrentSeason(now = new Date()) {
+  return ["WINTER", "SPRING", "SUMMER", "FALL"][Math.floor(now.getMonth() / 3)];
 }
 
 export function convertSecondsToTime(sec: number) {

@@ -237,14 +237,14 @@ export default function Card({
   // over the answer to "naruto".
   const requestSeq = useRef(0);
 
-  async function advance() {
+  async function advance(p = page) {
     const seq = ++requestSeq.current;
     setLoading(true);
     const args = {
       search: debounceSearch as string | undefined,
       type: type?.value,
       genres: genre,
-      page: page,
+      page: p,
       sort: sort?.value,
       format: format?.value,
       season: season?.value,
@@ -273,7 +273,7 @@ export default function Card({
     if (data?.media?.length === 0) {
       setNextPage(false);
       setLoading(false);
-    } else if (data !== null && page > 1) {
+    } else if (data !== null && p > 1) {
       setData((prevData: any) => {
         return [...(prevData ?? []), ...data?.media];
       });
@@ -290,9 +290,10 @@ export default function Card({
     setData(null);
     setPage(1);
     setNextPage(true);
-    if (page === 1) {
-      advance();
-    }
+    /* Toujours la page 1, meme si on avait defile : `page` vaut encore 2 ou
+       plus ici, et l'effet de la page ci-dessous ne demande jamais la page 1.
+       Sans ca, la liste videe restait vide. */
+    advance(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     debounceSearch,
