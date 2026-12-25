@@ -19,7 +19,8 @@ const OUVERT = "document.querySelector('.as-sheet-root[data-open]')";
 const FERME = "!document.querySelector('.as-sheet-root[data-open]')";
 const COUCHE = "typeof history.state?.__asLayer === 'number'";
 const ouvreCompte = async (t) => { await t.touche(AVATAR); const ok = await t.attends(OUVERT, 15000); await dors(700); return ok; };
-const poignee = (t) => t.ou(".as-sheet-handle");
+// Le panneau OUVERT : celui des notifications reste dans la page, cache (`garde`).
+const poignee = (t) => t.ou(".as-sheet-root[data-open] .as-sheet-handle");
 const panneau = async (t, v) => {
   await t.va(BASE + "/en/settings");
   await t.lis("window.scrollTo({top:300,behavior:\"instant\"})");
@@ -29,7 +30,7 @@ const panneau = async (t, v) => {
   v("l'avatar ouvre le panneau", await ouvreCompte(t));
   await photo(t, "compte");
   v("une entree d'historique est posee", await t.lis(COUCHE));
-  const bas = await t.ou(".as-sheet");
+  const bas = await t.ou(".as-sheet-root[data-open] .as-sheet");
   v("colle au bas de l'ecran", Math.abs(bas.b - t.h) < 2, bas);
 
   await t.glisse(190, 120, 190, 400, 200);
@@ -38,11 +39,11 @@ const panneau = async (t, v) => {
   let p = await poignee(t);
   await t.glisse(p.x, p.y, p.x, p.y + 60, 300, 150);
   await dors(600);
-  v("petit glisser lent : revient en place", (await t.lis(OUVERT + "!=null")) && Math.abs((await t.ou(".as-sheet")).b - t.h) < 2);
+  v("petit glisser lent : revient en place", (await t.lis(OUVERT + "!=null")) && Math.abs((await t.ou(".as-sheet-root[data-open] .as-sheet")).b - t.h) < 2);
   p = await poignee(t);
   await t.glisse(p.x, p.y, p.x, p.y - 200, 200, 120);
   await dors(700);
-  v("tire vers le haut : elastique, revient", Math.abs((await t.ou(".as-sheet")).b - t.h) < 2);
+  v("tire vers le haut : elastique, revient", Math.abs((await t.ou(".as-sheet-root[data-open] .as-sheet")).b - t.h) < 2);
   p = await poignee(t);
   await t.glisse(p.x, p.y, p.x, p.y + 130, 90, 0, 4);
   v("lance vers le bas : se ferme", await t.attends(FERME, 5000));
