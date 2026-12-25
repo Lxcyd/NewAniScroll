@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -31,7 +31,7 @@ const u = createClient({ url: TURSO_USERS_URL });
 const db = createClient({ url: TURSO_NOTIFS_URL });
 await Promise.all([u, db].map((c) => c.execute("PRAGMA busy_timeout = 5000"))); // le serveur ecrit en meme temps
 for (const n of N) await u.execute({ sql: "INSERT OR IGNORE INTO users (id, tag, username, username_lower, created_at, last_seen_at) VALUES (?,?,?,?,?,?)", args: [`boite-${n}`, tagDe(n), `Boite${n}`, `boite${n}`, Date.now(), Date.now()] });
-await db.batch(["DELETE FROM boite WHERE user_id LIKE 'boite-%'", "DELETE FROM appareils"], "write");
+await db.batch(["DELETE FROM boite WHERE user_id LIKE 'boite-%'", "DELETE FROM appareils", "DELETE FROM rappels WHERE user_id LIKE 'boite-%'"], "write");
 await u.batch(["DELETE FROM auth_throttle WHERE key LIKE 'friend-%boite-%'", "DELETE FROM friend_blocks WHERE user_id LIKE 'boite-%'", "DELETE FROM friends WHERE user_id LIKE 'boite-%'", "DELETE FROM user_data WHERE user_id LIKE 'boite-%'"], "write");
 /* La vraie commande de remplissage, un compte inscrit a la fois. */
 for (const n of [1, 2, 3]) {
@@ -650,6 +650,154 @@ const parties = {
       } finally { await t.ferme(); }
     };
     await Promise.all([invite(true), invite(false), fiche(), recopie()]);
+  },
+
+  /* Essais, animation d'arrivee, pastille ; reglages dans le panneau ; molette ; rappel. */
+  async essais() {
+    const non = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.filter(l=>!l.n.luLe&&!l.retire).length";
+    const pastille = (t) => t.lis("document.querySelector('.as-bell-n')?.innerText||''");
+    const echap = (t) => t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    const pc = async () => {
+      const t = await ouvre(5, { pc: true, taille: { w: 1600, h: 900, pc: true } });
+      const u0 = `${BASE}/en`;
+      try {
+        await t.va(u0);
+        await t.pret();
+        await dors(1200);
+        await t.cloche(); // lit la bienvenue
+        await dors(500);
+        /* Notifications -> reglages : le meme panneau, un seul. */
+        await t.lis("document.querySelector('a[data-reglages-pc]').click()");
+        const la = await t.attends("document.querySelector('.as-panneau[data-ouvert] [data-reglages]')", 12000);
+        await dors(1200);
+        v("reglages : dans le panneau, la page ne change pas", la && !(await t.lis("location.pathname.includes('settings')")) && (await t.lis("document.querySelectorAll('.as-panneau').length")) === 1);
+        if (photos) await t.photo(join(photos, "reglages-panneau.png"));
+        const secs = await t.lis("[...document.querySelectorAll('.as-panneau [data-sec]')].map(x=>x.dataset.sec)");
+        const mauvaises = [];
+        for (const s of secs) {
+          await t.lis(`document.querySelector('.as-panneau [data-sec="${s}"]').click()`);
+          await dors(900);
+          const o = await t.lis(`(()=>{const p=document.querySelector('.as-panneau [data-reglages]'),e=document.getElementById(${JSON.stringify(s)});return {y:Math.round((e?.getBoundingClientRect().top??9999)-p.getBoundingClientRect().top),fin:p.scrollTop+p.clientHeight>=p.scrollHeight-2,large:p.scrollWidth-p.clientWidth}})()`);
+          if ((Math.abs(o.y) > 160 && !o.fin) || o.large > 0) mauvaises.push([s, o]);
+          if (photos) await t.photo(join(photos, `reglages-${s}.png`));
+        }
+        v(`reglages : les ${secs.length} sections s'atteignent, rien ne depasse`, secs.length > 4 && !mauvaises.length, mauvaises);
+        await t.lis("document.querySelector('[data-cloche-pc]').click()");
+        await dors(900);
+        v("retour aux notifications", !(await t.lis("document.querySelector('.as-panneau [data-reglages]')?.getClientRects().length")));
+        /* Peu de notifications : la molette ne traverse pas. */
+        await t.lis("scrollTo(0,0)");
+        const roue = async (x, y, d) => { for (let i = 0; i < 6; i++) { await t.cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: d, pointerType: "mouse" }); await dors(40); } await dors(500); };
+        const sansBarre = await t.lis("(p=>p.scrollHeight<=p.clientHeight)(document.querySelector('.as-panneau [data-defile]'))");
+        await roue(1400, 600, 200);
+        await roue(1400, 30, 200);
+        const y1 = await t.lis("scrollY");
+        await roue(500, 600, 200);
+        const y2 = await t.lis("scrollY");
+        v("molette sur le panneau sans barre : la page ne bouge pas ; a cote, si", sansBarre && y1 === 0 && y2 > 300, [sansBarre, y1, y2]);
+        /* Trois essais */
+        await t.lis("document.querySelector('a[data-reglages-pc]').click()");
+        await t.attends("document.querySelector('.as-panneau [data-essai=trois]')", 8000);
+        await t.lis("window.__a=[];new MutationObserver(()=>{const e=document.querySelector('[data-arrivee]');if(e){const k=e.dataset.arrivee+':'+e.dataset.phase;if(window.__a.at(-1)!==k)window.__a.push(k)}}).observe(document,{childList:true,subtree:true,attributes:true})");
+        await t.lis("document.querySelector('[data-essai=trois]').click()");
+        const vu = await t.attends("document.querySelector('[data-arrivee]')", 8000);
+        await dors(2200);
+        if (photos) await t.photo(join(photos, "arrivee-3.png"));
+        v("trois d'un coup : une carte, « 3 »", vu && (await t.lis("document.querySelector('[data-arrivee]')?.dataset.arrivee")) === "3" && /3 nouveautés/.test(await t.lis("document.querySelector('[data-arrivee]')?.innerText||''")), await t.lis("document.querySelector('[data-arrivee]')?.innerText"));
+        v("pastille : 3", (await pastille(t)) === "3", await pastille(t));
+        /* Survol : elle attend */
+        const c = await t.ou("[data-arrivee]");
+        await t.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y, pointerType: "mouse" });
+        await dors(9000);
+        const tient = await t.lis("!!document.querySelector('[data-arrivee]')");
+        await t.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 300, y: 700, pointerType: "mouse" });
+        const part = await t.attends("!document.querySelector('[data-arrivee]')", 12000);
+        v("survolee elle attend, puis repart", tient && part, [tient, part]);
+        v("l'animation joue en entier", ["3:in", "3:open", "3:hold", "3:textOut", "3:out"].every((x, i, a) => a.includes(x)) && (await t.lis("window.__a.length")) >= 4, await t.lis("window.__a"));
+        await t.lis("document.querySelector('[data-essai=un]').click()");
+        await t.attends("document.querySelector('[data-arrivee]')", 8000);
+        await dors(1800);
+        if (photos) await t.photo(join(photos, "arrivee-1.png"));
+        v("une de plus : 4", (await pastille(t)) === "4", await pastille(t));
+        await dors(2500); // rangees dans le compte
+        await t.va(u0);
+        await dors(2500);
+        v("apres rechargement : 4, sans rejouer l'animation", (await pastille(t)) === "4" && !(await t.lis("!!document.querySelector('[data-arrivee]')")), await pastille(t));
+        const t2 = await ouvre(5);
+        try {
+          await t2.va(u0);
+          await t2.pret();
+          await dors(1500);
+          v("second appareil : 4 non lues", (await t2.lis(non)) === 4 || (await t2.lis(non)) === 5, await t2.lis(non)); // + sa bienvenue
+          if (photos) await t2.photo(join(photos, "tel-pastille.png"));
+          await t2.cloche();
+          await dors(1200);
+          v("ouvrir remet a zero", (await t2.lis(non)) === 0, await t2.lis(non));
+          await dors(2500);
+        } finally { await t2.ferme(); }
+        await t.va(u0);
+        await dors(3500);
+        v("et a zero sur le PC aussi", (await pastille(t)) === "", await pastille(t));
+        /* Quarante notifications : le premier ecran */
+        await t.lis("document.querySelector('a[data-reglages-pc]').click()");
+        await t.attends("document.querySelector('.as-panneau [data-essai=remplir]')", 8000);
+        await t.lis("document.querySelector('[data-essai=remplir]').click()");
+        await dors(3000);
+        await t.va(u0);
+        await dors(4000);
+        const ms = await t.lis("new Promise(ok=>{const t0=performance.now();document.querySelector('[data-cloche-pc]').click();(function f(){const p=document.querySelector('.as-panneau').getBoundingClientRect(),l=[...document.querySelectorAll('.as-panneau[data-ouvert] [data-liste] img')].filter(i=>{const r=i.getBoundingClientRect();return r.top<innerHeight&&r.bottom>p.top&&r.height>30});const d=performance.now()-t0;if((l.length>4&&l.every(i=>i.complete&&i.naturalWidth))||d>15000)ok([Math.round(d),l.length,l.filter(i=>!i.complete||!i.naturalWidth).length]);else requestAnimationFrame(f)})()})");
+        v("images du premier ecran en moins d'1 s", ms[0] < 1000, ms);
+        console.log("  images : ms, nombre, manquantes", ms);
+        await dors(800);
+        if (photos) await t.photo(join(photos, "cloche-pleine.png"));
+        await echap(t);
+        v("essais pc : aucune exception", !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
+      } finally { await t.ferme(); }
+    };
+    const tel = async () => {
+      const t = await ouvre(null);
+      try {
+        await t.va(`${BASE}/en/settings#notifications`);
+        await t.attends("document.querySelector('[data-essai=un]')", 12000);
+        await dors(1500);
+        await t.clic("document.querySelector('[data-essai=un]')");
+        const vu = await t.attends("document.querySelector('[data-arrivee]')", 8000);
+        if (photos) await t.lis("document.querySelector('[data-essais]').getBoundingClientRect()");
+        await dors(1800);
+        v("les genres se voient", (await t.lis("getComputedStyle(document.querySelector('[data-famille=ami]')).opacity")) === "1");
+        v("tel, sans compte ni alerte : l'essai arrive avec l'animation", vu && (await t.lis("location.pathname.includes('settings')")), [vu, await t.lis("location.href")]);
+        const r = await t.ou("[data-arrivee]");
+        v("tel : elle tient dans l'ecran", r.x > 100 && r.x < 290, r);
+        if (photos) await t.photo(join(photos, "tel-arrivee.png"));
+        v("essais tel : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
+      } finally { await t.ferme(); }
+    };
+    await Promise.all([pc(), tel()]);
+  },
+
+  /* « Ajouter un rappel », site ouvert : dit a l'heure, une fois, meme « Nouveaux episodes » coupe.
+     L'heure vient d'AniList : la reponse est simulee (episode 28 de Frieren dans 22 s). */
+  async rappel() {
+    const t = await ouvre(8, { pc: true });
+    try {
+      const T = Math.floor(Date.now() / 1000) + 22;
+      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const f=window.fetch;window.fetch=async(u,o)=>{const b=String(o?.body||"");if(!/graphql/.test(String(u?.url||u))||!/airingSchedules\\(mediaId:154587/.test(b))return f(u,o);window.__lu=(window.__lu||0)+1;return new Response(JSON.stringify({data:{r0:{airingSchedules:[{airingAt:${T}}]}}}),{headers:{"content-type":"application/json"}})};
+        if(!localStorage.getItem('pose')){localStorage.setItem('pose','1');localStorage.setItem('aniscroll:notifPrefs',JSON.stringify({newEpisode:false}));localStorage.setItem('aniscroll:episodeAlerts',JSON.stringify({154587:{mediaId:154587,title:{romaji:'Sousou no Frieren'},coverImage:null,fromEpisode:28,airingAt:${T * 1000},addedAt:Date.now()}}))}})()` });
+      await t.va(`${BASE}/en`);
+      await t.tranche();
+      const ligne = async () => (await db.execute("SELECT ep, sort_le FROM rappels WHERE user_id='boite-8'")).rows.map((r) => `${r.ep}:${r.sort_le}`).join();
+      await dors(9000);
+      v("rappel : range dans la base, pour le site ferme", (await ligne()) === `28:${T * 1000}`, [await ligne(), await t.lis("window.__lu")]);
+      v("rappel : rien avant l'heure", !(await t.lis("!!document.querySelector('[data-arrivee]')")));
+      v("rappel : a l'heure, il arrive tout seul", await t.attends("/28/.test(document.querySelector('[data-arrivee]')?.innerText||'')", 45000));
+      await dors(3000);
+      v("rappel : eteint, une seule ligne", (await t.lis("Object.keys(JSON.parse(localStorage.getItem('aniscroll:episodeAlerts')||'{}')).length")) === 0 && (await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>l.n.cle==='episode:154587:28').length")) === 1);
+      /* La tache passe ensuite : deja dans la cloche. */
+      await t.va(`${BASE}/en`);
+      await dors(5000);
+      v("rappel : rien de plus au rechargement", (await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>/154587/.test(l.n.cle)&&!l.retire).length")) === 1 && !(await t.lis("!!document.querySelector('[data-arrivee]')")));
+      v("rappel : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
+    } finally { await t.ferme(); }
   },
 
   async badges() {

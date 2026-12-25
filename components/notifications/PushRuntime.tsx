@@ -4,17 +4,12 @@ import { useSession } from "next-auth/react";
 import { getLang } from "@/lib/i18n/languagePref";
 import { ajoute, arrivee, enleve, marqueLues } from "@/lib/notifications/boite";
 import { ESSAI } from "@/lib/notifications/essai";
-import { dismissNotice, notify } from "@/lib/notifications/noticeStore";
 import { etatPush, PUSH_EVENT, reprends, siDeconnecte, verifie } from "@/lib/notifications/push";
-import { pageDe } from "@/lib/notifications/textes";
 import type { Notif } from "@/lib/notifications/types";
 import { toutes } from "@/lib/notifications/boite";
-import { aTaille, fondDe } from "@/lib/notifications/style";
+import { afficheDe, fondDe } from "@/lib/notifications/style";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { getDataSaver } from "@/lib/prefs/dataSaver";
-import { getTitlePref } from "@/lib/prefs/titlePref";
-import BoutonsNotif from "./BoutonsNotif";
-import CarteNotif from "./CarteNotif";
 import PropositionPush from "./PropositionPush";
 
 export const BIENVENUE = "bienvenue:1";
@@ -32,7 +27,7 @@ async function appuiEnAttente(): Promise<{ lien: string; cle?: string } | null> 
   return Date.now() - a.t < 120_000 ? a : null;
 }
 
-/** Montre la carte quand le site est ouvert, suit l'appui sur une alerte du systeme,
+/** Montre la notification quand le site est ouvert (ArriveeNotif), suit l'appui sur une alerte du systeme,
     accueille une premiere visite et tient l'abonnement en vie. Monte par _app. */
 export default function PushRuntime() {
   const router = useRouter();
@@ -57,32 +52,6 @@ export default function PushRuntime() {
         })
         .catch(() => {});
     };
-    const montre = (n: Notif) => {
-      const id = `notif:${n.cle}`;
-      const suivie = () => {
-        dismissNotice(id);
-        marqueLues([n.cle]);
-      };
-      const finie = () => {
-        dismissNotice(id);
-        enleve([n.cle]);
-      };
-      notify.message("", {
-        id,
-        duration: 9000,
-        carte: (
-          <CarteNotif
-            notif={n}
-            langue={getLang()}
-            pref={getTitlePref() === "en" ? "english" : "romaji"}
-            arrive
-            lien={pageDe(n)}
-            onAppui={suivie}
-            actions={<BoutonsNotif n={n} langue={getLang()} onSuivie={suivie} onFini={finie} />}
-          />
-        ),
-      });
-    };
     const recu = (e: MessageEvent) => {
       const d = e.data;
       if (d?.type === "ouvre" && typeof d.lien === "string") {
@@ -91,8 +60,7 @@ export default function PushRuntime() {
         va(d.lien);
       }
       if (d?.type === "notif") {
-        arrivee(d.notif as Notif);
-        if (d.montre) montre(d.notif as Notif);
+        arrivee(d.notif as Notif, !!d.montre);
       }
     };
     suis();
@@ -149,7 +117,12 @@ export default function PushRuntime() {
     const id = window.setTimeout(() => {
       void import("./Cloche");
       for (const { n } of toutes().filter((l) => !l.retire).slice(0, 4))
-        for (const src of [aTaille(n.oeuvre?.affiche, 252, 360), fondDe(n.oeuvre?.banniere)]) if (src) new Image().src = src;
+        for (const { src, srcSet } of [afficheDe(n.oeuvre?.affiche, 84, 120), { src: fondDe(n.oeuvre?.banniere) }] as { src?: string; srcSet?: string }[]) {
+          if (!src) continue;
+          const i = new Image();
+          if (srcSet) i.srcset = srcSet;
+          i.src = src;
+        }
     }, 2500);
     return () => window.clearTimeout(id);
   }, []);

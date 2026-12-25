@@ -38,7 +38,7 @@ function propre(n: any): Notif | null {
   const o = oeuvre(n.oeuvre);
   if (!o || ["ami", "accueil"].includes(familleDe(genre))) return null;
   const avant = oeuvre(n.avant);
-  return { cle: "", genre, creeLe: 0, oeuvre: o, ep: entier(n.ep), n: entier(n.n), ...(avant ? { avant: { id: avant.id, titre: avant.titre } } : {}) };
+  return { cle: "", genre, creeLe: 0, oeuvre: o, ep: entier(n.ep), n: entier(n.n), ...(n.rappel === true ? { rappel: true } : {}), ...(avant ? { avant: { id: avant.id, titre: avant.titre } } : {}) };
 }
 const moment = (x: unknown, now: number) => (typeof x === "number" && x > now - GARDE_MS ? Math.min(Math.floor(x), now) : null);
 
@@ -162,23 +162,22 @@ const menage = (userId: string, now: number) => [
 ];
 
 /** Une notification ecrite par le serveur. `de` = l'identifiant interne d'un ami. */
-export async function depose(userId: string, n: Notif, o: { de?: string; retire?: number | null } = {}): Promise<void> {
+type Depot = { de?: string; retire?: number | null; /** Deja la, meme lue ou enlevee : ne pas y toucher. */ siAbsente?: boolean };
+export const depose = (userId: string, n: Notif, o: Depot = {}) => deposeTout(userId, [{ n, ...o }]);
+export async function deposeTout(userId: string, l: ({ n: Notif } & Depot)[]): Promise<void> {
   const db = await notifsDb();
   if (!db) return;
-  const { cle, genre, creeLe, luLe, ...d } = n;
   const now = Date.now();
-  await db.batch(
-    [
-      {
-        sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-              ON CONFLICT(user_id, cle) DO UPDATE SET genre = excluded.genre, donnees = excluded.donnees, cree_le = excluded.cree_le,
-                lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj`,
-        args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now],
-      },
-      ...menage(userId, now),
-    ],
-    "write",
-  );
+  await db.batch([...l.map((x) => depot(userId, x, now)), ...menage(userId, now)], "write");
+}
+function depot(userId: string, { n, ...o }: { n: Notif } & Depot, now: number) {
+  const { cle, genre, creeLe, luLe, ...d } = n;
+  return {
+    sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(user_id, cle) DO ${o.siAbsente ? "NOTHING" : `UPDATE SET genre = excluded.genre, donnees = excluded.donnees, cree_le = excluded.cree_le,
+            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj`}`,
+    args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now],
+  };
 }
 
 export async function retireDeBoite(userId: string, cle: string): Promise<void> {

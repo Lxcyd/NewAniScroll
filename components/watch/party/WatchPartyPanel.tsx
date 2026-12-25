@@ -462,7 +462,7 @@ function ActiveRoom({ party, onClose }: { party: PartyContext; onClose?: () => v
       {/* Chat log — messages flow bottom→top; a scrollbar appears when full. */}
       <div
         ref={logRef}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-3 scrollbar-thin scrollbar-thumb-white/15 scrollbar-thumb-rounded"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
       >
         <div className="flex min-h-full flex-col justify-end space-y-2">
           {chat.length === 0 && (

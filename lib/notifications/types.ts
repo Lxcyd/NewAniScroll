@@ -66,6 +66,8 @@ export type Notif = {
   ami?: Ami;
   /** Adresse relative, quand elle ne se deduit pas du reste (salon, demande d'ami). */
   lien?: string;
+  /** Demandee par « Ajouter un rappel » : montree meme si ce genre est eteint. */
+  rappel?: boolean;
   /** Fausse notification, pour essayer (tools/notifs, « Envoyer un essai »). */
   test?: boolean;
 };

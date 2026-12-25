@@ -3,6 +3,7 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
+import { menuOuvert } from "@/lib/notifications/arrivees";
 import { enleve, marqueLues, remets, type Ligne } from "@/lib/notifications/boite";
 import { proposePush, VEUT } from "@/lib/notifications/push";
 import { COULEURS } from "@/lib/notifications/style";
@@ -37,6 +38,11 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
   const [filtre, setFiltre] = useState<Filtre>("tout");
   const [filtres, setFiltres] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+    menuOuvert(true);
+    return () => menuOuvert(false);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     setFiltre("tout");

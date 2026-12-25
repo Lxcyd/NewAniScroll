@@ -406,144 +406,6 @@ html.as-vt-commit .as-route-skeleton {
   100% { transform: scale(1); }
 }
 
-/* Hide ALL scrollbars site-wide (vertical + horizontal) while keeping the
-   scroll behavior intact. Targets:
-   - WebKit (Chrome / Edge / Safari) via ::-webkit-scrollbar
-   - Firefox via `scrollbar-width: none`
-   - IE / legacy Edge via `-ms-overflow-style: none`
-   Applied to html, body, and every descendant so nested scrollable panels
-   (subtitle picker, mobile carousels, etc.) are clean too. Scroll itself
-   still works — wheel, touchpad, keyboard, programmatic — only the visible
-   track/thumb chrome is suppressed. */
-html,
-body,
-*::-webkit-scrollbar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-*::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-/* Barre verticale des menus et panneaux (souris seulement) : fine et pale au
-   repos, plus visible quand la souris entre dans le panneau, rose quand on la
-   tient. 14 px de zone de prise pour 6 px dessines (bordure transparente),
-   poignee de 40 px minimum, decollee des coins arrondis par la marge du rail.
-   height: 0 garde les barres horizontales (carrousels) cachees. La page
-   elle-meme reste sans barre : html/body portent `scrollbar-width: none`, qui
-   l'emporte sur ::-webkit-scrollbar depuis Chrome 121. Firefox inchange. */
-@media (hover: hover) and (pointer: fine) {
-  *::-webkit-scrollbar {
-    display: block;
-    width: 14px;
-    height: 0;
-  }
-  *::-webkit-scrollbar-track {
-    background: transparent;
-    margin: 10px 0;
-  }
-  *::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 99px;
-    min-height: 40px;
-    border: 4px solid transparent;
-    background-clip: padding-box;
-  }
-  *:hover::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.26);
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-thumb:hover {
-    border-width: 3px;
-    background: rgba(255, 255, 255, 0.42);
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-thumb:active {
-    border-width: 3px;
-    background: #e8456b;
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-}
-
-/* La barre de la page collée au contenu (components/PageScrollbar.tsx).
-   Le rail fait 16 px de large (zone de survol et de prise), la poignée en
-   dessine 6 ; invisible tant qu'on ne défile pas et qu'on ne le survole pas. */
-.as-page-rail {
-  position: fixed;
-  /* Centrée entre le bord de l'écran et les cartes flottantes du coin
-     (`fixed right-6`, 24 px) : milieu de la poignée à 12 px du bord. */
-  right: 4px;
-  z-index: 40;
-  width: 16px;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-.as-page-rail[data-on] {
-  opacity: 1;
-}.as-page-thumb {
-  position: absolute;
-  top: 0;
-  left: 5px;
-  width: 6px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.3);
-  cursor: grab;
-  transition: left 0.15s ease, width 0.15s ease, background-color 0.15s ease;
-}
-.as-page-rail:hover .as-page-thumb,
-.as-page-rail[data-drag] .as-page-thumb {
-  left: 4px;
-  width: 8px;
-  background: rgba(255, 255, 255, 0.5);
-}
-.as-page-rail[data-drag] .as-page-thumb {
-  background: rgba(255, 255, 255, 0.62);
-  cursor: grabbing;
-}
-
-/* Exception: the fullscreen score-grid pan canvas WANTS a visible scrollbar so
-   it's obvious you can scroll/drag through a long franchise. Re-enable a slim,
-   themed track/thumb here, overriding the site-wide hide above.
-
-   `.as-scroller` est le meme habillage, ouvert a qui en a besoin ailleurs (la
-   frise des annees du profil). Meme regle et pas une copie : deux barres qui se
-   ressemblent « presque » se remarquent plus qu'une barre partagee. */
-/* Firefox seulement : pose partout, `scrollbar-width` eteint l'habillage WebKit. */
-@supports not selector(::-webkit-scrollbar) {
-.score-pan-scroller,
-.as-scroller {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-}
-}
-.score-pan-scroller::-webkit-scrollbar,
-.as-scroller::-webkit-scrollbar {
-  display: block;
-  width: 11px;
-  height: 11px;
-}
-.score-pan-scroller::-webkit-scrollbar-thumb,
-.as-scroller::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-.score-pan-scroller::-webkit-scrollbar-thumb:hover,
-.as-scroller::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.38);
-  background-clip: padding-box;
-}
-.score-pan-scroller::-webkit-scrollbar-corner,
-.as-scroller::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
 /* ── Panneau d'episodes du lecteur ────────────────────────────────────
    Ce qui reste ici est ce que Tailwind ne sait pas exprimer : une regle de
    keyframes, et un pseudo-element. Tout l'habillage de la barre d'outils est
@@ -1683,10 +1545,6 @@ button {
   top: -100%;
 }
 
-.cust-scroll {
-  @apply scrollbar-thin scrollbar-thumb-white/10 scrollbar-thumb-rounded;
-  /* scrollbar-gutter: stable; */
-}
 
 .chapter-button {
   @apply h-auto w-20 scale-100 rounded-full border-[1px] text-center md:w-40 md:scale-90 md:rounded-3xl md:border-2 md:p-3 md:text-2xl;
@@ -4813,32 +4671,6 @@ html.as-dragging .as-nudge {
   }
 }
 
-/* LA BARRE DE DEFILEMENT D'UN WIDGET, reprise de la page d'info.
-
-   Les barres sont cachees partout sur le site (cf. plus haut) ; la grille des
-   notes en fait deja l'exception, parce qu'il faut y voir qu'on peut se
-   deplacer. Un widget qui deborde est exactement le meme cas, donc le meme
-   habillage — juste plus fin, 8 px au lieu de 11, la carte etant petite. */
-/* Firefox seulement : pose partout, `scrollbar-width` eteint l'habillage WebKit. */
-@supports not selector(::-webkit-scrollbar) {
-.as-widget-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-}
-}
-/* Au doigt, un simple repere fin : rien a attraper dans une si petite carte. A la
-   souris, l'habillage commun (`*::-webkit-scrollbar`, plus haut). */
-@media (pointer: coarse) {
-  .as-widget-scroll::-webkit-scrollbar {
-    display: block;
-    width: 6px;
-  }
-  .as-widget-scroll::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.22);
-    border-radius: 8px;
-  }
-}
-
 /* ══════════════════════════════════════════════════════════════════════════
    BADGES — jetons, constellations, et la notification d'achievement.
 
@@ -6193,7 +6025,6 @@ body.as-sticky-page { overflow-x: clip; }
   display: flex; flex-direction: column; gap: 1px;
   background: #1c1c2a; border: 1px solid rgba(255,255,255,.1);
   box-shadow: 0 8px 24px rgba(0,0,0,.5);
-  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
 }
 .as-list-opt {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 7px;
@@ -6338,7 +6169,7 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-head.has-pills .as-sfp-hl { min-height: 30px; }
 .as-sfp-activewrap { flex: 1; min-width: 0; margin: 3px 10px 0; height: 24px; overflow: hidden; transition: height .3s cubic-bezier(.22,1,.36,1); }
 .as-sfp-active { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px; }
-.as-sfp-active.is-open { max-height: 160px; overflow-y: auto; scrollbar-width: thin; }
+.as-sfp-active.is-open { max-height: 160px; overflow-y: auto; }
 /* Même pastille que les filtres inactifs du panneau (20/11/2026, Luc) : gris
    au repos, teinté rose au survol, pas de contour après un clic. */
 .as-sfp-more { flex: none; display: inline-flex; align-items: center; height: 24px; line-height: 1; padding: 0 10px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.6); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
@@ -6349,7 +6180,7 @@ body.as-sticky-page { overflow-x: clip; }
    (padding 4/6 au lieu de 5/5), la croix reste au milieu de la pastille. */
 .as-sfp-active .as-sfp-chip { padding: 4px 10px 6px; font-size: 12px; box-shadow: none; }
 .as-sfp-active .as-sfp-chip svg { opacity: .7; transform: translateY(1px); }
-.as-sfp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 4px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.as-sfp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 4px; }
 .as-sfp-sec { padding: 14px 18px 12px; }
 .as-sfp-sec.is-tight { padding: 5px 18px; }
 /* Année · Ma note · Épisodes : un bloc unique, un trait entre les catégories (20/11). */
@@ -6426,7 +6257,7 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-dds-search input::placeholder { color: rgba(255,255,255,.35); }
 .as-sfp-dds-search button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: rgba(255,255,255,.5); }
 .as-sfp-dds-search button:hover { color: #fff; background: rgba(255,255,255,.1); }
-.as-sfp-ddscroll { contain: layout paint; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.as-sfp-ddscroll { contain: layout paint; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
 .as-sfp-ddscroll .as-sfp-chip { max-width: 100%; }
 .as-sfp-chipn { font-size: 10.5px; font-weight: 700; opacity: .45; font-variant-numeric: tabular-nums; }
 /* Les pastilles compactes (21/11/2026, Luc, proposition 02). Un peu plus
@@ -6489,7 +6320,7 @@ body.as-sticky-page { overflow-x: clip; }
 .as-lm-slider { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px; background: rgba(255,255,255,.12); transition: transform .22s cubic-bezier(.22,1,.36,1); }
 .as-lm-tabs button { position: relative; z-index: 1; padding: 7px 8px; border-radius: 9px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.4); transition: color .15s; }
 .as-lm-tabs button[aria-selected="true"] { color: #fff; }
-.as-lm-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; touch-action: pan-y; }
+.as-lm-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; display: flex; flex-direction: column; gap: 7px; touch-action: pan-y; }
 .as-lm-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 8px; border-radius: 12px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); transition: border-color .15s, background .15s, opacity .15s; }
 .as-lm-item { transition: transform .2s cubic-bezier(.22,1,.36,1); will-change: transform; }
 .as-lm-row.is-dragging { border-color: rgba(233,69,96,.55); background: #22202c; box-shadow: 0 12px 28px rgba(0,0,0,.5); cursor: grabbing; }
@@ -6689,10 +6520,9 @@ body.as-sticky-page { overflow-x: clip; }
    (hauteur posée par ListManager). flex 0 1 auto : sous le max-height de la
    feuille, le corps rétrécit encore et défile. */
 .as-lm-body { flex: 0 1 auto; min-height: 0; display: block; overflow-x: hidden; }
-.as-lm-body.is-sized { transition: height .32s cubic-bezier(.22,1,.36,1), scrollbar-color .3s ease; }
-/* Pendant que la hauteur glisse : ni défilement ni barre. Ensuite la barre
-   revient en fondu (scrollbar-color part du transparent). */
-.as-lm-body.is-resizing { overflow-y: hidden; scrollbar-color: transparent transparent; }
+.as-lm-body.is-sized { transition: height .32s cubic-bezier(.22,1,.36,1); }
+/* Pendant que la hauteur glisse : ni défilement ni barre (sa place reste, styles/scrollbar.css). */
+.as-lm-body.is-resizing { overflow-y: hidden; }
 .as-lm-pane { display: flex; flex-direction: column; gap: 7px; }
 .as-lm-pane.from-right { animation: as-lm-pane-r .3s cubic-bezier(.22,1,.36,1); }
 .as-lm-pane.from-left { animation: as-lm-pane-l .3s cubic-bezier(.22,1,.36,1); }
@@ -7193,14 +7023,18 @@ html[data-dock-moyen] .as-settings-bar {
   color: #14151c;
   background: var(--c);
 }
-/* La corbeille : `--ouvre` va de 0 a 1 avec le geste (Glisse). */
-.as-couvercle {
-  transform-origin: 20px 6px;
-  transform: translateY(calc(var(--ouvre, 0) * -1.6px)) rotate(calc(var(--ouvre, 0) * 7deg));
+@media (pointer: coarse) {
+  [data-essais] button {
+    min-height: 44px;
+  }
 }
-[data-corbeille][data-arme] .as-couvercle {
-  transform: translateY(-3px) rotate(17deg);
-  transition: transform 0.3s cubic-bezier(0.34, 1.8, 0.5, 1);
+/* Une image de carte (CarteNotif, Photo) : en fondu, `--la` = son opacite une fois la. */
+.as-photo {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.as-photo[data-la] {
+  opacity: var(--la, 1);
 }
 /* La langue d'un anime, au-dessus de ses episodes (components/anime/v2/Episodes). */
 .as-langue {

@@ -106,7 +106,7 @@ import { recordWatchToday } from "@/lib/stats/streak";
 import { serverToHost } from "@/lib/hostRegistry";
 import { useTranslation } from "react-i18next";
 import { FULL_MEDIA_QUERY } from "@/lib/anilist/fullMediaQuery";
-import { ouCarte, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream } from "@/lib/watch/sourcePrefetch";
+import { ouCarte, getPrefetchedSource, sourceKey, setPrefetchedSource, clearPrefetchedSourcesFor, getPlannedServer, isPlannedVerified, getPlannedFailures, resolveSource, sourceEnVol, warmStream, mesureDebit } from "@/lib/watch/sourcePrefetch";
 import { preconnectOrigin, preconnecteLecteur, playbackUrl } from "@/lib/watch/streamUrl";
 import { prechargeManifeste } from "@/lib/watch/hlsPreload";
 import { prechargeNatif } from "@/lib/watch/nativeHls";
@@ -983,6 +983,52 @@ export default function Watch({
     [info?.id, info?.idMal, info?.title, epiNumber, dub, pickNextServer],
   );
 
+  /* Le serveur du lecteur en cours est trop lent (lib/watch/serveurLent) : les
+     deux suivants de la MEME langue sont mesures sur le segment a jouer, et le
+     premier qui tient la HD prend la place. Une fois par episode : revenir a la
+     main sur le lecteur lent ne le fait pas quitter. Pas en watch party, ou l'hote
+     choisit. Le lecteur quitte n'est pas « en echec » : si l'autre lache, on y
+     revient, en qualite reduite, plutot que de changer de langue. */
+  const rapideRef = useRef("");
+  const enPartyRef = useRef(false); // pose plus bas, avec `party`
+  const chercheRapide = useCallback(
+    async (id, { at, bps }) => {
+      const ici = () => (episodeCourantRef.current || []).slice(0, 2).join(":");
+      const cle = ici();
+      if (!info?.id || !epiNumber || enPartyRef.current || rapideRef.current === cle) return false;
+      rapideRef.current = cle;
+      const langue = getServer(id)?.lang;
+      const candidats = [];
+      const apres = [];
+      while (candidats.length < 2 && apres.length < 8) {
+        const n = pickNextServer(id, { apres });
+        if (!n) break;
+        apres.push(n);
+        if (getServer(n)?.lang === langue) candidats.push(n);
+      }
+      const mesures = await Promise.all(
+        candidats.map(async (server) => {
+          const data = await resolveSource(
+            { aniId: info.id, episode: parseInt(epiNumber), server, sub: dub ? "dub" : "sub", mediaMeta: { idMal: info?.idMal ?? null } },
+            { priority: "high" },
+          ).catch(() => null);
+          const m = data && (await mesureDebit(data, at));
+          diag("serveur-lent-essai", { server, bps: Math.round(m?.bps || 0), besoin: Math.round(m?.besoin || 0) });
+          // `besoin` est une pointe : 80 % laissent encore de la marge sur la moyenne.
+          return m && m.bps >= m.besoin * 0.8 && m.bps > 2 * bps ? server : null;
+        }),
+      );
+      const vers = mesures.find(Boolean);
+      // Parti ailleurs entre-temps, ou change de lecteur a la main.
+      if (!vers || activeServerRef.current !== id || ici() !== cle) return false;
+      basculeVoulueRef.current = true; // l'annonce est ci-dessous
+      notify(t("player.serveurLentBascule", { to: getServer(vers)?.name || vers }), { id: "serveur-lent", duration: 6000 });
+      setActiveServer(vers);
+      return true;
+    },
+    [info?.id, info?.idMal, epiNumber, dub, pickNextServer, t],
+  );
+
   /* L'episode SUIVANT, prepare jusqu'au flux.
      La source etait deja resolue cinq secondes apres le demarrage, mais c'est
      le poste le moins cher : ce qui coute, c'est l'extraction de l'embed puis
@@ -1413,6 +1459,7 @@ export default function Watch({
     myUserId,
     { onSelfRemoved: handleSelfRemoved, onJoinRejected: handleJoinRejected }
   );
+  enPartyRef.current = !!party;
   useEffect(() => {
     if (partyRoomId) {
       setPartyPanelHidden(false);
@@ -3426,6 +3473,7 @@ export default function Watch({
               diag("doute", { server: server.id, raison });
               prewarmNext(server.id);
             }}
+            onTropLent={(m) => chercheRapide(server.id, m)}
             onPrepareNextEpisode={() => prepareEpisode(nextEp?.number)}
             onFirstFrame={() => {
               premiereImageRef.current = true;
@@ -3491,7 +3539,7 @@ export default function Watch({
     // (which changes on every chat/presence update) — otherwise the player
     // rebuilds on each message, restarting playback and breaking sync.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, fetchStreamSource, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
+  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, chercheRapide, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, fetchStreamSource, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
 
   // ── Render ───────────────────────────────────────────────────
   // The Watch-Party panel. Rendered in two places: on mobile it sits in the

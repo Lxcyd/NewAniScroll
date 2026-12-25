@@ -10,6 +10,7 @@ import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import { getEpisodeAlerts } from "@/lib/prefs/episodeAlerts";
 import { getNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { faits, FIN_JOURS, type Entree, type Fiche, type Suite, type Suivi } from "./regles";
+import { heureDe, lisHeure } from "./heures";
 import { grandeAffiche } from "./style";
 import type { Notif } from "./types";
 
@@ -47,23 +48,28 @@ async function anilist(query: string, variables: object): Promise<any | null> {
 const date = (d: any): number | null => (d?.year && d?.month && d?.day ? Date.UTC(d.year, d.month - 1, d.day) : null);
 
 /* ── Les diffusions ── */
-const AIR = "aniscroll:notifCache:v3";
+const AIR = "aniscroll:notifCache:v4";
 const AIR_MS = 15 * 60_000;
-type Air = [number, Fiche, string | null];
-const CHAMPS = "id status episodes bannerImage startDate{year month day} endDate{year month day} nextAiringEpisode{episode}";
+/** Le prochain episode : son numero, son heure (ms). */
+type Prochain = [number, number];
+type Air = [number, Fiche, string | null, Prochain | null];
+type Diffusions = { l: Air[]; /** L'heure de sortie d'un episode rappele, par anime. */ rappels: Record<number, number | null> };
+const AUCUNE: Diffusions = { l: [], rappels: {} };
+const CHAMPS = "id status episodes bannerImage startDate{year month day} endDate{year month day} nextAiringEpisode{episode airingAt}";
 
-async function diffusions(enCours: number[], aVoir: number[]): Promise<Air[]> {
-  if (!enCours.length && !aVoir.length) return [];
-  const cle = `${[...enCours].sort((a, b) => a - b)}|${[...aVoir].sort((a, b) => a - b)}`;
+async function diffusions(enCours: number[], aVoir: number[], suivis: { id: number; ep: number }[]): Promise<Diffusions> {
+  if (!enCours.length && !aVoir.length && !suivis.length) return AUCUNE;
+  const cle = `${[...enCours].sort((a, b) => a - b)}|${[...aVoir].sort((a, b) => a - b)}|${suivis.map((s) => `${s.id}:${s.ep}`).sort()}`;
   const c = lis("sessionStorage", AIR);
-  if (c?.cle === cle && Date.now() - c.a < AIR_MS) return c.l;
+  // Un episode est sorti depuis : on redemande, il a pu etre repousse.
+  if (c?.cle === cle && Date.now() - c.a < AIR_MS && !(prochaine(c, c.a) <= Date.now())) return c;
   const d = new Date(Date.now() - (FIN_JOURS + 1) * JOUR);
   const bloc = (nom: string, ids: string, filtre: string) => `${nom}:Page(perPage:50){media(id_in:${ids},type:ANIME,${filtre}){${CHAMPS}}}`;
   const r = await anilist(
-    `query($c:[Int],$p:[Int],$t:[Int],$d:FuzzyDateInt){${bloc("a", "$c", "status:RELEASING")} ${bloc("b", "$p", "status:RELEASING,sort:START_DATE_DESC")} ${bloc("f", "$t", "status:FINISHED,endDate_greater:$d")}}`,
+    `query($c:[Int],$p:[Int],$t:[Int],$d:FuzzyDateInt){${bloc("a", "$c", "status:RELEASING")} ${bloc("b", "$p", "status:RELEASING,sort:START_DATE_DESC")} ${bloc("f", "$t", "status:FINISHED,endDate_greater:$d")} ${suivis.slice(0, 40).map((s, i) => `r${i}:${heureDe(s.id, s.ep)}`).join(" ")}}`,
     { c: enCours, p: aVoir, t: [...enCours, ...aVoir], d: d.getUTCFullYear() * 10_000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate() },
   );
-  if (!r) return [];
+  if (!r) return AUCUNE;
   const l: Air[] = [...(r.a?.media ?? []), ...(r.b?.media ?? []), ...(r.f?.media ?? [])].map((m: any) => [
     Number(m.id),
     {
@@ -74,10 +80,20 @@ async function diffusions(enCours: number[], aVoir: number[]): Promise<Air[]> {
       fin: date(m.endDate),
     },
     m.bannerImage ?? null,
+    m.nextAiringEpisode?.airingAt ? [m.nextAiringEpisode.episode, m.nextAiringEpisode.airingAt * 1000] : null,
   ]);
-  ecris("sessionStorage", AIR, { cle, a: Date.now(), l });
-  return l;
+  const rappels = Object.fromEntries(suivis.slice(0, 40).map((s, i) => [s.id, lisHeure(r[`r${i}`])]));
+  ecris("sessionStorage", AIR, { cle, a: Date.now(), l, rappels });
+  return { l, rappels };
 }
+/** La premiere sortie attendue apres `t` ; Infinity = aucune. */
+function prochaine(d: Diffusions, t: number): number {
+  return Math.min(Infinity, ...[...d.l.map((x) => x[3]?.[1]), ...Object.values(d.rappels ?? {})].filter((x): x is number => x != null && x > t));
+}
+/** Quand regarder a nouveau, page ouverte : a la prochaine sortie. */
+export let prochaineSortie = Infinity;
+/** Les heures que la derniere lecture d'AniList a donnees aux rappels. */
+export let heuresRappels: Record<number, number | null> = {};
 
 /* ── Les suites ── */
 const SUITES = "aniscroll:ici:suites";
@@ -135,19 +151,25 @@ export function entreesLocales(): Entree[] {
 export async function computeNotifications(entrees = entreesLocales(), maintenant = Date.now()): Promise<Notif[]> {
   const reglages = getNotifPrefs();
   const suivis: Suivi[] = Object.values(getEpisodeAlerts()).map((a) => ({
-    depuis: a.fromEpisode ?? 1,
+    ep: a.fromEpisode ?? 1,
+    sortLe: null,
     oeuvre: { id: a.mediaId, titre: { english: a.title?.english, romaji: a.title?.romaji }, affiche: grandeAffiche(a.coverImage), banniere: null },
   }));
   const ids = (s: string) => entrees.filter((e) => e.statut === s).map((e) => e.oeuvre.id);
-  const enCours = reglages.newEpisode || reglages.complete ? [...new Set([...ids("CURRENT"), ...suivis.map((s) => s.oeuvre.id)])] : [];
+  const enCours = reglages.newEpisode || reglages.complete ? ids("CURRENT") : [];
   const aVoir = reglages.planned || reglages.complete ? ids("PLANNING") : [];
   const finis = entrees.filter((e) => e.statut === "COMPLETED").sort((a, b) => (b.activite ?? 0) - (a.activite ?? 0)).map((e) => e.oeuvre.id);
   const [air, suites] = await Promise.all([
-    diffusions(enCours, aVoir),
+    diffusions(enCours, aVoir, suivis.map((s) => ({ id: s.oeuvre.id, ep: s.ep }))),
     reglages.nextSeason || reglages.announced || reglages.oldSequel ? suitesDe(finis) : new Map<number, Suite | null>(),
   ]);
-  const banniere = new Map(air.map(([id, , b]) => [id, b]));
-  const notes = faits({ entrees, suivis, fiches: new Map(air.map(([id, f]) => [id, f])), suites, reglages, maintenant });
+  prochaineSortie = prochaine(air, maintenant);
+  heuresRappels = air.rappels;
+  for (const s of suivis) s.sortLe = air.rappels[s.oeuvre.id] ?? null;
+  /* L'heure est passee, AniList n'a pas encore tourne la page : l'episode est sorti. */
+  const fiches = new Map(air.l.map(([id, f, , p]) => [id, p && p[1] <= maintenant ? { ...f, sortis: p[0] } : f]));
+  const banniere = new Map(air.l.map(([id, , b]) => [id, b]));
+  const notes = faits({ entrees, suivis, fiches, suites, reglages, maintenant });
   for (const n of notes) if (n.oeuvre && !n.oeuvre.banniere) n.oeuvre = { ...n.oeuvre, banniere: banniere.get(n.oeuvre.id) ?? null };
   return notes;
 }

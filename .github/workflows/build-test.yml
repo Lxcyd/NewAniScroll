@@ -49,6 +49,9 @@ jobs:
         # doigt) ou un nouveau flou en direct, premiere cause de lag sur iPhone.
         run: node tools/checks/check-mobile.mjs
 
+      - name: Un element, un fichier (docs/COMPOSANTS.md)
+        run: node tools/checks/check-composants.mjs
+
       - name: Graphe des ecrans a jour (docs/mobile/SITE.md)
         # Echoue si une page, une redirection ou un panneau n'est pas dans le
         # graphe : un ecran oublie n'est jamais verifie sur mobile.
@@ -78,6 +81,12 @@ jobs:
         run: npx --yes tsx tools/checks/check-accueil.ts
       - name: Ce que la cloche signale
         run: npx --yes tsx tools/checks/check-notifs.ts
+
+      - name: Quand un serveur video est trop lent (lib/watch/serveurLent.ts)
+        run: npx --yes tsx tools/checks/check-serveur-lent.ts
+
+      - name: L'envoi des rappels d'episode (lib/notifications/envoiRappels.ts)
+        run: npx --yes tsx tools/checks/check-rappels.ts
 
       - name: Synchronisation entre deux appareils (lib/list/cloudSync.ts)
         # Echoue si une copie perimee peut de nouveau effacer l'ajout d'un autre

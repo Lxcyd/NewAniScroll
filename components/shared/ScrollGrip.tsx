@@ -4,7 +4,7 @@ import { useEffect, useRef, type RefObject } from "react";
  * La poignee de defilement d'une liste, AU DOIGT (23/12/2026, Luc : la barre passait
  * sur les boutons et ne s'attrapait pas). iOS ne laisse ni styler ni saisir la
  * sienne : on la cache, et celle-ci se tire. A la souris c'est la vraie barre
- * (globals.css, `*::-webkit-scrollbar`), et ceci reste cache.
+ * (styles/scrollbar.css), et ceci reste cache.
  *
  * A rendre juste APRES la liste, qui porte la classe `as-grip-host` : elle y gagne la
  * place reservee a droite. Rien ne passe par React pendant le geste.

@@ -266,7 +266,6 @@ export default function Overview({ info }: Props) {
                 )}
               </div>
               <div
-                className={styles.customScroll}
                 style={{
                   ...tStyles.detailsCard,
                   flex: 1,
@@ -326,7 +325,6 @@ export default function Overview({ info }: Props) {
             >
               <div className="as-blur-h2" style={tStyles.secKicker}>{t("anime.sectionExternalSites")}</div>
               <div
-                className={styles.customScroll}
                 style={{
                   ...tStyles.detailsCard,
                   flex: 1,

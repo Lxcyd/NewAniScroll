@@ -26,3 +26,11 @@ export const fondDe = (url: string | null | undefined): string | undefined => {
 };
 /** AniList range la meme affiche en 230 et en 460 px de large. */
 export const grandeAffiche = (url?: string | null) => url?.replace("/cover/medium/bx", "/cover/large/bx") || null;
+
+/** L'affiche a la taille d'une carte (84 x 120). Chez AniList, la moyenne (40 Ko au lieu de
+    136), la grande pour les ecrans a 3 pixels par point ; ailleurs, le service de tailles. */
+export function afficheDe(url: string | null | undefined, l: number, h: number): { src?: string; srcSet?: string } {
+  if (!url || !/\/cover\/(?:large|medium)\//.test(url)) return { src: aTaille(url, l * 3, h * 3) };
+  const [moyenne, grande] = ["medium", "large"].map((t) => url.replace(/\/cover\/(?:large|medium)\//, `/cover/${t}/`));
+  return { src: moyenne, srcSet: `${moyenne} 2.5x, ${grande} 3x` };
+}

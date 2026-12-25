@@ -1,5 +1,6 @@
 import "@/lib/fonts";
 import "../styles/globals.css";
+import "../styles/scrollbar.css";
 import "react-loading-skeleton/dist/skeleton.css";
 /* Tout le CSS propre au telephone, dans son fichier (cf. docs/mobile/README.md) :
    chaque regle y est sous une media query mobile, le PC ne le lit pas. */
@@ -20,6 +21,8 @@ import { unixTimestampToRelativeTime } from "@/lib/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
+import { useArrivee, useEnScene } from "@/lib/notifications/arrivees";
+import { usePlayerSurface } from "@/lib/notifications/playerSurface";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
 import PagesGardees from "@/components/mobile/PagesGardees";
 import { videVieuxCache } from "@/lib/mobile/cacheNeuf";
@@ -102,6 +105,7 @@ const AchievementToast = dynamic(
 );
 /* Squelette de navigation vers une page de lecture, et les prechauffages de
    donnees (fiche, profil, pages du menu). Rien a rendre avant une navigation. */
+const ArriveeNotif = dynamic(() => import("@/components/notifications/ArriveeNotif"), { ssr: false });
 const RouteSkeleton = dynamic(
   () => import("@/components/shared/RouteSkeleton"),
   { ssr: false },
@@ -370,8 +374,27 @@ function BadgesBootstrap() {
  */
 function AchievementGate() {
   const ach = useAchievement();
-  if (!ach) return null;
+  const occupe = useEnScene();
+  if (!ach || occupe) return null;
   return <AchievementToast />;
+}
+
+/** Une notification qui arrive : la meme scene que les badges, chacun son tour. Rien en plein
+    ecran ni dans un onglet cache : elle attend. */
+function ArriveeGate() {
+  const arrivee = useArrivee();
+  const badge = useAchievement();
+  const enScene = useEnScene();
+  const { active } = usePlayerSurface();
+  const [cache, setCache] = useState(false);
+  useEffect(() => {
+    const lis = () => setCache(document.hidden);
+    lis();
+    document.addEventListener("visibilitychange", lis);
+    return () => document.removeEventListener("visibilitychange", lis);
+  }, []);
+  if (!arrivee || (badge && !enScene)) return null;
+  return <ArriveeNotif a={arrivee} muet={active || (cache && !enScene)} />;
 }
 
 /**
@@ -1011,6 +1034,7 @@ export default function App({
                     vit HORS de <Component> : un badge peut tomber pendant une
                     navigation d'épisode, et elle doit y survivre. */}
                 <AchievementGate />
+                <ArriveeGate />
                 {/* Site-wide anime hover preview. One delegated listener +
                     one portal for every card on the page — see
                     lib/preview/anchor.ts for how a card opts in. */}

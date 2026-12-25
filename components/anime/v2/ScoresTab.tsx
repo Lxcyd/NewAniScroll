@@ -757,7 +757,7 @@ function DragScroller({
   return (
     <div
       ref={boxRef}
-      className="score-pan-scroller"
+      className="as-scroller"
       style={
         centreContent
           ? { ...s.inlineScroller, ...s.inlineScrollerCentred }

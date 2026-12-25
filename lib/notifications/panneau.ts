@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 /**
+ * LE PANNEAU DE DROITE SUR PC. Deux contenus, un seul a la fois : les notifications, et depuis le
+ * 25/12/2026 (essai demande par Luc) les reglages ; ouvrir l'un remplace l'autre.
+ *
  * LE PANNEAU DES NOTIFICATIONS SUR PC (24/12/2026, Luc) : il prend sa place a droite et le
  * site se remet en forme dans la largeur restante (`--as-dock`, styles/globals.css).
  * Il vit hors des pages (_app) : on clique une carte, la page change a gauche, il reste.
@@ -17,8 +20,9 @@ export const LARGEUR = { min: 400, max: 720, office: 480 };
 const SITE_MIN = 800;
 const CLE = "aniscroll:ici:panneau";
 
-type Etat = { ouvert: boolean; largeur: number; /** Par-dessus la page. */ flotte: boolean; cache: boolean };
-const FERME: Etat = { ouvert: false, largeur: LARGEUR.office, flotte: false, cache: false };
+export type Quoi = "notifs" | "reglages";
+type Etat = { ouvert: boolean; quoi: Quoi; largeur: number; /** Par-dessus la page. */ flotte: boolean; cache: boolean };
+const FERME: Etat = { ouvert: false, quoi: "notifs", largeur: LARGEUR.office, flotte: false, cache: false };
 let etat = FERME;
 const ecoutent = new Set<() => void>();
 
@@ -113,9 +117,13 @@ function bascule(la: boolean, change: () => void) {
 }
 
 const mesure = () => ({ largeur: borne(voulue()), flotte: window.innerWidth < SITE_MIN + LARGEUR.office });
-export const ouvrePanneau = () => bascule(true, () => pose({ ouvert: true, ...mesure() }));
+export function ouvrePanneau(quoi: Quoi = "notifs") {
+  if (etat.quoi !== quoi) pose({ quoi }); // tout de suite : le contenu se dessine pendant qu'il glisse
+  ouvre();
+}
+const ouvre = () => bascule(true, () => pose({ ouvert: true, ...mesure() }));
 export const fermePanneau = () => bascule(false, () => pose({ ouvert: false }));
-export const basculePanneau = () => (voulu ? fermePanneau() : ouvrePanneau());
+export const basculePanneau = (quoi: Quoi = "notifs") => (voulu && etat.quoi === quoi ? fermePanneau() : ouvrePanneau(quoi));
 
 /** `fin` : la poignee est lachee, on retient. */
 export function regleLargeur(l: number, fin = false) {

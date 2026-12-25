@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -6,14 +7,25 @@ import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { connecte, fermePanneau, LARGEUR, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
 import { useCloche } from "./Cloche";
 
+const Reglages = dynamic(() => import("@/components/settings/Reglages"), { ssr: false });
+
 const MODALE = '[role="dialog"][aria-modal="true"],[role="alertdialog"],[role="menu"]';
 const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].some((e) => !e.matches(".as-fiche-sheet") && e.getClientRects().length > 0);
 
-/** Le panneau des notifications sur PC, a droite du site (lib/notifications/panneau). Toujours
-    monte, hors de l'ecran quand il est ferme : ses cartes et leurs images sont pretes au clic. */
+/** Le panneau de droite sur PC (lib/notifications/panneau) : notifications ou reglages. Toujours
+    monte, hors de l'ecran quand il est ferme : les cartes et leurs images sont pretes au clic. */
 export default function PanneauPC() {
   const { t } = useTranslation();
-  const { ouvert, largeur, flotte, cache } = usePanneau();
+  const { ouvert, quoi, largeur, flotte, cache } = usePanneau();
+  const reglages = quoi === "reglages";
+  /* Les reglages restent dessines pendant que le panneau s'en va, puis se demontent (ce qui
+     lance ce qu'ils gardent pour la sortie, comme la mise en pause automatique). */
+  const [reste, setReste] = useState(false);
+  useEffect(() => {
+    if (ouvert) return setReste(true);
+    const id = window.setTimeout(() => setReste(false), 400);
+    return () => window.clearTimeout(id);
+  }, [ouvert]);
   const doigt = useTouchUI();
   const eco = useDataSaver();
   const ref = useRef<HTMLElement>(null);
@@ -33,7 +45,7 @@ export default function PanneauPC() {
     /* Par-dessus la page, un clic a cote le ferme ; a cote d'elle, jamais. */
     const dehors = (e: MouseEvent) => {
       const c = e.target as Element;
-      if (!flotte || ref.current?.contains(c) || c.closest?.("[data-cloche-pc]") || c.closest?.(MODALE)) return;
+      if (!flotte || ref.current?.contains(c) || c.closest?.("[data-cloche-pc],[data-reglages-pc]") || c.closest?.(MODALE)) return;
       fermePanneau();
     };
     document.addEventListener("keydown", touche, true);
@@ -43,6 +55,23 @@ export default function PanneauPC() {
       document.removeEventListener("mousedown", dehors);
     };
   }, [ouvert, cache, flotte]);
+
+  /* Le curseur est dans le panneau : la page ne defile jamais. `overscroll-behavior` ne suffit pas
+     quand la liste tient sans defiler (peu de notifications) ; React ecoute la molette en passif. */
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !ouvert) return;
+    const molette = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // zoom, geste de cote
+      for (let c = e.target as Element | null; c && c !== el; c = c.parentElement) {
+        const reste = e.deltaY > 0 ? c.scrollHeight - c.clientHeight - c.scrollTop : c.scrollTop;
+        if (reste > 1 && /auto|scroll/.test(getComputedStyle(c).overflowY)) return;
+      }
+      e.preventDefault();
+    };
+    el.addEventListener("wheel", molette, { passive: false });
+    return () => el.removeEventListener("wheel", molette);
+  }, [ouvert, doigt]);
 
   if (doigt && !ouvert) return null;
 
@@ -79,7 +108,7 @@ export default function PanneauPC() {
   return createPortal(
     <>
       {ouvert && !flotte && !cache && <div className="as-dock-bord" aria-hidden />}
-      <aside ref={ref} className="as-panneau text-white" data-panneau="" data-ouvert={ouvert || undefined} data-flotte={flotte || undefined} hidden={cache} aria-label={t("notifications.title")}>
+      <aside ref={ref} className="as-panneau text-white" data-panneau="" data-ouvert={ouvert || undefined} data-flotte={flotte || undefined} hidden={cache} aria-label={t(reglages ? "nav.settings" : "notifications.title")}>
         {!flotte && (
           <div
             role="separator"
@@ -100,7 +129,12 @@ export default function PanneauPC() {
           />
         )}
         <div className="as-panneau-boite">
-          {(ouvert || !eco) && <Contenu visible={ouvert && !cache} flotte={flotte} />}
+          {(ouvert || !eco) && (
+            <div className={reglages ? "hidden" : "contents"}>
+              <Contenu visible={ouvert && !cache && !reglages} flotte={flotte} />
+            </div>
+          )}
+          {reglages && (ouvert || reste) && <Reglages panneau onClose={fermePanneau} />}
         </div>
       </aside>
     </>,

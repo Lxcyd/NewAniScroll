@@ -288,7 +288,6 @@ function NoticeCard({ notice: n }: { notice: Notice }) {
   const s = TYPE_STYLES[n.type];
   const persistent = !Number.isFinite(n.dur);
   const customIcon: ReactNode = n.icon;
-  if (n.carte) return <div className="rounded-2xl shadow-[0_10px_36px_rgba(0,0,0,.5)]">{n.carte}</div>;
   return (
     <div
       className={n.className}

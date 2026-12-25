@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { GENRES, type Notif } from "./types";
+import { annonce, tais } from "./arrivees";
+import { GENRES, type Filtre, type Notif } from "./types";
 
 /**
  * LA BOITE, cote navigateur (docs/NOTIFICATIONS.md) : ce que la cloche montre, et l'historique
@@ -85,6 +86,7 @@ export const useActives = () => useSyncExternalStore(abonne, () => (lis(), activ
 export const useBoite = () => useSyncExternalStore(abonne, () => lis().lignes, () => RIEN);
 export const toutes = () => lis().lignes;
 export const depuisQuand = () => lis().jusque;
+export const compte = () => lis().uid;
 
 /* ── A qui est la boite ── */
 /** `null` = deconnecte. Les cartes d'un invite suivent son compte ; celles d'un compte
@@ -111,19 +113,28 @@ export function recoit(r: Recu | null | undefined) {
   const e = lis();
   if (!e.uid) return;
   const par = new Map(e.lignes.map((l) => [l.n.cle, l]));
+  const neuves: Notif[] = [];
   for (const x of r.lignes) {
     const l = par.get(x.cle);
+    // Arrivee d'ailleurs depuis la derniere lecture. Un appareil neuf, lui, decouvre tout.
+    if (!l && x.n && !x.retire && !x.n.luLe && e.jusque && x.n.creeLe > Date.now() - JOUR) neuves.push(x.n);
     if (!x.n) par.delete(x.cle);
     else if (l?.sale && l.maj) l.maj = x.maj; // change ici, pas encore parti : le plus recent gagne
     else par.set(x.cle, { n: { ...x.n, luLe: x.n.luLe ?? l?.n.luLe ?? null }, retire: x.retire, maj: x.maj });
   }
   ecris({ ...e, jusque: r.jusque, lignes: [...par.values()] });
+  signale(neuves);
   programme();
 }
+/** Ce que l'animation d'arrivee doit dire : le filtre des reglages est pose par useNotifications. */
+let voulue: (n: Notif) => boolean = () => true;
+export const filtreArrivees = (f: typeof voulue) => void (voulue = f);
+const signale = (l: Notif[]) => annonce(l.filter((n) => n.genre !== "bienvenue" && voulue(n)));
 
 /* ── Changer ── */
 function change(cles: Set<string>, f: (l: Ligne) => Ligne) {
   const e = lis();
+  if (cles.size) tais([...cles]);
   let bouge = false;
   const lignes = e.lignes.map((l) => {
     if (!cles.has(l.n.cle)) return l;
@@ -145,23 +156,54 @@ export function ajoute(notifs: Notif[]) {
   if (!notifs.length) return;
   const e = lis();
   const par = new Map(e.lignes.map((l) => [l.n.cle, l]));
+  const neuves: Notif[] = [];
   let bouge = false;
   for (const n of notifs) {
     const l = par.get(n.cle);
-    if (!l) par.set(n.cle, { n, maj: 0, sale: 2 });
+    if (!l) {
+      par.set(n.cle, { n, maj: 0, sale: 2 });
+      neuves.push(n);
+    }
     else if (!l.retire && !l.n.ami && (l.n.ep !== n.ep || l.n.n !== n.n)) par.set(n.cle, { ...l, n: { ...l.n, ep: n.ep, n: n.n }, sale: 2 });
     else continue;
     bouge = true;
   }
   if (!bouge) return;
   ecris({ ...e, lignes: [...par.values()] });
+  signale(neuves);
   programme();
 }
-/** Une alerte arrivee par push : le serveur l'a deja. */
-export function arrivee(n: Notif) {
+/** Une alerte arrivee par push : le serveur l'a deja. `montre` : l'appareil n'a rien affiche. */
+export function arrivee(n: Notif, montre: boolean) {
   const e = lis();
+  if (!montre) tais([n.cle]);
   if (!e.uid || !(n.genre in GENRES) || e.lignes.some((l) => l.n.cle === n.cle)) return;
   ecris({ ...e, lignes: [{ n, maj: 1 }, ...e.lignes] });
+  if (montre) signale([n]);
+}
+
+/* ── Les essais (Reglages, Notifications) ── */
+/** Avec un compte, le serveur les range : tous les appareils les voient. Sans, ici seulement. */
+async function essaie(corps: object, ici: () => Promise<Ligne[]>) {
+  const e = lis();
+  if (e.uid && !ferme) {
+    const x = await poste({ ...corps, depuis: e.jusque });
+    if (x.ok) return recoit((await x.json()).boite);
+    if (x.status !== 503) throw new Error(x.status === 429 ? "rate" : "erreur");
+  }
+  const l = await ici();
+  const apres = lis();
+  ecris({ ...apres, lignes: [...l, ...apres.lignes] });
+  signale(l.filter((x) => !x.retire && !x.n.luLe).map((x) => x.n));
+}
+export async function envoieEssais(famille: Filtre, combien: number) {
+  const { essaisDe, quoiDe } = await import("./essais");
+  const sauf = lis().lignes.filter((l) => l.n.test && !l.retire).map((l) => quoiDe(l.n)).slice(0, 60);
+  await essaie({ action: "essais", famille, combien, sauf }, async () => essaisDe(famille, combien, Date.now(), sauf).map((n) => ({ n, maj: 0 })));
+}
+export async function remplisCloche() {
+  await effaceTests();
+  await essaie({ action: "remplis" }, async () => (await import("./essais")).remplissage(Date.now()).filter((x) => !x.de).map(({ n, retire }) => ({ n, retire, maj: 0 })));
 }
 
 export async function effaceTests() {
@@ -173,7 +215,7 @@ export async function effaceTests() {
 /* ── Envoyer ── */
 let minuteur: ReturnType<typeof setTimeout> | null = null;
 let enVol = false;
-const poste = (corps: object, adieu = false) =>
+export const poste = (corps: object, adieu = false) =>
   fetch("/api/v2/account/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps), keepalive: adieu });
 
 function programme() {
@@ -183,7 +225,7 @@ function programme() {
 async function envoie(adieu = false): Promise<void> {
   const e = lis();
   if (ferme || (enVol && !adieu) || !e.uid || !e.jusque) return;
-  const lot = e.lignes.filter((l) => l.sale && l.n.genre !== "bienvenue").slice(0, 60);
+  const lot = e.lignes.filter((l) => l.sale && l.n.genre !== "bienvenue" && !(l.n.test && !l.maj)).slice(0, 60);
   if (!lot.length) return;
   enVol = true;
   try {

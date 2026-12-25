@@ -33,14 +33,16 @@ import {
 /* Les tokens de la page d'info, en classe importable — c'est ce pour quoi
    `.tokens` a ete separe de `.root` (cf. son commentaire), et la page de
    lecture l'utilise deja pour sa rangee de recommandations. Le panneau les
-   porte donc a son tour, ce qui lui donne `--line-2` / `--txt-3` et, avec eux,
-   l'ascenseur `.customScroll` de cette meme feuille. */
+   porte donc a son tour, ce qui lui donne `--line-2` / `--txt-3`. */
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import v2Styles from "@/components/anime/v2/styles.module.css";
 import { seasonSubtitle } from "@/components/anime/v2/helpers";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { useEpisodeAlert } from "@/lib/prefs/episodeAlerts";
+import { useSession } from "next-auth/react";
+import { notify } from "@/lib/notifications/noticeStore";
+import { etatPush, proposePush } from "@/lib/notifications/push";
 import ScrollGrip from "@/components/shared/ScrollGrip";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
@@ -95,6 +97,8 @@ function ProchainEpisode({
 }) {
   const { t, i18n } = useTranslation();
   const { actif, bascule } = useEpisodeAlert(info?.id);
+  const { data: session } = useSession();
+  const uid: string | undefined = (session as any)?.user?.uid;
   /* Le rebours se lit a la minute : inutile de reveiller quoi que ce soit
      toutes les secondes, une demie suffit a ne jamais afficher une minute de
      retard.
@@ -196,20 +200,24 @@ function ProchainEpisode({
         )}
       </span>
 
-      {/* Le rappel. Il ne promet que ce qu'il tient : rien n'est envoye, rien
-          ne s'abonne — l'identifiant est retenu sur CET appareil et la cloche
-          de la navbar le compare a la diffusion au prochain passage. Voir
-          lib/prefs/episodeAlerts.ts, l'infobulle le dit au visiteur. */}
+      {/* Le rappel vaut pour CET episode, puis s'eteint (lib/prefs/episodeAlerts). */}
       <button
         type="button"
-        onClick={() =>
+        onClick={() => {
           bascule({
             mediaId: info.id,
             title: info.title ?? null,
             coverImage: info.coverImage?.large ?? info.coverImage?.extraLarge ?? null,
             fromEpisode: number,
-          })
-        }
+            airingAt: airingAt * 1000,
+          });
+          if (actif) return;
+          const alerte = etatPush(uid) === "allume";
+          notify.success(t(alerte ? "anime.alertPose" : "anime.alertPoseCloche", { ep: number }), {
+            id: "rappel",
+            ...(uid && etatPush(uid) === "eteint" ? { action: { label: t("anime.alertActive"), onClick: proposePush } } : {}),
+          });
+        }}
         title={actif ? t("anime.alertOnHint") : t("anime.alertOffHint")}
         aria-label={actif ? t("anime.alertOn") : t("anime.alertOff")}
         aria-pressed={actif}
@@ -1337,7 +1345,7 @@ export default function EpisodeLists({
               {seasonOpen && !touch && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className={`${v2Styles.customScroll} absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
+                  className={`absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
                   style={{ background: T.bg2, borderColor: T.line2 }}
                 >
                   {seasonRows}
@@ -1477,7 +1485,7 @@ export default function EpisodeLists({
           /* Repere pour les lignes : c'est ce cadre, et non la fenetre, qui
              sert de reference aux observateurs qui prennent de l'avance. */
           data-eplist=""
-          className={`${v2Styles.customScroll} as-grip-host as-viewswap relative max-h-[55vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
+          className={`as-grip-host as-viewswap relative max-h-[55vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
             view === "grid"
               ? /* content-start : le conteneur est `flex-1` donc plus haut que
                    ses lignes ; sans ca `align-content: stretch` etire les rangees

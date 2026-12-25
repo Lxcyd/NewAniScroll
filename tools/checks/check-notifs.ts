@@ -1,11 +1,12 @@
 // CE QUE LA CLOCHE SIGNALE (lib/notifications/regles.ts).
 //   npx tsx tools/checks/check-notifs.ts        (aucun reseau, aucune base)
 import assert from "node:assert/strict";
-import { doublons, faits, perimees, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
+import { cleEpisode, doublons, faits, perimees, sansRedite, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
 import { chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
 import { GENRES, type Genre, type Notif } from "@/lib/notifications/types";
 import { DEFAULT_NOTIF_PREFS as D, type NotifPrefs } from "@/lib/prefs/notifPrefs";
-import { remplissage } from "@/lib/notifications/essais";
+import { essaisDe, remplissage } from "@/lib/notifications/essais";
+import { FILTRES } from "@/lib/notifications/types";
 
 const J = 86_400_000;
 const T = 1_800_000_000_000;
@@ -37,9 +38,25 @@ est(cles({ l: [e(1, "CURRENT", 4)], f: [[1, air(8)]] }), ["episode:1:retard"], "
 est(cles({ l: [e(1, "CURRENT", 4)], f: [[1, air(9)]] }), ["episode:1:retard"], "et la meme la semaine suivante");
 est(cles({ l: [e(1, "CURRENT", 7)], f: [[1, air(null)]] }), [], "diffusion inconnue");
 est(cles({ l: [e(1, "PAUSED", 7)], f: [[1, air(8)]] }), [], "en pause");
-est(cles({ suivis: [{ depuis: 8, oeuvre: o(1) }], f: [[1, air(8)]] }), ["episode:1:8"], "suivie, hors de la liste");
-est(cles({ suivis: [{ depuis: 9, oeuvre: o(1) }], f: [[1, air(8)]] }), [], "suivie, pas encore sorti");
-est(cles({ l: [e(1, "CURRENT", 7, 400)], suivis: [{ depuis: 2, oeuvre: o(1) }], f: [[1, air(8)]] }), ["episode:1:8"], "suivie : passe malgre la duree, une fois");
+
+/* « Ajouter un rappel » : un episode, une notification */
+const rap = (sortLe: number | null, ep = 8): Suivi => ({ ep, sortLe, oeuvre: o(1) });
+est(cles({ suivis: [rap(T - 1)] }), ["episode:1:8"], "rappel, hors de la liste");
+est(cles({ suivis: [rap(T + 1)] }), [], "pas encore l'heure, ou repousse");
+est(cles({ suivis: [rap(null)] }), [], "sans date, ou AniList muet");
+est(cles({ suivis: [rap(T - 1, 12)], f: [[1, { ...air(12), statut: "FINISHED" }]] }), ["episode:1:12"], "le dernier de la saison");
+est(cles({ suivis: [rap(T - 1)], r: { newEpisode: false } }), ["episode:1:8"], "meme si « Nouvel episode » est eteint");
+est(cles({ l: [e(1, "CURRENT", 7)], suivis: [rap(T - 1)], f: [[1, air(8)]] }), ["episode:1:8"], "deja dans la liste : une seule");
+est(cles({ l: [e(1, "CURRENT", 7)], f: [[1, air(8)]] }), [cleEpisode(1, 8)], "le rappel eteint, la meme cle : rien de neuf");
+const enRetard = faits({ entrees: [e(1, "CURRENT", 1)], suivis: [], fiches: new Map([[1, air(8)]]), suites: new Map(), reglages: D, maintenant: T });
+est(sansRedite(enRetard, new Set([cleEpisode(1, 8)])), [], "loin derriere : le rappel l'a deja dit");
+est(sansRedite(enRetard, new Set([cleEpisode(1, 7)])).length, 1, "l'episode d'apres se dit");
+{ // celui qui manque dans la cloche passe d'abord : la pastille monte
+  const [a, b, c] = essaisDe("resume", 3, T).map((x) => String(x.oeuvre!.id));
+  for (let i = 0; i < 10; i++) est(String(essaisDe("resume", 1, T, [a, c])[0].oeuvre!.id), b, "essai pas deja dans la cloche");
+  est(essaisDe("resume", 1, T, [a, b, c]).length, 1, "tous deja la : il en part un quand meme");
+}
+for (const f of ["tout", ...FILTRES] as const) est(new Set(essaisDe(f, 3, T).map((x) => x.oeuvre?.id ?? x.ami!.nom)).size, 3, `trois essais differents : ${f}`);
 
 /* Suites */
 const s = (x: Suite | null, r?: Partial<NotifPrefs>, l: Entree[] = []) => cles({ l: [e(1, "COMPLETED", 12, 300), ...l], s: [[1, x]], r });

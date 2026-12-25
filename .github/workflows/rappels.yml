@@ -1,0 +1,42 @@
+name: "[Site] rappels"
+
+# « Ajouter un rappel » : alerte les appareils a la sortie de l'episode, site ferme.
+# tools/notifs/rappels.ts, lib/notifications/envoiRappels.ts, docs/NOTIFICATIONS.md.
+#
+# Toutes les 10 min, lance par l'horloger (worker-veille/src/index.js) avec `ref: dev`.
+# N'a de cles que pour la base des notifications : ni comptes, ni catalogue. Les journaux sont
+# publics : seulement des nombres.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - ".github/workflows/rappels.yml"
+      - "tools/notifs/rappels.ts"
+      - "lib/notifications/envoiRappels.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rappels
+  cancel-in-progress: false
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: for i in 1 2 3; do npm ci --ignore-scripts --no-audit --no-fund && exit 0; sleep 15; done; exit 1
+      - env:
+          TURSO_NOTIFS_URL: ${{ secrets.TURSO_NOTIFS_URL }}
+          TURSO_NOTIFS_TOKEN: ${{ secrets.TURSO_NOTIFS_TOKEN }}
+          NEXT_PUBLIC_VAPID_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: npx tsx tools/notifs/rappels.ts

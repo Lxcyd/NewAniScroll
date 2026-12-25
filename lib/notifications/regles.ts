@@ -30,8 +30,9 @@ export type Entree = {
   activite: number | null;
   oeuvre: Oeuvre;
 };
-/** « Prevenez-moi », pose sur une serie : a partir de cet episode, sans condition. */
-export type Suivi = { depuis: number; oeuvre: Oeuvre };
+/** « Ajouter un rappel » : CET episode, sans condition, puis il s'eteint. `sortLe` = son heure
+    chez AniList ; null = pas de date. */
+export type Suivi = { ep: number; sortLe: number | null; oeuvre: Oeuvre };
 export type Fiche = {
   statut: string | null;
   episodes: number | null;
@@ -58,29 +59,31 @@ const recent = (ms: number | null | undefined, jours: number, now: number) => ms
 /** Un au hasard, mais le meme pendant 3 jours. */
 const duTour = <T,>(l: T[], now: number): T[] => (l.length ? [l[Math.floor(now / (TOUR_JOURS * JOUR)) % l.length]] : []);
 
+export const cleEpisode = (id: number, ep: number | "retard") => `episode:${id}:${ep}`;
+
 export function faits({ entrees, suivis, fiches, suites, reglages: r, maintenant: now }: Donnees): Notif[] {
   const out: Notif[] = [];
   const pose = (genre: Notif["genre"], cle: string, x: Partial<Notif>) => out.push({ cle, genre, creeLe: now, luLe: null, ...x });
   const dansLaListe = new Map(entrees.map((e) => [e.oeuvre.id, e]));
 
-  /* Nouvel episode */
-  if (r.newEpisode) {
-    const suivi = new Map(suivis.map((s) => [s.oeuvre.id, s]));
-    const attendus = [
-      ...entrees
-        .filter((e) => e.statut === "CURRENT" && (suivi.has(e.oeuvre.id) || r.recentDays === 0 || recent(e.activite, r.recentDays, now)))
-        .map((e) => ({ oeuvre: e.oeuvre, vus: e.vus })),
-      ...suivis
-        .filter((s) => dansLaListe.get(s.oeuvre.id)?.statut !== "CURRENT")
-        .map((s) => ({ oeuvre: s.oeuvre, vus: Math.max(s.depuis - 1, dansLaListe.get(s.oeuvre.id)?.vus ?? 0) })),
-    ];
-    for (const { oeuvre, vus } of attendus) {
-      const f = fiches.get(oeuvre.id);
-      if (f?.statut !== "RELEASING" || f.sortis == null) continue;
-      const n = f.sortis - vus;
-      if (n > 0) pose("episode", `episode:${oeuvre.id}:${n > RETARD_MAX ? "retard" : f.sortis}`, { oeuvre, ep: f.sortis, n });
-    }
+  /* Les rappels, meme si « Nouvel episode » est eteint. Meme cle que l'alerte automatique et que
+     la tache GitHub (tools/notifs/rappels.ts) : une seule notification. */
+  const rappeles = new Set<number>();
+  for (const s of suivis) {
+    if (s.sortLe == null || s.sortLe > now) continue;
+    rappeles.add(s.oeuvre.id);
+    pose("episode", cleEpisode(s.oeuvre.id, s.ep), { oeuvre: s.oeuvre, ep: s.ep, n: 1, rappel: true });
   }
+
+  /* Nouvel episode */
+  if (r.newEpisode)
+    for (const e of entrees) {
+      if (e.statut !== "CURRENT" || rappeles.has(e.oeuvre.id) || !(r.recentDays === 0 || recent(e.activite, r.recentDays, now))) continue;
+      const f = fiches.get(e.oeuvre.id);
+      if (f?.statut !== "RELEASING" || f.sortis == null) continue;
+      const n = f.sortis - e.vus;
+      if (n > 0) pose("episode", cleEpisode(e.oeuvre.id, n > RETARD_MAX ? "retard" : f.sortis), { oeuvre: e.oeuvre, ep: f.sortis, n });
+    }
 
   for (const e of entrees) {
     const f = fiches.get(e.oeuvre.id);
@@ -121,6 +124,10 @@ export function faits({ entrees, suivis, fiches, suites, reglages: r, maintenant
   }
   return out;
 }
+
+/** Le rappel a deja dit cet episode : la carte « en retard » du meme anime le redirait. */
+export const sansRedite = (notes: Notif[], connues: Set<string>) =>
+  notes.filter((n) => !(n.genre === "episode" && n.cle.endsWith(":retard") && n.ep && connues.has(cleEpisode(n.oeuvre!.id, n.ep)) && !connues.has(n.cle)));
 
 /** UN ANIME, UNE CARTE (Luc) : la plus recente. Rend les cles des autres, pour l'historique. */
 export function doublons(actives: Notif[]): Set<string> {

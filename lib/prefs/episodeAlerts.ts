@@ -10,13 +10,9 @@
  * ne doit pas ecrire dans le compte de quelqu'un ; il ne promet qu'une chose,
  * et il ne doit faire que celle-la.
  *
- * Ce qu'il fait, tout entier : retenir un identifiant SUR CET APPAREIL. Rien
- * n'est envoye, il n'y a ni abonnement ni service worker (cf. l'en-tete de
- * computeNotifications). L'episode sort pendant que la machine est eteinte ?
- * Il ne se passe rien, et rien ne se perd non plus : la cloche de la navbar
- * compare la progression a la diffusion au moment ou l'on revient, donc
- * l'information attend. Le prix de cette simplicite est dit sans detour — qui
- * n'ouvre jamais le site n'apprend rien.
+ * Ce qu'il fait : retenir un anime et un episode. A l'heure dite, la cloche du site ouvert le
+ * montre ; avec un compte, une tache GitHub alerte aussi les appareils, site ferme
+ * (lib/notifications/rappels.ts, tools/notifs/rappels.ts).
  *
  * Meme forme que lib/prefs/notifPrefs.ts : une cle, un CustomEvent pour que
  * l'onglet courant se mette a jour, un hook qui rend la valeur vivante.
@@ -30,9 +26,10 @@ export type EpisodeAlert = {
    *  redemander a AniList ce que la page avait deja sous la main. */
   title?: { english?: string | null; romaji?: string | null; native?: string | null } | null;
   coverImage?: string | null;
-  /** Episode attendu au moment du clic. Sert de plancher : on ne signale que
-   *  ce qui sort APRES la demande, pas les episodes deja diffuses. */
+  /** L'episode attendu : le rappel vaut pour lui, puis s'eteint. */
   fromEpisode: number;
+  /** Son heure officielle (ms). Absente d'un rappel pose avant le 25/12/2026. */
+  airingAt?: number;
   addedAt: number;
 };
 

@@ -11,8 +11,9 @@ const SEUIL = 0.34;
 
 /**
  * Glisser vers la gauche supprime, au doigt et a la souris (docs/mobile/GESTES.md). La carte
- * decouvre un fond rouge et sa corbeille, qui grandit et dont le couvercle se souleve avec le
- * geste ; passe le seuil, il s'ouvre en grand : lacher suffit. Sur PC, une croix aussi, au survol ou au clavier.
+ * decouvre un fond rouge et sa corbeille ; passe le seuil, le fond s'eclaire et « Supprimer »
+ * s'affiche : lacher suffit. L'icone seule, sans cercle ni couvercle qui s'ouvre (25/12/2026,
+ * Luc). Sur PC, une croix aussi, au survol ou au clavier.
  * `data-no-swipe` : les onglets laissent ce geste.
  *
  * `onEnleve(vrai)` : la carte est deja partie. `part` : la faire partir (croix, tout effacer).
@@ -56,7 +57,6 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       f.style.opacity = vu > 1 ? "1" : "0";
       const part = Math.min(1, vu / (l * SEUIL));
       i.style.transform = `translate3d(${-Math.max(vu / 2, 36)}px,0,0) scale(${0.4 + part * 0.6})`;
-      i.style.setProperty("--ouvre", String(part));
       if (arme === vu > l * SEUIL) return;
       arme = !arme;
       f.toggleAttribute("data-arme", arme);
@@ -194,13 +194,9 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       {/* Exactement la place de la carte, invisible au repos. */}
       <span ref={fond} aria-hidden data-corbeille="" className="group/fond absolute inset-0 overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
         <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1.5 text-white">
-          {/* Dessin et couvercle qui se leve : « delete » de pqoqubbw/icons (MIT). */}
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-white/[0.16] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(.34,1.6,.5,1)] group-data-[arme]/fond:scale-110 group-data-[arme]/fond:bg-white group-data-[arme]/fond:text-[#e5383b]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 overflow-visible">
-              <path d="M3 6h18M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" className="as-couvercle" />
-              <path d="M19 8v12c0 1-1 2-2 2H7c-1 0-2-1-2-2V8M10 11.5v5.5M14 11.5v5.5" />
-            </svg>
-          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">
+            <path d="M3 6h18M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M10 11v6M14 11v6" />
+          </svg>
           <span className="text-[12.5px] font-bold opacity-0 transition-opacity duration-150 group-data-[arme]/fond:opacity-100">{enlever}</span>
         </span>
       </span>

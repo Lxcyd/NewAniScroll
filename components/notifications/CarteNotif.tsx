@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import FramedAvatar from "@/components/profile/FramedAvatar";
-import { aTaille, couleurDe, fondDe, grandeAffiche } from "@/lib/notifications/style";
+import { afficheDe, aTaille, couleurDe, fondDe, grandeAffiche } from "@/lib/notifications/style";
 import { gros, mots, type PrefTitre } from "@/lib/notifications/textes";
 import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
 
@@ -32,6 +32,8 @@ type Props = {
   lien?: string;
   onAppui?: () => void;
   maintenant?: number;
+  /** Dans le premier ecran : ses images partent tout de suite. */
+  vite?: boolean;
   className?: string;
 };
 
@@ -50,19 +52,37 @@ export function depuis(ms: number, l: Langue, now = Date.now()): string {
   return new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", { day: "numeric", month: "short" }).format(ms);
 }
 
-/* Une image qui ne vient pas du service de tailles se recharge a sa source, une fois. */
-const secours = (url?: string | null) => (e: React.SyntheticEvent<HTMLImageElement>) => {
-  const el = e.currentTarget;
-  if (url && el.dataset.secours !== "1") {
-    el.dataset.secours = "1";
-    el.src = url;
-  } else el.style.visibility = "hidden";
+const la = (el: HTMLImageElement | null) => {
+  if (el?.complete && el.naturalWidth) el.dataset.la = "";
 };
+/** Une image qui arrive en fondu sur la couleur qui tient sa place (`.as-photo`). Introuvable,
+    elle se recharge a sa source, une fois. */
+export function Photo({ source, vite, ...p }: { source?: string | null; vite?: boolean; src?: string; srcSet?: string; width?: number; height?: number; className: string; style?: CSSProperties }) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      {...p}
+      ref={la}
+      alt=""
+      loading={vite ? "eager" : "lazy"}
+      decoding="async"
+      draggable={false}
+      onLoad={(e) => la(e.currentTarget)}
+      onError={(e) => {
+        const el = e.currentTarget;
+        if (!source || el.dataset.secours) return void (el.style.visibility = "hidden");
+        el.dataset.secours = "1";
+        el.removeAttribute("srcset");
+        el.src = source;
+      }}
+      className={`as-photo ${p.className}`}
+    />
+  );
+}
 
-const Affiche = ({ o, l, h, className = "" }: { o?: Oeuvre; l: number; h: number; className?: string }) => (
-  <span className={`block shrink-0 overflow-hidden rounded-[10px] bg-white/10 shadow-[0_0_0_1px_rgba(255,255,255,.14),0_6px_18px_rgba(0,0,0,.55)] ${className}`} style={{ width: l, height: h }}>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    {o?.affiche && <img src={aTaille(o.affiche, l * 3, h * 3)} alt="" width={l} height={h} loading="lazy" decoding="async" onError={secours(o.affiche)} className="h-full w-full object-cover" />}
+const Affiche = ({ o, l, h, vite, className = "" }: { o?: Oeuvre; l: number; h: number; vite?: boolean; className?: string }) => (
+  <span className={`block shrink-0 overflow-hidden rounded-[10px] bg-[#23252f] shadow-[0_0_0_1px_rgba(255,255,255,.14),0_6px_18px_rgba(0,0,0,.55)] ${className}`} style={{ width: l, height: h }}>
+    {o?.affiche && <Photo {...afficheDe(o.affiche, l, h)} source={o.affiche} vite={vite} width={l} height={h} className="h-full w-full object-cover" />}
   </span>
 );
 
@@ -70,7 +90,7 @@ const Ami = ({ n, taille }: { n: Notif; taille: string }) => (
   <FramedAvatar src={n.ami!.avatar} frame={n.ami!.cadre} name={n.ami!.nom} sizeClass={taille} textClass="text-lg" px={128} />
 );
 
-function Visuel({ n }: { n: Notif }) {
+export function Visuel({ n, vite }: { n: Notif; vite?: boolean }) {
   if (n.ami && !n.oeuvre)
     return (
       <span className="grid w-[84px] shrink-0 place-items-center">
@@ -80,7 +100,7 @@ function Visuel({ n }: { n: Notif }) {
   if (n.ami)
     return (
       <span className="relative shrink-0">
-        <Affiche o={n.oeuvre} l={84} h={120} />
+        <Affiche o={n.oeuvre} l={84} h={120} vite={vite} />
         <span className="absolute -bottom-1 -right-1 rounded-full shadow-[0_2px_8px_rgba(0,0,0,.6)]">
           <Ami n={n} taille="h-9 w-9" />
         </span>
@@ -93,22 +113,22 @@ function Visuel({ n }: { n: Notif }) {
     );
   /* Plusieurs sorties, en eventail. Jamais la saison d'avant derriere sa suite (Luc). */
   const derriere = (n.autres ?? []).slice(n.oeuvre ? 0 : 1, n.oeuvre ? 2 : 3);
-  if (!derriere.length) return <Affiche o={n.oeuvre} l={84} h={120} />;
+  if (!derriere.length) return <Affiche o={n.oeuvre} l={84} h={120} vite={vite} />;
   return (
     <span className="relative block h-[120px] shrink-0" style={{ width: 84 + derriere.length * 15 }}>
       {derriere.map((o, i) => (
         <span key={o.id} className="absolute bottom-0 left-0 block origin-bottom" style={{ transform: `translateX(${(i + 1) * 17}px) rotate(${(i + 1) * 5}deg) scale(${0.95 - i * 0.05})`, zIndex: 2 - i, filter: `brightness(${0.62 - i * 0.12})` }}>
-          <Affiche o={o} l={84} h={120} />
+          <Affiche o={o} l={84} h={120} vite={vite} />
         </span>
       ))}
       <span className="absolute left-0 top-0 z-[3] block">
-        <Affiche o={n.oeuvre ?? n.autres?.[0]} l={84} h={120} />
+        <Affiche o={n.oeuvre ?? n.autres?.[0]} l={84} h={120} vite={vite} />
       </span>
     </span>
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
+export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arrive, actions, lien, onAppui, maintenant, vite, className = "" }: Props) {
   const m = { ...mots(n, langue, pref), ...(phrase ? { phrase } : {}) };
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
@@ -120,7 +140,8 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arri
   const affiche = grandeAffiche(n.oeuvre?.affiche || n.autres?.[0]?.affiche);
   const appui = !!(lien || onAppui);
   const partout = "absolute inset-0 z-[1] rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70";
-  const image = `absolute inset-0 -z-10 h-full w-full object-cover ${lu ? "opacity-75" : ""}`;
+  const image = "absolute inset-0 -z-10 h-full w-full object-cover";
+  const voile = lu ? ({ "--la": 0.75 } as CSSProperties) : undefined;
   return (
     <div
       data-carte={n.genre}
@@ -130,17 +151,15 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arri
         {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
             droit, a la sienne. */}
         {fond ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={fondDe(fond)} alt="" loading="lazy" decoding="async" draggable={false} onError={secours(fond)} className={`${image} [mask-image:linear-gradient(90deg,rgba(0,0,0,.07),rgba(0,0,0,.18)_50%,rgba(0,0,0,.54))] ${arrive ? "as-carte-avance" : ""}`} />
+          <Photo src={fondDe(fond)} source={fond} vite={vite} style={voile} className={`${image} [mask-image:linear-gradient(90deg,rgba(0,0,0,.07),rgba(0,0,0,.18)_50%,rgba(0,0,0,.54))] ${arrive ? "as-carte-avance" : ""}`} />
         ) : (
           affiche && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={aTaille(affiche, 460)} alt="" loading="lazy" decoding="async" draggable={false} onError={secours(affiche)} className={`${image} !left-auto right-0 !w-[52%] object-[50%_22%] [mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.34)_60%,rgba(0,0,0,.54))]`} />
+            <Photo src={aTaille(affiche, 460)} source={affiche} vite={vite} style={voile} className={`${image} !left-auto right-0 !w-[52%] object-[50%_22%] [mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.34)_60%,rgba(0,0,0,.54))]`} />
           )
         )}
         {deLami && !fond && <span className="absolute inset-0 -z-10 opacity-40" style={{ background: `linear-gradient(100deg, transparent 20%, ${deLami.teinte ?? "#1f7a5a"})` }} />}
         <div className={`flex gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
-          <Visuel n={n} />
+          <Visuel n={n} vite={vite} />
           <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
             <span className={`flex items-baseline gap-2 ${croix ? "pr-9" : ""}`}>
               <span className="min-w-0 truncate text-[13px] font-bold" style={{ color: c }}>{m.etiquette}</span>

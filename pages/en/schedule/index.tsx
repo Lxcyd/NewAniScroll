@@ -388,7 +388,7 @@ export default function Schedule({ schedule }: any) {
           <div ref={barreRef} className="as-sched-bar flex flex-col lg:flex-row gap-2 justify-between px-5">
             <ul
               ref={scrollContainerRef}
-              className="flex overflow-x-scroll cust-scroll items-center gap-5 font-karla text-2xl font-semibold"
+              className="flex overflow-x-scroll items-center gap-5 font-karla text-2xl font-semibold"
             >
               <button
                 type="button"

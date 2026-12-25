@@ -46,6 +46,10 @@ export function dues(d, env = {}) {
   // Le surveillant du catalogue AniList, toutes les 10 min.
   add("veille.yml", REF);
 
+  // Les rappels d'episode (« Ajouter un rappel ») : l'alerte part 10 a 15 min au plus apres
+  // l'heure officielle. Une minute de machine, aucune ligne lue quand rien n'est du.
+  add("rappels.yml", LECTEURS);
+
   // Copies des lecteurs. La complete la nuit : anime-sama freine notre Worker
   // pendant qu'elle tourne. Anizone toutes les 3 h et pas chaque heure : leur
   // serveur est deja tombe pendant un remplissage.

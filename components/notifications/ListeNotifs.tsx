@@ -93,6 +93,7 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
                     langue={langue}
                     pref={pref}
                     croix={!doigt}
+                    vite={(rang.get(n.cle) ?? 9) < 7}
                     {...(n.genre === "bienvenue" ? { onAppui: onActive } : { lien: pageDe(n), onAppui: suit(n) })}
                     actions={<BoutonsNotif n={n} langue={langue} onSuivie={suit(n)} onFini={() => onEnleve?.([n.cle], { repondue: true })} onActive={onActive} />}
                   />

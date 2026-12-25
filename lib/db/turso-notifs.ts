@@ -30,6 +30,13 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS reglages (user_id TEXT PRIMARY KEY, donnees TEXT NOT NULL, maj INTEGER NOT NULL) WITHOUT ROWID`,
   /* La liste, reduite a {anime: [statut, vus]}. */
   `CREATE TABLE IF NOT EXISTS suivi (user_id TEXT PRIMARY KEY, donnees TEXT NOT NULL, empreinte TEXT NOT NULL, maj INTEGER NOT NULL)`,
+  /* « Ajouter un rappel » : un episode, son heure. `dits` = les appareils qui l'ont deja montre. */
+  `CREATE TABLE IF NOT EXISTS rappels (
+    user_id TEXT NOT NULL, ani_id INTEGER NOT NULL, ep INTEGER NOT NULL, sort_le INTEGER NOT NULL,
+    donnees TEXT NOT NULL, dits TEXT, cree_le INTEGER NOT NULL,
+    PRIMARY KEY (user_id, ani_id)
+  ) WITHOUT ROWID`,
+  `CREATE INDEX IF NOT EXISTS idx_rappels_sortie ON rappels(sort_le)`,
   `CREATE TABLE IF NOT EXISTS etat (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
 
@@ -41,6 +48,9 @@ const AJOUTS = [
   "ALTER TABLE appareils ADD COLUMN surnom TEXT", // le nom choisi (25/12/2026) ; `nom` se reecrit seul
 ];
 const INDEX_MAJ = "CREATE INDEX IF NOT EXISTS idx_boite_maj ON boite(user_id, maj)";
+
+/** Tout ce qui est range par compte. */
+const PAR_COMPTE = ["appareils", "boite", "reglages", "suivi", "rappels"];
 
 let client: Client | null = null;
 let pret: Promise<void> | null = null;
@@ -65,8 +75,9 @@ async function prepare(db: Client) {
       reglages: ["donnees"],
       suivi: ["empreinte"],
       etat: ["v"],
+      rappels: ["dits"],
     },
-    indexes: ["idx_appareils_user", "idx_boite_date", "idx_boite_maj"],
+    indexes: ["idx_appareils_user", "idx_boite_date", "idx_boite_maj", "idx_rappels_sortie"],
   });
   if (la) return;
   for (const sql of TABLES) await db.execute(sql);
@@ -82,7 +93,7 @@ export async function oublieNotifs(userId: string): Promise<void> {
   const db = await notifsDb();
   if (!db) return;
   await db.batch(
-    ["appareils", "boite", "reglages", "suivi"].map((t) => ({ sql: `DELETE FROM ${t} WHERE user_id = ?`, args: [userId] })),
+    PAR_COMPTE.map((t) => ({ sql: `DELETE FROM ${t} WHERE user_id = ?`, args: [userId] })),
     "write",
   );
 }
@@ -93,7 +104,7 @@ export async function deplaceNotifs(de: string, vers: string): Promise<void> {
   const db = await notifsDb();
   if (!db) return;
   await db.batch(
-    ["appareils", "boite", "reglages", "suivi"].map((t) => ({ sql: `UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ?`, args: [vers, de] })),
+    PAR_COMPTE.map((t) => ({ sql: `UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ?`, args: [vers, de] })),
     "write",
   );
   await oublieNotifs(de);

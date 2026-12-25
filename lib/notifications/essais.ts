@@ -1,5 +1,5 @@
 import { ESSAI } from "./essai";
-import type { Ami, Notif, Oeuvre } from "./types";
+import { familleDe, type Ami, type Filtre, type Notif, type Oeuvre } from "./types";
 
 /**
  * DE FAUSSES NOTIFICATIONS, pour essayer la cloche et les alertes (marquees « Test », cle
@@ -60,8 +60,29 @@ export const ALERTES: Modele[] = [
   { genre: "suite-annoncee", oeuvre: MASHLE },
   demande(HARU),
 ];
+/** De quoi en envoyer trois de chaque famille. Sans carte dessinee : jamais en alerte systeme. */
+const PLUS: Modele[] = [
+  { genre: "suite-debut", oeuvre: OSHI2, avant: OSHI, ep: 1 },
+  { genre: "avoir-debut", oeuvre: LARMES, ep: 1 },
+  demande(MIKA),
+  { genre: "ami-accepte", ami: LEO, lien: "/en/profile/me#friends" },
+  { genre: "reprendre", oeuvre: STEINS, ep: 9 },
+  { genre: "reprendre", oeuvre: DEATH, ep: 24 },
+  { genre: "reprendre", oeuvre: KAGUYA, ep: 7 },
+];
 export function essaiSuivant(now: number, i = Math.floor(Math.random() * ALERTES.length)): Notif {
   return { ...ALERTES[i % ALERTES.length], cle: `test:${now}`, creeLe: now, luLe: null, test: true };
+}
+/** Des essais d'une famille, tous differents (Reglages, « Tester »). */
+export const quoiDe = (n: Pick<Notif, "oeuvre" | "ami">) => String(n.oeuvre?.id ?? n.ami?.nom);
+/** `sauf` : deja dans la cloche (`quoiDe`). Un anime n'y a qu'une carte : le reprendre ne
+    ferait pas monter la pastille. */
+export function essaisDe(f: Filtre, combien: number, now: number, sauf: string[] = []): Notif[] {
+  const tous = [...ALERTES, ...PLUS].filter((a) => f === "tout" || familleDe(a.genre) === f);
+  const i0 = Math.floor(Math.random() * tous.length);
+  const tour = tous.map((_, i) => tous[(i0 + i) % tous.length]);
+  const l = [...tour.filter((a) => !sauf.includes(quoiDe(a))), ...tour.filter((a) => sauf.includes(quoiDe(a)))];
+  return Array.from({ length: Math.min(combien, l.length) }, (_, i) => ({ ...l[i], cle: `test:${now.toString(36)}-e${i}`, creeLe: now - i, luLe: null, test: true }));
 }
 /** Sa carte dessinee : la banniere en fond, l'affiche a droite (tools/notifs/dessine.ts). */
 export const imageDe = (n: Notif, langue: "fr" | "en", origine: string) => {

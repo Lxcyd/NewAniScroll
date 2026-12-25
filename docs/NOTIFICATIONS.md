@@ -1,7 +1,7 @@
 # Notifications
 
 Une notification = un fait nouveau, sur un animé qui concerne la personne, avec quelque chose à
-faire. État : **socle et cloche faits** ; l'envoi automatique, site fermé, est le lot suivant.
+faire. État : **socle, cloche et rappels faits** ; l'envoi automatique, site fermé, reste à faire.
 
 ## Ce qui prévient
 
@@ -67,6 +67,29 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - **L'ouverture doit se voir** : 0,44 s, courbe douce, les cartes arrivent l'une après l'autre. La barre du
   haut et la croix de la fiche glissent avec la page (`GLISSENT`, panneau.ts).
 - **La recherche** se resserre puis devient une loupe quand la barre est étroite (`as-nav`, globals.css).
+
+- **Les réglages s'ouvrent dans ce même panneau** ([lienReglages.ts](../lib/notifications/lienReglages.ts)), un seul
+  contenu à la fois. `/settings` reste pour le téléphone et les liens directs, avec le même composant
+  ([Reglages](../components/settings/Reglages.tsx)).
+- **La molette n'y fait jamais défiler la page**, même quand la liste tient sans barre.
+
+## « Ajouter un rappel »
+
+- Vaut pour **l'épisode affiché**, puis s'éteint. Part même si « Nouveaux épisodes » est coupé, et pour le
+  dernier épisode d'une saison.
+- **Une seule notification** : rappel et alerte calculée portent la même clé, `episode:<animé>:<épisode>`.
+- **Site ouvert** : la cloche se recalcule à l'heure de sortie (`reveille`, useNotifications.ts), avec l'animation.
+- **Site fermé** : table `rappels`, tâche [rappels.yml](../.github/workflows/rappels.yml) lancée toutes les
+  10 min par l'horloger. Elle **relit l'heure chez AniList** avant d'envoyer : repoussé, le rappel attend.
+- L'appareil qui a déjà montré la carte n'est pas alerté (`dits`), les autres si.
+- Sans compte, le rappel reste dans la cloche de l'appareil. Test : `tools/checks/check-rappels.ts`.
+
+## L'arrivée et les essais
+
+- Toute nouvelle ligne récente joue l'animation des badges ([arrivees.ts](../lib/notifications/arrivees.ts),
+  [ArriveeNotif](../components/notifications/ArriveeNotif.tsx)). Plusieurs d'un coup : une carte, « 3 nouveautés ».
+- Réglages → Notifications → « Tester » : genre, une ou trois, remplir, effacer. Sans compte ni alerte allumée.
+- **Images** : AniList en direct (wsrv.nl le refuse, jusqu'à 8 s perdues par image), affiche moyenne de 40 Ko.
 
 ## La fenêtre « Activer »
 

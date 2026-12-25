@@ -29,9 +29,7 @@
  * l'en-tête de lib/badges/achievementStore.ts.
  */
 
-import {
-  Fragment, useCallback, useEffect, useMemo, useRef, useState,
-} from "react";
+import { Fragment, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
@@ -44,19 +42,8 @@ import { useSearch } from "@/lib/context/isOpenState";
 import BadgeDefs from "@/components/profile/badges/BadgeDefs";
 import BadgeToken from "@/components/profile/badges/BadgeToken";
 import { RARITY } from "@/components/profile/badges/rarity";
+import { HOLD_MS, Impact, line, OPEN_MS, sparks, TEXT_OUT_MS, useDeroule } from "@/components/shared/arrivee";
 
-/* La ligne du temps, en millisecondes. Les mêmes valeurs que les keyframes
-   asAch* de globals.css — elles vivent des deux côtés parce que l'une dessine
-   et l'autre enchaîne, et elles doivent rester d'accord. */
-const IN_MS = 720;      // le jeton surgit
-const OPEN_MS = 520;    // la carte s'ouvre
-const HOLD_MS = 7000;   // la pose (4,2 s jugé trop court par Luc le 24/11/2026)
-/* LA SORTIE EN DEUX TEMPS. Le texte s'efface et la carte se referme (le jeton
-   revient donc au centre tout seul, puisque le bloc est centré et rétrécit vers
-   son milieu) ; ensuite seulement le jeton remonte en rétrécissant, comme il
-   est venu. */
-const TEXT_OUT_MS = 420;
-const OUT_MS = 620;     // le retrait du jeton
 /* 336 px tant que le nom faisait 20 px ; il en fait 25 (et la condition 14),
    donc la même phrase demande une ligne plus longue avant de se faire couper
    par l'ellipse. Le total reste sous le `maxWidth` du conteneur : 104 (jeton)
@@ -68,56 +55,6 @@ const CARD_CSS = `min(${CARD_W}px, calc(100vw - 120px))`;
 /** Le côté du jeton dans la notification. Plus gros que dans la liste : il est
  *  seul à l'écran pendant tout le premier temps, c'est lui le spectacle. */
 const TOKEN = 104;
-const SPARKS = 18;
-
-type Phase = "in" | "open" | "hold" | "textOut" | "out";
-
-type Spark = {
-  dx: number; dy: number; fall: number;
-  sc: number; delay: number; size: number; square: boolean;
-};
-
-/**
- * La gerbe d'éclats, semée une fois par badge pour qu'elle ne saute pas au
- * re-rendu.
- *
- * Trois désordres, et chacun corrige un défaut visible : les ANGLES sont
- * bruités (douze rayons réguliers font une roue de clipart), les DÉPARTS sont
- * décalés (tout partir à la même image fait un seul « pouf » plat), et chaque
- * éclat RETOMBE d'une hauteur qui lui est propre — c'est ce qui donne une
- * gerbe plutôt qu'une explosion symétrique.
- */
-function sparks(seed: number, wide = false): Spark[] {
-  const out: Spark[] = [];
-  let s = seed || 1;
-  const rnd = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  const n = wide ? SPARKS * 2 : SPARKS;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.7;
-    const dist = (46 + rnd() * 52) * (wide ? 3.2 : 1);
-    out.push({
-      dx: Math.cos(a) * dist,
-      dy: Math.sin(a) * dist,
-      /* La chute est plus forte sur les éclats partis vers le haut : ce sont
-         eux qu'on voit retomber, et c'est ce retour qui donne du poids. */
-      fall: 22 + rnd() * 46,
-      sc: 0.45 + rnd() * 0.9,
-      delay: rnd() * 160,
-      size: 4 + Math.round(rnd() * 4),
-      /* Un éclat sur trois est un carré : deux formes qui tournent lisent
-         mieux qu'une pluie de ronds identiques. */
-      square: rnd() < 0.34,
-    });
-  }
-  return out;
-}
-
-/** Les huit rayons de l'impact, à angles réguliers — eux ont le droit. */
-const RAYS = Array.from({ length: 8 }, (_, i) => i * 45);
-
 type Confetto = {
   x: number; delay: number; dur: number; cycles: number;
   sway: number; spin: number; w: number; h: number; col: string;
@@ -213,25 +150,6 @@ function confetti(seed: number, total: number): Confetto[] {
   return out;
 }
 
-/**
- * L'entrée d'une ligne de texte, décalée de `delay`.
- *
- * `"none"` tant que la carte n'est pas ouverte : le style de repli du CSS
- * (`.as-ach-line` sans animation) laisse la ligne visible, et c'est voulu —
- * elle est de toute façon derrière une carte de largeur nulle, et un
- * `opacity: 0` en dur laisserait le texte invisible si l'animation ne partait
- * jamais (onglet en arrière-plan, animations coupées par le système).
- */
-function line(phase: Phase, delay: number): string {
-  if (phase === "in" || phase === "out") return "none";
-  /* À la sortie les lignes partent DANS L'ORDRE INVERSE : la condition d'abord,
-     le nom en dernier — on quitte le texte par où on ne lisait plus. */
-  if (phase === "textOut") {
-    return `asAchLineOut 240ms ease-in ${Math.max(0, 175 - delay)}ms both`;
-  }
-  return `asAchLine 380ms cubic-bezier(.22,1,.36,1) ${delay}ms both`;
-}
-
 export default function AchievementToast() {
   const ach = useAchievement();
   const surface = usePlayerSurface();
@@ -239,13 +157,6 @@ export default function AchievementToast() {
   const router = useRouter();
   const setSearchOpen = useSearch()?.setIsOpen;
   const { t } = useTranslation();
-  const [phase, setPhase] = useState<Phase>("in");
-  /** Vrai tant que la souris (ou le clavier) tient la notification. */
-  const [held, setHeld] = useState(false);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  /** Ce qui reste de la pose. Décrémenté à chaque suspension — c'est ce qui
-   *  distingue une VRAIE pause d'un compte à rebours relancé à zéro. */
-  const left = useRef(HOLD_MS);
   const def = ach ? BY_ID[ach.id] : null;
 
   /* Le lecteur possède l'écran : on ne montre rien et on ne démarre rien. Le
@@ -260,29 +171,7 @@ export default function AchievementToast() {
    *  le ralenti le moins cher qui existe : aucune image de plus à peindre,
    *  juste les mêmes courbes lues plus lentement. */
   const slow = fx && def?.rarity === "m" ? 1.3 : 1;
-  const inMs = Math.round(IN_MS * slow);
-  const openMs = Math.round(OPEN_MS * slow);
-  const outMs = Math.round(OUT_MS * slow);
-
-  /* La ligne du temps est relancée à chaque badge (`ach.key` change même si
-     c'est le même id), et TOUS les minuteurs sont annulés au démontage :
-     laisser tourner un `setTimeout` qui appelle `next()` après un changement de
-     page ferait défiler la file dans le vide. */
-  useEffect(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    if (!ach || muted) return;
-    setPhase("in");
-    setHeld(false);
-    left.current = HOLD_MS;
-    const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
-    at(inMs, () => setPhase("open"));
-    at(inMs + openMs, () => setPhase("hold"));
-    return () => {
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-    };
-  }, [ach?.key, ach, muted, inMs, openMs]);
+  const { phase, held, tiens, abrege: dismiss, inMs, openMs, outMs } = useDeroule(ach?.key ?? null, { muet: muted, lent: slow, fin: next });
 
   /* ── IL N'Y A PLUS DE SON, ET C'EST UN ABANDON, PAS UN OUBLI ───────────────
      Un carillon partait ici, 260 ms après le montage, pour tomber sur l'impact
@@ -301,52 +190,6 @@ export default function AchievementToast() {
      Le badge garde toute sa fête visuelle, et l'interrupteur « animation »
      reste le vrai correctif à `prefers-reduced-motion`. */
 
-  /**
-   * LA POSE, ET ELLE SEULE EST SUSPENDABLE.
-   *
-   * Le nettoyage de cet effet fait double emploi, et c'est voulu : il annule le
-   * minuteur ET retranche le temps déjà écoulé. Il tourne aussi bien quand la
-   * souris arrive (suspension) que quand la pose s'achève (`left` n'est alors
-   * plus lu) — une seule branche à écrire, aucune date à tenir ailleurs.
-   */
-  useEffect(() => {
-    if (phase !== "hold" || held) return;
-    const from = Date.now();
-    const t = setTimeout(() => setPhase("textOut"), left.current);
-    return () => {
-      clearTimeout(t);
-      left.current = Math.max(0, left.current - (Date.now() - from));
-    };
-  }, [phase, held]);
-
-  /* ── LA SORTIE, EN DEUX EFFETS, ET IL EN FAUT DEUX ─────────────────────────
-     Ces deux transitions ont tenu dans UN SEUL effet, et c'était un bug : il
-     posait deux minuteurs (passer à « out », puis appeler `next()`) et dépendait
-     de `phase`. Le premier minuteur changeait justement `phase` — donc React
-     nettoyait l'effet, donc il ANNULAIT LE SECOND. `next()` n'était jamais
-     appelé, `current` restait occupé à vie, et tous les badges suivants
-     s'empilaient dans une file qui n'avançait plus.
-
-     Ça ne se voyait pas sur un vrai badge (on n'en gagne pas deux dans la
-     minute) mais le bouton de test le montrait au deuxième clic : le premier
-     s'affichait, plus jamais rien.
-
-     La règle qui en sort : **un effet ne pose pas un minuteur qui survivra au
-     changement d'état qu'un autre de ses minuteurs provoque.** Un effet par
-     transition, chacun déclenché par la phase qu'il quitte. */
-  useEffect(() => {
-    if (phase !== "textOut") return;
-    const t = setTimeout(() => setPhase("out"), TEXT_OUT_MS);
-    return () => clearTimeout(t);
-  }, [phase]);
-
-  /* Le jeton est parti : on passe au badge suivant de la file. */
-  useEffect(() => {
-    if (phase !== "out") return;
-    const t = setTimeout(next, outMs);
-    return () => clearTimeout(t);
-  }, [phase, outMs]);
-
   /* ── LE VOL VERS L'AVATAR A ÉTÉ RETIRÉ (23/09) ─────────────────────────────
      Le jeton filait vers l'avatar de la navbar en fin de sortie, pour que la
      récompense ait une destination. Retiré à la demande : voir passer le badge
@@ -356,12 +199,6 @@ export default function AchievementToast() {
 
      La pastille des non-vus qui devait lui survivre sur l'avatar a ete retiree
      dans la foulee, et son registre avec. */
-
-  /** Abréger : on saute à la sortie, animation comprise. Depuis l'arrivée comme
-   *  depuis la pose — on peut congédier un badge avant même de l'avoir lu. */
-  const dismiss = useCallback(() => {
-    setPhase((p) => (p === "textOut" || p === "out" ? p : "textOut"));
-  }, []);
 
   /**
    * LE CLIC MÈNE QUELQUE PART. L'animation appelait déjà le geste — un jeton
@@ -381,16 +218,6 @@ export default function AchievementToast() {
     setSearchOpen?.(false);
     void router.push(revealHref(def.id));
   }, [def, dismiss, router, setSearchOpen]);
-
-  /* Échap ferme, comme partout ailleurs sur le site. */
-  useEffect(() => {
-    if (!ach || muted) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [ach?.key, ach, muted, dismiss]);
 
   const seed = useMemo(() => (ach ? ach.key * 2654435761 : 0), [ach?.key, ach]);
   /* Le mythique reçoit une gerbe PLEIN ÉCRAN : deux fois plus d'éclats, projetés
@@ -512,10 +339,10 @@ export default function AchievementToast() {
            `held` passe à vrai, et comme la souris ne bouge pas il n'y aura
            jamais de `mouseleave` : la pose ne se termine plus. Un mouvement
            réel, lui, ne peut pas se produire par accident. */
-        onMouseMove={() => setHeld(true)}
-        onMouseLeave={() => setHeld(false)}
-        onFocusCapture={() => setHeld(true)}
-        onBlurCapture={() => setHeld(false)}
+        onMouseMove={() => tiens(true)}
+        onMouseLeave={() => tiens(false)}
+        onFocusCapture={() => tiens(true)}
+        onBlurCapture={() => tiens(false)}
         style={{
           /* Fixé à l'écran. Le z-index reste au-dessus du 9999 de
              `.aniscroll-player-fs` : le lecteur en plein écran n'affiche plus
@@ -643,91 +470,8 @@ export default function AchievementToast() {
             animation: tokenAnim,
           }}
         >
-          {/* L'impact : le halo, l'onde, les rayons, la gerbe. Tout est
-              `aria-hidden` et `pointer-events:none` — c'est de la peinture, et
-              c'est exactement ce que l'interrupteur « animation » éteint
-              (lib/prefs/badgePrefs.ts). Le badge reste annoncé, avec son nom et
-              sa condition : ce qui part est la fête, pas l'information. */}
-          {fx ? (
-            <>
-              <div
-                className="as-ach-halo"
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  margin: "auto",
-                  width: TOKEN + 20,
-                  height: TOKEN + 20,
-                  borderRadius: "50%",
-                  background: `radial-gradient(circle, ${R.ic}66 0%, transparent 70%)`,
-                  animation: `asAchHalo ${950 * slow}ms ease-out ${inMs * 0.38}ms both`,
-                  pointerEvents: "none",
-                }}
-              />
-              <div
-                className="as-ach-ring"
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  margin: "auto",
-                  width: TOKEN,
-                  height: TOKEN,
-                  borderRadius: "50%",
-                  border: `10px solid ${R.ic}`,
-                  animation: `asAchRing ${760 * slow}ms cubic-bezier(.16,.8,.3,1) ${inMs * 0.4}ms both`,
-                  pointerEvents: "none",
-                }}
-              />
-              {RAYS.map((deg) => (
-                <span
-                  key={deg}
-                  className="as-ach-ray"
-                  aria-hidden="true"
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    left: "50%",
-                    width: 3,
-                    height: TOKEN * 1.5,
-                    marginTop: -TOKEN * 0.75,
-                    marginLeft: -1.5,
-                    borderRadius: 2,
-                    background: `linear-gradient(to bottom, transparent, ${R.ic}, transparent)`,
-                    ["--as-rot" as string]: `${deg}deg`,
-                    animation: `asAchRay ${620 * slow}ms cubic-bezier(.2,.9,.3,1) ${inMs * 0.42}ms both`,
-                    pointerEvents: "none",
-                  }}
-                />
-              ))}
-              {bits.map((b, i) => (
-                <span
-                  key={i}
-                  className="as-ach-spark"
-                  aria-hidden="true"
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    left: "50%",
-                    width: b.size,
-                    height: b.size,
-                    marginTop: -b.size / 2,
-                    marginLeft: -b.size / 2,
-                    borderRadius: b.square ? 1 : "50%",
-                    background: R.starColors[i % (R.starColors.length || 1)] || R.ic,
-                    boxShadow: `0 0 6px ${R.ic}aa`,
-                    ["--as-dx" as string]: `${b.dx}px`,
-                    ["--as-dy" as string]: `${b.dy}px`,
-                    ["--as-fall" as string]: `${b.fall}px`,
-                    ["--as-sc" as string]: String(b.sc),
-                    animation: `asAchSpark ${(mythic ? 1700 : 1100) * slow}ms cubic-bezier(.12,.7,.3,1) ${inMs * 0.34 + b.delay}ms both`,
-                    pointerEvents: "none",
-                  }}
-                />
-              ))}
-            </>
-          ) : null}
+          {/* L'interrupteur « animation » éteint exactement cette peinture. */}
+          {fx ? <Impact couleur={R.ic} etoiles={R.starColors} bits={bits} taille={TOKEN} inMs={inMs} lent={slow} etincelleMs={mythic ? 1700 : 1100} /> : null}
           <div
             className="as-ach-breathe"
             style={{

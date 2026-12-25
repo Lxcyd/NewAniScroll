@@ -112,6 +112,15 @@ d'un pixel. Le skill `/porter-mobile` deroule la marche a suivre ;
 
 Types, compilation et controles CI restent, une fois, avant le push.
 
+## Un element nomme = un fichier : docs/COMPOSANTS.md
+
+Des que Luc nomme un element (barre de defilement, curseur, interrupteur, croix, fenetre,
+panneau, notice, animation d'arrivee…) ou qu'on s'apprete a en ecrire un : lire
+**d'abord** [docs/COMPOSANTS.md](docs/COMPOSANTS.md), reutiliser le fichier indique et
+suivre ses regles. Une regle nouvelle donnee par Luc s'y ecrit tout de suite.
+[check-composants.mjs](tools/checks/check-composants.mjs) (build-test) refuse une barre
+de defilement habillee ailleurs.
+
 ## Le reste
 
 - **Prod = `main`**, dev = `dev`. Mesurer l'ecart sur le REMOTE

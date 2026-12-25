@@ -13,12 +13,17 @@
  * Pas de redimensionnement ici (pas de `w`) : l'image doit rester celle qu'on
  * affichait. `default=` fait rediriger wsrv vers l'original s'il echoue.
  *
+ * PAS LES IMAGES D'ANILIST : wsrv les refuse depuis fin decembre 2026 (« Domain or TLD
+ * blocked by policy ») ; chacune attendait ce refus jusqu'a 8 s avant de repartir vers
+ * l'original. En direct, leur CDN repond en 0,2 s.
+ *
  * Interrupteur : NEXT_PUBLIC_IMG_PROXY=off le coupe partout, sans code.
  * Limite connue : 2 500 images NON cachees par IP de visiteur toutes les
  * 10 min — hors de portee d'une navigation humaine.
  */
 
 const HOST = "https://wsrv.nl/";
+const REFUSES = /^https?:\/\/(?:[a-z0-9-]+\.)*(?:anilist\.co|anili\.st)\//i;
 const ENABLED = process.env.NEXT_PUBLIC_IMG_PROXY !== "off";
 
 /**
@@ -30,7 +35,7 @@ const ENABLED = process.env.NEXT_PUBLIC_IMG_PROXY !== "off";
  * sur le PNG). Les photos (JPEG) restent en q85.
  */
 export function wsrvUrl(url: string | null | undefined): string | null {
-  if (!ENABLED || !url) return null;
+  if (!ENABLED || !url || REFUSES.test(url)) return null;
   const lossless = /\.png(?:[?#]|$)/i.test(url);
   const p = new URLSearchParams({
     url,

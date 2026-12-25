@@ -129,7 +129,7 @@ export default function Schedule({ data, scheduleData, anime, update }) {
         {scheduleData && days && (
           <div className="w-full bg-tersier rounded-b overflow-hidden">
             <div
-              className="snap-start flex-shrink-0 h-[240px] overflow-y-scroll scrollbar-thin scrollbar-thumb-secondary scrollbar-thumb-rounded w-full"
+              className="snap-start flex-shrink-0 h-[240px] overflow-y-scroll w-full"
               style={{ scrollbarGutter: "stable" }}
             >
               <div className="flex flex-col gap-2 px-2 pt-2">

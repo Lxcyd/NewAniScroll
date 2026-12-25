@@ -14,7 +14,8 @@ export default function NotificationBell({ onAuth }: { onAuth?: () => void }) {
   const { t } = useTranslation();
   const { nonLues: unreadCount } = useNotifications();
   const [open, setOpen] = useState(false);
-  const { ouvert: panneau } = usePanneau();
+  const { ouvert, quoi } = usePanneau();
+  const panneau = ouvert && quoi === "notifs";
   const touch = useTouchUI();
   const auth = useRef(onAuth);
   auth.current = onAuth;

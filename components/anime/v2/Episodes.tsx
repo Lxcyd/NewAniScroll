@@ -665,7 +665,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
         <div
           ref={scrollBoxRef}
           onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
-          className={`${styles.customScroll} as-grip-host`}
+          className="as-grip-host"
           style={{
             maxHeight,
             overflowY: "auto",

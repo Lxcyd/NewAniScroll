@@ -1,0 +1,126 @@
+/* LA BARRE DE DEFILEMENT, UN SEUL STYLE (25/12/2026, Luc : « elle ressemble toujours a ca »).
+   Celui du profil : blanc discret, plus clair au survol, encore plus quand on la tient.
+   Jamais rose. Fiche : docs/COMPOSANTS.md. Rien d'autre sur le site n'habille une barre
+   (tools/checks/check-composants.mjs le refuse).
+
+     epaisse  une page entiere        components/shared/PageScrollbar.tsx (6 px, 8 au survol)
+     fine     menu, panneau, liste    d'office, partout ou ca defile (4 px, 6 au survol)
+
+   La page elle-meme, les carrousels et tout au doigt restent sans barre du navigateur ; au
+   doigt, une longue liste a sa poignee (components/shared/ScrollGrip.tsx). */
+:root {
+  --as-barre: rgba(255, 255, 255, 0.3);
+  --as-barre-survol: rgba(255, 255, 255, 0.5);
+  --as-barre-tenue: rgba(255, 255, 255, 0.62);
+}
+
+/* ── Rien par defaut ── */
+html,
+body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ── La fine, a la souris ──
+   12 px de prise pour 4 dessines (bord transparent). Seulement a la verticale : les carrousels
+   se tirent. `.as-scroller` : visible aussi a l'horizontale, et au doigt. */
+@media (hover: hover) and (pointer: fine) {
+  *::-webkit-scrollbar {
+    display: block;
+    width: 12px;
+    height: 0;
+  }
+  *::-webkit-scrollbar-track {
+    margin: 8px 0;
+  }
+}
+.as-scroller::-webkit-scrollbar {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 4px solid transparent;
+  border-radius: 99px;
+  background: var(--as-barre) padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  border-width: 3px;
+  background: var(--as-barre-survol) padding-box;
+}
+*::-webkit-scrollbar-thumb:active {
+  border-width: 3px;
+  background: var(--as-barre-tenue) padding-box;
+}
+/* Une carte du profil au doigt : un simple repere, rien a attraper. */
+@media (pointer: coarse) {
+  .as-widget-scroll::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  .as-widget-scroll::-webkit-scrollbar-thumb {
+    border-width: 1px;
+  }
+}
+/* La barre apparait quand la hauteur du gestionnaire de listes s'est posee : sa place est deja
+   prise, dans la marge de droite. */
+@media (hover: hover) and (pointer: fine) {
+  .as-lm-body {
+    padding-right: 6px;
+    scrollbar-gutter: stable;
+  }
+}
+/* Firefox ne connait que ceci. Pose partout, `scrollbar-width` eteindrait l'habillage ci-dessus. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--as-barre) transparent;
+  }
+}
+
+/* ── L'epaisse, dessinee a la main (PageScrollbar) ──
+   16 px de survol et de prise, 6 dessines. Invisible tant qu'on ne defile pas et qu'on ne la
+   survole pas. Au doigt : styles/mobile.css. */
+.as-page-rail {
+  position: fixed;
+  /* Centree entre le bord et les cartes du coin (`fixed right-6`) : milieu a 12 px du bord. */
+  right: 4px;
+  z-index: 40;
+  width: 16px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.as-page-rail[data-on] {
+  opacity: 1;
+}
+.as-page-thumb {
+  position: absolute;
+  top: 0;
+  left: 5px;
+  width: 6px;
+  border-radius: 99px;
+  background: var(--as-barre);
+  cursor: grab;
+  transition: left 0.15s ease, width 0.15s ease, background-color 0.15s ease;
+}
+.as-page-rail:hover .as-page-thumb,
+.as-page-rail[data-drag] .as-page-thumb {
+  left: 4px;
+  width: 8px;
+  background: var(--as-barre-survol);
+}
+.as-page-rail[data-drag] .as-page-thumb {
+  background: var(--as-barre-tenue);
+  cursor: grabbing;
+}

@@ -43,7 +43,7 @@ const reglages = async (t, langue = "en") => {
 const QUI = `{id:"banc",uid:"banc",name:"Banc",username:"Banc",tag:"123456",email:"banc@example.invalid",emailVerified:true,hasPassword:true,visibility:"public"}`;
 const COMPTE = String.raw`{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}));window.fetch=(u,o)=>{const s=String(u?.url||u);
 if(/\/api\/auth\/session/.test(s))return j({expires:"2099-01-01T00:00:00Z",user:${QUI}});
-if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{}});return f(u,o)}}`;
+if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[],appareils:[]});return f(u,o)}}`;
 
 async function choix(t, v) {
   await reglages(t);
@@ -93,6 +93,7 @@ async function irreversible(t, v) {
 async function compte(t, v) {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMPTE });
   await reglages(t);
+  await t.attends("document.querySelector('#account')", 10000);
   await montre(t, "document.querySelector('#account')");
   await photo(t, "compte");
   await t.lis("scrollBy(0,650)"); await dors(400);

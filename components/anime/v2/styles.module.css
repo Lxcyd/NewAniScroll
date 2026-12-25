@@ -126,16 +126,6 @@
   font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* Une liste qui defile dans sa boite : a la souris, l'habillage commun du site
-   (globals.css, `*::-webkit-scrollbar`), qui occupe sa propre place a droite du
-   contenu ; Firefox, sa barre fine. Au doigt : ScrollGrip. */
-@supports not selector(::-webkit-scrollbar) {
-  .customScroll {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-2) transparent;
-  }
-}
-
 /* External-site rows ("Watch & More"): slide-right hover + press feedback.
    Ported from the reference project's .platform-row (modal.css). The row's
    base layout/colour still come from the inline tStyles.siteBtn; this class

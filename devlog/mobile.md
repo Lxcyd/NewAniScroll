@@ -2,6 +2,19 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 8 : images rapides, arrivée animée, rappels, réglages à droite, une règle par élément
+
+- **Images des notifications en minutes** : wsrv.nl refuse maintenant AniList, chaque image attendait ce
+  refus avant de repartir vers l'original. 12 affiches : 5,4 s de refus avant, 0,4 s en direct et en taille
+  moyenne. Elles sont préparées avant le clic : panneau complet en 72 ms au banc, 40 notifications.
+- **`docs/COMPOSANTS.md`** : le mot de Luc → le fichier → ses règles. La barre de défilement avait une dizaine
+  de styles ; il n'y en a plus qu'un, `styles/scrollbar.css`, et `check-composants` refuse les autres.
+- **`overscroll-behavior: contain` ne retient rien si l'élément ne défile pas** : avec peu de notifications,
+  la molette passait à la page. Le panneau l'arrête lui-même.
+- **Rappels** : ils ne partaient jamais site fermé, ignoraient le dernier épisode d'une saison et se
+  taisaient avec « Nouveaux épisodes ». Table `rappels` et tâche toutes les 10 min.
+- **`bg-action/15` et `ring-action/40` ne donnent rien sur PC** (l'anneau vire au bleu) : `color-mix` en style.
+
 ## 2026-12-25 — Lot 7 : le panneau s'anime chez Luc, langue et durée par épisode
 
 - **« Le panneau apparaît d'un coup », deux lots de suite** : KDE a les animations coupées sur son poste,

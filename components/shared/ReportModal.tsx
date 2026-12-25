@@ -407,13 +407,12 @@ const ReportModal: React.FC<Props> = ({ isOpen, setIsOpen, animeContext }) => {
                     modal (instead of relying on the outer overflow-y-auto,
                     which on mobile hides its scrollbar entirely and made
                     users miss the Submit button hidden below the fold).
-                    `scrollbar-thin` is from tailwind-scrollbar — gives a
-                    visible thin track on desktop. iOS Safari only shows
-                    scrollbars during active scroll, so we also draw a fade
+                    Desktop gets the site's thin bar (styles/scrollbar.css). iOS
+                    Safari only shows scrollbars during active scroll, so we also draw a fade
                     gradient at the bottom of the panel (see below) as a
                     discoverability hint. */}
                 <div
-                  className="bg-secondary p-6 rounded-lg shadow-xl max-h-[85dvh] overflow-y-auto scrollbar-thin scrollbar-thumb-white/25 scrollbar-track-transparent"
+                  className="bg-secondary p-6 rounded-lg shadow-xl max-h-[85dvh] overflow-y-auto"
                 >
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-action text-2xl font-semibold">

@@ -24,6 +24,7 @@ import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useNavOnLight } from "@/lib/color/navContrast";
 import { useTranslation } from "react-i18next";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
+import { LIEN_REGLAGES } from "@/lib/notifications/lienReglages";
 
 /* How far down the page the "back to top" button appears. This used to be
    inlined as `scrollPosition?.y ?? 0 >= 180`, which parses as
@@ -439,7 +440,7 @@ export function Navbar({
                           {t("nav.admin")}
                         </Link>
                       )}
-                      <Link href="/en/settings" className="hover:text-action py-1">
+                      <Link {...LIEN_REGLAGES} className="hover:text-action py-1">
                         {t("nav.settings")}
                       </Link>
                       <button
@@ -472,7 +473,7 @@ export function Navbar({
                       <Link href="/en/my-list" className="hover:text-action py-1">
                         {t("nav.myList")}
                       </Link>
-                      <Link href="/en/settings" className="hover:text-action py-1">
+                      <Link {...LIEN_REGLAGES} className="hover:text-action py-1">
                         {t("nav.settings")}
                       </Link>
                     </>
