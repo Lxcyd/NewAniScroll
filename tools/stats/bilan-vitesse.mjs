@@ -39,11 +39,12 @@ let part = 1;
 await essaie("animes", async () => {
   const l = await sql(`SELECT id, format, status, is_adult, json_extract(data,'$.episodes') ep, json_extract(data,'$.nextAiringEpisode.episode') prochain,
     json_extract(data,'$.idMal') mal, json_extract(data,'$.duration') duree, json_extract(data,'$.bannerImage') IS NOT NULL ban, json_extract(data,'$.trailer.id') IS NOT NULL ba,
-    length(json_extract(data,'$.description')) > 20 syn, json_extract(data,'$.coverImage.extraLarge') IS NOT NULL aff, json_extract(data,'$.averageScore') IS NOT NULL note, tmdb_id IS NOT NULL tmdb FROM anime`);
+    coalesce(length(json_extract(data,'$.description')),0) > 20 syn, substr(json_type(data,'$.description'),1,8) tsyn, json_extract(data,'$.coverImage.extraLarge') IS NOT NULL aff, json_extract(data,'$.averageScore') IS NOT NULL note, tmdb_id IS NOT NULL tmdb FROM anime`);
   const F = new Set(["TV", "TV_SHORT", "MOVIE", "ONA", "OVA", "SPECIAL"]);
   const sortis = l.filter((x) => F.has(x.format) && x.status !== "NOT_YET_RELEASED" && x.status !== "CANCELLED" && !x.is_adult);
   for (const x of sortis) { const n = x.prochain ? x.prochain - 1 : x.ep || 0; if (n > 0) attendus.set(x.id, n); }
   const nb = (k) => sortis.filter((x) => x[k]).length;
+  console.log("BILAN synopsis, types", JSON.stringify(sortis.reduce((m, x) => ((m[x.tsyn] = (m[x.tsyn] || 0) + 1), m), {})));
   part = l.filter((x) => x.id < 3000).length / l.length;
   dit("animes", { total: l.length, sortis: sortis.length, episodesSortis: [...attendus.values()].reduce((a, b) => a + b, 0), avec: { nbEpisodes: nb("ep"), idMal: nb("mal"), duree: nb("duree"), banniere: nb("ban"), bandeAnnonce: nb("ba"), synopsis: nb("syn"), affiche: nb("aff"), note: nb("note"), tmdb: nb("tmdb") } });
 });
@@ -98,6 +99,13 @@ await grosse("durees",
      sum(updated_at > ${S - 7 * 86400} AND updated_at < 100000000000 OR updated_at > ${(S - 7 * 86400) * 1000}) en7j,
      sum(length(host) + length(lang) + length(source) + 26) octets FROM episode_runtimes GROUP BY host, lang ORDER BY n DESC`,
   (l) => dit("durees", { lignes: l.reduce((s, x) => s + x.n, 0), Mo: +(l.reduce((s, x) => s + x.octets, 0) / 1e6).toFixed(1), detail: l }));
+
+/* ── Les generiques reconnus ── */
+await essaie("generiques", async () => {
+  const servis = await sql("SELECT kind, serve, source, count(*) n FROM oped_skips GROUP BY kind, serve, source ORDER BY n DESC");
+  const hotes = await sql("SELECT host, lang, count(*) n FROM oped_host_skips GROUP BY host, lang ORDER BY n DESC");
+  dit("generiques", { servis, hotes });
+});
 
 /* ── Les verdicts : quel lecteur a quel episode ── */
 const IDS = [...fs.readFileSync(new URL("../../lib/servers.js", import.meta.url), "utf8").matchAll(/^\s+id: "([a-z-]+)"/gm)].map((m) => m[1]);
