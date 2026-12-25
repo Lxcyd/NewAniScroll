@@ -94,6 +94,7 @@ function ferme() {
   const { media, temps, via } = lisEtat();
   marque(false);
   tour++;
+  if (via && via !== "chromecast") return; // l'ordinateur a deja pris le relais
   pose({ via: null, appareil: "", charge: false, media: null, lecture: false, temps: 0, duree: 0, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false });
   if (via) suites.coupe(media, temps);
 }

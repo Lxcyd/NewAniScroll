@@ -100,11 +100,11 @@ variante, on l'ajoute au composant.
 - Les deux jouent même quand l'appareil coupe les animations (choix de Luc).
 - Durées et courbes : seulement dans leur fichier.
 
-## Puce d'un lecteur illisible
+## Puces des lecteurs
 
-- L'épisode existe chez ce lecteur, mais le navigateur ne sait pas le lire (Anizone : Chrome d'avant 142, Firefox) :
-  la puce **reste, grise**, et l'appui dit quoi faire. Jamais choisie toute seule.
-- Un lecteur absent ou en panne, lui, ne s'affiche pas ([serverVisibility.ts](../lib/watch/serverVisibility.ts)).
+- **On ne montre que ce que le navigateur sait lire** (Luc, 25/12/2026) : ni gris, ni explication. Anizone n'existe donc
+  pas dans Firefox ni dans Chrome d'avant 142. Même règle dans la télécommande
+  ([serverVisibility.ts](../lib/watch/serverVisibility.ts)).
 
 ## Télécommande de la télé
 
@@ -116,7 +116,7 @@ variante, on l'ajoute au composant.
 - La liste d'épisodes est celle de la page de lecture (`EpisodeLists`, avec `onPick` et `onSeason`). Changer de saison
   ne coupe pas la télé.
 - « Ansembed · VOSTFR » ouvre le panneau [Lecteur](../components/tele/LecteurTele.tsx), au même endroit que
-  « Sous-titres ». Un lecteur que la télé ne sait pas lire **reste, grisé, avec la raison**. Un choix raté revient au
-  lecteur précédent, à la même seconde.
+  « Sous-titres ». Rien de grisé. Un choix raté revient au lecteur précédent, à la même seconde.
+- **Une seule entrée « Chromecast »** : directe, ou par cet ordinateur pour Anizone et Frembed (`parOrdinateur`).
 - « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.

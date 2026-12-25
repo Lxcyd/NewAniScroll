@@ -42,19 +42,6 @@ const NATIF_SEUL = new Set(["anizone"]);
 export function lisibleIci(server: ServerLike): boolean {
   return !(server.source && NATIF_SEUL.has(server.source)) || peutLireHlsNatif();
 }
-/** Ce navigateur ne sait pas lire un lecteur qui a pourtant l'episode (25/12/2026 : sous Chrome
-    140, tous les Anizone avaient disparu sans un mot). Le chip reste, gris, et son appui dit
-    quoi faire ; il n'est jamais choisi tout seul (`shouldShowServer` reste faux). */
-export const illisibleMaisPresent = (server: ServerLike, confirmed?: Set<string> | null, failed?: FailedLike): boolean =>
-  !!confirmed?.has(server.id) && !failed?.has?.(server.id) && !lisibleIci(server);
-
-/** Le HLS natif est dans Chrome et Edge depuis la version 142. */
-export function pourquoiIllisible(): string {
-  const ua = navigator.userAgent;
-  if (/Firefox\//.test(ua)) return "player.unreadableFirefox";
-  const v = Number(/Chrome\/(\d+)/.exec(ua)?.[1]);
-  return v && v < 142 ? "player.unreadableOld" : "player.unreadableHere";
-}
 type FailedLike = Set<string> | Map<string, unknown> | null | undefined;
 
 /** La raison inscrite par `markFailed` pour une absence prouvee (204/404).

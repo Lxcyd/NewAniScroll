@@ -727,10 +727,7 @@
     "speedConfidence": "confidence",
     "speedEstimated": "estimated, not measured",
     "nowPlayingShort": "now playing",
-    "timeLeft": "{{time}} left",
-    "unreadableOld": "Your browser is too old for {{name}}. Update it (version 142 or newer).",
-    "unreadableFirefox": "Firefox can't play {{name}}. Open AniScroll in Chrome or Edge.",
-    "unreadableHere": "This browser can't play {{name}}. Try an up-to-date Chrome or Edge."
+    "timeLeft": "{{time}} left"
   },
   "tele": {
     "airplay": "Apple TV or AirPlay",
@@ -778,13 +775,12 @@
     "errSubs": "The TV refused this subtitle setting.",
     "player": "Server",
     "playersLoading": "Looking for servers…",
-    "notChromecast": "Not on Chromecast",
-    "notThisTv": "Not on this TV",
     "viaComputer": "Through this computer",
     "backTo": "{{name}} doesn't work on this TV: back to {{back}}.",
-    "computer": "Chromecast, through this computer",
-    "computerHint": "{{name}} can't play directly on a Chromecast. This computer sends it the picture and sound: keep this tab open.",
-    "errComputer": "Sending through this computer didn't work. Pick another server, or use the code."
+    "computerHint": "This computer sends the picture and sound of {{name}}: keep this tab open.",
+    "computerOn": "The picture goes through this computer: keep this tab open.",
+    "chromecastOther": "{{name}} couldn't be sent: the TV will play another server.",
+    "errComputer": "Sending through this computer didn't work."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

@@ -56,7 +56,7 @@ export type Etat = {
   parOrdi: boolean;
   agrandie: boolean;
   /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
-  choix: { demande: Demande; temps: number } | null;
+  choix: { demande: Demande; temps: number; /** L'ordinateur n'a pas pu : un autre lecteur, en direct. */ direct?: boolean } | null;
 };
 
 export type Demande = Omit<Media, "url" | "hls" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;

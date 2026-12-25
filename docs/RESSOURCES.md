@@ -352,7 +352,7 @@ jamais par l'iframe.
 | [CAF receiver](https://developers.google.com/cast/docs/web_receiver) | Le lecteur sur la tele, a nos couleurs | ✅ [worker-tele/public] |
 | AirPlay (Safari) | Apple TV et téléviseurs compatibles, depuis un iPhone, un iPad ou un Mac | ✅ [lib/tele/airplay.ts] |
 | [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a ; convertis en texte par [worker-tele/src/ass.js] |
-| [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | 🧪 [lib/tele/ordinateur.ts], son a confirmer |
+| [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | 🧪 [lib/tele/ordinateur.ts], a confirmer sur un vrai Chromecast |
 
 ---
 

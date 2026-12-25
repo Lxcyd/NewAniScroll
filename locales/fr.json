@@ -727,10 +727,7 @@
     "speedConfidence": "confiance",
     "speedEstimated": "estimé, non mesuré",
     "nowPlayingShort": "en cours",
-    "timeLeft": "{{time}} restantes",
-    "unreadableOld": "Votre navigateur est trop ancien pour {{name}}. Mettez-le à jour (version 142 ou plus récente).",
-    "unreadableFirefox": "Firefox ne sait pas lire {{name}}. Ouvrez AniScroll dans Chrome ou Edge.",
-    "unreadableHere": "Ce navigateur ne sait pas lire {{name}}. Essayez Chrome ou Edge à jour."
+    "timeLeft": "{{time}} restantes"
   },
   "tele": {
     "airplay": "Apple TV ou AirPlay",
@@ -778,13 +775,12 @@
     "errSubs": "La télé a refusé ce réglage des sous-titres.",
     "player": "Lecteur",
     "playersLoading": "Recherche des lecteurs…",
-    "notChromecast": "Pas sur Chromecast",
-    "notThisTv": "Pas sur cette télé",
     "viaComputer": "Par cet ordinateur",
     "backTo": "{{name}} ne marche pas sur cette télé : retour à {{back}}.",
-    "computer": "Chromecast, par cet ordinateur",
-    "computerHint": "{{name}} ne se lit pas directement sur un Chromecast. Cet ordinateur lui envoie l'image et le son : gardez cet onglet ouvert.",
-    "errComputer": "L'envoi par cet ordinateur n'a pas marché. Choisissez un autre lecteur, ou utilisez le code."
+    "computerHint": "Cet ordinateur envoie l'image et le son de {{name}} : gardez cet onglet ouvert.",
+    "computerOn": "L'image passe par cet ordinateur : gardez cet onglet ouvert.",
+    "chromecastOther": "{{name}} n'a pas pu partir : la télé lira un autre lecteur.",
+    "errComputer": "L'envoi par cet ordinateur n'a pas marché."
   },
   "shortcuts": {
     "title": "Raccourcis clavier",

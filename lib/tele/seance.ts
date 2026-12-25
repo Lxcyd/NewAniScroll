@@ -15,8 +15,8 @@ import { suites } from "./transport";
 import { ecoute, lisEtat, pose, type Demande, type Media } from "./etat";
 import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
-import { trouveFlux, unLecteur, type Flux } from "./source";
-import { fermeOrdi, ouvreOrdi, suisOrdi } from "./ordinateur";
+import { diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Flux } from "./source";
+import { fermeOrdi, ordiDispo, ouvreOrdi, suisOrdi } from "./ordinateur";
 
 /** LA DIFFUSION, vue par le site : lancer un episode, passer au suivant, s'arreter. */
 const TRANSPORTS = { chromecast: parChromecast, code: parCode, airplay: parAirplay };
@@ -58,9 +58,14 @@ export async function diffuseParCode(code: string): Promise<true | Refus> {
   return true;
 }
 
-/** Depuis un clic : Chrome ouvre sa liste d'appareils, puis on envoie l'episode. */
+/** Ce lecteur n'arrive sur un Chromecast que par cet ordinateur (ordinateur.ts). */
+export const parOrdinateur = (server: string) => ordiDispo() && !diffusable(server, cibleChromecast) && lisibleParOrdi(server);
+
+/** Depuis un clic : Chrome ouvre sa liste d'appareils, puis on envoie l'episode, par la voie
+    que le lecteur demande. */
 export async function diffuseChromecast(): Promise<boolean> {
   const { choix } = lisEtat();
+  if (choix && !choix.direct && parOrdinateur(choix.demande.server)) return diffuseOrdi(choix.demande, choix.temps);
   try {
     if (!(await connecte())) return false;
   } catch {
@@ -71,22 +76,28 @@ export async function diffuseChromecast(): Promise<boolean> {
   return choix ? envoie(choix.demande, choix.temps) : false;
 }
 
-/** Depuis un clic : le Chromecast recoit l'image de cet ordinateur (ordinateur.ts). */
-export async function diffuseOrdi(): Promise<void> {
-  const { choix } = lisEtat();
+/** Le Chromecast recoit l'image de cet ordinateur. Une diffusion directe en cours ne s'arrete
+    qu'une fois l'ordinateur relie : refermer la liste ne coupe rien. */
+async function diffuseOrdi(demande: Demande, temps: number): Promise<boolean> {
+  const direct = lisEtat().via === "chromecast";
   try {
     const code = await ouvreOrdi();
-    if (!code) return;
+    if (!code) return false;
     if ((await connecteCode(code)) !== true) throw new Error("relais");
   } catch {
     fermeOrdi();
     erreur("tele.errComputer");
-    return;
+    if (!lisEtat().via) pose({ choix: { demande, temps, direct: true } });
+    return false;
+  }
+  if (direct) {
+    parChromecast.arrete();
+    notify(t("tele.computerOn"), { id: "tele", duration: 8000 });
   }
   pose({ parOrdi: true, appareil: "Chromecast" });
   suisOrdi(arrete);
   fermeChoix();
-  if (choix) void envoie(choix.demande, choix.temps);
+  return envoie(demande, temps);
 }
 
 export { airplayDispo };
@@ -169,20 +180,13 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
   }
 }
 
-/** Meme episode, meme seconde, avec le lecteur choisi dans le panneau. */
+/** Meme episode, meme seconde, avec le lecteur choisi dans le panneau. Depuis un clic. */
 export function choisisLecteur(server: string): Promise<boolean> {
   const { media, temps } = lisEtat();
   if (!media || media.server === server) return Promise.resolve(false);
   const avant = seul(media);
+  if (lisEtat().via === "chromecast" && parOrdinateur(server)) return diffuseOrdi({ ...avant, server }, temps);
   return envoie({ ...avant, server }, temps, media.url ? { retour: avant } : {});
-}
-
-/** Le Chromecast ne sait pas lire ce lecteur : on repasse par le choix, « par cet ordinateur ». */
-export function parOrdiPlutot(server: string): void {
-  const { media, temps } = lisEtat();
-  if (!media) return;
-  arrete();
-  pose({ choix: { demande: { ...seul(media), server }, temps } });
 }
 
 function pisteDeDepart(f: Flux): number {
