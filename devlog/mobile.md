@@ -2,6 +2,18 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 13 : plus de notification « en retard d'une », squelettes partout
+
+- **L'appui iPhone ouvrait la notification d'avant.** Rejoué au banc sur le lot 12 : iOS retire l'alerte 3 s après, on
+  ne regardait que 1,3 s ; au retour suivant, l'ancienne manquait enfin et passait pour la nouvelle. iOS peut aussi livrer
+  un appui à la réouverture suivante. Les quatre chemins passent maintenant par `lib/notifications/arbitre.ts`.
+  Reproduit en simulant iOS, pas vérifié sur un vrai iPhone.
+- **iOS gèle l'app au milieu d'une lecture** : le ménage fait en quittant finissait au retour et effaçait l'alerte qu'on
+  venait de toucher. Un travail lancé au départ vérifie donc l'heure et `document.hidden` avant d'écrire.
+- **Squelettes** : compte qui tarde (au lieu de « Tu es à jour »), paramètres (panneau PC et page), et menu gris dès la
+  première image quand l'app s'ouvre par une alerte.
+- **Leçon** : plusieurs chemins qui disent le même événement ont besoin d'un seul endroit qui décide.
+
 ## 2026-12-25 — Lot 12 : le menu avant la page, l'appui iPhone sans signal, 500 px
 
 - **Ouvert pendant le chargement, le menu attendait la fin de la page** (le lot 11 le préparait après). Banc, réseau lent

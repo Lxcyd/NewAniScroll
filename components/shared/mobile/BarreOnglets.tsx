@@ -18,7 +18,7 @@ import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import { CLOCHE_EVENT, clocheDemandee } from "@/lib/notifications/cloche";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { prendsPriorite, rendsPriorite } from "@/lib/ui/priorite";
-import { AttenteDoigt, resteAGlisser } from "@/components/notifications/Attente";
+import { AttenteDoigt, enlevePremiere, premiereImage, resteAGlisser } from "@/components/notifications/Attente";
 import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
@@ -77,6 +77,7 @@ function Barre() {
     const ouvre = () => {
       if (!clocheDemandee()) return;
       prendsPriorite();
+      if (premiereImage()) setDeja(0);
       setCloche(true);
     };
     ouvre();
@@ -103,8 +104,12 @@ function Barre() {
   }, [cloche, avance, codeLa]);
   // Les fois suivantes, il monte du bas.
   useEffect(() => {
-    if (!cloche) setDeja(null);
+    if (!cloche && !premiereImage()) setDeja(null);
   }, [cloche]);
+  // Le vrai menu est peint : le gris du HTML (alerte, app fermee) s'en va.
+  useEffect(() => {
+    if (cloche && codeLa) enlevePremiere();
+  }, [cloche, codeLa]);
 
   useEffect(() => {
     document.body.classList.add("has-tabbar");
@@ -249,7 +254,7 @@ function Barre() {
           }}
         />
       )}
-      {cloche && !codeLa && <AttenteDoigt titre={String(t("notifications.title"))} onClose={() => (rendsPriorite(), setCloche(false))} />}
+      {cloche && !codeLa && !premiereImage() && <AttenteDoigt titre={String(t("notifications.title"))} onClose={() => (rendsPriorite(), setCloche(false))} />}
       {codeLa && (clocheMontee || avance) && (
         <ClocheSheet
           garde

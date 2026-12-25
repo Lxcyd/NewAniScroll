@@ -5,6 +5,8 @@ import { peekPreview } from "@/lib/preview/previewStore";
 import { getPrefetchedInfo } from "@/lib/watch/infoPrefetch";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useSession } from "next-auth/react";
+import { useTranslation } from "react-i18next";
+import { PageReglagesGrise } from "@/components/notifications/Attente";
 import { installAnimeDataWarmer, installHomeReturn, warmOwnProfile } from "@/lib/navigation/warmAnimeData";
 import { installWatchInstant, installWatchIntent } from "@/lib/watch/watchInstant";
 import { profileHref } from "@/lib/profile/href";
@@ -61,6 +63,7 @@ type Target =
   | { kind: "home" }
   | { kind: "schedule" }
   | { kind: "search" }
+  | { kind: "settings" }
   | { kind: "catalog"; key: string };
 
 const WATCH_RE = /^\/(?:en|fr)\/anime\/watch\/(\d+)(?:[/?#]|$)/;
@@ -69,6 +72,7 @@ const PROFILE_RE = /^\/(?:en|fr)\/(?:profile\/([^/]+)|my-list)\/?$/;
 const HOME_RE = /^\/(?:(?:en|fr)\/?)?$/;
 const SCHEDULE_RE = /^\/(?:en|fr)\/schedule\/?$/;
 const SEARCH_RE = /^\/(?:en|fr)\/search(?:\/|$)/;
+const SETTINGS_RE = /^\/(?:en|fr)\/settings\/?$/;
 const CATALOG_RE = /^\/(?:en|fr)\/anime\/(popular|trending|recent|recently-watched)\/?$/;
 
 function parseTarget(url: string): Target | null {
@@ -81,6 +85,7 @@ function parseTarget(url: string): Target | null {
   if (HOME_RE.test(path)) return { kind: "home" };
   if (SCHEDULE_RE.test(path)) return { kind: "schedule" };
   if (SEARCH_RE.test(path)) return { kind: "search" };
+  if (SETTINGS_RE.test(path)) return { kind: "settings" };
   return null;
 }
 
@@ -169,6 +174,7 @@ function installPaintFirst(router: any): void {
 
 export default function RouteSkeleton() {
   const [target, setTarget] = useState<Target | null>(null);
+  const { t } = useTranslation();
   const titlePref = useTitlePref();
   const mobile = useIsMobile();
   const host = useRef<HTMLElement | null>(null);
@@ -271,6 +277,9 @@ export default function RouteSkeleton() {
       break;
     case "search":
       body = <SearchSkeleton />;
+      break;
+    case "settings":
+      body = <PageReglagesGrise titre={String(t("settings.title"))} sousTitre={String(t("settings.storedLocally"))} />;
       break;
     case "catalog":
       body = <CatalogSkeleton />;

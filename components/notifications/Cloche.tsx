@@ -3,7 +3,8 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
-import { enleve, marqueLues, remets, type Ligne } from "@/lib/notifications/boite";
+import { enleve, marqueLues, remets, type Ligne, usePret } from "@/lib/notifications/boite";
+import { CartesGrises } from "./Attente";
 import { prendsVisee, vise, VISE_EVENT } from "@/lib/notifications/cloche";
 import { proposePush, VEUT } from "@/lib/notifications/push";
 import { COULEURS } from "@/lib/notifications/style";
@@ -99,6 +100,16 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
     onAuth?.();
   };
 
+  const vide = montrees.length === 0;
+  const pret = usePret();
+  /* Sans reponse (pas de reseau) : on n'attend pas toujours. */
+  const [las, setLas] = useState(false);
+  useEffect(() => {
+    if (!open || !vide || pret) return setLas(false);
+    const id = window.setTimeout(() => setLas(true), 8000);
+    return () => window.clearTimeout(id);
+  }, [open, vide, pret]);
+  const attend = vide && !pret && !las;
   const entete = (
     <div className="font-karla" data-entete="">
       <div className="flex min-h-[44px] items-center gap-2">
@@ -110,7 +121,7 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
           </button>
         )}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
+      <div className={`mt-2 flex items-center justify-between gap-2${attend ? " min-h-[36px] max-lg:min-h-[40px]" : ""}`}>
         {nombres.get("tout")! > 0 && (
           <button
             type="button"
@@ -161,10 +172,10 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
     </div>
   );
 
-  const vide = montrees.length === 0;
   const corps = (
     <Corps filtre={actif} open={open} pc={pc} tout={() => setFiltre("tout")}>
-      {vide && (
+      {attend && <CartesGrises />}
+      {vide && !attend && (
         <div className="grid flex-1 place-items-center px-6 py-10 text-center text-[15px] text-white/55">
           <div>
             <svg viewBox="0 0 24 24" fill="currentColor" className="mx-auto mb-3 h-11 w-11 text-white/20" aria-hidden="true">

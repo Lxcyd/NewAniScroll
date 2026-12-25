@@ -42,6 +42,12 @@ const trace = (quoi) => (SAFARI ? range("/__journal", (l) => [...l, { t: Date.no
 /** Ce qui est affiche sur l'iPhone. Au retour dans l'app, celle qui manque est celle qu'on a touchee
     (lib/notifications/appui.ts) : iOS ne le dit pas. */
 const affiche = (cle, tag) => (SAFARI && cle ? range("/__affichees", (l) => [...l.filter((x) => x.tag !== tag), { cle, tag, t: Date.now() }].slice(-30)) : null);
+/** Comme lib/notifications/diagnostic.ts. */
+const code = (cle) => {
+  let h = 7;
+  for (const c of String(cle || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h.toString(36).slice(-4);
+};
 const cleDe = (lien) => new URL(interne(lien)).searchParams.get("notif");
 
 async function recoit(event) {
@@ -86,8 +92,7 @@ async function recoit(event) {
   }
   // La page ouverte montre deja sa carte.
   if (visible.length && c.notif && !c.force && !SAFARI) return;
-  await affiche(c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, c.tag || "");
-  trace(`recue ${prete ? "format Apple" : "directe"}, ${pages.length} page(s), ${visible.length} visible(s)`);
+  trace(`recue ${code(c.menu ? cleDe(c.menu) : c.notif && c.notif.cle)} ${prete ? "format Apple" : "directe"}, ${pages.length} page(s), ${visible.length} visible(s)`);
   await self.registration.showNotification(c.titre || "AniScroll", {
     body: c.corps || "",
     icon: c.icone || ICONE,
@@ -103,6 +108,8 @@ async function recoit(event) {
     actions: SAFARI ? [] : c.actions || [],
     data: { lien: interne(c.page || c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, notif: c.notif },
   });
+  // Une fois a l'ecran : notee avant, une image lente a venir la ferait passer pour touchee.
+  await affiche(c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, c.tag || "");
 }
 
 /** La page a-t-elle pris l'adresse ? Une page gelee ou en cours de chargement ne repond pas. */
@@ -150,9 +157,7 @@ async function ouvreCloche(menu, cle, notif) {
 self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  trace("appui signale");
-  // iOS l'a dit : la page n'a plus a le deviner.
-  if (SAFARI) event.waitUntil(range("/__affichees", (l) => l.filter((x) => x.tag !== (event.notification.tag || ""))));
+  trace(`appui signale ${code((event.notification.data || {}).cle)}`);
   const d = event.notification.data || {};
   const lien = interne(d.lien);
   // Le bouton de l'alerte fait ce qu'il dit ; le reste ouvre la cloche.

@@ -7,10 +7,14 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { connecte, fermePanneau, LARGEUR, quittePlein, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
 import BarreListe from "@/components/shared/BarreListe";
-import { resteAGlisser } from "./Attente";
+import { ReglagesGris, resteAGlisser } from "./Attente";
 import { useCloche } from "./Cloche";
 
-const Reglages = dynamic(() => import("@/components/settings/Reglages"), { ssr: false });
+const Reglages = dynamic(() => import("@/components/settings/Reglages"), { ssr: false, loading: () => <ReglagesAttendus /> });
+function ReglagesAttendus() {
+  const { t } = useTranslation();
+  return <ReglagesGris titre={String(t("settings.title"))} />;
+}
 
 const MODALE = '[role="dialog"][aria-modal="true"],[role="alertdialog"],[role="menu"]';
 const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].some((e) => !e.matches(".as-fiche-sheet") && e.getClientRects().length > 0);

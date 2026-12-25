@@ -1,4 +1,5 @@
 import Document, { Html, Head, Main, NextScript, type DocumentContext, type DocumentInitialProps } from "next/document";
+import { PREMIERE_IMAGE } from "@/components/notifications/Attente";
 import { EARLY_SOURCE_SCRIPT } from "@/lib/watch/earlySource";
 import { createServerI18n, inlineJson, SSR_GLOBAL, type I18nSnapshot } from "@/lib/i18n/ssr";
 
@@ -82,6 +83,8 @@ export default class AppDocument extends Document<Props> {
         ></meta>
       </Head>
       <body>
+        {/* L'app s'ouvre par une alerte : le menu gris des la premiere image. */}
+        <script dangerouslySetInnerHTML={{ __html: PREMIERE_IMAGE }} />
         <Main />
         <NextScript />
       </body>

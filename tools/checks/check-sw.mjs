@@ -70,7 +70,7 @@ const apple = { web_push: 8030, mutable: true, notification: { title: "A", body:
 for (const [quoi, evt] of [["iOS 18.4", { data: null, notification: apple.notification }], ["iOS d'avant", { data: { json: () => apple } }]]) {
   f = await essai([], c, "", IOS, src, evt);
   est([f.montre.body, f.montre.tag, f.montre.navigate, f.note.cle, f.ouvert], ["B", "episode:1", navigate, "episode:1:6", [navigate]], `format d'Apple, ${quoi}`);
-  est([f.affichees.map((x) => [x.cle, x.tag]), f.reste], [[["episode:1:6", "episode:1"]], []], `${quoi} : notee, puis oubliee une fois l'appui signale`);
+  est([f.affichees.map((x) => [x.cle, x.tag]), f.reste.length], [[["episode:1:6", "episode:1"]], 1], `${quoi} : notee ; c'est la page qui l'oublie (arbitre.ts)`);
 }
 f = await essai([], c, "", IOS, src, { data: null, notification: { ...apple.notification, data: null } });
 est([f.montre, f.cache.has("/__affichees")], [null, true], "contenu illisible : celle d'iOS s'affiche, on la note");

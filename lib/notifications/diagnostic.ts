@@ -4,8 +4,16 @@
  * (`/__journal`, sw/index.js). Ni titre, ni nom.
  */
 const CLE = "aniscroll:ici:appuis";
-const MAX = 40;
+const MAX = 60;
 type Trace = { t: number; quoi: string };
+
+/** Une alerte en quatre lettres : la reconnaitre d'une ligne a l'autre sans dire laquelle (meme calcul
+    dans sw/index.js). */
+export const code = (cle: string) => {
+  let h = 7;
+  for (const c of cle) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h.toString(36).slice(-4);
+};
 
 export function trace(quoi: string) {
   try {

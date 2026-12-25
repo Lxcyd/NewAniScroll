@@ -100,8 +100,9 @@ if (typeof window !== "undefined")
 const PanneauPC = dynamic(() => import("@/components/notifications/PanneauPC"), { ssr: false, loading: () => <PanneauAttendu /> });
 function PanneauAttendu() {
   const { t } = useTranslation();
+  const { quoi } = usePanneau();
   /* Vu seulement si on l'a deja ouvert (`data-panneau-la`). */
-  return typeof document === "undefined" ? null : <AttentePC titre={String(t("notifications.title"))} />;
+  return typeof document === "undefined" ? null : <AttentePC quoi={quoi} titre={String(t(quoi === "reglages" ? "settings.title" : "notifications.title"))} />;
 }
 /** Apres la page, ou des qu'on s'approche de la cloche. */
 function PanneauGate() {

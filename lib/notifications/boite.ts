@@ -105,7 +105,10 @@ export function synchroFinie() {
   pret = true;
   attente.forEach((f) => f());
   attente.clear();
+  abonnes.forEach((f) => f());
 }
+/** Le contenu du compte est la : sans lui, « Aucune notification » serait peut-etre faux. */
+export const usePret = () => useSyncExternalStore(abonne, () => pret, () => false);
 export const quandPret = () => (pret ? Promise.resolve() : new Promise<void>((ok) => attente.add(ok)));
 
 export function recoit(r: Recu | null | undefined) {

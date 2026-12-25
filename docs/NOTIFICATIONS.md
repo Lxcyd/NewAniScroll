@@ -108,11 +108,23 @@ Deux moyens s'y ajoutent, sur iPhone et iPad seulement :
 | Moyen | Où |
 | --- | --- |
 | **iOS ouvre l'adresse lui-même** (« Declarative Web Push », iOS 18.4) : `web_push: 8030`, `mutable`, `navigate` complète ; notre contenu est dans `data` | `corpsDe`, [envoi.ts](../lib/notifications/envoi.ts) |
-| **L'alerte qui manque** : le service worker note ce qu'il affiche (`/__affichees`) ; au retour, s'il en manque **une**, c'est elle | `manquante`, [appui.ts](../lib/notifications/appui.ts) |
+| **L'alerte qui manque** : le service worker note ce qu'il affiche (`/__affichees`) ; au retour, s'il en manque **une**, c'est elle | [arbitre.ts](../lib/notifications/arbitre.ts) |
 
+**Un seul arbitre, `cherche`.** iOS peut retirer l'alerte touchée avec des secondes de retard, ou livrer un appui à la
+réouverture suivante (sa file d'attente : `WebPushDaemon.mm`). Chaque chemin ouvrait le menu de son côté, et l'app
+montrait la notification **d'avant**. Règles, à garder ensemble :
+
+- Un signal (adresse, note, message) qui vise une alerte **encore suivie** est le bon.
+- Sinon il est en retard : l'alerte qui vient de partir passe devant. Rien ne manque : il vaut, sauf s'il a déjà servi.
+- On regarde 8 s après le retour, et la liste est remise à jour en quittant l'app (sauf si iOS l'a gelée en plein compte : la réponse, arrivée au retour, effacerait l'alerte qu'on vient de toucher). Toucher la page arrête la recherche.
+- C'est la **page** qui oublie une alerte suivie, jamais le service worker : l'arbitre a besoin de savoir qu'elle l'était.
 - iOS ne distingue pas une alerte touchée d'une alerte balayée. Une seule balayée puis l'app ouverte : le menu s'ouvre
   aussi. Plusieurs parties d'un coup : rien ne s'ouvre.
-- App ouverte de zéro : on ne devine rien, l'adresse suffit.
+- App ouverte de zéro sans adresse : on ne devine rien.
+- Android et PC n'y passent pas : leur signal est fiable.
+- **Menu gris dès la première image** quand l'app s'ouvre par une alerte : `PREMIERE_IMAGE`
+  ([Attente](../components/notifications/Attente.tsx)), posé par `_document`, enlevé par `BarreOnglets`.
+- Tests : `SEUL=retard` dans `boite.mjs`.
 - **Avec le format d'Apple, `event.data` est vide** : tout est dans `event.notification`. Un service worker d'avant le
   25/12/2026 afficherait une alerte sans texte. Il ne part donc qu'aux appareils vus depuis `APPLE_DEPUIS`
   ([types.ts](../lib/notifications/types.ts)) ; l'app se redéclare à sa première ouverture.

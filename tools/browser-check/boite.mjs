@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes|vitesse|charge|largeur|gris` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes|vitesse|charge|largeur|gris|retard` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -149,7 +149,7 @@ const parties = {
             if (await t.lis(`!!${lecteurs}`)) { await t.lis(`${lecteurs}.click()`); await dors(1200); } // premiere lecture
             await t.cloche();
             const e = `document.querySelector('[data-cloche] [data-carte=${genre}] ${arrivee === "fiche" ? "[data-ouvre]" : "[data-geste=ouvre]"}')`;
-            if (!(await t.lis(`!!${e}`))) { v(`${q} ${depart} ${genre} : carte presente`, false); continue; }
+            if (!(await t.attends(`!!${e}`, 9000))) { v(`${q} ${depart} ${genre} : carte presente`, false); continue; }
             const but = await t.lis(`${e}.getAttribute('href')`);
             if (pc || arrivee !== "fiche") await t.clic(e);
             else { // le haut de la carte, loin du bouton
@@ -717,7 +717,7 @@ const parties = {
         await t.pret();
         await dors(1500);
         const cles = await t.lis("(()=>{const vus=new Set();return JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>{if(l.retire||!l.n.oeuvre?.id||vus.has(l.n.oeuvre.id))return false;vus.add(l.n.oeuvre.id);return true}).map(l=>l.n.cle)})()");
-        const [bas, milieu] = [cles.at(-2), cles[Math.floor(cles.length / 2)]];
+        const [bas, milieu, autre] = [cles.at(-2), cles[Math.floor(cles.length / 2)], cles.at(-3)];
         /* L'app fermee s'ouvre a l'adresse de l'alerte. */
         await t.va(`${BASE}/en?notif=${encodeURIComponent(bas)}`);
         await juge("app fermee : la carte du bas, l'adresse nettoyee", bas, /^\/(en|fr)?\/?$/);
@@ -730,8 +730,8 @@ const parties = {
         await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'cloche',cle:${JSON.stringify(milieu)}},ports:[new MessageChannel().port1]}))`);
         await juge("site ouvert : par-dessus la page, qui ne change pas", milieu, new RegExp(`^${ici}`));
         /* Deja ouverte, une autre alerte ; la page dormait et lit la note a son reveil. */
-        await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en',menu:true,cle:${JSON.stringify(bas)},t:Date.now()})))).then(()=>window.dispatchEvent(new Event('focus')))`);
-        await juge("cloche deja ouverte, app reveillee : elle va a l'autre carte", bas, new RegExp(`^${ici}`));
+        await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en',menu:true,cle:${JSON.stringify(autre)},t:Date.now()})))).then(()=>window.dispatchEvent(new Event('focus')))`);
+        await juge("cloche deja ouverte, app reveillee : elle va a l'autre carte", autre, new RegExp(`^${ici}`));
         /* Un ancien service worker ne connait que « ouvre cette adresse ». */
         await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'ouvre',lien:location.origin+'/en?notif='+encodeURIComponent(${JSON.stringify(cles[1])})},ports:[new MessageChannel().port1]}))`);
         await juge("ancien service worker : la cloche, la page ne change pas", cles[1], new RegExp(`^${ici}`));
@@ -745,7 +745,7 @@ const parties = {
           await t.va(`${BASE}/en/anime/21`);
           await t.pret();
           await dors(3000);
-          await t.lis(`(()=>{window.__la=[];ServiceWorkerRegistration.prototype.getNotifications=async()=>window.__la.map(tag=>({tag}));window.__cache=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__cache});window.__dort=async(l,la)=>{window.__cache=true;document.dispatchEvent(new Event('visibilitychange'));const c=await caches.open('aniscroll-appui');if(l)await c.put('/__affichees',new Response(JSON.stringify(l.map(([cle,tag])=>({cle,tag,t:Date.now()-9000})))));window.__la=la;await new Promise(r=>setTimeout(r,300));window.__cache=false;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))}})()`);
+          await t.lis(`(()=>{window.__la=[];ServiceWorkerRegistration.prototype.getNotifications=async()=>window.__la.map(tag=>({tag}));window.__cache=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__cache});window.__dort=async(l,la)=>{window.__cache=true;document.dispatchEvent(new Event('visibilitychange'));const c=await caches.open('aniscroll-appui');if(l)await c.put('/__affichees',new Response(JSON.stringify(l.map(([cle,tag])=>({cle,tag,t:Date.now()-9000})))));if(l)window.__la=la;await new Promise(r=>setTimeout(r,600));window.__la=la;await new Promise(r=>setTimeout(r,300));window.__cache=false;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))}})()`);
           const [a, b, c3] = [cles[0], milieu, bas];
           const dort = (l, la) => t.lis(`window.__dort(${JSON.stringify(l)},${JSON.stringify(la)})`);
           const fermee = async (quoi) => { await dors(2600); v(`tel : ${quoi}`, !(await t.lis("!!document.querySelector('.as-sheet-root[data-open] [data-cloche]')"))); };
@@ -764,6 +764,101 @@ const parties = {
       } finally { await t.ferme(); }
     };
     await Promise.all([un(true), un(false)]);
+  },
+
+  /* UNE PAGE DE RETARD (25/12/2026, Luc) : iOS retire l'alerte touchee, ou dit l'appui, trop tard.
+     Faux iPhone : `la` = les alertes encore affichees, `puis` = ce qu'elles deviennent, tant de ms apres. */
+  async retard() {
+    const suite = async (cas) => {
+      const t = await ouvre(3, {});
+      try {
+        await t.cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", platform: "iPhone" });
+        /* Les alertes affichees survivent au rechargement, comme sur l'iPhone. */
+        await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const lis=()=>{const e=JSON.parse(localStorage.getItem('banc:la')||'[]');let r=[];for(const [quand,l] of e)if(Date.now()>=quand)r=l;return r};
+          let gel=null;ServiceWorkerRegistration.prototype.getNotifications=async()=>{if(gel)await gel.p;return lis().map(tag=>({tag}))};let cache=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>cache});
+          const ev=()=>document.dispatchEvent(new Event('visibilitychange'));
+          window.__part=(gele)=>{if(gele){gel={};gel.p=new Promise(ok=>gel.ok=ok)}cache=true;ev()};
+          window.__note=(cle)=>caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en?notif='+cle,menu:true,cle,t:Date.now()}))));
+          window.__revient=async()=>{if(gel){gel.ok();gel=null;await new Promise(r=>setTimeout(r,80))}cache=false;ev();window.dispatchEvent(new Event('focus'))}})()` });
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await t.tranche();
+        await dors(1500);
+        const [a, b, c, d] = await t.lis("(()=>{const vus=new Set();return JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>{if(l.retire||!l.n.oeuvre?.id||vus.has(l.n.oeuvre.id))return false;vus.add(l.n.oeuvre.id);return true}).map(l=>l.n.cle)})()");
+        const plateau = (l) => t.lis(`localStorage.setItem('banc:la',JSON.stringify(${JSON.stringify(l)}.map(([ms,x])=>[Date.now()+ms,x])))`);
+        const suivies = (l) => t.lis(`caches.open('aniscroll-appui').then(c=>Promise.all([c.put('/__affichees',new Response(JSON.stringify(${JSON.stringify(l)}.map(cle=>({cle,tag:cle,t:Date.now()-9000}))))),c.delete('/__appui')])).then(()=>1)`);
+        const o = {
+          t, a, b, c, d, suivies,
+          neuf: async (l) => { await plateau([[0, l]]); await suivies(l); await t.va(`${BASE}/en`); await dors(2500); },
+          /** L'app dort, une alerte est touchee, l'app revient. */
+          touche: async (etapes, note, gele) => { await t.lis(`window.__part(${!!gele})`); await dors(500); await plateau(etapes); if (note) await t.lis(`window.__note(${JSON.stringify(note)}).then(()=>1)`); await t.lis("window.__revient()"); },
+          adresse: async (etapes, cle) => { await t.lis("window.__part()"); await dors(300); await plateau(etapes); await t.va(`${BASE}/en?notif=${encodeURIComponent(cle)}`); },
+          sur: async (quoi, cle, ms = 12000) => {
+            const sel = (q) => `document.querySelector('.as-sheet-root[data-open] [data-ligne="${cle}"]${q}')`;
+            const ok = await t.attends(sel("[data-visee]"), ms);
+            await dors(1200);
+            const vu = await t.lis("[...document.querySelectorAll('.as-sheet-root[data-open] [data-visee]')].map(e=>e.dataset.ligne)");
+            v(`retard : ${quoi}`, ok && vu.length === 1 && vu[0] === cle, { attendu: cle, vu, journal: ok ? undefined : await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:appuis')||'[]').slice(-12).map(x=>x.quoi).concat(location.href,document.querySelector('[role=alertdialog]')?.innerText.slice(0,80)??'')") });
+          },
+          rien: async (quoi, ms = 3000) => { await dors(ms); v(`retard : ${quoi}`, !(await t.lis("!!document.querySelector('.as-sheet-root[data-open]')"))); },
+          ferme: async () => { await t.lis("document.querySelector('.as-sheet-root[data-open]')&&history.back()"); await dors(900); await t.lis("document.querySelectorAll('[data-visee]').forEach(e=>delete e.dataset.visee)"); },
+        };
+        await cas(o);
+        v("retard : aucune exception", !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
+      } finally { await t.ferme(); }
+    };
+    await Promise.all([
+      suite(async (o) => {
+        const { a, b, c } = o;
+        await o.neuf([a, b, c]);
+        await o.touche([[0, [a, b, c]], [500, [b, c]]]);
+        await o.sur("premiere touchee, iOS la retire 0,5 s apres", a);
+        await o.ferme();
+        await o.touche([[0, [b, c]], [3000, [c]]]);
+        await o.sur("deuxieme, 3 s apres", b);
+        await o.ferme();
+        await o.touche([[0, [c]], [6000, []]]);
+        await o.sur("troisieme, 6 s apres", c);
+      }),
+      suite(async (o) => {
+        const { a, b, c, d } = o;
+        await o.neuf([a, b, c, d]);
+        await o.touche([[0, [b, c, d]]]);
+        await o.sur("sans delai", a);
+        await o.ferme();
+        await dors(6500);
+        await o.touche([[0, [c, d]]], a);
+        await o.sur("la note dit l'appui d'avant : la bonne quand meme", b);
+        await o.ferme();
+        await dors(6500);
+        await o.adresse([[0, [d]]], b);
+        await o.sur("l'adresse dit l'appui d'avant : la bonne quand meme", c);
+      }),
+      suite(async (o) => {
+        const { a, b, c, d } = o;
+        await o.neuf([a, b, c, d]);
+        await o.touche([[0, [c, d]]], b);
+        await o.sur("une balayee, une touchee qu'iOS signale", b);
+        await o.ferme();
+        await dors(9000);
+        await o.touche([[0, [c, d]]]);
+        await o.rien("app ouverte par son icone", 9000);
+        await o.touche([[0, [c, d]], [3000, [d]]]);
+        await dors(1000);
+        await o.t.lis("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");
+        await o.rien("on touche deja l'ecran : rien ne s'ouvre sous le doigt", 5000);
+        await o.touche([[0, []]]);
+        await o.sur("et l'appui suivant n'a pas de retard", d);
+        await o.ferme();
+        await o.suivies([a]);
+        await o.adresse([[0, [a]], [2000, []]], a);
+        await o.sur("app fermee, ouverte par l'alerte", a);
+        await o.ferme();
+        await o.suivies([b, c]);
+        await o.touche([[0, [c]]], null, true);
+        await o.sur("iOS gele l'app pendant qu'elle fait ses comptes : la touchee n'est pas oubliee", b);
+      }),
+    ]);
   },
 
   /* De l'appui aux cartes lisibles (25/12/2026, Luc : « une boite noire completement vide »).
@@ -906,7 +1001,89 @@ const parties = {
         v(`${q} : un seul glissement, du gris aux cartes`, h.some((x) => x[1] === 1) && !recule, h.slice(0, 60).map((x) => x.join(":")).join(" "));
       } finally { await t.ferme(); }
     };
-    await Promise.all([un(true), un(false)]);
+    /* Les autres attentes (25/12/2026, Luc : « surtout pour les notifications, au cas ou »). */
+    const lent = (t, latency) => t.cdp("Network.emulateNetworkConditions", { offline: false, latency, downloadThroughput: 400_000, uploadThroughput: 100_000 });
+    const arrivee = async (n, pc, f) => { const t = await ouvre(n, { pc }); try { await t.va(`${BASE}/en`); await t.pret(); await t.tranche(); await t.cdp("Network.setBypassServiceWorker", { bypass: true }); await f(t); } finally { await t.ferme(); } };
+    const reglagesPC = () => arrivee(2, true, async (t) => {
+      await t.cdp("Network.setCacheDisabled", { cacheDisabled: true });
+      await lent(t, 1500);
+      await t.cdp("Page.navigate", { url: `${BASE}/en` });
+      await t.attends("(()=>{const b=document.querySelector('[data-reglages-pc]');return !!b&&Object.keys(b).some(k=>k.startsWith('__reactProps'))})()", 60000);
+      await t.lis("document.querySelector('[data-reglages-pc]').click()");
+      const g = await t.attends("document.querySelector('.as-panneau [data-attente]')", 8000);
+      await dors(700);
+      const titre = await t.lis("[...document.querySelectorAll('.as-panneau h2')].filter(h=>h.getBoundingClientRect().left<innerWidth&&getComputedStyle(h).visibility!=='hidden').map(h=>h.textContent)[0]");
+      if (photos) await t.photo(join(photos, "gris-reglages-pc.png"));
+      const la = await t.attends("document.querySelector('.as-panneau [data-reglages]')", 40000);
+      v("pc : parametres, gris puis les vrais", g && la && /Settings|Param|Réglages/i.test(titre), { g, la, titre });
+      await dors(900);
+      if (photos) await t.photo(join(photos, "gris-reglages-pc-apres.png"));
+      v("pc : parametres, plus de gris", !(await t.lis("!!document.querySelector('.as-panneau .as-volet[data-la] [data-attente]')")));
+    });
+    const reglagesTel = () => arrivee(2, false, async (t) => {
+      await t.cdp("Network.setCacheDisabled", { cacheDisabled: true });
+      await t.va(`${BASE}/en/anime/21`);
+      await dors(3500);
+      await lent(t, 900);
+      // Sa page est souvent deja en memoire : on la retarde pour voir l'attente.
+      await t.lis("(()=>{const r=window.next.router,f=r.getRouteInfo.bind(r);r.getRouteInfo=async(a)=>{await new Promise(o=>setTimeout(o,2500));return f(a)}})()");
+      await t.lis("void window.next.router.push('/en/settings')");
+      const g = await t.attends("document.querySelector('.as-route-skeleton [data-attente]')", 4000);
+      await dors(400);
+      if (photos) await t.photo(join(photos, "gris-reglages-tel.png"));
+      const la = await t.attends("document.querySelector('.as-settings')&&!document.querySelector('.as-route-skeleton')", 60000);
+      await dors(900);
+      if (photos) await t.photo(join(photos, "gris-reglages-tel-apres.png"));
+      v("tel : parametres, gris puis la page", g && la, { g, la });
+    });
+    const alerte = () => arrivee(3, false, async (t) => {
+      const cle = await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>!l.retire).sort((a,b)=>b.n.creeLe-a.n.creeLe)[0].n.cle");
+      await t.cdp("Network.setCacheDisabled", { cacheDisabled: true });
+      await lent(t, 1200);
+      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__s=[];{const f=()=>{if(document.body&&performance.getEntriesByType('paint').length){const e=document.querySelector('.as-sheet-root[data-open] .as-sheet');const r=e?.getBoundingClientRect();window.__s.push(!e?'rien':(e.querySelector('[data-ligne]')?'vraies':e.querySelector('[data-attente]')?'gris':'vide')+Math.round(r.top-(innerHeight-r.height)))}requestAnimationFrame(f)};requestAnimationFrame(f)}` });
+      await t.cdp("Page.navigate", { url: `${BASE}/en?notif=${encodeURIComponent(cle)}` });
+      await t.attends("document.querySelector('.as-sheet [data-attente]')", 20000);
+      await dors(400);
+      if (photos) await t.photo(join(photos, "gris-alerte.png"));
+      const ok = await t.attends("document.querySelector('.as-sheet-root[data-open] [data-visee]')", 60000);
+      await dors(800);
+      const s = await t.lis("window.__s");
+      v("tel : ouverte par une alerte, le menu des la premiere image", ok && !s.some((x) => /rien|vide/.test(x)) && s.every((x) => Math.abs(parseInt(x.replace(/\D+(?=-?\d)/, ""))) < 3) && !(await t.lis("!!document.getElementById('as-attente-alerte')")), s.filter((x, i) => x !== s[i - 1]).slice(0, 20));
+      if (photos) await t.photo(join(photos, "gris-alerte-apres.png"));
+    });
+    const compteMuet = (pc) => () => arrivee(pc ? 2 : 3, pc, async (t) => {
+      const q = pc ? "pc" : "tel";
+      await t.lis("localStorage.removeItem('aniscroll:ici:boite')");
+      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(()=>{const f=window.fetch;window.__att=[];window.fetch=async(u,o)=>{const s=String(u?.url??u);if(/\\/api\\/v2\\/account\\//.test(s)&&!window.__repond)await new Promise(ok=>window.__att.push(ok));return f(u,o)}})()" });
+      await t.va(`${BASE}/en`);
+      await t.pret();
+      await dors(1500);
+      if (pc) await t.lis("document.querySelector('[data-cloche-pc]').click()"); else { await t.lis("document.querySelector('.as-tab-profil').click()"); await t.attends("document.querySelector('[data-ouvre-cloche]')"); await dors(500); await t.lis("document.querySelector('[data-ouvre-cloche]').click()"); }
+      await dors(1300);
+      const b = pc ? ".as-panneau [data-cloche]" : ".as-sheet-root[data-open] [data-cloche]";
+      const g = await t.lis(`(()=>{const x=document.querySelector('${b} .as-attente')?.getBoundingClientRect();return x&&{top:x.top,left:x.left}})()`);
+      if (photos) await t.photo(join(photos, `gris-muet-${q}.png`));
+      await t.lis("window.__repond=1;window.__att.forEach(f=>f())");
+      const la = await t.attends(`document.querySelector('${b} [data-ligne]')`, 9000);
+      await dors(900);
+      const c = await t.lis(`(()=>{const x=[...document.querySelectorAll('${b} [data-ligne]')][0]?.getBoundingClientRect();return x&&{top:x.top,left:x.left}})()`);
+      if (photos) await t.photo(join(photos, `gris-muet-${q}-apres.png`));
+      v(`${q} : le compte tarde, du gris et jamais « aucune notification », puis les cartes au meme endroit`, !!g && la && !!c && Math.abs(g.top - c.top) < 5 && !(await t.lis(`!!document.querySelector('${b} [data-attente]')`)), { g, c });
+      /* Tout effacer : la, elle est vraiment vide. */
+      await t.lis(`document.querySelector('${pc ? ".as-panneau" : ".as-sheet-root[data-open]"} [data-efface]')?.click()`);
+      await dors(1500);
+      v(`${q} : vraiment vide, elle le dit`, await t.lis(`!document.querySelector('${b} [data-attente]')&&/à jour|caught up|up to date/i.test(document.querySelector('${b}').textContent)`), await t.lis(`document.querySelector('${b}').textContent.slice(0,80)`));
+      await t.lis("document.querySelector('[data-notice] button,[data-annule]')?.click()");
+    });
+    const moitie = process.env.DEPART;
+    if (moitie !== "1") {
+      await Promise.all([un(true), un(false), alerte()]);
+      await Promise.all([reglagesPC(), reglagesTel()]);
+    }
+    if (moitie !== "0") {
+      await compteMuet(true)();
+      await compteMuet(false)();
+    }
   },
 
   /* Ce qui est calcule ou essaye ici part aux appareils : la colonne `pousse_le` le dit. */
