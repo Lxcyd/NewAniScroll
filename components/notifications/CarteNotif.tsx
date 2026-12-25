@@ -98,7 +98,7 @@ export function Visuel({ n, vite }: { n: Notif; vite?: boolean }) {
   if (n.ami && !n.oeuvre)
     return (
       <span className="grid w-[98px] shrink-0 place-items-center">
-        <Ami n={n} taille="h-16 w-16" />
+        <Ami n={n} taille="h-20 w-20" />
       </span>
     );
   if (n.ami)
@@ -164,15 +164,16 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, acti
         {deLami && !fond && <span className="absolute inset-0 -z-10 opacity-40" style={{ background: `linear-gradient(100deg, transparent 20%, ${deLami.teinte ?? "#1f7a5a"})` }} />}
         <div className={`flex h-full gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
           <Visuel n={n} vite={vite} />
-          <span className="as-carte-texte flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
+          <span className="as-carte-texte flex min-w-0 flex-1 flex-col after:block after:min-h-0 after:flex-[0_1_10px] after:content-[''] [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
             {/* L'heure ici, pas en bas : sur un telephone, elle renvoyait les boutons a la ligne. */}
             <span className={`flex items-baseline gap-1.5 text-[13px] leading-[16px] ${croix ? "pr-9" : ""}`}>
               <span className="min-w-0 truncate font-bold" style={{ color: c }}>{m.etiquette}</span>
               {quand && <span data-quand="" className="shrink-0 text-[12px] font-semibold tabular-nums text-white/75">· {quand}</span>}
             </span>
-            <span className="mt-0.5 line-clamp-2 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
-            <span className={`mt-1 text-[13.5px] leading-[1.35] text-white/85 ${n.genre === "bienvenue" ? "line-clamp-3" : "line-clamp-2"}`}>{m.phrase}</span>
-            <span className="mt-auto flex flex-wrap items-center gap-2 pt-1.5">
+            <span className="mt-0.5 line-clamp-2 shrink-0 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
+            <span className={`mt-1 shrink-0 text-[13.5px] leading-[1.35] text-white/85 ${n.genre === "bienvenue" ? "line-clamp-3" : "line-clamp-2"}`}>{m.phrase}</span>
+            {/* 10 px sous les boutons (Luc, 26/12/2026) ; ils cedent quand le texte prend toute la place. */}
+            <span className="mt-auto flex shrink-0 flex-wrap items-center gap-2 pt-1.5">
               {actions === undefined ? <span className={PLEIN}>{m.action}</span> : actions}
             </span>
           </span>
