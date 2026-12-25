@@ -813,6 +813,8 @@ export default function Watch({
       ...absents,
       ...rates,
       ...apres,
+      // Ce navigateur ne sait pas les lire : y basculer ne ferait qu'un echec de plus.
+      ...SERVERS.filter((s) => !lisibleIci(s)).map((s) => s.id),
       id,
     ]);
 
@@ -1145,7 +1147,7 @@ export default function Watch({
     /* Un lecteur qui vient de rater a la lecture ici n'est pas rouvert
        d'office ; un clic, ou `?server=`, l'ouvre toujours. */
     const rates = new Set(epiNumber ? echecsRecents(aniId, epiNumber) : []);
-    const ouvrable = (id) => !!id && !absentsEp.has(id) && !rates.has(id);
+    const ouvrable = (id) => !!id && !absentsEp.has(id) && !rates.has(id) && lisibleIci(getServer(id) || {});
     const prefUtile = pref && (pref === impose || ouvrable(pref)) ? pref : null;
     // Hors catalogue frembed : on ne le propose pas, ni ici ni a la bascule.
     if (!frembedPossible(aniId)) {

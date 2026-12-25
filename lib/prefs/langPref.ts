@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import SERVERS from "@/lib/servers";
 import { getAnimeLang } from "./animeLangPref";
 import { serverPerfRankFrozen } from "@/lib/watch/serverPerf";
+import { lisibleIci } from "@/lib/watch/serverVisibility";
 
 export type Lang = "vf" | "vo" | "multi";
 
@@ -196,6 +197,8 @@ export function pickServerForLangs(
     const pool = (SERVERS as ServerDef[])
       .filter((s) => s.lang === lang)
       .filter((s) => !isFailed(s.id))
+      // Anizone sans HLS natif (Chrome avant 142, Firefox) : ouvert d'office, il echouait a chaque episode.
+      .filter((s) => typeof document === "undefined" || lisibleIci(s))
       .filter((s) => !confirmed || confirmed.has(s.id));
     if (pool.length === 0) continue;
     return pool.slice().sort((a, b) => rank(a) - rank(b))[0].id;

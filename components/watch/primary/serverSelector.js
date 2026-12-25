@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getServersByLang } from "@/lib/servers";
 import { useTranslation } from "react-i18next";
 import { useServerPerfRank } from "@/lib/watch/serverPerf";
-import { shouldShowServer } from "@/lib/watch/serverVisibility";
+import { illisibleMaisPresent, pourquoiIllisible, shouldShowServer } from "@/lib/watch/serverVisibility";
+import { notify } from "@/lib/notifications/noticeStore";
 
 const LANGS = ["multi", "vo", "vf"];
 const LANG_LABELS = {
@@ -78,7 +79,8 @@ export default function ServerSelector({
     const out = {};
     for (const lang of LANGS) {
       const v = (groups[lang] || []).filter((s) =>
-        shouldShowServer(s, activeServer, confirmedServers, failedServers)
+        shouldShowServer(s, activeServer, confirmedServers, failedServers) ||
+        illisibleMaisPresent(s, confirmedServers, failedServers)
       );
       if (v.length) out[lang] = v;
     }
@@ -167,17 +169,23 @@ export default function ServerSelector({
              Il ne reste ici que le flux DEGRADE — resolu et jouable, mais par
              une voie amoindrie (repli iframe, qualite inferieure). Le chip est
              donc en retrait, pas eteint : « ca marche moins bien ici ». */
-          const enPanne = !isActive && !!degradedServers?.has?.(server.id);
+          const illisible = !isActive && illisibleMaisPresent(server, confirmedServers, failedServers);
+          const enPanne = illisible || (!isActive && !!degradedServers?.has?.(server.id));
           return (
             <button
               key={server.id}
               type="button"
-              title={raisonLisible(failedServers, server.id)}
-              onClick={() => onChange(server.id)}
+              title={illisible ? t(pourquoiIllisible(), { name: labels[server.id] }) : raisonLisible(failedServers, server.id)}
+              data-illisible={illisible ? "" : undefined}
+              onClick={() =>
+                illisible
+                  ? notify.message(t(pourquoiIllisible(), { name: labels[server.id] }), { id: "lecteur-illisible", duration: 9000 })
+                  : onChange(server.id)
+              }
               onMouseEnter={() => {
                 setHovered(server.id);
                 clearTimeout(poseRef.current);
-                poseRef.current = setTimeout(() => onPrepare?.(server.id), 80);
+                if (!illisible) poseRef.current = setTimeout(() => onPrepare?.(server.id), 80);
               }}
               onMouseLeave={() => {
                 setHovered(null);
