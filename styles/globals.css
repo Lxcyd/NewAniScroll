@@ -6763,15 +6763,16 @@ html[data-panneau-la] .as-panneau {
    le panneau y apparaissait d'un coup. Meme regle dans panneau.ts, ListeNotifs, Glisse, et
    `anime` de Sheet. Un banc de ce panneau se lance avec `reduce`. */
 html[data-panneau-la] .as-panneau [data-ligne] {
-  animation: as-notif-entre 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(90ms + var(--i, 0) * 45ms) backwards;
+  animation: as-notif-entre 0.46s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .as-dock-bord {
   animation: as-bord-entre 0.4s ease;
 }
+/* Jamais invisibles, jamais en retard (25/12/2026, Luc : « une boite noire completement vide ») :
+   elles glissent avec le panneau, chacune un peu plus loin que celle du dessus. */
 @keyframes as-notif-entre {
   from {
-    opacity: 0;
-    translate: 44px 0;
+    translate: calc(16px + var(--i, 0) * 10px) 0;
   }
 }
 @keyframes as-bord-entre {
@@ -7117,6 +7118,10 @@ html[data-dock-moyen] .as-settings-bar {
 .as-photo {
   opacity: 0;
   transition: opacity 0.24s ease;
+}
+/* Son image n'est pas encore la : la carte se voit quand meme. */
+[data-carte] > div:has(> .as-photo:not([data-la])) {
+  background: rgb(255 255 255 / 0.05);
 }
 .as-photo[data-la] {
   opacity: var(--la, 1);

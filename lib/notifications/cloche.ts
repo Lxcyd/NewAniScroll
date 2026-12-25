@@ -36,6 +36,9 @@ export const prendsVisee = (): string | null => {
   return v && Date.now() - v.t < 30_000 ? v.cle : null;
 };
 
+/** Une carte est demandee : la liste se dessine en entier, tout de suite (ListeNotifs). */
+export const viseeLa = () => !!visee && Date.now() - visee.t < 30_000;
+
 /** La carte de cette cle, ou celle qui l'a remplacee (un anime n'a qu'une carte). `null` = elle a ete
     enlevee ; `undefined` = pas encore arrivee. */
 function trouve(racine: HTMLElement, cle: string): HTMLElement | null | undefined {
@@ -45,29 +48,55 @@ function trouve(racine: HTMLElement, cle: string): HTMLElement | null | undefine
   return el ?? (l?.retire ? null : undefined);
 }
 
-/** Descend jusqu'a la carte et l'eclaire. Elle peut arriver apres nous. Rend de quoi arreter. */
-export function vise(racine: HTMLElement, cle: string): () => void {
+/** Descend jusqu'a la carte et l'eclaire. Elle peut arriver apres nous. Rend de quoi arreter.
+    `ouvre` : le menu s'ouvre a l'instant, donc il arrive deja a la bonne hauteur. */
+export function vise(racine: HTMLElement, cle: string, ouvre: boolean): () => void {
   let id = 0;
-  let essais = 0;
+  const t0 = Date.now();
+  let relu = false;
+  /** Le doigt ou la molette : c'est la personne qui defile. */
+  let tenue = false;
+  const prend = () => (tenue = true);
+  const GESTES = ["touchstart", "wheel", "pointerdown"] as const;
+  GESTES.forEach((g) => racine.addEventListener(g, prend, { passive: true }));
+  const fin = () => {
+    window.clearTimeout(id);
+    GESTES.forEach((g) => racine.removeEventListener(g, prend));
+  };
   const va = () => {
     const el = trouve(racine, cle);
-    if (el === null || essais++ > 40) return;
+    const age = Date.now() - t0;
+    if (el === null || age > 10_000) return fin();
     if (!el) {
-      if (essais === 8) void import("@/lib/list/cloudSync").then((m) => m.pullAll()).catch(() => {});
-      return void (id = window.setTimeout(va, 250));
+      if (!relu && age > 1200) {
+        relu = true;
+        void import("@/lib/list/cloudSync").then((m) => m.pullAll()).catch(() => {});
+      }
+      return void (id = window.setTimeout(va, age < 1200 ? 50 : 250));
     }
     let b: HTMLElement | null = el.parentElement;
     while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement;
-    if (b) {
+    const place = (doux: boolean) => {
+      if (!b) return;
       const [r, c] = [el.getBoundingClientRect(), b.getBoundingClientRect()];
-      b.scrollTo({ top: b.scrollTop + r.top - c.top - Math.max(12, (c.height - r.height) / 2), behavior: "smooth" });
-    }
+      const top = Math.max(0, Math.min(b.scrollHeight - b.clientHeight, b.scrollTop + r.top - c.top - Math.max(12, (c.height - r.height) / 2)));
+      if (Math.abs(top - b.scrollTop) > 24) b.scrollTo({ top, behavior: doux ? "smooth" : "auto" });
+    };
+    const ouverture = ouvre && age < 600;
+    if (!tenue) place(!ouverture);
     el.dataset.visee = "";
-    const bord = el.querySelector("[data-bord]");
     const eteint = "inset 0 0 0 3px rgba(255,255,255,0)";
     const vif = "inset 0 0 0 3px rgba(255,255,255,.92)";
-    bord?.animate([{ boxShadow: eteint }, { boxShadow: vif, offset: 0.12 }, { boxShadow: vif, offset: 0.7 }, { boxShadow: eteint }], { duration: 2400, delay: 250, easing: "ease-in-out" });
+    el.querySelector("[data-bord]")?.animate([{ boxShadow: eteint }, { boxShadow: vif, offset: 0.12 }, { boxShadow: vif, offset: 0.7 }, { boxShadow: eteint }], { duration: 2400, delay: ouverture ? 350 : 250, easing: "ease-in-out" });
+    /* L'app se reveille : d'autres cartes peuvent encore entrer au-dessus et la pousser. */
+    let n = 0;
+    const tient = () => {
+      if (tenue || n++ > 7 || !el.isConnected) return fin();
+      place(true);
+      id = window.setTimeout(tient, 600);
+    };
+    id = window.setTimeout(tient, 900);
   };
-  id = window.setTimeout(va, 480); // le menu finit de s'ouvrir
-  return () => window.clearTimeout(id);
+  va();
+  return fin;
 }

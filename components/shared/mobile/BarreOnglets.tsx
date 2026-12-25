@@ -21,6 +21,9 @@ import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
 import { demandeListe, lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
+import { getDataSaver } from "@/lib/prefs/dataSaver";
+import { apresChargement } from "@/lib/ui/afterLoad";
 import { signalementCourant } from "@/lib/mobile/signalement";
 import type { AnimeReportContext } from "../ReportModal";
 
@@ -59,6 +62,14 @@ function Barre() {
   const authMonte = useMountedOnce(!!auth);
   const [cloche, setCloche] = useState(false);
   const clocheMontee = useMountedOnce(cloche);
+  /* Dessinee d'avance, cachee, quand la page est au repos : l'appui ne fait que la glisser. */
+  const [avance, setAvance] = useState(false);
+  useEffect(() => {
+    if (!isTouchUI() || getDataSaver()) return;
+    let id = 0;
+    void apresChargement().then(() => (id = window.setTimeout(() => setAvance(true), 1500)));
+    return () => window.clearTimeout(id);
+  }, []);
   useEffect(() => {
     const ouvre = () => clocheDemandee() && setCloche(true);
     ouvre();
@@ -209,8 +220,9 @@ function Barre() {
           }}
         />
       )}
-      {clocheMontee && (
+      {(clocheMontee || avance) && (
         <ClocheSheet
+          garde
           open={cloche}
           onClose={() => setCloche(false)}
           onAuth={() => {

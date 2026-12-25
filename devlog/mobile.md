@@ -2,6 +2,16 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 11 : menu des notifications déjà rempli, appui iPhone, date courte
+
+- **« Une boîte noire vide »** : sur PC, les cartes partaient d'`opacity: 0` avec 45 ms d'écart ; au téléphone, quarante
+  cartes bloquaient le fil 0,45 s. Banc, 40 notifications, de l'appui à l'écran complet : PC 451 → 7 ms, téléphone
+  (processeur ÷ 4) 490 → 62 ms. Menu dessiné d'avance, premier écran d'abord, cartes mémorisées.
+- **L'appui iPhone menait à l'épisode** : très probablement l'ancien service worker, qu'iOS garde tant que la page n'est
+  pas vraiment rechargée. `lien` est devenu l'adresse de la cloche, que l'ancien lit aussi ; mise à jour au retour.
+- **Date du prochain épisode** sur le bouton de la fiche : « 05/12 15h56 », et « 12/05 3:56 PM » en anglais.
+- **Piège** : `boite.mjs`, deux parties sur le même compte (`vise` et `gestes`) se gênent. Pas ensemble.
+
 ## 2026-12-25 — Lot 10 : tout part aussi aux appareils, l'appui ouvre la cloche, barres de retour, plein écran
 
 - **Toute notification part aussi aux appareils** (`lib/notifications/alerte.ts`, un seul chemin). Site fermé :

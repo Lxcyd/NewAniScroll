@@ -54,6 +54,8 @@ type Props = {
   grip?: boolean;
   /** Il glisse meme si le systeme a coupe les animations (les notifications). */
   anime?: boolean;
+  /** Reste dessine, cache, quand il est ferme : l'ouverture ne fait que le glisser. */
+  garde?: boolean;
 };
 
 /** Au lacher, on regarde ou l'elan aurait porte le panneau (vitesse x ces ms) :
@@ -95,6 +97,7 @@ export default function Sheet({
   handle = true,
   behind,
   anime = false,
+  garde = false,
 }: Props) {
   const exitedRef = useRef(onExited);
   exitedRef.current = onExited;
@@ -143,6 +146,7 @@ export default function Sheet({
     const done = () => {
       if (!alive) return;
       alive = false;
+      delete p.dataset.shown; // garde : il repartira du bas
       setMounted(false);
       exitedRef.current?.();
     };
@@ -404,10 +408,10 @@ export default function Sheet({
   const openRef = useRef(open);
   openRef.current = open;
 
-  if (!mounted || typeof document === "undefined") return null;
+  if ((!mounted && !garde) || typeof document === "undefined") return null;
 
   return createPortal(
-    <div ref={root} className="as-sheet-root" data-open={open || undefined} data-under={underKeyboard || undefined} role={role} aria-modal="true" aria-label={title ? undefined : label} aria-labelledby={title ? titleId : undefined}
+    <div ref={root} className={mounted ? "as-sheet-root" : "as-sheet-garde"} data-open={open || undefined} data-under={underKeyboard || undefined} role={mounted ? role : undefined} aria-modal={mounted || undefined} aria-label={title ? undefined : label} aria-labelledby={title ? titleId : undefined}
       // Un clic dans un panneau ne doit pas remonter (par React) au bouton qui l'a ouvert.
       onClick={(e) => e.stopPropagation()}
     >

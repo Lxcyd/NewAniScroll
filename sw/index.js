@@ -61,8 +61,9 @@ async function recoit(event) {
     // Un nouvel episode remplace l'ancien, mais sonne quand meme.
     renotify: !!c.tag,
     timestamp: Date.now(),
-    actions: c.actions || [],
-    data: { lien: interne(c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? new URL(interne(c.menu)).searchParams.get("notif") : c.notif && c.notif.cle },
+    // Sur iPhone et Mac, un appui n'a qu'un sens : la cloche.
+    actions: SAFARI ? [] : c.actions || [],
+    data: { lien: interne(c.page || c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? new URL(interne(c.menu)).searchParams.get("notif") : c.notif && c.notif.cle, notif: c.notif },
   });
 }
 
@@ -80,9 +81,9 @@ const demande = (page, message, ms) =>
 
 /** L'app iPhone gelee ou fermee n'entend ni le message ni l'adresse d'ouverture : elle lit
     ceci en se reveillant (PushRuntime). */
-async function note(lien, cle, menu) {
+async function note(lien, cle, menu, notif) {
   const c = await caches.open("aniscroll-appui");
-  await c.put("/__appui", new Response(JSON.stringify({ lien, cle, menu, t: Date.now() })));
+  await c.put("/__appui", new Response(JSON.stringify({ lien, cle, menu, notif, t: Date.now() })));
 }
 
 async function ouvre(lien) {
@@ -101,10 +102,10 @@ async function ouvre(lien) {
 
 /** La cloche, sur cette carte, par-dessus la page en cours : elle ne change pas. Trois secondes pour
     repondre : une app gelee se reveille, et lit la note si le message s'est perdu. */
-async function ouvreCloche(menu, cle) {
+async function ouvreCloche(menu, cle, notif) {
   const pages = await fenetres();
   const page = pages.find((p) => p.focused) || pages.find((p) => p.visibilityState === "visible") || pages[0];
-  if (page && (await demande(await page.focus().catch(() => page), { type: "cloche", cle }, 3000))) return;
+  if (page && (await demande(await page.focus().catch(() => page), { type: "cloche", cle, notif }, 3000))) return;
   await self.clients.openWindow(menu);
 }
 
@@ -114,6 +115,6 @@ self.addEventListener("notificationclick", (event) => {
   const d = event.notification.data || {};
   const lien = interne(d.lien);
   // Le bouton de l'alerte fait ce qu'il dit ; le reste ouvre la cloche.
-  const menu = d.menu && d.cle && event.action !== "ouvrir" ? d.menu : null;
-  event.waitUntil(note(menu || lien, d.cle, !!menu).catch(() => {}).then(() => (menu ? ouvreCloche(menu, d.cle) : ouvre(lien))));
+  const menu = d.menu && d.cle && (SAFARI || event.action !== "ouvrir") ? d.menu : null;
+  event.waitUntil(note(menu || lien, d.cle, !!menu, d.notif).catch(() => {}).then(() => (menu ? ouvreCloche(menu, d.cle, d.notif) : ouvre(lien))));
 });

@@ -91,11 +91,24 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 ## L'appui sur une alerte
 
 - **Il ouvre la cloche sur cette carte**, éclairée un instant, par-dessus la page en cours (`ouvreSur`,
-  [cloche.ts](../lib/notifications/cloche.ts)). Seul le **bouton** de l'alerte mène à l'épisode.
+  [cloche.ts](../lib/notifications/cloche.ts)). Seul le **bouton** de l'alerte mène à l'épisode, sur Android et PC ;
+  l'iPhone n'en a pas.
+- **`Charge.lien` est l'adresse de la cloche**, `page` celle de l'épisode. Ne pas les inverser : un ancien service
+  worker, encore sur un appareil, ne lit que `lien`. Il est mis à jour au retour dans l'app, une fois par heure au plus.
+- Traité dès l'hydratation ([appui.ts](../lib/notifications/appui.ts), pas dans `PushRuntime`). L'alerte apporte sa carte.
 - Trois chemins, car iOS gèle l'app : le message du service worker, sa note (`aniscroll-appui`), l'adresse `/en?notif=<clé>`.
   Le même appui dit deux fois ne compte qu'une fois.
 - La carte n'est pas encore là : on l'attend, et on relit le compte. Remplacée par une plus récente : on montre celle-ci.
 - Tests : `tools/checks/check-sw.mjs`, et `SEUL=vise` dans `boite.mjs`.
+
+## L'ouverture du menu
+
+- **Déjà rempli à la première image** (25/12/2026, Luc : « une boîte noire complètement vide »). Aucune carte invisible au
+  départ, aucun délai entre elles : elles glissent, c'est tout.
+- Téléphone : dessiné d'avance et caché (`garde` de `Sheet`, `.as-sheet-garde`). « Ouvert » = `.as-sheet-root[data-open]`.
+- Le premier écran d'abord, le reste par 8 après l'arrivée (`useCombien`). Rien ne travaille pendant `OUVRE_MS`,
+  « lues » compris. Une carte ne se redessine que si elle change (`Rangee`).
+- Test : `SEUL=vitesse` dans `boite.mjs`, 40 notifications, téléphone 4 fois plus lent.
 
 ## « Ajouter un rappel »
 

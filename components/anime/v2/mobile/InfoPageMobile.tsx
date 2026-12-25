@@ -65,7 +65,7 @@ import { useLangues } from "@/lib/watch/useLangues";
 import TrailerTile from "@/components/anime/v2/TrailerTile";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
-import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
+import { watchCta, warmWatchPath, formatNextEpCourt } from "@/lib/anime/watchCta";
 import { notify } from "@/lib/notifications/noticeStore";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { useRouter } from "next/router";
@@ -393,7 +393,7 @@ function MHero({
   const [nextEpDate, setNextEpDate] = useState<string | null>(null);
   const nextEpAt = cta.nextEp?.airingAt;
   useEffect(() => {
-    setNextEpDate(nextEpAt ? formatNextEpDate(nextEpAt, i18n.language, { short: true, capitalize: true }) : null);
+    setNextEpDate(nextEpAt ? formatNextEpCourt(nextEpAt, i18n.language) : null);
   }, [nextEpAt, i18n.language]);
   // Episodes, comme le PC (Hero.tsx) : « 7/12 » en cours de diffusion, « 1102+ »
   // pour une serie sans fin connue.

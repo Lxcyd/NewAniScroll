@@ -552,6 +552,14 @@
   z-index: 10005; /* au-dessus du studio (10003-10004) */
   overscroll-behavior: contain;
 }
+/* `garde` : ferme mais deja dessine. Un autre nom, pour que rien ne le prenne pour une fenetre ouverte. */
+.as-sheet-garde {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+}
 .as-sheet-root:not([data-open]) {
   pointer-events: none;
 }

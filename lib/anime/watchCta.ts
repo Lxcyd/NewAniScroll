@@ -79,6 +79,22 @@ export function formatNextEpDate(
   return capitalize ? s.charAt(0).toLocaleUpperCase(locale) + s.slice(1) : s;
 }
 
+/** Le bouton de la fiche au telephone, ou la forme longue ne tient pas (25/12/2026, Luc) :
+ *  « 05/12 15h56 ». En anglais, le mois d'abord (« 12/05 3:56 PM »), sauf si l'appareil est
+ *  regle sur un anglais qui met le jour d'abord (Royaume-Uni, Australie…). */
+export function formatNextEpCourt(airingAt: number, langue?: string, appareil = navigator.language): string {
+  const d = new Date(airingAt * 1000);
+  const fr = !!langue?.startsWith("fr");
+  const locale = fr ? "fr-FR" : /^en-/i.test(appareil) ? appareil : "en-US";
+  const jour = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit" })
+    .formatToParts(d)
+    .filter((p) => p.type === "day" || p.type === "month")
+    .map((p) => p.value.padStart(2, "0"))
+    .join("/");
+  const heure = fr ? `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}` : d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  return `${jour} ${heure}`;
+}
+
 export function watchCta(
   info: AniListInfoTypes,
   watchUrl: string | undefined,

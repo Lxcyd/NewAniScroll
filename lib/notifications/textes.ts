@@ -130,7 +130,7 @@ export function lienDe(n: Notif): string {
 /** Le reste de la carte, hors du bouton : l'anime ou la personne. */
 export const pageDe = (n: Notif): string => (n.oeuvre && !n.ami && n.genre !== "bienvenue" ? `/en/anime/${n.oeuvre.id}` : lienDe(n));
 
-/** L'appui sur l'alerte ouvre la cloche sur cette carte ; son bouton, lui, mene a la page (`lien`). */
+/** L'appui sur l'alerte ouvre la cloche sur cette carte ; son bouton, lui, mene a la page (`page`). */
 export const menuDe = (cle: string) => `/en?notif=${encodeURIComponent(cle)}`;
 
 /** Beaucoup de nouvelles a la fois : une seule alerte. */
@@ -156,14 +156,14 @@ export function chargeDe(
   o: { pref?: PrefTitre; discret?: boolean; image?: string | null; pastille?: number } = {},
 ): Charge {
   const m = mots(n, l, o.pref);
-  const lien = lienDe(n);
   if (o.discret)
-    return { titre: "AniScroll", corps: l === "fr" ? "Tu as une nouveauté" : "You have something new", lien, tag: "discret", pastille: o.pastille };
+    return { titre: "AniScroll", corps: l === "fr" ? "Tu as une nouveauté" : "You have something new", lien: menuDe(n.cle), menu: menuDe(n.cle), tag: "discret", pastille: o.pastille };
   return {
     titre: gros(n, l, o.pref),
     corps: m.phrase,
-    lien,
+    lien: menuDe(n.cle),
     menu: menuDe(n.cle),
+    page: lienDe(n),
     tag: `${familleDe(n.genre)}:${n.oeuvre?.id ?? n.ami?.tag ?? n.genre}`,
     icone: n.oeuvre?.affiche ?? n.ami?.avatar ?? undefined,
     image: o.image ?? undefined,

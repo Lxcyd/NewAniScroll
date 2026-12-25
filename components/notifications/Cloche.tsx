@@ -11,7 +11,7 @@ import { familleDe, FILTRES, type Filtre } from "@/lib/notifications/types";
 import { notify } from "@/lib/notifications/noticeStore";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import BoutonPlein from "./BoutonPlein";
-import ListeNotifs from "./ListeNotifs";
+import ListeNotifs, { OUVRE_MS } from "./ListeNotifs";
 
 /**
  * LE MENU DES NOTIFICATIONS, UN SEUL (24/12/2026, Luc : « je veux garder un seul menu et pas
@@ -50,8 +50,17 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
     if (!open) return;
     const l = lignes.filter((x) => !x.n.luLe).map((x) => x.n.cle);
     if (!l.length) return;
-    setNeuves((s) => new Set([...s, ...l]));
-    marqueLues(l);
+    // Une fois le menu arrive : rien ne travaille pendant qu'il glisse. Ferme avant : aussitot.
+    let fait = false;
+    const marque = () => {
+      if (fait) return;
+      fait = true;
+      window.clearTimeout(id);
+      setNeuves((s) => new Set([...s, ...l]));
+      marqueLues(l);
+    };
+    const id = window.setTimeout(marque, OUVRE_MS);
+    return marque;
   }, [open, lignes]);
   const montrees = lignes;
   const nombres = useMemo(() => {
@@ -154,7 +163,7 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
 
   const vide = montrees.length === 0;
   const corps = (
-    <Corps filtre={actif} open={open} tout={() => setFiltre("tout")}>
+    <Corps filtre={actif} open={open} pc={pc} tout={() => setFiltre("tout")}>
       {vide && (
         <div className="grid flex-1 place-items-center px-6 py-10 text-center text-[15px] text-white/55">
           <div>
@@ -165,13 +174,13 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
           </div>
         </div>
       )}
-      <ListeNotifs key={actif} lignes={affichees} neuves={neuves} partent={partent} onEnleve={ote} onSuivie={onSuivie} onActive={active} />
+      <ListeNotifs key={actif} ouvert={open} pc={pc} lignes={affichees} neuves={neuves} partent={partent} onEnleve={ote} onSuivie={onSuivie} onActive={active} />
     </Corps>
   );
   return { entete, corps };
 }
 
-function Corps({ filtre, children, open, tout }: { filtre: Filtre; children: ReactNode; open: boolean; tout: () => void }) {
+function Corps({ filtre, children, open, pc, tout }: { filtre: Filtre; children: ReactNode; open: boolean; pc?: boolean; tout: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.parentElement?.scrollTo(0, 0);
@@ -181,13 +190,15 @@ function Corps({ filtre, children, open, tout }: { filtre: Filtre; children: Rea
   montreTout.current = tout;
   useEffect(() => {
     if (!open) return;
+    // Le menu du telephone reste dessine : il se rouvre en haut.
+    if (!pc) ref.current?.parentElement?.scrollTo(0, 0);
     let arrete = () => {};
-    const va = () => {
+    const va = (e?: Event) => {
       const cle = prendsVisee();
       if (!cle || !ref.current) return;
       montreTout.current();
       arrete();
-      arrete = vise(ref.current, cle);
+      arrete = vise(ref.current, cle, !e);
     };
     va();
     window.addEventListener(VISE_EVENT, va);
@@ -195,7 +206,7 @@ function Corps({ filtre, children, open, tout }: { filtre: Filtre; children: Rea
       arrete();
       window.removeEventListener(VISE_EVENT, va);
     };
-  }, [open]);
+  }, [open, pc]);
   return (
     <div ref={ref} data-cloche="" className="as-plein-large flex flex-1 shrink-0 flex-col px-4 pb-4 font-karla lg:px-3.5">
       {children}
@@ -203,10 +214,11 @@ function Corps({ filtre, children, open, tout }: { filtre: Filtre; children: Rea
   );
 }
 
-export default function ClocheSheet(props: PropsCloche) {
+/** `garde` : dessine d'avance, cache (BarreOnglets). */
+export default function ClocheSheet({ garde, ...props }: PropsCloche & { garde?: boolean }) {
   const { entete, corps } = useCloche(props);
   return (
-    <Sheet open={props.open} onClose={props.onClose} title={entete} fill anime contentClassName="flex flex-col overflow-x-hidden">
+    <Sheet open={props.open} onClose={props.onClose} title={entete} fill anime garde={garde} contentClassName="flex flex-col overflow-x-hidden">
       {corps}
     </Sheet>
   );

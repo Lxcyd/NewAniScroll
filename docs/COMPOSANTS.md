@@ -16,6 +16,7 @@ variante, on l'ajoute au composant.
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
 | Panneau du bas (mobile) | [Sheet](../components/mobile/Sheet.tsx), guide : [KIT.md](mobile/KIT.md) | `check-mobile` |
 | Panneau de droite (PC) | [PanneauPC](../components/notifications/PanneauPC.tsx) et [panneau.ts](../lib/notifications/panneau.ts) | |
+| Date du prochain épisode, sur le bouton de lecture | `formatNextEpDate` (PC), `formatNextEpCourt` (téléphone : « 05/12 15h56 », mois d'abord en anglais) dans [watchCta.ts](../lib/anime/watchCta.ts) | |
 | Notice (petit message) | [noticeStore](../lib/notifications/noticeStore.ts), dessinée par [NoticeStack](../components/shared/NoticeStack.tsx) | |
 | Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |

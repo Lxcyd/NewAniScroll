@@ -7,6 +7,7 @@ import "react-loading-skeleton/dist/skeleton.css";
 import "../styles/mobile.css";
 import Head from "next/head";
 import * as boite from "@/lib/notifications/boite";
+import { useAppui } from "@/lib/notifications/appui";
 import dynamic from "next/dynamic";
 import Router, { useRouter } from "next/router";
 import RouteProgress from "@/components/shared/RouteProgress";
@@ -79,6 +80,8 @@ const AnilistHealthBanner = dynamic(
 const PushRuntime = dynamic(() => import("@/components/notifications/PushRuntime"), {
   ssr: false,
 });
+/** L'appui sur une alerte du systeme, des l'hydratation. */
+const Appui = () => (useAppui(), null);
 /* Le panneau des notifications sur PC : hors des pages, il reste quand on navigue. */
 const PanneauPC = dynamic(() => import("@/components/notifications/PanneauPC"), { ssr: false });
 const HoverPreviewProvider = dynamic(
@@ -1003,6 +1006,7 @@ export default function App({
                   <PushRuntime />
                   <PanneauPC />
                 </AfterLoad>
+                <Appui />
                 <SessionBridge />
                 <SyncBootstrap />
                 <CloudSyncBootstrap />

@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes|vitesse` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -65,7 +65,7 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
       await dors(700);
       await t.touche(`(${b})`);
     }
-    await t.attends(pc ? "document.querySelector('.as-panneau[data-ouvert] [data-cloche]')" : "document.querySelector('[data-cloche]')", 8000);
+    await t.attends(pc ? "document.querySelector('.as-panneau[data-ouvert] [data-cloche]')" : "document.querySelector('.as-sheet-root[data-open] [data-cloche]')", 8000);
     await dors(900);
   };
   /* Sur PC, une vraie souris : elle arrive, s'arrete, appuie. `.click()` a cache des boutons qui se
@@ -165,7 +165,7 @@ const parties = {
             const ok = await t.attends(arrivee === "fiche" ? `${la} && ${FICHE}` : la, 12000);
             await dors(2500); // et y reste, cloche partie
             if (t.erreurs.length > vues) { vues = t.erreurs.length; console.log(`  erreur de page : ${q} ${depart} ${genre} ${but} ${String(t.erreurs.at(-1)).slice(0, 160)}`); }
-            const reste = await t.lis(pc ? `${la} && !!document.querySelector('.as-panneau[data-ouvert] [data-cloche]')` : `${la} && !(document.querySelector('[data-cloche]')?.closest('.as-sheet,.as-panneau')?.getBoundingClientRect().top < innerHeight - 5)`);
+            const reste = await t.lis(pc ? `${la} && !!document.querySelector('.as-panneau[data-ouvert] [data-cloche]')` : `${la} && !(document.querySelector('.as-sheet-root [data-cloche]')?.closest('.as-sheet,.as-panneau')?.getBoundingClientRect().top < innerHeight - 5)`);
             v(`${q} depuis ${depart.slice(0, 16)} : ${genre} ouvre ${arrivee}`, ok && reste, await t.lis("location.href"));
             if (genre === "suite-annoncee" && depart === "/en" && !pc) {
               await t.retour();
@@ -233,7 +233,7 @@ const parties = {
         const p2 = await t.ou(L);
         await t.glisse(300, p2.y, 250, p2.y, 200, 150);
         await dors(600);
-        v("tel : petit geste : elle revient", (await t.lis(nb)) === avant && (await t.lis("!!document.querySelector('[data-cloche]')")));
+        v("tel : petit geste : elle revient", (await t.lis(nb)) === avant && (await t.lis("!!document.querySelector('.as-sheet-root [data-cloche]')")));
         await t.glisse(330, p2.y, 60, p2.y, 180);
         await dors(2500);
         v("tel : enlevee dans la base", (await enBase(2, "retire_le > (strftime('%s','now')-60)*1000 AND cle NOT IN (SELECT cle FROM boite WHERE ani_id IN (21,145064))")) === 1);
@@ -265,7 +265,7 @@ const parties = {
         await dors(1500);
         await t.retour();
         await dors(900);
-        v("tel : retour ferme la cloche, rien dessous", !(await t.lis("document.querySelectorAll('.as-sheet').length")));
+        v("tel : retour ferme la cloche, rien dessous", !(await t.lis("document.querySelectorAll('.as-sheet-root').length")));
 
         /* Un second appareil du meme compte */
         const t2 = await ouvre(2, { pc: true });
@@ -469,12 +469,12 @@ const parties = {
         await dors(1100);
         await t.doigt("touchEnd", []);
         await dors(1500);
-        v("tel : l'appui long ne fait rien", await t.lis(`!document.querySelector('.as-apercu,.as-fiche-sheet,iframe') && location.pathname===${JSON.stringify(ici)} && !!document.querySelector('[data-cloche]')`));
+        v("tel : l'appui long ne fait rien", await t.lis(`!document.querySelector('.as-apercu,.as-fiche-sheet,iframe') && location.pathname===${JSON.stringify(ici)} && !!document.querySelector('.as-sheet-root [data-cloche]')`));
         v("tel : et ne supprime rien", (await t.lis(nb)) === n0);
-        const dehors = await trajet(t, ".as-sheet:has([data-cloche])", "top", "history.back()");
+        const dehors = await trajet(t, ".as-sheet-root .as-sheet:has([data-cloche])", "top", "history.back()");
         v("tel : le panneau descend, meme animations coupees", dehors.length >= 6, dehors);
         await dors(600);
-        const [dedans] = await Promise.all([trajet(t, ".as-sheet:has([data-cloche])", "top", "0", 6000), t.cloche()]);
+        const [dedans] = await Promise.all([trajet(t, ".as-sheet-root .as-sheet:has([data-cloche])", "top", "0", 6000), t.cloche()]);
         v("tel : le panneau monte, meme animations coupees", dedans.length >= 6, dedans);
         await dors(600);
         await t.retour();
@@ -695,7 +695,7 @@ const parties = {
     const un = async (pc) => {
       const q = pc ? "pc" : "tel";
       const t = await ouvre(3, { pc });
-      const etat = (cle) => t.lis(`(()=>{const e=document.querySelector('[data-ligne="${cle}"]'),b=e?.closest('[data-defile]')?.getBoundingClientRect()??{top:0,bottom:innerHeight},r=e?.getBoundingClientRect();return {ouverte:!!document.querySelector('${pc ? ".as-panneau[data-ouvert] [data-cloche]" : ".as-sheet [data-cloche]"}'),visee:!!e?.matches('[data-visee]'),vue:!!r&&r.top>=b.top-1&&r.bottom<=b.bottom+1,ici:location.pathname+location.search}})()`);
+      const etat = (cle) => t.lis(`(()=>{const e=document.querySelector('[data-ligne="${cle}"]'),b=e?.closest('[data-defile],.as-sheet-body')?.getBoundingClientRect()??{top:0,bottom:innerHeight},r=e?.getBoundingClientRect();return {ouverte:!!document.querySelector('${pc ? ".as-panneau[data-ouvert] [data-cloche]" : ".as-sheet-root[data-open] [data-cloche]"}'),visee:!!e?.matches('[data-visee]'),vue:!!r&&r.top>=b.top-1&&r.bottom<=b.bottom+1,ici:location.pathname+location.search}})()`);
       const juge = async (quoi, cle, ici) => {
         await t.attends(`document.querySelector('[data-ligne="${cle}"][data-visee]')`, 15000).catch(() => {});
         await dors(1300);
@@ -722,10 +722,60 @@ const parties = {
         /* Deja ouverte, une autre alerte ; la page dormait et lit la note a son reveil. */
         await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en',menu:true,cle:${JSON.stringify(bas)},t:Date.now()})))).then(()=>window.dispatchEvent(new Event('focus')))`);
         await juge("cloche deja ouverte, app reveillee : elle va a l'autre carte", bas, new RegExp(`^${ici}`));
+        /* Un ancien service worker ne connait que « ouvre cette adresse ». */
+        await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'ouvre',lien:location.origin+'/en?notif='+encodeURIComponent(${JSON.stringify(cles[1])})},ports:[new MessageChannel().port1]}))`);
+        await juge("ancien service worker : la cloche, la page ne change pas", cles[1], new RegExp(`^${ici}`));
+        /* La carte arrive avec l'alerte, avant que le serveur la donne. */
+        await dors(6200);
+        await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'cloche',cle:'episode:777:1',notif:{cle:'episode:777:1',genre:'episode',rappel:true,creeLe:Date.now(),ep:1,oeuvre:{id:777,titre:{english:'Neuve'}}}},ports:[new MessageChannel().port1]}))`);
+        await juge("carte inconnue ici : l'alerte l'apporte", "episode:777:1", new RegExp(`^${ici}`));
         v(`${q} : vise, aucune exception`, !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
     await Promise.all([un(true), un(false)]);
+  },
+
+  /* De l'appui aux cartes lisibles (25/12/2026, Luc : « une boite noire completement vide »).
+     Lisible = a l'ecran, opaque, dans un menu qui se voit. Telephone 4 fois plus lent. */
+  async vitesse() {
+    const now = Date.now();
+    const im = (x) => `https://s4.anilist.co/file/anilistcdn/media/anime/${x}`;
+    const O = [[21, "cover/large/bx21-ELSYx3yMPcKM.jpg", "banner/21-wf37VakJmZqs.jpg"], [16498, "cover/large/bx16498-buvcRTBx4NSm.jpg", "banner/16498-8jpFCOcDmneX.jpg"], [101922, "cover/large/bx101922-WBsBl0ClmgYL.jpg", "banner/101922-33MtJGsUSxga.jpg"], [113415, "cover/large/bx113415-LHBAeoZDIsnF.jpg", "banner/113415-jQBSkxWAAk83.jpg"], [154587, "cover/large/bx154587-qQTzQnEJJ3oB.jpg", "banner/154587-ivXNJ23SM1xB.jpg"]];
+    const remplis = (n, combien) => db.batch([{ sql: "DELETE FROM boite WHERE user_id=?", args: [`boite-${n}`] }, ...Array.from({ length: combien }, (_, i) => { const o = O[i % 5]; const ep = 1 + i; return { sql: "INSERT INTO boite (user_id,cle,genre,donnees,cree_le,lu_le,retire_le,maj) VALUES (?,?,?,?,?,NULL,NULL,?)", args: [`boite-${n}`, `episode:${900000 + i}:${ep}`, "episode", JSON.stringify({ rappel: true, ep, n: 1, oeuvre: { id: 900000 + i, titre: { english: `Anime numero ${i}`, romaji: `Anime numero ${i}` }, affiche: im(o[1]), banniere: im(o[2]) } }), now - i * 5400000, now] }; })], "write");
+    const mesure = async (n, combien, pc) => {
+      const t = await ouvre(n, { pc });
+      const q = `${pc ? "pc" : "tel"}, ${combien}`;
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await t.tranche();
+        await dors(4000); // la page est au repos
+        if (!pc) {
+          await t.touche("([...document.querySelectorAll('nav a, nav button')].filter(x=>x.getBoundingClientRect().top>400&&/Profil/.test(x.innerText||x.ariaLabel)).pop())");
+          await t.attends("document.querySelector('[data-ouvre-cloche]')", 8000);
+          await dors(900);
+          await t.cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
+        }
+        const r = await t.lis(`new Promise(ok=>{const pc=${pc},rac=pc?'.as-panneau':'.as-sheet-root .as-sheet:has([data-cloche])';const o={boite:0,une:0,toutes:0,images:0,pire:0,n:0};
+          document.querySelector(pc?'[data-cloche-pc]':'[data-ouvre-cloche]').click();
+          const t0=performance.now();let av=t0;
+          (function f(){const m=performance.now(),d=Math.round(m-t0);o.pire=Math.max(o.pire,Math.round(m-av));av=m;
+            const e=document.querySelector(rac);const on=e&&(!pc||document.documentElement.hasAttribute('data-panneau-la'));
+            if(on){o.boite||=d;const h=innerHeight;
+              const l=[...e.querySelectorAll('[data-ligne]:not([data-ligne^=bienvenue])')];o.n=l.length;
+              const b=e.querySelector('[data-cloche]')?.parentElement?.getBoundingClientRect();
+              const vues=l.filter(x=>x.offsetTop<h-150);const ok1=vues.filter(x=>+getComputedStyle(x).opacity>.9);
+              if(ok1.length)o.une||=d;if(vues.length&&ok1.length===vues.length){o.toutes||=d;
+                if(vues.every(x=>[...x.querySelectorAll('img')].every(i=>i.matches('[data-la]')&&+getComputedStyle(i).opacity>.6)))o.images||=d}}
+            m-t0<2500?requestAnimationFrame(f):ok(o)})()})`);
+        console.log(`  ${q} :`, JSON.stringify(r));
+        v(`${q} : la premiere carte est lisible avec le menu`, r.une > 0 && r.une - r.boite < 60 && r.toutes - r.boite < 60, r);
+        v(`${q} : toutes les cartes finissent par etre la`, r.n === combien, r.n);
+      } finally { await t.ferme(); }
+    };
+    await remplis(8, 40);
+    await remplis(9, 3);
+    for (const [n, c] of [[8, 40], [9, 3]]) for (const pc of [true, false]) await mesure(n, c, pc);
   },
 
   /* Ce qui est calcule ou essaye ici part aux appareils : la colonne `pousse_le` le dit. */
