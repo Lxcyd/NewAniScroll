@@ -6664,7 +6664,7 @@ body.as-sticky-page { overflow-x: clip; }
 
 /* ── 3. SECTION HEADING BLUR-SWEEP ─────────────────────────────────────── */
 /* Clip-path sweep gauche→droite + blur qui se dissout.
-   animation-play-state: paused par défaut → running dès [data-revealed].
+   Jouée dès [data-revealed].
    PAS de garde prefers-reduced-motion : le poste de Luc répond `reduce` et ce
    serait invisible pour lui. L'effet est doux (aucun déplacement spatial). */
 @keyframes as-blur-h2 {
@@ -6679,12 +6679,13 @@ body.as-sticky-page { overflow-x: clip; }
     filter: blur(0);
   }
 }
+/* Avant : opacite seule. Decoupe d'avance, le titre avait une surface nulle pour
+   l'IntersectionObserver de Chrome recent (159) et ne se montrait jamais (25/12/2026). */
 .as-blur-h2 {
-  animation: as-blur-h2 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-play-state: paused;
+  opacity: 0;
 }
 .as-blur-h2[data-revealed] {
-  animation-play-state: running;
+  animation: as-blur-h2 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ── La poignee de defilement au doigt (components/shared/ScrollGrip.tsx) ──── */

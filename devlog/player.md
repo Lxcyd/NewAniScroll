@@ -16,6 +16,9 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - Télé partie : 5 s de grâce, puis la télécommande s'efface et revient avec elle. Page rechargée : 20 s pour répondre.
 - **Piège** : Chrome mis à jour mais jamais refermé tourne encore sur l'ancienne version (`readlink /proc/PID/exe` dit
   « deleted »). C'est ce qui cachait encore Anizone à Luc.
+- **Télé éteinte, Chromecast allumé** (vu chez Luc, 25/12) : l'envoi par l'ordinateur atteint bien l'appareil, qui dit
+  lire. Son état ne contient ni `isActiveInput` ni `isStandBy` télé éteinte ; à relire télé allumée. La Presentation
+  API, elle, ne donne rien sur l'appareil. `getActiveInputState()` n'existe que pour l'envoi direct.
 - Bancs : `preuve`, `refus`, `silence`, `eteinte` dans `tele.mjs`.
 
 ## 2026-12-25 — Anizone « disparu », et le lecteur de la télé se choisit

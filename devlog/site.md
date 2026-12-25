@@ -6,6 +6,12 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-25 — Fiche : les titres des blocs avaient disparu (Chrome 159)
+
+`.as-blur-h2` partait avec `clip-path: inset(0 100% 0 0)`. Chrome récent compte cette découpe dans la surface vue par
+l'IntersectionObserver : ratio 0, sous le seuil de 0,1, donc `data-revealed` jamais posé. Avant l'animation, seule
+l'opacité cache le titre. **Ne jamais observer un élément découpé par son propre `clip-path`.**
+
 ## 2026-12-23 — Fiche : nouvelle palette (fond #0e0e16), PC et mobile
 
 Luc : reprendre les fonds, box et couleurs secondaires de son autre site (s00295653.github.io/AniScroll),
