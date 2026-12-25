@@ -869,13 +869,12 @@ async function sondeTitreLocal(t: Titre, taches: Tache[]): Promise<boolean> {
 const bilan: any = { tranche: `${K}/${N}`, titres: 0, enCours: 0, catalogue: 0, finTour: false };
 const debut = Date.now();
 
-const ids = String(args.ids || "")
-  .split(",")
-  .map(Number)
-  .filter((n) => n > 0);
+/* Partages entre les machines : sans cela les quatre refaisaient la meme liste (25/12/2026). */
+const demandes = String(args.ids || "").split(",").map(Number).filter((n) => n > 0);
+const ids = demandes.filter((_, i) => i % N === K);
 
 // 0. Les doutes dont le second controle est du.
-if (!ids.length && !args.liste) {
+if (!demandes.length && !args.liste) {
   const parTitre = new Map<number, Tache[]>();
   for (const [server, d] of doutes)
     for (const cle of d.doutes.keys()) {
@@ -893,7 +892,7 @@ if (!ids.length && !args.liste) {
 
 // 1. Les series en cours de la tranche d'abord : leurs derniers episodes.
 const enCours = (
-  ids.length ? { rows: [] as any[] } : await db.execute({
+  demandes.length ? { rows: [] as any[] } : await db.execute({
     sql: `SELECT ${COLONNES} FROM anime WHERE ${REGARDABLES} AND status = 'RELEASING' AND id % ? = ?
            ORDER BY popularity DESC LIMIT 200`,
     args: [N, K],
@@ -920,8 +919,8 @@ if (args.liste) {
 }
 
 // 2. Le catalogue, a partir du curseur de la tranche.
-if (ids.length) {
-  const r = await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`, args: ids });
+if (demandes.length) {
+  const r = ids.length ? await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`, args: ids }) : { rows: [] as any[] };
   for (const t of r.rows.map(titreDe)) if (reste()) await sondeTitre(t, await travail(t)), bilan.titres++;
 } else if (args.liste) {
   // Reprise des cas difficiles : (ani, ep, lecteur) d'un fichier JSONL, sans adaptation.
