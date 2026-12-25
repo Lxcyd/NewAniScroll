@@ -168,6 +168,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-25 — **La diffusion sur télé, refaite** : le Chromecast ouvrait une séance sans jamais envoyer la vidéo ; télécommande qui suit d'une page à l'autre, tv.aniscroll.com pour toute autre télé (code) → [player](player.md)
 - 2026-12-25 — **Épisode lent à cause de son serveur** : cause mesurée, contournement essayé puis retiré → [player](player.md)
 - 2026-12-25 — **La langue se choisit sur la fiche** : Sub / VF par animé (`animeLangPref`), VF par épisode d'après les copies (`/api/v2/langues`), même règle dans `earlySource` → [player](player.md)
 - 2026-12-19 — **Une VOSTFR de frembed affichée en « VF »** (Ragna Crimson) : piste son sans langue + sous-titres français complets = VO ; 14 épisodes sur 26 043 réponses → [player](player.md)

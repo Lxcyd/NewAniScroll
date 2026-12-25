@@ -210,6 +210,8 @@ flowchart LR
 | [Style des sous-titres](../../components/watch/primary/SubtitleSettings.tsx) | lecteur, réglages | à revoir |
 | [Menus du lecteur](../../components/watch/primary/UniversalPlayer.tsx) | lecteur | vu |
 | [Aperçu de la barre de lecture](../../components/watch/primary/HoverPreview.tsx) | lecteur | à revoir |
+| [Choix de la télé](../../components/tele/ChoixTele.tsx) | lecteur, bouton Diffuser | à revoir |
+| [Télécommande de la télé](../../components/tele/Telecommande.tsx) | toutes les pages pendant une diffusion | à revoir |
 | [Passer l'opening](../../components/watch/primary/SkipOverlay.tsx) | lecteur | vu |
 | [Liste d'épisodes](../../components/watch/secondary/episodeLists.tsx) | lecture | vu |
 | [Regarder ensemble](../../components/watch/party/WatchPartyPanel.tsx) | lecture | vu |

@@ -61,6 +61,9 @@ type EpisodeListsProps = {
    *  meme episode ne dure pas la meme chose chez deux hotes. Absent = on
    *  retombe sur les sources qui ignorent le lecteur (AniSkip, AniList). */
   server?: string | null;
+  /** Telecommande de la tele : choisir un episode ou une saison sans changer de page. */
+  onPick?: (item: Episode) => void;
+  onSeason?: (s: SeasonRow) => void;
 };
 
 type SeasonRow = {
@@ -631,6 +634,8 @@ export default function EpisodeLists({
   track,
   dub,
   server,
+  onPick,
+  onSeason,
 }: EpisodeListsProps) {
   // Watched-episode count for the "seen" bar. Source of truth must match the
   // rest of the app: the LOCAL list when sync is off / guest (the editor and
@@ -1153,7 +1158,17 @@ export default function EpisodeLists({
      navigation n'est pas encore resolue. */
   const playingNumber = Number(track?.playing?.number);
 
+  /** L'episode en cours ne mene nulle part ; avec `onPick`, aucun ne change de page. */
+  function clicFor(item: Episode, playing: boolean) {
+    if (!playing && !onPick) return undefined;
+    return (e: { preventDefault: () => void }) => {
+      e.preventDefault();
+      if (!playing) onPick?.(item);
+    };
+  }
   function hrefFor(item: Episode) {
+    // Pas une adresse de lecture : watchInstant prechaufferait une page qu'on n'ouvre pas.
+    if (onPick) return `/en#ep-${item.number}`;
     return `/en/anime/watch/${info.id}/${providerId}?id=${encodeURIComponent(
       item.id,
     )}&num=${item.number}${dub ? `&dub=${dub}` : ""}`;
@@ -1240,10 +1255,11 @@ export default function EpisodeLists({
                       <button
                         key={s.id}
                         type="button"
-                        data-lecture={rowActive || soon ? undefined : watchHref(s.id) + (dub ? `&dub=${dub}` : "")}
+                        data-lecture={rowActive || soon || onSeason ? undefined : watchHref(s.id) + (dub ? `&dub=${dub}` : "")}
                         onClick={() => {
                           setSeasonOpen(false);
                           if (rowActive) return;
+                          if (onSeason) return onSeason(s);
                           /* Une saison pas encore diffusee n'a pas d'episode 1 :
                              l'ouvrir dans le lecteur donnait une page qui
                              retombait sur les episodes de la saison en cours —
@@ -1323,7 +1339,7 @@ export default function EpisodeLists({
           className="as-eptools relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
         >
           {/* Le bouton retour (11/12/2026, Luc) : a gauche de la saison. */}
-          <PageBackButton fallbackHref={info?.id ? `/en/anime/${info.id}` : "/en"} />
+          {!onPick && <PageBackButton fallbackHref={info?.id ? `/en/anime/${info.id}` : "/en"} />}
           {seasons.length > 1 && (
             <div className="relative shrink-0">
               <button
@@ -1517,7 +1533,7 @@ export default function EpisodeLists({
                   href={hrefFor(item)}
                   title={f.title}
                   data-playing={f.playing ? "" : undefined}
-                  onClick={f.playing ? (e) => e.preventDefault() : undefined}
+                  onClick={clicFor(item, f.playing)}
                   /* Meme regle que les deux autres vues : la case en cours se
                      survole comme les autres, seul son curseur la distingue. */
                   /* Numero ecrit comme sur la vignette de la vue detaillee (voir
@@ -1556,7 +1572,7 @@ export default function EpisodeLists({
                   href={hrefFor(item)}
                   title={f.title}
                   data-playing={f.playing ? "" : undefined}
-                  onClick={f.playing ? (e) => e.preventDefault() : undefined}
+                  onClick={clicFor(item, f.playing)}
                   /* L'episode en cours bouge comme les autres : une ligne inerte
                      au milieu de lignes vivantes se lit comme un bug. Son liseré
                      de survol reste rose, en plus intense (`as-eplive`) — le
@@ -1630,7 +1646,7 @@ export default function EpisodeLists({
                   key={item.id}
                   href={hrefFor(item)}
                   data-playing={f.playing ? "" : undefined}
-                  onClick={f.playing ? (e) => e.preventDefault() : undefined}
+                  onClick={clicFor(item, f.playing)}
                   /* Pas de `scale-100` au repos : une transform, meme neutre,
                      compose l'element sur sa propre couche, et Chrome rogne
                      alors les coins arrondis sans anticrenelage — d'ou les

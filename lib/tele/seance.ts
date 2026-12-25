@@ -1,0 +1,297 @@
+import { notify } from "@/lib/notifications/noticeStore";
+import { getServer } from "@/lib/servers";
+import { getTitlePref, pickTitle } from "@/lib/prefs/titlePref";
+import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
+import { getHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { fixApostrophes } from "@/lib/text/apostrophes";
+import { getResumeTime, saveProgress } from "@/lib/watch/progress";
+import { getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
+import { prefetchSkips, type Skip } from "@/lib/skip/prefetchSkips";
+import { prechargeSuivant, suisEpisode } from "./suivi";
+import { connecte, parChromecast, prepare, relis } from "./chromecast";
+import { connecteCode, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
+import { airplayDispo, ouvreAirplay, parAirplay } from "./airplay";
+import { suites } from "./transport";
+import { ecoute, lisEtat, pose, type Demande, type Media } from "./etat";
+import { lisReglages, poseReglages } from "./reglages";
+import { chargeInfos, voisin, type InfosAnime } from "./infos";
+import { trouveFlux, type Flux } from "./source";
+
+/** LA DIFFUSION, vue par le site : lancer un episode, passer au suivant, s'arreter. */
+const TRANSPORTS = { chromecast: parChromecast, code: parCode, airplay: parAirplay };
+const tele = () => TRANSPORTS[lisEtat().via ?? "chromecast"];
+
+type T = (cle: string, o?: Record<string, unknown>) => string;
+let t: T = (c) => c;
+/** La langue du site, donnee par la telecommande et le lecteur. */
+export const poseTraduction = (f: T) => {
+  t = f;
+};
+
+export { prepare };
+
+let envoi: AbortController | null = null;
+/** Lecteurs que la tele a refuses pour l'episode en cours. */
+let refuses = new Set<string>();
+
+export const estVF = (server: string) => getServer(server)?.lang === "vf";
+const nomLecteur = (id: string) => getServer(id)?.name.split(" ").pop() ?? id;
+const erreur = (cle: string) => notify.error(t(cle), { id: "tele", duration: 8000 });
+
+/** « Diffuser » : vers la tele deja connectee, sinon la fenetre de choix (ChoixTele). */
+export function demandeDiffusion(demande: Demande, temps: number): void {
+  if (lisEtat().via) void envoie(demande, temps);
+  else pose({ choix: { demande, temps } });
+}
+export const fermeChoix = () => pose({ choix: null });
+
+/** Le code lu sur la tele, puis l'episode. */
+export async function diffuseParCode(code: string): Promise<true | Refus> {
+  const { choix } = lisEtat();
+  const r = await connecteCode(code);
+  if (r !== true) return r;
+  fermeChoix();
+  if (choix) void envoie(choix.demande, choix.temps);
+  return true;
+}
+
+/** Depuis un clic : Chrome ouvre sa liste d'appareils, puis on envoie l'episode. */
+export async function diffuseChromecast(): Promise<boolean> {
+  const { choix } = lisEtat();
+  try {
+    if (!(await connecte())) return false;
+  } catch {
+    erreur("tele.errConnect");
+    return false;
+  }
+  fermeChoix();
+  return choix ? envoie(choix.demande, choix.temps) : false;
+}
+
+export { airplayDispo };
+/** Depuis un clic : Safari ouvre sa liste, l'episode part quand une tele est choisie. */
+export function diffuseAirplay(): void {
+  const { choix } = lisEtat();
+  ouvreAirplay(() => {
+    fermeChoix();
+    if (choix) void envoie(choix.demande, choix.temps);
+  });
+}
+
+/** Apres un rechargement : la tele joue peut-etre encore. */
+export function reprends(): void {
+  installe();
+  if (codeEnCours()) reprendsCode();
+  else void prepare();
+}
+
+export async function envoie(d: Demande, temps: number, garde = false): Promise<boolean> {
+  envoi?.abort();
+  const ac = (envoi = new AbortController());
+  if (!garde) refuses = new Set();
+  pose({
+    charge: true,
+    temps,
+    duree: 0,
+    segments: [],
+    lecture: false,
+    media: { ...d, url: "", hls: true, audioLang: null, pistes: [], incrustes: false },
+  });
+  for (;;) {
+    const flux = await trouveFlux(d.aniId, d.episode, d.server, tele().cible, ac.signal, refuses);
+    if (ac.signal.aborted) return false;
+    if (!flux) {
+      pose({ charge: false });
+      erreur("tele.errSource");
+      return false;
+    }
+    const media: Media = { ...d, ...flux };
+    const piste = pisteDeDepart(flux);
+    pose({ media, piste });
+    try {
+      await tele().charge(media, temps, piste);
+    } catch {
+      if (ac.signal.aborted) return false;
+      if (!lisEtat().via) return false; // la tele est partie
+      refuses.add(flux.server);
+      continue;
+    }
+    if (ac.signal.aborted) return false;
+    if (flux.server !== d.server) notify(t("tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
+    pose({ charge: false, vitesse: 1 });
+    if (lisEtat().via === "chromecast") relis();
+    void prendsSegments(media);
+    return true;
+  }
+}
+
+function pisteDeDepart(f: Flux): number {
+  if (!f.pistes.length) return -1;
+  const { langue } = lisReglages();
+  if (langue === "" || (langue == null && estVF(f.server))) return -1;
+  const cherche = langue || (document.documentElement.lang || "fr").slice(0, 2);
+  const i = f.pistes.findIndex((p) => p.language.slice(0, 2).toLowerCase() === cherche);
+  if (i >= 0) return i;
+  const en = f.pistes.findIndex((p) => /^en/i.test(p.language));
+  return estVF(f.server) ? -1 : Math.max(0, en);
+}
+
+/* ── Reperes d'intro et d'outro ── */
+let bruts: { cle: string; skips: Skip[] } | null = null;
+const cleDe = (m: Media) => `${m.aniId}:${m.episode}:${m.server}`;
+async function prendsSegments(m: Media) {
+  bruts = null;
+  const skips = await prefetchSkips(m.malId, m.episode, m.aniId, { server: m.server }).catch(() => []);
+  const la = lisEtat().media;
+  if (!la || cleDe(la) !== cleDe(m)) return;
+  bruts = { cle: cleDe(m), skips };
+  posesSegments();
+}
+function posesSegments() {
+  const { media, duree } = lisEtat();
+  if (!bruts || !media || bruts.cle !== cleDe(media) || !(duree > 0)) return;
+  pose({ segments: nettoieSkips(bruts.skips, duree) });
+}
+
+/* ── Changer d'episode ── */
+export function demandeDe(infos: InfosAnime, item: any, server: string): Demande {
+  const n = Number(item.number);
+  const fiche = infos.carte?.find((e: any) => Number(e.number) === n);
+  const cache = getHideSpoilers();
+  const nom = !cache && (fiche?.title || item.title);
+  return {
+    aniId: Number(infos.info.id),
+    malId: infos.info.idMal || null,
+    episode: n,
+    server,
+    titre: pickTitle(infos.info.title, getTitlePref()),
+    sousTitre: `${t("common.episode")} ${n}${nom ? ` · ${fixApostrophes(nom)}` : ""}`,
+    image: (!cache && (fiche?.imgHd || fiche?.img || fiche?.image)) || infos.info.coverImage?.extraLarge || infos.info.coverImage?.large || null,
+  };
+}
+
+export function choisis(infos: InfosAnime, item: any): Promise<boolean> {
+  const m = lisEtat().media;
+  const d = demandeDe(infos, item, m?.server ?? "animesama-ansembed-vo");
+  memorise();
+  return envoie(d, getResumeTime(d.aniId, d.episode) ?? 0);
+}
+
+export async function va(ecart: 1 | -1): Promise<boolean> {
+  const m = lisEtat().media;
+  if (!m) return false;
+  const infos = await chargeInfos(m.aniId, estVF(m.server));
+  const item = voisin(infos, m.episode, ecart);
+  if (!infos || !item) return false;
+  memorise();
+  return envoie(demandeDe(infos, item, m.server), 0);
+}
+
+/** Meme episode, autre version (VO ↔ VF), a la meme seconde. */
+export function changeLangue(vf: boolean): Promise<boolean> {
+  const { media, temps } = lisEtat();
+  if (!media || estVF(media.server) === vf) return Promise.resolve(false);
+  const { url: _u, hls: _h, audioLang: _a, pistes: _p, incrustes: _i, ...d } = media;
+  return envoie({ ...d, server: vf ? "animesama-ansembed" : "animesama-ansembed-vo" }, temps);
+}
+
+const memorise = () => {
+  const { media, temps, duree } = lisEtat();
+  if (media && duree > 0) saveProgress(media.aniId, media.episode, temps, duree);
+};
+
+/* ── Commandes ── */
+export const bascule = () => tele().bascule();
+export const saute = (s: number) => {
+  const { temps, duree } = lisEtat();
+  cherche(Math.min(duree || Infinity, Math.max(0, temps + s)));
+};
+export const cherche = (s: number) => {
+  pose({ temps: s });
+  tele().va(s);
+};
+export const volume = (v: number) => {
+  pose({ volume: v });
+  tele().volume(v);
+};
+export const muet = () => tele().muet();
+export async function vitesse(v: number) {
+  const avant = lisEtat().vitesse;
+  pose({ vitesse: v });
+  await tele().vitesse(v).catch(() => {
+    pose({ vitesse: avant });
+    erreur("tele.errSpeed");
+  });
+}
+export function choisisPiste(i: number) {
+  const p = lisEtat().media?.pistes[i];
+  poseReglages({ langue: p ? p.language.slice(0, 2).toLowerCase() : "" });
+  pose({ piste: i });
+  void appliqueSousTitres();
+}
+export const appliqueSousTitres = () =>
+  tele().sousTitres(lisEtat().piste).catch(() => erreur("tele.errSubs"));
+export function arrete() {
+  memorise();
+  envoi?.abort();
+  tele().arrete();
+}
+export const agrandis = (oui: boolean) => pose({ agrandie: oui });
+
+/** Ou en etait la tele quand elle s'est arretee : le lecteur de la page y reprend. */
+let derniere: { aniId: number; episode: number; temps: number } | null = null;
+export const prendsDerniere = (aniId: number, episode: number): number | null => {
+  const d = derniere;
+  if (!d || d.aniId !== aniId || d.episode !== episode) return null;
+  derniere = null;
+  return d.temps;
+};
+
+/* ── Ce qui se passe tout seul ── */
+let branchee = false;
+/** Une fois par page : progression, fin d'episode, enchainement. */
+export function installe() {
+  if (branchee) return;
+  branchee = true;
+  Object.assign(suites, {
+    echec: (m: Media) => {
+      refuses.add(m.server);
+      const { url: _u, hls: _h, audioLang: _a, pistes: _p, incrustes: _i, ...d } = m;
+      void envoie(d, lisEtat().temps, true);
+    },
+    fini: (m: Media) => {
+      suisEpisode(m, lisEtat().duree, lisEtat().duree, true);
+      if (getPlayerPrefs().autoNextEpisode) void va(1);
+      else pose({ lecture: false });
+    },
+    coupe: (m: Media | null, temps: number) => {
+      envoi?.abort();
+      if (m) derniere = { aniId: m.aniId, episode: m.episode, temps };
+    },
+  });
+  let saute: string | null = null;
+  let duree = 0;
+  let nSegments: unknown = null;
+  ecoute(() => {
+    const e = lisEtat();
+    if (e.duree !== duree) {
+      duree = e.duree;
+      posesSegments();
+    }
+    if (!e.media || e.charge || !e.lecture) return;
+    if (!bruts && nSegments !== e.media) {
+      nSegments = e.media; // page rechargee : les reperes sont a redemander
+      void prendsSegments(e.media);
+    }
+    suisEpisode(e.media, e.temps, e.duree, false, getOutroStart(e.segments, e.duree));
+    prechargeSuivant(e.media, e.temps, e.duree, tele().cible);
+    const prefs = getPlayerPrefs();
+    const seg = e.segments.find((s) => e.temps >= s.start && e.temps < s.end - 1);
+    const cle = seg && `${cleDe(e.media)}:${seg.start}`;
+    if (cle && cle !== saute && ((seg!.type === "op" && prefs.autoSkipIntro) || (seg!.type === "ed" && prefs.autoSkipOutro))) {
+      saute = cle;
+      cherche(seg!.end >= e.duree ? Math.max(0, e.duree - 1) : seg!.end);
+    }
+  });
+}
+

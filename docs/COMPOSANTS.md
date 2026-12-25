@@ -19,6 +19,8 @@ variante, on l'ajoute au composant.
 | Date du prochain épisode, sur le bouton de lecture | `formatNextEpDate` (PC), `formatNextEpCourt` (téléphone : « 05/12 15h56 », mois d'abord en anglais) dans [watchCta.ts](../lib/anime/watchCta.ts) | |
 | Notice (petit message) | [noticeStore](../lib/notifications/noticeStore.ts), dessinée par [NoticeStack](../components/shared/NoticeStack.tsx) | |
 | Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
+| Télécommande de la télé (diffusion) | [Telecommande](../components/tele/Telecommande.tsx), réduite : [Reduite](../components/tele/Reduite.tsx) ; moteur : [seance.ts](../lib/tele/seance.ts) | `tele.mjs` |
+| Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement
@@ -97,3 +99,15 @@ variante, on l'ajoute au composant.
 - Une notification n'a **pas de pop-up** : la cloche se balance, la pastille rebondit (`useSonne`).
 - Les deux jouent même quand l'appareil coupe les animations (choix de Luc).
 - Durées et courbes : seulement dans leur fichier.
+
+## Télécommande de la télé
+
+- Design n° 2, choisi par Luc le 25/12/2026. À gauche tout ce qui agit sur l'épisode en cours, à droite uniquement
+  les épisodes. « Arrêter » est à côté du nom de la télé, jamais en bas de la liste.
+- **Barre identique à celle du lecteur** : capsules séparées par une petite coupure, **pas de jaune** pour l'intro ou
+  l'outro. Le découpage est partagé ([chapitres.ts](../lib/watch/chapitres.ts)), les cotes sont dans `.as-capsules`.
+- Étendue : la vidéo **en direct**, muette, dans une télé dessinée. **Réduite : l'image fixe, jamais la vidéo** (lenteur).
+- La liste d'épisodes est celle de la page de lecture (`EpisodeLists`, avec `onPick` et `onSeason`). Changer de saison
+  ne coupe pas la télé.
+- « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
+- Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.

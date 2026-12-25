@@ -1,0 +1,262 @@
+/**
+ * La diffusion sur la tele, avec un FAUX Chromecast (aucune vraie tele, aucun lecteur distant).
+ *   POOL=1 node tools/browser-check/tele.mjs [base] [dossier-photos]      SEUL=pc,doigt
+ * Le faux SDK de Google garde sa seance en sessionStorage, comme le vrai la garde sur la tele :
+ * un rechargement de la page la retrouve.
+ */
+import { execFileSync } from "node:child_process";
+import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { dors, scenarios, telephone } from "./telephone.mjs";
+
+const BASE = process.argv[2] || "http://localhost:3124";
+const PHOTOS = process.argv[3] || null;
+if (PHOTOS) mkdirSync(PHOTOS, { recursive: true });
+const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
+
+const MIRE = join(tmpdir(), "aniscroll-mire.mp4");
+if (!existsSync(MIRE)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=600", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "-g", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", MIRE]);
+const TAILLE = statSync(MIRE).size;
+const serveur = http.createServer((q, r) => {
+  const h = { "access-control-allow-origin": "*", "accept-ranges": "bytes", "content-type": "video/mp4" };
+  const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || "");
+  if (!m) { r.writeHead(200, { ...h, "content-length": TAILLE }); return createReadStream(MIRE).pipe(r); }
+  const a = +m[1], b = m[2] ? +m[2] : TAILLE - 1;
+  r.writeHead(206, { ...h, "content-range": `bytes ${a}-${b}/${TAILLE}`, "content-length": b - a + 1 });
+  createReadStream(MIRE, { start: a, end: b }).pipe(r);
+});
+await new Promise((r) => serveur.listen(0, r));
+const VIDEO = `http://localhost:${serveur.address().port}/v.mp4`;
+
+/* `window.__tv` : ce que la « tele » a recu. `__refuse` : elle ne sait pas lire le premier lecteur. */
+const FAUX = `(()=>{
+const vtt="data:text/vtt,"+encodeURIComponent("WEBVTT\\n\\n00:00.000 --> 09:59.000\\nBonjour\\n");
+const f=window.fetch;window.__sources=[];
+window.fetch=function(u){const s=String(u?.url||u);
+ if(s.includes("/api/v2/source")){const p=new URL(s,location.href).searchParams;window.__sources.push(p.get("server")+":"+p.get("episode"));
+  return Promise.resolve(new Response(JSON.stringify({streams:[{url:"${VIDEO}?"+p.get("server")+"-"+p.get("episode"),directUrl:true,isM3U8:false}],subtitles:[{file:vtt,label:"English",language:"en"},{file:vtt,label:"Francais",language:"fr"}]}),{status:200,headers:{"content-type":"application/json"}}))}
+ if(s.includes("/api/v2/skip/"))return Promise.resolve(new Response(JSON.stringify({skips:[{start:30,end:120,type:"op"},{start:500,end:590,type:"ed"}]}),{status:200}));
+ return f.apply(this,arguments)};
+try{localStorage.setItem("ambient_lights","false");localStorage.setItem("lang_pref_order",'["multi","vo","vf"]');localStorage.setItem("aniscroll:lang","fr")}catch{}
+const S=JSON.parse(sessionStorage.getItem("faux-tv")||"null")||{on:false,media:null,t:0,play:false,vol:.7,muet:false,pistes:[]};
+const garde=()=>sessionStorage.setItem("faux-tv",JSON.stringify(S));
+const tv=window.__tv={S,charges:[],messages:[],styles:[],sauts:[]};
+const ctxL=[],rpL=[];let rp=null,ms=null;
+const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on});rpL.forEach(f=>f({}));garde()};
+const session={getCastDevice:()=>({friendlyName:"Télé du salon"}),getMediaSession:()=>ms,
+ loadMedia:(r)=>new Promise((ok,non)=>setTimeout(()=>{const sv=r.media.customData.media.server;tv.charges.push({server:sv,ep:r.media.customData.media.episode,t:r.currentTime,pistes:r.activeTrackIds||[],type:r.media.contentType});
+  if(window.__refuse&&tv.charges[0].server===sv)return non("load_media_failed");
+  ms={mediaSessionId:1,playerState:"PLAYING",idleReason:null,activeTrackIds:r.activeTrackIds||[],l:[],addUpdateListener(f){this.l.push(f)},editTracksInfo(q,o){tv.styles.push({ids:q.activeTrackIds,style:q.textTrackStyle});o()}};
+  S.media=JSON.parse(JSON.stringify(r.media));S.t=r.currentTime||0;S.play=true;emet();ok()},150)),
+ sendMessage:(ns,m)=>{tv.messages.push(m);return Promise.resolve()}};
+if(S.media)ms={mediaSessionId:1,playerState:"PLAYING",activeTrackIds:[],l:[],addUpdateListener(f){this.l.push(f)}};
+tv.fini=()=>{const m=ms;S.media=null;S.play=false;m.playerState="IDLE";m.idleReason="FINISHED";m.l.forEach(f=>f(false));emet()};
+setInterval(()=>{if(S.play&&S.media){S.t=Math.min(600,S.t+1);emet()}},1000);
+const etat=(s)=>ctxL.forEach(f=>f({sessionState:s}));
+const ctx={setOptions(){},addEventListener:(_,f)=>ctxL.push(f),getCurrentSession:()=>S.on?session:null,
+ requestSession:()=>{S.on=true;garde();etat("SESSION_STARTED");return Promise.resolve()},
+ endCurrentSession:()=>{S.on=false;S.media=null;S.play=false;ms=null;garde();etat("SESSION_ENDED");emet()}};
+class RP{constructor(){rp=this;emet()}}
+class RC{constructor(){}addEventListener(_,f){rpL.push(f)}playOrPause(){S.play=!S.play;emet()}seek(){S.t=rp.currentTime;tv.sauts.push(S.t);emet()}setVolumeLevel(){S.vol=rp.volumeLevel;emet()}muteOrUnmute(){S.muet=!S.muet;emet()}}
+class Sac{constructor(...a){this.a=a}}
+class MI{constructor(u,c){this.contentId=u;this.contentType=c}}class LR{constructor(m){this.media=m}}
+class ET{constructor(i,s){this.activeTrackIds=i;this.textTrackStyle=s}}
+window.chrome=window.chrome||{};
+window.chrome.cast={Image:Sac,AutoJoinPolicy:{},media:{DEFAULT_MEDIA_RECEIVER_APP_ID:"CC1AD845",MediaInfo:MI,LoadRequest:LR,EditTracksInfoRequest:ET,Track:Sac,TextTrackStyle:class{},TvShowMediaMetadata:class{},StreamType:{},TrackType:{},TextTrackType:{},TextTrackEdgeType:{NONE:"NONE",OUTLINE:"OUTLINE"},TextTrackFontGenericFamily:{}}};
+window.cast={framework:{CastContext:{getInstance:()=>ctx},RemotePlayer:RP,RemotePlayerController:RC,RemotePlayerEventType:{ANY_CHANGE:"a"},CastContextEventType:{SESSION_STATE_CHANGED:"s"},SessionState:{SESSION_STARTED:"SESSION_STARTED",SESSION_RESUMED:"SESSION_RESUMED",SESSION_ENDED:"SESSION_ENDED"}}};
+})()`;
+
+const V = "document.querySelector('[data-media-player] video')";
+const DIRECT = "document.querySelector('[data-tele-direct]')";
+const MINI = "document.querySelector('.as-tele-mini')";
+const bouton = (nom, dans = "document") => `([...${dans}.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.textContent).trim()===${JSON.stringify(nom)}))`;
+const clic = async (t, e) => { if (!(await t.attends(`${e}&&!${e}.disabled`, 6000))) throw new Error("introuvable : " + e.slice(0, 120)); await t.lis(`(${e}.click(),0)`); };
+
+const ouvre = async (t, v, lecteur = "megaplay") => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
+  await t.va(`${BASE}/fr/anime/watch/154587/watch?id=${lecteur}-154587-2&num=2`);
+  v("la video d'ici se charge", await t.attends(`${V}?.readyState>=2`, 25000));
+  await t.lis(`(${V}.muted=true,${V}.play().catch(()=>{}),${V}.currentTime=200,0)`);
+  await t.attends(`${V}.currentTime>=200&&!${V}.seeking`, 5000);
+};
+const lance = async (t, v) => {
+  /* La touche « d » (raccourci Diffuser) : le meme chemin que le bouton. */
+  await t.lis(`(document.body.focus(),window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+  const cc = "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Chromecast'))";
+  if (!(await t.attends(cc, 5000))) { await clic(t, bouton("Diffuser")); await t.attends(cc, 5000); }
+  await dors(500); await photo(t, "choix-" + (t.w > 800 ? "pc" : "tel"));
+  await clic(t, cc);
+  v("l'episode part vers la tele", await t.attends("__tv.charges.length&&__tv.S.media", 8000));
+};
+
+const pc = async (t, v) => {
+  await ouvre(t, v);
+  await lance(t, v);
+  const c = await t.lis("__tv.charges.at(-1)");
+  v("a la position du lecteur", Math.abs(c.t - 200) < 6, c);
+  v("avec les sous-titres francais", c.pistes[0] === 2, c);
+  v("la video d'ici se met en pause", await t.attends(`${V}.paused`, 3000));
+  v("telecommande reduite", await t.attends(MINI, 8000));
+  v("reduite : aucune video", await t.lis(`!${DIRECT}`));
+  await dors(600); await photo(t, "pc-reduite");
+  await clic(t, bouton("Agrandir", MINI));
+  v("etendue : la video en direct joue", await t.attends(`${DIRECT}?.readyState>=2&&!${DIRECT}.paused`, 10000));
+  await dors(4500);
+  const ecart = await t.lis(`Math.abs(${DIRECT}.currentTime-__tv.S.t)`);
+  v("ecart avec la tele sous 1 s", ecart < 1.05, ecart);
+  v("elle est muette", await t.lis(`${DIRECT}.muted`));
+  v("5 capsules", (await t.lis("document.querySelectorAll('.as-capsules>span').length")) === 5);
+  v("capsules = barre du lecteur", await t.lis(`(()=>{const a=[...document.querySelectorAll('.as-capsules>span')].map(e=>parseFloat(e.style.width).toFixed(1)).join();const b=[...document.querySelectorAll('.vds-time-slider .vds-slider-chapter')].map(e=>parseFloat(e.style.width).toFixed(1)).join();return !b||a===b})()`));
+  v("la liste montre les episodes", await t.attends("document.querySelectorAll('.as-tele-liste [data-eplist] a').length>5", 15000));
+  await dors(500); await photo(t, "pc-etendue");
+  const d = await t.lis(`(()=>{const p=document.querySelector('.as-tele-pc');return [p.scrollHeight-p.clientHeight,p.scrollWidth-p.clientWidth]})()`);
+  v("rien ne deborde", d[0] <= 1 && d[1] <= 1, d);
+  // Barre : tirer envoie un seul saut, au lacher.
+  const b = await t.lis("(()=>{const r=document.querySelector('.as-capsules').getBoundingClientRect();return [r.x,r.y+r.height/2,r.width]})()");
+  const souris = (type, x) => t.cdp("Input.dispatchMouseEvent", { type, x, y: b[1], button: "left", clickCount: 1, buttons: type === "mouseReleased" ? 0 : 1 });
+  await souris("mousePressed", b[0] + b[2] * 0.3); await souris("mouseMoved", b[0] + b[2] * 0.45); await souris("mouseMoved", b[0] + b[2] * 0.1); await souris("mouseReleased", b[0] + b[2] * 0.1);
+  const sauts = await t.lis("__tv.sauts");
+  v("un seul saut, au lacher", sauts.length === 1 && Math.abs(sauts[0] - 60) < 3, sauts);
+  v("« Passer » pendant l'intro", await t.attends(bouton("Passer l'intro", "document.querySelector('.as-tele-cadre')"), 2500));
+  await clic(t, bouton("Passer l'intro", "document.querySelector('.as-tele-cadre')"));
+  v("et il saute a sa fin", (await t.lis("__tv.sauts.at(-1)")) === 120);
+  // Sous-titres
+  await clic(t, bouton("Sous-titres", "document.querySelector('.as-tele-pc')"));
+  await dors(400); await photo(t, "pc-soustitres");
+  await clic(t, `[...document.querySelectorAll('.as-tele-pc [role=radio]')].find(b=>b.textContent==='English')`);
+  v("changer de piste", await t.attends("__tv.styles.at(-1)?.ids[0]===1", 2000));
+  await t.lis(`(()=>{const i=document.querySelector('.as-tele-pc input[type=range][max="200"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'150');i.dispatchEvent(new Event('input',{bubbles:true}));return 0})()`);
+  v("la taille part a la tele", await t.attends("__tv.styles.at(-1)?.style.fontScale===1.5", 2000), await t.lis("__tv.styles.at(-1)"));
+  await clic(t, bouton("Sous-titres sur la télé", "document.querySelector('.as-tele-pc')"));
+  // Episode
+  const adresse = await t.lis("location.href");
+  await clic(t, "document.querySelector('.as-tele-liste [data-eplist] a[href$=\"#ep-5\"]')");
+  v("choisir un episode l'envoie", await t.attends("__tv.charges.at(-1).ep===5", 6000));
+  v("sans changer de page", (await t.lis("location.href")) === adresse, await t.lis("location.href"));
+  await clic(t, bouton("Épisode suivant", "document.querySelector('.as-tele-pc')"));
+  v("suivant", await t.attends("__tv.charges.at(-1).ep===6", 6000));
+  // Reduire, changer de page
+  await t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  v("Echap reduit, la video disparait", await t.attends(`${MINI}&&!${DIRECT}`, 3000));
+  await t.lis(`(next.router.push("/en/discover"),0)`);
+  await t.attends("location.pathname.includes('discover')", 15000);
+  v("elle suit sur une autre page", await t.lis(`!!${MINI}`));
+  // Deplacer
+  await t.attends(`(()=>{const r=${MINI}.getBoundingClientRect();return document.elementFromPoint(r.x+60,r.y+30)?.closest('.as-tele-mini')})()`, 8000);
+  const m = await t.lis(`(()=>{const r=${MINI}.getBoundingClientRect();return [r.x,r.y]})()`);
+  const s2 = (type, x, y) => t.cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, buttons: type === "mouseReleased" ? 0 : 1 });
+  await s2("mousePressed", m[0] + 60, m[1] + 30); await s2("mouseMoved", m[0] + 200, m[1] - 100); await s2("mouseMoved", m[0] + 360, m[1] - 270); await s2("mouseReleased", m[0] + 360, m[1] - 270);
+  const m2 = await t.lis(`(()=>{const r=${MINI}.getBoundingClientRect();return [r.x,r.y]})()`);
+  v("la carte se deplace", Math.abs(m2[0] - m[0] - 300) < 4 && Math.abs(m2[1] - m[1] + 300) < 4, { m, m2 });
+  v("deplacer n'ouvre pas", await t.lis(`!!${MINI}`));
+  // Recharger
+  await t.cdp("Page.reload");
+  await t.attends("document.readyState==='complete'", 30000);
+  v("elle revient apres un rechargement", await t.attends(MINI, 12000));
+  const m3 = await t.lis(`(()=>{const r=${MINI}?.getBoundingClientRect();return r&&[r.x,r.y]})()`);
+  v("a la meme place", m3 && Math.abs(m3[0] - m2[0]) < 4 && Math.abs(m3[1] - m2[1]) < 4, { m2, m3 });
+  v("avec le bon episode", (await t.lis(`${MINI}.textContent`)).includes("pisode 6"), await t.lis(`${MINI}.textContent`));
+  v("position enregistree", (await t.lis(`JSON.stringify(localStorage).includes("154587")`)));
+  await clic(t, bouton("Agrandir", MINI));
+  await clic(t, bouton("Arrêter"));
+  v("arreter coupe tout", await t.attends(`!${MINI}&&!document.querySelector('.as-tele-pc')&&!__tv.S.on`, 3000));
+};
+pc.options = { w: 1366, h: 768, pc: true };
+
+/* La tele refuse megaplay : on passe seul a un autre lecteur de la meme langue. */
+const repli = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__refuse=true" });
+  await ouvre(t, v);
+  await lance(t, v);
+  const c = await t.lis("__tv.charges.map(x=>x.server)");
+  v("refus, puis un lecteur VO", c.length === 2 && c[0] !== c[1] && c.every((x) => /-vo$|^megaplay$/.test(x)), c);
+  v("c'est dit", await t.attends("document.body.textContent.includes('le lecteur choisi ne marche pas')", 3000));
+  await t.lis(`(localStorage.setItem("aniscroll:playerPrefs",JSON.stringify({autoNextEpisode:true})),0)`);
+  // « Regarder ici » rend la main a la page
+  await clic(t, bouton("Regarder ici"));
+  await t.lis(`(${V}.play().catch(()=>{}),0)`);
+  v("regarder ici relance la video", await t.attends(`!${V}.paused`, 3000));
+  await clic(t, bouton("Agrandir", MINI));
+  await t.lis("(__tv.S.t=300,0)");
+  await dors(1500);
+  await clic(t, bouton("Arrêter"));
+  v("fini", await t.attends("!__tv.S.on", 3000));
+};
+repli.options = { w: 1366, h: 768, pc: true };
+
+const doigt = async (t, v) => {
+  await ouvre(t, v);
+  await lance(t, v);
+  v("barre reduite", await t.attends(MINI, 8000));
+  await dors(700); await photo(t, "tel-reduite");
+  const r = await t.lis(`(()=>{const a=${MINI}.getBoundingClientRect(),o=document.querySelector('.as-tabbar')?.getBoundingClientRect();return {b:a.bottom,o:o?.top,g:a.left,d:innerWidth-a.right}})()`);
+  v("au-dessus des onglets, dans l'ecran", r.b <= r.o && r.g >= 0 && r.d >= 0, r);
+  const m = await t.ou(".as-tele-mini");
+  await t.glisse(m.x - 40, m.y, m.x - 40, m.y - 120, 180);
+  v("tirer vers le haut agrandit", await t.attends("document.querySelector('.as-sheet .as-tele-cadre')", 3000));
+  v("la video en direct joue", await t.attends(`${DIRECT}?.readyState>=2`, 10000));
+  await t.attends("document.querySelectorAll('.as-tele-liste [data-eplist] a').length>5", 15000);
+  await dors(900); await photo(t, "tel-etendue");
+  const d = await t.lis(`(()=>{const p=document.querySelector('.as-sheet-body.as-tele'),l=p.querySelector('[data-eplist]');return {v:p.scrollHeight-p.clientHeight,h:p.scrollWidth-p.clientWidth,liste:l.clientHeight,defile:l.scrollHeight>l.clientHeight}})()`);
+  v("rien ne depasse en largeur", d.h <= 1, d);
+  v("la liste a une vraie hauteur et defile", d.liste >= 250 && d.defile, d);
+  await t.lis("(document.querySelector('.as-tele-liste').scrollIntoView({block:'end'}),0)"); await dors(300); await photo(t, "tel-liste-" + t.h);
+  await t.lis("(document.querySelector('.as-sheet-body.as-tele').scrollTo(0,0),0)"); await dors(200);
+  await t.touche(bouton("Sous-titres", "document.querySelector('.as-tele')"));
+  v("panneau des sous-titres", await t.attends("document.querySelector('.as-sheet .as-sheet input[type=range][max=\"200\"],.as-sheet input[type=range][max=\"200\"]')", 3000));
+  await dors(700); await photo(t, "tel-soustitres");
+  await t.retour(); await dors(700);
+  v("retour ne ferme que lui", await t.lis("!document.querySelector('.as-sheet input[type=range][max=\"200\"]')&&!!document.querySelector('.as-sheet .as-tele-cadre')"));
+  const p = await t.ou(".as-sheet-handle");
+  await t.glisse(p.x, p.y, p.x, p.y + 480, 220);
+  v("tirer vers le bas reduit", await t.attends(`${MINI}&&!${DIRECT}`, 3000));
+};
+doigt.options = { w: 390, h: 844, encoche: 59 };
+const petit = async (t, v) => doigt(t, v);
+petit.options = { w: 375, h: 667 };
+
+/* Le site et la vraie page tele, relies par le code. Demande un site construit avec
+   NEXT_PUBLIC_TELE_BASE=http://localhost:8799 et `wrangler dev --port 8799` (worker-tele). */
+const code = async (t, v) => {
+  const tele = await telephone({ w: 1280, h: 720, pc: true });
+  try {
+    await tele.cdp("Page.navigate", { url: process.env.TELE });
+    await tele.attends("/^[A-Z2-9]{3} [A-Z2-9]{3}$/.test(document.getElementById('code').textContent)", 10000);
+    const c = (await tele.lis("document.getElementById('code').textContent")).replace(" ", "");
+    await ouvre(t, v);
+    await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+    v("la fenetre de choix", await t.attends("document.querySelector('[role=dialog] form input')", 6000));
+    const ecris = async (x) => { await t.lis("(document.querySelector('[role=dialog] form input').focus(),document.querySelector('[role=dialog] form input').select(),0)"); await t.cdp("Input.insertText", { text: x }); await clic(t, "document.querySelector('[role=dialog] form button[type=submit]')"); };
+    await ecris("ZZZZZZ");
+    v("un mauvais code est explique", await t.attends("document.querySelector('[role=dialog] [role=alert]')", 5000));
+    await ecris(c.toLowerCase());
+    v("la tele joue l'episode", await tele.attends("document.getElementById('v').currentTime>199&&!document.getElementById('v').paused", 12000));
+    v("ses sous-titres aussi", await tele.attends("document.querySelector('#st span')?.textContent==='Bonjour'", 4000));
+    v("la telecommande est la", await t.attends(MINI, 5000));
+    await clic(t, bouton("Pause", MINI));
+    v("pause depuis le site", await tele.attends("document.getElementById('v').paused", 3000));
+    await clic(t, bouton("Lecture", MINI));
+    v("lecture depuis le site", await tele.attends("!document.getElementById('v').paused", 3000));
+    await clic(t, bouton("Agrandir", MINI));
+    await dors(5000);
+    const e = Math.abs((await t.lis(`${DIRECT}.currentTime`)) - (await tele.lis("document.getElementById('v').currentTime")));
+    v("ecart avec la vraie page tele sous 1 s", e < 1, e);
+    await t.cdp("Page.reload"); await t.attends("document.readyState==='complete'", 30000);
+    v("rechargee, elle se relie seule", await t.attends(`${MINI}?.textContent.includes("pisode 2")`, 12000));
+    v("sans couper la tele", !(await tele.lis("document.getElementById('v').paused")));
+    await clic(t, bouton("Épisode suivant", MINI));
+    v("suivant", await tele.attends("document.getElementById('sous').textContent.includes('pisode 3')&&!document.getElementById('v').paused", 10000));
+    await clic(t, bouton("Agrandir", MINI));
+    await clic(t, bouton("Arrêter"));
+    v("arreter rend un code neuf a la tele", await tele.attends(`document.body.className==='attente'&&document.getElementById('code').textContent.replace(' ','')!=='${c}'`, 6000));
+  } finally { if (process.env.DEBUG) console.log(await tele.lis("document.getElementById('st').outerHTML"), await t.lis("localStorage.getItem('aniscroll.tele.code')"), tele.erreurs); await tele.ferme(); }
+};
+code.options = { w: 1366, h: 768, pc: true };
+
+const TOUT = { ...(process.env.TELE && { code }), pc, repli, doigt, petit };
+const seul = process.env.SEUL?.split(",");
+const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
+serveur.close();
+process.exit(ko ? 1 : 0);

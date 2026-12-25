@@ -26,17 +26,6 @@ if (typeof window !== "undefined" && /\/anime\/watch\//.test(window.location.pat
   preloadPlayerCode();
 }
 // Vidstack uses Web Components — must be loaded client-only or hydration fails.
-/* L'anime a-t-il FINI sa diffusion ? (20/11/2026, Luc)
-   Le dernier episode SORTI d'un anime en cours n'est pas son dernier episode :
-   le marquer « Termine » ou proposer la note y etait faux. FINISHED et
-   CANCELLED disent fini ; sans statut (vieille copie), un total connu et
-   aucune prochaine diffusion valent fin. */
-function animeFinished(info) {
-  const s = info?.status;
-  if (s) return s === "FINISHED" || s === "CANCELLED";
-  return info?.episodes != null && !info?.nextAiringEpisode;
-}
-
 /* Sous la ligne de flottaison : son JS sort du chunk de la page (20/11/2026).
    ssr garde, donc le HTML ne change pas. */
 const Recommendations = dynamic(() => import("@/components/anime/v2/Recommendations"));
@@ -79,6 +68,7 @@ import { FENTRY_KEY } from "@/lib/anime/cacheKeys";
 import { dispoKey, dispoConnue, dispoDemandee, chargeDispo, retiensDispo, presents, ecarteSourceCarte } from "@/lib/watch/dispo";
 import { lisInstantane } from "@/lib/db/carteLecteurs";
 import { waitUntil } from "@/lib/http/waitUntil";
+import { animeFinished } from "@/lib/anime/animeFinished";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";

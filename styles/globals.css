@@ -7237,3 +7237,106 @@ html[data-dock-moyen] .as-settings-bar {
   content-visibility: auto;
   contain-intrinsic-size: auto 146px;
 }
+
+/* ── Telecommande de la tele (components/tele) ───────────────────────────
+   `.as-capsules` : la barre du lecteur (.vds-slider-chapter plus haut), memes cotes. */
+.as-capsules {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.as-capsules > span {
+  height: 5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+  clip-path: inset(0 4px 0 0 round 999px);
+  transition: height 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+.as-capsules > span:last-child {
+  clip-path: inset(0 round 999px);
+}
+.as-capsules > span > i {
+  display: block;
+  height: 100%;
+  background: var(--brand-primary);
+}
+.as-capsules:is([data-tire], :focus-visible) > span {
+  height: 10px;
+}
+@media (hover: hover) {
+  .as-capsules:hover > span {
+    height: 10px;
+  }
+}
+/* La tele dessinee : bord noir, lisere gris, pied. */
+.as-tele-cadre {
+  position: relative;
+  flex: none;
+  margin: 2px 2px 10px;
+  padding: 7px;
+  border-radius: 12px;
+  background: #000;
+  box-shadow: 0 0 0 2px #3a3a46;
+}
+.as-tele-cadre::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  width: 130px;
+  height: 7px;
+  margin-left: -65px;
+  border-radius: 0 0 8px 8px;
+  background: #3a3a46;
+}
+.as-tele-pc {
+  height: min(720px, calc(100dvh - 48px));
+}
+.as-tele-deux {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+}
+/* La liste d'episodes remplit sa colonne, quelle que soit la largeur de la fenetre. */
+.as-tele-liste {
+  height: 100%;
+  min-height: 0;
+}
+.as-tele-liste > div,
+.as-tele-liste > div > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.as-tele-liste [data-eplist] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.as-tele-mini {
+  position: fixed;
+  z-index: 9995;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 400px;
+  max-width: calc(100vw - 16px);
+  padding: 9px 8px 11px 9px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #212129;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  touch-action: none;
+  user-select: none;
+  /* Une page qui charge coupe les appuis du site ; la tele, elle, joue toujours. */
+  pointer-events: auto;
+}

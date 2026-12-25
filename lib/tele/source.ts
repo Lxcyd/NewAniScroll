@@ -1,0 +1,85 @@
+import SERVERS from "@/lib/servers";
+import REGISTRE from "@/lib/lecteurs.json";
+import { serverToHost } from "@/lib/hostRegistry";
+import { requestSource } from "@/lib/watch/sourceRequest";
+import { playbackUrl } from "@/lib/watch/streamUrl";
+import * as clientVidmoly from "@/lib/clientVidmoly";
+import type { Media, Piste } from "./etat";
+
+/**
+ * Trouver un flux que la TELE sait lire. Elle le demande avec l'adresse de sa propre page,
+ * et certains lecteurs la refusent : le champ `tele` de lib/lecteurs.json dit lesquels.
+ */
+export type Cible = "chromecast" | "page";
+export type Flux = Pick<Media, "server" | "url" | "hls" | "audioLang" | "pistes" | "incrustes">;
+
+type Server = { id: string; lang: "multi" | "vo" | "vf" };
+const LISTE = SERVERS as Server[];
+const LECTEURS = REGISTRE.lecteurs as Record<string, { site: boolean; tele?: Record<Cible, unknown> }>;
+const langue = (id: string) => LISTE.find((s) => s.id === id)?.lang ?? "vf";
+
+export function diffusable(server: string, cible: Cible): boolean {
+  const l = LECTEURS[serverToHost(server)?.host ?? ""];
+  return !!l?.site && l.tele?.[cible] === true;
+}
+
+/** Le lecteur demande d'abord, puis ceux de la meme langue (VO et MULTI vont ensemble),
+    les plus surs sur une tele devant. */
+export function candidats(server: string, cible: Cible): string[] {
+  const vf = langue(server) === "vf";
+  const rang = (id: string) => ["ansembed", "vidmoly-va", "frembed", "megaplay"].indexOf(serverToHost(id)?.host ?? "");
+  const autres = LISTE.filter((s) => s.id !== server && (s.lang === "vf") === vf)
+    .map((s) => s.id)
+    .sort((a, b) => rang(a) - rang(b));
+  return [server, ...autres].filter((id) => diffusable(id, cible));
+}
+
+export async function trouveFlux(
+  aniId: number,
+  episode: number,
+  server: string,
+  cible: Cible,
+  signal?: AbortSignal,
+  sauf: ReadonlySet<string> = new Set(),
+): Promise<Flux | null> {
+  for (const id of candidats(server, cible)) {
+    if (sauf.has(id)) continue;
+    const flux = await unLecteur(aniId, episode, id, signal).catch(() => null);
+    if (signal?.aborted) return null;
+    if (flux) return flux;
+  }
+  return null;
+}
+
+async function unLecteur(aniId: number, episode: number, server: string, signal?: AbortSignal): Promise<Flux | null> {
+  const vf = langue(server) === "vf";
+  const out = await requestSource({ server, aniId, episode, sub: vf ? "dub" : "sub" }, { signal, priority: "high" });
+  if (out.kind !== "ok") return null;
+  const data = out.data;
+  const base = { server, audioLang: null as string | null, pistes: [] as Piste[], incrustes: langue(server) === "vo" };
+  /* Un episode en plusieurs parties est une playlist fabriquee dans CETTE page : la tele ne
+     peut pas la lire, on passe au lecteur suivant. */
+  if (data?.clientExtract) {
+    if (data.clientExtract.type !== "vidmoly") return null;
+    const res: any = await clientVidmoly.extractVidmolyClient(data.clientExtract.embedUrl, { signal });
+    return res?.masterUrl ? { ...base, url: res.masterUrl, hls: true } : null;
+  }
+  const s = data?.streams?.find((x: any) => x?.url && !x.localFile);
+  const url = s ? playbackUrl(s, data.referer) : null;
+  if (!url) return null;
+  const pistes: Piste[] = (data.subtitles || [])
+    .filter((p: any) => (p.file || p.url) && !/ass|ssa/i.test(p.type || "") && !/\.(ass|ssa)(\?|$)/i.test(p.file || p.url))
+    .map((p: any) => ({
+      src: s.directUrl ? p.file || p.url : playbackUrl({ url: p.file || p.url, referer: s.referer }, data.referer)!,
+      label: p.label || p.language || "?",
+      language: p.language || "en",
+    }));
+  return {
+    ...base,
+    url,
+    hls: s.isM3U8 === true || (s.isM3U8 !== false && /\.m3u8/.test(s.url)),
+    audioLang: s.audioLang || null,
+    pistes,
+    incrustes: !pistes.length && base.incrustes,
+  };
+}

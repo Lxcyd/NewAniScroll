@@ -1,3 +1,7 @@
+import { decoupe, getOutroStart } from "@/lib/watch/chapitres";
+import { useTele } from "@/lib/tele/etat";
+import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele } from "@/lib/tele/seance";
+import SurLaTele from "@/components/tele/SurLaTele";
 import { Curseur } from "@/components/shared/Curseur";
 import { SettingsToggleRow, TogglePill } from "./settingsRows";
 import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
@@ -423,30 +427,6 @@ function cibleDepart(
   }
   if (aniListId == null || episodeNumber == null) return { at: 0, depuisUrl: false };
   return { at: getResumeTime(aniListId, episodeNumber), depuisUrl: false };
-}
-
-// An "ed" segment sitting in the first half of an episode is a mis-tagged
-// marker (recap, swapped op/ed), not the real ending — trusting it would
-// declare the episode watched a few minutes in.
-const OUTRO_MIN_FRACTION = 0.5;
-
-/**
- * Start of the episode's ending (ED), or null when there's no usable one.
- * Segments arrive already clamped/sanity-filtered from SkipOverlay; we only
- * add the back-half guard above and take the earliest qualifying ED.
- */
-function getOutroStart(
-  segments: Array<{ start: number; end: number; type: string }> | undefined,
-  duration: number,
-): number | null {
-  if (!segments?.length || !(duration > 0)) return null;
-  let best: number | null = null;
-  for (const s of segments) {
-    if (s.type !== "ed") continue;
-    if (s.start < duration * OUTRO_MIN_FRACTION) continue;
-    if (best == null || s.start < best) best = s.start;
-  }
-  return best;
 }
 
 /**
@@ -3395,8 +3375,14 @@ export default function UniversalPlayer({
       while (timers.length) clearTimeout(timers.pop()!);
     };
   }, [playerElState, blindProbeSrc]);
-  const [castAvailable, setCastAvailable] = useState(false);
-  const [castConnected, setCastConnected] = useState(false);
+  // Toujours : sans Chromecast, une tele se joint par son navigateur et un code.
+  const castAvailable = true;
+  const castConnected = useTele((e) => e.via != null);
+  const memeQueTele = useTele(
+    (e) => e.media?.aniId === Number(aniListId) && e.media?.episode === Number(episodeNumber),
+  );
+  const [iciAussi, setIciAussi] = useState(false);
+  const surTele = castConnected && !iciAussi && !party;
 
   // STABLE portal hosts. We portal our custom buttons / settings rows into
   // these divs (whose children ONLY React manages) and then position the divs
@@ -6545,88 +6531,53 @@ export default function UniversalPlayer({
     };
   }, [autoplay, streamData, clientStatus]);
 
-  // ── Chromecast (Chrome / Edge / Opera) ──
-  // Lazy-load the Cast SDK once, then expose the button as soon as the
-  // framework is ready (matches YouTube/Netflix behavior — button visible
-  // even without a receiver on the network; clicking it triggers Chrome's
-  // device picker which handles the "no devices" case natively).
+  // ── Diffusion sur la tele (lib/tele) ──
+  // Le SDK de Google se charge ici ; la seance, elle, survit a la page. Tant qu'une tele
+  // joue, la video d'ici reste en pause, sauf si l'on demande « Regarder ici ».
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const w = window as any;
-
-    let cleanup: (() => void) | null = null;
-    let pollCancelled = false;
-
-    const init = () => {
-      try {
-        const ctx = w.cast?.framework?.CastContext?.getInstance?.();
-        if (!ctx) return false;
-        ctx.setOptions({
-          receiverApplicationId: w.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
-          autoJoinPolicy: w.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
-        });
-        // SDK is ready → show the button regardless of current device state.
-        setCastAvailable(true);
-        const onState = (e: any) => {
-          setCastConnected(e.value === w.cast.framework.CastState.CONNECTED);
-        };
-        ctx.addEventListener(
-          w.cast.framework.CastContextEventType.CAST_STATE_CHANGED,
-          onState
-        );
-        setCastConnected(ctx.getCastState() === w.cast.framework.CastState.CONNECTED);
-        cleanup = () =>
-          ctx.removeEventListener(
-            w.cast.framework.CastContextEventType.CAST_STATE_CHANGED,
-            onState
-          );
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    // Try immediately — SDK might already be loaded from a prior page.
-    if (init()) return () => cleanup?.();
-
-    // Subscribe to the SDK's ready callback. We chain (don't overwrite) any
-    // existing handler so multiple players on the same page coexist.
-    const prev = w.__onGCastApiAvailable;
-    w.__onGCastApiAvailable = (isAvailable: boolean) => {
-      if (typeof prev === "function") prev(isAvailable);
-      if (isAvailable) init();
-    };
-
-    // Inject the SDK if no other player has already done so.
-    if (!document.querySelector('script[src*="cast_sender.js"]')) {
-      const s = document.createElement("script");
-      s.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
-      s.async = true;
-      document.head.appendChild(s);
+    poseTraduction(t as any);
+    installe();
+    void prepareTele();
+  }, [t]);
+  useEffect(() => {
+    if (!castConnected) setIciAussi(false);
+  }, [castConnected]);
+  useEffect(() => {
+    const laVideo = () => (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
+    if (!surTele) {
+      // La tele vient de s'arreter sur cet episode : on reprend ou elle en etait.
+      const la = aniListId != null && episodeNumber != null ? prendsDerniere(Number(aniListId), Number(episodeNumber)) : null;
+      const v = laVideo();
+      if (la != null && v) v.currentTime = la;
+      return;
     }
-
-    // Some browsers (Edge, hardened Chrome) don't fire __onGCastApiAvailable
-    // even after the script loads. Poll for window.cast.framework as a backup.
-    const poll = () => {
-      if (pollCancelled) return;
-      if (init()) return;
-      setTimeout(poll, 500);
-    };
-    setTimeout(poll, 500);
-
-    return () => {
-      pollCancelled = true;
-      if (cleanup) cleanup();
-    };
-  }, []);
+    const arrete = () => laVideo()?.pause();
+    const auDepart = (e: Event) => e.target === laVideo() && arrete();
+    arrete();
+    document.addEventListener("play", auDepart, true);
+    return () => document.removeEventListener("play", auDepart, true);
+  }, [surTele, aniListId, episodeNumber]);
 
   const requestCast = () => {
-    const w = window as any;
-    try {
-      const ctx = w.cast?.framework?.CastContext?.getInstance?.();
-      if (!ctx) return;
-      ctx.requestSession().catch(() => {});
-    } catch {}
+    // Un salon garde tout le monde a la meme seconde ; la tele n'en fait pas partie.
+    if (party) return showPlayerNotice(t("tele.notInParty"), 6000);
+    if (castConnected && memeQueTele) return agrandis(true);
+    if (aniListId == null || episodeNumber == null || !serverId) return;
+    const video = (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
+        setIciAussi(false);
+    demandeDiffusion(
+      {
+        aniId: Number(aniListId),
+        malId: malId ? Number(malId) : null,
+        episode: Number(episodeNumber),
+        server: serverId,
+        titre: title || "AniScroll",
+        sousTitre: subtitle || "",
+        // La tele n'a pas notre adresse : il lui faut l'image en entier.
+        image: poster ? new URL(poster, location.href).href : null,
+      },
+      video?.currentTime || 0,
+    );
   };
 
   // ── Picture-in-Picture (native browser PiP) ──────────────────────
@@ -7317,6 +7268,10 @@ export default function UniversalPlayer({
           sansCors={!!bestStream!.noCors}
           blur={ctxAmbientBlur}
         />
+      )}
+
+      {surTele && (
+        <SurLaTele image={poster} memeEpisode={memeQueTele} onDiffuse={requestCast} onIci={() => setIciAussi(true)} />
       )}
 
       <MediaPlayer
@@ -8082,61 +8037,19 @@ const SEGMENT_NAME_KEY: Record<string, string> = {
   op: "player.chapterIntro",
   ed: "player.chapterOutro",
   recap: "player.chapterRecap",
+  episode: "player.chapterEpisode",
 };
-// Any slack ≤ this many seconds on either end of the episode gets
-// absorbed into the adjacent skip segment, so the seek bar never
-// shows a sliver-thin "Episode" pill that's too small to be useful.
-// Anything longer (preview / next-ep promo) gets its own dedicated
-// Episode pill so the outro pill aligns with the actual on-screen
-// outro and doesn't visually start ahead of the credits song.
-const EDGE_SNAP_START_SECONDS = 5;
-const EDGE_SNAP_END_SECONDS = 5;
-
 function buildChaptersVtt(
   segments: Array<{ start: number; end: number; type: string }>,
   duration: number,
   t: TFunction,
 ): string | null {
-  if (!segments.length || duration <= 0) return null;
-  // Sort + clamp so we can synthesise the "Episode" cues between
-  // them. We also drop overlaps (defensive: AniSkip can occasionally
-  // ship overlapping op/recap on the same episode).
-  const sorted = [...segments]
-    .filter((s) => s.end > s.start && s.start < duration)
-    .map((s) => ({ ...s, end: Math.min(s.end, duration) }))
-    .sort((a, b) => a.start - b.start);
-  // Snap segments to the episode edges when they sit within
-  // EDGE_SNAP_SECONDS, so the seek bar doesn't render a useless
-  // sliver pill at the start/end. First segment that starts close
-  // to 0 gets pulled back to 0; last segment that ends close to
-  // `duration` gets pushed out to `duration`.
-  if (sorted.length) {
-    const first = sorted[0];
-    if (first.start > 0 && first.start <= EDGE_SNAP_START_SECONDS) {
-      first.start = 0;
-    }
-    const last = sorted[sorted.length - 1];
-    if (last.end < duration && duration - last.end <= EDGE_SNAP_END_SECONDS) {
-      last.end = duration;
-    }
-  }
-  const cues: Array<{ start: number; end: number; name: string }> = [];
-  let cursor = 0;
-  for (const s of sorted) {
-    if (s.start > cursor + 0.5) {
-      cues.push({ start: cursor, end: s.start, name: t("player.chapterEpisode") });
-    }
-    cues.push({
-      start: Math.max(s.start, cursor),
-      end: s.end,
-      name: SEGMENT_NAME_KEY[s.type] ? t(SEGMENT_NAME_KEY[s.type]) : s.type,
-    });
-    cursor = s.end;
-  }
-  if (cursor < duration - 0.5) {
-    cues.push({ start: cursor, end: duration, name: t("player.chapterEpisode") });
-  }
-  if (cues.length < 2) return null;
+  // Le decoupage vit dans lib/watch/chapitres.ts : la telecommande de la tele a la meme barre.
+  const cues = decoupe(segments, duration)?.map((c) => ({
+    ...c,
+    name: SEGMENT_NAME_KEY[c.type] ? t(SEGMENT_NAME_KEY[c.type]) : c.type,
+  }));
+  if (!cues) return null;
   const fmt = (sec: number) => {
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);

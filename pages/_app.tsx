@@ -22,6 +22,7 @@ import { unixTimestampToRelativeTime } from "@/lib/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
+import TeleGate from "@/components/tele/TeleGate";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
 import PagesGardees from "@/components/mobile/PagesGardees";
 import { videVieuxCache } from "@/lib/mobile/cacheNeuf";
@@ -1019,6 +1020,8 @@ export default function App({
             <SkeletonTheme baseColor="#232329" highlightColor="#2a2a32">
                 <NoticeStack />
                 <MobileRuntime />
+                {/* La telecommande de la tele : hors de <Component>, elle suit d'une page a l'autre. */}
+                <TeleGate />
                 {/* Holds fullscreen (and shows the pink loading bar) while the
                     player navigates to another episode. Must live OUTSIDE
                     <Component> so it survives the navigation. */}

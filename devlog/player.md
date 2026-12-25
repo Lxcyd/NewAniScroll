@@ -6,6 +6,23 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-25 — La diffusion sur télé, refaite
+
+**Cause** : `requestCast` ouvrait une séance Chromecast et s'arrêtait là. Aucun `loadMedia` dans le dépôt : la télé
+restait sur l'écran de Google.
+
+- `lib/tele/` : un état hors de React, trois transports à la même interface (`chromecast.ts`, `code.ts`,
+  `airplay.ts`), `seance.ts` au-dessus. `source.ts` choisit un lecteur que la télé sait lire (champ `tele` de `lib/lecteurs.json`), même langue.
+- **frembed refuse le lecteur de Google** (403 si Origin ou Referer = www.gstatic.com) et accepte tv.aniscroll.com ;
+  anizone n'accepte que son site. Mesures : `tools/tele/mesure.py`.
+- `worker-tele/` : tv.aniscroll.com, voir son README.
+- Le SDK de Google ne se charge que dans le lecteur, ou si une séance était ouverte (`aniscroll.tele.active`).
+- La télé tait son heure tant qu'elle n'est pas à la seconde de départ : sinon 0:00 partait dans la progression.
+- Bancs : `tools/browser-check/tele.mjs` (faux Chromecast), `tools/tele/relais.mjs`, `page.mjs`, `airplay.mjs`.
+  **Rien n'a été essayé sur une vraie télé, un vrai Chromecast ni un appareil Apple.**
+- AirPlay : les sous-titres sont glissés dans la playlist par le Worker (`/airplay.m3u8`), calés par `X-TIMESTAMP-MAP`.
+- La souris de la carte réduite s'écoute sur la fenêtre : rapide, elle sort de la carte avant le premier mouvement.
+
 ## 25/12/2026 : une panne ne vide plus la base, et le catalogue se revérifie seul
 
 Luc : « un épisode sur cent, c'est logique ; cent d'un coup, là ça devient bizarre ».

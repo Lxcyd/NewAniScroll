@@ -3087,3 +3087,52 @@ body[data-fiche-tabs] {
 .as-lab-nu :is(.as-tc, .vds-controls, .as-trailer-titre, .vds-buffering-indicator) {
   display: none !important;
 }
+
+/* ── Telecommande de la tele (components/tele) ──────────────────────────
+   Reduite : une barre au-dessus des onglets ; la page garde sa fin visible.
+   Agrandie : le panneau defile jusqu'a la liste d'episodes, haute de 68 % de l'ecran, qui
+   defile ensuite. Tout faire tenir laissait 72 px a la liste (mesure du 25/12/2026). */
+@media (max-width: 767px), (pointer: coarse) {
+  .as-tele-mini {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: 560px;
+    margin-inline: auto;
+  }
+  .as-sheet-body.as-tele {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .as-tele .as-tele-cadre {
+    align-self: center;
+    width: min(calc(100% - 4px), calc(27dvh * 16 / 9));
+  }
+  .as-tele > * {
+    flex: none;
+  }
+  .as-tele > .as-tele-liste {
+    height: 68dvh;
+  }
+}
+@media (max-width: 1023px) {
+  body.has-tabbar .as-tele-mini {
+    bottom: calc(8px + var(--as-tab-h));
+  }
+  body.has-tabbar.has-tele {
+    padding-bottom: calc(var(--as-tab-h) + 84px);
+  }
+}
+/* Les petits messages passent au-dessus d'elle : ils la recouvraient. */
+@media (max-width: 767px), (pointer: coarse) {
+  body.has-tele .as-toast-page {
+    bottom: calc(92px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (max-width: 1023px) {
+  body.has-tabbar.has-tele .as-toast-page {
+    bottom: calc(92px + var(--as-tab-h)) !important;
+  }
+}

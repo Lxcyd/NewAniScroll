@@ -114,6 +114,8 @@ export const PANNEAUX = [
   ["Style des sous-titres", "components/watch/primary/SubtitleSettings.tsx", "lecteur, réglages"],
   ["Menus du lecteur", "components/watch/primary/UniversalPlayer.tsx", "lecteur"],
   ["Aperçu de la barre de lecture", "components/watch/primary/HoverPreview.tsx", "lecteur"],
+  ["Choix de la télé", "components/tele/ChoixTele.tsx", "lecteur, bouton Diffuser"],
+  ["Télécommande de la télé", "components/tele/Telecommande.tsx", "toutes les pages pendant une diffusion"],
   ["Passer l'opening", "components/watch/primary/SkipOverlay.tsx", "lecteur"],
   ["Liste d'épisodes", "components/watch/secondary/episodeLists.tsx", "lecture"],
   ["Regarder ensemble", "components/watch/party/WatchPartyPanel.tsx", "lecture"],

@@ -11,6 +11,7 @@ import { useRouter } from "next/router";
 // page can warm the cache without pulling this (dynamic) chunk into its
 // bundle. We reuse the same SKIP_MEMO here so a page-level prefetch is a
 // synchronous hit on remount.
+import { nettoieSkips } from "@/lib/watch/chapitres";
 import { SKIP_MEMO, skipMemoKey, prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { useTranslation } from "react-i18next";
 import { navigateToEpisode } from "@/lib/player/episodeTransition";
@@ -43,21 +44,6 @@ const RATE_PROMPT_SINGLE_TAIL_SECONDS = 45;
 // costs no worker calls.
 const NEXT_EP_PRELOAD_LEAD_SECONDS = 10;
 const SKIP_PRELOAD_LEAD_MS = 250;
-// Mirror the chapter-VTT edge snap so the Skip button jumps all
-// the way to the real episode boundary when the segment ends
-// within 5 s of it (avoids leaving a sliver of "Episode" too thin
-// to be useful). Long trailing tails (preview, next-ep promo)
-// get a dedicated pill instead via the chapter VTT.
-const EDGE_SNAP_START_SECONDS = 5;
-const EDGE_SNAP_END_SECONDS = 5;
-
-/* Sanity filters: ed segments that start in the first 3 s are bogus
-   recap markers (real outros never do that), and any segment shorter
-   than 5 s is a sub-frame marker that pollutes the chrome without
-   being worth skipping. */
-const MIN_SEGMENT_DURATION = 5;
-const MIN_OUTRO_START = 3;
-
 type Skip = { start: number; end: number; type: string; pts?: number };
 
 /* Module-level cache so changing servers (which remounts the player and
@@ -211,52 +197,7 @@ export default function SkipOverlay({
       watchCtx?.setSkipTimes?.([]);
       return;
     }
-    // Clamp every segment to the player's real duration — any
-    // timestamp past the end visually misaligns the chapter pills.
-    const clamped = rawSkips
-      .map((s) => {
-        if (s.pts == null) return s;
-        const shift = initPts ?? s.pts;
-        return { ...s, start: Math.max(0, s.start - shift), end: s.end - shift };
-      })
-      .map((s) => ({ ...s, end: Math.min(s.end, duration) }))
-      .filter(
-        (s) =>
-          s.end > s.start &&
-          s.end - s.start >= MIN_SEGMENT_DURATION &&
-          !(s.type === "ed" && s.start < MIN_OUTRO_START),
-      );
-    // Sanity: an outro starting BEFORE the intro is junk (mis-tagged
-    // recap, swapped op/ed) — drop it rather than poison the seek bar.
-    //
-    // Exception for late-intro episodes: shows like Demon Slayer ep 1
-    // intentionally delay the OP to the 21-minute mark, with the ED
-    // following immediately after (overlap by a few seconds is common
-    // in the upstream data because the points are sub-second precise).
-    // When the intro lands past LATE_INTRO_THRESHOLD we treat it as an
-    // atypical episode and trust the ED data instead of dropping it.
-    const LATE_INTRO_THRESHOLD = 5 * 60; // 5 min
-    const intro = clamped.find((s) => s.type === "op");
-    const introIsLate = !!intro && intro.start >= LATE_INTRO_THRESHOLD;
-    const filtered = intro && !introIsLate
-      ? clamped.filter((s) => s.type !== "ed" || s.start >= intro.end)
-      : clamped;
-    const sorted = [...filtered].sort((a, b) => a.start - b.start);
-    // Snap to episode edges so Skip jumps all the way to 0 / duration
-    // when the segment sits within EDGE_SNAP_SECONDS of the boundary.
-    if (sorted.length) {
-      const first = sorted[0];
-      if (first.start > 0 && first.start <= EDGE_SNAP_START_SECONDS) {
-        first.start = 0;
-      }
-      const last = sorted[sorted.length - 1];
-      if (
-        last.end < duration &&
-        duration - last.end <= EDGE_SNAP_END_SECONDS
-      ) {
-        last.end = duration;
-      }
-    }
+    const sorted = nettoieSkips(rawSkips, duration, initPts);
     setSkips(sorted);
     watchCtx?.setSkipTimes?.(sorted);
     // eslint-disable-next-line react-hooks/exhaustive-deps

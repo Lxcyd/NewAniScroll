@@ -1,0 +1,118 @@
+import { useSyncExternalStore } from "react";
+import type { Segment } from "@/lib/watch/chapitres";
+
+/**
+ * L'ETAT DE LA DIFFUSION SUR UNE TELE. Hors de React : la diffusion survit aux changements
+ * de page. Les transports (chromecast.ts) ecrivent ici, la telecommande lit.
+ */
+export type Piste = { src: string; label: string; language: string };
+
+/** Ce que la tele joue. Voyage aussi dans `customData`, pour retrouver la seance apres un
+    rechargement de la page. */
+export type Media = {
+  aniId: number;
+  malId: number | null;
+  episode: number;
+  /** Lecteur du site (lib/servers.js). */
+  server: string;
+  url: string;
+  hls: boolean;
+  audioLang: string | null;
+  titre: string;
+  sousTitre: string;
+  image: string | null;
+  pistes: Piste[];
+  /** Incrustes dans l'image : rien a regler. */
+  incrustes: boolean;
+};
+
+export type Capacites = { vitesse: boolean; volume: boolean; apparence: boolean; position: boolean; decalage: boolean };
+
+export type Etat = {
+  /** Le navigateur sait diffuser. */
+  dispo: boolean;
+  via: "chromecast" | "code" | "airplay" | null;
+  appareil: string;
+  /** Un episode est en route vers la tele. */
+  charge: boolean;
+  media: Media | null;
+  lecture: boolean;
+  temps: number;
+  duree: number;
+  volume: number;
+  muet: boolean;
+  vitesse: number;
+  /** Rang dans `media.pistes`, -1 = aucun. */
+  piste: number;
+  segments: Segment[];
+  capacites: Capacites;
+  agrandie: boolean;
+  /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
+  choix: { demande: Demande; temps: number } | null;
+};
+
+export type Demande = Omit<Media, "url" | "hls" | "audioLang" | "pistes" | "incrustes">;
+
+export const SANS_CAPACITES: Capacites = { vitesse: false, volume: false, apparence: false, position: false, decalage: false };
+export const VIDE: Etat = {
+  dispo: false,
+  via: null,
+  appareil: "",
+  charge: false,
+  media: null,
+  lecture: false,
+  temps: 0,
+  duree: 0,
+  volume: 1,
+  muet: false,
+  vitesse: 1,
+  piste: -1,
+  segments: [],
+  capacites: SANS_CAPACITES,
+  agrandie: false,
+  choix: null,
+};
+
+let etat: Etat = VIDE;
+const oreilles = new Set<() => void>();
+
+export const lisEtat = () => etat;
+
+export function pose(p: Partial<Etat>): void {
+  let change = false;
+  for (const k of Object.keys(p) as (keyof Etat)[]) if (!Object.is(etat[k], p[k])) change = true;
+  if (!change) return;
+  etat = { ...etat, ...p };
+  oreilles.forEach((f) => f());
+}
+
+export function ecoute(f: () => void): () => void {
+  oreilles.add(f);
+  return () => {
+    oreilles.delete(f);
+  };
+}
+
+/** `choix` rend une valeur simple ou une reference de l'etat, jamais un objet neuf. */
+export function useTele<T>(choix: (e: Etat) => T): T {
+  return useSyncExternalStore(ecoute, () => choix(etat), () => choix(VIDE));
+}
+
+const ACTIVE = "aniscroll.tele.active";
+const SEANCE_MAX_MS = 12 * 3600_000;
+/** Une diffusion lancee depuis ce navigateur tourne peut-etre encore. */
+export function diffusionAttendue(): boolean {
+  try {
+    return !!localStorage.getItem("aniscroll.tele.code") || Date.now() - Number(localStorage.getItem(ACTIVE) || 0) < SEANCE_MAX_MS;
+  } catch {
+    return false;
+  }
+}
+export const marque = (oui: boolean) => {
+  try {
+    if (oui) localStorage.setItem(ACTIVE, String(Date.now()));
+    else localStorage.removeItem(ACTIVE);
+  } catch {
+    /* stockage refuse : pas de reprise apres un rechargement */
+  }
+};
