@@ -6,6 +6,18 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-25 (nuit) — La télécommande attend une preuve de la télé
+
+- Elle s'affichait dès la liaison ouverte (`via`) : télé qui refuse, télé éteinte retrouvée après un rechargement,
+  télé reliée sans rien lire. Elle attend maintenant `prete` (état PLAYING ou PAUSED du Chromecast, premier message de
+  lecture de la page télé, `play()` abouti en AirPlay).
+- `loadMedia` de Google aboutit avant que la télé lise : `charge` attend son état, 25 s au plus. Deux silences, ou
+  plus de lecteur : liaison coupée, message, la vidéo repart ici.
+- Télé partie : 5 s de grâce, puis la télécommande s'efface et revient avec elle. Page rechargée : 20 s pour répondre.
+- **Piège** : Chrome mis à jour mais jamais refermé tourne encore sur l'ancienne version (`readlink /proc/PID/exe` dit
+  « deleted »). C'est ce qui cachait encore Anizone à Luc.
+- Bancs : `preuve`, `refus`, `silence`, `eteinte` dans `tele.mjs`.
+
 ## 2026-12-25 — Anizone « disparu », et le lecteur de la télé se choisit
 
 Luc : aucun Anizone pour Overgeared, et très peu sur tout le site.

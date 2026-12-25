@@ -1,5 +1,5 @@
 import { decoupe, getOutroStart } from "@/lib/watch/chapitres";
-import { useTele } from "@/lib/tele/etat";
+import { enConnexion, useTele } from "@/lib/tele/etat";
 import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele } from "@/lib/tele/seance";
 import SurLaTele from "@/components/tele/SurLaTele";
 import { Curseur } from "@/components/shared/Curseur";
@@ -3377,12 +3377,16 @@ export default function UniversalPlayer({
   }, [playerElState, blindProbeSrc]);
   // Toujours : sans Chromecast, une tele se joint par son navigateur et un code.
   const castAvailable = true;
-  const castConnected = useTele((e) => e.via != null);
+  const castConnected = useTele((e) => e.via != null && e.prete);
+  const castJoint = useTele(enConnexion);
+  const castLie = useTele((e) => e.via != null);
   const memeQueTele = useTele(
     (e) => e.media?.aniId === Number(aniListId) && e.media?.episode === Number(episodeNumber),
   );
   const [iciAussi, setIciAussi] = useState(false);
-  const surTele = castConnected && !iciAussi && !party;
+  const surTele = (castConnected || castJoint) && !iciAussi && !party;
+  /** La video d'ici jouait quand on a diffuse, et la tele n'a encore rien lu. */
+  const reprendIci = useRef(false);
 
   // STABLE portal hosts. We portal our custom buttons / settings rows into
   // these divs (whose children ONLY React manages) and then position the divs
@@ -6540,8 +6544,11 @@ export default function UniversalPlayer({
     void prepareTele();
   }, [t]);
   useEffect(() => {
-    if (!castConnected) setIciAussi(false);
+    if (castConnected) reprendIci.current = false;
   }, [castConnected]);
+  useEffect(() => {
+    if (!castLie) setIciAussi(false);
+  }, [castLie]);
   useEffect(() => {
     const laVideo = () => (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
     if (!surTele) {
@@ -6549,8 +6556,12 @@ export default function UniversalPlayer({
       const la = aniListId != null && episodeNumber != null ? prendsDerniere(Number(aniListId), Number(episodeNumber)) : null;
       const v = laVideo();
       if (la != null && v) v.currentTime = la;
+      if (reprendIci.current) void v?.play().catch(() => {});
+      reprendIci.current = false;
       return;
     }
+    const joue = laVideo();
+    reprendIci.current = !!joue && !joue.paused;
     const arrete = () => laVideo()?.pause();
     const auDepart = (e: Event) => e.target === laVideo() && arrete();
     arrete();

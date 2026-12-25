@@ -17,8 +17,8 @@ import Reduite from "./Reduite";
 import SousTitresTele from "./SousTitresTele";
 
 /**
- * LA TELECOMMANDE (proposition 2, choisie par Luc le 25/12/2026). Montee par _app tant
- * qu'une tele est connectee : elle suit d'une page a l'autre. A gauche tout ce qui agit sur
+ * LA TELECOMMANDE (proposition 2, choisie par Luc le 25/12/2026). Visible seulement
+ * quand la tele a dit qu'elle lit (`prete`) : elle suit d'une page a l'autre. A gauche tout ce qui agit sur
  * l'episode, a droite les episodes ; « Arreter » a cote du nom de la tele.
  */
 type Panneau = "lecteur" | "soustitres" | null;
@@ -30,16 +30,16 @@ const PUCE = "inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white/
 export default function Telecommande() {
   const { t } = useTranslation();
   const agrandie = useTele((e) => e.agrandie);
-  const via = useTele((e) => e.via);
+  const la = useTele((e) => e.via != null && e.prete);
   useEffect(() => {
     poseTraduction(t as any);
     installe();
   }, [t]);
   return (
     <>
-      {via && !agrandie && <Reduite />}
+      {la && !agrandie && <Reduite />}
       <AdaptiveDialog
-        open={!!via && agrandie}
+        open={la && agrandie}
         onClose={() => agrandis(false)}
         escape
         label={t("tele.title")}

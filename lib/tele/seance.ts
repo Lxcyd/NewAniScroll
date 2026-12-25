@@ -12,7 +12,7 @@ import { connecte, parChromecast, prepare, relis } from "./chromecast";
 import { connecteCode, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
 import { airplayDispo, ouvreAirplay, parAirplay } from "./airplay";
 import { suites } from "./transport";
-import { ecoute, lisEtat, pose, type Demande, type Media } from "./etat";
+import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
 import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
 import { diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Flux } from "./source";
@@ -43,6 +43,7 @@ const erreur = (cle: string) => notify.error(t(cle), { id: "tele", duration: 800
 
 /** « Diffuser » : vers la tele deja connectee, sinon la fenetre de choix (ChoixTele). */
 export function demandeDiffusion(demande: Demande, temps: number): void {
+  if (enConnexion(lisEtat())) return;
   if (lisEtat().via) void envoie(demande, temps);
   else pose({ choix: { demande, temps } });
 }
@@ -73,7 +74,8 @@ export async function diffuseChromecast(): Promise<boolean> {
     return false;
   }
   fermeChoix();
-  return choix ? envoie(choix.demande, choix.temps) : false;
+  if (choix) void envoie(choix.demande, choix.temps);
+  return true;
 }
 
 /** Le Chromecast recoit l'image de cet ordinateur. Une diffusion directe en cours ne s'arrete
@@ -94,10 +96,11 @@ async function diffuseOrdi(demande: Demande, temps: number): Promise<boolean> {
     parChromecast.arrete();
     notify(t("tele.computerOn"), { id: "tele", duration: 8000 });
   }
-  pose({ parOrdi: true, appareil: "Chromecast" });
+  pose({ parOrdi: true, prete: false, appareil: "Chromecast" });
   suisOrdi(arrete);
   fermeChoix();
-  return envoie(demande, temps);
+  void envoie(demande, temps);
+  return true;
 }
 
 export { airplayDispo };
@@ -145,15 +148,18 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     notify(t("tele.backTo", { name: nomLecteur(d.server), back: nomLecteur(retour!.server) }), { id: "tele", duration: 8000 });
     return envoie(retour!, temps);
   };
+  let silences = 0;
   for (;;) {
     const flux = retour
       ? await unLecteur(d.aniId, d.episode, d.server, ac.signal).catch(() => null)
-      : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses);
+      : silences > 1 ? null : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses);
     if (ac.signal.aborted) return false;
     if (!flux) {
       if (retour) return revient();
+      const { prete } = lisEtat();
       pose({ charge: false });
-      erreur("tele.errSource");
+      erreur(silences ? "tele.errSilence" : "tele.errSource");
+      if (!prete) arrete(); // elle n'a jamais rien lu : la page reprend la main
       return false;
     }
     const autre = flux.server !== d.server;
@@ -162,8 +168,9 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     pose({ media, piste });
     try {
       await tele().charge(media, temps, piste);
-    } catch {
+    } catch (e: any) {
       if (ac.signal.aborted) return false;
+      if (e?.message === "delai") silences++;
       if (!lisEtat().via) return false; // la tele est partie
       if (retour) return revient();
       refuses.add(flux.server);
@@ -173,7 +180,7 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     const paire = autre ? `${d.server}>${flux.server}` : "";
     if (autre && paire !== annonce) notify(t("tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
     annonce = paire;
-    pose({ charge: false, vitesse: 1 });
+    pose({ charge: false, prete: true, vitesse: 1 });
     if (lisEtat().via === "chromecast") relis();
     void prendsSegments(media);
     return true;

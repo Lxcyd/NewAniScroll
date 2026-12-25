@@ -119,4 +119,6 @@ variante, on l'ajoute au composant.
   « Sous-titres ». Rien de grisé. Un choix raté revient au lecteur précédent, à la même seconde.
 - **Une seule entrée « Chromecast »** : directe, ou par cet ordinateur pour Anizone et Frembed (`parOrdinateur`).
 - « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
+- **Elle ne se montre que si la télé a dit elle-même qu'elle lit** (`prete`, Luc, 25/12/2026). Avant, c'est le lecteur
+  de la page qui dit « Connexion à la télé… », avec Annuler. Un échec coupe la liaison et rend la vidéo à la page.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.

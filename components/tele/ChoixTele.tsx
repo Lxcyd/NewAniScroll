@@ -15,6 +15,7 @@ export default function ChoixTele() {
   const [code, setCode] = useState("");
   const [refus, setRefus] = useState<Refus | null>(null);
   const [attend, setAttend] = useState(false);
+  const [joint, setJoint] = useState(false);
   useEffect(() => {
     if (!choix) return;
     setCode("");
@@ -29,6 +30,12 @@ export default function ChoixTele() {
     setAttend(false);
     if (r !== true) setRefus(r);
   };
+  const chromecastClic = async () => {
+    if (joint) return;
+    setJoint(true);
+    await diffuseChromecast();
+    setJoint(false);
+  };
   const lecteur = choix?.demande.server ?? "";
   const ordi = !!lecteur && !choix?.direct && parOrdinateur(lecteur);
   const aide = ordi ? "tele.computerHint" : choix?.direct ? "tele.chromecastOther" : "tele.chromecastHint";
@@ -36,7 +43,7 @@ export default function ChoixTele() {
     <AdaptiveDialog open={!!choix} onClose={fermeChoix} escape label={t("tele.where")} sheetTitle={t("tele.where")} panelClassName={`${DIALOG_PANEL} max-w-md`}>
       <div className="flex flex-col gap-5 font-karla text-[15px] text-white">
         <h2 className="hidden font-outfit text-xl font-semibold lg:block">{t("tele.where")}</h2>
-        {(chromecast || ordi) && <Tele nom={t("tele.chromecast")} aide={t(aide, { name: nomLecteur(lecteur) })} onClick={() => void diffuseChromecast()} />}
+        {(chromecast || ordi) && <Tele nom={t("tele.chromecast")} aide={joint ? t("tele.connecting") : t(aide, { name: nomLecteur(lecteur) })} onClick={() => void chromecastClic()} />}
         {airplayDispo() && <Tele nom={t("tele.airplay")} aide={t("tele.airplayHint")} onClick={diffuseAirplay} />}
         <form onSubmit={envoie} className="flex flex-col gap-3">
           <div>

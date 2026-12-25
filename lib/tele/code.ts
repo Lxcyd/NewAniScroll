@@ -10,6 +10,10 @@ import { BASE_TELE } from "./adresse";
  */
 const GARDE = "aniscroll.tele.code";
 const SANS_NOUVELLES_MS = 60_000;
+/** Une courte coupure de Wi-Fi ne fait pas clignoter la telecommande. */
+const DOUTE_MS = 5000;
+/** Page rechargee : la tele repond aussitot, ou elle est eteinte. */
+const REPRISE_MS = 20_000;
 
 type Salon = { code: string; cle: string; media?: Media | null; piste?: number };
 export type Refus = "inconnu" | "pris" | "trop" | "reseau";
@@ -19,6 +23,7 @@ let salon: Salon | null = null;
 let essais = 0;
 let retente: ReturnType<typeof setTimeout> | undefined;
 let absente: ReturnType<typeof setTimeout> | undefined;
+let doute: ReturnType<typeof setTimeout> | undefined;
 let base = { temps: 0, a: 0 };
 let annonce: (() => void) | null = null;
 let envoi: { ok: () => void; non: (e: Error) => void } | null = null;
@@ -96,7 +101,10 @@ function relie() {
   const s = new WebSocket(`${BASE_TELE.replace(/^http/, "ws")}/ws?role=manette&code=${salon.code}&cle=${salon.cle}`);
   s.onopen = () => {
     essais = 0;
-    if (lisEtat().via !== "code") installe();
+    if (lisEtat().via === "code") return;
+    installe();
+    clearTimeout(absente);
+    absente = setTimeout(() => coupe(), REPRISE_MS);
   };
   adopte(s);
 }
@@ -108,9 +116,15 @@ function adopte(s: WebSocket) {
     if (s !== ws) return;
     if (e.code === 4404 || e.code === 4411) return coupe();
     if (e.code === 4410) return coupe(false); // un autre onglet a pris la main
+    perdue();
     retente = setTimeout(relie, Math.min(15_000, 800 * 2 ** essais++));
   };
 }
+
+const perdue = () => {
+  clearTimeout(doute);
+  doute = setTimeout(() => pose({ prete: false }), DOUTE_MS);
+};
 
 let tics: ReturnType<typeof setInterval> | undefined;
 function installe() {
@@ -134,6 +148,7 @@ function coupe(oublie = true) {
   clearInterval(tics);
   clearTimeout(retente);
   clearTimeout(absente);
+  clearTimeout(doute);
   document.removeEventListener("visibilitychange", reveil);
   envoi?.non(new Error("coupe"));
   envoi = null;
@@ -148,10 +163,11 @@ function coupe(oublie = true) {
 function recois(m: any) {
   if (m.type === "tele-partie") {
     pose({ lecture: false });
+    perdue();
     clearTimeout(absente);
     absente = setTimeout(() => coupe(), SANS_NOUVELLES_MS);
-  } else if (m.type === "tele-la") clearTimeout(absente);
-  else if (m.type === "sait") {
+  } else if (m.type === "sait") {
+    clearTimeout(absente);
     pose({ natif: !!m.natif });
     annonce?.();
   }
@@ -163,13 +179,14 @@ function recois(m: any) {
     } else if (media && media.url === m.url) suites.echec(media);
   } else if (m.type === "etat") {
     clearTimeout(absente);
+    clearTimeout(doute);
     if (envoi) {
       if (!(m.duree > 0)) return;
       envoi.ok();
       envoi = null;
     }
     base = { temps: m.temps, a: performance.now() };
-    pose({ lecture: m.lecture, temps: m.temps, duree: m.duree || lisEtat().duree, volume: m.volume, muet: m.muet, vitesse: m.vitesse });
+    pose({ prete: true, lecture: m.lecture, temps: m.temps, duree: m.duree || lisEtat().duree, volume: m.volume, muet: m.muet, vitesse: m.vitesse });
     const media = lisEtat().media;
     if (m.fini && media) suites.fini(media);
   }

@@ -95,9 +95,11 @@ function ferme() {
   marque(false);
   tour++;
   if (via && via !== "chromecast") return; // l'ordinateur a deja pris le relais
-  pose({ via: null, appareil: "", charge: false, media: null, lecture: false, temps: 0, duree: 0, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false });
+  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false });
   if (via) suites.coupe(media, temps);
 }
+
+const joue = () => ["PLAYING", "PAUSED"].includes(joueur?.playerState);
 
 /** L'etat de la tele → le notre. */
 function recopie() {
@@ -107,6 +109,7 @@ function recopie() {
     p.lecture = !joueur.isPaused;
     p.temps = joueur.currentTime || 0;
     if (joueur.duration > 0) p.duree = joueur.duration;
+    if (joue()) p.prete = true;
     /* Page rechargee : l'episode en cours revient de la tele. */
     const venu = joueur.mediaInfo?.customData?.media as Media | undefined;
     if (venu && !lisEtat().media) {
@@ -180,9 +183,34 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
   req.currentTime = Math.max(0, temps);
   req.autoplay = true;
   if (piste >= 0 && !APP_ID) req.activeTrackIds = [piste + 1];
-  const code = await s.loadMedia(req);
-  if (code) throw new Error(String(code));
-  if (monTour !== tour) return;
+  /* `loadMedia` dit seulement que la demande est passee : on attend que la tele lise. */
+  await new Promise<void>((ok, non) => {
+    const { ANY_CHANGE } = w().cast.framework.RemotePlayerEventType;
+    let partie = false;
+    const fin = (e?: Error) => {
+      clearTimeout(trop);
+      manette.removeEventListener(ANY_CHANGE, voit);
+      if (e) non(e);
+      else ok();
+    };
+    const voit = () => {
+      if (monTour !== tour) return fin(new Error("remplace"));
+      if (!partie) return;
+      const m = s.getMediaSession();
+      if (m?.playerState === "IDLE" && m.idleReason === "ERROR") fin(new Error("refus"));
+      else if (joue()) fin();
+    };
+    const trop = setTimeout(() => fin(new Error("delai")), 25_000);
+    manette.addEventListener(ANY_CHANGE, voit);
+    s.loadMedia(req).then(
+      (code: unknown) => {
+        if (code) return fin(new Error(String(code)));
+        partie = true;
+        voit();
+      },
+      (e: unknown) => fin(new Error(String(e))),
+    );
+  });
   const m = s.getMediaSession();
   if (m) surveille(m);
 }

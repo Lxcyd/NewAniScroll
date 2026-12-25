@@ -37,6 +37,8 @@ export type Etat = {
   dispo: boolean;
   via: "chromecast" | "code" | "airplay" | null;
   appareil: string;
+  /** La tele a dit elle-meme qu'elle lit : rien de la telecommande ne se montre avant. */
+  prete: boolean;
   /** Un episode est en route vers la tele. */
   charge: boolean;
   media: Media | null;
@@ -66,6 +68,7 @@ export const VIDE: Etat = {
   dispo: false,
   via: null,
   appareil: "",
+  prete: false,
   charge: false,
   media: null,
   lecture: false,
@@ -102,6 +105,9 @@ export function ecoute(f: () => void): () => void {
     oreilles.delete(f);
   };
 }
+
+/** Relie, un episode en main, et la tele n'a encore rien prouve (ou elle a disparu). */
+export const enConnexion = (e: Etat) => e.via != null && !e.prete && (e.charge || !!e.media);
 
 /** `choix` rend une valeur simple ou une reference de l'etat, jamais un objet neuf. */
 export function useTele<T>(choix: (e: Etat) => T): T {

@@ -45,12 +45,12 @@ const S=JSON.parse(sessionStorage.getItem("faux-tv")||"null")||{on:false,media:n
 const garde=()=>sessionStorage.setItem("faux-tv",JSON.stringify(S));
 const tv=window.__tv={S,charges:[],messages:[],styles:[],sauts:[]};
 const ctxL=[],rpL=[];let rp=null,ms=null;
-const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on});rpL.forEach(f=>f({}));garde()};
+const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on,playerState:S.media?(window.__muette?"BUFFERING":S.play?"PLAYING":"PAUSED"):"IDLE"});rpL.forEach(f=>f({}));garde()};
 const session={getCastDevice:()=>({friendlyName:"Télé du salon"}),getMediaSession:()=>ms,
  loadMedia:(r)=>new Promise((ok,non)=>setTimeout(()=>{const sv=r.media.customData.media.server;tv.charges.push({server:sv,ep:r.media.customData.media.episode,t:r.currentTime,pistes:r.activeTrackIds||[],type:r.media.contentType});
-  if((window.__refuse&&tv.charges[0].server===sv)||(window.__refuses||[]).includes(sv))return non("load_media_failed");
+  if(window.__refuseTout||(window.__refuse&&tv.charges[0].server===sv)||(window.__refuses||[]).includes(sv))return non("load_media_failed");
   ms={mediaSessionId:1,playerState:"PLAYING",idleReason:null,activeTrackIds:r.activeTrackIds||[],l:[],addUpdateListener(f){this.l.push(f)},editTracksInfo(q,o){tv.styles.push({ids:q.activeTrackIds,style:q.textTrackStyle});o()}};
-  S.media=JSON.parse(JSON.stringify(r.media));S.t=r.currentTime||0;S.play=true;emet();ok()},150)),
+  S.media=JSON.parse(JSON.stringify(r.media));S.t=r.currentTime||0;S.play=true;ok();emet()},150)),
  sendMessage:(ns,m)=>{tv.messages.push(m);return Promise.resolve()}};
 if(S.media)ms={mediaSessionId:1,playerState:"PLAYING",activeTrackIds:[],l:[],addUpdateListener(f){this.l.push(f)}};
 tv.fini=()=>{const m=ms;S.media=null;S.play=false;m.playerState="IDLE";m.idleReason="FINISHED";m.l.forEach(f=>f(false));emet()};
@@ -60,7 +60,7 @@ const ctx={setOptions(){},addEventListener:(_,f)=>ctxL.push(f),getCurrentSession
  requestSession:()=>{S.on=true;garde();etat("SESSION_STARTED");return Promise.resolve()},
  endCurrentSession:()=>{S.on=false;S.media=null;S.play=false;ms=null;garde();etat("SESSION_ENDED");emet()}};
 class RP{constructor(){rp=this;emet()}}
-class RC{constructor(){}addEventListener(_,f){rpL.push(f)}playOrPause(){S.play=!S.play;emet()}seek(){S.t=rp.currentTime;tv.sauts.push(S.t);emet()}setVolumeLevel(){S.vol=rp.volumeLevel;emet()}muteOrUnmute(){S.muet=!S.muet;emet()}}
+class RC{constructor(){}addEventListener(_,f){rpL.push(f)}removeEventListener(_,f){const i=rpL.indexOf(f);if(i>=0)rpL.splice(i,1)}playOrPause(){S.play=!S.play;emet()}seek(){S.t=rp.currentTime;tv.sauts.push(S.t);emet()}setVolumeLevel(){S.vol=rp.volumeLevel;emet()}muteOrUnmute(){S.muet=!S.muet;emet()}}
 class Sac{constructor(...a){this.a=a}}
 class MI{constructor(u,c){this.contentId=u;this.contentType=c}}class LR{constructor(m){this.media=m}}
 class ET{constructor(i,s){this.activeTrackIds=i;this.textTrackStyle=s}}
@@ -363,7 +363,86 @@ const ordi = async (t, v) => {
 };
 ordi.options = { w: 1366, h: 768, pc: true };
 
-const TOUT = { ...(process.env.TELE && { code, ordi }), pc, lecteurs, sanshls, repli, doigt, petit };
+/* La telecommande attend que la tele ait dit qu'elle lit. */
+const JOINT = "[...document.querySelectorAll('[role=status]')].some(p=>p.textContent==='Connexion à la télé…')";
+const preuve = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__muette=true;window.__vue=0;setInterval(()=>{if(document.querySelector('.as-tele-mini,.as-tele-pc'))window.__vue++},50)" });
+  await ouvre(t, v);
+  await t.lis(`(${V}.play().catch(()=>{}),0)`);
+  await lance(t, v);
+  v("le lecteur dit « Connexion »", await t.attends(JOINT, 3000));
+  await dors(1500); await photo(t, "connexion");
+  v("pas de telecommande avant la preuve", (await t.lis("window.__vue")) === 0);
+  v("la video d'ici attend", await t.lis(`${V}.paused`));
+  await clic(t, bouton("Annuler"));
+  v("Annuler coupe la liaison", await t.attends("!__tv.S.on", 3000));
+  v("et la video reprend ici", await t.attends(`!${JOINT}&&!${V}.paused&&${V}.currentTime>195`, 4000), await t.lis(`[${V}.paused,${V}.currentTime]`));
+  v("toujours pas vue", (await t.lis("window.__vue")) === 0);
+  await lance(t, v);
+  await t.attends(JOINT, 3000);
+  await t.lis("(window.__muette=false,0)");
+  v("elle lit : la telecommande arrive", await t.attends(MINI, 4000));
+  v("et la page dit « Lecture sur »", await t.attends("document.body.textContent.includes('Lecture sur Télé du salon')", 2000));
+  await clic(t, bouton("Agrandir", MINI));
+  await t.lis("(window.__trou=0,new MutationObserver(()=>{if(!document.querySelector('.as-tele-pc'))window.__trou++}).observe(document.body,{childList:true,subtree:true}),0)");
+  await clic(t, bouton("Épisode suivant", "document.querySelector('.as-tele-pc')"));
+  await t.attends("__tv.charges.at(-1).ep===3", 6000); await dors(600);
+  v("elle reste au changement d'episode", (await t.lis("window.__trou")) === 0);
+  await clic(t, bouton("Arrêter"));
+  await t.attends("!__tv.S.on", 3000);
+};
+preuve.options = { w: 1366, h: 768, pc: true };
+const refus = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__refuseTout=true;window.__vue=0;setInterval(()=>{if(document.querySelector('.as-tele-mini,.as-tele-pc'))window.__vue++},50)" });
+  await ouvre(t, v);
+  await t.lis(`(${V}.play().catch(()=>{}),0)`);
+  await lance(t, v, false);
+  v("la tele refuse tout : c'est dit", await t.attends("document.body.textContent.includes('Aucun lecteur ne marche')", 12000));
+  v("liaison coupee, video rendue", await t.attends(`!__tv.S.on&&!${V}.paused`, 4000));
+  v("telecommande jamais vue", (await t.lis("window.__vue")) === 0);
+};
+refus.options = { w: 1366, h: 768, pc: true };
+/* 2 fois 25 s sans reponse : le vrai delai. */
+const silence = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__muette=true" });
+  await ouvre(t, v);
+  await lance(t, v);
+  v("tele muette : dit apres deux essais", await t.attends("document.body.textContent.includes('La télé ne répond pas')", 60000), await t.lis("__tv.charges.map(c=>c.server)"));
+  v("liaison coupee, rien d'affiche", await t.attends(`!__tv.S.on&&!${MINI}&&!${JOINT}`, 3000));
+};
+silence.options = { w: 1366, h: 768, pc: true };
+/* La vraie page tele perd le Wi-Fi, revient, puis s'eteint. */
+const eteinte = async (t, v) => {
+  const tele = await telephone({ w: 1280, h: 720, pc: true });
+  try {
+    await tele.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(()=>{const W=WebSocket;window.WebSocket=function(u){return window.__ws=new W(window.__coupe?'ws://localhost:1':u)}})()" });
+    await tele.cdp("Page.navigate", { url: process.env.TELE });
+    await tele.attends("/^[A-Z2-9]{3} [A-Z2-9]{3}$/.test(document.getElementById('code').textContent)", 10000);
+    const c = (await tele.lis("document.getElementById('code').textContent")).replace(" ", "");
+    await ouvre(t, v);
+    await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+    await t.attends("document.querySelector('[role=dialog] form input')", 6000);
+    await dors(500);
+    await t.lis("(document.querySelector('[role=dialog] form input').focus(),0)"); await t.cdp("Input.insertText", { text: c });
+    await clic(t, "document.querySelector('[role=dialog] form button[type=submit]')");
+    v("reliee : telecommande", await t.attends(MINI, 12000));
+    await tele.lis("(window.__coupe=true,window.__ws.close(),0)");
+    await dors(3000);
+    v("3 s sans tele : elle reste", await t.lis(`!!${MINI}`));
+    v("puis elle s'en va", await t.attends(`!${MINI}`, 4000));
+    await tele.lis("(window.__coupe=false,0)");
+    v("la tele revient : elle aussi", await t.attends(MINI, 18000));
+    await tele.cdp("Page.navigate", { url: "about:blank" });
+    await dors(500);
+    await t.cdp("Page.reload"); await t.attends("document.readyState==='complete'", 30000);
+    await dors(4000);
+    v("tele eteinte, page rechargee : rien", await t.lis(`!${MINI}`));
+    v("la liaison est oubliee", await t.attends(`!localStorage.getItem('aniscroll.tele.code')&&!${JOINT}`, 22000));
+  } finally { await tele.ferme(); }
+};
+eteinte.options = { w: 1366, h: 768, pc: true };
+
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), pc, preuve, refus, silence, lecteurs, sanshls, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();
