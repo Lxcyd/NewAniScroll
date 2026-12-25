@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { requireUser } from "@/lib/auth/session";
+import { requireSession } from "@/lib/auth/session";
+import { notePush } from "@/lib/auth/sessions";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { abonne, appareilsDe, changeAppareil, ciblesDe, idAppareil, renomme } from "@/lib/notifications/appareils";
 import { pousseA } from "@/lib/notifications/envoi";
@@ -31,8 +32,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === "POST" && !String(req.headers["content-type"] ?? "").startsWith("application/json"))
     return res.status(415).json({ error: "json" });
 
-  const moi = await requireUser(req, res);
-  if (!moi) return;
+  const s = await requireSession(req, res);
+  if (!s) return;
+  const moi = s.user;
   if (!memoryThrottle(`push:${moi.id}`, 60, 600_000).ok) return res.status(429).json({ error: "rate" });
 
   try {
@@ -42,6 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const r = await abonne(moi.id, b.sub, { nom: b.nom, sorte: b.sorte, langue: b.langue, fuseau: b.fuseau, auto: b.auto === true, ancien: b.ancien, origine: origine(req) });
         if (r === "retire") return res.status(200).json({ retire: true });
         if (r !== "ok") return res.status(r === "indisponible" ? 503 : 400).json({ error: r });
+        await notePush(s.sid, moi.id, idAppareil(b.sub.endpoint)).catch(() => {});
         return res.status(200).json({ id: idAppareil(b.sub.endpoint), appareils: await appareilsDe(moi.id) });
       }
       if (b.id !== undefined && !ID.test(String(b.id))) return res.status(400).json({ error: "id" });

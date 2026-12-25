@@ -9,7 +9,7 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { usersDb as db } from "../db/turso-users";
 
-export type TokenKind = "verify" | "reset" | "password" | "delete";
+export type TokenKind = "verify" | "reset" | "password" | "delete" | "email";
 
 /**
  * Verification links can wait a day; a reset link should not; a code typed
@@ -20,6 +20,7 @@ const TTL_MS: Record<TokenKind, number> = {
   reset: 60 * 60 * 1000,
   password: 15 * 60 * 1000,
   delete: 15 * 60 * 1000,
+  email: 60 * 60 * 1000,
 };
 
 function hash(token: string): string {
@@ -29,7 +30,9 @@ function hash(token: string): string {
 /** Returns the clear token to put in the mailed link. Never stored as-is. */
 export async function issueToken(
   userId: string,
-  kind: TokenKind
+  kind: TokenKind,
+  /** The new address, for "email": carried by the token itself, so its hash covers it. */
+  email?: string
 ): Promise<string | null> {
   const client = await db();
   if (!client) return null;
@@ -41,13 +44,19 @@ export async function issueToken(
     args: [userId, kind],
   });
 
-  const token = randomBytes(32).toString("base64url");
+  const token = randomBytes(32).toString("base64url") + (email ? `.${Buffer.from(email).toString("base64url")}` : "");
   await client.execute({
     sql: `INSERT INTO auth_tokens (token_hash, user_id, kind, expires_at)
           VALUES (?, ?, ?, ?)`,
     args: [hash(token), userId, kind, Date.now() + TTL_MS[kind]],
   });
   return token;
+}
+
+/** The address inside an "email" token. Worth nothing until consumeToken accepts the token. */
+export function emailDuJeton(token: string): string | null {
+  const part = token.split(".")[1];
+  return part ? Buffer.from(part, "base64url").toString("utf8") : null;
 }
 
 /**
@@ -57,7 +66,9 @@ export async function issueToken(
  */
 export async function consumeToken(
   token: string,
-  kind: TokenKind
+  kind: TokenKind,
+  /** Someone else's token is refused WITHOUT being burned. */
+  only?: string
 ): Promise<string | null> {
   const client = await db();
   if (!client) return null;
@@ -72,6 +83,7 @@ export async function consumeToken(
   if (!row) return null;
   if (row.used_at != null) return null;
   if (Number(row.expires_at) < Date.now()) return null;
+  if (only && String(row.user_id) !== only) return null;
 
   const marked = await client.execute({
     sql: `UPDATE auth_tokens SET used_at = ?

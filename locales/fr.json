@@ -156,7 +156,8 @@
       "signInFailed": "La connexion n'a pas abouti",
       "signInFailedBody": "Rien n'a changé sur votre compte. AniList refuse ou ne répond pas ; réessayez dans un instant.",
       "backToSettings": "Retour aux paramètres",
-      "callbackBody": "Deux causes possibles, et rien n'a changé sur votre compte : AniList n'a pas répondu à temps — réessayez dans un instant — ou ce compte AniList appartient à un autre compte AniScroll, celui-là protégé par son propre mot de passe. Dans ce second cas, connectez-vous à ce compte-là, ou déconnectez-vous et repassez par AniList."
+      "callbackBody": "Deux causes possibles, et rien n'a changé sur votre compte : AniList n'a pas répondu à temps — réessayez dans un instant — ou ce compte AniList appartient à un autre compte AniScroll, celui-là protégé par son propre mot de passe. Dans ce second cas, connectez-vous à ce compte-là, ou déconnectez-vous et repassez par AniList.",
+      "confirmationRequise": "Confirmez d'abord votre mot de passe"
     },
     "verifyOk": "Adresse confirmée",
     "verifySignedOut": "Pour accéder à votre compte ici, connectez-vous avec votre mot de passe.",
@@ -176,6 +177,28 @@
       "hint": "Un code vous sera envoye par e-mail pour confirmer.",
       "check": "Consultez votre boite mail, puis saisissez les 6 chiffres.",
       "sent": "Code envoye a {{email}}"
+    },
+    "newEmail": "Nouvelle adresse e-mail",
+    "newEmailHint": "Un lien part à cette adresse. Votre adresse ne change qu'une fois le lien ouvert.",
+    "emailLien": "Lien envoyé à {{email}}. Ouvrez-le dans l'heure, sur un appareil où vous êtes connecté.",
+    "emailChange": "Votre adresse e-mail est changée",
+    "emailConnexion": "Connectez-vous à votre compte pour confirmer la nouvelle adresse.",
+    "confirme": {
+      "titre": "Confirmez que c'est vous",
+      "texte": "Entrez votre mot de passe. Il ne sera plus demandé pendant 1 heure sur cet appareil.",
+      "anilist": "Repassez par AniList pour confirmer. Rien ne vous sera redemandé pendant 1 heure.",
+      "valider": "Confirmer"
+    },
+    "appareils": {
+      "titre": "Appareils connectés",
+      "desc": "Partout où votre compte est ouvert.",
+      "ici": "Cet appareil",
+      "vu": "Actif : {{quand}}",
+      "depuis": "connecté le {{jour}}",
+      "deconnecte": "Déconnecter",
+      "tous": "Déconnecter les {{count}} autres appareils",
+      "fait": "Appareil déconnecté",
+      "faitTous": "Autres appareils déconnectés"
     }
   },
   "language": {

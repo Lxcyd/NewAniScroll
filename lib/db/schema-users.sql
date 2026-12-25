@@ -67,6 +67,20 @@ CREATE TABLE IF NOT EXISTS friends (
 );
 CREATE INDEX IF NOT EXISTS idx_friends_friend ON friends(friend_id);
 
+-- Where the account is signed in: one row per sign-in (lib/auth/sessions.ts).
+CREATE TABLE IF NOT EXISTS sessions (
+  id           TEXT PRIMARY KEY,  -- the `sid` carried by the JWT
+  user_id      TEXT NOT NULL,
+  nom          TEXT NOT NULL,     -- "Linux, Chrome"
+  sorte        TEXT NOT NULL,     -- 'ios' | 'android' | 'pc'
+  created_at   INTEGER NOT NULL,
+  seen_at      INTEGER NOT NULL,
+  confirmed_at INTEGER,           -- password given here, valid one hour
+  revoked_at   INTEGER,
+  push_id      TEXT               -- its row in the notifications database
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id, seen_at);
+
 CREATE INDEX IF NOT EXISTS idx_users_anilist   ON users(anilist_id);
 CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen_at);
 CREATE INDEX IF NOT EXISTS idx_tokens_user     ON auth_tokens(user_id, kind);

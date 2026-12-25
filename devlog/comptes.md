@@ -7,6 +7,35 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-25 — Où le compte est connecté, et le mot de passe avant une action sensible
+
+**Avant**, un cookie volé ou un PC resté ouvert donnait tout le compte, et rien ne permettait de le voir
+ni de le couper (sauf changer de mot de passe).
+
+**Les sessions** ([lib/auth/sessions.ts](../lib/auth/sessions.ts), table `sessions` de la base des comptes) :
+- le jeton porte `sid` ; un jeton d'avant en reçoit un **dérivé de son `jti`**, donc le même pour deux
+  appels simultanés, et la même coupure pour une copie du cookie ;
+- `pose` dans le jeton = « la ligne a existé » : si le ménage l'efface ensuite, le jeton reste refusé ;
+- la ligne est lue par le callback `session`, donc à chaque lecture côté serveur (API, SSR, admin) : une
+  ligne lue par appel, `seen_at` écrit une fois par heure au plus (`query-cost.mjs`) ;
+- couper une session coupe aussi ses notifications (`push_id`). Changer de mot de passe coupe les autres.
+
+**La confirmation** (`requireConfirmed`, 403 `confirmationRequise`) : `sessions.confirmed_at`, 1 h, par
+appareil ; 5 essais par quart d'heure. Côté écran : `exige()` et `appelConfirme()`
+([Confirme.tsx](../components/auth/Confirme.tsx)).
+- **Serveur** : pseudo, mot de passe, export, suppression, AniList (lier, remplacer, délier), appareils, e-mail.
+- **Écran seulement** : importer, vider, effacer, réinitialiser. Pour le serveur, un import est une synchro.
+- Sans mot de passe : repasser par AniList confirme. Avec un mot de passe, AniList **ne** le remplace **pas**.
+
+**Deux trous trouvés en route, fermés** : sur un compte AniList seul, une session ouverte pouvait poser un
+mot de passe, donc prendre le compte ; et se connecter avec un autre AniList remplaçait l'identité du
+compte ouvert (il ouvre maintenant le sien).
+
+**E-mail** : le lien part à la nouvelle adresse et ne s'accepte que dans une session du même compte ;
+l'ancienne est prévenue. L'adresse est dans le jeton, dont on garde le hachage : trafiquée, il ne vaut rien.
+
+**Vérifier** : `tools/browser-check/comptes.mjs` (serveur local et bases `file:` seulement).
+
 ## 2026-12-22 — Deux appareils ne s'effacent plus l'un l'autre
 
 **Le bug.** Le serveur lit une ligne absente comme une suppression. Un onglet

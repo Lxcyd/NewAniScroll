@@ -29,6 +29,7 @@ await api(0);
 const u = createClient({ url: TURSO_USERS_URL });
 for (const n of [1, 2]) await u.execute({ sql: "INSERT OR IGNORE INTO users (id, tag, username, username_lower, created_at, last_seen_at) VALUES (?,?,?,?,?,?)", args: [`banc-${n}`, `99900${n}`, `Banc${n}`, `banc${n}`, Date.now(), Date.now()] });
 const db = createClient({ url: TURSO_NOTIFS_URL });
+await u.execute("DELETE FROM sessions WHERE user_id LIKE 'banc-%'");
 
 if (joue("base")) {
 /* ── Le serveur ── */
@@ -114,6 +115,18 @@ try {
   await pousse({ titre: "Sans carte", corps: "x", lien: "https://evil.example/vol", tag: "z" });
   const z = JSON.parse(await t.lis(montrees));
   v("adresse d'un autre site : ramenee a l'accueil", z.length === 1 && z[0].l === `${BASE}/en`, z);
+  /* Reconnecte : l'appareil est relie a sa NOUVELLE connexion a la page suivante, pas le lendemain. */
+  if (allume) {
+    const neuf = await jeton(1);
+    await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: neuf, url: BASE, httpOnly: true });
+    await t.va(`${BASE}/en/settings`);
+    await dors(6000);
+    const liees = (await u.execute("SELECT id, push_id FROM sessions WHERE user_id = 'banc-1' AND push_id IS NOT NULL ORDER BY created_at")).rows;
+    v("nouvelle connexion : reliee aussitot a ses notifications", liees.length === 2 && liees[0].push_id === liees[1].push_id, liees);
+    await u.execute({ sql: "UPDATE sessions SET confirmed_at = ? WHERE user_id = 'banc-1'", args: [Date.now()] });
+    const r = await fetch(`${BASE}/api/v2/account/sessions`, { method: "POST", headers: { cookie: `next-auth.session-token=${neuf}`, "content-type": "application/json" }, body: '{"action":"autres"}' });
+    v("« deconnecter les autres » garde les notifications d'ici", r.status === 200 && (await db.execute("SELECT actif FROM appareils WHERE user_id = 'banc-1' AND actif = 1")).rows.length === 1, r.status);
+  }
   /* Deconnexion : l'abonnement meurt. */
   if (allume) {
     await t.cdp("Network.clearBrowserCookies");

@@ -25,6 +25,7 @@ import { checkThrottle, resetThrottle } from "@/lib/auth/throttle";
 import { consumeToken, pruneTokens } from "@/lib/auth/tokens";
 import { readSvProof, staleSession } from "@/lib/auth/sessionVersion";
 import { hasVerifyCookie } from "@/lib/auth/verifyCookie";
+import { CONFIRME_MS, etatSession, fermeSession, nouveauSid, ouvreSession, passeSession, sidDe } from "@/lib/auth/sessions";
 import { getUsersClient } from "@/lib/db/turso-users";
 
 /**
@@ -305,8 +306,15 @@ export const authOptions: NextAuthOptions = {
        nobody reads, still on their old session, with no way to tell that
        anything had gone wrong. */
   pages: { signIn: "/en/auth/anilist", error: "/en/auth/anilist" },
+  events: {
+    async signOut({ token }) {
+      await fermeSession(sidDe(token as any)).catch(() => {});
+    },
+  },
   callbacks: {
     async jwt({ token, user, account, trigger, session }) {
+      // Un jeton d'avant les sessions nommees prend son identifiant de lui-meme.
+      if (!account && (token as any).uid) (token as any).sid = sidDe(token as any);
       // 1. AniList sign-in — resolve the account row, creating or linking it.
       if (account?.provider === "AniListProvider" && user) {
         const anilistId = Number((user as any).id ?? (user as any).sub);
@@ -455,8 +463,19 @@ export const authOptions: NextAuthOptions = {
 
       return token;
     },
+    /* `vuIci` : l'appelant vient de le verifier (optionsForRequest). Ailleurs, c'est ICI
+       que toute lecture serveur apprend qu'un appareil a ete deconnecte. */
     async session({ session, token }) {
       const t = token as any;
+      let confirmeLe: number | undefined;
+      if (t.uid && !t.vuIci) {
+        const e = await etatSession(t.sid, String(t.uid), !!t.pose);
+        if (e.coupee) {
+          session.user = { revoked: true } as any;
+          return session;
+        }
+        confirmeLe = e.confirmeLe;
+      }
       session.user = {
         // AniScroll account
         uid: t.uid,
@@ -479,6 +498,8 @@ export const authOptions: NextAuthOptions = {
         image: t.image,
         name: t.name ?? null,
         sv: t.sv ?? 0,
+        sid: t.sid,
+        ...(confirmeLe !== undefined && { confirmeLe }),
         ...(t.revoked && { revoked: true }),
       } as any;
       return session;
@@ -503,7 +524,8 @@ export const authOptions: NextAuthOptions = {
  * authority, and `attachAniList` still refuses an AniList id owned by someone
  * else.
  */
-function optionsForRequest(req: NextApiRequest): NextAuthOptions {
+/** Exportee pour tools/browser-check/comptes.mjs. */
+export function optionsForRequest(req: NextApiRequest): NextAuthOptions {
   const base = authOptions.callbacks!.jwt!;
   /* GET /api/auth/session : c'est lui qui rend le jeton AniList au navigateur.
      Au plus une lecture `users` par heure et par session (29/11/2026) ; périmée,
@@ -514,21 +536,51 @@ function optionsForRequest(req: NextApiRequest): NextAuthOptions {
     callbacks: {
       ...authOptions.callbacks,
       async jwt(params) {
-        if (params.account?.provider === "AniListProvider" && !(params.token as any)?.uid) {
+        const ua = req.headers["user-agent"];
+        let avant: any = null;
+        let lie = false; // la connexion AniList s'ajoute au compte deja ouvert
+        let confirme = params.account?.provider === "aniscroll";
+        if (params.account) {
           try {
-            const previous = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-            const uid = (previous as any)?.uid;
-            if (uid) {
-              (params.token as any).uid = uid;
-              (params.token as any).sv = (previous as any).sv;
-            }
+            avant = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
           } catch (err) {
             // Unreadable cookie → treat it as no session, the sign-in still
             // works, it just cannot link.
             console.error("[nextauth] previous session", err);
           }
         }
+        if (params.account?.provider === "AniListProvider" && avant?.uid && !(params.token as any)?.uid) {
+          const e = await etatSession(sidDe(avant), String(avant.uid), !!avant.pose);
+          const record = e.coupee ? null : await findById(String(avant.uid)).catch(() => null);
+          const meme = record?.anilistId === Number((params.user as any)?.id);
+          /* Un AniList de plus, c'est une porte de plus sur le compte : le mot de passe d'abord. */
+          if (record?.passwordHash && !meme && !staleSession(avant, record) && Date.now() - e.confirmeLe > CONFIRME_MS) {
+            throw new Error("confirmationRequise");
+          }
+          /* Compte AniList sans mot de passe : le meme AniList confirme ; un autre est quelqu'un
+             d'autre, jamais un remplacement. */
+          if (record && (record.passwordHash || meme)) {
+            lie = true;
+            confirme = !record.passwordHash;
+            (params.token as any).uid = avant.uid;
+            (params.token as any).sv = avant.sv;
+          }
+        }
         const token = (await base(params)) as any;
+        if (params.account && token.uid) {
+          const garde = lie && avant?.uid === token.uid && sidDe(avant);
+          token.sid = garde || nouveauSid();
+          // Sans mot de passe, la connexion AniList est la seule preuve qui existe.
+          if (!lie && params.account.provider === "AniListProvider") confirme = !(await findById(String(token.uid)).catch(() => null))?.passwordHash;
+          token.pose = await ouvreSession(token.sid, String(token.uid), ua, confirme).catch(() => false);
+          // Le meme navigateur se reconnecte : son ancienne ligne ne doit pas rester dans la liste.
+          if (avant && !garde) waitUntil(fermeSession(sidDe(avant)));
+        }
+        if (sessionRead && token.uid && token.sid) {
+          const p = await passeSession(token.sid, String(token.uid), !!token.pose, ua);
+          if (p.coupee) return { revoked: true } as any;
+          token.pose = p.pose;
+        }
         if (sessionRead && token.uid && Date.now() - (token.svAt ?? 0) > 3_600_000) {
           const record = await findById(String(token.uid)).catch(() => null);
           if (record) {
@@ -538,6 +590,8 @@ function optionsForRequest(req: NextApiRequest): NextAuthOptions {
         }
         return token;
       },
+      // `jwt` ci-dessus vient de lire la ligne : pas une seconde fois.
+      session: (params) => authOptions.callbacks!.session!({ ...params, token: { ...params.token, vuIci: sessionRead } } as any),
     },
   };
 }

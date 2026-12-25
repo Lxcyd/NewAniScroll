@@ -72,6 +72,8 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - **Téléphone** : dès qu'un compte se connecte, ou lie AniList.
 - La question du navigateur part du clic, jamais avant : sans geste, Chrome la réduit à une pastille.
 - **Mes appareils** : 12 au plus, chacun son nom (`surnom`) et son interrupteur.
+- Un appareil **déconnecté de force** (Réglages → Compte) ne reçoit plus rien : `sessions.push_id` relie
+  la connexion à son abonnement ([lib/auth/sessions.ts](../lib/auth/sessions.ts)).
 
 ## Reste à faire (envoi automatique)
 

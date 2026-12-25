@@ -632,6 +632,22 @@ export async function markEmailVerified(userId: string) {
   });
 }
 
+/** Change l'adresse, deja prouvee par le lien. Faux si un autre compte l'a prise. */
+export async function setEmail(userId: string, email: string): Promise<boolean> {
+  const client = await db();
+  if (!client) return false;
+  try {
+    await client.execute({
+      sql: `UPDATE users SET email = ?, email_lower = ?, email_verified_at = ? WHERE id = ?`,
+      args: [email, email.toLowerCase(), Date.now(), userId],
+    });
+    return true;
+  } catch (err) {
+    if (/UNIQUE/i.test(String((err as any)?.message))) return false;
+    throw err;
+  }
+}
+
 export async function setStatus(userId: string, status: "active" | "disabled") {
   const client = await db();
   if (!client) return;
@@ -658,6 +674,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   if (!client) return;
   await client.execute({ sql: `DELETE FROM user_data WHERE user_id = ?`, args: [userId] });
   await client.execute({ sql: `DELETE FROM auth_tokens WHERE user_id = ?`, args: [userId] });
+  await client.execute({ sql: `DELETE FROM sessions WHERE user_id = ?`, args: [userId] });
   await dropFriends(userId);
   await oublieNotifs(userId).catch((e) => console.error("[notifs] suppression", e?.message));
   await client.execute({ sql: `DELETE FROM users WHERE id = ?`, args: [userId] });
@@ -900,8 +917,8 @@ export async function countAdmins(): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-/** Kills every pending e-mail / reset link. Sessions are JWTs and cannot be
- *  revoked from here — disabling the account is what locks someone out. */
+/** Kills every pending e-mail / reset link. Sessions are cut elsewhere
+ *  (lib/auth/sessions.ts); disabling the account is what locks someone out. */
 export async function revokeTokens(userId: string): Promise<number> {
   const client = await db();
   if (!client) return 0;

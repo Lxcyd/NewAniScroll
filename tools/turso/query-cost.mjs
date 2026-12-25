@@ -409,6 +409,16 @@ const CASES = [
     max: 5,
   },
   {
+    /* Lue a CHAQUE lecture de session cote serveur (25/12/2026) : une page, un appel du compte. */
+    name: "l'appareil est-il toujours connecte (etatSession)",
+    db: "users",
+    optional: true,
+    source: ["lib/auth/sessions.ts", "SELECT user_id, seen_at, confirmed_at, revoked_at FROM sessions WHERE id = ?"],
+    sql: "SELECT user_id, seen_at, confirmed_at, revoked_at FROM sessions WHERE id = ?",
+    args: ["query-cost"],
+    max: 2,
+  },
+  {
     /* Les amis d'un compte (onglet Amis, bouton du profil, 03/11/2026). La
        clé primaire de `friends` (user_id, …) d'abord, puis users par son id.
        Un plan qui partirait de `users` lirait toute la table. */
@@ -546,6 +556,11 @@ for (const c of CASES) {
     if (!ok) failed++;
     console.log(`${ok ? "✓" : "✗"} ${c.name} — ${fmt(rowsRead)} lignes lues (plafond ${fmt(c.max)})`);
   } catch (e) {
+    /* Table creee par le site au premier appel : pas encore la au tout premier push. */
+    if (c.optional && /no such table/i.test(e.message)) {
+      console.log(`- ${c.name} — table pas encore creee, non mesuré`);
+      continue;
+    }
     console.log(`✗ ${c.name} — erreur : ${e.message}`);
     failed++;
   }

@@ -48,6 +48,7 @@ const seen = new Map<string, { sv: number; at: number }>();
 export async function isSessionRevoked(
   sessionUser: { uid?: unknown; sv?: unknown; revoked?: unknown } | null | undefined,
 ): Promise<boolean> {
+  // Coupee depuis un autre appareil : deja vu par le callback `session` (lib/auth/sessions.ts).
   if (sessionUser?.revoked) return true;
   const uid = sessionUser?.uid;
   if (!uid || typeof uid !== "string") return false;

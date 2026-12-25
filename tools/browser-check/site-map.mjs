@@ -63,6 +63,7 @@ export const PANNEAUX = [
   ["Recherche rapide", "components/shared/searchPalette.tsx", "onglet Recherche"],
   ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
   ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],
+  ["Confirmer son mot de passe", "components/auth/Confirme.tsx", "réglages, avant une action sensible"],
   ["Notifications", "components/notifications/Cloche.tsx", "menu du profil"],
   ["Notifications, panneau du PC", "components/notifications/PanneauPC.tsx", "cloche de la barre du haut"],
   ["Activer les notifications", "components/notifications/PropositionPush.tsx", "première connexion, ou la cloche"],

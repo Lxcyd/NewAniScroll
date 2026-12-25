@@ -159,6 +159,7 @@ flowchart LR
 | [Recherche rapide](../../components/shared/searchPalette.tsx) | onglet Recherche | vu |
 | [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | vu |
 | [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |
+| [Confirmer son mot de passe](../../components/auth/Confirme.tsx) | réglages, avant une action sensible | vu |
 | [Notifications](../../components/notifications/Cloche.tsx) | menu du profil | à revoir |
 | [Notifications, panneau du PC](../../components/notifications/PanneauPC.tsx) | cloche de la barre du haut | vu |
 | [Activer les notifications](../../components/notifications/PropositionPush.tsx) | première connexion, ou la cloche | à revoir |

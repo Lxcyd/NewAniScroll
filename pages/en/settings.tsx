@@ -48,6 +48,7 @@ import {
   clearServerPerf,
   dumpServerPerf,
 } from "@/lib/watch/serverPerf";
+import FenetreConfirme, { exige } from "@/components/auth/Confirme";
 import { clearAllProgress } from "@/lib/watch/progress";
 import { pushKinds } from "@/lib/list/cloudSync";
 import { restoreDefaultSettings } from "@/lib/prefs/resetSettings";
@@ -732,10 +733,13 @@ export default function Settings() {
     }
   };
 
+  /** Le mot de passe avant d'ecraser la liste ou l'historique, puis une heure tranquille. */
+  const siConfirme = (f: () => void) => void exige(String(t("auth.errors.generic"))).then((ok) => ok && f());
+
   const handleMasterToggle = (next: boolean) => {
     if (next) {
       // Turning ON: ask which list wins the first reconcile.
-      if (isLoggedIn) setConfirmSync(true);
+      if (isLoggedIn) siConfirme(() => setConfirmSync(true));
       else setSyncPrefs({ enabled: true }); // guest: nothing to pull/overwrite
     } else {
       setSyncPrefs({ enabled: false });
@@ -780,6 +784,10 @@ export default function Settings() {
   };
 
   const handleFile = async (file: File) => {
+    if (!(await exige(String(t("auth.errors.generic"))))) {
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     setBusy(true);
     setMalProgress(null);
     try {
@@ -808,7 +816,7 @@ export default function Settings() {
   };
 
   const handleUsernameImport = async () => {
-    if (!aniUsername.trim()) return;
+    if (!aniUsername.trim() || !(await exige(String(t("auth.errors.generic"))))) return;
     setBusy(true);
     try {
       const { importFromAniListUsername } = await importExport();
@@ -875,6 +883,7 @@ export default function Settings() {
         onConfirm={handleRestoreDefaults}
         onCancel={() => setConfirmReset(false)}
       />
+      <FenetreConfirme />
 
       {/* Fixed full-height left rail (desktop). Out of normal flow, so the
           content below is pushed right by a matching margin. */}
@@ -1454,7 +1463,7 @@ export default function Settings() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => signIn("AniListProvider")}
+                    onClick={() => siConfirme(() => void signIn("AniListProvider"))}
                     className="shrink-0 px-4 py-2 rounded-lg bg-action text-white text-sm font-medium hover:opacity-90"
                   >
                     {t("nav.signInWithAniList")}
@@ -1689,7 +1698,7 @@ export default function Settings() {
             <div className="mt-6 pt-6 border-t border-white/10">
               <button
                 type="button"
-                onClick={() => setConfirmClear(true)}
+                onClick={() => siConfirme(() => setConfirmClear(true))}
                 disabled={localList.length === 0}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-red-300 ring-1 ring-red-400/30 hover:bg-red-500/10 disabled:opacity-40 disabled:hover:bg-transparent"
               >
@@ -1714,7 +1723,7 @@ export default function Settings() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setConfirmClearHistory(true)}
+                  onClick={() => siConfirme(() => setConfirmClearHistory(true))}
                   className="shrink-0 px-4 py-2 rounded-lg text-sm font-medium text-red-300 ring-1 ring-red-400/30 hover:bg-red-500/10"
                 >
                   {t("settings.advanced.clearHistoryButton")}
@@ -1731,7 +1740,7 @@ export default function Settings() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setConfirmReset(true)}
+                  onClick={() => siConfirme(() => setConfirmReset(true))}
                   className="shrink-0 px-4 py-2 rounded-lg text-sm font-medium text-red-300 ring-1 ring-red-400/30 hover:bg-red-500/10"
                 >
                   {t("settings.advanced.restoreButton")}

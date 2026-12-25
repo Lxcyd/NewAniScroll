@@ -156,7 +156,8 @@
       "signInFailed": "Sign-in did not go through",
       "signInFailedBody": "Nothing changed on your account. AniList refused or did not answer; try again in a moment.",
       "backToSettings": "Back to settings",
-      "callbackBody": "Two possible causes, and nothing changed on your account: AniList didn't answer in time — try again in a moment — or this AniList identity belongs to another AniScroll account, one with a password of its own. In that second case, sign into that account, or sign out and go through AniList directly."
+      "callbackBody": "Two possible causes, and nothing changed on your account: AniList didn't answer in time — try again in a moment — or this AniList identity belongs to another AniScroll account, one with a password of its own. In that second case, sign into that account, or sign out and go through AniList directly.",
+      "confirmationRequise": "Confirm your password first"
     },
     "verifyOk": "Address confirmed",
     "verifySignedOut": "To use your account here, sign in with your password.",
@@ -176,6 +177,28 @@
       "hint": "A code will be mailed to you to confirm.",
       "check": "Check your mailbox, then type the 6 digits.",
       "sent": "Code sent to {{email}}"
+    },
+    "newEmail": "New e-mail address",
+    "newEmailHint": "A link goes to that address. Yours only changes once the link is opened.",
+    "emailLien": "Link sent to {{email}}. Open it within the hour, on a device where you are signed in.",
+    "emailChange": "Your e-mail address has been changed",
+    "emailConnexion": "Sign in to your account to confirm the new address.",
+    "confirme": {
+      "titre": "Confirm it's you",
+      "texte": "Enter your password. You won't be asked again for 1 hour on this device.",
+      "anilist": "Go through AniList again to confirm. You won't be asked again for 1 hour.",
+      "valider": "Confirm"
+    },
+    "appareils": {
+      "titre": "Connected devices",
+      "desc": "Everywhere your account is open.",
+      "ici": "This device",
+      "vu": "Active: {{quand}}",
+      "depuis": "signed in on {{jour}}",
+      "deconnecte": "Disconnect",
+      "tous": "Disconnect the {{count}} other devices",
+      "fait": "Device disconnected",
+      "faitTous": "Other devices disconnected"
     }
   },
   "language": {

@@ -1,4 +1,6 @@
+import { currentSession } from "@/lib/auth/clientSession";
 import { getLang } from "@/lib/i18n/languagePref";
+import { lisAppareil } from "@/lib/ui/nomAppareil";
 
 /**
  * L'ABONNEMENT DE CET APPAREIL, cote navigateur (docs/NOTIFICATIONS.md).
@@ -20,7 +22,9 @@ export const PROPOSE_EVENT = PROPOSE;
 /** « Activer » touche sans compte : la fenetre reprend des la connexion. */
 export const VEUT = "aniscroll:ici:veut";
 
-type Memoire = { uid: string; id: string; adresse: string; vu: number };
+/** `sid` : la connexion a laquelle le serveur a relie cet appareil, pour les couper ensemble. */
+type Memoire = { uid: string; id: string; adresse: string; vu: number; sid?: string };
+const sidIci = async (): Promise<string | undefined> => (await currentSession())?.user?.sid;
 export type AppareilVu = { id: string; nom: string; sorte: "ios" | "android" | "pc"; actif: boolean; creeLe: number; vuLe: number };
 
 const lis = (): Memoire | null => {
@@ -55,15 +59,8 @@ export type Appareil = { sorte: "ios" | "android" | "pc"; nom: string; app: bool
 
 /** iPadOS se presente comme un Mac : l'ecran tactile le trahit. */
 export function cetAppareil(): Appareil {
-  const ua = navigator.userAgent;
-  const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const ios = ipad || /iPhone|iPod/.test(ua);
-  const android = /Android/.test(ua);
   const app = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
-  const nav = /Edg/.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : "Safari";
-  const systeme = /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : "Linux";
-  const ou = ios ? (ipad ? "iPad" : "iPhone") : android ? "Android" : systeme;
-  return { sorte: ios ? "ios" : android ? "android" : "pc", app, nom: ios ? ou : `${ou}, ${app ? "application" : nav}` };
+  return { app, ...lisAppareil(navigator.userAgent, navigator.maxTouchPoints > 1, app) };
 }
 
 export type EtatPush =
@@ -136,7 +133,7 @@ async function inscrit(uid: string, auto: boolean): Promise<AppareilVu[] | null>
     ecris(null);
     return null;
   }
-  ecris({ uid, id: r.id, adresse: sub.endpoint, vu: Date.now() });
+  ecris({ uid, id: r.id, adresse: sub.endpoint, vu: Date.now(), sid: await sidIci() });
   return r.appareils;
 }
 
@@ -195,7 +192,7 @@ export async function verifie(uid: string): Promise<void> {
   const m = lis();
   if (!m || m.uid !== uid || !VAPID || !("PushManager" in window) || Notification.permission !== "granted") return;
   const sub = await (await pret()).pushManager.getSubscription();
-  if (sub && sub.endpoint === m.adresse && memeCle(sub) && Date.now() - m.vu < JOUR) return;
+  if (sub && sub.endpoint === m.adresse && memeCle(sub) && m.sid === (await sidIci()) && Date.now() - m.vu < JOUR) return;
   await inscrit(uid, true);
 }
 
