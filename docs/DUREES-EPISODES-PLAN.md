@@ -14,13 +14,10 @@ Plan du 19/12/2026 (demande de Luc).
 >
 > - Le CDN de megaplay refuse au-delà d'environ 2,5 requêtes par seconde. Les durées ont donc leur propre
 >   file (1,4 requête/s) : à pleine vitesse, celles qui n'entrent pas sont reportées, jamais ratées.
-> - Une durée megaplay déjà relevée n'est pas relue : un fichier remplacé chez eux garderait l'ancienne
->   (lot 4, point 2, pas fait).
 > - Le seuil d'écriture est d'une seconde, pas de 0,5 (troncature des pages).
 > - **25/12, accord donné** : la veille repasse tout ce qui est vérifié sans durée (megaplay, frembed), et relit
 >   les durées megaplay de plus de 30 jours (`tools/sondes/veille.mts`, `sansDuree`). `-f mode=tour` force un tour.
-> - **Reste, sur accord de Luc** : rattrapage megaplay
->   (sinon au fil des passages de la veille), purge des anciens lecteurs et de
+> - **Reste, sur accord de Luc** : purge des anciens lecteurs et de
 >   `episode_runtimes_avant_1219`, lots 4 et 5.
 >
 > - anizone, anciens épisodes : le cron GitHub `anizone-seed` en lit environ 420 par passage (8 par jour), et un

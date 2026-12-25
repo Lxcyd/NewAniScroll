@@ -11,6 +11,9 @@
  *      le nombre d'echecs. tools/veille-lecteurs/alerte.mjs ouvre un ticket ; c'est Luc qui
  *      decide de retirer un lecteur (lib/lecteurs.json).
  *
+ * Seuils verifies le 25/12/2026 sur les verdicts en base (cout.mjs) : la journee anormale de
+ * voir-anime (1 948 absents sur 1 979) est suspecte ; ses jours normaux ont 0 a 2 % d'absents.
+ *
  * Les doutes sont en base, donc vus par toutes les machines : une chute repartie sur vingt
  * tranches se voit quand meme. Un episode qui remarche ferme son doute.
  */

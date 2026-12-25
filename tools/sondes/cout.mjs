@@ -16,6 +16,15 @@ import { suspect } from "./credible.mjs";
 
 loadEnv();
 const db = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+/* Les durees de quelques titres (ids AniList), a comparer a une seconde lecture. */
+const pour = String(process.env.IDS || "").split(",").map(Number).filter((n) => n > 0).slice(0, 20);
+if (pour.length) {
+  const r = await db.execute({
+    sql: `SELECT a.id, r.episode, r.lang, r.host, r.seconds, r.updated_at FROM anime a JOIN episode_runtimes r ON r.mal_id = json_extract(a.data,'$.idMal')
+          WHERE a.id IN (${pour.map(() => "?").join(",")}) AND r.host IN ('megaplay', 'frembed')`, args: pour });
+  for (const x of r.rows) console.log(`DUREE ${x.id} ${x.episode} ${x.lang} ${x.host} ${x.seconds} ${x.updated_at}`);
+  process.exit(0);
+}
 const cout = async (sql, args) => Number((await queryCost("cache", sql, args)).rowsRead);
 const titres = async (dec) => (await db.execute({
   sql: "SELECT id, json_extract(data,'$.idMal') mal FROM anime WHERE popularity < ? ORDER BY popularity DESC LIMIT 10", args: [dec] })).rows;
