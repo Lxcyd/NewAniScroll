@@ -117,7 +117,11 @@ variante, on l'ajoute au composant.
   ne coupe pas la télé.
 - « Ansembed · VOSTFR » ouvre le panneau [Lecteur](../components/tele/LecteurTele.tsx), au même endroit que
   « Sous-titres ». Rien de grisé. Un choix raté revient au lecteur précédent, à la même seconde.
-- **Une seule entrée « Chromecast »** : directe, ou par cet ordinateur pour Anizone et Frembed (`parOrdinateur`).
+- **Une seule entrée « Chromecast », toujours en direct d'abord** (Luc, 25/12/2026 : par l'ordinateur, ça saccade).
+  Depuis Anizone ou Frembed, un lecteur de la même langue part à la place, et c'est dit. « Par cet ordinateur · image
+  moins bonne » se choisit dans le panneau Lecteur, ou se propose seul si aucun lecteur direct n'existe
+  (`sansDirect`). Choisir ensuite un lecteur direct quitte ce mode (`repasseDirect`).
+- **Par l'ordinateur, étendue : l'image fixe aussi.** Il lit et envoie déjà l'épisode, pas de seconde vidéo.
 - « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
 - **Elle ne se montre que si la télé a dit elle-même qu'elle lit** (`prete`, Luc, 25/12/2026). Avant, c'est le lecteur
   de la page qui dit « Connexion à la télé… », avec Annuler. Un échec coupe la liaison et rend la vidéo à la page.

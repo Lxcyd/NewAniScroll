@@ -15,7 +15,8 @@ import { suites } from "./transport";
 import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
 import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
-import { diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Flux } from "./source";
+import { candidats, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Flux } from "./source";
+import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { fermeOrdi, ordiDispo, ouvreOrdi, suisOrdi } from "./ordinateur";
 
 /** LA DIFFUSION, vue par le site : lancer un episode, passer au suivant, s'arreter. */
@@ -62,11 +63,20 @@ export async function diffuseParCode(code: string): Promise<true | Refus> {
 /** Ce lecteur n'arrive sur un Chromecast que par cet ordinateur (ordinateur.ts). */
 export const parOrdinateur = (server: string) => ordiDispo() && !diffusable(server, cibleChromecast) && lisibleParOrdi(server);
 
-/** Depuis un clic : Chrome ouvre sa liste d'appareils, puis on envoie l'episode, par la voie
-    que le lecteur demande. */
-export async function diffuseChromecast(): Promise<boolean> {
+/** Aucun lecteur de cette langue ne part en direct vers un Chromecast. */
+export async function sansDirect(d: Demande): Promise<boolean> {
+  if (!parOrdinateur(d.server)) return false;
+  const dispo = await chargeDispo(d.aniId, d.episode, estVF(d.server) ? "dub" : "sub").catch(() => null);
+  const la = new Set(presents(dispo));
+  return la.size > 0 && !candidats(d.server, cibleChromecast).some((id) => la.has(id));
+}
+
+/** Depuis un clic : Chrome ouvre sa liste d'appareils, puis on envoie l'episode. En direct
+    d'abord, avec un lecteur de la meme langue s'il le faut : l'image de l'ordinateur est
+    recompressee en temps reel, et saccade (Luc, 25/12/2026). */
+export async function diffuseChromecast(ordi = false): Promise<boolean> {
   const { choix } = lisEtat();
-  if (choix && !choix.direct && parOrdinateur(choix.demande.server)) return diffuseOrdi(choix.demande, choix.temps);
+  if (choix && ordi) return diffuseOrdi(choix.demande, choix.temps);
   try {
     if (!(await connecte())) return false;
   } catch {
@@ -80,8 +90,7 @@ export async function diffuseChromecast(): Promise<boolean> {
 
 /** Le Chromecast recoit l'image de cet ordinateur. Une diffusion directe en cours ne s'arrete
     qu'une fois l'ordinateur relie : refermer la liste ne coupe rien. */
-async function diffuseOrdi(demande: Demande, temps: number): Promise<boolean> {
-  const direct = lisEtat().via === "chromecast";
+async function diffuseOrdi(demande: Demande, temps: number, avant?: Demande): Promise<boolean> {
   try {
     const code = await ouvreOrdi();
     if (!code) return false;
@@ -89,18 +98,40 @@ async function diffuseOrdi(demande: Demande, temps: number): Promise<boolean> {
   } catch {
     fermeOrdi();
     erreur("tele.errComputer");
-    if (!lisEtat().via) pose({ choix: { demande, temps, direct: true } });
+    if (avant && !lisEtat().via) pose({ choix: { demande: avant, temps } });
     return false;
   }
-  if (direct) {
-    parChromecast.arrete();
-    notify(t("tele.computerOn"), { id: "tele", duration: 8000 });
-  }
-  pose({ parOrdi: true, prete: false, appareil: "Chromecast" });
-  suisOrdi(arrete);
+  if (avant) parChromecast.arrete();
+  pose({ parOrdi: true, prete: false, mesure: null, appareil: "Chromecast" });
+  suisOrdi(() => {
+    if (retour) retour.coupe = true;
+    else arrete();
+  });
   fermeChoix();
   void envoie(demande, temps);
   return true;
+}
+
+/** Retour en direct en cours : le Chromecast quitte notre page avant que la seance de Google
+    soit la, et ce n'est pas un arret. */
+let retour: { coupe: boolean } | null = null;
+async function repasseDirect(demande: Demande, temps: number): Promise<boolean> {
+  if (retour) return false;
+  const moi = (retour = { coupe: false });
+  let ok = false;
+  try {
+    ok = await connecte();
+  } catch {
+    erreur("tele.errConnect");
+  }
+  if (ok) {
+    parCode.arrete(); // `via` est deja « chromecast » : seule la page tele s'en va
+    pose({ parOrdi: false, prete: false, mesure: null });
+  }
+  retour = null;
+  if (ok) return envoie(demande, temps);
+  if (moi.coupe) arrete();
+  return false;
 }
 
 export { airplayDispo };
@@ -159,7 +190,9 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
       const { prete } = lisEtat();
       pose({ charge: false });
       erreur(silences ? "tele.errSilence" : "tele.errSource");
+      const enDirect = lisEtat().via === "chromecast";
       if (!prete) arrete(); // elle n'a jamais rien lu : la page reprend la main
+      if (!prete && enDirect && !silences && parOrdinateur(d.server)) pose({ choix: { demande: d, temps, ordi: true } });
       return false;
     }
     const autre = flux.server !== d.server;
@@ -178,7 +211,7 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     }
     if (ac.signal.aborted) return false;
     const paire = autre ? `${d.server}>${flux.server}` : "";
-    if (autre && paire !== annonce) notify(t("tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
+    if (autre && paire !== annonce) notify(t(lisEtat().via === "chromecast" && parOrdinateur(d.server) ? "tele.directServer" : "tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
     annonce = paire;
     pose({ charge: false, prete: true, vitesse: 1 });
     if (lisEtat().via === "chromecast") relis();
@@ -192,7 +225,8 @@ export function choisisLecteur(server: string): Promise<boolean> {
   const { media, temps } = lisEtat();
   if (!media || media.server === server) return Promise.resolve(false);
   const avant = seul(media);
-  if (lisEtat().via === "chromecast" && parOrdinateur(server)) return diffuseOrdi({ ...avant, server }, temps);
+  if (lisEtat().via === "chromecast" && parOrdinateur(server)) return diffuseOrdi({ ...avant, server }, temps, avant);
+  if (lisEtat().parOrdi && diffusable(server, cibleChromecast)) return repasseDirect({ ...avant, server }, temps);
   return envoie({ ...avant, server }, temps, media.url ? { retour: avant } : {});
 }
 

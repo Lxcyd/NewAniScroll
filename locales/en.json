@@ -770,6 +770,9 @@
     "watchHere": "Watch here",
     "notInParty": "Casting to a TV isn't available during a Watch2Gether.",
     "otherServer": "Sent with {{name}}: the chosen server doesn't work on this TV.",
+    "directServer": "Sent with {{name}}: better picture on the TV.",
+    "measureOriginal": "Original video · {{n}}% frames dropped here",
+    "measureFilmed": "Recompressed video · {{n}}% frames dropped here",
     "errConnect": "Couldn't connect to the TV. Check that it's on and on the same Wi-Fi.",
     "errSource": "No server works on this TV for this episode.",
     "errSilence": "The TV isn't answering. Check that it's on, then try again.",
@@ -777,11 +780,10 @@
     "errSubs": "The TV refused this subtitle setting.",
     "player": "Server",
     "playersLoading": "Looking for servers…",
-    "viaComputer": "Through this computer",
+    "viaComputer": "Through this computer · lower quality",
     "backTo": "{{name}} doesn't work on this TV: back to {{back}}.",
     "computerHint": "This computer sends the picture and sound of {{name}}: keep this tab open.",
-    "computerOn": "The picture goes through this computer: keep this tab open.",
-    "chromecastOther": "{{name}} couldn't be sent: the TV will play another server.",
+    "computerOn": "The picture goes through this computer: keep this tab open. A server without this label is sharper.",
     "errComputer": "Sending through this computer didn't work."
   },
   "shortcuts": {

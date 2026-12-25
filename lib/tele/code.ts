@@ -171,6 +171,7 @@ function recois(m: any) {
     pose({ natif: !!m.natif });
     annonce?.();
   }
+  else if (m.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: !!m.origine } });
   else if (m.type === "erreur") {
     const media = lisEtat().media;
     if (envoi) {

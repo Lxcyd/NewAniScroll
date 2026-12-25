@@ -12,6 +12,8 @@ export default function EcranTele() {
   const media = useTele((e) => e.media);
   const charge = useTele((e) => e.charge);
   const segment = useTele((e) => (e.charge ? undefined : e.segments.find((s) => (s.type === "op" || s.type === "ed") && e.temps >= s.start && e.temps < s.end - 1)));
+  /* Cet ordinateur lit et envoie deja l'episode : une seconde lecture le ferait saccader. */
+  const parOrdi = useTele((e) => e.parOrdi);
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const f = () => setVisible(!document.hidden);
@@ -24,7 +26,7 @@ export default function EcranTele() {
     <div className="as-tele-cadre">
       <div className="relative aspect-video overflow-hidden rounded-[6px] bg-[#18181f]">
         {media.image && <img src={media.image} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-        {media.url && !charge && visible && !getDataSaver() && <Direct key={media.url} media={media} />}
+        {media.url && !charge && !parOrdi && visible && !getDataSaver() && <Direct key={media.url} media={media} />}
         {charge && (
           <div className="absolute inset-0 grid place-items-center bg-black/55 font-karla text-sm font-bold">
             <span role="status">{t("tele.loading")}</span>

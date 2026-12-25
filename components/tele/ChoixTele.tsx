@@ -4,7 +4,7 @@ import AdaptiveDialog, { DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog
 import { useTele } from "@/lib/tele/etat";
 import { BASE_TELE } from "@/lib/tele/adresse";
 import type { Refus } from "@/lib/tele/code";
-import { airplayDispo, diffuseAirplay, diffuseChromecast, diffuseParCode, fermeChoix, nomLecteur, parOrdinateur } from "@/lib/tele/seance";
+import { airplayDispo, diffuseAirplay, diffuseChromecast, diffuseParCode, fermeChoix, nomLecteur, sansDirect } from "@/lib/tele/seance";
 import { Icone } from "./icones";
 
 /** Sur quelle tele ? Le Chromecast quand ce navigateur le connait, et toujours le code. */
@@ -16,10 +16,17 @@ export default function ChoixTele() {
   const [refus, setRefus] = useState<Refus | null>(null);
   const [attend, setAttend] = useState(false);
   const [joint, setJoint] = useState(false);
+  const [ordi, setOrdi] = useState(false);
   useEffect(() => {
     if (!choix) return;
     setCode("");
     setRefus(null);
+    setOrdi(!!choix.ordi);
+    let la = true;
+    if (!choix.ordi) void sansDirect(choix.demande).then((seul) => la && setOrdi(seul));
+    return () => {
+      la = false;
+    };
   }, [choix]);
 
   const envoie = async (e: FormEvent) => {
@@ -33,12 +40,11 @@ export default function ChoixTele() {
   const chromecastClic = async () => {
     if (joint) return;
     setJoint(true);
-    await diffuseChromecast();
+    await diffuseChromecast(ordi);
     setJoint(false);
   };
   const lecteur = choix?.demande.server ?? "";
-  const ordi = !!lecteur && !choix?.direct && parOrdinateur(lecteur);
-  const aide = ordi ? "tele.computerHint" : choix?.direct ? "tele.chromecastOther" : "tele.chromecastHint";
+  const aide = ordi ? "tele.computerHint" : "tele.chromecastHint";
   return (
     <AdaptiveDialog open={!!choix} onClose={fermeChoix} escape label={t("tele.where")} sheetTitle={t("tele.where")} panelClassName={`${DIALOG_PANEL} max-w-md`}>
       <div className="flex flex-col gap-5 font-karla text-[15px] text-white">

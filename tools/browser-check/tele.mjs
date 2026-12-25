@@ -37,7 +37,7 @@ const f=window.fetch;window.__sources=[];
 window.fetch=function(u){const s=String(u?.url||u);
  if(s.includes("/api/v2/source")){const p=new URL(s,location.href).searchParams;window.__sources.push(p.get("server")+":"+p.get("episode"));
   return Promise.resolve(new Response(JSON.stringify({streams:[{url:"${VIDEO}?"+p.get("server")+"-"+p.get("episode"),directUrl:true,isM3U8:false}],subtitles:[{file:vtt,label:"English",language:"en"},{file:vtt,label:"Francais",language:"fr"}]}),{status:200,headers:{"content-type":"application/json"}}))}
- if(s.includes("/api/v2/availability")&&!(arguments[1]?.method==="POST"))return Promise.resolve(new Response(JSON.stringify({servers:["megaplay","animesama-ansembed","animesama-ansembed-vo","voiranime-vidmoly-vo","frembed-vo","anizone","anizone-vo","anizone-multi"],absent:["frembed","voiranime-vidmoly"],cached:true,carte:Date.now()}),{status:200,headers:{"content-type":"application/json"}}));
+ if(s.includes("/api/v2/availability")&&!(arguments[1]?.method==="POST"))return Promise.resolve(new Response(JSON.stringify({servers:window.__dispo||["megaplay","animesama-ansembed","animesama-ansembed-vo","voiranime-vidmoly-vo","frembed-vo","anizone","anizone-vo","anizone-multi"],absent:["frembed","voiranime-vidmoly"],cached:true,carte:Date.now()}),{status:200,headers:{"content-type":"application/json"}}));
  if(s.includes("/api/v2/skip/"))return Promise.resolve(new Response(JSON.stringify({skips:[{start:30,end:120,type:"op"},{start:500,end:590,type:"ed"}]}),{status:200}));
  return f.apply(this,arguments)};
 try{localStorage.setItem("ambient_lights","false");localStorage.setItem("lang_pref_order",'["multi","vo","vf"]');localStorage.setItem("aniscroll:lang","fr")}catch{}
@@ -57,7 +57,7 @@ tv.fini=()=>{const m=ms;S.media=null;S.play=false;m.playerState="IDLE";m.idleRea
 setInterval(()=>{if(S.play&&S.media){S.t=Math.min(600,S.t+1);emet()}},1000);
 const etat=(s)=>ctxL.forEach(f=>f({sessionState:s}));
 const ctx={setOptions(){},addEventListener:(_,f)=>ctxL.push(f),getCurrentSession:()=>S.on?session:null,
- requestSession:()=>{S.on=true;garde();etat("SESSION_STARTED");return Promise.resolve()},
+ requestSession:()=>{window.__demandes=(window.__demandes||0)+1;if(window.__ferme)return Promise.reject("cancel");S.on=true;garde();etat("SESSION_STARTED");return Promise.resolve()},
  endCurrentSession:()=>{S.on=false;S.media=null;S.play=false;ms=null;garde();etat("SESSION_ENDED");emet()}};
 class RP{constructor(){rp=this;emet()}}
 class RC{constructor(){}addEventListener(_,f){rpL.push(f)}removeEventListener(_,f){const i=rpL.indexOf(f);if(i>=0)rpL.splice(i,1)}playOrPause(){S.play=!S.play;emet()}seek(){S.t=rp.currentTime;tv.sauts.push(S.t);emet()}setVolumeLevel(){S.vol=rp.volumeLevel;emet()}muteOrUnmute(){S.muet=!S.muet;emet()}}
@@ -207,13 +207,12 @@ const sanshls = async (t, v) => {
   await t.attends(`${V}?.readyState>=2`, 25000);
   await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
   const cc = "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Chromecast'))";
-  v("un seul bouton Chromecast, qui previent", await t.attends(`${cc}?.textContent.includes('gardez cet onglet ouvert')`, 6000) && (await t.lis("[...document.querySelectorAll('[role=dialog] button')].filter(b=>b.textContent.includes('Chromecast')).length")) === 1);
-  await dors(400); await photo(t, "choix-ordi");
+  await t.attends(cc, 6000); await dors(600);
+  v("un seul bouton Chromecast, en direct", !(await t.lis(`${cc}.textContent.includes('gardez cet onglet ouvert')`)) && (await t.lis("[...document.querySelectorAll('[role=dialog] button')].filter(b=>b.textContent.includes('Chromecast')).length")) === 1);
+  await photo(t, "choix-direct");
   await clic(t, cc);
-  v("echec : il propose un autre lecteur", await t.attends(`${cc}?.textContent.includes('un autre lecteur')`, 4000));
-  await dors(300); await photo(t, "choix-direct");
-  await clic(t, cc);
-  v("et il part en direct", await t.attends("__tv.charges.length&&!/frembed|anizone/.test(__tv.charges.at(-1).server)", 8000), await t.lis("__tv.charges"));
+  v("frembed part en direct, meme langue", await t.attends("__tv.charges.length&&__tv.charges.at(-1).server==='animesama-ansembed-vo'", 8000), await t.lis("__tv.charges"));
+  v("et c'est dit", await t.attends("document.body.textContent.includes('Envoyé avec Ansembed : meilleure image')", 3000));
   await clic(t, bouton("Agrandir", MINI));
   await ouvreLecteurs(t);
   v("anizone absent de la telecommande", await t.lis(`!${lecteur("Anizone")}&&!!${lecteur("Frembed")}`));
@@ -339,6 +338,7 @@ const ordi = async (t, v) => {
     const recu = await tele.lis("__recu");
     await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.PresentationRequest=class{constructor(u){window.__urls=u}start(){const l=new EventTarget();l.state="connected";l.terminate=()=>{window.__termine=true};setTimeout(()=>l.dispatchEvent(new MessageEvent("message",{data:${JSON.stringify(recu)}})),300);window.__lien=l;return Promise.resolve(l)}}` });
     const direct = !process.env.ORDI_SEUL;
+    if (!direct) await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__dispo=['frembed-vo','anizone-vo']" });
     await ouvre(t, v, direct ? "animesama-ansembed-vo" : "frembed-vo");
     await lance(t, v, direct);
     if (direct) {
@@ -354,11 +354,31 @@ const ordi = async (t, v) => {
     await dors(500);
     await ouvreLecteurs(t);
     v("l'ordinateur est annonce", await t.lis("document.querySelector('.as-tele-pc').textContent.includes(\"L'image passe par cet ordinateur\")"));
+    v("la mesure s'affiche", await t.attends("/% d'images perdues ici/.test(document.querySelector('.as-tele-pc').textContent)", 14000));
+    v("aucune deuxieme video ici", await t.lis(`!${DIRECT}`));
     await photo(t, "ordi-lecteurs");
+    await clic(t, lecteur("Anizone"));
+    v("changer sans rouvrir la liste", await tele.attends("document.getElementById('v').src.includes('anizone')&&document.getElementById('v').currentTime>199", 8000), await tele.lis("document.getElementById('v').src"));
+    if (!direct) {
+      await clic(t, bouton("Arrêter"));
+      v("arreter ferme la page tele", await t.attends("window.__termine", 3000));
+      return;
+    }
+    // Vers un lecteur direct : Chrome redemande l'appareil. Refermer sa liste ne coupe rien.
+    await t.lis("(window.__ferme=true,window.__demandes=0)");
+    await dors(500); await ouvreLecteurs(t);
     await clic(t, lecteur("Vidmoly"));
-    v("changer sans rouvrir la liste", await tele.attends("document.getElementById('v').src.includes('vidmoly-vo')&&document.getElementById('v').currentTime>199", 8000), await tele.lis("document.getElementById('v').src"));
-    await clic(t, bouton("Arrêter"));
-    v("arreter ferme la page tele", await t.attends("window.__termine", 3000));
+    v("Chrome redemande l'appareil", await t.attends("window.__demandes===1", 3000));
+    await dors(1500);
+    v("liste refermee : l'ordinateur continue", (await t.lis("!window.__termine&&!!document.querySelector('.as-tele-pc')")) && (await tele.lis("document.getElementById('v').src.includes('anizone')&&!document.getElementById('v').paused")));
+    const avant = await t.lis("(window.__ferme=false,__tv.charges.length)");
+    await ouvreLecteurs(t);
+    await clic(t, lecteur("Vidmoly"));
+    v("retour en direct", await t.attends(`__tv.charges.length>${avant}&&__tv.charges.at(-1).server==='voiranime-vidmoly-vo'&&__tv.S.on`, 8000), await t.lis("__tv.charges"));
+    v("a la meme seconde", Math.abs((await t.lis("__tv.charges.at(-1).t")) - 210) < 40, await t.lis("__tv.charges.at(-1)"));
+    v("la page de l'ordinateur se ferme", await t.attends("window.__termine", 3000));
+    await dors(6000);
+    v("la telecommande reste, sans mention de l'ordinateur", await t.lis("!!document.querySelector('.as-tele-pc')&&!document.querySelector('.as-tele-pc').textContent.includes(\"L'image passe par\")&&__tv.S.play"));
   } finally { await tele.ferme(); }
 };
 ordi.options = { w: 1366, h: 768, pc: true };

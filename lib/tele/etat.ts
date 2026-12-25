@@ -56,9 +56,11 @@ export type Etat = {
   natif: boolean;
   /** Chromecast nourri par cet ordinateur (lib/tele/ordinateur.ts). */
   parOrdi: boolean;
+  /** Par l'ordinateur : images perdues (%), et si Chrome envoie le fichier d'origine. */
+  mesure: { perte: number; origine: boolean } | null;
   agrandie: boolean;
   /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
-  choix: { demande: Demande; temps: number; /** L'ordinateur n'a pas pu : un autre lecteur, en direct. */ direct?: boolean } | null;
+  choix: { demande: Demande; temps: number; /** Aucun lecteur direct n'a marche : par l'ordinateur. */ ordi?: boolean } | null;
 };
 
 export type Demande = Omit<Media, "url" | "hls" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
@@ -82,6 +84,7 @@ export const VIDE: Etat = {
   capacites: SANS_CAPACITES,
   natif: false,
   parOrdi: false,
+  mesure: null,
   agrandie: false,
   choix: null,
 };

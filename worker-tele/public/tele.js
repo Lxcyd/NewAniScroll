@@ -56,6 +56,9 @@
   }
   function chargePiste(p) {
     var moi = ++demande; repliques = [];
+    /* Envoyee a un Chromecast par Chrome, la video peut partir seule, sans la page ni donc nos
+       sous-titres : interdit quand il y en a. Sans eux, c'est la qualite d'origine. */
+    v.disableRemotePlayback = !!p;
     if (!p) return;
     var x = new XMLHttpRequest();
     // Un .ass (anizone) passe par notre Worker, qui n'en garde que le texte.
@@ -185,6 +188,18 @@
       l.connections.forEach(suis);
       l.onconnectionavailable = function (e) { suis(e.connection); };
     });
+    /* Images perdues, et mode d'envoi : le fichier d'origine ne passe plus par l'ecran d'ici. */
+    var avant = null;
+    if (pres) setInterval(function () {
+      var q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
+      if (!q || !media || v.paused || v.seeking) { avant = null; return; }
+      var m = { t: v.currentTime, n: q.totalVideoFrames, p: q.droppedVideoFrames };
+      if (avant && m.n >= avant.n && m.t - avant.t > 2) {
+        var n = m.n - avant.n;
+        dis({ type: "mesure", perte: n ? Math.round((m.p - avant.p) / n * 100) : 0, origine: n < 5 });
+      }
+      avant = m;
+    }, 5000);
     var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0;
 
     function range(s) { try { if (s) sessionStorage.setItem("salon", JSON.stringify(s)); else sessionStorage.removeItem("salon"); } catch (e) { /* tele sans stockage */ } }

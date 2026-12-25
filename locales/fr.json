@@ -770,6 +770,9 @@
     "watchHere": "Regarder ici",
     "notInParty": "La diffusion sur la télé n'est pas disponible pendant un Watch2Gether.",
     "otherServer": "Envoyé avec {{name}} : le lecteur choisi ne marche pas sur cette télé.",
+    "directServer": "Envoyé avec {{name}} : meilleure image sur la télé.",
+    "measureOriginal": "Vidéo d'origine · {{n}} % d'images perdues ici",
+    "measureFilmed": "Vidéo recompressée · {{n}} % d'images perdues ici",
     "errConnect": "Impossible de se connecter à la télé. Vérifiez qu'elle est allumée et sur le même Wi-Fi.",
     "errSource": "Aucun lecteur ne marche sur cette télé pour cet épisode.",
     "errSilence": "La télé ne répond pas. Vérifiez qu'elle est allumée, puis réessayez.",
@@ -777,11 +780,10 @@
     "errSubs": "La télé a refusé ce réglage des sous-titres.",
     "player": "Lecteur",
     "playersLoading": "Recherche des lecteurs…",
-    "viaComputer": "Par cet ordinateur",
+    "viaComputer": "Par cet ordinateur · image moins bonne",
     "backTo": "{{name}} ne marche pas sur cette télé : retour à {{back}}.",
     "computerHint": "Cet ordinateur envoie l'image et le son de {{name}} : gardez cet onglet ouvert.",
-    "computerOn": "L'image passe par cet ordinateur : gardez cet onglet ouvert.",
-    "chromecastOther": "{{name}} n'a pas pu partir : la télé lira un autre lecteur.",
+    "computerOn": "L'image passe par cet ordinateur : gardez cet onglet ouvert. Un lecteur sans cette mention est plus net.",
     "errComputer": "L'envoi par cet ordinateur n'a pas marché."
   },
   "shortcuts": {

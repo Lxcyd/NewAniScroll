@@ -60,6 +60,7 @@ const parcours = async (t, v) => {
   }
   v("sous-titre sans balise ni &amp;", await t.attends(`${ST}?.textContent==="Bonjour & bienvenue\\nsur la télé"`, 3000), await t.lis(`${ST}?.textContent`));
   await photo(t, "tele-1080");
+  v("nos sous-titres : Chrome ne peut pas envoyer la video sans eux", await t.lis("document.getElementById('v').disableRemotePlayback===true"));
   m.dis({ type: "sous-titres", piste: 0, reglages: { taille: 150, decalage: 15 } });
   await dors(300);
   v("decale de 15 s : plus rien", !(await t.lis(ST)));
@@ -75,6 +76,7 @@ const parcours = async (t, v) => {
   m.dis({ type: "sous-titres", piste: -1 });
   await dors(300);
   v("sous-titres coupes", !(await t.lis(ST)));
+  v("sans eux, qualite d'origine permise", await t.lis("document.getElementById('v').disableRemotePlayback===false"));
   m.dis({ type: "va", temps: 598.5 });
   m.dis({ type: "bascule" });
   v("la fin est annoncee une fois", (await m.attends((o) => o.recus.some((x) => x.fini), 8000)) && m.recus.filter((x) => x.fini).length === 1);

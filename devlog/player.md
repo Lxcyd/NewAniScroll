@@ -6,6 +6,22 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-25 (nuit, 2) — Chromecast : l'envoi direct devient la règle
+
+Luc : « ça lag énormément, un peu pixelisé », avec tous les lecteurs.
+
+- **Défaut trouvé** : une fois en mode « par cet ordinateur » (Anizone, Frembed), choisir Ansembed ou Vidmoly y
+  restait. Tout passait donc par l'image filmée de Chrome (Chromium : 5 Mbit/s et 30 images/s au plus, tampon très
+  court). Ces lecteurs repassent maintenant en direct (`repasseDirect`), Chrome redemandant l'appareil une fois.
+- Depuis Anizone ou Frembed, un lecteur direct de la même langue part d'abord. L'ordinateur ne se propose seul que si
+  la carte n'en a aucun (`sansDirect`), ou s'ils ont tous échoué.
+- **Bascule de Chrome** (« media remoting ») : quand la vidéo remplit la page, il envoie le fichier d'origine, sans la
+  page donc sans nos sous-titres. `disableRemotePlayback` l'interdit quand nous en dessinons, sinon elle est permise.
+- La page télé envoie une `mesure` toutes les 5 s (images perdues, fichier d'origine ou non), lue dans le panneau
+  Lecteur. Elle compte ce que l'ordinateur perd, **pas** ce que la télé perd.
+- **Pas encore vérifié sur la vraie télé** : si l'envoi direct saccade aussi, limiter à 720p.
+- Bancs : `ordi` (retour en direct, liste refermée), `sanshls` (Frembed part en direct), `parcours` (bascule).
+
 ## 2026-12-25 (nuit) — La télécommande attend une preuve de la télé
 
 - Elle s'affichait dès la liaison ouverte (`via`) : télé qui refuse, télé éteinte retrouvée après un rechargement,

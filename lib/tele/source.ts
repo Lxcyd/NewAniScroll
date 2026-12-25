@@ -33,14 +33,16 @@ export function lisibleParOrdi(server: string): boolean {
   return page === true || (page === "natif" && peutLireHlsNatif()); // c'est CE Chrome qui lit
 }
 
-/** Le lecteur demande d'abord, puis ceux de la meme langue (VO et MULTI vont ensemble),
-    les plus surs sur une tele devant. */
+/** Le lecteur demande d'abord, puis sa langue exacte, puis sa voisine (VO et MULTI vont
+    ensemble), les plus surs sur une tele devant. */
 export function candidats(server: string, cible: Cible): string[] {
-  const vf = langue(server) === "vf";
+  const l = langue(server);
+  const vf = l === "vf";
+  const loin = (id: string) => Number(langue(id) !== l);
   const rang = (id: string) => ["ansembed", "vidmoly-va", "frembed", "megaplay"].indexOf(serverToHost(id)?.host ?? "");
   const autres = LISTE.filter((s) => s.id !== server && (s.lang === "vf") === vf)
     .map((s) => s.id)
-    .sort((a, b) => rang(a) - rang(b));
+    .sort((a, b) => loin(a) - loin(b) || rang(a) - rang(b));
   return [server, ...autres].filter((id) => diffusable(id, cible));
 }
 

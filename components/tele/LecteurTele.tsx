@@ -22,6 +22,7 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
   const via = useTele((e) => e.via);
   useTele((e) => e.natif);
   const parOrdi = useTele((e) => e.parOrdi);
+  const mesure = useTele((e) => e.mesure);
   const vf = estVF(actif);
   const [dispo, setDispo] = useState<Dispo | null | undefined>();
   useEffect(() => {
@@ -37,12 +38,17 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
   if (dispo === undefined) return <p role="status" className="font-karla text-[15px] text-white/60">{t("tele.playersLoading")}</p>;
   const la = new Set(presents(dispo));
   const absents = new Set(dispo?.absent);
-  const relais = (id: string) => via === "chromecast" && parOrdinateur(id);
+  const relais = (id: string) => (via === "chromecast" || parOrdi) && parOrdinateur(id);
   const liste = (SERVERS as { id: string; lang: string; speed?: number }[]).filter((s) => s.id === actif || ((la.size ? la.has(s.id) : !absents.has(s.id)) && (diffusable(s.id, cible()) || relais(s.id))));
 
   return (
     <div className="flex flex-col gap-5 font-karla text-white">
-      {parOrdi && <p className="text-[14px] text-white/70">{t("tele.computerOn")}</p>}
+      {parOrdi && (
+        <p className="text-[14px] text-white/70">
+          {t("tele.computerOn")}
+          {mesure && <span className="block text-white/50">{t(mesure.origine ? "tele.measureOriginal" : "tele.measureFilmed", { n: mesure.perte })}</span>}
+        </p>
+      )}
       {LANGUES.map(([langue, nom]) => {
         const ici = liste.filter((s) => s.lang === langue).sort((a, b) => (a.speed ?? 9) - (b.speed ?? 9));
         if (!ici.length) return null;
