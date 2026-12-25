@@ -19,11 +19,11 @@ const premier = (n: Notif) => Math.max(1, (n.ep ?? 1) - (n.n ?? 1) + 1);
 
 /** Ce qu'une carte sait faire sans quitter la cloche. Le reste ouvre sa page. */
 export type Geste = "liste" | "accepte" | "refuse";
-export function gestes(n: Notif, l: Langue): { principal?: Geste; second?: { geste: Geste; mot: string } } {
+export function gestes(n: Notif, l: Langue): { principal?: Geste; second?: { geste: Geste; mot: string; /** Sur une carte etroite. */ court?: string } } {
   const fr = l === "fr";
   if (n.genre === "ami-demande") return { principal: "accepte", second: { geste: "refuse", mot: fr ? "Refuser" : "Decline" } };
   if (n.genre === "suite-annoncee") return { principal: "liste" };
-  if (n.genre === "suite-debut" || n.genre === "suite-existe") return { second: { geste: "liste", mot: fr ? "À voir plus tard" : "Watch later" } };
+  if (n.genre === "suite-debut" || n.genre === "suite-existe") return { second: { geste: "liste", mot: fr ? "À voir plus tard" : "Watch later", court: fr ? "À voir" : "Later" } };
   return {};
 }
 /** Ce que la carte repond une fois le bouton touche. */

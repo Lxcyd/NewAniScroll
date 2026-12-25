@@ -36,8 +36,12 @@ type Props = {
   className?: string;
 };
 
+/** TOUTES LES CARTES ONT LA MEME HAUTEUR (26/12/2026, Luc) : de quoi tenir un titre et une phrase de deux
+    lignes, et les boutons. Les formes grises (Attente) ont les memes cotes. */
+const AFFICHE = { l: 98, h: 140 };
+
 /** 44 px au doigt : le vide autour du bouton compte. */
-const BOUTON = "relative inline-flex min-h-[32px] items-center justify-center rounded-full px-3.5 text-[13px] font-bold [text-shadow:none] after:absolute after:-inset-x-1 after:-inset-y-1.5";
+const BOUTON = "relative inline-flex min-h-[32px] whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-bold [text-shadow:none] after:absolute after:-inset-x-1 after:-inset-y-1.5";
 export const PLEIN = `as-vif ${BOUTON} bg-white text-[#14151c]`;
 export const DOUX = `as-vif ${BOUTON} bg-white/20 text-white`;
 
@@ -93,14 +97,14 @@ const Ami = ({ n, taille }: { n: Notif; taille: string }) => (
 export function Visuel({ n, vite }: { n: Notif; vite?: boolean }) {
   if (n.ami && !n.oeuvre)
     return (
-      <span className="grid w-[84px] shrink-0 place-items-center">
+      <span className="grid w-[98px] shrink-0 place-items-center">
         <Ami n={n} taille="h-16 w-16" />
       </span>
     );
   if (n.ami)
     return (
       <span className="relative shrink-0">
-        <Affiche o={n.oeuvre} l={84} h={120} vite={vite} />
+        <Affiche o={n.oeuvre} {...AFFICHE} vite={vite} />
         <span className="absolute -bottom-1 -right-1 rounded-full shadow-[0_2px_8px_rgba(0,0,0,.6)]">
           <Ami n={n} taille="h-9 w-9" />
         </span>
@@ -113,16 +117,16 @@ export function Visuel({ n, vite }: { n: Notif; vite?: boolean }) {
     );
   /* Plusieurs sorties, en eventail. Jamais la saison d'avant derriere sa suite (Luc). */
   const derriere = (n.autres ?? []).slice(n.oeuvre ? 0 : 1, n.oeuvre ? 2 : 3);
-  if (!derriere.length) return <Affiche o={n.oeuvre} l={84} h={120} vite={vite} />;
+  if (!derriere.length) return <Affiche o={n.oeuvre} {...AFFICHE} vite={vite} />;
   return (
-    <span className="relative block h-[120px] shrink-0" style={{ width: 84 + derriere.length * 15 }}>
+    <span className="relative block shrink-0" style={{ height: AFFICHE.h, width: AFFICHE.l + derriere.length * 20 }}>
       {derriere.map((o, i) => (
         <span key={o.id} className="absolute bottom-0 left-0 block origin-bottom" style={{ transform: `translateX(${(i + 1) * 17}px) rotate(${(i + 1) * 5}deg) scale(${0.95 - i * 0.05})`, zIndex: 2 - i, filter: `brightness(${0.62 - i * 0.12})` }}>
-          <Affiche o={o} l={84} h={120} vite={vite} />
+          <Affiche o={o} {...AFFICHE} vite={vite} />
         </span>
       ))}
       <span className="absolute left-0 top-0 z-[3] block">
-        <Affiche o={n.oeuvre ?? n.autres?.[0]} l={84} h={120} vite={vite} />
+        <Affiche o={n.oeuvre ?? n.autres?.[0]} {...AFFICHE} vite={vite} />
       </span>
     </span>
   );
@@ -145,9 +149,9 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, acti
   return (
     <div
       data-carte={n.genre}
-      className={`relative isolate block overflow-hidden rounded-2xl bg-[#0c0d12] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
+      className={`relative isolate block h-[164px] overflow-hidden rounded-2xl bg-[#0c0d12] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
     >
-      <div className="relative">
+      <div className="relative h-full">
         {/* Jamais une petite image etiree : la banniere a sa taille, sinon l'affiche sur le bord
             droit, a la sienne. */}
         {fond ? (
@@ -158,15 +162,18 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, acti
           )
         )}
         {deLami && !fond && <span className="absolute inset-0 -z-10 opacity-40" style={{ background: `linear-gradient(100deg, transparent 20%, ${deLami.teinte ?? "#1f7a5a"})` }} />}
-        <div className={`flex gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
+        <div className={`flex h-full gap-3.5 p-3 ${appui ? "pointer-events-none relative z-[2]" : ""}`}>
           <Visuel n={n} vite={vite} />
-          <span className="flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
-            <span className={`truncate text-[13px] font-bold ${croix ? "pr-9" : ""}`} style={{ color: c }}>{m.etiquette}</span>
+          <span className="as-carte-texte flex min-w-0 flex-1 flex-col [text-shadow:0_1px_3px_rgba(0,0,0,.85)]">
+            {/* L'heure ici, pas en bas : sur un telephone, elle renvoyait les boutons a la ligne. */}
+            <span className={`flex items-baseline gap-1.5 text-[13px] leading-[16px] ${croix ? "pr-9" : ""}`}>
+              <span className="min-w-0 truncate font-bold" style={{ color: c }}>{m.etiquette}</span>
+              {quand && <span data-quand="" className="shrink-0 text-[12px] font-semibold tabular-nums text-white/75">· {quand}</span>}
+            </span>
             <span className="mt-0.5 line-clamp-2 font-outfit text-[17px] font-semibold leading-[1.2] [text-wrap:balance]">{titre}</span>
-            <span className="mt-1 line-clamp-2 text-[13.5px] leading-[1.35] text-white/85">{m.phrase}</span>
-            <span className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
+            <span className={`mt-1 text-[13.5px] leading-[1.35] text-white/85 ${n.genre === "bienvenue" ? "line-clamp-3" : "line-clamp-2"}`}>{m.phrase}</span>
+            <span className="mt-auto flex flex-wrap items-center gap-2 pt-1.5">
               {actions === undefined ? <span className={PLEIN}>{m.action}</span> : actions}
-              {quand && <span data-quand="" className="ml-auto shrink-0 self-end pb-0.5 text-[12px] font-semibold tabular-nums leading-none text-white/75">{quand}</span>}
             </span>
           </span>
         </div>

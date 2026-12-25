@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 37 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 38 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-26 — **Notifications** : cartes d'une seule hauteur, une par ligne en plein écran, contour noir animé, molette partout dans le panneau → [mobile](mobile.md)
 - 2026-12-25 — **Android : la page ne défilait plus** : `overscroll-behavior-y: none` retiré de `body`, scénario `defile` dans `mobile-gestes.mjs` → [mobile](mobile.md)
 - 2026-12-25 — **Lot 14** : une alerte mène à sa page (lecture, VF, fiche, profil), même app déjà ouverte ; deux navigations coup sur coup au téléphone → [mobile](mobile.md)
 - 2026-12-25 — **Lot 13** : l'appui iPhone n'ouvre plus la notification d'avant (un seul arbitre), squelettes des notifications et des paramètres → [mobile](mobile.md)

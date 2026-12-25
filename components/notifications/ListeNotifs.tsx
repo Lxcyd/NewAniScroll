@@ -30,8 +30,8 @@ type Props = {
 /** Le menu arrive : rien d'autre ne se fait pendant ce temps. */
 export const OUVRE_MS = 480;
 const PAS = 8;
-/** De quoi remplir l'ecran (une carte fait 154 px avec son ecart). */
-const premieres = () => Math.max(6, Math.ceil(window.innerHeight / 154));
+/** De quoi remplir l'ecran (une carte fait 174 px avec son ecart). */
+const premieres = () => Math.max(6, Math.ceil(window.innerHeight / 174));
 
 type Jour = { nom: "aujourdhui" | "hier" | "semaine" | "avant"; lignes: Ligne[] };
 

@@ -85,8 +85,6 @@ export async function bascule(panneau: HTMLElement, largeur: number, plein: bool
         { transform: "none", clipPath: "inset(0 0 0 0 round 24px)" },
         { transform: `translate(${p.x - g.x}px, ${p.y - g.y}px) scale(${s})`, clipPath: `inset(0 ${trop[0]}px ${trop[1]}px 0 round 24px)` },
       ]);
-      const quand = e.querySelector("[data-quand]");
-      if (quand) decale(quand, p.w - g.w * s, 0, "vers");
       const bord = e.querySelector("[data-bord]");
       if (bord && trop[0] > 1) va(bord, [{ right: "0px" }, { right: `${trop[0] / GROSSI}px` }]);
     });

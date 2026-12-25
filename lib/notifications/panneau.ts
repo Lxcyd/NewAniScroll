@@ -57,7 +57,7 @@ export const largeurPage = () => window.innerWidth - dock();
  * une classe, s'ajoute a cette liste.
  */
 const LISENT =
-  "body,.w-screen,.as-panneau,.as-dock-bord::before,.as-settings-rail,.fixed.inset-0,.as-navbar,.as-fixed-head,.as-settings-bar,.as-calque-barre,.as-page-plate,.as-totop,.list-editor-overlay,.as-sfp-overlay,.as-lm-ask-veil,.aniscroll-ep-transition,.as-music-corner,.as-fiche-chrome,.as-page-rail,[style*=\"--as-dock\"]";
+  "body,.w-screen,.as-panneau,.as-dock-cadre,.as-settings-rail,.fixed.inset-0,.as-navbar,.as-fixed-head,.as-settings-bar,.as-calque-barre,.as-page-plate,.as-totop,.list-editor-overlay,.as-sfp-overlay,.as-lm-ask-veil,.aniscroll-ep-transition,.as-music-corner,.as-fiche-chrome,.as-page-rail,[style*=\"--as-dock\"]";
 let regle: CSSStyleDeclaration | undefined;
 function largeurs(): CSSStyleDeclaration {
   if (regle) return regle;

@@ -90,6 +90,27 @@ const ANNULE = "[...document.querySelectorAll('button')].find(b=>b.innerText.tri
 /** Le trajet d'un panneau, image par image : `lance` part, on note ou il est pendant `ms`. */
 const trajet = (t, quoi, cote, lance, ms = 900) =>
   t.lis(`new Promise(ok=>{const l=[],t0=performance.now();(${lance});(function f(){const e=document.querySelector('${quoi}');if(e&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1){const x=Math.round(e.getBoundingClientRect().${cote});if(l[l.length-1]!==x)l.push(x)}performance.now()-t0<${ms}?requestAnimationFrame(f):ok(l)})()})`);
+/** Le contour noir de la page, image par image : son bord haut, et `null` quand il n'est plus la. */
+const contour = (t, lance, ms = 900) =>
+  t.lis(`new Promise(ok=>{const l=[],t0=performance.now();${lance};(function f(){const e=document.querySelector('.as-dock-cadre'),y=e?Math.round(e.getBoundingClientRect().top*10)/10:null;if(!l.length||l[l.length-1]!==y)l.push(y);performance.now()-t0<${ms}?requestAnimationFrame(f):ok(l)})()})`);
+const monte = (l) => l.every((y, i) => !i || y >= l[i - 1]);
+const CARTES = "[...new Set([...document.querySelectorAll('[data-liste] [data-carte]')].map(e=>e.offsetHeight))]";
+/** La molette a cinq endroits : ce que le volet affiche a defile, et la page derriere. */
+const molettes = async (t, points) => {
+  const Z = "document.querySelector('.as-volet[data-la] [data-defile]')";
+  const r = [];
+  for (const [nom, x, y] of points) {
+    await t.lis(`(${Z}.scrollTo({top:0,behavior:'instant'}),0)`);
+    await dors(350);
+    const p0 = await t.lis("scrollY");
+    await t.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, pointerType: "mouse" });
+    for (let i = 0; i < 2; i++) await t.cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 100, pointerType: "mouse" });
+    await dors(600);
+    r.push([nom, Math.round(await t.lis(`${Z}.scrollTop`)), (await t.lis("scrollY")) - p0]);
+  }
+  return r;
+};
+const defilent = (r) => r.every(([, d, page]) => d > 150 && page === 0);
 /** Les animations lancees par la cloche et sa pastille (useSonne). */
 const SONNE = "window.__s=[];if(!window.__sa){window.__sa=Element.prototype.animate;Element.prototype.animate=function(...a){if(this.closest('[data-cloche-pc]')||this.matches('[data-pastille]'))window.__s.push(this.tagName.toLowerCase());return window.__sa.apply(this,a)}}";
 const RAP = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.filter(l=>l.n.cle==='episode:154587:28').length||0";
@@ -362,7 +383,25 @@ const parties = {
         v("pc : le panneau entre en glissant, meme animations coupees", entre.length >= 8 && entre[0] > 1450, entre);
         const sort = await trajet(t, ".as-panneau", "left", "document.querySelector('[data-cloche-pc]').click()");
         v("pc : et sort en glissant", sort.length >= 8 && sort[sort.length - 1] > 1500, sort);
+        /* Le contour, pour les deux menus (26/12/2026, Luc). */
+        for (const [nom, b] of [["notifications", "[data-cloche-pc]"], ["reglages", "a[data-reglages-pc]"]]) {
+          const clic = `document.querySelector('${b}').click()`;
+          const o = (await contour(t, clic)).filter((y) => y !== null);
+          v(`contour, ${nom} : il rentre du bord de l'ecran`, o.length >= 6 && o[0] < 0 && o[o.length - 1] === 8 && monte(o), o);
+          const f = await contour(t, clic);
+          v(`contour, ${nom} : il y repart`, f.length >= 6 && f[f.length - 1] === null && monte([...f.slice(0, -1)].reverse()), f);
+          await contour(t, clic);
+          const re = await contour(t, `${clic};setTimeout(()=>${clic},190)`, 1100);
+          v(`contour, ${nom} : rouvert en route, sans saut`, !re.includes(null) && re[re.length - 1] === 8 && re.every((y, i) => !i || Math.abs(y - re[i - 1]) < 6), re);
+          await t.lis(clic);
+          await dors(900);
+        }
         await t.cloche();
+        const h = await t.lis(CARTES);
+        v("cartes : une seule hauteur", h.length === 1, h);
+        const mp = await molettes(t, [["liste", 1350, 500], ["en-tete", 1300, 40], ["barre", 1588, 500], ["bord", 1106, 700]]);
+        v("molette : partout dans le panneau", defilent(mp), mp);
+        await t.lis("(document.querySelector('.as-volet[data-la] [data-defile]').scrollTo({top:0,behavior:'instant'}),0)");
         const m = await t.lis("({nav:document.querySelector('.as-navbar').getBoundingClientRect().right,corps:document.body.getBoundingClientRect().right,p:document.querySelector('.as-panneau').getBoundingClientRect().left,large:document.documentElement.scrollWidth})");
         v("pc : le site se resserre a cote du panneau", avantL === 1600 && m.nav === 1100 && m.corps === 1100 && m.p === 1100 && m.large <= 1600, [avantL, m]);
         /* Filtres */
@@ -431,8 +470,12 @@ const parties = {
         await t.clicPC("document.querySelector('.as-volet[data-la] [data-plein-ecran]')");
         await dors(900);
         const pl = await t.lis("(()=>{const p=document.querySelector('.as-panneau').getBoundingClientRect(),c=[...document.querySelectorAll('.as-volet[data-la] [data-ligne]')].map(e=>Math.round(e.getBoundingClientRect().left));return {l:p.left,w:p.width,cols:new Set(c).size,corps:document.body.getBoundingClientRect().right,images:window.__c.length}})()");
-        v("plein ecran : toute la fenetre, deux colonnes au plus, la page dessous ne bouge pas", pl.l === 0 && pl.w === 1600 && pl.cols === 2 && pl.corps === 1100 && pl.images > 5, pl);
+        v("plein ecran : toute la fenetre, une carte par ligne, la page dessous ne bouge pas", pl.l === 0 && pl.w === 1600 && pl.cols === 1 && pl.corps === 1100 && pl.images > 5, pl);
         if (photos) await t.photo(join(photos, "plein-notifs.png"));
+        const COTES = [["gauche", 12, 500], ["loin a gauche", 200, 860], ["centre", 800, 500], ["droite", 1500, 500], ["en-tete", 800, 40], ["barre", 1588, 500]];
+        const mn = await molettes(t, COTES);
+        v("plein ecran, notifications : la molette partout", defilent(mn), mn);
+        await t.lis("(document.querySelector('.as-volet[data-la] [data-defile]').scrollTo({top:0,behavior:'instant'}),0)");
         /* La derniere image de l'animation est deja le panneau : rien ne saute (25/12/2026, Luc). */
         const ou = "[...document.querySelectorAll('.as-volet[data-la] :is([data-place],h2,[data-ferme],[data-efface])')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top]}).filter(r=>r[1]>0&&r[1]<innerHeight)";
         await t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -453,6 +496,8 @@ const parties = {
         const rg = await t.lis("(()=>{const n=document.querySelector('.as-panneau [data-sections]').getBoundingClientRect(),c=document.querySelector('.as-panneau [data-reglages]').getBoundingClientRect();return {n:n.right,c:c.left,haut:n.height>400}})()");
         v("reglages en plein ecran : sommaire a gauche", rg.n <= rg.c && rg.haut, rg);
         if (photos) await t.photo(join(photos, "plein-reglages.png"));
+        const mr = await molettes(t, COTES);
+        v("plein ecran, reglages : la molette partout", defilent(mr), mr);
         await t.clicPC("document.querySelector('.as-volet[data-la] [data-plein-ecran]')");
         await dors(900);
         const tr = await trajet(t, ".as-volet[data-volet=notifs]", "left", "document.querySelector('[data-cloche-pc]').click()", 700);

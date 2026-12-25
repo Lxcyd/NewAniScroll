@@ -108,8 +108,15 @@ export default function BoutonsNotif({ n, langue, onSuivie, onFini, onActive }: 
         </Link>
       )}
       {second && (
-        <button type="button" disabled={occupe} data-geste={second.geste} onClick={() => void fais(second.geste)} className={`${DOUX} ${vivant}`}>
-          {second.mot}
+        <button type="button" disabled={occupe} data-geste={second.geste} onClick={() => void fais(second.geste)} aria-label={second.mot} className={`${DOUX} ${vivant}`}>
+          {second.court ? (
+            <>
+              <span className="as-mot-long">{second.mot}</span>
+              <span className="as-mot-court">{second.court}</span>
+            </>
+          ) : (
+            second.mot
+          )}
         </button>
       )}
       {rate && <span role="status" className="w-full text-[12.5px] font-semibold text-amber-300">{rate}</span>}

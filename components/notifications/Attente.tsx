@@ -14,9 +14,9 @@ export function resteAGlisser(): number | null {
   return Math.round(m.m41 || m.m42);
 }
 
-/* ── Notifications ── */
-const CARTE = "as-attente flex h-[144px] gap-3.5 rounded-2xl bg-white/[0.05] p-3";
-const POSTER = "h-[120px] w-[84px] shrink-0 rounded-[10px] bg-white/[0.07]";
+/* ── Notifications : les cotes de CarteNotif ── */
+const CARTE = "as-attente flex h-[164px] gap-3.5 rounded-2xl bg-white/[0.05] p-3";
+const POSTER = "h-[140px] w-[98px] shrink-0 rounded-[10px] bg-white/[0.07]";
 /** La liste seule, dans le menu deja la : le compte n'a pas encore repondu (Cloche). */
 export const CartesGrises = () => (
   <div data-attente="" aria-busy="true" className="pt-1">

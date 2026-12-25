@@ -2,6 +2,14 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Notifications : cartes d'une seule hauteur, contour animé, molette partout
+
+- **164 px pour toutes** (elles allaient de 130 à plus de 170) : la place d'un titre et d'une phrase de deux lignes. L'heure passe à
+  côté de l'étiquette, sinon elle renvoyait les boutons à la ligne au téléphone. Plein écran : une carte par ligne.
+- **Contour noir de la page** : il part de 6 px hors de l'écran, sinon ses coins arrondis restent visibles à la dernière image.
+- **Réglages en plein écran, molette morte sur les côtés** : la zone qui défile ne prend que la colonne du milieu, et le
+  panneau annulait tout geste fait ailleurs. Il le lui transmet maintenant.
+
 ## 2026-12-25 — Android : la page ne défilait plus au doigt
 
 - **Cause** : `overscroll-behavior-y: none` posé aussi sur `body`, que `overflow-x: hidden` transforme en zone de

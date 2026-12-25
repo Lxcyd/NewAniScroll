@@ -6791,19 +6791,11 @@ html[data-panneau-la] .as-panneau [data-ligne] {
     opacity: 0.5;
   }
 }
-.as-dock-bord {
-  animation: as-bord-entre 0.4s ease;
-}
 /* Jamais invisibles, jamais en retard (25/12/2026, Luc : « une boite noire completement vide ») :
    elles glissent avec le panneau, chacune un peu plus loin que celle du dessus. */
 @keyframes as-notif-entre {
   from {
     translate: calc(16px + var(--i, 0) * 10px) 0;
-  }
-}
-@keyframes as-bord-entre {
-  from {
-    opacity: 0;
   }
 }
 .as-panneau[hidden] {
@@ -6864,12 +6856,14 @@ html[data-panneau-plein] .as-dock-poignee {
 html[data-panneau-plein] .as-panneau .as-plein-large {
   padding-inline: max(16px, calc((100% - 1360px) / 2));
 }
-/* De grandes cartes (25/12/2026, Luc) : deux par ligne au plus, une si la fenetre est etroite ; seule
-   dans sa journee, elle prend toute la ligne. Une fois et demie celle du panneau, partout pareil :
-   la bascule (lib/notifications/plein.ts) n'a qu'a la reduire. `GROSSI` y porte la meme valeur. */
+/* De grandes cartes, UNE PAR LIGNE (26/12/2026, Luc), une fois et demie celles du panneau : la bascule
+   (lib/notifications/plein.ts) n'a qu'a les reduire. `GROSSI` y porte la meme valeur. `--as-cartes`
+   (PanneauPC) : 880 px, plus si le panneau a ete elargi, sinon la bascule sauterait. */
+html[data-panneau-plein] .as-panneau [data-volet="notifs"] .as-plein-large {
+  padding-inline: max(16px, calc((100% - var(--as-cartes, 880px)) / 2));
+}
 html[data-panneau-plein] .as-panneau [data-cartes] {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(max(560px, 50% - 8px), 100%), 1fr));
   gap: 16px;
 }
 html[data-panneau-plein] .as-panneau [data-carte] {
@@ -6925,8 +6919,8 @@ html[data-panneau-plein] :is(.as-overlay, [data-fenetres] .fixed.inset-0, .fixed
   overflow: hidden;
   pointer-events: none;
 }
-.as-dock-bord::before {
-  content: "";
+.as-dock-cadre {
+  transform-origin: 0 0;
   position: absolute;
   inset: 8px var(--as-dock, 0px) 8px 8px;
   border-radius: 18px;
@@ -7223,6 +7217,21 @@ html[data-dock-moyen] .as-settings-bar {
   translate: none;
   scale: 0.94;
   transition-duration: 0.08s;
+}
+/* Une carte etroite (telephone) : le second bouton prend son mot court, tout tient sur une ligne. */
+.as-carte-texte {
+  container: as-carte / inline-size;
+}
+.as-mot-court {
+  display: none;
+}
+@container as-carte (max-width: 250px) {
+  .as-mot-long {
+    display: none;
+  }
+  .as-mot-court {
+    display: inline;
+  }
 }
 /* L'appui long montre l'apercu, ou rien : jamais le menu de lien du telephone. */
 [data-carte],
