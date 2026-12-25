@@ -47,7 +47,9 @@ export default {
       const origine = req.headers.get("origin");
       if (!/^[A-Z2-9]{6}$/.test(code) || (role !== "tele" && role !== "manette")) return refuse(FIN.inconnu);
       if (!duSite(origine) && origine !== url.origin) return new Response(null, { status: 403 });
-      if (role === "manette" && !(await env.ESSAIS.limit({ key: `ws:${ip}` })).success) return refuse(FIN.trop);
+      // ESSAIS compte par machine de Cloudflare, donc laisse passer des rafales : pour les codes,
+      // un objet par adresse compte pour de bon.
+      if (role === "manette" && !(await env.SALON.get(env.SALON.idFromName(`ip:${ip}`)).essai())) return refuse(FIN.trop);
       return env.SALON.get(env.SALON.idFromName(code)).fetch(req);
     }
     if (url.pathname === "/airplay.m3u8") return maitre(url);
@@ -109,6 +111,15 @@ export class Salon extends DurableObject {
     super(ctx, env);
     // Garder la ligne ouverte ne reveille pas le salon.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  /** Vingt essais par minute et par adresse. En memoire seulement : aucune adresse n'est gardee. */
+  essai() {
+    const t = Date.now();
+    this.essais = (this.essais || []).filter((x) => x > t - 60_000);
+    if (this.essais.length >= 20) return false;
+    this.essais.push(t);
+    return true;
   }
 
   async ouvre() {

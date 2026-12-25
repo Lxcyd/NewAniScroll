@@ -27,7 +27,7 @@ class_name = "Salon"
 tag = "v1"
 new_sqlite_classes = ["Salon"]
 
-# Contre celui qui essaierait des codes au hasard : par adresse, par minute.
+# Frein approximatif (par machine de Cloudflare) ; les essais de codes ont leur vrai compteur, Salon.essai.
 [[ratelimits]]
 name = "ESSAIS"
 namespace_id = "7301"
