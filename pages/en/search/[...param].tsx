@@ -39,6 +39,7 @@ import { previewAnchor } from "@/lib/preview/anchor";
 import { useTranslation } from "react-i18next";
 import { useInfiniteScroll } from "@/lib/hooks/useInfiniteScroll";
 import { advanceSearchQuery } from "@/lib/graphql/query";
+import { getCurrentSeason } from "@/lib/utils/getTimes";
 import {
   advanceSearchVars,
   type AniAdvanceSearch,
@@ -69,8 +70,11 @@ export async function getServerSideProps(context: any) {
   }
 
   if (season) {
+    /* `season=current` : la rangee « Saison en cours » de l'accueil. */
+    const wanted =
+      season.toLowerCase() === "current" ? getCurrentSeason() : season;
     getSeason = seasonOptions.find(
-      (i) => i.value.toLowerCase() === season.toLowerCase()
+      (i) => i.value.toLowerCase() === wanted.toLowerCase()
     );
     if (!year) {
       const now = new Date().getFullYear();
