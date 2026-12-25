@@ -1,0 +1,48 @@
+/** L'appui sur une alerte (sw/index.js), sans navigateur : ou il mene selon l'etat du site. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const src = readFileSync("sw/index.js", "utf8");
+let n = 0;
+async function essai(pages, donnees, action = "") {
+  const ecoute = {};
+  const fait = { ouvert: [], dit: [], note: null, montre: null };
+  const clients = pages.map((p) => ({
+    url: `https://x.example${p.url}`, focused: !!p.focus, visibilityState: p.focus ? "visible" : "hidden",
+    focus: async function () { return this; },
+    postMessage: (m, ports) => { fait.dit.push([p.url, m]); if (!p.gelee) ports?.[0]?.postMessage(1); },
+  }));
+  const cache = new Map();
+  const self = {
+    navigator: { userAgent: "Chrome/140" }, location: { origin: "https://x.example" },
+    clients: { matchAll: async () => clients, openWindow: async (u) => fait.ouvert.push(u) },
+    registration: { showNotification: async (t, o) => (fait.montre = o) },
+    addEventListener: (k, f) => (ecoute[k] = f),
+  };
+  const caches = { open: async () => ({ match: async (k) => cache.get(k), put: async (k, v) => void cache.set(k, v) }) };
+  vm.runInNewContext(src, { self, caches, URL, Response, MessageChannel, Promise, Date, JSON, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout, console });
+  const lance = (k, e) => new Promise((ok) => ecoute[k]({ ...e, waitUntil: (p) => ok(p) }));
+  await lance("push", { data: { json: () => donnees } });
+  await lance("notificationclick", { action, notification: { close() {}, data: fait.montre.data } });
+  fait.note = JSON.parse(await cache.get("/__appui").text());
+  fait.dit = fait.dit.filter((x) => x[1].type !== "notif");
+  return fait;
+}
+const c = { titre: "A", corps: "B", force: true, lien: "/en/anime/watch/1/a?num=6", menu: "/en?notif=episode%3A1%3A6", notif: { cle: "episode:1:6" } };
+const est = (a, b, quoi) => (n++, assert.deepEqual(JSON.parse(JSON.stringify(a)), b, quoi));
+
+let f = await essai([], c);
+est([f.ouvert, f.note.cle, f.note.menu], [["https://x.example/en?notif=episode%3A1%3A6"], "episode:1:6", true], "app fermee : s'ouvre sur la carte");
+f = await essai([{ url: "/en/profile/x" }, { url: "/en/anime/watch/2/b?num=1", focus: true }], c);
+est([f.ouvert, f.dit], [[], [["/en/anime/watch/2/b?num=1", { type: "cloche", cle: "episode:1:6" }]]], "site ouvert : la cloche, par-dessus la page qu'on regarde");
+f = await essai([{ url: "/en", gelee: true }], c);
+est([f.ouvert.length, f.note.cle], [1, "episode:1:6"], "app gelee : l'adresse et la note le disent aussi");
+f = await essai([{ url: "/en", focus: true }], c, "ouvrir");
+est([f.dit, f.note.menu], [[["/en", { type: "ouvre", lien: "https://x.example/en/anime/watch/1/a?num=6" }]], false], "le bouton de l'alerte mene a l'episode");
+f = await essai([], { ...c, menu: undefined });
+est(f.ouvert, ["https://x.example/en/anime/watch/1/a?num=6"], "une alerte d'avant : comme avant");
+f = await essai([], { ...c, menu: "https://mechant.example/?notif=x" });
+est(f.ouvert.every((u) => u.startsWith("https://x.example/")), true, "jamais hors du site");
+console.log(`check-sw : OK (${n} cas)`);
+process.exit(0);

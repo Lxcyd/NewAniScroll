@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { bascule as animePlein } from "./plein";
 
 /**
  * LE PANNEAU DE DROITE SUR PC. Deux contenus, un seul a la fois : les notifications, et depuis le
@@ -131,38 +132,16 @@ export function fermePanneau() {
   if (etat.plein) window.setTimeout(() => !voulu && pose({ plein: false }), 420);
 }
 
-/**
- * PLEIN ECRAN (essai demande par Luc, 25/12/2026) : le panneau s'etend depuis la droite et
- * revient par le meme chemin. La page, dessous, ne se remet pas en forme : seule la decoupe du
- * panneau bouge, sur une mise en page deja posee.
- */
-const PLEIN_MS = 420;
+/** PLEIN ECRAN (essai demande par Luc, 25/12/2026) : le panneau s'etend depuis la droite et revient
+    par le meme chemin, avec tout ce qu'il contient (plein.ts). La page, dessous, ne bouge pas. */
 let enRoute = false;
 export async function basculePlein(): Promise<void> {
   const el = document.querySelector<HTMLElement>(".as-panneau");
   if (enRoute || !el || !etat.ouvert) return;
   enRoute = true;
-  const petit = { clipPath: `inset(0 0 0 calc(100% - ${etat.largeur}px))` };
-  const grand = { clipPath: "inset(0 0 0 0)" };
-  const o: KeyframeAnimationOptions = { duration: PLEIN_MS, easing: "cubic-bezier(.32,.72,0,1)", fill: "forwards" };
-  const boite = el.querySelector(".as-panneau-boite");
-  const fondu = () => boite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+  const plein = !etat.plein;
   try {
-    if (!etat.plein) {
-      pose({ plein: true });
-      fondu();
-      const a = el.animate([petit, grand], o);
-      await a.finished;
-      a.cancel();
-    } else {
-      const a = el.animate([grand, petit], o);
-      await a.finished;
-      pose({ plein: false });
-      a.cancel();
-      fondu();
-    }
-  } catch {
-    /* animation annulee : le panneau est parti */
+    await animePlein(el, etat.largeur, plein, () => pose({ plein }));
   } finally {
     enRoute = false;
   }

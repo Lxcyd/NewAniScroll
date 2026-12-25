@@ -88,7 +88,7 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
           {titreJour(j)}
           <div className="space-y-2.5" data-cartes="">
             {j.lignes.map(({ n }) => (
-              <div key={n.cle} className="relative" data-place={n.cle} data-ligne={n.cle} style={{ ["--i" as any]: Math.min(8, rang.get(n.cle) ?? 8) }}>
+              <div key={n.cle} className="relative" data-place={n.cle} data-ligne={n.cle} data-ani={n.ami ? undefined : n.oeuvre?.id} style={{ ["--i" as any]: Math.min(8, rang.get(n.cle) ?? 8) }}>
                 <Glisse
                   onEnleve={(partie) => onEnleve?.([n.cle], { partie })}
                   enlever={tn("enlever")}

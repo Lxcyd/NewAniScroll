@@ -130,6 +130,25 @@ export function lienDe(n: Notif): string {
 /** Le reste de la carte, hors du bouton : l'anime ou la personne. */
 export const pageDe = (n: Notif): string => (n.oeuvre && !n.ami && n.genre !== "bienvenue" ? `/en/anime/${n.oeuvre.id}` : lienDe(n));
 
+/** L'appui sur l'alerte ouvre la cloche sur cette carte ; son bouton, lui, mene a la page (`lien`). */
+export const menuDe = (cle: string) => `/en?notif=${encodeURIComponent(cle)}`;
+
+/** Beaucoup de nouvelles a la fois : une seule alerte. */
+export function chargeGroupe(l: Notif[], langue: Langue, o: { pref?: PrefTitre; pastille?: number } = {}): Charge {
+  const noms = [...new Set(l.map((n) => gros(n, langue, o.pref)))];
+  const trois = noms.slice(0, 3).join(", ");
+  const reste = noms.length - 3;
+  return {
+    titre: langue === "fr" ? `${l.length} nouveautés` : `${l.length} updates`,
+    corps: reste > 0 ? `${trois} ${langue === "fr" ? `et ${reste} de plus` : `and ${reste} more`}` : trois,
+    lien: menuDe(l[0].cle),
+    menu: menuDe(l[0].cle),
+    tag: "groupe",
+    icone: l[0].oeuvre?.affiche ?? undefined,
+    pastille: o.pastille,
+  };
+}
+
 /** Ce que l'appareil affiche. `discret` : rien de personnel sur l'ecran verrouille. */
 export function chargeDe(
   n: Notif,
@@ -144,6 +163,7 @@ export function chargeDe(
     titre: gros(n, l, o.pref),
     corps: m.phrase,
     lien,
+    menu: menuDe(n.cle),
     tag: `${familleDe(n.genre)}:${n.oeuvre?.id ?? n.ami?.tag ?? n.genre}`,
     icone: n.oeuvre?.affiche ?? n.ami?.avatar ?? undefined,
     image: o.image ?? undefined,

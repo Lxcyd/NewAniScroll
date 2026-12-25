@@ -15,7 +15,7 @@ import { FrameImage } from "@/components/profile/FramedAvatar";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { useSearch } from "@/lib/context/isOpenState";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
-import { CLOCHE_EVENT } from "@/lib/notifications/cloche";
+import { CLOCHE_EVENT, clocheDemandee } from "@/lib/notifications/cloche";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
@@ -60,7 +60,8 @@ function Barre() {
   const [cloche, setCloche] = useState(false);
   const clocheMontee = useMountedOnce(cloche);
   useEffect(() => {
-    const ouvre = () => setCloche(true);
+    const ouvre = () => clocheDemandee() && setCloche(true);
+    ouvre();
     window.addEventListener(CLOCHE_EVENT, ouvre);
     return () => window.removeEventListener(CLOCHE_EVENT, ouvre);
   }, []);

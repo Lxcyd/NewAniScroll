@@ -20,6 +20,7 @@ import dynamic from "next/dynamic";
 
 import { useTranslation } from "react-i18next";
 import Footer from "@/components/shared/footer";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import { mediaInfoQuery } from "@/lib/graphql/query";
 
 import { redis } from "@/lib/redis";
@@ -869,6 +870,8 @@ export default function Info({
       </main>
 
       {!popup && <Footer />}
+      {/* La barre de la page, en pop-up comme en pleine page (check-composants la demande). */}
+      {!isMobile && <PageScrollbar />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 name: "[Site] rappels"
 
-# « Ajouter un rappel » : alerte les appareils a la sortie de l'episode, site ferme.
-# tools/notifs/rappels.ts, lib/notifications/envoiRappels.ts, docs/NOTIFICATIONS.md.
+# Les alertes, site ferme : « Ajouter un rappel » et les nouveautes de chaque liste suivie.
+# tools/notifs/rappels.ts, lib/notifications/envoiRappels.ts, envoiSuivis.ts, docs/NOTIFICATIONS.md.
 #
 # Toutes les 10 min, lance par l'horloger (worker-veille/src/index.js) avec `ref: dev`.
 # N'a de cles que pour la base des notifications : ni comptes, ni catalogue. Les journaux sont
@@ -14,6 +14,9 @@ on:
       - ".github/workflows/rappels.yml"
       - "tools/notifs/rappels.ts"
       - "lib/notifications/envoiRappels.ts"
+      - "lib/notifications/envoiSuivis.ts"
+      - "lib/notifications/alerte.ts"
+      - "lib/notifications/regles.ts"
   workflow_dispatch:
 
 permissions:

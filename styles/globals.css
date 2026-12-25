@@ -6822,7 +6822,7 @@ html[data-panneau-la] .as-panneau [data-ligne] {
   transition: transform 0.44s cubic-bezier(0.25, 0.6, 0.3, 1), opacity 0.3s ease-out, visibility 0s;
 }
 
-/* PLEIN ECRAN (`basculePlein`, lib/notifications/panneau) : cartes en colonnes, sommaire des
+/* PLEIN ECRAN (`basculePlein`, lib/notifications/panneau) : grandes cartes, sommaire des
    reglages a gauche. Les fenetres des reglages passent devant. */
 html[data-panneau-plein] .as-panneau {
   width: 100vw;
@@ -6837,10 +6837,19 @@ html[data-panneau-plein] .as-dock-poignee {
 html[data-panneau-plein] .as-panneau .as-plein-large {
   padding-inline: max(16px, calc((100% - 1360px) / 2));
 }
+/* De grandes cartes (25/12/2026, Luc) : deux par ligne au plus, une si la fenetre est etroite ; seule
+   dans sa journee, elle prend toute la ligne. Une fois et demie celle du panneau, partout pareil :
+   la bascule (lib/notifications/plein.ts) n'a qu'a la reduire. `GROSSI` y porte la meme valeur. */
 html[data-panneau-plein] .as-panneau [data-cartes] {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(410px, 100%), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(max(560px, 50% - 8px), 100%), 1fr));
+  gap: 16px;
+}
+html[data-panneau-plein] .as-panneau [data-carte] {
+  zoom: 1.5;
+}
+html[data-panneau-bascule] .as-panneau [data-sections] {
+  overflow: visible;
 }
 html[data-panneau-plein] .as-panneau [data-cartes] > * {
   margin: 0;

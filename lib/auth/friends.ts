@@ -23,7 +23,8 @@
 
 import type { Row } from "@libsql/client";
 import crypto from "node:crypto";
-import { depose, retireDeBoite } from "../db/boite";
+import { depose, nomme, retireDeBoite } from "../db/boite";
+import { alerte } from "../notifications/alerte";
 import { usersDb as db } from "../db/turso-users";
 import { waitUntil } from "../http/waitUntil";
 import { pickAvatar } from "./avatar";
@@ -170,8 +171,10 @@ export async function relation(userId: string, tag: string): Promise<FriendState
    une empreinte. Une panne la-bas ne fait jamais echouer une demande. */
 const cleAmi = (quoi: "demande" | "accepte", qui: string) => `ami:${quoi}:${crypto.createHash("sha256").update(qui).digest("hex").slice(0, 20)}`;
 const cloche = (p: Promise<unknown>) => waitUntil(p.catch((e) => console.error("[cloche ami]", e?.message)));
-const previens = (a: string, de: string, quoi: "demande" | "accepte") =>
-  cloche(depose(a, { cle: cleAmi(quoi, de), genre: `ami-${quoi}`, creeLe: Date.now() }, { de }));
+const previens = (a: string, de: string, quoi: "demande" | "accepte") => {
+  const cle = cleAmi(quoi, de);
+  return cloche(depose(a, { cle, genre: `ami-${quoi}`, creeLe: Date.now() }, { de }).then(() => alerte(a, [cle], { nomme: (l) => nomme(a, l) })));
+};
 const plusRien = (a: string, de: string) => cloche(Promise.all([retireDeBoite(a, cleAmi("demande", de)), retireDeBoite(a, cleAmi("accepte", de))]));
 
 export type FriendAction = "request" | "accept" | "remove" | "block" | "unblock";

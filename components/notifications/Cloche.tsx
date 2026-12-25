@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
 import { enleve, marqueLues, remets, type Ligne } from "@/lib/notifications/boite";
+import { prendsVisee, vise, VISE_EVENT } from "@/lib/notifications/cloche";
 import { proposePush, VEUT } from "@/lib/notifications/push";
 import { COULEURS } from "@/lib/notifications/style";
 import { familleDe, FILTRES, type Filtre } from "@/lib/notifications/types";
@@ -153,7 +154,7 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
 
   const vide = montrees.length === 0;
   const corps = (
-    <Corps filtre={actif}>
+    <Corps filtre={actif} open={open} tout={() => setFiltre("tout")}>
       {vide && (
         <div className="grid flex-1 place-items-center px-6 py-10 text-center text-[15px] text-white/55">
           <div>
@@ -170,11 +171,31 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
   return { entete, corps };
 }
 
-function Corps({ filtre, children }: { filtre: Filtre; children: ReactNode }) {
+function Corps({ filtre, children, open, tout }: { filtre: Filtre; children: ReactNode; open: boolean; tout: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.parentElement?.scrollTo(0, 0);
   }, [filtre]);
+  /* L'appui sur une alerte (ouvreSur) : on descend jusqu'a sa carte. */
+  const montreTout = useRef(tout);
+  montreTout.current = tout;
+  useEffect(() => {
+    if (!open) return;
+    let arrete = () => {};
+    const va = () => {
+      const cle = prendsVisee();
+      if (!cle || !ref.current) return;
+      montreTout.current();
+      arrete();
+      arrete = vise(ref.current, cle);
+    };
+    va();
+    window.addEventListener(VISE_EVENT, va);
+    return () => {
+      arrete();
+      window.removeEventListener(VISE_EVENT, va);
+    };
+  }, [open]);
   return (
     <div ref={ref} data-cloche="" className="as-plein-large flex flex-1 shrink-0 flex-col px-4 pb-4 font-karla lg:px-3.5">
       {children}

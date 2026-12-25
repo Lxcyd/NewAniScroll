@@ -62,27 +62,27 @@ async function recoit(event) {
     renotify: !!c.tag,
     timestamp: Date.now(),
     actions: c.actions || [],
-    data: { lien: interne(c.lien), cle: c.notif && c.notif.cle },
+    data: { lien: interne(c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? new URL(interne(c.menu)).searchParams.get("notif") : c.notif && c.notif.cle },
   });
 }
 
 /** La page a-t-elle pris l'adresse ? Une page gelee ou en cours de chargement ne repond pas. */
-const demande = (page, lien) =>
+const demande = (page, message, ms) =>
   new Promise((ok) => {
     const canal = new MessageChannel();
-    const fin = setTimeout(() => ok(false), 1500);
+    const fin = setTimeout(() => ok(false), ms);
     canal.port1.onmessage = () => {
       clearTimeout(fin);
       ok(true);
     };
-    page.postMessage({ type: "ouvre", lien }, [canal.port2]);
+    page.postMessage(message, [canal.port2]);
   });
 
 /** L'app iPhone gelee ou fermee n'entend ni le message ni l'adresse d'ouverture : elle lit
     ceci en se reveillant (PushRuntime). */
-async function note(lien, cle) {
+async function note(lien, cle, menu) {
   const c = await caches.open("aniscroll-appui");
-  await c.put("/__appui", new Response(JSON.stringify({ lien, cle, t: Date.now() })));
+  await c.put("/__appui", new Response(JSON.stringify({ lien, cle, menu, t: Date.now() })));
 }
 
 async function ouvre(lien) {
@@ -94,9 +94,18 @@ async function ouvre(lien) {
     (SAFARI ? pages[0] : undefined);
   if (libre) {
     const page = await libre.focus().catch(() => libre);
-    if (page.url === lien || (await demande(page, lien))) return;
+    if (page.url === lien || (await demande(page, { type: "ouvre", lien }, 1500))) return;
   }
   await self.clients.openWindow(lien);
+}
+
+/** La cloche, sur cette carte, par-dessus la page en cours : elle ne change pas. Trois secondes pour
+    repondre : une app gelee se reveille, et lit la note si le message s'est perdu. */
+async function ouvreCloche(menu, cle) {
+  const pages = await fenetres();
+  const page = pages.find((p) => p.focused) || pages.find((p) => p.visibilityState === "visible") || pages[0];
+  if (page && (await demande(await page.focus().catch(() => page), { type: "cloche", cle }, 3000))) return;
+  await self.clients.openWindow(menu);
 }
 
 self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
@@ -104,5 +113,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const d = event.notification.data || {};
   const lien = interne(d.lien);
-  event.waitUntil(note(lien, d.cle).catch(() => {}).then(() => ouvre(lien)));
+  // Le bouton de l'alerte fait ce qu'il dit ; le reste ouvre la cloche.
+  const menu = d.menu && d.cle && event.action !== "ouvrir" ? d.menu : null;
+  event.waitUntil(note(menu || lien, d.cle, !!menu).catch(() => {}).then(() => (menu ? ouvreCloche(menu, d.cle) : ouvre(lien))));
 });

@@ -7,12 +7,14 @@
               un panneau de droite    components/shared/BarreListe.tsx (la meme)
      fine     menu, liste             d'office, partout ou ca defile (4 px, 6 au survol)
 
-   LES DEUX SONT INVISIBLES AU REPOS (25/12/2026, Luc : « respecter notre logique ») : l'epaisse
-   au defilement ou sous la souris, la fine quand la souris est sur sa liste.
+   LA FINE EST TOUJOURS VISIBLE (25/12/2026, Luc : « plein de scroll bars ont disparu ») : pale au
+   repos, plus claire quand la souris est sur sa liste. Rendue transparente au repos au lot 9,
+   elle passait pour absente. L'epaisse vient au defilement ou sous la souris.
 
    La page elle-meme, les carrousels et tout au doigt restent sans barre du navigateur ; au
    doigt, une longue liste a sa poignee (components/shared/ScrollGrip.tsx). */
 :root {
+  --as-barre-repos: rgba(255, 255, 255, 0.2);
   --as-barre: rgba(255, 255, 255, 0.3);
   --as-barre-survol: rgba(255, 255, 255, 0.5);
   --as-barre-tenue: rgba(255, 255, 255, 0.62);
@@ -42,9 +44,6 @@ body {
   *::-webkit-scrollbar-track {
     margin: 8px 0;
   }
-  *:not(:hover, :active)::-webkit-scrollbar-thumb {
-    background: transparent;
-  }
 }
 .as-scroller::-webkit-scrollbar {
   display: block;
@@ -60,6 +59,9 @@ body {
   min-height: 40px;
   border: 4px solid transparent;
   border-radius: 99px;
+  background: var(--as-barre-repos) padding-box;
+}
+*:hover::-webkit-scrollbar-thumb {
   background: var(--as-barre) padding-box;
 }
 *::-webkit-scrollbar-thumb:hover {

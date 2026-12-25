@@ -5,6 +5,8 @@ import { genreVoulu, NOTIF_PREFS_EVENT, useNotifPrefs, type NotifPrefs } from "@
 import { ajoute, enleve, quandPret, toutes, useActives, type Ligne } from "./boite";
 import { computeNotifications, entreesLocales, heuresRappels, prochaineSortie, trouveBanniere } from "./computeNotifications";
 import { envoieRappels, eteintRappels } from "./rappels";
+import { PUSH_EVENT } from "./push";
+import { envoieSuivi } from "./suivi";
 import { doublons, perimees, sansRedite } from "./regles";
 import type { Notif } from "./types";
 
@@ -47,6 +49,7 @@ async function collecte() {
     ajoute(notes);
     eteintRappels(notes);
     void envoieRappels(heuresRappels);
+    void envoieSuivi(entrees).catch(() => {});
     const la = toutes().filter((l) => !l.retire).map((l) => l.n);
     enleve([...doublons(la), ...perimees(la, notes, entrees)]);
   } catch {
@@ -61,7 +64,7 @@ function programme() {
   minuteur = setTimeout(() => void collecte(), ATTENTE_MS);
 }
 
-const EVENEMENTS = [LOCAL_LIST_EVENT, EPISODE_ALERTS_EVENT, NOTIF_PREFS_EVENT, "aniscroll:cloudPullDone"];
+const EVENEMENTS = [LOCAL_LIST_EVENT, EPISODE_ALERTS_EVENT, NOTIF_PREFS_EVENT, PUSH_EVENT, "aniscroll:cloudPullDone"];
 const revient = () => {
   if (document.hidden || !(manque || prochaineSortie + APRES_MS < Date.now())) return;
   manque = false;

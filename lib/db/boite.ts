@@ -74,6 +74,16 @@ export async function lisBoite(userId: string, depuis: number): Promise<Recu | n
 export const UN_AMI = "un-ami";
 const COLS = "id, tag, username, anilist_name, avatar_url, anilist_avatar_url, profile_banner, profile_private";
 
+/** Le nom des amis d'une alerte qui part (lib/notifications/alerte.ts). */
+export async function nomme(userId: string, l: Notif[]) {
+  const amis = new Map<string, Notif[]>();
+  for (const n of l as (Notif & { de?: string })[]) {
+    if (n.de) amis.set(n.de, [...(amis.get(n.de) ?? []), n]);
+    delete n.de;
+  }
+  if (amis.size) await nommeAmis(userId, amis);
+}
+
 async function nommeAmis(userId: string, amis: Map<string, Notif[]>) {
   const db = await usersDb();
   if (!db) return;
@@ -175,7 +185,7 @@ function depot(userId: string, { n, ...o }: { n: Notif } & Depot, now: number) {
   return {
     sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(user_id, cle) DO ${o.siAbsente ? "NOTHING" : `UPDATE SET genre = excluded.genre, donnees = excluded.donnees, cree_le = excluded.cree_le,
-            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj`}`,
+            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj, pousse_le = NULL`}`,
     args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now],
   };
 }

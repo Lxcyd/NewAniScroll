@@ -10,6 +10,7 @@ import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import { getEpisodeAlerts } from "@/lib/prefs/episodeAlerts";
 import { getNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { faits, FIN_JOURS, type Entree, type Fiche, type Suite, type Suivi } from "./regles";
+import { aJour, CHAMPS, CHAMPS_SUITE, lisFiche, lisProchain, lisSuite, type Prochain } from "./anilist";
 import { heureDe, lisHeure } from "./heures";
 import { grandeAffiche } from "./style";
 import type { Notif } from "./types";
@@ -45,17 +46,12 @@ async function anilist(query: string, variables: object): Promise<any | null> {
   }
 }
 
-const date = (d: any): number | null => (d?.year && d?.month && d?.day ? Date.UTC(d.year, d.month - 1, d.day) : null);
-
 /* ── Les diffusions ── */
 const AIR = "aniscroll:notifCache:v4";
 const AIR_MS = 15 * 60_000;
-/** Le prochain episode : son numero, son heure (ms). */
-type Prochain = [number, number];
 type Air = [number, Fiche, string | null, Prochain | null];
 type Diffusions = { l: Air[]; /** L'heure de sortie d'un episode rappele, par anime. */ rappels: Record<number, number | null> };
 const AUCUNE: Diffusions = { l: [], rappels: {} };
-const CHAMPS = "id status episodes bannerImage startDate{year month day} endDate{year month day} nextAiringEpisode{episode airingAt}";
 
 async function diffusions(enCours: number[], aVoir: number[], suivis: { id: number; ep: number }[]): Promise<Diffusions> {
   if (!enCours.length && !aVoir.length && !suivis.length) return AUCUNE;
@@ -72,15 +68,9 @@ async function diffusions(enCours: number[], aVoir: number[], suivis: { id: numb
   if (!r) return AUCUNE;
   const l: Air[] = [...(r.a?.media ?? []), ...(r.b?.media ?? []), ...(r.f?.media ?? [])].map((m: any) => [
     Number(m.id),
-    {
-      statut: m.status,
-      episodes: m.episodes ?? null,
-      sortis: m.nextAiringEpisode ? m.nextAiringEpisode.episode - 1 : m.status === "FINISHED" ? m.episodes ?? null : null,
-      debut: date(m.startDate),
-      fin: date(m.endDate),
-    },
+    lisFiche(m),
     m.bannerImage ?? null,
-    m.nextAiringEpisode?.airingAt ? [m.nextAiringEpisode.episode, m.nextAiringEpisode.airingAt * 1000] : null,
+    lisProchain(m),
   ]);
   const rappels = Object.fromEntries(suivis.slice(0, 40).map((s, i) => [s.id, lisHeure(r[`r${i}`])]));
   ecris("sessionStorage", AIR, { cle, a: Date.now(), l, rappels });
@@ -107,19 +97,13 @@ async function suitesDe(ids: number[]): Promise<Map<number, Suite | null>> {
   for (let i = 0; i < manque.length; i += 50) {
     const lot = manque.slice(i, i + 50);
     const r = await anilist(
-      `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id relations{edges{relationType node{id type format status episodes startDate{year month day} title{english romaji} coverImage{extraLarge} bannerImage}}}}}}`,
+      `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id ${CHAMPS_SUITE}}}}`,
       { ids: lot },
     );
     if (!r) break;
     for (const id of lot) tout[id] = { a: Date.now(), s: null };
     for (const m of r.Page?.media ?? []) {
-      // Une vraie saison : ni film recapitulatif, ni OVA.
-      const n = m.relations?.edges?.find((e: any) => e?.relationType === "SEQUEL" && e.node?.type === "ANIME" && ["TV", "TV_SHORT", "ONA"].includes(e.node.format))?.node;
-      if (n)
-        tout[m.id].s = {
-          oeuvre: { id: n.id, titre: { english: n.title?.english, romaji: n.title?.romaji }, affiche: n.coverImage?.extraLarge ?? null, banniere: n.bannerImage ?? null },
-          fiche: { statut: n.status, episodes: n.episodes ?? null, sortis: null, debut: date(n.startDate) },
-        };
+      if (tout[m.id]) tout[m.id].s = lisSuite(m);
     }
   }
   if (manque.length || Object.keys(vieux).length !== Object.keys(tout).length) ecris("localStorage", SUITES, tout);
@@ -166,8 +150,7 @@ export async function computeNotifications(entrees = entreesLocales(), maintenan
   prochaineSortie = prochaine(air, maintenant);
   heuresRappels = air.rappels;
   for (const s of suivis) s.sortLe = air.rappels[s.oeuvre.id] ?? null;
-  /* L'heure est passee, AniList n'a pas encore tourne la page : l'episode est sorti. */
-  const fiches = new Map(air.l.map(([id, f, , p]) => [id, p && p[1] <= maintenant ? { ...f, sortis: p[0] } : f]));
+  const fiches = new Map(air.l.map(([id, f, , p]) => [id, aJour(f, p, maintenant)]));
   const banniere = new Map(air.l.map(([id, , b]) => [id, b]));
   const notes = faits({ entrees, suivis, fiches, suites, reglages, maintenant });
   for (const n of notes) if (n.oeuvre && !n.oeuvre.banniere) n.oeuvre = { ...n.oeuvre, banniere: banniere.get(n.oeuvre.id) ?? null };

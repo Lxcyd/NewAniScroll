@@ -1,12 +1,12 @@
 # Notifications
 
 Une notification = un fait nouveau, sur un animé qui concerne la personne, avec quelque chose à
-faire. État : **socle, cloche et rappels faits** ; l'envoi automatique, site fermé, reste à faire.
+faire. État : **socle, cloche, rappels et envoi automatique faits**.
 
 ## Ce qui prévient
 
 Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
-`tools/checks/check-notifs.ts` ; l'envoi automatique reprendra le même module. Réglages :
+`tools/checks/check-notifs.ts` ; l'envoi automatique applique le même module. Réglages :
 [notifPrefs.ts](../lib/prefs/notifPrefs.ts).
 
 | Alerte | D'office |
@@ -43,8 +43,6 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
   identifiant interne, son nom relu dans la base des comptes à l'affichage.
 - La carte **Bienvenue** (le « 1 » de la première visite) appartient à l'appareil, jamais au compte.
 - **Toute clé `aniscroll:ici:*` reste sur l'appareil** : la synchro du compte l'ignore.
-- L'appui sur une alerte : le service worker note l'adresse (`aniscroll-appui`), la page la lit à son
-  réveil. iOS peut geler l'app avant que le message n'arrive.
 - Remplir la cloche du seul compte inscrit : `tools/notifs/remplis.ts cloche`, `alertes 8` ou `images`.
 
 ## Le panneau de droite (PC)
@@ -73,6 +71,32 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
   ([Reglages](../components/settings/Reglages.tsx)).
 - **La molette n'y fait jamais défiler la page**, même quand la liste tient sans barre.
 
+- **Plein écran** ([plein.ts](../lib/notifications/plein.ts)) : le contenu bouge **avec** le panneau, sur la même courbe ;
+  la dernière image est déjà le panneau posé, donc ni saut ni fondu (25/12/2026, Luc). Cartes ×1,5 (`GROSSI`, la
+  même valeur que le `zoom` de globals.css), **deux par ligne au plus**.
+
+## Toute notification part aussi aux appareils
+
+- **Un seul chemin : `alerte()`** ([alerte.ts](../lib/notifications/alerte.ts)). Ne jamais appeler `pousseA` pour une
+  notification rangée dans la boîte. `boite.pousse_le` est pris d'abord : jamais deux alertes pour la même.
+- Pas d'alerte : déjà lue, enlevée, genre éteint, vieille de 36 h, ou appareil qui vient de la montrer (`sauf`).
+  Plus de 3 à la fois : une seule alerte les groupe.
+- **Site ouvert** : la page range la sortie, l'API alerte les autres appareils. **Amis et essais** : aussitôt.
+- **Site fermé** : la page dépose un résumé de la liste ([suivi.ts](../lib/db/suivi.ts) : statut, vus, date, réglages ;
+  ni nom, ni titre), si un appareil du compte reçoit des alertes. La tâche `rappels.yml` lui applique les règles de
+  la cloche ([envoiSuivis.ts](../lib/notifications/envoiSuivis.ts)). AniList muet : on attend le passage suivant.
+- Premier résumé : tout ce que la cloche contient est « déjà dit ». D'où l'ordre, dans la page : la boîte, puis le résumé.
+- Tests : `tools/checks/check-alertes.ts`, et `SEUL=alertes` dans `boite.mjs`.
+
+## L'appui sur une alerte
+
+- **Il ouvre la cloche sur cette carte**, éclairée un instant, par-dessus la page en cours (`ouvreSur`,
+  [cloche.ts](../lib/notifications/cloche.ts)). Seul le **bouton** de l'alerte mène à l'épisode.
+- Trois chemins, car iOS gèle l'app : le message du service worker, sa note (`aniscroll-appui`), l'adresse `/en?notif=<clé>`.
+  Le même appui dit deux fois ne compte qu'une fois.
+- La carte n'est pas encore là : on l'attend, et on relit le compte. Remplacée par une plus récente : on montre celle-ci.
+- Tests : `tools/checks/check-sw.mjs`, et `SEUL=vise` dans `boite.mjs`.
+
 ## « Ajouter un rappel »
 
 - Vaut pour **l'épisode affiché**, puis s'éteint. Part même si « Nouveaux épisodes » est coupé, et pour le
@@ -92,7 +116,8 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - **« Envoyer une vraie alerte »** : l'API rend la notification et la page la range tout de suite (`essaieAlerte`).
   Une alerte reçue pendant que la page dormait est gardée par le service worker (`/__recues`) et lue au réveil :
   l'iPhone gèle la page, le message ne lui parvenait jamais.
-- Réglages → Notifications → « Tester » : genre, une ou trois, remplir, effacer. Sans compte ni alerte allumée.
+- Réglages → Notifications → « Tester » : genre, une ou trois, remplir, effacer. Sans compte ni alerte allumée. Une ou
+  trois partent aussi aux appareils allumés, celui-ci compris.
 - **Images** : AniList en direct (wsrv.nl le refuse, jusqu'à 8 s perdues par image), affiche moyenne de 40 Ko.
 
 ## La fenêtre « Activer »
@@ -105,7 +130,7 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - Un appareil **déconnecté de force** (Réglages → Compte) ne reçoit plus rien : `sessions.push_id` relie
   la connexion à son abonnement ([lib/auth/sessions.ts](../lib/auth/sessions.ts)).
 
-## Reste à faire (envoi automatique)
+## Reste à faire
 
 Épisode réellement disponible dans la langue choisie, heures calmes 23 h – 8 h, 5 alertes par jour au
 plus, résumé du soir, réglage par animé, invitations d'amis, VF, reports.

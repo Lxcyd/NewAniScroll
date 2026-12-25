@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { getLang } from "@/lib/i18n/languagePref";
 import { ajoute, arrivee, enleve, marqueLues } from "@/lib/notifications/boite";
+import { ouvreSur } from "@/lib/notifications/cloche";
 import { ESSAI } from "@/lib/notifications/essai";
 import { etatPush, PUSH_EVENT, reprends, siDeconnecte, verifie } from "@/lib/notifications/push";
 import type { Notif } from "@/lib/notifications/types";
@@ -17,7 +18,7 @@ const ACCUEILLI = "aniscroll:ici:accueilli";
 const sansLangue = (u: string) => u.replace(/^\/(en|fr)(?=\/|$)/, "");
 
 /** L'appui sur une alerte du systeme, note par le service worker (sw/index.js). */
-async function appuiEnAttente(): Promise<{ lien: string; cle?: string } | null> {
+async function appuiEnAttente(): Promise<{ lien: string; cle?: string; menu?: boolean } | null> {
   if (!("caches" in window)) return null;
   const c = await caches.open("aniscroll-appui");
   const r = await c.match("/__appui");
@@ -60,17 +61,32 @@ export default function PushRuntime() {
         .then(appuiEnAttente)
         .then((a) => {
           if (!a) return;
+          if (a.menu && a.cle) return ouvreSur(a.cle);
           if (a.cle) marqueLues([a.cle]);
           va(a.lien);
         })
         .catch(() => {});
     };
+    /* L'app fermee s'ouvre a cette adresse (`menuDe`, textes.ts). */
+    const adresse = new URL(location.href);
+    const cle = adresse.searchParams.get("notif");
+    if (cle) {
+      adresse.searchParams.delete("notif");
+      const propre = adresse.pathname + adresse.search + adresse.hash;
+      window.history.replaceState({ ...window.history.state, as: propre, url: propre }, "", propre);
+      ouvreSur(cle);
+    }
     const recu = (e: MessageEvent) => {
       const d = e.data;
       if (d?.type === "ouvre" && typeof d.lien === "string") {
         e.ports[0]?.postMessage(1);
         suis(); // efface la note, sinon elle rejouerait l'appui au prochain retour
         va(d.lien);
+      }
+      if (d?.type === "cloche" && typeof d.cle === "string") {
+        e.ports[0]?.postMessage(1);
+        ouvreSur(d.cle); // d'abord : la note qui suit dit le meme appui
+        suis();
       }
       if (d?.type === "notif") arrivee(d.notif as Notif);
     };

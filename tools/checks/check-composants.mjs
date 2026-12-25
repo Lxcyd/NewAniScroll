@@ -27,5 +27,9 @@ for (const f of fichiers) {
   for (const re of REGLES)
     for (const m of src.matchAll(re)) ko.push(`${f}:${src.slice(0, m.index).split("\n").length} : « ${m[0]} »`);
 }
+/* Deux pertes deja arrivees (25/12/2026) : la fine transparente au repos, la fiche sans sa barre. */
+if (/::-webkit-scrollbar-thumb[^{]*\{[^}]*background:\s*(transparent|none)/.test(readFileSync("styles/scrollbar.css", "utf8"))) ko.push("styles/scrollbar.css : une barre invisible");
+for (const f of ["pages/en/anime/[...id].tsx", "pages/en/profile/[user].tsx", "components/profile/LocalProfile.tsx"])
+  if (!readFileSync(f, "utf8").includes("<PageScrollbar")) ko.push(`${f} : sa barre de page (<PageScrollbar />) a disparu`);
 console.log(ko.length ? `check-composants : ${ko.length} probleme(s). La barre de defilement vit dans styles/scrollbar.css, le curseur dans Curseur.tsx (docs/COMPOSANTS.md)\n${ko.join("\n")}` : "check-composants : OK");
 process.exit(ko.length ? 1 : 0);

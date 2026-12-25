@@ -2,6 +2,20 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 10 : tout part aussi aux appareils, l'appui ouvre la cloche, barres de retour, plein écran
+
+- **Toute notification part aussi aux appareils** (`lib/notifications/alerte.ts`, un seul chemin). Site fermé :
+  la page dépose un résumé de la liste dans la base des notifications (table `suivi`, prévue depuis le lot 1),
+  la tâche des rappels lui applique les règles de la cloche. `boite.pousse_le` empêche la double alerte.
+- **L'appui sur une alerte ouvre la cloche sur sa carte**, pas l'animé. Trois chemins, à cause d'iOS qui gèle l'app :
+  message, note, adresse `?notif=`.
+- **Les barres de défilement avaient disparu, par notre faute** : la fine rendue transparente au repos au lot 9, celle
+  de la fiche retirée par `d176c896` en refaisant le panneau. Les deux sont maintenant tenues par `check-composants`.
+- **Plein écran** (`lib/notifications/plein.ts`) : on mesure les deux mises en page, puis on anime de l'une à l'autre.
+  Les cartes par `transform` (la grande carte est la petite × 1,5, donc l'arrivée est exacte) ; les réglages par leur
+  vraie largeur, parce que le texte y change de ligne.
+- **Piège** : dans un élément à `zoom`, `getBoundingClientRect` n'a pas le même sens partout. Ne mesurer que ses parents.
+
 ## 2026-12-25 — Lot 9 : la cloche sonne, plein écran, un seul curseur
 
 - **Plus de pop-up d'arrivée** : la cloche se balance, la pastille rebondit (`useSonne`). Essais sans étiquette ni

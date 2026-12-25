@@ -69,7 +69,8 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       const doc = document.documentElement;
       const pageMax = doc.scrollHeight - window.innerHeight;
       const full = window.innerHeight - TOP - BOTTOM;
-      const foot = document.querySelector("footer");
+      // Pas celui de la page figee sous une fiche en pop-up.
+      const foot = [...document.querySelectorAll("footer")].find((f) => f.getClientRects().length && !f.closest('[data-fige],[data-gardee],[aria-hidden="true"]'));
       const footTop = foot ? foot.getBoundingClientRect().top + window.scrollY : doc.scrollHeight;
       const max = Math.max(0, Math.min(pageMax, footTop - FOOT_GAP - (TOP + full)));
       const h = Math.min(full, Math.max(MIN_THUMB, (full * window.innerHeight) / (max + window.innerHeight)));
@@ -86,7 +87,9 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       /* Peu à faire défiler (un onglet presque vide) : pas de barre. Une
          poignée de plus de 60 % du rail n'apprend rien et encombre (27/11,
          Luc) ; la molette, elle, marche toujours. */
-      if (max <= 0 || h > full * 0.6) {
+      /* Une fiche en pop-up sur un profil : deux barres, celle du dessus seulement. */
+      const dessous = [...document.querySelectorAll("body > .as-page-rail")].at(-1) !== r;
+      if (dessous || max <= 0 || h > full * 0.6) {
         r.style.display = "none";
         return;
       }

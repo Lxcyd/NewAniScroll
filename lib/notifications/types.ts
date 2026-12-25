@@ -79,6 +79,8 @@ export type Charge = {
   titre: string;
   corps: string;
   lien: string;
+  /** La cloche, ouverte sur cette carte : l'appui sur l'alerte. */
+  menu?: string;
   /** Un nouvel envoi de meme etiquette remplace l'ancien au lieu de s'empiler. */
   tag: string;
   icone?: string;

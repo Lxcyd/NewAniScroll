@@ -83,7 +83,7 @@ jobs:
         run: npx --yes tsx tools/checks/check-notifs.ts
 
       - name: L'envoi des rappels d'episode (lib/notifications/envoiRappels.ts)
-        run: npx --yes tsx tools/checks/check-rappels.ts
+        run: npx --yes tsx tools/checks/check-rappels.ts && npx --yes tsx tools/checks/check-alertes.ts && node tools/checks/check-sw.mjs
 
       - name: Synchronisation entre deux appareils (lib/list/cloudSync.ts)
         # Echoue si une copie perimee peut de nouveau effacer l'ajout d'un autre

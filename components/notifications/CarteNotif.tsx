@@ -175,7 +175,7 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, acti
       ) : (
         onAppui && <button type="button" onClick={onAppui} aria-label={`${titre}. ${m.phrase}`} data-ouvre="" className={partout} />
       )}
-      <span className="pointer-events-none absolute inset-0 z-[4] rounded-2xl" style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.1)" : `inset 0 0 0 1px ${c}73` }} />
+      <span data-bord="" className="pointer-events-none absolute inset-0 z-[4] rounded-2xl" style={{ boxShadow: lu ? "inset 0 0 0 1px rgba(255,255,255,.1)" : `inset 0 0 0 1px ${c}73` }} />
     </div>
   );
 }

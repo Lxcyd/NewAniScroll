@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { idIci } from "./push";
 import { GENRES, type Filtre, type Notif } from "./types";
 
 /**
@@ -216,6 +217,14 @@ function programme() {
   if (minuteur) clearTimeout(minuteur);
   minuteur = setTimeout(() => void envoie(), ENVOI_MS);
 }
+/** Tout ce qui attend, maintenant. */
+export async function envoieTout() {
+  if (minuteur) clearTimeout(minuteur);
+  for (let i = 0; i < 4 && (enVol || lis().lignes.some((l) => l.sale)); i++) {
+    if (enVol) await new Promise((ok) => setTimeout(ok, 400));
+    await envoie();
+  }
+}
 async function envoie(adieu = false): Promise<void> {
   const e = lis();
   if (ferme || (enVol && !adieu) || !e.uid || !e.jusque) return;
@@ -223,7 +232,8 @@ async function envoie(adieu = false): Promise<void> {
   if (!lot.length) return;
   enVol = true;
   try {
-    const r = await poste({ lignes: lot.map((l) => ({ cle: l.n.cle, lu: l.n.luLe ?? null, retire: l.retire ?? null, ...(l.sale === 2 ? { n: l.n } : {}) })) }, adieu);
+    const ici = idIci();
+    const r = await poste({ ...(ici ? { appareil: ici } : {}), lignes: lot.map((l) => ({ cle: l.n.cle, lu: l.n.luLe ?? null, retire: l.retire ?? null, ...(l.sale === 2 ? { n: l.n } : {}) })) }, adieu);
     if (r.status === 503) ferme = true;
     // Un refus (400) reviendrait a chaque fois : on ne garde que ce qu'une panne a arrete.
     if (r.status >= 500 || r.status === 429 || r.status === 401) return;

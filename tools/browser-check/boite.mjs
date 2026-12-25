@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -421,10 +421,17 @@ const parties = {
         await t.clicPC("document.querySelector('.as-volet[data-la] [data-plein-ecran]')");
         await dors(900);
         const pl = await t.lis("(()=>{const p=document.querySelector('.as-panneau').getBoundingClientRect(),c=[...document.querySelectorAll('.as-volet[data-la] [data-ligne]')].map(e=>Math.round(e.getBoundingClientRect().left));return {l:p.left,w:p.width,cols:new Set(c).size,corps:document.body.getBoundingClientRect().right,images:window.__c.length}})()");
-        v("plein ecran : toute la fenetre, en colonnes, la page dessous ne bouge pas", pl.l === 0 && pl.w === 1600 && pl.cols >= 2 && pl.corps === 1110 && pl.images > 5, pl);
+        v("plein ecran : toute la fenetre, deux colonnes au plus, la page dessous ne bouge pas", pl.l === 0 && pl.w === 1600 && pl.cols === 2 && pl.corps === 1110 && pl.images > 5, pl);
         if (photos) await t.photo(join(photos, "plein-notifs.png"));
+        /* La derniere image de l'animation est deja le panneau : rien ne saute (25/12/2026, Luc). */
+        const ou = "[...document.querySelectorAll('.as-volet[data-la] :is([data-place],h2,[data-ferme],[data-efface])')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top]}).filter(r=>r[1]>0&&r[1]<innerHeight)";
         await t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await t.lis("document.getAnimations().filter(a=>a.effect.getTiming().duration===440).forEach(a=>{a.pause();a.currentTime=439.9})");
+        const [enFin, encore] = [await t.lis(ou), await t.lis("document.documentElement.hasAttribute('data-panneau-plein')")];
+        await t.lis("document.getAnimations().filter(a=>a.effect.getTiming().duration===440).forEach(a=>a.play())");
         await dors(900);
+        const pose = await t.lis(ou);
+        v("plein ecran : a la fermeture, tout est deja a sa place", encore && enFin.length === pose.length && enFin.every((p, i) => Math.abs(p[0] - pose[i][0]) < 2 && Math.abs(p[1] - pose[i][1]) < 2), [enFin.slice(0, 5), pose.slice(0, 5)]);
         v("plein ecran : Echap revient au panneau", await t.lis("!!document.querySelector('.as-panneau[data-ouvert]')&&document.querySelector('.as-panneau').offsetWidth===490&&!document.documentElement.hasAttribute('data-panneau-plein')"));
         await t.lis("window.__cs=1");
         /* Reglages : le volet glisse, puis plein ecran avec le sommaire a gauche. */
@@ -683,6 +690,79 @@ const parties = {
     await Promise.all([invite(true), invite(false), fiche(), recopie()]);
   },
 
+  /* L'appui sur une alerte : la cloche s'ouvre sur sa carte, la page ne change pas. */
+  async vise() {
+    const un = async (pc) => {
+      const q = pc ? "pc" : "tel";
+      const t = await ouvre(3, { pc });
+      const etat = (cle) => t.lis(`(()=>{const e=document.querySelector('[data-ligne="${cle}"]'),b=e?.closest('[data-defile]')?.getBoundingClientRect()??{top:0,bottom:innerHeight},r=e?.getBoundingClientRect();return {ouverte:!!document.querySelector('${pc ? ".as-panneau[data-ouvert] [data-cloche]" : ".as-sheet [data-cloche]"}'),visee:!!e?.matches('[data-visee]'),vue:!!r&&r.top>=b.top-1&&r.bottom<=b.bottom+1,ici:location.pathname+location.search}})()`);
+      const juge = async (quoi, cle, ici) => {
+        await t.attends(`document.querySelector('[data-ligne="${cle}"][data-visee]')`, 15000).catch(() => {});
+        await dors(1300);
+        const e = await etat(cle);
+        v(`${q} : ${quoi}`, e.ouverte && e.visee && e.vue && ici.test(e.ici), e);
+      };
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await dors(1500);
+        const cles = await t.lis("(()=>{const vus=new Set();return JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>{if(l.retire||!l.n.oeuvre?.id||vus.has(l.n.oeuvre.id))return false;vus.add(l.n.oeuvre.id);return true}).map(l=>l.n.cle)})()");
+        const [bas, milieu] = [cles.at(-2), cles[Math.floor(cles.length / 2)]];
+        /* L'app fermee s'ouvre a l'adresse de l'alerte. */
+        await t.va(`${BASE}/en?notif=${encodeURIComponent(bas)}`);
+        await juge("app fermee : la carte du bas, l'adresse nettoyee", bas, /^\/(en|fr)?\/?$/);
+        if (photos) await t.photo(join(photos, `vise-${q}.png`));
+        /* Pendant une lecture : un message du service worker. */
+        await t.va(`${BASE}/en/anime/21`);
+        await t.pret();
+        await dors(2500);
+        const ici = await t.lis("location.pathname");
+        await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'cloche',cle:${JSON.stringify(milieu)}},ports:[new MessageChannel().port1]}))`);
+        await juge("site ouvert : par-dessus la page, qui ne change pas", milieu, new RegExp(`^${ici}`));
+        /* Deja ouverte, une autre alerte ; la page dormait et lit la note a son reveil. */
+        await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en',menu:true,cle:${JSON.stringify(bas)},t:Date.now()})))).then(()=>window.dispatchEvent(new Event('focus')))`);
+        await juge("cloche deja ouverte, app reveillee : elle va a l'autre carte", bas, new RegExp(`^${ici}`));
+        v(`${q} : vise, aucune exception`, !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
+      } finally { await t.ferme(); }
+    };
+    await Promise.all([un(true), un(false)]);
+  },
+
+  /* Ce qui est calcule ou essaye ici part aux appareils : la colonne `pousse_le` le dit. */
+  async alertes() {
+    const ajoute = (id, actif = 1) => db.execute({ sql: "INSERT OR REPLACE INTO appareils (id,user_id,adresse,p256dh,auth,origine,nom,sorte,langue,actif,cree_le,vu_le) VALUES (?,'boite-10','https://localhost:1/x','p','a','http://localhost','x','pc','fr',?,?,?)", args: [id, actif, Date.now(), Date.now()] });
+    const pousse = async (cle) => (await db.execute({ sql: "SELECT pousse_le FROM boite WHERE user_id='boite-10' AND cle=?", args: [cle] })).rows[0]?.pousse_le ?? null;
+    const l = (cle) => ({ cle, lu: null, retire: null, n: { genre: "episode", creeLe: Date.now(), ep: 1, oeuvre: { id: 1, titre: { romaji: "A" } } } });
+    const suivi = { action: "suivi", pref: "romaji", reglages: { newEpisode: true, recentDays: 30 }, liste: { 1: [0, 5, 0] } };
+    await db.execute("DELETE FROM suivi WHERE user_id LIKE 'boite-%'");
+    v("sans appareil : aucun resume garde", (await poste(10, suivi)).d?.garde === false && !(await db.execute("SELECT 1 FROM suivi WHERE user_id='boite-10'")).rows.length);
+    await ajoute("a".repeat(32));
+    await poste(10, { lignes: [l("episode:1:1")] });
+    await dors(500);
+    v("premiere cloche : rien ne part", (await pousse("episode:1:1")) === null);
+    v("un appareil : le resume est garde", (await poste(10, suivi)).d?.garde === true);
+    const base = JSON.stringify((await db.execute("SELECT * FROM suivi WHERE user_id='boite-10'")).rows);
+    v("ni nom ni adresse dans le resume", !/Boite10|@/.test(base), base);
+    await poste(10, { lignes: [l("episode:1:2")] });
+    await dors(900);
+    v("une sortie rangee ensuite part", (await pousse("episode:1:2")) > 0);
+    v("resume illisible : refuse", (await poste(10, { action: "suivi", liste: [] })).s === 400);
+    const e = await poste(10, { action: "essais", famille: "episode", combien: 1, sauf: [], depuis: 0 });
+    await dors(900);
+    v("un essai part", (await pousse(e.d.boite.lignes.find((x) => x.cle.startsWith("test:")).cle)) > 0);
+    /* La page depose le resume d'elle-meme. */
+    const t = await ouvre(10, { pc: true });
+    try {
+      await db.execute("DELETE FROM suivi WHERE user_id='boite-10'");
+      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.getItem('aniscroll:localList')||localStorage.setItem('aniscroll:localList',JSON.stringify({21:{mediaId:21,status:'CURRENT',progress:1100,title:{romaji:'ONE PIECE'},updatedAt:Date.now()}}))" });
+      await t.va(`${BASE}/en`);
+      let r;
+      for (let i = 0; i < 40 && !r; i++) { await dors(500); r = (await db.execute("SELECT donnees FROM suivi WHERE user_id='boite-10'")).rows[0]; }
+      v("la page depose la liste", !!r && JSON.parse(r.donnees).liste["21"]?.join() === "0,1100,0", r?.donnees);
+    } finally { await t.ferme(); }
+    await db.execute("DELETE FROM appareils WHERE user_id='boite-10'");
+  },
+
   /* Essais, animation d'arrivee, pastille ; reglages dans le panneau ; molette ; rappel. */
   async essais() {
     const non = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.filter(l=>!l.n.luLe&&!l.retire).length";
@@ -797,6 +877,9 @@ const parties = {
         const vu = await t.attends("document.querySelector('[data-pastille]')", 8000);
         v("les genres se voient", (await t.lis("getComputedStyle(document.querySelector('[data-famille=ami]')).opacity")) === "1");
         v("tel, sans compte ni alerte : l'essai arrive, pastille", vu && (await t.lis("location.pathname.includes('settings')")), [vu, await t.lis("location.href")]);
+        // La pastille peut n'etre encore que celle de l'accueil.
+        await t.attends("JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.some(l=>l.n.test)", 8000);
+        await dors(400);
         const avant = +(await t.lis("document.querySelector('[data-pastille]').innerText"));
         await t.lis(SONNE);
         await t.clic("document.querySelector('[data-essai=un]')");

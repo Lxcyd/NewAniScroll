@@ -88,6 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-25 — **Lot 10** : toute notification part aussi aux appareils (site fermé compris), l'appui ouvre la cloche sur sa carte, barres de défilement de retour, plein écran qui suit → [mobile](mobile.md)
 - 2026-12-25 — **Lot 9** : la cloche sonne au lieu d'une pop-up, vraie alerte rangée aussitôt, panneau en plein écran, `Curseur` et barre du profil partout → [mobile](mobile.md)
 - 2026-12-25 — **Lot 8** : images AniList en direct (wsrv.nl les refuse), animation d'arrivée, rappels site fermé, réglages dans le panneau de droite, `docs/COMPOSANTS.md` et une seule barre de défilement
 - 2026-12-25 — **Lot 7** : le panneau s'anime même animations coupées, « durée · Sub/VF · date », appui long sans effet, tache floue retirée

@@ -24,7 +24,10 @@ variante, on l'ajoute au composant.
 
 - **Un seul style, celui du profil** : blanc discret, plus clair au survol, encore plus quand on la
   tient. **Jamais rose.** Couleurs : `--as-barre`, `--as-barre-survol`, `--as-barre-tenue`.
-- **Invisible au repos** : elle apparaît au défilement ou sous la souris.
+- **La fine est toujours visible** : pâle au repos (`--as-barre-repos`), plus claire quand la souris est sur sa
+  liste. Jamais transparente (25/12/2026, Luc : « plein de scroll bars ont disparu »). L'épaisse, elle, apparaît au
+  défilement ou sous la souris.
+- **La fiche d'un animé a l'épaisse**, en pop-up comme en pleine page.
 - **Épaisse** (6 px, 8 au survol) : `<PageScrollbar />` pour une page entière, `<BarreListe />` pour un panneau de
   droite (posée juste après ce qui défile, qui porte `scrollbar-hide`).
 - **Fine** (4 px, 6 au survol) pour un menu, une liste : **rien à écrire**, elle est d'office.
@@ -70,6 +73,7 @@ variante, on l'ajoute au composant.
 - La page se resserre à côté. Largeur réglable, retenue : 490 px d'office, 730 au plus,
   jamais plus de la moitié de l'écran. Double-clic sur la poignée : 490.
 - D'un menu à l'autre, un volet glisse à la place de l'autre (`.as-volet`).
+- **Le contenu bouge avec lui** ([plein.ts](../lib/notifications/plein.ts)), jamais un fondu à la fin ; cartes ×1,5, deux par ligne au plus.
 - **Plein écran** (à l'essai) : `BoutonPlein`, à gauche de la croix. La page dessous ne bouge pas ; Échap, ou suivre
   un lien, revient au panneau.
 - Curseur dedans : **la page ne défile jamais**, même si le contenu tient sans barre (`molette`, PanneauPC).
