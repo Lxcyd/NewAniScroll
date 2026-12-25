@@ -19,16 +19,17 @@ export type Resultat = "ok" | "parti" | "echec";
 
 /**
  * iPhone, iPad : le format d'Apple (« Declarative Web Push », iOS 18.4). iOS ouvre `navigate` lui-meme :
- * quand l'app dort, il ne dit pas au service worker qu'on a touche l'alerte (WebKit 268797).
- * `mutable` : le service worker la voit quand meme passer, notre contenu est dans `data`. Un iOS plus
- * ancien lui donne le tout tel quel (sw/index.js lit les deux).
+ * quand l'app tourne deja, il ne dit pas au service worker qu'on a touche l'alerte (WebKit 268797).
+ * Sans `mutable` : iOS l'affiche seul, notre code n'y touche plus. Il ne garde alors que l'etiquette,
+ * pas `data` (`toNotificationData`, NotificationPayload.cpp) : elle porte la cle, que la page relit
+ * (arbitre.ts). Un iOS plus ancien donne le tout au service worker (sw/index.js).
  */
 export function corpsDe(c: Pick<Cible, "sorte" | "origine" | "vu_le">, charge: Charge): object {
   if (c.sorte !== "ios" || Number(c.vu_le) < APPLE_DEPUIS || !c.origine?.startsWith("https://")) return charge;
   return {
     web_push: 8030,
-    mutable: true,
-    notification: { title: charge.titre || "AniScroll", body: charge.corps, navigate: new URL(charge.lien, c.origine).href, tag: charge.tag, data: charge },
+    ...(charge.pastille ? { app_badge: charge.pastille } : {}),
+    notification: { title: charge.titre || "AniScroll", body: charge.corps, navigate: new URL(charge.lien, c.origine).href, tag: charge.cle, data: { ...charge, tag: charge.cle } },
   };
 }
 

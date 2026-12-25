@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import ResetWidgetsButton, { FadeSwap, popIn } from "@/components/profile/ResetWidgetsButton";
 import { useTranslation } from "react-i18next";
 import { isSessionRevoked, staleSession } from "@/lib/auth/sessionVersion";
-import { areFriends } from "@/lib/auth/friends";
+import { areFriends, relation } from "@/lib/auth/friends";
 import { visibilityOf } from "@/lib/profile/visibility";
 import { getServerSession } from "next-auth";
 import { useSession } from "next-auth/react";
@@ -197,6 +197,8 @@ type Props = {
   /** Set when the profile is private and the viewer isn't its owner. */
   locked?: boolean;
   friendTag?: string | null;
+  /** Profil privé, mais cette personne t'a envoyé une demande : de quoi y répondre. */
+  demandeTag?: string | null;
   viewedName?: string;
   /** Le visiteur a mis la musique du profil en pause une fois (cookie) : le
    *  lecteur YouTube est alors rendu SANS `autoplay`. */
@@ -221,7 +223,7 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : use
  *  d'autre ; `tag` = de quoi proposer la demande d'ami. Hors de
  *  ProfileView : le serveur n'envoie alors AUCUNE donnée du profil, et ses hooks
  *  plantaient dessus (`stats.episodes`, 29/11/2026). */
-function LockedProfile({ tag, name }: { tag?: string | null; name?: string }) {
+function LockedProfile({ tag, demande, name }: { tag?: string | null; demande?: string | null; name?: string }) {
   const { t } = useTranslation();
   return (
     <>
@@ -252,6 +254,10 @@ function LockedProfile({ tag, name }: { tag?: string | null; name?: string }) {
           <div className="mt-6 flex justify-center">
             <FriendButton tag={tag} />
           </div>
+        ) : demande ? (
+          <div className="mt-6 flex justify-center">
+            <FriendButton tag={demande} recue />
+          </div>
         ) : null}
       </div>
     </>
@@ -261,7 +267,7 @@ function LockedProfile({ tag, name }: { tag?: string | null; name?: string }) {
 export default function Profile(props: Props) {
   /* Decompactees UNE fois par jeu de props (cf. lib/profile/packEntries). */
   const entries = useMemo(() => unpackEntries(props.entries), [props.entries]);
-  if (props.locked) return <LockedProfile tag={props.friendTag} name={props.viewedName} />;
+  if (props.locked) return <LockedProfile tag={props.friendTag} demande={props.demandeTag} name={props.viewedName} />;
   return (
     <ProfileView
       key={props.identity?.tag ?? "profile"}
@@ -1687,12 +1693,17 @@ export async function getServerSideProps(context: any) {
       ? !(await isSessionRevoked(session.user)) && (await areFriends(viewerId, account.id).catch(() => false))
       : false;
   if (visibility !== "public" && !isOwner && !friendAllowed) {
+    const recue =
+      visibility !== "friends" && account && viewerId && !(await isSessionRevoked(session.user))
+        ? (await relation(viewerId, account.tag).catch(() => null)) === "in"
+        : false;
     tm.flush();
     return {
       props: {
         locked: true,
         /* La demande d'ami ne se propose qu'en « amis uniquement ». */
         friendTag: visibility === "friends" && account ? account.tag : null,
+        demandeTag: recue ? account!.tag : null,
         viewedName: account?.username || anilistName || segment,
       },
     };

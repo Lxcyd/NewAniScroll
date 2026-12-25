@@ -22,11 +22,15 @@ export type Ligne = {
   retire?: number | null;
   /** Date de la derniere ecriture du serveur ; 0 = il ne la connait pas. */
   maj: number;
+  /** Alertee le (serveur). */
+  pousse?: number | null;
+  /** Calculee sur cet appareil le : une alerte partie apres ne lui est pas venue. */
+  ici?: number;
   /** Pas encore envoye : 1 = lu ou enleve, 2 = la notification elle-meme. */
   sale?: 1 | 2;
 };
 /** Ce que rend le serveur : seulement les lignes qui ont bouge. */
-export type Recu = { jusque: number; lignes: { n: Notif | null; cle: string; retire: number | null; maj: number }[] };
+export type Recu = { jusque: number; lignes: { n: Notif | null; cle: string; retire: number | null; pousse?: number | null; maj: number }[] };
 type Etat = { uid: string | null; jusque: number; lignes: Ligne[] };
 
 const VIDE: Etat = { uid: null, jusque: 0, lignes: [] };
@@ -119,12 +123,26 @@ export function recoit(r: Recu | null | undefined) {
   for (const x of r.lignes) {
     const l = par.get(x.cle);
     if (!x.n) par.delete(x.cle);
-    else if (l?.sale && l.maj) l.maj = x.maj; // change ici, pas encore parti : le plus recent gagne
-    else par.set(x.cle, { n: { ...x.n, luLe: x.n.luLe ?? l?.n.luLe ?? null }, retire: x.retire, maj: x.maj });
+    else if (l?.sale && l.maj) Object.assign(l, { maj: x.maj, pousse: x.pousse }); // change ici, pas encore parti : le plus recent gagne
+    // Refaite depuis (une nouvelle demande d'ami garde sa cle) : a lire de nouveau.
+    else par.set(x.cle, { n: { ...x.n, luLe: x.n.luLe ?? (l && l.n.creeLe >= x.n.creeLe ? l.n.luLe : null) ?? null }, retire: x.retire, maj: x.maj, pousse: x.pousse, ...(l?.ici ? { ici: l.ici } : {}) });
   }
   ecris({ ...e, jusque: r.jusque, lignes: [...par.values()] });
   programme();
 }
+/** Relire la boite seule, sans la synchro du compte : l'iPhone, au retour dans l'app. */
+export async function relis(): Promise<boolean> {
+  if (!lis().uid || ferme) return false;
+  try {
+    const r = await fetch(`/api/v2/account/notifications?boite=${lis().jusque}`);
+    if (!r.ok) return false;
+    recoit((await r.json()).boite);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /* ── Changer ── */
 function change(cles: Set<string>, f: (l: Ligne) => Ligne) {
   const e = lis();
@@ -153,7 +171,7 @@ export function ajoute(notifs: Notif[]) {
   for (const n of notifs) {
     const l = par.get(n.cle);
     if (!l) {
-      par.set(n.cle, { n, maj: 0, sale: 2 });
+      par.set(n.cle, { n, maj: 0, sale: 2, ici: Date.now() });
     }
     else if (!l.retire && !l.n.ami && (l.n.ep !== n.ep || l.n.n !== n.n)) par.set(n.cle, { ...l, n: { ...l.n, ep: n.ep, n: n.n }, sale: 2 });
     else continue;
@@ -164,10 +182,10 @@ export function ajoute(notifs: Notif[]) {
   programme();
 }
 /** Une alerte arrivee par push : le serveur l'a deja. */
-export function arrivee(n: Notif) {
+export function arrivee(n: Notif, pousse?: number) {
   const e = lis();
   if (!e.uid || !(n.genre in GENRES) || e.lignes.some((l) => l.n.cle === n.cle)) return;
-  ecris({ ...e, lignes: [{ n, maj: 1 }, ...e.lignes] });
+  ecris({ ...e, lignes: [{ n, maj: 1, pousse }, ...e.lignes] });
 }
 
 /* ── Les essais (Reglages, Notifications) ── */
@@ -189,9 +207,9 @@ const dejaEssayes = async () => {
 };
 /** « Envoyer une vraie alerte » : `envoie` la demande au serveur, qui la range ; la page la montre
     sans attendre que le systeme la lui dise (il ne le fait pas toujours, surtout l'iPhone). */
-export async function essaieAlerte<R extends { notif: Notif }>(envoie: (sauf: string[]) => Promise<R>): Promise<R> {
+export async function essaieAlerte<R extends { notif: Notif; pousse?: number }>(envoie: (sauf: string[]) => Promise<R>): Promise<R> {
   const r = await envoie(await dejaEssayes());
-  arrivee(r.notif);
+  arrivee(r.notif, r.pousse);
   return r;
 }
 export async function envoieEssais(famille: Filtre, combien: number) {
@@ -243,7 +261,7 @@ async function envoie(adieu = false): Promise<void> {
     const partis = new Set(lot);
     const apres = lis();
     if (apres.uid !== e.uid) return;
-    ecris({ ...apres, lignes: apres.lignes.map((l) => (partis.has(l) ? { n: l.n, retire: l.retire, maj: l.maj || 1 } : l)) });
+    ecris({ ...apres, lignes: apres.lignes.map((l) => (partis.has(l) ? { ...l, maj: l.maj || 1, sale: undefined } : l)) });
     if (apres.lignes.some((l) => l.sale && !partis.has(l))) programme();
   } catch {
     /* hors ligne : reste marque, repartira au prochain changement ou chargement */

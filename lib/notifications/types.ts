@@ -82,12 +82,10 @@ export type Langue = "fr" | "en";
 export type Charge = {
   titre: string;
   corps: string;
-  /** L'appui. C'est la cloche : un ancien service worker, encore sur l'appareil, ne lit que ca. */
+  /** L'appui : la page dont l'alerte parle (`adresseDe`). */
   lien: string;
-  /** La cloche, ouverte sur cette carte. */
-  menu?: string;
-  /** Le bouton de l'alerte (Android, PC) : l'episode, le profil. */
-  page?: string;
+  /** La notification, ou le groupe. */
+  cle: string;
   /** Un nouvel envoi de meme etiquette remplace l'ancien au lieu de s'empiler. */
   tag: string;
   icone?: string;

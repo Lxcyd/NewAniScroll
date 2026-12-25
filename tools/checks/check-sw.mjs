@@ -26,55 +26,62 @@ async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src,
   await lance("push", evt ?? { data: { json: () => donnees } });
   if (!fait.montre) return Object.assign(fait, { cache });
   await new Promise((ok) => setTimeout(ok, 5));
-  fait.affichees = cache.has("/__affichees") ? JSON.parse(await cache.get("/__affichees").clone().text()) : null;
   await lance("notificationclick", { action, notification: { close() {}, tag: fait.montre.tag, data: fait.montre.data } });
   fait.note = JSON.parse(await cache.get("/__appui").text());
   fait.dit = fait.dit.filter((x) => x[1].type !== "notif");
   await new Promise((ok) => setTimeout(ok, 5));
-  fait.reste = cache.has("/__affichees") ? JSON.parse(await cache.get("/__affichees").clone().text()) : null;
   return fait;
 }
-const c = { titre: "A", corps: "B", force: true, actions: [{ action: "ouvrir", title: "Regarder" }], lien: "/en?notif=episode%3A1%3A6", page: "/en/anime/watch/1/a?num=6", menu: "/en?notif=episode%3A1%3A6", notif: { cle: "episode:1:6" } };
+const CLE = "episode:1:6";
+const lien = "/en/anime/watch/1/a?num=6#n=episode%3A1%3A6";
+const plein = `https://x.example${lien}`;
+const c = { titre: "A", corps: "B", force: true, actions: [{ action: "ouvrir", title: "Regarder" }], lien, cle: CLE, notif: { cle: CLE } };
 const est = (a, b, quoi) => (n++, assert.deepEqual(JSON.parse(JSON.stringify(a)), b, quoi));
+const dit = { type: "ouvre", lien: plein, notif: c.notif };
 
 let f = await essai([], c);
-est([f.ouvert, f.note.cle, f.note.menu], [["https://x.example/en?notif=episode%3A1%3A6"], "episode:1:6", true], "app fermee : s'ouvre sur la carte");
-f = await essai([{ url: "/en/profile/x" }, { url: "/en/anime/watch/2/b?num=1", focus: true }], c);
-est([f.ouvert, f.dit], [[], [["/en/anime/watch/2/b?num=1", { type: "cloche", cle: "episode:1:6", notif: c.notif }]]], "site ouvert : la cloche, par-dessus la page qu'on regarde");
-f = await essai([{ url: "/en", gelee: true }], c);
-est([f.ouvert.length, f.note.cle], [1, "episode:1:6"], "app gelee : l'adresse et la note le disent aussi");
-f = await essai([{ url: "/en", focus: true }], c, "ouvrir");
-est([f.dit, f.note.menu], [[["/en", { type: "ouvre", lien: "https://x.example/en/anime/watch/1/a?num=6" }]], false], "le bouton de l'alerte mene a l'episode");
-f = await essai([], { ...c, menu: undefined, page: undefined, lien: "/en/anime/watch/1/a?num=6" });
-est(f.ouvert, ["https://x.example/en/anime/watch/1/a?num=6"], "une alerte d'avant : comme avant");
-f = await essai([], { ...c, menu: "https://mechant.example/?notif=x" });
-est(f.ouvert.every((u) => u.startsWith("https://x.example/")), true, "jamais hors du site");
-/* L'iPhone : jamais l'episode, quoi qu'on touche. */
-const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1";
+est([f.ouvert, f.note.lien], [[plein], plein], "app fermee : la page de l'alerte");
 for (const action of ["", "ouvrir"]) {
-  f = await essai([], c, action, IOS);
-  est([f.ouvert, f.montre.actions, f.note.notif], [["https://x.example/en?notif=episode%3A1%3A6"], [], c.notif], `iPhone, « ${action} » : la cloche, sans bouton, la carte avec`);
+  f = await essai([{ url: "/en/profile/x", focus: true }], c, action);
+  est([f.ouvert, f.dit], [[], [["/en/profile/x", dit]]], `site ouvert, « ${action} » : la page y va, sans se recharger`);
 }
-f = await essai([{ url: "/en/anime/watch/2/b?num=1", focus: true }], { ...c, page: undefined, lien: "/en/anime/watch/1/a?num=6" }, "", IOS);
-est([f.ouvert, f.dit[0][1].type], [[], "cloche"], "iPhone, alerte du lot 10 : la cloche");
-/* Le service worker d'avant le 25/12, encore sur l'appareil : il ne lit que `lien`. */
-const vieux = src.slice(0, src.indexOf('self.addEventListener("notificationclick"')).replace(/data: \{ lien.*\},/, "data: { lien: interne(c.lien), cle: c.notif && c.notif.cle },") + 'self.addEventListener("notificationclick",(e)=>{const d=e.notification.data;const l=interne(d.lien);e.waitUntil(note(l,d.cle).then(()=>ouvre(l)))});';
-f = await essai([], c, "", IOS, vieux);
-est(f.ouvert, ["https://x.example/en?notif=episode%3A1%3A6"], "ancien service worker, app fermee : la cloche aussi");
-f = await essai([{ url: "/en/profile/x", focus: true }], c, "", IOS, vieux);
-est(f.dit, [["/en/profile/x", { type: "ouvre", lien: "https://x.example/en?notif=episode%3A1%3A6" }]], "ancien service worker, app ouverte : la page recoit l'adresse de la cloche");
-/* Le format d'Apple (envoi.ts, corpsDe) : iOS 18.4 donne l'alerte et `data` vide ; avant, le tout tel quel. */
-const ct = { ...c, tag: "episode:1" };
-const navigate = "https://x.example/en?notif=episode%3A1%3A6";
-const apple = { web_push: 8030, mutable: true, notification: { title: "A", body: "B", navigate, tag: ct.tag, data: ct } };
-for (const [quoi, evt] of [["iOS 18.4", { data: null, notification: apple.notification }], ["iOS d'avant", { data: { json: () => apple } }]]) {
+f = await essai([{ url: "/en/anime/watch/2/b?num=1", focus: true }], c);
+est([f.ouvert, f.dit], [[plein], []], "PC : une video en cours n'est pas remplacee");
+f = await essai([{ url: "/en/anime/watch/2/b?num=1", focus: true }, { url: "/en" }], c);
+est(f.dit.map((x) => x[0]), ["/en"], "PC : l'autre onglet y va");
+f = await essai([{ url: "/en" }, { url: "/en/anime/watch/1/a?num=6" }], c);
+est(f.dit.map((x) => x[0]), ["/en/anime/watch/1/a?num=6"], "deja sur cette page : elle, pas une autre");
+const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/142.0 Mobile Safari/537.36";
+f = await essai([{ url: "/en/anime/watch/2/b?num=1", focus: true }], c, "", ANDROID);
+est([f.ouvert, f.dit.length], [[], 1], "Android : la seule fenetre, meme en pleine lecture");
+f = await essai([{ url: "/en", gelee: true }], c);
+est([f.ouvert, f.note.lien], [[plein], plein], "app gelee : l'adresse et la note le disent aussi");
+f = await essai([], { ...c, lien: "https://mechant.example/#n=x" });
+est(f.ouvert.every((u) => u.startsWith("https://x.example/")), true, "jamais hors du site");
+/* Un groupe : la cloche, par-dessus n'importe quelle page. */
+const g = { ...c, lien: "/en?notif=episode%3A1%3A6&groupe=1", cle: "groupe:5", notif: undefined };
+f = await essai([{ url: "/en/anime/watch/2/b?num=1", focus: true }], g);
+est([f.ouvert, f.dit[0][1].lien], [[], `https://x.example${g.lien}`], "groupe : la page qu'on regarde");
+/* Une alerte du lot 13, encore affichee : son bouton disait deja la page. */
+f = await essai([], { ...c, cle: undefined, lien: "/en/anime/watch/1/a?num=6" });
+est(f.ouvert, ["https://x.example/en/anime/watch/1/a?num=6"], "une alerte sans cle : sa page");
+/* L'iPhone. */
+const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1";
+f = await essai([], c, "", IOS);
+est([f.ouvert, f.montre.actions, f.montre.navigate, f.note.notif], [[plein], [], plein, c.notif], "iPhone : la page, sans bouton, la carte avec");
+f = await essai([{ url: "/en/anime/watch/2/b?num=1", focus: true }], c, "", IOS);
+est([f.ouvert, f.dit.length], [[], 1], "iPhone : la seule fenetre");
+/* Le format d'Apple (envoi.ts, corpsDe). iOS 18.4 l'affiche sans nous ; avant, il nous donne le tout. */
+const apple = { web_push: 8030, notification: { title: "A", body: "B", navigate: plein, tag: CLE, data: { ...c, tag: CLE } } };
+for (const [quoi, evt] of [["iOS d'avant", { data: { json: () => apple } }], ["alerte `mutable` du lot 12", { data: null, notification: apple.notification }]]) {
   f = await essai([], c, "", IOS, src, evt);
-  est([f.montre.body, f.montre.tag, f.montre.navigate, f.note.cle, f.ouvert], ["B", "episode:1", navigate, "episode:1:6", [navigate]], `format d'Apple, ${quoi}`);
-  est([f.affichees.map((x) => [x.cle, x.tag]), f.reste.length], [[["episode:1:6", "episode:1"]], 1], `${quoi} : notee ; c'est la page qui l'oublie (arbitre.ts)`);
+  est([f.montre.body, f.montre.tag, f.montre.navigate, f.ouvert], ["B", CLE, plein, [plein]], `format d'Apple, ${quoi}`);
 }
+f = await essai([], c, "", IOS, src, { data: { json: () => ({ ...apple, notification: { ...apple.notification, data: undefined } }) } });
+est([f.montre.navigate, f.ouvert], [plein, [plein]], "sans notre contenu : l'adresse suffit");
 f = await essai([], c, "", IOS, src, { data: null, notification: { ...apple.notification, data: null } });
-est([f.montre, f.cache.has("/__affichees")], [null, true], "contenu illisible : celle d'iOS s'affiche, on la note");
-f = await essai([], ct);
-est([f.affichees, f.montre.navigate ?? null], [null, null], "Android et PC : rien de tout ca");
+est(f.montre, null, "contenu illisible : celle d'iOS s'affiche");
+f = await essai([], c);
+est(f.montre.navigate ?? null, null, "Android et PC : le navigateur nous laisse ouvrir");
 console.log(`check-sw : OK (${n} cas)`);
 process.exit(0);

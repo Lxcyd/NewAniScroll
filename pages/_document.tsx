@@ -1,5 +1,6 @@
 import Document, { Html, Head, Main, NextScript, type DocumentContext, type DocumentInitialProps } from "next/document";
 import { PREMIERE_IMAGE } from "@/components/notifications/Attente";
+import { APPUI_SCRIPT } from "@/lib/notifications/adresseAppui";
 import { EARLY_SOURCE_SCRIPT } from "@/lib/watch/earlySource";
 import { createServerI18n, inlineJson, SSR_GLOBAL, type I18nSnapshot } from "@/lib/i18n/ssr";
 
@@ -48,6 +49,8 @@ export default class AppDocument extends Document<Props> {
         {snap && (
           <script dangerouslySetInnerHTML={{ __html: `window.${SSR_GLOBAL}=${inlineJson(snap)}` }} />
         )}
+        {/* L'adresse d'une alerte : avant le choix de la source, elle peut demander la VF. */}
+        <script dangerouslySetInnerHTML={{ __html: APPUI_SCRIPT }} />
         {/* Premier de tout, et volontairement : il demande la video pendant que
             le bundle se telecharge, au lieu d'attendre derriere lui. Pose ici
             plutot que dans le <Head> de la page de lecture — c'est le seul
@@ -83,7 +86,7 @@ export default class AppDocument extends Document<Props> {
         ></meta>
       </Head>
       <body>
-        {/* L'app s'ouvre par une alerte : le menu gris des la premiere image. */}
+        {/* L'app s'ouvre par une alerte de groupe : le menu gris des la premiere image. */}
         <script dangerouslySetInnerHTML={{ __html: PREMIERE_IMAGE }} />
         <Main />
         <NextScript />

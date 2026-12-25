@@ -39,16 +39,14 @@ const range = (quoi, f) =>
     })
     .catch(() => {}));
 const trace = (quoi) => (SAFARI ? range("/__journal", (l) => [...l, { t: Date.now(), quoi }].slice(-40)) : null);
-/** Ce qui est affiche sur l'iPhone. Au retour dans l'app, celle qui manque est celle qu'on a touchee
-    (lib/notifications/appui.ts) : iOS ne le dit pas. */
-const affiche = (cle, tag) => (SAFARI && cle ? range("/__affichees", (l) => [...l.filter((x) => x.tag !== tag), { cle, tag, t: Date.now() }].slice(-30)) : null);
 /** Comme lib/notifications/diagnostic.ts. */
 const code = (cle) => {
   let h = 7;
   for (const c of String(cle || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return h.toString(36).slice(-4);
 };
-const cleDe = (lien) => new URL(interne(lien)).searchParams.get("notif");
+/** La cle d'une alerte, dans son adresse (`adresseDe`, textes.ts). */
+const cleDe = (lien) => decodeURIComponent((new URL(interne(lien)).hash.match(/[#&]n=([^&]+)/) || [])[1] || "");
 
 async function recoit(event) {
   let c = {};
@@ -71,7 +69,6 @@ async function recoit(event) {
     else if (prete) {
       // Contenu illisible : la sienne s'affiche telle quelle, avec la bonne adresse.
       trace("recue, contenu illisible");
-      await affiche(cleDe(prete.navigate), prete.tag || "");
       return;
     }
   }
@@ -79,7 +76,7 @@ async function recoit(event) {
      nous le donnent tel quel. */
   if (c.web_push === 8030 && c.notification) {
     const n = c.notification;
-    c = { titre: n.title, corps: n.body, lien: n.navigate, menu: cleDe(n.navigate) ? n.navigate : undefined, tag: n.tag, icone: n.icon, image: n.image, force: true };
+    c = { titre: n.title, corps: n.body, lien: n.navigate, tag: n.tag, icone: n.icon, image: n.image, force: true };
   }
   const pages = await fenetres();
   const visible = pages.filter((p) => p.visibilityState === "visible");
@@ -92,24 +89,21 @@ async function recoit(event) {
   }
   // La page ouverte montre deja sa carte.
   if (visible.length && c.notif && !c.force && !SAFARI) return;
-  trace(`recue ${code(c.menu ? cleDe(c.menu) : c.notif && c.notif.cle)} ${prete ? "format Apple" : "directe"}, ${pages.length} page(s), ${visible.length} visible(s)`);
+  trace(`recue ${code(c.cle || cleDe(c.lien))} ${prete ? "format Apple" : "directe"}, ${pages.length} page(s), ${visible.length} visible(s)`);
   await self.registration.showNotification(c.titre || "AniScroll", {
     body: c.corps || "",
     icon: c.icone || ICONE,
     badge: BADGE,
     // iOS 18.4 : il ouvre cette adresse lui-meme.
-    ...(SAFARI && c.menu ? { navigate: interne(c.menu) } : {}),
+    ...(SAFARI ? { navigate: interne(c.lien) } : {}),
     image: c.image || undefined,
     tag: c.tag || undefined,
     // Un nouvel episode remplace l'ancien, mais sonne quand meme.
     renotify: !!c.tag,
     timestamp: Date.now(),
-    // Sur iPhone et Mac, un appui n'a qu'un sens : la cloche.
     actions: SAFARI ? [] : c.actions || [],
-    data: { lien: interne(c.page || c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, notif: c.notif },
+    data: { lien: interne(c.lien), cle: c.cle || cleDe(c.lien), notif: c.notif },
   });
-  // Une fois a l'ecran : notee avant, une image lente a venir la ferait passer pour touchee.
-  await affiche(c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, c.tag || "");
 }
 
 /** La page a-t-elle pris l'adresse ? Une page gelee ou en cours de chargement ne repond pas. */
@@ -124,43 +118,32 @@ const demande = (page, message, ms) =>
     page.postMessage(message, [canal.port2]);
   });
 
-/** L'app iPhone gelee ou fermee n'entend ni le message ni l'adresse d'ouverture : elle lit
-    ceci en se reveillant (PushRuntime). */
-async function note(lien, cle, menu, notif) {
+/** Une app gelee ou fermee n'entend ni le message ni l'adresse d'ouverture : elle lit ceci en se
+    reveillant (lib/notifications/appui.ts). */
+async function note(lien, notif) {
   const c = await caches.open("aniscroll-appui");
-  await c.put("/__appui", new Response(JSON.stringify({ lien, cle, menu, notif, t: Date.now() })));
+  await c.put("/__appui", new Response(JSON.stringify({ lien, notif, t: Date.now() })));
 }
 
-async function ouvre(lien) {
+const DOIGT = SAFARI || /android/i.test(self.navigator.userAgent);
+/** La page de l'alerte. Le site ouvert y va sans se recharger ; sur PC, une video en cours n'est jamais
+    remplacee. Un groupe ouvre la cloche par-dessus la page, donc n'importe laquelle convient. */
+async function ouvre(lien, notif) {
   const pages = await fenetres();
-  // Une page deja a la bonne adresse d'abord ; jamais remplacer une video en cours sur PC.
-  const libre =
-    pages.find((p) => p.url === lien) ||
-    pages.find((p) => !p.url.includes("/anime/watch/")) ||
-    (SAFARI ? pages[0] : undefined);
-  if (libre) {
-    const page = await libre.focus().catch(() => libre);
-    if (page.url === lien || (await demande(page, { type: "ouvre", lien }, 1500))) return;
-  }
+  const partout = DOIGT || /[?&]groupe=/.test(lien);
+  const sans = (u) => u.split("#")[0];
+  const l = partout ? pages : pages.filter((p) => sans(p.url) === sans(lien) || !p.url.includes("/anime/watch/"));
+  const page = l.find((p) => sans(p.url) === sans(lien)) || l.find((p) => p.focused) || l.find((p) => p.visibilityState === "visible") || l[0];
+  // Trois secondes : une app gelee se reveille, et lit la note si le message s'est perdu.
+  if (page && (await demande(await page.focus().catch(() => page), { type: "ouvre", lien, notif }, 3000))) return;
   await self.clients.openWindow(lien);
-}
-
-/** La cloche, sur cette carte, par-dessus la page en cours : elle ne change pas. Trois secondes pour
-    repondre : une app gelee se reveille, et lit la note si le message s'est perdu. */
-async function ouvreCloche(menu, cle, notif) {
-  const pages = await fenetres();
-  const page = pages.find((p) => p.focused) || pages.find((p) => p.visibilityState === "visible") || pages[0];
-  if (page && (await demande(await page.focus().catch(() => page), { type: "cloche", cle, notif }, 3000))) return;
-  await self.clients.openWindow(menu);
 }
 
 self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  trace(`appui signale ${code((event.notification.data || {}).cle)}`);
   const d = event.notification.data || {};
+  trace(`appui signale ${code(d.cle)}`);
   const lien = interne(d.lien);
-  // Le bouton de l'alerte fait ce qu'il dit ; le reste ouvre la cloche.
-  const menu = d.menu && d.cle && (SAFARI || event.action !== "ouvrir") ? d.menu : null;
-  event.waitUntil(note(menu || lien, d.cle, !!menu, d.notif).catch(() => {}).then(() => (menu ? ouvreCloche(menu, d.cle, d.notif) : ouvre(lien))));
+  event.waitUntil(note(lien, d.notif).catch(() => {}).then(() => ouvre(lien, d.notif)));
 });

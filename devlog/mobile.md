@@ -10,6 +10,23 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 - **Pas expliqué** : signalé comme « ça défile quelques instants puis plus » ; au banc, bloqué dès le premier geste.
 - **Leçon** : aucun banc ne vérifiait qu'une page défile. `mobile-gestes.mjs` a maintenant `defile`.
 
+## 2026-12-25 — Lot 14 : l'alerte mène à sa page, même app déjà ouverte
+
+- **« Une fois sur cinq » sur iPhone.** Le secours du lot 13 lisait les notes du service worker. Une page déjà ouverte ne
+  les voit pas avant d'être rechargée (WebKit 282935). Rejoué au banc en les cachant : 8 échecs, rien ne s'ouvre. La
+  liste des alertes envoyées vient maintenant du serveur. Pas vérifié sur un vrai iPhone.
+- **Format d'Apple sans `mutable`** : iOS affiche et ouvre seul. Il ne garde que `tag`, pas `data` (lu dans
+  `NotificationPayload.cpp`) : l'étiquette porte donc la clé.
+- **L'appui n'ouvre plus le menu** mais la lecture (en VF si annoncée), la fiche ou le profil. Luc a changé d'avis.
+- **Deux navigations coup sur coup au téléphone** : une fiche ouverte prépare l'accueil dessous. Cet accueil annulait la
+  page demandée par l'alerte, ou posait l'adresse de la fiche sur elle (retour à l'accueil, fiche restée devant la
+  lecture). Défaut d'avant ce lot, un simple lien touché vite le provoquait aussi. `routeChangeStart` prévient trop
+  tard : Next attend ses manifestes avant de l'émettre, et deux navigations lancées dans ce trou vont toutes deux au bout.
+  `lib/mobile/enRoute.ts` note la demande dès l'appel, `FicheSheet` s'efface. Banc `SEUL=enchaine`.
+- **Un essai sur six du banc échouait encore** : la surveillance « app à l'écran » comparait avec les alertes d'avant la
+  veille et oubliait les disparues avant la recherche. Elle repart de zéro à chaque veille.
+- **Leçon** : le banc partageait le cache entre page et service worker, l'iPhone non. Un faux appareil doit avoir ses défauts.
+
 ## 2026-12-25 — Lot 13 : plus de notification « en retard d'une », squelettes partout
 
 - **L'appui iPhone ouvrait la notification d'avant.** Rejoué au banc sur le lot 12 : iOS retire l'alerte 3 s après, on

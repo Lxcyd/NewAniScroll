@@ -9,7 +9,8 @@ import type { Charge, Notif } from "./types";
 /**
  * CE QUI EST DANS LA CLOCHE PART AUSSI AUX APPAREILS (25/12/2026, Luc). LE SEUL CHEMIN : la page qui
  * range une sortie, les amis, les essais, la tache GitHub passent tous par ici. `pousse_le` est pris
- * d'abord, d'un coup : deux passages en meme temps n'alertent pas deux fois.
+ * d'abord, d'un coup : deux passages en meme temps n'alertent pas deux fois. `maj` avec : la page doit
+ * savoir ce qui est parti (arbitre.ts).
  *
  * N'alerte pas : deja alertee, deja lue, enlevee, vieille de plus d'un jour et demi, ou d'un genre eteint.
  */
@@ -37,9 +38,9 @@ export async function alerte(userId: string, cles: string[], o: Options = {}): P
   if (!db || !cles.length) return 0;
   const now = o.maintenant ?? Date.now();
   const pris = await db.execute({
-    sql: `UPDATE boite SET pousse_le = ? WHERE user_id = ? AND cle IN (${cles.map(() => "?").join(",")})
+    sql: `UPDATE boite SET pousse_le = ?, maj = ? WHERE user_id = ? AND cle IN (${cles.map(() => "?").join(",")})
           AND pousse_le IS NULL AND lu_le IS NULL AND retire_le IS NULL AND donnees != '' AND cree_le > ? RETURNING cle, genre, donnees, cree_le`,
-    args: [now, userId, ...cles, now - VIEILLE_MS],
+    args: [now, Math.max(now, Date.now()), userId, ...cles, now - VIEILLE_MS],
   });
   if (!pris.rows.length) return 0;
   const [cibles, suivi] = await Promise.all([ciblesDe(userId), o.suivi === undefined ? suiviDe(userId) : o.suivi]);
@@ -55,7 +56,7 @@ export async function alerte(userId: string, cles: string[], o: Options = {}): P
   const pref = o.pref ?? suivi?.pref ?? "english";
   const envoie = o.envoie ?? pousseA;
   const force = o.force ? { force: true } : {};
-  if (l.length > GROUPE) await envoie(a, (c) => ({ ...chargeGroupe(l, c.langue, { pref, pastille }), ...force }));
+  if (l.length > GROUPE) await envoie(a, (c) => ({ ...chargeGroupe(l, c.langue, now, { pref, pastille }), ...force }));
   else
     for (const n of [...l].reverse())
       await envoie(a, (c) => ({

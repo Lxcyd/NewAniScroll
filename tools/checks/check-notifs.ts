@@ -2,7 +2,8 @@
 //   npx tsx tools/checks/check-notifs.ts        (aucun reseau, aucune base)
 import assert from "node:assert/strict";
 import { cleEpisode, doublons, faits, perimees, sansRedite, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
-import { chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
+import { lisAdresse, sansAdresse } from "@/lib/notifications/adresseAppui";
+import { adresseDe, chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
 import { corpsDe } from "@/lib/notifications/envoi";
 import { APPLE_DEPUIS, GENRES, type Genre, type Notif } from "@/lib/notifications/types";
 import { DEFAULT_NOTIF_PREFS as D, type NotifPrefs } from "@/lib/prefs/notifPrefs";
@@ -131,9 +132,23 @@ est(new Set(faux.map((x) => x.n.cle)).size, faux.length, "essais : cles uniques"
   const c = chargeDe(faux[0].n, "fr");
   const ios = { sorte: "ios" as const, origine: "https://x.example", vu_le: APPLE_DEPUIS };
   const a = corpsDe(ios, c) as any;
-  est([a.web_push, a.mutable, a.notification.navigate, a.notification.data.titre], [8030, true, new URL(c.lien, "https://x.example").href, c.titre], "iPhone : format d'Apple");
+  est([a.web_push, a.mutable, a.notification.navigate, a.notification.tag, a.notification.data.titre], [8030, undefined, new URL(c.lien, "https://x.example").href, faux[0].n.cle, c.titre], "iPhone : format d'Apple, l'etiquette est la cle");
   for (const autre of [{ ...ios, sorte: "pc" as const }, { ...ios, sorte: "android" as const }, { ...ios, vu_le: APPLE_DEPUIS - 1 }, { ...ios, origine: "" }]) est(corpsDe(autre, c), c, "les autres : inchange");
   for (const x of faux) assert.ok(Buffer.byteLength(JSON.stringify(corpsDe(ios, { ...chargeDe(x.n, "fr"), notif: undefined }))) < 3500, x.n.cle);
 }
 for (const x of faux) assert.ok(Buffer.byteLength(JSON.stringify(chargeDe(x.n, "fr"))) < 3500, x.n.cle);
+/* Ou mene chaque alerte (25/12/2026, Luc), et ce que la page relit de son adresse. */
+{
+  const ici = (genre: Notif["genre"], plus: Partial<Notif> = {}) => new URL(adresseDe(c(genre, 9, plus)), "https://x.example");
+  const lu = (u: URL) => [u.pathname.replace(/\/(\d+)\/.*/, "/$1"), u.searchParams.get("num"), lisAdresse(u)?.vf, sansAdresse(u.hash)];
+  est(lu(ici("episode", { ep: 14 })), ["/en/anime/watch/9", "14", false, ""], "episode : la lecture");
+  est(lu(ici("episode", { ep: 14, langue: "vf" })), ["/en/anime/watch/9", "14", true, ""], "episode VF : la lecture, en VF");
+  est(lu(ici("episode-vf", { ep: 3 })), ["/en/anime/watch/9", "3", true, ""], "nouvel episode VF");
+  for (const g of ["suite-annoncee", "suite-date", "report", "bande-annonce", "derive"] as const) est(lu(ici(g, { ep: 2 })), ["/en/anime/9", null, false, ""], `${g} : la fiche`);
+  for (const g of ["suite-debut", "avoir-debut", "saison-complete"] as const) est(lu(ici(g, { ep: 1 })), ["/en/anime/watch/9", "1", false, ""], `${g} : la lecture`);
+  const ami = ici("ami-demande", { oeuvre: undefined, lien: "/en/profile/Haru-12", cle: "ami:demande:ab" });
+  est([ami.pathname, lisAdresse(ami)?.cle], ["/en/profile/Haru-12", "ami:demande:ab"], "demande d'ami : son profil");
+  const onglet = ici("ami-accepte", { oeuvre: undefined, lien: "/en/profile/me#friends", cle: "test:1" });
+  est([lisAdresse(onglet)?.cle, sansAdresse(onglet.hash)], ["test:1", "#friends"], "l'onglet demande reste");
+}
 console.log(`check-notifs : OK (${n} cas)`);

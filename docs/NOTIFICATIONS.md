@@ -90,49 +90,47 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 
 ## L'appui sur une alerte
 
-- **Il ouvre la cloche sur cette carte**, éclairée un instant, par-dessus la page en cours (`ouvreSur`,
-  [cloche.ts](../lib/notifications/cloche.ts)). Seul le **bouton** de l'alerte mène à l'épisode, sur Android et PC ;
-  l'iPhone n'en a pas.
-- **`Charge.lien` est l'adresse de la cloche**, `page` celle de l'épisode. Ne pas les inverser : un ancien service
-  worker, encore sur un appareil, ne lit que `lien`. Il est mis à jour au retour dans l'app, une fois par heure au plus.
-- Traité dès l'hydratation ([appui.ts](../lib/notifications/appui.ts), pas dans `PushRuntime`). L'alerte apporte sa carte.
-- Trois chemins, car iOS gèle l'app : le message du service worker, sa note (`aniscroll-appui`), l'adresse `/en?notif=<clé>`.
-  Le même appui dit deux fois ne compte qu'une fois.
+**Il mène à la page dont l'alerte parle** (25/12/2026, Luc ; le lot 11 ouvrait le menu). `lienDe` et `adresseDe`,
+[textes.ts](../lib/notifications/textes.ts) ; `mene`, [mene.ts](../lib/notifications/mene.ts).
+
+| Alerte | Page |
+| --- | --- |
+| Épisode, saison complète, suite ou « À voir » qui commence | la lecture, au bon épisode |
+| Annoncée en VF (`enVf`) | la lecture, langue de l'animé mise sur VF (`setAnimeLang`) |
+| Suite annoncée, date, report, bande-annonce | la fiche |
+| Demande d'ami | son profil, « Accepter / Refuser » éclairés (`data-reponds`). Privé : les boutons n'y sont que s'il a demandé |
+| Plus de 3 d'un coup | la cloche (`/en?notif=…&groupe=1`), seul cas |
+
+- L'adresse porte la clé après le `#` (`#n=<clé>`, `&l=vf`) : le cache n'en voit rien. Lue et nettoyée par un script de
+  `_document`, **avant** celui qui choisit la source ([adresseAppui.ts](../lib/notifications/adresseAppui.ts)).
+- Site ouvert : la page change **sans se recharger**. Sur PC, une vidéo en cours n'est jamais remplacée.
+- La notification est lue en arrivant. Une alerte d'avant (`?notif=`) mène aussi à sa page. Carte introuvable : le menu.
+- Trois chemins : l'adresse, le message du service worker, sa note (`aniscroll-appui`).
 
 ### L'iPhone ne dit pas toujours qu'on a touché l'alerte
 
-App en sommeil, iOS la remet à l'écran **sans prévenir le service worker**
-([WebKit 268797](https://bugs.webkit.org/show_bug.cgi?id=268797), ouvert depuis 2024). Aucun des trois chemins ne part.
-Deux moyens s'y ajoutent, sur iPhone et iPad seulement :
+App **déjà lancée**, iOS la remet à l'écran sans prévenir personne (WebKit
+[268797](https://bugs.webkit.org/show_bug.cgi?id=268797), [282935](https://bugs.webkit.org/show_bug.cgi?id=282935)).
 
-| Moyen | Où |
-| --- | --- |
-| **iOS ouvre l'adresse lui-même** (« Declarative Web Push », iOS 18.4) : `web_push: 8030`, `mutable`, `navigate` complète ; notre contenu est dans `data` | `corpsDe`, [envoi.ts](../lib/notifications/envoi.ts) |
-| **L'alerte qui manque** : le service worker note ce qu'il affiche (`/__affichees`) ; au retour, s'il en manque **une**, c'est elle | [arbitre.ts](../lib/notifications/arbitre.ts) |
+1. **iOS ouvre l'adresse lui-même** : format d'Apple **sans `mutable`** (`corpsDe`,
+   [envoi.ts](../lib/notifications/envoi.ts)), notre service worker n'y touche plus. iOS ne garde alors que
+   l'**étiquette**, pas `data` : `tag` = la clé de la notification. Ne pas y remettre autre chose.
+2. **Sinon, l'alerte qui manque** ([arbitre.ts](../lib/notifications/arbitre.ts)) : envoyée et plus affichée = touchée.
+   - Envoyées : **le serveur** le dit (`boite.pousse_le`, relu seul par `GET /api/v2/account/notifications?boite=`), plus
+     ce que la page a vu affiché. **Jamais les notes du service worker** : une page déjà ouverte ne les voit pas
+     avant d'être rechargée. C'était le « une fois sur cinq » du lot 13.
+   - `pousse_le` avance `maj`, sinon l'appareil ne l'apprend pas. Une carte calculée ici avant l'envoi (`ici`) ne compte pas.
+   - On regarde 8 s. Toucher la page arrête tout. Une alerte ouverte ne compte plus, sauf renvoyée.
+3. **Plusieurs manquent** : on ne devine pas, une notice propose la plus récente.
 
-**Un seul arbitre, `cherche`.** iOS peut retirer l'alerte touchée avec des secondes de retard, ou livrer un appui à la
-réouverture suivante (sa file d'attente : `WebPushDaemon.mm`). Chaque chemin ouvrait le menu de son côté, et l'app
-montrait la notification **d'avant**. Règles, à garder ensemble :
-
-- Un signal (adresse, note, message) qui vise une alerte **encore suivie** est le bon.
-- Sinon il est en retard : l'alerte qui vient de partir passe devant. Rien ne manque : il vaut, sauf s'il a déjà servi.
-- On regarde 8 s après le retour, et la liste est remise à jour en quittant l'app (sauf si iOS l'a gelée en plein compte : la réponse, arrivée au retour, effacerait l'alerte qu'on vient de toucher). Toucher la page arrête la recherche.
-- C'est la **page** qui oublie une alerte suivie, jamais le service worker : l'arbitre a besoin de savoir qu'elle l'était.
-- iOS ne distingue pas une alerte touchée d'une alerte balayée. Une seule balayée puis l'app ouverte : le menu s'ouvre
-  aussi. Plusieurs parties d'un coup : rien ne s'ouvre.
-- App ouverte de zéro sans adresse : on ne devine rien.
-- Android et PC n'y passent pas : leur signal est fiable.
-- **Menu gris dès la première image** quand l'app s'ouvre par une alerte : `PREMIERE_IMAGE`
-  ([Attente](../components/notifications/Attente.tsx)), posé par `_document`, enlevé par `BarreOnglets`.
-- Tests : `SEUL=retard` dans `boite.mjs`.
-- **Avec le format d'Apple, `event.data` est vide** : tout est dans `event.notification`. Un service worker d'avant le
-  25/12/2026 afficherait une alerte sans texte. Il ne part donc qu'aux appareils vus depuis `APPLE_DEPUIS`
-  ([types.ts](../lib/notifications/types.ts)) ; l'app se redéclare à sa première ouverture.
-- **Diagnostic** : Réglages, Notifications, « Copier le diagnostic » (iPhone seulement,
-  [diagnostic.ts](../lib/notifications/diagnostic.ts)). Les derniers appuis vus par la page et par le service worker.
-  Rien n'est envoyé.
-- La carte n'est pas encore là : on l'attend, et on relit le compte. Remplacée par une plus récente : on montre celle-ci.
-- Tests : `tools/checks/check-sw.mjs`, et `SEUL=vise` dans `boite.mjs`.
+- App à l'écran : `ronde`, une fois par seconde, appel local. Une bannière qui disparaît a été touchée.
+- Un signal qui vise une alerte déjà servie est en retard : celle qui manque passe devant.
+- En quittant, ce qui manque est oublié, sauf si iOS a gelé l'app en plein compte.
+- iOS ne distingue pas touchée et balayée : une seule balayée, puis l'app ouverte, mène aussi à sa page.
+- App ouverte de zéro par son icône : on ne devine rien. Android et PC n'y passent pas.
+- Le format d'Apple ne part qu'aux appareils vus depuis `APPLE_DEPUIS`. Un iOS d'avant 18.4 donne le tout au service worker.
+- **Diagnostic** : Réglages, Notifications, « Copier le diagnostic » (iPhone seulement). Rien n'est envoyé.
+- Tests : `check-sw.mjs`, `check-notifs.ts`, et `SEUL=retard`, `vise`, `enchaine`, `demande` dans `boite.mjs`.
 
 ## L'ouverture du menu
 

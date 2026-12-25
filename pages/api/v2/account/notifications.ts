@@ -13,6 +13,7 @@ import { FILTRES, type Filtre } from "@/lib/notifications/types";
  * La boite des notifications (lib/notifications/boite.ts). La LECTURE est jointe a la synchro
  * du compte (sync.ts, `?boite=`) : pas d'appel de plus par page.
  *
+ *   GET ?boite=<date> → { boite }   ce qui a bouge, seul : l'iPhone au retour dans l'app (arbitre.ts)
  *   POST { lignes: [{ cle, lu, retire, n? }] }   lu, enleve, ou une sortie calculee ici
  *   POST { action: "effaceTests" }
  *   POST { action: "essais", famille, combien, sauf, depuis }   de fausses cartes (Reglages), et leurs alertes → { boite }
@@ -28,11 +29,16 @@ const sonne = (p: Promise<unknown>) => waitUntil(p.catch((e) => console.error("[
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "private, no-store");
-  if (req.method !== "POST") return res.status(405).json({ error: "method" });
-  if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return res.status(415).json({ error: "json" });
+  const lit = req.method === "GET";
+  if (!lit && req.method !== "POST") return res.status(405).json({ error: "method" });
+  if (!lit && !String(req.headers["content-type"] ?? "").startsWith("application/json")) return res.status(415).json({ error: "json" });
   const moi = await requireUser(req, res);
   if (!moi) return;
   if (!memoryThrottle(`boite:${moi.id}`, 120, 600_000).ok) return res.status(429).json({ error: "rate" });
+  if (lit) {
+    const boite = await lisBoite(moi.id, Number(req.query.boite) || 0).catch((e) => (console.error("[boite]", e?.message), undefined));
+    return boite === undefined ? res.status(500).json({ error: "erreur" }) : res.status(200).json({ boite });
+  }
   const { action, lignes } = req.body ?? {};
   if (action === undefined && (!Array.isArray(lignes) || lignes.length > LOT)) return res.status(400).json({ error: "lignes" });
   try {

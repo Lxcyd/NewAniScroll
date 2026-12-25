@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { friendAction, FRIENDS_ERROR_EVENT, type FriendError } from "@/lib/friends/client";
 import { saveMediaListEntry } from "@/lib/list/anilistPush";
 import { getLocalList, upsertLocalEntry } from "@/lib/list/localList";
-import { gestes, lienDe, mots, reponse, type Geste } from "@/lib/notifications/textes";
+import { enVf, gestes, lienDe, mots, reponse, type Geste } from "@/lib/notifications/textes";
+import { setAnimeLang } from "@/lib/prefs/animeLangPref";
 import type { Langue, Notif } from "@/lib/notifications/types";
 import { DOUX, PLEIN } from "./CarteNotif";
 
@@ -102,7 +103,7 @@ export default function BoutonsNotif({ n, langue, onSuivie, onFini, onActive }: 
           {m.action}
         </button>
       ) : (
-        <Link href={lienDe(n)} prefetch={false} onClick={onSuivie} data-geste="ouvre" className={`${PLEIN} ${vivant}`}>
+        <Link href={lienDe(n)} prefetch={false} onClick={() => (n.oeuvre && enVf(n) && setAnimeLang(n.oeuvre.id, "vf"), onSuivie())} data-geste="ouvre" className={`${PLEIN} ${vivant}`}>
           {m.action}
         </Link>
       )}

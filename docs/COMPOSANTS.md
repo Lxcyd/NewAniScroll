@@ -93,6 +93,14 @@ variante, on l'ajoute au composant.
 - `notify(…)`, `notify.success`, `notify.error`. Un `id` quand le même message peut se répéter.
 - Une phrase, une action au plus. Rien d'important ne vit seulement dans une notice : elle s'en va.
 
+## Alerte sur l'appareil (push)
+
+- **L'appui mène à la page dont elle parle** (Luc, 25/12/2026) : lecture, lecture en VF, fiche ou profil. Jamais au menu
+  des notifications, sauf une alerte groupée. Adresse : [textes.ts](../lib/notifications/textes.ts) ; arrivée :
+  [mene.ts](../lib/notifications/mene.ts), et rien d'autre.
+- Une demande d'ami arrive sur « Accepter / Refuser », éclairés un instant ([FriendButton](../components/profile/FriendButton.tsx)).
+- Dans le doute (plusieurs alertes possibles), une notice « Ouvrir : … », jamais une page au hasard.
+
 ## Animation d'arrivée
 
 - Réservée aux badges : l'image surgit en haut au centre, puis la carte s'ouvre à côté et se referme.

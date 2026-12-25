@@ -560,7 +560,7 @@ const CASES = [
     db: "notifs",
     optional: true,
     source: ["lib/db/boite.ts", "FROM boite WHERE user_id = ? AND maj > ? LIMIT 400"],
-    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, maj FROM boite
+    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, pousse_le, maj FROM boite
           WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND maj > ? LIMIT 400`,
     args: [Date.now()],
     max: 10,
@@ -571,7 +571,7 @@ const CASES = [
     db: "notifs",
     optional: true,
     source: ["lib/db/boite.ts", "const GARDE_MAX = 200;"],
-    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, maj FROM boite
+    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, pousse_le, maj FROM boite
           WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND maj > ? LIMIT 400`,
     args: [0],
     max: 450,

@@ -60,6 +60,7 @@ import { warmAround } from "@/lib/fiche/around";
 import { handWatchToRouter, setAnimeIntent } from "@/lib/navigation/warmAnimeData";
 import { usePullDismiss } from "@/lib/mobile/usePullDismiss";
 import { basePile, indexPile } from "@/lib/mobile/pile";
+import { deConfort, demandes, enRoute } from "@/lib/mobile/enRoute";
 import { baseGardee, LECTURE, lectureGardee, memePage, racinePage, revient, surLecture } from "@/lib/mobile/gardees";
 import { Gel } from "@/components/mobile/PagesGardees";
 import { oublieDepart } from "@/lib/mobile/backStack";
@@ -593,12 +594,17 @@ export default function FicheSheet() {
     async (id: number, props: any, surPlace = false) => {
       if (openIdRef.current != null || adopting.current) return;
       let Page: ComponentType<any>;
+      /* Une autre page est deja demandee, ou arrivee (alerte touchee, lien) : notre accueil l'annulerait. */
+      const ici = new RegExp(`/anime/${id}(?:[/?#]|$)`);
+      if (!ici.test(enRoute() ?? window.location.pathname)) return;
+      const avant = demandes().n;
+      const partie = () => demandes().n !== avant;
       try {
         Page = await loadFichePage();
       } catch {
         return;
       }
-      if (openIdRef.current != null) return;
+      if (openIdRef.current != null || partie()) return;
       const href = window.location.pathname + window.location.search + window.location.hash;
       seedReady(id, props);
       adopting.current = true;
@@ -617,7 +623,12 @@ export default function FicheSheet() {
         r.events.off("routeChangeComplete", done);
         r.events.off("routeChangeError", fail);
       };
-      const done = () => {
+      const done = (url: string) => {
+        // Une autre page est arrivee a la place de l'accueil : ne pas y poser l'adresse de la fiche.
+        if (!memePage(url, dessous) || partie()) {
+          unfreeze(false);
+          return fail();
+        }
         off();
         const sous = nextRouter()?.asPath ?? dessous;
         under.current = sous;
@@ -670,11 +681,21 @@ export default function FicheSheet() {
         adoptWait.current = false;
         adoptNow.current = null;
         window.removeEventListener("load", onLoad);
+        /* Demandee pendant que la feuille se posait : `onStart` la croyait encore fermee, et n'a rien arrete. */
+        if (partie()) {
+          unfreeze(false);
+          return fail();
+        }
         r.events.on("routeChangeComplete", done);
         r.events.on("routeChangeError", fail);
         // L'accueil se charge SOUS la feuille : aucun fondu de page a jouer.
         skipNextPageTransition();
-        r.replace(dessous, undefined, { scroll: false }).catch(fail);
+        deConfort(() => r.replace(dessous, undefined, { scroll: false })).then(() => {
+          // Demandee pendant ce temps, et l'accueil est arrive apres elle : on la rouvre.
+          const { url } = demandes();
+          if (!partie() || !url || memePage(url, dessous)) return;
+          if (memePage(window.location.pathname + window.location.search, dessous)) void r.push(url);
+        }, fail);
       };
       const idle = () => {
         const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: any) => number) | undefined;

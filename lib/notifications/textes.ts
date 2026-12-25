@@ -130,11 +130,22 @@ export function lienDe(n: Notif): string {
 /** Le reste de la carte, hors du bouton : l'anime ou la personne. */
 export const pageDe = (n: Notif): string => (n.oeuvre && !n.ami && n.genre !== "bienvenue" ? `/en/anime/${n.oeuvre.id}` : lienDe(n));
 
-/** L'appui sur l'alerte ouvre la cloche sur cette carte ; son bouton, lui, mene a la page (`page`). */
-export const menuDe = (cle: string) => `/en?notif=${encodeURIComponent(cle)}`;
+/** Elle annonce la VF : la lecture s'ouvre en VF (mene.ts). */
+export const enVf = (n: Notif) => n.langue === "vf" || n.genre === "episode-vf" || n.genre === "vf-arrive";
+
+/** Ou mene l'appui sur l'alerte : la page dont elle parle. Sa cle voyage apres le `#` : le serveur et le
+    cache n'en voient rien ; APPUI_SCRIPT (adresseAppui.ts) la lit et nettoie l'adresse. */
+export function adresseDe(n: Notif): string {
+  const l = lienDe(n);
+  return `${l}${l.includes("#") ? "&" : "#"}n=${encodeURIComponent(n.cle)}${enVf(n) ? "&l=vf" : ""}`;
+}
+/** Plusieurs nouveautes en une alerte : pas une page unique, donc la cloche. */
+export const menuDe = (cle: string) => `/en?notif=${encodeURIComponent(cle)}&groupe=1`;
+/** `t` = `boite.pousse_le` : la page reconnait le groupe a cette date. */
+export const cleGroupe = (t: number) => `groupe:${t}`;
 
 /** Beaucoup de nouvelles a la fois : une seule alerte. */
-export function chargeGroupe(l: Notif[], langue: Langue, o: { pref?: PrefTitre; pastille?: number } = {}): Charge {
+export function chargeGroupe(l: Notif[], langue: Langue, t: number, o: { pref?: PrefTitre; pastille?: number } = {}): Charge {
   const noms = [...new Set(l.map((n) => gros(n, langue, o.pref)))];
   const trois = noms.slice(0, 3).join(", ");
   const reste = noms.length - 3;
@@ -142,7 +153,7 @@ export function chargeGroupe(l: Notif[], langue: Langue, o: { pref?: PrefTitre; 
     titre: langue === "fr" ? `${l.length} nouveautés` : `${l.length} updates`,
     corps: reste > 0 ? `${trois} ${langue === "fr" ? `et ${reste} de plus` : `and ${reste} more`}` : trois,
     lien: menuDe(l[0].cle),
-    menu: menuDe(l[0].cle),
+    cle: cleGroupe(t),
     tag: "groupe",
     icone: l[0].oeuvre?.affiche ?? undefined,
     pastille: o.pastille,
@@ -157,13 +168,12 @@ export function chargeDe(
 ): Charge {
   const m = mots(n, l, o.pref);
   if (o.discret)
-    return { titre: "AniScroll", corps: l === "fr" ? "Tu as une nouveauté" : "You have something new", lien: menuDe(n.cle), menu: menuDe(n.cle), tag: "discret", pastille: o.pastille };
+    return { titre: "AniScroll", corps: l === "fr" ? "Tu as une nouveauté" : "You have something new", lien: adresseDe(n), cle: n.cle, tag: "discret", pastille: o.pastille };
   return {
     titre: gros(n, l, o.pref),
     corps: m.phrase,
-    lien: menuDe(n.cle),
-    menu: menuDe(n.cle),
-    page: lienDe(n),
+    lien: adresseDe(n),
+    cle: n.cle,
     tag: `${familleDe(n.genre)}:${n.oeuvre?.id ?? n.ami?.tag ?? n.genre}`,
     icone: n.oeuvre?.affiche ?? n.ami?.avatar ?? undefined,
     image: o.image ?? undefined,

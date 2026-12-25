@@ -48,7 +48,7 @@ export async function lisBoite(userId: string, depuis: number): Promise<Recu | n
   /* Deux secondes de recouvrement : une ecriture en vol pendant la lecture serait perdue. */
   const jusque = Date.now() - 2000;
   const r = await db.execute({
-    sql: "SELECT cle, genre, donnees, cree_le, lu_le, retire_le, maj FROM boite WHERE user_id = ? AND maj > ? LIMIT 400",
+    sql: "SELECT cle, genre, donnees, cree_le, lu_le, retire_le, pousse_le, maj FROM boite WHERE user_id = ? AND maj > ? LIMIT 400",
     args: [userId, depuis],
   });
   const lignes: Recu["lignes"] = [];
@@ -62,7 +62,7 @@ export async function lisBoite(userId: string, depuis: number): Promise<Recu | n
       if (id) amis.set(id, [...(amis.get(id) ?? []), n]);
       delete (n as any).de;
     }
-    if (n || depuis > 0) lignes.push({ cle, n, retire: x.retire_le == null ? null : Number(x.retire_le), maj: Number(x.maj) });
+    if (n || depuis > 0) lignes.push({ cle, n, retire: x.retire_le == null ? null : Number(x.retire_le), pousse: x.pousse_le == null ? null : Number(x.pousse_le), maj: Number(x.maj) });
   }
   if (amis.size) await nommeAmis(userId, amis);
   // Un compte supprime depuis : sa carte n'a plus de nom a montrer.
@@ -172,7 +172,7 @@ const menage = (userId: string, now: number) => [
 ];
 
 /** Une notification ecrite par le serveur. `de` = l'identifiant interne d'un ami. */
-type Depot = { de?: string; retire?: number | null; /** Deja la, meme lue ou enlevee : ne pas y toucher. */ siAbsente?: boolean };
+type Depot = { de?: string; retire?: number | null; /** Deja la, meme lue ou enlevee : ne pas y toucher. */ siAbsente?: boolean; /** L'alerte part tout de suite, sans `alerte()`. */ pousse?: number };
 export const depose = (userId: string, n: Notif, o: Depot = {}) => deposeTout(userId, [{ n, ...o }]);
 export async function deposeTout(userId: string, l: ({ n: Notif } & Depot)[]): Promise<void> {
   const db = await notifsDb();
@@ -183,10 +183,10 @@ export async function deposeTout(userId: string, l: ({ n: Notif } & Depot)[]): P
 function depot(userId: string, { n, ...o }: { n: Notif } & Depot, now: number) {
   const { cle, genre, creeLe, luLe, ...d } = n;
   return {
-    sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj, pousse_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(user_id, cle) DO ${o.siAbsente ? "NOTHING" : `UPDATE SET genre = excluded.genre, donnees = excluded.donnees, cree_le = excluded.cree_le,
-            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj, pousse_le = NULL`}`,
-    args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now],
+            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj, pousse_le = excluded.pousse_le`}`,
+    args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now, o.pousse ?? null],
   };
 }
 

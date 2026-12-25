@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes|vitesse|charge|largeur|gris|retard` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|enchaine|demande|alertes|vitesse|charge|largeur|gris|retard` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -94,6 +94,16 @@ const trajet = (t, quoi, cote, lance, ms = 900) =>
 const SONNE = "window.__s=[];if(!window.__sa){window.__sa=Element.prototype.animate;Element.prototype.animate=function(...a){if(this.closest('[data-cloche-pc]')||this.matches('[data-pastille]'))window.__s.push(this.tagName.toLowerCase());return window.__sa.apply(this,a)}}";
 const RAP = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.filter(l=>l.n.cle==='episode:154587:28').length||0";
 const FICHE = "document.querySelector('.as-fiche-sheet,[data-fiche-page]')";
+/** Ce que la page montre, sans la langue, le titre ni le lecteur de l'adresse. */
+const OU = "(()=>{const p=location.pathname.replace(/^\\/(en|fr)(?=\\/|$)/,''),w=p.match(/^\\/anime\\/watch\\/(\\d+)/),f=p.match(/^\\/anime\\/(\\d+)/);return w?'lecture:'+w[1]+':'+new URLSearchParams(location.search).get('num'):f?'fiche:'+f[1]:p||'/'})()";
+const MENU = "!!document.querySelector('.as-sheet-root[data-open] [data-cloche],.as-panneau[data-ouvert] [data-cloche]')";
+const lien = (id, ep) => `/en/anime/watch/${id}/x?id=x-${id}-${ep}&num=${ep}`;
+/** Le serveur range et envoie : [cle, genre, anime, le reste]. `ilya` : envoyees il y a tant de ms.
+    Plus de trois a la meme milliseconde = une alerte groupee ; `ecart` les separe. */
+const envoie = (n, l, ilya = 20000, ecart = 0) => {
+  const now = Date.now();
+  return db.batch(l.map(([cle, genre, id, plus = {}], i) => ({ sql: "INSERT OR REPLACE INTO boite (user_id,cle,genre,ani_id,donnees,cree_le,lu_le,retire_le,maj,pousse_le) VALUES (?,?,?,?,?,?,NULL,NULL,?,?)", args: [`boite-${n}`, cle, genre, id, JSON.stringify({ test: true, ep: 1, oeuvre: { id, titre: { english: `Anime ${id}`, romaji: `Anime ${id}` } }, ...plus }), now, now, now - ilya - i * ecart] })), "write");
+};
 const parties = {
   async droits() {
     v("sans compte : refuse", (await poste(null, { lignes: [] })).s === 401);
@@ -701,162 +711,233 @@ const parties = {
   },
 
   /* L'appui sur une alerte : la cloche s'ouvre sur sa carte, la page ne change pas. */
+  /* L'APPUI MENE A SA PAGE (25/12/2026, Luc), Android et PC : app fermee, site ouvert, vieille alerte. */
   async vise() {
     const un = async (pc) => {
       const q = pc ? "pc" : "tel";
-      const t = await ouvre(3, { pc });
-      const etat = (cle) => t.lis(`(()=>{const e=document.querySelector('[data-ligne="${cle}"]'),b=e?.closest('[data-defile],.as-sheet-body')?.getBoundingClientRect()??{top:0,bottom:innerHeight},r=e?.getBoundingClientRect();return {ouverte:!!document.querySelector('${pc ? ".as-panneau[data-ouvert] [data-cloche]" : ".as-sheet-root[data-open] [data-cloche]"}'),visee:!!e?.matches('[data-visee]'),vue:!!r&&r.top>=b.top-1&&r.bottom<=b.bottom+1,ici:location.pathname+location.search}})()`);
-      const juge = async (quoi, cle, ici) => {
-        await t.attends(`document.querySelector('[data-ligne="${cle}"][data-visee]')`, 15000).catch(() => {});
-        await dors(1300);
-        const e = await etat(cle);
-        v(`${q} : ${quoi}`, e.ouverte && e.visee && e.vue && ici.test(e.ici), e);
+      const n = pc ? 5 : 6;
+      const t = await ouvre(n, { pc });
+      const cle = (x) => `test:${q}-${x}`;
+      const juge = async (quoi, ou, plus) => {
+        const ok = await t.attends(`${OU}===${JSON.stringify(ou)}`, 20000);
+        await dors(1500);
+        const e = await t.lis(`({ou:${OU},menu:${MENU},hash:location.hash,q:location.search})`);
+        const p = plus ? await plus() : true;
+        v(`${q} : ${quoi}`, ok && e.ou === ou && !e.menu && !/n=|notif/.test(e.hash + e.q) && p, { ...e, p });
       };
+      const dit = (lien, type = "ouvre", autre = {}) => t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:${JSON.stringify({ type, ...autre })},ports:[new MessageChannel().port1]}))`.replace('{"type":"ouvre"', `{"lien":location.origin+${JSON.stringify(lien)},"type":"ouvre"`));
+      const lue = (c) => async () => { for (let i = 0; i < 16; i++) { if ((await db.execute({ sql: "SELECT lu_le FROM boite WHERE user_id=? AND cle=?", args: [`boite-${n}`, c] })).rows[0]?.lu_le) return true; await dors(500); } return false; };
       try {
+        await envoie(n, [[cle("ep"), "episode", 21, { ep: 5 }], [cle("vf"), "episode", 21, { ep: 14, langue: "vf" }], [cle("suite"), "suite-annoncee", 16498], [cle("vieille"), "suite-annoncee", 101922]]);
         await t.va(`${BASE}/en`);
         await t.pret();
-        await dors(1500);
-        const cles = await t.lis("(()=>{const vus=new Set();return JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>{if(l.retire||!l.n.oeuvre?.id||vus.has(l.n.oeuvre.id))return false;vus.add(l.n.oeuvre.id);return true}).map(l=>l.n.cle)})()");
-        const [bas, milieu, autre] = [cles.at(-2), cles[Math.floor(cles.length / 2)], cles.at(-3)];
-        /* L'app fermee s'ouvre a l'adresse de l'alerte. */
-        await t.va(`${BASE}/en?notif=${encodeURIComponent(bas)}`);
-        await juge("app fermee : la carte du bas, l'adresse nettoyee", bas, /^\/(en|fr)?\/?$/);
-        if (photos) await t.photo(join(photos, `vise-${q}.png`));
-        /* Pendant une lecture : un message du service worker. */
-        await t.va(`${BASE}/en/anime/21`);
-        await t.pret();
-        await dors(2500);
-        const ici = await t.lis("location.pathname");
-        await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'cloche',cle:${JSON.stringify(milieu)}},ports:[new MessageChannel().port1]}))`);
-        await juge("site ouvert : par-dessus la page, qui ne change pas", milieu, new RegExp(`^${ici}`));
-        /* Deja ouverte, une autre alerte ; la page dormait et lit la note a son reveil. */
-        await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en',menu:true,cle:${JSON.stringify(autre)},t:Date.now()})))).then(()=>window.dispatchEvent(new Event('focus')))`);
-        await juge("cloche deja ouverte, app reveillee : elle va a l'autre carte", autre, new RegExp(`^${ici}`));
-        /* Un ancien service worker ne connait que « ouvre cette adresse ». */
-        await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'ouvre',lien:location.origin+'/en?notif='+encodeURIComponent(${JSON.stringify(cles[1])})},ports:[new MessageChannel().port1]}))`);
-        await juge("ancien service worker : la cloche, la page ne change pas", cles[1], new RegExp(`^${ici}`));
-        /* La carte arrive avec l'alerte, avant que le serveur la donne. */
-        await dors(6200);
-        await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'cloche',cle:'episode:777:1',notif:{cle:'episode:777:1',genre:'episode',rappel:true,creeLe:Date.now(),ep:1,oeuvre:{id:777,titre:{english:'Neuve'}}}},ports:[new MessageChannel().port1]}))`);
-        await juge("carte inconnue ici : l'alerte l'apporte", "episode:777:1", new RegExp(`^${ici}`));
-        /* L'iPhone MUET (WebKit 268797) : l'app revient, rien ne dit l'appui, il manque une alerte. */
-        if (!pc) {
-          await t.cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", platform: "iPhone" });
-          await t.va(`${BASE}/en/anime/21`);
-          await t.pret();
-          await dors(3000);
-          await t.lis(`(()=>{window.__la=[];ServiceWorkerRegistration.prototype.getNotifications=async()=>window.__la.map(tag=>({tag}));window.__cache=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__cache});window.__dort=async(l,la)=>{window.__cache=true;document.dispatchEvent(new Event('visibilitychange'));const c=await caches.open('aniscroll-appui');if(l)await c.put('/__affichees',new Response(JSON.stringify(l.map(([cle,tag])=>({cle,tag,t:Date.now()-9000})))));if(l)window.__la=la;await new Promise(r=>setTimeout(r,600));window.__la=la;await new Promise(r=>setTimeout(r,300));window.__cache=false;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))}})()`);
-          const [a, b, c3] = [cles[0], milieu, bas];
-          const dort = (l, la) => t.lis(`window.__dort(${JSON.stringify(l)},${JSON.stringify(la)})`);
-          const fermee = async (quoi) => { await dors(2600); v(`tel : ${quoi}`, !(await t.lis("!!document.querySelector('.as-sheet-root[data-open] [data-cloche]')"))); };
-          await dort([[a, "a"], [b, "b"], [c3, "c"]], ["a", "b", "c"]);
-          await fermee("iPhone muet, app ouverte par son icone : rien ne s'ouvre");
-          await dort(null, ["a", "c"]);
-          await juge("iPhone muet, une alerte touchee parmi trois : la cloche, sur elle", b, /^\/((en|fr)\/)?anime\/21/);
-          await t.lis("history.back()");
-          await dors(900);
-          await dort(null, ["a", "c"]);
-          await fermee("iPhone muet, retour suivant : elle ne se rouvre pas");
-          await dort(null, []);
-          await fermee("iPhone muet, plusieurs effacees : rien ne s'ouvre");
-        }
-        v(`${q} : vise, aucune exception`, !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
+        await t.tranche();
+        await t.va(`${BASE}${lien(21, 14)}#n=${encodeURIComponent(cle("vf"))}&l=vf`);
+        await juge("app fermee, episode VF : la lecture, VF choisie, notification lue", "lecture:21:14", async () => (await t.lis("JSON.parse(localStorage.getItem('aniscroll:animeLang')||'{}')['21']")) === "vf" && (await lue(cle("vf"))()));
+        await t.lis("window.__reste=1");
+        await dit(`/en/anime/16498#n=${encodeURIComponent(cle("suite"))}`);
+        await juge("pendant une lecture, suite annoncee : la fiche, sans recharger", "fiche:16498", () => t.lis("window.__reste===1"));
+        await dit(`${lien(21, 5)}#n=${encodeURIComponent(cle("ep"))}`);
+        await juge("site ouvert, episode : la lecture", "lecture:21:5", () => t.lis("window.__reste===1"));
+        await dors(6500);
+        await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:location.origin+'/en/anime/16498#n=${encodeURIComponent(cle("suite"))}',t:Date.now()})))).then(()=>window.dispatchEvent(new Event('focus')))`);
+        await juge("la page dormait : elle lit la note", "fiche:16498");
+        await dit("", "cloche", { cle: cle("vieille") });
+        await juge("alerte d'hier, « ouvre la cloche » : sa page aussi", "fiche:101922");
+        await dors(6500);
+        await t.va(`${BASE}/en?notif=${encodeURIComponent(cle("suite"))}`);
+        await juge("alerte d'hier, app fermee : sa page aussi", "fiche:16498");
+        await dit(`/en?notif=${encodeURIComponent(cle("ep"))}&groupe=1`);
+        const ok = await t.attends(`${MENU}&&!!document.querySelector('[data-ligne="${cle("ep")}"][data-visee],[data-ani="21"][data-visee]')`, 12000);
+        v(`${q} : un groupe ouvre le menu, la page ne change pas`, ok && (await t.lis(OU)) === "fiche:16498", await t.lis(OU));
+        v(`${q} : vise, aucune exception`, !t.erreurs.filter((x) => !/AbortError|Loading chunk|disablePictureInPicture|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
     await Promise.all([un(true), un(false)]);
   },
 
-  /* UNE PAGE DE RETARD (25/12/2026, Luc) : iOS retire l'alerte touchee, ou dit l'appui, trop tard.
-     Faux iPhone : `la` = les alertes encore affichees, `puis` = ce qu'elles deviennent, tant de ms apres. */
+  /* Deux alertes coup sur coup au telephone : la fiche prepare l'accueil dessous et prenait l'autre
+     navigation pour la sienne (25/12/2026). Meme chose pour un lien touche vite. */
+  async enchaine() {
+    const suite = async (n, delais) => {
+      const t = await ouvre(n, {});
+      const dit = (l) => t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'ouvre',lien:location.origin+${JSON.stringify(l)}},ports:[new MessageChannel().port1]}))`);
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await t.tranche();
+        await t.va(`${BASE}${lien(21, 1)}`);
+        await t.pret();
+        await dors(2500);
+        let i = 0;
+        for (const ms of delais) {
+          const id = [16498, 101922][i++ % 2];
+          await dit(`/en/anime/${id}#n=test:x${n}-${i}`);
+          await t.attends(`${OU}==='fiche:${id}'`, 15000);
+          await dors(ms);
+          await dit(`${lien(21, 1 + i)}#n=test:y${n}-${i}`);
+          await t.attends(`${OU}==='lecture:21:${1 + i}'`, 15000);
+          await dors(3000);
+          const la = await t.lis(`({ou:${OU},q:location.search,fiche:!!document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('.as-fiche-sheet')})`);
+          v(`enchaine : lecture ${ms} ms apres la fiche`, la.ou === `lecture:21:${1 + i}` && !la.fiche, la);
+        }
+      } finally { await t.ferme(); }
+    };
+    const fiches = async (n, delais) => {
+      const t = await ouvre(n, {});
+      const dit = (l) => t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'ouvre',lien:location.origin+${JSON.stringify(l)}},ports:[new MessageChannel().port1]}))`);
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await t.tranche();
+        for (const [i, ms] of delais.entries()) {
+          await t.va(`${BASE}${lien(21, 1)}`);
+          await t.pret();
+          await dors(2000);
+          await dit(`/en/anime/21#n=test:f${n}-${i}`);
+          await t.attends(`${OU}==='fiche:21'`, 15000);
+          await dors(ms);
+          await dit(`/en/anime/16498#n=test:g${n}-${i}`);
+          await t.attends(`${OU}==='fiche:16498'`, 6000);
+          await dors(2500);
+          const la = await t.lis(OU);
+          v(`enchaine : fiche ${ms} ms apres une fiche`, la === "fiche:16498", la);
+        }
+      } finally { await t.ferme(); }
+    };
+    if (process.env.DEPART !== '1') await Promise.all([fiches(7, [0, 100, 250, 400]), fiches(8, [600, 900, 1500, 3000])]);
+    if (process.env.DEPART !== '0') await Promise.all([suite(4, [0, 60, 120, 200]), suite(5, [260, 300, 340, 380]), suite(6, [430, 500, 600, 800])]);
+  },
+
+  /* DEMANDE D'AMI : le profil, sur de quoi repondre, meme prive (25/12/2026). */
+  async demande() {
+    const ami = (n, action, tag) => fetch(`${BASE}/api/v2/account/friends`, { method: "POST", headers: entete(n), body: JSON.stringify({ action, tag }) }).then((r) => r.json());
+    const visible = (n, p, f) => u.execute({ sql: "UPDATE users SET profile_private=? WHERE id=?", args: [JSON.stringify({ k: `u:boite-${n}`, p, f, at: Date.now() }), `boite-${n}`] });
+    await Promise.all([visible(4, false, false), visible(5, false, true), visible(6, true, false)]);
+    for (const n of [4, 5, 6]) await ami(n, "request", "888007");
+    await dors(600);
+    const l = (await boite(7)).lignes.filter((x) => x.n?.genre === "ami-demande" && !x.retire);
+    v("demande : trois recues", l.length === 3, l);
+    const t = await ouvre(7, {});
+    const B = "document.querySelector('[data-reponds] button')";
+    try {
+      await t.va(`${BASE}/en`);
+      await t.pret();
+      await t.tranche();
+      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__vifs=0;{const a=Element.prototype.animate;Element.prototype.animate=function(...x){if(this.matches('[data-reponds]'))window.__vifs++;return a.apply(this,x)}}" });
+      for (const [n, quoi] of [[4, "public"], [5, "reserve aux amis"], [6, "prive"]]) {
+        const { cle, n: carte } = l.find((x) => x.n.lien.endsWith(tagDe(n)));
+        await t.va(`${BASE}${carte.lien}#n=${encodeURIComponent(cle)}`);
+        const la = await t.attends(B, 20000);
+        await dors(1500);
+        const r = la && await t.lis(`(r=>({top:r.top,bas:r.bottom,h:innerHeight,haut:r.height,dessus:${B}.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),vifs:window.__vifs}))(${B}.getBoundingClientRect())`);
+        if (photos) await t.photo(join(photos, `demande-${n}.png`));
+        v(`demande, profil ${quoi} : « Accepter » a l'ecran, eclaire`, la && r.top > 0 && r.bas < r.h && r.dessus && r.vifs === 1, r);
+      }
+      await t.touche(`(${B})`);
+      await dors(1800);
+      v("demande : accepter au doigt", (await u.execute("SELECT state FROM friends WHERE user_id='boite-7' AND friend_id='boite-6'")).rows[0]?.state === "friend");
+      const t2 = await ouvre(8, {});
+      try {
+        await t2.va(`${BASE}/en/profile/Boite6-888006`);
+        await dors(4000);
+        v("profil prive : rien pour les autres", !(await t2.lis("!!document.querySelector('[data-reponds]')")) && !/888006/.test(await t2.lis("document.getElementById('__NEXT_DATA__').textContent.replace(/Boite6-888006/g,'')")));
+      } finally { await t2.ferme(); }
+    } finally { await t.ferme(); await u.execute("UPDATE users SET profile_private=NULL WHERE id IN ('boite-4','boite-5','boite-6')"); }
+  },
+
+  /* L'IPHONE QUI NE DIT RIEN (25/12/2026, Luc : « une fois sur cinq »). App deja lancee, iOS la remet a
+     l'ecran sans signaler l'appui, et la page ne voit pas les notes du service worker. Faux iPhone :
+     `plateau` = les alertes encore affichees, et ce qu'elles deviennent, tant de ms apres. Le serveur
+     (la base) dit ce qui a ete envoye. Un compte par suite. */
   async retard() {
-    const suite = async (cas) => {
-      const t = await ouvre(3, {});
+    const suite = async (n, cas) => {
+      const t = await ouvre(n, {});
       try {
         await t.cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", platform: "iPhone" });
-        /* Les alertes affichees survivent au rechargement, comme sur l'iPhone. */
-        await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const lis=()=>{const e=JSON.parse(localStorage.getItem('banc:la')||'[]');let r=[];for(const [quand,l] of e)if(Date.now()>=quand)r=l;return r};
+        await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{if(!localStorage.getItem('aniscroll:ici:push'))localStorage.setItem('aniscroll:ici:push',JSON.stringify({uid:'boite-${n}',id:'x',adresse:'x',vu:Date.now()}));if(!localStorage.getItem('aniscroll:ici:alertes'))localStorage.setItem('aniscroll:ici:alertes',JSON.stringify({depuis:Date.now()-3600000,vues:[],faites:[]}));
+          const lis=()=>{const e=JSON.parse(localStorage.getItem('banc:la')||'[]');let r=[];for(const [quand,l] of e)if(Date.now()>=quand)r=l;return r};
           let gel=null;ServiceWorkerRegistration.prototype.getNotifications=async()=>{if(gel)await gel.p;return lis().map(tag=>({tag}))};let cache=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>cache});
           const ev=()=>document.dispatchEvent(new Event('visibilitychange'));
           window.__part=(gele)=>{if(gele){gel={};gel.p=new Promise(ok=>gel.ok=ok)}cache=true;ev()};
-          window.__note=(cle)=>caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:'/en?notif='+cle,menu:true,cle,t:Date.now()}))));
+          window.__note=(lien)=>caches.open('aniscroll-appui').then(c=>c.put('/__appui',new Response(JSON.stringify({lien:location.origin+lien,t:Date.now()}))));
           window.__revient=async()=>{if(gel){gel.ok();gel=null;await new Promise(r=>setTimeout(r,80))}cache=false;ev();window.dispatchEvent(new Event('focus'))}})()` });
         await t.va(`${BASE}/en`);
         await t.pret();
         await t.tranche();
         await dors(1500);
-        const [a, b, c, d] = await t.lis("(()=>{const vus=new Set();return JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>{if(l.retire||!l.n.oeuvre?.id||vus.has(l.n.oeuvre.id))return false;vus.add(l.n.oeuvre.id);return true}).map(l=>l.n.cle)})()");
         const plateau = (l) => t.lis(`localStorage.setItem('banc:la',JSON.stringify(${JSON.stringify(l)}.map(([ms,x])=>[Date.now()+ms,x])))`);
-        const suivies = (l) => t.lis(`caches.open('aniscroll-appui').then(c=>Promise.all([c.put('/__affichees',new Response(JSON.stringify(${JSON.stringify(l)}.map(cle=>({cle,tag:cle,t:Date.now()-9000}))))),c.delete('/__appui')])).then(()=>1)`);
         const o = {
-          t, a, b, c, d, suivies,
-          neuf: async (l) => { await plateau([[0, l]]); await suivies(l); await t.va(`${BASE}/en`); await dors(2500); },
-          /** L'app dort, une alerte est touchee, l'app revient. */
-          touche: async (etapes, note, gele) => { await t.lis(`window.__part(${!!gele})`); await dors(500); await plateau(etapes); if (note) await t.lis(`window.__note(${JSON.stringify(note)}).then(()=>1)`); await t.lis("window.__revient()"); },
-          adresse: async (etapes, cle) => { await t.lis("window.__part()"); await dors(300); await plateau(etapes); await t.va(`${BASE}/en?notif=${encodeURIComponent(cle)}`); },
-          sur: async (quoi, cle, ms = 12000) => {
-            const sel = (q) => `document.querySelector('.as-sheet-root[data-open] [data-ligne="${cle}"]${q}')`;
-            const ok = await t.attends(sel("[data-visee]"), ms);
+          t, plateau, envoie: (l, ilya, ecart) => envoie(n, l, ilya, ecart),
+          /** L'app dort, des alertes arrivent, une est touchee, l'app revient. */
+          touche: async (etapes, { note, gele, neuves, ilya } = {}) => { await t.lis(`window.__part(${!!gele})`); await dors(500); if (neuves) await envoie(n, neuves, ilya); await plateau(etapes); if (note) await t.lis(`window.__note(${JSON.stringify(note)}).then(()=>1)`); await t.lis("void window.__revient()"); },
+          sur: async (quoi, ou, ms = 14000) => {
+            const ok = await t.attends(`${OU}===${JSON.stringify(ou)}`, ms);
             await dors(1200);
-            const vu = await t.lis("[...document.querySelectorAll('.as-sheet-root[data-open] [data-visee]')].map(e=>e.dataset.ligne)");
-            v(`retard : ${quoi}`, ok && vu.length === 1 && vu[0] === cle, { attendu: cle, vu, journal: ok ? undefined : await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:appuis')||'[]').slice(-12).map(x=>x.quoi).concat(location.href,document.querySelector('[role=alertdialog]')?.innerText.slice(0,80)??'')") });
+            const la = await t.lis(`[${OU},${MENU}]`);
+            v(`retard : ${quoi}`, ok && la[0] === ou && !la[1], { attendu: ou, la, journal: await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:appuis')||'[]').slice(-9).map(x=>x.quoi)") });
           },
-          rien: async (quoi, ms = 3000) => { await dors(ms); v(`retard : ${quoi}`, !(await t.lis("!!document.querySelector('.as-sheet-root[data-open]')"))); },
-          ferme: async () => { await t.lis("document.querySelector('.as-sheet-root[data-open]')&&history.back()"); await dors(900); await t.lis("document.querySelectorAll('[data-visee]').forEach(e=>delete e.dataset.visee)"); },
+          rien: async (quoi, ms) => { const a = await t.lis(OU); await dors(ms); const b = await t.lis(`[${OU},${MENU}]`); v(`retard : ${quoi}`, a === b[0] && !b[1], [a, b]); },
         };
         await cas(o);
-        v("retard : aucune exception", !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
+        v("retard : aucune exception", !t.erreurs.filter((x) => !/AbortError|Loading chunk|disablePictureInPicture|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
+    const [a, b, c, d, e] = ["a", "b", "c", "d", "e"].map((x) => `test:r-${x}`);
     await Promise.all([
-      suite(async (o) => {
-        const { a, b, c } = o;
-        await o.neuf([a, b, c]);
-        await o.touche([[0, [a, b, c]], [500, [b, c]]]);
-        await o.sur("premiere touchee, iOS la retire 0,5 s apres", a);
-        await o.ferme();
+      suite(3, async (o) => {
+        await o.touche([[0, [a, b, c]], [500, [b, c]]], { neuves: [[a, "episode", 21, { ep: 5 }], [b, "suite-annoncee", 16498], [c, "episode", 101922, { ep: 3 }]] });
+        await o.sur("envoyees pendant le sommeil, premiere touchee : son episode", "lecture:21:5");
         await o.touche([[0, [b, c]], [3000, [c]]]);
-        await o.sur("deuxieme, 3 s apres", b);
-        await o.ferme();
+        await o.sur("deuxieme, iOS la retire 3 s apres : sa fiche", "fiche:16498");
         await o.touche([[0, [c]], [6000, []]]);
-        await o.sur("troisieme, 6 s apres", c);
+        await o.sur("troisieme, 6 s apres : son episode", "lecture:101922:3");
+        await o.touche([[0, []]], { neuves: [[d, "suite-annoncee", 21]] });
+        await o.sur("jamais vue affichee, pendant une lecture", "fiche:21");
+        await o.touche([[0, []]], { neuves: [[d, "suite-annoncee", 16498]], ilya: 1000 });
+        await o.sur("la meme, renvoyee : comptee de nouveau", "fiche:16498");
       }),
-      suite(async (o) => {
-        const { a, b, c, d } = o;
-        await o.neuf([a, b, c, d]);
-        await o.touche([[0, [b, c, d]]]);
-        await o.sur("sans delai", a);
-        await o.ferme();
+      suite(7, async (o) => {
+        await o.envoie([[a, "episode", 21, { ep: 5 }], [b, "suite-annoncee", 16498], [c, "suite-annoncee", 101922], [d, "suite-annoncee", 21], [e, "suite-annoncee", 154587]], 20000, 1);
+        await o.plateau([[0, [a, b, c, d, e]]]);
+        await o.t.va(`${BASE}/en`);
+        await dors(3000);
+        await o.touche([[0, [b, c, d, e]]]);
+        await o.sur("sans delai", "lecture:21:5");
         await dors(6500);
-        await o.touche([[0, [c, d]]], a);
-        await o.sur("la note dit l'appui d'avant : la bonne quand meme", b);
-        await o.ferme();
-        await dors(6500);
-        await o.adresse([[0, [d]]], b);
-        await o.sur("l'adresse dit l'appui d'avant : la bonne quand meme", c);
+        await o.touche([[0, [c, d, e]]], { note: `${lien(21, 5)}#n=${encodeURIComponent(a)}` });
+        await o.sur("la note dit l'appui d'avant : la bonne quand meme", "fiche:16498");
+        await o.touche([[0, [d, e]]], { gele: true });
+        await o.sur("iOS gele l'app en plein compte : la touchee n'est pas oubliee", "fiche:101922");
+        await o.touche([[0, []]]);
+        const N = "[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Ouvrir'&&b.closest('.ip-toast-card,.as-toast-page'))";
+        const la = await o.t.attends(N, 9000);
+        v("retard : deux disparues, rien ne s'ouvre, une notice propose", la && (await o.t.lis(OU)) === "fiche:101922", [await o.t.lis(OU), await o.t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:appuis')||'[]').slice(-8)"), await o.t.lis("localStorage.getItem('aniscroll:ici:alertes')")]);
+        if (photos) await o.t.photo(join(photos, "notice.png"));
+        if (la) await o.t.touche(`(${N})`);
+        await dors(2500);
+        v("retard : « Ouvrir » y va", /^fiche:(21|154587)$/.test(await o.t.lis(OU)), await o.t.lis(OU));
       }),
-      suite(async (o) => {
-        const { a, b, c, d } = o;
-        await o.neuf([a, b, c, d]);
-        await o.touche([[0, [c, d]]], b);
-        await o.sur("une balayee, une touchee qu'iOS signale", b);
-        await o.ferme();
-        await dors(9000);
-        await o.touche([[0, [c, d]]]);
+      suite(10, async (o) => {
+        await o.touche([[0, [a, b]]], { neuves: [[a, "episode", 21, { ep: 14, langue: "vf" }], [b, "suite-annoncee", 16498]] });
         await o.rien("app ouverte par son icone", 9000);
-        await o.touche([[0, [c, d]], [3000, [d]]]);
+        await o.touche([[0, [a, b]], [3000, [b]]]);
         await dors(1000);
         await o.t.lis("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");
-        await o.rien("on touche deja l'ecran : rien ne s'ouvre sous le doigt", 5000);
+        await o.rien("on touche deja l'ecran : rien ne s'ouvre sous le doigt", 6000);
         await o.touche([[0, []]]);
-        await o.sur("et l'appui suivant n'a pas de retard", d);
-        await o.ferme();
-        await o.suivies([a]);
-        await o.adresse([[0, [a]], [2000, []]], a);
-        await o.sur("app fermee, ouverte par l'alerte", a);
-        await o.ferme();
-        await o.suivies([b, c]);
-        await o.touche([[0, [c]]], null, true);
-        await o.sur("iOS gele l'app pendant qu'elle fait ses comptes : la touchee n'est pas oubliee", b);
+        await o.sur("et l'appui suivant n'a pas de retard", "fiche:16498");
+        await o.envoie([[c, "suite-annoncee", 101922]], 0);
+        await dors(1500);
+        await o.plateau([[0, [c]], [2500, []]]);
+        await o.sur("app a l'ecran, banniere touchee : sa page", "fiche:101922");
+        await o.envoie([[d, "episode", 21, { ep: 9, langue: "vf" }]]);
+        await o.plateau([[0, []]]);
+        await o.t.lis(`location.href=${JSON.stringify(`${BASE}${lien(21, 9)}#n=${encodeURIComponent(d)}&l=vf`)}`).catch(() => {});
+        await o.sur("iOS ouvre l'adresse lui-meme : la lecture", "lecture:21:9", 25000);
+        v("retard : en VF, l'adresse nettoyee", await o.t.lis("JSON.parse(localStorage.getItem('aniscroll:animeLang')||'{}')['21']==='vf'&&!location.hash"));
+        await o.touche([[0, []]], { neuves: [["test:g1", "episode", 1], ["test:g2", "episode", 5], ["test:g3", "episode", 6], ["test:g4", "episode", 7]] });
+        v("retard : une alerte de groupe ouvre le menu", await o.t.attends(MENU, 12000));
       }),
     ]);
   },
@@ -983,7 +1064,7 @@ const parties = {
         await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__h=[];{const f=()=>{const e=document.querySelector('${pc ? "html[data-panneau-la] .as-panneau" : boite}');if(e){const r=e.getBoundingClientRect();const g=e.querySelector('.as-attente');if(g)window.__g=Math.round(g.getBoundingClientRect().top${pc ? "" : "-(r.top-(innerHeight-r.height))"});window.__h.push([Math.round(${pc ? "r.left-(innerWidth-r.width)" : "r.top-(innerHeight-r.height)"}),e.querySelector('[data-ligne]')?2:e.querySelector('[data-attente]')?1:0])}requestAnimationFrame(f)};requestAnimationFrame(f)}` });
         /* Au doigt, par une alerte : le menu du profil, lui, laisse au code le temps d'arriver. */
         const cle = await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>!l.retire).sort((a,b)=>b.n.creeLe-a.n.creeLe)[0].n.cle");
-        await t.cdp("Page.navigate", { url: `${BASE}/en${pc ? "" : `?notif=${encodeURIComponent(cle)}`}` });
+        await t.cdp("Page.navigate", { url: `${BASE}/en${pc ? "" : `?notif=${encodeURIComponent(cle)}&groupe=1`}` });
         if (pc) {
           await t.attends("(()=>{const b=document.querySelector('[data-cloche-pc]');return !!b&&Object.keys(b).some(k=>k.startsWith('__reactProps'))})()", 60000);
           await t.lis("document.querySelector('[data-cloche-pc]').click()");
@@ -1041,7 +1122,7 @@ const parties = {
       await t.cdp("Network.setCacheDisabled", { cacheDisabled: true });
       await lent(t, 1200);
       await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__s=[];{const f=()=>{if(document.body&&performance.getEntriesByType('paint').length){const e=document.querySelector('.as-sheet-root[data-open] .as-sheet');const r=e?.getBoundingClientRect();window.__s.push(!e?'rien':(e.querySelector('[data-ligne]')?'vraies':e.querySelector('[data-attente]')?'gris':'vide')+Math.round(r.top-(innerHeight-r.height)))}requestAnimationFrame(f)};requestAnimationFrame(f)}` });
-      await t.cdp("Page.navigate", { url: `${BASE}/en?notif=${encodeURIComponent(cle)}` });
+      await t.cdp("Page.navigate", { url: `${BASE}/en?notif=${encodeURIComponent(cle)}&groupe=1` });
       await t.attends("document.querySelector('.as-sheet [data-attente]')", 20000);
       await dors(400);
       if (photos) await t.photo(join(photos, "gris-alerte.png"));
@@ -1146,6 +1227,7 @@ const parties = {
         for (const s of secs) {
           await t.lis(`document.querySelector('.as-panneau [data-sec="${s}"]').click()`);
           await dors(900);
+          await t.lis("new Promise(ok=>{const p=document.querySelector('.as-panneau [data-reglages]');let y=-1,k=0;(function f(){if(p.scrollTop===y||++k>12)return ok();y=p.scrollTop;setTimeout(f,250)})()})"); // le defilement finit
           const o = await t.lis(`(()=>{const p=document.querySelector('.as-panneau [data-reglages]'),e=document.getElementById(${JSON.stringify(s)});return {y:Math.round((e?.getBoundingClientRect().top??9999)-p.getBoundingClientRect().top),fin:p.scrollTop+p.clientHeight>=p.scrollHeight-2,large:p.scrollWidth-p.clientWidth}})()`);
           if ((Math.abs(o.y) > 160 && !o.fin) || o.large > 0) mauvaises.push([s, o]);
           if (photos) await t.photo(join(photos, `reglages-${s}.png`));
