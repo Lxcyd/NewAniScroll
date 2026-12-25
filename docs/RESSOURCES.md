@@ -342,7 +342,16 @@ jamais par l'iframe.
 | [Anime4K](https://github.com/bloc97/Anime4K) | Upscale temps reel (shaders, existe en WebGPU) |
 | [ffmpeg](https://ffmpeg.org), [MKVToolNix](https://mkvtoolnix.download) | Extraction pistes/chapitres |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [streamlink](https://streamlink.github.io) | Recuperation de flux |
-| [Jimaku](https://jimaku.cc), [Kitsunekko](https://kitsunekko.net), [OpenSubtitles](https://www.opensubtitles.com) | Sous-titres (JP / multi) | 
+| [Jimaku](https://jimaku.cc), [Kitsunekko](https://kitsunekko.net), [OpenSubtitles](https://www.opensubtitles.com) | Sous-titres (JP / multi) |
+
+### Diffusion sur une tele (25/12/2026)
+
+| Outil | Ce qu'il apporte | Chez nous |
+| --- | --- | --- |
+| [Google Cast](https://developers.google.com/cast) | Chromecast et Google TV, depuis Chrome (PC, Android). Recepteur a soi : 5 $ une fois, [cast.google.com/publish](https://cast.google.com/publish/) 🔑 | ✅ [lib/tele/chromecast.ts] |
+| [CAF receiver](https://developers.google.com/cast/docs/web_receiver) | Le lecteur sur la tele, a nos couleurs | ✅ [worker-tele/public] |
+| AirPlay (Safari) | Apple TV et téléviseurs compatibles, depuis un iPhone, un iPad ou un Mac | ✅ [lib/tele/airplay.ts] |
+| [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a, et la tele ne peut pas le lire |
 
 ---
 

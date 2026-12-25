@@ -1,0 +1,288 @@
+/* La page qu'une tele affiche. ES5 seulement : les Samsung de 2018 ont Chromium 56, les LG de
+   la meme annee Chromium 53. Deux facons d'y etre commande, un seul lecteur :
+     - Chromecast (« CrKey ») : le recepteur de Google ouvre cette page et la commande ;
+     - toute autre tele : un code a l'ecran, relaye par le Worker (src/index.js).        */
+(function () {
+  "use strict";
+  var $ = function (i) { return document.getElementById(i); };
+  var corps = document.body, v = $("v"), st = $("st");
+  var CAST = /CrKey/i.test(navigator.userAgent) || /[?&]cast=1/.test(location.search);
+  var FR = !/^en/i.test(navigator.language || "fr");
+  var T = FR ? {
+    t1: "Sur votre téléphone ou votre ordinateur, ouvrez un épisode sur aniscroll.com,\nappuyez sur Diffuser, puis entrez ce code :",
+    t2: "Le code change toutes les 10 minutes.",
+    pret: "C'est connecté.\nChoisissez un épisode sur votre téléphone.",
+    charge: "Chargement…", ok: "Appuyez sur OK pour le son", perdu: "Connexion perdue, nouvel essai…",
+    vieux: "Le navigateur de cette télé est trop ancien pour lire les vidéos d'AniScroll.",
+    panne: "Impossible d'obtenir un code. Nouvel essai…"
+  } : {
+    t1: "On your phone or computer, open an episode on aniscroll.com,\npress Cast, then enter this code:",
+    t2: "The code changes every 10 minutes.",
+    pret: "Connected.\nPick an episode on your phone.",
+    charge: "Loading…", ok: "Press OK for sound", perdu: "Connection lost, retrying…",
+    vieux: "This TV's browser is too old to play AniScroll videos.",
+    panne: "Couldn't get a code. Retrying…"
+  };
+  $("t1").textContent = T.t1; $("t2").textContent = T.t2; $("pret").textContent = T.pret;
+
+  function dit(id, texte) {
+    var e = $(id); e.innerHTML = "";
+    if (!texte) { e.style.display = "none"; return; }
+    var s = document.createElement("span"); s.textContent = texte; e.appendChild(s); e.style.display = "block";
+  }
+
+  /* ── Sous-titres : dessines par nous, donc a la bonne taille sur toute tele ── */
+  var R = { taille: 100, couleur: "#FFFFFF", fond: false, couleurFond: "#000000", opaciteFond: 0.8, police: "sans-serif", position: 92, decalage: 0 };
+  var repliques = [], affiche = "", demande = 0;
+  function secondes(h) {
+    var p = h.replace(",", ".").split(":"), n = 0;
+    for (var i = 0; i < p.length; i++) n = n * 60 + parseFloat(p[i]);
+    return n;
+  }
+  function lisVtt(texte) {
+    var out = [], blocs = texte.replace(/\r/g, "").split(/\n\n+/);
+    for (var i = 0; i < blocs.length; i++) {
+      var lignes = blocs[i].split("\n"), k = 0;
+      while (k < lignes.length && lignes[k].indexOf("-->") < 0) k++;
+      if (k >= lignes.length) continue;
+      var m = lignes[k].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)(.*)/);
+      if (!m) continue;
+      var t = document.createElement("textarea"); // seulement pour lire &amp; &nbsp;…
+      t.innerHTML = lignes.slice(k + 1).join("\n").replace(/<[^>]*>/g, "").replace(/\{\\[^}]*\}/g, "").replace(/^\s+|\s+$/g, "");
+      var ligne = /line:(-?\d+(?:\.\d+)?)%/.exec(m[3]);
+      if (t.value.replace(/\s/g, "")) out.push({ a: secondes(m[1]), b: secondes(m[2]), t: t.value, haut: !!ligne && parseFloat(ligne[1]) < 40 });
+    }
+    return out;
+  }
+  function chargePiste(p) {
+    var moi = ++demande; repliques = [];
+    if (!p) return;
+    var x = new XMLHttpRequest();
+    x.open("GET", p.src);
+    x.onload = function () { if (moi === demande && x.status < 400) repliques = lisVtt(x.responseText); };
+    x.send();
+  }
+  /** L'image peut etre plus petite que l'ecran (4:3, 21:9) : les tailles suivent l'image. */
+  function image() {
+    var W = window.innerWidth, H = window.innerHeight, r = v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9;
+    var h = Math.min(H, W / r);
+    return { h: h, y: (H - h) / 2, H: H };
+  }
+  function rgba(hex, a) {
+    return "rgba(" + parseInt(hex.substr(1, 2), 16) + "," + parseInt(hex.substr(3, 2), 16) + "," + parseInt(hex.substr(5, 2), 16) + "," + a + ")";
+  }
+  function dessine() {
+    var t = v.currentTime - R.decalage, bas = [], haut = false;
+    for (var i = 0; i < repliques.length; i++) if (t >= repliques[i].a && t < repliques[i].b) { bas.push(repliques[i].t); haut = haut || repliques[i].haut; }
+    var texte = bas.join("\n");
+    if (texte !== affiche) {
+      affiche = texte; st.innerHTML = "";
+      if (texte) { var s = document.createElement("span"); s.textContent = texte; st.appendChild(s); }
+    }
+    if (!texte) return;
+    var im = image(), px = im.h * 0.054 * R.taille / 100, e = Math.max(1, px * 0.06), q = st.firstChild.style;
+    st.style.fontSize = px + "px"; st.style.color = R.couleur; st.style.fontFamily = R.police;
+    q.background = R.fond ? rgba(R.couleurFond, R.opaciteFond) : "transparent";
+    q.textShadow = R.fond ? "none" : [[-e, -e], [e, -e], [-e, e], [e, e], [0, e * 1.6]].map(function (c) { return c[0] + "px " + c[1] + "px " + e * 0.6 + "px #000"; }).join(",");
+    /* 5 % de marge : beaucoup de teles rognent les bords de l'image. */
+    if (haut) { st.style.top = im.y + im.h * 0.05 + "px"; st.style.bottom = "auto"; }
+    else { st.style.top = "auto"; st.style.bottom = Math.max(im.H * (corps.classList.contains("montre") ? 0.27 : 0.05), im.H - im.y - im.h * R.position / 100) + "px"; }
+  }
+  setInterval(dessine, 100);
+
+  function regle(r) { for (var k in r) if (Object.prototype.hasOwnProperty.call(R, k) && r[k] != null) R[k] = r[k]; }
+
+  /* ── Habillage ── */
+  var media = null, cache = 0;
+  function heure(s) { s = Math.max(0, Math.floor(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + ("0" + s % 60).slice(-2); }
+  function montre(garde) {
+    if (!media) return;
+    corps.classList.add("montre"); clearTimeout(cache);
+    if (!garde) cache = setTimeout(function () { corps.classList.remove("montre"); }, 3500);
+  }
+  setInterval(function () {
+    if (!corps.classList.contains("montre")) return;
+    $("rail").firstChild.style.width = (v.duration ? v.currentTime / v.duration * 100 : 0) + "%";
+    $("heure").textContent = heure(v.currentTime) + " / " + heure(v.duration);
+  }, 500);
+  /* Anti-marquage : 4 minutes sans mouvement a l'ecran. */
+  var calme = Date.now();
+  function bouge() { calme = Date.now(); corps.classList.remove("veille"); }
+  setInterval(function () {
+    if (media && !v.paused) return bouge();
+    if (Date.now() - calme < 240000) return;
+    corps.classList.add("veille");
+    var s = $("veille").firstChild.style; s.top = 8 + Math.random() * 78 + "%"; s.left = 5 + Math.random() * 68 + "%";
+  }, 15000);
+  function nouvelEpisode(m, piste) {
+    media = m; bouge();
+    corps.classList.remove("attente");
+    $("titre").textContent = m.titre || ""; $("sous").textContent = m.sousTitre || "";
+    chargePiste(m.pistes && m.pistes[piste]);
+    dit("etat", T.charge); montre(true);
+  }
+  v.addEventListener("playing", function () { dit("etat", ""); montre(); bouge(); });
+  v.addEventListener("waiting", function () { if (media) dit("etat", T.charge); });
+  v.addEventListener("pause", function () { montre(true); bouge(); });
+
+  if (CAST) return recepteurGoogle();
+  return parCode();
+
+  /* ══ 1. Chromecast ══ */
+  function recepteurGoogle() {
+    corps.classList.add("lie");
+    var s = document.createElement("script");
+    s.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
+    s.onload = function () {
+      var f = cast.framework, ctx = f.CastReceiverContext.getInstance(), pm = ctx.getPlayerManager();
+      var CANAL = "urn:x-cast:com.aniscroll.tele";
+      pm.setMediaElement(v);
+      var o = new f.CastReceiverOptions();
+      o.customNamespaces = {}; o.customNamespaces[CANAL] = f.system.MessageType.JSON;
+      o.supportedCommands = f.messages.Command.ALL_BASIC_MEDIA | f.messages.Command.PLAYBACK_RATE;
+      pm.setMessageInterceptor(f.messages.MessageType.LOAD, function (q) {
+        var d = (q.media && q.media.customData) || {};
+        regle(d.reglages || {});
+        if (d.media) nouvelEpisode(d.media, d.piste);
+        return q;
+      });
+      pm.addEventListener(f.events.EventType.PLAYER_LOAD_COMPLETE, function () {
+        if (!media || !media.audioLang) return;
+        try {
+          var a = pm.getAudioTracksManager(), l = a.getTracks(), g = { fr: /^f/i, ja: /^j/i }[media.audioLang];
+          for (var i = 0; g && i < l.length; i++) if (g.test(l[i].language || "")) { a.setActiveById(l[i].trackId); break; }
+        } catch (e) { /* une seule piste */ }
+      });
+      pm.addEventListener(f.events.EventType.MEDIA_FINISHED, function () { chargePiste(null); media = null; corps.classList.add("attente"); });
+      ctx.addCustomMessageListener(CANAL, function (e) {
+        var m = e.data || {};
+        regle(m.reglages || {});
+        if (m.type === "sous-titres" && media) chargePiste(media.pistes[m.piste]);
+      });
+      ctx.start(o);
+    };
+    document.head.appendChild(s);
+  }
+
+  /* ══ 2. Toute autre tele : un code ══ */
+  function parCode() {
+    var natif = v.canPlayType("application/vnd.apple.mpegurl");
+    if (!window.WebSocket || !window.Promise || !(window.MediaSource || natif)) { $("t1").textContent = T.vieux; $("t2").textContent = ""; $("code").style.display = "none"; return; }
+    var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0;
+
+    function range(s) { try { if (s) sessionStorage.setItem("salon", JSON.stringify(s)); else sessionStorage.removeItem("salon"); } catch (e) { /* tele sans stockage */ } }
+    try { salon = JSON.parse(sessionStorage.getItem("salon")); } catch (e) { salon = null; }
+
+    function dis(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+    /* A chaque changement, et toutes les 15 s : le telephone prolonge l'heure tout seul. */
+    function etat(plus) {
+      // Tant que l'episode n'est pas a sa seconde de depart, son heure est fausse : on la tait.
+      if (!media || v.currentTime < depart - 1.5) return;
+      depart = 0; dernier = Date.now();
+      var e = { type: "etat", lecture: !v.paused && !v.ended, temps: v.currentTime, duree: isFinite(v.duration) ? v.duration : 0, volume: v.volume, muet: v.muted, vitesse: v.playbackRate };
+      for (var k in plus) e[k] = plus[k];
+      dis(e);
+    }
+    ["play", "pause", "seeked", "durationchange", "volumechange", "ratechange", "playing"].forEach(function (n) { v.addEventListener(n, function () { etat(); }); });
+    v.addEventListener("ended", function () { if (!fini) { fini = true; etat({ fini: true }); } });
+    v.addEventListener("error", function () { if (media && v.getAttribute("src")) casse(); });
+    setInterval(function () { if (Date.now() - dernier > 15000 && !v.paused) etat(); }, 3000);
+    function casse() { dit("etat", ""); dis({ type: "erreur", url: media && media.url }); }
+
+    function demandeCode() {
+      clearTimeout(minuteur); salon = null; range(null); media = null; vide();
+      corps.className = "attente"; dit("etat", ""); dit("son", "");
+      var x = new XMLHttpRequest();
+      x.open("POST", "/api/code");
+      x.onload = function () {
+        var r = null; try { r = JSON.parse(x.responseText); } catch (e) { r = null; }
+        if (!r || !r.code) return rate();
+        salon = r; range(r); $("t2").textContent = T.t2; $("code").textContent = r.code.substr(0, 3) + " " + r.code.substr(3);
+        ouvre();
+      };
+      x.onerror = rate; x.send();
+    }
+    function rate() { $("t2").textContent = T.panne; minuteur = setTimeout(demandeCode, 15000); }
+
+    function ouvre() {
+      var moi = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ws?role=tele&code=" + salon.code + "&cle=" + salon.cle);
+      ws.onopen = function () { essais = 0; };
+      ws.onmessage = function (e) { if (e.data !== "pong") recois(JSON.parse(e.data)); };
+      ws.onclose = function (e) {
+        if (moi !== ws) return;
+        if (e.code === 4404 || e.code === 4411) return demandeCode();
+        if (e.code === 4410) return; // un autre onglet a repris la place
+        if (media) dit("etat", T.perdu);
+        minuteur = setTimeout(ouvre, Math.min(15000, 1000 * Math.pow(2, essais++)));
+      };
+    }
+    setInterval(function () { if (ws && ws.readyState === 1) ws.send("ping"); }, 40000);
+
+    function recois(m) {
+      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); bouge(); if (media) { dit("etat", ""); etat(); } }
+      else if (m.type === "charge") { regle(m.reglages || {}); joue(m.media, m.temps || 0, m.piste); }
+      else if (m.type === "sous-titres") { regle(m.reglages || {}); if (media && m.piste !== undefined && m.piste !== media.piste) { media.piste = m.piste; chargePiste(media.pistes[m.piste]); } }
+      else if (m.type === "bascule") { if (v.paused) lance(); else v.pause(); }
+      else if (m.type === "va") { v.currentTime = m.temps; montre(); }
+      else if (m.type === "volume") { v.muted = false; v.volume = Math.min(1, Math.max(0, m.volume)); }
+      else if (m.type === "muet") v.muted = !v.muted;
+      else if (m.type === "vitesse") v.playbackRate = m.vitesse;
+    }
+    function vide() { if (hls) { hls.destroy(); hls = null; } v.pause(); v.removeAttribute("src"); v.load(); }
+    function joue(m, temps, piste) {
+      // Seulement une video en https : la page ne va jamais ailleurs.
+      if (!m || !/^https:\/\//.test(m.url) && !/^http:\/\/localhost/.test(m.url)) return;
+      vide(); fini = false; depart = temps; m.pistes = m.pistes || []; m.piste = piste; nouvelEpisode(m, piste);
+      function part() { if (temps > 0 && Math.abs(v.currentTime - temps) > 1) v.currentTime = temps; lance(); }
+      if (!m.hls || (natif && !window.MediaSource)) { v.src = m.url; v.addEventListener("loadedmetadata", function une() { v.removeEventListener("loadedmetadata", une); part(); }); return; }
+      avecHls(function (Hls) {
+        if (media !== m) return;
+        if (!Hls || !Hls.isSupported()) return casse();
+        var reprises = 0;
+        hls = new Hls({ startPosition: temps > 0 ? temps : -1, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 15, capLevelToPlayerSize: true, enableWorker: true });
+        hls.on(Hls.Events.MANIFEST_PARSED, lance);
+        hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function (_, d) {
+          var g = { fr: /^f/i, ja: /^j/i }[m.audioLang];
+          for (var i = 0; g && i < d.audioTracks.length; i++) if (g.test(d.audioTracks[i].lang || d.audioTracks[i].name || "")) { hls.audioTrack = i; break; }
+        });
+        hls.on(Hls.Events.ERROR, function (_, d) {
+          if (!d.fatal) return;
+          if (d.type === "mediaError" && reprises++ < 2) hls.recoverMediaError(); else casse();
+        });
+        hls.loadSource(m.url); hls.attachMedia(v);
+      });
+    }
+    var attente = null;
+    function avecHls(f) {
+      if (window.Hls) return f(window.Hls);
+      if (attente) return attente.push(f);
+      attente = [f];
+      var s = document.createElement("script"); s.src = "/hls.min.js";
+      s.onload = s.onerror = function () { var l = attente; attente = null; l.forEach(function (g) { g(window.Hls); }); };
+      document.head.appendChild(s);
+    }
+    function lance() {
+      var p = v.play();
+      if (p && p.catch) p.catch(function (e) {
+        // Le navigateur veut un appui avant le son : l'image part muette, et on le dit.
+        if (!e || e.name !== "NotAllowedError" || v.muted) return;
+        muetForce = true; v.muted = true; dit("son", T.ok); v.play().catch(function () {});
+      });
+    }
+    /* La telecommande de la tele marche aussi. */
+    document.addEventListener("keydown", function (e) {
+      bouge();
+      if (muetForce) { muetForce = false; v.muted = false; dit("son", ""); return; }
+      if (!media) return;
+      var k = e.keyCode;
+      if (k === 13 || k === 32 || k === 415 || k === 19 || k === 10252) { if (v.paused) lance(); else v.pause(); }
+      else if (k === 37 || k === 412) v.currentTime = Math.max(0, v.currentTime - 10);
+      else if (k === 39 || k === 417) v.currentTime += 10;
+      else return;
+      e.preventDefault(); montre();
+    });
+    document.addEventListener("click", function () { if (muetForce) { muetForce = false; v.muted = false; dit("son", ""); } });
+
+    if (salon && salon.code) { $("code").textContent = salon.code.substr(0, 3) + " " + salon.code.substr(3); ouvre(); } else demandeCode();
+  }
+})();

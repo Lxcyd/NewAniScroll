@@ -1,0 +1,23 @@
+# tv.aniscroll.com
+
+La page qu'une télé affiche. Elle sert à trois choses :
+
+- **n'importe quelle télé** : on l'ouvre dans le navigateur, elle montre un code de six lettres ; on l'entre sur
+  aniscroll.com après « Diffuser » ;
+- **Chromecast** : c'est notre lecteur, déclaré chez Google. Son numéro va dans `NEXT_PUBLIC_CAST_APP_ID` (Vercel).
+  Vide, le site utilise le lecteur standard de Google, sans position ni décalage des sous-titres ;
+- **AirPlay** : `/airplay.m3u8` ajoute nos sous-titres à la playlist de l'épisode, l'Apple TV les affiche elle-même.
+
+`src/index.js` relaie les messages (un salon par code, 10 minutes, un seul téléphone). `public/` est la page, en ES5 :
+Samsung 2018 = Chromium 56, LG 2018 = Chromium 53.
+
+```sh
+npx wrangler dev --port 8799            # local
+node ../tools/tele/relais.mjs           # codes, clés, essais au hasard
+POOL=1 node ../tools/tele/page.mjs      # lecture et sous-titres en 720p, 1080p, 4K
+npx tsx ../tools/tele/airplay.mjs       # playlists d'AirPlay (contenu seulement)
+npx wrangler deploy                     # tv.aniscroll.com (ne touche pas au proxy vidéo)
+```
+
+La télé reçoit l'adresse directe de la vidéo. Celles d'ansembed et de vidmoly sont liées à l'adresse internet qui les a
+demandées : téléphone en 4G et télé en Wi-Fi peuvent donc échouer.
