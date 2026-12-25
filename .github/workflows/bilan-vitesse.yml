@@ -9,8 +9,13 @@ on:
     branches: [dev]
     paths:
       - "tools/stats/bilan-vitesse.mjs"
-      - ".github/workflows/bilan-vitesse.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      quoi:
+        description: "vitesse, ou veille (cout d'un tour et anciens verdicts : tools/sondes/cout.mjs)"
+        type: choice
+        options: [vitesse, veille]
+        default: vitesse
 
 permissions:
   contents: read
@@ -27,4 +32,9 @@ jobs:
       - env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        run: node tools/stats/bilan-vitesse.mjs
+          QUOI: ${{ inputs.quoi }}
+        run: |
+          if [ "$QUOI" = veille ]; then
+            rm -f package.json package-lock.json; npm install --no-save @libsql/client@^0.17
+            node tools/sondes/cout.mjs
+          else node tools/stats/bilan-vitesse.mjs; fi
