@@ -6,7 +6,7 @@ import { getPinnedServer } from "@/lib/prefs/animeServerPref";
 import { DEFAULT_LANG_ORDER, getEffectiveLangOrder } from "@/lib/prefs/langPref";
 import { relanceLecture } from "./lanceLecture";
 
-export type Langues = { vf: boolean; eps: Set<number> | null };
+export type Langues = { vf: boolean; eps: Set<number> | null; /** Minutes de chaque episode (indice = numero), celles qu'on a relevees. */ min?: Record<LangueAnime, (number | null)[]> };
 
 const connues = new Map<number, Langues>();
 const enVol = new Map<number, Promise<Langues | null>>();
@@ -18,7 +18,7 @@ function charge(id: number, idMal?: number | null): Promise<Langues | null> {
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       if (typeof j?.vf !== "boolean") return null;
-      const l: Langues = { vf: j.vf, eps: Array.isArray(j.eps) ? new Set<number>(j.eps) : null };
+      const l: Langues = { vf: j.vf, eps: Array.isArray(j.eps) ? new Set<number>(j.eps) : null, min: j.min };
       connues.set(id, l);
       return l;
     })

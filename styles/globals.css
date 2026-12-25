@@ -6934,13 +6934,14 @@ html[data-panneau-la] .as-panneau {
   /* Partie trop vite, elle ne se voyait pas (25/12/2026, Luc : « c'est instantane »). */
   transition: transform 0.44s cubic-bezier(0.32, 0.72, 0, 1);
 }
-@media (prefers-reduced-motion: no-preference) {
-  html[data-panneau-la] .as-panneau [data-ligne] {
-    animation: as-notif-entre 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(90ms + var(--i, 0) * 45ms) backwards;
-  }
-  .as-dock-bord {
-    animation: as-bord-entre 0.4s ease;
-  }
+/* Jamais coupe sous `prefers-reduced-motion` (25/12/2026) : le poste de Luc repond `reduce`, et
+   le panneau y apparaissait d'un coup. Meme regle dans panneau.ts, ListeNotifs, Glisse, et
+   `anime` de Sheet. Un banc de ce panneau se lance avec `reduce`. */
+html[data-panneau-la] .as-panneau [data-ligne] {
+  animation: as-notif-entre 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(90ms + var(--i, 0) * 45ms) backwards;
+}
+.as-dock-bord {
+  animation: as-bord-entre 0.4s ease;
 }
 @keyframes as-notif-entre {
   from {
@@ -6951,11 +6952,6 @@ html[data-panneau-la] .as-panneau {
 @keyframes as-bord-entre {
   from {
     opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  html .as-panneau {
-    transition: none !important;
   }
 }
 .as-panneau[hidden] {

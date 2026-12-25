@@ -543,11 +543,11 @@ function buildDetails(
     [t("anime.detailPremiered"), premiered || na],
     [t("anime.detailEpisodes"), info.episodes ? String(info.episodes) : na],
     [t("anime.detailDuration"), info.duration ? t("anime.minutes", { count: info.duration }) : na],
+    /* La ligne est la des le depart : rien ne se decale quand la reponse arrive. */
+    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
     [t("anime.detailStudios"), studios.length > 0 ? studios.join(", ") : na],
     [t("anime.detailProducers"), producers.length > 0 ? producers.slice(0, 2).join(", ") : na],
     [t("anime.detailCountry"), countryLabel(t, info.countryOfOrigin)],
-    /* La ligne est la des le depart : rien ne se decale quand la reponse arrive. */
-    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
     ...malDetails(info, t, lang),
   ];
 }

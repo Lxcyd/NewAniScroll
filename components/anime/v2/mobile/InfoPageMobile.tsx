@@ -1003,10 +1003,10 @@ function MOverview({
     [t("anime.detailSource"), prettySource((info as any).source || null)],
     [t("anime.detailAired"), aired],
     [t("anime.detailPremiered"), premiered],
+    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
     [t("anime.detailStudios"), studios || null],
     [t("anime.detailProducers"), producers || null],
     [t("anime.detailCountry"), countryLabel(t, (info as any).countryOfOrigin || null)],
-    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
     ...malDetails(info, t, i18n.language),
   ].filter(([, v]) => !!v) as Array<[string, string]>;
 

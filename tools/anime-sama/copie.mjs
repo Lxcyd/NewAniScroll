@@ -25,6 +25,7 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
 import { cleLien, dureePage, ecrisLiens } from "../sondes/duree.mjs";
+import { ouvreDoutes } from "../sondes/credible.mjs";
 import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 
 const JOURS_VIE = 14;
@@ -468,9 +469,10 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
           const age = c ? maintenant0 - c.vu : Infinity;
           const sur = c && (c.etat === "vivant" || c.etat === "mort");
           const temoin = temoins.has(e) && u === e.liens[0];
-          const aRevoir = temoin ? age > 2 * 864e5 || !sur : age > JOURS_VIE * 864e5 || !sur;
-          if (aRevoir && (temoin || budgetVie > 0)) {
-            if (!temoin) budgetVie--;
+          const doute = dLiens?.aRevoir(u);
+          const aRevoir = doute || (temoin ? age > 2 * 864e5 || !sur : age > JOURS_VIE * 864e5 || !sur);
+          if (aRevoir && (temoin || doute || budgetVie > 0)) {
+            if (!temoin && !doute) budgetVie--;
             aControler.push({ e, u });
           } else {
             (e.etats ||= {})[u] = c?.etat || "non-controle";
@@ -489,6 +491,15 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
         (e.etats ||= {})[u] = c.etat;
         (e.vus ||= {})[u] = c.vu;
         return;
+      }
+      /* Il etait vivant : une premiere mort, ou une vague de morts, ne change rien (credible.mjs). */
+      if (c?.etat === "vivant" && dLiens) {
+        if (etats[k] === "vivant") dLiens.marche(u);
+        else if (etats[k] === "mort" && !dLiens.chute(u, slug)) {
+          (e.etats ||= {})[u] = c.etat;
+          (e.vus ||= {})[u] = c.vu;
+          return;
+        }
       }
       (e.etats ||= {})[u] = etats[k];
       (e.vus ||= {})[u] = maintenant;
@@ -569,6 +580,13 @@ async function ecrire(fiches, empreintes, vivantsAvant) {
       const contenu = JSON.stringify([f.anilist, p.libelle, p.nbEp, Object.entries(liens).map(([ep, l]) => [ep, l.map((x) => [x[0], x[1]])]), ...(aSendvid ? [sendvid] : [])]);
       const empreinte = createHash("sha1").update(contenu).digest("hex").slice(0, 16);
       const cle = `${f.slug}/${p.dossier}/${p.langue}`;
+      /* Une page lue vide, ou amputee de plus de la moitie, ne remplace pas une ligne qui avait
+         des lecteurs : c'est leur format ou leur adresse qui change (25/12/2026). */
+      const vAvant = vivantsAvant.get(cle) || 0;
+      if (vAvant && dPanneaux) {
+        if (Object.keys(liens).length * 2 >= vAvant) dPanneaux.marche(cle);
+        else if (!dPanneaux.chute(cle, f.slug)) continue;
+      }
       /* Meme contenu ET aucun lien recontrole pendant ce passage : rien a
          ecrire. Un lien recontrole doit l'etre, sinon sa date de controle ne
          bougerait jamais et la rotation le reverifierait chaque nuit. */
@@ -592,6 +610,9 @@ async function ecrire(fiches, empreintes, vivantsAvant) {
 const t0 = Date.now();
 const DEBUT = t0;
 const connus = await lireConnus();
+/* Ce qui marchait et ne marche plus passe par la (tools/sondes/credible.mjs). */
+const dLiens = db && (await ouvreDoutes(db, "copie-ansembed"));
+const dPanneaux = db && (await ouvreDoutes(db, "pages-anime-sama"));
 // La table des lecteurs vit sur les pages d'episodes : on la lit sur une saison connue.
 const { texte: pageRef } = await viaWorker(`${AS}/catalogue/frieren/saison1/vostfr/`);
 const { domaines, depuisLeurTable } = domainesVidmoly(pageRef);
@@ -704,6 +725,7 @@ async function traiter(slug) {
   }
 }
 await parLots(slugs, traiter);
+const doutes = dLiens ? [await dLiens.ferme(), await dPanneaux.ferme()] : [];
 const duree = Math.round((Date.now() - t0) / 1000);
 console.log(`
 bilan ${JSON.stringify(bilan)}`);
@@ -727,7 +749,8 @@ const recap = [
   `| Liens en traitement chez eux (pas encore jouables) | ${bilan.traitement} |`,
   `| Liens inconnus (refus, a revoir) | ${bilan.inconnus} |`,
   `| Liens pas controles cette nuit | ${bilan.nonControles} |`,
-  `| Lignes ecrites | ${ecrites} |`, "",
+  `| Lignes ecrites | ${ecrites} |`,
+  ...doutes.map((d, i) => `| ${["Liens", "Panneaux"][i]} en doute, gardes (retires apres un second echec) | ${d.chutes}${d.suspect ? " — SUSPECT, rien retire" : ""} (${d.retires}) |`), "",
   ...(db ? [
     `Depuis le passage precedent : +${changements.plus} episode(s) jouable(s), −${changements.moins}.`, "",
     ...liste("Nouvelles saisons jouables", changements.nouveaux),

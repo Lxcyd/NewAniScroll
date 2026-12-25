@@ -2,6 +2,17 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 7 : le panneau s'anime chez Luc, langue et durée par épisode
+
+- **« Le panneau apparaît d'un coup », deux lots de suite** : KDE a les animations coupées sur son poste,
+  Chrome répond `prefers-reduced-motion: reduce`, et la règle du panneau s'y retirait. Les bancs tournaient
+  animations actives. `boite.mjs` tourne maintenant en `reduce` d'office (`REDUIT=0` sinon). Les
+  notifications s'animent toujours : `Sheet` a une option `anime`.
+- **Épisodes** : « durée · Sub ou VF · date », dans la langue choisie. La durée est celle relevée chez un
+  lecteur (`episode_runtimes`, par `/api/v2/langues`), AniList à défaut.
+- **Appui long sur une notification** : plus rien, ni aperçu, ni fiche au lâcher, ni menu d'Android.
+- **Bande-annonce** : la tache floue sur le bouton de YouTube est retirée, on préfère le voir, petit (×9).
+
 ## 2026-12-25 — Notifications, lot 6 : plus simples, et le haut de la bannière sous l'encoche
 
 - **Retirés** : bande-annonce dans les cartes, « Reçues / Historique ». Un panneau de notifications n'est pas

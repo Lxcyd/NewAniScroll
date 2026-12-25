@@ -276,7 +276,9 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
   /* Les langues de la saison affichee, et celle qu'on y ouvre (lib/watch/useLangues). */
   const langues = useLangues(activeSeasonId, activeSeasonId === info.id ? info.idMal : seasonList?.find((s) => s.id === activeSeasonId)?.idMal);
   const [langue, choisisLangue] = useLangueChoisie(activeSeasonId);
-  const vf = source.kind === "episodes" ? langues?.eps ?? null : null;
+  /* Ce qui s'ouvrira : sans VF, un episode part en Sub. */
+  const enVf = (n: number) => source.kind === "episodes" && langue === "vf" && !!langues?.vf && (langues.eps?.has(n) ?? true);
+  const lang: LangueEp = { vf: enVf, minutes: (n) => (source.kind === "episodes" ? langues?.min?.[enVf(n) ? "vf" : "vo"][n] : null) };
 
   /* Which panel the main list area shows. The season selector drives the
      "episodes" panel; the Films / OP-ED tab buttons swap the whole list out for
@@ -695,7 +697,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
               eps={filtered}
               progress={progress}
               info={info}
-              vf={vf}
+              lang={lang}
               activeAnimeId={activeSeasonId}
               otherSeason={activeSeasonId !== info.id}
               scrollTop={scrollTop}
@@ -706,7 +708,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
               eps={filtered}
               progress={progress}
               info={info}
-              vf={vf}
+              lang={lang}
               activeAnimeId={activeSeasonId}
               otherSeason={activeSeasonId !== info.id}
               scrollTop={scrollTop}
@@ -718,7 +720,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
               progress={progress}
               info={info}
               imagePool={imagePool}
-              vf={vf}
+              lang={lang}
               activeAnimeId={activeSeasonId}
               otherSeason={activeSeasonId !== info.id}
               scrollTop={scrollTop}
@@ -739,6 +741,9 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
 /* View modes                                                         */
 /* ------------------------------------------------------------------ */
 
+/** La langue ou s'ouvre un episode, et sa vraie duree dans cette langue. */
+type LangueEp = { vf: (n: number) => boolean; minutes: (n: number) => number | null | undefined };
+
 type ListProps = {
   eps: EpisodeRow[];
   progress: number;
@@ -746,8 +751,7 @@ type ListProps = {
   /** Landscape art to vary episode thumbs with, built once by <Episodes>.
    *  Only DetailedList renders thumbs, so compact/grid leave it unset. */
   imagePool?: string[];
-  /** Les episodes connus en VF, ou null. */
-  vf: Set<number> | null;
+  lang: LangueEp;
   /** Forwarded to watchHref so episode links go to the active season's
    *  AniList id rather than the page's own id. */
   activeAnimeId: number;
@@ -1333,7 +1337,7 @@ function DetailedList({
   progress,
   info,
   imagePool = [],
-  vf,
+  lang,
   activeAnimeId,
   otherSeason,
   scrollTop,
@@ -1352,6 +1356,7 @@ function DetailedList({
       <div style={{ ...tStyles.epList, position: "absolute", top: padTop, left: 0, right: 0 }}>
         {eps.slice(start, end).map((ep) => {
           const { watched, current, locked } = classifyEp(info, ep, progress, otherSeason);
+          const duree = lang.minutes(ep.number) || ep.duration;
           return (
             <Link
               key={ep.number}
@@ -1389,9 +1394,9 @@ function DetailedList({
                 </div>
                 <div style={tStyles.epTitle}>{epTitle(ep, hideSpoilers)}</div>
                 <div className="as-ep-meta" style={tStyles.epMeta}>
-                  {ep.duration && <span>{ep.duration} min</span>}
-                  {ep.duration && <span style={tStyles.dotSep} />}
-                  <span>{t(vf?.has(ep.number) ? "anime.epSubVf" : "anime.epSub")}</span>
+                  {duree && <span>{duree} min</span>}
+                  {duree && <span style={tStyles.dotSep} />}
+                  <span>{t(lang.vf(ep.number) ? "anime.epVf" : "anime.epSub")}</span>
                   {ep.aired && <span style={tStyles.dotSep} />}
                   {ep.aired && <span>{formatAired(ep.aired, i18n.language)}</span>}
                 </div>

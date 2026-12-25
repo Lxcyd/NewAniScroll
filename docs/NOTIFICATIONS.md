@@ -140,3 +140,9 @@ comptes, vrai abonnement et vrai push par Google, site ouvert, déconnexion, gui
 `tools/browser-check/boite.mjs` : la cloche (appuis, gestes, deux
 appareils, accueil, badges, droits, amis, activation, `SEUL=panneau`). La clé `NEXT_PUBLIC_VAPID_KEY` doit être là
 **à la compilation**. Redessiner les images d'essai : `tools/notifs/dessine.ts`.
+
+## Animations coupées sur l'appareil
+
+Le panneau, les cartes et la feuille mobile des notifications s'animent **toujours**, même si l'appareil demande
+`prefers-reduced-motion: reduce` (choix de Luc, 25/12/2026 : KDE réglé sur « sans animation »). Le reste du site
+suit le réglage. `boite.mjs` tourne donc en `reduce` ; `REDUIT=0` pour l'autre cas.

@@ -6,6 +6,25 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 25/12/2026 : une panne ne vide plus la base, et le catalogue se revérifie seul
+
+Luc : « un épisode sur cent, c'est logique ; cent d'un coup, là ça devient bizarre ».
+
+- **`tools/sondes/credible.mjs`**, pour la veille, les copies et anizone : ce qui marchait n'est retiré
+  qu'au second échec, 6 h après le premier. Si 20 épisodes d'au moins 5 animés tombent et que cela fait
+  plus de 15 % des contrôles des 3 derniers jours, rien n'est retiré : un ticket (`alerte.mjs`), un rappel
+  à 3 jours. Doutes en base (`doutes_lecteurs`), donc communs à toutes les machines.
+- **Page vide ou amputée de moitié** chez anime-sama / voir-anime : même règle, la ligne est gardée.
+- **anizone** n'était jamais relu : `seed.mjs` relit les épisodes de plus de 20 jours, 220 par passage.
+- **Durées megaplay et frembed à l'arrêt** : elles n'étaient lues qu'en contrôlant un lecteur, et le
+  premier tour était fini. Un lecteur vérifié sans durée redevient « dû » ; une durée megaplay de plus de
+  30 jours est relue. File du CDN pleine : on attend au lieu de reporter.
+- **vidmoly n'était pas en panne** : ses liens avaient été contrôlés juste avant l'ajout des durées et
+  reviennent tous les 14 jours.
+- **Échéances étalées** (20 à 40 jours) : rempli en une nuit, tout redevenait dû la même nuit.
+- **Un tour complet par jour** au lieu de douze : chacun relisait `ep_hosts` en entier pour rien.
+- Contrôle : `tools/checks/check-credible.mjs`.
+
 ## 19/12/2026 (nuit) : une VOSTFR de frembed affichée en « VF » (Ragna Crimson)
 
 Luc : ép. 3 en VF, son japonais. Le fichier n'a qu'une piste son sans langue, l'API l'étiquette

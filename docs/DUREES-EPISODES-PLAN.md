@@ -17,6 +17,8 @@ Plan du 19/12/2026 (demande de Luc).
 > - Une durée megaplay déjà relevée n'est pas relue : un fichier remplacé chez eux garderait l'ancienne
 >   (lot 4, point 2, pas fait).
 > - Le seuil d'écriture est d'une seconde, pas de 0,5 (troncature des pages).
+> - **25/12, accord donné** : la veille repasse tout ce qui est vérifié sans durée (megaplay, frembed), et relit
+>   les durées megaplay de plus de 30 jours (`tools/sondes/veille.mts`, `sansDuree`). `-f mode=tour` force un tour.
 > - **Reste, sur accord de Luc** : rattrapage megaplay
 >   (sinon au fil des passages de la veille), purge des anciens lecteurs et de
 >   `episode_runtimes_avant_1219`, lots 4 et 5.

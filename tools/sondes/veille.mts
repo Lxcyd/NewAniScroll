@@ -26,6 +26,9 @@
  * pause (5 min, 20 min, 1 h, 3 h), les autres continuent. Une reponse ambigue
  * (5xx, delai, provisoire) n'ecrit jamais rien.
  *
+ * CE QUI MARCHAIT ET NE MARCHE PLUS (25/12/2026) : jamais ecrit tout de suite. credible.mjs veut
+ * un second echec 6 h plus tard, et ne retire rien si trop d'episodes tombent a la fois.
+ *
  * LA DUREE AU PASSAGE (19/12/2026, idee de Luc) : le controle d'un lecteur lit
  * deja de quoi la connaitre. frembed : dans la reponse. ansembed / voir-anime :
  * la page d'embed, dont la route ne demandait que l'en-tete (HEAD -> GET).
@@ -37,6 +40,7 @@
  * partages avec la lecture video de la prod), --minutes de travail.
  */
 import { appendFileSync, writeFileSync } from "node:fs";
+import { ouvreDoutes } from "./credible.mjs";
 import { cleLien, dureeListe, dureePage, premiereVariante, sqlDuree } from "./duree.mjs";
 
 /* ── Le Worker : direct d'abord, compte et plafond ─────────────────────────
@@ -66,6 +70,9 @@ const [K, N] = String(args.tranche || "0/1").split("/").map(Number);
    plusieurs titres a la fois, carte des copies sautee pour megaplay. Sans
    --local, rien ne change pour le cron. */
 const LOCAL = !!args.local;
+/** `--tour` : un tour du catalogue meme s'il vient d'etre fait ; `--absents` : les absences seules. */
+const TOUR = !!args.tour;
+const ABSENTS = !!args.absents;
 const DIRECT_AS = !!args["direct-as"];
 /** Cle du curseur : `--cle=local` pour ne pas toucher aux tranches du cron. */
 const CLE = String(args.cle || `${K}/${N}`);
@@ -366,7 +373,7 @@ async function dureeFlux(master: string): Promise<number | null> {
   const v = premiereVariante(t, master);
   return dureeListe(v ? (await lisCdn(v)).texte : t);
 }
-/* Deja connues : le fichier de megaplay ne change guere, on ne relit pas. */
+/* Relevee depuis moins de 30 jours : pas de relecture (un fichier peut etre remplace chez eux). */
 const dejaMegaplay = new Map<string, Promise<Set<number>>>();
 const dejaLa = (mal: number, lang: string) => {
   const k = `${mal}|${lang}`;
@@ -374,8 +381,8 @@ const dejaLa = (mal: number, lang: string) => {
   if (!p) {
     p = db
       .execute({
-        sql: "SELECT episode FROM episode_runtimes WHERE mal_id = ? AND lang = ? AND host = 'megaplay' AND source = 'veille'",
-        args: [mal, lang],
+        sql: "SELECT episode FROM episode_runtimes WHERE mal_id = ? AND lang = ? AND host = 'megaplay' AND source = 'veille' AND updated_at > ?",
+        args: [mal, lang, maintenant() - 30 * JOUR],
       })
       .then((r: any) => new Set<number>(r.rows.map((x: any) => Number(x.episode))))
       .catch(() => new Set<number>());
@@ -424,6 +431,8 @@ async function releveDuree(server: string, ani: number, ep: number, releve?: () 
   const b = etats.get(server)!.bilan;
   if (cible.host === "megaplay") {
     if ((await dejaLa(mal, cible.lang)).has(ep)) return;
+    // File pleine : on attend une place, c'est leur CDN qui donne le rythme.
+    while (enFile.size >= CDN_FILE_MAX && reste()) await Promise.race(enFile);
     if (enFile.size >= CDN_FILE_MAX) return void b.dureesReportees++;
     const p: Promise<void> = noteDuree(server, ani, mal, ep, cible, releve).finally(() => enFile.delete(p));
     enFile.add(p);
@@ -462,28 +471,33 @@ const TEMOINS: [number, number][] = [
    Un episode recent change : un lecteur l'ajoute avec un jour ou deux de
    retard, un autre le retire. Intervalle = un quart de son age (entre 6 h et
    30 jours) : J+0, ~J+1, ~J+3, ~J+7, ~J+30… ; un episode ancien, tous les
-   30 jours (present) ou 14 jours (absent). */
-function du(ok: boolean, vu: number, sortiLe: number | null): boolean {
+   20 a 40 jours (present) ou 10 a 18 jours (absent), etales par episode : le
+   catalogue rempli en une nuit ne redevient pas du en une nuit (25/12/2026). */
+const etale = (ani: number, ep: number, server: string) => ((ani * 7919 + ep * 104729 + server.length * 31) % 1000) / 1000;
+function du(ok: boolean, vu: number, sortiLe: number | null, e: number): boolean {
   const age = maintenant() - vu;
   if (sortiLe && maintenant() - sortiLe < 120 * JOUR) {
     const intervalle = Math.min(30 * JOUR, Math.max(6 * 3600, (maintenant() - sortiLe) / 4));
     return age > intervalle;
   }
-  return age > (ok ? 30 : 14) * JOUR;
+  return age > (ok ? 20 + 20 * e : 10 + 8 * e) * JOUR;
 }
 
 /* ── Disjoncteur et temoins ────────────────────────────────────────────── */
+type Sonde = { ani: number; ep: number; marchait?: boolean };
 type Etat = {
   pauseJusqua: number;
   pauses: number;
-  absentsRetenus: { ani: number; ep: number }[];
+  absentsRetenus: Sonde[];
+  /** Ils marchaient, ils ne marchent plus : juges ensemble en fin de passage. */
+  tombes: Sonde[];
   ambigusDeSuite: number;
   bilan: { ok: number; absent: number; ambigu: number; jetes: number; pannes: number; temoins: number; durees: number; sansDuree: number; dureesReportees: number };
 };
 const etats = new Map<string, Etat>(
   SONDES.map((s) => [
     s,
-    { pauseJusqua: 0, pauses: 0, absentsRetenus: [], ambigusDeSuite: 0, bilan: { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, temoins: 0, durees: 0, sansDuree: 0, dureesReportees: 0 } },
+    { pauseJusqua: 0, pauses: 0, absentsRetenus: [], tombes: [], ambigusDeSuite: 0, bilan: { ok: 0, absent: 0, ambigu: 0, jetes: 0, pannes: 0, temoins: 0, durees: 0, sansDuree: 0, dureesReportees: 0 } },
   ]),
 );
 const PAUSES_MS = [5, 20, 60, 180].map((m) => m * 60_000);
@@ -540,6 +554,18 @@ async function temoinRepond(server: string): Promise<boolean> {
   return false;
 }
 
+/* ── Les doutes (credible.mjs) ─────────────────────────────────────────── */
+const doutes = new Map<string, Awaited<ReturnType<typeof ouvreDoutes>>>();
+for (const s of SONDES) doutes.set(s, await ouvreDoutes(DRY ? null : db, s));
+function note(server: string, a: Sonde, ok: boolean) {
+  const cle = `${a.ani}:${a.ep}`;
+  if (ok) {
+    ecritures.push({ ani: a.ani, ep: a.ep, server, ok: 1 });
+    if (a.marchait) doutes.get(server)!.marche(cle);
+  } else if (a.marchait) etats.get(server)!.tombes.push(a);
+  else ecritures.push({ ani: a.ani, ep: a.ep, server, ok: 0 });
+}
+
 /* Plusieurs sondes du meme lecteur tournent a la fois : une seule verification. */
 const verifEnCours = new Map<string, Promise<void>>();
 function verifie(server: string): Promise<void> {
@@ -553,7 +579,7 @@ function verifie(server: string): Promise<void> {
    constate DEUX fois, a 90 s d'ecart au moins, la seconde entre deux temoins
    valides. Ce qui repond « ok » est ecrit ok ; le reste n'est pas ecrit. */
 const A_CONFIRMER = /ansembed|vidmoly/;
-async function confirme(server: string, lot: { ani: number; ep: number }[]) {
+async function confirme(server: string, lot: Sonde[]) {
   const e = etats.get(server)!;
   await new Promise((r) => setTimeout(r, 90_000));
   const encoreAbsents: typeof lot = [];
@@ -562,7 +588,7 @@ async function confirme(server: string, lot: { ani: number; ep: number }[]) {
     const v = await verdictDe(server, a.ani, a.ep);
     if (v.verdict === "absent") encoreAbsents.push(a);
     else if (v.verdict === "ok") {
-      ecritures.push({ ...a, server, ok: 1 });
+      note(server, a, true);
       e.bilan.ok++;
       revenus++;
     } else aReprendre.push({ ...a, server, motif: String(v.detail || "ambigu").slice(0, 60) });
@@ -579,7 +605,7 @@ async function verifieSeul(server: string) {
   if (await temoinRepond(server)) {
     const lot = e.absentsRetenus.splice(0);
     const surs = A_CONFIRMER.test(server) && lot.length ? await confirme(server, lot) : lot;
-    for (const a of surs) ecritures.push({ ...a, server, ok: 0 });
+    for (const a of surs) note(server, a, false);
     e.bilan.absent += surs.length;
     e.ambigusDeSuite = 0;
     e.pauses = 0;
@@ -598,7 +624,7 @@ async function verifieSeul(server: string) {
   e.ambigusDeSuite = 0;
 }
 
-async function sonde(server: string, ani: number, ep: number) {
+async function sonde(server: string, ani: number, ep: number, marchait = false) {
   const e = etats.get(server)!;
   sondes++;
   const v = await verdictDe(server, ani, ep);
@@ -610,12 +636,12 @@ async function sonde(server: string, ani: number, ep: number) {
   }
   if (v.verdict === null) aReprendre.push({ ani, ep, server, motif: String(v.detail || "ambigu").slice(0, 60) });
   if (v.verdict === "ok") {
-    ecritures.push({ ani, ep, server, ok: 1 });
+    note(server, { ani, ep, marchait }, true);
     e.bilan.ok++;
     e.ambigusDeSuite = 0;
     await releveDuree(server, ani, ep, v.duree);
   } else if (v.verdict === "absent") {
-    e.absentsRetenus.push({ ani, ep });
+    e.absentsRetenus.push({ ani, ep, marchait });
     if (new Set(e.absentsRetenus.map((a) => a.ani)).size >= 5 || e.absentsRetenus.length >= 40) await verifie(server);
   } else {
     e.bilan.ambigu++;
@@ -628,12 +654,12 @@ async function sonde(server: string, ani: number, ep: number) {
 /* ── Les titres, par popularite, une tranche par machine ───────────────── */
 type Titre = { id: number; pop: number; status: string; dernier: number; prochainLe: number | null; prochainEp: number | null };
 
-async function curseur(): Promise<{ pop: number; id: number; tour: number }> {
+async function curseur(): Promise<{ pop: number; id: number; tour: number; maj?: number }> {
   await db.execute(`CREATE TABLE IF NOT EXISTS sondes_curseur (
     tranche TEXT PRIMARY KEY, popularite INTEGER, ani_id INTEGER, tour INTEGER, maj INTEGER)`);
-  const r = await db.execute({ sql: "SELECT popularite, ani_id, tour FROM sondes_curseur WHERE tranche = ?", args: [CLE] });
+  const r = await db.execute({ sql: "SELECT popularite, ani_id, tour, maj FROM sondes_curseur WHERE tranche = ?", args: [CLE] });
   const x = r.rows[0];
-  return x ? { pop: Number(x.popularite), id: Number(x.ani_id), tour: Number(x.tour) } : { pop: 2 ** 31, id: 0, tour: 1 };
+  return x ? { pop: Number(x.popularite), id: Number(x.ani_id), tour: Number(x.tour), maj: Number(x.maj) } : { pop: 2 ** 31, id: 0, tour: 1 };
 }
 async function avance(c: { pop: number; id: number; tour: number }) {
   if (DRY) return;
@@ -691,8 +717,12 @@ async function fenetre(c: { pop: number; id: number }): Promise<{ titres: Titre[
 const sortiLe = (t: Titre, ep: number) =>
   t.prochainLe && t.prochainEp ? t.prochainLe - (t.prochainEp - ep) * 7 * JOUR : null;
 
-/** Le travail d'un titre : [ep, server] dus, episode 1 et dernier d'abord. */
-async function travail(t: Titre, seulement?: number[]): Promise<[number, string][]> {
+/** [episode, lecteur, marchait au dernier controle]. */
+type Tache = [number, string, boolean?];
+/** Les lecteurs dont la duree n'est lue qu'ici ; les autres la tiennent de leur copie. */
+const DUREE_ICI = /^(megaplay|frembed)/;
+/** Le travail d'un titre : ce qui est du, episode 1 et dernier d'abord. */
+async function travail(t: Titre, seulement?: number[]): Promise<Tache[]> {
   if (t.dernier < 1) return [];
   const eh = await db.execute({
     sql: "SELECT ep, server, ok, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = 'sub' AND source != 'oped'",
@@ -724,15 +754,40 @@ async function travail(t: Titre, seulement?: number[]): Promise<[number, string]
   const eps =(seulement || [1, t.dernier, ...Array.from({ length: Math.max(0, t.dernier - 2) }, (_, i) => i + 2)]).filter(
     (e, i, a) => e >= 1 && e <= t.dernier && a.indexOf(e) === i,
   );
-  const out: [number, string][] = [];
+  /* Un lecteur deja verifie mais dont la duree manque est a refaire (25/12/2026, Luc). Pas avant
+     3 jours : une duree illisible ne doit pas revenir a chaque passage. */
+  const mal = malDe.get(t.id);
+  const avecDuree = new Set<string>();
+  const veutDuree = !SANS_DUREE && !!mal && !seulement && sondables.some((s) => DUREE_ICI.test(s));
+  if (veutDuree) {
+    const r = await db.execute({
+      sql: "SELECT host, lang, episode FROM episode_runtimes WHERE mal_id = ? AND lang IN ('vostfr', 'vf') AND host IN ('megaplay', 'frembed')",
+      args: [mal],
+    });
+    for (const x of r.rows as any[]) avecDuree.add(`${x.host}:${x.lang}:${x.episode}`);
+  }
+  const sansDuree = (server: string, ep: number) => {
+    if (!veutDuree || !DUREE_ICI.test(server)) return false;
+    const h = serverToHost(server);
+    return !!h && !avecDuree.has(`${h.host}:${h.lang}:${ep}`);
+  };
+  const out: Tache[] = [];
   for (const ep of eps) {
     let carte: Awaited<ReturnType<typeof construisCarte>> | undefined;
     for (const server of sondables) {
       const v = vu.get(`${ep}:${server}`);
       if (v) {
-        if (du(v.ok, v.vu, sortiLe(t, ep))) out.push([ep, server]);
+        const d = doutes.get(server)!;
+        const cle = `${t.id}:${ep}`;
+        const aFaire = ABSENTS
+          ? !v.ok
+          : d.doutes.has(cle)
+            ? d.aRevoir(cle)
+            : du(v.ok, v.vu, sortiLe(t, ep), etale(t.id, ep, server)) || (v.ok && maintenant() - v.vu > 3 * JOUR && sansDuree(server, ep));
+        if (aFaire) out.push([ep, server, v.ok]);
         continue;
       }
+      if (ABSENTS) continue;
       // Jamais sonde par la veille : la copie le tranche-t-elle deja ?
       // (megaplay : aucune copie, la carte ne le tranche jamais — 8 lectures epargnees)
       if (LOCAL && server === "megaplay") {
@@ -748,9 +803,10 @@ async function travail(t: Titre, seulement?: number[]): Promise<[number, string]
 }
 
 /** Sonde un titre, lecteur par lecteur, chacun a son rythme. Rend false si le budget a coupe. */
-async function sondeTitre(t: Titre, taches: [number, string][]): Promise<boolean> {
+async function sondeTitre(t: Titre, taches: Tache[]): Promise<boolean> {
   if (LOCAL) return sondeTitreLocal(t, taches);
   const parServeur = new Map<string, number[]>();
+  const marchait = new Set(taches.filter((x) => x[2]).map(([ep, s]) => `${ep}:${s}`));
   for (const [ep, s] of taches) parServeur.set(s, [...(parServeur.get(s) || []), ep]);
   let coupe = false;
   await Promise.all(
@@ -770,7 +826,8 @@ async function sondeTitre(t: Titre, taches: [number, string][]): Promise<boolean
               i = eps.length; // les autres fils de ce lecteur s arretent aussi
               return;
             }
-            await sonde(server, t.id, eps[i++]);
+            const ep = eps[i++];
+            await sonde(server, t.id, ep, marchait.has(`${ep}:${server}`));
             if (ecartMs) await new Promise((r) => setTimeout(r, ecartMs));
           }
         }),
@@ -781,10 +838,10 @@ async function sondeTitre(t: Titre, taches: [number, string][]): Promise<boolean
 }
 
 /** Mode local : chaque sonde passe par le robinet GLOBAL de son lecteur. */
-async function sondeTitreLocal(t: Titre, taches: [number, string][]): Promise<boolean> {
+async function sondeTitreLocal(t: Titre, taches: Tache[]): Promise<boolean> {
   let coupe = false;
   await Promise.all(
-    taches.map(async ([ep, server]) => {
+    taches.map(async ([ep, server, marchait]) => {
       const r = robinets.get(server)!;
       const e = etats.get(server)!;
       if (!reste()) return void (coupe = true);
@@ -799,7 +856,7 @@ async function sondeTitreLocal(t: Titre, taches: [number, string][]): Promise<bo
         if (!reste()) return void (coupe = true);
         if (Date.now() < e.pauseJusqua || (!DIRECT_AS && /^animesama/.test(server) && appelsWorker >= WORKER_MAX)) return void reportes++;
         vide = false;
-        await sonde(server, t.id, ep);
+        await sonde(server, t.id, ep, marchait);
       } finally {
         r.rends(vide);
       }
@@ -812,9 +869,31 @@ async function sondeTitreLocal(t: Titre, taches: [number, string][]): Promise<bo
 const bilan: any = { tranche: `${K}/${N}`, titres: 0, enCours: 0, catalogue: 0, finTour: false };
 const debut = Date.now();
 
+const ids = String(args.ids || "")
+  .split(",")
+  .map(Number)
+  .filter((n) => n > 0);
+
+// 0. Les doutes dont le second controle est du.
+if (!ids.length && !args.liste) {
+  const parTitre = new Map<number, Tache[]>();
+  for (const [server, d] of doutes)
+    for (const cle of d.doutes.keys()) {
+      const [ani, ep] = cle.split(":").map(Number);
+      if (ani % N === K && d.aRevoir(cle)) parTitre.set(ani, [...(parTitre.get(ani) || []), [ep, server, true]]);
+    }
+  const l = [...parTitre.keys()];
+  for (let i = 0; i < l.length && reste(); i += 100) {
+    const lot = l.slice(i, i + 100);
+    const r = await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${lot.map(() => "?").join(",")})`, args: lot });
+    for (const t of r.rows.map(titreDe)) if (reste()) await sondeTitre(t, parTitre.get(t.id)!);
+  }
+  bilan.doutes = l.length;
+}
+
 // 1. Les series en cours de la tranche d'abord : leurs derniers episodes.
 const enCours = (
-  await db.execute({
+  ids.length ? { rows: [] as any[] } : await db.execute({
     sql: `SELECT ${COLONNES} FROM anime WHERE ${REGARDABLES} AND status = 'RELEASING' AND id % ? = ?
            ORDER BY popularity DESC LIMIT 200`,
     args: [N, K],
@@ -841,10 +920,6 @@ if (args.liste) {
 }
 
 // 2. Le catalogue, a partir du curseur de la tranche.
-const ids = String(args.ids || "")
-  .split(",")
-  .map(Number)
-  .filter((n) => n > 0);
 if (ids.length) {
   const r = await db.execute({ sql: `SELECT ${COLONNES} FROM anime WHERE id IN (${ids.map(() => "?").join(",")})`, args: ids });
   for (const t of r.rows.map(titreDe)) if (reste()) await sondeTitre(t, await travail(t)), bilan.titres++;
@@ -853,7 +928,7 @@ if (ids.length) {
   const { readFileSync } = await import("node:fs");
   const lignes = readFileSync(String(args.liste), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const vus = new Set<string>();
-  const parTitre = new Map<number, [number, string][]>();
+  const parTitre = new Map<number, Tache[]>();
   for (const l of lignes) {
     const k = `${l.ani}:${l.ep}:${l.server}`;
     if (vus.has(k) || !robinets.has(l.server)) continue;
@@ -926,7 +1001,12 @@ if (ids.length) {
 } else {
   let c = await curseur();
   bilan.tourDebut = c.tour;
-  dehors: while (reste()) {
+  /* UN TOUR COMPLET PAR JOUR (25/12/2026) : chacun relit ep_hosts en entier, et douze par jour
+     n'y trouvaient plus que quelques episodes dus. Entre deux, seuls les series en cours et
+     les doutes. */
+  const dejaFait = !TOUR && c.pop === 2 ** 31 && c.tour > 1 && maintenant() - (c.maj || 0) < 20 * 3600;
+  bilan.tourSaute = dejaFait;
+  dehors: while (reste() && !dejaFait) {
     const f = await fenetre(c);
     if (!f.dernier) {
       // Bout du catalogue : le tour suivant ne reprendra que ce qui est du.
@@ -949,12 +1029,22 @@ if (ids.length) {
     c = { ...f.dernier, tour: c.tour };
     await avance(c);
   }
-  await avance(c);
+  if (!dejaFait) await avance(c);
   bilan.curseur = c;
 }
 
 // Fin : les absents encore retenus passent par le temoin.
 for (const [s, e] of etats) if (e.absentsRetenus.length) await verifie(s);
+/* Ce qui est tombe pendant ce passage, juge d'un coup : la vague entiere est comptee avant de
+   retirer le premier episode. */
+const credibilite: Record<string, any> = {};
+for (const [server, d] of doutes) {
+  const tombes = etats.get(server)!.tombes;
+  const nouveaux = tombes.filter((a) => !d.doutes.has(`${a.ani}:${a.ep}`));
+  for (const a of [...nouveaux, ...tombes.filter((a) => !nouveaux.includes(a))])
+    if (d.chute(`${a.ani}:${a.ep}`, a.ani)) ecritures.push({ ani: a.ani, ep: a.ep, server, ok: 0 });
+  credibilite[server] = { tombes: tombes.length, ...(await d.ferme()) };
+}
 await ecrisEnAttente(true);
 await Promise.all(enFile);
 await ecrisDurees(true);
@@ -971,7 +1061,7 @@ bilan.lusEnDirect = lusEnDirect;
 bilan.reportes = reportes;
 bilan.minutes = Math.round((Date.now() - debut) / 60_000);
 bilan.lecteurs = Object.fromEntries(
-  Array.from(etats, ([s, e]) => [s, { ...e.bilan, enPauseFin: Date.now() < e.pauseJusqua }]),
+  Array.from(etats, ([s, e]) => [s, { ...e.bilan, credibilite: credibilite[s], enPauseFin: Date.now() < e.pauseJusqua }]),
 );
 console.log(`\n${JSON.stringify(bilan, null, 1)}${DRY ? "\n(--dry : rien ecrit)" : ""}`);
 if (args.bilan) writeFileSync(String(args.bilan), JSON.stringify(bilan));

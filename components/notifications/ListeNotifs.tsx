@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { marqueLues, type Ligne } from "@/lib/notifications/boite";
 import { pageDe } from "@/lib/notifications/textes";
 import type { Langue, Notif } from "@/lib/notifications/types";
-import { prefersReducedMotion, springTo, SPRINGS } from "@/lib/mobile/spring";
+import { springTo, SPRINGS } from "@/lib/mobile/spring";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTitlePref } from "@/lib/prefs/titlePref";
 import BoutonsNotif from "./BoutonsNotif";
@@ -51,7 +51,7 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
   const places = useRef(new Map<string, number>());
   useLayoutEffect(() => {
     const neuf = new Map<string, number>();
-    const deja = places.current.size > 0 && !prefersReducedMotion();
+    const deja = places.current.size > 0;
     boite.current?.querySelectorAll<HTMLElement>("[data-place]").forEach((el) => {
       const cle = el.dataset.place!;
       const y = el.offsetTop;
@@ -75,9 +75,6 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
     </h3>
   );
 
-  /** L'anime d'une carte : l'apercu a l'appui long. */
-  const anime = (n: Notif) => (n.oeuvre && !n.ami && n.genre !== "bienvenue" ? n.oeuvre : null);
-
   return (
     <div ref={boite} className="relative isolate" data-liste="">
       {jours.map((j) => (
@@ -96,7 +93,6 @@ export default function ListeNotifs({ lignes, neuves, partent, onEnleve, onSuivi
                     langue={langue}
                     pref={pref}
                     croix={!doigt}
-                    apercu={doigt && !!anime(n)}
                     {...(n.genre === "bienvenue" ? { onAppui: onActive } : { lien: pageDe(n), onAppui: suit(n) })}
                     actions={<BoutonsNotif n={n} langue={langue} onSuivie={suit(n)} onFini={() => onEnleve?.([n.cle], { repondue: true })} onActive={onActive} />}
                   />

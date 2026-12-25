@@ -28,6 +28,7 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
 import { cleLien, dureePage, ecrisLiens } from "../sondes/duree.mjs";
+import { ouvreDoutes } from "../sondes/credible.mjs";
 import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 import { lireMeta, ancrer as ancrerParEmpreinte } from "./empreinte.mjs";
 
@@ -278,6 +279,12 @@ async function ecrire(p, avant) {
   // Rien de change et aucun controle pendant ce passage : rien a ecrire.
   if (avant?.empreinte === empreinte && !Object.values(p.episodes).some((e) => e[3] >= DEBUT || e[4] >= DEBUT)) return 0;
   const vAvant = avant ? Number(avant.nb_vivants) : undefined;
+  /* Une page lue vide, ou amputee de plus de la moitie, ne remplace pas une ligne qui avait des
+     lecteurs : c'est leur format ou leur adresse qui change (25/12/2026). */
+  if (vAvant && dPages) {
+    if (Object.values(p.episodes).filter((e) => e[1]).length * 2 >= vAvant) dPages.marche(p.slug);
+    else if (!dPages.chute(p.slug, p.slug)) return 0;
+  }
   if (avant?.empreinte !== empreinte) {
     if (vAvant === undefined) { if (vivants) changements.nouvelles.push(`${p.slug} (${vivants} ep.)`); }
     else if (vAvant > 0 && vivants === 0) changements.perdues.push(`${p.slug} (${vAvant} ep. avant)`);
@@ -308,6 +315,9 @@ const t0 = Date.now();
 const DEBUT = t0;
 const tranche = args.tranche ? args.tranche.split("/").map(Number) : null;
 const connus = await lireConnus(tranche);
+/* Ce qui marchait et ne marche plus passe par la (tools/sondes/credible.mjs). */
+const dLiens = db && (await ouvreDoutes(db, "copie-voembed"));
+const dPages = db && (await ouvreDoutes(db, "pages-voir-anime"));
 
 let cibles; // slug -> lastmod
 if (args.slugs) cibles = new Map(args.slugs.split(",").map((s) => [s, null]));
@@ -417,7 +427,8 @@ async function traiter(p) {
       const lien = await lienMyTV(e[0]);
       if (lien !== undefined) {
         bilan.pagesEpisodeLues++;
-        if (lien !== e[1]) { e[1] = lien; e[2] = lien ? "non-controle" : "sans-mytv"; e[3] = 0; }
+        // Page sans lecteur alors que le notre est vivant : c'est le lien qui tranchera, pas elle.
+        if (lien !== e[1] && !(lien === null && e[2] === "vivant")) { e[1] = lien; e[2] = lien ? "non-controle" : "sans-mytv"; e[3] = 0; }
         e[4] = Date.now();
       }
     }
@@ -425,12 +436,18 @@ async function traiter(p) {
     const age = maintenant0 - e[3];
     const sur = e[2] === "vivant" || e[2] === "mort";
     const estTemoin = temoins.has(n);
-    const aRevoir = estTemoin ? age > 2 * 864e5 || !sur : age > JOURS_VIE * 864e5 || !sur;
-    if (!aRevoir || (!estTemoin && budgetVie <= 0)) return;
-    if (!estTemoin) budgetVie--;
+    const doute = dLiens?.aRevoir(e[1]);
+    const aRevoir = doute || (estTemoin ? age > 2 * 864e5 || !sur : age > JOURS_VIE * 864e5 || !sur);
+    if (!aRevoir || (!estTemoin && !doute && budgetVie <= 0)) return;
+    if (!estTemoin && !doute) budgetVie--;
     const etat = await vie(e[1]);
     // L'inconnu n'efface rien : etat et date d'avant gardes.
     if (String(etat).startsWith("inconnu")) { if (!sur) e[2] = "non-controle"; return; }
+    /* Il etait vivant : une premiere mort, ou une vague de morts, ne change rien (credible.mjs). */
+    if (e[2] === "vivant" && dLiens) {
+      if (etat === "vivant") dLiens.marche(e[1]);
+      else if (etat === "mort" && !dLiens.chute(e[1], p.slug)) return;
+    }
     e[2] = etat; e[3] = Date.now();
   }));
   bilan.pages++;
@@ -459,6 +476,7 @@ await Promise.all(Array.from({ length: Number(args.concurrence || 6) }, async ()
   while (k < tPages.length) await traiter(tPages[k++]);
 }));
 await ecrisLiens(db, dureesLues);
+const doutes = dLiens ? [await dLiens.ferme(), await dPages.ferme()] : [];
 const duree = Math.round((Date.now() - t0) / 1000);
 console.log(`\nbilan ${JSON.stringify(bilan)}`);
 console.log(`requetes : voir-anime ${compteur.va} (erreurs ${compteur.vaErreurs}), voembed ${compteur.vie}, AniList ${compteur.anilist} — ${duree} s`);
@@ -478,6 +496,7 @@ const recap = [
   `| Liens vivants | ${bilan.vivants} (${pct(bilan.vivants, bilan.liens)}) |`,
   `| Liens morts (404 confirme) | ${bilan.morts} (${pct(bilan.morts, bilan.liens)}) |`,
   `| Liens en traitement chez eux | ${bilan.traitement} |`,
+  ...doutes.map((d, i) => `| ${["Liens", "Pages"][i]} en doute, gardes (retires apres un second echec) | ${d.chutes}${d.suspect ? " — SUSPECT, rien retire" : ""} (${d.retires}) |`),
   `| Liens pas encore controles | ${bilan.nonControles} |`,
   `| Liens inconnus (refus, a revoir) | ${bilan.inconnus} |`,
   `| Lignes ecrites | ${ecrites} |`, "",

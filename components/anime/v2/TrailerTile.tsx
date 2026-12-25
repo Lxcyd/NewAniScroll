@@ -11,7 +11,7 @@ import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBar
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useGel } from "@/lib/mobile/gel";
-import { FOIS_DEFAUT, FOIS_INVISIBLE, HAUT_DEFAUT, reglageTrailer, reprise, repriseRendue, suisTrailer, type Reglage } from "@/lib/player/trailerSobre";
+import { FOIS_DEFAUT, HAUT_DEFAUT, reglageTrailer, reprise, repriseRendue, suisTrailer, type Reglage } from "@/lib/player/trailerSobre";
 
 
 const TrailerVidstack = dynamic(() => import("./TrailerVidstack"), { ssr: false });
@@ -221,16 +221,6 @@ export default function TrailerTile({
   const reprend = useRef(0);
   /** Depuis quand la video tourne sans s'arreter (0 : arretee). */
   const depuis = useRef(0);
-  /** Une tache floue au centre, sur le bouton que YouTube montre ~4 s a chaque reprise
-      et a chaque saut : a ×5 il fait encore 14 px. */
-  const [tache, setTache] = useState(false);
-  const tacheT = useRef(0);
-  const couvre = () => {
-    window.clearTimeout(tacheT.current);
-    setTache(true);
-    tacheT.current = window.setTimeout(() => setTache(false), TACHE_MS);
-  };
-  useEffect(() => () => window.clearTimeout(tacheT.current), []);
   useEffect(() => {
     if (!touch) return;
     setReglage(reglageTrailer());
@@ -445,7 +435,6 @@ export default function TrailerTile({
       stop = p.subscribe(({ canPlay, playing, paused, seeking, currentTime }: any) => {
         if (touch) {
           if (sonDemande.current && joue.current && paused) return refuseSon();
-          if (seeking || (playing && !depuis.current)) couvre();
           if (!playing) return void (depuis.current = 0);
           depuis.current ||= performance.now();
           if (currentTime > 0.04 && !joue.current) {
@@ -653,7 +642,6 @@ export default function TrailerTile({
             </div>
           </button>
         )}
-        {touch && lance && fois < FOIS_INVISIBLE && <div className="as-trailer-tache" data-on={tache || undefined} aria-hidden />}
         {/* L'iframe a sa taille normale : jamais a decouvert. */}
         {lance && (direct || cache) && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -708,7 +696,6 @@ export default function TrailerTile({
 const poseLumiere = (halo: JSX.Element, hote: HTMLElement | null) => (hote ? createPortal(halo, hote) : halo);
 
 const ROUE_APRES_MS = 400;
-const TACHE_MS = 4600;
 const POSE_MS = 450;
 
 /** Tout de suite, dans l'appui. `p.muted = x` ne fait que noter une preference que

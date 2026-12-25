@@ -1268,7 +1268,9 @@ body[data-fiche-tabs] {
     height: 63px !important;
   }
   .as-ep-meta {
-    gap: 5px !important;
+    gap: 4px !important;
+    font-size: 10.5px !important;
+    letter-spacing: -0.01em;
     white-space: nowrap;
   }
   .as-ep-meta > span {
@@ -2679,24 +2681,6 @@ body[data-fiche-tabs] {
 /* ── Bande-annonce au doigt (components/anime/v2/TrailerTile.tsx) ─────────── */
 /* Son refuse deux fois par Safari : le prochain doigt traverse nos commandes jusqu'a
    l'iframe (TrailerTile, `direct`), que la vignette cache pendant ce temps. */
-/* Sur le bouton que YouTube remontre a chaque reprise (TrailerTile, `tache`). 26 px. */
-.as-trailer-tache {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 1;
-  width: 26px;
-  height: 22px;
-  margin: -11px 0 0 -13px;
-  border-radius: 50%;
-  -webkit-backdrop-filter: blur(7px);
-  backdrop-filter: blur(7px);
-  opacity: 0;
-  pointer-events: none;
-}
-.as-trailer-tache[data-on] {
-  opacity: 1;
-}
 .as-trailer-ecran {
   position: absolute;
   inset: 0;

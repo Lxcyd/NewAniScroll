@@ -52,6 +52,8 @@ type Props = {
   behind?: ReactNode;
   /** Poignee de defilement a tirer, quand le contenu depasse. */
   grip?: boolean;
+  /** Il glisse meme si le systeme a coupe les animations (les notifications). */
+  anime?: boolean;
 };
 
 /** Au lacher, on regarde ou l'elan aurait porte le panneau (vitesse x ces ms) :
@@ -92,6 +94,7 @@ export default function Sheet({
   grip: showGrip = false,
   handle = true,
   behind,
+  anime = false,
 }: Props) {
   const exitedRef = useRef(onExited);
   exitedRef.current = onExited;
@@ -121,7 +124,7 @@ export default function Sheet({
     const p = panel.current;
     const v = veil.current;
     if (!mounted || !p || !v) return;
-    const reduced = prefersReducedMotion();
+    const reduced = !anime && prefersReducedMotion();
     if (open) {
       exitVelocity.current = 0;
       instant.current = false;
@@ -163,7 +166,7 @@ export default function Sheet({
       window.clearTimeout(t);
       p.style.opacity = "";
     };
-  }, [open, mounted]);
+  }, [open, mounted, anime]);
 
   // Geste retour, Echap, focus.
   useEffect(() => {

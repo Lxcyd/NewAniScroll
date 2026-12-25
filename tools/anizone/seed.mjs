@@ -25,6 +25,7 @@
  *   3. la DECOUVERTE : les titres de NOTRE catalogue qui s'apparient a l'index
  *      complet d'anizone (2 424 titres, 38 387 episodes au 16/12/2026), par
  *      popularite. Sans index lisible : recherche titre par titre comme avant.
+ *   4. la RELECTURE : les episodes ranges depuis plus de 20 jours, les plus anciens d'abord.
  *
  * Rythme : une page toutes les 4 s (cf. PAUSE_MS), une minute de pause sur un
  * 429. Turso : l'etape 2 lit anizone_ep en entier (1 ligne par
@@ -36,6 +37,7 @@ import { createClient } from "@libsql/client";
 import { loadEnv } from "../turso/lib.mjs";
 import { apparie, base, Bloque, capture, ecrisEpisode, indexComplet, lisEpisode, norm, reglages, tables, trouve } from "../../lib/anizone/core.mjs";
 import { cleLien, dureeListe, ecrisLiens } from "../sondes/duree.mjs";
+import { ouvreDoutes } from "../sondes/credible.mjs";
 import { installe } from "./transport.mjs";
 
 loadEnv();
@@ -397,6 +399,75 @@ async function decouverte(max = Infinity) {
   }
 }
 
+/* RELECTURE (25/12/2026) : un episode range n'etait jamais revu. Une requete a leur CDN (la liste
+   d'une variante, qui donne aussi la duree) ; leur site n'est lu que si elle ne repond plus : le
+   fichier a pu changer d'adresse. Rien n'est retire hors des regles de credible.mjs. Un episode
+   retire revient par `suites` ou la file des visiteurs s'il reparait. */
+const RELUS_MAX = 220;
+async function relecture() {
+  const lignes = (
+    await db.execute({
+      sql: `SELECT slug, ep, json_extract(data, '$.src') src, json_extract(data, '$.natif.variants[0].uri') v
+              FROM anizone_ep WHERE checked_at < ? ORDER BY checked_at LIMIT ?`,
+      args: [Math.floor(Date.now() / 1000) - 20 * 86400, RELUS_MAX],
+    })
+  ).rows;
+  if (!lignes.length) return;
+  const doutes = await ouvreDoutes(DRY ? null : db, "anizone");
+  const durees = new Map();
+  const b = { lus: 0, bons: 0, deplaces: 0, tombes: 0, rates: 0 };
+  let ratesDeSuite = 0;
+  for (const x of lignes) {
+    if (!reste() || ratesDeSuite >= 6) break;
+    const [slug, ep, cle] = [String(x.slug), Number(x.ep), `${x.slug}/${x.ep}`];
+    if (doutes.doutes.has(cle) && !doutes.aRevoir(cle)) continue;
+    b.lus++;
+    let statut = 0;
+    let liste = null;
+    try {
+      const r = x.v && (await fetch(String(x.v), { headers: { Referer: "https://anizone.to/" }, signal: AbortSignal.timeout(20_000) }));
+      statut = r ? r.status : 404;
+      if (r?.ok) liste = await r.text();
+    } catch {}
+    await dort(700);
+    try {
+      let bon = !!liste && /#EXTINF/.test(liste);
+      if (!bon && statut === 404) {
+        const cap = await capture(slug, ep, { duree: true });
+        await dort(PAUSE_MS);
+        bon = !cap.absent;
+        if (bon) {
+          if (!DRY) await ecrisEpisode(db, slug, ep, cap);
+          liste = cap.liste;
+          x.src = cap.ep.src;
+          b.deplaces++;
+        }
+      } else if (!bon) {
+        b.rates++; // refus, delai : rien a en conclure
+        ratesDeSuite++;
+        continue;
+      }
+      ratesDeSuite = 0;
+      if (bon) {
+        b.bons++;
+        doutes.marche(cle);
+        const s = dureeListe(liste);
+        if (s) durees.set(cleLien(x.src), s);
+        if (!DRY) await db.execute({ sql: "UPDATE anizone_ep SET checked_at = ? WHERE slug = ? AND ep = ?", args: [Math.floor(Date.now() / 1000), slug, ep] });
+      } else {
+        b.tombes++;
+        if (doutes.chute(cle, slug) && !DRY) await db.execute({ sql: "DELETE FROM anizone_ep WHERE slug = ? AND ep = ?", args: [slug, ep] });
+      }
+    } catch (e) {
+      if (e instanceof Bloque) break;
+      b.rates++;
+      ratesDeSuite++;
+    }
+  }
+  if (!DRY) await ecrisLiens(db, durees);
+  console.log(`\n— relecture : ${JSON.stringify({ ...b, ...(await doutes.ferme()) })}`);
+}
+
 async function principal() {
   const ids = opt("ids");
   if (typeof ids === "string") {
@@ -414,6 +485,9 @@ async function principal() {
     await file();
     if (reste()) await suites();
     if (reste()) await decouverte();
+    if (reste()) await relecture();
+  } else if (opt("relecture")) {
+    await relecture();
   } else {
     console.error("usage : --auto | --ids a,b | --top N | --map  [--budget min] [--force] [--dry]");
     process.exit(2);

@@ -88,6 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-25 — **Lot 7** : le panneau s'anime même animations coupées, « durée · Sub/VF · date », appui long sans effet, tache floue retirée
 - 2026-12-25 — **Notifications, lot 6** : plus de bande-annonce ni d'historique, « Annuler » dans la notice du site, ouverture du panneau visible, bannière sous l'encoche (reflet)
 - 2026-12-25 — **Notifications, lot 5** : panneau immédiat (variable CSS héritée : 0,7 s), cartes dépliées par le bas, « Activer » une seule fois, noms d'appareils, bancs à la vraie souris
 - 2026-12-24 — **Notifications, lot 4** : panneau à droite sur PC (`--as-dock`), filtres, bande-annonce dans la carte, appui long, plantage lecture → autre anime corrigé
@@ -163,6 +164,7 @@ construit depuis `git log --since=<derniere release>`.
 
 - 2026-12-25 — **La langue se choisit sur la fiche** : Sub / VF par animé (`animeLangPref`), VF par épisode d'après les copies (`/api/v2/langues`), même règle dans `earlySource` → [player](player.md)
 - 2026-12-19 — **Une VOSTFR de frembed affichée en « VF »** (Ragna Crimson) : piste son sans langue + sous-titres français complets = VO ; 14 épisodes sur 26 043 réponses → [player](player.md)
+- 2026-12-25 — **Une panne ne vide plus la base** : second échec exigé, chute en masse suspecte jamais écrite, ticket ; durées manquantes redevenues dues, contrôle étalé (`tools/sondes/credible.mjs`)
 - 2026-12-19 — **La duree de chaque episode, par lecteur** : relevee par la veille au moment ou elle verifie le lecteur, par les copies de nuit et par `seed.mjs` ; cle de `episode_runtimes` refaite, CDN megaplay limite a ~2,5 requetes/s
 - 2026-12-15 — **Banc de lecture par étages** (`/fr/lab/lecture`, `banc-lecture.mjs`) : du clic à la 1re image sans la fiche, 1,7 à 4,8 s ; `/source` (0,5-1,3 s) et le 1er segment (0,4-2,5 s) font l'essentiel ; anizone natif charge ses 4 fichiers un par un → [player](player.md)
 - 2026-12-14 — **Copies des lecteurs à l'heure, adresse la plus rapide gagnante** : les crons GitHub partaient avec 8 à 16 h de retard (dernier épisode sorti prêt pour 39 séries sur 49, 44 après rattrapage) ; option `frais`, adresses anime-sama apprises par une seule machine ; la carte et `/source` font la course → [player](player.md)

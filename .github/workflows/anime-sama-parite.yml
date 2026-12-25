@@ -249,6 +249,30 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: node tools/sondes/durees-copies.mjs
 
+  # Trop de lecteurs tombes d'un coup, ou une copie arretee sans rien ecrire (adresse ou
+  # format change) : un ticket. La base garde son etat (tools/sondes/credible.mjs).
+  credibilite:
+    needs: [copie, copie-va]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.sources == 'toutes') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/veille-lecteurs/alerte.mjs --copies=${{ (needs.copie.result == 'failure' || needs.copie-va.result == 'failure') && 'failure' || 'success' }}
+
   # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
   # Entretient `player_map` : reprend les lignes `heuristic` et celles dont
   # l'echeance est passee, les re-derive avec le resolveur ACTUEL (via le site,

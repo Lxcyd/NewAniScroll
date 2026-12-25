@@ -35,7 +35,7 @@ on:
     inputs:
       max:
         description: "Sondes au plus, par machine"
-        default: "3000"
+        default: "8000"
       minutes:
         description: "Minutes de travail, par machine"
         default: "100"
@@ -49,6 +49,11 @@ on:
         description: "Ne rien ecrire"
         type: boolean
         default: false
+      mode:
+        description: "v2 : tour = tout le catalogue maintenant ; absents = seulement les absences deja notees"
+        type: choice
+        options: ["", tour, absents]
+        default: ""
       ancienne:
         description: "Lancer la v1 (tools/veille-lecteurs/veille.mjs, sondes par dev.aniscroll.com)"
         type: boolean
@@ -113,9 +118,10 @@ jobs:
           set -o pipefail
           npx --yes tsx tools/sondes/veille.mts \
             --tranche=${{ matrix.k }}/4 \
-            --max=${{ inputs.max || '3000' }} \
+            --max=${{ inputs.max || '8000' }} \
             --minutes=${{ inputs.minutes || '100' }} \
             ${IDS:+--ids=$IDS} \
+            ${{ inputs.mode && format('--{0}', inputs.mode) || '' }} \
             ${{ inputs.dry == true && '--dry' || '' }} \
             --bilan=bilan-${{ matrix.k }}.json \
             2>&1 | grep -vE '^\[(frembed|anime-sama|voiranime|megaplay|source|carte|vidmoly|anizone)' | tail -400
@@ -175,6 +181,26 @@ jobs:
                 await github.rest.issues.update({ owner, repo, issue_number: i.number, state: "closed" });
               }
             }
+
+  # LES CHUTES SUSPECTES (25/12/2026) : trop d'episodes d'un lecteur tombent a la fois.
+  # Rien n'a ete retire (tools/sondes/credible.mjs) ; un ticket previent Luc.
+  credibilite:
+    needs: veille
+    if: ${{ always() && inputs.ancienne != true && inputs.dry != true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/veille-lecteurs/alerte.mjs
 
   # RAPPEL D'AUDIT (16/12/2026, demande de Luc) : quand les 4 tranches ont fini
   # leur premier tour du catalogue, tools/sondes/audit.mts (lecture seule) rend

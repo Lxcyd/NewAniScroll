@@ -183,7 +183,7 @@ function Corps({ filtre, children }: { filtre: Filtre; children: ReactNode }) {
 export default function ClocheSheet(props: PropsCloche) {
   const { entete, corps } = useCloche(props);
   return (
-    <Sheet open={props.open} onClose={props.onClose} title={entete} fill contentClassName="flex flex-col overflow-x-hidden">
+    <Sheet open={props.open} onClose={props.onClose} title={entete} fill anime contentClassName="flex flex-col overflow-x-hidden">
       {corps}
     </Sheet>
   );

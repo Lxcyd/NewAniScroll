@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { currentOffset, prefersReducedMotion, rubber, setOffset, springTo, SPRINGS } from "@/lib/mobile/spring";
+import { currentOffset, rubber, setOffset, springTo, SPRINGS } from "@/lib/mobile/spring";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { CROIX, X_ICON } from "@/components/fiche/closeButton";
 
@@ -28,11 +28,10 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
   useEffect(() => {
     const el = ref.current;
     if (!part || !el) return;
-    const reduit = prefersReducedMotion();
     const a = el.animate(
       [
         { opacity: 1, transform: "none" },
-        { opacity: 0, transform: reduit ? "none" : "translate3d(-48px,0,0)" }
+        { opacity: 0, transform: "translate3d(-48px,0,0)" }
       ],
       { duration: 180, easing: "ease-in", fill: "forwards" }
     );
@@ -79,8 +78,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
         const ax = Math.abs(x - x0);
         const ay = Math.abs(y - y0);
         if (ax < 8 && ay < 8) return false;
-        // L'appui long a ouvert l'apercu : le doigt qui bouge ensuite n'est plus pour la carte.
-        if (ax < ay * 1.3 || (doigt && t - t0 > 450)) {
+        if (ax < ay * 1.3) {
           mode = "rien";
           return false;
         }
@@ -101,7 +99,6 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       const b = trace[trace.length - 1];
       const v = b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;
       if (va && dx < 0 && v < 0.1 && -(dx + v * 160) > l * SEUIL) {
-        if (prefersReducedMotion()) return fait.current(true);
         if (!arme) f.toggleAttribute("data-arme", (arme = true));
         f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: "forwards" });
         void springTo(el, -l - 40, { axis: "x", velocity: v, preset: SPRINGS.exit, until: -l }).then((arrivee) => arrivee && fait.current(true));
@@ -118,7 +115,22 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
         if (mode === "attend" && e.touches.length > 1) mode = "rien";
         if (suit(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp) && e.cancelable) e.preventDefault();
       };
-      const fin = (e: TouchEvent) => lache(e.type === "touchend");
+      /* L'appui long ne fait rien (25/12/2026, Luc) : ni ouvrir la fiche au lacher, ni le menu
+         de lien d'Android. */
+      let long = false;
+      const fin = (e: TouchEvent) => {
+        long = mode === "attend" && e.timeStamp - t0 > 500;
+        if (long) window.setTimeout(() => (long = false), 400);
+        lache(e.type === "touchend");
+      };
+      const clic = (e: MouseEvent) => {
+        if (!long) return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      const menu = (e: Event) => e.preventDefault();
+      el.addEventListener("click", clic, true);
+      el.addEventListener("contextmenu", menu);
       el.addEventListener("touchstart", debut, { passive: true });
       el.addEventListener("touchmove", bouge, { passive: false });
       el.addEventListener("touchend", fin);
@@ -128,6 +140,8 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
         el.removeEventListener("touchmove", bouge);
         el.removeEventListener("touchend", fin);
         el.removeEventListener("touchcancel", fin);
+        el.removeEventListener("click", clic, true);
+        el.removeEventListener("contextmenu", menu);
       };
     }
 

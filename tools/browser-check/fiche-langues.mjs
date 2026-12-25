@@ -41,8 +41,9 @@ const parties = {
       try {
         await t.va(`${BASE}/en/anime/154587`);
         await episodes();
+        await t.attends("document.querySelectorAll('.as-ep-meta').length>2", 8000);
         const metas = await t.lis("[...document.querySelectorAll('.as-ep-meta')].map(e=>e.innerText.replace(/\\s+/g,' '))");
-        v(`${q} : partiel, « Sub + VF » sur les premiers`, metas.length > 2 && metas.slice(0, 3).every((m) => /Sub \+ VF/.test(m)), metas.slice(0, 3));
+        v(`${q} : partiel : « duree, Sub ou VF, date » dans la langue choisie`, metas.length > 2 && metas.slice(0, 3).every((m) => /^\d+ min\s+(Sub|VF)\b/.test(m.replace(/\n/g, " ")) && !/\+/.test(m)), metas.slice(0, 3));
         v(`${q} : la bascule est la, sur Sub`, (await t.lis("document.querySelector('.as-langue [aria-pressed=true]')?.innerText")) === "Sub");
         if (photos) await t.photo(join(photos, `${q}-langue-sub.png`));
         await t.lis("document.querySelector('[data-langue=vf]').click()");
@@ -54,7 +55,8 @@ const parties = {
         await dors(2500);
         v(`${q} : details « VOSTFR, VF »`, /VOSTFR, VF/.test(await t.lis("document.body.innerText")), texte.length);
         const vus = [await ouvert(154587, 3), await ouvert(154587, 3, vo), await ouvert(154587, 20)];
-        v(`${q} : la VF s'ouvre, meme avec un lecteur VO en memoire ; episode sans VF : Sub`, vus[0] && vus[0] === vus[1] && vus[2] && (!/^v[of]\d/.test(vus[0]) || vus.join() === "vf3,vf3,vo20"), vus);
+        // Vide : un autre lecteur VF (voiranime, frembed) a repondu le premier.
+        v(`${q} : la VF s'ouvre, meme avec un lecteur VO en memoire ; episode sans VF : Sub`, vus[0] && (vus[0] === vus[1] || !vus[1]) && vus[2] && (!/^v[of]\d/.test(vus[0]) || vus.join() === "vf3,vf3,vo20"), vus);
         const sub = await ouvert(154587, 3, "localStorage.setItem('aniscroll:animeLang','{\\\"154587\\\":\\\"vo\\\"}');localStorage.setItem('aniscroll:animeHost',JSON.stringify({154587:{s:'animesama-ansembed',at:Date.now()}}))".replaceAll('\\"', '"'));
         v(`${q} : Sub choisie, une VF en memoire : Sub`, sub && sub !== vus[0] && (!/^v[of]\d/.test(sub) || sub === "vo3"), sub);
         await t.va(`${BASE}/en/anime/21459`);

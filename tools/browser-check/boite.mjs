@@ -42,6 +42,8 @@ for (const n of [1, 2, 3]) {
 
 const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) => {
   const t = await telephone(taille ?? (pc ? { w: 1280, h: 900, pc } : { w: 390, h: 844 }));
+  /* Comme le poste de Luc, ou KDE coupe les animations : celles du panneau doivent jouer quand meme. */
+  if (process.env.REDUIT !== "0") await t.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   if (n) await t.cdp("Network.setCookie", { name: "next-auth.session-token", value: typeof n === "string" ? n : J[n], url: BASE, httpOnly: true });
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{${fr ? "localStorage.setItem('aniscroll:lang','fr');" : ""}${vierge ? "" : `localStorage.setItem('aniscroll:ici:proposee',JSON.stringify([${N.map((n) => `'boite-${n}','pc:boite-${n}'`).join()}]));`}}catch{}` });
   /* Deux appareils aux reglages differents : le site demande d'abord lesquels garder. */
@@ -85,6 +87,9 @@ const ouvre = async (n, { pc = false, fr = true, vierge = false, taille } = {}) 
 };
 /** « Annuler », dans la notice du site. */
 const ANNULE = "[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Annuler'&&b.closest('.ip-toast-card,.as-toast-page'))";
+/** Le trajet d'un panneau, image par image : `lance` part, on note ou il est pendant `ms`. */
+const trajet = (t, quoi, cote, lance, ms = 900) =>
+  t.lis(`new Promise(ok=>{const l=[],t0=performance.now();(${lance});(function f(){const e=document.querySelector('${quoi}');if(e&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1){const x=Math.round(e.getBoundingClientRect().${cote});if(l[l.length-1]!==x)l.push(x)}performance.now()-t0<${ms}?requestAnimationFrame(f):ok(l)})()})`);
 const FICHE = "document.querySelector('.as-fiche-sheet,[data-fiche-page]')";
 const parties = {
   async droits() {
@@ -337,6 +342,10 @@ const parties = {
         await t.pret();
         await dors(1200);
         const avantL = await t.lis("document.querySelector('.as-navbar').getBoundingClientRect().width");
+        const entre = await trajet(t, ".as-panneau", "left", "document.querySelector('[data-cloche-pc]').click()");
+        v("pc : le panneau entre en glissant, meme animations coupees", entre.length >= 8 && entre[0] > 1450, entre);
+        const sort = await trajet(t, ".as-panneau", "left", "document.querySelector('[data-cloche-pc]').click()");
+        v("pc : et sort en glissant", sort.length >= 8 && sort[sort.length - 1] > 1500, sort);
         await t.cloche();
         const m = await t.lis("({nav:document.querySelector('.as-navbar').getBoundingClientRect().right,corps:document.body.getBoundingClientRect().right,p:document.querySelector('.as-panneau').getBoundingClientRect().left,large:document.documentElement.scrollWidth})");
         v("pc : le site se resserre a cote du panneau", avantL === 1600 && m.nav === 1120 && m.corps === 1120 && m.p === 1120 && m.large <= 1600, [avantL, m]);
@@ -416,19 +425,22 @@ const parties = {
         await dors(1500);
         await t.cloche();
         const n0 = await t.lis(nb);
-        const e = await t.ou("[data-liste] [data-anime-preview]");
+        const e = await t.ou("[data-liste] [data-carte]");
+        const ici = await t.lis("location.pathname");
         await t.doigt("touchStart", [[e.x, e.t + 30]]);
-        await dors(700);
-        for (let x = 10; x <= 200; x += 20) await t.doigt("touchMove", [[e.x - x, e.t + 30]]);
+        await dors(1100);
         await t.doigt("touchEnd", []);
-        const ap = "document.querySelector('.as-apercu')";
-        v("tel : appui long, l'apercu du site", await t.attends(ap, 4000));
         await dors(1500);
-        if (photos) await t.photo(join(photos, "tel-appui-long.png"));
-        v("tel : bouger apres l'appui long ne supprime rien", (await t.lis(nb)) === n0);
+        v("tel : l'appui long ne fait rien", await t.lis(`!document.querySelector('.as-apercu,.as-fiche-sheet,iframe') && location.pathname===${JSON.stringify(ici)} && !!document.querySelector('[data-cloche]')`));
+        v("tel : et ne supprime rien", (await t.lis(nb)) === n0);
+        const dehors = await trajet(t, ".as-sheet:has([data-cloche])", "top", "history.back()");
+        v("tel : le panneau descend, meme animations coupees", dehors.length >= 6, dehors);
+        await dors(600);
+        const [dedans] = await Promise.all([trajet(t, ".as-sheet:has([data-cloche])", "top", "0", 6000), t.cloche()]);
+        v("tel : le panneau monte, meme animations coupees", dedans.length >= 6, dedans);
+        await dors(600);
         await t.retour();
-        await dors(1200);
-        v("tel : ferme, on retrouve les notifications", await t.lis(`!${ap} && !!document.querySelector('[data-cloche]')`));
+        await dors(900);
         /* La barre du profil sous la lecture */
         const barre = "[...document.querySelectorAll('.as-page-rail')].some(r=>getComputedStyle(r).display!=='none'&&+getComputedStyle(r).opacity>0&&r.offsetHeight>0)";
         await t.va(`${BASE}/en/profile/me`);

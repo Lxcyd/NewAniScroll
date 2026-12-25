@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { prefersReducedMotion } from "@/lib/mobile/spring";
 
 /**
  * LE PANNEAU DES NOTIFICATIONS SUR PC (24/12/2026, Luc) : il prend sa place a droite et le
@@ -99,7 +98,7 @@ function bascule(la: boolean, change: () => void) {
     if (fait || voulu !== la) return;
     fait = true;
     const avant = dock();
-    const suivent = prefersReducedMotion() ? [] : [...document.querySelectorAll<HTMLElement>(GLISSENT)].map((el) => ({ el, x: milieu(el) }));
+    const suivent = [...document.querySelectorAll<HTMLElement>(GLISSENT)].map((el) => ({ el, x: milieu(el) }));
     change();
     previent();
     for (const { el, x } of suivent) {
@@ -107,7 +106,7 @@ function bascule(la: boolean, change: () => void) {
       if (Math.abs(d) > 1) el.animate([{ translate: `${d}px 0` }, { translate: "0 0" }], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
     }
     // La page prend sa nouvelle largeur d'un coup : un fondu court, sans rien deplacer.
-    if (avant !== dock() && !prefersReducedMotion()) document.getElementById("__next")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+    if (avant !== dock()) document.getElementById("__next")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   };
   requestAnimationFrame(() => requestAnimationFrame(suite));
   window.setTimeout(suite, 120); // onglet cache : pas d'image

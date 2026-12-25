@@ -25,8 +25,6 @@ type Props = {
   phrase?: string;
   /** Une croix viendra en haut a droite : lui laisser la place. */
   croix?: boolean;
-  /** L'appui long ouvre l'apercu de l'anime (HoverPreviewProvider). */
-  apercu?: boolean;
   /** La banniere avance un peu, une fois : l'alerte qui vient d'arriver. */
   arrive?: boolean;
   /** Les vrais boutons, a la place de leur dessin. */
@@ -110,7 +108,7 @@ function Visuel({ n }: { n: Notif }) {
   );
 }
 
-export default function CarteNotif({ notif: n, langue, pref, phrase, croix, apercu, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
+export default function CarteNotif({ notif: n, langue, pref, phrase, croix, arrive, actions, lien, onAppui, maintenant, className = "" }: Props) {
   const m = { ...mots(n, langue, pref), ...(phrase ? { phrase } : {}) };
   const titre = gros(n, langue, pref);
   const c = couleurDe(n.genre);
@@ -126,7 +124,6 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, aper
   return (
     <div
       data-carte={n.genre}
-      data-anime-preview={apercu ? n.oeuvre?.id : undefined}
       className={`relative isolate block overflow-hidden rounded-2xl bg-[#0c0d12] text-left font-karla text-white ${appui ? "transition-[filter] [@media(hover:hover)]:hover:brightness-110" : ""} ${className}`}
     >
       <div className="relative">

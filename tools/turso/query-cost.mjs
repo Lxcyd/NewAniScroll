@@ -266,6 +266,14 @@ const CASES = [
     max: 2_500,
   },
   {
+    name: "langues d'un anime (fiche) : durees relevees",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT lang, host, episode, seconds FROM episode_runtimes WHERE mal_id = ?"],
+    sql: "SELECT lang, host, episode, seconds FROM episode_runtimes WHERE mal_id = ? AND lang IN ('vostfr', 'vf')",
+    args: [21],
+    max: 12_000,
+  },
+  {
     name: "langues d'un anime (fiche) : frembed",
     db: "cache",
     source: ["lib/db/languesAnime.ts", "SELECT ep, data FROM frembed_ep WHERE ani_id = ? AND +server = 'frembed'"],

@@ -29,9 +29,6 @@ export const HAUT_DEFAUT = 3;
 const CRANS = [FOIS_SOBRE, 9, 16, 32, 64, 100, 200];
 /** Le cran juste sous `n`. */
 export const cranSous = (n: number) => CRANS.filter((x) => x < n).pop() ?? FOIS_SOBRE;
-/** A partir de la, l'habillage de YouTube fait moins d'un pixel ou presque. */
-export const FOIS_INVISIBLE = 64;
-
 /** `haut` : hauteur de l'iframe, en hauteurs de video. `zoom` : cf. `zoomDessine`. */
 export type Reglage = { fois: number; haut: number; zoom: boolean };
 export type Etape = "prepare" | "lance" | "affiche";

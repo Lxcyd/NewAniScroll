@@ -12,7 +12,7 @@ import { getDubbedMalIds } from "./dubCatalog";
 import { FREMBED_RETIRES, frembedPeutAvoir } from "./frembedCatalog";
 import { getTursoClient } from "./turso";
 
-export type LanguesAnime = { vf: boolean; eps: number[] | null };
+export type LanguesAnime = { vf: boolean; eps: number[] | null; /** Minutes par episode (indice = numero), relevees chez un lecteur de cette langue. */ min?: { vo: (number | null)[]; vf: (number | null)[] } };
 
 /* `+` et CROSS JOIN : cf. carteLecteurs (sans eux, 9 222 lignes). */
 const SQL_AS = `
@@ -32,6 +32,12 @@ const SQL_AZ = `
 SELECT ep, json_extract(data, '$.son') son FROM anizone_ep
  WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?)`;
 const SQL_FR = `SELECT ep, data FROM frembed_ep WHERE ani_id = ? AND +server = 'frembed'`;
+
+/* Une ligne par episode et par lecteur, sur la cle primaire (mal_id, lang, host, episode). */
+const SQL_MIN = `
+SELECT lang, host, episode, seconds FROM episode_runtimes WHERE mal_id = ? AND lang IN ('vostfr', 'vf')`;
+/** Le premier qui connait l'episode : a la minute, les lecteurs disent la meme chose. */
+const HOTES = ["ansembed", "vidmoly-va", "megaplay", "frembed", "anizone"];
 
 const json = (x: unknown): any => {
   try {
@@ -61,20 +67,35 @@ export function episodesVf(as: any[], va: any[], az: any[], fr: any[]): number[]
   return Array.from(eps).sort((a, b) => a - b);
 }
 
+export function minutesDe(lignes: any[]): LanguesAnime["min"] {
+  const min = { vo: [] as (number | null)[], vf: [] as (number | null)[] };
+  const rang = { vo: [] as number[], vf: [] as number[] };
+  for (const l of lignes) {
+    const c = l.lang === "vf" ? "vf" : "vo";
+    const [n, h] = [Number(l.episode), HOTES.indexOf(String(l.host))];
+    if (h < 0 || !(n > 0 && n < 5000) || h >= (rang[c][n] ?? 99)) continue;
+    rang[c][n] = h;
+    min[c][n] = Math.round(Number(l.seconds) / 60);
+  }
+  return min.vo.length || min.vf.length ? min : undefined;
+}
+
 /** null : base muette, ne rien retenir. */
 export async function languesAnime(aniId: number, idMal: number): Promise<LanguesAnime | null> {
   const db = getTursoClient();
   if (!db) return null;
   try {
-    const [[as, asVf, va, az, fr], doubles, frembed] = await Promise.all([
+    const [[as, asVf, va, az, fr], doubles, frembed, durees] = await Promise.all([
       db.batch([SQL_AS, SQL_AS_VF, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [aniId] })), "read"),
       idMal ? getDubbedMalIds("french") : new Set<number>(),
       frembedPeutAvoir(aniId).catch(() => true),
+      idMal ? db.execute({ sql: SQL_MIN, args: [idMal] }).catch(() => null) : null,
     ]);
     const eps = episodesVf(as.rows as any[], va.rows as any[], az.rows as any[], FREMBED_RETIRES.has(aniId) ? [] : (fr.rows as any[]));
-    if (eps.length) return { vf: true, eps };
+    const min = minutesDe(durees?.rows ?? []);
+    if (eps.length) return { vf: true, eps, min };
     const sans = Number(asVf.rows[0]?.n) > 0 && !Number(asVf.rows[0]?.vf) && !frembed;
-    return { vf: !sans && doubles.has(idMal), eps: null };
+    return { vf: !sans && doubles.has(idMal), eps: null, min };
   } catch (e: any) {
     console.warn("[langues]", e?.message);
     return null;
