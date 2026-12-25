@@ -4,6 +4,7 @@ import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { loadHlsLibrary } from "@/lib/watch/playerCode";
 import { lisEtat, useTele, type Media } from "@/lib/tele/etat";
 import { cherche } from "@/lib/tele/seance";
+import { peutLireHlsNatif } from "@/lib/watch/nativeHls";
 
 /** La tele dessinee, avec dedans ce qu'elle montre. */
 export default function EcranTele() {
@@ -53,7 +54,8 @@ function Direct({ media }: { media: Media }) {
     let fini = false;
     let hls: any = null;
     const abandonne = () => !fini && setMorte(true);
-    if (media.hls) {
+    if (media.natif && !peutLireHlsNatif()) return void abandonne();
+    if (media.hls && !media.natif) {
       loadHlsLibrary()
         .then(({ default: Hls }) => {
           if (fini) return;

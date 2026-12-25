@@ -3,15 +3,17 @@ import REGISTRE from "@/lib/lecteurs.json";
 import { serverToHost } from "@/lib/hostRegistry";
 import { requestSource } from "@/lib/watch/sourceRequest";
 import { playbackUrl } from "@/lib/watch/streamUrl";
+import { audioDeDepart, masterUnePiste, peutLireHlsNatif, type NativeMaster } from "@/lib/watch/nativeHls";
+import { b64, BASE_TELE } from "./adresse";
 import * as clientVidmoly from "@/lib/clientVidmoly";
-import type { Media, Piste } from "./etat";
+import { lisEtat, type Media, type Piste } from "./etat";
 
 /**
  * Trouver un flux que la TELE sait lire. Elle le demande avec l'adresse de sa propre page,
  * et certains lecteurs la refusent : le champ `tele` de lib/lecteurs.json dit lesquels.
  */
 export type Cible = "chromecast" | "page";
-export type Flux = Pick<Media, "server" | "url" | "hls" | "audioLang" | "pistes" | "incrustes">;
+export type Flux = Pick<Media, "server" | "url" | "hls" | "natif" | "audioLang" | "pistes" | "incrustes">;
 
 type Server = { id: string; lang: "multi" | "vo" | "vf" };
 const LISTE = SERVERS as Server[];
@@ -20,7 +22,15 @@ const langue = (id: string) => LISTE.find((s) => s.id === id)?.lang ?? "vf";
 
 export function diffusable(server: string, cible: Cible): boolean {
   const l = LECTEURS[serverToHost(server)?.host ?? ""];
-  return !!l?.site && l.tele?.[cible] === true;
+  const oui = l?.site ? l.tele?.[cible] : false;
+  return oui === true || (oui === "natif" && lisEtat().natif);
+}
+
+/** Lisible sur un Chromecast si l'ordinateur lui envoie l'image (ordinateur.ts). */
+export function lisibleParOrdi(server: string): boolean {
+  const l = LECTEURS[serverToHost(server)?.host ?? ""];
+  const page = l?.site ? l.tele?.page : false;
+  return page === true || (page === "natif" && peutLireHlsNatif()); // c'est CE Chrome qui lit
 }
 
 /** Le lecteur demande d'abord, puis ceux de la meme langue (VO et MULTI vont ensemble),
@@ -51,7 +61,13 @@ export async function trouveFlux(
   return null;
 }
 
-async function unLecteur(aniId: number, episode: number, server: string, signal?: AbortSignal): Promise<Flux | null> {
+/** Flux que seul un lecteur HLS integre peut lire : une playlist a une langue, servie par
+    tv.aniscroll.com (une tele refuse souvent un master en blob:). */
+function fluxNatif(m: NativeMaster, audioLang: string | null): string {
+  return `${BASE_TELE}/airplay.m3u8?m=${b64(masterUnePiste(m, audioDeDepart(m, audioLang), true))}`;
+}
+
+export async function unLecteur(aniId: number, episode: number, server: string, signal?: AbortSignal): Promise<Flux | null> {
   const vf = langue(server) === "vf";
   const out = await requestSource({ server, aniId, episode, sub: vf ? "dub" : "sub" }, { signal, priority: "high" });
   if (out.kind !== "ok") return null;
@@ -65,6 +81,15 @@ async function unLecteur(aniId: number, episode: number, server: string, signal?
     return res?.masterUrl ? { ...base, url: res.masterUrl, hls: true } : null;
   }
   const s = data?.streams?.find((x: any) => x?.url && !x.localFile);
+  if (s?.native) {
+    const pistes: Piste[] = (data.subtitles || []).map((p: any) => ({
+      src: new URL(p.file, location.origin).href,
+      label: p.label || p.language || "?",
+      language: p.language || "en",
+      ass: true,
+    }));
+    return { ...base, url: fluxNatif(s.native, s.audioLang || null), hls: true, natif: true, audioLang: s.audioLang || null, pistes, incrustes: false };
+  }
   const url = s ? playbackUrl(s, data.referer) : null;
   if (!url) return null;
   const pistes: Piste[] = (data.subtitles || [])

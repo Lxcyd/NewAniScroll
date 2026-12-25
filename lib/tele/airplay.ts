@@ -1,5 +1,5 @@
 import { lisEtat, pose, SANS_CAPACITES, VIDE, type Media } from "./etat";
-import { BASE_TELE } from "./code";
+import { b64, BASE_TELE } from "./adresse";
 import { suites, type Transport } from "./transport";
 
 /**
@@ -62,7 +62,7 @@ function volumeReglable(e: HTMLVideoElement): boolean {
 export function ouvreAirplay(lie: () => void): void {
   const e = balise();
   quandLiee = () => {
-    pose({ via: "airplay", appareil: "AirPlay", capacites: { ...SANS_CAPACITES, vitesse: true, volume: volumeReglable(e) } });
+    pose({ via: "airplay", appareil: "AirPlay", natif: true, capacites: { ...SANS_CAPACITES, vitesse: true, volume: volumeReglable(e) } });
     lie();
   };
   if (e.webkitCurrentPlaybackTargetIsWireless) {
@@ -83,7 +83,9 @@ function coupe() {
   suites.coupe(media, temps);
 }
 
-const b64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+/** Anizone ne laisse pas lire ses fichiers : premier horodatage constant (mesure le 25/12/2026,
+    trois series), et une duree qui couvre tout episode. */
+const NATIF = { pts: 133508 / 90000, duree: 3 * 3600 };
 
 /** Premier horodatage (secondes) du flux : l'origine des sous-titres dans la playlist. */
 export function premierPts(octets: Uint8Array): number | null {
@@ -109,10 +111,10 @@ export async function avecSousTitres(m: Media): Promise<string> {
     const variantes = lignes.filter((l) => !l.startsWith("#")).map((l) => absolu(l, m.url));
     const maitre = texte.includes("#EXT-X-STREAM-INF");
     const media = maitre ? variantes[0] : m.url;
-    const liste = maitre ? await (await fetch(media)).text() : texte;
+    const liste = m.natif ? "" : maitre ? await (await fetch(media)).text() : texte;
     const premier = liste.split(/\r?\n/).find((l) => l && !l.startsWith("#"));
-    const duree = [...liste.matchAll(/#EXTINF:([\d.]+)/g)].reduce((n, x) => n + Number(x[1]), 0);
-    let pts = 0;
+    const duree = m.natif ? NATIF.duree : [...liste.matchAll(/#EXTINF:([\d.]+)/g)].reduce((n, x) => n + Number(x[1]), 0);
+    let pts = m.natif ? NATIF.pts : 0;
     if (premier) {
       const r = await fetch(absolu(premier, media), { headers: { range: "bytes=0-65535" } });
       pts = premierPts(new Uint8Array(await r.arrayBuffer()).subarray(0, 65536)) ?? 0;

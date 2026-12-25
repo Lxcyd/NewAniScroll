@@ -2,8 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import AdaptiveDialog, { DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog";
 import { useTele } from "@/lib/tele/etat";
-import { BASE_TELE, type Refus } from "@/lib/tele/code";
-import { airplayDispo, diffuseAirplay, diffuseChromecast, diffuseParCode, fermeChoix } from "@/lib/tele/seance";
+import { BASE_TELE } from "@/lib/tele/adresse";
+import type { Refus } from "@/lib/tele/code";
+import { airplayDispo, cibleChromecast, diffuseAirplay, diffuseChromecast, diffuseOrdi, diffuseParCode, fermeChoix, nomLecteur } from "@/lib/tele/seance";
+import { ordiDispo } from "@/lib/tele/ordinateur";
+import { diffusable, lisibleParOrdi } from "@/lib/tele/source";
 import { Icone } from "./icones";
 
 /** Sur quelle tele ? Le Chromecast quand ce navigateur le connait, et toujours le code. */
@@ -28,11 +31,15 @@ export default function ChoixTele() {
     setAttend(false);
     if (r !== true) setRefus(r);
   };
+  /* Seulement pour un lecteur que le Chromecast ne sait pas lire lui-meme. */
+  const lecteur = choix?.demande.server ?? "";
+  const ordi = !!lecteur && ordiDispo() && !diffusable(lecteur, cibleChromecast) && lisibleParOrdi(lecteur);
   return (
     <AdaptiveDialog open={!!choix} onClose={fermeChoix} escape label={t("tele.where")} sheetTitle={t("tele.where")} panelClassName={`${DIALOG_PANEL} max-w-md`}>
       <div className="flex flex-col gap-5 font-karla text-[15px] text-white">
         <h2 className="hidden font-outfit text-xl font-semibold lg:block">{t("tele.where")}</h2>
         {chromecast && <Tele nom={t("tele.chromecast")} aide={t("tele.chromecastHint")} onClick={() => void diffuseChromecast()} />}
+        {ordi && <Tele nom={t("tele.computer")} aide={t("tele.computerHint", { name: nomLecteur(lecteur) })} onClick={() => void diffuseOrdi()} />}
         {airplayDispo() && <Tele nom={t("tele.airplay")} aide={t("tele.airplayHint")} onClick={diffuseAirplay} />}
         <form onSubmit={envoie} className="flex flex-col gap-3">
           <div>

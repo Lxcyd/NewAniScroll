@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { assEnVtt } from "./ass.js";
 
 /**
  * Le relais entre une tele (tv.aniscroll.com) et le telephone qui la commande.
@@ -98,8 +99,10 @@ async function sousTitres(url) {
   if (cible.protocol !== "https:") return new Response(null, { status: 400 });
   const r = await fetch(cible, { headers: { origin: url.origin, referer: `${url.origin}/` }, cf: { cacheTtl: 3600 } }).catch(() => null);
   if (!r?.ok || Number(r.headers.get("content-length") || 0) > VTT_MAX) return new Response(null, { status: 502 });
-  const texte = (await r.text()).replace(/^\uFEFF/, "");
-  if (!texte.startsWith("WEBVTT") || texte.length > VTT_MAX) return new Response(null, { status: 415 });
+  const brut = (await r.text()).replace(/^\uFEFF/, "");
+  if (brut.length > VTT_MAX) return new Response(null, { status: 415 });
+  const texte = /^\s*\[Script Info\]/i.test(brut) ? assEnVtt(brut) : brut;
+  if (!texte.startsWith("WEBVTT")) return new Response(null, { status: 415 });
   const p = entier(url.searchParams.get("p"), 2 ** 33 - 1);
   return new Response(texte.replace(/^WEBVTT[^\n]*\n(X-TIMESTAMP-MAP[^\n]*\n)?/, `WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:${p},LOCAL:00:00:00.000\n`), {
     headers: { "content-type": "text/vtt; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" },

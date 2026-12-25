@@ -58,7 +58,8 @@
     var moi = ++demande; repliques = [];
     if (!p) return;
     var x = new XMLHttpRequest();
-    x.open("GET", p.src);
+    // Un .ass (anizone) passe par notre Worker, qui n'en garde que le texte.
+    x.open("GET", p.ass ? "/st.vtt?p=0&u=" + encodeURIComponent(p.src) : p.src);
     x.onload = function () { if (moi === demande && x.status < 400) repliques = lisVtt(x.responseText); };
     x.send();
   }
@@ -168,6 +169,22 @@
   function parCode() {
     var natif = v.canPlayType("application/vnd.apple.mpegurl");
     if (!window.WebSocket || !window.Promise || !(window.MediaSource || natif)) { $("t1").textContent = T.vieux; $("t2").textContent = ""; $("code").style.display = "none"; return; }
+    /* Anizone ne se lit que par le lecteur HLS de la tele (playlist au son separe). LG avant
+       webOS 4 (Chromium 53) le lit sans le son : autant dire non. */
+    var lg = /Web0S/i.test(navigator.userAgent) && /Chrome\/(\d+)/.exec(navigator.userAgent);
+    var saitNatif = !!natif && !(lg && +lg[1] < 53);
+    /* « Par l'ordinateur » : Chrome dessine cette page chez lui et en envoie l'image et le son
+       au Chromecast. Personne ne voit l'ecran pour lire le code : on le donne a la page du site. */
+    var pres = navigator.presentation && navigator.presentation.receiver, dernierCode = "";
+    function donneCode() {
+      if (!pres || !dernierCode) return;
+      pres.connectionList.then(function (l) { l.connections.forEach(function (c) { if (c.state === "connected") c.send(JSON.stringify({ code: dernierCode })); }); });
+    }
+    if (pres) pres.connectionList.then(function (l) {
+      function suis(c) { c.onconnect = donneCode; donneCode(); }
+      l.connections.forEach(suis);
+      l.onconnectionavailable = function (e) { suis(e.connection); };
+    });
     var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0;
 
     function range(s) { try { if (s) sessionStorage.setItem("salon", JSON.stringify(s)); else sessionStorage.removeItem("salon"); } catch (e) { /* tele sans stockage */ } }
@@ -197,7 +214,7 @@
       x.onload = function () {
         var r = null; try { r = JSON.parse(x.responseText); } catch (e) { r = null; }
         if (!r || !r.code) return rate();
-        salon = r; range(r); $("t2").textContent = T.t2; $("code").textContent = r.code.substr(0, 3) + " " + r.code.substr(3);
+        salon = r; range(r); dernierCode = r.code; $("t2").textContent = T.t2; $("code").textContent = r.code.substr(0, 3) + " " + r.code.substr(3);
         ouvre();
       };
       x.onerror = rate; x.send();
@@ -206,7 +223,7 @@
 
     function ouvre() {
       var moi = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ws?role=tele&code=" + salon.code + "&cle=" + salon.cle);
-      ws.onopen = function () { essais = 0; };
+      ws.onopen = function () { essais = 0; donneCode(); };
       ws.onmessage = function (e) { if (e.data !== "pong") recois(JSON.parse(e.data)); };
       ws.onclose = function (e) {
         if (moi !== ws) return;
@@ -219,7 +236,7 @@
     setInterval(function () { if (ws && ws.readyState === 1) ws.send("ping"); }, 40000);
 
     function recois(m) {
-      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); bouge(); if (media) { dit("etat", ""); etat(); } }
+      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); bouge(); dernierCode = ""; dis({ type: "sait", natif: saitNatif }); if (media) { dit("etat", ""); etat(); } }
       else if (m.type === "charge") { regle(m.reglages || {}); joue(m.media, m.temps || 0, m.piste); }
       else if (m.type === "sous-titres") { regle(m.reglages || {}); if (media && m.piste !== undefined && m.piste !== media.piste) { media.piste = m.piste; chargePiste(media.pistes[m.piste]); } }
       else if (m.type === "bascule") { if (v.paused) lance(); else v.pause(); }
@@ -234,7 +251,7 @@
       if (!m || !/^https:\/\//.test(m.url) && !/^http:\/\/localhost/.test(m.url)) return;
       vide(); fini = false; depart = temps; m.pistes = m.pistes || []; m.piste = piste; nouvelEpisode(m, piste);
       function part() { if (temps > 0 && Math.abs(v.currentTime - temps) > 1) v.currentTime = temps; lance(); }
-      if (!m.hls || (natif && !window.MediaSource)) { v.src = m.url; v.addEventListener("loadedmetadata", function une() { v.removeEventListener("loadedmetadata", une); part(); }); return; }
+      if (!m.hls || m.natif || (natif && !window.MediaSource)) { v.src = m.url; v.addEventListener("loadedmetadata", function une() { v.removeEventListener("loadedmetadata", une); part(); }); return; }
       avecHls(function (Hls) {
         if (media !== m) return;
         if (!Hls || !Hls.isSupported()) return casse();

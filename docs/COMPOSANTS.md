@@ -100,6 +100,12 @@ variante, on l'ajoute au composant.
 - Les deux jouent même quand l'appareil coupe les animations (choix de Luc).
 - Durées et courbes : seulement dans leur fichier.
 
+## Puce d'un lecteur illisible
+
+- L'épisode existe chez ce lecteur, mais le navigateur ne sait pas le lire (Anizone : Chrome d'avant 142, Firefox) :
+  la puce **reste, grise**, et l'appui dit quoi faire. Jamais choisie toute seule.
+- Un lecteur absent ou en panne, lui, ne s'affiche pas ([serverVisibility.ts](../lib/watch/serverVisibility.ts)).
+
 ## Télécommande de la télé
 
 - Design n° 2, choisi par Luc le 25/12/2026. À gauche tout ce qui agit sur l'épisode en cours, à droite uniquement
@@ -109,5 +115,8 @@ variante, on l'ajoute au composant.
 - Étendue : la vidéo **en direct**, muette, dans une télé dessinée. **Réduite : l'image fixe, jamais la vidéo** (lenteur).
 - La liste d'épisodes est celle de la page de lecture (`EpisodeLists`, avec `onPick` et `onSeason`). Changer de saison
   ne coupe pas la télé.
+- « Ansembed · VOSTFR » ouvre le panneau [Lecteur](../components/tele/LecteurTele.tsx), au même endroit que
+  « Sous-titres ». Un lecteur que la télé ne sait pas lire **reste, grisé, avec la raison**. Un choix raté revient au
+  lecteur précédent, à la même seconde.
 - « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.

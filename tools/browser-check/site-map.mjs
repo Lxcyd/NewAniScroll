@@ -116,6 +116,7 @@ export const PANNEAUX = [
   ["Aperçu de la barre de lecture", "components/watch/primary/HoverPreview.tsx", "lecteur"],
   ["Choix de la télé", "components/tele/ChoixTele.tsx", "lecteur, bouton Diffuser"],
   ["Télécommande de la télé", "components/tele/Telecommande.tsx", "toutes les pages pendant une diffusion"],
+  ["Lecteur de la télé", "components/tele/LecteurTele.tsx", "télécommande de la télé"],
   ["Passer l'opening", "components/watch/primary/SkipOverlay.tsx", "lecteur"],
   ["Liste d'épisodes", "components/watch/secondary/episodeLists.tsx", "lecture"],
   ["Regarder ensemble", "components/watch/party/WatchPartyPanel.tsx", "lecture"],

@@ -124,7 +124,31 @@ const chromecast = async (t, v) => {
 };
 chromecast.options = { w: 1280, h: 720, pc: true };
 
-const TOUT = { parcours, tailles, chromecast };
+/* RESEAU=1, avec un Chrome recent (CHROME_PATH) : un VRAI episode d'anizone, lu comme sur une
+   tele qui a son lecteur HLS. Sous npx tsx, pour lib/. */
+const anizone = async (t, v) => {
+  const { masterUnePiste } = await import("../../lib/watch/nativeHls.ts");
+  const { b64 } = await import("../../lib/tele/adresse.ts");
+  const SITE = "https://dev.aniscroll.com";
+  const d = await (await fetch(`${SITE}/api/v2/source?server=anizone-multi&aniId=154587&episode=1&sub=sub`)).json();
+  const m = d.streams[0].native;
+  for (const [langue, st] of [["ja", 0], ["fr", -1]]) {
+    const [l] = await lie(t, v);
+    v("la tele dit qu'elle lit le HLS", await l.attends((o) => o.recus.some((x) => x.type === "sait" && x.natif)), l.recus);
+    l.dis({ type: "charge", temps: 130, piste: st, media: { ...EPISODE, hls: true, natif: true, url: `${BASE}/airplay.m3u8?m=${b64(masterUnePiste(m, m.audios.find((a) => a.lang === langue).language, true))}`, pistes: [{ src: SITE + d.subtitles[0].file, label: "FR", language: "fr", ass: true }] } });
+    v(`${langue} : la video avance`, await t.attends("document.getElementById('v').currentTime>133", 20000), await t.lis("[document.getElementById('v').currentTime,document.getElementById('v').error?.message]"));
+    v(`${langue} : avec le son`, (await t.lis("document.getElementById('v').webkitAudioDecodedByteCount")) > 0);
+    if (st < 0) continue;
+    l.dis({ type: "va", temps: 128.8 });
+    v("les sous-titres .ass aussi", await t.attends(`${ST}?.textContent==="Capitale royale en vue."`, 6000), await t.lis(`${ST}?.textContent`));
+    await photo(t, "tele-anizone");
+    l.dis({ type: "quitte" });
+    await dors(500);
+  }
+};
+anizone.options = { w: 1280, h: 720, pc: true };
+
+const TOUT = { parcours, tailles, chromecast, ...(process.env.RESEAU && { anizone }) };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

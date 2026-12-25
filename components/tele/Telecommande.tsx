@@ -3,14 +3,16 @@ import { useTranslation } from "react-i18next";
 import AdaptiveDialog from "@/components/mobile/AdaptiveDialog";
 import Sheet from "@/components/mobile/Sheet";
 import EpisodeLists from "@/components/watch/secondary/episodeLists";
+import { getServer } from "@/lib/servers";
 import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTele } from "@/lib/tele/etat";
 import { useInfos, voisin } from "@/lib/tele/infos";
-import { agrandis, arrete, bascule, changeLangue, cherche, choisis, estVF, installe, muet, poseTraduction, saute, va, vitesse, volume } from "@/lib/tele/seance";
+import { agrandis, arrete, bascule, cherche, choisis, estVF, installe, muet, nomLecteur, poseTraduction, saute, va, vitesse, volume } from "@/lib/tele/seance";
 import BarreChapitres from "./BarreChapitres";
 import EcranTele from "./EcranTele";
 import { Icone } from "./icones";
+import LecteurTele from "./LecteurTele";
 import Reduite from "./Reduite";
 import SousTitresTele from "./SousTitresTele";
 
@@ -19,6 +21,8 @@ import SousTitresTele from "./SousTitresTele";
  * qu'une tele est connectee : elle suit d'une page a l'autre. A gauche tout ce qui agit sur
  * l'episode, a droite les episodes ; « Arreter » a cote du nom de la tele.
  */
+type Panneau = "lecteur" | "soustitres" | null;
+const LANGUE: Record<string, string> = { multi: "player.langMulti", vo: "player.langVO", vf: "player.langVF" };
 const VITESSES = [1, 1.25, 1.5, 2, 0.75];
 const ROND = "grid h-12 w-12 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/[0.09] active:scale-95 disabled:pointer-events-none disabled:opacity-30";
 const PUCE = "inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white/[0.08] px-4 font-karla text-[14px] font-bold transition-colors hover:bg-white/[0.14] aria-pressed:bg-white aria-pressed:text-[#0e0e16]";
@@ -70,7 +74,8 @@ function Corps() {
   const { t } = useTranslation();
   const touch = useTouchUI();
   const media = useTele((e) => e.media);
-  const [sousTitres, setSousTitres] = useState(false);
+  const [panneau, setPanneau] = useState<Panneau>(null);
+  const ferme = () => setPanneau(null);
   if (!media)
     return (
       <>
@@ -78,13 +83,16 @@ function Corps() {
         <p className="py-14 text-center font-karla text-[15px] text-white/70">{t("tele.idle")}</p>
       </>
     );
-  const gauche = <Commandes sousTitres={sousTitres} onSousTitres={() => setSousTitres((v) => !v)} />;
+  const gauche = <Commandes panneau={panneau} onPanneau={(p) => setPanneau((v) => (v === p ? null : p))} />;
   if (touch)
     return (
       <>
         {gauche}
         <Episodes />
-        <Sheet open={sousTitres} onClose={() => setSousTitres(false)} title={t("tele.subsTitle")} contentClassName="px-5 pb-6 pt-1">
+        <Sheet open={panneau === "lecteur"} onClose={ferme} title={t("tele.player")} contentClassName="px-5 pb-6 pt-1">
+          <LecteurTele onFini={ferme} />
+        </Sheet>
+        <Sheet open={panneau === "soustitres"} onClose={ferme} title={t("tele.subsTitle")} contentClassName="px-5 pb-6 pt-1">
           <SousTitresTele />
         </Sheet>
       </>
@@ -96,16 +104,16 @@ function Corps() {
         <div className="flex min-w-0 flex-col gap-4 overflow-y-auto scrollbar-hide">{gauche}</div>
         {/* Les reglages prennent la place des episodes : la tele reste sous les yeux. La liste
             reste montee, avec sa recherche et son defilement. */}
-        {sousTitres && (
+        {panneau && (
           <div className="min-h-0 overflow-y-auto pr-2">
-            <button type="button" onClick={() => setSousTitres(false)} className="mb-4 inline-flex items-center gap-1.5 font-outfit text-[17px] font-semibold">
+            <button type="button" onClick={ferme} className="mb-4 inline-flex items-center gap-1.5 font-outfit text-[17px] font-semibold">
               <Icone nom="retour" taille={19} />
-              {t("tele.subsTitle")}
+              {t(panneau === "lecteur" ? "tele.player" : "tele.subsTitle")}
             </button>
-            <SousTitresTele />
+            {panneau === "lecteur" ? <LecteurTele onFini={ferme} /> : <SousTitresTele />}
           </div>
         )}
-        <div className={sousTitres ? "hidden" : "min-h-0"}>
+        <div className={panneau ? "hidden" : "min-h-0"}>
           <Episodes />
         </div>
       </div>
@@ -113,7 +121,7 @@ function Corps() {
   );
 }
 
-function Commandes({ sousTitres, onSousTitres }: { sousTitres: boolean; onSousTitres: () => void }) {
+function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Panneau) => void }) {
   const { t } = useTranslation();
   const media = useTele((e) => e.media)!;
   const lecture = useTele((e) => e.lecture);
@@ -162,10 +170,10 @@ function Commandes({ sousTitres, onSousTitres }: { sousTitres: boolean; onSousTi
           <Curseur min={0} max={100} value={coupe ? 0 : Math.round(vol * 100)} label={t("player.volume")} texte={`${Math.round(vol * 100)} %`} onChange={(n) => volume(n / 100)} className="flex-1" />
         </div>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={PUCE} onClick={() => void changeLangue(!vf)} title={t(vf ? "tele.toVO" : "tele.toVF")}>
-            {vf ? "VF" : "VOSTFR"}
+          <button type="button" className={PUCE} aria-pressed={panneau === "lecteur"} onClick={() => onPanneau("lecteur")} title={t("tele.player")}>
+            {nomLecteur(media.server)} · {t(LANGUE[getServer(media.server)?.lang ?? "vo"])}
           </button>
-          <button type="button" className={PUCE} aria-pressed={sousTitres} onClick={onSousTitres}>
+          <button type="button" className={PUCE} aria-pressed={panneau === "soustitres"} onClick={() => onPanneau("soustitres")}>
             <Icone nom="soustitres" taille={18} />
             {t("player.subtitles")}
           </button>

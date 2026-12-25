@@ -1,13 +1,13 @@
 import { lisEtat, pose, SANS_CAPACITES, VIDE, type Media } from "./etat";
 import { lisReglages } from "./reglages";
 import { suites, type Transport } from "./transport";
+import { BASE_TELE } from "./adresse";
 
 /**
  * TOUTE AUTRE TELE : elle ouvre tv.aniscroll.com, affiche un code, et le Worker relaie nos
  * messages (worker-tele/). La tele ne donne son heure qu'aux changements et toutes les 15 s ;
  * entre deux, on la prolonge ici.
  */
-export const BASE_TELE = process.env.NEXT_PUBLIC_TELE_BASE || "https://tv.aniscroll.com";
 const GARDE = "aniscroll.tele.code";
 const SANS_NOUVELLES_MS = 60_000;
 
@@ -20,6 +20,7 @@ let essais = 0;
 let retente: ReturnType<typeof setTimeout> | undefined;
 let absente: ReturnType<typeof setTimeout> | undefined;
 let base = { temps: 0, a: 0 };
+let annonce: (() => void) | null = null;
 let envoi: { ok: () => void; non: (e: Error) => void } | null = null;
 
 const range = () => {
@@ -60,9 +61,16 @@ export function connecteCode(code: string): Promise<true | Refus> {
       if (m.type !== "apparie") return;
       clearTimeout(trop);
       salon = { code, cle: m.cle };
+      /* La tele dit ensuite si elle sait lire anizone : le choix du lecteur l'attend un peu. */
+      const pret = () => {
+        clearTimeout(muette);
+        annonce = null;
+        fini(true);
+      };
+      annonce = pret;
+      const muette = setTimeout(pret, 1500);
       adopte(s);
       installe();
-      fini(true);
     };
     s.onclose = (e) => {
       clearTimeout(trop);
@@ -143,6 +151,10 @@ function recois(m: any) {
     clearTimeout(absente);
     absente = setTimeout(() => coupe(), SANS_NOUVELLES_MS);
   } else if (m.type === "tele-la") clearTimeout(absente);
+  else if (m.type === "sait") {
+    pose({ natif: !!m.natif });
+    annonce?.();
+  }
   else if (m.type === "erreur") {
     const media = lisEtat().media;
     if (envoi) {

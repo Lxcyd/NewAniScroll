@@ -37,6 +37,7 @@ const f=window.fetch;window.__sources=[];
 window.fetch=function(u){const s=String(u?.url||u);
  if(s.includes("/api/v2/source")){const p=new URL(s,location.href).searchParams;window.__sources.push(p.get("server")+":"+p.get("episode"));
   return Promise.resolve(new Response(JSON.stringify({streams:[{url:"${VIDEO}?"+p.get("server")+"-"+p.get("episode"),directUrl:true,isM3U8:false}],subtitles:[{file:vtt,label:"English",language:"en"},{file:vtt,label:"Francais",language:"fr"}]}),{status:200,headers:{"content-type":"application/json"}}))}
+ if(s.includes("/api/v2/availability")&&!(arguments[1]?.method==="POST"))return Promise.resolve(new Response(JSON.stringify({servers:["megaplay","animesama-ansembed","animesama-ansembed-vo","voiranime-vidmoly-vo","frembed-vo","anizone","anizone-vo","anizone-multi"],absent:["frembed","voiranime-vidmoly"],cached:true,carte:Date.now()}),{status:200,headers:{"content-type":"application/json"}}));
  if(s.includes("/api/v2/skip/"))return Promise.resolve(new Response(JSON.stringify({skips:[{start:30,end:120,type:"op"},{start:500,end:590,type:"ed"}]}),{status:200}));
  return f.apply(this,arguments)};
 try{localStorage.setItem("ambient_lights","false");localStorage.setItem("lang_pref_order",'["multi","vo","vf"]');localStorage.setItem("aniscroll:lang","fr")}catch{}
@@ -47,7 +48,7 @@ const ctxL=[],rpL=[];let rp=null,ms=null;
 const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on});rpL.forEach(f=>f({}));garde()};
 const session={getCastDevice:()=>({friendlyName:"Télé du salon"}),getMediaSession:()=>ms,
  loadMedia:(r)=>new Promise((ok,non)=>setTimeout(()=>{const sv=r.media.customData.media.server;tv.charges.push({server:sv,ep:r.media.customData.media.episode,t:r.currentTime,pistes:r.activeTrackIds||[],type:r.media.contentType});
-  if(window.__refuse&&tv.charges[0].server===sv)return non("load_media_failed");
+  if((window.__refuse&&tv.charges[0].server===sv)||(window.__refuses||[]).includes(sv))return non("load_media_failed");
   ms={mediaSessionId:1,playerState:"PLAYING",idleReason:null,activeTrackIds:r.activeTrackIds||[],l:[],addUpdateListener(f){this.l.push(f)},editTracksInfo(q,o){tv.styles.push({ids:q.activeTrackIds,style:q.textTrackStyle});o()}};
   S.media=JSON.parse(JSON.stringify(r.media));S.t=r.currentTime||0;S.play=true;emet();ok()},150)),
  sendMessage:(ns,m)=>{tv.messages.push(m);return Promise.resolve()}};
@@ -76,7 +77,7 @@ const clic = async (t, e) => { if (!(await t.attends(`${e}&&!${e}.disabled`, 600
 
 const ouvre = async (t, v, lecteur = "megaplay") => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
-  await t.va(`${BASE}/fr/anime/watch/154587/watch?id=${lecteur}-154587-2&num=2`);
+  await t.va(`${BASE}/fr/anime/watch/154587/watch?id=${lecteur}-154587-2&num=2&server=${lecteur}`);
   v("la video d'ici se charge", await t.attends(`${V}?.readyState>=2`, 25000));
   await t.lis(`(${V}.muted=true,${V}.play().catch(()=>{}),${V}.currentTime=200,0)`);
   await t.attends(`${V}.currentTime>=200&&!${V}.seeking`, 5000);
@@ -186,6 +187,49 @@ const repli = async (t, v) => {
 };
 repli.options = { w: 1366, h: 768, pc: true };
 
+/* Le panneau « Lecteur » : choisir, echouer, garder, et ce que la tele ne sait pas lire. */
+const LECTEURS = "[role=radiogroup] [role=radio]";
+const lecteur = (nom, n = 0) => `[...document.querySelectorAll('${LECTEURS}')].filter(b=>b.textContent.startsWith(${JSON.stringify(nom)}))[${n}]`;
+const ouvreLecteurs = async (t) => { await clic(t, `[...document.querySelectorAll('.as-tele-pc button')].find(b=>/ · /.test(b.textContent)&&b.hasAttribute('aria-pressed'))`); await t.attends(`document.querySelectorAll('${LECTEURS}').length>3`, 5000); };
+const lecteurs = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__refuses=['voiranime-vidmoly-vo']" });
+  await ouvre(t, v);
+  // Le navigateur ne sait pas lire anizone (Chrome 140) : le chip reste et s'explique.
+  const natif = await t.lis("document.createElement('video').canPlayType('application/vnd.apple.mpegurl')!==''");
+  await t.attends("document.querySelector('.as-servers')", 5000);
+  if (natif) v("Chrome a jour : anizone normal", await t.attends("[...document.querySelectorAll('.as-servers button')].some(b=>b.textContent==='Anizone')&&!document.querySelector('[data-illisible]')", 8000));
+  else {
+    v("Chrome ancien : anizone reste, gris", await t.attends("document.querySelector('[data-illisible]')?.textContent==='Anizone'", 8000));
+    await clic(t, "document.querySelector('[data-illisible]')");
+    v("l'appui dit quoi faire", await t.attends("document.body.textContent.includes('version 142')", 3000));
+    v("sans changer de lecteur", (await t.lis(`${V}.src`)).length > 0);
+    await photo(t, "chip-illisible");
+  }
+  await lance(t, v);
+  await clic(t, bouton("Agrandir", MINI));
+  await ouvreLecteurs(t);
+  await dors(300); await photo(t, "pc-lecteurs");
+  v("anizone par l'ordinateur : seulement si ce Chrome le lit", (await t.lis(`${lecteur("Anizone")}?.disabled`)) === !natif);
+  v("frembed est la, « par cet ordinateur »", await t.lis(`${lecteur("Frembed")}?.textContent.includes('Par cet ordinateur')`), await t.lis(`[...document.querySelectorAll('${LECTEURS}')].map(b=>b.textContent+(b.disabled?' off':''))`));
+  await clic(t, lecteur("Ansembed"));
+  v("un autre lecteur, choisi", await t.attends("__tv.charges.at(-1).server==='animesama-ansembed-vo'", 5000));
+  v("a la meme seconde", Math.abs((await t.lis("__tv.charges.at(-1).t")) - 200) < 15, await t.lis("__tv.charges.at(-1)"));
+  await t.attends(`[...document.querySelectorAll('.as-tele-pc button')].some(b=>/^Ansembed · /.test(b.textContent))`, 3000);
+  await dors(400);
+  await ouvreLecteurs(t);
+  await clic(t, lecteur("Vidmoly"));
+  v("il echoue : retour au precedent", await t.attends("__tv.charges.at(-1).server==='animesama-ansembed-vo'&&__tv.charges.at(-2).server==='voiranime-vidmoly-vo'", 6000), await t.lis("__tv.charges.map(c=>c.server)"));
+  v("et c'est dit", await t.attends("document.body.textContent.includes('retour à Ansembed')", 3000));
+  await clic(t, bouton("Épisode suivant", "document.querySelector('.as-tele-pc')"));
+  v("le choix suit a l'episode suivant", await t.attends("__tv.charges.at(-1).ep===3&&__tv.charges.at(-1).server==='animesama-ansembed-vo'", 6000));
+  await dors(400);
+  await ouvreLecteurs(t);
+  await clic(t, lecteur("Frembed"));
+  v("frembed : la fenetre propose l'ordinateur", await t.attends("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('par cet ordinateur'))", 5000));
+  await dors(500); await photo(t, "choix-ordi");
+};
+lecteurs.options = { w: 1366, h: 768, pc: true };
+
 const doigt = async (t, v) => {
   await ouvre(t, v);
   await lance(t, v);
@@ -207,6 +251,10 @@ const doigt = async (t, v) => {
   await t.touche(bouton("Sous-titres", "document.querySelector('.as-tele')"));
   v("panneau des sous-titres", await t.attends("document.querySelector('.as-sheet .as-sheet input[type=range][max=\"200\"],.as-sheet input[type=range][max=\"200\"]')", 3000));
   await dors(700); await photo(t, "tel-soustitres");
+  await t.retour(); await dors(700);
+  await t.touche(`([...document.querySelectorAll('.as-tele button')].find(b=>/ · /.test(b.textContent)&&b.hasAttribute('aria-pressed')))`);
+  v("panneau des lecteurs", await t.attends(`document.querySelectorAll('.as-sheet ${LECTEURS}').length>3`, 4000));
+  await dors(600); await photo(t, "tel-lecteurs");
   await t.retour(); await dors(700);
   v("retour ne ferme que lui", await t.lis("!document.querySelector('.as-sheet input[type=range][max=\"200\"]')&&!!document.querySelector('.as-sheet .as-tele-cadre')"));
   const p = await t.ou(".as-sheet-handle");
@@ -255,7 +303,28 @@ const code = async (t, v) => {
 };
 code.options = { w: 1366, h: 768, pc: true };
 
-const TOUT = { ...(process.env.TELE && { code }), pc, repli, doigt, petit };
+/* « Par cet ordinateur » : une fausse liste d'appareils, mais la vraie page tele et le vrai relais. */
+const ordi = async (t, v) => {
+  const tele = await telephone({ w: 1280, h: 720, pc: true });
+  try {
+    await tele.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const c={state:"connected",send:m=>{window.__recu=m}};Object.defineProperty(navigator,"presentation",{value:{receiver:{connectionList:Promise.resolve({connections:[c]})}},configurable:true})})()` });
+    await tele.cdp("Page.navigate", { url: process.env.TELE + "/?presente=1" });
+    v("la page tele donne son code au site", await tele.attends("window.__recu&&/^[A-Z2-9]{6}$/.test(JSON.parse(__recu).code)", 10000));
+    const recu = await tele.lis("__recu");
+    await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.PresentationRequest=class{constructor(u){window.__urls=u}start(){const l=new EventTarget();l.state="connected";l.terminate=()=>{window.__termine=true};setTimeout(()=>l.dispatchEvent(new MessageEvent("message",{data:${JSON.stringify(recu)}})),300);window.__lien=l;return Promise.resolve(l)}}` });
+    await ouvre(t, v, "frembed-vo");
+    await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+    await clic(t, "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('par cet ordinateur'))");
+    v("il ouvre notre page", await t.attends("window.__urls?.[0].endsWith('/?presente=1')", 3000));
+    v("la page tele joue frembed", await tele.attends("document.getElementById('v').currentTime>199&&document.getElementById('v').src.includes('frembed-vo')", 12000), await tele.lis("document.getElementById('v').src"));
+    await clic(t, bouton("Agrandir", MINI));
+    await clic(t, bouton("Arrêter"));
+    v("arreter ferme la page tele", await t.attends("window.__termine", 3000));
+  } finally { await tele.ferme(); }
+};
+ordi.options = { w: 1366, h: 768, pc: true };
+
+const TOUT = { ...(process.env.TELE && { code, ordi }), pc, lecteurs, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

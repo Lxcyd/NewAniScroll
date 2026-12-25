@@ -5,7 +5,7 @@ import type { Segment } from "@/lib/watch/chapitres";
  * L'ETAT DE LA DIFFUSION SUR UNE TELE. Hors de React : la diffusion survit aux changements
  * de page. Les transports (chromecast.ts) ecrivent ici, la telecommande lit.
  */
-export type Piste = { src: string; label: string; language: string };
+export type Piste = { src: string; label: string; language: string; /** Fichier .ass : le Worker le convertit. */ ass?: boolean };
 
 /** Ce que la tele joue. Voyage aussi dans `customData`, pour retrouver la seance apres un
     rechargement de la page. */
@@ -15,8 +15,12 @@ export type Media = {
   episode: number;
   /** Lecteur du site (lib/servers.js). */
   server: string;
+  /** Lecteur voulu, quand la tele joue un remplacant : l'episode suivant y revient. */
+  voulu?: string;
   url: string;
   hls: boolean;
+  /** Seul le lecteur HLS du navigateur sait lire ce flux (anizone). */
+  natif?: boolean;
   audioLang: string | null;
   titre: string;
   sousTitre: string;
@@ -46,12 +50,16 @@ export type Etat = {
   piste: number;
   segments: Segment[];
   capacites: Capacites;
+  /** La tele a son propre lecteur HLS. */
+  natif: boolean;
+  /** Chromecast nourri par cet ordinateur (lib/tele/ordinateur.ts). */
+  parOrdi: boolean;
   agrandie: boolean;
   /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
   choix: { demande: Demande; temps: number } | null;
 };
 
-export type Demande = Omit<Media, "url" | "hls" | "audioLang" | "pistes" | "incrustes">;
+export type Demande = Omit<Media, "url" | "hls" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
 
 export const SANS_CAPACITES: Capacites = { vitesse: false, volume: false, apparence: false, position: false, decalage: false };
 export const VIDE: Etat = {
@@ -69,6 +77,8 @@ export const VIDE: Etat = {
   piste: -1,
   segments: [],
   capacites: SANS_CAPACITES,
+  natif: false,
+  parOrdi: false,
   agrandie: false,
   choix: null,
 };

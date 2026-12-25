@@ -81,6 +81,7 @@ function ouvre() {
   marque(true);
   pose({
     via: "chromecast",
+    natif: false,
     appareil: seance()?.getCastDevice?.()?.friendlyName || "",
     capacites: { vitesse: true, volume: true, apparence: true, position: !!APP_ID, decalage: !!APP_ID },
   });

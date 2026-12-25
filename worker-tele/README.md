@@ -8,6 +8,11 @@ La page qu'une télé affiche. Elle sert à trois choses :
   Vide, le site utilise le lecteur standard de Google, sans position ni décalage des sous-titres ;
 - **AirPlay** : `/airplay.m3u8` ajoute nos sous-titres à la playlist de l'épisode, l'Apple TV les affiche elle-même.
 
+Elle sert aussi au mode « par cet ordinateur » (`?presente=1`) : Chrome l'ouvre hors écran, elle rend son code au site.
+
+`/st.vtt` nettoie les sous-titres et convertit les `.ass` d'Anizone en texte (`src/ass.js`). Anizone demande un lecteur
+HLS intégré à la télé, que la page annonce en se connectant.
+
 `src/index.js` relaie les messages (un salon par code, 10 minutes, un seul téléphone). `public/` est la page, en ES5 :
 Samsung 2018 = Chromium 56, LG 2018 = Chromium 53.
 
@@ -15,6 +20,7 @@ Samsung 2018 = Chromium 56, LG 2018 = Chromium 53.
 npx wrangler dev --port 8799            # local
 node ../tools/tele/relais.mjs           # codes, clés, essais au hasard
 POOL=1 node ../tools/tele/page.mjs      # lecture et sous-titres en 720p, 1080p, 4K
+RESEAU=1 node ../tools/tele/page.mjs    # + un vrai épisode d'Anizone (Chrome 142 ou plus, CHROME_PATH)
 npx tsx ../tools/tele/airplay.mjs       # playlists d'AirPlay (contenu seulement)
 npx wrangler deploy                     # tv.aniscroll.com (ne touche pas au proxy vidéo)
 ```

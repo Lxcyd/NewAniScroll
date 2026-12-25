@@ -6,6 +6,24 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-25 — Anizone « disparu », et le lecteur de la télé se choisit
+
+Luc : aucun Anizone pour Overgeared, et très peu sur tout le site.
+
+- **Rien n'avait disparu** : anizone ne se lit qu'en HLS natif, que Chrome a depuis la version 142. Le Chrome du PC
+  de Luc est en 140 : `lisibleIci` y retirait tous les chips sans un mot (Firefox aussi). La carte, le CDN et le robot
+  allaient bien. Reste à confirmer par Luc, Chrome mis à jour.
+- Le chip reste donc, gris, et son appui dit quoi faire (`illisibleMaisPresent`). Il n'est jamais choisi seul :
+  `pickServerForLangs` et l'ouverture de la page prenaient encore anizone en premier choix, pour le voir échouer.
+- **Panneau Lecteur** (`components/tele/LecteurTele.tsx`) : Multi, VOSTFR, VF, d'après `chargeDispo`. Un choix qui
+  échoue revient au précédent, à la même seconde ; un choix réussi est gardé aux épisodes suivants (`Media.voulu`).
+- **Anizone sur tv.aniscroll.com et AirPlay** : playlist à une langue (`masterUnePiste`), .ass converti en VTT par
+  `/st.vtt` (effets de style perdus). La page annonce si elle lit le HLS (`sait`) ; LG d'avant webOS 4 : non.
+  Vu avec Chrome 159 sur un vrai épisode ; `tools/tele/page.mjs`, scénario `anizone`, `RESEAU=1`.
+- **« Par cet ordinateur »** (`lib/tele/ordinateur.ts`, Presentation API) : Chrome ouvre notre page télé hors écran et
+  l'envoie au Chromecast, seul moyen d'y lire frembed et anizone sans compte Google. **Essai, jamais vu sur un vrai
+  Chromecast** : le son n'est pas garanti. À retirer s'il échoue chez Luc.
+
 ## 2026-12-25 — La diffusion sur télé, refaite
 
 **Cause** : `requestCast` ouvrait une séance Chromecast et s'arrêtait là. Aucun `loadMedia` dans le dépôt : la télé

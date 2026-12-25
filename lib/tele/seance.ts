@@ -15,11 +15,14 @@ import { suites } from "./transport";
 import { ecoute, lisEtat, pose, type Demande, type Media } from "./etat";
 import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
-import { trouveFlux, type Flux } from "./source";
+import { trouveFlux, unLecteur, type Flux } from "./source";
+import { fermeOrdi, ouvreOrdi, suisOrdi } from "./ordinateur";
 
 /** LA DIFFUSION, vue par le site : lancer un episode, passer au suivant, s'arreter. */
 const TRANSPORTS = { chromecast: parChromecast, code: parCode, airplay: parAirplay };
 const tele = () => TRANSPORTS[lisEtat().via ?? "chromecast"];
+export const cible = () => tele().cible;
+export const cibleChromecast = parChromecast.cible;
 
 type T = (cle: string, o?: Record<string, unknown>) => string;
 let t: T = (c) => c;
@@ -35,7 +38,7 @@ let envoi: AbortController | null = null;
 let refuses = new Set<string>();
 
 export const estVF = (server: string) => getServer(server)?.lang === "vf";
-const nomLecteur = (id: string) => getServer(id)?.name.split(" ").pop() ?? id;
+export const nomLecteur = (id: string) => getServer(id)?.name.split(" ").pop() ?? id;
 const erreur = (cle: string) => notify.error(t(cle), { id: "tele", duration: 8000 });
 
 /** « Diffuser » : vers la tele deja connectee, sinon la fenetre de choix (ChoixTele). */
@@ -68,6 +71,24 @@ export async function diffuseChromecast(): Promise<boolean> {
   return choix ? envoie(choix.demande, choix.temps) : false;
 }
 
+/** Depuis un clic : le Chromecast recoit l'image de cet ordinateur (ordinateur.ts). */
+export async function diffuseOrdi(): Promise<void> {
+  const { choix } = lisEtat();
+  try {
+    const code = await ouvreOrdi();
+    if (!code) return;
+    if ((await connecteCode(code)) !== true) throw new Error("relais");
+  } catch {
+    fermeOrdi();
+    erreur("tele.errComputer");
+    return;
+  }
+  pose({ parOrdi: true, appareil: "Chromecast" });
+  suisOrdi(arrete);
+  fermeChoix();
+  if (choix) void envoie(choix.demande, choix.temps);
+}
+
 export { airplayDispo };
 /** Depuis un clic : Safari ouvre sa liste, l'episode part quand une tele est choisie. */
 export function diffuseAirplay(): void {
@@ -85,7 +106,19 @@ export function reprends(): void {
   else void prepare();
 }
 
-export async function envoie(d: Demande, temps: number, garde = false): Promise<boolean> {
+/** L'episode sans ce que le lecteur y a ajoute. */
+const seul = ({ aniId, malId, episode, server, titre, sousTitre, image }: Media): Demande => ({ aniId, malId, episode, server, titre, sousTitre, image });
+
+type Options = {
+  /** Meme episode : les refus de la tele restent connus. */
+  garde?: boolean;
+  /** Lecteur choisi a la main : lui seul, et en cas d'echec retour a celui-ci. */
+  retour?: Demande;
+};
+/** Le dernier lecteur remplacant annonce : une fois suffit. */
+let annonce = "";
+
+export async function envoie(d: Demande, temps: number, { garde, retour }: Options = {}): Promise<boolean> {
   envoi?.abort();
   const ac = (envoi = new AbortController());
   if (!garde) refuses = new Set();
@@ -97,15 +130,23 @@ export async function envoie(d: Demande, temps: number, garde = false): Promise<
     lecture: false,
     media: { ...d, url: "", hls: true, audioLang: null, pistes: [], incrustes: false },
   });
+  const revient = () => {
+    notify(t("tele.backTo", { name: nomLecteur(d.server), back: nomLecteur(retour!.server) }), { id: "tele", duration: 8000 });
+    return envoie(retour!, temps);
+  };
   for (;;) {
-    const flux = await trouveFlux(d.aniId, d.episode, d.server, tele().cible, ac.signal, refuses);
+    const flux = retour
+      ? await unLecteur(d.aniId, d.episode, d.server, ac.signal).catch(() => null)
+      : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses);
     if (ac.signal.aborted) return false;
     if (!flux) {
+      if (retour) return revient();
       pose({ charge: false });
       erreur("tele.errSource");
       return false;
     }
-    const media: Media = { ...d, ...flux };
+    const autre = flux.server !== d.server;
+    const media: Media = { ...d, ...flux, ...(autre && !refuses.has(d.server) && { voulu: d.server }) };
     const piste = pisteDeDepart(flux);
     pose({ media, piste });
     try {
@@ -113,16 +154,35 @@ export async function envoie(d: Demande, temps: number, garde = false): Promise<
     } catch {
       if (ac.signal.aborted) return false;
       if (!lisEtat().via) return false; // la tele est partie
+      if (retour) return revient();
       refuses.add(flux.server);
       continue;
     }
     if (ac.signal.aborted) return false;
-    if (flux.server !== d.server) notify(t("tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
+    const paire = autre ? `${d.server}>${flux.server}` : "";
+    if (autre && paire !== annonce) notify(t("tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
+    annonce = paire;
     pose({ charge: false, vitesse: 1 });
     if (lisEtat().via === "chromecast") relis();
     void prendsSegments(media);
     return true;
   }
+}
+
+/** Meme episode, meme seconde, avec le lecteur choisi dans le panneau. */
+export function choisisLecteur(server: string): Promise<boolean> {
+  const { media, temps } = lisEtat();
+  if (!media || media.server === server) return Promise.resolve(false);
+  const avant = seul(media);
+  return envoie({ ...avant, server }, temps, media.url ? { retour: avant } : {});
+}
+
+/** Le Chromecast ne sait pas lire ce lecteur : on repasse par le choix, « par cet ordinateur ». */
+export function parOrdiPlutot(server: string): void {
+  const { media, temps } = lisEtat();
+  if (!media) return;
+  arrete();
+  pose({ choix: { demande: { ...seul(media), server }, temps } });
 }
 
 function pisteDeDepart(f: Flux): number {
@@ -172,7 +232,7 @@ export function demandeDe(infos: InfosAnime, item: any, server: string): Demande
 
 export function choisis(infos: InfosAnime, item: any): Promise<boolean> {
   const m = lisEtat().media;
-  const d = demandeDe(infos, item, m?.server ?? "animesama-ansembed-vo");
+  const d = demandeDe(infos, item, m?.voulu ?? m?.server ?? "animesama-ansembed-vo");
   memorise();
   return envoie(d, getResumeTime(d.aniId, d.episode) ?? 0);
 }
@@ -184,15 +244,7 @@ export async function va(ecart: 1 | -1): Promise<boolean> {
   const item = voisin(infos, m.episode, ecart);
   if (!infos || !item) return false;
   memorise();
-  return envoie(demandeDe(infos, item, m.server), 0);
-}
-
-/** Meme episode, autre version (VO ↔ VF), a la meme seconde. */
-export function changeLangue(vf: boolean): Promise<boolean> {
-  const { media, temps } = lisEtat();
-  if (!media || estVF(media.server) === vf) return Promise.resolve(false);
-  const { url: _u, hls: _h, audioLang: _a, pistes: _p, incrustes: _i, ...d } = media;
-  return envoie({ ...d, server: vf ? "animesama-ansembed" : "animesama-ansembed-vo" }, temps);
+  return envoie(demandeDe(infos, item, m.voulu ?? m.server), 0);
 }
 
 const memorise = () => {
@@ -256,8 +308,7 @@ export function installe() {
   Object.assign(suites, {
     echec: (m: Media) => {
       refuses.add(m.server);
-      const { url: _u, hls: _h, audioLang: _a, pistes: _p, incrustes: _i, ...d } = m;
-      void envoie(d, lisEtat().temps, true);
+      void envoie({ ...seul(m), server: m.voulu ?? m.server }, lisEtat().temps, { garde: true });
     },
     fini: (m: Media) => {
       suisEpisode(m, lisEtat().duree, lisEtat().duree, true);

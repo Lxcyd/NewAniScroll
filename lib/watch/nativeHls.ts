@@ -127,9 +127,12 @@ export function baisseNatif(): boolean {
   (window as any).__asNatifHaut = false;
   return true;
 }
-export function variantesGardees(m: NativeMaster) {
+function variantesHd(m: NativeMaster) {
   const hd = m.variants.filter((v) => hauteurInf(v.inf) >= 720);
-  const tri = (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
+  return (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
+}
+export function variantesGardees(m: NativeMaster) {
+  const tri = variantesHd(m);
   return natifHaut() ? tri.slice(0, 1) : tri;
 }
 
@@ -354,7 +357,7 @@ export function prechargeVideoNative(
 }
 
 /** Le texte d'un master a une seule piste son (`language` = code complet). */
-export function masterUnePiste(m: NativeMaster, language: string | null): string {
+export function masterUnePiste(m: NativeMaster, language: string | null, toutesHd = false): string {
   const a = m.audios.find((x) => x.language === language) || m.audios[0];
   const out = ["#EXTM3U", "#EXT-X-VERSION:3"];
   if (a) {
@@ -364,7 +367,7 @@ export function masterUnePiste(m: NativeMaster, language: string | null): string
     );
   }
   // Sous 720p retire, plus haut debit en tete (cf. variantesGardees).
-  for (const v of variantesGardees(m)) {
+  for (const v of toutesHd ? variantesHd(m) : variantesGardees(m)) {
     let inf = v.inf;
     if (a) inf = /AUDIO="[^"]*"/.test(inf) ? inf.replace(/AUDIO="[^"]*"/, 'AUDIO="a"') : `${inf},AUDIO="a"`;
     else inf = inf.replace(/,AUDIO="[^"]*"/, "");

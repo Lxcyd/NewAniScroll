@@ -50,6 +50,6 @@ export function prechargeSuivant(m: Media, temps: number, duree: number, cible: 
   if (!(duree > 300) || duree - temps > 120 || prepare === cle) return;
   prepare = cle;
   void chargeInfos(m.aniId, getServer(m.server)?.lang === "vf").then((infos) => {
-    if (voisin(infos, m.episode, 1)) return trouveFlux(m.aniId, m.episode + 1, m.server, cible);
+    if (voisin(infos, m.episode, 1)) return trouveFlux(m.aniId, m.episode + 1, m.voulu ?? m.server, cible);
   }).catch(() => {});
 }

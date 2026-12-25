@@ -351,7 +351,8 @@ jamais par l'iframe.
 | [Google Cast](https://developers.google.com/cast) | Chromecast et Google TV, depuis Chrome (PC, Android). Recepteur a soi : 5 $ une fois, [cast.google.com/publish](https://cast.google.com/publish/) 🔑 | ✅ [lib/tele/chromecast.ts] |
 | [CAF receiver](https://developers.google.com/cast/docs/web_receiver) | Le lecteur sur la tele, a nos couleurs | ✅ [worker-tele/public] |
 | AirPlay (Safari) | Apple TV et téléviseurs compatibles, depuis un iPhone, un iPad ou un Mac | ✅ [lib/tele/airplay.ts] |
-| [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a, et la tele ne peut pas le lire |
+| [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a ; convertis en texte par [worker-tele/src/ass.js] |
+| [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | 🧪 [lib/tele/ordinateur.ts], son a confirmer |
 
 ---
 

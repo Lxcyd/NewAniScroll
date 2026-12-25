@@ -39,6 +39,17 @@ v("sans sous-titres : adresse d'origine", (await avecSousTitres({ ...media, pist
 for (const [q, u] of [["http refuse", "http://exemple.com/x.vtt"], ["adresse abimee refusee", "rien"], ["ce qui n'est pas un sous-titre est refuse", "https://example.com/"]])
   v(q, [400, 415, 502].includes((await fetch(`http://localhost:8799/st.vtt?u=${encodeURIComponent(u)}&p=0`)).status));
 v("pas une playlist : refuse", (await fetch(`http://localhost:8799/airplay.m3u8?m=${btoa("<script>")}`)).status === 400);
+// Anizone : ses fichiers ne se lisent pas d'ici, tout vient de la playlist deja prete.
+const { b64 } = await import("../../lib/tele/adresse.ts");
+const prete = `http://localhost:8799/airplay.m3u8?m=${b64('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="fr",URI="https://cdn.exemple/a.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=9,AUDIO="a"\nhttps://cdn.exemple/v.m3u8\n')}`;
+const az = await (await fetch(await avecSousTitres({ ...media, url: prete, natif: true }))).text();
+v("anizone : sous-titres cales sans lire la video", az.includes("p%3D133508") || az.includes("p=133508"), az);
+v("anizone : ses adresses intactes", az.includes("https://cdn.exemple/v.m3u8") && az.includes('URI="https://cdn.exemple/a.m3u8"'), az);
+const { assEnVtt } = await import("../../worker-tele/src/ass.js");
+const ass = assEnVtt(`[Script Info]\nPlayResY: 360\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:01:02.50,0:01:04.00,D,,0,0,0,,{\\i1}Un, deux\\Ntrois{\\i0}\nDialogue: 1,0:01:02.50,0:01:04.00,D,,0,0,0,,Un, deux\\Ntrois
+Dialogue: 0,0:00:05.00,0:00:06.00,S,,0,0,0,,{\\an8}Panneau & <b>\nDialogue: 0,0:00:07.00,0:00:08.00,S,,0,0,0,,{\\p1}m 0 0 l 1 1\nComment: 0,0:00:09.00,0:00:10.00,S,,0,0,0,,non\n`);
+v(".ass converti : ordre, virgules, doublons, dessins", ass === "WEBVTT\n\n00:00:05.000 --> 00:00:06.000 line:10%\nPanneau &amp; &lt;b>\n\n00:01:02.500 --> 00:01:04.000\nUn, deux\ntrois\n", ass);
 s.close();
 console.log(ko ? `${ko} echec(s)` : "airplay : OK");
 process.exit(ko ? 1 : 0);
