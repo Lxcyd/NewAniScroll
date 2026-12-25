@@ -118,7 +118,7 @@ export const PANNEAUX = [
   ["Regarder ensemble", "components/watch/party/WatchPartyPanel.tsx", "lecture"],
   ["Discussion plein écran", "components/watch/party/FullscreenChat.tsx", "lecture à plusieurs"],
   ["Émojis", "components/watch/party/EmojiButton.tsx", "lecture à plusieurs"],
-  ["Serveur, langue, couleur", "pages/en/settings.tsx", "réglages"],
+  ["Serveur, langue, couleur", "components/settings/Reglages.tsx", "réglages"],
 ];
 
 /** Ce qui a ete regarde. Une cle absente = a revoir. */

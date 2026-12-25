@@ -9,7 +9,7 @@
   "components/discover/ScrollerSettingsPanel.tsx": "vu", "components/anime/v2/Episodes.tsx": "vu", "components/anime/v2/RelationsGraph.tsx": "vu",
   "components/anime/v2/Artworks.tsx": "vu", "components/profile/ListSortFilter.tsx": "vu", "components/profile/ListManager.tsx": "vu",
   "components/profile/ProfileList.tsx": "vu", "components/profile/ProfileBadges.tsx": "vu", "components/watch/primary/LangPreferenceModal.tsx": "vu",
-  "components/watch/primary/ShortcutEditor.tsx": "vu", "pages/en/settings.tsx": "vu",
+  "components/watch/primary/ShortcutEditor.tsx": "vu", "components/settings/Reglages.tsx": "vu",
   "components/shared/HoverVolume.tsx": "sans objet : PC seulement", "components/fiche/FicheSheet.tsx": "vu", "components/shared/HoverPreview/PreviewSheet.tsx": "vu", "components/anime/v2/TrailerTile.tsx": "vu",
   "components/shared/searchPalette.tsx": "vu", "components/shared/mobile/AccountSheet.tsx": "vu", "components/anime/v2/ScoresTab.tsx": "vu",
   "components/anime/v2/TrailerVidstack.tsx": "vu", "components/profile/BannerStudio.tsx": "vu", "components/profile/StudioTour.tsx": "vu",

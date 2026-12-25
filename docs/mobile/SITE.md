@@ -214,7 +214,7 @@ flowchart LR
 | [Regarder ensemble](../../components/watch/party/WatchPartyPanel.tsx) | lecture | vu |
 | [Discussion plein écran](../../components/watch/party/FullscreenChat.tsx) | lecture à plusieurs | à revoir |
 | [Émojis](../../components/watch/party/EmojiButton.tsx) | lecture à plusieurs | vu |
-| [Serveur, langue, couleur](../../pages/en/settings.tsx) | réglages | vu |
+| [Serveur, langue, couleur](../../components/settings/Reglages.tsx) | réglages | vu |
 
 ## Redirections
 
