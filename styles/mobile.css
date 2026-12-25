@@ -1515,6 +1515,14 @@ body[data-fiche-tabs] {
 [data-fill] > .as-touch-player[data-fullscreen] [data-media-provider] video {
   object-fit: cover;
 }
+/* Plein ecran : les lumieres d'ambiance (AmbiantLeger) a la place des bandes
+   noires. Les fonds noirs du lecteur (globals.css) s'ouvrent sur la toile, posee
+   derriere ; le conteneur, lui, reste noir dessous. */
+.aniscroll-player-fs.as-fs-lumiere > [data-media-player][data-media-player],
+.aniscroll-player-fs.as-fs-lumiere > [data-media-player] [data-media-provider],
+.aniscroll-player-fs.as-fs-lumiere > [data-media-player] .vds-video-layout {
+  background-color: transparent !important;
+}
 
 .as-gest-jump,
 .as-gest-scrub {

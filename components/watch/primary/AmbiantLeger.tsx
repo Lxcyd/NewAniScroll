@@ -13,6 +13,10 @@ import { useEffect, useRef, type RefObject } from "react";
  * Les couleurs glissent de l'une a l'autre entre deux copies. Rien ne tourne en
  * pause, hors de l'ecran ou onglet cache. Les tailles sont en CSS : une rotation
  * n'a rien a remesurer.
+ *
+ * EN PLEIN ECRAN (`plein`) la toile couvre l'ecran, sous la video : ses bords
+ * remplacent les bandes noires (`.as-fs-lumiere`, styles/mobile.css). Quand la
+ * video remplit l'ecran (`data-fill`), il n'y a plus de bande : rien ne tourne.
  */
 const VL = 16;
 const VH = 9;
@@ -24,6 +28,9 @@ const HAUT = 0.75;
 const COPIE_MS = 100;
 const DESSIN_MS = 33;
 const GLISSE = 0.16;
+/** Force de la lumiere en plein ecran : pres de l'image, puis au bord de l'ecran. */
+const PLEIN_IMAGE = 0.85;
+const PLEIN_BORD = 0.55;
 
 const toile = (l: number, h: number) => {
   const c = document.createElement("canvas");
@@ -37,16 +44,19 @@ export default function AmbiantLeger({
   ecran,
   image,
   blur,
+  plein,
 }: {
   playerRef: RefObject<MediaPlayerInstance>;
   ecran: "noir" | "image" | "vignette" | "video";
   image: { canvas: HTMLCanvasElement } | null;
   /** 5-100, le reglage « flou » : plus il est haut, plus la lumiere s'etale. */
   blur: number;
+  /** Le lecteur occupe tout l'ecran. */
+  plein: boolean;
 }) {
   const sortie = useRef<HTMLCanvasElement>(null);
-  const vue = useRef({ ecran, image, blur });
-  vue.current = { ecran, image, blur };
+  const vue = useRef({ ecran, image, blur, plein });
+  vue.current = { ecran, image, blur, plein };
 
   useEffect(() => {
     const out = sortie.current;
@@ -60,21 +70,30 @@ export default function AmbiantLeger({
     if (!out || !ctx || !cc || !co || !cm) return;
     ctx.imageSmoothingQuality = "high";
 
-    let flouPose = -1;
-    /** Le bord fondu, dessine une fois par reglage : une ellipse douce. */
+    let masquePose = "";
+    const cleMasque = () => (vue.current.plein ? "plein" : String(vue.current.blur));
+    /** Le bord fondu, dessine une fois par reglage : une ellipse douce.
+     *  En plein ecran, la lumiere va jusqu'au bord et y baisse seulement. */
     const poseMasque = () => {
+      const cle = cleMasque();
+      if (cle === masquePose) return;
+      masquePose = cle;
       const f = vue.current.blur;
-      if (f === flouPose) return;
-      flouPose = f;
       cm.setTransform(1, 0, 0, 1, 0, 0);
       cm.clearRect(0, 0, TL, TH);
       cm.setTransform(TL / 2, 0, 0, TH / 2, TL / 2, TH / 2);
       const g = cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
-      const plein = 0.62 - Math.min(100, Math.max(5, f)) / 400;
-      g.addColorStop(0, "rgba(0,0,0,0.95)");
-      g.addColorStop(plein, "rgba(0,0,0,0.75)");
-      g.addColorStop((plein + 1) / 2, "rgba(0,0,0,0.28)");
-      g.addColorStop(1, "rgba(0,0,0,0)");
+      if (vue.current.plein) {
+        g.addColorStop(0, `rgba(0,0,0,${PLEIN_IMAGE})`);
+        g.addColorStop(0.7, `rgba(0,0,0,${PLEIN_IMAGE})`);
+        g.addColorStop(1, `rgba(0,0,0,${PLEIN_BORD})`);
+      } else {
+        const coeur = 0.62 - Math.min(100, Math.max(5, f)) / 400;
+        g.addColorStop(0, "rgba(0,0,0,0.95)");
+        g.addColorStop(coeur, "rgba(0,0,0,0.75)");
+        g.addColorStop((coeur + 1) / 2, "rgba(0,0,0,0.28)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+      }
       cm.fillStyle = g;
       cm.fillRect(-1, -1, 2, 2);
     };
@@ -118,6 +137,7 @@ export default function AmbiantLeger({
     const tour = (t: number) => {
       raf = requestAnimationFrame(tour);
       if (document.hidden || !visible) return;
+      if (vue.current.plein && out.parentElement?.hasAttribute("data-fill")) return;
       if (t - copie >= COPIE_MS) {
         copie = t;
         const s = prends();
@@ -129,8 +149,8 @@ export default function AmbiantLeger({
             /* image pas encore decodee : au tour suivant */
           }
         }
-        if (vue.current.blur !== flouPose) reste = Math.max(reste, 1);
       }
+      if (cleMasque() !== masquePose) reste = Math.max(reste, 1);
       if (!reste || t - dessin < DESSIN_MS) return;
       dessin = t;
       reste--;
@@ -162,10 +182,10 @@ export default function AmbiantLeger({
       className="as-ambiant-leger pointer-events-none absolute"
       style={{
         zIndex: -1,
-        left: `${-COTE * 100}%`,
-        top: `${-HAUT * 100}%`,
-        width: `${100 + COTE * 200}%`,
-        height: `${100 + HAUT * 200}%`,
+        left: plein ? 0 : `${-COTE * 100}%`,
+        top: plein ? 0 : `${-HAUT * 100}%`,
+        width: plein ? "100%" : `${100 + COTE * 200}%`,
+        height: plein ? "100%" : `${100 + HAUT * 200}%`,
         maxWidth: "none",
         opacity: 0,
         transition: "opacity 0.4s ease-out",

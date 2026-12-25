@@ -380,6 +380,39 @@ const lumieres = async (t, v) => {
   }
   v("apres rotation, elle entoure toujours le lecteur", (await t.lis(B)) === avant, [avant, await t.lis(B)]);
   v("elle ne fait pas deborder la page", (await t.lis("document.documentElement.scrollWidth")) <= t.w);
+
+  // Plein ecran couche : elle remplace les bandes noires.
+  await t.lis(`(${V}.play(),0)`);
+  await tourne(t, 844, 390);
+  v("couche : plein ecran", await t.attends(PLEIN, 4000));
+  await dors(1500);
+  await photo(t, "lumieres-plein");
+  const r = await t.lis(`(()=>{const r=${C}.getBoundingClientRect();return [r.left,r.top,r.width-innerWidth,r.height-innerHeight].map(Math.round).join()})()`);
+  v("elle couvre tout l'ecran", r === "0,0,0,0", r);
+  const bords = await t.lis(`(()=>{const c=${C}.getContext('2d');return [[1,32],[78,32]].map(([x,y])=>[...c.getImageData(x,y,1,1).data])})()`);
+  v("les deux bords sont colores", bords.every((p) => p[3] > 100 && Math.max(p[0], p[1], p[2]) > 40), bords);
+  const fonds = await t.lis("['[data-media-player]','[data-media-player] [data-media-provider]','[data-media-player] .vds-video-layout','[data-media-player] video'].map(s=>document.querySelector(s)).filter(Boolean).map(e=>getComputedStyle(e).backgroundColor)");
+  v("aucun fond noir devant elle", fonds.every((f) => f === "rgba(0, 0, 0, 0)"), fonds);
+  const p1 = await t.lis(EMPREINTE);
+  await dors(1200);
+  v("elle suit la video en plein ecran", (await t.lis(EMPREINTE)) !== p1);
+  const compte = () => t.lis(`new Promise(ok=>{const p=CanvasRenderingContext2D.prototype,o=p.drawImage;let n=0;p.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{p.drawImage=o;ok(n)},1200)})`);
+  const remplir = (oui) => t.lis(`(${C}.parentElement.toggleAttribute('data-fill',${oui}),0)`);
+  await remplir(true);
+  await dors(200);
+  const rempli = await compte();
+  v("image qui remplit l'ecran : plus rien n'est dessine", rempli === 0, rempli);
+  await remplir(false);
+  v("et elle reprend apres", (await compte()) > 0);
+  await t.lis(`(${V}.pause(),0)`);
+  await dors(1800);
+  const arret = await compte();
+  v("en pause en plein ecran, plus rien n'est dessine", arret === 0, arret);
+  await tourne(t, 390, 844);
+  await t.attends(`!${PLEIN}`, 4000);
+  await dors(900);
+  v("en sortant, elle retrouve sa place", (await t.lis(B)) === avant, [avant, await t.lis(B)]);
+  v("et ses bords fondus", await t.lis(`${C}.getContext('2d').getImageData(0,32,1,1).data[3]<14`));
 };
 
 /** Rien ne bouge derriere un menu, sa sortie est animee, et le son se coupe d'un appui. */

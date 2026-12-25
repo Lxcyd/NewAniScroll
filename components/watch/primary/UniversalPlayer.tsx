@@ -2853,11 +2853,10 @@ export default function UniversalPlayer({
   // The user toggle wins over the prop — we leave the prop in place so
   // callers can still force-disable ambient (e.g. an embedded preview),
   // but the user setting overrides "ambient is on by default".
-  // Suppress ambient lights in fullscreen — they're invisible anyway (the
-  // player covers the whole screen, no room for the glow to extend into)
-  // and the per-frame canvas draw + N×CSS blur layers are a measurable GPU
-  // hit that's pure waste at that resolution. (`isFullscreen` is declared up
-  // top, next to the rest of the fullscreen wiring.)
+  // On PC the lights are off in fullscreen: the per-frame canvas draw + N×CSS
+  // blur layers are a measurable GPU hit at that resolution. On touch the light
+  // engine (AmbiantLeger) stays on and fills the bands beside the picture.
+  // (`isFullscreen` is declared up top, next to the fullscreen wiring.)
 
   // Reactive handle to the player root, so portalled overlays (e.g. the
   // fullscreen party chat) mount as soon as the element exists.
@@ -2968,8 +2967,7 @@ export default function UniversalPlayer({
   // + blur, the heaviest visual work the player does).
   const dataSaver = useDataSaver();
   const auDoigt = useTouchUI();
-  const ambientEnabled =
-    ambient && ctxAmbient && !dataSaver && !isFullscreen;
+  const ambientOn = ambient && ctxAmbient && !dataSaver;
 
   /* Le flux joue-t-il sans en-tete CORS ? Alors le canvas se teinte et ses
      pixels sont illisibles — voir `noCors`. La question se pose alors a une
@@ -7263,15 +7261,15 @@ export default function UniversalPlayer({
     <div
       className={`relative h-full w-full${
         isFullscreen ? " aniscroll-player-fs" : ""
-      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
+      }${isFullscreen && ambientOn && auDoigt ? " as-fs-lumiere" : ""}${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
       /* `--as-ratio` : la forme de l'image, pour que les commandes du plein ecran
          s'arretent a ses bords (styles/mobile.css). */
       style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
     >
-      {ambientEnabled && auDoigt && (
-        <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} />
+      {ambientOn && auDoigt && (
+        <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} plein={isFullscreen} />
       )}
-      {ambientEnabled && !auDoigt && (
+      {ambientOn && !auDoigt && !isFullscreen && (
         <LiveAmbient
           playerRef={playerRef}
           ecran={ecran}

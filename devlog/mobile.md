@@ -2,6 +2,13 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Plein écran : les lumières d'ambiance à la place des bandes noires
+
+- Un téléphone couché est plus large que l'image : deux bandes noires sur les côtés. `AmbiantLeger` reste allumé en
+  plein écran et couvre l'écran sous la vidéo, dont les fonds noirs deviennent transparents (`.as-fs-lumiere`).
+- Lumières éteintes ou économie de données : bandes noires comme avant. PC inchangé.
+- Force réglable : `PLEIN_IMAGE` et `PLEIN_BORD` dans `AmbiantLeger.tsx`.
+
 ## 2026-12-26 — Notifications : cartes d'une seule hauteur, contour animé, molette partout
 
 - **164 px pour toutes** (elles allaient de 130 à plus de 170) : la place d'un titre et d'une phrase de deux lignes. L'heure passe à
