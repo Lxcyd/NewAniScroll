@@ -64,6 +64,7 @@ export function Photo({ source, vite, ...p }: { source?: string | null; vite?: b
       ref={la}
       alt=""
       loading={vite ? "eager" : "lazy"}
+      {...(vite ? { fetchpriority: "high" } : {})}
       decoding="async"
       draggable={false}
       onLoad={(e) => la(e.currentTarget)}

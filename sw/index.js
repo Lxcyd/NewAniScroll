@@ -28,6 +28,22 @@ async function garde(notif) {
   await c.put("/__recues", new Response(JSON.stringify([...l, notif].slice(-20))));
 }
 
+/** Le journal du diagnostic (lib/notifications/diagnostic.ts) : iPhone seulement. */
+let ecrit = Promise.resolve();
+const range = (quoi, f) =>
+  (ecrit = ecrit
+    .then(async () => {
+      const c = await caches.open("aniscroll-appui");
+      const r = await c.match(quoi);
+      await c.put(quoi, new Response(JSON.stringify(f(r ? await r.json() : []))));
+    })
+    .catch(() => {}));
+const trace = (quoi) => (SAFARI ? range("/__journal", (l) => [...l, { t: Date.now(), quoi }].slice(-40)) : null);
+/** Ce qui est affiche sur l'iPhone. Au retour dans l'app, celle qui manque est celle qu'on a touchee
+    (lib/notifications/appui.ts) : iOS ne le dit pas. */
+const affiche = (cle, tag) => (SAFARI && cle ? range("/__affichees", (l) => [...l.filter((x) => x.tag !== tag), { cle, tag, t: Date.now() }].slice(-30)) : null);
+const cleDe = (lien) => new URL(interne(lien)).searchParams.get("notif");
+
 async function recoit(event) {
   let c = {};
   try {
@@ -35,11 +51,29 @@ async function recoit(event) {
   } catch {
     /* charge illisible : on montre quand meme quelque chose */
   }
+  /* Le format d'Apple : iOS a deja prepare l'alerte. Notre contenu est dans `data`. */
+  const prete = event.notification;
+  const apple = c.notification || prete;
+  if (apple) {
+    let d = apple.data;
+    try {
+      if (typeof d === "string") d = JSON.parse(d);
+    } catch {
+      d = null;
+    }
+    if (d && d.titre) c = d;
+    else if (prete) {
+      // Contenu illisible : la sienne s'affiche telle quelle, avec la bonne adresse.
+      trace("recue, contenu illisible");
+      await affiche(cleDe(prete.navigate), prete.tag || "");
+      return;
+    }
+  }
   /* Le format « Declarative Web Push » d'Apple : iOS l'affiche sans nous, les autres navigateurs
      nous le donnent tel quel. */
   if (c.web_push === 8030 && c.notification) {
     const n = c.notification;
-    c = { titre: n.title, corps: n.body, lien: n.navigate, tag: n.tag, icone: n.icon, image: n.image, force: true };
+    c = { titre: n.title, corps: n.body, lien: n.navigate, menu: cleDe(n.navigate) ? n.navigate : undefined, tag: n.tag, icone: n.icon, image: n.image, force: true };
   }
   const pages = await fenetres();
   const visible = pages.filter((p) => p.visibilityState === "visible");
@@ -52,10 +86,14 @@ async function recoit(event) {
   }
   // La page ouverte montre deja sa carte.
   if (visible.length && c.notif && !c.force && !SAFARI) return;
+  await affiche(c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, c.tag || "");
+  trace(`recue ${prete ? "format Apple" : "directe"}, ${pages.length} page(s), ${visible.length} visible(s)`);
   await self.registration.showNotification(c.titre || "AniScroll", {
     body: c.corps || "",
     icon: c.icone || ICONE,
     badge: BADGE,
+    // iOS 18.4 : il ouvre cette adresse lui-meme.
+    ...(SAFARI && c.menu ? { navigate: interne(c.menu) } : {}),
     image: c.image || undefined,
     tag: c.tag || undefined,
     // Un nouvel episode remplace l'ancien, mais sonne quand meme.
@@ -63,7 +101,7 @@ async function recoit(event) {
     timestamp: Date.now(),
     // Sur iPhone et Mac, un appui n'a qu'un sens : la cloche.
     actions: SAFARI ? [] : c.actions || [],
-    data: { lien: interne(c.page || c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? new URL(interne(c.menu)).searchParams.get("notif") : c.notif && c.notif.cle, notif: c.notif },
+    data: { lien: interne(c.page || c.lien), menu: c.menu && interne(c.menu), cle: c.menu ? cleDe(c.menu) : c.notif && c.notif.cle, notif: c.notif },
   });
 }
 
@@ -112,6 +150,9 @@ async function ouvreCloche(menu, cle, notif) {
 self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  trace("appui signale");
+  // iOS l'a dit : la page n'a plus a le deviner.
+  if (SAFARI) event.waitUntil(range("/__affichees", (l) => l.filter((x) => x.tag !== (event.notification.tag || ""))));
   const d = event.notification.data || {};
   const lien = interne(d.lien);
   // Le bouton de l'alerte fait ce qu'il dit ; le reste ouvre la cloche.

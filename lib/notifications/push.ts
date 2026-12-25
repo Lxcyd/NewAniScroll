@@ -1,6 +1,7 @@
 import { currentSession } from "@/lib/auth/clientSession";
 import { getLang } from "@/lib/i18n/languagePref";
 import { lisAppareil } from "@/lib/ui/nomAppareil";
+import { APPLE_DEPUIS } from "./types";
 
 /**
  * L'ABONNEMENT DE CET APPAREIL, cote navigateur (docs/NOTIFICATIONS.md).
@@ -192,7 +193,7 @@ export async function verifie(uid: string): Promise<void> {
   const m = lis();
   if (!m || m.uid !== uid || !VAPID || !("PushManager" in window) || Notification.permission !== "granted") return;
   const sub = await (await pret()).pushManager.getSubscription();
-  if (sub && sub.endpoint === m.adresse && memeCle(sub) && m.sid === (await sidIci()) && Date.now() - m.vu < JOUR) return;
+  if (sub && sub.endpoint === m.adresse && memeCle(sub) && m.sid === (await sidIci()) && Date.now() - m.vu < JOUR && (m.vu >= APPLE_DEPUIS || cetAppareil().sorte !== "ios")) return;
   await inscrit(uid, true);
 }
 

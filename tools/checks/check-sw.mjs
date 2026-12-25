@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const src = readFileSync("sw/index.js", "utf8");
 let n = 0;
-async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src) {
+async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src, evt = null) {
   const ecoute = {};
   const fait = { ouvert: [], dit: [], note: null, montre: null };
   const clients = pages.map((p) => ({
@@ -20,13 +20,18 @@ async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src)
     registration: { showNotification: async (t, o) => (fait.montre = o) },
     addEventListener: (k, f) => (ecoute[k] = f),
   };
-  const caches = { open: async () => ({ match: async (k) => cache.get(k), put: async (k, v) => void cache.set(k, v) }) };
+  const caches = { open: async () => ({ match: async (k) => cache.get(k)?.clone(), put: async (k, v) => void cache.set(k, v) }) };
   vm.runInNewContext(code, { self, caches, URL, Response, MessageChannel, Promise, Date, JSON, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout, console });
   const lance = (k, e) => new Promise((ok) => ecoute[k]({ ...e, waitUntil: (p) => ok(p) }));
-  await lance("push", { data: { json: () => donnees } });
-  await lance("notificationclick", { action, notification: { close() {}, data: fait.montre.data } });
+  await lance("push", evt ?? { data: { json: () => donnees } });
+  if (!fait.montre) return Object.assign(fait, { cache });
+  await new Promise((ok) => setTimeout(ok, 5));
+  fait.affichees = cache.has("/__affichees") ? JSON.parse(await cache.get("/__affichees").clone().text()) : null;
+  await lance("notificationclick", { action, notification: { close() {}, tag: fait.montre.tag, data: fait.montre.data } });
   fait.note = JSON.parse(await cache.get("/__appui").text());
   fait.dit = fait.dit.filter((x) => x[1].type !== "notif");
+  await new Promise((ok) => setTimeout(ok, 5));
+  fait.reste = cache.has("/__affichees") ? JSON.parse(await cache.get("/__affichees").clone().text()) : null;
   return fait;
 }
 const c = { titre: "A", corps: "B", force: true, actions: [{ action: "ouvrir", title: "Regarder" }], lien: "/en?notif=episode%3A1%3A6", page: "/en/anime/watch/1/a?num=6", menu: "/en?notif=episode%3A1%3A6", notif: { cle: "episode:1:6" } };
@@ -58,5 +63,18 @@ f = await essai([], c, "", IOS, vieux);
 est(f.ouvert, ["https://x.example/en?notif=episode%3A1%3A6"], "ancien service worker, app fermee : la cloche aussi");
 f = await essai([{ url: "/en/profile/x", focus: true }], c, "", IOS, vieux);
 est(f.dit, [["/en/profile/x", { type: "ouvre", lien: "https://x.example/en?notif=episode%3A1%3A6" }]], "ancien service worker, app ouverte : la page recoit l'adresse de la cloche");
+/* Le format d'Apple (envoi.ts, corpsDe) : iOS 18.4 donne l'alerte et `data` vide ; avant, le tout tel quel. */
+const ct = { ...c, tag: "episode:1" };
+const navigate = "https://x.example/en?notif=episode%3A1%3A6";
+const apple = { web_push: 8030, mutable: true, notification: { title: "A", body: "B", navigate, tag: ct.tag, data: ct } };
+for (const [quoi, evt] of [["iOS 18.4", { data: null, notification: apple.notification }], ["iOS d'avant", { data: { json: () => apple } }]]) {
+  f = await essai([], c, "", IOS, src, evt);
+  est([f.montre.body, f.montre.tag, f.montre.navigate, f.note.cle, f.ouvert], ["B", "episode:1", navigate, "episode:1:6", [navigate]], `format d'Apple, ${quoi}`);
+  est([f.affichees.map((x) => [x.cle, x.tag]), f.reste], [[["episode:1:6", "episode:1"]], []], `${quoi} : notee, puis oubliee une fois l'appui signale`);
+}
+f = await essai([], c, "", IOS, src, { data: null, notification: { ...apple.notification, data: null } });
+est([f.montre, f.cache.has("/__affichees")], [null, true], "contenu illisible : celle d'iOS s'affiche, on la note");
+f = await essai([], ct);
+est([f.affichees, f.montre.navigate ?? null], [null, null], "Android et PC : rien de tout ca");
 console.log(`check-sw : OK (${n} cas)`);
 process.exit(0);

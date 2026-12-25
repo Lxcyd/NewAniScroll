@@ -3,7 +3,7 @@
   "tendances": "vu (même page que Populaires)", "recents": "vu", "vus": "vu", "recherche": "vu", "programme": "vu", "decouvrir": "vu",
   "maliste": "vu", "reglages": "vu, en invité", "anilist": "vu", "motdepasse": "vu", "apropos": "vu", "contact": "vu", "dmca": "vu", "sources": "vu",
   "retire": "vu", "introuvable": "vu", "horsligne": "vu", "labo": "vu", "racine": "redirection, rien à voir", "components/auth/AuthModal.tsx": "vu", "components/auth/Confirme.tsx": "vu",
-  "components/notifications/PanneauPC.tsx": "vu", "components/shared/ChangelogModal.tsx": "vu", "components/shared/ReportModal.tsx": "vu",
+  "components/notifications/PanneauPC.tsx": "vu", "components/notifications/Attente.tsx": "vu", "components/shared/ChangelogModal.tsx": "vu", "components/shared/ReportModal.tsx": "vu",
   "components/shared/AchievementToast.tsx": "vu", "components/shared/listEditor.tsx": "vu", "components/home/historyOptions.js": "vu",
   "components/search/TouchFilters.tsx": "vu", "components/discover/ForYouPanel.tsx": "vu, vide (sans compte)",
   "components/discover/ScrollerSettingsPanel.tsx": "vu", "components/anime/v2/Episodes.tsx": "vu", "components/anime/v2/RelationsGraph.tsx": "vu",

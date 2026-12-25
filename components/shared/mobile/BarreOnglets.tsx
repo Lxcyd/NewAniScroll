@@ -17,6 +17,8 @@ import { useSearch } from "@/lib/context/isOpenState";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import { CLOCHE_EVENT, clocheDemandee } from "@/lib/notifications/cloche";
 import { useNotifications } from "@/lib/notifications/useNotifications";
+import { prendsPriorite, rendsPriorite } from "@/lib/ui/priorite";
+import { AttenteDoigt, resteAGlisser } from "@/components/notifications/Attente";
 import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
@@ -27,7 +29,8 @@ import { apresChargement } from "@/lib/ui/afterLoad";
 import { signalementCourant } from "@/lib/mobile/signalement";
 import type { AnimeReportContext } from "../ReportModal";
 
-const ClocheSheet = dynamic(() => import("@/components/notifications/Cloche"), { ssr: false });
+const chargeCloche = () => import("@/components/notifications/Cloche");
+const ClocheSheet = dynamic(chargeCloche, { ssr: false });
 const AccountSheet = dynamic(() => import("./AccountSheet"), { ssr: false });
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
 
@@ -71,11 +74,37 @@ function Barre() {
     return () => window.clearTimeout(id);
   }, []);
   useEffect(() => {
-    const ouvre = () => clocheDemandee() && setCloche(true);
+    const ouvre = () => {
+      if (!clocheDemandee()) return;
+      prendsPriorite();
+      setCloche(true);
+    };
     ouvre();
     window.addEventListener(CLOCHE_EVENT, ouvre);
     return () => window.removeEventListener(CLOCHE_EVENT, ouvre);
   }, []);
+
+  /* Le menu du profil s'ouvre : la cloche est a un appui, on n'attend plus la page. */
+  useEffect(() => {
+    if (menu) setAvance(true);
+  }, [menu]);
+  /** Son code est la. Sinon, des cartes grises tiennent la place (Attente). */
+  const [codeLa, setCodeLa] = useState(false);
+  const [deja, setDeja] = useState<number | null>(null);
+  useEffect(() => {
+    if (!(cloche || avance) || codeLa) return;
+    let la = true;
+    void chargeCloche().then(() => {
+      if (!la) return;
+      setDeja(resteAGlisser());
+      setCodeLa(true);
+    }).catch(() => {});
+    return () => void (la = false);
+  }, [cloche, avance, codeLa]);
+  // Les fois suivantes, il monte du bas.
+  useEffect(() => {
+    if (!cloche) setDeja(null);
+  }, [cloche]);
 
   useEffect(() => {
     document.body.classList.add("has-tabbar");
@@ -220,9 +249,11 @@ function Barre() {
           }}
         />
       )}
-      {(clocheMontee || avance) && (
+      {cloche && !codeLa && <AttenteDoigt titre={String(t("notifications.title"))} onClose={() => (rendsPriorite(), setCloche(false))} />}
+      {codeLa && (clocheMontee || avance) && (
         <ClocheSheet
           garde
+          deja={deja}
           open={cloche}
           onClose={() => setCloche(false)}
           onAuth={() => {

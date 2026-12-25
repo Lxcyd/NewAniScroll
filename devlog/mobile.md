@@ -2,6 +2,20 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-25 — Lot 12 : le menu avant la page, l'appui iPhone sans signal, 500 px
+
+- **Ouvert pendant le chargement, le menu attendait la fin de la page** (le lot 11 le préparait après). Banc, réseau lent
+  et processeur ÷ 4, du clic au premier cadre rempli : accueil PC 6 459 → 856 ms, fiche PC 11 731 → 610 ms, téléphone
+  990 → 419 et 1 511 → 411 ms. Il se prépare à l'approche de la cloche, le travail de fond attend (`lib/ui/priorite.ts`),
+  des cartes grises tiennent la place si le code tarde.
+- **`<Link>` précharge une trentaine de fichiers** dès que la page s'affiche : ils passaient devant les affiches du menu.
+  `_app` fait attendre `router.prefetch`, sauf avec `priority`.
+- **L'appui iPhone** : le lot 11 attendait un signal qu'iOS n'envoie pas quand l'app dort (WebKit 268797). Format d'Apple,
+  plus l'alerte qui manque au retour. Pas vérifié sur un vrai iPhone ; un diagnostic est à copier dans les réglages.
+- **Piège** : avec le format d'Apple, `event.data` est vide (lu dans le code de WebKit, `ServiceWorkerThread.cpp`).
+  L'ancien service worker aurait affiché une alerte sans texte, d'où `APPLE_DEPUIS`.
+- **Panneau** : 490 → 500 px, une largeur réglée gagne aussi 10 px, une fois.
+
 ## 2026-12-25 — Lot 11 : menu des notifications déjà rempli, appui iPhone, date courte
 
 - **« Une boîte noire vide »** : sur PC, les cartes partaient d'`opacity: 0` avec 45 ms d'écart ; au téléphone, quarante

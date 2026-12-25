@@ -215,10 +215,10 @@ function Corps({ filtre, children, open, pc, tout }: { filtre: Filtre; children:
 }
 
 /** `garde` : dessine d'avance, cache (BarreOnglets). */
-export default function ClocheSheet({ garde, ...props }: PropsCloche & { garde?: boolean }) {
+export default function ClocheSheet({ garde, deja, ...props }: PropsCloche & { garde?: boolean; deja?: number | null }) {
   const { entete, corps } = useCloche(props);
   return (
-    <Sheet open={props.open} onClose={props.onClose} title={entete} fill anime garde={garde} contentClassName="flex flex-col overflow-x-hidden">
+    <Sheet open={props.open} onClose={props.onClose} title={entete} fill anime garde={garde} deja={deja} contentClassName="flex flex-col overflow-x-hidden">
       {corps}
     </Sheet>
   );

@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { cleEpisode, doublons, faits, perimees, sansRedite, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
 import { chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
-import { GENRES, type Genre, type Notif } from "@/lib/notifications/types";
+import { corpsDe } from "@/lib/notifications/envoi";
+import { APPLE_DEPUIS, GENRES, type Genre, type Notif } from "@/lib/notifications/types";
 import { DEFAULT_NOTIF_PREFS as D, type NotifPrefs } from "@/lib/prefs/notifPrefs";
 import { essaisDe, remplissage } from "@/lib/notifications/essais";
 import { FILTRES } from "@/lib/notifications/types";
@@ -125,5 +126,14 @@ est(lienDe(c("reprendre", 1, { ep: 9 })).includes("10"), true, "reprendre : l'ep
 est(lienDe({ ...c("episode", 1), lien: "//evil.example" }).startsWith("/en"), true, "jamais une autre adresse");
 const faux = remplissage(T);
 est(new Set(faux.map((x) => x.n.cle)).size, faux.length, "essais : cles uniques");
+/* Le format d'Apple : iPhone seulement, a jour ; l'adresse entiere ; sous le plafond une fois la carte otee. */
+{
+  const c = chargeDe(faux[0].n, "fr");
+  const ios = { sorte: "ios" as const, origine: "https://x.example", vu_le: APPLE_DEPUIS };
+  const a = corpsDe(ios, c) as any;
+  est([a.web_push, a.mutable, a.notification.navigate, a.notification.data.titre], [8030, true, new URL(c.lien, "https://x.example").href, c.titre], "iPhone : format d'Apple");
+  for (const autre of [{ ...ios, sorte: "pc" as const }, { ...ios, sorte: "android" as const }, { ...ios, vu_le: APPLE_DEPUIS - 1 }, { ...ios, origine: "" }]) est(corpsDe(autre, c), c, "les autres : inchange");
+  for (const x of faux) assert.ok(Buffer.byteLength(JSON.stringify(corpsDe(ios, { ...chargeDe(x.n, "fr"), notif: undefined }))) < 3500, x.n.cle);
+}
 for (const x of faux) assert.ok(Buffer.byteLength(JSON.stringify(chargeDe(x.n, "fr"))) < 3500, x.n.cle);
 console.log(`check-notifs : OK (${n} cas)`);

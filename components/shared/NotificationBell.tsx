@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ClocheSheet from "@/components/notifications/Cloche";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
-import { basculePanneau, poseConnexion, usePanneau } from "@/lib/notifications/panneau";
+import { basculePanneau, preparePanneau, poseConnexion, usePanneau } from "@/lib/notifications/panneau";
 import { useNotifications } from "@/lib/notifications/useNotifications";
 import { useSonne } from "@/lib/notifications/useSonne";
 
@@ -29,6 +29,8 @@ export default function NotificationBell({ onAuth }: { onAuth?: () => void }) {
         type="button"
         data-cloche-pc=""
         aria-expanded={touch ? open : panneau}
+        onPointerEnter={() => touch || preparePanneau()}
+        onFocus={() => touch || preparePanneau()}
         onClick={() => (touch ? setOpen(!open) : basculePanneau())}
         aria-label={t("notifications.title")}
         title={t("notifications.title")}

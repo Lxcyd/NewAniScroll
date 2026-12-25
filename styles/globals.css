@@ -6741,13 +6741,13 @@ body.as-sticky-page { overflow-x: clip; }
 @property --as-panneau {
   syntax: "<length>";
   inherits: false;
-  initial-value: 490px;
+  initial-value: 500px;
 }
 .as-panneau {
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 10062;
-  width: var(--as-panneau, 490px);
+  width: var(--as-panneau, 500px);
   background: #060609;
   visibility: hidden;
   transform: translateX(100%);
@@ -6764,6 +6764,31 @@ html[data-panneau-la] .as-panneau {
    `anime` de Sheet. Un banc de ce panneau se lance avec `reduce`. */
 html[data-panneau-la] .as-panneau [data-ligne] {
   animation: as-notif-entre 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Demande avant que son code soit la : il se monte deja ouvert, donc sans transition. */
+.as-panneau-arrive {
+  animation: as-panneau-arrive 0.44s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes as-panneau-arrive {
+  from {
+    transform: translateX(var(--as-depart, 100%));
+  }
+}
+.as-sheet-arrive {
+  animation: as-sheet-arrive 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes as-sheet-arrive {
+  from {
+    transform: translateY(100%);
+  }
+}
+.as-attente {
+  animation: as-attente 1.4s ease-in-out infinite alternate;
+}
+@keyframes as-attente {
+  to {
+    opacity: 0.5;
+  }
 }
 .as-dock-bord {
   animation: as-bord-entre 0.4s ease;

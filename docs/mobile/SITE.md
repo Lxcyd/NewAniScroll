@@ -162,6 +162,7 @@ flowchart LR
 | [Confirmer son mot de passe](../../components/auth/Confirme.tsx) | réglages, avant une action sensible | vu |
 | [Notifications](../../components/notifications/Cloche.tsx) | menu du profil | à revoir |
 | [Notifications, panneau du PC](../../components/notifications/PanneauPC.tsx) | cloche de la barre du haut | vu |
+| [Notifications, en attendant leur code](../../components/notifications/Attente.tsx) | cloche, page encore en chargement | vu |
 | [Activer les notifications](../../components/notifications/PropositionPush.tsx) | première connexion, ou la cloche | à revoir |
 | [Guide des notifications](../../components/notifications/GuideNotifs.tsx) | réglages, ou la proposition | à revoir |
 | [Nouveautés](../../components/shared/ChangelogModal.tsx) | menu, badge de version | vu |

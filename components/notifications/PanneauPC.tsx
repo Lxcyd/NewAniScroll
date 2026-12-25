@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { connecte, fermePanneau, LARGEUR, quittePlein, regleLargeur, surveille, usePanneau } from "@/lib/notifications/panneau";
 import BarreListe from "@/components/shared/BarreListe";
+import { resteAGlisser } from "./Attente";
 import { useCloche } from "./Cloche";
 
 const Reglages = dynamic(() => import("@/components/settings/Reglages"), { ssr: false });
@@ -18,8 +19,10 @@ const modaleOuverte = () => [...document.querySelectorAll<HTMLElement>(MODALE)].
     monte, hors de l'ecran quand il est ferme : les cartes et leurs images sont pretes au clic. */
 export default function PanneauPC() {
   const { t } = useTranslation();
-  const { ouvert, quoi, largeur, flotte, cache, plein } = usePanneau();
+  const { ouvert, quoi, largeur, flotte, cache, plein, voulu } = usePanneau();
   const reglages = quoi === "reglages";
+  /* Arrive apres le clic : il entre en glissant, d'ou en etaient les cartes grises. */
+  const [arrive] = useState(() => (document.documentElement.hasAttribute("data-panneau-la") ? `${resteAGlisser() ?? largeur}px` : ""));
   /* Les reglages restent dessines pendant qu'ils s'en vont, avec le panneau ou devant les
      notifications, puis se demontent (ce qui lance ce qu'ils gardent pour la sortie, comme la
      mise en pause automatique). */
@@ -118,7 +121,7 @@ export default function PanneauPC() {
   return createPortal(
     <>
       {ouvert && !flotte && !cache && <div className="as-dock-bord" aria-hidden />}
-      <aside ref={ref} className="as-panneau text-white" data-panneau="" data-ouvert={ouvert || undefined} data-flotte={flotte || undefined} hidden={cache} aria-label={t(reglages ? "nav.settings" : "notifications.title")}>
+      <aside ref={ref} className={`as-panneau text-white${arrive ? " as-panneau-arrive" : ""}`} style={arrive ? ({ "--as-depart": arrive } as CSSProperties) : undefined} data-panneau="" data-ouvert={ouvert || undefined} data-flotte={flotte || undefined} hidden={cache} aria-label={t(reglages ? "nav.settings" : "notifications.title")}>
         {!flotte && (
           <div
             role="separator"
@@ -141,7 +144,7 @@ export default function PanneauPC() {
         <div className="as-panneau-boite">
           {/* Deux volets : l'un glisse a la place de l'autre (`.as-volet`). */}
           <div className="as-volet" data-volet="notifs" data-la={!reglages || undefined}>
-            {(ouvert || !eco) && <Contenu visible={ouvert && !cache && !reglages} flotte={flotte} />}
+            {(ouvert || voulu || !eco) && <Contenu visible={ouvert && !cache && !reglages} flotte={flotte} />}
           </div>
           <div className="as-volet" data-volet="reglages" data-la={reglages || undefined}>
             {(voit || reste) && <Reglages panneau onClose={fermePanneau} />}

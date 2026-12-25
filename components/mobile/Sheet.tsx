@@ -56,6 +56,8 @@ type Props = {
   anime?: boolean;
   /** Reste dessine, cache, quand il est ferme : l'ouverture ne fait que le glisser. */
   garde?: boolean;
+  /** Des cartes grises tenaient sa place, encore `deja` px trop bas : il reprend leur montee. */
+  deja?: number | null;
 };
 
 /** Au lacher, on regarde ou l'elan aurait porte le panneau (vitesse x ces ms) :
@@ -98,6 +100,7 @@ export default function Sheet({
   behind,
   anime = false,
   garde = false,
+  deja = null,
 }: Props) {
   const exitedRef = useRef(onExited);
   exitedRef.current = onExited;
@@ -109,6 +112,8 @@ export default function Sheet({
   const titleId = useId();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const dejaRef = useRef(deja);
+  dejaRef.current = deja;
   const canDismiss = useRef(dismissible);
   canDismiss.current = dismissible;
   /** Vitesse du doigt au lacher, reprise par le ressort de sortie. */
@@ -131,6 +136,13 @@ export default function Sheet({
     if (open) {
       exitVelocity.current = 0;
       instant.current = false;
+      if (dejaRef.current != null && !p.dataset.shown) {
+        v.style.opacity = "1";
+        p.dataset.shown = "1";
+        setOffset(p, 0);
+        if (dejaRef.current > 1) p.animate([{ translate: `0 ${dejaRef.current}px` }, { translate: "0 0" }], { duration: 300, easing: "cubic-bezier(.22,1,.36,1)" });
+        return;
+      }
       v.animate([{ opacity: getComputedStyle(v).opacity }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
       v.style.opacity = "1";
       if (reduced) p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });

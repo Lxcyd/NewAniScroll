@@ -7,6 +7,7 @@ import { effaceTests, essaieAlerte, useBoite } from "@/lib/notifications/boite";
 import { useActivation } from "@/lib/notifications/useActivation";
 import { appel, cetAppareil, etatPush, eteint, idIci, PUSH_EVENT, type AppareilVu, type EtatPush } from "@/lib/notifications/push";
 import type { Langue } from "@/lib/notifications/types";
+import { diagnostic } from "@/lib/notifications/diagnostic";
 import { depuis } from "./CarteNotif";
 import { OuAutoriser } from "./PropositionPush";
 import GuideNotifs, { type Guide } from "./GuideNotifs";
@@ -123,6 +124,17 @@ export default function PanneauPush() {
   const change = (a: AppareilVu, action: string) =>
     a.id === idIci() && action === "retire" ? coupe() : fais(async () => setListe((await appel({ action, id: a.id })).appareils));
 
+  /* iOS ne laisse copier que pendant l'appui : le texte est pret avant. */
+  const [diag, setDiag] = useState("");
+  useEffect(() => {
+    if (cetAppareil().sorte !== "ios" || etat !== "allume") return;
+    const lis = () => void diagnostic().then(setDiag);
+    lis();
+    const id = window.setInterval(lis, 3000);
+    return () => window.clearInterval(id);
+  }, [etat]);
+  const copie = () => navigator.clipboard.writeText(diag).then(() => notify.success(tk("diagnosticCopie")), () => notify.error(tk("erreur")));
+
   if (!etat) return <div className="h-[104px]" />;
   const sorte = cetAppareil().sorte;
   const regles: Guide = sorte === "ios" ? "iosr" : sorte === "android" ? "andr" : "pcr";
@@ -157,6 +169,7 @@ export default function PanneauPush() {
               {aTests && <button type="button" data-tests="" className={DOUX} disabled={occupe} onClick={() => void fais(effaceTests)}>{t("notifications.effacerTests")}</button>}
               <button type="button" className={DOUX} disabled={occupe} onClick={coupe}>{tk("couper")}</button>
               <button type="button" className={DOUX} onClick={() => setGuide(regles)}>{tk("aide")}</button>
+              {diag && <button type="button" data-diagnostic="" className={DOUX} onClick={() => void copie()}>{tk("diagnostic")}</button>}
             </>
           )}
           {etat === "a-installer" && <button type="button" className={PLEIN} onClick={() => setGuide("ios")}>{tk("guide")}</button>}

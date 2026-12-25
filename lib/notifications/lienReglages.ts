@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
-import { basculePanneau } from "./panneau";
+import { basculePanneau, preparePanneau } from "./panneau";
 
 /**
  * « Parametres » dans la barre du PC : le panneau de droite, a cote du site qui change en direct
@@ -10,7 +10,10 @@ import { basculePanneau } from "./panneau";
 export const LIEN_REGLAGES = {
   href: "/en/settings",
   "data-reglages-pc": "",
-  onMouseEnter: () => void import("@/components/settings/Reglages"),
+  onMouseEnter: () => {
+    if (!isTouchUI()) preparePanneau();
+    void import("@/components/settings/Reglages");
+  },
   onClick: (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || isTouchUI() || /^(\/\w\w)?\/settings\/?$/.test(location.pathname)) return;
     e.preventDefault();

@@ -368,7 +368,8 @@ jamais par l'iframe.
 | Google Translate (endpoint public) | Traduction synopsis | ✅ [pages/api/v2/translate.ts] |
 | [Spaceship](https://www.spaceship.com) | Registrar du domaine | ✅ |
 | [API Stack Exchange](https://api.stackexchange.com) | Lire un post Stack Overflow quand le site bloque l'outil ; [79993522](https://stackoverflow.com/questions/79993522) = habillage de l'iframe YouTube | ✅ (lecture à la main) |
-| [WebKit Bugzilla](https://bugs.webkit.org) | Limites de Safari iOS : volume (241657), Web Audio et HLS (180696) | ✅ (lecture à la main) |
+| [WebKit Bugzilla](https://bugs.webkit.org) | Limites de Safari iOS : volume (241657), Web Audio et HLS (180696), appui sur une alerte non signalé quand l'app dort (268797) | ✅ (lecture à la main) |
+| [Declarative Web Push](https://webkit.org/?p=16535), et le [code de WebKit](https://github.com/WebKit/WebKit) | Le format d'alerte d'Apple (iOS 18.4) : l'adresse s'ouvre sans service worker | ✅ (`lib/notifications/envoi.ts`) |
 | YouTube / Dailymotion | Trailers (seul YouTube est joue en fond de profil) | ✅ |
 
 ---

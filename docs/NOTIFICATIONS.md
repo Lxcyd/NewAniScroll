@@ -98,6 +98,27 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 - Traité dès l'hydratation ([appui.ts](../lib/notifications/appui.ts), pas dans `PushRuntime`). L'alerte apporte sa carte.
 - Trois chemins, car iOS gèle l'app : le message du service worker, sa note (`aniscroll-appui`), l'adresse `/en?notif=<clé>`.
   Le même appui dit deux fois ne compte qu'une fois.
+
+### L'iPhone ne dit pas toujours qu'on a touché l'alerte
+
+App en sommeil, iOS la remet à l'écran **sans prévenir le service worker**
+([WebKit 268797](https://bugs.webkit.org/show_bug.cgi?id=268797), ouvert depuis 2024). Aucun des trois chemins ne part.
+Deux moyens s'y ajoutent, sur iPhone et iPad seulement :
+
+| Moyen | Où |
+| --- | --- |
+| **iOS ouvre l'adresse lui-même** (« Declarative Web Push », iOS 18.4) : `web_push: 8030`, `mutable`, `navigate` complète ; notre contenu est dans `data` | `corpsDe`, [envoi.ts](../lib/notifications/envoi.ts) |
+| **L'alerte qui manque** : le service worker note ce qu'il affiche (`/__affichees`) ; au retour, s'il en manque **une**, c'est elle | `manquante`, [appui.ts](../lib/notifications/appui.ts) |
+
+- iOS ne distingue pas une alerte touchée d'une alerte balayée. Une seule balayée puis l'app ouverte : le menu s'ouvre
+  aussi. Plusieurs parties d'un coup : rien ne s'ouvre.
+- App ouverte de zéro : on ne devine rien, l'adresse suffit.
+- **Avec le format d'Apple, `event.data` est vide** : tout est dans `event.notification`. Un service worker d'avant le
+  25/12/2026 afficherait une alerte sans texte. Il ne part donc qu'aux appareils vus depuis `APPLE_DEPUIS`
+  ([types.ts](../lib/notifications/types.ts)) ; l'app se redéclare à sa première ouverture.
+- **Diagnostic** : Réglages, Notifications, « Copier le diagnostic » (iPhone seulement,
+  [diagnostic.ts](../lib/notifications/diagnostic.ts)). Les derniers appuis vus par la page et par le service worker.
+  Rien n'est envoyé.
 - La carte n'est pas encore là : on l'attend, et on relit le compte. Remplacée par une plus récente : on montre celle-ci.
 - Tests : `tools/checks/check-sw.mjs`, et `SEUL=vise` dans `boite.mjs`.
 

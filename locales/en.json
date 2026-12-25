@@ -329,6 +329,8 @@
         "vuIci": "On",
         "retirer": "Remove",
         "muet": "Muted",
+        "diagnostic": "Copy diagnostics",
+        "diagnosticCopie": "Diagnostics copied",
         "essaiParti_one": "Test sent to {{count}} device",
         "essaiParti_other": "Test sent to {{count}} devices",
         "essaiRien": "No active device could be reached. Turn notifications off, then on again.",

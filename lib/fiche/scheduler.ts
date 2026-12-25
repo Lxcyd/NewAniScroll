@@ -13,6 +13,8 @@
  *     fiche est peinte et que le navigateur est au repos.
  */
 
+import { enPriorite, quandLibre } from "@/lib/ui/priorite";
+
 export const P = {
   /** La fiche ouverte : données, code, bannière, couverture, logo. */
   OPEN: 0,
@@ -58,12 +60,18 @@ const running = new Map<string, Task>();
 const byKey = new Map<string, Task>();
 let fg = false;
 
+let reprend = false;
 function pump() {
+  // Le menu des notifications s'ouvre : la file attend, sauf une fiche ouverte.
+  if (enPriorite() && !reprend) {
+    reprend = true;
+    void quandLibre().then(() => ((reprend = false), pump()));
+  }
   waiting.sort((a, b) => a.prio - b.prio);
   while (running.size < CONCURRENCY && waiting.length) {
     let bgRunning = 0;
     running.forEach((t) => t.bg && bgRunning++);
-    const i = fg
+    const i = fg || enPriorite()
       ? waiting.findIndex((t) => t.prio === P.OPEN)
       : waiting.findIndex((t) => !t.bg || bgRunning < BG_SLOTS);
     if (i < 0) return;

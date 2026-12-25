@@ -329,6 +329,8 @@
         "vuIci": "Allumé",
         "retirer": "Retirer",
         "muet": "Coupé",
+        "diagnostic": "Copier le diagnostic",
+        "diagnosticCopie": "Diagnostic copié",
         "essaiParti_one": "Essai envoyé à {{count}} appareil",
         "essaiParti_other": "Essai envoyé à {{count}} appareils",
         "essaiRien": "Aucun appareil allumé n’a pu être joint. Éteins puis rallume les notifications.",

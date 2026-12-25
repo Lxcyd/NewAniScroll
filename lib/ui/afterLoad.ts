@@ -13,6 +13,7 @@
  * après l'événement `load` + un temps de repos sur téléphone.
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { quandLibre } from "./priorite";
 
 const MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
 
@@ -95,7 +96,7 @@ function whenLoadedAll(): Promise<void> {
  * demandee a 0,35 s et arrivee a 4,4 s.
  */
 export function apresChargement(): Promise<void> {
-  return Promise.race([whenLoadedAll(), new Promise<void>((r) => window.setTimeout(r, 10_000))]);
+  return Promise.race([whenLoadedAll(), new Promise<void>((r) => window.setTimeout(r, 10_000))]).then(quandLibre);
 }
 
 export function useAfterLoadAll(): boolean {
@@ -103,7 +104,7 @@ export function useAfterLoadAll(): boolean {
   useEffect(() => {
     if (readyAll) return setOk(true);
     let live = true;
-    whenLoadedAll().then(() => live && setOk(true));
+    whenLoadedAll().then(quandLibre).then(() => live && setOk(true));
     return () => {
       live = false;
     };

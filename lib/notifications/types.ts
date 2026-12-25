@@ -43,6 +43,10 @@ export type Titres = { english?: string | null; romaji?: string | null; native?:
 export type Oeuvre = { id: number; titre: Titres; affiche?: string | null; banniere?: string | null };
 
 /** Quelqu'un. `fond` : l'image de son profil, sinon sa couleur. */
+/** L'app ouverte depuis a le service worker qui comprend le format d'Apple (envoi.ts) ; celui d'avant
+    afficherait une alerte sans texte. L'app se redeclare a sa premiere ouverture (push.ts). */
+export const APPLE_DEPUIS = Date.UTC(2026, 11, 25, 16, 42);
+
 export type Ami = { nom: string; tag: string; avatar?: string | null; cadre?: string | null; fond?: string | null; teinte?: string | null };
 
 export type Notif = {

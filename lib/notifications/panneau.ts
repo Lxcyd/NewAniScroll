@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { prendsPriorite } from "@/lib/ui/priorite";
 import { bascule as animePlein } from "./plein";
 
 /**
@@ -16,14 +17,16 @@ import { bascule as animePlein } from "./plein";
  * glisser (`data-panneau-la`), et la page se remet en forme deux images plus tard, pendant qu'il
  * arrive. Avant, une transition de page attendait cette remise en forme pour commencer.
  */
-export const LARGEUR = { min: 400, max: 730, office: 490 };
+export const LARGEUR = { min: 400, max: 740, office: 500 };
 /** En dessous, la page de gauche ne tient plus sa mise en page de PC. */
-const SITE_MIN = 790;
-const CLE = "aniscroll:ici:panneau";
+const SITE_MIN = 780;
+const CLE = "aniscroll:ici:largeur";
+/** Jusqu'au 25/12/2026 : 10 px de moins (Luc). La largeur choisie en gagne autant, une fois. */
+const VIEILLE = "aniscroll:ici:panneau";
 
 export type Quoi = "notifs" | "reglages";
-type Etat = { ouvert: boolean; quoi: Quoi; largeur: number; /** Par-dessus la page. */ flotte: boolean; cache: boolean; /** Toute la fenetre. */ plein: boolean };
-const FERME: Etat = { ouvert: false, quoi: "notifs", largeur: LARGEUR.office, flotte: false, cache: false, plein: false };
+type Etat = { ouvert: boolean; quoi: Quoi; largeur: number; /** Par-dessus la page. */ flotte: boolean; cache: boolean; /** Toute la fenetre. */ plein: boolean; /** On va l'ouvrir : son code se charge, sans attendre la page. */ voulu: boolean };
+const FERME: Etat = { ouvert: false, quoi: "notifs", largeur: LARGEUR.office, flotte: false, cache: false, plein: false, voulu: false };
 let etat = FERME;
 const ecoutent = new Set<() => void>();
 
@@ -31,8 +34,12 @@ const ecoutent = new Set<() => void>();
 const borne = (l: number) => Math.round(Math.max(LARGEUR.min, Math.min(l, LARGEUR.max, window.innerWidth - SITE_MIN, window.innerWidth / 2)));
 const voulue = () => {
   try {
-    const l = Number(localStorage.getItem(CLE));
-    return l && l !== 480 ? l : LARGEUR.office; // 480 : l'ancienne largeur d'office
+    const v = Number(localStorage.getItem(VIEILLE));
+    if (v) {
+      localStorage.removeItem(VIEILLE);
+      if (v !== 480 && v !== 490) localStorage.setItem(CLE, String(v + 10)); // sinon : celles d'office
+    }
+    return Number(localStorage.getItem(CLE)) || LARGEUR.office;
   } catch {
     return LARGEUR.office;
   }
@@ -116,12 +123,22 @@ function bascule(la: boolean, change: () => void) {
     // La page prend sa nouvelle largeur d'un coup : un fondu court, sans rien deplacer.
     if (avant !== dock()) document.getElementById("__next")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   };
-  requestAnimationFrame(() => requestAnimationFrame(suite));
-  window.setTimeout(suite, 120); // onglet cache : pas d'image
+  /* La page ne se remet en forme qu'une fois le panneau la : son code peut encore arriver. */
+  const t0 = Date.now();
+  const quand = () => {
+    if (!la || Date.now() - t0 > 6000 || document.querySelector(".as-panneau:not([data-attente-panneau])")) return suite();
+    if (voulu === la) window.setTimeout(quand, 60);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(quand));
+  window.setTimeout(quand, 120); // onglet cache : pas d'image
 }
 
 const mesure = () => ({ largeur: borne(voulue()), flotte: window.innerWidth < SITE_MIN + LARGEUR.office });
+/** La souris approche de la cloche. */
+export const preparePanneau = () => void (etat.voulu || pose({ voulu: true }));
 export function ouvrePanneau(quoi: Quoi = "notifs") {
+  if (!voulu && quoi === "notifs") prendsPriorite();
+  preparePanneau();
   if (etat.quoi !== quoi) pose({ quoi }); // tout de suite : le contenu se dessine pendant qu'il glisse
   ouvre();
 }

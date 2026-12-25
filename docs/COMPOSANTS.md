@@ -71,8 +71,12 @@ variante, on l'ajoute au composant.
 ## Panneau de droite
 
 - Un seul à la fois : `ouvrePanneau("notifs")` ou `ouvrePanneau("reglages")`. Ouvrir l'un remplace l'autre.
-- La page se resserre à côté. Largeur réglable, retenue : 490 px d'office, 730 au plus,
-  jamais plus de la moitié de l'écran. Double-clic sur la poignée : 490.
+- La page se resserre à côté. Largeur réglable, retenue : 500 px d'office, 740 au plus,
+  jamais plus de la moitié de l'écran. Double-clic sur la poignée : 500.
+- **Il passe avant la page** ([priorite.ts](../lib/ui/priorite.ts)) : dès l'ouverture et jusqu'aux premières affiches (4 s
+  au plus), le travail de fond attend. Un nouveau préchargement qui pèse appelle `quandLibre()` avant de commencer.
+- **Jamais vide** : si son code n'est pas arrivé, des cartes grises ([Attente](../components/notifications/Attente.tsx)),
+  à la place exacte des vraies. Changer la hauteur de l'en-tête = changer aussi `Attente` (banc `SEUL=gris`).
 - D'un menu à l'autre, un volet glisse à la place de l'autre (`.as-volet`).
 - **Le contenu bouge avec lui** ([plein.ts](../lib/notifications/plein.ts)), jamais un fondu à la fin ; cartes ×1,5, deux par ligne au plus.
 - **Plein écran** (à l'essai) : `BoutonPlein`, à gauche de la croix. La page dessous ne bouge pas ; Échap, ou suivre

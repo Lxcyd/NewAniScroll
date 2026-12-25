@@ -1,3 +1,4 @@
+import { quandLibre } from "@/lib/ui/priorite";
 import { PREVIEW_ATTR } from "./anchor";
 import { fetchPreview } from "./previewStore";
 
@@ -70,7 +71,7 @@ export function startViewportPrefetch(): () => void {
   const schedule = () => {
     if (scheduled || stopped || !queue.length) return;
     scheduled = true;
-    onIdle(pump);
+    onIdle(() => void quandLibre().then(pump));
   };
 
   const io = new IntersectionObserver(

@@ -5,6 +5,7 @@ import { viseeLa, VISE_EVENT } from "@/lib/notifications/cloche";
 import { usePanneau } from "@/lib/notifications/panneau";
 import { pageDe } from "@/lib/notifications/textes";
 import type { Langue, Notif } from "@/lib/notifications/types";
+import { rendsApres } from "@/lib/ui/priorite";
 import { springTo, SPRINGS } from "@/lib/mobile/spring";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTitlePref } from "@/lib/prefs/titlePref";
@@ -83,6 +84,8 @@ export default function ListeNotifs({ lignes: toutes, ouvert, pc, neuves, parten
   const doigt = useTouchUI();
   const rang = useMemo(() => new Map(lignes.map((l, i) => [l.n.cle, i])), [lignes]);
   const jours = useMemo(() => parJour(lignes), [lignes]);
+
+  useEffect(() => (ouvert && boite.current ? rendsApres(boite.current) : undefined), [ouvert]);
 
   /* Une carte partie : la suite glisse a sa nouvelle place au lieu de sauter. Seul `transform`
      bouge, donc fluide meme avec quarante cartes. */

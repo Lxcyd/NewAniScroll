@@ -1,7 +1,7 @@
 import { sendNotification } from "web-push";
 import { notifsDb } from "@/lib/db/turso-notifs";
 import type { Cible } from "./appareils";
-import type { Charge } from "./types";
+import { APPLE_DEPUIS, type Charge } from "./types";
 
 /**
  * L'ENVOI D'UN PUSH. Le contenu est chiffre pour l'appareil : ni Google, ni Apple, ni
@@ -17,12 +17,27 @@ const MAX_ECHECS = 20;
 
 export type Resultat = "ok" | "parti" | "echec";
 
+/**
+ * iPhone, iPad : le format d'Apple (« Declarative Web Push », iOS 18.4). iOS ouvre `navigate` lui-meme :
+ * quand l'app dort, il ne dit pas au service worker qu'on a touche l'alerte (WebKit 268797).
+ * `mutable` : le service worker la voit quand meme passer, notre contenu est dans `data`. Un iOS plus
+ * ancien lui donne le tout tel quel (sw/index.js lit les deux).
+ */
+export function corpsDe(c: Pick<Cible, "sorte" | "origine" | "vu_le">, charge: Charge): object {
+  if (c.sorte !== "ios" || Number(c.vu_le) < APPLE_DEPUIS || !c.origine?.startsWith("https://")) return charge;
+  return {
+    web_push: 8030,
+    mutable: true,
+    notification: { title: charge.titre || "AniScroll", body: charge.corps, navigate: new URL(charge.lien, c.origine).href, tag: charge.tag, data: charge },
+  };
+}
+
 export async function pousse(c: Cible, charge: Charge, o: { urgent?: boolean; ttlS?: number } = {}): Promise<Resultat> {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return "echec";
-  let corps = JSON.stringify(charge);
-  if (Buffer.byteLength(corps) > MAX_OCTETS) corps = JSON.stringify({ ...charge, notif: undefined });
+  let corps = JSON.stringify(corpsDe(c, charge));
+  if (Buffer.byteLength(corps) > MAX_OCTETS) corps = JSON.stringify(corpsDe(c, { ...charge, notif: undefined }));
   try {
     await sendNotification({ endpoint: c.adresse, keys: { p256dh: c.p256dh, auth: c.auth } }, corps, {
       vapidDetails: { subject: SUJET, publicKey, privateKey },

@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes|vitesse` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|alertes|vitesse|charge|largeur|gris` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -354,7 +354,7 @@ const parties = {
         v("pc : et sort en glissant", sort.length >= 8 && sort[sort.length - 1] > 1500, sort);
         await t.cloche();
         const m = await t.lis("({nav:document.querySelector('.as-navbar').getBoundingClientRect().right,corps:document.body.getBoundingClientRect().right,p:document.querySelector('.as-panneau').getBoundingClientRect().left,large:document.documentElement.scrollWidth})");
-        v("pc : le site se resserre a cote du panneau", avantL === 1600 && m.nav === 1110 && m.corps === 1110 && m.p === 1110 && m.large <= 1600, [avantL, m]);
+        v("pc : le site se resserre a cote du panneau", avantL === 1600 && m.nav === 1100 && m.corps === 1100 && m.p === 1100 && m.large <= 1600, [avantL, m]);
         /* Filtres */
         await t.lis("document.querySelector('[data-filtrer]').click()");
         await dors(500);
@@ -404,15 +404,15 @@ const parties = {
         await souris("mouseReleased", g.x - 120, 400, { button: "left", clickCount: 1 });
         await dors(400);
         const l1 = await t.lis("document.querySelector('.as-panneau').offsetWidth");
-        v("poignee : 610 px, le site suit", l1 === 610 && (await t.lis("document.body.getBoundingClientRect().right")) === 990, l1);
+        v("poignee : 620 px, le site suit", l1 === 620 && (await t.lis("document.body.getBoundingClientRect().right")) === 980, l1);
         await t.va(`${BASE}/en`);
         await t.pret();
         await dors(800);
         await t.cloche();
-        v("largeur retenue", (await t.lis("document.querySelector('.as-panneau').offsetWidth")) === 610);
+        v("largeur retenue", (await t.lis("document.querySelector('.as-panneau').offsetWidth")) === 620);
         await t.lis("document.querySelector('.as-dock-poignee').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
         await dors(300);
-        v("double-clic : 490", (await t.lis("document.querySelector('.as-panneau').offsetWidth")) === 490);
+        v("double-clic : 500", (await t.lis("document.querySelector('.as-panneau').offsetWidth")) === 500);
         const echap = () => t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await souris("mousePressed", 500, 500, { button: "right", buttons: 2, clickCount: 1 });
         await dors(300);
@@ -421,7 +421,7 @@ const parties = {
         await t.clicPC("document.querySelector('.as-volet[data-la] [data-plein-ecran]')");
         await dors(900);
         const pl = await t.lis("(()=>{const p=document.querySelector('.as-panneau').getBoundingClientRect(),c=[...document.querySelectorAll('.as-volet[data-la] [data-ligne]')].map(e=>Math.round(e.getBoundingClientRect().left));return {l:p.left,w:p.width,cols:new Set(c).size,corps:document.body.getBoundingClientRect().right,images:window.__c.length}})()");
-        v("plein ecran : toute la fenetre, deux colonnes au plus, la page dessous ne bouge pas", pl.l === 0 && pl.w === 1600 && pl.cols === 2 && pl.corps === 1110 && pl.images > 5, pl);
+        v("plein ecran : toute la fenetre, deux colonnes au plus, la page dessous ne bouge pas", pl.l === 0 && pl.w === 1600 && pl.cols === 2 && pl.corps === 1100 && pl.images > 5, pl);
         if (photos) await t.photo(join(photos, "plein-notifs.png"));
         /* La derniere image de l'animation est deja le panneau : rien ne saute (25/12/2026, Luc). */
         const ou = "[...document.querySelectorAll('.as-volet[data-la] :is([data-place],h2,[data-ferme],[data-efface])')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top]}).filter(r=>r[1]>0&&r[1]<innerHeight)";
@@ -432,7 +432,7 @@ const parties = {
         await dors(900);
         const pose = await t.lis(ou);
         v("plein ecran : a la fermeture, tout est deja a sa place", encore && enFin.length === pose.length && enFin.every((p, i) => Math.abs(p[0] - pose[i][0]) < 2 && Math.abs(p[1] - pose[i][1]) < 2), [enFin.slice(0, 5), pose.slice(0, 5)]);
-        v("plein ecran : Echap revient au panneau", await t.lis("!!document.querySelector('.as-panneau[data-ouvert]')&&document.querySelector('.as-panneau').offsetWidth===490&&!document.documentElement.hasAttribute('data-panneau-plein')"));
+        v("plein ecran : Echap revient au panneau", await t.lis("!!document.querySelector('.as-panneau[data-ouvert]')&&document.querySelector('.as-panneau').offsetWidth===500&&!document.documentElement.hasAttribute('data-panneau-plein')"));
         await t.lis("window.__cs=1");
         /* Reglages : le volet glisse, puis plein ecran avec le sommaire a gauche. */
         await t.lis("document.querySelector('a[data-reglages-pc]').click()");
@@ -567,6 +567,16 @@ const parties = {
       await droit("granted");
       v("autorise pendant que la page est ouverte : tout s'allume seul", await t.attends(`!${pop} && document.querySelector('[data-push]').dataset.push==='allume'`, 45000), await t.lis("document.querySelector('[data-push]').dataset.push+' '+(document.querySelector('.ip-toast-card')?.innerText||'')"));
       if (photos) await t.photo(join(photos, "pc-debloque.png"));
+      /* « Copier le diagnostic » : l'iPhone seulement. */
+      v("diagnostic : absent sur PC", !(await t.lis("!!document.querySelector('[data-diagnostic]')")));
+      await t.cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", platform: "iPhone" });
+      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator,'standalone',{get:()=>true});Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__colle=t}}})" });
+      await t.va(`${BASE}/en/settings#notifications`);
+      const la = await t.attends("document.querySelector('[data-diagnostic]')", 15000);
+      if (la) await t.lis("document.querySelector('[data-diagnostic]').click()");
+      await dors(300);
+      const colle = await t.lis("window.__colle||document.querySelector('[data-push]')?.dataset.push");
+      v("diagnostic : sur iPhone, copie sans nom ni titre", la && /^Diagnostic des alertes AniScroll\nMozilla.*iPhone/.test(colle) && !/Boite|@/.test(colle), colle);
       /* Sur PC : a la premiere ouverture des notifications, une fois ; la question part du clic. */
       const t2 = await ouvre(8, { pc: true, vierge: true });
       try {
@@ -729,6 +739,27 @@ const parties = {
         await dors(6200);
         await t.lis(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'cloche',cle:'episode:777:1',notif:{cle:'episode:777:1',genre:'episode',rappel:true,creeLe:Date.now(),ep:1,oeuvre:{id:777,titre:{english:'Neuve'}}}},ports:[new MessageChannel().port1]}))`);
         await juge("carte inconnue ici : l'alerte l'apporte", "episode:777:1", new RegExp(`^${ici}`));
+        /* L'iPhone MUET (WebKit 268797) : l'app revient, rien ne dit l'appui, il manque une alerte. */
+        if (!pc) {
+          await t.cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", platform: "iPhone" });
+          await t.va(`${BASE}/en/anime/21`);
+          await t.pret();
+          await dors(3000);
+          await t.lis(`(()=>{window.__la=[];ServiceWorkerRegistration.prototype.getNotifications=async()=>window.__la.map(tag=>({tag}));window.__cache=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__cache});window.__dort=async(l,la)=>{window.__cache=true;document.dispatchEvent(new Event('visibilitychange'));const c=await caches.open('aniscroll-appui');if(l)await c.put('/__affichees',new Response(JSON.stringify(l.map(([cle,tag])=>({cle,tag,t:Date.now()-9000})))));window.__la=la;await new Promise(r=>setTimeout(r,300));window.__cache=false;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))}})()`);
+          const [a, b, c3] = [cles[0], milieu, bas];
+          const dort = (l, la) => t.lis(`window.__dort(${JSON.stringify(l)},${JSON.stringify(la)})`);
+          const fermee = async (quoi) => { await dors(2600); v(`tel : ${quoi}`, !(await t.lis("!!document.querySelector('.as-sheet-root[data-open] [data-cloche]')"))); };
+          await dort([[a, "a"], [b, "b"], [c3, "c"]], ["a", "b", "c"]);
+          await fermee("iPhone muet, app ouverte par son icone : rien ne s'ouvre");
+          await dort(null, ["a", "c"]);
+          await juge("iPhone muet, une alerte touchee parmi trois : la cloche, sur elle", b, /^\/((en|fr)\/)?anime\/21/);
+          await t.lis("history.back()");
+          await dors(900);
+          await dort(null, ["a", "c"]);
+          await fermee("iPhone muet, retour suivant : elle ne se rouvre pas");
+          await dort(null, []);
+          await fermee("iPhone muet, plusieurs effacees : rien ne s'ouvre");
+        }
         v(`${q} : vise, aucune exception`, !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
@@ -776,6 +807,106 @@ const parties = {
     await remplis(8, 40);
     await remplis(9, 3);
     for (const [n, c] of [[8, 40], [9, 3]]) for (const pc of [true, false]) await mesure(n, c, pc);
+  },
+
+  /* Ouvert pendant que la page charge (25/12/2026, Luc : le menu « prend la priorite »). Reseau et
+     processeur lents, rien en cache : jamais une image ou le menu se voit sans carte, vraie ou grise. */
+  async charge() {
+    const un = async (pc, page) => {
+      const t = await ouvre(2, { pc });
+      const q = `${pc ? "pc" : "tel"}, ${page}`;
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await t.tranche();
+        await t.cdp("Network.setCacheDisabled", { cacheDisabled: true });
+        await t.cdp("Network.setBypassServiceWorker", { bypass: true });
+        await t.cdp("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 500_000, uploadThroughput: 100_000 });
+        await t.cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
+        await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const pc=${pc},o=window.__c={clic:0,boite:0,grise:0,carte:0,noir:0,images:0,fini:0};
+          const vit=e=>e&&Object.keys(e).some(k=>k.startsWith('__reactProps'));let etape=0;
+          const f=()=>{const m=Math.round(performance.now());
+            if(etape===0){const b=pc?document.querySelector('[data-cloche-pc]'):document.querySelector('.as-tab-profil');if(vit(b)){b.click();etape=pc?2:1;if(pc)o.clic=m}}
+            else if(etape===1){const b=document.querySelector('[data-ouvre-cloche]');if(vit(b)){b.click();etape=2;o.clic=m}}
+            else if(!o.fini){const d=m-o.clic,e=pc?document.querySelector('.as-panneau'):[...document.querySelectorAll('.as-sheet-root[data-open] .as-sheet')].find(x=>x.querySelector('[data-cloche],[data-attente]'));
+              const r=e?.getBoundingClientRect(),vu=r&&getComputedStyle(e).visibility==='visible'&&(pc?r.left<innerWidth-60:r.top<innerHeight-60);
+              if(vu){o.boite||=d;const c=[...e.querySelectorAll('[data-ligne]')].slice(0,4);const g=e.querySelector('[data-attente]');
+                if(c.length){o.carte||=d;if(c.every(x=>[...x.querySelectorAll('img.as-photo')].every(i=>i.matches('[data-la]')||i.style.visibility==='hidden'))){o.images||=d;o.fini=1}}
+                else if(g)o.grise||=d;else o.noir++}
+              if(d>14000)o.fini=1}
+            requestAnimationFrame(f)};requestAnimationFrame(f)})()` });
+        await t.cdp("Page.navigate", { url: BASE + page });
+        await t.attends("window.__c?.fini", 40000);
+        const r = await t.lis("window.__c");
+        console.log(`  ${q} :`, JSON.stringify(r));
+        v(`${q} : ouvert pendant le chargement, jamais vide`, r.carte > 0 && r.noir === 0 && (r.grise || r.carte) < 1200, r);
+      } finally { await t.ferme(); }
+    };
+    /* 1200 ms : processeur ÷4, une image toutes les 200 a 300 ms. Avant le lot 12 : 990 a 11 700. */
+    // Un a la fois : ils se voleraient le processeur.
+    for (const page of (process.env.PAGES || "/en,/en/anime/21").split(",")) for (const pc of [true, false]) await un(pc, page);
+  },
+
+  /* 10 px de plus (Luc, 25/12/2026) : d'office, reglee avant, et une seule fois. */
+  async largeur() {
+    const un = async (w, h, avant, attendu) => {
+      const t = await ouvre(1, { pc: true, taille: { w, h, pc: true } });
+      const lis = async () => {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await dors(600);
+        await t.cloche();
+        await dors(500);
+        return t.lis("({p:document.querySelector('.as-panneau').offsetWidth,corps:document.body.getBoundingClientRect().right,dock:document.documentElement.hasAttribute('data-dock'),large:document.documentElement.scrollWidth})");
+      };
+      const bon = (m) => m.p === attendu && m.corps === w - attendu && m.dock && m.large <= w;
+      try {
+        await t.va(`${BASE}/en`);
+        await t.lis(`(()=>{localStorage.removeItem('aniscroll:ici:largeur');${avant ? `localStorage.setItem('aniscroll:ici:panneau','${avant}')` : "localStorage.removeItem('aniscroll:ici:panneau')"}})()`);
+        const [a, b] = [await lis(), await lis()];
+        v(`${w} px, ${avant ? `reglee a ${avant}` : "jamais reglee"} : ${attendu}, a cote de la page`, bon(a) && bon(b), [a, b]);
+        if (photos) await t.photo(join(photos, `largeur-${w}-${avant ?? "office"}.png`));
+      } finally { await t.ferme(); }
+    };
+    const cas = [[1280, 800, null, 500], [1440, 900, 490, 500], [1920, 1080, null, 500], [1280, 800, 600, 500], [1440, 900, 600, 610], [1920, 1080, 730, 740]];
+    for (let i = 0; i < cas.length; i += 3) await Promise.all(cas.slice(i, i + 3).map((c) => un(...c)));
+  },
+
+  /* Son code met des secondes a arriver : des cartes grises, puis les vraies a la meme place. */
+  async gris() {
+    const un = async (pc) => {
+      const t = await ouvre(2, { pc });
+      const q = pc ? "pc" : "tel";
+      const boite = pc ? ".as-panneau" : ".as-sheet-root[data-open] .as-sheet";
+      try {
+        await t.va(`${BASE}/en`);
+        await t.pret();
+        await t.tranche();
+        await t.cdp("Network.setCacheDisabled", { cacheDisabled: true });
+        await t.cdp("Network.setBypassServiceWorker", { bypass: true });
+        await t.cdp("Network.emulateNetworkConditions", { offline: false, latency: 1800, downloadThroughput: 400_000, uploadThroughput: 100_000 });
+        await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__h=[];{const f=()=>{const e=document.querySelector('${pc ? "html[data-panneau-la] .as-panneau" : boite}');if(e){const r=e.getBoundingClientRect();const g=e.querySelector('.as-attente');if(g)window.__g=Math.round(g.getBoundingClientRect().top${pc ? "" : "-(r.top-(innerHeight-r.height))"});window.__h.push([Math.round(${pc ? "r.left-(innerWidth-r.width)" : "r.top-(innerHeight-r.height)"}),e.querySelector('[data-ligne]')?2:e.querySelector('[data-attente]')?1:0])}requestAnimationFrame(f)};requestAnimationFrame(f)}` });
+        /* Au doigt, par une alerte : le menu du profil, lui, laisse au code le temps d'arriver. */
+        const cle = await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>!l.retire).sort((a,b)=>b.n.creeLe-a.n.creeLe)[0].n.cle");
+        await t.cdp("Page.navigate", { url: `${BASE}/en${pc ? "" : `?notif=${encodeURIComponent(cle)}`}` });
+        if (pc) {
+          await t.attends("(()=>{const b=document.querySelector('[data-cloche-pc]');return !!b&&Object.keys(b).some(k=>k.startsWith('__reactProps'))})()", 60000);
+          await t.lis("document.querySelector('[data-cloche-pc]').click()");
+        }
+        const la = await t.attends(`document.querySelector('${boite} [data-attente],${boite} [data-ligne]')`, pc ? 5000 : 60000).then(() => true, () => false);
+        await dors(500);
+        if (photos) await t.photo(join(photos, `gris-${q}.png`));
+        await t.attends(`document.querySelector('${boite} [data-ligne]')`, 40000);
+        await dors(1200);
+        const c = await t.lis(`(()=>{const x=document.querySelector('${boite} [data-ligne]').getBoundingClientRect();return {top:x.top,height:x.height,left:x.left,reste:!!document.querySelector('[data-attente]')}})()`);
+        if (photos) await t.photo(join(photos, `gris-${q}-apres.png`));
+        const [h, g] = await t.lis("[window.__h,window.__g]");
+        const recule = h.some(([x], i) => i && x > h[i - 1][0] + 30);
+        v(`${q} : code en retard, jamais vide, puis les cartes`, la && !c.reste && h.every((x) => x[1]) && Math.abs(g - c.top) < 4, { g, c });
+        v(`${q} : un seul glissement, du gris aux cartes`, h.some((x) => x[1] === 1) && !recule, h.slice(0, 60).map((x) => x.join(":")).join(" "));
+      } finally { await t.ferme(); }
+    };
+    await Promise.all([un(true), un(false)]);
   },
 
   /* Ce qui est calcule ou essaye ici part aux appareils : la colonne `pousse_le` le dit. */

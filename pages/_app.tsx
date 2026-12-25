@@ -42,7 +42,10 @@ import type { AppProps } from "next/app";
 import type { i18n as I18n } from "i18next";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
-import { AfterLoad, apresChargement } from "@/lib/ui/afterLoad";
+import { AfterLoad, apresChargement, useAfterLoadAll } from "@/lib/ui/afterLoad";
+import { quandLibre } from "@/lib/ui/priorite";
+import { AttentePC } from "@/components/notifications/Attente";
+import { usePanneau } from "@/lib/notifications/panneau";
 import { oublieListes } from "@/lib/home/homeStore";
 import { installPageTransitions } from "@/lib/ui/pageTransition";
 import { installImageFade } from "@/lib/ui/imageFade";
@@ -82,8 +85,29 @@ const PushRuntime = dynamic(() => import("@/components/notifications/PushRuntime
 });
 /** L'appui sur une alerte du systeme, des l'hydratation. */
 const Appui = () => (useAppui(), null);
+/* `<Link>` precharge les pages visibles : une trentaine de fichiers, qui passaient devant les affiches
+   du menu qu'on vient d'ouvrir. Une page demandee (`priority`) n'attend pas. */
+if (typeof window !== "undefined")
+  Router.ready(() => {
+    const r = Router.router!;
+    const charge = r.prefetch.bind(r);
+    r.prefetch = async (url, as, o) => {
+      if (!o?.priority) await quandLibre();
+      return charge(url, as, o);
+    };
+  });
 /* Le panneau des notifications sur PC : hors des pages, il reste quand on navigue. */
-const PanneauPC = dynamic(() => import("@/components/notifications/PanneauPC"), { ssr: false });
+const PanneauPC = dynamic(() => import("@/components/notifications/PanneauPC"), { ssr: false, loading: () => <PanneauAttendu /> });
+function PanneauAttendu() {
+  const { t } = useTranslation();
+  /* Vu seulement si on l'a deja ouvert (`data-panneau-la`). */
+  return typeof document === "undefined" ? null : <AttentePC titre={String(t("notifications.title"))} />;
+}
+/** Apres la page, ou des qu'on s'approche de la cloche. */
+function PanneauGate() {
+  const { voulu } = usePanneau();
+  return useAfterLoadAll() || voulu ? <PanneauPC /> : null;
+}
 const HoverPreviewProvider = dynamic(
   () => import("@/components/shared/HoverPreview/HoverPreviewProvider"),
   { ssr: false },
@@ -1004,8 +1028,8 @@ export default function App({
                   <ChangeLogs />
                   <AnilistHealthBanner />
                   <PushRuntime />
-                  <PanneauPC />
                 </AfterLoad>
+                <PanneauGate />
                 <Appui />
                 <SessionBridge />
                 <SyncBootstrap />
