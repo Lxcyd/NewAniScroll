@@ -81,7 +81,7 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 51 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 54 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
@@ -91,6 +91,7 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-12-26 — **Paramètres, retouches** : 10 sections, `useTri`, sortie d’un épisode et sa VF, « À voir » en VF → [site](site.md)
 - 2026-12-26 — **Paramètres : 8 sections, une seule logique** (`components/settings/Lignes.tsx`), curseurs identiques → [site](site.md)
 - 2026-12-26 — **Lecteurs préférés et interdits** (`aniscroll:lecteurs`) : langue, puis ordre choisi, puis vitesse → [player](player.md)
+- 2026-12-27 — **Aperçu au doigt** : un seul lecteur gardé, donc le son dès le départ ; lumières calées sur la vidéo (`HoverPreview/ApercuVideo.tsx`) ; menu du studio à trois positions → [mobile](mobile.md)
 - 2026-12-26 — **Douze retouches** : langue du compte enfin synchronisée, VF devant le dernier lecteur, vignettes, aperçu avec son et lumières, menu du studio à tirer (`lib/mobile/useTiroir.ts`), `mobile-retouches.mjs` → [mobile](mobile.md)
 - 2026-12-26 — **Pages de test `/en/lab` retirées**, avec le code qui ne servait qu'à elles → [mobile](mobile.md)
 - 2026-12-26 — **Données de l'app** : la copie du profil survit aux mises à jour, stockage protégé (`lib/mobile/stockage.ts`) → [mobile](mobile.md)

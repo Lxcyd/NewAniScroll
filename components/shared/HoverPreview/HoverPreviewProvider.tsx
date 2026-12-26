@@ -600,7 +600,7 @@ export default function HoverPreviewProvider() {
 
   if ((!enabled && !touchMode) || typeof document === "undefined") return null;
 
-  if (touchMode) return open ? <PreviewSheet key={open.id} id={open.id} onClosed={() => setOpen(null)} /> : null;
+  if (touchMode) return <PreviewSheet id={open?.id ?? null} onClosed={() => setOpen(null)} />;
 
   return createPortal(
     <>
