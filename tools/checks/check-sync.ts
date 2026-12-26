@@ -199,6 +199,35 @@ async function essai() {
   assert.equal(choix(tel), "L1", "a part : le telephone garde ses lecteurs");
   assert.equal(await tel.mod.rejoinsReglages(), true);
   assert.equal(choix(tel), "L2", "de nouveau ceux du compte");
+  // 13. Appareil neuf en conflit : la langue du compte arrive sans attendre la reponse.
+  {
+    const neuf = appareil();
+    neuf.local.setItem("aniscroll:accent", "autre");
+    const avantP = compte.get("prefs")!;
+    compte.set("prefs", { ...avantP, payload: { ...avantP.payload, lang_pref_order: '["vf","vo","multi"]' } });
+    const r = await neuf.mod.pullAll();
+    assert.ok(r.conflicts.includes("prefs"));
+    assert.deepEqual([neuf.local.getItem("lang_pref_order"), accent(neuf)], ['["vf","vo","multi"]', "autre"], "la langue vient, le reste attend le choix");
+    compte.set("prefs", avantP);
+    pc.regle("aniscroll:rien", "5");
+  }
+  // 12. L'ordre des langues suit le compte (26/12/2026 : il ne quittait jamais l'appareil).
+  const langues = (a: any) => a.local.getItem("lang_pref_order");
+  const VF = '["vf","vo","multi"]', VO = '["vo","vf","multi"]';
+  // Regle AVANT la correction : la cle est la, sans evenement, et le compte l'ignore.
+  avance(600); pc.regle("aniscroll:rien", "2"); await pc.envoie();
+  pc.local.setItem("lang_pref_order", VF);
+  avance(600); await pc.revient(); await pc.envoie();
+  assert.equal(surPrefs().lang_pref_order, VF, "l'appareil qui la connait la donne au compte");
+  avance(600); await tel.revient();
+  assert.equal(langues(tel), VF, "le telephone la recoit");
+  avance(60); tel.regle("aniscroll:rien", "3"); tel.local.setItem("lang_pref_order", VO); G.window.dispatchEvent(new Event("aniscroll:langPref:change")); await tel.envoie();
+  avance(600); await pc.revient();
+  assert.equal(langues(pc), VO, "et dans l'autre sens");
+  assert.equal(await tel.mod.separeReglages(), true);
+  avance(60); pc.regle("aniscroll:rien", "4"); pc.local.setItem("lang_pref_order", VF); G.window.dispatchEvent(new Event("aniscroll:langPref:change")); await pc.envoie();
+  avance(600); await tel.revient();
+  assert.equal(langues(tel), VO, "reglages a part : le telephone garde la sienne");
   console.log("check-sync : OK");
 }
 essai().catch((e) => { console.error(e); process.exit(1); });

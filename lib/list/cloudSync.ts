@@ -297,7 +297,12 @@ const PREFS_EXCLUDED = new Set<string>([
 /** Tout ce qui commence ainsi est propre a l'appareil, par convention. */
 const ICI = "aniscroll:ici:";
 
+/** L'ordre des langues (lib/prefs/langPref) : sans le prefixe, il ne quittait jamais l'appareil, et le
+    telephone ouvrait en VOSTFR un compte regle sur VF (26/12/2026). */
+const LANGUES_KEY = "lang_pref_order";
+
 function isPrefsKey(key: string): boolean {
+  if (key === LANGUES_KEY) return true;
   if (!key.startsWith("aniscroll:")) return false;
   if (PREFS_EXCLUDED.has(key) || key.startsWith(ICI)) return false;
   // Per-anime score caches: volume of rows, no value off this device.
@@ -318,6 +323,7 @@ const D_APPAREIL = new Set<string>([
   "aniscroll:accent",
   "aniscroll:titlePref",
   "aniscroll:lang",
+  LANGUES_KEY,
   "aniscroll:clickTarget",
   "aniscroll:hideSpoilers",
   "aniscroll:hideSpoilers:portee",
@@ -422,6 +428,19 @@ function readKind(kind: DataKind): Record<string, string> | null {
     if (value != null) payload[key] = key === LIST_KEY ? slimList(value) : value;
   }
   return Object.keys(payload).length ? payload : null;
+}
+
+/** L'ordre des langues du compte, sur un appareil qui n'en a aucun : rien a arbitrer, meme quand le
+    reste des reglages attend un choix. La page de lecture l'attend (`aniscroll:languesRecues`). */
+function recoitLangues(payload: unknown): void {
+  const v = (payload as Record<string, unknown> | null)?.[LANGUES_KEY];
+  if (typeof v !== "string" || localStorage.getItem(LANGUES_KEY)) return;
+  try {
+    localStorage.setItem(LANGUES_KEY, v);
+  } catch {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent("aniscroll:languesRecues"));
 }
 
 function writeKind(payload: unknown): void {
@@ -616,6 +635,7 @@ async function doPull(options?: { force?: boolean }): Promise<PullResult> {
     if (aPart && entry.kind === "player") continue;
     // Avant toute comparaison : ce que les autres appareils ont regle depuis.
     if (aPart && entry.kind === "prefs") gardeCompte(entry.payload);
+    if (!aPart && entry.kind === "prefs") recoitLangues(entry.payload);
     const local = readKind(entry.kind);
     const known = revs[entry.kind];
 
@@ -685,6 +705,11 @@ async function doPull(options?: { force?: boolean }): Promise<PullResult> {
       result.applied.push(entry.kind);
     }
   }
+
+  /* Le compte d'avant le 26/12/2026 ne connait pas l'ordre des langues : cet appareil le lui donne. */
+  const prefs = (data ?? []).find((e) => e.kind === "prefs");
+  if (prefs && !aPart && nextRevs.prefs != null && localStorage.getItem(LANGUES_KEY) && !(prefs.payload as Record<string, unknown> | null)?.[LANGUES_KEY])
+    mergedSincePull.add("prefs");
 
   writeRevs(nextRevs);
   /* Alignees sur le compte : c'est le nouvel etat commun. */

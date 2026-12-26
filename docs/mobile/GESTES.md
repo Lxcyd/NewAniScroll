@@ -7,7 +7,8 @@
 | Tirer la fiche vers le bas, depuis le haut | Comme la croix : vide la pile et ramène à la page principale | `usePullDismiss`, `PageCloseButton`, `pile.ts` |
 | Appui long sur un animé (listes, accueil) | Le contenu de la carte du PC, bande-annonce comprise, dans un panneau | `PreviewSheet` |
 | Glisser dans le graphe, images comprises | Le déplace tout de suite. Arrivé au bord, le geste suivant fait défiler la page | `RelationsGraph` |
-| Appui long sur une pochette (fiche, lecture) | L'aperçu d'image du système | `as-pochette` : jamais dans un lien |
+| Appui, ou appui long, sur l'affiche de la fiche | L'agrandit ; un appui, un tirer ou le geste retour la ramène | `AfficheEnGrand` |
+| Tirer l'en-tête du menu du studio | L'étire ou le réduit | `useTiroir` |
 | Glisser sur le contenu | Change d'onglet, de jour (programme) | `useSwipeTabs` |
 | Pincer, double appui, glisser | Graphe, notes en plein écran, images | `RelationsGraph`, `ScoresTab`, `ImageViewer` |
 | Lecteur : appui | Montre ou cache les commandes | `lib/player/usePlayerGestures.ts` |

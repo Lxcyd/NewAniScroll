@@ -388,20 +388,20 @@ function RecCard({
 
           <div className={styles.cardActions}>
             <Link
-              href={`/en/anime/${a.id}`}
-              onClick={onClose}
-              className={styles.actionInfo}
-            >
-              <InformationCircleIcon className="h-4 w-4" />
-              {t("discover.info")}
-            </Link>
-            <Link
               href={animeHref(a.id, clickTarget)}
               onClick={onClose}
               className={styles.actionWatch}
             >
               <PlayIcon className="h-4 w-4" />
               {t("discover.watch")}
+            </Link>
+            <Link
+              href={`/en/anime/${a.id}`}
+              onClick={onClose}
+              className={styles.actionInfo}
+            >
+              <InformationCircleIcon className="h-4 w-4" />
+              {t("discover.info")}
             </Link>
           </div>
         </div>

@@ -1,0 +1,179 @@
+/**
+ * Les retouches du 26/12/2026, au doigt : apercu (son, lumieres), recommandations, graphe centre,
+ * vignettes et barre des episodes, illustrations, affiche en grand, langue du compte, menu du studio.
+ *   node tools/browser-check/mobile-retouches.mjs [base] [dossier-photos]
+ * `SEUL=apercu,langue` n'en rejoue que quelques-uns.
+ */
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { dors, scenarios } from "./telephone.mjs";
+
+const BASE = process.argv[2] || "http://localhost:3124";
+const PHOTOS = process.argv[3] || null;
+if (PHOTOS) mkdirSync(PHOTOS, { recursive: true });
+const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
+const avant = (t, source) => t.cdp("Page.addScriptToEvaluateOnNewDocument", { source });
+const appuiLong = async (t, x, y) => { await t.doigt("touchStart", [[x, y]]); await dors(650); await t.doigt("touchEnd", []); };
+const PANNEAU = "document.querySelector('.as-sheet-root[data-open] .as-apercu')";
+const fiche = async (t, id = 154587) => {
+  await t.va(`${BASE}/en/anime/${id}`);
+  await t.attends("document.querySelector('.as-fiche-tabs')", 20000);
+  await dors(1500);
+};
+const montre = (t, sel) => t.lis(`(${sel}.scrollIntoView({block:'center',behavior:'instant'}),0)`);
+const onglet = async (t, nom) => {
+  const o = `([...document.querySelectorAll('.as-fiche-tabs [role=tab]')].find(b=>${nom}.test(b.textContent)))`;
+  await t.lis(`(${o}.scrollIntoView({inline:'center',block:'center',behavior:'instant'}),0)`);
+  await dors(400);
+  await t.touche(o);
+};
+
+/* Recommandations : l'appui long ouvre l'apercu, et tout ce qu'il contient. */
+const apercu = async (t, v) => {
+  await avant(t, "localStorage.setItem('ambient_lights','true')");
+  await fiche(t);
+  const reco = "([...document.querySelectorAll('.as-fade-x a[data-anime-preview]')].find(a=>{const r=a.getBoundingClientRect();return r.left>=0&&r.right<innerWidth}))";
+  v("les recommandations sont des apercus", await t.attends(reco, 12000));
+  await montre(t, reco);
+  await dors(900);
+  const c = await t.ou(reco);
+  await appuiLong(t, c.x, c.t + 60);
+  v("l'appui long ouvre la bande-annonce", await t.attends(PANNEAU, 5000));
+  v("pas de petit trait sur l'image", !(await t.lis("!!document.querySelector('.as-sheet-root[data-open] .as-sheet-handle')")));
+  v("la video joue", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing]')`, 20000));
+  v("avec le son", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing]:not([data-muted])')`, 6000));
+  v("la copie des lumieres se montre", await t.attends("(f=>f&&getComputedStyle(f.parentElement).opacity==='1')(document.querySelector('.as-apercu-lumiere iframe'))", 15000));
+  const tailles = await t.lis("[...document.querySelectorAll('.as-sheet-root iframe')].map(f=>[f.offsetWidth,f.offsetHeight])");
+  v("la copie reste petite", tailles.length === 2 && Math.min(...tailles.map((x) => x[0])) < 2200, tailles);
+  await photo(t, "apercu");
+};
+
+const graphe = async (t, v) => {
+  await fiche(t, 21);
+  await t.attends("document.querySelector('.as-graph-embed')", 20000);
+  await montre(t, "document.querySelector('.as-graph-embed')");
+  await dors(2500);
+  /* Ecart entre le milieu du cadre et celui de la carte de la fiche. */
+  const ECART = "(()=>{const g=document.querySelector('.as-graph-embed').getBoundingClientRect();const c=document.querySelector('.as-graph-embed [data-ici]').getBoundingClientRect();return[Math.round(c.x+c.width/2-g.x-g.width/2),Math.round(c.y+c.height/2-g.y-g.height/2),Math.round(c.width)]})()";
+  const a = await t.lis(ECART);
+  v("l'anime de la fiche est au centre", Math.abs(a[0]) <= 2 && Math.abs(a[1]) <= 2, a);
+  await photo(t, "graphe");
+  const c = await t.ou(".as-graph-embed");
+  await t.doigt("touchStart", [[c.x - 40, c.y], [c.x + 40, c.y]]);
+  for (let i = 1; i <= 8; i++) { await t.doigt("touchMove", [[c.x - 40 - i * 8, c.y + i * 3], [c.x + 40 + i * 8, c.y + i * 3]]); await dors(20); }
+  await t.doigt("touchEnd", []);
+  await dors(600);
+  v("le zoom a change", (await t.lis(ECART))[2] !== a[2]);
+  for (const n of [1, 2]) {
+    await t.touche("(document.querySelector('.as-graph-controls [data-depart]'))");
+    await dors(500);
+    const b = await t.lis(ECART);
+    v(`appui ${n} sur la fleche : la vue de depart`, b.every((x, i) => Math.abs(x - a[i]) <= 2), [a, b]);
+  }
+};
+
+const VIGN = "[...document.querySelectorAll('.as-ep-row img')]";
+const episodes = async (t, v) => {
+  await fiche(t);
+  const t0 = Date.now();
+  await onglet(t, "/^(Episodes|Épisodes)/");
+  v("les lignes arrivent", await t.attends(`${VIGN}.length>3`, 15000));
+  v("les vignettes aussi", await t.attends(`${VIGN}.slice(0,6).every(i=>i.complete&&i.naturalWidth)`, 8000));
+  console.log("   vignettes de la fiche :", Date.now() - t0, "ms", JSON.stringify(await t.lis(`[${VIGN}[0].naturalWidth,${VIGN}[0].src]`)));
+  await dors(600);
+  await montre(t, "document.querySelector('.as-grip-host')");
+  await dors(500);
+  const g = await t.ou(".as-grip > div");
+  v("la barre des episodes est la", g && g.h >= 48 && g.w > 0, g);
+  await photo(t, "episodes");
+  await t.glisse(g.x, g.y, g.x, g.y + 150, 300, 100);
+  await dors(400);
+  v("elle fait defiler la liste", (await t.lis("document.querySelector('.as-grip-host').scrollTop")) > 300);
+  v("la page garde zero barre", !(await t.lis("[...document.querySelectorAll('.as-page-rail')].some(e=>e.offsetWidth&&getComputedStyle(e).display!=='none')")));
+};
+
+const illustrations = async (t, v) => {
+  await fiche(t);
+  await onglet(t, "/^(Artwork|Illustration)/i");
+  const cases = "[...document.querySelectorAll('[class*=artworkCols] > button img')]";
+  v("des illustrations", await t.attends(`${cases}.length>1`, 15000));
+  await dors(1500);
+  await t.lis(`(${cases}.at(-1).scrollIntoView({block:'center',behavior:'instant'}),0)`);
+  await dors(800);
+  const y = await t.lis("scrollY");
+  await t.lis("(window.__min=1e9,addEventListener('scroll',()=>window.__min=Math.min(window.__min,scrollY)),0)");
+  for (let i = 0; i < 3; i++) {
+    await t.touche(`(${cases}.at(-1))`);
+    v(`ouverture ${i + 1}`, await t.attends("document.querySelector('.as-viewer img')", 5000));
+    await dors(1500);
+    if (!i) {
+      const l = await t.lis("[...document.querySelectorAll('.as-viewer img')].map(i=>i.naturalWidth)");
+      v("aucune image geante", l.every((n) => n <= 1920), l);
+      v("la page n'est pas figee en haut", (await t.lis("getComputedStyle(document.body).position")) !== "fixed" && (await t.lis("scrollY")) === y);
+    }
+    await t.touche(".as-viewer-bar button");
+    v(`fermeture ${i + 1}`, await t.attends("!document.querySelector('.as-viewer')", 3000));
+    await dors(700);
+  }
+  v("la page n'a pas bouge", (await t.lis("scrollY")) === y && (await t.lis("window.__min")) >= y - 2, [y, await t.lis("scrollY"), await t.lis("window.__min")]);
+};
+
+const affiche = async (t, v) => {
+  await fiche(t);
+  const P = ".as-pochette img";
+  await montre(t, `document.querySelector('${P}')`);
+  await dors(500);
+  const avantR = await t.ou(P);
+  /* A chaque image : l'arrondi visible, et si l'affiche deborde de l'ecran. */
+  await t.lis("(window.__r=[],(function f(){const e=document.querySelector('.as-affiche > img');if(e){const c=getComputedStyle(e).clipPath,k=new DOMMatrixReadOnly(getComputedStyle(e).transform).a;window.__r.push((parseFloat((c.match(/round ([\\d.]+)/)||[])[1])||0)*k)}requestAnimationFrame(f)})(),0)");
+  await t.touche(P);
+  v("un appui l'agrandit", await t.attends("document.querySelector('.as-affiche > img')", 3000));
+  await dors(700);
+  const g = await t.ou(".as-affiche > img");
+  v("elle prend l'ecran, sans deborder", g.w > 330 && g.w <= 390 && g.t >= 0 && g.b <= 844, g);
+  await photo(t, "affiche");
+  await t.touche(".as-affiche > img");
+  await dors(150);
+  await photo(t, "affiche-retour");
+  v("un appui la ramene", await t.attends("!document.querySelector('.as-affiche')", 2000));
+  const r = await t.lis("[window.__r.length,Math.min(...window.__r)]");
+  v("les coins sont ronds a chaque image", r[0] > 10 && r[1] > 6, r);
+  const apres = await t.ou(P);
+  v("l'affiche est a sa place", Math.abs(apres.t - avantR.t) < 1 && (await t.lis(`getComputedStyle(document.querySelector('${P}')).visibility`)) === "visible");
+  await dors(500);
+  await appuiLong(t, avantR.x, avantR.y);
+  await dors(700);
+  v("rester appuye l'agrandit aussi, et elle reste", await t.lis("!!document.querySelector('.as-affiche')"));
+  await t.glisse(195, 420, 200, 640, 200);
+  v("tirer la ferme", await t.attends("!document.querySelector('.as-affiche')", 2000));
+  await t.touche(P);
+  await dors(700);
+  await t.retour();
+  v("le geste retour aussi", await t.attends("!document.querySelector('.as-affiche')", 2000));
+};
+
+/* Un compte regle sur VF, un telephone neuf : la langue arrive avec le compte. */
+const faux = (reponse, compte) => `(()=>{const f=window.fetch,j=(o)=>new Response(JSON.stringify(o),{status:200,headers:{"content-type":"application/json"}});window.__src=[];
+window.fetch=function(u,o){const s=String(u?.url||u);
+if(s.includes("/api/auth/session"))return Promise.resolve(j(${compte ? '{user:{name:"Banc",id:"1",uid:"u1",version:"1.0.1",list:[],image:{large:""}},expires:"2099-01-01"}' : "{}"}));
+if(s.includes("/api/v2/account/sync"))return new Promise(r=>setTimeout(()=>r(j({data:${JSON.stringify(reponse)},revs:{}})),1500));
+if(s.includes("/api/v2/source")){window.__src.push(new URL(s,location.href).searchParams.get("server"));return new Promise(()=>{})}
+return f.apply(this,arguments)}})()`;
+const langue = async (t, v) => {
+  await avant(t, faux([{ kind: "prefs", rev: 1, payload: { lang_pref_order: '["vf","vo","multi"]' } }], true));
+  await t.va(`${BASE}/en/anime/watch/154587/watch?id=megaplay-154587-1&num=1`);
+  v("la langue du compte arrive", await t.attends("localStorage.getItem('lang_pref_order')?.startsWith('[\"vf\"')", 20000));
+  v("et la page demande un lecteur VF", await t.attends("window.__src.some(s=>/^(frembed|animesama-ansembed|voiranime-vidmoly)$/.test(s))", 8000), await t.lis("window.__src"));
+  v("sans poser la question", !(await t.lis("[...document.querySelectorAll('.as-sheet-root[data-open]')].some(e=>/VOSTFR/.test(e.textContent))")));
+};
+const langueNeuve = async (t, v) => {
+  await avant(t, faux([], false));
+  await t.va(`${BASE}/en/anime/watch/154587/watch?id=megaplay-154587-1&num=1`);
+  v("telephone neuf sans compte : la fenetre des langues s'ouvre", await t.attends("[...document.querySelectorAll('.as-sheet-root[data-open]')].some(e=>/VOSTFR/.test(e.textContent))", 15000));
+  await dors(900);
+  await photo(t, "langues");
+};
+
+const tous = { apercu, graphe, episodes, illustrations, affiche, langue, langueNeuve };
+const choix = process.env.SEUL?.split(",");
+process.exit((await scenarios(Object.fromEntries(Object.entries(tous).filter(([n]) => !choix || choix.includes(n))), { photos: PHOTOS })) ? 1 : 0);

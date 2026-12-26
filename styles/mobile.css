@@ -786,6 +786,13 @@
 .list-editor-sheet .list-editor-checkbox-row {
   min-height: 44px;
 }
+/* « Masquer » et « Prive » cote a cote (26/12/2026, Luc). */
+.list-editor-sheet .list-editor-custom-lists {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  padding-top: 0;
+}
 
 /* Contenu qui gere sa propre zone defilante : l'en-tete et les filtres restent,
    seule la liste (`.as-scroller`) bouge. */
@@ -2335,6 +2342,13 @@ body[data-fiche-tabs] {
   body.has-tabbar .as-music-rail > .as-music-corner {
     bottom: var(--as-tab-h);
   }
+  /* Pied de page loin : fixee a l'ecran. Collante, elle suivait un rail dont la hauteur
+     arrivait en retard quand la page grandissait, et sortait de l'ecran une demi-seconde
+     (26/12/2026, Luc). Meme place au pixel pres (lib/profile/sceneCard.ts). */
+  .as-music-rail[data-loin] > .as-music-corner {
+    position: fixed;
+    right: 14px;
+  }
   /* Meme coin que la carte ; l'onglet ouvert remonte deja en haut. */
   body:has(.as-music-rail) .as-totop {
     display: none;
@@ -2409,21 +2423,42 @@ body[data-fiche-tabs] {
 }
 @media (max-width: 1023px) and (orientation: portrait) {
   .as-studio-grip {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex: none;
-    height: 22px;
-    margin-bottom: -12px;
+    height: 24px;
+    margin-bottom: -10px;
     position: relative;
     z-index: 11;
     touch-action: none;
   }
-  .as-studio-grip::before {
-    content: "";
-    width: 38px;
-    height: 4px;
-    border-radius: 4px;
-    background: rgb(255 255 255 / 0.24);
+  .as-studio-head {
+    touch-action: none;
+  }
+  /* Deux traits : une fleche vers le haut (il s'etire), vers le bas une fois grand, un
+     trait plat sous le doigt. */
+  .as-studio-grip > i {
+    width: 23px;
+    height: 5px;
+    margin-inline: -1.5px;
+    border-radius: 5px;
+    background: rgb(196 198 208);
+    transform: rotate(-13deg);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s;
+  }
+  .as-studio-grip > i + i {
+    transform: rotate(13deg);
+  }
+  [data-tall] .as-studio-grip > i {
+    transform: rotate(13deg);
+  }
+  [data-tall] .as-studio-grip > i + i {
+    transform: rotate(-13deg);
+  }
+  [data-tire] .as-studio-grip > i {
+    transform: none;
+    background: #fff;
   }
   .as-studio-grip::after {
     content: "";
@@ -2860,15 +2895,41 @@ body[data-fiche-tabs] {
 }
 
 /* ── La page ne se zoome pas (lib/mobile/dialogLock.ts) ; l'appui long sur une
-   pochette ouvre l'agrandissement de l'iPhone. ── */
+   pochette l'agrandit (components/mobile/AfficheEnGrand), sans le menu de l'iPhone. ── */
 @media (hover: none) and (pointer: coarse) {
   html {
     touch-action: pan-x pan-y;
   }
   .as-pochette img {
-    -webkit-touch-callout: default;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     pointer-events: auto;
   }
+}
+.as-affiche {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+.as-affiche-voile {
+  position: absolute;
+  inset: 0;
+  background: rgb(6 6 9 / 0.9);
+}
+.as-affiche > img {
+  position: relative;
+  height: auto;
+  max-width: none;
+  object-fit: cover;
+  clip-path: inset(0 round 16px);
+  will-change: transform, clip-path;
+  -webkit-touch-callout: default;
+  pointer-events: auto;
 }
 
 /* ── Appui long sur un anime (components/shared/HoverPreview/PreviewSheet.tsx) ── */

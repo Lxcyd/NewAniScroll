@@ -55,8 +55,10 @@ import {
 } from "../lazyTabs";
 import QueueButton from "../QueueButton";
 import dynamic from "next/dynamic";
+import { previewAnchor } from "@/lib/preview/anchor";
 /* Le graphe (et dagre) dans son propre chunk : il ne dessine rien avant le
    montage, inutile de le mettre dans le premier chargement de la page. */
+const AfficheEnGrand = dynamic(() => import("@/components/mobile/AfficheEnGrand"), { ssr: false });
 const RelationsGraph = dynamic(() => import("../RelationsGraph"), { ssr: false });
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
@@ -355,6 +357,12 @@ function MHero({
   const { t, i18n } = useTranslation();
   const cover =
     info.coverImage?.extraLarge || info.coverImage?.large;
+  /* L'affiche en grand, d'un appui ou en restant appuye. */
+  const affiche = useRef<HTMLImageElement>(null);
+  const [enGrand, setEnGrand] = useState(false);
+  const appuiLong = useRef(0);
+  const lache = () => window.clearTimeout(appuiLong.current);
+  useEffect(() => () => window.clearTimeout(appuiLong.current), []);
   // Hydration-safe: proxy URL on SSR + first client render, swaps to origin
   // only after mount if the CF quota is flagged exhausted.
   // Appui sur le logo : le suivant, comme sur PC (Hero.tsx). L'image est decodee
@@ -572,8 +580,19 @@ function MHero({
           >
             {cover && (
               <img
+                ref={affiche}
                 src={cover}
                 alt=""
+                role="button"
+                aria-label={title}
+                onClick={() => setEnGrand(true)}
+                onTouchStart={() => {
+                  lache();
+                  appuiLong.current = window.setTimeout(() => setEnGrand(true), 380);
+                }}
+                onTouchMove={lache}
+                onTouchEnd={lache}
+                onTouchCancel={lache}
                 style={{
                   width: "100%",
                   height: "100%",
@@ -582,6 +601,7 @@ function MHero({
                 }}
               />
             )}
+            {enGrand && cover && <AfficheEnGrand source={affiche} src={cover} alt={title} onClose={() => setEnGrand(false)} />}
           </div>
           <div
             style={{
@@ -1591,6 +1611,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
             <Link
               key={r.id}
               href={`/en/anime/${r.id}`}
+              {...previewAnchor(r.id)}
               style={{
                 flex: "0 0 124px",
                 display: "flex",

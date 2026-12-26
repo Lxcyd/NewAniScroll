@@ -38,7 +38,7 @@ variante, on l'ajoute au composant.
   12 px se laissent attraper, même si 4 seulement sont dessinés.
 - `.as-scroller` : la montrer aussi à l'horizontale, et au doigt.
 - Au doigt, une longue liste reçoit `ScrollGrip`, à poser juste après la liste (`as-grip-host`).
-  **Sauf sur la fiche d'un animé : aucune barre au doigt** (Luc, 26/12/2026), ni pour la page ni pour les épisodes.
+  **La page d'une fiche d'animé n'a aucune barre au doigt ; sa liste d'épisodes garde la sienne** (Luc, 26/12/2026).
 - Au doigt, une barre qui fait défiler la page lit `clientY`, **jamais `screenY`** : sur iPhone, `screenY` suit le
   défilement, et 10 px de doigt menaient tout en bas (26/12/2026). `clientY` y saute aussi par moments : le passer
   dans [doigt.ts](../lib/mobile/doigt.ts).
@@ -82,6 +82,16 @@ variante, on l'ajoute au composant.
 ## Panneau du bas
 
 - `Sheet` : même coin arrondi, même poignée, même geste. Un seul geste ferme.
+- **Petit trait du haut** : seulement sur un fond uni. Un panneau qui commence par une image passe `handle={false}` (Luc, 26/12/2026) ; il se tire quand même.
+- Un menu posé en bas qu'on **étire** entre deux hauteurs (studio du profil) : [useTiroir](../lib/mobile/useTiroir.ts). Il suit le doigt, finit en ressort, et sa poignée est une flèche.
+
+## Boutons « Regarder » et « Info »
+
+- **« Regarder » d'abord, « Info » ensuite**, partout (Luc, 26/12/2026).
+
+## Affiche en grand (au doigt)
+
+- [AfficheEnGrand](../components/mobile/AfficheEnGrand.tsx) : grandit depuis sa place et y retourne, coins arrondis tout du long. Plusieurs images à parcourir : [ImageViewer](../components/mobile/ImageViewer.tsx).
 - Garder le composant monté et piloter `open`, sinon il ne joue pas sa sortie.
 
 ## Panneau de droite

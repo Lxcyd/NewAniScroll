@@ -11,6 +11,7 @@ import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBar
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useGel } from "@/lib/mobile/gel";
+import { readMuted, writeMuted } from "@/lib/prefs/previewVolume";
 import { FOIS_DEFAUT, HAUT_DEFAUT, reglageTrailer, reprise, repriseRendue, suisTrailer, type Reglage } from "@/lib/player/trailerSobre";
 
 
@@ -189,7 +190,8 @@ export default function TrailerTile({
   const sonDemande = useRef(0);
   const demandeSon = () => {
     const p = lecteur.current;
-    if (!p || (muetVoulu() && !insiste.current)) return;
+    // L'apercu a son propre reglage, celui de la carte du PC.
+    if (!p || ((auto ? readMuted() : muetVoulu()) && !insiste.current)) return;
     if (sonRefuse() && !insiste.current) return refuseSon();
     sonDemande.current = Date.now();
     couper(p, false);
@@ -350,7 +352,9 @@ export default function TrailerTile({
   }, [gel]);
 
   /* L'apercu : la video part toute seule, muette (le seul depart que Safari accepte
-     sans geste). Sous Economie de donnees, il faut appuyer. */
+     sans geste), et le son est demande des la premiere image (26/12/2026, Luc : « le son
+     devrait etre on »). Refuse, il vient au premier appui sur la video. Sous Economie de
+     donnees, il faut appuyer. */
   useEffect(() => {
     if (!auto || dataSaver || touch === null) return;
     preloadPlayerCode();
@@ -359,6 +363,14 @@ export default function TrailerTile({
     setVeut(true);
   }, [auto, dataSaver, touch]);
   /* Ses deux boutons, ceux de la carte du PC (TrailerStage). */
+  /* Les lumieres suivent la video (26/12/2026, Luc : « comme sur PC ») : la copie part
+     apres la premiere image, jamais avec elle. Si l'iPhone a deja ferme la page pendant une
+     bande-annonce, la vignette eclaire seule (lib/player/trailerSobre). */
+  useEffect(() => {
+    if (!touch || !auto || !lance || !ambiance || reglageTrailer().tuee) return;
+    const t = window.setTimeout(() => setCopieOk(true), 600);
+    return () => window.clearTimeout(t);
+  }, [touch, auto, lance, ambiance]);
   const [boutons, setBoutons] = useState(false);
   const [etat, setEtat] = useState({ pause: false, muet: true });
   useEffect(() => {
@@ -444,7 +456,7 @@ export default function TrailerTile({
             if (saute) p.provider?.setCurrentTime?.(reprend.current - 1);
             reprend.current = 0;
             repriseRendue(ytId);
-            if (!sonDemande.current && !auto) demandeSon();
+            if (!sonDemande.current) demandeSon();
             if (saute) return; // l'image d'apres sera la bonne
           }
           /* TOUT DE SUITE (24/12/2026, Luc : « je veux qu'on voie la video en direct ») : des
@@ -555,7 +567,7 @@ export default function TrailerTile({
        contexte de la fiche (Overview) pour passer SOUS les blocs voisins. */
     <div style={{ position: "relative", width: "100%", ...style }}>
       {halo && poseLumiere(
-        <TrailerGlow ytId={ytId} image={hd.src} live={!touch && arme && copieOk} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />,
+        <TrailerGlow ytId={ytId} image={hd.src} live={(!touch || !!auto) && arme && copieOk} echelle={touch ? 3 : undefined} montrer={lance} allume={ambiance} zoom={zoom} playerRef={lecteur} />,
         lumiere,
       )}
       <div
@@ -656,7 +668,11 @@ export default function TrailerTile({
           </button>
         )}
         {auto && lance && !direct && (
-          <div className="as-apercu-touches" data-on={boutons || etat.pause || undefined} onClick={() => setBoutons((v) => !v)}>
+          <div className="as-apercu-touches" data-on={boutons || etat.pause || undefined} onClick={() => {
+            // Safari a refuse le son au depart : ce premier appui le lui permet.
+            if (sonCoupe && etat.muet && !readMuted()) activeSon();
+            setBoutons((v) => !v);
+          }}>
             <button
               type="button"
               className="as-preview-videobtn"
@@ -677,6 +693,7 @@ export default function TrailerTile({
               aria-label={t(etat.muet ? "player.unmute" : "player.mute")}
               onClick={(e) => {
                 e.stopPropagation();
+                writeMuted(!etat.muet);
                 if (etat.muet) activeSon();
                 else if (lecteur.current) couper(lecteur.current, true);
               }}

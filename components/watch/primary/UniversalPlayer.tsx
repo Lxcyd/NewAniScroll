@@ -241,6 +241,8 @@ type Props = {
   /** La video a decode sa premiere image. La page s'en sert pour lancer ce
    *  qu'elle avait mis en attente derriere le demarrage (les sondes de chips). */
   onFirstFrame?: () => void;
+  /** Ce lecteur ne joue que faute de mieux : la langue n°1 n'existe pas ici (animeHostMemory). */
+  estRepli?: (serverId: string) => boolean;
   /** Le lecteur repond encore mais rien n'arrive (extraction qui traine, aucune
    *  premiere image, erreurs de chargement a repetition). La page s'en sert
    *  pour preparer le lecteur SUIVANT pendant que celui-ci finit ses essais —
@@ -1799,6 +1801,7 @@ export default function UniversalPlayer({
   subtitle,
   onPrepareNextEpisode,
   onFirstFrame,
+  estRepli,
   ambient = true,
   serverId,
   downloadName = "anime.mp4",
@@ -4922,7 +4925,7 @@ export default function UniversalPlayer({
      pas. Lecture au chargement suivant : lib/prefs/animeHostMemory. */
   useEffect(() => {
     if (!videoAUneImage) return;
-    if (serverId && aniListId != null) rememberAnimeHost(aniListId, serverId);
+    if (serverId && aniListId != null) rememberAnimeHost(aniListId, serverId, !!estRepli?.(serverId));
     if (serverId) oublieEchecs(serverId);
     // …et on le DIT a la page : elle retient sa rafale de sondes jusque-la,
     // pour ne pas disputer la bande passante au demarrage qu'on mesure.

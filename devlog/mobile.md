@@ -2,6 +2,25 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Douze retouches de Luc
+
+- **SNK ouvert en VOSTFR avec un compte réglé sur VF.** Deux causes. `lang_pref_order` n'a pas le préfixe `aniscroll:` : il
+  n'a jamais été synchronisé, le téléphone ignorait la préférence. Et le dernier lecteur qui avait marché passait devant la
+  langue n°1. Il ne compte plus que dans cette langue, ou 3 jours quand elle n'existait pas (`r` dans `animeHostMemory`).
+  Un appareil sans réponse attend celle du compte avant d'ouvrir la fenêtre. **Leçon** : une clé sans préfixe ne voyage pas.
+- **Vignettes d'épisodes** : la page de lecture attendait `load`, donc le lecteur vidéo ; 1,2 s au plus maintenant. La fiche
+  chargeait des fonds de 1920 px : 480 px par wsrv, et une source muette 6 s laisse la place à la suivante.
+- **Aperçu à l'appui long** : son demandé à la première image, lumières qui suivent la vidéo (seconde iframe, ×3 au lieu
+  de ×200), coupées si `trailerSobre` a vu la page tuée. À confirmer sur l'iPhone.
+- **Illustrations** : `position: fixed` sur `body` retiré au doigt, images à 1600 px au plus (trois montées à la fois).
+  Le plantage de l'iPhone n'est pas reproductible sur Chrome : cause probable.
+- **Affiche en grand** : la nôtre (`AfficheEnGrand`), celle de l'iPhone ne se règle pas.
+- **Menu du studio** : suit le doigt (`useTiroir`). C'est `top` qui bouge et non `transform` : le bas du menu doit rester
+  au-dessus de la barre.
+- **Carte musique** : `fixed` tant que le pied de page est loin ; son rail prenait sa hauteur en retard.
+- Graphe centré au pixel et flèche en un appui, recommandations à l'appui long, barre des épisodes remise, « Masquer » et
+  « Privé » sur une ligne, « Regarder » avant « Info » dans Découvrir (PC aussi).
+
 ## 2026-12-26 — Pages de test retirées
 
 - `/en/lab/*` (barre, mobile, notifs, trailer) supprimées (Luc), avec le relevé de la barre et la taille de bande-annonce

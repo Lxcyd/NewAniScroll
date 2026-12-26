@@ -29,6 +29,8 @@ import { getPrefetchedEpisodes, prefetchEpisodeList } from "@/lib/watch/episodeP
 import { airedAhead, checkAiredAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
 import { peekLocalEntry } from "@/lib/list/localList";
 import { useTranslation } from "react-i18next";
+import ScrollGrip from "@/components/shared/ScrollGrip";
+import { VIGNETTE_MAX_MS, vignetteEpisode } from "@/lib/images/vignetteEpisode";
 import { useLangueChoisie, useLangues } from "@/lib/watch/useLangues";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 
@@ -666,6 +668,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
         <div
           ref={scrollBoxRef}
           onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
+          className="as-grip-host"
           style={{
             maxHeight,
             overflowY: "auto",
@@ -728,6 +731,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
             />
           )}
         </div>
+        <ScrollGrip target={scrollBoxRef} />
         </>
       )}
       </>
@@ -1228,11 +1232,13 @@ function EpisodeThumb({
   locked: boolean;
   vu: boolean;
 }) {
+  const touch = useTouchUI();
   // Ordered list of URLs to try. Skip duplicates so we don't retry the
   // same broken url twice.
   const sources = useMemo(() => {
     const out: string[] = [];
-    const push = (u: string | null | undefined) => {
+    const push = (brute: string | null | undefined) => {
+      const u = brute && touch ? vignetteEpisode(brute) : brute;
       if (u && !out.includes(u)) out.push(u);
     };
     push(ep.img);
@@ -1245,6 +1251,7 @@ function EpisodeThumb({
     push(info.coverImage?.large);
     return out;
   }, [
+    touch,
     ep.img,
     ep.number,
     imagePool,
@@ -1256,6 +1263,16 @@ function EpisodeThumb({
   const [idx, setIdx] = useState(0);
   const src = sources[idx];
   const cache = useCacheSpoiler();
+  /* Une source muette laissait la ligne vide sans jamais echouer : la suivante. */
+  const image = useRef<HTMLImageElement>(null);
+  const reste = idx < sources.length - 1;
+  useEffect(() => {
+    if (!touch || !reste) return;
+    const t = window.setTimeout(() => {
+      if (image.current && !image.current.complete) setIdx((i) => i + 1);
+    }, VIGNETTE_MAX_MS);
+    return () => window.clearTimeout(t);
+  }, [touch, reste, src]);
 
   return (
     <div style={tStyles.epThumb}>
@@ -1265,6 +1282,7 @@ function EpisodeThumb({
           // Re-key on src so a fresh <img> mounts for each fallback —
           // avoids the previous broken state lingering.
           key={src}
+          ref={image}
           src={src}
           alt=""
           style={{
@@ -1272,7 +1290,8 @@ function EpisodeThumb({
             objectFit: "cover",
             filter: cache(vu) ? "blur(14px)" : undefined,
           }}
-          loading="lazy"
+          /* Au doigt, seules les lignes visibles et leurs voisines sont montees : rien a differer. */
+          loading={touch ? "eager" : "lazy"}
           decoding="async"
           onError={(e) => {
             /* Pool images come from the fanart CF proxy, which 429s once the

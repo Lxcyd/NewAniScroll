@@ -76,6 +76,8 @@ export function useAboveFooter(): (el: HTMLDivElement | null) => void {
       const foot = feet[feet.length - 1];
       const h = foot ? Math.round(foot.getBoundingClientRect().top - rail.getBoundingClientRect().top) : 0;
       if (h > 0 && rail.offsetHeight !== h) rail.style.height = `${h}px`;
+      /* Dans la scene du studio, `fixed` se placerait par rapport au cadre transforme. */
+      rail.toggleAttribute("data-loin", near.current === false && !el.closest(".as-stage.is-fixed"));
       if (lifted.current) {
         lifted.current = 0;
         el.style.marginBottom = "";
@@ -123,7 +125,9 @@ export function useAboveFooter(): (el: HTMLDivElement | null) => void {
           near.current = seen[seen.length - 1]?.isIntersecting ?? true;
           update();
         },
-        { rootMargin: "0px 0px 200px 0px" },
+        /* Au doigt, un ecran d'avance : la case passe de fixe a collante avant que le pied
+           de page n'arrive sous elle. */
+        { rootMargin: window.innerWidth < 1024 ? "0px 0px 100% 0px" : "0px 0px 200px 0px" },
       );
       io.observe(footer);
     }

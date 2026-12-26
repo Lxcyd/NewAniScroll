@@ -219,6 +219,8 @@ flowchart LR
 | [Discussion plein écran](../../components/watch/party/FullscreenChat.tsx) | lecture à plusieurs | à revoir |
 | [Émojis](../../components/watch/party/EmojiButton.tsx) | lecture à plusieurs | vu |
 | [Serveur, langue, couleur](../../components/settings/Reglages.tsx) | réglages | vu |
+| [Couleur libre](../../components/settings/Apparence.tsx) | réglages, apparence | à revoir |
+| [Choix d'une ligne de réglage](../../components/settings/Lignes.tsx) | réglages | à revoir |
 
 ## Redirections
 

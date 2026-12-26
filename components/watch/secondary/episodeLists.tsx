@@ -2,6 +2,7 @@ import Skeleton from "react-loading-skeleton";
 import { PageBackButton } from "@/components/fiche/PageCloseButton";
 import Image from "next/image";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
+import { vignetteEpisode } from "@/lib/images/vignetteEpisode";
 import { formatNextEpDate } from "@/lib/anime/watchCta";
 import Link from "next/link";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
@@ -382,14 +383,19 @@ function ProgressBar({
 function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
   const [loaded, setLoaded] = useState(false);
   // Sur telephone, apres le lecteur : la plaque respire jusque-la (lib/ui/afterLoad).
-  const ok = useAfterLoad();
+  const ok = useAfterLoad(1200);
+  const touch = useTouchUI();
+  /* L'image reduite ne repond pas : l'originale, puis la plaque cesse de respirer. */
+  const [rate, setRate] = useState(0);
+  useEffect(() => setRate(0), [src]);
   return (
     <>
       {/* Sous l'image, pas a la place : elle s'efface par-dessus la plaque, sans
           le vide d'une frame entre les deux. */}
-      {!loaded && <div className="as-epskel absolute inset-0 rounded-lg" />}
-      {ok && <Image
-        src={src}
+      {!loaded && <div className={`${rate > 1 ? "bg-white/[0.04]" : "as-epskel"} absolute inset-0 rounded-lg`} />}
+      {ok && rate < 2 && <Image
+        key={rate}
+        src={touch && !rate ? vignetteEpisode(src) : src}
         alt=""
         draggable={false}
         /* La taille REELLE de la vignette, pas celle de la source. Le panneau
@@ -404,6 +410,7 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
            cette taille la difference ne se voit pas. */
         quality={60}
         onLoad={() => setLoaded(true)}
+        onError={() => setRate((n) => n + 1)}
         /* AUCUN filtre ici, et c'est la regle : un `filter` promeut l'image sur
            sa propre couche, que le navigateur rasterise une fois puis ETIRE
            pendant le `scale` du survol — l'image partait floue et ne redevenait

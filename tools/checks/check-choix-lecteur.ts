@@ -17,6 +17,7 @@ async function main() {
   const { memoriseChoix } = await import("../../lib/watch/earlyPick");
   const { serveurAnticipe, EARLY_SOURCE_SCRIPT } = await import("../../lib/watch/earlySource");
   const { getAnimeServer, setAnimeServer } = await import("../../lib/prefs/animeServerPref");
+  const { setAnimeLang } = await import("../../lib/prefs/animeLangPref");
   const { getAnimeHost, rememberAnimeHost } = await import("../../lib/prefs/animeHostMemory");
   const { shouldShowServer } = await import("../../lib/watch/serverVisibility");
   const { candidats } = await import("../../lib/tele/source");
@@ -36,7 +37,7 @@ async function main() {
   };
   /** Ce que la page retient, puis les trois reponses, qui doivent etre la meme. */
   const ouvre = (dispo: Dispo = null) => {
-    const ordre = getEffectiveLangOrder();
+    const ordre = getEffectiveLangOrder(21);
     const liste: string[] = [];
     for (let s; (s = pickServerForLangs(ordre, { failed: new Set(liste), sansInterdits: true })); ) liste.push(s);
     memoriseChoix(liste);
@@ -85,6 +86,30 @@ async function main() {
   est(ouvre(), "voiranime-vidmoly", "Auto : celui qui a marche la derniere fois");
   regle({ auto: false, ordre: ["animesama"] });
   est(ouvre(), "animesama-ansembed", "un ordre choisi passe devant ce souvenir");
+  magasin.delete("aniscroll:animeHost");
+
+  // SNK, 26/12/2026 : un VOSTFR lance une fois ne passe plus devant la VF preferee.
+  rememberAnimeHost(21, "voiranime-vidmoly-vo");
+  regle({});
+  est(ouvre(), "frembed", "le souvenir d'un VOSTFR ne bat pas la VF en premier");
+  rememberAnimeHost(21, "voiranime-vidmoly-vo", true);
+  est(ouvre(), "voiranime-vidmoly-vo", "sauf si la VF n'existait pas");
+  const vieux = JSON.parse(magasin.get("aniscroll:animeHost")!);
+  vieux[21].at -= 4 * 86_400_000;
+  magasin.set("aniscroll:animeHost", JSON.stringify(vieux));
+  est(ouvre(), "frembed", "et la VF est redemandee au bout de trois jours");
+  rememberAnimeHost(21, "voiranime-vidmoly-vo", true);
+  est(ouvre(), "voiranime-vidmoly-vo", "un repli confirme se redate");
+  setLangOrder(["vo", "vf", "multi"]);
+  rememberAnimeHost(21, "voiranime-vidmoly-vo");
+  est(ouvre(), "voiranime-vidmoly-vo", "VOSTFR en premier : le souvenir compte");
+  setLangOrder(["vf", "vo", "multi"]);
+  setAnimeServer(21, "voiranime-vidmoly-vo");
+  est(ouvre(), "voiranime-vidmoly-vo", "un lecteur choisi a la main reste prioritaire");
+  magasin.delete("aniscroll:animeServer");
+  setAnimeLang(21, "vo");
+  est(ouvre(), "voiranime-vidmoly-vo", "comme la langue choisie sur la fiche");
+  magasin.delete("aniscroll:animeLang");
   magasin.delete("aniscroll:animeHost");
 
   regle({ interdits: L.LECTEURS.map((l) => l.id) });

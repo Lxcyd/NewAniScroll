@@ -163,7 +163,7 @@ const MIN_SCALE = 0.01;
  * graphe n'y est pas »). Une franchise de trois rangs tombait a 0,3 dans les
  * 358 px d'un telephone : des titres de 4 px. On ne descend donc pas sous cette
  * echelle au cadrage ; on vise la carte de la fiche, et le reste s'explore. Le
- * bouton ↻ garde la vue d'ensemble.
+ * bouton ↻ y ramene ; la franchise entiere se voit en dezoomant.
  */
 const TOUCH_READ_SCALE = 0.88;
 /** Le doigt a glisse : en dessous, c'est encore un appui. */
@@ -1074,8 +1074,6 @@ export default function RelationsGraph({
    * change of franchise, whose ids the old view means nothing about.
    */
   const touchedView = useRef(false);
-  /** Au doigt, ↻ alterne entre la vue lisible et la franchise entiere. */
-  const overview = useRef(false);
   /**
    * The card the view is held onto across a re-layout, with the screen position
    * it had. Whichever one is nearest the middle of the box — see the effect.
@@ -1539,14 +1537,12 @@ export default function RelationsGraph({
     const here = nodes.find((n) => n.id === currentId);
     if (!touch || whole.scale >= TOUCH_READ_SCALE || !here) return whole;
     const s = TOUCH_READ_SCALE;
-    /* Centre sur la carte, sans montrer de vide au-dela du plateau ; un plateau
-       plus petit que la boite dans un sens y reste centre. */
-    const along = (box: number, board: number, at: number) =>
-      board * s <= box ? (box - board * s) / 2 : Math.min(0, Math.max(box - board * s, box / 2 - at * s));
+    /* Le milieu de la carte au milieu de la boite, exactement (26/12/2026, Luc), meme si un
+       bord du plateau laisse alors du vide : retenue a ce bord, elle etait decentree. */
     return {
       scale: s,
-      x: along(boxW, boardW, here.x + PAD + here.w / 2),
-      y: along(boxH, boardH, here.y + PAD + here.h / 2),
+      x: boxW / 2 - (here.x + PAD + here.w / 2) * s,
+      y: boxH / 2 - (here.y + PAD + here.h / 2) * s,
     };
   };
 
@@ -1627,7 +1623,6 @@ export default function RelationsGraph({
     setScale(v.scale);
     setOffset({ x: v.x, y: v.y });
     touchedView.current = false;
-    overview.current = false;
     viewport.current = { w: box.clientWidth, h: box.clientHeight };
     // `frame` lit `nodes`, dont `width` et `height` sont la signature.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2215,10 +2210,9 @@ export default function RelationsGraph({
     const box = canvasRef.current;
     if (!box || !width || !height) return;
     stopGlide();
-    overview.current = touch && !overview.current;
-    const v = overview.current
-      ? fitView(box.clientWidth, box.clientHeight, width + PAD * 2, height + PAD * 2)
-      : frame(box.clientWidth, box.clientHeight);
+    /* Un appui, une seule vue : celle du depart (26/12/2026, Luc ; elle alternait au doigt
+       avec la franchise entiere). */
+    const v = frame(box.clientWidth, box.clientHeight);
     setScale(v.scale);
     setOffset({ x: v.x, y: v.y });
     // The button's whole job is a clean slate, so the framing goes back to
@@ -2758,6 +2752,7 @@ export default function RelationsGraph({
           return (
             <Card
               key={n.id}
+              data-ici={n.current ? "" : undefined}
               {...(n.manga
                 ? null
                 : {

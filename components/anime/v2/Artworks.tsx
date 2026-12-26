@@ -8,7 +8,8 @@ import { useWallhaven } from "@/lib/hooks/useWallhaven";
 import { byQuality } from "@/lib/images/artQuality";
 import styles from "./styles.module.css";
 import { useTranslation } from "react-i18next";
-import { useFanartProxyDown, resolveFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { useFanartProxyDown, originalFanartUrl, resolveFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { unwrapWsrv, wsrvUrl } from "@/lib/images/imgProxy";
 
 type Props = {
   /** AniList id — the gallery rows are fetched on mount (i.e. on tab click)
@@ -176,6 +177,10 @@ export default function Artworks({
       if (e.key === "Escape") setLightbox(null);
     };
     window.addEventListener("keydown", onKey);
+    /* Au doigt, rien a figer : lib/mobile/dialogLock retient deja la page. `position: fixed` la
+       ramenait en haut puis la remettait d'un coup, sous la fiche ouverte (26/12/2026, Luc :
+       « ca fait completement bugger la page »). */
+    if (touch) return () => window.removeEventListener("keydown", onKey);
 
     const scrollY = window.scrollY;
     const html = document.documentElement;
@@ -210,7 +215,7 @@ export default function Artworks({
       // Restore scroll position — `position: fixed` resets it to 0.
       window.scrollTo(0, scrollY);
     };
-  }, [lightbox]);
+  }, [lightbox, touch]);
 
   if (augmented.length === 0) {
     return (
@@ -364,7 +369,7 @@ export default function Artworks({
 
       {lightbox && touch && (
         <ImageViewer
-          images={visible.map((a) => ({ src: resolveFanartSrc((a as any).fullUrl || a.url, proxyDown) as string, alt: typeLabel(a.type) }))}
+          images={visible.map((a) => ({ src: tailleEcran(resolveFanartSrc((a as any).fullUrl || a.url, proxyDown) as string), alt: typeLabel(a.type) }))}
           index={Math.max(0, visible.findIndex((a) => ((a as any).fullUrl || a.url) === lightbox))}
           onClose={() => setLightbox(null)}
           onError={onFanartError}
@@ -398,6 +403,15 @@ export default function Artworks({
       )}
     </>
   );
+}
+
+/* Trois images sont montees a la fois : en taille reelle (jusqu'a 5120 px, ~60 Mo chacune une fois
+   decodee), l'iPhone fermait la page. 1600 px suffisent a zoomer sur un telephone. */
+function tailleEcran(url: string): string {
+  if (/^https:\/\/image\.tmdb\.org\/t\/p\/original\//.test(url)) return url.replace("/original/", "/w1280/");
+  // Fanart : 1920 px au plus, deja compressee par notre proxy.
+  if (originalFanartUrl(url) || unwrapWsrv(url)) return url;
+  return wsrvUrl(url, 1600) ?? url;
 }
 
 const aStyles: Record<string, CSSProperties> = {

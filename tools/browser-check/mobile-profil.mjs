@@ -114,6 +114,12 @@ async function apercu(t, v) {
     await dors(140);
     hauteurs.push(await t.lis("[Math.round(document.querySelector('.as-music-corner').getBoundingClientRect().bottom),Math.round([...document.querySelectorAll('footer')].pop().getBoundingClientRect().top)]"));
   }
+  /* La page grandit pendant qu'on descend, sans que le script ait eu le temps de suivre. */
+  await t.lis("(scrollTo({top:300,behavior:'instant'}),0)");
+  await dors(500);
+  const carte = await t.lis(`new Promise(ok=>{const r=document.querySelector('.as-music-rail'),c=document.querySelector('.as-music-corner'),a=Math.round(c.getBoundingClientRect().bottom);r.style.height='500px';requestAnimationFrame(()=>ok([a,Math.round(c.getBoundingClientRect().bottom)]))})`);
+  v("la carte musique reste a l'ecran quand son rail est en retard", carte[0] === carte[1], carte);
+  await t.lis("(dispatchEvent(new Event('resize')),0)");
   v("la carte musique ne passe jamais sur le pied de page", hauteurs.every(([b, f]) => b <= f + 1), hauteurs.filter(([b, f]) => b > f + 1));
   v("et rien ne la replace par script", (await t.lis("window.__m")) === 0, await t.lis("window.__m"));
   await dors(600);
@@ -220,6 +226,25 @@ async function menus(t, v) {
     await dors(600);
     const fin = await t.ou(".as-studio-grip");
     v("glisser vers le bas le reduit", Math.abs(fin.y - g.y) < 2, [fin.y, g.y]);
+    // Il suit le doigt, puis finit sa course en ressort (26/12/2026).
+    const haut = () => t.lis("document.querySelector('.as-scene-ui-left').getBoundingClientRect().top");
+    const repos = await haut();
+    await t.doigt("touchStart", [[g.x, g.y]]);
+    for (const d of [20, 60, 100]) { await t.doigt("touchMove", [[g.x, g.y - d]]); await dors(30); }
+    const suivi = repos - (await haut());
+    v("le menu suit le doigt", suivi > 70 && suivi < 105, suivi);
+    await photo(t, `studio-${t.w}-tire`);
+    await t.lis("(window.__h=[],(function f(){window.__h.push(document.querySelector('.as-scene-ui-left').getBoundingClientRect().top);window.__h.length<60&&requestAnimationFrame(f)})(),0)");
+    for (const d of [150, 210]) { await t.doigt("touchMove", [[g.x, g.y - d]]); await dors(30); }
+    await t.doigt("touchEnd", []);
+    await dors(1100);
+    const pas = await t.lis("new Set(window.__h.map(Math.round)).size");
+    v("il monte en plusieurs images, pas d'un coup", pas > 8, pas);
+    v("et reste grand", (await haut()) < repos - 150 && await t.lis("document.querySelector('.as-scene-ui-left').hasAttribute('data-tall')&&!document.querySelector('.as-scene-ui-left').style.top"));
+    const tete = await t.ou(".as-studio-head");
+    await t.glisse(tete.x, tete.y, tete.x, tete.y + 90, 90);
+    await dors(1000);
+    v("un petit geste vif sur l'en-tete le redescend", Math.abs((await haut()) - repos) < 2, [await haut(), repos]);
   }
   await t.touche(par("/^\\s*Cancel/"));
   v("Annuler rend le profil", await t.attends("!document.querySelector('.as-scene-ui-left')", 6000));

@@ -124,6 +124,8 @@ export const PANNEAUX = [
   ["Discussion plein écran", "components/watch/party/FullscreenChat.tsx", "lecture à plusieurs"],
   ["Émojis", "components/watch/party/EmojiButton.tsx", "lecture à plusieurs"],
   ["Serveur, langue, couleur", "components/settings/Reglages.tsx", "réglages"],
+  ["Couleur libre", "components/settings/Apparence.tsx", "réglages, apparence"],
+  ["Choix d'une ligne de réglage", "components/settings/Lignes.tsx", "réglages"],
 ];
 
 /** Ce qui a ete regarde. Une cle absente = a revoir. */

@@ -23,7 +23,7 @@
 
 import SERVERS from "@/lib/servers";
 import { readStore, writeStore, putRecent } from "./animeKeyedStore";
-import { dansSaLangue } from "./animeLangPref";
+import { dansSaLangue, getAnimeLang, langueDuLecteur } from "./animeLangPref";
 import { estInterdit, ordreChoisi } from "./lecteursPref";
 
 const KEY = "aniscroll:animeHost";
@@ -33,7 +33,11 @@ const MAX = 200;
    suivre un souvenir. */
 const MAX_AGE_MS = 30 * 24 * 3600_000;
 
-type Entry = { s: string; at: number };
+/* Joue faute de mieux : la VF peut arriver entre-temps, on la redemande au bout de trois jours. */
+const REPLI_MS = 3 * 24 * 3600_000;
+
+/** `r` : lecteur de repli, la langue preferee n'existait pas pour cet anime ce jour-la. */
+type Entry = { s: string; at: number; r?: 1 };
 type Store = Record<string, Entry>;
 
 const read = (): Store => readStore<Entry>(KEY);
@@ -55,19 +59,37 @@ export function getAnimeHost(aniId: string | number | null | undefined): string 
   }
   // Un ordre choisi passe avant ce souvenir ; un interdit n'en est pas un.
   if (estInterdit(e.s) || ordreChoisi().length) return "";
+  /* Un souvenir ne passe pas devant la langue preferee (26/12/2026, Luc : SNK ouvert en VOSTFR
+     alors qu'il a mis la VF en premier). Regle recopiee dans lib/watch/earlySource. */
+  const premiere = getAnimeLang(aniId) ? "" : premiereLangue();
+  if (premiere && langueDuLecteur(e.s) !== premiere && !(e.r && Date.now() - e.at < REPLI_MS)) return "";
   return dansSaLangue(aniId, e.s);
+}
+
+/** La langue classee n°1, ou "" si on n'a jamais repondu. */
+function premiereLangue(): string {
+  try {
+    const o = JSON.parse(localStorage.getItem("lang_pref_order") || "null");
+    return Array.isArray(o) ? String(o[0] || "") : "";
+  } catch {
+    return "";
+  }
 }
 
 /** Appele quand un lecteur a livre sa premiere image pour cet anime. */
 export function rememberAnimeHost(
   aniId: string | number | null | undefined,
   serverId: string,
+  /** La langue preferee n'existe pas pour cet anime. */
+  repli = false,
 ): void {
   if (typeof window === "undefined" || aniId == null || !serverId) return;
   if (!isKnownServer(serverId)) return;
   const store = read();
   const key = String(aniId);
-  if (store[key]?.s === serverId) return; // rien de neuf : pas d'ecriture
-  putRecent(store, key, { s: serverId, at: Date.now() }, MAX);
+  const deja = store[key];
+  // Rien de neuf : pas d'ecriture (un repli perime se redate).
+  if (deja?.s === serverId && !!deja.r === repli && !(repli && Date.now() - deja.at > REPLI_MS)) return;
+  putRecent(store, key, { s: serverId, at: Date.now(), ...(repli ? { r: 1 as const } : {}) }, MAX);
   write(store);
 }

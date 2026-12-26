@@ -102,6 +102,7 @@ import LayoutThumb from "@/components/profile/LayoutThumb";
 import BadgePicker from "@/components/profile/BadgePicker";
 import Sheet from "@/components/mobile/Sheet";
 import { isTouchUI, useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useTiroir } from "@/lib/mobile/useTiroir";
 import StudioTour, { type TourScope } from "@/components/profile/StudioTour";
 import { FEATURED_MAX } from "@/components/profile/FeaturedBadges";
 import BadgeDefs from "@/components/profile/badges/BadgeDefs";
@@ -1080,12 +1081,10 @@ export default function BannerStudio({
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [frameSortOpen, touch]);
-  /* TELEPHONE ET TABLETTE EN HAUTEUR : le menu occupe la moitie basse. Sa
-     poignee (appui, ou glisser vers le haut / le bas) l'agrandit par-dessus le
-     profil. Le clavier le fait monter de lui-meme, au-dessus des touches. */
+  /* TELEPHONE ET TABLETTE EN HAUTEUR : le menu occupe la moitie basse. Il
+     s'etire au doigt par sa poignee ou son en-tete, par-dessus le profil
+     (lib/mobile/useTiroir) ; un appui sur la poignee fait pareil. Le clavier le fait monter de lui-meme, au-dessus des touches. */
   const [menuTall, setMenuTall] = useState(false);
-  const gripFrom = useRef<number | null>(null);
-  const gripDrag = useRef(-1e4);
   const menuBox = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const vv = window.visualViewport;
@@ -5164,6 +5163,8 @@ export default function BannerStudio({
     setBarMusic(false);
   }, [footGroup]);
 
+  // Avant toute sortie : c'est un hook.
+  const basculeMenu = useTiroir(menuBox, { ouvert: open && !mini && !!scope && touch, grand: menuTall, setGrand: setMenuTall, bas: "--as-scene-menu-top", haut: "--as-scene-top", prise: ".as-studio-grip, .as-studio-head" });
   if (!open) return null;
 
   /* Ce que l'aperçu montre : le brouillon dès qu'il a quelque chose, sinon la
@@ -6011,22 +6012,11 @@ export default function BannerStudio({
                   className="as-studio-grip"
                   aria-expanded={menuTall}
                   aria-label={t(menuTall ? "profile.studioMenuSmaller" : "profile.studioMenuBigger")}
-                  onClick={(e) => {
-                    /* Le clic qui suit un glisser basculerait une seconde fois. */
-                    if (e.timeStamp - gripDrag.current > 350) setMenuTall((o) => !o);
-                  }}
-                  onPointerDown={(e) => {
-                    gripFrom.current = e.clientY;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }}
-                  onPointerUp={(e) => {
-                    const dy = gripFrom.current == null ? 0 : e.clientY - gripFrom.current;
-                    gripFrom.current = null;
-                    if (Math.abs(dy) < 14) return;
-                    gripDrag.current = e.timeStamp;
-                    setMenuTall(dy < 0);
-                  }}
-                />
+                  onClick={basculeMenu}
+                >
+                  <i />
+                  <i />
+                </button>
               ) : null}
               <div className="as-studio-head relative z-10 flex items-center gap-3 border-b border-white/[0.07] px-4 py-3.5">
                 {/* L'onglet Couleur n'a rien à chercher : ses couleurs tiennent

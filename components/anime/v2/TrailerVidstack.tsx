@@ -164,9 +164,10 @@ function VolumePartage() {
   }, [player]);
 
   useEffect(() => {
-    if (!touche.current) return;
+    // Au doigt, le muet vient souvent du refus de Safari : il ne vaut pas pour les episodes.
+    if (!touche.current || volumeDuTelephone()) return;
     try {
-      if (!volumeDuTelephone()) localStorage.setItem("aniscroll:volume", String(Math.min(1, Math.max(0, volume))));
+      localStorage.setItem("aniscroll:volume", String(Math.min(1, Math.max(0, volume))));
       localStorage.setItem("aniscroll:muted", muted ? "1" : "0");
     } catch {
       /* best-effort */

@@ -51,7 +51,7 @@
  * ne peut pas faire mieux sans deviner.
  *
  * Ce fichier lit donc des cles ecrites ailleurs. Leur FORME est un contrat :
- * animeHost `{aniId:{s,at}}`, earlyPick `{order,lang,at}`, frembedCatalog
+ * animeHost `{aniId:{s,at,r?}}` (r : repli, cf. animeHostMemory), earlyPick `{order,lang,at}`, frembedCatalog
  * `{ids,at}`. Les changer sans toucher ici ferait retomber le script dans son
  * abstention silencieuse — pas de panne, juste la lenteur qui revient.
  */
@@ -181,7 +181,9 @@ export function serveurAnticipe(
     if (exc && typeof exc === "object" && exc[aniId] && !absent(String(exc[aniId])) && bonne(String(exc[aniId]))) return String(exc[aniId]);
     const choisis = ordreChoisi().length > 0;
     const hote = lis("aniscroll:animeHost")?.[aniId];
-    if (!choisis && hote?.s && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s)) && bonne(String(hote.s))) return String(hote.s);
+    const premiere = voulue ? "" : lis("lang_pref_order")?.[0] || "";
+    const suit = !premiere || LANGUES[hote?.s] === premiere || (!!hote?.r && Date.now() - hote.at < 259200000);
+    if (!choisis && hote?.s && suit && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s)) && bonne(String(hote.s))) return String(hote.s);
     const ordreBrut = localStorage.getItem("lang_pref_order") || "null";
     const ordre = lis("lang_pref_order");
     if (!voulue && !choisis && !getLecteurs().interdits.length && (!Array.isArray(ordre) || !ordre.length)) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
@@ -224,8 +226,8 @@ function ok(x){return !!(D&&((D.ok&&D.ok.indexOf(x)>=0)||(D.probable&&D.probable
 if(!s){try{var a=JSON.parse(localStorage.getItem("aniscroll:animeServer")||"{}");
 if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}if(ab(s)||hl(s))s="";}
 if(!s&&!np){try{var h=JSON.parse(localStorage.getItem("aniscroll:animeHost")||"{}");
-var he=h&&h[aniId];
-if(he&&he.s&&Date.now()-(he.at||0)<2592000000&&!ab(he.s)&&!hl(he.s))s=he.s;}catch(e){}}
+var he=h&&h[aniId],pl="";if(!al)pl=(JSON.parse(localStorage.getItem("lang_pref_order")||"null")||[])[0]||"";
+if(he&&he.s&&(!pl||L[he.s]===pl||(he.r&&Date.now()-he.at<259200000))&&Date.now()-(he.at||0)<2592000000&&!ab(he.s)&&!hl(he.s))s=he.s;}catch(e){}}
 if(!s){var ordreBrut=null,order=null;
 try{ordreBrut=localStorage.getItem("lang_pref_order")||"null";
 order=JSON.parse(ordreBrut);}catch(e){}

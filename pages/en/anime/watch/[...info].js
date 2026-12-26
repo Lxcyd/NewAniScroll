@@ -504,7 +504,7 @@ export default function Watch({
      load by the app-level <SessionProvider> and kept across SPA navigation. It
      is null for the first paint of a cold load, so anything reading it must
      tolerate that (they all do: modals, list buttons and effects). */
-  const { data: sessions } = useSession();
+  const { data: sessions, status: etatSession } = useSession();
   const showAdult = useShowAdultReady();
 
   // ── Client-hydratable metadata ────────────────────────────────────────
@@ -726,6 +726,8 @@ export default function Watch({
      bien apres l'effet qui le calcule. */
   const sansVfRef = useRef(null);
   const [langModalOpen, setLangModalOpen] = useState(false);
+  /** Aucun ordre de langues sur cet appareil : le compte en a peut-etre un (effet plus bas). */
+  const [langInconnue, setLangInconnue] = useState(false);
 
   const markConfirmed = useCallback((id) => {
     setConfirmedServers((prev) => {
@@ -1180,7 +1182,7 @@ export default function Watch({
     // et on ne touche a rien pour CE chargement.
     const langOrder = getEffectiveLangOrder(aniId);
     langOrderRef.current = langOrder;
-    if (!getLangOrder()) setLangModalOpen(true);
+    if (!getLangOrder()) setLangInconnue(true);
     // Un serveur explicitement epingle (Reglages > lecteur par defaut) reste
     // prioritaire sur le classement de langues : c'est un choix plus precis.
     // Sinon on demarre sur le plus rapide de la langue n°1 — la sonde corrigera
@@ -1293,6 +1295,47 @@ export default function Watch({
       setActiveServer(pref);
     }
   }, [confirmedServers, activeServer]);
+
+  /* L'ordre des langues vient d'etre connu : le meilleur lecteur de cet ordre, tout de suite. */
+  const suisLangues = (order) => {
+    langOrderRef.current = order;
+    setLangInconnue(false);
+    setLangModalOpen(false);
+    if (preferredServerRef.current) return; // serveur epingle : il gagne
+    const langue = (id) => getServer(id)?.lang;
+    const best =
+      pickServerForLangs(order, { confirmed: confirmedServers, failed: failedServers, deprioriser: sansVfRef.current }) ||
+      pickServerForLangs(order, { failed: failedServers, deprioriser: sansVfRef.current });
+    // Des copies confirmees, mais aucune dans la langue n°1 : elle n'est peut-etre pas encore sondee.
+    const vise = pickServerForLangs(order, { failed: failedServers, deprioriser: sansVfRef.current });
+    const choix = best && vise && langue(best) !== langue(vise) ? vise : best;
+    if (choix && langue(choix) !== langue(activeServer)) setActiveServer(choix);
+  };
+  const suisLanguesRef = useRef(suisLangues);
+  suisLanguesRef.current = suisLangues;
+  /* TELEPHONE NEUF, COMPTE DEJA REGLE (26/12/2026, Luc) : l'ordre arrive avec le compte, quelques
+     secondes apres la page. On ne pose la question que si le compte n'en a pas. */
+  useEffect(() => {
+    if (!langInconnue || etatSession === "loading") return;
+    let t = 0;
+    const lis = () => {
+      const order = getLangOrder();
+      if (order) suisLanguesRef.current(order);
+      return !!order;
+    };
+    const demande = () => {
+      if (!lis()) setLangModalOpen(true);
+    };
+    if (etatSession !== "authenticated" || window.__aniscrollCloudPulled) return void demande();
+    t = window.setTimeout(demande, 12_000);
+    window.addEventListener("aniscroll:languesRecues", lis);
+    window.addEventListener("aniscroll:cloudPullDone", demande);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("aniscroll:languesRecues", lis);
+      window.removeEventListener("aniscroll:cloudPullDone", demande);
+    };
+  }, [langInconnue, etatSession]);
 
   // Safety net: if the active server ends up confirmed-failed (and is NOT in
   // the confirmed set), jump to the first confirmed server so the user is
@@ -3419,6 +3462,14 @@ export default function Watch({
               prewarmNext(server.id);
             }}
             onPrepareNextEpisode={() => prepareEpisode(nextEp?.number)}
+            estRepli={(id) => {
+              /* La langue n°1 n'existe pas pour cet episode : le souvenir de ce lecteur vaut. */
+              const premiere = langOrderRef.current?.[0];
+              if (!premiere || getServer(id)?.lang === premiere) return false;
+              if (sansVfRef.current?.includes(premiere)) return true;
+              const absents = new Set([...(dispoConnue(aniId, epiNumber, dub ? "dub" : "sub")?.absent || []), ...triedFailedRef.current, ...failedServers.keys()]);
+              return SERVERS.filter((s) => s.lang === premiere && lisibleIci(s)).every((s) => absents.has(s.id));
+            }}
             onFirstFrame={() => {
               premiereImageRef.current = true;
               const [ani, ep] = episodeCourantRef.current || [];
@@ -3652,22 +3703,7 @@ export default function Watch({
       {langModalOpen && (
         <LangPreferenceModal
           open={langModalOpen}
-          onSave={(order) => {
-            langOrderRef.current = order;
-            setLangModalOpen(false);
-            if (preferredServerRef.current) return; // serveur epingle : il gagne
-            const best =
-              pickServerForLangs(order, {
-                confirmed: confirmedServers,
-                failed: failedServers,
-                deprioriser: sansVfRef.current,
-              }) ||
-              pickServerForLangs(order, {
-                failed: failedServers,
-                deprioriser: sansVfRef.current,
-              });
-            if (best) setActiveServer(best);
-          }}
+          onSave={(order) => suisLangues(order)}
         />
       )}
 

@@ -17,7 +17,7 @@ const ListEditor = dynamic(() => import("@/components/shared/listEditor"), { ssr
 /**
  * L'appui long sur un anime, au doigt : la carte du PC, montee du bas de l'ecran
  * (24/12/2026, Luc : « la meme interface »). Meme contenu (PreviewBody), la
- * bande-annonce qui part seule et sans le son, et les lumieres d'ambiance sur le bord
+ * bande-annonce qui part seule, et les lumieres d'ambiance sur le bord
  * haut du panneau, le seul par ou elles puissent sortir.
  */
 export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: () => void }) {
@@ -67,6 +67,7 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
         onExited={() => vue === "fini" && onClosed()}
         label={title || t("preview.moreInfo")}
         bareHeader
+        handle={false}
         contentClassName="as-apercu"
         behind={<div ref={setLumiere} className="as-apercu-lumiere" aria-hidden />}
       >

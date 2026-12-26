@@ -46,7 +46,9 @@ function whenLoaded(): Promise<void> {
   return waiting;
 }
 
-export function useAfterLoad(): boolean {
+/** `maxMs` : `load` attend tout, lecteur video compris. Sur iPhone il pouvait ne jamais venir, et
+    les vignettes d'episodes avec lui (26/12/2026, Luc). */
+export function useAfterLoad(maxMs?: number): boolean {
   // `ready` est faux à l'hydratation (rendu identique au serveur), vrai pour
   // une page ouverte ensuite dans le site : pas d'image qui clignote.
   const [ok, setOk] = useState(() => ready);
@@ -54,10 +56,12 @@ export function useAfterLoad(): boolean {
     if (ready) return setOk(true);
     let live = true;
     whenLoaded().then(() => live && setOk(true));
+    const t = maxMs ? window.setTimeout(() => setOk(true), maxMs) : 0;
     return () => {
       live = false;
+      window.clearTimeout(t);
     };
-  }, []);
+  }, [maxMs]);
   return ok;
 }
 

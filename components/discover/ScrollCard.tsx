@@ -248,16 +248,8 @@ function ScrollCard({
             </div>
           )}
 
-          {/* Action row: Info + Watch */}
+          {/* Regarder puis Info, comme partout (26/12/2026, Luc). */}
           <div className={styles.actions}>
-            <Link
-              href={`/en/anime/${anime.id}`}
-              className={styles.actionInfo}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <InformationCircleIcon style={{ width: 17, height: 17 }} />
-              {t("discover.info")}
-            </Link>
             <Link
               href={watchHref(anime.id)}
               className={styles.actionWatch}
@@ -265,6 +257,14 @@ function ScrollCard({
             >
               <PlayIcon style={{ width: 17, height: 17 }} />
               {t("discover.watch")}
+            </Link>
+            <Link
+              href={`/en/anime/${anime.id}`}
+              className={styles.actionInfo}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <InformationCircleIcon style={{ width: 17, height: 17 }} />
+              {t("discover.info")}
             </Link>
           </div>
         </div>
