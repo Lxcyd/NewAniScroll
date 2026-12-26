@@ -82,9 +82,6 @@ async function main() {
   barre.barreBouge(true); assert.equal(c.plusFrais(m), null, "pas barre en main"); barre.barreBouge(false);
   c.oublieCopie(); assert.equal(c.plusFrais(m), null, "effacee a la deconnexion"); await pause();
 
-  assert.equal(await c.dateCopie(), null); await garde();
-  assert.ok(Math.abs((await c.dateCopie())! - Date.now()) < 1000, "date lue"); c.oublieCopie(); await pause();
-
   // Le depart vers son profil (warmAnimeData)
   disque = new Map();
   const ecoute: any[] = [];

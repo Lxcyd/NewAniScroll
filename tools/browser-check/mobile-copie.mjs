@@ -88,8 +88,6 @@ async function reouverte(t, v) {
     const ms = await ouvre(t2);
     console.log(`app tuee, site mis a jour, rouverte : ${ms} ms`);
     v("le profil s'ouvre sans attendre", ms > 0 && ms < 1200, ms);
-    await t2.va(base + "/en/lab/mobile");
-    v("la page de test lit la copie", await t2.attends("/Copie du profil : \\d/.test(document.querySelector('[data-stockage]')?.textContent)", 8000), await t2.lis("document.querySelector('[data-stockage]')?.textContent"));
     v("aucune exception apres reouverture", !t2.erreurs.length, t2.erreurs.slice(0, 2));
   } finally { autreVersion = false; await t2.ferme(); }
 }

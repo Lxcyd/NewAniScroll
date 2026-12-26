@@ -54,16 +54,6 @@ export async function chargeCopie(q: Qui): Promise<Copie | null> {
   }
 }
 
-/** La date de la copie sur l'appareil, pour /en/lab/mobile. */
-export async function dateCopie(): Promise<number | null> {
-  try {
-    const brut = await (await (await caches.open(CACHE)).match(CLE))?.text();
-    return brut ? JSON.parse(brut.slice(0, brut.indexOf("\n"))).at : null;
-  } catch {
-    return null;
-  }
-}
-
 /** `t` : le tour lu avant la requete (tourCopie). */
 export async function gardeCopie(q: Qui, texte: string, t: number): Promise<void> {
   if (t !== tour) return;

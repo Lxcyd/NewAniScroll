@@ -11,8 +11,6 @@ les autres fichiers se lisent à la demande.
 | [PERFORMANCE.md](PERFORMANCE.md) | Ça rame, un flou, une image, une mesure |
 | [PARITE.md](PARITE.md) | Savoir ce qui est fait et ce qui reste |
 
-Vitrine : `/en/lab/mobile`.
-
 ## Règle d'or : ne rien casser, ne rien bâcler
 
 Demande explicite de Luc (décembre 2026) : prendre le temps, minutie et détail

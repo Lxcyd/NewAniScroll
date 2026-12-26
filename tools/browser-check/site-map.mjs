@@ -50,7 +50,6 @@ export const PAGES = [
   { id: "introuvable", famille: "Pages cachées", nom: "404", page: "404.tsx", urls: ["/en/nimporte"], acces: "Adresse inconnue", vers: ["accueil"] },
   { id: "erreur", famille: "Pages cachées", nom: "Erreur", page: "_error.tsx", urls: [], acces: "Panne du serveur", vers: ["accueil"] },
   { id: "horsligne", famille: "Pages cachées", nom: "Hors ligne", page: "_offline.tsx", urls: ["/_offline"], acces: "Pas de réseau", vers: ["accueil"] },
-  { id: "labo", famille: "Pages cachées", nom: "Labo mobile", page: "en/lab/mobile.tsx", urls: ["/en/lab/mobile"], acces: "Adresse directe seulement", vers: [] },
 ];
 
 export const REDIRECTIONS = { "/": "accueil", "/donate": "Ko-fi", "/changelogs": "GitHub", "/github": "GitHub", "/discord": "Discord" };
@@ -134,7 +133,7 @@ export function manques() {
   const connues = new Set(PAGES.map((p) => `pages/${p.page}`));
   for (const f of git("ls-files", "-co", "--exclude-standard", "pages")) {
     if (/^pages\/(api|admin)\/|\/_(app|document)\.|\.(json|css)$/.test(f)) continue;
-    if (!connues.has(f) && !f.startsWith("pages/en/lab/")) out.push(`page absente du graphe : ${f}`);
+    if (!connues.has(f)) out.push(`page absente du graphe : ${f}`);
     connues.delete(f);
   }
   for (const f of connues) out.push(`page du graphe disparue : ${f}`);

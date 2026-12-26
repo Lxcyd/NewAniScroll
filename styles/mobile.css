@@ -3089,52 +3089,16 @@ body[data-fiche-tabs] {
   .as-plate-frosted .as-voile > i {
     transition: -webkit-backdrop-filter 0.16s linear, backdrop-filter 0.16s linear;
   }
-  html[data-tire-barre]:not([data-flou-garde]) .as-stat-card::before,
-  html[data-tire-barre]:not([data-flou-garde]) .as-voile > i {
+  html[data-tire-barre] .as-stat-card::before,
+  html[data-tire-barre] .as-voile > i {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-  html[data-tire-barre]:not([data-flou-garde]) :is(.as-pattern-scroll, .as-airing-dot, .as-dot-releasing, .as-dot-upcoming, .as-wall-nudge-up, .as-wall-nudge-down, .as-wall-nudge-alt, .as-nudge),
-  html[data-tire-barre]:not([data-flou-garde]) .as-airing-dot::after {
+  html[data-tire-barre] :is(.as-pattern-scroll, .as-airing-dot, .as-dot-releasing, .as-dot-upcoming, .as-wall-nudge-up, .as-wall-nudge-down, .as-wall-nudge-alt, .as-nudge),
+  html[data-tire-barre] .as-airing-dot::after {
     animation-play-state: paused;
   }
 }
-.as-releve {
-  position: fixed;
-  left: 12px;
-  right: 44px;
-  bottom: calc(var(--as-tab-h, 0px) + 12px);
-  z-index: 60;
-  padding: 12px;
-  border-radius: 14px;
-  background: #11131a;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
-  color: #fff;
-  font-size: 13px;
-}
-.as-releve pre {
-  white-space: pre-wrap;
-  font-family: inherit;
-  line-height: 1.5;
-}
-.as-releve > div {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-.as-releve button {
-  flex: 1;
-  min-height: 44px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 0.1);
-  font-weight: 700;
-}
-
-/* /en/lab/trailer : sans nos commandes, pour ne juger que l'habillage de YouTube. */
-.as-lab-nu :is(.as-tc, .vds-controls, .as-trailer-titre, .vds-buffering-indicator) {
-  display: none !important;
-}
-
 /* ── Telecommande de la tele (components/tele) ──────────────────────────
    Reduite : une barre au-dessus des onglets ; la page garde sa fin visible.
    Agrandie : le panneau defile jusqu'a la liste d'episodes, haute de 68 % de l'ecran, qui

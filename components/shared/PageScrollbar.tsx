@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { barreBouge, CLE_RELEVE } from "@/lib/mobile/barre";
+import { barreBouge } from "@/lib/mobile/barre";
 import { suitDoigt } from "@/lib/mobile/doigt";
 import { useGel } from "@/lib/mobile/gel";
 
@@ -255,17 +255,8 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     th.addEventListener("pointerup", onThumbUp);
     th.addEventListener("pointercancel", onThumbUp);
     place();
-    let finReleve: (() => void) | null = null;
-    let parti = false;
-    try {
-      if (coarse && localStorage.getItem(CLE_RELEVE)) void import("@/lib/mobile/releveBarre").then((m) => !parti && (finReleve = m.poseReleve()));
-    } catch {
-      /* stockage refuse : pas de releve */
-    }
 
     return () => {
-      parti = true;
-      finReleve?.();
       ro.disconnect();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(suit);

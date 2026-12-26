@@ -18,6 +18,3 @@ export function barreBouge(enMain: boolean) {
   tenue = enMain;
   abonnes.forEach((f) => f());
 }
-
-/** Le releve de /en/lab/barre est allume (lib/mobile/releveBarre). */
-export const CLE_RELEVE = "as-releve-barre";

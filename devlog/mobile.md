@@ -2,6 +2,12 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Pages de test retirées
+
+- `/en/lab/*` (barre, mobile, notifs, trailer) supprimées (Luc), avec le relevé de la barre et la taille de bande-annonce
+  choisie à la main : elle revient au réglage d'office, le filet qui la baisse après un arrêt reste.
+- La réponse de l'iPhone sur le stockage protégé ne s'affiche donc plus nulle part.
+
 ## 2026-12-26 — Les données de l'app survivent aux mises à jour
 
 - **« Si je ferme la PWA, je perds ces données ? »** (Luc). Non, elles sont sur le disque. Mais la copie du profil était liée

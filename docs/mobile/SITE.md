@@ -42,7 +42,6 @@ flowchart LR
     introuvable["404"]
     erreur["Erreur"]
     horsligne["Hors ligne"]
-    labo["Labo mobile"]
   end
   accueil --> fiche
   accueil --> lecture
@@ -147,7 +146,6 @@ flowchart LR
 | [404](../../pages/404.tsx) | Adresse inconnue | – | – | vu |
 | [Erreur](../../pages/_error.tsx) | Panne du serveur | – | – | à revoir |
 | [Hors ligne](../../pages/_offline.tsx) | Pas de réseau | – | – | vu |
-| [Labo mobile](../../pages/en/lab/mobile.tsx) | Adresse directe seulement | – | – | vu |
 
 ## Panneaux, fenêtres et menus
 

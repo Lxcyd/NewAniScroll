@@ -10,12 +10,10 @@
  * D'ou le JOURNAL : quatre fois par seconde, ou en est la video. Une page qui part d'elle-meme
  * l'ecrit (`pagehide`, arriere-plan, notre propre rechargement) ; tuee, elle n'ecrit rien. Au
  * retour, `bilan` dit donc ce qui s'est passe, la taille descend d'un cran, et la fiche rend sa
- * place et sa seconde a la video. /en/lab/trailer l'affiche.
+ * place et sa seconde a la video.
  */
 const JOURNAL = "as-trailer-journal1";
-const DERNIER = "as-trailer-dernier1";
 const SOBRE = "as-trailer-sobre5";
-const CHOIX = "as-trailer-choix1";
 const DUREE_MS = 14 * 86_400_000;
 /** Passe ce delai d'affichage, la taille n'est plus accusee. */
 const SUR_APRES_MS = 25_000;
@@ -24,12 +22,11 @@ const PAS_MS = 250;
 export const FOIS_DEFAUT = 9;
 export const FOIS_SOBRE = 5;
 export const FOIS_MIN = 3;
-export const FOIS_MAX = 200;
 export const HAUT_DEFAUT = 3;
 const CRANS = [FOIS_SOBRE, 9, 16, 32, 64, 100, 200];
 /** Le cran juste sous `n`. */
 export const cranSous = (n: number) => CRANS.filter((x) => x < n).pop() ?? FOIS_SOBRE;
-/** `haut` : hauteur de l'iframe, en hauteurs de video. `zoom` : cf. `zoomDessine`. */
+/** `haut` : hauteur de l'iframe, en hauteurs de video. `zoom` : cf. TrailerVidstack. */
 export type Reglage = { fois: number; haut: number; zoom: boolean };
 export type Etape = "prepare" | "lance" | "affiche";
 export type Arret = {
@@ -131,14 +128,11 @@ export function bilan(): Arret | null {
     sortie === "site" ? "site" : sortie === "fond" ? "fond" : !sortie ? "tuee" : type === "reload" ? "rechargee" : "quittee";
   bilanFait = { ...reste, cause };
   ecris(JOURNAL, null);
-  ecris(DERNIER, bilanFait);
   if (cause === "tuee" && (j.etape !== "affiche" || j.t - j.depuis < SUR_APRES_MS)) {
-    ecris(CHOIX, null);
     ecris(SOBRE, { bas: cranSous(j.reglage.fois), quand: Date.now() });
   }
   return bilanFait;
 }
-export const dernierArret = () => bilan() ?? lis<Arret>(DERNIER);
 
 /** La fiche dont la page vient d'etre tuee : ou elle en etait. `rendue` : c'est fait. */
 export function reprise(id: string): Arret | null {
@@ -151,37 +145,7 @@ export const repriseRendue = (id: string) => void reprises.add(id);
 /** Le reglage en service, et si c'est le filet qui l'a baisse. */
 export function reglageTrailer(): Reglage & { tuee: boolean } {
   bilan();
-  const c = lis<Reglage>(CHOIX);
-  if (c && c.fois >= FOIS_MIN && c.fois <= FOIS_MAX) return { fois: c.fois, haut: c.haut || HAUT_DEFAUT, zoom: !!c.zoom, tuee: false };
   const s = lis<{ bas: number; quand: number }>(SOBRE);
   const tuee = !!s && s.bas >= FOIS_MIN && Date.now() - s.quand < DUREE_MS;
   return { fois: tuee ? s!.bas : FOIS_DEFAUT, haut: HAUT_DEFAUT, zoom: false, tuee };
-}
-
-/** Choisi sur /en/lab/trailer ; `null` : retour au reglage d'office. */
-export function retiensReglage(r: Reglage | null) {
-  ecris(SOBRE, null);
-  ecris(CHOIX, r);
-}
-
-let essaiZoom: Promise<boolean> | null = null;
-/**
- * Ce navigateur porte-t-il le `zoom` d'une iframe jusque dans sa page ? Alors YouTube est
- * dessine petit d'emblee, sans surcout quelle que soit la taille. Safari ne le fait que depuis
- * un correctif du 11/11/2026 (eb1454acac) ; avant, il reduit apres coup, ou pas du tout. Le
- * test : un bloc de 80 px tient-il dans une iframe de 100 px reduite de moitie ?
- */
-export function zoomDessine(): Promise<boolean> {
-  return (essaiZoom ??= new Promise((fini) => {
-    const f = document.createElement("iframe");
-    f.style.cssText = "position:fixed;left:0;top:0;width:100px;height:20px;border:0;zoom:.5;visibility:hidden;pointer-events:none";
-    f.srcdoc = '<!doctype html><body style="margin:0"><div style="width:80px;height:4px"></div>';
-    f.onload = () => {
-      const d = f.contentDocument?.documentElement;
-      const ok = !!d && d.clientWidth > 0 && d.scrollWidth <= d.clientWidth;
-      f.remove();
-      fini(ok);
-    };
-    document.body.append(f);
-  }));
 }

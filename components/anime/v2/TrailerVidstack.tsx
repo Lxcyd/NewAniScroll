@@ -70,7 +70,7 @@ export default function TrailerVidstack({
   fois?: number;
   /** Au doigt : hauteur de l'iframe, en hauteurs de video. */
   haut?: number;
-  /** Au doigt : `zoom` au lieu d'une reduction (lib/player/trailerSobre, `zoomDessine`). */
+  /** Au doigt : `zoom` au lieu d'une reduction. */
   dessineZoom?: boolean;
   /** Agrandissement qui rogne les bandes noires de la video (>= 1). */
   zoom?: number;

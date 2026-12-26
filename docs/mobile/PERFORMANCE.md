@@ -41,8 +41,7 @@ Les remplacements vivent dans `styles/mobile.css`, sous `(pointer: coarse)`.
 | Fiches déjà ouvertes | `fiches` | 200, 24 h, mises à jour derrière |
 
 Fermer l'app ne perd rien : tout est sur le disque. Une mise à jour du site non plus. L'app installée demande aussi au
-téléphone de ne pas faire le ménage dedans ([stockage.ts](../../lib/mobile/stockage.ts)) ; sa réponse se lit sur
-`/en/lab/mobile`. L'app et l'onglet Safari ont chacun leur stockage.
+téléphone de ne pas faire le ménage dedans ([stockage.ts](../../lib/mobile/stockage.ts)). L'app et l'onglet Safari ont chacun leur stockage.
 
 Les quatre dernières lignes sont dans le service worker ([next.config.js](../../next.config.js)), donc valables sur PC
 aussi. Rien n'est téléchargé d'avance. Tout garder en grand pèserait environ 130 Mo pour 800 titres.

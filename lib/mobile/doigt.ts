@@ -16,7 +16,7 @@ const FIN = 4; // px : en dessous, rien a corriger ; et precision exigee d'une c
 /** Sous ce rapport page/barre, un petit ecart peut etre le vrai geste. */
 const LONGUE = 12;
 
-/** Pour /en/lab/barre. */
+/** Ce que le filtre a fait du dernier geste, pour check-doigt.ts. */
 export type Bilan = { recues: number; corrigees: number; ignorees: number; saut: number };
 export let bilan: Bilan = { recues: 0, corrigees: 0, ignorees: 0, saut: 0 };
 

@@ -187,12 +187,6 @@ try {
   v("le guide s'ouvre", await m.attends("!!document.querySelector('[data-guide=ios]')", 4000));
   await dors(900);
   if (photos) await m.photo(join(photos, "tel-guide.png"));
-  await m.va(`${BASE}/en/lab/notifs`);
-  await m.attends("document.querySelectorAll('[data-carte]').length>=13", 8000);
-  const large = await m.lis("document.documentElement.scrollWidth");
-  v("cartes : rien ne depasse", large <= 390, large);
-  await dors(2500);
-  if (photos) for (const [i, y] of [0, 700, 1400].entries()) { await m.lis(`scrollTo(0,${y})`); await dors(1200); await m.photo(join(photos, `tel-cartes-${i}.png`)); }
   v("telephone : aucune exception", !m.erreurs.length, m.erreurs.slice(0, 3));
 } finally { await m.ferme(); }
 }

@@ -192,7 +192,7 @@ plus, résumé du soir, réglage par animé, invitations d'amis, VF, reports.
 Les textes sont tous dans [textes.ts](../lib/notifications/textes.ts), les types dans
 [types.ts](../lib/notifications/types.ts), la carte dans
 [CarteNotif](../components/notifications/CarteNotif.tsx). Pour Android et Windows,
-[image.ts](../lib/notifications/image.ts) la dessine, affiche à droite. Toutes les formes : `/en/lab/notifs`.
+[image.ts](../lib/notifications/image.ts) la dessine, affiche à droite.
 
 ## Réglages du serveur
 
