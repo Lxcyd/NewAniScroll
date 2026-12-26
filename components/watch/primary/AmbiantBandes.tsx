@@ -25,7 +25,7 @@ const BORD = COPIE_L / 16;
 const SORTIE_L = 16;
 const SORTIE_H = 72;
 /** Au-dela, en ms par image, on saute une image sur deux, puis deux sur trois. */
-const TROP_LONG = 16;
+const TROP_LONG = 8;
 
 const toile = (l: number, h: number) => {
   const c = document.createElement("canvas");

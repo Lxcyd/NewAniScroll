@@ -12,7 +12,8 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 - **Liseré** (Luc : « un tout petit pixel noir ») : le dernier pixel de l'image était environ 6 % plus sombre. L'image est
   agrandie de 0,4 % au repos (`REPOS`), il passe sous les bandes et hors de l'écran.
 - **« Il se passe quelque chose sur le côté »** : le reflet prenait 1/8 de l'image, il en prend 1/16. Peindre
-  aussi en avance doublait le travail (26 images/s au lieu de 49, processeur ralenti 4 fois) : essayé, retiré.
+  aussi en avance doublait le travail (26 images/s au lieu de 49, processeur ralenti 4 fois), et ne sauter
+  des images qu'au-delà de 16 ms par copie en coûtait encore 16 : essayés, retirés (seuil resté à 8 ms).
 
 ## 2026-12-26 — Bandes de lumière : sans retard ni pavés, zoom plus léger
 
