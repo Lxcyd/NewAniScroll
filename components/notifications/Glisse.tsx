@@ -9,7 +9,8 @@ const BORD = 26;
 /** Part de la largeur a partir de laquelle lacher enleve. */
 const SEUIL = 0.34;
 /** A la souris (26/12/2026, Luc : en plein ecran la carte partait seule dans la marge, loin de sa place toute
-    rouge) : jamais plus de 220 px pour armer, puis la carte resiste ; elle est coupee au bord de sa place. */
+    rouge) : jamais plus de 220 px pour armer, puis la carte resiste. Elle passe DEVANT la marge, jamais coupee au bord
+    de sa place (Luc, le meme jour) ; supprimee, elle s'efface en partant. */
 const SEUIL_PC = 220;
 const RESTE_PC = 60;
 
@@ -109,6 +110,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
       if (va && dx < 0 && v < 0.1 && -(dx + v * 160) > seuil) {
         if (!arme) f.toggleAttribute("data-arme", (arme = true));
         f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: "forwards" });
+        if (!doigt) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in", fill: "forwards" });
         void springTo(el, -l - 40, { axis: "x", velocity: v, preset: SPRINGS.exit, until: -l }).then((arrivee) => arrivee && fait.current(true));
       } else void springTo(el, 0, { axis: "x", velocity: v }).then((arrivee) => arrivee && peint(0));
     };
@@ -198,7 +200,7 @@ export default function Glisse({ onEnleve, enlever, part, children }: { onEnleve
   }, [doigt]);
 
   return (
-    <div className={`group/glisse relative ${doigt ? "" : "overflow-hidden rounded-2xl"}`} data-place-carte="" data-no-swipe="">
+    <div className="group/glisse relative" data-no-swipe="">
       {/* Exactement la place de la carte, invisible au repos. */}
       <span ref={fond} aria-hidden data-corbeille="" className="absolute inset-0 overflow-hidden rounded-2xl bg-[#a32632] opacity-0 transition-colors duration-150 data-[arme]:bg-[#e5383b]">
         <span ref={icone} className="absolute -right-10 top-0 flex h-full w-20 flex-col items-center justify-center gap-1.5 text-white">

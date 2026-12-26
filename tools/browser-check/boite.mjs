@@ -422,6 +422,7 @@ const parties = {
         await t.lis("document.querySelector('[data-filtre=tout]')?.click()");
         await dors(400);
         /* Tirer a la souris */
+        await t.lis("window.__n=[];(function f(){const x=[...document.querySelectorAll('.ip-toast-card')].map(e=>e.innerText).join('|')+' '+JSON.parse(localStorage.getItem('aniscroll:ici:boite')).lignes.filter(l=>!l.retire).length;if(__n.at(-1)?.[1]!==x)__n.push([Math.round(performance.now()),x]);setTimeout(f,30)})();0");
         const u0 = await t.lis("location.href");
         const n1 = await t.lis(nb);
         const tireA = async (dx, mi) => {
@@ -444,7 +445,8 @@ const parties = {
         v("pc : petit geste, elle revient et rien ne s'ouvre", (await t.lis(nb)) === n1 && (await t.lis("location.href")) === u0);
         await tireA(-260, true);
         v("pc : tiree, elle part, sans ouvrir la page", (await t.lis(nb)) === n1 - 1 && (await t.lis("location.href")) === u0, [n1, await t.lis(nb), await t.lis("location.href")]);
-        v("les mots", /supprimée/.test(await t.lis(`${ANNULE}.closest(".ip-toast-card,.as-toast-page").innerText`)));
+        const mots = await t.lis(`${ANNULE}?.closest(".ip-toast-card,.as-toast-page").innerText||"rien : "+JSON.stringify(window.__n)`);
+        v("les mots", /supprimée/.test(mots), mots);
         await souris("mouseMoved", 300, 500);
         /* Largeur */
         const g = await t.ou(".as-dock-poignee");
@@ -476,14 +478,14 @@ const parties = {
         const mn = await molettes(t, COTES);
         v("plein ecran, notifications : la molette partout", defilent(mn), mn);
         await t.lis("(document.querySelector('.as-volet[data-la] [data-defile]').scrollTo({top:0,behavior:'instant'}),0)");
-        /* Tiree bien trop a gauche, a la souris : elle s'arrete, coupee au bord de sa place (26/12/2026, Luc). */
+        /* Tiree bien trop a gauche, a la souris : elle s'arrete, devant la marge, entiere (26/12/2026, Luc). */
         {
           const p = await t.ou(L), n2 = await t.lis(nb);
           await souris("mousePressed", p.x + 300, p.y, { button: "left", buttons: 1, clickCount: 1 });
           for (let i = 1; i <= 20; i++) { await souris("mouseMoved", p.x + 300 - 50 * i, p.y, { button: "left", buttons: 1 }); await dors(16); }
           await dors(200);
-          const g = await t.lis(`(()=>{const c=document.querySelector('${L} [data-carte]').getBoundingClientRect(),k=document.querySelector('${L} [data-place-carte]');return {d:Math.round(k.getBoundingClientRect().left-c.left),coupe:getComputedStyle(k).overflowX,arme:k.firstElementChild.hasAttribute('data-arme')}})()`);
-          v("plein ecran : tiree trop loin, la carte reste a sa place", g.d >= 220 && g.d <= 280 && g.coupe === "hidden" && g.arme, g);
+          const g = await t.lis(`(()=>{const c=document.querySelector('${L} [data-carte]').getBoundingClientRect(),k=document.querySelector('${L} [data-corbeille]'),r=k.getBoundingClientRect();return {d:Math.round(r.left-c.left),devant:!!document.elementFromPoint(r.left-60,r.top+r.height/2)?.closest('[data-carte]'),arme:k.hasAttribute('data-arme')}})()`);
+          v("plein ecran : tiree trop loin, la carte s'arrete, entiere, devant la marge", g.d >= 220 && g.d <= 280 && g.devant && g.arme, g);
           if (photos) await t.photo(join(photos, "plein-tire.png"));
           for (let i = 19; i >= 0; i--) { await souris("mouseMoved", p.x + 300 - 50 * i, p.y, { button: "left", buttons: 1 }); await dors(16); }
           await souris("mouseReleased", p.x + 300, p.y, { button: "left", clickCount: 1 });
