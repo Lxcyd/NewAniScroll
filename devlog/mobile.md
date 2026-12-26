@@ -10,7 +10,9 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   l'iPhone de Luc. Cause supposée, pas prouvée : iOS peint du noir à cet endroit. **Leçon** : un Chrome déguisé en iPhone
   ne montre pas les couches vidéo d'iOS ; ne pas compter sur la transparence autour d'une vidéo.
 - Paysage seulement (Luc). Lumières éteintes ou économie de données : bandes noires comme avant. PC inchangé.
-- Force réglable : `PLEIN_IMAGE` et `PLEIN_BORD` dans `AmbiantLeger.tsx`.
+- **Aussi claire que la vidéo**, sans assombrir vers le bord (Luc : « comme le prolongement de la vidéo »). Vu bon sur son iPhone.
+- **Plein écran debout : la barre d'onglets passait sur la vidéo.** Elle n'était cachée que couché ; elle suit maintenant
+  `usePlayerFullscreen`, dans les deux sens.
 
 ## 2026-12-26 — Notifications : cartes d'une seule hauteur, contour animé, molette partout
 

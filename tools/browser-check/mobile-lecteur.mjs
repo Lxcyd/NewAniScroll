@@ -448,7 +448,11 @@ const lumieres = async (t, v) => {
   await tape(t, c.x + c.w / 2, c.y + c.h * 0.15); await dors(110); await tape(t, c.x + c.w / 2, c.y + c.h * 0.15);
   v("debout : plein ecran", await t.attends(PLEIN, 2500));
   await dors(600);
+  const BARRE = "!!document.querySelector('.as-tabbar')?.getClientRects().length";
+  v("debout, pas de barre d'onglets sur la video", !(await t.lis(BARRE)));
   v("debout, pas de lumiere", await t.lis(`getComputedStyle(${C}).display==='none'`));
+  await t.glisse(195, 300, 195, 520, 250);
+  v("sorti du plein ecran, la barre revient", (await t.attends(`!${PLEIN}`, 2000)) && (await t.lis(BARRE)));
 };
 
 /** Rien ne bouge derriere un menu, sa sortie est animee, et le son se coupe d'un appui. */

@@ -29,9 +29,6 @@ const HAUT = 0.75;
 const COPIE_MS = 100;
 const DESSIN_MS = 33;
 const GLISSE = 0.16;
-/** Force de la lumiere en plein ecran : pres de l'image, puis au bord de l'ecran. */
-const PLEIN_IMAGE = 0.85;
-const PLEIN_BORD = 0.55;
 
 const toile = (l: number, h: number) => {
   const c = document.createElement("canvas");
@@ -74,7 +71,8 @@ export default function AmbiantLeger({
     let masquePose = "";
     const cleMasque = () => (vue.current.plein ? "plein" : String(vue.current.blur));
     /** Le bord fondu, dessine une fois par reglage : une ellipse douce.
-     *  En plein ecran, la lumiere va jusqu'au bord et y baisse seulement. */
+     *  En plein ecran, aucun : la lumiere prolonge la video, aussi claire qu'elle
+     *  jusqu'au bord de l'ecran (Luc, 26/12/2026). */
     const poseMasque = () => {
       const cle = cleMasque();
       if (cle === masquePose) return;
@@ -83,20 +81,17 @@ export default function AmbiantLeger({
       cm.setTransform(1, 0, 0, 1, 0, 0);
       cm.clearRect(0, 0, TL, TH);
       cm.setTransform(TL / 2, 0, 0, TH / 2, TL / 2, TH / 2);
-      const g = vue.current.plein ? cm.createLinearGradient(-1, 0, 1, 0) : cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
       if (vue.current.plein) {
-        g.addColorStop(0, `rgba(0,0,0,${PLEIN_BORD})`);
-        g.addColorStop(0.12, `rgba(0,0,0,${PLEIN_IMAGE})`);
-        g.addColorStop(0.88, `rgba(0,0,0,${PLEIN_IMAGE})`);
-        g.addColorStop(1, `rgba(0,0,0,${PLEIN_BORD})`);
+        cm.fillStyle = "#000";
       } else {
+        const g = cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
         const coeur = 0.62 - Math.min(100, Math.max(5, f)) / 400;
         g.addColorStop(0, "rgba(0,0,0,0.95)");
         g.addColorStop(coeur, "rgba(0,0,0,0.75)");
         g.addColorStop((coeur + 1) / 2, "rgba(0,0,0,0.28)");
         g.addColorStop(1, "rgba(0,0,0,0)");
+        cm.fillStyle = g;
       }
-      cm.fillStyle = g;
       cm.fillRect(-1, -1, 2, 2);
     };
 

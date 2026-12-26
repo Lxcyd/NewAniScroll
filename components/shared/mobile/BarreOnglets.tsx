@@ -22,6 +22,7 @@ import { AttenteDoigt, enlevePremiere, premiereImage, resteAGlisser } from "@/co
 import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { profileHref } from "@/lib/profile/href";
+import { usePlayerFullscreen } from "@/lib/player/usePlayerFullscreen";
 import { demandeListe, lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { getDataSaver } from "@/lib/prefs/dataSaver";
@@ -56,6 +57,8 @@ function Barre() {
   const search = useSearch();
   const { nonLues: unreadCount } = useNotifications();
   const { pastille } = useSonne(unreadCount);
+  /* Lecteur en plein ecran, telephone debout : la barre passait par-dessus la video. */
+  const pleinEcran = usePlayerFullscreen();
   const [menu, setMenu] = useState(false);
   /** L'anime a l'ecran quand le menu s'ouvre, pour « Signaler un probleme ». */
   const [report, setReport] = useState<AnimeReportContext | null>(null);
@@ -194,7 +197,7 @@ function Barre() {
       <nav
         aria-label="Navigation"
         className={`as-tabbar ${onWatch ? "as-tabbar-watch " : ""}fixed bottom-0 left-0 right-0 z-[900] lg:hidden border-t border-white/10 bg-[#17171f]`}
-        style={{ paddingBottom: "var(--as-tab-bas)" }}
+        style={{ paddingBottom: "var(--as-tab-bas)", display: pleinEcran ? "none" : undefined }}
       >
         <ul className="mx-auto flex h-[56px] max-w-[560px] items-stretch justify-around px-1 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-1">
           <li>{lien("/en", t("nav.home"), path === "/en" || path === "/en/" || path === "/", HomeIcon, HomeSolid)}</li>
