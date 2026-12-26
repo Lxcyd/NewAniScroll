@@ -25,7 +25,7 @@ export default function Lecteurs() {
       <div className="absolute inset-x-4 top-1.5 font-karla">
         <Toggle label={t("settings.lecteurs.auto")} checked={n < 2} onChange={() => {}} />
         {IDS.map((id, i) => (
-          <div key={id} className="absolute inset-x-0" style={{ top: haut - 6, transform: `translateY(${ordre.indexOf(id) * pas}px)`, transition: "transform .8s cubic-bezier(.22,1,.36,1)", zIndex: tenue === id ? 2 : 1 }}>
+          <div key={id} className="absolute inset-x-0" style={{ top: haut - 6, transform: `translateY(${ordre.indexOf(id) * pas}px)`, transition: "transform .7s cubic-bezier(.4,0,.2,1)", zIndex: tenue === id ? 2 : 1 }}>
             <div className={`as-lm-row !bg-[#15161d] ${tenue === id ? "is-dragging" : ""} ${interdit === id ? "!border-red-400/40 !bg-[#2a151b]" : ""}`}>
               <Poignee label="" onPointerDown={() => {}} onMonte={() => {}} />
               <span className="w-4 shrink-0 text-center text-sm font-bold tabular-nums text-white/50">{interdit === id ? "" : ordre.indexOf(id) + 1}</span>
