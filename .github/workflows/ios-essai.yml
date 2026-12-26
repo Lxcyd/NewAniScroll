@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Pour comparer a une ancienne version : ajouter { nom: avant, ref: <commit> }.
+          # Pour comparer a une ancienne version : ajouter { nom: avant, ref: <commit, identifiant complet> }.
           - { nom: apres, ref: "" }
     env:
       NEXT_TELEMETRY_DISABLED: "1"

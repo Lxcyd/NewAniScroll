@@ -2,6 +2,17 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-27 — Aperçu, suite : une seule vidéo YouTube, et le son demandé au bon moment
+
+- **Luc, sur l'iPhone** : son refusé, pas de lumières, page fermée peu après la première image. Chrome ne montrait rien.
+- **Crash, cause probable** : la copie des lumières se chargeait à côté d'un lecteur agrandi ×9. Copie supprimée, ×5, et le
+  lecteur de la fiche se retire à l'ouverture de l'aperçu (évènement `aniscroll:apercu`). Lumières = image fixe, en attendant
+  des couleurs préparées à l'avance.
+- **Son** : on écoutait `touchend` puis `click`, avec 1,5 s de pause entre deux. Le premier ne valait sans doute rien, le
+  second, le bon, était ignoré, et on notait « autorisé ». `click` seul, à chaque appui, tant que le son n'a pas joué.
+- **Leçon** : une lecture muette réussit sans autorisation ; elle ne prouve rien.
+- **Banc** : simuler un refus = mettre la vidéo en pause pour de vrai ; un faux message laisse l'état faux.
+
 ## 2026-12-27 — Aperçu : le son dès le départ, les lumières qui suivent ; studio à trois positions
 
 - **Toujours muet au lancement** (Luc). Safari accorde le son à UN élément vidéo, après un appui, pour toute sa vie (WebKit,
