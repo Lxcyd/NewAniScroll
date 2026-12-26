@@ -25,7 +25,7 @@ const OWN = ".as-menu-veil,button,a,input,textarea,iframe,[role=slider],.vds-sli
  *  - double appui a gauche ou a droite : recule ou avance du pas choisi dans les
  *    parametres (`seekStep`), chaque appui de plus en ajoute ; au centre : plein ecran ;
  *  - glisser a l'horizontale : avance ou recule, applique au relachement ;
- *  - plein ecran : tirer vers le bas en sort, pincer remplit l'ecran.
+ *  - plein ecran : tirer vers le bas en sort, pincer remplit l'ecran, sous les doigts.
  *
  * Remplace les gestes de Vidstack (caches par `.as-touch-player`, mobile.css) : les siens partaient EN PLUS
  * du double-clic du navigateur, donc un double appui sautait ET changeait de
@@ -49,7 +49,8 @@ export function usePlayerGestures(
     let from = 0;
     let to = 0;
     let pull = 0;
-    let spread = 1;
+    let ecart0 = 1; // entre les deux doigts, au depart
+    let spread = 1; // et ce qu'il est devenu
     let tap = 0; // minuterie de l'appui simple
     let hide = 0;
     let last = { t: 0, side: 0 };
@@ -110,12 +111,58 @@ export function usePlayerGestures(
     };
     const wrapper = () => el.parentElement;
 
+    /* LE ZOOM (pincer remplit l'ecran) : l'echelle suit les doigts dans `--as-zoom`,
+       que la video et les bandes de lumiere lisent (styles/mobile.css). `data-zoome` :
+       les doigts tiennent l'image, aucune transition. `data-fill` : rempli. */
+    let zoom = 1;
+    const zoomPlein = () => {
+      const v = video();
+      const image = v?.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
+      const ecran = el.clientHeight ? el.clientWidth / el.clientHeight : image;
+      return Math.max(ecran / image, image / ecran);
+    };
+    const poseZoom = (z: number) => wrapper()?.style.setProperty("--as-zoom", z.toFixed(4));
+    /** La taille a l'ecran, meme en pleine transition : reprise en vol, sans saut. */
+    const zoomVu = () => {
+      const v = video();
+      const m = v && getComputedStyle(v).transform;
+      return m && m !== "none" ? new DOMMatrixReadOnly(m).a : 1;
+    };
+    const lache = () => {
+      const w = wrapper();
+      if (!w?.hasAttribute("data-zoome")) return;
+      const k = zoomPlein();
+      const rempli = spread > 1.15 || (spread >= 0.87 && zoom * spread > (1 + k) / 2);
+      w.toggleAttribute("data-fill", rempli);
+      w.removeAttribute("data-zoome");
+      poseZoom(rempli ? k : 1);
+    };
+    // Rotation, nouvel episode : l'echelle qui remplit change, sans animation.
+    let cale = 0;
+    const recale = () => {
+      const w = wrapper();
+      if (!w?.hasAttribute("data-fill") || mode === "pinch") return;
+      w.setAttribute("data-zoome", "");
+      poseZoom(zoomPlein());
+      cancelAnimationFrame(cale);
+      cale = requestAnimationFrame(() => (cale = requestAnimationFrame(() => mode !== "pinch" && w.removeAttribute("data-zoome"))));
+    };
+    const taille = new ResizeObserver(recale);
+    taille.observe(el);
+    el.addEventListener("loadedmetadata", recale, true);
+
     const start = (e: TouchEvent) => {
       const t = e.target as Element;
       if (t.closest(OWN)) return void (mode = "idle");
       if (e.touches.length === 2 && isPlayerFullscreen()) {
         mode = "pinch";
-        spread = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
+        window.clearTimeout(tap);
+        parle();
+        zoom = zoomVu();
+        poseZoom(zoom);
+        wrapper()?.setAttribute("data-zoome", "");
+        spread = 1;
+        ecart0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
         return;
       }
       if (e.touches.length !== 1) return void (mode = "idle");
@@ -131,9 +178,8 @@ export function usePlayerGestures(
       if (mode === "pinch") {
         if (e.touches.length < 2) return;
         if (e.cancelable) e.preventDefault();
-        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / spread;
-        if (d > 1.15) wrapper()?.setAttribute("data-fill", "");
-        else if (d < 0.87) wrapper()?.removeAttribute("data-fill");
+        spread = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / ecart0;
+        poseZoom(Math.max(1, Math.min(zoomPlein(), zoom * spread)));
         return;
       }
       const p = e.touches[0];
@@ -178,7 +224,11 @@ export function usePlayerGestures(
     };
     const end = (e: TouchEvent) => {
       const was = mode;
-      if (was === "pinch" && e.touches.length) return;
+      if (was === "pinch") {
+        lache(); // des le premier doigt leve
+        if (!e.touches.length) mode = "idle";
+        return;
+      }
       mode = "idle";
       if (was === "scrub") {
         if (e.type === "touchend") seek(to);
@@ -242,6 +292,10 @@ export function usePlayerGestures(
       window.clearTimeout(tap);
       window.clearTimeout(hide);
       parle();
+      cancelAnimationFrame(cale);
+      wrapper()?.removeAttribute("data-zoome");
+      taille.disconnect();
+      el.removeEventListener("loadedmetadata", recale, true);
       el.removeEventListener("pointerdown", before, true);
       el.removeEventListener("touchstart", start);
       el.removeEventListener("touchmove", move);

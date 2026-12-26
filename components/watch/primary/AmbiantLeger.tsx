@@ -16,11 +16,17 @@ import { useEffect, useRef, type RefObject } from "react";
  *
  * EN PLEIN ECRAN COUCHE (`plein`) la toile passe DEVANT la video, evidee a la place
  * de l'image (`.as-ambiant-plein`, styles/mobile.css) : il ne reste que les deux
- * bandes. Derriere, elle restait noire sur l'iPhone (26/12/2026). Debout, ou quand
- * la video remplit l'ecran (`data-fill`), pas de bande laterale : rien ne tourne.
+ * bandes. Derriere, elle restait noire sur l'iPhone (26/12/2026). Chaque bande est
+ * le bord de l'image EN MIROIR, a la meme hauteur et aussi claire : etirer l'image
+ * entiere collait contre elle un morceau de son interieur. Debout, ou quand la video
+ * remplit l'ecran (`data-fill`), pas de bande laterale : rien ne tourne.
  */
 const VL = 16;
 const VH = 9;
+/** En plein ecran, une copie plus fine, dont `BORD` colonnes font chaque bande. */
+const PL = 32;
+const PH = 18;
+const BORD = 4;
 const TL = 80;
 const TH = 64;
 /** Ce que la lumiere depasse du lecteur, de chaque cote (part de sa taille). */
@@ -53,46 +59,57 @@ export default function AmbiantLeger({
   plein?: boolean;
 }) {
   const sortie = useRef<HTMLCanvasElement>(null);
-  const vue = useRef({ ecran, image, blur, plein });
-  vue.current = { ecran, image, blur, plein };
+  const vue = useRef({ ecran, image, blur });
+  vue.current = { ecran, image, blur };
 
   useEffect(() => {
     const out = sortie.current;
     const ctx = out?.getContext("2d");
-    const cible = toile(VL, VH);
-    const courant = toile(VL, VH);
+    const [vl, vh] = plein ? [PL, PH] : [VL, VH];
+    const cible = toile(vl, vh);
+    const courant = toile(vl, vh);
     const masque = toile(TL, TH);
     const cc = cible.getContext("2d");
     const co = courant.getContext("2d");
     const cm = masque.getContext("2d");
     if (!out || !ctx || !cc || !co || !cm) return;
     ctx.imageSmoothingQuality = "high";
+    if (plein) cc.imageSmoothingQuality = "high";
 
-    let masquePose = "";
-    const cleMasque = () => (vue.current.plein ? "plein" : String(vue.current.blur));
-    /** Le bord fondu, dessine une fois par reglage : une ellipse douce.
-     *  En plein ecran, aucun : la lumiere prolonge la video, aussi claire qu'elle
-     *  jusqu'au bord de l'ecran (Luc, 26/12/2026). */
+    let flouPose = -1;
+    /** Le bord fondu, dessine une fois par reglage : une ellipse douce. */
     const poseMasque = () => {
-      const cle = cleMasque();
-      if (cle === masquePose) return;
-      masquePose = cle;
       const f = vue.current.blur;
+      if (f === flouPose) return;
+      flouPose = f;
       cm.setTransform(1, 0, 0, 1, 0, 0);
       cm.clearRect(0, 0, TL, TH);
       cm.setTransform(TL / 2, 0, 0, TH / 2, TL / 2, TH / 2);
-      if (vue.current.plein) {
-        cm.fillStyle = "#000";
-      } else {
-        const g = cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
-        const coeur = 0.62 - Math.min(100, Math.max(5, f)) / 400;
-        g.addColorStop(0, "rgba(0,0,0,0.95)");
-        g.addColorStop(coeur, "rgba(0,0,0,0.75)");
-        g.addColorStop((coeur + 1) / 2, "rgba(0,0,0,0.28)");
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        cm.fillStyle = g;
-      }
+      const g = cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
+      const coeur = 0.62 - Math.min(100, Math.max(5, f)) / 400;
+      g.addColorStop(0, "rgba(0,0,0,0.95)");
+      g.addColorStop(coeur, "rgba(0,0,0,0.75)");
+      g.addColorStop((coeur + 1) / 2, "rgba(0,0,0,0.28)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      cm.fillStyle = g;
       cm.fillRect(-1, -1, 2, 2);
+    };
+
+    /** Forme de l'ecran et de l'image : a elles deux, la largeur des bandes. */
+    let formeEcran = 0;
+    let formeImage = 16 / 9;
+    const dessineBandes = () => {
+      const bande = formeEcran ? Math.max(0, (1 - formeImage / formeEcran) / 2) * TL : 0;
+      ctx.globalCompositeOperation = "source-over";
+      // Sous l'image, la couleur du bord : la jointure n'a rien d'autre a melanger.
+      ctx.drawImage(courant, 0, 0, 1, vh, 0, 0, TL / 2, TH);
+      ctx.drawImage(courant, vl - 1, 0, 1, vh, TL / 2, 0, TL / 2, TH);
+      if (!bande) return;
+      ctx.setTransform(-1, 0, 0, 1, bande, 0);
+      ctx.drawImage(courant, 0, 0, BORD, vh, 0, 0, bande, TH);
+      ctx.setTransform(-1, 0, 0, 1, TL, 0);
+      ctx.drawImage(courant, vl - BORD, 0, BORD, vh, 0, 0, bande, TH);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
 
     let visible = true;
@@ -106,6 +123,11 @@ export default function AmbiantLeger({
     const lecteur = playerRef.current?.el as HTMLElement | undefined;
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.01 });
     if (lecteur) io.observe(lecteur);
+    const ro = new ResizeObserver(([e]) => {
+      formeEcran = e.contentRect.height ? e.contentRect.width / e.contentRect.height : 0;
+      reste = Math.max(reste, 1);
+    });
+    if (plein) ro.observe(out);
 
     /** Ce qui est A L'ECRAN, comme le moteur du PC (LiveAmbient). */
     const prends = (): CanvasImageSource | null => {
@@ -121,7 +143,8 @@ export default function AmbiantLeger({
       const video = el?.querySelector("video");
       const prete = !!video && video.readyState >= 2 && video.videoWidth > 0;
       if (prete && (v.ecran === "video" || !video!.paused || video!.played.length > 0)) {
-        if (video!.currentTime === temps) return null;
+        // Pendant un saut, l'heure est deja la nouvelle mais l'image encore l'ancienne.
+        if (video!.seeking || video!.currentTime === temps) return null;
         temps = video!.currentTime;
         source = "video";
         return video!;
@@ -134,30 +157,36 @@ export default function AmbiantLeger({
     const tour = (t: number) => {
       raf = requestAnimationFrame(tour);
       if (document.hidden || !visible) return;
-      if (vue.current.plein && (innerWidth < innerHeight || out.closest("[data-fill]"))) return;
+      // Rempli, sauf pendant le pincement : les bandes se rouvrent sous les doigts.
+      if (plein && (innerWidth < innerHeight || out.closest("[data-fill]:not([data-zoome])"))) return;
       if (t - copie >= COPIE_MS) {
         copie = t;
         const s = prends();
         if (s) {
           try {
-            cc.drawImage(s, 0, 0, VL, VH);
+            cc.drawImage(s, 0, 0, vl, vh);
+            if (s instanceof HTMLVideoElement) formeImage = s.videoWidth / s.videoHeight;
+            else if (s instanceof HTMLCanvasElement) formeImage = s.width / s.height;
             reste = 30;
           } catch {
             /* image pas encore decodee : au tour suivant */
           }
         }
       }
-      if (cleMasque() !== masquePose) reste = Math.max(reste, 1);
+      if (!plein && vue.current.blur !== flouPose) reste = Math.max(reste, 1);
       if (!reste || t - dessin < DESSIN_MS) return;
       dessin = t;
       reste--;
-      poseMasque();
       co.globalAlpha = premier ? 1 : GLISSE;
       co.drawImage(cible, 0, 0);
-      ctx.globalCompositeOperation = "copy";
-      ctx.drawImage(courant, 0, 0, TL, TH);
-      ctx.globalCompositeOperation = "destination-in";
-      ctx.drawImage(masque, 0, 0);
+      if (plein) dessineBandes();
+      else {
+        poseMasque();
+        ctx.globalCompositeOperation = "copy";
+        ctx.drawImage(courant, 0, 0, TL, TH);
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.drawImage(masque, 0, 0);
+      }
       if (premier) {
         premier = false;
         out.style.opacity = "1";
@@ -167,8 +196,9 @@ export default function AmbiantLeger({
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
+      ro.disconnect();
     };
-  }, [playerRef]);
+  }, [playerRef, plein]);
 
   return (
     <canvas

@@ -13,7 +13,7 @@
 | Lecteur : appui | Montre ou cache les commandes | `lib/player/usePlayerGestures.ts` |
 | Lecteur : double appui | Avance ou recule du pas choisi dans les réglages (`seekStep`), chaque appui de plus en ajoute ; plein écran au centre | idem |
 | Lecteur : glisser de côté | Avance ou recule, appliqué au relâchement | idem |
-| Lecteur en plein écran | Tirer vers le bas en sort, pincer remplit l'écran | idem |
+| Lecteur en plein écran | Tirer vers le bas en sort ; pincer remplit l'écran, l'image suit les doigts puis finit seule | idem |
 | Tourner le téléphone | Plein écran, et retour en redressant (pas sur tablette) | `useTouchFullscreen` |
 | Appui | Le bouton s'enfonce et revient | `lib/mobile/pressFeedback.ts` |
 | Glisser une notice de côté | La chasse | `NoticeStack` |

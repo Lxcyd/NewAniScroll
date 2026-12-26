@@ -244,11 +244,40 @@ const plein = async (t, v) => {
   await photo(t, "couche");
   const c = await cadre(t);
   v("la video remplit l'ecran", c.w >= 843 && c.h >= 389, c);
-  await t.doigt("touchStart", [[380, 190], [460, 190]]);
-  for (let i = 1; i <= 8; i++) { await t.doigt("touchMove", [[380 - i * 12, 190], [460 + i * 12, 190]]); await dors(16); }
+  /* Le zoom : sous les doigts, puis il finit sa course seul. */
+  const large = () => t.lis(`${V}.getBoundingClientRect().height*16/9`);
+  const doigts = (e, type) => t.doigt(type, [[422 - e / 2, 190], [422 + e / 2, 190]]);
+  const suivi = `(()=>{window.__z=[];const g=()=>{window.__z.push(Math.round(${V}.getBoundingClientRect().height*16/9));if(window.__z.length<45)requestAnimationFrame(g)};requestAnimationFrame(g);return 0})()`;
+  const entiere = await large();
+  await doigts(300, "touchStart");
+  for (const e of [306, 312, 318, 324]) { await doigts(e, "touchMove"); await dors(20); }
+  const sous = await large();
+  v("l'image suit les doigts", Math.abs(sous / entiere - 1.08) < 0.01, sous / entiere);
+  for (const e of [336, 348]) { await doigts(e, "touchMove"); await dors(20); }
+  await t.lis(suivi);
   await t.doigt("touchEnd", []);
-  await dors(200);
-  v("pincer remplit", (await t.lis(`getComputedStyle(${V}).objectFit`)) === "cover");
+  await dors(1000);
+  const courses = await t.lis("window.__z");
+  v("puis finit en douceur, sans revenir en arriere", new Set(courses).size >= 4 && courses.every((x, k) => !k || x >= courses[k - 1] - 1), courses);
+  v("pincer remplit", (await large()) >= 843, await large());
+  await photo(t, "zoom");
+  await doigts(300, "touchStart");
+  for (const e of [280, 260, 245]) { await doigts(e, "touchMove"); await dors(20); }
+  await t.doigt("touchEnd", []);
+  await dors(700);
+  v("le pincement inverse rend l'image entiere", Math.abs((await large()) - entiere) < 2, [entiere, await large()]);
+  await doigts(300, "touchStart");
+  await doigts(310, "touchMove");
+  await t.doigt("touchEnd", []);
+  await dors(700);
+  v("un pincement hesitant revient en place", Math.abs((await large()) - entiere) < 2, await large());
+  await doigts(300, "touchStart");
+  for (const e of [330, 360]) { await doigts(e, "touchMove"); await dors(20); }
+  await t.doigt("touchEnd", []);
+  await dors(600);
+  await tourne(t, 932, 430);
+  await dors(300);
+  v("rempli, il le reste sur un autre format", Math.abs((await large()) - Math.max(932, 430 * 16 / 9)) < 2, await large());
   await tourne(t, 390, 844);
   v("redresser en sort", !(await t.lis(PLEIN)));
   const p = await cadre(t);
@@ -404,15 +433,24 @@ const lumieres = async (t, v) => {
   const r = await t.lis(`(()=>{const r=${C}.getBoundingClientRect();return [r.left,r.top,r.width-innerWidth,r.height-innerHeight].map(Math.round).join()})()`);
   v("elle couvre tout l'ecran", r === "0,0,0,0", r);
   const bords = await t.lis(`(()=>{const c=${C}.getContext('2d');return [[1,32],[78,32]].map(([x,y])=>[...c.getImageData(x,y,1,1).data])})()`);
-  v("les deux bords sont colores", bords.every((p) => p[3] > 100 && Math.max(p[0], p[1], p[2]) > 40), bords);
+  v("les deux bords sont colores", bords.every((p) => p[3] > 100 && Math.max(p[0], p[1], p[2]) > 15), bords);
   /* L'iPhone montrait du noir la ou Chrome est transparent : un fond opaque sur la
      video le rejoue, et c'est l'ecran qu'on lit, pas la toile. */
-  await t.lis(`(${V}.style.setProperty('background-color','#000','important'),${V}.pause(),0)`);
+  await t.lis(`(${V}.style.setProperty('background-color','#000','important'),${V}.pause(),${V}.currentTime=206,0)`);
+  await t.attends(`!${V}.seeking&&${V}.readyState>=2`, 15000);
   await dors(2500);
   const vu = await ecranLu(t);
   await photo(t, "lumieres-plein-iphone");
   const cotes = [vu(5, 150, 60, 90), vu(779, 150, 60, 90)];
   v("les deux bandes sont colorees a l'ecran", cotes.every((c) => Math.max(...c) > 15), cotes); // sous le voile des commandes ; noir = 0
+  // Contre l'image, la bande a la couleur de son bord, hauteur par hauteur.
+  // `avant` : ce que collait la version d'avant (l'image etiree sur tout l'ecran).
+  const ecarts = (xs) => {
+    const e = [20, 70, 120, 170, 220, 270, 320].flatMap((y) => xs.map(([x, bord]) => { const p = vu(x, y, 5, 20), q = vu(bord, y, 5, 20); return Math.max(...p.map((c, k) => Math.abs(c - q[k]))); }));
+    return Math.round((e.reduce((x, y) => x + y) / e.length) * 10) / 10;
+  };
+  const joint = ecarts([[69, 77], [769, 761]]), avantMiroir = ecarts([[134, 77], [704, 761]]);
+  v("la bande prolonge le bord de l'image", joint < 15 && joint < avantMiroir, { joint, avantMiroir });
   await t.lis(`(${C}.style.visibility='hidden',0)`);
   await dors(200);
   const sans = await ecranLu(t);

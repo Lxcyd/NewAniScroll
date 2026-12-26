@@ -2,6 +2,13 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Plein écran : zoom sous les doigts, bandes en miroir
+
+- **Pincer pour remplir** : l'image sautait (`object-fit` ne s'anime pas). Une échelle suit maintenant les doigts
+  (`--as-zoom`), puis finit seule vers le plus proche ; les bandes de lumière se ferment avec elle.
+- **Bandes « bizarres »** : la vidéo entière était étirée sur l'écran, donc un morceau de l'intérieur touchait son bord
+  (bande sombre contre un bord vert). Chaque bande est maintenant le bord de l'image en miroir, à la même hauteur.
+
 ## 2026-12-26 — Plein écran : les lumières d'ambiance à la place des bandes noires
 
 - Un téléphone couché est plus large que l'image : deux bandes noires sur les côtés. `AmbiantLeger` les

@@ -1511,15 +1511,37 @@ body[data-fiche-tabs] {
   font-size: 13px;
   opacity: 0.72;
 }
-/* Pincer en plein ecran : la video remplit l'ecran. */
-[data-fill] > .as-touch-player[data-fullscreen] [data-media-provider] video {
-  object-fit: cover;
+/* Pincer en plein ecran : la video remplit l'ecran. Une echelle, et non
+   `object-fit: cover`, qui ne s'anime pas. `--as-zoom` et `data-zoome` (les doigts
+   tiennent l'image) viennent de lib/player/usePlayerGestures. */
+.aniscroll-player-fs > .as-touch-player {
+  --as-zoom-t: 0.32s var(--as-ease-out);
+}
+.aniscroll-player-fs[data-zoome] > .as-touch-player {
+  --as-zoom-t: 0s;
+}
+.aniscroll-player-fs > .as-touch-player [data-media-provider] video {
+  transform: scale(var(--as-zoom, 1));
+  transition: transform var(--as-zoom-t);
+}
+.aniscroll-player-fs > .as-touch-player .vds-controls {
+  transition: opacity 0.22s ease-out, visibility 0.22s linear, padding var(--as-zoom-t);
+}
+.aniscroll-player-fs > .as-touch-player :is(.as-tc-top, .as-skip-stack) {
+  transition: left var(--as-zoom-t), right var(--as-zoom-t);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aniscroll-player-fs > .as-touch-player {
+    --as-zoom-t: 0s;
+  }
 }
 /* Plein ecran couche : les lumieres d'ambiance (AmbiantLeger) a la place des
    bandes noires. La toile est devant la video, evidee a la place de l'image ;
    1 px de recouvrement contre un lisere noir, et rien du tout sans bande. */
 .as-ambiant-plein {
-  --as-trou: clamp(0px, var(--as-bande) * 1000, var(--as-bande) + 1px);
+  /* La bande qui reste a cote de l'image zoomee : elles se ferment ensemble. */
+  --as-reste: calc((100vw - 100dvh * (var(--as-ratio, 16 / 9)) * var(--as-zoom, 1)) / 2);
+  --as-trou: clamp(0px, var(--as-reste) * 1000, var(--as-reste) + 1px);
   clip-path: polygon(
     evenodd,
     0 0, 100% 0, 100% 100%, 0 100%, 0 0,
@@ -1527,9 +1549,7 @@ body[data-fiche-tabs] {
     calc(100% - var(--as-trou)) 100%, calc(100% - var(--as-trou)) 0,
     var(--as-trou) 0, 0 0
   );
-}
-[data-fill] .as-ambiant-plein {
-  display: none;
+  transition: opacity 0.4s ease-out, clip-path var(--as-zoom-t) !important;
 }
 @media (orientation: portrait) {
   .as-ambiant-plein {
