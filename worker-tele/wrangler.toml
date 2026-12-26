@@ -11,7 +11,7 @@ workers_dev = false
 routes = [{ pattern = "tv.aniscroll.com", custom_domain = true }]
 
 [build]
-command = "cp ../node_modules/hls.js/dist/hls.min.js public/hls.min.js"
+command = "cp ../node_modules/hls.js/dist/hls.min.js public/hls.min.js && for e in woff woff2; do cp ../node_modules/@fontsource/outfit/files/outfit-latin-600-normal.$e public/outfit.$e && cp ../node_modules/@fontsource/karla/files/karla-latin-400-normal.$e public/karla.$e; done"
 
 [assets]
 directory = "./public"

@@ -753,6 +753,7 @@
     "code": "Code affiché sur la télé",
     "connect": "Connecter",
     "connecting": "Connexion…",
+    "pick": "Choisissez votre télé…",
     "code_inconnu": "Ce code n'existe pas ou a expiré. Vérifiez celui affiché sur la télé.",
     "code_pris": "Un autre appareil commande déjà cette télé.",
     "code_trop": "Trop d'essais. Patientez une minute.",

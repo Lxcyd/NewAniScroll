@@ -15,6 +15,7 @@ export default function ChoixTele() {
   const { t } = useTranslation();
   const choix = useTele((e) => e.choix);
   const chromecast = useTele((e) => e.dispo);
+  const liaison = useTele((e) => e.liaison);
   const [code, setCode] = useState("");
   const [refus, setRefus] = useState<Refus | null>(null);
   const [attend, setAttend] = useState(false);
@@ -59,7 +60,7 @@ export default function ChoixTele() {
         <h2 className="hidden font-outfit text-xl font-semibold lg:block">{titre}</h2>
         {iphone && choix ? <ParIphone demande={choix.demande} onRetour={() => setIphone(false)} /> : <>
         {!chromecast && surIphone() && <Tele nom={t("tele.chromecast")} aide={t("tele.iosHint")} onClick={() => setIphone(true)} />}
-        {(chromecast || ordi) && <Tele nom={t("tele.chromecast")} aide={joint ? t("tele.connecting") : t(aide, { name: nomLecteur(lecteur) })} onClick={() => void chromecastClic()} />}
+        {(chromecast || ordi) && <Tele nom={t("tele.chromecast")} aide={joint ? t(liaison ? "tele.connecting" : "tele.pick") : t(aide, { name: nomLecteur(lecteur) })} onClick={() => void chromecastClic()} />}
         {airplayDispo() && <Tele nom={t("tele.airplay")} aide={t("tele.airplayHint")} onClick={diffuseAirplay} />}
         <form onSubmit={envoie} className="flex flex-col gap-3">
           <div>

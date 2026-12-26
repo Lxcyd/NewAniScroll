@@ -1,28 +1,55 @@
 /* Vieux moteurs (Chromium 53) : ni grille, ni gap, ni inset, ni variables dans les calculs. */
+/* Les polices du site, copiees a la construction (wrangler.toml). */
+@font-face { font-family: Outfit; font-weight: 600; font-display: swap; src: url(/outfit.woff2) format("woff2"), url(/outfit.woff) format("woff"); }
+@font-face { font-family: Karla; font-weight: 400; font-display: swap; src: url(/karla.woff2) format("woff2"), url(/karla.woff) format("woff"); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; cursor: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: Karla, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; cursor: none; }
 #v { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
 #st { position: absolute; left: 5%; right: 5%; text-align: center; font-weight: 700; line-height: 1.28; pointer-events: none; }
 #st span { display: inline-block; white-space: pre-line; padding: 0 .3em; }
 #accueil { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0e0e16; text-align: center; padding: 12vh 8vw 0; display: none; }
 .attente #accueil { display: block; }
-#marque { font-size: 4vh; font-weight: 800; color: #e94560; margin-bottom: 9vh; }
+/* La couleur vient du site (`teinte`, tele.js) ; celle-ci sert avant qu'il ait parle. */
+.marque { font-family: Outfit, Karla, sans-serif; font-size: 5vh; font-weight: 600; color: #f8607b; }
+#accueil .marque { margin-bottom: 9vh; }
 #accueil p { font-size: 3.6vh; line-height: 1.45; margin: 0; color: #d1d5db; white-space: pre-line; }
 #code { font-size: 17vh; font-weight: 800; letter-spacing: .12em; margin: 3vh 0 3vh .12em; line-height: 1.1; }
 #pret { display: none; }
 .lie #mode-code { display: none; }
 .lie #pret { display: block; margin-top: 18vh !important; }
-#infos { position: absolute; left: 0; right: 0; bottom: 0; padding: 14vh 5% 5%; background: linear-gradient(transparent, rgba(0, 0, 0, .85)); opacity: 0; transition: opacity .3s; }
+#infos { position: absolute; left: 0; right: 0; bottom: 0; padding: 16vh 5% 5%; background: linear-gradient(transparent, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, .88)); opacity: 0; transition: opacity .25s; }
 .montre #infos { opacity: 1; }
-#titre { display: block; font-size: 4.6vh; }
-#sous { display: block; font-size: 3vh; color: #c4c8d0; margin: .4vh 0 2vh; }
-#rail { height: .9vh; background: rgba(255, 255, 255, .25); border-radius: 9px; overflow: hidden; }
-#rail i { display: block; height: 100%; width: 0; background: #e94560; }
-#heure { display: block; font-size: 2.6vh; color: #c4c8d0; margin-top: 1vh; }
+#tete { position: relative; }
+.pause #tete { padding-left: 6.4vh; }
+#titre { display: block; font-family: Outfit, Karla, sans-serif; font-weight: 600; font-size: 4.8vh; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sous { display: block; font-size: 3vh; color: rgba(255, 255, 255, .72); margin: .5vh 0 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Pause : deux barres, a gauche du titre. */
+#signe { display: none; position: absolute; left: 0; top: .8vh; width: 3.4vh; height: 4.2vh; border: solid #fff; border-width: 0 1.1vh; }
+.pause #signe { display: block; }
+.patiente #signe { display: none; }
+/* La barre du lecteur du site (`.as-capsules`, styles/globals.css) : une capsule par morceau,
+   une petite coupure entre elles, jamais de jaune. */
+#rail { height: 1.1vh; font-size: 0; white-space: nowrap; }
+#rail span { display: inline-block; height: 100%; vertical-align: top; }
+#rail b { display: block; height: 100%; margin-right: .7vh; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, .28); }
+#rail span:last-child b { margin-right: 0; }
+#rail i { display: block; height: 100%; width: 0; background: #f8607b; }
+#temps { font-size: 2.7vh; color: rgba(255, 255, 255, .8); margin-top: 1.2vh; }
+#duree { float: right; }
+/* Chargement : l'image de l'episode, assombrie, et une roue. */
+#charge { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0e0e16; display: none; }
+.charge #charge { display: block; }
+#affiche { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: center / cover no-repeat; opacity: .45; }
+#roue { position: absolute; top: 50%; left: 50%; width: 9vh; height: 9vh; margin: -4.5vh 0 0 -4.5vh; border: .8vh solid rgba(255, 255, 255, .22); border-top-color: #fff; border-radius: 50%; animation: tourne 1s linear infinite; }
+/* En cours d'episode : la roue seule, l'image reste. */
+.patiente #charge { display: block; background: none; }
+.patiente #affiche { display: none; }
+.charge #affiche { display: block; }
+@keyframes tourne { to { transform: rotate(360deg); } }
 #etat, #son { position: absolute; top: 5%; left: 5%; right: 5%; text-align: center; font-size: 3.2vh; font-weight: 700; display: none; }
 #etat span, #son span { display: inline-block; padding: 1.2vh 2.4vh; border-radius: 99px; background: rgba(0, 0, 0, .75); }
 #son span { background: #fff; color: #0e0e16; }
 /* Une image fixe finit par marquer l'ecran : elle s'assombrit et le nom se promene. */
 #veille { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, .93); display: none; }
 .veille #veille { display: block; }
-#veille span { position: absolute; font-size: 4vh; font-weight: 800; color: #6b2a36; transition: top 3s, left 3s; }
+#veille span { position: absolute; font-size: 4vh; opacity: .45; transition: top 3s, left 3s; }

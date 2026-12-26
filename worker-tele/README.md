@@ -22,6 +22,7 @@ npx wrangler dev --port 8799            # local
 node ../tools/tele/relais.mjs           # codes, clés, essais au hasard
 POOL=1 node ../tools/tele/page.mjs      # lecture et sous-titres en 720p, 1080p, 4K
 RESEAU=1 node ../tools/tele/page.mjs    # + un vrai épisode d'Anizone (Chrome 142 ou plus, CHROME_PATH)
+npx tsx ../tools/tele/chrono.mjs <ip>   # le vrai Chromecast : démarrage, changement de lecteur, saut
 npx tsx ../tools/tele/airplay.mjs       # playlists d'AirPlay (contenu seulement)
 npx wrangler deploy                     # tv.aniscroll.com (ne touche pas au proxy vidéo)
 ```

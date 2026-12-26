@@ -27,6 +27,9 @@ export function diffusable(server: string, cible: Cible): boolean {
   return oui === true || (oui === "natif" && lisEtat().natif);
 }
 
+/** Seulement si la tele a son propre lecteur HLS (anizone). */
+export const demandeNatif = (server: string) => LECTEURS[serverToHost(server)?.host ?? ""]?.tele?.page === "natif";
+
 /** Lisible sur un Chromecast si l'ordinateur lui envoie l'image (ordinateur.ts). */
 export function lisibleParOrdi(server: string): boolean {
   const l = LECTEURS[serverToHost(server)?.host ?? ""];
@@ -40,7 +43,8 @@ export function candidats(server: string, cible: Cible): string[] {
   const l = langue(server);
   const vf = l === "vf";
   const loin = (id: string) => Number(langue(id) !== l);
-  const rang = (id: string) => ["ansembed", "vidmoly-va", "frembed", "megaplay"].indexOf(serverToHost(id)?.host ?? "");
+  // Vidmoly apres : son serveur met parfois 15 s a repondre (26/12/2026).
+  const rang = (id: string) => ["ansembed", "frembed", "vidmoly-va", "megaplay"].indexOf(serverToHost(id)?.host ?? "");
   const autres = LISTE.filter((s) => s.id !== server && (s.lang === "vf") === vf)
     .map((s) => s.id)
     .sort((a, b) => loin(a) - loin(b) || rang(a) - rang(b));

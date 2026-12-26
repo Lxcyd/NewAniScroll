@@ -5,7 +5,7 @@ import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { getHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import { getResumeTime, saveProgress } from "@/lib/watch/progress";
-import { getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
+import { decoupe, getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
 import { prefetchSkips, type Skip } from "@/lib/skip/prefetchSkips";
 import { prechargeSuivant, suisEpisode } from "./suivi";
 import { connecte, parChromecast, prepare, quitte, relis } from "./chromecast";
@@ -15,7 +15,7 @@ import { suites } from "./transport";
 import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
 import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
-import { candidats, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Cible, type Flux } from "./source";
+import { candidats, demandeNatif, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Cible, type Flux } from "./source";
 import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { fermeOrdi, ordiDispo, ouvreOrdi, suisOrdi } from "./ordinateur";
 
@@ -69,6 +69,22 @@ function reprendsFlux(d: Demande): Promise<Flux | null> | null {
   return p.flux;
 }
 
+/** Un lecteur survole dans le panneau : sa source est deja la quand on clique. Seulement au
+    survol, pas tous a l'ouverture : chaque recherche compte dans le quota Vercel. */
+let survol: { cle: string; a: number; flux: Promise<Flux | null> } | null = null;
+export function prepareLecteur(server: string): void {
+  const m = lisEtat().media;
+  if (!m || m.server === server) return;
+  const cle = `${m.aniId}:${m.episode}:${server}`;
+  if (survol?.cle === cle && Date.now() - survol.a < PRET_MS) return;
+  survol = { cle, a: Date.now(), flux: unLecteur(m.aniId, m.episode, server).catch(() => null) };
+}
+async function duSurvol(d: Demande): Promise<Flux | null> {
+  const s = survol;
+  survol = null;
+  return s?.cle === `${d.aniId}:${d.episode}:${d.server}` && Date.now() - s.a < PRET_MS ? s.flux : null;
+}
+
 /** Le code lu sur la tele, puis l'episode. */
 export async function diffuseParCode(code: string): Promise<true | Refus> {
   const { choix } = lisEtat();
@@ -97,7 +113,7 @@ export async function diffuseChromecast(ordi = false): Promise<boolean> {
   const { choix } = lisEtat();
   if (choix && ordi) return diffuseOrdi(choix.demande, choix.temps);
   try {
-    if (!(await connecte())) return false;
+    if (!(await connecte(!!choix && demandeNatif(choix.demande.server)))) return false;
   } catch {
     erreur("tele.errConnect");
     return false;
@@ -139,7 +155,7 @@ async function repasseDirect(demande: Demande, temps: number): Promise<boolean> 
   const moi = (retour = { coupe: false });
   let ok = false;
   try {
-    ok = await connecte();
+    ok = await connecte(demandeNatif(demande.server));
   } catch {
     erreur("tele.errConnect");
   }
@@ -203,7 +219,7 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
   const liaison = lisEtat().prete ? null : lisEtat().chrono?.liaison ?? null;
   for (;;) {
     const debut = performance.now();
-    const deja = !retour && !refuses.size ? await reprendsFlux(d) : null;
+    const deja = retour ? await duSurvol(d) : !refuses.size ? await reprendsFlux(d) : null;
     const flux = deja ?? (retour
       ? await unLecteur(d.aniId, d.episode, d.server, ac.signal).catch(() => null)
       : silences > 1 ? null : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses));
@@ -281,7 +297,9 @@ async function prendsSegments(m: Media) {
 function posesSegments() {
   const { media, duree } = lisEtat();
   if (!bruts || !media || bruts.cle !== cleDe(media) || !(duree > 0)) return;
-  pose({ segments: nettoieSkips(bruts.skips, duree) });
+  const segments = nettoieSkips(bruts.skips, duree);
+  pose({ segments });
+  tele().segments?.({ type: "segments", episode: media.episode, server: media.server, segments: decoupe(segments, duree) ?? [] });
 }
 
 /* ── Changer d'episode ── */

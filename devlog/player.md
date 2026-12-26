@@ -6,6 +6,27 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 (2) — Télé : vidéo cachée au changement de lecteur, barre du site, 17 s ramenées à 5
+
+Mesuré sur le Chromecast 2 (2015) de Luc avec [chrono.mjs](../tools/tele/chrono.mjs).
+
+- **Vidéo cachée par l'accueil** : Google annonce la fin de l'ANCIEN épisode (`MEDIA_FINISHED`) pendant que le nouveau
+  arrive, et la page remettait l'accueil. Les chargements sont comptés ; une vidéo qui avance n'est jamais cachée.
+- **Lenteur** : avec Shaka, cette clé met 4 à 5 s à convertir chaque morceau `.ts` en 1080p, et ignore le débit de départ.
+  L'ancien lecteur HLS de Google (`useShakaForHls = false`, sauf appareils Android) : ansembed 12 à 19 s → 4,3 à 5,1 s en
+  1080p (2,6 s en 480p), vidmoly > 30 s → 3,4 à 6 s, frembed 5 → 1,3 à 2,7 s, megaplay échec → 2,6 s. Ces durées vont
+  jusqu'au « lit » de la télé ; l'image bouge parfois 1 à 3 s après (frembed). **Google retirera ce lecteur un jour.**
+- Départ en HD ; en 480p seulement si l'image s'est figée depuis moins d'un jour (`figee`) : le 480p durait 40 s.
+- Tenue, ansembed, 2 min : 1080p sans coupure pendant 110 s, puis 480p. Certains morceaux mettent 15 à 20 s à arriver
+  sur la clé (1 à 2 s depuis le PC, même réseau) : c'est la clé ou son Wi-Fi. L'avance est alors tombée à 2 s.
+- **Megaplay** annonce du H.264 5.0, refusé sans essai : la page annonce 4.1. Son hébergeur limite notre relais (429) :
+  un saut peut échouer, le site passe alors à un autre lecteur.
+- **Anizone : impossible en direct ici.** Pas de lecteur HLS intégré, et le CORS est réservé à anizone.to.
+- vidmoly : son serveur a mis 15 s à répondre une fois ; il passe après frembed parmi les remplaçants.
+- L'attente de 2,5 s à la connexion ne vaut plus que pour Anizone ; un lecteur survolé dans le panneau est préparé.
+- Piège : essai lancé 1 s après une mise en ligne = ancien HTML + nouveau script, tout échoue. D'où `?v=` dans
+  `index.html`, **à augmenter à chaque changement de tele.js ou tele.css**.
+
 ## 2026-12-26 — Télé : démarrage plus rapide, Chromecast depuis l'iPhone, récepteur à nous préparé
 
 Luc : belle image en direct, mais la vidéo met longtemps à partir ; Frembed et Anizone ne marchent plus.

@@ -753,6 +753,7 @@
     "code": "Code shown on the TV",
     "connect": "Connect",
     "connecting": "Connecting…",
+    "pick": "Choose your TV…",
     "code_inconnu": "This code doesn't exist or has expired. Check the one on the TV.",
     "code_pris": "Another device already controls this TV.",
     "code_trop": "Too many attempts. Wait a minute.",

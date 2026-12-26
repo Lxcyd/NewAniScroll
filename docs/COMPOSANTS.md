@@ -136,4 +136,7 @@ variante, on l'ajoute au composant.
 - « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
 - **Elle ne se montre que si la télé a dit elle-même qu'elle lit** (`prete`, Luc, 25/12/2026). Avant, c'est le lecteur
   de la page qui dit « Connexion à la télé… », avec Annuler. Un échec coupe la liaison et rend la vidéo à la page.
+- **Sur la télé, la même barre** ([worker-tele/public](../worker-tele/public/tele.js), Luc, 26/12/2026) : capsules, pas de
+  jaune, nom du morceau à côté du temps. Le site envoie son découpage et sa couleur ; la télé l'éclaircit (`CLARTE`),
+  car le même rose y paraît trop sombre. Ni flou ni effet lourd : un Chromecast de 2015 doit suivre.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.

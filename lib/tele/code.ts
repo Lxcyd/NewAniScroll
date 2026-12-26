@@ -1,5 +1,5 @@
 import { lisEtat, pose, SANS_CAPACITES, VIDE, type Media } from "./etat";
-import { lisReglages } from "./reglages";
+import { pourLaTele } from "./reglages";
 import { suites, type Transport } from "./transport";
 import { BASE_TELE } from "./adresse";
 
@@ -205,7 +205,7 @@ export const parCode: Transport = {
         envoi = null;
         non(new Error("delai"));
       }, 25_000);
-      dis({ type: "charge", media, temps, piste, reglages: lisReglages() });
+      dis({ type: "charge", media, temps, piste, reglages: pourLaTele() });
       if (salon) Object.assign(salon, { media, piste });
       range();
     }),
@@ -220,8 +220,9 @@ export const parCode: Transport = {
   sousTitres: async (piste) => {
     if (salon) salon.piste = piste;
     range();
-    dis({ type: "sous-titres", piste, reglages: lisReglages() });
+    dis({ type: "sous-titres", piste, reglages: pourLaTele() });
   },
+  segments: (m) => dis(m),
   arrete: () => {
     dis({ type: "quitte" });
     coupe();

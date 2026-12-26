@@ -1,5 +1,5 @@
 import { lisEtat, marque, pose, SANS_CAPACITES, type Media } from "./etat";
-import { lisReglages, rgba } from "./reglages";
+import { lisReglages, pourLaTele, rgba } from "./reglages";
 import { suites, type Transport } from "./transport";
 
 /**
@@ -75,7 +75,10 @@ function branche() {
   manette.addEventListener(framework.RemotePlayerEventType.ANY_CHANGE, recopie);
   ctx.addEventListener(framework.CastContextEventType.SESSION_STATE_CHANGED, (e: any) => {
     const S = framework.SessionState;
-    if (S.SESSION_STARTING && e.sessionState === S.SESSION_STARTING) depuis = performance.now();
+    if (S.SESSION_STARTING && e.sessionState === S.SESSION_STARTING) {
+      depuis = performance.now();
+      pose({ liaison: true });
+    }
     if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) ouvre();
     else if (e.sessionState === S.SESSION_ENDED) ferme();
   });
@@ -102,7 +105,7 @@ function ouvre() {
         /* pas pour nous */
       }
     });
-    s?.sendMessage?.(CANAL, { type: "qui" })?.catch?.(() => {});
+    s?.sendMessage?.(CANAL, { type: "qui", reglages: pourLaTele() })?.catch?.(() => {});
   }
   const deja = seance()?.getMediaSession?.();
   if (deja) surveille(deja);
@@ -164,15 +167,15 @@ function surveille(m: any) {
   });
 }
 
-/** Ouvre le choix de l'appareil. A appeler DANS le clic. */
-export async function connecte(): Promise<boolean> {
+/** Ouvre le choix de l'appareil. A appeler DANS le clic. `ecoute` : attendre que la tele dise si
+    elle lit le HLS elle-meme (anizone) ; les autres lecteurs partent tout de suite. */
+export async function connecte(ecoute = false): Promise<boolean> {
   if (seance()) return true;
   const ctx = contexte();
   if (!ctx) return false;
   try {
     depuis = 0;
-    /* Anizone n'est propose que si la tele dit qu'elle le lit : on l'ecoute un instant. */
-    const presente = APP_ID ? new Promise<void>((r) => (connu = r)) : null;
+    const presente = APP_ID && ecoute ? new Promise<void>((r) => (connu = r)) : null;
     await ctx.requestSession();
     const relie = performance.now();
     if (presente && seance()) await Promise.race([presente, new Promise((r) => setTimeout(r, 2500))]);
@@ -182,6 +185,8 @@ export async function connecte(): Promise<boolean> {
   } catch (e) {
     if (e === "cancel") return false;
     throw e;
+  } finally {
+    pose({ liaison: false });
   }
 }
 
@@ -216,7 +221,7 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
     return t;
   });
   info.textTrackStyle = style();
-  info.customData = { media, piste, reglages: lisReglages() };
+  info.customData = { media, piste, reglages: pourLaTele() };
   const req = new M.LoadRequest(info);
   req.currentTime = Math.max(0, temps);
   req.autoplay = true;
@@ -299,13 +304,16 @@ export const parChromecast: Transport = {
   },
   muet: () => manette?.muteOrUnmute(),
   arrete: () => contexte()?.endCurrentSession(true),
+  segments: (m) => {
+    if (APP_ID) seance()?.sendMessage?.(CANAL, m)?.catch?.(() => {});
+  },
   /** Piste et apparence partent ensemble : Google n'a qu'un message pour les deux. */
   sousTitres: (piste: number): Promise<void> =>
     new Promise((ok, non) => {
       const s = seance();
       const m = s?.getMediaSession?.();
       if (!m) return ok();
-      if (APP_ID) return void s.sendMessage(CANAL, { type: "sous-titres", piste, reglages: lisReglages() }).then(ok, non);
+      if (APP_ID) return void s.sendMessage(CANAL, { type: "sous-titres", piste, reglages: pourLaTele() }).then(ok, non);
       const M = w().chrome.cast.media;
       m.editTracksInfo(new M.EditTracksInfoRequest(piste >= 0 ? [piste + 1] : [], style()), ok, non);
     }),

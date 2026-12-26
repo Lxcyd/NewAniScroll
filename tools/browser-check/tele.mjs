@@ -349,6 +349,7 @@ const ordi = async (t, v) => {
       await clic(t, lecteur("Frembed"));
     }
     v("il ouvre notre page", await t.attends("window.__urls?.[0].endsWith('/?presente=1')", 3000));
+    v("elle dessine la barre du site", await tele.attends("document.querySelectorAll('#rail span').length>=4", 8000), await tele.lis("document.querySelectorAll('#rail span').length"));
     v("la page tele joue frembed", await tele.attends("document.getElementById('v').currentTime>199&&document.getElementById('v').src.includes('frembed-vo')", 12000), await tele.lis("document.getElementById('v').src"));
     if (direct) v("la diffusion directe s'arrete, la telecommande reste", await t.attends("!__tv.S.on&&!!document.querySelector('.as-tele-pc')", 3000));
     else await clic(t, bouton("Agrandir", MINI));

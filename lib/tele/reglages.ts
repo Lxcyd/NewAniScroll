@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getAccent } from "@/lib/prefs/accentColor";
 
 /**
  * Les sous-titres SUR LA TELE. Ranges a part de ceux du lecteur : on regarde une tele de
@@ -70,6 +71,9 @@ export function useReglages(): ReglagesSousTitres {
     () => DEFAUT,
   );
 }
+
+/** Ce que notre page tele recoit : les sous-titres, et la couleur du site. */
+export const pourLaTele = () => ({ ...lisReglages(), accent: getAccent() });
 
 /** `#RRGGBB` + opacite → `#RRGGBBAA`, le format du Chromecast. */
 export const rgba = (hex: string, a: number) =>

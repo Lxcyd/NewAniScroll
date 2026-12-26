@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import SERVERS from "@/lib/servers";
 import { chargeDispo, presents, type Dispo } from "@/lib/watch/dispo";
 import { useTele } from "@/lib/tele/etat";
-import { cible, choisisLecteur, estVF, nomLecteur, parOrdinateur } from "@/lib/tele/seance";
+import { cible, choisisLecteur, estVF, nomLecteur, parOrdinateur, prepareLecteur } from "@/lib/tele/seance";
 import { diffusable } from "@/lib/tele/source";
 
 /** Quel lecteur envoyer a la tele. Meme regle que sur le site : on ne montre que ce qui marche.
@@ -76,6 +76,8 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
                     type="button"
                     role="radio"
                     aria-checked={choisi}
+                    onPointerEnter={() => prepareLecteur(s.id)}
+                    onFocus={() => prepareLecteur(s.id)}
                     onClick={() => {
                       onFini();
                       if (!choisi) void choisisLecteur(s.id);

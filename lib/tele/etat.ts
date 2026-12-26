@@ -41,6 +41,8 @@ export type Etat = {
   appareil: string;
   /** La tele a dit elle-meme qu'elle lit : rien de la telecommande ne se montre avant. */
   prete: boolean;
+  /** Le Chromecast choisi demarre notre page (avant : Chrome attend un choix). */
+  liaison: boolean;
   /** Un episode est en route vers la tele. */
   charge: boolean;
   media: Media | null;
@@ -77,6 +79,7 @@ export const VIDE: Etat = {
   via: null,
   appareil: "",
   prete: false,
+  liaison: false,
   charge: false,
   media: null,
   lecture: false,
