@@ -462,14 +462,14 @@ const bandes = async (t, v) => {
   await photo(t, "lumieres-plein-iphone");
   const cotes = [vu(5, 150, 60, 90), vu(779, 150, 60, 90)];
   v("les deux bandes sont colorees a l'ecran", cotes.every((c) => Math.max(...c) > 15), cotes); // sous le voile des commandes ; noir = 0
-  // Contre l'image, la bande a la couleur de son bord, hauteur par hauteur.
+  // Contre l'image, la bande a la couleur de son bord, au flou pres (plus lisse = moins exact).
   // `avant` : ce que collait la version d'avant (l'image etiree sur tout l'ecran).
   const ecarts = (xs) => {
     const e = [20, 70, 120, 170, 220, 270, 320].flatMap((y) => xs.map(([x, bord]) => { const p = vu(x, y, 5, 20), q = vu(bord, y, 5, 20); return Math.max(...p.map((c, k) => Math.abs(c - q[k]))); }));
     return Math.round((e.reduce((x, y) => x + y) / e.length) * 10) / 10;
   };
   const joint = ecarts([[69, 77], [769, 761]]), avantMiroir = ecarts([[134, 77], [704, 761]]);
-  v("la bande prolonge le bord de l'image", joint < 15 && joint < avantMiroir, { joint, avantMiroir });
+  v("la bande prolonge le bord de l'image", joint < 20 && joint < avantMiroir * 0.75, { joint, avantMiroir });
   // Lisse : aucune cassure de pente en descendant la bande (les facettes d'un agrandissement).
   const cassures = [20, 40, 789, 809].map((x) => {
     const l = Array.from({ length: 128 }, (_, k) => vu(x, 3 + k * 3, 10, 0.5));
