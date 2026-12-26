@@ -239,8 +239,8 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
     const surAppui = (e: MouseEvent) => {
       if (!v.pret || !v.parle || son.current === "oui") return;
       if (veut.current) {
-        // Un lien ou le fond : on s'en va.
-        const part = (e.target as Element).closest?.("a[href], .as-sheet-veil");
+        // Un lien ou le fond : on s'en va. Nos deux boutons, eux, savent quoi faire.
+        const part = (e.target as Element).closest?.("a[href], .as-sheet-veil, .as-preview-videobtn");
         if (!part && vueRef.current && !sonDemande.current && !readMuted()) {
           pauseVoulue.current = false;
           droit("essaye");

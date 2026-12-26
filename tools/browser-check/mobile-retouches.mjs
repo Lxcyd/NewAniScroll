@@ -40,8 +40,9 @@ const apercu = async (t, v) => {
   await dors(1500);
   await t.lis("(document.body.dispatchEvent(new TouchEvent('touchend',{bubbles:true})),0)");
   v("un doigt leve n'est pas un appui", (await t.lis(SON)) === "inconnu", await t.lis(SON));
-  await t.lis("(document.body.click(),0)");
-  v("un appui essaie, sans se croire autorise", await t.attends(SON + "==='essaye'", 3000), await t.lis(SON));
+  // Le lecteur met un moment a repondre : comme un visiteur, on touche plusieurs fois.
+  for (let i = 0; i < 12 && (await t.lis(SON)) === "inconnu"; i++) { await t.lis("(document.body.click(),0)"); await dors(500); }
+  v("un appui essaie, sans se croire autorise", (await t.lis(SON)) === "essaye", await t.lis(SON));
   await montre(t, reco);
   await dors(900);
   const c = await t.ou(reco);
@@ -72,10 +73,15 @@ const apercu = async (t, v) => {
   const f = await t.ou(autre);
   await appuiLong(t, f.x, f.t + 60);
   await t.attends("document.querySelector('.as-apercu-video[data-joue]')", 15000);
-  await t.lis("(()=>{const f=document.querySelector('.as-apercu-video iframe');dispatchEvent(new MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:f.contentWindow,data:JSON.stringify({event:'onStateChange',info:2})}));return 0})()");
+  // Une vraie pause, comme celle que Safari impose.
+  await t.lis(`(document.querySelector('.as-apercu-video iframe').contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'https://www.youtube-nocookie.com'),0)`);
   v("refus : muet, mais la video continue", (await t.attends(SON + "==='refuse'", 3000)) && await t.attends("document.querySelector('.as-apercu-video[data-joue][data-muet]')", 4000));
   await t.touche(".as-apercu-touches");
   v("l'appui suivant rend le son", await t.attends(SON + "==='oui'&&!document.querySelector('.as-apercu-video').dataset.muet", 5000), await t.lis(SON));
+  await t.touche(".as-apercu-touches button:last-of-type");
+  v("le bouton du son coupe", await t.attends("document.querySelector('.as-apercu-video').dataset.muet", 3000));
+  await t.touche(".as-apercu-touches button:last-of-type");
+  v("et remet, sans se contredire", await t.attends("!document.querySelector('.as-apercu-video').dataset.muet", 3000));
 };
 
 const graphe = async (t, v) => {
