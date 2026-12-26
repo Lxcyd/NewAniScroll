@@ -6,6 +6,11 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Fiche : les titres des blocs sont là d'office
+
+Luc : Relations, Synopsis, Tags… arrivaient après la page, en animation, « Détails » non. Animation `.as-blur-h2` et
+`useBlurReveal` supprimés. Ne pas la remettre.
+
 ## 2026-12-25 — Fiche : les titres des blocs avaient disparu (Chrome 159)
 
 `.as-blur-h2` partait avec `clip-path: inset(0 100% 0 0)`. Chrome récent compte cette découpe dans la surface vue par

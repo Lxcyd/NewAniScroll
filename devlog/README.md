@@ -79,7 +79,7 @@ construit depuis `git log --since=<derniere release>`.
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
 | Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 51 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
-| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
+| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 50 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
 | Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 39 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
@@ -271,6 +271,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-26 — **Fiche : titres des blocs sans animation**, là dès l'affichage → [site](site.md)
 - 2026-12-25 — **Fiche : titres des blocs disparus sous Chrome 159** : découpés d'avance, l'observateur ne les voyait pas → [site](site.md)
 - 2026-12-20 — **Profil : les widgets du bas attendent qu'on approche** : 5 blocs sur 12 montés au repos sur PC, 3 sur mobile, la suite au défilement ; tout monte en réorganisation
 - 2026-12-19 — **Profil : les grosses listes ne coûtent plus au chargement** : « En cours » et la vitrine rendues au fil du défilement (24 cartes d'abord), liste transposée (66,9 → 55,4 Ko compressés), `profile_digest` inchangé
