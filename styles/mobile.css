@@ -1515,13 +1515,26 @@ body[data-fiche-tabs] {
 [data-fill] > .as-touch-player[data-fullscreen] [data-media-provider] video {
   object-fit: cover;
 }
-/* Plein ecran : les lumieres d'ambiance (AmbiantLeger) a la place des bandes
-   noires. Les fonds noirs du lecteur (globals.css) s'ouvrent sur la toile, posee
-   derriere ; le conteneur, lui, reste noir dessous. */
-.aniscroll-player-fs.as-fs-lumiere > [data-media-player][data-media-player],
-.aniscroll-player-fs.as-fs-lumiere > [data-media-player] [data-media-provider],
-.aniscroll-player-fs.as-fs-lumiere > [data-media-player] .vds-video-layout {
-  background-color: transparent !important;
+/* Plein ecran couche : les lumieres d'ambiance (AmbiantLeger) a la place des
+   bandes noires. La toile est devant la video, evidee a la place de l'image ;
+   1 px de recouvrement contre un lisere noir, et rien du tout sans bande. */
+.as-ambiant-plein {
+  --as-trou: clamp(0px, var(--as-bande) * 1000, var(--as-bande) + 1px);
+  clip-path: polygon(
+    evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--as-trou) 0, var(--as-trou) 100%,
+    calc(100% - var(--as-trou)) 100%, calc(100% - var(--as-trou)) 0,
+    var(--as-trou) 0, 0 0
+  );
+}
+[data-fill] .as-ambiant-plein {
+  display: none;
+}
+@media (orientation: portrait) {
+  .as-ambiant-plein {
+    display: none;
+  }
 }
 
 .as-gest-jump,

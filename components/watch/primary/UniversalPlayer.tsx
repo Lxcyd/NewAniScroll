@@ -7261,13 +7261,13 @@ export default function UniversalPlayer({
     <div
       className={`relative h-full w-full${
         isFullscreen ? " aniscroll-player-fs" : ""
-      }${isFullscreen && ambientOn && auDoigt ? " as-fs-lumiere" : ""}${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
+      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
       /* `--as-ratio` : la forme de l'image, pour que les commandes du plein ecran
          s'arretent a ses bords (styles/mobile.css). */
       style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
     >
-      {ambientOn && auDoigt && (
-        <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} plein={isFullscreen} />
+      {ambientOn && auDoigt && !isFullscreen && (
+        <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} />
       )}
       {ambientOn && !auDoigt && !isFullscreen && (
         <LiveAmbient
@@ -7455,6 +7455,11 @@ export default function UniversalPlayer({
             />
           )}
         </MediaProvider>
+
+        {/* Plein ecran au doigt : la lumiere DEVANT le noir des bandes, sous les commandes. */}
+        {ambientOn && auDoigt && isFullscreen && (
+          <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} plein />
+        )}
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}

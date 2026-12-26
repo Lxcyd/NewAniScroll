@@ -14,9 +14,10 @@ import { useEffect, useRef, type RefObject } from "react";
  * pause, hors de l'ecran ou onglet cache. Les tailles sont en CSS : une rotation
  * n'a rien a remesurer.
  *
- * EN PLEIN ECRAN (`plein`) la toile couvre l'ecran, sous la video : ses bords
- * remplacent les bandes noires (`.as-fs-lumiere`, styles/mobile.css). Quand la
- * video remplit l'ecran (`data-fill`), il n'y a plus de bande : rien ne tourne.
+ * EN PLEIN ECRAN COUCHE (`plein`) la toile passe DEVANT la video, evidee a la place
+ * de l'image (`.as-ambiant-plein`, styles/mobile.css) : il ne reste que les deux
+ * bandes. Derriere, elle restait noire sur l'iPhone (26/12/2026). Debout, ou quand
+ * la video remplit l'ecran (`data-fill`), pas de bande laterale : rien ne tourne.
  */
 const VL = 16;
 const VH = 9;
@@ -44,15 +45,15 @@ export default function AmbiantLeger({
   ecran,
   image,
   blur,
-  plein,
+  plein = false,
 }: {
   playerRef: RefObject<MediaPlayerInstance>;
   ecran: "noir" | "image" | "vignette" | "video";
   image: { canvas: HTMLCanvasElement } | null;
   /** 5-100, le reglage « flou » : plus il est haut, plus la lumiere s'etale. */
   blur: number;
-  /** Le lecteur occupe tout l'ecran. */
-  plein: boolean;
+  /** Dans le lecteur en plein ecran, au lieu de derriere lui. */
+  plein?: boolean;
 }) {
   const sortie = useRef<HTMLCanvasElement>(null);
   const vue = useRef({ ecran, image, blur, plein });
@@ -82,10 +83,11 @@ export default function AmbiantLeger({
       cm.setTransform(1, 0, 0, 1, 0, 0);
       cm.clearRect(0, 0, TL, TH);
       cm.setTransform(TL / 2, 0, 0, TH / 2, TL / 2, TH / 2);
-      const g = cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
+      const g = vue.current.plein ? cm.createLinearGradient(-1, 0, 1, 0) : cm.createRadialGradient(0, 0, 0.3, 0, 0, 1);
       if (vue.current.plein) {
-        g.addColorStop(0, `rgba(0,0,0,${PLEIN_IMAGE})`);
-        g.addColorStop(0.7, `rgba(0,0,0,${PLEIN_IMAGE})`);
+        g.addColorStop(0, `rgba(0,0,0,${PLEIN_BORD})`);
+        g.addColorStop(0.12, `rgba(0,0,0,${PLEIN_IMAGE})`);
+        g.addColorStop(0.88, `rgba(0,0,0,${PLEIN_IMAGE})`);
         g.addColorStop(1, `rgba(0,0,0,${PLEIN_BORD})`);
       } else {
         const coeur = 0.62 - Math.min(100, Math.max(5, f)) / 400;
@@ -137,7 +139,7 @@ export default function AmbiantLeger({
     const tour = (t: number) => {
       raf = requestAnimationFrame(tour);
       if (document.hidden || !visible) return;
-      if (vue.current.plein && out.parentElement?.hasAttribute("data-fill")) return;
+      if (vue.current.plein && (innerWidth < innerHeight || out.closest("[data-fill]"))) return;
       if (t - copie >= COPIE_MS) {
         copie = t;
         const s = prends();
@@ -179,9 +181,9 @@ export default function AmbiantLeger({
       width={TL}
       height={TH}
       aria-hidden
-      className="as-ambiant-leger pointer-events-none absolute"
+      className={`as-ambiant-leger pointer-events-none absolute${plein ? " as-ambiant-plein" : ""}`}
       style={{
-        zIndex: -1,
+        zIndex: plein ? 1 : -1,
         left: plein ? 0 : `${-COTE * 100}%`,
         top: plein ? 0 : `${-HAUT * 100}%`,
         width: plein ? "100%" : `${100 + COTE * 200}%`,

@@ -4,9 +4,12 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
 ## 2026-12-26 — Plein écran : les lumières d'ambiance à la place des bandes noires
 
-- Un téléphone couché est plus large que l'image : deux bandes noires sur les côtés. `AmbiantLeger` reste allumé en
-  plein écran et couvre l'écran sous la vidéo, dont les fonds noirs deviennent transparents (`.as-fs-lumiere`).
-- Lumières éteintes ou économie de données : bandes noires comme avant. PC inchangé.
+- Un téléphone couché est plus large que l'image : deux bandes noires sur les côtés. `AmbiantLeger` les
+  remplit : posée devant la vidéo, sous les commandes, et évidée à la place de l'image (`.as-ambiant-plein`).
+- **Premier essai raté** : la lumière était derrière la vidéo, fonds rendus transparents. Bon sous Chrome, noir sur
+  l'iPhone de Luc. Cause supposée, pas prouvée : iOS peint du noir à cet endroit. **Leçon** : un Chrome déguisé en iPhone
+  ne montre pas les couches vidéo d'iOS ; ne pas compter sur la transparence autour d'une vidéo.
+- Paysage seulement (Luc). Lumières éteintes ou économie de données : bandes noires comme avant. PC inchangé.
 - Force réglable : `PLEIN_IMAGE` et `PLEIN_BORD` dans `AmbiantLeger.tsx`.
 
 ## 2026-12-26 — Notifications : cartes d'une seule hauteur, contour animé, molette partout

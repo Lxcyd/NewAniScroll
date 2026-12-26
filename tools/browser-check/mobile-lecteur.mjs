@@ -353,6 +353,18 @@ const tablette = async (t, v) => {
 tablette.options = { w: 820, h: 1180 };
 
 const seul = process.env.SEUL?.split(",");
+/** Couleur moyenne d'une zone de l'ecran (en pixels CSS), lue sur une capture. */
+const ecranLu = async (t) => {
+  const { data } = (await t.cdp("Page.captureScreenshot", { format: "png" })).result;
+  const png = Buffer.from(data, "base64");
+  const L = png.readUInt32BE(16), e = L / (await t.lis("innerWidth"));
+  const px = execFileSync("ffmpeg", ["-v", "error", "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"], { input: png, maxBuffer: 1 << 26 });
+  return (x, y, w, h) => {
+    const s = [0, 0, 0]; let n = 0;
+    for (let j = Math.round(y * e); j < (y + h) * e; j++) for (let i = Math.round(x * e); i < (x + w) * e; i++, n++) for (let k = 0; k < 3; k++) s[k] += px[(j * L + i) * 3 + k];
+    return s.map((q) => Math.round((q / n) * 10) / 10);
+  };
+};
 /* Les lumieres d'ambiance au doigt (components/watch/primary/AmbiantLeger.tsx). */
 const lumieres = async (t, v) => {
   await ouvre(t, v, true);
@@ -391,13 +403,28 @@ const lumieres = async (t, v) => {
   v("elle couvre tout l'ecran", r === "0,0,0,0", r);
   const bords = await t.lis(`(()=>{const c=${C}.getContext('2d');return [[1,32],[78,32]].map(([x,y])=>[...c.getImageData(x,y,1,1).data])})()`);
   v("les deux bords sont colores", bords.every((p) => p[3] > 100 && Math.max(p[0], p[1], p[2]) > 40), bords);
-  const fonds = await t.lis("['[data-media-player]','[data-media-player] [data-media-provider]','[data-media-player] .vds-video-layout','[data-media-player] video'].map(s=>document.querySelector(s)).filter(Boolean).map(e=>getComputedStyle(e).backgroundColor)");
-  v("aucun fond noir devant elle", fonds.every((f) => f === "rgba(0, 0, 0, 0)"), fonds);
+  /* L'iPhone montrait du noir la ou Chrome est transparent : un fond opaque sur la
+     video le rejoue, et c'est l'ecran qu'on lit, pas la toile. */
+  await t.lis(`(${V}.style.setProperty('background-color','#000','important'),${V}.pause(),0)`);
+  await dors(2500);
+  const vu = await ecranLu(t);
+  await photo(t, "lumieres-plein-iphone");
+  const cotes = [vu(5, 150, 60, 90), vu(779, 150, 60, 90)];
+  v("les deux bandes sont colorees a l'ecran", cotes.every((c) => Math.max(...c) > 40), cotes);
+  await t.lis(`(${C}.style.visibility='hidden',0)`);
+  await dors(200);
+  const sans = await ecranLu(t);
+  await t.lis(`(${C}.style.visibility='',0)`);
+  const ecart = Math.max(...[[80, 10, 684, 370], [80, 10, 20, 370], [744, 10, 20, 370]].flatMap((z) => vu(...z).map((x, k) => Math.abs(x - sans(...z)[k]))));
+  v("l'image n'est pas couverte", ecart < 1, ecart);
+  v("sans elle, les bandes sont noires", Math.max(...sans(5, 150, 60, 90)) < 5, sans(5, 150, 60, 90));
+  await t.lis(`(${V}.play(),0)`);
+  await dors(600);
   const p1 = await t.lis(EMPREINTE);
   await dors(1200);
   v("elle suit la video en plein ecran", (await t.lis(EMPREINTE)) !== p1);
   const compte = () => t.lis(`new Promise(ok=>{const p=CanvasRenderingContext2D.prototype,o=p.drawImage;let n=0;p.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{p.drawImage=o;ok(n)},1200)})`);
-  const remplir = (oui) => t.lis(`(${C}.parentElement.toggleAttribute('data-fill',${oui}),0)`);
+  const remplir = (oui) => t.lis(`(${C}.closest('.aniscroll-player-fs').toggleAttribute('data-fill',${oui}),0)`);
   await remplir(true);
   await dors(200);
   const rempli = await compte();
@@ -413,6 +440,13 @@ const lumieres = async (t, v) => {
   await dors(900);
   v("en sortant, elle retrouve sa place", (await t.lis(B)) === avant, [avant, await t.lis(B)]);
   v("et ses bords fondus", await t.lis(`${C}.getContext('2d').getImageData(0,32,1,1).data[3]<14`));
+
+  // Plein ecran debout : les bandes du haut et du bas restent noires.
+  const c = await cadre(t);
+  await tape(t, c.x + c.w / 2, c.y + c.h * 0.15); await dors(110); await tape(t, c.x + c.w / 2, c.y + c.h * 0.15);
+  v("debout : plein ecran", await t.attends(PLEIN, 2500));
+  await dors(600);
+  v("debout, pas de lumiere", await t.lis(`getComputedStyle(${C}).display==='none'`));
 };
 
 /** Rien ne bouge derriere un menu, sa sortie est animee, et le son se coupe d'un appui. */

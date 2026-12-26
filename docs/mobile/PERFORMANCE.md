@@ -34,7 +34,7 @@ Les remplacements vivent dans `styles/mobile.css`, sous `(pointer: coarse)`.
 - Fenêtres chargées à la première ouverture (`dynamic` + `useMountedOnce`).
 - Images à la taille affichée, via `lib/images/imgProxy.ts`.
 - **Lumières d'ambiance** : au doigt, `AmbiantLeger` copie la vidéo en 16×9 pixels dix fois par
-  seconde, et l'agrandissement fait le flou. En plein écran, la même toile remplace les bandes
+  seconde, et l'agrandissement fait le flou. En plein écran couché, la même toile remplace les bandes
   noires ; elle s'arrête en pause et quand l'image remplit l'écran.
 - **Pas d'iframe agrandi puis réduit** (le ×200 qui cache l'interface de YouTube sur
   PC) : 70 000 px de large, et Safari ferme la page. Au doigt : largeur normale,
