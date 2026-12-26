@@ -3023,8 +3023,7 @@ body[data-fiche-tabs] {
 .as-apercu-video[data-vue] {
   opacity: 1;
 }
-.as-apercu-video iframe,
-.as-apercu-copie iframe {
+.as-apercu-video iframe {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -3041,8 +3040,7 @@ body[data-fiche-tabs] {
   clip: rect(90px, 200px, 110px, 170px);
 }
 /* Panneau ferme : le lecteur reste en vie, tout petit. */
-.as-sheet-garde .as-apercu-video iframe,
-.as-sheet-garde .as-apercu-copie iframe {
+.as-sheet-garde .as-apercu-video iframe {
   width: 320px;
   height: 200px;
   transform: none;
@@ -3089,19 +3087,6 @@ body[data-fiche-tabs] {
   overflow: hidden;
   transform: translateY(-34px) scaleY(0.42);
   transform-origin: 50% 0;
-}
-.as-apercu-halo > img {
-  transition: opacity 0.4s;
-}
-.as-apercu-halo > img[data-cede] {
-  opacity: 0;
-}
-.as-apercu-copie {
-  opacity: 0.01;
-  transition: opacity 0.4s;
-}
-.as-apercu-copie[data-vue] {
-  opacity: 1;
 }
 /* Animes en cours : le calque du retard prenait le doigt, la rangee ne defilait
    plus depuis le milieu des cartes. */

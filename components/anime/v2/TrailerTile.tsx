@@ -231,6 +231,25 @@ export default function TrailerTile({
       return { etape: etape.current, temps: s?.currentTime ?? 0, joue: !!s?.playing };
     });
   }, [touch, arme, ytId, reglage]);
+  /** Retire le lecteur et rend la vignette. */
+  const range = () => {
+    joue.current = false;
+    setArme(false);
+    setDirect(false);
+    setVeut(false);
+    setLance(false);
+    setCouvertureOff(false);
+    setRoue(false);
+    setSonCoupe(false);
+    setCache(false);
+    setMuet(false);
+  };
+  /* L'apercu a l'appui long s'ouvre par-dessus : une seule video YouTube a la fois sur telephone. */
+  useEffect(() => {
+    if (!touch) return;
+    window.addEventListener("aniscroll:apercu", range);
+    return () => window.removeEventListener("aniscroll:apercu", range);
+  }, [touch]);
   useEffect(() => {
     const el = cadreRef.current;
     if (!touch || dataSaver || !el) return;
@@ -254,16 +273,7 @@ export default function TrailerTile({
           if (!p?.state) return;
           if (!p.state.canPlay) return juge();
           if (!p.state.paused) return;
-          joue.current = false;
-          setArme(false);
-          setDirect(false);
-          setVeut(false);
-          setLance(false);
-          setCouvertureOff(false);
-          setRoue(false);
-          setSonCoupe(false);
-          setCache(false);
-          setMuet(false);
+          range();
         }, 1500);
     };
     const bouge = () => {
