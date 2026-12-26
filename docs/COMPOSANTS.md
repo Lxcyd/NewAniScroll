@@ -90,7 +90,7 @@ variante, on l'ajoute au composant.
 
 - `Sheet` : même coin arrondi, même poignée, même geste. Un seul geste ferme.
 - **Petit trait du haut** : seulement sur un fond uni. Un panneau qui commence par une image passe `handle={false}` (Luc, 26/12/2026) ; il se tire quand même.
-- Un menu posé en bas qu'on **étire** entre deux hauteurs (studio du profil) : [useTiroir](../lib/mobile/useTiroir.ts). Il suit le doigt, finit en ressort, et sa poignée est une flèche.
+- Un menu posé en bas qu'on **étire** au doigt (studio du profil) : [useTiroir](../lib/mobile/useTiroir.ts). Trois positions : grand, moyen, rangé (seul l'en-tête dépasse). Il suit le doigt et finit en ressort. Sa poignée reste le petit trait gris, **jamais une flèche** (Luc, 26/12/2026).
 
 ## Boutons « Regarder » et « Info »
 

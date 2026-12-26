@@ -102,7 +102,7 @@ import LayoutThumb from "@/components/profile/LayoutThumb";
 import BadgePicker from "@/components/profile/BadgePicker";
 import Sheet from "@/components/mobile/Sheet";
 import { isTouchUI, useTouchUI } from "@/lib/mobile/useTouchUI";
-import { useTiroir } from "@/lib/mobile/useTiroir";
+import { useTiroir, type Position } from "@/lib/mobile/useTiroir";
 import StudioTour, { type TourScope } from "@/components/profile/StudioTour";
 import { FEATURED_MAX } from "@/components/profile/FeaturedBadges";
 import BadgeDefs from "@/components/profile/badges/BadgeDefs";
@@ -1084,7 +1084,7 @@ export default function BannerStudio({
   /* TELEPHONE ET TABLETTE EN HAUTEUR : le menu occupe la moitie basse. Il
      s'etire au doigt par sa poignee ou son en-tete, par-dessus le profil
      (lib/mobile/useTiroir) ; un appui sur la poignee fait pareil. Le clavier le fait monter de lui-meme, au-dessus des touches. */
-  const [menuTall, setMenuTall] = useState(false);
+  const [menuPos, setMenuPos] = useState<Position>("moyen");
   const menuBox = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const vv = window.visualViewport;
@@ -5164,7 +5164,11 @@ export default function BannerStudio({
   }, [footGroup]);
 
   // Avant toute sortie : c'est un hook.
-  const basculeMenu = useTiroir(menuBox, { ouvert: open && !mini && !!scope && touch, grand: menuTall, setGrand: setMenuTall, bas: "--as-scene-menu-top", haut: "--as-scene-top", prise: ".as-studio-grip, .as-studio-head" });
+  const basculeMenu = useTiroir(menuBox, { ouvert: open && !mini && !!scope && touch, position: menuPos, setPosition: setMenuPos, moyen: "--as-scene-menu-top", grand: "--as-scene-top", prise: ".as-studio-grip, .as-studio-head", tete: ".as-studio-head" });
+  // Range en bas, un menu choisi dans la barre remonte.
+  useEffect(() => {
+    setMenuPos((p) => (p === "range" ? "moyen" : p));
+  }, [scope]);
   if (!open) return null;
 
   /* Ce que l'aperçu montre : le brouillon dès qu'il a quelque chose, sinon la
@@ -5986,7 +5990,8 @@ export default function BannerStudio({
               est fait de lignes de texte et n'a rien a gagner a s'etaler. */}
           <div
             ref={menuBox}
-            data-tall={menuTall ? "" : undefined}
+            data-tall={menuPos === "grand" ? "" : undefined}
+            data-range={menuPos === "range" ? "" : undefined}
             className={
               inColumn
                 ? `pointer-events-none absolute bottom-[22px] left-[var(--as-scene-menu-left)] top-[var(--as-scene-top)] z-30 flex w-[var(--as-scene-menu-w)] ${
@@ -6010,13 +6015,10 @@ export default function BannerStudio({
                 <button
                   type="button"
                   className="as-studio-grip"
-                  aria-expanded={menuTall}
-                  aria-label={t(menuTall ? "profile.studioMenuSmaller" : "profile.studioMenuBigger")}
+                  aria-expanded={menuPos === "grand"}
+                  aria-label={t(menuPos === "grand" ? "profile.studioMenuSmaller" : "profile.studioMenuBigger")}
                   onClick={basculeMenu}
-                >
-                  <i />
-                  <i />
-                </button>
+                />
               ) : null}
               <div className="as-studio-head relative z-10 flex items-center gap-3 border-b border-white/[0.07] px-4 py-3.5">
                 {/* L'onglet Couleur n'a rien à chercher : ses couleurs tiennent

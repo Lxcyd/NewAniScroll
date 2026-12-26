@@ -34,18 +34,32 @@ const apercu = async (t, v) => {
   await fiche(t);
   const reco = "([...document.querySelectorAll('.as-fade-x a[data-anime-preview]')].find(a=>{const r=a.getBoundingClientRect();return r.left>=0&&r.right<innerWidth}))";
   v("les recommandations sont des apercus", await t.attends(reco, 12000));
+  v("le lecteur se prepare, cache", await t.attends("document.querySelector('.as-sheet-garde .as-apercu-video iframe')", 15000));
   await montre(t, reco);
   await dors(900);
   const c = await t.ou(reco);
   await appuiLong(t, c.x, c.t + 60);
   v("l'appui long ouvre la bande-annonce", await t.attends(PANNEAU, 5000));
   v("pas de petit trait sur l'image", !(await t.lis("!!document.querySelector('.as-sheet-root[data-open] .as-sheet-handle')")));
-  v("la video joue", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing]')`, 20000));
-  v("avec le son", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing]:not([data-muted])')`, 6000));
-  v("la copie des lumieres se montre", await t.attends("(f=>f&&getComputedStyle(f.parentElement).opacity==='1')(document.querySelector('.as-apercu-lumiere iframe'))", 15000));
+  v("la video joue", await t.attends(`${PANNEAU}.querySelector('.as-apercu-video[data-joue]')`, 20000));
+  v("avec le son", await t.attends(`${PANNEAU}.querySelector('.as-apercu-video[data-joue]:not([data-muet])')`, 6000));
+  v("la copie des lumieres se montre", await t.attends("(f=>f&&getComputedStyle(f).opacity==='1')(document.querySelector('.as-apercu-copie'))", 15000));
   const tailles = await t.lis("[...document.querySelectorAll('.as-sheet-root iframe')].map(f=>[f.offsetWidth,f.offsetHeight])");
   v("la copie reste petite", tailles.length === 2 && Math.min(...tailles.map((x) => x[0])) < 2200, tailles);
+  await dors(1500);
   await photo(t, "apercu");
+  /* Un autre anime : LE MEME lecteur, donc toujours le droit au son. */
+  await t.lis("(document.querySelectorAll('.as-sheet-root iframe').forEach(f=>f.__meme=1),0)");
+  await t.retour();
+  v("ferme : silence et a l'arret", await t.attends("!document.querySelector('.as-sheet-root .as-apercu')&&!document.querySelector('.as-apercu-video').hasAttribute('data-joue')", 4000));
+  const autre = "([...document.querySelectorAll('.as-fade-x a[data-anime-preview]')].filter(a=>{const r=a.getBoundingClientRect();return r.left>=0&&r.right<innerWidth}).at(-1))";
+  await dors(500);
+  const d = await t.ou(autre);
+  await appuiLong(t, d.x, d.t + 60);
+  v("le second joue, avec le son", await t.attends(`${PANNEAU}?.querySelector('.as-apercu-video[data-joue]:not([data-muet])')`, 20000));
+  v("la copie passe a la meme video", await t.attends("(f=>f&&getComputedStyle(f).opacity==='1')(document.querySelector('.as-apercu-copie'))", 15000));
+  v("sans nouveau lecteur", await t.lis("[...document.querySelectorAll('.as-sheet-root iframe')].every(f=>f.__meme)&&document.querySelectorAll('.as-sheet-root iframe').length===2"));
+  await photo(t, "apercu-2");
 };
 
 const graphe = async (t, v) => {

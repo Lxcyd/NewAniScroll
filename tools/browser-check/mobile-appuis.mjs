@@ -40,14 +40,14 @@ const apercu = async (t, v) => {
   v("les boutons de la carte du PC, ni partager ni copier", await t.lis(`${BOUTONS}.length>=4&&!/share|copy|partager|copier/i.test(${PANNEAU}.innerText)`), await t.lis(`${BOUTONS}.map(b=>b.getAttribute('aria-label')||b.innerText.slice(0,20))`));
   v("aucune carte flottante", !(await t.lis("!!document.querySelector('.as-preview-root')")));
   await photo(t, "apercu");
-  if (await t.lis(`!!${PANNEAU}.querySelector('.as-trailer-cadre')`)) {
-    v("la bande-annonce part seule, puis avec le son", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player[data-playing]:not([data-muted])')`, 20000));
+  if (await t.attends(`${PANNEAU}.querySelector('.as-apercu-video[data-vue]')`, 20000)) {
+    v("la bande-annonce part seule, puis avec le son", await t.attends(`${PANNEAU}.querySelector('.as-apercu-video[data-joue]:not([data-muet])')`, 20000));
     v("la vignette s'efface une fois YouTube range", await t.attends(`!!${PANNEAU}.querySelector('.as-apercu-touches')`, 12000));
     await dors(600);
     await photo(t, "apercu-video");
     v("lumieres au bord haut", await t.lis("!!document.querySelector('.as-apercu-lumiere')?.children.length"));
     await t.touche(`(${PANNEAU}.querySelector('.as-apercu-touches > button:last-child'))`);
-    v("le bouton coupe le son", await t.attends(`${PANNEAU}.querySelector('.as-trailer-player').hasAttribute('data-muted')`, 4000));
+    v("le bouton coupe le son", await t.attends(`${PANNEAU}.querySelector('.as-apercu-video').hasAttribute('data-muet')`, 4000));
   }
   await t.touche(`(${PANNEAU}.querySelector('.as-apercu-corps .as-preview-iconbtn:last-of-type'))`);
   v("liste : l'editeur", await t.attends("document.querySelector('.list-editor-save-btn')", 8000));

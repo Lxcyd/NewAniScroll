@@ -9,9 +9,14 @@ import { peekLocalEntry } from "@/lib/list/localList";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { isTrailerBlocked } from "@/lib/preview/trailerBlocked";
+import { reglageTrailer } from "@/lib/player/trailerSobre";
+import { getDataSaver } from "@/lib/prefs/dataSaver";
+import ApercuVideo from "./ApercuVideo";
 import PreviewBody from "./PreviewBody";
 
-const TrailerTile = dynamic(() => import("@/components/anime/v2/TrailerTile"), { ssr: false });
+/** Apres le reste de la page (le composant lui-meme n'arrive qu'apres `load`). */
+const PREPARE_MS = 2500;
+
 const ListEditor = dynamic(() => import("@/components/shared/listEditor"), { ssr: false });
 
 /**
@@ -19,8 +24,22 @@ const ListEditor = dynamic(() => import("@/components/shared/listEditor"), { ssr
  * (24/12/2026, Luc : « la meme interface »). Meme contenu (PreviewBody), la
  * bande-annonce qui part seule, et les lumieres d'ambiance sur le bord
  * haut du panneau, le seul par ou elles puissent sortir.
+ *
+ * Le panneau reste monte, cache, d'un appui long a l'autre (26/12/2026) : son lecteur garde
+ * ainsi le droit au son (ApercuVideo).
  */
-export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: () => void }) {
+export default function PreviewSheet({ id: demande, onClosed }: { id: number | null; onClosed: () => void }) {
+  /* Le lecteur se prepare quand la page est calme, pour etre pret au premier appui. Pas sous
+     Economie de donnees, ni si l'iPhone a deja ferme la page pendant une bande-annonce. */
+  const [prepare, setPrepare] = useState(false);
+  useEffect(() => {
+    if (prepare) return;
+    if (demande) return setPrepare(true);
+    if (getDataSaver() || reglageTrailer().tuee) return;
+    const tm = window.setTimeout(() => setPrepare(true), PREPARE_MS);
+    return () => window.clearTimeout(tm);
+  }, [prepare, demande]);
+  const [id, setId] = useState(demande ?? 0);
   const { t } = useTranslation();
   const { data: session } = useSession();
   const pref = useTitlePref();
@@ -28,20 +47,28 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
   const [vue, setVue] = useState<"apercu" | "liste" | "fini">("apercu");
   const [lumiere, setLumiere] = useState<HTMLElement | null>(null);
   const [data, setData] = useState<PreviewData | null>(() => peekPreview(id) ?? null);
+  if (demande && demande !== id) {
+    setId(demande);
+    setData(peekPreview(demande) ?? null);
+  }
+  useEffect(() => setVue("apercu"), [demande]);
   useEffect(() => {
+    if (!id) return;
     let vivant = true;
     void fetchPreview(id).then((d) => vivant && d && setData(d));
     return () => {
       vivant = false;
     };
   }, [id]);
-  /* L'iframe attend que le panneau soit en place : la monter pendant qu'il monte le
+  /* La video attend que le panneau soit en place : la lancer pendant qu'il monte le
      faisait saccader. */
   const [pose, setPose] = useState(false);
   useEffect(() => {
+    setPose(false);
+    if (!demande) return;
     const tm = window.setTimeout(() => setPose(true), 380);
     return () => window.clearTimeout(tm);
-  }, []);
+  }, [demande]);
 
   const title = data?.title ? pickTitle(data.title, pref) || "" : "";
   const bloquee = !!data?.trailer?.id && isTrailerBlocked(data.trailer.id);
@@ -59,12 +86,15 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
     setVue("fini");
   };
 
+  const ouvert = !!demande && vue === "apercu";
+  if (!prepare && !demande) return null;
   return (
     <>
       <Sheet
-        open={vue === "apercu"}
+        garde
+        open={ouvert}
         onClose={() => setVue("fini")}
-        onExited={() => vue === "fini" && onClosed()}
+        onExited={() => vue !== "liste" && onClosed()}
         label={title || t("preview.moreInfo")}
         bareHeader
         handle={false}
@@ -74,16 +104,14 @@ export default function PreviewSheet({ id, onClosed }: { id: number; onClosed: (
         <div className="as-apercu-image">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {image && <img src={image} alt="" />}
-          {data?.trailer?.id && !bloquee && pose && vue === "apercu" && (
-            <TrailerTile ytId={data.trailer.id} thumb={image} title={title} simple auto lumiere={lumiere} />
-          )}
+          <ApercuVideo ytId={ouvert && pose && data?.trailer?.id && !bloquee ? data.trailer.id : null} image={image} lumiere={lumiere} />
           <div className="as-preview-videofade" aria-hidden />
         </div>
         <div className="as-apercu-corps" onClickCapture={suis}>
-          <PreviewBody id={id} data={data} token={(session as any)?.user?.token ?? null} onOpenList={() => data && setVue("liste")} />
+          {!!id && <PreviewBody key={id} id={id} data={data} token={(session as any)?.user?.token ?? null} onOpenList={() => data && setVue("liste")} />}
         </div>
       </Sheet>
-      {vue === "liste" && data && (
+      {!!demande && vue === "liste" && data && (
         <ListEditor
           animeId={id}
           session={session as any}
