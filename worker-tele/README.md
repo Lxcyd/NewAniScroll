@@ -5,7 +5,8 @@ La page qu'une télé affiche. Elle sert à trois choses :
 - **n'importe quelle télé** : on l'ouvre dans le navigateur, elle montre un code de six lettres ; on l'entre sur
   aniscroll.com après « Diffuser » ;
 - **Chromecast** : c'est notre lecteur, déclaré chez Google. Son numéro va dans `NEXT_PUBLIC_CAST_APP_ID` (Vercel).
-  Vide, le site utilise le lecteur standard de Google, sans position ni décalage des sous-titres ;
+  Vide, le site utilise le lecteur standard de Google, sans Frembed, ni position ni décalage des sous-titres. Tant qu'il
+  n'est pas publié chez Google, seuls les appareils de test déclarés le voient : numéro sur dev seulement ;
 - **AirPlay** : `/airplay.m3u8` ajoute nos sous-titres à la playlist de l'épisode, l'Apple TV les affiche elle-même.
 
 Elle sert aussi au mode « par cet ordinateur » (`?presente=1`) : Chrome l'ouvre hors écran, elle rend son code au site.

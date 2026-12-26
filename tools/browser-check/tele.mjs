@@ -47,7 +47,7 @@ const tv=window.__tv={S,charges:[],messages:[],styles:[],sauts:[]};
 const ctxL=[],rpL=[];let rp=null,ms=null;
 const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on,playerState:S.media?(window.__muette?"BUFFERING":S.play?"PLAYING":"PAUSED"):"IDLE"});rpL.forEach(f=>f({}));garde()};
 const session={getCastDevice:()=>({friendlyName:"Télé du salon"}),getMediaSession:()=>ms,
- loadMedia:(r)=>new Promise((ok,non)=>setTimeout(()=>{const sv=r.media.customData.media.server;tv.charges.push({server:sv,ep:r.media.customData.media.episode,t:r.currentTime,pistes:r.activeTrackIds||[],type:r.media.contentType});
+ loadMedia:(r)=>new Promise((ok,non)=>setTimeout(()=>{const sv=r.media.customData.media.server;tv.charges.push({server:sv,ep:r.media.customData.media.episode,t:r.currentTime,pistes:r.activeTrackIds||[],type:r.media.contentType});if(window.__sourde&&tv.charges.length===1)return;
   if(window.__refuseTout||(window.__refuse&&tv.charges[0].server===sv)||(window.__refuses||[]).includes(sv))return non("load_media_failed");
   ms={mediaSessionId:1,playerState:"PLAYING",idleReason:null,activeTrackIds:r.activeTrackIds||[],l:[],addUpdateListener(f){this.l.push(f)},editTracksInfo(q,o){tv.styles.push({ids:q.activeTrackIds,style:q.textTrackStyle});o()}};
   S.media=JSON.parse(JSON.stringify(r.media));S.t=r.currentTime||0;S.play=true;ok();emet()},150)),
@@ -67,6 +67,7 @@ class ET{constructor(i,s){this.activeTrackIds=i;this.textTrackStyle=s}}
 window.chrome=window.chrome||{};
 window.chrome.cast={Image:Sac,AutoJoinPolicy:{},media:{DEFAULT_MEDIA_RECEIVER_APP_ID:"CC1AD845",MediaInfo:MI,LoadRequest:LR,EditTracksInfoRequest:ET,Track:Sac,TextTrackStyle:class{},TvShowMediaMetadata:class{},StreamType:{},TrackType:{},TextTrackType:{},TextTrackEdgeType:{NONE:"NONE",OUTLINE:"OUTLINE"},TextTrackFontGenericFamily:{}}};
 window.cast={framework:{CastContext:{getInstance:()=>ctx},RemotePlayer:RP,RemotePlayerController:RC,RemotePlayerEventType:{ANY_CHANGE:"a"},CastContextEventType:{SESSION_STATE_CHANGED:"s"},SessionState:{SESSION_STARTED:"SESSION_STARTED",SESSION_RESUMED:"SESSION_RESUMED",SESSION_ENDED:"SESSION_ENDED"}}};
+if(window.__sansCast){delete window.chrome;delete window.cast}
 })()`;
 
 const V = "document.querySelector('[data-media-player] video')";
@@ -431,6 +432,41 @@ const silence = async (t, v) => {
   v("liaison coupee, rien d'affiche", await t.attends(`!__tv.S.on&&!${MINI}&&!${JOINT}`, 3000));
 };
 silence.options = { w: 1366, h: 768, pc: true };
+/* La tele n'accuse meme pas reception : 12 s, puis un autre lecteur. */
+const sourde = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__sourde=true" });
+  await ouvre(t, v);
+  await t.lis("(window.__sources.length=0)");
+  await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+  v("la source se cherche des l'ouverture", await t.attends("document.querySelector('[role=dialog]')&&window.__sources.length===1&&!__tv.S.on", 5000), await t.lis("window.__sources"));
+  await clic(t, "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Chromecast'))");
+  await t.attends("__tv.charges.length===1", 4000);
+  v("et n'est pas redemandee", (await t.lis("window.__sources.length")) === 1, await t.lis("window.__sources"));
+  const debut = Date.now();
+  v("sans reponse : un autre lecteur", await t.attends("__tv.charges.length===2&&__tv.charges[1].server!==__tv.charges[0].server", 16000));
+  v("en 12 s environ", Math.abs(Date.now() - debut - 12000) < 2500, Date.now() - debut);
+  v("qui part", await t.attends(MINI, 5000));
+  await clic(t, bouton("Agrandir", MINI));
+  await ouvreLecteurs(t);
+  v("les durees s'affichent", await t.attends("/essais : 2/.test(document.querySelector('[data-tele-chrono]')?.textContent)", 2000), await t.lis("document.querySelector('[data-tele-chrono]')?.textContent"));
+};
+sourde.options = { w: 1366, h: 768, pc: true };
+/* iPhone : le lien vers l'app, pret avant l'appui. */
+const iphone = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__sansCast=true;Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'})" });
+  await ouvre(t, v, "frembed-vo");
+  await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+  const cc = "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Web Video Cast'))";
+  v("une entree Chromecast", await t.attends(cc, 6000));
+  await dors(700); await photo(t, "iphone-choix");
+  await t.touche(`(${cc})`);
+  const lien = "document.querySelector('[data-tele-iphone] a[href^=\"wvc-x-callback://open?\"]')";
+  v("le lien est pret", await t.attends(lien, 5000));
+  const p = await t.lis(`Object.fromEntries(new URL(${lien}.href).searchParams)`);
+  v("video, titre, sous-titres", /animesama-ansembed-vo/.test(p.url) && p.title && /^data:text\/vtt/.test(p.subtitle), p);
+  await dors(500); await photo(t, "iphone-lien");
+};
+iphone.options = { w: 390, h: 844, encoche: 59 };
 /* La vraie page tele perd le Wi-Fi, revient, puis s'eteint. */
 const eteinte = async (t, v) => {
   const tele = await telephone({ w: 1280, h: 720, pc: true });
@@ -462,7 +498,7 @@ const eteinte = async (t, v) => {
 };
 eteinte.options = { w: 1366, h: 768, pc: true };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), pc, preuve, refus, silence, lecteurs, sanshls, repli, doigt, petit };
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), pc, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

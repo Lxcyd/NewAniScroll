@@ -6,6 +6,26 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Télé : démarrage plus rapide, Chromecast depuis l'iPhone, récepteur à nous préparé
+
+Luc : belle image en direct, mais la vidéo met longtemps à partir ; Frembed et Anizone ne marchent plus.
+
+- **Démarrage** : la source se cherche dès l'ouverture de la fenêtre (`prepareFlux`), les lecteurs absents de la carte
+  passent en dernier, et une télé sans aucune réponse est abandonnée après 12 s au lieu de 25 (une seule fois par
+  séance : au-delà, c'est peut-être elle qui est lente). Durées dans le panneau Lecteur, hors prod.
+- **Frembed** : 403 pour le lecteur de Google ET pour notre Worker, 200 pour tv.aniscroll.com. En direct, il lui faut
+  donc notre récepteur (5 $, une fois). Ses morceaux sont en fMP4 : `Media.fmp4` le dit au Chromecast, on annonçait du TS.
+- **Anizone** : réservé à anizone.to par le CORS, refusé au Worker. Notre récepteur dit s'il lit le HLS seul (`sait`) ;
+  si oui, la playlist part en `video/mp4`, droit dans la balise. **À essayer sur la vraie télé.**
+- **Mode ordinateur** : en y passant, `endCurrentSession(true)` pouvait couper l'image qui venait de prendre la place ;
+  c'est maintenant `false` (`quitte`). Soupçon, pas preuve : s'il échoue encore chez Luc, le retirer.
+- **Récepteur** (`tele.js`) : Shaka, 30 s d'avance, premier débit = celui tenu la dernière fois. **Pas encore déployé** :
+  attend `NEXT_PUBLIC_CAST_APP_ID`, sur dev d'abord (non publié, il n'est visible que des appareils de test).
+- **iPhone** (`lib/tele/iphone.ts`) : aucun navigateur d'iOS ne sait diffuser vers un Chromecast. L'app Web Video Cast
+  prend l'adresse (`wvc-x-callback://open`). **Jamais essayé sur un vrai iPhone.** Relais privé iCloud : les jetons
+  d'ansembed et vidmoly sont liés à l'adresse IP, donc refus possible.
+- Bancs : `sourde`, `iphone` dans `tele.mjs` ; présentation et débit dans `page.mjs`.
+
 ## 2026-12-25 (nuit, 2) — Chromecast : l'envoi direct devient la règle
 
 Luc : « ça lag énormément, un peu pixelisé », avec tous les lecteurs.

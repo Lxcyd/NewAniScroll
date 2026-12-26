@@ -17,6 +17,11 @@ const w = () => window as any;
 let joueur: any = null;
 let manette: any = null;
 let sdk: Promise<boolean> | null = null;
+/** La tele a deja laisse un envoi sans reponse : le suivant a tout son temps. */
+let lente = false;
+let depuis = 0;
+/** Notre recepteur vient de se presenter (tele.js, « sait »). */
+let connu: (() => void) | null = null;
 /** Le chargement en cours : un ancien episode qui s'arrete n'est pas une fin. */
 let tour = 0;
 
@@ -70,6 +75,7 @@ function branche() {
   manette.addEventListener(framework.RemotePlayerEventType.ANY_CHANGE, recopie);
   ctx.addEventListener(framework.CastContextEventType.SESSION_STATE_CHANGED, (e: any) => {
     const S = framework.SessionState;
+    if (S.SESSION_STARTING && e.sessionState === S.SESSION_STARTING) depuis = performance.now();
     if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) ouvre();
     else if (e.sessionState === S.SESSION_ENDED) ferme();
   });
@@ -82,20 +88,43 @@ function ouvre() {
   pose({
     via: "chromecast",
     natif: false,
+    modele: "",
+    chrono: null,
     appareil: seance()?.getCastDevice?.()?.friendlyName || "",
     capacites: { vitesse: true, volume: true, apparence: true, position: !!APP_ID, decalage: !!APP_ID },
   });
+  if (APP_ID) {
+    const s = seance();
+    s?.addMessageListener?.(CANAL, (_: string, texte: string) => {
+      try {
+        recois(JSON.parse(texte));
+      } catch {
+        /* pas pour nous */
+      }
+    });
+    s?.sendMessage?.(CANAL, { type: "qui" })?.catch?.(() => {});
+  }
   const deja = seance()?.getMediaSession?.();
   if (deja) surveille(deja);
   recopie();
 }
 
+/** Notre recepteur parle : ce que la tele sait lire, et ses images perdues. */
+function recois(m: any) {
+  if (lisEtat().via !== "chromecast") return;
+  if (m?.type === "sait") {
+    pose({ natif: !!m.natif, modele: String(m.modele || "").slice(0, 200) });
+    connu?.();
+  } else if (m?.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: true } });
+}
+
 function ferme() {
   const { media, temps, via } = lisEtat();
   marque(false);
+  lente = false;
   tour++;
   if (via && via !== "chromecast") return; // l'ordinateur a deja pris le relais
-  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false });
+  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false, natif: false, mesure: null, chrono: null });
   if (via) suites.coupe(media, temps);
 }
 
@@ -141,7 +170,14 @@ export async function connecte(): Promise<boolean> {
   const ctx = contexte();
   if (!ctx) return false;
   try {
+    depuis = 0;
+    /* Anizone n'est propose que si la tele dit qu'elle le lit : on l'ecoute un instant. */
+    const presente = APP_ID ? new Promise<void>((r) => (connu = r)) : null;
     await ctx.requestSession();
+    const relie = performance.now();
+    if (presente && seance()) await Promise.race([presente, new Promise((r) => setTimeout(r, 2500))]);
+    connu = null;
+    if (depuis) pose({ chrono: { liaison: (relie - depuis) / 1000, source: 0, tele: 0, essais: 0 } });
     return !!seance();
   } catch (e) {
     if (e === "cancel") return false;
@@ -155,11 +191,13 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
   if (!s) throw new Error("no_session");
   const M = w().chrome.cast.media;
   const monTour = ++tour;
-  const info = new M.MediaInfo(media.url, media.hls ? "application/x-mpegURL" : "video/mp4");
+  const info = new M.MediaInfo(media.url, media.hls && !media.natif ? "application/x-mpegURL" : "video/mp4");
   info.streamType = M.StreamType.BUFFERED;
-  if (media.hls && M.HlsSegmentFormat) {
-    info.hlsSegmentFormat = M.HlsSegmentFormat.TS;
-    if (M.HlsVideoSegmentFormat) info.hlsVideoSegmentFormat = M.HlsVideoSegmentFormat.MPEG2_TS;
+  /* `natif` (anizone) : annonce comme un fichier simple, il va droit a la balise <video>, dont
+     le lecteur HLS se passe de CORS. Le lecteur de Google, lui, en exige. */
+  if (media.hls && !media.natif && M.HlsSegmentFormat) {
+    info.hlsSegmentFormat = media.fmp4 ? M.HlsSegmentFormat.FMP4 : M.HlsSegmentFormat.TS;
+    if (M.HlsVideoSegmentFormat) info.hlsVideoSegmentFormat = media.fmp4 ? M.HlsVideoSegmentFormat.FMP4 : M.HlsVideoSegmentFormat.MPEG2_TS;
   }
   const meta = new M.TvShowMediaMetadata();
   meta.seriesTitle = media.titre;
@@ -189,23 +227,35 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
     let partie = false;
     const fin = (e?: Error) => {
       clearTimeout(trop);
+      clearTimeout(muette);
       manette.removeEventListener(ANY_CHANGE, voit);
       if (e) non(e);
-      else ok();
+      else {
+        lente = false;
+        ok();
+      }
     };
     const voit = () => {
       if (monTour !== tour) return fin(new Error("remplace"));
+      if (joueur?.playerState === "BUFFERING" && joueur.mediaInfo?.contentId === media.url) clearTimeout(muette);
       if (!partie) return;
       const m = s.getMediaSession();
       if (m?.playerState === "IDLE" && m.idleReason === "ERROR") fin(new Error("refus"));
       else if (joue()) fin();
     };
     const trop = setTimeout(() => fin(new Error("delai")), 25_000);
+    /* Aucun signe : un autre lecteur, sans attendre davantage. Une seule fois, au cas ou la
+       tele ou son Wi-Fi seraient simplement lents. */
+    const muette = lente ? undefined : setTimeout(() => {
+      lente = true;
+      fin(new Error("delai"));
+    }, 12_000);
     manette.addEventListener(ANY_CHANGE, voit);
     s.loadMedia(req).then(
       (code: unknown) => {
         if (code) return fin(new Error(String(code)));
         partie = true;
+        clearTimeout(muette);
         voit();
       },
       (e: unknown) => fin(new Error(String(e))),
@@ -214,6 +264,9 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
   const m = s.getMediaSession();
   if (m) surveille(m);
 }
+/** Laisse la tele a l'image de l'ordinateur, qui a deja pris la place : un arret pourrait la couper. */
+export const quitte = () => contexte()?.endCurrentSession(false);
+
 /** A la fin d'un chargement : l'etat de la tele etait ignore pendant ce temps. */
 export const relis = () => recopie();
 

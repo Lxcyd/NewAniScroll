@@ -129,6 +129,21 @@
   v.addEventListener("waiting", function () { if (media) dit("etat", T.charge); });
   v.addEventListener("pause", function () { montre(true); bouge(); });
 
+  /* Images perdues toutes les 5 s. Peu d'images dessinees ici : l'ordinateur envoie le fichier. */
+  function mesure(envoie) {
+    var avant = null;
+    setInterval(function () {
+      var q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
+      if (!q || !media || v.paused || v.seeking) { avant = null; return; }
+      var m = { t: v.currentTime, n: q.totalVideoFrames, p: q.droppedVideoFrames };
+      if (avant && m.n >= avant.n && m.t - avant.t > 2) {
+        var n = m.n - avant.n;
+        envoie({ type: "mesure", perte: n ? Math.round((m.p - avant.p) / n * 100) : 0, origine: n < 5 });
+      }
+      avant = m;
+    }, 5000);
+  }
+
   if (CAST) return recepteurGoogle();
   return parCode();
 
@@ -141,6 +156,24 @@
       var f = cast.framework, ctx = f.CastReceiverContext.getInstance(), pm = ctx.getPlayerManager();
       var CANAL = "urn:x-cast:com.aniscroll.tele";
       pm.setMediaElement(v);
+      /* Debit de depart : celui tenu la derniere fois sur cette tele. Premiere fois : 3 Mbit/s,
+         donc un premier morceau leger, puis la meilleure image. */
+      function lecture() {
+        var d = 0; try { d = +localStorage.getItem("debit") || 0; } catch (e) { d = 0; }
+        var c = new f.PlaybackConfig(), debit = Math.max(3e6, d * 1.4);
+        c.initialBandwidth = debit;
+        c.shakaConfig = { abr: { defaultBandwidthEstimate: debit }, streaming: { bufferingGoal: 30 } };
+        return c;
+      }
+      pm.addEventListener(f.events.EventType.BITRATE_CHANGED, function (e) {
+        try { if (e.totalBitrate > 0) localStorage.setItem("debit", e.totalBitrate); } catch (x) { /* sans stockage */ }
+      });
+      function dis(m) { try { ctx.sendCustomMessage(CANAL, undefined, m); } catch (e) { /* plus personne */ } }
+      function presente() {
+        var hd = ctx.canDisplayType && ctx.canDisplayType("video/mp4", "avc1.640032", 1920, 1080, 60);
+        dis({ type: "sait", natif: !!v.canPlayType("application/vnd.apple.mpegurl"), modele: navigator.userAgent.replace(/^Mozilla\/5\.0 /, "") + (hd ? " · H.264 5.0" : "") });
+      }
+      mesure(dis);
       var o = new f.CastReceiverOptions();
       o.customNamespaces = {}; o.customNamespaces[CANAL] = f.system.MessageType.JSON;
       o.supportedCommands = f.messages.Command.ALL_BASIC_MEDIA | f.messages.Command.PLAYBACK_RATE;
@@ -148,6 +181,8 @@
         var d = (q.media && q.media.customData) || {};
         regle(d.reglages || {});
         if (d.media) nouvelEpisode(d.media, d.piste);
+        v.poster = (d.media && d.media.image) || "";
+        pm.setPlaybackConfig(lecture());
         return q;
       });
       pm.addEventListener(f.events.EventType.PLAYER_LOAD_COMPLETE, function () {
@@ -160,9 +195,12 @@
       pm.addEventListener(f.events.EventType.MEDIA_FINISHED, function () { chargePiste(null); media = null; corps.classList.add("attente"); });
       ctx.addCustomMessageListener(CANAL, function (e) {
         var m = e.data || {};
+        if (m.type === "qui") return presente();
         regle(m.reglages || {});
         if (m.type === "sous-titres" && media) chargePiste(media.pistes[m.piste]);
       });
+      o.useShakaForHls = true; // Google arrete son ancien lecteur HLS
+      o.playbackConfig = lecture();
       ctx.start(o);
     };
     document.head.appendChild(s);
@@ -188,18 +226,7 @@
       l.connections.forEach(suis);
       l.onconnectionavailable = function (e) { suis(e.connection); };
     });
-    /* Images perdues, et mode d'envoi : le fichier d'origine ne passe plus par l'ecran d'ici. */
-    var avant = null;
-    if (pres) setInterval(function () {
-      var q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
-      if (!q || !media || v.paused || v.seeking) { avant = null; return; }
-      var m = { t: v.currentTime, n: q.totalVideoFrames, p: q.droppedVideoFrames };
-      if (avant && m.n >= avant.n && m.t - avant.t > 2) {
-        var n = m.n - avant.n;
-        dis({ type: "mesure", perte: n ? Math.round((m.p - avant.p) / n * 100) : 0, origine: n < 5 });
-      }
-      avant = m;
-    }, 5000);
+    if (pres) mesure(dis);
     var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0;
 
     function range(s) { try { if (s) sessionStorage.setItem("salon", JSON.stringify(s)); else sessionStorage.removeItem("salon"); } catch (e) { /* tele sans stockage */ } }

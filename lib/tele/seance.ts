@@ -8,14 +8,14 @@ import { getResumeTime, saveProgress } from "@/lib/watch/progress";
 import { getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
 import { prefetchSkips, type Skip } from "@/lib/skip/prefetchSkips";
 import { prechargeSuivant, suisEpisode } from "./suivi";
-import { connecte, parChromecast, prepare, relis } from "./chromecast";
+import { connecte, parChromecast, prepare, quitte, relis } from "./chromecast";
 import { connecteCode, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
 import { airplayDispo, ouvreAirplay, parAirplay } from "./airplay";
 import { suites } from "./transport";
 import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
 import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
-import { candidats, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Flux } from "./source";
+import { candidats, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Cible, type Flux } from "./source";
 import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { fermeOrdi, ordiDispo, ouvreOrdi, suisOrdi } from "./ordinateur";
 
@@ -49,6 +49,25 @@ export function demandeDiffusion(demande: Demande, temps: number): void {
   else pose({ choix: { demande, temps } });
 }
 export const fermeChoix = () => pose({ choix: null });
+
+/* ── La source, cherchee pendant que le visiteur choisit sa tele ── */
+const PRET_MS = 2 * 60_000;
+let pret: { cle: string; a: number; flux: Promise<Flux | null> } | null = null;
+const clePret = (d: Demande, c: Cible) => `${d.aniId}:${d.episode}:${d.server}:${c}:${lisEtat().natif}`;
+export function prepareFlux(d: Demande, c: Cible): Promise<Flux | null> {
+  const cle = clePret(d, c);
+  if (pret?.cle === cle && Date.now() - pret.a < PRET_MS) return pret.flux;
+  const flux = trouveFlux(d.aniId, d.episode, d.server, c).catch(() => null);
+  pret = { cle, a: Date.now(), flux };
+  return flux;
+}
+/** Une seule fois : un envoi suivant redemande, les adresses expirent. */
+function reprendsFlux(d: Demande): Promise<Flux | null> | null {
+  const p = pret;
+  if (!p || p.cle !== clePret(d, cible()) || Date.now() - p.a > PRET_MS) return null;
+  pret = null;
+  return p.flux;
+}
 
 /** Le code lu sur la tele, puis l'episode. */
 export async function diffuseParCode(code: string): Promise<true | Refus> {
@@ -101,7 +120,7 @@ async function diffuseOrdi(demande: Demande, temps: number, avant?: Demande): Pr
     if (avant && !lisEtat().via) pose({ choix: { demande: avant, temps } });
     return false;
   }
-  if (avant) parChromecast.arrete();
+  if (avant) quitte();
   pose({ parOrdi: true, prete: false, mesure: null, appareil: "Chromecast" });
   suisOrdi(() => {
     if (retour) retour.coupe = true;
@@ -180,10 +199,16 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     return envoie(retour!, temps);
   };
   let silences = 0;
+  let essais = 0;
+  const liaison = lisEtat().prete ? null : lisEtat().chrono?.liaison ?? null;
   for (;;) {
-    const flux = retour
+    const debut = performance.now();
+    const deja = !retour && !refuses.size ? await reprendsFlux(d) : null;
+    const flux = deja ?? (retour
       ? await unLecteur(d.aniId, d.episode, d.server, ac.signal).catch(() => null)
-      : silences > 1 ? null : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses);
+      : silences > 1 ? null : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses));
+    const trouve = performance.now();
+    essais++;
     if (ac.signal.aborted) return false;
     if (!flux) {
       if (retour) return revient();
@@ -213,7 +238,8 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     const paire = autre ? `${d.server}>${flux.server}` : "";
     if (autre && paire !== annonce) notify(t(lisEtat().via === "chromecast" && parOrdinateur(d.server) ? "tele.directServer" : "tele.otherServer", { name: nomLecteur(flux.server) }), { id: "tele" });
     annonce = paire;
-    pose({ charge: false, prete: true, vitesse: 1 });
+    const chrono = { liaison, source: (trouve - debut) / 1000, tele: (performance.now() - trouve) / 1000, essais };
+    pose({ charge: false, prete: true, vitesse: 1, chrono });
     if (lisEtat().via === "chromecast") relis();
     void prendsSegments(media);
     return true;
@@ -230,7 +256,7 @@ export function choisisLecteur(server: string): Promise<boolean> {
   return envoie({ ...avant, server }, temps, media.url ? { retour: avant } : {});
 }
 
-function pisteDeDepart(f: Flux): number {
+export function pisteDeDepart(f: Flux): number {
   if (!f.pistes.length) return -1;
   const { langue } = lisReglages();
   if (langue === "" || (langue == null && estVF(f.server))) return -1;

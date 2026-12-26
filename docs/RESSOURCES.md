@@ -350,6 +350,10 @@ jamais par l'iframe.
 | --- | --- | --- |
 | [Google Cast](https://developers.google.com/cast) | Chromecast et Google TV, depuis Chrome (PC, Android). Recepteur a soi : 5 $ une fois, [cast.google.com/publish](https://cast.google.com/publish/) 🔑 | ✅ [lib/tele/chromecast.ts] |
 | [CAF receiver](https://developers.google.com/cast/docs/web_receiver) | Le lecteur sur la tele, a nos couleurs | ✅ [worker-tele/public] |
+| [Web Video Cast](https://www.webvideocaster.com/integrations) | App iPhone gratuite (pubs, iOS 17.6+) qu'un site ouvre par `wvc-x-callback://open` : seul moyen d'atteindre un Chromecast depuis iOS sans app à soi | ✅ [lib/tele/iphone.ts], à confirmer sur un vrai iPhone |
+| [Cast Browser](https://castbrowser.com) | App iPhone gratuite sans pub (iOS 18+) ; aucun lien d'ouverture depuis un site trouvé | ⏳ |
+| [SafariCast](https://github.com/clankur/SafariCast) | Extension Safari et app, MIT ; née le 25/12/2026, à installer hors App Store | ⏳ à surveiller |
+| [SwiftCast](https://github.com/CreatureSurvive/SwiftCast) | Chromecast en Swift, MIT : la base si une app AniScroll se fait un jour | ⏳ |
 | AirPlay (Safari) | Apple TV et téléviseurs compatibles, depuis un iPhone, un iPad ou un Mac | ✅ [lib/tele/airplay.ts] |
 | [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a ; convertis en texte par [worker-tele/src/ass.js] |
 | [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | 🧪 [lib/tele/ordinateur.ts], a confirmer sur un vrai Chromecast |

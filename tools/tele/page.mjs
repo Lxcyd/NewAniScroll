@@ -112,12 +112,16 @@ tailles.options = { w: 1280, h: 720, pc: true };
 const chromecast = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const vraie=Node.prototype.appendChild;
     Node.prototype.appendChild=function(n){if(n.src&&n.src.includes("cast_receiver_framework")){setTimeout(n.onload);return n}return vraie.call(this,n)};
-    const L={},P={};window.__cc={L,P};const pm={setMediaElement(v){this.v=v},setMessageInterceptor(t,f){L[t]=f},addEventListener(t,f){P[t]=f},getAudioTracksManager:()=>({getTracks:()=>[{trackId:1,language:"ja"},{trackId:2,language:"fra"}],setActiveById:i=>{window.__cc.audio=i}})};
-    window.cast={framework:{CastReceiverContext:{getInstance:()=>({getPlayerManager:()=>pm,addCustomMessageListener:(n,f)=>{window.__cc.msg=f},start:o=>{window.__cc.demarre=o}})},CastReceiverOptions:class{},system:{MessageType:{JSON:"JSON"}},messages:{Command:{ALL_BASIC_MEDIA:12303,PLAYBACK_RATE:8192},MessageType:{LOAD:"LOAD"}},events:{EventType:{PLAYER_LOAD_COMPLETE:"PLC",MEDIA_FINISHED:"MF"}}}}})()` });
+    const L={},P={};window.__cc={L,P};const pm={setPlaybackConfig(c){window.__cc.config=c},setMediaElement(v){this.v=v},setMessageInterceptor(t,f){L[t]=f},addEventListener(t,f){P[t]=f},getAudioTracksManager:()=>({getTracks:()=>[{trackId:1,language:"ja"},{trackId:2,language:"fra"}],setActiveById:i=>{window.__cc.audio=i}})};
+    window.cast={framework:{CastReceiverContext:{getInstance:()=>({getPlayerManager:()=>pm,sendCustomMessage:(n,q,m)=>{(window.__cc.envoyes=window.__cc.envoyes||[]).push(m)},addCustomMessageListener:(n,f)=>{window.__cc.msg=f},start:o=>{window.__cc.demarre=o}})},PlaybackConfig:class{},CastReceiverOptions:class{},system:{MessageType:{JSON:"JSON"}},messages:{Command:{ALL_BASIC_MEDIA:12303,PLAYBACK_RATE:8192},MessageType:{LOAD:"LOAD"}},events:{EventType:{PLAYER_LOAD_COMPLETE:"PLC",MEDIA_FINISHED:"MF",BITRATE_CHANGED:"BC"}}}}})()` });
   await t.cdp("Page.navigate", { url: `${BASE}/?cast=1` });
   v("le recepteur demarre", await t.attends("window.__cc?.demarre", 8000));
   v("il accepte la vitesse", (await t.lis("__cc.demarre.supportedCommands")) === (12303 | 8192));
+  await t.lis("(localStorage.removeItem('debit'),__cc.msg({data:{type:'qui'}}),0)");
+  v("il se presente", await t.lis("__cc.envoyes?.[0].type==='sait'&&typeof __cc.envoyes[0].natif==='boolean'"), await t.lis("__cc.envoyes"));
+  await t.lis("(__cc.P.BC({totalBitrate:5e6}),0)");
   await t.lis(`(__cc.L.LOAD({media:{customData:${JSON.stringify({ media: { ...EPISODE, audioLang: "fr" }, piste: 0, reglages: { taille: 120 } })}}}),__cc.P.PLC(),0)`);
+  v("il repart au debit tenu", (await t.lis("__cc.config.initialBandwidth")) === 7e6);
   v("la piste francaise est choisie", (await t.lis("__cc.audio")) === 2);
   await t.lis(`(document.getElementById('v').muted=true,document.getElementById('v').src="${ICI}/v.mp4",document.getElementById('v').currentTime=12,document.getElementById('v').play().catch(()=>{}),0)`);
   v("nos sous-titres, a la taille reglee", await t.attends(`${ST}&&Math.abs(parseFloat(getComputedStyle(${ST}).fontSize)/innerHeight-0.0648)<0.001`, 5000));

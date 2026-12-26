@@ -14,6 +14,9 @@ const LANGUES = [
   ["vf", "player.langVF"],
 ] as const;
 
+/** Les durees du dernier envoi : pour les essais, jamais en prod. */
+const CHRONO = typeof location !== "undefined" && !/^(www\.)?aniscroll\.com$/.test(location.hostname);
+
 export default function LecteurTele({ onFini }: { onFini: () => void }) {
   const { t } = useTranslation();
   const aniId = useTele((e) => e.media?.aniId);
@@ -23,6 +26,8 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
   useTele((e) => e.natif);
   const parOrdi = useTele((e) => e.parOrdi);
   const mesure = useTele((e) => e.mesure);
+  const chrono = useTele((e) => e.chrono);
+  const modele = useTele((e) => e.modele);
   const vf = estVF(actif);
   const [dispo, setDispo] = useState<Dispo | null | undefined>();
   useEffect(() => {
@@ -47,6 +52,13 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
         <p className="text-[14px] text-white/70">
           {t("tele.computerOn")}
           {mesure && <span className="block text-white/50">{t(mesure.origine ? "tele.measureOriginal" : "tele.measureFilmed", { n: mesure.perte })}</span>}
+        </p>
+      )}
+      {CHRONO && chrono && (
+        <p data-tele-chrono className="break-words text-[13px] text-white/50">
+          {t("tele.timing", { l: chrono.liaison?.toFixed(1) ?? "–", s: chrono.source.toFixed(1), c: chrono.tele.toFixed(1), n: chrono.essais })}
+          {!parOrdi && mesure && <span className="block">{t("tele.measureTv", { n: mesure.perte })}</span>}
+          {modele && <span className="block">{modele}</span>}
         </p>
       )}
       {LANGUES.map(([langue, nom]) => {

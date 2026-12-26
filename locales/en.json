@@ -730,6 +730,18 @@
     "timeLeft": "{{time}} left"
   },
   "tele": {
+    "timing": "Connection {{l}} s · source {{s}} s · TV {{c}} s · tries: {{n}}",
+    "measureTv": "{{n}}% of frames dropped on the TV",
+    "iosHint": "With the free Web Video Cast app.",
+    "iosTitle": "Chromecast from an iPhone or iPad",
+    "iosWhy": "Apple doesn't let websites talk to a Chromecast. The free Web Video Cast app (with ads) takes over.",
+    "iosLimits": "The episode starts from the beginning. You control it from the app, and your progress isn't saved on AniScroll.",
+    "iosOpen": "Open in Web Video Cast",
+    "iosPreparing": "Preparing the episode…",
+    "iosInstall": "Install the app",
+    "iosNone": "No player can send this episode to a Chromecast from this device.",
+    "iosOther": "It will use {{name}}: the selected player doesn't work with this app.",
+    "back": "Back",
     "airplay": "Apple TV or AirPlay",
     "airplayHint": "Safari shows the devices on the same Wi-Fi.",
     "subsApple": "With AirPlay, size and color are set on the TV: Settings, Accessibility, Subtitles.",

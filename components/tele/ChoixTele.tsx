@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import AdaptiveDialog, { DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog";
-import { useTele } from "@/lib/tele/etat";
+import { lisEtat, useTele } from "@/lib/tele/etat";
 import { BASE_TELE } from "@/lib/tele/adresse";
 import type { Refus } from "@/lib/tele/code";
-import { airplayDispo, diffuseAirplay, diffuseChromecast, diffuseParCode, fermeChoix, nomLecteur, sansDirect } from "@/lib/tele/seance";
+import type { Flux } from "@/lib/tele/source";
+import { airplayDispo, cibleChromecast, diffuseAirplay, diffuseChromecast, diffuseParCode, fermeChoix, nomLecteur, pisteDeDepart, prepareFlux, sansDirect } from "@/lib/tele/seance";
+import { APP_IPHONE, lienIphone, surIphone } from "@/lib/tele/iphone";
+import type { Demande } from "@/lib/tele/etat";
 import { Icone } from "./icones";
 
 /** Sur quelle tele ? Le Chromecast quand ce navigateur le connait, et toujours le code. */
@@ -17,11 +20,15 @@ export default function ChoixTele() {
   const [attend, setAttend] = useState(false);
   const [joint, setJoint] = useState(false);
   const [ordi, setOrdi] = useState(false);
+  const [iphone, setIphone] = useState(false);
   useEffect(() => {
     if (!choix) return;
     setCode("");
     setRefus(null);
     setOrdi(!!choix.ordi);
+    setIphone(false);
+    // La source se cherche pendant que le visiteur choisit sa tele.
+    if (!choix.ordi) void prepareFlux(choix.demande, lisEtat().dispo ? cibleChromecast : surIphone() ? "chromecast" : "page");
     let la = true;
     if (!choix.ordi) void sansDirect(choix.demande).then((seul) => la && setOrdi(seul));
     return () => {
@@ -45,10 +52,13 @@ export default function ChoixTele() {
   };
   const lecteur = choix?.demande.server ?? "";
   const aide = ordi ? "tele.computerHint" : "tele.chromecastHint";
+  const titre = t(iphone ? "tele.iosTitle" : "tele.where");
   return (
-    <AdaptiveDialog open={!!choix} onClose={fermeChoix} escape label={t("tele.where")} sheetTitle={t("tele.where")} panelClassName={`${DIALOG_PANEL} max-w-md`}>
+    <AdaptiveDialog open={!!choix} onClose={fermeChoix} escape label={titre} sheetTitle={titre} panelClassName={`${DIALOG_PANEL} max-w-md`}>
       <div className="flex flex-col gap-5 font-karla text-[15px] text-white">
-        <h2 className="hidden font-outfit text-xl font-semibold lg:block">{t("tele.where")}</h2>
+        <h2 className="hidden font-outfit text-xl font-semibold lg:block">{titre}</h2>
+        {iphone && choix ? <ParIphone demande={choix.demande} onRetour={() => setIphone(false)} /> : <>
+        {!chromecast && surIphone() && <Tele nom={t("tele.chromecast")} aide={t("tele.iosHint")} onClick={() => setIphone(true)} />}
         {(chromecast || ordi) && <Tele nom={t("tele.chromecast")} aide={joint ? t("tele.connecting") : t(aide, { name: nomLecteur(lecteur) })} onClick={() => void chromecastClic()} />}
         {airplayDispo() && <Tele nom={t("tele.airplay")} aide={t("tele.airplayHint")} onClick={diffuseAirplay} />}
         <form onSubmit={envoie} className="flex flex-col gap-3">
@@ -78,8 +88,38 @@ export default function ChoixTele() {
             {t(attend ? "tele.connecting" : "tele.connect")}
           </button>
         </form>
+        </>}
       </div>
     </AdaptiveDialog>
+  );
+}
+
+/** iPhone, iPad : une app fait le lien (lib/tele/iphone.ts). Un vrai lien, pret avant l'appui :
+    iOS n'ouvre une app que depuis un geste. */
+function ParIphone({ demande, onRetour }: { demande: Demande; onRetour: () => void }) {
+  const { t } = useTranslation();
+  const [flux, setFlux] = useState<Flux | null | undefined>();
+  useEffect(() => {
+    let la = true;
+    void prepareFlux(demande, "chromecast").then((f) => la && setFlux(f));
+    return () => {
+      la = false;
+    };
+  }, [demande]);
+  const bouton = "flex min-h-[48px] items-center justify-center rounded-xl px-4 text-center font-bold";
+  return (
+    <div className="flex flex-col gap-3" data-tele-iphone>
+      <p>{t("tele.iosWhy")}</p>
+      <p className="text-[14px] text-white/60">{t("tele.iosLimits")}</p>
+      {flux && flux.server !== demande.server && <p className="text-[14px] text-white/60">{t("tele.iosOther", { name: nomLecteur(flux.server) })}</p>}
+      {flux ? (
+        <a href={lienIphone(demande, flux, pisteDeDepart(flux))} className={`${bouton} bg-white text-[#0e0e16]`}>{t("tele.iosOpen")}</a>
+      ) : (
+        <p role="status" className={`${bouton} bg-white/[0.07] text-white/60`}>{t(flux === null ? "tele.iosNone" : "tele.iosPreparing")}</p>
+      )}
+      <a href={APP_IPHONE} target="_blank" rel="noreferrer" className={`${bouton} bg-white/[0.07]`}>{t("tele.iosInstall")}</a>
+      <button type="button" onClick={onRetour} className={`${bouton} text-white/75`}>{t("tele.back")}</button>
+    </div>
   );
 }
 

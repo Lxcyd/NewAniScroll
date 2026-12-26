@@ -19,6 +19,8 @@ export type Media = {
   voulu?: string;
   url: string;
   hls: boolean;
+  /** Morceaux fMP4 (frembed) et non TS : le Chromecast veut le savoir d'avance. */
+  fmp4?: boolean;
   /** Seul le lecteur HLS du navigateur sait lire ce flux (anizone). */
   natif?: boolean;
   audioLang: string | null;
@@ -58,12 +60,16 @@ export type Etat = {
   parOrdi: boolean;
   /** Par l'ordinateur : images perdues (%), et si Chrome envoie le fichier d'origine. */
   mesure: { perte: number; origine: boolean } | null;
+  /** Secondes de chaque phase du dernier envoi (affiche hors de la prod). */
+  chrono: { liaison: number | null; source: number; tele: number; essais: number } | null;
+  /** Ce que notre recepteur Chromecast dit de la tele (affiche hors de la prod). */
+  modele: string;
   agrandie: boolean;
   /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
   choix: { demande: Demande; temps: number; /** Aucun lecteur direct n'a marche : par l'ordinateur. */ ordi?: boolean } | null;
 };
 
-export type Demande = Omit<Media, "url" | "hls" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
+export type Demande = Omit<Media, "url" | "hls" | "fmp4" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
 
 export const SANS_CAPACITES: Capacites = { vitesse: false, volume: false, apparence: false, position: false, decalage: false };
 export const VIDE: Etat = {
@@ -85,6 +91,8 @@ export const VIDE: Etat = {
   natif: false,
   parOrdi: false,
   mesure: null,
+  chrono: null,
+  modele: "",
   agrandie: false,
   choix: null,
 };

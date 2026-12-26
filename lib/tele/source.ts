@@ -6,6 +6,7 @@ import { playbackUrl } from "@/lib/watch/streamUrl";
 import { audioDeDepart, masterUnePiste, peutLireHlsNatif, type NativeMaster } from "@/lib/watch/nativeHls";
 import { b64, BASE_TELE } from "./adresse";
 import * as clientVidmoly from "@/lib/clientVidmoly";
+import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { lisEtat, type Media, type Piste } from "./etat";
 
 /**
@@ -13,7 +14,7 @@ import { lisEtat, type Media, type Piste } from "./etat";
  * et certains lecteurs la refusent : le champ `tele` de lib/lecteurs.json dit lesquels.
  */
 export type Cible = "chromecast" | "page";
-export type Flux = Pick<Media, "server" | "url" | "hls" | "natif" | "audioLang" | "pistes" | "incrustes">;
+export type Flux = Pick<Media, "server" | "url" | "hls" | "fmp4" | "natif" | "audioLang" | "pistes" | "incrustes">;
 
 type Server = { id: string; lang: "multi" | "vo" | "vf" };
 const LISTE = SERVERS as Server[];
@@ -54,7 +55,17 @@ export async function trouveFlux(
   signal?: AbortSignal,
   sauf: ReadonlySet<string> = new Set(),
 ): Promise<Flux | null> {
-  for (const id of candidats(server, cible)) {
+  /* La carte des lecteurs evite d'attendre ceux qui n'ont pas l'episode ; lente, on s'en passe. */
+  const dispo = await Promise.race([
+    chargeDispo(aniId, episode, langue(server) === "vf" ? "dub" : "sub").catch(() => null),
+    new Promise<null>((r) => setTimeout(r, 1500, null)),
+  ]);
+  const la = new Set(presents(dispo));
+  const absents = new Set(dispo?.absent);
+  /* Le lecteur demande reste devant, sauf s'il est absent ; les absents ne partent qu'en dernier. */
+  const rang = (id: string) => (absents.has(id) && !la.has(id) ? 3 : id === server ? 0 : la.has(id) ? 1 : 2);
+  for (const id of candidats(server, cible).sort((a, b) => rang(a) - rang(b))) {
+    if (signal?.aborted) return null;
     if (sauf.has(id)) continue;
     const flux = await unLecteur(aniId, episode, id, signal).catch(() => null);
     if (signal?.aborted) return null;
@@ -104,6 +115,7 @@ export async function unLecteur(aniId: number, episode: number, server: string, 
   return {
     ...base,
     url,
+    fmp4: serverToHost(server)?.host === "frembed",
     hls: s.isM3U8 === true || (s.isM3U8 !== false && /\.m3u8/.test(s.url)),
     audioLang: s.audioLang || null,
     pistes,
