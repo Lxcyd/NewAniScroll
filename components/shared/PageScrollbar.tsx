@@ -56,7 +56,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
 
     let hideTimer = 0;
     let hovered = false;
-    let drag: { y: number; scroll: number; dans: number; full: number; h: number; doigt: number; ecran: number } | null = null;
+    let drag: { y: number; scroll: number; dans: number; full: number; h: number; doigt: number } | null = null;
     let frame = 0;
     let suit = 0;
     let part = 0; // au doigt : ou en est la poignee sur sa course, de 0 a 1
@@ -156,8 +156,8 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       e.stopPropagation();
       th.setPointerCapture(e.pointerId);
       const m = metrics();
-      const dans = e.clientY - th.getBoundingClientRect().top;
-      drag = { y: e.clientY, scroll: window.scrollY, dans, full: m.full, h: m.h, doigt: e.clientY, ecran: e.clientY - e.screenY };
+      const haut = Math.min(1, Math.max(0, window.scrollY / m.max)) * (m.full - m.h);
+      drag = { y: e.clientY, scroll: window.scrollY, dans: e.clientY - TOP - haut, full: m.full, h: m.h, doigt: e.clientY };
       r.dataset.drag = "1";
       if (!coarse) return;
       document.documentElement.setAttribute("data-tire-barre", "");
@@ -170,18 +170,19 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     const suisDoigt = () => {
       if (!drag) return;
       const course = Math.max(1, drag.full - drag.h);
-      const y = Math.min(course, Math.max(0, drag.doigt - r.getBoundingClientRect().top - drag.dans));
+      const y = Math.min(course, Math.max(0, drag.doigt - TOP - drag.dans));
       th.style.transform = `translateY(${y}px)`;
       part = y / course;
     };
     const onThumbMove = (e: PointerEvent) => {
       if (!drag) return;
       if (coarse) {
-        /* `screenY`, JAMAIS `clientY` : Safari iOS note le doigt depuis le haut de la PAGE
-           puis en retire le defilement du moment. La page qu'on deplace nous-memes n'est pas
-           encore la ou il le croit, `clientY` se trompe d'autant, et la poignee partait dans
-           tous les sens, surtout sur une longue page (24/12/2026, Luc). */
-        drag.doigt = e.screenX || e.screenY ? e.screenY + drag.ecran : e.clientY; // zero partout : doigt simule
+        /* `clientY`, JAMAIS `screenY` : sur iOS, `screenY` part du haut de la PAGE, pas de
+           l'ecran (WebKit, PointerEventIOS.cpp). La page qu'on deplace le fait grandir, la
+           barre croit que le doigt descend encore, et 10 px menaient tout en bas (26/12/2026,
+           Luc). `clientY` est juste depuis iOS 18.4. Et `TOP`, pas une mesure du rail : rien
+           ne se relit pendant que la page bouge. */
+        drag.doigt = e.clientY;
         return suisDoigt();
       }
       const { max, full, h } = metrics();

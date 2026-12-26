@@ -800,7 +800,8 @@ function behind(entry?: { progress: any; media: any }): number {
   return next ? Math.max(0, next - (entry?.progress || 0) - 1) : 0;
 }
 
-function checkProgress(entry: { progress: any; media: any }) {
+function checkProgress(entry?: { progress: any; media: any }) {
+  if (!entry) return; // carte ajoutee par completeEnCours, hors de la liste
   const { progress, media } = entry;
   const { episodes, nextAiringEpisode } = media;
 

@@ -2,6 +2,17 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Barre de Ma liste emportée tout en bas, « Animes en cours » à 15
+
+- **Un petit geste menait en bas de la page** (Luc). La correction du 24/12 en était la cause : sur iOS, `screenY` part du
+  haut de la PAGE (WebKit, `PointerEventIOS.cpp`). La page défile, `screenY` grandit, la barre redescend : une boucle.
+  La barre lit `clientY`, juste depuis iOS 18.4 (WebKit 282933), et ne remesure plus son rail pendant le geste.
+- Reproduit au banc : 10 px de doigt, page à 99,6 %. `mobile-barre.mjs` imitait un `screenY` parfait, il ne pouvait
+  rien voir. **Leçon** : une imitation d'iOS se vérifie dans le code de WebKit, champ par champ.
+- `/en/lab/barre` affiche l'écart entre les deux coordonnées. Pas encore vu sur l'iPhone de Luc.
+- **Fiche** : plus de barre au doigt. **Accueil** : la rangée est complétée par les populaires en diffusion
+  (`lib/home/enCours.ts`), 7 points AniList au lieu de 6 par renouvellement du cache.
+
 ## 2026-12-26 — Plein écran : l'image et les bandes changent ensemble
 
 - **Bandes en retard aux changements de scène brutaux** (Luc, iPhone ; invisible sur le téléphone simulé). Cause probable :
@@ -316,7 +327,7 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   PAGE et en retire le défilement que connaît le script (WebKit, `NativeWebTouchEventIOS.mm`,
   `Touch.cpp`). Quand c'est nous qui défilons, les deux ne sont pas à la même image : `clientY`
   se trompe de ce que la page vient de parcourir, la poignée saute, la page repart. Pire sur une
-  longue page : Ma liste, Badges. **Tout glissé qui fait défiler la page lit `screenY`.**
+  longue page : Ma liste, Badges. ~~Tout glissé qui fait défiler la page lit `screenY`.~~ **Faux, corrigé le 26/12 : `clientY`.**
 - **Le flou n'était pas la cause** (Luc : aucun changement avec ou sans). Il coûte à la carte
   graphique, son retrait pendant le geste reste.
 - `mobile-barre.mjs` imite maintenant ce défaut (`COMME_IOS`) : l'ancienne barre s'écarte du doigt

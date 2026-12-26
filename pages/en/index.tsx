@@ -1,3 +1,4 @@
+import { completeEnCours } from "@/lib/home/enCours";
 import { aniListData, aniListHomepageBatch } from "@/lib/anilist/AniList";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Head from "next/head";
@@ -217,7 +218,7 @@ export async function getServerSideProps(ctx: any) {
     null;
 
   if (cachedData) {
-    const { detail, populars, thisSeason, movies, heroPool } =
+    const { detail, populars, thisSeason, movies, heroPool, airing } =
       JSON.parse(cachedData);
     const firstTrend = pickFirstTrend(detail?.data || []);
     const [upComing, heroEntries] = await Promise.all([
@@ -246,6 +247,7 @@ export async function getServerSideProps(ctx: any) {
         heroEntries,
         thisSeason: slimRow(thisSeason) || null,
         movies: slimRow(movies) || null,
+        airing: airing || null,
       },
     };
   } else {
@@ -295,6 +297,7 @@ export async function getServerSideProps(ctx: any) {
             firstTrend: trendingDetail.props.data?.[0] || null,
             thisSeason: seasonDetail.props,
             movies: moviesDetail.props,
+            airing: batch.airing.props,
             heroPool: batch.heroPool?.props ?? null,
           }),
           "EX",
@@ -321,6 +324,7 @@ export async function getServerSideProps(ctx: any) {
         heroEntries,
         thisSeason: slimRow(seasonDetail.props),
         movies: slimRow(moviesDetail.props),
+        airing: batch.airing.props,
       },
     };
   }
@@ -343,6 +347,7 @@ type HomeProps = {
   firstTrend: any;
   heroEntries: HeroEntry[];
   thisSeason: any;
+  airing: any;
   movies: any;
 };
 
@@ -1131,11 +1136,12 @@ export default function Home(pageProps: HomeProps) {
     heroEntries,
     thisSeason,
     movies,
+    airing,
   } = pageProps;
   /* Tout ce que la page affiche est dans son PREMIER rendu quand on y revient :
      sinon sa hauteur change apres coup et Retour tombe au mauvais endroit. */
   useEffect(() => {
-    gardeProps({ detail, populars, upComing, firstTrend, heroEntries, thisSeason, movies });
+    gardeProps({ detail, populars, upComing, firstTrend, heroEntries, thisSeason, movies, airing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
   const { data: sessions }: any = useSession();
@@ -1220,6 +1226,13 @@ export default function Home(pageProps: HomeProps) {
     });
     return [releasingAnime, progress];
   }, [release]);
+
+  /* 15 cartes au moins (26/12/2026, Luc : « 3, ca fait de la peine »), une fois la liste
+     arrivee : rien ne change de place sous les yeux. */
+  const enCours = useMemo(
+    () => (sessions && !releaseLoading ? completeEnCours(releaseData, airing?.data) : releaseData),
+    [sessions, releaseLoading, releaseData, airing],
+  );
 
   const [listAnime, planned] = useMemo(() => {
     const de = (status: string): any[] =>
@@ -1380,14 +1393,14 @@ export default function Home(pageProps: HomeProps) {
               </section>
             )}
 
-            {sessions && releaseData?.length > 0 && (
+            {sessions && enCours.length > 0 && (
               <section
                 key="onGoing"
               >
                 <Content
                   ids="onGoing"
                   section="On-Going Anime"
-                  data={releaseData}
+                  data={enCours}
                   og={prog}
                   userName={userSession?.name}
                 />
@@ -1396,7 +1409,7 @@ export default function Home(pageProps: HomeProps) {
             {/* Reserve the row's height while the signed-in user's lists are
                 still loading, so the carousel doesn't pop in and shove the
                 sections below it down the page. */}
-            {sessions && releaseLoading && releaseData?.length === 0 && (
+            {sessions && releaseLoading && enCours.length === 0 && (
               <CarouselSkeleton variant="landscape" />
             )}
 

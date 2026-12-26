@@ -88,6 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-26 — **Barre de Ma liste** : emportée tout en bas (`screenY` faux sur iOS, `clientY` juste), plus de barre sur la fiche au doigt, « Animes en cours » à 15 → [mobile](mobile.md)
 - 2026-12-26 — **Plein écran** : l'image et les bandes de lumière changent ensemble → [mobile](mobile.md)
 - 2026-12-26 — **Plein écran** : heure restée affichée après un zoom, liseré, saut de Vidstack → [mobile](mobile.md)
 - 2026-12-26 — **Bandes de lumière** : sans retard ni pavés, zoom plus léger → [mobile](mobile.md)

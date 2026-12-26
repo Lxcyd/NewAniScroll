@@ -28,7 +28,6 @@ import { useFanarts } from "@/lib/hooks/useFanarts";
 import { getPrefetchedEpisodes, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { airedAhead, checkAiredAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
 import { useTranslation } from "react-i18next";
-import ScrollGrip from "@/components/shared/ScrollGrip";
 import { useLangueChoisie, useLangues } from "@/lib/watch/useLangues";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 
@@ -665,7 +664,6 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
         <div
           ref={scrollBoxRef}
           onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
-          className="as-grip-host"
           style={{
             maxHeight,
             overflowY: "auto",
@@ -728,7 +726,6 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
             />
           )}
         </div>
-        <ScrollGrip target={scrollBoxRef} />
         </>
       )}
       </>

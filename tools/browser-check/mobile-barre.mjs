@@ -35,12 +35,11 @@ const tempsGpu = () => {
   return Object.keys(m).reduce((n, p) => n + (m[p].gpu && mien(p) ? m[p].t : 0), 0);
 };
 
-/** Safari iOS note le doigt depuis le haut de la PAGE, puis en retire un defilement qui n'est
-    pas celui de l'ecran : `clientY` se trompe de ce que la page vient de parcourir. Chrome non,
-    d'ou une barre « juste » ici et folle sur l'iPhone. `screenY`, lui, est juste partout. */
-const COMME_IOS = `(()=>{const g=Object.getOwnPropertyDescriptor(MouseEvent.prototype,'clientY').get;window.__vraiY=e=>g.call(e);let a=0,b=0;const f=()=>{a=b;b=scrollY;requestAnimationFrame(f)};requestAnimationFrame(f);
-/* un doigt simule n'a pas de screenY */Object.defineProperty(PointerEvent.prototype,'screenY',{get(){return g.call(this)+47}});
-Object.defineProperty(PointerEvent.prototype,'clientY',{get(){const y=g.call(this);return this.type==='pointermove'&&document.documentElement.hasAttribute('data-tire-barre')?y+scrollY-a:y}})})()`;
+/** Safari iOS : `clientY` est juste (depuis iOS 18.4), mais `screenY` part du haut de la PAGE et
+    grandit donc avec le defilement (WebKit, PointerEventIOS.cpp). Une barre qui lit `screenY` se
+    nourrit de son propre mouvement et file en bas de la page (26/12/2026, Luc). */
+const COMME_IOS = `(()=>{const g=Object.getOwnPropertyDescriptor(MouseEvent.prototype,'clientY').get;window.__vraiY=e=>g.call(e);
+Object.defineProperty(PointerEvent.prototype,'screenY',{get(){return g.call(this)+scrollY}})})()`;
 
 /** Images par image : ecart poignee/doigt, trous a l'ecran, hauteur, lignes creees. */
 const ESPION = `(()=>{const th=document.querySelector('.as-page-thumb'),r=document.querySelector('.as-page-rail');const o=window.__b={img:[],haut:[],vide:0,sans:0,crees:0,ecart:0,n:0,fin:false};let der=performance.now();
@@ -78,6 +77,11 @@ const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
   const g0 = tempsGpu(), tg = Date.now();
   v("la barre est prise", await t.lis("document.querySelector('.as-page-rail').hasAttribute('data-drag')"));
   const y0 = p.y, bas = 720;
+  // Le geste de Luc : 10 px, et la page n'avance que de la part correspondante.
+  for (let i = 1; i <= 10; i++) { await t.doigt("touchMove", [[p.x, y0 + i]]); await dors(30); }
+  await dors(500);
+  const peu = await t.lis("(()=>{const r=document.querySelector('.as-page-rail').getBoundingClientRect(),h=document.querySelector('.as-page-thumb').getBoundingClientRect(),m=document.documentElement.scrollHeight-innerHeight;return{page:scrollY/m,barre:(h.top-r.top)/(r.height-h.height),y:scrollY}})()");
+  v("un petit geste reste petit", peu.page < 0.25 && Math.abs(peu.page - peu.barre) < 0.05, peu);
   let y = y0;
   for (const [cible, ms] of [[bas, 500], [y0 + 40, 350], [bas - 150, 1500], [bas - 60, 900], [y0 + 200, 250]]) {
     const de = y, t0 = Date.now();

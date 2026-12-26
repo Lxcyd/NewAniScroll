@@ -37,6 +37,9 @@ variante, on l'ajoute au composant.
   12 px se laissent attraper, même si 4 seulement sont dessinés.
 - `.as-scroller` : la montrer aussi à l'horizontale, et au doigt.
 - Au doigt, une longue liste reçoit `ScrollGrip`, à poser juste après la liste (`as-grip-host`).
+  **Sauf sur la fiche d'un animé : aucune barre au doigt** (Luc, 26/12/2026), ni pour la page ni pour les épisodes.
+- Au doigt, une barre qui fait défiler la page lit `clientY`, **jamais `screenY`** : sur iPhone, `screenY` suit le
+  défilement, et 10 px de doigt menaient tout en bas (26/12/2026).
 - Rien d'autre n'habille une barre. Ailleurs, seul le **cacher** est permis (`scrollbar-width: none`).
 - Piège : dans Chrome, `scrollbar-width: thin` éteint tout le reste. Ne jamais l'écrire.
 
