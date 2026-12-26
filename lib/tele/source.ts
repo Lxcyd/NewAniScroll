@@ -1,4 +1,5 @@
 import SERVERS from "@/lib/servers";
+import { estInterdit, rangChoisi } from "@/lib/prefs/lecteursPref";
 import REGISTRE from "@/lib/lecteurs.json";
 import { serverToHost } from "@/lib/hostRegistry";
 import { requestSource } from "@/lib/watch/sourceRequest";
@@ -47,7 +48,7 @@ export function candidats(server: string, cible: Cible): string[] {
   const rang = (id: string) => ["ansembed", "frembed", "vidmoly-va", "megaplay"].indexOf(serverToHost(id)?.host ?? "");
   const autres = LISTE.filter((s) => s.id !== server && (s.lang === "vf") === vf)
     .map((s) => s.id)
-    .sort((a, b) => loin(a) - loin(b) || rang(a) - rang(b));
+    .sort((a, b) => Number(estInterdit(a)) - Number(estInterdit(b)) || loin(a) - loin(b) || rangChoisi(a) - rangChoisi(b) || rang(a) - rang(b));
   return [server, ...autres].filter((id) => diffusable(id, cible));
 }
 
@@ -67,7 +68,7 @@ export async function trouveFlux(
   const la = new Set(presents(dispo));
   const absents = new Set(dispo?.absent);
   /* Le lecteur demande reste devant, sauf s'il est absent ; les absents ne partent qu'en dernier. */
-  const rang = (id: string) => (absents.has(id) && !la.has(id) ? 3 : id === server ? 0 : la.has(id) ? 1 : 2);
+  const rang = (id: string) => (estInterdit(id) && id !== server ? 4 : absents.has(id) && !la.has(id) ? 3 : id === server ? 0 : la.has(id) ? 1 : 2);
   for (const id of candidats(server, cible).sort((a, b) => rang(a) - rang(b))) {
     if (signal?.aborted) return null;
     if (sauf.has(id)) continue;

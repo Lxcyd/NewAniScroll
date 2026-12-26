@@ -1,7 +1,7 @@
 /**
  * Parametres, compte, pages fixes et hors ligne au doigt :
  *   node tools/browser-check/mobile-reglages.mjs <base> <dossier-captures>
- *   SEUL=choix,compte,irreversible,fixes,francais,tablette,paysage   POOL=2
+ *   SEUL=choix,groupes,lecteurs,compte,irreversible,fixes,francais,tablette,paysage   POOL=2
  *
  * Le compte est simule dans le navigateur (reponse de session inventee) :
  * aucun vrai compte, aucune ecriture.
@@ -37,7 +37,7 @@ const propre = async (t, v, ou) => {
 const reglages = async (t, langue = "en") => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage["aniscroll:lang"]=${JSON.stringify(langue)}}catch{}` });
   await t.va(base + "/en/settings");
-  await t.attends("document.querySelector('.as-set-choice')", 10000);
+  await t.attends("document.querySelector('[data-lecteurs]')", 10000);
   await dors(5500); // le badge « reglages » passe
 };
 const QUI = `{id:"banc",uid:"banc",name:"Banc",username:"Banc",tag:"123456",email:"banc@example.invalid",emailVerified:true,hasPassword:true,visibility:"public"}`;
@@ -48,14 +48,7 @@ if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[],appa
 async function choix(t, v) {
   await reglages(t);
   await propre(t, v, "reglages");
-  await ouvre(t, v, "(document.querySelector('.as-set-choice'))", "lecteur par defaut");
-  await photo(t, "lecteur");
-  const nom = await t.lis("document.querySelectorAll('.as-sheet-root [role=option]')[1].textContent.trim()");
-  await t.touche("(document.querySelectorAll('.as-sheet-root [role=option]')[1])");
-  v("choisir ferme", await t.attends(`${PANNEAU}===0`, 4000));
-  v("le choix s'affiche", nom.startsWith(await t.lis("document.querySelector('.as-set-choice span').textContent.trim()")), nom);
-  await dors(500);
-  await ouvre(t, v, "(document.querySelector('#theme button[style*=conic]')||[...document.querySelectorAll('#theme button.rounded-full')].pop())", "couleur");
+  await ouvre(t, v, "(document.querySelector('[data-couleur-libre]'))", "couleur");
   await photo(t, "couleur");
   await tire(t, v, "couleur");
   const larges = await t.lis("[...document.querySelectorAll('.as-settings input[type=range]')].filter(e=>e.offsetWidth).map(e=>Math.round(e.offsetWidth))");
@@ -65,14 +58,66 @@ async function choix(t, v) {
   await photo(t, "curseurs");
   v("aucune entree d'historique en trop", (await t.lis("typeof history.state?.__asLayer")) === "undefined");
 }
+/** Un interrupteur eteint grise ses options et les bloque ; allume, il les rend. Rien ne disparait. */
+async function groupes(t, v) {
+  await reglages(t);
+  const G = "[...document.querySelectorAll('[data-groupe]')]";
+  const etat = (i) => t.lis(`(()=>{const g=${G}[${i}],o=g.children[1],c=o?[...o.querySelectorAll('button,input')]:[];return{nom:g.querySelector('[role=switch]').getAttribute('aria-label'),muet:g.querySelector('[role=switch]').disabled,allume:g.querySelector('[role=switch]').getAttribute('aria-checked')==='true',options:c.length,bloquees:c.filter(e=>e.disabled).length,inerte:!!o?.hasAttribute('inert'),h:o?.offsetHeight||0}})()`);
+  const n = await t.lis(`${G}.length`);
+  v("six groupes", n === 6, n);
+  for (let i = 0; i < n; i++) {
+    const a = await etat(i);
+    if (!a.options) continue; // l'apercu au doigt n'a pas de delai
+    const juste = (e) => (e.allume && !e.muet ? !e.bloquees && !e.inerte : e.bloquees === e.options && e.inerte);
+    v(`${a.nom} : options ${a.allume ? "libres" : "bloquees"}`, juste(a), a);
+    if (a.muet) continue; // AniList, sans compte
+    await appuie(t, `(${G}[${i}].querySelector('[role=switch]'))`);
+    await dors(300);
+    const b = await etat(i);
+    v(`${a.nom} : l'autre sens`, b.allume !== a.allume && juste(b) && b.h === a.h, b);
+  }
+}
+/** Classer au doigt, interdire, autoriser : garde tout de suite. */
+async function lecteurs(t, v) {
+  await reglages(t);
+  await ouvre(t, v, "(document.querySelector('[data-lecteurs]'))", "lecteurs");
+  const pref = () => t.lis("JSON.parse(localStorage['aniscroll:lecteurs']||'null')");
+  const ordre = () => t.lis("[...document.querySelectorAll('[data-lecteur]')].sort((a,b)=>a.dataset.place-b.dataset.place).map(e=>e.dataset.lecteur)");
+  const ligne = (n) => t.lis(`(()=>{const r=document.querySelector('[data-lecteur][data-place="${n}"] [data-poignee]').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  const depart = await ordre();
+  v("cinq lecteurs", depart.length === 5, depart);
+  await photo(t, "lecteurs-auto");
+  let p = await ligne(3);
+  await t.glisse(p.x, p.y, p.x, p.y - 180, 500);
+  v("en Auto, rien ne bouge", !(await pref()) && String(await ordre()) === String(depart), await pref());
+  await t.touche("(document.querySelector('[data-fenetre-lecteurs] [role=switch]'))");
+  await dors(400);
+  p = await ligne(3);
+  await t.glisse(p.x, p.y, p.x, p.y - 180, 500);
+  await dors(500);
+  const apres = await ordre();
+  v("tirer en haut le met premier", apres[0] === depart[3] && String((await pref()).ordre) === String(apres), [depart, apres]);
+  v("la fenetre est restee ouverte", (await t.lis(PANNEAU)) === 1);
+  await t.touche(`(document.querySelector('[data-lecteur="${apres[1]}"] [data-interdit]'))`);
+  await dors(400);
+  v("interdit", String((await pref()).interdits) === apres[1] && (await ordre()).length === 4, await pref());
+  await photo(t, "lecteurs-choisis");
+  for (let i = 0; i < 3; i++) { await t.touche("(document.querySelector('[data-lecteur] [data-interdit]'))"); await dors(300); }
+  v("le dernier ne peut pas etre interdit", (await ordre()).length === 1 && (await t.lis("document.querySelector('[data-lecteur] [data-interdit]').disabled")));
+  await t.touche(`(document.querySelector('[data-autorise="${apres[1]}"]'))`);
+  await dors(400);
+  v("autorise de nouveau", (await ordre()).includes(apres[1]));
+  await tire(t, v, "lecteurs");
+  v("la ligne dit l'etat", /3/.test(await t.lis("document.querySelector('[data-lecteurs-resume]').textContent")), await t.lis("document.querySelector('[data-lecteurs-resume]').textContent"));
+}
 async function irreversible(t, v) {
   await reglages(t);
-  await ouvre(t, v, par("/^ *Clear$/", "#advanced button"), "vider l'historique");
+  await ouvre(t, v, "(document.querySelector('[data-danger=historique]'))", "vider l'historique");
   await photo(t, "irreversible");
   await t.retour();
   v("le retour ferme", await t.attends(`${PANNEAU}===0`, 4000));
   await dors(500);
-  await ouvre(t, v, par("/Configure/", "#player button"), "raccourcis");
+  await ouvre(t, v, "([...document.querySelectorAll('#player button')].filter(b=>!b.closest('[role=radiogroup]')&&b.getAttribute('role')!=='switch')[2])", "raccourcis");
   await photo(t, "raccourcis");
   const touche1 = () => t.lis("document.querySelector('.as-key-chip').textContent");
   const avant = await touche1();
@@ -113,17 +158,17 @@ async function fixes(t, v) {
 async function francais(t, v) {
   await reglages(t, "fr");
   await propre(t, v, "francais 360");
-  for (const s of ["browsing", "player", "theme", "sync", "list"]) { await t.lis(`document.getElementById("${s}").scrollIntoView()`); await dors(500); await photo(t, `fr-${s}`); }
+  for (const s of ["account", "appearance", "browsing", "player", "notifications", "list", "sync", "data"]) { await t.lis(`document.getElementById("${s}").scrollIntoView()`); await dors(500); await photo(t, `fr-${s}`); }
 }
 francais.options = { w: 360, h: 780 };
 const RECOUVRE = "(()=>{const n=document.querySelector('.as-settings-rail');return !n||!!n.offsetWidth&&n.getBoundingClientRect().right>document.querySelector('#account').getBoundingClientRect().left+4})()";
-async function tablette(t, v) { await reglages(t); v("le sommaire ne recouvre pas la page", !(await t.lis(RECOUVRE))); await propre(t, v, "tablette"); await photo(t, `tablette-${t.w}`); await ouvre(t, v, "(document.querySelector('.as-set-choice'))", "lecteur"); await photo(t, `tablette-lecteur-${t.w}`); }
+async function tablette(t, v) { await reglages(t); v("le sommaire ne recouvre pas la page", !(await t.lis(RECOUVRE))); await propre(t, v, "tablette"); await photo(t, `tablette-${t.w}`); await ouvre(t, v, "(document.querySelector('[data-lecteurs]'))", "lecteur"); await photo(t, `tablette-lecteur-${t.w}`); }
 tablette.options = { w: 820, h: 1180 };
 
 const paysage = (t, v) => tablette(t, v);
 paysage.options = { w: 1180, h: 820 };
 
-const tous = { choix, compte, irreversible, fixes, francais, tablette, paysage };
+const tous = { choix, groupes, lecteurs, compte, irreversible, fixes, francais, tablette, paysage };
 const seul = process.env.SEUL?.split(",");
 const liste = Object.fromEntries(Object.entries(tous).filter(([k]) => !seul || seul.includes(k)));
 const ko = await scenarios(liste, { photos });

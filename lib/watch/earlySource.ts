@@ -15,7 +15,7 @@
  *
  * ── Ce qu'il ne fait pas ────────────────────────────────────────────────────
  * Il ne rejoue PAS toute la resolution du lecteur. Elle vit en TypeScript
- * (lib/prefs/animeServerPref, lib/prefs/serverPref, lib/prefs/langPref, et le
+ * (lib/prefs/animeServerPref, lib/prefs/lecteursPref, lib/prefs/langPref, et le
  * classement mesure de lib/watch/serverPerf) et la traduire ici en vanilla
  * serait une regle dupliquee qui derive au premier changement.
  *
@@ -23,7 +23,7 @@
  * forcement au meme lecteur que lui :
  *
  *   1. une exception memorisee pour cet anime          → ce lecteur
- *   2. un lecteur epingle dans les Reglages            → ce lecteur
+ *   2. un ordre de lecteurs choisi (lecteursPref)      → directement au 4
  *   3. le lecteur qui a REELLEMENT joue cette serie    → ce lecteur
  *   4. l'ordre deja calcule au chargement precedent    → son premier viable
  *   5. aucun ordre de langues actif                    → DEFAULT_SERVER_ID
@@ -58,6 +58,7 @@
 
 /** Ou la promesse attend. Un seul objet, remplace a chaque chargement. */
 import SERVERS, { DEFAULT_SERVER_ID } from "@/lib/servers";
+import { LECTEURS, LECTEURS_KEY, SOURCES, estInterdit, getLecteurs, ordreChoisi } from "@/lib/prefs/lecteursPref";
 import { ANIME_LANG_KEY } from "@/lib/prefs/animeLangPref";
 import { FREMBED_CATALOG_KEY } from "./frembedCatalog";
 import { FINIES_KEY, SEANCE_MS } from "./progress";
@@ -165,7 +166,7 @@ export function serveurAnticipe(
     /* L'instantane de disponibilite (12/12/2026, lib/watch/dispo.ts) : un
        lecteur connu ABSENT sur cet episode n'est jamais anticipe, et dans
        l'ordre des langues un lecteur connu PRESENT passe devant. */
-    const absent = (x: string) => !!dispo && dispo.absent.indexOf(x) >= 0;
+    const absent = (x: string) => estInterdit(x) || (!!dispo && dispo.absent.indexOf(x) >= 0);
     const present = (x: string) => !!dispo && (dispo.ok.indexOf(x) >= 0 || (dispo.probable || []).indexOf(x) >= 0);
     const lis = (k: string) => {
       try {
@@ -178,18 +179,17 @@ export function serveurAnticipe(
     const bonne = (x: string) => !voulue || LANGUES[x] === voulue;
     const exc = lis("aniscroll:animeServer");
     if (exc && typeof exc === "object" && exc[aniId] && !absent(String(exc[aniId])) && bonne(String(exc[aniId]))) return String(exc[aniId]);
-    const epingle = localStorage.getItem("preferred_server");
-    if (epingle && !absent(epingle) && bonne(epingle)) return epingle;
+    const choisis = ordreChoisi().length > 0;
     const hote = lis("aniscroll:animeHost")?.[aniId];
-    if (hote?.s && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s)) && bonne(String(hote.s))) return String(hote.s);
+    if (!choisis && hote?.s && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s)) && bonne(String(hote.s))) return String(hote.s);
     const ordreBrut = localStorage.getItem("lang_pref_order") || "null";
     const ordre = lis("lang_pref_order");
-    if (!voulue && (!Array.isArray(ordre) || !ordre.length)) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
+    if (!voulue && !choisis && !getLecteurs().interdits.length && (!Array.isArray(ordre) || !ordre.length)) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
     const fc = lis(FREMBED_CATALOG_KEY);
     const ids: number[] | null = fc?.ids && Date.now() - (fc.at || 0) < 43200000 ? fc.ids : null;
     const horsFrembed = !!ids && ids.indexOf(+aniId) < 0;
     const p = lis("aniscroll:earlyPick");
-    if (p && p.lang === ordreBrut && Array.isArray(p.order)) {
+    if (p && p.lang === ordreBrut + (localStorage.getItem(LECTEURS_KEY) || "") && Array.isArray(p.order)) {
       const tous = (p.order as unknown[]).map(String);
       const libres = [...tous.filter(bonne), ...tous.filter((s) => !bonne(s))]
         .filter((s) => !(horsFrembed && s.indexOf("frembed") === 0) && !absent(s));
@@ -214,26 +214,28 @@ var sub=q.get("dub")==="true"?"dub":"sub";var s="";
 var f=q.get("server");if(f&&/^[a-z0-9-]+$/.test(f))s=f;
 try{al=(JSON.parse(localStorage.getItem("${ANIME_LANG_KEY}")||"{}")||{})[aniId]||"";}catch(e){}
 function hl(x){return !!al&&L[x]!==al;}
+var S=${JSON.stringify(SOURCES)},lb="",np=false,ni=[];
+try{lb=localStorage.getItem("${LECTEURS_KEY}")||"";var lp=JSON.parse(lb||"{}")||{};var cn=function(x){return x.filter(function(y,i){return ${JSON.stringify(LECTEURS.map((l) => l.id))}.indexOf(y)>=0&&x.indexOf(y)===i;});};
+ni=cn(lp.interdits||[]);if(ni.length>=${LECTEURS.length})ni=[];np=lp.auto===false&&cn(lp.ordre||[]).length>0;}catch(e){}
 var D=window.__asDispo||null;
 try{if(D&&localStorage.getItem("aniscroll:carte")==="0")D={ok:D.ok,absent:D.absent};}catch(e){}
-function ab(x){return !!(D&&D.absent&&D.absent.indexOf(x)>=0);}
+function ab(x){return ni.indexOf(S[x])>=0||!!(D&&D.absent&&D.absent.indexOf(x)>=0);}
 function ok(x){return !!(D&&((D.ok&&D.ok.indexOf(x)>=0)||(D.probable&&D.probable.indexOf(x)>=0)));}
 if(!s){try{var a=JSON.parse(localStorage.getItem("aniscroll:animeServer")||"{}");
 if(a&&typeof a==="object")s=a[aniId]||"";}catch(e){}if(ab(s)||hl(s))s="";}
-if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}if(ab(s)||hl(s))s="";}
-if(!s){try{var h=JSON.parse(localStorage.getItem("aniscroll:animeHost")||"{}");
+if(!s&&!np){try{var h=JSON.parse(localStorage.getItem("aniscroll:animeHost")||"{}");
 var he=h&&h[aniId];
 if(he&&he.s&&Date.now()-(he.at||0)<2592000000&&!ab(he.s)&&!hl(he.s))s=he.s;}catch(e){}}
 if(!s){var ordreBrut=null,order=null;
 try{ordreBrut=localStorage.getItem("lang_pref_order")||"null";
 order=JSON.parse(ordreBrut);}catch(e){}
-if(!al&&(!order||!order.length)){s=ab("${DEFAULT_SERVER_ID}")?"":"${DEFAULT_SERVER_ID}";}
+if(!al&&!np&&!ni.length&&(!order||!order.length)){s=ab("${DEFAULT_SERVER_ID}")?"":"${DEFAULT_SERVER_ID}";}
 else{var fr=null;
 try{var fc=JSON.parse(localStorage.getItem("${FREMBED_CATALOG_KEY}")||"null");
 if(fc&&fc.ids&&Date.now()-(fc.at||0)<43200000)fr=fc.ids;}catch(e){}
 var horsFrembed=fr&&fr.indexOf(+aniId)<0;
 try{var p=JSON.parse(localStorage.getItem("aniscroll:earlyPick")||"null");
-if(p&&p.lang===ordreBrut&&p.order&&p.order.length){
+if(p&&p.lang===ordreBrut+lb&&p.order&&p.order.length){
 var o=p.order.filter(function(x){return !hl(x);}).concat(p.order.filter(hl)),l1="";for(var i=0;i<o.length;i++){var c=o[i];
 if(horsFrembed&&c.indexOf("frembed")===0)continue;if(ab(c))continue;
 if(!l1)l1=c;if(ok(c)){s=c;break;}}if(!s)s=l1;}}catch(e){}

@@ -94,6 +94,10 @@ jobs:
         # appareil (cf. tools/checks/check-sync.ts).
         run: npx --yes tsx tools/checks/check-sync.ts
 
+      - name: Lecteurs preferes et interdits (lib/prefs/lecteursPref.ts)
+        # La regle existe en trois copies : la page, la preparation, le script du <head>.
+        run: npx --yes tsx tools/checks/check-choix-lecteur.ts
+
       - name: Profil, transport de la liste sans perte
         run: npx --yes tsx tools/checks/check-pack.ts
 

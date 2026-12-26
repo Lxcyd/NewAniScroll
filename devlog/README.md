@@ -88,6 +88,8 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-26 — **Paramètres : 8 sections, une seule logique** (`components/settings/Lignes.tsx`), curseurs identiques → [site](site.md)
+- 2026-12-26 — **Lecteurs préférés et interdits** (`aniscroll:lecteurs`) : langue, puis ordre choisi, puis vitesse → [player](player.md)
 - 2026-12-26 — **Pages de test `/en/lab` retirées**, avec le code qui ne servait qu'à elles → [mobile](mobile.md)
 - 2026-12-26 — **Données de l'app** : la copie du profil survit aux mises à jour, stockage protégé (`lib/mobile/stockage.ts`) → [mobile](mobile.md)
 - 2026-12-26 — **Profil gardé sur le téléphone** (`lib/profile/copieProfil.ts`), images et fiches déjà vues aussi, bannière sans reflet → [mobile](mobile.md)

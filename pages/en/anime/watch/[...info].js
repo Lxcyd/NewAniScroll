@@ -77,7 +77,7 @@ import {
   getEffectiveLangOrder,
   pickServerForLangs,
 } from "@/lib/prefs/langPref";
-import { getAnimeServer, getPinnedServer, setAnimeServer } from "@/lib/prefs/animeServerPref";
+import { getAnimeServer, setAnimeServer } from "@/lib/prefs/animeServerPref";
 import { contreSaLangue, getAnimeLang } from "@/lib/prefs/animeLangPref";
 import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { chargeFrembedCatalog, frembedPossible } from "@/lib/watch/frembedCatalog";
@@ -104,6 +104,7 @@ import { requestSource } from "@/lib/watch/sourceRequest";
 import { arreteLecture, chaineActive, declareLecteur, lanceLecture, lecteurProuve, surPreuve } from "@/lib/watch/lanceLecture";
 import { noteSourceResolved } from "@/lib/watch/airedAhead";
 import { echecsRecents, noteEchec } from "@/lib/prefs/echecsLecture";
+import { estInterdit } from "@/lib/prefs/lecteursPref";
 import { ABSENCE_PROUVEE, lisibleIci } from "@/lib/watch/serverVisibility";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
 import { getPrefetchedEpisodes, clearPrefetchedEpisodesFor, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
@@ -821,7 +822,7 @@ export default function Watch({
     // rapide au plus lent par serverPerfRankFrozen (mesures reelles, `speed`
     // a defaut). On ne reordonne rien ici — on lit.
     const groups = getServersByLang(serverPerfRankFrozen);
-    const libre = (s) => s && s.id !== id && !failedSet.has(s.id);
+    const libre = (s) => s && s.id !== id && !failedSet.has(s.id) && !estInterdit(s.id);
 
     // 1. MEME LANGUE, le plus rapide d'abord. Une personne qui a choisi un
     //    doublage francais veut un autre doublage francais, pas les
@@ -839,6 +840,7 @@ export default function Watch({
       if (!n && langOrderRef.current) {
         n = pickServerForLangs(langOrderRef.current, {
           failed: failedSet,
+          sansInterdits: true,
           confirmed: seuls || undefined,
           deprioriser: sansVfRef.current,
         });
@@ -862,6 +864,8 @@ export default function Watch({
         if (x !== id && !apres.includes(x) && !absents.includes(x) && !triedFailedRef.current.has(x)) failedSet.delete(x);
       });
       next = tous.find(libre)?.id;
+      /* 4. Dernier recours : un lecteur interdit dans les parametres (27/12/2026, Luc). */
+      next ||= pickServerForLangs(langOrderRef.current, { failed: failedSet, deprioriser: sansVfRef.current });
     }
     return next || null;
   }, []);
@@ -1056,7 +1060,7 @@ export default function Watch({
       const s = lecteurProuve(aniId, ep);
       const cur = activeServerRef.current;
       if (!s || s === cur || imageVueRef.current === cle || suiviRef.current === cle) return;
-      if (new URLSearchParams(window.location.search).get("server") || getPinnedServer(aniId)) return;
+      if (new URLSearchParams(window.location.search).get("server") || getAnimeServer(aniId)) return;
       const [a, b] = [getServer(s), getServer(cur)];
       if (!a || (a.lang !== b?.lang && a.lang !== "multi") || triedFailedRef.current.has(s)) return;
       suiviRef.current = cle;
@@ -1092,22 +1096,20 @@ export default function Watch({
     // Priorite, du plus precis au plus general :
     //   1. le lecteur retenu POUR CET ANIME (un clic dans le selecteur pendant
     //      un episode le pose — cf. lib/prefs/animeServerPref.ts) ;
-    //   2. le serveur epingle dans les Reglages ;
-    //   3. l'ordre de preference des langues.
-    // Les deux premiers empruntent le meme chemin (`preferredServerRef`) : ils
-    // sont appliques d'emblee, et si l'anime ne les offre pas, le filet de
-    // securite plus bas retombe sur un serveur confirme.
+    //   2. l'ordre de preference des langues, puis celui des lecteurs
+    //      (lib/prefs/lecteursPref), interdits en dernier recours.
+    // Le premier est applique d'emblee, et si l'anime ne l'offre pas, le filet
+    // de securite plus bas retombe sur un serveur confirme.
     // Choisie sur la fiche, la langue de cet anime ecarte ceux de l'autre
-    // (animeLangPref). Via getPinnedServer (et non localStorage brut) : il ecarte
-    // — et purge — une preference qui designe un serveur retire, cf.
-    // lib/prefs/serverPref.ts.
+    // (animeLangPref). Via getAnimeServer (et non localStorage brut) : il ecarte
+    // un lecteur interdit, et purge un lecteur retire.
     //   0. un `?server=<id>` dans l'URL — lien de verification (page de
     //      controle des timings OP/ED) : il impose le lecteur pour CE
     //      chargement seulement, sans rien epingler, comme un essai de megaplay.
     const serveurUrl = new URLSearchParams(window.location.search).get("server");
     const impose = serveurUrl && getServer(serveurUrl) ? serveurUrl : null;
     if (impose) triedFailedRef.current.delete(impose);
-    const pref = impose || getPinnedServer(aniId) || null;
+    const pref = impose || getAnimeServer(aniId) || null;
     preferredServerRef.current = pref;
 
     /* Ce que la page info a PROUVE mort pendant que la personne lisait la
@@ -1146,7 +1148,7 @@ export default function Watch({
     /* Un lecteur qui vient de rater a la lecture ici n'est pas rouvert
        d'office ; un clic, ou `?server=`, l'ouvre toujours. */
     const rates = new Set(epiNumber ? echecsRecents(aniId, epiNumber) : []);
-    const ouvrable = (id) => !!id && !absentsEp.has(id) && !rates.has(id) && lisibleIci(getServer(id) || {});
+    const ouvrable = (id) => !!id && !absentsEp.has(id) && !rates.has(id) && !estInterdit(id) && lisibleIci(getServer(id) || {});
     const prefUtile = pref && (pref === impose || ouvrable(pref)) ? pref : null;
     // Hors catalogue frembed : on ne le propose pas, ni ici ni a la bascule.
     if (!frembedPossible(aniId)) {
@@ -1267,7 +1269,7 @@ export default function Watch({
          script du <head> y cherche le premier lecteur que l'instantane donne
          present, souvent au-dela du quatrieme (les -vo apres les VF). */
       for (let i = 0; i < SERVERS.length; i++) {
-        const s = pickServerForLangs(langOrder, { failed: new Set(ordre) });
+        const s = pickServerForLangs(langOrder, { failed: new Set(ordre), sansInterdits: true });
         if (!s) break;
         ordre.push(s);
       }
@@ -2518,7 +2520,7 @@ export default function Watch({
     // completed, the original default never got marked as confirmed and
     // disappeared from the selector.)
     const toProbe = SERVERS.filter(
-      (s) => (s.type === "hls" || s.type === "api") && lisibleIci(s),
+      (s) => (s.type === "hls" || s.type === "api") && lisibleIci(s) && (!estInterdit(s.id) || s.id === activeServerRef.current),
     );
 
     const controller = new AbortController();

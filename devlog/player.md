@@ -6,6 +6,14 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Lecteurs préférés et interdits
+
+- `aniscroll:lecteurs` `{auto, ordre, interdits}` remplace `preferred_server`, repris une fois en première priorité.
+- **La langue d'abord**, puis l'ordre choisi, puis la vitesse mesurée. Un ordre choisi passe avant « celui qui a marché ».
+- **Interdit** : ni ouvert, ni préparé, ni sondé, ni montré, sauf en dernier recours (Luc) quand plus rien ne marche.
+- La règle existe toujours en trois copies (`langPref.ts`, deux fois `earlySource.ts`) : `check-choix-lecteur.ts` vérifie
+  qu'elles donnent la même réponse.
+
 ## 2026-12-26 (4) — Pause en quittant l'onglet, plus de glissement pour avancer
 
 - **Glisser de côté ne fait plus rien** (Luc). Le blocage de Vidstack reste (`cote || pinch`) : sans lui, son propre geste revient.

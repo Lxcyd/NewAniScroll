@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import SERVERS from "@/lib/servers";
 import { getAnimeLang } from "./animeLangPref";
 import { serverPerfRankFrozen } from "@/lib/watch/serverPerf";
+import { estInterdit, getLecteurs } from "./lecteursPref";
 import { lisibleIci } from "@/lib/watch/serverVisibility";
 
 export type Lang = "vf" | "vo" | "multi";
@@ -75,7 +76,9 @@ export function setLangOrder(order: Lang[]): void {
  * `aniId` : la langue choisie sur la fiche de cet anime passe en tete.
  */
 export function getEffectiveLangOrder(aniId?: string | number | null): Lang[] | null {
-  const order = getLangOrder();
+  /* Un ordre de lecteurs, ou un interdit, se suit meme avant d'avoir repondu a la fenetre des langues. */
+  const p = getLecteurs();
+  const order = getLangOrder() || ((!p.auto && p.ordre.length) || p.interdits.length ? DEFAULT_LANG_ORDER : null);
   const voulue = getAnimeLang(aniId);
   return voulue ? [voulue, ...(order || DEFAULT_LANG_ORDER).filter((l) => l !== voulue)] : order;
 }
@@ -117,6 +120,8 @@ type PickOpts = {
    * invisibles pour ne gagner que des invocations de sonde.
    */
   deprioriser?: Lang[] | null;
+  /** Jamais un lecteur interdit, meme en dernier recours (preparation, classement garde). */
+  sansInterdits?: boolean;
 };
 
 /**
@@ -143,7 +148,7 @@ export function ordreDeprioriseEn(
  */
 export function pickServerForLangs(
   order: Lang[] | null | undefined,
-  { confirmed, failed, rank = serverPerfRankFrozen, deprioriser }: PickOpts = {},
+  { confirmed, failed, rank = serverPerfRankFrozen, deprioriser, sansInterdits }: PickOpts = {},
 ): string | null {
   const langs = ordreDeprioriseEn(
     order && order.length ? order : DEFAULT_LANG_ORDER,
@@ -151,10 +156,13 @@ export function pickServerForLangs(
   );
   const isFailed = (id: string) =>
     failed instanceof Map ? failed.has(id) : !!failed?.has?.(id);
+  /* Un interdit (lecteursPref) ne sort qu'au second tour. Jamais parmi les seuls confirmes : il
+     reste alors des inconnus autorises a essayer d'abord. */
+  for (const dernierRecours of sansInterdits || confirmed ? [false] : [false, true])
   for (const lang of langs) {
     const pool = (SERVERS as ServerDef[])
       .filter((s) => s.lang === lang)
-      .filter((s) => !isFailed(s.id))
+      .filter((s) => !isFailed(s.id) && estInterdit(s.id) === dernierRecours)
       // Anizone sans HLS natif (Chrome avant 142, Firefox) : ouvert d'office, il echouait a chaque episode.
       .filter((s) => typeof document === "undefined" || lisibleIci(s))
       .filter((s) => !confirmed || confirmed.has(s.id));

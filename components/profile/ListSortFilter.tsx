@@ -1,3 +1,4 @@
+import { Plage } from "@/components/shared/Curseur";
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Sheet from "@/components/mobile/Sheet";
@@ -385,40 +386,7 @@ export default function ListSortFilter({
         ) : null}
         <div className="as-sfp-dual">
           <NumBox value={a} onCommit={(v) => setAt(0, v)} label={`${label} min`} />
-          <div
-            className="as-sfp-slider"
-            // Un glissé de poignée relâché sur la barre finit aussi en clic ici : on l'écarte.
-            onPointerDown={(e) => { e.currentTarget.dataset.track = e.target instanceof HTMLInputElement ? "" : "1"; }}
-            onClick={(e) => {
-              if (!e.currentTarget.dataset.track) return;
-              const r = e.currentTarget.getBoundingClientRect();
-              const p = parseFloat(getComputedStyle(e.currentTarget).getPropertyValue("--p"));
-              const ratio = Math.min(1, Math.max(0, (e.clientX - r.left - p / 2) / (r.width - p)));
-              pickAt(lo + ratio * span);
-            }}
-          >
-            <div className="as-sfp-track" />
-            <div
-              className="as-sfp-fill"
-              style={{
-                left: `calc(var(--p) / 2 + (100% - var(--p)) * ${(a - lo) / span})`,
-                right: `calc(var(--p) / 2 + (100% - var(--p)) * ${(hi - b) / span})`,
-              }}
-            />
-            {[0, 1].map((i) => (
-              <input
-                key={i}
-                type="range"
-                className="as-sfp-range"
-                min={lo}
-                max={hi}
-                step={step}
-                value={i ? b : a}
-                aria-label={`${label} ${i ? "max" : "min"}`}
-                onChange={(e) => setAt(i as 0 | 1, Number(e.target.value))}
-              />
-            ))}
-          </div>
+          <Plage min={lo} max={hi} step={step} from={a} to={b} label={label} onChange={(x, y) => set({ ranges: { ...f.ranges, [k]: [x, y] } })} />
           <NumBox value={b} onCommit={(v) => setAt(1, v)} label={`${label} max`} />
         </div>
       </Section>

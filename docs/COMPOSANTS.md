@@ -12,6 +12,7 @@ variante, on l'ajoute au composant.
 | Barre de défilement (scrollbar) | [styles/scrollbar.css](../styles/scrollbar.css), [PageScrollbar](../components/shared/PageScrollbar.tsx), [BarreListe](../components/shared/BarreListe.tsx), [ScrollGrip](../components/shared/ScrollGrip.tsx) | `check-composants` |
 | Curseur (slider) | [Curseur](../components/shared/Curseur.tsx) ; note sur 10 au doigt : [StarSlider](../components/mobile/StarSlider.tsx) | `check-composants` |
 | Interrupteur (toggle) | [Toggle](../components/shared/Toggle.tsx) | |
+| Ligne de réglage | [Lignes](../components/settings/Lignes.tsx) | `check-composants` |
 | Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
 | Panneau du bas (mobile) | [Sheet](../components/mobile/Sheet.tsx), guide : [KIT.md](mobile/KIT.md) | `check-mobile` |
@@ -49,9 +50,18 @@ variante, on l'ajoute au composant.
 - `Curseur` : rail fin, remplissage d'accent, une poignée, tout le rail cliquable. `Plage` : deux poignées. La
   valeur va dans une case à taper à droite du titre, pas sur la poignée.
 - `className` pour sa largeur (« w-32 »), `disabled`, `onReset` pour le double-clic.
-- **Aucun `<input type="range">` ailleurs.** Seule exception : la plage du tri de « Ma liste » et son histogramme,
-  aux mêmes couleurs.
+- **Le même dessin partout** (Luc, 26/12/2026), celui des filtres de « Ma liste » : le remplissage s'arrête au centre
+  de la poignée, qui grossit au survol. Aucun `<input type="range">` ailleurs.
 - Au doigt, un curseur dans un `Sheet` porte `data-no-sheet-drag`.
+
+## Ligne de réglage
+
+- Dans les paramètres, tout vient de [Lignes](../components/settings/Lignes.tsx) : `Carte`, `Ligne`, `LigneCurseur`,
+  `Choix`, `Groupe`. Une section = un fichier de `components/settings/`.
+- **Un interrupteur et ses options sont un seul bloc** (`Groupe`, Luc, 26/12/2026). Éteint, les options restent
+  visibles, grisées et bloquées. Rien n'apparaît, rien ne disparaît.
+- Un curseur : rail long, puis une case à taper avec son unité.
+- Une phrase courte par réglage, tutoiement, pas de note grise répétée.
 
 ## Interrupteur
 

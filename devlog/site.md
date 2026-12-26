@@ -6,6 +6,14 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Paramètres : 11 sections → 8, une seule logique
+
+- Luc : « la même logique partout ». Interrupteur + options = `Groupe` ; éteint, les options sont bloquées (`disabled`
+  et `inert`), jamais cachées. Curseurs tous pareils, sur le modèle des filtres du profil.
+- `Reglages.tsx` (1 650 lignes) découpé : une section par fichier, lignes dans `Lignes.tsx` (`check-composants` y veille).
+- Le pourcentage « compte comme vu » reste hors du groupe d'à côté : l'historique et la télé s'en servent aussi.
+- Une fenêtre ouverte depuis les paramètres passe par `<Fenetres>` : le panneau de droite la couperait sinon.
+
 ## 2026-12-26 — Recherche : langues et affiches cassées ; formats courts, spoilers « pas encore vus »
 
 - **Affiches cassées** : AniList répond sans autorisation CORS à une image chargée normalement, et sans `Vary`. Le

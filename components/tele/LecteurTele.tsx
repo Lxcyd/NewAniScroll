@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import SERVERS from "@/lib/servers";
+import { estInterdit } from "@/lib/prefs/lecteursPref";
 import { chargeDispo, presents, type Dispo } from "@/lib/watch/dispo";
 import { useTele } from "@/lib/tele/etat";
 import { cible, choisisLecteur, estVF, nomLecteur, parOrdinateur, prepareLecteur } from "@/lib/tele/seance";
@@ -44,7 +45,7 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
   const la = new Set(presents(dispo));
   const absents = new Set(dispo?.absent);
   const relais = (id: string) => (via === "chromecast" || parOrdi) && parOrdinateur(id);
-  const liste = (SERVERS as { id: string; lang: string; speed?: number }[]).filter((s) => s.id === actif || ((la.size ? la.has(s.id) : !absents.has(s.id)) && (diffusable(s.id, cible()) || relais(s.id))));
+  const liste = (SERVERS as { id: string; lang: string; speed?: number }[]).filter((s) => s.id === actif || (!estInterdit(s.id) && (la.size ? la.has(s.id) : !absents.has(s.id)) && (diffusable(s.id, cible()) || relais(s.id))));
 
   return (
     <div className="flex flex-col gap-5 font-karla text-white">

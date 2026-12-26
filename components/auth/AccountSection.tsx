@@ -22,6 +22,7 @@ import { pickAvatar } from "@/lib/auth/avatar";
 import ReglagesCommuns from "./ReglagesCommuns";
 import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import EmailCodeField from "./EmailCodeField";
+import { BTN, BTN_ROUGE, Ligne } from "@/components/settings/Lignes";
 import AppareilsConnectes from "./AppareilsConnectes";
 import { appelConfirme, exige } from "./Confirme";
 
@@ -31,29 +32,6 @@ const PasswordField = dynamic(() => import("./PasswordField"), { ssr: false });
 
 const INPUT =
   "w-full rounded-lg bg-white/5 ring-1 ring-white/10 px-3 py-2.5 text-sm outline-none focus:ring-action/50";
-const BTN =
-  "shrink-0 px-3 py-1.5 rounded-lg bg-white/10 ring-1 ring-white/10 text-sm hover:bg-white/15 disabled:opacity-50";
-
-function Row({
-  title,
-  desc,
-  children,
-}: {
-  title: string;
-  desc?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="py-4 flex items-start gap-4">
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{title}</div>
-        {desc && <div className="text-white/50 text-xs mt-0.5">{desc}</div>}
-      </div>
-      <div className="shrink-0 flex items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* Signed out                                                          */
 /* ------------------------------------------------------------------ */
@@ -289,11 +267,11 @@ function AccountPanel({
 
       <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
         {/* Pseudo */}
-        <Row title={t("auth.usernameLabel")} desc={user.username || t("auth.noUsername")}>
+        <Ligne titre={t("auth.usernameLabel")} desc={user.username || t("auth.noUsername")}>
           <button type="button" className={BTN} onClick={() => setRenaming((v) => !v)}>
             {t("auth.change")}
           </button>
-        </Row>
+        </Ligne>
         {renaming && (
           <div className="py-4 flex flex-col gap-2">
             <UsernameField value={newName} onChange={setNewName} onValidity={setNameOk} />
@@ -309,8 +287,8 @@ function AccountPanel({
         )}
 
         {/* E-mail + verification */}
-        <Row
-          title={t("auth.emailLabel")}
+        <Ligne
+          titre={t("auth.emailLabel")}
           desc={
             user.email
               ? user.emailVerified
@@ -336,7 +314,7 @@ function AccountPanel({
               {t("auth.change")}
             </button>
           )}
-        </Row>
+        </Ligne>
         {emailSent && <p role="status" className="py-3 text-sm text-emerald-300">{t("auth.emailLien", { email: emailSent })}</p>}
         {changingEmail && (
           <form
@@ -355,8 +333,8 @@ function AccountPanel({
         )}
 
         {/* Password */}
-        <Row
-          title={t("auth.passwordLabel")}
+        <Ligne
+          titre={t("auth.passwordLabel")}
           desc={anilistOnly ? t("auth.noPassword") : undefined}
         >
           <button
@@ -366,7 +344,7 @@ function AccountPanel({
           >
             {t("auth.change")}
           </button>
-        </Row>
+        </Ligne>
         {changingPassword && (
           <div className="py-4 flex flex-col gap-2">
             <PasswordField
@@ -399,8 +377,8 @@ function AccountPanel({
         )}
 
         {/* AniList link */}
-        <Row
-          title="AniList"
+        <Ligne
+          titre="AniList"
           desc={user.anilistId ? t("auth.anilistLinked") : t("auth.anilistNotLinked")}
         >
           {user.anilistId ? (
@@ -418,29 +396,29 @@ function AccountPanel({
               {t("auth.link")}
             </button>
           )}
-        </Row>
+        </Ligne>
 
         {/* An AniList-only session can add the AniScroll half on top. */}
         {anilistOnly && (
-          <Row title={t("auth.upgradeTitle")} desc={t("auth.upgradeDesc")}>
+          <Ligne titre={t("auth.upgradeTitle")} desc={t("auth.upgradeDesc")}>
             <button type="button" className={BTN} onClick={async () => (await exige(String(t("auth.errors.generic")))) && setAuthOpen(true)}>
               {t("auth.createAccount")}
             </button>
-          </Row>
+          </Ligne>
         )}
 
         <ReglagesCommuns />
 
-        <Row title={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
+        <Ligne titre={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
           <button
             type="button"
             disabled={busy}
             onClick={async () => (await exige(String(t("auth.errors.generic")))) && setDeleting(true)}
-            className="shrink-0 px-3 py-1.5 rounded-lg bg-red-500/15 ring-1 ring-red-500/30 text-sm text-red-300 hover:bg-red-500/25 disabled:opacity-50"
+            className={BTN_ROUGE}
           >
             {t("auth.delete")}
           </button>
-        </Row>
+        </Ligne>
       </div>
 
       <AppareilsConnectes uid={user.uid} />
@@ -481,7 +459,7 @@ function AccountPanel({
   );
 }
 
-export default function AccountSection() {
+export default function AccountSection({ children }: { children?: React.ReactNode }) {
   const { t } = useTranslation();
   const { data: session, update } = useSession();
   const router = useRouter();
@@ -612,7 +590,7 @@ export default function AccountSection() {
   }, [fresh?.emailVerifiedAt, sessionUser?.emailVerified]);
 
   return (
-    <section id="account" className="py-10 scroll-mt-24">
+    <section id="account" className="pb-9 pt-2 scroll-mt-24 max-xl:scroll-mt-32">
       <h2 className="text-xl font-semibold mb-1">{t("auth.sectionTitle")}</h2>
       <p className="text-white/60 text-sm mb-4">{t("auth.sectionDesc")}</p>
 
@@ -648,6 +626,7 @@ export default function AccountSection() {
       ) : (
         <GuestPanel />
       )}
+      {children}
     </section>
   );
 }

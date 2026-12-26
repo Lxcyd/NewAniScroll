@@ -19,7 +19,7 @@ export default function Toggle({
   return (
     <div
       id={id ? `setting-${id}` : undefined}
-      className={`flex items-start justify-between gap-4 py-3 ${id ? "-mx-3 rounded-xl px-3" : ""} ${
+      className={`flex min-h-[52px] items-center justify-between gap-4 py-3 ${id ? "-mx-3 rounded-xl px-3" : ""} ${
         disabled ? "opacity-40" : ""
       }`}
     >
@@ -31,6 +31,7 @@ export default function Toggle({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label}
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
         className={`relative shrink-0 w-11 h-6 rounded-full transition-colors ${

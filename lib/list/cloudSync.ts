@@ -55,6 +55,7 @@ const KEYS: Partial<Record<DataKind, string[]>> = {
   recent: ["artplayer_settings"],
   player: [
     "aniscroll:playerPrefs",
+    "aniscroll:lecteurs",
     "aniscroll:keybindings:v5",
     "aniscroll:volume",
     "aniscroll:muted",
@@ -925,6 +926,7 @@ export function start(): () => void {
   window.addEventListener("aniscroll:progress-tick", onProgress);
   window.addEventListener(HISTORY_EVENT, onHistory);
   window.addEventListener("aniscroll:playerPrefs:change", onPlayer);
+  window.addEventListener("aniscroll:lecteurs:change", onPlayer);
   window.addEventListener("aniscroll:keybindings:change", onPlayer);
   window.addEventListener("aniscroll:badges:change", onBadges);
   window.addEventListener("aniscroll:badgeFacts:change", onBadges);
@@ -955,6 +957,7 @@ export function start(): () => void {
     window.removeEventListener("aniscroll:progress-tick", onProgress);
     window.removeEventListener(HISTORY_EVENT, onHistory);
     window.removeEventListener("aniscroll:playerPrefs:change", onPlayer);
+    window.removeEventListener("aniscroll:lecteurs:change", onPlayer);
     window.removeEventListener("aniscroll:keybindings:change", onPlayer);
     window.removeEventListener("aniscroll:badges:change", onBadges);
     window.removeEventListener("aniscroll:badgeFacts:change", onBadges);

@@ -497,12 +497,6 @@
   input[type="range"] {
     min-height: 32px;
   }
-  /* Curseur pose sur un rail de 16 px : il deborde autant en haut qu'en bas,
-     sinon le bouton tombe sous le rail. */
-  .as-range input[type="range"] {
-    inset: -8px 0;
-    height: 32px;
-  }
 }
 
 /* ── Barre du haut ────────────────────────────────────────────────────────
@@ -2506,19 +2500,6 @@ body[data-fiche-tabs] {
 }
 /* ── Parametres, pages fixes ──────────────────────────────────────────────── */
 @media (max-width: 639px) {
-  /* Une ligne a curseur : le texte sur toute la largeur, le curseur dessous. */
-  .as-settings div.justify-between:has(> div > .as-range) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
-  .as-settings div:has(> .as-range) > .as-range {
-    flex: 1;
-    width: auto;
-  }
-  .as-settings div:has(> .as-range:first-child) {
-    width: 100%;
-  }
   .as-contact {
     width: 100%;
     padding-inline: 20px;
@@ -2562,17 +2543,6 @@ body[data-fiche-tabs] {
   /* Eteint, l'interrupteur n'avait pas de fond. */
   .as-settings button[role="switch"][aria-checked="false"] {
     background-color: rgb(255 255 255 / 0.18);
-  }
-  .as-set-choice {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    max-width: 52%;
-    padding-inline: 14px;
-    border-radius: 10px;
-    background: rgb(255 255 255 / 0.09);
-    font-size: 15px;
   }
   .as-admin-sheet button {
     min-height: 44px;

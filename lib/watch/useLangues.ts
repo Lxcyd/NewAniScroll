@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { ANIME_LANG_EVENT, getAnimeLang, langueDuLecteur, setAnimeLang, type LangueAnime } from "@/lib/prefs/animeLangPref";
-import { getPinnedServer } from "@/lib/prefs/animeServerPref";
+import { getAnimeServer } from "@/lib/prefs/animeServerPref";
 import { DEFAULT_LANG_ORDER, getEffectiveLangOrder } from "@/lib/prefs/langPref";
 import { relanceLecture } from "./lanceLecture";
 
@@ -65,7 +65,7 @@ export function useLangues(id: number | null | undefined, idMal?: number | null)
 function langueOuverte(id: number): LangueAnime {
   const choisie = getAnimeLang(id);
   if (choisie) return choisie;
-  const lecteur = getPinnedServer(id) || getAnimeHost(id);
+  const lecteur = getAnimeServer(id) || getAnimeHost(id);
   if (lecteur) return langueDuLecteur(lecteur) === "vf" ? "vf" : "vo";
   return (getEffectiveLangOrder() || DEFAULT_LANG_ORDER)[0] === "vf" ? "vf" : "vo";
 }

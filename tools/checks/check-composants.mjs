@@ -1,5 +1,6 @@
 /**
- * Un element, un fichier (docs/COMPOSANTS.md). Refuse un `<input type="range">` hors de
+ * Un element, un fichier (docs/COMPOSANTS.md). Refuse une ligne de reglage dessinee hors de
+ * components/settings/Lignes.tsx, un `<input type="range">` hors de
  * components/shared/Curseur.tsx, et toute barre de defilement habillee hors de
  * styles/scrollbar.css. La cacher (`scrollbar-width: none`, `display: none`) reste permis partout.
  */
@@ -15,8 +16,7 @@ const REGLES = [
 ];
 const fichiers = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "styles", "components", "pages", "lib"], { encoding: "utf8" })
   .split("\n").filter((f) => /\.(css|tsx?|jsx?)$/.test(f) && f !== "styles/scrollbar.css");
-/* La plage du tri a son histogramme et son rail a elle, aux couleurs du composant. */
-const CURSEURS = ["components/shared/Curseur.tsx", "components/profile/ListSortFilter.tsx"];
+const CURSEURS = ["components/shared/Curseur.tsx"];
 const ko = [];
 for (const f of fichiers) {
   let src;
@@ -27,6 +27,9 @@ for (const f of fichiers) {
   for (const re of REGLES)
     for (const m of src.matchAll(re)) ko.push(`${f}:${src.slice(0, m.index).split("\n").length} : « ${m[0]} »`);
 }
+/* Les parametres : leurs lignes, leurs curseurs et leurs boutons ne se dessinent que dans Lignes.tsx. */
+for (const f of fichiers.filter((f) => /^components\/settings\/(?!Lignes|Reglages|FenetreLecteurs)/.test(f)))
+  for (const m of readFileSync(f, "utf8").matchAll(/<(?:Curseur|CaseNombre)\b|divide-y|role="(?:switch|radiogroup)"/g)) ko.push(`${f} : « ${m[0]} », a prendre dans components/settings/Lignes.tsx`);
 /* Deux pertes deja arrivees (25/12/2026) : la fine transparente au repos, la fiche sans sa barre. */
 if (/::-webkit-scrollbar-thumb[^{]*\{[^}]*background:\s*(transparent|none)/.test(readFileSync("styles/scrollbar.css", "utf8"))) ko.push("styles/scrollbar.css : une barre invisible");
 for (const f of ["pages/en/anime/[...id].tsx", "pages/en/profile/[user].tsx", "components/profile/LocalProfile.tsx"])

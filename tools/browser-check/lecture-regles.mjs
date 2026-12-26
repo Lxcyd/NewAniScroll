@@ -55,7 +55,7 @@ for (const [nom, c] of Object.entries(CAS)) {
   await cdp("Network.enable", {}, s); await cdp("Page.enable", {}, s);
   await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" }, s);
   await cdp("Network.setBlockedURLs", { urls: ["*changelog-popup*"] }, s);
-  const ls = { preferred_server: "voiranime-vidmoly-vo", lang_pref_order: '["vo","vf","multi"]', ...c.ls };
+  const ls = { "aniscroll:lecteurs": '{"auto":false,"ordre":["voiranime"],"interdits":[]}', lang_pref_order: '["vo","vf","multi"]', ...c.ls };
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.__p) { sessionStorage.__p = 1; for (const [k, x] of Object.entries(${JSON.stringify(ls)})) localStorage.setItem(k, x); }` }, s);
   const notes = [];
   if (c.avant) {

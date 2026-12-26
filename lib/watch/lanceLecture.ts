@@ -16,9 +16,10 @@ import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { seedListStatus } from "@/lib/list/seedStatus";
 import { getAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { getAnimeLang } from "@/lib/prefs/animeLangPref";
-import { getPinnedServer } from "@/lib/prefs/animeServerPref";
+import { getAnimeServer } from "@/lib/prefs/animeServerPref";
 import { getEffectiveLangOrder, pickServerForLangs } from "@/lib/prefs/langPref";
 import SERVERS, { DEFAULT_SERVER_ID, getServersByLang } from "@/lib/servers";
+import { estInterdit } from "@/lib/prefs/lecteursPref";
 import { lisibleIci } from "@/lib/watch/serverVisibility";
 import { chargeDispo, dispoConnue, presents, sourceCarte, type Dispo } from "@/lib/watch/dispo";
 import { echecsRecents } from "@/lib/prefs/echecsLecture";
@@ -291,7 +292,7 @@ export function fermeLecture(id: number): void {
    lecture repartait a froid. `warmChain` ne lance le suivant que sur une
    mort ou un doute, donc le cas normal coute toujours UNE resolution. */
 export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo | null>): Promise<string[]> {
-  const pinned = getPinnedServer(info.id);
+  const pinned = getAnimeServer(info.id);
   const order = getEffectiveLangOrder(info.id);
   /* Les hotes que l'instantane a prouves SANS source pour cet episode.
      Vide sur un instantane ancien (forme historique : un simple tableau
@@ -315,7 +316,7 @@ export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo |
      et le lecteur reellement ouvert partait a froid. */
   const illisible = (id: string) => {
     const s = (SERVERS as any[]).find((x) => x.id === id);
-    return !!s && !lisibleIci(s);
+    return !!s && (!lisibleIci(s) || estInterdit(id));
   };
   const ajoute = (id?: string | null) => {
     if (id && !liste.includes(id) && !morts.has(id) && !illisible(id)) liste.push(id);
@@ -340,7 +341,7 @@ export async function candidatsDe(info: any, ep: number, dispoP: Promise<Dispo |
       /* Un seul appel, la ou il y en avait deux : le second n'etait qu'un
          repli pour la liste blanche epuisee, et il n'y a plus de liste
          blanche. Les morts rejoignent `failed`, comme les deja-choisis. */
-      const regle = { failed: new Set([...liste, ...morts]), deprioriser: sansVf ? [...sansVf] : null };
+      const regle = { failed: new Set([...liste, ...morts]), deprioriser: sansVf ? [...sansVf] : null, sansInterdits: true };
       const pick =
         (vivants?.size ? pickServerForLangs(order, { ...regle, confirmed: vivants }) : null) || pickServerForLangs(order, regle);
       if (!pick) break;
@@ -411,7 +412,7 @@ export function lanceLecture(info: any, resumeEp: number, { presse = false, prem
   /* Sinon le lecteur que la page prendrait sans ambiguite (12/12/2026) : la
      source n'attend plus disponibilite puis catalogue VF. Jamais un lecteur VF
      pour une serie qui n'en a pas. */
-  let connu = premier || getPinnedServer(info.id) || getAnimeHost(info.id);
+  let connu = premier || getAnimeServer(info.id) || getAnimeHost(info.id);
   if (!connu) {
     const pari = serveurAnticipe(info.id, null, dispoConnue(info.id, resumeEp, "sub"));
     if (pari && (vfPermise(info) || !getServersByLang().vf.some((x: any) => x.id === pari))) connu = pari;

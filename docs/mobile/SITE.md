@@ -158,6 +158,7 @@ flowchart LR
 | [Menu du profil](../../components/shared/mobile/AccountSheet.tsx) | onglet Profil | vu |
 | [Connexion et inscription](../../components/auth/AuthModal.tsx) | menu du profil, réglages | vu |
 | [Confirmer son mot de passe](../../components/auth/Confirme.tsx) | réglages, avant une action sensible | vu |
+| [Lecteurs préférés et interdits](../../components/settings/FenetreLecteurs.tsx) | réglages, Lecture | à revoir |
 | [Remettre les réglages en commun](../../components/auth/ReglagesCommuns.tsx) | réglages, compte connecté | à revoir |
 | [Notifications](../../components/notifications/Cloche.tsx) | menu du profil | à revoir |
 | [Notifications, panneau du PC](../../components/notifications/PanneauPC.tsx) | cloche de la barre du haut | vu |

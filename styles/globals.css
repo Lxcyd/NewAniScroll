@@ -3799,59 +3799,90 @@ html.as-dragging .as-nudge {
    Chrome de Luc répond `reduce`, et il ne voyait donc jamais les cartes
    changer quand il choisissait une autre liste.) */
 
-/* LE DOUBLE CURSEUR des reglages de widget (composant Range dans
-   components/profile/WidgetSettings.tsx).
+/* LE CURSEUR DU SITE (components/shared/Curseur.tsx), a une ou deux poignees : le dessin des filtres
+   de « Ma liste », partout (26/12/2026, Luc). `--p` : la taille de la poignee, lue aussi par le
+   composant, qui arrete le remplissage en son centre.
 
-   Deux <input type="range"> occupent exactement la meme boite, l'un sur
-   l'autre, au-dessus d'un rail peint en HTML. La regle qui fait tout marcher est
-   `pointer-events: none` sur l'input et `auto` sur son seul pouce : sans elle,
-   l'input du dessus recevrait tous les clics sur toute la largeur et la borne
-   basse serait injoignable. Les pistes natives sont rendues transparentes — ce
-   qu'on voit est le rail HTML, qui sait peindre le segment retenu. */
+   A deux poignees, deux <input type="range"> occupent la meme boite : `pointer-events: none` sur
+   l'input et `auto` sur son seul pouce, sinon celui du dessus prend tous les clics. */
+.as-range {
+  --p: 13px;
+}
+@media (pointer: coarse) {
+  .as-range {
+    --p: 22px;
+  }
+}
+.as-range-rail,
+.as-range-plein {
+  position: absolute;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 99px;
+  pointer-events: none;
+}
+.as-range-rail {
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.14);
+}
+.as-range > .as-range-plein {
+  left: 0;
+  background: var(--brand-primary, #e94560);
+}
 .as-range input[type="range"] {
   position: absolute;
-  inset: 0;
+  inset: -8px 0;
   width: 100%;
-  height: 100%;
+  height: 32px;
   margin: 0;
   background: none;
   pointer-events: none;
   -webkit-appearance: none;
   appearance: none;
-}
-.as-range input[type="range"]:focus {
   outline: none;
 }
-.as-range input[type="range"]:focus-visible::-webkit-slider-thumb {
-  transform: scale(1.25);
+.as-range input[type="range"]::-webkit-slider-runnable-track {
+  height: 32px;
+  background: none;
 }
-.as-range input[type="range"]:disabled::-webkit-slider-thumb {
-  cursor: default;
+.as-range input[type="range"]::-moz-range-track {
+  background: none;
 }
 .as-range input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  pointer-events: auto;
-  width: 13px;
-  height: 13px;
+  box-sizing: border-box;
+  width: var(--p);
+  height: var(--p);
+  margin-top: calc((32px - var(--p)) / 2);
   border-radius: 50%;
   background: #fff;
   border: 2px solid var(--brand-primary, #e94560);
-  cursor: grab;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  pointer-events: auto;
+  transition: transform 0.15s;
+}
+/* Il grossit seulement, sans anneau autour (20/11/2026, Luc). */
+.as-range input[type="range"]:not(:disabled)::-webkit-slider-thumb:hover,
+.as-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.as-range input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: default;
 }
 .as-range input[type="range"]::-moz-range-thumb {
-  pointer-events: auto;
-  width: 13px;
-  height: 13px;
+  box-sizing: border-box;
+  width: var(--p);
+  height: var(--p);
   border-radius: 50%;
   background: #fff;
   border: 2px solid var(--brand-primary, #e94560);
-  cursor: grab;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-}
-.as-range input[type="range"]::-moz-range-track {
-  background: transparent;
+  cursor: grab;
+  pointer-events: auto;
 }
 
 /* Le menu deroulant des listes, resserre. Memes classes que l'editeur de liste
@@ -6204,20 +6235,6 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-dual { display: flex; align-items: center; gap: 10px; }
 .as-sfp-num { width: 58px; flex: none; padding: 6px 4px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 12px; font-weight: 700; text-align: center; outline: none; font-variant-numeric: tabular-nums; }
 .as-sfp-num:focus { border-color: rgba(233,69,96,.55); background: rgba(233,69,96,.08); }
-/* Le curseur du site a deux poignees (docs/COMPOSANTS.md) : meme rail, meme poignee que
-   `.as-range`, plus grosse au doigt. `--p` : sa taille, lue aussi par ListSortFilter. */
-.as-sfp-slider { --p: 13px; flex: 1; position: relative; height: 32px; min-width: 0; cursor: pointer; }
-@media (pointer: coarse) { .as-sfp-slider { --p: 22px; } }
-.as-sfp-track { position: absolute; left: calc(var(--p) / 2); right: calc(var(--p) / 2); top: 50%; transform: translateY(-50%); height: 3px; border-radius: 99px; background: rgba(255,255,255,.14); pointer-events: none; }
-.as-sfp-fill { position: absolute; top: 50%; transform: translateY(-50%); height: 3px; border-radius: 99px; background: var(--brand-primary, #E94560); pointer-events: none; }
-.as-sfp-range { position: absolute; inset: 0; width: 100%; height: 32px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; outline: none; }
-.as-sfp-range::-webkit-slider-runnable-track { background: none; height: 32px; }
-.as-sfp-range::-moz-range-track { background: none; }
-.as-sfp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: var(--p); height: var(--p); margin-top: calc((32px - var(--p)) / 2); border-radius: 50%; background: #fff; border: 2px solid var(--brand-primary, #E94560); box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; pointer-events: all; transition: transform .15s; }
-/* Sans anneau rose autour du curseur (20/11/2026, Luc) : il grossit seulement,
-   au survol comme au clavier. */
-.as-sfp-range::-webkit-slider-thumb:hover, .as-sfp-range:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
-.as-sfp-range::-moz-range-thumb { box-sizing: border-box; width: var(--p); height: var(--p); border-radius: 50%; background: #fff; border: 2px solid var(--brand-primary, #E94560); box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; pointer-events: all; }
 .as-sfp-dds { padding: 8px 0 6px; }
 /* Les dépliants Genres / Studio / Tags : le dessin de la référence
    (sort-filter-popup.css de l'ancienne AniScroll, 12/11/2026). Ouvert, l'en-tête

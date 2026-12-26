@@ -24,6 +24,7 @@
 import SERVERS from "@/lib/servers";
 import { readStore, writeStore, putRecent } from "./animeKeyedStore";
 import { dansSaLangue } from "./animeLangPref";
+import { estInterdit, ordreChoisi } from "./lecteursPref";
 
 const KEY = "aniscroll:animeHost";
 /** Plafond du nombre de series memorisees (les plus anciennes sautent). */
@@ -52,6 +53,8 @@ export function getAnimeHost(aniId: string | number | null | undefined): string 
     write(store);
     return "";
   }
+  // Un ordre choisi passe avant ce souvenir ; un interdit n'en est pas un.
+  if (estInterdit(e.s) || ordreChoisi().length) return "";
   return dansSaLangue(aniId, e.s);
 }
 

@@ -189,6 +189,16 @@ async function essai() {
   assert.ok(!Object.keys(surPrefs()).some((k) => k.startsWith("aniscroll:ici:")), "le choix reste sur l'appareil");
   avance(60); tel.regle("aniscroll:accent", "rose"); await tel.envoie(); avance(600); await pc.revient();
   assert.equal(accent(pc), "rose", "de nouveau communs dans les deux sens");
+  // 11. Le choix des lecteurs suit la meme regle.
+  const choix = (a: any) => a.local.getItem("aniscroll:lecteurs");
+  const classe = (a: any, v: string) => { a.regle("aniscroll:rien", "1"); a.local.setItem("aniscroll:lecteurs", v); G.window.dispatchEvent(new Event("aniscroll:lecteurs:change")); };
+  avance(60); classe(pc, "L1"); await pc.envoie(); avance(600); await tel.revient();
+  assert.equal(choix(tel), "L1", "les lecteurs sont communs d'office");
+  assert.equal(await tel.mod.separeReglages(), true);
+  avance(60); classe(pc, "L2"); await pc.envoie(); avance(600); await tel.revient();
+  assert.equal(choix(tel), "L1", "a part : le telephone garde ses lecteurs");
+  assert.equal(await tel.mod.rejoinsReglages(), true);
+  assert.equal(choix(tel), "L2", "de nouveau ceux du compte");
   console.log("check-sync : OK");
 }
 essai().catch((e) => { console.error(e); process.exit(1); });
