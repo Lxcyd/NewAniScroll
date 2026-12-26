@@ -957,6 +957,8 @@
     "timeLeft": "{{time}} restantes"
   },
   "tele": {
+    "audio": "Audio",
+    "auto": "Automatique",
     "timing": "Liaison {{l}} s · source {{s}} s · télé {{c}} s · essais : {{n}}",
     "measureTv": "{{n}} % d'images perdues sur la télé",
     "iosHint": "Avec l'app gratuite Web Video Cast.",

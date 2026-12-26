@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { loadHlsLibrary } from "@/lib/watch/playerCode";
-import { heureTele, lisEtat, useTele, type Media, type Piste } from "@/lib/tele/etat";
+import { heureTele, lisEtat, pose, useTele, type Media, type Piste } from "@/lib/tele/etat";
 import { rgba, useReglages } from "@/lib/tele/reglages";
 import { chargeRepliques, type Replique } from "@/lib/tele/repliques";
-import { bascule, cherche } from "@/lib/tele/seance";
+import { bascule, cherche, montreImage } from "@/lib/tele/seance";
 import { Icone } from "./icones";
 import { peutLireHlsNatif } from "@/lib/watch/nativeHls";
 
@@ -26,12 +26,17 @@ export default function EcranTele() {
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
+  const vue = useTele((e) => e.vue);
+  const [sansApercu, setSansApercu] = useState("");
   if (!media) return null;
+  const video = media.url && !charge && !parOrdi && !getDataSaver() && sansApercu !== media.url;
+  const fixe = video || charge ? (vue?.cle === cleVue(media) ? vue.image : null) : media.image;
   return (
     <div className="as-tele-cadre">
       <div className="relative aspect-video overflow-hidden rounded-[6px] bg-[#18181f]">
-        {media.image && <img src={media.image} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-        {media.url && !charge && !parOrdi && visible && !getDataSaver() && <Direct key={media.url} media={media} />}
+        {/* Jamais la miniature de l'episode a la place de l'image (Luc, 26/12/2026), sauf sans apercu possible. */}
+        {fixe ? <img src={fixe} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
+        {video && visible && <Direct key={media.url} media={media} onMorte={() => setSansApercu(media.url)} />}
         {piste && !charge && visible && <Repliques key={piste.src} piste={piste} />}
         {!charge && (
           <button type="button" onClick={bascule} aria-label={t(lecture ? "tele.pauseTv" : "tele.playTv")} className="absolute inset-0 grid cursor-pointer place-items-center text-white">
@@ -43,7 +48,7 @@ export default function EcranTele() {
           </button>
         )}
         {charge && (
-          <div className="absolute inset-0 grid place-items-center bg-black/55 font-karla text-sm font-bold">
+          <div className="absolute inset-0 grid place-items-center bg-black/50 font-karla text-sm font-bold">
             <span role="status">{t("tele.loading")}</span>
           </div>
         )}
@@ -58,34 +63,69 @@ export default function EcranTele() {
 }
 
 const SAUTS_MAX = 5;
+const cleVue = (m: Media) => `${m.aniId}:${m.episode}`;
+/** L'image affichee, en petit. Une video d'un autre site sans autorisation ne se laisse pas copier. */
+function copie(v: HTMLVideoElement, large: number, qualite: number): string | null {
+  if (v.readyState < 2 || !v.videoWidth) return null;
+  try {
+    const c = document.createElement("canvas");
+    c.width = large;
+    c.height = Math.round((large * v.videoHeight) / v.videoWidth);
+    c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL("image/webp", qualite);
+  } catch {
+    return null;
+  }
+}
+function retiensVue(v: HTMLVideoElement, m: Media) {
+  const image = copie(v, 640, 0.75);
+  if (image) pose({ vue: { cle: cleVue(m), image } });
+}
 
 /** La meme video, muette, calee sur la tele. Elle ne commande jamais rien : au moindre refus,
     ou si le reseau ne suit pas, l'image fixe reste seule. */
-function Direct({ media }: { media: Media }) {
+function Direct({ media, onMorte }: { media: Media; onMorte: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [prete, setPrete] = useState(false);
-  const [morte, setMorte] = useState(false);
   useEffect(() => {
     const v = ref.current;
-    if (!v || morte) return;
+    if (!v) return;
     let fini = false;
     let hls: any = null;
-    const abandonne = () => !fini && setMorte(true);
+    const abandonne = () => !fini && onMorte();
     if (media.natif && !peutLireHlsNatif()) return void abandonne();
     if (media.hls && !media.natif) {
       loadHlsLibrary()
         .then(({ default: Hls }) => {
           if (fini) return;
           if (!Hls.isSupported()) return abandonne();
-          hls = new Hls({ startLevel: 0, maxBufferLength: 10, backBufferLength: 0, startPosition: lisEtat().temps });
+          hls = new Hls({ startLevel: 0, renderTextTracksNatively: false, maxBufferLength: 20, backBufferLength: 20, startPosition: lisEtat().temps });
           hls.autoLevelCapping = 0; // la plus basse qualite suffit a cette taille
           hls.on(Hls.Events.ERROR, (_: unknown, d: any) => d.fatal && abandonne());
+          /* Les sous-titres du flux s'ajoutaient aux notres (Luc, 26/12/2026). */
+          hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+            hls.subtitleDisplay = false;
+            hls.subtitleTrack = -1;
+          });
           hls.loadSource(media.url);
           hls.attachMedia(v);
         })
         .catch(abandonne);
     } else v.src = media.url;
 
+    /* Un saut : cette petite image est prete bien avant celle de la tele, qui l'affiche en attendant. */
+    let vise = -1;
+    const arrivee = () => {
+      if (vise >= 0 && Math.abs(v.currentTime - vise) < 0.5 && Math.abs(heureTele().t - vise) < 0.5) {
+        /* La plus belle qui tient dans un message. */
+        for (const [large, qualite] of [[854, 0.7], [854, 0.5], [640, 0.5], [480, 0.4]]) {
+          const image = copie(v, large, qualite);
+          if (!image || montreImage(vise, image)) break;
+        }
+      }
+      vise = -1;
+    };
+    v.addEventListener("seeked", arrivee);
     const sauts: number[] = [];
     const cale = () => {
       if (v.readyState < 1) return;
@@ -94,7 +134,10 @@ function Direct({ media }: { media: Media }) {
       /* Prete, mais immobile tant que l'image de la tele ne bouge pas (Luc, 26/12/2026). */
       if (!avance) {
         if (!v.paused) v.pause();
-        if (Math.abs(ecart) > 0.3 && !v.seeking) v.currentTime = cible;
+        if (Math.abs(ecart) > 0.3 && (!v.seeking || Math.abs(cible - vise) > 0.3)) {
+          if (Math.abs(ecart) > 1) vise = cible;
+          v.currentTime = cible;
+        }
         return;
       }
       if (v.paused) v.play().catch(() => {});
@@ -108,18 +151,20 @@ function Direct({ media }: { media: Media }) {
         v.currentTime = cible + 0.3;
       } else v.playbackRate = vitesse * (Math.abs(ecart) < 0.06 ? 1 : 1 - Math.max(-0.25, Math.min(0.25, ecart * 0.6)));
     };
-    const id = setInterval(cale, 200);
+    const id = setInterval(cale, 100);
     return () => {
       fini = true;
       clearInterval(id);
+      v.removeEventListener("seeked", arrivee);
+      retiensVue(v, media);
       hls?.destroy();
       v.removeAttribute("src");
       v.load();
     };
-  }, [media, morte]);
-  if (morte) return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [media]);
   return (
-    <video ref={ref} muted playsInline aria-hidden tabIndex={-1} data-tele-direct="" onPlaying={() => setPrete(true)} onLoadedData={() => setPrete(true)} onError={() => setMorte(true)} className="absolute inset-0 h-full w-full bg-black object-contain transition-opacity duration-200" style={{ opacity: prete ? 1 : 0 }} />
+    <video ref={ref} muted playsInline aria-hidden tabIndex={-1} data-tele-direct="" onPlaying={() => setPrete(true)} onLoadedData={() => setPrete(true)} onError={onMorte} className="absolute inset-0 h-full w-full bg-black object-contain transition-opacity duration-200" style={{ opacity: prete ? 1 : 0 }} />
   );
 }
 

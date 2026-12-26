@@ -17,11 +17,25 @@ const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
 const MIRE = join(tmpdir(), "aniscroll-mire.mp4");
 if (!existsSync(MIRE)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=600", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "-g", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", MIRE]);
 const TAILLE = statSync(MIRE).size;
+const HLS = join(tmpdir(), "aniscroll-mire-hls");
+if (!existsSync(join(HLS, "v.m3u8"))) {
+  mkdirSync(HLS, { recursive: true });
+  execFileSync("ffmpeg", ["-v", "error", "-i", MIRE, "-t", "200", "-c", "copy", "-f", "hls", "-hls_time", "6", "-hls_list_size", "0", join(HLS, "v.m3u8")]);
+}
+const morceaux = []; // demandes de la tele, dans l'ordre
+let refus = 0;
 const VTT = "WEBVTT\n\n1\n00:00:10.000 --> 00:00:20.000 line:85%\n<i>Bonjour</i> &amp; bienvenue\nsur la télé\n\n2\n00:30.000 --> 00:40.000 line:10%\nUn panneau\n\n2\n00:30.000 --> 00:40.000 line:10%\nUn panneau\n";
 let vtts = 0;
 const serveur = http.createServer((q, r) => {
   if (q.url.startsWith("/s.vtt")) { vtts++; r.writeHead(200, { "access-control-allow-origin": "*", "content-type": "text/vtt" }); return r.end(VTT); }
   if (q.url.startsWith("/mort")) { r.writeHead(403, { "access-control-allow-origin": "*" }); return r.end(); }
+  if (q.url.startsWith("/hls/")) {
+    const f = q.url.slice(5).split("?")[0], a = { "access-control-allow-origin": "*" };
+    if (f === "m.m3u8") return r.writeHead(200, a), r.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.640032",RESOLUTION=640x360\nv.m3u8\n');
+    morceaux.push(f);
+    if (refus > 0 && f.endsWith(".ts")) return refus--, r.writeHead(429, a), r.end();
+    return r.writeHead(200, a), createReadStream(join(HLS, f)).pipe(r);
+  }
   const h = { "access-control-allow-origin": "*", "accept-ranges": "bytes", "content-type": "video/mp4" };
   const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || "");
   const a = m ? +m[1] : 0, b = m?.[2] ? +m[2] : TAILLE - 1;
@@ -65,9 +79,8 @@ const parcours = async (t, v) => {
   const avantVtt = vtts, taille0 = await t.lis(`parseFloat(getComputedStyle(${ST}).fontSize)`);
   m.dis({ type: "sous-titres", piste: 0, reglages: { taille: 150 } });
   v("la taille change tout de suite, sans recharger la piste", (await t.attends(`Math.abs(parseFloat(getComputedStyle(${ST}).fontSize)/${taille0}-1.5)<0.02`, 400)) && vtts === avantVtt, { avantVtt, vtts });
-  m.dis({ type: "sous-titres", piste: 0, exemple: true, reglages: { decalage: 15 } });
-  v("personne ne parle : une phrase d'exemple", await t.attends(`/Exemple|Sample/.test(${ST}?.textContent)`, 600));
-  v("qui s'en va", await t.attends(`!${ST}`, 3000));
+  m.dis({ type: "sous-titres", piste: 0, reglages: { decalage: 15 } });
+  v("personne ne parle : rien ne s'affiche", (await t.attends(`!${ST}`, 1000)) && (await dors(300), await t.lis(`!${ST}`)));
   m.dis({ type: "va", temps: 33 });
   m.dis({ type: "sous-titres", piste: 0, reglages: { decalage: 0, taille: 100 } });
   v("une replique repetee ne sort qu'une fois", await t.attends(`${ST}?.textContent==="Un panneau"`, 3000), await t.lis(`${ST}?.textContent`));
@@ -114,11 +127,13 @@ const tailles = async (t, v) => {
 };
 tailles.options = { w: 1280, h: 720, pc: true };
 
-const chromecast = async (t, v) => {
-  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const vraie=Node.prototype.appendChild;
+/* Le recepteur de Google, sans Google. */
+const FAUX = `(()=>{const vraie=Node.prototype.appendChild;
     Node.prototype.appendChild=function(n){if(n.src&&n.src.includes("cast_receiver_framework")){setTimeout(n.onload);return n}return vraie.call(this,n)};
     const L={},P={};window.__cc={L,P};const pm={getPlayerState:()=>window.__cc.etat||"IDLE",setPlaybackConfig(c){window.__cc.config=c},setMediaElement(v){this.v=v},setMessageInterceptor(t,f){L[t]=f},addEventListener(t,f){P[t]=f},getAudioTracksManager:()=>({getActiveId:()=>1,getTracks:()=>[{trackId:1,language:"ja"},{trackId:2,language:"fra"}],setActiveById:i=>{window.__cc.audio=i}})};
-    window.cast={framework:{CastReceiverContext:{getInstance:()=>({getPlayerManager:()=>pm,sendCustomMessage:(n,q,m)=>{(window.__cc.envoyes=window.__cc.envoyes||[]).push(m)},addCustomMessageListener:(n,f)=>{window.__cc.msg=f},start:o=>{window.__cc.demarre=o}})},PlaybackConfig:class{},CastReceiverOptions:class{},system:{MessageType:{JSON:"JSON"}},messages:{Command:{ALL_BASIC_MEDIA:12303,PLAYBACK_RATE:8192},MessageType:{LOAD:"LOAD"}},events:{EventType:{PLAYER_LOAD_COMPLETE:"PLC",MEDIA_FINISHED:"MF",ERROR:"ERR"}}}}})()` });
+    window.cast={framework:{CastReceiverContext:{getInstance:()=>({getPlayerManager:()=>pm,sendCustomMessage:(n,q,m)=>{(window.__cc.envoyes=window.__cc.envoyes||[]).push(m)},addCustomMessageListener:(n,f)=>{window.__cc.msg=f},start:o=>{window.__cc.demarre=o}})},PlaybackConfig:class{},CastReceiverOptions:class{},system:{MessageType:{JSON:"JSON"}},messages:{Command:{ALL_BASIC_MEDIA:12303,PLAYBACK_RATE:8192},MessageType:{LOAD:"LOAD"}},events:{EventType:{PLAYER_LOAD_COMPLETE:"PLC",MEDIA_FINISHED:"MF",ERROR:"ERR"}}}}})()`;
+const chromecast = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
   await t.cdp("Page.navigate", { url: `${BASE}/?cast=1` });
   v("le recepteur demarre", await t.attends("window.__cc?.demarre", 8000));
   v("il accepte la vitesse", (await t.lis("__cc.demarre.supportedCommands")) === (12303 | 8192));
@@ -165,6 +180,39 @@ const chromecast = async (t, v) => {
 };
 chromecast.options = { w: 1280, h: 720, pc: true };
 
+/* Notre lecteur HLS, derriere un faux Google qui ne fait que poser une adresse sur la balise. */
+const moteur = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
+  await t.cdp("Page.navigate", { url: `${BASE}/?cast=1` });
+  await t.attends("window.__cc?.demarre", 8000);
+  v("l'animation de connexion", await t.lis("getComputedStyle(document.getElementById('intro')).display==='block'"));
+  for (const [n, ms] of [["1", 0], ["2", 350], ["3", 500], ["4", 700]]) { await dors(ms); await photo(t, "tele-intro-" + n); }
+  const charge = (url, temps) => t.lis(`(()=>{const q={currentTime:${temps},media:{contentId:"${url}",hlsSegmentFormat:"ts",customData:{media:${JSON.stringify({ ...EPISODE, hls: true, pistes: [] })},piste:-1}}};q.media.customData.media.url="${url}";__cc.L.LOAD(q);window.__q=q.media;const v=document.getElementById('v');v.muted=true;v.src=q.media.contentUrl;v.load();v.play().catch(()=>{});return 0})()`);
+  refus = 3; morceaux.length = 0;
+  await charge(`${ICI}/hls/m.m3u8`, 65);
+  v("Google croit a un fichier simple, l'adresse du site reste", await t.lis("__q.contentType==='video/mp4'&&!__q.hlsSegmentFormat&&/m\\.m3u8$/.test(__q.contentId)"), await t.lis("__q"));
+  v("il part a la bonne seconde, malgre trois refus", await t.attends("(v=>v.currentTime>65.3&&v.currentTime<75&&!v.paused)(document.getElementById('v'))", 9000), { t: await t.lis("document.getElementById('v').currentTime"), morceaux });
+  v("l'animation s'est ouverte", await t.attends("getComputedStyle(document.getElementById('intro')).display==='none'", 6000));
+  await t.attends("(v=>v.buffered.length&&v.buffered.end(0)>85)(document.getElementById('v'))", 5000);
+  const avant = morceaux.length;
+  for (const d of [5, -5]) {
+    const ms = await t.lis(`new Promise(r=>{const v=document.getElementById('v'),a=performance.now();v.addEventListener('seeked',()=>r(performance.now()-a),{once:true});v.currentTime+=${d}})`);
+    v(`petit saut de ${d} s, sur place`, ms < 300, ms);
+  }
+  v("rien n'est redemande", !morceaux.slice(avant).some((f, i, l) => morceaux.slice(0, avant).includes(f)), morceaux);
+  /* Un saut loin, l'image de l'apercu en attendant : posee pendant le saut, retiree avec la vraie. */
+  refus = 3;
+  await t.lis("(document.getElementById('v').currentTime=170,0)");
+  const jpeg = await t.lis("(()=>{const c=document.createElement('canvas');c.width=80;c.height=45;return c.toDataURL('image/jpeg')})()");
+  await t.lis(`(__cc.msg({data:{type:"image",temps:20,image:"${jpeg}"}}),__cc.msg({data:{type:"image",temps:170,image:"${jpeg}"}}),0)`);
+  v("l'image du saut s'affiche en attendant", await t.attends("document.body.classList.contains('fige')", 800), await t.lis("[document.body.className,document.getElementById('v').seeking]"));
+  v("puis la video la remplace", await t.attends("!document.getElementById('v').seeking&&!document.body.classList.contains('fige')", 8000));
+  refus = 0;
+  await charge(`${ICI}/mort.m3u8`, 0);
+  v("un flux mort est dit a Google", await t.attends("!!document.getElementById('v').error", 9000));
+};
+moteur.options = { w: 1280, h: 720, pc: true };
+
 /* RESEAU=1, avec un Chrome recent (CHROME_PATH) : un VRAI episode d'anizone, lu comme sur une
    tele qui a son lecteur HLS. Sous npx tsx, pour lib/. */
 const anizone = async (t, v) => {
@@ -189,7 +237,7 @@ const anizone = async (t, v) => {
 };
 anizone.options = { w: 1280, h: 720, pc: true };
 
-const TOUT = { parcours, tailles, chromecast, ...(process.env.RESEAU && { anizone }) };
+const TOUT = { parcours, tailles, chromecast, moteur, ...(process.env.RESEAU && { anizone }) };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

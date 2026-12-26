@@ -30,6 +30,10 @@ export type Media = {
   sousTitre: string;
   image: string | null;
   pistes: Piste[];
+  /** Langues du son, s'il y en a plusieurs. */
+  audios?: { lang: string; nom: string }[];
+  /** Langue choisie a la main (anizone). */
+  audio?: string;
   /** Incrustes dans l'image : rien a regler. */
   incrustes: boolean;
 };
@@ -71,11 +75,13 @@ export type Etat = {
   /** Ce que notre recepteur Chromecast dit de la tele (affiche hors de la prod). */
   modele: string;
   agrandie: boolean;
+  /** Derniere image de l'apercu, montree le temps qu'il revienne. */
+  vue: { cle: string; image: string } | null;
   /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
   choix: { demande: Demande; temps: number; /** Aucun lecteur direct n'a marche : par l'ordinateur. */ ordi?: boolean } | null;
 };
 
-export type Demande = Omit<Media, "url" | "cover" | "hls" | "fmp4" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
+export type Demande = Omit<Media, "url" | "cover" | "hls" | "fmp4" | "natif" | "voulu" | "audioLang" | "audios" | "pistes" | "incrustes">;
 
 export const SANS_CAPACITES: Capacites = { vitesse: false, volume: false, apparence: false, position: false, decalage: false };
 export const VIDE: Etat = {
@@ -102,6 +108,7 @@ export const VIDE: Etat = {
   chrono: null,
   modele: "",
   agrandie: false,
+  vue: null,
   choix: null,
 };
 

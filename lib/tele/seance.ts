@@ -190,7 +190,7 @@ export function reprends(): void {
 }
 
 /** L'episode sans ce que le lecteur y a ajoute. */
-const seul = ({ aniId, malId, episode, server, titre, sousTitre, image }: Media): Demande => ({ aniId, malId, episode, server, titre, sousTitre, image });
+const seul = ({ aniId, malId, episode, server, titre, sousTitre, image, audio }: Media): Demande => ({ aniId, malId, episode, server, titre, sousTitre, image, audio });
 
 type Options = {
   /** Meme episode : les refus de la tele restent connus. */
@@ -203,6 +203,7 @@ let annonce = "";
 
 export async function envoie(d: Demande, temps: number, { garde, retour }: Options = {}): Promise<boolean> {
   envoi?.abort();
+  clearTimeout(sautEnAttente);
   const ac = (envoi = new AbortController());
   if (!garde) refuses = new Set();
   /* Autre lecteur, meme episode : la barre reste comme elle est (remise a zero, elle paraissait finie). */
@@ -229,7 +230,7 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     const debut = performance.now();
     const deja = retour ? await duSurvol(d) : !refuses.size ? await reprendsFlux(d) : null;
     const flux = deja ?? (retour
-      ? await unLecteur(d.aniId, d.episode, d.server, ac.signal).catch(() => null)
+      ? await unLecteur(d.aniId, d.episode, d.server, ac.signal, d.audio).catch(() => null)
       : silences > 1 ? null : await trouveFlux(d.aniId, d.episode, d.server, cible(), ac.signal, refuses));
     const trouve = performance.now();
     essais++;
@@ -276,10 +277,23 @@ export function choisisLecteur(server: string): Promise<boolean> {
   const { media, temps } = lisEtat();
   if (!media || media.server === server) return Promise.resolve(false);
   memorise();
-  const avant = seul(media);
+  const avant = { ...seul(media), audio: undefined };
   if (lisEtat().via === "chromecast" && parOrdinateur(server)) return diffuseOrdi({ ...avant, server }, temps, avant);
   if (lisEtat().parOrdi && diffusable(server, cibleChromecast)) return repasseDirect({ ...avant, server }, temps);
   return envoie({ ...avant, server }, temps, media.url ? { retour: avant } : {});
+}
+
+/** La langue entendue. */
+export const audioActuel = (m: Media) => m.audioLang ?? (estVF(m.server) ? "fr" : "ja");
+/** Meme lecteur, meme seconde, autre langue. Frembed en a un par langue ; anizone, une piste. */
+export function choisisAudio(lang: string): Promise<boolean> {
+  const { media, temps } = lisEtat();
+  if (!media) return Promise.resolve(false);
+  const jumeau = /^frembed/.test(media.server) ? (lang === "fr" ? "frembed" : "frembed-vo") : null;
+  if (jumeau) return choisisLecteur(jumeau);
+  memorise();
+  const avant = seul(media);
+  return envoie({ ...avant, audio: lang }, temps, { retour: avant });
 }
 
 /* Le choix de sous-titres vaut jusqu'a la fin de la diffusion, page rechargee comprise. */
@@ -303,7 +317,7 @@ function choixPiste(): ChoixPiste | null {
 
 /** Francais d'office (Luc, 26/12/2026), sinon la langue du site, sinon l'anglais. Une VF part sans
     sous-titres, comme sur le site ; les « panneaux seulement » ne partent jamais d'office. */
-export function pisteDeDepart(f: Flux): number {
+export function pisteDeDepart(f: Pick<Flux, "server" | "pistes">): number {
   const vf = estVF(f.server);
   const c = choixPiste();
   const cherche = (langue: string, panneaux = false) => f.pistes.findIndex((p) => p.language.slice(0, 2).toLowerCase() === langue && !!p.panneaux === panneaux);
@@ -384,9 +398,32 @@ export const saute = (s: number) => {
   const { temps, duree } = lisEtat();
   cherche(Math.min(duree || Infinity, Math.max(0, temps + s)));
 };
+/** Le premier appui part tout de suite ; ceux qui suivent de pres se fondent en un seul saut. */
+const SAUT_MS = 280;
+let dernierSaut = 0;
+let sautEnAttente: ReturnType<typeof setTimeout> | undefined;
+/** L'apercu va plus vite que des appuis groupes : son image attend que le saut parte. */
+let imagePrete: string | null = null;
 export const cherche = (s: number) => {
-  pose({ temps: s });
-  tele().va(s);
+  pose({ temps: s, ...(lisEtat().reel && { reel: { t: s, a: performance.now(), avance: false } }) });
+  clearTimeout(sautEnAttente);
+  imagePrete = null;
+  const part = () => {
+    dernierSaut = performance.now();
+    sautEnAttente = undefined;
+    tele().va(s);
+    if (imagePrete) montreImage(s, imagePrete);
+  };
+  const reste = dernierSaut + SAUT_MS - performance.now();
+  if (reste <= 0) part();
+  else sautEnAttente = setTimeout(part, reste);
+};
+/** Faux : trop lourde. Le SDK de Google refuse un message de plus de 32 Ko (mesure le 27/12/2026). */
+export const montreImage = (temps: number, image: string): boolean => {
+  if (image.length > 31_000) return false;
+  if (sautEnAttente) imagePrete = image;
+  else if (lisEtat().via === "chromecast") tele().message?.({ type: "image", temps, image });
+  return true;
 };
 export const volume = (v: number) => {
   pose({ volume: v });
@@ -405,10 +442,10 @@ export function choisisPiste(i: number) {
   const p = lisEtat().media?.pistes[i];
   retiens({ vf: estVF(lisEtat().media?.server ?? ""), langue: p ? p.language.slice(0, 2).toLowerCase() : "", panneaux: !!p?.panneaux });
   pose({ piste: i });
-  void appliqueSousTitres(false);
+  void appliqueSousTitres();
 }
-export const appliqueSousTitres = (exemple = true) =>
-  tele().sousTitres(lisEtat().piste, exemple).catch(() => erreur("tele.errSubs"));
+export const appliqueSousTitres = () =>
+  tele().sousTitres(lisEtat().piste).catch(() => erreur("tele.errSubs"));
 export function arrete() {
   memorise();
   envoi?.abort();

@@ -957,6 +957,8 @@
     "timeLeft": "{{time}} left"
   },
   "tele": {
+    "audio": "Audio",
+    "auto": "Automatic",
     "timing": "Connection {{l}} s · source {{s}} s · TV {{c}} s · tries: {{n}}",
     "measureTv": "{{n}}% of frames dropped on the TV",
     "iosHint": "With the free Web Video Cast app.",

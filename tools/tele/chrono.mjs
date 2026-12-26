@@ -4,6 +4,8 @@
  *   npx tsx tools/tele/chrono.mjs <ip> [ansembed,vidmoly,frembed,megaplay,anizone] [tours]
  *   ANI=154587 EP=1 DEPART=0 ; SOURCES=<dossier> garde les reponses du site (une demande par lecteur).
  *   TENUE=4500 : ms de lecture avant le releve ; SAUT=600 : essaie aussi un saut a cette seconde.
+ *   MOTEUR=google : l'ancien lecteur, pour comparer ; PETIT=1 : mesure aussi +5 s, -5 s et quatre appuis.
+ *   ESSAI='{"progressive":true}' : reglages de hls.js a comparer ; VERS=135,140 ; DIRECT=1 : saut sans passer par Google.
  *   RANGE=1 : ferme une seance de cet outil restee ouverte.
  */
 import tls from "node:tls";
@@ -145,7 +147,7 @@ try {
       media: {
         contentId: media.url, streamType: "BUFFERED", contentType: media.natif ? "video/mp4" : "application/x-mpegURL",
         ...(!media.natif && { hlsSegmentFormat: media.fmp4 ? "fmp4" : "ts", hlsVideoSegmentFormat: media.fmp4 ? "fmp4" : "mpeg2_ts" }),
-        customData: { media, piste: -1, reglages: {} },
+        customData: { media, piste: -1, reglages: {}, moteur: process.env.MOTEUR, essai: JSON.parse(process.env.ESSAI || "{}") },
       },
     }, dest);
     await joue;
@@ -156,14 +158,28 @@ try {
     const s = (await st)?.status?.[0];
     dis(CANAL, { type: "diag" }, dest);
     const d = await Promise.race([diag, dors(4000)]);
+    /* Du saut a l'image qui avance de nouveau, vu par la page tele (message `heure`). */
+    const mesureSaut = async (vers) => {
+      const a = performance.now();
+      const la = attends((m) => m.type === "heure" && m.avance && m.t > vers - 0.3 && m.t < vers + 6, 20_000, "saut").then(() => secondes(a), () => "RATE");
+      const detail = attends((m) => m.type === "saut" && m, 20_000, "detail").catch(() => null);
+      if (process.env.DIRECT) dis(CANAL, { type: "va", temps: vers }, dest);
+      else dis(MED, { type: "SEEK", requestId: ++req, mediaSessionId: id, currentTime: vers }, dest);
+      const r = await la, d = await Promise.race([detail, dors(1500)]);
+      return d ? `${r} (${JSON.stringify({ ...d.pas, a: undefined })})` : r;
+    };
+    const heureLa = async () => { const p = attends((m) => m.type === "heure" && m, 3000, "heure"); return (await p).t; };
+    if (process.env.PETIT && !erreur) {
+      const l = [];
+      for (const d of [5, -5, 10, -10]) { await dors(1200); l.push(`${d > 0 ? "+" : ""}${d} : ${await mesureSaut((await heureLa()) + d)} s`); }
+      console.log("  petits sauts", l.join(" · "));
+    }
+    /* VERS=130,140.01 : des secondes precises, pour comparer images cles et milieux de morceau. */
+    for (const x of erreur || !process.env.VERS ? [] : process.env.VERS.split(",")) { await dors(1500); console.log(`  vers ${x} : ${await mesureSaut(+x)}`); }
     if (process.env.SAUT && !erreur) {
-      const a = performance.now(), vers = +process.env.SAUT;
+      const vers = +process.env.SAUT;
       /* La tele confirme le saut avant d'avoir recharge : seule l'heure qui avance fait foi. */
-      const la = attends((m, ns) => ns === MED && m.status?.[0]?.playerState === "PLAYING" && m.status[0].currentTime > vers + 0.6 && m.status[0].currentTime < vers + 20, 20_000, "saut").then(() => secondes(a) + " s", () => "RATE");
-      dis(MED, { type: "SEEK", requestId: ++req, mediaSessionId: id, currentTime: vers }, dest);
-      const relance = setInterval(() => dis(MED, { type: "GET_STATUS", requestId: ++req }, dest), 300);
-      console.log(`  saut a ${vers} s : ${await la}`);
-      clearInterval(relance);
+      console.log(`  saut a ${vers} s : ${await mesureSaut(vers)} s`);
       const apres = attends((m) => m.type === "diag" && m, 2000, "diag").catch(() => null);
       dis(CANAL, { type: "diag" }, dest);
       const { images: _i, modele: _m, shaka: _s, ...x } = (await apres) || {};

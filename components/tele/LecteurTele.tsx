@@ -29,23 +29,26 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
   const mesure = useTele((e) => e.mesure);
   const chrono = useTele((e) => e.chrono);
   const modele = useTele((e) => e.modele);
-  const vf = estVF(actif);
-  const [dispo, setDispo] = useState<Dispo | null | undefined>();
+  /* Les VF et les autres ont chacun leur liste : une seule faisait disparaitre megaplay (Luc, 26/12/2026). */
+  const [dispo, setDispo] = useState<Record<"sub" | "dub", Dispo | null> | undefined>();
   useEffect(() => {
     if (!aniId || episode == null) return;
     let la = true;
     setDispo(undefined);
-    void chargeDispo(aniId, episode, vf ? "dub" : "sub").then((d) => la && setDispo(d));
+    void Promise.all([chargeDispo(aniId, episode, "sub"), chargeDispo(aniId, episode, "dub")]).then(([sub, dub]) => la && setDispo({ sub, dub }));
     return () => {
       la = false;
     };
-  }, [aniId, episode, vf]);
+  }, [aniId, episode]);
 
   if (dispo === undefined) return <p role="status" className="font-karla text-[15px] text-white/60">{t("tele.playersLoading")}</p>;
-  const la = new Set(presents(dispo));
-  const absents = new Set(dispo?.absent);
+  const marche = (id: string) => {
+    const d = dispo[estVF(id) ? "dub" : "sub"];
+    const la = presents(d);
+    return la.length ? la.includes(id) : !d?.absent?.includes(id);
+  };
   const relais = (id: string) => (via === "chromecast" || parOrdi) && parOrdinateur(id);
-  const liste = (SERVERS as { id: string; lang: string; speed?: number }[]).filter((s) => s.id === actif || (!estInterdit(s.id) && (la.size ? la.has(s.id) : !absents.has(s.id)) && (diffusable(s.id, cible()) || relais(s.id))));
+  const liste = (SERVERS as { id: string; lang: string; speed?: number }[]).filter((s) => s.id === actif || (!estInterdit(s.id) && marche(s.id) && (diffusable(s.id, cible()) || relais(s.id))));
 
   return (
     <div className="flex flex-col gap-5 font-karla text-white">
