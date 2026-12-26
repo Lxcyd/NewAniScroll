@@ -47,6 +47,7 @@ import { quandLibre } from "@/lib/ui/priorite";
 import { AttentePC } from "@/components/notifications/Attente";
 import { usePanneau } from "@/lib/notifications/panneau";
 import { oublieListes } from "@/lib/home/homeStore";
+import { oublieCopie } from "@/lib/profile/copieProfil";
 import { installPageTransitions } from "@/lib/ui/pageTransition";
 import { installImageFade } from "@/lib/ui/imageFade";
 
@@ -185,7 +186,11 @@ function SessionBridge() {
     // Révoquée côté serveur (mot de passe changé ailleurs, 29/11/2026).
     if ((data as any)?.user?.revoked) void signOut({ redirect: false });
     publishSession(status, data);
-    if (status === "unauthenticated") oublieListes();
+    if (status === "unauthenticated") {
+      oublieListes();
+      // Sans reseau, la session est illisible : ce n'est pas une deconnexion.
+      if (navigator.onLine !== false) oublieCopie();
+    }
   }, [status, data]);
   return null;
 }

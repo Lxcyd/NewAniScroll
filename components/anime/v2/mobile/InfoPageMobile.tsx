@@ -60,7 +60,6 @@ import dynamic from "next/dynamic";
 const RelationsGraph = dynamic(() => import("../RelationsGraph"), { ssr: false });
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
-import BanniereImage from "./BanniereImage";
 import { useLangues } from "@/lib/watch/useLangues";
 import TrailerTile from "@/components/anime/v2/TrailerTile";
 import tokenStyles from "../styles.module.css";
@@ -301,7 +300,16 @@ function MBanniere({ info }: { info: AniListInfoTypes }) {
   }, []);
   return (
     <div className="as-fiche-banniere as-bord-a-bord" style={{ height: HAUT_BANNIERE }} aria-hidden>
-      {banner && <BanniereImage src={banner} />}
+      {/* L'image seule, un peu cachee derriere l'heure. Ni decalee, ni recopiee a l'envers
+          (essaye le 25/12, refuse par Luc le 26/12/2026). */}
+      {banner && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={banner}
+          alt=""
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%" }}
+        />
+      )}
       <div
         style={{
           position: "absolute",

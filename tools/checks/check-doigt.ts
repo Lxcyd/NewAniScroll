@@ -30,6 +30,13 @@ assert.ok(joue(lent, 300, 100, (i, y) => (i % 60 ? y : 900)).pire < 6, "saut iso
 assert.ok(joue(lent, 300, 100, (i, y) => (i % 60 < 6 && i > 6 ? (i % 2 ? 0 : 900) : y)).pire < 6, "va-et-vient haut/bas ignore");
 const retard = joue(lent, 300, 100, (i, y, s, avant) => (i % 7 ? y : y + avant - s));
 assert.ok(retard.pire < 2 && bilan.corrigees > 20, "retard de defilement corrige " + JSON.stringify([retard, bilan]));
+// Un faux saut moyen (30 a 80 px) est cru, mais il ne lance plus la suite dans le vide.
+{
+  const saut = joue(lent, 300, 100, (i, y) => (i % 60 === 30 ? y + 60 : y));
+  assert.ok(saut.pire < 100 && saut.fin < 1, "saut moyen : pas de suite " + JSON.stringify(saut));
+}
+// Depart arrete puis vif : jamais retenu.
+assert.equal(joue((i) => 100 + Math.max(0, i - 20) * 25, 40, 100).pire, 0, "depart brusque intact");
 // Un telephone qui rame : 100 ms entre deux positions, un doigt normal n'est jamais retenu.
 {
   const f = suitDoigt(100, 0, 0, 100);

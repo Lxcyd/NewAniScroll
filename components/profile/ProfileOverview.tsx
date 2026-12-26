@@ -85,6 +85,7 @@ import {
   sanitizeLayout,
   type GridItem,
 } from "@/lib/profile/grid";
+import { oublieCopie } from "@/lib/profile/copieProfil";
 import { setProfileLayout, useProfileLayout } from "@/lib/prefs/profileLayout";
 import {
   NO_WIDGETS,
@@ -536,7 +537,8 @@ export default function ProfileOverview({
              seul ne voyait que les pannes de réseau : une session expirée (401)
              ou une disposition refusée (400) repartait en silence, et le
              propriétaire ne l'apprenait qu'en revenant sur son profil. */
-          if (!r.ok) notify.error(t("profile.widgets.saveError"));
+          if (r.ok) oublieCopie();
+          else notify.error(t("profile.widgets.saveError"));
         })
         .catch(() => {
           /* Hors ligne : la grille est rangée à l'écran, le geste suivant

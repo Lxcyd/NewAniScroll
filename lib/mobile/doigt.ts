@@ -31,7 +31,12 @@ export function suitDoigt(depart: number, t0: number, page0: number, rapport: nu
   const b: Bilan = (bilan = { recues: 0, corrigees: 0, ignorees: 0, saut: 0 });
   const croit = (n: number, quand: number) => {
     const dt = quand - tBon;
-    if (dt > 0) v = Math.max(-VITESSE, Math.min(VITESSE, (n - y) / Math.max(8, dt)));
+    if (dt > 0) {
+      const n1 = Math.max(-VITESSE, Math.min(VITESSE, (n - y) / Math.max(8, dt)));
+      // Bornee : une fausse position crue ne lance plus la suite dans le vide.
+      const pas = Math.max(1, dt / 16);
+      v += Math.max(-pas, Math.min(pas, n1 - v));
+    }
     tBon = quand;
     return (y = n);
   };

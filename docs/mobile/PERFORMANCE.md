@@ -28,6 +28,22 @@ lag sur iPhone. `filter: blur` sur une image fixe n'est calculé qu'une fois.
 
 Les remplacements vivent dans `styles/mobile.css`, sous `(pointer: coarse)`.
 
+## Ce que le téléphone garde
+
+| Quoi | Où | Combien, combien de temps |
+| --- | --- | --- |
+| Son profil et Ma liste | `as-profil` ([copieProfil.ts](../../lib/profile/copieProfil.ts)) | 1 copie, 14 jours, effacée à la déconnexion et à chaque version du site |
+| Rangées de l'accueil | `localStorage` ([homeStore.ts](../../lib/home/homeStore.ts)) | relues après 5 min, effacées à la déconnexion |
+| Statuts et épisodes AniList | `localStorage` ([userListCache.ts](../../lib/anilist/userListCache.ts)) | 5 min |
+| Petites affiches de Ma liste (13 Ko) | `affiches-liste` | 2 000, 60 jours |
+| Affiches moyennes et grandes déjà vues (48 et 165 Ko) | `affiches-vues` | 400, 60 jours |
+| Bannières déjà vues (238 Ko) | `bannieres-vues` | 100, 60 jours |
+| Fiches déjà ouvertes | `fiches` | 200, 24 h, mises à jour derrière |
+
+Les quatre dernières lignes sont dans le service worker ([next.config.js](../../next.config.js)), donc valables sur PC
+aussi. Rien n'est téléchargé d'avance. Tout garder en grand pèserait environ 130 Mo pour 800 titres.
+Contrôle : `check-copie-profil.ts`. Banc : `mobile-copie.mjs`, sur un build.
+
 ## Le reste
 
 - N'animer que `transform`, `scale` et `opacity`.

@@ -2,6 +2,16 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Profil gardé sur le téléphone, bannière d'avant, barre un peu plus stable
+
+- **Bannière de la fiche** : retour à l'image seule, sans reflet (Luc). **Leçon** : ne pas fabriquer d'image pour remplir un bord.
+- **Profil et Ma liste** : la dernière réponse du serveur est gardée sur l'appareil (`lib/profile/copieProfil.ts`), affichée
+  aussitôt, puis remplacée sur place par la fraîche. Pas de `router.replace` : avec un `#onglet` dans l'adresse, Next
+  n'y voit qu'un changement d'ancre et ne redemande rien. Une requête par visite, comme avant.
+- **Images et fiches déjà vues** gardées par le service worker. Tableau dans `docs/mobile/PERFORMANCE.md`.
+- **Barre** : une fausse position proche (30 à 80 px) était crue, et faussait aussi la vitesse, donc les suivantes. Le
+  changement de vitesse est borné. Trois autres filtres essayés retenaient un doigt normal : écartés.
+
 ## 2026-12-26 — Barre de Ma liste qui clignote, « Animes en cours » toujours à 3
 
 - **Clignotement haut / bas / bonne place** (Luc, iPhone). En main, seule la position du doigt déplace la poignée : c'est
@@ -202,7 +212,7 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
   dès les premières images. La durée ne suffit pas, la courbe compte autant.
 - **Un élément masqué par `display:none` ne s'anime pas** : la recherche se resserre maintenant en largeur
   et en opacité ; ce qui est recalé d'un coup y va en glissant (FLIP dans panneau.ts).
-- **Bannière** : dans l'app, l'image passait sous l'heure (59 px). Elle commence dessous et son reflet
+- **Bannière** (annulé le 26/12, Luc : l'image seule, son haut derrière l'heure) : dans l'app, l'image passait sous l'heure (59 px). Elle commence dessous et son reflet
   remplit le haut (BanniereImage).
 
 ## 2026-12-25 — Notifications, lot 5 : panneau immédiat, cartes par le bas, « Activer » une seule fois

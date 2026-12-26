@@ -93,6 +93,28 @@ const runtimeCaching = [
       cacheableResponse: { statuses: [200] },
     },
   },
+  /* Les images AniList DEJA VUES, gardees sur l'appareil (26/12/2026, Luc). Rien n'est
+     telecharge d'avance ; les plus anciennes partent d'abord. ~40 Mo et ~25 Mo au plus. */
+  {
+    urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/(?:medium|large)\/.*/i,
+    handler: "CacheFirst",
+    options: {
+      cacheName: "affiches-vues",
+      expiration: { maxEntries: 400, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+      fetchOptions: { mode: "cors", credentials: "omit" },
+      cacheableResponse: { statuses: [200] },
+    },
+  },
+  {
+    urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/banner\/.*/i,
+    handler: "CacheFirst",
+    options: {
+      cacheName: "bannieres-vues",
+      expiration: { maxEntries: 100, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+      fetchOptions: { mode: "cors", credentials: "omit" },
+      cacheableResponse: { statuses: [200] },
+    },
+  },
   {
     urlPattern: /\.(?:jpg|jpeg|gif|png|svg|ico|webp)$/i,
     handler: "StaleWhileRevalidate",
@@ -166,6 +188,23 @@ const runtimeCaching = [
       // LRU evicts entries before they're ever reused — which is exactly what
       // maxEntries:16 was doing to the shared cache below.
       expiration: { maxEntries: 256, maxAgeSeconds: 24 * 60 * 60 },
+    },
+  },
+  /* Les fiches ouvertes : la copie tout de suite, la version fraiche derriere. AVANT `apis`,
+     qui attendait le reseau. « Fiche introuvable » repond 200 : on ne la garde pas. */
+  {
+    urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/v2/fiche/"),
+    handler: "StaleWhileRevalidate",
+    method: "GET",
+    options: {
+      cacheName: "fiches",
+      expiration: { maxEntries: 200, maxAgeSeconds: 24 * 60 * 60, purgeOnQuotaError: true },
+      plugins: [
+        {
+          cacheWillUpdate: async ({ response }) =>
+            response.status === 200 && !/^missing/.test(response.headers.get("x-fiche") || "") ? response : null,
+        },
+      ],
     },
   },
   {

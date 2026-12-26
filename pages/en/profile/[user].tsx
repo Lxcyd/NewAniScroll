@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { isSessionRevoked, staleSession } from "@/lib/auth/sessionVersion";
 import { areFriends, relation } from "@/lib/auth/friends";
 import { visibilityOf } from "@/lib/profile/visibility";
+import { oublieCopie, profilEnEdition, useProfilFrais, type Marque } from "@/lib/profile/copieProfil";
 import { getServerSession } from "next-auth";
 import { useSession } from "next-auth/react";
 import { authOptions } from "../../api/auth/[...nextauth]";
@@ -196,6 +197,8 @@ type Props = {
   listeFiable?: boolean;
   /** Set when the profile is private and the viewer isn't its owner. */
   locked?: boolean;
+  /** Servi depuis la copie de l'appareil (lib/profile/copieProfil.ts). */
+  copieDe?: Marque;
   friendTag?: string | null;
   /** Profil privé, mais cette personne t'a envoyé une demande : de quoi y répondre. */
   demandeTag?: string | null;
@@ -264,7 +267,8 @@ function LockedProfile({ tag, demande, name }: { tag?: string | null; demande?: 
   );
 }
 
-export default function Profile(props: Props) {
+export default function Profile(recu: Props) {
+  const props = useProfilFrais(recu);
   /* Decompactees UNE fois par jeu de props (cf. lib/profile/packEntries). */
   const entries = useMemo(() => unpackEntries(props.entries), [props.entries]);
   if (props.locked) return <LockedProfile tag={props.friendTag} demande={props.demandeTag} name={props.viewedName} />;
@@ -396,6 +400,22 @@ function ProfileView({
   /* LE mode édition : widgets ET habillage, un seul état. Le studio n'est plus
      qu'un dock en bas de la page, et la page montre son brouillon. */
   const [picker, setPicker] = useState(false);
+  useEffect(() => {
+    if (!picker) return;
+    profilEnEdition(true);
+    return () => profilEnEdition(false);
+  }, [picker]);
+  /* L'habillage choisi depuis un autre appareil, arrive avec la version fraiche. Celui
+     que le site choisit seul ne change pas sous les yeux. */
+  const habillage = initialPinned ? JSON.stringify(initialBanner) : "";
+  const habillageVu = useRef(habillage);
+  useEffect(() => {
+    if (habillageVu.current === habillage) return;
+    habillageVu.current = habillage;
+    setBanner(initialBanner ?? { url: null, animeId: null, title: null });
+    setPinned(!!initialPinned);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- le contenu, pas l'objet
+  }, [habillage]);
   const studioEverOpened = useMountedOnce(picker);
   const [draft, setDraft] = useState<Dressing | null>(null);
   /** Le studio réduit : le profil sort de la scène, l'édition continue. */
@@ -538,6 +558,7 @@ function ProfileView({
         setPinned(before.pinned);
         notify.error(t("profile.studioSaveError"));
       } else {
+        oublieCopie();
         /* La barre lit l'avatar et le cadre dans la session (08/11/2026). */
         void refreshSession();
       }

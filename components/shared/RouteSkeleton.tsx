@@ -7,7 +7,7 @@ import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { PageReglagesGrise } from "@/components/notifications/Attente";
-import { installAnimeDataWarmer, installHomeReturn, warmOwnProfile } from "@/lib/navigation/warmAnimeData";
+import { installAnimeDataWarmer, installHomeReturn, installMonProfil, warmOwnProfile } from "@/lib/navigation/warmAnimeData";
 import { installWatchInstant, installWatchIntent } from "@/lib/watch/watchInstant";
 import { profileHref } from "@/lib/profile/href";
 import { pickAvatar } from "@/lib/auth/avatar";
@@ -185,6 +185,7 @@ export default function RouteSkeleton() {
   /* La page de lecture affichee a l'instant depuis toute entree (11/12/2026). */
   useEffect(() => installWatchInstant((Router as any).router), []);
   useEffect(() => installHomeReturn((Router as any).router), []);
+  useEffect(() => installMonProfil((Router as any).router), []);
   useEffect(() => installWatchIntent(), []);
   useEffect(() => installPaintFirst((Router as any).router), []);
 
@@ -196,7 +197,7 @@ export default function RouteSkeleton() {
   /* Le profil du compte connecte, prechauffe des l'ouverture du site : c'est la
      page la plus lente, et l'une des premieres ouvertes. */
   useEffect(() => {
-    if (session?.user && ownProfile.startsWith("/en/profile/")) warmOwnProfile(ownProfile);
+    if (session?.user && ownProfile.startsWith("/en/profile/")) warmOwnProfile(ownProfile, String((session.user as any).uid ?? (session.user as any).anilistId ?? "") || null);
   }, [session?.user, ownProfile]);
 
   useEffect(() => {

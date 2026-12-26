@@ -81,6 +81,8 @@ jobs:
         run: npx --yes tsx tools/checks/check-accueil.ts
       - name: Le doigt sur la barre du profil
         run: npx --yes tsx tools/checks/check-doigt.ts
+      - name: Le profil garde sur le telephone
+        run: npx --yes tsx tools/checks/check-copie-profil.ts
       - name: Ce que la cloche signale
         run: npx --yes tsx tools/checks/check-notifs.ts
 
