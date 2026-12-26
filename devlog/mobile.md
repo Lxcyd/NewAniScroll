@@ -2,6 +2,18 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Plein écran : heure restée affichée, liseré, reflet plus étroit
+
+- **« 1:13 +0:00 » restait à l'écran** (Luc) : un doigt glisse, le second se pose, le geste devient un zoom et oubliait ce
+  qu'il affichait. `abandonne()` nettoie maintenant tout geste interrompu. **Leçon** : un geste qui en remplace un autre
+  doit d'abord le défaire.
+- **Et la vidéo sautait de 150 s** après ce même geste : la barre de Vidstack a son propre glissement sur l'image
+  (`_swipeGesture`, sans option pour le couper), en plus du nôtre. `bouge()` ne lui laisse plus ces mouvements.
+- **Liseré** (Luc : « un tout petit pixel noir ») : le dernier pixel de l'image était environ 6 % plus sombre. L'image est
+  agrandie de 0,4 % au repos (`REPOS`), il passe sous les bandes et hors de l'écran.
+- **« Il se passe quelque chose sur le côté »** : le reflet prenait 1/8 de l'image, il en prend 1/16, et il est peint avec
+  l'avance d'un rafraîchissement.
+
 ## 2026-12-26 — Bandes de lumière : sans retard ni pavés, zoom plus léger
 
 - **Retard** (Luc) : 299 ms mesurés à une coupe. Dix copies par seconde, puis un glissement de couleur. `AmbiantBandes`

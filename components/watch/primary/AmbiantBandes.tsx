@@ -12,17 +12,20 @@ import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
  *
  * SANS RETARD : une copie par image de la video, peinte aussitot. Un glissement d'une
  * couleur a l'autre se voyait comme un retard (Luc).
+ * Et un peu d'avance : au rythme de la video, on repeint des le rafraichissement ou
+ * l'image suivante est attendue ; le vrai signal corrige s'il arrive plus tard.
  * SANS PAVES : le bord est reduit puis agrandi par etapes de deux, ce qui floute ;
  * l'agrandir d'un coup dessinait des facettes.
  */
 const COPIE_L = 64;
 const COPIE_H = 36;
-/** La part de l'image que chaque bande reflete : 1/8 de sa largeur. */
-const BORD = COPIE_L / 8;
+/** La part de l'image que chaque bande reflete : 1/16 de sa largeur. Plus large, on y
+ *  voyait bouger des choses encore loin du bord, et a l'envers. */
+const BORD = COPIE_L / 16;
 const SORTIE_L = 16;
 const SORTIE_H = 72;
 /** Au-dela, en ms par image, on saute une image sur deux, puis deux sur trois. */
-const TROP_LONG = 8;
+const TROP_LONG = 16;
 
 const toile = (l: number, h: number) => {
   const c = document.createElement("canvas");
@@ -93,9 +96,26 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     let suivie: HTMLVideoElement | null = null;
     let rappel = 0;
     let raf = 0;
+    let attendue = Infinity; // l'heure de la prochaine image
+    let periode = 0;
+    let vue0 = { media: 0, rang: 0 };
+    let guet = 0;
+    const guette = (t: number) => {
+      guet = 0;
+      if (!suivie || suivie.paused || cout > TROP_LONG / 2) return;
+      if (t < attendue - 4) return void (guet = requestAnimationFrame(guette));
+      attendue = Infinity;
+      aRefaire = true;
+      dessine(false);
+    };
     const suis = () => {
-      rappel = suivie!.requestVideoFrameCallback(() => {
+      rappel = suivie!.requestVideoFrameCallback((_, m) => {
         dessine(true);
+        const p = ((m.mediaTime - vue0.media) * 1000) / (suivie?.playbackRate || 1) / Math.max(1, m.presentedFrames - vue0.rang);
+        if (p > 8 && p < 100) periode = p; // sinon : un saut, une pause
+        vue0 = { media: m.mediaTime, rang: m.presentedFrames };
+        attendue = periode ? m.expectedDisplayTime + periode : Infinity;
+        guet ||= requestAnimationFrame(guette);
         suis();
       });
     };
@@ -123,6 +143,7 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     return () => {
       window.clearInterval(id);
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(guet);
       if (rappel) suivie?.cancelVideoFrameCallback(rappel);
     };
   }, [playerRef]);

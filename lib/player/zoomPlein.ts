@@ -8,6 +8,10 @@ import { isPlayerFullscreen } from "./playerFullscreen";
  * Sur le conteneur : `data-fill`, l'image remplit l'ecran ; `data-zoome`, les doigts la
  * tiennent, donc aucune transition (styles/mobile.css).
  */
+/** L'image entiere, un cheveu plus grande : son dernier pixel, plus sombre, faisait un
+ *  lisere. Il passe sous les bandes de lumiere, et hors de l'ecran en haut et en bas. */
+export const REPOS = 1.004;
+
 export type Cadre = { plein: number; largeur: number };
 
 const videoDe = (el: HTMLElement) => el.querySelector<HTMLVideoElement>("[data-media-provider] video");
@@ -20,14 +24,14 @@ export function cadreZoom(el: HTMLElement): Cadre {
   const l = el.clientWidth;
   const h = el.clientHeight;
   const ecran = h ? l / h : image;
-  // Un cheveu de trop : ni lisere au bord, ni bande qui depasse.
-  return { plein: Math.max(ecran / image, image / ecran) + 0.003, largeur: Math.min(l, h * image) };
+  // Le meme cheveu, plus le pixel de recouvrement des bandes : aucune ne depasse.
+  return { plein: Math.max(ecran / image, image / ecran) + 0.008, largeur: Math.min(l, h * image) };
 }
 
 export function poseZoom(el: HTMLElement, z: number, cadre: Cadre): void {
   const v = videoDe(el);
   if (v) v.style.transform = z === 1 ? "" : `scale(${z.toFixed(4)})`;
-  const pas = (cadre.largeur * (z - 1)) / 2;
+  const pas = Math.max(0, (cadre.largeur * (z - REPOS)) / 2);
   el.querySelectorAll<HTMLElement>(".as-ambiant-bandes > canvas").forEach((c, droite) => {
     c.style.transform = z === 1 ? "" : `translate3d(${(droite ? pas : -pas).toFixed(2)}px,0,0)`;
   });
@@ -40,8 +44,9 @@ export function zoomVu(el: HTMLElement): number {
   return m && m !== "none" ? new DOMMatrixReadOnly(m).a : 1;
 }
 
-/** L'etat de repos, repose apres une rotation, un nouvel episode ou une sortie. */
+/** L'etat de repos, repose apres une entree, une sortie, une rotation, un nouvel episode. */
 export function recaleZoom(el: HTMLElement): void {
   const cadre = cadreZoom(el);
-  poseZoom(el, isPlayerFullscreen() && el.parentElement?.hasAttribute("data-fill") ? cadre.plein : 1, cadre);
+  const rempli = el.parentElement?.hasAttribute("data-fill");
+  poseZoom(el, !isPlayerFullscreen() ? 1 : rempli ? cadre.plein : REPOS, cadre);
 }

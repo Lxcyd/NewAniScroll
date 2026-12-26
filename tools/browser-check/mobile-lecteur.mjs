@@ -272,6 +272,21 @@ const plein = async (t, v) => {
   await doigts(310, "touchMove");
   await t.doigt("touchEnd", []);
   await dors(700);
+  /* Un doigt glisse, le second se pose : le zoom prend la main, l'heure visee s'en va. */
+  const heure = await temps(t);
+  await t.doigt("touchStart", [[540, 120]]);
+  for (const x of [520, 500, 470]) { await t.doigt("touchMove", [[x, 120]]); await dors(20); }
+  const montree = await t.lis("!!document.querySelector('.as-gest-scrub')");
+  await t.doigt("touchStart", [[470, 120], [370, 120]]);
+  for (const e of [60, 80]) { await t.doigt("touchMove", [[470 + e, 120], [370 - e, 120]]); await dors(20); }
+  await t.doigt("touchEnd", []);
+  await dors(900);
+  v("glisser puis zoomer n'oublie rien a l'ecran", montree && !(await t.lis("!!document.querySelector('.as-gest-scrub')")), { montree });
+  v("et ne deplace pas la video", Math.abs((await temps(t)) - heure) < 4, [heure, await temps(t)]);
+  await t.doigt("touchStart", [[540, 120], [300, 120]]);
+  for (const e of [30, 60]) { await t.doigt("touchMove", [[540 - e, 120], [300 + e, 120]]); await dors(20); }
+  await t.doigt("touchEnd", []);
+  await dors(700);
   v("un pincement hesitant revient en place", Math.abs((await large()) - entiere) < 2, await large());
   await doigts(300, "touchStart");
   for (const e of [330, 360]) { await doigts(e, "touchMove"); await dors(20); }
@@ -470,6 +485,13 @@ const bandes = async (t, v) => {
   };
   const joint = ecarts([[69, 77], [769, 761]]), avantMiroir = ecarts([[134, 77], [704, 761]]);
   v("la bande prolonge le bord de l'image", joint < 20 && joint < avantMiroir * 0.75, { joint, avantMiroir });
+  // Aucun lisere : pas de ligne plus sombre que ses deux voisines, ni au bord de l'ecran.
+  const clair = (...z) => vu(...z).reduce((x, y) => x + y) / 3;
+  const colonne = (x) => clair(x / 2, 20, 0.5, 340), ligne = (y) => clair(100, y / 2, 640, 0.5);
+  const creux = Math.max(...[146, 1530].flatMap((d) => Array.from({ length: 13 }, (_, k) => Math.min(colonne(d + k - 3), colonne(d + k + 3)) - colonne(d + k))));
+  const lisere = [creux, ligne(3) - ligne(0), ligne(776) - ligne(779)].map((x) => Math.round(x * 10) / 10);
+  console.log("  lisere", JSON.stringify(lisere));
+  v("aucun lisere autour de l'image", Math.max(...lisere) < 2, lisere);
   // Lisse : aucune cassure de pente en descendant la bande (les facettes d'un agrandissement).
   const cassures = [20, 40, 789, 809].map((x) => {
     const l = Array.from({ length: 128 }, (_, k) => vu(x, 3 + k * 3, 10, 0.5));

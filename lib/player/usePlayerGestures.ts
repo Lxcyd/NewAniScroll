@@ -3,7 +3,7 @@ import type { MediaPlayerInstance } from "@vidstack/react";
 import { pushLayer } from "@/lib/mobile/backStack";
 import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { isPlayerFullscreen, setPlayerFullscreen, subscribePlayerFullscreen, togglePlayerFullscreen } from "./playerFullscreen";
-import { cadreZoom, poseZoom, recaleZoom, zoomVu, type Cadre } from "./zoomPlein";
+import { cadreZoom, poseZoom, recaleZoom, REPOS, zoomVu, type Cadre } from "./zoomPlein";
 
 /** Ce que le geste en cours affiche par-dessus la video. */
 export type GestureHint =
@@ -120,23 +120,23 @@ export function usePlayerGestures(
     let image = 0; // une seule pose par image affichee
     const suit = () => {
       image = 0;
-      poseZoom(el, Math.max(1, Math.min(cadre.plein, zoom * spread)), cadre);
+      poseZoom(el, Math.max(REPOS, Math.min(cadre.plein, zoom * spread)), cadre);
     };
     const lache = () => {
       const w = wrapper();
       if (!w?.hasAttribute("data-zoome")) return;
       cancelAnimationFrame(image);
       image = 0;
-      const rempli = spread > 1.15 || (spread >= 0.87 && zoom * spread > (1 + cadre.plein) / 2);
+      const rempli = spread > 1.15 || (spread >= 0.87 && zoom * spread > (REPOS + cadre.plein) / 2);
       w.toggleAttribute("data-fill", rempli);
       w.removeAttribute("data-zoome");
-      poseZoom(el, rempli ? cadre.plein : 1, cadre);
+      poseZoom(el, rempli ? cadre.plein : REPOS, cadre);
     };
-    // Rotation, nouvel episode : l'echelle qui remplit change, sans animation.
+    // Entree, sortie, rotation, nouvel episode : l'echelle change, sans animation.
     let cale = 0;
     const recale = () => {
       const w = wrapper();
-      if (!w?.hasAttribute("data-fill") || mode === "pinch") return;
+      if (!w || mode === "pinch") return;
       w.setAttribute("data-zoome", "");
       recaleZoom(el);
       cancelAnimationFrame(cale);
@@ -146,9 +146,24 @@ export function usePlayerGestures(
     taille.observe(el);
     el.addEventListener("loadedmetadata", recale, true);
 
+    /** Un doigt de plus change de geste : l'ancien ne laisse rien derriere lui. Sans ca,
+     *  l'heure visee par un glissement restait a l'ecran apres un zoom (26/12/2026). */
+    const abandonne = () => {
+      if (mode === "idle") return;
+      if (mode === "pinch") lache();
+      if (mode === "scrub") {
+        window.clearTimeout(hide);
+        setHint(null);
+      }
+      if (mode === "pull") settle();
+      parle();
+      mode = "idle";
+    };
     const start = (e: TouchEvent) => {
-      if (mode === "pinch") lache(); // un troisieme doigt : le zoom finit sa course
+      abandonne();
       const t = e.target as Element;
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
       const pince = e.touches.length === 2 && isPlayerFullscreen();
       if (pince ? Array.from(e.touches).some((d) => (d.target as Element).closest?.(OWN_2)) : t.closest(OWN)) return void (mode = "idle");
       if (pince) {
@@ -164,10 +179,7 @@ export function usePlayerGestures(
         return;
       }
       if (e.touches.length !== 1) return void (mode = "idle");
-      const p = e.touches[0];
       mode = "undecided";
-      x0 = p.clientX;
-      y0 = p.clientY;
       t0 = e.timeStamp;
       attend(x0);
     };
@@ -213,6 +225,15 @@ export function usePlayerGestures(
         pull = Math.max(0, p.clientY - y0);
         el.style.transform = `translate3d(0,${pull * 0.6}px,0) scale(${1 - Math.min(0.12, pull / 2400)})`;
       }
+    };
+    /* La barre de Vidstack ecoute AUSSI l'image : 20 px de cote, et elle avance a sa facon,
+       150 s plus loin a la fin d'un zoom (mesure le 26/12/2026). Elle ne recoit pas ces
+       mouvements-la ; les autres passent, la page se tire vers le bas en portrait. */
+    const bouge = (e: TouchEvent) => {
+      const p = e.touches[0];
+      const cote = Math.abs(p.clientX - x0) > 20 && Math.abs(p.clientY - y0) <= 20;
+      move(e);
+      if ((cote || mode === "scrub" || mode === "pinch") && (e.target as Element).closest?.("[data-media-provider]")) e.stopPropagation();
     };
     const settle = () => {
       if (!el.style.transform) return;
@@ -283,13 +304,14 @@ export function usePlayerGestures(
 
     el.addEventListener("pointerdown", before, true);
     el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchmove", bouge, { passive: false, capture: true });
     el.addEventListener("touchend", end);
     el.addEventListener("touchcancel", end);
     el.addEventListener("click", click);
     return () => {
       window.clearTimeout(tap);
       window.clearTimeout(hide);
+      setHint(null);
       parle();
       cancelAnimationFrame(cale);
       cancelAnimationFrame(image);
@@ -298,7 +320,7 @@ export function usePlayerGestures(
       el.removeEventListener("loadedmetadata", recale, true);
       el.removeEventListener("pointerdown", before, true);
       el.removeEventListener("touchstart", start);
-      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchmove", bouge, true);
       el.removeEventListener("touchend", end);
       el.removeEventListener("touchcancel", end);
       el.removeEventListener("click", click);
