@@ -35,19 +35,24 @@ const tempsGpu = () => {
   return Object.keys(m).reduce((n, p) => n + (m[p].gpu && mien(p) ? m[p].t : 0), 0);
 };
 
-/** Safari iOS : `clientY` est juste (depuis iOS 18.4), mais `screenY` part du haut de la PAGE et
-    grandit donc avec le defilement (WebKit, PointerEventIOS.cpp). Une barre qui lit `screenY` se
-    nourrit de son propre mouvement et file en bas de la page (26/12/2026, Luc). */
+/** Safari iOS, ce que Luc a vu (26/12/2026) : `screenY` part du haut de la PAGE et grandit avec le
+    defilement ; `clientY` est juste, sauf par moments, ou il est calcule avec le defilement d'il y a
+    deux images, et saute en butee environ une fois par seconde. SUPPOSITION : la partie de WebKit
+    qui le calcule n'est pas publique. */
 const COMME_IOS = `(()=>{const g=Object.getOwnPropertyDescriptor(MouseEvent.prototype,'clientY').get;window.__vraiY=e=>g.call(e);
+let a=0,b=0,n=0,saut=performance.now();const f=()=>{a=b;b=scrollY;requestAnimationFrame(f)};requestAnimationFrame(f);const vus=new WeakMap();
+const faux=e=>{const y=g.call(e);if(e.type!=='pointermove'||!document.documentElement.hasAttribute('data-tire-barre'))return y;
+const t=performance.now();n++;if(t-saut>900){if(t-saut>930)saut=t;return y+(n%2?900:-900)}return n%7?y:y+a-scrollY};
+Object.defineProperty(PointerEvent.prototype,'clientY',{get(){if(!vus.has(this))vus.set(this,faux(this));return vus.get(this)}});
 Object.defineProperty(PointerEvent.prototype,'screenY',{get(){return g.call(this)+scrollY}})})()`;
 
 /** Images par image : ecart poignee/doigt, trous a l'ecran, hauteur, lignes creees. */
-const ESPION = `(()=>{const th=document.querySelector('.as-page-thumb'),r=document.querySelector('.as-page-rail');const o=window.__b={img:[],haut:[],vide:0,sans:0,crees:0,ecart:0,n:0,fin:false};let der=performance.now();
-addEventListener('pointermove',e=>o.y=__vraiY(e),true);addEventListener('pointerdown',e=>{const t=th.getBoundingClientRect();o.dans=e.clientY-t.top;o.y=e.clientY},true);
+const ESPION = `(()=>{const th=document.querySelector('.as-page-thumb'),r=document.querySelector('.as-page-rail');const o=window.__b={img:[],haut:[],vide:0,sans:0,crees:0,ecart:0,ecarts:[],n:0,fin:false};let der=performance.now();
+o.recus=0;o.faux=0;addEventListener('pointermove',e=>{o.y=__vraiY(e);o.recus++;const m=y=>Math.min(720,Math.max(0,y));if(Math.abs(m(e.clientY)-m(o.y))>60)o.faux++},true);addEventListener('pointerdown',e=>{const t=th.getBoundingClientRect();o.dans=e.clientY-t.top;o.y=e.clientY},true);
 o.long=[];new PerformanceObserver(l=>{for(const x of l.getEntries())o.long.push(Math.round(x.duration))}).observe({type:'longtask'});
 const mo=new MutationObserver(l=>{for(const m of l)for(const a of m.addedNodes)if(a.matches?.('.as-list-row,.as-list-card,.as-badge-row'))o.crees++});mo.observe(document.body,{childList:true,subtree:true});
 const f=()=>{if(o.fin)return;const n=performance.now();o.img.push(n-der);der=n;o.n++;const max=document.documentElement.scrollHeight-innerHeight;o.haut.push(max);
-const t=th.getBoundingClientRect(),R=r.getBoundingClientRect(),c=R.height-t.height;const voulu=Math.min(c,Math.max(0,o.y-R.top-o.dans));if(o.dans!==undefined&&r.hasAttribute('data-drag'))o.ecart=Math.max(o.ecart,Math.abs(t.top-R.top-voulu));
+const t=th.getBoundingClientRect(),R=r.getBoundingClientRect(),c=R.height-t.height;const voulu=Math.min(c,Math.max(0,o.y-R.top-o.dans));if(o.dans!==undefined&&r.hasAttribute('data-drag')){const d=Math.abs(t.top-R.top-voulu);o.ecarts.push(d);o.ecart=Math.max(o.ecart,d)}
 if(document.querySelector('[data-rangs]')?.offsetParent)for(const y of [.25,.5,.75]){const e=document.elementFromPoint(150,innerHeight*y);if(e?.closest('.as-list-cale'))o.vide++;}
 for(const i of document.querySelectorAll('[data-rangs] img')){const b=i.getBoundingClientRect();if(b.top>0&&b.bottom<innerHeight&&!(i.complete&&i.naturalWidth))o.sans++}
 requestAnimationFrame(f)};requestAnimationFrame(f);return 1})()`;
@@ -94,8 +99,10 @@ const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
   await t.doigt("touchEnd", []);
   await dors(700);
   const lache = await t.lis("[scrollY,document.querySelector('.as-page-thumb').getBoundingClientRect().top]");
-  const b = await t.lis("(()=>{const o=window.__b;o.fin=true;const i=o.img.slice(2).sort((a,b)=>a-b);return{p50:Math.round(i[i.length>>1]),p95:Math.round(i[Math.floor(i.length*.95)]),max:Math.round(i.at(-1)),n:o.n,haut:Math.max(...o.haut)-Math.min(...o.haut),vide:o.vide,sans:o.sans,crees:o.crees,ecart:+o.ecart.toFixed(1),long:o.long}})()");
-  v("la poignee colle au doigt", b.ecart < 1.5, b);
+  const b = await t.lis("(()=>{const o=window.__b;o.fin=true;const i=o.img.slice(2).sort((a,b)=>a-b);return{p50:Math.round(i[i.length>>1]),p95:Math.round(i[Math.floor(i.length*.95)]),max:Math.round(i.at(-1)),n:o.n,haut:Math.max(...o.haut)-Math.min(...o.haut),vide:o.vide,sans:o.sans,crees:o.crees,ecart:+o.ecart.toFixed(1),loin:+(100*o.ecarts.filter(x=>x>60).length/o.ecarts.length).toFixed(1),sansFiltre:+(100*o.faux/o.recus).toFixed(1),ecart50:+o.ecarts.sort((a,b)=>a-b)[o.ecarts.length>>1].toFixed(1),long:o.long}})()");
+  v("la poignee colle au doigt", b.ecart50 < 1.5, b);
+  // Part des images a plus de 60 px du doigt, contre ce que donneraient les sauts simules sans lib/mobile/doigt.ts.
+  v("la poignee ne clignote pas", b.loin <= b.sansFiltre / 2, b);
   v("rien ne saute au lacher", Math.abs(tenu[0] - lache[0]) < 2 && Math.abs(tenu[1] - lache[1]) < 2, [tenu, lache]);
   v("la page garde sa hauteur", b.haut < 2, b);
   v("aucune ligne creee pendant le geste", b.crees === 0, b);

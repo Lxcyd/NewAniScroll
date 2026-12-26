@@ -79,6 +79,8 @@ jobs:
 
       - name: Memoire de l'accueil
         run: npx --yes tsx tools/checks/check-accueil.ts
+      - name: Le doigt sur la barre du profil
+        run: npx --yes tsx tools/checks/check-doigt.ts
       - name: Ce que la cloche signale
         run: npx --yes tsx tools/checks/check-notifs.ts
 

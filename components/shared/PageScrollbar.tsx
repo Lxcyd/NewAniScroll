@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { barreBouge, CLE_RELEVE } from "@/lib/mobile/barre";
+import { suitDoigt } from "@/lib/mobile/doigt";
 import { useGel } from "@/lib/mobile/gel";
 
 /* LA BARRE DE LA PAGE DU PROFIL (27/11/2026, Luc). La barre native du
@@ -59,6 +60,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
     let drag: { y: number; scroll: number; dans: number; full: number; h: number; doigt: number } | null = null;
     let frame = 0;
     let suit = 0;
+    let doigt: ReturnType<typeof suitDoigt> | null = null;
     let part = 0; // au doigt : ou en est la poignee sur sa course, de 0 a 1
 
     /* La barre couvre la page JUSQU'AU PIED DE PAGE, pas au-delà (27/11/2026,
@@ -143,6 +145,7 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       const cible = part * metrics().max;
       if (Math.abs(window.scrollY - cible) > 0.7) {
         window.scrollTo({ top: cible, behavior: "instant" as ScrollBehavior });
+        doigt?.defile(window.scrollY);
         barreBouge(true); // la liste pose ses lignes dans cette image
       }
       suit = requestAnimationFrame(mene);
@@ -157,12 +160,13 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
       th.setPointerCapture(e.pointerId);
       const m = metrics();
       const haut = Math.min(1, Math.max(0, window.scrollY / m.max)) * (m.full - m.h);
-      drag = { y: e.clientY, scroll: window.scrollY, dans: e.clientY - TOP - haut, full: m.full, h: m.h, doigt: e.clientY };
+      drag = { y: e.clientY, scroll: window.scrollY, dans: coarse ? Math.min(m.h, Math.max(0, e.clientY - TOP - haut)) : 0, full: m.full, h: m.h, doigt: e.clientY };
       r.dataset.drag = "1";
       if (!coarse) return;
       document.documentElement.setAttribute("data-tire-barre", "");
       navigator.vibrate?.(8);
       part = Math.min(1, window.scrollY / m.max);
+      doigt = suitDoigt(e.clientY, e.timeStamp, window.scrollY, m.max / Math.max(1, m.full - m.h));
       barreBouge(true);
       cancelAnimationFrame(suit);
       suit = requestAnimationFrame(mene);
@@ -180,9 +184,10 @@ export default function PageScrollbar({ touch = false }: { touch?: boolean }) {
         /* `clientY`, JAMAIS `screenY` : sur iOS, `screenY` part du haut de la PAGE, pas de
            l'ecran (WebKit, PointerEventIOS.cpp). La page qu'on deplace le fait grandir, la
            barre croit que le doigt descend encore, et 10 px menaient tout en bas (26/12/2026,
-           Luc). `clientY` est juste depuis iOS 18.4. Et `TOP`, pas une mesure du rail : rien
+           Luc). `clientY` saute encore par moments : lib/mobile/doigt.ts. Et `TOP`, pas une mesure du rail : rien
            ne se relit pendant que la page bouge. */
-        drag.doigt = e.clientY;
+        // `timeStamp` : l'heure du doigt. Une page en retard traite ses mouvements en rafale.
+        drag.doigt = doigt!.lis(e.clientY, e.timeStamp, window.scrollY);
         return suisDoigt();
       }
       const { max, full, h } = metrics();

@@ -2,6 +2,14 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Barre de Ma liste qui clignote, « Animes en cours » toujours à 3
+
+- **Clignotement haut / bas / bonne place** (Luc, iPhone). En main, seule la position du doigt déplace la poignée : c'est
+  `clientY` qui saute. Cause supposée, non prouvée : calculé avec le défilement d'une autre image. `lib/mobile/doigt.ts`
+  corrige une position impossible, sinon la remplace par l'endroit où le doigt devrait être vu sa vitesse. `/en/lab/barre` compte les deux. À confirmer sur l'iPhone.
+- **Toujours 3 cartes** : Redis est commun à la prod et à dev, et la prod réécrivait la copie sans le nouveau champ.
+  **Leçon** : un champ de plus dans une copie Redis = une nouvelle clé, tout de suite.
+
 ## 2026-12-26 — Barre de Ma liste emportée tout en bas, « Animes en cours » à 15
 
 - **Un petit geste menait en bas de la page** (Luc). La correction du 24/12 en était la cause : sur iOS, `screenY` part du

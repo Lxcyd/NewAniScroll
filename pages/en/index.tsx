@@ -87,14 +87,16 @@ const HERO_SLOTS = 8;
    v2 → v3 (2026-08-08): `heroPool` joined it. A v2 blob has no such key, so the
    hero would silently keep falling back to trending for up to 2 h — the same
    "cache outlives the change" trap already hit three times that day (TMDB
-   artwork, episode lists, discover). */
-const HOME_KEY = "index_server_v3";
+   artwork, episode lists, discover).
+   v3 → v4 (2026-12-26): `airing`. Redis is shared with prod, whose older code keeps
+   rewriting v3 without it: waiting for the TTL never fixes it. */
+const HOME_KEY = "index_server_v4";
 const HOME_TTL = 60 * 60 * 2;
 
 /* The same payload built WITHOUT AniList (Turso fallback: no heroPool, no
    season, no movies). Separate key so it can never overwrite a healthy blob,
    short TTL so it can never outlive the outage by more than two minutes. */
-const HOME_KEY_DEGRADED = "index_server_v3:degraded";
+const HOME_KEY_DEGRADED = "index_server_v4:degraded";
 const HOME_TTL_DEGRADED = 120;
 
 function heroHash(id: number): number {

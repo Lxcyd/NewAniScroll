@@ -1,4 +1,5 @@
 import { barreTenue, CLE_RELEVE, suitBarre } from "@/lib/mobile/barre";
+import { bilan } from "@/lib/mobile/doigt";
 
 /**
  * LE RELEVE DE LA BARRE, SUR LE TELEPHONE (24/12/2026). Allume par /en/lab/barre. Les images de
@@ -53,16 +54,6 @@ export function poseReleve() {
     return n;
   };
   const borne = (l: number[]) => (Math.min(...l) === Math.max(...l) ? `${l[0]} (fixe)` : `${Math.min(...l)} à ${Math.max(...l)}`);
-  /* `screenY - clientY` : fixe partout, sauf sur iOS ou il suit le defilement. */
-  let ecarts: number[] = [];
-  let defile: number[] = [];
-  const doigt = (e: PointerEvent) => {
-    if (!tourne) return;
-    ecarts.push(Math.round(e.screenY - e.clientY));
-    defile.push(Math.round(window.scrollY));
-  };
-  window.addEventListener("pointermove", doigt, true);
-  const trajet = (l: number[]) => (l.length ? `${l[0]} → ${l[l.length - 1]}` : "rien");
   const lache = suitBarre(() => {
     if (barreTenue()) {
       if (tourne) return;
@@ -70,8 +61,6 @@ export function poseReleve() {
       images = [];
       ecran = [];
       page = [];
-      ecarts = [];
-      defile = [];
       der = 0;
       requestAnimationFrame(image);
     } else if (tourne) {
@@ -83,14 +72,13 @@ export function poseReleve() {
         `Saccades : ${s.filter((x) => x > 34).length} sur ${s.length}`,
         `Écran : ${borne(ecran)} px`,
         `Page : ${borne(page)} px`,
-        `Doigt : écart ${trajet(ecarts)}, page ${trajet(defile)}`,
+        `Doigt : ${bilan.recues} positions, ${bilan.corrigees} corrigées, ${bilan.ignorees} ignorées, saut ${bilan.saut} px`,
         `Flous au repos : ${flous()}`,
       ].join("\n");
     }
   });
   const arrete = () => {
     tourne = false;
-    window.removeEventListener("pointermove", doigt, true);
     lache();
     html.removeAttribute("data-flou-garde");
     boite.remove();
