@@ -262,9 +262,11 @@ const plein = async (t, v) => {
   v("pincer remplit", (await large()) >= 843, await large());
   await photo(t, "zoom");
   await doigts(300, "touchStart");
+  const quand = await temps(t); // un doigt est sur « reculer »
   for (const e of [280, 260, 245]) { await doigts(e, "touchMove"); await dors(20); }
   await t.doigt("touchEnd", []);
   await dors(700);
+  v("pincer sur un bouton ne l'actionne pas", (await temps(t)) >= quand && !(await t.lis(`${V}.paused`)));
   v("le pincement inverse rend l'image entiere", Math.abs((await large()) - entiere) < 2, [entiere, await large()]);
   await doigts(300, "touchStart");
   await doigts(310, "touchMove");
@@ -277,7 +279,7 @@ const plein = async (t, v) => {
   await dors(600);
   await tourne(t, 932, 430);
   await dors(300);
-  v("rempli, il le reste sur un autre format", Math.abs((await large()) - Math.max(932, 430 * 16 / 9)) < 2, await large());
+  v("rempli, il le reste sur un autre format", Math.abs((await large()) - Math.max(932, 430 * 16 / 9)) < 4, await large());
   await tourne(t, 390, 844);
   v("redresser en sort", !(await t.lis(PLEIN)));
   const p = await cadre(t);

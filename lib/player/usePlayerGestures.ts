@@ -18,6 +18,8 @@ const EDGE = 26;
 const IDLE_MS = 3500;
 /** Ce qui se touche pour lui-meme : la barre, les menus, les boutons. */
 const OWN = ".as-menu-veil,button,a,input,textarea,iframe,[role=slider],.vds-slider,.vds-menu-items,.vds-time-group,[data-no-gesture],.as-sheet-root";
+/** Deux doigts pincent aussi par-dessus un bouton, mais pas un menu ni la barre. */
+const OWN_2 = ".as-menu-veil,input,textarea,iframe,[role=slider],.vds-slider,.vds-menu-items,.as-sheet-root";
 
 /**
  * Le lecteur au doigt (docs/mobile/GESTES.md) :
@@ -119,7 +121,7 @@ export function usePlayerGestures(
       const v = video();
       const image = v?.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
       const ecran = el.clientHeight ? el.clientWidth / el.clientHeight : image;
-      return Math.max(ecran / image, image / ecran);
+      return Math.max(ecran / image, image / ecran) + 0.003; // un cheveu de trop : pas de lisere au bord
     };
     const poseZoom = (z: number) => wrapper()?.style.setProperty("--as-zoom", z.toFixed(4));
     /** La taille a l'ecran, meme en pleine transition : reprise en vol, sans saut. */
@@ -152,9 +154,11 @@ export function usePlayerGestures(
     el.addEventListener("loadedmetadata", recale, true);
 
     const start = (e: TouchEvent) => {
+      if (mode === "pinch") lache(); // un troisieme doigt : le zoom finit sa course
       const t = e.target as Element;
-      if (t.closest(OWN)) return void (mode = "idle");
-      if (e.touches.length === 2 && isPlayerFullscreen()) {
+      const pince = e.touches.length === 2 && isPlayerFullscreen();
+      if (pince ? Array.from(e.touches).some((d) => (d.target as Element).closest?.(OWN_2)) : t.closest(OWN)) return void (mode = "idle");
+      if (pince) {
         mode = "pinch";
         window.clearTimeout(tap);
         parle();
@@ -226,6 +230,7 @@ export function usePlayerGestures(
       const was = mode;
       if (was === "pinch") {
         lache(); // des le premier doigt leve
+        if (e.cancelable) e.preventDefault(); // pas de clic sur le bouton dessous
         if (!e.touches.length) mode = "idle";
         return;
       }
