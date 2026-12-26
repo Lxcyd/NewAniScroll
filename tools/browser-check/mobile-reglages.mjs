@@ -52,7 +52,7 @@ async function choix(t, v) {
   await photo(t, "couleur");
   await tire(t, v, "couleur");
   const larges = await t.lis("[...document.querySelectorAll('.as-settings input[type=range]')].filter(e=>e.offsetWidth).map(e=>Math.round(e.offsetWidth))");
-  v("curseurs assez longs pour le doigt", larges.length > 2 && larges.every((x) => x > 200), larges);
+  v("curseurs assez longs pour le doigt", larges.length > 2 && larges.every((x) => x > 240), larges);
   v("aucun reglage de survol", !(await t.lis("/hover|pointer/i.test(document.querySelector('#browsing').innerText)")));
   await montre(t, "document.querySelector('.as-settings input[type=range]')");
   await photo(t, "curseurs");

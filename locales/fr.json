@@ -217,7 +217,7 @@
     "interfaceLanguage": "Langue du site",
     "browsing": {
       "title": "Navigation",
-      "openOn": "Un clic sur un animé ouvre",
+      "openOn": "Choisir un animé ouvre",
       "openOnDesc": "Sa fiche, ou directement l'épisode.",
       "infoPage": "La fiche",
       "watchPage": "L'épisode",
@@ -237,7 +237,7 @@
       "hoverPreview": "Aperçu au survol",
       "hoverPreviewDesc": "Une petite fiche avec la bande-annonce quand la souris s'arrête sur un animé.",
       "holdPreview": "Aperçu à l'appui long",
-      "holdPreviewDesc": "Garde le doigt sur un anime pour ouvrir sa fiche et sa bande-annonce.",
+      "holdPreviewDesc": "Garde le doigt sur un animé pour ouvrir sa fiche et sa bande-annonce.",
       "hoverDelay": "Délai avant l'aperçu"
     },
     "player": {

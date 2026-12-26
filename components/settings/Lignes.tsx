@@ -17,7 +17,7 @@ export const BTN_ROUGE = `${BOUTON} text-red-300 ring-1 ring-red-400/30 hover:bg
 
 export function Section({ id, titre, desc, children }: { id: string; titre: string; desc?: string; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 py-9 max-xl:scroll-mt-32">
+    <section id={id} className="scroll-mt-24 py-9 max-xl:scroll-mt-16">
       <h2 className="text-xl font-semibold">{titre}</h2>
       {desc && <p className="mt-1 text-sm text-white/60">{desc}</p>}
       <div className="mt-4 flex flex-col gap-4">{children}</div>
@@ -115,12 +115,13 @@ export function LigneCurseur({
 }) {
   const bloque = useContext(Bloque);
   return (
-    <div className="py-3" data-ligne-curseur="">
-      <Texte titre={titre} desc={desc} />
-      <div className="mt-2 flex items-center gap-3">
-        <Curseur min={min} max={max} step={step} value={rail?.value ?? value} onChange={rail?.onChange ?? onChange} disabled={bloque} label={titre} texte={`${zero && value === 0 ? zero : value} ${unite}`} className="flex-1" />
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3" data-ligne-curseur="">
+      <div className="sm:col-span-2"><Texte titre={titre} desc={desc} /></div>
+      {/* Telephone : la case a droite du titre, le rail sur toute la largeur. */}
+      <Curseur min={min} max={max} step={step} value={rail?.value ?? value} onChange={rail?.onChange ?? onChange} disabled={bloque} label={titre} texte={`${zero && value === 0 ? zero : value} ${unite}`} className="max-sm:order-last max-sm:col-span-2" />
+      <div className="flex items-center gap-2">
         <CaseNombre value={value} bounds={bornes ?? [min, max]} zero={zero} decimales={decimales} disabled={bloque} label={titre} onCommit={onChange} className="h-9 w-14 px-2 text-[14px] max-lg:h-11 max-lg:w-16" />
-        <span className="w-[52px] shrink-0 text-sm text-white/60">{unite}</span>
+        <span className="shrink-0 text-sm sm:w-[56px] text-white/60">{unite}</span>
       </div>
     </div>
   );

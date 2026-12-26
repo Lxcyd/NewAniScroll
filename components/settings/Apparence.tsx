@@ -47,7 +47,7 @@ export default function Apparence({ panneau }: { panneau?: boolean }) {
                 style={{ background: c }}
               />
             ))}
-            <div className={panneau ? "" : "relative"}>
+            <div className={`flex ${panneau ? "" : "relative"}`}>
               <button
                 type="button"
                 data-couleur-libre=""

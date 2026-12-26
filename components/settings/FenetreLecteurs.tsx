@@ -71,7 +71,7 @@ export default function FenetreLecteurs({ open, onClose }: { open: boolean; onCl
           // Eteint sans ordre garde : on part de celui qu'on voit.
           onChange={(auto) => setLecteurs(auto || pref.ordre.length ? { auto } : { auto, ordre: libres })}
         />
-        <div className={`relative mt-2 transition-opacity ${pref.auto ? "opacity-55" : ""}`} style={{ height: libres.length * PAS - 8 }} data-no-sheet-drag>
+        <div className="relative mt-2" style={{ height: libres.length * PAS - 8 }} data-no-sheet-drag>
           {LECTEURS.filter((l) => libres.includes(l.id)).map(({ id, nom }) => {
             const place = libres.indexOf(id);
             const enMain = tire?.id === id;
@@ -88,9 +88,10 @@ export default function FenetreLecteurs({ open, onClose }: { open: boolean; onCl
                   data-poignee=""
                   disabled={pref.auto}
                   aria-label={t("settings.lecteurs.deplacer", { nom })}
-                  className="grid h-11 w-9 shrink-0 cursor-grab touch-none place-items-center text-white/45 active:cursor-grabbing disabled:cursor-default"
+                  className="grid h-11 w-9 shrink-0 cursor-grab touch-none place-items-center text-white/45 transition-opacity active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
                   onPointerDown={(e) => {
-                    if (e.pointerType === "mouse" && e.button !== 0) return;
+                    // `disabled` n'arrete pas les evenements pointeur.
+                    if (pref.auto || (e.pointerType === "mouse" && e.button !== 0)) return;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     geste.current = { id, y: e.clientY, ordre: libres };
                     setTire({ id, dy: 0 });

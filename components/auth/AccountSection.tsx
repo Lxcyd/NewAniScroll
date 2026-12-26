@@ -590,7 +590,7 @@ export default function AccountSection({ children }: { children?: React.ReactNod
   }, [fresh?.emailVerifiedAt, sessionUser?.emailVerified]);
 
   return (
-    <section id="account" className="pb-9 pt-2 scroll-mt-24 max-xl:scroll-mt-32">
+    <section id="account" className="pb-9 pt-2 scroll-mt-24 max-xl:scroll-mt-24">
       <h2 className="text-xl font-semibold mb-1">{t("auth.sectionTitle")}</h2>
       <p className="text-white/60 text-sm mb-4">{t("auth.sectionDesc")}</p>
 
