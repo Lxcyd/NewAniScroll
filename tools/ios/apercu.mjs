@@ -1,6 +1,7 @@
 /**
- * L'apercu a l'appui long dans le vrai Safari d'iOS : memoire, page vivante, et si Safari accorde
- * le son. Lance par ios-essai.yml.   node tools/ios/apercu.mjs <base> <nom>
+ * L'apercu a l'appui long dans le vrai Safari d'iOS : memoire du lecteur agrandi, page vivante.
+ * Lance par ios-essai.yml, a comparer avec une ancienne version. La video n'y joue pas : rien sur
+ * le son, ni sur un crash pendant la lecture.   node tools/ios/apercu.mjs <base> <nom>
  */
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,39 +24,53 @@ for (let i = 1; !s; i++) {
 const S = "/session/" + s.sessionId;
 const js = (script) => wd("POST", S + "/execute/sync", { script: "return " + script, args: [] });
 const photo = async (n) => writeFileSync(`ios/apercu-${nom}-${n}.png`, Buffer.from(await wd("GET", S + "/screenshot"), "base64"));
-const doigt = (x, y, ms) => wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "doigt", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y), origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pause", duration: ms }, { type: "pointerUp", button: 0 }] }] });
-/* Le simulateur n'a pas la limite d'un iPhone : seule la comparaison compte. Memoire de toute la
-   machine aussi : le dessin de Safari ne se voit pas dans les processus. */
-const libre = () => { const v = execSync("vm_stat").toString(); const n = (k) => +(new RegExp(k + ":\\s+(\\d+)").exec(v)?.[1] ?? 0); return Math.round(((n("Pages active") + n("Pages wired down") + n("Pages occupied by compressor")) * 4096) / 1e6); };
-const ETAT = "JSON.stringify((e=>({video:e&&{...e.dataset},iframes:[...document.querySelectorAll('iframe')].map(f=>f.offsetWidth+'x'+f.offsetHeight),temoin:document.querySelector('.as-apercu-temoin')?.textContent,sons:window.__msg}))(document.querySelector('.as-apercu-video')))";
+/* La page (WebContent), son dessin (GPU), et toute la machine. Pas la limite d'un vrai iPhone :
+   seule la comparaison compte. */
+const memoire = () => {
+  const o = { page: 0, gpu: 0 };
+  for (const l of execSync("ps -axo pid,comm | grep -E 'WebKit.(WebContent|GPU)' | grep -v grep || true").toString().trim().split("\n").filter(Boolean)) {
+    const [pid, comm] = l.trim().split(/\s+/);
+    let f = null;
+    try { f = /Footprint: ([\d.]+) (\w+)/i.exec(execSync(`footprint ${pid} 2>/dev/null`).toString()); } catch { /* processus parti */ }
+    if (f) { const k = /GPU/.test(comm) ? "gpu" : "page"; o[k] = Math.max(o[k], Math.round(+f[1] * (f[2] === "GB" ? 1024 : f[2] === "KB" ? 1 / 1024 : 1))); }
+  }
+  const v = execSync("vm_stat").toString();
+  const n = (k) => +(new RegExp(k + ":\\s+(\\d+)").exec(v)?.[1] ?? 0);
+  o.machine = Math.round(((n("Pages active") + n("Pages wired down") + n("Pages occupied by compressor")) * 4096) / 1e6);
+  return o;
+};
+/* Les nouveautes couvrent la page a la premiere visite. */
+const NOUVEAUTES = `(()=>{const b=document.querySelector('.as-sheet-root[data-open] .as-sheet-footer button');b?.click();return !!b})()`;
+const LIBRE = `(location.pathname.includes('154587')&&!document.querySelector('.as-sheet-root[data-open]')&&!!document.querySelector('.as-fade-x a[data-anime-preview]'))`;
+/* L'appui long, sans WebDriver : ses coordonnees tombaient a cote (27/12/2026). */
+const APPUI = (i) => `(()=>{const l=[...document.querySelectorAll('.as-fade-x a[data-anime-preview]')];const a=l[${i}%l.length];a.scrollIntoView({block:'center',inline:'center',behavior:'instant'});const r=a.getBoundingClientRect();const e=new Event('touchstart',{bubbles:true});Object.defineProperty(e,'touches',{value:[{clientX:r.x+r.width/2,clientY:r.y+50}]});a.dispatchEvent(e);return l.length})()`;
+const OUVERT = `!!document.querySelector('.as-sheet-root[data-open] .as-apercu .as-apercu-corps a')`;
+const ETAT = `JSON.stringify({etat:{...document.querySelector('.as-apercu-video')?.dataset},iframes:[...document.querySelectorAll('iframe')].map(f=>f.offsetWidth+'x'+f.offsetHeight),temoin:document.querySelector('.as-apercu-temoin')?.textContent})`;
+const FERME = `(history.back(),1)`;
 let code = 0;
+const attends = async (q, ms) => { for (const fin = Date.now() + ms; Date.now() < fin; await dors(700)) if (await js(q).catch(() => false)) return true; return false; };
 try {
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; ; i++) {
     await wd("POST", S + "/url", { url: base + "/en/anime/154587" });
-    let vu = false;
-    for (let n = 0; n < 20 && !vu; n++) { await dors(1500); vu = await js("!!document.querySelector('.as-fade-x a[data-anime-preview]')").catch(() => false); }
-    if (vu) break;
-    if (i === 4) throw new Error("pas de recommandations");
+    for (let k = 0; k < 12; k++) { await dors(1500); if (await js(NOUVEAUTES).catch(() => false)) console.log("nouveautes fermees"); }
+    if (await attends(LIBRE, 15000)) break;
+    console.log("fiche pas prete, essai", i, await js("location.pathname").catch(String));
+    if (i === 4) throw new Error("la fiche ne s'ouvre pas");
   }
-  await dors(8000);
-  await js("(document.querySelector('.as-sheet-root[data-open] .as-sheet-footer button')?.click(),window.__vivante=1,window.__msg=[],addEventListener('message',e=>{try{const d=JSON.parse(e.data);const p=d.event==='onStateChange'?d.info:d.info?.playerState;const m=d.info?.muted;if(p!==undefined||m!==undefined)window.__msg.push([Math.round(performance.now()),p,m,d.info?.currentTime])}catch{}window.__msg=window.__msg.slice(-14)}),1)");
-  // Deux vrais appuis sur un onglet.
-  for (let i = 0; i < 2; i++) {
-    const o = JSON.parse(await js("(()=>{const e=document.querySelector('.as-fiche-tabs [role=tab]');e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();return JSON.stringify([r.x+r.width/2,r.y+r.height/2])})()"));
-    await doigt(o[0], o[1], 60); await dors(2500);
-    console.log(nom, "appui", i + 1, await js(ETAT));
-  }
-  for (let i = 0; i < 3; i++) {
-    const c = JSON.parse(await js(`(()=>{const l=[...document.querySelectorAll('.as-fade-x a[data-anime-preview]')];l[0].scrollIntoView({block:'center',behavior:'instant'});const v=l.filter(a=>{const r=a.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth});const r=v[${i}%v.length].getBoundingClientRect();return JSON.stringify([r.x+r.width/2,r.y+50])})()`));
-    await dors(1000);
-    const m0 = libre();
-    await doigt(c[0], c[1], 700);
-    let pic = 0;
-    for (let k = 0; k < 6; k++) { await dors(1700); pic = Math.max(pic, libre()); if (k === 2 || k === 5) console.log(nom, "apercu", i + 1, await js(ETAT)); }
+  await js("(window.__vivante=1)");
+  for (let i = 0; i < 4; i++) {
+    const m0 = memoire();
+    await js(APPUI(i));
+    if (!(await attends(OUVERT, 12000))) throw new Error("l'apercu ne s'ouvre pas, " + (i + 1));
+    const pic = { page: 0, gpu: 0, machine: 0 };
+    for (let k = 0; k < 6; k++) { await dors(1500); const m = memoire(); for (const c in pic) pic[c] = Math.max(pic[c], m[c]); }
     const vivante = await js("window.__vivante===1").catch(() => false);
-    console.log("MEMOIRE", nom, i + 1, JSON.stringify({ avant: m0, pic, plus: pic - m0, vivante }));
+    console.log("MEMOIRE", nom, i + 1, JSON.stringify({ avant: m0, pic, vivante }), await js(ETAT).catch(String));
     await photo(i + 1);
-    await js("(document.querySelector('.as-sheet-root[data-open] .as-sheet-veil')?.click(),1)"); await dors(2500);
+    if (!vivante) throw new Error("la page s'est fermee");
+    await js(FERME);
+    if (!(await attends(LIBRE, 8000))) throw new Error("l'apercu ne se ferme pas");
+    await dors(2000);
   }
 } catch (e) { code = 1; console.log("!!! ECHEC", String(e).slice(0, 400)); await photo("echec").catch(() => {}); }
 await wd("DELETE", S).catch(() => {});
