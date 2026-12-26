@@ -607,7 +607,23 @@ const verrou = async (t, v) => {
   v("la video est a 100 %, meme avec un vieux reglage", (await t.lis(`${V}.volume`)) === 1, await t.lis(`${V}.volume`));
 };
 
-const tous = { lumieres, bandes, cadence, habillage, gestes, menus, plein, autour, salon, tablette, verrou };
+/** « Pause quand tu quittes l'onglet » : rien d'office ; allume, la video s'arrete et le reste au retour. */
+const quitte = async (t, v) => {
+  await ouvre(t, v);
+  const onglet = (e) => t.lis(`(Object.defineProperty(document,"visibilityState",{configurable:true,get:()=>"${e}"}),document.dispatchEvent(new Event("visibilitychange")),0)`);
+  const pause = () => t.lis(`${V}.paused`);
+  await onglet("hidden"); await dors(500);
+  v("d'office, la video continue", !(await pause()));
+  await onglet("visible");
+  await t.lis(`(localStorage.setItem("aniscroll:playerPrefs",JSON.stringify({...JSON.parse(localStorage.getItem("aniscroll:playerPrefs")||"{}"),pauseHidden:true})),0)`);
+  await ouvre(t, v);
+  await onglet("hidden"); await dors(500);
+  v("allume, elle s'arrete", await pause());
+  await onglet("visible"); await dors(700);
+  v("au retour, elle reste arretee", await pause());
+};
+
+const tous = { quitte, lumieres, bandes, cadence, habillage, gestes, menus, plein, autour, salon, tablette, verrou };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);
