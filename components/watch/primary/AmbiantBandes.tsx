@@ -45,8 +45,8 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     if (!b || !lecteur) return;
     const sorties = Array.from(b.querySelectorAll("canvas"), (c) => c.getContext("2d"));
     const copie = toile(COPIE_L, COPIE_H);
-    const [grande, petite] = [toile(BORD, COPIE_H), toile(BORD / 2, COPIE_H / 2)];
-    if (!copie.x || !grande.x || !petite.x || sorties.some((x) => !x)) return;
+    const [grande, moyenne, petite] = [1, 2, 4].map((n) => toile(BORD / n, COPIE_H / n));
+    if (!copie.x || !grande.x || !moyenne.x || !petite.x || sorties.some((x) => !x)) return;
     copie.x.imageSmoothingQuality = "medium"; // la seule grande reduction
     recaleZoom(lecteur); // montee sur un ecran deja rempli
 
@@ -54,8 +54,8 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
       copie.x!.drawImage(source, 0, 0, COPIE_L, COPIE_H);
       sorties.forEach((x, droite) => {
         grande.x!.drawImage(copie.c, droite ? COPIE_L - BORD : 0, 0, BORD, COPIE_H, 0, 0, BORD, COPIE_H);
-        petite.x!.drawImage(grande.c, 0, 0, petite.l, petite.h);
-        grande.x!.drawImage(petite.c, 0, 0, grande.l, grande.h);
+        for (const [de, vers] of [[grande, moyenne], [moyenne, petite], [petite, moyenne], [moyenne, grande]])
+          vers.x!.drawImage(de.c, 0, 0, vers.l, vers.h);
         x!.setTransform(-1, 0, 0, 1, SORTIE_L, 0); // le miroir
         x!.drawImage(grande.c, 0, 0, SORTIE_L, SORTIE_H);
       });
