@@ -107,10 +107,13 @@ export function CaseNombre({
   zero,
   decimales = 0,
   disabled,
+  unite,
   className = "w-16 px-1.5 py-0.5 text-[12px]",
 }: {
   /** Ce que montre la case quand la valeur est 0 (« ∞ »). */
   zero?: string;
+  /** Ecrite dans la case, apres le nombre (« 30 jours »). */
+  unite?: string;
   className?: string;
   decimales?: number;
   disabled?: boolean;
@@ -130,7 +133,8 @@ export function CaseNombre({
     if (v !== value) onCommit(v);
     else setText(dit);
   };
-  return (
+  const cadre = `${className} shrink-0 rounded-md border border-white/10 bg-white/[0.07] font-karla font-bold text-white transition-colors`;
+  const champ = (
     <input
       type="text"
       inputMode={decimales ? "decimal" : "numeric"}
@@ -143,7 +147,14 @@ export function CaseNombre({
       onKeyDown={(e) => {
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
       }}
-      className={`${className} shrink-0 rounded-md border border-white/10 bg-white/[0.07] text-right font-karla font-bold placeholder:text-white text-white outline-none transition-colors focus:border-action`}
+      className={unite ? "h-full w-0 min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-white" : `${cadre} text-right outline-none placeholder:text-white focus:border-action`}
     />
+  );
+  if (!unite) return champ;
+  return (
+    <label data-case="" className={`${cadre} flex cursor-text items-center gap-1 focus-within:border-action`}>
+      {champ}
+      <span aria-hidden="true" className="shrink-0 text-[13px] font-medium text-white/60">{unite}</span>
+    </label>
   );
 }

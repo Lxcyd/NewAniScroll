@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AdaptiveDialog from "@/components/mobile/AdaptiveDialog";
+import Aide from "@/components/settings/Aide";
 import { Fenetres } from "@/components/settings/Lignes";
 import Toggle from "@/components/shared/Toggle";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -40,7 +41,7 @@ export default function ReglagesCommuns() {
   return (
     <>
       <div data-reglages-communs="">
-        <Toggle label={t("auth.communs")} desc={t("auth.communsDesc")} checked={communs} disabled={occupe} onChange={(v) => void change(v)} />
+        <Toggle aide={<Aide id="communs" />} label={t("auth.communs")} desc={t("auth.communsDesc")} checked={communs} disabled={occupe} onChange={(v) => void change(v)} />
       </div>
       <Fenetres>
       <AdaptiveDialog open={demande} onClose={() => !occupe && setDemande(false)} label={t("auth.communs")} escape>

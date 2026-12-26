@@ -4,6 +4,7 @@ import Toggle from "@/components/shared/Toggle";
 import { notify } from "@/lib/notifications/noticeStore";
 import { setPlayerPrefs, usePlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { setSyncPrefs, useSyncPrefs } from "@/lib/prefs/syncPrefs";
+import Aide from "./Aide";
 import { Carte, Groupe, LigneCurseur, Section } from "./Lignes";
 
 /** Ce que le site fait tout seul dans la liste, avec ou sans AniList. */
@@ -26,9 +27,10 @@ export default function MaListe() {
       <Carte>
         <Toggle label={t("settings.sync.autoProgress")} desc={t("settings.sync.autoProgressDesc")} checked={p.autoProgress} onChange={(v) => setSyncPrefs({ autoProgress: v })} />
         {/* Independant de la ligne d'au-dessus : l'historique et la tele s'en servent aussi. */}
-        <LigneCurseur titre={t("settings.sync.threshold")} desc={t("settings.sync.thresholdDesc")} min={0} max={100} step={5} value={Math.round(p.syncThreshold * 100)} unite="%" onChange={(n) => setSyncPrefs({ syncThreshold: n / 100 })} />
+        <LigneCurseur aide={<Aide id="vu" />} titre={t("settings.sync.threshold")} desc={t("settings.sync.thresholdDesc")} min={0} max={100} step={5} value={Math.round(p.syncThreshold * 100)} unite="%" onChange={(n) => setSyncPrefs({ syncThreshold: n / 100 })} />
         <Toggle label={t("settings.sync.autoWatching")} desc={t("settings.sync.autoWatchingDesc")} checked={p.autoWatching} onChange={(v) => setSyncPrefs({ autoWatching: v })} />
         <Groupe
+          aide={<Aide id="pause" />}
           label={t("settings.sync.autoPause")}
           desc={t("settings.sync.autoPauseDesc")}
           checked={p.autoPause}

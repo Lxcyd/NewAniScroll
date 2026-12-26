@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { CaseNombre, Curseur } from "@/components/shared/Curseur";
 import Toggle from "@/components/shared/Toggle";
 
@@ -9,6 +8,10 @@ import Toggle from "@/components/shared/Toggle";
  * grisees et bloquees : rien n'apparait, rien ne disparait.
  */
 const Bloque = createContext(false);
+/** Dans un `Groupe` : une option, pas un reglage. Son texte est plus petit. */
+const Option = createContext(false);
+
+export { Fenetres } from "./Fenetres";
 
 const BOUTON = "shrink-0 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40";
 export const BTN = `${BOUTON} bg-white/10 text-white ring-1 ring-white/10 hover:bg-white/15`;
@@ -26,19 +29,20 @@ export function Section({ id, titre, desc, children }: { id: string; titre: stri
 }
 
 /** Le cadre d'un lot de lignes, avec un petit titre s'il y en a plusieurs dans la section. */
-export function Carte({ titre, rouge, children }: { titre?: string; rouge?: boolean; children: ReactNode }) {
+export function Carte({ titre, aide, rouge, children }: { titre?: string; aide?: ReactNode; rouge?: boolean; children: ReactNode }) {
   return (
     <div>
-      {titre && <h3 className={`mb-2 px-1 text-[13px] font-semibold ${rouge ? "text-red-300/80" : "text-white/55"}`}>{titre}</h3>}
+      {titre && <h3 className={`mb-2 px-1 text-[13px] font-semibold ${rouge ? "text-red-300/80" : "text-white/55"}`}>{titre}{aide}</h3>}
       <div className={`divide-y divide-white/[0.06] rounded-xl bg-white/5 px-4 ring-1 ${rouge ? "ring-red-400/25" : "ring-white/10"}`}>{children}</div>
     </div>
   );
 }
 
-function Texte({ titre, desc, large }: { titre: string; desc?: ReactNode; large?: boolean }) {
+function Texte({ titre, desc, aide, large }: { titre: string; desc?: ReactNode; aide?: ReactNode; large?: boolean }) {
+  const option = useContext(Option);
   return (
     <div className={large ? "min-w-0 flex-[1_1_190px]" : "min-w-0 flex-1"}>
-      <div className="text-sm font-medium">{titre}</div>
+      <div className={option ? "text-[13px] text-white/65" : "text-sm font-medium"}>{titre}{aide}</div>
       {desc && <div className="mt-0.5 text-xs leading-snug text-white/50">{desc}</div>}
     </div>
   );
@@ -46,11 +50,13 @@ function Texte({ titre, desc, large }: { titre: string; desc?: ReactNode; large?
 
 /** Titre, phrase, et a droite un bouton ou un choix. `large` : le choix passe dessous des que la
     place manque, sur telephone comme dans le panneau de droite. */
-export function Ligne({ titre, desc, large, children }: { titre: string; desc?: ReactNode; large?: boolean; children?: ReactNode }) {
+export function Ligne({ titre, desc, aide, large, children }: { titre: string; desc?: ReactNode; aide?: ReactNode; large?: boolean; children?: ReactNode }) {
   return (
-    <div className={`flex min-h-[52px] items-center gap-x-4 gap-y-2.5 py-3 ${large ? "flex-wrap" : ""}`}>
-      <Texte titre={titre} desc={desc} large={large} />
-      {children && <div className={`flex items-center gap-2 ${large ? "min-w-0 max-w-full max-sm:w-full" : "shrink-0"}`}>{children}</div>}
+    <div className="as-ligne">
+      <div className={`flex min-h-[52px] items-center gap-x-4 gap-y-2.5 py-3 ${large ? "flex-wrap" : ""}`}>
+        <Texte titre={titre} desc={desc} aide={aide} large={large} />
+        {children && <div className={`flex items-center gap-2 ${large ? "as-ligne-choix min-w-0 max-w-full" : "shrink-0"}`}>{children}</div>}
+      </div>
     </div>
   );
 }
@@ -64,7 +70,7 @@ export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & 
       {children && (
         <Bloque.Provider value={bloque}>
           <div {...(bloque ? { inert: "" } : {})} aria-disabled={bloque} className={`-mt-1 pb-1 transition-opacity duration-200 ${bloque ? "opacity-40" : ""}`}>
-            {children}
+            <Option.Provider value>{children}</Option.Provider>
           </div>
         </Bloque.Provider>
       )}
@@ -72,12 +78,12 @@ export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & 
   );
 }
 
-/** Un choix parmi deux ou trois. `flex-auto`, pas `flex-1` : a parts egales, le mot le plus long sortait
-    de sa case (« Pas encore vus », 26/12/2026). */
+/** Un choix parmi deux ou trois. Cases egales, et la meme largeur pour TOUS les choix (`.as-choix`,
+    26/12/2026, Luc) : un mot doit tenir dans 114 px, a trois dans 69. */
 export function Choix<T extends string>({ value, options, onChange, label, disabled }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   const bloque = useContext(Bloque) || !!disabled;
   return (
-    <div role="radiogroup" aria-label={label} className="flex max-w-full gap-1 rounded-lg bg-white/5 p-1 ring-1 ring-white/10 max-sm:w-full">
+    <div role="radiogroup" aria-label={label} className="as-choix grid max-w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white/5 p-1 ring-1 ring-white/10">
       {options.map((o) => (
         <button
           key={o.value}
@@ -86,7 +92,7 @@ export function Choix<T extends string>({ value, options, onChange, label, disab
           aria-checked={o.value === value}
           disabled={bloque}
           onClick={() => onChange(o.value)}
-          className={`min-w-[64px] flex-auto whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
+          className={`whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
         >
           {o.label}
         </button>
@@ -95,12 +101,14 @@ export function Choix<T extends string>({ value, options, onChange, label, disab
   );
 }
 
-/** Le curseur des filtres du profil : un rail long, et la valeur dans une case a taper. */
+/** Texte, rail et case sur UNE ligne ; l'unite est DANS la case, dont le bord droit tombe sous celui de
+    l'interrupteur (26/12/2026, Luc). Trop etroit : le rail passe dessous (`.as-ligne-curseur`). */
 export function LigneCurseur({
-  titre, desc, value, min, max, step, unite, bornes, rail, zero, decimales, disabled, onChange,
+  titre, desc, aide, value, min, max, step, unite, bornes, rail, zero, decimales, disabled, onChange,
 }: {
   titre: string;
   desc?: string;
+  aide?: ReactNode;
   value: number;
   min: number;
   max: number;
@@ -118,13 +126,11 @@ export function LigneCurseur({
 }) {
   const bloque = useContext(Bloque) || !!disabled;
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 transition-opacity ${disabled ? "opacity-40" : ""}`} data-ligne-curseur="">
-      <div className="sm:col-span-2"><Texte titre={titre} desc={desc} /></div>
-      {/* Telephone : la case a droite du titre, le rail sur toute la largeur. */}
-      <Curseur min={min} max={max} step={step} value={rail?.value ?? value} onChange={rail?.onChange ?? onChange} disabled={bloque} label={titre} texte={`${zero && value === 0 ? zero : value} ${unite}`} className="max-sm:order-last max-sm:col-span-2" />
-      <div className="flex items-center gap-2">
-        <CaseNombre value={value} bounds={bornes ?? [min, max]} zero={zero} decimales={decimales} disabled={bloque} label={titre} onCommit={onChange} className="h-9 w-14 px-2 text-[14px] max-lg:h-11 max-lg:w-16" />
-        <span className="shrink-0 text-sm sm:w-[56px] text-white/60">{unite}</span>
+    <div className={`as-ligne transition-opacity ${disabled ? "opacity-40" : ""}`} data-ligne-curseur="">
+      <div className="as-ligne-curseur">
+        <Texte titre={titre} desc={desc} aide={aide} />
+        <Curseur min={min} max={max} step={step} value={rail?.value ?? value} onChange={rail?.onChange ?? onChange} disabled={bloque} label={titre} texte={`${zero && value === 0 ? zero : value} ${unite}`} className="as-ligne-rail" />
+        <CaseNombre value={value} bounds={bornes ?? [min, max]} zero={zero} decimales={decimales} disabled={bloque} label={titre} unite={unite} onCommit={onChange} className="h-9 w-[100px] px-2 text-[14px] max-lg:h-11" />
       </div>
     </div>
   );
@@ -146,12 +152,4 @@ export function Deroulant({ titre, resume, children }: { titre: string; resume?:
       </div>
     </div>
   );
-}
-
-/** Une fenetre ouverte depuis les parametres : au milieu du site, meme depuis le panneau de droite. */
-export function Fenetres({ children }: { children: ReactNode }) {
-  const id = useId();
-  const [la, setLa] = useState(false);
-  useEffect(() => setLa(true), []);
-  return la ? createPortal(<div data-fenetres="">{children}</div>, document.body, id) : null;
 }

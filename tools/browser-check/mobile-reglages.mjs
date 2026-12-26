@@ -1,7 +1,7 @@
 /**
  * Parametres, compte, pages fixes et hors ligne au doigt :
  *   node tools/browser-check/mobile-reglages.mjs <base> <dossier-captures>
- *   SEUL=choix,groupes,sorties,etroit,lecteurs,compte,irreversible,fixes,francais,tablette,paysage   POOL=2
+ *   SEUL=choix,groupes,sorties,etroit,sommaire,aides,lecteurs,compte,irreversible,fixes,francais,tablette,paysage   POOL=2
  *
  * Le compte est simule dans le navigateur (reponse de session inventee) :
  * aucun vrai compte, aucune ecriture.
@@ -29,7 +29,7 @@ const tire = async (t, v, quoi) => {
 /** Rien ne deborde, rien de trop petit : boutons >= 44 (un interrupteur a toute sa ligne), champs >= 16 px. */
 const propre = async (t, v, ou) => {
   v(`${ou} : la page ne deborde pas`, (await t.lis("document.documentElement.scrollWidth")) <= t.w, await t.lis("document.documentElement.scrollWidth"));
-  const petits = await t.lis("[...document.querySelectorAll('.as-settings button')].filter(b=>b.offsetWidth&&b.getBoundingClientRect().height<43.5&&b.getAttribute('role')!=='switch').map(b=>b.textContent.trim().slice(0,30)+' '+Math.round(b.getBoundingClientRect().height))");
+  const petits = await t.lis("[...document.querySelectorAll('.as-settings button')].filter(b=>b.offsetWidth&&b.getBoundingClientRect().height<43.5&&b.getAttribute('role')!=='switch'&&!b.dataset.aide).map(b=>b.textContent.trim().slice(0,30)+' '+Math.round(b.getBoundingClientRect().height))");
   v(`${ou} : boutons d'au moins 44 px`, !petits.length, petits);
   const fins = await t.lis("[...document.querySelectorAll('.as-settings input:not([type=range],[type=file],[type=checkbox])')].filter(b=>b.offsetWidth&&parseFloat(getComputedStyle(b).fontSize)<16).length");
   v(`${ou} : champs d'au moins 16 px`, !fins, fins);
@@ -43,7 +43,7 @@ const reglages = async (t, langue = "en") => {
 const QUI = `{id:"banc",uid:"banc",name:"Banc",username:"Banc",tag:"123456",email:"banc@example.invalid",emailVerified:true,hasPassword:true,visibility:"public"}`;
 const COMPTE = String.raw`try{localStorage["aniscroll:ici:proposee"]='["banc"]'}catch{};{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}));window.fetch=(u,o)=>{const s=String(u?.url||u);
 if(/\/api\/auth\/session/.test(s))return j({expires:"2099-01-01T00:00:00Z",user:${QUI}});
-if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[1,2,3].map(i=>({id:"s"+i,nom:"Appareil "+i,sorte:"pc",ici:i===1,vuLe:Date.now()-i*1e6,creeLe:Date.now()-i*1e8})),appareils:[]});return f(u,o)}}`;
+if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[1,2,3].map(i=>({id:"s"+i,nom:"Appareil "+i,sorte:"pc",ici:i===1,vuLe:Date.now()-i*1e6,creeLe:Date.now()-i*1e8})),appareils:[{id:"p1",nom:"Mon PC",sorte:"pc",actif:true,creeLe:1,vuLe:Date.now()-1e6}]});return f(u,o)}}`;
 
 async function choix(t, v) {
   await reglages(t);
@@ -96,14 +96,60 @@ async function sorties(t, v) {
 /** Le panneau de droite du PC descend a 400 px : aucun choix ne sort de sa case. */
 async function etroit(t, v) {
   await reglages(t, "fr");
-  for (const w of [400, 470]) {
+  for (const w of [400, 470, 768]) {
     await t.lis(`(document.querySelector('.as-settings').style.maxWidth="${w}px",0)`); await dors(300);
     const hors = await t.lis("[...document.querySelectorAll('.as-settings [role=radiogroup],.as-settings [data-ligne-curseur]')].filter(e=>{const c=e.closest('.rounded-xl')?.getBoundingClientRect(),r=e.getBoundingClientRect();return c&&(r.right>c.right-8||e.scrollWidth>e.clientWidth+1)}).map(e=>e.innerText.replace(/\\n/g,' | '))");
     v(`${w} px : rien ne deborde`, !hors.length, hors);
+    /* La case finit sous l'interrupteur, les choix ont des cases egales et tous la meme largeur. */
+    const bords = await t.lis("[...document.querySelectorAll('.as-settings [data-case]')].map(e=>{const c=e.closest('.rounded-xl'),s=c.querySelector('[role=switch]');return s?Math.round(e.getBoundingClientRect().right-s.getBoundingClientRect().right):0})");
+    v(`${w} px : cases sous l'interrupteur`, bords.length > 3 && bords.every((x) => Math.abs(x) <= 1), bords);
+    const cases = await t.lis("[...document.querySelectorAll('.as-settings .as-choix')].map(e=>[e.offsetWidth,...[...e.children].map(b=>b.offsetWidth)])");
+    v(`${w} px : choix tous pareils`, cases.length > 3 && cases.every((c) => Math.abs(c[0] - cases[0][0]) <= 1 && Math.max(...c.slice(1)) - Math.min(...c.slice(1)) <= 1), cases);
+    const mots = await t.lis("[...document.querySelectorAll('.as-settings .as-choix button')].filter(b=>b.scrollWidth>b.clientWidth).map(b=>b.textContent)");
+    v(`${w} px : chaque mot tient`, !mots.length, mots);
+    await montre(t, "document.querySelector('#browsing')"); await photo(t, `large-${w}`);
+    await montre(t, "document.querySelector('#list')"); await photo(t, `large-${w}-liste`);
   }
-  await montre(t, "document.querySelector('#browsing')"); await photo(t, "etroit");
 }
 etroit.options = { w: 820, h: 1180 };
+/** Le sommaire suit la page dans les deux sens, et garde la section touchee. */
+async function sommaire(t, v) {
+  await reglages(t, "fr");
+  const IDS = ["account", "sync", "language", "appearance", "browsing", "player", "notifications", "badges", "list", "data"];
+  const actif = () => t.lis("document.querySelector('[data-sections] .text-action')?.dataset.sec");
+  const pas = async (sens) => {
+    const vus = [];
+    const n = await t.lis("Math.ceil((document.documentElement.scrollHeight-innerHeight)/90)");
+    for (let i = 0; i <= n; i++) { await t.lis(`(scrollTo(0,${sens > 0 ? i : n - i}*90),0)`); await dors(45); const a = await actif(); if (vus.at(-1) !== a) vus.push(a); }
+    return vus;
+  };
+  await t.lis("window.dispatchEvent(new Event('wheel'))");
+  const bas = await pas(1), haut = await pas(-1);
+  v("en descendant, toutes dans l'ordre", String(bas) === String(IDS), bas);
+  v("en remontant, pareil a l'envers", String(haut) === String([...IDS].reverse()), haut);
+  const rates = [];
+  for (const id of [...IDS].reverse()) { await t.lis(`document.querySelector('[data-sec="${id}"]').click()`); await dors(700); if ((await actif()) !== id) rates.push([id, await actif()]); }
+  v("la section touchee reste allumee", !rates.length, rates);
+}
+/** Chaque « i » s'ouvre, explique, et se ferme. */
+async function aides(t, v, langue = "fr") {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMPTE });
+  await reglages(t, langue);
+  const ids = await t.lis("[...document.querySelectorAll('[data-aide]')].map(e=>e.dataset.aide)");
+  v("treize explications", new Set(ids).size === 13, ids);
+  for (const id of ids) {
+    await appuie(t, `(document.querySelector('[data-aide="${id}"]'))`);
+    const la = await t.attends(`${PANNEAU}===1&&document.querySelector('[data-aide-fenetre="${id}"] dd')`, 5000);
+    await dors(langue === "fr" ? 2600 : 500);
+    const texte = await t.lis(`document.querySelector('[data-aide-fenetre="${id}"]')?.innerText||''`);
+    v(`${id} : s'ouvre et explique`, la && texte.length > 80 && !/settings\.\w/.test(texte), texte.slice(0, 80));
+    if (langue === "fr") await photo(t, `aide-${id}`);
+    await t.retour();
+    v(`${id} : se ferme`, await t.attends(`${PANNEAU}===0`, 4000));
+    await dors(450);
+  }
+}
+const aidesEn = (t, v) => aides(t, v, "en");
 /** Classer au doigt, interdire, autoriser : garde tout de suite. */
 async function lecteurs(t, v) {
   await reglages(t);
@@ -141,7 +187,7 @@ async function irreversible(t, v) {
   await t.retour();
   v("le retour ferme", await t.attends(`${PANNEAU}===0`, 4000));
   await dors(500);
-  await ouvre(t, v, "([...document.querySelectorAll('#player button')].filter(b=>!b.closest('[role=radiogroup]')&&b.getAttribute('role')!=='switch')[2])", "raccourcis");
+  await ouvre(t, v, "([...document.querySelectorAll('#player button')].filter(b=>!b.closest('[role=radiogroup]')&&b.getAttribute('role')!=='switch'&&!b.dataset.aide)[2])", "raccourcis");
   await photo(t, "raccourcis");
   const touche1 = () => t.lis("document.querySelector('.as-key-chip').textContent");
   const avant = await touche1();
@@ -174,6 +220,11 @@ async function compte(t, v) {
   await appuie(t, `(${D}.querySelector('button'))`); await dors(500);
   v("la fleche les ouvre", (await haut()) > h + 60, await haut());
   await photo(t, "compte-appareils");
+  const M = "document.querySelector('[data-mes-appareils] [data-deroulant]')";
+  v("mes appareils : une liste repliee, meme pour un seul", (await t.lis(`${M}?.dataset.deroulant`)) === "ferme");
+  await appuie(t, `(${M}.querySelector('button'))`); await dors(500);
+  v("mes appareils s'ouvre", (await t.lis(`${M}.offsetHeight`)) > 100);
+  await photo(t, "mes-appareils");
 }
 async function fixes(t, v) {
   for (const p of ["about", "contact", "dmca", "sources", "removed"]) {
@@ -198,7 +249,7 @@ tablette.options = { w: 820, h: 1180 };
 const paysage = (t, v) => tablette(t, v);
 paysage.options = { w: 1180, h: 820 };
 
-const tous = { choix, groupes, sorties, etroit, lecteurs, compte, irreversible, fixes, francais, tablette, paysage };
+const tous = { choix, groupes, sorties, etroit, sommaire, aides, aidesEn, lecteurs, compte, irreversible, fixes, francais, tablette, paysage };
 const seul = process.env.SEUL?.split(",");
 const liste = Object.fromEntries(Object.entries(tous).filter(([k]) => !seul || seul.includes(k)));
 const ko = await scenarios(liste, { photos });

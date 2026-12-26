@@ -218,10 +218,10 @@
     "interfaceLanguage": "Langue du site",
     "browsing": {
       "title": "Navigation",
-      "openOn": "Choisir un animé ouvre",
-      "openOnDesc": "Sa fiche, ou directement l'épisode.",
-      "infoPage": "La fiche",
-      "watchPage": "L'épisode",
+      "openOn": "Quand je clique sur un animé",
+      "openOnDesc": "Ce qui s'ouvre depuis son affiche.",
+      "infoPage": "Voir la fiche",
+      "watchPage": "Lancer l'épisode",
       "adultBlockedTitle": "Contenu réservé aux adultes",
       "adultBlockedBody": "Cette page est bloquée. Tu peux l'afficher en activant « Afficher le contenu adulte » dans les paramètres.",
       "adultBlockedSettings": "Ouvrir les paramètres",
@@ -231,7 +231,7 @@
       "hideSpoilers": "Masquer les spoilers",
       "portee": "Épisodes concernés",
       "porteeTous": "Tous",
-      "porteeNonvus": "Pas encore vus",
+      "porteeNonvus": "Non vus",
       "sansCourts": "Cacher les formats courts",
       "sansCourtsDesc": "Retire du programme les épisodes de moins de 15 minutes.",
       "hideSpoilersDesc": "Floute les images des épisodes, cache leur titre et leur résumé.",
@@ -495,6 +495,238 @@
       "importer": "Importer",
       "danger": "Sans retour en arrière",
       "supprimer": "Supprimer"
+    },
+    "aide": {
+      "ouvrir": "Explication : {{nom}}",
+      "animation": "Voir l'animation",
+      "clic": {
+        "titre": "Quand je clique sur un animé",
+        "points": [
+          {
+            "d": "Ce qui s'ouvre quand tu cliques sur l'affiche d'un animé."
+          },
+          {
+            "n": "Voir la fiche",
+            "d": "Sa page : résumé, épisodes, bande-annonce, personnages. Tu choisis ensuite ton épisode."
+          },
+          {
+            "n": "Lancer l'épisode",
+            "d": "La vidéo tout de suite, au premier épisode que tu n'as pas encore vu."
+          }
+        ]
+      },
+      "spoilers": {
+        "titre": "Masquer les spoilers",
+        "points": [
+          {
+            "d": "L'image de l'épisode devient floue. Son titre et son résumé sont cachés."
+          },
+          {
+            "n": "Tous",
+            "d": "Même les épisodes que tu as déjà vus."
+          },
+          {
+            "n": "Non vus",
+            "d": "Un épisode déjà vu garde son image et son titre."
+          }
+        ]
+      },
+      "langues": {
+        "titre": "Langues",
+        "points": [
+          {
+            "d": "Classe ces trois langues. Le site prend la première qui existe pour l'épisode, sinon la suivante."
+          },
+          {
+            "n": "VF",
+            "d": "Les voix en français."
+          },
+          {
+            "n": "VOSTFR",
+            "d": "Les voix japonaises, les sous-titres en français."
+          },
+          {
+            "n": "Multi-langue",
+            "d": "Sous-titres en anglais d'office, souvent d'autres langues au choix."
+          },
+          {
+            "d": "Si tu changes de lecteur sur un animé, ce choix est gardé pour cet animé."
+          }
+        ]
+      },
+      "lecteurs": {
+        "titre": "Lecteurs",
+        "points": [
+          {
+            "d": "Un lecteur, c'est l'endroit d'où vient la vidéo. Le même épisode est souvent chez plusieurs, avec une vitesse et une qualité différentes."
+          },
+          {
+            "n": "Auto",
+            "d": "Le site prend le plus rapide."
+          },
+          {
+            "n": "Ton ordre",
+            "d": "Déplace une ligne : le premier de ta liste est essayé d'abord. La langue passe toujours avant."
+          },
+          {
+            "n": "Interdire",
+            "d": "Ce lecteur n'est plus choisi, sauf si aucun autre ne peut lire l'épisode."
+          }
+        ]
+      },
+      "qualite": {
+        "titre": "Forcer la qualité maximale",
+        "points": [
+          {
+            "n": "Éteint",
+            "d": "La qualité suit ta connexion. L'image peut être moins nette un moment, mais la vidéo continue."
+          },
+          {
+            "n": "Allumé",
+            "d": "Toujours la meilleure image du lecteur. Si ta connexion ralentit, la vidéo peut s'arrêter pour charger."
+          },
+          {
+            "d": "À éviter en 4G ou 5G avec un petit forfait : la vidéo consomme beaucoup plus."
+          }
+        ]
+      },
+      "ambiance": {
+        "titre": "Lumière d'ambiance",
+        "points": [
+          {
+            "d": "Les couleurs de l'image débordent autour de la vidéo et la suivent, comme une lampe derrière une télé."
+          },
+          {
+            "n": "Flou",
+            "d": "Bas, on devine les formes. Haut, il ne reste qu'une lueur douce."
+          },
+          {
+            "d": "L'économie de données la coupe."
+          }
+        ]
+      },
+      "economie": {
+        "titre": "Économie de données",
+        "points": [
+          {
+            "n": "Ce qui s'allège",
+            "d": "Les affiches de ta liste sont moins lourdes."
+          },
+          {
+            "n": "Ce qui se coupe",
+            "d": "La lumière d'ambiance, et tout ce que le site prépare d'avance : bandes-annonces, pages et lecteur. Ils se chargent seulement quand tu les ouvres."
+          },
+          {
+            "d": "La qualité des épisodes ne change pas : elle se règle dans le lecteur."
+          }
+        ]
+      },
+      "communs": {
+        "titre": "Réglages communs aux appareils",
+        "points": [
+          {
+            "n": "Allumé",
+            "d": "Tu changes un réglage sur ton PC, ton téléphone le reprend."
+          },
+          {
+            "n": "Éteint",
+            "d": "Cet appareil garde les siens : couleur, langue, spoilers, aperçu, lecteurs, raccourcis, volume."
+          },
+          {
+            "d": "Ta liste, ta progression, tes badges et tes notifications restent communs dans les deux cas."
+          }
+        ]
+      },
+      "vu": {
+        "titre": "Un épisode compte comme vu",
+        "generique": "Générique de fin",
+        "points": [
+          {
+            "d": "Dès que le générique de fin commence, l'épisode est compté comme vu."
+          },
+          {
+            "n": "Le pourcentage",
+            "d": "Il sert seulement quand le site ne connaît pas le générique de l'épisode. À 80 %, un épisode de 24 minutes compte après 19 minutes."
+          }
+        ]
+      },
+      "pause": {
+        "titre": "Mettre en pause les animés inactifs",
+        "enCours": "En cours",
+        "enPause": "En pause",
+        "points": [
+          {
+            "d": "Un animé « En cours » que tu n'as pas regardé depuis ce nombre de jours passe tout seul dans « En pause ». Tes épisodes vus sont gardés."
+          },
+          {
+            "n": "Quand",
+            "d": "À l'ouverture du site, et quand tu quittes les paramètres."
+          },
+          {
+            "d": "Pour le reprendre, remets-le « En cours » depuis sa fiche."
+          }
+        ]
+      },
+      "sync": {
+        "titre": "Synchroniser avec AniList",
+        "points": [
+          {
+            "n": "Du site vers AniList",
+            "d": "Chaque changement de ta liste part tout de suite."
+          },
+          {
+            "n": "D'AniList vers le site",
+            "d": "Ta liste est relue à l'ouverture du site, ou avec « Relancer »."
+          },
+          {
+            "n": "Si les deux diffèrent",
+            "d": "AniList l'emporte. Un épisode vu ici n'est jamais perdu : il est renvoyé à AniList."
+          },
+          {
+            "n": "Éteint",
+            "d": "Ta liste AniList est encore lue si ton compte est relié, mais rien n'y est envoyé."
+          }
+        ]
+      },
+      "vf": {
+        "titre": "Un épisode sort en VF",
+        "points": [
+          {
+            "d": "La VF arrive souvent des semaines après la VOSTFR, sans date annoncée. Le site te prévient quand il la trouve."
+          },
+          {
+            "n": "Animés « En cours »",
+            "d": "Une notification à chaque nouvel épisode en VF."
+          },
+          {
+            "n": "Animés « À voir »",
+            "d": "Une seule, quand la toute première VF arrive."
+          },
+          {
+            "d": "Une VF déjà là quand tu ajoutes l'animé ne te prévient pas."
+          }
+        ]
+      },
+      "suites": {
+        "titre": "Suites",
+        "points": [
+          {
+            "d": "Pour les animés que tu as terminés, si leur suite n'est pas déjà dans ta liste."
+          },
+          {
+            "n": "Suite sortie",
+            "d": "Elle a commencé il y a moins de deux mois."
+          },
+          {
+            "n": "Suite annoncée",
+            "d": "Elle est prévue, mais rien n'est encore sorti."
+          },
+          {
+            "n": "Suite déjà sortie, jamais vue",
+            "d": "Elle est sortie il y a plus longtemps. Une seule tous les trois jours, pour ne pas tout recevoir d'un coup."
+          }
+        ]
+      }
     }
   },
   "home": {

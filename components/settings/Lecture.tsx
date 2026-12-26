@@ -7,6 +7,7 @@ import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
 import { setDataSaver, useDataSaver } from "@/lib/prefs/dataSaver";
 import { LECTEURS, useLecteurs } from "@/lib/prefs/lecteursPref";
 import { SEEK_STEP_MAX, SEEK_STEP_MIN, setPlayerPrefs, usePlayerPrefs } from "@/lib/prefs/playerPrefs";
+import Aide from "./Aide";
 import { BTN, Carte, Fenetres, Groupe, Ligne, LigneCurseur, Section } from "./Lignes";
 import FenetreLecteurs from "./FenetreLecteurs";
 
@@ -33,10 +34,10 @@ export default function Lecture() {
   return (
     <Section id="player" titre={t("settings.player.title")}>
       <Carte titre={t("settings.player.choix")}>
-        <Ligne titre={t("player.langPref.settingsOrderLabel")} desc={t("player.langPref.settingsOrderDesc")}>
+        <Ligne aide={<Aide id="langues" />} titre={t("player.langPref.settingsOrderLabel")} desc={t("player.langPref.settingsOrderDesc")}>
           <button type="button" className={BTN} onClick={() => setOuverte("langues")}>{t("player.langPref.settingsButton")}</button>
         </Ligne>
-        <Ligne titre={t("settings.lecteurs.titre")} desc={<span data-lecteurs-resume="">{resume}</span>}>
+        <Ligne aide={<Aide id="lecteurs" />} titre={t("settings.lecteurs.titre")} desc={<span data-lecteurs-resume="">{resume}</span>}>
           <button type="button" data-lecteurs="" className={BTN} onClick={() => setOuverte("lecteurs")}>{t("player.langPref.settingsButton")}</button>
         </Ligne>
       </Carte>
@@ -47,8 +48,9 @@ export default function Lecture() {
         </Ligne>
       </Carte>
       <Carte titre={t("settings.player.image")}>
-        <Toggle label={t("settings.player.forceMaxQuality")} desc={t("settings.player.forceMaxQualityDesc")} checked={lecture.forceMaxQuality} onChange={(v) => setPlayerPrefs({ forceMaxQuality: v })} />
+        <Toggle aide={<Aide id="qualite" />} label={t("settings.player.forceMaxQuality")} desc={t("settings.player.forceMaxQualityDesc")} checked={lecture.forceMaxQuality} onChange={(v) => setPlayerPrefs({ forceMaxQuality: v })} />
         <Groupe
+          aide={<Aide id="ambiance" />}
           label={t("settings.player.ambiance")}
           desc={t(economie ? "settings.player.ambianceEconomie" : "settings.player.ambianceDesc")}
           checked={lumiere}
@@ -59,7 +61,7 @@ export default function Lecture() {
         >
           <LigneCurseur titre={t("settings.player.ambientBlur")} min={AMBIENT_BLUR_MIN} max={100} value={ambientBlur} unite="%" onChange={setAmbientBlur} />
         </Groupe>
-        <Toggle label={t("settings.dataSaver.toggle")} desc={t("settings.dataSaver.toggleDesc")} checked={economie} onChange={setDataSaver} />
+        <Toggle aide={<Aide id="economie" />} label={t("settings.dataSaver.toggle")} desc={t("settings.dataSaver.toggleDesc")} checked={economie} onChange={setDataSaver} />
       </Carte>
       <Fenetres>
         <LangPreferenceModal open={ouverte === "langues"} onSave={ferme} />
