@@ -15,7 +15,7 @@ import { lisEtat, type Media, type Piste } from "./etat";
  * et certains lecteurs la refusent : le champ `tele` de lib/lecteurs.json dit lesquels.
  */
 export type Cible = "chromecast" | "page";
-export type Flux = Pick<Media, "server" | "url" | "hls" | "fmp4" | "natif" | "audioLang" | "pistes" | "incrustes">;
+export type Flux = Pick<Media, "server" | "url" | "hls" | "fmp4" | "natif" | "audioLang" | "audios" | "pistes" | "incrustes">;
 
 type Server = { id: string; lang: "multi" | "vo" | "vf" };
 const LISTE = SERVERS as Server[];
@@ -88,13 +88,29 @@ const piste = (p: any): Omit<Piste, "src"> => {
 /** Les panneaux seuls en dernier : jamais pris pour les dialogues. */
 const range = (l: Piste[]) => [...l.filter((p) => !p.panneaux), ...l.filter((p) => p.panneaux)];
 
+/** Les langues du son, nommees dans la langue du site. Une seule : rien a choisir. */
+function audiosDe(langues: string[]): Flux["audios"] {
+  const l = [...new Set(langues.filter(Boolean))];
+  if (l.length < 2) return undefined;
+  const noms = new Intl.DisplayNames([document.documentElement.lang || "fr"], { type: "language" });
+  return l.map((lang) => {
+    const n = noms.of(lang) || lang;
+    return { lang, nom: n[0].toUpperCase() + n.slice(1) };
+  });
+}
+/** Frembed : francais et japonais dans le meme flux, un lecteur du site pour chacun. */
+function audiosDuMaster(texte?: string): Flux["audios"] {
+  const l = [...(texte || "").matchAll(/^#EXT-X-MEDIA:.*TYPE=AUDIO.*LANGUAGE="([^"]+)"/gm)].map((m) => ({ fra: "fr", fre: "fr", jpn: "ja" } as Record<string, string>)[m[1]] ?? m[1].slice(0, 2));
+  return audiosDe(l.filter((x) => x === "fr" || x === "ja"));
+}
+
 /** Flux que seul un lecteur HLS integre peut lire : une playlist a une langue, servie par
     tv.aniscroll.com (une tele refuse souvent un master en blob:). */
 function fluxNatif(m: NativeMaster, audioLang: string | null): string {
   return `${BASE_TELE}/airplay.m3u8?m=${b64(masterUnePiste(m, audioDeDepart(m, audioLang), true))}`;
 }
 
-export async function unLecteur(aniId: number, episode: number, server: string, signal?: AbortSignal): Promise<Flux | null> {
+export async function unLecteur(aniId: number, episode: number, server: string, signal?: AbortSignal, audio?: string): Promise<Flux | null> {
   const vf = langue(server) === "vf";
   const out = await requestSource({ server, aniId, episode, sub: vf ? "dub" : "sub" }, { signal, priority: "high" });
   if (out.kind !== "ok") return null;
@@ -110,7 +126,8 @@ export async function unLecteur(aniId: number, episode: number, server: string, 
   const s = data?.streams?.find((x: any) => x?.url && !x.localFile);
   if (s?.native) {
     const pistes = range((data.subtitles || []).map((p: any) => ({ ...piste(p), src: new URL(p.file, location.origin).href, ass: true })));
-    return { ...base, url: fluxNatif(s.native, s.audioLang || null), hls: true, natif: true, audioLang: s.audioLang || null, pistes, incrustes: false };
+    const son = audio || s.audioLang || null;
+    return { ...base, url: fluxNatif(s.native, son), hls: true, natif: true, audioLang: son, audios: audiosDe(s.native.audios.map((a: any) => a.lang)), pistes, incrustes: false };
   }
   const url = s ? playbackUrl(s, data.referer) : null;
   if (!url) return null;
@@ -126,6 +143,7 @@ export async function unLecteur(aniId: number, episode: number, server: string, 
     fmp4: serverToHost(server)?.host === "frembed",
     hls: s.isM3U8 === true || (s.isM3U8 !== false && /\.m3u8/.test(s.url)),
     audioLang: s.audioLang || null,
+    audios: audiosDuMaster(s.manifestes?.[s.url]),
     pistes,
     incrustes: !pistes.length && base.incrustes,
   };

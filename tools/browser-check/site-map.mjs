@@ -124,6 +124,9 @@ export const PANNEAUX = [
   ["Discussion plein écran", "components/watch/party/FullscreenChat.tsx", "lecture à plusieurs"],
   ["Émojis", "components/watch/party/EmojiButton.tsx", "lecture à plusieurs"],
   ["Serveur, langue, couleur", "components/settings/Reglages.tsx", "réglages"],
+  ["Vidéo de l'aperçu", "components/shared/HoverPreview/ApercuVideo.tsx", "aperçu à l'appui long"],
+  ["Aide d'un réglage", "components/settings/AideFenetre.tsx", "réglages, petit « i »"],
+  ["Fenêtres des réglages", "components/settings/Fenetres.tsx", "réglages"],
   ["Couleur libre", "components/settings/Apparence.tsx", "réglages, apparence"],
   ["Choix d'une ligne de réglage", "components/settings/Lignes.tsx", "réglages"],
 ];

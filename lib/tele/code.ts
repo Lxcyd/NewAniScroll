@@ -217,10 +217,10 @@ export const parCode: Transport = {
   volume: (v) => dis({ type: "volume", volume: v }),
   muet: () => dis({ type: "muet" }),
   vitesse: async (v) => dis({ type: "vitesse", vitesse: v }),
-  sousTitres: async (piste, exemple) => {
+  sousTitres: async (piste) => {
     if (salon) salon.piste = piste;
     range();
-    dis({ type: "sous-titres", piste, exemple, reglages: pourLaTele() });
+    dis({ type: "sous-titres", piste, reglages: pourLaTele() });
   },
   message: (m) => dis(m),
   arrete: () => {

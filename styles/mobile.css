@@ -356,6 +356,22 @@
   .as-scene-ui-left[data-kb] {
     top: var(--as-scene-top) !important;
   }
+  /* Tire au doigt (lib/mobile/useTiroir) : grand d'un coup, glisse par `transform`, coupe en bas. */
+  .as-scene-ui-left[data-tire] {
+    top: var(--as-scene-top) !important;
+    clip-path: inset(-60px 0 0 0 round 0 0 16px 16px);
+  }
+  .as-scene-ui-left[data-tire] > * {
+    will-change: transform;
+  }
+  .as-scene-ui-left[data-range]:not([data-tire], [data-kb]) {
+    top: calc(100% - var(--as-scene-menu-bottom) - var(--as-tiroir-tete, 74px)) !important;
+  }
+  /* Menu range : le profil prend la place. */
+  html[data-studio-range] {
+    --as-scene-frame-bottom: calc(var(--as-scene-H) - var(--as-scene-menu-bottom) - 84px) !important;
+    --as-scene-dock-h: calc((var(--as-scene-H) - var(--as-scene-menu-bottom) - 84px - var(--as-scene-top)) / var(--as-scene-zoom)) !important;
+  }
   .as-scene-ui-left[data-kb] {
     bottom: calc(var(--as-studio-kb, 0px) + 8px) !important;
     z-index: 40;
@@ -2423,12 +2439,11 @@ body[data-fiche-tabs] {
 }
 @media (max-width: 1023px) and (orientation: portrait) {
   .as-studio-grip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    place-items: center;
     flex: none;
-    height: 24px;
-    margin-bottom: -10px;
+    height: 22px;
+    margin-bottom: -12px;
     position: relative;
     z-index: 11;
     touch-action: none;
@@ -2436,29 +2451,12 @@ body[data-fiche-tabs] {
   .as-studio-head {
     touch-action: none;
   }
-  /* Deux traits : une fleche vers le haut (il s'etire), vers le bas une fois grand, un
-     trait plat sous le doigt. */
-  .as-studio-grip > i {
-    width: 23px;
-    height: 5px;
-    margin-inline: -1.5px;
-    border-radius: 5px;
-    background: rgb(196 198 208);
-    transform: rotate(-13deg);
-    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s;
-  }
-  .as-studio-grip > i + i {
-    transform: rotate(13deg);
-  }
-  [data-tall] .as-studio-grip > i {
-    transform: rotate(13deg);
-  }
-  [data-tall] .as-studio-grip > i + i {
-    transform: rotate(-13deg);
-  }
-  [data-tire] .as-studio-grip > i {
-    transform: none;
-    background: #fff;
+  .as-studio-grip::before {
+    content: "";
+    width: 38px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.24);
   }
   .as-studio-grip::after {
     content: "";
@@ -3014,7 +3012,59 @@ body[data-fiche-tabs] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;
 }
-/* Les lumieres ne sortent que par le haut du panneau. */
+/* LA VIDEO DE L'APERCU (HoverPreview/ApercuVideo). Meme methode que la bande-annonce de la
+   fiche : l'iframe plus grande et plus haute que l'image, puis reduite, pour que l'habillage de
+   YouTube sorte du cadre. Pas a zero avant la premiere image : Safari ne lance pas une video
+   muette qu'il croit cachee. */
+.as-apercu-video {
+  opacity: 0.01;
+  transition: opacity 0.35s;
+}
+.as-apercu-video[data-vue] {
+  opacity: 1;
+}
+.as-apercu-video iframe,
+.as-apercu-copie iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 0;
+  width: calc(100% * var(--fois) * var(--zoom, 1));
+  height: calc(300% * var(--fois) * var(--zoom, 1));
+  max-width: none;
+  transform: scale(calc(1.01 / var(--fois))) translate(-50%, -50%);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* Rien a voir encore : Safari n'en dessine qu'un timbre (cf. .as-trailer-fente). */
+.as-apercu-video:not([data-vue]) {
+  clip: rect(90px, 200px, 110px, 170px);
+}
+/* Panneau ferme : le lecteur reste en vie, tout petit. */
+.as-sheet-garde .as-apercu-video iframe,
+.as-sheet-garde .as-apercu-copie iframe {
+  width: 320px;
+  height: 200px;
+  transform: none;
+}
+.as-apercu-image > .as-apercu-temoin {
+  inset: auto 0 4px 12px;
+  z-index: 22;
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.75);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.as-apercu-lancer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+/* Les lumieres ne sortent que par le haut du panneau. L'image entiere y est tassee, sinon seul
+   son bord haut, souvent noir, eclairerait. */
 .as-apercu-lumiere {
   position: absolute;
   inset: 0 0 auto;
@@ -3023,6 +3073,35 @@ body[data-fiche-tabs] {
   max-height: 42dvh;
   pointer-events: none;
   clip-path: inset(-200px 0 calc(100% - 24px) 0);
+}
+.as-apercu-halo {
+  position: absolute;
+  inset: 0;
+  filter: blur(30px) saturate(1.8);
+  opacity: 0.85;
+}
+.as-apercu-halo > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  overflow: hidden;
+  transform: translateY(-34px) scaleY(0.42);
+  transform-origin: 50% 0;
+}
+.as-apercu-halo > img {
+  transition: opacity 0.4s;
+}
+.as-apercu-halo > img[data-cede] {
+  opacity: 0;
+}
+.as-apercu-copie {
+  opacity: 0.01;
+  transition: opacity 0.4s;
+}
+.as-apercu-copie[data-vue] {
+  opacity: 1;
 }
 /* Animes en cours : le calque du retard prenait le doigt, la rangee ne defilait
    plus depuis le milieu des cartes. */

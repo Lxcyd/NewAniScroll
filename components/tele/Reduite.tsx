@@ -6,11 +6,8 @@ import { useInfos, voisin } from "@/lib/tele/infos";
 import { agrandis, bascule, estVF, va } from "@/lib/tele/seance";
 import { Icone } from "./icones";
 
-/** La telecommande reduite : image FIXE de l'episode, jamais la video. Sur PC, une carte
-    qu'on deplace et qui retient sa place ; au doigt, une barre au-dessus des onglets qu'on
-    tire vers le haut pour agrandir. */
-const PLACE = "aniscroll.tele.place";
-const MARGE = 8;
+/** La telecommande reduite : image FIXE de l'episode, jamais la video. Au doigt, on la tire
+    vers le haut pour agrandir ; a la souris elle ne bouge pas (Luc, 26/12/2026). */
 const BTN = "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/[0.1] disabled:pointer-events-none disabled:opacity-30";
 
 export default function Reduite() {
@@ -23,37 +20,13 @@ export default function Reduite() {
   const part = useTele((e) => (e.duree > 0 ? Math.round((e.temps / e.duree) * 1000) / 10 : 0));
   const infos = useInfos(media?.aniId, !!media && estVF(media.server));
   const carte = useRef<HTMLDivElement>(null);
-  const tenue = useRef<{ x: number; y: number; gx: number; gy: number; bouge: boolean; dy: number } | null>(null);
+  const tenue = useRef<{ x: number; y: number; bouge: boolean; dy: number } | null>(null);
   const glisse = useRef(false);
 
   useEffect(() => {
     document.body.classList.add("has-tele");
     return () => document.body.classList.remove("has-tele");
   }, []);
-
-  const met = (x: number, y: number) => {
-    const c = carte.current!;
-    const px = Math.min(innerWidth - c.offsetWidth - MARGE, Math.max(MARGE, x));
-    const py = Math.min(innerHeight - c.offsetHeight - MARGE, Math.max(MARGE, y));
-    c.style.left = `${px}px`;
-    c.style.top = `${py}px`;
-    c.style.bottom = "auto";
-    return [px, py];
-  };
-  useEffect(() => {
-    if (touch) return;
-    const remet = () => {
-      try {
-        const p = JSON.parse(localStorage.getItem(PLACE) || "null");
-        if (p) met(p[0] * innerWidth, p[1] * innerHeight);
-      } catch {
-        /* place illisible : le coin d'office */
-      }
-    };
-    remet();
-    window.addEventListener("resize", remet);
-    return () => window.removeEventListener("resize", remet);
-  }, [touch]);
 
   const suit = (e: PointerEvent) => {
     const d = tenue.current;
@@ -64,7 +37,6 @@ export default function Reduite() {
       d.bouge = true;
       glisse.current = true;
     }
-    if (!touch) return void met(e.clientX - d.gx, e.clientY - d.gy);
     // Elle suit le doigt ; c'est le lacher qui agrandit (fin), jamais le milieu du geste.
     d.dy = Math.min(0, e.clientY - d.y);
     c.style.transform = `translateY(${d.dy * 0.5}px)`;
@@ -90,17 +62,8 @@ export default function Reduite() {
     const d = tenue.current;
     tenue.current = null;
     if (!d?.bouge || !carte.current) return;
-    if (touch) {
-      carte.current.style.transform = "";
-      if (d.dy < -36) agrandis(true);
-      return;
-    }
-    const r = carte.current.getBoundingClientRect();
-    try {
-      localStorage.setItem(PLACE, JSON.stringify([r.left / innerWidth, r.top / innerHeight]));
-    } catch {
-      /* stockage refuse */
-    }
+    carte.current.style.transform = "";
+    if (d.dy < -36) agrandis(true);
   };
   return (
     <div
@@ -110,9 +73,8 @@ export default function Reduite() {
       className="as-tele-mini text-white"
       onPointerDown={(e) => {
         glisse.current = false;
-        if (e.button) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        tenue.current = { x: e.clientX, y: e.clientY, gx: e.clientX - r.left, gy: e.clientY - r.top, bouge: false, dy: 0 };
+        if (e.button || !touch) return;
+        tenue.current = { x: e.clientX, y: e.clientY, bouge: false, dy: 0 };
         ecoute();
       }}
       // Un deplacement n'est pas un appui.

@@ -2,6 +2,21 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-27 — Aperçu : le son dès le départ, les lumières qui suivent ; studio à trois positions
+
+- **Toujours muet au lancement** (Luc). Safari accorde le son à UN élément vidéo, après un appui, pour toute sa vie (WebKit,
+  `removeBehaviorRestrictionsAfterFirstUserGesture`). Un lecteur neuf à chaque appui long repartait sans droit. Un seul
+  maintenant (`HoverPreview/ApercuVideo.tsx`), gardé dans le panneau caché, qui change de vidéo par `loadVideoById`. Le
+  premier appui du visiteur le fait jouer un instant sans son. Vérifié dans Chrome : même `<video>` d'un titre à l'autre,
+  premier `play` muet et dans l'appui. Pas Vidstack ici : il recharge l'iframe.
+- **Lumières** : la copie est gardée aussi. Le filet `trailerSobre` les coupait 14 jours après une page tuée : plus maintenant.
+  L'image fixe et la copie partagent UN flou ; en deux calques, la couleur de l'image restait dessous.
+- **Ligne témoin** sous la vidéo, dev seulement (`TEMOIN`) : à retirer quand Luc a confirmé sur l'iPhone.
+- **Studio** : poignée d'avant remise. Trois positions, dont rangé en bas (le profil s'allonge). Pendant le geste le menu ne
+  change plus de taille, il glisse ; avant, tout était recalculé à chaque image. Plantage non reproduit dans Chrome.
+- **Piège de banc** : Chrome simulé en densité 2 dessine mal une iframe née cachée (vidéo noire dans un coin).
+  `--force-device-scale-factor=2` montre la vérité. Et « la vidéo joue » ne dit pas qu'on la voit : regarder la photo.
+
 ## 2026-12-26 — Douze retouches de Luc
 
 - **SNK ouvert en VOSTFR avec un compte réglé sur VF.** Deux causes. `lang_pref_order` n'a pas le préfixe `aniscroll:` : il

@@ -1,6 +1,9 @@
 /** Les pictogrammes de la telecommande, traces au meme trait. */
 const TRACES = {
   tele: "M3 5h18v12H3zM8 21h8",
+  telecommande: "M9 2.500h6a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM12 7.500m-1.800 0a1.800 1.800 0 1 0 3.600 0a1.800 1.800 0 1 0-3.600 0M10.200 13.500h.01M13.800 13.500h.01M10.200 17h.01M13.800 17h.01",
+  audio: "M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3",
+  auto: "M13 3L5.500 13.500H12L11 21l7.500-10.500H12z",
   reduire: "M6 9l6 6 6-6",
   agrandir: "M6 15l6-6 6 6",
   arreter: "M7 7h10v10H7z",

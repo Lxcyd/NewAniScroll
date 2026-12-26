@@ -5,6 +5,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: Karla, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; cursor: none; }
 #v { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
+#attente { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.fige #attente { display: block; }
+/* L'image du saut est la : pas de roue par-dessus. */
+.fige.patiente #charge { display: none; }
 #st { position: absolute; left: 5%; right: 5%; text-align: center; font-weight: 700; line-height: 1.28; pointer-events: none; }
 #st span { display: inline-block; white-space: pre-line; padding: 0 .3em; }
 #accueil { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0e0e16; text-align: center; padding: 12vh 8vw 0; display: none; }
@@ -52,7 +56,56 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #etat, #son { position: absolute; top: 5%; left: 5%; right: 5%; text-align: center; font-size: 3.2vh; font-weight: 700; display: none; }
 #etat span, #son span { display: inline-block; padding: 1.2vh 2.4vh; border-radius: 99px; background: rgba(0, 0, 0, .75); }
 #son span { background: #fff; color: #0e0e16; }
-/* Une image fixe finit par marquer l'ecran : elle s'assombrit et le nom se promene. */
-#veille { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, .93); display: none; }
-.veille #veille { display: block; }
-#veille span { position: absolute; font-size: 4vh; opacity: .45; transition: top 3s, left 3s; }
+/* Connexion : des rais de lumiere montent, se referment en un trait, le nom en sort, puis l'ecran
+   s'ouvre en deux sur l'episode. Rien que des deplacements et des fondus : une cle de 2015 doit suivre. */
+#intro { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; color: #f8607b; }
+.intro #intro { display: block; }
+.volet { position: absolute; top: 0; left: 0; width: 100%; height: 50.2%; background: #0b0b12; }
+.volet.bas { top: auto; bottom: 0; }
+#lueur { position: absolute; top: 50%; left: 50%; width: 130vh; height: 80vh; margin: -40vh 0 0 -65vh; opacity: 0; background: radial-gradient(closest-side, currentColor, transparent); animation: lueur 1.2s .6s ease-out both, souffle 3.2s 2.4s ease-in-out infinite; }
+#rais { position: absolute; top: 0; left: 15%; width: 70%; height: 100%; animation: replie .38s .62s cubic-bezier(.7,0,.3,1) both; }
+#rais i { position: absolute; top: 0; width: 2.2%; height: 100%; background: linear-gradient(transparent, currentColor 38%, #fff 50%, currentColor 62%, transparent); transform: scaleY(0); animation: monte .5s cubic-bezier(.2,.7,.2,1) both; }
+#rais i:nth-child(1){left:0.00%;animation-delay:0.280s;opacity:0.45}
+#rais i:nth-child(2){left:4.75%;animation-delay:0.252s;opacity:0.51}
+#rais i:nth-child(3){left:9.50%;animation-delay:0.224s;opacity:0.56}
+#rais i:nth-child(4){left:14.25%;animation-delay:0.196s;opacity:0.61}
+#rais i:nth-child(5){left:19.00%;animation-delay:0.168s;opacity:0.67}
+#rais i:nth-child(6){left:23.75%;animation-delay:0.140s;opacity:0.72}
+#rais i:nth-child(7){left:28.50%;animation-delay:0.112s;opacity:0.78}
+#rais i:nth-child(8){left:33.25%;animation-delay:0.084s;opacity:0.83}
+#rais i:nth-child(9){left:38.00%;animation-delay:0.056s;opacity:0.89}
+#rais i:nth-child(10){left:42.75%;animation-delay:0.028s;opacity:0.94}
+#rais i:nth-child(11){left:47.50%;animation-delay:0.000s;opacity:1.00}
+#rais i:nth-child(12){left:52.25%;animation-delay:0.028s;opacity:0.94}
+#rais i:nth-child(13){left:57.00%;animation-delay:0.056s;opacity:0.89}
+#rais i:nth-child(14){left:61.75%;animation-delay:0.084s;opacity:0.83}
+#rais i:nth-child(15){left:66.50%;animation-delay:0.112s;opacity:0.78}
+#rais i:nth-child(16){left:71.25%;animation-delay:0.140s;opacity:0.72}
+#rais i:nth-child(17){left:76.00%;animation-delay:0.168s;opacity:0.67}
+#rais i:nth-child(18){left:80.75%;animation-delay:0.196s;opacity:0.61}
+#rais i:nth-child(19){left:85.50%;animation-delay:0.224s;opacity:0.56}
+#rais i:nth-child(20){left:90.25%;animation-delay:0.252s;opacity:0.51}
+#rais i:nth-child(21){left:95.00%;animation-delay:0.280s;opacity:0.45}
+#trait { position: absolute; top: 59%; left: 50%; width: 62vh; height: .7vh; margin-left: -31vh; border-radius: 9vh; background: currentColor; transform: scaleX(0); animation: trait .7s 1.15s cubic-bezier(.2,.8,.2,1) both; }
+#nom { position: absolute; top: 50%; left: 0; width: 100%; margin-top: -10vh; text-align: center; white-space: nowrap; font: 600 16vh/1.1 Outfit, Karla, sans-serif; letter-spacing: -.02em; color: #fff; animation: approche 2.6s .7s cubic-bezier(.2,.7,.2,1) both; }
+#nom span { display: inline-block; opacity: 0; transform: translateY(7vh) scale(.7); animation: lettre .55s cubic-bezier(.2,1.3,.4,1) both; }
+#nom span:nth-child(1){animation-delay:0.720s}
+#nom span:nth-child(2){animation-delay:0.765s}
+#nom span:nth-child(3){animation-delay:0.810s}
+#nom span:nth-child(4){animation-delay:0.855s}
+#nom span:nth-child(5){animation-delay:0.900s}
+#nom span:nth-child(6){animation-delay:0.945s}
+#nom span:nth-child(7){animation-delay:0.990s}
+#nom span:nth-child(8){animation-delay:1.035s}
+#nom span:nth-child(9){animation-delay:1.080s}
+@keyframes monte { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes replie { to { transform: scaleY(.004); opacity: 0; } }
+@keyframes lueur { from { opacity: 0; transform: scale(.3); } to { opacity: .34; transform: scale(1); } }
+@keyframes souffle { 50% { opacity: .2; transform: scale(1.12); } }
+@keyframes lettre { from { opacity: 0; transform: translateY(7vh) scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes approche { from { transform: scale(.94); } to { transform: scale(1); } }
+@keyframes trait { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ouvre .volet { transform: translateY(-101%); transition: transform .65s cubic-bezier(.7,0,.2,1); }
+.ouvre .volet.bas { transform: translateY(101%); }
+.ouvre #nom, .ouvre #lueur, .ouvre #trait { opacity: 0; transition: opacity .3s; animation-play-state: paused; }
+.ouvre #lueur { animation: none; }

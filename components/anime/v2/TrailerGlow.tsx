@@ -18,7 +18,7 @@ import type { MediaPlayerInstance } from "@vidstack/react";
  *
  * Le parent ne la monte pas sous Economie de donnees, ni au doigt sur la fiche (24/12/2026) :
  * deux lecteurs YouTube, c'etait trop pour Safari, qui fermait la page ; la vignette y eclaire
- * seule. L'apercu a l'appui long la monte (26/12/2026, Luc), bien moins agrandie (`echelle`). En plein ecran elle reste calee, pour ne pas changer a la sortie.
+ * seule. L'apercu a l'appui long a la sienne (ApercuVideo). En plein ecran elle reste calee, pour ne pas changer a la sortie.
  *
  * 17/12/2026 : essaye entre-temps, le moteur de la page de lecture
  * (AmbilightEngine) ne peut projeter que les 3 images publiques de YouTube —
@@ -70,7 +70,6 @@ export default function TrailerGlow({
   montrer,
   allume,
   zoom,
-  echelle = SCALE,
   playerRef,
 }: {
   ytId: string;
@@ -94,8 +93,6 @@ export default function TrailerGlow({
    */
   allume: boolean;
   zoom: number;
-  /** De combien l'iframe est montee en grand puis reduite. */
-  echelle?: number;
   playerRef: MutableRefObject<MediaPlayerInstance | null>;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -350,11 +347,11 @@ export default function TrailerGlow({
             style={{
               position: "absolute",
               border: 0,
-              width: `${echelle * zoom * 100}%`,
-              height: `${echelle * zoom * 100}%`,
+              width: `${SCALE * zoom * 100}%`,
+              height: `${SCALE * zoom * 100}%`,
               left: `${(-(zoom - 1) / 2) * 100}%`,
               top: `${(-(zoom - 1) / 2) * 100}%`,
-              transform: `scale(${1 / echelle})`,
+              transform: `scale(${1 / SCALE})`,
               transformOrigin: "0 0",
               pointerEvents: "none",
             }}

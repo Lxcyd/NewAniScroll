@@ -81,7 +81,7 @@ export default function ChoixTele() {
               autoCorrect="off"
               spellCheck={false}
               aria-invalid={!!refus}
-              className="h-14 w-full rounded-xl bg-black/30 text-center font-outfit text-[26px] font-semibold tracking-[0.3em] outline-none ring-1 ring-white/15 focus:ring-white/60"
+              className="h-14 w-full rounded-xl bg-black/30 text-center font-outfit text-[26px] font-semibold tracking-[0.3em] outline-none ring-1 ring-white/20 focus:ring-white/60"
             />
           </label>
           {refus && <p role="alert" className="text-[14px] text-[#ff8296]">{t(`tele.code_${refus}`)}</p>}

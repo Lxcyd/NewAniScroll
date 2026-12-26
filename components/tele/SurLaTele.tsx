@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { enConnexion, useTele } from "@/lib/tele/etat";
 import { agrandis, arrete } from "@/lib/tele/seance";
+import { loadHlsLibrary } from "@/lib/watch/playerCode";
 import { Icone } from "./icones";
 
 /** Pose sur le lecteur de la page pendant une diffusion : la video d'ici est en pause. */
@@ -9,7 +10,7 @@ export default function SurLaTele({ image, memeEpisode, onDiffuse, onIci }: { im
   const appareil = useTele((e) => e.appareil);
   const attend = useTele(enConnexion);
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center overflow-hidden rounded-[inherit] bg-[#0e0e16] text-white">
+    <div className="absolute inset-0 z-20 grid place-items-center overflow-hidden rounded-card bg-[#0e0e16] text-white">
       {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
       <div className="relative flex flex-col items-center gap-3 px-4 text-center">
         <Icone nom="tele" taille={34} />
@@ -20,7 +21,8 @@ export default function SurLaTele({ image, memeEpisode, onDiffuse, onIci }: { im
               {t("common.cancel")}
             </button>
           ) : (<>
-          <button type="button" onClick={memeEpisode ? () => agrandis(true) : onDiffuse} className="min-h-[42px] rounded-full bg-white px-5 text-[#0e0e16] hover:bg-white/90">
+          <button type="button" onClick={memeEpisode ? () => agrandis(true) : onDiffuse} onPointerEnter={() => void loadHlsLibrary().catch(() => {})} className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white pl-4 pr-5 text-[#0e0e16] hover:bg-white/90">
+            <Icone nom={memeEpisode ? "telecommande" : "tele"} taille={19} />
             {t(memeEpisode ? "tele.openRemote" : "tele.castThis")}
           </button>
           <button type="button" onClick={onIci} className="min-h-[42px] rounded-full bg-white/[0.14] px-5 hover:bg-white/[0.22]">

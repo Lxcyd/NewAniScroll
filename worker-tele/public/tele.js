@@ -12,14 +12,14 @@
     t1: "Sur votre téléphone ou votre ordinateur, ouvrez un épisode sur aniscroll.com,\nappuyez sur Diffuser, puis entrez ce code :",
     t2: "Le code change toutes les 10 minutes.",
     pret: "C'est connecté.\nChoisissez un épisode sur votre téléphone.",
-    morceaux: { op: "Intro", ed: "Outro", recap: "Récap", episode: "Épisode" }, exemple: "Exemple de sous-titre", ok: "Appuyez sur OK pour le son", perdu: "Connexion perdue, nouvel essai…",
+    morceaux: { op: "Intro", ed: "Outro", recap: "Récap", episode: "Épisode" }, ok: "Appuyez sur OK pour le son", perdu: "Connexion perdue, nouvel essai…",
     vieux: "Le navigateur de cette télé est trop ancien pour lire les vidéos d'AniScroll.",
     panne: "Impossible d'obtenir un code. Nouvel essai…"
   } : {
     t1: "On your phone or computer, open an episode on aniscroll.com,\npress Cast, then enter this code:",
     t2: "The code changes every 10 minutes.",
     pret: "Connected.\nPick an episode on your phone.",
-    morceaux: { op: "Intro", ed: "Outro", recap: "Recap", episode: "Episode" }, exemple: "Sample subtitle", ok: "Press OK for sound", perdu: "Connection lost, retrying…",
+    morceaux: { op: "Intro", ed: "Outro", recap: "Recap", episode: "Episode" }, ok: "Press OK for sound", perdu: "Connection lost, retrying…",
     vieux: "This TV's browser is too old to play AniScroll videos.",
     panne: "Couldn't get a code. Retrying…"
   };
@@ -33,7 +33,7 @@
 
   /* ── Sous-titres : dessines par nous, donc a la bonne taille sur toute tele ── */
   var R = { taille: 100, couleur: "#FFFFFF", fond: false, couleurFond: "#000000", opaciteFond: 0.8, police: "sans-serif", position: 92, decalage: 0, accent: "" };
-  var repliques = [], affiche = "", demande = 0, pisteLa = "", exemple = 0;
+  var repliques = [], affiche = "", demande = 0, pisteLa = "";
   function secondes(h) {
     var p = h.replace(",", ".").split(":"), n = 0;
     for (var i = 0; i < p.length; i++) n = n * 60 + parseFloat(p[i]);
@@ -85,7 +85,6 @@
     var t = v.currentTime - R.decalage, bas = [], haut = false;
     for (var i = 0; i < repliques.length; i++) if (t >= repliques[i].a && t < repliques[i].b) { bas.push(repliques[i].t); haut = haut || repliques[i].haut; }
     var texte = bas.join("\n");
-    if (!texte && pisteLa && Date.now() < exemple) texte = T.exemple;
     if (texte !== affiche) {
       affiche = texte; st.innerHTML = "";
       if (texte) { var s = document.createElement("span"); s.textContent = texte; st.appendChild(s); }
@@ -118,7 +117,7 @@
     if (!/^#[0-9a-f]{6}$/i.test(R.accent) || R.accent === teinteLa) return;
     teinteLa = R.accent;
     var e = $("teinte") || document.head.appendChild(document.createElement("style"));
-    e.id = "teinte"; e.textContent = ".marque{color:" + eclaircis(R.accent) + "}#rail i{background:" + eclaircis(R.accent) + "}";
+    e.id = "teinte"; e.textContent = ".marque,#intro{color:" + eclaircis(R.accent) + "}#rail i{background:" + eclaircis(R.accent) + "}";
   }
 
   /* ── Habillage ── */
@@ -155,15 +154,19 @@
     $("ici").textContent = heure(t) + (nom ? " · " + nom : ""); $("duree").textContent = d ? heure(d) : "";
   }
   setInterval(function () { if (corps.classList.contains("montre")) peins(); }, 250);
-  /* Anti-marquage : 4 minutes sans mouvement a l'ecran. */
-  var calme = Date.now();
-  function bouge() { calme = Date.now(); corps.classList.remove("veille"); }
-  setInterval(function () {
-    if (media && !v.paused) return bouge();
-    if (Date.now() - calme < 240000) return;
-    corps.classList.add("veille");
-    var s = $("veille").firstChild.style; s.top = 8 + Math.random() * 78 + "%"; s.left = 5 + Math.random() * 68 + "%";
-  }, 15000);
+  /* ── Connexion : l'animation (Luc, 26/12/2026). L'episode charge dessous ; elle s'ouvre des qu'il
+        joue, jamais avant d'avoir ete vue, et n'attend pas plus de 12 s. Pas de veille : la pause reste. ── */
+  var introA = 0;
+  function intro() {
+    if (introA) return;
+    introA = Date.now(); corps.classList.add("intro");
+    var fin = setInterval(function () {
+      var t = Date.now() - introA, joue = media && !corps.classList.contains("charge");
+      if (t < 2500 || (!joue && t < (media ? 12000 : 5000))) return;
+      clearInterval(fin); corps.classList.add("ouvre");
+      setTimeout(function () { corps.classList.remove("intro"); corps.classList.remove("ouvre"); }, 700);
+    }, 60);
+  }
   function couverture(u) {
     var la = /^https:\/\/[^"\\]+$/.test(u || "");
     if (la) $("cover").src = u; else $("cover").removeAttribute("src");
@@ -173,14 +176,12 @@
   function sousTitres(m) {
     regle(m.reglages || {});
     if (media && m.piste !== undefined) { media.piste = m.piste; chargePiste(media.pistes && media.pistes[m.piste]); }
-    // Personne ne parle : une phrase d'exemple, sinon le reglage ne se verrait pas.
-    if (m.exemple) exemple = Date.now() + 2000;
     dessine();
   }
   function nouvelEpisode(m, piste) {
     if (!media || media.aniId !== m.aniId) couverture(m.cover); else if (m.cover) couverture(m.cover);
-    pisteLa = null; exemple = 0; // null : un nouvel episode sans piste efface bien l'ancienne
-    media = m; bouge();
+    pisteLa = null; // null : un nouvel episode sans piste efface bien l'ancienne
+    media = m;
     corps.classList.remove("attente"); corps.classList.remove("pause"); corps.classList.remove("patiente"); corps.classList.add("charge");
     morceaux = []; barre = ""; dit("etat", "");
     $("affiche").style.backgroundImage = /^https:\/\/[^"\\]+$/.test(m.image || "") ? 'url("' + m.image + '")' : "none";
@@ -189,17 +190,27 @@
     montre(true); peins();
   }
   function lit() { corps.classList.remove("charge"); corps.classList.remove("patiente"); corps.classList.remove("pause"); }
-  v.addEventListener("playing", function () { dit("etat", ""); lit(); montre(); bouge(); });
+  v.addEventListener("playing", function () { dit("etat", ""); lit(); montre(); });
   v.addEventListener("waiting", function () { if (media && !corps.classList.contains("charge")) corps.classList.add("patiente"); });
   v.addEventListener("seeking", function () { if (media) montre(true); });
   v.addEventListener("seeked", function () { corps.classList.remove("patiente"); if (!v.paused) montre(); });
-  v.addEventListener("pause", function () { if (media && !v.ended && !corps.classList.contains("charge")) corps.classList.add("pause"); montre(true); bouge(); });
+  v.addEventListener("pause", function () { if (media && !v.ended && !corps.classList.contains("charge")) corps.classList.add("pause"); montre(true); });
   /* Filet : une video qui avance n'est jamais cachee par l'accueil ni par le chargement. */
   var heureAvant = 0;
   v.addEventListener("timeupdate", function () {
     if (media && !v.paused && !v.seeking && v.currentTime > heureAvant && heureAvant > 0) { corps.classList.remove("attente"); lit(); }
     heureAvant = v.currentTime;
   });
+
+  /* Un saut demande 1 a 4 s a une vieille cle. L'apercu du site y est deja : il envoie son image,
+     montree jusqu'a celle de la video. */
+  function imageDuSaut(m, vue) {
+    if (!media || !v.seeking || Math.abs(v.currentTime - m.temps) > 1.5 || !/^data:image\/(?:jpeg|webp);base64,[\w+\/=]+$/.test(m.image || "")) return;
+    var i = $("attente"); i.onload = function () {
+      if (v.seeking) { corps.classList.add("fige"); if (vue) vue(); }
+    }; i.src = m.image;
+  }
+  ["seeked", "playing", "emptied", "error"].forEach(function (n) { v.addEventListener(n, function () { corps.classList.remove("fige"); }); });
 
   /* Images perdues toutes les 5 s. Peu d'images dessinees ici : l'ordinateur envoie le fichier. */
   function mesure(envoie) {
@@ -216,17 +227,81 @@
     }, 5000);
   }
 
+  var attente = null;
+  function avecHls(f) {
+    if (window.Hls) return f(window.Hls);
+    if (attente) return attente.push(f);
+    attente = [f];
+    var s = document.createElement("script"); s.src = "/hls.min.js";
+    s.onload = s.onerror = function () { var l = attente; attente = null; l.forEach(function (g) { g(window.Hls); }); };
+    document.head.appendChild(s);
+  }
+
   if (CAST) return recepteurGoogle();
   return parCode();
 
   /* ══ 1. Chromecast ══ */
   function recepteurGoogle() {
-    corps.classList.add("lie");
+    corps.classList.add("lie"); intro(); avecHls(function () {});
     var s = document.createElement("script");
     s.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
     s.onload = function () {
       var f = cast.framework, ctx = f.CastReceiverContext.getInstance(), pm = ctx.getPlayerManager();
       var CANAL = "urn:x-cast:com.aniscroll.tele";
+      /* ── NOTRE LECTEUR HLS, a la place de celui de Google (26/12/2026) : il garde ce qui est passe,
+         se place dans ce qui est deja charge sans rien redemander, et attend entre deux refus de
+         megaplay. Google ne voit qu'un fichier simple ; quand il le donne a la balise, on y branche hls.js. ── */
+      var src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src"), hls = null, voulu = null, erreurHls = "";
+      function allege() { if (hls && hls.levels && hls.levels.length > 1 && !hls.autoLevelEnabled) hls.loadLevel = -1; }
+      function coupeHls() { if (hls) { hls.destroy(); hls = null; } }
+      Object.defineProperty(v, "src", {
+        configurable: true,
+        get: function () { return src.get.call(v); },
+        set: function (u) {
+          if (voulu && u === voulu.adresse) { var q = voulu; coupeHls(); return void setTimeout(function () { if (voulu === q) branche(q); }, 0); }
+          if (!/^blob:/.test(u)) coupeHls();
+          src.set.call(v, u);
+        }
+      });
+      function branche(q) {
+        avecHls(function (Hls) {
+          if (voulu !== q) return;
+          function Listes(c) {
+            var l = new Hls.DefaultConfig.loader(c), load = l.load.bind(l);
+            l.load = function (x, r, s) {
+              var ok = s.onSuccess;
+              s.onSuccess = function (d, a, b, n) { if (typeof d.data === "string") d.data = recrit(d.data); ok(d, a, b, n); };
+              load(x, r, s);
+            };
+            return l;
+          }
+          var debit = debitDeDepart(), reprises = 0;
+          var patience = { maxTimeToFirstByteMs: 12000, maxLoadTimeMs: 60000, timeoutRetry: { maxNumRetry: 2, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 7, retryDelayMs: 350, maxRetryDelayMs: 3000, backoff: "exponential" } };
+          var reglages = { startPosition: q.temps > 0 ? q.temps : -1, maxBufferLength: 30, maxMaxBufferLength: 40, backBufferLength: 30, abrEwmaDefaultEstimate: debit, abrEwmaDefaultEstimateMax: 2e7, testBandwidth: false, enableWorker: true, progressive: true, calme: 7, pLoader: Listes, fragLoadPolicy: { default: patience }, subtitleTrackController: undefined, subtitleStreamController: undefined, timelineController: undefined };
+          for (var k in q.essai) reglages[k] = q.essai[k]; // chrono.mjs compare des reglages
+          hls = new Hls(reglages);
+          /* La meilleure image, tenue : l'estimation de debit se trompe sur les morceaux lus au fil de l'eau.
+             L'automatique ne reprend que si l'image a manque (`allege`). */
+          if (debit > 1e6) hls.on(Hls.Events.MANIFEST_PARSED, function () { hls.loadLevel = hls.levels.length - 1; });
+          /* Preparer la suite pendant les premieres secondes fige l'image : l'avance vient ensuite. */
+          if (reglages.calme) { var plein = reglages.maxBufferLength; hls.config.maxBufferLength = reglages.calme; v.addEventListener("playing", function apres() { v.removeEventListener("playing", apres); setTimeout(function () { if (moi === hls) hls.config.maxBufferLength = plein; }, 3500); }); }
+          var moi = hls;
+          hls.on(Hls.Events.ERROR, function (_, d) {
+            if (d.fatal || d.details !== "bufferStalledError") erreurHls = d.details + (d.response ? " " + d.response.code : "");
+            if (!d.fatal || moi !== hls) return;
+            if (d.type === "mediaError" && reprises++ < 2) return hls.recoverMediaError();
+            coupeHls(); src.set.call(v, "data:video/mp4,"); // Google voit l'echec, le site change de lecteur
+          });
+          /* La nouvelle source annule une lecture deja demandee : on la redemande. */
+          var jouait = !v.paused;
+          hls.loadSource(q.url); hls.attachMedia(v);
+          if (jouait) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+        });
+      }
+      function debitDeDepart() { var f = 0; try { f = +localStorage.getItem("figee") || 0; } catch (e) { f = 0; } return Date.now() - f < 864e5 ? 7e5 : 2e7; }
+      /* Megaplay annonce un niveau H.264 5.0 : un vieux Chromecast le refuse sans essayer, alors
+         que l'image (1080p, 2 Mbit/s) tient dans le 4.1. On annonce 4.1. */
+      function recrit(t) { return unePiste(t).replace(/avc1\.6400(32|33|34)/gi, "avc1.640029"); }
       pm.setMediaElement(v);
       /* On part dans la meilleure image (une seconde de plus que le 480p, mesure le 26/12/2026),
          sauf si l'image s'est figee ici depuis moins d'un jour : depart leger, puis elle monte. */
@@ -242,16 +317,13 @@
           .map(function (x) { return x.replace(/,SUBTITLES="[^"]*"/, ""); }).join("\n");
       }
       function lecture() {
-        var figee = 0; try { figee = +localStorage.getItem("figee") || 0; } catch (e) { figee = 0; }
-        var c = new f.PlaybackConfig(), debit = Date.now() - figee < 864e5 ? 7e5 : 2e7;
+        var c = new f.PlaybackConfig(), debit = debitDeDepart();
         c.initialBandwidth = debit;
         c.shakaConfig = { abr: { defaultBandwidthEstimate: debit }, streaming: { bufferingGoal: 30, retryParameters: { maxAttempts: 5, baseDelay: 700, backoffFactor: 1.6 } } };
         /* Megaplay refuse par moments (429, trop de demandes) : deux essais de plus. Pas davantage :
            quand la tele abandonne, le site passe a un autre lecteur, a la meme seconde. */
         c.segmentRequestRetryLimit = 5;
-        /* Megaplay annonce un niveau H.264 5.0 : un vieux Chromecast le refuse sans essayer, alors
-           que l'image (1080p, 2 Mbit/s) tient dans le 4.1. On annonce 4.1. */
-        c.manifestHandler = function (t) { return typeof t === "string" ? unePiste(t).replace(/avc1\.6400(32|33|34)/gi, "avc1.640029") : t; };
+        c.manifestHandler = function (t) { return typeof t === "string" ? recrit(t) : t; };
         return c;
       }
       var saut = 0;
@@ -259,7 +331,7 @@
       v.addEventListener("waiting", function () {
         if (!media || v.currentTime < 5 || Date.now() - saut < 15000 || corps.classList.contains("charge")) return;
         var t = v.currentTime;
-        setTimeout(function () { if (media && !v.paused && v.currentTime === t && Date.now() - saut > 15000) try { localStorage.setItem("figee", Date.now()); } catch (x) { /* sans stockage */ } }, 1500);
+        setTimeout(function () { if (media && !v.paused && v.currentTime === t && Date.now() - saut > 15000) { allege(); try { localStorage.setItem("figee", Date.now()); } catch (x) { /* sans stockage */ } } }, 1500);
       });
       function dis(m) { try { ctx.sendCustomMessage(CANAL, undefined, m); } catch (e) { /* plus personne */ } }
       function presente() {
@@ -301,12 +373,20 @@
         var a = 0, i; for (i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5) a = v.buffered.end(i) - v.currentTime;
         suivi.push(v.videoHeight + "/" + Math.round(a)); if (suivi.length > 30) suivi.shift();
       }, 5000);
+      /* Chaque arret de l'image de plus de 200 ms, une fois partie : seconde de l'episode + duree. */
+      var gels = [], perdues = null, arret = 0, vu = -1;
+      setInterval(function () {
+        var t = v.currentTime, n = performance.now();
+        if (!media || v.paused || v.seeking || corps.classList.contains("charge")) { arret = 0; vu = t; return; }
+        if (t !== vu) { if (arret && n - arret > 200 && gels.length < 20) gels.push(t.toFixed(1) + "+" + Math.round(n - arret)); arret = 0; vu = t; } else if (!arret) arret = n;
+      }, 50);
       /* Pour tools/tele/chrono.mjs : ce que la tele montre et ce qu'elle a telecharge. */
       function diag() {
         var l = performance.getEntriesByType("resource").filter(function (e) { return e.startTime >= debut - 50; }).slice(-16).map(function (e) {
           return e.name.split("?")[0].split("/").pop().slice(-22) + " " + Math.round(e.startTime - debut) + "+" + Math.round(e.duration);
         });
-        dis({ type: "diag", shaka: window.shaka && shaka.Player && shaka.Player.version, ts: !!window.MediaSource && MediaSource.isTypeSupported('video/mp2t; codecs="avc1.640028,mp4a.40.2"'), ecran: corps.className, media: !!media, sousTitre: affiche, taille: st.style.fontSize, images: images, suivi: suivi, heure: +v.currentTime.toFixed(1), pret: v.readyState, avance: plages(), maintenant: Math.round(performance.now() - debut), reseau: l });
+        var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : {};
+        dis({ type: "diag", moteur: hls ? "hls" : "google", refus: erreurHls, gels: gels, images_perdues: q.droppedVideoFrames + "/" + q.totalVideoFrames, shaka: window.shaka && shaka.Player && shaka.Player.version, ts: !!window.MediaSource && MediaSource.isTypeSupported('video/mp2t; codecs="avc1.640028,mp4a.40.2"'), ecran: corps.className, media: !!media, sousTitre: affiche, taille: st.style.fontSize, images: images, suivi: suivi, heure: +v.currentTime.toFixed(1), pret: v.readyState, avance: plages(), maintenant: Math.round(performance.now() - debut), reseau: l });
       }
       pm.setMessageInterceptor(f.messages.MessageType.LOAD, function (q) {
         var d = (q.media && q.media.customData) || {};
@@ -314,6 +394,13 @@
         if (d.media) nouvelEpisode(d.media, d.piste);
         tour++; enCharge = true; debut = performance.now(); images = {}; suivi = [];
         pm.setPlaybackConfig(lecture());
+        if (hls) hls.stopLoad(); // l'ancien episode ne prend plus de debit au nouveau
+        voulu = null; erreurHls = ""; gels = []; perdues = null;
+        if (d.media && d.media.hls && !d.media.natif && d.moteur !== "google" && window.MediaSource) {
+          voulu = { adresse: location.origin + "/flux.mp4?" + tour, url: d.media.url, temps: q.currentTime || 0, essai: d.essai || {} };
+          q.media.contentUrl = voulu.adresse; q.media.contentType = "video/mp4";
+          delete q.media.hlsSegmentFormat; delete q.media.hlsVideoSegmentFormat;
+        }
         return q;
       });
       pm.addEventListener(f.events.EventType.ERROR, function () { enCharge = false; fini(); });
@@ -326,12 +413,20 @@
         } catch (e) { /* une seule piste */ }
       });
       pm.addEventListener(f.events.EventType.MEDIA_FINISHED, fini);
+      /* Un saut, etape par etape : pour chrono.mjs. */
+      var pas = null;
+      function note(n) { if (pas && pas[n] === undefined) pas[n] = Math.round(performance.now() - pas.a); }
+      ["seeking", "seeked", "canplay", "playing", "waiting"].forEach(function (n) { v.addEventListener(n, function () { note(n); }); });
+      setInterval(function () { if (!pas || pas.fini || v.seeking || pas.seeking === undefined) return; if (pas.la === undefined) pas.la = v.currentTime; else if (v.currentTime > pas.la) { note("fini"); dis({ type: "saut", pas: pas }); } }, 20);
+      pm.setMessageInterceptor(f.messages.MessageType.SEEK, function (q) { pas = { a: performance.now(), via: "google" }; return q; });
       ctx.addCustomMessageListener(CANAL, function (e) {
         var m = e.data || {};
+        if (m.type === "va") { pas = { a: performance.now(), via: "direct" }; v.currentTime = m.temps; return; }
         if (m.type === "qui") { regle(m.reglages || {}); return presente(); }
         if (m.type === "diag") return diag();
         if (m.type === "segments") return segments(m);
         if (m.type === "infos") return infos(m);
+        if (m.type === "image") { note("recue"); return imageDuSaut(m, function () { note("image"); }); }
         if (m.type === "sous-titres") sousTitres(m);
       });
       /* Les cles Chromecast d'avant Google TV convertissent les morceaux .ts trop lentement avec Shaka,
@@ -339,6 +434,10 @@
          Google (Chromecast 2, 26/12/2026). Google l'arrete un jour : les appareils recents ont Shaka. */
       o.useShakaForHls = /Android/.test(navigator.userAgent);
       o.playbackConfig = lecture();
+      /* La pause tient : Google fermait la page au bout de quelques minutes. Sans episode, on rend la tele. */
+      o.disableIdleTimeout = true;
+      var libre = 0;
+      setInterval(function () { libre = media || enCharge ? 0 : libre + 1; if (libre > 20) ctx.stop(); }, 30000);
       ctx.start(o);
     };
     document.head.appendChild(s);
@@ -416,7 +515,7 @@
     setInterval(function () { if (ws && ws.readyState === 1) ws.send("ping"); }, 40000);
 
     function recois(m) {
-      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); bouge(); dernierCode = ""; dis({ type: "sait", natif: saitNatif }); if (media) { dit("etat", ""); etat(); } }
+      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); intro(); dernierCode = ""; dis({ type: "sait", natif: saitNatif }); if (media) { dit("etat", ""); etat(); } }
       else if (m.type === "charge") { regle(m.reglages || {}); joue(m.media, m.temps || 0, m.piste); }
       else if (m.type === "segments") segments(m);
       else if (m.type === "infos") infos(m);
@@ -451,15 +550,6 @@
         hls.loadSource(m.url); hls.attachMedia(v);
       });
     }
-    var attente = null;
-    function avecHls(f) {
-      if (window.Hls) return f(window.Hls);
-      if (attente) return attente.push(f);
-      attente = [f];
-      var s = document.createElement("script"); s.src = "/hls.min.js";
-      s.onload = s.onerror = function () { var l = attente; attente = null; l.forEach(function (g) { g(window.Hls); }); };
-      document.head.appendChild(s);
-    }
     function lance() {
       var p = v.play();
       if (p && p.catch) p.catch(function (e) {
@@ -470,7 +560,6 @@
     }
     /* La telecommande de la tele marche aussi. */
     document.addEventListener("keydown", function (e) {
-      bouge();
       if (muetForce) { muetForce = false; v.muted = false; dit("son", ""); return; }
       if (!media) return;
       var k = e.keyCode;
