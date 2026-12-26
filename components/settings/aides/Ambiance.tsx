@@ -35,7 +35,7 @@ export default function Ambiance() {
     <Scene boite={boite} pret={pret} allume={allume} etiquette={t(allume ? "settings.aide.scene.allume" : "settings.aide.scene.eteint")}>
       <div className="absolute left-[17%] top-1/2 aspect-video w-[66%] -translate-y-1/2">
         {/* Sur telephone, une seule video : deux ont deja fait fermer la page par Safari. */}
-        <TrailerGlow ytId={TRAILER} image={IMAGE} live={!touch && pret} montrer={joue} allume={allume} zoom={1} playerRef={lecteur} />
+        <TrailerGlow ytId={TRAILER} image={IMAGE} live={!touch && pret} montrer={!touch && joue} allume={allume} zoom={1} playerRef={lecteur} />
         <div className="absolute inset-0 overflow-hidden rounded-lg bg-black">
           {pret && <TrailerVidstack demo ytId={TRAILER} title={TITRE.english} poster={IMAGE} autoPlay muet fois={touch ? 3 : undefined} haut={touch ? 3 : undefined} onPlaying={() => {}} playerRef={lecteur} />}
           {/* eslint-disable-next-line @next/next/no-img-element */}

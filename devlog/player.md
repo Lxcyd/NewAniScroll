@@ -6,6 +6,18 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-27 — Télé : télécommande liée au compte
+
+- **Un iPhone ne peut pas lancer un Chromecast** (aucun navigateur iOS n'a le SDK), mais il peut le commander : la télé entre
+  elle-même dans la pièce du compte (`Compte`, worker-tele/src/index.js) et y reste quand l'ordinateur s'en va.
+- **Jeton** `salon.role.finit.signature` (`lib/tele/jeton.ts`), 24 h, gardé sur l'appareil : un appel Vercel par jour. Il passe dans le
+  sous-protocole du WebSocket, jamais dans l'adresse. Le salon change quand toutes les sessions sont fermées.
+- **Recherche de la télé** : à l'ouverture, au retour sur l'app et au changement de page, une fois par minute au plus, auprès du relais.
+- Un épisode demandé par un téléphone passe par `pm.load` : Google et l'ordinateur le voient comme un envoi normal.
+- **Google ferme la page quand le dernier ordinateur se déconnecte** (`stop(11)`, non documenté) : remplacé tant qu'un compte est là.
+- **Un seul saut pour des appuis rapprochés** (`SAUT_MS`) : deux sauts de suite bloquaient la vieille clé deux fois.
+- `TELE_SECRET` et `NEXT_PUBLIC_CAST_APP_ID` : dev seulement. Sans eux, rien ne change en prod.
+
 ## 2026-12-26 (5) — Télé : notre lecteur HLS, sauts plus courts, réglages en plus
 
 - **hls.js remplace le lecteur de Google** sur notre récepteur (`branche`, tele.js). Google croit à un simple fichier

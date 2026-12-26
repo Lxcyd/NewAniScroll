@@ -28,7 +28,7 @@ export default function Langues() {
             const pas = ordre.indexOf(lang) - i;
             const prise = tenue && lang === "vo";
             return (
-              <div key={lang} className={`flex min-w-0 flex-1 flex-col items-center gap-2 rounded-card p-3 text-center ring-1 ${prise ? "z-10 shadow-poster brightness-110 ring-action" : "ring-white/5"}`} style={{ background: fondCarte(lang), transform: `translateX(calc(${pas * 100}% + ${pas * 12}px)) scale(${prise ? 1.04 : 1})`, transition: "transform .7s cubic-bezier(.2,.8,.2,1)" }}>
+              <div key={lang} className={`flex min-w-0 flex-1 flex-col items-center gap-2 rounded-card p-3 text-center ring-1 ${prise ? "z-10 shadow-poster brightness-110 ring-action" : "ring-white/5"}`} style={{ background: fondCarte(lang), transform: `translateX(calc(${pas * 100}% + ${pas * 12}px)) scale(${prise ? 1.04 : 1})`, transition: "transform .7s cubic-bezier(.4,0,.2,1)" }}>
                 <CorpsCarte lang={lang} />
               </div>
             );

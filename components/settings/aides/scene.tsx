@@ -22,7 +22,9 @@ export function useEtapes(durees: number[]) {
     const debut = Date.now();
     const id = window.setInterval(() => {
       const images = [...(boite.current?.querySelectorAll("img") ?? [])];
-      if ((images.length && images.every((i) => i.complete)) || Date.now() - debut > 2500) {
+      /* 0,3 s : les listes chargees a part ont le temps de poser leurs images. */
+      const passe = Date.now() - debut;
+      if ((passe > 300 && images.every((i) => i.complete)) || passe > 2500) {
         window.clearInterval(id);
         setPret(true);
       }
