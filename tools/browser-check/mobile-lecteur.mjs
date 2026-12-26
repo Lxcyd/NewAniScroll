@@ -371,6 +371,8 @@ const lumieres = async (t, v) => {
   const C = "document.querySelector('.as-ambiant-leger')";
   v("le moteur leger est la, pas celui du PC", await t.attends(C, 6000) && !(await t.lis("!!document.querySelector('.ambientlight__projector')")));
   await t.lis(`(${V}.muted=true,${V}.play(),0)`);
+  // Sur dev, c'est la vraie video du serveur : elle peut mettre du temps a repartir.
+  v("la video joue", await t.attends(`!${V}.paused&&${V}.currentTime>200.5`, 25000));
   v("la lumiere s'allume", await t.attends(`${C}.style.opacity==='1'`, 6000));
   await dors(2500);
   await photo(t, "lumieres");
@@ -410,7 +412,7 @@ const lumieres = async (t, v) => {
   const vu = await ecranLu(t);
   await photo(t, "lumieres-plein-iphone");
   const cotes = [vu(5, 150, 60, 90), vu(779, 150, 60, 90)];
-  v("les deux bandes sont colorees a l'ecran", cotes.every((c) => Math.max(...c) > 40), cotes);
+  v("les deux bandes sont colorees a l'ecran", cotes.every((c) => Math.max(...c) > 15), cotes); // sous le voile des commandes ; noir = 0
   await t.lis(`(${C}.style.visibility='hidden',0)`);
   await dors(200);
   const sans = await ecranLu(t);
