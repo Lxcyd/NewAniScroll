@@ -777,6 +777,7 @@ view === "grid" ? (
    d'un « + » (« ép. 1109 / 1150+ ») ; sinon « ép. 4 ». */
 /* Le tracé occupe 4→20 sur les deux axes : la boîte `4 4 16 16` le fait remplir
    sa case, comme le faisait le `redo` de Font Awesome. */
+/* `Row`, `Case` : aussi dans les explications des parametres (components/settings/aides). */
 function RewatchIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="4 4 16 16" fill="currentColor" aria-hidden="true" className={className}>
@@ -785,7 +786,7 @@ function RewatchIcon({ className }: { className?: string }) {
   );
 }
 
-function progressText(e: ProfileEntry, t: TFunction) {
+export function progressText(e: ProfileEntry, t: TFunction) {
   if (e.total) return t("profile.blocks.season.progress", { progress: e.progress, total: e.total });
   const out = lastAired(e, Date.now());
   const aired = out && out >= e.progress ? out : null;
@@ -847,7 +848,7 @@ function source(cover: string, touch: boolean, eco: boolean) {
 }
 
 /* memo : la liste qui grandit ou defile ne recalcule que les lignes qui arrivent. */
-const Case = memo(function Case({
+export const Case = memo(function Case({
   entry: e,
   color,
   statusName,
@@ -918,7 +919,7 @@ const Ligne = memo(function Ligne({
   );
 });
 
-const Row = memo(function Row({
+export const Row = memo(function Row({
   entry,
   color,
   statusName,

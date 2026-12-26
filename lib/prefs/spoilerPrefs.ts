@@ -12,7 +12,7 @@
  * « Pas encore vus » (26/12/2026, Luc) : un episode deja vu garde son image et son titre.
  */
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const KEY = "aniscroll:hideSpoilers";
 const PORTEE_KEY = "aniscroll:hideSpoilers:portee";
@@ -85,9 +85,14 @@ export function usePorteeSpoilers(): PorteeSpoilers {
   return p;
 }
 
+/** Les explications des parametres montrent les vraies listes, floutees ou non, sans toucher au reglage. */
+export const DemoSpoilers = createContext<{ on: boolean; portee: PorteeSpoilers } | null>(null);
+
 /** Cet episode se cache-t-il ? `vu` : deja regarde. */
 export function useCacheSpoiler(): (vu: boolean) => boolean {
-  const on = useHideSpoilers();
-  const portee = usePorteeSpoilers();
+  const demo = useContext(DemoSpoilers);
+  const vraiOn = useHideSpoilers();
+  const vraiePortee = usePorteeSpoilers();
+  const { on, portee } = demo ?? { on: vraiOn, portee: vraiePortee };
   return (vu) => on && !(vu && portee === "nonvus");
 }

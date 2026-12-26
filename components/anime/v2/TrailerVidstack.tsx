@@ -57,6 +57,7 @@ export default function TrailerVidstack({
   onPlaying,
   onAutoPlayFail,
   playerRef,
+  demo = false,
 }: {
   ytId: string;
   title: string;
@@ -81,6 +82,8 @@ export default function TrailerVidstack({
       `autoplay` n'est lu qu'au chargement, et le lecteur est deja pret
       (monte au survol) quand le clic arrive. */
   playerRef?: MutableRefObject<MediaPlayerInstance | null>;
+  /** L'image seule : ni commandes, ni titre, ni son (l'explication des lumieres d'ambiance). */
+  demo?: boolean;
 }) {
   const { i18n } = useTranslation();
   /* Au doigt : la meme interface que la page de lecture (TouchChrome). Monte
@@ -109,6 +112,7 @@ export default function TrailerVidstack({
       onEnded={() => onPlaying(false)}
     >
       <MediaProvider />
+      {!demo && <>
       <StoryboardLayout
         icons={defaultLayoutIcons}
         {...(touch ? { smallLayoutWhen: false } : {})}
@@ -121,6 +125,7 @@ export default function TrailerVidstack({
       {touch && <TouchChrome playerRef={own} />}
       <AmbientMenuItem />
       <VolumePartage />
+      </>}
     </MediaPlayer>
   );
 }

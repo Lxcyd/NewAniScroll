@@ -6,6 +6,23 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { ACCENT_PRESETS, DEFAULT_ACCENT, setAccent, useAccent } from "@/lib/prefs/accentColor";
 import { Carte, Section } from "./Lignes";
 
+/** Les couleurs pretes. Aussi dans les explications des parametres. */
+export const Pastilles = ({ accent, onChange }: { accent: string; onChange: (c: string) => void }) => (
+  <>
+    {ACCENT_PRESETS.map((c) => (
+      <button
+        key={c}
+        type="button"
+        onClick={() => onChange(c)}
+        aria-label={c}
+        aria-pressed={accent.toLowerCase() === c.toLowerCase()}
+        className={`h-9 w-9 rounded-full transition-transform hover:scale-110 ${accent.toLowerCase() === c.toLowerCase() ? "ring-2 ring-white ring-offset-2 ring-offset-secondary" : ""}`}
+        style={{ background: c }}
+      />
+    ))}
+  </>
+);
+
 export default function Apparence({ panneau }: { panneau?: boolean }) {
   const { t } = useTranslation();
   const touch = useTouchUI();
@@ -24,17 +41,7 @@ export default function Apparence({ panneau }: { panneau?: boolean }) {
             )}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3" data-couleurs="">
-            {ACCENT_PRESETS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setAccent(c)}
-                aria-label={c}
-                aria-pressed={accent.toLowerCase() === c.toLowerCase()}
-                className={`h-9 w-9 rounded-full transition-transform hover:scale-110 ${accent.toLowerCase() === c.toLowerCase() ? "ring-2 ring-white ring-offset-2 ring-offset-secondary" : ""}`}
-                style={{ background: c }}
-              />
-            ))}
+            <Pastilles accent={accent} onChange={setAccent} />
             <div className={`flex ${panneau ? "" : "relative"}`}>
               <button
                 type="button"

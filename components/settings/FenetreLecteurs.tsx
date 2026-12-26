@@ -13,6 +13,15 @@ import { serverPerfRankFrozen } from "@/lib/watch/serverPerf";
     grisees tant qu'il etait allume, les poignees semblaient cassees (26/12/2026, Luc). */
 const NOM_LANGUE: Record<string, string> = { vf: "VF", vo: "VOSTFR", multi: "Multi" };
 
+export const BOUTON_LECTEUR = "min-h-[36px] shrink-0 rounded-lg px-3 text-[13px] font-medium transition max-lg:min-h-[44px] disabled:opacity-30";
+const lecteur = (id: string) => LECTEURS.find((l) => l.id === id)!;
+export const TexteLecteur = ({ id }: { id: string }) => (
+  <span className="min-w-0 flex-1">
+    <span className="block truncate text-[15px] font-semibold leading-tight">{lecteur(id).nom}</span>
+    <span className="block truncate text-xs text-white/50">{lecteur(id).langues.map((l) => NOM_LANGUE[l]).join(" · ")}</span>
+  </span>
+);
+
 /** L'ordre du site : le meilleur chip de chaque lecteur. */
 const rang = (id: string) => Math.min(...(SERVERS as { id: string; speed?: number }[]).filter((s) => SOURCES[s.id] === id).map(serverPerfRankFrozen));
 
@@ -26,7 +35,6 @@ export default function FenetreLecteurs({ open, onClose }: { open: boolean; onCl
 
   const range = LECTEURS.map((l) => l.id).sort((a, b) => rang(a) - rang(b));
   const libres = attente ?? range.filter((id) => !pref.interdits.includes(id));
-  const lecteur = (id: string) => LECTEURS.find((l) => l.id === id)!;
   const classe = (de: number, vers: number) => {
     if (vers < 0 || vers >= libres.length) return;
     const ordre = deplace(libres, de, vers);
@@ -35,13 +43,6 @@ export default function FenetreLecteurs({ open, onClose }: { open: boolean; onCl
   };
   const tri = useTri(boite, classe);
 
-  const texte = (id: string) => (
-    <span className="min-w-0 flex-1">
-      <span className="block truncate text-[15px] font-semibold leading-tight">{lecteur(id).nom}</span>
-      <span className="block truncate text-xs text-white/50">{lecteur(id).langues.map((l) => NOM_LANGUE[l]).join(" · ")}</span>
-    </span>
-  );
-  const BOUTON = "min-h-[36px] shrink-0 rounded-lg px-3 text-[13px] font-medium transition max-lg:min-h-[44px] disabled:opacity-30";
 
   return (
     <AdaptiveDialog open={open} onClose={onClose} label={t("settings.lecteurs.titre")} sheetTitle={t("settings.lecteurs.titre")} escape panelClassName={DIALOG_PANEL.replace("max-w-sm", "max-w-md")}>
@@ -61,8 +62,8 @@ export default function FenetreLecteurs({ open, onClose }: { open: boolean; onCl
               <div className={`as-lm-row ${tri.tenue(i) ? "is-dragging" : ""}`}>
                 <Poignee label={t("settings.lecteurs.deplacer", { nom: lecteur(id).nom })} onPointerDown={tri.prend(i)} onMonte={(d) => classe(i, i + d)} />
                 <span className="w-4 shrink-0 text-center text-sm font-bold tabular-nums text-white/50">{i + 1}</span>
-                {texte(id)}
-                <button type="button" data-interdit="" disabled={libres.length === 1} onClick={() => setLecteurs({ interdits: [...pref.interdits, id] })} className={`${BOUTON} text-white/60 hover:bg-red-500/15 hover:text-red-300`}>
+                <TexteLecteur id={id} />
+                <button type="button" data-interdit="" disabled={libres.length === 1} onClick={() => setLecteurs({ interdits: [...pref.interdits, id] })} className={`${BOUTON_LECTEUR} text-white/60 hover:bg-red-500/15 hover:text-red-300`}>
                   {t("settings.lecteurs.interdire")}
                 </button>
               </div>
@@ -76,8 +77,8 @@ export default function FenetreLecteurs({ open, onClose }: { open: boolean; onCl
             <div className="flex flex-col gap-2">
               {pref.interdits.map((id) => (
                 <div key={id} className="flex min-h-[54px] items-center gap-2 rounded-[14px] bg-red-500/[0.07] pl-4 pr-2 ring-1 ring-red-400/20">
-                  {texte(id)}
-                  <button type="button" data-autorise={id} onClick={() => setLecteurs({ interdits: pref.interdits.filter((x) => x !== id) })} className={`${BOUTON} bg-white/10 text-white hover:bg-white/15`}>
+                  <TexteLecteur id={id} />
+                  <button type="button" data-autorise={id} onClick={() => setLecteurs({ interdits: pref.interdits.filter((x) => x !== id) })} className={`${BOUTON_LECTEUR} bg-white/10 text-white hover:bg-white/15`}>
                     {t("settings.lecteurs.autoriser")}
                   </button>
                 </div>

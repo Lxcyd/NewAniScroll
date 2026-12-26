@@ -1,3 +1,4 @@
+import TitreAide from "@/components/shared/TitreAide";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { CaseNombre, Curseur } from "@/components/shared/Curseur";
 import Toggle from "@/components/shared/Toggle";
@@ -32,7 +33,7 @@ export function Section({ id, titre, desc, children }: { id: string; titre: stri
 export function Carte({ titre, aide, rouge, children }: { titre?: string; aide?: ReactNode; rouge?: boolean; children: ReactNode }) {
   return (
     <div>
-      {titre && <h3 className={`mb-2 px-1 text-[13px] font-semibold ${rouge ? "text-red-300/80" : "text-white/55"}`}>{titre}{aide}</h3>}
+      {titre && <h3 className={`mb-2 px-1 text-[13px] font-semibold ${rouge ? "text-red-300/80" : "text-white/55"}`}><TitreAide titre={titre} aide={aide} /></h3>}
       <div className={`divide-y divide-white/[0.06] rounded-xl bg-white/5 px-4 ring-1 ${rouge ? "ring-red-400/25" : "ring-white/10"}`}>{children}</div>
     </div>
   );
@@ -42,7 +43,7 @@ function Texte({ titre, desc, aide, large }: { titre: string; desc?: ReactNode; 
   const option = useContext(Option);
   return (
     <div className={large ? "min-w-0 flex-[1_1_190px]" : "min-w-0 flex-1"}>
-      <div className={option ? "text-[13px] text-white/65" : "text-sm font-medium"}>{titre}{aide}</div>
+      <div className={option ? "text-[13px] text-white/65" : "text-sm font-medium"}><TitreAide titre={titre} aide={aide} /></div>
       {desc && <div className="mt-0.5 text-xs leading-snug text-white/50">{desc}</div>}
     </div>
   );

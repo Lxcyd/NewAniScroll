@@ -6,6 +6,17 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 27/12/2026 - Les « i » montrent le vrai site
+
+- **Dix explications au lieu de treize** (qualité, économie et suites retirées). Les dessins en CSS faisaient « bidons »
+  (Luc) : chaque scène affiche les vrais composants, dessinés à 560 px (400 au doigt) puis réduits d'un bloc.
+- Composants ouverts pour ça, sans changer leur rendu : `DetailedList`, `CompactList`, `Row`, `Case`, `CorpsCarte`,
+  `TexteLecteur`, `Pastilles`, `EpisodeLists` (`demo`), `TrailerVidstack` (`demo`). Le flou passe par le contexte
+  `DemoSpoilers` : le réglage de la personne n'est pas touché.
+- **La « grille » de la fiche ne montre que des numéros**, rien à cacher : la scène des spoilers montre la liste compacte.
+- Extrait vidéo : la bande-annonce officielle par YouTube, rien d'hébergé. Une seule vidéo au doigt (deux faisaient
+  fermer la page à Safari).
+
 ## 26/12/2026 (soir) - Parametres : curseurs sur une ligne, « i », sommaire juste
 
 - **Le sommaire disait AniList dans Compte** : l'`IntersectionObserver` ne signale que ce qui change. En remontant, la

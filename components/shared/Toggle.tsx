@@ -1,3 +1,4 @@
+import TitreAide from "@/components/shared/TitreAide";
 import type { ReactNode } from "react";
 
 /** L'interrupteur du site : titre, phrase, bascule (docs/COMPOSANTS.md). `disabled` le grise sans changer
@@ -29,7 +30,7 @@ export default function Toggle({
       }`}
     >
       <div className="min-w-0">
-        <div className="text-sm font-medium">{label}{aide}</div>
+        <div className="text-sm font-medium"><TitreAide titre={label} aide={aide} /></div>
         {desc && <div className="text-white/50 text-xs mt-0.5">{desc}</div>}
       </div>
       <button

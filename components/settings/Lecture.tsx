@@ -48,7 +48,7 @@ export default function Lecture() {
         </Ligne>
       </Carte>
       <Carte titre={t("settings.player.image")}>
-        <Toggle aide={<Aide id="qualite" />} label={t("settings.player.forceMaxQuality")} desc={t("settings.player.forceMaxQualityDesc")} checked={lecture.forceMaxQuality} onChange={(v) => setPlayerPrefs({ forceMaxQuality: v })} />
+        <Toggle label={t("settings.player.forceMaxQuality")} desc={t("settings.player.forceMaxQualityDesc")} checked={lecture.forceMaxQuality} onChange={(v) => setPlayerPrefs({ forceMaxQuality: v })} />
         <Groupe
           aide={<Aide id="ambiance" />}
           label={t("settings.player.ambiance")}
@@ -61,7 +61,7 @@ export default function Lecture() {
         >
           <LigneCurseur titre={t("settings.player.ambientBlur")} min={AMBIENT_BLUR_MIN} max={100} value={ambientBlur} unite="%" onChange={setAmbientBlur} />
         </Groupe>
-        <Toggle aide={<Aide id="economie" />} label={t("settings.dataSaver.toggle")} desc={t("settings.dataSaver.toggleDesc")} checked={economie} onChange={setDataSaver} />
+        <Toggle label={t("settings.dataSaver.toggle")} desc={t("settings.dataSaver.toggleDesc")} checked={economie} onChange={setDataSaver} />
       </Carte>
       <Fenetres>
         <LangPreferenceModal open={ouverte === "langues"} onSave={ferme} />

@@ -46,7 +46,7 @@ function formatAired(iso: string, lang: string): string {
   return d.toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-type EpisodeRow = {
+export type EpisodeRow = {
   number: number;
   id: string;
   title: string;
@@ -1354,7 +1354,8 @@ function EpisodeThumb({
 /* DETAILED — original card-with-thumb-and-meta row. Windowed: only the visible
    rows are rendered (thumb row ≈ 90px + 8px gap = 98px per row). */
 const DETAILED_ROW = 98;
-function DetailedList({
+/* Exportees : les explications des parametres montrent les vraies listes (components/settings/aides). */
+export function DetailedList({
   eps,
   progress,
   info,
@@ -1438,7 +1439,7 @@ function DetailedList({
 /* COMPACT — small single-line rows: [number] title  ✓/●  Play. Windowed:
    ~42px row + 4px gap = 46px per row. */
 const COMPACT_ROW = 46;
-function CompactList({
+export function CompactList({
   eps,
   progress,
   info,

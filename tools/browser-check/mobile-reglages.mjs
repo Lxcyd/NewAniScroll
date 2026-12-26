@@ -133,21 +133,47 @@ async function sommaire(t, v) {
 }
 /** Chaque « i » s'ouvre, explique, et se ferme. */
 async function aides(t, v, langue = "fr") {
+  /* En anglais, l'appareil demande moins de mouvement et YouTube est coupe : tout bouge quand meme. */
+  if (langue === "en") {
+    await t.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await t.cdp("Network.enable");
+    await t.cdp("Network.setBlockedURLs", { urls: ["*/api/v2/changelog-popup*", "*youtube.com*", "*youtube-nocookie.com*"] });
+  }
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMPTE });
   await reglages(t, langue);
   const ids = await t.lis("[...document.querySelectorAll('[data-aide]')].map(e=>e.dataset.aide)");
-  v("treize explications", new Set(ids).size === 13, ids);
+  v("dix explications", new Set(ids).size === 10, ids);
+  const garde = () => t.lis("JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage[k]]))");
+  const avant = await garde();
+  const seules = await t.lis("[...document.querySelectorAll('[data-aide]')].filter(b=>{const p=b.parentElement,r=document.createRange();r.selectNodeContents(p);const m=[...r.getClientRects()].filter(x=>x.width>20),y=b.getBoundingClientRect();return m.length&&!m.some(x=>x.bottom>y.top+4&&x.top<y.bottom-4)}).map(b=>b.dataset.aide)");
+  v("aucun « i » seul sur sa ligne", !seules.length, seules);
   for (const id of ids) {
     await appuie(t, `(document.querySelector('[data-aide="${id}"]'))`);
     const la = await t.attends(`${PANNEAU}===1&&document.querySelector('[data-aide-fenetre="${id}"] dd')`, 5000);
-    await dors(langue === "fr" ? 2600 : 500);
+    const S = `document.querySelector('[data-aide-fenetre="${id}"] [data-scene]')`;
+    v(`${id} : la scene est la`, await t.attends(S, 6000));
+    /* La scene se compare a elle-meme, quatre fois en neuf secondes. */
+    const vues = new Set();
+    for (let i = 0; i < 4; i++) {
+      await dors(2300);
+      vues.add(await t.lis(`(e=>e?[...e.querySelectorAll('*')].map(x=>x.className?.baseVal??x.className+(x.getAttribute('style')||'')+(x.children.length?'':x.textContent)).join('|'):'')(${S})`));
+      if (langue === "fr") await photo(t, `aide-${id}-${i}`);
+    }
+    v(`${id} : bouge toute seule`, vues.size > 1, vues.size);
+    const cassees = await t.lis(`[...${S}.querySelectorAll('img')].filter(i=>i.complete&&!i.naturalWidth).map(i=>i.src)`);
+    v(`${id} : toutes les images`, !cassees.length, cassees);
+    if (id === "ambiance") {
+      const video = await t.lis(`(e=>({iframes:e.querySelectorAll('iframe').length,photo:[...e.querySelectorAll('img')].some(i=>i.className.includes('object-cover')&&getComputedStyle(i).opacity==='0')}))(${S})`);
+      v(langue === "fr" ? "la video joue" : "YouTube coupe : la photo reste", video.photo === (langue === "fr"), video);
+    }
     const texte = await t.lis(`document.querySelector('[data-aide-fenetre="${id}"]')?.innerText||''`);
     v(`${id} : s'ouvre et explique`, la && texte.length > 80 && !/settings\.\w/.test(texte), texte.slice(0, 80));
-    if (langue === "fr") await photo(t, `aide-${id}`);
     await t.retour();
     v(`${id} : se ferme`, await t.attends(`${PANNEAU}===0`, 4000));
     await dors(450);
   }
+  const apres = await garde();
+  v("rien n'est ecrit", apres === avant, [avant.length, apres.length]);
 }
 const aidesEn = (t, v) => aides(t, v, "en");
 /** Classer au doigt, interdire, autoriser : garde tout de suite. */

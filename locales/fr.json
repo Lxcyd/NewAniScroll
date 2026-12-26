@@ -498,7 +498,6 @@
     },
     "aide": {
       "ouvrir": "Explication : {{nom}}",
-      "animation": "Voir l'animation",
       "clic": {
         "titre": "Quand je clique sur un animé",
         "points": [
@@ -574,22 +573,6 @@
           }
         ]
       },
-      "qualite": {
-        "titre": "Forcer la qualité maximale",
-        "points": [
-          {
-            "n": "Éteint",
-            "d": "La qualité suit ta connexion. L'image peut être moins nette un moment, mais la vidéo continue."
-          },
-          {
-            "n": "Allumé",
-            "d": "Toujours la meilleure image du lecteur. Si ta connexion ralentit, la vidéo peut s'arrêter pour charger."
-          },
-          {
-            "d": "À éviter en 4G ou 5G avec un petit forfait : la vidéo consomme beaucoup plus."
-          }
-        ]
-      },
       "ambiance": {
         "titre": "Lumière d'ambiance",
         "points": [
@@ -602,22 +585,6 @@
           },
           {
             "d": "L'économie de données la coupe."
-          }
-        ]
-      },
-      "economie": {
-        "titre": "Économie de données",
-        "points": [
-          {
-            "n": "Ce qui s'allège",
-            "d": "Les affiches de ta liste sont moins lourdes."
-          },
-          {
-            "n": "Ce qui se coupe",
-            "d": "La lumière d'ambiance, et tout ce que le site prépare d'avance : bandes-annonces, pages et lecteur. Ils se chargent seulement quand tu les ouvres."
-          },
-          {
-            "d": "La qualité des épisodes ne change pas : elle se règle dans le lecteur."
           }
         ]
       },
@@ -707,25 +674,22 @@
           }
         ]
       },
-      "suites": {
-        "titre": "Suites",
-        "points": [
-          {
-            "d": "Pour les animés que tu as terminés, si leur suite n'est pas déjà dans ta liste."
-          },
-          {
-            "n": "Suite sortie",
-            "d": "Elle a commencé il y a moins de deux mois."
-          },
-          {
-            "n": "Suite annoncée",
-            "d": "Elle est prévue, mais rien n'est encore sorti."
-          },
-          {
-            "n": "Suite déjà sortie, jamais vue",
-            "d": "Elle est sortie il y a plus longtemps. Une seule tous les trois jours, pour ne pas tout recevoir d'un coup."
-          }
-        ]
+      "scene": {
+        "eteint": "Éteint",
+        "allume": "Allumé",
+        "fiche": "La fiche",
+        "compacte": "Liste compacte",
+        "acote": "À côté du lecteur",
+        "episode": "L'épisode",
+        "termine": "Terminé",
+        "aVoir": "À voir",
+        "apercu": "Aperçu",
+        "personnages": "Personnages",
+        "sansRegarder_one": "{{count}} jour sans regarder",
+        "sansRegarder_other": "{{count}} jours sans regarder",
+        "cherche": "Le site cherche {{a}}, sinon {{b}}",
+        "vfPas": "Pas encore de VF",
+        "vfLa": "La VF arrive"
       }
     }
   },
