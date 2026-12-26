@@ -498,7 +498,6 @@
     },
     "aide": {
       "ouvrir": "About: {{nom}}",
-      "animation": "Play the animation",
       "clic": {
         "titre": "When I click an anime",
         "points": [
@@ -574,22 +573,6 @@
           }
         ]
       },
-      "qualite": {
-        "titre": "Force maximum quality",
-        "points": [
-          {
-            "n": "Off",
-            "d": "Quality follows your connection. The picture may be less sharp for a moment, but the video keeps going."
-          },
-          {
-            "n": "On",
-            "d": "Always the player's best picture. If your connection slows down, the video may stop to load."
-          },
-          {
-            "d": "Avoid it on a small mobile data plan: video uses a lot more."
-          }
-        ]
-      },
       "ambiance": {
         "titre": "Ambient light",
         "points": [
@@ -602,22 +585,6 @@
           },
           {
             "d": "Data saver turns it off."
-          }
-        ]
-      },
-      "economie": {
-        "titre": "Data saver",
-        "points": [
-          {
-            "n": "What gets lighter",
-            "d": "The posters in your list."
-          },
-          {
-            "n": "What turns off",
-            "d": "Ambient light, and everything the site prepares ahead: trailers, pages and the player. They only load when you open them."
-          },
-          {
-            "d": "Episode quality doesn't change: set it in the player."
           }
         ]
       },
@@ -707,25 +674,22 @@
           }
         ]
       },
-      "suites": {
-        "titre": "Sequels",
-        "points": [
-          {
-            "d": "For anime you have finished, if their sequel isn't in your list yet."
-          },
-          {
-            "n": "Sequel released",
-            "d": "It started less than two months ago."
-          },
-          {
-            "n": "Sequel announced",
-            "d": "It is planned, but nothing is out yet."
-          },
-          {
-            "n": "Older sequel you haven’t seen",
-            "d": "It came out longer ago. Only one every three days, so you don't get them all at once."
-          }
-        ]
+      "scene": {
+        "eteint": "Off",
+        "allume": "On",
+        "fiche": "Info page",
+        "compacte": "Compact list",
+        "acote": "Next to the player",
+        "episode": "The episode",
+        "termine": "Completed",
+        "aVoir": "Plan to watch",
+        "apercu": "Overview",
+        "personnages": "Characters",
+        "sansRegarder_one": "{{count}} day without watching",
+        "sansRegarder_other": "{{count}} days without watching",
+        "cherche": "The site looks for {{a}}, or else {{b}}",
+        "vfPas": "No French dub yet",
+        "vfLa": "The dub arrives"
       }
     }
   },

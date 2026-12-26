@@ -14,7 +14,7 @@ variante, on l'ajoute au composant.
 | Interrupteur (toggle) | [Toggle](../components/shared/Toggle.tsx) | |
 | Ligne de réglage | [Lignes](../components/settings/Lignes.tsx) | `check-composants` |
 | Classer en tirant (glisser une ligne) | [useTri](../lib/hooks/useTri.ts) et [Poignee](../components/shared/Poignee.tsx) : listes du profil, lecteurs | |
-| Petit « i » (explication d'un réglage) | [Aide](../components/settings/Aide.tsx), dessins et textes : [AideFenetre](../components/settings/AideFenetre.tsx) | |
+| Petit « i » (explication d'un réglage) | [Aide](../components/settings/Aide.tsx), fenêtre et textes : [AideFenetre](../components/settings/AideFenetre.tsx), scènes : [aides/](../components/settings/aides/scene.tsx) | |
 | Liste repliée (petite flèche) | `Deroulant` dans [Lignes](../components/settings/Lignes.tsx) | |
 | Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
@@ -67,9 +67,11 @@ variante, on l'ajoute au composant.
   celui de l'interrupteur (Luc, 26/12/2026). Trop étroit : le rail passe dessous.
 - Dans un `Groupe`, le texte d'une option est plus petit et plus gris que celui d'un réglage.
 - **Tous les `Choix` ont la même largeur et des cases égales.** Un mot trop long se raccourcit, la case ne grandit pas.
-- **Un réglage compliqué porte un « i »** (`aide={<Aide id="…" />}`) : une petite fenêtre, un dessin animé si ça aide,
-  deux à quatre phrases dans `settings.aide.<id>` (les deux langues). L'animation ne part pas toute seule si l'appareil
-  demande moins de mouvement ; un bouton la lance.
+- **Un réglage compliqué porte un « i »** (`aide={<Aide id="…" />}`) : une petite fenêtre, une scène, deux à
+  quatre phrases dans `settings.aide.<id>` (les deux langues). Le « i » tient au dernier mot du titre (`TitreAide`).
+- **Une scène d'explication montre les vrais composants du site** (`Scene` et `useEtapes` dans `settings/aides/scene`),
+  avec Frieren en exemple, jamais un dessin schématique (Luc, 27/12/2026). Elle part toute seule et en boucle, même si
+  l'appareil demande moins de mouvement. Rien ne s'y clique, rien n'y est écrit.
 - Une phrase courte par réglage, tutoiement, pas de note grise répétée.
 
 - Une ligne se règle sur la place qu'elle a (`flex-wrap`), jamais sur la largeur de l'écran : le panneau de droite

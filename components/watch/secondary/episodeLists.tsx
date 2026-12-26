@@ -64,6 +64,9 @@ type EpisodeListsProps = {
   /** Telecommande de la tele : choisir un episode ou une saison sans changer de page. */
   onPick?: (item: Episode) => void;
   onSeason?: (s: SeasonRow) => void;
+  /** Une liste d'exemple (components/settings/aides) : tant d'episodes vus, vue detaillee, rien de la
+      personne n'est lu. */
+  demo?: { vus: number };
 };
 
 type SeasonRow = {
@@ -642,6 +645,7 @@ export default function EpisodeLists({
   server,
   onPick,
   onSeason,
+  demo,
 }: EpisodeListsProps) {
   // Watched-episode count for the "seen" bar. Source of truth must match the
   // rest of the app: the LOCAL list when sync is off / guest (the editor and
@@ -665,7 +669,7 @@ export default function EpisodeLists({
       window.removeEventListener("storage", read);
     };
   }, [info?.id]);
-  const progress = syncEnabled ? info.mediaListEntry?.progress : localProgress;
+  const progress = demo ? demo.vus : syncEnabled ? info.mediaListEntry?.progress : localProgress;
 
   /* Positions sauvegardees de CET anime (lib/watch/progress.ts), une lecture
      pour toute la liste. Elles portent aussi la duree reelle mesuree par le
@@ -700,9 +704,10 @@ export default function EpisodeLists({
 
   const [view, setView] = useState<View>("detailed");
   useEffect(() => {
+    if (demo) return;
     const saved = window.localStorage.getItem(VIEW_KEY) as View | null;
     if (saved && VIEWS.includes(saved)) setView(saved);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function pickView(next: View) {
     setView(next);
     window.localStorage.setItem(VIEW_KEY, next);
@@ -710,8 +715,8 @@ export default function EpisodeLists({
 
   const [desc, setDesc] = useState(false);
   useEffect(() => {
-    setDesc(window.localStorage.getItem(ORDER_KEY) === "desc");
-  }, []);
+    if (!demo) setDesc(window.localStorage.getItem(ORDER_KEY) === "desc");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function toggleOrder() {
     setDesc((d) => {
       window.localStorage.setItem(ORDER_KEY, d ? "asc" : "desc");

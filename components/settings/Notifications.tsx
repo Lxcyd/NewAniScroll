@@ -41,7 +41,7 @@ export default function Notifications() {
         </div>
       </Carte>
       <Carte titre={t("settings.notif.lotListe")}>{(["planned", "complete", "resume"] as const).map(simple)}</Carte>
-      <Carte aide={<Aide id="suites" />} titre={t("settings.notif.lotSuites")}>{(["nextSeason", "announced", "oldSequel"] as const).map(simple)}</Carte>
+      <Carte titre={t("settings.notif.lotSuites")}>{(["nextSeason", "announced", "oldSequel"] as const).map(simple)}</Carte>
       <Carte titre={t("settings.notif.friends")}>{simple("friends")}</Carte>
     </Section>
   );

@@ -151,6 +151,40 @@ const CARDS: Record<
   },
 };
 
+/** Ce que montre une carte, et son fond. Aussi dans les explications des parametres. */
+export const fondCarte = (lang: Lang) =>
+  `linear-gradient(180deg, ${CARDS[lang].color}30 0%, ${CARDS[lang].color}14 45%, transparent 100%), var(--surface-surface, #22222e)`;
+export function CorpsCarte({ lang }: { lang: Lang }) {
+  const { t } = useTranslation();
+  const card = CARDS[lang];
+  return (
+    <>
+      <span
+        className="grid place-items-center w-12 h-12 rounded-card"
+        style={{
+          color: card.color,
+          background: `${card.color}1f`,
+          boxShadow: `inset 0 0 0 1px ${card.color}59`,
+        }}
+      >
+        <card.Icon className="w-7 h-7" />
+      </span>
+      <span className="font-outfit text-sm font-semibold leading-tight">
+        {t(card.titleKey)}
+      </span>
+      <span
+        className="font-karla text-[10px] font-bold uppercase tracking-wider"
+        style={{ color: card.color }}
+      >
+        {card.tag}
+      </span>
+      <span className="font-karla text-[11px] leading-snug text-white/50">
+        {t(card.descKey)}
+      </span>
+    </>
+  );
+}
+
 /** Deplace `from` vers `to` dans une copie du tableau. */
 function moveItem<T>(arr: T[], from: number, to: number): T[] {
   const next = arr.slice();
@@ -295,7 +329,6 @@ export default function LangPreferenceModal({
           className="relative flex gap-3 items-stretch"
         >
           {LANGS.map((lang, domIndex) => {
-            const card = CARDS[lang];
             const slot = order.indexOf(lang);
             const dragging = drag?.lang === lang;
             const x = (slot - domIndex) * step + (dragging ? drag!.dx : 0);
@@ -311,7 +344,7 @@ export default function LangPreferenceModal({
                   // Le fond reste OPAQUE (la surface du theme est en dessous) et
                   // `--surface-surface` garde le theme vivant, ce qu'un hex en
                   // dur aurait perdu.
-                  background: `linear-gradient(180deg, ${card.color}30 0%, ${card.color}14 45%, transparent 100%), var(--surface-surface, #22222e)`,
+                  background: fondCarte(lang),
                   transform: `translateX(${x}px)`,
                   // La bague EST une box-shadow : la transitionner suffit a
                   // faire respirer le halo rose au survol.
@@ -325,28 +358,7 @@ export default function LangPreferenceModal({
                   dragging ? "cursor-grabbing" : "cursor-grab"
                 } ${dragging ? "shadow-poster brightness-110" : ""}`}
               >
-                <span
-                  className="grid place-items-center w-12 h-12 rounded-card"
-                  style={{
-                    color: card.color,
-                    background: `${card.color}1f`,
-                    boxShadow: `inset 0 0 0 1px ${card.color}59`,
-                  }}
-                >
-                  <card.Icon className="w-7 h-7" />
-                </span>
-                <span className="font-outfit text-sm font-semibold leading-tight">
-                  {t(card.titleKey)}
-                </span>
-                <span
-                  className="font-karla text-[10px] font-bold uppercase tracking-wider"
-                  style={{ color: card.color }}
-                >
-                  {card.tag}
-                </span>
-                <span className="font-karla text-[11px] leading-snug text-white/50">
-                  {t(card.descKey)}
-                </span>
+                <CorpsCarte lang={lang} />
 
                 {/* Repli clavier / petit ecran du glisser-deposer. Le
                     `stopPropagation` evite qu'un clic sur une fleche demarre
