@@ -3799,6 +3799,35 @@ html.as-dragging .as-nudge {
    Chrome de Luc répond `reduce`, et il ne voyait donc jamais les cartes
    changer quand il choisissait une autre liste.) */
 
+/* Les lignes des parametres (components/settings/Lignes.tsx) se reglent sur LEUR largeur : le panneau
+   de droite descend a 400 px sur un grand ecran. */
+.as-ligne {
+  container-type: inline-size;
+}
+.as-choix {
+  width: 272px;
+}
+.as-ligne-curseur {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding: 10px 0;
+}
+@container (max-width: 480px) {
+  .as-ligne-choix,
+  .as-ligne-choix .as-choix {
+    width: 100%;
+  }
+  .as-ligne-curseur {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .as-ligne-rail {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
 /* LE CURSEUR DU SITE (components/shared/Curseur.tsx), a une ou deux poignees : le dessin des filtres
    de « Ma liste », partout (26/12/2026, Luc). `--p` : la taille de la poignee, lue aussi par le
    composant, qui arrete le remplissage en son centre.
@@ -7284,6 +7313,10 @@ html[data-dock-moyen] .as-settings-bar {
 }
 .as-tele-pc {
   height: min(720px, calc(100dvh - 48px));
+}
+/* Eteint, l'interrupteur n'a pas de fond sur PC : `bg-white/15` n'y existe pas (tailwind.config.js). */
+.as-tele-pc [role="switch"][aria-checked="false"] {
+  background-color: rgb(255 255 255 / 0.18);
 }
 .as-tele-deux {
   display: grid;

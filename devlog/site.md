@@ -6,6 +6,17 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 26/12/2026 (soir) - Parametres : curseurs sur une ligne, « i », sommaire juste
+
+- **Le sommaire disait AniList dans Compte** : l'`IntersectionObserver` ne signale que ce qui change. En remontant, la
+  section d'avant était déjà dans la bande, rien ne la rallumait. Calcul des positions à chaque défilement à la place.
+- **Curseurs** : texte, rail et case sur une ligne, unité dans la case, réglé par `@container` (`.as-ligne`).
+- **`flex-auto` dans `Choix`** corrigeait le débordement mais rendait les cases inégales. Grille à colonnes égales,
+  même largeur partout, et « Pas encore vus » devient « Non vus ».
+- **13 petits « i »** (`Aide`), dessins en CSS chargés à l'ouverture.
+- **La mise en pause des inactifs ne se faisait jamais à l'ouverture du site sans synchro AniList** (retour anticipé dans
+  `_app`). Trouvé en écrivant son explication, corrigé.
+
 ## 2026-12-26 — Paramètres, retouches de Luc
 
 - Dix sections : AniList sous Compte (son logo en icône), Langue et Apparence séparées, Badges à part (une animation sur

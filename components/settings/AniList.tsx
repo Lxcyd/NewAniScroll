@@ -8,6 +8,7 @@ import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { avatarFrom } from "@/lib/auth/avatar";
 import { notify } from "@/lib/notifications/noticeStore";
 import { setSyncPrefs, useSyncPrefs } from "@/lib/prefs/syncPrefs";
+import Aide from "./Aide";
 import { BTN, BTN_PLEIN, Carte, Fenetres, Groupe, Ligne, Section } from "./Lignes";
 
 const SyncDirectionModal = dynamic(() => import("@/components/shared/SyncDirectionModal"), { ssr: false });
@@ -70,7 +71,7 @@ export default function AniList() {
         )}
       </div>
       <Carte>
-        <Groupe label={t("settings.sync.master")} desc={t(relie ? "settings.sync.masterDesc" : "settings.sync.masterDescGuest")} checked={enabled} disabled={!relie} onChange={(v) => (v ? siConfirme(() => setDemande(true)) : setSyncPrefs({ enabled: false }))}>
+        <Groupe aide={<Aide id="sync" />} label={t("settings.sync.master")} desc={t(relie ? "settings.sync.masterDesc" : "settings.sync.masterDescGuest")} checked={enabled} disabled={!relie} onChange={(v) => (v ? siConfirme(() => setDemande(true)) : setSyncPrefs({ enabled: false }))}>
           <Ligne titre={t("settings.sync.resyncNow")} desc={t("settings.sync.resyncDesc")}>
             <button type="button" disabled={occupe || !enabled || !relie} onClick={() => void lance("relit")} className={BTN}>{t(occupe ? "settings.sync.syncing" : "settings.sync.resync")}</button>
           </Ligne>

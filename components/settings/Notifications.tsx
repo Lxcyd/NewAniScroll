@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import { useTranslation } from "react-i18next";
 import Toggle from "@/components/shared/Toggle";
 import { RECENT_CURSEUR, RECENT_MAX, setNotifPrefs, sortiesDe, sortiesVoulues, useNotifPrefs } from "@/lib/prefs/notifPrefs";
+import Aide from "./Aide";
 import { Carte, LigneCurseur, Section } from "./Lignes";
 
 const PanneauPush = dynamic(() => import("@/components/notifications/PanneauPush"), {
@@ -18,10 +19,10 @@ export default function Notifications() {
   const simple = (k: Simple) => <Toggle key={k} label={t(`settings.notif.${k}`)} desc={t(`settings.notif.${k}Desc`)} checked={p[k]} onChange={(v) => setNotifPrefs({ [k]: v })} />;
   return (
     <Section id="notifications" titre={t("settings.notif.title")} desc={t("settings.notif.desc")}>
-      <div className="[&>*]:!mb-0"><PanneauPush /></div>
+      <PanneauPush />
       <Carte titre={t("settings.notif.lotEpisodes")}>
         <Toggle label={t("settings.notif.newEpisode")} desc={t("settings.notif.newEpisodeDesc")} checked={sortie} onChange={(v) => setNotifPrefs(sortiesVoulues(v, vf))} />
-        <Toggle label={t("settings.notif.episodeVf")} desc={t("settings.notif.episodeVfDesc")} checked={vf} onChange={(v) => setNotifPrefs(sortiesVoulues(sortie, v))} />
+        <Toggle aide={<Aide id="vf" />} label={t("settings.notif.episodeVf")} desc={t("settings.notif.episodeVfDesc")} checked={vf} onChange={(v) => setNotifPrefs(sortiesVoulues(sortie, v))} />
         {/* Pour les deux. Un cran apres 90 jours : toujours. */}
         <div data-recent="">
           <LigneCurseur
@@ -40,7 +41,7 @@ export default function Notifications() {
         </div>
       </Carte>
       <Carte titre={t("settings.notif.lotListe")}>{(["planned", "complete", "resume"] as const).map(simple)}</Carte>
-      <Carte titre={t("settings.notif.lotSuites")}>{(["nextSeason", "announced", "oldSequel"] as const).map(simple)}</Carte>
+      <Carte aide={<Aide id="suites" />} titre={t("settings.notif.lotSuites")}>{(["nextSeason", "announced", "oldSequel"] as const).map(simple)}</Carte>
       <Carte titre={t("settings.notif.friends")}>{simple("friends")}</Carte>
     </Section>
   );

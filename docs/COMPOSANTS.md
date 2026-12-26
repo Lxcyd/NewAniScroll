@@ -14,6 +14,7 @@ variante, on l'ajoute au composant.
 | Interrupteur (toggle) | [Toggle](../components/shared/Toggle.tsx) | |
 | Ligne de réglage | [Lignes](../components/settings/Lignes.tsx) | `check-composants` |
 | Classer en tirant (glisser une ligne) | [useTri](../lib/hooks/useTri.ts) et [Poignee](../components/shared/Poignee.tsx) : listes du profil, lecteurs | |
+| Petit « i » (explication d'un réglage) | [Aide](../components/settings/Aide.tsx), dessins et textes : [AideFenetre](../components/settings/AideFenetre.tsx) | |
 | Liste repliée (petite flèche) | `Deroulant` dans [Lignes](../components/settings/Lignes.tsx) | |
 | Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
@@ -62,7 +63,13 @@ variante, on l'ajoute au composant.
   `Choix`, `Groupe`. Une section = un fichier de `components/settings/`.
 - **Un interrupteur et ses options sont un seul bloc** (`Groupe`, Luc, 26/12/2026). Éteint, les options restent
   visibles, grisées et bloquées. Rien n'apparaît, rien ne disparaît. Même case, sans trait ni retrait coloré.
-- Un curseur : rail long, puis une case à taper avec son unité.
+- **Un curseur tient sur une ligne** : texte, rail, case. L'unité est **dans** la case, dont le bord droit tombe sous
+  celui de l'interrupteur (Luc, 26/12/2026). Trop étroit : le rail passe dessous.
+- Dans un `Groupe`, le texte d'une option est plus petit et plus gris que celui d'un réglage.
+- **Tous les `Choix` ont la même largeur et des cases égales.** Un mot trop long se raccourcit, la case ne grandit pas.
+- **Un réglage compliqué porte un « i »** (`aide={<Aide id="…" />}`) : une petite fenêtre, un dessin animé si ça aide,
+  deux à quatre phrases dans `settings.aide.<id>` (les deux langues). L'animation ne part pas toute seule si l'appareil
+  demande moins de mouvement ; un bouton la lance.
 - Une phrase courte par réglage, tutoiement, pas de note grise répétée.
 
 - Une ligne se règle sur la place qu'elle a (`flex-wrap`), jamais sur la largeur de l'écran : le panneau de droite
@@ -169,7 +176,7 @@ variante, on l'ajoute au composant.
   (`sansDirect`). Choisir ensuite un lecteur direct quitte ce mode (`repasseDirect`).
 - **Par l'ordinateur, étendue : l'image fixe aussi.** Il lit et envoie déjà l'épisode, pas de seconde vidéo.
 - « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur. Ils se voient
-  **pendant le geste** ; si personne ne parle, la télé montre une phrase d'exemple 2 s. **Français d'office** en VOSTFR ;
+  **pendant le geste** ; **jamais de phrase d'exemple** (Luc, 26/12/2026). **Français d'office** en VOSTFR ;
   un autre choix vaut jusqu'à la fin de la diffusion. Les pistes « Forced » s'appellent « Panneaux seulement », en dernier.
 - **Elle ne se montre que si la télé a dit elle-même qu'elle lit** (`prete`, Luc, 25/12/2026). Avant, c'est le lecteur
   de la page qui dit « Connexion à la télé… », avec Annuler. Un échec coupe la liaison et rend la vidéo à la page.
@@ -179,3 +186,13 @@ variante, on l'ajoute au composant.
 - **Écran de pause de la télé** (Luc, 26/12/2026) : le bouton pause au milieu de l'écran, la couverture de l'animé, petite,
   à gauche du titre et de l'épisode. Pendant un chargement, la roue seule. Les couleurs sont validées, ne pas y toucher.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.
+- **La réduite ne se déplace pas** (Luc, 26/12/2026). Au doigt, la tirer vers le haut l'agrandit.
+- **« Automatique »** ([ReglagesTele](../components/tele/ReglagesTele.tsx)) : intro, outro, épisode suivant. Ce sont les réglages
+  du lecteur (`playerPrefs`), changés partout à la fois. **« Audio »** ne paraît que si le lecteur a plusieurs langues.
+- **Raccourcis clavier du lecteur**, personnalisés compris ([raccourcis.ts](../lib/tele/raccourcis.ts)) : télécommande étendue, et page de
+  lecture pendant la diffusion. Jamais pendant qu'on écrit. Des appuis rapprochés font un seul saut.
+- **Pas de miniature à la place de l'image** : la dernière image vue, sinon un fond noir, jusqu'à la vidéo.
+- **Pendant un saut, la télé montre l'image de l'aperçu** en attendant la sienne (`montreImage`).
+- **Pas de veille** : la pause garde son image, sans logo qui bouge. Sans épisode, la télé est rendue après 10 minutes.
+- **Animation à la connexion** (`intro`, tele.js) : une fois, 2,5 s au moins, puis elle s'ouvre dès que l'épisode joue.
+- L'interrupteur éteint a son fond posé dans `.as-tele-pc` : `bg-white/15` n'existe pas sur PC (tailwind.config.js).

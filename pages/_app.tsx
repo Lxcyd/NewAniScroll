@@ -921,6 +921,8 @@ export default function App({
        * qui n'existe que localement doit alors disparaître. */
       if (!getSyncPrefs().directionChosen) {
         await fullSyncFromAniList({ merge: true }).catch(() => {});
+        // Sans AniList aussi, la mise en pause promise par le reglage se fait ici.
+        await runAutoPauseSweep().catch(() => {});
         return;
       }
       await fullSyncFromAniList().catch(() => {});

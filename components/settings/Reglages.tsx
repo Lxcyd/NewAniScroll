@@ -43,10 +43,10 @@ import Notifications from "./Notifications";
 /* Le sommaire, dans l'ordre de la page. `id` : l'ancre de la section. */
 type SectionDef = { id: string; labelKey: string; Icon: (p: { className?: string }) => React.ReactNode };
 
-/** Le « A » d'AniList, a la taille des autres icones. */
+/** Le « A » d'AniList, d'une seule couleur comme les autres icones. */
 const LogoAniList = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 41 30" fill="none" aria-hidden="true" className={className}>
-    <path fill="#00A8FF" d="M27.825 21.773V2.977c0-1.077-.613-1.672-1.725-1.672h-3.795c-1.111 0-1.725.595-1.725 1.672v8.927c0 .251 2.5 1.418 2.565 1.665 1.904 7.21.414 12.982-1.392 13.251 2.952.142 3.277 1.517 1.078.578.337-3.848 1.65-3.84 5.422-.142.032.032.774 1.539.82 1.539h8.91c1.113 0 1.726-.594 1.726-1.672v-3.677c0-1.078-.614-1.672-1.725-1.672H27.825z" />
+    <path fill="currentColor" d="M27.825 21.773V2.977c0-1.077-.613-1.672-1.725-1.672h-3.795c-1.111 0-1.725.595-1.725 1.672v8.927c0 .251 2.5 1.418 2.565 1.665 1.904 7.21.414 12.982-1.392 13.251 2.952.142 3.277 1.517 1.078.578.337-3.848 1.65-3.84 5.422-.142.032.032.774 1.539.82 1.539h8.91c1.113 0 1.726-.594 1.726-1.672v-3.677c0-1.078-.614-1.672-1.725-1.672H27.825z" />
     <path fill="currentColor" d="M12.07 1.306l-9.966 27.49h7.743l1.687-4.756h8.433l1.649 4.755h7.705l-9.929-27.49H12.07zm1.227 16.642l2.415-7.615 2.645 7.615h-5.06z" />
   </svg>
 );
@@ -66,7 +66,7 @@ const SECTIONS: SectionDef[] = [
 
 /* Fixed left-rail navigation (Jikan-docs style): pinned to the left edge for
    the full viewport height and does NOT scroll with the page. Highlights the
-   section currently in view (scroll-spy via IntersectionObserver) and
+   section currently in view and
    smooth-scrolls to a section on click. Hidden below 1280 px, where it would
    sit ON TOP of the content (260 px of rail, 48rem of page): the horizontal
    bar takes over. */
@@ -203,7 +203,13 @@ function SettingsBack() {
 export default function Reglages({ panneau, onClose }: { panneau?: boolean; onClose?: () => void }) {
   const racine = useRef<HTMLDivElement>(null);
   const trouve = (id: string) => racine.current?.querySelector<HTMLElement>(`[id="${id}"]`) ?? null;
-  const va = (id: string) => trouve(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  /* La section cliquee reste allumee jusqu'au prochain geste : trop basse, elle ne monterait pas en haut. */
+  const cible = useRef<string | null>(null);
+  const va = (id: string) => {
+    cible.current = id;
+    setActiveSection(id);
+    trouve(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   /* « Reglages » : simplement ouvrir cette page. `recordFlag` n'ecrit que la
      premiere fois, donc les visites suivantes ne coutent rien -- ni ecriture,
      ni evenement, ni poussee vers le compte (cf. lib/badges/facts.ts). */
@@ -235,40 +241,50 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
     return () => window.clearTimeout(timer);
   }, [panneau]);
 
-  // Track which section is in view so the sticky nav can highlight it.
   const [activeSection, setActiveSection] = useState<string>(SECTIONS[0].id);
+  /* La derniere section dont le haut a passe un repere, juste sous la barre. Recalcule a chaque
+     defilement : un IntersectionObserver ne dit que ce qui CHANGE, et en remontant de deux sections
+     l'ancienne restait allumee (26/12/2026, Luc : « AniList alors que j'etais dans Compte »). */
   useEffect(() => {
-    const els = SECTIONS
-      .map((s) => trouve(s.id))
-      .filter((el): el is HTMLElement => !!el);
-    if (els.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target?.id) setActiveSection(visible[0].target.id);
-      },
-      // Bias the active zone toward the upper third of the viewport.
-      { root: panneau ? racine.current : null, rootMargin: "-20% 0px -70% 0px", threshold: 0 },
-    );
-    els.forEach((el) => observer.observe(el));
-
-    // Bottom-of-page guard: the last (short) section can never reach the
-    // upper-third active zone, so the IO never marks it active. When the page
-    // is scrolled to the bottom, force-select the last section.
-    const onScroll = () => {
-      const b = panneau ? racine.current! : document.documentElement;
-      const atBottom = b.scrollTop + b.clientHeight >= b.scrollHeight - 2;
-      if (atBottom) setActiveSection(SECTIONS[SECTIONS.length - 1].id);
+    const boite = panneau ? racine.current! : document.documentElement;
+    let raf = 0;
+    const calcule = () => {
+      raf = 0;
+      if (cible.current) return;
+      const els = SECTIONS.map((s) => trouve(s.id)).filter((el): el is HTMLElement => !!el);
+      if (!els.length) return;
+      const haut = panneau ? boite.getBoundingClientRect().top : 0;
+      const hauts = els.map((el) => el.getBoundingClientRect().top - haut);
+      let repere = (parseFloat(getComputedStyle(els[0]).scrollMarginTop) || 0) + 48;
+      /* Tout en bas, la derniere n'atteint pas le repere : c'est lui qui descend a sa rencontre. */
+      const reste = Math.max(0, boite.scrollHeight - boite.clientHeight - boite.scrollTop);
+      const manque = hauts[hauts.length - 1] - reste - repere;
+      if (manque > reste) repere += manque - reste + 2;
+      let i = 0;
+      while (i + 1 < els.length && hauts[i + 1] <= repere) i++;
+      setActiveSection(els[i].id);
     };
-    const defile = panneau ? racine.current! : window;
-    defile.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-
+    const demande = () => {
+      raf ||= requestAnimationFrame(calcule);
+    };
+    const libere = () => {
+      cible.current = null;
+    };
+    const defile = panneau ? boite : window;
+    defile.addEventListener("scroll", demande, { passive: true });
+    window.addEventListener("resize", demande);
+    const GESTES = ["wheel", "touchmove", "pointerdown", "keydown"];
+    GESTES.forEach((g) => window.addEventListener(g, libere, { passive: true }));
+    // Une section qui grandit (compte charge, liste depliee) deplace les suivantes.
+    const taille = new ResizeObserver(demande);
+    SECTIONS.forEach((s) => { const el = trouve(s.id); if (el) taille.observe(el); });
+    demande();
     return () => {
-      observer.disconnect();
-      defile.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+      taille.disconnect();
+      defile.removeEventListener("scroll", demande);
+      window.removeEventListener("resize", demande);
+      GESTES.forEach((g) => window.removeEventListener(g, libere));
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

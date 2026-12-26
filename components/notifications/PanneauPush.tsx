@@ -1,3 +1,4 @@
+import { ComputerDesktopIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
 import { Deroulant } from "@/components/settings/Lignes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
@@ -124,8 +125,10 @@ export default function PanneauPush() {
     <ul className="divide-y divide-white/5">
       {liste.map((a) => {
         const ici = a.id === idIci();
+        const Icone = a.sorte === "pc" ? ComputerDesktopIcon : DevicePhoneMobileIcon;
         return (
           <li key={a.id} className="flex items-center gap-3 py-2.5" data-appareil={ici ? "ici" : "autre"}>
+            <Icone className="h-6 w-6 shrink-0 text-white/60" aria-hidden />
             <div className="min-w-0 flex-1">
               <NomAppareil nom={a.nom} ici={ici ? tk("ici") : null} mots={[tk("nom"), tk("renommer")]} onChange={(nom) => void fais(async () => setListe((await appel({ action: "renomme", id: a.id, nom })).appareils))} />
               <div className="text-xs text-white/50">{!a.actif ? tk("muet") : ici ? tk("vuIci") : tk("vu", { quand: depuis(a.vuLe, langue) })}</div>
@@ -151,7 +154,8 @@ export default function PanneauPush() {
   );
 
   return (
-    <div className="mb-4 rounded-xl bg-white/5 p-4 ring-1 ring-white/10" data-push={cle}>
+    <>
+    <div className="rounded-xl bg-white/5 p-4 ring-1 ring-white/10" data-push={cle}>
       <div className="flex items-start gap-3.5">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 ring-white/10 ${etat === "allume" && uid ? "bg-action text-white" : "bg-white/[0.07] text-white/80"}`}>
           <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6" aria-hidden="true">
@@ -183,19 +187,14 @@ export default function PanneauPush() {
           {uid && etat === "refuse" && sorte === "pc" && <button type="button" className={PLEIN} disabled={occupe} onClick={active}>{tk(occupe ? "activation" : "reessayer")}</button>}
         </div>
       )}
-      {liste.length > 0 && (
-        <div className={`mt-4 border-t border-white/10 ${liste.length > 1 ? "-mb-2 pt-1" : "pt-3"}`} data-mes-appareils="">
-          {liste.length > 1 ? (
-            <Deroulant titre={tk("appareils")} resume={String(t("auth.appareils.nombre", { count: liste.length }))}>{appareils}</Deroulant>
-          ) : (
-            <>
-              <div className="text-[13px] font-semibold text-white/60">{tk("appareils")}</div>
-              {appareils}
-            </>
-          )}
-        </div>
-      )}
       <GuideNotifs guide={guide} onClose={() => setGuide(null)} />
     </div>
+    {/* La meme carte que « Appareils connectes » (Compte), repliee meme pour un seul (26/12/2026, Luc). */}
+    {liste.length > 0 && (
+      <div className="rounded-xl bg-white/5 px-4 ring-1 ring-white/10" data-mes-appareils="">
+        <Deroulant titre={tk("appareils")} resume={String(t("auth.appareils.nombre", { count: liste.length }))}>{appareils}</Deroulant>
+      </div>
+    )}
+    </>
   );
 }

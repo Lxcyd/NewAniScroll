@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 /** L'interrupteur du site : titre, phrase, bascule (docs/COMPOSANTS.md). `disabled` le grise sans changer
     ce qu'il montre. */
 export default function Toggle({
@@ -5,6 +7,7 @@ export default function Toggle({
   onChange,
   label,
   desc,
+  aide,
   disabled = false,
   id,
 }: {
@@ -12,6 +15,8 @@ export default function Toggle({
   onChange: (next: boolean) => void;
   label: string;
   desc?: string;
+  /** Le petit « i » (components/settings/Aide). */
+  aide?: ReactNode;
   disabled?: boolean;
   /** Ancre `?focus=<id>` : la page y defile et la met en evidence. */
   id?: string;
@@ -24,7 +29,7 @@ export default function Toggle({
       }`}
     >
       <div className="min-w-0">
-        <div className="text-sm font-medium">{label}</div>
+        <div className="text-sm font-medium">{label}{aide}</div>
         {desc && <div className="text-white/50 text-xs mt-0.5">{desc}</div>}
       </div>
       <button
