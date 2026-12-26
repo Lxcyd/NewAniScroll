@@ -6,6 +6,20 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Paramètres : grand ménage
+
+Luc : trop de réglages inutiles, et des boutons de mise au point. Ne pas les remettre.
+
+- **Partis** : export du compte (`?export=1` aussi), fiches en pop-up (toujours en pop-up), démarrer en sourdine, se
+  placer sur l'épisode en cours (toujours), l'interrupteur des langues (seul l'ordre reste), les mesures des lecteurs,
+  tous les essais de notifications, « Installer l'app », le diagnostic iPhone et son journal.
+- **Une ancienne valeur « coupé » n'est plus lue**, sauf `aniscroll:serverPerf:enabled` : qui avait refusé l'envoi des
+  mesures ne doit pas recommencer à en envoyer. Le classement mesuré continue pour les autres.
+- **L'ordre des langues existe en trois copies** : `langPref.ts`, et deux fois dans `earlySource.ts` (dont un script en
+  ligne). Les changer ensemble, sinon le préchargement vise un autre lecteur que la page.
+- **« Annoncer les badges »** remplace « Animation ». Éteint, `announce()` ne met rien en file : badge obtenu, rien à
+  l'écran, rien de rejoué en rallumant.
+
 ## 2026-12-26 — Fiche : les titres des blocs sont là d'office
 
 Luc : Relations, Synopsis, Tags… arrivaient après la page, en animation, « Détails » non. Animation `.as-blur-h2` et

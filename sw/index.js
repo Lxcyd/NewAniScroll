@@ -28,23 +28,6 @@ async function garde(notif) {
   await c.put("/__recues", new Response(JSON.stringify([...l, notif].slice(-20))));
 }
 
-/** Le journal du diagnostic (lib/notifications/diagnostic.ts) : iPhone seulement. */
-let ecrit = Promise.resolve();
-const range = (quoi, f) =>
-  (ecrit = ecrit
-    .then(async () => {
-      const c = await caches.open("aniscroll-appui");
-      const r = await c.match(quoi);
-      await c.put(quoi, new Response(JSON.stringify(f(r ? await r.json() : []))));
-    })
-    .catch(() => {}));
-const trace = (quoi) => (SAFARI ? range("/__journal", (l) => [...l, { t: Date.now(), quoi }].slice(-40)) : null);
-/** Comme lib/notifications/diagnostic.ts. */
-const code = (cle) => {
-  let h = 7;
-  for (const c of String(cle || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h.toString(36).slice(-4);
-};
 /** La cle d'une alerte, dans son adresse (`adresseDe`, textes.ts). */
 const cleDe = (lien) => decodeURIComponent((new URL(interne(lien)).hash.match(/[#&]n=([^&]+)/) || [])[1] || "");
 
@@ -68,7 +51,6 @@ async function recoit(event) {
     if (d && d.titre) c = d;
     else if (prete) {
       // Contenu illisible : la sienne s'affiche telle quelle, avec la bonne adresse.
-      trace("recue, contenu illisible");
       return;
     }
   }
@@ -89,7 +71,6 @@ async function recoit(event) {
   }
   // La page ouverte montre deja sa carte.
   if (visible.length && c.notif && !c.force && !SAFARI) return;
-  trace(`recue ${code(c.cle || cleDe(c.lien))} ${prete ? "format Apple" : "directe"}, ${pages.length} page(s), ${visible.length} visible(s)`);
   await self.registration.showNotification(c.titre || "AniScroll", {
     body: c.corps || "",
     icon: c.icone || ICONE,
@@ -143,7 +124,6 @@ self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const d = event.notification.data || {};
-  trace(`appui signale ${code(d.cle)}`);
   const lien = interne(d.lien);
   event.waitUntil(note(lien, d.notif).catch(() => {}).then(() => ouvre(lien, d.notif)));
 });

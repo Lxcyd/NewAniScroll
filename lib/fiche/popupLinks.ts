@@ -24,7 +24,6 @@
 import { useSyncExternalStore } from "react";
 import { baseGardee, LECTURE } from "@/lib/mobile/gardees";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
-import { getFichePopup } from "@/lib/prefs/fichePopup";
 
 const ANIME_LINK = /^\/(?:en|fr)\/anime\/(\d+)(?:\/[^/?#]*)?\/?$/;
 const NO_POPUP = "__noFichePopup";
@@ -128,8 +127,7 @@ export function onSheetWanted(fn: (() => void) | null) {
 function pageAllows(): boolean {
   const p = window.location.pathname;
   // Au doigt, la page principale est gardee sous la lecture : la fiche se pose dessus.
-  if (LECTURE.test(p) && !(isTouchUI() && baseGardee())) return false;
-  return getFichePopup();
+  return !LECTURE.test(p) || (isTouchUI() && !!baseGardee());
 }
 
 /** L'id d'anime d'un clic éligible, sinon null. */

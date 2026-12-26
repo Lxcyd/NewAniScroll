@@ -18,6 +18,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { badgesAnnonces } from "@/lib/prefs/badgePrefs";
 
 export type Achievement = {
   /** L'id du badge — le composant va chercher le reste dans le catalogue. */
@@ -35,9 +36,10 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-/** Met des badges dans la file. Le premier part tout de suite s'il n'y a rien. */
+/** Met des badges dans la file. Le premier part tout de suite s'il n'y a rien.
+ *  « Annoncer les badges » eteint : rien n'entre, donc rien n'est rejoue en rallumant. */
 export function announce(ids: string[]): void {
-  if (!ids.length) return;
+  if (!ids.length || !badgesAnnonces()) return;
   queue = queue.concat(ids);
   if (!current) next();
   else emit();
@@ -45,6 +47,8 @@ export function announce(ids: string[]): void {
 
 /** Passe au suivant — appelé par le composant quand l'animation s'achève. */
 export function next(): void {
+  /* Eteint entre-temps (reglages, ou un autre onglet) : ce qui attendait est oublie. */
+  if (!badgesAnnonces()) queue = [];
   const id = queue.shift();
   current = id ? { id, key: ++seq } : null;
   emit();

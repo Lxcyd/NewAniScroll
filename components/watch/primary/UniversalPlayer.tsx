@@ -1720,8 +1720,7 @@ function CenterPlayButton({
     let keepMuted = false;
     try {
       keepMuted =
-        localStorage.getItem("aniscroll:muted") === "1" ||
-        getPlayerPrefs().defaultMuted;
+        localStorage.getItem("aniscroll:muted") === "1";
     } catch {}
     try {
       if (video && !keepMuted) video.muted = false;
@@ -5110,10 +5109,8 @@ export default function UniversalPlayer({
         const savedVol = volumeGarde();
         if (savedVol != null) player.volume = savedVol;
         // Only ever restore an intentional MUTE. Don't force unmute — autoplay
-        // owns the muted-to-start behaviour and would fight us. The "Default
-        // muted" pref also forces a mute at start (the user can unmute via the
-        // controls; we never auto-unmute).
-        if (savedMuted === true || getPlayerPrefs().defaultMuted) player.muted = true;
+        // owns the muted-to-start behaviour and would fight us.
+        if (savedMuted === true) player.muted = true;
       } catch {}
     };
     const arm = () => {
@@ -6311,10 +6308,7 @@ export default function UniversalPlayer({
 
     const keepMuted = () => {
       try {
-        return (
-          localStorage.getItem("aniscroll:muted") === "1" ||
-          getPlayerPrefs().defaultMuted
-        );
+        return localStorage.getItem("aniscroll:muted") === "1";
       } catch {
         return false;
       }

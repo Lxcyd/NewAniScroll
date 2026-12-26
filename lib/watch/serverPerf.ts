@@ -690,8 +690,9 @@ export function useServerPerfRank(): (s: { id: string; speed?: number }) => numb
   return ready ? serverPerfRankFrozen : (s) => s.speed ?? 99;
 }
 
-/* ── Interrupteur et remise a zero (Reglages) ──────────────────────────────
- * Meme forme evenement/hook que les autres prefs pour que l'UI reste vivante.
+/* ── Refus et remise a zero ────────────────────────────────────────────────
+ * L'interrupteur a quitte les Reglages (26/12/2026). La cle reste LUE : qui avait
+ * refuse l'envoi des mesures ne doit pas se remettre a en envoyer.
  */
 
 /**
@@ -713,34 +714,6 @@ export function isServerPerfEnabled(): boolean {
   return enabledCache;
 }
 
-export function setServerPerfEnabled(on: boolean): void {
-  if (typeof window === "undefined") return;
-  enabledCache = on;
-  degelerRang();
-  try {
-    if (on) window.localStorage.removeItem(ENABLED_KEY);
-    else window.localStorage.setItem(ENABLED_KEY, "0");
-  } catch {
-    /* best-effort */
-  }
-  window.dispatchEvent(new CustomEvent(SERVER_PERF_EVENT));
-}
-
-export function useServerPerfEnabled(): boolean {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    const sync = () => setOn(isServerPerfEnabled());
-    sync();
-    window.addEventListener(SERVER_PERF_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(SERVER_PERF_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-  return on;
-}
-
 /** Oublie toutes les mesures. Le rang retombe sur `speed`. */
 export function clearServerPerf(): void {
   if (typeof window === "undefined") return;
@@ -756,7 +729,7 @@ export function clearServerPerf(): void {
   window.dispatchEvent(new CustomEvent(SERVER_PERF_EVENT));
 }
 
-/** Tous les scores courants, pour la page Reglages et le debug. */
+/** Tous les scores courants, pour le debug. */
 export function dumpServerPerf(): Array<
   { id: string; speed?: number } & ServerScore & { raw: ServerEntry | null }
 > {

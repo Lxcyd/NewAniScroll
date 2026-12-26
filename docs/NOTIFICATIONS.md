@@ -129,7 +129,6 @@ App **déjà lancée**, iOS la remet à l'écran sans prévenir personne (WebKit
 - iOS ne distingue pas touchée et balayée : une seule balayée, puis l'app ouverte, mène aussi à sa page.
 - App ouverte de zéro par son icône : on ne devine rien. Android et PC n'y passent pas.
 - Le format d'Apple ne part qu'aux appareils vus depuis `APPLE_DEPUIS`. Un iOS d'avant 18.4 donne le tout au service worker.
-- **Diagnostic** : Réglages, Notifications, « Copier le diagnostic » (iPhone seulement). Rien n'est envoyé.
 - Tests : `check-sw.mjs`, `check-notifs.ts`, et `SEUL=retard`, `vise`, `enchaine`, `demande` dans `boite.mjs`.
 
 ## L'ouverture du menu
@@ -156,12 +155,11 @@ App **déjà lancée**, iOS la remet à l'écran sans prévenir personne (WebKit
 
 - **Pas de pop-up** (25/12/2026, Luc). Quand le nombre augmente, la cloche se balance et sa pastille rebondit
   ([useSonne.ts](../lib/notifications/useSonne.ts)) ; au doigt, la pastille de l'onglet Profil.
-- **Un essai a l'air d'une vraie** : ni étiquette, ni barre à gauche. Seule la clé `test:` le trahit, pour « Effacer ».
-- **« Envoyer une vraie alerte »** : l'API rend la notification et la page la range tout de suite (`essaieAlerte`).
-  Une alerte reçue pendant que la page dormait est gardée par le service worker (`/__recues`) et lue au réveil :
+- **Un essai a l'air d'une vraie** : ni étiquette, ni barre à gauche. Seule la clé `test:` le trahit, pour `effaceTests`.
+- **Plus aucun bouton d'essai dans les réglages** (26/12/2026, Luc). L'API reste, pour les bancs et `tools/notifs` :
+  `essais`, `remplis`, `effaceTests` (account/notifications) et `essai` (account/push), une vraie alerte rangée aussi.
+- Une alerte reçue pendant que la page dormait est gardée par le service worker (`/__recues`) et lue au réveil :
   l'iPhone gèle la page, le message ne lui parvenait jamais.
-- Réglages → Notifications → « Tester » : genre, une ou trois, remplir, effacer. Sans compte ni alerte allumée. Une ou
-  trois partent aussi aux appareils allumés, celui-ci compris.
 - **Images** : AniList en direct (wsrv.nl le refuse, jusqu'à 8 s perdues par image), affiche moyenne de 40 Ko.
 
 ## La fenêtre « Activer »

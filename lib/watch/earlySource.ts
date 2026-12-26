@@ -182,10 +182,9 @@ export function serveurAnticipe(
     if (epingle && !absent(epingle) && bonne(epingle)) return epingle;
     const hote = lis("aniscroll:animeHost")?.[aniId];
     if (hote?.s && Date.now() - (hote.at || 0) < 2592000000 && !absent(String(hote.s)) && bonne(String(hote.s))) return String(hote.s);
-    const on = localStorage.getItem("lang_pref_enabled") !== "0";
     const ordreBrut = localStorage.getItem("lang_pref_order") || "null";
     const ordre = lis("lang_pref_order");
-    if (!voulue && (!on || !Array.isArray(ordre) || !ordre.length)) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
+    if (!voulue && (!Array.isArray(ordre) || !ordre.length)) return absent(DEFAULT_SERVER_ID) ? "" : DEFAULT_SERVER_ID;
     const fc = lis(FREMBED_CATALOG_KEY);
     const ids: number[] | null = fc?.ids && Date.now() - (fc.at || 0) < 43200000 ? fc.ids : null;
     const horsFrembed = !!ids && ids.indexOf(+aniId) < 0;
@@ -225,11 +224,10 @@ if(!s){try{s=localStorage.getItem("preferred_server")||"";}catch(e){}if(ab(s)||h
 if(!s){try{var h=JSON.parse(localStorage.getItem("aniscroll:animeHost")||"{}");
 var he=h&&h[aniId];
 if(he&&he.s&&Date.now()-(he.at||0)<2592000000&&!ab(he.s)&&!hl(he.s))s=he.s;}catch(e){}}
-if(!s){var on=true,ordreBrut=null,order=null;
-try{on=localStorage.getItem("lang_pref_enabled")!=="0";
-ordreBrut=localStorage.getItem("lang_pref_order")||"null";
+if(!s){var ordreBrut=null,order=null;
+try{ordreBrut=localStorage.getItem("lang_pref_order")||"null";
 order=JSON.parse(ordreBrut);}catch(e){}
-if(!al&&(!on||!order||!order.length)){s=ab("${DEFAULT_SERVER_ID}")?"":"${DEFAULT_SERVER_ID}";}
+if(!al&&(!order||!order.length)){s=ab("${DEFAULT_SERVER_ID}")?"":"${DEFAULT_SERVER_ID}";}
 else{var fr=null;
 try{var fc=JSON.parse(localStorage.getItem("${FREMBED_CATALOG_KEY}")||"null");
 if(fc&&fc.ids&&Date.now()-(fc.at||0)<43200000)fr=fc.ids;}catch(e){}

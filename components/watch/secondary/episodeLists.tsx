@@ -13,7 +13,6 @@ import { seasonName } from "@/lib/i18n/mediaLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useSyncPrefs } from "@/lib/prefs/syncPrefs";
-import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import {
@@ -1043,12 +1042,6 @@ export default function EpisodeLists({
        ne justifie de ramener quelqu'un aux premiers episodes alors qu'il
        lisait les derniers. */
     if (dejaTouche.current) return;
-    /* Le reglage est lu ICI, a chaud, et non par `usePlayerPrefs` : ce hook
-       rend d'abord les valeurs par defaut puis les vraies apres son propre
-       effet — l'ancrage serait donc deja parti avant de savoir qu'il est
-       desactive. Et il n'a rien a suivre en direct : seul compte son etat a
-       l'instant ou la liste se replace. */
-    if (!getPlayerPrefs().snapToCurrentEpisode) return;
     if (ancre.current === clefAncrage) return;
     /* Une frame d'attente : l'effet part avant que la liste ait sa mise en page
        definitive (la vue vient d'etre remontee, `key={view}`), et une mesure

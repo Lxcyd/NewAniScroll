@@ -3,7 +3,6 @@ import { getAnimeLang, setAnimeLang } from "@/lib/prefs/animeLangPref";
 import { lisAdresse, sansAdresse } from "./adresseAppui";
 import { marqueLues, quandPret, relis, toutes } from "./boite";
 import { ouvreSur } from "./cloche";
-import { trace } from "./diagnostic";
 import { enVf, lienDe } from "./textes";
 
 /**
@@ -47,10 +46,7 @@ export async function mene(cle: string, lien?: string): Promise<void> {
   lues();
   void quandPret().then(lues); // la carte peut arriver apres nous
   const ou = lien ?? (n && lienDe(n));
-  if (!ou) {
-    trace("carte introuvable : le menu");
-    return ouvreSur(cle);
-  }
+  if (!ou) return ouvreSur(cle); // carte introuvable : le menu
   const u = new URL(ou, location.origin);
   if (u.origin !== location.origin) return;
   const vf = lisAdresse(u)?.vf ?? (!!n && enVf(n));

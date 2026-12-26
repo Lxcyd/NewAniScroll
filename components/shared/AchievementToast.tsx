@@ -36,7 +36,6 @@ import { useTranslation } from "react-i18next";
 import { BY_ID } from "@/lib/badges/catalog";
 import { next, useAchievement } from "@/lib/badges/achievementStore";
 import { revealHref } from "@/lib/badges/reveal";
-import { useBadgePrefs } from "@/lib/prefs/badgePrefs";
 import { usePlayerSurface } from "@/lib/notifications/playerSurface";
 import { useSearch } from "@/lib/context/isOpenState";
 import BadgeDefs from "@/components/profile/badges/BadgeDefs";
@@ -153,7 +152,6 @@ function confetti(seed: number, total: number): Confetto[] {
 export default function AchievementToast() {
   const ach = useAchievement();
   const surface = usePlayerSurface();
-  const { fx } = useBadgePrefs();
   const router = useRouter();
   const setSearchOpen = useSearch()?.setIsOpen;
   const { t } = useTranslation();
@@ -170,7 +168,7 @@ export default function AchievementToast() {
    *  étire toute la ligne du temps — l'arrivée, l'ouverture, la sortie. C'est
    *  le ralenti le moins cher qui existe : aucune image de plus à peindre,
    *  juste les mêmes courbes lues plus lentement. */
-  const slow = fx && def?.rarity === "m" ? 1.3 : 1;
+  const slow = def?.rarity === "m" ? 1.3 : 1;
   const { phase, held, tiens, abrege: dismiss, inMs, openMs, outMs } = useDeroule(ach?.key ?? null, { muet: muted, lent: slow, fin: next });
 
   /* ── IL N'Y A PLUS DE SON, ET C'EST UN ABANDON, PAS UN OUBLI ───────────────
@@ -187,8 +185,8 @@ export default function AchievementToast() {
      l'avoir demandée n'a peut-être simplement pas sa place dans le son d'un site
      où l'on est déjà en train d'écouter un épisode.
 
-     Le badge garde toute sa fête visuelle, et l'interrupteur « animation »
-     reste le vrai correctif à `prefers-reduced-motion`. */
+     Le badge garde toute sa fête visuelle ; « Annoncer les badges » (Réglages)
+     la coupe en entier, avant la file (lib/badges/achievementStore). */
 
   /* ── LE VOL VERS L'AVATAR A ÉTÉ RETIRÉ (23/09) ─────────────────────────────
      Le jeton filait vers l'avatar de la navbar en fin de sortie, pour que la
@@ -223,7 +221,7 @@ export default function AchievementToast() {
   /* Le mythique reçoit une gerbe PLEIN ÉCRAN : deux fois plus d'éclats, projetés
      trois fois plus loin. Rien n'a d'`overflow: hidden` sur ce chemin, donc les
      éclats sortent bel et bien du cadre de la notification. */
-  const mythic = def?.rarity === "m" && fx;
+  const mythic = def?.rarity === "m";
   const bits = useMemo(() => sparks(seed, mythic), [seed, mythic]);
   /* Toute la ligne du temps, du surgissement du jeton à son retrait — c'est
      l'horizon sur lequel la pluie est calée. Il suit `slow` sans qu'on y pense,
@@ -241,13 +239,10 @@ export default function AchievementToast() {
   const closing = phase === "out";
   const opened = phase === "open" || phase === "hold";
 
-  /** L'animation du jeton : il arrive, puis il repart par le haut. Avec les
-   *  effets coupés, il se pose et se retire au lieu de tomber et bondir. */
+  /** L'animation du jeton : il arrive, puis il repart par le haut. */
   const tokenAnim = closing
     ? `asAchOut ${outMs}ms cubic-bezier(.5,-0.2,.75,.2) forwards`
-    : fx
-      ? `asAchIn ${inMs}ms cubic-bezier(.3,.8,.3,1) both`
-      : `asAchPlain ${Math.round(inMs * 0.4)}ms ease-out both`;
+    : `asAchIn ${inMs}ms cubic-bezier(.3,.8,.3,1) both`;
 
   /* ── POURQUOI CE `key`, ET IL EST TOUT LE SUJET ─────────────────────────────
      Au deuxième badge, l'impact ne jouait plus : ni halo, ni onde, ni rayons.
@@ -471,7 +466,7 @@ export default function AchievementToast() {
           }}
         >
           {/* L'interrupteur « animation » éteint exactement cette peinture. */}
-          {fx ? <Impact couleur={R.ic} etoiles={R.starColors} bits={bits} taille={TOKEN} inMs={inMs} lent={slow} etincelleMs={mythic ? 1700 : 1100} /> : null}
+          <Impact couleur={R.ic} etoiles={R.starColors} bits={bits} taille={TOKEN} inMs={inMs} lent={slow} etincelleMs={mythic ? 1700 : 1100} />
           <div
             className="as-ach-breathe"
             style={{
@@ -479,7 +474,7 @@ export default function AchievementToast() {
                  se battrait avec les rebonds. Elle continue sous le survol —
                  c'est ce qui dit que la notification attend et n'a pas planté. */
               animation:
-                fx && phase === "hold" ? "asAchBreathe 2.6s ease-in-out infinite" : "none",
+                phase === "hold" ? "asAchBreathe 2.6s ease-in-out infinite" : "none",
             }}
           >
             {/* LE SURVOL GROSSIT, ET C'EST TOUT CE QU'IL FAUT DIRE. Rien

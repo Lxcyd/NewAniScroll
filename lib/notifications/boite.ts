@@ -188,46 +188,6 @@ export function arrivee(n: Notif, pousse?: number) {
   ecris({ ...e, lignes: [{ n, maj: 1, pousse }, ...e.lignes] });
 }
 
-/* ── Les essais (Reglages, Notifications) ── */
-/** Avec un compte, le serveur les range : tous les appareils les voient. Sans, ici seulement. */
-async function essaie(corps: object, ici: () => Promise<Ligne[]>) {
-  const e = lis();
-  if (e.uid && !ferme) {
-    const x = await poste({ ...corps, depuis: e.jusque });
-    if (x.ok) return recoit((await x.json()).boite);
-    if (x.status !== 503) throw new Error(x.status === 429 ? "rate" : "erreur");
-  }
-  const l = await ici();
-  const apres = lis();
-  ecris({ ...apres, lignes: [...l, ...apres.lignes] });
-}
-const dejaEssayes = async () => {
-  const { quoiDe } = await import("./essais");
-  return lis().lignes.filter((l) => l.n.test && !l.retire).map((l) => quoiDe(l.n)).slice(0, 60);
-};
-/** « Envoyer une vraie alerte » : `envoie` la demande au serveur, qui la range ; la page la montre
-    sans attendre que le systeme la lui dise (il ne le fait pas toujours, surtout l'iPhone). */
-export async function essaieAlerte<R extends { notif: Notif; pousse?: number }>(envoie: (sauf: string[]) => Promise<R>): Promise<R> {
-  const r = await envoie(await dejaEssayes());
-  arrivee(r.notif, r.pousse);
-  return r;
-}
-export async function envoieEssais(famille: Filtre, combien: number) {
-  const { essaisDe } = await import("./essais");
-  const sauf = await dejaEssayes();
-  await essaie({ action: "essais", famille, combien, sauf }, async () => essaisDe(famille, combien, Date.now(), sauf).map((n) => ({ n, maj: 0 })));
-}
-export async function remplisCloche() {
-  await effaceTests();
-  await essaie({ action: "remplis" }, async () => (await import("./essais")).remplissage(Date.now()).filter((x) => !x.de).map(({ n, retire }) => ({ n, retire, maj: 0 })));
-}
-
-export async function effaceTests() {
-  const e = lis();
-  ecris({ ...e, lignes: e.lignes.filter((l) => !l.n.test) });
-  if (e.uid && !ferme) await poste({ action: "effaceTests" });
-}
-
 /* ── Envoyer ── */
 let minuteur: ReturnType<typeof setTimeout> | null = null;
 let enVol = false;

@@ -75,7 +75,6 @@ import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import {
   getLangOrder,
   getEffectiveLangOrder,
-  isLangPrefEnabled,
   pickServerForLangs,
 } from "@/lib/prefs/langPref";
 import { getAnimeServer, getPinnedServer, setAnimeServer } from "@/lib/prefs/animeServerPref";
@@ -1176,11 +1175,10 @@ export default function Watch({
 
     // Classement des langues. Absent = l'utilisateur n'a jamais repondu : on
     // ouvre la popup (une seule fois, elle n'a pas de sortie « sans reponse »)
-    // et on ne touche a rien pour CE chargement. Eteint dans les Reglages, on
-    // ne propose rien et on n'applique rien.
+    // et on ne touche a rien pour CE chargement.
     const langOrder = getEffectiveLangOrder(aniId);
     langOrderRef.current = langOrder;
-    if (!getLangOrder() && isLangPrefEnabled()) setLangModalOpen(true);
+    if (!getLangOrder()) setLangModalOpen(true);
     // Un serveur explicitement epingle (Reglages > lecteur par defaut) reste
     // prioritaire sur le classement de langues : c'est un choix plus precis.
     // Sinon on demarre sur le plus rapide de la langue n°1 — la sonde corrigera

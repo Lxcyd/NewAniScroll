@@ -32,7 +32,6 @@ import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
 import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
 import { notify } from "@/lib/notifications/noticeStore";
-import "@/lib/notifications/installe";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { getSyncPrefs, setSyncPrefs } from "@/lib/prefs/syncPrefs";
@@ -50,6 +49,10 @@ import { usePanneau } from "@/lib/notifications/panneau";
 import { oublieListes } from "@/lib/home/homeStore";
 import { installPageTransitions } from "@/lib/ui/pageTransition";
 import { installImageFade } from "@/lib/ui/imageFade";
+
+/* Pas la barre « Installer » que Chrome affiche de lui-meme a l'arrivee. Le bouton des reglages est
+   parti (26/12/2026) ; l'installation reste dans le menu du navigateur. */
+if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => e.preventDefault());
 
 redemandeMorceaux();
 

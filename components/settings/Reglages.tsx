@@ -26,9 +26,8 @@ import { CaseNombre, Curseur } from "@/components/shared/Curseur";
 import BarreListe from "@/components/shared/BarreListe";
 import BoutonPlein from "@/components/notifications/BoutonPlein";
 import { RECENT_CURSEUR, RECENT_MAX, useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
-import { useBadgePrefs, setBadgeFx } from "@/lib/prefs/badgePrefs";
+import { useBadgeAnnonce, setBadgeAnnonce } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
-import { setFichePopup, useFichePopup } from "@/lib/prefs/fichePopup";
 import { useHideSpoilers, setHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useShowAdult, setShowAdult } from "@/lib/prefs/adultPrefs";
 import {
@@ -40,13 +39,6 @@ import {
 } from "@/lib/prefs/previewPrefs";
 import { useServerPref, setServerPref } from "@/lib/prefs/serverPref";
 import SERVERS from "@/lib/servers";
-import { useLangPrefEnabled, setLangPrefEnabled } from "@/lib/prefs/langPref";
-import {
-  useServerPerfEnabled,
-  setServerPerfEnabled,
-  clearServerPerf,
-  dumpServerPerf,
-} from "@/lib/watch/serverPerf";
 import FenetreConfirme, { exige } from "@/components/auth/Confirme";
 import { clearAllProgress } from "@/lib/watch/progress";
 import { pushKinds } from "@/lib/list/cloudSync";
@@ -94,7 +86,6 @@ const PanneauPush = dynamic(() => import("@/components/notifications/PanneauPush
   ssr: false,
   loading: () => <div className="mb-4 h-[104px] rounded-xl bg-white/5 ring-1 ring-white/10" />,
 });
-const EssaisNotifs = dynamic(() => import("@/components/notifications/EssaisNotifs"), { ssr: false });
 const SyncDirectionModal = dynamic(
   () => import("@/components/shared/SyncDirectionModal"),
   { ssr: false },
@@ -169,66 +160,6 @@ function SegmentedPicker<T extends string>({
 
 /* A labelled on/off switch used by the AniList sync section. `disabled` greys
    it out (master toggle off) while preserving its current visual state. */
-/**
- * Scores appris par lecteur, en lecture seule, plus le bouton de remise a zero.
- *
- * La liste ne se lit qu'APRES le montage : elle vient de localStorage, donc la
- * rendre pendant le rendu donnerait un contenu different au SSR et au client.
- * Seuls les lecteurs REELLEMENT mesures sont listes — afficher les onze avec
- * « (statique) » ne dirait rien de plus que lib/servers.js.
- */
-function ServerPerfScores({ resetLabel }: { resetLabel: string }) {
-  const [rows, setRows] = useState<Array<{ id: string; final: number; C: number }>>([]);
-  const refresh = () =>
-    setRows(
-      dumpServerPerf()
-        .filter((r) => r.measured != null)
-        .sort((a, b) => b.final - a.final)
-        .map((r) => ({ id: r.id, final: r.final, C: r.C })),
-    );
-  useEffect(refresh, []);
-  const { t } = useTranslation();
-
-  return (
-    <div className="flex items-start justify-between gap-4 py-3">
-      <div className="min-w-0">
-        <div className="text-sm font-medium">{t("settings.player.serverPerfReset")}</div>
-        <div className="text-white/50 text-xs mt-0.5">
-          {t("settings.player.serverPerfResetDesc")}
-        </div>
-        {rows.length === 0 ? (
-          <div className="text-white/35 text-xs mt-2">
-            {t("settings.player.serverPerfNone")}
-          </div>
-        ) : (
-          <ul className="mt-2 space-y-0.5 font-mono text-[11px] text-white/60">
-            {rows.map((r) => (
-              <li key={r.id} className="flex gap-2">
-                <span className="w-44 truncate">{r.id}</span>
-                <span className="tabular-nums">{r.final.toFixed(0)}</span>
-                <span className="text-white/30 tabular-nums">
-                  · {(r.C * 100).toFixed(0)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={() => {
-          clearServerPerf();
-          refresh();
-        }}
-        disabled={rows.length === 0}
-        className="shrink-0 rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-white/20 disabled:opacity-40"
-      >
-        {resetLabel}
-      </button>
-    </div>
-  );
-}
-
 function Toggle({
   checked,
   onChange,
@@ -464,14 +395,12 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
   const dataSaver = useDataSaver();
   const { ambientBlur, setAmbientBlur } = useWatchProvider();
   const notifPrefs = useNotifPrefs();
-  const badgePrefs = useBadgePrefs();
+  const badgeAnnonce = useBadgeAnnonce();
   const clickTarget = useClickTarget();
-  const fichePopup = useFichePopup();
   const hideSpoilers = useHideSpoilers();
   const showAdult = useShowAdult();
   const previewPrefs = usePreviewPrefs();
   const serverPref = useServerPref();
-  const serverPerfEnabled = useServerPerfEnabled();
   const accent = useAccent();
   /** Le sélecteur de couleur libre, ouvert sous la pastille arc-en-ciel. */
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -480,7 +409,6 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
   const [shortcutEditorOpen, setShortcutEditorOpen] = useState(false);
   // Meme popup que celle affichee au premier episode (classement des langues).
   const [langPrefOpen, setLangPrefOpen] = useState(false);
-  const langPrefEnabled = useLangPrefEnabled();
   const [titlePref, setTitlePrefState] = useState<TitlePref>("en");
   const [uiLang, setUiLangState] = useState<Lang>("en");
   const [mounted, setMounted] = useState(false);
@@ -962,12 +890,6 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
 
             <div className="mt-4 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
               <Toggle
-                label={t("settings.browsing.fichePopup")}
-                desc={t("settings.browsing.fichePopupDesc")}
-                checked={fichePopup}
-                onChange={setFichePopup}
-              />
-              <Toggle
                 label={t("settings.browsing.hideSpoilers")}
                 desc={t("settings.browsing.hideSpoilersDesc")}
                 checked={hideSpoilers}
@@ -1042,37 +964,11 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                 checked={playerPrefs.forceMaxQuality}
                 onChange={(v) => setPlayerPrefs({ forceMaxQuality: v })}
               />
-              <Toggle
-                label={t("settings.player.defaultMuted")}
-                desc={t("settings.player.defaultMutedDesc")}
-                checked={playerPrefs.defaultMuted}
-                onChange={(v) => setPlayerPrefs({ defaultMuted: v })}
-              />
-              <Toggle
-                label={t("settings.player.snapToCurrentEpisode")}
-                desc={t("settings.player.snapToCurrentEpisodeDesc")}
-                checked={playerPrefs.snapToCurrentEpisode}
-                onChange={(v) => setPlayerPrefs({ snapToCurrentEpisode: v })}
-              />
               {/* Classement des langues (lang_pref_order) — la meme popup que
                   celle du premier episode. Elle decide quelle langue on essaie
                   d'abord; le serveur epingle ci-dessous, lui, reste prioritaire
-                  quand il est renseigne.
-
-                  L'interrupteur n'EFFACE pas le classement, il le met en
-                  sommeil : eteint, la page de lecture reprend son comportement
-                  historique, et rallumer retrouve l'ordre tel quel. */}
-              <Toggle
-                label={t("player.langPref.settingsLabel")}
-                desc={t("player.langPref.settingsDesc")}
-                checked={langPrefEnabled}
-                onChange={setLangPrefEnabled}
-              />
-              <div
-                className={`flex items-center justify-between gap-4 py-3 ${
-                  langPrefEnabled ? "" : "opacity-40"
-                }`}
-              >
+                  quand il est renseigne. */}
+              <div className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
                   <div className="text-sm font-medium">
                     {t("player.langPref.settingsOrderLabel")}
@@ -1083,9 +979,8 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                 </div>
                 <button
                   type="button"
-                  disabled={!langPrefEnabled}
                   onClick={() => setLangPrefOpen(true)}
-                  className="shrink-0 rounded-md bg-action px-3 py-1.5 text-sm font-medium text-white transition hover:brightness-110 disabled:cursor-not-allowed"
+                  className="shrink-0 rounded-md bg-action px-3 py-1.5 text-sm font-medium text-white transition hover:brightness-110"
                 >
                   {t("player.langPref.settingsButton")}
                 </button>
@@ -1151,18 +1046,6 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                 </select>
                 )}
               </div>
-              {/* Classement mesure des lecteurs. Le selecteur « serveur par
-                  defaut » ci-dessus reste prioritaire : ceci ne decide que de
-                  l'ordre propose quand aucun choix explicite n'existe. */}
-              <Toggle
-                label={t("settings.player.serverPerf")}
-                desc={t("settings.player.serverPerfDesc")}
-                checked={serverPerfEnabled}
-                onChange={setServerPerfEnabled}
-              />
-              {serverPerfEnabled && (
-                <ServerPerfScores resetLabel={t("settings.player.serverPerfResetBtn")} />
-              )}
               {/* Data saver folded into the player section (it's a playback
                   bandwidth/GPU toggle). */}
               <Toggle
@@ -1252,7 +1135,6 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
             <h2 className="text-xl font-semibold mb-1">{t("settings.notif.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.notif.desc")}</p>
             <PanneauPush />
-            <EssaisNotifs />
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
               {(["newEpisode", "nextSeason", "planned", "complete", "friends", "announced", "oldSequel", "resume"] as const).map((k) => (
                 <Fragment key={k}>
@@ -1298,27 +1180,16 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
           </section>
 
           {/* ── Badges ───────────────────────────────────────────────
-              LE VRAI CORRECTIF À `prefers-reduced-motion`, ET C'EST POUR ÇA
-              QUE CETTE SECTION EXISTE. La notification de badge a cessé de
-              suivre le réglage système (cf. le bloc dédié de globals.css) :
-              Windows livre « Effets d'animation » désactivé sur beaucoup de
-              postes, ce qui met Chrome en `reduce` sans que personne n'ait
-              jamais demandé moins d'animations à un site — et le `display:none`
-              tombait sur exactement ce qui FAIT la récompense. On avait écrit
-              alors que le correctif était un réglage DU SITE, distinct de celui
-              du système. Le voici.
-
-              Un second interrupteur coupait le carillon du badge ; le carillon
-              a été abandonné le 23/09 et il est parti avec. */}
+              Eteint : le badge est obtenu, rien ne s'affiche (lib/prefs/badgePrefs). */}
           <section id="badges" className="py-10 scroll-mt-24 max-xl:scroll-mt-32">
             <h2 className="text-xl font-semibold mb-1">{t("settings.badges.title")}</h2>
             <p className="text-white/60 text-sm mb-4">{t("settings.badges.desc")}</p>
             <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
               <Toggle
-                label={t("settings.badges.fx")}
-                desc={t("settings.badges.fxDesc")}
-                checked={badgePrefs.fx}
-                onChange={setBadgeFx}
+                label={t("settings.badges.annonce")}
+                desc={t("settings.badges.annonceDesc")}
+                checked={badgeAnnonce}
+                onChange={setBadgeAnnonce}
               />
             </div>
             <p className="text-white/40 text-xs mt-3">{t("settings.badges.note")}</p>

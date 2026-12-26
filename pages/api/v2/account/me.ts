@@ -10,7 +10,6 @@ import {
   touchLastSeen,
 } from "@/lib/auth/users";
 import { hashPassword, validatePassword, verifyPassword } from "@/lib/auth/password";
-import { getAllData } from "@/lib/auth/userData";
 import { consumeCode } from "@/lib/auth/tokens";
 import { checkThrottle } from "@/lib/auth/throttle";
 
@@ -19,13 +18,9 @@ import { checkThrottle } from "@/lib/auth/throttle";
  * PATCH  → change the password: { password, code }.
  * DELETE → erase the account and every backed-up category.
  *
- * Export, PATCH and DELETE ask for the password given on this device less than
+ * PATCH and DELETE ask for the password given on this device less than
  * an hour ago (/api/v2/account/confirm); an AniList-only account signs in with
  * AniList again instead.
- *
- * `?export=1` on the GET returns every stored category as well, which is the
- * "export my data" button in settings — and the reason deleting is safe to
- * offer next to it.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await requireSession(req, res);
@@ -37,11 +32,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === "GET") {
     waitUntil(touchLastSeen(user.id));
-    if (req.query.export === "1") {
-      if (!session.confirme) return aConfirmer();
-      const data = await getAllData(user.id);
-      return res.status(200).json({ user: toPublicUser(user), data });
-    }
     return res.status(200).json({ user: toPublicUser(user) });
   }
 

@@ -4828,15 +4828,6 @@ html.as-dragging .as-nudge {
    « ca s'en va » au lieu de « ca se range ». La pastille des non-vus reste :
    elle n'a jamais eu besoin du vol pour exister.) */
 
-/* L'arrivée quand l'interrupteur « animation » est éteint : le badge est
-   toujours annoncé, avec son nom et sa condition, mais il se pose au lieu de
-   tomber. Un fondu et six pixels — assez pour qu'on remarque l'apparition,
-   trop peu pour qu'on parle d'une fête. */
-@keyframes asAchPlain {
-  0% { transform: translateY(-6px); opacity: 0; }
-  100% { transform: translateY(0); opacity: 1; }
-}
-
 /* ── LA PLUIE DE CONFETTIS — mythique seulement ────────────────────────────
    `translate3d` plutôt que `translate` : la couche compte quarante-six éléments
    qui traversent l'écran pendant trois secondes, et la version 3D est la seule
@@ -7105,11 +7096,6 @@ html[data-dock-moyen] .as-settings-bar {
 .as-filtre[aria-pressed="true"] {
   color: #14151c;
   background: var(--c);
-}
-@media (pointer: coarse) {
-  [data-essais] button {
-    min-height: 44px;
-  }
 }
 /* Une image de carte (CarteNotif, Photo) : en fondu, `--la` = son opacite une fois la. */
 .as-photo {

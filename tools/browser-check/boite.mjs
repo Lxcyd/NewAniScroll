@@ -306,15 +306,11 @@ const parties = {
           await dors(1500);
           const p1 = await t2.lis("document.querySelector('.as-bell-n')?.innerText");
           v("autre appareil : deja lu, seulement le « 1 » de l'accueil", p1 === "1", p1);
-          await t2.va(`${BASE}/en/settings#notifications`);
-          await t2.attends("document.querySelector('[data-tests]')", 12000);
-          await t2.lis("document.querySelector('[data-tests]').click()");
-          await dors(1500);
-          v("effacer les tests, depuis les reglages", !(await t2.lis(`${lignes}.some(l=>l.n.test)`)) && !(await t2.lis("!!document.querySelector('[data-tests]')")));
+          await poste(2, { action: "effaceTests" });
         } finally { await t2.ferme(); }
         await t.va(`${BASE}/en`);
         await dors(4000);
-        v("effaces aussi sur le telephone", !(await t.lis(`${lignes}.some(l=>l.n.test)`)));
+        v("essais effaces du compte : partis du telephone", !(await t.lis(`${lignes}.some(l=>l.n.test)`)));
         v("tel : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
     };
@@ -638,16 +634,6 @@ const parties = {
       await droit("granted");
       v("autorise pendant que la page est ouverte : tout s'allume seul", await t.attends(`!${pop} && document.querySelector('[data-push]').dataset.push==='allume'`, 45000), await t.lis("document.querySelector('[data-push]').dataset.push+' '+(document.querySelector('.ip-toast-card')?.innerText||'')"));
       if (photos) await t.photo(join(photos, "pc-debloque.png"));
-      /* « Copier le diagnostic » : l'iPhone seulement. */
-      v("diagnostic : absent sur PC", !(await t.lis("!!document.querySelector('[data-diagnostic]')")));
-      await t.cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", platform: "iPhone" });
-      await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator,'standalone',{get:()=>true});Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__colle=t}}})" });
-      await t.va(`${BASE}/en/settings#notifications`);
-      const la = await t.attends("document.querySelector('[data-diagnostic]')", 15000);
-      if (la) await t.lis("document.querySelector('[data-diagnostic]').click()");
-      await dors(300);
-      const colle = await t.lis("window.__colle||document.querySelector('[data-push]')?.dataset.push");
-      v("diagnostic : sur iPhone, copie sans nom ni titre", la && /^Diagnostic des alertes AniScroll\nMozilla.*iPhone/.test(colle) && !/Boite|@/.test(colle), colle);
       /* Sur PC : a la premiere ouverture des notifications, une fois ; la question part du clic. */
       const t2 = await ouvre(8, { pc: true, vierge: true });
       try {
@@ -936,7 +922,7 @@ const parties = {
             const ok = await t.attends(`${OU}===${JSON.stringify(ou)}`, ms);
             await dors(1200);
             const la = await t.lis(`[${OU},${MENU}]`);
-            v(`retard : ${quoi}`, ok && la[0] === ou && !la[1], { attendu: ou, la, journal: await t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:appuis')||'[]').slice(-9).map(x=>x.quoi)") });
+            v(`retard : ${quoi}`, ok && la[0] === ou && !la[1], { attendu: ou, la });
           },
           rien: async (quoi, ms) => { const a = await t.lis(OU); await dors(ms); const b = await t.lis(`[${OU},${MENU}]`); v(`retard : ${quoi}`, a === b[0] && !b[1], [a, b]); },
         };
@@ -973,7 +959,7 @@ const parties = {
         await o.touche([[0, []]]);
         const N = "[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Ouvrir'&&b.closest('.ip-toast-card,.as-toast-page'))";
         const la = await o.t.attends(N, 9000);
-        v("retard : deux disparues, rien ne s'ouvre, une notice propose", la && (await o.t.lis(OU)) === "fiche:101922", [await o.t.lis(OU), await o.t.lis("JSON.parse(localStorage.getItem('aniscroll:ici:appuis')||'[]').slice(-8)"), await o.t.lis("localStorage.getItem('aniscroll:ici:alertes')")]);
+        v("retard : deux disparues, rien ne s'ouvre, une notice propose", la && (await o.t.lis(OU)) === "fiche:101922", [await o.t.lis(OU), await o.t.lis("localStorage.getItem('aniscroll:ici:alertes')")]);
         if (photos) await o.t.photo(join(photos, "notice.png"));
         if (la) await o.t.touche(`(${N})`);
         await dors(2500);
@@ -1263,12 +1249,20 @@ const parties = {
     await db.execute("DELETE FROM appareils WHERE user_id='boite-10'");
   },
 
-  /* Essais, animation d'arrivee, pastille ; reglages dans le panneau ; molette ; rappel. */
+  /* Fausses cartes (API seule, plus de boutons dans les reglages), animation d'arrivee, pastille ; reglages dans le panneau ; molette ; rappel. */
   async essais() {
     const non = "JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.filter(l=>!l.n.luLe&&!l.retire).length";
     const pastille = (t) => t.lis("document.querySelector('.as-bell-n')?.innerText||''");
     const echap = (t) => t.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-    const pc = async () => {
+    /** Le serveur range de fausses cartes ; la page les apprend comme d'une alerte recue en dormant. */
+    const essaie = async (t, combien) => {
+      const depuis = Date.now();
+      const { d } = await poste(5, { action: "essais", famille: "tout", combien, sauf: [], depuis });
+      const l = d.boite.lignes.filter((x) => x.cle.startsWith("test:") && x.n && x.n.creeLe >= depuis - 1000 && !vues.has(x.cle)).map((x) => (vues.add(x.cle), x.n));
+      await t.lis(`caches.open('aniscroll-appui').then(c=>c.put('/__recues',new Response(${JSON.stringify(JSON.stringify(l))}))).then(()=>window.dispatchEvent(new Event('focus')))`);
+    };
+    const vues = new Set();
+    {
       const t = await ouvre(5, { pc: true, taille: { w: 1600, h: 900, pc: true } });
       const u0 = `${BASE}/en`;
       try {
@@ -1309,17 +1303,18 @@ const parties = {
         v("molette sur le panneau sans barre : la page ne bouge pas ; a cote, si", sansBarre && y1 === 0 && y2 > 300, [sansBarre, y1, y2]);
         /* Trois essais */
         await t.lis("document.querySelector('a[data-reglages-pc]').click()");
-        await t.attends("document.querySelector('.as-panneau [data-essai=trois]')", 8000);
+        await t.attends("document.querySelector('.as-panneau[data-ouvert] [data-reglages]')", 8000);
+        v("reglages : plus aucun bouton d'essai", !(await t.lis("document.querySelectorAll('[data-essais],[data-tests],[data-diagnostic]').length")));
         const barre = await t.lis("getComputedStyle(document.querySelector('.as-panneau [data-barre-liste]')).opacity");
         v("barre du panneau : invisible au repos", barre === "0", barre);
         await t.lis(SONNE);
-        await t.lis("document.querySelector('[data-essai=trois]').click()");
+        await essaie(t, 3);
         await t.attends("document.querySelector('.as-bell-n')?.innerText==='3'", 8000);
         await dors(150);
         if (photos) await t.photo(join(photos, "sonne.png"));
         await dors(1200);
         v("trois d'un coup : pastille 3, la cloche sonne, aucune pop-up", (await t.lis("window.__s.includes('svg')&&window.__s.includes('span')")) && !(await t.lis("!!document.querySelector('[data-arrivee]')")), await t.lis("window.__s"));
-        await t.lis("document.querySelector('[data-essai=un]').click()");
+        await essaie(t, 1);
         await dors(2500);
         v("une de plus : 4", (await pastille(t)) === "4", await pastille(t));
         /* La vraie alerte : la reponse suffit, meme si le systeme ne dit rien a la page. */
@@ -1353,10 +1348,7 @@ const parties = {
         await dors(3500);
         v("et a zero sur le PC aussi", (await pastille(t)) === "", await pastille(t));
         /* Quarante notifications : le premier ecran */
-        await t.lis("document.querySelector('a[data-reglages-pc]').click()");
-        await t.attends("document.querySelector('.as-panneau [data-essai=remplir]')", 8000);
-        await t.lis("document.querySelector('[data-essai=remplir]').click()");
-        await dors(3000);
+        await poste(5, { action: "remplis", depuis: 0 });
         await t.va(u0);
         await dors(4000);
         const ms = await t.lis("new Promise(ok=>{const t0=performance.now();document.querySelector('[data-cloche-pc]').click();(function f(){const p=document.querySelector('.as-panneau').getBoundingClientRect(),l=[...document.querySelectorAll('.as-panneau[data-ouvert] [data-liste] img')].filter(i=>{const r=i.getBoundingClientRect();return r.top<innerHeight&&r.bottom>p.top&&r.height>30});const d=performance.now()-t0;if((l.length>4&&l.every(i=>i.complete&&i.naturalWidth))||d>15000)ok([Math.round(d),l.length,l.filter(i=>!i.complete||!i.naturalWidth).length]);else requestAnimationFrame(f)})()})");
@@ -1367,30 +1359,7 @@ const parties = {
         await echap(t);
         v("essais pc : aucune exception", !t.erreurs.filter((x) => !/AbortError|error #(418|425|423)/.test(x)).length, t.erreurs.slice(0, 2));
       } finally { await t.ferme(); }
-    };
-    const tel = async () => {
-      const t = await ouvre(null);
-      try {
-        await t.va(`${BASE}/en/settings#notifications`);
-        await t.attends("document.querySelector('[data-essai=un]')", 12000);
-        await dors(1500);
-        await t.clic("document.querySelector('[data-essai=un]')");
-        const vu = await t.attends("document.querySelector('[data-pastille]')", 8000);
-        v("les genres se voient", (await t.lis("getComputedStyle(document.querySelector('[data-famille=ami]')).opacity")) === "1");
-        v("tel, sans compte ni alerte : l'essai arrive, pastille", vu && (await t.lis("location.pathname.includes('settings')")), [vu, await t.lis("location.href")]);
-        // La pastille peut n'etre encore que celle de l'accueil.
-        await t.attends("JSON.parse(localStorage.getItem('aniscroll:ici:boite')||'{}').lignes?.some(l=>l.n.test)", 8000);
-        await dors(400);
-        const avant = +(await t.lis("document.querySelector('[data-pastille]').innerText"));
-        await t.lis(SONNE);
-        await t.clic("document.querySelector('[data-essai=un]')");
-        await dors(1500);
-        v("tel : une de plus, la pastille rebondit", +(await t.lis("document.querySelector('[data-pastille]').innerText")) === avant + 1 && (await t.lis("window.__s.includes('span')")), [avant, await t.lis("window.__s")]);
-        if (photos) await t.photo(join(photos, "tel-pastille-2.png"));
-        v("essais tel : aucune exception", !t.erreurs.length, t.erreurs.slice(0, 2));
-      } finally { await t.ferme(); }
-    };
-    await Promise.all([pc(), tel()]);
+    }
   },
 
   /* « Ajouter un rappel », site ouvert : dit a l'heure, une fois, meme « Nouveaux episodes » coupe.

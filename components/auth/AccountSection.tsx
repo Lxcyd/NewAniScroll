@@ -238,21 +238,6 @@ function AccountPanel({
     notify.success(t("auth.anilistUnlinked"));
   };
 
-  const exportData = async () => {
-    const res = await appelConfirme("/api/v2/account/me?export=1");
-    if (!res) return;
-    if (!res.ok) return notify.error(t("auth.errors.generic"));
-    const blob = new Blob([JSON.stringify(await res.json(), null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `aniscroll-${user.tag}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const remove = async () => {
     const data = await call("/api/v2/account/me", {
       method: "DELETE",
@@ -442,12 +427,6 @@ function AccountPanel({
             </button>
           </Row>
         )}
-
-        <Row title={t("auth.exportTitle")} desc={t("auth.exportDesc")}>
-          <button type="button" className={BTN} onClick={exportData}>
-            {t("auth.export")}
-          </button>
-        </Row>
 
         <Row title={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
           <button

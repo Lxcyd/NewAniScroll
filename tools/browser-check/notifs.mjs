@@ -90,7 +90,7 @@ try {
   v("vrai abonnement chez Google", allume, await t.lis("document.querySelector('.ip-toast-card')?.innerText"));
   const montrees = "navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>JSON.stringify(l.map(n=>({t:n.title,b:n.body,i:n.image,g:n.badge,l:n.data?.lien}))))";
   if (allume) {
-    await t.lis("[...document.querySelectorAll('[data-push] button')].find(b=>/essai|test/i.test(b.innerText)).click()");
+    await t.lis("fetch('/api/v2/account/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'essai'})}).then(r=>r.status)");
     let l = [];
     for (let i = 0; i < 50 && !l.length; i++) { await dors(700); l = JSON.parse((await t.lis(montrees)) || "[]"); }
     v("essai reel : l'alerte du systeme est affichee", l.length === 1 && l[0].t && l[0].b && /^https?:/.test(l[0].i ?? "") && /badge/.test(l[0].g), l);

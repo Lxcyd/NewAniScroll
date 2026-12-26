@@ -2,7 +2,6 @@ import { getLang } from "@/lib/i18n/languagePref";
 import { genreVoulu, getNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { relis, toutes, type Ligne } from "./boite";
 import { ouvreSur } from "./cloche";
-import { code, trace } from "./diagnostic";
 import { mene } from "./mene";
 import { notify } from "./noticeStore";
 import { idIci } from "./push";
@@ -89,8 +88,7 @@ function envoyees(m: Memoire): Envoyee[] {
 }
 
 /** Une alerte de groupe ouvre le menu, sur sa premiere carte ; les autres, leur page. */
-function ouvre(cle: string, pourquoi: string, lien?: string) {
-  trace(`ouvre ${code(cle)} : ${pourquoi}`);
+function ouvre(cle: string, lien?: string) {
   const e = envoyees(lis()).find((x) => x.cle === cle);
   range([cle], Date.now());
   if (cle.startsWith("groupe:")) ouvreSur(e?.l?.n.cle ?? cle);
@@ -130,12 +128,11 @@ function propose(l: Envoyee[]) {
   if (!e?.l) return;
   const { n } = e.l;
   const langue = getLang() === "fr" ? "fr" : "en";
-  trace(`propose ${code(e.cle)}`);
   notify(gros(n, langue), {
     id: "alerte-manquee",
     description: mots(n, langue).phrase,
     duration: 9000,
-    action: { label: langue === "fr" ? "Ouvrir" : "Open", onClick: () => ouvre(e.cle, "notice") },
+    action: { label: langue === "fr" ? "Ouvrir" : "Open", onClick: () => ouvre(e.cle) },
   });
 }
 
@@ -150,7 +147,6 @@ export async function cherche(o: { signal?: Signal; devine?: boolean } = {}): Pr
   let devine = !!o.devine;
   if (signal && signal.cle === examine) return;
   if (signal && signal.par !== "adresse" && Date.now() - ouverteLe(signal.cle) < ECHO_MS) {
-    trace(`${signal.par} ${code(signal.cle)} : deja ouverte`);
     signal = undefined;
     if (!devine) return;
   }
@@ -165,17 +161,15 @@ export async function cherche(o: { signal?: Signal; devine?: boolean } = {}): Pr
   enCours++;
   let su = !devine && !signal;
   const demande = () =>
-    void relis().then((ok) => {
+    void relis().then(() => {
       su = true;
-      trace(`serveur : ${ok ? "lu" : "muet"} en ${age()} ms`);
     });
   try {
     if (signal) {
-      const { cle, par, lien } = signal;
+      const { cle, lien } = signal;
       const deja = ouverteLe(cle);
-      trace(`${par} ${code(cle)}${deja ? " : deja servie" : ""}`);
       if (!deja) {
-        ouvre(cle, par, lien);
+        ouvre(cle, lien);
         // Le reste de ce qui a disparu date d'avant : il ne doit rien ouvrir ensuite.
         const r = await regarde();
         if (mienne()) range((r?.manquent ?? []).map((x) => x.cle).filter((x) => x !== cle));
@@ -189,21 +183,19 @@ export async function cherche(o: { signal?: Signal; devine?: boolean } = {}): Pr
         const r = await regarde();
         if (!mienne()) return;
         if (r?.manquent.length) {
-          trace(`${r.manquent.length} manque(nt) sur ${r.attendues.length}, ${r.la.length} affichee(s), ${age()} ms : ${r.manquent.map((x) => code(x.cle)).join(" ")}`);
-          if (devine && r.manquent.length === 1) return ouvre(r.manquent[0].cle, "elle manque");
+          if (devine && r.manquent.length === 1) return ouvre(r.manquent[0].cle);
           range(r.manquent.map((x) => x.cle));
           if (devine) propose(r.manquent);
           devine = false;
         }
         /* Rien ne le contredit : le signal vaut. */
         if (signal && age() > DOUTE_MS) {
-          return ouvre(signal.cle, `${signal.par}, rien ne manque`, signal.lien);
+          return ouvre(signal.cle, signal.lien);
         }
         if (!r && !signal) break;
       }
       await new Promise((ok) => setTimeout(ok, PAS_MS[i + 1] ? PAS_MS[i + 1] - PAS_MS[i] : 700));
     }
-    if (o.devine && devine) trace(`rien ne manque, ${(await affichees())?.length ?? "?"} affichee(s)`);
   } finally {
     enCours--;
     if (mienne()) examine = null;
@@ -244,9 +236,8 @@ export function ronde(): () => void {
     const parties = [...deja].filter((x) => !la.includes(x) && !faite(lis(), x));
     if (!parties.length) return;
     if (parties.length > 1) return range(parties);
-    trace(`banniere ${code(parties[0])} partie, app a l'ecran`);
     quete++;
-    ouvre(parties[0], "banniere");
+    ouvre(parties[0]);
   }, RONDE_MS);
   return () => {
     document.removeEventListener("visibilitychange", veille);
