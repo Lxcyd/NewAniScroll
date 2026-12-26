@@ -1,4 +1,4 @@
-import { lisEtat, pose, SANS_CAPACITES, VIDE, type Media } from "./etat";
+import { lisEtat, pose, poseMorceaux, SANS_CAPACITES, VIDE, type Media } from "./etat";
 import { pourLaTele } from "./reglages";
 import { suites, type Transport } from "./transport";
 import { BASE_TELE } from "./adresse";
@@ -6,7 +6,8 @@ import { BASE_TELE } from "./adresse";
 /**
  * TOUTE AUTRE TELE : elle ouvre tv.aniscroll.com, affiche un code, et le Worker relaie nos
  * messages (worker-tele/). La tele ne donne son heure qu'aux changements et toutes les 15 s ;
- * entre deux, on la prolonge ici.
+ * entre deux, on la prolonge ici. La telecommande du compte (compte.ts) parle a la tele avec les
+ * memes messages ; la tele y dit en plus ce qu'elle joue, car un autre appareil l'a lance.
  */
 const GARDE = "aniscroll.tele.code";
 const SANS_NOUVELLES_MS = 60_000;
@@ -15,7 +16,8 @@ const DOUTE_MS = 5000;
 /** Page rechargee : la tele repond aussitot, ou elle est eteinte. */
 const REPRISE_MS = 20_000;
 
-type Salon = { code: string; cle: string; media?: Media | null; piste?: number };
+type Salon = { code: string; cle: string; media?: Media | null; piste?: number; compte?: { moi: string; ouvre: () => WebSocket } };
+const relaye = () => ![null, "chromecast", "airplay"].includes(lisEtat().via);
 export type Refus = "inconnu" | "pris" | "trop" | "reseau";
 
 let ws: WebSocket | null = null;
@@ -30,6 +32,7 @@ let envoi: { ok: () => void; non: (e: Error) => void } | null = null;
 
 const range = () => {
   try {
+    if (salon?.compte) return;
     if (salon) localStorage.setItem(GARDE, JSON.stringify(salon));
     else localStorage.removeItem(GARDE);
   } catch {
@@ -95,13 +98,29 @@ export function reprendsCode(): void {
   if (salon) relie();
 }
 
+/** Une tele du compte a repondu. Faux si cet appareil en commande deja une. */
+export function adopteCompte(s: WebSocket, moi: string, ouvre: () => WebSocket): boolean {
+  if (salon || lisEtat().via) return false;
+  salon = { code: "", cle: "", compte: { moi, ouvre } };
+  adopte(s);
+  installe();
+  return true;
+}
+/** Sans toucher a la tele : le compte a change, ou Google a repris sa propre seance ici. */
+export function lacheCompte(): void {
+  if (!salon?.compte) return;
+  const s = ws;
+  coupe();
+  s?.close();
+}
+
 function relie() {
   if (!salon) return;
   clearTimeout(retente);
-  const s = new WebSocket(`${BASE_TELE.replace(/^http/, "ws")}/ws?role=manette&code=${salon.code}&cle=${salon.cle}`);
+  const s = salon.compte ? salon.compte.ouvre() : new WebSocket(`${BASE_TELE.replace(/^http/, "ws")}/ws?role=manette&code=${salon.code}&cle=${salon.cle}`);
   s.onopen = () => {
     essais = 0;
-    if (lisEtat().via === "code") return;
+    if (relaye()) return;
     installe();
     clearTimeout(absente);
     absente = setTimeout(() => coupe(), REPRISE_MS);
@@ -114,7 +133,7 @@ function adopte(s: WebSocket) {
   s.onmessage = (e) => e.data !== "pong" && recois(JSON.parse(e.data));
   s.onclose = (e) => {
     if (s !== ws) return;
-    if (e.code === 4404 || e.code === 4411) return coupe();
+    if (e.code === 4404 || e.code === 4411 || e.code === 4401) return coupe();
     if (e.code === 4410) return coupe(false); // un autre onglet a pris la main
     perdue();
     retente = setTimeout(relie, Math.min(15_000, 800 * 2 ** essais++));
@@ -129,7 +148,7 @@ const perdue = () => {
 let tics: ReturnType<typeof setInterval> | undefined;
 function installe() {
   range();
-  pose({ via: "code", appareil: "", capacites: { vitesse: true, volume: true, apparence: true, position: true, decalage: true }, media: salon?.media ?? null, piste: salon?.piste ?? -1 });
+  pose({ via: salon?.compte ? "compte" : "code", appareil: "", capacites: { vitesse: true, volume: true, apparence: true, position: true, decalage: true }, media: salon?.media ?? null, piste: salon?.piste ?? -1 });
   clearInterval(tics);
   let n = 0;
   tics = setInterval(() => {
@@ -155,7 +174,7 @@ function coupe(oublie = true) {
   ws = null;
   salon = null;
   if (oublie) range();
-  if (via !== "code") return;
+  if (via !== "code" && via !== "compte") return;
   pose({ ...VIDE, dispo: lisEtat().dispo, capacites: SANS_CAPACITES });
   suites.coupe(media, temps);
 }
@@ -165,13 +184,30 @@ function recois(m: any) {
     pose({ lecture: false });
     perdue();
     clearTimeout(absente);
-    absente = setTimeout(() => coupe(), SANS_NOUVELLES_MS);
+    absente = setTimeout(() => coupe(), salon?.compte ? SANS_NOUVELLES_MS / 6 : SANS_NOUVELLES_MS);
   } else if (m.type === "sait") {
     clearTimeout(absente);
     pose({ natif: !!m.natif });
     annonce?.();
   }
-  else if (m.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: !!m.origine } });
+  else if (m.type === "fin") {
+    const s = ws;
+    coupe();
+    s?.close();
+  }
+  else if (m.type === "libre") pose({ appareil: String(m.nom || "") });
+  else if (m.type === "pilote") pose({ pilote: m.id === salon?.compte?.moi });
+  else if (m.type === "piste") pose({ piste: Number(m.piste) });
+  else if (m.type === "segments") poseMorceaux(m);
+  else if (m.type === "episode") {
+    if (m.nom) pose({ appareil: String(m.nom) });
+    // Un envoi d'ici est en route : c'est son echo, ou l'episode d'avant.
+    if (!envoi && !lisEtat().charge && m.media?.url && m.media.url !== lisEtat().media?.url) {
+      base = { temps: Number(m.temps) || 0, a: performance.now() };
+      pose({ media: m.media, piste: Number(m.piste), temps: base.temps, duree: 0, segments: [], lecture: false });
+      poseMorceaux({ episode: m.media.episode, server: m.media.server, segments: m.segments });
+    }
+  } else if (m.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: !!m.origine } });
   else if (m.type === "erreur") {
     const media = lisEtat().media;
     if (envoi) {
@@ -179,6 +215,7 @@ function recois(m: any) {
       envoi = null;
     } else if (media && media.url === m.url) suites.echec(media);
   } else if (m.type === "etat") {
+    if (m.url && m.url !== lisEtat().media?.url) return; // l'episode d'avant, qui finit de s'arreter
     clearTimeout(absente);
     clearTimeout(doute);
     if (envoi) {

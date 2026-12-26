@@ -1,4 +1,6 @@
-import { lisEtat, marque, pose, SANS_CAPACITES, type Media } from "./etat";
+import { lisEtat, marque, pose, poseMorceaux, SANS_CAPACITES, type Media } from "./etat";
+import { jetonTele } from "./compte";
+import { lacheCompte } from "./code";
 import { lisReglages, pourLaTele, rgba } from "./reglages";
 import { suites, type Transport } from "./transport";
 
@@ -86,8 +88,16 @@ function branche() {
   if (seance()) ouvre();
 }
 
+/** Notre page entre dans la piece du compte : les autres appareils la voient (compte.ts). */
+export async function donneCompte(): Promise<void> {
+  if (!APP_ID || !seance()) return;
+  const jeton = await jetonTele();
+  seance()?.sendMessage?.(CANAL, { type: "compte", jeton, nom: seance()?.getCastDevice?.()?.friendlyName || "" })?.catch?.(() => {});
+}
+
 function ouvre() {
   marque(true);
+  lacheCompte(); // la seance de Google passe avant
   pose({
     via: "chromecast",
     natif: false,
@@ -106,6 +116,7 @@ function ouvre() {
       }
     });
     s?.sendMessage?.(CANAL, { type: "qui", reglages: pourLaTele() })?.catch?.(() => {});
+    void donneCompte();
   }
   const deja = seance()?.getMediaSession?.();
   if (deja) surveille(deja);
@@ -132,7 +143,17 @@ function recois(m: any) {
     const t = placee(Number(m.t) || 0, !!m.avance);
     pose({ reel: { t, a: performance.now(), avance: !!m.avance && !attendue }, ...(!lisEtat().charge && { temps: t }) });
   }
-  else if (m?.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: true } });
+  else if (m?.type === "pilote") pose({ pilote: !!m.toi });
+  else if (m?.type === "piste") pose({ piste: Number(m.piste) });
+  else if (m?.type === "segments") poseMorceaux(m);
+  else if (m?.type === "episode") {
+    /* Un autre appareil du compte a lance autre chose. */
+    if (lisEtat().charge || !m.media?.url || m.media.url === lisEtat().media?.url) return;
+    tour++;
+    attendue = null;
+    aSuivre = m.media.url;
+    pose({ media: m.media, piste: Number(m.piste), duree: 0, segments: [], temps: Number(m.temps) || 0 });
+  } else if (m?.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: true } });
 }
 
 function ferme() {
@@ -142,10 +163,12 @@ function ferme() {
   lente = false;
   tour++;
   if (via && via !== "chromecast") return; // l'ordinateur a deja pris le relais
-  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, reel: null, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false, natif: false, mesure: null, chrono: null });
+  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, reel: null, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false, natif: false, mesure: null, chrono: null, pilote: true });
   if (via) suites.coupe(media, temps);
 }
 
+/** Lance par un autre appareil : la seance de Google est a suivre des qu'elle est la. */
+let aSuivre = "";
 const joue = () => ["PLAYING", "PAUSED"].includes(joueur?.playerState);
 
 /** L'etat de la tele → le notre. */
@@ -157,6 +180,10 @@ function recopie() {
     if (!lisEtat().reel) p.temps = placee(joueur.currentTime || 0, true);
     if (joueur.duration > 0) p.duree = joueur.duration;
     if (joue()) p.prete = true;
+    if (aSuivre && joueur.mediaInfo?.contentId === aSuivre && seance()?.getMediaSession?.()) {
+      aSuivre = "";
+      surveille(seance().getMediaSession());
+    }
     /* Page rechargee : l'episode en cours revient de la tele. */
     const venu = joueur.mediaInfo?.customData?.media as Media | undefined;
     if (venu && !lisEtat().media) {

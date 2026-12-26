@@ -193,6 +193,9 @@ variante, on l'ajoute au composant.
   du lecteur (`playerPrefs`), changés partout à la fois. **« Audio »** ne paraît que si le lecteur a plusieurs langues.
 - **Raccourcis clavier du lecteur**, personnalisés compris ([raccourcis.ts](../lib/tele/raccourcis.ts)) : télécommande étendue, et page de
   lecture pendant la diffusion. Jamais pendant qu'on écrit. Des appuis rapprochés font un seul saut.
+- **Tout appareil du même compte la voit et commande la télé**, iPhone compris, sans code (Luc, 26/12/2026 ; [compte.ts](../lib/tele/compte.ts)).
+  Il faut qu'un ordinateur ou un Android ait lancé la télé. **Un seul appareil automatise** (épisode suivant, intro,
+  position) : le dernier utilisé (`pilote`). Le PC peut se fermer, la télé continue.
 - **Pas de miniature à la place de l'image** : la dernière image vue, sinon un fond noir, jusqu'à la vidéo.
 - **Pendant un saut, la télé montre l'image de l'aperçu** en attendant la sienne (`montreImage`).
 - **Pas de veille** : la pause garde son image, sans logo qui bouge. Sans épisode, la télé est rendue après 10 minutes.

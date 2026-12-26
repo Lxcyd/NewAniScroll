@@ -9,6 +9,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dors, scenarios } from "../browser-check/telephone.mjs";
+import { FAUX } from "./faux-recepteur.mjs";
 
 const BASE = process.argv[2] || "http://localhost:8799";
 const PHOTOS = process.argv[3] || null;
@@ -127,11 +128,6 @@ const tailles = async (t, v) => {
 };
 tailles.options = { w: 1280, h: 720, pc: true };
 
-/* Le recepteur de Google, sans Google. */
-const FAUX = `(()=>{const vraie=Node.prototype.appendChild;
-    Node.prototype.appendChild=function(n){if(n.src&&n.src.includes("cast_receiver_framework")){setTimeout(n.onload);return n}return vraie.call(this,n)};
-    const L={},P={};window.__cc={L,P};const pm={getPlayerState:()=>window.__cc.etat||"IDLE",setPlaybackConfig(c){window.__cc.config=c},setMediaElement(v){this.v=v},setMessageInterceptor(t,f){L[t]=f},addEventListener(t,f){P[t]=f},getAudioTracksManager:()=>({getActiveId:()=>1,getTracks:()=>[{trackId:1,language:"ja"},{trackId:2,language:"fra"}],setActiveById:i=>{window.__cc.audio=i}})};
-    window.cast={framework:{CastReceiverContext:{getInstance:()=>({getPlayerManager:()=>pm,sendCustomMessage:(n,q,m)=>{(window.__cc.envoyes=window.__cc.envoyes||[]).push(m)},addCustomMessageListener:(n,f)=>{window.__cc.msg=f},start:o=>{window.__cc.demarre=o}})},PlaybackConfig:class{},CastReceiverOptions:class{},system:{MessageType:{JSON:"JSON"}},messages:{Command:{ALL_BASIC_MEDIA:12303,PLAYBACK_RATE:8192},MessageType:{LOAD:"LOAD"}},events:{EventType:{PLAYER_LOAD_COMPLETE:"PLC",MEDIA_FINISHED:"MF",ERROR:"ERR"}}}}})()`;
 const chromecast = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
   await t.cdp("Page.navigate", { url: `${BASE}/?cast=1` });
