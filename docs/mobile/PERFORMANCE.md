@@ -35,8 +35,9 @@ Les remplacements vivent dans `styles/mobile.css`, sous `(pointer: coarse)`.
 - Images à la taille affichée, via `lib/images/imgProxy.ts`.
 - **Lumières d'ambiance** : au doigt, `AmbiantLeger` copie la vidéo en 16×9 pixels dix fois par
   seconde, et l'agrandissement fait le flou. En plein écran couché, `AmbiantBandes` copie à chaque
-  image de la vidéo (moins si la copie est lente) et s'arrête en pause ou quand l'image remplit
-  l'écran. Coût : `SEUL=cadence node tools/browser-check/mobile-lecteur.mjs`.
+  image de la vidéo et s'arrête en pause ou quand l'image remplit l'écran. Il repeint aussi l'image
+  elle-même, pour qu'elle change avec les bandes ; si le téléphone ne suit pas (12 ms par image, ou une
+  sur cinq manquée), il ne garde que les bandes. Coût : `SEUL=cadence node tools/browser-check/mobile-lecteur.mjs`.
 - **Pendant un geste, écrire sur les éléments qui bougent**, jamais une variable CSS sur leur conteneur :
   tout ce qui est dedans serait recalculé (`lib/player/zoomPlein.ts`).
 - **Pas d'iframe agrandi puis réduit** (le ×200 qui cache l'interface de YouTube sur

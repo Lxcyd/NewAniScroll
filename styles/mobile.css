@@ -1535,7 +1535,8 @@ body[data-fiche-tabs] {
 }
 /* Plein ecran couche : les lumieres d'ambiance (AmbiantBandes) a la place des bandes
    noires, devant la video. 1 px sous l'image contre un lisere noir ; sans bande
-   laterale, aucune largeur. Le zoom les pousse dehors. */
+   laterale, aucune largeur. Le zoom les pousse dehors. Entre elles, l'image peinte
+   couvre exactement la video : memes cadre, echelle et transition. */
 .as-ambiant-bandes {
   --as-large: clamp(0px, var(--as-bande) * 1000, var(--as-bande) + 1px);
   position: absolute;
@@ -1546,7 +1547,19 @@ body[data-fiche-tabs] {
   opacity: 0;
   transition: opacity 0.2s ease-out;
 }
-.as-ambiant-bandes > canvas {
+.as-ambiant-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  visibility: hidden;
+  will-change: transform;
+}
+.aniscroll-player-fs[data-fill]:not([data-zoome]) .as-ambiant-image {
+  display: none;
+}
+.as-ambiant-bande {
   position: absolute;
   top: 0;
   left: 0;
@@ -1554,7 +1567,7 @@ body[data-fiche-tabs] {
   height: 100%;
   will-change: transform;
 }
-.as-ambiant-bandes > canvas + canvas {
+.as-ambiant-bande + .as-ambiant-bande {
   left: auto;
   right: 0;
 }

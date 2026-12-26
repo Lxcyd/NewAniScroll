@@ -454,13 +454,15 @@ const joue = async (t, v) => {
   v("la video joue", await t.attends(`!${V}.paused&&${V}.currentTime>200.5`, 25000));
 };
 const remplir = (t, oui) => t.lis(`(document.querySelector('.aniscroll-player-fs').toggleAttribute('data-fill',${oui}),0)`);
-/** Entre l'image qui change et la bande qui suit, en ms, a la coupe la plus franche. */
-const RETARD = `new Promise(ok=>{const v=${V},lit=(s,...z)=>{const c=document.createElement('canvas');c.width=1;c.height=6;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s,...z,0,0,1,6);return [...x.getImageData(0,0,1,6).data].filter((_,i)=>i%4<3)};
-const n=document.querySelector('.as-ambiant-bandes>canvas'),b=n||document.querySelector('.as-ambiant-plein'),l=[];const t0=performance.now();
-const g=()=>{const t=performance.now();l.push([t,lit(v,0,0,v.videoWidth/32,v.videoHeight),lit(b,n?b.width-1:6,0,1,b.height)]);if(t-t0<14000)return requestAnimationFrame(g);
+/** L'image peinte par la page, quand elle couvre la video. */
+const PEINTE = "[...document.querySelectorAll('.as-ambiant-image')].find(e=>getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none')";
+/** Entre l'image A L'ECRAN qui change et la bande qui suit, en ms, a la coupe la plus franche. */
+const RETARD = `new Promise(ok=>{const v=${PEINTE}||${V},L=v.videoWidth||v.width,H=v.videoHeight||v.height,lit=(s,...z)=>{const c=document.createElement('canvas');c.width=1;c.height=6;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s,...z,0,0,1,6);return [...x.getImageData(0,0,1,6).data].filter((_,i)=>i%4<3)};
+const n=document.querySelector('.as-ambiant-bande,.as-ambiant-bandes>canvas'),b=n||document.querySelector('.as-ambiant-plein'),l=[];const t0=performance.now();
+const g=()=>{const t=performance.now();l.push([t,lit(v,0,0,L/32,H),lit(b,n?b.width-1:6,0,1,b.height)]);if(t-t0<14000)return requestAnimationFrame(g);
 const d=(a,b)=>a.reduce((s,x,i)=>s+Math.abs(x-b[i]),0);let k=2,m=0;for(let i=2;i<l.length-60;i++){const e=d(l[i][1],l[i-2][1]);if(e>m){m=e;k=i}}
 const A=l[k-2],B=l[k+1][1],av=(x,a)=>{let s=0,q=0;x.forEach((y,i)=>{s+=(y-a[i])*(B[i]-a[i]);q+=(B[i]-a[i])**2});return s/q};
-const quand=(j)=>{for(let i=k-2;i<l.length;i++)if(av(l[i][j],A[j])>=.8)return l[i][0];return Infinity};ok({retard:Math.round(quand(2)-quand(1)),saut:Math.round(m/18),images:l.length})};requestAnimationFrame(g)})`;
+const quand=(j)=>{for(let i=k-2;i<l.length;i++)if(av(l[i][j],A[j])>=.8)return l[i][0];return Infinity};ok({peinte:v.tagName==='CANVAS',retard:Math.round(quand(2)-quand(1)),saut:Math.round(m/18),images:l.length})};requestAnimationFrame(g)})`;
 const bandes = async (t, v) => {
   await ouvre(t, v, true);
   await joue(t, v);
@@ -470,7 +472,7 @@ const bandes = async (t, v) => {
   await photo(t, "lumieres-plein");
   const retard = await t.lis(RETARD);
   console.log("  retard", JSON.stringify(retard));
-  v("la bande change avec l'image", retard.saut > 15 && retard.retard < 100, retard);
+  v("l'image et les bandes changent ensemble", retard.saut > 15 && retard.peinte && retard.retard === 0, retard);
   /* L'iPhone montrait du noir la ou Chrome est transparent : un fond opaque sur la
      video le rejoue, et c'est l'ecran qu'on lit, pas la toile. */
   await t.lis(`(${V}.style.setProperty('background-color','#000','important'),${V}.pause(),${V}.currentTime=206,0)`);
@@ -515,9 +517,18 @@ const bandes = async (t, v) => {
   await remplir(t, true);
   await dors(200);
   const rempli = await compte();
-  v("image qui remplit l'ecran : plus rien n'est dessine", rempli === 0, rempli);
+  v("image qui remplit l'ecran : plus rien n'est dessine", rempli === 0 && !(await t.lis(`!!${PEINTE}`)), rempli);
   await remplir(t, false);
-  v("et elle reprend apres", (await compte()) > 0);
+  v("et elle reprend apres", (await compte()) > 0 && (await t.lis(`!!${PEINTE}`)));
+  const CADRES = `(()=>{const e=${PEINTE};return e?[e,${V}].map(x=>{const r=x.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round).join()}):['absente','']})()`;
+  await t.doigt("touchStart", [[340, 120], [540, 120]]);
+  for (const e of [20, 40]) { await t.doigt("touchMove", [[340 - e, 120], [540 + e, 120]]); await dors(60); }
+  const tenus = await t.lis(CADRES);
+  for (const e of [20, -20]) { await t.doigt("touchMove", [[340 - e, 120], [540 + e, 120]]); await dors(30); }
+  await t.doigt("touchEnd", []);
+  await dors(700);
+  const poses = await t.lis(CADRES);
+  v("l'image peinte suit la video, tenue puis lachee", tenus[0] === tenus[1] && poses[0] === poses[1] && tenus[0] !== poses[0], { tenus, poses });
   await t.lis(`(${V}.pause(),0)`);
   await dors(1800);
   const arret = await compte();
@@ -552,8 +563,15 @@ const cadence = async (t, v) => {
     return t.lis(`new Promise(ok=>{const v=${V},a=v.getVideoPlaybackQuality(),d=v.currentTime,t0=performance.now();let n=0,pire=0,l=t0;const g=(t)=>{n++;pire=Math.max(pire,t-l);l=t;if(t-t0<8000)return requestAnimationFrame(g);const b=v.getVideoPlaybackQuality();ok({perdues:b.droppedVideoFrames-a.droppedVideoFrames,images:b.totalVideoFrames-a.totalVideoFrames,avance:+(v.currentTime-d).toFixed(1),ips:Math.round(n/8),pire:Math.round(pire)})};requestAnimationFrame(g)})`);
   };
   const sans = await mesure(false), avec = await mesure(true);
-  console.log("  cadence", JSON.stringify({ sans, avec }));
+  console.log("  cadence", JSON.stringify({ sans, avec, tient: await t.lis(`!!${PEINTE}`) }));
   v("la video ne perd pas d'images pour les bandes", avec.perdues / Math.max(1, avec.images) - sans.perdues / Math.max(1, sans.images) < 0.05, { sans, avec });
+  // Un telephone qui ne suit pas perd l'image peinte, pas la video.
+  await t.cdp("Emulation.setCPUThrottlingRate", { rate: 20 });
+  v("trop lent : l'image peinte s'en va", await t.attends(`!(${PEINTE})`, 20000));
+  await t.cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
+  const h = await temps(t);
+  await dors(2000);
+  v("et la video continue", (await temps(t)) > h + 1);
 };
 
 /** Rien ne bouge derriere un menu, sa sortie est animee, et le son se coupe d'un appui. */

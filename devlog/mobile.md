@@ -2,6 +2,14 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Plein écran : l'image et les bandes changent ensemble
+
+- **Bandes en retard aux changements de scène brutaux** (Luc, iPhone ; invisible sur le téléphone simulé). Cause probable :
+  l'iPhone affiche la vidéo sans attendre la page, qui ne peint les bandes qu'ensuite.
+- La page peint maintenant **aussi l'image**, par-dessus la vidéo (`.as-ambiant-image`), et tire les bandes de cette copie.
+  Un retard éventuel est le même partout. Un téléphone qui ne suit pas la perd jusqu'à la sortie du plein écran.
+- **Leçon** : on ne rattrape pas un élément que le système affiche seul ; on fait partir les deux du même endroit.
+
 ## 2026-12-26 — Plein écran : heure restée affichée, liseré, reflet plus étroit
 
 - **« 1:13 +0:00 » restait à l'écran** (Luc) : un doigt glisse, le second se pose, le geste devient un zoom et oubliait ce

@@ -2,7 +2,7 @@ import { isPlayerFullscreen } from "./playerFullscreen";
 
 /**
  * LE ZOOM DU PLEIN ECRAN AU DOIGT : l'image grandit, les bandes de lumiere sortent de
- * l'ecran du meme pas. Pose sur ces trois elements et eux seuls : une variable CSS sur
+ * l'ecran du meme pas. Pose sur la video, sa copie peinte et les bandes, eux seuls : une variable CSS sur
  * le conteneur faisait recalculer toutes les commandes a chaque mouvement (26/12/2026).
  *
  * Sur le conteneur : `data-fill`, l'image remplit l'ecran ; `data-zoome`, les doigts la
@@ -30,9 +30,10 @@ export function cadreZoom(el: HTMLElement): Cadre {
 
 export function poseZoom(el: HTMLElement, z: number, cadre: Cadre): void {
   const v = videoDe(el);
-  if (v) v.style.transform = z === 1 ? "" : `scale(${z.toFixed(4)})`;
+  const peinte = el.querySelector<HTMLElement>(".as-ambiant-image");
+  for (const e of [v, peinte]) if (e) e.style.transform = z === 1 ? "" : `scale(${z.toFixed(4)})`;
   const pas = Math.max(0, (cadre.largeur * (z - REPOS)) / 2);
-  el.querySelectorAll<HTMLElement>(".as-ambiant-bandes > canvas").forEach((c, droite) => {
+  el.querySelectorAll<HTMLElement>(".as-ambiant-bande").forEach((c, droite) => {
     c.style.transform = z === 1 ? "" : `translate3d(${(droite ? pas : -pas).toFixed(2)}px,0,0)`;
   });
 }
