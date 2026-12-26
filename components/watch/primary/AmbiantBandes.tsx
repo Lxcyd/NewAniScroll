@@ -12,8 +12,8 @@ import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
  *
  * SANS RETARD : une copie par image de la video, peinte aussitot. Un glissement d'une
  * couleur a l'autre se voyait comme un retard (Luc).
- * Et un peu d'avance : au rythme de la video, on repeint des le rafraichissement ou
- * l'image suivante est attendue ; le vrai signal corrige s'il arrive plus tard.
+ * Peindre aussi en avance, a l'heure ou l'image est attendue, doublait le travail :
+ * 26 images/s au lieu de 49 sur un processeur ralenti quatre fois.
  * SANS PAVES : le bord est reduit puis agrandi par etapes de deux, ce qui floute ;
  * l'agrandir d'un coup dessinait des facettes.
  */
@@ -96,26 +96,9 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     let suivie: HTMLVideoElement | null = null;
     let rappel = 0;
     let raf = 0;
-    let attendue = Infinity; // l'heure de la prochaine image
-    let periode = 0;
-    let vue0 = { media: 0, rang: 0 };
-    let guet = 0;
-    const guette = (t: number) => {
-      guet = 0;
-      if (!suivie || suivie.paused || cout > TROP_LONG / 2) return;
-      if (t < attendue - 4) return void (guet = requestAnimationFrame(guette));
-      attendue = Infinity;
-      aRefaire = true;
-      dessine(false);
-    };
     const suis = () => {
-      rappel = suivie!.requestVideoFrameCallback((_, m) => {
+      rappel = suivie!.requestVideoFrameCallback(() => {
         dessine(true);
-        const p = ((m.mediaTime - vue0.media) * 1000) / (suivie?.playbackRate || 1) / Math.max(1, m.presentedFrames - vue0.rang);
-        if (p > 8 && p < 100) periode = p; // sinon : un saut, une pause
-        vue0 = { media: m.mediaTime, rang: m.presentedFrames };
-        attendue = periode ? m.expectedDisplayTime + periode : Infinity;
-        guet ||= requestAnimationFrame(guette);
         suis();
       });
     };
@@ -143,7 +126,6 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     return () => {
       window.clearInterval(id);
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(guet);
       if (rappel) suivie?.cancelVideoFrameCallback(rappel);
     };
   }, [playerRef]);

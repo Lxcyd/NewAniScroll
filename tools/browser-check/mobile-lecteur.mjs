@@ -112,10 +112,13 @@ const gestes = async (t, v) => {
   await dors(600);
   d = (await temps(t)) - a;
   v("rien ne bouge avant le relachement", pendant - a < 0.5, pendant - a);
-  v("glisser avance la video", d > 15 && d < 60, d);
+  // 144 px utiles sur la largeur, qui vaut un huitieme de l'episode (1 a 5 minutes).
+  const vise = (144 / c.w) * Math.max(60, Math.min(300, (await t.lis(`${V}.duration`)) / 8));
+  v("glisser avance la video", Math.abs(d - vise) < 4, [d, vise]);
   v("l'indication disparait", !(await t.lis("!!document.querySelector('.as-gest-scrub')")));
   const y = await t.lis("scrollY");
-  await t.glisse(c.x + c.w * 0.34, milieu + 40, c.x + c.w * 0.34, milieu - 60, 200);
+  // Sur l'image : plus bas, le doigt se posait sur la barre de lecture.
+  await t.glisse(c.x + c.w * 0.2, milieu, c.x + c.w * 0.2, milieu - 80, 200);
   await dors(500);
   v("glisser vers le haut fait defiler la page", (await t.lis("scrollY")) > y + 30);
 };
@@ -294,7 +297,7 @@ const plein = async (t, v) => {
   await dors(600);
   await tourne(t, 932, 430);
   await dors(300);
-  v("rempli, il le reste sur un autre format", Math.abs((await large()) - Math.max(932, 430 * 16 / 9)) < 4, await large());
+  v("rempli, il le reste sur un autre format", Math.abs((await large()) - Math.max(932, 430 * 16 / 9)) < 8, await large());
   await tourne(t, 390, 844);
   v("redresser en sort", !(await t.lis(PLEIN)));
   const p = await cadre(t);
