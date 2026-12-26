@@ -43,7 +43,7 @@ const reglages = async (t, langue = "en") => {
 const QUI = `{id:"banc",uid:"banc",name:"Banc",username:"Banc",tag:"123456",email:"banc@example.invalid",emailVerified:true,hasPassword:true,visibility:"public"}`;
 const COMPTE = String.raw`try{localStorage["aniscroll:ici:proposee"]='["banc"]'}catch{};{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}));window.fetch=(u,o)=>{const s=String(u?.url||u);
 if(/\/api\/auth\/session/.test(s))return j({expires:"2099-01-01T00:00:00Z",user:${QUI}});
-if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[1,2,3].map(i=>({id:"s"+i,nom:"Appareil "+i,sorte:"pc",ici:i===1,vuLe:Date.now()-i*1e6,creeLe:Date.now()-i*1e8})),appareils:[]});if(/\/api\/v2\/push/.test(s))return j({appareils:[{id:"p1",nom:"Mon PC",sorte:"pc",actif:true,creeLe:1,vuLe:Date.now()-1e6}]});return f(u,o)}}`;
+if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[1,2,3].map(i=>({id:"s"+i,nom:"Appareil "+i,sorte:"pc",ici:i===1,vuLe:Date.now()-i*1e6,creeLe:Date.now()-i*1e8})),appareils:[{id:"p1",nom:"Mon PC",sorte:"pc",actif:true,creeLe:1,vuLe:Date.now()-1e6}]});return f(u,o)}}`;
 
 async function choix(t, v) {
   await reglages(t);
@@ -108,6 +108,7 @@ async function etroit(t, v) {
     const mots = await t.lis("[...document.querySelectorAll('.as-settings .as-choix button')].filter(b=>b.scrollWidth>b.clientWidth).map(b=>b.textContent)");
     v(`${w} px : chaque mot tient`, !mots.length, mots);
     await montre(t, "document.querySelector('#browsing')"); await photo(t, `large-${w}`);
+    await montre(t, "document.querySelector('#list')"); await photo(t, `large-${w}-liste`);
   }
 }
 etroit.options = { w: 820, h: 1180 };
@@ -141,7 +142,7 @@ async function aides(t, v, langue = "fr") {
     const la = await t.attends(`${PANNEAU}===1&&document.querySelector('[data-aide-fenetre="${id}"] dd')`, 5000);
     await dors(langue === "fr" ? 2600 : 500);
     const texte = await t.lis(`document.querySelector('[data-aide-fenetre="${id}"]')?.innerText||''`);
-    v(`${id} : s'ouvre et explique`, la && texte.length > 80 && !/settings\./.test(texte), texte.slice(0, 80));
+    v(`${id} : s'ouvre et explique`, la && texte.length > 80 && !/settings\.\w/.test(texte), texte.slice(0, 80));
     if (langue === "fr") await photo(t, `aide-${id}`);
     await t.retour();
     v(`${id} : se ferme`, await t.attends(`${PANNEAU}===0`, 4000));

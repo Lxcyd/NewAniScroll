@@ -24,7 +24,7 @@ export default function Toggle({
   return (
     <div
       id={id ? `setting-${id}` : undefined}
-      className={`flex min-h-[52px] items-center justify-between gap-4 py-3 ${id ? "-mx-3 rounded-xl px-3" : ""} ${
+      className={`flex min-h-[52px] items-center justify-between gap-4 py-3 ${
         disabled ? "opacity-40" : ""
       }`}
     >

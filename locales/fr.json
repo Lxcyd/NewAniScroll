@@ -497,7 +497,7 @@
       "supprimer": "Supprimer"
     },
     "aide": {
-      "ouvrir": "Explication : {{nom}}",
+      "ouvrir": "Explication : {{nom}}",
       "animation": "Voir l'animation",
       "clic": {
         "titre": "Quand je clique sur un animé",
@@ -507,7 +507,7 @@
           },
           {
             "n": "Voir la fiche",
-            "d": "Sa page : résumé, épisodes, bande-annonce, personnages. Tu choisis ensuite ton épisode."
+            "d": "Sa page : résumé, épisodes, bande-annonce, personnages. Tu choisis ensuite ton épisode."
           },
           {
             "n": "Lancer l'épisode",
@@ -566,7 +566,7 @@
           },
           {
             "n": "Ton ordre",
-            "d": "Déplace une ligne : le premier de ta liste est essayé d'abord. La langue passe toujours avant."
+            "d": "Déplace une ligne : le premier de ta liste est essayé d'abord. La langue passe toujours avant."
           },
           {
             "n": "Interdire",
@@ -586,7 +586,7 @@
             "d": "Toujours la meilleure image du lecteur. Si ta connexion ralentit, la vidéo peut s'arrêter pour charger."
           },
           {
-            "d": "À éviter en 4G ou 5G avec un petit forfait : la vidéo consomme beaucoup plus."
+            "d": "À éviter en 4G ou 5G avec un petit forfait : la vidéo consomme beaucoup plus."
           }
         ]
       },
@@ -614,10 +614,10 @@
           },
           {
             "n": "Ce qui se coupe",
-            "d": "La lumière d'ambiance, et tout ce que le site prépare d'avance : bandes-annonces, pages et lecteur. Ils se chargent seulement quand tu les ouvres."
+            "d": "La lumière d'ambiance, et tout ce que le site prépare d'avance : bandes-annonces, pages et lecteur. Ils se chargent seulement quand tu les ouvres."
           },
           {
-            "d": "La qualité des épisodes ne change pas : elle se règle dans le lecteur."
+            "d": "La qualité des épisodes ne change pas : elle se règle dans le lecteur."
           }
         ]
       },
@@ -630,7 +630,7 @@
           },
           {
             "n": "Éteint",
-            "d": "Cet appareil garde les siens : couleur, langue, spoilers, aperçu, lecteurs, raccourcis, volume."
+            "d": "Cet appareil garde les siens : couleur, langue, spoilers, aperçu, lecteurs, raccourcis, volume."
           },
           {
             "d": "Ta liste, ta progression, tes badges et tes notifications restent communs dans les deux cas."
@@ -646,7 +646,7 @@
           },
           {
             "n": "Le pourcentage",
-            "d": "Il sert seulement quand le site ne connaît pas le générique de l'épisode. À 80 %, un épisode de 24 minutes compte après 19 minutes."
+            "d": "Il sert seulement quand le site ne connaît pas le générique de l'épisode. À 80 %, un épisode de 24 minutes compte après 19 minutes."
           }
         ]
       },
@@ -656,14 +656,14 @@
         "enPause": "En pause",
         "points": [
           {
-            "d": "Un animé « En cours » que tu n'as pas regardé depuis ce nombre de jours passe tout seul dans « En pause ». Tes épisodes vus sont gardés."
+            "d": "Un animé « En cours » que tu n'as pas regardé depuis ce nombre de jours passe tout seul dans « En pause ». Tes épisodes vus sont gardés."
           },
           {
             "n": "Quand",
             "d": "À l'ouverture du site, et quand tu quittes les paramètres."
           },
           {
-            "d": "Pour le reprendre, remets-le « En cours » depuis sa fiche."
+            "d": "Pour le reprendre, remets-le « En cours » depuis sa fiche."
           }
         ]
       },
@@ -676,11 +676,11 @@
           },
           {
             "n": "D'AniList vers le site",
-            "d": "Ta liste est relue à l'ouverture du site, ou avec « Relancer »."
+            "d": "Ta liste est relue à l'ouverture du site, ou avec « Relancer »."
           },
           {
             "n": "Si les deux diffèrent",
-            "d": "AniList l'emporte. Un épisode vu ici n'est jamais perdu : il est renvoyé à AniList."
+            "d": "AniList l'emporte. Un épisode vu ici n'est jamais perdu : il est renvoyé à AniList."
           },
           {
             "n": "Éteint",
@@ -695,11 +695,11 @@
             "d": "La VF arrive souvent des semaines après la VOSTFR, sans date annoncée. Le site te prévient quand il la trouve."
           },
           {
-            "n": "Animés « En cours »",
+            "n": "Animés « En cours »",
             "d": "Une notification à chaque nouvel épisode en VF."
           },
           {
-            "n": "Animés « À voir »",
+            "n": "Animés « À voir »",
             "d": "Une seule, quand la toute première VF arrive."
           },
           {
