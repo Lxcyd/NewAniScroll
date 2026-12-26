@@ -17,7 +17,7 @@ jobs:
         include:
           # Pour comparer a une ancienne version : ajouter { nom: avant, ref: <commit> }.
           - { nom: apres, ref: "" }
-          - { nom: avant, ref: 2583f879 }
+          - { nom: avant, ref: 2583f87911e0e010623ce5b5fa6525a6c2d109a8 }
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       DATABASE_URL: postgresql://u:p@localhost:5432/db
