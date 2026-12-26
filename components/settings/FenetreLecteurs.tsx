@@ -10,7 +10,7 @@ import { serverPerfRankFrozen } from "@/lib/watch/serverPerf";
 
 /** Les lecteurs preferes et interdits (lib/prefs/lecteursPref). Memes lignes et meme geste que le
     gestionnaire de listes du profil (`as-lm-*`, useTri). Tirer une ligne eteint « Auto » tout seul :
-    grisees tant qu'il etait allume, les poignees semblaient cassees (27/12/2026, Luc). */
+    grisees tant qu'il etait allume, les poignees semblaient cassees (26/12/2026, Luc). */
 const NOM_LANGUE: Record<string, string> = { vf: "VF", vo: "VOSTFR", multi: "Multi" };
 
 /** L'ordre du site : le meilleur chip de chaque lecteur. */

@@ -13,7 +13,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **« Pause quand tu quittes l'onglet » retiré** : jugé inutile. Ne pas le remettre.
 - **Classer les lecteurs « ne marchait pas »** : poignées bloquées tant qu'« Auto » était allumé, et mon banc l'éteignait
   avant de tirer. **Leçon** : essayer depuis l'état d'office. Geste du gestionnaire de listes sorti dans `useTri`.
-- Débordement dans le panneau de droite : `max-sm:` regarde l'écran, pas le panneau. `flex-wrap` à la place.
+- Débordement des choix : `flex-1` donnait la même largeur à « Tous » et « Pas encore vus » (`flex-auto`), et `max-sm:`
+  regarde l'écran, pas le panneau de droite (`flex-wrap`).
 - **Sortie d'un épisode** : deux interrupteurs, « sort » et « sort en VF », rangés dans les anciennes clés. La VF guette
   aussi « À voir » : une carte à la toute première VF (`vfNees`), relue une fois par jour.
 

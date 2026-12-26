@@ -3,7 +3,7 @@ import Toggle from "@/components/shared/Toggle";
 import { setBadgeAnnonce, useBadgeAnnonce } from "@/lib/prefs/badgePrefs";
 import { Carte, Section } from "./Lignes";
 
-/** A part des notifications : c'est une animation sur le site, rien n'est envoye a l'appareil (27/12/2026, Luc). */
+/** A part des notifications : c'est une animation sur le site, rien n'est envoye a l'appareil (26/12/2026, Luc). */
 export default function Badges() {
   const { t } = useTranslation();
   const annonce = useBadgeAnnonce();

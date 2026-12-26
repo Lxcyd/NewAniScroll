@@ -55,7 +55,7 @@ export function Ligne({ titre, desc, large, children }: { titre: string; desc?: 
   );
 }
 
-/** Un interrupteur et ses options, dans la meme case, sans trait ni retrait (27/12/2026, Luc). */
+/** Un interrupteur et ses options, dans la meme case, sans trait ni retrait (26/12/2026, Luc). */
 export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & { children?: ReactNode }) {
   const bloque = !bascule.checked || !!bascule.disabled;
   return (
@@ -72,7 +72,8 @@ export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & 
   );
 }
 
-/** Un choix parmi deux ou trois. */
+/** Un choix parmi deux ou trois. `flex-auto`, pas `flex-1` : a parts egales, le mot le plus long sortait
+    de sa case (« Pas encore vus », 26/12/2026). */
 export function Choix<T extends string>({ value, options, onChange, label, disabled }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   const bloque = useContext(Bloque) || !!disabled;
   return (
@@ -85,7 +86,7 @@ export function Choix<T extends string>({ value, options, onChange, label, disab
           aria-checked={o.value === value}
           disabled={bloque}
           onClick={() => onChange(o.value)}
-          className={`min-w-[64px] flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
+          className={`min-w-[64px] flex-auto whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
         >
           {o.label}
         </button>

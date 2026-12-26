@@ -71,7 +71,7 @@ export const veutVf = (r: Reglages) => r.newEpisode && (r.langue === "vf" || r.l
 export const enCoursVf = (entrees: Entree[], r: Reglages, now: number) =>
   entrees.filter((e) => e.statut === "CURRENT" && (r.recentDays === 0 || recent(e.activite, r.recentDays, now))).map((e) => e.oeuvre.id);
 
-/** « A voir » : on guette seulement leur PREMIERE VF, une carte par anime (27/12/2026, Luc). */
+/** « A voir » : on guette seulement leur PREMIERE VF, une carte par anime (26/12/2026, Luc). */
 export const aVoirVf = (entrees: Entree[]) => entrees.filter((e) => e.statut === "PLANNING").map((e) => e.oeuvre.id);
 const VF_MS = 3 * 3_600_000;
 /** Ceux a relire maintenant, `max` au plus : « En cours » d'abord (3 h), puis « A voir » (24 h), les plus

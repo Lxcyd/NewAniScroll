@@ -41,7 +41,7 @@ const reglages = async (t, langue = "en") => {
   await dors(5500); // le badge « reglages » passe
 };
 const QUI = `{id:"banc",uid:"banc",name:"Banc",username:"Banc",tag:"123456",email:"banc@example.invalid",emailVerified:true,hasPassword:true,visibility:"public"}`;
-const COMPTE = String.raw`{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}));window.fetch=(u,o)=>{const s=String(u?.url||u);
+const COMPTE = String.raw`try{localStorage["aniscroll:ici:proposee"]='["banc"]'}catch{};{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}));window.fetch=(u,o)=>{const s=String(u?.url||u);
 if(/\/api\/auth\/session/.test(s))return j({expires:"2099-01-01T00:00:00Z",user:${QUI}});
 if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[1,2,3].map(i=>({id:"s"+i,nom:"Appareil "+i,sorte:"pc",ici:i===1,vuLe:Date.now()-i*1e6,creeLe:Date.now()-i*1e8})),appareils:[]});return f(u,o)}}`;
 
