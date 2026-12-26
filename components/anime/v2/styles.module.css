@@ -109,6 +109,12 @@
   padding: 0;
   border: 0;
   overflow-x: hidden;
+  /* `overflow-x` en fait une zone de defilement : le temps que sa hauteur se pose, une barre de 12 px y
+     apparaissait 0,1 s et decalait toute la fiche de 6 px (26/12/2026). C'est la page qui defile. */
+  scrollbar-width: none;
+}
+.root::-webkit-scrollbar {
+  display: none;
 }
 
 .root *,
