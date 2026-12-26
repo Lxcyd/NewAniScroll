@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ComputerDesktopIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
 import { depuis } from "@/components/notifications/CarteNotif";
+import { Deroulant } from "@/components/settings/Lignes";
 import { notify } from "@/lib/notifications/noticeStore";
 import type { SessionVue } from "@/lib/auth/sessions";
 import { appelConfirme } from "./Confirme";
@@ -45,10 +46,7 @@ export default function AppareilsConnectes({ uid }: { uid: string }) {
   const jour = (ms: number) => new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(ms);
   return (
     <div className="mt-4 rounded-xl bg-white/5 px-4 ring-1 ring-white/10" data-sessions="">
-      <div className="pt-4">
-        <div className="text-sm font-medium">{tk("titre")}</div>
-        <div className="mt-0.5 text-xs text-white/50">{tk("desc")}</div>
-      </div>
+      <Deroulant titre={tk("titre")} resume={tk("nombre", { count: liste.length })}>
       <ul className="divide-y divide-white/5">
         {liste.map((s) => {
           const Icone = s.sorte === "pc" ? ComputerDesktopIcon : DevicePhoneMobileIcon;
@@ -79,6 +77,7 @@ export default function AppareilsConnectes({ uid }: { uid: string }) {
           </button>
         </div>
       )}
+      </Deroulant>
     </div>
   );
 }

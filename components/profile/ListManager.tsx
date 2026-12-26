@@ -5,6 +5,8 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTranslation } from "react-i18next";
 import { customListColor, LIST_COLORS, STATUS_TO_LIST } from "@/components/anime/v2/helpers";
 import ColorPicker from "@/components/shared/ColorPicker";
+import Poignee from "@/components/shared/Poignee";
+import { deplace, useTri } from "@/lib/hooks/useTri";
 import { useScrollLock, useSheetPresence } from "./useSheetPresence";
 import {
   CUSTOM_STATUS,
@@ -120,12 +122,6 @@ export default function ListManager({
   /* Page figée derrière, jusqu'à la fin de l'animation de fermeture (`shown`). */
   useScrollLock(shown && !touch);
 
-  /* RÉORDONNER COMME LES WIDGETS (08/11, Luc : « ça se TP au lieu de suivre le
-     curseur ») : la ligne tenue SUIT le pointeur (translate), bloquée entre le
-     haut de la première et le bas de la dernière ; les autres glissent pour
-     lui faire de la place ; la molette pendant le geste fait défiler la liste
-     et la ligne reste sous le curseur. Rien n'est écrit avant le lâcher.
-     Souris et doigt pareil (Pointer Events, écoutés sur `window`). */
   const listRef = useRef<HTMLDivElement>(null);
   /* LA BOÎTE SUIT SON CONTENU (20/11/2026, Luc) : six statuts d'un côté, deux
      listes de l'autre — la hauteur du corps est mesurée sur le volet affiché
@@ -176,18 +172,6 @@ export default function ListManager({
     const id = setTimeout(() => setResizing(false), 450);
     return () => clearTimeout(id);
   }, [resizing, paneH]);
-  type Drag = {
-    kind: "status" | "custom";
-    from: number;
-    to: number;
-    dy: number;
-    /** Hauteur de la ligne tenue + l'écart : le pas dont les autres glissent. */
-    step: number;
-  };
-  const [drag, setDrag] = useState<Drag | null>(null);
-  /* Une image sans transition au lâcher : l'ordre change dans le DOM au même
-     moment où les décalages tombent à zéro, rien ne doit glisser. */
-  const [settling, setSettling] = useState(false);
   /* L'ORDRE NOUVEAU, TENU ICI LE TEMPS QUE LE REGISTRE LE CONFIRME (20/11/2026).
      Au lâcher, la fin du geste (pointerup : priorité synchrone) et le registre
      (son CustomEvent : priorité normale) partaient dans DEUX rendus React. Le
@@ -197,100 +181,12 @@ export default function ListManager({
      rendu que la fin du geste ; il s'efface dès que le registre a suivi. */
   const [pending, setPending] = useState<{ kind: "status" | "custom"; order: string[] } | null>(null);
   useEffect(() => setPending(null), [reg]);
-  const geo = useRef<{
-    tops: number[];
-    bottoms: number[];
-    startY: number;
-    startScroll: number;
-    lastY: number;
-  } | null>(null);
-  const dragRef = useRef<Drag | null>(null);
-  dragRef.current = drag;
-
-  const startDrag = (kind: "status" | "custom", idx: number) => (e: React.PointerEvent) => {
-    const box = listRef.current;
-    if (!box) return;
-    e.preventDefault();
-    setPalette(null);
-    const items = [...box.querySelectorAll<HTMLElement>("[data-item]")];
-    const base = box.getBoundingClientRect().top - box.scrollTop;
-    const tops = items.map((el) => el.getBoundingClientRect().top - base);
-    const bottoms = items.map((el) => el.getBoundingClientRect().bottom - base);
-    const gap = items.length > 1 ? tops[1] - bottoms[0] : 7;
-    geo.current = { tops, bottoms, startY: e.clientY, startScroll: box.scrollTop, lastY: e.clientY };
-    setDrag({ kind, from: idx, to: idx, dy: 0, step: bottoms[idx] - tops[idx] + gap });
-  };
-
-  useEffect(() => {
-    if (!drag) return;
-    const box = listRef.current;
-    const update = () => {
-      const d = dragRef.current;
-      const g = geo.current;
-      if (!d || !g || !box) return;
-      const n = g.tops.length;
-      let dy = g.lastY - g.startY + (box.scrollTop - g.startScroll);
-      // Bloquée en haut et en bas de la liste.
-      dy = Math.max(g.tops[0] - g.tops[d.from], Math.min(g.bottoms[n - 1] - g.bottoms[d.from], dy));
-      /* On prend la place d'une voisine dès que le BORD de la ligne tenue passe
-         sa moitié : bord bas en descendant, bord haut en remontant. Comparer
-         les centres ne permettait jamais d'atteindre la dernière place, la
-         ligne étant bloquée pile au centre de celle-ci (08/11, Luc). */
-      const top = g.tops[d.from] + dy;
-      const bottom = g.bottoms[d.from] + dy;
-      let to = 0;
-      for (let i = 0; i < n; i++) {
-        if (i === d.from) continue;
-        const mid = (g.tops[i] + g.bottoms[i]) / 2;
-        if (i < d.from ? top > mid : bottom > mid) to++;
-      }
-      setDrag({ ...d, dy, to });
-    };
-    const onMove = (e: PointerEvent) => {
-      if (geo.current) geo.current.lastY = e.clientY;
-      update();
-    };
-    const onUp = () => {
-      const d = dragRef.current;
-      setSettling(true);
-      setDrag(null);
-      geo.current = null;
-      requestAnimationFrame(() => requestAnimationFrame(() => setSettling(false)));
-      if (!d || d.to === d.from) return;
-      const r0 = getListRegistry();
-      const o = d.kind === "status" ? r0.statusOrder.slice() : customRows(r0).map((x) => x.name);
-      o.splice(d.to, 0, o.splice(d.from, 1)[0]);
-      setPending({ kind: d.kind, order: o });
-      updateListRegistry((r) =>
-        d.kind === "status" ? { ...r, statusOrder: o } : { ...r, customOrder: o },
-      );
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    box?.addEventListener("scroll", update, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      box?.removeEventListener("scroll", update);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drag !== null]);
-
-  /** Le style de la i-ème ligne pendant un geste. */
-  const itemStyle = (kind: "status" | "custom", i: number): React.CSSProperties | undefined => {
-    if (settling) return { transition: "none" };
-    if (!drag || drag.kind !== kind) return undefined;
-    if (i === drag.from) {
-      // Pixel ENTIER : un décalage fractionnaire floutait et faisait trembler
-      // le texte de la ligne tenue (20/11/2026).
-      return { transform: `translate3d(0, ${Math.round(drag.dy)}px, 0)`, transition: "none", zIndex: 2, position: "relative" };
-    }
-    const { from, to, step } = drag;
-    const shift = from < to && i > from && i <= to ? -step : to < from && i >= to && i < from ? step : 0;
-    return { transform: `translate3d(0, ${shift}px, 0)` };
-  };
+  const tri = useTri<"status" | "custom">(listRef, (from, to, kind) => {
+    const r0 = getListRegistry();
+    const o = deplace(kind === "status" ? r0.statusOrder : customRows(r0).map((x) => x.name), from, to);
+    setPending({ kind, order: o });
+    updateListRegistry((r) => (kind === "status" ? { ...r, statusOrder: o } : { ...r, customOrder: o }));
+  });
 
   /* Les listes perso dans l'ordre du gestionnaire : celles d'AniScroll et
      celles d'AniList mêlées, toutes déplaçables (08/11, Luc). */
@@ -424,18 +320,13 @@ export default function ListManager({
     );
   };
   const grip = (kind: "status" | "custom", idx: number) => (
-    <span
-      className="as-lm-grip"
-      data-no-sheet-drag=""
-      title={t("listMenu.manager.drag")}
-      onPointerDown={startDrag(kind, idx)}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        {[6, 12, 18].map((y) => (
-          <g key={y}><circle cx="9" cy={y} r="1.5" /><circle cx="15" cy={y} r="1.5" /></g>
-        ))}
-      </svg>
-    </span>
+    <Poignee
+      label={t("listMenu.manager.drag")}
+      onPointerDown={(e) => {
+        setPalette(null);
+        tri.prend(idx, kind)(e);
+      }}
+    />
   );
   const lock = () => (
     <span className="as-lm-lock" title={t("listMenu.manager.locked")}>
@@ -476,7 +367,7 @@ export default function ListManager({
         </div>
 
         <div
-          className={`as-lm-body${drag ? " is-sorting" : ""}${paneH != null ? " is-sized" : ""}${resizing ? " is-resizing" : ""}`}
+          className={`as-lm-body${tri.enCours ? " is-sorting" : ""}${paneH != null ? " is-sized" : ""}${resizing ? " is-resizing" : ""}`}
           ref={listRef}
           onTransitionEnd={(e) => {
             if (e.target === e.currentTarget && e.propertyName === "height") setResizing(false);
@@ -492,8 +383,8 @@ export default function ListManager({
             ? (pending?.kind === "status" ? pending.order : reg.statusOrder).map((s, i) => {
                 const cs = customStatus(s);
                 return (
-                <div key={s} data-item className="as-lm-item" style={itemStyle("status", i)}>
-                  <div data-row className={`as-lm-row${drag?.kind === "status" && drag.from === i ? " is-dragging" : ""}`}>
+                <div key={s} data-item className="as-lm-item" style={tri.style(i, "status")}>
+                  <div data-row className={`as-lm-row${tri.tenue(i, "status") ? " is-dragging" : ""}`}>
                     {grip("status", i)}
                     {swatch(cs ? `cs:${cs.name}` : `s:${s}`, statusColor(s))}
                     <span className="as-lm-name">{statusName(s)}</span>
@@ -531,8 +422,8 @@ export default function ListManager({
                     const n = row.name;
                     const c = anilistLists.find(([x]) => x === n)?.[1] ?? 0;
                     return (
-                      <div key={`a:${n}`} data-item className="as-lm-item" style={itemStyle("custom", i)}>
-                        <div data-row className={`as-lm-row${drag?.kind === "custom" && drag.from === i ? " is-dragging" : ""}`}>
+                      <div key={`a:${n}`} data-item className="as-lm-item" style={tri.style(i, "custom")}>
+                        <div data-row className={`as-lm-row${tri.tenue(i, "custom") ? " is-dragging" : ""}`}>
                           {grip("custom", i)}
                           {swatch(`a:${n}`, reg.anilistColors[n] || customListColor(n))}
                           <span className="as-lm-name">{n}</span>
@@ -545,8 +436,8 @@ export default function ListManager({
                   }
                   const l = reg.lists.find((x) => x.name === row.name)!;
                   return (
-                    <div key={`l:${l.name}`} data-item className="as-lm-item" style={itemStyle("custom", i)}>
-                      <div data-row className={`as-lm-row${drag?.kind === "custom" && drag.from === i ? " is-dragging" : ""}`}>
+                    <div key={`l:${l.name}`} data-item className="as-lm-item" style={tri.style(i, "custom")}>
+                      <div data-row className={`as-lm-row${tri.tenue(i, "custom") ? " is-dragging" : ""}`}>
                         {grip("custom", i)}
                         {swatch(`l:${l.name}`, l.color)}
                         <span className="as-lm-name">{l.name}</span>

@@ -194,14 +194,15 @@
     },
     "appareils": {
       "titre": "Connected devices",
-      "desc": "Everywhere your account is open.",
       "ici": "This device",
       "vu": "Active: {{quand}}",
       "depuis": "signed in on {{jour}}",
       "deconnecte": "Disconnect",
       "tous": "Disconnect the {{count}} other devices",
       "fait": "Device disconnected",
-      "faitTous": "Other devices disconnected"
+      "faitTous": "Other devices disconnected",
+      "nombre_one": "{{count}} device",
+      "nombre_other": "{{count}} devices"
     }
   },
   "language": {
@@ -243,8 +244,6 @@
     "player": {
       "title": "Playback",
       "rateOnComplete": "Ask for a rating when an anime is finished",
-      "pauseHidden": "Pause when you leave the tab",
-      "pauseHiddenDesc": "Except in picture-in-picture and in a party.",
       "rateOnCompleteDesc": "A window opens after the last episode.",
       "forceMaxQuality": "Force maximum quality",
       "forceMaxQualityDesc": "Never lowers the quality, even when the connection slows down.",
@@ -265,8 +264,8 @@
     "notif": {
       "title": "Notifications",
       "desc": "Choose what notifies you. The same choice on all your devices.",
-      "newEpisode": "New episodes",
-      "newEpisodeDesc": "An episode comes out for a series you are watching right now.",
+      "newEpisode": "An episode comes out",
+      "newEpisodeDesc": "As soon as it airs, for a series you are watching.",
       "nextSeason": "Sequel released",
       "nextSeasonDesc": "The sequel to an anime you finished has just come out.",
       "resume": "Pick back up",
@@ -348,21 +347,21 @@
       "announcedDesc": "As soon as it is announced, even a year ahead.",
       "oldSequel": "Older sequel you haven’t seen",
       "oldSequelDesc": "One now and then, from the anime you finished.",
-      "recent": "Watched within the last",
-      "langue": "Language that notifies me",
-      "langueDesc": "VOSTFR: when it airs. VF: when the French dub reaches a player.",
-      "langueDeux": "Both",
+      "recent": "Series watched within the last",
       "recentDesc": "Past that, an ongoing series no longer notifies you.",
       "jours_one": "day",
       "jours_other": "days",
       "jours_toujours": "Always",
-      "lotEpisodes": "Episodes",
+      "lotEpisodes": "Episode releases",
       "lotSuites": "Sequels",
-      "lotAutres": "Other"
+      "episodeVf": "An episode comes out in French dub",
+      "episodeVfDesc": "When the French dub reaches the site. Also for anime in your plan to watch.",
+      "lotListe": "Your list"
     },
     "badges": {
       "annonce": "Announce badges",
-      "annonceDesc": "An animation when you earn one. When off, you still earn it."
+      "annonceDesc": "An animation on the site when you earn one. When off, you still earn it.",
+      "title": "Badges"
     },
     "theme": {
       "custom": "Custom colour",
@@ -476,7 +475,7 @@
       "titre": "Players",
       "desc": "Language always comes first: your order decides between players in the same language.",
       "auto": "Auto",
-      "autoDesc": "The site picks the fastest player. Turn off to set your own order.",
+      "autoDesc": "The site picks the fastest player. Move a row to set your own order.",
       "deplacer": "Move {{nom}}",
       "interdire": "Block",
       "autoriser": "Allow",

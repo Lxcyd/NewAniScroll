@@ -45,7 +45,6 @@ export default function Lecture() {
         <Ligne titre={t("shortcuts.title")} desc={t("shortcuts.settingsDesc")}>
           <button type="button" className={BTN} onClick={() => setOuverte("clavier")}>{t("player.langPref.settingsButton")}</button>
         </Ligne>
-        <Toggle label={t("settings.player.pauseHidden")} desc={t("settings.player.pauseHiddenDesc")} checked={lecture.pauseHidden} onChange={(v) => setPlayerPrefs({ pauseHidden: v })} />
       </Carte>
       <Carte titre={t("settings.player.image")}>
         <Toggle label={t("settings.player.forceMaxQuality")} desc={t("settings.player.forceMaxQualityDesc")} checked={lecture.forceMaxQuality} onChange={(v) => setPlayerPrefs({ forceMaxQuality: v })} />

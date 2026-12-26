@@ -664,7 +664,7 @@ const parties = {
       const t3 = await ouvre(10, { pc: true });
       try {
         const noms = "[...document.querySelectorAll('[data-appareil] [data-renomme]')].map(x=>x.innerText.trim()).sort().join('|')";
-        const va3 = async () => { await t3.va(`${BASE}/en/settings#notifications`); await t3.attends("document.querySelectorAll('[data-appareil]').length>=3", 15000); await dors(1500); await t3.tranche(); };
+        const va3 = async () => { await t3.va(`${BASE}/en/settings#notifications`); await t3.attends("document.querySelectorAll('[data-appareil]').length>=3", 15000); await dors(1500); await t3.lis("document.querySelector('[data-mes-appareils] [data-deroulant=ferme]>button')?.click()"); await dors(400); await t3.tranche(); };
         await va3();
         v("trois PC listes", (await t3.lis("document.querySelectorAll('[data-appareil]').length")) === 3);
         await t3.clic("document.querySelectorAll('[data-renomme]')[1]");

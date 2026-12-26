@@ -1,12 +1,12 @@
 // CE QUE LA CLOCHE SIGNALE (lib/notifications/regles.ts).
 //   npx tsx tools/checks/check-notifs.ts        (aucun reseau, aucune base)
 import assert from "node:assert/strict";
-import { cleEpisode, doublons, faits, perimees, sansRedite, suisVf, vfNeuves, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
+import { cleEpisode, doublons, faits, perimees, sansRedite, suisVf, vfDues, vfNees, vfNeuves, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
 import { lisAdresse, sansAdresse } from "@/lib/notifications/adresseAppui";
 import { adresseDe, chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
 import { corpsDe } from "@/lib/notifications/envoi";
 import { APPLE_DEPUIS, GENRES, type Genre, type Notif } from "@/lib/notifications/types";
-import { DEFAULT_NOTIF_PREFS as D, type NotifPrefs } from "@/lib/prefs/notifPrefs";
+import { DEFAULT_NOTIF_PREFS as D, sortiesDe, sortiesVoulues, type NotifPrefs } from "@/lib/prefs/notifPrefs";
 import { essaisDe, remplissage } from "@/lib/notifications/essais";
 import { FILTRES } from "@/lib/notifications/types";
 
@@ -63,6 +63,21 @@ est(cles({ l: [e(1, "PAUSED", 7)], f: [[1, air(8)]] }), [], "en pause");
   est([...vfNeuves(b, T + 16 * J)], [], "16 jours : plus une nouvelle");
   const n8 = faits({ entrees: [e(1, "CURRENT", 7)], suivis: [], fiches: new Map(), suites: new Map(), vf: new Map([[1, 8]]), reglages: { ...D, langue: "vf" }, maintenant: T });
   est(perimees(n8, [], [e(1, "CURRENT", 8)]), ["vf:1:8"], "vu : la carte s'en va");
+  /* Les deux interrupteurs */
+  for (const [so, v] of [[true, false], [false, true], [true, true], [false, false]] as const) est(sortiesDe(sortiesVoulues(so, v)), { sortie: so, vf: v }, `interrupteurs ${so} ${v}`);
+  est(sortiesDe(D), { sortie: true, vf: false }, "d'office : la sortie, pas la VF");
+  /* « A voir » : la toute premiere VF, une seule carte */
+  const av = (nees: number[], r: Partial<NotifPrefs>, statut = "PLANNING", jours = 400) =>
+    faits({ entrees: [e(1, statut, 0, jours)], suivis: [], fiches: new Map(), suites: new Map(), vf: new Map([[1, 3]]), vfNees: new Set(nees), reglages: { ...D, ...r }, maintenant: T }).map((x) => x.cle);
+  est(av([1], { langue: "vf" }), ["vf-arrive:1"], "A voir : la VF arrive, sans limite de jours");
+  est(av([1], { langue: "deux", recentDays: 1 }), ["vf-arrive:1"], "les deux aussi");
+  est(av([1], {}), [], "VF eteinte");
+  est(av([], { langue: "vf" }), [], "la VF etait deja la : pas de carte par episode");
+  est([...vfNees(b, T + J)], [2], "seule la premiere VF compte");
+  const c = suisVf(b, new Map([[2, 2]]), T + 2 * J);
+  est([[...vfNees(c, T + 2 * J)], [...vfNees(c, T + 16 * J)]], [[2], []], "l'episode 2 ne la refait pas arriver, puis elle est ancienne");
+  est(vfDues([1, 2], [3, 4], { 1: [0, 0, T - 4 * 3_600_000], 2: [0, 0, T - 1000], 3: [0, 0, T - 5 * 3_600_000] }, T, 9), [1, 4], "En cours toutes les 3 h, A voir tous les jours");
+  est(vfDues([1, 2], [3], {}, T, 2), [1, 2], "En cours d'abord");
 }
 
 /* « Ajouter un rappel » : un episode, une notification */

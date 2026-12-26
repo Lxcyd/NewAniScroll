@@ -23,6 +23,7 @@ import ReglagesCommuns from "./ReglagesCommuns";
 import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import EmailCodeField from "./EmailCodeField";
 import { BTN, BTN_ROUGE, Ligne } from "@/components/settings/Lignes";
+import ProfilVisible from "@/components/settings/ProfilVisible";
 import AppareilsConnectes from "./AppareilsConnectes";
 import { appelConfirme, exige } from "./Confirme";
 
@@ -408,6 +409,7 @@ function AccountPanel({
         )}
 
         <ReglagesCommuns />
+        <ProfilVisible />
 
         <Ligne titre={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
           <button
@@ -459,7 +461,7 @@ function AccountPanel({
   );
 }
 
-export default function AccountSection({ children }: { children?: React.ReactNode }) {
+export default function AccountSection() {
   const { t } = useTranslation();
   const { data: session, update } = useSession();
   const router = useRouter();
@@ -626,7 +628,8 @@ export default function AccountSection({ children }: { children?: React.ReactNod
       ) : (
         <GuestPanel />
       )}
-      {children}
+      {/* Une session sans compte AniScroll n'a que cette ligne. */}
+      {!user?.uid && !!session?.user && <div className="mt-4 rounded-xl bg-white/5 px-4 ring-1 ring-white/10 empty:hidden"><ProfilVisible /></div>}
     </section>
   );
 }

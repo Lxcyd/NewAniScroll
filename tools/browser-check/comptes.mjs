@@ -201,6 +201,7 @@ parties.ecran = async () => {
       await dors(1500);
       const garde = bouton("Garder celles du compte");
       if (await t.lis(`!!${garde}`)) { await t.lis(`${garde}.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0,isPrimary:true}))`); await dors(4500); await t.attends(S, 15000); }
+      await t.lis(`${S}.querySelector('[data-deroulant=ferme]>button')?.click()`); await dors(400);
       const nb = await t.lis("document.querySelectorAll('[data-session]').length");
       v(`${q} : ses appareils, « Cet appareil » en tete`, nb >= 3 && (await t.lis("document.querySelector('[data-session]').dataset.session")) === "ici", nb);
       await t.lis(`${S}.scrollIntoView({block:'center'})`); await dors(400);

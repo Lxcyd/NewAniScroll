@@ -194,14 +194,15 @@
     },
     "appareils": {
       "titre": "Appareils connectés",
-      "desc": "Partout où ton compte est ouvert.",
       "ici": "Cet appareil",
       "vu": "Actif : {{quand}}",
       "depuis": "connecté le {{jour}}",
       "deconnecte": "Déconnecter",
       "tous": "Déconnecter les {{count}} autres appareils",
       "fait": "Appareil déconnecté",
-      "faitTous": "Autres appareils déconnectés"
+      "faitTous": "Autres appareils déconnectés",
+      "nombre_one": "{{count}} appareil",
+      "nombre_other": "{{count}} appareils"
     }
   },
   "language": {
@@ -243,8 +244,6 @@
     "player": {
       "title": "Lecture",
       "rateOnComplete": "Proposer une note à la fin d'un animé",
-      "pauseHidden": "Pause quand tu quittes l'onglet",
-      "pauseHiddenDesc": "Sauf en image dans l'image et dans un groupe.",
       "rateOnCompleteDesc": "Une fenêtre s'ouvre après le dernier épisode.",
       "forceMaxQuality": "Forcer la qualité maximale",
       "forceMaxQualityDesc": "Ne baisse jamais la qualité, même si la connexion ralentit.",
@@ -265,8 +264,8 @@
     "notif": {
       "title": "Notifications",
       "desc": "Choisis ce qui te prévient. Le même choix sur tous tes appareils.",
-      "newEpisode": "Nouveaux épisodes",
-      "newEpisodeDesc": "Un épisode sort dans une série que tu regardes en ce moment.",
+      "newEpisode": "Un épisode sort",
+      "newEpisodeDesc": "Dès sa sortie, dans une série que tu regardes.",
       "nextSeason": "Suite sortie",
       "nextSeasonDesc": "La suite d’un animé que tu as terminé vient de sortir.",
       "resume": "À reprendre",
@@ -348,21 +347,21 @@
       "announcedDesc": "Dès l’annonce, même si elle sort dans un an.",
       "oldSequel": "Suite déjà sortie, jamais vue",
       "oldSequelDesc": "Une de temps en temps, parmi tes animés terminés.",
-      "recent": "Regardée depuis moins de",
-      "langue": "Langue qui me prévient",
-      "langueDesc": "VOSTFR : à la diffusion. VF : quand l'épisode arrive en VF sur un lecteur.",
-      "langueDeux": "Les deux",
+      "recent": "Séries regardées depuis moins de",
       "recentDesc": "Au-delà, une série en cours ne te prévient plus.",
       "jours_one": "jour",
       "jours_other": "jours",
       "jours_toujours": "Toujours",
-      "lotEpisodes": "Épisodes",
+      "lotEpisodes": "Sortie d'un épisode",
       "lotSuites": "Suites",
-      "lotAutres": "Autres"
+      "episodeVf": "Un épisode sort en VF",
+      "episodeVfDesc": "Quand la VF arrive sur le site. Aussi pour les animés de ta liste « À voir ».",
+      "lotListe": "Ta liste"
     },
     "badges": {
       "annonce": "Annoncer les badges",
-      "annonceDesc": "Une animation quand tu en gagnes un. Éteint, tu le gagnes quand même."
+      "annonceDesc": "Une animation sur le site quand tu en gagnes un. Éteint, tu le gagnes quand même.",
+      "title": "Badges"
     },
     "theme": {
       "custom": "Couleur personnalisée",
@@ -476,7 +475,7 @@
       "titre": "Lecteurs",
       "desc": "La langue passe toujours avant : ton ordre départage les lecteurs d'une même langue.",
       "auto": "Auto",
-      "autoDesc": "Le site prend le lecteur le plus rapide. Éteins pour choisir ton ordre.",
+      "autoDesc": "Le site prend le lecteur le plus rapide. Déplace une ligne pour choisir ton ordre.",
       "deplacer": "Déplacer {{nom}}",
       "interdire": "Interdire",
       "autoriser": "Autoriser",

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
 import { visibilityOf, visibilitySetting, type Visibility } from "@/lib/profile/visibility";
-import { Carte, Choix, Ligne } from "./Lignes";
+import { Choix, Ligne } from "./Lignes";
 
 /** Qui voit mon profil. Vaut pour tout compte, AniList ou non. */
 export default function ProfilVisible() {
@@ -48,12 +48,10 @@ export default function ProfilVisible() {
   };
   if (!session?.user?.token && !session?.user?.uid) return null;
   return (
-    <div className="mt-4" data-profil-visible="">
-      <Carte>
-        <Ligne large titre={t("settings.profile.title")} desc={t(`settings.profile.visibility.${qui}Desc`)}>
-          <Choix label={t("settings.profile.title")} value={qui} disabled={occupe} onChange={(v) => void change(v)} options={(["public", "friends", "private"] as const).map((v) => ({ value: v, label: t(`settings.profile.visibility.${v}`) }))} />
-        </Ligne>
-      </Carte>
+    <div data-profil-visible="">
+      <Ligne large titre={t("settings.profile.title")} desc={t(`settings.profile.visibility.${qui}Desc`)}>
+        <Choix label={t("settings.profile.title")} value={qui} disabled={occupe} onChange={(v) => void change(v)} options={(["public", "friends", "private"] as const).map((v) => ({ value: v, label: t(`settings.profile.visibility.${v}`) }))} />
+      </Ligne>
     </div>
   );
 }

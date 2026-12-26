@@ -88,6 +88,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-26 — **Paramètres, retouches** : 10 sections, `useTri`, sortie d’un épisode et sa VF, « À voir » en VF → [site](site.md)
 - 2026-12-26 — **Paramètres : 8 sections, une seule logique** (`components/settings/Lignes.tsx`), curseurs identiques → [site](site.md)
 - 2026-12-26 — **Lecteurs préférés et interdits** (`aniscroll:lecteurs`) : langue, puis ordre choisi, puis vitesse → [player](player.md)
 - 2026-12-26 — **Douze retouches** : langue du compte enfin synchronisée, VF devant le dernier lecteur, vignettes, aperçu avec son et lumières, menu du studio à tirer (`lib/mobile/useTiroir.ts`), `mobile-retouches.mjs` → [mobile](mobile.md)

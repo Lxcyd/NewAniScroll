@@ -55,6 +55,8 @@ export type Donnees = {
   suites: Map<number, Suite | null>;
   /** Par anime : le dernier episode arrive en VF depuis qu'on le suit (`suisVf`). */
   vf?: Map<number, number>;
+  /** Les animes dont la toute premiere VF vient d'arriver (`vfNees`). */
+  vfNees?: Set<number>;
   reglages: Reglages;
   maintenant: number;
 };
@@ -69,8 +71,20 @@ export const veutVf = (r: Reglages) => r.newEpisode && (r.langue === "vf" || r.l
 export const enCoursVf = (entrees: Entree[], r: Reglages, now: number) =>
   entrees.filter((e) => e.statut === "CURRENT" && (r.recentDays === 0 || recent(e.activite, r.recentDays, now))).map((e) => e.oeuvre.id);
 
-/** Par anime : le dernier episode VF connu, quand il est arrive (0 = deja la au premier regard), quand on a regarde. */
-export type SuiviVf = Record<string, [ep: number, arrive: number, lu: number]>;
+/** « A voir » : on guette seulement leur PREMIERE VF, une carte par anime (27/12/2026, Luc). */
+export const aVoirVf = (entrees: Entree[]) => entrees.filter((e) => e.statut === "PLANNING").map((e) => e.oeuvre.id);
+const VF_MS = 3 * 3_600_000;
+/** Ceux a relire maintenant, `max` au plus : « En cours » d'abord (3 h), puis « A voir » (24 h), les plus
+    anciens en tete. */
+export function vfDues(enCours: number[], aVoir: number[], s: SuiviVf, now: number, max: number): number[] {
+  const lu = (id: number) => s[id]?.[2] ?? 0;
+  const dus = (l: number[], ms: number) => l.filter((id) => now - lu(id) >= ms).sort((a, b) => lu(a) - lu(b));
+  return [...new Set([...dus(enCours, VF_MS), ...dus(aVoir, 8 * VF_MS)])].slice(0, max);
+}
+
+/** Par anime : le dernier episode VF connu, quand il est arrive (0 = deja la au premier regard), quand on a regarde,
+    et quand la toute premiere VF est arrivee si on l'a vue arriver. */
+export type SuiviVf = Record<string, [ep: number, arrive: number, lu: number, nee?: number]>;
 const VF_NEUVE = 14 * JOUR;
 /** Range ce qu'on vient de lire (0 = aucune VF ; absent = pas de reponse, rien ne change). Le premier
     regard ne signale rien : ces episodes etaient la avant. */
@@ -79,14 +93,17 @@ export function suisVf(avant: SuiviVf, lus: Map<number, number>, now: number): S
   for (const [id, ep] of Array.from(lus)) {
     const a = avant[id];
     out[id] = !a ? [ep, 0, now] : ep > a[0] ? [ep, now, now] : [a[0], a[1], now];
+    const nee = a && !a[0] && ep ? now : a?.[3];
+    if (nee) out[id][3] = nee;
   }
   return out;
 }
 export const vfNeuves = (s: SuiviVf, now: number) => new Map(Object.entries(s).filter(([, x]) => x[1] && now - x[1] < VF_NEUVE).map(([id, x]) => [Number(id), x[0]]));
+export const vfNees = (s: SuiviVf, now: number) => new Set(Object.entries(s).filter(([, x]) => x[3] && now - x[3] < VF_NEUVE).map(([id]) => Number(id)));
 
 export const cleEpisode = (id: number, ep: number | "retard") => `episode:${id}:${ep}`;
 
-export function faits({ entrees, suivis, fiches, suites, vf, reglages: r, maintenant: now }: Donnees): Notif[] {
+export function faits({ entrees, suivis, fiches, suites, vf, vfNees: nees, reglages: r, maintenant: now }: Donnees): Notif[] {
   const out: Notif[] = [];
   const pose = (genre: Notif["genre"], cle: string, x: Partial<Notif>) => out.push({ cle, genre, creeLe: now, luLe: null, ...x });
   const dansLaListe = new Map(entrees.map((e) => [e.oeuvre.id, e]));
@@ -118,6 +135,11 @@ export function faits({ entrees, suivis, fiches, suites, vf, reglages: r, mainte
       const n = (ep ?? 0) - e.vus;
       if (ep && n > 0) pose("episode-vf", `vf:${id}:${n > RETARD_MAX ? "retard" : ep}`, { oeuvre: e.oeuvre, ep, n, langue: "vf" });
     }
+
+  /* « A voir » : sa VF vient d'arriver. Sans limite de jours : on ne l'a pas commence. */
+  if (veutVf(r) && nees)
+    for (const e of entrees)
+      if (e.statut === "PLANNING" && nees.has(e.oeuvre.id)) pose("vf-arrive", `vf-arrive:${e.oeuvre.id}`, { oeuvre: e.oeuvre, ep: e.vus + 1, langue: "vf" });
 
   for (const e of entrees) {
     const f = fiches.get(e.oeuvre.id);
@@ -199,7 +221,7 @@ export function perimees(actives: Notif[], neufs: Notif[], entrees: Entree[]): s
       const e = vus.get(n.oeuvre.id);
       if ((n.genre === "episode" || n.genre === "episode-vf") && e && n.ep != null && e.vus >= n.ep) return true;
       if (n.genre === "saison-complete" && e && (e.statut === "COMPLETED" || e.vus >= (n.n ?? Infinity))) return true;
-      if (["avoir-debut", "suite-debut", "suite-existe"].includes(n.genre) && e && e.vus > 0) return true;
+      if (["avoir-debut", "vf-arrive", "suite-debut", "suite-existe"].includes(n.genre) && e && e.vus > 0) return true;
       if (n.genre === "reprendre" && e && e.vus > (n.ep ?? 0)) return true;
       return neufs.some((x) => x.cle !== n.cle && (UN_SEUL.includes(n.genre) ? x.genre === n.genre : x.oeuvre?.id === n.oeuvre!.id && SUITE_DE[n.genre]?.includes(x.genre)));
     })

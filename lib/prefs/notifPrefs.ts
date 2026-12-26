@@ -28,6 +28,11 @@ export type NotifPrefs = {
   langue: LangueAlerte;
 };
 
+/** Les deux interrupteurs « Un episode sort » et « … en VF » (27/12/2026, Luc), ranges comme avant dans
+    `newEpisode` et `langue` : la tache d'envoi et les choix deja faits n'ont pas a changer. */
+export const sortiesDe = (p: Pick<NotifPrefs, "newEpisode" | "langue">) => ({ sortie: p.newEpisode && p.langue !== "vf", vf: p.newEpisode && p.langue !== "vostfr" });
+export const sortiesVoulues = (sortie: boolean, vf: boolean): Pick<NotifPrefs, "newEpisode" | "langue"> => ({ newEpisode: sortie || vf, langue: vf ? (sortie ? "deux" : "vf") : "vostfr" });
+
 export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
   newEpisode: true,
   nextSeason: true,
@@ -47,6 +52,7 @@ export const RECENT_MAX = 365;
 const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays" | "langue">>> = {
   episode: "newEpisode",
   "episode-vf": "newEpisode",
+  "vf-arrive": "newEpisode",
   finale: "newEpisode",
   report: "newEpisode",
   "suite-debut": "nextSeason",

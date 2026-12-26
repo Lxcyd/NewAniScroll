@@ -1,28 +1,16 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import ColorPicker from "@/components/shared/ColorPicker";
-import { getLang, LANG_EVENT, setLang, type Lang } from "@/lib/i18n/languagePref";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { ACCENT_PRESETS, DEFAULT_ACCENT, setAccent, useAccent } from "@/lib/prefs/accentColor";
-import { setTitlePref, useTitlePref } from "@/lib/prefs/titlePref";
-import { Carte, Choix, Ligne, Section } from "./Lignes";
+import { Carte, Section } from "./Lignes";
 
 export default function Apparence({ panneau }: { panneau?: boolean }) {
   const { t } = useTranslation();
   const touch = useTouchUI();
   const accent = useAccent();
-  const titres = useTitlePref();
   const [libre, setLibre] = useState(false);
-  // Rendu « en » avant le montage : le serveur ne connait pas la langue.
-  const [langue, setLangue] = useState<Lang>("en");
-  useEffect(() => {
-    const lis = () => setLangue(getLang());
-    lis();
-    window.addEventListener(LANG_EVENT, lis);
-    return () => window.removeEventListener(LANG_EVENT, lis);
-  }, []);
-
   return (
     <Section id="appearance" titre={t("settings.appearance.title")}>
       <Carte>
@@ -75,12 +63,6 @@ export default function Apparence({ panneau }: { panneau?: boolean }) {
             </div>
           </div>
         </div>
-        <Ligne large titre={t("settings.interfaceLanguage")}>
-          <Choix<Lang> label={t("settings.interfaceLanguage")} value={langue} onChange={(l) => { setLangue(l); setLang(l); }} options={[{ value: "en", label: t("language.en") }, { value: "fr", label: t("language.fr") }]} />
-        </Ligne>
-        <Ligne large titre={t("settings.animeTitleLanguage")} desc={t("settings.animeTitleLanguageDesc")}>
-          <Choix label={t("settings.animeTitleLanguage")} value={titres} onChange={setTitlePref} options={[{ value: "en", label: t("language.en") }, { value: "romaji", label: "Romaji" }]} />
-        </Ligne>
       </Carte>
     </Section>
   );

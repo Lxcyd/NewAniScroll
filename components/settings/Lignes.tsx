@@ -35,26 +35,27 @@ export function Carte({ titre, rouge, children }: { titre?: string; rouge?: bool
   );
 }
 
-function Texte({ titre, desc }: { titre: string; desc?: ReactNode }) {
+function Texte({ titre, desc, large }: { titre: string; desc?: ReactNode; large?: boolean }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className={large ? "min-w-0 flex-[1_1_190px]" : "min-w-0 flex-1"}>
       <div className="text-sm font-medium">{titre}</div>
       {desc && <div className="mt-0.5 text-xs leading-snug text-white/50">{desc}</div>}
     </div>
   );
 }
 
-/** Titre, phrase, et a droite un bouton ou un choix. `large` : le controle passe dessous sur telephone. */
+/** Titre, phrase, et a droite un bouton ou un choix. `large` : le choix passe dessous des que la
+    place manque, sur telephone comme dans le panneau de droite. */
 export function Ligne({ titre, desc, large, children }: { titre: string; desc?: ReactNode; large?: boolean; children?: ReactNode }) {
   return (
-    <div className={`flex min-h-[52px] items-center gap-x-4 gap-y-2.5 py-3 ${large ? "max-sm:flex-col max-sm:items-stretch" : ""}`}>
-      <Texte titre={titre} desc={desc} />
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    <div className={`flex min-h-[52px] items-center gap-x-4 gap-y-2.5 py-3 ${large ? "flex-wrap" : ""}`}>
+      <Texte titre={titre} desc={desc} large={large} />
+      {children && <div className={`flex items-center gap-2 ${large ? "min-w-0 max-w-full max-sm:w-full" : "shrink-0"}`}>{children}</div>}
     </div>
   );
 }
 
-/** Un interrupteur et ses options. */
+/** Un interrupteur et ses options, dans la meme case, sans trait ni retrait (27/12/2026, Luc). */
 export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & { children?: ReactNode }) {
   const bloque = !bascule.checked || !!bascule.disabled;
   return (
@@ -62,7 +63,7 @@ export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & 
       <Toggle {...bascule} />
       {children && (
         <Bloque.Provider value={bloque}>
-          <div {...(bloque ? { inert: "" } : {})} aria-disabled={bloque} className={`mb-3 border-l-2 pl-4 transition-[opacity,border-color] duration-200 ${bloque ? "border-white/10 opacity-40" : "border-action"}`}>
+          <div {...(bloque ? { inert: "" } : {})} aria-disabled={bloque} className={`-mt-1 pb-1 transition-opacity duration-200 ${bloque ? "opacity-40" : ""}`}>
             {children}
           </div>
         </Bloque.Provider>
@@ -75,7 +76,7 @@ export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & 
 export function Choix<T extends string>({ value, options, onChange, label, disabled }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   const bloque = useContext(Bloque) || !!disabled;
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-lg bg-white/5 p-1 ring-1 ring-white/10 max-sm:w-full">
+    <div role="radiogroup" aria-label={label} className="flex max-w-full gap-1 rounded-lg bg-white/5 p-1 ring-1 ring-white/10 max-sm:w-full">
       {options.map((o) => (
         <button
           key={o.value}
@@ -84,7 +85,7 @@ export function Choix<T extends string>({ value, options, onChange, label, disab
           aria-checked={o.value === value}
           disabled={bloque}
           onClick={() => onChange(o.value)}
-          className={`min-w-[72px] flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
+          className={`min-w-[64px] flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
         >
           {o.label}
         </button>
@@ -95,7 +96,7 @@ export function Choix<T extends string>({ value, options, onChange, label, disab
 
 /** Le curseur des filtres du profil : un rail long, et la valeur dans une case a taper. */
 export function LigneCurseur({
-  titre, desc, value, min, max, step, unite, bornes, rail, zero, decimales, onChange,
+  titre, desc, value, min, max, step, unite, bornes, rail, zero, decimales, disabled, onChange,
 }: {
   titre: string;
   desc?: string;
@@ -111,17 +112,36 @@ export function LigneCurseur({
   /** Ce que montre la case a 0. */
   zero?: string;
   decimales?: number;
+  disabled?: boolean;
   onChange: (v: number) => void;
 }) {
-  const bloque = useContext(Bloque);
+  const bloque = useContext(Bloque) || !!disabled;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3" data-ligne-curseur="">
+    <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 transition-opacity ${disabled ? "opacity-40" : ""}`} data-ligne-curseur="">
       <div className="sm:col-span-2"><Texte titre={titre} desc={desc} /></div>
       {/* Telephone : la case a droite du titre, le rail sur toute la largeur. */}
       <Curseur min={min} max={max} step={step} value={rail?.value ?? value} onChange={rail?.onChange ?? onChange} disabled={bloque} label={titre} texte={`${zero && value === 0 ? zero : value} ${unite}`} className="max-sm:order-last max-sm:col-span-2" />
       <div className="flex items-center gap-2">
         <CaseNombre value={value} bounds={bornes ?? [min, max]} zero={zero} decimales={decimales} disabled={bloque} label={titre} onCommit={onChange} className="h-9 w-14 px-2 text-[14px] max-lg:h-11 max-lg:w-16" />
         <span className="shrink-0 text-sm sm:w-[56px] text-white/60">{unite}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Une liste repliee : titre, resume, et une fleche pour tout voir. */
+export function Deroulant({ titre, resume, children }: { titre: string; resume?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <div data-deroulant={ouvert ? "ouvert" : "ferme"}>
+      <button type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)} className="flex min-h-[52px] w-full items-center gap-3 py-3 text-left">
+        <Texte titre={titre} desc={resume} />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`h-5 w-5 shrink-0 text-white/60 transition-transform duration-200 ${ouvert ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {/* 0fr -> 1fr : la hauteur suit le contenu sans le mesurer. */}
+      <div id={id} {...(ouvert ? {} : { inert: "" })} className={`grid transition-[grid-template-rows] duration-200 ${ouvert ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+        <div className="min-h-0 overflow-hidden">{children}</div>
       </div>
     </div>
   );

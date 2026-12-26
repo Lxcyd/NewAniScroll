@@ -12,7 +12,8 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 | Alerte | D'office |
 | --- | --- |
 | Nouvel épisode d'une série regardée depuis moins de 30 jours (de 1 à 365, ou toujours) | oui |
-| Le même, **en VF** (« Langue qui me prévient » : VOSTFR, VF ou les deux) | non |
+| Le même, **en VF** (« Un épisode sort en VF ») | non |
+| La **première VF** d'un animé « À voir » (`vf-arrive`, même interrupteur, une seule fois) | non |
 | Suite **sortie** d'un animé terminé, depuis moins de 60 jours | oui |
 | Un animé « À voir » commence | oui |
 | Saison complète, il reste des épisodes | oui |

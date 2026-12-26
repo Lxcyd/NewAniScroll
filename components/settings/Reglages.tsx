@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowPathIcon,
   BellIcon,
   CircleStackIcon,
   CursorArrowRaysIcon,
   ListBulletIcon,
   PlayCircleIcon,
+  LanguageIcon,
   SwatchIcon,
+  TrophyIcon,
   UserCircleIcon,
   ChevronLeftIcon,
 } from "@heroicons/react/24/outline";
@@ -20,13 +21,14 @@ import BarreListe from "@/components/shared/BarreListe";
 import { recordFlag } from "@/lib/badges/facts";
 import AniList from "./AniList";
 import Apparence from "./Apparence";
+import Badges from "./Badges";
 import Donnees from "./Donnees";
+import Langue from "./Langue";
 import Lecture from "./Lecture";
 import { Fenetres } from "./Lignes";
 import MaListe from "./MaListe";
 import Navigation from "./Navigation";
 import Notifications from "./Notifications";
-import ProfilVisible from "./ProfilVisible";
 
 /**
  * LES REGLAGES, UNE SEULE FOIS : la page /en/settings (telephone, liens directs) et le panneau de
@@ -39,16 +41,26 @@ import ProfilVisible from "./ProfilVisible";
  */
 
 /* Le sommaire, dans l'ordre de la page. `id` : l'ancre de la section. */
-type SectionDef = { id: string; labelKey: string; Icon: typeof BellIcon };
+type SectionDef = { id: string; labelKey: string; Icon: (p: { className?: string }) => React.ReactNode };
+
+/** Le « A » d'AniList, a la taille des autres icones. */
+const LogoAniList = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 41 30" fill="none" aria-hidden="true" className={className}>
+    <path fill="#00A8FF" d="M27.825 21.773V2.977c0-1.077-.613-1.672-1.725-1.672h-3.795c-1.111 0-1.725.595-1.725 1.672v8.927c0 .251 2.5 1.418 2.565 1.665 1.904 7.21.414 12.982-1.392 13.251 2.952.142 3.277 1.517 1.078.578.337-3.848 1.65-3.84 5.422-.142.032.032.774 1.539.82 1.539h8.91c1.113 0 1.726-.594 1.726-1.672v-3.677c0-1.078-.614-1.672-1.725-1.672H27.825z" />
+    <path fill="currentColor" d="M12.07 1.306l-9.966 27.49h7.743l1.687-4.756h8.433l1.649 4.755h7.705l-9.929-27.49H12.07zm1.227 16.642l2.415-7.615 2.645 7.615h-5.06z" />
+  </svg>
+);
 
 const SECTIONS: SectionDef[] = [
   { id: "account", labelKey: "auth.sectionTitle", Icon: UserCircleIcon },
+  { id: "sync", labelKey: "settings.sync.title", Icon: LogoAniList },
+  { id: "language", labelKey: "language.label", Icon: LanguageIcon },
   { id: "appearance", labelKey: "settings.appearance.title", Icon: SwatchIcon },
   { id: "browsing", labelKey: "settings.browsing.title", Icon: CursorArrowRaysIcon },
   { id: "player", labelKey: "settings.player.title", Icon: PlayCircleIcon },
   { id: "notifications", labelKey: "settings.notif.title", Icon: BellIcon },
+  { id: "badges", labelKey: "settings.badges.title", Icon: TrophyIcon },
   { id: "list", labelKey: "settings.maListe.title", Icon: ListBulletIcon },
-  { id: "sync", labelKey: "settings.sync.title", Icon: ArrowPathIcon },
   { id: "data", labelKey: "settings.donnees.title", Icon: CircleStackIcon },
 ];
 
@@ -262,13 +274,15 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
 
   const sections = (
     <div className="divide-y divide-white/10">
-      <AccountSection><ProfilVisible /></AccountSection>
+      <AccountSection />
+      <AniList />
+      <Langue />
       <Apparence panneau={panneau} />
       <Navigation />
       <Lecture />
       <Notifications />
+      <Badges />
       <MaListe />
-      <AniList />
       <Donnees />
     </div>
   );

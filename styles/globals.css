@@ -3806,18 +3806,18 @@ html.as-dragging .as-nudge {
    A deux poignees, deux <input type="range"> occupent la meme boite : `pointer-events: none` sur
    l'input et `auto` sur son seul pouce, sinon celui du dessus prend tous les clics. */
 .as-range {
-  --p: 13px;
+  --p: 15px;
 }
 @media (pointer: coarse) {
   .as-range {
-    --p: 22px;
+    --p: 24px;
   }
 }
 .as-range-rail,
 .as-range-plein {
   position: absolute;
   top: 50%;
-  height: 3px;
+  height: 5px;
   transform: translateY(-50%);
   border-radius: 99px;
   pointer-events: none;

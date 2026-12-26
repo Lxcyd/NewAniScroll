@@ -32,8 +32,6 @@ export type PlayerPrefs = {
    * vient de localStorage et qu'un `0` y ferait un raccourci inerte.
    */
   seekStep: number;
-  /** Pause quand l'onglet passe derriere. */
-  pauseHidden: boolean;
 };
 
 /** Bornes du pas de deplacement. Un pas sous la seconde ne se distingue pas
@@ -48,7 +46,6 @@ export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
   rateOnComplete: true,
   forceMaxQuality: false,
   seekStep: 5,
-  pauseHidden: false,
 };
 
 const KEY = "aniscroll:playerPrefs";

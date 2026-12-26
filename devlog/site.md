@@ -6,6 +6,17 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Paramètres, retouches de Luc
+
+- Dix sections : AniList sous Compte (son logo en icône), Langue et Apparence séparées, Badges à part (une animation sur
+  le site n'est pas une notification). « Qui voit mon profil » dans la carte du compte. Appareils repliés sous une flèche.
+- **« Pause quand tu quittes l'onglet » retiré** : jugé inutile. Ne pas le remettre.
+- **Classer les lecteurs « ne marchait pas »** : poignées bloquées tant qu'« Auto » était allumé, et mon banc l'éteignait
+  avant de tirer. **Leçon** : essayer depuis l'état d'office. Geste du gestionnaire de listes sorti dans `useTri`.
+- Débordement dans le panneau de droite : `max-sm:` regarde l'écran, pas le panneau. `flex-wrap` à la place.
+- **Sortie d'un épisode** : deux interrupteurs, « sort » et « sort en VF », rangés dans les anciennes clés. La VF guette
+  aussi « À voir » : une carte à la toute première VF (`vfNees`), relue une fois par jour.
+
 ## 2026-12-26 — Paramètres : 11 sections → 8, une seule logique
 
 - Luc : « la même logique partout ». Interrupteur + options = `Groupe` ; éteint, les options sont bloquées (`disabled`

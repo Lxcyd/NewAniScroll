@@ -108,9 +108,10 @@ delete process.env.TURSO_DATABASE_URL; // la VF est simulee : jamais la vraie ba
   await appareil("v", "v-tel");
   await suivi("v", { 20: [0, 5, vu], 21: [1, 0, vu] }, { langue: "vf" });
   monde[20] = media(20, { nextAiringEpisode: { episode: 8, airingAt: Math.floor((T + 5 * J) / 1000) } });
-  vf = [[20, 6]];
+  monde[21] = media(21);
+  vf = [[20, 6], [21, 0]];
   await passe(T);
-  est([vfLus, envois.filter((e) => e.c === "v-tel")], [[[20]], []], "premier regard : muet, et la diffusion VOSTFR ne sonne pas");
+  est([vfLus, envois.filter((e) => e.c === "v-tel")], [[[20, 21]], []], "premier regard : muet, et la diffusion VOSTFR ne sonne pas");
   vf = [[20, 7]];
   await passe(T + H);
   est([vfLus, envois.filter((e) => e.c === "v-tel")], [[], []], "relu toutes les 3 h seulement");
@@ -118,8 +119,15 @@ delete process.env.TURSO_DATABASE_URL; // la VF est simulee : jamais la vraie ba
   est(envois.filter((e) => e.c === "v-tel").map((e: any) => e.cle), ["vf:20:7"], "l'episode arrive en VF");
   await passe(T + 8 * H);
   est(envois.filter((e) => e.c === "v-tel"), [], "une seule fois");
+  /* « A voir » : relu une fois par jour, prevenu a sa toute premiere VF, puis plus jamais. */
+  vf = [[20, 7], [21, 1]];
+  await passe(T + 25 * H);
+  est(envois.filter((e) => e.c === "v-tel").map((e: any) => e.cle), ["vf-arrive:21"], "A voir : la premiere VF arrive");
+  vf = [[20, 7], [21, 2]];
+  await passe(T + 50 * H);
+  est(envois.filter((e) => e.c === "v-tel"), [], "A voir : l'episode 2 en VF ne dit rien");
   vf = [];
-  await passe(T + 12 * H);
+  await passe(T + 54 * H);
   est(envois.filter((e) => e.c === "v-tel"), [], "base muette : rien");
 
   /* La page, les amis, les essais. */

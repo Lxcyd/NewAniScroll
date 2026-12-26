@@ -1,3 +1,4 @@
+import { Deroulant } from "@/components/settings/Lignes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
@@ -119,6 +120,36 @@ export default function PanneauPush() {
   const cle = ferme && uid ? "indisponible" : etat === "a-installer" ? "iosInstalle" : etat;
   const allumable = etat === "eteint" || etat === "allume";
 
+  const appareils = (
+    <ul className="divide-y divide-white/5">
+      {liste.map((a) => {
+        const ici = a.id === idIci();
+        return (
+          <li key={a.id} className="flex items-center gap-3 py-2.5" data-appareil={ici ? "ici" : "autre"}>
+            <div className="min-w-0 flex-1">
+              <NomAppareil nom={a.nom} ici={ici ? tk("ici") : null} mots={[tk("nom"), tk("renommer")]} onChange={(nom) => void fais(async () => setListe((await appel({ action: "renomme", id: a.id, nom })).appareils))} />
+              <div className="text-xs text-white/50">{!a.actif ? tk("muet") : ici ? tk("vuIci") : tk("vu", { quand: depuis(a.vuLe, langue) })}</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={a.actif}
+              aria-label={a.nom}
+              disabled={occupe}
+              onClick={() => change(a, a.actif ? "coupe" : "rallume")}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${a.actif ? "bg-action" : "bg-white/15"}`}
+            >
+              <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${a.actif ? "translate-x-5" : ""}`} />
+            </button>
+            <button type="button" disabled={occupe} onClick={() => change(a, "retire")} className="min-h-[36px] rounded-lg px-2 text-[13px] text-white/60 transition hover:bg-white/10 hover:text-white max-lg:min-h-[44px]">
+              {tk("retirer")}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <div className="mb-4 rounded-xl bg-white/5 p-4 ring-1 ring-white/10" data-push={cle}>
       <div className="flex items-start gap-3.5">
@@ -153,35 +184,15 @@ export default function PanneauPush() {
         </div>
       )}
       {liste.length > 0 && (
-        <div className="mt-4 border-t border-white/10 pt-3">
-          <div className="text-[13px] font-semibold text-white/60">{tk("appareils")}</div>
-          <ul className="divide-y divide-white/5">
-            {liste.map((a) => {
-              const ici = a.id === idIci();
-              return (
-                <li key={a.id} className="flex items-center gap-3 py-2.5" data-appareil={ici ? "ici" : "autre"}>
-                  <div className="min-w-0 flex-1">
-                    <NomAppareil nom={a.nom} ici={ici ? tk("ici") : null} mots={[tk("nom"), tk("renommer")]} onChange={(nom) => void fais(async () => setListe((await appel({ action: "renomme", id: a.id, nom })).appareils))} />
-                    <div className="text-xs text-white/50">{!a.actif ? tk("muet") : ici ? tk("vuIci") : tk("vu", { quand: depuis(a.vuLe, langue) })}</div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={a.actif}
-                    aria-label={a.nom}
-                    disabled={occupe}
-                    onClick={() => change(a, a.actif ? "coupe" : "rallume")}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${a.actif ? "bg-action" : "bg-white/15"}`}
-                  >
-                    <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${a.actif ? "translate-x-5" : ""}`} />
-                  </button>
-                  <button type="button" disabled={occupe} onClick={() => change(a, "retire")} className="min-h-[36px] rounded-lg px-2 text-[13px] text-white/60 transition hover:bg-white/10 hover:text-white max-lg:min-h-[44px]">
-                    {tk("retirer")}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+        <div className={`mt-4 border-t border-white/10 ${liste.length > 1 ? "-mb-2 pt-1" : "pt-3"}`} data-mes-appareils="">
+          {liste.length > 1 ? (
+            <Deroulant titre={tk("appareils")} resume={String(t("auth.appareils.nombre", { count: liste.length }))}>{appareils}</Deroulant>
+          ) : (
+            <>
+              <div className="text-[13px] font-semibold text-white/60">{tk("appareils")}</div>
+              {appareils}
+            </>
+          )}
         </div>
       )}
       <GuideNotifs guide={guide} onClose={() => setGuide(null)} />

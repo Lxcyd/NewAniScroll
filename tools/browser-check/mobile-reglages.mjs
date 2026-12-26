@@ -1,7 +1,7 @@
 /**
  * Parametres, compte, pages fixes et hors ligne au doigt :
  *   node tools/browser-check/mobile-reglages.mjs <base> <dossier-captures>
- *   SEUL=choix,groupes,lecteurs,compte,irreversible,fixes,francais,tablette,paysage   POOL=2
+ *   SEUL=choix,groupes,sorties,etroit,lecteurs,compte,irreversible,fixes,francais,tablette,paysage   POOL=2
  *
  * Le compte est simule dans le navigateur (reponse de session inventee) :
  * aucun vrai compte, aucune ecriture.
@@ -43,7 +43,7 @@ const reglages = async (t, langue = "en") => {
 const QUI = `{id:"banc",uid:"banc",name:"Banc",username:"Banc",tag:"123456",email:"banc@example.invalid",emailVerified:true,hasPassword:true,visibility:"public"}`;
 const COMPTE = String.raw`{const f=window.fetch;const j=(o)=>Promise.resolve(new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}));window.fetch=(u,o)=>{const s=String(u?.url||u);
 if(/\/api\/auth\/session/.test(s))return j({expires:"2099-01-01T00:00:00Z",user:${QUI}});
-if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[],appareils:[]});return f(u,o)}}`;
+if(/\/api\/v2\/account\//.test(s))return j({user:${QUI},data:{},sessions:[1,2,3].map(i=>({id:"s"+i,nom:"Appareil "+i,sorte:"pc",ici:i===1,vuLe:Date.now()-i*1e6,creeLe:Date.now()-i*1e8})),appareils:[]});return f(u,o)}}`;
 
 async function choix(t, v) {
   await reglages(t);
@@ -64,7 +64,7 @@ async function groupes(t, v) {
   const G = "[...document.querySelectorAll('[data-groupe]')]";
   const etat = (i) => t.lis(`(()=>{const g=${G}[${i}],o=g.children[1],c=o?[...o.querySelectorAll('button,input')]:[];return{nom:g.querySelector('[role=switch]').getAttribute('aria-label'),muet:g.querySelector('[role=switch]').disabled,allume:g.querySelector('[role=switch]').getAttribute('aria-checked')==='true',options:c.length,bloquees:c.filter(e=>e.disabled).length,inerte:!!o?.hasAttribute('inert'),h:o?.offsetHeight||0}})()`);
   const n = await t.lis(`${G}.length`);
-  v("six groupes", n === 6, n);
+  v("cinq groupes", n === 5, n);
   for (let i = 0; i < n; i++) {
     const a = await etat(i);
     if (!a.options) continue; // l'apercu au doigt n'a pas de delai
@@ -77,6 +77,33 @@ async function groupes(t, v) {
     v(`${a.nom} : l'autre sens`, b.allume !== a.allume && juste(b) && b.h === a.h, b);
   }
 }
+/** « Un episode sort » et « … en VF » : les anciennes cles, et le nombre de jours grise si rien n'est allume. */
+async function sorties(t, v) {
+  await reglages(t);
+  const I = (n) => `(document.querySelectorAll('#notifications [role=switch]')[${n}])`;
+  const lu = () => t.lis("(()=>{const p=JSON.parse(localStorage['aniscroll:notifPrefs']||'{}');return [p.newEpisode,p.langue]+''})()");
+  const gris = () => t.lis("document.querySelector('[data-recent] input').disabled");
+  await appuie(t, I(1)); await dors(300);
+  v("les deux", (await lu()) === "true,deux", await lu());
+  await appuie(t, I(0)); await dors(300);
+  v("la VF seule", (await lu()) === "true,vf" && !(await gris()), await lu());
+  await photo(t, "sorties");
+  await appuie(t, I(1)); await dors(300);
+  v("aucune : le nombre de jours est grise", (await lu()).startsWith("false") && (await gris()), await lu());
+  await appuie(t, I(0)); await dors(300);
+  v("la sortie seule", (await lu()) === "true,vostfr", await lu());
+}
+/** Le panneau de droite du PC descend a 400 px : aucun choix ne sort de sa case. */
+async function etroit(t, v) {
+  await reglages(t, "fr");
+  for (const w of [400, 470]) {
+    await t.lis(`(document.querySelector('.as-settings').style.maxWidth="${w}px",0)`); await dors(300);
+    const hors = await t.lis("[...document.querySelectorAll('.as-settings [role=radiogroup],.as-settings [data-ligne-curseur]')].filter(e=>{const c=e.closest('.rounded-xl')?.getBoundingClientRect(),r=e.getBoundingClientRect();return c&&(r.right>c.right-8||e.scrollWidth>e.clientWidth+1)}).map(e=>e.innerText.replace(/\\n/g,' | '))");
+    v(`${w} px : rien ne deborde`, !hors.length, hors);
+  }
+  await montre(t, "document.querySelector('#browsing')"); await photo(t, "etroit");
+}
+etroit.options = { w: 820, h: 1180 };
 /** Classer au doigt, interdire, autoriser : garde tout de suite. */
 async function lecteurs(t, v) {
   await reglages(t);
@@ -87,15 +114,12 @@ async function lecteurs(t, v) {
   const depart = await ordre();
   v("cinq lecteurs", depart.length === 5, depart);
   await photo(t, "lecteurs-auto");
-  let p = await ligne(3);
-  await t.glisse(p.x, p.y, p.x, p.y - 180, 500);
-  v("en Auto, rien ne bouge", !(await pref()) && String(await ordre()) === String(depart), await pref());
-  await t.touche("(document.querySelector('[data-fenetre-lecteurs] [role=switch]'))");
-  await dors(400);
-  p = await ligne(3);
-  await t.glisse(p.x, p.y, p.x, p.y - 180, 500);
+  /* « Auto » allume, comme chez tout le monde : tirer suffit, et l'eteint. */
+  const p = await ligne(3);
+  await t.glisse(p.x, p.y, p.x, p.y - 200, 500);
   await dors(500);
   const apres = await ordre();
+  v("tirer eteint Auto", (await pref())?.auto === false, await pref());
   v("tirer en haut le met premier", apres[0] === depart[3] && String((await pref()).ordre) === String(apres), [depart, apres]);
   v("la fenetre est restee ouverte", (await t.lis(PANNEAU)) === 1);
   await t.touche(`(document.querySelector('[data-lecteur="${apres[1]}"] [data-interdit]'))`);
@@ -144,6 +168,12 @@ async function compte(t, v) {
   await t.lis("scrollBy(0,650)"); await dors(400);
   await photo(t, "compte-suite");
   await propre(t, v, "compte connecte");
+  const D = "document.querySelector('[data-sessions] [data-deroulant]')", haut = () => t.lis(`${D}.offsetHeight`);
+  const h = await haut();
+  v("appareils connectes replies", (await t.lis(`${D}.dataset.deroulant`)) === "ferme" && h < 80, h);
+  await appuie(t, `(${D}.querySelector('button'))`); await dors(500);
+  v("la fleche les ouvre", (await haut()) > h + 60, await haut());
+  await photo(t, "compte-appareils");
 }
 async function fixes(t, v) {
   for (const p of ["about", "contact", "dmca", "sources", "removed"]) {
@@ -158,7 +188,7 @@ async function fixes(t, v) {
 async function francais(t, v) {
   await reglages(t, "fr");
   await propre(t, v, "francais 360");
-  for (const s of ["account", "appearance", "browsing", "player", "notifications", "list", "sync", "data"]) { await t.lis(`document.getElementById("${s}").scrollIntoView()`); await dors(500); await photo(t, `fr-${s}`); }
+  for (const s of ["account", "sync", "language", "appearance", "browsing", "player", "notifications", "badges", "list", "data"]) { await t.lis(`document.getElementById("${s}").scrollIntoView()`); await dors(500); await photo(t, `fr-${s}`); }
 }
 francais.options = { w: 360, h: 780 };
 const RECOUVRE = "(()=>{const n=document.querySelector('.as-settings-rail');return !n||!!n.offsetWidth&&n.getBoundingClientRect().right>document.querySelector('#account').getBoundingClientRect().left+4})()";
@@ -168,7 +198,7 @@ tablette.options = { w: 820, h: 1180 };
 const paysage = (t, v) => tablette(t, v);
 paysage.options = { w: 1180, h: 820 };
 
-const tous = { choix, groupes, lecteurs, compte, irreversible, fixes, francais, tablette, paysage };
+const tous = { choix, groupes, sorties, etroit, lecteurs, compte, irreversible, fixes, francais, tablette, paysage };
 const seul = process.env.SEUL?.split(",");
 const liste = Object.fromEntries(Object.entries(tous).filter(([k]) => !seul || seul.includes(k)));
 const ko = await scenarios(liste, { photos });
