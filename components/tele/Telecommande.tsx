@@ -9,12 +9,14 @@ import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTele } from "@/lib/tele/etat";
 import { useInfos, voisin } from "@/lib/tele/infos";
+import { touche } from "@/lib/tele/raccourcis";
 import { agrandis, arrete, bascule, cherche, choisis, estVF, installe, muet, nomLecteur, poseTraduction, saute, va, vitesse, volume } from "@/lib/tele/seance";
 import BarreChapitres from "./BarreChapitres";
 import EcranTele from "./EcranTele";
 import { Icone } from "./icones";
 import LecteurTele from "./LecteurTele";
 import Reduite from "./Reduite";
+import { AudioTele, AutoTele } from "./ReglagesTele";
 import SousTitresTele from "./SousTitresTele";
 
 /**
@@ -22,7 +24,8 @@ import SousTitresTele from "./SousTitresTele";
  * quand la tele a dit qu'elle lit (`prete`) : elle suit d'une page a l'autre. A gauche tout ce qui agit sur
  * l'episode, a droite les episodes ; « Arreter » a cote du nom de la tele.
  */
-type Panneau = "lecteur" | "soustitres" | null;
+type Panneau = "lecteur" | "soustitres" | "audio" | "auto" | null;
+const TITRE = { lecteur: "tele.player", soustitres: "tele.subsTitle", audio: "player.audioLanguage", auto: "tele.auto" } as const;
 const LANGUE: Record<string, string> = { multi: "player.langMulti", vo: "player.langVO", vf: "player.langVF" };
 const VITESSES = [1, 1.25, 1.5, 2, 0.75];
 const ROND = "grid h-12 w-12 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/[0.09] active:scale-95 disabled:pointer-events-none disabled:opacity-30";
@@ -36,6 +39,11 @@ export default function Telecommande() {
     poseTraduction(t as any);
     installe();
   }, [t]);
+  useEffect(() => {
+    if (!la || !agrandie) return;
+    window.addEventListener("keydown", touche, true);
+    return () => window.removeEventListener("keydown", touche, true);
+  }, [la, agrandie]);
   return (
     <>
       {la && !agrandie && <Reduite />}
@@ -90,12 +98,11 @@ function Corps() {
       <>
         {gauche}
         <Episodes />
-        <Sheet open={panneau === "lecteur"} onClose={ferme} title={t("tele.player")} contentClassName="px-5 pb-6 pt-1">
-          <LecteurTele onFini={ferme} />
-        </Sheet>
-        <Sheet open={panneau === "soustitres"} onClose={ferme} title={t("tele.subsTitle")} contentClassName="px-5 pb-6 pt-1">
-          <SousTitresTele />
-        </Sheet>
+        {(Object.keys(TITRE) as (keyof typeof TITRE)[]).map((p) => (
+          <Sheet key={p} open={panneau === p} onClose={ferme} title={t(TITRE[p])} contentClassName="px-5 pb-6 pt-1">
+            <Contenu panneau={p} onFini={ferme} />
+          </Sheet>
+        ))}
       </>
     );
   return (
@@ -109,9 +116,9 @@ function Corps() {
           <div className="min-h-0 overflow-y-auto pr-2">
             <button type="button" onClick={ferme} className="mb-4 inline-flex items-center gap-1.5 font-outfit text-[17px] font-semibold">
               <Icone nom="retour" taille={19} />
-              {t(panneau === "lecteur" ? "tele.player" : "tele.subsTitle")}
+              {t(TITRE[panneau])}
             </button>
-            {panneau === "lecteur" ? <LecteurTele onFini={ferme} /> : <SousTitresTele />}
+            <Contenu panneau={panneau} onFini={ferme} />
           </div>
         )}
         <div className={panneau ? "hidden" : "min-h-0"}>
@@ -120,6 +127,13 @@ function Corps() {
       </div>
     </>
   );
+}
+
+function Contenu({ panneau, onFini }: { panneau: keyof typeof TITRE; onFini: () => void }) {
+  if (panneau === "lecteur") return <LecteurTele onFini={onFini} />;
+  if (panneau === "audio") return <AudioTele onFini={onFini} />;
+  if (panneau === "auto") return <AutoTele />;
+  return <SousTitresTele />;
 }
 
 function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Panneau) => void }) {
@@ -137,6 +151,20 @@ function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Pa
   const cap = useTele((e) => e.capacites);
   const vf = estVF(media.server);
   const infos = useInfos(media.aniId, vf);
+  const touch = useTouchUI();
+  const son = cap.volume && (
+    <div className="flex min-w-0 flex-1 items-center gap-2" data-no-sheet-drag="">
+          <button type="button" onClick={muet} aria-label={t(coupe ? "player.unmute" : "player.mute")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/[0.09]">
+            <Icone nom={coupe ? "muet" : "son"} />
+          </button>
+          <Curseur min={0} max={100} value={coupe ? 0 : Math.round(vol * 100)} label={t("player.volume")} texte={`${Math.round(vol * 100)} %`} onChange={(n) => volume(n / 100)} className="flex-1" />
+        </div>
+  );
+  const allure = cap.vitesse && (
+    <button type="button" className={`${PUCE} tabular-nums`} onClick={() => void vitesse(VITESSES[(VITESSES.indexOf(v) + 1) % VITESSES.length])} aria-label={`${t("tele.speed")} ×${v}`} title={t("tele.speed")}>
+              ×{v}
+            </button>
+  );
   return (
     <>
       <EcranTele />
@@ -145,7 +173,9 @@ function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Pa
         <p className="truncate font-karla text-[14.5px] text-white/60">{media.sousTitre}</p>
       </div>
       <BarreChapitres temps={temps} duree={duree} segments={segments} onCherche={cherche} />
+      {/* A la souris, volume et vitesse de part et d'autre : tout tient sur un ecran de 768 px. */}
       <div className="flex items-center justify-center gap-3">
+        {!touch && <div className="flex min-w-0 flex-1">{son}</div>}
         <button type="button" className={ROND} disabled={!voisin(infos, media.episode, -1)} onClick={() => void va(-1)} aria-label={t("player.previousEpisode")} title={t("player.previousEpisode")}>
           <Icone nom="precedent" />
         </button>
@@ -163,14 +193,10 @@ function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Pa
         <button type="button" className={ROND} disabled={!voisin(infos, media.episode, 1)} onClick={() => void va(1)} aria-label={t("player.nextEpisode")} title={t("player.nextEpisode")}>
           <Icone nom="suivant" />
         </button>
+        {!touch && <div className="flex min-w-0 flex-1 justify-end">{allure}</div>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        {cap.volume && <div className="flex min-w-[150px] flex-1 items-center gap-2" data-no-sheet-drag="">
-          <button type="button" onClick={muet} aria-label={t(coupe ? "player.unmute" : "player.mute")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/[0.09]">
-            <Icone nom={coupe ? "muet" : "son"} />
-          </button>
-          <Curseur min={0} max={100} value={coupe ? 0 : Math.round(vol * 100)} label={t("player.volume")} texte={`${Math.round(vol * 100)} %`} onChange={(n) => volume(n / 100)} className="flex-1" />
-        </div>}
+        {touch && son}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={PUCE} aria-pressed={panneau === "lecteur"} onClick={() => onPanneau("lecteur")} title={t("tele.player")}>
             {nomLecteur(media.server)} · {t(LANGUE[getServer(media.server)?.lang ?? "vo"])}
@@ -179,11 +205,17 @@ function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Pa
             <Icone nom="soustitres" taille={18} />
             {t("player.subtitles")}
           </button>
-          {cap.vitesse && (
-            <button type="button" className={`${PUCE} tabular-nums`} onClick={() => void vitesse(VITESSES[(VITESSES.indexOf(v) + 1) % VITESSES.length])} aria-label={`${t("tele.speed")} ×${v}`} title={t("tele.speed")}>
-              ×{v}
+          {media.audios && (
+            <button type="button" className={PUCE} aria-pressed={panneau === "audio"} onClick={() => onPanneau("audio")}>
+              <Icone nom="audio" taille={18} />
+              {t("tele.audio")}
             </button>
           )}
+          <button type="button" className={PUCE} aria-pressed={panneau === "auto"} onClick={() => onPanneau("auto")}>
+            <Icone nom="auto" taille={18} />
+            {t("tele.auto")}
+          </button>
+          {touch && allure}
         </div>
       </div>
     </>

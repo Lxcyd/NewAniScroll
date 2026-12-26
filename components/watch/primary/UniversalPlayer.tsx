@@ -1,5 +1,6 @@
 import { decoupe, getOutroStart } from "@/lib/watch/chapitres";
-import { enConnexion, useTele } from "@/lib/tele/etat";
+import { enConnexion, lisEtat, useTele } from "@/lib/tele/etat";
+import { actionTele } from "@/lib/tele/raccourcis";
 import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele, surLaTele } from "@/lib/tele/seance";
 import SurLaTele from "@/components/tele/SurLaTele";
 import { Curseur } from "@/components/shared/Curseur";
@@ -2230,6 +2231,7 @@ export default function UniversalPlayer({
   // itself is defined further down (it needs late-bound helpers like
   // subtitle track selection) and published into this ref; until then / on the
   // iframe path the ref is null and the listener no-ops.
+  const surTeleRef = useRef(false);
   const runActionRef = useRef<((action: ShortcutAction) => void) | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -2271,6 +2273,8 @@ export default function UniversalPlayer({
       // from ALSO firing, so our binding is the single source of truth.
       e.preventDefault();
       e.stopPropagation();
+      // La tele joue : les touches la commandent, pas la video en pause d'ici.
+      if ((surTeleRef.current || (lisEtat().prete && lisEtat().agrandie)) && actionTele(action)) return;
       run(action);
     };
     // Capture phase so we run before Vidstack's own key handling.
@@ -3387,6 +3391,7 @@ export default function UniversalPlayer({
   );
   const [iciAussi, setIciAussi] = useState(false);
   const surTele = (castConnected || castJoint) && !iciAussi && !party;
+  surTeleRef.current = surTele && memeQueTele;
   /** La video d'ici jouait quand on a diffuse, et la tele n'a encore rien lu. */
   const reprendIci = useRef(false);
 

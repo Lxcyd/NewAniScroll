@@ -112,13 +112,14 @@ function ouvre() {
   recopie();
 }
 
-/* Tant que la video n'est pas placee, la tele annonce 0 : la barre retombait a 0:00, et changer
-   encore de lecteur a ce moment perdait la position (26/12/2026). On garde l'heure demandee. */
-let attendue: number | null = null;
-function placee(t: number, avance = false): number {
-  if (attendue === null) return t;
-  if ((avance && t > 0) || Math.abs(t - attendue) < 3) attendue = null;
-  return attendue ?? t;
+/* UNE SEULE HEURE : celle que notre page tele envoie. Celle de Google peut rester bloquee au depart,
+   et changer de lecteur y ramenait (Luc, 26/12/2026) ; elle ne sert qu'aux recepteurs muets.
+   Tant que la video n'est pas placee (chargement, saut), on garde l'heure demandee. */
+let attendue: { t: number; a: number } | null = null;
+function placee(t: number, avance: boolean): number {
+  if (!attendue) return t;
+  if (Math.abs(t - attendue.t) < 2.5 || (avance && t > 0 && performance.now() - attendue.a > 6000)) attendue = null;
+  return attendue?.t ?? t;
 }
 
 /** Notre recepteur parle : ce que la tele sait lire, et ses images perdues. */
@@ -127,7 +128,10 @@ function recois(m: any) {
   if (m?.type === "sait") {
     pose({ natif: !!m.natif, modele: String(m.modele || "").slice(0, 200) });
     connu?.();
-  } else if (m?.type === "heure") pose({ reel: { t: placee(Number(m.t) || 0, !!m.avance), a: performance.now(), avance: !!m.avance } });
+  } else if (m?.type === "heure") {
+    const t = placee(Number(m.t) || 0, !!m.avance);
+    pose({ reel: { t, a: performance.now(), avance: !!m.avance && !attendue }, ...(!lisEtat().charge && { temps: t }) });
+  }
   else if (m?.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: true } });
 }
 
@@ -150,7 +154,7 @@ function recopie() {
   const p: Parameters<typeof pose>[0] = { volume: joueur.volumeLevel ?? 1, muet: !!joueur.isMuted };
   if (joueur.isMediaLoaded && !lisEtat().charge) {
     p.lecture = !joueur.isPaused;
-    p.temps = placee(joueur.currentTime || 0, !APP_ID);
+    if (!lisEtat().reel) p.temps = placee(joueur.currentTime || 0, true);
     if (joueur.duration > 0) p.duree = joueur.duration;
     if (joue()) p.prete = true;
     /* Page rechargee : l'episode en cours revient de la tele. */
@@ -235,7 +239,7 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
   info.customData = { media, piste, reglages: pourLaTele() };
   const req = new M.LoadRequest(info);
   req.currentTime = Math.max(0, temps);
-  attendue = req.currentTime;
+  attendue = { t: req.currentTime, a: performance.now() };
   req.autoplay = true;
   if (piste >= 0 && !APP_ID) req.activeTrackIds = [piste + 1];
   /* `loadMedia` dit seulement que la demande est passee : on attend que la tele lise. */
@@ -306,9 +310,15 @@ export const parChromecast: Transport = {
   bascule: () => manette?.playOrPause(),
   va: (t: number) => {
     if (!joueur) return;
-    if (attendue !== null) attendue = t;
-    joueur.currentTime = t;
-    manette.seek();
+    attendue = { t, a: performance.now() };
+    const parGoogle = () => {
+      joueur.currentTime = t;
+      manette.seek();
+    };
+    /* Notre page se place elle-meme : par Google, le saut commencait 0,5 a 0,9 s plus tard. */
+    const envoi = APP_ID && seance()?.sendMessage?.(CANAL, { type: "va", temps: t });
+    if (envoi) envoi.catch(parGoogle);
+    else parGoogle();
   },
   volume: (v: number) => {
     if (!joueur) return;
@@ -321,12 +331,12 @@ export const parChromecast: Transport = {
     if (APP_ID) seance()?.sendMessage?.(CANAL, m)?.catch?.(() => {});
   },
   /** Piste et apparence partent ensemble : Google n'a qu'un message pour les deux. */
-  sousTitres: (piste: number, exemple?: boolean): Promise<void> =>
+  sousTitres: (piste: number): Promise<void> =>
     new Promise((ok, non) => {
       const s = seance();
       const m = s?.getMediaSession?.();
       if (!m) return ok();
-      if (APP_ID) return void s.sendMessage(CANAL, { type: "sous-titres", piste, exemple, reglages: pourLaTele() }).then(ok, non);
+      if (APP_ID) return void s.sendMessage(CANAL, { type: "sous-titres", piste, reglages: pourLaTele() }).then(ok, non);
       const M = w().chrome.cast.media;
       m.editTracksInfo(new M.EditTracksInfoRequest(piste >= 0 ? [piste + 1] : [], style()), ok, non);
     }),

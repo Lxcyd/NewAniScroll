@@ -6,6 +6,22 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 (5) — Télé : notre lecteur HLS, sauts plus courts, réglages en plus
+
+- **hls.js remplace le lecteur de Google** sur notre récepteur (`branche`, tele.js). Google croit à un simple fichier
+  (`/flux.mp4`) ; quand il pose cette adresse sur `<video>`, on y branche hls.js. `customData.moteur: "google"` rend l'ancien.
+- **Mesures, Chromecast 2** (`tools/tele/chrono.mjs`). Saut de ±5 s : 4 à 8 s avec Google, 2 à 4 s avec hls.js. Le reste est le
+  décodeur de la clé : 1,3 à 2,4 s même quand tout est déjà chargé, image clé ou non. Inutile d'optimiser le réseau davantage.
+- **Départ** : Ansembed et Vidmoly comme avant (4 à 4,5 s), Frembed environ 2 s de plus. `progressive` a gagné 1,5 s sur les
+  .ts ; `calme` limite l'avance à 7 s pendant les 3,5 premières secondes, car préparer la suite fige l'image.
+- `progressive` fausse l'estimation du débit et passait en 480p : la qualité haute est tenue, l'automatique revient si ça fige.
+- **Le saut va droit à notre page** (`va`) : par Google il commençait 0,5 à 0,9 s plus tard. L'aperçu envoie en plus une
+  petite image (moins de 31 Ko : le SDK refuse au-delà de 32, sans le dire).
+- **Position perdue** : le site lisait l'heure de Google, parfois bloquée au départ. Une seule heure maintenant, celle de notre
+  page (`placee`, chromecast.ts).
+- **Sous-titres en double** : hls.js affichait la piste « Forced » du flux dans l'aperçu.
+- **Megaplay absent depuis une VF** : le panneau ne demandait que la liste VF.
+
 ## 2026-12-26 — Lecteurs préférés et interdits
 
 - `aniscroll:lecteurs` `{auto, ordre, interdits}` remplace `preferred_server`, repris une fois en première priorité.
