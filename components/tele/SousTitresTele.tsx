@@ -18,13 +18,24 @@ export default function SousTitresTele() {
   const media = useTele((e) => e.media);
   const piste = useTele((e) => e.piste);
   const cap = useTele((e) => e.capacites);
+  const via = useTele((e) => e.via);
   const attente = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(attente.current), []);
-  /* Un curseur qu'on tire envoie dix valeurs par seconde : la tele n'a besoin que de la derniere. */
+  const envoye = useRef(0);
+  useEffect(() => () => {
+    if (attente.current) void appliqueSousTitres();
+    clearTimeout(attente.current);
+  }, []);
+  /* La tele suit PENDANT le geste (Luc, 26/12/2026), la derniere valeur toujours. Par code, chaque
+     message passe par notre Worker et se compte : moins souvent. */
+  const PAS = via === "code" ? 250 : 80;
   const pose = (p: Partial<ReglagesSousTitres>) => {
     poseReglages(p);
-    clearTimeout(attente.current);
-    attente.current = setTimeout(() => void appliqueSousTitres(), 180);
+    if (attente.current) return;
+    attente.current = setTimeout(() => {
+      attente.current = undefined;
+      envoye.current = performance.now();
+      void appliqueSousTitres();
+    }, Math.max(0, envoye.current + PAS - performance.now()));
   };
   if (!media) return null;
   if (!media.pistes.length)
@@ -33,7 +44,7 @@ export default function SousTitresTele() {
   return (
     <div className="flex flex-col gap-5 font-karla text-[14.5px] text-white">
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("player.subtitles")}>
-        {[{ label: t("tele.subsOff"), i: -1 }, ...media.pistes.map((p, i) => ({ label: p.label, i }))].map((p) => (
+        {[{ label: t("tele.subsOff"), i: -1 }, ...media.pistes.map((p, i) => ({ label: p.panneaux ? t("tele.signsOnly") : p.label, i }))].map((p) => (
           <button key={p.i} type="button" role="radio" aria-checked={piste === p.i} onClick={() => choisisPiste(p.i)} className={`min-h-[38px] rounded-full px-4 font-bold transition-colors ${piste === p.i ? "bg-white text-[#0e0e16]" : "bg-white/[0.08] hover:bg-white/[0.14]"}`}>
             {p.label}
           </button>
@@ -105,7 +116,7 @@ function Apparence({ pose }: { pose: (p: Partial<ReglagesSousTitres>) => void })
           ))}
         </select>
       </Ligne>
-      <button type="button" onClick={() => pose({ ...DEFAUT, langue: r.langue })} className="min-h-[42px] rounded-xl bg-white/[0.08] font-bold hover:bg-white/[0.14]">
+      <button type="button" onClick={() => pose({ ...DEFAUT })} className="min-h-[42px] rounded-xl bg-white/[0.08] font-bold hover:bg-white/[0.14]">
         {t("player.reset")}
       </button>
     </>

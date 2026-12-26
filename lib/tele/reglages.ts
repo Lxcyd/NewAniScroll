@@ -18,8 +18,6 @@ export type ReglagesSousTitres = {
   position: number;
   /** Secondes : positif = plus tard. */
   decalage: number;
-  /** Langue de la derniere piste choisie, "" = aucune. */
-  langue: string | null;
 };
 
 export const DEFAUT: ReglagesSousTitres = {
@@ -31,7 +29,6 @@ export const DEFAUT: ReglagesSousTitres = {
   police: "sans-serif",
   position: 92,
   decalage: 0,
-  langue: null,
 };
 
 const CLE = "aniscroll.tele.soustitres";

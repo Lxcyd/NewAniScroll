@@ -176,6 +176,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-26 — **Télé : sous-titres français d'office et réglés en direct, aperçu synchronisé, position gardée**, écran de pause → [player](player.md)
 - 2026-12-26 — **Télé : démarrage plus rapide**, Chromecast depuis l'iPhone (Web Video Cast), récepteur à nous prêt mais non déployé → [player](player.md)
 - 2026-12-25 — **Chromecast saccadé** : le mode par l'ordinateur restait actif pour tous les lecteurs ; l'envoi direct devient la règle → [player](player.md)
 - 2026-12-25 — **La télécommande attend une preuve** : visible seulement quand la télé dit qu'elle lit, « Connexion… » et Annuler avant → [player](player.md)

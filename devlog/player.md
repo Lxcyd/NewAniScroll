@@ -6,6 +6,22 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 (3) — Télé : sous-titres, aperçu synchronisé, position gardée, écran de pause
+
+Mesuré sur le Chromecast 2 de Luc, depuis le vrai site.
+
+- **Frembed repartait à 0:01 quand on y passait en cours d'épisode** : choisir la piste son après le départ relance tout,
+  et la télé oubliait la position. La playlist ne garde plus que la bonne langue (`unePiste`, tele.js), rien à choisir ensuite.
+- **Position** : la page de lecture réécrivait celle de sa propre vidéo, en pause (`UniversalPlayer`, `surLaTele`). Et la
+  télé annonce 0 tant que la vidéo n'est pas placée : la barre y tombait (`attendue`, chromecast.ts).
+- **Sous-titres** : fichier rechargé seulement si la piste change ; un réglage de taille se voit en 0,07 à 0,14 s.
+  Megaplay ne dit pas la langue de ses pistes, elle est déduite du nom. Forced = 7 lignes, les panneaux.
+- **Aperçu** : message `heure` de la télé, chaque seconde et à chaque départ ou arrêt. Écart médian 0,06 à 0,15 s, pire 0,28 s.
+- **Anizone par l'ordinateur** : Chrome envoie la vidéo d'origine si nos sous-titres sont coupés (VF). Avec eux, il refilme
+  la page : environ 1 Mbit/s, saccadé (mesuré sans carte graphique). Un serveur à nous est écarté : bloqué, et environ 1 Go par épisode.
+- **Megaplay** : son hébergeur refuse souvent nos demandes (429, 5 morceaux sur 6 au pire). En cours d'épisode, il peut échouer ou
+  rester en chargement. **Pas réglé.**
+
 ## 2026-12-26 (2) — Télé : vidéo cachée au changement de lecteur, barre du site, 17 s ramenées à 5
 
 Mesuré sur le Chromecast 2 (2015) de Luc avec [chrono.mjs](../tools/tele/chrono.mjs).

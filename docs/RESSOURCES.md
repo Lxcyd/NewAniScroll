@@ -356,7 +356,7 @@ jamais par l'iframe.
 | [SwiftCast](https://github.com/CreatureSurvive/SwiftCast) | Chromecast en Swift, MIT : la base si une app AniScroll se fait un jour | ⏳ |
 | AirPlay (Safari) | Apple TV et téléviseurs compatibles, depuis un iPhone, un iPad ou un Mac | ✅ [lib/tele/airplay.ts] |
 | [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a ; convertis en texte par [worker-tele/src/ass.js] |
-| [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | 🧪 [lib/tele/ordinateur.ts], a confirmer sur un vrai Chromecast |
+| [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | ✅ [lib/tele/ordinateur.ts], confirme le 26/12/2026 sur un Chromecast 2 : video d'origine si nos sous-titres sont coupes, sinon page refilmee |
 
 ---
 

@@ -78,6 +78,15 @@ export async function trouveFlux(
   return null;
 }
 
+/* Megaplay ne donne que le nom de ses pistes (« French ») : sans ca, toutes passaient pour de l'anglais. */
+const NOMS: [RegExp, string][] = [[/fran[cç]|french|\bfra?\b/i, "fr"], [/engl|angla|\ben\b/i, "en"], [/span|espa/i, "es"], [/germ|deut|allem/i, "de"], [/ital/i, "it"], [/port/i, "pt"], [/arab/i, "ar"], [/russ/i, "ru"]];
+const piste = (p: any): Omit<Piste, "src"> => {
+  const label = String(p.label || p.language || "?");
+  return { label, language: p.language || NOMS.find(([r]) => r.test(label))?.[1] || "", panneaux: p.forced === true || /forced/i.test(label) || undefined };
+};
+/** Les panneaux seuls en dernier : jamais pris pour les dialogues. */
+const range = (l: Piste[]) => [...l.filter((p) => !p.panneaux), ...l.filter((p) => p.panneaux)];
+
 /** Flux que seul un lecteur HLS integre peut lire : une playlist a une langue, servie par
     tv.aniscroll.com (une tele refuse souvent un master en blob:). */
 function fluxNatif(m: NativeMaster, audioLang: string | null): string {
@@ -99,23 +108,17 @@ export async function unLecteur(aniId: number, episode: number, server: string, 
   }
   const s = data?.streams?.find((x: any) => x?.url && !x.localFile);
   if (s?.native) {
-    const pistes: Piste[] = (data.subtitles || []).map((p: any) => ({
-      src: new URL(p.file, location.origin).href,
-      label: p.label || p.language || "?",
-      language: p.language || "en",
-      ass: true,
-    }));
+    const pistes = range((data.subtitles || []).map((p: any) => ({ ...piste(p), src: new URL(p.file, location.origin).href, ass: true })));
     return { ...base, url: fluxNatif(s.native, s.audioLang || null), hls: true, natif: true, audioLang: s.audioLang || null, pistes, incrustes: false };
   }
   const url = s ? playbackUrl(s, data.referer) : null;
   if (!url) return null;
-  const pistes: Piste[] = (data.subtitles || [])
+  const pistes = range((data.subtitles || [])
     .filter((p: any) => (p.file || p.url) && !/ass|ssa/i.test(p.type || "") && !/\.(ass|ssa)(\?|$)/i.test(p.file || p.url))
     .map((p: any) => ({
       src: s.directUrl ? p.file || p.url : playbackUrl({ url: p.file || p.url, referer: s.referer }, data.referer)!,
-      label: p.label || p.language || "?",
-      language: p.language || "en",
-    }));
+      ...piste(p),
+    })));
   return {
     ...base,
     url,

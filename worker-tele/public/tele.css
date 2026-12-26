@@ -20,13 +20,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #infos { position: absolute; left: 0; right: 0; bottom: 0; padding: 16vh 5% 5%; background: linear-gradient(transparent, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, .88)); opacity: 0; transition: opacity .25s; }
 .montre #infos { opacity: 1; }
 #tete { position: relative; }
-.pause #tete { padding-left: 6.4vh; }
+/* La couverture de l'anime, a gauche du titre (Luc, 26/12/2026). */
+#cover { display: none; position: absolute; left: 0; bottom: 0; width: 8.8vh; height: 13vh; object-fit: cover; border-radius: .9vh; }
+.couv #cover { display: block; }
+.couv #tete { min-height: 13vh; padding: 3.1vh 0 0 11.2vh; margin-bottom: 2.2vh; }
 #titre { display: block; font-family: Outfit, Karla, sans-serif; font-weight: 600; font-size: 4.8vh; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #sous { display: block; font-size: 3vh; color: rgba(255, 255, 255, .72); margin: .5vh 0 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Pause : deux barres, a gauche du titre. */
-#signe { display: none; position: absolute; left: 0; top: .8vh; width: 3.4vh; height: 4.2vh; border: solid #fff; border-width: 0 1.1vh; }
+/* Pause : deux barres au milieu de l'ecran. Jamais avec la roue. */
+#signe { display: none; position: absolute; top: 50%; left: 50%; width: 8.8vh; height: 10vh; margin: -5vh 0 0 -4.4vh; border: solid #fff; border-width: 0 2.9vh; filter: drop-shadow(0 0 1.2vh rgba(0, 0, 0, .55)); }
 .pause #signe { display: block; }
-.patiente #signe { display: none; }
+.patiente #signe, .charge #signe, .attente #signe { display: none; }
 /* La barre du lecteur du site (`.as-capsules`, styles/globals.css) : une capsule par morceau,
    une petite coupure entre elles, jamais de jaune. */
 #rail { height: 1.1vh; font-size: 0; white-space: nowrap; }

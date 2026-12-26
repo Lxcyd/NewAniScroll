@@ -13,7 +13,6 @@ import { connecteCode, parCode, reprendsCode, codeEnCours, type Refus } from "./
 import { airplayDispo, ouvreAirplay, parAirplay } from "./airplay";
 import { suites } from "./transport";
 import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
-import { lisReglages, poseReglages } from "./reglages";
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
 import { candidats, demandeNatif, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Cible, type Flux } from "./source";
 import { chargeDispo, presents } from "@/lib/watch/dispo";
@@ -45,7 +44,10 @@ const erreur = (cle: string) => notify.error(t(cle), { id: "tele", duration: 800
 /** « Diffuser » : vers la tele deja connectee, sinon la fenetre de choix (ChoixTele). */
 export function demandeDiffusion(demande: Demande, temps: number): void {
   if (enConnexion(lisEtat())) return;
-  if (lisEtat().via) void envoie(demande, temps);
+  const e = lisEtat();
+  // Deja sur la tele : son heure fait foi, pas celle de la video en pause dans la page.
+  if (e.via && e.media?.aniId === demande.aniId && e.media.episode === demande.episode && e.temps > 0) temps = e.temps;
+  if (e.via) void envoie(demande, temps);
   else pose({ choix: { demande, temps } });
 }
 export const fermeChoix = () => pose({ choix: null });
@@ -202,13 +204,18 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
   envoi?.abort();
   const ac = (envoi = new AbortController());
   if (!garde) refuses = new Set();
+  /* Autre lecteur, meme episode : la barre reste comme elle est (remise a zero, elle paraissait finie). */
+  const avant = lisEtat();
+  const memeEpisode = avant.media?.aniId === d.aniId && avant.media.episode === d.episode;
+  let cover: string | null = (avant.media?.aniId === d.aniId && avant.media.cover) || null;
+  const affiche = chargeInfos(d.aniId, estVF(d.server)).then((i) => (cover = i?.info?.coverImage?.extraLarge || i?.info?.coverImage?.large || cover));
   pose({
     charge: true,
     temps,
-    duree: 0,
-    segments: [],
+    reel: null,
+    ...(!memeEpisode && { duree: 0, segments: [] }),
     lecture: false,
-    media: { ...d, url: "", hls: true, audioLang: null, pistes: [], incrustes: false },
+    media: { ...d, cover, url: "", hls: true, audioLang: null, pistes: [], incrustes: false },
   });
   const revient = () => {
     notify(t("tele.backTo", { name: nomLecteur(d.server), back: nomLecteur(retour!.server) }), { id: "tele", duration: 8000 });
@@ -237,7 +244,7 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
       return false;
     }
     const autre = flux.server !== d.server;
-    const media: Media = { ...d, ...flux, ...(autre && !refuses.has(d.server) && { voulu: d.server }) };
+    const media: Media = { ...d, cover, ...flux, ...(autre && !refuses.has(d.server) && { voulu: d.server }) };
     const piste = pisteDeDepart(flux);
     pose({ media, piste });
     try {
@@ -258,6 +265,7 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     pose({ charge: false, prete: true, vitesse: 1, chrono });
     if (lisEtat().via === "chromecast") relis();
     void prendsSegments(media);
+    if (!media.cover) void affiche.then((c) => c && lisEtat().media === media && tele().message?.({ type: "infos", aniId: d.aniId, cover: c }));
     return true;
   }
 }
@@ -266,21 +274,49 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
 export function choisisLecteur(server: string): Promise<boolean> {
   const { media, temps } = lisEtat();
   if (!media || media.server === server) return Promise.resolve(false);
+  memorise();
   const avant = seul(media);
   if (lisEtat().via === "chromecast" && parOrdinateur(server)) return diffuseOrdi({ ...avant, server }, temps, avant);
   if (lisEtat().parOrdi && diffusable(server, cibleChromecast)) return repasseDirect({ ...avant, server }, temps);
   return envoie({ ...avant, server }, temps, media.url ? { retour: avant } : {});
 }
 
+/* Le choix de sous-titres vaut jusqu'a la fin de la diffusion, page rechargee comprise. */
+type ChoixPiste = { vf: boolean; langue: string; panneaux: boolean };
+const CHOIX = "aniscroll.tele.piste";
+function retiens(c: ChoixPiste | null) {
+  try {
+    if (c) sessionStorage.setItem(CHOIX, JSON.stringify(c));
+    else sessionStorage.removeItem(CHOIX);
+  } catch {
+    /* stockage refuse : le francais revient a l'episode suivant */
+  }
+}
+function choixPiste(): ChoixPiste | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(CHOIX) || "null");
+  } catch {
+    return null;
+  }
+}
+
+/** Francais d'office (Luc, 26/12/2026), sinon la langue du site, sinon l'anglais. Une VF part sans
+    sous-titres, comme sur le site ; les « panneaux seulement » ne partent jamais d'office. */
 export function pisteDeDepart(f: Flux): number {
-  if (!f.pistes.length) return -1;
-  const { langue } = lisReglages();
-  if (langue === "" || (langue == null && estVF(f.server))) return -1;
-  const cherche = langue || (document.documentElement.lang || "fr").slice(0, 2);
-  const i = f.pistes.findIndex((p) => p.language.slice(0, 2).toLowerCase() === cherche);
-  if (i >= 0) return i;
-  const en = f.pistes.findIndex((p) => /^en/i.test(p.language));
-  return estVF(f.server) ? -1 : Math.max(0, en);
+  const vf = estVF(f.server);
+  const c = choixPiste();
+  const cherche = (langue: string, panneaux = false) => f.pistes.findIndex((p) => p.language.slice(0, 2).toLowerCase() === langue && !!p.panneaux === panneaux);
+  if (c && c.vf === vf) {
+    if (!c.langue) return -1;
+    const i = cherche(c.langue, c.panneaux);
+    if (i >= 0) return i;
+  }
+  if (vf) return -1;
+  for (const l of ["fr", (document.documentElement.lang || "fr").slice(0, 2), "en"]) {
+    const i = cherche(l);
+    if (i >= 0) return i;
+  }
+  return f.pistes.findIndex((p) => !p.panneaux);
 }
 
 /* ── Reperes d'intro et d'outro ── */
@@ -299,7 +335,7 @@ function posesSegments() {
   if (!bruts || !media || bruts.cle !== cleDe(media) || !(duree > 0)) return;
   const segments = nettoieSkips(bruts.skips, duree);
   pose({ segments });
-  tele().segments?.({ type: "segments", episode: media.episode, server: media.server, segments: decoupe(segments, duree) ?? [] });
+  tele().message?.({ type: "segments", episode: media.episode, server: media.server, segments: decoupe(segments, duree) ?? [] });
 }
 
 /* ── Changer d'episode ── */
@@ -366,18 +402,25 @@ export async function vitesse(v: number) {
 }
 export function choisisPiste(i: number) {
   const p = lisEtat().media?.pistes[i];
-  poseReglages({ langue: p ? p.language.slice(0, 2).toLowerCase() : "" });
+  retiens({ vf: estVF(lisEtat().media?.server ?? ""), langue: p ? p.language.slice(0, 2).toLowerCase() : "", panneaux: !!p?.panneaux });
   pose({ piste: i });
-  void appliqueSousTitres();
+  void appliqueSousTitres(false);
 }
-export const appliqueSousTitres = () =>
-  tele().sousTitres(lisEtat().piste).catch(() => erreur("tele.errSubs"));
+export const appliqueSousTitres = (exemple = true) =>
+  tele().sousTitres(lisEtat().piste, exemple).catch(() => erreur("tele.errSubs"));
 export function arrete() {
   memorise();
   envoi?.abort();
   tele().arrete();
 }
 export const agrandis = (oui: boolean) => pose({ agrandie: oui });
+
+/** La tele joue cet episode : elle seule tient sa position a jour. La video de la page, en pause a
+    l'ancien endroit, l'ecrasait en se fermant (Luc, 26/12/2026). */
+export const surLaTele = (aniId: unknown, episode: unknown) => {
+  const { via, media } = lisEtat();
+  return via != null && media?.aniId === Number(aniId) && media.episode === Number(episode);
+};
 
 /** Ou en etait la tele quand elle s'est arretee : le lecteur de la page y reprend. */
 let derniere: { aniId: number; episode: number; temps: number } | null = null;
@@ -406,6 +449,7 @@ export function installe() {
     },
     coupe: (m: Media | null, temps: number) => {
       envoi?.abort();
+      retiens(null);
       if (m) derniere = { aniId: m.aniId, episode: m.episode, temps };
     },
   });

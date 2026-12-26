@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { decoupe, type Segment } from "@/lib/watch/chapitres";
 
 /**
@@ -18,6 +19,7 @@ export const heure = (s: number) => {
 
 export default function BarreChapitres({ temps, duree, segments, onCherche }: { temps: number; duree: number; segments: Segment[]; onCherche: (s: number) => void }) {
   const { t } = useTranslation();
+  const { seekStep } = usePlayerPrefs();
   const rail = useRef<HTMLDivElement>(null);
   /* Pendant qu'on tire, la barre suit le doigt ; la tele ne saute qu'au lacher. */
   const [tire, setTire] = useState<number | null>(null);
@@ -60,7 +62,7 @@ export default function BarreChapitres({ temps, duree, segments, onCherche }: { 
         }}
         onPointerCancel={() => suit(null)}
         onKeyDown={(e) => {
-          const pas = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[e.key];
+          const pas = { ArrowLeft: -seekStep, ArrowDown: -seekStep, ArrowRight: seekStep, ArrowUp: seekStep }[e.key];
           if (!pas || !(duree > 0)) return;
           e.preventDefault();
           onCherche(Math.min(duree, Math.max(0, temps + pas)));
@@ -68,7 +70,7 @@ export default function BarreChapitres({ temps, duree, segments, onCherche }: { 
       >
         {capsules.map((c) => (
           <span key={c.start} style={{ width: `${((c.end - c.start) / (duree || 1)) * 100}%` }}>
-            <i style={{ width: `${Math.min(1, Math.max(0, (la - c.start) / (c.end - c.start || 1))) * 100}%` }} />
+            <i style={{ width: `${!(duree > 0) ? 0 : Math.min(1, Math.max(0, (la - c.start) / (c.end - c.start || 1))) * 100}%` }} />
           </span>
         ))}
       </div>
@@ -77,7 +79,7 @@ export default function BarreChapitres({ temps, duree, segments, onCherche }: { 
           {heure(la)}
           {capsules.length > 1 && ` · ${NOM[ici.type] ? t(NOM[ici.type]) : ici.type}`}
         </span>
-        <span>{heure(duree)}</span>
+        <span>{duree > 0 ? heure(duree) : ""}</span>
       </div>
     </div>
   );

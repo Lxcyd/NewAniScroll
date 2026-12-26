@@ -5,7 +5,7 @@ import type { Segment } from "@/lib/watch/chapitres";
  * L'ETAT DE LA DIFFUSION SUR UNE TELE. Hors de React : la diffusion survit aux changements
  * de page. Les transports (chromecast.ts) ecrivent ici, la telecommande lit.
  */
-export type Piste = { src: string; label: string; language: string; /** Fichier .ass : le Worker le convertit. */ ass?: boolean };
+export type Piste = { src: string; label: string; language: string; /** Fichier .ass : le Worker le convertit. */ ass?: boolean; /** Seulement les panneaux ecrits a l'image (« Forced ») : pas les dialogues. */ panneaux?: boolean };
 
 /** Ce que la tele joue. Voyage aussi dans `customData`, pour retrouver la seance apres un
     rechargement de la page. */
@@ -19,6 +19,8 @@ export type Media = {
   voulu?: string;
   url: string;
   hls: boolean;
+  /** Affiche de l'anime, montree sur la tele. */
+  cover?: string | null;
   /** Morceaux fMP4 (frembed) et non TS : le Chromecast veut le savoir d'avance. */
   fmp4?: boolean;
   /** Seul le lecteur HLS du navigateur sait lire ce flux (anizone). */
@@ -49,6 +51,8 @@ export type Etat = {
   lecture: boolean;
   temps: number;
   duree: number;
+  /** Notre page Chromecast seulement : l'heure exacte de l'image, recue a `a`, et si elle bouge. */
+  reel: { t: number; a: number; avance: boolean } | null;
   volume: number;
   muet: boolean;
   vitesse: number;
@@ -71,7 +75,7 @@ export type Etat = {
   choix: { demande: Demande; temps: number; /** Aucun lecteur direct n'a marche : par l'ordinateur. */ ordi?: boolean } | null;
 };
 
-export type Demande = Omit<Media, "url" | "hls" | "fmp4" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
+export type Demande = Omit<Media, "url" | "cover" | "hls" | "fmp4" | "natif" | "voulu" | "audioLang" | "pistes" | "incrustes">;
 
 export const SANS_CAPACITES: Capacites = { vitesse: false, volume: false, apparence: false, position: false, decalage: false };
 export const VIDE: Etat = {
@@ -85,6 +89,7 @@ export const VIDE: Etat = {
   lecture: false,
   temps: 0,
   duree: 0,
+  reel: null,
   volume: 1,
   muet: false,
   vitesse: 1,
@@ -146,3 +151,14 @@ export const marque = (oui: boolean) => {
     /* stockage refuse : pas de reprise apres un rechargement */
   }
 };
+
+/** Ou en est l'image de la tele, maintenant. L'heure n'arrive qu'une fois par seconde : on la
+    prolonge, trois secondes au plus. */
+let vue = { temps: -1, a: 0 };
+export function heureTele(): { t: number; avance: boolean } {
+  const e = etat;
+  const ici = performance.now();
+  if (e.reel) return { t: e.reel.t + (e.reel.avance ? Math.min(3, (ici - e.reel.a) / 1000) * e.vitesse : 0), avance: e.reel.avance && e.lecture };
+  if (e.temps !== vue.temps) vue = { temps: e.temps, a: ici };
+  return { t: e.temps + (e.lecture ? Math.min(2, (ici - vue.a) / 1000) * e.vitesse : 0), avance: e.lecture };
+}

@@ -85,7 +85,7 @@ export default function LecteurTele({ onFini }: { onFini: () => void }) {
                     className={`flex min-h-[48px] flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-left text-[15px] font-bold transition-colors ${choisi ? "bg-white text-[#0e0e16]" : "bg-white/[0.08] hover:bg-white/[0.14]"}`}
                   >
                     {nomLecteur(s.id)}
-                    {relais(s.id) && <span className="text-[13.5px] font-normal text-white/60">{t("tele.viaComputer")}</span>}
+                    {relais(s.id) && <span className="text-[13.5px] font-normal text-white/60">{t(s.lang === "vf" ? "tele.viaComputerOriginal" : "tele.viaComputer")}</span>}
                   </button>
                 );
               })}

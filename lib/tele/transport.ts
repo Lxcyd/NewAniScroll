@@ -2,8 +2,10 @@ import type { Media } from "./etat";
 import type { Cible } from "./source";
 import type { Segment } from "@/lib/watch/chapitres";
 
-/** Les capsules deja decoupees, pour la barre de notre page tele. */
-export type MessageSegments = { type: "segments"; episode: number; server: string; segments: Segment[] };
+/** Pour notre page tele : les capsules deja decoupees de sa barre, et l'affiche de l'anime. */
+export type MessageTele =
+  | { type: "segments"; episode: number; server: string; segments: Segment[] }
+  | { type: "infos"; aniId: number; cover: string };
 
 /** Ce que chaque facon de joindre une tele doit savoir faire (chromecast.ts, code.ts). */
 export type Transport = {
@@ -16,9 +18,10 @@ export type Transport = {
   volume: (v: number) => void;
   muet: () => void;
   vitesse: (v: number) => Promise<unknown>;
-  sousTitres: (piste: number) => Promise<void>;
-  /** Notre page tele seulement : elle dessine la meme barre que le site. */
-  segments?: (m: MessageSegments) => void;
+  /** `exemple` : un reglage change, la tele montre une phrase si personne ne parle. */
+  sousTitres: (piste: number, exemple?: boolean) => Promise<void>;
+  /** Notre page tele seulement. */
+  message?: (m: MessageTele) => void;
   arrete: () => void;
 };
 

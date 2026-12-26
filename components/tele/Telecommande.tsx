@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import AdaptiveDialog from "@/components/mobile/AdaptiveDialog";
 import Sheet from "@/components/mobile/Sheet";
 import EpisodeLists from "@/components/watch/secondary/episodeLists";
+import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { getServer } from "@/lib/servers";
 import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -123,6 +124,7 @@ function Corps() {
 
 function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Panneau) => void }) {
   const { t } = useTranslation();
+  const { seekStep } = usePlayerPrefs();
   const media = useTele((e) => e.media)!;
   const lecture = useTele((e) => e.lecture);
   const charge = useTele((e) => e.charge);
@@ -147,16 +149,16 @@ function Commandes({ panneau, onPanneau }: { panneau: Panneau; onPanneau: (p: Pa
         <button type="button" className={ROND} disabled={!voisin(infos, media.episode, -1)} onClick={() => void va(-1)} aria-label={t("player.previousEpisode")} title={t("player.previousEpisode")}>
           <Icone nom="precedent" />
         </button>
-        <button type="button" className={`${ROND} relative`} disabled={charge} onClick={() => saute(-10)} aria-label={t("tele.back10")} title={t("tele.back10")}>
+        <button type="button" className={`${ROND} relative`} disabled={charge} onClick={() => saute(-seekStep)} aria-label={t("tele.backN", { n: seekStep })} title={t("tele.backN", { n: seekStep })}>
           <Icone nom="recule" taille={31} />
-          <span className="absolute font-karla text-[10px] font-bold">10</span>
+          <span className="absolute font-karla text-[10px] font-bold tabular-nums">{seekStep}</span>
         </button>
         <button type="button" disabled={charge} onClick={bascule} aria-label={t(lecture ? "player.pause" : "player.play")} className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white text-[#0e0e16] transition-transform active:scale-95 disabled:opacity-40">
           <Icone nom={lecture ? "pause" : "lecture"} taille={26} />
         </button>
-        <button type="button" className={`${ROND} relative`} disabled={charge} onClick={() => saute(10)} aria-label={t("tele.forward10")} title={t("tele.forward10")}>
+        <button type="button" className={`${ROND} relative`} disabled={charge} onClick={() => saute(seekStep)} aria-label={t("tele.forwardN", { n: seekStep })} title={t("tele.forwardN", { n: seekStep })}>
           <Icone nom="avance" taille={31} />
-          <span className="absolute font-karla text-[10px] font-bold">10</span>
+          <span className="absolute font-karla text-[10px] font-bold tabular-nums">{seekStep}</span>
         </button>
         <button type="button" className={ROND} disabled={!voisin(infos, media.episode, 1)} onClick={() => void va(1)} aria-label={t("player.nextEpisode")} title={t("player.nextEpisode")}>
           <Icone nom="suivant" />

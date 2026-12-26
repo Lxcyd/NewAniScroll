@@ -17,9 +17,10 @@ const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
 const MIRE = join(tmpdir(), "aniscroll-mire.mp4");
 if (!existsSync(MIRE)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=600", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "-g", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", MIRE]);
 const TAILLE = statSync(MIRE).size;
-const VTT = "WEBVTT\n\n1\n00:00:10.000 --> 00:00:20.000 line:85%\n<i>Bonjour</i> &amp; bienvenue\nsur la télé\n\n2\n00:30.000 --> 00:40.000 line:10%\nUn panneau\n";
+const VTT = "WEBVTT\n\n1\n00:00:10.000 --> 00:00:20.000 line:85%\n<i>Bonjour</i> &amp; bienvenue\nsur la télé\n\n2\n00:30.000 --> 00:40.000 line:10%\nUn panneau\n\n2\n00:30.000 --> 00:40.000 line:10%\nUn panneau\n";
+let vtts = 0;
 const serveur = http.createServer((q, r) => {
-  if (q.url.startsWith("/s.vtt")) { r.writeHead(200, { "access-control-allow-origin": "*", "content-type": "text/vtt" }); return r.end(VTT); }
+  if (q.url.startsWith("/s.vtt")) { vtts++; r.writeHead(200, { "access-control-allow-origin": "*", "content-type": "text/vtt" }); return r.end(VTT); }
   if (q.url.startsWith("/mort")) { r.writeHead(403, { "access-control-allow-origin": "*" }); return r.end(); }
   const h = { "access-control-allow-origin": "*", "accept-ranges": "bytes", "content-type": "video/mp4" };
   const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || "");
@@ -61,11 +62,15 @@ const parcours = async (t, v) => {
   v("sous-titre sans balise ni &amp;", await t.attends(`${ST}?.textContent==="Bonjour & bienvenue\\nsur la télé"`, 3000), await t.lis(`${ST}?.textContent`));
   await photo(t, "tele-1080");
   v("nos sous-titres : Chrome ne peut pas envoyer la video sans eux", await t.lis("document.getElementById('v').disableRemotePlayback===true"));
-  m.dis({ type: "sous-titres", piste: 0, reglages: { taille: 150, decalage: 15 } });
-  await dors(300);
-  v("decale de 15 s : plus rien", !(await t.lis(ST)));
+  const avantVtt = vtts, taille0 = await t.lis(`parseFloat(getComputedStyle(${ST}).fontSize)`);
+  m.dis({ type: "sous-titres", piste: 0, reglages: { taille: 150 } });
+  v("la taille change tout de suite, sans recharger la piste", (await t.attends(`Math.abs(parseFloat(getComputedStyle(${ST}).fontSize)/${taille0}-1.5)<0.02`, 400)) && vtts === avantVtt, { avantVtt, vtts });
+  m.dis({ type: "sous-titres", piste: 0, exemple: true, reglages: { decalage: 15 } });
+  v("personne ne parle : une phrase d'exemple", await t.attends(`/Exemple|Sample/.test(${ST}?.textContent)`, 600));
+  v("qui s'en va", await t.attends(`!${ST}`, 3000));
   m.dis({ type: "va", temps: 33 });
   m.dis({ type: "sous-titres", piste: 0, reglages: { decalage: 0, taille: 100 } });
+  v("une replique repetee ne sort qu'une fois", await t.attends(`${ST}?.textContent==="Un panneau"`, 3000), await t.lis(`${ST}?.textContent`));
   v("un panneau reste en haut", await t.attends(`${ST}?.getBoundingClientRect().top<innerHeight*0.2`, 3000));
   m.dis({ type: "bascule" });
   v("pause", await m.attends((o) => o.dernier()?.lecture === false));
@@ -112,7 +117,7 @@ tailles.options = { w: 1280, h: 720, pc: true };
 const chromecast = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const vraie=Node.prototype.appendChild;
     Node.prototype.appendChild=function(n){if(n.src&&n.src.includes("cast_receiver_framework")){setTimeout(n.onload);return n}return vraie.call(this,n)};
-    const L={},P={};window.__cc={L,P};const pm={getPlayerState:()=>window.__cc.etat||"IDLE",setPlaybackConfig(c){window.__cc.config=c},setMediaElement(v){this.v=v},setMessageInterceptor(t,f){L[t]=f},addEventListener(t,f){P[t]=f},getAudioTracksManager:()=>({getTracks:()=>[{trackId:1,language:"ja"},{trackId:2,language:"fra"}],setActiveById:i=>{window.__cc.audio=i}})};
+    const L={},P={};window.__cc={L,P};const pm={getPlayerState:()=>window.__cc.etat||"IDLE",setPlaybackConfig(c){window.__cc.config=c},setMediaElement(v){this.v=v},setMessageInterceptor(t,f){L[t]=f},addEventListener(t,f){P[t]=f},getAudioTracksManager:()=>({getActiveId:()=>1,getTracks:()=>[{trackId:1,language:"ja"},{trackId:2,language:"fra"}],setActiveById:i=>{window.__cc.audio=i}})};
     window.cast={framework:{CastReceiverContext:{getInstance:()=>({getPlayerManager:()=>pm,sendCustomMessage:(n,q,m)=>{(window.__cc.envoyes=window.__cc.envoyes||[]).push(m)},addCustomMessageListener:(n,f)=>{window.__cc.msg=f},start:o=>{window.__cc.demarre=o}})},PlaybackConfig:class{},CastReceiverOptions:class{},system:{MessageType:{JSON:"JSON"}},messages:{Command:{ALL_BASIC_MEDIA:12303,PLAYBACK_RATE:8192},MessageType:{LOAD:"LOAD"}},events:{EventType:{PLAYER_LOAD_COMPLETE:"PLC",MEDIA_FINISHED:"MF",ERROR:"ERR"}}}}})()` });
   await t.cdp("Page.navigate", { url: `${BASE}/?cast=1` });
   v("le recepteur demarre", await t.attends("window.__cc?.demarre", 8000));
@@ -122,6 +127,7 @@ const chromecast = async (t, v) => {
   await t.lis("(localStorage.setItem('figee',Date.now()),0)");
   await t.lis(`(__cc.L.LOAD({media:{customData:${JSON.stringify({ media: { ...EPISODE, audioLang: "fr" }, piste: 0, reglages: { taille: 120 } })}}}),__cc.P.PLC(),0)`);
   v("image figee recemment : depart leger", (await t.lis("__cc.config.initialBandwidth")) === 7e5);
+  v("la playlist n'a plus que la bonne langue, sans sous-titres", await t.lis(`(()=>{const r=__cc.config.manifestHandler('#EXTM3U\\n#EXT-X-MEDIA:TYPE=SUBTITLES,URI="s",GROUP-ID="subs"\\n#EXT-X-MEDIA:TYPE=AUDIO,URI="f",LANGUAGE="fr"\\n#EXT-X-MEDIA:TYPE=AUDIO,URI="j",LANGUAGE="ja"\\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS="avc1.640032",AUDIO="a",SUBTITLES="subs"\\nv.m3u8');return r.includes('URI="f"')&&!r.includes('URI="j"')&&!/SUBTITLES/.test(r)&&r.includes('avc1.640029')&&r.includes('v.m3u8')})()`));
   v("la piste francaise est choisie", (await t.lis("__cc.audio")) === 2);
   await t.lis(`(document.getElementById('v').muted=true,document.getElementById('v').src="${ICI}/v.mp4",document.getElementById('v').currentTime=12,document.getElementById('v').play().catch(()=>{}),0)`);
   v("la video avance : ni accueil ni chargement", await t.attends("document.getElementById('v').currentTime>12.5&&!/attente|charge/.test(document.body.className)", 5000), await t.lis("document.body.className"));
@@ -139,10 +145,17 @@ const chromecast = async (t, v) => {
   v("trois capsules, aux bonnes largeurs", (await t.lis("[...document.querySelectorAll('#rail span')].map(e=>Math.round(parseFloat(e.style.width))).join()")) === "15,68,17", await t.lis("[...document.querySelectorAll('#rail span')].map(e=>e.style.width).join()"));
   await t.lis("(document.getElementById('v').pause(),0)");
   v("le morceau est nomme", await t.attends("/Intro/.test(document.getElementById('ici').textContent)&&document.body.classList.contains('pause')", 2000), await t.lis("document.getElementById('ici').textContent"));
+  v("la pause au milieu", await t.lis("(()=>{const r=document.getElementById('signe').getBoundingClientRect();return r.width>0&&Math.abs(r.x+r.width/2-innerWidth/2)<2&&Math.abs(r.y+r.height/2-innerHeight/2)<2})()"));
+  await t.lis(`(__cc.msg({data:{type:"infos",aniId:1,cover:"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"}}),0)`);
+  v("l'affiche est a gauche du titre", await t.attends("(()=>{const c=document.getElementById('cover').getBoundingClientRect(),t=document.getElementById('titre').getBoundingClientRect();return c.width>20&&c.right<t.left+parseFloat(getComputedStyle(document.getElementById('tete')).paddingLeft)&&document.getElementById('cover').naturalWidth>0})()", 4000));
+  v("l'heure de l'image part vers le site", await t.lis("(()=>{const h=__cc.envoyes.filter(m=>m.type==='heure');return h.some(m=>m.avance)&&h.at(-1).avance===false})()"), await t.lis("__cc.envoyes.filter(m=>m.type==='heure').slice(-4)"));
   await dors(400); await photo(t, "tele-pause");
   await t.lis("(document.getElementById('v').play().catch(()=>{}),0)");
   v("nos sous-titres, a la taille reglee", await t.attends(`${ST}&&Math.abs(parseFloat(getComputedStyle(${ST}).fontSize)/innerHeight-0.0648)<0.001`, 5000));
   await t.lis(`(__cc.msg({data:{type:"sous-titres",piste:-1}}),0)`);
+  await t.lis(`(__cc.L.LOAD({media:{customData:{media:${JSON.stringify({ ...EPISODE, pistes: [] })},piste:-1}}}),0)`);
+  v("un lecteur sans piste efface les sous-titres du precedent", await t.attends(`!${ST}`, 1500));
+  await t.lis(`(__cc.L.LOAD({media:{customData:{media:${JSON.stringify(EPISODE)},piste:0}}}),__cc.P.PLC(),0)`);
   v("coupes a la demande", await t.attends(`!${ST}`, 2000));
   await t.lis("(__cc.etat='IDLE',__cc.P.MF({endedReason:'END_OF_STREAM'}),0)");
   v("une vraie fin rend l'accueil", await t.attends("document.body.classList.contains('attente')", 2000));

@@ -12,14 +12,14 @@
     t1: "Sur votre téléphone ou votre ordinateur, ouvrez un épisode sur aniscroll.com,\nappuyez sur Diffuser, puis entrez ce code :",
     t2: "Le code change toutes les 10 minutes.",
     pret: "C'est connecté.\nChoisissez un épisode sur votre téléphone.",
-    morceaux: { op: "Intro", ed: "Outro", recap: "Récap", episode: "Épisode" }, ok: "Appuyez sur OK pour le son", perdu: "Connexion perdue, nouvel essai…",
+    morceaux: { op: "Intro", ed: "Outro", recap: "Récap", episode: "Épisode" }, exemple: "Exemple de sous-titre", ok: "Appuyez sur OK pour le son", perdu: "Connexion perdue, nouvel essai…",
     vieux: "Le navigateur de cette télé est trop ancien pour lire les vidéos d'AniScroll.",
     panne: "Impossible d'obtenir un code. Nouvel essai…"
   } : {
     t1: "On your phone or computer, open an episode on aniscroll.com,\npress Cast, then enter this code:",
     t2: "The code changes every 10 minutes.",
     pret: "Connected.\nPick an episode on your phone.",
-    morceaux: { op: "Intro", ed: "Outro", recap: "Recap", episode: "Episode" }, ok: "Press OK for sound", perdu: "Connection lost, retrying…",
+    morceaux: { op: "Intro", ed: "Outro", recap: "Recap", episode: "Episode" }, exemple: "Sample subtitle", ok: "Press OK for sound", perdu: "Connection lost, retrying…",
     vieux: "This TV's browser is too old to play AniScroll videos.",
     panne: "Couldn't get a code. Retrying…"
   };
@@ -33,14 +33,14 @@
 
   /* ── Sous-titres : dessines par nous, donc a la bonne taille sur toute tele ── */
   var R = { taille: 100, couleur: "#FFFFFF", fond: false, couleurFond: "#000000", opaciteFond: 0.8, police: "sans-serif", position: 92, decalage: 0, accent: "" };
-  var repliques = [], affiche = "", demande = 0;
+  var repliques = [], affiche = "", demande = 0, pisteLa = "", exemple = 0;
   function secondes(h) {
     var p = h.replace(",", ".").split(":"), n = 0;
     for (var i = 0; i < p.length; i++) n = n * 60 + parseFloat(p[i]);
     return n;
   }
   function lisVtt(texte) {
-    var out = [], blocs = texte.replace(/\r/g, "").split(/\n\n+/);
+    var out = [], vus = {}, blocs = texte.replace(/\r/g, "").split(/\n\n+/);
     for (var i = 0; i < blocs.length; i++) {
       var lignes = blocs[i].split("\n"), k = 0;
       while (k < lignes.length && lignes[k].indexOf("-->") < 0) k++;
@@ -50,11 +50,17 @@
       var t = document.createElement("textarea"); // seulement pour lire &amp; &nbsp;…
       t.innerHTML = lignes.slice(k + 1).join("\n").replace(/<[^>]*>/g, "").replace(/\{\\[^}]*\}/g, "").replace(/^\s+|\s+$/g, "");
       var ligne = /line:(-?\d+(?:\.\d+)?)%/.exec(m[3]);
-      if (t.value.replace(/\s/g, "")) out.push({ a: secondes(m[1]), b: secondes(m[2]), t: t.value, haut: !!ligne && parseFloat(ligne[1]) < 40 });
+      // Frembed repete des repliques : une seule fois chacune.
+      var cle = m[1] + m[2] + t.value;
+      if (t.value.replace(/\s/g, "") && !vus[cle]) vus[cle] = out.push({ a: secondes(m[1]), b: secondes(m[2]), t: t.value, haut: !!ligne && parseFloat(ligne[1]) < 40 });
     }
     return out;
   }
   function chargePiste(p) {
+    /* Un reglage change (taille, couleur…) : la piste est deja la, on ne la redemande pas. */
+    var src = p ? p.src : "";
+    if (src === pisteLa) return;
+    pisteLa = src;
     var moi = ++demande; repliques = [];
     /* Envoyee a un Chromecast par Chrome, la video peut partir seule, sans la page ni donc nos
        sous-titres : interdit quand il y en a. Sans eux, c'est la qualite d'origine. */
@@ -63,7 +69,7 @@
     var x = new XMLHttpRequest();
     // Un .ass (anizone) passe par notre Worker, qui n'en garde que le texte.
     x.open("GET", p.ass ? "/st.vtt?p=0&u=" + encodeURIComponent(p.src) : p.src);
-    x.onload = function () { if (moi === demande && x.status < 400) repliques = lisVtt(x.responseText); };
+    x.onload = function () { if (moi === demande && x.status < 400) repliques = lisVtt(x.responseText); else if (moi === demande) pisteLa = ""; };
     x.send();
   }
   /** L'image peut etre plus petite que l'ecran (4:3, 21:9) : les tailles suivent l'image. */
@@ -79,6 +85,7 @@
     var t = v.currentTime - R.decalage, bas = [], haut = false;
     for (var i = 0; i < repliques.length; i++) if (t >= repliques[i].a && t < repliques[i].b) { bas.push(repliques[i].t); haut = haut || repliques[i].haut; }
     var texte = bas.join("\n");
+    if (!texte && pisteLa && Date.now() < exemple) texte = T.exemple;
     if (texte !== affiche) {
       affiche = texte; st.innerHTML = "";
       if (texte) { var s = document.createElement("span"); s.textContent = texte; st.appendChild(s); }
@@ -90,7 +97,7 @@
     q.textShadow = R.fond ? "none" : [[-e, -e], [e, -e], [-e, e], [e, e], [0, e * 1.6]].map(function (c) { return c[0] + "px " + c[1] + "px " + e * 0.6 + "px #000"; }).join(",");
     /* 5 % de marge : beaucoup de teles rognent les bords de l'image. */
     if (haut) { st.style.top = im.y + im.h * 0.05 + "px"; st.style.bottom = "auto"; }
-    else { st.style.top = "auto"; st.style.bottom = Math.max(im.H * (corps.classList.contains("montre") ? 0.27 : 0.05), im.H - im.y - im.h * R.position / 100) + "px"; }
+    else { st.style.top = "auto"; st.style.bottom = Math.max(im.H * (corps.classList.contains("montre") ? 0.31 : 0.05), im.H - im.y - im.h * R.position / 100) + "px"; }
   }
   setInterval(dessine, 100);
 
@@ -157,7 +164,22 @@
     corps.classList.add("veille");
     var s = $("veille").firstChild.style; s.top = 8 + Math.random() * 78 + "%"; s.left = 5 + Math.random() * 68 + "%";
   }, 15000);
+  function couverture(u) {
+    var la = /^https:\/\/[^"\\]+$/.test(u || "");
+    if (la) $("cover").src = u; else $("cover").removeAttribute("src");
+    corps.classList[la ? "add" : "remove"]("couv");
+  }
+  function infos(m) { if (media && media.aniId === m.aniId) couverture(m.cover); }
+  function sousTitres(m) {
+    regle(m.reglages || {});
+    if (media && m.piste !== undefined) { media.piste = m.piste; chargePiste(media.pistes && media.pistes[m.piste]); }
+    // Personne ne parle : une phrase d'exemple, sinon le reglage ne se verrait pas.
+    if (m.exemple) exemple = Date.now() + 2000;
+    dessine();
+  }
   function nouvelEpisode(m, piste) {
+    if (!media || media.aniId !== m.aniId) couverture(m.cover); else if (m.cover) couverture(m.cover);
+    pisteLa = null; exemple = 0; // null : un nouvel episode sans piste efface bien l'ancienne
     media = m; bouge();
     corps.classList.remove("attente"); corps.classList.remove("pause"); corps.classList.remove("patiente"); corps.classList.add("charge");
     morceaux = []; barre = ""; dit("etat", "");
@@ -188,7 +210,7 @@
       var m = { t: v.currentTime, n: q.totalVideoFrames, p: q.droppedVideoFrames };
       if (avant && m.n >= avant.n && m.t - avant.t > 2) {
         var n = m.n - avant.n;
-        envoie({ type: "mesure", perte: n ? Math.round((m.p - avant.p) / n * 100) : 0, origine: n < 5 });
+        envoie({ type: "mesure", perte: n ? Math.round((m.p - avant.p) / n * 100) : 0, origine: n < 5 || !!(navigator.presentation && navigator.presentation.receiver && !v.disableRemotePlayback) });
       }
       avant = m;
     }, 5000);
@@ -208,6 +230,17 @@
       pm.setMediaElement(v);
       /* On part dans la meilleure image (une seconde de plus que le 480p, mesure le 26/12/2026),
          sauf si l'image s'est figee ici depuis moins d'un jour : depart leger, puis elle monte. */
+      function langueSon() { return media && { fr: /^f/i, ja: /^j/i }[media.audioLang]; }
+      /* Une seule piste son, la bonne : la choisir une fois la video partie relance tout, et la tele
+         repartait de 0:01 (frembed, 26/12/2026). Les sous-titres du flux sont les notres, en double. */
+      function unePiste(t) {
+        if (!/#EXT-X-STREAM-INF/.test(t)) return t;
+        var g = langueSon(), l = t.split("\n"), son = /TYPE=AUDIO/;
+        function bonne(x) { var m = /LANGUAGE="([^"]*)"/.exec(x); return !!g && !!m && g.test(m[1]); }
+        var la = l.some(function (x) { return son.test(x) && bonne(x); });
+        return l.filter(function (x) { return !/^#EXT-X-MEDIA:.*TYPE=SUBTITLES/.test(x) && !(la && son.test(x) && !bonne(x)); })
+          .map(function (x) { return x.replace(/,SUBTITLES="[^"]*"/, ""); }).join("\n");
+      }
       function lecture() {
         var figee = 0; try { figee = +localStorage.getItem("figee") || 0; } catch (e) { figee = 0; }
         var c = new f.PlaybackConfig(), debit = Date.now() - figee < 864e5 ? 7e5 : 2e7;
@@ -218,7 +251,7 @@
         c.segmentRequestRetryLimit = 5;
         /* Megaplay annonce un niveau H.264 5.0 : un vieux Chromecast le refuse sans essayer, alors
            que l'image (1080p, 2 Mbit/s) tient dans le 4.1. On annonce 4.1. */
-        c.manifestHandler = function (t) { return typeof t === "string" ? t.replace(/avc1\.6400(32|33|34)/gi, "avc1.640029") : t; };
+        c.manifestHandler = function (t) { return typeof t === "string" ? unePiste(t).replace(/avc1\.6400(32|33|34)/gi, "avc1.640029") : t; };
         return c;
       }
       var saut = 0;
@@ -234,6 +267,18 @@
         dis({ type: "sait", natif: !!v.canPlayType("application/vnd.apple.mpegurl"), modele: navigator.userAgent.replace(/^Mozilla\/5\.0 /, "") + (hd ? " · H.264 5.0" : "") });
       }
       mesure(dis);
+      /* L'heure reelle de l'image, pour l'apercu du site : chaque seconde, et des qu'elle part,
+         s'arrete ou saute. `avance` : l'image bouge vraiment (« playing » arrive bien avant). */
+      var derniereHeure = -1, avancait = false;
+      function heureReelle(avance) { avancait = avance; dis({ type: "heure", t: v.currentTime, avance: avance }); }
+      v.addEventListener("timeupdate", function () {
+        var t = v.currentTime, bouge = !v.paused && !v.seeking && derniereHeure >= 0 && t > derniereHeure;
+        derniereHeure = t;
+        if (media && bouge && !avancait) heureReelle(true);
+      });
+      ["pause", "waiting", "seeking", "seeked", "emptied"].forEach(function (n) { v.addEventListener(n, function () { derniereHeure = -1; if (media) heureReelle(false); }); });
+      var tic = -1;
+      setInterval(function () { if (media) { var t = v.currentTime; heureReelle(!v.paused && !v.seeking && tic >= 0 && t > tic); tic = t; } }, 1000);
       var o = new f.CastReceiverOptions();
       o.customNamespaces = {}; o.customNamespaces[CANAL] = f.system.MessageType.JSON;
       o.supportedCommands = f.messages.Command.ALL_BASIC_MEDIA | f.messages.Command.PLAYBACK_RATE;
@@ -245,7 +290,7 @@
         var moi = tour;
         setTimeout(function () {
           if (moi !== tour || enCharge || pm.getPlayerState() !== "IDLE") return;
-          chargePiste(null); media = null; lit(); corps.classList.remove("montre"); corps.classList.add("attente");
+          chargePiste(null); media = null; couverture(""); lit(); corps.classList.remove("montre"); corps.classList.add("attente");
         }, 500);
       }
       function plages() { var l = []; for (var i = 0; i < v.buffered.length; i++) l.push(Math.round(v.buffered.start(i)) + "-" + Math.round(v.buffered.end(i))); return l.join(); }
@@ -261,7 +306,7 @@
         var l = performance.getEntriesByType("resource").filter(function (e) { return e.startTime >= debut - 50; }).slice(-16).map(function (e) {
           return e.name.split("?")[0].split("/").pop().slice(-22) + " " + Math.round(e.startTime - debut) + "+" + Math.round(e.duration);
         });
-        dis({ type: "diag", shaka: window.shaka && shaka.Player && shaka.Player.version, ts: !!window.MediaSource && MediaSource.isTypeSupported('video/mp2t; codecs="avc1.640028,mp4a.40.2"'), ecran: corps.className, media: !!media, images: images, suivi: suivi, heure: +v.currentTime.toFixed(1), pret: v.readyState, avance: plages(), maintenant: Math.round(performance.now() - debut), reseau: l });
+        dis({ type: "diag", shaka: window.shaka && shaka.Player && shaka.Player.version, ts: !!window.MediaSource && MediaSource.isTypeSupported('video/mp2t; codecs="avc1.640028,mp4a.40.2"'), ecran: corps.className, media: !!media, sousTitre: affiche, taille: st.style.fontSize, images: images, suivi: suivi, heure: +v.currentTime.toFixed(1), pret: v.readyState, avance: plages(), maintenant: Math.round(performance.now() - debut), reseau: l });
       }
       pm.setMessageInterceptor(f.messages.MessageType.LOAD, function (q) {
         var d = (q.media && q.media.customData) || {};
@@ -276,8 +321,8 @@
         enCharge = false;
         if (!media || !media.audioLang) return;
         try {
-          var a = pm.getAudioTracksManager(), l = a.getTracks(), g = { fr: /^f/i, ja: /^j/i }[media.audioLang];
-          for (var i = 0; g && i < l.length; i++) if (g.test(l[i].language || "")) { a.setActiveById(l[i].trackId); break; }
+          var a = pm.getAudioTracksManager(), l = a.getTracks(), g = langueSon(), ici = a.getActiveId();
+          for (var i = 0; g && i < l.length; i++) if (g.test(l[i].language || "")) { if (l[i].trackId !== ici) a.setActiveById(l[i].trackId); break; }
         } catch (e) { /* une seule piste */ }
       });
       pm.addEventListener(f.events.EventType.MEDIA_FINISHED, fini);
@@ -286,8 +331,8 @@
         if (m.type === "qui") { regle(m.reglages || {}); return presente(); }
         if (m.type === "diag") return diag();
         if (m.type === "segments") return segments(m);
-        regle(m.reglages || {});
-        if (m.type === "sous-titres" && media) chargePiste(media.pistes[m.piste]);
+        if (m.type === "infos") return infos(m);
+        if (m.type === "sous-titres") sousTitres(m);
       });
       /* Les cles Chromecast d'avant Google TV convertissent les morceaux .ts trop lentement avec Shaka,
          et il y part toujours en 1080p : 17 s avant l'image, contre 2,6 s avec l'ancien lecteur de
@@ -374,7 +419,8 @@
       if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); bouge(); dernierCode = ""; dis({ type: "sait", natif: saitNatif }); if (media) { dit("etat", ""); etat(); } }
       else if (m.type === "charge") { regle(m.reglages || {}); joue(m.media, m.temps || 0, m.piste); }
       else if (m.type === "segments") segments(m);
-      else if (m.type === "sous-titres") { regle(m.reglages || {}); if (media && m.piste !== undefined && m.piste !== media.piste) { media.piste = m.piste; chargePiste(media.pistes[m.piste]); } }
+      else if (m.type === "infos") infos(m);
+      else if (m.type === "sous-titres") sousTitres(m);
       else if (m.type === "bascule") { if (v.paused) lance(); else v.pause(); }
       else if (m.type === "va") { v.currentTime = m.temps; montre(); }
       else if (m.type === "volume") { v.muted = false; v.volume = Math.min(1, Math.max(0, m.volume)); }

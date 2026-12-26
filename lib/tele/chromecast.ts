@@ -112,22 +112,33 @@ function ouvre() {
   recopie();
 }
 
+/* Tant que la video n'est pas placee, la tele annonce 0 : la barre retombait a 0:00, et changer
+   encore de lecteur a ce moment perdait la position (26/12/2026). On garde l'heure demandee. */
+let attendue: number | null = null;
+function placee(t: number, avance = false): number {
+  if (attendue === null) return t;
+  if ((avance && t > 0) || Math.abs(t - attendue) < 3) attendue = null;
+  return attendue ?? t;
+}
+
 /** Notre recepteur parle : ce que la tele sait lire, et ses images perdues. */
 function recois(m: any) {
   if (lisEtat().via !== "chromecast") return;
   if (m?.type === "sait") {
     pose({ natif: !!m.natif, modele: String(m.modele || "").slice(0, 200) });
     connu?.();
-  } else if (m?.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: true } });
+  } else if (m?.type === "heure") pose({ reel: { t: placee(Number(m.t) || 0, !!m.avance), a: performance.now(), avance: !!m.avance } });
+  else if (m?.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: true } });
 }
 
 function ferme() {
+  attendue = null;
   const { media, temps, via } = lisEtat();
   marque(false);
   lente = false;
   tour++;
   if (via && via !== "chromecast") return; // l'ordinateur a deja pris le relais
-  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false, natif: false, mesure: null, chrono: null });
+  pose({ via: null, appareil: "", prete: false, charge: false, media: null, lecture: false, temps: 0, duree: 0, reel: null, vitesse: 1, piste: -1, segments: [], capacites: SANS_CAPACITES, agrandie: false, natif: false, mesure: null, chrono: null });
   if (via) suites.coupe(media, temps);
 }
 
@@ -139,7 +150,7 @@ function recopie() {
   const p: Parameters<typeof pose>[0] = { volume: joueur.volumeLevel ?? 1, muet: !!joueur.isMuted };
   if (joueur.isMediaLoaded && !lisEtat().charge) {
     p.lecture = !joueur.isPaused;
-    p.temps = joueur.currentTime || 0;
+    p.temps = placee(joueur.currentTime || 0, !APP_ID);
     if (joueur.duration > 0) p.duree = joueur.duration;
     if (joue()) p.prete = true;
     /* Page rechargee : l'episode en cours revient de la tele. */
@@ -224,6 +235,7 @@ async function charge(media: Media, temps: number, piste: number): Promise<void>
   info.customData = { media, piste, reglages: pourLaTele() };
   const req = new M.LoadRequest(info);
   req.currentTime = Math.max(0, temps);
+  attendue = req.currentTime;
   req.autoplay = true;
   if (piste >= 0 && !APP_ID) req.activeTrackIds = [piste + 1];
   /* `loadMedia` dit seulement que la demande est passee : on attend que la tele lise. */
@@ -294,6 +306,7 @@ export const parChromecast: Transport = {
   bascule: () => manette?.playOrPause(),
   va: (t: number) => {
     if (!joueur) return;
+    if (attendue !== null) attendue = t;
     joueur.currentTime = t;
     manette.seek();
   },
@@ -304,16 +317,16 @@ export const parChromecast: Transport = {
   },
   muet: () => manette?.muteOrUnmute(),
   arrete: () => contexte()?.endCurrentSession(true),
-  segments: (m) => {
+  message: (m) => {
     if (APP_ID) seance()?.sendMessage?.(CANAL, m)?.catch?.(() => {});
   },
   /** Piste et apparence partent ensemble : Google n'a qu'un message pour les deux. */
-  sousTitres: (piste: number): Promise<void> =>
+  sousTitres: (piste: number, exemple?: boolean): Promise<void> =>
     new Promise((ok, non) => {
       const s = seance();
       const m = s?.getMediaSession?.();
       if (!m) return ok();
-      if (APP_ID) return void s.sendMessage(CANAL, { type: "sous-titres", piste, reglages: pourLaTele() }).then(ok, non);
+      if (APP_ID) return void s.sendMessage(CANAL, { type: "sous-titres", piste, exemple, reglages: pourLaTele() }).then(ok, non);
       const M = w().chrome.cast.media;
       m.editTracksInfo(new M.EditTracksInfoRequest(piste >= 0 ? [piste + 1] : [], style()), ok, non);
     }),

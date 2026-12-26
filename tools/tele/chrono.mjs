@@ -104,7 +104,10 @@ const releves = [];
 let dest = null, session = null;
 async function range() {
   if (session) dis(REC, { type: "STOP", sessionId: session, requestId: ++req });
-  dis(REC, { type: "SET_VOLUME", volume: { level: son.level, muted: son.muted }, requestId: ++req });
+  await dors(1000);
+  // L'un puis l'autre : ensemble, la tele ignore `muted`.
+  dis(REC, { type: "SET_VOLUME", volume: { level: son.level }, requestId: ++req });
+  dis(REC, { type: "SET_VOLUME", volume: { muted: son.muted }, requestId: ++req });
   await dors(1500);
   k.destroy();
 }

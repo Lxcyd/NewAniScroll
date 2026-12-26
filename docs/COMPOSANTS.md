@@ -124,6 +124,10 @@ variante, on l'ajoute au composant.
 - **Barre identique à celle du lecteur** : capsules séparées par une petite coupure, **pas de jaune** pour l'intro ou
   l'outro. Le découpage est partagé ([chapitres.ts](../lib/watch/chapitres.ts)), les cotes sont dans `.as-capsules`.
 - Étendue : la vidéo **en direct**, muette, dans une télé dessinée. **Réduite : l'image fixe, jamais la vidéo** (lenteur).
+  Elle suit l'heure envoyée par la télé (`heureTele`) : elle ne part jamais avant elle, montre les mêmes sous-titres, et
+  **un clic dessus met en pause ou relance** (Luc, 26/12/2026).
+- **Avancer / reculer : la durée des réglages du lecteur** (`seekStep`), écrite dans le bouton (Luc, 26/12/2026).
+- **Position** : pendant la diffusion, seule la télé l'enregistre, à la même fréquence que le site.
 - La liste d'épisodes est celle de la page de lecture (`EpisodeLists`, avec `onPick` et `onSeason`). Changer de saison
   ne coupe pas la télé.
 - « Ansembed · VOSTFR » ouvre le panneau [Lecteur](../components/tele/LecteurTele.tsx), au même endroit que
@@ -133,10 +137,14 @@ variante, on l'ajoute au composant.
   moins bonne » se choisit dans le panneau Lecteur, ou se propose seul si aucun lecteur direct n'existe
   (`sansDirect`). Choisir ensuite un lecteur direct quitte ce mode (`repasseDirect`).
 - **Par l'ordinateur, étendue : l'image fixe aussi.** Il lit et envoie déjà l'épisode, pas de seconde vidéo.
-- « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur.
+- « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur. Ils se voient
+  **pendant le geste** ; si personne ne parle, la télé montre une phrase d'exemple 2 s. **Français d'office** en VOSTFR ;
+  un autre choix vaut jusqu'à la fin de la diffusion. Les pistes « Forced » s'appellent « Panneaux seulement », en dernier.
 - **Elle ne se montre que si la télé a dit elle-même qu'elle lit** (`prete`, Luc, 25/12/2026). Avant, c'est le lecteur
   de la page qui dit « Connexion à la télé… », avec Annuler. Un échec coupe la liaison et rend la vidéo à la page.
 - **Sur la télé, la même barre** ([worker-tele/public](../worker-tele/public/tele.js), Luc, 26/12/2026) : capsules, pas de
   jaune, nom du morceau à côté du temps. Le site envoie son découpage et sa couleur ; la télé l'éclaircit (`CLARTE`),
   car le même rose y paraît trop sombre. Ni flou ni effet lourd : un Chromecast de 2015 doit suivre.
+- **Écran de pause de la télé** (Luc, 26/12/2026) : le bouton pause au milieu de l'écran, la couverture de l'animé, petite,
+  à gauche du titre et de l'épisode. Pendant un chargement, la roue seule. Les couleurs sont validées, ne pas y toucher.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.

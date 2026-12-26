@@ -1,6 +1,6 @@
 import { decoupe, getOutroStart } from "@/lib/watch/chapitres";
 import { enConnexion, useTele } from "@/lib/tele/etat";
-import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele } from "@/lib/tele/seance";
+import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele, surLaTele } from "@/lib/tele/seance";
 import SurLaTele from "@/components/tele/SurLaTele";
 import { Curseur } from "@/components/shared/Curseur";
 import { SettingsToggleRow, TogglePill } from "./settingsRows";
@@ -3165,6 +3165,7 @@ export default function UniversalPlayer({
     const quitte = (recharge: boolean) => {
       const v = cadreRef.current?.querySelector("video");
       if (!v || !imageCle || aniListId == null || episodeNumber == null || v.readyState < 2 || v.seeking || v.ended) return;
+      if (v.paused && surLaTele(aniListId, episodeNumber)) return;
       saveProgress(aniListId, episodeNumber, v.currentTime, v.duration || 0);
       gardeImageQuittee(imageCle, getResumeTime(aniListId, episodeNumber), v, recharge);
     };
@@ -5341,6 +5342,7 @@ export default function UniversalPlayer({
 
     const onTimeUpdate = () => {
       if (!video) return;
+      if (video.paused && surLaTele(aniListId, episodeNumber)) return;
       const now = performance.now();
       if (now - lastSavedAt < 3000) return; // throttle writes to ~every 3s
       lastSavedAt = now;

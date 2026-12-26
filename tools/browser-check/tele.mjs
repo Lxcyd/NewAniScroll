@@ -45,7 +45,7 @@ const S=JSON.parse(sessionStorage.getItem("faux-tv")||"null")||{on:false,media:n
 const garde=()=>sessionStorage.setItem("faux-tv",JSON.stringify(S));
 const tv=window.__tv={S,charges:[],messages:[],styles:[],sauts:[]};
 const ctxL=[],rpL=[];let rp=null,ms=null;
-const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on,playerState:S.media?(window.__muette?"BUFFERING":S.play?"PLAYING":"PAUSED"):"IDLE"});rpL.forEach(f=>f({}));garde()};
+const emet=()=>{if(!rp)return;Object.assign(rp,{isMediaLoaded:!!S.media,mediaInfo:S.media,currentTime:window.__place?0:S.t,duration:S.media?600:0,isPaused:!S.play,volumeLevel:S.vol,isMuted:S.muet,isConnected:S.on,playerState:S.media?(window.__muette?"BUFFERING":S.play?"PLAYING":"PAUSED"):"IDLE"});rpL.forEach(f=>f({}));garde()};
 const session={getCastDevice:()=>({friendlyName:"Télé du salon"}),getMediaSession:()=>ms,
  loadMedia:(r)=>new Promise((ok,non)=>setTimeout(()=>{const sv=r.media.customData.media.server;tv.charges.push({server:sv,ep:r.media.customData.media.episode,t:r.currentTime,pistes:r.activeTrackIds||[],type:r.media.contentType});if(window.__sourde&&tv.charges.length===1)return;
   if(window.__refuseTout||(window.__refuse&&tv.charges[0].server===sv)||(window.__refuses||[]).includes(sv))return non("load_media_failed");
@@ -54,7 +54,7 @@ const session={getCastDevice:()=>({friendlyName:"Télé du salon"}),getMediaSess
  sendMessage:(ns,m)=>{tv.messages.push(m);return Promise.resolve()}};
 if(S.media)ms={mediaSessionId:1,playerState:"PLAYING",activeTrackIds:[],l:[],addUpdateListener(f){this.l.push(f)}};
 tv.fini=()=>{const m=ms;S.media=null;S.play=false;m.playerState="IDLE";m.idleReason="FINISHED";m.l.forEach(f=>f(false));emet()};
-setInterval(()=>{if(S.play&&S.media){S.t=Math.min(600,S.t+1);emet()}},1000);
+setInterval(()=>{if(S.play&&S.media){S.t=Math.min(600,S.t+(window.__pas||1));emet()}},1000);
 const etat=(s)=>ctxL.forEach(f=>f({sessionState:s}));
 const ctx={setOptions(){},addEventListener:(_,f)=>ctxL.push(f),getCurrentSession:()=>S.on?session:null,
  requestSession:()=>{window.__demandes=(window.__demandes||0)+1;if(window.__ferme)return Promise.reject("cancel");S.on=true;garde();etat("SESSION_STARTED");return Promise.resolve()},
@@ -108,6 +108,16 @@ const pc = async (t, v) => {
   await dors(4500);
   const ecart = await t.lis(`Math.abs(${DIRECT}.currentTime-__tv.S.t)`);
   v("ecart avec la tele sous 1 s", ecart < 1.05, ecart);
+  v("les sous-titres de la tele, sur la petite aussi", await t.attends("document.querySelector('[data-tele-repliques]')?.textContent==='Bonjour'", 4000));
+  await clic(t, bouton("Mettre la télé en pause"));
+  v("cliquer la petite tele met en pause", await t.attends(`!__tv.S.play&&${DIRECT}.paused`, 2500));
+  await clic(t, bouton("Reprendre sur la télé"));
+  v("et relance", await t.attends(`__tv.S.play&&!${DIRECT}.paused`, 3000));
+  const avant = await t.lis("__tv.S.t");
+  const pas = await t.lis(`+([...document.querySelectorAll('.as-tele-pc button')].find(b=>/^Avancer de/.test(b.getAttribute('aria-label')||''))?.textContent)`);
+  await clic(t, bouton(`Avancer de ${pas} s`));
+  v("avancer : le pas des reglages (5 s d'office)", pas === 5 && Math.abs((await t.lis("__tv.sauts.at(-1)")) - avant - 5) < 2, { pas, avant });
+  await t.lis("(__tv.sauts.length=0,0)");
   v("elle est muette", await t.lis(`${DIRECT}.muted`));
   v("5 capsules", (await t.lis("document.querySelectorAll('.as-capsules>span').length")) === 5);
   v("capsules = barre du lecteur", await t.lis(`(()=>{const a=[...document.querySelectorAll('.as-capsules>span')].map(e=>parseFloat(e.style.width).toFixed(1)).join();const b=[...document.querySelectorAll('.vds-time-slider .vds-slider-chapter')].map(e=>parseFloat(e.style.width).toFixed(1)).join();return !b||a===b})()`));
@@ -229,8 +239,14 @@ const lecteurs = async (t, v) => {
   await ouvreLecteurs(t);
   await dors(300); await photo(t, "pc-lecteurs");
   v("les 8 lecteurs, rien de grise", await t.lis(`(()=>{const b=[...document.querySelectorAll('${LECTEURS}')];return b.length===8&&!b.some(x=>x.disabled)})()`), await t.lis(`[...document.querySelectorAll('${LECTEURS}')].map(b=>b.textContent)`));
+  await t.lis(`(()=>{window.__plein=0;window.__vide=0;const f=()=>{const c=[...document.querySelectorAll('.as-tele-pc .as-capsules>span')];const d=c.at(-1)?.firstChild;if(d&&parseFloat(d.style.width)>50)window.__plein++;if(c.length<5)window.__vide++;requestAnimationFrame(f)};f();window.__place=1;return 0})()`);
   await clic(t, lecteur("Ansembed"));
   v("un autre lecteur, choisi", await t.attends("__tv.charges.at(-1).server==='animesama-ansembed-vo'", 5000));
+  await dors(800);
+  v("la barre ne se remplit ni ne se vide", await t.lis("!window.__plein&&!window.__vide"), await t.lis("[__plein,__vide]"));
+  const lue = await t.lis("document.querySelector('.as-tele-pc [role=slider]').getAttribute('aria-valuetext')");
+  v("video pas encore placee : la barre garde l'heure", /^3:/.test(lue), lue);
+  await t.lis("(window.__place=0,0)");
   v("a la meme seconde", Math.abs((await t.lis("__tv.charges.at(-1).t")) - 200) < 15, await t.lis("__tv.charges.at(-1)"));
   await t.attends(`[...document.querySelectorAll('.as-tele-pc button')].some(b=>/^Ansembed · /.test(b.textContent))`, 3000);
   await dors(400);
@@ -254,6 +270,22 @@ const lecteurs = async (t, v) => {
   v("et la tele continue", await t.lis(`__tv.S.on&&__tv.S.play&&__tv.charges.length===${n}`));
 };
 lecteurs.options = { w: 1366, h: 768, pc: true };
+
+/* La position suit la tele, pas la video en pause de la page (Luc, 26/12/2026). */
+const position = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__pas=2.4" });
+  await ouvre(t, v);
+  await lance(t, v);
+  const lis = () => t.lis(`JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")["154587:2"]?.time||0`);
+  await dors(33000); // plus d'une minute regardee, a 2,4 fois la vitesse
+  const ici = await t.lis("__tv.S.t");
+  v("la tele enregistre sa position", ici - (await lis()) < 10 && ici > 265, { ici, garde: await lis() });
+  await t.lis(`(next.router.push("/en/discover"),0)`);
+  await t.attends("location.pathname.includes('discover')", 15000);
+  await dors(300);
+  v("quitter la page ne remet pas l'ancienne", (await lis()) >= ici - 10, { ici, garde: await lis() });
+};
+position.options = { w: 1366, h: 768, pc: true };
 
 const doigt = async (t, v) => {
   await ouvre(t, v);
@@ -499,7 +531,7 @@ const eteinte = async (t, v) => {
 };
 eteinte.options = { w: 1366, h: 768, pc: true };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), pc, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();
