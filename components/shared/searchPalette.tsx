@@ -1,3 +1,4 @@
+import { languesDe, motsLangues, type LanguesCourtes } from "@/lib/watch/useLangues";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -66,6 +67,7 @@ function metaOf(i: DataTypes, epShort: string): string[] {
 
 export interface DataTypes {
   id: number;
+  idMal?: number | null;
   title: Title;
   coverImage: CoverImage;
   type: string;
@@ -138,6 +140,20 @@ export default function SearchPalette() {
   const debounceSearch = useDebounce(query, 300);
   const [loading, setLoading] = useState<boolean>(false);
   const [type, setType] = useState<SearchType>("ANIME");
+
+  /* VOSTFR, VF, les deux : une seule demande par recherche, une fois les resultats affiches. */
+  const [langues, setLangues] = useState<Map<number, LanguesCourtes>>(new Map());
+  useEffect(() => {
+    if (!data?.length || loading) return;
+    let vivant = true;
+    const animes = data.filter((x) => x.type === "ANIME").map((x) => ({ id: x.id, mal: x.idMal }));
+    // Les deux moities de la recherche arrivent l'une apres l'autre : attendre la seconde.
+    const minuterie = window.setTimeout(() => void languesDe(animes).then((l) => vivant && setLangues(l)), 250);
+    return () => {
+      vivant = false;
+      window.clearTimeout(minuterie);
+    };
+  }, [data, loading]);
 
   const [nextPage, setNextPage] = useState<boolean>(false);
 
@@ -232,6 +248,7 @@ export default function SearchPalette() {
         .filter((m) => m?.id && m?.title && (getShowAdult() || !m.isAdult))
         .map((m) => ({
           id: m.id,
+          idMal: m.idMal,
           title: m.title,
           coverImage: { medium: m.coverImage?.medium || m.coverImage?.large || "" },
           type: m.type,
@@ -468,7 +485,7 @@ export default function SearchPalette() {
                                   {i.coverImage?.medium ? (
                                     <Image
                                       src={i.coverImage.medium}
-                                      alt="coverImage"
+                                      alt=""
                                       width={100}
                                       height={150}
                                       className="h-full w-full object-cover"
@@ -487,6 +504,13 @@ export default function SearchPalette() {
                                     <p className="truncate text-[13px] font-semibold text-white/85">
                                       {metaOf(i, t("anime.epShort")).join("  ·  ")}
                                     </p>
+                                    <span className="ml-auto flex shrink-0 items-center gap-1.5" data-langues="">
+                                      {motsLangues(langues.get(i.id)).map((l) => (
+                                        <span key={l} className="rounded-[5px] bg-black/55 px-1.5 py-[3px] text-[11px] font-bold leading-none text-white ring-1 ring-white/20 [text-shadow:none]">
+                                          {l}
+                                        </span>
+                                      ))}
+                                    </span>
                                     {i.averageScore ? (
                                       <span className="flex shrink-0 items-center gap-1 text-[13px] font-bold tabular-nums text-white">
                                         <StarIcon className="h-4 w-4 text-action" />

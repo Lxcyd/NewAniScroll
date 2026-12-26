@@ -9,7 +9,8 @@ import { getLocalList } from "@/lib/list/localList";
 import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import { getEpisodeAlerts } from "@/lib/prefs/episodeAlerts";
 import { getNotifPrefs } from "@/lib/prefs/notifPrefs";
-import { faits, FIN_JOURS, type Entree, type Fiche, type Suite, type Suivi } from "./regles";
+import { languesDe } from "@/lib/watch/useLangues";
+import { enCoursVf, faits, FIN_JOURS, suisVf, veutVf, vfNeuves, type Entree, type Fiche, type Reglages, type Suite, type Suivi, type SuiviVf } from "./regles";
 import { aJour, CHAMPS, CHAMPS_SUITE, lisFiche, lisProchain, lisSuite, type Prochain } from "./anilist";
 import { heureDe, lisHeure } from "./heures";
 import { grandeAffiche } from "./style";
@@ -110,6 +111,22 @@ async function suitesDe(ids: number[]): Promise<Map<number, Suite | null>> {
   return new Map(ids.map((id) => [id, tout[id]?.s ?? null]));
 }
 
+/* ── La VF ── */
+const VF = "aniscroll:ici:vf";
+const VF_MS = 3 * 3_600_000;
+/** Les VF arrivees depuis qu'on les guette : nos copies des lecteurs, 48 animes au plus, toutes les 3 h. */
+async function nouvellesVf(entrees: Entree[], r: Reglages, now: number): Promise<Map<number, number> | undefined> {
+  if (!veutVf(r)) return;
+  let suivi: SuiviVf = lis("localStorage", VF) ?? {};
+  const dus = enCoursVf(entrees, r, now).filter((id) => now - (suivi[id]?.[2] ?? 0) >= VF_MS).slice(0, 48);
+  if (dus.length) {
+    const lus = await languesDe(dus.map((id) => ({ id })));
+    suivi = suisVf(suivi, new Map([...lus].map(([id, l]) => [id, l.der ?? 0])), now);
+    ecris("localStorage", VF, suivi);
+  }
+  return vfNeuves(suivi, now);
+}
+
 /** Le dernier episode vu dans le lecteur, par anime : les vieilles entrees n'ont pas de date. */
 function derniersVus(): Map<number, number> {
   const out = new Map<number, number>();
@@ -143,16 +160,17 @@ export async function computeNotifications(entrees = entreesLocales(), maintenan
   const enCours = reglages.newEpisode || reglages.complete ? ids("CURRENT") : [];
   const aVoir = reglages.planned || reglages.complete ? ids("PLANNING") : [];
   const finis = entrees.filter((e) => e.statut === "COMPLETED").sort((a, b) => (b.activite ?? 0) - (a.activite ?? 0)).map((e) => e.oeuvre.id);
-  const [air, suites] = await Promise.all([
+  const [air, suites, vf] = await Promise.all([
     diffusions(enCours, aVoir, suivis.map((s) => ({ id: s.oeuvre.id, ep: s.ep }))),
     reglages.nextSeason || reglages.announced || reglages.oldSequel ? suitesDe(finis) : new Map<number, Suite | null>(),
+    nouvellesVf(entrees, reglages, maintenant),
   ]);
   prochaineSortie = prochaine(air, maintenant);
   heuresRappels = air.rappels;
   for (const s of suivis) s.sortLe = air.rappels[s.oeuvre.id] ?? null;
   const fiches = new Map(air.l.map(([id, f, , p]) => [id, aJour(f, p, maintenant)]));
   const banniere = new Map(air.l.map(([id, , b]) => [id, b]));
-  const notes = faits({ entrees, suivis, fiches, suites, reglages, maintenant });
+  const notes = faits({ entrees, suivis, fiches, suites, vf, reglages, maintenant });
   for (const n of notes) if (n.oeuvre && !n.oeuvre.banniere) n.oeuvre = { ...n.oeuvre, banniere: banniere.get(n.oeuvre.id) ?? null };
   return notes;
 }

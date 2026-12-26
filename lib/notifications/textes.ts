@@ -56,7 +56,7 @@ export function mots(n: Notif, l: Langue, pref?: PrefTitre): Mots {
         (n.n ?? 1) > 1 ? (fr ? `Reprendre à l’épisode ${premier(n)}` : `Resume at episode ${premier(n)}`) : voir(n.ep),
       );
     case "episode-vf":
-      return m(fr ? "Nouvel épisode VF" : "New dubbed episode", fr ? `L’épisode ${n.ep} est disponible en VF` : `Episode ${n.ep} is available dubbed`, voir(n.ep));
+      return m(fr ? "Nouvel épisode VF" : "New dubbed episode", fr ? `L’épisode ${n.ep} est disponible en VF` : `Episode ${n.ep} is available dubbed`, (n.n ?? 1) > 1 ? (fr ? `Reprendre à l’épisode ${premier(n)}` : `Resume at episode ${premier(n)}`) : voir(n.ep));
     case "finale":
       return m(fr ? "Dernier épisode" : "Season finale", fr ? `L’épisode ${n.ep}, le dernier de la saison, est disponible` : `Episode ${n.ep}, the season finale, is available`, voir(n.ep));
     case "report":
@@ -123,7 +123,7 @@ export function lienDe(n: Notif): string {
   if (!n.oeuvre) return "/en";
   const lire: Notif["genre"][] = ["episode", "episode-vf", "finale", "suite-debut", "suite-existe", "avoir-debut", "vf-arrive", "saison-complete", "reprendre"];
   if (!lire.includes(n.genre)) return `/en/anime/${n.oeuvre.id}`;
-  const ep = n.genre === "episode" ? premier(n) : n.genre === "reprendre" ? (n.ep ?? 0) + 1 : n.ep ?? 1;
+  const ep = n.genre === "episode" || n.genre === "episode-vf" ? premier(n) : n.genre === "reprendre" ? (n.ep ?? 0) + 1 : n.ep ?? 1;
   return watchPath(n.oeuvre.id, ep);
 }
 

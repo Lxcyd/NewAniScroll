@@ -4,7 +4,7 @@ import Image from "next/image";
 // `m` + LazyMotion(domAnimation): only initial/whileInView are used here — see
 // the home page for why this beats `motion`.
 import { cubicBezier, m, LazyMotion, domAnimation } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarIcon } from "@heroicons/react/24/solid";
 import { ClockIcon } from "@heroicons/react/24/outline";
@@ -21,6 +21,7 @@ import { scheduleQuery } from "@/lib/graphql/query";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
+import { estCourt, useSansCourts } from "@/lib/prefs/programmePrefs";
 import { useTranslation } from "react-i18next";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
@@ -78,6 +79,8 @@ function slimSchedule(byDay: Record<string, any[]>): Record<string, any[]> {
           ? {
               id: m.id ?? null,
               type: m.type ?? null,
+              format: m.format ?? null,
+              duration: m.duration ?? null,
               title: m.title
                 ? {
                     romaji: m.title.romaji ?? null,
@@ -98,6 +101,9 @@ function slimSchedule(byDay: Record<string, any[]>): Record<string, any[]> {
   }
   return out;
 }
+
+/* v2 : format et duree, pour « Cacher les formats courts ». */
+const CLE_PROGRAMME = "new_schedule:v2";
 
 const safeParse = (raw: string): any => {
   try {
@@ -141,7 +147,7 @@ export async function getServerSideProps(ctx: any) {
   // Check if the data is already in Redis. A dead/unreachable Redis must be
   // treated as a cache miss (fall through to AniList), never crash SSR.
   if (redis) {
-    cachedData = await redis.get("new_schedule").catch(() => null);
+    cachedData = await redis.get(CLE_PROGRAMME).catch(() => null);
   }
 
   // Treat an empty cached object as a miss too — an older deploy may have
@@ -242,7 +248,7 @@ export async function getServerSideProps(ctx: any) {
       // Best-effort cache write — a failing Redis must not crash SSR.
       await redis
         .set(
-          "new_schedule",
+          CLE_PROGRAMME,
           JSON.stringify(slim),
           "EX",
           timeUntilMidnightJapan
@@ -259,7 +265,12 @@ export async function getServerSideProps(ctx: any) {
   // setSchedule(scheduleByDay);
 }
 
-export default function Schedule({ schedule }: any) {
+export default function Schedule({ schedule: toute }: any) {
+  const sansCourts = useSansCourts();
+  const schedule = useMemo(
+    () => (sansCourts ? Object.fromEntries(Object.entries(toute).map(([d, l]) => [d, l.filter((s) => !estCourt(s.media))])) : toute),
+    [toute, sansCourts],
+  );
   const titlePref = useTitlePref();
   const clickTarget = useClickTarget();
   const { t, i18n } = useTranslation();

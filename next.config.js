@@ -82,26 +82,28 @@ const runtimeCaching = [
   },
   /* Les petites affiches de Ma liste au telephone (lib/mobile/affichesNettes.ts), gardees
      pour toute la liste : ~10 Ko chacune, servies par AniList, rien chez nous. `cors` :
-     une reponse opaque cacherait une erreur, gardee deux mois. */
+     une reponse opaque cacherait une erreur, gardee deux mois. `reload` : sans Origin, AniList
+     repond sans autorisation CORS ni `Vary` ; l'affiche deja vue dans une page restait 31 jours
+     dans le cache du navigateur et la notre etait refusee, donc cassee (26/12/2026). */
   {
     urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/small\/.*/i,
     handler: "CacheFirst",
     options: {
       cacheName: "affiches-liste",
       expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
-      fetchOptions: { mode: "cors", credentials: "omit" },
+      fetchOptions: { mode: "cors", credentials: "omit", cache: "reload" },
       cacheableResponse: { statuses: [200] },
     },
   },
   /* Les images AniList DEJA VUES, gardees sur l'appareil (26/12/2026, Luc). Rien n'est
-     telecharge d'avance ; les plus anciennes partent d'abord. ~40 Mo et ~25 Mo au plus. */
+     telecharge d'avance ; les plus anciennes partent d'abord. `reload` : voir `affiches-liste`. ~40 Mo et ~25 Mo au plus. */
   {
     urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/(?:medium|large)\/.*/i,
     handler: "CacheFirst",
     options: {
       cacheName: "affiches-vues",
       expiration: { maxEntries: 400, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
-      fetchOptions: { mode: "cors", credentials: "omit" },
+      fetchOptions: { mode: "cors", credentials: "omit", cache: "reload" },
       cacheableResponse: { statuses: [200] },
     },
   },
@@ -111,7 +113,7 @@ const runtimeCaching = [
     options: {
       cacheName: "bannieres-vues",
       expiration: { maxEntries: 100, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
-      fetchOptions: { mode: "cors", credentials: "omit" },
+      fetchOptions: { mode: "cors", credentials: "omit", cache: "reload" },
       cacheableResponse: { statuses: [200] },
     },
   },

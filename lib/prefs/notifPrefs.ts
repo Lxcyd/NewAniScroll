@@ -4,6 +4,7 @@
  * alertes du systeme, au contraire, se fait appareil par appareil (lib/notifications/push).
  */
 import { useEffect, useState } from "react";
+import type { LangueAlerte } from "@/lib/notifications/regles";
 import type { Genre } from "@/lib/notifications/types";
 
 export type NotifPrefs = {
@@ -23,6 +24,8 @@ export type NotifPrefs = {
   resume: boolean;
   /** « Regardee recemment », en jours ; 0 = toujours. */
   recentDays: number;
+  /** « Langue qui me previent » : la sortie VOSTFR (a la diffusion), la VF (chez un lecteur), les deux. */
+  langue: LangueAlerte;
 };
 
 export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
@@ -35,12 +38,13 @@ export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
   oldSequel: false,
   resume: false,
   recentDays: 30,
+  langue: "vostfr",
 };
 /** Le curseur va de 1 a 90 jours, puis « toujours » ; la case accepte jusqu'a un an. */
 export const RECENT_CURSEUR = 90;
 export const RECENT_MAX = 365;
 
-const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays">>> = {
+const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays" | "langue">>> = {
   episode: "newEpisode",
   "episode-vf": "newEpisode",
   finale: "newEpisode",
@@ -57,7 +61,7 @@ const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays">>> = {
   "ami-invite": "friends",
   reprendre: "resume",
 };
-export function genreVoulu(g: Genre, p: NotifPrefs): boolean {
+export function genreVoulu(g: Genre, p: Omit<NotifPrefs, "langue">): boolean {
   const k = PREF_DE[g];
   return !k || p[k];
 }

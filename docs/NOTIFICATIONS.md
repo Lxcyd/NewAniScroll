@@ -12,11 +12,16 @@ Règles pures dans [regles.ts](../lib/notifications/regles.ts), testées par
 | Alerte | D'office |
 | --- | --- |
 | Nouvel épisode d'une série regardée depuis moins de 30 jours (de 1 à 365, ou toujours) | oui |
+| Le même, **en VF** (« Langue qui me prévient » : VOSTFR, VF ou les deux) | non |
 | Suite **sortie** d'un animé terminé, depuis moins de 60 jours | oui |
 | Un animé « À voir » commence | oui |
 | Saison complète, il reste des épisodes | oui |
 | Demande d'ami reçue ou acceptée | oui |
 | Suite annoncée, ancienne suite, « À reprendre » | non |
+
+**VF** = l'épisode est arrivé en VF chez un de nos lecteurs, donc avec le retard de nos copies (elles sont relues
+toutes les 3 h par la tâche GitHub, toutes les 6 h par la cloche). Le premier regard note l'existant sans prévenir ;
+une base muette n'affirme rien (`suisVf`, `vfNeuves`). Un rappel posé à la main sonne toujours.
 
 « Regardée » = la date du dernier épisode vu, pas celle d'un import ou d'une synchro.
 
@@ -175,7 +180,7 @@ App **déjà lancée**, iOS la remet à l'écran sans prévenir personne (WebKit
 ## Reste à faire
 
 Épisode réellement disponible dans la langue choisie, heures calmes 23 h – 8 h, 5 alertes par jour au
-plus, résumé du soir, réglage par animé, invitations d'amis, VF, reports.
+plus, résumé du soir, réglage par animé, invitations d'amis, reports.
 
 ## Le chemin d'un push
 
@@ -199,6 +204,7 @@ Les textes sont tous dans [textes.ts](../lib/notifications/textes.ts), les types
 | Variable | Rôle |
 | --- | --- |
 | `TURSO_NOTIFS_URL`, `TURSO_NOTIFS_TOKEN` | la base ; absentes, le panneau dit « pas encore disponibles » |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | nos copies de lecteurs, lues par `rappels.yml` pour la VF ; absentes, pas d'alerte VF site fermé |
 | `NEXT_PUBLIC_VAPID_KEY` | clé publique, lue **à la compilation** |
 | `VAPID_PRIVATE_KEY` | clé privée ; **la changer désabonne tout le monde** |
 

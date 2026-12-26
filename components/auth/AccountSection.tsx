@@ -19,6 +19,7 @@ import dynamic from "next/dynamic";
 import { notify } from "@/lib/notifications/noticeStore";
 import { guestTag, useGuestIdentity } from "@/lib/prefs/guestIdentity";
 import { pickAvatar } from "@/lib/auth/avatar";
+import ReglagesCommuns from "./ReglagesCommuns";
 import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import EmailCodeField from "./EmailCodeField";
 import AppareilsConnectes from "./AppareilsConnectes";
@@ -427,6 +428,8 @@ function AccountPanel({
             </button>
           </Row>
         )}
+
+        <ReglagesCommuns />
 
         <Row title={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
           <button

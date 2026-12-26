@@ -1562,8 +1562,7 @@ body[data-fiche-tabs] {
   }
 }
 
-.as-gest-jump,
-.as-gest-scrub {
+.as-gest-jump {
   position: absolute;
   z-index: 60;
   pointer-events: none;
@@ -1616,19 +1615,6 @@ body[data-fiche-tabs] {
 }
 .as-touch-player[data-saut] .vds-captions {
   transform: none !important;
-}
-.as-gest-scrub {
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-}
-.as-gest-scrub b {
-  font-size: 34px;
-  line-height: 1.1;
-}
-.as-gest-scrub span {
-  margin-top: 2px;
-  font-size: 15px;
-  opacity: 0.8;
 }
 @keyframes as-gest-in {
   0% { opacity: 0; }

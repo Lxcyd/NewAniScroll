@@ -6,6 +6,12 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 (4) — Pause en quittant l'onglet, plus de glissement pour avancer
+
+- **Glisser de côté ne fait plus rien** (Luc). Le blocage de Vidstack reste (`cote || pinch`) : sans lui, son propre geste revient.
+- **« Pause quand tu quittes l'onglet »**, éteint d'office. Rien en image dans l'image ni dans un groupe. Allumé, il coupe
+  l'image dans l'image automatique : les deux se contredisent.
+
 ## 2026-12-26 (3) — Télé : sous-titres, aperçu synchronisé, position gardée, écran de pause
 
 Mesuré sur le Chromecast 2 de Luc, depuis le vrai site.

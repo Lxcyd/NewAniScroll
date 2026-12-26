@@ -28,7 +28,7 @@ import BoutonPlein from "@/components/notifications/BoutonPlein";
 import { RECENT_CURSEUR, RECENT_MAX, useNotifPrefs, setNotifPrefs } from "@/lib/prefs/notifPrefs";
 import { useBadgeAnnonce, setBadgeAnnonce } from "@/lib/prefs/badgePrefs";
 import { useClickTarget, setClickTarget, ClickTarget } from "@/lib/prefs/clickTarget";
-import { useHideSpoilers, setHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { useHideSpoilers, setHideSpoilers, setPorteeSpoilers, usePorteeSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useShowAdult, setShowAdult } from "@/lib/prefs/adultPrefs";
 import {
   usePreviewPrefs,
@@ -72,6 +72,8 @@ import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
 import { usePageBack } from "@/components/fiche/PageCloseButton";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Toggle from "@/components/shared/Toggle";
+import { setSansCourts, useSansCourts } from "@/lib/prefs/programmePrefs";
 import AccountSection from "@/components/auth/AccountSection";
 import ColorPicker from "@/components/shared/ColorPicker";
 import { useSession, signIn, signOut } from "next-auth/react";
@@ -154,55 +156,6 @@ function SegmentedPicker<T extends string>({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-/* A labelled on/off switch used by the AniList sync section. `disabled` greys
-   it out (master toggle off) while preserving its current visual state. */
-function Toggle({
-  checked,
-  onChange,
-  label,
-  desc,
-  disabled = false,
-  id,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-  desc?: string;
-  disabled?: boolean;
-  /** Ancre `?focus=<id>` : la page y defile et la met en evidence. */
-  id?: string;
-}) {
-  return (
-    <div
-      id={id ? `setting-${id}` : undefined}
-      className={`flex items-start justify-between gap-4 py-3 ${id ? "-mx-3 rounded-xl px-3" : ""} ${
-        disabled ? "opacity-40" : ""
-      }`}
-    >
-      <div className="min-w-0">
-        <div className="text-sm font-medium">{label}</div>
-        {desc && <div className="text-white/50 text-xs mt-0.5">{desc}</div>}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        disabled={disabled}
-        onClick={() => !disabled && onChange(!checked)}
-        className={`relative shrink-0 w-11 h-6 rounded-full transition-colors ${
-          checked ? "bg-action" : "bg-white/15"
-        } ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
-            checked ? "translate-x-5" : "translate-x-0"
-          }`}
-        />
-      </button>
     </div>
   );
 }
@@ -398,6 +351,8 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
   const badgeAnnonce = useBadgeAnnonce();
   const clickTarget = useClickTarget();
   const hideSpoilers = useHideSpoilers();
+  const porteeSpoilers = usePorteeSpoilers();
+  const sansCourts = useSansCourts();
   const showAdult = useShowAdult();
   const previewPrefs = usePreviewPrefs();
   const serverPref = useServerPref();
@@ -895,6 +850,28 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                 checked={hideSpoilers}
                 onChange={setHideSpoilers}
               />
+              {hideSpoilers && (
+                <div className="flex items-center justify-between gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{t("settings.browsing.portee")}</div>
+                    <div className="mt-0.5 text-xs text-white/50">{t("settings.browsing.porteeDesc")}</div>
+                  </div>
+                  <SegmentedPicker
+                    value={porteeSpoilers}
+                    onChange={setPorteeSpoilers}
+                    options={[
+                      { value: "tous", label: t("settings.browsing.porteeTous") },
+                      { value: "nonvus", label: t("settings.browsing.porteeNonvus") },
+                    ]}
+                  />
+                </div>
+              )}
+              <Toggle
+                label={t("settings.browsing.sansCourts")}
+                desc={t("settings.browsing.sansCourtsDesc")}
+                checked={sansCourts}
+                onChange={setSansCourts}
+              />
               <Toggle
                 id="showAdult"
                 label={t("settings.browsing.showAdult")}
@@ -957,6 +934,12 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                 desc={t("settings.player.rateOnCompleteDesc")}
                 checked={playerPrefs.rateOnComplete}
                 onChange={(v) => setPlayerPrefs({ rateOnComplete: v })}
+              />
+              <Toggle
+                label={t("settings.player.pauseHidden")}
+                desc={t("settings.player.pauseHiddenDesc")}
+                checked={playerPrefs.pauseHidden}
+                onChange={(v) => setPlayerPrefs({ pauseHidden: v })}
               />
               <Toggle
                 label={t("settings.player.forceMaxQuality")}
@@ -1144,6 +1127,23 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
                     checked={notifPrefs[k]}
                     onChange={(v) => setNotifPrefs({ [k]: v })}
                   />
+                  {k === "newEpisode" && notifPrefs.newEpisode && (
+                    <div data-langue-alerte="" className="flex items-center justify-between gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{t("settings.notif.langue")}</div>
+                    <div className="mt-0.5 text-xs text-white/50">{t("settings.notif.langueDesc")}</div>
+                  </div>
+                  <SegmentedPicker
+                    value={notifPrefs.langue}
+                    onChange={(langue) => setNotifPrefs({ langue })}
+                    options={[
+                      { value: "vostfr", label: "VOSTFR" },
+                      { value: "vf", label: "VF" },
+                      { value: "deux", label: t("settings.notif.langueDeux") },
+                    ]}
+                  />
+                </div>
+                  )}
                   {k === "newEpisode" && notifPrefs.newEpisode && (
                     <div className="py-3" data-recent="">
                       <div className="flex items-center gap-4">

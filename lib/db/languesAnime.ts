@@ -4,6 +4,8 @@
  *
  * `eps` : les episodes connus en VF. null = une VF existe d'apres le catalogue des doublages
  * (MyDubList, par anime entier, juste a ~98 %), sans savoir lesquels.
+ * `vo` : une de nos copies a la version originale. false = on n'a que la VF ; null = aucune copie,
+ * on ne sait pas.
  *
  * Coute les lignes des copies de cet anime ; seule anizone en a une par episode. Au bord 6 h.
  */
@@ -12,7 +14,7 @@ import { getDubbedMalIds } from "./dubCatalog";
 import { FREMBED_RETIRES, frembedPeutAvoir } from "./frembedCatalog";
 import { getTursoClient } from "./turso";
 
-export type LanguesAnime = { vf: boolean; eps: number[] | null; /** Minutes par episode (indice = numero), relevees chez un lecteur de cette langue. */ min?: { vo: (number | null)[]; vf: (number | null)[] } };
+export type LanguesAnime = { vf: boolean; vo: boolean | null; eps: number[] | null; /** Minutes par episode (indice = numero), relevees chez un lecteur de cette langue. */ min?: { vo: (number | null)[]; vf: (number | null)[] } };
 
 /* `+` et CROSS JOIN : cf. carteLecteurs (sans eux, 9 222 lignes). */
 const SQL_AS = `
@@ -21,13 +23,14 @@ SELECT p.ep_offset off, p.season_dir dir, a.langue, a.liens
  WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'`;
 /* La fiche anime-sama copiee sans aucun panneau VF : elle n'en a pas. */
 const SQL_AS_VF = `
-SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf
+SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf,
+       SUM(a.langue = 'vostfr' AND a.dossier = p.season_dir AND a.nb_ep > 0) vo
   FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
  WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`;
 const SQL_VA = `
-SELECT p.ep_offset off, v.episodes
+SELECT p.lang, p.ep_offset off, v.episodes
   FROM player_map p CROSS JOIN va_page v ON v.slug = p.slug
- WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified' AND +p.lang = 'vf'`;
+ WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified'`;
 const SQL_AZ = `
 SELECT ep, json_extract(data, '$.son') son FROM anizone_ep
  WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?)`;
@@ -57,7 +60,7 @@ export function episodesVf(as: any[], va: any[], az: any[], fr: any[]): number[]
       if (Array.isArray(liens) && liens.some((l) => /ansembed\.|\/aslien\//i.test(String(l?.[0])) && l[1] !== "mort")) ajoute(Number(n) - Number(r.off));
   }
   for (const r of va)
-    for (const [n, l] of Object.entries<any>(json(r.episodes) || {})) if (l?.[1] && l[2] !== "mort") ajoute(Number(n) - Number(r.off));
+    if (r.lang === "vf") for (const [n, l] of Object.entries<any>(json(r.episodes) || {})) if (l?.[1] && l[2] !== "mort") ajoute(Number(n) - Number(r.off));
   for (const r of az) if (json(r.son)?.includes?.("fr")) ajoute(Number(r.ep));
   for (const r of fr) {
     const s = json(r.data)?.streams?.[0];
@@ -65,6 +68,37 @@ export function episodesVf(as: any[], va: any[], az: any[], fr: any[]): number[]
     if (s && (!master || frembedCarriesAudio(master, "", "fr"))) ajoute(Number(r.ep));
   }
   return Array.from(eps).sort((a, b) => a - b);
+}
+
+/** Une copie a-t-elle la version originale ? null : aucune copie de ce titre. */
+export function aLaVo(asVo: { n: number; vo: number }, va: any[], az: any[], fr: any[]): boolean | null {
+  if (asVo.vo > 0) return true;
+  if (va.some((r) => r.lang !== "vf" && Object.values<any>(json(r.episodes) || {}).some((l) => l?.[1] && l[2] !== "mort"))) return true;
+  if (az.some((r) => json(r.son)?.includes?.("ja"))) return true;
+  const vo = fr.some((r) => {
+    const s = json(r.data)?.streams?.[0];
+    const master = s?.manifestes?.[s.url];
+    return master && frembedCarriesAudio(master, "", "ja");
+  });
+  return vo ? true : asVo.n || va.length || az.length || fr.length ? false : null;
+}
+
+/** Le dernier episode en VF de chaque anime (0 = aucun), pour les notifications. Absent : base muette. */
+export async function derniersVf(ids: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  const db = getTursoClient();
+  if (!db) return out;
+  for (let i = 0; i < ids.length; i += 8)
+    await Promise.all(
+      ids.slice(i, i + 8).map(async (id) => {
+        const r = await db.batch([SQL_AS, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [id] })), "read").catch(() => null);
+        if (!r) return;
+        const [as, va, az, fr] = r;
+        const eps = episodesVf(as.rows as any[], va.rows as any[], az.rows as any[], FREMBED_RETIRES.has(id) ? [] : (fr.rows as any[]));
+        out.set(id, eps[eps.length - 1] ?? 0);
+      }),
+    );
+  return out;
 }
 
 export function minutesDe(lignes: any[]): LanguesAnime["min"] {
@@ -81,7 +115,7 @@ export function minutesDe(lignes: any[]): LanguesAnime["min"] {
 }
 
 /** null : base muette, ne rien retenir. */
-export async function languesAnime(aniId: number, idMal: number): Promise<LanguesAnime | null> {
+export async function languesAnime(aniId: number, idMal: number, avecDurees = true): Promise<LanguesAnime | null> {
   const db = getTursoClient();
   if (!db) return null;
   try {
@@ -89,13 +123,15 @@ export async function languesAnime(aniId: number, idMal: number): Promise<Langue
       db.batch([SQL_AS, SQL_AS_VF, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [aniId] })), "read"),
       idMal ? getDubbedMalIds("french") : new Set<number>(),
       frembedPeutAvoir(aniId).catch(() => true),
-      idMal ? db.execute({ sql: SQL_MIN, args: [idMal] }).catch(() => null) : null,
+      idMal && avecDurees ? db.execute({ sql: SQL_MIN, args: [idMal] }).catch(() => null) : null,
     ]);
-    const eps = episodesVf(as.rows as any[], va.rows as any[], az.rows as any[], FREMBED_RETIRES.has(aniId) ? [] : (fr.rows as any[]));
+    const frs = FREMBED_RETIRES.has(aniId) ? [] : (fr.rows as any[]);
+    const eps = episodesVf(as.rows as any[], va.rows as any[], az.rows as any[], frs);
+    const vo = aLaVo({ n: Number(asVf.rows[0]?.n) || 0, vo: Number(asVf.rows[0]?.vo) || 0 }, va.rows as any[], az.rows as any[], frs);
     const min = minutesDe(durees?.rows ?? []);
-    if (eps.length) return { vf: true, eps, min };
+    if (eps.length) return { vf: true, vo, eps, min };
     const sans = Number(asVf.rows[0]?.n) > 0 && !Number(asVf.rows[0]?.vf) && !frembed;
-    return { vf: !sans && doubles.has(idMal), eps: null, min };
+    return { vf: !sans && doubles.has(idMal), vo, eps: null, min };
   } catch (e: any) {
     console.warn("[langues]", e?.message);
     return null;

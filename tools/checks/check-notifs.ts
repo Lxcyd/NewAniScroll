@@ -1,7 +1,7 @@
 // CE QUE LA CLOCHE SIGNALE (lib/notifications/regles.ts).
 //   npx tsx tools/checks/check-notifs.ts        (aucun reseau, aucune base)
 import assert from "node:assert/strict";
-import { cleEpisode, doublons, faits, perimees, sansRedite, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
+import { cleEpisode, doublons, faits, perimees, sansRedite, suisVf, vfNeuves, type Entree, type Fiche, type Suite, type Suivi } from "@/lib/notifications/regles";
 import { lisAdresse, sansAdresse } from "@/lib/notifications/adresseAppui";
 import { adresseDe, chargeDe, gestes, lienDe, mots, pageDe } from "@/lib/notifications/textes";
 import { corpsDe } from "@/lib/notifications/envoi";
@@ -40,6 +40,30 @@ est(cles({ l: [e(1, "CURRENT", 4)], f: [[1, air(8)]] }), ["episode:1:retard"], "
 est(cles({ l: [e(1, "CURRENT", 4)], f: [[1, air(9)]] }), ["episode:1:retard"], "et la meme la semaine suivante");
 est(cles({ l: [e(1, "CURRENT", 7)], f: [[1, air(null)]] }), [], "diffusion inconnue");
 est(cles({ l: [e(1, "PAUSED", 7)], f: [[1, air(8)]] }), [], "en pause");
+
+/* « Langue qui me previent » */
+{
+  const vf = (langue: NotifPrefs["langue"], neuves: [number, number][], vus = 7, r: Partial<NotifPrefs> = {}, jours = 1) =>
+    faits({ entrees: [e(1, "CURRENT", vus, jours)], suivis: [], fiches: new Map([[1, air(8)]]), suites: new Map(), vf: new Map(neuves), reglages: { ...D, langue, ...r }, maintenant: T }).map((x) => x.cle);
+  est(D.langue, "vostfr", "VOSTFR d'office");
+  est(vf("vostfr", [[1, 8]]), ["episode:1:8"], "VOSTFR : la VF ne dit rien");
+  est(vf("vf", []), [], "VF seule : la diffusion ne dit rien");
+  est(vf("vf", [[1, 8]]), ["vf:1:8"], "VF seule");
+  est(vf("deux", [[1, 8]]), ["episode:1:8", "vf:1:8"], "les deux");
+  est(vf("vf", [[1, 7]]), [], "VF d'un episode deja vu");
+  est(vf("vf", [[1, 8]], 2), ["vf:1:retard"], "loin derriere : une seule carte");
+  est(vf("vf", [[1, 8]], 7, { newEpisode: false }), [], "nouveaux episodes eteints");
+  est(vf("vf", [[1, 8]], 7, {}, 31), [], "plus regardee depuis 31 jours");
+  const a = suisVf({}, new Map([[1, 5], [2, 0]]), T);
+  est([...vfNeuves(a, T)], [], "premier regard : muet");
+  est([...vfNeuves(suisVf(a, new Map(), T + 1), T + 1)], [], "base muette : rien n'est affirme");
+  const b = suisVf(a, new Map([[1, 6], [2, 1]]), T + J);
+  est([...vfNeuves(b, T + J)], [[1, 6], [2, 1]], "arrivees depuis, meme la toute premiere VF");
+  est([...vfNeuves(suisVf(b, new Map([[1, 4]]), T + 2 * J), T + 2 * J)].find((x) => x[0] === 1), [1, 6], "une copie qui perd un episode ne le refait pas arriver");
+  est([...vfNeuves(b, T + 16 * J)], [], "16 jours : plus une nouvelle");
+  const n8 = faits({ entrees: [e(1, "CURRENT", 7)], suivis: [], fiches: new Map(), suites: new Map(), vf: new Map([[1, 8]]), reglages: { ...D, langue: "vf" }, maintenant: T });
+  est(perimees(n8, [], [e(1, "CURRENT", 8)]), ["vf:1:8"], "vu : la carte s'en va");
+}
 
 /* « Ajouter un rappel » : un episode, une notification */
 const rap = (sortLe: number | null, ep = 8): Suivi => ({ ep, sortLe, oeuvre: o(1) });

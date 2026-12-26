@@ -6,6 +6,18 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Recherche : langues et affiches cassées ; formats courts, spoilers « pas encore vus »
+
+- **Affiches cassées** : AniList répond sans autorisation CORS à une image chargée normalement, et sans `Vary`. Le
+  navigateur garde cette copie 31 jours ; le service worker la redemandait en CORS et échouait. Donc cassé seulement pour
+  les animés déjà vus. `cache: "reload"` dans la règle `affiches-liste`. **Leçon** : toute règle du service worker qui
+  demande en CORS une image aussi affichée par la page a ce piège
+  (`affiches-vues` et `bannieres-vues`, posées le même jour, l'avaient) ; `check-sw.mjs` le refuse.
+- **Langues** : « VOSTFR », « VF », ou les deux, seulement ce que nos copies de lecteurs contiennent, sinon rien. Plus de
+  « Sub » nulle part. Une requête par recherche (`langues?ids=`, 16 au plus), gardée 6 h dans Redis : la cloche s'en sert
+  pour la VF, 24 h l'auraient trop retardée.
+- **Formats courts** (< 15 min) cachés du programme sur demande ; durée inconnue : gardé. Clé Redis `new_schedule:v2`.
+
 ## 2026-12-26 — Paramètres : grand ménage
 
 Luc : trop de réglages inutiles, et des boutons de mise au point. Ne pas les remettre.

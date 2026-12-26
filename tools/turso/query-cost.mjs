@@ -246,14 +246,25 @@ const CASES = [
     max: 50,
   },
   {
-    name: "langues d'un anime (fiche) : voir-anime VF",
+    name: "langues d'un anime (fiche) : voir-anime",
     db: "cache",
-    source: ["lib/db/languesAnime.ts", "+p.source = 'voiranime' AND +p.status = 'verified' AND +p.lang = 'vf'"],
-    sql: `SELECT p.ep_offset off, v.episodes
+    source: ["lib/db/languesAnime.ts", "SELECT p.lang, p.ep_offset off, v.episodes"],
+    sql: `SELECT p.lang, p.ep_offset off, v.episodes
   FROM player_map p CROSS JOIN va_page v ON v.slug = p.slug
- WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified' AND +p.lang = 'vf'`,
+ WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified'`,
     args: [ONE],
     max: 50,
+  },
+  {
+    name: "langues d'un anime (recherche) : anime-sama, VF et VOSTFR",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SUM(a.langue = 'vostfr' AND a.dossier = p.season_dir AND a.nb_ep > 0) vo"],
+    sql: `SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf,
+       SUM(a.langue = 'vostfr' AND a.dossier = p.season_dir AND a.nb_ep > 0) vo
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`,
+    args: [ONE],
+    max: 100,
   },
   {
     // One Piece : le plus long, une ligne par episode.

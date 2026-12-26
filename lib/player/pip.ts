@@ -94,6 +94,8 @@ export function useAutoPip(el: HTMLElement | null, enabled: boolean) {
     document.addEventListener("visibilitychange", change);
     return () => {
       el.removeEventListener("loadedmetadata", mark, true);
+      const v = video() as (HTMLVideoElement & { autoPictureInPicture?: boolean }) | null;
+      if (v) v.autoPictureInPicture = false;
       document.removeEventListener("visibilitychange", change);
       try {
         session?.setActionHandler("enterpictureinpicture" as MediaSessionAction, null);

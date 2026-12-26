@@ -10,6 +10,7 @@ import { join } from "node:path";
 const dossier = mkdtempSync(join(tmpdir(), "alertes-"));
 process.env.TURSO_NOTIFS_URL = `file:${join(dossier, "n.db")}`;
 delete process.env.TURSO_NOTIFS_TOKEN;
+delete process.env.TURSO_DATABASE_URL; // la VF est simulee : jamais la vraie base
 
 (async () => {
   const { notifsDb } = await import("@/lib/db/turso-notifs");
@@ -31,10 +32,13 @@ delete process.env.TURSO_NOTIFS_TOKEN;
   const d = (ms: number) => { const x = new Date(ms); return { year: x.getUTCFullYear(), month: x.getUTCMonth() + 1, day: x.getUTCDate() }; };
   const media = (id: number, x: object = {}) => ({ id, status: "RELEASING", episodes: 12, title: { romaji: `Anime ${id}` }, coverImage: {}, startDate: d(T - 90 * J), nextAiringEpisode: { episode: 6, airingAt: Math.floor((T + H) / 1000) }, relations: { edges: [] }, ...x });
   let monde: Record<number, any> = {};
+  let vf: [number, number][] = [];
+  let vfLus: number[][] = [];
   const passe = async (quand: number, muet = false) => {
     envois = [];
+    vfLus = [];
     demandes = [];
-    return envoieSuivis({ maintenant: quand, pause: 0, envoie, anilist: async (ids) => (demandes.push(ids), muet ? null : ids.flatMap((i) => (monde[i] ? [monde[i]] : []))) });
+    return envoieSuivis({ maintenant: quand, pause: 0, envoie, vf: async (ids) => (vfLus.push(ids), new Map(vf.filter(([i]) => ids.includes(i)))), anilist: async (ids) => (demandes.push(ids), muet ? null : ids.flatMap((i) => (monde[i] ? [monde[i]] : []))) });
   };
   const suivi = (u: string, liste: object, reglages: object = {}) => rangeSuivi(u, { pref: "romaji", reglages: { ...DEFAULT_NOTIF_PREFS, ...reglages }, liste });
   const vu = Math.floor((T - 2 * J) / 1000);
@@ -98,6 +102,25 @@ delete process.env.TURSO_NOTIFS_TOKEN;
   await suivi("f", Object.fromEntries([100, 101, 102, 103, 104].map((i) => [i, [0, 4, vu]])));
   await passe(T);
   est(envois.map((e) => [e.titre, e.tag]), [["5 nouveautés", "groupe"]], "cinq d'un coup : une alerte");
+
+  /* La VF, site ferme. */
+  est(vfLus, [], "personne ne demande la VF : la base du cache n'est pas lue");
+  await appareil("v", "v-tel");
+  await suivi("v", { 20: [0, 5, vu], 21: [1, 0, vu] }, { langue: "vf" });
+  monde[20] = media(20, { nextAiringEpisode: { episode: 8, airingAt: Math.floor((T + 5 * J) / 1000) } });
+  vf = [[20, 6]];
+  await passe(T);
+  est([vfLus, envois.filter((e) => e.c === "v-tel")], [[[20]], []], "premier regard : muet, et la diffusion VOSTFR ne sonne pas");
+  vf = [[20, 7]];
+  await passe(T + H);
+  est([vfLus, envois.filter((e) => e.c === "v-tel")], [[], []], "relu toutes les 3 h seulement");
+  await passe(T + 4 * H);
+  est(envois.filter((e) => e.c === "v-tel").map((e: any) => e.cle), ["vf:20:7"], "l'episode arrive en VF");
+  await passe(T + 8 * H);
+  est(envois.filter((e) => e.c === "v-tel"), [], "une seule fois");
+  vf = [];
+  await passe(T + 12 * H);
+  est(envois.filter((e) => e.c === "v-tel"), [], "base muette : rien");
 
   /* La page, les amis, les essais. */
   await rangeBoite("d", [{ cle: "episode:7:1", n: { genre: "episode", creeLe: T, ep: 1, oeuvre: { id: 7, titre: { romaji: "Page" } } } }]);

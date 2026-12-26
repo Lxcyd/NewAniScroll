@@ -6,15 +6,10 @@ import { isPlayerFullscreen, setPlayerFullscreen, subscribePlayerFullscreen, tog
 import { cadreZoom, poseZoom, recaleZoom, REPOS, zoomVu, type Cadre } from "./zoomPlein";
 
 /** Ce que le geste en cours affiche par-dessus la video. */
-export type GestureHint =
-  | { kind: "jump"; side: -1 | 1; total: number; key: number }
-  | { kind: "scrub"; time: number; delta: number }
-  | null;
+export type GestureHint = { kind: "jump"; side: -1 | 1; total: number; key: number } | null;
 
 const DOUBLE_MS = 230;
 const CHAIN_MS = 650;
-/** Le bord gauche appartient au geste retour de Safari. */
-const EDGE = 26;
 /** Les commandes restent, le temps d'atteindre un bouton. */
 const IDLE_MS = 3500;
 /** Ce qui se touche pour lui-meme : la barre, les menus, les boutons. */
@@ -27,7 +22,7 @@ const OWN_2 = ".as-menu-veil,input,textarea,iframe,[role=slider],.vds-slider,.vd
  *  - appui : montre ou cache les commandes ;
  *  - double appui a gauche ou a droite : recule ou avance du pas choisi dans les
  *    parametres (`seekStep`), chaque appui de plus en ajoute ; au centre : plein ecran ;
- *  - glisser a l'horizontale : avance ou recule, applique au relachement ;
+ *  - glisser de cote : rien (26/12/2026, Luc) ;
  *  - plein ecran : tirer vers le bas en sort, pincer remplit l'ecran, sous les doigts.
  *
  * Remplace les gestes de Vidstack (caches par `.as-touch-player`, mobile.css) : les siens partaient EN PLUS
@@ -45,12 +40,10 @@ export function usePlayerGestures(
 
   useEffect(() => {
     if (!el || !enabled) return;
-    let mode: "idle" | "undecided" | "scrub" | "pull" | "pinch" = "idle";
+    let mode: "idle" | "undecided" | "pull" | "pinch" = "idle";
     let x0 = 0;
     let y0 = 0;
     let t0 = 0;
-    let from = 0;
-    let to = 0;
     let pull = 0;
     let ecart0 = 1; // entre les deux doigts, au depart
     let spread = 1; // et ce qu'il est devenu
@@ -146,15 +139,10 @@ export function usePlayerGestures(
     taille.observe(el);
     el.addEventListener("loadedmetadata", recale, true);
 
-    /** Un doigt de plus change de geste : l'ancien ne laisse rien derriere lui. Sans ca,
-     *  l'heure visee par un glissement restait a l'ecran apres un zoom (26/12/2026). */
+    /** Un doigt de plus change de geste : l'ancien ne laisse rien derriere lui. */
     const abandonne = () => {
       if (mode === "idle") return;
       if (mode === "pinch") lache();
-      if (mode === "scrub") {
-        window.clearTimeout(hide);
-        setHint(null);
-      }
       if (mode === "pull") settle();
       parle();
       mode = "idle";
@@ -197,34 +185,19 @@ export function usePlayerGestures(
       const dy = p.clientY - y0;
       if (mode === "undecided") {
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        const v = video();
-        if (Math.abs(dx) > Math.abs(dy) * 1.4 && x0 > EDGE && v && Number.isFinite(v.duration) && !isBlocked.current()) {
-          mode = "scrub";
-          x0 = p.clientX;
-          from = to = v.currentTime;
-        } else if (isPlayerFullscreen() && dy > Math.abs(dx)) {
+        if (isPlayerFullscreen() && dy > Math.abs(dx)) {
           mode = "pull";
           y0 = p.clientY;
         } else {
           parle();
-          return void (mode = "idle"); // la page defile
+          return void (mode = "idle"); // la page defile ; de cote, rien
         }
         window.clearTimeout(tap);
         parle();
       }
       if (e.cancelable) e.preventDefault();
-      if (mode === "scrub") {
-        const v = video();
-        if (!v) return;
-        // Toute la largeur vaut un huitieme de l'episode, entre 1 et 5 minutes.
-        const span = Math.max(60, Math.min(300, v.duration / 8));
-        to = Math.max(0, Math.min(v.duration - 1, from + ((p.clientX - x0) / el.clientWidth) * span));
-        window.clearTimeout(hide);
-        setHint({ kind: "scrub", time: to, delta: to - from });
-      } else {
-        pull = Math.max(0, p.clientY - y0);
-        el.style.transform = `translate3d(0,${pull * 0.6}px,0) scale(${1 - Math.min(0.12, pull / 2400)})`;
-      }
+      pull = Math.max(0, p.clientY - y0);
+      el.style.transform = `translate3d(0,${pull * 0.6}px,0) scale(${1 - Math.min(0.12, pull / 2400)})`;
     };
     /* La barre de Vidstack ecoute AUSSI l'image : 20 px de cote, et elle avance a sa facon,
        150 s plus loin a la fin d'un zoom (mesure le 26/12/2026). Elle ne recoit pas ces
@@ -233,7 +206,7 @@ export function usePlayerGestures(
       const p = e.touches[0];
       const cote = Math.abs(p.clientX - x0) > 20 && Math.abs(p.clientY - y0) <= 20;
       move(e);
-      if ((cote || mode === "scrub" || mode === "pinch") && (e.target as Element).closest?.("[data-media-provider]")) e.stopPropagation();
+      if ((cote || mode === "pinch") && (e.target as Element).closest?.("[data-media-provider]")) e.stopPropagation();
     };
     const settle = () => {
       if (!el.style.transform) return;
@@ -250,11 +223,6 @@ export function usePlayerGestures(
         return;
       }
       mode = "idle";
-      if (was === "scrub") {
-        if (e.type === "touchend") seek(to);
-        later(350);
-        return;
-      }
       if (was === "pull") {
         settle();
         if (e.type === "touchend" && pull > 90) setPlayerFullscreen(false);

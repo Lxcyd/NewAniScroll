@@ -3808,7 +3808,19 @@ export default function UniversalPlayer({
     return !!v && (!v.paused || v.played.length > 0);
   }, playerElState);
   useTouchMenus(isTouch);
-  useAutoPip(playerElState, isTouch);
+  /* « Pause quand tu quittes l'onglet » (26/12/2026, Luc). En capture : avant l'image dans l'image
+     automatique. Dans un groupe, la pause d'un seul arreterait tout le monde. */
+  const pauseCachee = playerPrefs.pauseHidden;
+  useAutoPip(playerElState, isTouch && !pauseCachee);
+  useEffect(() => {
+    if (!playerElState || !pauseCachee) return;
+    const cache = () => {
+      const v = playerElState.querySelector<HTMLVideoElement>("video");
+      if (document.visibilityState === "hidden" && v && !v.paused && !inPip(v) && !partyRef.current) v.pause();
+    };
+    document.addEventListener("visibilitychange", cache, true);
+    return () => document.removeEventListener("visibilitychange", cache, true);
+  }, [playerElState, pauseCachee]);
 
   // ── Click the time readout → copy the timestamped link ──
   // Same action as the `copyTimestamp` shortcut, on the one bit of chrome that

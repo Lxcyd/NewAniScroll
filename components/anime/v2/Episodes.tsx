@@ -14,7 +14,7 @@ import styles from "./styles.module.css";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
-import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { useCacheSpoiler } from "@/lib/prefs/spoilerPrefs";
 import { seasonName } from "@/lib/i18n/mediaLabel";
 import { infoHref, seasonSubtitle, slugifyTitle } from "./helpers";
 import {
@@ -27,6 +27,7 @@ import FilmsPanel from "./FilmsPanel";
 import { useFanarts } from "@/lib/hooks/useFanarts";
 import { getPrefetchedEpisodes, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { airedAhead, checkAiredAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
+import { peekLocalEntry } from "@/lib/list/localList";
 import { useTranslation } from "react-i18next";
 import { useLangueChoisie, useLangues } from "@/lib/watch/useLangues";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
@@ -275,8 +276,9 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
   /* Les langues de la saison affichee, et celle qu'on y ouvre (lib/watch/useLangues). */
   const langues = useLangues(activeSeasonId, activeSeasonId === info.id ? info.idMal : seasonList?.find((s) => s.id === activeSeasonId)?.idMal);
   const [langue, choisisLangue] = useLangueChoisie(activeSeasonId);
-  /* Ce qui s'ouvrira : sans VF, un episode part en Sub. */
-  const enVf = (n: number) => source.kind === "episodes" && langue === "vf" && !!langues?.vf && (langues.eps?.has(n) ?? true);
+  /* Ce qui s'ouvrira : sans VF, un episode part en VOSTFR. */
+  const seulementVf = !!langues?.vf && langues.vo === false;
+  const enVf = (n: number) => source.kind === "episodes" && (langue === "vf" || seulementVf) && !!langues?.vf && (langues.eps?.has(n) ?? true);
   const lang: LangueEp = { vf: enVf, minutes: (n) => (source.kind === "episodes" ? langues?.min?.[enVf(n) ? "vf" : "vo"][n] : null) };
 
   /* Which panel the main list area shows. The season selector drives the
@@ -541,7 +543,7 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
           )}
         </div>
 
-        {/* Right side: search + sub/dub + view modes. The SEARCH works for every
+        {/* Right side: search + language + view modes. The SEARCH works for every
             panel (episodes, films, OP-ED) — each filters its own list; the
             sub/dub toggle and view modes only make sense for the episode list. */}
         <div className="as-ep-tools" style={tStyles.epActions}>
@@ -576,8 +578,8 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
             />
           </div>
 
-          {/* La langue de cet anime, seulement s'il existe en VF. */}
-          {panel === "episodes" && langues?.vf && (
+          {/* La langue de cet anime, seulement s'il y a le choix. */}
+          {panel === "episodes" && langues?.vf && !seulementVf && (
             <span className="as-langue" role="group" aria-label={t("anime.detailLangues")} data-vf={langue === "vf" || undefined}>
               {(["vo", "vf"] as const).map((l) => (
                 <button key={l} type="button" aria-pressed={langue === l} data-langue={l} onClick={() => choisisLangue(l)}>
@@ -786,10 +788,12 @@ function classifyEp(
    *  `progress` and `info.nextAiringEpisode` belong to the page's
    *  anime, not the season being shown, so we suppress the watched
    *  / current / locked badges to avoid lying to the user. */
-  otherSeason: boolean = false
+  otherSeason: boolean = false,
+  activeAnimeId?: number,
 ) {
   if (otherSeason) {
-    return { watched: false, current: false, locked: false };
+    // `vu` ne sert qu'aux spoilers : la liste de l'appareil connait aussi les autres saisons.
+    return { watched: false, current: false, locked: false, vu: (peekLocalEntry(activeAnimeId ?? 0)?.progress ?? 0) >= ep.number };
   }
   const watched = progress >= ep.number;
   const current = progress === ep.number - 1;
@@ -803,7 +807,7 @@ function classifyEp(
   const borne =
     next != null ? Math.max(next, Math.min(airedAhead(info.id), next + 1) + 1) : null;
   const locked = borne != null && ep.number >= borne;
-  return { watched, current, locked };
+  return { watched, current, locked, vu: watched };
 }
 
 /* Season picker.
@@ -1215,12 +1219,14 @@ function EpisodeThumb({
   imagePool,
   current,
   locked,
+  vu,
 }: {
   ep: EpisodeRow;
   info: AniListInfoTypes;
   imagePool: string[];
   current: boolean;
   locked: boolean;
+  vu: boolean;
 }) {
   // Ordered list of URLs to try. Skip duplicates so we don't retry the
   // same broken url twice.
@@ -1249,7 +1255,7 @@ function EpisodeThumb({
 
   const [idx, setIdx] = useState(0);
   const src = sources[idx];
-  const hideSpoilers = useHideSpoilers();
+  const cache = useCacheSpoiler();
 
   return (
     <div style={tStyles.epThumb}>
@@ -1264,7 +1270,7 @@ function EpisodeThumb({
           style={{
             ...tStyles.epThumbBg,
             objectFit: "cover",
-            filter: hideSpoilers ? "blur(14px)" : undefined,
+            filter: cache(vu) ? "blur(14px)" : undefined,
           }}
           loading="lazy"
           decoding="async"
@@ -1341,7 +1347,7 @@ function DetailedList({
   maxHeight,
 }: ListProps) {
   const { t, i18n } = useTranslation();
-  const hideSpoilers = useHideSpoilers();
+  const cache = useCacheSpoiler();
   const { start, end, padTop, totalHeight } = useWindowedSlice(
     scrollTop,
     eps.length,
@@ -1352,7 +1358,7 @@ function DetailedList({
     <div style={{ height: totalHeight, position: "relative" }}>
       <div style={{ ...tStyles.epList, position: "absolute", top: padTop, left: 0, right: 0 }}>
         {eps.slice(start, end).map((ep) => {
-          const { watched, current, locked } = classifyEp(info, ep, progress, otherSeason);
+          const { watched, current, locked, vu } = classifyEp(info, ep, progress, otherSeason, activeAnimeId);
           const duree = lang.minutes(ep.number) || ep.duration;
           return (
             <Link
@@ -1379,6 +1385,7 @@ function DetailedList({
                 imagePool={imagePool}
                 current={current}
                 locked={locked}
+                vu={vu}
               />
               <div style={tStyles.epInfo}>
                 <div style={tStyles.epHead}>
@@ -1389,7 +1396,7 @@ function DetailedList({
                   {current && <span style={tStyles.currentTag}>● {t("anime.upNext")}</span>}
                   <KindTag kind={ep.kind} />
                 </div>
-                <div style={tStyles.epTitle}>{epTitle(ep, hideSpoilers)}</div>
+                <div style={tStyles.epTitle}>{epTitle(ep, cache(vu))}</div>
                 <div className="as-ep-meta" style={tStyles.epMeta}>
                   {duree && <span>{duree} min</span>}
                   {duree && <span style={tStyles.dotSep} />}
@@ -1421,7 +1428,7 @@ function CompactList({
   scrollTop,
   maxHeight,
 }: ListProps) {
-  const hideSpoilers = useHideSpoilers();
+  const cache = useCacheSpoiler();
   const { start, end, padTop, totalHeight } = useWindowedSlice(
     scrollTop,
     eps.length,
@@ -1432,7 +1439,7 @@ function CompactList({
     <div style={{ height: totalHeight, position: "relative" }}>
       <div style={{ ...tStyles.compactList, position: "absolute", top: padTop, left: 0, right: 0 }}>
         {eps.slice(start, end).map((ep) => {
-        const { watched, current, locked } = classifyEp(info, ep, progress, otherSeason);
+        const { watched, current, locked, vu } = classifyEp(info, ep, progress, otherSeason, activeAnimeId);
         return (
           <Link
             key={ep.number}
@@ -1453,8 +1460,8 @@ function CompactList({
             <span className="mono" style={tStyles.compactNum}>
               {String(ep.number).padStart(2, "0")}
             </span>
-            <span style={tStyles.compactTitle} title={epTitle(ep, hideSpoilers)}>
-              {epTitle(ep, hideSpoilers)}
+            <span style={tStyles.compactTitle} title={epTitle(ep, cache(vu))}>
+              {epTitle(ep, cache(vu))}
             </span>
             <KindTag kind={ep.kind} />
             {watched && <span style={tStyles.compactBadge}>✓</span>}
@@ -1501,7 +1508,7 @@ function GridView({
   maxHeight,
 }: ListProps) {
   const { t } = useTranslation();
-  const hideSpoilers = useHideSpoilers();
+  const cache = useCacheSpoiler();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [perRow, setPerRow] = useState(8);
   // Measure how many tiles fit per row from the actual container width so the
@@ -1527,7 +1534,7 @@ function GridView({
     <div ref={wrapRef} style={{ height: totalHeight, position: "relative" }}>
       <div style={{ ...tStyles.gridWrap, position: "absolute", top: padTop, left: 0, right: 0 }}>
       {eps.slice(start, end).map((ep) => {
-        const { watched, current, locked } = classifyEp(info, ep, progress, otherSeason);
+        const { watched, current, locked, vu } = classifyEp(info, ep, progress, otherSeason, activeAnimeId);
         return (
           <Link
             key={ep.number}
@@ -1557,7 +1564,7 @@ function GridView({
               pointerEvents: locked ? "none" : "auto",
             }}
             title={
-              epTitle(ep, hideSpoilers) +
+              epTitle(ep, cache(vu)) +
               (ep.kind ? ` · ${t(ep.kind === "filler" ? "anime.epFiller" : "anime.epRecap")}` : "")
             }
           >

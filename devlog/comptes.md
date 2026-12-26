@@ -7,6 +7,15 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Réglages communs, ou propres à l'appareil
+
+- Éteint, l'appareil n'envoie ni ne reçoit plus ses réglages d'affichage et de lecteur (`cloudSync.ts`, `D_APPAREIL`).
+  Liste, progression, badges, profil et notifications restent communs.
+- **Il partage quand même la ligne `prefs`** avec les notifications : ses envois reprennent les réglages du compte tels
+  quels, sinon il les effacerait chez les autres. Une écriture refusée fait relire puis renvoyer.
+- Séparer envoie d'abord ce qui attendait ; rejoindre prend les valeurs du compte. Hors ligne, aucun des deux ne se fait.
+- Choix rangé sous `aniscroll:ici:`, donc jamais copié. `check-sync.ts`, cas 10.
+
 ## 2026-12-25 — Où le compte est connecté, et le mot de passe avant une action sensible
 
 **Avant**, un cookie volé ou un PC resté ouvert donnait tout le compte, et rien ne permettait de le voir

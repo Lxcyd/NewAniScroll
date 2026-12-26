@@ -83,5 +83,9 @@ f = await essai([], c, "", IOS, src, { data: null, notification: { ...apple.noti
 est(f.montre, null, "contenu illisible : celle d'iOS s'affiche");
 f = await essai([], c);
 est(f.montre.navigate ?? null, null, "Android et PC : le navigateur nous laisse ouvrir");
+/* Une image demandee en CORS alors que la page l'affiche aussi : sans `reload`, la copie du
+   navigateur, sans autorisation, la casse (next.config.js, 26/12/2026). */
+const cors = readFileSync("next.config.js", "utf8").match(/fetchOptions: \{[^}]*mode: "cors"[^}]*\}/g) ?? [];
+est([cors.length > 0, cors.filter((x) => !x.includes('cache: "reload"'))], [true, []], "image en CORS sans `cache: reload`");
 console.log(`check-sw : OK (${n} cas)`);
 process.exit(0);

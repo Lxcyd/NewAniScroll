@@ -1011,7 +1011,7 @@ function MOverview({
     [t("anime.detailSource"), prettySource((info as any).source || null)],
     [t("anime.detailAired"), aired],
     [t("anime.detailPremiered"), premiered],
-    [t("anime.detailLangues"), t(langues?.vf ? "anime.languesVf" : "anime.languesVo")],
+    [t("anime.detailLangues"), t(!langues?.vf ? "anime.languesVo" : langues.vo === false ? "anime.langueVf" : "anime.languesVf")],
     [t("anime.detailStudios"), studios || null],
     [t("anime.detailProducers"), producers || null],
     [t("anime.detailCountry"), countryLabel(t, (info as any).countryOfOrigin || null)],

@@ -181,6 +181,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-26 (4) — **Pause en quittant l'onglet** (réglage), plus de glissement pour avancer au doigt
 - 2026-12-26 — **Télé : sous-titres français d'office et réglés en direct, aperçu synchronisé, position gardée**, écran de pause → [player](player.md)
 - 2026-12-26 — **Télé : démarrage plus rapide**, Chromecast depuis l'iPhone (Web Video Cast), récepteur à nous prêt mais non déployé → [player](player.md)
 - 2026-12-25 — **Chromecast saccadé** : le mode par l'ordinateur restait actif pour tous les lecteurs ; l'envoi direct devient la règle → [player](player.md)
@@ -282,6 +283,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-26 — **Recherche** : VOSTFR / VF sur chaque animé, affiches cassées (`cache: "reload"`), formats courts, spoilers « pas encore vus », alertes VF
 - 2026-12-26 — **Paramètres : grand ménage**, « Annoncer les badges » → [site](site.md)
 - 2026-12-26 — **Fiche : titres des blocs sans animation**, là dès l'affichage → [site](site.md)
 - 2026-12-25 — **Fiche : titres des blocs disparus sous Chrome 159** : découpés d'avance, l'observateur ne les voyait pas → [site](site.md)
@@ -384,6 +386,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Comptes, identite & sauvegarde — [`devlog/comptes.md`](comptes.md)
 
+- 2026-12-26 — **Réglages communs ou propres à l'appareil** : l'appareil à part n'envoie ni ne reçoit ses réglages d'affichage et de lecteur, et n'efface pas ceux du compte ; `check-sync.ts`
 - 2026-12-25 — **Appareils connectés et mot de passe redemandé** : table `sessions`, déconnexion forcée d'un appareil ou de tous les autres, confirmation valable 1 h par appareil pour les actions sensibles, changement d'e-mail ; `comptes.mjs`
 - 2026-12-22 — **Synchro : fusion par anime entre appareils** : un onglet resté ouvert effaçait les ajouts de l'autre ; relecture au premier plan (5 min), envois hors ligne repris, `check-sync.ts`
 - 2026-10-23 — **Panne AniList sans perte** : copie durable du compte (profil identique pendant une panne de toute durée), file d'envoi vers AniList rejouée à son retour avec les priorités de la synchro, cache de liste/favoris qui garde la dernière copie ; sauvegarde de la liste allégée du cache d'œuvre (frôlait 1 Mo, figée à 11 titres)

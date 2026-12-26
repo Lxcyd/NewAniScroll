@@ -106,16 +106,9 @@ const gestes = async (t, v) => {
   await t.doigt("touchStart", [[120, milieu]]);
   for (let i = 1; i <= 10; i++) { await t.doigt("touchMove", [[120 + i * 16, milieu]]); await dors(16); }
   await photo(t, "glisse");
-  v("le temps vise s'affiche", await t.lis("!!document.querySelector('.as-gest-scrub')"));
-  const pendant = await temps(t);
   await t.doigt("touchEnd", []);
   await dors(600);
-  d = (await temps(t)) - a;
-  v("rien ne bouge avant le relachement", pendant - a < 0.5, pendant - a);
-  // 144 px utiles sur la largeur, qui vaut un huitieme de l'episode (1 a 5 minutes).
-  const vise = (144 / c.w) * Math.max(60, Math.min(300, (await t.lis(`${V}.duration`)) / 8));
-  v("glisser avance la video", Math.abs(d - vise) < 4, [d, vise]);
-  v("l'indication disparait", !(await t.lis("!!document.querySelector('.as-gest-scrub')")));
+  v("glisser de cote ne deplace pas la video", Math.abs((await temps(t)) - a) < 0.5, (await temps(t)) - a);
   const y = await t.lis("scrollY");
   // Sur l'image : plus bas, le doigt se posait sur la barre de lecture.
   await t.glisse(c.x + c.w * 0.2, milieu, c.x + c.w * 0.2, milieu - 80, 200);
@@ -275,16 +268,14 @@ const plein = async (t, v) => {
   await doigts(310, "touchMove");
   await t.doigt("touchEnd", []);
   await dors(700);
-  /* Un doigt glisse, le second se pose : le zoom prend la main, l'heure visee s'en va. */
+  /* Un doigt glisse, le second se pose : le zoom prend la main, la video ne bouge pas. */
   const heure = await temps(t);
   await t.doigt("touchStart", [[540, 120]]);
   for (const x of [520, 500, 470]) { await t.doigt("touchMove", [[x, 120]]); await dors(20); }
-  const montree = await t.lis("!!document.querySelector('.as-gest-scrub')");
   await t.doigt("touchStart", [[470, 120], [370, 120]]);
   for (const e of [60, 80]) { await t.doigt("touchMove", [[470 + e, 120], [370 - e, 120]]); await dors(20); }
   await t.doigt("touchEnd", []);
   await dors(900);
-  v("glisser puis zoomer n'oublie rien a l'ecran", montree && !(await t.lis("!!document.querySelector('.as-gest-scrub')")), { montree });
   v("et ne deplace pas la video", Math.abs((await temps(t)) - heure) < 4, [heure, await temps(t)]);
   await t.doigt("touchStart", [[540, 120], [300, 120]]);
   for (const e of [30, 60]) { await t.doigt("touchMove", [[540 - e, 120], [300 + e, 120]]); await dors(20); }

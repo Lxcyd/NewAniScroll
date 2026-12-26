@@ -11,7 +11,7 @@ import { Episode } from "@/lib/types/api/Episode";
 import { useTranslation } from "react-i18next";
 import { seasonName } from "@/lib/i18n/mediaLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { useCacheSpoiler } from "@/lib/prefs/spoilerPrefs";
 import { useSyncPrefs } from "@/lib/prefs/syncPrefs";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { fixApostrophes } from "@/lib/text/apostrophes";
@@ -687,7 +687,7 @@ export default function EpisodeLists({
     window.addEventListener(PROGRESS_EVENT, onTick);
     return () => window.removeEventListener(PROGRESS_EVENT, onTick);
   }, [info?.id]);
-  const hideSpoilers = useHideSpoilers();
+  const cacheSpoiler = useCacheSpoiler();
   const { t } = useTranslation();
   const router = useRouter();
 
@@ -1199,7 +1199,8 @@ export default function EpisodeLists({
       // dit, soit parce que la position sauvegardee est arrivee au bout (le
       // lecteur ecrit time = duration a la fin de l'episode).
       barWidth: watched || prog >= 99.5 ? "100%" : `${prog}%`,
-      title: hideSpoilers
+      cache: cacheSpoiler(watched),
+      title: cacheSpoiler(watched)
         ? `${t("common.episode")} ${item?.number}`
         : fixApostrophes(mapData?.title) ||
           `${t("common.episode")} ${item?.number}`,
@@ -1653,7 +1654,7 @@ export default function EpisodeLists({
                     {hasArt && f.parsedImage && (
                       <Thumb
                         src={f.parsedImage}
-                        blurred={hideSpoilers && !f.playing}
+                        blurred={f.cache && !f.playing}
                       />
                     )}
                     {/* L'episode en cours s'assombrit sous un voile plein, la

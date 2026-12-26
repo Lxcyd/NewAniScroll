@@ -11,7 +11,7 @@ variante, on l'ajoute au composant.
 | --- | --- | --- |
 | Barre de défilement (scrollbar) | [styles/scrollbar.css](../styles/scrollbar.css), [PageScrollbar](../components/shared/PageScrollbar.tsx), [BarreListe](../components/shared/BarreListe.tsx), [ScrollGrip](../components/shared/ScrollGrip.tsx) | `check-composants` |
 | Curseur (slider) | [Curseur](../components/shared/Curseur.tsx) ; note sur 10 au doigt : [StarSlider](../components/mobile/StarSlider.tsx) | `check-composants` |
-| Interrupteur (toggle) | `Toggle` dans [Reglages](../components/settings/Reglages.tsx) | |
+| Interrupteur (toggle) | [Toggle](../components/shared/Toggle.tsx) | |
 | Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
 | Panneau du bas (mobile) | [Sheet](../components/mobile/Sheet.tsx), guide : [KIT.md](mobile/KIT.md) | `check-mobile` |
@@ -57,7 +57,7 @@ variante, on l'ajoute au composant.
 
 - `role="switch"` et `aria-checked` ; toute la ligne porte le titre et une phrase d'explication.
 - Il agit tout de suite : pas de bouton « Enregistrer ».
-- Pour s'en servir hors des réglages : sortir `Toggle` dans `components/shared/`, ne pas le recopier.
+- Le même partout (sorti des réglages le 26/12/2026) : ne pas le recopier.
 
 ## Croix
 

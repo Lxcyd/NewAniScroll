@@ -63,6 +63,7 @@ export const PANNEAUX = [
   ["Menu du profil", "components/shared/mobile/AccountSheet.tsx", "onglet Profil"],
   ["Connexion et inscription", "components/auth/AuthModal.tsx", "menu du profil, réglages"],
   ["Confirmer son mot de passe", "components/auth/Confirme.tsx", "réglages, avant une action sensible"],
+  ["Remettre les réglages en commun", "components/auth/ReglagesCommuns.tsx", "réglages, compte connecté"],
   ["Notifications", "components/notifications/Cloche.tsx", "menu du profil"],
   ["Notifications, panneau du PC", "components/notifications/PanneauPC.tsx", "cloche de la barre du haut"],
   ["Notifications, en attendant leur code", "components/notifications/Attente.tsx", "cloche, page encore en chargement"],

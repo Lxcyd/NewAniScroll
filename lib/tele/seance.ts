@@ -2,7 +2,8 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { getServer } from "@/lib/servers";
 import { getTitlePref, pickTitle } from "@/lib/prefs/titlePref";
 import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
-import { getHideSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { getHideSpoilers, getPorteeSpoilers } from "@/lib/prefs/spoilerPrefs";
+import { peekLocalEntry } from "@/lib/list/localList";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import { getResumeTime, saveProgress } from "@/lib/watch/progress";
 import { decoupe, getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
@@ -342,7 +343,7 @@ function posesSegments() {
 export function demandeDe(infos: InfosAnime, item: any, server: string): Demande {
   const n = Number(item.number);
   const fiche = infos.carte?.find((e: any) => Number(e.number) === n);
-  const cache = getHideSpoilers();
+  const cache = getHideSpoilers() && !(getPorteeSpoilers() === "nonvus" && (peekLocalEntry(Number(infos.info.id))?.progress ?? 0) >= n);
   const nom = !cache && (fiche?.title || item.title);
   return {
     aniId: Number(infos.info.id),

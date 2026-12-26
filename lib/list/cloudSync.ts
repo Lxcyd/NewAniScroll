@@ -304,6 +304,50 @@ function isPrefsKey(key: string): boolean {
   return true;
 }
 
+/**
+ * « REGLAGES COMMUNS AUX APPAREILS » ETEINT (26/12/2026, Luc). Les reglages d'affichage et de lecteur
+ * de cet appareil ne partent plus et ne recoivent plus rien. Tout le reste de `prefs` (profil,
+ * notifications, synchro AniList…) reste commun, et un envoi remplace la categorie ENTIERE : ceux du
+ * compte sont donc gardes a part (COMPTE_KEY) et renvoyes tels quels, sinon l'appareil les effacerait
+ * chez les autres.
+ */
+const A_PART_KEY = "aniscroll:ici:reglages";
+const COMPTE_KEY = "aniscroll:ici:reglagesCompte";
+const D_APPAREIL = new Set<string>([
+  "aniscroll:accent",
+  "aniscroll:titlePref",
+  "aniscroll:lang",
+  "aniscroll:clickTarget",
+  "aniscroll:hideSpoilers",
+  "aniscroll:hideSpoilers:portee",
+  "aniscroll:showAdult",
+  "aniscroll:sansCourts",
+  "aniscroll:dataSaver",
+  "aniscroll:preview:enabled",
+  "aniscroll:preview:delay:v2",
+  "aniscroll:preview:volume",
+  "aniscroll:preview:muted",
+  "aniscroll:badges:fx",
+]);
+export function reglagesAPart(): boolean {
+  try {
+    return localStorage.getItem(A_PART_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+/** Dans une copie du compte, ce qui est propre a un appareil. */
+function duCompte(payload: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries((payload ?? {}) as Record<string, string>).filter(([k, v]) => D_APPAREIL.has(k) && typeof v === "string"));
+}
+function gardeCompte(payload: unknown): void {
+  try {
+    localStorage.setItem(COMPTE_KEY, JSON.stringify(duCompte(payload)));
+  } catch {
+    /* best-effort */
+  }
+}
+
 function prefsKeys(): string[] {
   const out: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
@@ -367,9 +411,12 @@ function withLocalCache(incoming: string): string {
 
 /** A category's payload is the raw strings, keyed by storage key. */
 function readKind(kind: DataKind): Record<string, string> | null {
+  const aPart = reglagesAPart();
+  if (aPart && kind === "player") return null;
   const keys = keysFor(kind);
-  const payload: Record<string, string> = {};
+  const payload: Record<string, string> = aPart && kind === "prefs" ? readJson<Record<string, string>>(COMPTE_KEY) ?? {} : {};
   for (const key of keys) {
+    if (aPart && D_APPAREIL.has(key)) continue;
     const value = localStorage.getItem(key);
     if (value != null) payload[key] = key === LIST_KEY ? slimList(value) : value;
   }
@@ -378,10 +425,12 @@ function readKind(kind: DataKind): Record<string, string> | null {
 
 function writeKind(payload: unknown): void {
   if (!payload || typeof payload !== "object") return;
+  const aPart = reglagesAPart();
   for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
     if (typeof value !== "string") continue;
     // Une vieille sauvegarde du compte porte encore ces cles d'appareil.
     if (key.startsWith(ICI) || key.startsWith("aniscroll:push")) continue;
+    if (aPart && D_APPAREIL.has(key)) continue;
     try {
       localStorage.setItem(key, key === LIST_KEY ? withLocalCache(value) : value);
     } catch {
@@ -478,6 +527,61 @@ export async function pullAll(options?: { force?: boolean }): Promise<PullResult
   }
 }
 
+/** Les categories a reprendre du compte, sans question (`rejoinsReglages`). */
+const reprises = new Set<DataKind>();
+/** Avant de recevoir ceux du compte : un reglage qu'il n'a pas revient a sa valeur d'office. */
+function oublieReglages(kind: DataKind): void {
+  const cles = kind === "player" ? KEYS.player ?? [] : kind === "prefs" ? Array.from(D_APPAREIL) : [];
+  for (const k of cles) localStorage.removeItem(k);
+}
+
+/** Cet appareil garde ses reglages. Ce qui attendait part d'abord : c'etait encore commun.
+    Faux si le compte ne repond pas. */
+export async function separeReglages(): Promise<boolean> {
+  if (reglagesAPart()) return true;
+  const dus = (["prefs", "player"] as DataKind[]).filter((k) => readDirty()[k]);
+  if (dus.length) {
+    await pushKinds(dus);
+    if (dus.some((k) => readDirty()[k])) return false;
+  }
+  const avant = readKind("prefs");
+  try {
+    localStorage.setItem(COMPTE_KEY, JSON.stringify(duCompte(avant)));
+    localStorage.setItem(A_PART_KEY, "1");
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** Cet appareil reprend les reglages du compte, a la place des siens. Faux si le compte ne repond pas. */
+export async function rejoinsReglages(): Promise<boolean> {
+  if (!reglagesAPart()) return true;
+  /* Une notification reglee ici n'est peut-etre pas partie : elle part d'abord. */
+  if (readDirty().prefs) {
+    await send(["prefs"], false);
+    if (readDirty().prefs) return false;
+  }
+  while (pulling) await pulling.catch(() => null);
+  localStorage.removeItem(A_PART_KEY);
+  reprises.add("prefs").add("player");
+  const avant = lastPullAt;
+  lastPullAt = 0;
+  await pullAll().catch(() => null);
+  reprises.clear();
+  if (!lastPullAt) {
+    lastPullAt = avant;
+    localStorage.setItem(A_PART_KEY, "1");
+    return false;
+  }
+  localStorage.removeItem(COMPTE_KEY);
+  const reste = readDirty();
+  delete reste.player;
+  writeDirty(reste);
+  pending.delete("player");
+  return true;
+}
+
 async function doPull(options?: { force?: boolean }): Promise<PullResult> {
   const result: PullResult = { applied: [], conflicts: [] };
   if (typeof window === "undefined") return result;
@@ -506,13 +610,18 @@ async function doPull(options?: { force?: boolean }): Promise<PullResult> {
     /* stockage refusé : la comparaison des copies prend le relais */
   }
 
+  const aPart = reglagesAPart();
   for (const entry of data ?? []) {
+    if (aPart && entry.kind === "player") continue;
+    // Avant toute comparaison : ce que les autres appareils ont regle depuis.
+    if (aPart && entry.kind === "prefs") gardeCompte(entry.payload);
     const local = readKind(entry.kind);
     const known = revs[entry.kind];
 
     const merge = MERGERS[entry.kind];
 
-    if (options?.force || !local) {
+    if (options?.force || !local || reprises.has(entry.kind)) {
+      if (reprises.has(entry.kind)) oublieReglages(entry.kind);
       // Nothing here (or the visitor asked for the cloud to win outright) —
       // the cloud copy replaces whatever this device had.
       writeKind(entry.payload);
@@ -704,13 +813,15 @@ async function send(kinds: DataKind[], leaving: boolean): Promise<void> {
   const age = Date.now() - lastPullAt;
   const stale =
     (kinds.includes("list") && age > (leaving ? REFRESH_MS : FRESH_MS)) ||
-    (kinds.includes("recent") && age > REFRESH_MS);
+    (kinds.includes("recent") && age > REFRESH_MS) ||
+    // Il renvoie aussi les reglages du compte : qu'ils soient ceux d'aujourd'hui.
+    (kinds.includes("prefs") && reglagesAPart() && age > (leaving ? REFRESH_MS : FRESH_MS));
   if (stale) {
     const before = lastPullAt;
     await pullAll().catch(() => null);
     /* Compte illisible (reseau coupe, erreur) : les collections attendent, le
        reste part. DIRTY_KEY s'en souvient, le retour les enverra. */
-    if (lastPullAt === before) kinds = kinds.filter((k) => !isRowKind(k));
+    if (lastPullAt === before) kinds = kinds.filter((k) => !isRowKind(k) && !(k === "prefs" && reglagesAPart()));
     mergedSincePull.forEach((k) => kinds.includes(k) || kinds.push(k));
     mergedSincePull.clear();
   }
@@ -718,6 +829,7 @@ async function send(kinds: DataKind[], leaving: boolean): Promise<void> {
 }
 
 function mark(kind: DataKind): void {
+  if (kind === "player" && reglagesAPart()) return;
   pending.add(kind);
   const dirty = readDirty();
   const now = Date.now();
@@ -823,6 +935,7 @@ export function start(): () => void {
   window.addEventListener("aniscroll:episodeAlerts:change", onPrefs);
   window.addEventListener("aniscroll:hideSpoilers:change", onPrefs);
   window.addEventListener("aniscroll:dataSaver:change", onPrefs);
+  window.addEventListener("aniscroll:sansCourts:change", onPrefs);
   window.addEventListener("aniscroll:clickTarget:change", onPrefs);
   window.addEventListener("aniscroll:preview:prefs:change", onPrefs);
   window.addEventListener("aniscroll:langPref:change", onPrefs);
@@ -852,6 +965,7 @@ export function start(): () => void {
     window.removeEventListener("aniscroll:episodeAlerts:change", onPrefs);
     window.removeEventListener("aniscroll:hideSpoilers:change", onPrefs);
     window.removeEventListener("aniscroll:dataSaver:change", onPrefs);
+    window.removeEventListener("aniscroll:sansCourts:change", onPrefs);
     window.removeEventListener("aniscroll:clickTarget:change", onPrefs);
     window.removeEventListener("aniscroll:preview:prefs:change", onPrefs);
     window.removeEventListener("aniscroll:langPref:change", onPrefs);
@@ -871,6 +985,9 @@ export function forget(): void {
     localStorage.removeItem(REV_KEY);
     localStorage.removeItem(BASE_KEY);
     localStorage.removeItem(DIRTY_KEY);
+    // Les reglages gardes a part sont ceux de CE compte.
+    localStorage.removeItem(A_PART_KEY);
+    localStorage.removeItem(COMPTE_KEY);
   } catch {
     /* best-effort */
   }

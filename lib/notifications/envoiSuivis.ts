@@ -3,7 +3,8 @@ import { STATUTS, suivis, type Suivre } from "@/lib/db/suivi";
 import { notifsDb } from "@/lib/db/turso-notifs";
 import { alerte } from "./alerte";
 import { aJour, CHAMPS, CHAMPS_SUITE, lisFiche, lisProchain, lisSuite, type Prochain } from "./anilist";
-import { cleEpisode, faits, sansRedite, type Entree, type Fiche, type Suite } from "./regles";
+import { derniersVf } from "@/lib/db/languesAnime";
+import { cleEpisode, enCoursVf, faits, sansRedite, suisVf, veutVf, vfNeuves, type Entree, type Fiche, type Suite, type SuiviVf } from "./regles";
 import type { Oeuvre } from "./types";
 
 /**
@@ -20,6 +21,10 @@ const REQUETES = 8;
 const PAUSE_MS = 2100; // AniList : 30 requetes par minute
 const H = 3_600_000;
 const CLE = "fiches";
+/** La VF : nos copies des lecteurs (base du cache), relues toutes les 3 h par anime, 60 par passage. */
+const CLE_VF = "vf";
+const VF_MS = 3 * H;
+const VF_LOT = 60;
 /** a = quand, f = la fiche, p = la prochaine sortie, o = de quoi dessiner, s = sa suite. */
 type Garde = { a: number; f: Fiche; p: Prochain | null; o: Oeuvre; s: Suite | null };
 type Gardees = Record<string, Garde>;
@@ -46,9 +51,9 @@ function presse(g: Garde | undefined, now: number): number {
   return now - g.a > (g.f.statut === "RELEASING" ? 6 : 24) * H ? 1 : 0;
 }
 
-export async function envoieSuivis(o: { maintenant?: number; anilist?: Demande; envoie?: NonNullable<Parameters<typeof alerte>[2]>["envoie"]; pause?: number } = {}) {
+export async function envoieSuivis(o: { maintenant?: number; anilist?: Demande; vf?: typeof derniersVf; envoie?: NonNullable<Parameters<typeof alerte>[2]>["envoie"]; pause?: number } = {}) {
   const now = o.maintenant ?? Date.now();
-  const bilan = { comptes: 0, animes: 0, lus: 0, muets: 0, nouvelles: 0, alertes: 0, echecs: 0 };
+  const bilan = { comptes: 0, animes: 0, lus: 0, muets: 0, vf: 0, nouvelles: 0, alertes: 0, echecs: 0 };
   const db = await notifsDb();
   if (!db) throw new Error("base absente");
   const tous = await suivis();
@@ -87,9 +92,18 @@ export async function envoieSuivis(o: { maintenant?: number; anilist?: Demande; 
   if (bilan.lus || Object.keys(g).length !== Object.keys(avant).length)
     await db.execute({ sql: "INSERT INTO etat (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", args: [CLE, JSON.stringify(g)] });
 
+  let vf = new Map<number, number>();
+  try {
+    const x = await litVf(db, tous, now, o.vf ?? derniersVf);
+    bilan.vf = x.lus;
+    vf = x.neuves;
+  } catch (e: any) {
+    console.error("vf :", e?.code ?? e?.name ?? "erreur"); // les autres alertes partent quand meme
+  }
+
   for (const { userId, s } of tous) {
     try {
-      const r = await unCompte(userId, s, g, now, o.envoie);
+      const r = await unCompte(userId, s, g, vf, now, o.envoie);
       bilan.nouvelles += r.nouvelles;
       bilan.alertes += r.alertes;
     } catch (e: any) {
@@ -100,9 +114,29 @@ export async function envoieSuivis(o: { maintenant?: number; anilist?: Demande; 
   return bilan;
 }
 
-async function unCompte(userId: string, s: Suivre, g: Gardees, now: number, envoie: any) {
+const entreesDe = (s: Suivre, g?: Gardees): Entree[] =>
+  Object.entries(s.liste).map(([id, [st, vus, t]]) => ({ statut: STATUTS[st] ?? null, vus, activite: t ? t * 1000 : null, oeuvre: g?.[id]?.o ?? { id: Number(id), titre: {} } }));
+
+/** Les episodes VF arrives depuis peu. Ne lit rien si personne ne demande la VF. */
+async function litVf(db: NonNullable<Awaited<ReturnType<typeof notifsDb>>>, tous: { s: Suivre }[], now: number, lis: typeof derniersVf) {
+  const ids = [...new Set(tous.filter(({ s }) => veutVf(s.reglages)).flatMap(({ s }) => enCoursVf(entreesDe(s), s.reglages, now)))];
+  if (!ids.length) return { lus: 0, neuves: new Map<number, number>() };
+  const garde = (await db.execute({ sql: "SELECT v FROM etat WHERE k = ?", args: [CLE_VF] })).rows[0];
+  let suivi: SuiviVf = garde ? JSON.parse(String(garde.v)) : {};
+  const dus = ids.filter((id) => now - (suivi[id]?.[2] ?? 0) >= VF_MS).sort((a, b) => (suivi[a]?.[2] ?? 0) - (suivi[b]?.[2] ?? 0)).slice(0, VF_LOT);
+  if (dus.length) {
+    const lus = await lis(dus);
+    if (lus.size) {
+      suivi = suisVf(suivi, lus, now);
+      await db.execute({ sql: "INSERT INTO etat (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", args: [CLE_VF, JSON.stringify(suivi)] });
+    }
+  }
+  return { lus: dus.length, neuves: vfNeuves(suivi, now) };
+}
+
+async function unCompte(userId: string, s: Suivre, g: Gardees, vf: Map<number, number>, now: number, envoie: any) {
   const db = (await notifsDb())!;
-  const entrees: Entree[] = Object.entries(s.liste).map(([id, [st, vus, t]]) => ({ statut: STATUTS[st] ?? null, vus, activite: t ? t * 1000 : null, oeuvre: g[id]?.o ?? { id: Number(id), titre: {} } }));
+  const entrees = entreesDe(s, g);
   const suites = new Map<number, Suite | null>();
   const fiches = new Map<number, Fiche>();
   for (const id of Object.keys(s.liste)) {
@@ -112,7 +146,7 @@ async function unCompte(userId: string, s: Suivre, g: Gardees, now: number, envo
     fiches.set(Number(id), p && a < p[1] ? f : aJour(f, p, now));
     suites.set(Number(id), g[id].s);
   }
-  const notes = faits({ entrees, suivis: [], fiches, suites, reglages: s.reglages, maintenant: now }).filter((n) => n.oeuvre?.titre.english || n.oeuvre?.titre.romaji);
+  const notes = faits({ entrees, suivis: [], fiches, suites, vf, reglages: s.reglages, maintenant: now }).filter((n) => n.oeuvre?.titre.english || n.oeuvre?.titre.romaji);
   if (!notes.length) return { nouvelles: 0, alertes: 0 };
   const cles = [...new Set(notes.flatMap((n) => (n.genre === "episode" ? [n.cle, cleEpisode(n.oeuvre!.id, n.ep!)] : [n.cle])))];
   const connues = new Set<string>();

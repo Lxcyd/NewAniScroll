@@ -4,8 +4,8 @@ name: "[Site] rappels"
 # tools/notifs/rappels.ts, lib/notifications/envoiRappels.ts, envoiSuivis.ts, docs/NOTIFICATIONS.md.
 #
 # Toutes les 10 min, lance par l'horloger (worker-veille/src/index.js) avec `ref: dev`.
-# N'a de cles que pour la base des notifications : ni comptes, ni catalogue. Les journaux sont
-# publics : seulement des nombres.
+# Cles : la base des notifications, et celle du cache pour les episodes arrives en VF (« Langue qui
+# me previent », 26/12/2026). Pas les comptes. Les journaux sont publics : seulement des nombres.
 
 on:
   push:
@@ -40,6 +40,8 @@ jobs:
       - env:
           TURSO_NOTIFS_URL: ${{ secrets.TURSO_NOTIFS_URL }}
           TURSO_NOTIFS_TOKEN: ${{ secrets.TURSO_NOTIFS_TOKEN }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           NEXT_PUBLIC_VAPID_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: npx tsx tools/notifs/rappels.ts

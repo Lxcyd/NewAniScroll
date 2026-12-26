@@ -8,11 +8,15 @@
  * When on, episode thumbnails are blurred and episode titles / descriptions are
  * hidden across the app, so browsing a show you're mid-way through doesn't spoil
  * what's coming. Off by default.
+ *
+ * « Pas encore vus » (26/12/2026, Luc) : un episode deja vu garde son image et son titre.
  */
 
 import { useEffect, useState } from "react";
 
 const KEY = "aniscroll:hideSpoilers";
+const PORTEE_KEY = "aniscroll:hideSpoilers:portee";
+export type PorteeSpoilers = "tous" | "nonvus";
 export const HIDE_SPOILERS_EVENT = "aniscroll:hideSpoilers:change";
 
 export function getHideSpoilers(): boolean {
@@ -47,4 +51,43 @@ export function useHideSpoilers(): boolean {
     };
   }, []);
   return on;
+}
+
+export function getPorteeSpoilers(): PorteeSpoilers {
+  try {
+    return window.localStorage.getItem(PORTEE_KEY) === "nonvus" ? "nonvus" : "tous";
+  } catch {
+    return "tous";
+  }
+}
+
+export function setPorteeSpoilers(p: PorteeSpoilers): void {
+  try {
+    window.localStorage.setItem(PORTEE_KEY, p);
+  } catch {
+    /* best-effort */
+  }
+  window.dispatchEvent(new CustomEvent(HIDE_SPOILERS_EVENT));
+}
+
+export function usePorteeSpoilers(): PorteeSpoilers {
+  const [p, setP] = useState<PorteeSpoilers>("tous");
+  useEffect(() => {
+    const read = () => setP(getPorteeSpoilers());
+    read();
+    window.addEventListener(HIDE_SPOILERS_EVENT, read);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener(HIDE_SPOILERS_EVENT, read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
+  return p;
+}
+
+/** Cet episode se cache-t-il ? `vu` : deja regarde. */
+export function useCacheSpoiler(): (vu: boolean) => boolean {
+  const on = useHideSpoilers();
+  const portee = usePorteeSpoilers();
+  return (vu) => on && !(vu && portee === "nonvus");
 }

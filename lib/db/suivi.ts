@@ -19,7 +19,7 @@ const entier = (x: unknown, min: number, max: number): x is number => Number.isI
 
 function propre(b: any): Suivre | null {
   if (!b || typeof b.liste !== "object" || !b.liste || typeof b.reglages !== "object" || !b.reglages) return null;
-  const r: any = { recentDays: entier(b.reglages.recentDays, 0, 365) ? b.reglages.recentDays : 30 };
+  const r: any = { recentDays: entier(b.reglages.recentDays, 0, 365) ? b.reglages.recentDays : 30, langue: ["vf", "deux"].includes(b.reglages.langue) ? b.reglages.langue : "vostfr" };
   for (const k of BASCULES) r[k] = b.reglages[k] === true;
   const liste: Suivre["liste"] = {};
   for (const [id, v] of Object.entries(b.liste).slice(0, MAX) as [string, any][])

@@ -150,6 +150,45 @@ async function essai() {
   assert.equal(JSON.stringify([...compte].map(([k, v]) => [k, v.rev])), revs, "les deux appareils convergent");
   assert.equal(pc.liste(), tel.liste());
   assert.ok(![...Object.keys(compte.get("prefs")!.payload)].some((k) => /cloud/.test(k)), "les reperes de synchro restent sur l'appareil");
+
+  // 10. « Reglages communs » eteint sur le telephone : chacun les siens, rien ne se perd.
+  const accent = (a: any) => a.local.getItem("aniscroll:accent"), joueur = (a: any) => a.local.getItem("aniscroll:playerPrefs");
+  const surPrefs = () => compte.get("prefs")!.payload, surJoueur = () => compte.get("player")!.payload["aniscroll:playerPrefs"];
+  const lecteur = (a: any, v: string) => { a.regle("aniscroll:rien", "1"); a.local.setItem("aniscroll:playerPrefs", v); G.window.dispatchEvent(new Event("aniscroll:playerPrefs:change")); };
+  pc.regle("aniscroll:accent", "rouge"); lecteur(pc, "pc1"); await pc.envoie();
+  avance(600); await tel.revient();
+  assert.deepEqual([accent(tel), joueur(tel)], ["rouge", "pc1"], "communs d'office");
+  // Un changement encore en attente part avant la separation.
+  avance(60); tel.regle("aniscroll:accent", "vert");
+  coupe = true; assert.equal(await tel.mod.separeReglages(), false, "compte injoignable : rien ne change"); coupe = false;
+  assert.equal(tel.mod.reglagesAPart(), false);
+  assert.equal(await tel.mod.separeReglages(), true); await tel.envoie();
+  assert.equal(surPrefs()["aniscroll:accent"], "vert", "ce qui etait commun est parti");
+  avance(600); await pc.revient(); assert.equal(accent(pc), "vert");
+  avance(60); tel.regle("aniscroll:accent", "bleu"); lecteur(tel, "tel"); await tel.envoie();
+  assert.deepEqual([surPrefs()["aniscroll:accent"], surJoueur()], ["vert", "pc1"], "le telephone n'envoie plus les siens");
+  avance(60); pc.regle("aniscroll:accent", "jaune"); lecteur(pc, "pc2"); await pc.envoie();
+  // Le telephone regle ses notifications sans avoir relu : il n'efface pas le jaune du PC.
+  avance(60); tel.regle("aniscroll:notifPrefs", "N1"); await tel.envoie();
+  assert.deepEqual([surPrefs()["aniscroll:accent"], surPrefs()["aniscroll:notifPrefs"], surJoueur()], ["jaune", "N1", "pc2"], "le reste de prefs part, les reglages du compte intacts");
+  avance(600); await tel.revient();
+  assert.deepEqual([accent(tel), joueur(tel)], ["bleu", "tel"], "et le telephone garde les siens");
+  avance(600); await pc.revient();
+  assert.deepEqual([accent(pc), pc.local.getItem("aniscroll:notifPrefs"), joueur(pc)], ["jaune", "N1", "pc2"]);
+  avance(60); pc.regle("aniscroll:profileLayout", "P1"); await pc.envoie(); avance(600); await tel.revient();
+  assert.equal(tel.local.getItem("aniscroll:profileLayout"), "P1", "le profil reste commun");
+  avance(60); tel.pose(77); await tel.envoie(); avance(600); await pc.revient();
+  assert.ok(pc.fiche(77), "la liste aussi");
+  coupe = true; tel.regle("aniscroll:accent", "bleu"); assert.equal(await tel.mod.rejoinsReglages(), false); coupe = false;
+  assert.deepEqual([tel.mod.reglagesAPart(), accent(tel)], [true, "bleu"], "hors ligne : toujours a part");
+  avance(600); await tel.revient(); await tel.envoie();
+  tel.local.setItem("aniscroll:sansCourts", "1");
+  assert.equal(await tel.mod.rejoinsReglages(), true); await tel.envoie();
+  assert.deepEqual([accent(tel), joueur(tel), tel.local.getItem("aniscroll:sansCourts"), tel.mod.reglagesAPart()], ["jaune", "pc2", null, false], "de nouveau ceux du compte");
+  assert.deepEqual([surPrefs()["aniscroll:accent"], surJoueur()], ["jaune", "pc2"], "le compte n'a pas bouge");
+  assert.ok(!Object.keys(surPrefs()).some((k) => k.startsWith("aniscroll:ici:")), "le choix reste sur l'appareil");
+  avance(60); tel.regle("aniscroll:accent", "rose"); await tel.envoie(); avance(600); await pc.revient();
+  assert.equal(accent(pc), "rose", "de nouveau communs dans les deux sens");
   console.log("check-sync : OK");
 }
 essai().catch((e) => { console.error(e); process.exit(1); });
