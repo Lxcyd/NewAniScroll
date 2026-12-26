@@ -118,7 +118,7 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
       if (!s || (!aRefaire && s.cle === peinte)) return;
       const video = s.cle === "video" ? (s.source as HTMLVideoElement) : null;
       if (video?.seeking) return;
-      const image = tient && vue.current.ecran === "video" ? video : null;
+      const image = tient ? video : null;
       if (nouvelleImage && !image && rang++ % Math.min(3, 1 + Math.floor(cout / TROP_LONG))) return;
       const t0 = performance.now();
       try {

@@ -458,7 +458,7 @@ const remplir = (t, oui) => t.lis(`(document.querySelector('.aniscroll-player-fs
 const PEINTE = "[...document.querySelectorAll('.as-ambiant-image')].find(e=>getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none')";
 /** Entre l'image A L'ECRAN qui change et la bande qui suit, en ms, a la coupe la plus franche. */
 const RETARD = `new Promise(ok=>{const v=${PEINTE}||${V},L=v.videoWidth||v.width,H=v.videoHeight||v.height,lit=(s,...z)=>{const c=document.createElement('canvas');c.width=1;c.height=6;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s,...z,0,0,1,6);return [...x.getImageData(0,0,1,6).data].filter((_,i)=>i%4<3)};
-const n=document.querySelector('.as-ambiant-bande,.as-ambiant-bandes>canvas'),b=n||document.querySelector('.as-ambiant-plein'),l=[];const t0=performance.now();
+const n=document.querySelector('.as-ambiant-bande'),b=n||document.querySelector('.as-ambiant-plein'),l=[];const t0=performance.now();
 const g=()=>{const t=performance.now();l.push([t,lit(v,0,0,L/32,H),lit(b,n?b.width-1:6,0,1,b.height)]);if(t-t0<14000)return requestAnimationFrame(g);
 const d=(a,b)=>a.reduce((s,x,i)=>s+Math.abs(x-b[i]),0);let k=2,m=0;for(let i=2;i<l.length-60;i++){const e=d(l[i][1],l[i-2][1]);if(e>m){m=e;k=i}}
 const A=l[k-2],B=l[k+1][1],av=(x,a)=>{let s=0,q=0;x.forEach((y,i)=>{s+=(y-a[i])*(B[i]-a[i]);q+=(B[i]-a[i])**2});return s/q};
