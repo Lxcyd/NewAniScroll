@@ -26,6 +26,7 @@ import TeleGate from "@/components/tele/TeleGate";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
 import PagesGardees from "@/components/mobile/PagesGardees";
 import { videVieuxCache } from "@/lib/mobile/cacheNeuf";
+import { protegeStockage } from "@/lib/mobile/stockage";
 import { redemandeMorceaux } from "@/lib/ui/morceaux";
 import { veilleAffiches } from "@/lib/images/affichesManquantes";
 import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
@@ -646,6 +647,7 @@ export default function App({
 
   useEffect(() => veilleAffiches(), []);
   useEffect(videVieuxCache, []);
+  useEffect(protegeStockage, []);
   /* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Sur l'instance
      REELLE du routeur (`Router.router`) : celle de useRouter est une copie
      publique, sans `sub`. */

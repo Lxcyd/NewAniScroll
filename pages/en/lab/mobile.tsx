@@ -1,10 +1,34 @@
 import Head from "next/head";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import AdaptiveDialog from "@/components/mobile/AdaptiveDialog";
 import Sheet from "@/components/mobile/Sheet";
 import StarSlider from "@/components/mobile/StarSlider";
 import MobileNav from "@/components/shared/MobileNav";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { dateCopie } from "@/lib/profile/copieProfil";
+
+/** Ce que ce telephone garde, et s'il promet de ne pas l'effacer (lib/mobile/stockage.ts). */
+function Stockage() {
+  const [texte, setTexte] = useState("Lecture…");
+  useEffect(() => {
+    const lit = async () => {
+      const s = navigator.storage;
+      const protege = await s?.persisted?.().catch(() => undefined);
+      const place = (await s?.estimate?.().catch(() => undefined))?.usage;
+      const copie = await dateCopie();
+      setTexte([
+        `Stockage protégé : ${protege === undefined ? "inconnu" : protege ? "oui" : "non"}`,
+        `Place utilisée : ${place === undefined ? "inconnue" : `${Math.round(place / 1e6)} Mo`}`,
+        `Copie du profil : ${copie ? new Date(copie).toLocaleString("fr-FR") : "aucune"}`,
+      ].join("\n"));
+    };
+    void lit();
+    // La demande part apres le chargement : on relit.
+    const t = setTimeout(lit, 5000);
+    return () => clearTimeout(t);
+  }, []);
+  return <p data-stockage className="whitespace-pre-line rounded-xl bg-white/[0.04] p-4 font-karla text-sm text-white/75 ring-1 ring-white/10">{texte}</p>;
+}
 
 /** Vitrine du kit mobile (docs/mobile/KIT.md). Non indexee, sans lien public. */
 export default function LabMobile() {
@@ -30,6 +54,7 @@ export default function LabMobile() {
       <main className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-3 px-4 pb-10 pt-[max(24px,env(safe-area-inset-top))] text-white">
         <h1 className="font-outfit text-2xl font-bold">Kit mobile</h1>
         <p className="font-karla text-sm text-white/55">Interaction : {touch ? "tactile" : "souris"}</p>
+        <Stockage />
         {bouton("court", "Panneau court")}
         {bouton("long", "Panneau long, avec pied")}
         {bouton("plein", "Panneau pleine hauteur")}

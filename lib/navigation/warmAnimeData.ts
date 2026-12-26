@@ -217,11 +217,10 @@ function demandeMonProfil(): void {
 }
 
 function suisMonProfil(path: string, uid: string | null): void {
-  const build = (window as any).__NEXT_DATA__?.buildId;
-  if (!uid || !build || (navigator as any).connection?.saveData) return void (monProfil = null);
+  if (!uid || (navigator as any).connection?.saveData) return void (monProfil = null);
   if (!window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
   if (monProfil?.uid === uid && monProfil.path === path) return;
-  monProfil = { uid, path, build };
+  monProfil = { uid, path };
   void chargeCopie(monProfil);
 }
 

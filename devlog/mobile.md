@@ -2,6 +2,13 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Les données de l'app survivent aux mises à jour
+
+- **« Si je ferme la PWA, je perds ces données ? »** (Luc). Non, elles sont sur le disque. Mais la copie du profil était liée
+  au numéro de version : chaque push l'effaçait. Elle dépend maintenant de `FORME`, surveillée par `check-copie-profil.ts`.
+- L'app installée demande à iOS de protéger son stockage (`lib/mobile/stockage.ts`). Réponse de l'iPhone de Luc : à lire
+  sur `/en/lab/mobile`, aucun simulateur ne la donne.
+
 ## 2026-12-26 — Profil gardé sur le téléphone, bannière d'avant, barre un peu plus stable
 
 - **Bannière de la fiche** : retour à l'image seule, sans reflet (Luc). **Leçon** : ne pas fabriquer d'image pour remplir un bord.

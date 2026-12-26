@@ -4,15 +4,25 @@
  * Aucun compte : la session et la reponse du profil sont imitees dans la page, 3 s de reseau.
  */
 import http from "node:http";
-import { scenarios, dors } from "./telephone.mjs";
+import { scenarios, telephone, dors } from "./telephone.mjs";
 
 const site = process.argv[2];
 if (!site) { console.error("usage : node tools/browser-check/mobile-copie.mjs <base>"); process.exit(2); }
 /* Un relais devant le site : la fiche 21 y repond toujours, sans base de donnees. */
 let fiches = 0;
+let autreVersion = false; // la page annonce un autre numero de version du site
 const relais = http.createServer((q, r) => {
   if (q.url.startsWith("/api/v2/fiche/21?")) return void r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "x-fiche": "entry" }).end(JSON.stringify({ n: ++fiches }));
-  q.pipe(http.request(site + q.url, { method: q.method, headers: q.headers }, (s) => { r.writeHead(s.statusCode, s.headers); s.pipe(r); }).on("error", () => r.destroy()));
+  const html = autreVersion && /html/.test(q.headers.accept || "");
+  if (html) delete q.headers["accept-encoding"];
+  q.pipe(http.request(site + q.url, { method: q.method, headers: q.headers }, (s) => {
+    if (html) {
+      delete s.headers["content-length"];
+      const m = [];
+      s.on("data", (d) => m.push(d)).on("end", () => r.writeHead(s.statusCode, s.headers).end(Buffer.concat(m).toString().replace(/"buildId":"[^"]+"/, '"buildId":"autre-version"')));
+      return;
+    }
+    r.writeHead(s.statusCode, s.headers); s.pipe(r); }).on("error", () => r.destroy()));
 });
 await new Promise((r) => relais.listen(0, r));
 const base = `http://localhost:${relais.address().port}`;
@@ -62,6 +72,28 @@ async function profil(t, v) {
   v("deconnecte : plus de copie", !(await t.lis("caches.has('as-profil')")));
 }
 
+/** L'app balayee juste apres une visite, puis rouverte apres une mise a jour du site. */
+async function reouverte(t, v) {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: IMITE });
+  await t.va(base + "/en");
+  await ouvre(t);
+  await dors(ATTENTE + 1500);
+  await t.tue();
+  autreVersion = true;
+  const t2 = await telephone({ profil: t.profil });
+  try {
+    await t2.cdp("Page.addScriptToEvaluateOnNewDocument", { source: IMITE });
+    await t2.va(base + "/en");
+    v("la page annonce une autre version", (await t2.lis("__NEXT_DATA__.buildId")) === "autre-version");
+    const ms = await ouvre(t2);
+    console.log(`app tuee, site mis a jour, rouverte : ${ms} ms`);
+    v("le profil s'ouvre sans attendre", ms > 0 && ms < 1200, ms);
+    await t2.va(base + "/en/lab/mobile");
+    v("la page de test lit la copie", await t2.attends("/Copie du profil : \\d/.test(document.querySelector('[data-stockage]')?.textContent)", 8000), await t2.lis("document.querySelector('[data-stockage]')?.textContent"));
+    v("aucune exception apres reouverture", !t2.erreurs.length, t2.erreurs.slice(0, 2));
+  } finally { autreVersion = false; await t2.ferme(); }
+}
+
 async function images(t, v) {
   const fiche = "/api/v2/fiche/21?lang=en&v=banc";
   const URLS = ["cover/medium/bx21-YCDoj1EkAxFn.jpg", "cover/large/bx21-YCDoj1EkAxFn.jpg"].map((x) => "https://s4.anilist.co/file/anilistcdn/media/anime/" + x);
@@ -83,7 +115,7 @@ async function images(t, v) {
   await t.lis("caches.open('affiches-vues').then(c=>c.match(" + JSON.stringify(URLS[1]) + ")).then(r=>r.type)").then((x) => v("image rangee non opaque", x === "cors", x));
 }
 
-const tous = { profil, images };
+const tous = { profil, images, reouverte };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(tous).filter(([k]) => !seul || seul.includes(k))));
 process.exit(ko ? 1 : 0);

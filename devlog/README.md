@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 48 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 49 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-26 — **Données de l'app** : la copie du profil survit aux mises à jour, stockage protégé (`lib/mobile/stockage.ts`) → [mobile](mobile.md)
 - 2026-12-26 — **Profil gardé sur le téléphone** (`lib/profile/copieProfil.ts`), images et fiches déjà vues aussi, bannière sans reflet → [mobile](mobile.md)
 - 2026-12-26 — **Barre de Ma liste, suite** : positions impossibles du doigt écartées (`lib/mobile/doigt.ts`), clé Redis de l'accueil commune à la prod → [mobile](mobile.md)
 - 2026-12-26 — **Barre de Ma liste** : emportée tout en bas (`screenY` faux sur iOS, `clientY` juste), plus de barre sur la fiche au doigt, « Animes en cours » à 15 → [mobile](mobile.md)
