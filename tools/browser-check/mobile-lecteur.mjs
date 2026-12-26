@@ -451,6 +451,7 @@ const bandes = async (t, v) => {
   await dors(1500);
   await photo(t, "lumieres-plein");
   const retard = await t.lis(RETARD);
+  console.log("  retard", JSON.stringify(retard));
   v("la bande change avec l'image", retard.saut > 15 && retard.retard < 100, retard);
   /* L'iPhone montrait du noir la ou Chrome est transparent : un fond opaque sur la
      video le rejoue, et c'est l'ecran qu'on lit, pas la toile. */
@@ -474,6 +475,7 @@ const bandes = async (t, v) => {
     const l = Array.from({ length: 128 }, (_, k) => vu(x, 3 + k * 3, 10, 0.5));
     return Math.max(...l.slice(2).flatMap((c, k) => c.map((y, i) => Math.abs(y - 2 * l[k + 1][i] + l[k][i]))));
   });
+  console.log("  cassures", cassures.map((x) => x.toFixed(1)).join(" "));
   v("la bande est lisse", Math.max(...cassures) < 4, cassures);
   await t.lis(`(${C}.style.visibility='hidden',0)`);
   await dors(200);

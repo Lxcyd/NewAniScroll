@@ -15,12 +15,12 @@ import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
  * SANS PAVES : le bord est reduit puis agrandi par etapes de deux, ce qui floute ;
  * l'agrandir d'un coup dessinait des facettes.
  */
-const COPIE_L = 128;
-const COPIE_H = 72;
+const COPIE_L = 64;
+const COPIE_H = 36;
 /** La part de l'image que chaque bande reflete : 1/8 de sa largeur. */
 const BORD = COPIE_L / 8;
-const SORTIE_L = 32;
-const SORTIE_H = 144;
+const SORTIE_L = 16;
+const SORTIE_H = 72;
 /** Au-dela, en ms par image, on saute une image sur deux, puis deux sur trois. */
 const TROP_LONG = 8;
 
@@ -29,7 +29,8 @@ const toile = (l: number, h: number) => {
   c.width = l;
   c.height = h;
   const x = c.getContext("2d");
-  if (x) x.imageSmoothingQuality = "high";
+  // « low » suffit d'une etape de deux a l'autre ; « high » coutait trois fois plus.
+  if (x) x.imageSmoothingQuality = "low";
   return { c, x, l, h };
 };
 
@@ -44,18 +45,17 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     if (!b || !lecteur) return;
     const sorties = Array.from(b.querySelectorAll("canvas"), (c) => c.getContext("2d"));
     const copie = toile(COPIE_L, COPIE_H);
-    const etapes = [toile(BORD, COPIE_H), toile(BORD / 2, COPIE_H / 2), toile(BORD / 4, COPIE_H / 4)];
-    if (!copie.x || sorties.some((x) => !x) || etapes.some((e) => !e.x)) return;
-    sorties.forEach((x) => (x!.imageSmoothingQuality = "high"));
+    const [grande, petite] = [toile(BORD, COPIE_H), toile(BORD / 2, COPIE_H / 2)];
+    if (!copie.x || !grande.x || !petite.x || sorties.some((x) => !x)) return;
+    copie.x.imageSmoothingQuality = "medium"; // la seule grande reduction
     recaleZoom(lecteur); // montee sur un ecran deja rempli
 
     const peins = (source: CanvasImageSource) => {
       copie.x!.drawImage(source, 0, 0, COPIE_L, COPIE_H);
-      const [grande, moyenne, petite] = etapes;
       sorties.forEach((x, droite) => {
         grande.x!.drawImage(copie.c, droite ? COPIE_L - BORD : 0, 0, BORD, COPIE_H, 0, 0, BORD, COPIE_H);
-        for (const [de, vers] of [[grande, moyenne], [moyenne, petite], [petite, moyenne], [moyenne, grande]])
-          vers.x!.drawImage(de.c, 0, 0, vers.l, vers.h);
+        petite.x!.drawImage(grande.c, 0, 0, petite.l, petite.h);
+        grande.x!.drawImage(petite.c, 0, 0, grande.l, grande.h);
         x!.setTransform(-1, 0, 0, 1, SORTIE_L, 0); // le miroir
         x!.drawImage(grande.c, 0, 0, SORTIE_L, SORTIE_H);
       });
