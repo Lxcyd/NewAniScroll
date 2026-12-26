@@ -3,6 +3,7 @@ import type { MediaPlayerInstance } from "@vidstack/react";
 import { pushLayer } from "@/lib/mobile/backStack";
 import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { isPlayerFullscreen, setPlayerFullscreen, subscribePlayerFullscreen, togglePlayerFullscreen } from "./playerFullscreen";
+import { cadreZoom, poseZoom, recaleZoom, zoomVu, type Cadre } from "./zoomPlein";
 
 /** Ce que le geste en cours affiche par-dessus la video. */
 export type GestureHint =
@@ -113,31 +114,23 @@ export function usePlayerGestures(
     };
     const wrapper = () => el.parentElement;
 
-    /* LE ZOOM (pincer remplit l'ecran) : l'echelle suit les doigts dans `--as-zoom`,
-       que la video et les bandes de lumiere lisent (styles/mobile.css). `data-zoome` :
-       les doigts tiennent l'image, aucune transition. `data-fill` : rempli. */
+    // Pincer remplit l'ecran : l'image suit les doigts, puis finit seule (zoomPlein.ts).
     let zoom = 1;
-    const zoomPlein = () => {
-      const v = video();
-      const image = v?.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
-      const ecran = el.clientHeight ? el.clientWidth / el.clientHeight : image;
-      return Math.max(ecran / image, image / ecran) + 0.003; // un cheveu de trop : pas de lisere au bord
-    };
-    const poseZoom = (z: number) => wrapper()?.style.setProperty("--as-zoom", z.toFixed(4));
-    /** La taille a l'ecran, meme en pleine transition : reprise en vol, sans saut. */
-    const zoomVu = () => {
-      const v = video();
-      const m = v && getComputedStyle(v).transform;
-      return m && m !== "none" ? new DOMMatrixReadOnly(m).a : 1;
+    let cadre: Cadre = { plein: 1, largeur: 0 };
+    let image = 0; // une seule pose par image affichee
+    const suit = () => {
+      image = 0;
+      poseZoom(el, Math.max(1, Math.min(cadre.plein, zoom * spread)), cadre);
     };
     const lache = () => {
       const w = wrapper();
       if (!w?.hasAttribute("data-zoome")) return;
-      const k = zoomPlein();
-      const rempli = spread > 1.15 || (spread >= 0.87 && zoom * spread > (1 + k) / 2);
+      cancelAnimationFrame(image);
+      image = 0;
+      const rempli = spread > 1.15 || (spread >= 0.87 && zoom * spread > (1 + cadre.plein) / 2);
       w.toggleAttribute("data-fill", rempli);
       w.removeAttribute("data-zoome");
-      poseZoom(rempli ? k : 1);
+      poseZoom(el, rempli ? cadre.plein : 1, cadre);
     };
     // Rotation, nouvel episode : l'echelle qui remplit change, sans animation.
     let cale = 0;
@@ -145,7 +138,7 @@ export function usePlayerGestures(
       const w = wrapper();
       if (!w?.hasAttribute("data-fill") || mode === "pinch") return;
       w.setAttribute("data-zoome", "");
-      poseZoom(zoomPlein());
+      recaleZoom(el);
       cancelAnimationFrame(cale);
       cale = requestAnimationFrame(() => (cale = requestAnimationFrame(() => mode !== "pinch" && w.removeAttribute("data-zoome"))));
     };
@@ -162,10 +155,11 @@ export function usePlayerGestures(
         mode = "pinch";
         window.clearTimeout(tap);
         parle();
-        zoom = zoomVu();
-        poseZoom(zoom);
-        wrapper()?.setAttribute("data-zoome", "");
+        zoom = zoomVu(el);
+        cadre = cadreZoom(el);
         spread = 1;
+        wrapper()?.setAttribute("data-zoome", "");
+        poseZoom(el, zoom, cadre);
         ecart0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
         return;
       }
@@ -183,7 +177,7 @@ export function usePlayerGestures(
         if (e.touches.length < 2) return;
         if (e.cancelable) e.preventDefault();
         spread = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / ecart0;
-        poseZoom(Math.max(1, Math.min(zoomPlein(), zoom * spread)));
+        image ||= requestAnimationFrame(suit);
         return;
       }
       const p = e.touches[0];
@@ -298,6 +292,7 @@ export function usePlayerGestures(
       window.clearTimeout(hide);
       parle();
       cancelAnimationFrame(cale);
+      cancelAnimationFrame(image);
       wrapper()?.removeAttribute("data-zoome");
       taille.disconnect();
       el.removeEventListener("loadedmetadata", recale, true);

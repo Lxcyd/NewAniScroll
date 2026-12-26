@@ -1,0 +1,136 @@
+import type { MediaPlayerInstance } from "@vidstack/react";
+import { useEffect, useRef, type RefObject } from "react";
+import { recaleZoom } from "@/lib/player/zoomPlein";
+import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
+
+/**
+ * LES BANDES DE LUMIERE DU PLEIN ECRAN COUCHE, AU DOIGT (26/12/2026).
+ *
+ * A la place des bandes noires : a gauche et a droite, le bord de l'image en miroir,
+ * a la meme hauteur et aussi clair. Devant la video, car derriere l'iPhone montrait du
+ * noir. Tailles et place : `.as-ambiant-bandes` (styles/mobile.css).
+ *
+ * SANS RETARD : une copie par image de la video, peinte aussitot. Un glissement d'une
+ * couleur a l'autre se voyait comme un retard (Luc).
+ * SANS PAVES : le bord est reduit puis agrandi par etapes de deux, ce qui floute ;
+ * l'agrandir d'un coup dessinait des facettes.
+ */
+const COPIE_L = 128;
+const COPIE_H = 72;
+/** La part de l'image que chaque bande reflete : 1/8 de sa largeur. */
+const BORD = COPIE_L / 8;
+const SORTIE_L = 32;
+const SORTIE_H = 144;
+/** Au-dela, en ms par image, on saute une image sur deux, puis deux sur trois. */
+const TROP_LONG = 8;
+
+const toile = (l: number, h: number) => {
+  const c = document.createElement("canvas");
+  c.width = l;
+  c.height = h;
+  const x = c.getContext("2d");
+  if (x) x.imageSmoothingQuality = "high";
+  return { c, x, l, h };
+};
+
+export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: RefObject<MediaPlayerInstance> } & VueAmbiante) {
+  const boite = useRef<HTMLDivElement>(null);
+  const vue = useRef<VueAmbiante>({ ecran, image });
+  vue.current = { ecran, image };
+
+  useEffect(() => {
+    const b = boite.current;
+    const lecteur = playerRef.current?.el as HTMLElement | undefined;
+    if (!b || !lecteur) return;
+    const sorties = Array.from(b.querySelectorAll("canvas"), (c) => c.getContext("2d"));
+    const copie = toile(COPIE_L, COPIE_H);
+    const etapes = [toile(BORD, COPIE_H), toile(BORD / 2, COPIE_H / 2), toile(BORD / 4, COPIE_H / 4)];
+    if (!copie.x || sorties.some((x) => !x) || etapes.some((e) => !e.x)) return;
+    sorties.forEach((x) => (x!.imageSmoothingQuality = "high"));
+    recaleZoom(lecteur); // montee sur un ecran deja rempli
+
+    const peins = (source: CanvasImageSource) => {
+      copie.x!.drawImage(source, 0, 0, COPIE_L, COPIE_H);
+      const [grande, moyenne, petite] = etapes;
+      sorties.forEach((x, droite) => {
+        grande.x!.drawImage(copie.c, droite ? COPIE_L - BORD : 0, 0, BORD, COPIE_H, 0, 0, BORD, COPIE_H);
+        for (const [de, vers] of [[grande, moyenne], [moyenne, petite], [petite, moyenne], [moyenne, grande]])
+          vers.x!.drawImage(de.c, 0, 0, vers.l, vers.h);
+        x!.setTransform(-1, 0, 0, 1, SORTIE_L, 0); // le miroir
+        x!.drawImage(grande.c, 0, 0, SORTIE_L, SORTIE_H);
+      });
+      b.style.opacity = "1";
+    };
+
+    let peinte = ""; // la source deja a l'ecran
+    let temps = -1;
+    let aRefaire = true;
+    let cout = 0;
+    let rang = 0;
+    /** Debout ou rempli, pas de bande ; pendant le pincement, elles se rouvrent. */
+    const utile = () => !document.hidden && innerWidth >= innerHeight && !b.closest("[data-fill]:not([data-zoome])");
+    const dessine = (nouvelleImage: boolean) => {
+      if (nouvelleImage) aRefaire = true;
+      if (!utile()) return;
+      const s = sourceAmbiante(lecteur, vue.current);
+      if (!s || (!aRefaire && s.cle === peinte)) return;
+      const video = s.cle === "video" ? (s.source as HTMLVideoElement) : null;
+      if (video?.seeking) return;
+      if (nouvelleImage && rang++ % Math.min(3, 1 + Math.floor(cout / TROP_LONG))) return;
+      const t0 = performance.now();
+      try {
+        peins(s.source);
+      } catch {
+        return; // image pas encore decodee : au tour suivant
+      }
+      cout += (performance.now() - t0 - cout) * 0.1;
+      peinte = s.cle;
+      aRefaire = false;
+    };
+
+    /* Le rythme vient de la video. Le tour lent fait le reste : autre lecteur, image
+       d'attente, premiere peinture en pause, image sautee juste avant une pause. */
+    let suivie: HTMLVideoElement | null = null;
+    let rappel = 0;
+    let raf = 0;
+    const suis = () => {
+      rappel = suivie!.requestVideoFrameCallback(() => {
+        dessine(true);
+        suis();
+      });
+    };
+    const chaqueImage = () => {
+      raf = requestAnimationFrame(chaqueImage);
+      const t = suivie?.currentTime ?? -1;
+      if (t === temps) return;
+      temps = t;
+      dessine(true);
+    };
+    const tour = () => {
+      const v = lecteur.querySelector("video");
+      if (v !== suivie) {
+        if (rappel) suivie?.cancelVideoFrameCallback(rappel);
+        rappel = 0;
+        suivie = v;
+        aRefaire = true;
+        if (v && "requestVideoFrameCallback" in v) suis();
+        else if (!raf) chaqueImage();
+      }
+      dessine(false);
+    };
+    tour();
+    const id = window.setInterval(tour, 100);
+    return () => {
+      window.clearInterval(id);
+      cancelAnimationFrame(raf);
+      if (rappel) suivie?.cancelVideoFrameCallback(rappel);
+    };
+  }, [playerRef]);
+
+  return (
+    <div ref={boite} className="as-ambiant-bandes" aria-hidden>
+      <canvas width={SORTIE_L} height={SORTIE_H} />
+      <canvas width={SORTIE_L} height={SORTIE_H} />
+    </div>
+  );
+}

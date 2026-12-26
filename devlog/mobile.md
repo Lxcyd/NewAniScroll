@@ -2,6 +2,15 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-26 — Bandes de lumière : sans retard ni pavés, zoom plus léger
+
+- **Retard** (Luc) : 299 ms mesurés à une coupe. Dix copies par seconde, puis un glissement de couleur. `AmbiantBandes`
+  copie maintenant à chaque image de la vidéo (`requestVideoFrameCallback`) et peint aussitôt.
+- **Pavés** (Luc) : 18 lignes agrandies d'un coup font des facettes. Réduire puis agrandir par étapes de deux floute.
+- **Zoom** : l'échelle passait par une variable CSS du conteneur, donc toutes les commandes étaient recalculées à chaque
+  mouvement. Elle est posée sur la vidéo et les deux bandes seules, qui sortent de l'écran par `transform`.
+- **Leçon** : juste après « déploiement réussi », dev sert encore l'ancienne version une minute. Vérifier avant de mesurer.
+
 ## 2026-12-26 — Plein écran : zoom sous les doigts, bandes en miroir
 
 - **Pincer pour remplir** : l'image sautait (`object-fit` ne s'anime pas). Une échelle suit maintenant les doigts

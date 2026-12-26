@@ -81,13 +81,14 @@ construit depuis `git log --since=<derniere release>`.
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 50 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 40 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 41 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-26 — **Bandes de lumière** : sans retard ni pavés, zoom plus léger → [mobile](mobile.md)
 - 2026-12-26 — **Zoom du plein écran** : l'image suit les doigts, les bandes de lumière prolongent son bord → [mobile](mobile.md)
 - 2026-12-26 — **Plein écran au doigt** : les lumières d'ambiance remplacent les bandes noires → [mobile](mobile.md)
 - 2026-12-26 — **Notifications** : cartes d'une seule hauteur, une par ligne en plein écran, contour noir animé, molette partout dans le panneau → [mobile](mobile.md)

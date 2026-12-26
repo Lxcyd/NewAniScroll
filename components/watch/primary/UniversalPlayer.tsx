@@ -124,6 +124,7 @@ import {
 } from "@/lib/watch/nativeHls";
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
+import AmbiantBandes from "./AmbiantBandes";
 import AmbiantLeger from "./AmbiantLeger";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
 import { choisisPisteSon, configHls, coupeProgressif, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
@@ -2854,8 +2855,8 @@ export default function UniversalPlayer({
   // callers can still force-disable ambient (e.g. an embedded preview),
   // but the user setting overrides "ambient is on by default".
   // On PC the lights are off in fullscreen: the per-frame canvas draw + N×CSS
-  // blur layers are a measurable GPU hit at that resolution. On touch the light
-  // engine (AmbiantLeger) stays on and fills the bands beside the picture.
+  // blur layers are a measurable GPU hit at that resolution. On touch the
+  // lights stay on: AmbiantBandes fills the bands beside the picture.
   // (`isFullscreen` is declared up top, next to the fullscreen wiring.)
 
   // Reactive handle to the player root, so portalled overlays (e.g. the
@@ -7458,7 +7459,7 @@ export default function UniversalPlayer({
 
         {/* Plein ecran au doigt : la lumiere DEVANT le noir des bandes, sous les commandes. */}
         {ambientOn && auDoigt && isFullscreen && (
-          <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} plein />
+          <AmbiantBandes playerRef={playerRef} ecran={ecran} image={image} />
         )}
 
         <StoryboardLayout

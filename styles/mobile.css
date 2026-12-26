@@ -1511,17 +1511,15 @@ body[data-fiche-tabs] {
   font-size: 13px;
   opacity: 0.72;
 }
-/* Pincer en plein ecran : la video remplit l'ecran. Une echelle, et non
-   `object-fit: cover`, qui ne s'anime pas. `--as-zoom` et `data-zoome` (les doigts
-   tiennent l'image) viennent de lib/player/usePlayerGestures. */
+/* Pincer en plein ecran : la video remplit l'ecran. L'echelle et `data-zoome` (les
+   doigts tiennent l'image, aucune transition) viennent de lib/player/zoomPlein. */
 .aniscroll-player-fs > .as-touch-player {
-  --as-zoom-t: 0.32s var(--as-ease-out);
+  --as-zoom-t: 0.22s var(--as-ease-out);
 }
 .aniscroll-player-fs[data-zoome] > .as-touch-player {
   --as-zoom-t: 0s;
 }
-.aniscroll-player-fs > .as-touch-player [data-media-provider] video {
-  transform: scale(var(--as-zoom, 1));
+.aniscroll-player-fs > .as-touch-player :is([data-media-provider] video, .as-ambiant-bandes > canvas) {
   transition: transform var(--as-zoom-t);
 }
 .aniscroll-player-fs > .as-touch-player .vds-controls {
@@ -1535,24 +1533,33 @@ body[data-fiche-tabs] {
     --as-zoom-t: 0s;
   }
 }
-/* Plein ecran couche : les lumieres d'ambiance (AmbiantLeger) a la place des
-   bandes noires. La toile est devant la video, evidee a la place de l'image ;
-   1 px de recouvrement contre un lisere noir, et rien du tout sans bande. */
-.as-ambiant-plein {
-  /* La bande qui reste a cote de l'image zoomee : elles se ferment ensemble. */
-  --as-reste: calc((100vw - 100dvh * (var(--as-ratio, 16 / 9)) * var(--as-zoom, 1)) / 2);
-  --as-trou: clamp(0px, var(--as-reste) * 1000, var(--as-reste) + 1px);
-  clip-path: polygon(
-    evenodd,
-    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
-    var(--as-trou) 0, var(--as-trou) 100%,
-    calc(100% - var(--as-trou)) 100%, calc(100% - var(--as-trou)) 0,
-    var(--as-trou) 0, 0 0
-  );
-  transition: opacity 0.4s ease-out, clip-path var(--as-zoom-t) !important;
+/* Plein ecran couche : les lumieres d'ambiance (AmbiantBandes) a la place des bandes
+   noires, devant la video. 1 px sous l'image contre un lisere noir ; sans bande
+   laterale, aucune largeur. Le zoom les pousse dehors. */
+.as-ambiant-bandes {
+  --as-large: clamp(0px, var(--as-bande) * 1000, var(--as-bande) + 1px);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.as-ambiant-bandes > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--as-large);
+  height: 100%;
+  will-change: transform;
+}
+.as-ambiant-bandes > canvas + canvas {
+  left: auto;
+  right: 0;
 }
 @media (orientation: portrait) {
-  .as-ambiant-plein {
+  .as-ambiant-bandes {
     display: none;
   }
 }

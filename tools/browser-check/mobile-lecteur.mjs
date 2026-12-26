@@ -414,7 +414,7 @@ const lumieres = async (t, v) => {
   v("les bords sont transparents", await t.lis(`(()=>{const c=${C}.getContext('2d');return [[0,0],[79,0],[0,63],[40,0],[0,32]].every(([x,y])=>c.getImageData(x,y,1,1).data[3]<14)})()`));
   await t.lis(`(${V}.pause(),0)`);
   await dors(1800);
-  const dessins = await t.lis(`new Promise(ok=>{const p=CanvasRenderingContext2D.prototype,o=p.drawImage;let n=0;p.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{p.drawImage=o;ok(n)},1200)})`);
+  const dessins = await t.lis(COMPTE);
   v("en pause, plus rien n'est dessine", dessins === 0, dessins);
   const B = `(()=>{const r=${C}.getBoundingClientRect(),q=document.querySelector('[data-media-player]').getBoundingClientRect();return [r.left-q.left,r.top-q.top,r.width-q.width,r.height-q.height].map(Math.round).join()})()`;
   const avant = await t.lis(B);
@@ -425,17 +425,33 @@ const lumieres = async (t, v) => {
   }
   v("apres rotation, elle entoure toujours le lecteur", (await t.lis(B)) === avant, [avant, await t.lis(B)]);
   v("elle ne fait pas deborder la page", (await t.lis("document.documentElement.scrollWidth")) <= t.w);
+};
 
-  // Plein ecran couche : elle remplace les bandes noires.
-  await t.lis(`(${V}.play(),0)`);
+/* Plein ecran couche : le bord de l'image a la place des bandes noires
+   (components/watch/primary/AmbiantBandes.tsx). */
+const COMPTE = `new Promise(ok=>{const p=CanvasRenderingContext2D.prototype,o=p.drawImage;let n=0;p.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{p.drawImage=o;ok(n)},1200)})`;
+const C = "document.querySelector('.as-ambiant-bandes,.as-ambiant-plein')";
+const joue = async (t, v) => {
+  await t.lis(`(${V}.muted=true,${V}.play(),0)`);
+  v("la video joue", await t.attends(`!${V}.paused&&${V}.currentTime>200.5`, 25000));
+};
+const remplir = (t, oui) => t.lis(`(document.querySelector('.aniscroll-player-fs').toggleAttribute('data-fill',${oui}),0)`);
+/** Entre l'image qui change et la bande qui suit, en ms, a la coupe la plus franche. */
+const RETARD = `new Promise(ok=>{const v=${V},lit=(s,...z)=>{const c=document.createElement('canvas');c.width=1;c.height=6;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s,...z,0,0,1,6);return [...x.getImageData(0,0,1,6).data].filter((_,i)=>i%4<3)};
+const n=document.querySelector('.as-ambiant-bandes>canvas'),b=n||document.querySelector('.as-ambiant-plein'),l=[];const t0=performance.now();
+const g=()=>{const t=performance.now();l.push([t,lit(v,0,0,v.videoWidth/32,v.videoHeight),lit(b,n?b.width-1:6,0,1,b.height)]);if(t-t0<14000)return requestAnimationFrame(g);
+const d=(a,b)=>a.reduce((s,x,i)=>s+Math.abs(x-b[i]),0);let k=2,m=0;for(let i=2;i<l.length-60;i++){const e=d(l[i][1],l[i-2][1]);if(e>m){m=e;k=i}}
+const A=l[k-2],B=l[k+1][1],av=(x,a)=>{let s=0,q=0;x.forEach((y,i)=>{s+=(y-a[i])*(B[i]-a[i]);q+=(B[i]-a[i])**2});return s/q};
+const quand=(j)=>{for(let i=k-2;i<l.length;i++)if(av(l[i][j],A[j])>=.8)return l[i][0];return Infinity};ok({retard:Math.round(quand(2)-quand(1)),saut:Math.round(m/18),images:l.length})};requestAnimationFrame(g)})`;
+const bandes = async (t, v) => {
+  await ouvre(t, v, true);
+  await joue(t, v);
   await tourne(t, 844, 390);
   v("couche : plein ecran", await t.attends(PLEIN, 4000));
   await dors(1500);
   await photo(t, "lumieres-plein");
-  const r = await t.lis(`(()=>{const r=${C}.getBoundingClientRect();return [r.left,r.top,r.width-innerWidth,r.height-innerHeight].map(Math.round).join()})()`);
-  v("elle couvre tout l'ecran", r === "0,0,0,0", r);
-  const bords = await t.lis(`(()=>{const c=${C}.getContext('2d');return [[1,32],[78,32]].map(([x,y])=>[...c.getImageData(x,y,1,1).data])})()`);
-  v("les deux bords sont colores", bords.every((p) => p[3] > 100 && Math.max(p[0], p[1], p[2]) > 15), bords);
+  const retard = await t.lis(RETARD);
+  v("la bande change avec l'image", retard.saut > 15 && retard.retard < 100, retard);
   /* L'iPhone montrait du noir la ou Chrome est transparent : un fond opaque sur la
      video le rejoue, et c'est l'ecran qu'on lit, pas la toile. */
   await t.lis(`(${V}.style.setProperty('background-color','#000','important'),${V}.pause(),${V}.currentTime=206,0)`);
@@ -453,6 +469,12 @@ const lumieres = async (t, v) => {
   };
   const joint = ecarts([[69, 77], [769, 761]]), avantMiroir = ecarts([[134, 77], [704, 761]]);
   v("la bande prolonge le bord de l'image", joint < 15 && joint < avantMiroir, { joint, avantMiroir });
+  // Lisse : aucune cassure de pente en descendant la bande (les facettes d'un agrandissement).
+  const cassures = [20, 40, 789, 809].map((x) => {
+    const l = Array.from({ length: 128 }, (_, k) => vu(x, 3 + k * 3, 10, 0.5));
+    return Math.max(...l.slice(2).flatMap((c, k) => c.map((y, i) => Math.abs(y - 2 * l[k + 1][i] + l[k][i]))));
+  });
+  v("la bande est lisse", Math.max(...cassures) < 4, cassures);
   await t.lis(`(${C}.style.visibility='hidden',0)`);
   await dors(200);
   const sans = await ecranLu(t);
@@ -462,16 +484,12 @@ const lumieres = async (t, v) => {
   v("sans elle, les bandes sont noires", Math.max(...sans(5, 150, 60, 90)) < 5, sans(5, 150, 60, 90));
   await t.lis(`(${V}.play(),0)`);
   await dors(600);
-  const p1 = await t.lis(EMPREINTE);
-  await dors(1200);
-  v("elle suit la video en plein ecran", (await t.lis(EMPREINTE)) !== p1);
-  const compte = () => t.lis(`new Promise(ok=>{const p=CanvasRenderingContext2D.prototype,o=p.drawImage;let n=0;p.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{p.drawImage=o;ok(n)},1200)})`);
-  const remplir = (oui) => t.lis(`(${C}.closest('.aniscroll-player-fs').toggleAttribute('data-fill',${oui}),0)`);
-  await remplir(true);
+  const compte = () => t.lis(COMPTE);
+  await remplir(t, true);
   await dors(200);
   const rempli = await compte();
   v("image qui remplit l'ecran : plus rien n'est dessine", rempli === 0, rempli);
-  await remplir(false);
+  await remplir(t, false);
   v("et elle reprend apres", (await compte()) > 0);
   await t.lis(`(${V}.pause(),0)`);
   await dors(1800);
@@ -480,8 +498,7 @@ const lumieres = async (t, v) => {
   await tourne(t, 390, 844);
   await t.attends(`!${PLEIN}`, 4000);
   await dors(900);
-  v("en sortant, elle retrouve sa place", (await t.lis(B)) === avant, [avant, await t.lis(B)]);
-  v("et ses bords fondus", await t.lis(`${C}.getContext('2d').getImageData(0,32,1,1).data[3]<14`));
+  v("en sortant, la lumiere ordinaire revient", await t.lis(`!${C}&&document.querySelector('.as-ambiant-leger')?.style.opacity==='1'`));
 
   // Plein ecran debout : les bandes du haut et du bas restent noires.
   const c = await cadre(t);
@@ -493,6 +510,23 @@ const lumieres = async (t, v) => {
   v("debout, pas de lumiere", await t.lis(`getComputedStyle(${C}).display==='none'`));
   await t.glisse(195, 300, 195, 520, 250);
   v("sorti du plein ecran, la barre revient", (await t.attends(`!${PLEIN}`, 2000)) && (await t.lis(BARRE)));
+};
+
+/* Ce que les bandes coutent a la video, processeur ralenti x4. A lancer SEUL. */
+const cadence = async (t, v) => {
+  await ouvre(t, v, true);
+  await joue(t, v);
+  await tourne(t, 844, 390);
+  v("couche : plein ecran", await t.attends(PLEIN, 4000));
+  await t.cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const mesure = async (bande) => {
+    await remplir(t, !bande);
+    await dors(1500);
+    return t.lis(`new Promise(ok=>{const v=${V},a=v.getVideoPlaybackQuality(),d=v.currentTime,t0=performance.now();let n=0,pire=0,l=t0;const g=(t)=>{n++;pire=Math.max(pire,t-l);l=t;if(t-t0<8000)return requestAnimationFrame(g);const b=v.getVideoPlaybackQuality();ok({perdues:b.droppedVideoFrames-a.droppedVideoFrames,images:b.totalVideoFrames-a.totalVideoFrames,avance:+(v.currentTime-d).toFixed(1),ips:Math.round(n/8),pire:Math.round(pire)})};requestAnimationFrame(g)})`);
+  };
+  const sans = await mesure(false), avec = await mesure(true);
+  console.log("  cadence", JSON.stringify({ sans, avec }));
+  v("la video ne perd pas d'images pour les bandes", avec.perdues / Math.max(1, avec.images) - sans.perdues / Math.max(1, sans.images) < 0.05, { sans, avec });
 };
 
 /** Rien ne bouge derriere un menu, sa sortie est animee, et le son se coupe d'un appui. */
@@ -537,7 +571,7 @@ const verrou = async (t, v) => {
   v("la video est a 100 %, meme avec un vieux reglage", (await t.lis(`${V}.volume`)) === 1, await t.lis(`${V}.volume`));
 };
 
-const tous = { lumieres, habillage, gestes, menus, plein, autour, salon, tablette, verrou };
+const tous = { lumieres, bandes, cadence, habillage, gestes, menus, plein, autour, salon, tablette, verrou };
 const ko = await scenarios(seul ? Object.fromEntries(Object.entries(tous).filter(([n]) => seul.includes(n))) : tous, { photos: PHOTOS });
 console.log(ko ? `\n${ko} echec(s)` : "\ntout passe");
 process.exit(ko ? 1 : 0);
