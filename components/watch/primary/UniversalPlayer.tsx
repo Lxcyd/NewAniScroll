@@ -6559,16 +6559,11 @@ export default function UniversalPlayer({
     if (castConnected) reprendIci.current = false;
   }, [castConnected]);
   /* La tele s'arrete : la page reprend AVEC le son, d'ou que vienne un muet (lecture auto,
-     reglage reste d'avant, source rechargee ; 27/12/2026, Luc). Sauf si la tele etait muette. */
-  const teleMuette = useTele((e) => e.via != null && e.muet);
-  const finiMuette = useRef(false);
-  useEffect(() => {
-    if (castConnected) finiMuette.current = teleMuette;
-  }, [castConnected, teleMuette]);
+     reglage reste d'avant, source rechargee ; 27/12/2026, Luc). Meme si la tele etait muette :
+     la page AniScroll TV l'est d'office tant qu'on n'y a pas clique. */
   useEffect(() => {
     if (!castConnected) return;
     return () => {
-      if (finiMuette.current) return;
       try {
         localStorage.setItem("aniscroll:muted", "0");
         if (volumeGarde() === 0) localStorage.removeItem("aniscroll:volume");

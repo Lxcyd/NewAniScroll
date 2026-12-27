@@ -258,6 +258,8 @@ const son = async (t, v) => {
   v("muet garde : la page part muette", await t.attends(`${V}?.readyState>=2&&${V}.muted`, 20000));
   await lance(t, v);
   await t.attends(MINI, 8000);
+  await t.lis("(__tv.S.muet=true,0)"); // comme la page tele jamais cliquee
+  await dors(1500);
   await clic(t, bouton("Arrêter la diffusion"));
   await t.attends("!__tv.S.on", 3000);
   await vraiClic(t);
