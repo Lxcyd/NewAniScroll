@@ -1,15 +1,19 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import Toggle from "@/components/shared/Toggle";
+import { WatchPageContext } from "@/lib/context/watchPageProvider";
 import { setPlayerPrefs, usePlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { useTele } from "@/lib/tele/etat";
 import { audioActuel, choisisAudio } from "@/lib/tele/seance";
 
-/** Ce qui se fait tout seul : les reglages du lecteur du site, changes ici ou la-bas. */
+/** Ce qui se fait tout seul : le menu « Automatisation » du lecteur du site, meme ordre, changes ici ou la-bas. */
 export function AutoTele() {
   const { t } = useTranslation();
   const p = usePlayerPrefs();
+  const { autoplay, setAutoPlay } = useContext<any>(WatchPageContext);
   return (
     <div className="flex flex-col font-karla text-white">
+      <Toggle label={t("player.autoplay")} checked={autoplay} onChange={setAutoPlay} />
       <Toggle label={t("player.autoSkipIntro")} checked={p.autoSkipIntro} onChange={(v) => setPlayerPrefs({ autoSkipIntro: v })} />
       <Toggle label={t("player.autoSkipOutro")} checked={p.autoSkipOutro} onChange={(v) => setPlayerPrefs({ autoSkipOutro: v })} />
       <Toggle label={t("player.autoNextEpisode")} checked={p.autoNextEpisode} onChange={(v) => setPlayerPrefs({ autoNextEpisode: v })} />
