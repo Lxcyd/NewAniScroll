@@ -3194,21 +3194,27 @@ body[data-fiche-tabs] {
     margin-inline: auto;
     /* Deux lignes (Luc, 27/12/2026) : le titre en entier, puis de gros boutons. */
     flex-wrap: wrap;
-    padding-bottom: 5px;
-    gap: 4px;
+    padding-bottom: 7px;
+    gap: 7px;
   }
   .as-tele-mini-infos {
     flex: 1 0 100%;
   }
   .as-tele-mini-lecture {
-    width: 52px;
-    height: 52px;
+    width: 46px;
+    height: 46px;
     margin-inline: 0;
   }
   .as-tele-mini-commandes {
     flex: 1 0 100%;
     justify-content: center;
-    gap: 20px;
+    gap: clamp(12px, 4.6vw, 20px);
+  }
+  /* Un bouton a gauche, deux a droite : cette place vide garde la pause pile au centre. */
+  .as-tele-mini-commandes::before {
+    content: "";
+    width: 44px;
+    flex-shrink: 0;
   }
   .as-sheet-body.as-tele {
     display: flex;
