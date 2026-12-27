@@ -98,11 +98,11 @@ export function Souris({ x, y, appuie, cache }: { x: number; y: number; appuie?:
 
 const STATUT: Record<string, string> = { CURRENT: "settings.aide.pause.enCours", PAUSED: "settings.aide.pause.enPause", COMPLETED: "settings.aide.scene.termine", PLANNING: "settings.aide.scene.aVoir" };
 /** La vraie ligne de « Ma liste ». */
-export function LigneListe({ entree }: { entree: ProfileEntry }) {
+export function LigneListe({ entree, progres }: { entree: ProfileEntry; progres?: ReactNode }) {
   const { t } = useTranslation();
   const pref = useTitlePref();
   const touch = useTouchUI();
   return (
-    <Row entry={entree} color={LIST_COLORS[STATUS_TO_LIST[entree.status!]]} statusName={t(STATUT[entree.status!])} href="#" title={pickTitle(entree.title, pref)} progress={progressText(entree, t)} touch={touch} eco={false} />
+    <Row entry={entree} color={LIST_COLORS[STATUS_TO_LIST[entree.status!]]} statusName={t(STATUT[entree.status!])} href="#" title={pickTitle(entree.title, pref)} progress={progres ?? progressText(entree, t)} touch={touch} eco={false} />
   );
 }

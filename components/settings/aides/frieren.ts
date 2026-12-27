@@ -7,7 +7,6 @@ import type { ProfileEntry } from "@/lib/profile/types";
 const TVDB = "https://artworks.thetvdb.com/banners/v4/episode/";
 const ANILIST = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/";
 export const { affiche: AFFICHE, banniere: BANNIERE, titre: TITRE } = ESSAI.oeuvre as { affiche: string; banniere: string; titre: { english: string; romaji: string } };
-export const TRAILER = "tR8YH0G67Rk";
 export const LOGO = "https://artworks.thetvdb.com/banners/v4/series/424536/clearlogo/696a802a5aa22.png";
 
 const ep = (number: number, title: string, img: string, aired: string, duration: number): EpisodeRow => ({ number, id: `demo-${number}`, title, ownTitle: true, duration, img: TVDB + img, aired });

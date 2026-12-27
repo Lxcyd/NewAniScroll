@@ -1,5 +1,5 @@
 import { LISTE_MOOPA, useCustomListNames } from "@/lib/anilist/customLists";
-import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useListFields } from "@/lib/profile/listFields";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -829,7 +829,7 @@ function MenuItem({
   );
 }
 
-type LigneProps = { entry: ProfileEntry; color: string; statusName: string; href: string; title: string; progress: string; touch: boolean };
+type LigneProps = { entry: ProfileEntry; color: string; statusName: string; href: string; title: string; progress: ReactNode; touch: boolean };
 
 /* Au doigt : la petite affiche, prete avant qu'on arrive dessus ; la nette suit a l'arret
    (lib/mobile/affichesNettes.ts). Economie de donnees : seulement celles qu'on voit. */

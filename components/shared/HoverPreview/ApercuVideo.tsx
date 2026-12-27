@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { MdPause, MdPlayArrow, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 
+import { Lecteur, ORIGIN, PLAYING } from "@/lib/player/lecteurYoutube";
 import { bilan, reglageTrailer, suisTrailer } from "@/lib/player/trailerSobre";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
@@ -25,14 +26,12 @@ import { isFatalTrailerError, markTrailerBlocked } from "@/lib/preview/trailerBl
  * Les lumieres sont celles du PC : une seconde copie, toujours muette, floutee, calee sur
  * l'horloge de la premiere (cf. TrailerGlow).
  */
-const ORIGIN = "https://www.youtube-nocookie.com";
 const SRC = (id: string) => `${ORIGIN}/embed/${id}?enablejsapi=1&controls=0&mute=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0`;
 /** De quoi naitre avant le premier apercu : n'importe quelle vraie bande-annonce fait l'affaire. */
 const NAISSANCE = "5xqEp7R9SYM";
 const MAX_ZOOM = 1.6;
 const FOIS_COPIE = 2;
 const ENDED = 0;
-const PLAYING = 1;
 const PAUSED = 2;
 /** Un ordre envoye a un lecteur occupe se perd : on le redit. */
 const REDIS_MS = 600;
@@ -40,58 +39,6 @@ const REDIS_MS = 600;
 const REFUS_MS = 1400;
 const ECART_S = 0.12;
 const REPOS_MS = 1200;
-
-/** Le dernier etat connu d'une iframe YouTube, et de quoi lui parler. */
-class Lecteur {
-  el: HTMLIFrameElement | null = null;
-  pret = false;
-  parle = false;
-  t = 0;
-  vu = 0;
-  etat: unknown;
-  id: string | null = null;
-  envoie(event: string, reste: object) {
-    if (this.pret) this.el?.contentWindow?.postMessage(JSON.stringify({ event, ...reste }), ORIGIN);
-  }
-  dis(func: string, ...args: unknown[]) {
-    this.envoie("command", { func, args });
-  }
-  ecoute() {
-    this.envoie("listening", { id: 1, channel: "widget" });
-  }
-  charge(id: string, a = 0) {
-    this.id = null;
-    this.t = 0;
-    this.dis("loadVideoById", id, a);
-  }
-  /** Sous-titres automatiques : par video, et une bande blanche dans les lumieres. */
-  sansTexte() {
-    this.dis("unloadModule", "captions");
-    this.dis("unloadModule", "cc");
-  }
-  /** Son horloge, prolongee entre deux messages. */
-  heure() {
-    return this.t + (this.etat === PLAYING && this.vu ? (performance.now() - this.vu) / 1000 : 0);
-  }
-  lis(data: any) {
-    this.parle = true;
-    const i = data?.info;
-    if (i?.videoData?.video_id) this.id = i.videoData.video_id;
-    if (typeof i?.currentTime === "number") {
-      this.t = i.currentTime;
-      this.vu = performance.now();
-    }
-    const s = data?.event === "onStateChange" ? i : i?.playerState;
-    if (s !== undefined) this.etat = s;
-  }
-  repart() {
-    this.pret = true;
-    this.parle = false;
-    this.id = null;
-    this.etat = undefined;
-    this.t = 0;
-  }
-}
 
 /** Le droit au son : inconnu, donne par un appui, confirme en jouant, ou refuse. */
 type Son = "inconnu" | "donne" | "oui" | "refuse";

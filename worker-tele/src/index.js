@@ -227,7 +227,8 @@ export class Salon extends DurableObject {
  * La piece d'un compte : une tele, et tous les appareils connectes a ce compte. Rien n'est garde :
  * l'etat vient de la tele. Chaque message d'une telecommande porte son auteur (`de`), pose ici.
  */
-const MANETTES_MAX = 12;
+/** Un onglet ouvert = une ligne : trop bas, les onglets d'un ordinateur fermeraient la porte au telephone. */
+const MANETTES_MAX = 40;
 export class Compte extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -254,7 +255,6 @@ export class Compte extends DurableObject {
     const role = p.get("role");
     const moi = p.get("moi");
     if (role === "manette") {
-      if (!this.la("tele").length) return refuse(FIN.inconnu, PROTOCOLE);
       for (const w of this.la("manette")) if (w.deserializeAttachment()?.moi === moi) w.close(FIN.remplace, "remplace");
       if (this.la("manette").length >= MANETTES_MAX) return refuse(FIN.trop, PROTOCOLE);
     } else for (const w of this.la("tele")) w.close(FIN.remplace, "remplace");
@@ -262,9 +262,11 @@ export class Compte extends DurableObject {
     this.ctx.acceptWebSocket(serveur, [role]);
     serveur.serializeAttachment({ role, moi, finit: Number(p.get("finit")) });
     if (role === "manette") {
-      serveur.send('{"type":"bonjour"}');
+      /* Sans tele, il attend : la ligne dort, et il est prevenu des qu'elle s'allume. */
+      serveur.send(JSON.stringify({ type: "bonjour", tele: this.la("tele").length > 0 }));
       this.dis("tele", { type: "manette-la", de: moi });
     } else {
+      this.dis("manette", { type: "tele-la" });
       // Une tele qui revient ne sait plus qui la commande.
       for (const w of this.la("manette")) serveur.send(JSON.stringify({ type: "manette-la", de: w.deserializeAttachment().moi }));
     }
@@ -284,7 +286,6 @@ export class Compte extends DurableObject {
     if (!m || typeof m !== "object") return;
     if (role === "manette") return this.dis("tele", { ...m, de: moi });
     this.dis("manette", texte);
-    if (m.type === "fin") for (const w of this.la("manette")) w.close(FIN.fini, "fini");
   }
 
   async webSocketClose(ws, code) {

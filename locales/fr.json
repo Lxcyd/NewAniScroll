@@ -295,7 +295,7 @@
         "appareils": "Mes appareils",
         "ici": "cet appareil",
         "vu": "Vu {{quand}}",
-        "vuIci": "Allumé",
+        "vuIci": "On",
         "retirer": "Retirer",
         "muet": "Coupé",
         "erreur": "Ça n’a pas marché. Réessaie dans un instant.",
@@ -592,11 +592,11 @@
         "titre": "Réglages communs aux appareils",
         "points": [
           {
-            "n": "Allumé",
+            "n": "On",
             "d": "Tu changes un réglage sur ton PC, ton téléphone le reprend."
           },
           {
-            "n": "Éteint",
+            "n": "Off",
             "d": "Cet appareil garde les siens : couleur, langue, spoilers, aperçu, lecteurs, raccourcis, volume."
           },
           {
@@ -650,7 +650,7 @@
             "d": "AniList l'emporte. Un épisode vu ici n'est jamais perdu : il est renvoyé à AniList."
           },
           {
-            "n": "Éteint",
+            "n": "Off",
             "d": "Ta liste AniList est encore lue si ton compte est relié, mais rien n'y est envoyé."
           }
         ]
@@ -675,8 +675,8 @@
         ]
       },
       "scene": {
-        "eteint": "Éteint",
-        "allume": "Allumé",
+        "eteint": "Off",
+        "allume": "On",
         "fiche": "La fiche",
         "compacte": "Liste compacte",
         "acote": "À côté du lecteur",
