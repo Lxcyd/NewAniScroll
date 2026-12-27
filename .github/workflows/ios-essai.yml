@@ -9,19 +9,22 @@ permissions:
 concurrency: { group: ios-essai, cancel-in-progress: true }
 jobs:
   son:
-    runs-on: macos-15-intel
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: |
           sudo safaridriver --enable
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | tail -1 | grep -oE "[0-9A-F-]{36}")
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? " | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
-          xcrun simctl openurl "$UDID" http://example.com || true
-          sleep 20
+          sleep 15
       - run: node tools/ios/son.mjs
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: ios-son, path: ios, retention-days: 3 }
+        with: { name: "ios-son-${{ matrix.machine }}", path: ios, retention-days: 3 }
