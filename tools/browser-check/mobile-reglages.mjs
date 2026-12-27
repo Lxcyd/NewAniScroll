@@ -134,16 +134,16 @@ async function sommaire(t, v) {
 /** Chaque « i » s'ouvre, explique, et se ferme. */
 async function aides(t, v, langue = "fr") {
   /* En anglais, l'appareil demande moins de mouvement et YouTube est coupe : tout bouge quand meme. */
+  /* Densite 1 : en 2, Chrome sans ecran ne dessine qu'un quart de l'iframe YouTube. */
+  await t.cdp("Emulation.setDeviceMetricsOverride", { width: t.w, height: t.h, deviceScaleFactor: 1, mobile: true });
   if (langue === "en") {
     await t.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-    await t.cdp("Network.enable");
-    await t.cdp("Network.setBlockedURLs", { urls: ["*/api/v2/changelog-popup*", "*youtube.com*", "*youtube-nocookie.com*"] });
   }
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMPTE });
   await reglages(t, langue);
   const ids = await t.lis("[...document.querySelectorAll('[data-aide]')].map(e=>e.dataset.aide)");
   v("dix explications", new Set(ids).size === 10, ids);
-  const garde = () => t.lis("JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage[k]]))");
+  const garde = () => t.lis("({...localStorage})");
   const avant = await garde();
   const seules = await t.lis("[...document.querySelectorAll('[data-aide]')].filter(b=>{const p=b.parentElement,r=document.createRange();r.selectNodeContents(p);const m=[...r.getClientRects()].filter(x=>x.width>20),y=b.getBoundingClientRect();return m.length&&!m.some(x=>x.bottom>y.top+4&&x.top<y.bottom-4)}).map(b=>b.dataset.aide)");
   v("aucun « i » seul sur sa ligne", !seules.length, seules);
@@ -173,9 +173,13 @@ async function aides(t, v, langue = "fr") {
     await dors(450);
   }
   const apres = await garde();
-  v("rien n'est ecrit", apres === avant, [avant.length, apres.length]);
+  /* Le badge « Parametres » et le repere de synchro viennent de la visite, pas des scenes. */
+  const ecrits = Object.keys({ ...avant, ...apres }).filter((k) => avant[k] !== apres[k] && !/badges|cloudRev/.test(k));
+  v("rien n'est ecrit", !ecrits.length, ecrits.map((k) => `${k} = ${String(apres[k]).slice(0, 120)}`));
 }
 const aidesEn = (t, v) => aides(t, v, "en");
+/* `setBlockedURLs` n'arrete pas une iframe d'un autre site. */
+aidesEn.options = { args: ["--host-resolver-rules=MAP *.youtube-nocookie.com ~NOTFOUND"] };
 /** Classer au doigt, interdire, autoriser : garde tout de suite. */
 async function lecteurs(t, v) {
   await reglages(t);

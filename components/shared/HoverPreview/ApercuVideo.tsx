@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { MdPause, MdPlayArrow, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 
+import { Lecteur, ORIGIN, PLAYING } from "@/lib/player/lecteurYoutube";
 import { bilan, FOIS_SOBRE, reglageTrailer, suisTrailer } from "@/lib/player/trailerSobre";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
@@ -25,66 +26,16 @@ import { isFatalTrailerError, markTrailerBlocked } from "@/lib/preview/trailerBl
  * UNE SEULE IFRAME, a x5 et non x9 (27/12/2026) : une seconde copie floutee faisait les lumieres,
  * et l'iPhone fermait la page peu apres la premiere image. L'image fixe eclaire.
  */
-const ORIGIN = "https://www.youtube-nocookie.com";
 const SRC = (id: string) => `${ORIGIN}/embed/${id}?enablejsapi=1&controls=0&mute=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0`;
 /** De quoi naitre avant le premier apercu : n'importe quelle vraie bande-annonce fait l'affaire. */
 const NAISSANCE = "5xqEp7R9SYM";
 const MAX_ZOOM = 1.6;
 const ENDED = 0;
-const PLAYING = 1;
 const PAUSED = 2;
 /** Un ordre envoye a un lecteur occupe se perd : on le redit. */
 const REDIS_MS = 600;
 /** Une pause si tot apres avoir demande le son : Safari l'a refuse. */
 const REFUS_MS = 1400;
-
-/** Le dernier etat connu d'une iframe YouTube, et de quoi lui parler. */
-class Lecteur {
-  el: HTMLIFrameElement | null = null;
-  pret = false;
-  parle = false;
-  t = 0;
-  vu = 0;
-  etat: unknown;
-  id: string | null = null;
-  envoie(event: string, reste: object) {
-    if (this.pret) this.el?.contentWindow?.postMessage(JSON.stringify({ event, ...reste }), ORIGIN);
-  }
-  dis(func: string, ...args: unknown[]) {
-    this.envoie("command", { func, args });
-  }
-  ecoute() {
-    this.envoie("listening", { id: 1, channel: "widget" });
-  }
-  charge(id: string) {
-    this.id = null;
-    this.t = 0;
-    this.dis("loadVideoById", id);
-  }
-  /** Sous-titres automatiques : a redire pour chaque video. */
-  sansTexte() {
-    this.dis("unloadModule", "captions");
-    this.dis("unloadModule", "cc");
-  }
-  lis(data: any) {
-    this.parle = true;
-    const i = data?.info;
-    if (i?.videoData?.video_id) this.id = i.videoData.video_id;
-    if (typeof i?.currentTime === "number") {
-      this.t = i.currentTime;
-      this.vu = performance.now();
-    }
-    const s = data?.event === "onStateChange" ? i : i?.playerState;
-    if (s !== undefined) this.etat = s;
-  }
-  repart() {
-    this.pret = true;
-    this.parle = false;
-    this.id = null;
-    this.etat = undefined;
-    this.t = 0;
-  }
-}
 
 /** Le son : pas encore demande, essaye dans un appui, entendu pour de vrai, ou refuse. */
 type Son = "inconnu" | "essaye" | "oui" | "refuse";

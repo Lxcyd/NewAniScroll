@@ -237,6 +237,75 @@
     document.head.appendChild(s);
   }
 
+  /* ── LES APPAREILS DU COMPTE (Luc, 26/12/2026) : le site qui diffuse donne un jeton ; la tele entre
+        elle-meme dans la piece du compte (src/index.js, Compte), et y reste si l'ordinateur s'en va.
+        Commun au Chromecast et au code. « cast » : l'appareil qui a lance la tele, relie en direct. ── */
+  function pieceDuCompte(o) {
+    var compte = null, ws = null, essais = 0, relance = 0, manettes = [], pilote = "cast", dernier = 0;
+    function dis(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+    function partout(m) { o.dis(m); dis(m); }
+    function entre() {
+      clearTimeout(relance);
+      var moi = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/compte?moi=" + o.moi, ["aniscroll", compte.jeton]);
+      moi.onopen = function () { essais = 0; };
+      moi.onmessage = function (e) { if (e.data !== "pong") commande(JSON.parse(e.data)); };
+      moi.onclose = function (e) {
+        if (moi !== ws) return;
+        ws = null; manettes = []; main("cast");
+        if (e.code === 4401 || e.code === 4410) { compte = null; return; } // jeton fini, ou une autre tele
+        relance = setTimeout(entre, Math.min(60000, 1000 * Math.pow(2, essais++)));
+      };
+    }
+    function rejoins(m) {
+      var j = typeof m.jeton === "string" ? m.jeton : "";
+      if (j === (compte ? compte.jeton : "")) return;
+      clearTimeout(relance);
+      if (ws) { var p = ws; dis({ type: "fin" }); ws = null; p.close(); }
+      manettes = []; compte = j ? { jeton: j, nom: String(m.nom || "").slice(0, 60) } : null; main("cast");
+      if (compte) entre();
+    }
+    setInterval(function () { if (ws && ws.readyState === 1) ws.send("ping"); }, 40000);
+    /* Un seul appareil enchaine les episodes et passe l'intro : le dernier dont on s'est servi. */
+    function main(qui) {
+      if (qui === pilote) return;
+      pilote = qui; o.dis({ type: "pilote", toi: qui === "cast" }); dis({ type: "pilote", id: qui });
+    }
+    function sansPilote() { return o.hote() ? "cast" : manettes[0] || "cast"; }
+    function parti() { if (pilote === "cast") main(sansPilote()); }
+    function episode() { return { type: "episode", media: media, piste: media.piste == null ? -1 : media.piste, segments: morceaux, nom: compte ? compte.nom : "", temps: v.currentTime }; }
+    function etat(plus) {
+      if (!media || !manettes.length || corps.classList.contains("charge")) return;
+      dernier = Date.now();
+      var son = o.son(), e = { type: "etat", url: media.url, lecture: !v.paused && !v.ended, temps: v.currentTime, duree: dureeDe(), volume: son.volume, muet: son.muet, vitesse: v.playbackRate };
+      for (var k in plus) e[k] = plus[k];
+      dis(e);
+    }
+    ["play", "pause", "seeking", "seeked", "durationchange", "ratechange", "volumechange", "playing"].forEach(function (n) { v.addEventListener(n, function () { setTimeout(etat, 0); }); });
+    v.addEventListener("ended", function () { etat({ fini: true }); });
+    setInterval(function () { if (!v.paused && Date.now() - dernier > 15000) etat(); }, 3000);
+    function commande(m) {
+      if (m.type === "manette-la") {
+        if (manettes.indexOf(m.de) < 0) manettes.push(m.de);
+        parti();
+        o.presente(); dis({ type: "pilote", id: pilote });
+        if (media) { dis(episode()); etat(); } else dis({ type: "libre", nom: compte ? compte.nom : "" });
+        return;
+      }
+      if (m.type === "manette-partie") { manettes = manettes.filter(function (x) { return x !== m.de; }); if (pilote === m.de) main(sansPilote()); return; }
+      if (m.type === "segments") { segments(m); return partout({ type: "segments", episode: m.episode, server: m.server, segments: m.segments }); }
+      if (m.type === "infos") return infos(m);
+      if (m.type === "image") return imageDuSaut(m);
+      if (m.type === "quitte") { dis({ type: "fin" }); return o.quitte(); }
+      if (["charge", "sous-titres", "bascule", "va", "volume", "muet", "vitesse"].indexOf(m.type) < 0) return;
+      main(m.de);
+      if (m.type === "sous-titres") { sousTitres(m); partout({ type: "piste", piste: m.piste }); }
+      else if (m.type === "va") { v.currentTime = m.temps; montre(); }
+      else if (m.type === "vitesse") v.playbackRate = Math.min(2, Math.max(0.5, +m.vitesse || 1));
+      else o.agis(m);
+    }
+    return { dis: dis, partout: partout, main: main, parti: parti, episode: episode, etat: etat, rejoins: rejoins, compte: function () { return compte; } };
+  }
+
   if (CAST) return recepteurGoogle();
   return parCode();
 
@@ -336,9 +405,37 @@
       function dis(m) { try { ctx.sendCustomMessage(CANAL, undefined, m); } catch (e) { /* plus personne */ } }
       function presente() {
         var hd = ctx.canDisplayType && ctx.canDisplayType("video/mp4", "avc1.640032", 1920, 1080, 60);
-        dis({ type: "sait", natif: !!v.canPlayType("application/vnd.apple.mpegurl"), modele: navigator.userAgent.replace(/^Mozilla\/5\.0 /, "") + (hd ? " · H.264 5.0" : "") });
+        partout({ type: "sait", natif: !!v.canPlayType("application/vnd.apple.mpegurl"), modele: navigator.userAgent.replace(/^Mozilla\/5\.0 /, "") + (hd ? " · H.264 5.0" : "") });
       }
       mesure(dis);
+
+      /* Le compte (`pieceDuCompte`) : ce qui est propre a Google. */
+      var piece = pieceDuCompte({
+        moi: "tele-chromecast", dis: dis, presente: presente,
+        hote: function () { return !!ctx.getSenders && ctx.getSenders().length > 0; },
+        son: function () { var x = ctx.getSystemVolume ? ctx.getSystemVolume() : { level: 1, muted: false }; return { volume: x.level, muet: x.muted }; },
+        quitte: function () { setTimeout(function () { ctx.stop(); }, 150); },
+        agis: function (m) {
+          if (m.type === "charge") lance(m);
+          else if (m.type === "bascule") { if (v.paused) pm.play(); else pm.pause(); }
+          else if (m.type === "volume") { ctx.setSystemVolumeMuted(false); ctx.setSystemVolumeLevel(Math.min(1, Math.max(0, +m.volume || 0))); }
+          else if (m.type === "muet") ctx.setSystemVolumeMuted(!ctx.getSystemVolume().muted);
+        }
+      });
+      var disC = piece.dis, partout = piece.partout, prendsLaMain = piece.main, episode = piece.episode, etatC = piece.etat;
+      /** Un episode demande par un appareil du compte : le meme chemin que s'il venait de Google. */
+      function lance(m) {
+        var x = m.media;
+        if (!x || !/^https:\/\//.test(x.url) && !/^http:\/\/localhost/.test(x.url)) return;
+        var i = new f.messages.MediaInformation(), q = new f.messages.LoadRequestData(), t = new f.messages.TvShowMediaMetadata();
+        t.seriesTitle = x.titre; t.title = x.sousTitre;
+        i.contentId = x.url; i.contentUrl = x.url; i.metadata = t; i.streamType = "BUFFERED";
+        i.contentType = x.hls && !x.natif ? "application/x-mpegURL" : "video/mp4";
+        i.customData = { media: x, piste: m.piste, reglages: m.reglages, compte: true };
+        q.media = i; q.autoplay = true; q.currentTime = Math.max(0, +m.temps || 0);
+        pm.load(q);
+      }
+
       /* L'heure reelle de l'image, pour l'apercu du site : chaque seconde, et des qu'elle part,
          s'arrete ou saute. `avance` : l'image bouge vraiment (« playing » arrive bien avant). */
       var derniereHeure = -1, avancait = false;
@@ -391,7 +488,8 @@
       pm.setMessageInterceptor(f.messages.MessageType.LOAD, function (q) {
         var d = (q.media && q.media.customData) || {};
         regle(d.reglages || {});
-        if (d.media) nouvelEpisode(d.media, d.piste);
+        if (d.media) { d.media.piste = d.piste; nouvelEpisode(d.media, d.piste); partout(episode()); }
+        if (!d.compte) prendsLaMain("cast");
         tour++; enCharge = true; debut = performance.now(); images = {}; suivi = [];
         pm.setPlaybackConfig(lecture());
         if (hls) hls.stopLoad(); // l'ancien episode ne prend plus de debit au nouveau
@@ -403,7 +501,7 @@
         }
         return q;
       });
-      pm.addEventListener(f.events.EventType.ERROR, function () { enCharge = false; fini(); });
+      pm.addEventListener(f.events.EventType.ERROR, function () { enCharge = false; if (media) disC({ type: "erreur", url: media.url }); fini(); });
       pm.addEventListener(f.events.EventType.PLAYER_LOAD_COMPLETE, function () {
         enCharge = false;
         if (!media || !media.audioLang) return;
@@ -421,14 +519,26 @@
       pm.setMessageInterceptor(f.messages.MessageType.SEEK, function (q) { pas = { a: performance.now(), via: "google" }; return q; });
       ctx.addCustomMessageListener(CANAL, function (e) {
         var m = e.data || {};
+        if (m.type === "compte") return piece.rejoins(m);
+        if (m.type === "va" || m.type === "sous-titres") prendsLaMain("cast");
         if (m.type === "va") { pas = { a: performance.now(), via: "direct" }; v.currentTime = m.temps; return; }
         if (m.type === "qui") { regle(m.reglages || {}); return presente(); }
         if (m.type === "diag") return diag();
-        if (m.type === "segments") return segments(m);
+        if (m.type === "segments") { segments(m); return disC(m); }
         if (m.type === "infos") return infos(m);
         if (m.type === "image") { note("recue"); return imageDuSaut(m, function () { note("image"); }); }
-        if (m.type === "sous-titres") sousTitres(m);
+        if (m.type === "sous-titres") { sousTitres(m); disC({ type: "piste", piste: m.piste }); }
       });
+      /* Google ferme la page (`stop(11)`) des que le dernier ordinateur s'en va. Dans la piece d'un compte,
+         un autre appareil la commande encore : elle reste. « Arreter » passe ailleurs et coupe toujours. */
+      var arrete = ctx.stop;
+      ctx.stop = function (raison) { if (raison === 11 && piece.compte() && media) return; return arrete.apply(ctx, arguments); };
+      var S = f.system && f.system.EventType || {};
+      if (ctx.addEventListener) {
+        ctx.addEventListener(S.SENDER_DISCONNECTED, function () { piece.parti(); });
+        ctx.addEventListener(S.SYSTEM_VOLUME_CHANGED, function () { etatC(); });
+        ctx.addEventListener(S.SHUTDOWN, function () { disC({ type: "fin" }); });
+      }
       /* Les cles Chromecast d'avant Google TV convertissent les morceaux .ts trop lentement avec Shaka,
          et il y part toujours en 1080p : 17 s avant l'image, contre 2,6 s avec l'ancien lecteur de
          Google (Chromecast 2, 26/12/2026). Google l'arrete un jour : les appareils recents ont Shaka. */
@@ -437,7 +547,7 @@
       /* La pause tient : Google fermait la page au bout de quelques minutes. Sans episode, on rend la tele. */
       o.disableIdleTimeout = true;
       var libre = 0;
-      setInterval(function () { libre = media || enCharge ? 0 : libre + 1; if (libre > 20) ctx.stop(); }, 30000);
+      setInterval(function () { libre = media || enCharge ? 0 : libre + 1; if (libre > 20) { disC({ type: "fin" }); ctx.stop(); } }, 30000);
       ctx.start(o);
     };
     document.head.appendChild(s);
@@ -464,6 +574,13 @@
       l.onconnectionavailable = function (e) { suis(e.connection); };
     });
     if (pres) mesure(dis);
+    var hote = false, piece = pieceDuCompte({
+      moi: "tele-code-navigateur", dis: dis, presente: function () { piece.dis({ type: "sait", natif: saitNatif }); },
+      hote: function () { return hote; },
+      son: function () { return { volume: v.volume, muet: v.muted }; },
+      quitte: function () { dis({ type: "fin" }); var p = ws; setTimeout(function () { demandeCode(); if (p) p.close(); }, 150); },
+      agis: recois
+    });
     var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0;
 
     function range(s) { try { if (s) sessionStorage.setItem("salon", JSON.stringify(s)); else sessionStorage.removeItem("salon"); } catch (e) { /* tele sans stockage */ } }
@@ -475,7 +592,7 @@
       // Tant que l'episode n'est pas a sa seconde de depart, son heure est fausse : on la tait.
       if (!media || v.currentTime < depart - 1.5) return;
       depart = 0; dernier = Date.now();
-      var e = { type: "etat", lecture: !v.paused && !v.ended, temps: v.currentTime, duree: isFinite(v.duration) ? v.duration : 0, volume: v.volume, muet: v.muted, vitesse: v.playbackRate };
+      var e = { type: "etat", url: media.url, lecture: !v.paused && !v.ended, temps: v.currentTime, duree: isFinite(v.duration) ? v.duration : 0, volume: v.volume, muet: v.muted, vitesse: v.playbackRate };
       for (var k in plus) e[k] = plus[k];
       dis(e);
     }
@@ -483,10 +600,10 @@
     v.addEventListener("ended", function () { if (!fini) { fini = true; etat({ fini: true }); } });
     v.addEventListener("error", function () { if (media && v.getAttribute("src")) casse(); });
     setInterval(function () { if (Date.now() - dernier > 15000 && !v.paused) etat(); }, 3000);
-    function casse() { dit("etat", ""); lit(); dis({ type: "erreur", url: media && media.url }); }
+    function casse() { dit("etat", ""); lit(); piece.partout({ type: "erreur", url: media && media.url }); }
 
     function demandeCode() {
-      clearTimeout(minuteur); salon = null; range(null); media = null; vide();
+      clearTimeout(minuteur); ws = null; salon = null; range(null); media = null; vide(); hote = false; piece.rejoins({});
       corps.className = "attente"; dit("etat", ""); dit("son", "");
       var x = new XMLHttpRequest();
       x.open("POST", "/api/code");
@@ -503,7 +620,7 @@
     function ouvre() {
       var moi = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ws?role=tele&code=" + salon.code + "&cle=" + salon.cle);
       ws.onopen = function () { essais = 0; donneCode(); };
-      ws.onmessage = function (e) { if (e.data !== "pong") recois(JSON.parse(e.data)); };
+      ws.onmessage = function (e) { if (e.data !== "pong") direct(JSON.parse(e.data)); };
       ws.onclose = function (e) {
         if (moi !== ws) return;
         if (e.code === 4404 || e.code === 4411) return demandeCode();
@@ -514,8 +631,18 @@
     }
     setInterval(function () { if (ws && ws.readyState === 1) ws.send("ping"); }, 40000);
 
+    /** L'appareil qui a entre le code. Ce qu'il fait se voit aussi sur ceux du compte. */
+    function direct(m) {
+      if (m.type === "compte") { if (!pres) piece.rejoins(m); return; }
+      if (m.type === "manette-partie") { hote = false; return piece.parti(); }
+      if (m.type !== "bonjour") hote = true;
+      if (["charge", "sous-titres", "bascule", "va", "volume", "muet", "vitesse"].indexOf(m.type) >= 0) piece.main("cast");
+      recois(m);
+      if (m.type === "segments") piece.dis(m);
+      if (m.type === "sous-titres") piece.dis({ type: "piste", piste: m.piste });
+    }
     function recois(m) {
-      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); intro(); dernierCode = ""; dis({ type: "sait", natif: saitNatif }); if (media) { dit("etat", ""); etat(); } }
+      if (m.type === "apparie" || m.type === "manette-la" || (m.type === "bonjour" && m.apparie)) { corps.classList.add("lie"); intro(); dernierCode = ""; dis({ type: "sait", natif: saitNatif }); if (media) { dit("etat", ""); dis(piece.episode()); etat(); } }
       else if (m.type === "charge") { regle(m.reglages || {}); joue(m.media, m.temps || 0, m.piste); }
       else if (m.type === "segments") segments(m);
       else if (m.type === "infos") infos(m);
@@ -530,7 +657,7 @@
     function joue(m, temps, piste) {
       // Seulement une video en https : la page ne va jamais ailleurs.
       if (!m || !/^https:\/\//.test(m.url) && !/^http:\/\/localhost/.test(m.url)) return;
-      vide(); fini = false; depart = temps; m.pistes = m.pistes || []; m.piste = piste; nouvelEpisode(m, piste);
+      vide(); fini = false; depart = temps; m.pistes = m.pistes || []; m.piste = piste; nouvelEpisode(m, piste); piece.partout(piece.episode());
       function part() { if (temps > 0 && Math.abs(v.currentTime - temps) > 1) v.currentTime = temps; lance(); }
       if (!m.hls || m.natif || (natif && !window.MediaSource)) { v.src = m.url; v.addEventListener("loadedmetadata", function une() { v.removeEventListener("loadedmetadata", une); part(); }); return; }
       avecHls(function (Hls) {

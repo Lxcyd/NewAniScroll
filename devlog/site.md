@@ -6,6 +6,16 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 27/12/2026 (nuit) - Lumières d'ambiance sur un combat, synchro lisible
+
+- **La scène chargeait deux fois** : Vidstack partait de zéro puis sautait au passage, avec une seconde vidéo pour la
+  lumière. Une iframe directe avec `start=`, montée tout de suite, préparée dès l'approche du « i ». La lumière vient des
+  couleurs du passage relevées d'avance (`aides/couleurs.ts`), donc elle suit aussi au téléphone.
+- **YouTube ne livre que 60 s aux navigateurs qu'il juge suspects** (mesuré en Chrome sans écran, arrêt net à 59,94 s) :
+  un extrait se choisit avant. Autre piège : une vidéo en pause se capture en noir.
+- Un nombre qui passe d'un site à l'autre se montre en trois temps : il monte, le « +1 » voyage, il monte là-bas.
+- « On » / « Off » en français aussi dans les scènes et leurs titres (Luc). Les phrases gardent « Éteint ».
+
 ## 27/12/2026 - Les « i » montrent le vrai site
 
 - **Dix explications au lieu de treize** (qualité, économie et suites retirées). Les dessins en CSS faisaient « bidons »

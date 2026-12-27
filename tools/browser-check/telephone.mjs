@@ -23,8 +23,9 @@ export const zones = (haut, w, h) => (!haut ? { top: 0, right: 0, bottom: 0, lef
   : w >= 768 && h >= 700 ? { top: 24, right: 0, bottom: 20, left: 0 } // iPad
     : w > h ? { top: 0, right: haut, bottom: 21, left: haut } : { top: haut, right: 0, bottom: 34, left: 0 });
 
-export async function telephone({ w = 390, h = 844, cpu = 1, pc = false, encoche = Number(process.env.ENCOCHE || 0), profil = mkdtempSync(join(tmpdir(), "as-tel-")) } = {}) {
+export async function telephone({ w = 390, h = 844, cpu = 1, pc = false, encoche = Number(process.env.ENCOCHE || 0), profil = mkdtempSync(join(tmpdir(), "as-tel-")), args = [] } = {}) {
   const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check", "--mute-audio",
+    ...args,
     // Une extension posee par le systeme (KDE) s'installe apres 2 s et tue le service worker du site.
     "--disable-extensions",
     // Sans souris branchee, Chrome headless repond « hover: none » : un PC serait pris pour un ecran tactile.

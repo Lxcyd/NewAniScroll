@@ -9,8 +9,8 @@ import { getResumeTime, saveProgress } from "@/lib/watch/progress";
 import { decoupe, getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
 import { prefetchSkips, type Skip } from "@/lib/skip/prefetchSkips";
 import { prechargeSuivant, suisEpisode } from "./suivi";
-import { connecte, parChromecast, prepare, quitte, relis } from "./chromecast";
-import { connecteCode, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
+import { connecte, donneCompte, parChromecast, prepare, quitte, relis } from "./chromecast";
+import { adopteCompte as prendsPiece, connecteCode, donneCompteCode, lacheCompte, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
 import { airplayDispo, ouvreAirplay, parAirplay } from "./airplay";
 import { suites } from "./transport";
 import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
@@ -20,7 +20,7 @@ import { chargeDispo, presents } from "@/lib/watch/dispo";
 import { fermeOrdi, ordiDispo, ouvreOrdi, suisOrdi } from "./ordinateur";
 
 /** LA DIFFUSION, vue par le site : lancer un episode, passer au suivant, s'arreter. */
-const TRANSPORTS = { chromecast: parChromecast, code: parCode, airplay: parAirplay };
+const TRANSPORTS = { chromecast: parChromecast, code: parCode, compte: parCode, airplay: parAirplay };
 const tele = () => TRANSPORTS[lisEtat().via ?? "chromecast"];
 export const cible = () => tele().cible;
 export const cibleChromecast = parChromecast.cible;
@@ -187,6 +187,19 @@ export function reprends(): void {
   installe();
   if (codeEnCours()) reprendsCode();
   else void prepare();
+}
+
+/** Une tele lancee par un autre appareil du compte (compte.ts). */
+export function adopteCompte(...args: Parameters<typeof prendsPiece>): boolean {
+  if (!prendsPiece(...args)) return false;
+  installe();
+  return true;
+}
+/** Deconnexion ou changement de compte : la tele d'ici change de piece, celle d'un autre est lachee. */
+export function changeCompte(): void {
+  lacheCompte();
+  void donneCompte();
+  void donneCompteCode();
 }
 
 /** L'episode sans ce que le lecteur y a ajoute. */
@@ -396,33 +409,30 @@ const memorise = () => {
 export const bascule = () => tele().bascule();
 export const saute = (s: number) => {
   const { temps, duree } = lisEtat();
-  cherche(Math.min(duree || Infinity, Math.max(0, temps + s)));
+  cherche(Math.min(duree || Infinity, Math.max(0, temps + s)), SAUT_MS);
 };
-/** Le premier appui part tout de suite ; ceux qui suivent de pres se fondent en un seul saut. */
-const SAUT_MS = 280;
-let dernierSaut = 0;
+/** Des appuis qui se suivent font un seul saut : chaque saut bloque le decodeur d'une vieille cle 2 s. */
+const SAUT_MS = 220;
 let sautEnAttente: ReturnType<typeof setTimeout> | undefined;
 /** L'apercu va plus vite que des appuis groupes : son image attend que le saut parte. */
 let imagePrete: string | null = null;
-export const cherche = (s: number) => {
+export const cherche = (s: number, attends = 0) => {
   pose({ temps: s, ...(lisEtat().reel && { reel: { t: s, a: performance.now(), avance: false } }) });
   clearTimeout(sautEnAttente);
   imagePrete = null;
   const part = () => {
-    dernierSaut = performance.now();
     sautEnAttente = undefined;
     tele().va(s);
     if (imagePrete) montreImage(s, imagePrete);
   };
-  const reste = dernierSaut + SAUT_MS - performance.now();
-  if (reste <= 0) part();
-  else sautEnAttente = setTimeout(part, reste);
+  if (attends) sautEnAttente = setTimeout(part, attends);
+  else part();
 };
 /** Faux : trop lourde. Le SDK de Google refuse un message de plus de 32 Ko (mesure le 27/12/2026). */
 export const montreImage = (temps: number, image: string): boolean => {
   if (image.length > 31_000) return false;
   if (sautEnAttente) imagePrete = image;
-  else if (lisEtat().via === "chromecast") tele().message?.({ type: "image", temps, image });
+  else if (lisEtat().via === "chromecast" || lisEtat().via === "compte") tele().message?.({ type: "image", temps, image });
   return true;
 };
 export const volume = (v: number) => {
@@ -477,10 +487,12 @@ export function installe() {
   branchee = true;
   Object.assign(suites, {
     echec: (m: Media) => {
+      if (!lisEtat().pilote) return;
       refuses.add(m.server);
       void envoie({ ...seul(m), server: m.voulu ?? m.server }, lisEtat().temps, { garde: true });
     },
     fini: (m: Media) => {
+      if (!lisEtat().pilote) return pose({ lecture: false });
       suisEpisode(m, lisEtat().duree, lisEtat().duree, true);
       if (getPlayerPrefs().autoNextEpisode) void va(1);
       else pose({ lecture: false });
@@ -501,10 +513,11 @@ export function installe() {
       posesSegments();
     }
     if (!e.media || e.charge || !e.lecture) return;
-    if (!bruts && nSegments !== e.media) {
+    if (!bruts && nSegments !== e.media && e.via !== "compte") {
       nSegments = e.media; // page rechargee : les reperes sont a redemander
       void prendsSegments(e.media);
     }
+    if (!e.pilote) return;
     suisEpisode(e.media, e.temps, e.duree, false, getOutroStart(e.segments, e.duree));
     prechargeSuivant(e.media, e.temps, e.duree, tele().cible);
     const prefs = getPlayerPrefs();

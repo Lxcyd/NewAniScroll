@@ -27,7 +27,7 @@ export default function SousTitresTele() {
   }, []);
   /* La tele suit PENDANT le geste (Luc, 26/12/2026), la derniere valeur toujours. Par code, chaque
      message passe par notre Worker et se compte : moins souvent. */
-  const PAS = via === "code" ? 250 : 80;
+  const PAS = via === "code" || via === "compte" ? 250 : 80;
   const pose = (p: Partial<ReglagesSousTitres>) => {
     poseReglages(p);
     if (attente.current) return;

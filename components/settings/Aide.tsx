@@ -4,6 +4,17 @@ import { useTranslation } from "react-i18next";
 import type { IdAide } from "./AideFenetre";
 import { Fenetres } from "./Fenetres";
 
+/** L'intention suffit a preparer la fenetre, et la connexion a YouTube pour la seule scene qui en a besoin. */
+function prepare(id: IdAide) {
+  void import("./AideFenetre");
+  if (id !== "ambiance") return;
+  void import("./aides/Ambiance");
+  for (const href of ["https://www.youtube-nocookie.com", "https://i.ytimg.com"]) {
+    if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
+    document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href }));
+  }
+}
+
 const AideFenetre = dynamic(() => import("./AideFenetre"), { ssr: false });
 
 /** Le petit « i » d'un reglage complique (docs/COMPOSANTS.md) : il ouvre son explication, chargee a ce
@@ -20,6 +31,8 @@ export default function Aide({ id }: { id: IdAide }) {
         data-aide={id}
         aria-haspopup="dialog"
         aria-label={String(t("settings.aide.ouvrir", { nom: titre }))}
+        onPointerEnter={() => prepare(id)}
+        onFocus={() => prepare(id)}
         onClick={() => {
           setVue(true);
           setOuverte(true);

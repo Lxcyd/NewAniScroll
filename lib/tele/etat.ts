@@ -43,7 +43,8 @@ export type Capacites = { vitesse: boolean; volume: boolean; apparence: boolean;
 export type Etat = {
   /** Le navigateur sait diffuser. */
   dispo: boolean;
-  via: "chromecast" | "code" | "airplay" | null;
+  /** « compte » : lancee par un autre appareil du meme compte (compte.ts). */
+  via: "chromecast" | "code" | "compte" | "airplay" | null;
   appareil: string;
   /** La tele a dit elle-meme qu'elle lit : rien de la telecommande ne se montre avant. */
   prete: boolean;
@@ -60,6 +61,8 @@ export type Etat = {
   volume: number;
   muet: boolean;
   vitesse: number;
+  /** Cet appareil enchaine les episodes et note la position : un seul a la fois, sinon tout se fait deux fois. */
+  pilote: boolean;
   /** Rang dans `media.pistes`, -1 = aucun. */
   piste: number;
   segments: Segment[];
@@ -99,6 +102,7 @@ export const VIDE: Etat = {
   volume: 1,
   muet: false,
   vitesse: 1,
+  pilote: true,
   piste: -1,
   segments: [],
   capacites: SANS_CAPACITES,
@@ -130,6 +134,13 @@ export function ecoute(f: () => void): () => void {
   return () => {
     oreilles.delete(f);
   };
+}
+
+/** Les reperes de l'episode, tels que la tele les a : un autre appareil les a deja demandes. */
+export function poseMorceaux(m: { episode: number; server: string; segments?: Segment[] }): void {
+  const la = etat.media;
+  if (!la || la.episode !== m.episode || la.server !== m.server) return;
+  pose({ segments: (m.segments ?? []).filter((x) => x.type !== "episode") });
 }
 
 /** Relie, un episode en main, et la tele n'a encore rien prouve (ou elle a disparu). */
