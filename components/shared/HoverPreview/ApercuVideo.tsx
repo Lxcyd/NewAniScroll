@@ -21,9 +21,10 @@ import LumieresApercu from "./LumieresApercu";
  * repartait donc sans droit. Celui-ci reste en vie dans le panneau ferme (`Sheet garde`) et change
  * de video par `loadVideoById`, comme TrailerStage sur PC.
  *
- * EN ATTENTE, IL JOUE DEJA, MUET, VISIBLE POUR SAFARI (27/12/2026). Sur l'iPhone de Luc, un appui
- * accordait le son a la video en cours, jamais au lecteur cache et a l'arret. Le premier appui de la
- * visite, ou qu'il tombe, trouve donc une video en cours ; elle s'arrete aussitot apres.
+ * EN ATTENTE, IL JOUE DEJA, MUET (27/12/2026). Sur l'iPhone de Luc, un appui accordait le son a la
+ * video en cours, jamais au lecteur a l'arret : Safari l'accorderait (essai au simulateur), YouTube
+ * ne transmet sans doute pas l'ordre. Le premier appui de la visite, ou qu'il tombe, trouve donc une
+ * video en cours ; elle s'arrete aussitot apres.
  *
  * Pas Vidstack : il recharge l'iframe a chaque video, donc un lecteur neuf.
  *
