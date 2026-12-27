@@ -6,6 +6,16 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-27 (2) — Télé : la vidéo n'attend plus le logo, sous-titres sur fond noir
+
+- **Logo** (`intro`, tele.js) : 2,5 s au moins + 0,7 s d'ouverture, alors que la vidéo jouait déjà dessous. Banc : parti 2 967 ms
+  après la première image. Il s'efface maintenant dès que `currentTime` avance (`playing` arrive trop tôt sur Chromecast).
+  Barres de lumière et volets supprimés. Vidéo chargée mais en pause : 0,8 s.
+- **Sous-titre sur du noir dans la petite télé** : `Repliques` suivait l'heure de la télé sans regarder si l'aperçu avait une image.
+  Frembed n'a que du 1080p, l'aperçu arrive en retard. `Direct` prévient (`onImage`) ; image fixe : les sous-titres restent.
+- **Page télé par code** : hls.js affichait la piste « Forced » de Frembed par-dessus les nôtres. `renderTextTracksNatively: false`.
+- Bancs : `vite` (page.mjs), `apercu` (tele.mjs), rouges avant.
+
 ## 2026-12-27 — Télé : télécommande liée au compte
 
 - **Un iPhone ne peut pas lancer un Chromecast** (aucun navigateur iOS n'a le SDK), mais il peut le commander : la télé entre

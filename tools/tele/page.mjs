@@ -33,6 +33,10 @@ const serveur = http.createServer((q, r) => {
   if (q.url.startsWith("/hls/")) {
     const f = q.url.slice(5).split("?")[0], a = { "access-control-allow-origin": "*" };
     if (f === "m.m3u8") return r.writeHead(200, a), r.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.640032",RESOLUTION=640x360\nv.m3u8\n');
+    /* Comme Frembed : une piste « Forced » allumee d'office dans le flux. */
+    if (f === "st.m3u8") return r.writeHead(200, a), r.end('#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,URI="sous.m3u8",GROUP-ID="subs",LANGUAGE="fra",NAME="Forced",DEFAULT=YES,AUTOSELECT=YES,FORCED=YES\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.640032",RESOLUTION=640x360,SUBTITLES="subs"\nv.m3u8\n');
+    if (f === "sous.m3u8") return r.writeHead(200, a), r.end("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:200\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:200,\nsous.vtt\n#EXT-X-ENDLIST\n");
+    if (f === "sous.vtt") return r.writeHead(200, { ...a, "content-type": "text/vtt" }), r.end("WEBVTT\n\n00:00.000 --> 03:00.000\nPANNEAU DU FLUX\n");
     morceaux.push(f);
     if (refus > 0 && f.endsWith(".ts")) return refus--, r.writeHead(429, a), r.end();
     return r.writeHead(200, a), createReadStream(join(HLS, f)).pipe(r);
@@ -127,6 +131,24 @@ const tailles = async (t, v) => {
   v("meme proportion partout", vus.every((x) => Math.abs(x.police - 0.054) < 0.001), vus);
 };
 tailles.options = { w: 1280, h: 720, pc: true };
+
+/* Le logo ne cache jamais une video qui joue (Luc, 27/12/2026 : le son partait, le logo restait). */
+const vite = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("v"),i=document.getElementById("intro");if(!i)return;let av=-1;window.__m={};
+    const f=()=>{const n=performance.now(),s=getComputedStyle(i);if(s.display!=="none"&&!__m.logo)__m.logo=n;if(!v.paused&&av>=0&&v.currentTime>av&&v.currentTime>5&&!__m.bouge)__m.bouge=n;av=v.currentTime;
+      if(__m.bouge&&!__m.parti&&(s.display==="none"||+s.opacity<.05))__m.parti=n;requestAnimationFrame(f)};f()})` });
+  const [m] = await lie(t, v);
+  m.dis({ type: "charge", media: { ...EPISODE, url: `${ICI}/hls/st.m3u8`, hls: true }, temps: 12, piste: 0 });
+  await t.attends("__m.parti", 9000);
+  const r = await t.lis("__m");
+  v("le logo s'est montre", !!r.logo, r);
+  v("il part moins de 0,6 s apres la premiere image", r.parti - r.bouge < 600, { apres: Math.round(r.parti - r.bouge), video: Math.round(r.bouge - r.logo) });
+  await dors(1500);
+  const natives = await t.lis("[...document.getElementById('v').textTracks].filter(x=>x.mode==='showing').map(x=>[x.label,x.cues&&x.cues.length])");
+  v("aucun sous-titre du flux par-dessus les notres", !natives.length, natives);
+  await photo(t, "tele-vite");
+};
+vite.options = { w: 1280, h: 720, pc: true };
 
 const chromecast = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX });
@@ -233,7 +255,7 @@ const anizone = async (t, v) => {
 };
 anizone.options = { w: 1280, h: 720, pc: true };
 
-const TOUT = { parcours, tailles, chromecast, moteur, ...(process.env.RESEAU && { anizone }) };
+const TOUT = { vite, parcours, tailles, chromecast, moteur, ...(process.env.RESEAU && { anizone }) };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

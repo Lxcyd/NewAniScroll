@@ -14,7 +14,7 @@ import ApercuVideo from "./ApercuVideo";
 import PreviewBody from "./PreviewBody";
 
 /** Apres le reste de la page (le composant lui-meme n'arrive qu'apres `load`). */
-const PREPARE_MS = 2500;
+const PREPARE_MS = 1000;
 
 const ListEditor = dynamic(() => import("@/components/shared/listEditor"), { ssr: false });
 
@@ -35,8 +35,19 @@ export default function PreviewSheet({ id: demande, onClosed }: { id: number | n
     if (prepare) return;
     if (demande) return setPrepare(true);
     if (getDataSaver()) return;
-    const tm = window.setTimeout(() => setPrepare(true), PREPARE_MS);
-    return () => window.clearTimeout(tm);
+    /* Tot : c'est le premier appui de la visite qui donne le son (ApercuVideo). Une seconde apres le
+       chargement, ou des que le doigt se pose. */
+    let tm = 0;
+    const va = () => setPrepare(true);
+    const attend = () => void (tm = window.setTimeout(va, PREPARE_MS));
+    if (document.readyState === "complete") attend();
+    else window.addEventListener("load", attend, { once: true });
+    document.addEventListener("touchstart", va, { once: true, passive: true });
+    return () => {
+      window.clearTimeout(tm);
+      window.removeEventListener("load", attend);
+      document.removeEventListener("touchstart", va);
+    };
   }, [prepare, demande]);
   const [id, setId] = useState(demande ?? 0);
   const { t } = useTranslation();

@@ -21,7 +21,9 @@ if (!existsSync(MIRE)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i
 /* Avec du son : Chrome laisse toujours partir une video muette, jamais une vraie sans clic. */
 const MIRE_SON = join(tmpdir(), "aniscroll-mire-son.mp4");
 if (!existsSync(MIRE_SON)) execFileSync("ffmpeg", ["-v", "error", "-i", MIRE, "-f", "lavfi", "-i", "sine=f=300:d=600", "-c:v", "copy", "-c:a", "aac", "-b:a", "48k", "-shortest", "-movflags", "+faststart", MIRE_SON]);
-const serveur = http.createServer((q, r) => {
+let retient = false, retenues = [];
+const serveur = http.createServer(function sert(q, r) {
+  if (retient) return void retenues.push(() => sert(q, r));
   const F = q.url.startsWith("/son") ? MIRE_SON : MIRE, TAILLE = statSync(F).size;
   const h = { "access-control-allow-origin": "*", "accept-ranges": "bytes", "content-type": "video/mp4" };
   const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || "");
@@ -268,6 +270,23 @@ const son = async (t, v) => {
   v("diffusion arretee : le son revient quand meme", await t.lis(`!${V}.paused&&!${V}.muted&&${V}.volume>0`), await t.lis(`[${V}.paused,${V}.muted,${V}.volume,localStorage["aniscroll:muted"]]`));
 };
 son.options = { w: 1366, h: 768, pc: true };
+
+/* L'apercu en retard : pas de sous-titre sur une image noire (Luc, 27/12/2026, Frieren). */
+const apercu = async (t, v) => {
+  await ouvre(t, v);
+  await lance(t, v);
+  await t.attends(MINI, 8000);
+  retient = true;
+  await clic(t, bouton("Agrandir", MINI));
+  await dors(2500);
+  v("l'apercu n'est pas arrive", await t.lis(`!(${DIRECT}?.readyState>=2)`));
+  v("pas de sous-titre sur du noir", await t.lis("!document.querySelector('[data-tele-repliques]')"), await t.lis("document.querySelector('[data-tele-repliques]')?.textContent"));
+  await photo(t, "apercu-retard");
+  retient = false;
+  retenues.splice(0).forEach((f) => f());
+  v("l'image arrive, le sous-titre aussi", await t.attends(`${DIRECT}?.readyState>=2&&document.querySelector('[data-tele-repliques]')?.textContent==='Bonjour'`, 12000));
+};
+apercu.options = { w: 1366, h: 768, pc: true };
 
 /* Le panneau « Lecteur » : choisir, echouer, garder, et ce que la tele ne sait pas lire. */
 const LECTEURS = "[role=radiogroup] [role=radio]";
@@ -806,7 +825,7 @@ const ouvreFenetre = async (t) => {
 alerte.options = { w: 390, h: 844, encoche: 59 };
 compteCode.options = { w: 390, h: 844, encoche: 59 };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte, cachee }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, son, doigt, petit };
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte, cachee }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, son, apercu, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

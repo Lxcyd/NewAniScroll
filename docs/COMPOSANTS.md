@@ -205,5 +205,7 @@ variante, on l'ajoute au composant.
 - **Pas de miniature à la place de l'image** : la dernière image vue, sinon un fond noir, jusqu'à la vidéo.
 - **Pendant un saut, la télé montre l'image de l'aperçu** en attendant la sienne (`montreImage`).
 - **Pas de veille** : la pause garde son image, sans logo qui bouge. Sans épisode, la télé est rendue après 10 minutes.
-- **Animation à la connexion** (`intro`, tele.js) : une fois, 2,5 s au moins, puis elle s'ouvre dès que l'épisode joue.
+- **Animation à la connexion** (`intro`, tele.js) : une fois. **La vidéo n'attend jamais le logo** : il s'efface (0,4 s) à
+  la première image qui bouge, sans durée minimale. Ni bandes, ni volets, ni barres de lumière (Luc, 27/12/2026).
+- **Petite télé de la télécommande** : un sous-titre ne s'affiche que si son image est là, à la bonne heure (`montree`, EcranTele.tsx).
 - L'interrupteur éteint a son fond posé dans `.as-tele-pc` : `bg-white/15` n'existe pas sur PC (tailwind.config.js).

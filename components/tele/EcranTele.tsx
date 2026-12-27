@@ -28,6 +28,8 @@ export default function EcranTele() {
   }, []);
   const vue = useTele((e) => e.vue);
   const [sansApercu, setSansApercu] = useState("");
+  /** L'adresse dont l'apercu montre une image, a l'heure de la tele. */
+  const [montree, setMontree] = useState("");
   if (!media) return null;
   const video = media.url && !charge && !parOrdi && !getDataSaver() && sansApercu !== media.url;
   const fixe = video || charge ? (vue?.cle === cleVue(media) ? vue.image : null) : media.image;
@@ -36,8 +38,9 @@ export default function EcranTele() {
       <div className="relative aspect-video overflow-hidden rounded-[6px] bg-[#18181f]">
         {/* Jamais la miniature de l'episode a la place de l'image (Luc, 26/12/2026), sauf sans apercu possible. */}
         {fixe ? <img src={fixe} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
-        {video && visible && <Direct key={media.url} media={media} onMorte={() => setSansApercu(media.url)} />}
-        {piste && !charge && visible && <Repliques key={piste.src} piste={piste} />}
+        {video && visible && <Direct key={media.url} media={media} onMorte={() => setSansApercu(media.url)} onImage={(la) => setMontree(la ? media.url : "")} />}
+        {/* L'apercu en retard : un sous-titre seul sur du noir ne veut rien dire (Luc, 27/12/2026). */}
+        {piste && !charge && visible && (!video || montree === media.url) && <Repliques key={piste.src} piste={piste} />}
         {!charge && (
           <button type="button" onClick={bascule} aria-label={t(lecture ? "tele.pauseTv" : "tele.playTv")} className="absolute inset-0 grid cursor-pointer place-items-center text-white">
             {!lecture && (
@@ -84,7 +87,7 @@ function retiensVue(v: HTMLVideoElement, m: Media) {
 
 /** La meme video, muette, calee sur la tele. Elle ne commande jamais rien : au moindre refus,
     ou si le reseau ne suit pas, l'image fixe reste seule. */
-function Direct({ media, onMorte }: { media: Media; onMorte: () => void }) {
+function Direct({ media, onMorte, onImage }: { media: Media; onMorte: () => void; onImage: (la: boolean) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [prete, setPrete] = useState(false);
   useEffect(() => {
@@ -127,7 +130,10 @@ function Direct({ media, onMorte }: { media: Media; onMorte: () => void }) {
     };
     v.addEventListener("seeked", arrivee);
     const sauts: number[] = [];
+    let la = false;
     const cale = () => {
+      const image = v.readyState >= 2 && Math.abs(v.currentTime - heureTele().t) < 1.5;
+      if (image !== la) onImage((la = image));
       if (v.readyState < 1) return;
       const { t: cible, avance } = heureTele();
       const ecart = v.currentTime - cible;
@@ -155,6 +161,7 @@ function Direct({ media, onMorte }: { media: Media; onMorte: () => void }) {
     return () => {
       fini = true;
       clearInterval(id);
+      if (la) onImage(false);
       v.removeEventListener("seeked", arrivee);
       retiensVue(v, media);
       hls?.destroy();
