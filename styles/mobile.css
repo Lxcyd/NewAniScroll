@@ -3039,11 +3039,25 @@ body[data-fiche-tabs] {
 .as-apercu-video:not([data-vue]) {
   clip: rect(90px, 200px, 110px, 170px);
 }
-/* Panneau ferme : le lecteur reste en vie, tout petit. */
+/* Panneau ferme : le lecteur joue tout petit, muet, DERRIERE la page (z-index -1 du panneau). Il
+   doit rester « visible » et dans l'ecran, sinon Safari ne compte pas l'appui (ApercuVideo). */
+.as-sheet-garde .as-sheet {
+  transform: none !important;
+}
+.as-sheet-garde .as-apercu-video {
+  clip: auto;
+}
 .as-sheet-garde .as-apercu-video iframe {
+  left: 0;
+  top: 0;
   width: 320px;
   height: 200px;
   transform: none;
+  visibility: visible;
+}
+.as-apercu-touches > .as-trailer-son {
+  width: auto;
+  height: 44px;
 }
 .as-apercu-image > .as-apercu-temoin {
   inset: auto 0 4px 12px;
@@ -3087,6 +3101,25 @@ body[data-fiche-tabs] {
   overflow: hidden;
   transform: translateY(-34px) scaleY(0.42);
   transform-origin: 50% 0;
+}
+.as-apercu-halo,
+.as-apercu-couleurs {
+  transition: opacity 0.6s;
+}
+.as-apercu-halo[data-off],
+.as-apercu-couleurs:not([data-on]) {
+  opacity: 0;
+}
+/* Les couleurs qui suivent la video (LumieresApercu) : une toile de 64×40, agrandie. */
+.as-apercu-couleurs {
+  position: absolute;
+  inset: -96px -4% auto;
+  height: 136px;
+}
+.as-apercu-suivi {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 /* Animes en cours : le calque du retard prenait le doigt, la rangee ne defilait
    plus depuis le milieu des cartes. */

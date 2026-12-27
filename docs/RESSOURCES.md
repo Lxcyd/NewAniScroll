@@ -385,6 +385,7 @@ jamais par l'iframe.
 | [WebKit Bugzilla](https://bugs.webkit.org) | Limites de Safari iOS : volume (241657), Web Audio et HLS (180696), appui sur une alerte non signalé quand l'app dort (268797, 282935) | ✅ (lecture à la main) |
 | [Declarative Web Push](https://webkit.org/?p=16535), et le [code de WebKit](https://github.com/WebKit/WebKit) | Le format d'alerte d'Apple (iOS 18.4) : l'adresse s'ouvre sans service worker | ✅ (`lib/notifications/envoi.ts`) |
 | YouTube / Dailymotion | Trailers (seul YouTube est joue en fond de profil) | ✅ |
+| Planches de miniatures YouTube (`playerStoryboardSpecRenderer` dans la page `watch`) | Une image 80×45 par seconde environ : les couleurs des lumières de l'aperçu au doigt [tools/trailer-lumieres/, `public/lumieres/`]. Depuis un PC seulement : YouTube refuse les serveurs. Adresses signées, donc à relire à chaque fois | ✅ |
 
 ---
 
