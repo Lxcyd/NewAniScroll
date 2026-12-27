@@ -11,6 +11,8 @@ Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 - **Son** : on écoutait `touchend` puis `click`, avec 1,5 s de pause entre deux. Le premier ne valait sans doute rien, le
   second, le bon, était ignoré, et on notait « autorisé ». `click` seul, à chaque appui, tant que le son n'a pas joué.
 - **Leçon** : une lecture muette réussit sans autorisation ; elle ne prouve rien.
+- **Simulateur d'Apple**, quatre aperçus de suite : page 224-231 Mo avant, 163-179 Mo après ; toute la machine : pas d'écart
+  net. La vidéo n'y joue pas et le dessin (GPU) n'y est pas mesuré : cela ne prouve pas la fin du crash.
 - **Banc** : simuler un refus = mettre la vidéo en pause pour de vrai ; un faux message laisse l'état faux.
 
 ## 2026-12-27 — Aperçu : le son dès le départ, les lumières qui suivent ; studio à trois positions
