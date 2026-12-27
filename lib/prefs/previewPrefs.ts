@@ -4,7 +4,7 @@
  * The preview was unconditional: a fine pointer and a wide enough window were
  * the only conditions, so anyone who found the trailer card intrusive had no
  * way to say so, and the one number that decides when it appears was a constant
- * in the provider (raised to 300 on 08/12/2026, at Luc's request). Both are opinions about how you browse, which is what the
+ * in the provider (300 on 08/12/2026, 500 on 27/12/2026, at Luc's request). Both are opinions about how you browse, which is what the
  * settings page is for.
  *
  * Same pattern as the other pref stores: one localStorage key each, a
@@ -15,22 +15,22 @@
 import { useEffect, useState } from "react";
 
 const ENABLED_KEY = "aniscroll:preview:enabled";
-// v2 (08/12/2026) : le défaut passe à 300 ms et Luc veut tout le monde à 0,3 s ;
-// changer la clé ignore les délais déjà enregistrés sous l'ancienne.
-const DELAY_KEY = "aniscroll:preview:delay:v2";
+// v3 (27/12/2026) : Luc veut tout le monde à 0,5 s, comptes compris (0,3 s en v2, le 08/12) ;
+// changer la clé ignore les délais déjà enregistrés sous l'ancienne, ici et dans le compte.
+const DELAY_KEY = "aniscroll:preview:delay:v3";
 export const PREVIEW_PREFS_EVENT = "aniscroll:preview:prefs:change";
 
 /**
  * How long the pointer must hold still before a card opens, in milliseconds.
  *
- * This was `STILL_TIME` in HoverPreviewProvider, and its reasoning is why 200
- * is the DEFAULT. Hayase uses 30ms, which is short enough to be beaten by a
+ * This was `STILL_TIME` in HoverPreviewProvider, and its reasoning is why the
+ * default is not lower. Hayase uses 30ms, which is short enough to be beaten by a
  * hand that is still moving: micro-adjustments over a small area are not a
  * smooth stream of events but bursts separated by pauses, and any pause longer
  * than the delay opens a card the pointer was only passing over. The window has
  * to be wider than the gaps in a moving hand for "still" to mean still.
  */
-export const PREVIEW_DEFAULT_DELAY = 300;
+export const PREVIEW_DEFAULT_DELAY = 500;
 /**
  * The range opens at zero, so the default is a recommendation rather than a
  * floor. Below ~200ms the card is tripped by a hand still in motion, for the

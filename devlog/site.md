@@ -6,6 +6,18 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 27/12/2026 (nuit) - Une seule fenêtre de réglages à la fois
+
+- Deux « i » ouverts à la suite se superposaient : le panneau de droite passe au-dessus du voile, donc rien n'empêchait
+  le second clic. `useUneSeule` ferme la précédente, pour les « i » comme pour Langues, Lecteurs ou une confirmation.
+- Délai avant l'aperçu au survol : 0,5 s pour tout le monde (Luc). Clé `aniscroll:preview:delay:v3` : les délais déjà
+  choisis, sur l'appareil ou dans le compte, ne sont plus lus.
+
+## 27/12/2026 - Lumières d'ambiance : une image inventée
+
+- Le combat de Frieren divulgâchait (Luc) : plus de vidéo ni de YouTube dans cette explication. Des taches de couleur
+  dessinées sur un canvas filent et rebondissent ; la lumière est ce même canvas, copié en 32×18 et flouté.
+
 ## 27/12/2026 (nuit) - Lumières d'ambiance sur un combat, synchro lisible
 
 - **La scène chargeait deux fois** : Vidstack partait de zéro puis sautait au passage, avec une seconde vidéo pour la

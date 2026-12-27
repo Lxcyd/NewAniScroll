@@ -5,6 +5,7 @@ import AdaptiveDialog from "@/components/mobile/AdaptiveDialog";
 import { currentSession } from "@/lib/auth/clientSession";
 import { leaveIfExpired } from "@/lib/auth/sessionExpired";
 import { notify } from "@/lib/notifications/noticeStore";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 import PasswordField from "./PasswordField";
 
 /**
@@ -71,6 +72,7 @@ export default function FenetreConfirme() {
     setErreur(null);
     finit(ok);
   };
+  useUneSeule(!!d, () => ferme(false));
   const valide = async () => {
     if (vu === "anilist") {
       setOccupe(true);
