@@ -10,7 +10,7 @@ import { decoupe, getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
 import { prefetchSkips, type Skip } from "@/lib/skip/prefetchSkips";
 import { prechargeSuivant, suisEpisode } from "./suivi";
 import { connecte, donneCompte, parChromecast, prepare, quitte, relis } from "./chromecast";
-import { adopteCompte as prendsPiece, connecteCode, lacheCompte, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
+import { adopteCompte as prendsPiece, connecteCode, donneCompteCode, lacheCompte, parCode, reprendsCode, codeEnCours, type Refus } from "./code";
 import { airplayDispo, ouvreAirplay, parAirplay } from "./airplay";
 import { suites } from "./transport";
 import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./etat";
@@ -199,6 +199,7 @@ export function adopteCompte(...args: Parameters<typeof prendsPiece>): boolean {
 export function changeCompte(): void {
   lacheCompte();
   void donneCompte();
+  void donneCompteCode();
 }
 
 /** L'episode sans ce que le lecteur y a ajoute. */

@@ -559,17 +559,17 @@ const eteinte = async (t, v) => {
 };
 eteinte.options = { w: 1366, h: 768, pc: true };
 
+const { jetonsDe } = await import("../../lib/tele/jeton.ts");
+const jetons = (qui) => JSON.stringify(jetonsDe(qui, 0, process.env.TELE_SECRET));
+const session = (x, qui) => x.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const f=window.fetch;window.__jetons=0;window.fetch=function(u){const s=String(u?.url||u);
+    if(s.includes("/api/auth/session"))return Promise.resolve(new Response(sessionStorage.sorti?"{}":JSON.stringify({user:{uid:"${qui}",name:"Essai"},expires:"2099-01-01"}),{headers:{"content-type":"application/json"}}));
+    if(s.includes("/api/v2/tele-jeton")){window.__jetons++;return Promise.resolve(new Response(${JSON.stringify(jetons(qui))},{headers:{"content-type":"application/json"}}))}
+    return f.apply(this,arguments)};try{localStorage.setItem("aniscroll:lang","fr")}catch{}})()` });
 /* Un ordinateur a lance la tele ; un telephone et un autre ordinateur du meme compte la commandent.
    Demande un site construit avec NEXT_PUBLIC_CAST_APP_ID, et TELE_SECRET (le meme que le relais). */
 const compte = async (t, v) => {
   const { FAUX: RECEPTEUR } = await import("../tele/faux-recepteur.mjs");
-  const { jetonsDe } = await import("../../lib/tele/jeton.ts");
-  const jetons = (qui) => JSON.stringify(jetonsDe(qui, 0, process.env.TELE_SECRET));
   const tele = await telephone({ w: 1280, h: 720, pc: true }), autre = await telephone({ w: 1280, h: 800, pc: true });
-  const session = (x, qui) => x.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const f=window.fetch;window.__jetons=0;window.fetch=function(u){const s=String(u?.url||u);
-    if(s.includes("/api/auth/session"))return Promise.resolve(new Response(sessionStorage.sorti?"{}":JSON.stringify({user:{uid:"${qui}",name:"Essai"},expires:"2099-01-01"}),{headers:{"content-type":"application/json"}}));
-    if(s.includes("/api/v2/tele-jeton")){window.__jetons++;return Promise.resolve(new Response(${JSON.stringify(jetons(qui))},{headers:{"content-type":"application/json"}}))}
-    return f.apply(this,arguments)};try{localStorage.setItem("aniscroll:lang","fr")}catch{}})()` });
   const V2 = "document.getElementById('v')";
   try {
     await tele.cdp("Page.addScriptToEvaluateOnNewDocument", { source: RECEPTEUR });
@@ -617,7 +617,51 @@ const compte = async (t, v) => {
 };
 compte.options = { w: 390, h: 844, encoche: 59 };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
+/* La meme chose avec une tele jointe par CODE (Luc, 27/12/2026). Le telephone est deja ouvert, et attend. */
+const compteCode = async (t, v) => {
+  const tele = await telephone({ w: 1280, h: 720, pc: true }), pc = await telephone({ w: 1366, h: 768, pc: true });
+  const V2 = "document.getElementById('v')";
+  try {
+    await Promise.all([session(t, "u3"), session(pc, "u3"), t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX })]);
+    await tele.cdp("Page.navigate", { url: process.env.TELE });
+    await tele.attends("/^[A-Z2-9]{3} [A-Z2-9]{3}$/.test(document.getElementById('code').textContent)", 10000);
+    const c = (await tele.lis("document.getElementById('code').textContent")).replace(" ", "");
+    await t.cdp("Page.navigate", { url: `${BASE}/fr` });
+    await ouvre(pc, v);
+    await pc.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+    await pc.attends("document.querySelector('[role=dialog] form input')", 6000);
+    await pc.lis("(document.querySelector('[role=dialog] form input').focus(),0)");
+    await pc.cdp("Input.insertText", { text: c });
+    await clic(pc, "document.querySelector('[role=dialog] form button[type=submit]')");
+    v("la tele joue", await tele.attends(`${V2}.currentTime>199&&!${V2}.paused`, 12000));
+    v("le telephone, deja ouvert, la recoit seul", await t.attends(`${MINI}?.textContent.includes("pisode 2")`, 8000), await t.lis("document.body.innerText.slice(0,200)"));
+    await photo(t, "compte-code-tel");
+    await clic(t, bouton("Pause", MINI));
+    v("pause depuis le telephone", await tele.attends(`${V2}.paused`, 3000));
+    v("vue sur l'ordinateur", await pc.attends(bouton("Lecture", MINI), 3000));
+    await clic(t, bouton("Lecture", MINI));
+    await tele.attends(`!${V2}.paused`, 3000);
+    await clic(t, bouton("Agrandir", MINI));
+    await clic(t, bouton("Épisode suivant", "document.querySelector('.as-tele')"));
+    v("episode suivant depuis le telephone", await tele.attends(`document.getElementById('sous').textContent.includes('pisode 3')&&!${V2}.paused`, 10000));
+    v("l'ordinateur suit", await pc.attends(`${MINI}?.textContent.includes("pisode 3")`, 4000));
+    await dors(1500);
+    v("une seule fois", (await tele.lis("document.getElementById('sous').textContent")).includes("pisode 3"));
+    await pc.cdp("Page.reload"); await pc.attends("document.readyState==='complete'", 30000);
+    v("ordinateur recharge : le bon episode", await pc.attends(`${MINI}?.textContent.includes("pisode 3")`, 12000));
+    await pc.cdp("Page.navigate", { url: "about:blank" }); await dors(800);
+    await t.lis(`(${bouton("Pause", "document.querySelector('.as-tele')")}?.click(),0)`);
+    v("ordinateur parti : la tele obeit encore", await tele.attends(`${V2}.paused`, 3000));
+    await clic(t, bouton("Arrêter"));
+    v("arreter rend un code neuf", await tele.attends(`getComputedStyle(document.getElementById('mode-code')).display!=='none'&&!document.getElementById('code').textContent.replace(' ','').includes('${c}')`, 6000));
+    v("et la telecommande s'en va", await t.attends(`!${MINI}&&!document.querySelector('.as-tele-cadre')`, 4000));
+  } finally {
+    await Promise.all([tele.ferme(), pc.ferme()]);
+  }
+};
+compteCode.options = { w: 390, h: 844, encoche: 59 };
+
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

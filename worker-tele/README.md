@@ -9,8 +9,9 @@ La page qu'une télé affiche. Elle sert à trois choses :
   n'est pas publié chez Google, seuls les appareils de test déclarés le voient : numéro sur dev seulement ;
 - **AirPlay** : `/airplay.m3u8` ajoute nos sous-titres à la playlist de l'épisode, l'Apple TV les affiche elle-même.
 
-**Télécommande du compte** : le site donne à la télé un jeton signé (24 h) ; elle entre dans la pièce de ce compte (`/compte`,
-classe `Compte`), où tous les appareils connectés au même compte la commandent. Le jeton ne dit rien du compte. La clé
+**Télécommande du compte** (Chromecast et télé à code) : le site donne à la télé un jeton signé (24 h) ; elle entre dans la pièce de ce compte (`/compte`,
+classe `Compte`), où tous les appareils connectés au même compte la commandent. Chaque page
+ouverte y garde une ligne endormie, prévenue quand la télé arrive (40 au plus). Le jeton ne dit rien du compte. La clé
 `TELE_SECRET` est la même ici (`npx wrangler secret put TELE_SECRET`) et sur Vercel ; sans elle, personne n'entre.
 
 Elle sert aussi au mode « par cet ordinateur » (`?presente=1`) : Chrome l'ouvre hors écran, elle rend son code au site.
