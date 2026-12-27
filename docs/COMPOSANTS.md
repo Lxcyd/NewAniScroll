@@ -71,7 +71,7 @@ variante, on l'ajoute au composant.
   quatre phrases dans `settings.aide.<id>` (les deux langues). Le « i » tient au dernier mot du titre (`TitreAide`).
 - **Une scène d'explication montre les vrais composants du site** (`Scene` et `useEtapes` dans `settings/aides/scene`),
   avec Frieren en exemple, jamais un dessin schématique (Luc, 27/12/2026). Exception : la lumière
-  d'ambiance montre des taches de couleur animées, car une vidéo d'anime divulgâche. Elle part toute seule et en boucle, même si
+  d'ambiance montre un fond d'écran animé, tout en couleurs, car une vidéo d'anime divulgâche. Elle part toute seule et en boucle, même si
   l'appareil demande moins de mouvement. Rien ne s'y clique, rien n'y est écrit. États : « On » / « Off », en français aussi.
 - Une phrase courte par réglage, tutoiement, pas de note grise répétée.
 
@@ -208,7 +208,8 @@ variante, on l'ajoute au composant.
 - **Pas de miniature à la place de l'image** : la dernière image vue, sinon un fond noir, jusqu'à la vidéo.
 - **Pendant un saut, la télé montre l'image de l'aperçu** en attendant la sienne (`montreImage`).
 - **Pas de veille** : la pause garde son image, sans logo qui bouge. Sans épisode, la télé est rendue après 10 minutes.
-- **Animation à la connexion** (`intro`, tele.js) : une fois. **La vidéo n'attend jamais le logo** : il s'efface (0,4 s) à
+- **Animation à la connexion** (`intro`, tele.js) : une fois. Les lettres montent en vague, **le nom ne bouge plus**, puis
+  elles repartent en vague. **La vidéo n'attend jamais le logo** : il s'efface (0,5 s) à
   la première image qui bouge, sans durée minimale. Ni bandes, ni volets, ni barres de lumière (Luc, 27/12/2026).
 - **Petite télé de la télécommande** : un sous-titre ne s'affiche que si son image est là, à la bonne heure (`montree`, EcranTele.tsx).
 - L'interrupteur éteint a son fond posé dans `.as-tele-pc` : `bg-white/15` n'existe pas sur PC (tailwind.config.js).

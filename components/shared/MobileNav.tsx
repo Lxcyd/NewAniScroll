@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { usePageBack } from "@/components/fiche/PageCloseButton";
 import { declareSignalement } from "@/lib/mobile/signalement";
-import { profileHref } from "@/lib/profile/href";
+import { MOI, profileHref } from "@/lib/profile/href";
 import type { AnimeReportContext } from "./ReportModal";
 
 /** Pages ouvertes depuis une autre : fleche de retour en haut, qui defile. Les
@@ -29,7 +29,7 @@ export default function MobileNav({ report = null }: { report?: AnimeReportConte
   useEffect(() => declareSignalement(() => (voile.current ? { el: voile.current, anime: courant.current } : null)), []);
 
   const path = (router?.asPath?.split(/[?#]/)[0] || "").replace(/^\/fr(?=\/|$)/, "/en");
-  const chezMoi = path === (session ? profileHref(session.user) : "/en/my-list") || path === "/en/my-list";
+  const chezMoi = path === (session ? profileHref(session.user) : MOI) || path === MOI;
   // Le profil de quelqu'un d'autre : la fleche se pose sur sa banniere.
   const surBanniere = status !== "loading" && !chezMoi && /^\/en\/profile\/(?!me$)/.test(path);
 

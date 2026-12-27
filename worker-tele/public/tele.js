@@ -167,8 +167,20 @@
       var bouge = la && (!v.paused && !v.seeking && avant >= 0 && v.currentTime > avant || Date.now() - pret > 800);
       avant = v.paused || v.seeking ? -1 : v.currentTime;
       if (!bouge && Date.now() - introA < (media ? 12000 : 5000)) return;
-      clearInterval(fin); corps.classList.add("ouvre");
-      setTimeout(function () { corps.classList.remove("intro"); corps.classList.remove("ouvre"); }, 450);
+      clearInterval(fin);
+      /* Chaque lettre part d'ou elle est, meme si la video arrive avant la fin de la vague. */
+      var l = $("nom").children, i, s;
+      for (i = 0; i < l.length; i++) {
+        s = getComputedStyle(l[i]); l[i].style.transform = s.transform; l[i].style.opacity = s.opacity;
+      }
+      for (i = 0; i < l.length; i++) l[i].style.animation = "none";
+      l[0].offsetWidth;
+      for (i = 0; i < l.length; i++) {
+        l[i].style.transition = "transform .26s cubic-bezier(.6,0,.9,.4) " + i * 25 + "ms, opacity .26s cubic-bezier(.6,0,.9,.4) " + i * 25 + "ms";
+        l[i].style.transform = "translateY(-16.7vh)"; l[i].style.opacity = 0;
+      }
+      corps.classList.add("ouvre");
+      setTimeout(function () { corps.classList.remove("intro"); corps.classList.remove("ouvre"); }, 480);
     }, 40);
   }
   function couverture(u) {

@@ -21,7 +21,7 @@ import { prendsPriorite, rendsPriorite } from "@/lib/ui/priorite";
 import { AttenteDoigt, enlevePremiere, premiereImage, resteAGlisser } from "@/components/notifications/Attente";
 import { useSonne } from "@/lib/notifications/useSonne";
 import { isFrameAsset } from "@/lib/profile/frames";
-import { profileHref } from "@/lib/profile/href";
+import { MOI, profileHref } from "@/lib/profile/href";
 import { usePlayerFullscreen } from "@/lib/player/usePlayerFullscreen";
 import { demandeListe, lireOnglet, TAB_EVENT } from "@/lib/profile/tabHash";
 import { isTouchUI } from "@/lib/mobile/useTouchUI";
@@ -149,8 +149,8 @@ function Barre() {
   }, [onWatch]);
 
   /* Ma liste et Profil sont la meme page, a deux onglets differents. */
-  const profil = session ? profileHref(session.user) : "/en/my-list";
-  const chezMoi = path === profil || path === "/en/my-list";
+  const profil = session ? profileHref(session.user) : MOI;
+  const chezMoi = path === profil || path === MOI;
   const [surListe, setSurListe] = useState(false);
   useEffect(() => {
     const lis = () => setSurListe(lireOnglet() === "list");

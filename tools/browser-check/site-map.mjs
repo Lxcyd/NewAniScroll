@@ -34,8 +34,7 @@ export const PAGES = [
   { id: "programme", famille: "Catalogues", nom: "Programme", page: "en/schedule/index.tsx", urls: ["/en/schedule"], acces: "Menu du profil", etats: ["jour vide", "chargement"], vers: ["fiche"] },
   { id: "decouvrir", famille: "Catalogues", nom: "Découvrir", page: "en/discover.tsx", urls: ["/en/discover"], acces: "Onglet Découvrir", etats: ["chargement", "paysage"], vers: ["fiche"] },
 
-  { id: "maliste", famille: "Personnel", nom: "Profil d'invité", page: "en/my-list.tsx", urls: ["/en/my-list"], acces: "Onglet Ma liste ou menu du profil, sans compte", onglets: ["Aperçu", "Liste", "Stats", "Badges"], etats: ["liste vide", "liste remplie"], vers: ["fiche", "reglages"] },
-  { id: "moi", famille: "Personnel", nom: "Mon profil", page: "en/profile/me.tsx", urls: ["/en/profile/me"], acces: "Menu du profil, avec compte", vers: ["profil"] },
+  { id: "moi", famille: "Personnel", nom: "Mon profil", page: "en/profile/me.tsx", urls: ["/en/profile/me"], acces: "Onglet Ma liste ou menu du profil ; avec un compte, mène au profil public", onglets: ["Aperçu", "Liste", "Stats", "Badges"], etats: ["liste vide", "liste remplie"], vers: ["profil", "fiche", "reglages"] },
   { id: "profil", famille: "Personnel", nom: "Profil public", page: "en/profile/[user].tsx", urls: [], acces: "Mon profil, amis, lien partagé", onglets: ["Aperçu", "Liste", "Stats", "Badges", "Amis"], etats: ["le mien", "celui d'un autre", "privé", "introuvable", "édition des blocs", "studio"], vers: ["fiche", "profil", "reglages"] },
 
   { id: "reglages", famille: "Compte", nom: "Réglages", page: "en/settings.tsx", urls: ["/en/settings"], acces: "Menu, profil", onglets: ["une puce par section"], etats: ["invité", "connecté"], vers: ["apropos", "dmca", "sources", "contact"] },

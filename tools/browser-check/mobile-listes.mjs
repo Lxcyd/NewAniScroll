@@ -148,7 +148,7 @@ async function historique(t, v) {
 }
 
 async function maliste(t, v) {
-  await t.va(base + "/en/my-list");
+  await t.va(base + "/en/profile/me");
   await t.attends(par("/My list/", "[role=tab],button"), 15000);
   await t.touche(par("/My list/", "[role=tab],button"));
   await t.attends("document.querySelectorAll('.as-list-row').length>4", 8000);

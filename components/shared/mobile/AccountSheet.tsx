@@ -21,7 +21,7 @@ import { isAdminSession } from "@/lib/auth/isAdmin";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { getLang, setLang, Lang, LANG_EVENT } from "@/lib/i18n/languagePref";
 import { isFrameAsset } from "@/lib/profile/frames";
-import { profileHref } from "@/lib/profile/href";
+import { MOI, profileHref } from "@/lib/profile/href";
 import { getCurrentSeason } from "@/lib/utils/getTimes";
 import ChangelogButton from "../ChangelogButton";
 import { ouvreCloche } from "@/lib/notifications/cloche";
@@ -65,7 +65,7 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
   const season = getCurrentSeason();
   const avatar = pickAvatar(session?.user);
   const cadre = session?.user?.frame;
-  const profil = session ? profileHref(session.user) : "/en/my-list";
+  const profil = session ? profileHref(session.user) : MOI;
 
   const ligne = (Icon: any, label: ReactNode, fin: ReactNode = <ChevronRightIcon className="h-4 w-4 text-white/30" />) => (
     <>

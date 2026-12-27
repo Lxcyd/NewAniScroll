@@ -14,7 +14,7 @@
  */
 const CLE = "__asIdx";
 const MEMOIRE = "aniscroll:pile";
-const PRINCIPALE = /^\/(en|fr)(\/(discover|search\/.*|my-list|profile\/[^/]+|schedule))?\/?$/;
+const PRINCIPALE = /^\/(en|fr)(\/(discover|search\/.*|profile\/[^/]+|schedule))?\/?$/;
 
 let ici = 0;
 /** Numero d'entree -> adresse, pour les pages principales seulement. */

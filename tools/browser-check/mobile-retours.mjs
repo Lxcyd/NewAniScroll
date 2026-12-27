@@ -102,7 +102,7 @@ const DEJA_VU = { source: `try{localStorage.setItem("lang_pref_order",'["vo","vf
 const pile = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", DEJA_VU);
   // profil -> A -> B -> video ; le bord rend B, puis A, puis le profil.
-  await t.va(BASE + "/en/my-list");
+  await t.va(BASE + "/en/profile/me");
   await dors(1500);
   const monte = async () => {
     await t.lis(LIEN(21));
@@ -122,7 +122,7 @@ const pile = async (t, v) => {
   v("bord : A", await est(t, "/^\\/en\\/anime\\/21\\b/"), await t.lis(CHEMIN));
   await dors(1500);
   await t.retour();
-  v("bord : profil", await est(t, "/my-list/"), await t.lis(CHEMIN));
+  v("bord : profil", await est(t, "/profile\\/me/"), await t.lis(CHEMIN));
   await dors(1500);
   // Le meme chemin, la croix de B rend le profil d'un coup.
   await monte();
@@ -131,7 +131,7 @@ const pile = async (t, v) => {
   await t.attends(FICHE, 15000);
   await dors(1500);
   await t.touche(CROIX);
-  v("croix de B : profil", await est(t, "/my-list/"), await t.lis(CHEMIN));
+  v("croix de B : profil", await est(t, "/profile\\/me/"), await t.lis(CHEMIN));
   await dors(1500);
   v("rien ne reste decale", await t.lis("!document.querySelector('[data-pulled]')&&!document.querySelector('.as-fiche-sheet')"));
 };

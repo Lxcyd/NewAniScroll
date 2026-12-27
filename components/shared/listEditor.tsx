@@ -507,7 +507,7 @@ const ListEditor: React.FC<ListEditorProps> = ({
     /* LE MIROIR LOCAL EST ÉCRIT MAINTENANT, PAS À LA RÉPONSE D'ANILIST.
        Il ne l'était que dans le `.then` de la mutation, et c'est ce qui
        produisait le signalement « pastille verte, mais rien dans Ma liste » :
-       « Ma liste » (pages/en/my-list.tsx) ne lit QUE ce miroir, jamais AniList,
+       « Ma liste » (sans compte : components/profile/LocalProfile) ne lit QUE ce miroir, jamais AniList,
        alors que la pastille verte, elle, part avant la requête. Tout ce qui
        fait échouer la mutation — jeton AniList expiré ou révoqué, 429, une
        extension qui bloque graphql.anilist.co — laissait donc l'utilisateur

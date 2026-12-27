@@ -162,7 +162,7 @@ async function aides(t, v, langue = "fr") {
     const cassees = await t.lis(`[...${S}.querySelectorAll('img')].filter(i=>i.complete&&!i.naturalWidth).map(i=>i.src)`);
     v(`${id} : toutes les images`, !cassees.length, cassees);
     if (id === "ambiance") {
-      const teinte = () => t.lis(`(e=>({video:e.querySelectorAll('iframe,video').length,image:String(e.querySelector('[data-ecran]').getContext('2d').getImageData(160,90,1,1).data)}))(${S})`);
+      const teinte = () => t.lis(`(e=>({video:e.querySelectorAll('iframe,video').length,image:String(e.querySelector('[data-ecran]').getContext('2d').getImageData(48,27,1,1).data)}))(${S})`);
       const a = await teinte();
       await dors(700);
       const b = await teinte();

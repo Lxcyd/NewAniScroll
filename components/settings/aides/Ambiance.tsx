@@ -3,28 +3,23 @@ import { useTranslation } from "react-i18next";
 import { Scene, useEtapes } from "./scene";
 
 /**
- * Une image inventee, jamais un extrait d'anime (27/12/2026, Luc : le combat de Frieren divulgachait) :
- * des taches de couleur qui filent et rebondissent. La lumiere est cette meme image, floutee autour,
- * comme dans le lecteur.
+ * Un fond d'ecran anime, jamais un extrait d'anime (27/12/2026, Luc : le combat de Frieren divulgachait) :
+ * des couleurs qui remplissent toute l'image et ondulent les unes dans les autres, sans rond visible.
+ * Chaque pixel est la moyenne des couleurs, pesee par leur distance ; l'image, petite, est lissee par le
+ * navigateur. La lumiere est cette meme image, floutee autour, comme dans le lecteur.
  */
-const L = 320;
-const H = 180;
-/** couleur, rayon, depart (x, y), vitesse en px par seconde (x, y) */
-const TACHES: [string, number, number, number, number, number][] = [
-  ["255,59,92", 88, 40, 40, 74, 52],
-  ["38,132,255", 96, 280, 50, -66, 60],
-  ["255,176,32", 74, 160, 150, 92, -58],
-  ["22,214,140", 78, 60, 150, 58, -80],
-  ["168,72,255", 92, 250, 140, -84, -46],
-  ["0,212,255", 62, 150, 30, -98, 70],
-  ["255,86,214", 66, 200, 90, 80, 88],
-  ["255,112,32", 58, 100, 90, -70, -92],
+const L = 96;
+const H = 54;
+/** r, v, b ; puis la promenade de la couleur : vitesses et departs en x et y. */
+const COULEURS = [
+  [255, 45, 110, 0.62, 0.47, 0.0, 1.2],
+  [98, 40, 255, 0.41, 0.66, 2.1, 0.3],
+  [0, 110, 255, 0.55, 0.38, 4.0, 2.6],
+  [0, 226, 214, 0.36, 0.59, 1.1, 4.4],
+  [255, 138, 20, 0.49, 0.71, 3.2, 5.3],
+  [232, 40, 220, 0.68, 0.43, 5.2, 3.4],
+  [28, 12, 74, 0.44, 0.52, 0.8, 2.0],
 ];
-/** Aller-retour entre 0 et `max` : le rebond. */
-const rebond = (v: number, max: number) => {
-  const m = ((v % (2 * max)) + 2 * max) % (2 * max);
-  return m > max ? 2 * max - m : m;
-};
 
 export default function Ambiance() {
   const { t } = useTranslation();
@@ -36,35 +31,49 @@ export default function Ambiance() {
     const e = ecran.current!;
     const c = e.getContext("2d")!;
     const l = lumiere.current!.getContext("2d")!;
-    let image = 0;
+    const pixels = c.createImageData(L, H);
+    const d = pixels.data.fill(255);
+    let id = 0;
     let tour = 0;
     const dessine = (ms: number) => {
+      id = requestAnimationFrame(dessine);
+      /* Une image sur deux : le mouvement est lent, le telephone se repose. */
+      if (tour++ % 2) return;
       const s = ms / 1000;
-      c.fillStyle = "#1a1038";
-      c.fillRect(0, 0, L, H);
-      for (const [rgb, r, x0, y0, vx, vy] of TACHES) {
-        const x = rebond(x0 + vx * s, L);
-        const y = rebond(y0 + vy * s, H);
-        const g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(${rgb},1)`);
-        g.addColorStop(0.45, `rgba(${rgb},.85)`);
-        g.addColorStop(1, `rgba(${rgb},0)`);
-        c.fillStyle = g;
-        c.fillRect(x - r, y - r, 2 * r, 2 * r);
+      const ou = COULEURS.map(([r, v, b, vx, vy, x, y]) => [r * r, v * v, b * b, 0.89 + 0.95 * Math.sin(s * vx + x), 0.5 + 0.55 * Math.sin(s * vy + y)]);
+      for (let j = 0, o = 0; j < H; j++) {
+        for (let i = 0; i < L; i++, o += 4) {
+          const x0 = i / H;
+          const y0 = j / H;
+          /* L'ondulation : deux vagues croisees plient les couleurs. */
+          const x = x0 + 0.16 * Math.sin(y0 * 5 + s * 0.9) + 0.07 * Math.sin(y0 * 11 - s * 1.3);
+          const y = y0 + 0.16 * Math.sin(x0 * 4 - s * 0.8) + 0.07 * Math.sin(x0 * 9 + s * 1.1);
+          let r = 0, v = 0, b = 0, p = 0;
+          for (const k of ou) {
+            const poids = Math.exp(-14 * ((x - k[3]) ** 2 + (y - k[4]) ** 2)) + 1e-6;
+            r += k[0] * poids;
+            v += k[1] * poids;
+            b += k[2] * poids;
+            p += poids;
+          }
+          /* Moyenne des carres : deux couleurs vives ne donnent pas du gris. */
+          d[o] = Math.sqrt(r / p);
+          d[o + 1] = Math.sqrt(v / p);
+          d[o + 2] = Math.sqrt(b / p);
+        }
       }
-      /* La copie est floutee par le navigateur : une image sur trois lui suffit. */
-      if (tour++ % 3 === 0) l.drawImage(e, 0, 0, 32, 18);
-      image = requestAnimationFrame(dessine);
+      c.putImageData(pixels, 0, 0);
+      l.drawImage(e, 0, 0, 32, 18);
     };
-    image = requestAnimationFrame(dessine);
-    return () => cancelAnimationFrame(image);
+    id = requestAnimationFrame(dessine);
+    return () => cancelAnimationFrame(id);
   }, []);
 
   const allume = n === 0;
   return (
     <Scene boite={boite} pret={pret} allume={allume} etiquette={t(allume ? "settings.aide.scene.allume" : "settings.aide.scene.eteint")}>
       <div className="absolute left-[17%] top-1/2 aspect-video w-[66%] -translate-y-1/2">
-        <canvas ref={lumiere} data-lumiere="" width={32} height={18} className={`absolute inset-0 h-full w-full scale-[1.12] transition-opacity duration-500 [filter:blur(34px)_saturate(1.6)] ${allume ? "" : "opacity-0"}`} />
+        <canvas ref={lumiere} data-lumiere="" width={32} height={18} className={`absolute inset-0 h-full w-full scale-[1.12] transition-opacity duration-500 [filter:blur(34px)_saturate(1.4)] ${allume ? "" : "opacity-0"}`} />
         <canvas ref={ecran} data-ecran="" width={L} height={H} className="absolute inset-0 h-full w-full rounded-lg" />
       </div>
     </Scene>

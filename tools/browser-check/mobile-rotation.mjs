@@ -27,7 +27,7 @@ const CAS = {
   "decouvrir-carte3": ["/en/discover", async (t) => { for (let i = 0; i < 2; i++) { await t.glisse(190, 600, 190, 200, 180); await dors(900); } }],
   recherche: ["/en/search/anime", defile(500)], filtres: ["/en/search/anime", appui("[role=button][aria-label='Filters']")],
   palette: ["/en/schedule", appui(".as-tabbar li:nth-child(3) button")],
-  liste: ["/en/my-list#list", defile(300)], profil: ["/en/my-list"], "profil-bas": ["/en/my-list", defile(1100)],
+  liste: ["/en/profile/me#list", defile(300)], profil: ["/en/profile/me"], "profil-bas": ["/en/profile/me", defile(1100)],
   reglages: ["/en/settings", defile(1200)], menu: ["/en/schedule", appui(".as-tab-profil")],
   fiche: [FICHE], "fiche-bas": [FICHE, defile(1500)],
   episodes: [FICHE, appui(texte("/^\\s*(Episodes|Épisodes)/"))], scores: [FICHE, appui(texte("/^\\s*(Scores|Notes)/"))],

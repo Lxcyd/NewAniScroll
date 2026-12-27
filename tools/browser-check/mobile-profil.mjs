@@ -45,7 +45,7 @@ const sansReste = async (t, v) => {
 };
 
 const profil = async (t) => {
-  await t.va(base + "/en/my-list");
+  await t.va(base + "/en/profile/me");
   await t.attends("document.querySelector('.as-profile-tabs')&&document.querySelectorAll('[data-widget]').length>3", 25000);
   await dors(1500);
 };

@@ -24,7 +24,6 @@ const OPEN_PAGES: RegExp[] = [
   /^\/(?:en|fr)\/anime\/(?:popular|recent|trending|recently-watched)\/?$/,
   /^\/(?:en|fr)\/search(?:\/|$)/,
   /^\/(?:en|fr)\/schedule(?:\/|$)/,
-  /^\/(?:en|fr)\/my-list\/?$/,
   /^\/(?:en|fr)\/profile(?:\/|$)/,
   /^\/(?:en|fr)\/anime\/\d+(?:\/[^/]*)?\/?$/, // la fiche (vraie page)
 ];

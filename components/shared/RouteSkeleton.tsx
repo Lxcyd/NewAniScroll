@@ -68,7 +68,7 @@ type Target =
 
 const WATCH_RE = /^\/(?:en|fr)\/anime\/watch\/(\d+)(?:[/?#]|$)/;
 const ANIME_RE = /^\/(?:en|fr)\/anime\/(\d+)(?:\/|$)/;
-const PROFILE_RE = /^\/(?:en|fr)\/(?:profile\/([^/]+)|my-list)\/?$/;
+const PROFILE_RE = /^\/(?:en|fr)\/profile\/([^/]+)\/?$/;
 const HOME_RE = /^\/(?:(?:en|fr)\/?)?$/;
 const SCHEDULE_RE = /^\/(?:en|fr)\/schedule\/?$/;
 const SEARCH_RE = /^\/(?:en|fr)\/search(?:\/|$)/;
@@ -81,7 +81,7 @@ function parseTarget(url: string): Target | null {
   if ((m = path.match(WATCH_RE))) return { kind: "watch", id: Number(m[1]) };
   if ((m = path.match(ANIME_RE))) return { kind: "anime", id: Number(m[1]) };
   if ((m = path.match(CATALOG_RE))) return { kind: "catalog", key: m[1] };
-  if ((m = path.match(PROFILE_RE))) return { kind: "profile", key: m[1] ?? "my-list" };
+  if ((m = path.match(PROFILE_RE))) return { kind: "profile", key: m[1] };
   if (HOME_RE.test(path)) return { kind: "home" };
   if (SCHEDULE_RE.test(path)) return { kind: "schedule" };
   if (SEARCH_RE.test(path)) return { kind: "search" };
@@ -261,7 +261,7 @@ export default function RouteSkeleton() {
     case "profile": {
       const own =
         !!session?.user &&
-        (target.key === "my-list" || `/en/profile/${target.key}` === ownProfile);
+        (target.key === "me" || `/en/profile/${target.key}` === ownProfile);
       body = (
         <ProfileSkeleton
           name={own ? session?.user?.name ?? null : null}

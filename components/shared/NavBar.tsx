@@ -12,7 +12,7 @@ import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { isFrameAsset } from "@/lib/profile/frames";
 import { FrameImage } from "@/components/profile/FramedAvatar";
-import { profileHref } from "@/lib/profile/href";
+import { MOI, profileHref } from "@/lib/profile/href";
 import Logo from "./Logo";
 import ChangelogButton from "./ChangelogButton";
 import ReportButton from "./ReportButton";
@@ -306,7 +306,7 @@ export function Navbar({
                 <li>
                   <Link
                     href={
-                      session ? profileTarget : "/en/my-list"
+                      session ? profileTarget : MOI
                     }
                     className="hover:text-action/80 transition-[color] duration-150 ease-linear whitespace-nowrap"
                   >
@@ -470,7 +470,7 @@ export function Navbar({
                       >
                         {t("auth.createAccount")}
                       </button>
-                      <Link href="/en/my-list" className="hover:text-action py-1">
+                      <Link href={MOI} className="hover:text-action py-1">
                         {t("nav.myList")}
                       </Link>
                       <Link {...LIEN_REGLAGES} className="hover:text-action py-1">
