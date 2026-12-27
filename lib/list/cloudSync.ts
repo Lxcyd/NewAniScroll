@@ -331,7 +331,7 @@ const D_APPAREIL = new Set<string>([
   "aniscroll:sansCourts",
   "aniscroll:dataSaver",
   "aniscroll:preview:enabled",
-  "aniscroll:preview:delay:v2",
+  "aniscroll:preview:delay:v3",
   "aniscroll:preview:volume",
   "aniscroll:preview:muted",
   "aniscroll:badges:fx",

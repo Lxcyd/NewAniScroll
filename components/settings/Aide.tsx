@@ -1,19 +1,12 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 import type { IdAide } from "./AideFenetre";
 import { Fenetres } from "./Fenetres";
 
-/** L'intention suffit a preparer la fenetre, et la connexion a YouTube pour la seule scene qui en a besoin. */
-function prepare(id: IdAide) {
-  void import("./AideFenetre");
-  if (id !== "ambiance") return;
-  void import("./aides/Ambiance");
-  for (const href of ["https://www.youtube-nocookie.com", "https://i.ytimg.com"]) {
-    if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
-    document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href }));
-  }
-}
+/** L'intention suffit a preparer la fenetre. */
+const prepare = () => void import("./AideFenetre");
 
 const AideFenetre = dynamic(() => import("./AideFenetre"), { ssr: false });
 
@@ -23,6 +16,7 @@ export default function Aide({ id }: { id: IdAide }) {
   const { t } = useTranslation();
   const [vue, setVue] = useState(false);
   const [ouverte, setOuverte] = useState(false);
+  useUneSeule(ouverte, () => setOuverte(false));
   const titre = String(t(`settings.aide.${id}.titre`));
   return (
     <>
@@ -31,8 +25,8 @@ export default function Aide({ id }: { id: IdAide }) {
         data-aide={id}
         aria-haspopup="dialog"
         aria-label={String(t("settings.aide.ouvrir", { nom: titre }))}
-        onPointerEnter={() => prepare(id)}
-        onFocus={() => prepare(id)}
+        onPointerEnter={prepare}
+        onFocus={prepare}
         onClick={() => {
           setVue(true);
           setOuverte(true);

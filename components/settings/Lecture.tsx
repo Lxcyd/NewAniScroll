@@ -7,6 +7,7 @@ import { setAmbientLights, useAmbientLights } from "@/lib/prefs/ambientLights";
 import { setDataSaver, useDataSaver } from "@/lib/prefs/dataSaver";
 import { LECTEURS, useLecteurs } from "@/lib/prefs/lecteursPref";
 import { SEEK_STEP_MAX, SEEK_STEP_MIN, setPlayerPrefs, usePlayerPrefs } from "@/lib/prefs/playerPrefs";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 import Aide from "./Aide";
 import { BTN, Carte, Fenetres, Groupe, Ligne, LigneCurseur, Section } from "./Lignes";
 import FenetreLecteurs from "./FenetreLecteurs";
@@ -24,6 +25,7 @@ export default function Lecture() {
   const lecteurs = useLecteurs();
   const [ouverte, setOuverte] = useState<"" | "langues" | "lecteurs" | "clavier">("");
   const ferme = () => setOuverte("");
+  useUneSeule(!!ouverte, ferme);
 
   const ordre = lecteurs.auto ? [] : lecteurs.ordre.filter((id) => !lecteurs.interdits.includes(id));
   const resume = [

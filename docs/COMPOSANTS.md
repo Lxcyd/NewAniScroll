@@ -70,7 +70,8 @@ variante, on l'ajoute au composant.
 - **Un réglage compliqué porte un « i »** (`aide={<Aide id="…" />}`) : une petite fenêtre, une scène, deux à
   quatre phrases dans `settings.aide.<id>` (les deux langues). Le « i » tient au dernier mot du titre (`TitreAide`).
 - **Une scène d'explication montre les vrais composants du site** (`Scene` et `useEtapes` dans `settings/aides/scene`),
-  avec Frieren en exemple, jamais un dessin schématique (Luc, 27/12/2026). Elle part toute seule et en boucle, même si
+  avec Frieren en exemple, jamais un dessin schématique (Luc, 27/12/2026). Exception : la lumière
+  d'ambiance montre des taches de couleur animées, car une vidéo d'anime divulgâche. Elle part toute seule et en boucle, même si
   l'appareil demande moins de mouvement. Rien ne s'y clique, rien n'y est écrit. États : « On » / « Off », en français aussi.
 - Une phrase courte par réglage, tutoiement, pas de note grise répétée.
 
@@ -94,6 +95,8 @@ variante, on l'ajoute au composant.
 
 - Toujours `AdaptiveDialog` : centrée sur PC, elle monte du bas au doigt.
 - Un clic à côté ferme, sauf si un choix est obligatoire (`dismissible={false}`).
+- **Une seule fenêtre de réglages à la fois** (27/12/2026, Luc) : toute fenêtre ouverte depuis les paramètres, « i »
+  compris, appelle [useUneSeule](../lib/ui/uneSeule.ts) ; la précédente se ferme.
 
 ## Panneau du bas
 

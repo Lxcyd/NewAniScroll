@@ -133,8 +133,7 @@ async function sommaire(t, v) {
 }
 /** Chaque « i » s'ouvre, explique, et se ferme. */
 async function aides(t, v, langue = "fr") {
-  /* En anglais, l'appareil demande moins de mouvement et YouTube est coupe : tout bouge quand meme. */
-  /* Densite 1 : en 2, Chrome sans ecran ne dessine qu'un quart de l'iframe YouTube. */
+  /* En anglais, l'appareil demande moins de mouvement : tout bouge quand meme. */
   await t.cdp("Emulation.setDeviceMetricsOverride", { width: t.w, height: t.h, deviceScaleFactor: 1, mobile: true });
   if (langue === "en") {
     await t.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -163,8 +162,11 @@ async function aides(t, v, langue = "fr") {
     const cassees = await t.lis(`[...${S}.querySelectorAll('img')].filter(i=>i.complete&&!i.naturalWidth).map(i=>i.src)`);
     v(`${id} : toutes les images`, !cassees.length, cassees);
     if (id === "ambiance") {
-      const video = await t.lis(`(e=>({iframes:e.querySelectorAll('iframe').length,photo:[...e.querySelectorAll('img')].some(i=>i.className.includes('object-cover')&&getComputedStyle(i).opacity==='0')}))(${S})`);
-      v(langue === "fr" ? "la video joue" : "YouTube coupe : la photo reste", video.photo === (langue === "fr"), video);
+      const teinte = () => t.lis(`(e=>({video:e.querySelectorAll('iframe,video').length,image:String(e.querySelector('[data-ecran]').getContext('2d').getImageData(160,90,1,1).data)}))(${S})`);
+      const a = await teinte();
+      await dors(700);
+      const b = await teinte();
+      v("les couleurs bougent, sans video", !a.video && a.image !== b.image, [a, b]);
     }
     const texte = await t.lis(`document.querySelector('[data-aide-fenetre="${id}"]')?.innerText||''`);
     v(`${id} : s'ouvre et explique`, la && texte.length > 80 && !/settings\.\w/.test(texte), texte.slice(0, 80));
@@ -178,8 +180,6 @@ async function aides(t, v, langue = "fr") {
   v("rien n'est ecrit", !ecrits.length, ecrits.map((k) => `${k} = ${String(apres[k]).slice(0, 120)}`));
 }
 const aidesEn = (t, v) => aides(t, v, "en");
-/* `setBlockedURLs` n'arrete pas une iframe d'un autre site. */
-aidesEn.options = { args: ["--host-resolver-rules=MAP *.youtube-nocookie.com ~NOTFOUND"] };
 /** Classer au doigt, interdire, autoriser : garde tout de suite. */
 async function lecteurs(t, v) {
   await reglages(t);
