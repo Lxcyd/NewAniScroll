@@ -9,7 +9,6 @@ import { peekLocalEntry } from "@/lib/list/localList";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import { isTrailerBlocked } from "@/lib/preview/trailerBlocked";
-import { reglageTrailer } from "@/lib/player/trailerSobre";
 import { getDataSaver } from "@/lib/prefs/dataSaver";
 import ApercuVideo from "./ApercuVideo";
 import PreviewBody from "./PreviewBody";
@@ -30,12 +29,12 @@ const ListEditor = dynamic(() => import("@/components/shared/listEditor"), { ssr
  */
 export default function PreviewSheet({ id: demande, onClosed }: { id: number | null; onClosed: () => void }) {
   /* Le lecteur se prepare quand la page est calme, pour etre pret au premier appui. Pas sous
-     Economie de donnees, ni si l'iPhone a deja ferme la page pendant une bande-annonce. */
+     Economie de donnees. */
   const [prepare, setPrepare] = useState(false);
   useEffect(() => {
     if (prepare) return;
     if (demande) return setPrepare(true);
-    if (getDataSaver() || reglageTrailer().tuee) return;
+    if (getDataSaver()) return;
     const tm = window.setTimeout(() => setPrepare(true), PREPARE_MS);
     return () => window.clearTimeout(tm);
   }, [prepare, demande]);

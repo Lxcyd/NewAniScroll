@@ -10,7 +10,7 @@ const PanneauPush = dynamic(() => import("@/components/notifications/PanneauPush
   loading: () => <div className="h-[104px] rounded-xl bg-white/5 ring-1 ring-white/10" />,
 });
 
-type Simple = "nextSeason" | "planned" | "complete" | "friends" | "announced" | "oldSequel" | "resume";
+type Simple = "nextSeason" | "planned" | "complete" | "friends" | "announced" | "oldSequel" | "resume" | "tele";
 
 export default function Notifications() {
   const { t } = useTranslation();
@@ -43,6 +43,7 @@ export default function Notifications() {
       <Carte titre={t("settings.notif.lotListe")}>{(["planned", "complete", "resume"] as const).map(simple)}</Carte>
       <Carte titre={t("settings.notif.lotSuites")}>{(["nextSeason", "announced", "oldSequel"] as const).map(simple)}</Carte>
       <Carte titre={t("settings.notif.friends")}>{simple("friends")}</Carte>
+      {process.env.NEXT_PUBLIC_CAST_APP_ID && <Carte titre={t("settings.notif.lotTele")}>{simple("tele")}</Carte>}
     </Section>
   );
 }

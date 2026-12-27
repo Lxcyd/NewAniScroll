@@ -29,7 +29,7 @@ export function corpsDe(c: Pick<Cible, "sorte" | "origine" | "vu_le">, charge: C
   return {
     web_push: 8030,
     ...(charge.pastille ? { app_badge: charge.pastille } : {}),
-    notification: { title: charge.titre || "AniScroll", body: charge.corps, navigate: new URL(charge.lien, c.origine).href, tag: charge.cle, data: { ...charge, tag: charge.cle } },
+    notification: { title: charge.titre || "AniScroll", body: charge.corps, navigate: new URL(charge.lien, c.origine).href, tag: charge.cle, data: { ...charge, tele: undefined, tag: charge.cle } },
   };
 }
 

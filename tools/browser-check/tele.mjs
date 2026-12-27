@@ -103,6 +103,11 @@ const pc = async (t, v) => {
   v("telecommande reduite", await t.attends(MINI, 8000));
   v("reduite : aucune video", await t.lis(`!${DIRECT}`));
   await dors(600); await photo(t, "pc-reduite");
+  const mi = await t.lis(`(()=>{const a=${MINI}.getBoundingClientRect();return (a.left+a.right)/2-document.documentElement.clientWidth/2})()`);
+  v("reduite : au centre", Math.abs(mi) < 9, mi);
+  const h0 = await t.lis("__tv.S.t");
+  await clic(t, `${MINI}.querySelectorAll('.as-tele-mini-commandes button')[2]`);
+  v("reduite : +5 s", await t.attends(`__tv.S.t>${h0 + 3.5}`, 2500), h0);
   await clic(t, bouton("Agrandir", MINI));
   v("etendue : la video en direct joue", await t.attends(`${DIRECT}?.readyState>=2&&!${DIRECT}.paused`, 10000));
   await dors(4500);
@@ -319,6 +324,7 @@ const doigt = async (t, v) => {
   v("barre reduite", await t.attends(MINI, 8000));
   await dors(700); await photo(t, "tel-reduite");
   const r = await t.lis(`(()=>{const a=${MINI}.getBoundingClientRect(),o=document.querySelector('.as-tabbar')?.getBoundingClientRect();return {b:a.bottom,o:o?.top,g:a.left,d:innerWidth-a.right}})()`);
+  v("quatre boutons de 44 px au moins", (await t.lis(`[...${MINI}.querySelectorAll('.as-tele-mini-commandes button')].map(b=>Math.min(b.offsetWidth,b.offsetHeight))`)).filter((x) => x >= 44).length === 4);
   v("au-dessus des onglets, dans l'ecran", r.b <= r.o && r.g >= 0 && r.d >= 0, r);
   const m = await t.ou(".as-tele-mini");
   await t.glisse(m.x - 40, m.y, m.x - 40, m.y - 120, 180);
@@ -563,7 +569,7 @@ const { jetonsDe } = await import("../../lib/tele/jeton.ts");
 const jetons = (qui) => JSON.stringify(jetonsDe(qui, 0, process.env.TELE_SECRET));
 const session = (x, qui) => x.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const f=window.fetch;window.__jetons=0;window.fetch=function(u){const s=String(u?.url||u);
     if(s.includes("/api/auth/session"))return Promise.resolve(new Response(sessionStorage.sorti?"{}":JSON.stringify({user:{uid:"${qui}",name:"Essai"},expires:"2099-01-01"}),{headers:{"content-type":"application/json"}}));
-    if(s.includes("/api/v2/tele-jeton")){window.__jetons++;return Promise.resolve(new Response(${JSON.stringify(jetons(qui))},{headers:{"content-type":"application/json"}}))}
+    if(s.includes("/api/v2/tele-jeton")){if(arguments[1]?.method==="POST"){(window.__alertes||=[]).push(JSON.parse(arguments[1].body));return Promise.resolve(new Response("{}"))}window.__jetons++;if(window.__faux&&window.__jetons===1)return Promise.resolve(new Response(${JSON.stringify(jetons(qui).replace(/\.(\d{13})\.[\w-]{43}/g, ".$1." + "A".repeat(43)))},{headers:{"content-type":"application/json"}}));return Promise.resolve(new Response(${JSON.stringify(jetons(qui))},{headers:{"content-type":"application/json"}}))}
     return f.apply(this,arguments)};try{localStorage.setItem("aniscroll:lang","fr")}catch{}})()` });
 /* Un ordinateur a lance la tele ; un telephone et un autre ordinateur du meme compte la commandent.
    Demande un site construit avec NEXT_PUBLIC_CAST_APP_ID, et TELE_SECRET (le meme que le relais). */
@@ -604,7 +610,7 @@ const compte = async (t, v) => {
     v("ordinateur ferme : la tele obeit encore", await t.attends(`${MINI}?.textContent.includes("pisode 3")`, 15000));
     v("sans redemander de jeton", (await t.lis("window.__jetons")) === 0);
     await t.lis("(sessionStorage.sorti=1,0)"); await t.cdp("Page.reload"); await t.attends("document.readyState==='complete'", 30000); await dors(4000);
-    v("deconnecte du compte : plus rien", !(await t.lis(MINI + "&&1")) && !(await t.lis("localStorage.getItem('aniscroll.tele.compte')")));
+    v("deconnecte du compte : plus rien", !(await t.lis(MINI + "&&1")) && !(await t.lis("localStorage.getItem('aniscroll.tele.compte2')")));
     await t.lis("(sessionStorage.removeItem('sorti'),0)"); await t.cdp("Page.reload");
     await t.attends(`${MINI}?.textContent.includes("pisode 3")`, 15000);
     await clic(t, bouton("Agrandir", MINI));
@@ -637,6 +643,8 @@ const compteCode = async (t, v) => {
     v("le telephone, deja ouvert, la recoit seul", await t.attends(`${MINI}?.textContent.includes("pisode 2")`, 8000), await t.lis("document.body.innerText.slice(0,200)"));
     await photo(t, "compte-code-tel");
     await clic(t, bouton("Pause", MINI));
+    const al = await pc.lis("window.__alertes");
+    v("les autres appareils sont prevenus, une fois", al?.length === 1 && al[0].episode === 2 && !!al[0].titre, al);
     v("pause depuis le telephone", await tele.attends(`${V2}.paused`, 3000));
     v("vue sur l'ordinateur", await pc.attends(bouton("Lecture", MINI), 3000));
     await clic(t, bouton("Lecture", MINI));
@@ -646,6 +654,7 @@ const compteCode = async (t, v) => {
     v("episode suivant depuis le telephone", await tele.attends(`document.getElementById('sous').textContent.includes('pisode 3')&&!${V2}.paused`, 10000));
     v("l'ordinateur suit", await pc.attends(`${MINI}?.textContent.includes("pisode 3")`, 4000));
     await dors(1500);
+    v("pas d'alerte a l'episode suivant, ni du telephone", (await pc.lis("window.__alertes.length")) === 1 && !(await t.lis("window.__alertes")));
     v("une seule fois", (await tele.lis("document.getElementById('sous').textContent")).includes("pisode 3"));
     await pc.cdp("Page.reload"); await pc.attends("document.readyState==='complete'", 30000);
     v("ordinateur recharge : le bon episode", await pc.attends(`${MINI}?.textContent.includes("pisode 3")`, 12000));
@@ -659,9 +668,58 @@ const compteCode = async (t, v) => {
     await Promise.all([tele.ferme(), pc.ferme()]);
   }
 };
+/* L'alerte touchee, le jeton refuse, la mise a jour. Une tele a code, reliee par le jeton du compte. */
+const alerte = async (t, v) => {
+  const tele = await telephone({ w: 1280, h: 720, pc: true });
+  const ligne = (x) => t.attends(`document.querySelector('[data-tele-ligne=${x}]')`, 6000);
+  try {
+    await session(t, "u7");
+    await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__faux=!localStorage.deja;localStorage.deja=1" });
+    await t.va(`${BASE}/fr#n=tele%3A1`);
+    v("jeton refuse : un neuf est demande, une fois", (await t.attends("window.__jetons===2", 8000)) && (await dors(1500), await t.lis("window.__jetons")) === 2, await t.lis("window.__jetons"));
+    v("alerte touchee, plus de tele : on le dit", await t.attends("document.body.innerText.includes('Aucune télé ne joue')", 11000));
+    const { jetonsDe } = await import("../../lib/tele/jeton.ts");
+    await tele.cdp("Page.navigate", { url: process.env.TELE });
+    await tele.attends("document.getElementById('code').textContent.length===7", 10000);
+    const media = { aniId: 154587, malId: 52991, episode: 2, server: "animesama-ansembed-vo", url: VIDEO, hls: false, audioLang: null, titre: "Frieren", sousTitre: "Épisode 2", image: null, pistes: [], incrustes: false };
+    const c = (await tele.lis("document.getElementById('code').textContent")).replace(" ", "");
+    const w = new WebSocket(`${process.env.TELE.replace("http", "ws")}/ws?role=manette&code=${c}`, { headers: { origin: BASE } });
+    await new Promise((ok) => (w.onopen = ok));
+    w.send(JSON.stringify({ type: "compte", jeton: jetonsDe("u7", 0, process.env.TELE_SECRET).tele, nom: "Salon" }));
+    w.send(JSON.stringify({ type: "charge", media, temps: 5, piste: -1, reglages: {} }));
+    v("la barre arrive", await t.attends(MINI, 8000));
+    // Une page ouverte avant la fin de l'installation n'a rien a remplacer.
+    await t.attends("navigator.serviceWorker.controller", 30000);
+    await t.va(`${BASE}/fr?x=1#n=tele%3A2`);
+    v("alerte touchee : la telecommande en grand", await t.attends("document.querySelector('.as-sheet .as-tele-cadre')", 10000));
+    w.close();
+    // La page se recharge apres une mise a jour : au retour, jamais sous les yeux ni avec une tele.
+    await t.lis("(window.__la=1,Object.defineProperty(document,'hidden',{configurable:true,get:()=>!!window.__h}),0)");
+    const dormir = (ms) => t.lis(`(()=>{const d=Date.now;window.__h=1;document.dispatchEvent(new Event("visibilitychange"));Date.now=()=>d()+${ms};window.__h=0;document.dispatchEvent(new Event("visibilitychange"));return 0})()`);
+    const neuf = () => t.lis("(navigator.serviceWorker.dispatchEvent(new Event('controllerchange')),0)");
+    await neuf(); await dormir(120000); await dors(1200);
+    v("une tele en cours : pas de rechargement", await t.lis("window.__la===1"));
+    await clic(t, bouton("Arrêter"));
+    await t.attends("!document.querySelector('.as-tele-cadre')&&!document.querySelector('[role=dialog]')", 5000);
+    await dormir(30000); await dors(1200);
+    v("un aller-retour rapide : non plus", await t.lis("window.__la===1"));
+    await dormir(120000);
+    v("retour apres une mise a jour : la page est neuve", await t.attends("window.__la!==1&&document.readyState==='complete'", 15000), await t.lis("JSON.stringify({m:!!document.querySelector('.as-tele-mini'),d:[...document.querySelectorAll('[role=dialog]')].map(e=>e.outerHTML.slice(0,200)),a:document.activeElement?.outerHTML.slice(0,120),p:location.href,v:[...document.querySelectorAll('video,audio')].map(m=>[m.paused,m.muted]),h:document.hidden})"));
+    await ouvreFenetre(t);
+    v("la fenetre dit ou en est le compte", await ligne("attente"), await t.lis("document.querySelector('[data-tele-ligne]')?.outerHTML"));
+  } finally {
+    await tele.ferme();
+  }
+};
+const ouvreFenetre = async (t) => {
+  await t.va(`${BASE}/fr/anime/watch/154587/watch?id=megaplay-154587-2&num=2&server=megaplay`);
+  await t.lis(`(window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD",key:"d",bubbles:true})),0)`);
+  if (!(await t.attends("document.querySelector('[role=dialog] form input')", 4000))) await clic(t, bouton("Diffuser"));
+};
+alerte.options = { w: 390, h: 844, encoche: 59 };
 compteCode.options = { w: 390, h: 844, encoche: 59 };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

@@ -27,11 +27,11 @@ async function prends<T>(quoi: string): Promise<T | null> {
 
 /* L'iPhone ne regarde s'il existe un service worker plus recent qu'au vrai chargement d'une page ;
    une app qu'on ne fait que rouvrir gardait l'ancien pendant des jours (25/12/2026 : l'appui menait
-   encore a l'episode). La page vient de l'inscrire : prochaine fois dans une heure. */
-const HEURE = 3_600_000;
+   encore a l'episode). La page vient de l'inscrire : prochaine fois dans dix minutes. */
+const SUIVANTE_MS = 600_000;
 let verifie = typeof window === "undefined" ? 0 : Date.now();
 function metsAJour() {
-  if (Date.now() - verifie < HEURE) return;
+  if (Date.now() - verifie < SUIVANTE_MS) return;
   verifie = Date.now();
   void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
 }

@@ -35,6 +35,14 @@ const apercu = async (t, v) => {
   const reco = "([...document.querySelectorAll('.as-fade-x a[data-anime-preview]')].find(a=>{const r=a.getBoundingClientRect();return r.left>=0&&r.right<innerWidth}))";
   v("les recommandations sont des apercus", await t.attends(reco, 12000));
   v("le lecteur se prepare, cache", await t.attends("document.querySelector('.as-sheet-garde .as-apercu-video iframe')", 15000));
+  /* Seul un vrai clic compte pour Safari ; et un appui muet ne prouve rien. */
+  const SON = "document.querySelector('.as-apercu-video').dataset.son";
+  await dors(1500);
+  await t.lis("(document.body.dispatchEvent(new TouchEvent('touchend',{bubbles:true})),0)");
+  v("un doigt leve n'est pas un appui", (await t.lis(SON)) === "inconnu", await t.lis(SON));
+  // Le lecteur met un moment a repondre : comme un visiteur, on touche plusieurs fois.
+  for (let i = 0; i < 12 && (await t.lis(SON)) === "inconnu"; i++) { await t.lis("(document.body.click(),0)"); await dors(500); }
+  v("un appui essaie, sans se croire autorise", (await t.lis(SON)) === "essaye", await t.lis(SON));
   await montre(t, reco);
   await dors(900);
   const c = await t.ou(reco);
@@ -43,9 +51,9 @@ const apercu = async (t, v) => {
   v("pas de petit trait sur l'image", !(await t.lis("!!document.querySelector('.as-sheet-root[data-open] .as-sheet-handle')")));
   v("la video joue", await t.attends(`${PANNEAU}.querySelector('.as-apercu-video[data-joue]')`, 20000));
   v("avec le son", await t.attends(`${PANNEAU}.querySelector('.as-apercu-video[data-joue]:not([data-muet])')`, 6000));
-  v("la copie des lumieres se montre", await t.attends("(f=>f&&getComputedStyle(f).opacity==='1')(document.querySelector('.as-apercu-copie'))", 15000));
-  const tailles = await t.lis("[...document.querySelectorAll('.as-sheet-root iframe')].map(f=>[f.offsetWidth,f.offsetHeight])");
-  v("la copie reste petite", tailles.length === 2 && Math.min(...tailles.map((x) => x[0])) < 2200, tailles);
+  v("une seule video YouTube", (await t.lis("document.querySelectorAll('iframe').length")) === 1);
+  const l = await t.lis("document.querySelector('.as-apercu-video iframe').offsetWidth");
+  v("pas plus de cinq fois sa taille", l > 1000 && l <= 390 * 5 * 1.6 + 1, l);
   await dors(1500);
   await photo(t, "apercu");
   /* Un autre anime : LE MEME lecteur, donc toujours le droit au son. */
@@ -57,9 +65,23 @@ const apercu = async (t, v) => {
   const d = await t.ou(autre);
   await appuiLong(t, d.x, d.t + 60);
   v("le second joue, avec le son", await t.attends(`${PANNEAU}?.querySelector('.as-apercu-video[data-joue]:not([data-muet])')`, 20000));
-  v("la copie passe a la meme video", await t.attends("(f=>f&&getComputedStyle(f).opacity==='1')(document.querySelector('.as-apercu-copie'))", 15000));
-  v("sans nouveau lecteur", await t.lis("[...document.querySelectorAll('.as-sheet-root iframe')].every(f=>f.__meme)&&document.querySelectorAll('.as-sheet-root iframe').length===2"));
+  v("sans nouveau lecteur", await t.lis("[...document.querySelectorAll('.as-sheet-root iframe')].every(f=>f.__meme)&&document.querySelectorAll('.as-sheet-root iframe').length===1"));
   await photo(t, "apercu-2");
+  /* Safari refuse : la video se met en pause des qu'on demande le son. */
+  await t.retour();
+  await dors(900);
+  const f = await t.ou(autre);
+  await appuiLong(t, f.x, f.t + 60);
+  await t.attends("document.querySelector('.as-apercu-video[data-joue]')", 15000);
+  // Une vraie pause, comme celle que Safari impose.
+  await t.lis(`(document.querySelector('.as-apercu-video iframe').contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'https://www.youtube-nocookie.com'),0)`);
+  v("refus : muet, mais la video continue", (await t.attends(SON + "==='refuse'", 3000)) && await t.attends("document.querySelector('.as-apercu-video[data-joue][data-muet]')", 4000));
+  await t.touche(".as-apercu-touches");
+  v("l'appui suivant rend le son", await t.attends(SON + "==='oui'&&!document.querySelector('.as-apercu-video').dataset.muet", 5000), await t.lis(SON));
+  await t.touche(".as-apercu-touches button:last-of-type");
+  v("le bouton du son coupe", await t.attends("document.querySelector('.as-apercu-video').dataset.muet", 3000));
+  await t.touche(".as-apercu-touches button:last-of-type");
+  v("et remet, sans se contredire", await t.attends("!document.querySelector('.as-apercu-video').dataset.muet", 3000));
 };
 
 const graphe = async (t, v) => {

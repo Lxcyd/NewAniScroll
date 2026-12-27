@@ -1,5 +1,9 @@
 import { BASE_TELE } from "./adresse";
-import { diffusionAttendue, ecoute, lisEtat } from "./etat";
+import { getLang } from "@/lib/i18n/languagePref";
+import { notify } from "@/lib/notifications/noticeStore";
+import { idIci } from "@/lib/notifications/push";
+import { getNotifPrefs } from "@/lib/prefs/notifPrefs";
+import { diffusionAttendue, ecoute, lisEtat, pose } from "./etat";
 import type { Jetons } from "./jeton";
 
 /**
@@ -8,9 +12,11 @@ import type { Jetons } from "./jeton";
  * sur chaque page : il garde une ligne vers la piece du compte, ou la tele s'annonce. Le reste
  * (code.ts, seance.ts) n'arrive qu'a ce moment.
  */
-const GARDE = "aniscroll.tele.compte";
-/** Le site n'a pas de jeton a donner (cle absente, session finie) : on ne redemande pas avant. */
+/** `2` : l'ancienne note pouvait retenir six heures un simple refus passager (27/12/2026). */
+const GARDE = "aniscroll.tele.compte2";
+/** Le site n'a pas de cle : la fonction n'existe pas ici. Tout autre refus est passager. */
 const RIEN_MS = 6 * 3600_000;
+const REFUS_MS = 60_000;
 const REFRAIS_MS = 2 * 3600_000;
 const ESSAI_MS = 5000;
 /** Page rechargee sur l'ordinateur qui diffuse : Google reprend sa seance d'abord. */
@@ -47,7 +53,7 @@ async function jetons(): Promise<Garde | null> {
   if (!uid) return null;
   const pour = uid;
   return (enCours ??= fetch("/api/v2/tele-jeton")
-    .then(async (r): Promise<Garde> => (r.ok ? { uid: pour, ...((await r.json()) as Jetons) } : { uid: pour, rien: Date.now() + RIEN_MS }))
+    .then(async (r): Promise<Garde> => (r.ok ? { uid: pour, ...((await r.json()) as Jetons) } : { uid: pour, rien: Date.now() + (r.status === 404 ? RIEN_MS : REFUS_MS) }))
     .then((g) => {
       if (uid !== pour) return null;
       range(g);
@@ -57,6 +63,15 @@ async function jetons(): Promise<Garde | null> {
     .finally(() => {
       enCours = null;
     }));
+}
+
+let renouvele = 0;
+/** Le relais a refuse le jeton (fini, cle changee) : le suivant sera neuf. Une fois par minute au plus. */
+export function jetonRefuse(): boolean {
+  if (Date.now() - renouvele < REFUS_MS) return false;
+  renouvele = Date.now();
+  range(null);
+  return true;
 }
 
 /** Pour la tele que cet appareil vient de lancer ; vide = sans compte, elle quitte la piece. */
@@ -84,17 +99,28 @@ export async function tente(): Promise<void> {
   if (diffusionAttendue()) await new Promise((r) => setTimeout(r, GOOGLE_MS));
   const pour = uid;
   const g = await jetons();
+  if (!g && uid === pour) {
+    pose({ ligneCompte: "refus" });
+    if (!lis()?.rien || lis()!.rien! - Date.now() <= REFUS_MS) setTimeout(() => void tente(), REFUS_MS + 1000);
+  }
   if (!g?.manette || ligne || lisEtat().via || uid !== pour) return;
   const jeton = g.manette;
   const s = (ligne = ouvre(jeton));
   const avance: MessageEvent[] = [];
-  s.onclose = () => {
+  s.onclose = (e) => {
     if (ligne !== s) return;
     ligne = null;
+    if (e.code === 4401 && jetonRefuse()) {
+      essaye = 0;
+      return void tente();
+    }
+    pose({ ligneCompte: e.code === 4401 ? "refus" : "panne" });
     setTimeout(() => void tente(), 60_000);
   };
   s.onmessage = async (e) => {
+    if (e.data === "pong") return;
     const m = JSON.parse(e.data);
+    pose({ ligneCompte: "attente" });
     if (!avance.length && !(m.type === "tele-la" || (m.type === "bonjour" && m.tele))) return;
     avance.push(e);
     if (avance.length > 1) return;
@@ -123,8 +149,45 @@ export function poseCompte(qui: string | null): void {
   essaye = 0;
   raccroche();
   if (!qui) range(null);
+  pose({ ligneCompte: qui ? null : "sans" });
   // Deconnecte, ou autre compte : cet appareil lache la tele de l'ancien.
   // Et la tele lancee d'ici avant que la session soit connue entre dans la piece.
   if (avant || lisEtat().via) void import("./seance").then((m) => m.changeCompte());
+  void tente();
+}
+
+/* ── La notification « AniScroll joue sur la tele » (docs/NOTIFICATIONS.md) ── */
+
+/** La tele joue, lancee d'ici : les autres appareils du compte sont prevenus. Une fois par diffusion. */
+export function previens(): void {
+  const { media, appareil } = lisEtat();
+  if (!process.env.NEXT_PUBLIC_CAST_APP_ID || !uid || !media || !getNotifPrefs().tele) return;
+  void fetch("/api/v2/tele-jeton", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tele: appareil, titre: media.titre, episode: media.episode, sauf: idIci() }),
+  }).catch(() => {});
+}
+
+const OUVRE_MS = 8000;
+/** L'alerte touchee : la telecommande en grand, des que la tele repond. */
+export function ouvreTele(): void {
+  const la = () => {
+    const e = lisEtat();
+    if (!e.via || !e.prete) return false;
+    pose({ agrandie: true });
+    return true;
+  };
+  if (la()) return;
+  const stop = ecoute(() => {
+    if (!la()) return;
+    clearTimeout(trop);
+    stop();
+  });
+  const trop = setTimeout(() => {
+    stop();
+    notify(getLang() === "fr" ? "Aucune télé ne joue en ce moment." : "No TV is playing right now.", { id: "tele" });
+  }, OUVRE_MS);
+  essaye = 0;
   void tente();
 }

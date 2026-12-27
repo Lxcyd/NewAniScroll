@@ -108,7 +108,9 @@ disque (`/tmp` est en RAM), et un plafond :
 **Vrai Safari iOS.** Pousser sur la branche `ios-essai` lance
 `tools/ios/fiche.mjs` dans le simulateur d'Apple, sur GitHub (~30 min) : ouvrir
 la fiche, défiler, mesurer la mémoire. Captures publiques, donc jamais de compte.
-Il ne dit rien de la fluidité, mais il voit les blocages.
+Il ne dit rien de la fluidité, mais il voit les blocages. `tools/ios/apercu.mjs` fait de même
+pour l'aperçu à l'appui long. Pour comparer à une ancienne version : `ref` avec l'identifiant
+**complet** du commit.
 
 `SEUL=recherche,editeur` ne rejoue que ces scénarios. La référence est un
 `git worktree` d'`origin/dev`, construit et servi sur un autre port.

@@ -188,7 +188,9 @@ variante, on l'ajoute au composant.
 - **Écran de pause de la télé** (Luc, 26/12/2026) : le bouton pause au milieu de l'écran, la couverture de l'animé, petite,
   à gauche du titre et de l'épisode. Pendant un chargement, la roue seule. Les couleurs sont validées, ne pas y toucher.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.
-- **La réduite ne se déplace pas** (Luc, 26/12/2026). Au doigt, la tirer vers le haut l'agrandit.
+- **La réduite est au centre en bas, détachée** (Luc, 27/12/2026) : ±5 s, pause, épisode suivant ; la progression sous l'épisode,
+  qu'elle dépasse à peine. Deux lignes au doigt. Elle ne se déplace pas ; au doigt, la tirer vers le haut l'agrandit.
+- **« Diffuser » dit où en est le compte** (`ligneCompte`) : relié, déconnecté, refusé, coupé.
 - **« Automatique »** ([ReglagesTele](../components/tele/ReglagesTele.tsx)) : intro, outro, épisode suivant. Ce sont les réglages
   du lecteur (`playerPrefs`), changés partout à la fois. **« Audio »** ne paraît que si le lecteur a plusieurs langues.
 - **Raccourcis clavier du lecteur**, personnalisés compris ([raccourcis.ts](../lib/tele/raccourcis.ts)) : télécommande étendue, et page de

@@ -5,9 +5,10 @@ import vm from "node:vm";
 
 const src = readFileSync("sw/index.js", "utf8");
 let n = 0;
-async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src, evt = null) {
+async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src, evt = null, relais = null) {
   const ecoute = {};
-  const fait = { ouvert: [], dit: [], note: null, montre: null };
+  const fait = { ouvert: [], dit: [], note: null, montre: null, ordres: [], ferme: false };
+  class WebSocket { constructor(u, p) { fait.ordres.push([u.split("?")[0], ...p]); setTimeout(() => (relais === null ? this.onclose?.() : this.onmessage({ data: JSON.stringify({ type: "bonjour", tele: relais }) })), 1); } send(x) { fait.ordres.push(JSON.parse(x)); } close() {} }
   const clients = pages.map((p) => ({
     url: `https://x.example${p.url}`, focused: !!p.focus, visibilityState: p.focus ? "visible" : "hidden",
     focus: async function () { return this; },
@@ -21,13 +22,14 @@ async function essai(pages, donnees, action = "", ua = "Chrome/140", code = src,
     addEventListener: (k, f) => (ecoute[k] = f),
   };
   const caches = { open: async () => ({ match: async (k) => cache.get(k)?.clone(), put: async (k, v) => void cache.set(k, v) }) };
-  vm.runInNewContext(code, { self, caches, URL, Response, MessageChannel, Promise, Date, JSON, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout, console });
+  vm.runInNewContext(code, { self, caches, WebSocket, URL, Response, MessageChannel, Promise, Date, JSON, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout, console });
   const lance = (k, e) => new Promise((ok) => ecoute[k]({ ...e, waitUntil: (p) => ok(p) }));
   await lance("push", evt ?? { data: { json: () => donnees } });
   if (!fait.montre) return Object.assign(fait, { cache });
   await new Promise((ok) => setTimeout(ok, 5));
-  await lance("notificationclick", { action, notification: { close() {}, tag: fait.montre.tag, data: fait.montre.data } });
-  fait.note = JSON.parse(await cache.get("/__appui").text());
+  await lance("notificationclick", { action, notification: { close() { fait.ferme = true; }, tag: fait.montre.tag, data: fait.montre.data } });
+  await new Promise((ok) => setTimeout(ok, 20));
+  fait.note = cache.has("/__appui") ? JSON.parse(await cache.get("/__appui").text()) : null;
   fait.dit = fait.dit.filter((x) => x[1].type !== "notif");
   await new Promise((ok) => setTimeout(ok, 5));
   return fait;
@@ -83,6 +85,21 @@ f = await essai([], c, "", IOS, src, { data: null, notification: { ...apple.noti
 est(f.montre, null, "contenu illisible : celle d'iOS s'affiche");
 f = await essai([], c);
 est(f.montre.navigate ?? null, null, "Android et PC : le navigateur nous laisse ouvrir");
+/* La tele (lib/tele/alerte.ts) : ses boutons parlent au relais, sans ouvrir le site. */
+const tv = { titre: "T", corps: "C", lien: "/fr#n=tele%3A5", cle: "tele:5", tag: "tele", actions: [{ action: "tele-bascule", title: "P" }, { action: "tele-arrete", title: "S" }], tele: { relais: "wss://tv.x", jeton: "J" } };
+const appel = ["wss://tv.x/compte", "aniscroll", "J"];
+f = await essai([], tv, "tele-bascule", ANDROID, src, null, true);
+est([f.ordres, f.ouvert, f.ferme], [[appel, { type: "bascule" }], [], false], "tele, Pause : l'ordre part, l'alerte reste");
+f = await essai([], tv, "tele-arrete", ANDROID, src, null, true);
+est([f.ordres, f.ouvert, f.ferme], [[appel, { type: "quitte" }], [], true], "tele, Arreter : l'alerte s'en va");
+f = await essai([], tv, "tele-bascule", ANDROID, src, null, false);
+est([f.ordres, f.ferme], [[appel], true], "tele deja eteinte : aucun ordre, l'alerte s'en va");
+f = await essai([], tv, "tele-bascule", ANDROID);
+est([f.ordres, f.ferme], [[appel], true], "relais injoignable");
+f = await essai([], tv, "", ANDROID);
+est([f.ordres, f.ouvert], [[], ["https://x.example/fr#n=tele%3A5"]], "tele, l'alerte elle-meme : la telecommande");
+f = await essai([{ url: "/fr", focus: true }], tv, "", ANDROID);
+est(f.montre, null, "site sous les yeux : la barre suffit");
 /* Une image demandee en CORS alors que la page l'affiche aussi : sans `reload`, la copie du
    navigateur, sans autorisation, la casse (next.config.js, 26/12/2026). */
 const cors = readFileSync("next.config.js", "utf8").match(/fetchOptions: \{[^}]*mode: "cors"[^}]*\}/g) ?? [];

@@ -2,7 +2,7 @@ import { lisEtat, pose, poseMorceaux, SANS_CAPACITES, VIDE, type Media } from ".
 import { pourLaTele } from "./reglages";
 import { suites, type Transport } from "./transport";
 import { BASE_TELE } from "./adresse";
-import { jetonTele } from "./compte";
+import { jetonRefuse, jetonTele } from "./compte";
 
 /**
  * TOUTE AUTRE TELE : elle ouvre tv.aniscroll.com, affiche un code, et le Worker relaie nos
@@ -111,7 +111,7 @@ export function adopteCompte(s: WebSocket, moi: string, ouvre: () => WebSocket):
 export async function donneCompteCode(): Promise<void> {
   if (!process.env.NEXT_PUBLIC_CAST_APP_ID || !salon || salon.compte) return;
   const jeton = await jetonTele();
-  if (salon && !salon.compte) dis({ type: "compte", jeton, nom: "" });
+  if (salon && !salon.compte) dis({ type: "compte", jeton, nom: lisEtat().appareil });
 }
 /** Sans toucher a la tele : le compte a change, ou Google a repris sa propre seance ici. */
 export function lacheCompte(): void {
@@ -203,6 +203,7 @@ function recois(m: any) {
     coupe();
     s?.close();
   }
+  else if (m.type === "compte-refuse") void (jetonRefuse() && donneCompteCode());
   else if (m.type === "libre") pose({ appareil: String(m.nom || "") });
   else if (m.type === "pilote") pose({ pilote: salon?.compte ? m.id === salon.compte.moi : !!m.toi });
   else if (m.type === "piste") pose({ piste: Number(m.piste) });
