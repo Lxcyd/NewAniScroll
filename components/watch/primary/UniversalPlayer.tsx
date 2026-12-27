@@ -2028,6 +2028,11 @@ export default function UniversalPlayer({
           (hls as any).subtitleTrack = -1;
         } catch {}
       }
+      /* Source ouverte pendant une diffusion : un morceau pour l'image, pas plus. */
+      if (hls && diffuseRef.current)
+        (hls as any).once("hlsFragBuffered", () => {
+          if (diffuseRef.current) hls.stopLoad();
+        });
       /* Jalons du demarrage — cf. les refs a cote de `ttffMsRef`. Poses ici
          parce que c'est le seul endroit qui tient l'instance hls.js, et seul
          le PREMIER passage compte : les gardes `if (!ref.current)` laissent
@@ -3392,6 +3397,7 @@ export default function UniversalPlayer({
   surTeleRef.current = surTele && memeQueTele;
   /** La video d'ici jouait quand on a diffuse, et la tele n'a encore rien lu. */
   const reprendIci = useRef(false);
+  const diffuseRef = useRef(false);
 
   // STABLE portal hosts. We portal our custom buttons / settings rows into
   // these divs (whose children ONLY React manages) and then position the divs
@@ -6611,6 +6617,22 @@ export default function UniversalPlayer({
     document.addEventListener("play", auDepart, true);
     return () => document.removeEventListener("play", auDepart, true);
   }, [surTele, aniListId, episodeNumber]);
+  /* La video d'ici, en pause, remplissait ses 170 s d'avance et prenait toute la connexion : le premier
+     morceau de la tele arrivait 11 s plus tard, au lieu de 1,3 s (27/12/2026). Elle ne charge plus rien. */
+  useEffect(() => {
+    diffuseRef.current = surTele;
+    if (!surTele) return;
+    try {
+      hlsRef.current?.stopLoad();
+    } catch {}
+    return () => {
+      diffuseRef.current = false;
+      const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
+      try {
+        hlsRef.current?.startLoad(v ? v.currentTime : -1);
+      } catch {}
+    };
+  }, [surTele]);
 
   const requestCast = () => {
     // Un salon garde tout le monde a la meme seconde ; la tele n'en fait pas partie.

@@ -14,6 +14,9 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **Sous-titre sur du noir dans la petite télé** : `Repliques` suivait l'heure de la télé sans regarder si l'aperçu avait une image.
   Frembed n'a que du 1080p, l'aperçu arrive en retard. `Direct` prévient (`onImage`) ; image fixe : les sous-titres restent.
 - **Page télé par code** : hls.js affichait la piste « Forced » de Frembed par-dessus les nôtres. `renderTextTracksNatively: false`.
+- **Départ de la télé lent** (Frieren ép. 1, Ansembed, page télé sur le même PC) : la vidéo d'ici, en pause, continuait à remplir 170 s
+  d'avance et prenait la connexion ; le 1er morceau (10 Mo) de la télé arrivait 11 s plus tard, contre 1,3 s seul. `stopLoad` dès la
+  connexion, `startLoad` à l'arrêt (UniversalPlayer).
 - Bancs : `vite` (page.mjs), `apercu` (tele.mjs), rouges avant.
 
 ## 2026-12-27 — Télé : télécommande liée au compte
