@@ -78,6 +78,8 @@ export type Etat = {
   /** Ce que notre recepteur Chromecast dit de la tele (affiche hors de la prod). */
   modele: string;
   agrandie: boolean;
+  /** Ou en est la ligne du compte (compte.ts) ; `null` = pas encore su. Dit dans la fenetre « Diffuser ». */
+  ligneCompte: "sans" | "attente" | "refus" | "panne" | null;
   /** Derniere image de l'apercu, montree le temps qu'il revienne. */
   vue: { cle: string; image: string } | null;
   /** « Diffuser » vient d'etre appuye : on demande sur quelle tele. */
@@ -112,6 +114,7 @@ export const VIDE: Etat = {
   chrono: null,
   modele: "",
   agrandie: false,
+  ligneCompte: null,
   vue: null,
   choix: null,
 };

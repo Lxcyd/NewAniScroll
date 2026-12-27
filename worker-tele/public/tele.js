@@ -252,7 +252,8 @@
       moi.onclose = function (e) {
         if (moi !== ws) return;
         ws = null; manettes = []; main("cast");
-        if (e.code === 4401 || e.code === 4410) { compte = null; return; } // jeton fini, ou une autre tele
+        if (e.code === 4401) o.dis({ type: "compte-refuse" }); // fini, ou cle changee : le site en donne un neuf
+        if (e.code === 4401 || e.code === 4410) { compte = null; return; }
         relance = setTimeout(entre, Math.min(60000, 1000 * Math.pow(2, essais++)));
       };
     }
@@ -602,8 +603,24 @@
     setInterval(function () { if (Date.now() - dernier > 15000 && !v.paused) etat(); }, 3000);
     function casse() { dit("etat", ""); lit(); piece.partout({ type: "erreur", url: media && media.url }); }
 
-    function demandeCode() {
-      clearTimeout(minuteur); ws = null; salon = null; range(null); media = null; vide(); hote = false; piece.rejoins({});
+    /* Un onglet oublie garde l'ancienne page, qui ne connait pas les nouveautes (27/12/2026) : avant
+       chaque nouveau code, on regarde si une autre est en ligne. Une seule fois par version. */
+    var maVersion = (/tele\.js\?v=(\d+)/.exec((document.querySelector('script[src*="tele.js"]') || {}).src || "") || [])[1];
+    function aJour(suite) {
+      var x = new XMLHttpRequest();
+      x.open("GET", "/?frais=" + Date.now()); x.timeout = 4000;
+      x.onload = function () {
+        var n = (/tele\.js\?v=(\d+)/.exec(x.responseText) || [])[1], deja = null;
+        try { deja = sessionStorage.getItem("version"); } catch (e) { deja = n; }
+        if (!maVersion || !n || n === maVersion || n === deja) return suite();
+        try { sessionStorage.setItem("version", n); } catch (e) { return suite(); }
+        location.reload();
+      };
+      x.onerror = x.ontimeout = suite; x.send();
+    }
+    function demandeCode() { clearTimeout(minuteur); ws = null; if (pres) return codeNeuf(); aJour(codeNeuf); }
+    function codeNeuf() {
+      salon = null; range(null); media = null; vide(); hote = false; piece.rejoins({});
       corps.className = "attente"; dit("etat", ""); dit("son", "");
       var x = new XMLHttpRequest();
       x.open("POST", "/api/code");
@@ -633,7 +650,7 @@
 
     /** L'appareil qui a entre le code. Ce qu'il fait se voit aussi sur ceux du compte. */
     function direct(m) {
-      if (m.type === "compte") { if (!pres) piece.rejoins(m); return; }
+      if (m.type === "compte") return piece.rejoins(m);
       if (m.type === "manette-partie") { hote = false; return piece.parti(); }
       if (m.type !== "bonjour") hote = true;
       if (["charge", "sous-titres", "bascule", "va", "volume", "muet", "vitesse"].indexOf(m.type) >= 0) piece.main("cast");

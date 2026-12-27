@@ -1,5 +1,5 @@
 import { lisEtat, marque, pose, poseMorceaux, SANS_CAPACITES, type Media } from "./etat";
-import { jetonTele } from "./compte";
+import { jetonRefuse, jetonTele } from "./compte";
 import { lacheCompte } from "./code";
 import { lisReglages, pourLaTele, rgba } from "./reglages";
 import { suites, type Transport } from "./transport";
@@ -143,6 +143,7 @@ function recois(m: any) {
     const t = placee(Number(m.t) || 0, !!m.avance);
     pose({ reel: { t, a: performance.now(), avance: !!m.avance && !attendue }, ...(!lisEtat().charge && { temps: t }) });
   }
+  else if (m?.type === "compte-refuse") void (jetonRefuse() && donneCompte());
   else if (m?.type === "pilote") pose({ pilote: !!m.toi });
   else if (m?.type === "piste") pose({ piste: Number(m.piste) });
   else if (m?.type === "segments") poseMorceaux(m);

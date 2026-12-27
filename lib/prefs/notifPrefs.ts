@@ -22,6 +22,8 @@ export type NotifPrefs = {
   /** Vieille suite jamais vue. */
   oldSequel: boolean;
   resume: boolean;
+  /** « AniScroll joue sur la tele », envoyee par l'appareil qui lance (lib/tele/compte.ts). */
+  tele: boolean;
   /** « Regardee recemment », en jours ; 0 = toujours. */
   recentDays: number;
   /** « Langue qui me previent » : la sortie VOSTFR (a la diffusion), la VF (chez un lecteur), les deux. */
@@ -42,6 +44,7 @@ export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
   announced: false,
   oldSequel: false,
   resume: false,
+  tele: true,
   recentDays: 30,
   langue: "vostfr",
 };
@@ -49,7 +52,7 @@ export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
 export const RECENT_CURSEUR = 90;
 export const RECENT_MAX = 365;
 
-const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays" | "langue">>> = {
+const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays" | "langue" | "tele">>> = {
   episode: "newEpisode",
   "episode-vf": "newEpisode",
   "vf-arrive": "newEpisode",
@@ -67,7 +70,7 @@ const PREF_DE: Partial<Record<Genre, keyof Omit<NotifPrefs, "recentDays" | "lang
   "ami-invite": "friends",
   reprendre: "resume",
 };
-export function genreVoulu(g: Genre, p: Omit<NotifPrefs, "langue">): boolean {
+export function genreVoulu(g: Genre, p: Omit<NotifPrefs, "langue" | "tele">): boolean {
   const k = PREF_DE[g];
   return !k || p[k];
 }

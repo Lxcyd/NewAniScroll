@@ -8,6 +8,7 @@ import "../styles/mobile.css";
 import Head from "next/head";
 import * as boite from "@/lib/notifications/boite";
 import { useAppui } from "@/lib/notifications/appui";
+import { useVersionNeuve } from "@/lib/navigation/versionNeuve";
 import dynamic from "next/dynamic";
 import Router, { useRouter } from "next/router";
 import RouteProgress from "@/components/shared/RouteProgress";
@@ -90,7 +91,7 @@ const PushRuntime = dynamic(() => import("@/components/notifications/PushRuntime
   ssr: false,
 });
 /** L'appui sur une alerte du systeme, des l'hydratation. */
-const Appui = () => (useAppui(), null);
+const Appui = () => (useAppui(), useVersionNeuve(), null);
 /* `<Link>` precharge les pages visibles : une trentaine de fichiers, qui passaient devant les affiches
    du menu qu'on vient d'ouvrir. Une page demandee (`priority`) n'attend pas. */
 if (typeof window !== "undefined")

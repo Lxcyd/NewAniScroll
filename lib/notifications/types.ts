@@ -97,4 +97,6 @@ export type Charge = {
   notif?: Notif;
   /** Montrer l'alerte du systeme meme site ouvert (le bouton d'essai). */
   force?: boolean;
+  /** « Joue sur la tele » : de quoi commander depuis les boutons de l'alerte (lib/tele/alerte.ts). */
+  tele?: { relais: string; jeton: string };
 };

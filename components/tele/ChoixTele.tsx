@@ -16,6 +16,7 @@ export default function ChoixTele() {
   const choix = useTele((e) => e.choix);
   const chromecast = useTele((e) => e.dispo);
   const liaison = useTele((e) => e.liaison);
+  const ligne = useTele((e) => e.ligneCompte);
   const [code, setCode] = useState("");
   const [refus, setRefus] = useState<Refus | null>(null);
   const [attend, setAttend] = useState(false);
@@ -89,6 +90,7 @@ export default function ChoixTele() {
             {t(attend ? "tele.connecting" : "tele.connect")}
           </button>
         </form>
+        {ligne && <p data-tele-ligne={ligne} className="text-[14px] text-white/60">{t(`tele.compte_${ligne}`)}</p>}
         </>}
       </div>
     </AdaptiveDialog>

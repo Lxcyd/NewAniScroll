@@ -7346,14 +7346,17 @@ html[data-dock-moyen] .as-settings-bar {
 .as-tele-mini {
   position: fixed;
   z-index: 9995;
-  left: 16px;
+  /* Au centre de la page, panneau de droite ouvert ou non. */
+  left: 0;
+  right: var(--as-dock, 0px);
+  margin-inline: auto;
   bottom: 16px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 400px;
-  max-width: calc(100vw - 16px);
-  padding: 9px 8px 11px 9px;
+  gap: 8px;
+  width: 640px;
+  max-width: calc(100% - 32px);
+  padding: 9px 10px 9px 9px;
   overflow: hidden;
   border-radius: 14px;
   background: #212129;
@@ -7362,4 +7365,18 @@ html[data-dock-moyen] .as-settings-bar {
   user-select: none;
   /* Une page qui charge coupe les appuis du site ; la tele, elle, joue toujours. */
   pointer-events: auto;
+}
+.as-tele-mini-infos {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.as-tele-mini-commandes {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
 }

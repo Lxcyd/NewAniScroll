@@ -35,6 +35,7 @@ export async function mene(cle: string, lien?: string): Promise<void> {
   const pousse = toutes().find((l) => l.n.cle === cle)?.pousse ?? 0;
   if (dernier.cle === cle && pousse <= dernier.pousse && Date.now() - dernier.t < 6000) return;
   const appui = (dernier = { cle, pousse, t: Date.now() });
+  if (cle.startsWith("tele:")) return (await import("@/lib/tele/compte")).ouvreTele();
   const carte = () => toutes().find((l) => l.n.cle === cle)?.n;
   let n = carte();
   if (!n && !lien) {

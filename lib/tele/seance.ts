@@ -17,6 +17,7 @@ import { ecoute, enConnexion, lisEtat, pose, type Demande, type Media } from "./
 import { chargeInfos, voisin, type InfosAnime } from "./infos";
 import { candidats, demandeNatif, diffusable, lisibleParOrdi, trouveFlux, unLecteur, type Cible, type Flux } from "./source";
 import { chargeDispo, presents } from "@/lib/watch/dispo";
+import { previens } from "./compte";
 import { fermeOrdi, ordiDispo, ouvreOrdi, suisOrdi } from "./ordinateur";
 
 /** LA DIFFUSION, vue par le site : lancer un episode, passer au suivant, s'arreter. */
@@ -93,6 +94,7 @@ export async function diffuseParCode(code: string): Promise<true | Refus> {
   const { choix } = lisEtat();
   const r = await connecteCode(code);
   if (r !== true) return r;
+  aPrevenir = true;
   fermeChoix();
   if (choix) void envoie(choix.demande, choix.temps);
   return true;
@@ -121,6 +123,7 @@ export async function diffuseChromecast(ordi = false): Promise<boolean> {
     erreur("tele.errConnect");
     return false;
   }
+  aPrevenir = true;
   fermeChoix();
   if (choix) void envoie(choix.demande, choix.temps);
   return true;
@@ -140,6 +143,7 @@ async function diffuseOrdi(demande: Demande, temps: number, avant?: Demande): Pr
     return false;
   }
   if (avant) quitte();
+  else aPrevenir = true;
   pose({ parOrdi: true, prete: false, mesure: null, appareil: "Chromecast" });
   suisOrdi(() => {
     if (retour) retour.coupe = true;
@@ -213,6 +217,8 @@ type Options = {
 };
 /** Le dernier lecteur remplacant annonce : une fois suffit. */
 let annonce = "";
+/** Une diffusion vient d'etre lancee d'ici : au premier episode qui joue, on previent les autres appareils. */
+let aPrevenir = false;
 
 export async function envoie(d: Demande, temps: number, { garde, retour }: Options = {}): Promise<boolean> {
   envoi?.abort();
@@ -278,6 +284,8 @@ export async function envoie(d: Demande, temps: number, { garde, retour }: Optio
     annonce = paire;
     const chrono = { liaison, source: (trouve - debut) / 1000, tele: (performance.now() - trouve) / 1000, essais };
     pose({ charge: false, prete: true, vitesse: 1, chrono });
+    if (aPrevenir) previens();
+    aPrevenir = false;
     if (lisEtat().via === "chromecast") relis();
     void prendsSegments(media);
     if (!media.cover) void affiche.then((c) => c && lisEtat().media === media && tele().message?.({ type: "infos", aniId: d.aniId, cover: c }));
