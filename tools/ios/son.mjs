@@ -20,7 +20,7 @@ addEventListener('message',e=>{const d=e.data;
  if(d==='etat')etat('etat')});
 </script>`;
 const PAGE = `<meta name=viewport content="width=device-width"><body style="margin:0;height:100vh;background:#234;color:#fff;font:20px sans-serif">
-<button id=b style="position:fixed;inset:0;width:100%;height:100%;background:#345;color:#fff;font-size:30px">appui</button>
+<button id=b style="-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;position:fixed;inset:0;width:100%;height:100%;background:#345;color:#fff;font-size:30px">appui</button>
 <div id=c style="position:fixed;left:0;top:0;width:320px;height:200px;pointer-events:none"><iframe id=f allow="autoplay" style="border:0;width:320px;height:200px"></iframe></div>
 <script>
 const p=new URLSearchParams(location.search),cache=p.get('cache')==='1',joue=p.get('joue')==='1',sans=p.get('sans')==='1';
@@ -35,6 +35,7 @@ const suite=()=>{ // comme l'apercu : ouvert, muet d'abord, une autre video, pui
  setTimeout(()=>{note('son demande sans appui');dis('unMute','play')},6000);
  setTimeout(()=>dis('etat'),8000);
  setTimeout(()=>{R={accorde:!!(dernier&&dernier.joue&&!dernier.muet),dernier}},8500)};
+['touchstart','touchend','pointerdown','mousedown'].forEach(n=>document.addEventListener(n,e=>note(n+' '+e.isTrusted),true));
 document.addEventListener('click',e=>{appuis++;if(appuis>1||sans)return;note('appui '+e.isTrusted);dis('unMute','mute','play');suite()},true);
 f.onload=()=>{note('charge');window.pret=1;if(joue)setTimeout(()=>dis('play'),800);if(sans)setTimeout(suite,3500)};
 f.src='http://127.0.0.1:4602/';
@@ -69,25 +70,42 @@ for (let i = 1; !s; i++) {
 const S = "/session/" + s.sessionId;
 console.log("SAFARI", JSON.stringify(s.capabilities));
 const js = (script) => wd("POST", S + "/execute/sync", { script: "return " + script, args: [] });
-const appuie = () => wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "doigt", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x: 180, y: 400, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 60 }, { type: "pointerUp", button: 0 }] }] });
+const appuie = () => wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "doigt", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x: 180, y: 400, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }] }] });
+/** Quatre facons d'appuyer, de la plus sure a la moins sure : on garde la premiere qui arrive. */
+const centre = async () => { const e = await wd("POST", S + "/element", { using: "css selector", value: "#b" }); return Object.values(e)[0]; };
+const source = (pointerType, origin, x, y) => wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "d" + pointerType, parameters: { pointerType }, actions: [{ type: "pointerMove", duration: 0, x, y, origin }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }] }] });
+const FACONS = {
+  element: async () => wd("POST", `${S}/element/${await centre()}/click`, {}),
+  doigtElement: async () => source("touch", { "element-6066-11e4-a52e-4f735466cecf": await centre() }, 0, 0),
+  souris: () => source("mouse", "viewport", 180, 400),
+  doigt: appuie,
+};
+let bonne = null;
+const touche = async () => {
+  for (const nom of bonne ? [bonne] : Object.keys(FACONS)) {
+    await FACONS[nom]().catch((e) => console.log("facon", nom, String(e).slice(0, 160)));
+    await dors(900);
+    if (await js("window.appuis")) { if (!bonne) console.log("FACON", nom); bonne = nom; return; }
+  }
+};
 let code = 0;
 const cas = async (nom, q, appui = true) => {
   try {
     await wd("POST", S + "/url", { url: "http://localhost:4601/?" + q });
     for (let n = 0; n < 20 && !(await js("window.pret===1").catch(() => false)); n++) await dors(500);
     await dors(4000);
-    if (appui) for (let n = 0; n < 3 && !(await js("window.appuis")); n++) { await appuie(); await dors(700); }
+    if (appui) for (let n = 0; n < 2 && !(await js("window.appuis")); n++) await touche();
     let r = null;
     for (let n = 0; n < 16 && !r; n++) { await dors(1000); r = await js("window.R&&JSON.stringify({R:window.R,appuis:window.appuis})"); }
     console.log("CAS", nom, r, "\n  JOURNAL", nom, await js("JSON.stringify(window.J)"));
     writeFileSync(`ios/son-${nom}.png`, Buffer.from(await wd("GET", S + "/screenshot"), "base64"));
   } catch (e) { code = 1; console.log("!!! ECHEC", nom, String(e).slice(0, 300)); }
 };
-await cas("temoin-sans-appui", "cache=0&joue=1&sans=1", false);
 await cas("cache-arret", "cache=1&joue=0");
 await cas("cache-lecture", "cache=1&joue=1");
 await cas("visible-arret", "cache=0&joue=0");
 await cas("visible-lecture", "cache=0&joue=1");
+await cas("temoin-sans-appui", "cache=0&joue=1&sans=1", false);
 await wd("DELETE", S).catch(() => {});
 pilote.kill();
 process.exit(code);

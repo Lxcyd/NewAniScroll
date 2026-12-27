@@ -18,7 +18,9 @@ jobs:
       - run: |
           sudo safaridriver --enable
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] " | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$UDID" && (xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 &)
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
+          xcrun simctl openurl "$UDID" http://example.com || true
+          sleep 20
       - run: node tools/ios/son.mjs
       - if: always()
         uses: actions/upload-artifact@v4
