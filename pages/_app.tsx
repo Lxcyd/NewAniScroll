@@ -704,7 +704,7 @@ export default function App({
      remplace apres l'hydratation). L'effet se relancait, avec une memoire de
      dedoublonnage remise a zero, et renvoyait la meme visite : mesure le
      23/10/2026, deux POST /w/track identiques sur /en/anime/popular, recent,
-     my-list, manga... — chaque visite d'une page statique comptee deux fois. */
+     manga... — chaque visite d'une page statique comptee deux fois. */
   const lastTrackedPath = useRef<string | null>(null);
 
   // Lightweight pageview analytics — fires on every route change. The

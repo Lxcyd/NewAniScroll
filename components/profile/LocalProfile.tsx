@@ -55,7 +55,7 @@ import type { Dressing } from "@/lib/profile/dressing";
  *
  * It is not called a profile, and it has no shareable URL: a guest has no row in
  * the accounts database, so there is nothing anyone else could open. It lives at
- * /en/my-list. But it is the SAME component tree as a real profile (hero, plate,
+ * /en/profile/me. But it is the SAME component tree as a real profile (hero, plate,
  * favourite-anime banner, stats, grouped list), because "signed out" should mean
  * a different source of data, not a lesser page.
  */

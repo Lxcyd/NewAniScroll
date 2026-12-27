@@ -60,7 +60,7 @@ requestAnimationFrame(f)};requestAnimationFrame(f);return 1})()`;
 const essai = (ongletRe, vue, pretSi) => Object.assign(async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: seme(vue) });
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMME_IOS });
-  await t.va(base + "/en/my-list");
+  await t.va(base + "/en/profile/me");
   await t.attends("document.querySelector('.as-profile-tabs')", 25000);
   await dors(2500);
   if (ongletRe) {

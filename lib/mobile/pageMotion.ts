@@ -10,7 +10,7 @@ import { prefersReducedMotion } from "./spring";
  * Aucune phase de sortie (elle restait coincee au retour du navigateur), et rien
  * ne reste pose apres : l'animation finie, l'element est comme avant.
  */
-const ONGLET = /^\/en(\/discover|\/search\/.*|\/my-list|\/profile\/.*)?\/?$/;
+const ONGLET = /^\/en(\/discover|\/search\/.*|\/profile\/.*)?\/?$/;
 const chemin = (u: string) => u.split(/[?#]/)[0].replace(/^\/fr(?=\/|$)/, "/en") || "/en";
 
 /** Le contenu de la page affichee, sans ce qui est fixe. */

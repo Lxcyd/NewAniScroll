@@ -10,7 +10,7 @@ import { telephone, dors } from "./telephone.mjs";
 
 const [base, ...pages] = process.argv.slice(2);
 if (!base) { console.error("usage : node tools/browser-check/mobile-budget.mjs <base> [pages…]"); process.exit(2); }
-const PAGES = pages.length ? pages : ["/en", "/en/discover", "/en/search/anime", "/en/schedule", "/en/my-list", "/en/anime/154587", "/en/settings"];
+const PAGES = pages.length ? pages : ["/en", "/en/discover", "/en/search/anime", "/en/schedule", "/en/profile/me", "/en/anime/154587", "/en/settings"];
 const TITRES = Array.from({ length: 300 }, (_, i) => [100000 + i, `Anime ${i}`]);
 const LISTE = JSON.stringify(Object.fromEntries(TITRES.map(([id, nom], i) => [id, { mediaId: id, status: ["CURRENT", "COMPLETED", "PLANNING", "PAUSED"][i % 4], score: null, progress: i % 12, total: 12, title: { english: nom, romaji: nom, userPreferred: nom }, coverImage: null, updatedAt: 1.78e12 - i * 864e5, genres: ["Action"], year: 2020, format: "TV" }])));
 const MESURE = `new Promise((fin)=>{const f=[];const longues=[];let po;try{po=new PerformanceObserver(l=>l.getEntries().forEach(e=>longues.push(Math.round(e.duration))));po.observe({entryTypes:["longtask"]})}catch{}

@@ -24,7 +24,6 @@ flowchart LR
     decouvrir["Découvrir"]
   end
   subgraph F3["Personnel"]
-    maliste["Profil d'invité"]
     moi["Mon profil"]
     profil["Profil public"]
   end
@@ -70,9 +69,9 @@ flowchart LR
   recherche --> fiche
   programme --> fiche
   decouvrir --> fiche
-  maliste --> fiche
-  maliste --> reglages
   moi --> profil
+  moi --> fiche
+  moi --> reglages
   profil --> fiche
   profil --> reglages
   reglages --> apropos
@@ -122,8 +121,7 @@ flowchart LR
 
 | Écran | On y arrive par | Onglets | États | Mobile |
 | --- | --- | --- | --- | --- |
-| [Profil d'invité](../../pages/en/my-list.tsx) | Onglet Ma liste ou menu du profil, sans compte | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
-| [Mon profil](../../pages/en/profile/me.tsx) | Menu du profil, avec compte | – | – | à revoir |
+| [Mon profil](../../pages/en/profile/me.tsx) | Onglet Ma liste ou menu du profil ; avec un compte, mène au profil public | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
 | [Profil public](../../pages/en/profile/%5Buser%5D.tsx) | Mon profil, amis, lien partagé | Aperçu, Liste, Stats, Badges, Amis | le mien, celui d'un autre, privé, introuvable, édition des blocs, studio | à revoir |
 
 ## Compte
