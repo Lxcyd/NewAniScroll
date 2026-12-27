@@ -208,7 +208,7 @@ variante, on l'ajoute au composant.
 - **Pas de miniature à la place de l'image** : la dernière image vue, sinon un fond noir, jusqu'à la vidéo.
 - **Pendant un saut, la télé montre l'image de l'aperçu** en attendant la sienne (`montreImage`).
 - **Pas de veille** : la pause garde son image, sans logo qui bouge. Sans épisode, la télé est rendue après 10 minutes.
-- **Animation à la connexion** (`intro`, tele.js) : une fois. Les lettres montent en vague, **le nom ne bouge plus**, puis
+- **Animation à la connexion** (`intro`, tele.js) : une fois. Les lettres, à la lueur très discrète, montent en vague, **le nom ne bouge plus**, puis
   elles repartent en vague. **La vidéo n'attend jamais le logo** : il s'efface (0,5 s) à
   la première image qui bouge, sans durée minimale. Ni bandes, ni volets, ni barres de lumière (Luc, 27/12/2026).
 - **Petite télé de la télécommande** : un sous-titre ne s'affiche que si son image est là, à la bonne heure (`montree`, EcranTele.tsx).

@@ -117,7 +117,7 @@
     if (!/^#[0-9a-f]{6}$/i.test(R.accent) || R.accent === teinteLa) return;
     teinteLa = R.accent;
     var e = $("teinte") || document.head.appendChild(document.createElement("style"));
-    e.id = "teinte"; e.textContent = ".marque,#intro{color:" + eclaircis(R.accent) + "}#rail i{background:" + eclaircis(R.accent) + "}";
+    e.id = "teinte"; e.textContent = ".marque,#intro{color:" + eclaircis(R.accent) + "}#rail i{background:" + eclaircis(R.accent) + "}#nom i{text-shadow:0 0 4vh " + eclaircis(R.accent).replace("hsl", "hsla").replace(")", ",.29)") + "}";
   }
 
   /* ── Habillage ── */
