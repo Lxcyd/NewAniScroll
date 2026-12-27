@@ -5106,11 +5106,6 @@ export default function UniversalPlayer({
     let player: any = null;
     let pollId = 0;
 
-    let savedMuted: boolean | null = null;
-    try {
-      const m = localStorage.getItem("aniscroll:muted");
-      savedMuted = m == null ? null : m === "1";
-    } catch {}
     const apply = () => {
       if (!player) return;
       try {
@@ -5118,7 +5113,8 @@ export default function UniversalPlayer({
         if (savedVol != null) player.volume = savedVol;
         // Only ever restore an intentional MUTE. Don't force unmute — autoplay
         // owns the muted-to-start behaviour and would fight us.
-        if (savedMuted === true) player.muted = true;
+        // Relu a chaque fois : le visiteur a pu remettre le son depuis.
+        if (localStorage.getItem("aniscroll:muted") === "1") player.muted = true;
       } catch {}
     };
     const arm = () => {
@@ -6441,7 +6437,7 @@ export default function UniversalPlayer({
           video.muted = true;
           await video.play().catch(() => {});
           unmutePending = true; // owe the user sound on first interaction
-        }
+        } else setTimeout(() => (muetDeDepart.current = false), 1000);
       } catch {
         // Anything unexpected: stay muted-but-playing, unmute on first gesture.
         try {
@@ -6561,6 +6557,40 @@ export default function UniversalPlayer({
   }, [t]);
   useEffect(() => {
     if (castConnected) reprendIci.current = false;
+  }, [castConnected]);
+  /* La tele s'arrete : la page reprend AVEC le son, d'ou que vienne un muet (lecture auto,
+     reglage reste d'avant, source rechargee ; 27/12/2026, Luc). Meme si la tele etait muette :
+     la page AniScroll TV l'est d'office tant qu'on n'y a pas clique. */
+  useEffect(() => {
+    if (!castConnected) return;
+    return () => {
+      try {
+        localStorage.setItem("aniscroll:muted", "0");
+        if (volumeGarde() === 0) localStorage.removeItem("aniscroll:volume");
+      } catch {}
+      const rends = () => {
+        try {
+          if (localStorage.getItem("aniscroll:muted") === "1") return; // coupe expres depuis
+        } catch {}
+        const p = playerRef.current;
+        const v = (p?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
+        // Page jamais cliquee : Chrome mettrait la video en pause. Le premier clic rendra le son.
+        if (v && !v.paused && navigator.userActivation?.hasBeenActive === false) return;
+        if (p?.muted) p.muted = false;
+        if (v?.muted) v.muted = false;
+        const vol = volumeGarde();
+        if (vol && v && !v.volume) v.volume = vol;
+      };
+      rends();
+      // Encore a la reprise : la source a pu etre rechargee entre-temps.
+      const lit = (e: Event) => {
+        if (!(playerRef.current?.el as HTMLElement | undefined)?.contains(e.target as Node)) return;
+        document.removeEventListener("playing", lit, true);
+        rends();
+        setTimeout(rends, 800);
+      };
+      document.addEventListener("playing", lit, true);
+    };
   }, [castConnected]);
   useEffect(() => {
     const laVideo = () => (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");

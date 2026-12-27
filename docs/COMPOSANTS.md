@@ -189,8 +189,8 @@ variante, on l'ajoute au composant.
   à gauche du titre et de l'épisode. Pendant un chargement, la roue seule. Les couleurs sont validées, ne pas y toucher.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.
 - **La réduite est au centre en bas, détachée** (Luc, 27/12/2026) : ±5 s, pause, épisode suivant ; la progression sous l'épisode,
-  qu'elle dépasse à peine. Deux lignes au doigt. Elle ne se déplace pas ; au doigt, la tirer vers le haut l'agrandit.
-- **Pause : le rond blanc de la grande télécommande**, 44 px sur PC, 46 au doigt, où elle est pile au centre de la barre (Luc, 27/12/2026).
+  qu'elle dépasse à peine. **Une seule ligne au doigt** : image, titre et progression, pause, suivant, sans les ±5 s. Elle ne se déplace pas ; au doigt, la tirer vers le haut l'agrandit.
+- **Pause : le rond blanc de la grande télécommande**, 44 px partout (Luc, 27/12/2026).
 - **Sur le lecteur de la page** : « Ouvrir la télécommande » et « Arrêter la diffusion » ([SurLaTele](../components/tele/SurLaTele.tsx) ; Luc,
   27/12/2026, à la place de « Regarder ici »).
 - **La barre se montre dès que la télé annonce un épisode**, vidéo partie ou non.

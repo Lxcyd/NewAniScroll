@@ -17,6 +17,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **Plus de son après une diffusion (27/12)** : la lecture auto coupe le son, lance, puis le rend. Pendant une diffusion, la page remettait
   la vidéo en pause entre les deux : muette pour de bon, et ce muet pouvait être retenu comme un choix. Elle n'essaie plus rien tant
   qu'une télé est là, et tout départ raté rend le son. Scénario `son`.
+  Ça n'a pas suffi chez Luc (pas reproduit chez moi) : à l'arrêt, le lecteur rend le son quoi qu'il arrive. Ne pas en excepter
+  une télé muette : la page télé dans un onglet jamais cliqué l'est d'office, et c'est le cas de Luc.
 - **La vraie cause (27/12, reproduite)** : la page télé dans un onglet caché, jamais cliqué. Chrome n'y charge pas une vidéo sonore ; la page
   annonçait l'épisode, jamais son état, et le téléphone attendait cet état (`prete`). Il se montre maintenant à l'annonce, et la
   page dit `bloque` : on demande le clic. Le banc avait une vidéo **sans son**, que Chrome lance toujours : scénario `cachee`.
