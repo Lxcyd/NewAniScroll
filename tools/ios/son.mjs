@@ -74,12 +74,7 @@ const appuie = () => wd("POST", S + "/actions", { actions: [{ type: "pointer", i
 /** Quatre facons d'appuyer, de la plus sure a la moins sure : on garde la premiere qui arrive. */
 const centre = async () => { const e = await wd("POST", S + "/element", { using: "css selector", value: "#b" }); return Object.values(e)[0]; };
 const source = (pointerType, origin, x, y) => wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "d" + pointerType, parameters: { pointerType }, actions: [{ type: "pointerMove", duration: 0, x, y, origin }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }] }] });
-const FACONS = {
-  element: async () => wd("POST", `${S}/element/${await centre()}/click`, {}),
-  doigtElement: async () => source("touch", { "element-6066-11e4-a52e-4f735466cecf": await centre() }, 0, 0),
-  souris: () => source("mouse", "viewport", 180, 400),
-  doigt: appuie,
-};
+const FACONS = { doigt: appuie, souris: () => source("mouse", "viewport", 180, 400) };
 let bonne = null;
 const touche = async () => {
   for (const nom of bonne ? [bonne] : Object.keys(FACONS)) {
@@ -91,10 +86,11 @@ const touche = async () => {
 let code = 0;
 const cas = async (nom, q, appui = true) => {
   try {
+    console.log("DEBUT", nom);
     await wd("POST", S + "/url", { url: "http://localhost:4601/?" + q });
     for (let n = 0; n < 20 && !(await js("window.pret===1").catch(() => false)); n++) await dors(500);
     await dors(4000);
-    if (appui) for (let n = 0; n < 2 && !(await js("window.appuis")); n++) await touche();
+    if (appui) for (let n = 0; n < 4 && !(await js("window.appuis")); n++) await touche();
     let r = null;
     for (let n = 0; n < 16 && !r; n++) { await dors(1000); r = await js("window.R&&JSON.stringify({R:window.R,appuis:window.appuis})"); }
     console.log("CAS", nom, r, "\n  JOURNAL", nom, await js("JSON.stringify(window.J)"));
