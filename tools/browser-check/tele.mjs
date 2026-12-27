@@ -223,19 +223,21 @@ const repli = async (t, v) => {
   await clic(t, bouton("Arrêter la diffusion"));
   v("fini", await t.attends("!__tv.S.on", 3000));
   v("la page reprend ou la tele en etait", await t.attends(`Math.abs(${V}.currentTime-301)<6`, 3000), await t.lis(`${V}.currentTime`));
+  await vraiClic(t);
   await t.lis(`(${V}.play().catch(()=>{}),0)`);
   v("et sa video rejoue", await t.attends(`!${V}.paused`, 3000));
 };
 repli.options = { w: 1366, h: 768, pc: true };
 
 /* « Lecture auto » coupe le son le temps de demarrer : une diffusion ne doit pas le laisser coupe (Luc, 27/12/2026). */
+/** Un clic de la souris, pas un `click()` : sans lui, Chrome refuse de lancer une video qui a son son. */
+const vraiClic = async (t) => { for (const type of ["mousePressed", "mouseReleased"]) await t.cdp("Input.dispatchMouseEvent", { type, x: 5, y: 400, button: "left", clickCount: 1 }); };
 const son = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX + ";localStorage.autoplay='true'" });
   await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
   await t.va(`${BASE}/fr/anime/watch/154587/watch?id=megaplay-154587-2&num=2&server=megaplay`);
   v("la page joue seule", await t.attends(`${V}?.readyState>=2&&!${V}.paused`, 25000));
-  await t.cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 400, button: "left", clickCount: 1 });
-  await t.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 400, button: "left", clickCount: 1 });
+  await vraiClic(t);
   v("avec le son", await t.attends(`!${V}.muted`, 3000));
   await lance(t, v);
   await t.attends(MINI, 8000);
@@ -250,6 +252,18 @@ const son = async (t, v) => {
   await t.lis(`(${V}.play().catch(()=>{}),0)`);
   v("diffusion arretee : la video a son son", await t.attends(`!${V}.paused&&!${V}.muted&&${V}.volume>0`, 3000), await t.lis(`[${V}.paused,${V}.muted,${V}.volume,localStorage["aniscroll:muted"]]`));
   v("le muet n'est pas retenu", await t.lis(`localStorage["aniscroll:muted"]!=="1"`));
+  // Un muet reste d'avant : apres la tele, le son revient quand meme.
+  await t.lis(`(localStorage["aniscroll:muted"]="1",0)`);
+  await t.va(`${BASE}/fr/anime/watch/154587/watch?id=megaplay-154587-2&num=2&server=megaplay`);
+  v("muet garde : la page part muette", await t.attends(`${V}?.readyState>=2&&${V}.muted`, 20000));
+  await lance(t, v);
+  await t.attends(MINI, 8000);
+  await clic(t, bouton("Arrêter la diffusion"));
+  await t.attends("!__tv.S.on", 3000);
+  await vraiClic(t);
+  await t.lis(`(${V}.play().catch(()=>{}),0)`);
+  await dors(1500);
+  v("diffusion arretee : le son revient quand meme", await t.lis(`!${V}.paused&&!${V}.muted&&${V}.volume>0`), await t.lis(`[${V}.paused,${V}.muted,${V}.volume,localStorage["aniscroll:muted"]]`));
 };
 son.options = { w: 1366, h: 768, pc: true };
 
@@ -354,7 +368,8 @@ const doigt = async (t, v) => {
   v("barre reduite", await t.attends(MINI, 8000));
   await dors(700); await photo(t, "tel-reduite");
   const r = await t.lis(`(()=>{const a=${MINI}.getBoundingClientRect(),o=document.querySelector('.as-tabbar')?.getBoundingClientRect();return {b:a.bottom,o:o?.top,g:a.left,d:innerWidth-a.right}})()`);
-  v("quatre boutons de 44 px au moins", (await t.lis(`[...${MINI}.querySelectorAll('.as-tele-mini-commandes button')].map(b=>Math.min(b.offsetWidth,b.offsetHeight))`)).filter((x) => x >= 44).length === 4);
+  v("pause et suivant, 44 px au moins", (await t.lis(`[...${MINI}.querySelectorAll('.as-tele-mini-commandes button')].map(b=>Math.min(b.offsetWidth,b.offsetHeight))`)).filter((x) => x >= 44).length === 2);
+  v("une seule ligne", (await t.lis(`${MINI}.offsetHeight`)) < 80);
   v("au-dessus des onglets, dans l'ecran", r.b <= r.o && r.g >= 0 && r.d >= 0, r);
   const m = await t.ou(".as-tele-mini");
   await t.glisse(m.x - 40, m.y, m.x - 40, m.y - 120, 180);
