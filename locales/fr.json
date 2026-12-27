@@ -1001,7 +1001,8 @@
     "compte_sans": "Connectez-vous pour commander la télé depuis vos autres appareils.",
     "compte_attente": "Compte relié : aucune télé allumée pour l'instant.",
     "compte_refus": "Votre compte n'a pas pu être relié à la télé. Rechargez la page.",
-    "compte_panne": "La liaison avec la télé est coupée. Vérifiez votre connexion."
+    "compte_panne": "La liaison avec la télé est coupée. Vérifiez votre connexion.",
+    "blocked": "Ouvrez la page AniScroll TV et cliquez une fois dessus : le navigateur attend ce clic pour lancer la vidéo."
   },
   "shortcuts": {
     "title": "Raccourcis clavier",

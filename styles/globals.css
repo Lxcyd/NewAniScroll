@@ -7374,6 +7374,25 @@ html[data-dock-moyen] .as-settings-bar {
   gap: 12px;
   text-align: left;
 }
+.as-tele-mini-lecture {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-inline: 5px;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #0e0e16;
+  transition: transform 0.15s;
+}
+.as-tele-mini-lecture:active {
+  transform: scale(0.95);
+}
+.as-tele-mini-lecture:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
 .as-tele-mini-commandes {
   display: flex;
   flex-shrink: 0;

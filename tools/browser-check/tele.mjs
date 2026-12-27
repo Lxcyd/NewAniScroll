@@ -18,14 +18,17 @@ const photo = (t, n) => (PHOTOS ? t.photo(join(PHOTOS, n + ".png")) : null);
 
 const MIRE = join(tmpdir(), "aniscroll-mire.mp4");
 if (!existsSync(MIRE)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=600", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34", "-g", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", MIRE]);
-const TAILLE = statSync(MIRE).size;
+/* Avec du son : Chrome laisse toujours partir une video muette, jamais une vraie sans clic. */
+const MIRE_SON = join(tmpdir(), "aniscroll-mire-son.mp4");
+if (!existsSync(MIRE_SON)) execFileSync("ffmpeg", ["-v", "error", "-i", MIRE, "-f", "lavfi", "-i", "sine=f=300:d=600", "-c:v", "copy", "-c:a", "aac", "-b:a", "48k", "-shortest", "-movflags", "+faststart", MIRE_SON]);
 const serveur = http.createServer((q, r) => {
+  const F = q.url.startsWith("/son") ? MIRE_SON : MIRE, TAILLE = statSync(F).size;
   const h = { "access-control-allow-origin": "*", "accept-ranges": "bytes", "content-type": "video/mp4" };
   const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || "");
-  if (!m) { r.writeHead(200, { ...h, "content-length": TAILLE }); return createReadStream(MIRE).pipe(r); }
+  if (!m) { r.writeHead(200, { ...h, "content-length": TAILLE }); return createReadStream(F).pipe(r); }
   const a = +m[1], b = m[2] ? +m[2] : TAILLE - 1;
   r.writeHead(206, { ...h, "content-range": `bytes ${a}-${b}/${TAILLE}`, "content-length": b - a + 1 });
-  createReadStream(MIRE, { start: a, end: b }).pipe(r);
+  createReadStream(F, { start: a, end: b }).pipe(r);
 });
 await new Promise((r) => serveur.listen(0, r));
 const VIDEO = `http://localhost:${serveur.address().port}/v.mp4`;
@@ -668,6 +671,46 @@ const compteCode = async (t, v) => {
     await Promise.all([tele.ferme(), pc.ferme()]);
   }
 };
+/* La page tele dans un onglet cache, jamais clique (Luc, 27/12/2026) : Chrome ne charge pas la video. */
+const cachee = async (t, v) => {
+  const tele = await telephone({ w: 1280, h: 720, pc: true, args: ["--autoplay-policy=document-user-activation-required"] });
+  const V2 = "document.getElementById('v')", dit = (x) => t.attends(`document.body.innerText.includes(${JSON.stringify(x)})`, 9000);
+  try {
+    await session(t, "u8");
+    await tele.cdp("Page.navigate", { url: process.env.TELE });
+    await tele.attends("document.getElementById('code').textContent.length===7", 10000);
+    const c = (await tele.lis("document.getElementById('code').textContent")).replace(" ", "");
+    const page = (await tele.cdp("Target.getTargetInfo")).result.targetInfo.targetId;
+    await tele.cdp("Target.createTarget", { url: "about:blank" });
+    v("l'onglet de la tele est cache", await tele.attends("document.hidden", 3000));
+    await t.va(`${BASE}/fr`);
+    const w = new WebSocket(`${process.env.TELE.replace("http", "ws")}/ws?role=manette&code=${c}`, { headers: { origin: BASE } }), recus = [];
+    w.onmessage = (e) => recus.push(JSON.parse(e.data).type);
+    await new Promise((ok) => (w.onopen = ok));
+    w.send(JSON.stringify({ type: "compte", jeton: jetonsDe("u8", 0, process.env.TELE_SECRET).tele, nom: "Salon" }));
+    await dors(1500);
+    await t.va(`${BASE}/fr?x=1#n=tele%3A1`);
+    v("tele allumee sans episode : on le dit", await dit("La télé est allumée, mais aucun épisode"));
+    const media = { aniId: 154587, malId: 52991, episode: 2, server: "animesama-ansembed-vo", url: VIDEO.replace("/v.", "/son."), hls: false, audioLang: null, titre: "Frieren", sousTitre: "Épisode 2", image: null, pistes: [], incrustes: false };
+    w.send(JSON.stringify({ type: "charge", media, temps: 50, piste: -1, reglages: {} }));
+    v("la barre arrive, video pas partie", await t.attends(MINI, 3000) && !(await tele.lis(`${V2}.currentTime>0&&!${V2}.paused`)));
+    v("les deux telecommandes savent quoi faire", (await dit("cliquez une fois dessus")) && recus.includes("bloque"), recus);
+    await photo(t, "cachee-tel");
+    await t.va(`${BASE}/fr?x=2#n=tele%3A2`);
+    v("alerte touchee : la grande telecommande", await t.attends("document.querySelector('.as-sheet .as-tele-cadre')", 10000));
+    await clic(t, bouton("Lecture", "document.querySelector('.as-tele')")); await dors(800);
+    await tele.cdp("Target.activateTarget", { targetId: page });
+    v("l'onglet revient : la video part, au bon endroit", await tele.attends(`!document.hidden&&${V2}.currentTime>50.5&&!${V2}.paused`, 10000), await tele.lis(`[document.hidden,${V2}.currentTime,${V2}.paused]`));
+    await clic(t, bouton("Pause", "document.querySelector('.as-tele')"));
+    v("pause depuis le telephone", await tele.attends(`${V2}.paused`, 3000));
+    await tele.lis("(document.dispatchEvent(new Event('visibilitychange')),0)"); await dors(800);
+    v("une pause voulue reste une pause", await tele.lis(`${V2}.paused`));
+    w.close();
+  } finally {
+    await tele.ferme();
+  }
+};
+cachee.options = { w: 390, h: 844, encoche: 59 };
 /* L'alerte touchee, le jeton refuse, la mise a jour. Une tele a code, reliee par le jeton du compte. */
 const alerte = async (t, v) => {
   const tele = await telephone({ w: 1280, h: 720, pc: true });
@@ -719,7 +762,7 @@ const ouvreFenetre = async (t) => {
 alerte.options = { w: 390, h: 844, encoche: 59 };
 compteCode.options = { w: 390, h: 844, encoche: 59 };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte, cachee }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

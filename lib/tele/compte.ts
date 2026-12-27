@@ -186,7 +186,9 @@ export function ouvreTele(): void {
   });
   const trop = setTimeout(() => {
     stop();
-    notify(getLang() === "fr" ? "Aucune télé ne joue en ce moment." : "No TV is playing right now.", { id: "tele" });
+    const fr = getLang() === "fr";
+    if (lisEtat().via) notify(fr ? "La télé est allumée, mais aucun épisode n'est lancé." : "The TV is on, but no episode is playing.", { id: "tele" });
+    else notify(fr ? "Aucune télé ne joue en ce moment." : "No TV is playing right now.", { id: "tele" });
   }, OUVRE_MS);
   essaye = 0;
   void tente();

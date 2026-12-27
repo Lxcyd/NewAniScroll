@@ -499,6 +499,7 @@ export function installe() {
       refuses.add(m.server);
       void envoie({ ...seul(m), server: m.voulu ?? m.server }, lisEtat().temps, { garde: true });
     },
+    bloque: () => notify(t("tele.blocked"), { id: "tele", duration: 12_000 }),
     fini: (m: Media) => {
       if (!lisEtat().pilote) return pose({ lecture: false });
       suisEpisode(m, lisEtat().duree, lisEtat().duree, true);

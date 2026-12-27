@@ -103,8 +103,8 @@ export default function Reduite() {
       {media && (
         <div className="as-tele-mini-commandes">
           <Saut n={-seekStep} disabled={charge} nom={t("tele.backN", { n: seekStep })} />
-          <button type="button" className={BTN} disabled={charge} onClick={bascule} aria-label={t(lecture ? "player.pause" : "player.play")}>
-            <Icone nom={lecture ? "pause" : "lecture"} taille={25} />
+          <button type="button" className="as-tele-mini-lecture" disabled={charge} onClick={bascule} aria-label={t(lecture ? "player.pause" : "player.play")}>
+            <Icone nom={lecture ? "pause" : "lecture"} taille={20} />
           </button>
           <Saut n={seekStep} disabled={charge} nom={t("tele.forwardN", { n: seekStep })} />
           <button type="button" className={BTN} disabled={!voisin(infos, media.episode, 1)} onClick={() => void va(1)} aria-label={t("player.nextEpisode")}>
