@@ -6331,6 +6331,8 @@ export default function UniversalPlayer({
       // `play`/`snapshot` sync instead. So skip local autoplay entirely while in
       // a party — the sync engine (applyRemote) owns play/pause here.
       if (partyRef.current) return;
+      // La tele joue cet episode : la video de la page ne part pas en double.
+      if (surLaTele(aniListId, episodeNumber)) return;
       // Nothing is latched here: `started` stays false, so coming back to the
       // tab resumes the normal path instead of needing its own start logic.
       if (!pageActive()) return;

@@ -252,7 +252,8 @@
       moi.onclose = function (e) {
         if (moi !== ws) return;
         ws = null; manettes = []; main("cast");
-        if (e.code === 4401 || e.code === 4410) { compte = null; return; } // jeton fini, ou une autre tele
+        if (e.code === 4401) o.dis({ type: "compte-refuse" }); // fini, ou cle changee : le site en donne un neuf
+        if (e.code === 4401 || e.code === 4410) { compte = null; return; }
         relance = setTimeout(entre, Math.min(60000, 1000 * Math.pow(2, essais++)));
       };
     }
@@ -272,9 +273,10 @@
     }
     function sansPilote() { return o.hote() ? "cast" : manettes[0] || "cast"; }
     function parti() { if (pilote === "cast") main(sansPilote()); }
-    function episode() { return { type: "episode", media: media, piste: media.piste == null ? -1 : media.piste, segments: morceaux, nom: compte ? compte.nom : "", temps: v.currentTime }; }
+    function episode() { return { type: "episode", media: media, piste: media.piste == null ? -1 : media.piste, segments: morceaux, nom: compte ? compte.nom : "", temps: Math.max(v.currentTime, o.depart ? o.depart() : 0) }; }
     function etat(plus) {
-      if (!media || !manettes.length || corps.classList.contains("charge")) return;
+      // Avant le depart, l'heure est celle d'avant : `episode` a deja tout dit. `pret` : le code le sait mieux.
+      if (!media || !manettes.length || (corps.classList.contains("charge") && !(o.pret && o.pret()))) return;
       dernier = Date.now();
       var son = o.son(), e = { type: "etat", url: media.url, lecture: !v.paused && !v.ended, temps: v.currentTime, duree: dureeDe(), volume: son.volume, muet: son.muet, vitesse: v.playbackRate };
       for (var k in plus) e[k] = plus[k];
@@ -577,11 +579,12 @@
     var hote = false, piece = pieceDuCompte({
       moi: "tele-code-navigateur", dis: dis, presente: function () { piece.dis({ type: "sait", natif: saitNatif }); },
       hote: function () { return hote; },
+      depart: function () { return depart; }, pret: function () { return dureeDe() > 0 && v.currentTime >= depart - 1.5; },
       son: function () { return { volume: v.volume, muet: v.muted }; },
       quitte: function () { dis({ type: "fin" }); var p = ws; setTimeout(function () { demandeCode(); if (p) p.close(); }, 150); },
       agis: recois
     });
-    var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0;
+    var hls = null, ws = null, salon = null, minuteur = 0, essais = 0, dernier = 0, muetForce = false, fini = false, depart = 0, pauseVoulue = false, veille = 0, bloquee = false;
 
     function range(s) { try { if (s) sessionStorage.setItem("salon", JSON.stringify(s)); else sessionStorage.removeItem("salon"); } catch (e) { /* tele sans stockage */ } }
     try { salon = JSON.parse(sessionStorage.getItem("salon")); } catch (e) { salon = null; }
@@ -602,8 +605,24 @@
     setInterval(function () { if (Date.now() - dernier > 15000 && !v.paused) etat(); }, 3000);
     function casse() { dit("etat", ""); lit(); piece.partout({ type: "erreur", url: media && media.url }); }
 
-    function demandeCode() {
-      clearTimeout(minuteur); ws = null; salon = null; range(null); media = null; vide(); hote = false; piece.rejoins({});
+    /* Un onglet oublie garde l'ancienne page, qui ne connait pas les nouveautes (27/12/2026) : avant
+       chaque nouveau code, on regarde si une autre est en ligne. Une seule fois par version. */
+    var maVersion = (/tele\.js\?v=(\d+)/.exec((document.querySelector('script[src*="tele.js"]') || {}).src || "") || [])[1];
+    function aJour(suite) {
+      var x = new XMLHttpRequest();
+      x.open("GET", "/?frais=" + Date.now()); x.timeout = 4000;
+      x.onload = function () {
+        var n = (/tele\.js\?v=(\d+)/.exec(x.responseText) || [])[1], deja = null;
+        try { deja = sessionStorage.getItem("version"); } catch (e) { deja = n; }
+        if (!maVersion || !n || n === maVersion || n === deja) return suite();
+        try { sessionStorage.setItem("version", n); } catch (e) { return suite(); }
+        location.reload();
+      };
+      x.onerror = x.ontimeout = suite; x.send();
+    }
+    function demandeCode() { clearTimeout(minuteur); ws = null; if (pres) return codeNeuf(); aJour(codeNeuf); }
+    function codeNeuf() {
+      salon = null; range(null); media = null; vide(); hote = false; piece.rejoins({});
       corps.className = "attente"; dit("etat", ""); dit("son", "");
       var x = new XMLHttpRequest();
       x.open("POST", "/api/code");
@@ -633,7 +652,7 @@
 
     /** L'appareil qui a entre le code. Ce qu'il fait se voit aussi sur ceux du compte. */
     function direct(m) {
-      if (m.type === "compte") { if (!pres) piece.rejoins(m); return; }
+      if (m.type === "compte") return piece.rejoins(m);
       if (m.type === "manette-partie") { hote = false; return piece.parti(); }
       if (m.type !== "bonjour") hote = true;
       if (["charge", "sous-titres", "bascule", "va", "volume", "muet", "vitesse"].indexOf(m.type) >= 0) piece.main("cast");
@@ -647,7 +666,7 @@
       else if (m.type === "segments") segments(m);
       else if (m.type === "infos") infos(m);
       else if (m.type === "sous-titres") sousTitres(m);
-      else if (m.type === "bascule") { if (v.paused) lance(); else v.pause(); }
+      else if (m.type === "bascule") basculeIci();
       else if (m.type === "va") { v.currentTime = m.temps; montre(); }
       else if (m.type === "volume") { v.muted = false; v.volume = Math.min(1, Math.max(0, m.volume)); }
       else if (m.type === "muet") v.muted = !v.muted;
@@ -657,7 +676,7 @@
     function joue(m, temps, piste) {
       // Seulement une video en https : la page ne va jamais ailleurs.
       if (!m || !/^https:\/\//.test(m.url) && !/^http:\/\/localhost/.test(m.url)) return;
-      vide(); fini = false; depart = temps; m.pistes = m.pistes || []; m.piste = piste; nouvelEpisode(m, piste); piece.partout(piece.episode());
+      vide(); fini = false; depart = temps; m.pistes = m.pistes || []; m.piste = piste; pauseVoulue = false; nouvelEpisode(m, piste); piece.partout(piece.episode()); surveille();
       function part() { if (temps > 0 && Math.abs(v.currentTime - temps) > 1) v.currentTime = temps; lance(); }
       if (!m.hls || m.natif || (natif && !window.MediaSource)) { v.src = m.url; v.addEventListener("loadedmetadata", function une() { v.removeEventListener("loadedmetadata", une); part(); }); return; }
       avecHls(function (Hls) {
@@ -677,7 +696,20 @@
         hls.loadSource(m.url); hls.attachMedia(v);
       });
     }
+    function basculeIci() { if (v.paused || !v.readyState || bloquee) lance(); else { pauseVoulue = true; v.pause(); } }
+    /* Onglet cache, jamais clique : Chrome ne charge pas la video, ou l'arrete (27/12/2026, Luc : pas de
+       barre sur le telephone). On le dit aux telecommandes ; elle part des que l'onglet se montre. */
+    function surveille() {
+      clearTimeout(veille);
+      var de = v.currentTime, clique = navigator.userActivation && navigator.userActivation.hasBeenActive;
+      // Deja cliquee : Chrome la laisse jouer, elle ne fait que charger.
+      if (!clique) veille = setTimeout(function () { if (media && document.hidden && !pauseVoulue && (v.paused || Math.abs(v.currentTime - de) < 0.5 || v.currentTime <= depart)) { bloquee = true; piece.partout({ type: "bloque" }); } }, 5000);
+    }
+    v.addEventListener("timeupdate", function () { if (!v.paused && v.currentTime > depart + 0.1) bloquee = false; });
+    v.addEventListener("pause", function () { if (document.hidden && !v.ended) surveille(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && media && (v.paused || bloquee) && v.readyState && !v.ended && !pauseVoulue) lance(); });
     function lance() {
+      pauseVoulue = false; surveille();
       var p = v.play();
       if (p && p.catch) p.catch(function (e) {
         // Le navigateur veut un appui avant le son : l'image part muette, et on le dit.
@@ -690,7 +722,7 @@
       if (muetForce) { muetForce = false; v.muted = false; dit("son", ""); return; }
       if (!media) return;
       var k = e.keyCode;
-      if (k === 13 || k === 32 || k === 415 || k === 19 || k === 10252) { if (v.paused) lance(); else v.pause(); }
+      if (k === 13 || k === 32 || k === 415 || k === 19 || k === 10252) basculeIci();
       else if (k === 37 || k === 412) v.currentTime = Math.max(0, v.currentTime - 10);
       else if (k === 39 || k === 417) v.currentTime += 10;
       else return;

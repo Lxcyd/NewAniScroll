@@ -70,7 +70,7 @@ async function recoit(event) {
     await (c.pastille > 0 ? self.navigator.setAppBadge(c.pastille) : self.navigator.clearAppBadge()).catch(() => {});
   }
   // La page ouverte montre deja sa carte.
-  if (visible.length && c.notif && !c.force && !SAFARI) return;
+  if (visible.length && (c.notif || c.tele) && !c.force && !SAFARI) return;
   await self.registration.showNotification(c.titre || "AniScroll", {
     body: c.corps || "",
     icon: c.icone || ICONE,
@@ -83,7 +83,7 @@ async function recoit(event) {
     renotify: !!c.tag,
     timestamp: Date.now(),
     actions: SAFARI ? [] : c.actions || [],
-    data: { lien: interne(c.lien), cle: c.cle || cleDe(c.lien), notif: c.notif },
+    data: { lien: interne(c.lien), cle: c.cle || cleDe(c.lien), notif: c.notif, tele: c.tele },
   });
 }
 
@@ -120,10 +120,39 @@ async function ouvre(lien, notif) {
   await self.clients.openWindow(lien);
 }
 
+/** « Pause / Lecture » ou « Arreter » dans l'alerte de la tele (lib/tele/alerte.ts) : l'ordre part au
+    relais sans ouvrir le site. Rend faux si aucune tele ne joue ou si le relais ne repond pas. */
+const commande = (tele, type) =>
+  new Promise((ok) => {
+    let fini = false;
+    const s = new WebSocket(`${tele.relais}/compte?moi=alerte-${Date.now()}`, ["aniscroll", tele.jeton]);
+    const fin = (r) => {
+      if (fini) return;
+      fini = true;
+      clearTimeout(trop);
+      ok(r);
+      setTimeout(() => s.close(), 300);
+    };
+    const trop = setTimeout(() => fin(false), 6000);
+    s.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type !== "bonjour") return;
+      if (m.tele) s.send(JSON.stringify({ type }));
+      fin(!!m.tele);
+    };
+    s.onclose = () => fin(false);
+  });
+
 self.addEventListener("push", (event) => event.waitUntil(recoit(event)));
 self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
   const d = event.notification.data || {};
+  const ordre = d.tele && { "tele-bascule": "bascule", "tele-arrete": "quitte" }[event.action];
+  if (ordre) {
+    // Pause : l'alerte reste, on voudra reprendre. Arretee, ou plus de tele : elle n'a plus d'objet.
+    event.waitUntil(commande(d.tele, ordre).then((fait) => (!fait || ordre === "quitte") && event.notification.close()));
+    return;
+  }
+  event.notification.close();
   const lien = interne(d.lien);
   event.waitUntil(note(lien, d.notif).catch(() => {}).then(() => ouvre(lien, d.notif)));
 });

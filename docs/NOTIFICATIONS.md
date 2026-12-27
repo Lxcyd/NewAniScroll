@@ -26,6 +26,14 @@ une base muette n'affirme rien (`suisVf`, `vfNeuves`). Un rappel posé à la mai
 
 « Regardée » = la date du dernier épisode vu, pas celle d'un import ou d'une synchro.
 
+## « AniScroll joue sur Salle TV »
+
+- Envoyée par **l'appareil qui lance** ([compte.ts](../lib/tele/compte.ts), `previens`), une fois par diffusion, aux autres appareils du compte.
+  Texte et boutons : [alerte.ts](../lib/tele/alerte.ts). Réglage « Télé en cours », allumé d'office, lu sur l'appareil qui lance.
+- Elle dit un état, pas une nouveauté : **pas dans la cloche**, donc `pousseA` et non `alerte()`. Perdue après dix minutes, une par minute.
+- La toucher ouvre la télécommande (clé `tele:`, mene.ts). Android et PC : « Pause / Lecture » et « Arrêter », envoyés par
+  `sw/index.js` sans ouvrir le site. **iPhone : aucun bouton possible**, et un site ne peut pas la retirer quand la télé s'arrête.
+
 ## La cloche
 
 - **Un seul menu** ([Cloche.tsx](../components/notifications/Cloche.tsx)) : « Filtrer » et « Tout

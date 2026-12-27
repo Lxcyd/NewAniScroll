@@ -47,7 +47,7 @@
    elle sert de reference au garde-fou pose en bas de `runtimeCaching`, qui
    fait echouer le build si l'une des deux copies derive. */
 const API_VOLATILE =
-  /^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download)/;
+  /^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download|tele-jeton)/;
 
 const runtimeCaching = [
   {
@@ -215,7 +215,7 @@ const runtimeCaching = [
     urlPattern: ({ url, sameOrigin }) =>
       sameOrigin &&
       url.pathname.startsWith("/api/") &&
-      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download)/.test(
+      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download|tele-jeton)/.test(
         url.pathname,
       ),
     handler: "NetworkFirst",
@@ -253,7 +253,7 @@ const runtimeCaching = [
     urlPattern: ({ url, sameOrigin, request }) =>
       sameOrigin &&
       request.mode !== "navigate" &&
-      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download)/.test(
+      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download|tele-jeton)/.test(
         url.pathname,
       ),
     handler: "NetworkFirst",

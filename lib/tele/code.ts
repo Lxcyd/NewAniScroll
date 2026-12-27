@@ -2,7 +2,7 @@ import { lisEtat, pose, poseMorceaux, SANS_CAPACITES, VIDE, type Media } from ".
 import { pourLaTele } from "./reglages";
 import { suites, type Transport } from "./transport";
 import { BASE_TELE } from "./adresse";
-import { jetonTele } from "./compte";
+import { jetonRefuse, jetonTele } from "./compte";
 
 /**
  * TOUTE AUTRE TELE : elle ouvre tv.aniscroll.com, affiche un code, et le Worker relaie nos
@@ -111,7 +111,7 @@ export function adopteCompte(s: WebSocket, moi: string, ouvre: () => WebSocket):
 export async function donneCompteCode(): Promise<void> {
   if (!process.env.NEXT_PUBLIC_CAST_APP_ID || !salon || salon.compte) return;
   const jeton = await jetonTele();
-  if (salon && !salon.compte) dis({ type: "compte", jeton, nom: "" });
+  if (salon && !salon.compte) dis({ type: "compte", jeton, nom: lisEtat().appareil });
 }
 /** Sans toucher a la tele : le compte a change, ou Google a repris sa propre seance ici. */
 export function lacheCompte(): void {
@@ -203,12 +203,20 @@ function recois(m: any) {
     coupe();
     s?.close();
   }
+  else if (m.type === "compte-refuse") void (jetonRefuse() && donneCompteCode());
   else if (m.type === "libre") pose({ appareil: String(m.nom || "") });
   else if (m.type === "pilote") pose({ pilote: salon?.compte ? m.id === salon.compte.moi : !!m.toi });
   else if (m.type === "piste") pose({ piste: Number(m.piste) });
   else if (m.type === "segments") poseMorceaux(m);
   else if (m.type === "episode") {
     if (m.nom) pose({ appareil: String(m.nom) });
+    /* La tele d'un autre appareil a un episode : la telecommande se montre, meme si la video n'est pas
+       encore partie (onglet cache, chargement). Attendre son etat la laissait absente (27/12/2026, Luc). */
+    if (salon?.compte && m.media?.url) {
+      clearTimeout(absente);
+      clearTimeout(doute);
+      pose({ prete: true });
+    }
     // Un envoi d'ici est en route : c'est son echo, ou l'episode d'avant.
     if (!envoi && !lisEtat().charge && m.media?.url && m.media.url !== lisEtat().media?.url) {
       base = { temps: Number(m.temps) || 0, a: performance.now() };
@@ -218,6 +226,13 @@ function recois(m: any) {
       poseMorceaux({ episode: m.media.episode, server: m.media.server, segments: m.segments });
     }
   } else if (m.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: !!m.origine } });
+  else if (m.type === "bloque") {
+    // Elle a bien l'episode, et attend un clic : ce n'est pas une panne, inutile d'essayer un autre lecteur.
+    envoi?.ok();
+    envoi = null;
+    pose({ prete: true, lecture: false });
+    suites.bloque();
+  }
   else if (m.type === "erreur") {
     const media = lisEtat().media;
     if (envoi) {

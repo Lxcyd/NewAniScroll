@@ -356,7 +356,10 @@
       "lotSuites": "Sequels",
       "episodeVf": "An episode comes out in French dub",
       "episodeVfDesc": "When the French dub reaches the site. Also for anime in your plan to watch.",
-      "lotListe": "Your list"
+      "lotListe": "Your list",
+      "lotTele": "TV",
+      "tele": "Playing on TV",
+      "teleDesc": "When an episode starts on the TV, your other devices offer you the remote."
     },
     "badges": {
       "annonce": "Announce badges",
@@ -922,7 +925,7 @@
   },
   "tele": {
     "audio": "Audio",
-    "auto": "Automatic",
+    "auto": "Automation",
     "timing": "Connection {{l}} s · source {{s}} s · TV {{c}} s · tries: {{n}}",
     "measureTv": "{{n}}% of frames dropped on the TV",
     "iosHint": "With the free Web Video Cast app.",
@@ -994,7 +997,12 @@
     "backTo": "{{name}} doesn't work on this TV: back to {{back}}.",
     "computerHint": "This computer sends the picture and sound of {{name}}: keep this tab open.",
     "computerOn": "The picture goes through this computer: keep this tab open. A server without this label is sharper.",
-    "errComputer": "Sending through this computer didn't work."
+    "errComputer": "Sending through this computer didn't work.",
+    "compte_sans": "Sign in to control the TV from your other devices.",
+    "compte_attente": "Account linked: no TV is on right now.",
+    "compte_refus": "Your account couldn't be linked to the TV. Reload the page.",
+    "compte_panne": "The link to the TV is down. Check your connection.",
+    "blocked": "Open the AniScroll TV page and click it once: the browser is waiting for that click to start the video."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

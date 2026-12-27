@@ -14,6 +14,12 @@ Le plus recent en premier. L'index general est dans `README.md`.
   sous-protocole du WebSocket, jamais dans l'adresse. Le salon change quand toutes les sessions sont fermées.
 - **Chaque appareil connecté garde une ligne endormie** vers la pièce de son compte ; la télé qui arrive s'y annonce. Elle dort chez
   Cloudflare (hibernation), donc ne coûte que sa connexion.
+- **La vraie cause (27/12, reproduite)** : la page télé dans un onglet caché, jamais cliqué. Chrome n'y charge pas une vidéo sonore ; la page
+  annonçait l'épisode, jamais son état, et le téléphone attendait cet état (`prete`). Il se montre maintenant à l'annonce, et la
+  page dit `bloque` : on demande le clic. Le banc avait une vidéo **sans son**, que Chrome lance toujours : scénario `cachee`.
+- **Toujours pas de barre (27/12)** : la vraie chaîne, avec un compte d'essai sur dev, marche. Restait l'ancien code gardé en mémoire (onglet de
+  la télé, app iOS). Les deux se rechargent maintenant seuls (`aJour`, tele.js ; `versionNeuve.ts`). Un refus passager coupait aussi
+  la liaison six heures (`RIEN_MS`), et le mode « par cet ordinateur » n'entrait jamais dans la pièce.
 - **Oublié au premier envoi : la télé jointe par code** (Luc, « sur mon tel pas de télécommande »). `pieceDuCompte` (tele.js) sert aux deux.
 - Un épisode demandé par un téléphone passe par `pm.load` : Google et l'ordinateur le voient comme un envoi normal.
 - **Google ferme la page quand le dernier ordinateur se déconnecte** (`stop(11)`, non documenté) : remplacé tant qu'un compte est là.

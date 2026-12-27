@@ -30,5 +30,7 @@ export type Transport = {
 export const suites = {
   echec: (_m: Media) => {},
   fini: (_m: Media) => {},
+  /** Le navigateur de la tele attend un clic pour lancer la video. */
+  bloque: () => {},
   coupe: (_m: Media | null, _temps: number) => {},
 };

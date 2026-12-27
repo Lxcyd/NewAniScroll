@@ -188,9 +188,13 @@ variante, on l'ajoute au composant.
 - **Écran de pause de la télé** (Luc, 26/12/2026) : le bouton pause au milieu de l'écran, la couverture de l'animé, petite,
   à gauche du titre et de l'épisode. Pendant un chargement, la roue seule. Les couleurs sont validées, ne pas y toucher.
 - Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.
-- **La réduite ne se déplace pas** (Luc, 26/12/2026). Au doigt, la tirer vers le haut l'agrandit.
-- **« Automatique »** ([ReglagesTele](../components/tele/ReglagesTele.tsx)) : intro, outro, épisode suivant. Ce sont les réglages
-  du lecteur (`playerPrefs`), changés partout à la fois. **« Audio »** ne paraît que si le lecteur a plusieurs langues.
+- **La réduite est au centre en bas, détachée** (Luc, 27/12/2026) : ±5 s, pause, épisode suivant ; la progression sous l'épisode,
+  qu'elle dépasse à peine. Deux lignes au doigt. Elle ne se déplace pas ; au doigt, la tirer vers le haut l'agrandit.
+- **Pause : le rond blanc de la grande télécommande**, 44 px sur PC, 46 au doigt, où elle est pile au centre de la barre (Luc, 27/12/2026).
+- **La barre se montre dès que la télé annonce un épisode**, vidéo partie ou non.
+- **« Diffuser » dit où en est le compte** (`ligneCompte`) : relié, déconnecté, refusé, coupé.
+- **« Automatisation »** ([ReglagesTele](../components/tele/ReglagesTele.tsx)) : lecture auto, intro, outro, épisode suivant, comme dans
+  le menu du lecteur. Ce sont ses réglages, changés partout à la fois. **« Audio »** ne paraît que si le lecteur a plusieurs langues.
 - **Raccourcis clavier du lecteur**, personnalisés compris ([raccourcis.ts](../lib/tele/raccourcis.ts)) : télécommande étendue, et page de
   lecture pendant la diffusion. Jamais pendant qu'on écrit. Des appuis rapprochés font un seul saut.
 - **Tout appareil du même compte la voit et commande la télé**, iPhone compris, sans code (Luc, 26/12/2026 ; [compte.ts](../lib/tele/compte.ts)).
