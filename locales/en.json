@@ -1001,7 +1001,8 @@
     "compte_sans": "Sign in to control the TV from your other devices.",
     "compte_attente": "Account linked: no TV is on right now.",
     "compte_refus": "Your account couldn't be linked to the TV. Reload the page.",
-    "compte_panne": "The link to the TV is down. Check your connection."
+    "compte_panne": "The link to the TV is down. Check your connection.",
+    "blocked": "Open the AniScroll TV page and click it once: the browser is waiting for that click to start the video."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

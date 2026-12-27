@@ -210,6 +210,13 @@ function recois(m: any) {
   else if (m.type === "segments") poseMorceaux(m);
   else if (m.type === "episode") {
     if (m.nom) pose({ appareil: String(m.nom) });
+    /* La tele d'un autre appareil a un episode : la telecommande se montre, meme si la video n'est pas
+       encore partie (onglet cache, chargement). Attendre son etat la laissait absente (27/12/2026, Luc). */
+    if (salon?.compte && m.media?.url) {
+      clearTimeout(absente);
+      clearTimeout(doute);
+      pose({ prete: true });
+    }
     // Un envoi d'ici est en route : c'est son echo, ou l'episode d'avant.
     if (!envoi && !lisEtat().charge && m.media?.url && m.media.url !== lisEtat().media?.url) {
       base = { temps: Number(m.temps) || 0, a: performance.now() };
@@ -219,6 +226,13 @@ function recois(m: any) {
       poseMorceaux({ episode: m.media.episode, server: m.media.server, segments: m.segments });
     }
   } else if (m.type === "mesure") pose({ mesure: { perte: Number(m.perte) || 0, origine: !!m.origine } });
+  else if (m.type === "bloque") {
+    // Elle a bien l'episode, et attend un clic : ce n'est pas une panne, inutile d'essayer un autre lecteur.
+    envoi?.ok();
+    envoi = null;
+    pose({ prete: true, lecture: false });
+    suites.bloque();
+  }
   else if (m.type === "erreur") {
     const media = lisEtat().media;
     if (envoi) {

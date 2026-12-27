@@ -3200,10 +3200,15 @@ body[data-fiche-tabs] {
   .as-tele-mini-infos {
     flex: 1 0 100%;
   }
+  .as-tele-mini-lecture {
+    width: 52px;
+    height: 52px;
+    margin-inline: 0;
+  }
   .as-tele-mini-commandes {
     flex: 1 0 100%;
     justify-content: center;
-    gap: 22px;
+    gap: 20px;
   }
   .as-sheet-body.as-tele {
     display: flex;
