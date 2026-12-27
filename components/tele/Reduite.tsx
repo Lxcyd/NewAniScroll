@@ -8,7 +8,7 @@ import { agrandis, bascule, estVF, saute, va } from "@/lib/tele/seance";
 import { Icone } from "./icones";
 
 /** La telecommande reduite, au centre en bas (Luc, 27/12/2026) : ±5 s, pause, episode suivant ; la
-    progression sous l'episode. Image FIXE de l'episode, jamais la video. Au doigt, on la tire
+    progression sous l'episode. Au doigt, une seule ligne : sans les ±5 s, qui sont dans la grande. Image FIXE de l'episode, jamais la video. Au doigt, on la tire
     vers le haut pour agrandir ; a la souris elle ne bouge pas (Luc, 26/12/2026). */
 const BTN = "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/[0.1] disabled:pointer-events-none disabled:opacity-30";
 
@@ -121,7 +121,7 @@ export default function Reduite() {
 
 function Saut({ n, nom, disabled }: { n: number; nom: string; disabled: boolean }) {
   return (
-    <button type="button" className={`${BTN} relative`} disabled={disabled} onClick={() => saute(n)} aria-label={nom} title={nom}>
+    <button type="button" className={`${BTN} as-tele-mini-saut relative`} disabled={disabled} onClick={() => saute(n)} aria-label={nom} title={nom}>
       <Icone nom={n < 0 ? "recule" : "avance"} taille={28} />
       <span className="absolute font-karla text-[9.5px] font-bold tabular-nums">{Math.abs(n)}</span>
     </button>
