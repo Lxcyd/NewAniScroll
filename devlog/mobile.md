@@ -2,6 +2,20 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-27 — Aperçu, troisième passe : le lecteur en attente joue, les lumières suivent
+
+- **Luc, sur l'iPhone** : son refusé cinq fois ; un appui sur la vidéo EN COURS le donne, et tous les aperçus suivants l'ont.
+  Le lecteur en attente était caché (`visibility: hidden` du panneau fermé) et à l'arrêt. Il joue maintenant muet, dans
+  l'écran, derrière la page, une minute au plus, et s'arrête au premier appui. Refus : bouton « Activer le son ».
+- **Vérifié dans Safari 26.2 (simulateur), avec notre propre vidéo dans une iframe d'un autre site** : un vrai `click` ailleurs
+  dans la page accorde le son, il reste d'une vidéo à l'autre, et sans appui c'est refusé. Caché ou à l'arrêt, il l'accorde
+  aussi : le refus venait donc sans doute de YouTube, qui n'applique pas l'ordre à une vidéo arrêtée. Banc : `tools/ios/son.mjs`,
+  branche `ios-essai`. Pièges : l'appui « sur l'élément » de WebDriver fige Safari ; un appui lent n'émet pas de `click`.
+- **Lumières** : couleurs relevées à l'avance dans les planches de miniatures de YouTube (`tools/trailer-lumieres/`), 8×5 par
+  seconde, un fichier de ~8 Ko par bande-annonce dans `public/lumieres/`. Ni base ni fonction. Pas de fichier : image fixe.
+  Pour en ajouter : `prepare.mjs --n 500`, puis `--fichiers`.
+- **Page fermée encore une fois à ×5** : ×3. La ligne témoin dit maintenant où la dernière page s'est arrêtée.
+
 ## 2026-12-27 — Aperçu, suite : une seule vidéo YouTube, et le son demandé au bon moment
 
 - **Luc, sur l'iPhone** : son refusé, pas de lumières, page fermée peu après la première image. Chrome ne montrait rien.

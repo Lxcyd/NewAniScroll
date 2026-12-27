@@ -4,12 +4,13 @@ import { useTranslation } from "react-i18next";
 import { MdPause, MdPlayArrow, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 
 import { Lecteur, ORIGIN, PLAYING } from "@/lib/player/lecteurYoutube";
-import { bilan, FOIS_SOBRE, reglageTrailer, suisTrailer } from "@/lib/player/trailerSobre";
+import { bilan, FOIS_MIN, reglageTrailer, suisTrailer } from "@/lib/player/trailerSobre";
 import { useAmbientLights } from "@/lib/prefs/ambientLights";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { readMuted, writeMuted } from "@/lib/prefs/previewVolume";
 import { detectBars, peekBars, type TrailerBars } from "@/lib/preview/trailerBars";
 import { isFatalTrailerError, markTrailerBlocked } from "@/lib/preview/trailerBlocked";
+import LumieresApercu from "./LumieresApercu";
 
 /**
  * LA BANDE-ANNONCE DE L'APERCU AU DOIGT : UN SEUL LECTEUR, GARDE TOUTE LA VISITE
@@ -18,13 +19,17 @@ import { isFatalTrailerError, markTrailerBlocked } from "@/lib/preview/trailerBl
  * Safari n'accorde le son qu'apres un appui, mais il l'accorde A UN LECTEUR, pour toute sa vie
  * (WebKit, `removeBehaviorRestrictionsAfterFirstUserGesture`). Un lecteur neuf a chaque appui long
  * repartait donc sans droit. Celui-ci reste en vie dans le panneau ferme (`Sheet garde`) et change
- * de video par `loadVideoById`, comme TrailerStage sur PC. Le premier appui de la visite, ou qu'il
- * tombe, le fait jouer une fraction de seconde SANS SON : il est autorise.
+ * de video par `loadVideoById`, comme TrailerStage sur PC.
+ *
+ * EN ATTENTE, IL JOUE DEJA, MUET (27/12/2026). Sur l'iPhone de Luc, un appui accordait le son a la
+ * video en cours, jamais au lecteur a l'arret : Safari l'accorderait (essai au simulateur), YouTube
+ * ne transmet sans doute pas l'ordre. Le premier appui de la visite, ou qu'il tombe, trouve donc une
+ * video en cours ; elle s'arrete aussitot apres.
  *
  * Pas Vidstack : il recharge l'iframe a chaque video, donc un lecteur neuf.
  *
- * UNE SEULE IFRAME, a x5 et non x9 (27/12/2026) : une seconde copie floutee faisait les lumieres,
- * et l'iPhone fermait la page peu apres la premiere image. L'image fixe eclaire.
+ * UNE SEULE IFRAME, a x3 (27/12/2026) : a x9 avec une copie floutee pour les lumieres, l'iPhone
+ * fermait la page ; a x5 seule, encore une fois sur cinq. Les lumieres : LumieresApercu.
  */
 const SRC = (id: string) => `${ORIGIN}/embed/${id}?enablejsapi=1&controls=0&mute=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0`;
 /** De quoi naitre avant le premier apercu : n'importe quelle vraie bande-annonce fait l'affaire. */
@@ -36,6 +41,8 @@ const PAUSED = 2;
 const REDIS_MS = 600;
 /** Une pause si tot apres avoir demande le son : Safari l'a refuse. */
 const REFUS_MS = 1400;
+/** Sans aucun appui, le lecteur en attente cesse de jouer ; un contact le relance. */
+const ATTENTE_MS = 60_000;
 
 /** Le son : pas encore demande, essaye dans un appui, entendu pour de vrai, ou refuse. */
 type Son = "inconnu" | "essaye" | "oui" | "refuse";
@@ -59,7 +66,7 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
   const [muet, setMuet] = useState(true);
   /** Economie de donnees : il faut appuyer. */
   const [lance, setLance] = useState<string | null>(null);
-  const [fois] = useState(() => Math.min(FOIS_SOBRE, reglageTrailer().fois));
+  const [fois] = useState(() => Math.min(FOIS_MIN, reglageTrailer().fois));
 
   const joue = ytId && (!dataSaver || lance === ytId) ? ytId : null;
   const veut = useRef<string | null>(null);
@@ -67,6 +74,9 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
   const vueRef = useRef(false);
   const pauseVoulue = useRef(false);
   const sonDemande = useRef(0);
+  /** Jusqu'a quand le lecteur en attente peut jouer. 0 : il se tait. */
+  const attente = useRef(0);
+  const [suivie, setSuivie] = useState<string | null>(null);
 
   const [bandes, setBandes] = useState<TrailerBars | null>(null);
   useEffect(() => {
@@ -143,8 +153,7 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
         return;
       }
       if (!veut.current) {
-        /* Essai silencieux d'un appui : la video tournait sans son, elle s'arrete. */
-        if (v.etat === PLAYING) v.dis("pauseVideo");
+        if (v.etat === PLAYING && performance.now() > attente.current) v.dis("pauseVideo");
         return;
       }
       if (v.id !== veut.current) return;
@@ -170,7 +179,19 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
       const maintenant = performance.now();
       if (!v.parle) v.ecoute();
       const id = veut.current;
-      if (!id || document.hidden) return;
+      if (document.hidden) return;
+      if (!id) {
+        if (son.current !== "inconnu" || dataSaver) return;
+        if (!attente.current) attente.current = maintenant + ATTENTE_MS;
+        if (v.etat === PLAYING) {
+          if (maintenant > attente.current) v.dis("pauseVideo");
+        } else if (v.parle && maintenant < attente.current && maintenant - envoye.current > 2 * REDIS_MS) {
+          envoye.current = maintenant;
+          v.dis("mute");
+          v.dis("playVideo");
+        }
+        return;
+      }
       if (sonDemande.current && maintenant - sonDemande.current > REFUS_MS) {
         sonDemande.current = 0;
         if (v.etat === PLAYING) droit("oui");
@@ -191,7 +212,7 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
       if (!v.pret || !v.parle || son.current === "oui") return;
       if (veut.current) {
         // Un lien ou le fond : on s'en va. Nos deux boutons, eux, savent quoi faire.
-        const part = (e.target as Element).closest?.("a[href], .as-sheet-veil, .as-preview-videobtn");
+        const part = (e.target as Element).closest?.("a[href], .as-sheet-veil, .as-preview-videobtn, .as-trailer-son");
         if (!part && vueRef.current && !sonDemande.current && !readMuted()) {
           pauseVoulue.current = false;
           droit("essaye");
@@ -199,18 +220,27 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
         }
         return;
       }
-      droit("essaye");
-      if (v.etat !== PLAYING) v.dis("unMute");
+      // A l'arret, l'appui ne vaudrait rien : le suivant trouvera la video en cours.
+      if (son.current !== "inconnu" || dataSaver || v.etat !== PLAYING) return;
+      v.dis("unMute");
       v.dis("mute");
-      v.dis("playVideo");
+      droit("essaye");
+      attente.current = performance.now() + 250;
+      window.setTimeout(() => !veut.current && v.dis("pauseVideo"), 260);
+    };
+    /** Un doigt se pose : le lecteur qui s'etait tu repart, pour le prochain appui. */
+    const surContact = () => {
+      if (son.current === "inconnu" && attente.current && performance.now() > attente.current) attente.current = performance.now() + ATTENTE_MS;
     };
     document.addEventListener("click", surAppui, true);
+    document.addEventListener("touchstart", surContact, { capture: true, passive: true });
     return () => {
       window.removeEventListener("message", surMessage);
       window.clearInterval(tour);
       document.removeEventListener("click", surAppui, true);
+      document.removeEventListener("touchstart", surContact, true);
     };
-  }, [demandeSon, droit]);
+  }, [demandeSon, droit, dataSaver]);
 
   useEffect(() => {
     if (!boutons || pause) return;
@@ -218,6 +248,7 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
     return () => window.clearTimeout(tm);
   }, [boutons, pause]);
 
+  const fermee = bilan();
   const taille = (f: number) => ({ "--fois": f, "--zoom": zoom }) as CSSProperties;
   return (
     <>
@@ -250,6 +281,20 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
           >
             {pause ? <MdPlayArrow size={34} /> : <MdPause size={34} />}
           </button>
+          {temoin === "refuse" && muet && (
+            <button
+              type="button"
+              className="as-trailer-son"
+              onClick={(e) => {
+                e.stopPropagation();
+                writeMuted(false);
+                demandeSon();
+              }}
+            >
+              <MdVolumeUp size={20} aria-hidden />
+              {t("anime.trailerSound")}
+            </button>
+          )}
           <button
             type="button"
             className="as-preview-videobtn"
@@ -273,16 +318,22 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
         </button>
       )}
       {lumiere && ytId && image && ambiance && !dataSaver && createPortal(
-        <div className="as-apercu-halo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt="" decoding="async" />
-        </div>,
+        <>
+          {/* L'image fixe d'abord, et pour les videos dont les couleurs ne sont pas pretes. */}
+          <div className="as-apercu-halo" data-off={suivie === ytId || undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image} alt="" decoding="async" />
+          </div>
+          <div className="as-apercu-couleurs" data-on={suivie === ytId || undefined}>
+            {joue && <LumieresApercu key={joue} ytId={joue} lecteur={video} surPret={setSuivie} />}
+          </div>
+        </>,
         lumiere,
       )}
       {ytId && TEMOIN() && (
         <p className="as-apercu-temoin">
           son : {temoin === "oui" ? "accordé" : temoin === "refuse" ? "refusé" : temoin === "essaye" ? "demandé" : "aucun appui avant"} · ×{fois}
-          {bilan()?.cause === "tuee" && " · page fermée par l'iPhone juste avant"}
+          {fermee?.cause === "tuee" && ` · page fermée par l'iPhone : ×${fermee.reglage.fois}, ${fermee.etape}, à ${Math.round(fermee.temps)} s de vidéo, après ${Math.round((fermee.t - fermee.depuis) / 1000)} s`}
         </p>
       )}
     </>
