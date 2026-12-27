@@ -154,18 +154,22 @@
     $("ici").textContent = heure(t) + (nom ? " · " + nom : ""); $("duree").textContent = d ? heure(d) : "";
   }
   setInterval(function () { if (corps.classList.contains("montre")) peins(); }, 250);
-  /* ── Connexion : l'animation (Luc, 26/12/2026). L'episode charge dessous ; elle s'ouvre des qu'il
-        joue, jamais avant d'avoir ete vue, et n'attend pas plus de 12 s. Pas de veille : la pause reste. ── */
+  /* ── Connexion : le logo, le temps que l'episode charge dessous. Il s'efface a la premiere image qui
+        bouge, sans duree minimale : la video jouait deja, avec le son, derriere lui (Luc, 27/12/2026). ── */
   var introA = 0;
   function intro() {
     if (introA) return;
     introA = Date.now(); corps.classList.add("intro");
-    var fin = setInterval(function () {
-      var t = Date.now() - introA, joue = media && !corps.classList.contains("charge");
-      if (t < 2500 || (!joue && t < (media ? 12000 : 5000))) return;
+    var avant = -1, pret = 0, fin = setInterval(function () {
+      var la = media && !corps.classList.contains("charge");
+      pret = la ? pret || Date.now() : 0;
+      /* Chargee mais immobile (en pause, ou lecture refusee par Chrome) : 0,8 s, puis on montre. */
+      var bouge = la && (!v.paused && !v.seeking && avant >= 0 && v.currentTime > avant || Date.now() - pret > 800);
+      avant = v.paused || v.seeking ? -1 : v.currentTime;
+      if (!bouge && Date.now() - introA < (media ? 12000 : 5000)) return;
       clearInterval(fin); corps.classList.add("ouvre");
-      setTimeout(function () { corps.classList.remove("intro"); corps.classList.remove("ouvre"); }, 700);
-    }, 60);
+      setTimeout(function () { corps.classList.remove("intro"); corps.classList.remove("ouvre"); }, 450);
+    }, 40);
   }
   function couverture(u) {
     var la = /^https:\/\/[^"\\]+$/.test(u || "");
@@ -683,8 +687,10 @@
         if (media !== m) return;
         if (!Hls || !Hls.isSupported()) return casse();
         var reprises = 0;
-        hls = new Hls({ startPosition: temps > 0 ? temps : -1, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 15, capLevelToPlayerSize: true, enableWorker: true });
+        hls = new Hls({ startPosition: temps > 0 ? temps : -1, renderTextTracksNatively: false, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 15, capLevelToPlayerSize: true, enableWorker: true });
         hls.on(Hls.Events.MANIFEST_PARSED, lance);
+        /* La piste « Forced » du flux (frembed) s'affichait en double, au style de Chrome : sur fond noir. */
+        hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function () { hls.subtitleDisplay = false; hls.subtitleTrack = -1; });
         hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function (_, d) {
           var g = { fr: /^f/i, ja: /^j/i }[m.audioLang];
           for (var i = 0; g && i < d.audioTracks.length; i++) if (g.test(d.audioTracks[i].lang || d.audioTracks[i].name || "")) { hls.audioTrack = i; break; }
