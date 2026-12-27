@@ -11,6 +11,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - Adresse et page retirées (Luc). Avec un compte, c'était une vieille liste en double du profil. Sans compte, c'était le
   seul endroit où voir son profil et sa liste : il vit maintenant à `/profile/me` (`MOI`, lib/profile/href.ts).
 - Lumières d'ambiance : les taches rondes deviennent un fond d'écran animé, des couleurs qui remplissent l'image et ondulent.
+- Des trous sombres ou gris y passaient (Luc) : une couleur presque noire, et turquoise + rouge qui donne du gris. Les
+  taches portent maintenant une place dans une gamme vive ; on mélange les places, jamais les couleurs.
 
 ## 27/12/2026 (nuit) - Une seule fenêtre de réglages à la fois
 
