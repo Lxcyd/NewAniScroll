@@ -5,7 +5,7 @@ import { loadHlsLibrary } from "@/lib/watch/playerCode";
 import { Icone } from "./icones";
 
 /** Pose sur le lecteur de la page pendant une diffusion : la video d'ici est en pause. */
-export default function SurLaTele({ image, memeEpisode, onDiffuse, onIci }: { image?: string | null; memeEpisode: boolean; onDiffuse: () => void; onIci: () => void }) {
+export default function SurLaTele({ image, memeEpisode, onDiffuse }: { image?: string | null; memeEpisode: boolean; onDiffuse: () => void }) {
   const { t } = useTranslation();
   const appareil = useTele((e) => e.appareil);
   const attend = useTele(enConnexion);
@@ -25,8 +25,8 @@ export default function SurLaTele({ image, memeEpisode, onDiffuse, onIci }: { im
             <Icone nom={memeEpisode ? "telecommande" : "tele"} taille={19} />
             {t(memeEpisode ? "tele.openRemote" : "tele.castThis")}
           </button>
-          <button type="button" onClick={onIci} className="min-h-[42px] rounded-full bg-white/[0.14] px-5 hover:bg-white/[0.22]">
-            {t("tele.watchHere")}
+          <button type="button" onClick={arrete} className="min-h-[42px] rounded-full bg-white/[0.14] px-5 hover:bg-white/[0.22]">
+            {t("tele.stopCast")}
           </button>
           </>)}
         </div>
