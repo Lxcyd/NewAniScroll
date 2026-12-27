@@ -44,10 +44,21 @@ const apercu = async (t, v) => {
   v("en attente : visible pour Safari, dans l'ecran", await t.lis(`(f=>{const r=f.getBoundingClientRect();return getComputedStyle(f).visibility==='visible'&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})(${IF})`));
   v("il ne prend aucun doigt", await t.lis(`(f=>{const r=f.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==f})(${IF})`));
   v("un doigt leve n'est pas un appui", (await t.lis(SON)) === "inconnu", await t.lis(SON));
+  v("la video en attente joue", await t.attends("window.__etats.at(-1)===1", 20000), await t.lis("JSON.stringify(__etats)"));
   // Le lecteur met un moment a repondre : comme un visiteur, on touche plusieurs fois.
   for (let i = 0; i < 12 && (await t.lis(SON)) === "inconnu"; i++) { await t.lis("(document.body.click(),0)"); await dors(500); }
   v("un appui essaie, sans se croire autorise", (await t.lis(SON)) === "essaye", await t.lis(SON));
   v("puis la video en attente s'arrete", await t.attends("window.__etats.at(-1)===2", 3000), await t.lis("JSON.stringify(__etats)"));
+  /* Trois appuis au plus, et rien ne tourne entre deux. */
+  for (let i = 0; i < 4; i++) {
+    await t.lis("(window.__etats.length=0,document.body.dispatchEvent(Object.assign(new Event('touchstart',{bubbles:true}),{touches:[{clientX:5,clientY:5}],changedTouches:[]})),0)");
+    await dors(500);
+    await t.lis("(document.body.click(),0)");
+    await dors(1900);
+    const e = JSON.parse(await t.lis("JSON.stringify(__etats)"));
+    v(i < 2 ? `appui ${i + 2} : elle repart puis s'arrete` : "ensuite, plus rien ne tourne", i < 2 ? e.includes(1) && e.at(-1) === 2 : !e.includes(1), e);
+    if (i === 2) break;
+  }
   await montre(t, reco);
   await dors(900);
   const c = await t.ou(reco);
@@ -97,6 +108,38 @@ const apercu = async (t, v) => {
   v("le bouton du son coupe", await t.attends("document.querySelector('.as-apercu-video').dataset.muet", 3000));
   await t.touche(".as-apercu-touches button:last-of-type");
   v("et remet, sans se contredire", await t.attends("!document.querySelector('.as-apercu-video').dataset.muet", 3000));
+};
+
+/** Le son refuse : le bouton touche AUSSITOT suffit, et la page touchee ensuite recompte (27/12/2026). */
+const son = async (t, v) => {
+  await fiche(t);
+  const reco = "(document.querySelector('.as-fade-x a[data-anime-preview]'))";
+  await t.attends(reco, 12000);
+  await montre(t, reco);
+  await t.attends("document.querySelector('.as-sheet-garde .as-apercu-video iframe')", 15000);
+  await dors(2500);
+  const ETAT = "(e=>[e.dataset.son,!!e.dataset.muet,!!e.dataset.joue].join())(document.querySelector('.as-apercu-video'))";
+  const PAUSE = `(document.querySelector('.as-apercu-video iframe').contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'https://www.youtube-nocookie.com'),0)`;
+  const ouvre = async () => { const c = await t.ou(reco); await appuiLong(t, c.x, c.t + 60); await t.attends("document.querySelector('.as-apercu-video[data-joue]')", 20000); };
+  /** Refus de Chrome lui-meme, ou une vraie pause au meme moment. */
+  const refus = async () => { if (!(await t.lis(ETAT)).startsWith("refuse")) await t.lis(PAUSE); return t.attends(ETAT + ".startsWith('refuse')", 4000); };
+  await ouvre();
+  v("refuse", await refus());
+  await dors(1200);
+  await t.retour();
+  await dors(900);
+  await t.lis("(document.body.dispatchEvent(Object.assign(new Event('touchstart',{bubbles:true}),{touches:[{clientX:5,clientY:5}],changedTouches:[]})),0)");
+  await dors(600);
+  await t.lis("(document.body.click(),0)");
+  v("ferme : l'appui sur la page recompte", await t.attends(ETAT + ".startsWith('essaye')", 2000), await t.lis(ETAT));
+  await dors(900);
+  await t.lis("(window.__b=0,new MutationObserver(()=>{const b=document.querySelector('.as-apercu-touches .as-trailer-son');if(b&&!window.__b){window.__b=1;b.click()}}).observe(document.body,{subtree:true,childList:true}),0)");
+  await ouvre();
+  if (!(await t.lis("window.__b"))) await t.lis(PAUSE);
+  v("de nouveau refuse, le bouton touche aussitot", await t.attends("window.__b", 5000));
+  v("un seul toucher suffit", await t.attends(ETAT + "==='oui,false,true'", 6000), await t.lis(ETAT));
+  await dors(1500);
+  v("et cela reste", (await t.lis(ETAT)) === "oui,false,true", await t.lis(ETAT));
 };
 
 const graphe = async (t, v) => {
@@ -225,6 +268,6 @@ const langueNeuve = async (t, v) => {
   await photo(t, "langues");
 };
 
-const tous = { apercu, graphe, episodes, illustrations, affiche, langue, langueNeuve };
+const tous = { apercu, son, graphe, episodes, illustrations, affiche, langue, langueNeuve };
 const choix = process.env.SEUL?.split(",");
 process.exit((await scenarios(Object.fromEntries(Object.entries(tous).filter(([n]) => !choix || choix.includes(n))), { photos: PHOTOS })) ? 1 : 0);

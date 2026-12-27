@@ -2,6 +2,17 @@
 
 Mode d'emploi : `docs/mobile/`. Ici, seulement les décisions et les leçons.
 
+## 2026-12-27 — Aperçu, quatrième passe : le son du premier coup
+
+- **Luc** : une fois le son vient seul, une fois il faut toucher « Activer le son » deux fois. Trouvé et reproduit : touché
+  pendant la courte pause du refus, le bouton lisait encore cette ancienne pause, croyait à un nouveau refus et recoupait.
+  Un refus = une pause vue APRÈS que la vidéo est repartie (`reparti`).
+- **Les appuis ratés** : lecteur prêt 1 s après le chargement (2,5 avant) ou dès le premier contact ; trois appuis comptent au
+  lieu d'un (la vidéo en attente repart au doigt posé, s'arrête après) ; un refus remet le compte à zéro, et l'appui qui ferme
+  l'aperçu compte aussi. Accueil et fiche : même vitesse d'affichage au téléphone, mesurée dans les deux ordres.
+- **Limite** : un appui long n'est pas un geste pour Safari ; tout premier geste de la visite, il part muet.
+- **Ligne témoin** : heure où la vidéo en attente était prête, appuis comptés, appuis tombés trop tôt.
+
 ## 2026-12-27 — Aperçu, troisième passe : le lecteur en attente joue, les lumières suivent
 
 - **Luc, sur l'iPhone** : son refusé cinq fois ; un appui sur la vidéo EN COURS le donne, et tous les aperçus suivants l'ont.

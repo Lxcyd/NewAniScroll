@@ -43,6 +43,9 @@ const REDIS_MS = 600;
 const REFUS_MS = 1400;
 /** Sans aucun appui, le lecteur en attente cesse de jouer ; un contact le relance. */
 const ATTENTE_MS = 60_000;
+/** Ensuite elle repart a chaque doigt pose, le temps d'un appui, et pas plus de trois appuis. */
+const CONTACT_MS = 1500;
+const ESSAIS_MAX = 3;
 
 /** Le son : pas encore demande, essaye dans un appui, entendu pour de vrai, ou refuse. */
 type Son = "inconnu" | "essaye" | "oui" | "refuse";
@@ -74,6 +77,11 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
   const vueRef = useRef(false);
   const pauseVoulue = useRef(false);
   const sonDemande = useRef(0);
+  /** La video a tourne depuis la demande : seule une pause d'APRES est un refus. */
+  const reparti = useRef(false);
+  /** Appuis tombes pendant que la video en attente jouait ; et pour la ligne temoin, ceux d'avant. */
+  const essais = useRef(0);
+  const compte = useRef({ prete: 0, bons: 0, tot: 0 });
   /** Jusqu'a quand le lecteur en attente peut jouer. 0 : il se tait. */
   const attente = useRef(0);
   const [suivie, setSuivie] = useState<string | null>(null);
@@ -93,9 +101,11 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
   const demandeSon = useCallback(() => {
     const v = video.current;
     sonDemande.current = performance.now();
+    reparti.current = v.etat === PLAYING;
+    // A l'arret (Safari vient de refuser), elle repart d'abord : YouTube ignore le son d'une video arretee.
+    v.dis("playVideo");
     v.dis("setVolume", 100);
     v.dis("unMute");
-    v.dis("playVideo");
     setMuet(false);
   }, []);
 
@@ -153,7 +163,10 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
         return;
       }
       if (!veut.current) {
-        if (v.etat === PLAYING && performance.now() > attente.current) v.dis("pauseVideo");
+        if (v.etat === PLAYING) {
+          compte.current.prete ||= performance.now();
+          if (performance.now() > attente.current) v.dis("pauseVideo");
+        }
         return;
       }
       if (v.id !== veut.current) return;
@@ -164,14 +177,20 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
         v.sansTexte();
         if (!readMuted()) demandeSon();
       }
-      if (sonDemande.current && v.etat === PAUSED && !pauseVoulue.current) {
-        /* Refuse : l'image d'abord, le son au prochain contact. */
-        sonDemande.current = 0;
-        droit("refuse");
-        setMuet(true);
-        v.dis("mute");
-        v.dis("playVideo");
+      if (sonDemande.current && !reparti.current && v.etat === PLAYING) {
+        reparti.current = true;
+        sonDemande.current = performance.now();
       }
+      if (sonDemande.current && reparti.current && v.etat === PAUSED && !pauseVoulue.current) refuse();
+    };
+    /** Refuse : l'image d'abord, le son au prochain contact. Les appuis suivants recomptent. */
+    const refuse = () => {
+      sonDemande.current = 0;
+      essais.current = 0;
+      droit("refuse");
+      setMuet(true);
+      v.dis("mute");
+      v.dis("playVideo");
     };
     window.addEventListener("message", surMessage);
 
@@ -181,7 +200,7 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
       const id = veut.current;
       if (document.hidden) return;
       if (!id) {
-        if (son.current !== "inconnu" || dataSaver) return;
+        if (son.current === "oui" || dataSaver) return;
         if (!attente.current) attente.current = maintenant + ATTENTE_MS;
         if (v.etat === PLAYING) {
           if (maintenant > attente.current) v.dis("pauseVideo");
@@ -193,8 +212,10 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
         return;
       }
       if (sonDemande.current && maintenant - sonDemande.current > REFUS_MS) {
-        sonDemande.current = 0;
-        if (v.etat === PLAYING) droit("oui");
+        if (v.etat === PLAYING) {
+          sonDemande.current = 0;
+          droit("oui");
+        } else if (v.etat === PAUSED && !pauseVoulue.current) refuse();
       }
       if (!vueRef.current && v.pret && maintenant - envoye.current > REDIS_MS) {
         envoye.current = maintenant;
@@ -209,28 +230,50 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
        ete ENTENDU : une lecture muette reussit aussi sans autorisation et ne prouve rien.
        « Avec son » puis « muet » sur une video arretee : silencieux, et c'est deja un geste. */
     const surAppui = (e: MouseEvent) => {
-      if (!v.pret || !v.parle || son.current === "oui") return;
+      if (son.current === "oui") return;
+      if (!v.pret || !v.parle) return void compte.current.tot++;
       if (veut.current) {
-        // Un lien ou le fond : on s'en va. Nos deux boutons, eux, savent quoi faire.
-        const part = (e.target as Element).closest?.("a[href], .as-sheet-veil, .as-preview-videobtn, .as-trailer-son");
-        if (!part && vueRef.current && !sonDemande.current && !readMuted()) {
+        // Nos boutons savent quoi faire.
+        const cible = e.target as Element;
+        if (cible.closest?.(".as-preview-videobtn, .as-trailer-son")) return;
+        if (cible.closest?.("a[href], .as-sheet-veil")) {
+          // L'appui qui s'en va compte aussi : la video joue encore.
+          if (v.etat === PLAYING) autorise();
+        } else if (vueRef.current && !sonDemande.current && !readMuted()) {
           pauseVoulue.current = false;
           droit("essaye");
           demandeSon();
         }
         return;
       }
-      // A l'arret, l'appui ne vaudrait rien : le suivant trouvera la video en cours.
-      if (son.current !== "inconnu" || dataSaver || v.etat !== PLAYING) return;
-      v.dis("unMute");
-      v.dis("mute");
-      droit("essaye");
+      if (dataSaver || essais.current >= ESSAIS_MAX) return;
+      if (v.etat !== PLAYING) {
+        // Trop tot : la lecture demandee DANS l'appui a une petite chance, le suivant une vraie.
+        compte.current.tot++;
+        v.dis("playVideo");
+      }
+      autorise();
+      if (v.etat !== PLAYING) return;
       attente.current = performance.now() + 250;
       window.setTimeout(() => !veut.current && v.dis("pauseVideo"), 260);
     };
-    /** Un doigt se pose : le lecteur qui s'etait tu repart, pour le prochain appui. */
+    /** Avec son puis muet, dans l'appui : rien ne s'entend, et le droit reste au lecteur. */
+    const autorise = () => {
+      v.dis("unMute");
+      v.dis("mute");
+      if (v.etat !== PLAYING) return;
+      essais.current++;
+      compte.current.bons++;
+      droit("essaye");
+    };
+    /** Un doigt se pose : la video en attente repart, pour jouer deja quand l'appui se termine. */
     const surContact = () => {
-      if (son.current === "inconnu" && attente.current && performance.now() > attente.current) attente.current = performance.now() + ATTENTE_MS;
+      if (veut.current || !v.parle || son.current === "oui" || dataSaver || essais.current >= ESSAIS_MAX) return;
+      attente.current = Math.max(attente.current, performance.now() + CONTACT_MS);
+      if (v.etat === PLAYING) return;
+      envoye.current = performance.now();
+      v.dis("mute");
+      v.dis("playVideo");
     };
     document.addEventListener("click", surAppui, true);
     document.addEventListener("touchstart", surContact, { capture: true, passive: true });
@@ -332,7 +375,7 @@ export default function ApercuVideo({ ytId, image, lumiere }: { ytId: string | n
       )}
       {ytId && TEMOIN() && (
         <p className="as-apercu-temoin">
-          son : {temoin === "oui" ? "accordé" : temoin === "refuse" ? "refusé" : temoin === "essaye" ? "demandé" : "aucun appui avant"} · ×{fois}
+          son : {temoin === "oui" ? "accordé" : temoin === "refuse" ? "refusé" : temoin === "essaye" ? "demandé" : "aucun appui avant"} · ×{fois} · prête à {(compte.current.prete / 1000).toFixed(1)} s · appuis {compte.current.bons} (trop tôt {compte.current.tot})
           {fermee?.cause === "tuee" && ` · page fermée par l'iPhone : ×${fermee.reglage.fois}, ${fermee.etape}, à ${Math.round(fermee.temps)} s de vidéo, après ${Math.round((fermee.t - fermee.depuis) / 1000)} s`}
         </p>
       )}
