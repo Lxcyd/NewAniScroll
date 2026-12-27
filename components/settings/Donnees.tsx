@@ -7,6 +7,7 @@ import type { ImportResult } from "@/lib/list/importExport";
 import { clearLocalList, useLocalList } from "@/lib/list/localList";
 import { notify } from "@/lib/notifications/noticeStore";
 import { restoreDefaultSettings } from "@/lib/prefs/resetSettings";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 import { clearAllProgress } from "@/lib/watch/progress";
 import { BTN, BTN_ROUGE, Carte, Choix, Fenetres, Ligne, Section } from "./Lignes";
 
@@ -23,6 +24,7 @@ export default function Donnees() {
   const [occupe, setOccupe] = useState(false);
   const [avance, setAvance] = useState<{ done: number; total: number } | null>(null);
   const [danger, setDanger] = useState<Danger | null>(null);
+  useUneSeule(!!danger, () => setDanger(null));
   const fichier = useRef<HTMLInputElement>(null);
   /** Le mot de passe avant d'ecraser la liste ou l'historique, puis une heure tranquille. */
   const confirme = () => exige(String(t("auth.errors.generic")));

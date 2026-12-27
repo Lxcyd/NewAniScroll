@@ -7,12 +7,14 @@ import Aide from "@/components/settings/Aide";
 import { Fenetres } from "@/components/settings/Lignes";
 import Toggle from "@/components/shared/Toggle";
 import { notify } from "@/lib/notifications/noticeStore";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 
 export default function ReglagesCommuns() {
   const { t } = useTranslation();
   const [communs, setCommuns] = useState(true);
   const [demande, setDemande] = useState(false);
   const [occupe, setOccupe] = useState(false);
+  useUneSeule(demande, () => !occupe && setDemande(false));
   useEffect(() => {
     void import("@/lib/list/cloudSync").then((c) => setCommuns(!c.reglagesAPart()));
   }, []);

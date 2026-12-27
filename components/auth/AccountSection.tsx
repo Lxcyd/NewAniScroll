@@ -19,6 +19,7 @@ import dynamic from "next/dynamic";
 import { notify } from "@/lib/notifications/noticeStore";
 import { guestTag, useGuestIdentity } from "@/lib/prefs/guestIdentity";
 import { pickAvatar } from "@/lib/auth/avatar";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 import ReglagesCommuns from "./ReglagesCommuns";
 import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import EmailCodeField from "./EmailCodeField";
@@ -41,6 +42,7 @@ function GuestPanel() {
   const { t } = useTranslation();
   const identity = useGuestIdentity();
   const [authOpen, setAuthOpen] = useState(false);
+  useUneSeule(authOpen, () => setAuthOpen(false));
 
   // Null until the effect has read localStorage — rendering the generated name
   // during SSR would mismatch on hydration.
@@ -115,7 +117,13 @@ function AccountPanel({
   const [emailSent, setEmailSent] = useState("");
   const [password, setPassword] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  useUneSeule(authOpen, () => setAuthOpen(false));
   const [deleting, setDeleting] = useState(false);
+  useUneSeule(deleting, () => {
+    if (busy) return;
+    setDeleting(false);
+    setDeleteCode("");
+  });
   /* Codes mailed by /api/v2/account/challenge. Only accounts with an address
      are challenged — an AniList-only one has no mailbox to prove. */
   const [passwordCode, setPasswordCode] = useState("");

@@ -8,6 +8,7 @@ import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { avatarFrom } from "@/lib/auth/avatar";
 import { notify } from "@/lib/notifications/noticeStore";
 import { setSyncPrefs, useSyncPrefs } from "@/lib/prefs/syncPrefs";
+import { useUneSeule } from "@/lib/ui/uneSeule";
 import Aide from "./Aide";
 import { BTN, BTN_PLEIN, Carte, Fenetres, Groupe, Ligne, Section } from "./Lignes";
 
@@ -22,6 +23,7 @@ export default function AniList() {
   const { enabled } = useSyncPrefs();
   const [demande, setDemande] = useState(false);
   const [occupe, setOccupe] = useState(false);
+  useUneSeule(demande, () => !occupe && setDemande(false));
   /** Le mot de passe avant d'ecraser la liste, puis une heure tranquille. */
   const siConfirme = (f: () => void) => void exige(String(t("auth.errors.generic"))).then((ok) => ok && f());
 

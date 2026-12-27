@@ -1,5 +1,4 @@
-/** Une iframe YouTube pilotee par messages, sans Vidstack : l'apercu au doigt (ApercuVideo) et
-    l'explication des lumieres (settings/aides/Ambiance). */
+/** Une iframe YouTube pilotee par messages, sans Vidstack : l'apercu au doigt (ApercuVideo). */
 export const ORIGIN = "https://www.youtube-nocookie.com";
 export const PLAYING = 1;
 
