@@ -217,17 +217,41 @@ const repli = async (t, v) => {
   v("refus, puis un lecteur VO", c.length === 2 && c[0] !== c[1] && c.every((x) => /-vo$|^megaplay$/.test(x)), c);
   v("c'est dit", await t.attends("document.body.textContent.includes('le lecteur choisi ne marche pas')", 3000));
   await t.lis(`(localStorage.setItem("aniscroll:playerPrefs",JSON.stringify({autoNextEpisode:true})),0)`);
-  // « Regarder ici » rend la main a la page
-  await clic(t, bouton("Regarder ici"));
-  await t.lis(`(${V}.play().catch(()=>{}),0)`);
-  v("regarder ici relance la video", await t.attends(`!${V}.paused`, 3000));
-  await clic(t, bouton("Agrandir", MINI));
   await t.lis("(__tv.S.t=300,0)");
   await dors(1500);
-  await clic(t, bouton("Arrêter"));
+  // « Arrêter la diffusion » rend la main a la page, ou la tele en etait.
+  await clic(t, bouton("Arrêter la diffusion"));
   v("fini", await t.attends("!__tv.S.on", 3000));
+  v("la page reprend ou la tele en etait", await t.attends(`Math.abs(${V}.currentTime-301)<6`, 3000), await t.lis(`${V}.currentTime`));
+  await t.lis(`(${V}.play().catch(()=>{}),0)`);
+  v("et sa video rejoue", await t.attends(`!${V}.paused`, 3000));
 };
 repli.options = { w: 1366, h: 768, pc: true };
+
+/* « Lecture auto » coupe le son le temps de demarrer : une diffusion ne doit pas le laisser coupe (Luc, 27/12/2026). */
+const son = async (t, v) => {
+  await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAUX + ";localStorage.autoplay='true'" });
+  await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await t.va(`${BASE}/fr/anime/watch/154587/watch?id=megaplay-154587-2&num=2&server=megaplay`);
+  v("la page joue seule", await t.attends(`${V}?.readyState>=2&&!${V}.paused`, 25000));
+  await t.cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 400, button: "left", clickCount: 1 });
+  await t.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 400, button: "left", clickCount: 1 });
+  v("avec le son", await t.attends(`!${V}.muted`, 3000));
+  await lance(t, v);
+  await t.attends(MINI, 8000);
+  await t.lis(`(next.router.push("/en/anime/watch/154587/watch?id=megaplay-154587-3&num=3&server=megaplay","/fr/anime/watch/154587/watch?id=megaplay-154587-3&num=3&server=megaplay"),0)`);
+  await t.attends(`location.search.includes("num=3")&&${V}?.readyState>=1`, 20000);
+  await dors(2500);
+  v("la page attend, en pause", await t.lis(`${V}.paused`));
+  await clic(t, bouton("Agrandir", MINI));
+  await clic(t, bouton("Arrêter"));
+  await t.attends("!__tv.S.on", 3000);
+  await dors(500);
+  await t.lis(`(${V}.play().catch(()=>{}),0)`);
+  v("diffusion arretee : la video a son son", await t.attends(`!${V}.paused&&!${V}.muted&&${V}.volume>0`, 3000), await t.lis(`[${V}.paused,${V}.muted,${V}.volume,localStorage["aniscroll:muted"]]`));
+  v("le muet n'est pas retenu", await t.lis(`localStorage["aniscroll:muted"]!=="1"`));
+};
+son.options = { w: 1366, h: 768, pc: true };
 
 /* Le panneau « Lecteur » : choisir, echouer, garder, et ce que la tele ne sait pas lire. */
 const LECTEURS = "[role=radiogroup] [role=radio]";
@@ -765,7 +789,7 @@ const ouvreFenetre = async (t) => {
 alerte.options = { w: 390, h: 844, encoche: 59 };
 compteCode.options = { w: 390, h: 844, encoche: 59 };
 
-const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte, cachee }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, doigt, petit };
+const TOUT = { ...(process.env.TELE && { code, ordi, eteinte }), ...(process.env.TELE_SECRET && { compte, compteCode, alerte, cachee }), pc, position, preuve, refus, silence, sourde, iphone, lecteurs, sanshls, repli, son, doigt, petit };
 const seul = process.env.SEUL?.split(",");
 const ko = await scenarios(Object.fromEntries(Object.entries(TOUT).filter(([n]) => !seul || seul.includes(n))), { photos: PHOTOS });
 serveur.close();

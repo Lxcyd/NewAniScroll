@@ -14,6 +14,9 @@ Le plus recent en premier. L'index general est dans `README.md`.
   sous-protocole du WebSocket, jamais dans l'adresse. Le salon change quand toutes les sessions sont fermées.
 - **Chaque appareil connecté garde une ligne endormie** vers la pièce de son compte ; la télé qui arrive s'y annonce. Elle dort chez
   Cloudflare (hibernation), donc ne coûte que sa connexion.
+- **Plus de son après une diffusion (27/12)** : la lecture auto coupe le son, lance, puis le rend. Pendant une diffusion, la page remettait
+  la vidéo en pause entre les deux : muette pour de bon, et ce muet pouvait être retenu comme un choix. Elle n'essaie plus rien tant
+  qu'une télé est là, et tout départ raté rend le son. Scénario `son`.
 - **La vraie cause (27/12, reproduite)** : la page télé dans un onglet caché, jamais cliqué. Chrome n'y charge pas une vidéo sonore ; la page
   annonçait l'épisode, jamais son état, et le téléphone attendait cet état (`prete`). Il se montre maintenant à l'annonce, et la
   page dit `bloque` : on demande le clic. Le banc avait une vidéo **sans son**, que Chrome lance toujours : scénario `cachee`.

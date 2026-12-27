@@ -979,7 +979,7 @@
     "playingOn": "Lecture sur {{name}}",
     "openRemote": "Ouvrir la télécommande",
     "castThis": "Diffuser cet épisode",
-    "watchHere": "Regarder ici",
+    "stopCast": "Arrêter la diffusion",
     "notInParty": "La diffusion sur la télé n'est pas disponible pendant un Watch2Gether.",
     "otherServer": "Envoyé avec {{name}} : le lecteur choisi ne marche pas sur cette télé.",
     "directServer": "Envoyé avec {{name}} : meilleure image sur la télé.",

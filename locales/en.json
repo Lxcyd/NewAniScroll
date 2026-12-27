@@ -979,7 +979,7 @@
     "playingOn": "Playing on {{name}}",
     "openRemote": "Open the remote",
     "castThis": "Cast this episode",
-    "watchHere": "Watch here",
+    "stopCast": "Stop casting",
     "notInParty": "Casting to a TV isn't available during a Watch2Gether.",
     "otherServer": "Sent with {{name}}: the chosen server doesn't work on this TV.",
     "directServer": "Sent with {{name}}: better picture on the TV.",

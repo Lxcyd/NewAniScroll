@@ -3385,12 +3385,10 @@ export default function UniversalPlayer({
   const castAvailable = true;
   const castConnected = useTele((e) => e.via != null && e.prete);
   const castJoint = useTele(enConnexion);
-  const castLie = useTele((e) => e.via != null);
   const memeQueTele = useTele(
     (e) => e.media?.aniId === Number(aniListId) && e.media?.episode === Number(episodeNumber),
   );
-  const [iciAussi, setIciAussi] = useState(false);
-  const surTele = (castConnected || castJoint) && !iciAussi && !party;
+  const surTele = (castConnected || castJoint) && !party;
   surTeleRef.current = surTele && memeQueTele;
   /** La video d'ici jouait quand on a diffuse, et la tele n'a encore rien lu. */
   const reprendIci = useRef(false);
@@ -5099,6 +5097,8 @@ export default function UniversalPlayer({
   // by re-mounts, and it naturally excludes the autoplay-mute + restore churn
   // (those happen with no user input). useRef so it survives every re-mount.
   const volArmedRef = useRef(false);
+  /** Le son est coupe par la lecture auto, le temps de demarrer. */
+  const muetDeDepart = useRef(false);
 
   // ── Restore saved volume/mute + arm persistence ──
   useEffect(() => {
@@ -5154,6 +5154,7 @@ export default function UniversalPlayer({
   // Persist the level + mute, but only after the user has actually touched the
   // player (so autoplay-mute and the restore don't overwrite the saved value).
   useEffect(() => {
+    if (!mutedState) muetDeDepart.current = false;
     if (!volArmedRef.current) return;
     try {
       if (typeof volumeState === "number" && !volumeDuTelephone()) {
@@ -5162,7 +5163,8 @@ export default function UniversalPlayer({
           String(Math.min(1, Math.max(0, volumeState))),
         );
       }
-      localStorage.setItem("aniscroll:muted", mutedState ? "1" : "0");
+      // Le muet du demarrage automatique n'est pas un choix du visiteur.
+      if (!muetDeDepart.current) localStorage.setItem("aniscroll:muted", mutedState ? "1" : "0");
     } catch {}
   }, [volumeState, mutedState]);
 
@@ -6331,8 +6333,9 @@ export default function UniversalPlayer({
       // `play`/`snapshot` sync instead. So skip local autoplay entirely while in
       // a party — the sync engine (applyRemote) owns play/pause here.
       if (partyRef.current) return;
-      // La tele joue cet episode : la video de la page ne part pas en double.
-      if (surLaTele(aniListId, episodeNumber)) return;
+      // Pendant une diffusion, la video de la page attend. Partir puis etre remise en pause
+      // la laissait muette pour de bon (27/12/2026, Luc).
+      if (enConnexion(lisEtat()) || lisEtat().via != null) return;
       // Nothing is latched here: `started` stays false, so coming back to the
       // tab resumes the normal path instead of needing its own start logic.
       if (!pageActive()) return;
@@ -6359,8 +6362,13 @@ export default function UniversalPlayer({
       if (video.currentTime > 1 && !video.paused) return;
 
       const wantMuted = keepMuted();
+      // Le depart n'a pas eu lieu : le son coupe pour lui revient.
+      const rendsLeSon = () => {
+        if (!wantMuted && video.paused) video.muted = false;
+      };
       video.setAttribute("playsinline", "");
       inFlight = true;
+      muetDeDepart.current = !wantMuted;
 
       // CRITICAL ordering: start MUTED first, then opportunistically unmute.
       //
@@ -6389,16 +6397,19 @@ export default function UniversalPlayer({
         // transient: DON'T latch anything — just let the poll's next tick and
         // the canplay/loadstart events retry against the new source. `started`
         // stays false, `inFlight` clears, so a retry is guaranteed.
+        rendsLeSon();
         inFlight = false;
         return;
       }
       if (cancelled) {
+        rendsLeSon();
         inFlight = false;
         return;
       }
       // A muted play() that resolved but left us paused (rare fallback state) is
       // NOT a real start — clear inFlight and let the poll retry.
       if (video.paused) {
+        rendsLeSon();
         inFlight = false;
         return;
       }
@@ -6542,7 +6553,7 @@ export default function UniversalPlayer({
 
   // ── Diffusion sur la tele (lib/tele) ──
   // Le SDK de Google se charge ici ; la seance, elle, survit a la page. Tant qu'une tele
-  // joue, la video d'ici reste en pause, sauf si l'on demande « Regarder ici ».
+  // joue, la video d'ici reste en pause.
   useEffect(() => {
     poseTraduction(t as any);
     installe();
@@ -6551,9 +6562,6 @@ export default function UniversalPlayer({
   useEffect(() => {
     if (castConnected) reprendIci.current = false;
   }, [castConnected]);
-  useEffect(() => {
-    if (!castLie) setIciAussi(false);
-  }, [castLie]);
   useEffect(() => {
     const laVideo = () => (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
     if (!surTele) {
@@ -6580,7 +6588,6 @@ export default function UniversalPlayer({
     if (castConnected && memeQueTele) return agrandis(true);
     if (aniListId == null || episodeNumber == null || !serverId) return;
     const video = (playerRef.current?.el as HTMLElement | undefined)?.querySelector<HTMLVideoElement>("video");
-        setIciAussi(false);
     demandeDiffusion(
       {
         aniId: Number(aniListId),
@@ -7287,7 +7294,7 @@ export default function UniversalPlayer({
       )}
 
       {surTele && (
-        <SurLaTele image={poster} memeEpisode={memeQueTele} onDiffuse={requestCast} onIci={() => setIciAussi(true)} />
+        <SurLaTele image={poster} memeEpisode={memeQueTele} onDiffuse={requestCast} />
       )}
 
       <MediaPlayer

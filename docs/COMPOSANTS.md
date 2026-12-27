@@ -191,6 +191,8 @@ variante, on l'ajoute au composant.
 - **La réduite est au centre en bas, détachée** (Luc, 27/12/2026) : ±5 s, pause, épisode suivant ; la progression sous l'épisode,
   qu'elle dépasse à peine. Deux lignes au doigt. Elle ne se déplace pas ; au doigt, la tirer vers le haut l'agrandit.
 - **Pause : le rond blanc de la grande télécommande**, 44 px sur PC, 46 au doigt, où elle est pile au centre de la barre (Luc, 27/12/2026).
+- **Sur le lecteur de la page** : « Ouvrir la télécommande » et « Arrêter la diffusion » ([SurLaTele](../components/tele/SurLaTele.tsx) ; Luc,
+  27/12/2026, à la place de « Regarder ici »).
 - **La barre se montre dès que la télé annonce un épisode**, vidéo partie ou non.
 - **« Diffuser » dit où en est le compte** (`ligneCompte`) : relié, déconnecté, refusé, coupé.
 - **« Automatisation »** ([ReglagesTele](../components/tele/ReglagesTele.tsx)) : lecture auto, intro, outro, épisode suivant, comme dans
