@@ -71,7 +71,7 @@ variante, on l'ajoute au composant.
   quatre phrases dans `settings.aide.<id>` (les deux langues). Le « i » tient au dernier mot du titre (`TitreAide`).
 - **Une scène d'explication montre les vrais composants du site** (`Scene` et `useEtapes` dans `settings/aides/scene`),
   avec Frieren en exemple, jamais un dessin schématique (Luc, 27/12/2026). Elle part toute seule et en boucle, même si
-  l'appareil demande moins de mouvement. Rien ne s'y clique, rien n'y est écrit.
+  l'appareil demande moins de mouvement. Rien ne s'y clique, rien n'y est écrit. États : « On » / « Off », en français aussi.
 - Une phrase courte par réglage, tutoiement, pas de note grise répétée.
 
 - Une ligne se règle sur la place qu'elle a (`flex-wrap`), jamais sur la largeur de l'écran : le panneau de droite
