@@ -10,8 +10,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 
 - Sur une image blanche, un trait d'un pixel (238 au lieu de 250) suivait les bords. Le noir du conteneur et la vidéo sont lissés
   séparément quand le lecteur tombe entre deux pixels. Rogner d'un pixel déplace le trait ; le noir rentre donc de 3 px sous la vidéo.
-- Seconde cause, celle que Luc voyait encore : le fichier (Frieren ep. 1) a une ligne de pixels plus sombre sur ses quatre bords
-  (234 contre 250). La vidéo est agrandie de 0,4 % (`scale`, hors plein écran). Vérifié sur dev, règle injectée : 238 -> 250.
+- Le trait qui reste est dans le fichier (Frieren ep. 1 : première ligne de pixels à 234 contre 250, sur les quatre bords). Un
+  agrandissement de 0,4 % le cachait ; annulé, Luc ne veut perdre aucun pixel de vidéo.
 - Reproduit puis vérifié sur une page d'essai (5 positions, échelles 1 et 1,25) : plus aucun pixel sombre.
 
 ## 28/12/2026 (2) - Plus de voile sur la vidéo quand les commandes s'affichent
