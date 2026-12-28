@@ -88,6 +88,8 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
 
+- 2026-12-28 — Generiques importes (essai de 20 animes), liste du lot renouvelable -> `devlog/oped.md`
+- 2026-12-28 — Audit des crons et des correspondances -> `devlog/infra.md`
 - 2026-12-26 — **Paramètres, retouches** : 10 sections, `useTri`, sortie d’un épisode et sa VF, « À voir » en VF → [site](site.md)
 - 2026-12-26 — **Paramètres : 8 sections, une seule logique** (`components/settings/Lignes.tsx`), curseurs identiques → [site](site.md)
 - 2026-12-26 — **Lecteurs préférés et interdits** (`aniscroll:lecteurs`) : langue, puis ordre choisi, puis vitesse → [player](player.md)

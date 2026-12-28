@@ -79,8 +79,8 @@ seule requete qui avait perdu son index (`anime_fanarts`, cf. le `+` de
   requetes. Un plan « juste » ne suffit pas : `EXPLAIN QUERY PLAN` peut dire
   le bon index et la requete en prendre un autre avec d'autres arguments.
 - **Usage par base et par jour** : `TURSO_API_TOKEN` (dans `.env`) +
-  `databaseUsage` de tools/turso/lib.mjs ; le rapport quotidien
-  (tools/usage-monitor) leve un drapeau au-dessus de 10 M/jour pour une base.
+  `databaseUsage` de tools/turso/lib.mjs ; la tache `stats-site`
+  (tools/stats/instantane.mjs) ouvre un ticket au-dessus de 10 M/jour pour une base.
 
 ## Lecteurs : une seule source, `lib/lecteurs.json`
 

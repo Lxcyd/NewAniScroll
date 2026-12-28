@@ -6,6 +6,14 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-28 — Audit des crons et des correspondances
+
+- **refresh-cache** : 12 passages sur 25 coupes a 2 h ; `warm-fiches` repartait de zero. Arret propre a 100 min et reprise par curseur (`sondes_curseur`, cle `warm-fiches`). **resolve-oped-youtube** : coupe a 5 h, tout perdu ; limite de 200 min, ecriture par anime fini. Les deux tournent sur `main` (PR #63).
+- **Alerte Turso** (10 M de lignes/jour/base) : perdue avec usage-monitor le 08/12, remise dans `tools/stats/instantane.mjs` (ticket).
+- **Correspondances anime-sama** : `player-map` passait APRES la parite et recassait ce qu'elle venait de reparer (8 ecarts sur 12 ecrits a 04:00 le 28/12). Il passe maintenant avant, et refuse la fiche d'un autre anime.
+- **voir-anime, deux pages pour un anime** : `getVaSlugParAncre` n'en choisissait aucune (Bleach VOSTFR, Dragon Maid S, To Be Hero X, Baki VF). `choisirPageAncree` prend la page ordinaire.
+- **Ce qui manque et pourquoi** : docs/CORRESPONDANCES.md.
+
 ## 2026-12-08 — Ménage des crons GitHub : 21 → 11 planifiés, sans changer leur logique
 
 **Demande (Luc) :** lister les crons, retirer les inutiles, fusionner ce qui doit l'être, les ranger ;

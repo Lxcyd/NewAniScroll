@@ -5,6 +5,14 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-28 — Les generiques arrivent enfin en base ; liste du lot renouvelable
+
+- **Constat** : `oped_host_skips` etait VIDE. Aucune tache n'appelait l'importeur, et il etait casse depuis le 07/10 (import JSON sans attribut, puis purge). Le lot, lui, avait traite 109 294 / 109 859 episodes×langue faisables.
+- **`oped-base.yml`** (`quoi` : blanc, essai, tout, neuf, retour, liste) : seule voie d'import. **La prod lit la meme table** : un import s'y voit aussitot (cache CDN de 6 h par saison et par lecteur).
+- **`derniers-resultats.mjs`** ne garde que la derniere ligne de chaque episode et ne sert pas les themes contredits (785) ni les extraits < 20 s d'un theme 4 fois plus long (148).
+- **Essai du 28/12** : 20 animes les plus populaires, lot `essai-20261228`, 9 913 lignes. `--revert` verifie sur un lot d'un anime (180 ecrites, 180 effacees). A blanc sur tout : 234 739 lignes, 200 164 a servir, 4 263 bornes refusees. Le reste attend l'accord de Luc.
+- **Liste du lot** figee au 02/12, refaite : 5 228 -> 5 242 fiches, AniZone 177 -> 1 747. `cles_depuis` (par saison) rouvre les « pas de lecteur » anterieurs a l'arrivee d'une adresse. `fusionne-liste.mjs` refuse une liste plus courte de 5 %.
+
 ## 2026-12-01 — anizone et sendvid au lot, recopie VO/VF a duree egale, reperes rouges en local
 
 Lot en pause depuis le 10/10 (sentinelle Lain ep7 VF, ED decale de 0,92 s entre ansembed et vidmoly-va ; disque H: debranche). Code verifie : `eval.regress` 0 ecart, pont OK.

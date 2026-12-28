@@ -424,8 +424,8 @@ const CASES = [
   {
     name: "page voir-anime ancree sur un anime (va_page par ancre)",
     db: "cache",
-    source: ["lib/db/vaPage.ts", "FROM va_page WHERE anilist = ? AND langue = ? LIMIT 2"],
-    sql: "SELECT slug FROM va_page WHERE anilist = ? AND langue = ? LIMIT 2",
+    source: ["lib/db/vaPage.ts", "FROM va_page WHERE anilist = ? AND langue = ? LIMIT 6"],
+    sql: "SELECT slug, num_min, num_max, nb_ep FROM va_page WHERE anilist = ? AND langue = ? LIMIT 6",
     args: [21, "vostfr"],
     max: 5,
   },
