@@ -221,13 +221,16 @@ if (addedHeuristicLang) {
 // largement sous la limite ; le coût est quelques appels de plus, une fois.
 const PAGE = 250;
 const titleRowsAll = [];
-for (let offset = 0; ; offset += PAGE) {
+// Par id et non par OFFSET (28/12/2026) : l'OFFSET relisait toutes les lignes
+// d'avant a chaque page, ~900 000 lignes Turso facturees au lieu de ~21 000.
+for (let apres = 0; ; ) {
   const page = await db.execute({
-    sql: "SELECT id, data, br FROM anime WHERE data IS NOT NULL LIMIT ? OFFSET ?",
-    args: [PAGE, offset],
+    sql: "SELECT id, data, br FROM anime WHERE id > ? AND data IS NOT NULL ORDER BY id LIMIT ?",
+    args: [apres, PAGE],
   });
   titleRowsAll.push(...page.rows);
   if (page.rows.length < PAGE) break;
+  apres = Number(page.rows[page.rows.length - 1].id);
 }
 const titlesById = new Map();
 for (const row of titleRowsAll) {

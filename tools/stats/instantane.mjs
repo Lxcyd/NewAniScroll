@@ -496,11 +496,41 @@ section("moderation", "jour", async () => {
   return { resume: { signalementsOuverts: b.ouverts }, signalements: { ...b, resolutionMoyenneS: resolution.moyenne }, gravites, parMois, audit, derniers, bans: bans.n, annonce };
 });
 
+/* L'ALERTE DES 10 M DE LIGNES (28/12/2026). Elle vivait dans usage-monitor, retire
+   le 08/12 : les chiffres arrivaient ici sans que rien ne previenne. Un ticket par
+   base, ferme quand la journee redevient normale. Il faut `issues: write`. */
+async function alerteTurso(t) {
+  const depot = process.env.GITHUB_REPOSITORY, jeton = process.env.GITHUB_TOKEN;
+  if (!depot || !jeton) return;
+  const { TURSO_DAY_FLAG } = await import("../usage-monitor/lib/turso.mjs");
+  const gh = async (chemin, method = "GET", body) => {
+    const r = await fetch(`https://api.github.com/repos/${depot}${chemin}`, {
+      method, headers: { Authorization: `Bearer ${jeton}`, Accept: "application/vnd.github+json" }, body: body && JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`GitHub ${method} ${chemin} : ${r.status}`);
+    return r.json();
+  };
+  const ouverts = await gh("/issues?state=open&labels=turso&per_page=100");
+  for (const d of Object.values(t.perDb)) {
+    if (d.rowsRead == null) continue;
+    const title = `Turso : ${d.name} lit trop de lignes`;
+    const i = ouverts.find((x) => x.title === title);
+    const fait = `${(d.rowsRead / 1e6).toFixed(1)} M de lignes lues le ${t.day} (alerte a ${TURSO_DAY_FLAG / 1e6} M) ; mois : ${t.usedPct} % du quota.`;
+    if (d.rowsRead >= TURSO_DAY_FLAG && !i)
+      await gh("/issues", "POST", { title, labels: ["turso"], body: `@${depot.split("/")[0]}\n\n${fait}\n\nSouvent une requete qui a perdu son index : tools/turso/query-cost.mjs.` });
+    else if (d.rowsRead < TURSO_DAY_FLAG && i) {
+      await gh(`/issues/${i.number}/comments`, "POST", { body: `Revenu a la normale : ${fait}` });
+      await gh(`/issues/${i.number}`, "PATCH", { state: "closed" });
+    }
+  }
+}
+
 section("infra", "jour", async () => {
   const out = {};
   if (process.env.TURSO_API_TOKEN) {
     const { collectTurso } = await import("../usage-monitor/lib/turso.mjs");
     const t = await peutManquer(collectTurso(), null);
+    if (t) await alerteTurso(t).catch((e) => console.warn(`alerte Turso : ${e.message}`));
     if (t) out.turso = { lus: t.quota.rowsRead, plafond: t.quota.rowsReadLimit, ecrits: t.quota.rowsWritten ?? null, stockage: t.quota.storageBytes ?? null, finPeriode: t.quota.periodEnd, pct: t.usedPct, projection: t.projectedPct, hier: Object.fromEntries(Object.entries(t.perDb).map(([k, d]) => [k, d.rowsRead ?? null])) };
   }
   if (process.env.UPSTASH_EMAIL && process.env.UPSTASH_API_KEY) {

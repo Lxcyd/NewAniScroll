@@ -83,16 +83,25 @@ for (let niveau = 0; niveau < 30 && frontiere.length; niveau++) {
 /* ── Attentes ─────────────────────────────────────────────────────────────── */
 const attentes = [];
 let pagesVivantes = 0, pagesAlignees = 0, groupesDoubles = 0;
+// Les pages jouables que l'alignement ne place pas (cf. tools/anime-sama/parite.mjs).
+const nonRattaches = [];
+const servies = new Set([...ligne.values()].filter((r) => r.status === "verified" || r.status === "heuristic").map((r) => r.slug));
+const trou = (p, raison) => nonRattaches.push({ slug: p.slug, lang: p.langue, id: Number(p.anilist) || null, nbEp: Number(p.nb_ep), raison, servi: servies.has(p.slug) });
+for (const p of pages) if (!p.anilist && Number(p.nb_vivants) > 0) trou(p, "sans ancre AniList");
 for (const [ancre, g] of groupes) {
   // Deux pages de la meme langue sur la meme ancre : on ne choisit pas.
-  if (new Set(g.map((p) => p.langue)).size !== g.length) { groupesDoubles++; continue; }
+  if (new Set(g.map((p) => p.langue)).size !== g.length) { groupesDoubles++; for (const p of g) if (Number(p.nb_vivants) > 0) trou(p, "deux pages pour le meme anime"); continue; }
   const debut = Math.min(...g.map((p) => Number(p.num_min)));
   const nbEp = Math.max(...g.map((p) => Number(p.num_max))) - debut + 1;
   const chaine = await chaineSequel(ancre, async (id) => MEDIA.get(id));
   const a = aligner([{ dossier: "page", nbEp }], chaine);
   const vivantes = g.filter((p) => Number(p.nb_vivants) > 0);
   pagesVivantes += vivantes.length;
-  if (!a.complet) continue;
+  if (!a.complet) {
+    const attendu = MEDIA.get(ancre)?.episodes;
+    for (const p of vivantes) trou(p, !attendu ? "AniList ne dit pas combien d'episodes" : nbEp < attendu ? "incomplet chez eux" : "plus d'episodes chez eux");
+    continue;
+  }
   pagesAlignees += vivantes.length;
   for (const [id, x] of a) {
     for (const p of vivantes) {
@@ -156,6 +165,14 @@ const resume = [
 resume.forEach((l) => console.log(l));
 const morts = pages.reduce((a, p) => a + Number(p.nb_morts || 0), 0);
 console.log(`episodes dont le lien myTV est mort chez voir-anime : ${morts}`);
+
+const parRaison = {};
+for (const x of nonRattaches) {
+  const c = (parRaison[x.raison] ||= { total: 0, servis: 0 });
+  c.total++; if (x.servi) c.servis++;
+}
+console.log(`non rattaches : ${JSON.stringify(parRaison)}`);
+if (args.trous) fs.writeFileSync(args.trous, JSON.stringify({ nonRattaches }));
 
 /* ── Corrections ──────────────────────────────────────────────────────────── */
 /* Priorites : d'abord les lignes qui servent une AUTRE page (le visiteur voit

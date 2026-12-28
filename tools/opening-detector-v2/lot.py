@@ -249,7 +249,14 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
     ph, absent = (rec or {}).get("per_host", {}), (rec or {}).get("absent", {})
     for h in hosts_of(entry, season):
         e = ph.get(h)
-        if (e and "detect_error" not in e) or (not e and h in absent):
+        if e and "detect_error" not in e:
+            continue
+        if not e and h in absent:
+            # Absence notee avant que ce lecteur ait une adresse pour cette saison
+            # (`cles_depuis`, tools/oped/fusionne-liste.mjs) : jamais vraiment cherche.
+            depuis = (season.get("cles_depuis") or {}).get(h)
+            if depuis and (rec.get("at") or "") < depuis:
+                out["todo"].append(h)
             continue
         why = (e or {}).get("detect_error", "")
         if why.startswith(ATTENTE):
@@ -272,6 +279,9 @@ def normalise(entry: dict, season: dict, rec: dict | None) -> tuple[dict, dict]:
     ph = dict((rec or {}).get("per_host", {}))
     absent = dict((rec or {}).get("absent", {}))
     poss = hosts_of(entry, season)
+    for h, depuis in (season.get("cles_depuis") or {}).items():
+        if h in absent and h not in ph and ((rec or {}).get("at") or "") < depuis:
+            del absent[h]  # cf. `reste` : une ligne reecrite ne doit pas la rajeunir
     for h, e in list(ph.items()):
         why = e.get("detect_error")
         if why is None:

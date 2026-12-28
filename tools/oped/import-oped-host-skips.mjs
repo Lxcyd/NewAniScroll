@@ -33,7 +33,6 @@
 import fs from "node:fs";
 import readline from "node:readline";
 import { createClient } from "@libsql/client";
-import { DISPLAYED_HOSTS } from "../../lib/hostRegistry.js";
 import { migrate } from "../../lib/db/opedHostSkipsSchema.js";
 import { implausibleReason } from "./lib/opedPlausibility.mjs";
 
@@ -59,7 +58,15 @@ if (!REVERT && !fs.existsSync(IN)) {
   process.exit(1);
 }
 
-const allowed = new Set(DISPLAYED_HOSTS);
+/* Les lecteurs affiches (`site: true` du registre). Lu en fichier et non par
+   lib/hostRegistry.js : celui-ci importe du JSON sans attribut, ce que Next
+   accepte et que Node refuse. L'importeur plantait au demarrage depuis le
+   07/10/2026, sans que personne le voie (trouve le 28/12/2026). */
+const allowed = new Set(
+  Object.entries(JSON.parse(fs.readFileSync(new URL("../../lib/lecteurs.json", import.meta.url), "utf8")).lecteurs)
+    .filter(([, l]) => l.site)
+    .map(([h]) => h),
+);
 const now = Math.floor(Date.now() / 1000);
 
 /** Un intervalle servable POUR CE HOTE : la porte du detecteur, plus la
@@ -93,6 +100,9 @@ const servableIv = (h, duration, ctx, onBad) => {
     onBad({ ...ctx, why: "audio seul, image absente, faible confiance" });
     return null;
   }
+  /* Un generique qui ouvre le fichier sort parfois a -0,1 s (calage au
+     centieme) : il commence a 0, il n'est pas impossible. 255 cas le 28/12. */
+  if (h.start < 0 && h.start > -1) h = { ...h, start: 0 };
   const why = implausibleReason(h, duration);
   if (why) {
     onBad({ ...ctx, why });
@@ -276,6 +286,12 @@ if (impossible.length) {
       `    mal${r.malId} ep${r.episode} ${r.lang} ${r.host} ${r.kind} — ${r.why}`,
     );
   }
+  const parRaison = {};
+  for (const r of impossible) {
+    const k = r.why.replace(/[\d.]+/g, "N");
+    parRaison[k] = (parRaison[k] || 0) + 1;
+  }
+  console.log(`[import-host] raisons : ${JSON.stringify(parRaison)}`);
   if (impossible.length > 20) console.log(`    … and ${impossible.length - 20} more`);
 }
 
@@ -337,10 +353,10 @@ console.log(`\n[import-host] done — ${written} rows upserted into oped_host_sk
 
 // Purge any host no longer displayed (server removed from lib/servers.js). The
 // allowlist is small, so an explicit NOT IN (…) is fine.
-const placeholders = DISPLAYED_HOSTS.map(() => "?").join(", ");
+const placeholders = [...allowed].map(() => "?").join(", ");
 const del = await db.execute({
   sql: `DELETE FROM oped_host_skips WHERE host NOT IN (${placeholders})`,
-  args: DISPLAYED_HOSTS,
+  args: [...allowed],
 });
 console.log(
   `[import-host] purged ${Number(del.rowsAffected ?? 0)} row(s) for undisplayed hosts`,

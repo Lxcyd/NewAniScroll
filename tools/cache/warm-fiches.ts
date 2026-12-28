@@ -19,6 +19,12 @@
  * MAL ne bloque plus le préchargement (lib/jikan/animeMeta.ts).
  *
  *   npx tsx tools/cache/warm-fiches.ts [--offset=0] [--limit=1000] [--concurrency=4]
+ *                                      [--max-minutes=100] [--reprendre]
+ *   --max-minutes : arret propre avant la limite de la tache (28/12/2026 : douze
+ *     nuits sur vingt-cinq coupees a 2 h) ;
+ *   --reprendre : repart ou le passage d'avant s'est arrete (table
+ *     sondes_curseur, ligne « warm-fiches »), et recommence du debut a la fin
+ *     du catalogue. Sans lui, les titres les moins vus n'etaient jamais atteints.
  *   (TURSO_* et TMDB_API_KEY dans l'environnement)
  *
  * Ordre : popularité décroissante.
@@ -34,6 +40,9 @@ const arg = (n: string, d: number) => {
 const OFFSET = arg("offset", 0);
 const LIMIT = arg("limit", 1000);
 const CONCURRENCY = arg("concurrency", 4);
+const FIN = Date.now() + arg("max-minutes", 24 * 60) * 60_000;
+const REPRENDRE = process.argv.includes("--reprendre");
+const CLE = "warm-fiches";
 const PAGE = 200;
 
 (async () => {
@@ -59,7 +68,31 @@ const PAGE = 200;
       banner: (r.banner as string | null) || null,
     }));
   let cursor: { pop: number; id: number } | null = null;
+  let tour = 1;
+  if (REPRENDRE) {
+    await db.execute(`CREATE TABLE IF NOT EXISTS sondes_curseur (
+      tranche TEXT PRIMARY KEY, popularite INTEGER, ani_id INTEGER, tour INTEGER, maj INTEGER)`);
+    const c = (await db.execute({ sql: "SELECT popularite, ani_id, tour FROM sondes_curseur WHERE tranche = ?", args: [CLE] })).rows[0];
+    if (c) {
+      tour = Number(c.tour);
+      // ani_id 0 : le tour d'avant est fini, on repart des plus populaires.
+      if (Number(c.ani_id)) cursor = { pop: Number(c.popularite), id: Number(c.ani_id) };
+    }
+    console.log(cursor ? `reprise au tour ${tour}, popularite ${cursor.pop}` : `debut du tour ${tour}`);
+  }
+  const retiens = async (pop: number, id: number) => {
+    if (!REPRENDRE) return;
+    await db.execute({
+      sql: `INSERT INTO sondes_curseur (tranche, popularite, ani_id, tour, maj) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(tranche) DO UPDATE SET popularite = excluded.popularite, ani_id = excluded.ani_id, tour = excluded.tour, maj = excluded.maj`,
+      args: [CLE, pop, id, tour, Math.floor(Date.now() / 1000)],
+    });
+  };
   for (let done = 0; done < LIMIT; ) {
+    if (Date.now() > FIN) {
+      console.log("temps ecoule : la suite au prochain passage");
+      break;
+    }
     const size = Math.min(PAGE, LIMIT - done);
     let rows;
     if (!cursor) {
@@ -70,7 +103,12 @@ const PAGE = 200;
       if (rows.length < size)
         rows.push(...(await read(`${cols} WHERE popularity < ? ORDER BY popularity DESC, id DESC LIMIT ?`, [cursor.pop, size - rows.length])));
     }
-    if (!rows.length) break;
+    if (!rows.length) {
+      tour++;
+      await retiens(0, 0);
+      console.log("catalogue fini : le prochain passage repart du debut");
+      break;
+    }
     cursor = { pop: rows[rows.length - 1].pop, id: rows[rows.length - 1].id };
     done += rows.length;
 
@@ -95,6 +133,7 @@ const PAGE = 200;
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    await retiens(cursor.pop, cursor.id);
     console.log(`  ${done}/${LIMIT} — ${Math.round((Date.now() - t0) / 1000)} s — ${JSON.stringify(n)}`);
   }
   console.log(`fini en ${Math.round((Date.now() - t0) / 1000)} s : ${JSON.stringify(n)}`);

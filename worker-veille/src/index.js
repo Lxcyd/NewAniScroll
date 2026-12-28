@@ -64,6 +64,10 @@ export function dues(d, env = {}) {
   // garde de la fenetre de nuit. Quatre creneaux de secours.
   if (a(5, 2) || a(10, 5) || a(16, 2) || a(21, 5)) add("oped-lot.yml", "oped-lot", {}, true);
 
+  // La liste d'animes du lot, refaite le lundi apres la copie de nuit : nouveaux
+  // animes, nouveaux episodes, nouvelles adresses (tools/oped/fusionne-liste.mjs).
+  if (lundi && a(4, 5)) add("oped-base.yml", LECTEURS, { quoi: "liste" });
+
   // Veille des lecteurs par episode (v2, tools/sondes/veille.mts : 4 machines,
   // ~100 min, aucun appel au site). Toutes les 2 h de 05:40 a 23:40 : le
   // passage de 23:40 finit vers 01:30, rien ne deborde sur la copie de nuit.

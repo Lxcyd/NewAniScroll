@@ -52,7 +52,7 @@ const panneaux = (await db.execute(
   "SELECT slug, dossier, langue, anilist_fiche, nb_ep, nb_vivants, nb_morts FROM as_panneau",
 )).rows;
 const lignesMap = (await db.execute(
-  "SELECT ani_id, lang, status, slug, season_dir, ep_offset FROM player_map WHERE source = 'animesama'",
+  "SELECT ani_id, lang, status, slug, season_dir, ep_offset, note, checked_at FROM player_map WHERE source = 'animesama'",
 )).rows;
 const ligne = new Map(lignesMap.map((r) => [`${r.ani_id}:${r.lang}`, r]));
 
@@ -124,6 +124,27 @@ await chargerLot([...franchise.values()].flatMap((s) => [...s]));
 /* ── Attentes ─────────────────────────────────────────────────────────────── */
 const attentes = []; // {id, lang, slug, dossier, decalage, complet, etat, sert}
 let panneauxVivants = 0, panneauxAlignes = 0;
+/* NON RATTACHES (28/12/2026) : les panneaux vivants que l'alignement ne sait pas
+   placer. La parite les comptait sans les nommer. `servi` = une ligne de
+   player_map mene quand meme a ce panneau (le resolveur par titres l'a trouve) :
+   seuls les autres sont des trous pour le visiteur. */
+const nonRattaches = [];
+const servis = new Set(lignesMap
+  .filter((r) => r.status === "verified" || r.status === "heuristic")
+  .map((r) => `${sansVf(r.slug)}/${r.season_dir}/${r.lang}`));
+function raisonNonRattache(dossier, saisons, chaine, media) {
+  if (!media) return "id AniList de la fiche inconnu";
+  if (/hs/.test(dossier)) return "hors-serie";
+  if (/^film/.test(dossier)) return "film : compte different";
+  if (/^oav/.test(dossier)) return "OAV : compte different";
+  const rang = saisons.findIndex((s) => s.dossier === dossier);
+  if (rang < 0) return "dossier non numerote";
+  if (!chaine.length) return "pas de saison AniList";
+  const chezEux = saisons.reduce((a, s) => a + s.nbEp, 0);
+  const chezAniList = chaine.reduce((a, c) => a + (c.episodes || 0), 0);
+  if (saisons.length === 1 && saisons[0].nbEp < chezAniList) return "incomplet chez eux";
+  return chezEux > chezAniList ? "plus d'episodes chez eux" : "decoupage different";
+}
 for (const [slug, f] of fiches) {
   const dossiers = [...f.nbEp.keys()];
   const saisons = saisonsOrdonnees(dossiers).map((d) => ({ dossier: d, nbEp: f.nbEp.get(d) }));
@@ -142,7 +163,13 @@ for (const [slug, f] of fiches) {
   const dossiersAlignes = new Set(toutes.map((a) => a.dossier));
   for (const k of f.vivantes.keys()) {
     panneauxVivants++;
-    if (dossiersAlignes.has(k.split("/")[0])) panneauxAlignes++;
+    const [dossier, lang] = k.split("/");
+    if (dossiersAlignes.has(dossier)) { panneauxAlignes++; continue; }
+    nonRattaches.push({
+      slug, dossier, lang, id: f.id, nbEp: f.nbEp.get(dossier),
+      raison: raisonNonRattache(dossier, saisons, chaine, MEDIA.get(f.id)),
+      servi: servis.has(`${slug}/${dossier}/${lang}`),
+    });
   }
   for (const a of toutes) {
     const id = a.id;
@@ -155,6 +182,8 @@ for (const [slug, f] of fiches) {
         id, lang, slug, dossier: a.dossier, decalage: a.decalage, complet: a.complet,
         etat: exacte ? "servie" : servie ? "contredite" : "manquante",
         sert: servie ? `${r.slug}/${r.season_dir}+${r.ep_offset || 0}` : r ? r.status : "aucune ligne",
+        // Qui a ecrit la mauvaise ligne, et quand : c'est ce qui dit ou est la faute.
+        ecrite: r ? `${r.status}, ${r.note || "sans note"}, ${new Date(Number(r.checked_at) * 1000).toISOString().slice(0, 16)}` : "",
       });
     }
   }
@@ -217,9 +246,17 @@ const aCorriger = Number(args.corriger || 0);
 // Ordre TIRE AU SORT : sinon chaque nuit reprend les memes cas, dont les echecs.
 const aFaire = [...par("contredite"), ...par("manquante")].sort(() => Math.random() - 0.5).slice(0, aCorriger);
 const lignesRapport = [...par("contredite"), ...par("manquante")].slice(0, 200).map((a) =>
-  `| ${a.etat} | ${a.id} | ${a.lang} | ${a.slug}/${a.dossier}+${a.decalage} | ${a.sert} |`);
+  `| ${a.etat} | ${a.id} | ${a.lang} | ${a.slug}/${a.dossier}+${a.decalage} | ${a.sert} | ${a.ecrite} |`);
 lignesRapport.slice(0, 30).forEach((l) => console.log(l));
-const lignesUsurpees = usurpees.map((u) => `| ${u.franchise ? "usurpee ? (franchise)" : "usurpee"} | ${u.id} | ${u.lang} | (panneau de ${u.de}) | ${u.sert} |`);
+const parRaison = {};
+for (const x of nonRattaches) {
+  const c = (parRaison[x.raison] ||= { total: 0, servis: 0 });
+  c.total++; if (x.servi) c.servis++;
+}
+console.log(`non rattaches : ${JSON.stringify(parRaison)}`);
+// Le detail part en fichier (artefact du passage), pas dans le journal.
+if (args.trous) fs.writeFileSync(args.trous, JSON.stringify({ nonRattaches, sansId: [...new Set(panneaux.filter((p) => !p.anilist_fiche && p.nb_vivants > 0).map((p) => p.slug))] }));
+const lignesUsurpees = usurpees.map((u) => `| ${u.franchise ? "usurpee ? (franchise)" : "usurpee"} | ${u.id} | ${u.lang} | (panneau de ${u.de}) | ${u.sert} | |`);
 lignesUsurpees.slice(0, 30).forEach((l) => console.log(l));
 const aRetirer = usurpees.filter((u) => !u.franchise);
 
@@ -256,7 +293,7 @@ if (args.md) {
   fs.appendFileSync(args.md, [
     "## Parite anime-sama (lecteurs valides)", "", ...resume.flatMap((l) => [l, ""]),
     `Episodes dont tous les liens vidmoly sont morts chez eux : ${morts}`, "",
-    "| etat | id AniList | langue | attendu | sert aujourd'hui |", "| --- | --: | --- | --- | --- |",
+    "| etat | id AniList | langue | attendu | sert aujourd'hui | ligne ecrite |", "| --- | --: | --- | --- | --- | --- |",
     ...lignesRapport, ...lignesUsurpees, "",
   ].join("\n"));
 }

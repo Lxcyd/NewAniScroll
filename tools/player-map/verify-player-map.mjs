@@ -40,6 +40,7 @@
 import fs from "node:fs";
 import { createClient } from "@libsql/client";
 import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
+import { lireData } from "../../lib/db/animeData.mjs";
 
 await sortSiDejaFait("anime-sama-parite.yml");
 
@@ -384,6 +385,53 @@ for (let i = 0; i < aniIds.length; i += 500) {
   }
 }
 
+/* ── LA FICHE D'UN AUTRE ANIME (28/12/2026) ─────────────────────────────────
+   Le resolveur par titres rendait `verified` le panneau d'un autre anime de meme
+   longueur : 3D Kanojo, Kanojo mo Kanojo et une suite sur `rent-a-girlfriend`,
+   Hamatora sur `city-the-animation`. La copie d'anime-sama (as_panneau) dit quel
+   anime AniList chaque fiche affiche. On refuse un slug dont la fiche affiche un
+   AUTRE id quand cet anime, ou une de ses saisons d'avant, a SA fiche ailleurs.
+   Sans fiche a lui, on ne sait pas : rien ne change. */
+const ficheIds = new Map(); // slug -> ids AniList affiches
+const fichesDe = new Map(); // id AniList -> slugs
+if (!SEULE_SOURCE || SEULE_SOURCE === "animesama") {
+  try {
+    for (const r of (await db.execute("SELECT DISTINCT slug, anilist_fiche FROM as_panneau WHERE anilist_fiche IS NOT NULL")).rows) {
+      const s = String(r.slug), i = Number(r.anilist_fiche);
+      (ficheIds.get(s) || ficheIds.set(s, new Set()).get(s)).add(i);
+      (fichesDe.get(i) || fichesDe.set(i, new Set()).get(i)).add(s);
+    }
+  } catch (e) { console.log(`[verify] as_panneau illisible, pas de controle des fiches : ${e.message}`); }
+}
+const prequels = new Map(); // id -> ids PREQUEL
+async function famille(aniId) {
+  const vus = new Set([aniId]);
+  let bord = [aniId];
+  for (let saut = 0; saut < 8 && bord.length; saut++) {
+    const suite = [];
+    for (const id of bord) {
+      if (!prequels.has(id)) {
+        const r = (await db.execute({ sql: "SELECT data, br FROM anime WHERE id = ?", args: [id] })).rows[0];
+        const edges = (r && lireData(r.data, r.br)?.relations?.edges) || [];
+        prequels.set(id, edges.filter((e) => ["PREQUEL", "PARENT"].includes(e?.relationType)).map((e) => Number(e.node?.id)).filter(Boolean));
+      }
+      for (const p of prequels.get(id)) if (!vus.has(p)) { vus.add(p); suite.push(p); }
+    }
+    bord = suite;
+  }
+  return vus;
+}
+/** Le slug (sans -vf) de la fiche d'un AUTRE anime ? Rend la bonne fiche, ou null. */
+async function ficheVolee(aniId, slug) {
+  const s = String(slug || "").replace(/-vf$/, "");
+  const ids = ficheIds.get(s);
+  if (!ids || ids.has(aniId)) return null;
+  const f = await famille(aniId);
+  if ([...ids].some((i) => f.has(i))) return null;
+  for (const i of f) if (fichesDe.has(i)) return [...fichesDe.get(i)][0];
+  return null;
+}
+
 /* ── verification ───────────────────────────────────────────────────────── */
 async function inspect(aniId, source, lang) {
   const u = `${SITE}/api/v2/source/inspect?aniId=${aniId}&source=${source}&lang=${lang}`;
@@ -551,6 +599,13 @@ async function worker() {
       const v = inspections[lang].judged;
       if (!v) { tally["skipped:transient"] = (tally["skipped:transient"] || 0) + 1; continue; }
       const attendu = lireAttendu(PANNEAU_ATTENDU.get(`${g.aniId}:${lang}`));
+      if (!attendu && g.source === "animesama" && v.status === "verified") {
+        const bonne = await ficheVolee(g.aniId, v.slug);
+        if (bonne) {
+          console.log(`AUTRE ANIME ${g.aniId} ${lang} : ${v.slug} refuse (sa fiche est ${bonne})`);
+          Object.assign(v, { status: "broken", note: `verify:fiche-d-un-autre (${v.slug})`, slug: null, seasonDir: null, epOffset: 0, episodeCount: null });
+        }
+      }
       const sansVf = (s) => String(s || "").replace(/-vf$/, "");
       const va = g.source === "voiranime";
       /* voir-anime : la page VF a son propre slug (`-vf`), il se compare tel
