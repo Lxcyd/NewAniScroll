@@ -6,6 +6,15 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 28/12/2026 - Lumières d'ambiance : exactement les couleurs de la vidéo
+
+- Le bleu du ciel différait (Luc) : vidéo (124, 203, 237), lumière (97, 202, 235). Sur un écran annoncé P3, le tampon du moteur
+  reçoit la vidéo en sRGB mais se déclare `display-p3` : la conversion d'affichage sature la lumière. `ambilightEngine.ts` force
+  `ctxOptions.colorSpace = "srgb"` ; le moteur copié n'est pas modifié.
+- **Piège** : le rendu logiciel de Chrome headless ignore l'espace de couleur en WebGL, le défaut n'y paraît pas. Mesurer sur la
+  vraie carte (`--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist`) avec `color-gamut: p3` émulé :
+  (94, 206, 241) avant, (124, 203, 237) après.
+
 ## 2026-12-27 (2) — Télé : la vidéo n'attend plus le logo, sous-titres sur fond noir
 
 - **Logo** (`intro`, tele.js) : 2,5 s au moins + 0,7 s d'ouverture, alors que la vidéo jouait déjà dessous. Banc : parti 2 967 ms
