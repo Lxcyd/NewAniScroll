@@ -727,6 +727,22 @@ a {
 .vds-player .as-cover {
   border-radius: 0 !important;
 }
+/* LE NOIR DERRIERE LA VIDEO NE TOUCHE PAS LE BORD (28/12/2026, Luc : petit trait sombre
+   en haut et sur les cotes, vu sur une image blanche). Un lecteur pose entre deux pixels
+   voit son noir PUIS sa video coupes chacun a moitie au bord : le noir transparaissait.
+   Rogner davantage ne fait que deplacer le trait. Le noir (bandes) rentre de 3 px. */
+.vds-player:not([data-fullscreen], .as-trailer-player) [data-media-provider] {
+  background-color: transparent;
+  isolation: isolate;
+}
+.vds-player:not([data-fullscreen], .as-trailer-player) [data-media-provider]::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 10px;
+  background: #000;
+}
 .vds-player[data-started] .as-cover,
 .vds-player .as-cover-off {
   opacity: 0;

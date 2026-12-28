@@ -6,6 +6,12 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 28/12/2026 (3) - Plus de trait sombre au bord du lecteur
+
+- Sur une image blanche, un trait d'un pixel (238 au lieu de 250) suivait les bords. Le noir du conteneur et la vidéo sont lissés
+  séparément quand le lecteur tombe entre deux pixels. Rogner d'un pixel déplace le trait ; le noir rentre donc de 3 px sous la vidéo.
+- Reproduit puis vérifié sur une page d'essai (5 positions, échelles 1 et 1,25) : plus aucun pixel sombre.
+
 ## 28/12/2026 (2) - Plus de voile sur la vidéo quand les commandes s'affichent
 
 - Luc : au PC comme au doigt, l'image garde ses couleurs (mesuré : même pixel, commandes cachées ou montrées). Le dégradé venait de
