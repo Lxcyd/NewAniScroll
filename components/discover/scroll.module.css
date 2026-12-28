@@ -601,7 +601,7 @@
 /* Sits immediately left of the settings gear (gear: 32px wide at right:16px). */
 .undoBadge {
   position: absolute;
-  top: calc(72px + env(safe-area-inset-top));
+  top: calc(var(--as-nav-h) + 8px);
   right: 58px;
   z-index: 40;
   height: 32px;
@@ -656,7 +656,7 @@
 /* ========== SETTINGS GEAR (top-right, clears the fixed navbar) ========== */
 .swsetOpenBtn {
   position: absolute;
-  top: calc(72px + env(safe-area-inset-top));
+  top: calc(var(--as-nav-h) + 8px);
   right: 16px;
   z-index: 40;
   display: flex;
@@ -681,7 +681,7 @@
 /* "For You" recommendation button — sits left of the settings gear. */
 .forYouBtn {
   position: absolute;
-  top: calc(72px + env(safe-area-inset-top));
+  top: calc(var(--as-nav-h) + 8px);
   right: 56px;
   z-index: 40;
   display: flex;
@@ -1369,3 +1369,101 @@
 }
 /* Pulsation d'opacite : pas un mouvement, gardee sous `reduce`
    (vocabulaire de mouvement, styles/globals.css). */
+
+/* Telephone et tablette : la barre d'onglets du bas (60 px, styles/mobile.css)
+   recouvrait les boutons Infos et Regarder. La page s'arrete au-dessus. */
+@media (max-width: 1023px) {
+  .app {
+    height: calc(100dvh - var(--as-tab-h));
+  }
+  .contentWrapper {
+    padding-top: calc(var(--as-nav-h) + 8px);
+    padding-bottom: 20px;
+  }
+}
+/* Telephone couche : l'affiche a gauche, le texte a droite. Empiles, l'affiche
+   faisait 90 px et les boutons passaient sous la barre d'onglets. */
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+  .contentWrapper {
+    flex-direction: row;
+    align-items: center;
+    gap: 28px;
+    max-width: 720px;
+    padding: calc(var(--as-nav-h) + 12px) 24px 12px;
+  }
+  .app .swsetOpenBtn {
+    right: max(16px, env(safe-area-inset-right));
+  }
+  .app .forYouBtn {
+    right: calc(max(16px, env(safe-area-inset-right)) + 52px);
+  }
+  .app .undoBadge {
+    right: calc(max(16px, env(safe-area-inset-right)) + 108px);
+  }
+  .imageSection {
+    flex: 0 0 auto;
+    height: 100%;
+  }
+  .animeImage {
+    max-height: 100%;
+    max-width: none;
+    min-height: 0;
+  }
+  .infoSection {
+    flex: 1 1 0;
+    max-width: none;
+    padding-top: 0;
+    gap: 6px;
+  }
+  .title,
+  .titleLong,
+  .titleVeryLong {
+    font-size: 22px;
+    -webkit-line-clamp: 1;
+  }
+  .descriptionPreview {
+    -webkit-line-clamp: 2;
+  }
+  .actions {
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .swsetOpenBtn,
+  .forYouBtn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .forYouBtn {
+    right: 68px;
+  }
+  .undoBadge {
+    right: 124px;
+    height: 44px;
+  }
+  /* Telephone : l'un sous l'autre dans la marge, sans mordre sur l'affiche. */
+  @media (max-width: 639px) {
+    .forYouBtn {
+      top: calc(var(--as-nav-h) + 60px);
+      right: 16px;
+    }
+    .undoBadge {
+      right: 68px;
+    }
+  }
+  .actionInfo,
+  .actionWatch {
+    min-height: 46px;
+  }
+  .swsetZoneEdit {
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .swsetPickerItem {
+    min-height: 50px;
+    font-size: 15px;
+  }
+}

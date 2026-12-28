@@ -1,4 +1,5 @@
 import { Navbar } from "@/components/shared/NavBar";
+import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +10,7 @@ export default function RemovedPage() {
   return (
     <>
       <Navbar />
-      <div className="flex flex-col items-center justify-center h-dvh font-karla">
+      <div className="flex flex-col items-center justify-center h-dvh max-lg:min-h-[100dvh] max-lg:pb-[72px] max-lg:pt-20 font-karla">
         <div className="flex-col flex-center container space-y-2">
           <div className="h-24 w-24 lg:h-32 lg:w-32 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
@@ -23,7 +24,9 @@ export default function RemovedPage() {
             {t("removed.title")}
           </div>
           <p
-            className="hover:text-action text-zinc-500 cursor-pointer"
+            role="button"
+            tabIndex={0}
+            className="hover:text-action text-zinc-500 cursor-pointer max-lg:py-3"
             onClick={() => {
               setReadMore((prev) => !prev);
             }}
@@ -32,11 +35,14 @@ export default function RemovedPage() {
           </p>
           <p
             className={`opacity-0 ${
-              readMore ? "opacity-100" : ""
+              readMore ? "opacity-100" : "max-lg:hidden"
             } transition-all duration-200 p-2 bg-secondary rounded-md font-roboto text-sm lg:text-base text-zinc-300`}
           >
             {t("removed.explanation")}
           </p>
+          <Link href="/en" className="flex min-h-[48px] items-center rounded-xl bg-action px-6 font-bold text-white lg:hidden">
+            {t("common.backHome")}
+          </Link>
         </div>
       </div>
     </>

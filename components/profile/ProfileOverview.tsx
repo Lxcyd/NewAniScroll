@@ -1,3 +1,4 @@
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GridSkeleton } from "./TabSkeletons";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,7 @@ import {
   LIST_COLORS,
   STATUS_TO_LIST,
 } from "@/components/anime/v2/helpers";
+import { lastAired } from "@/lib/profile/aired";
 import { CUSTOM_PREFIX, customListNames } from "@/lib/profile/insights";
 import type { ActivityRow, WatchDays } from "@/lib/profile/activity";
 import type { ProgressEntry } from "@/lib/watch/progress";
@@ -83,6 +85,7 @@ import {
   sanitizeLayout,
   type GridItem,
 } from "@/lib/profile/grid";
+import { oublieCopie } from "@/lib/profile/copieProfil";
 import { setProfileLayout, useProfileLayout } from "@/lib/prefs/profileLayout";
 import {
   NO_WIDGETS,
@@ -534,7 +537,8 @@ export default function ProfileOverview({
              seul ne voyait que les pannes de réseau : une session expirée (401)
              ou une disposition refusée (400) repartait en silence, et le
              propriétaire ne l'apprenait qu'en revenant sur son profil. */
-          if (!r.ok) notify.error(t("profile.widgets.saveError"));
+          if (r.ok) oublieCopie();
+          else notify.error(t("profile.widgets.saveError"));
         })
         .catch(() => {
           /* Hors ligne : la grille est rangée à l'écran, le geste suivant
@@ -1050,7 +1054,7 @@ export default function ProfileOverview({
        diffusion, AniList donne le prochain à sortir : celui d'avant est le
        dernier regardable. « Reprendre » saute un anime dont on a tout vu. */
     for (const e of entries) {
-      const out = e.nextEpisode ? e.nextEpisode - 1 : null;
+      const out = e.nextEpisode ? lastAired(e, Date.now()) : null;
       map.set(e.mediaId, out != null ? Math.min(out, e.total ?? out) : e.total);
     }
     return map;
@@ -1133,7 +1137,8 @@ export default function ProfileOverview({
    */
   function widgetOptions(id: string): WidgetOption[] {
     const def = blockDef(id);
-    return blockOptions(id).map((o) => {
+    /* « Bulles au survol » : au doigt, un jour du calendrier ouvre un panneau. */
+    return blockOptions(id).filter((o) => o.key !== "calBubbles" || !isTouchUI()).map((o) => {
       const common = {
         key: o.key,
         label: t(`profile.widgets.options.${o.key}`),
@@ -1392,6 +1397,7 @@ export default function ProfileOverview({
             scores={blockOptionRange(id, "scores", saved(id))}
             unrated={optionOn(id, "unrated")}
             trailer={optionOn(id, "trailer")}
+            autoScroll={optionOn(id, "autoScroll")}
             editing={editing && isOwner}
           />
         );

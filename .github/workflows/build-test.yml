@@ -44,6 +44,19 @@ jobs:
         # dur ou si le registre est incoherent (cf. tools/checks/check-lecteurs.mjs).
         run: node tools/checks/check-lecteurs.mjs
 
+      - name: Garde-fou mobile (docs/mobile)
+        # Echoue sur une nouvelle fenetre hors du kit (elle doit monter du bas au
+        # doigt) ou un nouveau flou en direct, premiere cause de lag sur iPhone.
+        run: node tools/checks/check-mobile.mjs
+
+      - name: Un element, un fichier (docs/COMPOSANTS.md)
+        run: node tools/checks/check-composants.mjs
+
+      - name: Graphe des ecrans a jour (docs/mobile/SITE.md)
+        # Echoue si une page, une redirection ou un panneau n'est pas dans le
+        # graphe : un ecran oublie n'est jamais verifie sur mobile.
+        run: node tools/browser-check/site-map.mjs --check
+
       - name: Historique AniList protege (lib/list/protectHistory.ts)
         # Echoue si une ecriture automatique peut de nouveau remplacer une date
         # ou retrograder un Termine (cf. tools/checks/check-anilist-history.mjs).
@@ -53,6 +66,49 @@ jobs:
         # Echoue si une ouverture sans lecture peut de nouveau re-dater ou
         # faire reculer un point de reprise (cf. tools/checks/check-progress.mjs).
         run: node tools/checks/check-progress.mjs
+
+      - name: Carte des lecteurs (lib/db/carteLecteurs.ts)
+        # Echoue si une fausse absence peut de nouveau l'emporter sur une copie
+        # plus recente (cf. tools/checks/check-carte.ts).
+        run: npx --yes tsx tools/checks/check-carte.ts
+
+      - name: Dernier episode sorti (lib/profile/aired.ts)
+        # Echoue si « A jour » peut de nouveau s'afficher a cote de « Sortie »
+        # (cf. tools/checks/check-aired.ts).
+        run: npx --yes tsx tools/checks/check-aired.ts
+
+      - name: Memoire de l'accueil
+        run: npx --yes tsx tools/checks/check-accueil.ts
+      - name: Le doigt sur la barre du profil
+        run: npx --yes tsx tools/checks/check-doigt.ts
+      - name: Le profil garde sur le telephone
+        run: npx --yes tsx tools/checks/check-copie-profil.ts
+      - name: Ce que la cloche signale
+        run: npx --yes tsx tools/checks/check-notifs.ts
+
+      - name: L'envoi des rappels d'episode (lib/notifications/envoiRappels.ts)
+        run: npx --yes tsx tools/checks/check-rappels.ts && npx --yes tsx tools/checks/check-alertes.ts && node tools/checks/check-sw.mjs
+
+      - name: Synchronisation entre deux appareils (lib/list/cloudSync.ts)
+        # Echoue si une copie perimee peut de nouveau effacer l'ajout d'un autre
+        # appareil (cf. tools/checks/check-sync.ts).
+        run: npx --yes tsx tools/checks/check-sync.ts
+
+      - name: Lecteurs preferes et interdits (lib/prefs/lecteursPref.ts)
+        # La regle existe en trois copies : la page, la preparation, le script du <head>.
+        run: npx --yes tsx tools/checks/check-choix-lecteur.ts
+
+      - name: Profil, transport de la liste sans perte
+        run: npx --yes tsx tools/checks/check-pack.ts
+
+      - name: Langue des fichiers frembed
+        run: npx --yes tsx tools/checks/check-frembed-audio.ts
+
+      - name: Durees des episodes (tools/sondes/duree.mjs)
+        run: node tools/checks/check-durees.mjs
+
+      - name: Une panne ne vide pas la base (tools/sondes/credible.mjs)
+        run: node tools/checks/check-credible.mjs
 
       - name: Build the Next.js app
         env:

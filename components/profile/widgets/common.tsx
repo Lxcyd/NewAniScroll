@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState, startTransition } from "react";
 import { useEntranceReplay } from "@/lib/profile/useKeepAliveTabs";
 import { useTranslation } from "react-i18next";
 
@@ -52,6 +52,36 @@ export function useRowsEntrance(ref: RefObject<HTMLElement | null>, settled: str
     );
   }, [entered]);
   return entered;
+}
+
+/**
+ * UNE LONGUE BANDE RENDUE AU FIL DU DÉFILEMENT (19/12/2026, passe grosses
+ * listes). « En cours de visionnage » et la vitrine montaient TOUTES leurs
+ * cartes : 2 880 éléments pour 230 titres en cours, la moitié de la page, alors
+ * qu'une quinzaine se voit. On rend `FIRST` cartes, puis la suite par tranches
+ * quand `end` (posé après la dernière) approche du bord visible de `root`.
+ * En transition : un défilement n'attend jamais le rendu.
+ */
+const FIRST = 24;
+export function useGrowing(root: { current: HTMLElement | null }, total: number) {
+  const [limit, setLimit] = useState(FIRST);
+  const end = useRef<HTMLSpanElement>(null);
+  const more = limit < total;
+  useEffect(() => {
+    const el = end.current;
+    if (!more || !el || !root.current) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        startTransition(() => setLimit((n) => n + FIRST));
+      },
+      { root: root.current, rootMargin: "600px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, limit, root]);
+  return { limit, more, end };
 }
 
 /**

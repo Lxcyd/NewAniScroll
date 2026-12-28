@@ -6,6 +6,249 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 27/12/2026 - Menu du profil sur PC : verre, avec Nouveautés, Discord et Signaler
+
+- `MenuCompte` : la carte du visiteur, puis une ligne par lien (Luc, n° 20 parmi 20 mélanges). Les trois icônes quittent la
+  barre du haut ; la langue n'est plus que dans les paramètres (`LanguageToggle` supprimé).
+- Le fondu est sur l'élément flouté lui-même : une opacité sur un parent coupe son `backdrop-filter` jusqu'à la fin.
+- 28/12 : le verre des cartes du profil (flou 13 px), moins transparent (0,74 → 0,66 au lieu de 0,34 → 0,2 ; 0,48 → 0,36 ne se voyait pas), et `display: none` au doigt, même si le navigateur annonce un
+  survol (`pointer: coarse` ajouté à `TOUCH_MENU`) : `AccountSheet` y est le seul menu.
+
+## 27/12/2026 - « /my-list » supprimée
+
+- Adresse et page retirées (Luc). Avec un compte, c'était une vieille liste en double du profil. Sans compte, c'était le
+  seul endroit où voir son profil et sa liste : il vit maintenant à `/profile/me` (`MOI`, lib/profile/href.ts).
+- Lumières d'ambiance : les taches rondes deviennent un fond d'écran animé, des couleurs qui remplissent l'image et ondulent.
+- Des trous sombres ou gris y passaient (Luc) : une couleur presque noire, et turquoise + rouge qui donne du gris. Les
+  taches portent maintenant une place dans une gamme vive ; on mélange les places, jamais les couleurs.
+
+## 27/12/2026 (nuit) - Une seule fenêtre de réglages à la fois
+
+- Deux « i » ouverts à la suite se superposaient : le panneau de droite passe au-dessus du voile, donc rien n'empêchait
+  le second clic. `useUneSeule` ferme la précédente, pour les « i » comme pour Langues, Lecteurs ou une confirmation.
+- Délai avant l'aperçu au survol : 0,5 s pour tout le monde (Luc). Clé `aniscroll:preview:delay:v3` : les délais déjà
+  choisis, sur l'appareil ou dans le compte, ne sont plus lus.
+
+## 27/12/2026 - Lumières d'ambiance : une image inventée
+
+- Le combat de Frieren divulgâchait (Luc) : plus de vidéo ni de YouTube dans cette explication. Des taches de couleur
+  dessinées sur un canvas filent et rebondissent ; la lumière est ce même canvas, copié en 32×18 et flouté.
+
+## 27/12/2026 (nuit) - Lumières d'ambiance sur un combat, synchro lisible
+
+- **La scène chargeait deux fois** : Vidstack partait de zéro puis sautait au passage, avec une seconde vidéo pour la
+  lumière. Une iframe directe avec `start=`, montée tout de suite, préparée dès l'approche du « i ». La lumière vient des
+  couleurs du passage relevées d'avance (`aides/couleurs.ts`), donc elle suit aussi au téléphone.
+- **YouTube ne livre que 60 s aux navigateurs qu'il juge suspects** (mesuré en Chrome sans écran, arrêt net à 59,94 s) :
+  un extrait se choisit avant. Autre piège : une vidéo en pause se capture en noir.
+- Un nombre qui passe d'un site à l'autre se montre en trois temps : il monte, le « +1 » voyage, il monte là-bas.
+- « On » / « Off » en français aussi dans les scènes et leurs titres (Luc). Les phrases gardent « Éteint ».
+
+## 27/12/2026 - Les « i » montrent le vrai site
+
+- **Dix explications au lieu de treize** (qualité, économie et suites retirées). Les dessins en CSS faisaient « bidons »
+  (Luc) : chaque scène affiche les vrais composants, dessinés à 560 px (400 au doigt) puis réduits d'un bloc.
+- Composants ouverts pour ça, sans changer leur rendu : `DetailedList`, `CompactList`, `Row`, `Case`, `CorpsCarte`,
+  `TexteLecteur`, `Pastilles`, `EpisodeLists` (`demo`), `TrailerVidstack` (`demo`). Le flou passe par le contexte
+  `DemoSpoilers` : le réglage de la personne n'est pas touché.
+- **La « grille » de la fiche ne montre que des numéros**, rien à cacher : la scène des spoilers montre la liste compacte.
+- Extrait vidéo : la bande-annonce officielle par YouTube, rien d'hébergé. Une seule vidéo au doigt (deux faisaient
+  fermer la page à Safari).
+
+## 26/12/2026 (soir) - Parametres : curseurs sur une ligne, « i », sommaire juste
+
+- **Le sommaire disait AniList dans Compte** : l'`IntersectionObserver` ne signale que ce qui change. En remontant, la
+  section d'avant était déjà dans la bande, rien ne la rallumait. Calcul des positions à chaque défilement à la place.
+- **Curseurs** : texte, rail et case sur une ligne, unité dans la case, réglé par `@container` (`.as-ligne`).
+- **`flex-auto` dans `Choix`** corrigeait le débordement mais rendait les cases inégales. Grille à colonnes égales,
+  même largeur partout, et « Pas encore vus » devient « Non vus ».
+- **13 petits « i »** (`Aide`), dessins en CSS chargés à l'ouverture.
+- **La mise en pause des inactifs ne se faisait jamais à l'ouverture du site sans synchro AniList** (retour anticipé dans
+  `_app`). Trouvé en écrivant son explication, corrigé.
+
+## 2026-12-26 — Paramètres, retouches de Luc
+
+- Dix sections : AniList sous Compte (son logo en icône), Langue et Apparence séparées, Badges à part (une animation sur
+  le site n'est pas une notification). « Qui voit mon profil » dans la carte du compte. Appareils repliés sous une flèche.
+- **« Pause quand tu quittes l'onglet » retiré** : jugé inutile. Ne pas le remettre.
+- **Classer les lecteurs « ne marchait pas »** : poignées bloquées tant qu'« Auto » était allumé, et mon banc l'éteignait
+  avant de tirer. **Leçon** : essayer depuis l'état d'office. Geste du gestionnaire de listes sorti dans `useTri`.
+- Débordement des choix : `flex-1` donnait la même largeur à « Tous » et « Pas encore vus » (`flex-auto`), et `max-sm:`
+  regarde l'écran, pas le panneau de droite (`flex-wrap`).
+- **Sortie d'un épisode** : deux interrupteurs, « sort » et « sort en VF », rangés dans les anciennes clés. La VF guette
+  aussi « À voir » : une carte à la toute première VF (`vfNees`), relue une fois par jour.
+
+## 2026-12-26 — Paramètres : 11 sections → 8, une seule logique
+
+- Luc : « la même logique partout ». Interrupteur + options = `Groupe` ; éteint, les options sont bloquées (`disabled`
+  et `inert`), jamais cachées. Curseurs tous pareils, sur le modèle des filtres du profil.
+- `Reglages.tsx` (1 650 lignes) découpé : une section par fichier, lignes dans `Lignes.tsx` (`check-composants` y veille).
+- Le pourcentage « compte comme vu » reste hors du groupe d'à côté : l'historique et la télé s'en servent aussi.
+- Une fenêtre ouverte depuis les paramètres passe par `<Fenetres>` : le panneau de droite la couperait sinon.
+
+## 2026-12-26 — Recherche : langues et affiches cassées ; formats courts, spoilers « pas encore vus »
+
+- **Affiches cassées** : AniList répond sans autorisation CORS à une image chargée normalement, et sans `Vary`. Le
+  navigateur garde cette copie 31 jours ; le service worker la redemandait en CORS et échouait. Donc cassé seulement pour
+  les animés déjà vus. `cache: "reload"` dans la règle `affiches-liste`. **Leçon** : toute règle du service worker qui
+  demande en CORS une image aussi affichée par la page a ce piège
+  (`affiches-vues` et `bannieres-vues`, posées le même jour, l'avaient) ; `check-sw.mjs` le refuse.
+- **Langues** : « VOSTFR », « VF », ou les deux, seulement ce que nos copies de lecteurs contiennent, sinon rien. Plus de
+  « Sub » nulle part. Une requête par recherche (`langues?ids=`, 16 au plus), gardée 6 h dans Redis : la cloche s'en sert
+  pour la VF, 24 h l'auraient trop retardée.
+- **Formats courts** (< 15 min) cachés du programme sur demande ; durée inconnue : gardé. Clé Redis `new_schedule:v2`.
+
+## 2026-12-26 — Paramètres : grand ménage
+
+Luc : trop de réglages inutiles, et des boutons de mise au point. Ne pas les remettre.
+
+- **Partis** : export du compte (`?export=1` aussi), fiches en pop-up (toujours en pop-up), démarrer en sourdine, se
+  placer sur l'épisode en cours (toujours), l'interrupteur des langues (seul l'ordre reste), les mesures des lecteurs,
+  tous les essais de notifications, « Installer l'app », le diagnostic iPhone et son journal.
+- **Une ancienne valeur « coupé » n'est plus lue**, sauf `aniscroll:serverPerf:enabled` : qui avait refusé l'envoi des
+  mesures ne doit pas recommencer à en envoyer. Le classement mesuré continue pour les autres.
+- **L'ordre des langues existe en trois copies** : `langPref.ts`, et deux fois dans `earlySource.ts` (dont un script en
+  ligne). Les changer ensemble, sinon le préchargement vise un autre lecteur que la page.
+- **« Annoncer les badges »** remplace « Animation ». Éteint, `announce()` ne met rien en file : badge obtenu, rien à
+  l'écran, rien de rejoué en rallumant.
+
+## 2026-12-26 — Fiche : les titres des blocs sont là d'office
+
+Luc : Relations, Synopsis, Tags… arrivaient après la page, en animation, « Détails » non. Animation `.as-blur-h2` et
+`useBlurReveal` supprimés. Ne pas la remettre.
+
+## 2026-12-25 — Fiche : les titres des blocs avaient disparu (Chrome 159)
+
+`.as-blur-h2` partait avec `clip-path: inset(0 100% 0 0)`. Chrome récent compte cette découpe dans la surface vue par
+l'IntersectionObserver : ratio 0, sous le seuil de 0,1, donc `data-revealed` jamais posé. Avant l'animation, seule
+l'opacité cache le titre. **Ne jamais observer un élément découpé par son propre `clip-path`.**
+
+## 2026-12-23 — Fiche : nouvelle palette (fond #0e0e16), PC et mobile
+
+Luc : reprendre les fonds, box et couleurs secondaires de son autre site (s00295653.github.io/AniScroll),
+garder le rose. Essayée d'abord sur une page de test (`/en/lab/palette`, supprimée), puis passée ici.
+`#0e0e16` deviendra le fond de TOUT le site, plus tard : accueil, réglages, lecture et profil gardent le leur.
+
+- **Une seule source** : `.fiche` (components/anime/v2/styles.module.css). À poser aussi sur ce que la fiche
+  ouvre hors d'elle (panneaux, plein écran). `.tokens` n'a pas bougé : la page de lecture l'emprunte.
+- La fiche mobile écrivait ses couleurs en dur : elle lit maintenant les variables. Le trait de la barre
+  d'onglets reste en dur dans `MTabs` (chantier mobile en cours), couvert par `.fiche :global(.as-fiche-tabs)`.
+- Le graphe en plein écran et la fenêtre OP/ED du PC n'avaient aucune variable : ils portent `.fiche`.
+- **Piège** : une page qui rend la fiche avec `pageProps.info` à la racine est adoptée par la pop-up
+  (`PageCloseButton`), qui la remplace. L'essai a d'abord montré l'ancienne palette pour cette raison.
+
+## 2026-12-20 — Profil : les widgets du bas attendent qu'on approche
+
+Accord de Luc. `WidgetGrid` montait les blocs visibles puis TOUS les autres, un par image. La suite
+dépend maintenant du défilement : un demi-écran d'avance au repos, un écran et demi dès que la page
+bouge, toujours un bloc par image. Cartes, titres et hauteurs sont là d'emblée : rien ne bouge.
+
+- Au repos : 5 blocs sur 12 montés sur PC, 3 sur 12 sur mobile. Jusqu'en bas en 1 s : au pire un bloc
+  visible vide 58 ms (PC, local), 0 sur mobile.
+- En réorganisation, tout monte comme avant (on voit la grille entière).
+- **Mesuré sur dev** (mobile, CPU ×4, médianes) : à 695 titres, blocage 1,6-1,8 → 0,6-0,7 s, fin du
+  travail 5,2-5,4 → 2,1-2,7 s, éléments 2 388 → 1 183. À 3 475 titres, 1,8 → 0,6 s et 5,3 → 2,3 s.
+  Le poids de la liste ne se voit plus à l'ouverture.
+- **Méthode** : témoin = le MÊME build, `IntersectionObserver` forcé à une marge énorme pour nos
+  blocs, en alternance. Rejouer la page d'un ancien build ne marche pas (fichiers partis, 0 ms).
+- **Piège** : le code des blocs (`preloadBlocks`) reste chargé d'avance, sinon le premier défilement
+  attendrait le réseau.
+
+## 2026-12-19 — Profil : les grosses listes ne coûtent plus au chargement
+
+Luc : « optimise énormément le chargement du profil, beaucoup de gens ont beaucoup d'anime ».
+Le serveur n'était pas en cause (~260 ms) : le navigateur montait tout.
+
+- **« En cours » et la vitrine** (`useGrowing`, widgets/common.tsx) : 24 cartes, puis la suite par
+  tranches au défilement, en transition. Compteurs et glissements calculés sur la liste entière ;
+  une carte rendue par le défilement n'est pas une nouvelle venue (ni fondu ni dépliage).
+- **Transport v3** (`packEntries`) : colonnes transposées, titre double écrit une fois, id ôté de
+  l'adresse de la couverture. 66,9 → 55,4 Ko compressés pour 695 titres, sans perte
+  (`tools/checks/check-pack.ts`). `profile_digest` reste en v1 : la prod le lit.
+- Vérifié en local à 695 et 3 475 titres : toutes les cartes arrivent, sans doublon.
+- **Mesuré sur dev** (mobile, CPU ×4, médianes de 3) : à 3 475 titres, blocage 2,8 → 1,9 s, fin du
+  travail 7,3 → 6,1 s, éléments 5 161 → 2 591. À 695 titres, blocage INCHANGÉ (1,7 s) : il vient de
+  la page elle-même (tous les widgets montés, calculs de style et de mise en page), pas de la liste.
+  Onglet Badges : 1,8 → 2,2 s au même banc, artefact probable : le 20/12, le même build donne tantôt
+  0,06 s, tantôt ~1,9 s (une tâche tardive tombe dans cet onglet ou dans le suivant).
+- **Piège** : en défilement automatique la vitrine doit rendre tout (elle boucle) : couper sur
+  `more`, pas sur `limit`.
+
+## 2026-12-19 — Accueil : l'image du carrousel reste fixe et s'assombrit au défilement
+
+Luc : le même effet que la bannière de la fiche. Mêmes classes (`as-hero-fixe`, `as-hero-voile`,
+`as-calque-barre`), au compositeur, PC seulement (mobile et Firefox inchangés).
+
+- Le fond de la diapo est sorti dans `HeroFond` (pages/en/index.tsx), peint deux fois : sous les
+  rangées (`-z-10`, conteneur en `isolate`) et dans le calque fixe sous la barre transparente.
+- **Sous une fiche ouverte**, la fenêtre défile pour la fiche : l'image aurait sauté pendant le fondu
+  d'ouverture et de fermeture. `FicheSheet` pose `data-fige` et `--as-fige-y` sur `#__next`, le CSS
+  en déduit la position et l'ombre (même courbe que `as-hero-voile` : changer l'une = changer l'autre).
+- **Rangées** : les dégradés pleins sous les flèches faisaient une bande sur l'image. Retirés, le
+  masque `as-fade-x` fait déjà le bord.
+- **Piège, en local seulement** : fermer « Nouveautés » arrête l'avance automatique du carrousel
+  (déjà le cas avant ce changement ; dev.aniscroll.com tourne). Ne pas le chercher dans le héros.
+
+## 2026-12-19 — Fiche : lumières de la bande-annonce rallumées à la bonne couleur, bannière fondue plus doucement
+
+- **Lumières** (Luc : « elles reviennent de la mauvaise couleur, celle du thumbnail ») : éteindre le
+  réglage démontait `TrailerGlow`, donc sa copie YouTube. Au rallumage la vignette éclairait la vidéo
+  le temps du rechargement. La copie reste maintenant montée, en pause et cachée (prop `allume`), et
+  le halo ne revient qu'une fois son horloge ANNONCÉE à moins de 0,3 s de celle du lecteur. Mesuré en
+  local : retour après ~0,3 s en lecture, immédiat en pause, vignette jamais remontrée. Réglage allumé
+  en pleine lecture pour la première fois : rien avant que la copie soit calée (non testé).
+- **Bannière** (Luc : « transition encore plus smooth ») : la rampe finissait à pleine pente, on voyait
+  où l'image s'arrêtait. Courbe en S et image jusqu'à 460 px (360 avant), contenu inchangé. Pas plus
+  haut : une bannière AniList fait 1900×400. `lib/images/heroFade.ts`, partagé par le Hero, le calque
+  sous la barre et le squelette. Fiche mobile inchangée.
+
+## 2026-12-19 — Accueil : retour instantané et visible d'abord
+
+Luc : « elle est très longue, surtout pour charger les images, et quand on y revient elle se recharge ».
+
+- **Retour** (`lib/home/homeStore.ts`) : props, listes AniList, « Ajouts récents », diapo et rangées
+  gardés dans l'onglet, puis remis au routeur sur `routeChangeStart` (`installHomeReturn`). Tout est
+  dans le PREMIER rendu : c'est la hauteur fausse qui faisait tomber Retour 750 à 990 px trop bas.
+  Props 30 min, listes 5 min, relues dès qu'une entrée change. Copie légère en `localStorage`
+  (`aniscroll.home`) pour F5, effacée à la déconnexion.
+- **Piège** : marquer la copie « à jour » au DÉPART de la requête perdait la réponse si la page
+  était remontée entre-temps. Un numéro de version, posé à l'arrivée (`modifs()`).
+- **Sans survol, plus de** bannières d'aperçus (1,45 Mo) ni de lecteur YouTube. Cartes cachées à
+  droite : après `load`, rangée à moins de 200 px (au lieu de 1 200).
+- **Mobile** : l'image principale, demandée à 0,35 s, finissait à 4,4 s : une trentaine de fichiers
+  de fond partaient à l'hydratation. Ils attendent `apresChargement()`. La fenêtre de connexion était
+  chargée fermée, sur toutes les pages : `dynamic` ne suffit pas, il faut `useMountedOnce`.
+
+| dev, médianes | avant | après |
+| --- | --: | --: |
+| Retour : position | 750 px d'écart | exacte |
+| Retour : requêtes de données | 2 (3 avec un compte) | 0 |
+| Mobile 4G lente, LCP | 4,7 s | 3,1 s |
+| PC, poids | 7,9 Mo | 5,6 Mo |
+
+- **Non tenu** : PC visé à 3,5 Mo. Restent 1,5 Mo d'affiches qu'AniList ne sert qu'en PNG (wsrv bloque
+  son domaine) et 0,76 Mo de vidéo des nouveautés, à la première visite seulement.
+- Outils : `tools/browser-check/retour-accueil.mjs` (connecte / modifie / panne),
+  `tools/checks/check-accueil.ts` (build-test), `lourdes` et `avant` dans `perf-measure.mjs`.
+
+## 2026-12-15 — La bannière de la fiche clignotait au retour du lecteur
+
+Luc : bouton retour du lecteur → la grande image du haut de la fiche « s'enlève et réapparaît ». Filmé sur dev (`tools/browser-check/retour-fiche.mjs`, une visite : fiche → Regarder → retour, écran image par image et opacité des grandes images) : l'animation venait de la `<img>` elle-même, opacité 1 → 0 en 200 ms puis 1 d'un coup.
+
+- Cause : le fondu d'arrivée du site (`lib/ui/imageFade.ts`, 07/12) appelait `img.animate([{ opacity: 0 }])`. Une image-clé seule est l'**arrivée** de l'animation, pas le départ : toute image retenue par le fondu s'affichait, s'effaçait, puis revenait. Ça touchait tout le site depuis le 07/12, pas que la fiche. Correctif : `offset: 0`.
+- Et la bannière n'aurait pas dû passer par le fondu : elle est en cache. Mais une image en `srcset` n'est jamais `complete` à son insertion (la taille se choisit après). L'outil garde maintenant les adresses déjà peintes dans l'onglet (`seen`) et ne retient plus celles-là.
+- Vérifié sur dev après déploiement (L'Attaque des Titans, One Piece) : bannière et affiche à opacité 1 dès la première image de la fiche, aucun creux.
+- Pas touché : le logo du titre (clearart) rejoue son entrée en fondu au retour (`MM_FADE_UP_CSS` du Hero), c'est voulu.
+
+## 2026-12-14 — « Sortie » et « À JOUR » sur la même carte
+
+Widget « En cours de visionnage » : bandeau « Sortie », et « À JOUR » à droite alors que l'épisode n'était pas vu. La liste du profil vient d'une copie (jusqu'à 24 h) : `nextAiringEpisode` y reste celui d'avant la sortie. Le bandeau lisait l'heure, mais « À JOUR » et « N restants » comptaient toujours `nextEpisode - 1`.
+
+- `lastAired(e, now)` (lib/profile/aired.ts) : heure passée = épisode sorti. Utilisé par le widget, « Reprendre » (qui taisait l'épisode du jour) et « ép. X / Y+ » de Ma liste. Contrôle : `tools/checks/check-aired.ts`, dans build-test.
+- Épisode sorti et déjà vu : « À JOUR » seul, sans bandeau (le suivant n'est pas encore connu).
+- « Sortie » s'affiche à l'heure pile, plus une minute avant.
+- Vérifié en local, horloge du navigateur avancée de 8 jours, cartes normales et petites.
+
 ## 2026-12-07 — Transitions partout et fluidité (docs/FLUIDITE-PLAN.md)
 
 Luc : « des transitions partout, le site ne fait pas propre ». Phases 0 à 4 du plan faites

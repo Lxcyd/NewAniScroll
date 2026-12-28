@@ -1,4 +1,4 @@
-import { coverUrl, type CoverImage } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl, type CoverImage } from "@/lib/images/cover";
 import { Key, useEffect, useRef, useState } from "react";
 import { useShowAdult } from "@/lib/prefs/adultPrefs";
 import Skeleton from "react-loading-skeleton";
@@ -22,7 +22,10 @@ import {
   yearOptions,
 } from "@/components/search/selection";
 import InputSelect from "@/components/search/dropdown/inputSelect";
-import { Cog6ToothIcon, TrashIcon } from "@heroicons/react/20/solid";
+import { AdjustmentsHorizontalIcon, Cog6ToothIcon, TrashIcon } from "@heroicons/react/20/solid";
+import { formatLabel, optionLabel, statusLabel } from "@/lib/i18n/mediaLabel";
+import TouchFilters from "@/components/search/TouchFilters";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import useDebounce from "@/lib/hooks/useDebounce";
 import { Navbar } from "@/components/shared/NavBar";
 import SearchByImage, {
@@ -36,6 +39,7 @@ import { previewAnchor } from "@/lib/preview/anchor";
 import { useTranslation } from "react-i18next";
 import { useInfiniteScroll } from "@/lib/hooks/useInfiniteScroll";
 import { advanceSearchQuery } from "@/lib/graphql/query";
+import { getCurrentSeason } from "@/lib/utils/getTimes";
 import {
   advanceSearchVars,
   type AniAdvanceSearch,
@@ -66,8 +70,11 @@ export async function getServerSideProps(context: any) {
   }
 
   if (season) {
+    /* `season=current` : la rangee « Saison en cours » de l'accueil. */
+    const wanted =
+      season.toLowerCase() === "current" ? getCurrentSeason() : season;
     getSeason = seasonOptions.find(
-      (i) => i.value.toLowerCase() === season.toLowerCase()
+      (i) => i.value.toLowerCase() === wanted.toLowerCase()
     );
     if (!year) {
       const now = new Date().getFullYear();
@@ -215,6 +222,16 @@ export default function Card({
   }, [query]);
 
   const [isVisible, setIsVisible] = useState(false);
+  /* Au doigt (iPad couche compris) : les filtres en panneau, pas en listes. */
+  const touch = useTouchUI();
+  const picked = [
+    ...(Array.isArray(genre) ? genre : []).filter(Boolean).map((g: any) => ({ o: g, off: () => setGenre(genre.filter((x: any) => x?.value !== g.value)) })),
+    ...[
+      [format, setFormat],
+      [season, setSeason],
+      [year, setYear],
+    ].filter(([v]) => v).map(([v, set]) => ({ o: v, off: () => set(undefined) })),
+  ];
 
   const showAdult = useShowAdult();
   const [page, setPage] = useState(1);
@@ -224,14 +241,14 @@ export default function Card({
   // over the answer to "naruto".
   const requestSeq = useRef(0);
 
-  async function advance() {
+  async function advance(p = page) {
     const seq = ++requestSeq.current;
     setLoading(true);
     const args = {
       search: debounceSearch as string | undefined,
       type: type?.value,
       genres: genre,
-      page: page,
+      page: p,
       sort: sort?.value,
       format: format?.value,
       season: season?.value,
@@ -260,7 +277,7 @@ export default function Card({
     if (data?.media?.length === 0) {
       setNextPage(false);
       setLoading(false);
-    } else if (data !== null && page > 1) {
+    } else if (data !== null && p > 1) {
       setData((prevData: any) => {
         return [...(prevData ?? []), ...data?.media];
       });
@@ -277,9 +294,10 @@ export default function Card({
     setData(null);
     setPage(1);
     setNextPage(true);
-    if (page === 1) {
-      advance();
-    }
+    /* Toujours la page 1, meme si on avait defile : `page` vaut encore 2 ou
+       plus ici, et l'effet de la page ci-dessous ne demande jamais la page 1.
+       Sans ca, la liste videe restait vide. */
+    advance(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     debounceSearch,
@@ -396,10 +414,10 @@ export default function Card({
         shrink={true}
         paddingY="py-1 lg:py-3"
       />
-      <main className="w-screen min-h-screen z-40 py-14 lg:py-24">
+      <main className="w-screen min-h-screen z-40 py-14 max-lg:pt-[4.5rem] lg:py-24">
         <div className="max-w-screen-xl flex flex-col gap-3 mx-auto">
-          <div className="w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
-            <div className="hidden lg:flex items-end w-full gap-5 z-50">
+          <div className="as-rech-haut w-full flex justify-between items-end gap-2 my-3 lg:gap-10 px-5 xl:px-0 relative">
+            <div className={touch ? "hidden" : "as-rech-filtres hidden lg:flex items-end w-full gap-5 z-50"}>
               <InputSelect
                 inputRef={inputRef}
                 data={mediaType}
@@ -412,7 +430,7 @@ export default function Card({
               />
               {filterControls}
             </div>
-            <div className="w-full lg:hidden">
+            <div className={touch ? "w-full min-w-0" : "w-full lg:hidden"}>
               <InputSelect
                 inputRef={inputRef}
                 data={mediaType}
@@ -427,21 +445,53 @@ export default function Card({
 
             <div className="flex gap-2">
               <div
-                className="lg:hidden py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
+                role="button"
+                aria-label={t("search.filters")}
+                className={`${touch ? "" : "lg:hidden "}as-touch-44 relative py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group`}
                 onClick={handleVisible}
               >
-                <Cog6ToothIcon className="w-5 h-5" />
+                {touch && picked.length ? <span className="as-list-ib-badge">{picked.length}</span> : null}
+                {touch ? <AdjustmentsHorizontalIcon className="w-5 h-5" /> : <Cog6ToothIcon className="w-5 h-5" />}
               </div>
               <SearchByImage setMedia={setData} setData={setImageSearch} />
               <div
-                className="py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group"
+                role="button"
+                aria-label={t("listMenu.reset")}
+                className={`${touch && !picked.length && !search && !imageSearch ? "hidden " : ""}as-touch-44 py-2 px-2 bg-secondary rounded flex justify-center items-center cursor-pointer hover:bg-opacity-75 transition-[opacity,background-color] duration-100 group`}
                 onClick={trash}
               >
                 <TrashIcon className="w-5 h-5" />
               </div>
             </div>
           </div>
-          {isVisible && (
+          {touch && picked.length ? (
+            <div className="as-chips as-chips-row px-5 xl:px-0">
+              {picked.map(({ o, off }: any) => (
+                <button key={`${o.type}:${o.value}`} type="button" aria-pressed className="as-chip" onClick={off} aria-label={`${optionLabel(t, o)} ✕`}>
+                  {optionLabel(t, o)} <span aria-hidden>✕</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {touch ? (
+            <TouchFilters
+              open={isVisible}
+              onClose={() => setIsVisible(false)}
+              value={{ genre, format, season, year }}
+              onApply={(f) => {
+                setGenre(f.genre ?? undefined);
+                setFormat(f.format ?? undefined);
+                setSeason(f.season ?? undefined);
+                setYear(f.year ?? undefined);
+              }}
+              formats={index === 0 ? animeFormatOptions : mangaFormatOptions}
+              seasons={seasonOptions}
+              years={[...yearOptions].reverse()}
+              genres={genreOptions}
+              tags={tagsOption}
+            />
+          ) : null}
+          {isVisible && !touch && (
             <div className="lg:hidden w-full flex justify-center z-40">
               <div className="grid grid-cols-2 grid-rows-2 place-items-center w-full px-5 z-30 gap-4">
                 {filterControls}
@@ -454,7 +504,7 @@ export default function Card({
               key="card-keys"
               className={`${
                 imageSearch ? "hidden" : ""
-              } grid pt-3 px-5 xl:px-0 xxs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-6 justify-items-center grid-cols-2 w-screen xl:w-auto xl:gap-7 gap-5 gap-y-10`}
+              } as-rech-grille grid pt-3 px-5 xl:px-0 xxs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-6 justify-items-center grid-cols-2 w-screen xl:w-auto xl:gap-7 gap-5 gap-y-10`}
             >
               {loading
                 ? ""
@@ -510,15 +560,16 @@ export default function Card({
                             paddingTop: "145%", // 2:3 aspect ratio (3/2 * 100%)
                           }}
                         >
-                          <Image
-                            className="object-cover"
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            className="absolute inset-0 h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                            srcSet={cardSrcSet(anime.coverImage as CoverImage)}
                             /* Taille carte (230 px, comme CatalogGrid) au lieu de
                                l'extraLarge (20/11) : ~4x moins d'octets par vignette. */
-                            src={coverUrl(anime.coverImage as CoverImage, "card") || anime.coverImage.extraLarge}
+                            src={coverUrl(anime.coverImage as CoverImage, "card") || (anime.coverImage.extraLarge as string)}
                             alt={pickTitle(anime.title, titlePref)}
-                            sizes="(min-width: 808px) 50vw, 100vw"
-                            quality={100}
-                            fill
                           />
                         </Link>
                         <Link
@@ -539,11 +590,23 @@ export default function Card({
                           </h1>
                         </Link>
                         <h2 className="font-outfit xl:text-[15px] text-[11px] font-light pt-2 text-[#8B8B8B]">
-                          {anime.format || <p>-</p>} &#183;{" "}
-                          {anime.status || <p>-</p>} &#183;{" "}
-                          {anime.episodes
-                            ? `${anime.episodes || "N/A"} Episodes`
-                            : `${anime.chapters || "N/A"} Chapters`}
+                          {[
+                            formatLabel(anime.format),
+                            statusLabel(t, anime.status),
+                            anime.episodes
+                              ? t("search.episodes", { count: anime.episodes })
+                              : anime.chapters
+                                ? t("search.chapters", { count: anime.chapters })
+                                : "",
+                          ]
+                            .map((x, i, l) => !x ? null : (
+                              /* Trois colonnes au telephone : l'etat « Termine » part,
+                                 sinon la ligne finissait sur un point orphelin. */
+                              <span key={i} className={`as-rech-titre whitespace-nowrap ${i === 1 && l[2] ? "max-sm:hidden" : ""}`}>
+                                {l.slice(0, i).some(Boolean) ? " \u00b7 " : ""}
+                                {x}
+                              </span>
+                            ))}
                         </h2>
                       </div>
                     );
@@ -565,8 +628,8 @@ export default function Card({
                         />
                       </div>
                       <div>
-                        <h1 className="font-outfit w-[320px] font-bold xl:text-base text-[15px] pt-4 line-clamp-2">
-                          <Skeleton width={120} height={26} />
+                        <h1 className="font-outfit w-[320px] max-lg:w-full font-bold xl:text-base text-[15px] pt-4 line-clamp-2">
+                          <Skeleton className="max-lg:!w-4/5" width={120} height={26} />
                         </h1>
                       </div>
                     </div>

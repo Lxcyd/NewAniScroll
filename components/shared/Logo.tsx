@@ -41,7 +41,7 @@ export default function Logo({
       {/* nav-chrome-dim: recoloured when the navbar sits on light artwork
           (styles/globals.css) — white/40 is invisible on a white banner.
           Inert everywhere else the logo is used. */}
-      <span className="nav-chrome-dim text-xs font-karla font-medium tracking-wider uppercase text-white/40">
+      <span className="as-logo-beta nav-chrome-dim text-xs font-karla font-medium tracking-wider uppercase text-white/40">
         Beta
       </span>
     </Link>

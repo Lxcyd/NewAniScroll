@@ -406,141 +406,6 @@ html.as-vt-commit .as-route-skeleton {
   100% { transform: scale(1); }
 }
 
-/* Hide ALL scrollbars site-wide (vertical + horizontal) while keeping the
-   scroll behavior intact. Targets:
-   - WebKit (Chrome / Edge / Safari) via ::-webkit-scrollbar
-   - Firefox via `scrollbar-width: none`
-   - IE / legacy Edge via `-ms-overflow-style: none`
-   Applied to html, body, and every descendant so nested scrollable panels
-   (subtitle picker, mobile carousels, etc.) are clean too. Scroll itself
-   still works — wheel, touchpad, keyboard, programmatic — only the visible
-   track/thumb chrome is suppressed. */
-html,
-body,
-*::-webkit-scrollbar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-*::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-/* Barre verticale des menus et panneaux (souris seulement) : fine et pale au
-   repos, plus visible quand la souris entre dans le panneau, rose quand on la
-   tient. 12 px de zone de prise pour 4 px dessines (bordure transparente),
-   poignee de 40 px minimum, decollee des coins arrondis par la marge du rail.
-   height: 0 garde les barres horizontales (carrousels) cachees. La page
-   elle-meme reste sans barre : html/body portent `scrollbar-width: none`, qui
-   l'emporte sur ::-webkit-scrollbar depuis Chrome 121. Firefox inchange. */
-@media (hover: hover) and (pointer: fine) {
-  *::-webkit-scrollbar {
-    display: block;
-    width: 12px;
-    height: 0;
-  }
-  *::-webkit-scrollbar-track {
-    background: transparent;
-    margin: 10px 0;
-  }
-  *::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 99px;
-    min-height: 40px;
-    border: 4px solid transparent;
-    background-clip: padding-box;
-  }
-  *:hover::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.26);
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-thumb:hover {
-    border-width: 3px;
-    background: rgba(255, 255, 255, 0.42);
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-thumb:active {
-    border-width: 3px;
-    background: #e8456b;
-    background-clip: padding-box;
-  }
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-}
-
-/* La barre de la page collée au contenu (components/PageScrollbar.tsx).
-   Le rail fait 16 px de large (zone de survol et de prise), la poignée en
-   dessine 6 ; invisible tant qu'on ne défile pas et qu'on ne le survole pas. */
-.as-page-rail {
-  position: fixed;
-  /* Centrée entre le bord de l'écran et les cartes flottantes du coin
-     (`fixed right-6`, 24 px) : milieu de la poignée à 12 px du bord. */
-  right: 4px;
-  z-index: 40;
-  width: 16px;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-.as-page-rail[data-on] {
-  opacity: 1;
-}.as-page-thumb {
-  position: absolute;
-  top: 0;
-  left: 5px;
-  width: 6px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.3);
-  cursor: grab;
-  transition: left 0.15s ease, width 0.15s ease, background-color 0.15s ease;
-}
-.as-page-rail:hover .as-page-thumb,
-.as-page-rail[data-drag] .as-page-thumb {
-  left: 4px;
-  width: 8px;
-  background: rgba(255, 255, 255, 0.5);
-}
-.as-page-rail[data-drag] .as-page-thumb {
-  background: rgba(255, 255, 255, 0.62);
-  cursor: grabbing;
-}
-
-/* Exception: the fullscreen score-grid pan canvas WANTS a visible scrollbar so
-   it's obvious you can scroll/drag through a long franchise. Re-enable a slim,
-   themed track/thumb here, overriding the site-wide hide above.
-
-   `.as-scroller` est le meme habillage, ouvert a qui en a besoin ailleurs (la
-   frise des annees du profil). Meme regle et pas une copie : deux barres qui se
-   ressemblent « presque » se remarquent plus qu'une barre partagee. */
-.score-pan-scroller,
-.as-scroller {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-}
-.score-pan-scroller::-webkit-scrollbar,
-.as-scroller::-webkit-scrollbar {
-  display: block;
-  width: 11px;
-  height: 11px;
-}
-.score-pan-scroller::-webkit-scrollbar-thumb,
-.as-scroller::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-.score-pan-scroller::-webkit-scrollbar-thumb:hover,
-.as-scroller::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.38);
-  background-clip: padding-box;
-}
-.score-pan-scroller::-webkit-scrollbar-corner,
-.as-scroller::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
 /* ── Panneau d'episodes du lecteur ────────────────────────────────────
    Ce qui reste ici est ce que Tailwind ne sait pas exprimer : une regle de
    keyframes, et un pseudo-element. Tout l'habillage de la barre d'outils est
@@ -856,6 +721,148 @@ a {
   opacity: 0;
 }
 
+/* La premiere image preparee par la fiche (components/watch/primary/
+   PremiereImage) : elle couvre l'attente, puis s'efface sur la meme image,
+   peinte par la video. Pas de roue par-dessus : elle porte la sienne. */
+.as-premiere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.12s linear;
+}
+.as-premiere-off {
+  opacity: 0;
+}
+
+/* LA PREMIERE IMAGE ARRIVE EN FONDU (15/12/2026, Luc : « la premiere image
+   apparait sans animation »). Deux chemins la posaient d'un coup : la video
+   cachee de la fiche, reprise par le lecteur avec son image deja peinte
+   (lib/watch/videoGardee), et l'image preparee (PremiereImage). Le voile noir
+   n'avait pas de fondu a faire : il naissait deja efface. Un fondu a l'ENTREE
+   de l'element, depuis le noir du lecteur, comme celui du voile (0,25 s).
+   Une video montee noire (chemin ordinaire) le fait sous le voile : invisible.
+   Garde sous reduced-motion : un fondu n'est pas un mouvement.
+   0,5 s et une courbe douce (Luc, meme jour : 0,25 s ease-out « un poil
+   rapide » — l'ease-out faisait l'essentiel dans les premieres 50 ms). */
+@keyframes as-apparait {
+  from {
+    opacity: 0;
+  }
+}
+.vds-player [data-media-provider] video,
+.as-premiere.as-apparait {
+  animation: as-apparait 0.5s cubic-bezier(0.4, 0, 0.6, 1);
+}
+/* LA BANNIERE DE LA FICHE NE BOUGE PAS (15/12/2026, Luc) : l'image descend
+   exactement de ce que la page monte (elle parait fixe), le contenu passe
+   dessus, et un voile noir l'assombrit. Pilote par le defilement de la PAGE
+   (`root` : la pop-up fait defiler la fenetre elle aussi ; `nearest` prendrait
+   <body>, conteneur de defilement inerte a cause de son overflow-x). Le Hero
+   decoupe le calque a sa boite (components/anime/v2/Hero.tsx). Pas de garde
+   reduced-motion : rien ne bouge a l'ecran, c'est l'inverse d'un mouvement. */
+.as-hero-voile {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-0, #060609);
+  opacity: 0;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .as-hero-fixe {
+    animation: as-hero-fixe linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 2000px;
+    will-change: transform;
+  }
+  @keyframes as-hero-fixe {
+    from { transform: translateY(0); }
+    to { transform: translateY(2000px); }
+  }
+  .as-hero-voile {
+    animation: as-hero-voile linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 600px;
+  }
+  /* Noir COMPLET a 600 px (Luc, 15/12 : a 0,88 l'image restait « un poil trop
+     longtemps », puis le fondu du bas du calque remontait sur elle comme un
+     voile) : l'image s'eteint d'un bloc bien avant que ce bord n'arrive
+     (calque de 1600 px, fondu sur ses 400 derniers : il atteint l'image
+     vers 840 px de defilement). */
+  @keyframes as-hero-voile {
+    0% { opacity: 0; }
+    60% { opacity: 0.88; }
+    100% { opacity: 1; }
+  }
+}
+/* LE CONTENU S'EFFACE SOUS LA BARRE (16/12/2026, Luc ;
+   components/anime/v2/CalqueBarre.tsx). Sur la fiche, la barre reste
+   transparente ; sous elle, un calque fixe repeint le haut de la banniere et
+   s'efface vers le bas (courbe douce, pas de bord). Au-dessus du contenu de la
+   fiche (z-index auto), sous la barre (9999), la croix du panneau (9991) et la
+   visionneuse d'Artworks (100). Seulement si le voile suit le defilement. */
+.as-calque-barre {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  html.as-nav-fondu .as-navbar {
+    background-color: transparent !important;
+  }
+  .as-calque-barre {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 160px;
+    overflow: hidden;
+    z-index: 40;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 56px, rgba(0,0,0,.94) 68px, rgba(0,0,0,.8) 82px, rgba(0,0,0,.6) 96px, rgba(0,0,0,.4) 110px, rgba(0,0,0,.22) 124px, rgba(0,0,0,.09) 140px, transparent 160px);
+    mask-image: linear-gradient(180deg, #000 0, #000 56px, rgba(0,0,0,.94) 68px, rgba(0,0,0,.8) 82px, rgba(0,0,0,.6) 96px, rgba(0,0,0,.4) 110px, rgba(0,0,0,.22) 124px, rgba(0,0,0,.09) 140px, transparent 160px);
+  }
+}
+/* L'ACCUEIL (19/12/2026, Luc : le meme effet sur l'image du carrousel ;
+   pages/en/index.tsx). Le voile prend la couleur de CETTE page. PC seulement,
+   comme sur la fiche. Sous une fiche ouverte, la fenetre defile pour la fiche
+   et l'accueil est fige a `--as-fige-y` (components/fiche/FicheSheet) : l'image
+   garde la position et l'ombre de ce defilement-la, sinon elle sauterait
+   pendant le fondu d'ouverture et de fermeture. */
+.as-hero-accueil .as-hero-voile {
+  background: #0c0d10;
+}
+@media (max-width: 1023px) {
+  .as-hero-accueil,
+  .as-hero-accueil .as-hero-voile {
+    animation: none;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 1024px) {
+    :is(#__next, .as-page)[data-fige] .as-hero-fixe.as-hero-accueil {
+      animation: none;
+      transform: translateY(calc(min(var(--as-fige-y), 2000) * 1px));
+    }
+    /* La meme courbe que as-hero-voile : 0,88 a 360 px, 1 a 600 px. */
+    :is(#__next, .as-page)[data-fige] .as-hero-accueil .as-hero-voile {
+      animation: none;
+      opacity: min(var(--as-fige-y) * 0.88 / 360, 0.7 + var(--as-fige-y) * 0.0005, 1);
+    }
+  }
+}
+/* Les boutons d'action du haut de fiche (liste, favori, file, partager)
+   floutent la banniere derriere eux, comme les plaques du profil
+   (15/12/2026, Luc : 13 px). Seulement les boutons de premier niveau : pas
+   ce qu'ils ouvriraient. */
+.as-hero-actions > button,
+.as-hero-actions > div > button {
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
+}
+.as-image-couvre .vds-buffering-indicator {
+  display: none;
+}
+
 /* La vignette elle-meme, dans ce calque. `cover` comme la video. Effacee tant
    que la premiere frame n'est pas PROUVEE vide : sous elle, c'est le fond noir
    qu'on voit — l'attente est noire, comme demande. */
@@ -900,8 +907,159 @@ a {
    which can't see our mode — the screen is taken on <html> so an episode change
    can't drop it — so it would read "Enter fullscreen" while fullscreen. Kept in
    the DOM (not unmounted) because the observer anchors our host on it. */
-.vds-player .vds-fullscreen-button {
+.vds-player:not(.as-trailer-player) .vds-fullscreen-button {
   display: none !important;
+}
+
+/* ── Bande-annonce de la fiche (TrailerVidstack, 16/12/2026) ───────────────
+   L'iframe YouTube montee ×200 puis reduite : son interface (titre, logo,
+   bouton) est dessinee en PIXELS et disparait a la reduction, la video garde
+   le cadre. Meme procede que l'apercu au survol (TrailerStage, SCALE).
+   `--as-yt-zoom` (>= 1) agrandit encore pour rogner les bandes noires
+   incrustees, centre. Remplace le `height: 1000%` de Vidstack. */
+.as-trailer-player [data-media-provider] {
+  overflow: hidden;
+}
+.as-trailer-player iframe.vds-youtube {
+  position: absolute;
+  aspect-ratio: auto;
+  width: calc(20000% * var(--as-yt-zoom, 1)) !important;
+  height: calc(20000% * var(--as-yt-zoom, 1)) !important;
+  left: calc((1 - var(--as-yt-zoom, 1)) * 50%);
+  top: calc((1 - var(--as-yt-zoom, 1)) * 50%);
+  transform: scale(0.005);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* AU DOIGT : la methode du PC, au facteur que ce telephone supporte (`--as-yt-fois`,
+   lib/player/trailerSobre). L'iframe nait a sa taille et n'en change pas en lecture.
+   TROIS FOIS PLUS HAUTE que la video, qui y reste centree : le voile gris de YouTube couvre
+   la moitie haute de SON cadre, a ×200 comme a ×5 ; il n'en reste ici que la fin, presque
+   transparente. Le titre et la barre sont dehors aussi. */
+@media (hover: none) and (pointer: coarse) {
+  .as-trailer-player {
+    --as-yt-fois: 9;
+    --as-yt-haut: 3;
+  }
+  .as-trailer-player iframe.vds-youtube {
+    width: calc(100% * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
+    height: calc(100% * var(--as-yt-haut) * var(--as-yt-fois) * var(--as-yt-zoom, 1)) !important;
+    left: 50%;
+    top: 50%;
+    /* 1 % de debord : l'arrondi laissait un pixel noir au bas de la video, une
+       ligne nette au-dessus de la lumiere. */
+    transform: scale(calc(1.01 / var(--as-yt-fois))) translate(-50%, -50%);
+  }
+  /* Les pourcentages ne suivent pas `zoom` : c'est la page DANS l'iframe qui se croit `fois`
+     plus grande. */
+  .as-trailer-zoom iframe.vds-youtube {
+    width: calc(101% * var(--as-yt-zoom, 1)) !important;
+    height: calc(101% * var(--as-yt-haut) * var(--as-yt-zoom, 1)) !important;
+    zoom: calc(1 / var(--as-yt-fois));
+    transform: translate(-50%, -50%);
+  }
+  /* DEPART ALLEGE (24/12/2026) : tant que la vignette couvre la video, Safari ne voit de
+     l'iframe qu'un timbre. Il ne dessine que ce qui est visible : l'habillage de YouTube,
+     agrandi autant que l'iframe, ne lui coute presque rien pendant le chargement. `clip` et
+     pas `clip-path` : un masque ne reduit pas ce que WebKit dessine. Pas zero : une video
+     muette hors de vue ne part pas. */
+  .as-trailer-fente {
+    clip: rect(90px, 200px, 110px, 170px);
+    isolation: isolate; /* nos commandes restent sous la vignette */
+  }
+  /* Le doigt doit toucher YouTube : taille normale, la seule ou il l'accepte, et
+     toujours sous notre vignette (`.as-trailer-ecran`, TrailerTile). */
+  .as-trailer-direct iframe.vds-youtube {
+    width: calc(100% * var(--as-yt-zoom, 1)) !important;
+    height: calc(300% * var(--as-yt-zoom, 1)) !important;
+    left: calc((1 - var(--as-yt-zoom, 1)) * 50%);
+    top: calc(50% - 150% * var(--as-yt-zoom, 1));
+    transform: none;
+  }
+}
+/* Le titre est en haut a gauche (comme YouTube) : pas une seconde fois dans
+   la barre du bas. */
+.as-trailer-player .vds-chapter-title {
+  /* Cache mais garde sa place : c'est lui qui pousse parametres et plein
+     ecran a droite de la barre (display:none les ramenait a gauche). */
+  visibility: hidden;
+}
+/* Le titre, en haut a gauche comme YouTube, sans fond (le flou derriere a
+   ete retire le 16/12/2026, Luc) : une ombre portee le garde lisible. */
+.as-trailer-titre {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  max-width: calc(100% - 120px);
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.as-trailer-titre--on,
+.as-trailer-player[data-controls] .as-trailer-titre,
+.as-trailer-player[data-paused] .as-trailer-titre {
+  opacity: 1;
+}
+.as-trailer-titre span {
+  display: block;
+  position: relative;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* La vignette de la bande-annonce s'efface quand la video joue VRAIMENT
+   (TrailerTile) : le meme fondu que la premiere image de la page de lecture
+   (`as-apparait` : 0,5 s, courbe douce), garde sous reduced-motion (un fondu
+   n'est pas un mouvement). */
+.as-trailer-cover {
+  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1);
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-trailer-cover {
+    transition-duration: 0.15s;
+  }
+}
+/* La vignette ne change pas au survol (17/12/2026, Luc) : la fiche eclaircit
+   tous ses boutons survoles (`.root button:hover`, anime/v2/styles.module.css),
+   et la vignette EST un bouton. */
+.as-trailer-cover:hover {
+  filter: none !important;
+}
+.as-trailer-cover-off {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Le bouton play grossit un peu SOUS LA SOURIS, lui seul (17/12/2026, Luc) ;
+   au clic il disparait d'un coup (TrailerTile), donc pas d'etat appuye. */
+.as-trailer-play {
+  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.as-trailer-play:hover {
+  transform: scale(1.05);
+}
+/* Les coins de la bande-annonce sont decoupes par le MASQUE de son cadre
+   (TrailerTile, COINS_MASK — methode du 28/10/2026) : pas de seconde decoupe
+   par le clip-path generique de `.vds-player`, dont le lissage propre
+   laissait des pixels noirs aux coins (17/12/2026). */
+.as-trailer-player {
+  clip-path: none !important;
+  --video-border-radius: 0px;
+  border-radius: 0 !important;
+}
+/* La ligne « Lumieres d'ambiance » portee dans le menu des parametres :
+   pleine largeur comme les autres, cachee quand un sous-menu est ouvert. */
+.vds-settings-menu-items > .as-ambient-item {
+  display: block;
+  width: 100%;
+}
+.vds-settings-menu-items:has(> .vds-menu[data-open]) > .as-ambient-item {
+  display: none;
 }
 .vds-player [data-checked],
 .vds-player [data-selected] {
@@ -1387,10 +1545,6 @@ button {
   top: -100%;
 }
 
-.cust-scroll {
-  @apply scrollbar-thin scrollbar-thumb-white/10 scrollbar-thumb-rounded;
-  /* scrollbar-gutter: stable; */
-}
 
 .chapter-button {
   @apply h-auto w-20 scale-100 rounded-full border-[1px] text-center md:w-40 md:scale-90 md:rounded-3xl md:border-2 md:p-3 md:text-2xl;
@@ -2613,16 +2767,16 @@ html.as-scene-docked .as-scene-split::after {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 4px;
-  height: 56px;
+  width: 6px;
+  height: 76px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.24);
   transform: translate(-50%, -50%);
   transition: background-color 0.15s ease, height 0.2s ease;
 }
 .as-scene-split:hover::after,
 html.as-scene-resizing .as-scene-split::after {
-  height: 96px;
+  height: 116px;
   background: var(--brand-primary, #e94560);
 }
 /* Pendant qu'on tire : le cadre et le menu suivent le pointeur sans délai,
@@ -2928,7 +3082,7 @@ html.as-scene-leave .as-navbar {
 }
 /* Et elle s'efface dès qu'on entre en édition, au lieu de rester visible
    pendant tout le recul. */
-html.as-scene-nav-hidden .as-navbar {
+html.as-scene-nav-hidden :is(.as-navbar, .as-tabbar) {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
@@ -3602,6 +3756,34 @@ html.as-dragging .as-nudge {
   max-width: 0;
   margin-right: 0;
 }
+
+/* LA VITRINE EN DÉFILEMENT AUTOMATIQUE (09/12/2026, Luc ; FavoritesBlock).
+   Un affichage, plus une liste : rien n'y répond au pointeur, et la bande ne
+   défile plus à la main. Les DEUX bords sont estompés en permanence, puisque
+   des affiches entrent à droite et sortent à gauche sans arrêt — `!important`
+   l'emporte sur les valeurs que useEdgeFade écrit en style en ligne.
+   La piste porte deux copies de la liste et glisse d'une copie (-50 %) : un
+   `transform`, donc le compositeur seul, jamais du JS image par image.
+   PAS coupée sous `prefers-reduced-motion` : c'est un réglage que le
+   propriétaire allume exprès, et le Chrome de Luc répond `reduce` — sous la
+   règle générale il ne l'aurait jamais vue tourner. */
+.as-fav-auto {
+  --as-fade-l: 1 !important;
+  --as-fade-r: 1 !important;
+  overflow: hidden !important;
+  pointer-events: none;
+}
+.as-fav-marquee {
+  animation-name: as-fav-marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes as-fav-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
 .as-fav-card.is-enter {
   transform: translateY(8px) scale(0.94);
 }
@@ -3617,53 +3799,119 @@ html.as-dragging .as-nudge {
    Chrome de Luc répond `reduce`, et il ne voyait donc jamais les cartes
    changer quand il choisissait une autre liste.) */
 
-/* LE DOUBLE CURSEUR des reglages de widget (composant Range dans
-   components/profile/WidgetSettings.tsx).
+/* Les lignes des parametres (components/settings/Lignes.tsx) se reglent sur LEUR largeur : le panneau
+   de droite descend a 400 px sur un grand ecran. */
+.as-ligne {
+  container-type: inline-size;
+}
+.as-choix {
+  width: 272px;
+}
+.as-ligne-curseur {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding: 10px 0;
+}
+@container (max-width: 480px) {
+  .as-ligne-choix,
+  .as-ligne-choix .as-choix {
+    width: 100%;
+  }
+  .as-ligne-curseur {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .as-ligne-rail {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
+/* LE CURSEUR DU SITE (components/shared/Curseur.tsx), a une ou deux poignees : le dessin des filtres
+   de « Ma liste », partout (26/12/2026, Luc). `--p` : la taille de la poignee, lue aussi par le
+   composant, qui arrete le remplissage en son centre.
 
-   Deux <input type="range"> occupent exactement la meme boite, l'un sur
-   l'autre, au-dessus d'un rail peint en HTML. La regle qui fait tout marcher est
-   `pointer-events: none` sur l'input et `auto` sur son seul pouce : sans elle,
-   l'input du dessus recevrait tous les clics sur toute la largeur et la borne
-   basse serait injoignable. Les pistes natives sont rendues transparentes — ce
-   qu'on voit est le rail HTML, qui sait peindre le segment retenu. */
+   A deux poignees, deux <input type="range"> occupent la meme boite : `pointer-events: none` sur
+   l'input et `auto` sur son seul pouce, sinon celui du dessus prend tous les clics. */
+.as-range {
+  --p: 15px;
+}
+@media (pointer: coarse) {
+  .as-range {
+    --p: 24px;
+  }
+}
+.as-range-rail,
+.as-range-plein {
+  position: absolute;
+  top: 50%;
+  height: 5px;
+  transform: translateY(-50%);
+  border-radius: 99px;
+  pointer-events: none;
+}
+.as-range-rail {
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.14);
+}
+.as-range > .as-range-plein {
+  left: 0;
+  background: var(--brand-primary, #e94560);
+}
 .as-range input[type="range"] {
   position: absolute;
-  inset: 0;
+  inset: -8px 0;
   width: 100%;
-  height: 100%;
+  height: 32px;
   margin: 0;
   background: none;
   pointer-events: none;
   -webkit-appearance: none;
   appearance: none;
-}
-.as-range input[type="range"]:focus {
   outline: none;
+}
+.as-range input[type="range"]::-webkit-slider-runnable-track {
+  height: 32px;
+  background: none;
+}
+.as-range input[type="range"]::-moz-range-track {
+  background: none;
 }
 .as-range input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  pointer-events: auto;
-  width: 13px;
-  height: 13px;
+  box-sizing: border-box;
+  width: var(--p);
+  height: var(--p);
+  margin-top: calc((32px - var(--p)) / 2);
   border-radius: 50%;
   background: #fff;
   border: 2px solid var(--brand-primary, #e94560);
-  cursor: grab;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  pointer-events: auto;
+  transition: transform 0.15s;
+}
+/* Il grossit seulement, sans anneau autour (20/11/2026, Luc). */
+.as-range input[type="range"]:not(:disabled)::-webkit-slider-thumb:hover,
+.as-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.as-range input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: default;
 }
 .as-range input[type="range"]::-moz-range-thumb {
-  pointer-events: auto;
-  width: 13px;
-  height: 13px;
+  box-sizing: border-box;
+  width: var(--p);
+  height: var(--p);
   border-radius: 50%;
   background: #fff;
   border: 2px solid var(--brand-primary, #e94560);
-  cursor: grab;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-}
-.as-range input[type="range"]::-moz-range-track {
-  background: transparent;
+  cursor: grab;
+  pointer-events: auto;
 }
 
 /* Le menu deroulant des listes, resserre. Memes classes que l'editeur de liste
@@ -4489,35 +4737,6 @@ html.as-dragging .as-nudge {
   }
 }
 
-/* LA BARRE DE DEFILEMENT D'UN WIDGET, reprise de la page d'info.
-
-   Les barres sont cachees partout sur le site (cf. plus haut) ; la grille des
-   notes en fait deja l'exception, parce qu'il faut y voir qu'on peut se
-   deplacer. Un widget qui deborde est exactement le meme cas, donc le meme
-   habillage — juste plus fin, 8 px au lieu de 11, la carte etant petite. */
-.as-widget-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-}
-.as-widget-scroll::-webkit-scrollbar {
-  display: block;
-  width: 8px;
-  height: 8px;
-}
-.as-widget-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-.as-widget-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.38);
-  background-clip: padding-box;
-}
-.as-widget-scroll::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
 /* ══════════════════════════════════════════════════════════════════════════
    BADGES — jetons, constellations, et la notification d'achievement.
 
@@ -4668,15 +4887,6 @@ html.as-dragging .as-nudge {
    vers un coin au moment ou il n'y a plus rien a y voir, et le geste raconte
    « ca s'en va » au lieu de « ca se range ». La pastille des non-vus reste :
    elle n'a jamais eu besoin du vol pour exister.) */
-
-/* L'arrivée quand l'interrupteur « animation » est éteint : le badge est
-   toujours annoncé, avec son nom et sa condition, mais il se pose au lieu de
-   tomber. Un fondu et six pixels — assez pour qu'on remarque l'apparition,
-   trop peu pour qu'on parle d'une fête. */
-@keyframes asAchPlain {
-  0% { transform: translateY(-6px); opacity: 0; }
-  100% { transform: translateY(0); opacity: 1; }
-}
 
 /* ── LA PLUIE DE CONFETTIS — mythique seulement ────────────────────────────
    `translate3d` plutôt que `translate` : la couche compte quarante-six éléments
@@ -5872,7 +6082,6 @@ body.as-sticky-page { overflow-x: clip; }
   display: flex; flex-direction: column; gap: 1px;
   background: #1c1c2a; border: 1px solid rgba(255,255,255,.1);
   box-shadow: 0 8px 24px rgba(0,0,0,.5);
-  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
 }
 .as-list-opt {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 7px;
@@ -6017,7 +6226,7 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-head.has-pills .as-sfp-hl { min-height: 30px; }
 .as-sfp-activewrap { flex: 1; min-width: 0; margin: 3px 10px 0; height: 24px; overflow: hidden; transition: height .3s cubic-bezier(.22,1,.36,1); }
 .as-sfp-active { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px; }
-.as-sfp-active.is-open { max-height: 160px; overflow-y: auto; scrollbar-width: thin; }
+.as-sfp-active.is-open { max-height: 160px; overflow-y: auto; }
 /* Même pastille que les filtres inactifs du panneau (20/11/2026, Luc) : gris
    au repos, teinté rose au survol, pas de contour après un clic. */
 .as-sfp-more { flex: none; display: inline-flex; align-items: center; height: 24px; line-height: 1; padding: 0 10px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.6); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
@@ -6028,7 +6237,7 @@ body.as-sticky-page { overflow-x: clip; }
    (padding 4/6 au lieu de 5/5), la croix reste au milieu de la pastille. */
 .as-sfp-active .as-sfp-chip { padding: 4px 10px 6px; font-size: 12px; box-shadow: none; }
 .as-sfp-active .as-sfp-chip svg { opacity: .7; transform: translateY(1px); }
-.as-sfp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 4px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.as-sfp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 4px; }
 .as-sfp-sec { padding: 14px 18px 12px; }
 .as-sfp-sec.is-tight { padding: 5px 18px; }
 /* Année · Ma note · Épisodes : un bloc unique, un trait entre les catégories (20/11). */
@@ -6055,18 +6264,6 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-dual { display: flex; align-items: center; gap: 10px; }
 .as-sfp-num { width: 58px; flex: none; padding: 6px 4px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 12px; font-weight: 700; text-align: center; outline: none; font-variant-numeric: tabular-nums; }
 .as-sfp-num:focus { border-color: rgba(233,69,96,.55); background: rgba(233,69,96,.08); }
-.as-sfp-slider { flex: 1; position: relative; height: 32px; min-width: 0; cursor: pointer; }
-.as-sfp-track { position: absolute; left: 11px; right: 11px; top: 50%; transform: translateY(-50%); height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); pointer-events: none; }
-.as-sfp-fill { position: absolute; top: 50%; transform: translateY(-50%); height: 5px; border-radius: 3px; background: var(--brand-primary, #E94560); box-shadow: 0 0 6px rgba(233,69,96,.35); pointer-events: none; }
-.as-sfp-range { position: absolute; inset: 0; width: 100%; height: 32px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; outline: none; }
-.as-sfp-range::-webkit-slider-runnable-track { background: none; height: 32px; }
-.as-sfp-range::-moz-range-track { background: none; }
-.as-sfp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: 5px; border-radius: 50%; background: #fff; border: 2.5px solid var(--brand-primary, #E94560); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; pointer-events: all; transition: transform .15s, box-shadow .15s; }
-/* Sans anneau rose autour du curseur (20/11/2026, Luc) : il grossit seulement,
-   au survol comme au clavier. */
-.as-sfp-range::-webkit-slider-thumb:hover { transform: scale(1.15); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
-.as-sfp-range::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2.5px solid var(--brand-primary, #E94560); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; pointer-events: all; }
-.as-sfp-range:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
 .as-sfp-dds { padding: 8px 0 6px; }
 /* Les dépliants Genres / Studio / Tags : le dessin de la référence
    (sort-filter-popup.css de l'ancienne AniScroll, 12/11/2026). Ouvert, l'en-tête
@@ -6105,7 +6302,7 @@ body.as-sticky-page { overflow-x: clip; }
 .as-sfp-dds-search input::placeholder { color: rgba(255,255,255,.35); }
 .as-sfp-dds-search button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: rgba(255,255,255,.5); }
 .as-sfp-dds-search button:hover { color: #fff; background: rgba(255,255,255,.1); }
-.as-sfp-ddscroll { contain: layout paint; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.as-sfp-ddscroll { contain: layout paint; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
 .as-sfp-ddscroll .as-sfp-chip { max-width: 100%; }
 .as-sfp-chipn { font-size: 10.5px; font-weight: 700; opacity: .45; font-variant-numeric: tabular-nums; }
 /* Les pastilles compactes (21/11/2026, Luc, proposition 02). Un peu plus
@@ -6168,7 +6365,7 @@ body.as-sticky-page { overflow-x: clip; }
 .as-lm-slider { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px; background: rgba(255,255,255,.12); transition: transform .22s cubic-bezier(.22,1,.36,1); }
 .as-lm-tabs button { position: relative; z-index: 1; padding: 7px 8px; border-radius: 9px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.4); transition: color .15s; }
 .as-lm-tabs button[aria-selected="true"] { color: #fff; }
-.as-lm-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; touch-action: pan-y; }
+.as-lm-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; display: flex; flex-direction: column; gap: 7px; touch-action: pan-y; }
 .as-lm-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 8px; border-radius: 12px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); transition: border-color .15s, background .15s, opacity .15s; }
 .as-lm-item { transition: transform .2s cubic-bezier(.22,1,.36,1); will-change: transform; }
 .as-lm-row.is-dragging { border-color: rgba(233,69,96,.55); background: #22202c; box-shadow: 0 12px 28px rgba(0,0,0,.5); cursor: grabbing; }
@@ -6368,10 +6565,9 @@ body.as-sticky-page { overflow-x: clip; }
    (hauteur posée par ListManager). flex 0 1 auto : sous le max-height de la
    feuille, le corps rétrécit encore et défile. */
 .as-lm-body { flex: 0 1 auto; min-height: 0; display: block; overflow-x: hidden; }
-.as-lm-body.is-sized { transition: height .32s cubic-bezier(.22,1,.36,1), scrollbar-color .3s ease; }
-/* Pendant que la hauteur glisse : ni défilement ni barre. Ensuite la barre
-   revient en fondu (scrollbar-color part du transparent). */
-.as-lm-body.is-resizing { overflow-y: hidden; scrollbar-color: transparent transparent; }
+.as-lm-body.is-sized { transition: height .32s cubic-bezier(.22,1,.36,1); }
+/* Pendant que la hauteur glisse : ni défilement ni barre (sa place reste, styles/scrollbar.css). */
+.as-lm-body.is-resizing { overflow-y: hidden; }
 .as-lm-pane { display: flex; flex-direction: column; gap: 7px; }
 .as-lm-pane.from-right { animation: as-lm-pane-r .3s cubic-bezier(.22,1,.36,1); }
 .as-lm-pane.from-left { animation: as-lm-pane-l .3s cubic-bezier(.22,1,.36,1); }
@@ -6502,3 +6698,739 @@ body.as-sticky-page { overflow-x: clip; }
 /* Les deux premières images d'un onglet réaffiché : pas de transition, ses
    widgets repartent directement de leur état de départ (cf. KeepAlivePanel). */
 .as-tab-reveal, .as-tab-reveal * { transition: none !important; }
+
+/* ── La poignee de defilement au doigt (components/shared/ScrollGrip.tsx) ──── */
+.as-grip {
+  display: none;
+}
+@media (pointer: coarse) {
+  .as-grip-host {
+    padding-right: 24px !important;
+    scrollbar-width: none !important;
+  }
+  .as-grip-host::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+  }
+  .as-grip {
+    position: absolute;
+    z-index: 5;
+    width: 26px;
+    pointer-events: none;
+  }
+  .as-grip > div {
+    pointer-events: auto;
+    touch-action: none;
+    position: relative;
+    width: 26px;
+  }
+  .as-grip > div::before {
+    content: "";
+    position: absolute;
+    inset: 0 9px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.3);
+    transition: transform 0.16s ease-out, background-color 0.16s;
+  }
+  .as-grip[data-drag] > div::before {
+    background: rgb(255 255 255 / 0.55);
+    transform: scaleX(1.5);
+  }
+}
+
+/* ── LE PANNEAU DES NOTIFICATIONS, SUR PC (components/notifications/PanneauPC) ────
+   24/12/2026, Luc : « comme le studio, a droite les notifications, a gauche la page ».
+   Rien n'est retreci : la page se remet en forme dans ce qui reste de la fenetre. Tout
+   tient a `[data-dock]` sur <html> et a `--as-dock` (lib/notifications/panneau) ; panneau
+   ferme, aucune de ces regles ne s'applique.
+   UN ELEMENT FIXE NOUVEAU, colle au bord droit ou large de tout l'ecran, s'ajoute ici et a
+   la liste `LISENT` (ou pose lui-meme `right: var(--as-dock, 0px)` dans son `style`). */
+@property --as-dock {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --as-panneau {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 500px;
+}
+.as-panneau {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 10062;
+  width: var(--as-panneau, 500px);
+  background: #060609;
+  visibility: hidden;
+  transform: translateX(100%);
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.8, 0.6), visibility 0s 0.32s;
+}
+html[data-panneau-la] .as-panneau {
+  visibility: visible;
+  transform: none;
+  /* Partie trop vite, elle ne se voyait pas (25/12/2026, Luc : « c'est instantane »). */
+  transition: transform 0.44s cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* Jamais coupe sous `prefers-reduced-motion` (25/12/2026) : le poste de Luc repond `reduce`, et
+   le panneau y apparaissait d'un coup. Meme regle dans panneau.ts, ListeNotifs, Glisse, et
+   `anime` de Sheet. Un banc de ce panneau se lance avec `reduce`. */
+html[data-panneau-la] .as-panneau [data-ligne] {
+  animation: as-notif-entre 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Demande avant que son code soit la : il se monte deja ouvert, donc sans transition. */
+.as-panneau-arrive {
+  animation: as-panneau-arrive 0.44s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes as-panneau-arrive {
+  from {
+    transform: translateX(var(--as-depart, 100%));
+  }
+}
+.as-sheet-arrive {
+  animation: as-sheet-arrive 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes as-sheet-arrive {
+  from {
+    transform: translateY(100%);
+  }
+}
+.as-attente {
+  animation: as-attente 1.4s ease-in-out infinite alternate;
+}
+@keyframes as-attente {
+  to {
+    opacity: 0.5;
+  }
+}
+/* Jamais invisibles, jamais en retard (25/12/2026, Luc : « une boite noire completement vide ») :
+   elles glissent avec le panneau, chacune un peu plus loin que celle du dessus. */
+@keyframes as-notif-entre {
+  from {
+    translate: calc(16px + var(--i, 0) * 10px) 0;
+  }
+}
+.as-panneau[hidden] {
+  display: none;
+}
+/* DEUX BOITES (25/12/2026, Luc), la page et les notifications, sur un meme fond : 8 px autour,
+   16 px entre elles, ou vit la poignee. */
+.as-panneau-boite {
+  position: absolute;
+  inset: 8px 8px 8px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0d0e14;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+/* Notifications et reglages, l'un glisse a la place de l'autre (25/12/2026, Luc). Rien quand le
+   panneau est ferme : il arrive avec le bon. */
+.as-volet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+  opacity: 0;
+}
+.as-volet[data-volet="notifs"] {
+  transform: translateX(-64px);
+}
+.as-volet[data-volet="reglages"] {
+  transform: translateX(64px);
+}
+.as-volet[data-la] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+.as-panneau[data-ouvert] .as-volet {
+  transition: transform 0.44s cubic-bezier(0.25, 0.6, 0.3, 1), opacity 0.2s ease-out, visibility 0s 0.44s;
+}
+.as-panneau[data-ouvert] .as-volet[data-la] {
+  transition: transform 0.44s cubic-bezier(0.25, 0.6, 0.3, 1), opacity 0.3s ease-out, visibility 0s;
+}
+
+/* PLEIN ECRAN (`basculePlein`, lib/notifications/panneau) : grandes cartes, sommaire des
+   reglages a gauche. Les fenetres des reglages passent devant. */
+html[data-panneau-plein] .as-panneau {
+  width: 100vw;
+  max-width: none;
+}
+html[data-panneau-plein] .as-panneau-boite {
+  inset: 8px;
+}
+html[data-panneau-plein] .as-dock-poignee {
+  display: none;
+}
+html[data-panneau-plein] .as-panneau .as-plein-large {
+  padding-inline: max(16px, calc((100% - 1360px) / 2));
+}
+/* De grandes cartes, UNE PAR LIGNE (26/12/2026, Luc), une fois et demie celles du panneau : la bascule
+   (lib/notifications/plein.ts) n'a qu'a les reduire. `GROSSI` y porte la meme valeur. `--as-cartes`
+   (PanneauPC) : 880 px, plus si le panneau a ete elargi, sinon la bascule sauterait. */
+html[data-panneau-plein] .as-panneau [data-volet="notifs"] .as-plein-large {
+  padding-inline: max(16px, calc((100% - var(--as-cartes, 880px)) / 2));
+}
+html[data-panneau-plein] .as-panneau [data-cartes] {
+  display: grid;
+  gap: 16px;
+}
+html[data-panneau-plein] .as-panneau [data-carte] {
+  zoom: 1.5;
+}
+html[data-panneau-plein] .as-panneau [data-corbeille] {
+  border-radius: 24px;
+}
+html[data-panneau-bascule] .as-panneau [data-sections] {
+  overflow: visible;
+}
+html[data-panneau-plein] .as-panneau [data-cartes] > * {
+  margin: 0;
+}
+html[data-panneau-plein] .as-reglages-corps {
+  flex-direction: row;
+  gap: 24px;
+  padding-inline: max(16px, calc((100% - 1360px) / 2));
+}
+html[data-panneau-plein] .as-reglages-corps [data-sections] {
+  width: 260px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden auto;
+  border: 0;
+  padding: 4px 0 24px;
+}
+html[data-panneau-plein] .as-reglages-corps [data-sec] {
+  border-radius: 10px;
+  --tw-ring-color: transparent !important;
+}
+html[data-panneau-plein] .as-reglages-panneau > * {
+  max-width: 800px;
+  margin-inline: auto;
+}
+html[data-panneau-plein] :is(.as-overlay, .fixed.inset-0[role="dialog"]:not(.as-fiche-sheet), [data-fenetres]) {
+  z-index: 10065 !important;
+}
+html[data-panneau-plein] [data-fenetres] {
+  position: relative;
+}
+html[data-panneau-plein] :is(.as-overlay, [data-fenetres] .fixed.inset-0, .fixed.inset-0[role="dialog"]:not(.as-fiche-sheet)) {
+  right: 0;
+}
+.as-panneau[data-flotte] {
+  max-width: 100vw;
+  background: none;
+}
+.as-panneau[data-flotte] .as-panneau-boite {
+  box-shadow: 0 0 50px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+.as-dock-bord {
+  position: fixed;
+  inset: 0;
+  z-index: 10061;
+  overflow: hidden;
+  pointer-events: none;
+}
+.as-dock-cadre {
+  transform-origin: 0 0;
+  position: absolute;
+  inset: 8px var(--as-dock, 0px) 8px 8px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 100vmax #060609, inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.as-dock-poignee {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  width: 16px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.as-dock-poignee::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 6px;
+  height: 84px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  transform: translateY(-50%);
+  transition: background-color 0.15s ease, height 0.2s ease;
+}
+.as-dock-poignee:is(:hover, :focus-visible)::after,
+html.as-dock-tire .as-dock-poignee::after {
+  height: 128px;
+  background: var(--brand-primary, #e94560);
+}
+html.as-dock-tire,
+html.as-dock-tire * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+html.as-dock-tire iframe {
+  pointer-events: none;
+}
+
+html[data-dock] body {
+  margin-right: var(--as-dock);
+}
+html[data-dock] :is(.fixed.inset-0:not(.as-voile-flou), .as-navbar, .as-fixed-head, .as-settings-bar, .as-calque-barre, .as-page-plate, .as-totop, .list-editor-overlay, .as-sfp-overlay, .as-lm-ask-veil, .aniscroll-ep-transition) {
+  right: var(--as-dock);
+}
+html[data-dock] :is(.as-navbar, .as-fixed-head) {
+  width: auto;
+  left: 0;
+}
+html[data-dock] .as-music-corner {
+  right: calc(var(--as-dock) + 1.5rem);
+}
+/* Sous l'avatar, comme panneau ferme (`lg:right-10`). */
+html[data-dock] .as-fiche-chrome {
+  right: calc(var(--as-dock) + 2.5rem);
+}
+html[data-dock] .as-page-rail:not(.as-rail-liste) {
+  right: calc(var(--as-dock) + 4px);
+}
+/* LA RECHERCHE RESTE AU CENTRE DE LA PAGE, panneau ouvert ou non (25/12/2026, Luc). Elle se
+   resserre pour ne pas passer sur les liens (557 px, « Ma liste » compris), et sans la place
+   d'etre lisible elle devient une loupe avec les icones. */
+/* LE MENU DE L'AVATAR (components/shared/MenuCompte). L'opacite est sur le verre lui-meme : sur son
+   parent, le flou n'apparaitrait qu'une fois le fondu fini. */
+.as-menu-compte {
+  visibility: hidden;
+  transition: visibility 0s 0.18s;
+}
+.as-menu-verre {
+  /* Le verre des cartes du profil (13 px de flou), en moins transparent et un peu plus clair : sur
+     une page sombre, 0,48 ne se distinguait pas de 0,34 (28/12/2026, Luc). */
+  background: linear-gradient(145deg, rgb(26 28 35 / 0.74), rgb(20 21 27 / 0.66));
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top right;
+  transition: opacity var(--as-dur-2) var(--as-ease-out), transform var(--as-dur-2) var(--as-ease-out);
+}
+/* Telephone et tablette ont deja leur menu, AccountSheet : celui-ci n'y existe pas, meme quand le
+   navigateur annonce un survol. La meme condition que TOUCH_MENU (NavBar). */
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .as-menu-compte {
+    display: none;
+  }
+}
+.group:hover > .as-menu-compte,
+.group:has(:focus-visible) > .as-menu-compte {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.group:hover > .as-menu-compte > .as-menu-verre,
+.group:has(:focus-visible) > .as-menu-compte > .as-menu-verre {
+  opacity: 1;
+  transform: none;
+}
+.as-nav-rang {
+  container: as-nav / inline-size;
+}
+/* Le champ glisse vers la loupe et s'y fond, dans les deux sens (25/12/2026, Luc). */
+.as-nav-rang .as-nav-search {
+  transition: width 0.42s cubic-bezier(0.32, 0.72, 0, 1), left 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, visibility 0s, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.as-nav-rang .as-nav-loupe {
+  display: flex;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transition: width 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, visibility 0s 0.42s, background-color 0.15s ease, color 0.15s ease;
+}
+@container as-nav (max-width: 1434px) {
+  .as-nav-rang .as-nav-search {
+    width: calc(100cqw - 1114px);
+  }
+}
+@container as-nav (max-width: 1294px) {
+  .as-nav-rang .as-nav-search {
+    left: calc(100% - 110px); /* la place de la loupe, devant la cloche et l'avatar */
+    width: 36px;
+    padding-inline: 8px;
+    visibility: hidden;
+    opacity: 0;
+    transition-delay: 0s, 0s, 0.2s, 0.42s, 0s, 0s, 0s;
+  }
+  .as-nav-rang .as-nav-loupe {
+    width: 2.25rem;
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s, 0.24s, 0s, 0s, 0s;
+  }
+}
+html[data-dock-serre] .as-navbar ul {
+  gap: 0.7rem;
+  margin-left: -0.9rem;
+  font-size: 15px;
+}
+/* La recherche : les filtres passent a la ligne, une affiche de moins par rangee. */
+html[data-dock-moyen] :is(.as-rech-haut, .as-rech-grille) {
+  padding-inline: 1.25rem;
+}
+html[data-dock-serre] .as-rech-filtres {
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+html[data-dock-moyen] .as-rech-grille {
+  width: 100%;
+  gap: 2.5rem 1.25rem;
+}
+html[data-dock-serre] .as-rech-grille {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+html[data-dock-serre] .as-rech-titre {
+  white-space: normal;
+}
+/* L'accueil : deux vignettes, comme dans une fenetre de moins de 1280 px. */
+html[data-dock]:not([data-dock-moyen]) .as-bord-texte p {
+  max-width: 79%;
+}
+html[data-dock-moyen] .as-vignette-bis {
+  display: none;
+}
+/* La page de lecture : une colonne, la liste des episodes sous le lecteur. */
+html[data-dock-serre] #default {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Nommes : `> *` ferait recalculer toute la page, 700 ms sur une longue serie. */
+html[data-dock-serre] :is(#primary, #details, #secondary, #default > .lg\:col-start-2) {
+  grid-column: 1;
+  grid-row: auto;
+}
+html[data-dock-serre] #default > #secondary {
+  height: 480px;
+  margin-top: 1rem;
+}
+html[data-dock-serre] #default > #secondary > .lg\:absolute {
+  left: 0;
+}
+/* Ses boutons se calaient sur la colonne des episodes, qui n'est plus a cote. */
+html[data-dock-serre] .as-watch-details {
+  grid-template-columns: 160px minmax(0, 1fr) 13rem;
+  column-gap: 1.25rem;
+}
+html[data-dock-serre] .as-watch-details > aside {
+  padding-left: 0;
+}
+/* La fiche : affiche et boutons plus etroits, le titre et les genres gardent leur place. */
+html[data-dock-serre] .anime-hero-grid {
+  --as-hero-max: 200px;
+  grid-template-columns: 200px minmax(0, 1fr) auto !important;
+  column-gap: 20px !important;
+}
+/* Par une variable : `html[data-…] … :is(img, button, a)` ferait recalculer tous ceux du site. */
+.anime-hero-grid > div:first-child :is(button, a) {
+  max-width: var(--as-hero-max, none);
+}
+.anime-hero-grid > div:first-child img {
+  max-width: var(--as-hero-max, 100%);
+}
+html[data-dock-serre] .as-hero-actions {
+  min-width: 220px !important;
+}
+/* Les reglages : le sommaire de gauche demande 1280 px de page. */
+html[data-dock-moyen] .as-settings-rail {
+  display: none;
+}
+html[data-dock-moyen] .as-settings-bar {
+  display: flex;
+}
+
+/* ── Les cartes de notification ─────────────────────────────────────────── */
+/* La carte se deplie sur sa bande-annonce (PC, au survol). */
+/* La proposition d'activer, sur PC : la page floutee derriere. */
+@media (hover: hover) and (pointer: fine) {
+  .as-voile-flou {
+    background: rgba(6, 6, 9, 0.6);
+    backdrop-filter: blur(10px);
+  }
+}
+/* Les filtres, chacun a la couleur de ses cartes ; ils arrivent l'un apres l'autre. */
+.as-filtre {
+  color: color-mix(in srgb, var(--c) 82%, #fff);
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+  opacity: 0;
+  transform: translateY(-6px) scale(0.94);
+  transition: opacity 0.12s ease, transform 0.12s ease, translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), box-shadow 0.2s ease, background-color 0.18s ease, color 0.18s ease;
+}
+[data-la] > .as-filtre {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.28s ease calc(var(--i) * 38ms), transform 0.38s cubic-bezier(0.22, 1.25, 0.4, 1) calc(var(--i) * 38ms), translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), box-shadow 0.2s ease, background-color 0.18s ease, color 0.18s ease;
+}
+@media (hover: hover) {
+  .as-filtre:hover {
+    background: color-mix(in srgb, var(--c) 27%, transparent);
+  }
+}
+.as-filtre[aria-pressed="true"] {
+  color: #14151c;
+  background: var(--c);
+}
+/* Une image de carte (CarteNotif, Photo) : en fondu, `--la` = son opacite une fois la. */
+.as-photo {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+/* Son image n'est pas encore la : la carte se voit quand meme. */
+[data-carte] > div:has(> .as-photo:not([data-la])) {
+  background: rgb(255 255 255 / 0.05);
+}
+.as-photo[data-la] {
+  opacity: var(--la, 1);
+}
+/* La langue d'un anime, au-dessus de ses episodes (components/anime/v2/Episodes). */
+.as-langue {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-2);
+  isolation: isolate;
+}
+.as-langue::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px 50% 3px 3px;
+  border-radius: 7px;
+  background: var(--accent);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-langue[data-vf]::before {
+  transform: translateX(100%);
+}
+.as-langue > button {
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--txt-2);
+  transition: color 0.2s ease;
+}
+.as-langue > button[aria-pressed="true"] {
+  color: #fff;
+}
+@media (hover: hover) {
+  .as-langue > button:hover {
+    color: #fff;
+  }
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  .as-langue {
+    height: 44px;
+  }
+}
+/* Les boutons du menu et de ses cartes : ils se soulevent sous la souris, s'enfoncent au clic.
+   `translate` et `scale` : `transform` a ses propres delais sur les filtres. */
+.as-vif {
+  transition: translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), background-color 0.15s ease, color 0.15s ease, box-shadow 0.2s ease;
+}
+@media (hover: hover) {
+  .as-vif:hover,
+  .as-filtre:hover {
+    translate: 0 -2px;
+    scale: 1.03;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+  .as-vif.bg-white:hover {
+    box-shadow: 0 4px 20px rgba(255, 255, 255, 0.34);
+  }
+  .as-vif:is(.bg-white\/10, .bg-white\/20):hover {
+    color: #fff;
+    background-color: rgba(255, 255, 255, 0.32);
+  }
+}
+.as-vif:active,
+.as-filtre:active {
+  translate: none;
+  scale: 0.94;
+  transition-duration: 0.08s;
+}
+/* Une carte etroite (telephone) : le second bouton prend son mot court, tout tient sur une ligne. */
+.as-carte-texte {
+  container: as-carte / inline-size;
+}
+.as-mot-court {
+  display: none;
+}
+@container as-carte (max-width: 250px) {
+  .as-mot-long {
+    display: none;
+  }
+  .as-mot-court {
+    display: inline;
+  }
+}
+/* L'appui long montre l'apercu, ou rien : jamais le menu de lien du telephone. */
+[data-carte],
+[data-carte] :is(a, img) {
+  -webkit-touch-callout: none;
+}
+[data-liste] [data-carte] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* L'historique garde 60 jours : ce qui n'est pas a l'ecran ne se dessine pas. */
+[data-historique] [data-ligne] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 146px;
+}
+
+/* ── Telecommande de la tele (components/tele) ───────────────────────────
+   `.as-capsules` : la barre du lecteur (.vds-slider-chapter plus haut), memes cotes. */
+.as-capsules {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.as-capsules > span {
+  height: 5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+  clip-path: inset(0 4px 0 0 round 999px);
+  transition: height 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+.as-capsules > span:last-child {
+  clip-path: inset(0 round 999px);
+}
+.as-capsules > span > i {
+  display: block;
+  height: 100%;
+  background: var(--brand-primary);
+}
+.as-capsules:is([data-tire], :focus-visible) > span {
+  height: 10px;
+}
+@media (hover: hover) {
+  .as-capsules:hover > span {
+    height: 10px;
+  }
+}
+/* La tele dessinee : bord noir, lisere gris, pied. */
+.as-tele-cadre {
+  position: relative;
+  flex: none;
+  margin: 2px 2px 10px;
+  padding: 7px;
+  border-radius: 12px;
+  background: #000;
+  box-shadow: 0 0 0 2px #3a3a46;
+}
+.as-tele-cadre::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  width: 130px;
+  height: 7px;
+  margin-left: -65px;
+  border-radius: 0 0 8px 8px;
+  background: #3a3a46;
+}
+.as-tele-pc {
+  height: min(720px, calc(100dvh - 48px));
+}
+/* Eteint, l'interrupteur n'a pas de fond sur PC : `bg-white/15` n'y existe pas (tailwind.config.js). */
+.as-tele-pc [role="switch"][aria-checked="false"] {
+  background-color: rgb(255 255 255 / 0.18);
+}
+.as-tele-deux {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+}
+/* La liste d'episodes remplit sa colonne, quelle que soit la largeur de la fenetre. */
+.as-tele-liste {
+  height: 100%;
+  min-height: 0;
+}
+.as-tele-liste > div,
+.as-tele-liste > div > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.as-tele-liste [data-eplist] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.as-tele-mini {
+  position: fixed;
+  z-index: 9995;
+  /* Au centre de la page, panneau de droite ouvert ou non. */
+  left: 0;
+  right: var(--as-dock, 0px);
+  margin-inline: auto;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 640px;
+  max-width: calc(100% - 32px);
+  padding: 9px 10px 9px 9px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #212129;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  touch-action: none;
+  user-select: none;
+  /* Une page qui charge coupe les appuis du site ; la tele, elle, joue toujours. */
+  pointer-events: auto;
+}
+.as-tele-mini-infos {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.as-tele-mini-lecture {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-inline: 5px;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #0e0e16;
+  transition: transform 0.15s;
+}
+.as-tele-mini-lecture:active {
+  transform: scale(0.95);
+}
+.as-tele-mini-lecture:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.as-tele-mini-commandes {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}

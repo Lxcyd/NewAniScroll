@@ -32,10 +32,14 @@
  */
 import { EARLY_SOURCE_KEY } from "./earlySource";
 import { noteSourceResolved } from "./airedAhead";
+import { semeManifestes } from "./hlsPreload";
 
 export type SourceOutcome =
   | { kind: "ok"; data: any }
-  | { kind: "absent"; hard?: boolean }
+  /* `provisoire` : pas encore dans notre copie (anizone), elle arrive dans
+     l'heure. Le chip s'eteint pour la visite, l'absence ne se publie JAMAIS :
+     elle masquait le lecteur 7 jours dans ep_hosts (12/12/2026). */
+  | { kind: "absent"; hard?: boolean; provisoire?: boolean }
   /* `hostDown` : l'hote nous refuse GLOBALEMENT (memo d'egress, throttle), par
      opposition a un episode qui echoue. L'appelant s'en sert pour eteindre le
      chip plutot que de proposer un choix qui ne peut pas aboutir. */
@@ -154,11 +158,13 @@ export async function requestSource(
     return { kind: "retry", status: res.status };
   }
 
-  if (body?.absent) return { kind: "absent", hard: body.hard === true };
+  if (body?.absent) return { kind: "absent", hard: body.hard === true, provisoire: body.provisoire === true };
   // The route wraps an extractor failure as `{ error }` — transient, not a
   // verdict on the server (publishing it as "absent" would hide a working host
   // from every visitor for the 6 h of the availability snapshot).
   if (body?.error) return { kind: "retry", status: res.status };
   noteSourceResolved(params.aniId, params.episode, body);
+  // Les playlists deja lues par le serveur (frembed) : en memoire pour hls.js.
+  for (const s of body?.streams || []) semeManifestes(s?.manifestes);
   return { kind: "ok", data: body };
 }

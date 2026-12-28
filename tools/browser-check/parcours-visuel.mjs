@@ -48,7 +48,7 @@ const ONLY = take("--only", null);
 const MOBILE = args.includes("--mobile") ? (args.splice(args.indexOf("--mobile"), 1), true) : false;
 const ORIGINE = args[0] || "https://dev.aniscroll.com";
 const L = "/fr";
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9363);
 const UA = MOBILE
   ? "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"

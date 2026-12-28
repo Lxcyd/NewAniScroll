@@ -37,8 +37,65 @@
   --purple: #b07cff;
 }
 
-.root {
+/* LA FICHE (23/12/2026, Luc) : fond noir bleute, box, textes et couleurs
+   secondaires repris de l'autre AniScroll (s00295653.github.io/AniScroll). Ses
+   box sont des voiles blancs (3, 4 et 8 %) sur #0e0e16 ; ici leur equivalent
+   OPAQUE, parce que nos menus deroulants flottent au-dessus du contenu.
+   Le rose (--accent*) ne change pas.
+
+   A poser sur la fiche ET sur tout ce qu'elle ouvre hors d'elle (panneaux,
+   plein ecran). Pas dans `.tokens` : la page de lecture les emprunte et garde
+   les siens tant que Luc n'a pas etendu cette palette au reste du site. */
+.fiche {
   composes: tokens;
+
+  --bg-0: #0e0e16;
+  --bg-1: #15151d;
+  --bg-2: #15151d;
+  /* Le meme : --bg-2 n'est plus un degrade, Episodes.tsx le melange encore. */
+  --bg-2-solid: #15151d;
+  --bg-3: #212129;
+  --line: rgba(255, 255, 255, 0.05);
+  /* Liens vers les sites : ses 4 % et 7 % de blanc, un cran plus clairs. */
+  --bg-site: #18181f;
+  --line-site: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --txt-0: #ffffff;
+  --txt-1: #d1d5db;
+  --txt-2: #9ca3af;
+  --txt-3: #6b7280;
+  --gold: #fbbf24;
+  --blue: #818cf8;
+  /* Boutons secondaires (Partager, favori, file) : ses 7 % et 12 % de blanc. */
+  --btn: rgba(255, 255, 255, 0.07);
+  --btn-line: rgba(255, 255, 255, 0.12);
+}
+
+/* Barre d'onglets du telephone : son fond suit la fiche (styles/mobile.css
+   l'ecrit en dur). `!important` : le trait est en style direct. */
+.fiche :global(.as-fiche-tabs) {
+  background: var(--bg-0);
+  border-bottom-color: var(--line) !important;
+}
+.fiche :global(.as-fiche-tabs)[data-colle] {
+  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 var(--bg-0), 0 calc(var(--as-nav-h) * -1) 0 var(--bg-0);
+}
+.fiche :global(.as-fiche-tabs)::after {
+  background: linear-gradient(90deg, transparent, var(--bg-0));
+}
+
+/* Autour de la fiche (page et pop-up) : barre du haut et pied de page au meme
+   fond, sans couture. Les autres pages gardent #0c0d10. */
+.page {
+  --surface-tertiary: #0e0e16;
+  background-color: #0e0e16;
+}
+.page footer > div {
+  background-color: #0e0e16;
+}
+
+.root {
+  composes: fiche;
 
   background: var(--bg-0);
   color: var(--txt-0);
@@ -52,6 +109,12 @@
   padding: 0;
   border: 0;
   overflow-x: hidden;
+  /* `overflow-x` en fait une zone de defilement : le temps que sa hauteur se pose, une barre de 12 px y
+     apparaissait 0,1 s et decalait toute la fiche de 6 px (26/12/2026). C'est la page qui defile. */
+  scrollbar-width: none;
+}
+.root::-webkit-scrollbar {
+  display: none;
 }
 
 .root *,
@@ -67,30 +130,6 @@
 
 .mono {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-}
-
-/* Re-enable visible scrollbars only inside opted-in panes.
-   Site-wide CSS hides every scrollbar; the Tags / External Sites cards
-   need their custom 8px scrollbar back. */
-.customScroll {
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--line-2) rgba(255, 255, 255, 0.04) !important;
-}
-.customScroll::-webkit-scrollbar {
-  width: 8px !important;
-  height: 8px !important;
-  display: block !important;
-}
-.customScroll::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-radius: 4px;
-}
-.customScroll::-webkit-scrollbar-thumb {
-  background: var(--line-2) !important;
-  border-radius: 4px;
-}
-.customScroll::-webkit-scrollbar-thumb:hover {
-  background: var(--txt-3) !important;
 }
 
 /* External-site rows ("Watch & More"): slide-right hover + press feedback.
@@ -117,10 +156,19 @@
   opacity: 0.5;
 }
 
+/* iPad vertical. `1fr` ecrasait la colonne Details a quelques pixels : ses
+   voisins sont poses en colonne 2, qui prenait toute la place. */
 @media (max-width: 900px) {
   .responsiveGrid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 250px minmax(0, 1fr) !important;
+    column-gap: 22px !important;
   }
+}
+
+/* La meme, quand c'est le panneau des notifications qui prend la place (PC). */
+:global(html[data-dock-serre]) .responsiveGrid {
+  grid-template-columns: 250px minmax(0, 1fr) !important;
+  column-gap: 22px !important;
 }
 
 /* Artworks masonry: responsive column count via class-based overrides

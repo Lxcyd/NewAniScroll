@@ -10,8 +10,12 @@
  * origine lente. wsrv s'intercale entre les deux — meme image, reencodee en
  * WebP, sans quota — et l'original ne reste que le dernier recours.
  *
- * Pas de redimensionnement ici (pas de `w`) : l'image doit rester celle qu'on
- * affichait. `default=` fait rediriger wsrv vers l'original s'il echoue.
+ * Pas de redimensionnement d'office : l'image doit rester celle qu'on affichait.
+ * `largeur` ne sert qu'aux vignettes (vignetteEpisode). `default=` fait rediriger wsrv vers l'original s'il echoue.
+ *
+ * PAS LES IMAGES D'ANILIST : wsrv les refuse depuis fin decembre 2026 (« Domain or TLD
+ * blocked by policy ») ; chacune attendait ce refus jusqu'a 8 s avant de repartir vers
+ * l'original. En direct, leur CDN repond en 0,2 s.
  *
  * Interrupteur : NEXT_PUBLIC_IMG_PROXY=off le coupe partout, sans code.
  * Limite connue : 2 500 images NON cachees par IP de visiteur toutes les
@@ -19,6 +23,7 @@
  */
 
 const HOST = "https://wsrv.nl/";
+const REFUSES = /^https?:\/\/(?:[a-z0-9-]+\.)*(?:anilist\.co|anili\.st)\//i;
 const ENABLED = process.env.NEXT_PUBLIC_IMG_PROXY !== "off";
 
 /**
@@ -29,13 +34,14 @@ const ENABLED = process.env.NEXT_PUBLIC_IMG_PROXY !== "off";
  * fanart.tv : PNG 4 553 Ko, WebP q85 827 Ko, WebP sans perte 2 803 Ko (-38 %
  * sur le PNG). Les photos (JPEG) restent en q85.
  */
-export function wsrvUrl(url: string | null | undefined): string | null {
-  if (!ENABLED || !url) return null;
+export function wsrvUrl(url: string | null | undefined, largeur?: number): string | null {
+  if (!ENABLED || !url || REFUSES.test(url)) return null;
   const lossless = /\.png(?:[?#]|$)/i.test(url);
   const p = new URLSearchParams({
     url,
     output: "webp",
     ...(lossless ? { ll: "1" } : { q: "85" }),
+    ...(largeur ? { w: String(largeur) } : {}),
     default: url,
   });
   return `${HOST}?${p.toString()}`;

@@ -7,6 +7,64 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-26 — Réglages communs, ou propres à l'appareil
+
+- Éteint, l'appareil n'envoie ni ne reçoit plus ses réglages d'affichage et de lecteur (`cloudSync.ts`, `D_APPAREIL`).
+  Liste, progression, badges, profil et notifications restent communs.
+- **Il partage quand même la ligne `prefs`** avec les notifications : ses envois reprennent les réglages du compte tels
+  quels, sinon il les effacerait chez les autres. Une écriture refusée fait relire puis renvoyer.
+- Séparer envoie d'abord ce qui attendait ; rejoindre prend les valeurs du compte. Hors ligne, aucun des deux ne se fait.
+- Choix rangé sous `aniscroll:ici:`, donc jamais copié. `check-sync.ts`, cas 10.
+
+## 2026-12-25 — Où le compte est connecté, et le mot de passe avant une action sensible
+
+**Avant**, un cookie volé ou un PC resté ouvert donnait tout le compte, et rien ne permettait de le voir
+ni de le couper (sauf changer de mot de passe).
+
+**Les sessions** ([lib/auth/sessions.ts](../lib/auth/sessions.ts), table `sessions` de la base des comptes) :
+- le jeton porte `sid` ; un jeton d'avant en reçoit un **dérivé de son `jti`**, donc le même pour deux
+  appels simultanés, et la même coupure pour une copie du cookie ;
+- `pose` dans le jeton = « la ligne a existé » : si le ménage l'efface ensuite, le jeton reste refusé ;
+- la ligne est lue par le callback `session`, donc à chaque lecture côté serveur (API, SSR, admin) : une
+  ligne lue par appel, `seen_at` écrit une fois par heure au plus (`query-cost.mjs`) ;
+- couper une session coupe aussi ses notifications (`push_id`). Changer de mot de passe coupe les autres.
+
+**La confirmation** (`requireConfirmed`, 403 `confirmationRequise`) : `sessions.confirmed_at`, 1 h, par
+appareil ; 5 essais par quart d'heure. Côté écran : `exige()` et `appelConfirme()`
+([Confirme.tsx](../components/auth/Confirme.tsx)).
+- **Serveur** : pseudo, mot de passe, export, suppression, AniList (lier, remplacer, délier), appareils, e-mail.
+- **Écran seulement** : importer, vider, effacer, réinitialiser. Pour le serveur, un import est une synchro.
+- Sans mot de passe : repasser par AniList confirme. Avec un mot de passe, AniList **ne** le remplace **pas**.
+
+**Deux trous trouvés en route, fermés** : sur un compte AniList seul, une session ouverte pouvait poser un
+mot de passe, donc prendre le compte ; et se connecter avec un autre AniList remplaçait l'identité du
+compte ouvert (il ouvre maintenant le sien).
+
+**E-mail** : le lien part à la nouvelle adresse et ne s'accepte que dans une session du même compte ;
+l'ancienne est prévenue. L'adresse est dans le jeton, dont on garde le hachage : trafiquée, il ne vaut rien.
+
+**Vérifier** : `tools/browser-check/comptes.mjs` (serveur local et bases `file:` seulement).
+
+## 2026-12-22 — Deux appareils ne s'effacent plus l'un l'autre
+
+**Le bug.** Le serveur lit une ligne absente comme une suppression. Un onglet
+resté ouvert, qui n'avait relu le compte qu'à son chargement, renvoyait sa vieille
+liste entière : **les ajouts faits entre-temps sur l'autre appareil étaient
+effacés**. Et une relecture remplaçait la liste locale, modifications pas encore
+envoyées comprises.
+
+**Ce qui change** (`lib/list/cloudSync.ts` seul, ni serveur ni base) :
+- fusion ligne par ligne de `list` et `recent`, avec le dernier état commun
+  (`aniscroll:cloudBase`) : c'est lui qui distingue « supprimé ici » de « ajouté
+  là-bas » ;
+- relecture au retour au premier plan et du réseau, au plus toutes les 5 min, et
+  juste avant d'envoyer la liste ;
+- ce qui n'a pas pu partir (hors ligne, onglet fermé) est noté
+  (`aniscroll:cloudDirty`) et repart ; compte illisible = la liste attend.
+
+`tools/checks/check-sync.ts` joue neuf scénarios à deux appareils contre la vraie
+fusion du serveur ; l'ancien code échoue au premier. Lancé par `build-test.yml`.
+
 ## 2026-10-23 — Une panne d'AniList ne fait plus rien perdre
 
 **La simulation** (`ANILIST_SIMULATE_DOWN=1` ou `=long` dans l'env du serveur

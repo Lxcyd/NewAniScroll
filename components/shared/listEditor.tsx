@@ -1,8 +1,10 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { notify } from "@/lib/notifications/noticeStore";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
-import { peekListEntry, patchListEntry, UserListEntry } from "@/lib/anilist/userListCache";
+import { listIsUsed, peekListEntry, patchListEntry, UserListEntry } from "@/lib/anilist/userListCache";
 import {
   peekLocalEntry,
   upsertLocalEntry,
@@ -24,6 +26,7 @@ import { deleteMediaListEntry } from "@/lib/list/anilistPush";
    depuis que le menu déroulant des réglages de widget peint les mêmes
    pastilles : deux hachages parallèles auraient fini par diverger. */
 import { customListColor } from "@/components/anime/v2/helpers";
+import { LISTE_MOOPA, useCustomListNames } from "@/lib/anilist/customLists";
 import { toggleInLocalList, toggleInLocalStatus, useListRegistry } from "@/lib/profile/listRegistry";
 
 /**
@@ -112,11 +115,16 @@ const ListEditor: React.FC<ListEditorProps> = ({
   prg = 0,
   max,
   info = undefined,
-  close,
+  close: closeNow,
   onSaved,
   onFavouriteChange,
 }) => {
   const { t } = useTranslation();
+  /* Au doigt : panneau du bas (components/mobile/Sheet). Le parent demonte
+     l'editeur pour le fermer ; on joue donc la sortie d'abord. */
+  const touch = useTouchUI();
+  const [shown, setShown] = useState(true);
+  const close = () => (touch ? setShown(false) : closeNow());
   const isAnime = info?.type !== "MANGA";
   // Episode total: prefer the AniList `episodes` count, fall back to `max`, then
   // to the next-airing episode minus one (releasing shows have episodes:null on
@@ -130,15 +138,10 @@ const ListEditor: React.FC<ListEditorProps> = ({
       : 0) ??
     0;
 
-  // Names of the user's AniList custom lists (synced into the session at login).
-  const availableCustomLists: string[] = Array.isArray(session?.user?.list)
-    ? session.user.list
-    : [];
   /* Les listes créées dans le gestionnaire « + » du profil (registre de cet
      appareil, lib/profile/listRegistry.ts). Elles ne partent pas chez AniList :
      un clic range ou retire le titre tout de suite, sans attendre « Save ». */
   const listRegistry = useListRegistry();
-  const localCustomLists = listRegistry.lists.filter((l) => !availableCustomLists.includes(l.name));
 
   // null = "not in list". We do NOT seed from the caller's `stats` prop: that
   // value comes from the info page's own (sometimes stale / not-yet-resolved)
@@ -157,7 +160,16 @@ const ListEditor: React.FC<ListEditorProps> = ({
   const [notes, setNotes] = useState<string>("");
   const [favorited, setFavorited] = useState<boolean>(false);
   // Names of the custom lists this entry is currently on (toggled by chips).
-  const [customLists, setCustomLists] = useState<string[]>([]);
+  const [chosenLists, setCustomLists] = useState<string[]>([]);
+  /* Les noms qu'AniList a MAINTENANT ; ceux de la connexion en attendant la réponse
+     (24/12/2026, Luc : une liste supprimée là-bas restait proposée ici). */
+  const liveListNames = useCustomListNames();
+  const listNames: string[] = liveListNames ?? (Array.isArray(session?.user?.list) ? session.user.list : []);
+  const customLists = liveListNames ? chosenLists.filter((n) => liveListNames.includes(n)) : chosenLists;
+  const availableCustomLists = listNames.filter(
+    (n) => n !== LISTE_MOOPA || customLists.includes(n) || listIsUsed(session?.user?.name, n),
+  );
+  const localCustomLists = listRegistry.lists.filter((l) => !listNames.includes(l.name));
 
   const [statusOpen, setStatusOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -495,7 +507,7 @@ const ListEditor: React.FC<ListEditorProps> = ({
     /* LE MIROIR LOCAL EST ÉCRIT MAINTENANT, PAS À LA RÉPONSE D'ANILIST.
        Il ne l'était que dans le `.then` de la mutation, et c'est ce qui
        produisait le signalement « pastille verte, mais rien dans Ma liste » :
-       « Ma liste » (pages/en/my-list.tsx) ne lit QUE ce miroir, jamais AniList,
+       « Ma liste » (sans compte : components/profile/LocalProfile) ne lit QUE ce miroir, jamais AniList,
        alors que la pastille verte, elle, part avant la requête. Tout ce qui
        fait échouer la mutation — jeton AniList expiré ou révoqué, 429, une
        extension qui bloque graphql.anilist.co — laissait donc l'utilisateur
@@ -670,11 +682,10 @@ const ListEditor: React.FC<ListEditorProps> = ({
   const epInputVal = totalEp > 0 ? `${progress}/${totalEp}` : String(progress);
   const epPct = totalEp > 0 ? Math.min(100, Math.round((progress / totalEp) * 100)) : 0;
 
-  return (
-    <div className="list-editor-overlay" onClick={close}>
-      <div className="list-editor-modal" onClick={(e) => e.stopPropagation()}>
+  const content = (
+    <>
         {/* Header */}
-        <div className="list-editor-header">
+        <div className="list-editor-header" data-sheet-grip="">
           {banner && (
             <div className="list-editor-banner" style={{ backgroundImage: `url('${banner}')` }} />
           )}
@@ -900,6 +911,7 @@ const ListEditor: React.FC<ListEditorProps> = ({
               <div
                 ref={scoreBarRef}
                 className="le-score-bar-click"
+                data-no-sheet-drag=""
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId);
                   setScoreFromPointer(e.clientX);
@@ -947,6 +959,7 @@ const ListEditor: React.FC<ListEditorProps> = ({
               </div>
               <div
                 ref={epBarRef}
+                data-no-sheet-drag=""
                 className={`list-editor-ep-bar ${totalEp > 0 ? "le-ep-bar-clickable" : "le-ep-bar-disabled"}`}
                 onPointerDown={(e) => {
                   if (totalEp <= 0) return;
@@ -1081,6 +1094,20 @@ const ListEditor: React.FC<ListEditorProps> = ({
             </button>
           )}
         </div>
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet open={shown} onClose={close} onExited={closeNow} label={title} bareHeader handle={!banner} contentClassName="list-editor-sheet">
+        {content}
+      </Sheet>
+    );
+
+  return (
+    <div className="list-editor-overlay" onClick={close}>
+      <div className="list-editor-modal" onClick={(e) => e.stopPropagation()}>
+        {content}
       </div>
     </div>
   );

@@ -195,3 +195,33 @@ export function sendResetEmail(
     )
   );
 }
+
+/** The link that proves the NEW address (pages/api/v2/account/email.ts). */
+export function sendNewEmail(to: string, token: string, origin: string): Promise<boolean> {
+  return send(
+    to,
+    "Confirm your new AniScroll address",
+    layout(
+      origin,
+      "Confirm your new address",
+      "Someone asked to use this address for their AniScroll account. Open the link on a device where you are signed in. It expires in one hour. If it wasn't you, ignore this message — nothing changes.",
+      { href: `${origin}/en/settings?email=${encodeURIComponent(token)}#account`, label: "Use this address" }
+    )
+  );
+}
+
+/** Told to the OLD address, once it is done. The new one is shown half hidden. */
+export function sendEmailChanged(to: string, now: string, origin: string): Promise<boolean> {
+  const [nom, domaine] = now.split("@");
+  const cachee = `${nom.slice(0, 2)}…@${domaine}`.replace(/[<>&"]/g, "");
+  return send(
+    to,
+    "Your AniScroll address was changed",
+    layout(
+      origin,
+      "Your address was changed",
+      `Your AniScroll account now uses ${cachee}. If it wasn't you, contact us from the site.`,
+      { href: origin, label: "Open AniScroll" }
+    )
+  );
+}

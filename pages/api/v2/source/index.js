@@ -1,4 +1,4 @@
-import { withTiming } from "@/lib/http/withTiming";
+import { chrono, withTiming } from "@/lib/http/withTiming";
 import { rateLimiterRedis, redis, redisAvailable } from "@/lib/redis";
 import { waitUntil } from "@/lib/http/waitUntil";
 import * as cheerio from "cheerio";
@@ -6,8 +6,12 @@ import { getClientIp } from "@/lib/net/clientIp";
 import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractors";
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getPlayerMap, getPlayerMapEntry, upsertPlayerMap, flagPlayerMap } from "@/lib/db/playerMap";
+import { getAsLien, putAsLien } from "@/lib/db/asLien";
+import { ajouteSourceCarte, lienAnsembedCopie } from "@/lib/db/carteLecteurs";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
 import { frembedPeutAvoir } from "@/lib/db/frembedCatalog";
+import { putFrembedEp } from "@/lib/db/frembedEp";
+import { FREMBED_LANG_ALIASES, frembedCarriesAudio } from "@/lib/watch/frembedAudio";
 import { ANIZONE_SERVERS, resolveAnizone } from "@/lib/anizone/resolve";
 import { getFribbEntry, lookupFribbEntry } from "@/lib/fribb/fribbMap";
 import { resolveSeasonNumber } from "@/lib/anilist/resolveSeason";
@@ -91,7 +95,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
   }
 }
 
-// anime-sama.to sits behind Cloudflare "I'm Under Attack" — every direct
+// anime-sama.tv sits behind Cloudflare "I'm Under Attack" — every direct
 // fetch from a Vercel AWS IP returns 403, so server-side scraping is dead
 // in the water. The Cloudflare Worker that already proxies HLS segments
 // runs on Cloudflare's own network, where anime-sama allows the request
@@ -99,7 +103,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
 // scrape still works in production.
 //
 // PROXY_BASE defaults to the Cloudflare Worker (env var still overrides).
-// anime-sama.to 403s direct Vercel fetches, so routing the scrape through the
+// anime-sama.tv 403s direct Vercel fetches, so routing the scrape through the
 // Worker's Cloudflare IPs is what makes server-side scraping work in prod.
 // Hardcoded default (not "") because the env var proved unreliable — see
 // UniversalPlayer for the full story.
@@ -202,7 +206,7 @@ const EXTRACTABLE_HOSTS = [
    serveur paraissait mort. D'ou la reprise dans fetchFrembedPayload : si une
    redirection finit en refus, un second essai avec le Referer du NOUVEAU
    domaine, qui survit au prochain demenagement sans deploiement. */
-const FREMBED_BASE = "https://frembed.rest"; // surf -> rest le 01/12/2026
+const FREMBED_BASE = "https://frembed.cv"; // surf -> rest le 01/12/2026, rest -> cv (vu le 18/12/2026)
 
 /* …et on RETIENT le domaine d'arrivee, au lieu de repayer la redirection.
    Le demenagement etait absorbe a chaque appel : une requete pour se faire
@@ -313,41 +317,6 @@ function frembedSource(payload) {
 }
 
 /**
- * Does this master actually carry the audio the chip stands for?
- *
- * Series are uniform — every one of the 12 sampled on 2026-08-31 answers with a
- * single `Premium` source whose master declares both `fr` and `ja` renditions,
- * which is why both chips could be painted unconditionally. FILMS are not: they
- * come as `Premium` (same dual-audio shape) OR as `Free VF`, a single muxed
- * French track with no rendition list and no subtitles at all (Your Name,
- * measured). Painting the VO chip on one of those hands a viewer who asked for
- * the Japanese original a French dub, silently — the player pins the `ja`
- * rendition, finds none, and plays what's there.
- *
- * So: trust the rendition list when the master publishes one, and fall back to
- * the source label when it doesn't (that label is then the ONLY language signal
- * in the payload). An unreadable label reads as French — frembed is a French
- * host and its single-track uploads are dubs.
- */
-function frembedCarriesAudio(manifest, label, audioLang) {
-  const langs = [];
-  for (const line of manifest.split(/\r?\n/)) {
-    if (!/^#EXT-X-MEDIA:/.test(line) || !/TYPE=AUDIO/.test(line)) continue;
-    const m = line.match(/LANGUAGE="([^"]*)"/);
-    // Les pistes audio observees portent "fr"/"ja", les sous-titres "fra"/"eng" :
-    // le manifeste melange les deux normes, donc on passe par les memes alias
-    // que les sous-titres avant de comparer. Un `slice(0,2)` seul ferait de
-    // "jpn" un "jp" qui ne vaut aucun `audioLang`, et effacerait le chip VO.
-    if (m) {
-      const raw = m[1].toLowerCase();
-      langs.push(FREMBED_LANG_ALIASES[raw] || raw.slice(0, 2));
-    }
-  }
-  if (langs.length) return langs.includes(audioLang);
-  return (/vostfr|\bvo\b|sub/i.test(label) ? "ja" : "fr") === audioLang;
-}
-
-/**
  * The master's subtitle renditions, resolved to plain .vtt urls.
  *
  * WHY SIDECAR AND NOT IN-MANIFEST. hls.js renders text tracks natively by
@@ -434,9 +403,6 @@ async function frembedSubtitles(manifest, masterUrl, subtitlePref) {
   return tracks;
 }
 
-/** ISO 639-2 → 639-1 for the codes frembed actually emits. */
-const FREMBED_LANG_ALIASES = { fra: "fr", fre: "fr", eng: "en", jpn: "ja" };
-
 /**
  * LIVENESS PROBE — does the CDN actually serve this master?
  *
@@ -521,7 +487,8 @@ async function frembedProbeVariant(manifest, masterUrl) {
   if (!/^\s*#EXTM3U/.test(corps)) {
     return { transient: true, reason: "frembed variant returned a non-playlist body" };
   }
-  return { ok: true };
+  // Le texte aussi : la reponse le transporte au navigateur (cf. `manifestes`).
+  return { ok: true, url, corps };
 }
 
 /**
@@ -628,9 +595,9 @@ async function getFrembedStream(serverKey, aniId, episode) {
      correspondance n'attend pas ce resultat ; le `catch` muet garde alors son
      rejet hors des « unhandled rejections », et l'appel attendu plus bas
      relit la meme promesse, erreur comprise. */
-  const saisonP = detectSeasonNumber(aniId);
+  const saisonP = chrono("saison", detectSeasonNumber(aniId));
   saisonP.catch(() => {});
-  const first = await lookupFribbEntry(Number(aniId));
+  const first = await chrono("fribb", lookupFribbEntry(Number(aniId)));
   const fribb = first.ok ? first.entry : await getFribbEntry(Number(aniId));
 
   // FILMS. Frembed catalogues them under the TMDB *movie* id, on a `type=movie`
@@ -662,7 +629,7 @@ async function getFrembedStream(serverKey, aniId, episode) {
 
   // A film has no coordinates to detect, to walk, or to remap: one id, one file.
   const seasonNum = asMovie ? null : await saisonP;
-  let payload = await fetchFrembedPayload(tmdbId, seasonNum, episode);
+  let payload = await chrono("api-frembed", fetchFrembedPayload(tmdbId, seasonNum, episode));
   if (!payload) return null;
 
   let source = frembedSource(payload);
@@ -680,7 +647,7 @@ async function getFrembedStream(serverKey, aniId, episode) {
   const master = source.url;
 
   // Prove the CDN before painting a chip — see frembedProbeMaster.
-  const probe = await frembedProbeMaster(master);
+  const probe = await chrono("sonde-master", frembedProbeMaster(master));
   if (probe.transient) throw new TransientSourceError(probe.reason);
   if (probe.absent) {
     dlog(`[frembed] ${probe.reason} for ${master}`);
@@ -703,8 +670,8 @@ async function getFrembedStream(serverKey, aniId, episode) {
      Un 404/410 sur la variante est une absence (le fichier n'est plus la) ; le
      reste est passager et laisse le chip en place, comme pour le master. */
   const [variante, subtitles] = await Promise.all([
-    frembedProbeVariant(probe.manifest, master),
-    frembedSubtitles(probe.manifest, master, def.subtitlePref),
+    chrono("sonde-variante", frembedProbeVariant(probe.manifest, master)),
+    chrono("sous-titres", frembedSubtitles(probe.manifest, master, def.subtitlePref)),
   ]);
   if (variante?.transient) throw new TransientSourceError(variante.reason);
   if (variante?.absent) {
@@ -726,6 +693,18 @@ async function getFrembedStream(serverKey, aniId, episode) {
         // of its two French subtitle tracks goes with it.
         audioLang: def.audioLang,
         subtitlePref: def.subtitlePref,
+        /* Le master et la 1re variante, DEJA lus par les sondes ci-dessus
+           (15/12/2026, phase 3 du plan lecture rapide) : le navigateur les
+           met en memoire pour hls.js (lib/watch/hlsPreload, semeManifestes) et
+           economise deux allers-retours au CDN (253 + 151 ms mesures). Sans
+           jeton ni Referer, VOD statique : le meme texte pour tout le monde.
+           Plafonne a 64 Ko chacun (la reponse vit aussi en Redis). */
+        manifestes: Object.fromEntries(
+          [
+            [master, probe.manifest],
+            ...(variante?.ok ? [[variante.url, variante.corps]] : []),
+          ].filter(([, t]) => typeof t === "string" && t.length < 65536),
+        ),
       },
     ],
     // Lifted out of the master and handed over as ordinary sidecar tracks —
@@ -756,7 +735,9 @@ async function getFrembedStream(serverKey, aniId, episode) {
    chaque passage dans ce fichier. */
 
 // â”€â”€ Anime-Sama (VF + VOSTFR) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const ANIMESAMA_BASE = "https://anime-sama.to";
+// Domaine tournant (.to -> .tv le 12/12/2026). Reference officielle : https://anime-sama.pw/
+// A changer partout d'un coup : git grep "anime-sama\.tv"
+const ANIMESAMA_BASE = "https://anime-sama.tv";
 // In-memory caches to avoid AniList rate limits from parallel pre-check probes
 const seasonCache = new Map();
 const slugCache = new Map();
@@ -1024,7 +1005,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
     // rows let us skip the source entirely instead of re-probing (and possibly
     // re-guessing WRONG) on every cold start.
     const nowS = Math.floor(Date.now() / 1000);
-    const mapRow = await getPlayerMapEntry(aniId, "animesama", langPath);
+    const mapRow = await chrono("player-map", getPlayerMapEntry(aniId, "animesama", langPath));
     if (
       mapRow &&
       (mapRow.status === "absent" || mapRow.status === "broken") &&
@@ -1078,7 +1059,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
       )
     ) {
       const dirSeason = Number((mapRow.seasonDir.match(/saison\s*(\d+)/i) || [])[1] || 1);
-      const expectedSeason = await detectSeasonNumber(aniId);
+      const expectedSeason = await chrono("saison-as", detectSeasonNumber(aniId));
       if (dirSeason !== expectedSeason) {
         dlog(`[anime-sama] player_map ${mapRow.seasonDir} implies S${dirSeason} but resolver says S${expectedSeason} — ignoring poisoned row`);
         // `proven` : on ne soupconne pas, on vient de calculer que le panneau
@@ -1086,6 +1067,24 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
         // lieu d'attendre trois visites qui n'arriveront pas.
         flagPlayerMap(aniId, "animesama", langPath, `season mismatch: ${mapRow.seasonDir} vs resolver S${expectedSeason}`, true).catch(() => {});
         mapPanelCoherent = false;
+      }
+    }
+
+    /* ── Le lien lu dans la COPIE (as_panneau, 12/12/2026) ─────────────────
+       Le chemin qui suit relit episodes.js puis lien.php par le Worker : 1,5 s a
+       froid, et 429 pendant la copie nocturne. La copie a deja l'adresse ; le
+       HEAD la controle, et un lien mort ou inconnu prend le chemin d'avant. */
+    if (mapPanelCoherent && mapRow?.status === "verified" && mapRow.slug && mapRow.seasonDir) {
+      const c = await chrono("lien-copie", lienAnsembedCopie(
+        mapRow.slug, mapRow.seasonDir, langPath, Number(episode) + (mapRow.epOffset || 0),
+      ));
+      if (c && (await chrono("embed-vivant", isVidmolyEmbedAlive(c.url)))) {
+        dlog(`[anime-sama] copie : ${mapRow.slug}/${mapRow.seasonDir} ep ${episode} -> ${c.url}`);
+        return {
+          clientExtract: { type: "vidmoly", embedUrl: c.url },
+          iframe: c.url,
+          ...(c.nextAired && { nextAired: true }),
+        };
       }
     }
 
@@ -1113,14 +1112,14 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
         mapRow?.seasonDir &&
         (mapRow.status === "verified" || mapRow.status === "heuristic")
       ) {
-        const fast = await fetchPanelIframe(
+        const fast = await chrono("panneau", fetchPanelIframe(
           mapRow.slug,
           mapRow.seasonDir,
           langPath,
           serverDef,
           episodeIndex + (mapRow.epOffset || 0),
           excludeLangs,
-        );
+        ));
         if (fast.panelOk) {
           resolvedViaMap = true;
           iframeUrl = fast.iframeUrl;
@@ -1137,17 +1136,21 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
       }
 
       if (!iframeUrl) {
-        const found = await resolveAnimeSamaHeuristically(
-          serverKey, serverDef, title, episode, episodeIndex, aniId, langPath, mapRow,
+        /* Le titre n'arrive qu'ici (15/12/2026) : le chemin player_map + copie
+           ne s'en sert pas, il ne l'attend plus (271 ms mesures). */
+        const titre = await title;
+        if (!titre) return null;
+        const found = await chrono("heuristique", resolveAnimeSamaHeuristically(
+          serverKey, serverDef, titre, episode, episodeIndex, aniId, langPath, mapRow,
           excludeLangs,
-        );
+        ));
         iframeUrl = found?.url || null;
         langDir = found?.langDir || null;
         nextAired = found?.nextAired === true;
       }
       if (!iframeUrl) return null;
 
-      const finalized = await finalizeAnimeSamaIframe(serverKey, serverDef, iframeUrl);
+      const finalized = await chrono("finalise", finalizeAnimeSamaIframe(serverKey, serverDef, iframeUrl));
       if (finalized) return nextAired ? { ...finalized, nextAired: true } : finalized;
 
       // Candidat mort. Sans repertoire identifie on ne saurait pas quoi
@@ -1204,7 +1207,7 @@ async function resolveAnimeSamaHeuristically(
 
     // 3. Try to find the right season/episode
     // Fetch the anime detail page to get season list (routed via worker —
-    // anime-sama.to 403s direct Vercel fetches).
+    // anime-sama.tv 403s direct Vercel fetches).
     const detailRes = await fetchViaWorker(`${ANIMESAMA_BASE}/catalogue/${slug}/`);
     if (!detailRes.ok) {
       console.error(`[anime-sama] ${serverKey} detail page ${detailRes.status} for slug=${slug}`);
@@ -2591,10 +2594,25 @@ async function resolveAnimeSamaLien(url) {
   const m = typeof url === "string" && url.match(ASLIEN_RE);
   if (!m) return url;
   if (lienMemo.has(url)) return lienMemo.get(url);
-  const res = await fetchViaWorker(
-    `${ANIMESAMA_BASE}/api/lien.php?j=${m[2]}&l=${encodeURIComponent(m[1])}`,
-  );
+  /* Deja apprise (lib/db/asLien.ts) : aucun appel a anime-sama. Trop ancienne,
+     on la redemande, et elle sert encore si anime-sama refuse. */
+  const n = Number(m[1]);
+  const garde = await getAsLien(n);
+  if (garde?.frais) {
+    lienMemo.set(url, garde.u);
+    return garde.u;
+  }
+  let res;
+  try {
+    res = await fetchViaWorker(
+      `${ANIMESAMA_BASE}/api/lien.php?j=${m[2]}&l=${encodeURIComponent(m[1])}`,
+    );
+  } catch (e) {
+    if (garde) return garde.u;
+    throw e;
+  }
   if (!res.ok) {
+    if (garde) return garde.u;
     if (res.status >= 500 || res.status === 403 || res.status === 429) {
       throw new TransientSourceError(`anime-sama lien.php ${res.status}`);
     }
@@ -2610,6 +2628,7 @@ async function resolveAnimeSamaLien(url) {
   if (vrai) {
     if (lienMemo.size > 2000) lienMemo.clear();
     lienMemo.set(url, vrai);
+    waitUntil(putAsLien(n, vrai));
   }
   return vrai;
 }
@@ -2870,8 +2889,11 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
       }
     }
     if (!slug) {
+      // Le titre n'arrive qu'ici (15/12/2026) : player_map, ancre et copie s'en passent.
+      const titre = await title;
+      if (!titre) return null;
       const seasonNum = await detectSeasonNumber(aniId);
-      slug = await findVoiranimeSlug(title, aniId, isVF, seasonNum);
+      slug = await findVoiranimeSlug(titre, aniId, isVF, seasonNum);
       if (trace) trace.resolvedSlug = { seasonNum, slug };
       if (!slug) {
         // No page of its own — try the season it continues. See
@@ -2883,7 +2905,7 @@ async function getVoiranimeIframe(serverKey, title, episode, aniId, trace = null
           // second one.
           viaPrequelOffset = viaPrequel.episode - Number(episode);
         } else {
-          dlog(`[voiranime] No slug found for ${title} (${lang}, S${seasonNum})`);
+          dlog(`[voiranime] No slug found for ${titre} (${lang}, S${seasonNum})`);
           return null;
         }
       }
@@ -4182,6 +4204,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // f2 (frembed seul, 28/09/2026) : orpheline les absences « hors catalogue »
   // gardees 6 h avant que le catalogue s'etende aux titres sondes — et separe
   // ces cles de celles qu'ecrirait un code qui ne connait pas encore la sonde.
+  // f3 (19/12/2026) : des VOSTFR gardees comme VF (lib/watch/frembedAudio).
   // v16 (01/11/2026) : ~60 lignes player_map anime-sama corrigees a la main
   // (tools/player-map/correctifs-2026-11-01.mjs) — elles servaient le panneau
   // d'un autre anime ; leurs URL en cache, gardees chaudes, sont orphelines.
@@ -4192,7 +4215,7 @@ function sourceCacheKey({ server, aniId, episode, sub }) {
   // (flux par le Worker, refuse par leur CDN) ne doivent plus etre servies.
   // az3 (meme jour) : servi depuis anizone_ep, sous-titres fr/en seulement.
   // az4 (01/12/2026) : `storyboard`, les vignettes de survol de la barre.
-  const v = FREMBED_SERVERS[server] ? "v15f2" : ANIZONE_SERVERS[server] ? "az4" : "v18";
+  const v = FREMBED_SERVERS[server] ? "v15f3" : ANIZONE_SERVERS[server] ? "az4" : "v18";
   return `src:${v}:${server}:${aniId}:${episode}:${sub || "sub"}`;
 }
 
@@ -4260,9 +4283,9 @@ async function handler(req, res) {
   // `hard` = the absence was PROVEN (see HardAbsenceError), not merely observed.
   // GET-only: the POST contract (warmers, audit scripts) has no use for it and
   // its 204 carries no body anyway.
-  const notFoundStatus = (msg, { hard = false } = {}) =>
+  const notFoundStatus = (msg, { hard = false, provisoire = false } = {}) =>
     isGet
-      ? res.status(200).json(hard ? { absent: true, hard: true } : { absent: true })
+      ? res.status(200).json({ absent: true, ...(hard && { hard }), ...(provisoire && { provisoire }) })
       : wantsSoft404
       ? res.status(204).end()
       : res.status(404).json({ error: msg || "Source not found" });
@@ -4312,7 +4335,7 @@ async function handler(req, res) {
   const canCache = redis && server && aniId && episode != null;
   if (canCache) {
     try {
-      const cached = await redis.get(cacheKey);
+      const cached = await chrono("cache", redis.get(cacheKey));
       if (cached) {
         if (isNotFoundSentinel(cached)) {
           // Negative cache hit — skip the expensive scrape entirely. This is
@@ -4339,7 +4362,7 @@ async function handler(req, res) {
   if (redis && !isInternal) {
     try {
       const ipAddress = getClientIp(req) || "unknown";
-      await rateLimiterRedis.consume(ipAddress);
+      await chrono("limiteur", rateLimiterRedis.consume(ipAddress));
     } catch (error) {
       // rate-limiter-flexible rejects with a RateLimiterRes (has msBeforeNext)
       // on a genuine quota hit, but with a plain Error when its Redis store is
@@ -4361,7 +4384,7 @@ async function handler(req, res) {
   // off (no Redis / missing key params) since there's nothing to coordinate on.
   let isLeader = true;
   if (canCache) {
-    isLeader = await acquireScrapeLock(cacheKey);
+    isLeader = await chrono("verrou", acquireScrapeLock(cacheKey));
     if (!isLeader) {
       const leaderResult = await waitForLeaderResult(cacheKey);
       if (leaderResult === LEADER_BUSY) {
@@ -4421,11 +4444,11 @@ async function handler(req, res) {
      memoisee) et qui peut CHANGER du jour au lendemain — le catalogue frembed.
      La garder 6 h en Redis, c'etait masquer un titre ajoute au catalogue
      pendant 6 h encore (Railgun S, 28/09/2026). Ni Redis, ni heure de bord. */
-  const sendNotFound = (msg, { hard = false, memo = true } = {}) => {
+  const sendNotFound = (msg, { hard = false, memo = true, provisoire = false } = {}) => {
     if (!memo) {
       if (canCache && isLeader) releaseScrapeLock(cacheKey).catch(() => {});
       cacheAbsent(false);
-      return notFoundStatus(msg, { hard });
+      return notFoundStatus(msg, { hard, provisoire });
     }
     if (canCache) {
       const write = redis
@@ -4689,7 +4712,7 @@ async function handler(req, res) {
 
   if (server === "megaplay") {
     const malId =
-            Number((await getMediaMeta(aniId, { dbFirst: true }))?.idMal) ||
+            Number((await chrono("meta", getMediaMeta(aniId, { dbFirst: true })))?.idMal) ||
       null;
     /* La route MAL d'abord, la route AniList en secours : les deux resolvent le
        meme fichier (verifie — `mal/52991/1/sub` et `ani/154587/1/sub` rendent
@@ -4708,7 +4731,7 @@ async function handler(req, res) {
     let injoignable = false;
     for (const url of routes) {
       try {
-        const r = await fetchViaWorker(url);
+        const r = await chrono("page-megaplay", fetchViaWorker(url));
         if (!r.ok) {
           injoignable = true;
           continue;
@@ -4727,7 +4750,7 @@ async function handler(req, res) {
         // donc on encadre. Leur page, elle, saura se debrouiller.
         if (!idFichier) return sendOk({ iframe: url }, { repli: true });
 
-        const extrait = await extraireMegaplay(idFichier);
+        const extrait = await chrono("extraction-megaplay", extraireMegaplay(idFichier));
         if (extrait) return sendOk(extrait);
         // repli : leur lecteur vaut mieux qu'aucun
         return sendOk({ iframe: url }, { repli: true });
@@ -4786,7 +4809,7 @@ async function handler(req, res) {
        pas une resolution qui a echoue : le client peut le cacher sans risque.
        Table vide (jamais synchronisee) = on ne sait pas, et on repasse par le
        chemin complet — une panne de synchro ne doit pas eteindre frembed. */
-    if (!(await frembedPeutAvoir(aniId))) {
+    if (!(await chrono("catalogue", frembedPeutAvoir(aniId)))) {
       dlog(`[frembed] ${aniId} hors catalogue — absent sans resolution`);
       return sendNotFound("Source not found", { hard: true, memo: false });
     }
@@ -4795,6 +4818,12 @@ async function handler(req, res) {
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
+    // Adresse sans jeton : la carte la donnera au prochain clic (lib/db/frembedEp).
+    waitUntil(
+      putFrembedEp(Number(aniId), Number(episode), server, data).then(
+        (neuf) => neuf && ajouteSourceCarte(Number(aniId), Number(episode), server, neuf),
+      ),
+    );
     return sendOk(data);
   }
 
@@ -4809,17 +4838,20 @@ async function handler(req, res) {
       /* `bloque` : episode pas encore dans anizone_ep, et anizone refuse nos
          IP. Chip tu, sans le retenir en Redis : tools/anizone/seed.mjs peut
          le remplir a tout moment. */
-      return sendNotFound("Source not found", { memo: !r.bloque });
+      return sendNotFound("Source not found", { memo: !r.bloque, provisoire: !!r.bloque });
     }
     return sendOk(r.data);
   }
 
   // Anime-Sama (VF + VOSTFR) â€” returns iframe embed URL
   if (ANIMESAMA_SERVERS[server]) {
-    const searchTitle = await resolveTitle();
-    if (!searchTitle) return sendNotFound("Could not resolve anime title");
+    /* Le titre part SANS etre attendu (phase 3 du plan lecture rapide) : seules
+       les heuristiques d'anime-sama le lisent, le chemin player_map + copie non.
+       Sans titre, elles concluent a l'absence comme avant (404). */
+    const titreP = chrono("titre", resolveTitle());
+    titreP.catch(() => {}); // lu plus loin, ou jamais : pas de rejet orphelin
     const { data, retry, hostDown } = await resolveProvider(() =>
-      getAnimeSamaIframe(server, searchTitle, episode, aniId),
+      chrono("anime-sama", getAnimeSamaIframe(server, titreP, episode, aniId)),
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (!data) return sendNotFound("Source not found");
@@ -4828,10 +4860,11 @@ async function handler(req, res) {
 
   // voiranime.cx (VF + VOSTFR) â€” Madara/WordPress source
   if (VOIRANIME_SERVERS[server]) {
-    const searchTitle = await resolveTitle();
-    if (!searchTitle) return sendNotFound("Could not resolve anime title");
+    // Meme chose qu'anime-sama : le titre part sans etre attendu, seul le dernier recours le lit.
+    const titreP = chrono("titre", resolveTitle());
+    titreP.catch(() => {});
     const { data, retry, hardAbsent, hostDown } = await resolveProvider(() =>
-      getVoiranimeIframe(server, searchTitle, episode, aniId, null),
+      chrono("voir-anime", getVoiranimeIframe(server, titreP, episode, aniId, null)),
     );
     if (retry) return sendRetryable(retry, { hostDown });
     if (hardAbsent) return sendNotFound(hardAbsent, { hard: true });

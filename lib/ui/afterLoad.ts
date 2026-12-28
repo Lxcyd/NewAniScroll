@@ -13,6 +13,7 @@
  * après l'événement `load` + un temps de repos sur téléphone.
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { quandLibre } from "./priorite";
 
 const MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
 
@@ -45,7 +46,9 @@ function whenLoaded(): Promise<void> {
   return waiting;
 }
 
-export function useAfterLoad(): boolean {
+/** `maxMs` : `load` attend tout, lecteur video compris. Sur iPhone il pouvait ne jamais venir, et
+    les vignettes d'episodes avec lui (26/12/2026, Luc). */
+export function useAfterLoad(maxMs?: number): boolean {
   // `ready` est faux à l'hydratation (rendu identique au serveur), vrai pour
   // une page ouverte ensuite dans le site : pas d'image qui clignote.
   const [ok, setOk] = useState(() => ready);
@@ -53,10 +56,12 @@ export function useAfterLoad(): boolean {
     if (ready) return setOk(true);
     let live = true;
     whenLoaded().then(() => live && setOk(true));
+    const t = maxMs ? window.setTimeout(() => setOk(true), maxMs) : 0;
     return () => {
       live = false;
+      window.clearTimeout(t);
     };
-  }, []);
+  }, [maxMs]);
   return ok;
 }
 
@@ -88,12 +93,22 @@ function whenLoadedAll(): Promise<void> {
   return waitingAll;
 }
 
+/**
+ * Le travail de fond de _app (badges, synchro, code de la fiche et de l'apercu) :
+ * apres `load` + repos, 10 s au plus. Mesure le 19/12/2026 en 4G lente : ses ~30
+ * fichiers partaient a l'hydratation, pendant l'image principale de l'accueil,
+ * demandee a 0,35 s et arrivee a 4,4 s.
+ */
+export function apresChargement(): Promise<void> {
+  return Promise.race([whenLoadedAll(), new Promise<void>((r) => window.setTimeout(r, 10_000))]).then(quandLibre);
+}
+
 export function useAfterLoadAll(): boolean {
   const [ok, setOk] = useState(() => readyAll);
   useEffect(() => {
     if (readyAll) return setOk(true);
     let live = true;
-    whenLoadedAll().then(() => live && setOk(true));
+    whenLoadedAll().then(quandLibre).then(() => live && setOk(true));
     return () => {
       live = false;
     };

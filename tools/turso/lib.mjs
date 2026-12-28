@@ -30,6 +30,7 @@ export const DATABASES = {
   fanarts: { name: "aniscroll-fanarts", url: "TURSO_FANARTS_DATABASE_URL", token: "TURSO_FANARTS_AUTH_TOKEN" },
   admin: { name: "aniscroll-admin", url: "TURSO_ADMIN_URL", token: "TURSO_ADMIN_TOKEN" },
   users: { name: "aniscroll-users", url: "TURSO_USERS_URL", token: "TURSO_USERS_TOKEN" },
+  notifs: { name: "aniscroll-notifs", url: "TURSO_NOTIFS_URL", token: "TURSO_NOTIFS_TOKEN" },
 };
 
 const arg = (v) =>
@@ -62,7 +63,8 @@ export async function queryCost(db, sql, args = []) {
   const j = await r.json().catch(() => null);
   const res = j?.results?.[0];
   if (res?.type !== "ok") throw new Error(res?.error?.message ?? `HTTP ${r.status}`);
-  return { rows: res.response.result.rows.length, rowsRead: res.response.result.rows_read };
+  const x = res.response.result;
+  return { rows: x.rows.length, rowsRead: x.rows_read, rowsWritten: x.rows_written ?? 0, affected: x.affected_row_count ?? 0 };
 }
 
 /* ── API plateforme (TURSO_API_TOKEN) ─────────────────────────────────────── */

@@ -77,6 +77,9 @@ export default function ResetPassword() {
             </>
           ) : (
             <form onSubmit={submit}>
+              {router.isReady && !token ? (
+                <p role="alert" className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300 lg:hidden">{t("auth.linkIncomplete")}</p>
+              ) : null}
               <p className="text-white/60 text-sm mb-5">{t("auth.passwordHint")}</p>
               <PasswordField
                 value={password}

@@ -22,6 +22,11 @@ import {
   ctxOptions,
 } from "@/lib/vendor/youtube-ambilight/generic";
 
+/* LA LUMIERE A LES COULEURS DE LA VIDEO (28/12/2026, Luc : le bleu du ciel differait). Sur un ecran
+   annonce P3, leur tampon recoit la video en sRGB mais se dit P3 : le ciel (124, 203, 237) sortait
+   a (97, 202, 235). En sRGB partout, rien n'est converti, donc ni ecart ni cout. */
+ctxOptions.colorSpace = "srgb";
+
 /** `innerStrength` de ambientlight.js : niveaux plus petits que la video. */
 const INNER_STRENGTH = 2;
 
@@ -82,6 +87,10 @@ export class AmbilightEngine {
     this.videoContainerElem = root;
     this.settings = {
       ...DEFAULT_SETTINGS,
+      /* Au doigt, un quart de la resolution : 7/255 d'ecart au pire sur le rendu,
+         et 26 images/s au lieu de 6 dans un Chrome sans carte graphique
+         (22/12/2026). */
+      ...(window.matchMedia("(pointer: coarse)").matches ? { resolution: 100 } : null),
       webGL,
       blur2,
       setWarning: (text: string) => {

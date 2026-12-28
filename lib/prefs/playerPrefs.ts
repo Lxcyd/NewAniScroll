@@ -22,14 +22,6 @@ export type PlayerPrefs = {
   rateOnComplete: boolean;
   /** Force the HLS player to the highest level and disable auto-switching. */
   forceMaxQuality: boolean;
-  /** Start every video muted (user can unmute from the player controls). */
-  defaultMuted: boolean;
-  /**
-   * Scroll the watch page's episode list so the episode being played sits at
-   * the top. On by default — on a long series the current row is otherwise out
-   * of view the moment the panel opens. Off leaves the list at episode 1.
-   */
-  snapToCurrentEpisode: boolean;
   /**
    * Pas des raccourcis « avancer / reculer », en secondes.
    *
@@ -53,8 +45,6 @@ export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
   autoNextEpisode: false,
   rateOnComplete: true,
   forceMaxQuality: false,
-  defaultMuted: false,
-  snapToCurrentEpisode: true,
   seekStep: 5,
 };
 

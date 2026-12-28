@@ -2,7 +2,7 @@
  * Marks a DOM node as an anime card that can raise the hover preview.
  *
  * The site has ~a dozen hand-rolled card layouts (home carousels, catalog grid,
- * search results, schedule, my-list, recommendations…) and no shared card
+ * search results, schedule, profile, recommendations…) and no shared card
  * component, so the preview does NOT wrap anything: HoverPreviewProvider runs a
  * single delegated `pointerover` listener on `document` and looks for the
  * nearest ancestor carrying this attribute. Making an existing card previewable

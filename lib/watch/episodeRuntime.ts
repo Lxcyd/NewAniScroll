@@ -301,7 +301,7 @@ const REPORTED = new Set<string>();
  * La duree que le LECTEUR vient de mesurer sur ce fichier. On la remonte quand
  * elle diverge de ce que la base disait — ou qu'elle ne disait rien.
  *
- * L'epsilon d'une demi-seconde n'est pas un seuil de tolerance : `video.duration`
+ * L'epsilon n'est pas un seuil de tolerance : `video.duration`
  * est un flottant, et le meme fichier se declare 1420.0 ici et 1419.98 la selon
  * le lecteur. Sans elle, chaque lecture reecrirait la meme valeur en boucle.
  * Au-dela, tout ecart corrige la ligne — c'est ce qui rattrape un hote qui a
@@ -316,7 +316,9 @@ export function reportHostRuntime(
   if (malId == null || !server) return;
   if (!Number.isFinite(seconds) || seconds < 60 || seconds > 4 * 3600) return;
   const known = peekHostRuntime(malId, episode, server);
-  if (known != null && Math.abs(known - seconds) <= 0.5) return;
+  /* 1,5 s et plus 0,5 (19/12/2026) : la veille lit certaines durees a la seconde
+     pres. Ce n'est pas un ecart a signaler. */
+  if (known != null && Math.abs(known - seconds) <= 1.5) return;
   const key = `${hostKey(malId, server)}:${episode}`;
   if (REPORTED.has(key)) return;
   REPORTED.add(key);

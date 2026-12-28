@@ -47,7 +47,7 @@
    elle sert de reference au garde-fou pose en bas de `runtimeCaching`, qui
    fait echouer le build si l'une des deux copies derive. */
 const API_VOLATILE =
-  /^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download)/;
+  /^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download|tele-jeton)/;
 
 const runtimeCaching = [
   {
@@ -78,6 +78,43 @@ const runtimeCaching = [
          reprend derriere — mais hors ligne on retombait sur la police
          systeme. */
       expiration: { maxEntries: 40, maxAgeSeconds: 7 * 24 * 60 * 60 },
+    },
+  },
+  /* Les petites affiches de Ma liste au telephone (lib/mobile/affichesNettes.ts), gardees
+     pour toute la liste : ~10 Ko chacune, servies par AniList, rien chez nous. `cors` :
+     une reponse opaque cacherait une erreur, gardee deux mois. `reload` : sans Origin, AniList
+     repond sans autorisation CORS ni `Vary` ; l'affiche deja vue dans une page restait 31 jours
+     dans le cache du navigateur et la notre etait refusee, donc cassee (26/12/2026). */
+  {
+    urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/small\/.*/i,
+    handler: "CacheFirst",
+    options: {
+      cacheName: "affiches-liste",
+      expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+      fetchOptions: { mode: "cors", credentials: "omit", cache: "reload" },
+      cacheableResponse: { statuses: [200] },
+    },
+  },
+  /* Les images AniList DEJA VUES, gardees sur l'appareil (26/12/2026, Luc). Rien n'est
+     telecharge d'avance ; les plus anciennes partent d'abord. `reload` : voir `affiches-liste`. ~40 Mo et ~25 Mo au plus. */
+  {
+    urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/(?:medium|large)\/.*/i,
+    handler: "CacheFirst",
+    options: {
+      cacheName: "affiches-vues",
+      expiration: { maxEntries: 400, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+      fetchOptions: { mode: "cors", credentials: "omit", cache: "reload" },
+      cacheableResponse: { statuses: [200] },
+    },
+  },
+  {
+    urlPattern: /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/banner\/.*/i,
+    handler: "CacheFirst",
+    options: {
+      cacheName: "bannieres-vues",
+      expiration: { maxEntries: 100, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+      fetchOptions: { mode: "cors", credentials: "omit", cache: "reload" },
+      cacheableResponse: { statuses: [200] },
     },
   },
   {
@@ -155,13 +192,30 @@ const runtimeCaching = [
       expiration: { maxEntries: 256, maxAgeSeconds: 24 * 60 * 60 },
     },
   },
+  /* Les fiches ouvertes : la copie tout de suite, la version fraiche derriere. AVANT `apis`,
+     qui attendait le reseau. « Fiche introuvable » repond 200 : on ne la garde pas. */
+  {
+    urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/v2/fiche/"),
+    handler: "StaleWhileRevalidate",
+    method: "GET",
+    options: {
+      cacheName: "fiches",
+      expiration: { maxEntries: 200, maxAgeSeconds: 24 * 60 * 60, purgeOnQuotaError: true },
+      plugins: [
+        {
+          cacheWillUpdate: async ({ response }) =>
+            response.status === 200 && !/^missing/.test(response.headers.get("x-fiche") || "") ? response : null,
+        },
+      ],
+    },
+  },
   {
     // Copie 1/2 du littéral d'API_VOLATILE — cf. son commentaire : une variable
     // ne survit pas au `.toString()` de next-pwa. Copie 2/2 sur `others`.
     urlPattern: ({ url, sameOrigin }) =>
       sameOrigin &&
       url.pathname.startsWith("/api/") &&
-      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download)/.test(
+      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download|tele-jeton)/.test(
         url.pathname,
       ),
     handler: "NetworkFirst",
@@ -199,7 +253,7 @@ const runtimeCaching = [
     urlPattern: ({ url, sameOrigin, request }) =>
       sameOrigin &&
       request.mode !== "navigate" &&
-      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download)/.test(
+      !/^\/api\/(auth|user)\/|^\/api\/v2\/(source|availability|track|watch2gether|account|admin|list-entry|proxy|download|tele-jeton)/.test(
         url.pathname,
       ),
     handler: "NetworkFirst",
@@ -293,9 +347,15 @@ function horsPrecache({ asset, compilation }) {
 
 const withPWA = require("next-pwa")({
   dest: "public",
+  /* Les notifications site ferme. Le defaut de next-pwa est `worker/`, qui est ici le proxy
+     video Cloudflare. */
+  customWorkerDir: "sw",
   register: true,
   disable: process.env.NODE_ENV === "development",
   skipWaiting: true,
+  /* `true` d'office : la page se rechargeait a chaque retour du reseau (wifi vers 4G), en
+     pleine lecture (24/12/2026, Luc). */
+  reloadOnOnline: false,
   runtimeCaching,
   // Keep the ~250 watch-party emoji/sticker assets OUT of the SW precache
   // manifest. They're only ever needed inside a watch-party room (a tiny
@@ -308,7 +368,11 @@ const withPWA = require("next-pwa")({
   // fonts/ (25/10/2026) : les polices de la fiche anime (Space Grotesk,
   // JetBrains Mono), 21 fichiers / 240 Ko — chargées par la fiche seule, à la
   // demande, comme toutes les autres polices du site (cf. `horsPrecache`).
-  publicExcludes: ["!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*"],
+  // changelog/*.mp4 : 3,1 Mo telecharges par CHAQUE visiteur a chaque version,
+  // pour une fenetre rarement ouverte. Ils se chargent a la demande.
+  /* cache-neuf.txt vide le cache du navigateur a chaque lecture : jamais d'avance. Les images
+     des notifications et les icones d'installation ne servent qu'au systeme. */
+  publicExcludes: ["!cache-neuf.txt", "!notifs/**/*", "!apple-icon.png", "!icon-maskable.png", "!changelog/**/*", "!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*", "!lumieres/**/*"],
   /* Fontsource ships every subset in .woff2 AND legacy .woff: the precache
      manifest listed all 434 font files (5.6 MB) and every new visitor fetched
      them after `load`, each one a billed edge request. Since 22/09 no font is
@@ -386,9 +450,11 @@ module.exports = withPWA({
   async headers() {
     const semaine = "public, max-age=604800, stale-while-revalidate=2592000";
     return [
+      { source: "/cache-neuf.txt", headers: [{ key: "Clear-Site-Data", value: '"cache"' }, { key: "Cache-Control", value: "no-store" }] }, // lib/mobile/cacheNeuf.ts
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=2592000" }] },
       { source: "/fonds/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/emojis/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
+      { source: "/lumieres/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/svg/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/changelog/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/logo.png", headers: [{ key: "Cache-Control", value: semaine }] },
@@ -406,6 +472,19 @@ module.exports = withPWA({
          default-src ni script/frame/connect/media/img-src : ce qui n'est pas
          nommé reste libre. Les routes relais posent leur propre CSP
          `sandbox`, qui remplace celle-ci. */
+      /* L'ETIQUETTE DU DEPLOIEMENT (19/12/2026). Chaque push vidait TOUT le cache
+         Cloudflare, donnees comprises : 434 des 886 fonctions comptees sur dev
+         apres un push refaisaient des fiches et des apercus inchanges.
+         purge-cf-cache.yml ne vide desormais sur dev que ce qui la porte. Le nom
+         de la branche en fait partie : Cloudflare purge une etiquette sur toute
+         la zone, un push de dev viderait sinon la prod. N'en portent
+         pas : les reponses dont l'ADRESSE change quand leur contenu change
+         (`?v=` des fiches et apercus, le texte lui-meme pour translate).
+         Changer la forme d'une de ces trois routes = changer sa version. */
+      {
+        source: "/:path((?!api/v2/(?:fiche|preview|translate)(?:/|$)).*)",
+        headers: [{ key: "Cache-Tag", value: `build-${process.env.VERCEL_GIT_COMMIT_REF || "local"}` }],
+      },
       {
         source: "/:path*",
         headers: [

@@ -107,7 +107,19 @@ jobs:
           done
           echo
           echo "ANIZONE_PROXY=socks5://127.0.0.1:9050" >> "$GITHUB_ENV"
-          ANIZONE_PROXY=socks5://127.0.0.1:9050 xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/seed.mjs --sonde
+          # Une sortie Tor peut etre refusee elle aussi (18/12/2026, 04:00) :
+          # jusqu'a 3 sorties differentes avant d'abandonner.
+          for essai in 1 2 3; do
+            ANIZONE_PROXY=socks5://127.0.0.1:9050 xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/seed.mjs --sonde && exit 0
+            [ "$essai" = 3 ] && exit 1
+            echo "— sortie Tor refusee, nouveau circuit (essai $((essai + 1))/3)"
+            sudo systemctl restart tor || sudo service tor restart
+            for i in $(seq 1 30); do
+              curl -s --max-time 10 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip && break
+              sleep 3
+            done
+            echo
+          done
 
       - name: Seed
         env:
@@ -115,3 +127,44 @@ jobs:
         run: |
           if [ -n "$IDS" ]; then MODE="--ids $IDS"; else MODE="--auto"; fi
           xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/seed.mjs $MODE --budget 45 ${{ inputs.dry == true && '--dry' || '' }}
+
+      # Les durees des episodes ranges sans elle (seed.mjs releve celle des
+      # nouveaux). Meme acces que le semis : leur CDN repond 403 a GitHub en
+      # direct (mesure du 19/12/2026). S'arrete seule apres 10 refus.
+      - name: Durees manquantes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 9
+        run: |
+          xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/durees.mjs --acces --minutes=6 || true
+          node tools/sondes/durees-copies.mjs
+
+  # Trois passages rates de suite (9 h) : un ticket. Un ou deux, c'est l'anti-robot
+  # d'anizone un mauvais jour, le passage suivant rattrape (28/12/2026).
+  alerte:
+    needs: seed
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITRE: "Anizone : trois passages rates de suite"
+      ICI: ${{ needs.seed.result }}
+    steps:
+      - run: |
+          ticket=$(gh issue list --state open --search "in:title \"$TITRE\"" --json number -q '.[0].number')
+          if [ "$ICI" = success ]; then
+            [ -z "$ticket" ] || gh issue close "$ticket" -c "Anizone repond de nouveau."
+            exit 0
+          fi
+          avant=$(gh run list -w anizone-seed.yml --status completed -L 2 --json conclusion -q '[.[] | select(.conclusion != "success")] | length')
+          echo "ce passage : $ICI ; rates parmi les deux d'avant : $avant"
+          if [ "$avant" = 2 ] && [ -z "$ticket" ]; then
+            gh issue create -t "$TITRE" -b "@${{ github.repository_owner }} anizone.to refuse nos machines depuis 9 h : aucun nouvel episode n'entre en base (ceux deja ranges marchent).
+
+          Passage : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi

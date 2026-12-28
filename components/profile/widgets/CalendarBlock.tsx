@@ -4,6 +4,8 @@ import { useEntranceReplay } from "@/lib/profile/useKeepAliveTabs";
 import Link from "./QuietLink";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTranslation } from "react-i18next";
 
 import { dayKey, watchDays, type WatchDays } from "@/lib/profile/activity";
@@ -149,6 +151,11 @@ export function CalendarBlock({
      La souris passe du jour aux cercles, qui ne sont plus ses enfants : un
      court délai avant la fermeture laisse traverser les interstices. */
   const [orbit, setOrbit] = useState<OrbitState | null>(null);
+  /* Au doigt, ni survol ni couronne : le jour s'ouvre en panneau, un anime par
+     ligne avec ses episodes. */
+  const touch = useTouchUI();
+  const [dayOpen, setDayOpen] = useState(false);
+  const [dayShown, setDayShown] = useState<{ key: string; date: Date } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keep = useCallback(() => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -478,8 +485,18 @@ export function CalendarBlock({
               className={`as-cal-day as-cal-cell group${others.length ? " as-cal-multi" : ""}${
                 orbit?.key === c.key ? (orbit.closing ? " is-back" : " is-open") : ""
               }`}
+              onClickCapture={
+                touch
+                  ? (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDayShown({ key: c.key, date: c.date });
+                      setDayOpen(true);
+                    }
+                  : undefined
+              }
               onMouseMove={
-                others.length
+                others.length && !touch
                   ? (e) => {
                       const dot = e.currentTarget.firstElementChild as HTMLElement;
                       settle(() =>
@@ -498,7 +515,7 @@ export function CalendarBlock({
                   : undefined
               }
               onMouseLeave={
-                others.length
+                others.length && !touch
                   ? () => {
                       unsettle();
                       release();
@@ -571,6 +588,35 @@ export function CalendarBlock({
         })}
         </div>
       </div>
+      {touch ? (
+        <Sheet
+          open={dayOpen}
+          onClose={() => setDayOpen(false)}
+          title={dayShown ? <span className="first-letter:uppercase">{dayLabel.format(dayShown.date)}</span> : ""}
+          contentClassName="px-3 pb-4"
+        >
+          {(dayShown ? days[dayShown.key]?.a ?? [] : []).map((id, k) => {
+            const w = days[dayShown!.key];
+            const a = known.get(id);
+            return (
+              <Link key={id} href={`/en/anime/${id}`} className="flex items-center gap-3 rounded-xl p-2">
+                <span className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-white/[0.07]">
+                  {a?.cover ? <Image src={a.cover} alt="" fill sizes="48px" className="object-cover" /> : null}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 font-outfit text-[15px] font-semibold text-white">{a?.title ?? `#${id}`}</span>
+                  {/* Anciens jours sans detail par anime : pas de chiffre invente. */}
+                  {w?.c?.[k] || w?.a.length === 1 ? (
+                    <span className="mt-0.5 block font-karla text-[13px] text-white/50">
+                      {t("profile.blocks.calendar.episodes", { count: w.c?.[k] ?? w.n })}
+                    </span>
+                  ) : null}
+                </span>
+              </Link>
+            );
+          })}
+        </Sheet>
+      ) : null}
       {orbit && typeof document !== "undefined"
         ? createPortal(
             <Orbit key={orbit.id} orbit={orbit} known={known} onEnter={keep} onLeave={release} />,

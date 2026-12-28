@@ -63,8 +63,9 @@ export async function ensureUsersSchema(): Promise<void> {
         auth_throttle: ["reset_at"],
         friends: ["friend_id"],
         friend_blocks: ["blocked_id"],
+        sessions: ["push_id"],
       },
-      indexes: ["idx_users_anilist", "idx_users_username", "idx_users_last_seen", "idx_tokens_user", "idx_friends_friend", "idx_users_anilist_lower", "idx_friend_blocks_blocked"],
+      indexes: ["idx_users_anilist", "idx_users_username", "idx_users_last_seen", "idx_tokens_user", "idx_friends_friend", "idx_users_anilist_lower", "idx_friend_blocks_blocked", "idx_sessions_user"],
       forbid: { users: /username_lower\s+TEXT\s+UNIQUE/i },
     })
   ) {
@@ -262,6 +263,21 @@ export async function ensureUsersSchema(): Promise<void> {
   await db.execute(
     `CREATE INDEX IF NOT EXISTS idx_friend_blocks_blocked ON friend_blocks(blocked_id)`
   );
+  /* OU LE COMPTE EST CONNECTE (25/12/2026) : lib/auth/sessions.ts. */
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS sessions (
+      id           TEXT PRIMARY KEY,
+      user_id      TEXT NOT NULL,
+      nom          TEXT NOT NULL,
+      sorte        TEXT NOT NULL,
+      created_at   INTEGER NOT NULL,
+      seen_at      INTEGER NOT NULL,
+      confirmed_at INTEGER,
+      revoked_at   INTEGER,
+      push_id      TEXT
+    )
+  `);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id, seen_at)`);
   /* Chercher un ami par son nom AniList (lib/auth/friends.ts, byName). */
   await db.execute(
     `CREATE INDEX IF NOT EXISTS idx_users_anilist_lower ON users(lower(anilist_name))`

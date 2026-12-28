@@ -6,8 +6,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import ResetWidgetsButton, { FadeSwap, popIn } from "@/components/profile/ResetWidgetsButton";
 import { useTranslation } from "react-i18next";
 import { isSessionRevoked, staleSession } from "@/lib/auth/sessionVersion";
-import { areFriends } from "@/lib/auth/friends";
+import { areFriends, relation } from "@/lib/auth/friends";
 import { visibilityOf } from "@/lib/profile/visibility";
+import { oublieCopie, profilEnEdition, useProfilFrais, type Marque } from "@/lib/profile/copieProfil";
 import { getServerSession } from "next-auth";
 import { useSession } from "next-auth/react";
 import { authOptions } from "../../api/auth/[...nextauth]";
@@ -34,6 +35,7 @@ import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { notify } from "@/lib/notifications/noticeStore";
 import { redis } from "@/lib/redis";
 import { waitUntil } from "@/lib/http/waitUntil";
+import { lirePrive } from "@/lib/profile/visibility";
 import { findByTag, setProfileLayout, setProfilePrivateCache } from "@/lib/auth/users";
 import { pickAvatar } from "@/lib/auth/avatar";
 import {
@@ -74,6 +76,7 @@ import {
 import type { HistoryRow } from "@/lib/profile/history";
 import { trailersFor } from "@/lib/db/anime";
 import ProfileTabs from "@/components/profile/ProfileTabs";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import FriendButton from "@/components/profile/FriendButton";
 /* Liste, Stats, Badges : hors du chunk d'entree, precharges au repos (cf.
    components/profile/lazyTabs.ts). */
@@ -87,7 +90,7 @@ import {
 } from "@/components/profile/lazyTabs";
 import { BadgesSkeleton, FriendsSkeleton, GridSkeleton, ListSkeleton } from "@/components/profile/TabSkeletons";
 import { KeepAlivePanel, useKeepAliveTabs } from "@/lib/profile/useKeepAliveTabs";
-import { ecrireOnglet, lireOnglet } from "@/lib/profile/tabHash";
+import { ecrireOnglet, lireOnglet, useVersListe } from "@/lib/profile/tabHash";
 import {
   mergeBadgeState,
   parseBadgeState,
@@ -194,7 +197,11 @@ type Props = {
   listeFiable?: boolean;
   /** Set when the profile is private and the viewer isn't its owner. */
   locked?: boolean;
+  /** Servi depuis la copie de l'appareil (lib/profile/copieProfil.ts). */
+  copieDe?: Marque;
   friendTag?: string | null;
+  /** Profil privé, mais cette personne t'a envoyé une demande : de quoi y répondre. */
+  demandeTag?: string | null;
   viewedName?: string;
   /** Le visiteur a mis la musique du profil en pause une fois (cookie) : le
    *  lecteur YouTube est alors rendu SANS `autoplay`. */
@@ -219,7 +226,7 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : use
  *  d'autre ; `tag` = de quoi proposer la demande d'ami. Hors de
  *  ProfileView : le serveur n'envoie alors AUCUNE donnée du profil, et ses hooks
  *  plantaient dessus (`stats.episodes`, 29/11/2026). */
-function LockedProfile({ tag, name }: { tag?: string | null; name?: string }) {
+function LockedProfile({ tag, demande, name }: { tag?: string | null; demande?: string | null; name?: string }) {
   const { t } = useTranslation();
   return (
     <>
@@ -250,16 +257,21 @@ function LockedProfile({ tag, name }: { tag?: string | null; name?: string }) {
           <div className="mt-6 flex justify-center">
             <FriendButton tag={tag} />
           </div>
+        ) : demande ? (
+          <div className="mt-6 flex justify-center">
+            <FriendButton tag={demande} recue />
+          </div>
         ) : null}
       </div>
     </>
   );
 }
 
-export default function Profile(props: Props) {
+export default function Profile(recu: Props) {
+  const props = useProfilFrais(recu);
   /* Decompactees UNE fois par jeu de props (cf. lib/profile/packEntries). */
   const entries = useMemo(() => unpackEntries(props.entries), [props.entries]);
-  if (props.locked) return <LockedProfile tag={props.friendTag} name={props.viewedName} />;
+  if (props.locked) return <LockedProfile tag={props.friendTag} demande={props.demandeTag} name={props.viewedName} />;
   return (
     <ProfileView
       key={props.identity?.tag ?? "profile"}
@@ -388,6 +400,22 @@ function ProfileView({
   /* LE mode édition : widgets ET habillage, un seul état. Le studio n'est plus
      qu'un dock en bas de la page, et la page montre son brouillon. */
   const [picker, setPicker] = useState(false);
+  useEffect(() => {
+    if (!picker) return;
+    profilEnEdition(true);
+    return () => profilEnEdition(false);
+  }, [picker]);
+  /* L'habillage choisi depuis un autre appareil, arrive avec la version fraiche. Celui
+     que le site choisit seul ne change pas sous les yeux. */
+  const habillage = initialPinned ? JSON.stringify(initialBanner) : "";
+  const habillageVu = useRef(habillage);
+  useEffect(() => {
+    if (habillageVu.current === habillage) return;
+    habillageVu.current = habillage;
+    setBanner(initialBanner ?? { url: null, animeId: null, title: null });
+    setPinned(!!initialPinned);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- le contenu, pas l'objet
+  }, [habillage]);
   const studioEverOpened = useMountedOnce(picker);
   const [draft, setDraft] = useState<Dressing | null>(null);
   /** Le studio réduit : le profil sort de la scène, l'édition continue. */
@@ -453,6 +481,25 @@ function ProfileView({
     setTab(key);
     ecrireOnglet(key);
   }, [markSwitch]);
+  const panelsRef = useRef<HTMLDivElement>(null);
+  useVersListe(panelsRef, () => {
+    markSwitch();
+    setTab("list");
+  });
+  const hasFriends = !!identity.tag;
+  const tabKeys = useMemo(() => ["overview", "list", ...(hasFriends ? ["friends"] : []), "stats", "badges"], [hasFriends]);
+  useSwipeTabs(
+    panelsRef,
+    tabKeys,
+    tab,
+    (key) => {
+      changeTab(key);
+      /* Le nouvel onglet commence a son debut, barre d'onglets en vue. */
+      const top = (panelsRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 140;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    },
+    !picker,
+  );
   /* Sur quoi l'onglet « Ma liste » s'ouvre quand on n'y arrive pas en cliquant
      dessus mais en cliquant une colonne de l'histogramme des notes. Un objet
      neuf à chaque clic : c'est son identité qui rejoue le filtre, donc cliquer
@@ -511,6 +558,7 @@ function ProfileView({
         setPinned(before.pinned);
         notify.error(t("profile.studioSaveError"));
       } else {
+        oublieCopie();
         /* La barre lit l'avatar et le cadre dans la session (08/11/2026). */
         void refreshSession();
       }
@@ -530,7 +578,7 @@ function ProfileView({
             n'y voit pas un commentaire et l'AFFICHE — « Lucyd <!-- --> •
             AniScroll » dans l'onglet, jusqu'à ce que React reprenne la main. */}
         <title>{`${identity.name} • AniScroll`}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
         <link rel="icon" type="image/png" href="/icon-64.png" />
       </Head>
 
@@ -577,7 +625,7 @@ function ProfileView({
           Le fondu d'arrivee n'est pas perdu : le conteneur du dessus le porte
           pour toute la page, papier peint compris. */}
       <div className="relative z-10">
-        <PageScrollbar />
+        <PageScrollbar touch />
         {/* L'agencement « column » sort l'identité du bandeau et la pose à
             gauche du contenu : les widgets occupent alors la place à sa droite,
             et continuent sous elle en défilant, la colonne restant collée en
@@ -657,6 +705,8 @@ function ProfileView({
           {!isOwner && identity.tag ? <FriendButton tag={identity.tag} /> : null}
         </div>
 
+        {/* Au doigt : glisser d'un onglet a l'autre (docs/mobile/GESTES.md). */}
+        <div ref={panelsRef}>
         {kt.skeleton("overview") ? <GridSkeleton layout={skeletonLayout(!!isOwner, undefined, profileLayout ?? null)} /> : null}
         {kt.mounted("overview") ? (
           <KeepAlivePanel {...kt.panel("overview")}>
@@ -754,6 +804,7 @@ function ProfileView({
             />
           </KeepAlivePanel>
         ) : null}
+        </div>
         </div>
         </div>
       </div>
@@ -1434,28 +1485,6 @@ async function rafraichirDigest(
   await ecrireDigest(userId, anilistName, c.at, derived, derived.entries.map(compacte), known, undefined, false);
 }
 
-/** Au-delà, la copie du réglage « privé » est relue dans Postgres même sans
- *  écriture connue : c'est ce qui borne une écriture faite par un code qui ne
- *  l'oublie pas (la prod d'avant ce changement, une retouche à la main). */
-const PRIVE_TTL_MS = 15 * 60_000;
-
-/** Le réglage si la copie est sûre, `undefined` = relire Postgres. Une copie
- *  sans `f` (d'avant « amis uniquement ») se lit « privé » : jamais plus ouvert. */
-function lirePrive(
-  raw: string | null | undefined,
-  key: string | null,
-): { private: boolean; friendsOnly: boolean } | undefined {
-  if (!raw || !key) return undefined;
-  try {
-    const c = JSON.parse(raw);
-    if (c?.k !== key || typeof c?.p !== "boolean" || typeof c?.at !== "number") return undefined;
-    if (Date.now() - c.at >= PRIVE_TTL_MS || c.at > Date.now() + 60_000) return undefined;
-    return { private: c.p, friendsOnly: c.f === true };
-  } catch {
-    return undefined;
-  }
-}
-
 /** Le chronomètre du rendu, dans l'en-tête `Server-Timing` (DevTools > Réseau >
  *  Timing) : chaque étape porte l'heure à laquelle ELLE a fini, depuis le début
  *  du rendu — les étapes parallèles se lisent donc côte à côte. */
@@ -1685,12 +1714,17 @@ export async function getServerSideProps(context: any) {
       ? !(await isSessionRevoked(session.user)) && (await areFriends(viewerId, account.id).catch(() => false))
       : false;
   if (visibility !== "public" && !isOwner && !friendAllowed) {
+    const recue =
+      visibility !== "friends" && account && viewerId && !(await isSessionRevoked(session.user))
+        ? (await relation(viewerId, account.tag).catch(() => null)) === "in"
+        : false;
     tm.flush();
     return {
       props: {
         locked: true,
         /* La demande d'ami ne se propose qu'en « amis uniquement ». */
         friendTag: visibility === "friends" && account ? account.tag : null,
+        demandeTag: recue ? account!.tag : null,
         viewedName: account?.username || anilistName || segment,
       },
     };

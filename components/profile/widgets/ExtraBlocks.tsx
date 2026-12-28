@@ -1,3 +1,6 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import Sheet from "@/components/mobile/Sheet";
 import Image from "next/image";
 import { HeartIcon } from "@/components/profile/HeartIcon";
 /* Sans URL en bas de l'écran au survol (QuietLink). */
@@ -1944,6 +1947,8 @@ function ThemeEditor({
               /* Toute la carte se saisit (03/11/2026, Luc), sauf la croix. */
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                /* Au doigt, seule la poignee attrape : le reste de la ligne fait defiler. */
+                if (e.pointerType === "touch" && !(e.target as HTMLElement).closest("[data-grip]")) return;
                 e.preventDefault();
                 e.stopPropagation();
                 if (bodyRef.current) startRowDrag(bodyRef.current, e.pointerId, i, e.clientY, move);
@@ -1955,7 +1960,7 @@ function ThemeEditor({
               className="as-swap-row group/row flex min-w-0 cursor-grab touch-none select-none items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-[5px] hover:border-white/10 hover:bg-white/[0.065]"
             >
               <span
-                className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60"
+                data-grip className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60"
               >
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden>
                   <circle cx="9" cy="6" r="1.6" />
@@ -2128,6 +2133,8 @@ export function AffinityEditor({
               /* Toute la carte se saisit, sauf la case. */
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                /* Au doigt, seule la poignee attrape : le reste de la ligne fait defiler. */
+                if (e.pointerType === "touch" && !(e.target as HTMLElement).closest("[data-grip]")) return;
                 e.preventDefault();
                 e.stopPropagation();
                 if (bodyRef.current) startRowDrag(bodyRef.current, e.pointerId, i, e.clientY, move);
@@ -2135,7 +2142,7 @@ export function AffinityEditor({
               style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}
               className="as-swap-row group/row flex min-w-0 cursor-grab touch-none select-none items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-[5px] hover:border-white/10 hover:bg-white/[0.065]"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60">
+              <span data-grip className="flex h-5 w-5 shrink-0 items-center justify-center text-white/25 transition-colors group-hover/row:text-white/60">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden>
                   <circle cx="9" cy="6" r="1.6" />
                   <circle cx="15" cy="6" r="1.6" />
@@ -2453,8 +2460,11 @@ function CommonTitles({
     }
   };
   const sz = COMMON_SIZES[size];
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
 
   useEffect(() => {
+    if (touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -2469,7 +2479,7 @@ function CommonTitles({
       document.removeEventListener("keydown", onKey);
       root.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [onClose, touch]);
 
   const rows = useMemo(() => {
     const both = (x: { mine: number; theirs: number }) => x.mine > 0 && x.theirs > 0;
@@ -2509,12 +2519,7 @@ function CommonTitles({
       <HeartIcon className="absolute left-full top-1/2 ml-1 h-3.5 w-3.5 -translate-y-1/2 text-[#E94560]" aria-hidden={false} aria-label="♥" />
     ) : null;
 
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="fixed inset-0 z-[10060] flex items-start justify-center px-4 pt-[8vh]" role="dialog" aria-modal="true" aria-label={t("profile.blocks.affinity.commonWith", { name })}>
-      <button type="button" aria-label={t("common.close", { defaultValue: "Close" })} onClick={onClose} className="absolute inset-0 cursor-default bg-[rgba(5,5,10,.62)] backdrop-blur-[10px]" />
-      <div className="relative flex max-h-[84vh] w-full max-w-xl flex-col overflow-hidden rounded-[22px] as-menu-bg shadow-[0_28px_80px_rgba(0,0,0,.7)] ring-1 ring-white/[0.08]">
-        <div className="flex items-start gap-3 px-5 pb-3 pt-5">
+  const heading = (
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-outfit text-[18px] font-bold text-white">{t("profile.blocks.affinity.commonWith", { name })}</h3>
             <p className="mt-0.5 font-karla text-[12px] text-white/50">
@@ -2522,12 +2527,9 @@ function CommonTitles({
               {match.rated ? ` · ${t("profile.blocks.affinity.rated", { count: match.rated })}` : ""}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("common.close", { defaultValue: "Close" })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/50 hover:bg-white/[0.08] hover:text-white">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-4 w-4">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
+  );
+  const content = (
+    <>
         <div className="flex items-center gap-2 px-5 pb-2.5">
           <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/[0.05] px-3 ring-1 ring-inset ring-white/10 focus-within:ring-[rgba(233,69,96,.55)]">
             <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 shrink-0 text-white/40" aria-hidden><path d="M9.5,16q-2.72,0-4.61-1.89Q3,12.23 3,9.5Q3,6.77 4.89,4.89T9.5,3t4.61,1.89T16,9.5q0,1.1-0.35,2.07T14.7,13.3l5.6,5.6q0.28,0.28 0.28,0.7q0,0.42-0.28,0.7q-0.27,0.27-0.7,0.27T18.9,20.3l-5.6-5.6q-0.75,0.6-1.72,0.95T9.5,16Zm0-2q1.88,0 3.19-1.31T14,9.5T12.69,6.31T9.5,5T6.31,6.31T5,9.5t1.31,3.19T9.5,14Z" /></svg>
@@ -2599,7 +2601,7 @@ function CommonTitles({
               « pas alignés ») : la barre de défilement réduit la liste, il faut
               qu'elle réduise l'en-tête de la même largeur. Mêmes bords que les
               lignes (px-2) et mêmes colonnes (w-10, gap-3). */}
-          <div className="sticky top-0 z-[1] flex justify-end bg-[#13141a] px-2 pb-1 pt-1.5">
+          <div className="sticky top-0 z-[1] flex justify-end bg-[#13141a] px-2 pb-1 pt-1.5 [.as-sheet_&]:bg-[#17171f]">
             <span className="grid grid-cols-2 gap-3 font-karla text-[10px] font-bold uppercase tracking-wider text-white/40">
               <span className="w-16 text-center">{t("profile.blocks.affinity.you")}</span>
               <span className="w-16 truncate text-center">{name}</span>
@@ -2649,6 +2651,30 @@ function CommonTitles({
               )}</p>
           )}
         </div>
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet {...exit} fill label={t("profile.blocks.affinity.commonWith", { name })} title={heading} contentClassName="as-sheet-column">
+        {content}
+      </Sheet>
+    );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[10060] flex items-start justify-center px-4 pt-[8vh]" role="dialog" aria-modal="true" aria-label={t("profile.blocks.affinity.commonWith", { name })}>
+      <button type="button" aria-label={t("common.close", { defaultValue: "Close" })} onClick={onClose} className="absolute inset-0 cursor-default bg-[rgba(5,5,10,.62)] backdrop-blur-[10px]" />
+      <div className="relative flex max-h-[84vh] w-full max-w-xl flex-col overflow-hidden rounded-[22px] as-menu-bg shadow-[0_28px_80px_rgba(0,0,0,.7)] ring-1 ring-white/[0.08]">
+        <div className="flex items-start gap-3 px-5 pb-3 pt-5">
+          {heading}
+          <button type="button" onClick={onClose} aria-label={t("common.close", { defaultValue: "Close" })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/50 hover:bg-white/[0.08] hover:text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-4 w-4">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        {content}
       </div>
     </div>,
     document.body,
@@ -3726,6 +3752,15 @@ export function BingoBlock({
     return null;
   };
   const [flipped, setFlipped] = useState<number | null>(null);
+  /* AU DOIGT, UNE CASE OUVRE UN PANNEAU (23/12/2026) : dans ~60 px de cote, le
+     texte est coupe et le dos illisible. Le panneau montre tout. */
+  const touch = useTouchUI();
+  const [opened, setOpened] = useState<number | null>(null);
+  const [openShown, setOpenShown] = useState<number>(0);
+  const openCell = (i: number) => {
+    setOpenShown(i);
+    setOpened(i);
+  };
   const isDone = cells.map((c) => !!c && c.got >= c.need);
   const lines = editing ? [] : bingoLines(n).filter((l) => l.every((i) => isDone[i]));
   const inLine = new Set(lines.flat());
@@ -3885,6 +3920,27 @@ export function BingoBlock({
   const barNow = mode === "season" ? pts : cellsDone;
   const barMax = mode === "season" ? maxPts : Math.max(1, filled);
 
+  /** Le dos de la case `i` ; seulement sur le bingo officiel (06/11/2026, Luc). */
+  const backAt = (i: number): Back | null => {
+    const c = cells[i];
+    const id = cellIds[i];
+    const bk0 = c && mode === "season" ? backOf(id, c.got, c.need) : null;
+    /* QUE LES ANIMES QUI ONT VALIDÉ (06/11/2026, Luc) : les premiers vus,
+       autant que l'objectif en demande, sans « +N ». */
+    const sliced = bk0?.anime && !bk0.focus && !bk0.keep ? { ...bk0, anime: bk0.anime.slice(0, Math.max(1, c!.need)) } : bk0;
+    /* UNE CARTE QUI COMPTE DES ANIMES (3 séries terminées, 3 animes de la
+       saison…) : juste les animes, sans cercle (06/11/2026, Luc)
+       … une fois l'objectif atteint ; avant, le cercle seul (« 1/3 », Luc). */
+    const counted =
+      sliced?.bar && ANIME_COUNT.test(id)
+        ? sliced.bar.got >= sliced.bar.need && sliced.anime?.length
+          ? { ...sliced, bar: undefined }
+          : { ...sliced, anime: undefined }
+        : sliced;
+    /* PAS DE DATES (06/11/2026, Luc) : seule la liste des genres garde son texte. */
+    return counted && !counted.plain ? { ...counted, text: undefined } : counted;
+  };
+
   /* ── Choisir l'objectif d'une case ── */
   if (editing && picking != null) {
     return (
@@ -3966,19 +4022,19 @@ export function BingoBlock({
           ) : null}
         </div>
       ) : (
-        <p className="flex h-8 items-center gap-2.5 font-karla text-[14px] text-txt">
+        <p className="as-bingo-tete flex h-8 items-center gap-2.5 font-karla text-[14px] text-txt">
           {/* LES POINTS (05/11/2026, Luc : « garde ça » sur la maquette 05) :
               10 par case, +20 par ligne ou colonne complète, +50 la grille
               pleine ; « 180 / 270 » = vers le prochain palier (un quart du
               maximum), et la barre dessous le suit. */}
-          <span className="min-w-0 truncate" title={t("profile.blocks.bingo.pointsTitle")}>
+          <span className="min-w-0 truncate max-sm:shrink-0" title={t("profile.blocks.bingo.pointsTitle")}>
             {mode === "season"
               ? t("profile.blocks.bingo.points", { points: `${pts} / ${maxPts}` })
               : t("profile.blocks.bingo.cards", { done: cellsDone, total: filled })}
           </span>
           {/* La barre vers le prochain palier : petite, juste à côté des points. */}
           <span
-            className="h-2.5 w-28 shrink-0 overflow-hidden rounded-full bg-white/[0.1]"
+            className="h-2.5 w-28 shrink-0 overflow-hidden max-sm:w-10 max-sm:flex-1 rounded-full bg-white/[0.1]"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={barMax}
@@ -3997,7 +4053,7 @@ export function BingoBlock({
               {/* LE BADGE DE LA SAISON : la grille officielle, non retouchée. */}
               {mode === "season" && !edited ? (
                 <span className="shrink-0 rounded-full bg-action px-2.5 py-1 font-outfit text-[12px] font-bold text-white" title={t("profile.blocks.bingo.officialTitle")}>
-                  ★ {t("profile.blocks.bingo.official")}
+                  ★<span className="max-sm:hidden"> {t("profile.blocks.bingo.official")}</span>
                 </span>
               ) : null}
             {!isOwner ? (
@@ -4015,7 +4071,7 @@ export function BingoBlock({
               onClick={copyCode}
               title={t("profile.blocks.bingo.copyCode")}
               aria-label={t("profile.blocks.bingo.copyCode")}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-white/45 hover:bg-white/[0.08] hover:text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-white/45 hover:bg-white/[0.08] hover:text-white max-sm:-mr-2"
             >
               {copied ? (
                 "✓"
@@ -4050,7 +4106,7 @@ export function BingoBlock({
       ) : null}
       <div
         ref={gridRef}
-        className="grid min-h-0 flex-1 select-none gap-1.5 [container-type:size]"
+        className="as-bingo-grid grid min-h-0 flex-1 select-none gap-1.5 [container-type:size]"
         style={{
           gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`,
@@ -4076,12 +4132,12 @@ export function BingoBlock({
             </>
           ) : c ? (
             <>
-              <span className="mb-[4cqh] leading-none" style={iconStyle}>{iconNode(c.icon)}</span>
-              <span className="line-clamp-3 w-full min-w-0 [overflow-wrap:anywhere] px-1 font-karla font-semibold leading-tight text-white" style={labelStyle}>{c.label}</span>
+              <span className="as-bingo-icon mb-[4cqh] leading-none" style={iconStyle}>{iconNode(c.icon)}</span>
+              <span className="as-bingo-label line-clamp-3 w-full min-w-0 [overflow-wrap:anywhere] px-1 font-karla font-semibold leading-tight text-white" style={labelStyle}>{c.label}</span>
               {!ce && isDone[i] ? (
                 <span className="absolute right-1 top-0.5 text-[11px] font-bold text-white">✓</span>
               ) : !ce && c.need > 1 && n < 5 ? (
-                <span className="font-karla text-[9px] text-white/50">
+                <span className="as-bingo-count font-karla text-[9px] text-white/50">
                   {c.got}/{c.need}
                 </span>
               ) : null}
@@ -4111,7 +4167,7 @@ export function BingoBlock({
           ) : (
             <span className="leading-none text-white/30" style={iconStyle} />
           );
-          const cls = `relative flex min-h-0 flex-col [container-type:size] items-center justify-center gap-0.5 overflow-hidden rounded-lg p-1 text-center transition-colors ${
+          const cls = `as-bingo-cell relative flex min-h-0 flex-col [container-type:size] items-center justify-center gap-0.5 overflow-hidden rounded-lg p-1 text-center transition-colors ${
             !ce && isDone[i] ? "" : "bg-black/20 ring-1 ring-white/[0.06]"
           }`;
           /* La couleur du site : une case gagnée la prend à moitié, une case
@@ -4192,22 +4248,7 @@ export function BingoBlock({
               </div>
             );
           }
-          /* Le dos ne se montre que sur le bingo officiel (06/11/2026, Luc). */
-          const bk0 = c && mode === "season" ? backOf(id, c.got, c.need) : null;
-          /* QUE LES ANIMES QUI ONT VALIDÉ (06/11/2026, Luc) : les premiers vus,
-             autant que l'objectif en demande, sans « +N ». */
-          const sliced = bk0?.anime && !bk0.focus && !bk0.keep ? { ...bk0, anime: bk0.anime.slice(0, Math.max(1, c!.need)) } : bk0;
-          /* UNE CARTE QUI COMPTE DES ANIMES (3 séries terminées, 3 animes de la
-             saison…) : juste les animes, sans cercle (06/11/2026, Luc). */
-          /* … une fois l'objectif atteint ; avant, le cercle seul (« 1/3 », Luc). */
-          const counted =
-            sliced?.bar && ANIME_COUNT.test(id)
-              ? sliced.bar.got >= sliced.bar.need && sliced.anime?.length
-                ? { ...sliced, bar: undefined }
-                : { ...sliced, anime: undefined }
-              : sliced;
-          /* PAS DE DATES (06/11/2026, Luc) : seule la liste des genres garde son texte. */
-          const bk = counted && !counted.plain ? { ...counted, text: undefined } : counted;
+          const bk = c ? backAt(i) : null;
           /* Retournée, la carte montre son dos : on lui retire `relative` pour la
              poser à plat dans le cadre qui tourne. */
           const flat = bk ? `${cls.replace("relative ", "absolute inset-0 ")} [backface-visibility:hidden]` : cls;
@@ -4244,6 +4285,13 @@ export function BingoBlock({
               {body}
             </div>
           );
+          if (touch && c) {
+            return (
+              <button key={i} type="button" aria-haspopup="dialog" aria-label={c.label} onClick={() => openCell(i)} className={cls} style={style}>
+                {body}
+              </button>
+            );
+          }
           if (!bk || !c) return front;
           return (
             <div key={i} className="group relative min-h-0 [perspective:900px]" onMouseLeave={() => flipped === i && setFlipped(null)}>
@@ -4259,6 +4307,52 @@ export function BingoBlock({
           );
         })}
       </div>
+      {touch && !editing
+        ? (() => {
+            const c = cells[openShown];
+            const id = cellIds[openShown];
+            const bk = c ? backAt(openShown) : null;
+            const done = !!isDone[openShown];
+            const mine = !!(isOwner && onPatch && c && (mode === "mine" || id.startsWith("c:")));
+            return (
+              <Sheet
+                open={opened != null && !!c}
+                onClose={() => setOpened(null)}
+                label={c?.label}
+                title={
+                  <span className="flex items-center gap-2.5">
+                    <span className="shrink-0 text-[24px] leading-none">{c ? iconNode(c.icon) : null}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{c?.label}</span>
+                  </span>
+                }
+                footer={
+                  mine ? (
+                    <button
+                      type="button"
+                      className={`as-sheet-btn w-full ${done ? "" : "!bg-action !text-white"}`}
+                      onClick={() => {
+                        toggleCustom(id);
+                        setOpened(null);
+                      }}
+                    >
+                      {t(done ? "profile.blocks.bingo.uncheck" : "profile.blocks.bingo.check")}
+                    </button>
+                  ) : undefined
+                }
+              >
+                {bk ? (
+                  <div className="relative h-[200px] w-full">
+                    <BingoBack flat back={bk} label={c!.label} meta={meta} byId={ctx.byId} notYet={t("profile.blocks.bingo.notYet")} epsDay={(k) => t("profile.blocks.calendar.eps", { count: k })} />
+                  </div>
+                ) : (
+                  <p className="py-2 font-karla text-[15px] font-semibold text-white/70">
+                    {done ? `✓ ${t("profile.blocks.bingo.done")}` : t("profile.blocks.bingo.notYet")}
+                  </p>
+                )}
+              </Sheet>
+            );
+          })()
+        : null}
     </div>
   );
 }
@@ -4332,7 +4426,10 @@ function BingoBack({
   byId,
   notYet,
   epsDay,
+  flat = false,
 }: {
+  /** Dans le panneau tactile : a l'endroit, sans la carte qui tourne. */
+  flat?: boolean;
   back: Back;
   label: string;
   meta: Map<number, Meta>;
@@ -4436,7 +4533,9 @@ function BingoBack({
     ) : null;
   return (
     <div
-      className="absolute inset-0 flex flex-col items-center justify-center gap-[4cqh] overflow-hidden rounded-lg bg-[#0e1720] p-2 ring-1 ring-white/10 [backface-visibility:hidden] [container-type:size] [transform:rotateY(180deg)]"
+      className={`absolute inset-0 flex flex-col items-center justify-center gap-[4cqh] overflow-hidden rounded-lg p-2 [container-type:size] ${
+        flat ? "" : "bg-[#0e1720] ring-1 ring-white/10 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+      }`}
       title={label}
     >
       {/* UN CERCLE DE PROGRESSION (06/11/2026, Luc), le compte au milieu ; à

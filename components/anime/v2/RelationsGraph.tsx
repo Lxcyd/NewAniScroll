@@ -7,12 +7,14 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  startTransition,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { createPortal } from "react-dom";
 import dagre from "@dagrejs/dagre";
 import { EMBED_HEADER_H } from "./helpers";
+import v2 from "./styles.module.css";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { relationsTreeUrl } from "@/lib/anilist/franchiseTreeVersion";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
@@ -20,10 +22,15 @@ import { noFichePopup } from "@/lib/fiche/popupLinks";
 import { P as FICHE_P } from "@/lib/fiche/scheduler";
 import { loadFiche } from "@/lib/fiche/store";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import { formatLabel, statusLabel } from "@/lib/i18n/mediaLabel";
 import { useSession } from "next-auth/react";
 import { getUserList, type UserListEntry } from "@/lib/anilist/userListCache";
 import { takePrimedTree } from "@/lib/anilist/treePrime";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { pushLayer } from "@/lib/mobile/backStack";
+import Sheet from "@/components/mobile/Sheet";
 
 /**
  * Franchise graph — a port of Hayase's relations view.
@@ -151,6 +158,21 @@ const fitView = (boxW: number, boxH: number, boardW: number, boardH: number) => 
  * can produce; anything else is a bug waiting for a big enough show.
  */
 const MIN_SCALE = 0.01;
+/**
+ * AU DOIGT, UN PLATEAU CADRE EN ENTIER EST ILLISIBLE (22/12/2026, Luc : « le
+ * graphe n'y est pas »). Une franchise de trois rangs tombait a 0,3 dans les
+ * 358 px d'un telephone : des titres de 4 px. On ne descend donc pas sous cette
+ * echelle au cadrage ; on vise la carte de la fiche, et le reste s'explore. Le
+ * bouton ↻ y ramene ; la franchise entiere se voit en dezoomant.
+ */
+const TOUCH_READ_SCALE = 0.88;
+/** Le doigt a glisse : en dessous, c'est encore un appui. */
+const SEUIL_DOIGT = 4;
+/** Marge du bord du graphe a partir de laquelle la page prend la suite. */
+const BORD_GRAPHE = 10;
+/** Un telephone n'a pas la place de l'air laisse entre les cartes sur PC. */
+const TOUCH_NODE_SEP = 34;
+const TOUCH_RANK_SEP = 74;
 /** The other end, raised with the floor: 2.5 was no obstacle to reading a card,
  *  but "no real limit" reads both ways and nothing breaks up here. */
 const MAX_SCALE = 4;
@@ -640,6 +662,11 @@ const FORMAT_LABEL: Record<string, string> = {
   NOVEL: "Light Novel",
   ONE_SHOT: "One-shot",
 };
+/** Le mot francais quand il existe, sinon le libelle d'origine. */
+const formatName = (f: string) => {
+  const l = formatLabel(f);
+  return l !== f ? l : i18n.language?.startsWith("fr") && f === "TV" ? "Série TV" : FORMAT_LABEL[f] ?? f;
+};
 
 /**
  * A chip that opens a checklist of values.
@@ -648,6 +675,9 @@ const FORMAT_LABEL: Record<string, string> = {
  * unticking the last value and "showing everything" are the same state, and
  * without a row to press you can only reach it by unticking one by one.
  */
+/** Jusqu'a ce nombre de cartes, le plateau est dessine en entier au doigt. */
+const GRAPH_ENTIER_MAX = 12;
+
 /** Stands in for the "All" row, which has no value of its own to be keyed on. */
 const ALL_ROW = "__all__";
 
@@ -731,6 +761,48 @@ function FilterMenu({
   );
 }
 
+/** Une ligne a interrupteur, dans le panneau de filtres du mobile. */
+function SwitchRow({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-[52px] w-full items-center justify-between gap-4 text-left font-karla text-[15px] font-semibold text-white">
+      {label}
+      <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${on ? "bg-action" : "bg-white/[0.15]"}`}>
+        <span className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on ? "translate-x-5" : ""}`} />
+      </span>
+    </button>
+  );
+}
+
+function ChipGroup({ title, allLabel, options, selected, onPick, onClear }: {
+  title: string;
+  allLabel: string;
+  options: { value: string; label: string }[];
+  selected: Set<string>;
+  onPick: (v: string) => void;
+  onClear: () => void;
+}) {
+  const chip = (key: string, label: string, on: boolean, press: () => void) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={on}
+      onClick={press}
+      className={`min-h-[44px] rounded-full px-4 font-karla text-[14px] font-semibold capitalize ring-1 ring-inset ${on ? "bg-[color-mix(in_srgb,var(--brand-primary)_15%,transparent)] text-action ring-[color-mix(in_srgb,var(--brand-primary)_50%,transparent)]" : "bg-white/[0.05] text-white/75 ring-white/10"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <section className="mt-5">
+      <h3 className="mb-2.5 font-karla text-[12px] font-bold uppercase tracking-wider text-white/[0.45]">{title}</h3>
+      <div className="flex flex-wrap gap-2">
+        {chip(ALL_ROW, allLabel, selected.size === 0, onClear)}
+        {options.map((o) => chip(o.value, o.label, selected.has(o.value), () => onPick(o.value)))}
+      </div>
+    </section>
+  );
+}
+
 export default function RelationsGraph({
   open,
   onClose,
@@ -743,6 +815,7 @@ export default function RelationsGraph({
   // Sur téléphone les affiches du graphe (~45 pour One Piece, 2,5 Mo)
   // attendent la fin du chargement : elles étouffaient la bannière (07/12).
   const coversOk = useAfterLoad();
+  const touch = useTouchUI();
   /**
    * The graph is alive whenever it is on screen at all — inline or expanded.
    * Everything below keys off this rather than `open`, except the things that
@@ -777,7 +850,7 @@ export default function RelationsGraph({
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          setApproche(true);
+          startTransition(() => setApproche(true));
           io.disconnect();
         }
       },
@@ -898,6 +971,7 @@ export default function RelationsGraph({
    *  graph is broken" into "the graph is still counting". */
   const [walking, setWalking] = useState(false);
   const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const queryRef = useRef("");
   queryRef.current = query;
   /**
@@ -976,7 +1050,21 @@ export default function RelationsGraph({
   // Every other way the view moves — the fit, a search re-centring, a resize —
   // still goes through state, and the live position follows it. Only a pan in
   // progress owns this ref, so its own writes are not overwritten mid-gesture.
-  if (!drag.current) liveOffset.current = offset;
+  // Au doigt, l'elan et le pincement aussi (`gesteRef`).
+  const gesteRef = useRef(false);
+  const liveScale = useRef(scale);
+  if (!drag.current && !gesteRef.current) {
+    liveOffset.current = offset;
+    liveScale.current = scale;
+  }
+  /**
+   * AU DOIGT, SEULES LES CARTES PROCHES DE L'ECRAN EXISTENT (23/12/2026, Luc :
+   * « on a du mal a scroller »). Le plateau de One Piece fait plusieurs milliers
+   * de pixels : porte par la puce graphique en entier, il saturait la memoire de
+   * l'iPhone, et repeint a chaque image, il trainait derriere le doigt. En
+   * coordonnees du plateau ; `null` = tout (souris, petit plateau).
+   */
+  const [fenetre, setFenetre] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** Cleared whenever the board changes size, so the fit runs again. */
   const fittedFor = useRef<string>("");
   /**
@@ -1024,6 +1112,14 @@ export default function RelationsGraph({
       body.style.overflow = prev.bodyOverflow;
     };
   }, [open, onClose]);
+
+  /* Au doigt, le geste retour referme le plein ecran (docs/mobile/GESTES.md). */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open || !touch) return;
+    return pushLayer(() => closeRef.current());
+  }, [open, touch]);
 
   /**
    * The viewer's list, read once per opening from the session-wide cache —
@@ -1286,12 +1382,13 @@ export default function RelationsGraph({
     }
     const spine = steps.length > 1 ? new Map(steps.map((id, i) => [id, i])) : null;
 
+    const tight = touch && rankDir === "TB";
     const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
     g.setGraph({
       rankdir: rankDir,
-      edgesep: EDGE_SEP,
-      nodesep: NODE_SEP,
-      ranksep: covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
+      edgesep: tight ? TOUCH_NODE_SEP : EDGE_SEP,
+      nodesep: tight ? TOUCH_NODE_SEP : NODE_SEP,
+      ranksep: tight ? TOUCH_RANK_SEP : covers ? RANK_SEP_COVER : RANK_SEP_TEXT,
       ranker: RANKER,
     });
     for (const n of allNodes) g.setNode(String(n.id), { width: n.w, height: n.h });
@@ -1410,6 +1507,7 @@ export default function RelationsGraph({
     nearSet,
     covers,
     rankDir,
+    touch,
   ]);
 
   /** Whether the franchise has anything printed at all — a chip that filters
@@ -1429,6 +1527,24 @@ export default function RelationsGraph({
   }, [tree.edges]);
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+
+  /** Le cadrage de depart : tout le plateau, ou au doigt une vue lisible
+   *  centree sur l'anime de la fiche (cf. TOUCH_READ_SCALE). */
+  const frame = (boxW: number, boxH: number) => {
+    const boardW = width + PAD * 2;
+    const boardH = height + PAD * 2;
+    const whole = fitView(boxW, boxH, boardW, boardH);
+    const here = nodes.find((n) => n.id === currentId);
+    if (!touch || whole.scale >= TOUCH_READ_SCALE || !here) return whole;
+    const s = TOUCH_READ_SCALE;
+    /* Le milieu de la carte au milieu de la boite, exactement (26/12/2026, Luc), meme si un
+       bord du plateau laisse alors du vide : retenue a ce bord, elle etait decentree. */
+    return {
+      scale: s,
+      x: boxW / 2 - (here.x + PAD + here.w / 2) * s,
+      y: boxH / 2 - (here.y + PAD + here.h / 2) * s,
+    };
+  };
 
   /**
    * The watch order starting from the selected entry.
@@ -1503,12 +1619,14 @@ export default function RelationsGraph({
     // across instead — the key is still marked, so this pass stays skipped.
     if (touchedView.current) return;
 
-    const v = fitView(box.clientWidth, box.clientHeight, width + PAD * 2, height + PAD * 2);
+    const v = frame(box.clientWidth, box.clientHeight);
     setScale(v.scale);
     setOffset({ x: v.x, y: v.y });
     touchedView.current = false;
     viewport.current = { w: box.clientWidth, h: box.clientHeight };
-  }, [active, width, height, open]);
+    // `frame` lit `nodes`, dont `width` et `height` sont la signature.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, width, height, open, touch]);
 
   /**
    * Hold the same CARD still when the layout is rebuilt under the view.
@@ -1630,7 +1748,10 @@ export default function RelationsGraph({
       // clamped zoom with an unclamped offset moves the board by a factor it
       // was never scaled by, and the view slides off the corner.
       const s = scaleRef.current;
-      const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s * Math.min(w / prev.w, h / prev.h)));
+      /* Au doigt, le zoom ne change qu'aux doigts : une rotation (en deux temps,
+         l'en-tete se replie apres) retrecissait le plateau a l'aller ET au
+         retour. */
+      const next = touch ? s : Math.min(MAX_SCALE, Math.max(MIN_SCALE, s * Math.min(w / prev.w, h / prev.h)));
       const k = next / s;
       const o = liveOffset.current;
       const framed = {
@@ -1647,7 +1768,7 @@ export default function RelationsGraph({
     // box and the overlay, so the observer has to follow that move — and
     // `mounted` for the same reason as the wheel below: there is no canvas to
     // observe on the pass before it flips.
-  }, [active, open, mounted]);
+  }, [active, open, mounted, touch]);
 
   /**
    * Wheel-to-zoom, bound by hand so it can refuse the page its scroll.
@@ -1756,9 +1877,11 @@ export default function RelationsGraph({
     if (!box) return;
     touchedView.current = true;
     const p = posOf(n);
+    const s = touch ? Math.max(scale, TOUCH_READ_SCALE) : scale;
+    if (s !== scale) setScale(s);
     setOffset({
-      x: box.clientWidth / 2 - (p.x + PAD + n.w / 2) * scale,
-      y: box.clientHeight / 2 - (p.y + PAD + n.h / 2) * scale,
+      x: box.clientWidth / 2 - (p.x + PAD + n.w / 2) * s,
+      y: box.clientHeight / 2 - (p.y + PAD + n.h / 2) * s,
     });
   };
 
@@ -2069,6 +2192,7 @@ export default function RelationsGraph({
     const k = next / s;
     const o = liveOffset.current;
     const moved = { x: px - (px - o.x) * k, y: py - (py - o.y) * k };
+    stopGlide();
     liveOffset.current = moved;
     touchedView.current = true;
     setScale(next);
@@ -2085,7 +2209,10 @@ export default function RelationsGraph({
   const fitBoard = () => {
     const box = canvasRef.current;
     if (!box || !width || !height) return;
-    const v = fitView(box.clientWidth, box.clientHeight, width + PAD * 2, height + PAD * 2);
+    stopGlide();
+    /* Un appui, une seule vue : celle du depart (26/12/2026, Luc ; elle alternait au doigt
+       avec la franchise entiere). */
+    const v = frame(box.clientWidth, box.clientHeight);
     setScale(v.scale);
     setOffset({ x: v.x, y: v.y });
     // The button's whole job is a clean slate, so the framing goes back to
@@ -2119,13 +2246,9 @@ export default function RelationsGraph({
   /**
    * Au doigt.
    *
-   * Dans la page (plateau integre, pas en plein ecran), un doigt appartient a la
-   * PAGE : il la fait defiler (`touch-action: pan-y`) et un appui ouvre une
-   * carte. Prendre le doigt pour deplacer le plateau piegeait le defilement des
-   * qu'on posait le pouce sur le graphe — 380 px de page qui ne defilent plus.
-   * Pour explorer : ⤢, le plein ecran, ou un doigt deplace et deux doigts
-   * zooment (pincement ancre entre les deux doigts, comme la molette l'est sur
-   * le curseur).
+   * Un doigt deplace le plateau (avec de l'elan), deux doigts zooment (pincement
+   * ancre entre les deux, comme la molette l'est sur le curseur), un double appui
+   * rapproche en plein ecran. Dans la page, le doigt rendu a la page : cf. `doigt`.
    *
    * Tout ce qui suit ne concerne que `pointerType === "touch"` : la souris garde
    * exactement son chemin.
@@ -2135,6 +2258,108 @@ export default function RelationsGraph({
   /** Un glisser au doigt vient de deplacer le plateau : l'appui qui le termine
    *  n'ouvre pas la carte sous le doigt. */
   const touchPanned = useRef(false);
+  /** Les dernieres positions du doigt, pour l'elan au relachement. */
+  const trail = useRef<{ t: number; x: number; y: number }[]>([]);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const glideId = useRef(0);
+  /** Le geste (ou son elan) commence et finit : une couche a part pendant qu'il
+   *  dure, et un rendu net a la fin. */
+  const geste = (v: boolean) => {
+    gesteRef.current = v;
+    if (boardRef.current) boardRef.current.style.willChange = v ? "transform" : "";
+  };
+  /** La fenetre de cartes a dessiner autour de la vue. On ne la change que si la
+   *  vue approche de son bord : un rendu de quelques cartes, de loin en loin. */
+  const fenetreRef = useRef(fenetre);
+  fenetreRef.current = fenetre;
+  const suisVue = () => {
+    const box = viewport.current ?? { w: canvasRef.current?.clientWidth ?? 0, h: canvasRef.current?.clientHeight ?? 0 };
+    if (!touch || nodes.length <= GRAPH_ENTIER_MAX || !box.w || !box.h) {
+      if (fenetreRef.current) setFenetre(null);
+      return;
+    }
+    const s = liveScale.current;
+    const o = liveOffset.current;
+    const vue = (m: number) => ({
+      x0: (-o.x - box.w * m) / s,
+      y0: (-o.y - box.h * m) / s,
+      x1: (-o.x + box.w * (1 + m)) / s,
+      y1: (-o.y + box.h * (1 + m)) / s,
+    });
+    const f = fenetreRef.current;
+    const v = vue(0.2);
+    const large = f && f.x1 - f.x0 > ((box.w * 2.2) / s) * 1.7;
+    if (f && !large && f.x0 <= v.x0 && f.y0 <= v.y0 && f.x1 >= v.x1 && f.y1 >= v.y1) return;
+    fenetreRef.current = vue(0.6);
+    setFenetre(fenetreRef.current);
+  };
+  /* Avant la peinture, a chaque rendu : ne coute qu'une comparaison. */
+  useIsoLayoutEffect(() => {
+    if (active && !gesteRef.current) suisVue();
+  });
+  /** UN dessin par image, quel que soit le rythme du doigt. */
+  const dessinId = useRef(0);
+  const dessine = () => {
+    if (dessinId.current) return;
+    dessinId.current = requestAnimationFrame(() => {
+      dessinId.current = 0;
+      if (boardRef.current) boardRef.current.style.transform = boardTransform(liveOffset.current, liveScale.current);
+      suisVue();
+    });
+  };
+  /** Jusqu'ou le plateau peut aller : son bord s'arrete au milieu de l'ecran. */
+  const bornes = (s: number) => {
+    const w = viewport.current?.w ?? 0;
+    const h = viewport.current?.h ?? 0;
+    return { x0: w / 2 - (width + PAD * 2) * s, x1: w / 2, y0: h / 2 - (height + PAD * 2) * s, y1: h / 2 };
+  };
+  const borne = (o: { x: number; y: number }, s: number) => {
+    const b = bornes(s);
+    return { x: Math.min(b.x1, Math.max(b.x0, o.x)), y: Math.min(b.y1, Math.max(b.y0, o.y)) };
+  };
+  /** Arrete l'elan la ou il en est, et publie cette position. */
+  const stopGlide = () => {
+    if (!glideId.current) return;
+    cancelAnimationFrame(glideId.current);
+    glideId.current = 0;
+    geste(false);
+    setOffset(liveOffset.current);
+  };
+  useEffect(() => () => {
+    cancelAnimationFrame(glideId.current);
+    cancelAnimationFrame(dessinId.current);
+    glideId.current = 0;
+    dessinId.current = 0;
+    gesteRef.current = false;
+  }, [open]);
+  /** L'elan, puis le retour elastique si le plateau a depasse son bord. */
+  const glide = (vx: number, vy: number) => {
+    let before = performance.now();
+    geste(true);
+    const step = (now: number) => {
+      const dt = Math.min(32, Math.max(1, now - before));
+      before = now;
+      const o = liveOffset.current;
+      const dedans = borne(o, liveScale.current);
+      const hx = dedans.x - o.x;
+      const hy = dedans.y - o.y;
+      const rappel = 1 - Math.exp(-dt / 90);
+      const next = { x: o.x + vx * dt + hx * rappel, y: o.y + vy * dt + hy * rappel };
+      liveOffset.current = next;
+      if (boardRef.current) boardRef.current.style.transform = boardTransform(next, liveScale.current);
+      suisVue();
+      // Freine bien plus fort passe le bord.
+      vx *= Math.exp(-dt / (hx ? 45 : 325));
+      vy *= Math.exp(-dt / (hy ? 45 : 325));
+      if (Math.hypot(vx, vy) > 0.02 || Math.hypot(hx, hy) > 0.5) glideId.current = requestAnimationFrame(step);
+      else {
+        glideId.current = 0;
+        geste(false);
+        setOffset(liveOffset.current);
+      }
+    };
+    glideId.current = requestAnimationFrame(step);
+  };
   const pinchGeom = () => {
     const [a, b] = Array.from(touchPts.current.values());
     const r = canvasRef.current?.getBoundingClientRect();
@@ -2145,10 +2370,23 @@ export default function RelationsGraph({
     };
   };
 
+  /** Au doigt, dans la page : le graphe vient de servir. Ne change que l'habillage
+      (cadre eclaire, boutons) ; un appui dehors l'eteint. */
+  const [pris, setPris] = useState(false);
+  useEffect(() => {
+    if (!pris) return;
+    const dehors = (e: PointerEvent) => {
+      if (!canvasRef.current?.contains(e.target as Node)) setPris(false);
+    };
+    document.addEventListener("pointerdown", dehors, true);
+    return () => document.removeEventListener("pointerdown", dehors, true);
+  }, [pris]);
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "touch") {
-      if (embedded && !open) return; // le doigt est a la page
+      stopGlide();
       touchPanned.current = false;
+      trail.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }];
       touchPts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touchPts.current.size === 2) {
         // Deuxieme doigt : on passe du glisser au pincement. Le point du
@@ -2156,9 +2394,9 @@ export default function RelationsGraph({
         const g = pinchGeom();
         const s = scaleRef.current;
         const o = liveOffset.current;
+        geste(true);
         pinch.current = { d0: g.d, s0: s, bx: (g.mx - o.x) / s, by: (g.my - o.y) / s, s };
         drag.current = null;
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         return;
       }
       if (touchPts.current.size > 2) return;
@@ -2172,6 +2410,9 @@ export default function RelationsGraph({
       ox: liveOffset.current.x,
       oy: liveOffset.current.y,
     };
+    // Au doigt : pas de rendu ni de capture avant un vrai glissement, l'appui
+    // doit arriver a la carte.
+    if (e.pointerType === "touch") return;
     setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -2185,26 +2426,41 @@ export default function RelationsGraph({
         const next = { x: g.mx - p.bx * s, y: g.my - p.by * s };
         p.s = s;
         liveOffset.current = next;
+        liveScale.current = s;
         touchPanned.current = true;
-        if (boardRef.current) boardRef.current.style.transform = boardTransform(next, s);
+        dessine();
         return;
       }
-      if (drag.current && Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) > 8) {
+      if (drag.current && !touchPanned.current) {
+        if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) <= SEUIL_DOIGT) return;
         touchPanned.current = true;
+        geste(true);
+        // Repartir d'ici : le plateau ne saute pas du seuil.
+        drag.current.x = e.clientX;
+        drag.current.y = e.clientY;
       }
+      trail.current = [...trail.current.filter((q) => e.timeStamp - q.t < 90), { t: e.timeStamp, x: e.clientX, y: e.clientY }];
     }
     if (!drag.current) return;
     const next = {
       x: drag.current.ox + (e.clientX - drag.current.x),
       y: drag.current.oy + (e.clientY - drag.current.y),
     };
+    if (e.pointerType === "touch") {
+      // Passe le bord, le plateau resiste.
+      const b = borne(next, liveScale.current);
+      liveOffset.current = { x: b.x + (next.x - b.x) * 0.35, y: b.y + (next.y - b.y) * 0.35 };
+      dessine();
+      return;
+    }
     liveOffset.current = next;
     // Straight to the element. The board is one transformed div, so this is the
     // whole of what a pan changes — see boardRef.
     if (boardRef.current) boardRef.current.style.transform = boardTransform(next, scale);
   };
   const onPointerUp = (e?: React.PointerEvent) => {
-    if (e?.pointerType === "touch" && touchPts.current.delete(e.pointerId)) {
+    if (e?.pointerType === "touch") {
+      if (!touchPts.current.delete(e.pointerId)) return;
       const p = pinch.current;
       if (p) {
         // Fin du pincement : on publie l'echelle et la position atteintes. Le
@@ -2212,11 +2468,42 @@ export default function RelationsGraph({
         pinch.current = null;
         drag.current = null;
         touchedView.current = true;
+        geste(false);
+        liveOffset.current = borne(liveOffset.current, p.s);
         setScale(p.s);
         setOffset(liveOffset.current);
         setDragging(false);
         return;
       }
+      const moved = !!drag.current && touchPanned.current;
+      drag.current = null;
+      if (moved) {
+        touchedView.current = true;
+        const first = trail.current[0];
+        const dt = e.timeStamp - (first?.t ?? 0);
+        // `pointercancel` : la page a pris le geste, pas d'elan.
+        if (e.type === "pointerup" && first && dt > 8 && dt < 120) {
+          const vx = (e.clientX - first.x) / dt;
+          const vy = (e.clientY - first.y) / dt;
+          // `glide` publie la position a l'arrivee : aucun rendu au lacher.
+          if (Math.hypot(vx, vy) > 0.15) return glide(vx, vy);
+        }
+        const b = borne(liveOffset.current, liveScale.current);
+        if (Math.hypot(b.x - liveOffset.current.x, b.y - liveOffset.current.y) > 1) return glide(0, 0);
+        geste(false);
+        setOffset(liveOffset.current);
+        return;
+      }
+      // Double appui a cote d'une carte : se rapprocher du point touche.
+      if (e.type !== "pointerup" || !open || (e.target as Element).closest?.("a, button")) return;
+      const last = lastTap.current;
+      lastTap.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (last && e.timeStamp - last.t < 300 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+        lastTap.current = null;
+        const r = canvasRef.current?.getBoundingClientRect();
+        if (r) zoomAt(1.7, e.clientX - r.left, e.clientY - r.top);
+      }
+      return;
     }
     const panned = !!drag.current;
     drag.current = null;
@@ -2227,6 +2514,106 @@ export default function RelationsGraph({
       setOffset(liveOffset.current);
       touchedView.current = true;
     }
+  };
+
+  /**
+   * LE DOIGT, PAR SES PROPRES EVENEMENTS (24/12/2026, Luc : « si je mets mon doigt sur
+   * une affiche, ca scrolle un tout petit peu puis ca s'arrete »). Les cartes hors de
+   * la vue sont retirees de la page pendant le geste : celle sous le doigt partait
+   * avec lui, et les evenements d'un element retire ne remontent plus. On ecoute donc
+   * l'element touche LUI-MEME, qui les recoit jusqu'au bout.
+   *
+   * Dans la page, le premier glissement prend le graphe, sans appui prealable, sauf :
+   *  - si la page defilait encore ;
+   *  - vers un bord deja atteint : la page prend la suite, comme deux listes
+   *    imbriquees. On ne reste donc jamais coince dessus.
+   */
+  const doigt = useRef({ down: onPointerDown, move: onPointerMove, up: onPointerUp });
+  doigt.current = { down: onPointerDown, move: onPointerMove, up: onPointerUp };
+  /** Le plateau a-t-il encore quelque chose a montrer dans ce sens ? */
+  const aMontrer = useRef<(dx: number, dy: number) => boolean>(() => true);
+  aMontrer.current = (dx, dy) => {
+    if (open || Math.abs(dx) > Math.abs(dy)) return true;
+    const h = viewport.current?.h ?? canvasRef.current?.clientHeight ?? 0;
+    const s = liveScale.current;
+    const haut = liveOffset.current.y + PAD * s;
+    return dy > 0 ? haut < BORD_GRAPHE : haut + height * s > h - BORD_GRAPHE;
+  };
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!touch || !el) return;
+    let defile = 0;
+    const surDefile = () => (defile = performance.now());
+    const enPointeur = (e: TouchEvent, t: Touch, type: string) =>
+      ({ pointerType: "touch", pointerId: t.identifier, clientX: t.clientX, clientY: t.clientY, timeStamp: e.timeStamp, type, target: t.target, currentTarget: el }) as unknown as React.PointerEvent;
+    let etat: "libre" | "attend" | "prend" | "page" = "libre";
+    let x0 = 0;
+    let y0 = 0;
+    const suivis = new Map<number, () => void>();
+    const debut = (e: TouchEvent) => {
+      if ((e.target as Element).closest(".as-graph-controls, .as-graph-hide")) return;
+      for (const t of Array.from(e.changedTouches)) {
+        const cible = t.target as Element;
+        const bouge = (ev: TouchEvent) => {
+          const moi = Array.from(ev.changedTouches).filter((x) => suivis.has(x.identifier));
+          if (etat === "page" || !moi.length) return;
+          if (etat === "attend" && touchPts.current.size < 2) {
+            const dx = moi[0].clientX - x0;
+            const dy = moi[0].clientY - y0;
+            if (Math.hypot(dx, dy) <= SEUIL_DOIGT) return;
+            if (!ev.cancelable || !aMontrer.current(dx, dy)) {
+              etat = "page";
+              touchPts.current.clear();
+              drag.current = null;
+              return;
+            }
+          }
+          if (etat === "attend") {
+            etat = "prend";
+            if (!open) setPris(true);
+          }
+          if (ev.cancelable) ev.preventDefault();
+          for (const x of moi) doigt.current.move(enPointeur(ev, x, "pointermove"));
+        };
+        const fin = (ev: TouchEvent) => {
+          for (const x of Array.from(ev.changedTouches)) {
+            if (x.identifier !== t.identifier) continue;
+            suivis.get(t.identifier)?.();
+            suivis.delete(t.identifier);
+            doigt.current.up(enPointeur(ev, x, ev.type === "touchend" ? "pointerup" : "pointercancel"));
+          }
+          if (!suivis.size) etat = "libre";
+        };
+        cible.addEventListener("touchmove", bouge as EventListener, { passive: false });
+        cible.addEventListener("touchend", fin as EventListener);
+        cible.addEventListener("touchcancel", fin as EventListener);
+        suivis.set(t.identifier, () => {
+          cible.removeEventListener("touchmove", bouge as EventListener);
+          cible.removeEventListener("touchend", fin as EventListener);
+          cible.removeEventListener("touchcancel", fin as EventListener);
+        });
+        if (etat === "libre") {
+          etat = !open && performance.now() - defile < 120 ? "page" : "attend";
+          x0 = t.clientX;
+          y0 = t.clientY;
+        }
+        if (etat !== "page") doigt.current.down(enPointeur(e, t, "pointerdown"));
+      }
+    };
+    el.addEventListener("touchstart", debut, { passive: true });
+    window.addEventListener("scroll", surDefile, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", debut);
+      window.removeEventListener("scroll", surDefile);
+      suivis.forEach((f) => f());
+      touchPts.current.clear();
+    };
+    // Le plateau change d'element en passant en plein ecran.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touch, open, mounted, active]);
+  /** A la souris seulement : le doigt a son chemin, juste au-dessus. */
+  const souris = (f: (e: React.PointerEvent) => void) => (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch") f(e);
   };
 
   /**
@@ -2241,18 +2628,41 @@ export default function RelationsGraph({
    * the time. Everything the tree reads is a dependency below; a value
    * missing from that list would freeze the picture it belongs to.
    */
+  const dansFenetre = (n?: GNode) => {
+    if (!n) return false;
+    if (!fenetre) return !touch || nodes.length <= GRAPH_ENTIER_MAX;
+    const p = posOf(n);
+    const x = p.x + PAD;
+    const y = p.y + PAD;
+    return x < fenetre.x1 && x + n.w > fenetre.x0 && y < fenetre.y1 && y + n.h > fenetre.y0;
+  };
+  /** Une ligne se dessine si le rectangle entre ses deux cartes touche la vue. */
+  const ligneVisible = (e: GEdge) => {
+    if (!fenetre) return !touch || nodes.length <= GRAPH_ENTIER_MAX;
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) return false;
+    const pa = posOf(a);
+    const pb = posOf(b);
+    return (
+      Math.min(pa.x, pb.x) + PAD < fenetre.x1 &&
+      Math.max(pa.x + a.w, pb.x + b.w) + PAD > fenetre.x0 &&
+      Math.min(pa.y, pb.y) + PAD < fenetre.y1 &&
+      Math.max(pa.y + a.h, pb.y + b.h) + PAD > fenetre.y0
+    );
+  };
   const boardContent = useMemo(
     () => (
       <>
         {/* Edges under the nodes, so a line reaching a card disappears
             behind it rather than crossing it. Dashed, like Hayase's. */}
         <svg
-          width={width + PAD * 2}
-          height={height + PAD * 2}
+          width={touch ? 1 : width + PAD * 2}
+          height={touch ? 1 : height + PAD * 2}
           style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}
         >
           {edges.map((e, i) => {
-            const p = edgeGeom(e);
+            const p = ligneVisible(e) ? edgeGeom(e) : null;
             if (!p) return null;
             const d = p.d;
             const touches = near ? e.from === hover || e.to === hover : null;
@@ -2279,7 +2689,7 @@ export default function RelationsGraph({
             view: an unlabelled edge says two things are related, which the
             list already said. */}
         {edges.map((e, i) => {
-          const p = edgeGeom(e);
+          const p = ligneVisible(e) ? edgeGeom(e) : null;
           if (!p) return null;
           // The middle of the line, always. The control points sit level
           // with their own ends, so the curve's midpoint IS the midpoint of
@@ -2301,6 +2711,7 @@ export default function RelationsGraph({
               key={`l${i}`}
               style={{
                 ...gStyles.edgeLabel,
+                ...(touch ? { fontSize: 10.5 } : null),
                 left: x,
                 top: y,
                 ...(lit
@@ -2322,6 +2733,7 @@ export default function RelationsGraph({
         })}
 
         {nodes.map((n) => {
+          if (!dansFenetre(n)) return null;
           const step = chain?.order.get(n.id);
           const lit = step !== undefined;
           const isSelected = n.id === selected;
@@ -2340,6 +2752,7 @@ export default function RelationsGraph({
           return (
             <Card
               key={n.id}
+              data-ici={n.current ? "" : undefined}
               {...(n.manga
                 ? null
                 : {
@@ -2424,7 +2837,7 @@ export default function RelationsGraph({
                       ? "var(--brand-primary, #ff3b5c)"
                       : lit
                         ? "rgba(255,59,92,.5)"
-                        : "#26262d",
+                        : "var(--line)",
                 // The text still names the selection, so a finished card
                 // that is also selected doesn't lose that.
                 color: isSelected ? "var(--brand-primary, #ff3b5c)" : "var(--txt-0)",
@@ -2452,6 +2865,7 @@ export default function RelationsGraph({
               {/* Dismiss a card you don't care about; the reset button in
                   the control bar brings every dismissed one back. */}
               <button
+                className="as-graph-hide"
                 style={gStyles.nodeClose}
                 onPointerDown={(ev) => ev.stopPropagation()}
                 onClick={(ev) => {
@@ -2495,13 +2909,14 @@ export default function RelationsGraph({
                       {n.title}
                     </div>
                     <div
+                      className="as-graph-meta"
                       style={{ ...gStyles.nodeMeta }}
                     >
-                      <span>{FORMAT_LABEL[n.format] ?? n.format}</span>
+                      <span>{formatName(n.format)}</span>
                       <span>
                         {n.episodes
                           ? t("preview.episodeCount", { count: n.episodes })
-                          : n.status || ""}
+                          : statusLabel(t, n.status)}
                       </span>
                     </div>
                   </div>
@@ -2509,12 +2924,13 @@ export default function RelationsGraph({
               ) : (
                 <>
                   <div style={gStyles.nodeTitle}>{n.title}</div>
-                  <div style={{ ...gStyles.nodeMeta }}>
-                    <span>{FORMAT_LABEL[n.format] ?? n.format}</span>
+                  <div className="as-graph-meta"
+                      style={{ ...gStyles.nodeMeta }}>
+                    <span>{formatName(n.format)}</span>
                     <span>
                       {n.episodes
                         ? t("preview.episodeCount", { count: n.episodes })
-                        : n.status || ""}
+                        : statusLabel(t, n.status)}
                     </span>
                   </div>
                 </>
@@ -2545,10 +2961,14 @@ export default function RelationsGraph({
       listMap,
       dragId,
       covers,
+      // Sans eux, une fiche ouverte directement gardait des cartes sans affiche.
+      coversOk,
+      touch,
       clickTarget,
       open,
       width,
       height,
+      fenetre,
       t,
     ],
   );
@@ -2595,6 +3015,39 @@ export default function RelationsGraph({
     );
   }
 
+  const searchField = (
+          <label className="as-graph-search" style={gStyles.searchBox}>
+            <Icon d={ICON.search} size={13} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("anime.graphSearch", { defaultValue: "Search the graph" })}
+              style={gStyles.searchInput}
+              spellCheck={false}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                style={gStyles.searchClear}
+                aria-label={t("anime.graphSearchClear", { defaultValue: "Clear search" })}
+              >
+                <Icon d={ICON.close} size={11} />
+              </button>
+            )}
+          </label>
+  );
+  /** Au doigt : combien de reglages s'ecartent de la vue de depart. */
+  const filterCount =
+    Number(wholeFranchise) + Number(showManga) + Number(!covers) + onlyRelations.size + onlyFormats.size;
+  const toggleIn = (set: typeof setOnlyRelations) => (v: string) =>
+    set((prev) => {
+      const next = new Set(prev);
+      if (next.has(v)) next.delete(v);
+      else next.add(v);
+      return next;
+    });
+
   /** Title, search and filters. The expanded view only — the preview is a
    *  window onto the board, not a place to run a query from. */
   const header = (
@@ -2619,6 +3072,18 @@ export default function RelationsGraph({
         </span>
         )}
 
+        {touch ? (
+          <div className="as-graph-tools">
+            {walking && <span style={gStyles.walking}>{t("anime.graphWalking", { defaultValue: "still loading…" })}</span>}
+            <button type="button" className="as-graph-filter-btn" data-on={filterCount > 0 ? "" : undefined} onClick={() => setFiltersOpen(true)}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M7 12h10M10 17h4" />
+              </svg>
+              {t("anime.graphFilters", { defaultValue: "Filters" })}
+              {filterCount > 0 ? ` · ${filterCount}` : ""}
+            </button>
+          </div>
+        ) : (
         <div className="as-graph-filters" style={{ ...gStyles.filters, ...(open ? null : gStyles.filtersEmbedded) }}>
           {/* The overlay says this next to its title; in the page the row is
               all there is, so it says it here. */}
@@ -2627,26 +3092,7 @@ export default function RelationsGraph({
               {t("anime.graphWalking", { defaultValue: "still loading…" })}
             </span>
           )}
-          <label className="as-graph-search" style={gStyles.searchBox}>
-            <Icon d={ICON.search} size={13} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("anime.graphSearch", { defaultValue: "Search the graph" })}
-              style={gStyles.searchInput}
-              spellCheck={false}
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                style={gStyles.searchClear}
-                aria-label={t("anime.graphSearchClear", { defaultValue: "Clear search" })}
-              >
-                <Icon d={ICON.close} size={11} />
-              </button>
-            )}
-          </label>
+          {searchField}
           {/* Only when the default view actually leaves something out. */}
           {(wholeFranchise || cut > 0) && (
             <button
@@ -2712,7 +3158,7 @@ export default function RelationsGraph({
             onToggle={() => setOpenMenu((m) => (m === "fmt" ? null : "fmt"))}
             options={["TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL", "ONA"].map((f) => ({
               value: f,
-              label: FORMAT_LABEL[f] ?? f,
+              label: formatName(f),
             }))}
             selected={onlyFormats}
             onPick={(v) =>
@@ -2727,6 +3173,8 @@ export default function RelationsGraph({
             allLabel={t("anime.graphAll", { defaultValue: "All" })}
           />
         </div>
+        )}
+        {touch && open && searchField}
 
         {open && (
         <button
@@ -2750,6 +3198,10 @@ export default function RelationsGraph({
   const board = (
       <div
         ref={canvasRef}
+        className="as-graph-plateau"
+        data-pris={pris || undefined}
+        /* Une carte qui se deplace au doigt : ce qui en sort n'est pas coupe. */
+        data-audit-ok
         style={{
           ...gStyles.canvas,
           /* La main n'apparait qu'une fois le plateau arme — cf. `armedRef`.
@@ -2760,49 +3212,32 @@ export default function RelationsGraph({
              annonce pour marcher. */
           cursor: dragging ? "grabbing" : armed ? "grab" : "default",
           ...(embedded && !open ? gStyles.canvasEmbedded : null),
-          // Dans la page, un doigt fait defiler la page (cf. onPointerDown).
-          // Sans effet a la souris.
+          // Dans la page, le premier mouvement decide qui defile (cf. `doigt`).
           ...(embedded && !open ? { touchAction: "pan-y" } : null),
         }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
+        onPointerDown={souris(onPointerDown)}
+        onPointerMove={souris(onPointerMove)}
+        onPointerUp={souris(onPointerUp)}
+        onPointerCancel={souris(onPointerUp)}
+        onClick={(e) => touch && !open && nodes.length > 0 && !(e.target as Element).closest("a, button") && setPris(true)}
+        data-no-swipe=""
         onPointerEnter={() => {
           if (dwell.current == null) dwell.current = window.setTimeout(() => preloadRef.current(), GRAPH_DWELL_MS);
         }}
         onPointerLeave={(e) => {
           if (dwell.current != null) window.clearTimeout(dwell.current);
           dwell.current = null;
-          onPointerUp(e);
+          if (e.pointerType !== "touch") onPointerUp(e);
         }}
       >
         {/* `!active` : dans la page mais encore loin de l'ecran (cf. `approche`),
             rien n'est demande — c'est « pas encore », pas « aucune relation ». */}
         {(walking || !active) && nodes.length === 0 ? (
-          /**
-           * The board being built, said as a board.
-           *
-           * The franchise arrives in one answer now, so between opening the
-           * page and that answer there is nothing to draw — and an empty dot
-           * grid with a line of grey text reads as "this anime has no
-           * relations", which is the one thing it must not say. Ghost cards
-           * strung along a rank tell you the shape that is coming.
-           */
+          /* Pas encore de reponse : une icone de chargement au centre (choix de
+             Luc le 09/12, a la place des cartes fantomes). Surtout pas une grille
+             vide + texte gris, qui se lirait « aucune relation ». */
           <div style={gStyles.skeleton} aria-busy="true">
-            <style>{SKELETON_KEYFRAMES}</style>
-            {SKELETON_CARDS.map((c, i) => (
-              <div
-                key={i}
-                style={{
-                  ...gStyles.skelCard,
-                  left: `${c.x}%`,
-                  top: `${c.y}%`,
-                  // Staggered, so the row reads left to right like the walk
-                  // that fills it rather than pulsing as one block.
-                  animationDelay: `${i * 0.12}s`,
-                }}
-              />
-            ))}
+            <span className="h-14 w-14 animate-spin rounded-full border-4 border-white/20 border-t-action" />
           </div>
         ) : nodes.length === 0 ? (
           /* Empty means EMPTY — nothing came back at all.
@@ -2821,11 +3256,13 @@ export default function RelationsGraph({
               // The live position, not the committed one: a render landing mid-
               // pan (a hover, a search keystroke) must not snap the board back
               // to where the gesture started.
-              transform: boardTransform(liveOffset.current, scale),
+              transform: boardTransform(liveOffset.current, gesteRef.current ? liveScale.current : scale),
               transformOrigin: "0 0",
               position: "relative",
-              width: width + PAD * 2,
-              height: height + PAD * 2,
+              // Au doigt, la couche graphique ne couvre que les cartes dessinees.
+              width: touch ? 1 : width + PAD * 2,
+              height: touch ? 1 : height + PAD * 2,
+              ...(gesteRef.current ? { willChange: "transform" } : null),
             }}
           >
             {boardContent}
@@ -2833,7 +3270,7 @@ export default function RelationsGraph({
         )}
 
         {/* Zoom, expand, reset, and a way out. */}
-        <div style={gStyles.controls} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="as-graph-controls" style={gStyles.controls} onPointerDown={(e) => e.stopPropagation()}>
           <button style={gStyles.ctrlBtn} onClick={() => zoomBy(1.2)} aria-label="Zoom +" title="Zoom +">
             <Icon d={ICON.add} />
           </button>
@@ -2841,6 +3278,7 @@ export default function RelationsGraph({
             <Icon d={ICON.remove} />
           </button>
           <button
+            data-plein=""
             style={gStyles.ctrlBtn}
             onClick={toggleFullscreen}
             aria-label={
@@ -2857,6 +3295,7 @@ export default function RelationsGraph({
             <Icon d={open ? ICON.fullscreenExit : ICON.fullscreen} />
           </button>
           <button
+            data-depart=""
             style={gStyles.ctrlBtn}
             onClick={() => {
               setMoved(new Map());
@@ -2873,13 +3312,44 @@ export default function RelationsGraph({
       </div>
   );
 
+  const filterSheet = touch ? (
+    <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t("anime.graphFilters", { defaultValue: "Filters" })} contentClassName="px-4 pb-6">
+      <div className="flex flex-col gap-1">
+        {(wholeFranchise || cut > 0) && (
+          <SwitchRow label={t("anime.graphWholeFranchise", { defaultValue: "Whole franchise" })} on={wholeFranchise} onChange={setWholeFranchise} />
+        )}
+        {hasManga && <SwitchRow label={t("anime.graphShowManga", { defaultValue: "Manga" })} on={showManga} onChange={setShowManga} />}
+        <SwitchRow label={t("anime.graphCompact", { defaultValue: "Text only" })} on={!covers} onChange={(v) => setCovers(!v)} />
+      </div>
+      {relationKinds.length > 1 && (
+        <ChipGroup
+          title={t("anime.graphRelations", { defaultValue: "Relations" })}
+          allLabel={t("anime.graphAll", { defaultValue: "All" })}
+          options={relationKinds.map((r) => ({ value: r, label: t(`anime.rel.${r}`, { defaultValue: r.replace(/_/g, " ").toLowerCase() }) }))}
+          selected={onlyRelations}
+          onPick={toggleIn(setOnlyRelations)}
+          onClear={() => setOnlyRelations(new Set())}
+        />
+      )}
+      <ChipGroup
+        title={t("anime.graphFormats", { defaultValue: "Formats" })}
+        allLabel={t("anime.graphAll", { defaultValue: "All" })}
+        options={["TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL", "ONA"].map((f) => ({ value: f, label: formatName(f) }))}
+        selected={onlyFormats}
+        onPick={toggleIn(setOnlyFormats)}
+        onClear={() => setOnlyFormats(new Set())}
+      />
+    </Sheet>
+  ) : null;
+
   // The preview: the board in the page, with its own controls and nothing
   // else. Expanding is the ⤢ in those controls, or the caller's own button.
   if (!open) {
     return (
       <div ref={shellRef} style={gStyles.embedShell}>
         {header}
-        <div style={gStyles.embedWrap}>{board}</div>
+        <div className="as-graph-embed" style={gStyles.embedWrap}>{board}</div>
+        {filterSheet}
       </div>
     );
   }
@@ -2894,7 +3364,7 @@ export default function RelationsGraph({
       role="dialog"
       aria-modal="true"
       aria-label={t("anime.relationsGraphTitle", { defaultValue: "Franchise timeline" })}
-      className="as-graph-overlay"
+      className={`${v2.fiche} as-graph-overlay`}
       style={gStyles.overlay}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -2918,9 +3388,10 @@ export default function RelationsGraph({
   // Expanded from the page: the inline box keeps its place in the layout while
   // the board is away, so closing the overlay doesn't drop the info page back
   // by four hundred pixels under the reader.
-  if (!embedded) return overlay;
+  if (!embedded) return <>{overlay}{filterSheet}</>;
   return (
     <>
+      {filterSheet}
       <div style={gStyles.embedWrap}>
         <div style={gStyles.empty}>
           {t("anime.graphExpanded", { defaultValue: "Opened in full screen" })}
@@ -2942,36 +3413,11 @@ const NAV_KEYFRAMES = `@keyframes anig-nav {
   100% { width: 100%; }
 }`;
 
-/** Same reason as NAV_KEYFRAMES: the board is portalled, so the pulse ships
- *  with it. */
-const SKELETON_KEYFRAMES = `@keyframes anig-skel {
-  0%, 100% { opacity: 0.28; }
-  50%      { opacity: 0.62; }
-}`;
-
-/**
- * Ghost cards in the shape of a franchise: four ranks, fanning out.
- *
- * Not a spinner — the thing being waited for has a recognisable form, and
- * showing it means the real board replaces something the eye has already
- * placed instead of arriving into a void.
- */
-const SKELETON_CARDS = [
-  { x: 6, y: 42 },
-  { x: 27, y: 20 },
-  { x: 27, y: 62 },
-  { x: 48, y: 10 },
-  { x: 48, y: 42 },
-  { x: 48, y: 72 },
-  { x: 69, y: 26 },
-  { x: 69, y: 60 },
-];
-
 const gStyles: Record<string, CSSProperties> = {
   overlay: {
     position: "fixed",
-    inset: 0,
-    background: "#000",
+    inset: "0 var(--as-dock, 0px) 0 0",
+    background: "var(--bg-0)",
     // Above the navbar's z-[9999] — see the portal note on the return.
     zIndex: 10000,
     display: "flex",
@@ -3049,7 +3495,7 @@ const gStyles: Record<string, CSSProperties> = {
     padding: 4,
     borderRadius: 8,
     border: "1px solid var(--line)",
-    background: "rgba(16,16,20,.98)",
+    background: "rgba(24,24,31,.98)",
     boxShadow: "0 10px 24px rgba(0,0,0,.55)",
     // Above the board, which draws its own stacking contexts.
     zIndex: 5,
@@ -3171,7 +3617,7 @@ const gStyles: Record<string, CSSProperties> = {
     borderRadius: 12,
     border: "1px solid var(--line)",
     overflow: "hidden",
-    background: "#000",
+    background: "var(--bg-0)",
   },
   canvas: {
     flex: 1,
@@ -3181,7 +3627,7 @@ const gStyles: Record<string, CSSProperties> = {
     // Hayase's board: one flat colour under a dot grid. The grid gives the pan
     // and zoom something to move against — without it, dragging an all-black
     // background reads as nothing happening.
-    background: "#000",
+    background: "var(--bg-0)",
     backgroundImage: "radial-gradient(circle, #2a2a30 1px, transparent 1px)",
     backgroundSize: "22px 22px",
     // The tile carries its dot in the middle, so tiling from a corner leaves
@@ -3200,7 +3646,7 @@ const gStyles: Record<string, CSSProperties> = {
    *  (it is what makes panning legible) but it gets a lighter ground so it
    *  doesn't read as a hole cut in the page. */
   canvasEmbedded: {
-    background: "#08080b",
+    background: "var(--bg-0)",
     backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
   },
   /** Zoom / fit / reset, bottom-right, out of the graph's way. */
@@ -3212,7 +3658,7 @@ const gStyles: Record<string, CSSProperties> = {
     gap: 6,
     padding: 5,
     borderRadius: 8,
-    background: "rgba(20,20,24,.92)",
+    background: "rgba(24,24,31,.92)",
     border: "1px solid var(--line)",
     zIndex: 3,
   },
@@ -3243,24 +3689,15 @@ const gStyles: Record<string, CSSProperties> = {
     // Above the dot grid, below the zoom controls — the controls stay live so
     // the view is not frozen while the franchise is on its way.
     pointerEvents: "none",
+    display: "grid",
+    placeItems: "center",
   },
-  skelCard: {
-    position: "absolute",
-    width: "16%",
-    height: "20%",
-    minWidth: 54,
-    minHeight: 34,
-    borderRadius: 6,
-    border: "1px solid #26262d",
-    background: "linear-gradient(160deg, #17171c, #101014)",
-    animation: "anig-skel 1.4s ease-in-out infinite",
-  },
-  /* TextNode.svelte: 150px wide, bordered, #111 body under a #1e1e1e header. */
+  /* TextNode.svelte: 150px wide, bordered, --bg-2 body under a --bg-3 header. */
   node: {
     position: "absolute",
     display: "block",
-    background: "#111",
-    border: "1px solid #26262d",
+    background: "var(--bg-2)",
+    border: "1px solid var(--line)",
     borderRadius: 3,
     fontSize: 12,
     fontWeight: 600,
@@ -3269,7 +3706,7 @@ const gStyles: Record<string, CSSProperties> = {
     transition: "border-color .2s ease",
   },
   nodeTitle: {
-    background: "#1e1e1e",
+    background: "var(--bg-3)",
     fontWeight: 700,
     // Top padding clears the dismiss button — see NODE_CLOSE_CLEAR. Overridden
     // whole by `nodeTitleSide` when covers are on, which has no such clash.
@@ -3346,7 +3783,7 @@ const gStyles: Record<string, CSSProperties> = {
     // black bands above and below, which is the gap this replaces. Filling the
     // box costs a few pixels off the sides of the widest cards.
     objectFit: "cover",
-    background: "#0b0b0e",
+    background: "var(--bg-0)",
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 2,
   },
@@ -3368,7 +3805,7 @@ const gStyles: Record<string, CSSProperties> = {
   edgeLabel: {
     position: "absolute",
     transform: "translate(-50%, -50%)",
-    background: "#0d0d12",
+    background: "var(--bg-0)",
     border: "1px solid var(--line)",
     borderRadius: 3,
     padding: "2px 5px",

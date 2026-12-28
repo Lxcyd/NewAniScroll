@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+import urllib.error
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,7 +36,15 @@ def _load(mal_id: int) -> list[Ref]:
             z = np.load(cache)
             out.append(Ref(t, float(z["duration"]), z["fp"]))
             continue
-        path = download(t.audio_link, "audio")
+        try:
+            path = download(t.audio_link, "audio")
+        except urllib.error.HTTPError as exc:
+            # Un seul fichier retire d'AnimeThemes faisait sauter tout l'anime
+            # (Negima, MAL 1546) : on compare avec les autres references.
+            if exc.code not in (404, 410):
+                raise
+            print(f"  [ref] {t.key} : HTTP {exc.code}, reference ignoree", flush=True)
+            continue
         dur = media_duration(path)
         fp = fingerprint(decode_file(path))
         cache.parent.mkdir(parents=True, exist_ok=True)

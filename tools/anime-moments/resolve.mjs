@@ -64,7 +64,7 @@ async function extractVidmolyLocal(embedUrl) {
   return { error: `vidmoly: aucune source apres ${VIDMOLY_PASSES} passages — ${detail}` };
 }
 
-const BASE = "https://anime-sama.to";
+const BASE = "https://anime-sama.tv";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";

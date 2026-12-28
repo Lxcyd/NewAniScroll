@@ -77,16 +77,81 @@ construit depuis `git log --since=<derniere release>`.
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
-| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 50 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
+| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 51 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
-| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 49 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
-| Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 17 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
-| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 1 | invite local, compte AniScroll, lien AniList, cloudSync, onglet Users |
+| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
+| Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
+| Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 57 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
+| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
 
+### Mobile & tablette — [`devlog/mobile.md`](mobile.md)
+
+- 2026-12-26 — **Paramètres, retouches** : 10 sections, `useTri`, sortie d’un épisode et sa VF, « À voir » en VF → [site](site.md)
+- 2026-12-26 — **Paramètres : 8 sections, une seule logique** (`components/settings/Lignes.tsx`), curseurs identiques → [site](site.md)
+- 2026-12-26 — **Lecteurs préférés et interdits** (`aniscroll:lecteurs`) : langue, puis ordre choisi, puis vitesse → [player](player.md)
+- 2026-12-27 — **Aperçu, quatrième passe** : le bouton du son ne se contredit plus, trois appuis comptent au lieu d'un, lecteur prêt plus tôt → [mobile](mobile.md)
+- 2026-12-27 — **Aperçu, troisième passe** : le lecteur en attente joue muet pour obtenir le son, lumières préparées (`tools/trailer-lumieres/`, `public/lumieres/`), ×3 → [mobile](mobile.md)
+- 2026-12-27 — **Aperçu, suite** : une seule vidéo YouTube à ×5 (page fermée sur iPhone), son demandé au `click` seul, `tools/ios/apercu.mjs` → [mobile](mobile.md)
+- 2026-12-27 — **Aperçu au doigt** : un seul lecteur gardé, donc le son dès le départ ; lumières calées sur la vidéo (`HoverPreview/ApercuVideo.tsx`) ; menu du studio à trois positions → [mobile](mobile.md)
+- 2026-12-26 — **Douze retouches** : langue du compte enfin synchronisée, VF devant le dernier lecteur, vignettes, aperçu avec son et lumières, menu du studio à tirer (`lib/mobile/useTiroir.ts`), `mobile-retouches.mjs` → [mobile](mobile.md)
+- 2026-12-26 — **Pages de test `/en/lab` retirées**, avec le code qui ne servait qu'à elles → [mobile](mobile.md)
+- 2026-12-26 — **Données de l'app** : la copie du profil survit aux mises à jour, stockage protégé (`lib/mobile/stockage.ts`) → [mobile](mobile.md)
+- 2026-12-26 — **Profil gardé sur le téléphone** (`lib/profile/copieProfil.ts`), images et fiches déjà vues aussi, bannière sans reflet → [mobile](mobile.md)
+- 2026-12-26 — **Barre de Ma liste, suite** : positions impossibles du doigt écartées (`lib/mobile/doigt.ts`), clé Redis de l'accueil commune à la prod → [mobile](mobile.md)
+- 2026-12-26 — **Barre de Ma liste** : emportée tout en bas (`screenY` faux sur iOS, `clientY` juste), plus de barre sur la fiche au doigt, « Animes en cours » à 15 → [mobile](mobile.md)
+- 2026-12-26 — **Plein écran** : l'image et les bandes de lumière changent ensemble → [mobile](mobile.md)
+- 2026-12-26 — **Plein écran** : heure restée affichée après un zoom, liseré, saut de Vidstack → [mobile](mobile.md)
+- 2026-12-26 — **Bandes de lumière** : sans retard ni pavés, zoom plus léger → [mobile](mobile.md)
+- 2026-12-26 — **Zoom du plein écran** : l'image suit les doigts, les bandes de lumière prolongent son bord → [mobile](mobile.md)
+- 2026-12-26 — **Plein écran au doigt** : les lumières d'ambiance remplacent les bandes noires → [mobile](mobile.md)
+- 2026-12-26 — **Notifications** : cartes d'une seule hauteur, une par ligne en plein écran, contour noir animé, molette partout dans le panneau → [mobile](mobile.md)
+- 2026-12-25 — **Android : la page ne défilait plus** : `overscroll-behavior-y: none` retiré de `body`, scénario `defile` dans `mobile-gestes.mjs` → [mobile](mobile.md)
+- 2026-12-25 — **Lot 14** : une alerte mène à sa page (lecture, VF, fiche, profil), même app déjà ouverte ; deux navigations coup sur coup au téléphone → [mobile](mobile.md)
+- 2026-12-25 — **Lot 13** : l'appui iPhone n'ouvre plus la notification d'avant (un seul arbitre), squelettes des notifications et des paramètres → [mobile](mobile.md)
+- 2026-12-25 — **Lot 12** : le menu des notifications passe avant la page qui charge, l'appui iPhone sans signal d'iOS, panneau à 500 px → [mobile](mobile.md)
+- 2026-12-25 — **Lot 11** : menu des notifications déjà rempli à l'ouverture (490 → 62 ms), l'appui iPhone ouvre toujours la cloche, date courte sur le bouton de la fiche → [mobile](mobile.md)
+- 2026-12-25 — **Lot 10** : toute notification part aussi aux appareils (site fermé compris), l'appui ouvre la cloche sur sa carte, barres de défilement de retour, plein écran qui suit → [mobile](mobile.md)
+- 2026-12-25 — **Lot 9** : la cloche sonne au lieu d'une pop-up, vraie alerte rangée aussitôt, panneau en plein écran, `Curseur` et barre du profil partout → [mobile](mobile.md)
+- 2026-12-25 — **Lot 8** : images AniList en direct (wsrv.nl les refuse), animation d'arrivée, rappels site fermé, réglages dans le panneau de droite, `docs/COMPOSANTS.md` et une seule barre de défilement
+- 2026-12-25 — **Lot 7** : le panneau s'anime même animations coupées, « durée · Sub/VF · date », appui long sans effet, tache floue retirée
+- 2026-12-25 — **Notifications, lot 6** : plus de bande-annonce ni d'historique, « Annuler » dans la notice du site, ouverture du panneau visible, bannière sous l'encoche (reflet)
+- 2026-12-25 — **Notifications, lot 5** : panneau immédiat (variable CSS héritée : 0,7 s), cartes dépliées par le bas, « Activer » une seule fois, noms d'appareils, bancs à la vraie souris
+- 2026-12-24 — **Notifications, lot 4** : panneau à droite sur PC (`--as-dock`), filtres, bande-annonce dans la carte, appui long, plantage lecture → autre anime corrigé
+- 2026-12-24 — **Notifications, lot 3** : un seul menu, une carte par animé, boutons dans la carte, corbeille au glisser, bannière des amis, activation PC en un clic
+- 2026-12-24 — **Notifications, lot 2** : cloche partagée entre appareils, glisser et historique, liens de fiche morts dans les panneaux, clés `aniscroll:ici:*`, badges regagnés, `boite.mjs`
+- 2026-12-24 — **Notifications, lot 1** : push site fermé, « Mes appareils », carte illustrée, `web-push` 4, faux 410 de Google, `notifs.mjs`
+- 2026-12-24 — **Bande-annonce, départ caché (essayé, retiré : on attend iOS)** : YouTube n'affiche rien quand on rend seulement le son, ×0,25 sous la vignette, appui → image 0,06 s, iOS et moteur 627.1
+- 2026-12-24 — **Douzième essai de Luc** : bande-annonce visible dès la première image (4,7 → 0,7 s), calcul de la mémoire des couches YouTube
+- 2026-12-24 — **Onzième essai de Luc** : page tuée puis relancée par WebKit, `reloadOnOnline` coupé, journal de la bande-annonce, `lib/ui/recharge.ts`, hauteur et dessin direct dans `/en/lab/trailer`
+- 2026-12-24 — **Dixième essai de Luc** : barre du profil, `clientY` faux sur iOS quand la page défile sous le doigt (`screenY`), rectangle du lab
+- 2026-12-24 — **Neuvième essai de Luc** : bande-annonce purgée par Safari (mémoire au carré du facteur), ×9 et départ allégé `.as-trailer-fente`, valeur libre dans `/en/lab/trailer`
+- 2026-12-24 — **Huitième essai de Luc** : flou retiré barre en main (la vraie cause), bande-annonce ×100, noms des listes AniList relus, plus de « Watched using Moopa », `/en/lab/barre`
+- 2026-12-24 — **Septième essai de Luc** : un seul lecteur YouTube à ×5, pages `no-store` au navigateur, liste montée d'avance, volume du téléphone, `/en/lab/trailer`, `mobile-barre.mjs`
+- 2026-12-24 — **Sixième essai de Luc** : barre de défilement exacte (hauteur unique, bulle), bande-annonce ×32 sans flou, saut discret, volume qui suit le doigt, menu du graphe, rotation sans noir
+- 2026-12-23 — **Cinquième essai de Luc** : pages gardées sous la vidéo, barre du bas unique, bande-annonce ×8, graphe au premier contact, listes fenêtrées, carrousel PC sur l'affiche du téléphone
+- 2026-12-23 — **Quatrième essai de Luc** : pile de pages (croix = tout, bord = une), bande-annonce sans toucher YouTube, appui long en panneau, pochettes 404, graphe à prendre, volume Android, `mobile-appuis.mjs`
+- 2026-12-23 — **Troisième essai de Luc** : bande-annonce ×4, trois retours depuis la fiche, page figée sous les fenêtres, plus de zoom, affiches TMDB au carrousel, recherche refaite, `mobile-retours.mjs`
+- 2026-12-23 — **Deuxième essai de Luc** : bande-annonce qui fermait Safari (iframe ×2 au plus, lumières différées, `trailerSobre`), sections des réglages seules à l'écran, barre du profil au doigt, recherche sous le clavier, couleurs de la fiche
+- 2026-12-23 — **Essai iPhone de Luc** : lecteur à deux habillages, page de lecture réordonnée, bande-annonce sans interface YouTube, Ma liste, bingo carré, carte musique collée, barres de défilement communes et poignée au doigt
+- 2026-12-23 — **Interface d'application, lots 3 à 7** : rotation à source unique, graphe virtualisé, bande-annonce avec le son au premier appui, lumières légères, arrivée de page, tirer pour rafraîchir
+- 2026-12-23 — **Interface d'application, lot 1** : plus de barre du haut sous 1024 px, onglets Ma liste et Profil, menu du profil, `--as-nav-extra` négatif, geste continu des panneaux
+- 2026-12-23 — **Deuxième passe, lot G : la réponse à l'appui** : écran suivant peint avant le montage de la page (`installPaintFirst`), `:active` au doigt, vignette de bande-annonce différée, `start_url` `/en`
+- 2026-12-22 — **Deuxième passe, lots B et C** : graphe des écrans `docs/mobile/SITE.md` contrôlé en CI, `mobile-panneaux.mjs`, 22 teintes Tailwind sans effet, service worker allégé de 3,1 Mo
+- 2026-12-22 — **Deuxième passe, lot A : l'encoche** : `--as-nav-h` partout, `as-bleed`, croix de la fiche retirée au téléphone, bancs avec encoche simulée, `mobile-boites.mjs`
+- 2026-12-22 — Lot 7 : budgets de fluidité mesurés et tenus, catalogues à la largeur de l'écran, vignettes du programme, économie de données respectée par la fiche
+- 2026-12-22 — Lot 6 : réglages, raccourcis, pages fixes, hors ligne et admin au doigt ; sommaire des réglages qui recouvrait la page sous 1280 px ; plantage de la fiche revu dans Safari iOS
+- 2026-12-22 — Lot 5 : profil et studio au doigt (reglages des blocs, badges et calendrier en panneau, menu du studio extensible, cadrage au pincement) ; studio illisible sur tablette en hauteur et sans barre en paysage corrige
+- 2026-12-22 — Lot 4 : navigation et listes (filtres de recherche, Decouvrir au-dessus de la barre, jours du programme colles et glissables, Ma liste en panneaux, notices qui ne couvrent plus rien) ; annees 2025-2027 absentes du filtre
+- 2026-12-22 — Lot 3 : le lecteur au doigt (appuis, glissement, plein ecran en tournant, menus du bas, salon) ; le menu Parametres du telephone ne montrait que « Vitesse »
+- 2026-12-22 — Fiche qui plantait sur iPhone : lecteur YouTube monte sur chaque fiche avec un iframe de 71 600 px ; plus rien sans appui, taille normale au doigt
+- 2026-12-22 — Lot 2 : la fiche anime au doigt (tirer pour fermer, glisser entre onglets, graphe lisible, images et notes en plein ecran) ; geste retour qui remontait la page corrige
+- 2026-12-22 — Lot 1 : le kit mobile, quinze fenetres en panneau du bas, le geste retour par couche, le retour d'appui ; bancs de gestes et de fenetres PC
+
 ### Apercu au survol & bandes-annonces — [`devlog/preview.md`](preview.md)
 
+- 2026-12-20 — La bande-annonce démarre avant que la carte s'ouvre : image à 332 ms au lieu de 1 414 (dev) ; vidéo lancée cachée dès 80 ms de survol, un `else` la cachait ~650 ms de trop, seconde piste pour les retours, lueur chargée après l'image
 - 2026-09-24 — En pause, la lumière gardait les couleurs d'autres scènes : le lecteur visible se met en pause TOUT SEUL quand le son est refusé (visiteur sans clic), la copie floutée muette continuait ; elle suit désormais l'état rapporté, pas seulement nos ordres
 - 2026-09-21 — Le son du trailer qui continuait en fond sans carte : un `pauseVideo` avalé par un chargement, puis `reveal()` (et son `unMute`) appelé par le listener sans carte ouverte
 - 2026-08-16 — Le trailer de la carte, parfois noir, et qui marchait « au bout de plusieurs essais »
@@ -124,6 +189,23 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-26 (4) — **Pause en quittant l'onglet** (réglage), plus de glissement pour avancer au doigt
+- 2026-12-27 — **Télé : télécommande liée au compte**, l'iPhone commande la télé lancée par le PC, sans code → [player](player.md)
+- 2026-12-26 (5) — **Télé : notre lecteur HLS sur le Chromecast**, sauts, raccourcis, Automatique, Audio, animation, plus de veille → [player](player.md)
+- 2026-12-26 — **Télé : sous-titres français d'office et réglés en direct, aperçu synchronisé, position gardée**, écran de pause → [player](player.md)
+- 2026-12-26 — **Télé : démarrage plus rapide**, Chromecast depuis l'iPhone (Web Video Cast), récepteur à nous prêt mais non déployé → [player](player.md)
+- 2026-12-25 — **Chromecast saccadé** : le mode par l'ordinateur restait actif pour tous les lecteurs ; l'envoi direct devient la règle → [player](player.md)
+- 2026-12-25 — **La télécommande attend une preuve** : visible seulement quand la télé dit qu'elle lit, « Connexion… » et Annuler avant → [player](player.md)
+- 2026-12-25 — **Anizone « disparu »** : Chrome d'avant 142 ne le lit pas, le chip reste gris et le dit ; choix du lecteur sur la télé, Anizone sur la page télé et AirPlay, essai « par cet ordinateur » → [player](player.md)
+- 2026-12-25 — **La diffusion sur télé, refaite** : le Chromecast ouvrait une séance sans jamais envoyer la vidéo ; télécommande qui suit d'une page à l'autre, tv.aniscroll.com pour toute autre télé (code) → [player](player.md)
+- 2026-12-25 — **Épisode lent à cause de son serveur** : cause mesurée, contournement essayé puis retiré → [player](player.md)
+- 2026-12-25 — **La langue se choisit sur la fiche** : Sub / VF par animé (`animeLangPref`), VF par épisode d'après les copies (`/api/v2/langues`), même règle dans `earlySource` → [player](player.md)
+- 2026-12-19 — **Une VOSTFR de frembed affichée en « VF »** (Ragna Crimson) : piste son sans langue + sous-titres français complets = VO ; 14 épisodes sur 26 043 réponses → [player](player.md)
+- 2026-12-25 — **Une panne ne vide plus la base** : second échec exigé, chute en masse suspecte jamais écrite, ticket ; durées manquantes redevenues dues, contrôle étalé (`tools/sondes/credible.mjs`)
+- 2026-12-19 — **La duree de chaque episode, par lecteur** : relevee par la veille au moment ou elle verifie le lecteur, par les copies de nuit et par `seed.mjs` ; cle de `episode_runtimes` refaite, CDN megaplay limite a ~2,5 requetes/s
+- 2026-12-15 — **Banc de lecture par étages** (`/fr/lab/lecture`, `banc-lecture.mjs`) : du clic à la 1re image sans la fiche, 1,7 à 4,8 s ; `/source` (0,5-1,3 s) et le 1er segment (0,4-2,5 s) font l'essentiel ; anizone natif charge ses 4 fichiers un par un → [player](player.md)
+- 2026-12-14 — **Copies des lecteurs à l'heure, adresse la plus rapide gagnante** : les crons GitHub partaient avec 8 à 16 h de retard (dernier épisode sorti prêt pour 39 séries sur 49, 44 après rattrapage) ; option `frais`, adresses anime-sama apprises par une seule machine ; la carte et `/source` font la course → [player](player.md)
+- 2026-12-14 — **Sauts de 5 s sur anizone** : le lecteur natif de Chrome n'a que ~10 s d'avance ; on range les segments voisins dans le cache HTTP (`suisNatif`), 0,8-1,4 s → ~0,1 s, rien sur une ligne lente → [player](player.md)
 - 2026-11-27 — **Vitesse des lecteurs** : progressif sur ansembed (clic → image 2,34 → 0,61 s), hls.js 1.7.4, prechauffage du Worker repare (il s appelait lui-meme), Workers Caching sur `proxy-dev`, Early Hints ; chargeur Range parallele mesure et rejete → [player](player.md)
 - 2026-11-25 — **Anizone refuse Vercel et le Worker (403 par IP)** : page, master et .ass lus une fois depuis une IP acceptee par `tools/anizone/seed.mjs`, ranges dans `anizone_ep` / `anizone_sub` (base cache, sous-titres fr+en) ; le site lit la table, chip tu si l episode n y est pas → [player](player.md)
 - 2026-11-25 — **Anizone, lu en HLS NATIF** : 3 chips (VF si son fr, VO si sous-titres fr, MULTI) sur un master multi-audio ; leur CDN n'autorise que l'origine anizone.to et refuse le Worker → `<video>` natif sans `crossorigin` (no-cors), master d'une piste son remonte en `blob:`, menu « Langue audio » ; `streamType: "on-demand"` obligatoire (sinon la mise en page Vidstack ne rend rien) ; sous-titres .ass par un relais cache ; correspondance par recherche Livewire → `anizone_map` ; absent sur Firefox
@@ -191,6 +273,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Detecteur OP/ED — [`devlog/oped.md`](oped.md)
 
+- 2026-12-28 — Generiques importes (essai de 20 animes), liste du lot renouvelable
 - 2026-10-03 — **Lot catalogue (45 366 episodes-langues)** : `lot.py` + superviseur `lot.ps1`, un fichier par anime, son de chaque generique archive sur H: et bornes rejouables hors ligne (`eval/replay.py`, identique au millieme), sentinelles et temoins, Worker Cloudflare contourne ; mesures : CDN Vidmoly = connexions gardees ouvertes obligatoires, ansembed parfois 1080p seul d'ou les fenetres guidees par frembed ; 88 a 124 episodes/h, la ligne est le plafond
 - 2026-10-02 (nuit) — **v2 nettoyee, 2-3x plus rapide** : `eval/regress.py` (non-regression de la decision, hors ligne, zero ecart exige), image hors du chemin par defaut (megaplay 3,4 s et frembed 2,5 s par lecteur-episode contre 10 s), aucun debut deplace sur 120 bornes ; `eval/publish.py` ; prototypes `spike/` retires ; `ALGO_VERSION` 101 ; fragilite de `mute_end` relevee (niveau de reference selon le decodage)
 - 2026-10-01 (nuit) — **Retour au son seul** (Luc pas convaincu par le calage sur les images) : debut = debut du fichier de reference, fin = debut + sa duree, silences de tete et de queue compris ; 373 bornes recalculees hors ligne ; calage par coupes supprime ; a trancher : Kimetsu, Summer Time Render OP1, JJK OP, dont le fichier depasse le generique a l'ecran ; corrigé le 02/10 : **première note → dernière note** (le silence des fichiers AnimeThemes est du rembourrage, mesuré sur SnK) ; puis le soir : la fin va **au bout du thème quand l'épisode est muet** après la dernière note (carton final sans musique), fait sur SnK seulement ; relecture : `?marks=` trace les bornes en **traits rouges sur la barre** (diag), et la page montre **4 images avant/après** chaque borne (SnK) ; puis la queue muette cesse d'être tout-ou-rien : la fin va **jusqu'au retour du son** (`mute_end`), Kimetsu OP1 87,87 → 89,3-90,3 s, ED1 85,32 → 89,8 s, Kimetsu seul relancé ; et **le contrôle image ne décide plus de servir** (il rejetait des génériques valides : Railgun S ep6 ED, Cyberpunk ep1), il reste affiché pour information ; **début retardé** tant que le son de l'épisode recouvre la chanson (`mixed_head`, Railgun S ep6 ED +9,9 s) et garde **`milieu_episode`** (chanson de générique sur une scène : images exigées au milieu de l'épisode) ; **fin seule servie** quand le dialogue couvre presque toute la chanson (`_tail_fallback`, Railgun S ep12/ep14) ; références AnimeThemes qui **contiennent le dialogue** (`overlap`) : la version propre de la même chanson pose le début (Frieren ep28), sinon première plage propre (Railgun ep14) ou abstention (Railgun ep11/ep23)
@@ -211,6 +294,16 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-26 — **Recherche** : VOSTFR / VF sur chaque animé, affiches cassées (`cache: "reload"`), formats courts, spoilers « pas encore vus », alertes VF
+- 2026-12-26 — **Paramètres : grand ménage**, « Annoncer les badges » → [site](site.md)
+- 2026-12-26 — **Fiche : titres des blocs sans animation**, là dès l'affichage → [site](site.md)
+- 2026-12-25 — **Fiche : titres des blocs disparus sous Chrome 159** : découpés d'avance, l'observateur ne les voyait pas → [site](site.md)
+- 2026-12-20 — **Profil : les widgets du bas attendent qu'on approche** : 5 blocs sur 12 montés au repos sur PC, 3 sur mobile, la suite au défilement ; tout monte en réorganisation
+- 2026-12-19 — **Profil : les grosses listes ne coûtent plus au chargement** : « En cours » et la vitrine rendues au fil du défilement (24 cartes d'abord), liste transposée (66,9 → 55,4 Ko compressés), `profile_digest` inchangé
+- 2026-12-19 — **Accueil : l'image du carrousel reste fixe et s'assombrit au défilement**, comme la bannière de la fiche ; barre transparente, position et ombre gardées sous une fiche ouverte ; PC seulement
+- 2026-12-19 — **Fiche : lumières de la bande-annonce et fondu de la bannière** : la copie YouTube du halo reste montée, en pause, quand on éteint (plus de vignette au rallumage) ; fondu en courbe S partagé (`lib/images/heroFade.ts`)
+- 2026-12-19 — **Accueil : retour instantané et visible d'abord** : props, listes, diapo et rangées gardées dans l'onglet (0 requête, position exacte), aperçus et YouTube au survol seulement, code de fond après l'image principale ; LCP mobile 4,7 → 3,1 s, PC 7,9 → 5,6 Mo (3,5 visés)
+- 2026-12-14 — **« En cours de visionnage » disait « Sortie » et « À JOUR » à la fois** : la copie de la liste annonce encore comme prochain un épisode déjà sorti ; règle unique `lastAired` (lib/profile/aired.ts), aussi pour « Reprendre » et Ma liste
 - 2026-12-07 — Transitions partout et fluidité : fondu entre pages (View Transitions), images, onglets, fenêtres ; règle reduced-motion généralisée
 - 2026-11-26 — **BGM (bande originale) dans le menu Musique du studio** : compositeurs AniList → albums Deezer → YouTube a ±2 s de la duree Deezer, table `anime_bgm`, pastille « BGM » turquoise jouee en YouTube ; MKissa (AllAnime) analyse et ecarte (defi Cloudflare) ; 21/50 du top au 1er passage, cron `resolve-anime-bgm` (a poser sur main)
 - 2026-11-17 — Audit des sources du studio : franchises Wallhaven soudees par les crossovers (259 k lignes retirees), mappings TVDB/TMDB perdus depuis mai, musiques en double, AnimeThemes en panne
@@ -264,6 +357,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Infra, cout, cache & releases — [`devlog/infra.md`](infra.md)
 
+- 2026-12-28 — Audit des crons et des correspondances
 - 2026-11-26 — **Profil, passe vitesse serveur** : ligne « profil prêt » par compte (Turso `profile_digest`, refaite en arrière-plan au-delà de 5 min, plus d'attente AniList après expiration Upstash), fil AniList en parallèle, `Server-Timing` sur le profil ; props identiques vérifiées (2 comptes, 3 chemins) ; réglage « privé » copié sur `users` (Prisma = 2/3 du rendu) ; blocs de l'aperçu par vagues : TBT mobile 2,7 → 1,4 s
 - 2026-11-25 — **Passe vitesse 2, ce qui part AVANT l'image principale** (avant-lcp.mjs) : prechargement next/link au viewport coupe sur tactile, lecteur plus precharge par la fiche, arbre de franchise a l'approche, Decouvrir carte visible d'abord ; mobile Decouvrir 21 -> 9,3 s, fiche 10 -> 8,2 s ; plan docs/PERF-PLAN.md
 - 2026-11-20 — **Passe vitesse « 31 etapes »** mesuree (perf-measure.mjs) : CLS mobile 0,29 -> 0 sur 7 pages (popup changelog ouverte avant la bascule FR), recherche mobile 5,0 -> 2,2 Mo, CSS global -23 % ; dedup episodes, waitUntil, timeouts, schema en 1 lecture, Speed Insights ; hydration-check aveugle (403 WAF)
@@ -304,6 +398,9 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Comptes, identite & sauvegarde — [`devlog/comptes.md`](comptes.md)
 
+- 2026-12-26 — **Réglages communs ou propres à l'appareil** : l'appareil à part n'envoie ni ne reçoit ses réglages d'affichage et de lecteur, et n'efface pas ceux du compte ; `check-sync.ts`
+- 2026-12-25 — **Appareils connectés et mot de passe redemandé** : table `sessions`, déconnexion forcée d'un appareil ou de tous les autres, confirmation valable 1 h par appareil pour les actions sensibles, changement d'e-mail ; `comptes.mjs`
+- 2026-12-22 — **Synchro : fusion par anime entre appareils** : un onglet resté ouvert effaçait les ajouts de l'autre ; relecture au premier plan (5 min), envois hors ligne repris, `check-sync.ts`
 - 2026-10-23 — **Panne AniList sans perte** : copie durable du compte (profil identique pendant une panne de toute durée), file d'envoi vers AniList rejouée à son retour avec les priorités de la synchro, cache de liste/favoris qui garde la dernière copie ; sauvegarde de la liste allégée du cache d'œuvre (frôlait 1 Mo, figée à 11 titres)
 - 2026-09-02 — « AniList ne synchronise plus » : une réponse 200 vide était écrite par-dessus la liste locale (et le pull tourne à chaque chargement de page)
 - 2026-08-30 — Trois etats d'identite, et l'invite qui n'existe pas en base

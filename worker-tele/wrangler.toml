@@ -1,0 +1,47 @@
+# tv.aniscroll.com : la page qu'une tele ouvre pour regarder AniScroll (docs : README.md).
+#
+# Worker A PART du proxy video (worker/) : rien de ce qui se deploie ici ne peut couper
+# les lecteurs. Les fichiers de public/ ne font tourner aucun code (gratuits, illimites) ;
+# seuls /api/*, /ws et les playlists d'AirPlay passent par le Worker. Aucun appel a Vercel ni a la base.
+#   npx wrangler deploy
+name = "aniscroll-tele"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+workers_dev = false
+routes = [{ pattern = "tv.aniscroll.com", custom_domain = true }]
+
+[build]
+command = "cp ../node_modules/hls.js/dist/hls.min.js public/hls.min.js && for e in woff woff2; do cp ../node_modules/@fontsource/outfit/files/outfit-latin-600-normal.$e public/outfit.$e && cp ../node_modules/@fontsource/karla/files/karla-latin-400-normal.$e public/karla.$e; done"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/ws", "/compte", "/airplay.m3u8", "/st.m3u8", "/st.vtt"]
+
+# Un salon par code. Les sockets dorment (hibernation) : une seance ne coute que ses messages.
+[[durable_objects.bindings]]
+name = "SALON"
+class_name = "Salon"
+
+# Une piece par compte (telecommande sans code). Cle : npx wrangler secret put TELE_SECRET, la meme que
+# sur Vercel (lib/tele/jeton.ts). Sans elle, personne n'entre.
+[[durable_objects.bindings]]
+name = "COMPTE"
+class_name = "Compte"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Salon"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Compte"]
+
+# Frein approximatif (par machine de Cloudflare) ; les essais de codes ont leur vrai compteur, Salon.essai.
+[[ratelimits]]
+name = "ESSAIS"
+namespace_id = "7301"
+simple = { limit = 20, period = 60 }
+
+[observability]
+enabled = true

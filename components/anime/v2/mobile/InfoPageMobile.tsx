@@ -23,15 +23,15 @@ import {
   TitleImage,
   formatAiredRange,
   LIST_COLORS,
-  prettyStatus as helpersPrettyStatus,
   prettyFormat,
   prettySource,
   prettySeason,
   stripHtml,
   compactNumber,
   statusLabel as statusLabelI18n,
-  countryLabel,
+  STATUS_TO_LIST,
   listLabel,
+  countryLabel,
   malDetails,
 } from "../helpers";
 import { useTranslation } from "react-i18next";
@@ -41,8 +41,9 @@ import { useTrailerBlocked } from "@/lib/preview/useTrailerBlocked";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
+import { useEdgeFade } from "@/lib/ui/edgeFade";
 import { useNavBackdrop } from "@/lib/color/navContrast";
-import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import {
@@ -54,16 +55,30 @@ import {
 } from "../lazyTabs";
 import QueueButton from "../QueueButton";
 import dynamic from "next/dynamic";
+import { previewAnchor } from "@/lib/preview/anchor";
 /* Le graphe (et dagre) dans son propre chunk : il ne dessine rien avant le
    montage, inutile de le mettre dans le premier chargement de la page. */
+const AfficheEnGrand = dynamic(() => import("@/components/mobile/AfficheEnGrand"), { ssr: false });
 const RelationsGraph = dynamic(() => import("../RelationsGraph"), { ssr: false });
-import { coverUrl } from "@/lib/images/cover";
+import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import { useLangues } from "@/lib/watch/useLangues";
+import TrailerTile from "@/components/anime/v2/TrailerTile";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
-import { watchCta, warmWatchPath } from "@/lib/anime/watchCta";
+import { watchCta, warmWatchPath, formatNextEpCourt } from "@/lib/anime/watchCta";
 import { notify } from "@/lib/notifications/noticeStore";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { useRouter } from "next/router";
+
+/** Les titres de section sont ecrits en capitales dans les traductions (PC). */
+const titre = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+
+/** Place a garder au-dessus du contenu des onglets : leur barre et l'encoche. */
+function placeOnglets(body: HTMLElement) {
+  const bar = body.previousElementSibling as HTMLElement | null;
+  return (bar?.offsetHeight ?? 0) + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+}
 
 type Props = {
   info: AniListInfoTypes;
@@ -111,6 +126,8 @@ export default function InfoPageMobile({
      le montage (le serveur n'a pas le hash). */
   useEffect(() => {
     const sync = () => {
+      // Gardee sous une autre fiche : l'adresse n'est pas la sienne.
+      if (scrollRef.current?.closest("[data-gardee]")) return;
       const h = window.location.hash.replace(/^#/, "") as TabId;
       setTabState(VALID_TABS.includes(h) ? h : "overview");
     };
@@ -122,11 +139,21 @@ export default function InfoPageMobile({
       window.removeEventListener("popstate", sync);
     };
   }, [info.id]);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const setTab = (next: TabId) => {
+    if (next === tab) return;
     setTabState(next);
+    // Plus bas que les onglets : on y remonte, le nouveau commence en haut.
+    const body = bodyRef.current;
+    if (body) {
+      const top = body.getBoundingClientRect().top + window.scrollY - placeOnglets(body);
+      if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
+    }
     const hash = next === "overview" ? "" : `#${next}`;
     replaceUrlPreservingState(window.location.pathname + window.location.search + hash);
   };
+
+  useSwipeTabs(bodyRef, VALID_TABS, tab, setTab);
 
   /* `characters` is stripped from the SSR payload; the SSR ships this count
      instead so the badge is right without the rows. */
@@ -147,17 +174,21 @@ export default function InfoPageMobile({
   const artCount = fanartsMeta?.total || 0;
 
   return (
-    /* `styles.tokens` : les variables de couleur du design (--accent, --line,
+    /* `styles.fiche` : les variables de couleur du design (--accent, --line,
        --bg-2…). Les corps d'onglets partages avec le PC (Episodes, ScoresTab,
        CharactersTab, Artworks, RelationsGraph) les lisent, et sans elles leurs
        bordures tombaient sur currentColor (blanc) et leurs fonds a rien. */
-    <div className={tokenStyles.tokens} style={S.root}>
+    <div className={`as-bleed ${tokenStyles.fiche}`} style={S.root}>
       {/* No mobile top bar here: the shared <Navbar> (z-[9999]) already
           renders the logo / nav / avatar across the top on this page, so a
           second sticky bar only poked its back button out from behind the
           navbar logo. The shared navbar's logo is the home affordance and
           the browser/OS provides back, so the redundant bar is dropped. */}
-      <div ref={scrollRef} style={S.scroller}>
+      <div ref={scrollRef} className="as-coupe-bord" style={S.scroller}>
+        <MBanniere info={info} />
+        {/* Positionne, sans z-index : peint par-dessus la banniere, sans devenir
+            un plan a part (les menus de la bande-annonce y resteraient pris). */}
+        <div style={{ position: "relative", marginTop: `calc(-1 * ${HAUT_BANNIERE})` }}>
         <MHero
           info={info}
           title={title}
@@ -180,6 +211,8 @@ export default function InfoPageMobile({
             artworks: artCount,
           }}
         />
+        {/* Assez haut pour que changer d'onglet ne fasse pas remonter la page. */}
+        <div ref={bodyRef} style={{ minHeight: "calc(100dvh - 180px)" }}>
         {tab === "overview" && <MOverview info={info} seasonList={seasonList} />}
         {tab === "episodes" && (
           <div style={S.tabBox}>
@@ -215,9 +248,82 @@ export default function InfoPageMobile({
             />
           </div>
         )}
+        </div>
         <MRecs info={info} />
         <div style={{ height: 40 }} />
+        </div>
       </div>
+    </div>
+  );
+}
+
+const HAUT_BANNIERE = "calc(260px + var(--as-nav-extra))";
+
+/**
+ * La banniere ne bouge pas : le contenu passe dessus et elle s'assombrit, comme
+ * sur PC (24/12/2026, Luc). `sticky` tient sur tous les iPhone ; le voile est
+ * calcule ici.
+ */
+function MBanniere({ info }: { info: AniListInfoTypes }) {
+  const banner = info.bannerImage || info.coverImage?.extraLarge;
+  // The shared <Navbar> floats over the top of this banner with white chrome —
+  // let it flip to dark when the artwork is light (lib/color/navContrast).
+  useNavBackdrop(banner);
+  const voile = useRef<HTMLDivElement>(null);
+  /* Toujours calcule, jamais laisse au CSS (24/12/2026, Luc : « il ne doit pas se
+     casser ») : `animation-timeline` se perdait quand la page changeait de hauteur
+     (une autre section) ou de defilement sans geste. Au retour d'une page gardee,
+     la fiche envoie elle-meme un `scroll` (components/fiche/FicheSheet). */
+  useEffect(() => {
+    const el = voile.current;
+    if (!el) return;
+    let image = 0;
+    let vu = -1;
+    const suit = () => {
+      image = 0;
+      // Une fiche gardee sous une autre garde son ombre.
+      if (el.closest("[data-gardee], [data-pulled]")) return;
+      const y = Math.max(0, window.scrollY);
+      const o = Math.round((y < 190 ? (y / 190) * 0.88 : Math.min(1, 0.88 + (y - 190) / 1080)) * 1000) / 1000;
+      if (o !== vu) el.style.opacity = String((vu = o));
+    };
+    const demande = () => (image ||= requestAnimationFrame(suit));
+    suit();
+    // La page change de hauteur : le navigateur peut ramener le defilement sans le dire.
+    const taille = new ResizeObserver(demande);
+    taille.observe(document.body);
+    const evts = ["scroll", "resize", "pageshow", "touchend", "hashchange"];
+    evts.forEach((n) => window.addEventListener(n, demande, { passive: true }));
+    return () => {
+      taille.disconnect();
+      evts.forEach((n) => window.removeEventListener(n, demande));
+      cancelAnimationFrame(image);
+    };
+  }, []);
+  return (
+    <div className="as-fiche-banniere as-bord-a-bord" style={{ height: HAUT_BANNIERE }} aria-hidden>
+      {/* L'image seule, un peu cachee derriere l'heure. Ni decalee, ni recopiee a l'envers
+          (essaye le 25/12, refuse par Luc le 26/12/2026). */}
+      {banner && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={banner}
+          alt=""
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%" }}
+        />
+      )}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          // Long, soft banner-to-page fade (matches the desktop Hero): no
+          // hard edge — the image dissolves smoothly all the way into the page
+          // background, resolving to bg at the very bottom.
+          background:
+            "linear-gradient(180deg, rgba(14,14,22,0) 0%, rgba(14,14,22,0.06) 22%, rgba(14,14,22,0.16) 40%, rgba(14,14,22,0.34) 56%, rgba(14,14,22,0.58) 70%, rgba(14,14,22,0.82) 84%, var(--bg-0) 100%)",
+        }}
+      />
+      <div ref={voile} className="as-fiche-voile" />
     </div>
   );
 }
@@ -248,16 +354,34 @@ function MHero({
   onOpenListEditor: () => void;
   onToggleFav: () => void;
 }) {
-  const { t } = useTranslation();
-  const banner = info.bannerImage || info.coverImage?.extraLarge;
-  // The shared <Navbar> floats over the top of this banner with white chrome —
-  // let it flip to dark when the artwork is light (lib/color/navContrast).
-  useNavBackdrop(banner);
+  const { t, i18n } = useTranslation();
   const cover =
     info.coverImage?.extraLarge || info.coverImage?.large;
+  /* L'affiche en grand, d'un appui ou en restant appuye. */
+  const affiche = useRef<HTMLImageElement>(null);
+  const [enGrand, setEnGrand] = useState(false);
+  const appuiLong = useRef(0);
+  const lache = () => window.clearTimeout(appuiLong.current);
+  useEffect(() => () => window.clearTimeout(appuiLong.current), []);
   // Hydration-safe: proxy URL on SSR + first client render, swaps to origin
   // only after mount if the CF quota is flagged exhausted.
-  const titleImageSrc = useFanartSrc(titleImage?.url);
+  // Appui sur le logo : le suivant, comme sur PC (Hero.tsx). L'image est decodee
+  // pendant le fondu, sinon l'ancienne reapparait un instant.
+  const queue = titleImage?.kind === "clearart" ? titleImage.queue || [] : [];
+  const canCycle = queue.length > 1;
+  const [logo, setLogo] = useState({ of: titleImage?.url, i: 0, fading: false });
+  const logoAt = logo.of === titleImage?.url ? logo.i : 0;
+  const titleImageSrc = useFanartSrc(canCycle ? queue[logoAt] : titleImage?.url);
+  const nextLogo = async () => {
+    if (logo.fading) return;
+    const of = titleImage?.url;
+    const i = (logoAt + 1) % queue.length;
+    setLogo({ of, i: logoAt, fading: true });
+    const img = new Image();
+    img.src = fanartSrcNow(queue[i]) as string;
+    await Promise.all([new Promise((r) => window.setTimeout(r, 180)), img.decode().catch(() => {})]);
+    setLogo({ of, i, fading: false });
+  };
   const rating =
     typeof info.averageScore === "number" ? (info.averageScore / 10).toFixed(2) : "—";
   const ratingRank =
@@ -272,54 +396,52 @@ function MHero({
   // Bouton « Regarder » : meme logique que le PC (lib/anime/watchCta.ts).
   const router = useRouter();
   const cta = watchCta(info, watchUrl, statusLabel, t);
-  const warmed = useRef(false);
+  // Repréchauffé passé 40 s, comme le PC (Hero.tsx).
+  const warmed = useRef(0);
   const warm = () => {
-    if (warmed.current) return;
-    warmed.current = true;
+    if (Date.now() - warmed.current < 40_000) return;
+    warmed.current = Date.now();
     warmWatchPath(info, cta, router);
   };
+  // A jour d'une serie en cours : le bouton annonce le prochain episode et sa
+  // date (le clic mene au dernier diffuse), date posee apres le montage
+  // (fuseau du visiteur), comme le PC.
+  const [nextEpDate, setNextEpDate] = useState<string | null>(null);
+  const nextEpAt = cta.nextEp?.airingAt;
+  useEffect(() => {
+    setNextEpDate(nextEpAt ? formatNextEpCourt(nextEpAt, i18n.language) : null);
+  }, [nextEpAt, i18n.language]);
   // Episodes, comme le PC (Hero.tsx) : « 7/12 » en cours de diffusion, « 1102+ »
   // pour une serie sans fin connue.
-  const airedSoFar = info.nextAiringEpisode?.episode
-    ? Math.max(0, info.nextAiringEpisode.episode - 1)
-    : null;
+  const sortis = info.nextAiringEpisode?.episode ? Math.max(0, info.nextAiringEpisode.episode - 1) : null;
   const epLabel =
-    info.status === "RELEASING" && airedSoFar != null
+    info.status === "RELEASING" && sortis != null
       ? info.episodes
-        ? `${airedSoFar}/${info.episodes}`
-        : `${airedSoFar}+`
+        ? `${sortis}/${info.episodes}`
+        : `${sortis}+`
       : info.episodes
-      ? `${info.episodes}`
-      : "?";
-
+        ? `${info.episodes}`
+        : "?";
+  /* Le trait entre genres et studio : seulement s'ils sont sur la meme ligne. Il
+     garde sa place une fois cache, sinon le retour a la ligne changerait. */
+  const puces = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = puces.current;
+    const trait = el?.querySelector<HTMLElement>("[data-trait]");
+    if (!el || !trait) return;
+    const lis = () => {
+      const avant = trait.previousElementSibling as HTMLElement;
+      const apres = trait.nextElementSibling as HTMLElement;
+      trait.style.visibility = Math.abs(avant.offsetTop - apres.offsetTop) < 4 ? "" : "hidden";
+    };
+    const ro = new ResizeObserver(lis);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [info.id, i18n.language, genres.length, studios.length]);
   return (
     <section style={{ position: "relative" }}>
-      <div style={{ position: "relative", height: 260, overflow: "hidden" }}>
-        {banner && (
-          <img
-            src={banner}
-            alt=""
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              objectPosition: "center 30%",
-            }}
-          />
-        )}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            // Long, soft banner-to-page fade (matches the desktop Hero): no
-            // hard edge — the image dissolves smoothly all the way into the page
-            // background, resolving to bg at the very bottom.
-            background:
-              "linear-gradient(180deg, rgba(10,11,16,0) 0%, rgba(10,11,16,0.06) 22%, rgba(10,11,16,0.16) 40%, rgba(10,11,16,0.34) 56%, rgba(10,11,16,0.58) 70%, rgba(10,11,16,0.82) 84%, #0a0b10 100%)",
-          }}
-        />
+      {/* La place de la banniere : elle est dessous, fixe ; le logo, lui, defile. */}
+      <div style={{ position: "relative", height: HAUT_BANNIERE }}>
         <div
           style={{
             position: "absolute",
@@ -338,7 +460,12 @@ function MHero({
               /* CF transformation quota exhausted → proxied URL 429s →
                  fall back to the original fanart.tv file. */
               onError={onFanartError}
+              onClick={canCycle ? nextLogo : undefined}
+              role={canCycle ? "button" : undefined}
+              aria-label={canCycle ? t("anime.showNextArtwork") : undefined}
               style={{
+                opacity: logo.fading ? 0 : 1,
+                transition: "opacity 180ms ease",
                 maxHeight: 130,
                 maxWidth: "80%",
                 objectFit: "contain",
@@ -366,19 +493,18 @@ function MHero({
       <div style={{ padding: "14px 16px 0" }}>
         <div
           style={{
-            display: "flex",
+            /* Trois colonnes egales : chaque valeur est centree dans la sienne. */
+            display: "grid",
+            gridTemplateColumns: "1fr 1px 1fr 1px 1fr",
             alignItems: "center",
-            gap: 16,
-            flexWrap: "wrap",
-            justifyContent: "center",
           }}
         >
           <Stat
             top={
               <>
-                <Star fill="#f6c544" />
-                <span style={{ fontSize: 18, fontWeight: 700, color: "#f6c544" }}>{rating}</span>
-                <span style={{ fontSize: 10.5, color: "#8a8fa3" }}>/10</span>
+                <Star fill="var(--gold)" />
+                <span style={{ fontSize: 18, fontWeight: 700, color: "var(--gold)" }}>{rating}</span>
+                <span style={{ fontSize: 11, color: "var(--txt-2)" }}>/10</span>
               </>
             }
             label={ratingRank ? t("anime.rated", { rank: ratingRank }) : t("anime.average")}
@@ -393,54 +519,35 @@ function MHero({
                 </span>
               </>
             }
-            label="FAVORITES"
+            label={t("anime.statFavorites").toUpperCase()}
           />
           <Divider />
           <Stat
             top={
               <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "relative", top: 1, color: "#c4c8d4" }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "relative", top: 1, color: "var(--txt-1)" }} aria-hidden>
                   <rect x="3" y="5" width="18" height="14" rx="2" />
                   <path d="m10 9 5 3-5 3z" fill="currentColor" />
                 </svg>
-                <span style={{ fontSize: 16, fontWeight: 700 }}>
-                  {epLabel}
-                </span>
+                <span style={{ fontSize: 17, fontWeight: 700 }}>{epLabel}</span>
+                <span style={{ fontSize: 11, color: "var(--txt-2)" }}>EP</span>
               </>
             }
-            label={`${info.duration ? `EP · ${info.duration}min` : "EP"} · ${statusLabelI18n(t, info.status || null)}`}
+            label={statusLabelI18n(t, info.status || null).toUpperCase()}
           />
         </div>
 
-        {/* Chips — centred, with a soft fade on the right edge in case
-            the row overflows so the user knows it's scrollable. */}
         <div
-          className="hide-scroll"
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            flexWrap: "wrap",
-            gap: 5,
-            overflowX: "auto",
-            marginTop: 14,
-          }}
+          ref={puces}
+          style={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 5, marginTop: 14 }}
         >
           {genres.map((g) => (
             <span key={g} style={S.chipPink}>
               {genreLabel(t, g)}
             </span>
           ))}
-          {studios.length > 0 && genres.length > 0 && (
-            <span
-              style={{
-                flexShrink: 0,
-                width: 1,
-                height: 14,
-                background: "#2f3447",
-                margin: "0 3px",
-                alignSelf: "center",
-              }}
-            />
+          {genres.length > 0 && studios.length > 0 && (
+            <span data-trait="" aria-hidden style={{ width: 1, height: 16, margin: "0 3px", background: "rgb(255 255 255 / 0.28)" }} />
           )}
           {studios.map((s: string) => (
             <span key={s} style={S.chipBlue}>
@@ -459,6 +566,7 @@ function MHero({
           }}
         >
           <div
+            className="as-pochette"
             style={{
               width: 120,
               flexShrink: 0,
@@ -467,13 +575,24 @@ function MHero({
               border: "1px solid rgba(255,255,255,0.1)",
               boxShadow: "0 18px 40px rgba(0,0,0,0.6)",
               aspectRatio: "3/4",
-              background: "#1d2030",
+              background: "var(--bg-3)",
             }}
           >
             {cover && (
               <img
+                ref={affiche}
                 src={cover}
                 alt=""
+                role="button"
+                aria-label={title}
+                onClick={() => setEnGrand(true)}
+                onTouchStart={() => {
+                  lache();
+                  appuiLong.current = window.setTimeout(() => setEnGrand(true), 380);
+                }}
+                onTouchMove={lache}
+                onTouchEnd={lache}
+                onTouchCancel={lache}
                 style={{
                   width: "100%",
                   height: "100%",
@@ -482,6 +601,7 @@ function MHero({
                 }}
               />
             )}
+            {enGrand && cover && <AfficheEnGrand source={affiche} src={cover} alt={title} onClose={() => setEnGrand(false)} />}
           </div>
           <div
             style={{
@@ -544,13 +664,15 @@ function MHero({
                 >
                   <div
                     style={{
-                      fontSize: 9.5,
+                      fontSize: 11,
                       fontWeight: 700,
                       letterSpacing: "0.14em",
                       opacity: 0.9,
                     }}
                   >
-                    {cta.isNotYetReleased || cta.isCompleted || progress <= 0
+                    {cta.nextEp
+                      ? t("anime.nextEpCta", { num: cta.nextEp.num })
+                      : cta.isNotYetReleased || cta.isCompleted || progress <= 0
                       ? cta.label
                       : t("anime.resumeCta")}
                   </div>
@@ -565,6 +687,8 @@ function MHero({
                   >
                     {cta.isNotYetReleased
                       ? cta.comingSoonLine || "—"
+                      : cta.nextEp
+                      ? nextEpDate || " "
                       : `${seasonInfo.number ? `S${seasonInfo.number} · ` : ""}EP ${String(cta.epNum).padStart(2, "0")}`}
                   </div>
                 </div>
@@ -611,14 +735,12 @@ function MActions({
 }) {
   const { t } = useTranslation();
   // Keep the English label as the color key (LIST_COLORS), translate display.
-  const label = statusLabel ? helpersPrettyStatus(statusLabel) : "Add to list";
+  const label = (statusLabel && STATUS_TO_LIST[statusLabel]) || "Add to List";
   // Show a neutral placeholder while a signed-in user's status is still loading
   // so the button doesn't flash "Add to list" then flip to the real status.
   const labelDisplay = !statusResolved
     ? "…"
-    : statusLabel
-    ? statusLabelI18n(t, statusLabel)
-    : t("list.addToList");
+    : listLabel(t, label);
   const color = LIST_COLORS[label] || "#8a8fa3";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -677,11 +799,11 @@ function MActions({
             flexShrink: 0,
             background: fav
               ? "rgba(255,59,92,0.08)"
-              : "rgba(255,255,255,0.04)",
+              : "var(--btn)",
             border: fav
               ? "1px solid rgba(255,59,92,0.3)"
-              : "1px solid #2f3447",
-            color: fav ? "#ff3b5c" : "#c4c8d4",
+              : "1px solid var(--btn-line)",
+            color: fav ? "#ff3b5c" : "var(--txt-1)",
             transition:
               "background .25s ease, border-color .25s ease, color .25s ease",
           }}
@@ -728,9 +850,9 @@ function MActions({
             justifyContent: "center",
             gap: 10,
             borderRadius: 11,
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid #2f3447",
-            color: "#f4f5f8",
+            background: "var(--btn)",
+            border: "1px solid var(--btn-line)",
+            color: "var(--txt-0)",
             fontSize: 13,
             fontWeight: 600,
           }}
@@ -771,51 +893,96 @@ function MTabs({
     },
     { id: "artworks", label: t("anime.artworks"), count: counts.artworks || undefined },
   ];
+  const bar = useRef<HTMLDivElement>(null);
+  const bulle = useRef<HTMLSpanElement>(null);
+  /* La bulle rose glisse d'une section a l'autre. Posee d'un coup au montage et
+     quand la barre change de largeur ; animee seulement quand la section change. */
+  const posee = useRef<TabId | null>(null);
+  useEffect(() => {
+    const el = bar.current;
+    const b = bulle.current;
+    if (!el || !b) return;
+    const place = (anime: boolean) => {
+      const mot = el.querySelector<HTMLElement>('[aria-selected="true"] > .as-fiche-onglet');
+      if (!mot || !mot.offsetWidth) return;
+      const bouton = mot.parentElement as HTMLElement;
+      b.style.transition = anime ? "" : "none";
+      b.style.width = `${mot.offsetWidth}px`;
+      b.style.height = `${mot.offsetHeight}px`;
+      b.style.transform = `translate3d(${bouton.offsetLeft + mot.offsetLeft}px,${bouton.offsetTop + mot.offsetTop}px,0)`;
+      b.style.opacity = "1";
+    };
+    place(posee.current !== null && posee.current !== tab);
+    posee.current = tab;
+    let premier = true;
+    const ro = new ResizeObserver(() => {
+      if (!premier) place(false);
+      premier = false;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tab]);
+  useEffect(() => {
+    // `overflow-x: hidden` fait de <body> un conteneur de defilement : la
+    // banniere n'y collerait pas.
+    document.body.setAttribute("data-fiche-tabs", "");
+    return () => {
+      if (!document.querySelector(".as-fiche-tabs")) document.body.removeAttribute("data-fiche-tabs");
+    };
+  }, []);
   return (
     <div
-      className="hide-scroll"
+      ref={bar}
+      role="tablist"
+      /* Les cinq onglets tiennent toujours a l'ecran : la barre ne defile dans
+         aucun sens (23/12/2026, Luc). */
+      className="as-fiche-tabs"
       style={{
         display: "flex",
-        gap: 4,
-        padding: "0 16px",
+        padding: "0 6px",
         marginTop: 18,
-        borderBottom: "1px solid #252938",
-        overflowX: "auto",
+        borderBottom: "1px solid var(--line)",
       }}
     >
+      <span ref={bulle} className="as-fiche-bulle" aria-hidden />
       {tabs.map((t) => {
         const active = tab === t.id;
         return (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={active}
             onClick={() => setTab(t.id)}
             style={{
+              flex: "1 1 auto",
+              minHeight: 46,
               display: "flex",
               alignItems: "center",
+              justifyContent: "center",
               gap: 6,
-              padding: "12px",
-              fontSize: 13,
+              position: "relative",
+              padding: 0,
+              fontSize: "clamp(11px, 3.2vw, 14px)",
               fontWeight: 600,
-              color: active ? "#f4f5f8" : "#8a8fa3",
-              borderBottom: "2px solid",
-              borderColor: active ? "var(--accent)" : "transparent",
-              marginBottom: -1,
+              color: active ? "#fff" : "var(--txt-2)",
+              transition: "color 0.2s ease-out",
               whiteSpace: "nowrap",
               background: "none",
               cursor: "pointer",
             }}
           >
-            {t.label}
+            <span className="as-fiche-onglet">{t.label}</span>
             {t.count != null && (
               <span
+                className="as-fiche-compte"
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 600,
                   padding: "1px 6px",
                   borderRadius: 4,
                   fontFamily: "ui-monospace, monospace",
-                  background: active ? "var(--accent-soft)" : "#1d2030",
-                  color: active ? "var(--accent-2)" : "#5e6478",
+                  background: active ? "var(--accent-soft)" : "var(--bg-3)",
+                  color: active ? "var(--accent-2)" : "var(--txt-3)",
                 }}
               >
                 {t.count}
@@ -837,8 +1004,10 @@ function MOverview({
   seasonList?: SeasonEntry[];
 }) {
   const { t, i18n } = useTranslation();
+  const titlePref = useTitlePref();
   const [exp, setExp] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
+  const langues = useLangues(info.id, info.idMal);
   // MAL's synopsis stands in only when AniList has none (see withMalMeta).
   const description = useTranslatedText(
     stripHtml(info.description || "") || info.malMeta?.synopsis || "",
@@ -862,16 +1031,15 @@ function MOverview({
     [t("anime.detailSource"), prettySource((info as any).source || null)],
     [t("anime.detailAired"), aired],
     [t("anime.detailPremiered"), premiered],
+    [t("anime.detailLangues"), t(!langues?.vf ? "anime.languesVo" : langues.vo === false ? "anime.langueVf" : "anime.languesVf")],
     [t("anime.detailStudios"), studios || null],
     [t("anime.detailProducers"), producers || null],
     [t("anime.detailCountry"), countryLabel(t, (info as any).countryOfOrigin || null)],
     ...malDetails(info, t, i18n.language),
   ].filter(([, v]) => !!v) as Array<[string, string]>;
 
-  /* Tous les tags, comme sur PC : spoilers derriere le meme bouton (en tete et
-     en couleur une fois montres), et une liste repliee a 8 qu'on deplie. */
+  /* Les spoilers derriere un bouton, et en tete une fois montres. */
   const [spoilers, setSpoilers] = useState(false);
-  const [allTags, setAllTags] = useState(false);
   const isSpoiler = (x: any) => x.isMediaSpoiler || x.isGeneralSpoiler;
   const hasSpoilers = (info.tags || []).some(isSpoiler);
   const byRank = (a: any, b: any) => (b.rank || 0) - (a.rank || 0);
@@ -879,7 +1047,6 @@ function MOverview({
     ...(spoilers ? (info.tags || []).filter(isSpoiler).sort(byRank) : []),
     ...(info.tags || []).filter((x: any) => !isSpoiler(x)).sort(byRank),
   ];
-  const tags = allTags ? tagsFull : tagsFull.slice(0, 8);
 
   const externalLinks = (info as any).externalLinks || [];
   const trailer = info.trailer;
@@ -895,7 +1062,7 @@ function MOverview({
     info.rankings?.find((r) => r.type === "RATED" && r.season)?.rank ?? null;
   const popularityStats: Array<[string, string, string]> = [
     [t("anime.popularity"), popRank ? `#${popRank}` : compactNumber(popularity ?? null) || "—", "#ff7a91"],
-    [t("anime.rating"), ratingRank ? `#${ratingRank}` : "—", "#f6c544"],
+    [t("anime.rating"), ratingRank ? `#${ratingRank}` : "—", "var(--gold)"],
     [t("anime.seasonal"), seasonalRank ? `#${seasonalRank}` : "—", "#2dd47a"],
     [t("anime.members"), compactNumber(favourites ?? null) || "—", "#7ec8ff"],
   ];
@@ -911,12 +1078,13 @@ function MOverview({
     >
       {description && (
         <section>
-          <div style={S.kicker}>{t("anime.sectionSynopsis")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionSynopsis"))}</div>
           <p
+            data-copiable=""
             style={{
               fontSize: 13.5,
               lineHeight: 1.65,
-              color: "#c4c8d4",
+              color: "var(--txt-1)",
               margin: 0,
               display: "-webkit-box",
               WebkitBoxOrient: "vertical",
@@ -932,7 +1100,10 @@ function MOverview({
               fontSize: 12,
               fontWeight: 600,
               color: "var(--accent)",
-              padding: "6px 0 0",
+              // 44 px sous le doigt, sans ecarter la section suivante.
+              minHeight: 44,
+              padding: "0 16px 0 0",
+              marginBottom: -14,
               display: "flex",
               alignItems: "center",
               gap: 4,
@@ -950,9 +1121,10 @@ function MOverview({
       )}
 
       {trailer?.id && trailer?.site && (
-        <section>
-          <div style={S.kicker}>{t("anime.sectionTrailer")}</div>
-          <MTrailer trailer={trailer} bannerFallback={info.bannerImage} />
+        /* Isolee : le halo (z-index -1) passait sous le fond de la fiche. */
+        <section style={{ isolation: "isolate" }}>
+          <div style={S.kicker}>{titre(t("anime.sectionTrailer"))}</div>
+          <MTrailer trailer={trailer} bannerFallback={info.bannerImage} title={pickTitle(info.title, titlePref)} />
         </section>
       )}
 
@@ -968,7 +1140,7 @@ function MOverview({
             embedded
             heading={
               <div style={{ ...S.kicker, marginBottom: 0 }}>
-                {t("anime.sectionRelations")}
+                {titre(t("anime.sectionRelations"))}
               </div>
             }
             open={graphOpen}
@@ -980,7 +1152,7 @@ function MOverview({
       ) : null}
 
       <section>
-        <div style={S.kicker}>{t("anime.sectionPopularity")}</div>
+        <div style={S.kicker}>{titre(t("anime.sectionPopularity"))}</div>
         <div
           style={{
             display: "grid",
@@ -993,15 +1165,15 @@ function MOverview({
               key={k}
               style={{
                 padding: "12px 14px",
-                background: "#161924",
-                border: "1px solid #252938",
+                background: "var(--bg-2)",
+                border: "1px solid var(--line)",
                 borderRadius: 10,
               }}
             >
               <div
                 style={{
-                  fontSize: 10,
-                  color: "#5e6478",
+                  fontSize: 11,
+                  color: "var(--txt-3)",
                   letterSpacing: "0.1em",
                   fontWeight: 600,
                 }}
@@ -1027,11 +1199,11 @@ function MOverview({
 
       {details.length > 0 && (
         <section>
-          <div style={S.kicker}>{t("anime.sectionDetails")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionDetails"))}</div>
           <div
             style={{
-              background: "#161924",
-              border: "1px solid #252938",
+              background: "var(--bg-2)",
+              border: "1px solid var(--line)",
               borderRadius: 12,
               padding: "4px 14px",
             }}
@@ -1046,14 +1218,14 @@ function MOverview({
                   gap: 12,
                   padding: "10px 0",
                   borderBottom:
-                    i < details.length - 1 ? "1px solid #252938" : "none",
+                    i < details.length - 1 ? "1px solid var(--line)" : "none",
                 }}
               >
-                <span style={{ fontSize: 11.5, color: "#5e6478" }}>{k}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--txt-3)" }}>{k}</span>
                 <span
                   style={{
-                    fontSize: 12.5,
-                    color: "#c4c8d4",
+                    fontSize: 13,
+                    color: "var(--txt-0)",
                     fontWeight: 500,
                     textAlign: "right",
                   }}
@@ -1066,123 +1238,42 @@ function MOverview({
         </section>
       )}
 
-      {tags.length > 0 && (
+      {tagsFull.length > 0 && (
         <section>
-          <div style={{ ...S.kicker, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span>{t("anime.sectionTags")}</span>
+          <div className="as-fiche-tete">
+            <div style={S.kicker}>{titre(t("anime.sectionTags"))}</div>
             {hasSpoilers && (
-              <button
-                type="button"
-                onClick={() => setSpoilers((v) => !v)}
-                aria-pressed={spoilers}
-                style={{
-                  padding: "8px 11px",
-                  margin: "-8px 0",
-                  borderRadius: 8,
-                  fontSize: 10.5,
-                  fontWeight: 600,
-                  letterSpacing: "0.06em",
-                  background: spoilers ? "var(--accent-soft)" : "var(--bg-2)",
-                  border: spoilers
-                    ? "1px solid color-mix(in srgb, var(--accent) 40%, transparent)"
-                    : "1px solid var(--line)",
-                  color: spoilers ? "var(--accent)" : "var(--txt-2)",
-                }}
-              >
-                {spoilers ? t("anime.hideSpoilers") : t("anime.showSpoilers")}
+              <button type="button" className="as-fiche-spoilers" aria-pressed={spoilers} onClick={() => setSpoilers((v) => !v)}>
+                {/* Le meme oeil que sur PC (Overview.tsx). */}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {spoilers ? (
+                    <>
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </>
+                  ) : (
+                    <>
+                      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </>
+                  )}
+                </svg>
+                {t(spoilers ? "anime.hideSpoilers" : "anime.showSpoilers")}
               </button>
             )}
           </div>
-          <div
-            style={{
-              background: "#161924",
-              border: "1px solid #252938",
-              borderRadius: 12,
-              padding: 14,
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
-            {tags.map((tag: any) => (
-              <MTagRow key={tag.name} tag={tag}>
-              <div
-                style={{ display: "flex", alignItems: "center", gap: 10 }}
-              >
-                <span
-                  style={{
-                    fontSize: 11.5,
-                    color: isSpoiler(tag) ? "var(--accent)" : "#c4c8d4",
-                    flex: "0 0 110px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {translateTag(tag.name, i18n.language)}
-                </span>
-                <div
-                  style={{
-                    flex: 1,
-                    height: 5,
-                    background: "#1d2030",
-                    borderRadius: 3,
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      height: "100%",
-                      width: `${tag.rank || 0}%`,
-                      background:
-                        "linear-gradient(90deg, var(--accent), var(--accent-2))",
-                      borderRadius: 3,
-                    }}
-                  />
-                </div>
-                <span
-                  style={{
-                    fontSize: 10,
-                    color: "#8a8fa3",
-                    minWidth: 30,
-                    textAlign: "right",
-                    fontFamily: "ui-monospace, monospace",
-                  }}
-                >
-                  {tag.rank || 0}%
-                </span>
-              </div>
-              </MTagRow>
-            ))}
-            {tagsFull.length > 8 && (
-              <button
-                type="button"
-                onClick={() => setAllTags((v) => !v)}
-                style={{
-                  alignSelf: "flex-start",
-                  minHeight: 40,
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  color: "var(--accent)",
-                }}
-              >
-                {allTags
-                  ? t("common.showLess")
-                  : `${t("common.showMore")} (${tagsFull.length - 8})`}
-              </button>
-            )}
-          </div>
+          <MTags tags={tagsFull} isSpoiler={isSpoiler} />
         </section>
       )}
 
       {externalLinks.length > 0 && (
         <section>
-          <div style={S.kicker}>{t("anime.sectionExternalSites")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionExternalSites"))}</div>
           <div
             style={{ display: "flex", flexDirection: "column", gap: 7 }}
           >
             {externalLinks.map((s: any) => {
-              const color = s.color || "#4a8fff";
+              const color = siteColor(s.color);
               return (
                 <a
                   key={s.url}
@@ -1194,12 +1285,12 @@ function MOverview({
                     alignItems: "center",
                     gap: 11,
                     padding: "11px 13px",
-                    background: "#161924",
-                    border: "1px solid #252938",
+                    background: "var(--bg-site)",
+                    border: "1px solid var(--line-site)",
                     borderRadius: 10,
                     borderLeft: `3px solid ${color}`,
                     textDecoration: "none",
-                    color: "#f4f5f8",
+                    color: "var(--txt-0)",
                   }}
                 >
                   <MSiteLogo site={s} color={color} />
@@ -1213,9 +1304,9 @@ function MOverview({
                       textOverflow: "ellipsis",
                     }}
                   >
-                    {s.site}
+                    {s.site === "Official Site" ? t("anime.officialSite") : s.site}
                   </span>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: "#5e6478", flexShrink: 0 }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: "var(--txt-3)", flexShrink: 0 }}>
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
                 </a>
@@ -1249,6 +1340,15 @@ const M_COLORFUL_ICON_SITES = new Set(
    the site is an inherently full-colour brand (Disney+, Viki, …). No icon →
    a brand-coloured play-button glyph (no favicon lookup). Mirrors the
    reference project's AnimeDetailPopup icon logic and the desktop SiteLogo. */
+/** X et TikTok declarent du noir : invisible sur ce fond. */
+function siteColor(c?: string | null): string {
+  if (!c) return "#4a8fff";
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
+  if (!m) return c;
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16));
+  return 0.3 * r + 0.59 * g + 0.11 * b < 45 ? "#e6e8ee" : c;
+}
+
 function MSiteLogo({ site, color }: { site: any; color: string }) {
   const [failed, setFailed] = useState(false);
   const icon: string | null = site.icon || null;
@@ -1320,10 +1420,13 @@ function MSiteLogo({ site, color }: { site: any; color: string }) {
 function MTrailer({
   trailer,
   bannerFallback,
+  title,
 }: {
   trailer: { id: string | null; site: string | null; thumbnail: string | null };
   bannerFallback?: string | null;
+  title: string;
 }) {
+  const { t } = useTranslation();
   const [playing, setPlaying] = useState(false);
   /**
    * Same rule as the desktop overview: a video that cannot be watched from this
@@ -1338,6 +1441,8 @@ function MTrailer({
   // After the hooks, never before: an early return above them would change the
   // hook order between renders, which React treats as a broken component.
   if (!trailer.id || !trailer.site || blocked) return null;
+  /* YouTube : lue sur place, avec notre lecteur (11/12/2026, cf. TrailerTile). */
+  if (ytId) return <TrailerTile ytId={ytId} thumb={trailer.thumbnail} title={title} />;
   const embed =
     trailer.site === "youtube" && ytId
       ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1`
@@ -1360,7 +1465,7 @@ function MTrailer({
           aspectRatio: "16/9",
           borderRadius: 12,
           overflow: "hidden",
-          border: "1px solid #252938",
+          border: "1px solid var(--line)",
           background: "#000",
         }}
       >
@@ -1381,7 +1486,7 @@ function MTrailer({
         aspectRatio: "16/9",
         borderRadius: 12,
         overflow: "hidden",
-        border: "1px solid #252938",
+        border: "1px solid var(--line)",
         background: "#000",
         padding: 0,
         cursor: "pointer",
@@ -1441,17 +1546,17 @@ function MTrailer({
       >
         <div
           style={{
-            fontSize: 9,
+            fontSize: 11,
             color: "rgba(255,255,255,0.7)",
             letterSpacing: "0.12em",
             fontWeight: 700,
             fontFamily: "ui-monospace, monospace",
           }}
         >
-          OFFICIAL TRAILER
+          {t("anime.officialTrailer").toUpperCase()}
         </div>
         <div style={{ fontSize: 13, fontWeight: 600, marginTop: 3 }}>
-          Watch on {trailer.site === "youtube" ? "YouTube" : trailer.site}
+          {t("anime.watchOnSite", { site: trailer.site === "youtube" ? "YouTube" : trailer.site })}
         </div>
       </div>
     </button>
@@ -1466,36 +1571,34 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
     .map((n: any) => n.mediaRecommendation)
     .filter(Boolean)
     .slice(0, 12);
+  const rangee = useRef<HTMLDivElement>(null);
+  const bords = useEdgeFade(rangee, recs.length);
   if (!recs.length) return null;
   return (
-    <section style={{ padding: "28px 0 0" }}>
+    <section style={{ padding: "28px 16px 0" }}>
       <div
         style={{
-          padding: "0 16px",
           display: "flex",
           alignItems: "flex-end",
           justifyContent: "space-between",
         }}
       >
         <div>
-          <div style={S.kicker}>{t("anime.sectionRecommendations")}</div>
+          <div style={S.kicker}>{titre(t("anime.sectionRecommendations"))}</div>
           <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
             {t("anime.becauseWatching", { title: pickTitle(info.title, titlePref) })}
           </div>
         </div>
       </div>
       <div
-        className="hide-scroll"
+        ref={rangee}
+        onScroll={bords}
+        className="hide-scroll as-fade-x"
         style={{
           display: "flex",
           gap: 11,
           overflowX: "auto",
-          padding: "14px 16px 4px",
-          // `x mandatory` made iOS Safari treat a tap as the start of a
-          // scroll-snap and swallow the click on the card's <Link>, so recs
-          // were untappable on mobile. `proximity` keeps a light snap without
-          // stealing taps.
-          scrollSnapType: "x proximity",
+          padding: "14px 0 4px",
         }}
       >
         {recs.map((r: any) => {
@@ -1508,9 +1611,9 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
             <Link
               key={r.id}
               href={`/en/anime/${r.id}`}
+              {...previewAnchor(r.id)}
               style={{
                 flex: "0 0 124px",
-                scrollSnapAlign: "start",
                 display: "flex",
                 flexDirection: "column",
                 gap: 6,
@@ -1524,13 +1627,15 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                   aspectRatio: "3/4",
                   borderRadius: 9,
                   overflow: "hidden",
-                  border: "1px solid #252938",
-                  background: "#1d2030",
+                  border: "1px solid var(--line)",
+                  background: "var(--bg-3)",
                 }}
               >
                 {cover && (
                   <img
                     src={cover}
+                    srcSet={cardSrcSet(r.coverImage)}
+                    onError={(e) => e.currentTarget.removeAttribute("srcset")}
                     alt=""
                     loading="lazy"
                     decoding="async"
@@ -1560,8 +1665,8 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                   display: "flex",
                   alignItems: "center",
                   gap: 6,
-                  fontSize: 10,
-                  color: "#5e6478",
+                  fontSize: 11,
+                  color: "var(--txt-3)",
                 }}
               >
                 {r.seasonYear && <span>{r.seasonYear}</span>}
@@ -1571,13 +1676,13 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                       width: 2,
                       height: 2,
                       borderRadius: 1,
-                      background: "#5e6478",
+                      background: "var(--txt-3)",
                     }}
                   />
                 )}
                 {score && (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-                    <Star fill="#f6c544" size={8} />
+                    <Star fill="var(--gold)" size={8} />
                     {score}
                   </span>
                 )}
@@ -1593,14 +1698,14 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
 /* ─── Utility components ──────────────────────────────────── */
 function Stat({ top, label }: { top: React.ReactNode; label: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minWidth: 0, padding: "0 6px", textAlign: "center" }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 5, height: 24, lineHeight: "24px" }}>
         {top}
       </div>
       <div
         style={{
-          fontSize: 9.5,
-          color: "#5e6478",
+          fontSize: 11,
+          color: "var(--txt-3)",
           letterSpacing: "0.1em",
           fontWeight: 600,
         }}
@@ -1611,9 +1716,9 @@ function Stat({ top, label }: { top: React.ReactNode; label: string }) {
   );
 }
 function Divider() {
-  return <div style={{ width: 1, height: 30, background: "#252938" }} />;
+  return <div style={{ width: 1, height: 32, background: "rgb(255 255 255 / 0.2)" }} />;
 }
-function Star({ fill = "#f6c544", size = 13 }: { fill?: string; size?: number }) {
+function Star({ fill = "var(--gold)", size = 13 }: { fill?: string; size?: number }) {
   return (
     <svg
       width={size}
@@ -1634,33 +1739,58 @@ function Heart({ fill = "#ff3b5c" }: { fill?: string }) {
   );
 }
 
-/* Une ligne de tag. Sur PC sa description est une infobulle au survol ; au
-   doigt, un appui la deplie sous la ligne (et un second la replie). */
-function MTagRow({ tag, children }: { tag: { id?: number | null; description?: string | null }; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+const TAGS_D_ABORD = 8;
+
+/* Les tags comme sur PC : nom, barre, pourcentage (24/12/2026, Luc). La
+   description y est une infobulle au survol ; au doigt, un appui la deplie sous sa
+   ligne (et un second la replie). */
+function MTags({
+  tags,
+  isSpoiler,
+}: {
+  tags: any[];
+  isSpoiler: (tag: any) => boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const [pick, setPick] = useState<string | null>(null);
+  const [tout, setTout] = useState(false);
   /* La description vient du dictionnaire des tags, chargé au premier appui
      (lib/anime/tagDescriptions, FICHE-POIDS-PLAN §C). */
   const descs = useTagDescriptions();
-  const desc = tagDescription(tag, descs);
-  if (descs && !desc) return <>{children}</>;
+  const reste = tags.length - TAGS_D_ABORD;
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-expanded={open}
-      onClick={() => {
-        void loadTagDescriptions();
-        setOpen((v) => !v);
-      }}
-      style={{ cursor: "pointer" }}
-    >
-      {children}
-      {open && (
-        <div style={{ fontSize: 12, lineHeight: 1.5, color: "#8a8fa3", padding: "6px 0 2px" }}>
-          {desc}
-        </div>
+    <>
+      <div className="as-fiche-tags">
+        {(tout ? tags : tags.slice(0, TAGS_D_ABORD)).map((tag) => {
+          const desc = pick === tag.name ? tagDescription(tag, descs) : null;
+          return (
+            <button
+              key={tag.name}
+              type="button"
+              className="as-fiche-tag"
+              data-spoiler={isSpoiler(tag) || undefined}
+              aria-expanded={pick === tag.name}
+              onClick={() => {
+                void loadTagDescriptions();
+                setPick((v) => (v === tag.name ? null : tag.name));
+              }}
+            >
+              <span>{translateTag(tag.name, i18n.language)}</span>
+              <i>
+                <i style={{ width: `${tag.rank || 0}%` }} />
+              </i>
+              <b>{tag.rank || 0}%</b>
+              {desc && <em>{desc}</em>}
+            </button>
+          );
+        })}
+      </div>
+      {reste > 0 && (
+        <button type="button" className="as-fiche-plus" style={{ marginTop: 4 }} aria-expanded={tout} onClick={() => setTout((v) => !v)}>
+          {tout ? t("common.showLess") : `${t("common.showMore")} (${reste})`}
+        </button>
       )}
-    </div>
+    </>
   );
 }
 
@@ -1670,25 +1800,25 @@ const S: Record<string, React.CSSProperties> = {
     position: "relative",
     width: "100%",
     minHeight: "100vh",
-    background: "#0a0b10",
-    color: "#f4f5f8",
+    background: "var(--bg-0)",
+    color: "var(--txt-0)",
     display: "flex",
     flexDirection: "column",
   },
   scroller: {
     flex: 1,
-    overflowY: "auto",
-    overflowX: "hidden",
-    WebkitOverflowScrolling: "touch",
+    // `clip` et pas `hidden` : c'est la fenetre qui defile, et un ancetre
+    // defilant empecherait la barre d'onglets de coller.
+    overflowX: "clip",
   },
   tabBox: {
     padding: "20px 16px 0",
   },
+  /* Titres de section blancs, comme le site de reference (23/12/2026, Luc). */
   kicker: {
-    fontSize: 10.5,
+    fontSize: 15,
     fontWeight: 700,
-    letterSpacing: "0.14em",
-    color: "#5e6478",
+    color: "var(--txt-0)",
     marginBottom: 10,
   },
   chipPink: {
@@ -1698,17 +1828,17 @@ const S: Record<string, React.CSSProperties> = {
     background: "var(--accent-soft)",
     border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)",
     color: "var(--accent-2)",
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: 600,
   },
   chipBlue: {
     flexShrink: 0,
     padding: "3px 9px",
     borderRadius: 999,
-    background: "rgba(74,143,255,0.1)",
-    border: "1px solid rgba(74,143,255,0.3)",
-    color: "#7ec8ff",
-    fontSize: 10.5,
+    background: "rgba(102,126,234,0.12)",
+    border: "1px solid rgba(102,126,234,0.35)",
+    color: "var(--blue)",
+    fontSize: 11,
     fontWeight: 600,
   },
 };

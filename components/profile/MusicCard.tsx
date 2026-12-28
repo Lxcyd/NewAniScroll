@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { MdPause, MdPlayArrow } from "react-icons/md";
 import HoverVolume from "@/components/shared/HoverVolume";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { eqLevels, eqVoice, type EqVoice } from "@/lib/profile/eqMotion";
 import TrailerAmbient from "@/components/shared/HoverPreview/TrailerAmbient";
 import { isAllowedImageUrl } from "@/lib/profile/imageHosts";
@@ -306,7 +307,7 @@ export default function MusicCard({
       onClick={() => setFlipped((f) => !f)}
       aria-label={flipped ? "Revenir à la musique" : "Lecture / pause du fond"}
       title={flipped ? "Musique" : "Fond"}
-      className={`as-preview-videobtn absolute left-1.5 top-1.5 h-9 w-9 ${hovered ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      className={`as-preview-videobtn absolute left-1.5 top-1.5 h-9 w-9 ${hovered || (awake && !folded && isTouchUI()) ? "opacity-100" : "pointer-events-none opacity-0"}`}
     >
       {/* L'icône choisie par Luc (24/11/2026), deux flèches en arc. */}
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
@@ -405,12 +406,25 @@ export default function MusicCard({
         className={`pointer-events-auto relative h-full w-full ${back ? "" : "shadow-2xl"} transition-[transform,border-radius] duration-300 ease-out will-change-transform ${folded ? "rounded-[40px]" : "rounded-xl"}`}
         style={canMini ? { transform: folded ? `scale(${MINI / CARD})` : "none", transformOrigin: "100% 100%" } : undefined}
         onPointerMove={() => wake()}
-        onPointerEnter={() => {
+        onClickCapture={(e) => {
+          /* Au doigt : le petit carre s'ouvre d'un appui, sans rien declencher
+             dessous, puis se tasse tout seul. */
+          if (!isTouchUI() || !canMini) return;
+          wake(5000);
+          if (folded) {
+            e.stopPropagation();
+            grow();
+          }
+          shrinkIn(5000);
+        }}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "mouse") return;
           wake();
           setHovered(true);
           if (canMini) grow();
         }}
-        onPointerLeave={() => {
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "mouse") return;
           setHovered(false);
           if (canMini) shrinkIn(0);
         }}

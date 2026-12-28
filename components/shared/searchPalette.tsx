@@ -1,3 +1,6 @@
+import { languesDe, motsLangues, type LanguesCourtes } from "@/lib/watch/useLangues";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { recordFlag } from "@/lib/badges/facts";
@@ -64,6 +67,7 @@ function metaOf(i: DataTypes, epShort: string): string[] {
 
 export interface DataTypes {
   id: number;
+  idMal?: number | null;
   title: Title;
   coverImage: CoverImage;
   type: string;
@@ -100,6 +104,7 @@ export default function SearchPalette() {
   const { t } = useTranslation();
 
   const [query, setQuery] = useState<string>("");
+  const touch = useTouchUI();
 
   /* TROIS BADGES SECRETS SE JOUENT DANS CE CHAMP, et tous les trois se lisent
      au meme endroit : ce qu'on vient de taper. On compare sur une forme
@@ -135,6 +140,20 @@ export default function SearchPalette() {
   const debounceSearch = useDebounce(query, 300);
   const [loading, setLoading] = useState<boolean>(false);
   const [type, setType] = useState<SearchType>("ANIME");
+
+  /* VOSTFR, VF, les deux : une seule demande par recherche, une fois les resultats affiches. */
+  const [langues, setLangues] = useState<Map<number, LanguesCourtes>>(new Map());
+  useEffect(() => {
+    if (!data?.length || loading) return;
+    let vivant = true;
+    const animes = data.filter((x) => x.type === "ANIME").map((x) => ({ id: x.id, mal: x.idMal }));
+    // Les deux moities de la recherche arrivent l'une apres l'autre : attendre la seconde.
+    const minuterie = window.setTimeout(() => void languesDe(animes).then((l) => vivant && setLangues(l)), 250);
+    return () => {
+      vivant = false;
+      window.clearTimeout(minuterie);
+    };
+  }, [data, loading]);
 
   const [nextPage, setNextPage] = useState<boolean>(false);
 
@@ -194,7 +213,7 @@ export default function SearchPalette() {
     };
 
     await Promise.all([
-      /* `null` : adulte inclus (AniList rend les deux) ; `false` par defaut. */
+      /* `null` : adulte inclus (quickSearch omet alors le filtre) ; `false` par defaut. */
       quickSearch({ search: q, type, isAdult: getShowAdult() ? (null as unknown as boolean) : false }).then((res) => {
         aniResults = res?.data?.Page?.results || [];
         if (seq === requestSeq.current)
@@ -229,6 +248,7 @@ export default function SearchPalette() {
         .filter((m) => m?.id && m?.title && (getShowAdult() || !m.isAdult))
         .map((m) => ({
           id: m.id,
+          idMal: m.idMal,
           title: m.title,
           coverImage: { medium: m.coverImage?.medium || m.coverImage?.large || "" },
           type: m.type,
@@ -290,44 +310,16 @@ export default function SearchPalette() {
     setQuery("");
   }, [isOpen]);
 
-  return (
-    <Transition appear show={isOpen} as={Fragment}>
-      <Dialog
-        as="div"
-        className="relative z-[6969]"
-        initialFocus={focusInput}
-        onClose={closeModal}
-      >
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black/90" />
-        </Transition.Child>
+  // Le clavier s'ouvre avec le panneau : la saisie prend le focus tout de suite,
+  // dans la foulee de l'appui (Safari refuse un focus tardif).
+  useEffect(() => {
+    if (isOpen && touch) focusInput.current?.focus({ preventScroll: true });
+  }, [isOpen, touch]);
 
-        <div className="fixed inset-0 overflow-y-auto">
-          {/* Telephone : calee en HAUT. Centree, le clavier qui monte a la
-              saisie recouvrait la liste des resultats. */}
-          <div className="flex min-h-full items-center justify-center p-4  text-center max-md:items-start max-md:pt-[max(16px,env(safe-area-inset-top))]">
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-200"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-100"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-              afterEnter={snapPanel}
-            >
-              <Dialog.Panel ref={panelRef} className="w-full max-w-2xl max-h-[68dvh] transform text-left transition-[opacity,transform]">
+  const palette = (
                 <Combobox
                   as="div"
-                  className="max-w-2xl mx-auto rounded-lg shadow-2xl relative flex flex-col"
+                  className={touch ? "as-pal" : "max-w-2xl mx-auto rounded-lg shadow-2xl relative flex flex-col"}
                   onChange={(e: any) => {
                     handleChange(e);
                     setData(null);
@@ -335,6 +327,18 @@ export default function SearchPalette() {
                     setQuery("");
                   }}
                 >
+                  {touch ? (
+                    <div className="as-pal-choix">
+                      <div className="as-seg">
+                        {(["ANIME", "MANGA"] as const).map((k) => (
+                          <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}>
+                            {k === "ANIME" ? "Anime" : "Manga"}
+                          </button>
+                        ))}
+                      </div>
+                      <SearchByImage searchPalette={true} setIsOpen={setIsOpen} />
+                    </div>
+                  ) : (
                   <div className="flex justify-between py-1 font-karla">
                     {/* Raccourci clavier : rien a dire a un ecran tactile. */}
                     <div className="flex items-center px-2 gap-2 [@media(hover:none)]:hidden">
@@ -414,9 +418,10 @@ export default function SearchPalette() {
                       />
                     </div>
                   </div>
+                  )}
                   {/* Saisie et résultats dans UN bloc, de la couleur des cases. */}
-                  <div className="mt-1 overflow-hidden rounded-2xl border border-white/10 bg-[#101116] shadow-2xl">
-                  <div className="flex items-center gap-3 px-5 text-base font-medium">
+                  <div className={touch ? "as-pal-corps" : "mt-1 overflow-hidden rounded-2xl border border-white/10 bg-[#101116] shadow-2xl"}>
+                  <div className={touch ? "as-pal-saisie" : "flex items-center gap-3 px-5 text-base font-medium"} data-sheet-grip={touch ? "" : undefined}>
                     <MagnifyingGlassIcon className="h-5 w-5 shrink-0 text-white/55" />
                     <Combobox.Input
                       ref={focusInput}
@@ -446,7 +451,7 @@ export default function SearchPalette() {
                   </div>
                   <Combobox.Options
                     static
-                    className="as-scroller flex max-h-[50dvh] flex-col gap-2 overflow-y-auto border-t border-white/10 empty:hidden [&:has(>li)]:p-2"
+                    className={`as-scroller flex flex-col gap-2 overflow-y-auto empty:hidden ${touch ? "as-pal-liste" : "max-h-[50dvh] border-t border-white/10 [&:has(>li)]:p-2"}`}
                   >
                     {!loading ? (
                       <Fragment>
@@ -480,7 +485,7 @@ export default function SearchPalette() {
                                   {i.coverImage?.medium ? (
                                     <Image
                                       src={i.coverImage.medium}
-                                      alt="coverImage"
+                                      alt=""
                                       width={100}
                                       height={150}
                                       className="h-full w-full object-cover"
@@ -499,6 +504,13 @@ export default function SearchPalette() {
                                     <p className="truncate text-[13px] font-semibold text-white/85">
                                       {metaOf(i, t("anime.epShort")).join("  ·  ")}
                                     </p>
+                                    <span className="ml-auto flex shrink-0 items-center gap-1.5" data-langues="">
+                                      {motsLangues(langues.get(i.id)).map((l) => (
+                                        <span key={l} className="rounded-[5px] bg-black/55 px-1.5 py-[3px] text-[11px] font-bold leading-none text-white ring-1 ring-white/20 [text-shadow:none]">
+                                          {l}
+                                        </span>
+                                      ))}
+                                    </span>
                                     {i.averageScore ? (
                                       <span className="flex shrink-0 items-center gap-1 text-[13px] font-bold tabular-nums text-white">
                                         <StarIcon className="h-4 w-4 text-action" />
@@ -551,6 +563,51 @@ export default function SearchPalette() {
                   </Combobox.Options>
                   </div>
                 </Combobox>
+  );
+
+  if (touch)
+    return (
+      <Sheet open={isOpen} onClose={closeModal} label={t("nav.search")} fill underKeyboard contentClassName="as-search-sheet px-3 pb-3">
+        {palette}
+      </Sheet>
+    );
+
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      <Dialog
+        as="div"
+        className="relative z-[6969]"
+        initialFocus={focusInput}
+        onClose={closeModal}
+      >
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black/90" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-y-auto">
+          {/* Telephone : calee en HAUT. Centree, le clavier qui monte a la
+              saisie recouvrait la liste des resultats. */}
+          <div className="flex min-h-full items-center justify-center p-4  text-center max-md:items-start max-md:pt-[max(16px,env(safe-area-inset-top))]">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-200"
+              enterFrom="opacity-0 scale-95"
+              enterTo="opacity-100 scale-100"
+              leave="ease-in duration-100"
+              leaveFrom="opacity-100 scale-100"
+              leaveTo="opacity-0 scale-95"
+              afterEnter={snapPanel}
+            >
+              <Dialog.Panel ref={panelRef} className="w-full max-w-2xl max-h-[68dvh] transform text-left transition-[opacity,transform]">
+                {palette}
               </Dialog.Panel>
             </Transition.Child>
           </div>

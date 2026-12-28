@@ -13,7 +13,7 @@
  * Sortie : la liste des captures qui ont change, et leurs images de diff (pixels
  * changes en rouge) dans <dossier>/diff.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rmSync } from "node:fs";
@@ -28,21 +28,20 @@ const PAGES = chemins.length ? chemins : [
   "/en", "/en/anime/154587", "/en/anime/154587#episodes", "/en/anime/154587#scores",
   "/en/anime/154587#characters", "/en/anime/154587#artworks",
   "/en/anime/watch/154587/frieren?id=animesama-ansembed-154587-1&num=1",
-  "/en/discover", "/en/search/anime", "/en/schedule", "/en/my-list", "/en/settings",
+  "/en/discover", "/en/search/anime", "/en/schedule", "/en/settings",
   "/en/anime/trending", "/en/anime/popular", "/en/anime/recent", "/en/anime/recently-watched",
   "/en/sources", "/en/about", "/en/dmca", "/en/removed", "/page-inexistante",
   "/reset-password", "/en/profile/me",
 ];
 
-const env = { ...process.env, BUREAU: "1", TRANCHES: process.env.TRANCHES || "3", ATTENTE_MS: process.env.ATTENTE_MS || "10000" };
+const env = { ...process.env, BUREAU: "1", SANS_NOUVEAUTES: "1", TRANCHES: process.env.TRANCHES || "2", ATTENTE_MS: process.env.ATTENTE_MS || "10000" };
 const audit = (base, out) => {
   rmSync(out, { recursive: true, force: true });
-  spawnSync(process.execPath, [join(ici, "mobile-audit.mjs"), base, out, ...PAGES], { env, stdio: "ignore" });
+  return new Promise((r) => spawn(process.execPath, [join(ici, "mobile-audit.mjs"), base, out, ...PAGES], { env, stdio: "ignore" }).on("exit", r));
 };
 const A = join(dossier, "ref-a"), T = join(dossier, "test"), B = join(dossier, "ref-b");
-console.log("capture reference…"); audit(ref, A);
-console.log("capture branche…"); audit(test, T);
-console.log("capture reference (2)…"); audit(ref, B);
+console.log("captures : reference, branche, reference (2)…");
+await Promise.all([audit(ref, A), audit(test, T), audit(ref, B)]);
 const r = spawnSync(process.execPath, [join(ici, "compare-captures.mjs"), A, T, join(dossier, "diff")], {
   env: { ...process.env, REF2: B }, encoding: "utf8",
 });

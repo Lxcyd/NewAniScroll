@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import ImageViewer from "@/components/mobile/ImageViewer";
 import { CSSProperties, useEffect, useState } from "react";
 import { collectArtworks } from "./helpers";
 import { useFanarts } from "@/lib/hooks/useFanarts";
@@ -6,7 +8,8 @@ import { useWallhaven } from "@/lib/hooks/useWallhaven";
 import { byQuality } from "@/lib/images/artQuality";
 import styles from "./styles.module.css";
 import { useTranslation } from "react-i18next";
-import { useFanartProxyDown, resolveFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { useFanartProxyDown, originalFanartUrl, resolveFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { unwrapWsrv, wsrvUrl } from "@/lib/images/imgProxy";
 
 type Props = {
   /** AniList id — the gallery rows are fetched on mount (i.e. on tab click)
@@ -64,6 +67,7 @@ export default function Artworks({
   bannerFallback,
 }: Props) {
   const { t } = useTranslation();
+  const touch = useTouchUI();
   /* This body only mounts once the Artworks tab is selected, so fetching here
      IS the lazy load. Shared memo with <Episodes>, so opening both costs one
      request. */
@@ -173,6 +177,10 @@ export default function Artworks({
       if (e.key === "Escape") setLightbox(null);
     };
     window.addEventListener("keydown", onKey);
+    /* Au doigt, rien a figer : lib/mobile/dialogLock retient deja la page. `position: fixed` la
+       ramenait en haut puis la remettait d'un coup, sous la fiche ouverte (26/12/2026, Luc :
+       « ca fait completement bugger la page »). */
+    if (touch) return () => window.removeEventListener("keydown", onKey);
 
     const scrollY = window.scrollY;
     const html = document.documentElement;
@@ -193,7 +201,7 @@ export default function Artworks({
     body.style.top = `-${scrollY}px`;
     body.style.left = "0";
     body.style.right = "0";
-    body.style.width = "100%";
+    body.style.width = "calc(100% - var(--as-dock, 0px))";
 
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -207,7 +215,7 @@ export default function Artworks({
       // Restore scroll position — `position: fixed` resets it to 0.
       window.scrollTo(0, scrollY);
     };
-  }, [lightbox]);
+  }, [lightbox, touch]);
 
   if (augmented.length === 0) {
     return (
@@ -221,7 +229,7 @@ export default function Artworks({
           fontSize: 13,
         }}
       >
-        No artworks available for this title.
+        {t("anime.noArtworks")}
       </div>
     );
   }
@@ -325,7 +333,7 @@ export default function Artworks({
                 {typeLabel(a.type)}
               </span>
             </div>
-            <span style={aStyles.expand}>
+            <span className="as-no-live-blur" style={aStyles.expand}>
               <svg
                 width="12"
                 height="12"
@@ -359,7 +367,15 @@ export default function Artworks({
         </div>
       )}
 
-      {lightbox && (
+      {lightbox && touch && (
+        <ImageViewer
+          images={visible.map((a) => ({ src: tailleEcran(resolveFanartSrc((a as any).fullUrl || a.url, proxyDown) as string), alt: typeLabel(a.type) }))}
+          index={Math.max(0, visible.findIndex((a) => ((a as any).fullUrl || a.url) === lightbox))}
+          onClose={() => setLightbox(null)}
+          onError={onFanartError}
+        />
+      )}
+      {lightbox && !touch && (
         <div
           onClick={() => setLightbox(null)}
           style={aStyles.lightbox}
@@ -387,6 +403,15 @@ export default function Artworks({
       )}
     </>
   );
+}
+
+/* Trois images sont montees a la fois : en taille reelle (jusqu'a 5120 px, ~60 Mo chacune une fois
+   decodee), l'iPhone fermait la page. 1600 px suffisent a zoomer sur un telephone. */
+function tailleEcran(url: string): string {
+  if (/^https:\/\/image\.tmdb\.org\/t\/p\/original\//.test(url)) return url.replace("/original/", "/w1280/");
+  // Fanart : 1920 px au plus, deja compressee par notre proxy.
+  if (originalFanartUrl(url) || unwrapWsrv(url)) return url;
+  return wsrvUrl(url, 1600) ?? url;
 }
 
 const aStyles: Record<string, CSSProperties> = {
@@ -499,7 +524,7 @@ const aStyles: Record<string, CSSProperties> = {
     position: "fixed",
     top: 0,
     left: 0,
-    right: 0,
+    right: "var(--as-dock, 0px)",
     bottom: 0,
     /* Darker tint + blur. The page behind the modal stays scroll-locked
        (cf. the body.overflow=hidden in the effect), so the backdrop is
@@ -518,7 +543,7 @@ const aStyles: Record<string, CSSProperties> = {
     cursor: "zoom-out",
   },
   lightboxImg: {
-    maxWidth: "min(1400px, calc(100vw - 48px))",
+    maxWidth: "min(1400px, calc(100vw - var(--as-dock, 0px) - 48px))",
     /* Subtract the same top+bottom padding that the lightbox container
        reserves so the bitmap never overflows underneath the navbar. */
     maxHeight: "calc(100vh - 112px)",
@@ -535,7 +560,7 @@ const aStyles: Record<string, CSSProperties> = {
     /* Sit just below the navbar so it's always reachable, even when the
        lightboxImg is tall and pushes against the top padding. */
     top: 80,
-    right: 16,
+    right: "calc(16px + var(--as-dock, 0px))",
     width: 40,
     height: 40,
     borderRadius: 20,

@@ -36,9 +36,10 @@ type ListMap = Map<number, UserListEntry>;
 /** Émis à chaque changement de la copie (enregistrement, liste rechargée) :
  *  le profil du propriétaire s'y abonne (lib/profile/liveEntries). */
 export const USER_LIST_EVENT = "aniscroll:userlist";
-function announce(): void {
+/** `modif` : une entree a change (et non la liste simplement relue). */
+function announce(modif = false): void {
   try {
-    window.dispatchEvent(new Event(USER_LIST_EVENT));
+    window.dispatchEvent(new CustomEvent(USER_LIST_EVENT, { detail: { modif } }));
   } catch {
     /* hors navigateur */
   }
@@ -253,6 +254,11 @@ export function peekListEntry(userName: string, aniId: number): UserListEntry | 
   return undefined;
 }
 
+/** Toute la liste en copie, sans reseau ; undefined si elle n'est pas la. */
+export function peekUserList(userName: string): ReadonlyMap<number, UserListEntry> | undefined {
+  return hasUserList(userName) ? memCache.get(userName)?.map : undefined;
+}
+
 /** True when we have a cached list for this user (so a missing entry reliably
  *  means "not in list" rather than "not loaded yet"). */
 export function hasUserList(userName: string): boolean {
@@ -289,5 +295,11 @@ export function patchListEntry(
   else map.delete(aniId);
   memCache.set(userName, { map, ts: Date.now() });
   writeSession(userName, Array.from(map.values()));
-  announce();
+  announce(true);
+}
+
+/** Un titre au moins est-il dans cette liste personnalisée ? (copie déjà en mémoire) */
+export function listIsUsed(userName: string | null | undefined, list: string): boolean {
+  const map = userName ? memCache.get(userName)?.map : null;
+  return !!map && [...map.values()].some((e) => e.customLists.includes(list));
 }

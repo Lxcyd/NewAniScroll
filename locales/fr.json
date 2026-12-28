@@ -24,10 +24,14 @@
     "showMore": "Voir plus",
     "showLess": "Voir moins",
     "done": "Terminé",
-    "holdToConfirm": "Maintenez…"
+    "holdToConfirm": "Maintenez…",
+    "soonTitle": "Les {{feature}} arrivent bientôt",
+    "soonManga": "La lecture de mangas n'est pas encore prête. On soigne d'abord les animes : les mangas suivront une fois le lecteur terminé.",
+    "backHome": "Retour à l'accueil",
+    "mangaPlural": "mangas"
   },
   "footer": {
-    "disclaimer": "Ce site n'héberge aucun fichier sur nos serveurs ; nous ne faisons que créer des liens vers des médias hébergés par des services tiers.",
+    "disclaimer": "Ce site n'héberge aucun fichier sur nos serveurs ; nous ne faisons que créer des liens vers des médias hébergés par des services tiers.",
     "movies": "Films",
     "tvShows": "Séries TV",
     "dmca": "DMCA",
@@ -35,6 +39,9 @@
     "about": "À propos"
   },
   "nav": {
+    "guest": "Invité",
+    "viewProfile": "Voir mon profil",
+    "currentSeason": "Saison en cours",
     "home": "Accueil",
     "search": "Rechercher",
     "season": "Saison",
@@ -59,15 +66,16 @@
   },
   "auth": {
     "sectionTitle": "Compte",
-    "sectionDesc": "Votre identité sur AniScroll, et l'endroit où vos données sont gardées.",
+    "sectionDesc": "Ton identité sur AniScroll, et l'endroit où tes données sont gardées.",
     "signinTitle": "Connexion",
-    "signinBody": "Retrouvez votre liste, votre progression et vos réglages sur n'importe quel appareil.",
+    "signinBody": "Retrouve ta liste, ta progression et tes réglages sur n'importe quel appareil.",
     "signinAction": "Se connecter",
     "signupTitle": "Créer un compte",
-    "signupBody": "Votre liste et vos réglages actuels sont repris sur le nouveau compte.",
+    "signupBody": "Ta liste et tes réglages actuels sont repris sur le nouveau compte.",
     "signupAction": "Créer mon compte",
     "forgotTitle": "Mot de passe oublié",
-    "forgotBody": "Indiquez votre adresse : nous vous envoyons un lien pour en choisir un nouveau.",
+    "linkIncomplete": "Ce lien est incomplet. Ouvre celui reçu par e-mail, ou demandes-en un nouveau.",
+    "forgotBody": "Indique ton adresse : on t'envoie un lien pour en choisir un nouveau.",
     "forgotAction": "Envoyer le lien",
     "identifierLabel": "E-mail, ou pseudo#tag",
     "emailLabel": "Adresse e-mail",
@@ -82,11 +90,11 @@
     "change": "Modifier",
     "or": "ou",
     "continueWithAniList": "Continuer avec AniList",
-    "forgotLink": "Mot de passe oublié ?",
+    "forgotLink": "Mot de passe oublié ?",
     "toSignup": "Créer un compte",
     "toSignin": "Retour à la connexion",
     "signedIn": "Connecté",
-    "accountCreated": "Compte créé — confirmez votre adresse par e-mail",
+    "accountCreated": "Compte créé — confirme ton adresse par e-mail",
     "resetSent": "Si cette adresse a un compte, le lien est en route",
     "verifySent": "E-mail de confirmation envoyé",
     "passwordChanged": "Mot de passe modifié",
@@ -94,11 +102,17 @@
     "anilistUnlinked": "AniList délié",
     "deleted": "Compte supprimé",
     "guestWord": "Invité",
-    "guestDesc": "Vous naviguez sans compte.",
-    "guestWarning": "Tout est stocké dans ce navigateur uniquement : vider vos données efface votre liste, votre progression et vos réglages.",
+    "guestDesc": "Tu navigues sans compte.",
+    "guestWarning": "Tout est stocké dans ce navigateur uniquement : vider ses données efface ta liste, ta progression et tes réglages.",
     "createAccount": "Créer un compte",
-    "accountDesc": "Compte AniScroll — vos données sont sauvegardées.",
-    "anilistOnlyDesc": "Connecté avec AniList. Créez un compte AniScroll pour ajouter une adresse et un mot de passe.",
+    "accountDesc": "Compte AniScroll — tes données sont sauvegardées.",
+    "communs": "Réglages communs aux appareils",
+    "communsDesc": "Éteint, cet appareil garde ses propres réglages d'affichage et de lecteur. Ta liste, ta progression et tes notifications restent communes.",
+    "communsTitre": "Reprendre les réglages du compte ?",
+    "communsCorps": "Les réglages d'affichage et de lecteur de cet appareil seront remplacés par ceux de ton compte.",
+    "communsOui": "Reprendre ceux du compte",
+    "communsEchec": "Compte injoignable, rien n'a changé. Réessaie.",
+    "anilistOnlyDesc": "Connecté avec AniList. Crée un compte AniScroll pour ajouter une adresse et un mot de passe.",
     "noUsername": "Non défini",
     "noEmail": "Aucune adresse — AniList n'en fournit pas",
     "noPassword": "Pas encore de mot de passe sur ce compte",
@@ -110,14 +124,11 @@
     "link": "Lier",
     "unlink": "Délier",
     "upgradeTitle": "Ajouter un compte AniScroll",
-    "upgradeDesc": "Gardez cette connexion AniList et ajoutez par-dessus une adresse et un mot de passe.",
-    "exportTitle": "Exporter mes données",
-    "exportDesc": "Téléchargez tout ce que nous stockons à votre sujet, en JSON.",
-    "export": "Exporter",
+    "upgradeDesc": "Garde cette connexion AniList et ajoute par-dessus une adresse et un mot de passe.",
     "deleteTitle": "Supprimer mon compte",
     "deleteDesc": "Efface le compte et toutes les catégories sauvegardées. Irréversible.",
     "delete": "Supprimer",
-    "deleteConfirm": "Supprimer ce compte et toutes ses données ? C'est irréversible.",
+    "deleteConfirm": "Supprimer ce compte et toutes ses données ? C'est irréversible.",
     "username": {
       "tooShort": "3 caractères minimum",
       "tooLong": "20 caractères maximum",
@@ -130,7 +141,7 @@
     "errors": {
       "generic": "Une erreur est survenue",
       "badCredentials": "Identifiant ou mot de passe incorrect",
-      "throttled": "Trop de tentatives — réessayez plus tard",
+      "throttled": "Trop de tentatives — réessaie plus tard",
       "email": "Adresse e-mail invalide",
       "emailTaken": "Un compte utilise déjà cette adresse",
       "conflict": "Cette adresse vient d'être prise",
@@ -139,25 +150,26 @@
       "wrongPassword": "Mot de passe incorrect",
       "wrongPasswordOrCode": "Mot de passe ou code incorrect (ou code expiré)",
       "invalidToken": "Ce lien a expiré ou a déjà été utilisé",
-      "anilistOnlyAccount": "Définissez d'abord un mot de passe : délier vous enfermerait dehors",
+      "anilistOnlyAccount": "Choisis d'abord un mot de passe : sans lui, délier AniList te fermerait ton compte",
       "anilist-already-linked": "Ce compte AniList est déjà lié ailleurs",
       "accounts-unavailable": "Les comptes sont indisponibles pour le moment",
       "badCode": "Code incorrect ou expire",
       "noEmail": "Aucune adresse sur ce compte",
       "anilist-unavailable": "AniList n'a pas répondu — la connexion AniList est momentanément impossible",
       "signInFailed": "La connexion n'a pas abouti",
-      "signInFailedBody": "Rien n'a changé sur votre compte. AniList refuse ou ne répond pas ; réessayez dans un instant.",
+      "signInFailedBody": "Rien n'a changé sur ton compte. AniList refuse ou ne répond pas ; réessaie dans un instant.",
       "backToSettings": "Retour aux paramètres",
-      "callbackBody": "Deux causes possibles, et rien n'a changé sur votre compte : AniList n'a pas répondu à temps — réessayez dans un instant — ou ce compte AniList appartient à un autre compte AniScroll, celui-là protégé par son propre mot de passe. Dans ce second cas, connectez-vous à ce compte-là, ou déconnectez-vous et repassez par AniList."
+      "callbackBody": "Deux causes possibles, et rien n'a changé sur ton compte : AniList n'a pas répondu à temps — réessaie dans un instant — ou ce compte AniList appartient à un autre compte AniScroll, celui-là protégé par son propre mot de passe. Dans ce second cas, connecte-toi à ce compte-là, ou déconnecte-toi et repasse par AniList.",
+      "confirmationRequise": "Confirme d'abord ton mot de passe"
     },
     "verifyOk": "Adresse confirmée",
-    "verifySignedOut": "Pour accéder à votre compte ici, connectez-vous avec votre mot de passe.",
+    "verifySignedOut": "Pour ouvrir ton compte ici, connecte-toi avec ton mot de passe.",
     "verifyInvalid": "Ce lien de confirmation a expiré ou a déjà été utilisé",
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
     "cloudReplace": {
-      "title": "Quelles données garder ?",
-      "body": "Vous êtes bien connecté. Votre compte et ce navigateur ont chacun une liste, une progression ou des réglages différents. Choisissez la version à garder : l'autre sera remplacée.",
+      "title": "Quelles données garder ?",
+      "body": "Tu es bien connecté. Ton compte et ce navigateur ont chacun une liste, une progression ou des réglages différents. Choisis la version à garder : l'autre sera remplacée.",
       "confirm": "Garder celles du compte",
       "keepDevice": "Garder celles de ce navigateur"
     },
@@ -165,9 +177,32 @@
       "send": "Recevoir un code",
       "resend": "Renvoyer",
       "placeholder": "000000",
-      "hint": "Un code vous sera envoye par e-mail pour confirmer.",
-      "check": "Consultez votre boite mail, puis saisissez les 6 chiffres.",
+      "hint": "Un code te sera envoyé par e-mail pour confirmer.",
+      "check": "Regarde ta boîte mail, puis tape les 6 chiffres.",
       "sent": "Code envoye a {{email}}"
+    },
+    "newEmail": "Nouvelle adresse e-mail",
+    "newEmailHint": "Un lien part à cette adresse. Ton adresse ne change qu'une fois le lien ouvert.",
+    "emailLien": "Lien envoyé à {{email}}. Ouvre-le dans l'heure, sur un appareil où tu es connecté.",
+    "emailChange": "Ton adresse e-mail est changée",
+    "emailConnexion": "Connecte-toi à ton compte pour confirmer la nouvelle adresse.",
+    "confirme": {
+      "titre": "Confirme que c'est toi",
+      "texte": "Entre ton mot de passe. Il ne sera plus demandé pendant 1 heure sur cet appareil.",
+      "anilist": "Repasse par AniList pour confirmer. Rien ne te sera redemandé pendant 1 heure.",
+      "valider": "Confirmer"
+    },
+    "appareils": {
+      "titre": "Appareils connectés",
+      "ici": "Cet appareil",
+      "vu": "Actif : {{quand}}",
+      "depuis": "connecté le {{jour}}",
+      "deconnecte": "Déconnecter",
+      "tous": "Déconnecter les {{count}} autres appareils",
+      "fait": "Appareil déconnecté",
+      "faitTous": "Autres appareils déconnectés",
+      "nombre_one": "{{count}} appareil",
+      "nombre_other": "{{count}} appareils"
     }
   },
   "language": {
@@ -178,192 +213,487 @@
   "settings": {
     "title": "Paramètres",
     "storedLocally": "Vos préférences sont enregistrées localement sur cet appareil.",
-    "language": {
-      "title": "Langue",
-      "desc": "Définissez la langue des titres d'anime et de l'interface."
-    },
-    "animeTitleLanguage": "Langue des titres d'anime",
-    "animeTitleLanguageDesc": "Comment les titres d'anime s'affichent partout sur le site (recherche, hero, listes, programme…).",
-    "default": "Par défaut",
-    "romajiSub": "Japonais romanisé",
-    "titleLangNote": "Les titres français ne sont pas fournis par AniList et devraient être devinés à partir de synonymes, ce qui n'est pas fiable — ce sélecteur ne couvre donc que l'anglais et le romaji.",
-    "interfaceLanguage": "Langue de l'interface",
-    "interfaceLanguageDesc": "Langue utilisée pour les boutons, menus et libellés du site.",
-    "interfaceLangNote": "Nous détectons automatiquement la langue de votre navigateur à la première visite ; votre choix ici reste prioritaire et est enregistré sur cet appareil.",
+    "animeTitleLanguage": "Langue des titres",
+    "animeTitleLanguageDesc": "Romaji : le titre japonais en lettres latines.",
+    "interfaceLanguage": "Langue du site",
     "browsing": {
       "title": "Navigation",
-      "desc": "Comportement de l'app quand vous sélectionnez un anime.",
-      "openOn": "Page de visionnage ou d'info",
-      "openOnDesc": "Choisissez si sélectionner un anime ouvre sa page d'info ou lance directement le visionnage.",
-      "infoPage": "Page d'info",
-      "watchPage": "Page de visionnage",
+      "openOn": "Quand je clique sur un animé",
+      "openOnDesc": "Ce qui s'ouvre depuis son affiche.",
+      "infoPage": "Voir la fiche",
+      "watchPage": "Lancer l'épisode",
       "adultBlockedTitle": "Contenu réservé aux adultes",
-      "adultBlockedBody": "Cette page est bloquée. Tu peux l'afficher en activant « Afficher le contenu adulte » dans les paramètres.",
+      "adultBlockedBody": "Cette page est bloquée. Tu peux l'afficher en activant « Afficher le contenu adulte » dans les paramètres.",
       "adultBlockedSettings": "Ouvrir les paramètres",
       "adultBlockedHome": "Accueil",
       "showAdult": "Afficher le contenu adulte",
-      "showAdultDesc": "Inclut les hentai et les anime pour adultes dans les recherches. Désactivé par défaut.",
+      "showAdultDesc": "Dans la recherche et sur les fiches.",
       "hideSpoilers": "Masquer les spoilers",
-      "hideSpoilersDesc": "Floute les vignettes d'épisodes et masque les titres et descriptions d'épisodes dans toute l'app pour éviter les spoilers.",
+      "portee": "Épisodes concernés",
+      "porteeTous": "Tous",
+      "porteeNonvus": "Non vus",
+      "sansCourts": "Cacher les formats courts",
+      "sansCourtsDesc": "Retire du programme les épisodes de moins de 15 minutes.",
+      "hideSpoilersDesc": "Floute les images des épisodes, cache leur titre et leur résumé.",
       "hoverPreview": "Aperçu au survol",
-      "fichePopup": "Fiches en pop-up",
-      "fichePopupDesc": "Un clic sur un anime ouvre sa fiche par-dessus la page, tout de suite. Coupé : un changement de page normal.",
-      "hoverPreviewDesc": "Affiche une fiche avec la bande-annonce quand le pointeur s'arrête sur un anime.",
-      "hoverDelay": "Délai avant l'aperçu",
-      "hoverDelayDesc": "Temps d'immobilité du pointeur sur un anime avant que la fiche s'ouvre."
+      "hoverPreviewDesc": "Une petite fiche avec la bande-annonce quand la souris s'arrête sur un animé.",
+      "holdPreview": "Aperçu à l'appui long",
+      "holdPreviewDesc": "Garde le doigt sur un animé pour ouvrir sa fiche et sa bande-annonce.",
+      "hoverDelay": "Délai avant l'aperçu"
     },
     "player": {
-      "title": "Lecteur vidéo",
-      "desc": "Réglages liés au visionnage.",
-      "rateOnComplete": "Proposer une note à la fin d'un anime",
-      "rateOnCompleteDesc": "Affiche une fenêtre de notation quand vous terminez le dernier épisode d'un anime.",
+      "title": "Lecture",
+      "rateOnComplete": "Proposer une note à la fin d'un animé",
+      "rateOnCompleteDesc": "Une fenêtre s'ouvre après le dernier épisode.",
       "forceMaxQuality": "Forcer la qualité maximale",
-      "forceMaxQualityDesc": "Garde le lecteur à la meilleure qualité au lieu de s'adapter au débit. Activez si vous avez des baisses de qualité soudaines.",
-      "defaultMuted": "Démarrer en sourdine",
-      "defaultMutedDesc": "Les vidéos démarrent muettes ; vous pouvez réactiver le son depuis les commandes du lecteur.",
-      "snapToCurrentEpisode": "Se placer sur l'épisode en cours",
-      "snapToCurrentEpisodeDesc": "Sur la page pour regarder un anime, la liste des épisodes se positionne sur l'épisode en cours de lecture plutôt que sur le premier.",
-      "defaultServer": "Serveur par défaut",
-      "defaultServerDesc": "Essaie ce serveur en priorité. Auto utilise le défaut du site et mémorise celui choisi dans le lecteur. Repli automatique si un anime ne l'a pas.",
-      "serverAuto": "Auto (défaut du site)",
-      "note": "Ce réglage est enregistré sur cet appareil. La note est enregistrée dans votre liste locale (et poussée vers AniList si la synchronisation est active).",
-      "serverPerf": "Apprendre quel serveur est le plus rapide",
-      "serverPerfDesc": "Mesure le démarrage, le débit, les coupures, la vitesse de navigation et la qualité pendant que vous regardez, et place les serveurs les plus rapides en premier. Une mesure sur dix est envoyée, sans aucun identifiant, pour alimenter un classement commun dont profitent les nouveaux visiteurs. Désactivé, l’ordre par défaut est conservé et plus rien n’est envoyé.",
-      "serverPerfReset": "Mesures",
-      "serverPerfResetDesc": "Scores appris sur cet appareil. Réinitialiser fait revenir à l'ordre par défaut.",
-      "serverPerfNone": "Aucune mesure pour l'instant",
-      "serverPerfResetBtn": "Réinitialiser",
-      "ambientBlur": "Flou de la lumière d'ambiance",
-      "ambientBlurDesc": "Adoucit la lumière qui prolonge l'image autour du lecteur. Même échelle que l'extension « Ambient light for YouTube » : 20 par défaut, 5 au minimum.",
-      "seekStep": "Pas d’avance / recul",
-      "seekStepDesc": "De combien de secondes les raccourcis avancent ou reculent. Le nombre s’affiche sur les touches du clavier des raccourcis."
+      "forceMaxQualityDesc": "Ne baisse jamais la qualité, même si la connexion ralentit.",
+      "ambientBlur": "Flou",
+      "seekStep": "Avancer et reculer de",
+      "seekStepDesc": "Avec les touches du clavier et les boutons du lecteur.",
+      "choix": "Langues et lecteurs",
+      "controles": "Commandes",
+      "image": "Image",
+      "ambiance": "Lumière d'ambiance",
+      "ambianceDesc": "Les couleurs de l'image débordent autour du lecteur.",
+      "ambianceEconomie": "Coupée tant que l'économie de données est allumée."
     },
     "dataSaver": {
-      "title": "Économie de données",
-      "desc": "Réduit la bande passante et l'usage GPU sur connexion lente ou appareil modeste.",
-      "toggle": "Activer l'économie de données",
-      "toggleDesc": "Désactive l'effet de lumière d'ambiance du lecteur.",
-      "note": "Enregistré sur cet appareil."
+      "toggle": "Économie de données",
+      "toggleDesc": "Images plus légères, sans bande-annonce préparée ni lumière d'ambiance."
     },
     "notif": {
       "title": "Notifications",
-      "desc": "Choisissez quelles alertes apparaissent dans la cloche de notifications.",
-      "newEpisode": "Nouveaux épisodes",
-      "newEpisodeDesc": "Quand un anime que vous regardez diffuse un épisode non vu.",
-      "nextSeason": "Suites",
-      "nextSeasonDesc": "Quand un anime terminé reçoit une nouvelle saison absente de votre liste.",
-      "resume": "Rappels de reprise",
-      "resumeDesc": "Un petit rappel occasionnel pour reprendre un anime laissé de côté.",
-      "note": "Enregistré sur cet appareil. Les notifications s'affichent dans la cloche pendant que l'app est ouverte."
+      "desc": "Choisis ce qui te prévient. Le même choix sur tous tes appareils.",
+      "newEpisode": "Un épisode sort",
+      "newEpisodeDesc": "Dès sa sortie, dans une série que tu regardes.",
+      "nextSeason": "Suite sortie",
+      "nextSeasonDesc": "La suite d’un animé que tu as terminé vient de sortir.",
+      "resume": "À reprendre",
+      "resumeDesc": "De temps en temps, un animé laissé en pause.",
+      "push": {
+        "title": "Sur cet appareil",
+        "allume": "Notifications allumées",
+        "allumeDesc": "Elles arrivent même quand AniScroll est fermé.",
+        "eteint": "Reçois les sorties même site fermé",
+        "eteintDesc": "Sur l’écran verrouillé, avec le son et la pastille du téléphone ou du PC.",
+        "activer": "Activer",
+        "activation": "Activation…",
+        "couper": "Éteindre",
+        "connexion": "Connecte-toi pour recevoir les notifications sur tes appareils.",
+        "refuse": "Les notifications sont bloquées",
+        "refuseDesc": "Ton navigateur ou ton téléphone les refuse pour AniScroll. Il faut les autoriser dans ses réglages.",
+        "impossible": "Pas possible dans ce navigateur",
+        "impossibleDesc": "Essaie avec Chrome, Edge, Firefox ou Safari, hors navigation privée.",
+        "iosInstalle": "Ajoute AniScroll à ton écran d’accueil",
+        "iosInstalleDesc": "Apple ne permet les notifications que depuis l’icône de l’écran d’accueil.",
+        "reessayer": "Réessayer",
+        "bloqueDesc": "Ton navigateur a retenu un refus. Une fois autorisé, tout s’active tout seul.",
+        "ouAutoriser": "Clique sur l’icône à gauche de l’adresse et autorise les notifications.",
+        "ouRepondre": "Réponds à la question du navigateur. Tu ne la vois pas ? Clique sur la petite cloche dans la barre d’adresse.",
+        "guide": "Voir comment faire",
+        "aide": "Rien n’arrive ?",
+        "appareils": "Mes appareils",
+        "ici": "cet appareil",
+        "vu": "Vu {{quand}}",
+        "vuIci": "On",
+        "retirer": "Retirer",
+        "muet": "Coupé",
+        "erreur": "Ça n’a pas marché. Réessaie dans un instant.",
+        "plein": "Trop d’appareils. Retires-en un pour ajouter celui-ci.",
+        "indisponible": "Les notifications ne sont pas encore disponibles ici.",
+        "ignore": "Autorisation non donnée. Tu peux réessayer quand tu veux.",
+        "g": {
+          "iosTitre": "Installer AniScroll sur iPhone ou iPad",
+          "ios1": "Ouvre cette page dans Safari",
+          "ios1d": "iOS 16.4 ou plus récent.",
+          "ios2": "Touche Partager",
+          "ios2d": "Le carré avec une flèche. Sur les iPhone récents, il est derrière le bouton •••.",
+          "ios3": "Choisis « Sur l’écran d’accueil »",
+          "ios3d": "Laisse « Ouvrir comme app web » coché, puis touche Ajouter.",
+          "ios4": "Ouvre AniScroll depuis la nouvelle icône",
+          "ios4d": "Connecte-toi dedans, reviens ici, puis touche Activer.",
+          "refusTitre": "Autoriser les notifications",
+          "iosr1": "Ouvre Réglages, puis Notifications",
+          "iosr2": "Choisis AniScroll dans la liste",
+          "iosr3": "Allume « Autoriser les notifications »",
+          "iosr3d": "Coche aussi Écran verrouillé, Bannières, Sons et Pastilles.",
+          "andr1": "Appui long sur l’icône AniScroll, puis Infos",
+          "andr1d": "Sans l’app installée : Réglages, Applications, Chrome, Notifications, puis aniscroll.",
+          "andr2": "Ouvre Notifications et allume-les",
+          "andr2d": "Active aussi « Afficher à l’écran » et la pastille si ton téléphone les propose.",
+          "andr3": "Batterie : choisis « Sans restriction »",
+          "andr3d": "Samsung et Xiaomi endorment les apps. Sur Xiaomi, allume aussi le démarrage automatique.",
+          "pcr1": "Clique sur l’icône à gauche de l’adresse",
+          "pcr1d": "Cadenas ou réglages, puis Notifications : Autoriser.",
+          "pcr2": "Vérifie les notifications de l’ordinateur",
+          "pcr2d": "Windows : Paramètres, Système, Notifications. Allume ton navigateur et coupe « Ne pas déranger ».",
+          "pcr3": "Laisse le navigateur ouvert",
+          "pcr3d": "Même réduit ou sans fenêtre AniScroll. Fermé pour de bon, il ne reçoit rien."
+        },
+        "popTitre": "Sois prévenu dès qu’un épisode sort",
+        "popDesc": "Nouveaux épisodes et suites de tes animés, même quand AniScroll est fermé.",
+        "exemple": "L’épisode 8 est disponible",
+        "nom": "Nom de l’appareil",
+        "renommer": "Renommer",
+        "plusTard": "Plus tard"
+      },
+      "planned": "Un animé à voir commence",
+      "plannedDesc": "Le premier épisode d’un titre de ta liste À voir est sorti.",
+      "complete": "Saison complète",
+      "completeDesc": "La diffusion est finie et il te reste des épisodes.",
+      "friends": "Amis",
+      "friendsDesc": "Une demande reçue, ou acceptée.",
+      "announced": "Suite annoncée",
+      "announcedDesc": "Dès l’annonce, même si elle sort dans un an.",
+      "oldSequel": "Suite déjà sortie, jamais vue",
+      "oldSequelDesc": "Une de temps en temps, parmi tes animés terminés.",
+      "recent": "Séries regardées depuis moins de",
+      "recentDesc": "Au-delà, une série en cours ne te prévient plus.",
+      "jours_one": "jour",
+      "jours_other": "jours",
+      "jours_toujours": "Toujours",
+      "lotEpisodes": "Sortie d'un épisode",
+      "lotSuites": "Suites",
+      "episodeVf": "Un épisode sort en VF",
+      "episodeVfDesc": "Quand la VF arrive sur le site. Aussi pour les animés de ta liste « À voir ».",
+      "lotListe": "Ta liste",
+      "lotTele": "Télé",
+      "tele": "Télé en cours",
+      "teleDesc": "Quand un épisode part sur la télé, tes autres appareils te proposent la télécommande."
     },
     "badges": {
-      "title": "Badges",
-      "desc": "Ce qui se passe quand un badge tombe.",
-      "fx": "Animation",
-      "fxDesc": "La gerbe d'étincelles, l'onde de choc et la pluie de confettis. Éteint, le badge s'annonce sans la fête.",
-      "note": "Ce réglage est propre à cet appareil, et indépendant du réglage d'animations du système."
+      "annonce": "Annoncer les badges",
+      "annonceDesc": "Une animation sur le site quand tu en gagnes un. Éteint, tu le gagnes quand même.",
+      "title": "Badges"
     },
     "theme": {
-      "title": "Thème",
-      "desc": "Choisissez la couleur d'accent utilisée sur tout le site.",
       "custom": "Couleur personnalisée",
       "reset": "Réinitialiser",
-      "note": "Enregistré sur cet appareil."
+      "accent": "Couleur du site"
     },
     "profile": {
-      "title": "Profil",
-      "desc": "Choisissez qui peut voir votre page de profil AniScroll.",
+      "title": "Qui voit mon profil",
       "visibility": {
         "public": "Public",
-        "friends": "Amis uniquement",
+        "friends": "Amis",
         "private": "Privé",
-        "publicDesc": "Tout le monde peut voir votre page de profil.",
-        "friendsDesc": "Seuls vos amis AniScroll peuvent voir votre page de profil.",
-        "privateDesc": "Vous seul pouvez voir votre page de profil, une fois connecté."
+        "publicDesc": "Tout le monde.",
+        "friendsDesc": "Seulement tes amis AniScroll.",
+        "privateDesc": "Toi seulement."
       },
-      "note": "Ceci ne concerne que votre page de profil AniScroll. La confidentialité de votre compte AniList se gère séparément sur AniList.",
-      "saveError": "Impossible de mettre à jour la visibilité de votre profil."
+      "saveError": "La visibilité de ton profil n'a pas pu être changée."
     },
     "sync": {
-      "title": "Liste et Synchronisation AniList",
-      "desc": "Automatisez votre liste pendant que vous regardez. Les règles mettent toujours à jour votre liste locale ; quand l'interrupteur principal est activé et que vous êtes connecté, elles poussent aussi vers AniList.",
-      "master": "Activer la synchronisation AniList",
-      "masterDesc": "Pousser les changements automatiques vers votre compte AniList connecté.",
-      "masterDescGuest": "Connectez AniList pour pousser aussi ces changements vers votre compte — les règles s'appliquent déjà à votre liste locale.",
+      "title": "AniList",
+      "desc": "Garde ta liste identique ici et sur AniList.",
+      "master": "Synchroniser avec AniList",
+      "masterDesc": "Chaque changement de ta liste part aussi sur AniList.",
+      "masterDescGuest": "Connecte AniList pour l'activer.",
       "autoProgress": "Mettre à jour le nombre d'épisodes",
-      "autoProgressDesc": "À la fin d'un épisode, met à jour le nombre d'épisodes vus.",
-      "autoWatching": "Passer en « En cours » automatiquement",
-      "autoWatchingDesc": "Finir le premier épisode d'un anime le marque « En cours ».",
-      "autoPause": "Mettre en pause les anime inactifs",
-      "autoPauseDesc": "Passe un anime « En cours » en « En pause » s'il n'a pas été touché depuis un moment.",
-      "autoPauseDays": "Inactivité avant la mise en pause",
-      "autoPausePending": "La mise en pause s'appliquera à vos anime quand vous quitterez ce menu.",
-      "days": "jours",
-      "threshold": "Comptabilisation des épisodes",
-      "thresholdDesc": "Un épisode est compté comme vu dès le début de son générique de fin. Quand le générique est introuvable, on se base sur la durée : à partir de ce pourcentage.",
+      "autoProgressDesc": "Un épisode fini s'ajoute à ta liste.",
+      "autoWatching": "Passer en « En cours »",
+      "autoWatchingDesc": "Dès le premier épisode fini.",
+      "autoPause": "Mettre en pause les animés inactifs",
+      "autoPauseDesc": "Un animé « En cours » que tu ne regardes plus passe « En pause ».",
+      "autoPauseDays": "Sans rien regarder depuis",
+      "autoPausePending": "La mise en pause se fera quand tu quitteras les paramètres.",
+      "threshold": "Un épisode compte comme vu à partir de",
+      "thresholdDesc": "Sert quand le générique de fin est introuvable. Sinon, l'épisode compte dès ce générique.",
       "resyncNow": "Resynchroniser maintenant",
       "syncing": "Synchronisation…",
       "synced": "{{count}} entrées synchronisées depuis AniList",
-      "syncFailed": "Impossible de joindre AniList — votre liste locale est inchangée.",
+      "syncFailed": "AniList ne répond pas. Ta liste n'a pas changé.",
       "cancel": "Annuler",
       "connected": "Connecté à AniList",
       "notConnected": "Non connecté",
-      "connectPrompt": "Connectez-vous pour synchroniser votre liste avec AniList.",
-      "note": "Ces réglages sont enregistrés sur cet appareil. Votre liste locale est toujours conservée comme copie résiliente : elle fonctionne même si AniList est indisponible.",
+      "connectPrompt": "Connecte-toi pour garder les deux listes identiques.",
       "pushed": "{{count}} entrées envoyées vers AniList",
       "enabledToast": "Synchronisation AniList activée",
-      "enabledToastDesc": "Votre liste restera désormais synchronisée avec AniList pendant que vous regardez.",
-      "directionTitle": "Synchroniser vos listes",
-      "directionBody": "Vous venez de connecter AniList. Choisissez quelle liste prévaut pour la première synchronisation — vous pourrez ajuster les automatisations plus tard dans les réglages.",
+      "enabledToastDesc": "Ta liste reste maintenant identique à celle d'AniList.",
+      "directionTitle": "Synchroniser tes listes",
+      "directionBody": "Choisis quelle liste l'emporte pour la première synchronisation.",
       "dirFromTitle": "Utiliser ma liste AniList",
-      "dirFromDesc": "Télécharge votre liste AniList et remplace celle de cet appareil. Les entrées présentes uniquement en local (absentes d'AniList) seront supprimées.",
-      "dirToTitle": "Fusionner — priorité AniScroll",
-      "dirToDesc": "Combine les deux listes et envoie le résultat vers AniList. En cas de conflit, ce site est prioritaire. Rien n'est supprimé sur AniList.",
-      "dismissedToast": "Synchronisation laissée désactivée — activez-la quand vous voulez dans les réglages.",
+      "dirFromDesc": "Remplace la liste d'ici par celle d'AniList. Les titres absents d'AniList sont supprimés.",
+      "dirToTitle": "Fusionner, AniScroll l'emporte",
+      "dirToDesc": "Réunit les deux listes et envoie le résultat à AniList. Rien n'est supprimé là-bas.",
+      "dismissedToast": "Synchronisation laissée éteinte. Tu peux l'allumer dans les paramètres.",
       "dirOffTitle": "Ne pas synchroniser",
-      "dirOffDesc": "Laisse les deux listes telles quelles. La synchronisation reste désactivée, vous pourrez l'activer plus tard dans les réglages.",
-      "dirConfirm": "Appliquer ce choix"
+      "dirOffDesc": "Les deux listes restent comme elles sont.",
+      "dirConfirm": "Appliquer ce choix",
+      "resyncDesc": "Relit ta liste AniList tout de suite.",
+      "resync": "Relancer"
     },
     "list": {
-      "title": "Ma liste (locale)",
-      "desc": "Votre liste locale est sur cet appareil ({{count}} entrées). Exportez-la pour la sauvegarder ou la transférer entre appareils.",
       "merge": "Fusionner",
       "replace": "Remplacer",
-      "export": "Exporter (XML)",
-      "exportDone": "{{exported}} entrées exportées (XML compatible AniList)",
-      "exportDoneSkipped": "{{exported}} entrées exportées — {{skipped}} ignorées (pas d'id MAL)",
-      "exportError": "Échec de l'export — impossible de joindre AniList pour mapper les ids.",
-      "importFile": "Importer un fichier (XML / JSON)",
+      "export": "Exporter ma liste",
+      "exportDone": "{{exported}} titres exportés",
+      "exportDoneSkipped": "{{exported}} titres exportés, {{skipped}} absents de MyAnimeList",
+      "exportError": "L'export a échoué : AniList ne répond pas.",
+      "importFile": "Depuis un fichier",
       "importUser": "Importer",
-      "anilistUserPlaceholder": "Pseudo AniList (liste publique)",
-      "importDone": "{{imported}} entrées importées sur {{total}}",
-      "importError": "Échec de l'import — vérifiez le fichier ou le pseudo.",
-      "userNotFound": "Utilisateur AniList introuvable ou liste privée.",
+      "anilistUserPlaceholder": "Pseudo AniList",
+      "importDone": "{{imported}} titres importés sur {{total}}",
+      "importError": "L'import a échoué. Vérifie le fichier ou le pseudo.",
+      "userNotFound": "Compte AniList introuvable, ou liste privée.",
       "mapping": "Correspondance avec AniList… {{done}}/{{total}}",
-      "note": "L'export utilise le format XML MyAnimeList, qu'AniList peut importer. L'import XML MAL est mappé automatiquement vers les ids AniList (les entrées sans correspondance sont ignorées) ; le pseudo AniList importe une liste publique sans connexion.",
-      "clear": "Supprimer la liste",
-      "clearDone": "Votre liste locale a été supprimée.",
-      "clearConfirmTitle": "Supprimer votre liste ?",
-      "clearConfirmBody": "Cette action supprime définitivement toute votre liste locale ({{count}} entrées) sur cet appareil. Elle est irréversible. Exportez-la d'abord si vous voulez une sauvegarde.",
+      "clear": "Supprimer ma liste",
+      "clearDone": "Ta liste a été supprimée.",
+      "clearConfirmTitle": "Supprimer ta liste ?",
+      "clearConfirmBody": "Tes {{count}} titres seront supprimés pour de bon. Exporte ta liste avant si tu veux en garder une copie.",
       "clearConfirmButton": "Supprimer la liste",
-      "clearCancel": "Annuler"
+      "clearCancel": "Annuler",
+      "exportDesc": "Un fichier XML que MyAnimeList et AniList savent lire.",
+      "exportBouton": "Exporter",
+      "mode": "Avec ma liste actuelle",
+      "mergeDesc": "L'import s'ajoute à ta liste.",
+      "replaceDesc": "L'import efface ta liste et prend sa place.",
+      "importFileDesc": "XML ou JSON, de MyAnimeList, AniList ou AniScroll.",
+      "choisir": "Choisir un fichier",
+      "importPseudo": "Depuis un compte AniList",
+      "importPseudoDesc": "Sa liste doit être publique.",
+      "clearDesc": "Tous tes titres, avec leurs notes et leur avancement."
     },
     "advanced": {
-      "title": "Avancé",
-      "desc": "Actions de maintenance pour cet appareil.",
       "clearHistory": "Effacer l'historique",
-      "clearHistoryDesc": "Supprime toute la progression de visionnage enregistrée localement. N'affecte pas votre compte AniList.",
+      "clearHistoryDesc": "Toutes tes positions dans les épisodes. Ta liste reste.",
       "clearHistoryButton": "Effacer",
-      "clearHistoryConfirmTitle": "Effacer l'historique ?",
-      "clearHistoryConfirmBody": "Supprime toutes les positions de lecture enregistrées sur cet appareil. Irréversible, et sans effet sur votre compte AniList.",
+      "clearHistoryConfirmTitle": "Effacer l'historique ?",
+      "clearHistoryConfirmBody": "Toutes tes positions de lecture seront effacées pour de bon. Ta liste et ton compte AniList ne changent pas.",
       "clearHistoryDone": "Historique effacé.",
       "restore": "Réinitialiser les réglages",
-      "restoreDesc": "Remet tous les réglages à leurs valeurs par défaut. Votre liste locale est conservée.",
+      "restoreDesc": "Remet tout comme au premier jour. Ta liste reste.",
       "restoreButton": "Réinitialiser",
-      "restoreConfirmTitle": "Réinitialiser les réglages ?",
-      "restoreConfirmBody": "Tous les réglages de cet appareil reviennent à leurs valeurs par défaut. Votre liste locale est conservée. La page va se recharger.",
-      "restoreDone": "Réglages réinitialisés.",
-      "note": "Ces actions n'affectent que cet appareil."
+      "restoreConfirmTitle": "Réinitialiser les réglages ?",
+      "restoreConfirmBody": "Tous tes réglages reviennent à leur valeur de départ. Ta liste reste. La page va se recharger.",
+      "restoreDone": "Réglages réinitialisés."
+    },
+    "unites": {
+      "s": "s"
+    },
+    "appearance": {
+      "title": "Apparence"
+    },
+    "lecteurs": {
+      "titre": "Lecteurs",
+      "desc": "La langue passe toujours avant : ton ordre départage les lecteurs d'une même langue.",
+      "auto": "Auto",
+      "autoDesc": "Le site prend le lecteur le plus rapide. Déplace une ligne pour choisir ton ordre.",
+      "deplacer": "Déplacer {{nom}}",
+      "interdire": "Interdire",
+      "autoriser": "Autoriser",
+      "interdits": "Interdits",
+      "interditsDesc": "Ouverts seulement si aucun autre lecteur ne marche.",
+      "nInterdits_one": "{{count}} interdit",
+      "nInterdits_other": "{{count}} interdits"
+    },
+    "maListe": {
+      "title": "Ma liste",
+      "desc": "Ce que le site fait tout seul pendant que tu regardes."
+    },
+    "donnees": {
+      "title": "Données",
+      "desc_one": "{{count}} titre dans ta liste.",
+      "desc_other": "{{count}} titres dans ta liste.",
+      "importer": "Importer",
+      "danger": "Sans retour en arrière",
+      "supprimer": "Supprimer"
+    },
+    "aide": {
+      "ouvrir": "Explication : {{nom}}",
+      "clic": {
+        "titre": "Quand je clique sur un animé",
+        "points": [
+          {
+            "d": "Ce qui s'ouvre quand tu cliques sur l'affiche d'un animé."
+          },
+          {
+            "n": "Voir la fiche",
+            "d": "Sa page : résumé, épisodes, bande-annonce, personnages. Tu choisis ensuite ton épisode."
+          },
+          {
+            "n": "Lancer l'épisode",
+            "d": "La vidéo tout de suite, au premier épisode que tu n'as pas encore vu."
+          }
+        ]
+      },
+      "spoilers": {
+        "titre": "Masquer les spoilers",
+        "points": [
+          {
+            "d": "L'image de l'épisode devient floue. Son titre et son résumé sont cachés."
+          },
+          {
+            "n": "Tous",
+            "d": "Même les épisodes que tu as déjà vus."
+          },
+          {
+            "n": "Non vus",
+            "d": "Un épisode déjà vu garde son image et son titre."
+          }
+        ]
+      },
+      "langues": {
+        "titre": "Langues",
+        "points": [
+          {
+            "d": "Classe ces trois langues. Le site prend la première qui existe pour l'épisode, sinon la suivante."
+          },
+          {
+            "n": "VF",
+            "d": "Les voix en français."
+          },
+          {
+            "n": "VOSTFR",
+            "d": "Les voix japonaises, les sous-titres en français."
+          },
+          {
+            "n": "Multi-langue",
+            "d": "Sous-titres en anglais d'office, souvent d'autres langues au choix."
+          },
+          {
+            "d": "Si tu changes de lecteur sur un animé, ce choix est gardé pour cet animé."
+          }
+        ]
+      },
+      "lecteurs": {
+        "titre": "Lecteurs",
+        "points": [
+          {
+            "d": "Un lecteur, c'est l'endroit d'où vient la vidéo. Le même épisode est souvent chez plusieurs, avec une vitesse et une qualité différentes."
+          },
+          {
+            "n": "Auto",
+            "d": "Le site prend le plus rapide."
+          },
+          {
+            "n": "Ton ordre",
+            "d": "Déplace une ligne : le premier de ta liste est essayé d'abord. La langue passe toujours avant."
+          },
+          {
+            "n": "Interdire",
+            "d": "Ce lecteur n'est plus choisi, sauf si aucun autre ne peut lire l'épisode."
+          }
+        ]
+      },
+      "ambiance": {
+        "titre": "Lumière d'ambiance",
+        "points": [
+          {
+            "d": "Les couleurs de l'image débordent autour de la vidéo et la suivent, comme une lampe derrière une télé."
+          },
+          {
+            "n": "Flou",
+            "d": "Bas, on devine les formes. Haut, il ne reste qu'une lueur douce."
+          },
+          {
+            "d": "L'économie de données la coupe."
+          }
+        ]
+      },
+      "communs": {
+        "titre": "Réglages communs aux appareils",
+        "points": [
+          {
+            "n": "On",
+            "d": "Tu changes un réglage sur ton PC, ton téléphone le reprend."
+          },
+          {
+            "n": "Off",
+            "d": "Cet appareil garde les siens : couleur, langue, spoilers, aperçu, lecteurs, raccourcis, volume."
+          },
+          {
+            "d": "Ta liste, ta progression, tes badges et tes notifications restent communs dans les deux cas."
+          }
+        ]
+      },
+      "vu": {
+        "titre": "Un épisode compte comme vu",
+        "generique": "Générique de fin",
+        "points": [
+          {
+            "d": "Dès que le générique de fin commence, l'épisode est compté comme vu."
+          },
+          {
+            "n": "Le pourcentage",
+            "d": "Il sert seulement quand le site ne connaît pas le générique de l'épisode. À 80 %, un épisode de 24 minutes compte après 19 minutes."
+          }
+        ]
+      },
+      "pause": {
+        "titre": "Mettre en pause les animés inactifs",
+        "enCours": "En cours",
+        "enPause": "En pause",
+        "points": [
+          {
+            "d": "Un animé « En cours » que tu n'as pas regardé depuis ce nombre de jours passe tout seul dans « En pause ». Tes épisodes vus sont gardés."
+          },
+          {
+            "n": "Quand",
+            "d": "À l'ouverture du site, et quand tu quittes les paramètres."
+          },
+          {
+            "d": "Pour le reprendre, remets-le « En cours » depuis sa fiche."
+          }
+        ]
+      },
+      "sync": {
+        "titre": "Synchroniser avec AniList",
+        "points": [
+          {
+            "n": "Du site vers AniList",
+            "d": "Chaque changement de ta liste part tout de suite."
+          },
+          {
+            "n": "D'AniList vers le site",
+            "d": "Ta liste est relue à l'ouverture du site, ou avec « Relancer »."
+          },
+          {
+            "n": "Si les deux diffèrent",
+            "d": "AniList l'emporte. Un épisode vu ici n'est jamais perdu : il est renvoyé à AniList."
+          },
+          {
+            "n": "Off",
+            "d": "Ta liste AniList est encore lue si ton compte est relié, mais rien n'y est envoyé."
+          }
+        ]
+      },
+      "vf": {
+        "titre": "Un épisode sort en VF",
+        "points": [
+          {
+            "d": "La VF arrive souvent des semaines après la VOSTFR, sans date annoncée. Le site te prévient quand il la trouve."
+          },
+          {
+            "n": "Animés « En cours »",
+            "d": "Une notification à chaque nouvel épisode en VF."
+          },
+          {
+            "n": "Animés « À voir »",
+            "d": "Une seule, quand la toute première VF arrive."
+          },
+          {
+            "d": "Une VF déjà là quand tu ajoutes l'animé ne te prévient pas."
+          }
+        ]
+      },
+      "scene": {
+        "eteint": "Off",
+        "allume": "On",
+        "fiche": "La fiche",
+        "compacte": "Liste compacte",
+        "acote": "À côté du lecteur",
+        "episode": "L'épisode",
+        "termine": "Terminé",
+        "aVoir": "À voir",
+        "apercu": "Aperçu",
+        "personnages": "Personnages",
+        "sansRegarder_one": "{{count}} jour sans regarder",
+        "sansRegarder_other": "{{count}} jours sans regarder",
+        "cherche": "Le site cherche {{a}}, sinon {{b}}",
+        "vfPas": "Pas encore de VF",
+        "vfLa": "La VF arrive"
+      }
     }
   },
   "home": {
@@ -397,7 +727,7 @@
     "hours": "Heures",
     "mins": "Min",
     "secs": "Sec",
-    "dontMissOut": "À ne pas manquer !",
+    "dontMissOut": "À ne pas manquer !",
     "comingUpNext": "Prochainement",
     "removeFromHistory": "Retirer de l'historique",
     "deleteAllEpisodes": "Supprimer tous les épisodes",
@@ -416,14 +746,19 @@
     "completed": "Terminé",
     "noSearchResults": "Aucun épisode ne correspond à votre recherche.",
     "minutesShort": "{{count}} min",
-    "hoursShort": "{{count}} h"
+    "hoursShort": "{{count}} h",
+    "episodeN": "Épisode",
+    "dansTemps": "dans {{temps}}",
+    "retard_one": "{{count}} épisode de retard",
+    "retard_other": "{{count}} épisodes de retard",
+    "episodeNum": "Épisode {{num}}"
   },
   "report": {
     "title": "Signaler",
     "siteBug": "Bug du site",
     "animeBug": "Bug d'anime",
     "titleLabel": "Titre",
-    "titlePlaceholder": "Résumé court, ex. « Les sous-titres disparaissent en plein écran »",
+    "titlePlaceholder": "Résumé court, ex. « Les sous-titres disparaissent en plein écran »",
     "descriptionLabel": "Description",
     "descriptionPlaceholder": "Étapes pour reproduire, ce qui s'est passé, ce que vous attendiez…",
     "severity": "Gravité",
@@ -432,7 +767,7 @@
     "severityHigh": "Élevée",
     "severityCritical": "Critique",
     "reporting": "Signalement",
-    "whatsTheIssue": "Quel est le problème ?",
+    "whatsTheIssue": "Quel est le problème ?",
     "notesLabel": "Notes (facultatif)",
     "notesPlaceholder": "Autre chose à nous signaler — jusqu'à 500 caractères",
     "screenshots": "Captures d'écran ({{count}}/{{max}})",
@@ -459,19 +794,19 @@
       "filesSkipped": "{{count}} fichier(s) ignoré(s) (trop volumineux ou pas une image).",
       "tooManyReports": "Trop de signalements, veuillez patienter.",
       "submissionFailed": "Échec de l'envoi.",
-      "somethingWrong": "Une erreur est survenue : {{message}}"
+      "somethingWrong": "Une erreur est survenue : {{message}}"
     },
     "success": "Signalement envoyé."
   },
   "changelog": {
     "title": "Nouveautés",
     "intro": "Voici les nouveautés d'AniScroll.",
-    "gotIt": "Compris, merci !",
-    "seeFull": "consultez le changelog complet à tout moment via le bouton nouveautés dans la barre de navigation.",
+    "gotIt": "Compris, merci !",
+    "seeFull": "consultez le changelog complet à tout moment via « Nouveautés » dans le menu du profil.",
     "unableToLoad": "Impossible de charger le changelog.",
     "version": "v0.0.2",
     "releaseTitle": "v0.0.2 (2026-06-10)",
-    "releaseBody": "✨ Nouvel onglet **Notes** — les notes de la communauté pour chaque épisode, saison par saison.\n\n🎬 Lecteurs corrigés : les animes à plusieurs saisons diffusent enfin la bonne saison, et bien plus de titres ont un lecteur VF/VOSTFR.\n\n🔧 Plus la reprise auto entre appareils et des correctifs."
+    "releaseBody": "✨ Nouvel onglet **Notes** — les notes de la communauté pour chaque épisode, saison par saison.\n\n🎬 Lecteurs corrigés : les animes à plusieurs saisons diffusent enfin la bonne saison, et bien plus de titres ont un lecteur VF/VOSTFR.\n\n🔧 Plus la reprise auto entre appareils et des correctifs."
   },
   "health": {
     "anilistDown": "AniList est actuellement indisponible",
@@ -480,8 +815,12 @@
     "connectionIssueDesc": "Impossible de joindre le serveur pour le moment — cela ressemble à un problème de réseau local. Certaines fonctionnalités peuvent être indisponibles jusqu'au rétablissement de la connexion."
   },
   "player": {
+    "volume": "Volume",
+    "mute": "Couper le son",
+    "unmute": "Remettre le son",
     "nextEpisode": "Épisode suivant",
     "previousEpisode": "Épisode précédent",
+    "pause": "Pause",
     "play": "Lecture",
     "autoplay": "Lecture auto",
     "autoNext": "Suivant auto",
@@ -498,7 +837,7 @@
     "speedFast": "Rapide",
     "speedMedium": "Moyen",
     "speedSlow": "Lent",
-    "slowHint": "Lecteur lent ? Essayez-en un autre.",
+    "slowHint": "Lecteur lent ? Essayez-en un autre.",
     "speedMeasured": "mesuré",
     "available": "disponible",
     "degraded": "dégradé (repli iframe)",
@@ -509,42 +848,41 @@
     "langVODesc": "Japonais",
     "langVFDesc": "Français",
     "langPref": {
-      "title": "Ordre de Préférence des Lecteurs",
-      "body": "Choisissez votre ordre de préférence pour les différents types de lecteurs en les déplaçant dans l'ordre qui vous convient.",
+      "title": "Langues des lecteurs",
+      "body": "Classe les types de lecteurs dans l'ordre que tu préfères.",
       "vfTitle": "Doublage français",
       "vfDesc": "Audio doublé en français.",
       "voTitle": "Sous-titres français",
       "voDesc": "Japonais, sous-titré en français.",
       "multiTitle": "Lecteur multi-langue",
       "multiDesc": "Sous-titré anglais par défaut, peut avoir d'autres langues en sous-titres.",
-      "hint": "Modifiable dans Réglages › Lecteur.",
+      "hint": "Modifiable dans Paramètres › Lecture.",
       "confirm": "Valider mes préférences",
       "moveLeft": "Monter d'une position",
       "moveRight": "Descendre d'une position",
       "saved": "Préférences enregistrées",
-      "settingsLabel": "Préférences de lecteur",
-      "settingsDesc": "Choisir le lecteur selon votre ordre de préférence.",
-      "settingsOrderLabel": "Ordre de préférence",
-      "settingsOrderDesc": "Le type de lecteur essayé en premier.",
+      "settingsOrderLabel": "Langues",
+      "settingsOrderDesc": "VF, VOSTFR ou multi-langue : ce que le site cherche en premier.",
       "settingsButton": "Modifier"
     },
-    "serverBroken": "Cassé : {{reason}}",
+    "serverBroken": "Cassé : {{reason}}",
     "serverDegraded": "Dégradé — repli sur le lecteur de l'hébergeur (échec d'extraction). Cliquez pour tester.",
-    "serverUnavailable": "Serveur « {{name}} » indisponible",
+    "serverUnavailable": "Serveur « {{name}} » indisponible",
     "offline": "Connexion perdue — réessayez une fois revenu en ligne.",
     "loadFailed": "Le lecteur n'a pas pu se charger",
     "switchTo": "Passer à {{name}}",
-    "autoSwitched": "« {{from}} » n'a pas répondu — passage à {{to}}",
+    "autoSwitched": "« {{from}} » n'a pas répondu — passage à {{to}}",
     "loading": "Chargement…",
     "download": "Télécharger",
     "downloadPlaylist": "Télécharger la playlist (ouvrir avec VLC / mpv / yt-dlp)",
     "downloadM3u8": "Télécharger la playlist (.m3u8)",
     "cast": "Diffuser",
     "casting": "Diffusion…",
-    "switchedTo": "Lecteur : {{name}}",
+    "switchedTo": "Lecteur : {{name}}",
     "rememberedForAnime": "Lecteur mémorisé pour cet anime",
     "externalForSession": "Lecteur externe — pour cette session seulement",
     "pip": "Image dans l'image",
+    "pipRefused": "Cet appareil refuse l'image dans l'image ici. Dans Safari, elle peut fonctionner.",
     "fullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
     "chapterEpisode": "Épisode",
@@ -552,7 +890,7 @@
     "chapterOutro": "Outro",
     "chapterRecap": "Récap",
     "customizeSubtitles": "Personnaliser les sous-titres…",
-    "subsHardBurned": "Les sous-titres sont incrustés dans la vidéo sur ce lecteur : impossible de les désactiver. Utilise Megaplay pour des sous-titres désactivables.",
+    "subsHardBurned": "Les sous-titres sont incrustés dans la vidéo sur ce lecteur : impossible de les désactiver. Utilise Megaplay pour des sous-titres désactivables.",
     "subsNoneDub": "Cette version (VF) n'a pas de sous-titres.",
     "audioLanguage": "Langue audio",
     "track": "Piste {{n}}",
@@ -585,11 +923,93 @@
     "nowPlayingShort": "en cours",
     "timeLeft": "{{time}} restantes"
   },
+  "tele": {
+    "audio": "Audio",
+    "auto": "Automatisation",
+    "timing": "Liaison {{l}} s · source {{s}} s · télé {{c}} s · essais : {{n}}",
+    "measureTv": "{{n}} % d'images perdues sur la télé",
+    "iosHint": "Avec l'app gratuite Web Video Cast.",
+    "iosTitle": "Chromecast depuis un iPhone ou un iPad",
+    "iosWhy": "Apple ne laisse pas un site parler au Chromecast. L'app gratuite Web Video Cast (avec publicités) prend le relais.",
+    "iosLimits": "L'épisode part du début. Vous le commandez depuis l'app, et votre avancée n'est pas enregistrée sur AniScroll.",
+    "iosOpen": "Ouvrir dans Web Video Cast",
+    "iosPreparing": "Préparation de l'épisode…",
+    "iosInstall": "Installer l'app",
+    "iosNone": "Aucun lecteur ne peut envoyer cet épisode vers un Chromecast depuis cet appareil.",
+    "iosOther": "Ce sera avec {{name}} : le lecteur choisi ne marche pas avec cette app.",
+    "back": "Retour",
+    "airplay": "Apple TV ou AirPlay",
+    "airplayHint": "Safari montre les appareils du même Wi-Fi.",
+    "subsApple": "Avec AirPlay, la taille et la couleur se règlent sur la télé : Réglages, Accessibilité, Sous-titres.",
+    "where": "Regarder sur la télé",
+    "chromecast": "Chromecast ou Google TV",
+    "chromecastHint": "Votre navigateur montre les appareils du même Wi-Fi.",
+    "other": "Une autre télé",
+    "otherHint": "Samsung, LG, Fire TV, console… Dans le navigateur de la télé, ouvrez cette adresse :",
+    "code": "Code affiché sur la télé",
+    "connect": "Connecter",
+    "connecting": "Connexion…",
+    "pick": "Choisissez votre télé…",
+    "code_inconnu": "Ce code n'existe pas ou a expiré. Vérifiez celui affiché sur la télé.",
+    "code_pris": "Un autre appareil commande déjà cette télé.",
+    "code_trop": "Trop d'essais. Patientez une minute.",
+    "code_reseau": "Impossible de joindre la télé. Vérifiez votre connexion.",
+    "title": "Télécommande de la télé",
+    "tv": "Télé",
+    "stop": "Arrêter",
+    "minimize": "Réduire",
+    "expand": "Agrandir",
+    "loading": "Envoi vers la télé…",
+    "connected": "Connecté",
+    "idle": "La télé est connectée. Ouvrez un épisode puis appuyez sur Diffuser.",
+    "position": "Position dans l'épisode",
+    "backN": "Reculer de {{n}} s",
+    "forwardN": "Avancer de {{n}} s",
+    "speed": "Vitesse",
+    "subsTitle": "Sous-titres sur la télé",
+    "subsOff": "Aucun",
+    "pauseTv": "Mettre la télé en pause",
+    "playTv": "Reprendre sur la télé",
+    "signsOnly": "Panneaux seulement",
+    "subsBurned": "Sur ce lecteur, les sous-titres sont incrustés dans l'image : ils ne se règlent pas.",
+    "subsNone": "Cet épisode n'a pas de sous-titres sur ce lecteur.",
+    "sample": "Voici un exemple de sous-titre.",
+    "delay": "Décalage",
+    "joining": "Connexion à la télé…",
+    "playingOn": "Lecture sur {{name}}",
+    "openRemote": "Ouvrir la télécommande",
+    "castThis": "Diffuser cet épisode",
+    "stopCast": "Arrêter la diffusion",
+    "notInParty": "La diffusion sur la télé n'est pas disponible pendant un Watch2Gether.",
+    "otherServer": "Envoyé avec {{name}} : le lecteur choisi ne marche pas sur cette télé.",
+    "directServer": "Envoyé avec {{name}} : meilleure image sur la télé.",
+    "measureOriginal": "Vidéo d'origine · {{n}} % d'images perdues ici",
+    "measureFilmed": "Vidéo recompressée · {{n}} % d'images perdues ici",
+    "errConnect": "Impossible de se connecter à la télé. Vérifiez qu'elle est allumée et sur le même Wi-Fi.",
+    "errSource": "Aucun lecteur ne marche sur cette télé pour cet épisode.",
+    "errSilence": "La télé ne répond pas. Vérifiez qu'elle est allumée, puis réessayez.",
+    "errSpeed": "Cette télé ne permet pas de changer la vitesse.",
+    "errSubs": "La télé a refusé ce réglage des sous-titres.",
+    "player": "Lecteur",
+    "playersLoading": "Recherche des lecteurs…",
+    "viaComputer": "Par cet ordinateur · image moins bonne avec sous-titres",
+    "viaComputerOriginal": "Par cet ordinateur · qualité d'origine",
+    "backTo": "{{name}} ne marche pas sur cette télé : retour à {{back}}.",
+    "computerHint": "Cet ordinateur envoie l'image et le son de {{name}} : gardez cet onglet ouvert.",
+    "computerOn": "L'image passe par cet ordinateur : gardez cet onglet ouvert. Un lecteur sans cette mention est plus net.",
+    "errComputer": "L'envoi par cet ordinateur n'a pas marché.",
+    "compte_sans": "Connectez-vous pour commander la télé depuis vos autres appareils.",
+    "compte_attente": "Compte relié : aucune télé allumée pour l'instant.",
+    "compte_refus": "Votre compte n'a pas pu être relié à la télé. Rechargez la page.",
+    "compte_panne": "La liaison avec la télé est coupée. Vérifiez votre connexion.",
+    "blocked": "Ouvrez la page AniScroll TV et cliquez une fois dessus : le navigateur attend ce clic pour lancer la vidéo."
+  },
   "shortcuts": {
     "title": "Raccourcis clavier",
     "configure": "Configurer les raccourcis",
-    "settingsDesc": "Assigner des touches aux actions du lecteur vidéo",
+    "settingsDesc": "Les touches qui commandent la vidéo.",
     "dragHint": "Glissez-déposez une icône sur la touche voulue.",
+    "touchHint": "Touche une action, puis la touche voulue. Si elle est déjà prise, les deux s'échangent.",
     "unassigned": "Non assigné",
     "clear": "Effacer",
     "reset": "Réinitialiser",
@@ -685,20 +1105,24 @@
     "screenshotSaved": "Capture enregistrée",
     "screenshotFailed": "Impossible de capturer (source protégée)",
     "timestampCopied": "Lien copié (à {{time}})",
-    "timestampOtherServer": "Ce lien vise le lecteur {{server}}, indisponible ici : le minutage n'est pas appliqué",
+    "timestampOtherServer": "Ce lien vise le lecteur {{server}}, indisponible ici : le minutage n'est pas appliqué",
     "timestampUnreachable": "Impossible d'ouvrir à ce minutage sur ce lecteur",
     "timestampFailed": "Impossible de copier le lien"
   },
   "queue": {
     "title": "À regarder ensuite",
-    "add": "Ajouter à la file « à regarder ensuite »",
+    "add": "Ajouter à la file « à regarder ensuite »",
     "remove": "Retirer de la file",
-    "added": "Ajouté à votre file « à regarder ensuite »",
+    "added": "Ajouté à votre file « à regarder ensuite »",
     "removed": "Retiré de votre file",
     "moveUp": "Monter",
     "moveDown": "Descendre"
   },
   "preview": {
+    "open": "Ouvrir",
+    "copyLink": "Copier le lien",
+    "addToMyList": "Ajouter à ma liste",
+    "editEntry": "Modifier dans ma liste",
     "watchNow": "Regarder",
     "continue": "Reprendre",
     "rewatch": "Revoir",
@@ -709,7 +1133,7 @@
     "minutes_other": "{{count}} minutes",
     "addToPlanning": "À regarder",
     "removeFromList": "Retirer de la liste",
-    "addedToPlanning": "Ajouté à « À regarder »",
+    "addedToPlanning": "Ajouté à « À regarder »",
     "removedFromList": "Retiré de votre liste",
     "signInForFavourites": "Connectez AniList pour les favoris",
     "moreInfo": "Plus d'infos",
@@ -718,22 +1142,46 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "Vous êtes à jour.",
-    "newEpisode": "L'épisode {{episode}} est sorti",
-    "newEpisodes": "{{count}} nouveaux épisodes (jusqu'à l'épisode {{episode}})",
-    "resumeBody": "En pause depuis {{days}} jours — on reprend ?",
-    "nextSeasonFreshBody": "Une suite vient de sortir — continuez l'histoire",
-    "nextSeasonOldBody": "Il existe une suite que vous n'avez pas encore vue"
+    "empty": "Tu es à jour.",
+    "enlever": "Supprimer",
+    "annuler": "Annuler",
+    "aujourdhui": "Aujourd’hui",
+    "hier": "Hier",
+    "semaine": "Cette semaine",
+    "avant": "Plus tôt",
+    "enlevee_one": "Notification supprimée",
+    "enlevee_other": "{{count}} notifications supprimées",
+    "fermer": "Fermer",
+    "largeur": "Régler la largeur",
+    "pleinEcran": "Plein écran",
+    "quitterPlein": "Revenir au panneau",
+    "filtrer": "Filtrer",
+    "filtre": {
+      "tout": "Tout",
+      "episode": "Épisodes",
+      "suite": "Suites",
+      "avoir": "À voir",
+      "ami": "Amis",
+      "resume": "À reprendre"
+    },
+    "effacer": {
+      "tout": "Tout effacer",
+      "episode": "Effacer les épisodes",
+      "suite": "Effacer les suites",
+      "avoir": "Effacer les « À voir »",
+      "ami": "Effacer les amis",
+      "resume": "Effacer les reprises"
+    }
   },
   "rate": {
-    "title": "Alors, ce verdict ?",
+    "title": "Alors, ce verdict ?",
     "tapToRate": "Touchez une étoile pour noter",
     "scoreOutOf": "{{score}}/10",
     "notesPlaceholder": "Ajouter une note (facultatif)",
     "skip": "Plus tard",
     "submit": "Enregistrer la note",
     "saving": "Enregistrement…",
-    "success": "Note enregistrée !",
+    "success": "Note enregistrée !",
     "error": "Impossible d'enregistrer la note."
   },
   "genres": {
@@ -772,10 +1220,10 @@
     "TW": "Taïwan"
   },
   "listEditor": {
-    "anilistExpired": "Ton lien AniList a expiré : l'enregistrement n'est pas parti là-bas. Il est gardé ici — relie ton compte AniList dans les paramètres pour le renvoyer.",
-    "queued": "AniList ne répond pas : c'est enregistré ici, et ce sera envoyé à AniList dès son retour.",
+    "anilistExpired": "Ton lien AniList a expiré : l'enregistrement n'est pas parti là-bas. Il est gardé ici — relie ton compte AniList dans les paramètres pour le renvoyer.",
+    "queued": "AniList ne répond pas : c'est enregistré ici, et ce sera envoyé à AniList dès son retour.",
     "status": "Statut",
-    "progress": "Progression :",
+    "progress": "Progression :",
     "watching": "En cours",
     "reading": "En lecture",
     "completed": "Terminé",
@@ -785,7 +1233,7 @@
     "planToWatch": "Prévu",
     "planToRead": "Prévu",
     "score": "Note",
-    "episodeProgress": "Progression des épisodes",
+    "episodeProgress": "Épisodes",
     "startDate": "Date de début",
     "finishDate": "Date de fin",
     "rewatches": "Revisionnages",
@@ -824,7 +1272,7 @@
   },
   "removed": {
     "title": "Ce contenu a été retiré du site.",
-    "why": "Pourquoi est-ce que je vois ceci ?",
+    "why": "Pourquoi est-ce que je vois ceci ?",
     "explanation": "Malheureusement, le média auquel vous tentiez d'accéder a été retiré de notre site pour violation de droits d'auteur. Nous prenons les droits de propriété intellectuelle au sérieux et nous efforçons de maintenir une plateforme qui respecte les œuvres créatives d'autrui. Pour toute question ou préoccupation, n'hésitez pas à contacter notre équipe d'assistance. Merci de votre compréhension et de votre coopération pour maintenir un environnement en ligne juste et légal."
   },
   "profile": {
@@ -833,10 +1281,10 @@
     "listsFilter": "Filtre des listes",
     "customLists": "Listes personnalisées",
     "showAll": "Tout afficher",
-    "createdAt": "Créé le :",
+    "createdAt": "Créé le :",
     "editProfile": "Modifier le profil",
     "startWatching": "Commencer à regarder",
-    "watchedToggleTooltip": "Désactiver ceci arrêtera d'ajouter vos animes à la liste « Vu sur AniScroll ».",
+    "watchedToggleTooltip": "Désactiver ceci arrêtera d'ajouter vos animes à la liste « Vu sur AniScroll ».",
     "privateTitle": "Ce profil est privé",
     "privateBody": "Cet utilisateur a choisi de masquer sa liste. Lui seul peut la consulter.",
     "friendsOnlyTitle": "Profil réservé aux amis",
@@ -885,11 +1333,14 @@
     },
     "widgets": {
       "add": "Ajouter un bloc",
+      "size": "Taille",
+      "width": "Largeur",
+      "height": "Hauteur",
       "addWidget": "Ajouter un widget",
       "rearrange": "Réorganiser",
       "done": "Terminer",
       "reset": "Réinitialiser",
-      "resetTitle": "Réinitialiser les widgets ?",
+      "resetTitle": "Réinitialiser les widgets ?",
       "resetBody": "Ta grille revient à sa disposition par défaut. Les widgets ajoutés, leur place, leur taille et leurs réglages seront perdus.",
       "remove": "Enlever",
       "resize": "Redimensionner",
@@ -908,7 +1359,7 @@
         "airingFirst": "Anime en diffusion d'abord",
         "airingFirstDesc": "Celles dont un épisode est annoncé passent devant, avec le temps avant sa sortie.",
         "rewatching": "Inclure les re-visionnages",
-        "rewatchingDesc": "Les titres que tu revois, marqués « REVISIONNAGE ».",
+        "rewatchingDesc": "Les titres que tu revois, marqués « REVISIONNAGE ».",
         "perRow": "Titres par ligne",
         "perRowDesc": "",
         "perRowChoice": {
@@ -942,12 +1393,14 @@
         "unratedDesc": "Les titres auxquels tu n'as pas mis de note.",
         "trailer": "Bande-annonce au survol",
         "trailerDesc": "L'aperçu qui s'ouvre quand le curseur s'arrête sur une affiche.",
+        "autoScroll": "Défilement automatique",
+        "autoScrollDesc": "La liste défile toute seule, en boucle. Elle devient un simple affichage : plus de clic ni de glissé.",
         "completedOnly": "Terminés uniquement",
         "completedOnlyDesc": "Ne compte que les animés que tu as finis, re-visionnages compris.",
         "skipEmpty": "Masquer les années vides",
-        "skipEmptyDesc": "Serre la frise sur les années où tu as vu quelque chose. Les années sautées ne sont plus visibles : deux points voisins peuvent être séparés de dix ans.",
+        "skipEmptyDesc": "Serre la frise sur les années où tu as vu quelque chose. Les années sautées ne sont plus visibles : deux points voisins peuvent être séparés de dix ans.",
         "lists": "Listes affichées",
-        "listsDesc": "Statuts et listes personnalisées. Une entrée peut être dans plusieurs listes perso : les totaux ne s'additionnent pas.",
+        "listsDesc": "Statuts et listes personnalisées. Une entrée peut être dans plusieurs listes perso : les totaux ne s'additionnent pas.",
         "listsAll": "Toutes les listes",
         "listsNone": "Aucune liste",
         "groupStatuses": "Statuts",
@@ -973,7 +1426,7 @@
         "pinScore": "Afficher la note",
         "pinScoreDesc": "Ta note de l'anime, en bas à droite de la carte.",
         "themesSort": "Trier",
-        "themesSortDesc": "Dans ton ordre, ou rangées en trois catégories : openings, endings, musiques.",
+        "themesSortDesc": "Dans ton ordre, ou rangées en trois catégories : openings, endings, musiques.",
         "themesSortChoice": {
           "mine": "Mon ordre",
           "kind": "Par catégorie"
@@ -1012,7 +1465,7 @@
       "resume": {
         "title": "Reprendre la lecture",
         "desc": "Le dernier épisode entamé, avec sa saison et son avancement.",
-        "empty": "Rien en cours sur cet appareil : lance un épisode et il apparaîtra ici.",
+        "empty": "Rien en cours sur cet appareil : lance un épisode et il apparaîtra ici.",
         "ep": "Épisode {{episode}}",
         "seasonEp": "Saison {{season}} · Épisode {{episode}}",
         "cta": "Reprendre",
@@ -1055,7 +1508,7 @@
       "statuses": {
         "title": "Répartition par statut",
         "desc": "En cours, terminé, prévu…",
-        "empty": "Ta liste est vide : rien à répartir pour l'instant.",
+        "empty": "Ta liste est vide : rien à répartir pour l'instant.",
         "titleCustom": "Répartition par liste",
         "emptyCustom": "Aucune liste personnalisée sur ce profil — les listes que tu crées sur AniList apparaîtront ici."
       },
@@ -1063,7 +1516,7 @@
         "title": "Notes",
         "desc": "La distribution de tes notes, de 1 à 10.",
         "empty": "Aucune note attribuée pour l'instant.",
-        "emptyCompleted": "Aucune note sur un animé terminé. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours et abandonnés.",
+        "emptyCompleted": "Aucune note sur un animé terminé. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours et abandonnés.",
         "barTitle_one": "{{score}}/10 — {{count}} animé",
         "barTitle_other": "{{score}}/10 — {{count}} animés",
         "meanTitle_one": "Moyenne sur {{count}} titre noté",
@@ -1073,13 +1526,13 @@
         "title": "Genres",
         "desc": "Le radar des genres les plus présents dans ta liste.",
         "empty": "Les genres viennent d'AniList — une liste locale n'en porte pas.",
-        "emptyCompleted": "Pas assez d'animés terminés pour dessiner une forme. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés."
+        "emptyCompleted": "Pas assez d'animés terminés pour dessiner une forme. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés."
       },
       "years": {
         "title": "Vus par année de sortie",
         "desc": "De quelles années viennent les animés que tu as regardés.",
         "empty": "Les années de sortie viennent d'AniList — une liste locale n'en porte pas.",
-        "emptyCompleted": "Pas assez d'animés terminés pour tracer une frise. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés.",
+        "emptyCompleted": "Pas assez d'animés terminés pour tracer une frise. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés.",
         "tipTitle": "Sorties en {{year}}",
         "tipCount": "Animés",
         "tipHours": "Heures vues",
@@ -1089,7 +1542,7 @@
         "title": "Studios classés par note",
         "desc": "Ton palmarès des studios, ta note moyenne à l'appui.",
         "empty": "Les studios viennent d'AniList, et il en faut au moins quatre titres pour qu'une moyenne veuille dire quelque chose.",
-        "emptyCompleted": "Aucun studio avec au moins quatre animés terminés. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés.",
+        "emptyCompleted": "Aucun studio avec au moins quatre animés terminés. Le paramètre « Terminés uniquement » de ce bloc écarte les titres en cours, prévus et abandonnés.",
         "titles_one": "{{count}} titre",
         "titles_other": "{{count}} titres"
       },
@@ -1137,7 +1590,7 @@
         "noAnimeChars": "Aucun personnage pour cet anime.",
         "already": "Déjà dans tes favoris",
         "syncError": "AniList n'a pas accepté la modification.",
-        "localOnly": "Hors aniscroll.com : modifié sur cette page seulement, rien n'est envoyé à AniList."
+        "localOnly": "Hors aniscroll.com : modifié sur cette page seulement, rien n'est envoyé à AniList."
       },
       "calendar": {
         "title": "Calendrier du mois",
@@ -1183,8 +1636,8 @@
         "animes_one": "anime visé",
         "animes_other": "animes visés",
         "reached": "Objectif atteint 🎉",
-        "paceMark_one": "Le rythme : {{count}} à ce jour pour finir pile le 31 décembre",
-        "paceMark_other": "Le rythme : {{count}} à ce jour pour finir pile le 31 décembre"
+        "paceMark_one": "Le rythme : {{count}} à ce jour pour finir pile le 31 décembre",
+        "paceMark_other": "Le rythme : {{count}} à ce jour pour finir pile le 31 décembre"
       },
       "pinned": {
         "title": "Trois épinglés",
@@ -1216,7 +1669,7 @@
           "ins": "Musiques"
         },
         "retry": "Réessayer",
-        "unavailable": "Indisponible pour l'instant : la source ne répond pas. Clique pour réessayer."
+        "unavailable": "Indisponible pour l'instant : la source ne répond pas. Clique pour réessayer."
       },
       "affinity": {
         "title": "Affinité de goûts",
@@ -1228,7 +1681,7 @@
         "shared_other": "{{count}} titres en commun",
         "rated_one": "{{count}} noté des deux côtés",
         "rated_other": "{{count}} notés des deux côtés",
-        "noTaste": "Tes amis n'ont pas encore ouvert leur profil depuis l'ajout de cette fonction : leurs goûts arriveront à leur prochaine visite.",
+        "noTaste": "Tes amis n'ont pas encore ouvert leur profil depuis l'ajout de cette fonction : leurs goûts arriveront à leur prochaine visite.",
         "seeCommon": "Voir les titres en commun",
         "commonWith": "En commun avec {{name}}",
         "seeProfile": "Profil",
@@ -1236,7 +1689,7 @@
         "filterAll": "Tout",
         "filterRated": "Notés des deux côtés",
         "noneRated": "Aucun titre noté des deux côtés.",
-        "allHidden": "Tous tes amis sont masqués : réaffiche-les avec le crayon du widget.",
+        "allHidden": "Tous tes amis sont masqués : réaffiche-les avec le crayon du widget.",
         "filterFav": "Favoris",
         "noneFav": "Aucun favori, ni d'un côté ni de l'autre.",
         "manage": "Ordre et amis affichés",
@@ -1299,22 +1752,22 @@
           "secondChance": "Reprendre un anime laissé un mois",
           "newStart": "Commencer un nouvel anime",
           "sharedShow": "Un anime qu'un ami a vu",
-          "random": "Un anime tiré au hasard dans « À voir »",
-          "randomPick": "Au hasard : {{title}}",
+          "random": "Un anime tiré au hasard dans « À voir »",
+          "randomPick": "Au hasard : {{title}}",
           "rate3": "Noter {{count}} animes terminés",
           "season3": "{{count}} animes de la saison",
           "firstEps3": "Commencer {{count}} nouveaux animes",
-          "seasonGenre": "Un anime « {{genre}} » de la saison",
+          "seasonGenre": "Un anime « {{genre}} » de la saison",
           "seasonAnime": "Regarder {{title}}",
-          "randGenre": "Un anime « {{genre}} »",
-          "randTag": "Un anime avec le tag « {{tag}} »",
+          "randGenre": "Un anime « {{genre}} »",
+          "randTag": "Un anime avec le tag « {{tag}} »",
           "randYear": "Un anime sorti en {{year}}",
           "randStudio": "Un anime du studio {{studio}}",
-          "finishGenre": "Terminer un anime « {{genre}} »",
-          "finishTag": "Terminer un anime avec le tag « {{tag}} »",
-          "finishSeasonGenre": "Terminer un anime « {{genre}} » de la saison",
+          "finishGenre": "Terminer un anime « {{genre}} »",
+          "finishTag": "Terminer un anime avec le tag « {{tag}} »",
+          "finishSeasonGenre": "Terminer un anime « {{genre}} » de la saison",
           "finishSeason": "Terminer un anime de la saison",
-          "randCombo": "Un anime « {{genre}} » avec le tag « {{tag}} »",
+          "randCombo": "Un anime « {{genre}} » avec le tag « {{tag}} »",
           "randExact": "Exactement {{count}} épisodes en un jour",
           "finish2day": "Terminer deux animes le même jour",
           "day3shows": "{{count}} animes différents en un jour",
@@ -1328,6 +1781,9 @@
         },
         "epsDay_one": "{{count}} ép. ce jour-là",
         "epsDay_other": "{{count}} ép. ce jour-là",
+        "check": "Cocher",
+        "uncheck": "Décocher",
+        "done": "Fait",
         "notYet": "Pas encore",
         "manage": "Modifier le bingo",
         "editHint": "Clique une case pour la changer, glisse-la pour la déplacer",
@@ -1361,7 +1817,7 @@
         "daysLeft_other": "{{count}} j restants",
         "daysLeftTitle": "Jours avant la fin de la saison",
         "useThis": "Utiliser ce bingo",
-        "useThisTitle": "Le garder pour ton profil : ouvre-le ensuite pour l'utiliser",
+        "useThisTitle": "Le garder pour ton profil : ouvre-le ensuite pour l'utiliser",
         "kept": "Gardé ✓",
         "pending": "Bingo de {{name}} prêt à être utilisé",
         "pendingUse": "Utiliser",
@@ -1374,7 +1830,7 @@
     "studioTitle": "Personnalisation du profil",
     "customizeProfile": "Personnaliser le profil",
     "studioCustomize": "Personnaliser",
-    "studioPreviewNote": "Aperçu en direct — rien n'est enregistré avant « Appliquer ».",
+    "studioPreviewNote": "Aperçu en direct — rien n'est enregistré avant « Appliquer ».",
     "studioSearch": "Rechercher un anime",
     "studioNoResult": "Rien ne correspond.",
     "studioKind_color": "Couleur",
@@ -1384,7 +1840,7 @@
     "studioKind_wall": "Mur d'animés",
     "studioWallCount_one": "{{count}} animé sur le mur",
     "studioWallCount_other": "{{count}} animés sur le mur",
-    "studioWallEmpty": "Aucun animé ne correspond : élargis les listes ou la plage de notes.",
+    "studioWallEmpty": "Aucun animé ne correspond : élargis les listes ou la plage de notes.",
     "studioWallUse": "Porter ce fond",
     "studioWallWorn": "Fond actuel",
     "studioWallLists": "Listes",
@@ -1437,24 +1893,24 @@
     "studioAvatarFromAnimes": "Animes",
     "studioAvatarResults": "Personnages",
     "studioAvatarImport": "Importer une image",
-    "studioAvatarImportType": "Format refusé. Acceptés : PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
+    "studioAvatarImportType": "Format refusé. Acceptés : PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
     "studioAvatarImportFail": "Impossible de lire ou d'alléger cette image.",
     "studioAvatarImportRemove": "Retirer de mes imports",
     "studioAvatarImports": "Tes imports",
     "studioAvatarImportDup": "Cette image est déjà dans tes imports.",
-    "studioAvatarImportFull": "Limite : {{max}}",
+    "studioAvatarImportFull": "Limite : {{max}}",
     "studioAvatarImportRename": "Nom de l'image",
     "studioAvatarImported": "Image importée",
-    "studioImportSize": "Fichier trop lourd : 5 Mo au plus pour une image ou un GIF, 15 Mo pour une vidéo.",
+    "studioImportSize": "Fichier trop lourd : 5 Mo au plus pour une image ou un GIF, 15 Mo pour une vidéo.",
     "studioImportAuth": "Connecte-toi pour importer ce fichier.",
-    "studioImportQuota": "Limite atteinte : 20 imports par jour. Réessaie demain.",
+    "studioImportQuota": "Limite atteinte : 20 imports par jour. Réessaie demain.",
     "studioImportSpace": "Ta place est pleine (30 Mo). Retire un import pour en libérer.",
     "studioBgImport": "Importer",
     "studioBgImportSearch": "Rechercher dans tes imports",
     "studioBgImported": "Fond importé",
     "studioBgImportRename": "Nom du fond",
     "studioBgImportDup": "Ce fichier est déjà dans tes imports.",
-    "studioBgImportType": "Format refusé. Acceptés : PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
+    "studioBgImportType": "Format refusé. Acceptés : PNG, JPEG, WebP, AVIF, GIF, MP4, WebM.",
     "studioBgImportFail": "L'import a échoué. Réessaie dans un instant.",
     "studioBgImportHint": "Image ou GIF jusqu'à 5 Mo, vidéo MP4 ou WebM jusqu'à 15 Mo — 30 Mo au total par compte.",
     "studioBgVideo": "Vidéo",
@@ -1487,7 +1943,11 @@
     "studioLayoutHint_column": "Identité dans une colonne à gauche, toujours visible",
     "studioKind_badges": "Badges",
     "studioBadgesSection": "Badges mis en avant",
-    "studioBadgesHint": "Glisse jusqu'à {{max}} badges sur les places (ou clique-les) : ils s'affichent à côté de ton pseudo, dans cet ordre.",
+    "studioBadgesHint": "Glisse jusqu'à {{max}} badges sur les places (ou clique-les) : ils s'affichent à côté de ton pseudo, dans cet ordre.",
+    "studioMenuBigger": "Agrandir le menu",
+    "studioMenuSmaller": "Réduire le menu",
+    "studioBadgesHintTouch": "Touche jusqu'à {{max}} badges : ils s'affichent à côté de ton pseudo, dans cet ordre.",
+    "studioAvatarCropHintTouch": "Glisse pour cadrer · pince pour zoomer · double appui pour recentrer",
     "studioBadgesDrop": "Dépose un badge ici",
     "studioBadgesRemove": "Retirer {{name}}",
     "studioBadgesSearch": "Rechercher un badge…",
@@ -1552,7 +2012,7 @@
     "studioEpisodeN": "Épisode {{n}}",
     "studioNoVideoHere": "Aucune vidéo pour ce titre",
     "studioNoVideoHereHint": "Ni bande-annonce ni épisode connus pour ce titre — essayez une autre saison.",
-    "studioNoTrailerHint": "Elles viennent d'AniList : une liste locale n'en porte pas.",
+    "studioNoTrailerHint": "Elles viennent d'AniList : une liste locale n'en porte pas.",
     "studioThemesOf": "Openings & endings · {{title}}",
     "studioMusicOf": "Musique · {{title}}",
     "studioMusicNone": "Sans musique",
@@ -1575,7 +2035,7 @@
     "studioMusicCount_one": "{{count}} song",
     "studioMusicCount_other": "{{count}} songs",
     "studioMusicNoneHere": "Aucun générique connu pour cet anime",
-    "studioMusicNotAired": "Pas encore diffusé : ses génériques arriveront à sa sortie",
+    "studioMusicNotAired": "Pas encore diffusé : ses génériques arriveront à sa sortie",
     "studioMusicSrcTv": "TV",
     "studioMusicSrcFull": "Complète",
     "studioMusicLink": "Coller un lien YouTube",
@@ -1598,7 +2058,7 @@
     "studioSearchClear": "Effacer la recherche",
     "studioSoundTipNever": "Ne plus me le rappeler",
     "studioVideoVolumeMusic": "Son de la vidéo — coupé tant qu'une musique est choisie",
-    "studioVideoMutedByMusic": "Muette : musique choisie",
+    "studioVideoMutedByMusic": "Muette : musique choisie",
     "studioVideoMutedByMusicHint": "La musique du profil passe avant le son de la vidéo. Cliquer pour retirer la musique.",
     "studioPresetEditDone": "Terminer",
     "studioPresetRename": "Renommer le preset",
@@ -1620,7 +2080,7 @@
     "artKind_anilist": "Bannière AniList",
     "artKind_cover": "Affiche",
     "playSound": "Écouter le son du profil",
-    "playMusic": "Écouter « {{title}} »",
+    "playMusic": "Écouter « {{title}} »",
     "studioLive": "en direct",
     "studioSave": "Enregistrer",
     "studioCollapse": "Réduire la barre",
@@ -1636,7 +2096,7 @@
       "incoming": "Demandes reçues",
       "mine": "Mes amis",
       "outgoing": "Demandes envoyées",
-      "none": "Cherche un pseudo ou un #TAG en haut, ou ouvre un profil et clique « Ajouter en ami ». Ton identifiant se copie d'un clic.",
+      "none": "Cherche un pseudo ou un #TAG en haut, ou ouvre un profil et clique « Ajouter en ami ». Ton identifiant se copie d'un clic.",
       "theirs": "Amis de {{name}}",
       "theirsNone": "{{name}} n'a pas encore d'amis.",
       "add": "Ajouter un ami",
@@ -1651,14 +2111,14 @@
       "sent": "Demande envoyée",
       "isFriend": "Amis",
       "remove": "Retirer des amis",
-      "confirmRemove": "Retirer ?",
+      "confirmRemove": "Retirer ?",
       "errThrottled": "Trop de demandes, réessaie plus tard",
       "errFull": "Limite atteinte (amis ou demandes en attente)",
       "errFailed": "Échec, réessaie",
       "myId": "Ton ID",
-      "myIdHint": "Pour qu'on te trouve, donne ton ID :",
+      "myIdHint": "Pour qu'on te trouve, donne ton ID :",
       "copy": "Copier",
-      "copied": "Copié !",
+      "copied": "Copié !",
       "affinityTitle": "Affinité de goûts",
       "emptyTitle": "Pas encore d'amis",
       "wantsYou": "veut être ton ami",
@@ -1666,7 +2126,7 @@
       "noneOwner": "Ajoute quelqu'un avec son pseudo ou son #TAG, ou depuis son profil.",
       "searchHint": "Tape au moins deux lettres d'un pseudo, ou un #TAG (ex. #952364).",
       "block": "Bloquer",
-      "confirmBlock": "Bloquer ?",
+      "confirmBlock": "Bloquer ?",
       "unblock": "Débloquer",
       "blocked": "Bloqués"
     },
@@ -1680,7 +2140,7 @@
       "finish": "Terminer",
       "intro": {
         "title": "Bienvenue dans le studio",
-        "body": "C'est ici que tu personnalises ton profil. Chaque case de cette barre ouvre un menu : petit tour en moins d'une minute, et tu peux passer quand tu veux."
+        "body": "C'est ici que tu personnalises ton profil. Chaque case de cette barre ouvre un menu : petit tour en moins d'une minute, et tu peux passer quand tu veux."
       },
       "background": {
         "title": "Le fond",
@@ -1688,7 +2148,7 @@
       },
       "bgColor": {
         "title": "Couleur",
-        "body": "Le plus simple : une couleur pour tout le fond de ton profil."
+        "body": "Le plus simple : une couleur pour tout le fond de ton profil."
       },
       "bgImage": {
         "title": "Image",
@@ -1708,7 +2168,8 @@
       },
       "widgets": {
         "title": "Les widgets",
-        "body": "Ajoute des blocs depuis le menu : statistiques, calendrier, bingo, favoris… Sur ton profil, attrape un bloc pour le déplacer, tire son coin pour l'agrandir, et sa roue règle ses options.",
+        "body": "Ajoute des blocs depuis le menu : statistiques, calendrier, bingo, favoris… Sur ton profil, attrape un bloc pour le déplacer, tire son coin pour l'agrandir, et sa roue règle ses options.",
+        "bodyTouch": "Ajoute des blocs depuis le menu : statistiques, calendrier, bingo, favoris… Sur ton profil, touche un bloc pour ouvrir ses réglages, garde le doigt dessus pour le déplacer, tire son coin pour l'agrandir.",
         "spot": "Glisse les blocs pour les ranger"
       },
       "avatar": {
@@ -1725,7 +2186,7 @@
       },
       "save": {
         "title": "Enregistrer",
-        "body": "Rien n'est publié avant ce bouton. « Annuler » te ramène à ton profil sans rien changer."
+        "body": "Rien n'est publié avant ce bouton. « Annuler » te ramène à ton profil sans rien changer."
       }
     }
   },
@@ -1736,15 +2197,18 @@
     "noneAtScore": "Aucun titre noté {{score}} dans ta liste.",
     "streakDays": "jour de suite",
     "streakDays_other": "jours de suite",
-    "bestStreak": "Meilleure série : {{count}} jours",
+    "bestStreak": "Meilleure série : {{count}} jours",
     "empty": "Votre liste est vide — terminez un épisode ou importez une liste pour commencer."
   },
   "search": {
+    "filters": "Filtres",
+    "showResults": "Voir les résultats",
+    "searchGenre": "Chercher un genre ou un tag…",
     "label": "Rechercher",
-    "nothingFound": "Oups !",
+    "nothingFound": "Oups !",
     "nothingFoundSub": "Aucun résultat...",
     "searchByImage": "Recherche par image",
-    "quickAccess": "Accès rapide :",
+    "quickAccess": "Accès rapide :",
     "searchSomething": "Rechercher quelque chose...",
     "noResults": "Aucun résultat.",
     "genres": "Genres",
@@ -1752,9 +2216,15 @@
     "format": "Format",
     "season": "Saison",
     "year": "Année",
-    "any": "Tous"
+    "any": "Tous",
+    "episodes_one": "{{count}} épisode",
+    "episodes_other": "{{count}} épisodes",
+    "chapters_one": "{{count}} chapitre",
+    "chapters_other": "{{count}} chapitres"
   },
   "schedule": {
+    "byTime": "Par heure",
+    "byDay": "Par jour",
     "title": "Programme",
     "nextAiring": "Prochaine diffusion",
     "airingNow": "En diffusion",
@@ -1764,15 +2234,15 @@
   "discover": {
     "failedToLoad": "Échec du chargement des animes",
     "couldntSave": "Impossible d'enregistrer sur AniList",
-    "savedToPlanning": "Ajouté à « Prévu »",
+    "savedToPlanning": "Ajouté à « Prévu »",
     "noMore": "Plus aucun anime à afficher.",
     "pass": "Passer",
-    "addToPlanning": "Ajouter à « Prévu »",
-    "addedToPlanning": "Ajouté à « Prévu » : {{title}}",
-    "addedTo": "Ajouté à « {{status}} »",
+    "addToPlanning": "Ajouter à « Prévu »",
+    "addedToPlanning": "Ajouté à « Prévu » : {{title}}",
+    "addedTo": "Ajouté à « {{status}} »",
     "savedLocally": "Enregistré localement. Connectez-vous avec AniList pour synchroniser.",
-    "signInHint": "pour enregistrer automatiquement vos choix dans votre liste « Prévu ».",
-    "swipeHint": "Glissez à gauche pour passer • à droite pour ajouter à « Prévu »",
+    "signInHint": "pour enregistrer automatiquement vos choix dans votre liste « Prévu ».",
+    "swipeHint": "Glissez à gauche pour passer • à droite pour ajouter à « Prévu »",
     "loading": "Chargement d'animes géniaux…",
     "reload": "Recharger",
     "swipeSettings": "Réglages de swipe",
@@ -1783,7 +2253,7 @@
     "statusLists": "Listes de statut",
     "undo": "Annuler",
     "removed": "Retiré",
-    "undoStatus": "Annuler « {{status}} »",
+    "undoStatus": "Annuler « {{status}} »",
     "info": "Infos",
     "watch": "Regarder",
     "status": {
@@ -1811,9 +2281,9 @@
     "reason": {
       "lovedSimilar": "Parce que tu as adoré {{titles}}",
       "sequel": "Suite de {{title}}, que tu as apprécié",
-      "studio": "Même studio que tu adores : {{studio}}",
-      "genres": "Correspond à tes genres favoris : {{genres}}",
-      "tags": "Contient des thèmes que tu aimes : {{tags}}",
+      "studio": "Même studio que tu adores : {{studio}}",
+      "genres": "Correspond à tes genres favoris : {{genres}}",
+      "tags": "Contient des thèmes que tu aimes : {{tags}}",
       "community": "Très recommandé par les fans de tes favoris",
       "highlyRated": "Acclamé par la critique ({{score}}%)",
       "binge": "Du genre que tu enchaînes d'une traite"
@@ -1824,15 +2294,15 @@
     "subtitle": "À lire avant d'envoyer une demande de retrait — cela nous fait gagner du temps à tous les deux.",
     "noteTitle": "Un mot sur ce projet",
     "note1": "AniScroll est un projet personnel que je développe parce que j'aime l'anime et que je voulais un lecteur qui me convienne. Ce n'est pas une entreprise — il n'y a pas de publicité, et il n'y en aura jamais.",
-    "note2": "Pour l'instant, le site est activement maintenu et reçoit des mises à jour régulières — consultez le changelog dans la barre de navigation pour les nouveautés. Cela dit, je ne peux pas promettre que ce sera toujours le cas. La vie, le temps et la motivation ont leur mot à dire. Si les mises à jour ralentissent ou s'arrêtent, c'est pour ça.",
-    "note3": "Merci d'utiliser le site. Si vous trouvez un bug, utilisez le bouton Signaler dans la barre de navigation et je recevrai le message.",
+    "note2": "Pour l'instant, le site est activement maintenu et reçoit des mises à jour régulières — consultez les nouveautés dans le menu du profil. Cela dit, je ne peux pas promettre que ce sera toujours le cas. La vie, le temps et la motivation ont leur mot à dire. Si les mises à jour ralentissent ou s'arrêtent, c'est pour ça.",
+    "note3": "Merci d'utiliser le site. Si vous trouvez un bug, utilisez Signaler dans le menu du profil et je recevrai le message.",
     "disclaimerTitle": "Avertissement",
     "disclaimer1": "AniScroll n'héberge aucun fichier vidéo, audio ou manga. Chaque flux que vous regardez et chaque page que vous lisez provient d'une source tierce — nous ne faisons que créer des liens vers elles, comme un moteur de recherche renvoie vers une page web.",
     "disclaimer2": "Nous ne contrôlons pas ces hébergeurs tiers, leur disponibilité, leur modération de contenu, ni la durée de validité d'un lien donné. Si un lien est cassé ou renvoie un contenu problématique, signalez-le via le formulaire de l'application et nous retirerons l'association de notre index.",
     "processTitle": "Procédure de retrait DMCA",
     "process1": "Nous nous conformons au Digital Millennium Copyright Act (DMCA). Si vous êtes titulaire de droits et estimez qu'un contenu indexé sur AniScroll enfreint vos droits, envoyez un e-mail avec les informations listées ci-dessous. Comptez 2 à 5 jours ouvrés pour une réponse.",
-    "process2": "Remarque : contacter nos hébergeurs / DNS / CDN n'accélérera pas les choses et pourrait retarder le retrait en orientant votre demande vers la mauvaise file.",
-    "includeTitle": "Veuillez inclure :",
+    "process2": "Remarque : contacter nos hébergeurs / DNS / CDN n'accélérera pas les choses et pourrait retarder le retrait en orientant votre demande vers la mauvaise file.",
+    "includeTitle": "Veuillez inclure :",
     "include1": "Votre nom, adresse postale et un numéro de téléphone valide.",
     "include2": "L'identification de l'œuvre protégée dont vous revendiquez la violation.",
     "include3": "La ou les URL complètes sur AniScroll où le contenu litigieux est référencé.",
@@ -1840,7 +2310,7 @@
     "include5": "Une signature physique ou électronique du titulaire des droits ou de son représentant autorisé.",
     "emailNotAvailable": "pas encore disponible",
     "emailNotice": "Une adresse e-mail pour les notifications DMCA est",
-    "emailRest": ". En attendant, utilisez le bouton Signaler dans la barre de navigation avec autant de détails que dans un e-mail et je ferai le suivi."
+    "emailRest": ". En attendant, utilisez Signaler dans le menu du profil avec autant de détails que dans un e-mail et je ferai le suivi."
   },
   "sources": {
     "title": "Sources",
@@ -1852,9 +2322,9 @@
     "legalTitle": "Mentions",
     "legalNote": "Les logos et marques cités appartiennent à leurs propriétaires respectifs. AniScroll n'est affilié à aucun de ces services.",
     "desc": {
-      "anilist": "La colonne vertébrale du site : fiches, titres, synopsis, jaquettes, notes, genres, relations entre saisons, calendrier de diffusion, personnages — et la synchronisation de votre liste.",
+      "anilist": "La colonne vertébrale du site : fiches, titres, synopsis, jaquettes, notes, genres, relations entre saisons, calendrier de diffusion, personnages — et la synchronisation de votre liste.",
       "fanart": "Illustrations, logos, bannières et arrière-plans. Sert aussi de repli pour les vignettes d'épisode quand aucune image de l'épisode n'existe.",
-      "animethemes": "Génériques d'ouverture et de fin : titres, artistes, et les extraits vidéo lisibles dans l'onglet Opening / Ending.",
+      "animethemes": "Génériques d'ouverture et de fin : titres, artistes, et les extraits vidéo lisibles dans l'onglet Opening / Ending.",
       "mal": "Les notes communautaires par épisode affichées dans l'onglet Notes.",
       "jikan": "L'API ouverte qui rend les données MyAnimeList accessibles.",
       "tmdb": "Les grandes illustrations derrière les bandeaux d'accueil, les logos de titre, et les vignettes d'épisodes qu'ani.zip n'a pas.",
@@ -1862,7 +2332,7 @@
       "fribb": "La table de correspondance entre les identifiants des différentes bases, sans laquelle rien ne pourrait être recoupé.",
       "aniskip": "Les repères communautaires pour passer les génériques.",
       "animeskip": "Repères de génériques, en complément.",
-      "tracemoe": "La recherche par image : donnez-lui une capture, il rend l'anime, l'épisode et la seconde exacte.",
+      "tracemoe": "La recherche par image : donnez-lui une capture, il rend l'anime, l'épisode et la seconde exacte.",
       "youtube": "Les bandes-annonces — sur la fiche, et celle qui se lance sous le curseur au survol d'une jaquette.",
       "gtranslate": "Traduit les synopsis et titres d'épisodes qui n'existent que dans une seule langue."
     }
@@ -1870,14 +2340,14 @@
   "about": {
     "title": "À propos",
     "p1": "AniScroll est une plateforme où vous pouvez regarder des animes en streaming ou lire des mangas gratuitement, sans publicité ni VPN. Notre mission est d'offrir une expérience pratique et agréable aux passionnés d'anime et de manga du monde entier.",
-    "p2": "Sur notre site, vous trouverez une vaste collection de titres d'anime et de manga de différents genres : action, aventure, comédie, romance et bien plus encore. Nous sommes fiers de nos serveurs rapides et fiables, qui garantissent un streaming et une lecture fluides pour tous nos utilisateurs.",
+    "p2": "Sur notre site, vous trouverez une vaste collection de titres d'anime et de manga de différents genres : action, aventure, comédie, romance et bien plus encore. Nous sommes fiers de nos serveurs rapides et fiables, qui garantissent un streaming et une lecture fluides pour tous nos utilisateurs.",
     "p3": "Nous pensons que l'anime et le manga ont le pouvoir d'inspirer et de divertir les personnes de tout âge et de tout horizon. Notre service est conçu pour permettre aux fans d'accéder facilement au contenu qu'ils aiment, qu'ils soient spectateurs occasionnels ou passionnés.",
     "p4": "Merci d'avoir choisi notre site comme plateforme de référence pour l'anime et le manga. Nous espérons que vous apprécierez votre visite, et n'hésitez pas à nous contacter pour tout retour ou suggestion.",
     "contactUs": "Nous contacter"
   },
   "contact": {
     "title": "Nous contacter",
-    "intro": "Pour toute question ou remarque, écrivez-nous à :"
+    "intro": "Pour toute question ou remarque, écrivez-nous à :"
   },
   "anime": {
     "watchNow": "Regarder",
@@ -1912,6 +2382,7 @@
     "rewatchCta": "REVOIR",
     "comingSoonCta": "BIENTÔT",
     "resumeCta": "REPRENDRE",
+    "nextEpCta": "ÉPISODE {{num}}",
     "rated": "CLASSÉ #{{rank}}",
     "average": "MOYENNE",
     "linkCopied": "Lien copié",
@@ -1943,7 +2414,7 @@
     "native": "Natif",
     "synonyms": "Synonymes",
     "sourceNotFound": "Source introuvable",
-    "couldntUpdateFav": "Impossible de mettre à jour le favori : {{message}}",
+    "couldntUpdateFav": "Impossible de mettre à jour le favori : {{message}}",
     "unknown": "inconnu",
     "noEpisodes": "Aucun épisode trouvé.",
     "noEpisodesYet": "Aucun épisode disponible pour le moment.",
@@ -1960,8 +2431,11 @@
     "notReleased": "Pas encore sorti",
     "alertOn": "Rappel ajouté",
     "alertOff": "Ajouter un rappel",
-    "alertOnHint": "Rappel ajouté — la cloche du site vous le dira à votre prochaine visite. Cliquez pour retirer.",
-    "alertOffHint": "Ajouter un rappel pour la sortie de cet épisode. Rien n'est envoyé : la cloche du site vous le dira à votre prochaine visite.",
+    "alertOnHint": "Rappel actif pour cet épisode. Clique pour l’annuler.",
+    "alertOffHint": "Être prévenu à la sortie de cet épisode, même site fermé si les alertes sont activées.",
+    "alertPose": "Rappel ajouté. Tu recevras une alerte à la sortie de l’épisode {{ep}}.",
+    "alertPoseCloche": "Rappel ajouté. L’épisode {{ep}} s’affichera dans ta cloche à sa sortie.",
+    "alertActive": "Être alerté site fermé",
     "airsIn": "dans {{delay}}",
     "unitDay": "j",
     "unitHour": "h",
@@ -1984,6 +2458,12 @@
     "graphHint": "Glisser pour déplacer · molette pour zoomer",
     "graphFit": "Ajuster à l'écran",
     "graphReset": "Réinitialiser la disposition",
+    "officialSite": "Site officiel",
+    "statFavorites": "Favoris",
+    "officialTrailer": "Bande-annonce officielle",
+    "watchOnSite": "Regarder sur {{site}}",
+    "noArtworks": "Aucune image disponible pour ce titre.",
+    "graphFilters": "Filtres",
     "graphFullscreen": "Plein écran",
     "graphExitFullscreen": "Quitter le plein écran",
     "graphHideNode": "Masquer cette fiche",
@@ -2032,6 +2512,8 @@
     "sectionTags": "TAGS",
     "sectionExternalSites": "SITES EXTERNES",
     "sectionTrailer": "BANDE-ANNONCE",
+    "trailerSound": "Activer le son",
+    "trailerSoundAgain": "Appuie encore pour le son",
     "sectionPopularity": "POPULARITÉ",
     "noSynopsis": "Aucun synopsis disponible.",
     "showSpoilers": "Afficher les spoilers",
@@ -2069,6 +2551,12 @@
     "detailStudios": "Studios",
     "detailProducers": "Producteurs",
     "detailCountry": "Pays",
+    "detailLangues": "Langues",
+    "languesVf": "VOSTFR, VF",
+    "languesVo": "VOSTFR",
+    "epSub": "VOSTFR",
+    "epVf": "VF",
+    "langueVf": "VF",
     "detailTitleFr": "Titre français",
     "detailRating": "Classification",
     "malRating": {
@@ -2144,6 +2632,7 @@
     "offline": "Absent (en veille)",
     "noMessages": "Aucun message. Dis bonjour 👋",
     "message": "Message…",
+    "send": "Envoyer",
     "chatNeedsParty": "Rejoins une party pour discuter.",
     "muted": "Tu es réduit au silence",
     "host": "Hôte",
@@ -2160,10 +2649,10 @@
     "roomLockedHint": "Autoriser de nouvelles personnes à rejoindre",
     "episodeNotReady": "L'épisode n'est pas encore prêt",
     "enterCode": "Entre le code à 4 chiffres",
-    "createdCopied": "Groupe {{code}} créé — lien d'invitation copié !",
-    "created": "Groupe créé ! Code : {{code}}",
+    "createdCopied": "Groupe {{code}} créé — lien d'invitation copié !",
+    "created": "Groupe créé ! Code : {{code}}",
     "cantCreate": "Impossible de créer le groupe",
-    "copied": "{{label}} copié !",
+    "copied": "{{label}} copié !",
     "cantCopy": "Copie impossible",
     "guest": "Invité",
     "you": "toi",
@@ -2244,8 +2733,8 @@
         "secret": "Secret"
       },
       "familyDesc": {
-        "episodes": "Le compteur le plus visible du profil : de l'épisode d'essai à la barre des dix mille.",
-        "time": "Une seule échelle : un palier en heures, puis tout se compte en jours pleins.",
+        "episodes": "Le compteur le plus visible du profil : de l'épisode d'essai à la barre des dix mille.",
+        "time": "Une seule échelle : un palier en heures, puis tout se compte en jours pleins.",
         "sessions": "Ce qui se joue en une seule traite.",
         "finished": "Les œuvres menées au bout, du premier générique de fin aux cinq cents.",
         "discovery": "Fouiller le catalogue au-delà des sorties du moment.",
@@ -2253,7 +2742,7 @@
         "franchise": "Aller au bout d'une saga, saison après saison.",
         "regularity": "La série de jours consécutifs, de la semaine à l'année pleine.",
         "profile": "Tenir sa liste, noter, ranger — et collectionner les badges eux-mêmes.",
-        "secret": "Hors progression et hors total : liaison de compte, statut et quelques trouvailles."
+        "secret": "Hors progression et hors total : liaison de compte, statut et quelques trouvailles."
       },
       "seeTiers": "Voir tous les paliers",
       "tiers": "Paliers",
@@ -2270,7 +2759,7 @@
         "empty": "Aucun anime terminé ne compte encore.",
         "animeCount_one": "{{count}} anime",
         "animeCount_other": "{{count}} anime",
-        "missingInline": "Il manque :",
+        "missingInline": "Il manque :",
         "seasonsPlus": "{{count}} saisons et plus"
       },
       "unit": {
@@ -2307,7 +2796,7 @@
       "cond": "Regarde 10 000 épisodes."
     },
     "resume": {
-      "name": "Où j'en étais ?",
+      "name": "Où j'en étais ?",
       "cond": "Reprends un épisode là où tu l'avais laissé."
     },
     "spotlight": {
@@ -2727,7 +3216,7 @@
       "cond": "Fais défiler le journal des mises à jour jusqu'en bas."
     },
     "dead-end": {
-      "name": "Perdu ?",
+      "name": "Perdu ?",
       "cond": "Tombe quatre fois sur la page 404."
     },
     "konami": {
@@ -2735,7 +3224,7 @@
       "cond": "Tape le code Konami."
     },
     "devtools": {
-      "name": "Heu, qu’est ce que tu fais ?",
+      "name": "Heu, qu’est ce que tu fais ?",
       "cond": "Ouvre la console développeur."
     },
     "dmca": {
@@ -2744,11 +3233,11 @@
     },
     "recursive": {
       "name": "AnimeCeption",
-      "cond": "Cherche « AniScroll » sur AniScroll."
+      "cond": "Cherche « AniScroll » sur AniScroll."
     },
     "not-here": {
       "name": "Y’a d’autres sites pour ça…",
-      "cond": "Cherche « hentai ». Ce n'est pas ici."
+      "cond": "Cherche « hentai ». Ce n'est pas ici."
     },
     "polyglot": {
       "name": "Faut se descider",
@@ -2863,7 +3352,7 @@
       "cond": "Termine Overlord."
     },
     "konosuba": {
-      "name": "Explosion !",
+      "name": "Explosion !",
       "cond": "Termine Konosuba."
     },
     "frieren": {
@@ -2947,7 +3436,7 @@
       "cond": "Termine Food Wars."
     },
     "assassination": {
-      "name": "Objectif : Koro-sensei",
+      "name": "Objectif : Koro-sensei",
       "cond": "Termine Assassination Classroom."
     },
     "fruits-basket": {
@@ -3028,7 +3517,7 @@
         "anilist": "Tous les studios"
       }
     },
-    "searchIn": "Chercher dans « {{what}} »…",
+    "searchIn": "Chercher dans « {{what}} »…",
     "descending": "Décroissant",
     "ascending": "Croissant",
     "titles_one": "{{count}} titre",
@@ -3084,8 +3573,8 @@
     "results_one": "résultat",
     "results_other": "résultats",
     "random": "Au hasard",
-    "randomPick": "Tiré au hasard : {{title}}",
-    "randomNone": "Rien à tirer : desserre les filtres.",
+    "randomPick": "Tiré au hasard : {{title}}",
+    "randomNone": "Rien à tirer : desserre les filtres.",
     "nothing": "Aucun résultat",
     "nothingHint": "Essaie un autre statut, une autre liste ou un autre filtre.",
     "clearAll": "Tout effacer",
@@ -3096,7 +3585,7 @@
       "tabCustom": "Listes perso",
       "newList": "Nom de la nouvelle liste…",
       "add": "Ajouter la liste",
-      "empty": "Aucune liste perso. Crée la première ci-dessous !",
+      "empty": "Aucune liste perso. Crée la première ci-dessous !",
       "locked": "Statut AniList, non supprimable",
       "yes": "Supprimer",
       "no": "Annuler",
@@ -3105,7 +3594,7 @@
       "deviceNote": "Enregistré sur cet appareil. Les listes AniList restent sur AniList.",
       "exists": "Une liste porte déjà ce nom.",
       "newStatus": "Nom du nouveau statut…",
-      "delTitle": "Supprimer « {{name}} » ?",
+      "delTitle": "Supprimer « {{name}} » ?",
       "delList": "Cette liste sera supprimée définitivement.",
       "delStatus": "Ce statut sera supprimé définitivement."
     },
@@ -3116,9 +3605,13 @@
       "reroll": "Relancer"
     }
   },
+  "offline": {
+    "title": "Tu es hors ligne :\\",
+    "retry": "Réessayer"
+  },
   "notFound": {
     "pageTitle": "Page introuvable",
-    "title": "Oups ! Page introuvable",
+    "title": "Oups ! Page introuvable",
     "body": "La page que vous cherchez n'existe pas ou a été déplacée.",
     "back": "Retour",
     "home": "Accueil"

@@ -7,7 +7,7 @@
  * Pourquoi (21/11/2026). perf-measure.mjs ne mesure que des chargements a
  * froid : rien ne disait ce que coute un clic sur Image / Banniere / Mur.
  *
- * Le studio est ouvert sur /fr/my-list, avec une liste locale FICTIVE de 700
+ * Le studio est ouvert sur /fr/profile/me, avec une liste locale FICTIVE de 700
  * titres (jaquette d'un pixel, pour monter les vraies images). AniList et /api/v2 sont BLOQUES : aucune lecture
  * Turso, aucun appel a une API externe, et le meme contenu a chaque passage.
  * Les chiffres en local servent a comparer avant / apres, pas dans l'absolu.
@@ -42,7 +42,7 @@ if (!SORTIE) {
   process.exit(2);
 }
 const ORIGINE = process.argv[3] || "http://localhost:3123";
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9374);
 const PROFILS = { bureau: 1, "cpu x4": 4 };
 const PARCOURS = ["Bannière", "Mur d'animés", "Image", "Bannière", "Image", "Mur d'animés", "Image"];
@@ -116,7 +116,7 @@ try {
     try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__m.taches.push([e.startTime, e.duration]))).observe({ type: "longtask", buffered: true }); } catch {}
   ` });
 
-  await envoie("Page.navigate", { url: `${ORIGINE}/fr/my-list` });
+  await envoie("Page.navigate", { url: `${ORIGINE}/fr/profile/me` });
   const coords = (js) => attends(() => evalue(`(() => { const el = ${js}; if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; })()`), js);
   const bouton = await coords(`[...document.querySelectorAll("button[aria-label]")].find((b) => /Changer la banni|change.*banner/i.test(b.getAttribute("aria-label")))`);
   await dors(2500);

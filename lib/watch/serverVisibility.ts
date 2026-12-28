@@ -1,3 +1,4 @@
+import { estInterdit } from "@/lib/prefs/lecteursPref";
 import { peutLireHlsNatif } from "./nativeHls";
 /**
  * Un chip de lecteur : visible ? grise ?
@@ -59,7 +60,7 @@ export function shouldShowServer(
   // Le lecteur en cours reste visible meme en echec : le masquer laisserait
   // l'utilisateur devant un lecteur qu'aucun chip ne designe.
   if (server.id === activeServer) return true;
-  if (!lisibleIci(server)) return false;
+  if (!lisibleIci(server) || estInterdit(server.id)) return false;
   // Tout echec retire le chip, quelle qu'en soit la raison : ne figurent ici
   // que des verdicts, jamais un simple « je n'ai pas pu savoir » (cf. en-tete).
   if (failedServers?.has?.(server.id)) return false;

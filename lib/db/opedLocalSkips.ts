@@ -1,7 +1,7 @@
 /**
  * EN LOCAL SEULEMENT (next dev) : les generiques du detecteur OP/ED v2 lus
  * directement dans ses resultats, tools/opening-detector-v2/out/catalogue/<mal>.jsonl,
- * au lieu de la table oped_host_skips (vide tant que l'import est suspendu).
+ * au lieu de la table oped_host_skips (remplie par .github/workflows/oped-base.yml).
  *
  * Rend des lignes au format de SEASON_SKIPS_SQL, pour passer par la meme
  * conversion (seasonSkipsFromRows) que la base. Bornes ecrites comme

@@ -22,6 +22,19 @@
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN.
 
 name: "[Lecteurs] anime-sama-parite"
+# « (toutes) » est lu par tools/veille-lecteurs/deja-fait.mjs : ne pas changer la forme.
+run-name: "[Lecteurs] anime-sama-parite (${{ inputs.sources || 'schedule' }})"
+
+# C'est le Worker aniscroll-veille qui lance : `toutes` a 3 h 17 UTC, `frais` (les
+# episodes du jour, ~2 min) toutes les 2 h. Le `schedule` ci-dessous n'est qu'un
+# secours : il part avec 8 a 16 h de retard et s'arrete si la copie est deja faite.
+# Jamais deux copies ensemble : elles ecrivent les memes lignes.
+# Sauf l'apprentissage des adresses (`adresses`, ~1 h) : son ecriture ne passe que
+# si la ligne n'a pas bouge (apprendre.mjs, `AND liens = ?`), il ne retient donc
+# pas les copies des episodes du jour.
+concurrency:
+  group: ${{ inputs.sources == 'adresses' && 'adresses-anime-sama' || 'copies-lecteurs' }}
+  cancel-in-progress: false
 
 on:
   # Horaire : le Worker aniscroll-veille (worker-veille/src/index.js) lance cette
@@ -32,7 +45,7 @@ on:
       sources:
         description: "Quelles copies lancer"
         type: choice
-        options: [toutes, anime-sama, voir-anime]
+        options: [toutes, frais, anime-sama, voir-anime, adresses]
         default: toutes
       budget_va:
         description: "voir-anime : liens hors temoins controles par tranche"
@@ -56,8 +69,41 @@ on:
         default: false
 
 jobs:
+  # ── Les episodes du jour ────────────────────────────────────────────────────
+  # Rien que les panneaux et pages dont la copie s'arrete avant l'episode sorti.
+  frais:
+    if: ${{ inputs.sources == 'frais' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install only what the scripts need
+        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - name: Qui est en retard ?
+        id: retards
+        run: node tools/veille-lecteurs/retards.mjs
+      - name: anime-sama
+        if: ${{ steps.retards.outputs.as != '' }}
+        run: >-
+          node tools/anime-sama/copie.mjs --panneaux=${{ steps.retards.outputs.as }} --ecrire
+          --concurrence=2 --paralleles=2 --budget-vie=40 --budget-lien=150
+          --attente-max=5 --md="$GITHUB_STEP_SUMMARY"
+      - name: voir-anime
+        if: ${{ !cancelled() && steps.retards.outputs.va != '' }}
+        run: >-
+          node tools/voir-anime/copie.mjs --slugs=${{ steps.retards.outputs.va }} --ecrire
+          --paralleles=3 --budget-vie=40 --attente-max=5 --md="$GITHUB_STEP_SUMMARY"
+
   copie:
-    if: ${{ github.event_name == 'schedule' || inputs.sources != 'voir-anime' }}
+    if: ${{ github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses') }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -86,14 +132,19 @@ jobs:
         run: >-
           node tools/anime-sama/copie.mjs --toutes --ecrire
           --tranche=${{ matrix.tranche }}/20 --concurrence=3 --paralleles=4
-          --budget-vie=3000 --md="$GITHUB_STEP_SUMMARY"
+          --budget-vie=3000 --budget-lien=10 --md="$GITHUB_STEP_SUMMARY"
 
-  parite:
-    needs: copie
-    # Meme si une tranche a echoue : la table garde l'etat d'avant.
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.sources != 'voir-anime') }}
+  # ── Les adresses derriere les reperes, UNE machine, une demande a la fois ───
+  # Les vingt ensemble se faisaient refuser (cf. tools/anime-sama/apprendre.mjs).
+  # Meme plafond Worker qu'avant : 3 000 demandes, au lieu de 150 x 20.
+  # SON PROPRE PASSAGE depuis le 18/12/2026 (`sources: adresses`, 12:40 UTC par le
+  # Worker aniscroll-veille) : lance juste apres la copie de nuit, il s'arretait
+  # au bout d'une minute, anime-sama freinant encore notre Worker (49 et 64
+  # adresses les 16 et 17/12, ~2 800 prevues).
+  adresses:
+    if: ${{ inputs.sources == 'adresses' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
@@ -103,82 +154,24 @@ jobs:
           node-version: "22"
       - name: Install only what the scripts need
         run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
-      - name: Parite et corrections
+      - name: Apprendre les adresses
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        # --imposer : une fiche alignee de bout en bout sur AniList (nombres
-        # d'episodes exacts, tools/anime-sama/alignement.mjs) l'emporte sur la
-        # devinette par titres du resolveur. Alignement partiel : on n'ecrit
-        # que si le resolveur conclut pareil.
-        run: node tools/anime-sama/parite.mjs --corriger=400 --imposer --site=https://dev.aniscroll.com --md="$GITHUB_STEP_SUMMARY" || true
-
-  # ── voir-anime, lecteur myTV (voembed, famille vidmoly) ─────────────────────
-  # APRES anime-sama : GitHub ne fait tourner que 20 machines a la fois. Meme
-  # doctrine : tools/voir-anime/copie.mjs (table va_page, tout en direct, aucun
-  # appel au Worker) puis tools/voir-anime/parite.mjs. Voembed est le meme
-  # reseau qu'ansembed (limite par IP), d'ou les vingt tranches.
-  copie-va:
-    needs: parite
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.sources != 'anime-sama') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      max-parallel: 20
-      matrix:
-        tranche: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: dev
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-      - name: Install only what the scripts need
-        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
-      - name: Copie de voir-anime (tranche ${{ matrix.tranche }}/20)
-        env:
-          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        run: >-
-          node tools/voir-anime/copie.mjs --toutes --ecrire
-          --tranche=${{ matrix.tranche }}/20 --concurrence=4 --paralleles=3
-          --budget-vie=${{ inputs.budget_va || '3000' }} --md="$GITHUB_STEP_SUMMARY"
-
-  parite-va:
-    needs: copie-va
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.sources != 'anime-sama') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: dev
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-      - name: Install only what the scripts need
-        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
-      - name: Parite voir-anime et corrections
-        env:
-          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        # --imposer : la page alignee sur AniList (ancre titre+date, nombres
-        # d'episodes exacts) l'emporte sur la devinette par titres du resolveur.
-        run: node tools/voir-anime/parite.mjs --corriger=3000 --imposer --direct --md="$GITHUB_STEP_SUMMARY" || true
+        run: node tools/anime-sama/apprendre.mjs --max=2800 --pause=1000 --ecrire --md="$GITHUB_STEP_SUMMARY"
 
   # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
   # Entretient `player_map` : reprend les lignes `heuristic` et celles dont
   # l'echeance est passee, les re-derive avec le resolveur ACTUEL (via le site,
-  # dev par defaut), et promeut ou retrograde. En FIN de chaine : apres les
-  # copies anime-sama / voir-anime de la nuit, et jamais en meme temps que les
-  # verifications de parite (meme site interroge). Lance meme si une etape
+  # dev par defaut), et promeut ou retrograde. AVANT les deux parites depuis le
+  # 28/12/2026 : passe en dernier, ce qu'il validait de travers (le panneau d'un
+  # autre anime de meme longueur) restait servi jusqu'a la nuit suivante. Les
+  # parites, qui savent quel anime chaque fiche affiche, ont le dernier mot. Lance meme si une etape
   # d'avant a echoue ou a ete sautee. 500 par nuit (~0,6 s par ligne a
   # concurrence 4, mesure du 20/09/2026). Detail : tools/player-map/verify-player-map.mjs.
   player-map:
-    needs: parite-va
-    if: ${{ !cancelled() }}
+    needs: copie
+    if: ${{ !cancelled() && inputs.sources != 'frais' && inputs.sources != 'adresses' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -208,3 +201,130 @@ jobs:
             --from=${{ inputs.pm_from || 'due' }} \
             --concurrency=4 \
             ${{ inputs.pm_dry == true && '--dry' || '' }}
+
+  parite:
+    needs: player-map
+    # Meme si une tranche a echoue : la table garde l'etat d'avant.
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install only what the scripts need
+        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - name: Parite et corrections
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        # --imposer : une fiche alignee de bout en bout sur AniList (nombres
+        # d'episodes exacts, tools/anime-sama/alignement.mjs) l'emporte sur la
+        # devinette par titres du resolveur. Alignement partiel : on n'ecrit
+        # que si le resolveur conclut pareil.
+        run: node tools/anime-sama/parite.mjs --corriger=400 --imposer --site=https://dev.aniscroll.com --trous=trous.json --md="$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: trous-anime-sama
+          path: trous.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # ── voir-anime, lecteur myTV (voembed, famille vidmoly) ─────────────────────
+  # APRES anime-sama : GitHub ne fait tourner que 20 machines a la fois. Meme
+  # doctrine : tools/voir-anime/copie.mjs (table va_page, tout en direct, aucun
+  # appel au Worker) puis tools/voir-anime/parite.mjs. Voembed est le meme
+  # reseau qu'ansembed (limite par IP), d'ou les vingt tranches.
+  copie-va:
+    needs: parite
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        tranche: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install only what the scripts need
+        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - name: Copie de voir-anime (tranche ${{ matrix.tranche }}/20)
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: >-
+          node tools/voir-anime/copie.mjs --toutes --ecrire
+          --tranche=${{ matrix.tranche }}/20 --concurrence=4 --paralleles=3
+          --budget-vie=${{ inputs.budget_va || '3000' }} --md="$GITHUB_STEP_SUMMARY"
+
+  parite-va:
+    needs: copie-va
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install only what the scripts need
+        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - name: Parite voir-anime et corrections
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        # --imposer : la page alignee sur AniList (ancre titre+date, nombres
+        # d'episodes exacts) l'emporte sur la devinette par titres du resolveur.
+        run: node tools/voir-anime/parite.mjs --corriger=3000 --imposer --direct --trous=trous.json --md="$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: trous-voir-anime
+          path: trous.json
+          retention-days: 30
+          if-no-files-found: ignore
+      # Les durees lues pendant les controles de la nuit (lien_duree), reliees aux
+      # episodes une fois les correspondances a jour. Aucune requete aux lecteurs.
+      - name: Durees des episodes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: node tools/sondes/durees-copies.mjs
+
+  # Trop de lecteurs tombes d'un coup, ou une copie arretee sans rien ecrire (adresse ou
+  # format change) : un ticket. La base garde son etat (tools/sondes/credible.mjs).
+  credibilite:
+    needs: [copie, copie-va]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.sources == 'toutes') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+      - env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/veille-lecteurs/alerte.mjs --copies=${{ (needs.copie.result == 'failure' || needs.copie-va.result == 'failure') && 'failure' || 'success' }}

@@ -37,7 +37,7 @@ if (!serveur) {
 }
 const BASE = process.env.SITE || "https://dev.aniscroll.com";
 const url = `${BASE}/en/anime/watch/${aniId}/x?num=${episode}&server=${serveur}`;
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9361);
 const profil = mkdtempSync(join(tmpdir(), "aniscroll-debit-"));
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`,

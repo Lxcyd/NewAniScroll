@@ -1,6 +1,9 @@
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { HEART_PATH, HEART_VIEWBOX } from "@/components/profile/HeartIcon";
 import { useTranslation } from "react-i18next";
+import { CaseNombre, Curseur, Plage } from "@/components/shared/Curseur";
 
 import type { WidgetOption } from "./WidgetGrid";
 
@@ -29,6 +32,8 @@ type Props = {
   options: WidgetOption[];
   onOption: (key: string, value: boolean | string) => void;
   onClose: () => void;
+  /** Dans un panneau du bas : ni cadre ni titre, il les a deja. */
+  bare?: boolean;
 };
 
 /** Le nom d'un réglage et sa phrase d'explication — commun à toutes les formes. */
@@ -136,6 +141,7 @@ export function Dropdown({
   onPick,
   className = "mt-1.5",
   label,
+  title,
   flip = false,
 }: {
   value: string;
@@ -154,12 +160,15 @@ export function Dropdown({
   className?: string;
   /** Nom accessible du bouton, quand rien autour ne dit à quoi il sert. */
   label?: string;
+  /** Titre du panneau, au doigt. */
+  title?: string;
   /** Posé sur la page : s'ouvre vers le haut quand la place manque en bas, comme
       les menus de Ma liste (64 px = la navbar). Pas dans un panneau de réglages,
       qui rognerait le menu. */
   flip?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const touch = useTouchUI();
   const current = choices.find((c) => c.value === value) ?? choices[0];
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -168,7 +177,7 @@ export function Dropdown({
      restait ouvert jusqu'à ce qu'on rechoisisse. `mousedown` et pas `click` :
      le second arrive après que l'option a fait son travail. */
   useEffect(() => {
-    if (!open) return;
+    if (!open || touch) return;
     const outside = (e: MouseEvent) => {
       if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -181,7 +190,7 @@ export function Dropdown({
       document.removeEventListener("mousedown", outside);
       window.removeEventListener("keydown", esc);
     };
-  }, [open]);
+  }, [open, touch]);
 
   /* Le repere d'un choix : la pastille de sa liste, ou un COEUR pour les
      favoris. Les favoris ne sont pas une liste de plus — on n'y range pas, on y
@@ -251,50 +260,7 @@ export function Dropdown({
       }
     : undefined;
 
-  return (
-    <div ref={boxRef} className={`le-dd-field le-dd-compact ${className}`}>
-      <button
-        type="button"
-        className="le-dd-trigger"
-        style={tint}
-        aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {mark(current)}
-        <span className="le-dd-trigger-text">{current?.label}</span>
-        <svg
-          className={`le-dd-chevron ${open ? "open" : ""}`}
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.5}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </button>
-      {open ? (
-        /* Barre de défilement visible (`as-scroller`) et SECTIONS : quand un
-           choix change de `group`, un trait et son intitulé le séparent du
-           précédent (favoris | statuts | listes perso, 25/10/2026). Un menu
-           sans groupes (la rareté des badges) reste une seule colonne. */
-        <div
-          ref={
-            flip
-              ? (el) => {
-                  const field = el?.parentElement?.getBoundingClientRect();
-                  if (!el || !field) return;
-                  const h = el.offsetHeight + 12;
-                  el.classList.toggle("is-up", window.innerHeight - field.bottom < h && field.top - 64 >= h);
-                }
-              : undefined
-          }
-          className="le-dd-list as-scroller"
-          style={{ maxHeight: 360, overflowY: "auto" }}
-        >
-          {choices.map((c, i) => (
+  const rows = choices.map((c, i) => (
             <Fragment key={c.value}>
             {i > 0 && c.group !== choices[i - 1].group ? (
               <div className="mt-1 border-t border-white/[0.07] px-3 pb-0.5 pt-2">
@@ -338,7 +304,56 @@ export function Dropdown({
               ) : null}
             </button>
             </Fragment>
-          ))}
+          ));
+
+  return (
+    <div ref={boxRef} className={`le-dd-field le-dd-compact ${className}`}>
+      <button
+        type="button"
+        className="le-dd-trigger"
+        style={tint}
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {mark(current)}
+        <span className="le-dd-trigger-text">{current?.label}</span>
+        <svg
+          className={`le-dd-chevron ${open ? "open" : ""}`}
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {touch ? (
+        <Sheet open={open} onClose={() => setOpen(false)} title={label ?? title ?? current?.label ?? ""} contentClassName="as-dd-touch px-3 pb-4">
+          {rows}
+        </Sheet>
+      ) : open ? (
+        /* Barre de défilement visible (`as-scroller`) et SECTIONS : quand un
+           choix change de `group`, un trait et son intitulé le séparent du
+           précédent (favoris | statuts | listes perso, 25/10/2026). Un menu
+           sans groupes (la rareté des badges) reste une seule colonne. */
+        <div
+          ref={
+            flip
+              ? (el) => {
+                  const field = el?.parentElement?.getBoundingClientRect();
+                  if (!el || !field) return;
+                  const h = el.offsetHeight + 12;
+                  el.classList.toggle("is-up", window.innerHeight - field.bottom < h && field.top - 64 >= h);
+                }
+              : undefined
+          }
+          className="le-dd-list as-scroller"
+          style={{ maxHeight: 360, overflowY: "auto" }}
+        >
+          {rows}
         </div>
       ) : null}
     </div>
@@ -355,20 +370,24 @@ export function MultiDropdown({
   choices,
   onChange,
   className = "mt-1.5",
+  title,
 }: {
   values: string[];
   /** `group` / `groupLabel` : la section du menu où la ligne se range. */
   choices: { value: string; label: string; color?: string; group?: string; groupLabel?: string }[];
   onChange: (values: string[]) => void;
   className?: string;
+  /** Titre du panneau, au doigt. */
+  title?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const touch = useTouchUI();
   const boxRef = useRef<HTMLDivElement>(null);
   const picked = new Set(values);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || touch) return;
     const outside = (e: MouseEvent) => {
       if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -381,7 +400,7 @@ export function MultiDropdown({
       document.removeEventListener("mousedown", outside);
       window.removeEventListener("keydown", esc);
     };
-  }, [open]);
+  }, [open, touch]);
 
   /* L'ordre rangé est celui du menu, quel que soit l'ordre des clics : le bloc
      peint ses lignes dans cet ordre-là. */
@@ -419,44 +438,7 @@ export function MultiDropdown({
     </span>
   );
 
-  return (
-    <div ref={boxRef} className={`le-dd-field le-dd-compact ${className}`}>
-      <button
-        type="button"
-        className="le-dd-trigger outline-none focus-visible:ring-1 focus-visible:ring-action"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {/* Les pastilles des cochées, en grappe, à la place de la pastille unique. */}
-        <span className="flex shrink-0 items-center -space-x-1">
-          {shown.slice(0, 4).map((c) => (
-            <span
-              key={c.value}
-              className="le-dd-dot ring-1 ring-[#14161c]"
-              style={{ background: c.color || "rgba(255,255,255,0.25)" }}
-            />
-          ))}
-        </span>
-        <span className="le-dd-trigger-text">{summary}</span>
-        <svg
-          className={`le-dd-chevron ${open ? "open" : ""}`}
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.5}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </button>
-      {open ? (
-        /* DES SECTIONS, PAS UNE COLONNE (25/10/2026, Luc) : les statuts puis les
-           listes perso, chacune sous son intitulé. Aucun
-           fond de couleur sur les lignes cochées : la pastille porte la couleur
-           de la liste, la case dit si elle est cochée, et c'est assez. */
-        <div className="le-dd-list as-scroller px-1 py-1" style={{ maxHeight: 360, overflowY: "auto" }}>
-          {groups.map((g, gi) => {
+  const rows = groups.map((g, gi) => {
             return (
               <div key={g.id} className={gi ? "mt-1 border-t border-white/[0.07] pt-1" : ""}>
                 <div className="px-2.5 pb-0.5 pt-1.5">
@@ -522,7 +504,50 @@ export function MultiDropdown({
                 })}
               </div>
             );
-          })}
+          });
+
+  return (
+    <div ref={boxRef} className={`le-dd-field le-dd-compact ${className}`}>
+      <button
+        type="button"
+        className="le-dd-trigger outline-none focus-visible:ring-1 focus-visible:ring-action"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {/* Les pastilles des cochées, en grappe, à la place de la pastille unique. */}
+        <span className="flex shrink-0 items-center -space-x-1">
+          {shown.slice(0, 4).map((c) => (
+            <span
+              key={c.value}
+              className="le-dd-dot ring-1 ring-[#14161c]"
+              style={{ background: c.color || "rgba(255,255,255,0.25)" }}
+            />
+          ))}
+        </span>
+        <span className="le-dd-trigger-text">{summary}</span>
+        <svg
+          className={`le-dd-chevron ${open ? "open" : ""}`}
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {touch ? (
+        <Sheet open={open} onClose={() => setOpen(false)} title={title ?? summary} contentClassName="as-dd-touch px-3 pb-4">
+          {rows}
+        </Sheet>
+      ) : open ? (
+        /* DES SECTIONS, PAS UNE COLONNE (25/10/2026, Luc) : les statuts puis les
+           listes perso, chacune sous son intitulé. Aucun
+           fond de couleur sur les lignes cochées : la pastille porte la couleur
+           de la liste, la case dit si elle est cochée, et c'est assez. */
+        <div className="le-dd-list as-scroller px-1 py-1" style={{ maxHeight: 360, overflowY: "auto" }}>
+          {rows}
         </div>
       ) : null}
     </div>
@@ -531,13 +556,6 @@ export function MultiDropdown({
 
 /**
  * La plage de notes — le double curseur du panneau de tri de « Ma liste ».
- *
- * DEUX `<input type="range">` SUPERPOSÉS, pas un composant. C'est la façon
- * connue de faire un double curseur sans dépendance : les deux occupent la même
- * boîte, le rail visible est peint dessous, et chacun ne reçoit le pointeur que
- * sur sa poignée (`pointer-events: none` sur la piste, `auto` sur le pouce, cf.
- * `.as-range` dans globals.css). Sans cette règle, celui du dessus attraperait
- * tous les clics et la borne basse serait injoignable.
  *
  * Les deux bornes ne se croisent pas : chacune s'arrête au pas suivant l'autre,
  * plutôt que de les échanger en cours de glissement — un intervalle qui se
@@ -558,7 +576,6 @@ export function Range({
   to: number;
   onChange: (from: number, to: number) => void;
 }) {
-  const pct = (v: number) => ((v - min) / (max - min)) * 100;
   const show = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
   return (
@@ -567,30 +584,7 @@ export function Range({
         <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-karla text-[13px] font-bold text-white/80">
           {show(from)}
         </span>
-        <span className="as-range relative h-4 flex-1">
-          {/* Le rail, puis le segment retenu par-dessus. */}
-          <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.16]" />
-          <span
-            className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-            style={{ left: `${pct(from)}%`, right: `${100 - pct(to)}%` }}
-          />
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={from}
-            onChange={(e) => onChange(Math.min(Number(e.target.value), to), to)}
-          />
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={to}
-            onChange={(e) => onChange(from, Math.max(Number(e.target.value), from))}
-          />
-        </span>
+        <Plage min={min} max={max} step={step} from={from} to={to} onChange={onChange} />
         <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-karla text-[13px] font-bold text-white/80">
           {show(to)}
         </span>
@@ -599,111 +593,19 @@ export function Range({
   );
 }
 
-/**
- * Le curseur à UNE poignée (« Titres par ligne », 25/10/2026). Même rail, même
- * pouce et même pastille de valeur que la plage à deux poignées (`.as-range`) :
- * un seul `<input type="range">` dans la même boîte.
- */
-function Single({
-  min,
-  max,
-  value,
-  zeroLabel,
-  step = 1,
-  onChange,
-  label,
-}: {
-  min: number;
-  max: number;
-  value: number;
-  zeroLabel?: string;
-  step?: number;
-  input?: [number, number];
-  onChange: (v: number) => void;
-  label: string;
-}) {
-  /* La case peut dépasser le rail (« 2500 ») : le rail reste alors plein. */
-  const shown = Math.min(max, Math.max(min, value));
-  /* LE CURSEUR DU « FLOU » DU STUDIO, À L'IDENTIQUE (25/10/2026, Luc) : rail
-     fin, remplissage d'accent, une poignée, et le rail entier cliquable
-     (`pointerEvents: auto` en ligne, `.as-range` coupant les clics sinon). La
-     valeur s'affiche dans la pastille à droite du titre (cf. plus bas). */
-  return (
-    <span className="as-range relative mt-2.5 block h-4 w-full min-w-0">
-      <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/[0.14]" />
-      <span
-        className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-action"
-        style={{ width: `${((shown - min) / (max - min)) * 100}%` }}
-      />
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={shown}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ pointerEvents: "auto" }}
-        aria-label={label}
-        aria-valuetext={value === 0 && zeroLabel ? zeroLabel : String(value)}
-      />
-    </span>
-  );
-}
-
-/**
- * La valeur d'un curseur, TAPÉE (03/11/2026, Luc : « un slider avec une input
- * box »). Elle suit le curseur ; ce qu'on tape s'applique à Entrée ou en
- * quittant la case, ramené dans ses bornes. Une saisie vide ou invalide
- * revient à la valeur d'avant.
- */
-function NumberBox({
-  value,
-  bounds,
-  label,
-  onCommit,
-}: {
-  value: number;
-  bounds: [number, number];
-  label: string;
-  onCommit: (v: number) => void;
-}) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  const commit = () => {
-    const n = Math.round(Number(text));
-    if (!text.trim() || !Number.isFinite(n)) return setText(String(value));
-    const v = Math.min(bounds[1], Math.max(bounds[0], n));
-    setText(String(v));
-    if (v !== value) onCommit(v);
-  };
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      value={text}
-      aria-label={label}
-      onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, "").slice(0, 5))}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-      }}
-      className="w-16 shrink-0 rounded-md border border-white/10 bg-white/[0.07] px-1.5 py-0.5 text-right font-karla text-[12px] font-bold text-white outline-none transition-colors focus:border-action"
-    />
-  );
-}
-
-export default function WidgetSettings({ options, onOption, onClose }: Props) {
+export default function WidgetSettings({ options, onOption, onClose, bare }: Props) {
   const { t } = useTranslation();
 
   return (
     /* PAS d'`overflow-hidden` ici : le menu déroulant des listes s'ouvre en
        absolu sous son bouton et serait coupé au bord du panneau. Rien d'autre
        ne dépassait de toute façon. */
-    <div className="rounded-2xl border-2 border-[#2c2d36] as-menu-bg shadow-[0_18px_44px_rgba(0,0,0,0.6)]">
+    <div className={bare ? "as-widget-set" : "rounded-2xl border-2 border-[#2c2d36] as-menu-bg shadow-[0_18px_44px_rgba(0,0,0,0.6)]"}>
       {/* MÊMES BORDS QUE LES RÉGLAGES (02/11/2026, Luc) : px-5 = p-2 + px-3 du
           contenu, et la croix recule de 10 px : son icône fait 14 px dans un
           bouton de 28 (7 px) et le trait s'arrête 3 px avant le bord de
           l'icône ; il finit ainsi au bord droit des interrupteurs. */}
+      {bare ? null : (
       <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3">
         {/* « Paramètres du widget », et rien d'autre — pas le nom du bloc : le
             panneau s'ouvre SUR sa carte, dont l'en-tête porte déjà ce nom à
@@ -726,6 +628,7 @@ export default function WidgetSettings({ options, onOption, onClose }: Props) {
           </svg>
         </button>
       </div>
+      )}
 
       <div className="p-2">
         {options.length ? (
@@ -768,7 +671,7 @@ export default function WidgetSettings({ options, onOption, onClose }: Props) {
                 <div className="flex items-start justify-between gap-3">
                   <Label label={o.label} desc={o.desc} />
                   {o.single.input ? (
-                    <NumberBox
+                    <CaseNombre
                       value={o.single.value}
                       bounds={o.single.input}
                       label={o.label}
@@ -782,7 +685,7 @@ export default function WidgetSettings({ options, onOption, onClose }: Props) {
                     </span>
                   )}
                 </div>
-                <Single
+                <Curseur
                   {...o.single}
                   label={o.label}
                   onChange={(v) => onOption(o.key, String(v))}
@@ -792,6 +695,7 @@ export default function WidgetSettings({ options, onOption, onClose }: Props) {
               <div key={o.key} className={SECTION}>
                 <Label label={o.label} desc={o.desc} />
                 <MultiDropdown
+                  title={o.label}
                   values={o.values}
                   choices={o.multi}
                   onChange={(v) => onOption(o.key, JSON.stringify(v))}
@@ -809,6 +713,7 @@ export default function WidgetSettings({ options, onOption, onClose }: Props) {
                   />
                 ) : (
                   <Dropdown
+                    title={o.label}
                     value={o.value}
                     choices={o.choices}
                     onPick={(v) => onOption(o.key, v)}

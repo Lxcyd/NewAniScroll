@@ -146,6 +146,170 @@ const CASES = [
     max: 10,
   },
   {
+    /* One Piece : le pire cas. Avec `episode` avant `host` dans la cle, la saison
+       d'un lecteur lisait les lignes de tous (19/12/2026). */
+    name: "durees d'une saison sur un lecteur (episode_runtimes)",
+    db: "cache",
+    source: ["lib/db/episodeRuntimes.ts", "WHERE mal_id = ? AND lang = ? AND host = ?"],
+    sql: "SELECT episode, seconds FROM episode_runtimes WHERE mal_id = ? AND lang = ? AND host = ?",
+    args: [21, "vostfr", "megaplay"],
+    max: 2_000,
+  },
+  {
+    name: "minutages OP/ED d'une saison sur un lecteur (oped_host_skips)",
+    db: "cache",
+    source: ["lib/db/opedHostSkips.ts", "WHERE mal_id = ? AND lang = ? AND host = ? AND serve = 1"],
+    sql: "SELECT episode, op_start, op_end, ed_start, ed_end, duration, clock_offset FROM oped_host_skips WHERE mal_id = ? AND lang = ? AND host = ? AND serve = 1",
+    args: [21, "vostfr", "megaplay"],
+    max: 2_000,
+  },
+  {
+    name: "carte des lecteurs : verdicts (ep_hosts)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?"],
+    sql: "SELECT server, ok, ver, checked_at FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?",
+    args: [ONE, "sub", 1],
+    max: 50,
+  },
+  {
+    name: "episodes du jour en retard (retards.mjs), 1 titre",
+    db: "cache",
+    source: ["tools/veille-lecteurs/retards.mjs", "FROM json_each(?) j CROSS JOIN player_map p ON p.ani_id = json_extract(j.value, '$[0]')"],
+    sql: `SELECT p.slug, json_extract(v.episodes, '$."' || (CAST(json_extract(j.value, '$[1]') AS INTEGER) + p.ep_offset) || '"') l
+  FROM json_each(?) j CROSS JOIN player_map p ON p.ani_id = json_extract(j.value, '$[0]')
+  LEFT JOIN va_page v ON v.slug = p.slug
+ WHERE +p.source = 'voiranime' AND +p.status = 'verified'`,
+    args: [JSON.stringify([[ONE, 1]])],
+    max: 50,
+  },
+  {
+    name: "carte des lecteurs : fiche anime-sama sans VF",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "SUM(a.langue LIKE 'vf%') vf"],
+    sql: `SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`,
+    args: [ONE],
+    max: 100,
+  },
+  {
+    name: "carte des lecteurs : frembed (frembed_catalog)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "SELECT 1 FROM frembed_catalog WHERE anilist_id = ?"],
+    sql: "SELECT 1 FROM frembed_catalog WHERE anilist_id = ?",
+    args: [ONE],
+    max: 5,
+  },
+  {
+    name: "carte des lecteurs : adresses apprises (as_lien)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "CROSS JOIN as_lien l ON l.n = CAST(substr(json_extract(j.value, '$[0]')"],
+    sql: `SELECT l.n, l.u
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+  CROSS JOIN json_each(json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"')) j
+  CROSS JOIN as_lien l ON l.n = CAST(substr(json_extract(j.value, '$[0]'), instr(json_extract(j.value, '$[0]'), '/aslien/') + 8) AS INTEGER)
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'
+   AND json_extract(j.value, '$[1]') LIKE 'inconnu%'`,
+    args: [1, ONE],
+    max: 100,
+  },
+  {
+    name: "carte des lecteurs : adresse frembed (frembed_ep)",
+    db: "cache",
+    source: ["lib/db/frembedEp.ts", "FROM frembed_ep WHERE ani_id = ? AND ep = ? AND checked_at > ?"],
+    sql: "SELECT server, data, checked_at FROM frembed_ep WHERE ani_id = ? AND ep = ? AND checked_at > ?",
+    args: [ONE, 1, 0],
+    max: 5,
+  },
+  {
+    name: "carte des lecteurs : anime-sama (as_panneau)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "a.langue = p.lang"],
+    sql: `SELECT p.lang, p.ep_offset off, p.note, p.season_dir dir, a.slug, a.anilist_fiche fiche, a.nb_ep,
+       json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"') l
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`,
+    args: [1, ONE],
+    max: 50,
+  },
+  {
+    name: "carte des lecteurs : voir-anime (va_page)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "CROSS JOIN va_page v ON v.slug = p.slug"],
+    sql: `SELECT p.lang, p.ep_offset off, p.note, v.slug,
+       json_extract(v.episodes, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"') l
+  FROM player_map p CROSS JOIN va_page v ON v.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified'`,
+    args: [1, ONE],
+    max: 50,
+  },
+  {
+    name: "langues d'un anime (fiche) : anime-sama VF",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "+p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'"],
+    sql: `SELECT p.ep_offset off, p.season_dir dir, a.langue, a.liens
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'`,
+    args: [ONE],
+    max: 50,
+  },
+  {
+    name: "langues d'un anime (fiche) : voir-anime",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT p.lang, p.ep_offset off, v.episodes"],
+    sql: `SELECT p.lang, p.ep_offset off, v.episodes
+  FROM player_map p CROSS JOIN va_page v ON v.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'voiranime' AND +p.status = 'verified'`,
+    args: [ONE],
+    max: 50,
+  },
+  {
+    name: "langues d'un anime (recherche) : anime-sama, VF et VOSTFR",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SUM(a.langue = 'vostfr' AND a.dossier = p.season_dir AND a.nb_ep > 0) vo"],
+    sql: `SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf,
+       SUM(a.langue = 'vostfr' AND a.dossier = p.season_dir AND a.nb_ep > 0) vo
+  FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug
+ WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`,
+    args: [ONE],
+    max: 100,
+  },
+  {
+    // One Piece : le plus long, une ligne par episode.
+    name: "langues d'un anime (fiche) : anizone, tous les episodes",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT ep, json_extract(data, '$.son') son FROM anizone_ep"],
+    sql: `SELECT ep, json_extract(data, '$.son') son FROM anizone_ep
+ WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?)`,
+    args: [21],
+    max: 2_500,
+  },
+  {
+    name: "langues d'un anime (fiche) : durees relevees",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT lang, host, episode, seconds FROM episode_runtimes WHERE mal_id = ?"],
+    sql: "SELECT lang, host, episode, seconds FROM episode_runtimes WHERE mal_id = ? AND lang IN ('vostfr', 'vf')",
+    args: [21],
+    max: 12_000,
+  },
+  {
+    name: "langues d'un anime (fiche) : frembed",
+    db: "cache",
+    source: ["lib/db/languesAnime.ts", "SELECT ep, data FROM frembed_ep WHERE ani_id = ? AND +server = 'frembed'"],
+    sql: "SELECT ep, data FROM frembed_ep WHERE ani_id = ? AND +server = 'frembed'",
+    args: [21],
+    max: 2_500,
+  },
+  {
+    name: "carte des lecteurs : anizone (anizone_ep)",
+    db: "cache",
+    source: ["lib/db/carteLecteurs.ts", "(SELECT slug FROM anizone_map WHERE ani_id = ?)"],
+    sql: `SELECT data, checked_at FROM anizone_ep
+ WHERE slug = (SELECT slug FROM anizone_map WHERE ani_id = ?) AND ep = ?`,
+    args: [ONE, 1],
+    max: 50,
+  },
+  {
     name: "episode anizone range (lisEpisode)",
     db: "cache",
     source: ["lib/anizone/core.mjs", "FROM anizone_ep WHERE slug = ? AND ep = ?"],
@@ -268,8 +432,8 @@ const CASES = [
   {
     name: "page voir-anime ancree sur un anime (va_page par ancre)",
     db: "cache",
-    source: ["lib/db/vaPage.ts", "FROM va_page WHERE anilist = ? AND langue = ? LIMIT 2"],
-    sql: "SELECT slug FROM va_page WHERE anilist = ? AND langue = ? LIMIT 2",
+    source: ["lib/db/vaPage.ts", "FROM va_page WHERE anilist = ? AND langue = ? LIMIT 6"],
+    sql: "SELECT slug, num_min, num_max, nb_ep FROM va_page WHERE anilist = ? AND langue = ? LIMIT 6",
     args: [21, "vostfr"],
     max: 5,
   },
@@ -308,6 +472,16 @@ const CASES = [
     sql: "SELECT payload FROM user_data WHERE user_id = ? AND kind = ?",
     args: ["query-cost", "anilist_feed"],
     max: 5,
+  },
+  {
+    /* Lue a CHAQUE lecture de session cote serveur (25/12/2026) : une page, un appel du compte. */
+    name: "l'appareil est-il toujours connecte (etatSession)",
+    db: "users",
+    optional: true,
+    source: ["lib/auth/sessions.ts", "SELECT user_id, seen_at, confirmed_at, revoked_at FROM sessions WHERE id = ?"],
+    sql: "SELECT user_id, seen_at, confirmed_at, revoked_at FROM sessions WHERE id = ?",
+    args: ["query-cost"],
+    max: 2,
   },
   {
     /* Les amis d'un compte (onglet Amis, bouton du profil, 03/11/2026). La
@@ -398,6 +572,29 @@ const CASES = [
     args: ["zzzqc", "zzzqc\uffff"],
     max: 20,
   },
+  {
+    /* La cloche, a chaque synchro : seulement ce qui a bouge. Le compte qui a la
+       plus grosse boite, tout deja lu : le cas de presque toutes les lectures. */
+    name: "cloche, rien de neuf (lisBoite)",
+    db: "notifs",
+    optional: true,
+    source: ["lib/db/boite.ts", "FROM boite WHERE user_id = ? AND maj > ? LIMIT 400"],
+    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, pousse_le, maj FROM boite
+          WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND maj > ? LIMIT 400`,
+    args: [Date.now()],
+    max: 10,
+  },
+  {
+    /* Un appareil neuf : toute la boite, bornee a 200 lignes par le menage. */
+    name: "cloche, appareil neuf (lisBoite)",
+    db: "notifs",
+    optional: true,
+    source: ["lib/db/boite.ts", "const GARDE_MAX = 200;"],
+    sql: `SELECT cle, genre, donnees, cree_le, lu_le, retire_le, pousse_le, maj FROM boite
+          WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND maj > ? LIMIT 400`,
+    args: [0],
+    max: 450,
+  },
 ];
 
 let failed = 0;
@@ -424,6 +621,11 @@ for (const c of CASES) {
     if (!ok) failed++;
     console.log(`${ok ? "✓" : "✗"} ${c.name} — ${fmt(rowsRead)} lignes lues (plafond ${fmt(c.max)})`);
   } catch (e) {
+    /* Table creee par le site au premier appel : pas encore la au tout premier push. */
+    if (c.optional && /no such table/i.test(e.message)) {
+      console.log(`- ${c.name} — table pas encore creee, non mesuré`);
+      continue;
+    }
     console.log(`✗ ${c.name} — erreur : ${e.message}`);
     failed++;
   }

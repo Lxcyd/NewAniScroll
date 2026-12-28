@@ -4,11 +4,168 @@
  * REGLE : chaque regle de ce fichier vit sous une media query qui exclut le PC
  * (largeur < 1024 px, ou pointeur tactile). Le PC ne doit pas changer d'un
  * pixel — c'est verifie a chaque etape par tools/browser-check/compare-captures.mjs
- * contre des captures de reference. Voir docs/MOBILE-PLAN.md.
+ * contre des captures de reference. Voir docs/mobile/README.md.
  *
  * Fichier separe de globals.css (4300 lignes, tres remanie sur dev) pour que la
  * fusion de la branche mobile ne se batte pas avec lui.
  */
+
+/* ── LA HAUTEUR DE LA BARRE DU HAUT, ENCOCHE COMPRISE ──────────────────────
+   Ouvert depuis l'ecran d'accueil, le site passe sous l'encoche et la barre du
+   haut grandit : 64 px dans un onglet, 103 a 115 sur iPhone. Tout ce qui se
+   cale dessous utilise ces deux variables, JAMAIS 64 px en dur
+   (tools/checks/check-mobile.mjs) :
+     --as-nav-h      la hauteur entiere ;
+     --as-nav-extra  ce qu'elle depasse de 64 px (0 sur PC et en onglet).
+   La page entiere descend de --as-nav-extra : une page ecrite pour une barre de
+   64 px reste juste sans rien faire. Celle dont l'IMAGE doit monter jusqu'en
+   haut de l'ecran porte `as-bleed`, et decale elle-meme son texte.
+
+   SOUS 1024 px IL N'Y A PLUS DE BARRE DU HAUT (23/12/2026) : --as-nav-h ne vaut
+   plus que l'encoche, et --as-nav-extra devient NEGATIF. Les pages, ecrites pour
+   64 px de barre, remontent d'autant (marge, une marge interne ne peut pas etre
+   negative). Une tablette couchee (>= 1024 px) garde la barre. */
+:root {
+  --as-nav-extra: 0px;
+  --as-nav-h: 64px;
+  /* La barre d'onglets du bas, zone sure comprise. */
+  /* Le trait de l'iPhone occupe 13 px des 34 de la zone sure : les icones
+     descendent jusqu'a lui (24/12/2026, Luc). */
+  --as-tab-bas: max(0px, env(safe-area-inset-bottom, 0px) - 26px);
+  --as-tab-h: calc(56px + var(--as-tab-bas));
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  :root {
+    --as-nav-extra: max(0px, env(safe-area-inset-top, 0px) - 8px);
+    --as-nav-h: calc(64px + var(--as-nav-extra));
+  }
+  html {
+    scroll-padding-top: var(--as-nav-extra);
+  }
+  #__next,
+  .as-route-skeleton {
+    padding-top: var(--as-nav-extra);
+  }
+  /* Opaque des sa premiere image : le fondu retardait la reponse a l'appui. */
+  .as-route-skeleton {
+    animation: none;
+  }
+  #__next .as-bleed {
+    margin-top: calc(-1 * var(--as-nav-extra));
+  }
+}
+@media (max-width: 1023px) {
+  :root {
+    --as-nav-h: env(safe-area-inset-top, 0px);
+    --as-nav-extra: calc(env(safe-area-inset-top, 0px) - 64px);
+  }
+  html {
+    scroll-padding-top: var(--as-nav-h);
+  }
+  #__next,
+  .as-route-skeleton {
+    padding-top: 0;
+    margin-top: var(--as-nav-extra);
+  }
+  /* L'heure et la batterie restent lisibles sur ce qui defile dessous. */
+  .as-haut-voile {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 890;
+    height: calc(env(safe-area-inset-top, 0px) * 1.25);
+    pointer-events: none;
+    background: linear-gradient(180deg, rgb(8 9 12 / 0.72), rgb(8 9 12 / 0.5) 60%, transparent);
+  }
+  /* Retour d'une page secondaire : dans le flux, il defile avec elle et pousse
+     son titre. 64 px = la barre que la page croit avoir. */
+  .as-sous-page {
+    position: relative;
+    z-index: 5;
+    height: 44px;
+  }
+  .as-sous-page > button {
+    position: absolute;
+    top: 68px;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.07);
+    color: #fff;
+  }
+  .as-sous-page-nu {
+    height: 0;
+    z-index: 30;
+  }
+  .as-sous-page-nu > button {
+    background: rgb(12 13 16 / 0.6);
+  }
+  .as-sous-page > h1 {
+    position: absolute;
+    top: 68px;
+    left: calc(max(12px, env(safe-area-inset-left, 0px)) + 56px);
+    font: 700 26px/44px var(--font-outfit, Outfit), sans-serif;
+  }
+}
+
+/* Telephone couche : l'encoche est sur le cote. La page se range entre les deux
+   zones sures (`w-screen` compte l'ecran entier, encoche comprise). */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #__next,
+  .as-fiche-sheet {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  #__next .w-screen,
+  .as-fiche-sheet .w-screen {
+    width: 100%;
+  }
+  /* Les images, elles, vont d'un bord a l'autre de l'ecran. */
+  .as-bord-a-bord:not(.as-bord-a-bord .as-bord-a-bord) {
+    width: auto;
+    margin-inline: calc(-1 * env(safe-area-inset-left, 0px)) calc(-1 * env(safe-area-inset-right, 0px));
+  }
+  .as-bord-a-bord .as-bord-texte {
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+  .as-coupe-bord {
+    overflow-x: visible !important;
+  }
+  .as-bord-a-bord .as-hero-tools {
+    margin-right: env(safe-area-inset-right, 0px);
+  }
+  .as-bord-a-bord > .as-bord-dedans {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  /* 460 px de haut au moins, sur 390 d'ecran : les boutons passaient dessous. */
+  .as-hero-box {
+    height: calc(100dvh - var(--as-tab-h) - 24px);
+    min-height: 0;
+  }
+  /* Barre d'onglets compacte : icone et nom cote a cote. */
+  :root {
+    --as-tab-h: calc(44px + min(env(safe-area-inset-bottom, 0px), 10px));
+  }
+  .as-tabbar {
+    padding-bottom: min(env(safe-area-inset-bottom, 0px), 10px) !important;
+  }
+  .as-tabbar > ul {
+    height: 43px;
+    max-width: 680px;
+  }
+  .as-tabbar .as-tab {
+    flex-direction: row;
+    gap: 7px;
+  }
+  .as-settings-bar,
+  .as-fixed-head {
+    padding-left: max(1rem, env(safe-area-inset-left)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right)) !important;
+  }
+}
 
 /* ── Barre d'onglets du bas (components/shared/MobileNav.tsx) ─────────────
    La page garde sa fin visible : on lui ajoute en bas la hauteur de la barre
@@ -28,7 +185,7 @@
      visionnage) : cale sur la largeur, un 16:9 de 844 px faisait 475 de haut
      pour 390 d'ecran. 72 px = la barre du haut et un peu d'air. */
   #primary > :first-child {
-    width: min(100%, calc((100dvh - 72px) * 16 / 9)) !important;
+    width: min(100%, calc((100dvh - 8px - var(--as-nav-h)) * 16 / 9)) !important;
     margin-inline: auto;
   }
 }
@@ -43,11 +200,11 @@
 }
 @media (max-width: 1023px) {
   body.has-tabbar {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    padding-bottom: var(--as-tab-h);
   }
   /* Les boutons flottants (retour en haut, etc.) remontent au-dessus d'elle. */
   body.has-tabbar .as-above-tabbar {
-    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(16px + var(--as-tab-h)) !important;
   }
 }
 
@@ -59,16 +216,17 @@
    Les styles du composant sont en ligne, d'ou les !important. */
 @media (max-width: 767px) {
   /* Le plein ecran est porte dans <body>, hors de `.tokens` (styles.module.css
-     de la fiche) : ses puces perdaient bordure et fond. Memes valeurs. */
+     de la fiche) : ses puces perdaient bordure et fond. Memes valeurs que
+     `.fiche`. */
   .as-graph-overlay {
-    --bg-2: #161924;
-    --bg-3: #1d2030;
-    --line: #252938;
-    --line-2: #2f3447;
-    --txt-0: #f4f5f8;
-    --txt-1: #c4c8d4;
-    --txt-2: #8a8fa3;
-    --txt-3: #5e6478;
+    --bg-2: #18181f;
+    --bg-3: #212129;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-2: rgba(255, 255, 255, 0.18);
+    --txt-0: #ffffff;
+    --txt-1: #d1d5db;
+    --txt-2: #9ca3af;
+    --txt-3: #6b7280;
   }
   .as-graph-header {
     flex-wrap: wrap !important;
@@ -78,26 +236,25 @@
   .as-graph-header-open {
     padding: max(12px, env(safe-area-inset-top)) 12px 12px !important;
   }
+  .as-graph-tools {
+    order: 1;
+  }
   .as-graph-title {
     order: 1;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     white-space: normal !important;
   }
   .as-graph-close {
+    display: grid !important;
+    place-items: center;
+    padding: 0 !important;
     order: 2;
     width: 40px !important;
     height: 40px !important;
   }
-  .as-graph-filters {
-    order: 3;
-    flex: 1 1 100% !important;
-    justify-content: flex-start !important;
-  }
-  .as-graph-filters button {
-    min-height: 34px;
-  }
   .as-graph-search {
+    order: 3;
     flex: 1 1 100%;
     margin-right: 0 !important;
     min-height: 38px;
@@ -156,7 +313,26 @@
     font-size: 13px !important;
   }
 }
+/* Couche, l'iPhone remonte les commandes au-dessus de sa barre : le bouton aussi. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .as-skip-stack[data-controls="on"] {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
 
+/* Un appui long ne selectionne rien : sur une affiche non selectionnable, iOS prenait
+   le texte voisin, toute la page en bleu (24/12/2026, Luc). Restent selectionnables les
+   champs et les textes qu'on peut vouloir copier. */
+@media (hover: none) and (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :is(input, textarea, [contenteditable="true"], [data-copiable]) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
 /* ── Apercu a l'appui long (HoverPreviewProvider, `touchMode`) ─────────────
    L'appui long d'une jaquette ouvre notre apercu, pas le menu natif « ouvrir
    le lien / enregistrer l'image » d'iOS, ni une selection de texte. */
@@ -174,7 +350,44 @@
    W < 768 && H > W) : profil en haut, menu ouvert dessous, barre des reglages
    en bas. Les conteneurs du studio sont places en classes Tailwind qui lisent
    les variables du bureau ; ici on les recale sur la pile. */
-@media (max-width: 767px) and (orientation: portrait) {
+@media (max-width: 1023px) and (orientation: portrait) {
+  /* Agrandi par sa poignee, ou pousse par le clavier. */
+  .as-scene-ui-left[data-tall],
+  .as-scene-ui-left[data-kb] {
+    top: var(--as-scene-top) !important;
+  }
+  /* Tire au doigt (lib/mobile/useTiroir) : grand d'un coup, glisse par `transform`, coupe en bas. */
+  .as-scene-ui-left[data-tire] {
+    top: var(--as-scene-top) !important;
+    clip-path: inset(-60px 0 0 0 round 0 0 16px 16px);
+  }
+  .as-scene-ui-left[data-tire] > * {
+    will-change: transform;
+  }
+  .as-scene-ui-left[data-range]:not([data-tire], [data-kb]) {
+    top: calc(100% - var(--as-scene-menu-bottom) - var(--as-tiroir-tete, 74px)) !important;
+  }
+  /* Menu range : le profil prend la place. */
+  html[data-studio-range] {
+    --as-scene-frame-bottom: calc(var(--as-scene-H) - var(--as-scene-menu-bottom) - 84px) !important;
+    --as-scene-dock-h: calc((var(--as-scene-H) - var(--as-scene-menu-bottom) - 84px - var(--as-scene-top)) / var(--as-scene-zoom)) !important;
+  }
+  .as-scene-ui-left[data-kb] {
+    bottom: calc(var(--as-studio-kb, 0px) + 8px) !important;
+    z-index: 40;
+  }
+  /* Badges : les places et la grille defilent ensemble, la grille n'avait
+     presque plus de hauteur. */
+  .as-badge-picker,
+  .as-badge-picker > section {
+    flex: none;
+  }
+  .as-badge-picker .as-scroller {
+    overflow: visible;
+  }
+  .as-badge-picker .h-28 {
+    height: 6rem;
+  }
   /* Le menu ouvert : sous le profil, au-dessus de la barre. */
   .as-scene-ui-left {
     top: var(--as-scene-menu-top) !important;
@@ -207,6 +420,63 @@
     padding-top: env(safe-area-inset-top);
   }
 }
+/* Couche (telephone) : la barre garde la geometrie du bureau, ses cases
+   defilent. */
+@media (max-width: 1023px) and (orientation: landscape) {
+  .as-scene-menus {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .as-scene-menus > .as-scene-box:not(.flex-none) {
+    flex: 0 0 auto;
+    min-width: 132px;
+  }
+}
+@media (max-height: 500px) and (max-width: 1023px) {
+  /* La colonne est etroite : la phrase debordait de sa carte. */
+  .as-layout-hint {
+    display: none;
+  }
+}
+/* Telephone : le cadrage de l'avatar tient sur une rangee (l'image a gauche, la
+   consigne et le zoom a droite), sinon la liste des personnages disparait. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .as-crop {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 4px;
+    align-content: center;
+    padding-block: 6px;
+  }
+  .as-crop-view {
+    display: contents;
+  }
+  .as-crop-view > div {
+    zoom: 0.58;
+    grid-row: span 2;
+  }
+  .as-crop-view > span {
+    align-self: end;
+    text-align: left;
+    font-size: 12.5px;
+  }
+  .as-crop > div:last-child {
+    align-self: center;
+  }
+  .as-crop label,
+  .as-crop-pct {
+    display: none;
+  }
+  /* « Recentrer » garde sa fleche : son texte mangeait le curseur. */
+  .as-crop > div:last-child button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+}
 
 /* L'appui long qui attrape un widget (WidgetGrid, `touchArm`) ne doit ni
    selectionner son texte ni ouvrir le menu natif. */
@@ -221,9 +491,9 @@
 /* ── Profil : la bande du haut (ProfileHero, `.as-hero-band-slim`) ─────────
    170 px au plancher, et l'identite (avatar 6 rem, nom, mention) posee en bas
    en mesure ~150 : son haut passait sous la barre du site (64 px). */
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   :root {
-    --as-hero-slim: clamp(240px, 21vw, 46vh);
+    --as-hero-slim: calc(clamp(240px, 21vw, 46vh) + var(--as-nav-extra));
   }
 }
 
@@ -248,16 +518,9 @@
 /* ── Barre du haut ────────────────────────────────────────────────────────
    Zones sures : en mode application (ajoutee a l'ecran d'accueil) la barre
    passe sous l'encoche. En navigateur ces valeurs valent 0. */
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (pointer: coarse) {
   .as-navbar {
-    padding-top: max(0.5rem, env(safe-area-inset-top));
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-  }
-  /* Cibles tactiles : 40 px minimum pour les icones de la barre. */
-  .as-navbar .nav-chrome {
-    min-width: 40px;
-    min-height: 40px;
+    padding-top: calc(0.5rem + var(--as-nav-extra));
   }
 }
 
@@ -286,5 +549,2731 @@
     width: 177.778% !important;
     height: 100% !important;
     transform: none !important;
+  }
+}
+
+/* ── Le panneau qui monte du bas (components/mobile/Sheet.tsx) ─────────────
+   Ne se monte qu'au doigt ou sur un ecran etroit, donc hors media query. Aucun
+   flou : le voile est une simple teinte. La jupe (::after) prolonge le fond sous
+   l'ecran, pour que le rebond vers le haut ne decouvre pas la page. */
+.as-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10005; /* au-dessus du studio (10003-10004) */
+  overscroll-behavior: contain;
+}
+/* `garde` : ferme mais deja dessine. Un autre nom, pour que rien ne le prenne pour une fenetre ouverte. */
+.as-sheet-garde {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+}
+.as-sheet-root:not([data-open]) {
+  pointer-events: none;
+}
+.as-sheet-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  opacity: 0;
+}
+.as-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--as-kb, 0px);
+  margin-inline: auto;
+  max-width: 640px;
+  max-height: min(var(--as-sheet-max, 92dvh), calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--as-kb, 0px)));
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  background: #17171f;
+  color: #fff;
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.09);
+  outline: none;
+  will-change: transform;
+}
+.as-sheet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 120px;
+  background: inherit;
+}
+.as-sheet-handle {
+  display: grid;
+  place-items: center;
+  height: 24px;
+}
+.as-sheet-handle::before {
+  content: "";
+  width: 38px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.26);
+}
+.as-sheet-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  /* Vertical `none` et non `contain` : sinon Safari fait rebondir le contenu
+     seul, sur un fond immobile. Le panneau suit le doigt (Sheet.tsx). */
+  overscroll-behavior: contain none;
+  -webkit-overflow-scrolling: touch;
+}
+.as-sheet .overflow-y-auto,
+.as-sheet .overflow-y-scroll {
+  overscroll-behavior-y: none;
+}
+.as-sheet > :last-child {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.as-sheet-root[data-keyboard] .as-sheet > :last-child {
+  padding-bottom: 16px;
+}
+/* `underKeyboard` : le panneau garde sa hauteur et passe sous le clavier. */
+.as-sheet-root[data-under] .as-sheet {
+  bottom: 0;
+  max-height: min(var(--as-sheet-max, 92dvh), calc(100dvh - max(16px, env(safe-area-inset-top))));
+}
+.as-sheet-footer {
+  flex: none;
+  padding: 12px 16px 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+/* En dessous de 16 px, Safari zoome la page a la saisie. */
+.as-sheet :is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, select) {
+  font-size: 16px;
+}
+
+/* Le flou de ce qui est derriere se recalcule a chaque image : c'est lui qui fait
+   ramer l'iPhone. Les petites pastilles (fleches, boutons ronds) ont deja un fond
+   sombre a 60 % : sans flou, elles se lisent pareil. */
+@media (pointer: coarse) {
+  .backdrop-blur,
+  .backdrop-blur-sm,
+  .backdrop-blur-md {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* Voile de la notification de badge : les anneaux de flou deviennent une
+     teinte fondue. Le texte garde son contour et ses halos. */
+  .as-ach-blur > span:not(.c1) {
+    display: none;
+  }
+  .as-ach-blur {
+    inset: 8px 0 8px 14px;
+    width: auto;
+    height: auto;
+    transform: none;
+  }
+  /* Une plaque : sans flou, le texte se melangeait a celui de la page. */
+  .as-ach-blur .c1 {
+    border-radius: 22px;
+    clip-path: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(18 19 27 / 0.96);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 34px rgb(0 0 0 / 0.5);
+  }
+}
+
+.as-sheet-fill {
+  height: 100dvh;
+}
+/* Recherche (23/12/2026, Luc : « ca superpose ») : trois etages separes, poses
+   sur le panneau. La saisie, le choix Anime / Manga, puis les resultats, seuls a
+   defiler. L'ordre du code reste celui du PC. */
+.as-search-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.as-pal {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.as-pal-corps {
+  display: contents;
+}
+.as-pal-saisie {
+  order: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 50px;
+  padding-inline: 16px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+}
+.as-pal-saisie button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  place-items: center;
+}
+.as-pal-choix {
+  order: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+.as-pal-choix label {
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+}
+.as-pal-liste {
+  order: 3;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-inline: -12px;
+  padding: 2px 12px 4px;
+}
+/* Clavier ouvert : la liste passe dessous, sa fin remonte au-dessus. */
+[data-keyboard] .as-pal-liste {
+  padding-bottom: calc(var(--as-kb, 0px) + 4px);
+}
+
+/* Editeur de liste dans le panneau : le contenu garde ses styles
+   (styles/listEditor.css). Le flou de sa banniere reste : c'est un `filter` sur
+   une image fixe, calcule une seule fois, pas un `backdrop-filter`. */
+.list-editor-sheet {
+  overflow-x: hidden;
+  border-radius: 22px 22px 0 0;
+}
+/* La banniere descend derriere « Statut » et s'y efface (23/12/2026, Luc : comme
+   son autre site), au lieu de finir avec l'en-tete. */
+.list-editor-sheet .list-editor-header {
+  overflow: visible;
+  padding-top: 10px;
+}
+.list-editor-sheet .list-editor-header::after {
+  display: none;
+}
+.list-editor-sheet .list-editor-banner {
+  inset: 0 0 -64px;
+  filter: brightness(0.6) blur(5px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(#000 0%, rgb(0 0 0 / 0.92) 25%, rgb(0 0 0 / 0.68) 45%, rgb(0 0 0 / 0.36) 65%, rgb(0 0 0 / 0.12) 83%, transparent 100%);
+  mask-image: linear-gradient(#000 0%, rgb(0 0 0 / 0.92) 25%, rgb(0 0 0 / 0.68) 45%, rgb(0 0 0 / 0.36) 65%, rgb(0 0 0 / 0.12) 83%, transparent 100%);
+}
+.list-editor-sheet .list-editor-body {
+  position: relative;
+}
+/* `listEditor.css` passe avant les styles de base de Tailwind, qui rendent le fond
+   de tout bouton transparent : ici un selecteur plus fort. */
+.list-editor-sheet .le-dd-trigger,
+.list-editor-sheet .le-custom-chip:not(.on) {
+  background-color: rgb(255 255 255 / 0.05);
+}
+.list-editor-sheet .list-editor-fav-btn:not(.is-fav) {
+  background-color: rgb(255 255 255 / 0.12);
+}
+.list-editor-sheet .le-delete-btn {
+  background-color: rgb(239 68 68 / 0.08);
+}
+.list-editor-sheet .list-editor-label {
+  font-size: 11px;
+}
+.list-editor-sheet .list-editor-body {
+  overflow: visible;
+}
+.list-editor-sheet .le-score-step-btn,
+.list-editor-sheet .list-editor-save-btn,
+.list-editor-sheet .list-editor-fav-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.list-editor-sheet :is(.le-score-bar-click, .list-editor-ep-bar) {
+  height: 12px;
+  margin-block: 8px;
+}
+.list-editor-sheet .list-editor-checkbox-row {
+  min-height: 44px;
+}
+/* « Masquer » et « Prive » cote a cote (26/12/2026, Luc). */
+.list-editor-sheet .list-editor-custom-lists {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  padding-top: 0;
+}
+
+/* Contenu qui gere sa propre zone defilante : l'en-tete et les filtres restent,
+   seule la liste (`.as-scroller`) bouge. */
+.as-sheet-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.as-sheet-column > .as-scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+/* ── Graphe des relations, au doigt ─────────────────────────────────────── */
+.as-graph-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.as-graph-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #252938);
+  background: var(--bg-2, #161924);
+  color: var(--txt-1, #c4c8d4);
+  font-size: 13px;
+  font-weight: 600;
+}
+.as-graph-filter-btn[data-on] {
+  border-color: var(--brand-primary, #ff3b5c);
+  color: var(--brand-primary, #ff3b5c);
+}
+@media (pointer: coarse) {
+  .as-graph-close {
+    flex: 0 0 44px;
+    width: 44px !important;
+    height: 44px !important;
+  }
+  /* Le graphe se lit de haut en bas : ses boutons aussi (23/12/2026, Luc). */
+  .as-graph-controls {
+    flex-direction: column;
+  }
+  /* Le plein ecran reste en bas, a sa place ; « revenir au depart » juste au-dessus,
+     puis les deux zooms (24/12/2026, Luc). */
+  .as-graph-controls [data-plein] {
+    order: 2;
+  }
+  .as-graph-controls [data-depart] {
+    order: 1;
+  }
+  .as-graph-controls button:not([data-plein]) {
+    --rang: 0;
+    transform-origin: 50% 100%;
+    animation: as-graph-sort 0.32s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rang) * 45ms) both;
+  }
+  .as-graph-controls button:nth-child(2) {
+    --rang: 1;
+  }
+  .as-graph-controls button:nth-child(1) {
+    --rang: 2;
+  }
+  .as-graph-controls button {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 10px !important;
+  }
+  /* Dans la page : un cadre discret, eclaire des qu'on se sert du graphe. Avant,
+     seul le plein ecran se montre (24/12/2026, Luc). */
+  .as-graph-embed .as-graph-controls {
+    right: 8px !important;
+    bottom: 8px !important;
+    gap: 5px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  .as-graph-embed .as-graph-controls button {
+    position: relative;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 9px !important;
+    animation: as-menu-veil 0.18s ease-out;
+  }
+  .as-graph-embed .as-graph-controls [data-plein]::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  /* Leur place reste reservee : elle laisse passer le doigt. */
+  .as-graph-embed .as-graph-controls {
+    pointer-events: none;
+  }
+  .as-graph-embed .as-graph-controls button {
+    pointer-events: auto;
+  }
+  /* Le menu se deroule depuis le bouton du bas, et y rentre : rien ne se demonte. */
+  .as-graph-embed .as-graph-controls button:not([data-plein]) {
+    animation: none;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rang) * 45ms), opacity 0.2s ease-out calc(var(--rang) * 45ms);
+  }
+  .as-graph-embed > .as-graph-plateau:not([data-pris]) .as-graph-controls button:not([data-plein]) {
+    opacity: 0;
+    transform: translateY(calc((var(--rang) + 1) * 41px)) scale(0.6);
+    pointer-events: none;
+    transition-delay: calc((2 - var(--rang)) * 25ms);
+  }
+  .as-graph-embed {
+    transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out;
+  }
+  .as-graph-embed:has(> [data-pris]) {
+    border-color: rgb(255 255 255 / 0.42) !important;
+    box-shadow: 0 0 0 3px rgb(255 255 255 / 0.07);
+  }
+  .as-graph-meta {
+    font-size: 10.5px !important;
+  }
+  /* « Masquer cette carte » : une vraie cible en plein ecran. Dans la page, le
+     pouce qui fait defiler la toucherait. */
+  .as-graph-embed .as-graph-hide {
+    display: none !important;
+  }
+  .as-graph-hide {
+    top: 0 !important;
+    right: 0 !important;
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .as-graph-overlay {
+    animation: asGraphIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .as-graph-overlay .as-graph-controls {
+    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@keyframes as-graph-sort {
+  from {
+    opacity: 0;
+    transform: translateY(calc((var(--rang) + 1) * 50px)) scale(0.6);
+  }
+}
+@keyframes asGraphIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-graph-overlay {
+    animation: none !important;
+  }
+}
+
+/* ── Visionneuse d'images (components/mobile/ImageViewer.tsx) ───────────── */
+.as-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  color: #fff;
+  overscroll-behavior: contain;
+  animation: asGraphIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-viewer-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.as-viewer-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.as-viewer-strip::-webkit-scrollbar {
+  display: none;
+}
+.as-viewer-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.as-viewer-slide img {
+  max-width: 100vw;
+  max-height: 100dvh;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.as-viewer-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(8px, env(safe-area-inset-top)) 10px 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  pointer-events: none;
+}
+.as-viewer-bar button {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(20 20 26 / 0.72);
+}
+
+/* ── Fiche anime, au doigt ──────────────────────────────────────────────── */
+/* Tiree vers le bas : la feuille se reduit a l'ecran (elle fait des milliers de
+   pixels de haut, tout deplacer saccadait) et s'arrondit, sans perdre en largeur. Un
+   element `fixed` se cale alors sur elle : la barre du bas garde sa place. */
+:is(.as-fiche-sheet, [data-fiche-page])[data-pulled] {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow: clip;
+  border-radius: calc(var(--as-tire, 0) * 34px);
+  will-change: transform;
+}
+/* Relachee : les coins reviennent avec le ressort. */
+:is(.as-fiche-sheet, [data-fiche-page])[data-pulled="lache"] {
+  transition: border-radius 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Rien n'assombrit le haut d'une fiche (24/12/2026, Luc) ; la page principale
+   figee dessous garde le sien. */
+.as-fiche-sheet .as-haut-voile,
+body[data-fiche-tabs] .as-haut-voile:not([data-fige] *) {
+  display: none;
+}
+
+/* ── Pages gardees (components/mobile/PagesGardees.tsx) ─────────────────── */
+/* Sur PC, la boite n'existe pas pour la mise en page. */
+.as-page {
+  display: contents;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .as-page {
+    display: block;
+  }
+  /* La page figee ne remplit plus #__next : la fiche annule le decalage qu'il garde. */
+  .as-fiche-sheet {
+    margin-top: calc(-1 * var(--as-nav-extra));
+  }
+  /* Hors du flux, elle perd le decalage et les marges de #__next. */
+  .as-page:is([data-fige], [data-gardee]) {
+    margin-top: var(--as-nav-extra);
+  }
+}
+/* Endormie : ni mise en page, ni dessin, mais son etat reste pret. */
+[data-gardee] {
+  position: fixed !important;
+  right: 0;
+  left: 0;
+  visibility: hidden !important;
+  content-visibility: hidden !important;
+  pointer-events: none !important;
+}
+/* `!important` : les fenetres posent `overflow` en style direct sur <body>, ce
+   qui decollerait la barre. Au doigt elles bloquent le defilement elles-memes. */
+body[data-fiche-tabs] {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+/* La banniere de la fiche, fixe sous le contenu (InfoPageMobile, MBanniere). */
+.as-fiche-banniere {
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+}
+.as-fiche-voile {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-0);
+  opacity: 0;
+}
+.as-fiche-tabs {
+  position: relative;
+}
+/* Collee, la barre remplit l'encoche de sa couleur (lib/mobile/useColle.ts). Une
+   ombre et non un pseudo-element : la barre defile de cote, elle le couperait. */
+.as-sched-bar[data-colle] {
+  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0a0b10, 0 calc(var(--as-nav-h) * -1) 0 #0a0b10;
+}
+.as-fiche-onglet {
+  position: relative;
+  padding: 7px clamp(3px, 1.4vw, 16px);
+}
+.as-fiche-bulle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 99px;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-fiche-bulle {
+    transition: none;
+  }
+}
+/* Les tags : les memes lignes que le PC (Overview.tsx). */
+.as-fiche-tags {
+  display: flex;
+  flex-direction: column;
+}
+.as-fiche-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 30px;
+  text-align: left;
+}
+.as-fiche-tag > span {
+  flex: 0 0 145px;
+  overflow: hidden;
+  color: var(--txt-1);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-fiche-tag[data-spoiler] > span {
+  color: var(--accent);
+}
+.as-fiche-tag > i {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg-3);
+}
+.as-fiche-tag > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.as-fiche-tag > b {
+  min-width: 32px;
+  color: var(--txt-2);
+  font: 400 11px ui-monospace, monospace;
+  text-align: right;
+}
+.as-fiche-tag > em {
+  flex: 0 0 100%;
+  padding: 2px 0 8px;
+  color: var(--txt-2);
+  font-size: 12.5px;
+  font-style: normal;
+  line-height: 1.5;
+}
+.as-fiche-plus {
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Les compteurs ne tiennent a cote des cinq libelles que sur un ecran large. */
+@media (max-width: 599px) {
+  .as-fiche-compte {
+    display: none;
+  }
+}
+/* La croix, de retour sur telephone (23/12/2026, Luc) : sous l'encoche, a cote du
+   geste vers le bas et du bord gauche. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .as-fiche-chrome[data-dort] {
+    display: none;
+  }
+  .as-fiche-chrome {
+    top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 14px);
+  }
+}
+@media (pointer: coarse) {
+  .as-fs-inner {
+    touch-action: none;
+    padding-top: max(14px, env(safe-area-inset-top)) !important;
+    padding-bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (pointer: coarse) {
+  .as-no-live-blur {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .as-touch-44 {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (pointer: coarse) {
+  .as-ep-tools {
+    width: 100%;
+    flex-wrap: nowrap !important;
+  }
+  .as-ep-tools > div {
+    flex: 1;
+    min-width: 0 !important;
+    height: 44px;
+    box-sizing: border-box;
+  }
+  .as-ep-tools input {
+    font-size: 16px !important; /* en dessous, Safari zoome la page */
+  }
+  .as-ep-tools > button {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+.as-season-sheet button {
+  min-height: 52px;
+}
+.as-oped-sheet button {
+  min-height: 44px;
+}
+
+/* Ligne d'episode : sur telephone la place manque. Le bouton garde sa pastille et
+   perd son mot (« Vu » et « A suivre » sont deja dits a cote du numero). */
+@media (max-width: 767px) {
+  .as-ep-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0 !important;
+    font-size: 0 !important;
+  }
+  .as-ep-play::before {
+    content: "";
+    width: 12px;
+    height: 14px;
+    margin-left: 3px;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .as-ep-row {
+    gap: 10px !important;
+  }
+  /* 16:9 : la ligne est plus basse plutot que l'image carree. */
+  .as-ep-row > :first-child {
+    width: 112px !important;
+    height: 63px !important;
+  }
+  .as-ep-meta {
+    gap: 4px !important;
+    font-size: 10.5px !important;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .as-ep-meta > span {
+    flex-shrink: 0;
+  }
+  .as-ep-meta > span:last-child {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* iPad couche : la recherche centree recouvrait les derniers liens du menu. Elle
+   prend la place libre entre eux et les icones. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .as-nav-search {
+    left: 620px !important;
+    right: 250px;
+    width: auto !important;
+    --tw-translate-x: 0 !important;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1139px) {
+  .as-nav-search {
+    left: auto !important;
+    right: 262px;
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  .as-nav-search > :not(svg) {
+    display: none;
+  }
+}
+
+/* ── Lecteur au doigt (lib/player/usePlayerGestures, useTouchMenus) ──────────
+   `.as-touch-player` n'est pose que sur un ecran tactile. */
+.as-touch-player {
+  /* Le defilement vertical reste a la page ; l'horizontal avance la video. */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.as-touch-player[data-fullscreen] {
+  touch-action: none;
+}
+/* Les gestes de Vidstack partaient en plus du double-clic : un double appui
+   sautait ET changeait de plein ecran. Caches, ils sont inactifs. */
+.as-touch-player:not(.as-trailer-player) .vds-gesture {
+  display: none !important;
+}
+/* La barre du bas : UNE forme, quel que soit le sens du telephone. Elle suit les
+   bords de l'IMAGE (`--as-cote-*`), pas ceux de l'ecran. */
+.as-touch-player {
+  --as-cote-g: 0px;
+  --as-cote-d: 0px;
+}
+.as-touch-player[data-fullscreen] {
+  --as-bande: calc((100vw - 100dvh * (var(--as-ratio, 16 / 9))) / 2);
+  --as-cote-g: max(env(safe-area-inset-left, 0px), var(--as-bande));
+  --as-cote-d: max(env(safe-area-inset-right, 0px), var(--as-bande));
+}
+[data-fill] > .as-touch-player[data-fullscreen] {
+  --as-cote-g: env(safe-area-inset-left, 0px);
+  --as-cote-d: env(safe-area-inset-right, 0px);
+}
+.as-touch-player .vds-controls {
+  padding: 0 var(--as-cote-d) 0 var(--as-cote-g);
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.28) 38%, rgb(0 0 0 / 0.28) 62%, rgb(0 0 0 / 0.5)) !important;
+  transition: opacity 0.22s ease-out, visibility 0.22s linear;
+}
+.as-touch-player[data-fullscreen] .vds-controls {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+.as-touch-player .vds-controls-group:nth-last-child(2) {
+  margin-bottom: -10px;
+  padding: 0 12px;
+}
+.as-touch-player .vds-controls-group:last-child {
+  padding: 0 6px 2px;
+}
+.as-touch-player .vds-button {
+  width: 42px;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+}
+.as-touch-player .vds-button .vds-icon {
+  width: 28px;
+  height: 28px;
+}
+/* Lecture est au centre ; le niveau du son, ce sont les boutons du telephone. */
+.as-touch-player .vds-controls :is(.vds-play-button, .vds-volume-slider, .vds-pip-button) {
+  display: none !important;
+}
+/* Une bulle de survol n'a pas de sens au doigt : elle restait affichee apres un menu
+   ferme, le focus revenu sur son bouton. */
+@media (hover: none) and (pointer: coarse) {
+  .vds-tooltip-content {
+    display: none !important;
+  }
+}
+.as-touch-player .vds-time-group {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.as-touch-player .vds-time,
+.as-touch-player .vds-time-divider {
+  font-size: 13px;
+}
+/* Le titre du chapitre tient la place libre ; il ne se lit que s'il en a. */
+.as-touch-player:not([data-fullscreen]) .vds-chapter-title {
+  visibility: hidden;
+}
+.as-touch-player .vds-chapter-title {
+  font-family: var(--font-karla, Karla), sans-serif;
+  font-size: 13px;
+}
+/* Les sous-titres montent au-dessus de la barre quand elle est la. */
+.as-touch-player .vds-captions {
+  transition: transform 0.22s ease-out;
+}
+.as-touch-player[data-controls] .vds-captions {
+  transform: translate3d(0, -50px, 0);
+}
+.as-touch-player[data-fullscreen][data-controls] .vds-captions {
+  transform: translate3d(0, calc(-72px - env(safe-area-inset-bottom, 0px)), 0);
+}
+
+.as-touch-player .as-skip-stack {
+  right: calc(var(--as-cote-d) + 12px) !important;
+}
+
+/* Centre et haut (components/watch/primary/TouchChrome.tsx). */
+.as-tc {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out, visibility 0.22s linear;
+}
+.as-touch-player[data-controls] .as-tc {
+  opacity: 1;
+  visibility: visible;
+}
+.as-tc button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.as-touch-player[data-controls] .as-tc button {
+  pointer-events: auto;
+}
+.as-tc-mid {
+  position: absolute;
+  inset: 0 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 9vw, 84px);
+}
+.as-tc-play {
+  width: 60px;
+  height: 60px;
+  background: rgb(0 0 0 / 0.42);
+}
+.as-tc-play svg {
+  width: 42px;
+  height: 42px;
+}
+.as-tc-jump {
+  width: 56px;
+  height: 56px;
+}
+.as-tc-jump svg {
+  width: 38px;
+  height: 38px;
+}
+.as-touch-player:not([data-fullscreen]) :is(.as-tc-jump, .as-tc-top) {
+  display: none;
+}
+.as-touch-player[data-fullscreen] .as-tc-mid {
+  inset: 0;
+}
+.as-touch-player[data-fullscreen] .as-tc-play {
+  width: 76px;
+  height: 76px;
+}
+.as-touch-player[data-fullscreen] .as-tc-play svg {
+  width: 54px;
+  height: 54px;
+}
+/* Avant la premiere lecture il y a le gros bouton ; pendant une attente, la roue. */
+.as-touch-player:is(:has(.as-start), :has(~ .as-start), [data-waiting], :not([data-can-play])) .as-tc-play {
+  visibility: hidden;
+}
+.as-tc-top {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: var(--as-cote-g);
+  right: var(--as-cote-d);
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+}
+.as-tc-top p {
+  min-width: 0;
+  font-family: var(--font-karla, Karla), sans-serif;
+  line-height: 1.25;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
+}
+.as-tc-top :is(b, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-tc-top b {
+  font-size: 16px;
+}
+.as-tc-top span {
+  font-size: 13px;
+  opacity: 0.72;
+}
+/* Pincer en plein ecran : la video remplit l'ecran. L'echelle et `data-zoome` (les
+   doigts tiennent l'image, aucune transition) viennent de lib/player/zoomPlein. */
+.aniscroll-player-fs > .as-touch-player {
+  --as-zoom-t: 0.22s var(--as-ease-out);
+}
+.aniscroll-player-fs[data-zoome] > .as-touch-player {
+  --as-zoom-t: 0s;
+}
+.aniscroll-player-fs > .as-touch-player :is([data-media-provider] video, .as-ambiant-bandes > canvas) {
+  transition: transform var(--as-zoom-t);
+}
+.aniscroll-player-fs > .as-touch-player .vds-controls {
+  transition: opacity 0.22s ease-out, visibility 0.22s linear, padding var(--as-zoom-t);
+}
+.aniscroll-player-fs > .as-touch-player :is(.as-tc-top, .as-skip-stack) {
+  transition: left var(--as-zoom-t), right var(--as-zoom-t);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aniscroll-player-fs > .as-touch-player {
+    --as-zoom-t: 0s;
+  }
+}
+/* Plein ecran couche : les lumieres d'ambiance (AmbiantBandes) a la place des bandes
+   noires, devant la video. 1 px sous l'image contre un lisere noir ; sans bande
+   laterale, aucune largeur. Le zoom les pousse dehors. Entre elles, l'image peinte
+   couvre exactement la video : memes cadre, echelle et transition. */
+.as-ambiant-bandes {
+  --as-large: clamp(0px, var(--as-bande) * 1000, var(--as-bande) + 1px);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.as-ambiant-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  visibility: hidden;
+  will-change: transform;
+}
+.aniscroll-player-fs[data-fill]:not([data-zoome]) .as-ambiant-image {
+  display: none;
+}
+.as-ambiant-bande {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--as-large);
+  height: 100%;
+  will-change: transform;
+}
+.as-ambiant-bande + .as-ambiant-bande {
+  left: auto;
+  right: 0;
+}
+@media (orientation: portrait) {
+  .as-ambiant-bandes {
+    display: none;
+  }
+}
+
+.as-gest-jump {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-family: var(--font-karla, Karla), sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.as-gest-jump {
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  gap: 2px;
+  font-size: 17px;
+  filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.55));
+  animation: as-gest-in 0.6s ease-out both;
+}
+.as-gest-jump[data-side="left"] {
+  --vers: -10px;
+  left: 0;
+}
+.as-gest-jump[data-side="right"] {
+  --vers: 10px;
+  right: 0;
+}
+.as-gest-arrows {
+  width: 48px;
+  height: 48px;
+  animation: as-gest-file 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes as-gest-file {
+  from {
+    transform: translateX(calc(var(--vers) * -1));
+  }
+  to {
+    transform: translateX(var(--vers));
+  }
+}
+/* Pendant un saut, rien que lui (lib/player/usePlayerGestures.ts, `seTait`). */
+.as-touch-player[data-saut] :is(.vds-controls, .as-tc, .as-tc button, .vds-buffering-indicator) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+.as-touch-player[data-saut] .vds-captions {
+  transform: none !important;
+}
+@keyframes as-gest-in {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Les menus de Vidstack en panneau du bas (telephone ET tablette). */
+.as-menu-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9999998;
+  background: rgba(0, 0, 0, 0.6);
+  touch-action: none;
+  pointer-events: auto;
+  animation: as-menu-veil 0.22s ease-out;
+}
+[data-menu-up] {
+  z-index: 9999990 !important;
+}
+[data-menu-up="static"] {
+  position: relative;
+}
+@media (hover: none) and (pointer: coarse) {
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu) {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    transform: translate3d(0, var(--as-drag, 0px), 0) !important;
+    width: 100% !important;
+    max-width: 640px;
+    height: auto !important;
+    max-height: min(74dvh, 620px);
+    margin: 0 auto;
+    padding: 26px 10px max(14px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    background-color: #16161e;
+    backdrop-filter: none;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+    font-size: 16px;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s ease;
+  }
+  .vds-menu-items[data-dragged] {
+    transition: none !important;
+  }
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu)[aria-hidden="false"] {
+    opacity: 1;
+    animation: as-menu-up 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu)[aria-hidden="true"] {
+    animation: as-menu-down 0.2s ease-in forwards;
+  }
+  /* La poignee. */
+  .vds-menu-items:not([data-submenu]):not(.as-own-menu)::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 38px;
+    height: 5px;
+    margin-left: -19px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .vds-menu-items:not(.as-own-menu) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+    width: 100%;
+    min-height: 50px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  /* Un sous-menu ouvert (Vitesse) est seul a l'ecran. */
+  .vds-settings-menu-items:has(.vds-menu[data-open]) > :is([data-slot="moopa-settings-host"], .vds-menu:not([data-open])),
+  .vds-settings-menu-items:has(> [data-slot="moopa-settings-host"][data-panel]) > :not([data-slot="moopa-settings-host"]) {
+    display: none !important;
+  }
+  /* Une section arrive de la droite ; au retour, la liste revient de la gauche.
+     L'hote est en `display: contents` : ce sont ses lignes qui bougent. */
+  [data-slot="moopa-settings-host"][data-panel] > *,
+  .vds-menu[data-submenu][data-open] > .vds-menu-items > * {
+    animation: as-section-entre 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-slot="moopa-settings-host"][data-retour] > *,
+  [data-slot="moopa-settings-host"][data-retour] ~ .vds-menu > .vds-menu-button {
+    animation: as-section-revient 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .as-touch-rows :is([role="switch"], [role="menuitem"], [role="menuitemradio"], button) {
+    min-height: 50px;
+    font-size: 16px;
+  }
+}
+/* Autour du lecteur : memes elements que sur PC, a la taille du doigt. */
+@media (hover: none) and (pointer: coarse) {
+  /* Pastilles fines (23/12/2026, Luc : « gros bloc ») : 34 px a l'oeil, 44 sous le
+     doigt par la zone invisible. */
+  .as-servers > div:not(.as-servers-lang) {
+    gap: 10px 8px;
+  }
+  .as-servers button {
+    position: relative;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 99px;
+  }
+  .as-servers button::after {
+    content: "";
+    position: absolute;
+    inset: -5px -4px;
+  }
+  .as-servers-lang > button::after {
+    inset: -9px 0 -5px;
+  }
+  .as-servers-lang,
+  .as-servers-lang > [aria-hidden] {
+    border-radius: 99px;
+  }
+  .as-servers-lang > :is(button, span:not([aria-hidden])) {
+    display: grid;
+    min-height: 30px;
+    padding-inline: 12px;
+    place-items: center;
+    font-size: 12px;
+  }
+  .as-eptools {
+    flex-wrap: wrap;
+  }
+  .as-eptools > :is(button, a),
+  .as-eptools > div:not(.as-eptools-search),
+  .as-eptools > div > button {
+    height: 44px;
+    min-width: 44px;
+    font-size: 13px;
+  }
+  .as-eptools > div:not(.as-eptools-search) span {
+    font-size: 13px;
+  }
+  /* Le compte d'episodes prend la place libre ; la recherche a sa ligne. */
+  .as-eptools > div:has(> span):not(.as-eptools-search) {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .as-eptools-search {
+    order: 9;
+    flex-basis: 100%;
+  }
+  .as-eptools-search input {
+    height: 44px;
+    padding-left: 34px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  .as-eptools-search svg {
+    left: 12px;
+    width: 15px;
+    height: 15px;
+  }
+}
+/* Regarder ensemble. */
+.as-fs-chat {
+  position: absolute;
+  right: calc(var(--as-cote-d, 0px) + 12px);
+  /* Sous la rangee du haut, loin de « Passer l'intro ». */
+  top: calc(64px + env(safe-area-inset-top));
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  pointer-events: auto;
+}
+.vds-player:not([data-controls]) .as-fs-chat {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Le salon tient entre la video et la barre d'onglets : avec l'encoche, 60vh
+   faisait passer le champ de discussion dessous. 30 px d'ecarts, 61 de barre. */
+@media (max-width: 1023px) and (orientation: portrait) {
+  .as-party-box {
+    height: clamp(300px, calc(100dvh - var(--as-nav-h) - 56.25vw - 31px - var(--as-tab-h)), 520px);
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-party-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .as-party-head button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  /* Le panneau est deja le cadre du menu. */
+  .as-touch-rows > div > .bg-black\/95 {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .as-emoji-sheet .w2g-emoji-btn {
+    min-height: 42px;
+    font-size: 26px !important;
+    line-height: 38px !important;
+  }
+  .as-emoji-sheet [title][style*="width: 30px"] {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 21px !important;
+  }
+  .as-emoji-sheet div {
+    background-color: transparent !important;
+  }
+}
+/* Sur un telephone les langues passent au-dessus, en trois parts egales. */
+@media (hover: none) and (pointer: coarse) and (max-width: 640px) {
+  .as-servers {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+  }
+  .as-servers-lang {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .as-servers-lang > :is(button, span:not([aria-hidden])) {
+    flex: 1;
+  }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 430px) {
+  .as-eptools > div:has(> span):not(.as-eptools-search) > span:first-child {
+    display: none;
+  }
+}
+@keyframes as-menu-veil {
+  from { opacity: 0; }
+}
+/* `translate` et non `transform` : celui du menu est `!important` (il bat Vidstack),
+   et une regle importante bat aussi une animation. Rien ne bougeait. */
+@keyframes as-menu-up {
+  from { translate: 0 100%; }
+}
+@keyframes as-menu-down {
+  from { opacity: 1; }
+  to { opacity: 1; translate: 0 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-gest-jump,
+  .as-menu-veil,
+  .vds-menu-items:not([data-submenu]) {
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ── Listes, recherche, programme, historique au doigt ───────────────────── */
+/* Une liste de choix dans un panneau : les lignes des menus du PC, a la taille
+   du doigt. */
+.as-touch-list .as-list-opt {
+  min-height: 50px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.as-touch-list .as-list-opt.is-danger {
+  color: #ff8fa3;
+}
+/* Pastilles de filtre. */
+.as-chip-label {
+  margin-bottom: 10px;
+  font-family: Outfit, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+.as-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.as-chips-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.as-sheet .as-chips-row {
+  margin-inline: -20px;
+  padding-inline: 20px;
+}
+.as-chips-row::-webkit-scrollbar {
+  display: none;
+}
+.as-chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.05);
+  color: rgb(255 255 255 / 0.8);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.as-chip[aria-pressed="true"] {
+  border-color: rgb(233 69 96 / 0.6);
+  background: rgb(233 69 96 / 0.18);
+  color: #ff9fb0;
+  font-weight: 600;
+}
+.as-sheet-btn {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.08);
+  font-weight: 600;
+}
+.as-sheet-btn.is-main {
+  flex: 1;
+  background: var(--brand-primary, #e94560);
+}
+/* Deux ou trois choix cote a cote (Anime / Manga). */
+.as-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.07);
+}
+.as-seg button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: rgb(255 255 255 / 0.6);
+  font-size: 15px;
+  font-weight: 600;
+}
+.as-seg button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+/* « Trier & filtrer », « Mes listes » et le tirage dans le panneau du bas : le
+   panneau fournit cadre, fond et animation. */
+.as-sheet .as-in-sheet:is(.as-sfp, .as-rr, .as-lm-ask) {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+.as-sheet .as-sfp.as-in-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.as-in-sheet .as-sfp-head {
+  padding-top: 2px !important;
+}
+.as-in-sheet .as-sfp-head .as-sfp-x,
+.as-in-sheet > .as-rr-x {
+  display: none;
+}
+.as-in-sheet .as-sfp-head.has-pills {
+  flex-wrap: wrap;
+}
+.as-in-sheet .as-sfp-head .as-sfp-activewrap {
+  order: 3;
+  flex: 1 1 100%;
+  min-height: 34px;
+  margin: 0;
+}
+.as-in-sheet .as-sfp-activewrap:not(:has(.as-sfp-chip)) {
+  display: none;
+}
+.as-in-sheet .as-sfp-active :is(.as-sfp-chip, .as-sfp-more) {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.as-in-sheet .as-sfp-reset {
+  min-height: 44px;
+  padding-inline: 10px;
+  color: rgb(255 255 255 / 0.6);
+  font-size: 14px;
+}
+.as-in-sheet :is(.as-sfp-select, .as-sfp-dir, .as-sfp-num, .as-sfp-dds-search, .as-sfp-dd, .as-sfp-ddt button) {
+  min-height: 44px;
+}
+.as-in-sheet .as-sfp-body .as-sfp-chip {
+  min-height: 42px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+.as-in-sheet .as-sfp-dds-search button {
+  width: 40px;
+  height: 40px;
+}
+.as-in-sheet .as-sfp-ddscroll {
+  max-height: 42dvh;
+}
+.as-in-sheet :is(.as-sfp-rand, .as-sfp-apply) {
+  height: 48px;
+}
+.as-in-sheet .as-sfp-rand {
+  width: 48px;
+}
+.as-in-sheet .as-lm-tabs button {
+  min-height: 42px;
+  font-size: 15px;
+}
+.as-in-sheet .as-lm-row {
+  min-height: 54px;
+  padding-block: 4px;
+}
+.as-in-sheet .as-lm-row .as-lm-grip {
+  width: 44px;
+}
+.as-in-sheet .as-lm-row :is(.as-lm-swatch, .as-lm-del),
+.as-in-sheet .as-lm-new :is(.as-lm-swatch, .as-lm-add) {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.as-in-sheet .as-lm-swatch {
+  margin-inline: -10px;
+}
+.as-in-sheet .as-lm-name {
+  font-size: 16px;
+}
+.as-lm-ask.as-in-sheet {
+  padding: 6px 0 0;
+}
+.as-lm-ask.as-in-sheet button {
+  height: 48px;
+  font-size: 16px;
+}
+.as-sheet .as-rr.as-in-sheet {
+  overflow: auto;
+  border-radius: 22px 22px 0 0;
+}
+.as-in-sheet > .as-rr-body {
+  padding-top: 38px;
+}
+.as-swipe-pick > div {
+  overflow: visible;
+}
+.as-foryou > :nth-child(2) {
+  overscroll-behavior: contain;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  /* Ce que le survol revelait sur une carte de l'historique reste visible. */
+  .as-hist-actions {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+    flex-direction: row-reverse !important;
+    gap: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+  }
+  .as-hist-actions > button {
+    display: grid !important;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+  }
+  .as-hist-actions > button > svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.7);
+    color: #fff;
+  }
+  .as-hist-actions > button > span {
+    display: none;
+  }
+  .as-back {
+    min-height: 44px;
+  }
+  /* Programme : les jours restent sous la barre du haut. Un ancetre en
+     `overflow: hidden` decollerait la barre, d'ou `clip`. */
+  body:has(.as-sched-bar) {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+  .as-sched-bar {
+    position: sticky;
+    top: calc(var(--as-nav-h) - 1px);
+    z-index: 30;
+    flex-direction: row !important;
+    align-items: center;
+    padding: 6px 0 6px !important;
+    background: var(--surface-bg, #0a0b10);
+  }
+  .as-sched-bar > ul {
+    flex: 1;
+    min-width: 0;
+    gap: 6px;
+    padding-inline: 16px;
+    font-size: 16px;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 20px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 20px), transparent);
+  }
+  .as-sched-bar > ul::-webkit-scrollbar {
+    display: none;
+  }
+  .as-sched-bar > ul > button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.05);
+  }
+  .as-sched-bar > ul > button[aria-pressed="true"] {
+    background: rgb(233 69 96 / 0.16);
+  }
+  .as-sched-view {
+    flex: none;
+    gap: 0 !important;
+    padding-right: 8px;
+  }
+  .as-sched-view > svg {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+  }
+}
+/* Ligne de Ma liste : le titre a la place de la case des episodes, qui passe
+   dessous. */
+@media (max-width: 639px) {
+  .as-list-row:not(.as-list-row-compact) {
+    position: relative;
+    gap: 12px;
+  }
+  .as-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .as-row-ep {
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 12.5px;
+  }
+  /* Le ruban « Episode » se plie autour de l'affiche sur PC. Ici les affiches se
+     touchent presque : il s'arrete net a leur bord. */
+  .as-ep-ruban {
+    width: 104px;
+    right: -14px;
+    clip-path: inset(0 14px 0 0);
+  }
+  .as-ep-tag {
+    right: 3px;
+    width: 80px;
+    text-align: right;
+    font-size: 12px;
+    line-height: 24px;
+    white-space: nowrap;
+  }
+}
+
+/* Notices : au-dessus de la barre d'onglets. Une notice qui reste (AniList en
+   panne, hors ligne) passe derriere un panneau ouvert : elle en couvrait les
+   boutons, sans jamais partir. */
+@media (hover: none) and (pointer: coarse) {
+  .as-toast-page {
+    bottom: calc(16px + env(safe-area-inset-bottom)) !important;
+  }
+  body.has-tabbar .as-toast-page {
+    bottom: calc(12px + var(--as-tab-h)) !important;
+  }
+  .as-toast-page.is-lasting {
+    z-index: 9999 !important;
+  }
+  .as-toast-page .ip-toast-front {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .as-toast-x::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}
+@media (max-width: 639px) and (pointer: coarse) {
+  .as-toast-page {
+    left: 16px;
+    width: auto !important;
+  }
+}
+
+/* ── Profil ───────────────────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  /* Une banniere en bandeau fait ~80 px de haut sur telephone et tablette en hauteur, la barre du site
+     64 : le pseudo passait dessous. L'image entiere commence sous la barre, son
+     halo remplit le haut. */
+  .as-hero-head {
+    display: flow-root;
+  }
+  .as-hero-measured {
+    margin-top: calc(var(--as-nav-h) + 6px);
+  }
+  .as-hero-above {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--as-nav-h) + 40px);
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent);
+    mask-image: linear-gradient(#000 70%, transparent);
+  }
+  .as-hero-above > div {
+    position: absolute;
+    inset: -30px;
+    background-size: cover;
+    background-position: 50% 0;
+    filter: blur(16px) saturate(1.15);
+  }
+  /* Le bord haut de l'image se fond dans son prolongement. */
+  .as-hero-above + .as-hero-measured .as-strip-fade {
+    --as-strip-mask: linear-gradient(180deg, transparent 0%, rgb(0 0 0 / 0.5) 20%, #000 42%, rgb(0 0 0 / 0.89) 48%, rgb(0 0 0 / 0.64) 58%, rgb(0 0 0 / 0.34) 74%, rgb(0 0 0 / 0.11) 89%, transparent 100%);
+  }
+  .as-hero-measured .as-hero-tools {
+    top: 8px;
+  }
+}
+@media (max-width: 631px) {
+  /* « Reprendre » : a cote d'une vignette, la colonne de texte fait 100 px et
+     coupait « Plus d'infos ». L'image passe au-dessus (WidgetGrid lui donne la
+     hauteur). */
+  .as-widget .as-resume-in:not(.as-resume-stacked) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-resume-art {
+    width: 100%;
+    height: auto;
+    max-width: none;
+    min-height: 0;
+    flex: 1;
+    aspect-ratio: auto;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-resume-text {
+    container-type: inline-size;
+    flex: none;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-widget-lead {
+    font-size: 19px;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-widget-btn {
+    height: 40px;
+    padding-inline: 18px;
+    font-size: 13px;
+  }
+  .as-widget .as-resume-in:not(.as-resume-stacked) .as-widget-play {
+    width: 52px;
+    height: 52px;
+  }
+}
+/* Le bingo : des cases carrees d'environ 62 px en 5 x 5 (WidgetGrid.tsx donne la
+   hauteur). L'icone et trois lignes courtes ; le texte entier est dans le panneau. */
+@media (max-width: 639px) {
+  .as-bingo-grid {
+    margin-inline: -10px;
+    margin-bottom: -4px;
+    gap: 4px;
+  }
+  .as-bingo-cell {
+    padding: 2px !important;
+    gap: 1px;
+  }
+  .as-bingo-icon {
+    margin-bottom: 1px;
+    font-size: clamp(15px, 25cqw, 34px) !important;
+  }
+  .as-bingo-label {
+    padding-inline: 0;
+    font-size: clamp(9.5px, 12.5cqw, 17px) !important;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .as-bingo-count {
+    display: none;
+  }
+}
+.as-music-rail {
+  display: contents;
+}
+@media (max-width: 1023px) {
+  /* La case de musique : collee au-dessus de la barre d'onglets, dans un rail qui
+     finit au pied de page (lib/profile/sceneCard.ts pose sa hauteur). */
+  .as-music-rail {
+    position: absolute;
+    top: 0;
+    right: 14px;
+    z-index: 40;
+    display: flex;
+    height: 100vh;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .as-music-rail > .as-music-corner {
+    position: sticky;
+    right: auto;
+    bottom: 14px;
+    padding-bottom: 14px;
+  }
+  body.has-tabbar .as-music-rail > .as-music-corner {
+    bottom: var(--as-tab-h);
+  }
+  /* Pied de page loin : fixee a l'ecran. Collante, elle suivait un rail dont la hauteur
+     arrivait en retard quand la page grandissait, et sortait de l'ecran une demi-seconde
+     (26/12/2026, Luc). Meme place au pixel pres (lib/profile/sceneCard.ts). */
+  .as-music-rail[data-loin] > .as-music-corner {
+    position: fixed;
+    right: 14px;
+  }
+  /* Meme coin que la carte ; l'onglet ouvert remonte deja en haut. */
+  body:has(.as-music-rail) .as-totop {
+    display: none;
+  }
+  /* `overflow-x: hidden` fait de <body> un conteneur : rien n'y colle. */
+  body:has(.as-music-rail) {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+}
+/* La page s'arrete net, en haut comme au pied : pas de rebond qui decouvre le fond.
+   JAMAIS sur <body> : son `overflow-x: hidden` en fait une zone de defilement vide, et
+   Chrome Android y arretait le geste ; la page ne defilait plus (25/12/2026). */
+@media (max-width: 1366px) and (pointer: coarse) {
+  html {
+    overscroll-behavior-y: none;
+  }
+  footer {
+    box-shadow: 0 60vh 0 60vh var(--surface-tertiary, #0c0d10);
+    clip-path: inset(0 0 -100vh 0);
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-profile-tabs > button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .as-hero-tools > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .as-friend-x {
+    min-width: 40px;
+    height: 40px;
+    top: 0;
+    right: 0;
+    opacity: 1;
+  }
+  /* Les fleches des blocs gardent leur dessin, la zone d'appui grandit. */
+  [data-widget] button.h-7:not(.absolute),
+  [data-widget] button.h-6:not(.absolute) {
+    position: relative;
+  }
+  [data-widget] button.h-7::after,
+  [data-widget] button.h-6::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+/* Studio : pas de barre du site au-dessus du profil, la bande remonte. */
+.as-stage.is-fixed .as-hero-measured {
+  margin-top: 0;
+}
+/* Le voile du menu Widgets (autre onglet ouvert) : une teinte, pas de flou. */
+@media (hover: none) and (pointer: coarse) {
+  [data-widgets-veil].backdrop-blur-\[2\.5px\] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(12 13 16 / 0.4);
+  }
+}
+/* Tablette en hauteur : deux blocs par rangee dans la bibliotheque. */
+@media (min-width: 600px) and (max-width: 1023px) and (orientation: portrait) {
+  .as-widget-lib {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* La poignee du menu du studio (montee au doigt seulement). */
+.as-studio-grip {
+  display: none;
+}
+@media (max-width: 1023px) and (orientation: portrait) {
+  .as-studio-grip {
+    display: grid;
+    place-items: center;
+    flex: none;
+    height: 22px;
+    margin-bottom: -12px;
+    position: relative;
+    z-index: 11;
+    touch-action: none;
+  }
+  .as-studio-head {
+    touch-action: none;
+  }
+  .as-studio-grip::before {
+    content: "";
+    width: 38px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.24);
+  }
+  .as-studio-grip::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0 -2px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Commandes du studio : la zone d'appui grandit, pas le dessin. */
+  .as-scene-ui-top button {
+    min-height: 40px;
+    padding-inline: 18px;
+    font-size: 13px;
+  }
+  .as-scene-ui-left button:is(.h-7, .h-6):not(.absolute),
+  .as-scene-ui-bottom button.h-7 {
+    position: relative;
+  }
+  .as-scene-ui-left button:is(.h-7, .h-6):not(.absolute)::after,
+  .as-scene-ui-left .as-badge-x::after,
+  .as-scene-ui-bottom button.h-7::after {
+    content: "";
+    position: absolute;
+    inset: -9px -4px;
+  }
+  /* Sous 16 px, Safari zoome la page a la saisie. */
+  .as-scene-ui-left input:not([type="range"]) {
+    font-size: 16px;
+  }
+  .as-widget-set input[type="text"] {
+    font-size: 16px;
+  }
+}
+/* Menus des reglages de blocs, en panneau. */
+.as-dd-touch button {
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.as-widget-set .le-dd-trigger {
+  min-height: 44px;
+  font-size: 15px;
+}
+.as-widget-set input[type="text"] {
+  min-height: 40px;
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Le coin qui agrandit un bloc : attrapable sans viser. */
+  .as-widget-corner {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Lignes a reordonner (generiques, amis) : la poignee attrape, la ligne defile. */
+  [data-drag-row] {
+    touch-action: pan-y !important;
+  }
+  [data-drag-row] [data-grip] {
+    position: relative;
+    touch-action: none;
+  }
+  [data-drag-row] [data-grip]::after {
+    content: "";
+    position: absolute;
+    inset: -20px -10px;
+  }
+  /* La croix d'un personnage en edition. */
+  [data-char] > button::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+/* ── Parametres, pages fixes ──────────────────────────────────────────────── */
+@media (max-width: 639px) {
+  .as-contact {
+    width: 100%;
+    padding-inline: 20px;
+    text-align: center;
+    gap: 6px;
+  }
+  .as-contact h1 {
+    font-size: 26px;
+    margin-bottom: 4px;
+  }
+  .as-contact p:not(:last-child) {
+    font-weight: 400;
+    color: rgb(255 255 255 / 0.65);
+    text-wrap: balance;
+  }
+  .as-contact a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 12px;
+    padding: 0 22px;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.07);
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-settings button:not([role="switch"], .rounded-full),
+  .as-settings input:not([type="range"], [type="checkbox"], [type="file"]) {
+    min-height: 44px;
+  }
+  .as-settings input:not([type="range"]) {
+    font-size: 16px;
+  }
+  .as-settings button.w-9.h-9 {
+    width: 44px;
+    height: 44px;
+  }
+  .as-settings-bar button {
+    min-height: 44px;
+  }
+  /* Eteint, l'interrupteur n'avait pas de fond. */
+  .as-settings button[role="switch"][aria-checked="false"] {
+    background-color: rgb(255 255 255 / 0.18);
+  }
+  .as-admin-sheet button {
+    min-height: 44px;
+  }
+}
+/* Raccourcis clavier au doigt : montes au doigt seulement. */
+.as-key-chip {
+  flex: none;
+  min-width: 34px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.1);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.as-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 14px;
+}
+.as-key {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding-inline: 10px;
+  border-radius: 10px;
+  background: #23272f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.as-key[aria-pressed="true"] {
+  background: var(--brand-primary, #e94560);
+}
+
+/* ── Catalogues (populaires, tendances, ajouts recents) ───────────────────────
+   Des cartes de 150 px fixes : trois debordaient a 430 px, quatre laissaient un
+   quart de tablette vide. La carte prend sa colonne. */
+@media (max-width: 1023px) {
+  .as-catalogue {
+    width: 100%;
+    gap: 14px 10px;
+    padding-inline: 6px;
+  }
+  .as-catalogue > div {
+    width: auto;
+    min-width: 0;
+  }
+  .as-catalogue > div > a {
+    width: 100%;
+    padding-inline: 0;
+  }
+  .as-catalogue [class*="w-[140px]"] {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 14 / 19;
+  }
+}
+@media (min-width: 375px) and (max-width: 1023px) {
+  .as-catalogue {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .as-catalogue {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+}
+
+/* Une indication trop longue finit par « … », pas au milieu d'une lettre. */
+@media (max-width: 1023px), (pointer: coarse) {
+  input:placeholder-shown {
+    text-overflow: ellipsis;
+  }
+}
+
+/* ── Retour d'appui (23/12/2026) ─────────────────────────────────────────────
+   Le surlignage natif est coupe (globals.css) et rien ne le remplacait : une
+   carte ou un onglet touche ne montrait rien avant l'ecran suivant (150 a 300 ms
+   sur un telephone moyen). `:active` est peint sans attendre le JavaScript.
+   `:where` : une opacite posee par le composant garde le dessus. Exclus : le
+   lecteur video et les voiles plein ecran qui ferment un panneau.
+   Liens et cartes seulement : les boutons s'enfoncent (lib/mobile/pressFeedback),
+   les deux ensemble faisaient double emploi. */
+@media (hover: none) and (pointer: coarse) {
+  :where(a[href], [role="option"], [role="menuitem"], summary):where(
+      :not([aria-disabled="true"], .as-press, .fixed.inset-0, .absolute.inset-0, media-player *)
+    ):active {
+    opacity: 0.62;
+  }
+}
+
+/* ── Rotation (lib/mobile/viewport.ts) ──────────────────────────────────────
+   Le temps que l'ecran annonce sa taille definitive, on ne montre pas la page
+   qui se recompose. */
+@media (max-width: 1366px) and (pointer: coarse) {
+  body {
+    transition: opacity 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* La page se replace pendant que l'ecran tourne : elle s'estompe, sans jamais
+     disparaitre. A zero, c'etait un ecran noir (24/12/2026, Luc). */
+  html[data-tourne] body {
+    opacity: 0.35;
+    transition: opacity 90ms ease-in;
+  }
+}
+
+/* Titre « Tags » et, a sa droite, le petit bouton des spoilers. */
+.as-fiche-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.as-fiche-tete > :first-child {
+  margin-bottom: 0 !important;
+}
+.as-fiche-spoilers {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.05);
+  color: rgb(255 255 255 / 0.78);
+  font-size: 12px;
+  font-weight: 600;
+}
+.as-fiche-spoilers::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+/* ── Bande-annonce au doigt (components/anime/v2/TrailerTile.tsx) ─────────── */
+/* Son refuse deux fois par Safari : le prochain doigt traverse nos commandes jusqu'a
+   l'iframe (TrailerTile, `direct`), que la vignette cache pendant ce temps. */
+.as-trailer-ecran {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.as-trailer-son[data-direct] {
+  pointer-events: none;
+}
+.as-trailer-direct * {
+  pointer-events: none !important;
+}
+.as-trailer-direct iframe.vds-youtube {
+  pointer-events: auto !important;
+}
+.as-trailer-son {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  z-index: 20;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.94);
+  color: #0d0e12;
+  font: 700 15px/1 var(--font-karla, Karla), sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* Le menu du lecteur est un panneau du bas : le masque des coins le couperait. */
+.as-trailer-cadre:has(.vds-menu-items[aria-hidden="false"]) {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  overflow: visible !important;
+}
+/* Pas de haut de plein ecran ici : le titre de la bande-annonce y est deja. */
+.as-trailer-player .as-tc-top {
+  display: none !important;
+}
+.as-trailer-player .as-tc-mid {
+  bottom: 0 !important;
+}
+@media (hover: none) and (pointer: coarse) {
+  .as-trailer-play {
+    background: rgb(0 0 0 / 0.42) !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ── Mouvements d'application (lib/mobile/pageMotion.ts) ──────────────── */
+@keyframes as-tab-pop {
+  0% { transform: scale(0.78); }
+  55% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-navigue] .as-tab[aria-current="page"] > svg {
+    animation: as-tab-pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+/* ── Fiche sur tablette (components/anime/v2/Hero.tsx) ──────────────────────
+   Trois colonnes ne laissaient que 100 px au titre : les boutons passent sous
+   lui, a cote de l'affiche. */
+@media (max-width: 1023px) {
+  .anime-hero-grid {
+    grid-template-columns: 240px minmax(0, 1fr) !important;
+    grid-template-rows: 1fr auto;
+  }
+  .anime-hero-grid > :first-child {
+    grid-row: 1 / 3;
+  }
+}
+
+/* Menu du lecteur pas encore initialise : ni visible, ni sous le doigt. */
+@media (pointer: coarse) {
+  .vds-video-layout > .vds-menu-items:not([aria-hidden]) {
+    display: none !important;
+  }
+}
+
+@keyframes as-section-entre {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+}
+@keyframes as-section-revient {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="moopa-settings-host"] > *,
+  .vds-settings-menu-items .vds-menu-items > *,
+  .vds-settings-menu-items .vds-menu-button {
+    animation: none !important;
+  }
+}
+
+/* ── La barre de la page, au doigt (components/shared/PageScrollbar.tsx) ── */
+@media (hover: none) and (pointer: coarse) {
+  .as-page-rail {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: 0;
+    bottom: calc(var(--as-tab-h, 0px) + 10px);
+    width: 26px;
+    opacity: 1;
+    pointer-events: none;
+  }
+  .as-page-rail[data-foot] {
+    opacity: 0;
+  }
+  .as-page-thumb,
+  .as-page-rail:hover .as-page-thumb,
+  .as-page-rail[data-drag] .as-page-thumb {
+    left: -6px;
+    width: 32px;
+    background: none;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  /* En haut de page, le bouton palette du profil est juste a cote. */
+  .as-page-rail[data-haut] .as-page-thumb {
+    left: 0;
+    width: 26px;
+  }
+  .as-page-rail[data-foot] .as-page-thumb {
+    pointer-events: none;
+  }
+  .as-page-thumb::before {
+    content: "";
+    position: absolute;
+    /* 8 px comme la poignee des episodes (.as-grip), au milieu des 16 px entre
+       le bord de l'ecran et les blocs du profil. */
+    inset: 0 4px 0 auto;
+    width: 8px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.3);
+    transition: background-color 0.15s ease, width 0.15s ease;
+  }
+  .as-page-rail[data-drag] .as-page-thumb::before {
+    width: 12px;
+    background: rgb(255 255 255 / 0.7);
+  }
+}
+/* La poignee du menu du profil, dans la marge du panneau. */
+.as-sheet > .as-grip {
+  margin-left: 5px;
+}
+
+/* ── Episodes de la page de lecture : une vraie vignette 16:9, dans une carte plus
+   basse (23/12/2026, Luc : « quasiment carree »). ── */
+@media (max-width: 1023px) {
+  .as-epcard {
+    height: 86px;
+  }
+  .as-epcard > .as-epvign {
+    width: 153px;
+    height: 86px;
+  }
+  .as-epcard > .as-epcorps {
+    gap: 2px;
+    padding: 9px 12px;
+  }
+}
+
+/* ── La page ne se zoome pas (lib/mobile/dialogLock.ts) ; l'appui long sur une
+   pochette l'agrandit (components/mobile/AfficheEnGrand), sans le menu de l'iPhone. ── */
+@media (hover: none) and (pointer: coarse) {
+  html {
+    touch-action: pan-x pan-y;
+  }
+  .as-pochette img {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    pointer-events: auto;
+  }
+}
+.as-affiche {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+.as-affiche-voile {
+  position: absolute;
+  inset: 0;
+  background: rgb(6 6 9 / 0.9);
+}
+.as-affiche > img {
+  position: relative;
+  height: auto;
+  max-width: none;
+  object-fit: cover;
+  clip-path: inset(0 round 16px);
+  will-change: transform, clip-path;
+  -webkit-touch-callout: default;
+  pointer-events: auto;
+}
+
+/* ── Appui long sur un anime (components/shared/HoverPreview/PreviewSheet.tsx) ── */
+.as-apercu {
+  padding: 0;
+}
+.as-apercu-image {
+  --as-preview-bg: #17171f;
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px 22px 0 0;
+  aspect-ratio: 16 / 9;
+  max-height: 42dvh;
+  width: 100%;
+}
+/* La vignette reste dessous : ni noir ni saut quand la video arrive. */
+.as-apercu-image > :not(img) {
+  position: absolute !important;
+  inset: 0;
+}
+.as-apercu-image .as-trailer-cadre {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  height: 100%;
+}
+/* Le titre est ecrit juste dessous, et les commandes sont celles de la carte du PC. */
+.as-apercu-image :is(.as-trailer-titre, .vds-controls, .as-tc, .vds-buffering-indicator) {
+  display: none !important;
+}
+.as-apercu-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.as-apercu-image > .as-preview-videofade {
+  inset: auto 0 0;
+  z-index: 21;
+}
+.as-apercu-touches {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+}
+.as-apercu-touches > button {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+}
+.as-apercu-touches > button:first-child {
+  left: calc(50% - 32px);
+  top: calc(50% - 32px);
+  width: 64px;
+  height: 64px;
+  transition: opacity 0.15s ease-out;
+}
+.as-apercu-touches:not([data-on]) > button:first-child {
+  opacity: 0;
+  pointer-events: none;
+}
+.as-apercu-touches > button:last-child {
+  top: 10px;
+  right: 8px;
+}
+/* La carte du PC fait 364 px de large et se lit a la souris : la meme, un cran plus
+   grande, avec des boutons a la taille du doigt. */
+.as-apercu-corps {
+  zoom: 1.14;
+  background: #17171f;
+}
+.as-apercu-corps .as-preview-iconbtn {
+  width: 39px;
+  height: 39px;
+}
+.as-apercu-corps a:has(> svg) {
+  min-height: 39px;
+}
+.as-apercu-corps > div > a:last-child {
+  display: -webkit-box;
+  flex: none;
+  min-height: 5.8em;
+  margin-top: 6px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+/* LA VIDEO DE L'APERCU (HoverPreview/ApercuVideo). Meme methode que la bande-annonce de la
+   fiche : l'iframe plus grande et plus haute que l'image, puis reduite, pour que l'habillage de
+   YouTube sorte du cadre. Pas a zero avant la premiere image : Safari ne lance pas une video
+   muette qu'il croit cachee. */
+.as-apercu-video {
+  opacity: 0.01;
+  transition: opacity 0.35s;
+}
+.as-apercu-video[data-vue] {
+  opacity: 1;
+}
+.as-apercu-video iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 0;
+  width: calc(100% * var(--fois) * var(--zoom, 1));
+  height: calc(300% * var(--fois) * var(--zoom, 1));
+  max-width: none;
+  transform: scale(calc(1.01 / var(--fois))) translate(-50%, -50%);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* Rien a voir encore : Safari n'en dessine qu'un timbre (cf. .as-trailer-fente). */
+.as-apercu-video:not([data-vue]) {
+  clip: rect(90px, 200px, 110px, 170px);
+}
+/* Panneau ferme : le lecteur joue tout petit, muet, DERRIERE la page (z-index -1 du panneau). Il
+   doit rester « visible » et dans l'ecran, sinon Safari ne compte pas l'appui (ApercuVideo). */
+.as-sheet-garde .as-sheet {
+  transform: none !important;
+}
+.as-sheet-garde .as-apercu-video {
+  clip: auto;
+}
+.as-sheet-garde .as-apercu-video iframe {
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 200px;
+  transform: none;
+  visibility: visible;
+}
+.as-apercu-touches > .as-trailer-son {
+  width: auto;
+  height: 44px;
+}
+.as-apercu-image > .as-apercu-temoin {
+  inset: auto 0 4px 12px;
+  z-index: 22;
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.75);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.as-apercu-lancer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+/* Les lumieres ne sortent que par le haut du panneau. L'image entiere y est tassee, sinon seul
+   son bord haut, souvent noir, eclairerait. */
+.as-apercu-lumiere {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  aspect-ratio: 16 / 9;
+  max-height: 42dvh;
+  pointer-events: none;
+  clip-path: inset(-200px 0 calc(100% - 24px) 0);
+}
+.as-apercu-halo {
+  position: absolute;
+  inset: 0;
+  filter: blur(30px) saturate(1.8);
+  opacity: 0.85;
+}
+.as-apercu-halo > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  overflow: hidden;
+  transform: translateY(-34px) scaleY(0.42);
+  transform-origin: 50% 0;
+}
+.as-apercu-halo,
+.as-apercu-couleurs {
+  transition: opacity 0.6s;
+}
+.as-apercu-halo[data-off],
+.as-apercu-couleurs:not([data-on]) {
+  opacity: 0;
+}
+/* Les couleurs qui suivent la video (LumieresApercu) : une toile de 64×40, agrandie. */
+.as-apercu-couleurs {
+  position: absolute;
+  inset: -96px -4% auto;
+  height: 136px;
+}
+.as-apercu-suivi {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Animes en cours : le calque du retard prenait le doigt, la rangee ne defilait
+   plus depuis le milieu des cartes. */
+@media (hover: none) {
+  .as-encours .as-retard {
+    display: none;
+  }
+}
+
+/* Toutes de la meme hauteur : une ligne « hors ecran » estimee par le navigateur
+   comptait ses marges deux fois (112 px pour 96), et la barre menait a cote. */
+@media (max-width: 767px), (pointer: coarse) {
+  [data-rangs] > :is(.as-list-row, .as-list-card) {
+    content-visibility: visible;
+  }
+  [data-rangs] > .as-list-row {
+    height: 96px;
+    overflow: hidden;
+  }
+  [data-rangs] > .as-list-row-compact {
+    height: 40px;
+  }
+}
+/* LE FLOU DU PROFIL A LA TAILLE DE L'ECRAN (24/12/2026, Luc : la barre « completement
+   buggee » sur Ma liste et Badges). Le flou regle dans le studio couvrait chaque panneau
+   ENTIER, 76 000 px pour 800 titres, et une fois de plus chaque badge : le telephone le
+   refaisait a chaque image. Un seul verre, colle a l'ecran, donne la meme image ; ses
+   coins arrondis depassent de l'ecran, sauf au debut et a la fin du panneau. */
+.as-voile {
+  display: none;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .as-plate-frosted .as-stat-card:has(> .as-voile) {
+    overflow: clip;
+  }
+  .as-plate-frosted .as-stat-card:has(> .as-voile)::before,
+  .as-plate-frosted .as-badge-row.as-stat-card::before {
+    content: none;
+  }
+  .as-plate-frosted .as-voile {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .as-voile > i {
+    position: sticky;
+    top: -24px;
+    display: block;
+    height: min(100%, calc(100lvh + 48px));
+    border-radius: inherit;
+    -webkit-backdrop-filter: blur(var(--as-plate-blur));
+    backdrop-filter: blur(var(--as-plate-blur));
+  }
+  /* L'entree d'un onglet se rejouait sur chaque ligne creee en defilant. */
+  .as-stat-card:has(> .as-voile) > * {
+    animation: none !important;
+  }
+  /* De vraies hauteurs : estimees, elles changeaient sous la barre. */
+  .as-badge-row {
+    content-visibility: visible;
+  }
+}
+/* Lignes de la liste pas encore montees (components/profile/listeFenetre.ts) : leur place,
+   avec un trait par ligne. */
+.as-list-cale {
+  grid-column: 1 / -1;
+  flex: none;
+  background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.035) 0 calc(var(--pas) - 14px), transparent calc(var(--pas) - 14px) var(--pas));
+}
+
+/* LA BARRE EN MAIN : NI FLOU NI FOND ANIME (24/12/2026, Luc : la barre du profil rame). Le
+   flou du studio, un calque par carte, refaisait toute l'image a chaque pas : mesure, le
+   travail de la carte graphique passe de 7 a 42 % sur l'Apercu et de 7 a 68 % sur les Badges,
+   73 et 77 % avec un fond anime. Les images de la page restent a 17 ms : un releve en
+   JavaScript ne le voit pas. La teinte des cartes reste, le flou revient au lacher. */
+@media (hover: none) and (pointer: coarse) {
+  .as-plate-frosted .as-stat-card::before,
+  .as-plate-frosted .as-voile > i {
+    transition: -webkit-backdrop-filter 0.16s linear, backdrop-filter 0.16s linear;
+  }
+  html[data-tire-barre] .as-stat-card::before,
+  html[data-tire-barre] .as-voile > i {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html[data-tire-barre] :is(.as-pattern-scroll, .as-airing-dot, .as-dot-releasing, .as-dot-upcoming, .as-wall-nudge-up, .as-wall-nudge-down, .as-wall-nudge-alt, .as-nudge),
+  html[data-tire-barre] .as-airing-dot::after {
+    animation-play-state: paused;
+  }
+}
+/* ── Telecommande de la tele (components/tele) ──────────────────────────
+   Reduite : deux lignes au-dessus des onglets ; la page garde sa fin visible.
+   Agrandie : le panneau defile jusqu'a la liste d'episodes, haute de 68 % de l'ecran, qui
+   defile ensuite. Tout faire tenir laissait 72 px a la liste (mesure du 25/12/2026). */
+@media (max-width: 767px), (pointer: coarse) {
+  .as-tele-mini {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: 560px;
+    margin-inline: auto;
+    /* Une seule ligne (Luc, 27/12/2026) : image, titre et progression, pause, episode suivant. */
+    padding: 9px 6px 9px 9px;
+    gap: 6px;
+  }
+  .as-tele-mini-infos > img {
+    width: 85px;
+    height: 48px;
+  }
+  .as-tele-mini-infos [data-tele-part] {
+    width: 100%;
+  }
+  .as-tele-mini-saut {
+    display: none;
+  }
+  .as-tele-mini-lecture {
+    margin-inline: 4px 0;
+  }
+  .as-sheet-body.as-tele {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .as-tele .as-tele-cadre {
+    align-self: center;
+    width: min(calc(100% - 4px), calc(27dvh * 16 / 9));
+  }
+  .as-tele > * {
+    flex: none;
+  }
+  .as-tele > .as-tele-liste {
+    height: 68dvh;
+  }
+}
+@media (max-width: 1023px) {
+  body.has-tabbar .as-tele-mini {
+    bottom: calc(8px + var(--as-tab-h));
+  }
+  body.has-tabbar.has-tele {
+    padding-bottom: calc(var(--as-tab-h) + 82px);
+  }
+}
+/* Les petits messages passent au-dessus d'elle : ils la recouvraient. */
+@media (max-width: 767px), (pointer: coarse) {
+  body.has-tele .as-toast-page {
+    bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (max-width: 1023px) {
+  body.has-tabbar.has-tele .as-toast-page {
+    bottom: calc(84px + var(--as-tab-h)) !important;
   }
 }

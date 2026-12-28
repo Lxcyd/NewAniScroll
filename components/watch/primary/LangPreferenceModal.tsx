@@ -32,6 +32,8 @@
  * carte. Les fleches restent le repli clavier / petit ecran.
  */
 
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -149,6 +151,40 @@ const CARDS: Record<
   },
 };
 
+/** Ce que montre une carte, et son fond. Aussi dans les explications des parametres. */
+export const fondCarte = (lang: Lang) =>
+  `linear-gradient(180deg, ${CARDS[lang].color}30 0%, ${CARDS[lang].color}14 45%, transparent 100%), var(--surface-surface, #22222e)`;
+export function CorpsCarte({ lang }: { lang: Lang }) {
+  const { t } = useTranslation();
+  const card = CARDS[lang];
+  return (
+    <>
+      <span
+        className="grid place-items-center w-12 h-12 rounded-card"
+        style={{
+          color: card.color,
+          background: `${card.color}1f`,
+          boxShadow: `inset 0 0 0 1px ${card.color}59`,
+        }}
+      >
+        <card.Icon className="w-7 h-7" />
+      </span>
+      <span className="font-outfit text-sm font-semibold leading-tight">
+        {t(card.titleKey)}
+      </span>
+      <span
+        className="font-karla text-[10px] font-bold uppercase tracking-wider"
+        style={{ color: card.color }}
+      >
+        {card.tag}
+      </span>
+      <span className="font-karla text-[11px] leading-snug text-white/50">
+        {t(card.descKey)}
+      </span>
+    </>
+  );
+}
+
 /** Deplace `from` vers `to` dans une copie du tableau. */
 function moveItem<T>(arr: T[], from: number, to: number): T[] {
   const next = arr.slice();
@@ -168,7 +204,9 @@ export default function LangPreferenceModal({
 }) {
   const { t } = useTranslation();
   const [order, setOrder] = useState<Lang[]>(DEFAULT_LANG_ORDER);
-  const rowRef = useRef<HTMLDivElement>(null);
+  // Un etat, pas un ref : le panneau du bas monte son contenu un rendu apres
+  // `open`, et l'effet ci-dessous doit alors repartir.
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
   /** Largeur d'un emplacement, mesuree une fois (et a chaque resize). */
   const [slotW, setSlotW] = useState(0);
   /** Carte en cours de glissement + son deplacement courant, en px. */
@@ -181,16 +219,17 @@ export default function LangPreferenceModal({
   }, [open]);
 
   useEffect(() => {
-    const el = rowRef.current;
+    const el = row;
     if (!open || !el) return;
     const measure = () => setSlotW((el.clientWidth - GAP * 2) / 3);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [open]);
+  }, [open, row]);
 
-  if (!open) return null;
+  const touch = useTouchUI();
+  if (!open && !touch) return null;
 
   const step = slotW + GAP;
 
@@ -244,9 +283,8 @@ export default function LangPreferenceModal({
     onSave?.(order);
   };
 
-  return (
-    <div className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-2xl rounded-card bg-as-card ring-1 ring-white/10 shadow-poster p-6 sm:p-7">
+  const content = (
+    <>
         <h3 className="font-outfit text-lg font-semibold leading-tight">
           {t("player.langPref.title")}
         </h3>
@@ -286,12 +324,11 @@ export default function LangPreferenceModal({
             avant ca les translations valent 0, donc un classement enregistre
             non-standard s'afficherait une frame dans l'ordre du DOM. */}
         <div
-          ref={rowRef}
+          ref={setRow}
           style={{ opacity: slotW ? 1 : 0 }}
           className="relative flex gap-3 items-stretch"
         >
           {LANGS.map((lang, domIndex) => {
-            const card = CARDS[lang];
             const slot = order.indexOf(lang);
             const dragging = drag?.lang === lang;
             const x = (slot - domIndex) * step + (dragging ? drag!.dx : 0);
@@ -307,7 +344,7 @@ export default function LangPreferenceModal({
                   // Le fond reste OPAQUE (la surface du theme est en dessous) et
                   // `--surface-surface` garde le theme vivant, ce qu'un hex en
                   // dur aurait perdu.
-                  background: `linear-gradient(180deg, ${card.color}30 0%, ${card.color}14 45%, transparent 100%), var(--surface-surface, #22222e)`,
+                  background: fondCarte(lang),
                   transform: `translateX(${x}px)`,
                   // La bague EST une box-shadow : la transitionner suffit a
                   // faire respirer le halo rose au survol.
@@ -321,28 +358,7 @@ export default function LangPreferenceModal({
                   dragging ? "cursor-grabbing" : "cursor-grab"
                 } ${dragging ? "shadow-poster brightness-110" : ""}`}
               >
-                <span
-                  className="grid place-items-center w-12 h-12 rounded-card"
-                  style={{
-                    color: card.color,
-                    background: `${card.color}1f`,
-                    boxShadow: `inset 0 0 0 1px ${card.color}59`,
-                  }}
-                >
-                  <card.Icon className="w-7 h-7" />
-                </span>
-                <span className="font-outfit text-sm font-semibold leading-tight">
-                  {t(card.titleKey)}
-                </span>
-                <span
-                  className="font-karla text-[10px] font-bold uppercase tracking-wider"
-                  style={{ color: card.color }}
-                >
-                  {card.tag}
-                </span>
-                <span className="font-karla text-[11px] leading-snug text-white/50">
-                  {t(card.descKey)}
-                </span>
+                <CorpsCarte lang={lang} />
 
                 {/* Repli clavier / petit ecran du glisser-deposer. Le
                     `stopPropagation` evite qu'un clic sur une fleche demarre
@@ -391,6 +407,22 @@ export default function LangPreferenceModal({
             {t("player.langPref.confirm")}
           </button>
         </div>
+    </>
+  );
+
+  /* Le choix est demande, pas propose : ni voile ni glissement ne ferment. Le
+     geste retour garde l'ordre affiche. */
+  if (touch)
+    return (
+      <Sheet open={open} onClose={save} dismissible={false} label={t("player.langPref.title")} contentClassName="px-5 pb-5 pt-2">
+        {content}
+      </Sheet>
+    );
+
+  return (
+    <div className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+      <div className="w-full max-w-2xl rounded-card bg-as-card ring-1 ring-white/10 shadow-poster p-6 sm:p-7">
+        {content}
       </div>
     </div>
   );

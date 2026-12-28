@@ -1,9 +1,9 @@
+import { completeEnCours } from "@/lib/home/enCours";
 import { aniListData, aniListHomepageBatch } from "@/lib/anilist/AniList";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import Footer from "@/components/shared/footer";
-import Image from "next/image";
 import Content from "@/components/home/content";
 import CarouselSkeleton from "@/components/home/CarouselSkeleton";
 import { useTranslation } from "react-i18next";
@@ -31,6 +31,7 @@ import GetMedia from "@/lib/anilist/getMedia";
 import { getGreetingKey } from "@/lib/utils/getGreetings";
 import { redis } from "@/lib/redis";
 import { Navbar } from "@/components/shared/NavBar";
+import { useNavFondu } from "@/components/anime/v2/CalqueBarre";
 import { useRouter } from "next/router";
 import { loadFanarts } from "@/lib/db/fanarts";
 import {
@@ -39,10 +40,13 @@ import {
   TitleImage,
 } from "@/components/anime/v2/helpers";
 import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
-import { useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import { fanartSrcNow, useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
 import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
+import { coverUrl } from "@/lib/images/cover";
+import { useAfterLoadAll } from "@/lib/ui/afterLoad";
+import { dejaVenu, FRAIS_MS, gardeProps, gardeRecent, recentConnu, vue } from "@/lib/home/homeStore";
 
 /* Which titles get the hero, and in what order — Hayase's algorithm
    (hayase-app/interface, src/lib/components/ui/banner/full-banner.svelte,
@@ -83,14 +87,16 @@ const HERO_SLOTS = 8;
    v2 → v3 (2026-08-08): `heroPool` joined it. A v2 blob has no such key, so the
    hero would silently keep falling back to trending for up to 2 h — the same
    "cache outlives the change" trap already hit three times that day (TMDB
-   artwork, episode lists, discover). */
-const HOME_KEY = "index_server_v3";
+   artwork, episode lists, discover).
+   v3 → v4 (2026-12-26): `airing`. Redis is shared with prod, whose older code keeps
+   rewriting v3 without it: waiting for the TTL never fixes it. */
+const HOME_KEY = "index_server_v4";
 const HOME_TTL = 60 * 60 * 2;
 
 /* The same payload built WITHOUT AniList (Turso fallback: no heroPool, no
    season, no movies). Separate key so it can never overwrite a healthy blob,
    short TTL so it can never outlive the outage by more than two minutes. */
-const HOME_KEY_DEGRADED = "index_server_v3:degraded";
+const HOME_KEY_DEGRADED = "index_server_v4:degraded";
 const HOME_TTL_DEGRADED = 120;
 
 function heroHash(id: number): number {
@@ -214,7 +220,7 @@ export async function getServerSideProps(ctx: any) {
     null;
 
   if (cachedData) {
-    const { detail, populars, thisSeason, movies, heroPool } =
+    const { detail, populars, thisSeason, movies, heroPool, airing } =
       JSON.parse(cachedData);
     const firstTrend = pickFirstTrend(detail?.data || []);
     const [upComing, heroEntries] = await Promise.all([
@@ -243,6 +249,7 @@ export async function getServerSideProps(ctx: any) {
         heroEntries,
         thisSeason: slimRow(thisSeason) || null,
         movies: slimRow(movies) || null,
+        airing: airing || null,
       },
     };
   } else {
@@ -292,6 +299,7 @@ export async function getServerSideProps(ctx: any) {
             firstTrend: trendingDetail.props.data?.[0] || null,
             thisSeason: seasonDetail.props,
             movies: moviesDetail.props,
+            airing: batch.airing.props,
             heroPool: batch.heroPool?.props ?? null,
           }),
           "EX",
@@ -318,6 +326,7 @@ export async function getServerSideProps(ctx: any) {
         heroEntries,
         thisSeason: slimRow(seasonDetail.props),
         movies: slimRow(moviesDetail.props),
+        airing: batch.airing.props,
       },
     };
   }
@@ -340,6 +349,7 @@ type HomeProps = {
   firstTrend: any;
   heroEntries: HeroEntry[];
   thisSeason: any;
+  airing: any;
   movies: any;
 };
 
@@ -360,6 +370,137 @@ const STATUS_TAG: Record<string, { labelKey: string; dot: string }> = {
   HIATUS: { labelKey: "home.tagHiatus", dot: "bg-amber-400" },
 };
 
+/** La boite du heros : le fond, son double sous la barre et le contenu la partagent. */
+const HERO_BOX =
+  "as-hero-box as-bord-a-bord relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[calc(min(74svh,620px)+var(--as-nav-h))] max-lg:min-h-[calc(460px+var(--as-nav-h))] w-full";
+
+/** L'affiche en hauteur pour un ecran en hauteur, l'image large sinon : couche, le
+    telephone n'en montrait qu'une bande (24/12/2026, Luc). */
+const HAUT = "(max-width: 1023px) and (orientation: portrait)";
+const LARGE = "(min-width: 1024px), (orientation: landscape)";
+
+/** Le fond de la diapo : image, degrades, voile du defilement. */
+/** Les images d'origine, sur les deux ecrans (24/12/2026, Luc) : l'affiche de TMDB, plus
+    nette, est souvent un tout autre dessin que l'image large (Overgeared). */
+const heroLarge = (e: HeroEntry) => e.bannerImage || e.coverImage?.extraLarge || null;
+const heroHaut = (e: HeroEntry) => e.coverImage?.extraLarge || e.bannerImage || null;
+
+function HeroFond({ active, covering, preload }: { active: HeroEntry; covering: boolean; preload: boolean }) {
+  // Fall back to coverImage when there's no banner (rare for top trending
+  // but happens on brand-new entries). Cover stretched is uglier but still
+  // gives us something to layer the gradient on.
+  const bg = heroLarge(active);
+  const accent = active.coverImage?.color || "#E94560";
+  const mobileBg = heroHaut(active);
+  return (
+    <>
+      {/* Background banner. Keyed on the entry id so React swaps the
+          <img> cleanly; framer-motion cross-fades + slow Ken-Burns zoom. */}
+      {/* initial={false}: the slide present at first render is drawn at
+          its final state, so the server HTML shows the banner instead of
+          an opacity-0 box that waited for hydration + a 0.8 s fade (it was
+          the page's LCP element). Later slides still cross-fade. */}
+      <AnimatePresence mode="popLayout" initial={false}>
+        <m.div
+          key={`bg-${active.id}`}
+          // Opacity-only crossfade. The previous 8 s Ken-Burns `scale`
+          // animation ran continuously behind ~6 backdrop-blur layers
+          // (badges, buttons, pills) — every animated frame forced the
+          // browser to recompute all those blurs, which is what made the
+          // hero stutter badly on first load (before images/layers were
+          // warm). A static background lets the blurs composite once.
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.8 }}
+          /* 2 px de moins en bas : pendant le fondu, l'image depassait le degrade
+             d'une fraction de pixel et tracait une ligne (23/12/2026, Luc). Le bas
+             est deja opaque, rien d'autre ne change. */
+          className="absolute inset-0 max-lg:bottom-[2px]"
+        >
+          {bg && !covering ? (
+            /* <picture> with a desktop-only <source>: this hero lives in a
+               `hidden lg:block` box, and next/image's `priority` preloaded
+               its w1280 banner on phones too, where it is never shown and
+               competed with the real mobile LCP. Below lg the <img> keeps a
+               1×1 transparent GIF, so nothing is fetched. The preload is
+               re-declared with the same media query. */
+            <>
+              {preload && (
+                <Head>
+                  <link
+                    rel="preload"
+                    as="image"
+                    href={bg}
+                    media={LARGE}
+                    // @ts-expect-error fetchPriority not in the link typings
+                    fetchpriority="high"
+                  />
+                  {mobileBg && (
+                    <link
+                      rel="preload"
+                      as="image"
+                      href={mobileBg}
+                      media={HAUT}
+                      // @ts-expect-error fetchPriority not in the link typings
+                      fetchpriority="high"
+                    />
+                  )}
+                </Head>
+              )}
+              <picture>
+                <source media={LARGE} srcSet={bg} />
+                {/* Telephone : la pochette, en hauteur. La banniere, 4,75:1, n'en montrait
+                    qu'un morceau flou. */}
+                {mobileBg && <source media={HAUT} srcSet={mobileBg} />}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+                  alt=""
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover object-center"
+                />
+              </picture>
+            </>
+          ) : (
+            <div
+              className="absolute inset-0"
+              style={{ backgroundColor: accent }}
+            />
+          )}
+        </m.div>
+      </AnimatePresence>
+
+      {/* Cinematic gradients. Left fade boosts text contrast on the
+          logo + CTA stack. */}
+      <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/55 to-transparent max-lg:hidden" />
+      {/* Tall bottom fade — the seam-killer. Uses EXPLICIT primary
+          (#0c0d10) colour stops, not pure black, so it melts into the
+          identically-coloured page below with no visible line. The
+          bottom 20% is solid primary across the FULL width (both edges),
+          then fades up — identical left and right, no asymmetric dark
+          patch (the old bottom-left black vignette caused that). */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to top, #0c0d10 0%, #0c0d10 20%, rgba(12,13,16,0.65) 48%, rgba(12,13,16,0) 100%)",
+        }}
+      />
+      {/* Le meme fondu en haut, sous l'heure et la batterie : l'image y etait
+          coupee net (telephone et tablette). */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--as-nav-h)+22%)] lg:hidden"
+        style={{
+          backgroundImage:
+            "linear-gradient(to bottom, #0c0d10 0%, rgba(12,13,16,0.82) 22%, rgba(12,13,16,0.38) 58%, rgba(12,13,16,0) 100%)",
+        }}
+      />
+      <div className="as-hero-voile" />
+    </>
+  );
+}
+
 function HeroBanner({
   entries,
   firstTrend,
@@ -368,12 +509,23 @@ function HeroBanner({
 }: {
   entries: HeroEntry[];
   firstTrend: any;
-  onPlay: (id: number) => void;
+  onPlay: () => void;
   stripDescription: (s: string) => string;
 }) {
   const { t, i18n } = useTranslation();
   // Sous une fiche adoptée : rien à montrer, l'image attend la fermeture.
   const covering = useSheetCovering();
+  // La barre reste transparente au-dessus de l'image, sur PC seulement : sur
+  // telephone le heros commence sous elle.
+  const [grandEcran, setGrandEcran] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const lit = () => setGrandEcran(mq.matches);
+    lit();
+    mq.addEventListener("change", lit);
+    return () => mq.removeEventListener("change", lit);
+  }, []);
+  useNavFondu(grandEcran);
   // Stable list: SSR-provided entries, falling back to a single entry
   // synthesised from firstTrend when the fanart fetch returned empty.
   const list: HeroEntry[] =
@@ -393,7 +545,11 @@ function HeroBanner({
           ]
         : [];
 
-  const [idx, setIdx] = useState(0);
+  // De retour sur l'accueil : la diapo qu'on regardait (lib/home/homeStore.ts).
+  const [idx, setIdx] = useState(() => (dejaVenu() && vue.diapo < list.length ? vue.diapo : 0));
+  useEffect(() => {
+    vue.diapo = idx;
+  }, [idx]);
   // `dir` drives the slide direction of the entrance animation so manual
   // prev/next feel directional (content slides in from the side you came
   // from) while the auto-advance always slides left→right.
@@ -504,6 +660,22 @@ function HeroBanner({
     return () => window.clearTimeout(t);
   }, [list.length, idx, held]);
 
+  /* LA DIAPO SUIVANTE, PRETE AVANT SON TOUR (19/12/2026) : son fond et son logo
+     ne partaient qu'au changement, et le heros passait par un fond vide. Une
+     seule a la fois, apres le chargement de la page, jamais sous une fiche. */
+  const charge = useAfterLoadAll();
+  useEffect(() => {
+    if (!charge || asleep || covering || list.length < 2) return;
+    if ((navigator as any).connection?.saveData) return;
+    const e = list[(idx + 1) % list.length];
+    // La meme image que <picture> prendra (HeroFond).
+    const fond = window.matchMedia(LARGE).matches ? heroLarge(e) : heroHaut(e);
+    void Promise.all([import("@/lib/fiche/store"), import("@/lib/fiche/scheduler")]).then(([{ decodeImage }, { P }]) => {
+      for (const u of [fond, fanartSrcNow(e.titleImage?.url)]) if (u) void decodeImage(u, P.INTENT_IMG).catch(() => {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charge, asleep, covering, idx, entries]);
+
   // Pre-translate EVERY carousel synopsis up front (the moment the list +
   // language are known), in parallel, so by the time the carousel auto-
   // advances to each slide its French text is already cached and renders
@@ -551,21 +723,15 @@ function HeroBanner({
   const title =
     active.title?.english || active.title?.romaji || "Untitled";
   const statusInfo = active.status ? STATUS_TAG[active.status] : null;
-  // Fall back to coverImage when there's no banner (rare for top trending
-  // but happens on brand-new entries). Cover stretched is uglier but still
-  // gives us something to layer the gradient on.
-  const bg = active.bannerImage || active.coverImage?.extraLarge || null;
-  const accent = active.coverImage?.color || "#E94560";
 
   /* Telephone : la meme vitrine, pas une autre. Elle etait `hidden lg:block`,
      l'accueil mobile commencait directement aux rangees. Tout ce qui l'adapte
      porte un prefixe `max-lg:` (le PC ne change pas), et un balayage du doigt
      passe au titre suivant / precedent — les fleches du rail sont lg-only. */
-  const mobileBg = active.coverImage?.extraLarge || active.bannerImage || null;
   const swipe = { x: 0, y: 0 };
   return (
     <div
-      className="relative w-full overflow-hidden"
+      className="relative w-full"
       onTouchStart={(e) => {
         swipe.x = e.touches[0].clientX;
         swipe.y = e.touches[0].clientY;
@@ -576,6 +742,25 @@ function HeroBanner({
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)();
       }}
     >
+      {/* L'IMAGE RESTE EN PLACE AU DEFILEMENT (19/12/2026, Luc : le meme effet que
+          la banniere de la fiche, components/anime/v2/Hero.tsx). Sur PC : le
+          contenu glisse dessus, un voile l'assombrit, et le calque fixe la
+          repeint sous la barre (globals.css, as-hero-fixe / as-hero-voile /
+          as-calque-barre). `-z-10` la met sous les rangees, dans le plan de la
+          page (`isolate` sur son conteneur). Pas de bord visible en bas : a
+          2000 px le voile est plein depuis longtemps. */}
+      <div className="pointer-events-none as-coupe-bord absolute inset-x-0 top-0 -z-10 h-[2000px] overflow-clip" aria-hidden>
+        <div className={`as-hero-fixe as-hero-accueil ${HERO_BOX}`}>
+          <HeroFond active={active} covering={covering} preload={idx === 0} />
+        </div>
+      </div>
+      {grandEcran && (
+        <div className="as-calque-barre as-hero-accueil" aria-hidden>
+          <div className={`${HERO_BOX} bg-primary`}>
+            <HeroFond active={active} covering={covering} preload={false} />
+          </div>
+        </div>
+      )}
       {/* Height is tied to the VIEWPORT, not to an aspect ratio, and that is the
           whole point: the fold has to land between the "Recently Watched"
           heading and its first row of cards. A fixed 780px box couldn't promise
@@ -596,99 +781,7 @@ function HeroBanner({
 
           NOT measured in a browser: the 3rem comes from the heading's own
           type scale. If the cards still show, this is the number to raise. */}
-      <div className="relative h-[calc(100svh-3rem)] max-h-[900px] min-h-[520px] max-lg:h-[min(74svh,620px)] max-lg:min-h-[460px] w-full">
-        {/* Background banner. Keyed on the entry id so React swaps the
-            <img> cleanly; framer-motion cross-fades + slow Ken-Burns zoom. */}
-        {/* initial={false}: the slide present at first render is drawn at
-            its final state, so the server HTML shows the banner instead of
-            an opacity-0 box that waited for hydration + a 0.8 s fade (it was
-            the page's LCP element). Later slides still cross-fade. */}
-        <AnimatePresence mode="popLayout" initial={false}>
-          <m.div
-            key={`bg-${active.id}`}
-            // Opacity-only crossfade. The previous 8 s Ken-Burns `scale`
-            // animation ran continuously behind ~6 backdrop-blur layers
-            // (badges, buttons, pills) — every animated frame forced the
-            // browser to recompute all those blurs, which is what made the
-            // hero stutter badly on first load (before images/layers were
-            // warm). A static background lets the blurs composite once.
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8 }}
-            className="absolute inset-0"
-          >
-            {bg && !covering ? (
-              /* <picture> with a desktop-only <source>: this hero lives in a
-                 `hidden lg:block` box, and next/image's `priority` preloaded
-                 its w1280 banner on phones too, where it is never shown and
-                 competed with the real mobile LCP. Below lg the <img> keeps a
-                 1×1 transparent GIF, so nothing is fetched. The preload is
-                 re-declared with the same media query. */
-              <>
-                {idx === 0 && (
-                  <Head>
-                    <link
-                      rel="preload"
-                      as="image"
-                      href={bg}
-                      media="(min-width: 1024px)"
-                      // @ts-expect-error fetchPriority not in the link typings
-                      fetchpriority="high"
-                    />
-                    {mobileBg && (
-                      <link
-                        rel="preload"
-                        as="image"
-                        href={mobileBg}
-                        media="(max-width: 1023px)"
-                        // @ts-expect-error fetchPriority not in the link typings
-                        fetchpriority="high"
-                      />
-                    )}
-                  </Head>
-                )}
-                <picture>
-                  <source media="(min-width: 1024px)" srcSet={bg} />
-                  {/* Telephone : la POCHETTE (portrait). La banniere, 4,75:1,
-                      recadree dans un ecran en hauteur n'en montrait qu'un
-                      morceau flou. */}
-                  {mobileBg && <source media="(max-width: 1023px)" srcSet={mobileBg} />}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-                    alt=""
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover object-center"
-                  />
-                </picture>
-              </>
-            ) : (
-              <div
-                className="absolute inset-0"
-                style={{ backgroundColor: accent }}
-              />
-            )}
-          </m.div>
-        </AnimatePresence>
-
-        {/* Cinematic gradients. Left fade boosts text contrast on the
-            logo + CTA stack. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/55 to-transparent max-lg:hidden" />
-        {/* Tall bottom fade — the seam-killer. Uses EXPLICIT primary
-            (#0c0d10) colour stops, not pure black, so it melts into the
-            identically-coloured page below with no visible line. The
-            bottom 20% is solid primary across the FULL width (both edges),
-            then fades up — identical left and right, no asymmetric dark
-            patch (the old bottom-left black vignette caused that). */}
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to top, #0c0d10 0%, #0c0d10 20%, rgba(12,13,16,0.65) 48%, rgba(12,13,16,0) 100%)",
-          }}
-        />
-
+      <div className={`${HERO_BOX} overflow-hidden`}>
         {/* Content column */}
         <div className="absolute inset-0 flex">
           {/* justify-END, not justify-between: the whole block (logo, tags,
@@ -723,7 +816,7 @@ function HeroBanner({
               (`text-lg` → 1.75rem). If this still reads unevenly, the value to
               tune is this one, and the reason it isn't a round number is the
               half-leading above. */}
-          <div className="flex w-full xl:w-[60%] lg:w-[65%] flex-col justify-end gap-8 pt-16 pb-2 pl-[7%] pr-8 max-lg:gap-4 max-lg:px-4 max-lg:pb-1">
+          <div className="as-bord-texte flex w-full xl:w-[60%] lg:w-[65%] flex-col justify-end gap-8 pt-16 pb-2 pl-[7%] pr-8 max-lg:gap-4 max-lg:px-4 max-lg:pb-1">
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               <m.div
                 key={`stack-${active.id}`}
@@ -797,8 +890,18 @@ function HeroBanner({
                     animation restarts cleanly and the pills never vanish. */}
                 <div className="flex flex-col gap-3 mt-2 w-fit">
                   <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => onPlay(active.id)}
+                    {/* Un LIEN, pas un bouton : l'intention de lecture (survol,
+                        appui, lib/watch/watchInstant) ne reconnait que les liens
+                        et prepare la video avant le clic. Le defilement s'arrete
+                        sous la souris (meme retenue que le rail) : sinon chaque
+                        anime qui passe dessous serait prepare a son tour. */}
+                    <Link
+                      href={watchHref(active.id)}
+                      prefetch={false}
+                      data-hero-rail=""
+                      data-regarder=""
+                      onPointerEnter={(e) => e.pointerType === "mouse" && setRailHeld(true)}
+                      onClick={onPlay}
                       className="inline-flex items-center gap-2 rounded-full bg-action px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider shadow-lg shadow-action/40 outline-none focus:outline-none focus-visible:outline-none transition-[transform,background-color] hover:bg-action/90 hover:scale-[1.03]"
                     >
                       <svg
@@ -809,7 +912,7 @@ function HeroBanner({
                         <path d="M8 5v14l11-7z" />
                       </svg>
                       {t("anime.watchNowCta")}
-                    </button>
+                    </Link>
                     <Link
                       href={`/en/anime/${active.id}`}
                       className="inline-flex items-center gap-2 rounded-full bg-white/10 px-7 py-3 max-lg:px-5 font-karla font-semibold text-white text-sm tracking-wider border border-white/15 backdrop-blur-sm outline-none focus:outline-none focus-visible:outline-none transition-colors hover:bg-white/20"
@@ -928,23 +1031,29 @@ function HeroBanner({
                       // markup — see railHeld.
                       {...previewAnchor(e.id)}
                       onClick={() => go(realIdx, k === 0 ? 0 : 1)}
-                      className={`group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-[transform,border-color] duration-300 hover:scale-[1.06] ${
+                      /* Sous 1280 px, cinq affiches passaient sur « Plus d'infos » et
+                         le resume (iPad couche, petite fenetre) : deux y tiennent. */
+                      className={`${k > 1 ? "as-vignette-bis max-xl:hidden " : ""}group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-[transform,border-color] duration-300 hover:scale-[1.06] ${
                         isCurrent
                           ? "border-2 border-action"
                           : "border border-white/10 hover:border-action/60"
                       }`}
                     >
                       {e.coverImage?.extraLarge && !covering ? (
-                        <Image
-                          src={e.coverImage.extraLarge}
+                        // La taille de la case (126 px) : 230 px suffisent, la
+                        // grande (460 px, ~110 Ko) pour un ecran haute densite.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={coverUrl(e.coverImage, "card") ?? e.coverImage.extraLarge}
+                          srcSet={`${coverUrl(e.coverImage, "card") ?? e.coverImage.extraLarge} 1x, ${e.coverImage.extraLarge} 2x`}
+                          loading="lazy"
+                          decoding="async"
                           alt={
                             e.title?.english ||
                             e.title?.romaji ||
                             "thumbnail"
                           }
-                          fill
-                          sizes="126px"
-                          className="object-cover transition-transform duration-500 group-hover:scale-110"
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                       ) : (
                         <div className="absolute inset-0 bg-white/5" />
@@ -991,15 +1100,52 @@ interface Image {
   medium: string;
 }
 
-export default function Home({
-  detail,
-  populars,
-  upComing,
-  firstTrend,
-  heroEntries,
-  thisSeason,
-  movies,
-}: HomeProps) {
+/** L'historique de l'appareil, un anime par ligne, le plus recent d'abord. */
+function readLocalHistory(): any[] {
+  let parsed: Record<string, any> | null = null;
+  try {
+    const raw = localStorage.getItem("artplayer_settings");
+    parsed = raw ? JSON.parse(raw) : null;
+  } catch {}
+  if (!parsed || typeof parsed !== "object") return [];
+  const arr = (Object.values(parsed) as any[]).sort(
+    (a: any, b: any) =>
+      new Date(b?.createdAt || 0).getTime() -
+      new Date(a?.createdAt || 0).getTime(),
+  );
+  const seenIds = new Set<string>();
+  const seenTitles = new Set<string>();
+  return arr.filter((entry: any) => {
+    if (entry?.aniId) {
+      const key = String(entry.aniId);
+      if (seenIds.has(key)) return false;
+      seenIds.add(key);
+      return true;
+    }
+    const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
+    if (!titleKey || seenTitles.has(titleKey)) return false;
+    seenTitles.add(titleKey);
+    return true;
+  });
+}
+
+export default function Home(pageProps: HomeProps) {
+  const {
+    detail,
+    populars,
+    upComing,
+    firstTrend,
+    heroEntries,
+    thisSeason,
+    movies,
+    airing,
+  } = pageProps;
+  /* Tout ce que la page affiche est dans son PREMIER rendu quand on y revient :
+     sinon sa hauteur change apres coup et Retour tombe au mauvais endroit. */
+  useEffect(() => {
+    gardeProps({ detail, populars, upComing, firstTrend, heroEntries, thisSeason, movies, airing });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
   const { data: sessions }: any = useSession();
   const userSession: SessionTypes = sessions?.user;
   const { t } = useTranslation();
@@ -1023,23 +1169,25 @@ export default function Home({
     // Only this call feeds a carousel from the recommendations page.
     withRecs: true,
   });
-  const currentAnime = release;
   const currentLoading = releaseLoading;
   const planLoading = releaseLoading;
 
   const router = useRouter();
 
   const [schedules, setSchedules] = useState(null);
-  const [anime, setAnime] = useState([]);
+  const [anime, setAnime] = useState<any[]>(() => (dejaVenu() && upComing) || []);
 
-  const [recentAdded, setRecentAdded] = useState([]);
+  const [recentAdded, setRecentAdded] = useState<any[]>(() => recentConnu()?.data ?? []);
 
   async function getRecent() {
     const data = await fetch(`/api/v2/etc/recent/1`)
       .then((res) => res.json())
       .catch((err) => console.log(err));
 
-    setRecentAdded(data?.results);
+    // Un echec, ou une liste vide (AniList en panne), garde ce qui est affiche.
+    if (!data?.results?.length) return;
+    gardeRecent(data.results);
+    setRecentAdded(data.results);
   }
 
   useEffect(() => {
@@ -1051,7 +1199,8 @@ export default function Home({
   }, [userSession?.version]);
 
   useEffect(() => {
-    getRecent();
+    const connu = recentConnu();
+    if (!connu || Date.now() - connu.at > FRAIS_MS) getRecent();
   }, []);
 
   const update = () => {
@@ -1064,184 +1213,75 @@ export default function Home({
     }
   }, [upComing]);
 
-  const [releaseData, setReleaseData] = useState<any[]>([]);
-
-  useEffect(() => {
-    function getRelease() {
-      let releasingAnime: any[] = [];
-      let progress: any[] = [];
-      let seenIds = new Set<number>(); // Create a Set to store the IDs of seen anime
-      (release as any[]).forEach((list: any) => {
-        list.entries.forEach((entry: any) => {
-          if (
-            entry.media.status === "RELEASING" &&
-            !seenIds.has(entry.media.id)
-          ) {
-            releasingAnime.push(entry.media);
-            seenIds.add(entry.media.id); // Add the ID to the Set
-          }
-          progress.push(entry);
-        });
+  const [releaseData, prog] = useMemo(() => {
+    const releasingAnime: any[] = [];
+    const progress: any[] = [];
+    const seenIds = new Set<number>();
+    ((release || []) as any[]).forEach((list: any) => {
+      list.entries.forEach((entry: any) => {
+        if (entry.media.status === "RELEASING" && !seenIds.has(entry.media.id)) {
+          releasingAnime.push(entry.media);
+          seenIds.add(entry.media.id);
+        }
+        progress.push(entry);
       });
-      setReleaseData(releasingAnime);
-      if (progress.length > 0) setProg(progress);
-    }
-    getRelease();
+    });
+    return [releasingAnime, progress];
   }, [release]);
 
-  const [listAnime, setListAnime] = useState<any[] | null>();
-  const [planned, setPlanned] = useState<any[] | null>(null);
-  const [user, setUser] = useState<any[] | null>(null);
-  const [removed, setRemoved] = useState();
+  /* 15 cartes au moins (26/12/2026, Luc : « 3, ca fait de la peine »), une fois la liste
+     arrivee : rien ne change de place sous les yeux. */
+  const enCours = useMemo(
+    () => (sessions && !releaseLoading ? completeEnCours(releaseData, airing?.data) : releaseData),
+    [sessions, releaseLoading, releaseData, airing],
+  );
 
-  const [prog, setProg] = useState<any[] | null>();
+  const [listAnime, planned] = useMemo(() => {
+    const de = (status: string): any[] =>
+      (userSession?.name && (release || []).find((l) => l.status === status)?.entries.map(({ media }) => media).filter(Boolean)) || [];
+    return [de("CURRENT"), de("PLANNING")];
+  }, [release, userSession?.name]);
+
+  const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
+  const [removed, setRemoved] = useState();
 
   const popular = populars?.data;
 
+  /* La ligne Postgres du compte (reglage « profil prive »), creee une fois :
+     retenue par appareil, renvoyee chaque semaine. */
   useEffect(() => {
-    async function userData() {
-      let data: UserDataType | null = null;
-      if (userSession?.name) {
-        // The POST is an idempotent "create if missing" and the GET below falls
-        // back to the local history whether the user is missing (404) or empty,
-        // so the two no longer wait on each other: one round-trip instead of two.
-        /* The row only has to be created once: remember per device that it
-           was, and re-send weekly so a row deleted server-side still comes
-           back. It was one function invocation + one Prisma write on every
-           home load of every signed-in visitor. */
-        const ensuredKey = `as:userEnsured:${sessions.user.name}`;
-        let ensuredRecently = false;
-        try {
-          const at = Number(localStorage.getItem(ensuredKey) || 0);
-          ensuredRecently = Date.now() - at < 7 * 24 * 3600 * 1000;
-        } catch {}
-        const ensureUser = ensuredRecently
-          ? Promise.resolve()
-          : fetch(`/api/user/profile`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                name: sessions.user.name,
-              }),
-            })
-              .then((r) => {
-                if (r.ok) {
-                  try {
-                    localStorage.setItem(ensuredKey, String(Date.now()));
-                  } catch {}
-                }
-              })
-              .catch(() => {});
-        try {
-          const res = await fetch(
-            `/api/user/profile?name=${sessions.user.name}`
-          );
-          if (res.ok) data = await res.json();
-        } catch (error) {
-          console.error(error);
+    const name = userSession?.name;
+    if (!name) return;
+    const ensuredKey = `as:userEnsured:${name}`;
+    try {
+      if (Date.now() - Number(localStorage.getItem(ensuredKey) || 0) < 7 * 24 * 3600 * 1000) return;
+    } catch {}
+    fetch(`/api/user/profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    })
+      .then((r) => {
+        if (r.ok) {
+          try {
+            localStorage.setItem(ensuredKey, String(Date.now()));
+          } catch {}
         }
-        await ensureUser;
-      }
-      // Read the device-local watch history (artplayer_settings) — works for
-      // everyone, signed in or not. Most-recent-first, deduped by aniId.
-      const readLocalHistory = (): any[] => {
-        let parsed: Record<string, any> | null = null;
-        try {
-          const raw = localStorage.getItem("artplayer_settings");
-          parsed = raw ? JSON.parse(raw) : null;
-        } catch {}
-        if (!parsed || typeof parsed !== "object") return [];
-        const arr = (Object.values(parsed) as any[]).sort(
-          (a: any, b: any) =>
-            new Date(b?.createdAt || 0).getTime() -
-            new Date(a?.createdAt || 0).getTime(),
-        );
-        const seenIds = new Set<string>();
-        const seenTitles = new Set<string>();
-        return arr.filter((entry: any) => {
-          if (entry?.aniId) {
-            const key = String(entry.aniId);
-            if (seenIds.has(key)) return false;
-            seenIds.add(key);
-            return true;
-          }
-          const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
-          if (!titleKey || seenTitles.has(titleKey)) return false;
-          seenTitles.add(titleKey);
-          return true;
-        });
-      };
+      })
+      .catch(() => {});
+  }, [userSession?.name]);
 
-      if (!data) {
-        // Anonymous / Prisma-less session → device-local history only.
-        const local = readLocalHistory();
-        if (local.length) setUser(local);
-      } else {
-        // Sort most-recent-first before dedup. The Prisma query already
-        // orders by createdDate desc, but rows with a null/stale createdDate
-        // (older entries, or ones created via createList without a watch
-        // update) land in an undefined position, so the carousel order ended
-        // up wrong. Re-sorting on the client makes it deterministic and
-        // consistent with the anonymous (localStorage) branch above.
-        const newFirst = [...(data?.WatchListEpisode ?? [])].sort(
-          (a, b) =>
-            new Date(b?.createdDate || 0).getTime() -
-            new Date(a?.createdDate || 0).getTime(),
-        );
-
-        // Dedup by aniId (most reliable) falling back to aniTitle.
-        const seenIds = new Set<string>();
-        const seenTitles = new Set<string>();
-        const filteredData = newFirst.filter((entry) => {
-          if (entry?.aniId) {
-            const key = String(entry.aniId);
-            if (seenIds.has(key)) return false;
-            seenIds.add(key);
-            return true;
-          }
-          const titleKey = String(entry?.aniTitle || "").toLowerCase().trim();
-          if (!titleKey || seenTitles.has(titleKey)) return false;
-          seenTitles.add(titleKey);
-          return true;
-        });
-        // A signed-in user with an empty server list (e.g. they only ever
-        // watched anonymously, or the Prisma write failed) should still see
-        // their device-local history rather than an empty section.
-        setUser(filteredData.length ? filteredData : readLocalHistory());
-      }
-
-    }
-    userData();
-  }, [userSession?.name, removed]);
-
+  /* « Continuer » = l'historique de l'appareil, que cloudSync garde egal a celui
+     du compte (19/12/2026). L'accueil attendait avant lui une fonction Vercel et
+     Postgres (0,2 a 1,2 s, a chaque retour) pour des lignes sans anime, ni titre,
+     ni image (368 sur 368, plus ecrites depuis le 30/07) : jamais affichables. */
   useEffect(() => {
-    async function userData() {
-      if (!userSession?.name) return;
-
-      const getMedia =
-        currentAnime.find((item) => item.status === "CURRENT") || null;
-      const listAnime = getMedia?.entries
-        .map(({ media }) => media)
-        .filter((media) => media);
-
-      const planned = currentAnime
-        .find((item) => item.status === "PLANNING")
-        ?.entries.map(({ media }) => media)
-        .filter((media) => media);
-
-      if (listAnime) {
-        setListAnime(listAnime);
-      }
-      if (planned) {
-        setPlanned(planned);
-      }
-    }
-    userData();
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userSession?.name, currentAnime]);
+    const lis = () => setUser(readLocalHistory());
+    lis();
+    // Le compte vient de rendre l'historique d'un autre appareil.
+    window.addEventListener("aniscroll:cloudPull", lis);
+    return () => window.removeEventListener("aniscroll:cloudPull", lis);
+  }, [removed]);
 
   function removeHtmlTags(text: string): string {
     return text?.replace(/<[^>]+>/g, "");
@@ -1289,11 +1329,11 @@ export default function Home({
       </Head>
 
       <Navbar withNav={true} home={true} />
-      <div className="h-auto w-screen bg-primary text-[#dbdcdd] pt-16 lg:pt-0">
+      <div className="isolate h-auto w-screen bg-primary text-[#dbdcdd] as-bleed">
         <HeroBanner
           entries={heroEntries}
           firstTrend={firstTrend}
-          onPlay={(id) => {
+          onPlay={() => {
             /* « Coup de projecteur » : lancer un episode depuis le carrousel de
                l'accueil. Pose au CLIC et non a la fin de l'episode -- c'est ici,
                et seulement ici, qu'on sait d'ou vient la lecture ; la page de
@@ -1301,7 +1341,6 @@ export default function Home({
             import("@/lib/badges/facts")
               .then((f) => f.recordFlag("spotlight"))
               .catch(() => {});
-            router.push(watchHref(id));
           }}
           stripDescription={removeHtmlTags}
         />
@@ -1356,14 +1395,14 @@ export default function Home({
               </section>
             )}
 
-            {sessions && releaseData?.length > 0 && (
+            {sessions && enCours.length > 0 && (
               <section
                 key="onGoing"
               >
                 <Content
                   ids="onGoing"
                   section="On-Going Anime"
-                  data={releaseData}
+                  data={enCours}
                   og={prog}
                   userName={userSession?.name}
                 />
@@ -1372,7 +1411,7 @@ export default function Home({
             {/* Reserve the row's height while the signed-in user's lists are
                 still loading, so the carousel doesn't pop in and shove the
                 sections below it down the page. */}
-            {sessions && releaseLoading && releaseData?.length === 0 && (
+            {sessions && releaseLoading && enCours.length === 0 && (
               <CarouselSkeleton variant="landscape" />
             )}
 

@@ -35,7 +35,7 @@ const CHUTE_MAX = 0.4;
 // redirection garde l'ancien Referer et finit en 403 « Access denied » : la
 // sonde voyait 1 500 refus et le cron echouait (30/11 et 01/12). D'ou `base`,
 // mis a jour sur le domaine d'arrivee, et le second essai de la sonde.
-let base = process.env.FREMBED_BASE || "https://frembed.rest";
+let base = process.env.FREMBED_BASE || "https://frembed.cv"; // rest -> cv (vu le 18/12/2026)
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
 

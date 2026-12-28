@@ -33,9 +33,9 @@
 import fs from "node:fs";
 import readline from "node:readline";
 import { createClient } from "@libsql/client";
-import { DISPLAYED_HOSTS } from "../../lib/hostRegistry.js";
 import { migrate } from "../../lib/db/opedHostSkipsSchema.js";
 import { implausibleReason } from "./lib/opedPlausibility.mjs";
+import { queryCost } from "../turso/lib.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -59,7 +59,15 @@ if (!REVERT && !fs.existsSync(IN)) {
   process.exit(1);
 }
 
-const allowed = new Set(DISPLAYED_HOSTS);
+/* Les lecteurs affiches (`site: true` du registre). Lu en fichier et non par
+   lib/hostRegistry.js : celui-ci importe du JSON sans attribut, ce que Next
+   accepte et que Node refuse. L'importeur plantait au demarrage depuis le
+   07/10/2026, sans que personne le voie (trouve le 28/12/2026). */
+const allowed = new Set(
+  Object.entries(JSON.parse(fs.readFileSync(new URL("../../lib/lecteurs.json", import.meta.url), "utf8")).lecteurs)
+    .filter(([, l]) => l.site)
+    .map(([h]) => h),
+);
 const now = Math.floor(Date.now() / 1000);
 
 /** Un intervalle servable POUR CE HOTE : la porte du detecteur, plus la
@@ -93,6 +101,9 @@ const servableIv = (h, duration, ctx, onBad) => {
     onBad({ ...ctx, why: "audio seul, image absente, faible confiance" });
     return null;
   }
+  /* Un generique qui ouvre le fichier sort parfois a -0,1 s (calage au
+     centieme) : il commence a 0, il n'est pas impossible. 255 cas le 28/12. */
+  if (h.start < 0 && h.start > -1) h = { ...h, start: 0 };
   const why = implausibleReason(h, duration);
   if (why) {
     onBad({ ...ctx, why });
@@ -276,6 +287,12 @@ if (impossible.length) {
       `    mal${r.malId} ep${r.episode} ${r.lang} ${r.host} ${r.kind} — ${r.why}`,
     );
   }
+  const parRaison = {};
+  for (const r of impossible) {
+    const k = r.why.replace(/[\d.]+/g, "N");
+    parRaison[k] = (parRaison[k] || 0) + 1;
+  }
+  console.log(`[import-host] raisons : ${JSON.stringify(parRaison)}`);
   if (impossible.length > 20) console.log(`    … and ${impossible.length - 20} more`);
 }
 
@@ -293,54 +310,65 @@ const db = createClient({
 await migrate(db);
 console.log(`[import-host] lot "${BATCH_ID}" — reversible via --revert=${BATCH_ID}`);
 
-let written = 0;
-for (let i = 0; i < rows.length; i += 100) {
+/* Une ligne IDENTIQUE n'est pas reecrite (`DO UPDATE … WHERE`) : Turso facture
+   chaque ligne ecrite et ses deux index. L'import quotidien (3 derniers jours)
+   ne paie donc que ce qui a change. `updated_at` et le lot ne comptent pas. */
+const VALEURS = [
+  "op_start", "op_end", "op_votes", "ed_start", "ed_end", "ed_from_end_start",
+  "ed_from_end_end", "ed_votes", "duration", "source", "confirmed_by_video",
+  "algo_version", "serve", "clock_offset",
+];
+const COLONNES = ["mal_id", "episode", "lang", "host", ...VALEURS, "updated_at", "batch_id"];
+const UPSERT = `INSERT INTO oped_host_skips (${COLONNES.join(", ")})
+  VALUES (${COLONNES.map(() => "?").join(", ")})
+  ON CONFLICT(mal_id, episode, lang, host) DO UPDATE SET
+    ${[...VALEURS, "updated_at", "batch_id"].map((c) => `${c} = excluded.${c}`).join(", ")}
+  WHERE ${VALEURS.map((c) => `oped_host_skips.${c} IS NOT excluded.${c}`).join(" OR ")}`;
+const valeurs = (r) => [
+  r.malId, r.episode, r.lang, r.host, r.opStart, r.opEnd, r.opVotes, r.edStart, r.edEnd,
+  r.edFromEndStart, r.edFromEndEnd, r.edVotes, r.duration, r.source, r.confirmedByVideo,
+  r.algoVersion, r.serve, r.clockOffset, r.updatedAt, BATCH_ID,
+].map((v) => (v === undefined ? null : typeof v === "boolean" ? Number(v) : v));
+
+/* GARDE DE COUT : les 200 premieres lignes passent par l'API HTTP, qui rend le
+   nombre exact de lignes facturees ; au-dela du plafond extrapole, on s'arrete. */
+const MAX_ECRITES = Number(args["max-ecrites"] || 2_000_000);
+const MAX_LUES = Number(args["max-lues"] || 20_000_000);
+let written = 0, changees = 0;
+{
+  const essai = rows.slice(0, 200);
+  let ecrites = 0, lues = 0;
+  for (const r of essai) {
+    const c = await queryCost("cache", UPSERT, valeurs(r));
+    ecrites += c.rowsWritten; lues += c.rowsRead; changees += c.affected;
+  }
+  written = essai.length;
+  const k = rows.length / (essai.length || 1);
+  console.log(`[import-host] cout mesure sur ${essai.length} lignes : ${ecrites} ecrites, ${lues} lues ; pour tout : ~${Math.round(ecrites * k)} ecrites, ~${Math.round(lues * k)} lues`);
+  if (ecrites * k > MAX_ECRITES || lues * k > MAX_LUES) {
+    console.error("[import-host] ARRET : au-dessus du plafond (--max-ecrites, --max-lues)");
+    process.exit(1);
+  }
+}
+for (let i = written; i < rows.length; i += 100) {
   const chunk = rows.slice(i, i + 100);
-  await db.batch(
-    chunk.map((r) => ({
-      sql: `INSERT INTO oped_host_skips
-              (mal_id, episode, lang, host, op_start, op_end, op_votes,
-               ed_start, ed_end, ed_from_end_start, ed_from_end_end, ed_votes,
-               duration, source, confirmed_by_video, algo_version, serve,
-               updated_at, batch_id, clock_offset)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(mal_id, episode, lang, host) DO UPDATE SET
-              op_start = excluded.op_start,
-              op_end = excluded.op_end,
-              op_votes = excluded.op_votes,
-              ed_start = excluded.ed_start,
-              ed_end = excluded.ed_end,
-              ed_from_end_start = excluded.ed_from_end_start,
-              ed_from_end_end = excluded.ed_from_end_end,
-              ed_votes = excluded.ed_votes,
-              duration = excluded.duration,
-              source = excluded.source,
-              confirmed_by_video = excluded.confirmed_by_video,
-              algo_version = excluded.algo_version,
-              serve = excluded.serve,
-              updated_at = excluded.updated_at,
-              batch_id = excluded.batch_id,
-              clock_offset = excluded.clock_offset`,
-      args: [
-        r.malId, r.episode, r.lang, r.host, r.opStart, r.opEnd, r.opVotes,
-        r.edStart, r.edEnd, r.edFromEndStart, r.edFromEndEnd, r.edVotes,
-        r.duration, r.source, r.confirmedByVideo, r.algoVersion, r.serve,
-        r.updatedAt, BATCH_ID, r.clockOffset ?? null,
-      ],
-    })),
-    "write",
-  );
+  const res = await db.batch(chunk.map((r) => ({ sql: UPSERT, args: valeurs(r) })), "write");
+  for (const x of res) changees += Number(x.rowsAffected || 0);
   written += chunk.length;
   process.stdout.write(`\r[import-host] written ${written}/${rows.length}`);
 }
-console.log(`\n[import-host] done — ${written} rows upserted into oped_host_skips`);
+console.log(`\n[import-host] done — ${written} rows sent, ${changees} inserted or changed`);
+
+/* Relit TOUTE la table (`host` n'est pas en tete d'un index) : a la demande
+   seulement (--menage, pose par l'import complet), pas a l'import quotidien. */
+if (!args.menage) process.exit(0);
 
 // Purge any host no longer displayed (server removed from lib/servers.js). The
 // allowlist is small, so an explicit NOT IN (…) is fine.
-const placeholders = DISPLAYED_HOSTS.map(() => "?").join(", ");
+const placeholders = [...allowed].map(() => "?").join(", ");
 const del = await db.execute({
   sql: `DELETE FROM oped_host_skips WHERE host NOT IN (${placeholders})`,
-  args: DISPLAYED_HOSTS,
+  args: [...allowed],
 });
 console.log(
   `[import-host] purged ${Number(del.rowsAffected ?? 0)} row(s) for undisplayed hosts`,

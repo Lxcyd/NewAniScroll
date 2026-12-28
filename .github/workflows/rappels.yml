@@ -1,0 +1,47 @@
+name: "[Site] rappels"
+
+# Les alertes, site ferme : « Ajouter un rappel » et les nouveautes de chaque liste suivie.
+# tools/notifs/rappels.ts, lib/notifications/envoiRappels.ts, envoiSuivis.ts, docs/NOTIFICATIONS.md.
+#
+# Toutes les 10 min, lance par l'horloger (worker-veille/src/index.js) avec `ref: dev`.
+# Cles : la base des notifications, et celle du cache pour les episodes arrives en VF (« Langue qui
+# me previent », 26/12/2026). Pas les comptes. Les journaux sont publics : seulement des nombres.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - ".github/workflows/rappels.yml"
+      - "tools/notifs/rappels.ts"
+      - "lib/notifications/envoiRappels.ts"
+      - "lib/notifications/envoiSuivis.ts"
+      - "lib/notifications/alerte.ts"
+      - "lib/notifications/regles.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rappels
+  cancel-in-progress: false
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: for i in 1 2 3; do npm ci --ignore-scripts --no-audit --no-fund && exit 0; sleep 15; done; exit 1
+      - env:
+          TURSO_NOTIFS_URL: ${{ secrets.TURSO_NOTIFS_URL }}
+          TURSO_NOTIFS_TOKEN: ${{ secrets.TURSO_NOTIFS_TOKEN }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          NEXT_PUBLIC_VAPID_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: npx tsx tools/notifs/rappels.ts

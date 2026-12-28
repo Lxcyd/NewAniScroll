@@ -6,6 +6,8 @@ import type { PartyEvent, ChatMessage } from "@/lib/watch2gether/types";
 import ChatText from "./ChatText";
 import ChatComposer, { type ChatComposerHandle } from "./ChatComposer";
 import EmojiButton from "./EmojiButton";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { replaceShortcodes } from "@/lib/watch2gether/animeEmojis";
 import { isAnimeSticker } from "@/lib/watch2gether/animeStickers";
 
@@ -43,6 +45,7 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
   const [bubbles, setBubbles] = useState<ChatMessage[]>([]);
   // open === mouse is over the chat zone (or briefly after, while typing).
   const [open, setOpen] = useState(false);
+  const touch = useTouchUI();
   // The discreet onboarding hint pulsing on the right edge right after entering
   // fullscreen. Auto-dismisses; never shown once the user has opened the chat.
   const [hint, setHint] = useState(false);
@@ -241,107 +244,8 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
   const ZONE_W = `min(${PANEL_W + 24}px, 42vw)`;
   const ZONE_H = "58vh";
 
-  const overlay = (
-    // While a player menu is open (suppressed), hide the whole chat overlay so
-    // it doesn't overlap / fight the settings, subtitles or stats panels. We use
-    // display:none rather than unmounting so the live message subscription and
-    // bubble timers keep running underneath.
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 40,
-        pointerEvents: "none",
-        display: suppressed ? "none" : undefined,
-      }}
-    >
-      {/* Hover trigger zone — sized to the chat panel's footprint (bottom-right,
-          above the control bar). Entering it opens the chat; leaving it (or the
-          panel) closes it instantly. Sits above the controls so PiP / fullscreen
-          stay clickable. */}
-      <div
-        onMouseEnter={openNow}
-        onMouseLeave={requestClose}
-        style={{
-          position: "absolute",
-          right: 0,
-          bottom: BOTTOM,
-          width: ZONE_W,
-          height: ZONE_H,
-          pointerEvents: "auto",
-        }}
-      />
-
-      {/* Discreet intro hint — anchored to the RIGHT EDGE at the same height the
-          chat opens (bottom-right, above the controls), so it points exactly to
-          the reveal zone. Translucent pill flush against the edge; only the inner
-          CONTENT nudges left (the background band stays pinned to the edge, so the
-          leftward motion never leaves a gap on the right). Fades + slides away on
-          its own, or the moment the user opens the chat. */}
-      <div
-        aria-hidden
-        style={{
-          position: "absolute",
-          right: 0,
-          bottom: BOTTOM + 4,
-          transform: hint ? "translateX(0)" : "translateX(110%)",
-          opacity: hint ? 1 : 0,
-          transition: "opacity 320ms ease, transform 320ms cubic-bezier(.22,1,.36,1)",
-          pointerEvents: "none",
-          // Translucent band, pinned to the right edge. Extra right padding keeps
-          // the bg covering the edge even as the content nudges left inside it.
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          background: "rgba(0,0,0,0.4)",
-          backdropFilter: "blur(5px)",
-          color: "rgba(255,255,255,0.92)",
-          padding: "9px 16px 9px 14px",
-          borderTopLeftRadius: 999,
-          borderBottomLeftRadius: 999,
-          fontSize: 13,
-          boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            // Only the content nudges — the band above stays flush to the edge.
-            animation: hint ? "w2gFsHintNudge 1.5s ease-in-out infinite" : "none",
-          }}
-        >
-          {/* left-pointing chevron — points toward the edge the cursor reaches */}
-          <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" style={{ opacity: 0.75 }}>
-            <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
-          </svg>
-          <IoChatbubbleEllipses size={16} />
-          <span>{t("party.fsHint")}</span>
-        </div>
-      </div>
-
-      {/* The panel itself. Slides in from the right + fades; closing is the same
-          transition reversed, so it disappears "instantly with an animation". */}
-      <div
-        ref={panelRef}
-        onMouseEnter={openNow}
-        onMouseLeave={requestClose}
-        style={{
-          position: "absolute",
-          right: 16,
-          bottom: BOTTOM,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "stretch",
-          gap: 8,
-          width: `min(${PANEL_W}px, 38vw)`,
-          pointerEvents: open ? "auto" : "none",
-          opacity: open ? 1 : 0,
-          transform: open ? "translateX(0)" : "translateX(24px)",
-          transition: "opacity 160ms ease, transform 160ms ease",
-        }}
-      >
+  const chat = (
+    <>
         <div
           ref={logRef}
           className="scrollbar-hide"
@@ -352,7 +256,7 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
             flexDirection: "column",
             gap: 6,
             background: "rgba(0,0,0,0.5)",
-            backdropFilter: "blur(6px)",
+            backdropFilter: touch ? "none" : "blur(6px)",
             borderRadius: 12,
             padding: 10,
           }}
@@ -401,13 +305,13 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
               background: "rgba(255,255,255,0.14)",
               color: "white",
               padding: "8px 12px",
-              fontSize: 14,
+              fontSize: touch ? 16 : 14,
             }}
           />
           <button
             type="button"
             onClick={() => send(composerRef.current?.getText() || "")}
-            className="w2g-fs-send"
+            className="w2g-fs-send as-touch-44"
             style={{
               display: "flex",
               height: 36,
@@ -424,7 +328,140 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
             <IoSend size={16} />
           </button>
         </div>
+    </>
+  );
+
+  const overlay = (
+    // While a player menu is open (suppressed), hide the whole chat overlay so
+    // it doesn't overlap / fight the settings, subtitles or stats panels. We use
+    // display:none rather than unmounting so the live message subscription and
+    // bubble timers keep running underneath.
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 40,
+        pointerEvents: "none",
+        display: suppressed ? "none" : undefined,
+      }}
+    >
+      {/* Hover trigger zone — sized to the chat panel's footprint (bottom-right,
+          above the control bar). Entering it opens the chat; leaving it (or the
+          panel) closes it instantly. Sits above the controls so PiP / fullscreen
+          stay clickable. */}
+      {touch ? (
+        /* Au doigt, pas de survol : un bouton, et le chat dans le panneau du bas
+           (il suit le clavier). */
+        <button
+          type="button"
+          onClick={openNow}
+          aria-label={t("party.message")}
+          className="as-fs-chat"
+        >
+          <IoChatbubbleEllipses size={20} />
+        </button>
+      ) : (
+      <div
+        onMouseEnter={openNow}
+        onMouseLeave={requestClose}
+        style={{
+          position: "absolute",
+          right: 0,
+          bottom: BOTTOM,
+          width: ZONE_W,
+          height: ZONE_H,
+          pointerEvents: "auto",
+        }}
+      />
+      )}
+
+      {/* Discreet intro hint — anchored to the RIGHT EDGE at the same height the
+          chat opens (bottom-right, above the controls), so it points exactly to
+          the reveal zone. Translucent pill flush against the edge; only the inner
+          CONTENT nudges left (the background band stays pinned to the edge, so the
+          leftward motion never leaves a gap on the right). Fades + slides away on
+          its own, or the moment the user opens the chat. */}
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          right: 0,
+          bottom: BOTTOM + 4,
+          display: touch ? "none" : "flex",
+          transform: hint ? "translateX(0)" : "translateX(110%)",
+          opacity: hint ? 1 : 0,
+          transition: "opacity 320ms ease, transform 320ms cubic-bezier(.22,1,.36,1)",
+          pointerEvents: "none",
+          // Translucent band, pinned to the right edge. Extra right padding keeps
+          // the bg covering the edge even as the content nudges left inside it.
+          alignItems: "center",
+          gap: 8,
+          background: "rgba(0,0,0,0.4)",
+          backdropFilter: touch ? "none" : "blur(5px)",
+          color: "rgba(255,255,255,0.92)",
+          padding: "9px 16px 9px 14px",
+          borderTopLeftRadius: 999,
+          borderBottomLeftRadius: 999,
+          fontSize: 13,
+          boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            // Only the content nudges — the band above stays flush to the edge.
+            animation: hint ? "w2gFsHintNudge 1.5s ease-in-out infinite" : "none",
+          }}
+        >
+          {/* left-pointing chevron — points toward the edge the cursor reaches */}
+          <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" style={{ opacity: 0.75 }}>
+            <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+          </svg>
+          <IoChatbubbleEllipses size={16} />
+          <span>{t("party.fsHint")}</span>
+        </div>
       </div>
+
+      {/* The panel itself. Slides in from the right + fades; closing is the same
+          transition reversed, so it disappears "instantly with an animation". */}
+      {touch ? (
+        <Sheet
+          open={open}
+          onClose={() => {
+            composerRef.current?.blur();
+            focusedRef.current = false;
+            setOpen(false);
+          }}
+          title={t("party.title")}
+          contentClassName="flex flex-col gap-3 px-3 pb-3"
+        >
+          {chat}
+        </Sheet>
+      ) : (
+      <div
+        ref={panelRef}
+        onMouseEnter={openNow}
+        onMouseLeave={requestClose}
+        style={{
+          position: "absolute",
+          right: 16,
+          bottom: BOTTOM,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "stretch",
+          gap: 8,
+          width: `min(${PANEL_W}px, 38vw)`,
+          pointerEvents: open ? "auto" : "none",
+          opacity: open ? 1 : 0,
+          transform: open ? "translateX(0)" : "translateX(24px)",
+          transition: "opacity 160ms ease, transform 160ms ease",
+        }}
+      >
+        {chat}
+      </div>
+      )}
 
       {/* Ephemeral incoming-message bubbles — shown only while the panel is
           CLOSED, so they don't double up with the open history. */}
@@ -438,7 +475,7 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
             flexDirection: "column",
             gap: 6,
             alignItems: "flex-end",
-            width: `min(${PANEL_W}px, 38vw)`,
+            width: touch ? "min(280px, 70vw)" : `min(${PANEL_W}px, 38vw)`,
             pointerEvents: "none",
           }}
         >
@@ -447,7 +484,7 @@ export default function FullscreenChat({ onRemote, sendChat, playerEl, active, s
               key={m.id}
               style={{
                 background: "rgba(0,0,0,0.6)",
-                backdropFilter: "blur(4px)",
+                backdropFilter: touch ? "none" : "blur(4px)",
                 borderRadius: 14,
                 padding: "6px 12px",
                 maxWidth: "100%",

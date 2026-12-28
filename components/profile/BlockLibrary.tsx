@@ -1,3 +1,5 @@
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -38,52 +40,21 @@ export default function BlockLibrary({
   onReset,
 }: Props) {
   const { t } = useTranslation();
+  const touch = useTouchUI();
 
   // Échap ferme, comme toutes les autres surfaces modales du site.
   useEffect(() => {
-    if (!open) return;
+    if (!open || touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, touch, onClose]);
 
-  if (!open) return null;
+  if (!open && !touch) return null;
 
-  return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[rgba(5,5,10,.62)] p-4 backdrop-blur-[10px] sm:p-7"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[82vh] w-full max-w-3xl overflow-auto rounded-3xl as-menu-bg p-6 ring-1 ring-white/[0.08] shadow-[0_40px_90px_rgba(0,0,0,0.7)]"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-outfit text-xl font-bold tracking-tight text-white">
-              {t("profile.library.title")}
-            </h2>
-            <p className="mt-1.5 font-karla text-xs text-white/45">
-              {t("profile.library.desc")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("profile.library.close")}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-white/60 ring-1 ring-white/10 transition-colors hover:text-white hover:ring-white/30"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-3.5 w-3.5">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-
+  const grid = (
         <div className="grid gap-3 sm:grid-cols-2">
           {blocks.map((b) => {
             const added = posed.has(b.id);
@@ -132,8 +103,9 @@ export default function BlockLibrary({
             );
           })}
         </div>
-
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+  );
+  const actions = (
+    <>
           <span className="font-karla text-xs text-white/40">
             {t("profile.library.count", { count })}
           </span>
@@ -153,6 +125,60 @@ export default function BlockLibrary({
               {t("profile.widgets.rearrange")}
             </button>
           </div>
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet
+        open={open}
+        onClose={onClose}
+        title={t("profile.library.title")}
+        contentClassName="px-4 pb-4"
+        footer={<div className="flex flex-wrap items-center justify-between gap-3">{actions}</div>}
+      >
+        <p className="mb-4 font-karla text-xs text-white/45">{t("profile.library.desc")}</p>
+        {grid}
+      </Sheet>
+    );
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[rgba(5,5,10,.62)] p-4 backdrop-blur-[10px] sm:p-7"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[82vh] w-full max-w-3xl overflow-auto rounded-3xl as-menu-bg p-6 ring-1 ring-white/[0.08] shadow-[0_40px_90px_rgba(0,0,0,0.7)]"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="font-outfit text-xl font-bold tracking-tight text-white">
+              {t("profile.library.title")}
+            </h2>
+            <p className="mt-1.5 font-karla text-xs text-white/45">
+              {t("profile.library.desc")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("profile.library.close")}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-white/60 ring-1 ring-white/10 transition-colors hover:text-white hover:ring-white/30"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-3.5 w-3.5">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        {grid}
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+          {actions}
         </div>
       </div>
     </div>

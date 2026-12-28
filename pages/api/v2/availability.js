@@ -1,5 +1,10 @@
 import { redis } from "@/lib/redis";
 import { setEdgeErrorCache } from "@/lib/http/edgeCache";
+import { waitUntil } from "@/lib/http/waitUntil";
+import { putEpHosts } from "@/lib/db/epHosts";
+import { lisInstantane } from "@/lib/db/carteLecteurs";
+import { withTiming } from "@/lib/http/withTiming";
+import { DISPO_VERSION, dispoKey, parseDispo } from "@/lib/watch/dispo";
 
 /**
  * Per-episode player availability cache.
@@ -81,31 +86,18 @@ const WRITE_GUARD_S = 10 * 60;    // collapse the write storm: 1 write / 10 min
 /* v6 (13/11/2026) : anime-sama a change de format le 12/11 et voir-anime.to est
    mort (→ voiranime.cx). Les instantanes de ces deux jours disent « absent »
    pour tous leurs chips, que le resolveur sert de nouveau. */
-const CACHE_VERSION = "v6";
+const CACHE_VERSION = DISPO_VERSION; // "v6", cf. lib/watch/dispo.ts
 
-function key(aniId, episode, sub) {
-  const s = sub === "dub" ? "dub" : "sub";
-  return `avail:${CACHE_VERSION}:${aniId}:${episode}:${s}`;
-}
+/* La cle et sa lecture vivent dans lib/watch/dispo.ts depuis le 12/12/2026 :
+   le rendu serveur de la page de lecture lit la meme. */
+const key = dispoKey;
 
 // Parse a stored snapshot into { ok, absent }. Two on-disk shapes coexist:
 //   - legacy: a bare array of confirmed ids  → { ok: [...], absent: [] }
 //   - current: { ok:[…], absent:[…] }
 // Legacy entries age out within TTL_S (18 h) and get rewritten in the new shape
 // on the next POST, so this compat path is self-retiring.
-function parseSnapshot(raw) {
-  if (!raw) return { ok: [], absent: [] };
-  try {
-    const v = JSON.parse(raw);
-    if (Array.isArray(v)) return { ok: v, absent: [] };
-    return {
-      ok: Array.isArray(v?.ok) ? v.ok : [],
-      absent: Array.isArray(v?.absent) ? v.absent : [],
-    };
-  } catch {
-    return { ok: [], absent: [] };
-  }
-}
+const parseSnapshot = parseDispo;
 
 const SERVER_ID_RE = /^[a-z0-9-]{1,40}$/i;
 const cleanIds = (arr) =>
@@ -117,7 +109,7 @@ const cleanIds = (arr) =>
       ].slice(0, 40)
     : [];
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!redis) {
     // No cache layer configured — behave as a permanent miss so the client
     // just falls back to its normal probe fan-out.
@@ -133,8 +125,10 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "aniId and episode required" });
     }
     try {
-      const raw = await redis.get(key(aniId, episode, sub));
-      const { ok, absent } = parseSnapshot(raw);
+      /* Redis, sinon la base : verdicts des visiteurs ET carte des copies
+         (lib/db/carteLecteurs.ts, 12/12/2026). */
+      const { ok, absent, probable, sources, carte } = await lisInstantane(aniId, episode, sub);
+      const connu = !!(ok.length || absent.length || probable?.length);
       // Edge cache: this verdict is identical for everyone and drifts slowly
       // (18 h de TTL), and the client also keeps re-probing live + POSTs corrections,
       // so ~10 min of edge staleness is harmless. A HIT never reaches the
@@ -148,13 +142,13 @@ export default async function handler(req, res) {
          publication — exactement la situation d'une base neuve (16/09/2026). */
       res.setHeader(
         "CDN-Cache-Control",
-        raw
+        connu
           ? "public, s-maxage=600, stale-while-revalidate=3600"
           : "public, s-maxage=60",
       );
       // `servers` keeps the original field name (= confirmed/ok) for any older
       // client; `absent` is additive so a stale client just ignores it.
-      return res.status(200).json({ servers: ok, absent, cached: !!raw });
+      return res.status(200).json({ servers: ok, absent, cached: connu, probable, sources, carte });
     } catch {
       /* Redis unreachable (or over quota). Without a header this 200 is a fresh
          function invocation for every probe of the watch page's server fan-out,
@@ -212,8 +206,22 @@ export default async function handler(req, res) {
       const merged = {
         ok: [...okSet].slice(0, 40),
         absent: [...absentSet].slice(0, 40),
+        // La carte des copies survit a la publication, moins ce qu'elle dement.
+        ...(prev.carte && {
+          carte: prev.carte,
+          probable: (prev.probable || []).filter((id) => !okSet.has(id) && !absentSet.has(id)),
+          sources: Object.fromEntries(
+            Object.entries(prev.sources || {}).filter(([id]) => !absentSet.has(id)),
+          ),
+        }),
       };
       await redis.set(k, JSON.stringify(merged), "EX", TTL_S);
+      /* Copie durable du verdict NOUVEAU seulement (les ids de ce POST) : une
+         ligne inchangee ne se reecrit qu'une fois par jour (epHosts.ts). */
+      if (addsInfo && Number.isInteger(Number(aniId)) && Number.isFinite(Number(episode)))
+        waitUntil(
+          putEpHosts(Number(aniId), Number(episode), sub, { ok: cleanOk, absent: cleanAbsent }, CACHE_VERSION),
+        );
       return res.status(200).json({ stored: merged.ok.length + merged.absent.length });
     } catch {
       return res.status(204).end();
@@ -222,3 +230,7 @@ export default async function handler(req, res) {
 
   return res.status(405).json({ error: "GET or POST only" });
 }
+
+/* Server-Timing (15/12/2026) : redis, carte (base) — la carte froide a mis 1,3 s
+   sur le geste reel de Luc (fiche en pop-up, clic a 1 s). */
+export default withTiming("availability", handler);

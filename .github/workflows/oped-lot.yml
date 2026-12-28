@@ -282,7 +282,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: oped-lot
-          sparse-checkout: tools/opening-detector-v2/eval
+          sparse-checkout: |
+            tools/opening-detector-v2/eval
+            lib
       - uses: actions/download-artifact@v4
         with:
           pattern: bilan-*
@@ -330,6 +332,24 @@ jobs:
               } else if (x.etat === "ok") {
                 await ferme(title, `**${h}** remarche : ${resume}`);
               }
+            }
+            // Tickets oublies (28/12/2026 : sibnet et sendvid, retires depuis des
+            // semaines ; trois autres ouverts depuis douze jours) : un lecteur sorti
+            // du lot, ou qui n'est plus « casse » trois jours apres.
+            const registre = JSON.parse(fs.readFileSync("lib/lecteurs.json", "utf8")).lecteurs;
+            for (const i of open) {
+              const h = (i.title.match(/^Lot OP\/ED : lecteur (.+) en panne$/) || [])[1];
+              if (!h) continue;
+              if (!registre[h]?.lot) await ferme(i.title, `**${h}** n'est plus utilise par le lot (lib/lecteurs.json).`);
+              else if (b.bilans && b.lecteurs[h]?.etat !== "casse" && b.lecteurs[h]?.etat !== "ok" && Date.now() - Date.parse(i.created_at) > 3 * 864e5)
+                await ferme(i.title, `**${h}** n'est plus en panne generale ; il reste des episodes isoles.`);
+            }
+            // Une page ou l'API qui repond mal un instant n'est pas une alerte de
+            // qualite : dans le journal, pas dans le ticket. Sauf en nombre.
+            const reseau = (b.alertes || []).filter((a) => /HTTPError|URLError|timed? ?out|ConnectionError/i.test(a));
+            if (reseau.length < 20) {
+              reseau.forEach((a) => console.log("reseau :", a));
+              b.alertes = (b.alertes || []).filter((a) => !reseau.includes(a));
             }
             if ((b.alertes || []).length) {
               const title = "Lot OP/ED : alertes des sentinelles";

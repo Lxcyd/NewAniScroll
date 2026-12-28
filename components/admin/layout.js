@@ -40,7 +40,7 @@ export default function AdminLayout({ children, page, setPage }) {
   }, []);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden max-md:flex max-md:flex-col">
+    <div className="relative w-screen h-screen max-lg:h-[100dvh] overflow-hidden max-md:flex max-md:flex-col">
       <div className="absolute flex flex-col gap-5 top-0 left-0 py-2 bg-secondary w-[14rem] h-full max-md:static max-md:w-full max-md:h-auto max-md:gap-2 max-md:shrink-0">
         <div className="flex flex-col px-3 gap-2 max-md:flex-row max-md:items-center max-md:justify-between">
           {/* Back to the public site — gives admins a way out of the

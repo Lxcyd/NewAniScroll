@@ -16,13 +16,11 @@ import {
   isSeasonContinuation,
   continuesSameWork,
   nextSeasonNumber,
+  pickChainEdge,
   isSeasonLike,
-  sharesFranchise,
   SeasonInfo,
 } from "@/components/anime/v2/helpers";
 import {
-  edgeYearMonotonic,
-  isChainableRelation,
   isRecapTitle,
   yearOf,
 } from "./seasonDetection";
@@ -179,57 +177,6 @@ async function cacheSetJson(key: string, value: unknown, isEmpty: boolean): Prom
    shorts) can't stall the SSR. */
 const MAX_HOPS = 12;
 
-const WALKABLE_FORMATS = new Set(["TV", "TV_SHORT", "ONA", "OVA", "SPECIAL"]);
-
-function isWalkable(node: { type?: string; format?: string } | null): boolean {
-  if (!node) return false;
-  if (node.type && node.type !== "ANIME") return false;
-  return WALKABLE_FORMATS.has(node.format || "");
-}
-
-/* Choose which edge to follow when chaining a relation.
-   Prefers season-like (TV/ONA) nodes; falls back to OVA/SPECIAL so the
-   walker can bridge gaps in the official relation graph. When
-   `currentTitle` is provided, only follow edges that share at least
-   one significant token with the franchise — avoids walking from
-   One Piece into MONSTERS (Ryuma one-shot, tagged PREQUEL on AniList). */
-function pickEdge(
-  edges: Array<{ relationType: string; node: any }>,
-  relationType: "PREQUEL" | "SEQUEL",
-  currentTitle?: any,
-  currentNode?: any
-): { node: any } | null {
-  // Only PREQUEL/SEQUEL are chainable — ALTERNATIVE/PARENT link remakes /
-  // versions (Gundam Origin ↔ 1979), which must never chain as seasons.
-  // Air-year monotonicity rejects a mis-tagged edge that jumps the wrong way
-  // in time (AniList tags the 1979 Gundam as a SEQUEL of the 2019 remake).
-  const sameType = edges.filter(
-    (e) =>
-      e.relationType === relationType &&
-      isChainableRelation(e.relationType) &&
-      edgeYearMonotonic(relationType, currentNode, e.node)
-  );
-  if (sameType.length === 0) return null;
-
-  // When we know the franchise, hard-filter on it before checking the
-  // node format. Otherwise a season-like off-franchise edge (like
-  // ONA "MONSTERS" tagged as PREQUEL of One Piece) would slip through
-  // the seasonal-find branch and bump the season counter.
-  if (currentTitle) {
-    const sameFranchise = sameType.filter((e) =>
-      sharesFranchise(currentTitle, e.node?.title)
-    );
-    if (sameFranchise.length === 0) return null;
-    const seasonal = sameFranchise.find((e) => isSeasonLike(e.node));
-    if (seasonal) return seasonal;
-    return sameFranchise.find((e) => isWalkable(e.node)) || null;
-  }
-
-  const seasonal = sameType.find((e) => isSeasonLike(e.node));
-  if (seasonal) return seasonal;
-  return sameType.find((e) => isWalkable(e.node)) || null;
-}
-
 export async function resolveSeasonChain(startId: number): Promise<SeasonInfo> {
   const cached = await cacheGetJson<SeasonInfo>(REDIS_KEY_CHAIN(startId));
   if (cached) return cached;
@@ -272,7 +219,7 @@ async function resolveSeasonChainUncached(startId: number): Promise<SeasonInfo> 
   for (let i = 0; i < MAX_HOPS; i++) {
     const media = map.get(cursor);
     if (!media) break;
-    const edge = pickEdge(media.relations?.edges || [], "PREQUEL", startTitle, media);
+    const edge = pickChainEdge(media.relations?.edges || [], "PREQUEL", startTitle, media);
     if (!edge) break;
     const nextId = Number(edge.node.id);
     if (!Number.isFinite(nextId) || visitedBack.has(nextId)) break;
@@ -288,7 +235,7 @@ async function resolveSeasonChainUncached(startId: number): Promise<SeasonInfo> 
   for (let i = 0; i < MAX_HOPS; i++) {
     const media = map.get(cursor);
     if (!media) break;
-    const edge = pickEdge(media.relations?.edges || [], "SEQUEL", startTitle, media);
+    const edge = pickChainEdge(media.relations?.edges || [], "SEQUEL", startTitle, media);
     if (!edge) break;
     const nextId = Number(edge.node.id);
     if (!Number.isFinite(nextId) || visitedFwd.has(nextId)) break;
@@ -446,7 +393,7 @@ async function resolveSeasonListUncached(
   for (let i = 0; i < MAX_HOPS; i++) {
     const media = map.get(cursor);
     if (!media) break;
-    const edge = pickEdge(media.relations?.edges || [], "PREQUEL", startTitle, media);
+    const edge = pickChainEdge(media.relations?.edges || [], "PREQUEL", startTitle, media);
     if (!edge) break;
     const nextId = Number(edge.node.id);
     if (!Number.isFinite(nextId) || visitedBack.has(nextId)) break;
@@ -464,7 +411,7 @@ async function resolveSeasonListUncached(
   for (let i = 0; i < MAX_HOPS; i++) {
     const media = map.get(cursor);
     if (!media) break;
-    const edge = pickEdge(media.relations?.edges || [], "SEQUEL", startTitle, media);
+    const edge = pickChainEdge(media.relations?.edges || [], "SEQUEL", startTitle, media);
     if (!edge) break;
     const nextId = Number(edge.node.id);
     if (!Number.isFinite(nextId) || visitedFwd.has(nextId)) break;

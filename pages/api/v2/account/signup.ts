@@ -15,6 +15,7 @@ import { setVerifyCookie } from "@/lib/auth/verifyCookie";
 import { originFromRequest, sendVerifyEmail } from "@/lib/auth/mail";
 import { checkThrottle, clientIp } from "@/lib/auth/throttle";
 import { getUsersClient } from "@/lib/db/turso-users";
+import { CONFIRME_MS } from "@/lib/auth/sessions";
 import { getAllData, isDataKind, putData } from "@/lib/auth/userData";
 
 /**
@@ -68,6 +69,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Only an AniList-only row can be upgraded; a real account signing up
       // again is a mistake, not an upgrade.
       if (existing && !existing.passwordHash) {
+        /* Poser un mot de passe sur un compte AniList, c'est en prendre la cle (25/12/2026). */
+        if (Date.now() - Number(session.user.confirmeLe || 0) > CONFIRME_MS) {
+          return res.status(403).json({ error: "confirmationRequise", par: "anilist" });
+        }
         user = await upgradeToAccount(existingId, { username, email, passwordHash });
         upgraded = !!user;
       }

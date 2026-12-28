@@ -81,11 +81,19 @@ export default function ProfileTabs({
       );
     };
     measure(switched && settled.current);
+    /* Telephone : la rangee defile, l'onglet choisi reste en vue. */
+    const bar = barRef.current;
+    const b = btnRefs.current.get(active);
+    if (bar && b && bar.scrollWidth > bar.clientWidth)
+      bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: switched ? "smooth" : "auto" });
     /* Un libellé qui change de largeur (le compteur de « Ma liste » arrive
        après coup, la langue change, la police finit de charger) déplace les
        onglets : la pilule suit, sans glisser. */
     const ro = new ResizeObserver(() => measure(false));
     if (barRef.current) ro.observe(barRef.current);
+    /* Et chaque onglet : sur telephone la barre est deja a sa largeur maximale,
+       un mot plus court n'y change rien et la pilule gardait celle d'avant. */
+    btnRefs.current.forEach((el) => ro.observe(el));
     return () => ro.disconnect();
   }, [active, ready]);
 
@@ -124,7 +132,7 @@ export default function ProfileTabs({
       ref={barRef}
       /* Telephone : jamais plus large que l'ecran ; s'il le faut, la rangee
          defile (la pilule, enfant de la barre, defile avec elle). */
-      className="as-stat-card flex w-max max-sm:max-w-full max-sm:overflow-x-auto max-sm:scrollbar-hide items-center gap-1 rounded-full p-[5px] ring-1 ring-white/[0.07]"
+      className="as-profile-tabs as-stat-card flex w-max max-sm:max-w-full max-sm:overflow-x-auto max-sm:scrollbar-hide items-center gap-1 rounded-full p-[5px] ring-1 ring-white/[0.07]"
     >
       {pill && ready ? (
         <span
@@ -152,7 +160,7 @@ export default function ProfileTabs({
             onPointerEnter={() => onIntent?.(tab.key)}
             onFocus={() => onIntent?.(tab.key)}
             aria-current={on ? "page" : undefined}
-            className={`relative shrink-0 rounded-full px-4 max-sm:px-3 py-2 font-karla text-[13px] font-bold transition-colors duration-300 sm:px-[18px] ${
+            className={`relative shrink-0 rounded-full px-4 max-sm:px-[clamp(8px,2.6vw,12px)] py-2 font-karla text-[13px] font-bold transition-colors duration-300 sm:px-[18px] ${
               on
                 ? /* Son propre fond seulement tant que la pilule n'est pas posée. */
                   `text-white ${pill ? "" : "bg-action shadow-glow"}`

@@ -1,9 +1,13 @@
+import { seasonLabel as saison } from "@/lib/i18n/mediaLabel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { genreLabel } from "@/lib/i18n/genreLabel";
 import { useSession } from "next-auth/react";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import {
   XMarkIcon,
   SparklesIcon,
@@ -45,6 +49,7 @@ export default function ForYouPanel({ isVisible, onClose }: Props) {
   const clickTarget = useClickTarget();
 
   const [mounted, setMounted] = useState(false);
+  const touch = useTouchUI();
   const [mode, setMode] = useState<RecommendMode>("all");
   const [loading, setLoading] = useState(false);
   const [recs, setRecs] = useState<Recommendation[]>([]);
@@ -132,29 +137,12 @@ export default function ForYouPanel({ isVisible, onClose }: Props) {
   // At the last card of the batch → offer regenerate instead of reroll.
   const atEnd = idx >= recs.length - 1;
 
-  if (!isVisible || !mounted) return null;
+  if (!mounted || (!isVisible && !touch)) return null;
 
   const current = recs[idx];
 
-  return createPortal(
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.screen} onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.headerTitle}>
-            <SparklesIcon className="h-5 w-5 text-as-accent" />
-            <span>{t("recommend.title")}</span>
-          </div>
-          <button
-            type="button"
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label={t("common.close")}
-          >
-            <XMarkIcon className="h-5 w-5" />
-          </button>
-        </div>
-
+  const content = (
+    <>
         {/* Mode toggle */}
         <div className={styles.modeRow}>
           <button
@@ -247,6 +235,47 @@ export default function ForYouPanel({ isVisible, onClose }: Props) {
             )}
           </div>
         )}
+    </>
+  );
+
+  if (touch)
+    return (
+      <Sheet
+        open={isVisible}
+        onClose={onClose}
+        title={
+          <span className="flex items-center gap-2">
+            <SparklesIcon className="h-5 w-5 text-as-accent" />
+            {t("recommend.title")}
+          </span>
+        }
+        fill
+        contentClassName="as-foryou as-sheet-column"
+      >
+        {content}
+      </Sheet>
+    );
+
+  return createPortal(
+    <div className={styles.overlay} onClick={onClose}>
+      <div className={styles.screen} onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div className={styles.header}>
+          <div className={styles.headerTitle}>
+            <SparklesIcon className="h-5 w-5 text-as-accent" />
+            <span>{t("recommend.title")}</span>
+          </div>
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={onClose}
+            aria-label={t("common.close")}
+          >
+            <XMarkIcon className="h-5 w-5" />
+          </button>
+        </div>
+
+        {content}
       </div>
     </div>,
     document.body,
@@ -278,7 +307,7 @@ function RecCard({
     : null;
   const seasonLabel =
     a.season && a.seasonYear
-      ? `${a.season.charAt(0)}${a.season.slice(1).toLowerCase()} ${a.seasonYear}`
+      ? `${saison(t, a.season)} ${a.seasonYear}`
       : a.seasonYear
       ? String(a.seasonYear)
       : null;
@@ -328,7 +357,7 @@ function RecCard({
             )}
             {a.genres?.slice(0, 3).map((g) => (
               <span key={g} className={styles.statGenre}>
-                {g}
+                {genreLabel(t, g)}
               </span>
             ))}
           </div>
@@ -359,20 +388,20 @@ function RecCard({
 
           <div className={styles.cardActions}>
             <Link
-              href={`/en/anime/${a.id}`}
-              onClick={onClose}
-              className={styles.actionInfo}
-            >
-              <InformationCircleIcon className="h-4 w-4" />
-              {t("discover.info")}
-            </Link>
-            <Link
               href={animeHref(a.id, clickTarget)}
               onClick={onClose}
               className={styles.actionWatch}
             >
               <PlayIcon className="h-4 w-4" />
               {t("discover.watch")}
+            </Link>
+            <Link
+              href={`/en/anime/${a.id}`}
+              onClick={onClose}
+              className={styles.actionInfo}
+            >
+              <InformationCircleIcon className="h-4 w-4" />
+              {t("discover.info")}
             </Link>
           </div>
         </div>

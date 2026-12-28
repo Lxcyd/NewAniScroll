@@ -1,7 +1,10 @@
-import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LISTE_MOOPA, useCustomListNames } from "@/lib/anilist/customLists";
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useListFields } from "@/lib/profile/listFields";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import ViewSwitch, { VIEWS, type View } from "./ViewSwitch";
-import Link from "next/link";
+import LienLeger from "@/components/mobile/LienLeger";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { HeartIcon } from "@/components/profile/HeartIcon";
@@ -14,6 +17,7 @@ import {
   STATUS_TO_LIST,
   LIST_COLORS,
 } from "@/components/anime/v2/helpers";
+import { lastAired } from "@/lib/profile/aired";
 import { scoreBucket } from "@/lib/profile/insights";
 import {
   activeCount,
@@ -26,6 +30,9 @@ import {
   type SortKey,
 } from "@/lib/profile/listFilter";
 import ListSortFilter, { Chevron } from "@/components/profile/ListSortFilter";
+import { useFenetres } from "@/components/profile/listeFenetre";
+import { affichesNettes, petiteAffiche } from "@/lib/mobile/affichesNettes";
+import { useDataSaver } from "@/lib/prefs/dataSaver";
 import ListManager from "@/components/profile/ListManager";
 import RandomReveal from "@/components/profile/RandomReveal";
 import { CUSTOM_STATUS, EMPTY_REGISTRY, orderCustom, useListRegistry } from "@/lib/profile/listRegistry";
@@ -124,6 +131,7 @@ export default function ProfileList({
     [withFields, showAdult],
   );
   const titlePref = useTitlePref();
+  const touch = useTouchUI();
   const clickTarget = useClickTarget();
   const [status, setStatus] = useState(focus?.status || "all");
   const [list, setList] = useState<string>("");
@@ -224,7 +232,7 @@ export default function ProfileList({
 
   // Un clic hors des menus Statut / Listes les referme.
   useEffect(() => {
-    if (!menu) return;
+    if (!menu || touch) return; // au doigt, un panneau : il se ferme lui-meme
     const close = (e: MouseEvent) => {
       if (!(e.target as HTMLElement).closest?.("[data-list-dd]")) setMenu("");
     };
@@ -235,7 +243,7 @@ export default function ProfileList({
       document.removeEventListener("mousedown", close);
       document.removeEventListener("keydown", esc);
     };
-  }, [menu]);
+  }, [menu, touch]);
 
   const titleOf = useCallback((e: ProfileEntry) => pickTitle(e.title, titlePref), [titlePref]);
 
@@ -268,12 +276,15 @@ export default function ProfileList({
     () => (editable ? reg.statusOrder : STATUS_ORDER).filter((s) => !s.startsWith(CUSTOM_STATUS)),
     [editable, reg.statusOrder],
   );
-  /* Les listes perso d'AniList, lues sur les entrées. */
+  /* Les listes perso d'AniList : lues sur les entrées, plus celles, vides, que
+     l'éditeur propose aussi (24/12/2026, Luc). */
+  const nomsAniList = useCustomListNames(editable);
   const anilistLists = useMemo(() => {
     const c = new Map<string, number>();
     for (const e of base) for (const n of e.customLists ?? []) c.set(n, (c.get(n) || 0) + 1);
+    for (const n of nomsAniList ?? []) if (!c.has(n) && n !== LISTE_MOOPA) c.set(n, 0);
     return [...c.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [base]);
+  }, [base, nomsAniList]);
   /* Les listes créées dans AniScroll (registre), dans l'ordre du gestionnaire,
      comptées sur la liste affichée. Une liste AniList du même nom l'emporte. */
   const localLists = useMemo(() => {
@@ -318,8 +329,8 @@ export default function ProfileList({
   const [grown, setGrown] = useState<{ key: string; n: number }>({ key: "", n: FIRST_ROWS });
   const limit = grown.key === viewKey ? grown.n : FIRST_ROWS;
   const rows = useMemo(
-    () => (shown.length <= limit ? shown : shown.slice(0, limit)),
-    [shown, limit],
+    () => (touch || shown.length <= limit ? shown : shown.slice(0, limit)),
+    [shown, limit, touch],
   );
   const more = rows.length < shown.length;
   /* LA PLACE DES LIGNES À VENIR (27/11/2026, Luc : la barre de la page se
@@ -331,6 +342,9 @@ export default function ProfileList({
      taillée pour couvrir l'écran. */
   const bodyEl = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const fenetre = useFenetres(touch, bodyEl, viewKey);
+  const dataSaver = useDataSaver();
+  const nettes = useRef<ReturnType<typeof affichesNettes> | null>(null);
   const perRow = useRef(0);
   useLayoutEffect(() => {
     const b = bodyEl.current;
@@ -404,7 +418,15 @@ export default function ProfileList({
     return c;
   }, [grouped, shown]);
   const body = useMemo(() => {
-    const panel = (rows: ProfileEntry[]) => (
+    const panel = (toutes: ProfileEntry[], nom = "liste") => {
+      const f = fenetre(nom, toutes.length);
+      const rows = f.fin - f.debut < toutes.length ? toutes.slice(f.debut, f.fin) : toutes;
+      const rangs = touch ? { "data-rangs": nom, "data-total": toutes.length } : null;
+      const cale = (h: number) =>
+        h > 0 ? <div data-cale="" aria-hidden className="as-list-cale" style={{ height: h, ["--pas" as string]: `${f.pas!.haut}px` }} /> : null;
+      /* Le flou du profil, a la taille de l'ecran et plus de la liste (styles/mobile.css). */
+      const voile = touch ? <div data-cale="" aria-hidden className="as-voile"><i /></div> : null;
+      return (
 view === "grid" ? (
         /* Un fond translucide (teinte et flou du profil) sous TOUTE la grille,
            comme les autres surfaces (08/11, Luc) : les titres ne se lisent plus
@@ -412,63 +434,48 @@ view === "grid" ? (
         /* 8 AFFICHES PAR LIGNE AU PLUS (20/11, Luc) : la case ne descend pas
            sous le huitième de la largeur (7 gouttières de 0,875rem retirées),
            ni sous 112 px — en dessous, la grille perd des colonnes. */
-        <div className="as-stat-card grid grid-cols-[repeat(auto-fill,minmax(max(112px,calc((100%_-_7*0.875rem)/8)),1fr))] gap-3.5 rounded-2xl p-3.5 ring-1 ring-white/[0.07] sm:p-4">
+        <div className="as-stat-card grid grid-cols-[repeat(auto-fill,minmax(max(112px,calc((100%_-_7*0.875rem)/8)),1fr))] gap-3.5 rounded-2xl p-3.5 ring-1 ring-white/[0.07] sm:p-4" {...rangs}>
+          {voile}
+          {cale(f.haut)}
           {rows.map((e) => (
-            <Link
+            <Case
               key={e.mediaId}
+              entry={e}
+              color={statusColor(e.status)}
+              statusName={statusName(e.status)}
               href={animeHref(e.mediaId, clickTarget)}
-              className="as-list-card group flex min-w-0 flex-col gap-1.5"
-            >
-              {/* Le cœur hors du cadre de l'affiche, qui coupe ce qui dépasse. */}
-              <span className="relative block">
-                <span className="relative block aspect-[2/3] overflow-hidden rounded-[10px] bg-white/10">
-                  {/* Un <img> nu : `next/image` est en `unoptimized` ici, il ne
-                      faisait qu'ajouter un composant par case (12/11). */}
-                  {e.cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.cover} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
-                  ) : null}
-                </span>
-                {e.favourite ? <HeartIcon className="absolute right-1.5 top-1.5 h-4 w-4 text-action drop-shadow" /> : null}
-              </span>
-              {/* Le statut à GAUCHE DU TITRE, la pastille du menu Statut à
-                  l'identique (08/11, Luc). */}
-              <span className="flex min-w-0 items-center gap-2" title={statusName(e.status)}>
-                <span className="as-glow-dot !h-2 !w-2" style={{ ["--c" as string]: statusColor(e.status) } as React.CSSProperties} />
-                <span className="as-hover-title truncate text-[13px] font-semibold">{titleOf(e)}</span>
-              </span>
-              {/* La note sort de l'affiche : en bas à droite, sur la ligne de la
-                  méta (08/11, Luc). */}
-              <span className="flex min-w-0 items-center gap-2 text-[11px] tabular-nums text-white/40">
-                <span className="min-w-0 flex-1 truncate">
-                  {progressText(e, t)}{e.format ? ` · ${prettyFormat(e.format)}` : ""}
-                </span>
-                {e.score ? <span className="shrink-0 font-bold text-as-score">★ {e.score}</span> : null}
-              </span>
-            </Link>
+              title={titleOf(e)}
+              progress={progressText(e, t)}
+              touch={touch}
+              eco={dataSaver}
+            />
           ))}
+          {cale(f.bas)}
         </div>
       ) : view === "compact" ? (
-        <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[0.07]">
+        <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[0.07]" {...rangs}>
+          {voile}
+          {cale(f.haut)}
           {rows.map((e) => (
-            <Link
+            <Ligne
               key={e.mediaId}
+              entry={e}
+              color={statusColor(e.status)}
+              statusName={statusName(e.status)}
               href={animeHref(e.mediaId, clickTarget)}
-              className={`as-list-row as-list-row-compact group grid grid-cols-[10px_minmax(0,1fr)_40px_96px] items-center gap-3 px-3 py-2 text-sm shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)] transition-[background-color] last:shadow-none hover:bg-white/[0.06] sm:grid-cols-[10px_minmax(0,1fr)_110px_130px_40px_110px]`}
-            >
-              <span className="h-2 w-2 rounded-full" style={{ background: statusColor(e.status) }} title={statusName(e.status)} />
-              <span className="as-hover-title truncate font-medium">{titleOf(e)}</span>
-              <span className="hidden truncate text-xs text-white/40 sm:block">{[e.format && prettyFormat(e.format), e.year].filter(Boolean).join(" · ")}</span>
-              <span className="hidden truncate text-xs text-white/40 sm:block">{e.studio ?? ""}</span>
-              <span className="text-center text-xs font-bold tabular-nums text-as-score">{e.score || "–"}</span>
-              <span className="truncate text-center text-xs tabular-nums text-white/50">{progressText(e, t)}</span>
-            </Link>
+              title={titleOf(e)}
+              progress={progressText(e, t)}
+              touch={touch}
+            />
           ))}
+          {cale(f.bas)}
         </div>
       ) : (
         /* UN SEUL panneau flou pour toute la liste, comme la vue compacte, plus
            une carte par anime (12/11, Luc). Un seul `backdrop-filter` aussi. */
-        <div className="as-stat-card flex flex-col overflow-hidden rounded-2xl ring-1 ring-white/[0.07]">
+        <div className="as-stat-card flex flex-col overflow-hidden rounded-2xl ring-1 ring-white/[0.07]" {...rangs}>
+          {voile}
+          {cale(f.haut)}
           {rows.map((e) => (
             <Row
               key={e.mediaId}
@@ -478,11 +485,15 @@ view === "grid" ? (
               href={animeHref(e.mediaId, clickTarget)}
               title={titleOf(e)}
               progress={progressText(e, t)}
+              touch={touch}
+              eco={dataSaver}
             />
           ))}
+          {cale(f.bas)}
         </div>
       )
-    );
+      );
+    };
     if (!grouped) return panel(rows);
     /* Tri « Par liste » : un intertitre par statut, puis son propre panneau
        (16/11, Luc). Les lignes arrivent déjà rangées par statut. */
@@ -503,13 +514,21 @@ view === "grid" ? (
                 {statusName(s)}
                 <span className="text-[14px] font-semibold tabular-nums text-white/40">{groupCounts[s] ?? g.length}</span>
               </h3>
-              {panel(g)}
+              {panel(g, s)}
             </section>
           );
         })}
       </div>
     );
-  }, [view, rows, grouped, groupCounts, clickTarget, titleOf, statusColor, statusName, t]);
+  }, [view, rows, grouped, groupCounts, clickTarget, titleOf, statusColor, statusName, t, touch, dataSaver, fenetre]);
+
+  useEffect(() => {
+    if (!touch || dataSaver) return;
+    const n = affichesNettes(() => bodyEl.current);
+    nettes.current = n;
+    return n.arrete;
+  }, [touch, dataSaver]);
+  useEffect(() => nettes.current?.revois(), [body]);
 
   if (entries.length === 0) {
     return (
@@ -519,6 +538,16 @@ view === "grid" ? (
       </div>
     );
   }
+
+  /* Statut et Listes : menu sous le champ sur PC, panneau du bas au doigt. */
+  const dropdown = (key: "status" | "list", title: string, items: React.ReactNode) =>
+    touch ? (
+      <Sheet open={menu === key} onClose={() => setMenu("")} title={title} contentClassName="as-touch-list px-3 pb-4">
+        {items}
+      </Sheet>
+    ) : menu === key ? (
+      <div className="as-list-menu" ref={placeMenu}>{items}</div>
+    ) : null;
 
   return (
     <>
@@ -588,7 +617,7 @@ view === "grid" ? (
         ) : null}
 
         {/* Menu Statut */}
-        <div data-list-dd className="relative min-w-0 flex-[2_1_150px]">
+        <div data-list-dd className="relative min-w-0 flex-[2_1_150px] max-sm:basis-[92px]">
           <button
             type="button"
             aria-expanded={menu === "status"}
@@ -602,18 +631,18 @@ view === "grid" ? (
             </span>
             <Chevron className="shrink-0 opacity-50" />
           </button>
-          {menu === "status" ? (
-            <div className="as-list-menu" ref={placeMenu}>
+          {dropdown("status", t("listMenu.status"), (
+            <>
               <MenuItem on={status === "all"} onClick={() => { setStatus("all"); setMenu(""); }} label={t("listMenu.allStatuses")} count={base.length} />
               {(editable ? reg.statusOrder : STATUS_ORDER).filter((s) => statusCounts[s] || customStatusOf(s)).map((s) => (
                 <MenuItem key={s} on={status === s} onClick={() => { setStatus(s); setMenu(""); }} color={statusColor(s)} label={statusName(s)} count={statusCounts[s]} />
               ))}
-            </div>
-          ) : null}
+            </>
+          ))}
         </div>
 
         {/* Menu Listes perso */}
-        <div data-list-dd className="relative min-w-0 flex-[2_1_150px]">
+        <div data-list-dd className="relative min-w-0 flex-[2_1_150px] max-sm:basis-[92px]">
           <button
             type="button"
             aria-expanded={menu === "list"}
@@ -627,8 +656,8 @@ view === "grid" ? (
             </span>
             <Chevron className="shrink-0 opacity-50" />
           </button>
-          {menu === "list" ? (
-            <div className="as-list-menu" ref={placeMenu}>
+          {dropdown("list", t("listMenu.lists"), (
+            <>
               <MenuItem on={!activeList} onClick={() => { setList(""); setMenu(""); }} label={t("listMenu.allEntries")} count={base.length} />
               {localLists.length || anilistLists.length ? (
                 /* Dans l'ordre réglé au gestionnaire (registre `customOrder`). */
@@ -645,8 +674,8 @@ view === "grid" ? (
               ) : (
                 <p className="px-2.5 py-2 text-xs text-white/40">{t("listMenu.noCustomLists")}</p>
               )}
-            </div>
-          ) : null}
+            </>
+          ))}
         </div>
 
         {/* Choix de vue */}
@@ -748,6 +777,7 @@ view === "grid" ? (
    d'un « + » (« ép. 1109 / 1150+ ») ; sinon « ép. 4 ». */
 /* Le tracé occupe 4→20 sur les deux axes : la boîte `4 4 16 16` le fait remplir
    sa case, comme le faisait le `redo` de Font Awesome. */
+/* `Row`, `Case` : aussi dans les explications des parametres (components/settings/aides). */
 function RewatchIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="4 4 16 16" fill="currentColor" aria-hidden="true" className={className}>
@@ -756,9 +786,10 @@ function RewatchIcon({ className }: { className?: string }) {
   );
 }
 
-function progressText(e: ProfileEntry, t: TFunction) {
+export function progressText(e: ProfileEntry, t: TFunction) {
   if (e.total) return t("profile.blocks.season.progress", { progress: e.progress, total: e.total });
-  const aired = e.aired && e.aired >= e.progress ? e.aired : null;
+  const out = lastAired(e, Date.now());
+  const aired = out && out >= e.progress ? out : null;
   return aired
     ? t("profile.blocks.season.progressAiring", { progress: e.progress, aired })
     : t("profile.blocks.season.progressOpen", { progress: e.progress });
@@ -798,31 +829,120 @@ function MenuItem({
   );
 }
 
-function Row({
+type LigneProps = { entry: ProfileEntry; color: string; statusName: string; href: string; title: string; progress: ReactNode; touch: boolean };
+
+/* Au doigt : la petite affiche, prete avant qu'on arrive dessus ; la nette suit a l'arret
+   (lib/mobile/affichesNettes.ts). Economie de donnees : seulement celles qu'on voit. */
+function source(cover: string, touch: boolean, eco: boolean) {
+  const petite = petiteAffiche(cover);
+  if (!touch || eco) return { src: touch ? petite : cover, loading: "lazy" as const, decoding: "async" as const };
+  return {
+    src: petite,
+    "data-petite": petite,
+    "data-nette": cover,
+    decoding: "sync" as const,
+    onError: (ev: React.SyntheticEvent<HTMLImageElement>) => {
+      if (ev.currentTarget.src !== cover) ev.currentTarget.src = cover;
+    },
+  };
+}
+
+/* memo : la liste qui grandit ou defile ne recalcule que les lignes qui arrivent. */
+export const Case = memo(function Case({
+  entry: e,
+  color,
+  statusName,
+  href,
+  title,
+  progress,
+  touch,
+  eco,
+}: LigneProps & { eco: boolean }) {
+  return (
+    <LienLeger
+      touch={touch}
+      href={href}
+      className="as-list-card group flex min-w-0 flex-col gap-1.5"
+    >
+      {/* Le cœur hors du cadre de l'affiche, qui coupe ce qui dépasse. */}
+      <span className="relative block">
+        <span className="relative block aspect-[2/3] overflow-hidden rounded-[10px] bg-white/10">
+          {/* Un <img> nu : `next/image` est en `unoptimized` ici, il ne
+              faisait qu'ajouter un composant par case (12/11). */}
+          {e.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img {...source(e.cover, touch, eco)} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
+          ) : null}
+        </span>
+        {e.favourite ? <HeartIcon className="absolute right-1.5 top-1.5 h-4 w-4 text-action drop-shadow" /> : null}
+      </span>
+      {/* Le statut à GAUCHE DU TITRE, la pastille du menu Statut à
+          l'identique (08/11, Luc). */}
+      <span className="flex min-w-0 items-center gap-2" title={statusName}>
+        <span className="as-glow-dot !h-2 !w-2" style={{ ["--c" as string]: color } as React.CSSProperties} />
+        <span className="as-hover-title truncate text-[13px] font-semibold">{title}</span>
+      </span>
+      {/* La note sort de l'affiche : en bas à droite, sur la ligne de la
+          méta (08/11, Luc). */}
+      <span className="flex min-w-0 items-center gap-2 text-[11px] tabular-nums text-white/40">
+        <span className="min-w-0 flex-1 truncate">
+          {progress}{e.format ? ` · ${prettyFormat(e.format)}` : ""}
+        </span>
+        {e.score ? <span className="shrink-0 font-bold text-as-score">★ {e.score}</span> : null}
+      </span>
+    </LienLeger>
+  );
+});
+
+const Ligne = memo(function Ligne({
+  entry: e,
+  color,
+  statusName,
+  href,
+  title,
+  progress,
+  touch,
+}: LigneProps) {
+  return (
+    <LienLeger
+      touch={touch}
+      href={href}
+      className={`as-list-row as-list-row-compact group grid grid-cols-[10px_minmax(0,1fr)_40px_96px] items-center gap-3 px-3 py-2 text-sm shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)] transition-[background-color] last:shadow-none hover:bg-white/[0.06] sm:grid-cols-[10px_minmax(0,1fr)_110px_130px_40px_110px]`}
+    >
+      <span className="h-2 w-2 rounded-full" style={{ background: color }} title={statusName} />
+      <span className="as-hover-title truncate font-medium">{title}</span>
+      <span className="hidden truncate text-xs text-white/40 sm:block">{[e.format && prettyFormat(e.format), e.year].filter(Boolean).join(" · ")}</span>
+      <span className="hidden truncate text-xs text-white/40 sm:block">{e.studio ?? ""}</span>
+      <span className="text-center text-xs font-bold tabular-nums text-as-score">{e.score || "–"}</span>
+      <span className="truncate text-center text-xs tabular-nums text-white/50">{progress}</span>
+    </LienLeger>
+  );
+});
+
+export const Row = memo(function Row({
   entry,
   color,
   statusName,
   href,
   title,
   progress,
-}: {
-  entry: ProfileEntry;
-  color: string;
-  statusName: string;
-  href: string;
-  title: string;
-  progress: string;
-}) {
+  touch,
+  eco,
+}: LigneProps & { eco: boolean }) {
   const sub = [entry.format && prettyFormat(entry.format), entry.year, entry.studio].filter(Boolean).join(" · ");
   return (
-    <Link
+    <LienLeger
+      touch={touch}
       href={href}
       /* `as-list-row` : une ligne hors de l'écran n'est ni mise en page ni
          peinte (cf. globals.css). */
       /* Plus grande depuis le 08/11 (Luc) : affiche 56×80, titre en 16 px. */
       className={`as-list-row group flex items-center gap-4 py-2 pl-2 pr-4 shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)] transition-colors last:shadow-none hover:bg-white/[0.06]`}
     >
-      {entry.cover ? (
+      {entry.cover && touch ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img {...source(entry.cover, touch, eco)} alt="" width={56} height={80} className="h-20 w-14 shrink-0 rounded-lg object-cover" />
+      ) : entry.cover ? (
         /* L'affiche « large » d'AniList (230 px) reduite a 56 px sortait floue et
            crenelee (12/11, Luc) : la « medium » (100 px) en 1x, la large en 2x. */
         // eslint-disable-next-line @next/next/no-img-element
@@ -844,7 +964,7 @@ function Row({
           le statut passe SOUS le titre, en pastille, devant la méta — sans le
           liseré coloré à gauche. La droite ne garde que les chiffres. */}
       <div className="min-w-0 flex-1">
-        <p className="as-hover-title truncate text-base font-semibold">{title}</p>
+        <p className="as-hover-title as-row-title truncate text-base font-semibold">{title}</p>
         <div className="mt-1.5 flex min-w-0 items-center gap-2">
           <span
             className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
@@ -865,17 +985,17 @@ function Row({
       ) : null}
       {entry.favourite ? <HeartIcon className="h-[18px] w-[18px] shrink-0 text-action" /> : null}
       {/* Les épisodes dans une case, centrés, jumelle neutre de celle de la note (08/11, Luc). */}
-      <span className="min-w-[5.5rem] shrink-0 whitespace-nowrap rounded-lg bg-white/[0.07] px-2.5 py-1.5 text-center text-sm font-semibold tabular-nums text-white/75 ring-1 ring-white/[0.08]">
+      <span className="as-row-ep min-w-[5.5rem] shrink-0 whitespace-nowrap rounded-lg bg-white/[0.07] px-2.5 py-1.5 text-center text-sm font-semibold tabular-nums text-white/75 ring-1 ring-white/[0.08]">
         {progress}
       </span>
       {entry.score ? (
         <span className="w-12 shrink-0 rounded-lg bg-as-score/10 py-1.5 text-center text-sm font-bold text-as-score">{entry.score}</span>
       ) : (
-        <span className="w-12 shrink-0" />
+        <span className="w-12 shrink-0 max-sm:hidden" />
       )}
-    </Link>
+    </LienLeger>
   );
-}
+});
 
 /* Un titre au hasard parmi `pool`, hors `skip` (tout `pool` si rien d'autre). */
 function drawFrom(pool: ProfileEntry[], skip: Set<number>): ProfileEntry | null {

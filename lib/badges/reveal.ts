@@ -22,8 +22,8 @@
  *     contexte à monter.
  *
  * ── L'ADRESSE EST TOUJOURS `/en/profile/me` ──────────────────────────────────
- * Et jamais l'URL finale. `me` est une redirection qui sait, elle, si le
- * visiteur a un compte (→ son profil) ou non (→ `/en/my-list`) ; la
+ * Et jamais l'URL finale. `me` est la page qui sait, elle, si le
+ * visiteur a un compte (→ son profil) ou non (→ son profil d'invité, affiché sur place) ; la
  * notification, elle, ne le sait pas et n'a pas à le savoir. Elle ne connaît
  * pas la session — la faire dépendre de `useSession()` la rendrait dépendante
  * d'un contexte pour un simple lien.

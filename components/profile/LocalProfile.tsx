@@ -1,3 +1,4 @@
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,7 @@ import ProfileHero, {
 } from "@/components/profile/ProfileHero";
 import type { ListFocus } from "@/components/profile/ProfileList";
 import ProfileTabs from "@/components/profile/ProfileTabs";
+import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import ProfileAside from "@/components/profile/ProfileAside";
 import ProfileOverview, { skeletonLayout } from "@/components/profile/ProfileOverview";
 import ProfileStage from "@/components/profile/ProfileStage";
@@ -27,7 +29,7 @@ import {
 import { BadgesSkeleton, GridSkeleton, ListSkeleton } from "@/components/profile/TabSkeletons";
 import { KeepAlivePanel, useKeepAliveTabs } from "@/lib/profile/useKeepAliveTabs";
 import { useBadgeState } from "@/lib/badges/store";
-import { ecrireOnglet, lireOnglet } from "@/lib/profile/tabHash";
+import { ecrireOnglet, lireOnglet, useVersListe } from "@/lib/profile/tabHash";
 import dynamic from "next/dynamic";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
 import type { StudioAnime } from "@/components/profile/BannerStudio";
@@ -53,10 +55,12 @@ import type { Dressing } from "@/lib/profile/dressing";
  *
  * It is not called a profile, and it has no shareable URL: a guest has no row in
  * the accounts database, so there is nothing anyone else could open. It lives at
- * /en/my-list. But it is the SAME component tree as a real profile (hero, plate,
+ * /en/profile/me. But it is the SAME component tree as a real profile (hero, plate,
  * favourite-anime banner, stats, grouped list), because "signed out" should mean
  * a different source of data, not a lesser page.
  */
+
+const LOCAL_TABS = ["overview", "list", "stats", "badges"];
 
 /** `useLayoutEffect` au navigateur, `useEffect` au serveur (qui l'ignorerait
  *  en avertissant). */
@@ -108,6 +112,23 @@ export default function LocalProfile() {
     setTab(key);
     ecrireOnglet(key);
   }, [markSwitch]);
+  const panelsRef = useRef<HTMLDivElement>(null);
+  useVersListe(panelsRef, () => {
+    markSwitch();
+    setTab("list");
+  });
+  useSwipeTabs(
+    panelsRef,
+    LOCAL_TABS,
+    tab,
+    (key) => {
+      changeTab(key);
+      /* Le nouvel onglet commence a son debut, barre d'onglets en vue. */
+      const top = (panelsRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 140;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    },
+    !picker,
+  );
   /* Lu en direct : un badge debloque pendant qu'on est sur la page doit
      apparaitre dans l'onglet sans rechargement. */
   const badgeState = useBadgeState();
@@ -200,6 +221,7 @@ export default function LocalProfile() {
           Le fondu d'arrivee n'est pas perdu : le conteneur du dessus le porte
           pour toute la page, papier peint compris. */}
       <div className="relative z-10">
+        <PageScrollbar touch />
         <div
           className={`mx-auto w-full max-w-screen-lg px-4 pb-16 pt-10 ${
             /* Agencement « column » : l'identité quitte le bandeau pour une
@@ -259,6 +281,8 @@ export default function LocalProfile() {
               visiteur sans compte est propriétaire de sa page, donc il peut la
               réorganiser — sa disposition vit sur l'appareil, et rejoindra le
               compte le jour où il en crée un (cf. lib/prefs/profileLayout.ts). */}
+          {/* Au doigt : glisser d'un onglet a l'autre (docs/mobile/GESTES.md). */}
+          <div ref={panelsRef}>
           {kt.skeleton("overview") ? <GridSkeleton layout={skeletonLayout(true)} /> : null}
           {kt.mounted("overview") ? (
             <KeepAlivePanel {...kt.panel("overview")}>
@@ -313,6 +337,8 @@ export default function LocalProfile() {
               />
             </KeepAlivePanel>
           ) : null}
+
+          </div>
 
           <p className="mt-8 text-xs text-white/40">
             {t("myList.localDesc")}{" "}

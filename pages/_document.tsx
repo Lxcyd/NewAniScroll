@@ -1,4 +1,6 @@
 import Document, { Html, Head, Main, NextScript, type DocumentContext, type DocumentInitialProps } from "next/document";
+import { PREMIERE_IMAGE } from "@/components/notifications/Attente";
+import { APPUI_SCRIPT } from "@/lib/notifications/adresseAppui";
 import { EARLY_SOURCE_SCRIPT } from "@/lib/watch/earlySource";
 import { createServerI18n, inlineJson, SSR_GLOBAL, type I18nSnapshot } from "@/lib/i18n/ssr";
 
@@ -38,6 +40,7 @@ export default class AppDocument extends Document<Props> {
 
   render() {
     const snap = this.props.i18nSnapshot;
+    const dispo = (this.props as any).__NEXT_DATA__?.props?.pageProps?.dispo || null;
     return (
     <Html lang={snap?.lang ?? "en"}>
       <Head>
@@ -46,6 +49,8 @@ export default class AppDocument extends Document<Props> {
         {snap && (
           <script dangerouslySetInnerHTML={{ __html: `window.${SSR_GLOBAL}=${inlineJson(snap)}` }} />
         )}
+        {/* L'adresse d'une alerte : avant le choix de la source, elle peut demander la VF. */}
+        <script dangerouslySetInnerHTML={{ __html: APPUI_SCRIPT }} />
         {/* Premier de tout, et volontairement : il demande la video pendant que
             le bundle se telecharge, au lieu d'attendre derriere lui. Pose ici
             plutot que dans le <Head> de la page de lecture — c'est le seul
@@ -53,9 +58,16 @@ export default class AppDocument extends Document<Props> {
             lui-meme sur toutes les autres pages, dont l'URL ne lui parle pas.
             Voir lib/watch/earlySource.ts pour ce qu'il tire et ce qu'il laisse
             au code. */}
+        {/* L'instantane de disponibilite de l'episode, lu par le rendu serveur
+            de la page de lecture (lib/watch/dispo.ts) : le script suivant s'en
+            sert pour ne pas tirer la source d'un lecteur connu absent. */}
+        {dispo && <script dangerouslySetInnerHTML={{ __html: `window.__asDispo=${inlineJson(dispo)}` }} />}
         <script dangerouslySetInnerHTML={{ __html: EARLY_SOURCE_SCRIPT }} />
+        {/* Le fond du site des le premier octet : avant sa feuille de style, une page
+            qui se recharge restait blanche (24/12/2026, Luc). */}
+        <style dangerouslySetInnerHTML={{ __html: ":where(html){background-color:#0c0d10}" }} />
         <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/logo.png" />
+        <link rel="apple-touch-icon" href="/apple-icon.png" />
         <meta name="theme-color" content="#0c0d10" />
         {/* Les covers et bannieres viennent d'AniList sur toutes les pages :
             ouvrir la connexion pendant que le HTML se lit, pas a la premiere
@@ -74,6 +86,8 @@ export default class AppDocument extends Document<Props> {
         ></meta>
       </Head>
       <body>
+        {/* L'app s'ouvre par une alerte de groupe : le menu gris des la premiere image. */}
+        <script dangerouslySetInnerHTML={{ __html: PREMIERE_IMAGE }} />
         <Main />
         <NextScript />
       </body>

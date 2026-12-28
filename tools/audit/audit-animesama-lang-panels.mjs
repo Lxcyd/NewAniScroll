@@ -39,7 +39,7 @@ for (const line of readFileSync(".env.local", "utf8").split(/\r?\n/)) {
 const args = process.argv.slice(2);
 const langArg = (args.find((a) => a.startsWith("--lang=")) || "").split("=")[1] || null;
 const CONCURRENCY = 5;
-const BASE = "https://anime-sama.to";
+const BASE = "https://anime-sama.tv";
 
 const db = createClient({
   url: process.env.TURSO_DATABASE_URL,

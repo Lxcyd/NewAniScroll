@@ -2,6 +2,7 @@ import { withTiming } from "@/lib/http/withTiming";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { setEdgeErrorCache } from "@/lib/http/edgeCache";
+import { getRemovedMedia } from "@/prisma/removed";
 
 /**
  * GET /api/v2/media/[id]
@@ -40,7 +41,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(400).json({ error: "Missing or invalid id" });
   }
 
-  const media = await getMediaMeta(id);
+  /* Un titre retire (DMCA) : la page de lecture s'affiche maintenant sans
+     getServerSideProps (lib/watch/watchInstant.ts), c'est donc ici qu'on le
+     refuse — 410, la page redirige vers /en/removed comme le faisait le SSR.
+     Liste en memoire 10 min (prisma/removed.ts), lue en meme temps que l'info. */
+  const [media, removed] = await Promise.all([getMediaMeta(id), getRemovedMedia().catch(() => null)]);
+  if (removed?.some((i: any) => +i?.aniId === id)) {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.status(410).json({ error: "Removed", removed: true });
+  }
   if (!media) {
     // Cache the miss briefly too — a bad id in a shared link would otherwise
     // re-invoke the function (and the whole three-layer lookup) on every hit.

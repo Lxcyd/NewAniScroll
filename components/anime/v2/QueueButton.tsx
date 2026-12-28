@@ -42,10 +42,10 @@ export default function QueueButton({
         borderRadius: 11,
         background: queued
           ? "color-mix(in srgb, var(--accent) 8%, transparent)"
-          : "rgba(255,255,255,0.04)",
+          : "var(--btn)",
         border: queued
           ? "1px solid color-mix(in srgb, var(--accent) 30%, transparent)"
-          : "1px solid var(--line-2)",
+          : "1px solid var(--btn-line)",
         color: queued ? "var(--accent)" : "var(--txt-1)",
         cursor: "pointer",
         transition: "background .25s ease, border-color .25s ease, color .25s ease",

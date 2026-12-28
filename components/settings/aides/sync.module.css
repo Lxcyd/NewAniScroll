@@ -1,0 +1,35 @@
+/* Le nombre qui monte, et le « +1 » qui passe d'un site a l'autre (Sync.tsx). */
+.nombre {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.nombre > span {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+.sort {
+  animation: sort 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.entre {
+  animation: entre 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.saute {
+  display: inline-block;
+  animation: saute 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes sort {
+  to {
+    transform: translateY(-110%);
+  }
+}
+@keyframes entre {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes saute {
+  35% {
+    transform: scale(1.35);
+  }
+}

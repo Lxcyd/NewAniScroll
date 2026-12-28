@@ -1,0 +1,216 @@
+# Répertoire des composants
+
+Le mot que Luc emploie → le fichier → ses règles. **À lire avant de créer ou de modifier un de ces
+éléments.** Un élément absent d'ici et utilisé à deux endroits : l'ajouter. Une règle change : la
+changer ici et dans le fichier, le même jour.
+
+Règle commune : **un élément = un fichier.** On le réutilise, on ne le redessine pas. S'il manque une
+variante, on l'ajoute au composant.
+
+| Le mot | Le fichier | Contrôle automatique |
+| --- | --- | --- |
+| Barre de défilement (scrollbar) | [styles/scrollbar.css](../styles/scrollbar.css), [PageScrollbar](../components/shared/PageScrollbar.tsx), [BarreListe](../components/shared/BarreListe.tsx), [ScrollGrip](../components/shared/ScrollGrip.tsx) | `check-composants` |
+| Curseur (slider) | [Curseur](../components/shared/Curseur.tsx) ; note sur 10 au doigt : [StarSlider](../components/mobile/StarSlider.tsx) | `check-composants` |
+| Interrupteur (toggle) | [Toggle](../components/shared/Toggle.tsx) | |
+| Ligne de réglage | [Lignes](../components/settings/Lignes.tsx) | `check-composants` |
+| Classer en tirant (glisser une ligne) | [useTri](../lib/hooks/useTri.ts) et [Poignee](../components/shared/Poignee.tsx) : listes du profil, lecteurs | |
+| Petit « i » (explication d'un réglage) | [Aide](../components/settings/Aide.tsx), fenêtre et textes : [AideFenetre](../components/settings/AideFenetre.tsx), scènes : [aides/](../components/settings/aides/scene.tsx) | |
+| Liste repliée (petite flèche) | `Deroulant` dans [Lignes](../components/settings/Lignes.tsx) | |
+| Menu du profil (popup de l'avatar) | PC : [MenuCompte](../components/shared/MenuCompte.tsx), verre des cartes du profil (flou 13 px, moins transparent), sans langue ni pastille (Luc, 28/12/2026) ; téléphone et tablette, où celui du PC n'existe pas : [AccountSheet](../components/shared/mobile/AccountSheet.tsx) | |
+| Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
+| Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
+| Panneau du bas (mobile) | [Sheet](../components/mobile/Sheet.tsx), guide : [KIT.md](mobile/KIT.md) | `check-mobile` |
+| Panneau de droite (PC) | [PanneauPC](../components/notifications/PanneauPC.tsx) et [panneau.ts](../lib/notifications/panneau.ts) | |
+| Date du prochain épisode, sur le bouton de lecture | `formatNextEpDate` (PC), `formatNextEpCourt` (téléphone : « 05/12 15h56 », mois d'abord en anglais) dans [watchCta.ts](../lib/anime/watchCta.ts) | |
+| Notice (petit message) | [noticeStore](../lib/notifications/noticeStore.ts), dessinée par [NoticeStack](../components/shared/NoticeStack.tsx) | |
+| Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
+| Télécommande de la télé (diffusion) | [Telecommande](../components/tele/Telecommande.tsx), réduite : [Reduite](../components/tele/Reduite.tsx) ; moteur : [seance.ts](../lib/tele/seance.ts) | `tele.mjs` |
+| Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
+| Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
+
+## Barre de défilement
+
+- **Un seul style, celui du profil** : blanc discret, plus clair au survol, encore plus quand on la
+  tient. **Jamais rose.** Couleurs : `--as-barre`, `--as-barre-survol`, `--as-barre-tenue`.
+- **La fine est toujours visible** : pâle au repos (`--as-barre-repos`), plus claire quand la souris est sur sa
+  liste. Jamais transparente (25/12/2026, Luc : « plein de scroll bars ont disparu »). L'épaisse, elle, apparaît au
+  défilement ou sous la souris.
+- **La fiche d'un animé a l'épaisse**, en pop-up comme en pleine page.
+- **Épaisse** (6 px, 8 au survol) : `<PageScrollbar />` pour une page entière, `<BarreListe />` pour un panneau de
+  droite (posée juste après ce qui défile, qui porte `scrollbar-hide`).
+- **Fine** (4 px, 6 au survol) pour un menu, une liste : **rien à écrire**, elle est d'office.
+  12 px se laissent attraper, même si 4 seulement sont dessinés.
+- `.as-scroller` : la montrer aussi à l'horizontale, et au doigt.
+- Au doigt, une longue liste reçoit `ScrollGrip`, à poser juste après la liste (`as-grip-host`).
+  **La page d'une fiche d'animé n'a aucune barre au doigt ; sa liste d'épisodes garde la sienne** (Luc, 26/12/2026).
+- Au doigt, une barre qui fait défiler la page lit `clientY`, **jamais `screenY`** : sur iPhone, `screenY` suit le
+  défilement, et 10 px de doigt menaient tout en bas (26/12/2026). `clientY` y saute aussi par moments : le passer
+  dans [doigt.ts](../lib/mobile/doigt.ts).
+- Rien d'autre n'habille une barre. Ailleurs, seul le **cacher** est permis (`scrollbar-width: none`).
+- Piège : dans Chrome, `scrollbar-width: thin` éteint tout le reste. Ne jamais l'écrire.
+
+## Curseur
+
+- `Curseur` : rail fin, remplissage d'accent, une poignée, tout le rail cliquable. `Plage` : deux poignées. La
+  valeur va dans une case à taper à droite du titre, pas sur la poignée.
+- `className` pour sa largeur (« w-32 »), `disabled`, `onReset` pour le double-clic.
+- **Le même dessin partout** (Luc, 26/12/2026), celui des filtres de « Ma liste » : le remplissage s'arrête au centre
+  de la poignée, qui grossit au survol. Aucun `<input type="range">` ailleurs.
+- Au doigt, un curseur dans un `Sheet` porte `data-no-sheet-drag`.
+
+## Ligne de réglage
+
+- Dans les paramètres, tout vient de [Lignes](../components/settings/Lignes.tsx) : `Carte`, `Ligne`, `LigneCurseur`,
+  `Choix`, `Groupe`. Une section = un fichier de `components/settings/`.
+- **Un interrupteur et ses options sont un seul bloc** (`Groupe`, Luc, 26/12/2026). Éteint, les options restent
+  visibles, grisées et bloquées. Rien n'apparaît, rien ne disparaît. Même case, sans trait ni retrait coloré.
+- **Un curseur tient sur une ligne** : texte, rail, case. L'unité est **dans** la case, dont le bord droit tombe sous
+  celui de l'interrupteur (Luc, 26/12/2026). Trop étroit : le rail passe dessous.
+- Dans un `Groupe`, le texte d'une option est plus petit et plus gris que celui d'un réglage.
+- **Tous les `Choix` ont la même largeur et des cases égales.** Un mot trop long se raccourcit, la case ne grandit pas.
+- **Un réglage compliqué porte un « i »** (`aide={<Aide id="…" />}`) : une petite fenêtre, une scène, deux à
+  quatre phrases dans `settings.aide.<id>` (les deux langues). Le « i » tient au dernier mot du titre (`TitreAide`).
+- **Une scène d'explication montre les vrais composants du site** (`Scene` et `useEtapes` dans `settings/aides/scene`),
+  avec Frieren en exemple, jamais un dessin schématique (Luc, 27/12/2026). Exception : la lumière
+  d'ambiance montre un fond d'écran animé, tout en couleurs, car une vidéo d'anime divulgâche. Elle part toute seule et en boucle, même si
+  l'appareil demande moins de mouvement. Rien ne s'y clique, rien n'y est écrit. États : « On » / « Off », en français aussi.
+- Une phrase courte par réglage, tutoiement, pas de note grise répétée.
+
+- Une ligne se règle sur la place qu'elle a (`flex-wrap`), jamais sur la largeur de l'écran : le panneau de droite
+  descend à 400 px sur un grand écran.
+- **Classer des lignes : `useTri`**, une poignée à six points, jamais grisée. Si un mode automatique est allumé, tirer
+  l'éteint.
+
+## Interrupteur
+
+- `role="switch"` et `aria-checked` ; toute la ligne porte le titre et une phrase d'explication.
+- Il agit tout de suite : pas de bouton « Enregistrer ».
+- Le même partout (sorti des réglages le 26/12/2026) : ne pas le recopier.
+
+## Croix
+
+- `CLOSE_BTN` et `X_ICON` : même taille, même survol partout. En haut à droite, sous l'encoche au doigt.
+- Échap et le geste retour ferment aussi.
+
+## Fenêtre
+
+- Toujours `AdaptiveDialog` : centrée sur PC, elle monte du bas au doigt.
+- Un clic à côté ferme, sauf si un choix est obligatoire (`dismissible={false}`).
+- **Une seule fenêtre de réglages à la fois** (27/12/2026, Luc) : toute fenêtre ouverte depuis les paramètres, « i »
+  compris, appelle [useUneSeule](../lib/ui/uneSeule.ts) ; la précédente se ferme.
+
+## Panneau du bas
+
+- `Sheet` : même coin arrondi, même poignée, même geste. Un seul geste ferme.
+- **Petit trait du haut** : seulement sur un fond uni. Un panneau qui commence par une image passe `handle={false}` (Luc, 26/12/2026) ; il se tire quand même.
+- Un menu posé en bas qu'on **étire** au doigt (studio du profil) : [useTiroir](../lib/mobile/useTiroir.ts). Trois positions : grand, moyen, rangé (seul l'en-tête dépasse). Il suit le doigt et finit en ressort. Sa poignée reste le petit trait gris, **jamais une flèche** (Luc, 26/12/2026).
+
+## Boutons « Regarder » et « Info »
+
+- **« Regarder » d'abord, « Info » ensuite**, partout (Luc, 26/12/2026).
+
+## Affiche en grand (au doigt)
+
+- [AfficheEnGrand](../components/mobile/AfficheEnGrand.tsx) : grandit depuis sa place et y retourne, coins arrondis tout du long. Plusieurs images à parcourir : [ImageViewer](../components/mobile/ImageViewer.tsx).
+- Garder le composant monté et piloter `open`, sinon il ne joue pas sa sortie.
+
+## Panneau de droite
+
+- Un seul à la fois : `ouvrePanneau("notifs")` ou `ouvrePanneau("reglages")`. Ouvrir l'un remplace l'autre.
+- La page se resserre à côté. Largeur réglable, retenue : 500 px d'office, 740 au plus,
+  jamais plus de la moitié de l'écran. Double-clic sur la poignée : 500.
+- **Il passe avant la page** ([priorite.ts](../lib/ui/priorite.ts)) : dès l'ouverture et jusqu'aux premières affiches (4 s
+  au plus), le travail de fond attend. Un nouveau préchargement qui pèse appelle `quandLibre()` avant de commencer.
+- **Jamais vide**, notifications comme paramètres : tant que le code ou le compte n'a pas répondu, des formes grises
+  ([Attente](../components/notifications/Attente.tsx)) à la place exacte des vraies. « Tu es à jour » attend la réponse. Changer la hauteur de l'en-tête = changer aussi `Attente` (banc `SEUL=gris`).
+- D'un menu à l'autre, un volet glisse à la place de l'autre (`.as-volet`).
+- **Le contenu bouge avec lui** ([plein.ts](../lib/notifications/plein.ts)), jamais un fondu à la fin ; cartes ×1,5, **une par ligne**, 880 px de large (Luc, 26/12/2026).
+- **Le contour noir de la page** (8 px, `Bord` dans PanneauPC) rentre des bords de l'écran avec le panneau et y repart avec lui.
+- **Toutes les cartes ont la même hauteur** : 164 px, PC et mobile ([CarteNotif](../components/notifications/CarteNotif.tsx)). La changer =
+  changer aussi `Attente`. L'heure est à côté de l'étiquette ; carte étroite : le second bouton prend son mot court (`court`, textes.ts).
+- **Plein écran** (à l'essai) : `BoutonPlein`, à gauche de la croix. La page dessous ne bouge pas ; Échap, ou suivre
+  un lien, revient au panneau.
+- Curseur dedans, où qu'il soit (marge, en-tête, barre) : **le contenu défile, la page jamais**, même si le contenu tient sans barre (`molette`, PanneauPC).
+- Un nouveau contenu = une valeur de plus dans `Quoi` ([panneau.ts](../lib/notifications/panneau.ts)).
+- Les réglages y sont **à l'essai** : retirer `onClick` dans
+  [lienReglages.ts](../lib/notifications/lienReglages.ts) ramène la page `/settings`.
+
+## Notice
+
+- `notify(…)`, `notify.success`, `notify.error`. Un `id` quand le même message peut se répéter.
+- Une phrase, une action au plus. Rien d'important ne vit seulement dans une notice : elle s'en va.
+
+## Alerte sur l'appareil (push)
+
+- **L'appui mène à la page dont elle parle** (Luc, 25/12/2026) : lecture, lecture en VF, fiche ou profil. Jamais au menu
+  des notifications, sauf une alerte groupée. Adresse : [textes.ts](../lib/notifications/textes.ts) ; arrivée :
+  [mene.ts](../lib/notifications/mene.ts), et rien d'autre.
+- Une demande d'ami arrive sur « Accepter / Refuser », éclairés un instant ([FriendButton](../components/profile/FriendButton.tsx)).
+- Dans le doute (plusieurs alertes possibles), une notice « Ouvrir : … », jamais une page au hasard.
+
+## Animation d'arrivée
+
+- Réservée aux badges : l'image surgit en haut au centre, puis la carte s'ouvre à côté et se referme.
+- Une notification n'a **pas de pop-up** : la cloche se balance, la pastille rebondit (`useSonne`).
+- Les deux jouent même quand l'appareil coupe les animations (choix de Luc).
+- Durées et courbes : seulement dans leur fichier.
+
+## Puces des lecteurs
+
+- **On ne montre que ce que le navigateur sait lire** (Luc, 25/12/2026) : ni gris, ni explication. Anizone n'existe donc
+  pas dans Firefox ni dans Chrome d'avant 142. Même règle dans la télécommande
+  ([serverVisibility.ts](../lib/watch/serverVisibility.ts)).
+
+## Télécommande de la télé
+
+- Design n° 2, choisi par Luc le 25/12/2026. À gauche tout ce qui agit sur l'épisode en cours, à droite uniquement
+  les épisodes. « Arrêter » est à côté du nom de la télé, jamais en bas de la liste.
+- **Barre identique à celle du lecteur** : capsules séparées par une petite coupure, **pas de jaune** pour l'intro ou
+  l'outro. Le découpage est partagé ([chapitres.ts](../lib/watch/chapitres.ts)), les cotes sont dans `.as-capsules`.
+- Étendue : la vidéo **en direct**, muette, dans une télé dessinée. **Réduite : l'image fixe, jamais la vidéo** (lenteur).
+  Elle suit l'heure envoyée par la télé (`heureTele`) : elle ne part jamais avant elle, montre les mêmes sous-titres, et
+  **un clic dessus met en pause ou relance** (Luc, 26/12/2026).
+- **Avancer / reculer : la durée des réglages du lecteur** (`seekStep`), écrite dans le bouton (Luc, 26/12/2026).
+- **Position** : pendant la diffusion, seule la télé l'enregistre, à la même fréquence que le site.
+- La liste d'épisodes est celle de la page de lecture (`EpisodeLists`, avec `onPick` et `onSeason`). Changer de saison
+  ne coupe pas la télé.
+- « Ansembed · VOSTFR » ouvre le panneau [Lecteur](../components/tele/LecteurTele.tsx), au même endroit que
+  « Sous-titres ». Rien de grisé. Un choix raté revient au lecteur précédent, à la même seconde.
+- **Une seule entrée « Chromecast », toujours en direct d'abord** (Luc, 25/12/2026 : par l'ordinateur, ça saccade).
+  Depuis Anizone ou Frembed, un lecteur de la même langue part à la place, et c'est dit. « Par cet ordinateur · image
+  moins bonne » se choisit dans le panneau Lecteur, ou se propose seul si aucun lecteur direct n'existe
+  (`sansDirect`). Choisir ensuite un lecteur direct quitte ce mode (`repasseDirect`).
+- **Par l'ordinateur, étendue : l'image fixe aussi.** Il lit et envoie déjà l'épisode, pas de seconde vidéo.
+- « Sous-titres » règle la télé seulement ; ces réglages sont rangés à part de ceux du lecteur. Ils se voient
+  **pendant le geste** ; **jamais de phrase d'exemple** (Luc, 26/12/2026). **Français d'office** en VOSTFR ;
+  un autre choix vaut jusqu'à la fin de la diffusion. Les pistes « Forced » s'appellent « Panneaux seulement », en dernier.
+- **Elle ne se montre que si la télé a dit elle-même qu'elle lit** (`prete`, Luc, 25/12/2026). Avant, c'est le lecteur
+  de la page qui dit « Connexion à la télé… », avec Annuler. Un échec coupe la liaison et rend la vidéo à la page.
+- **Sur la télé, la même barre** ([worker-tele/public](../worker-tele/public/tele.js), Luc, 26/12/2026) : capsules, pas de
+  jaune, nom du morceau à côté du temps. Le site envoie son découpage et sa couleur ; la télé l'éclaircit (`CLARTE`),
+  car le même rose y paraît trop sombre. Ni flou ni effet lourd : un Chromecast de 2015 doit suivre.
+- **Écran de pause de la télé** (Luc, 26/12/2026) : le bouton pause au milieu de l'écran, la couverture de l'animé, petite,
+  à gauche du titre et de l'épisode. Pendant un chargement, la roue seule. Les couleurs sont validées, ne pas y toucher.
+- Elle suit d'une page à l'autre. Fermer la fenêtre la réduit ; seul « Arrêter » coupe la télé.
+- **La réduite est au centre en bas, détachée** (Luc, 27/12/2026) : ±5 s, pause, épisode suivant ; la progression sous l'épisode,
+  qu'elle dépasse à peine. **Une seule ligne au doigt** : image, titre et progression, pause, suivant, sans les ±5 s. Elle ne se déplace pas ; au doigt, la tirer vers le haut l'agrandit.
+- **Pause : le rond blanc de la grande télécommande**, 44 px partout (Luc, 27/12/2026).
+- **Sur le lecteur de la page** : « Ouvrir la télécommande » et « Arrêter la diffusion » ([SurLaTele](../components/tele/SurLaTele.tsx) ; Luc,
+  27/12/2026, à la place de « Regarder ici »).
+- **La barre se montre dès que la télé annonce un épisode**, vidéo partie ou non.
+- **« Diffuser » dit où en est le compte** (`ligneCompte`) : relié, déconnecté, refusé, coupé.
+- **« Automatisation »** ([ReglagesTele](../components/tele/ReglagesTele.tsx)) : lecture auto, intro, outro, épisode suivant, comme dans
+  le menu du lecteur. Ce sont ses réglages, changés partout à la fois. **« Audio »** ne paraît que si le lecteur a plusieurs langues.
+- **Raccourcis clavier du lecteur**, personnalisés compris ([raccourcis.ts](../lib/tele/raccourcis.ts)) : télécommande étendue, et page de
+  lecture pendant la diffusion. Jamais pendant qu'on écrit. Des appuis rapprochés font un seul saut.
+- **Tout appareil du même compte la voit et commande la télé**, iPhone compris, sans code (Luc, 26/12/2026 ; [compte.ts](../lib/tele/compte.ts)).
+  La télé est lancée par un ordinateur ou un Android, en Chromecast **ou par code**. **Un seul appareil automatise** (épisode suivant, intro,
+  position) : le dernier utilisé (`pilote`). Le PC peut se fermer, la télé continue.
+- **Pas de miniature à la place de l'image** : la dernière image vue, sinon un fond noir, jusqu'à la vidéo.
+- **Pendant un saut, la télé montre l'image de l'aperçu** en attendant la sienne (`montreImage`).
+- **Pas de veille** : la pause garde son image, sans logo qui bouge. Sans épisode, la télé est rendue après 10 minutes.
+- **Animation à la connexion** (`intro`, tele.js) : une fois. Les lettres, à la lueur très discrète, montent en vague, **le nom ne bouge plus**, puis
+  elles repartent en vague. **La vidéo n'attend jamais le logo** : il s'efface (0,5 s) à
+  la première image qui bouge, sans durée minimale. Ni bandes, ni volets, ni barres de lumière (Luc, 27/12/2026).
+- **Petite télé de la télécommande** : un sous-titre ne s'affiche que si son image est là, à la bonne heure (`montree`, EcranTele.tsx).
+- L'interrupteur éteint a son fond posé dans `.as-tele-pc` : `bg-white/15` n'existe pas sur PC (tailwind.config.js).

@@ -1,5 +1,6 @@
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
+import { useTranslation } from "react-i18next";
 import UnderConstruction from "@/components/shared/UnderConstruction";
 
 /**
@@ -8,12 +9,14 @@ import UnderConstruction from "@/components/shared/UnderConstruction";
  * route, we show a "coming soon" placeholder.
  */
 export default function MangaUnderConstruction() {
+  const { t } = useTranslation();
   return (
     <>
       <Navbar withNav scrollP={5} shrink />
       <UnderConstruction
-        feature="Manga"
-        description="Manga reading isn't shipped yet. We're focusing on the anime experience first — manga will land once the player work is settled."
+        title={t("common.soonTitle", { feature: t("common.mangaPlural") })}
+        description={t("common.soonManga")}
+        backLabel={t("common.backHome")}
       />
       <Footer />
     </>

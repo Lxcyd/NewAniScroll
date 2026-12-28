@@ -68,12 +68,23 @@ droits, DMCA deja vu) · 🔑 cle / compte requis · 🐢 limite de debit severe
 | [Zerochan](https://www.zerochan.net), [Safebooru](https://safebooru.org), [Danbooru](https://danbooru.donmai.us), [Konachan](https://konachan.net), [yande.re](https://yande.re), [Anime-Pictures](https://anime-pictures.net) | Fanarts tagues par personnage / serie, API booru | ⏳ ⚖️ (droits des artistes) |
 | [Pixiv](https://www.pixiv.net) | Fanarts originaux | ⏳ ⚖️ |
 | [Anime Characters Database](https://www.animecharactersdatabase.com) | Personnages, images, traits | ⏳ |
-| [wsrv.nl](https://wsrv.nl) | Proxy de redimensionnement / conversion WebP gratuit | ✅ [lib/images/imgProxy.ts] — BLOQUE le domaine AniList |
+| [wsrv.nl](https://wsrv.nl) | Proxy de redimensionnement / conversion WebP gratuit | ✅ [lib/images/imgProxy.ts] — **refuse les images d'AniList** (25/12/2026, réponse après 1 à 8 s) : `imgProxy.ts` les sert en direct |
+| [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-400`, Apache 2.0) | Icones Google, variante Rounded, en SVG | ✅ copiees dans [components/watch/primary/materialRounded.tsx], pas de paquet installe |
 | [imgproxy](https://imgproxy.net), Cloudflare Images | Alternatives auto-hebergees / payantes | ⏳ |
 
 **Comment font les autres** (analyse du 08-09/10/2026) :
 - **ani.pm** : banniere = backdrop TMDB reencode en WebP 3 tailles (`/banners/t/<id>.webp`, `-1600`, `-p` recadrage portrait mobile), cache Cloudflare 1 mois ; cover = fichier AniList identique a l'octet, resservi via `/api/anime/cover?key=<sha256>` (`x-artwork-store: owned-origin`).
 - **reanime.to** : cadres d'avatar Discord (372, 42 categories) servis par `static.anicdn.cc/avatar-decorations/<slug>.avif|webp` ; catalogue `/api/v1/frames`.
+
+### Extraits video par episode (apercu au survol, cherche le 19/12/2026)
+
+| Source | Ce qu'elle apporte | Chez nous |
+| --- | --- | --- |
+| anizone `teaser.webp` (meme dossier que le master) | 10 s muettes par episode, 320x180 a 8 i/s, moment au hasard, ~450 Ko | ❌ 27 % de nos episodes lisibles, 80 % du top 500 ; qualite faible |
+| [Sakugabooru](https://www.sakugabooru.com) | Scenes d'animation choisies a la main, mp4 ; API `post.json?tags=` sans cle, numero d'episode dans `source` (`#19`) | ⏳ inegal : Frieren 26/28 episodes, Death Note 7/37, Blue Lock 6/24 ; ~5 Mo le fichier, spoils possibles |
+| TMDB `/tv/{id}/season/{s}/episode/{e}/videos` | Videos officielles (YouTube) par episode | ❌ presque vide : 0 sur 10 pour 4 titres sur 6 |
+| trace.moe | Extrait de la scene trouvee a partir d'une image | ❌ 100 recherches par IP, une a la fois : pas fait pour un catalogue |
+| Fabrication maison (ffmpeg, megaplay) | 97 % de nos episodes lisibles ; essai : 640x360 a 24 i/s, 100 a 310 Ko les 10 s | ⏳ pas decide |
 
 ### Cadres d'avatar (decorations)
 | Source | Contenu | Note |
@@ -155,6 +166,7 @@ Le son d'une iframe YouTube est hors d'atteinte d'une page : aucune lib ne le li
 | librosa (ci-dessus) | ❌ rejete par Luc (outil local trop lourd) |
 | Piped / Invidious (copie du son) | ❌ mort : 1 instance sur 12 repond, 10/10 refus a froid (devlog/preview.md, 14/08) |
 | Notre Worker `worker-ytaudio/` (copie analysee) | ❌ essaye le 17/10 puis RETIRE : l'extracteur InnerTube des trailers ressuscite, refuse en bloc (`LOGIN_REQUIRED`, 2 morceaux, 2 clients, avec et sans identite) — YouTube juge l'ADRESSE (datacenter), pas le volume |
+| Planches de vignettes YouTube (`playerStoryboardSpecRenderer` de la page watch → `i.ytimg.com/sb/…`, adresse signee) | ❌ 17/12/2026 essaye pour les vignettes de la barre des bandes-annonces de la fiche, puis RETIRE : marche depuis un PC, mais le Worker Cloudflare recoit 429 de YouTube des le 2e appel (adresses de sortie partagees). Les planches elles-memes (webp, sans CORS) se chargent partout |
 | Estimation tempo (Deezer `bpm`) + structure (LRCLIB, paroles synchronisees, CORS ouvert) | ❌ mesure le 17/10 sur 69 generiques AnimeThemes : paroles 19 %, tempo 9 %, l'un des deux 25 % ; titres romaji, niche |
 | Voies restantes, non retenues | recuperation depuis une connexion DOMESTIQUE (PC de Luc) stockee dans R2 ; partage d'onglet `getDisplayMedia` (fenetre a chaque visite) ; cookies d'un compte ; proxy residentiel payant |
 
@@ -223,7 +235,7 @@ Sites de franchise : [GUNDAM.INFO](https://en.gundam-official.com), [Kanzenshuu]
 Etat des lecteurs : **[lib/lecteurs.json](../lib/lecteurs.json)** (seule source).
 Pour memoire, les hotes croises dans le code :
 frembed (`frembed.*`, domaine tournant), megaplay (`megaplay.buzz`), ansembed,
-vidmoly (`vidmoly.to/.net`), anime-sama (`anime-sama.to`), voir-anime
+vidmoly (`vidmoly.to/.net`), anime-sama (`anime-sama.tv`), voir-anime
 (`voiranime.cx` depuis le 13/11/2026 ; `voir-anime.to` ne resout plus), sibnet ☠️, uqload ☠️, sendvid ☠️, animepahe/kwik ☠️,
 aniwatchtv, megaup, embed4me, mewstream.
 
@@ -236,8 +248,25 @@ TOUTES les pistes son en `EXT-X-MEDIA`, TS chiffres AES-128, sous-titres .ass ;
 CORS `https://anizone.to` seul sur tout, Worker Cloudflare refuse (403). Lu en
 HLS NATIF (no-cors). Aucun id AniList/MAL ; recherche par le composant Livewire
 `pages.anime-index` (`?search=` en GET ne marche pas).
+**Index complet** (16/12/2026) : `/anime` rend les 24 premiers titres dans
+`items: JSON.parse('…')` + `nextCursor` ; la suite par `loadPage(curseur)` du
+meme composant (24 par appel, ~0,6 s). Chaque titre : slug, `title_list`
+(toutes langues), type, `start_year`, `episode_count`, `is_ongoing`, tags. Tris
+`title-asc/desc`, `release-*`, `added-*` (« Last Added » = nouveautes du
+catalogue). Lu par `indexComplet` (lib/anizone/core.mjs) : la copie apparie en
+local au lieu de chercher titre par titre. `/episode` = index des derniers
+episodes, `/tag` = tags avec leur nombre de titres (non exploites).
 
-**anime-sama** (`anime-sama.to`) — analyse le 30/10/2026. N'heberge rien :
+**Pages d'index des autres sources (verifie le 16/12/2026)** : anime-sama
+`/catalogue/?page=1..55` (~48 fiches par page, type et drapeaux de langue par
+carte, aucun compteur par genre) et voir-anime (sitemaps `wp-manga-sitemap*.xml`
+avec `lastmod`) sont DEJA lus en entier par les copies de nuit. Les pages genre
+de voir-anime (« Action 2826 »…) comptent un titre dans chaque genre : la somme
+ne dit pas la taille du catalogue, le sitemap si.
+
+**anime-sama** (`anime-sama.tv` depuis le 12/12/2026, avant `.to` ; domaine
+tournant, l'adresse du moment est toujours sur <https://anime-sama.pw/>, qui liste
+aussi les faux sites) — analyse le 30/10/2026. N'heberge rien :
 `/catalogue/<slug>/<saison>/<langue>/episodes.js` declare `eps1…epsN`, des
 tableaux d'URL d'embed tiers, et la page les pose tels quels dans une iframe
 (`setPlayerSrc`, js/contenu/videos.js). Ce fichier rend 403 sans les en-tetes
@@ -313,7 +342,21 @@ jamais par l'iframe.
 | [Anime4K](https://github.com/bloc97/Anime4K) | Upscale temps reel (shaders, existe en WebGPU) |
 | [ffmpeg](https://ffmpeg.org), [MKVToolNix](https://mkvtoolnix.download) | Extraction pistes/chapitres |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [streamlink](https://streamlink.github.io) | Recuperation de flux |
-| [Jimaku](https://jimaku.cc), [Kitsunekko](https://kitsunekko.net), [OpenSubtitles](https://www.opensubtitles.com) | Sous-titres (JP / multi) | 
+| [Jimaku](https://jimaku.cc), [Kitsunekko](https://kitsunekko.net), [OpenSubtitles](https://www.opensubtitles.com) | Sous-titres (JP / multi) |
+
+### Diffusion sur une tele (25/12/2026)
+
+| Outil | Ce qu'il apporte | Chez nous |
+| --- | --- | --- |
+| [Google Cast](https://developers.google.com/cast) | Chromecast et Google TV, depuis Chrome (PC, Android). Recepteur a soi : 5 $ une fois, [cast.google.com/publish](https://cast.google.com/publish/) 🔑 | ✅ [lib/tele/chromecast.ts] |
+| [CAF receiver](https://developers.google.com/cast/docs/web_receiver) | Le lecteur sur la tele, a nos couleurs | ✅ [worker-tele/public] |
+| [Web Video Cast](https://www.webvideocaster.com/integrations) | App iPhone gratuite (pubs, iOS 17.6+) qu'un site ouvre par `wvc-x-callback://open` : seul moyen d'atteindre un Chromecast depuis iOS sans app à soi | ✅ [lib/tele/iphone.ts], à confirmer sur un vrai iPhone |
+| [Cast Browser](https://castbrowser.com) | App iPhone gratuite sans pub (iOS 18+) ; aucun lien d'ouverture depuis un site trouvé | ⏳ |
+| [SafariCast](https://github.com/clankur/SafariCast) | Extension Safari et app, MIT ; née le 25/12/2026, à installer hors App Store | ⏳ à surveiller |
+| [SwiftCast](https://github.com/CreatureSurvive/SwiftCast) | Chromecast en Swift, MIT : la base si une app AniScroll se fait un jour | ⏳ |
+| AirPlay (Safari) | Apple TV et téléviseurs compatibles, depuis un iPhone, un iPad ou un Mac | ✅ [lib/tele/airplay.ts] |
+| [ASS.js](https://github.com/weizhenye/ASS) | Sous-titres .ass en DOM, leger | ⏳ : seul anizone en a ; convertis en texte par [worker-tele/src/ass.js] |
+| [Presentation API](https://developer.mozilla.org/docs/Web/API/Presentation_API) | Chrome ouvre une page hors ecran et l'envoie en image au Chromecast, sans compte Google | ✅ [lib/tele/ordinateur.ts], confirme le 26/12/2026 sur un Chromecast 2 : video d'origine si nos sous-titres sont coupes, sinon page refilmee |
 
 ---
 
@@ -332,11 +375,17 @@ jamais par l'iframe.
 | [moewalls.com](https://moewalls.com) | ~5 000 fonds animés anime (catégorie anime, 313 pages) ; aperçu `wp-content/uploads/preview/<année>/<nom>-preview.webm`, téléchargement `go.moewalls.com/download.php?video=<data-url du bouton>` | 🧪 fonds Custom (24/10/2026) — ⚖️ fan-arts et extraits |
 | [Upstash Redis](https://upstash.com) | Cache + etat W2G ; Free 500 K cmd/mois | ✅ — dev et prod PARTAGENT une base (a separer) |
 | [Turso](https://turso.tech) | SQLite distribue : player_map, skips, fanarts, runtimes | ✅ |
+| [Lucide animé](https://lucide-animated.com) ([pqoqubbw/icons](https://github.com/pqoqubbw/icons)) | Icônes animées, licence MIT : la corbeille des notifications (`delete`), redessinée sans leur bibliothèque | ✅ [components/notifications/Glisse.tsx] |
+| [web-push](https://github.com/web-push-libs/web-push) | Envoi des notifications push (Apple, Google, Mozilla, Windows), gratuit, sans compte : `docs/NOTIFICATIONS.md` | ✅ |
 | Postgres (Prisma) | Comptes, donnees utilisateur | ✅ |
 | [Resend](https://resend.com) | E-mails (verification, mots de passe) | ✅ [lib/auth/mail.ts] |
 | Google Translate (endpoint public) | Traduction synopsis | ✅ [pages/api/v2/translate.ts] |
 | [Spaceship](https://www.spaceship.com) | Registrar du domaine | ✅ |
+| [API Stack Exchange](https://api.stackexchange.com) | Lire un post Stack Overflow quand le site bloque l'outil ; [79993522](https://stackoverflow.com/questions/79993522) = habillage de l'iframe YouTube | ✅ (lecture à la main) |
+| [WebKit Bugzilla](https://bugs.webkit.org) | Limites de Safari iOS : volume (241657), Web Audio et HLS (180696), appui sur une alerte non signalé quand l'app dort (268797, 282935) | ✅ (lecture à la main) |
+| [Declarative Web Push](https://webkit.org/?p=16535), et le [code de WebKit](https://github.com/WebKit/WebKit) | Le format d'alerte d'Apple (iOS 18.4) : l'adresse s'ouvre sans service worker | ✅ (`lib/notifications/envoi.ts`) |
 | YouTube / Dailymotion | Trailers (seul YouTube est joue en fond de profil) | ✅ |
+| Planches de miniatures YouTube (`playerStoryboardSpecRenderer` dans la page `watch`) | Une image 80×45 par seconde environ : les couleurs des lumières de l'aperçu au doigt [tools/trailer-lumieres/, `public/lumieres/`]. Depuis un PC seulement : YouTube refuse les serveurs. Adresses signées, donc à relire à chaque fois | ✅ |
 
 ---
 

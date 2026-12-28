@@ -1,8 +1,9 @@
 import { Fragment, useState } from "react";
 import { Combobox, Listbox, Transition } from "@headlessui/react";
-import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
-import React from "react";
+import { ChevronDownIcon } from "@heroicons/react/20/solid";
+import OptionLabel from "./OptionLabel";
 import { useTranslation } from "react-i18next";
+import { optionLabel } from "@/lib/i18n/mediaLabel";
 
 export default function SingleSelector({ data, label, selected, setSelected }) {
   const { t } = useTranslation();
@@ -12,7 +13,7 @@ export default function SingleSelector({ data, label, selected, setSelected }) {
     query === ""
       ? data
       : data.filter((item) =>
-          item.name
+          optionLabel(t, item)
             .toLowerCase()
             .replace(/\s+/g, "")
             .includes(query.toLowerCase().replace(/\s+/g, ""))
@@ -30,7 +31,7 @@ export default function SingleSelector({ data, label, selected, setSelected }) {
             onChange={(event) => setQuery(event.target.value)}
           /> */}
           <Listbox.Button className="w-full border-none py-2 text-start pl-3 text-sm leading-5 bg-secondary text-gray-400">
-            <span>{selected?.name || t("search.any")}</span>
+            <span>{optionLabel(t, selected) || t("search.any")}</span>
             <div className="absolute inset-y-0 right-0 flex items-center pr-2">
               <ChevronDownIcon
                 className="h-5 w-5 text-gray-400"
@@ -50,7 +51,7 @@ export default function SingleSelector({ data, label, selected, setSelected }) {
           afterLeave={() => setQuery("")}
         >
           <Listbox.Options
-            className="absolute z-50 scrollbar-thin scrollbar-thumb-white/10 scrollbar-thumb-rounded-lg mt-1 max-h-80 w-full overflow-auto rounded-md bg-secondary py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm"
+            className="absolute z-50 mt-1 max-h-80 w-full overflow-auto rounded-md bg-secondary py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm"
             style={{ scrollbarGutter: "stable" }}
           >
             {filteredData.length === 0 && query !== "" ? (
@@ -69,24 +70,7 @@ export default function SingleSelector({ data, label, selected, setSelected }) {
                   value={item}
                 >
                   {({ selected, active }) => (
-                    <React.Fragment>
-                      <span
-                        className={`block truncate ${
-                          selected ? "font-medium text-white" : "font-normal"
-                        }`}
-                      >
-                        {item.name}
-                      </span>
-                      {selected ? (
-                        <span
-                          className={`absolute inset-y-0 right-0 flex items-center pl-3 pr-1 ${
-                            active ? "text-white" : "text-action"
-                          }`}
-                        >
-                          <CheckIcon className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </React.Fragment>
+                    <OptionLabel item={item} selected={selected} active={active} />
                   )}
                 </Listbox.Option>
               ))

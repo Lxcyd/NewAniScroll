@@ -129,4 +129,4 @@ jobs:
           TURSO_FANARTS_DATABASE_URL: ${{ secrets.TURSO_FANARTS_DATABASE_URL }}
           TURSO_FANARTS_AUTH_TOKEN: ${{ secrets.TURSO_FANARTS_AUTH_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-        run: npx --yes tsx tools/cache/warm-fiches.ts --limit=${{ inputs.fiches_limit || '30000' }}
+        run: npx --yes tsx tools/cache/warm-fiches.ts --limit=${{ inputs.fiches_limit || '30000' }} --max-minutes=100 --reprendre

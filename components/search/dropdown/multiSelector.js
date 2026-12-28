@@ -1,8 +1,9 @@
 import { Fragment, useState } from "react";
 import { Combobox, Transition } from "@headlessui/react";
-import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
-import React from "react";
+import { ChevronDownIcon } from "@heroicons/react/20/solid";
+import OptionLabel from "./OptionLabel";
 import { useTranslation } from "react-i18next";
+import { optionLabel } from "@/lib/i18n/mediaLabel";
 
 /* Une ligne de la liste (genre ou tag) : les deux listes la dessinaient a
    l'identique, a la couleur du survol pres. */
@@ -17,24 +18,7 @@ function SelectorOption({ item, activeText }) {
       value={item}
     >
       {({ selected, active }) => (
-        <React.Fragment>
-          <span
-            className={`block truncate ${
-              selected ? "font-medium text-white" : "font-normal"
-            }`}
-          >
-            {item.name}
-          </span>
-          {selected ? (
-            <span
-              className={`absolute inset-y-0 right-0 flex items-center pl-3 pr-1 ${
-                active ? "text-white" : "text-action"
-              }`}
-            >
-              <CheckIcon className="h-5 w-5" aria-hidden="true" />
-            </span>
-          ) : null}
-        </React.Fragment>
+        <OptionLabel item={item} selected={selected} active={active} />
       )}
     </Combobox.Option>
   );
@@ -55,7 +39,7 @@ export default function MultiSelector({
     query === ""
       ? data
       : data.filter((item) =>
-          item.name
+          optionLabel(t, item)
             .toLowerCase()
             .replace(/\s+/g, "")
             .includes(query.toLowerCase().replace(/\s+/g, ""))
@@ -65,7 +49,7 @@ export default function MultiSelector({
     query === ""
       ? other
       : other.filter((item) =>
-          item.name
+          optionLabel(t, item)
             .toLowerCase()
             .replace(/\s+/g, "")
             .includes(query.toLowerCase().replace(/\s+/g, ""))
@@ -78,7 +62,7 @@ export default function MultiSelector({
         <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-secondary text-left shadow-md focus:outline-none sm:text-sm">
           <Combobox.Input
             className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 bg-secondary text-gray-300 focus:ring-0 outline-none"
-            displayValue={(item) => item?.map((item) => item?.name).join(", ")}
+            displayValue={(item) => item?.map((item) => optionLabel(t, item)).join(", ")}
             placeholder={t("search.any")}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -100,7 +84,7 @@ export default function MultiSelector({
           afterLeave={() => setQuery("")}
         >
           <Combobox.Options
-            className="absolute z-50 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10 scrollbar-thumb-rounded-lg mt-1 max-h-60 w-full overflow-auto rounded-md bg-secondary py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm"
+            className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-secondary py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm"
             // style={{ scrollbarGutter: "stable" }}
           >
             {filteredOther.length === 0 &&

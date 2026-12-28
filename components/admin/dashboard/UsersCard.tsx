@@ -19,6 +19,10 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 
+import Sheet from "@/components/mobile/Sheet";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+
 type AuthMethod = "password" | "anilist" | "both" | "none";
 
 type AdminUser = {
@@ -492,11 +496,12 @@ function UserDrawer({ id, me, onClose, onChanged }: {
   const u = d?.user;
   const self = id === me;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label="Fermer" onClick={onClose} className="absolute inset-0 bg-black/50" />
-      <aside className="relative w-full max-w-xl h-full bg-secondary ring-1 ring-white/10 overflow-y-auto">
-        <div className="sticky top-0 bg-secondary/95 backdrop-blur px-5 py-4 border-b border-white/5 flex items-center gap-3">
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
+  const close = touch ? exit.onClose : onClose;
+  const body = (
+    <>
+        <div className={`sticky top-0 z-10 px-5 py-4 border-b border-white/5 flex items-center gap-3 ${touch ? "bg-secondary pt-6" : "bg-secondary/95 backdrop-blur"}`}>
           {u && <Avatar u={u as AdminUser} size={44} />}
           <div className="flex-1 min-w-0">
             <p className="text-white font-semibold truncate">{u ? nameOf(u as AdminUser) : "…"}</p>
@@ -509,7 +514,7 @@ function UserDrawer({ id, me, onClose, onChanged }: {
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded hover:bg-white/10" aria-label="Fermer">
+          <button type="button" onClick={close} className="p-1.5 rounded hover:bg-white/10" aria-label="Fermer">
             <XMarkIcon className="w-5 h-5 text-white/60" />
           </button>
         </div>
@@ -685,6 +690,21 @@ function UserDrawer({ id, me, onClose, onChanged }: {
             </Section>
           </div>
         )}
+    </>
+  );
+
+  if (touch) {
+    return (
+      <Sheet {...exit} label="Compte" bareHeader fill contentClassName="as-admin-sheet">
+        {body}
+      </Sheet>
+    );
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
+      <button type="button" aria-label="Fermer" onClick={onClose} className="absolute inset-0 bg-black/50" />
+      <aside className="relative w-full max-w-xl h-full bg-secondary ring-1 ring-white/10 overflow-y-auto">
+        {body}
       </aside>
     </div>
   );

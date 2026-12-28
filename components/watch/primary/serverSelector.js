@@ -65,6 +65,7 @@ export default function ServerSelector({
   failedServers,
   confirmedServers,
   degradedServers,
+  onPrepare,
 }) {
   const { t } = useTranslation();
   // Ordre par le rang MESURE sur cet appareil ; identique au rang statique tant
@@ -93,6 +94,7 @@ export default function ServerSelector({
   );
   const [picked, setPicked] = useState(null);
   const [hovered, setHovered] = useState(null);
+  const poseRef = useRef(0);
   const lang =
     (picked && visibleByLang[picked] && picked) || activeLang || available[0];
 
@@ -112,8 +114,22 @@ export default function ServerSelector({
   const tabsRef = useRef(null);
   const [pill, setPill] = useState(null);
   useEffect(() => {
-    const el = tabsRef.current?.querySelector("[data-lang-active]");
-    setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+    const box = tabsRef.current;
+    const place = () => {
+      const el = box?.querySelector("[data-lang-active]");
+      setPill((p) => {
+        if (!el || !el.offsetWidth) return el ? p : null;
+        const n = { left: el.offsetLeft, width: el.offsetWidth };
+        return p && p.left === n.left && p.width === n.width ? p : n;
+      });
+    };
+    place();
+    /* Tourner le telephone change la largeur des onglets, pas leur liste : le
+       cadre gardait la mesure de l'autre sens (23/12/2026, Luc). */
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    return () => ro.disconnect();
   }, [lang, available.join("|")]);
 
   if (!servers.length) return null;
@@ -126,7 +142,7 @@ export default function ServerSelector({
        au depart, cette fois reellement appliquee : c'est le contraste des chips
        qui porte la lisibilite, pas un aplat sombre. */
     <div
-      className="relative z-10 flex items-center gap-3 rounded-xl ring-1 ring-white/[0.06] px-3 py-2"
+      className="as-servers relative z-10 flex items-center gap-3 rounded-xl ring-1 ring-white/[0.06] px-3 py-2"
       style={{ background: "rgba(20,22,31,0.15)" }}
     >
       <span className="hidden sm:block shrink-0 text-[14px] font-karla font-bold uppercase tracking-[0.12em] text-white/75">
@@ -158,8 +174,15 @@ export default function ServerSelector({
               type="button"
               title={raisonLisible(failedServers, server.id)}
               onClick={() => onChange(server.id)}
-              onMouseEnter={() => setHovered(server.id)}
-              onMouseLeave={() => setHovered(null)}
+              onMouseEnter={() => {
+                setHovered(server.id);
+                clearTimeout(poseRef.current);
+                poseRef.current = setTimeout(() => onPrepare?.(server.id), 80);
+              }}
+              onMouseLeave={() => {
+                setHovered(null);
+                clearTimeout(poseRef.current);
+              }}
               // Les teintes de l'accent passent par color-mix en style inline :
               // `action` vaut `var(--brand-primary, …)`, et Tailwind v3 ne sait
               // pas injecter d'alpha dans une var() — `bg-action/20` ne genere
@@ -241,7 +264,7 @@ export default function ServerSelector({
       {available.length > 0 && (
         <div
           ref={tabsRef}
-          className="relative shrink-0 flex items-center gap-0.5 rounded-lg bg-black/30 p-0.5"
+          className="as-servers-lang relative shrink-0 flex items-center gap-0.5 rounded-lg bg-black/30 p-0.5"
         >
           {/* Le calque qui glisse. Il est pose SOUS les onglets (z-0 contre
               z-10) et porte le fond opaque + le liseré que chaque onglet actif

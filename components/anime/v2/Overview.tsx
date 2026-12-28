@@ -29,6 +29,8 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
 import { hexToCssFilter } from "@/lib/color/hexToCssFilter";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
+import TrailerTile from "./TrailerTile";
+import { useLangues, type Langues } from "@/lib/watch/useLangues";
 import { loadTagDescriptions, tagDescription, useTagDescriptions } from "@/lib/anime/tagDescriptions";
 
 type Props = {
@@ -42,9 +44,10 @@ export default function Overview({ info }: Props) {
   const [graphOpen, setGraphOpen] = useState(false);
   const tagDescs = useTagDescriptions();
 
+  const langues = useLangues(info.id, info.idMal);
   const details = useMemo(
-    () => buildDetails(info, t, i18n.language),
-    [info, t, i18n.language],
+    () => buildDetails(info, t, i18n.language, langues),
+    [info, t, i18n.language, langues],
   );
   const allTags = info.tags || [];
   const visibleTags = useMemo(() => {
@@ -261,7 +264,6 @@ export default function Overview({ info }: Props) {
                 )}
               </div>
               <div
-                className={styles.customScroll}
                 style={{
                   ...tStyles.detailsCard,
                   flex: 1,
@@ -321,7 +323,6 @@ export default function Overview({ info }: Props) {
             >
               <div style={tStyles.secKicker}>{t("anime.sectionExternalSites")}</div>
               <div
-                className={styles.customScroll}
                 style={{
                   ...tStyles.detailsCard,
                   flex: 1,
@@ -427,55 +428,65 @@ export default function Overview({ info }: Props) {
                   </span>
                 )}
               </div>
-              <a
-                href={trailerUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ ...tStyles.mainPlayer, textDecoration: "none" } as CSSProperties}
-              >
-                {info.trailer?.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={info.trailer.thumbnail}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  <div style={tStyles.playerBg} />
-                )}
-                <div style={tStyles.playerOverlay}>
-                  <div style={tStyles.bigPlay}>
-                    <svg
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="white"
-                      style={{ marginLeft: 3 }}
-                    >
-                      <polygon points="5 3 19 12 5 21" />
-                    </svg>
+              {/* YouTube : lue sur place, avec notre lecteur (11/12/2026). */}
+              {ytId ? (
+                <TrailerTile
+                  ytId={ytId}
+                  thumb={info.trailer?.thumbnail}
+                  title={pickTitle(info.title, titlePref)}
+                  site="YouTube"
+                />
+              ) : (
+                <a
+                  href={trailerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ ...tStyles.mainPlayer, textDecoration: "none" } as CSSProperties}
+                >
+                  {info.trailer?.thumbnail ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={info.trailer.thumbnail}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  ) : (
+                    <div style={tStyles.playerBg} />
+                  )}
+                  <div style={tStyles.playerOverlay}>
+                    <div style={tStyles.bigPlay}>
+                      <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="white"
+                        style={{ marginLeft: 3 }}
+                      >
+                        <polygon points="5 3 19 12 5 21" />
+                      </svg>
+                    </div>
                   </div>
-                </div>
-                <div style={tStyles.playerInfo}>
-                  <span className="mono" style={tStyles.playerKind}>
-                    OFFICIAL TRAILER
-                  </span>
-                  <div style={tStyles.playerTitle}>
-                    {pickTitle(info.title, titlePref)}
+                  <div style={tStyles.playerInfo}>
+                    <span className="mono" style={tStyles.playerKind}>
+                      OFFICIAL TRAILER
+                    </span>
+                    <div style={tStyles.playerTitle}>
+                      {pickTitle(info.title, titlePref)}
+                    </div>
+                    <div style={tStyles.playerMeta}>
+                      {capitalize(info.trailer?.site || "")}
+                    </div>
                   </div>
-                  <div style={tStyles.playerMeta}>
-                    {capitalize(info.trailer?.site || "")}
-                  </div>
-                </div>
-              </a>
+                </a>
+              )}
             </section>
           )}
 
@@ -511,6 +522,7 @@ function buildDetails(
   info: AniListInfoTypes,
   t: TFunction,
   lang: string,
+  langues: Langues | null,
 ): Array<[string, string]> {
   const studios = (info.studios?.edges || []).filter((e) => e.isMain).map((e) => e.node.name);
   const producers = (info.studios?.edges || [])
@@ -527,6 +539,8 @@ function buildDetails(
     [t("anime.detailPremiered"), premiered || na],
     [t("anime.detailEpisodes"), info.episodes ? String(info.episodes) : na],
     [t("anime.detailDuration"), info.duration ? t("anime.minutes", { count: info.duration }) : na],
+    /* La ligne est la des le depart : rien ne se decale quand la reponse arrive. */
+    [t("anime.detailLangues"), t(!langues?.vf ? "anime.languesVo" : langues.vo === false ? "anime.langueVf" : "anime.languesVf")],
     [t("anime.detailStudios"), studios.length > 0 ? studios.join(", ") : na],
     [t("anime.detailProducers"), producers.length > 0 ? producers.slice(0, 2).join(", ") : na],
     [t("anime.detailCountry"), countryLabel(t, info.countryOfOrigin)],
@@ -729,7 +743,7 @@ function buildPopularity(
   const na = t("status.na");
   return [
     [t("anime.popularity"), popular ? `#${popular}` : na, "var(--accent)"],
-    [t("anime.rating"), rated ? `#${rated}` : na, "#f6c544"],
+    [t("anime.rating"), rated ? `#${rated}` : na, "var(--gold)"],
     [t("anime.seasonal"), seasonal ? `#${seasonal}` : na, "#2dd47a"],
     [
       t("anime.members"),
@@ -744,7 +758,7 @@ function buildPopularity(
 }
 
 /* ── Morceaux partagés avec le haut de fiche de la pop-up ───────────────
-   (pages/en/lab/fiche-popup.tsx, OverviewHead plus bas) : la même chose
+   (components/fiche/FicheSheet.tsx, OverviewHead plus bas) : la même chose
    peinte au même endroit, la fiche qui la remplace ne bouge rien. */
 
 function SynopsisSection({ text, source }: { text: string; source: string | null }) {
@@ -858,7 +872,7 @@ export function RelationsPlaceholder() {
           /* Le fond du graphe DANS la page (`canvasEmbedded` de
              RelationsGraph), pas celui du plein écran : le noir pur
              paraissait un trou plus foncé jusqu'à l'arrivée du graphe. */
-          background: "#08080b",
+          background: "var(--bg-0)",
           backgroundImage: "radial-gradient(circle, #24242a 1px, transparent 1px)",
           backgroundSize: "22px 22px",
           backgroundPosition: "left center",
@@ -872,7 +886,8 @@ export function RelationsPlaceholder() {
  *  le haut de fiche de la pop-up, avant la fiche. */
 export function OverviewHead({ info }: Props) {
   const { t, i18n } = useTranslation();
-  const details = useMemo(() => buildDetails(info, t, i18n.language), [info, t, i18n.language]);
+  const langues = useLangues(info.id, info.idMal);
+  const details = useMemo(() => buildDetails(info, t, i18n.language, langues), [info, t, i18n.language, langues]);
   const parsed = useMemo(() => {
     const p = parseDescription(info.description);
     if (p.text || !info.malMeta?.synopsis) return p;
@@ -912,7 +927,10 @@ export function OverviewHead({ info }: Props) {
 }
 
 const tStyles: Record<string, CSSProperties> = {
-  overviewWrap: { display: "flex", flexDirection: "column", gap: 28 },
+  /* `isolation` : le halo de la bande-annonce (TrailerGlow, z-index -1) se
+     range au fond de CE contexte, sous les cartes voisines, au lieu de se
+     peindre par-dessus (16/12/2026, Luc). */
+  overviewWrap: { display: "flex", flexDirection: "column", gap: 28, isolation: "isolate" },
   detailsCard: {
     padding: 16,
     background: "var(--bg-2)",
@@ -959,8 +977,8 @@ const tStyles: Record<string, CSSProperties> = {
     alignItems: "center",
     gap: 12,
     padding: "10px 12px",
-    background: "var(--bg-2)",
-    border: "1px solid var(--line)",
+    background: "var(--bg-site)",
+    border: "1px solid var(--line-site)",
     borderRadius: 9,
     color: "var(--txt-0)",
     cursor: "pointer",

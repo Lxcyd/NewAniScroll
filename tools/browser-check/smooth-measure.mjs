@@ -36,7 +36,7 @@ const cpuIdx = args.indexOf("--cpu");
 const CPU = cpuIdx >= 0 ? Number(args.splice(cpuIdx, 2)[1]) : 1;
 const ORIGINE = args[0] || "https://dev.aniscroll.com";
 const CHROME =
-  process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9361);
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";

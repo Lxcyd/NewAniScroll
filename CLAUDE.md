@@ -79,8 +79,8 @@ seule requete qui avait perdu son index (`anime_fanarts`, cf. le `+` de
   requetes. Un plan « juste » ne suffit pas : `EXPLAIN QUERY PLAN` peut dire
   le bon index et la requete en prendre un autre avec d'autres arguments.
 - **Usage par base et par jour** : `TURSO_API_TOKEN` (dans `.env`) +
-  `databaseUsage` de tools/turso/lib.mjs ; le rapport quotidien
-  (tools/usage-monitor) leve un drapeau au-dessus de 10 M/jour pour une base.
+  `databaseUsage` de tools/turso/lib.mjs ; la tache `stats-site`
+  (tools/stats/instantane.mjs) ouvre un ticket au-dessus de 10 M/jour pour une base.
 
 ## Lecteurs : une seule source, `lib/lecteurs.json`
 
@@ -94,6 +94,32 @@ lecteur interdit (code 5) ; le site leve au build si un chip pointe un lecteur
 [check-lecteurs.mjs](tools/checks/check-lecteurs.mjs) tourne dans build-test.
 Ne jamais ecrire une liste de lecteurs a la main. (Pose le 07/10/2026 : sibnet,
 dit mort, et uqload, dit retire, tournaient encore au lot et s'affichaient.)
+
+## Mobile : tout ce qui se voit doit marcher au doigt
+
+Avant d'ajouter ou de modifier une fonction visible, lire
+[docs/mobile/README.md](docs/mobile/README.md). L'essentiel : toute fenetre passe
+par `AdaptiveDialog` ou `Sheet` (elle monte du bas au doigt), aucune fonction PC
+absente du mobile, aucun nouveau `backdrop-filter` au doigt, et le PC ne bouge pas
+d'un pixel. Le skill `/porter-mobile` deroule la marche a suivre ;
+[check-mobile.mjs](tools/checks/check-mobile.mjs) tourne dans build-test.
+
+## Tests : selon le risque (Luc, 25/12/2026)
+
+- **Couleur, taille, texte, position** : pas de test ni de banc, Luc juge.
+- **Geste, animation, fluidite, lecture video** : UN essai cible sur ce point.
+- **Compte, securite, base de donnees** : test complet.
+
+Types, compilation et controles CI restent, une fois, avant le push.
+
+## Un element nomme = un fichier : docs/COMPOSANTS.md
+
+Des que Luc nomme un element (barre de defilement, curseur, interrupteur, croix, fenetre,
+panneau, notice, animation d'arrivee…) ou qu'on s'apprete a en ecrire un : lire
+**d'abord** [docs/COMPOSANTS.md](docs/COMPOSANTS.md), reutiliser le fichier indique et
+suivre ses regles. Une regle nouvelle donnee par Luc s'y ecrit tout de suite.
+[check-composants.mjs](tools/checks/check-composants.mjs) (build-test) refuse une barre
+de defilement habillee ailleurs.
 
 ## Le reste
 

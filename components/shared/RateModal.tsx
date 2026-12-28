@@ -5,6 +5,9 @@ import { todayFuzzy } from "@/lib/list/types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import Sheet from "@/components/mobile/Sheet";
+import StarSlider from "@/components/mobile/StarSlider";
 
 type Props = {
   toggle: boolean;
@@ -20,6 +23,7 @@ type Props = {
  */
 export default function RateModal({ toggle, setToggle, session }: Props) {
   const { t, i18n } = useTranslation();
+  const touch = useTouchUI();
   const { markComplete } = useAniList(session);
   const { dataMedia } = useWatchProvider();
 
@@ -74,21 +78,15 @@ export default function RateModal({ toggle, setToggle, session }: Props) {
 
   const shown = hover || score;
 
-  return (
-    <div
-      aria-hidden={!toggle}
-      onClick={close}
-      className={`fixed inset-0 z-[120] max-lg:z-[10000] flex items-center justify-center px-4 transition-opacity duration-as2 ease-as-out ${
-        toggle ? "opacity-100" : "opacity-0 pointer-events-none"
-      }`}
-      style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-sm rounded-2xl bg-secondary ring-1 ring-white/10 shadow-2xl p-6 text-white font-karla transition-[opacity,transform] duration-as2 ease-as-out ${
-          toggle ? "translate-y-0 scale-100" : "translate-y-4 scale-95"
-        }`}
-      >
+  const scoreText = shown
+    ? t("rate.scoreOutOf", {
+        // Locale-format the decimal so FR shows "8,5/10", not "8.5/10".
+        score: shown.toLocaleString(i18n.language, { maximumFractionDigits: 1 }),
+      })
+    : t("rate.tapToRate");
+
+  const body = (
+    <>
         {dataMedia?.coverImage?.large && (
           <img
             src={dataMedia.coverImage.large}
@@ -101,9 +99,14 @@ export default function RateModal({ toggle, setToggle, session }: Props) {
           <p className="text-white/60 text-sm text-center mt-1 line-clamp-2">{title}</p>
         )}
 
-        {/* 0.5–10 star row. Each star is two half-width hit zones: the left
+        {touch ? (
+          <div className="mt-4">
+            <StarSlider value={score} onChange={setScore} label={t("rate.title")} valueText={scoreText} />
+          </div>
+        ) : (
+          /* 0.5–10 star row. Each star is two half-width hit zones: the left
             half sets X.5, the right half sets X.0 — so a decimal score (8.5)
-            is reachable with a click, matching AniList's POINT_10_DECIMAL. */}
+            is reachable with a click, matching AniList's POINT_10_DECIMAL. */
         <div
           className="flex justify-center gap-1 mt-5"
           onMouseLeave={() => setHover(0)}
@@ -155,15 +158,9 @@ export default function RateModal({ toggle, setToggle, session }: Props) {
             );
           })}
         </div>
+        )}
         <p className="text-center text-sm mt-2 h-5 text-white/70">
-          {shown
-            ? t("rate.scoreOutOf", {
-                // Locale-format the decimal so FR shows "8,5/10", not "8.5/10".
-                score: shown.toLocaleString(i18n.language, {
-                  maximumFractionDigits: 1,
-                }),
-              })
-            : t("rate.tapToRate")}
+          {scoreText}
         </p>
 
         <input
@@ -179,7 +176,7 @@ export default function RateModal({ toggle, setToggle, session }: Props) {
             type="button"
             onClick={close}
             disabled={busy}
-            className="flex-1 py-2 rounded-lg bg-white/10 ring-1 ring-white/10 text-sm font-medium hover:bg-white/15 disabled:opacity-40"
+            className="flex-1 py-2 [@media(pointer:coarse)]:py-3 rounded-lg bg-white/10 ring-1 ring-white/10 text-sm font-medium hover:bg-white/15 disabled:opacity-40"
           >
             {t("rate.skip")}
           </button>
@@ -187,11 +184,38 @@ export default function RateModal({ toggle, setToggle, session }: Props) {
             type="button"
             onClick={submit}
             disabled={busy || !score}
-            className="flex-1 py-2 rounded-lg bg-action text-white text-sm font-medium hover:opacity-90 disabled:opacity-40"
+            className="flex-1 py-2 [@media(pointer:coarse)]:py-3 rounded-lg bg-action text-white text-sm font-medium hover:opacity-90 disabled:opacity-40"
           >
             {busy ? t("rate.saving") : t("rate.submit")}
           </button>
         </div>
+    </>
+  );
+
+  // Au doigt : panneau du bas (components/mobile). Le PC garde sa fenetre.
+  if (touch)
+    return (
+      <Sheet open={toggle} onClose={close} label={t("rate.title")} contentClassName="px-5 pb-5 pt-1 font-karla">
+        {body}
+      </Sheet>
+    );
+
+  return (
+    <div
+      aria-hidden={!toggle}
+      onClick={close}
+      className={`fixed inset-0 z-[120] max-lg:z-[10000] flex items-center justify-center px-4 transition-opacity duration-as2 ease-as-out ${
+        toggle ? "opacity-100" : "opacity-0 pointer-events-none"
+      }`}
+      style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-sm rounded-2xl bg-secondary ring-1 ring-white/10 shadow-2xl p-6 text-white font-karla transition-[opacity,transform] duration-as2 ease-as-out ${
+          toggle ? "translate-y-0 scale-100" : "translate-y-4 scale-95"
+        }`}
+      >
+        {body}
       </div>
     </div>
   );

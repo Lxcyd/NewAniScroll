@@ -47,6 +47,7 @@
 
 import { useEffect, useState } from "react";
 import SERVERS from "@/lib/servers";
+import { getLecteurs, rangChoisi, type LecteursPref } from "@/lib/prefs/lecteursPref";
 import { FREMBED_BW_KEY, readSavedBandwidth } from "./hlsBandwidth";
 
 const KEY = "aniscroll:serverPerf";
@@ -161,7 +162,7 @@ function isEntry(e: unknown): e is Entry {
 
 /**
  * Relit et ASSAINIT : version etrangere, ids retires (ceux de lib/servers.js
- * bougent souvent, cf. le long commentaire de lib/prefs/serverPref.ts) et
+ * bougent souvent, cf. le long commentaire de lib/prefs/lecteursPref.ts) et
  * entrees perimees disparaissent. Ne reecrit rien — le prochain flush s'en
  * charge.
  */
@@ -599,7 +600,7 @@ export function getServerScore(
  * strictement monotone en `speed` : meme ordre qu'aujourd'hui.
  */
 export function serverPerfRank(server: { id: string; speed?: number }): number {
-  return 100 - getServerScore(server.id, server.speed).final + reculFrembed(server.id);
+  return 100 - getServerScore(server.id, server.speed).final + reculFrembed(server.id) + rangChoisi(server.id);
 }
 
 /* ── Frembed ne descend jamais en definition ─────────────────────────────────
@@ -645,6 +646,8 @@ function reculFrembed(id: string): number {
  * a l'episode suivant ne redistribue pas les chips.
  */
 let rangGele: Record<string, number> | null = null;
+/* L'ordre choisi par la personne (lecteursPref) : change, il refait le classement. */
+let rangDe: LecteursPref | null = null;
 
 /** A appeler quand les mesures sont remises a zero ou l'option basculee : ce
  *  sont les deux seuls cas ou l'utilisateur ATTEND que l'ordre change. */
@@ -658,7 +661,9 @@ export function serverPerfRankFrozen(server: {
 }): number {
   const statique = (server.speed ?? 99) * 20;
   if (typeof window === "undefined") return statique;
-  if (!rangGele) {
+  const choix = getLecteurs();
+  if (!rangGele || rangDe !== choix) {
+    rangDe = choix;
     const snap: Record<string, number> = {};
     for (const s of SERVERS as { id: string; speed?: number }[]) {
       snap[s.id] = serverPerfRank(s);
@@ -690,8 +695,9 @@ export function useServerPerfRank(): (s: { id: string; speed?: number }) => numb
   return ready ? serverPerfRankFrozen : (s) => s.speed ?? 99;
 }
 
-/* ── Interrupteur et remise a zero (Reglages) ──────────────────────────────
- * Meme forme evenement/hook que les autres prefs pour que l'UI reste vivante.
+/* ── Refus et remise a zero ────────────────────────────────────────────────
+ * L'interrupteur a quitte les Reglages (26/12/2026). La cle reste LUE : qui avait
+ * refuse l'envoi des mesures ne doit pas se remettre a en envoyer.
  */
 
 /**
@@ -713,34 +719,6 @@ export function isServerPerfEnabled(): boolean {
   return enabledCache;
 }
 
-export function setServerPerfEnabled(on: boolean): void {
-  if (typeof window === "undefined") return;
-  enabledCache = on;
-  degelerRang();
-  try {
-    if (on) window.localStorage.removeItem(ENABLED_KEY);
-    else window.localStorage.setItem(ENABLED_KEY, "0");
-  } catch {
-    /* best-effort */
-  }
-  window.dispatchEvent(new CustomEvent(SERVER_PERF_EVENT));
-}
-
-export function useServerPerfEnabled(): boolean {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    const sync = () => setOn(isServerPerfEnabled());
-    sync();
-    window.addEventListener(SERVER_PERF_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(SERVER_PERF_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-  return on;
-}
-
 /** Oublie toutes les mesures. Le rang retombe sur `speed`. */
 export function clearServerPerf(): void {
   if (typeof window === "undefined") return;
@@ -756,7 +734,7 @@ export function clearServerPerf(): void {
   window.dispatchEvent(new CustomEvent(SERVER_PERF_EVENT));
 }
 
-/** Tous les scores courants, pour la page Reglages et le debug. */
+/** Tous les scores courants, pour le debug. */
 export function dumpServerPerf(): Array<
   { id: string; speed?: number } & ServerScore & { raw: ServerEntry | null }
 > {

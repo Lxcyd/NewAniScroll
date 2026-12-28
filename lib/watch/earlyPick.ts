@@ -33,6 +33,8 @@
  * series, et c'est ce qui permet d'en garder UNE seule.
  */
 
+import { LECTEURS_KEY } from "@/lib/prefs/lecteursPref";
+
 const KEY = "aniscroll:earlyPick";
 
 type Store = { order: string[]; lang: string; at: number };
@@ -52,7 +54,7 @@ type Store = { order: string[]; lang: string; at: number };
  */
 function signatureLangues(): string {
   try {
-    return window.localStorage.getItem("lang_pref_order") || "null";
+    return (window.localStorage.getItem("lang_pref_order") || "null") + (window.localStorage.getItem(LECTEURS_KEY) || "");
   } catch {
     return "null";
   }
@@ -70,7 +72,8 @@ export function memoriseChoix(order: string[]): void {
     const neuf = JSON.stringify(val);
     // Rien de neuf, rien a ecrire : `setItem` est synchrone sur le thread
     // principal, et ceci tourne au montage de CHAQUE page de lecture.
-    if (ancien && JSON.parse(ancien)?.order?.join() === order.join()) return;
+    const vu = ancien && JSON.parse(ancien);
+    if (vu?.lang === val.lang && vu.order?.join() === order.join()) return;
     window.localStorage.setItem(KEY, neuf);
   } catch {
     /* stockage refuse (mode prive, quota) : le script s'abstiendra, c'est tout */

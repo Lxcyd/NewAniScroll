@@ -19,11 +19,16 @@ import { SEASON_SKIPS_SQL, seasonSkipsFromRows, type SeasonSkip } from "./opedHo
  * chaque visiteur repayait la mesure.
  *
  * D'ou viennent les lignes, par ordre de fiabilite (`source`) :
+ *   - `veille` : lue pendant le controle du lecteur (tools/sondes/veille.mts) ou
+ *     par les copies de nuit (durees-copies.mjs). Elle l'emporte sur tout.
  *   - `player` : un vrai lecteur a lu le fichier et rapporte sa duree. C'est le
  *     fichier lui-meme : rien n'est plus sur, et c'est gratuit.
  *   - `probe`  : le script hors-ligne a resolu le flux chez l'hote et lu la
  *     duree du manifeste (tools/runtimes/probe-runtimes.mjs).
  *   - `oped`   : recopie du `duration` deja mesure par le detecteur OP/ED.
+ *
+ * Cle (19/12/2026) : `host` AVANT `episode`. Dans l'autre ordre, la saison d'UN
+ * lecteur lisait les lignes de tous (~8 000 pour One Piece une fois pleine).
  *
  * Peremption : AUCUN TTL, aucune empreinte de flux. Une mesure de lecteur qui
  * diverge de la ligne stockee la corrige sur-le-champ — c'est le signal exact,
@@ -38,7 +43,7 @@ export interface EpisodeRuntimeRow {
   lang: string;
   host: string;
   seconds: number;
-  source: "player" | "probe" | "oped";
+  source: "veille" | "player" | "probe" | "oped";
   updatedAt: number; // epoch seconds
 }
 
@@ -51,8 +56,8 @@ CREATE TABLE IF NOT EXISTS episode_runtimes (
   seconds    REAL    NOT NULL,
   source     TEXT    NOT NULL DEFAULT 'player',
   updated_at INTEGER NOT NULL,
-  PRIMARY KEY (mal_id, episode, lang, host)
-)`;
+  PRIMARY KEY (mal_id, lang, host, episode)
+) WITHOUT ROWID`;
 
 // non fatal — la lecture rend {} et l'appelant retombe sur AniSkip
 const ensureTable = tableEnsurer(CREATE_SQL);

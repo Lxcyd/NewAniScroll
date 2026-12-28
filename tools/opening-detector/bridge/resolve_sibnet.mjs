@@ -17,7 +17,7 @@ import { extractSibnet } from "../../../lib/extractors.js";
 // See the note in resolve.mjs: the workers.dev route is retired and answers
 // every url with Cloudflare's own 404 page.
 const WORKER = "https://proxy.aniscroll.com";
-const BASE = "https://anime-sama.to";
+const BASE = "https://anime-sama.tv";
 
 async function viaWorker(url) {
   const r = await fetch(`${WORKER}?url=${encodeURIComponent(url)}`);

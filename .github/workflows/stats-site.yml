@@ -34,6 +34,7 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: write # ticket Turso (tools/stats/instantane.mjs, alerteTurso)
 
 jobs:
   instantane:

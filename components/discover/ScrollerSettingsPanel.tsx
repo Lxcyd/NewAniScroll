@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import Sheet from "@/components/mobile/Sheet";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import type { Status } from "@/lib/list/types";
 import {
   SwipeSettings,
@@ -43,8 +45,13 @@ export default function ScrollerSettingsPanel({
   const { t } = useTranslation();
   // null = picker closed; otherwise which side is being edited.
   const [picking, setPicking] = useState<"right" | "left" | null>(null);
+  // Le cote affiche pendant que son panneau redescend.
+  const [pickedSide, setPickedSide] = useState<"right" | "left">("right");
+  if (picking && picking !== pickedSide) setPickedSide(picking);
 
-  if (!isVisible) return null;
+  const touch = useTouchUI();
+
+  if (!isVisible && !touch) return null;
 
   const statusLabel = (s: Status) => t(`discover.status.${STATUS_LABEL_KEY[s]}`);
 
@@ -98,25 +105,7 @@ export default function ScrollerSettingsPanel({
     setPicking(null);
   };
 
-  return (
-    <div className={styles.swsetOverlay} onClick={onClose}>
-      <div className={styles.swsetScreen} onClick={(e) => e.stopPropagation()}>
-        {/* Top bar */}
-        <div className={styles.swsetTopbar}>
-          <div style={{ width: 36 }} />
-          <div className={styles.swsetTopbarCenter}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "rgba(255,255,255,0.4)", flexShrink: 0 }}>
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-            <span className={styles.swsetTitle}>{t("discover.swipeSettings")}</span>
-          </div>
-          <button type="button" className={styles.swsetCloseBtn} onClick={onClose} aria-label={t("common.close")}>
-            {X_ICON}
-          </button>
-        </div>
-
-        {/* Preview section: left zone | skeleton card | right zone */}
+  const preview = (
         <div className={styles.swsetSectionBlock}>
           <div className={styles.swsetRow}>
             <div
@@ -161,40 +150,15 @@ export default function ScrollerSettingsPanel({
             <Zone side="right" />
           </div>
         </div>
-
-        {/* Bottom-sheet status picker */}
-        {picking && (
-          <>
-            <div className={styles.swsetPickerBackdrop} onClick={() => setPicking(null)} />
-            <div className={styles.swsetPickerScreen} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.swsetPickerHeader}>
-                <div
-                  className={styles.swsetPickerDirectionBadge}
-                  style={{
-                    background: `color-mix(in srgb, ${pickColor} 12%, transparent)`,
-                    border: `1px solid color-mix(in srgb, ${pickColor} 35%, transparent)`,
-                    color: pickColor,
-                  }}
-                >
-                  {picking === "right" ? (
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><polyline points="9 18 15 12 9 6" /></svg>
-                  ) : (
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><polyline points="15 18 9 12 15 6" /></svg>
-                  )}
-                  <span>{picking === "right" ? t("discover.swipeRight") : t("discover.swipeLeft")}</span>
-                </div>
-                <button type="button" className={styles.swsetCloseBtn} onClick={() => setPicking(null)} aria-label={t("common.close")}>
-                  {X_ICON}
-                </button>
-              </div>
-
+  );
+  const list = (
               <div className={styles.swsetPickerScroll}>
                 <div className={styles.swsetPickerSectionLabel}>{t("discover.statusLists")}</div>
                 <div className={styles.swsetPickerGrid}>
                   {SWIPE_STATUS_OPTIONS.map((status) => {
                     const color = STATUS_COLOR[status];
                     const selected =
-                      picking === "right"
+                      (picking ?? pickedSide) === "right"
                         ? current.rightStatus === status
                         : current.leftStatus === status;
                     return (
@@ -224,6 +188,71 @@ export default function ScrollerSettingsPanel({
                   })}
                 </div>
               </div>
+  );
+
+  if (touch)
+    return (
+      <Sheet open={isVisible} onClose={onClose} title={t("discover.swipeSettings")} contentClassName="pb-2">
+        {preview}
+        <Sheet
+          open={!!picking}
+          onClose={() => setPicking(null)}
+          title={pickedSide === "right" ? t("discover.swipeRight") : t("discover.swipeLeft")}
+          contentClassName="as-swipe-pick px-1 pb-4"
+        >
+          {list}
+        </Sheet>
+      </Sheet>
+    );
+
+  return (
+    <div className={styles.swsetOverlay} onClick={onClose}>
+      <div className={styles.swsetScreen} onClick={(e) => e.stopPropagation()}>
+        {/* Top bar */}
+        <div className={styles.swsetTopbar}>
+          <div style={{ width: 36 }} />
+          <div className={styles.swsetTopbarCenter}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "rgba(255,255,255,0.4)", flexShrink: 0 }}>
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span className={styles.swsetTitle}>{t("discover.swipeSettings")}</span>
+          </div>
+          <button type="button" className={styles.swsetCloseBtn} onClick={onClose} aria-label={t("common.close")}>
+            {X_ICON}
+          </button>
+        </div>
+
+        {/* Preview section: left zone | skeleton card | right zone */}
+        {preview}
+
+        {/* Bottom-sheet status picker */}
+        {picking && (
+          <>
+            <div className={styles.swsetPickerBackdrop} onClick={() => setPicking(null)} />
+            <div className={styles.swsetPickerScreen} onClick={(e) => e.stopPropagation()}>
+              <div className={styles.swsetPickerHeader}>
+                <div
+                  className={styles.swsetPickerDirectionBadge}
+                  style={{
+                    background: `color-mix(in srgb, ${pickColor} 12%, transparent)`,
+                    border: `1px solid color-mix(in srgb, ${pickColor} 35%, transparent)`,
+                    color: pickColor,
+                  }}
+                >
+                  {picking === "right" ? (
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><polyline points="9 18 15 12 9 6" /></svg>
+                  ) : (
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><polyline points="15 18 9 12 15 6" /></svg>
+                  )}
+                  <span>{picking === "right" ? t("discover.swipeRight") : t("discover.swipeLeft")}</span>
+                </div>
+                <button type="button" className={styles.swsetCloseBtn} onClick={() => setPicking(null)} aria-label={t("common.close")}>
+                  {X_ICON}
+                </button>
+              </div>
+
+              {list}
             </div>
           </>
         )}

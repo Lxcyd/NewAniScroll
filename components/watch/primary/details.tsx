@@ -1,10 +1,11 @@
 import { coverUrl } from "@/lib/images/cover";
-import { CSSProperties, ReactNode } from "react";
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import {
   statusLabel,
   parseDescription,
@@ -74,6 +75,16 @@ type DetailsProps = {
   confined?: boolean;
 };
 
+/** La pochette : un lien a la souris, une simple image au doigt. */
+function CoverLink({ touch, href, children }: { touch: boolean; href: string; children: ReactNode }) {
+  if (touch) return <div className="as-pochette h-full w-full">{children}</div>;
+  return (
+    <Link href={href} className="block h-full w-full">
+      {children}
+    </Link>
+  );
+}
+
 export default function Details({
   info,
   epiNumber,
@@ -86,6 +97,7 @@ export default function Details({
   confined = false,
 }: DetailsProps) {
   const { t, i18n } = useTranslation();
+  const touch = useTouchUI();
 
   // Same treatment as the info page's Overview: strip the "(Source: …)" tail
   // out of the body and show it as an attribution line, rather than leaving
@@ -93,6 +105,19 @@ export default function Details({
   const parsed = parseDescription(description);
   // Auto-translate the synopsis into the active UI language (server-cached).
   const localizedDesc = useTranslatedText(parsed.text);
+  /* Au telephone et sur tablette le resume est replie, comme sur la fiche
+     (23/12/2026, Luc) ; le PC le montre entier (max-lg partout). */
+  const [exp, setExp] = useState(false);
+  const [long, setLong] = useState(false);
+  const texte = useRef<HTMLParagraphElement>(null);
+  useEffect(() => setExp(false), [info?.id]);
+  useEffect(() => {
+    const el = texte.current;
+    if (!el || exp || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setLong(el.scrollHeight > el.clientHeight + 2));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [localizedDesc, exp]);
 
   // (The effect that used to reset the "Read more" fold on episode change is
   // gone with the fold itself — there is no expansion state left to reset.)
@@ -186,15 +211,19 @@ export default function Details({
         className="h-[190px] w-[132px] max-sm:h-[138px] max-sm:w-[96px] shrink-0 overflow-hidden rounded-poster shadow-poster lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:h-full lg:w-full"
       >
         {info ? (
-          <Link href={`/en/anime/${info.id}`} className="block h-full w-full">
+/* Au doigt, un appui long agrandit l'image ; seul le titre mene a la fiche. */
+          <CoverLink touch={touch} href={`/en/anime/${info.id}`}>
             <Image
-              src={coverUrl(info.coverImage, "card") || info.coverImage.extraLarge}
+              /* La MEME image que la fiche (extraLarge, 10/12/2026) : servie
+                 par le cache du navigateur en arrivant de la fiche, et nette
+                 sur la colonne `lg:h-full` qu'une `medium` etirait. */
+              src={info.coverImage?.extraLarge || coverUrl(info.coverImage, "card") || ""}
               alt="Anime Cover"
               width={1000}
               height={1000}
               className="h-full w-full object-cover duration-300 ease-out hover:scale-[1.03]"
             />
-          </Link>
+          </CoverLink>
         ) : (
           <Skeleton height={190} width={132} />
         )}
@@ -250,7 +279,7 @@ export default function Details({
                   </span>
                 </div>
                 <div className="mt-1.5 text-[10px] font-semibold tracking-[0.1em] text-[#5e6478]">
-                  FAVORITES
+                  {t("anime.statFavorites").toUpperCase()}
                 </div>
               </div>
               <div className="h-10 w-px bg-[#252938]" />
@@ -344,12 +373,26 @@ export default function Details({
         {info && (
           <div className="p-5">
             <p
-              className="m-0 text-sm leading-[1.65] text-[#c4c8d4]"
+              ref={texte}
+              className={`m-0 text-sm leading-[1.65] text-[#c4c8d4] ${exp ? "" : "max-lg:line-clamp-4"}`}
               style={{ textWrap: "pretty" } as any}
               dangerouslySetInnerHTML={{ __html: localizedDesc }}
             />
+            {(long || exp) && (
+              <button
+                type="button"
+                onClick={() => setExp((v) => !v)}
+                aria-expanded={exp}
+                className="-mb-3 flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-[#E94560] lg:hidden"
+              >
+                {exp ? t("anime.readLess") : t("anime.readMore")}
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} className={exp ? "rotate-180" : ""}>
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            )}
             {parsed.source && (
-              <div className="mt-2.5 text-[11px] text-[#5e6478]">
+              <div className={`${long && !exp ? "max-lg:hidden " : ""}mt-2.5 text-[11px] text-[#5e6478]`}>
                 <em>
                   {t("anime.source")} · {parsed.source}
                 </em>

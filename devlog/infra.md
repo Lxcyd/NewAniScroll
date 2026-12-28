@@ -6,6 +6,49 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-28 — Audit des crons et des correspondances
+
+- **refresh-cache** : 12 passages sur 25 coupes a 2 h ; `warm-fiches` repartait de zero. Arret propre a 100 min et reprise par curseur (`sondes_curseur`, cle `warm-fiches`). **resolve-oped-youtube** : coupe a 5 h, tout perdu ; limite de 200 min, ecriture par anime fini. Les deux tournent sur `main` (PR #63).
+- **Alerte Turso** (10 M de lignes/jour/base) : perdue avec usage-monitor le 08/12, remise dans `tools/stats/instantane.mjs` (ticket).
+- **Correspondances anime-sama** : `player-map` passait APRES la parite et recassait ce qu'elle venait de reparer (8 ecarts sur 12 ecrits a 04:00 le 28/12). Il passe maintenant avant, et refuse la fiche d'un autre anime.
+- **voir-anime, deux pages pour un anime** : `getVaSlugParAncre` n'en choisissait aucune (Bleach VOSTFR, Dragon Maid S, To Be Hero X, Baki VF). `choisirPageAncree` prend la page ordinaire.
+- **Ce qui manque et pourquoi** : docs/CORRESPONDANCES.md.
+
+## 2026-12-08 — Ménage des crons GitHub : 21 → 11 planifiés, sans changer leur logique
+
+**Demande (Luc) :** lister les crons, retirer les inutiles, fusionner ce qui doit l'être, les ranger ;
+« le plus important est de ne rien casser » ; proposer les meilleures solutions trouvées.
+
+**Constat :** GitHub lance les crons avec 9 à 11 h de retard (refresh-cache 03:00 → 13:49) : les chaînes
+« X à 03:00 puis Y à 04:00 » ne garantissaient aucun ordre. `resolve-oped-youtube` est resté VERT du 08/11 au
+07/12 en ne traitant rien (« catalogue terminé (page 1 vide) » : main lisait l'ancienne API AnimeThemes) ;
+reparti avec la release du 08/12.
+
+**Phase A (commit 3007526b) :** retirés warm-cache (0-33 images converties/jour), warm-pages (purge-cf-cache
+depuis le 30/10), oped-lot-essai, usage-monitor (stats-site lit déjà Turso + Upstash avec ses libs, gardées ;
+jamais eu de jeton Vercel), badges-rattrapage (la connexion importe tout depuis le 03/11). Préfixes `[…]`
+dans `name:` seulement (GitHub ignore les sous-dossiers ; noms de fichiers gardés : historique, et le Worker
+aniscroll-veille lance `veille.yml` par son nom). wallhaven : 1 créneau/jour au lieu de 3.
+
+**Phase B (commit 3acf3349) :** enchaînement par `needs:` — refresh-cache → warm-fiches ;
+resolve-oped-youtube → bgm (même instance Piped) ; anime-sama-parite → player-map (ex-warm-player-map) ;
+nouveau copies-externes.yml (frembed, mydublist, fribb le lundi via un 2e horaire, tags AniList, cadres
+Discord, jobs parallèles). Chaque job fusionné est identique à l'original (vérifié par analyse YAML) ; les
+anciens fichiers ne perdent que leur `schedule:` (filet à la main) et seront supprimés après un passage vert.
+Livré par la PR #41 (`.github/workflows` seul).
+
+**Phase C — wallhaven/attribuer.mjs, mesuré avec queryCost :** un passage lisait ~75 000 lignes (×3/jour ≈
+6,8 M/mois) : ids `anime` (22 881) PUIS leurs fiches (~21 000), et TOUTE `wallhaven_tag_def` (26 289) pour
+~200 images/jour. Désormais : un seul parcours paginé par id (~22 500), définitions de tags lues à la demande
+par la clé (~1 000 pour 200 images), sortie immédiate s'il n'y a rien à attribuer (4 519 lignes). Garde-fou :
+`--essai` sur 60 images, avant/après = sortie IDENTIQUE (21 131 animes, 76 948 formes, 15 348 relations).
+Écarté : recopier seulement les favoris au lieu de réattribuer — la réattribution rattache aussi une image
+récente aux animes ajoutés depuis (nouvelle saison) ; c'eût été une régression silencieuse.
+
+**Reste :** quota du Worker Cloudflare dans Statistiques (il faut « Account Analytics : Read » sur
+CF_STATS_TOKEN, les 3 jetons actuels → authorization denied) ; jetons Vercel ; propositions en attente :
+faire échouer un job « vert sans rien faire », lancer la chaîne de nuit à l'heure via le Worker de la veille.
+
 ## 2026-11-26 — Profil, passe vitesse serveur : la ligne « profil prêt » (plan : docs/PERF-PLAN.md, P3)
 
 **Demande (Luc) :** profil rapide, propre, sans rien casser ni retirer d'animation ; grosses listes trop lentes ;
@@ -2012,3 +2055,58 @@ Le Fluid Active CPU a explosé (**6h24 / 4h**, pic isolé **1h20 le 18/07**, pui
 - profil : generique (la forme varie par compte), avatar et pseudo du compte connecte s'il s'agit du sien ; manga = page « bientot », rien a couvrir.
 
 **Mesure locale :** apparition a 130-180 ms sur chaque page ; disparition au premier rendu de la vraie page. A valider sur dev au prochain push.
+
+## 16/12/2026 — Un seul horloger (le Worker), veille des lecteurs v2 sur tout le catalogue
+
+**Demande (Luc) :** utiliser tout le temps machine gratuit tant que le rattrapage (OP/ED, lecteurs en base) n'est pas fini, sans doublons ni pannes en cascade, avec le moins possible de CPU Vercel et de Turso ; la veille des lecteurs ne couvrait que 0,09 % des épisodes.
+
+**Constats (gh api, Turso) :**
+- les horaires GitHub (`schedule`) partaient 14 à 21 h en retard et en sautaient : oped-lot 1 passage/jour au lieu de 4 ; son enchaînement (13/12) n'a jamais servi, car un `schedule` lit le workflow de **main** (ancienne version) ;
+- doublons : anime-sama-parite, anizone-seed, veille lancés à l'heure par le Worker ET en retard par GitHub ; les retards tombaient sur les 12 machines de l'OP/ED (refresh-cache annulé 4 fois sur 5, faute de machine) ;
+- les 0,09 % ne comptaient que `ep_hosts` : les copies connaissent déjà 91 045 épisodes voir-anime vivants et 20 558 anime-sama vivants, plus 39 052 liens anime-sama jamais contrôlés. Les vrais trous sont megaplay, frembed et ces liens.
+
+**Fait :**
+- `worker-veille` : table horaire unique `dues()`, plan de charge ≤ 20 machines (fenêtre 02:40-05:10 réservée à la copie de nuit) ; oped-lot lancé sur sa branche, seulement s'il ne tourne pas déjà ;
+- workflows : `schedule` retiré partout (PR #45 vers main, workflows seuls), `copies-externes` `quoi: quotidien`, `stats-site` `sections` ; `horloger-filet.yml` ouvre un ticket et relance si le Worker se tait 2 h ;
+- oped-lot.yml (dev + branche oped-lot) : pas de passage dans la fenêtre de nuit, un passage s'arrête à 02:40 ;
+- **veille v2** (`tools/sondes/veille.mts`) : 4 machines, une tranche du catalogue chacune par popularité, curseur `sondes_curseur` ; chaque sonde exécute la route `/api/v2/source` dans la machine (`source-locale.mts`) : mêmes verdicts que la page, **zéro appel au site** ; tout sauf anime-sama lu en direct (comme le lot OP/ED), Worker plafonné à 200 appels par machine et par passage ; témoin par lecteur (Frieren 1) avant d'écrire un absent, sinon pause 5 min → 3 h ; anime-sama / voir-anime seulement sur correspondance `verified` de la même langue ; recontrôle = un quart de l'âge de l'épisode (6 h → 30 j) ;
+- **copie anizone bloquée depuis le 15/12 17:25** : un épisode (pxi2ewau/11) tuait la page de Chrome, les requêtes suivantes échouaient sur une page morte, 6 échecs arrêtaient le passage à chaque heure. On relance Chrome (3 fois par passage) et l'épisode fautif n'est pas réessayé.
+
+**Mesures :** requêtes de la veille au queryCost — fenêtre 400 lignes pour 200 titres (27 475 pour 25 avant correction), player_map 5 (9 223 sans `+status`). Essai à sec sur GitHub : 4 × 300 sondes en 2 min, 0 à 31 appels Worker par machine ; un témoin frembed muet a bien jeté 5 absents au lieu de les écrire.
+
+**Reste :** déployer le Worker après la fusion de #45 ; OP/ED ↔ veille (lot.py raisonne en MAL + saisons anime-sama, ep_hosts en AniList : raccord à mesurer avant de sauter quoi que ce soit) ; audit de fin de rattrapage.
+
+## 19/12/2026 — Veille des lecteurs en local (`tools/sondes/veille-locale.mjs`)
+
+But : finir de remplir `ep_hosts` (megaplay connu pour 28 % des 259 045 episodes) sans attendre le cron.
+
+- **megaplay = sa page seule** (`megaplay-leger.mts`) : la route rend « ok » des que la page est valide, l'extraction ne change pas le verdict. Banc `banc-megaplay.mts` : 300 episodes, 0 ecart ; puis 30 ok + 30 absents de l'essai repasses par la route, 60/60.
+- **Limite megaplay = par IP, en requetes/s** : 0 refus jusqu'a 7/s, ~8 acceptees/s au-dela quel que soit le parallelisme. Plus de fils n'accelere rien. Debit tenu : ~6,5 sondes/s.
+- **frembed** : VF et VO frappent le meme hote ; 600 ms chacun = moitie de 503 ; un robinet commun a 1,5 s. Ses trous au milieu d'une saison (Jujutsu Kaisen 4-14) sont vrais, reproduits a 5 s d'ecart.
+- **Trois files** (megaplay / ansembed + voir-anime / frembed), curseurs `local-*` : melangees, ansembed (1 sonde / 2 s) bridait megaplay a 1/s.
+- anime-sama passe en direct depuis une IP residentielle : 0 appel Worker.
+- `databaseUsage` veut des dates completes (`…T00:00:00Z`), sinon HTTP 400.
+- Sans `--local`, `veille.mts` (cron) garde son comportement.
+- **Faux absents ansembed (trouves et corriges dans la nuit)** : apres ~600 sondes en 10 min, ansembed rend de faux 404 une minute ou deux ; le temoin, interroge une fois le blocage leve, validait tout le lot. 462 absents resondes lentement : 91 faux (remis ok), 371 vrais. Desormais un absent ansembed/vidmoly est constate DEUX fois, a 90 s d'ecart au moins, entre deux temoins (`confirme`, cron compris) ; en local, VF et VO partagent un robinet a 1 sonde / 2 s. Voir-anime : 1 faux sur 40.
+
+## 19/12/2026 — Combien de fonctions coute un visiteur, et la purge ciblee de dev
+
+- **L'instrument** : `vc.mjs dev logs function-invocations --json --since 28m` (Hobby : 30 min au plus,
+  au-dela c'est payant) donne route, CPU, duree et `ttfbMs` de CHAQUE invocation. `functionDurationMs`
+  compte le travail d'apres reponse (`waitUntil`) : des fiches « a 2,5 s » repondaient en 40 a 340 ms.
+- Releve de 20 min sur dev juste apres un push : 886 invocations, dont 434 pour `fiche` et `preview`.
+  4 min de navigation reelle = 390 invocations et 11,4 s de CPU.
+- **Cause** : chaque deploiement vidait tout l'hote chez Cloudflare, donnees comprises. Parcours fixe
+  (`tools/browser-check/parcours-appels.mjs` : accueil, 3 fiches, 3 lectures, retours) : 158 fonctions
+  juste apres un push, 13 une fois le cache chaud.
+- **Purge ciblee** : `next.config.js` pose `Cache-Tag: build-<branche>` partout sauf `fiche`, `preview`
+  (`?v=`) et `translate` (adresse = texte) ; `purge-cf-cache.yml` vide cette etiquette sur dev. Verifie a
+  la main : page MISS, fiche toujours HIT. L'etiquette porte la branche parce qu'une purge par etiquette
+  vaut pour TOUTE la zone, prod comprise. Prod, lancement a la main ou refus de Cloudflare : l'hote entier.
+  **Changer la forme d'une de ces trois reponses = changer sa version**, un push ne les vide plus.
+- **Accueil et « Vus recemment »** : plus de `GET /api/user/profile` (18 appels en 4 min chez Luc, mediane
+  350 ms). Les 368 lignes Postgres n'avaient ni anime, ni titre, ni image : l'historique affiche venait
+  deja toujours de l'appareil (garde egal au compte par cloudSync). Route `user/update/episode` retiree.
+- `account/sync` : 0 envoi identique sur 7 dans le parcours simule, donc pas de filtre ajoute.
+- **Piege** : retirer `nextjs-progressbar` a casse le build Vercel, `nprogress` venait de lui ; le
+  `node_modules` local le cachait. Avant de retirer une dependance : `npm ci` + `tsc` dans un dossier neuf.

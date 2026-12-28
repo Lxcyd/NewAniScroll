@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DEMANDE_EVENT, prendsDemande } from "@/lib/notifications/mene";
 import { useTranslation } from "react-i18next";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import {
   FRIENDS_ERROR_EVENT,
   friendAction,
@@ -52,8 +54,9 @@ export function FriendErrorNote() {
  *
  * À côté (29/11/2026) : « Bloquer », discret, en deux clics.
  */
-export default function FriendButton({ tag }: { tag: string }) {
+export default function FriendButton({ tag, recue }: { tag: string; /** Profil privé : seulement pour répondre à sa demande. */ recue?: boolean }) {
   const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FriendState | "none" | "self" | "guest" | null>(null);
 
   useEffect(() => {
@@ -72,9 +75,27 @@ export default function FriendButton({ tag }: { tag: string }) {
     };
   }, [tag]);
 
-  if (!state || state === "self" || state === "guest") return null;
+  /* Venu d'une alerte (lib/notifications/mene.ts) : on montre ou repondre. */
+  const attend = state === "in";
+  useEffect(() => {
+    if (!attend) return;
+    const montre = () => {
+      const el = ref.current;
+      if (!el || !prendsDemande()) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < 80 || r.bottom > window.innerHeight - 110) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      const vif = "0 0 0 6px rgba(255,255,255,.28)";
+      const eteint = "0 0 0 6px rgba(255,255,255,0)";
+      el.querySelector("[data-reponds]")?.animate([{ boxShadow: eteint }, { boxShadow: vif, offset: 0.15 }, { boxShadow: vif, offset: 0.7 }, { boxShadow: eteint }], { duration: 2400, delay: 350, easing: "ease-in-out" });
+    };
+    montre();
+    window.addEventListener(DEMANDE_EVENT, montre);
+    return () => window.removeEventListener(DEMANDE_EVENT, montre);
+  }, [attend]);
+
+  if (!state || state === "self" || state === "guest" || (recue && state !== "in" && state !== "friend")) return null;
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div ref={ref} className="flex flex-col items-start gap-1.5">
       <div className="flex items-center gap-2">
         <Buttons state={state} setState={setState} tag={tag} />
         {state !== "blocked" ? <BlockButton tag={tag} onState={setState} /> : null}
@@ -132,7 +153,7 @@ function Buttons({
 
   if (state === "in")
     return (
-      <div className="flex items-center gap-2">
+      <div data-reponds="" className="flex items-center gap-2 rounded-full">
         <button type="button" disabled={busy} onClick={() => run("accept")} className={primary}>
           <PersonIcon plus />
           {t("profile.friends.acceptFrom")}
@@ -145,10 +166,16 @@ function Buttons({
 
   if (state === "out")
     return (
-      <button type="button" disabled={busy} onClick={() => run("remove")} className={`group ${quiet}`}>
+      <button
+        type="button"
+        disabled={busy}
+        /* Au doigt, pas de survol pour annoncer « Annuler » : le premier appui le montre. */
+        onClick={() => (isTouchUI() && !armed ? setArmed(true) : run("remove"))}
+        className={`group ${quiet}`}
+      >
         <PersonIcon />
-        <span className="group-hover:hidden">{t("profile.friends.sent")}</span>
-        <span className="hidden group-hover:inline">{t("profile.friends.cancel")}</span>
+        <span className={armed ? "hidden" : "[@media(hover:hover)]:group-hover:hidden"}>{t("profile.friends.sent")}</span>
+        <span className={armed ? "" : "hidden [@media(hover:hover)]:group-hover:inline"}>{t("profile.friends.cancel")}</span>
       </button>
     );
 

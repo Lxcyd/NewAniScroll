@@ -88,7 +88,7 @@ const PROFILS = {
   },
 };
 
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
 const PORT = Number(process.env.CDP_PORT || 9358);
 
 const profilDir = mkdtempSync(join(tmpdir(), "aniscroll-perf-"));
@@ -138,7 +138,7 @@ ws.onmessage = (m) => {
     return;
   }
   const p = msg.params;
-  if (msg.method === "Network.requestWillBeSent") reqs.set(p.requestId, { type: p.type || "Other", octets: 0 });
+  if (msg.method === "Network.requestWillBeSent") reqs.set(p.requestId, { type: p.type || "Other", octets: 0, url: p.request.url });
   if (msg.method === "Network.responseReceived") {
     const r = reqs.get(p.requestId);
     if (r) r.type = p.type || r.type;
@@ -167,7 +167,7 @@ await envoie("Page.addScriptToEvaluateOnNewDocument", {
   source: `
     window.__p = { lcp: null, cls: 0, tbt: 0, fcp: null };
     const obs = (type, fn) => { try { new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true }); } catch {} };
-    obs("largest-contentful-paint", (e) => { window.__p.lcp = e.startTime; });
+    obs("largest-contentful-paint", (e) => { window.__p.lcp = e.startTime; window.__p.lcpQui = (e.url || e.element?.outerHTML || '').slice(0, 160); });
     obs("layout-shift", (e) => { if (!e.hadRecentInput) window.__p.cls += e.value; });
     obs("longtask", (e) => { window.__p.tbt += Math.max(0, e.duration - 50); });
     obs("paint", (e) => { if (e.name === "first-contentful-paint") window.__p.fcp = e.startTime; });
@@ -212,8 +212,13 @@ for (const [nom, pr] of Object.entries(PROFILS)) {
       await dors(5000);
       const t = await evalue(`(() => {
         const nav = performance.getEntriesByType("navigation")[0] || {};
-        return { ttfb: nav.responseStart, load: nav.loadEventEnd, ...window.__p };
+        /* Ce qui occupait le reseau avant l'image principale (19/12/2026). */
+        const avant = performance.getEntriesByType("resource").filter((r) => r.startTime < (window.__p.lcp || 0))
+          .map((r) => [Math.round(r.startTime), Math.round(r.responseEnd), new URL(r.name).pathname.slice(-70)]);
+        return { ttfb: nav.responseStart, load: nav.loadEventEnd, ...window.__p, avant };
       })()`);
+      /* Les plus lourdes, en Ko (19/12/2026) : `brut[profil][page][n].lourdes`. */
+      if (t) t.lourdes = [...reqs.values()].sort((a, b) => b.octets - a.octets).slice(0, 60).map((r) => [Math.round(r.octets / 1024), r.type, r.url.slice(0, 140)]);
       const ko = { js: 0, css: 0, font: 0, img: 0, total: 0 };
       for (const r of reqs.values()) {
         const k = r.type === "Script" ? "js" : r.type === "Stylesheet" ? "css" : r.type === "Font" ? "font" : r.type === "Image" ? "img" : null;

@@ -19,11 +19,13 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useTranslation } from "react-i18next";
 import { genreLabel } from "@/lib/i18n/genreLabel";
-import { watchCta, warmWatchPath } from "@/lib/anime/watchCta";
+import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
+import CalqueBarre from "@/components/anime/v2/CalqueBarre";
 import QueueButton from "./QueueButton";
 import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
+import { HERO_BANNER_H, HERO_FLOW_H, heroFade } from "@/lib/images/heroFade";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -118,10 +120,14 @@ export default function Hero({
   const { isNotYetReleased, isCompleted, epNum, comingSoonLine } = cta;
   const watchLabel = cta.label;
   const watchHref = cta.href;
-  const warmedRef = useRef(false);
+  /* Repréchauffé à chaque intention passé 40 s (10/12/2026) : l'extraction
+     du lecteur et ses manifestes ne valent qu'une minute — un « une seule
+     fois par page » laissait cliquer, après une longue lecture, sur une
+     préparation périmée. */
+  const warmedRef = useRef(0);
   const warmWatch = () => {
-    if (warmedRef.current) return;
-    warmedRef.current = true;
+    if (Date.now() - warmedRef.current < 40_000) return;
+    warmedRef.current = Date.now();
     warmWatchPath(info, cta, router);
   };
 
@@ -140,6 +146,15 @@ export default function Hero({
       new Date(airingAtSec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     );
   }, [airingAtSec]);
+
+  /* A jour d'une serie en cours : le bouton annonce le prochain episode et sa
+     date (le clic mene au dernier diffuse). Date posee apres le montage pour
+     la meme raison (fuseau du visiteur). */
+  const [nextEpDate, setNextEpDate] = useState<string | null>(null);
+  const nextEpAt = cta.nextEp?.airingAt;
+  useEffect(() => {
+    setNextEpDate(nextEpAt ? formatNextEpDate(nextEpAt, i18n.language, { short: true, capitalize: true }) : null);
+  }, [nextEpAt, i18n.language]);
 
   /* ── Clearart cycle ─────────────────────────────────────────────────
      When SSR shipped multiple clearart, expose a queue: each click on
@@ -359,7 +374,7 @@ export default function Hero({
       : "";
 
   return (
-    <section style={hStyles.hero}>
+    <section className="as-bleed" style={hStyles.hero}>
       {/* Entrance animation for the very first paint of the clearart.
           Subsequent cycle clicks use the opacity cross-fade above and
           skip this keyframe — we toggle the className off once the
@@ -368,19 +383,31 @@ export default function Hero({
       {/* Banner. The navbar floats over its top ~72px with white chrome — see
           the useNavBackdrop call above, which flips it to dark chrome when this
           artwork is light. */}
-      <div style={hStyles.banner}>
-        {info.bannerImage && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={info.bannerImage}
-            srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
-            sizes="100vw"
-            alt=""
-            style={hStyles.bannerImg}
-          />
-        )}
-        <div style={hStyles.bannerFade} />
+      {/* LA BANNIERE RESTE EN PLACE AU DEFILEMENT (15/12/2026, Luc) : le
+          contenu glisse par-dessus et un voile noir monte sur l'image
+          (globals.css, as-hero-fixe / as-hero-voile, pilotes par le defilement
+          au compositeur). Le calque est decoupe a la boite du Hero (`clip`, qui
+          n'est pas un conteneur de defilement) : l'image descendue ne deborde
+          pas sur les onglets. Sans animation-timeline (Firefox), rien ne
+          change. */}
+      <div style={hStyles.bannerClip} aria-hidden>
+        <div style={hStyles.banner} className="as-hero-fixe">
+          {info.bannerImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={info.bannerImage}
+              srcSet={heroBannerSrcSet(info.bannerImage) ?? undefined}
+              sizes="100vw"
+              alt=""
+              style={hStyles.bannerImg}
+            />
+          )}
+          <div style={hStyles.bannerFade} />
+          <div className="as-hero-voile" />
+        </div>
       </div>
+      <div style={{ height: HERO_FLOW_H }} />
+      <CalqueBarre image={info.bannerImage} fade={hStyles.bannerFade.background as string} />
 
       <div style={hStyles.contentWrap}>
         <div style={hStyles.grid} className="anime-hero-grid">
@@ -430,7 +457,7 @@ export default function Hero({
               aria-disabled={isNotYetReleased || undefined}
             >
               <div style={hStyles.watchPlay}>
-                {isNotYetReleased ? (
+                {isNotYetReleased || cta.nextEp ? (
                   /* Calendar / clock glyph instead of the play triangle */
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth={2}>
                     <circle cx="12" cy="12" r="9" />
@@ -458,6 +485,11 @@ export default function Hero({
                 ) : (
                   <div style={hStyles.watchSingleLabel}>{watchLabel}</div>
                 )
+              ) : cta.nextEp ? (
+                <div style={{ display: "flex", flexDirection: "column", textAlign: "left" }}>
+                  <div style={hStyles.watchLabel}>{t("anime.nextEpCta", { num: cta.nextEp.num })}</div>
+                  <div style={hStyles.watchEp}>{nextEpDate || " "}</div>
+                </div>
               ) : isSingleEpisode ? (
                 /* Movies / specials with one playable unit: collapse the
                    two-line label into a single, larger "WATCH NOW" so the
@@ -478,12 +510,8 @@ export default function Hero({
           {/* COL 2 — title art + stats + chips */}
           <div style={hStyles.centerCol}>
             {titleImage && currentTitleUrl ? (
-              /* Wrapper carries the entrance animation. Putting it on
-                 the <img> directly is unreliable: the <img> has a
-                 `mask-image` and in Chromium `transform` interacts
-                 oddly with masked elements (the mask is re-rasterised
-                 each frame, sometimes cancelling visible translation).
-                 The wrapper has no mask so the transform reads cleanly.
+              /* Wrapper carries the entrance animation (it used to dodge
+                 the clearart's edge mask, removed 15/12/2026).
                  `key` forces remount per anime so the animation
                  restarts even when the image is browser-cached. */
               <span
@@ -530,10 +558,10 @@ export default function Hero({
                 <>
                   <div style={hStyles.statBlock}>
                     <div style={hStyles.statTop}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#f6c544">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--gold)">
                         <polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9" />
                       </svg>
-                      <span style={{ ...hStyles.statBig, color: "#f6c544" }} className="display">
+                      <span style={{ ...hStyles.statBig, color: "var(--gold)" }} className="display">
                         {rating}
                       </span>
                       <span style={hStyles.statTiny}>/10</span>
@@ -630,7 +658,7 @@ export default function Hero({
 
           {/* COL 3 — list status + fav + share */}
           <div style={hStyles.rightCol}>
-            <div style={hStyles.actionsPanel}>
+            <div style={hStyles.actionsPanel} className="as-hero-actions">
               <button
                 onClick={onOpenListEditor}
                 style={{
@@ -681,10 +709,10 @@ export default function Hero({
                     display: "grid",
                     placeItems: "center",
                     borderRadius: 11,
-                    background: fav ? "rgba(255,59,92,0.08)" : "rgba(255,255,255,0.04)",
+                    background: fav ? "rgba(255,59,92,0.08)" : "var(--btn)",
                     border: fav
                       ? "1px solid rgba(255,59,92,0.3)"
-                      : "1px solid var(--line-2)",
+                      : "1px solid var(--btn-line)",
                     color: fav ? "var(--accent)" : "var(--txt-1)",
                     cursor: "pointer",
                     transition:
@@ -733,8 +761,8 @@ export default function Hero({
                     gap: 12,
                     padding: "14px 20px",
                     borderRadius: 11,
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid var(--line-2)",
+                    background: "var(--btn)",
+                    border: "1px solid var(--btn-line)",
                     color: "var(--txt-0)",
                     fontSize: 15,
                     fontWeight: 600,
@@ -780,10 +808,29 @@ const hStyles: Record<string, CSSProperties> = {
     // No border-bottom: the banner fade already resolves to var(--bg-0), so a
     // 1px line here just reintroduces the hard seam we're trying to avoid.
   },
+  /* Le calque DEBORDE du Hero, vers le bas (Luc, 15/12 : decoupee au bas du
+     Hero, l'image « passait derriere un voile » au lieu de s'assombrir — son
+     bord montait avec la page). Elle reste donc entiere derriere les onglets
+     et le synopsis : le bloc qui suit le Hero est en `position: relative`
+     (InfoPage, FicheSheet), donc peint APRES ce calque, sans z-index ni
+     contexte d'empilement (la visionneuse d'Artworks, `fixed` sans portail,
+     garde sa place au-dessus de la barre). Le bas du calque fond l'image
+     quand la page a beaucoup defile. */
+  bannerClip: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1600,
+    overflow: "clip",
+    pointerEvents: "none",
+    maskImage: "linear-gradient(to bottom, #000 calc(100% - 400px), transparent)",
+    WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 400px), transparent)",
+  },
   banner: {
     position: "relative",
     width: "100%",
-    height: 360,
+    height: HERO_BANNER_H,
     overflow: "hidden",
   },
   bannerImg: {
@@ -797,12 +844,8 @@ const hStyles: Record<string, CSSProperties> = {
   bannerFade: {
     position: "absolute",
     inset: 0,
-    /* Banner-to-page fade — long and soft, NO hard edge. The image may stay
-       fairly clear up top; the point is that it dissolves smoothly all the way
-       into the page background with no visible seam. Steady ramp, many stops to
-       avoid banding, resolving to exactly bg-0 at the very bottom. */
-    background:
-      "linear-gradient(180deg, rgba(12,13,16,0) 0%, rgba(12,13,16,0.06) 22%, rgba(12,13,16,0.16) 40%, rgba(12,13,16,0.34) 56%, rgba(12,13,16,0.58) 70%, rgba(12,13,16,0.82) 84%, var(--bg-0) 100%)",
+    /* Long et doux, sans bord visible, jusqu'a bg-0 exactement : cf. heroFade. */
+    background: heroFade("var(--bg-0)"),
   },
   seasonPill: {
     position: "absolute",
@@ -826,7 +869,7 @@ const hStyles: Record<string, CSSProperties> = {
     maxWidth: 1380,
     margin: "0 auto",
     padding: "0 28px 36px",
-    // Overlaps the banner. Kept in step with the banner height (360) + fade so
+    // Overlaps the banner. Kept in step with HERO_FLOW_H (360) so
     // the poster/title sit at the same visual spot: when the banner grew from
     // 280→360 (+80) this moved -160→-240 to hold that position.
     marginTop: -240,
@@ -872,7 +915,7 @@ const hStyles: Record<string, CSSProperties> = {
      "scheduled / informational" rather than the brand-red CTA. No glow
      shadow because there's nothing to click through to. */
   watchBtnDisabled: {
-    background: "linear-gradient(135deg, #2b3147 0%, #1a1f30 100%)",
+    background: "linear-gradient(135deg, #2c2c37 0%, #212129 100%)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
     cursor: "default",
   },
@@ -905,48 +948,19 @@ const hStyles: Record<string, CSSProperties> = {
     paddingTop: 75,
     minWidth: 0,
   },
-  titleArt: (() => {
-    /* Subtle fade on LEFT + RIGHT + BOTTOM edges, top stays opaque.
-       Implementation: three stacked CSS linear-gradient masks with
-       `mask-composite: source-in` (= the spec's `intersect`, but the
-       `source-in` spelling actually works on Chromium where the
-       intersect keyword has been broken for years).
-
-       Each gradient is white in the "keep" band and fades to a very
-       dark grey at the cropped edge — never pure black, so the fade
-       is a soft hint rather than a chunky vignette. */
-    const masks = [
-      // left edge fade
-      "linear-gradient(to right, #222 0%, #fff 5%, #fff 100%)",
-      // right edge fade
-      "linear-gradient(to left, #222 0%, #fff 5%, #fff 100%)",
-      // bottom edge fade (top stays opaque)
-      "linear-gradient(to top, #222 0%, #fff 10%, #fff 100%)",
-    ].join(", ");
-    return {
-      maxHeight: 300,
-      maxWidth: "100%",
-      width: "auto",
-      objectFit: "contain",
-      marginTop: -40,
-      maskImage: masks,
-      WebkitMaskImage: masks,
-      maskSize: "100% 100%",
-      WebkitMaskSize: "100% 100%",
-      maskRepeat: "no-repeat",
-      WebkitMaskRepeat: "no-repeat",
-      maskMode: "luminance",
-      WebkitMaskMode: "luminance",
-      // `source-in` = paint the source only where ALL masks are
-      // visible. Composite is applied between adjacent layers, so
-      // with N sources we need N-1 composite ops — `source-in` for
-      // all of them yields the AND of every gradient.
-      maskComposite: "intersect",
-      WebkitMaskComposite: "source-in",
-    } as CSSProperties;
-  })(),
-  /* No mask: used for `logo` titleImages (stylised title typography)
-     where any edge fade would chew letters. */
+  /* La clearart, opaque et sans masque (15/12/2026, Luc : « enleve totalement
+     le code pour la transparence sur le logo »). L'ancien masque de bords
+     (luminance, trois cotes) la rendait translucide. Coins arrondis comme
+     la couverture (12 px) : ils adoucissent les bords ou l'image est coupee. */
+  titleArt: {
+    maxHeight: 300,
+    maxWidth: "100%",
+    width: "auto",
+    objectFit: "contain",
+    marginTop: -40,
+    borderRadius: 12,
+  } as CSSProperties,
+  /* Le logo seul (typographie du titre) : une ombre portee pour le detacher. */
   titleArtPlain: {
     maxHeight: 300,
     maxWidth: "100%",
@@ -1010,16 +1024,20 @@ const hStyles: Record<string, CSSProperties> = {
     color: "color-mix(in srgb, var(--brand-primary, #ff7a91) 75%, #fff)",
     fontSize: 12,
     fontWeight: 600,
+    WebkitBackdropFilter: "blur(13px)",
+    backdropFilter: "blur(13px)",
   },
   studioChip: {
     display: "flex",
     alignItems: "center",
     gap: 6,
     padding: "5px 11px",
-    background: "rgba(74,143,255,0.1)",
-    border: "1px solid rgba(74,143,255,0.3)",
+    background: "rgba(102,126,234,0.12)",
+    border: "1px solid rgba(102,126,234,0.35)",
     borderRadius: 999,
-    color: "#7ec8ff",
+    WebkitBackdropFilter: "blur(13px)",
+    backdropFilter: "blur(13px)",
+    color: "var(--blue)",
     fontSize: 12,
     fontWeight: 600,
   },

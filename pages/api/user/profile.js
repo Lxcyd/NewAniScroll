@@ -54,7 +54,7 @@ export default async function handler(req, res) {
           }
         }
         case "GET": {
-          let user = await getUser(name);
+          let user = await getUser(name, false);
           /* Ancienne ligne ambiguë, non reprise : le profil reste privé
              (readLegacySetting) — l'interrupteur des réglages doit le dire. */
           if (!user && !session.user?.anilistName && session.user?.uid) {

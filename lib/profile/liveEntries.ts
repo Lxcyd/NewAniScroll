@@ -25,6 +25,7 @@ import {
   peekListEntry,
 } from "@/lib/anilist/userListCache";
 import { LOCAL_LIST_EVENT, getLocalList } from "@/lib/list/localList";
+import { useCustomListNames } from "@/lib/anilist/customLists";
 import type { ProfileEntry } from "./types";
 
 type Live = { progress: number; status: string | null; score: number | null; repeat: number };
@@ -49,7 +50,15 @@ export function useOwnLiveEntries(
     };
   }, [isOwner]);
 
+  /* Une liste supprimee sur AniList disparait tout de suite, sans attendre la copie du serveur. */
+  const noms = useCustomListNames(isOwner && !!anilistName);
+  const propres = useMemo(() => {
+    if (!noms || !entries.some((e) => e.customLists?.some((n) => !noms.includes(n)))) return entries;
+    return entries.map((e) => (e.customLists?.some((n) => !noms.includes(n)) ? { ...e, customLists: e.customLists.filter((n) => noms.includes(n)) } : e));
+  }, [entries, noms]);
+
   return useMemo(() => {
+    const entries = propres;
     if (!version || !isOwner) return entries;
     let local: ReturnType<typeof getLocalList> = {};
     try {
@@ -81,5 +90,5 @@ export function useOwnLiveEntries(
       return { ...e, progress: live.progress, status: live.status ?? e.status, score: live.score, repeat: live.repeat };
     });
     return changed ? out : entries;
-  }, [entries, isOwner, anilistName, version]);
+  }, [propres, isOwner, anilistName, version]);
 }

@@ -30,13 +30,17 @@ const PEREMPTION_MS = 60_000;
 /** Les playlists de variante annoncees par un master (vide si ce n'en est pas un). */
 function variantesDe(master: string): string[] {
   const lignes = master.split("\n").map((l) => l.trim());
-  const out: string[] = [];
+  const out: { uri: string; bw: number }[] = [];
   lignes.forEach((l, i) => {
     if (!l.startsWith("#EXT-X-STREAM-INF:")) return;
     const uri = lignes.slice(i + 1).find((x) => x && !x.startsWith("#"));
-    if (uri) out.push(uri);
+    const bw = Number(/BANDWIDTH=(\d+)/.exec(l)?.[1] || 0);
+    if (uri) out.push({ uri, bw });
   });
-  return out;
+  /* La meilleure qualite D'ABORD (10/12/2026) : c'est elle que le lecteur
+     prend (depart au niveau max, cf. startEstimate). Dans l'ordre du
+     manifeste, elle pouvait tomber hors des quatre premieres. */
+  return out.sort((a, b) => b.bw - a.bw).map((v) => v.uri);
 }
 
 type Entree = { texte: string; at: number };
@@ -48,8 +52,23 @@ function frais(e: Entree | undefined): e is Entree {
   return !!e && Date.now() - e.at < PEREMPTION_MS;
 }
 
+/**
+ * Les playlists que le SERVEUR a deja lues (15/12/2026, phase 3 du plan lecture
+ * rapide) : /source frembed sonde le master et sa 1re variante avant de
+ * repondre, et renvoie leur texte (`streams[].manifestes`). Les deposer ici
+ * epargne au navigateur ces deux allers-retours au CDN (253 + 151 ms mesures).
+ * Seulement des playlists (#EXTM3U), et jamais par-dessus une entree fraiche.
+ */
+export function semeManifestes(m: Record<string, string> | null | undefined): void {
+  if (typeof window === "undefined" || !m || typeof m !== "object") return;
+  for (const [url, texte] of Object.entries(m)) {
+    if (typeof texte !== "string" || !/^\s*#EXTM3U/.test(texte) || frais(magasin.get(url))) continue;
+    magasin.set(url, { texte, at: Date.now() });
+  }
+}
+
 /** Va chercher un manifeste et le garde. Sans effet s'il est deja en memoire. */
-export function prechargeManifeste(url: string): void {
+export function prechargeManifeste(url: string, opts: { variantes?: number } = {}): void {
   if (typeof window === "undefined" || !url) return;
   if (frais(magasin.get(url)) || enVol.has(url)) return;
   const p = fetch(url, { referrerPolicy: "no-referrer", priority: "high" } as any)
@@ -69,7 +88,10 @@ export function prechargeManifeste(url: string): void {
          prendre toutes est plus simple ET toujours juste. Plafonnees a quatre,
          par prudence sur un manifeste bavard. */
       variantesDe(texte)
-        .slice(0, 4)
+        /* `variantes: 1` (flux proxifie, 11/12/2026) : la meilleure seule,
+           celle ou le lecteur demarre — chaque playlist de plus serait une
+           requete Worker que hls.js n'aurait pas faite. */
+        .slice(0, opts.variantes ?? 4)
         .forEach((uri) => {
           try {
             prechargeManifeste(new URL(uri, url).toString());
@@ -84,6 +106,16 @@ export function prechargeManifeste(url: string): void {
       enVol.delete(url);
     });
   enVol.set(url, p);
+}
+
+/** Lit un manifeste ET le garde (12/12/2026) : memoire, sinon requete deja en
+    vol, sinon reseau. La fiche le lisait par un fetch a elle, sans le garder :
+    le lecteur redemandait master et playlists au clic. */
+export function lisManifeste(url: string): Promise<string | null> {
+  const texte = manifesteEnMemoire(url);
+  if (texte) return Promise.resolve(texte);
+  prechargeManifeste(url, { variantes: 0 });
+  return enVol.get(url) ?? Promise.resolve(null);
 }
 
 /** Le texte deja en memoire pour cette adresse, ou `null`. */

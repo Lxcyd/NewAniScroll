@@ -24,6 +24,9 @@ import { memo, startTransition, useDeferredValue, useEffect, useLayoutEffect, us
 import { Freeze } from "@/lib/profile/useKeepAliveTabs";
 import { BadgeViewSkeleton } from "./TabSkeletons";
 import { createPortal } from "react-dom";
+import Sheet from "@/components/mobile/Sheet";
+import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Image from "next/image";
 import Link from "next/link";
 import { MdFormatListBulleted } from "react-icons/md";
@@ -838,7 +841,7 @@ function BadgeNav({
   }, [active]);
 
   return (
-    <div className="as-badge-nav as-stat-card sticky top-16 z-10 min-w-0 rounded-xl p-1.5 ring-1 ring-white/[.08] lg:top-20">
+    <div className="as-badge-nav as-stat-card sticky top-[var(--as-nav-h)] z-10 min-w-0 rounded-xl p-1.5 ring-1 ring-white/[.08] lg:top-[calc(5rem+var(--as-nav-extra))]">
     <div className="mb-1.5 flex items-baseline justify-between gap-2 border-b border-white/[.08] px-2.5 pb-2 pt-1">
       <p className="font-outfit m-0 shrink-0 whitespace-nowrap text-xl font-semibold leading-tight text-white">
         {done}
@@ -941,20 +944,25 @@ function BadgeListImpl({
       hidden={hidden}
     />
   ));
+  /* Au doigt : le flou du profil a la taille de l'ecran (styles/mobile.css). Sans effet
+     ailleurs, ou il n'est pas affiche. */
+  const voile = <div aria-hidden className="as-voile"><i /></div>;
   /* Grille et Compacte : UN panneau flou par section, comme Ma liste. */
   if (view === "grid") {
     return (
       <div className="as-stat-card grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 rounded-2xl p-2.5 ring-1 ring-white/[.07] sm:p-3">
+        {voile}
         {items}
       </div>
     );
   }
   if (view === "compact") {
-    return <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[.07]">{items}</div>;
+    return <div className="as-stat-card overflow-hidden rounded-xl ring-1 ring-white/[.07]">{voile}{items}</div>;
   }
   /* Même boîte de fond que la grille de tuiles. */
   return (
     <div className="as-stat-card flex flex-col gap-1.5 rounded-2xl p-2.5 ring-1 ring-white/[.07] sm:p-3">
+      {voile}
       {items}
     </div>
   );
@@ -1431,23 +1439,37 @@ function PopShell({
   const { t } = useTranslation();
   /* La fenêtre de « Trier & filtrer » (21/11/2026, Luc) : mêmes classes, même
      voile, même entrée et même sortie. Seule sa largeur est celle d'une liste. */
+  const touch = useTouchUI();
+  const exit = useSheetExit(onClose);
   const [open, setOpen] = useState(true);
   const { shown, closing } = useSheetPresence(open);
-  useScrollLock(true);
+  useScrollLock(!touch);
 
   useEffect(() => {
     if (!shown) onClose();
   }, [shown, onClose]);
 
   useEffect(() => {
+    if (touch) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [touch]);
 
   if (typeof document === "undefined") return null;
+
+  if (touch)
+    return (
+      <Sheet
+        {...exit}
+        title={<span className="flex items-center gap-3"><span className="min-w-0 flex-1">{title}</span>{meta ? <span className="as-sfp-rv shrink-0">{meta}</span> : null}</span>}
+        contentClassName="px-4 pb-5 pt-1"
+      >
+        {children}
+      </Sheet>
+    );
 
   return createPortal(
     <div

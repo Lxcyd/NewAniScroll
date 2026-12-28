@@ -257,7 +257,12 @@ _PERMANENT_MARKERS = (
     "pas de coordonnees TMDB",
     "pas de piste son",              # anizone sans la langue du lot (01/12)
     "pas de slug anizone",
+    "no embed",                      # page anime-sama lue, case vide pour cet episode (13/12)
 )
+# Jamais definitif malgre le « 404 » que porte le message : la famille vidmoly /
+# ansembed repond de FAUX 404 a une IP qui insiste (~150 requetes en quelques
+# minutes). Le lot borne les essais (lot.ESSAIS_MAX), il peut donc reessayer.
+_JAMAIS_PERMANENT = ("aucune source apres",)
 
 
 # COUPE-CIRCUIT PAR HÔTE (07/08, après mesure sur le lot `seed`).
@@ -293,7 +298,26 @@ def _is_transient(exc: Exception) -> bool:
     définitifs coupent le réessai.
     """
     msg = str(exc).lower()
+    if any(m in msg for m in _JAMAIS_PERMANENT):
+        return True
     return not any(m in msg for m in _PERMANENT_MARKERS)
+
+
+def possibles(hosts, *, slug, lang, mal_id=None, va_slug=None, frembed=None, anizone=None) -> list[str]:
+    """Les lecteurs qui PEUVENT avoir cet episode : on a la cle de chacun (id MAL,
+    slug voir-anime, coordonnees TMDB, slug anizone, page anime-sama). Les autres
+    sont absents, jamais en panne ni en pause. Le lot s'en sert aussi : le
+    12/12/2026, 41 008 episodes sans aucun lecteur etaient notes « en pause »."""
+    sans_as = slug in ("", "-", None)
+    return [
+        h for h in hosts
+        if not (lang != "vostfr" and h in VF_INCOMPATIBLE_HOSTS)
+        and not (h == "megaplay" and not mal_id)
+        and not (h == "vidmoly-va" and not va_slug)
+        and not (h == "frembed" and not frembed)
+        and not (h == "anizone" and not anizone)
+        and not (sans_as and h not in SANS_PAGE_AS)
+    ]
 
 
 def resolve_episodes_multi(
@@ -362,14 +386,8 @@ def resolve_episodes_multi(
         for h in hosts:
             if h not in SANS_PAGE_AS:
                 failures[h] = (False, "pas de page anime-sama")
-    eligible = [
-        h for h in hosts
-        if not (h == "megaplay" and not mal_id)
-        and not (h == "vidmoly-va" and not va_slug)
-        and not (h == "frembed" and not frembed)
-        and not (h == "anizone" and not anizone)
-        and not (sans_as and h not in SANS_PAGE_AS)
-    ]
+    eligible = possibles(hosts, slug=slug, lang=lang, mal_id=mal_id, va_slug=va_slug,
+                         frembed=frembed, anizone=anizone)
 
     def _resolve_one(host: str) -> tuple[str, list[dict]]:
         last: Exception | None = None

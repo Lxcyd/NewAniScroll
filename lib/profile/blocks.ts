@@ -366,6 +366,11 @@ const OPTIONS: Record<string, BlockOption[]> = {
        de bande sans qu'on sache pourquoi elle y est. */
     { key: "unrated", on: false },
     { key: "trailer", on: true },
+    /* DÉFILEMENT AUTOMATIQUE (09/12/2026, Luc) : la bande tourne toute seule,
+       en boucle, et n'est plus qu'un affichage — ni lien, ni glissé, ni
+       flèches, ni bande-annonce. Éteint par défaut : la vitrine reste une
+       liste qu'on parcourt tant qu'on ne demande pas une vitrine animée. */
+    { key: "autoScroll", on: false },
   ],
 };
 

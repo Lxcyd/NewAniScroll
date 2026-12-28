@@ -8,10 +8,15 @@
  *  - carte à moins d'un écran : sa fiche, après les visibles (P.NEAR) ;
  *  - survol de INTENT_MS, ou appui : fiche + images du haut (`intent`).
  *
+ * Barre de défilement tenue au doigt (24/12/2026) : rien ne part, la page en
+ * traverse des centaines et chacune coûtait une requête en plein geste. Au
+ * lâcher, celles qui sont là.
+ *
  * Les données suffisent pour tout le visible (~6 Ko par titre) ; les images
  * (~0,5 Mo par titre) n'ont lieu qu'à l'intention.
  */
 import { P } from "@/lib/fiche/scheduler";
+import { barreTenue, suitBarre } from "@/lib/mobile/barre";
 import { intent, loadFiche, warmImages } from "@/lib/fiche/store";
 
 const VISIBLE_MS = 300;
@@ -54,7 +59,7 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
             e.target,
             window.setTimeout(() => {
               timers.delete(e.target);
-              if (paused?.()) return;
+              if (paused?.() || barreTenue()) return;
               const id = idOf(e.target);
               if (id) void loadFiche(id, P.VISIBLE, true);
               nextInRow(e.target);
@@ -94,10 +99,33 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
     }
   };
 
+  const croisees = new Set<Element>();
+  let laches = 0;
+  const lache = suitBarre(() => {
+    window.clearTimeout(laches);
+    if (barreTenue()) return;
+    laches = window.setTimeout(() => {
+      if (paused?.()) return;
+      const charge = (el: Element, prio: typeof P.VISIBLE | typeof P.NEAR) => {
+        const id = el.isConnected ? idOf(el) : null;
+        if (id) void loadFiche(id, prio, true);
+      };
+      onScreen.forEach((el) => charge(el, P.VISIBLE));
+      croisees.forEach((el) => charge(el, P.NEAR));
+      croisees.forEach((el) => near.unobserve(el));
+      croisees.clear();
+    }, VISIBLE_MS);
+  });
+
   /* À moins d'un écran (au-dessus et au-dessous). */
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
+        if (barreTenue()) {
+          if (e.isIntersecting) croisees.add(e.target);
+          else croisees.delete(e.target);
+          continue;
+        }
         if (!e.isIntersecting || paused?.()) continue;
         const id = idOf(e.target);
         if (id) void loadFiche(id, P.NEAR, true);
@@ -188,6 +216,8 @@ export function watchCards(root: Element, { selector, idOf, intents = true, paus
   }
 
   return () => {
+    lache();
+    window.clearTimeout(laches);
     visible.disconnect();
     near.disconnect();
     mo.disconnect();

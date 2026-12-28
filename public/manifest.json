@@ -3,7 +3,8 @@
   "background_color": "#141519",
   "display": "standalone",
   "scope": "/",
-  "start_url": "/",
+  "id": "/",
+  "start_url": "/en",
   "name": "AniScroll",
   "short_name": "AniScroll",
   "description": "Watch and Read your favorite Anime/Manga in one single app",
@@ -12,13 +13,19 @@
       "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/logo.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

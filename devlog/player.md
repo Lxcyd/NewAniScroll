@@ -6,6 +6,506 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 28/12/2026 - Lumières d'ambiance : exactement les couleurs de la vidéo
+
+- Le bleu du ciel différait (Luc) : vidéo (124, 203, 237), lumière (97, 202, 235). Sur un écran annoncé P3, le tampon du moteur
+  reçoit la vidéo en sRGB mais se déclare `display-p3` : la conversion d'affichage sature la lumière. `ambilightEngine.ts` force
+  `ctxOptions.colorSpace = "srgb"` ; le moteur copié n'est pas modifié.
+- **Piège** : le rendu logiciel de Chrome headless ignore l'espace de couleur en WebGL, le défaut n'y paraît pas. Mesurer sur la
+  vraie carte (`--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist`) avec `color-gamut: p3` émulé :
+  (94, 206, 241) avant, (124, 203, 237) après.
+
+## 2026-12-27 (2) — Télé : la vidéo n'attend plus le logo, sous-titres sur fond noir
+
+- **Logo** (`intro`, tele.js) : 2,5 s au moins + 0,7 s d'ouverture, alors que la vidéo jouait déjà dessous. Banc : parti 2 967 ms
+  après la première image. Il s'efface maintenant dès que `currentTime` avance (`playing` arrive trop tôt sur Chromecast).
+  Barres de lumière et volets supprimés. Choix de Luc parmi 30 essais : la vague, immobile une fois arrivée. Vidéo chargée mais en pause : 0,8 s.
+- **Sous-titre sur du noir dans la petite télé** : `Repliques` suivait l'heure de la télé sans regarder si l'aperçu avait une image.
+  Frembed n'a que du 1080p, l'aperçu arrive en retard. `Direct` prévient (`onImage`) ; image fixe : les sous-titres restent.
+- **Page télé par code** : hls.js affichait la piste « Forced » de Frembed par-dessus les nôtres. `renderTextTracksNatively: false`.
+- **Départ de la télé lent** (Frieren ép. 1, Ansembed, page télé sur le même PC) : la vidéo d'ici, en pause, continuait à remplir 170 s
+  d'avance et prenait la connexion ; le 1er morceau (10 Mo) de la télé arrivait 11 s plus tard, contre 1,3 s seul. `stopLoad` dès la
+  connexion, `startLoad` à l'arrêt (UniversalPlayer).
+- Bancs : `vite` (page.mjs), `apercu` (tele.mjs), rouges avant.
+
+## 2026-12-27 — Télé : télécommande liée au compte
+
+- **Un iPhone ne peut pas lancer un Chromecast** (aucun navigateur iOS n'a le SDK), mais il peut le commander : la télé entre
+  elle-même dans la pièce du compte (`Compte`, worker-tele/src/index.js) et y reste quand l'ordinateur s'en va.
+- **Jeton** `salon.role.finit.signature` (`lib/tele/jeton.ts`), 24 h, gardé sur l'appareil : un appel Vercel par jour. Il passe dans le
+  sous-protocole du WebSocket, jamais dans l'adresse. Le salon change quand toutes les sessions sont fermées.
+- **Chaque appareil connecté garde une ligne endormie** vers la pièce de son compte ; la télé qui arrive s'y annonce. Elle dort chez
+  Cloudflare (hibernation), donc ne coûte que sa connexion.
+- **Plus de son après une diffusion (27/12)** : la lecture auto coupe le son, lance, puis le rend. Pendant une diffusion, la page remettait
+  la vidéo en pause entre les deux : muette pour de bon, et ce muet pouvait être retenu comme un choix. Elle n'essaie plus rien tant
+  qu'une télé est là, et tout départ raté rend le son. Scénario `son`.
+  Ça n'a pas suffi chez Luc (pas reproduit chez moi) : à l'arrêt, le lecteur rend le son quoi qu'il arrive. Ne pas en excepter
+  une télé muette : la page télé dans un onglet jamais cliqué l'est d'office, et c'est le cas de Luc.
+- **La vraie cause (27/12, reproduite)** : la page télé dans un onglet caché, jamais cliqué. Chrome n'y charge pas une vidéo sonore ; la page
+  annonçait l'épisode, jamais son état, et le téléphone attendait cet état (`prete`). Il se montre maintenant à l'annonce, et la
+  page dit `bloque` : on demande le clic. Le banc avait une vidéo **sans son**, que Chrome lance toujours : scénario `cachee`.
+- **Toujours pas de barre (27/12)** : la vraie chaîne, avec un compte d'essai sur dev, marche. Restait l'ancien code gardé en mémoire (onglet de
+  la télé, app iOS). Les deux se rechargent maintenant seuls (`aJour`, tele.js ; `versionNeuve.ts`). Un refus passager coupait aussi
+  la liaison six heures (`RIEN_MS`), et le mode « par cet ordinateur » n'entrait jamais dans la pièce.
+- **Oublié au premier envoi : la télé jointe par code** (Luc, « sur mon tel pas de télécommande »). `pieceDuCompte` (tele.js) sert aux deux.
+- Un épisode demandé par un téléphone passe par `pm.load` : Google et l'ordinateur le voient comme un envoi normal.
+- **Google ferme la page quand le dernier ordinateur se déconnecte** (`stop(11)`, non documenté) : remplacé tant qu'un compte est là.
+- **Un seul saut pour des appuis rapprochés** (`SAUT_MS`) : deux sauts de suite bloquaient la vieille clé deux fois.
+- `TELE_SECRET` et `NEXT_PUBLIC_CAST_APP_ID` : dev seulement. Sans eux, rien ne change en prod.
+
+## 2026-12-26 (5) — Télé : notre lecteur HLS, sauts plus courts, réglages en plus
+
+- **hls.js remplace le lecteur de Google** sur notre récepteur (`branche`, tele.js). Google croit à un simple fichier
+  (`/flux.mp4`) ; quand il pose cette adresse sur `<video>`, on y branche hls.js. `customData.moteur: "google"` rend l'ancien.
+- **Mesures, Chromecast 2** (`tools/tele/chrono.mjs`). Saut de ±5 s : 4 à 8 s avec Google, 2 à 4 s avec hls.js. Le reste est le
+  décodeur de la clé : 1,3 à 2,4 s même quand tout est déjà chargé, image clé ou non. Inutile d'optimiser le réseau davantage.
+- **Départ** : Ansembed et Vidmoly comme avant (4 à 4,5 s), Frembed environ 2 s de plus. `progressive` a gagné 1,5 s sur les
+  .ts ; `calme` limite l'avance à 7 s pendant les 3,5 premières secondes, car préparer la suite fige l'image.
+- `progressive` fausse l'estimation du débit et passait en 480p : la qualité haute est tenue, l'automatique revient si ça fige.
+- **Le saut va droit à notre page** (`va`) : par Google il commençait 0,5 à 0,9 s plus tard. L'aperçu envoie en plus une
+  petite image (moins de 31 Ko : le SDK refuse au-delà de 32, sans le dire).
+- **Position perdue** : le site lisait l'heure de Google, parfois bloquée au départ. Une seule heure maintenant, celle de notre
+  page (`placee`, chromecast.ts).
+- **Sous-titres en double** : hls.js affichait la piste « Forced » du flux dans l'aperçu.
+- **Megaplay absent depuis une VF** : le panneau ne demandait que la liste VF.
+
+## 2026-12-26 — Lecteurs préférés et interdits
+
+- `aniscroll:lecteurs` `{auto, ordre, interdits}` remplace `preferred_server`, repris une fois en première priorité.
+- **La langue d'abord**, puis l'ordre choisi, puis la vitesse mesurée. Un ordre choisi passe avant « celui qui a marché ».
+- **Interdit** : ni ouvert, ni préparé, ni sondé, ni montré, sauf en dernier recours (Luc) quand plus rien ne marche.
+- La règle existe toujours en trois copies (`langPref.ts`, deux fois `earlySource.ts`) : `check-choix-lecteur.ts` vérifie
+  qu'elles donnent la même réponse.
+
+## 2026-12-26 (4) — Pause en quittant l'onglet, plus de glissement pour avancer
+
+- **Glisser de côté ne fait plus rien** (Luc). Le blocage de Vidstack reste (`cote || pinch`) : sans lui, son propre geste revient.
+- **« Pause quand tu quittes l'onglet »**, éteint d'office. Rien en image dans l'image ni dans un groupe. Allumé, il coupe
+  l'image dans l'image automatique : les deux se contredisent.
+
+## 2026-12-26 (3) — Télé : sous-titres, aperçu synchronisé, position gardée, écran de pause
+
+Mesuré sur le Chromecast 2 de Luc, depuis le vrai site.
+
+- **Frembed repartait à 0:01 quand on y passait en cours d'épisode** : choisir la piste son après le départ relance tout,
+  et la télé oubliait la position. La playlist ne garde plus que la bonne langue (`unePiste`, tele.js), rien à choisir ensuite.
+- **Position** : la page de lecture réécrivait celle de sa propre vidéo, en pause (`UniversalPlayer`, `surLaTele`). Et la
+  télé annonce 0 tant que la vidéo n'est pas placée : la barre y tombait (`attendue`, chromecast.ts).
+- **Sous-titres** : fichier rechargé seulement si la piste change ; un réglage de taille se voit en 0,07 à 0,14 s.
+  Megaplay ne dit pas la langue de ses pistes, elle est déduite du nom. Forced = 7 lignes, les panneaux.
+- **Aperçu** : message `heure` de la télé, chaque seconde et à chaque départ ou arrêt. Écart médian 0,06 à 0,15 s, pire 0,28 s.
+- **Anizone par l'ordinateur** : Chrome envoie la vidéo d'origine si nos sous-titres sont coupés (VF). Avec eux, il refilme
+  la page : environ 1 Mbit/s, saccadé (mesuré sans carte graphique). Un serveur à nous est écarté : bloqué, et environ 1 Go par épisode.
+- **Megaplay** : son hébergeur refuse souvent nos demandes (429, 5 morceaux sur 6 au pire). En cours d'épisode, il peut échouer ou
+  rester en chargement. **Pas réglé.**
+
+## 2026-12-26 (2) — Télé : vidéo cachée au changement de lecteur, barre du site, 17 s ramenées à 5
+
+Mesuré sur le Chromecast 2 (2015) de Luc avec [chrono.mjs](../tools/tele/chrono.mjs).
+
+- **Vidéo cachée par l'accueil** : Google annonce la fin de l'ANCIEN épisode (`MEDIA_FINISHED`) pendant que le nouveau
+  arrive, et la page remettait l'accueil. Les chargements sont comptés ; une vidéo qui avance n'est jamais cachée.
+- **Lenteur** : avec Shaka, cette clé met 4 à 5 s à convertir chaque morceau `.ts` en 1080p, et ignore le débit de départ.
+  L'ancien lecteur HLS de Google (`useShakaForHls = false`, sauf appareils Android) : ansembed 12 à 19 s → 4,3 à 5,1 s en
+  1080p (2,6 s en 480p), vidmoly > 30 s → 3,4 à 6 s, frembed 5 → 1,3 à 2,7 s, megaplay échec → 2,6 s. Ces durées vont
+  jusqu'au « lit » de la télé ; l'image bouge parfois 1 à 3 s après (frembed). **Google retirera ce lecteur un jour.**
+- Départ en HD ; en 480p seulement si l'image s'est figée depuis moins d'un jour (`figee`) : le 480p durait 40 s.
+- Tenue, ansembed, 2 min : 1080p sans coupure pendant 110 s, puis 480p. Certains morceaux mettent 15 à 20 s à arriver
+  sur la clé (1 à 2 s depuis le PC, même réseau) : c'est la clé ou son Wi-Fi. L'avance est alors tombée à 2 s.
+- **Megaplay** annonce du H.264 5.0, refusé sans essai : la page annonce 4.1. Son hébergeur limite notre relais (429) :
+  un saut peut échouer, le site passe alors à un autre lecteur.
+- **Anizone : impossible en direct ici.** Pas de lecteur HLS intégré, et le CORS est réservé à anizone.to.
+- vidmoly : son serveur a mis 15 s à répondre une fois ; il passe après frembed parmi les remplaçants.
+- L'attente de 2,5 s à la connexion ne vaut plus que pour Anizone ; un lecteur survolé dans le panneau est préparé.
+- Piège : essai lancé 1 s après une mise en ligne = ancien HTML + nouveau script, tout échoue. D'où `?v=` dans
+  `index.html`, **à augmenter à chaque changement de tele.js ou tele.css**.
+
+## 2026-12-26 — Télé : démarrage plus rapide, Chromecast depuis l'iPhone, récepteur à nous préparé
+
+Luc : belle image en direct, mais la vidéo met longtemps à partir ; Frembed et Anizone ne marchent plus.
+
+- **Démarrage** : la source se cherche dès l'ouverture de la fenêtre (`prepareFlux`), les lecteurs absents de la carte
+  passent en dernier, et une télé sans aucune réponse est abandonnée après 12 s au lieu de 25 (une seule fois par
+  séance : au-delà, c'est peut-être elle qui est lente). Durées dans le panneau Lecteur, hors prod.
+- **Frembed** : 403 pour le lecteur de Google ET pour notre Worker, 200 pour tv.aniscroll.com. En direct, il lui faut
+  donc notre récepteur (5 $, une fois). Ses morceaux sont en fMP4 : `Media.fmp4` le dit au Chromecast, on annonçait du TS.
+- **Anizone** : réservé à anizone.to par le CORS, refusé au Worker. Notre récepteur dit s'il lit le HLS seul (`sait`) ;
+  si oui, la playlist part en `video/mp4`, droit dans la balise. **À essayer sur la vraie télé.**
+- **Mode ordinateur** : en y passant, `endCurrentSession(true)` pouvait couper l'image qui venait de prendre la place ;
+  c'est maintenant `false` (`quitte`). Soupçon, pas preuve : s'il échoue encore chez Luc, le retirer.
+- **Récepteur** (`tele.js`) : Shaka, 30 s d'avance, premier débit = celui tenu la dernière fois. **Pas encore déployé** :
+  attend `NEXT_PUBLIC_CAST_APP_ID`, sur dev d'abord (non publié, il n'est visible que des appareils de test).
+- **iPhone** (`lib/tele/iphone.ts`) : aucun navigateur d'iOS ne sait diffuser vers un Chromecast. L'app Web Video Cast
+  prend l'adresse (`wvc-x-callback://open`). **Jamais essayé sur un vrai iPhone.** Relais privé iCloud : les jetons
+  d'ansembed et vidmoly sont liés à l'adresse IP, donc refus possible.
+- Bancs : `sourde`, `iphone` dans `tele.mjs` ; présentation et débit dans `page.mjs`.
+
+## 2026-12-25 (nuit, 2) — Chromecast : l'envoi direct devient la règle
+
+Luc : « ça lag énormément, un peu pixelisé », avec tous les lecteurs.
+
+- **Défaut trouvé** : une fois en mode « par cet ordinateur » (Anizone, Frembed), choisir Ansembed ou Vidmoly y
+  restait. Tout passait donc par l'image filmée de Chrome (Chromium : 5 Mbit/s et 30 images/s au plus, tampon très
+  court). Ces lecteurs repassent maintenant en direct (`repasseDirect`), Chrome redemandant l'appareil une fois.
+- Depuis Anizone ou Frembed, un lecteur direct de la même langue part d'abord. L'ordinateur ne se propose seul que si
+  la carte n'en a aucun (`sansDirect`), ou s'ils ont tous échoué.
+- **Bascule de Chrome** (« media remoting ») : quand la vidéo remplit la page, il envoie le fichier d'origine, sans la
+  page donc sans nos sous-titres. `disableRemotePlayback` l'interdit quand nous en dessinons, sinon elle est permise.
+- La page télé envoie une `mesure` toutes les 5 s (images perdues, fichier d'origine ou non), lue dans le panneau
+  Lecteur. Elle compte ce que l'ordinateur perd, **pas** ce que la télé perd.
+- **Pas encore vérifié sur la vraie télé** : si l'envoi direct saccade aussi, limiter à 720p.
+- Bancs : `ordi` (retour en direct, liste refermée), `sanshls` (Frembed part en direct), `parcours` (bascule).
+
+## 2026-12-25 (nuit) — La télécommande attend une preuve de la télé
+
+- Elle s'affichait dès la liaison ouverte (`via`) : télé qui refuse, télé éteinte retrouvée après un rechargement,
+  télé reliée sans rien lire. Elle attend maintenant `prete` (état PLAYING ou PAUSED du Chromecast, premier message de
+  lecture de la page télé, `play()` abouti en AirPlay).
+- `loadMedia` de Google aboutit avant que la télé lise : `charge` attend son état, 25 s au plus. Deux silences, ou
+  plus de lecteur : liaison coupée, message, la vidéo repart ici.
+- Télé partie : 5 s de grâce, puis la télécommande s'efface et revient avec elle. Page rechargée : 20 s pour répondre.
+- **Piège** : Chrome mis à jour mais jamais refermé tourne encore sur l'ancienne version (`readlink /proc/PID/exe` dit
+  « deleted »). C'est ce qui cachait encore Anizone à Luc.
+- **Télé éteinte, Chromecast allumé** (vu chez Luc, 25/12) : l'envoi par l'ordinateur atteint bien l'appareil, qui dit
+  lire. Son état ne contient ni `isActiveInput` ni `isStandBy` télé éteinte ; à relire télé allumée. La Presentation
+  API, elle, ne donne rien sur l'appareil. `getActiveInputState()` n'existe que pour l'envoi direct.
+- Bancs : `preuve`, `refus`, `silence`, `eteinte` dans `tele.mjs`.
+
+## 2026-12-25 — Anizone « disparu », et le lecteur de la télé se choisit
+
+Luc : aucun Anizone pour Overgeared, et très peu sur tout le site.
+
+- **Rien n'avait disparu** : anizone ne se lit qu'en HLS natif, que Chrome a depuis la version 142. Le Chrome du PC
+  de Luc est en 140 : `lisibleIci` y retirait tous les chips sans un mot (Firefox aussi). La carte, le CDN et le robot
+  allaient bien. Reste à confirmer par Luc, Chrome mis à jour.
+- Un chip gris qui expliquait a été essayé puis **retiré par Luc** : on ne montre pas ce que le navigateur ne lit pas.
+  Reste la correction : `pickServerForLangs` et l'ouverture de la page prenaient encore anizone en premier choix sur
+  ces navigateurs, pour le voir échouer.
+- **Panneau Lecteur** (`components/tele/LecteurTele.tsx`) : Multi, VOSTFR, VF, d'après `chargeDispo`. Un choix qui
+  échoue revient au précédent, à la même seconde ; un choix réussi est gardé aux épisodes suivants (`Media.voulu`).
+- **Anizone sur tv.aniscroll.com et AirPlay** : playlist à une langue (`masterUnePiste`), .ass converti en VTT par
+  `/st.vtt` (effets de style perdus). La page annonce si elle lit le HLS (`sait`) ; LG d'avant webOS 4 : non.
+  Vu avec Chrome 159 sur un vrai épisode ; `tools/tele/page.mjs`, scénario `anizone`, `RESEAU=1`.
+- **« Par cet ordinateur »** (`lib/tele/ordinateur.ts`, Presentation API) : Chrome ouvre notre page télé hors écran et
+  l'envoie au Chromecast, seul moyen d'y lire frembed et anizone sans compte Google. Une seule entrée « Chromecast » : `parOrdinateur`
+  choisit la voie. Lu dans Chromium 159 : une page https ordinaire est acceptée, le son est capturé et la lecture part
+  sans appui (`presentation_receiver`). **Jamais vu sur un vrai Chromecast** : à retirer s'il échoue chez Luc.
+
+## 2026-12-25 — La diffusion sur télé, refaite
+
+**Cause** : `requestCast` ouvrait une séance Chromecast et s'arrêtait là. Aucun `loadMedia` dans le dépôt : la télé
+restait sur l'écran de Google.
+
+- `lib/tele/` : un état hors de React, trois transports à la même interface (`chromecast.ts`, `code.ts`,
+  `airplay.ts`), `seance.ts` au-dessus. `source.ts` choisit un lecteur que la télé sait lire (champ `tele` de `lib/lecteurs.json`), même langue.
+- **frembed refuse le lecteur de Google** (403 si Origin ou Referer = www.gstatic.com) et accepte tv.aniscroll.com ;
+  anizone n'accepte que son site. Mesures : `tools/tele/mesure.py`.
+- `worker-tele/` : tv.aniscroll.com, voir son README.
+- Le SDK de Google ne se charge que dans le lecteur, ou si une séance était ouverte (`aniscroll.tele.active`).
+- La télé tait son heure tant qu'elle n'est pas à la seconde de départ : sinon 0:00 partait dans la progression.
+- Bancs : `tools/browser-check/tele.mjs` (faux Chromecast), `tools/tele/relais.mjs`, `page.mjs`, `airplay.mjs`.
+  **Rien n'a été essayé sur une vraie télé, un vrai Chromecast ni un appareil Apple.**
+- AirPlay : les sous-titres sont glissés dans la playlist par le Worker (`/airplay.m3u8`), calés par `X-TIMESTAMP-MAP`.
+- La souris de la carte réduite s'écoute sur la fenêtre : rapide, elle sort de la carte avant le premier mouvement.
+
+## 25/12/2026 : une panne ne vide plus la base, et le catalogue se revérifie seul
+
+Luc : « un épisode sur cent, c'est logique ; cent d'un coup, là ça devient bizarre ».
+
+- **`tools/sondes/credible.mjs`**, pour la veille, les copies et anizone : ce qui marchait n'est retiré
+  qu'au second échec, 6 h après le premier. Si 20 épisodes d'au moins 5 animés tombent et que cela fait
+  plus de 15 % des contrôles des 3 derniers jours, rien n'est retiré : un ticket (`alerte.mjs`), un rappel
+  à 3 jours. Doutes en base (`doutes_lecteurs`), donc communs à toutes les machines.
+- **Page vide ou amputée de moitié** chez anime-sama / voir-anime : même règle, la ligne est gardée.
+- **anizone** n'était jamais relu : `seed.mjs` relit les épisodes de plus de 20 jours, 220 par passage.
+- **Durées megaplay et frembed à l'arrêt** : elles n'étaient lues qu'en contrôlant un lecteur, et le
+  premier tour était fini. Un lecteur vérifié sans durée redevient « dû » ; une durée megaplay de plus de
+  30 jours est relue. File du CDN pleine : on attend au lieu de reporter.
+- **vidmoly n'était pas en panne** : ses liens avaient été contrôlés juste avant l'ajout des durées et
+  reviennent tous les 14 jours.
+- **Échéances étalées** (20 à 40 jours) : rempli en une nuit, tout redevenait dû la même nuit.
+- **Un tour complet par jour** au lieu de douze : chacun relisait `ep_hosts` en entier pour rien.
+- Contrôle : `tools/checks/check-credible.mjs`.
+
+## 19/12/2026 (nuit) : une VOSTFR de frembed affichée en « VF » (Ragna Crimson)
+
+Luc : ép. 3 en VF, son japonais. Le fichier n'a qu'une piste son sans langue, l'API l'étiquette
+« Premium » tout court, et une étiquette muette se lisait « français ».
+
+- Règle (`lib/watch/frembedAudio.js`) : piste UNIQUE de langue inconnue + sous-titres français
+  complets + pas de « VF » dans le nom = VOSTFR. Test : `tools/checks/check-frembed-audio.ts`.
+- Passée sur les 26 043 réponses de `frembed_ep` : 14 épisodes corrigés, tous de Ragna Crimson ; les
+  203 vraies VF à piste inconnue s'appellent « Premium VF » et n'ont pas de sous-titres.
+- **Piège** : la carte relit les lignes SANS l'étiquette. Garde côté VF seulement, sinon ~120 titres
+  VO à piste muette disparaissaient.
+- Clé `src:v15f3`. La prod garde l'ancienne règle jusqu'à la prochaine release.
+
+## 19/12/2026 (soir) : série terminée à 0, vidéo prête à la position gardée
+
+- **Série terminée = départ à 0** (Luc), sauf « En revisionnage ». Règle dans `getResumeTime`
+  (lib/watch/progress.ts) ; les ids viennent de `aniscroll.finies`, tenue par lib/list/finies.ts
+  (liste locale puis copie AniList) ; le script du `<head>` lit la même clé. La séance en cours
+  garde sa place : épisode déjà lu dans la page (position du lecteur, pas celle de la base, qui
+  n'est réécrite qu'après une minute) ou position de moins de 30 min. Rien n'est effacé.
+- **Pourquoi une reprise était lente** (mesuré sur dev, 0 contre 300 s) :
+  - clic rapide : le lecteur demandait le segment, la chaîne le redemandait 4 ms après, deux
+    téléchargements se partageaient le débit (une fois 10,4 s). `chezLecteur` (segmentPreload) :
+    ce que le lecteur télécharge n'est plus demandé à côté ;
+  - épisode suivant, flux direct (frembed, megaplay, anizone), à 0 comme en reprise : `hlsData`
+    survit un rendu au changement d'épisode, le lecteur du 10 se montait avec le flux du 9 et
+    JETAIT la vidéo cachée du 10, prête. `hlsCleRef` dit à qui est le flux ;
+  - `prendsVideo` rend la même vidéo si React rejoue le premier rendu (sinon 300 s → 0) ;
+  - position arrivée après coup (connexion) : la chaîne se refait sur `cloudPullDone` ;
+  - anizone : le son part en parallèle aussi en reprise (Chrome lit 00000 et 00001 d'abord).
+  Non corrigé, car sans effet mesuré : segment demandé dès la playlist devinée (elle arrive en
+  même temps que le master) ; déplacer une vidéo cachée au lieu de la refaire.
+- **Affiches grises (admin)** : retirées le jour même à la demande de Luc (code du commit b874ab12).
+- Pilotes : `lecture-regles.mjs` (13 cas), `REPRISE=` dans `clic-video.mjs`.
+
+## 15/12/2026 (soir) : étage 5, la chauffe du site au survol — plan lecture rapide
+
+Plan complet : [docs/LECTURE-RAPIDE-PLAN.md](../docs/LECTURE-RAPIDE-PLAN.md) (règle n°1 :
+aucune perte de qualité ; on respecte les limites des hôtes).
+
+- **Étage 4 avec lecteur imposé** : `?server=<id>` (point 0 du choix de la page) impose le
+  lecteur pour ce chargement sans rien épingler. Étapes relues dans le minutage réseau
+  (tampon de `performance` porté à 3000 entrées, la vraie page le remplissait). Vraie page :
+  ~1,2 s perdues entre l'adresse reçue et le début du chargement du lecteur (frembed,
+  vidmoly, megaplay) ; anizone y va plus vite que l'étage 3 grâce au script du `<head>`.
+- **Étage 5** (lib/lab/etage5.ts) = étage 3 + ce que la fiche fait déjà, lancé au SURVOL
+  (80 ms) ou à l'appui : `warmChain([lecteur], { plein })` (carte et /source en course,
+  extraction, manifestes et 1er segment en mémoire, `<video>` cachée + instance hls.js) ;
+  au clic, BancVidstack la reprend comme UniversalPlayer (`prendsVideo`, `donneHls`,
+  `rejoue`). Une chauffe à la fois ; sortie sans clic → jetée après 1,5 s. Le site avait
+  déjà `testBandwidth: false`, `startFragPrefetch`, progressif pour megaplay/vidmoly/ansembed.
+- **Phase 0 (pilote CDP : DNS, connexion, TLS, attente, téléchargement, protocole)** :
+  - frembed : 1er segment **15,5 Mo** en 1080p, réponse en 66-125 ms puis ~11 Mo/s :
+    c'est du DÉBIT, pas un serveur lent. fMP4 d'un bloc : pas de décodage progressif.
+  - **/source à froid : 0,7 à 2,0 s** (frembed, megaplay), dont `app;dur=223` : le reste est
+    le trajet Cloudflare → Vercel (fonction à `dub1`, Dublin) et les démarrages à froid.
+  - ansembed : CDN vmpx en **HTTP/1.1** (connexion + TLS ~170 ms à chaque nouvelle) ;
+    l'étage 3 y ouvrait deux connexions pour le même master.
+  - anizone : h3, rapide ; Chrome natif attend le **2e segment** (son et image) avant la
+    1re image, et une requête en vol ne se partage pas (00000.ts téléchargé deux fois si
+    préchargé en même temps que la vidéo cachée).
+- **Mesures (1re image en ms depuis le clic, épisodes jamais ouverts)** :
+
+  | lecteur | ét. 3 | ét. 5 clic sec | ét. 5 survol 300 ms | ét. 5 survol 1 s |
+  | --- | --: | --: | --: | --: |
+  | frembed | 2744-4564 | 2661 | 1541 | **860** |
+  | megaplay | 2121-2612 | 1855 | **1057** | 1221 (/source 1,1 s) |
+  | ansembed | 1458-2230 | 2298 | 1406 | **918** |
+  | anizone | 1708-1775 | 1829 | 1227-1629 | — |
+
+  Qualité 1080p partout, sauf anizone : 720p ou 1080p selon `natifHaut()`, qui lit
+  `navigator.connection.downlink` une fois par page — estimation grossière en début de page
+  (même machine : 720p puis 1080p). Défaut du SITE, à trancher par Luc.
+- **Ce qui reste** : /source à froid (0,7-2 s) domine dès que le survol est court → phase 3
+  (plus d'adresses dans la carte, /source au plus près). Puis la chaîne après /source :
+  ansembed 0,6 s (extraction + HTTP/1.1), megaplay 0,85 s (Worker). frembed : le segment
+  de 15 Mo ne se raccourcit pas sans baisser la qualité ; seul un survol plus long l'absorbe.
+  Vu une fois : ~390 ms de fil principal bloqué entre « flux prêt » et la reprise (frembed).
+
+## 15/12/2026 : banc de lecture par étages, du clic à la 1re image sans la fiche
+
+- **Le banc** : `/fr/lab/lecture` (liste de 15 animes, un bouton par lecteur) puis
+  `/fr/lab/lecture/voir` (une `<video>` nue). Le clic lance la résolution puis change de page
+  par le routeur. Étage 0 = `/source` + hls.js d'usine ; 1 = + carte (`/availability`) ;
+  2 = + `configHls` et plancher 720p. Code isolé dans lib/lab/bancLecture.ts, rien du site ne
+  l'importe. Pilote : `node tools/browser-check/banc-lecture.mjs <etage> <id:ep:lecteur>...`
+  (ferme la fenêtre du changelog, attend l'hydratation, sinon le clic tombe dans le vide).
+- **Mesures (dev, profil neuf, épisodes jamais ouverts, 1re image en ms depuis le clic)** :
+
+  | lecteur | ét. 0 | ét. 1 | ét. 2 |
+  | --- | --: | --: | --: |
+  | anizone-vo | 2663 | 1667 | 1751 |
+  | frembed-vo | 3333 | 4815 | 4316 |
+  | vidmoly-vo | 2604 | 1841 | 2688 |
+  | ansembed-vo | 3423 | 3033 | 2872 |
+  | megaplay | 2369 | 1844 | 2326 |
+
+- **Ce qui coûte, dans l'ordre** :
+  1. **`/api/v2/source`** : 0,5 à 1,3 s à chaque clic quand la carte n'a pas l'adresse
+     (frembed, ansembed, megaplay : adresses à jeton). La carte coûte 0,3 à 0,5 s et
+     l'évite pour anizone et vidmoly. Le banc enchaîne carte puis `/source` ; le site les
+     fait courir ensemble (`ouCarte`).
+  2. **Premier segment** : frembed 1,6 à 2,5 s (gros `00001.m4s`, la vidéo attend sa fin),
+     ansembed 1,3 à 1,7 s, vidmoly 0,8 à 1,7 s en 1080p, megaplay 0,8 s par le Worker,
+     anizone 0,4 à 0,6 s.
+  3. **anizone natif** : Chrome enchaîne playlist vidéo → segment vidéo → playlist son →
+     segment son, un à la fois (~1,3 s). Les tirer ensemble au clic (`prechargeNatif`) devrait
+     en rendre la moitié.
+  4. Extraction vidmoly/ansembed : page d'embed 0,2 à 0,27 s ; le master et la playlist de
+     niveau partent DEUX fois en parallèle (extracteur + hls.js), sans coût en temps.
+  5. Négligeables : changement de page 25 à 65 ms ; hls.js chargé en parallèle.
+- **`configHls` (étage 2) ne change rien de net** : le départ en qualité max prend le
+  segment 1080p de vidmoly (1,7 s contre 0,77 s en `_l` à l'étage 0). C'est le choix de Luc
+  (qualité d'abord).
+- **Étage 3 (Vidstack nu)** : anizone 2161, frembed 3569, vidmoly 1579, megaplay 2197 ms. Le
+  moteur du lecteur n'ajoute rien de mesurable.
+- **Étage 4 (vraie page, lecteur choisi par le site, VF sur profil neuf)** : 1623 à 3821 ms à
+  froid. Un clic y lance **8 `/source`** (anizone, frembed, ansembed, megaplay, VF et VO)
+  pour les chips, plus `runtimes` (0,6 s) et `preview` (0,67 s). Un essai (Spy x Family) sans
+  image en 30 s ; rejoué, 1472 ms : l'observateur suit maintenant toutes les `<video>` du
+  lecteur, en cas de bascule.
+- **Le cache faussait tout** (Luc : 8 s puis 200 ms sur le même épisode, Ctrl+Maj+R
+  compris). Le cache HTTP de Chrome est partitionné par site : `Clear-Site-Data: "cache"`
+  ne vide que notre origine, laisse les fichiers des CDN, et bloque la page plusieurs
+  secondes. Essayé puis retiré. À la place : hls.js du banc passe par `FetchLoader` en
+  `no-store`, `/source` et la carte aussi (case « vidéo à froid ») ; retour sur la liste =
+  rechargement (mémoire JS) + caches d'API du service worker + mémoires de lecture (débit,
+  classement, dernier lecteur, échecs). Le natif (anizone) et l'étage 4 échappent à la page :
+  le pilote CDP fait `Network.clearBrowserCache` avant chaque essai. Reste, inévitable : le
+  CDN de l'hôte et le bord de Vercel ont l'épisode chaud au second passage (971 contre
+  2385 ms sur frembed), et Chrome réutilise ses connexions.
+
+## 14/12/2026 (soir) : les sauts de 5 s sur anizone
+
+- **Cause** : le lecteur HLS natif de Chrome garde ~10 s d'avance et charge un fichier à la
+  fois. Au troisième appui on attend le réseau (0,8 à 1,4 s). hls.js en a 60 s ; ici le
+  CORS l'interdit et le natif ne se règle pas.
+- **`suisNatif`** (lib/watch/nativeHls.ts) : `PerformanceObserver` nomme les segments que le
+  lecteur vient de charger ; on range les 8 suivants et le précédent dans le cache HTTP
+  (`no-cors`, avec identifiants). `aniscroll:natifAvance = "0"` coupe. Rien sur Safari.
+- **Trois pièges mesurés** (`tools/browser-check/natif-saut.mjs`, `DEBIT=5`) :
+  - préchargement lancé tout de suite : à 5 Mbit/s la lecture ne partait plus. On attend que
+    le lecteur ait deux segments de chaque piste ;
+  - ligne lente : précharger ajoutait des sauts de 5 à 9 s. Un essai, et si un segment prend
+    plus de 1,6 s on s'abstient 5 min ;
+  - `fetch` opaque : `blob()` revient vide aussitôt, la fin réelle est celle que donne
+    l'observateur.
+- **Vrai lecteur, sur dev** (`PAS=5 saut-trace.mjs`, 8 sauts de chaque côté) : 20792 sans
+  77 à 1 078 ms et roue de 0,7 s ; avec 71 à 297 ms, aucune roue. Vidmoly : 113 à 366 ms.
+  Sur un épisode déjà au bord du CDN (105156), l'écart est faible.
+- **Reste** : 50 à 300 ms de décodage (une image clé tous les 5 à 10 s chez eux), et ~2 s
+  pour un clic lointain sur la barre (numéro du segment inconnu).
+
+## 14/12/2026 : les copies à l'heure, et plus d'attente inutile de /source
+
+- **Les crons marchaient, mais en retard.** GitHub lance la copie de 3 h 17 UTC entre
+  11 h 30 et 19 h 40, et `anizone-seed` 1 à 2 fois par jour au lieu de 24. Le dernier
+  épisode sorti des séries en cours n'avait une adresse prête que pour 39 titres
+  sur 49 (99 % sur les titres populaires).
+- **Option `frais`** (`anime-sama-parite.yml`) : `tools/veille-lecteurs/retards.mjs`
+  compare AniList aux copies (~6 lignes Turso par titre), puis `copie.mjs
+  --panneaux` et `--slugs` ne relisent que les retardataires. Premier rattrapage :
+  +130 épisodes, 269 requêtes Worker, 39 -> 44 sur 49.
+- **Horaires** : c'est le Worker `aniscroll-veille` qui doit lancer (`toutes` à 3 h 10,
+  `frais` toutes les 2 h, anizone toutes les 3 h). Le `schedule` GitHub reste en
+  secours et s'arrête si la copie a moins de 18 h (`deja-fait.mjs`, qui lit « (toutes) »
+  dans le `run-name`).
+- **~40 000 liens anime-sama sur 61 552 jamais contrôlés** : vingt machines demandaient
+  `lien.php` ensemble par le même Worker et se faisaient refuser. Seul, sans se
+  presser : 40 sur 40. D'où `tools/anime-sama/apprendre.mjs` (2 800 par nuit, populaires
+  d'abord, arrêt après 5 refus). La copie n'en demande plus que 10 par machine.
+- **`ouCarte`** (`sourcePrefetch.ts`) : /source (0,8 à 2 s) partait si la carte tardait de
+  150 ms, et on attendait sa réponse même quand la carte arrivait avant. Le premier
+  des deux gagne. Une adresse de la carte n'est jamais rangée en mémoire : morte, elle
+  serait relue en boucle.
+- **La carte part à l'ouverture de la pop-up** (`devanceLecture`) : elle attendait toute
+  la fiche. Demandée à +27-45 ms, au lieu de +45-850 ms.
+- **Sans ordre de langues choisi (première visite)**, le classement ignorait la carte :
+  ansembed VF, anizone puis megaplay étaient attendus avec l'adresse d'un voir-anime en
+  main (20646 : 2 s perdues). Corrigé dans `candidatsDe` et la page de lecture ; et la
+  carte dit ansembed VF absent quand la fiche anime-sama copiée n'a aucune VF (39 verdicts
+  de visiteurs sur 39 d'accord ; 1 253 titres). Pas fait pour anizone : c'est l'appel à
+  /source qui fait découvrir ses titres.
+- **Lecteur par défaut inconnu de la carte** : il passe après ceux qu'elle connaît. 7593 :
+  vidéo prête à 2,5 s, page bloquée jusqu'à 3,8 s par le « non » d'ansembed.
+- **Mesure** (`clic-video.mjs`, pop-up, clic à 1 s, sans ordre de langues, titres jamais
+  ouverts, peu de cas) : 1re image 1 030 ms de médiane au départ (6 titres), 440 ms à la
+  fin (7 titres, pire cas 1,8 s). `TOUT=<fichier>` sort la chronologie complète.
+- **Essayé et retiré : deux lecteurs sûrs lancés ensemble** après 1,2 s. Aucun gain visible
+  sur 16 titres.
+- **Carte sans aucune adresse** : relue après 30 min, plus 6 h.
+
+## 12/12/2026 (fin de soiree) : la carte des lecteurs, tiree des copies nocturnes
+
+- **Le probleme** : le site ne connaissait les lecteurs que de 34 episodes
+  (`ep_hosts`, rempli par les visiteurs). Ailleurs il en ouvrait un au hasard.
+  Les copies `as_panneau`, `va_page`, `anizone_ep` savaient deja (ep. 1 du top
+  100 : 100/100).
+- **`lib/db/carteLecteurs.ts`** : `ok` / `probable` / `absent` + `sources` (la
+  reponse de /source quand elle est stable et sans jeton). Le verdict le plus
+  RECENT gagne entre copie et visiteur. Servie par `/api/v2/availability` et par le
+  rendu serveur (250 ms au plus). `aniscroll:carte = "0"` coupe cote navigateur.
+  Justesse : 32 adresses sur 32 identiques au resolveur.
+- **Deux pieges trouves par la mesure** : le client Turso envoie les nombres en
+  REELS (`'$."' || 37` cherche « 37.0 » : `CAST`) ; sans `+` ni `CROSS JOIN`,
+  9 222 lignes lues par appel au lieu de 7 (plafonds dans query-cost.mjs).
+- **Classement** : un lecteur sur passe devant un `probable` de sa langue, sauf
+  frembed (au catalogue il repond, et vite).
+- **/source ansembed lit la copie** (`lienAnsembedCopie`) avant anime-sama.
+- **anizone « pas encore copie »** repond `provisoire` : plus jamais publie absent.
+- **Embed refuse par l'hote** (404, 503 « Video Processing ») : lecteur suivant, plus
+  l'iframe. Beyond the Boundary ep. 1 restait sans image.
+- **Echecs de lecture** retenus 30 min par episode (`lib/prefs/echecsLecture.ts`).
+- **veille-lecteurs** cassee depuis le 12/12 (`DISPO_VERSION` a change de fichier).
+- **Mesures** (clic 1 s apres la pop-up, titres jamais ouverts, lots differents) :
+  avant 1,2 / 1,8 / 2,3 s et un titre sans image ; apres, 8 titres : 0,20 / 0,21 /
+  0,65 / 1,1 / 1,3 / 1,6 / 2,8 / 7,7 s (mediane 1,2 s).
+- **Piste** : quand deux lecteurs surs existent dans la langue, demander les deux
+  manifestes et garder celui qui repond le premier.
+- **Reste lent** : un fichier vidmoly peu vu met 3 a 8 s a sortir de son CDN (premier
+  acces), et anizone 1080p sur mobile 4G ~7 s (identique carte coupee).
+
+## 12/12/2026 (nuit) : video preparee plus tot, vidmoly qui repartait, anime-sama.tv
+
+- **Accueil** : « Regarder » du heros est un lien (`data-regarder`), prepare au
+  survol (80 ms) comme la fiche. Survol d'une carte >= 250 ms : adresse de source
+  et manifeste, jamais de video (`devineLecture`, 10 animes par page ;
+  `aniscroll:survolSource = "0"` coupe).
+- **Lecteurs suivants resolus en meme temps** quand l'instantane ne connait pas le
+  lecteur ; un lecteur pris par la page qui repond 503 cede sans attendre.
+- **`as_lien`** (Turso) : l'adresse derriere `lien.php`, gardee 14 j et servie meme
+  perimee si anime-sama refuse (429 pendant la copie nocturne). Semis :
+  `tools/anime-sama/semer-liens.mjs`. Accueil : 3,9-5,2 s -> 2,2-3 s a froid.
+- **`pages/_error.tsx`** : erreur cote navigateur = un rechargement, 1 fois / 5 min.
+- **vidmoly repartait ~1 s apres la premiere image**, deux causes :
+  - une source redonnee a l'identique relancait l'extraction (`embedServiRef`) ;
+  - hls.js relit `config.progressive` a chaque MORCEAU. Le couper pendant qu'un
+    segment arrive jette la fin de chaque morceau (« TS packets do not start with
+    0x47 »), puis `recoverMediaError`. Rejoue hors ligne sur le vrai segment : 0
+    erreur sans coupure, 11 avec. `coupeProgressif` attend la fin du segment.
+- **Deux hls.js a la fois** : si le lecteur se monte avant la video cachee, la fiche
+  n'en fabrique plus une seconde (`sansGardee`, lib/watch/videoGardee).
+- **anime-sama.to -> anime-sama.tv** partout (site, copie, detecteur). Le domaine
+  tourne ; reference officielle : https://anime-sama.pw/. Le Worker accepte deja
+  toute extension.
+
+## 12/12/2026 (soir) : « Regarder » de l'accueil plantait, volume a 100 % au depart
+
+- **Accueil -> « Regarder » = page d'erreur.** Pas un 404 : sans fiche en memoire,
+  `watchInstant` depose `info: null`, et la source arrive desormais avant l'info ;
+  `playerNode` lisait `info.id`. Il prend maintenant `info?.id ?? Number(aniId)`.
+- **Volume.** La restauration s'accroche par sondage (250 ms) : une video deja
+  prete partait a 1.00 pendant 115 ms (mesure, reglage a 0.3). Pose maintenant
+  dans `onProviderSetup` et avant le `play()` automatique (`volumeGarde`).
+- Verifie sur dev : accueil (Overgeared ep. 1, ansembed) et fiche (anizone),
+  0.30 du debut a la fin, image a 80 ms (clic 3 s apres la pop-up).
+
+## 2026-12-25 — Un épisode lent à cause de son serveur (compris, rien de changé)
+
+Heavy Knight 8 en VF : 0,2 à 2 Mbit/s chez `prx-de-w-3`, 50 sur Blue Box 5 (`prx-fr-t-2`), même lecteur, même
+connexion. Le 1080p en demande 3 à 6, et il n'existe que du 1080p et du 480p : avec le plancher à 720p (01/11),
+la lecture part, mais tard. Anime-sama passe parce que son lecteur peut partir en 480p.
+
+- Essayé puis **retiré le même jour** (Luc) : quitter le lecteur lent ou descendre en 480p. Le choix automatique du
+  lecteur reste tel quel ; ne rien ajouter de propre à un serveur sans le demander.
+
+## 2026-12-25 — La langue se choisit sur la fiche (Sub / VF)
+
+- **Une préférence par animé** (`lib/prefs/animeLangPref.ts`), au-dessus de l'ordre général. Le filtre est
+  DANS `getAnimeServer`, `getAnimeHost` et `getPinnedServer` : tous leurs lecteurs en héritent, et un
+  lecteur retenu dans l'autre langue ne passe plus devant.
+- **Même règle recopiée dans `earlySource`** (fonction et script du `<head>`) : la changer dans les deux.
+- **`earlyPick` n'est pas écrit** quand un animé a sa langue : l'ordre d'une série deviendrait celui de toutes.
+- **Lecteur prouvé pour un autre épisode** : la fiche prépare l'épisode suivant (peut-être sans VF, donc en Sub)
+  et on en clique un autre, qui en a une. `contreSaLangue` l'écarte.
+- **La VF par épisode** vient des copies (`lib/db/languesAnime.ts`, `/api/v2/langues`, au bord 6 h). Sinon du
+  catalogue des doublages, par animé entier : on n'écrit alors rien sur les épisodes.
+- L'ancien bouton « Sub / Dub » de la fiche ouvrait le doublage ANGLAIS de megaplay ; il est remplacé.
+
 ## 2026-11-27 — Chantier vitesse des lecteurs : progressif ansembed, prechauffage Worker repare, Workers Caching
 
 Demande de Luc : lecteurs « le plus rapides possible sans les casser », qualite inchangee (depart au
@@ -3847,3 +4347,340 @@ La regle « partir bas, monter tout de suite » (20/09) est abandonnee :
   sous 720p (niveau max si le maitre n'a pas de 720p).
 Prix accepte : premiere image plus lente sur les CDN lents (Megaplay ~1 Mb/s,
 segments Vidmoly de ~9 Mo), et risque de rechargements si la connexion ne suit pas.
+
+## 2026-12-10 — Page de lecture instantanee, lecteurs par episode en base, seed anizone
+
+- **Seed anizone** : mort a chaque passage depuis le 08/12 16:38 UTC sur une
+  ecriture Turso (`UND_ERR_SOCKET`, toujours ~242 Ko envoyes, phase `suites`).
+  L'erreur n'etait pas attrapee : un episode tuait tout le passage, toutes les
+  heures. Elle arrete maintenant la serie seule, apres une seconde tentative ;
+  brotli en qualite 9 au lieu de 11 ; taille journalisee au-dela de 150 Ko.
+- **`ep_hosts` (Turso)** : verdict des lecteurs par (anime, sub|dub, episode,
+  serveur), copie durable de `avail:v6`. Ecrit par le POST availability (seulement
+  ce qui est nouveau, une ligne inchangee 1 fois/jour), relu par le GET quand
+  Redis est vide. Une absence ne masque un chip que si < 7 jours et `ver` =
+  CACHE_VERSION. Veille nocturne bornee : tools/veille-lecteurs/veille.mjs
+  (nouveaux episodes des titres en cours + verdicts > 3 j, `--max` sondes sur
+  dev) ; workflow veille-lecteurs.yml, actif seulement une fois sur main.
+- **SSR de la page de lecture** : lit `fentry` (1 MGET) avant Turso/AniList.
+  Mesure dev : `total;dur=9` (fonction chaude), 253 a froid (connexion Redis).
+- **Clic « Regarder »** : lib/watch/watchProps.ts calcule les props des deux
+  cotes ; a l'intention, la fiche les remet au routeur (handWatchToRouter) sous
+  l'URL `/_next/data` exacte. Mesure CDP sur dev (AoT) : URL changee en 45 ms,
+  aucun `/_next/data`, lecteur dans le DOM a 513 ms (resolution de la source).
+- Precharger AVANT la fiche : non (URLs de source valables 20 min, x120 cartes).
+
+## 2026-12-10 (soir) — Video prete au clic, croix de retour
+
+Mesure CDP sur dev (clic « Regarder » depuis la fiche, Chrome sans profil,
+ordinateur) : **1re image 490-600 ms apres le clic, en 1080p**, page en ~60 ms,
+aucun « Chargement », aucun `/api/v2/source` ni segment 1 apres le clic (AoT
+16498, Koori no Jouheki S2 213805). Avant : 1,1-1,4 s.
+
+- **Segment entier precharge** (lib/watch/segmentPreload.ts) : la fiche
+  telecharge le 1er segment de la MEILLEURE variante a la position de reprise,
+  flux directs seulement (jamais le Worker) ; ordinateur des la fiche, mobile a
+  l'intention. `FragAvecMemoire` (fLoader) le sert a hls.js par morceaux
+  (512 Ko puis 1 Mo, comme le reseau) ; un clic pendant le telechargement
+  attend CELUI-LA (plafond 6 s).
+- **Purge du cache de sources** : vivait dans le nettoyage de l'effet de
+  prechauffage. Trois defauts mesures : (1) relance de l'effet = source jetee
+  et repayee a chaque visite ; (2) au clic l'adresse etait encore celle de la
+  fiche → source effacee, la lecture la redemandait ; (3) la fiche se demonte
+  et se remonte a l'ajout du slug. Effet a part sur `info.id`, purge differee
+  de 2 s, epargnee si une fiche du meme titre est montee.
+- **warmChain** : `resolveSource` sans signal. Une relance retombait sur la
+  promesse annulee (`inflight`), lisait null et declarait le lecteur MORT
+  (ansembed ecarte a tort, 212503).
+- **Fournisseur HLS de Vidstack** precharge (`HLSProviderLoader.load` sur un
+  `<video>` detache, dans preloadPlayerCode) : ~200 ms de reseau en moins.
+- Prechauffe le BON episode (`watchCta` : reprise, dernier sorti, ep 1),
+  repreparation a l'intention apres 40 s, saisons et couverture partagees.
+- **Croix** (PageCloseButton) sur la page de lecture : `history.back()`, sinon
+  la fiche. Ordinateur seulement ; la rangee d'outils du panneau des episodes
+  lui reserve sa place (`lg:pr-16`).
+- **Reste lent** : un lecteur PROXIFIE (megaplay quand ansembed est absent,
+  212503) → 1-2 s, car rien ne se precharge par le Worker (quota).
+
+### 2026-12-11 — Mobile : le lecteur suit le segment en cours de téléchargement
+- Mesure `MOBILE=1 clic-video.mjs` (téléphone émulé, 4G 9 Mbit/s, Attack on Titan) : **6,5 s** avant la 1re image. Le segment (9 Mo, 1080p) partait au toucher et `FragAvecMemoire` attendait sa fin (plafond 6 s), puis le retéléchargeait.
+- `segmentPreload.ts` garde maintenant les octets au fil de l'eau ; en mode progressif (ansembed, vidmoly, megaplay), le lecteur reçoit ceux déjà arrivés puis les suivants. **0,56 s** après correctif, un seul téléchargement du segment.
+- Canvas des emplacements de la croix soumis à Luc (A flèche dans le lecteur, B fil de retour, C coin comme la fiche, D barre du site, E actuel).
+
+### 2026-12-11 — Page de lecture à l'instant, barre retardée, bande-annonce sur place
+- La barre du haut (RouteProgress, remplace nextjs-progressbar) n'apparaît qu'après 150 ms : une page préchauffée n'en montre plus.
+- `lib/watch/watchInstant.ts` : sur `routeChangeStart` vers une page de lecture, des props sont déposées dans `router.sdc` (info en mémoire, sinon null que la page charge elle-même). Épisode non sorti laissé au serveur ; titre retiré → `/api/v2/media` 410 → `/en/removed`.
+- Survol 150 ms / appui sur un lien de lecture : le lecteur déjà retenu est résolu pour cet épisode ; la page rejoint la résolution en vol (`sourceEnVol`).
+- Mesures dev (CDP) : « Regarder » URL 38 ms, 1re image 0,64 s, barre jamais, squelette jamais ; épisode 5 de la liste (survol 0,6 s) URL 40 ms, 1re image 1,3-2 s (la résolution de source n'a pas fini pendant le survol).
+- Bande-annonce : `TrailerTile` + `TrailerVidstack` (Vidstack, fournisseur YouTube, notre StoryboardLayout). Le clic appelle `play()` (autoplay n'est lu qu'au chargement). Pas de bouton plein écran pour l'instant (le nôtre est porté par UniversalPlayer).
+
+### 2026-12-11 (soir) — anizone préchargé, chips plus tôt
+- Pourquoi Luc voyait 2-3 s là où le banc mesurait 0,6 s : son localStorage retient **anizone / anizone-vo** sur la plupart de ses titres (`aniscroll:animeHost`), et `serverPerf.t` donne 0,93 s / 1,77 s entre la pose du src et le 1er `canPlay`, contre 0,40 s pour ansembed. Anizone se lit en HLS natif (CDN verrouillé par CORS) et `warmStream` sortait tout de suite (`if (source.native) return true`) : rien n'était préchargé, ni par la fiche ni par la page.
+- Le CDN d'anizone sert tout en `max-age=31536000`, à des adresses fixes sans jeton. Un `fetch(url, { mode: "no-cors", credentials: "include" })` range la réponse opaque dans le cache HTTP, et le `<video>` natif la relit « from disk cache » (banc : 1re image 57 ms). `credentials: "include"` est obligatoire, sinon la clé de cache diffère.
+- `prechargeNatif` (lib/watch/nativeHls.ts) : playlist de la plus basse variante ≥ 720p (celle que Chrome prend) et playlist son de la langue du chip ; `00000.ts` des deux seulement si la lecture part du début (playlist opaque, durées de segment variables, clé AES inconnue). Branché sur warmStream (fiche/intention), warmClientExtract (page) et le script du `<head>`, recopié en ES5. Les deux partagent `window.__asNatifPre`, car le premier passage téléchargeait tout deux fois.
+- Flux hls.js hors vidmoly : master demandé dès la réponse de la source (`prechargeFluxActif`). Pour un flux proxifié, seuls le master et la meilleure variante (`prechargeManifeste(url, { variantes: 1 })`) sont demandés, soit les requêtes Worker que hls.js aurait faites.
+- Intention sur un lien de lecture sans lecteur retenu (accueil, Continuer, profil) : `serveurAnticipe` (lib/watch/earlySource.ts), même règle que le script du `<head>`.
+- Chips : un `absent` conclut tout de suite. La relance à 3 s relisait la réponse du cache navigateur (30 s) et tenait une place du pool ; le leurre 204 de sibnet qui la justifiait n'existe plus en GET. Sur ordinateur, les sondes n'attendent plus la 1re image (une connexion HTTP/2, vidéo sur un autre domaine) ; le téléphone et Save-Data la gardent. Le catalogue frembed est relu juste avant chaque sonde frembed.
+- Mesure dev, fiche 213805 → « Regarder » avec anizone retenu (`clic-video.mjs`, SEED_LS) : 1re image **0,67 s**, aucun segment après le clic.
+- Mesure dev, entrée directe 213805 ép. 1 sur anizone : 1re image **4,00 → 2,59 s**, sondes à 2,1 s. Le document passe de 1,86 à 0,55 s, mais c'est un démarrage à froid contre une instance chaude, pas le code.
+- Écartés après lecture : Turso en parallèle de fentry dans le SSR (le rendu mesure 104-247 ms au total, rien à gagner) ; megaplay et Worker non touchés.
+
+### 2026-12-12 — le premier lecteur ouvert est un lecteur connu pour marcher
+
+Capture de Luc, Firefly Wedding (205909) ép. 10 : frembed → Voir-Anime Vidmoly → anizone → Ansembed, trois toasts « n'a pas répondu ». Ordre de langues de Luc : VF, VO, multi. L'instantané de disponibilité (`avail:v6`) donnait les trois lecteurs VF **absents** et Ansembed VO / Vidmoly VO / megaplay présents, mais il ne servait qu'à peindre les chips, après un choix fait sans lui.
+
+- `lib/watch/dispo.ts` : clé et lecture partagées (API, rendu serveur), plus une mémoire côté navigateur (`chargeDispo`, `dispoConnue`, `retiensDispo`).
+- Rendu serveur : la clé `avail` rejoint le `mget` de fentry (aucune commande Upstash de plus ; un `get` seul sur le chemin cache mémoire). `_document` pose `window.__asDispo` avant le script du `<head>`.
+- Script du `<head>` et `serveurAnticipe` : un lecteur absent n'est jamais anticipé. Dans `earlyPick`, un présent passe devant. `earlyPick` mémorise maintenant l'ordre complet (les `-vo` venaient après le 4e).
+- Page :
+  - choix d'ouverture : préférence, souvenir et choix par langues filtrés par l'instantané ;
+  - `pickNextServer` : d'abord un confirmé, jamais un absent ;
+  - au changement d'épisode, un lecteur actif connu absent est remplacé sans être ouvert ;
+  - chips confirmés dès le montage.
+- Intention sur un lien (`watchInstant`) : charge l'instantané (400 ms max) et le partage avec la page.
+
+Mesure sur dev (même épisode, état de Luc) : Ansembed VO ouvert directement, aucune bascule, une seule résolution de source avant la première image, à 1,56 s.
+
+### 2026-12-12 (midi) — la vidéo se précharge dès l'ouverture de la fiche
+
+Constat de Luc : rien de préchargé sur la fiche, tout partait au clic. Mesuré sur dev (`clic-video.mjs`, nouveau mode `POPUP=1`, AoT 16498 ép. 1, attente 6-8 s) : **0 octet** sur megaplay et sur une reprise anizone, 4 à 7 s d'attente sur ansembed et frembed.
+
+- **Départ** : pop-up 300 ms (au lieu de 2 s + repos). Liste AniList attendue 800 ms au plus, puis épisode déduit de la progression locale (`episodeLocal`).
+- **~10 s de vidéo et la piste son à part** (frembed) depuis la reprise, master et playlists gardés (`lisManifeste`). Mémoire plafonnée à 60 Mo.
+- **Verdict aux premiers octets** (`prechargeSegmentDebut`) : attendre le segment entier faisait « douter » de frembed et chauffer ansembed en plus (9 Mo perdus).
+- **Anizone** : `prechargeVideoNative`, un `<video>` détaché à la position de reprise. Piège : en natif, `buffered` annonce tout l'épisode dès les métadonnées ; se fier à `readyState` + `currentTime`. Meilleure variante seule si `downlink` ≥ 8 Mbit/s (`natifHaut`), retour au master complet après deux calages.
+- **Megaplay** : master, variante et un segment par le Worker, pour le lecteur retenu seulement. Clé mémoire = le paramètre `url`.
+- **Bug corrigé au passage** : Vidstack garde `currentTime = 0` en file et l'applique à `can-play` si son compteur n'est plus à 0. Segment en mémoire = lecture déjà à la reprise = retour à 0:00,1, reprise perdue. `viseVidstack` remplace la valeur en file ; `getResumeTime` arrondit au centième (comparaison à l'égalité).
+
+| 1re image après le clic | Avant | Après |
+|---|--:|--:|
+| megaplay | 2,91 s | 0,85 s |
+| ansembed | 1,46 s | 0,81 s (reprise 0,59 s) |
+| frembed | 0,72 s | 0,70 s (reprise 1,43 s ; 1,94 à 2,50 s avec le bug) |
+| anizone, reprise | non mesurable (banc) | 1,33 à 1,51 s |
+
+Un passage par cas. Non mesuré : vitesse d'affichage de la fiche avant/après, compte connecté, repli après calages.
+
+### 2026-12-12 (soir) — la première image dès l'arrivée, et la lumière suit l'écran
+
+Constat de Luc après le préchargement : il reste un chargement, et l'ambiance change d'un coup au lancement. Deux causes : la fiche gardait des fichiers, pas une image ; et `LiveAmbient` projetait la **vignette** tant que la vidéo n'avait pas d'image, derrière un écran noir.
+
+- `lib/watch/premiereImage.ts` : la fiche décode l'image de départ (0:00 ou reprise) dans un `<video>` détaché et la copie dans un canvas. hls.js sur la playlist de la **variante** (ni niveau ni piste son à attendre), segments **copiés** de la mémoire (`FragCopie`, jamais le réseau). Anizone : copie depuis le lecteur invisible existant. 2 images, 10 min, clé `sourceKey` + position.
+- `components/watch/primary/PremiereImage.tsx` : le canvas est déplacé (pas recopié) de l'attente de la page au lecteur. Il s'efface quand la vidéo a peint à la bonne position (`requestVideoFrameCallback`). Roue après 1,5 s seulement.
+- `LiveAmbient` : projette ce qui est à l'écran (image, vignette si affichée, vidéo), sinon rien ; fondu de 0,3 s à la première couleur. `lit` n'est plus une dépendance de l'effet : chaque changement détruisait le moteur. L'ancien moteur reste affiché jusqu'au premier dessin du nouveau.
+- Ouverture noire ou blanche : lecture auto = la vraie image ; lecture manuelle = la vignette, tout de suite (verdict rendu d'avance), préchargée par la fiche. `data-no-fade` sur elle : le fondu d'images du site la faisait clignoter.
+- Image non prête (lien direct, clic très rapide) : noir **sans** lumière, puis les deux montent ensemble.
+
+Mesures dev (`clic-video.mjs`, `POPUP=1 FRAMES= GPU=1`, RTX 4060 Ti, AoT ép. 1) : image à l'écran **69 à 81 ms** après le clic sur les quatre lecteurs ; lecture à 0,78-1,00 s en reprise ; pas de roue ; aucun segment téléchargé deux fois.
+
+Piège de banc : sans `GPU=1`, le rendu logiciel de la lumière bloque parfois le navigateur 1,2 s (3 passages sur 16). Jamais vu avec la carte graphique.
+
+### 2026-12-12 (nuit) — anizone figé à la reprise (roue sans fin à 24:09)
+
+Signalé par Luc sur 213805 ép. 11 (compte connecté). **Blocage non reproduit** en plus de 30 démarrages (fiche, lien direct, rechargements, liste, positions variées) : la cause exacte reste inconnue. Deux faiblesses corrigées dans `UniversalPlayer.tsx` (469f91a0) :
+
+- Vidstack rejouait le saut de reprise à `can-play`, vers la position où la vidéo était déjà : un second `seeking` pour rien. Ignoré jusqu'à 1 s après le premier `canplay`.
+- Aucun rattrapage quand le HLS natif gèle **après** sa première image. Désormais : en lecture, `readyState < 3` et position immobile 6 s → master neuf (`renouvelleMaster`), même position ; deux fois au plus, puis lecteur suivant.
+
+Vérifié sur dev en laissant un segment sans réponse (CDP Fetch) : gel à 1466,66 s, flux rouvert 6 s après, lecture reprise au même endroit ~9 s après le gel. Gel dès le départ : reprise à 1449 s, ~8 s après la requête retenue.
+
+À 24:09 l'épisode est un générique presque noir : une image noire y est normale, la roue non.
+
+### 2026-12-12 (nuit, suite) — la première image sur tous les chemins
+
+Ce que la capture de 24:09 montrait vraiment (précisé par Luc) : la première image n'est pas toujours instantanée. Elle n'existait que par « Regarder » de la fiche. Mesuré avec `tools/browser-check/chemins-image.mjs` (nouveau, chemin par chemin).
+
+| Chemin | Avant | Après |
+|---|---|---|
+| Liste d'épisodes, survol 1,5 s | 0,26-0,40 s de noir | image à 35-47 ms |
+| Retour sur un épisode quitté | ~0,36 s | 33-40 ms |
+| Rechargement, frembed et megaplay | ~0,9 s | 0,18-0,48 s |
+| Rechargement, anizone | 0,93 s | 0,70 s |
+| Liste, épisode jamais vu, survol 0,4 s | non mesuré | 0,3 s (anizone), 0,6 s (megaplay), 2-2,6 s (frembed) |
+| Lien direct | 1,9-2,1 s | 2,3-2,9 s selon le passage, pas de gain prouvé |
+
+Causes et correctifs :
+- `prechargeVideoNative` refusait tout sur la page de lecture : permis pour préparer l'image d'un autre épisode (ordinateur). `dejaVideo` empêchait de refaire une image évincée.
+- `warmChain` au survol ne lançait pas l'extraction : ansembed passait pour mort. `chaufferPourClic` exigeait le lecteur retenu par la fiche (aucun après un rechargement) : il reçoit le lecteur.
+- Image de l'épisode **quitté** gardée (`gardeImageQuittee`), avec sa position exacte : `pagehide` passait par l'écriture espacée de 3 s et ratait souvent le départ.
+- Rechargement : JPEG 0,92 dans `sessionStorage` (synchrone, tient dans `pagehide`), reposé par le script du `<head>` dans `[data-image-depart]`, avant React. Anizone : pixels illisibles, donc rien à garder ; ce script décode l'image lui-même, adresse du flux gardée pour l'onglet (`aniscroll:natif`).
+- Épisode suivant préparé jusqu'à l'image quand « suivant » apparaît. Une image prête après le montage du lecteur est adoptée.
+
+Le lecteur des bancs n'est pas toujours celui demandé (ansembed → frembed sur AoT) : lire le `id` affiché. ansembed n'a donc **pas** été mesuré ici.
+
+### 2026-12-12 (nuit, fin) — une seule vidéo, de la fiche au lecteur
+
+Idée de Luc : lancer la vidéo cachée et muette sur la fiche. La fiche en préparait déjà une, mais la jetait au clic. C'est maintenant la **même** balise `<video>` (et la même instance hls.js), avec son tampon, qui passe au lecteur. Elle attend **en pause** sur la bonne image.
+
+- `lib/watch/videoGardee.ts` : une seule vidéo gardée, 10 min. `prete` la rend au prochain `document.createElement("video")` (3 s au plus) ; `rejoue` redit à Vidstack les événements manqués.
+- `lib/watch/hlsGarde.ts` : instance hls.js cédée par une fausse `library` ; `attachMedia` et `loadSource` neutralisés une fois ; les écouteurs posés ensuite sont rappelés.
+- `lib/watch/hlsConfig.ts` : configuration hls.js sortie de `UniversalPlayer`, commune aux deux.
+- Ordinateur seulement. `localStorage aniscroll:videoGardee = "0"` rend l'ancien chemin.
+
+**À revoir à chaque mise à jour de Vidstack (1.9.8)** : `isSameSrc(provider.currentSrc)`, l'ordre `new library()` → `on` → `attachMedia` → `loadSource`, et `_onLevelLoaded` (qui ne passe en qualité « auto » que si `currentLevel === -1` ; sinon il vide le tampon).
+
+Un passage par cas sur dev, profil neuf :
+
+| Clic sur « Regarder » | Avant | Après |
+|---|---|---|
+| anizone, reprise, ~3 s après l'ouverture | 1,18 s de noir | image 0,13 s, lecture 0,2 s |
+| anizone, ~6 s | non mesuré | image 0,13-0,15 s, lecture 0,2 s |
+| frembed, reprise, ~6 s | image 0,21 s, lecture 1,19 s | image 0,15-0,25 s, lecture 0,29-0,52 s |
+| ansembed / megaplay / vidmoly, ~6 s, à 0:00 | non mesuré | image 0,15-0,20 s, lecture 0,29-0,37 s |
+| frembed, reprise, ~3 s | 3,7 s de noir | 3,0 s : le segment (11,7 Mo) n'est pas encore arrivé |
+
+Pièges :
+- Vidéo déjà prête = notre lancement automatique joue avant que Vidstack écoute : `play`/`playing` sont rejoués. Vu une fois « en pause » alors que la vidéo jouait, cause non établie (peut-être l'ancienne version, servie au premier passage après un déploiement) ; contrôle d'accord pendant 3 s.
+- Un lecteur de secours chauffé sur un « doute » prenait la place de la vidéo du lecteur retenu (`retenu`).
+- Le survol retéléchargeait des segments déjà pris par la vidéo cachée (`estGardee` / `estPrise`).
+
+Non testé : compte connecté, téléphone (inchangé), Firefox et Safari.
+
+### 2026-12-12 (nuit, fin, suite) — « Regarder » cliqué 1 s après l'ouverture
+
+Luc : « la première image ne charge pas en 0,11 s ». Les mesures précédentes cliquaient 3 à 6 s après ; lui clique à 1 s. Refait avec ses réglages de lecture, en pop-up : la préparation ne partait que 0,9 à 1,8 s après le clic sur l'anime (affichage de la fiche, 300 ms de pop-up, jusqu'à 800 ms d'attente de la liste AniList, 200 ms de délai, puis `/availability` avant `/source`).
+
+- `lib/watch/lanceLecture.ts` : choix du lecteur et préchauffage sortis de la fiche. La pop-up l'appelle **au clic sur l'anime** (`ouvreLecture`, ordinateur seulement) ; la fiche le rejoint, ou le relance si la liste désigne un autre épisode.
+- `/source` du lecteur qui a déjà joué l'anime part en même temps que `/availability`.
+- `lacheVideoDe(id)` : quitter la fiche A ne détruit plus la vidéo de la fiche B ouverte entre-temps.
+
+| Noir, clic à 1 s (un passage) | Avant | Après |
+|---|--:|--:|
+| anizone, reprise à 22:09 | 4,54 s | 1,43 s |
+| vidmoly | 3,17 s | 1,73 s |
+| frembed | 1,34 s | 0,61 s |
+
+Reste : anizone charge d'abord 0:00 (2 segments) avant de sauter à la reprise. Essayés hors du site, sans gain : `#EXT-X-START` (ignoré par Chrome), `#t=`, segments demandés en parallèle.
+
+Piège de mesure : les deux premiers passages après un déploiement servent encore l'ancienne version. Vérifier que `/source` part avant ~0,4 s.
+
+## 16/12/2026 — Bande-annonce de la fiche : plein écran, ×200, halo, titre
+
+- Plein écran : le bouton de Vidstack revient pour `.as-trailer-player` (globals.css le cache pour UniversalPlayer seul).
+- L'iframe YouTube de Vidstack est montée ×200 puis réduite (même procédé que TrailerStage) ; `--as-yt-zoom` rogne les bandes noires (trailerBars). Remplace le `height: 1000%` de Vidstack.
+- Lumières d'ambiance : `TrailerGlow`, seconde copie muette floutée (60 px) calée sur l'horloge de Vidstack ; vignette floutée avant la lecture. Pas sous Économie de données, au doigt, ni en plein écran. Réglage = même clé `ambient_lights` que la page de lecture (lib/prefs/ambientLights.ts), ligne portée dans le menu des paramètres de Vidstack (1.9 n'a pas de slots).
+- Vignette HD : maxresdefault → hq720 → adresse rangée (120 px de large = absente).
+- Titre seul en haut à gauche, flou sans bord (masque à deux dégradés croisés) ; visible avec les commandes et en pause ; retiré de la barre du bas.
+- Retouches (même jour) : halo sous les blocs voisins (`isolation` sur la fiche, Overview) et éteint par un masque à 80 px (un conteneur le coupait net à droite) ; halo gardé calé en plein écran (démonté, il changeait à la sortie sous une vidéo en pause) ; ⚙ et plein écran à droite (le titre de la barre garde sa place, `visibility: hidden`) ; titre 22 px sans flou ; sans bordure ; bouton play plein, triangle arrondi ; volume partagé avec le lecteur des épisodes (`aniscroll:volume` / `aniscroll:muted`) ; ligne du menu = `SettingsToggleRow` de la page de lecture (sortie dans components/watch/primary/settingsRows.tsx).
+- Aperçu au survol de la barre : non fait. Les planches de YouTube (i.ytimg.com/sb/) exigent un jeton signé, lisible seulement dans la page YouTube de la vidéo → il faudrait un appel serveur par bande-annonce.
+- Halo refait avec le moteur de la page de lecture (AmbilightEngine, même flou `ambient_blur:v4`) à la demande de Luc : la copie vidéo floutée donnait un halo rectangulaire uniforme. L'iframe étant illisible, le moteur projette la vignette avant la lecture puis les 3 images publiques (mq1-3, CORS) fondues selon la position : la lumière suit l'arc de couleurs, pas chaque plan. Plus de second flux vidéo.
+- 17/12 : retour à la copie vidéo (choix de Luc : le moteur ne suivait pas les plans, seulement les 3 images publiques). Halo réduit (flou 36 px, débord 4 %, opacité 0,7), sans masque (il dessinait un rectangle), toujours calé en plein écran.
+- 17/12 : lancement instantané — le lecteur démarre à blanc au survol (muet, caché, pause à la 1re image), la vignette reste jusqu'à la preuve que l'horloge avance puis s'efface en fondu 0,5 s (même courbe que `as-apparait` de la page de lecture). Halo : copie montée dès le survol, horloges extrapolées, seuil 0,12 s / 1,2 s, vitesse recopiée.
+- 17/12 (suite) : coins par masque SVG sur le cadre (méthode TrailerStage du 28/10), clip-path et rayon du lecteur retirés ; halo importé statiquement (dans le HTML serveur, chargé avec la vignette) et apparu en fondu au `load` (`complete` relu au montage) ; bouton play qui grossit sous la souris seulement, qui disparaît au clic sans roue (vidéo préchargée au survol) et qui est centré sans décalage ajouté ; voile sombre de la vignette retiré.
+- 17/12 : volume par défaut des lecteurs lancés par le visiteur (épisodes + bande-annonce) = 0,5 (lib/prefs/playerVolumeDefault.ts) au lieu du 1 de Vidstack ; aperçus 0,15 et profil 0,5 inchangés. Survol de la vignette : plus de `filter` de la fiche, et le halo reste sur la vignette jusqu'au lancement (la copie préchargée figée sur une 1re image noire l'éteignait).
+- Aperçu d'image sur la barre : faisable. La page watch publique de YouTube donne `playerStoryboardSpecRenderer.spec` (planches i.ytimg.com/sb/…, 200, cache 6 h, testé 17/12) ; il faut un service serveur pour la lire (page de 1,4 Mo) → en attente de la décision de Luc (Worker ou Vercel).
+- 17/12 : préchargement à l'ouverture de la fiche (plus seulement au survol) : au repos (`requestIdleCallback`, 2 s max), quand la tuile est à moins de 600 px de l'écran, jamais au doigt ni en Économie de données. Aucun coût Vercel/Turso (tout vient de YouTube).
+
+## 17/12/2026 — Vignettes de la barre des bandes-annonces : essayees puis retirees
+
+- Route `/w/sb/<id>` sur le Worker (lecture en flux de la page watch YouTube → WebVTT des
+  planches `i.ytimg.com/sb/…`) : juste depuis un PC, mais YouTube repond **429** au Worker
+  Cloudflare des le 2e appel (verifie dans Chrome sur dev). Luc : pas de vignettes. Code retire
+  (revert de 96418c0d), Worker de test redeploye sans la route. Cf. docs/RESSOURCES.md.
+
+## 17/12/2026 — Bande-annonce : clic lent, lumieres apres play/pause rapide
+
+- Mesure dans Chrome sur dev (son interdit sans clic, comme le Chrome de Luc) : prechargee,
+  la bande-annonce part 0,3 s apres le clic ; cliquee avant la fin du prechargement, 2,4 s
+  (attente du repos jusqu'a 2 s, puis 1,8 s d'initialisation YouTube, a trois lecteurs avec la
+  copie des lumieres et la video de fond de la fiche). Repos borne a 300 ms ; la copie des
+  lumieres ne se monte qu'une fois le lecteur pret (ou au clic).
+- Lumieres decalees apres un play-pause rapide : la copie ne recevait qu'un ordre par seconde
+  (STATE_RETRY_MS), elle jouait sous une image figee puis sautait. Lecture/pause suivies au tour
+  meme, etat de la copie tenu pour acquis, pas de saut de recalage 0,6 s apres une reprise.
+- Suite (« encore tres lent ») : mesure dans la fiche ouverte en pop-up, le prechargement
+  n'attendait que l'approche de l'ecran (600 px) puis ~2 s : qui descendait droit a la video
+  cliquait avant. Prechargement a l'ouverture de la fiche, ou qu'elle soit, + preconnect YouTube.
+- Suite (« 2 s au clic apres rechargement ») : mesure apres rechargement, lecteur pret a ~2,1 s
+  (YouTube ~0,9 s d'init + demarrage a blanc) ; un clic avant attend. Plus d'attente du repos
+  (montage immediat) et roue de chargement si le lancement depasse 250 ms (jamais vue quand
+  le lecteur est prechauffe : 0,3 s).
+- Clic avant la fin du prechauffage (mesure apres rechargement, Chrome visible, son interdit
+  sans clic) : rendre le son pendant le demarrage muet = pause du navigateur ; pause+lecture d'un
+  coup = YouTube ne repart plus. Sequence retenue : laisser le demarrage muet aller a sa 1re
+  image, pause, puis lecture avec le son (relanceRef). Clic a 1,0 s -> image a +1,8 s ; a 1,5 s
+  -> +1,3 s ; a 3 s -> +0,3 s. Plancher = YouTube (~2,1 s apres l'ouverture). Roue a 400 ms.
+
+## 18/12/2026 — frembed : 0,4 % d'« ok » dans la veille, pas une panne
+
+- ep_hosts : 147 000 verdicts frembed, 99,6 % « absent », ~100 000 ecrits par jour depuis la
+  veille v2 (16/12). Verifie : les absents sont VRAIS (titres hors de la liste frembed — Black
+  Lagoon 404 chez eux ; Erased n'a que la VOSTFR), la route les rend `hard` sans demander a
+  frembed (frembedPeutAvoir, 1 283 fiches). C'etait de l'ecriture pour rien (~3 M/mois sur 10 M).
+- Carte des lecteurs : frembed « absent » hors liste (meme regle que la route, vu 0 : un visiteur
+  qui l'a vu jouer gagne). Veille : ne sonde plus frembed hors liste.
+- Domaine : frembed.rest -> frembed.cv (302, l'ancien Referer prend 403) ; constante mise a jour
+  (route, sync-catalog, ponts OP/ED). La route suivait deja la redirection.
+- Lot OP/ED : « 60 % de la VF a refaire » = lignes `lecteur_en_pause` du 07 au 12/12 (megaplay 403,
+  disjoncteur) ; le lot les reprend depuis le 14/12, VOSTFR d'abord, VF en cours (8 249 trouves le 17/12).
+
+## 18/12/2026 — Adresses anime-sama : leur propre creneau, pause au lieu d'arret
+
+- Bilan avant/apres l'horloger (16/12) : copies et veille a l'heure (anime-sama 13 passages/jour,
+  veille 10, anizone 8) ; veille v2 ~20 000 verdicts/jour sur ~1 400 titres (100/jour avant).
+- MAIS l'apprentissage des adresses (apprendre.mjs) s'arretait chaque nuit apres ~60 demandes
+  (« anime-sama refuse ») : lance juste apres la copie a 20 machines. 49 et 64 adresses les 16 et
+  17/12, 43 010 inconnues. Desormais : `sources: adresses` (son propre passage, sans copie, groupe
+  de concurrence a part), lance a 12:40 UTC par le Worker aniscroll-veille ; 5 refus de suite =
+  pause 10 min puis reprise (3 fois au plus).
+
+## 19/12/2026 — L'etage 5 du banc sur le site : video prete partout, /source en baisse
+
+- Moteur commun au banc et au site (lanceLecture, segmentPreload, videoGardee, nativeHls) ; une seule
+  regle d'intention (`watchInstant` : liens et `[data-lecture]`, 80 ms, abandon 1,5 s apres la sortie,
+  40 cartes et 10 preparations payantes par page sans clic). Retour arriere :
+  `localStorage["aniscroll:chauffe5"]="0"`.
+- Dev, vidmoly, Frieren, survol 300 ms, 1re image (3 essais, episodes differents avant et apres, CDN
+  tres variable) : accueil 1322/933/843 -> 572/823/581 ms ; liste de la page de lecture
+  588/513 -> 704/508/407 ; episode suivant 233/195/214 -> 306/87/97 ; liste de la FICHE
+  1692/1125 -> 755/805/1100 une fois anizone retire (1735/1068/1098 au premier push). Controle final,
+  ep. 15-16 : accueil 931/883, liste 534/976, suivant 175/249. `/source` par lecture : 1 a 4 -> 0 ou 1.
+- Survol de 30 affiches sans clic (local) : 0 `/source`, 9 cartes, 0 video par le Worker.
+- « Loader can only be used once » (hls.js) : un segment prepare qui echoue ou qu'on abandonne laissait
+  le chargeur marque demarre, le repli reseau levait et l'image ne venait jamais. Remis a zero.
+- megaplay : son CDN rend par moments 429 a NOTRE Worker (3 titres sur 6, puis 3 sur 8 ; 200 depuis le PC avec
+  les memes adresses). Pas un lecteur mort. Le lecteur attendait les 4 relances d'hls.js, 11 s de noir
+  (avant ce chantier aussi) : deux refus avant la 1re image = bascule, 2,6 s en local, 2,0 s sur dev (un essai).
+- Fiche : anizone partait en double (3 a 6 Mo), le doute a 1 s tombait pendant le chargement de la
+  page. 2,5 s quand la carte annonce le lecteur present ; 1 s au survol.
+- Essaye et retire : clip OP/ED prepare au survol (mediane 1051 ms contre 745 au clic sec, 3 echecs
+  sur 6 contre 1 sur 6, animethemes supporte mal la double connexion) ; code du lecteur de
+  bande-annonce a l'appui et preconnexions sans crossorigin (aucun gain mesure).
+- Outils : `clic-video.mjs` (DEPART, MAX, BILAN), `survol-quota.mjs`, `lecture-regles.mjs` (lecteur
+  impose, `?t=`, reprise, choix a la main, enchainement : 6/6 en local et sur dev).
+- Veille locale finie pour megaplay et frembed ; controle au hasard frembed : 30 « ok » au manifeste
+  lisible, 30 « absent » confirmes.
+
+## 19/12/2026 — Departs lents : deux blocages du reseau, un vrai defaut
+
+- Les deux departs a 5,2 s et 7,8 s mesures dans la journee n'etaient pas `/availability` : dans les traces,
+  AniList, TMDB et notre site etaient figes au meme instant (reseau du PC, copies locales en cours). Avant
+  d'accuser une route, regarder si les AUTRES hotes attendent aussi.
+- **Vrai defaut trouve dessous** : depuis l'accueil, le code de la page de lecture n'etait demande qu'au
+  clic. Un fichier plus lent que l'attente de Next (3,8 s) fait recharger toute la page, et la video
+  preparee est perdue. `Router.prefetch` au repos et a l'intention (`watchInstant`, aucune fonction).
+- Dev, 2 tours, 1re image en ms, survol 300 ms, episode 10 (la fiche, elle, prepare l'episode 1) :
+  vidmoly a 0 : fiche 893/743, accueil 759 (l'autre essai : Chrome pas demarre) ; a 300 s : fiche
+  1731/3350, accueil 760/1939. frembed a 0 : fiche 2378/2500, accueil 4038/2595 ; a 300 s : fiche
+  3662/2758, accueil 2697/3525. Pas de rechargement complet.
+- frembed : son 1er morceau 1080p pese 9 a 15 Mo ; 300 ms de survol ne suffisent pas, on attend son
+  telechargement. Piste : lire le morceau au fil de l'eau au lieu de l'attendre entier.
+- « Segment annule puis redemande » : pas reproduit, rien change.
+- Bancs `/lab/lecture` et `/lab/fiche-popup` retires (portes sur le site ; tout est dans git).
+
+## 19/12/2026 — La duree de chaque episode, relevee pendant le controle des lecteurs
+
+- `tools/sondes/veille.mts` ecrit dans `episode_runtimes` la duree de chaque « ok » (idee de Luc : le controle
+  la lit deja). frembed : 0 requete de plus ; ansembed / voir-anime : HEAD -> GET, meme taux de refus ;
+  megaplay : une liste de segments. Verdicts identiques sur 91 sondes, 71 durees sur 71.
+- Les copies de nuit notent la duree par LIEN (`lien_duree`) ; `tools/sondes/durees-copies.mjs` relie aux
+  episodes par `player_map` verifie. anizone : `seed.mjs`, et `tools/anizone/durees.mjs` pour l'existant.
+- Cle de la table refaite `(mal_id, lang, host, episode)` : l'ancienne lisait tous les lecteurs pour une
+  saison. Ancienne table gardee : `episode_runtimes_avant_1219`. Meme SQL cote prod.
+- Deux pieges : la route compte « present » un embed en 503 (limiteur), donc sans page lue — une relecture
+  4 s apres ; le CDN de megaplay rend 429 au-dela de ~2,5 requetes/s — file a part, que les verdicts
+  n'attendent pas.
+- Pages d'embed : secondes tronquees, rangees a +0,5 s ; seuil d'envoi des visiteurs porte de 0,5 a 1,5 s.
+- anizone depuis GitHub : leur CDN repond 403 en direct (10 sur 10), 200 par l'acces du semis (420 sur 420 en
+  6 min). `durees.mjs --acces`, derniere etape de `anizone-seed.yml`, huit passages par jour.
+- Plan, etat et reste a faire : `docs/DUREES-EPISODES-PLAN.md`.

@@ -634,7 +634,7 @@ export default function ProfileHero({
      cuts, which is the whole point. */
   const bandStyle =
     !asPage && ratio
-      ? { height: `min(calc(100vw / ${ratio.toFixed(3)}), 46vh)` }
+      ? { height: `min(calc((100vw - var(--as-dock, 0px)) / ${ratio.toFixed(3)}), 46vh)` }
       : undefined;
 
   /* A strip carries a composition — a logo, a character, a title — and the
@@ -1070,7 +1070,8 @@ export default function ProfileHero({
         /* `pointer-events-none` : réduite, la case garde sa boîte de 240 px
            (elle rétrécit en transform) et cette boîte vide bloquait la molette.
            Seule la case visible reprend le pointeur (MusicCard). */
-        <div ref={sceneCard} className="pointer-events-none fixed bottom-6 right-6 z-40">
+        <div className="as-music-rail">
+        <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <MusicCard
             className="h-[240px] w-[240px]"
             art={
@@ -1125,6 +1126,7 @@ export default function ProfileHero({
             back={bgBack}
           />
         </div>
+        </div>
       ) : null}
 
       {/* LA CASE DU FOND VIDÉO (21/10/2026, Luc) : la même que celle de la
@@ -1132,7 +1134,8 @@ export default function ProfileHero({
           petit carré hors survol. Seulement sans musique : celle-ci a déjà sa
           case, et la vidéo se tait sous elle. Hors studio : il a la sienne. */}
       {(trailer || (video && !!banner.url)) && showCard && !banner.music ? (
-        <div ref={sceneCard} className="pointer-events-none fixed bottom-6 right-6 z-40">
+        <div className="as-music-rail">
+        <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <MusicCard
             className="h-[240px] w-[240px]"
             art={
@@ -1170,6 +1173,7 @@ export default function ProfileHero({
             minimizable
           />
         </div>
+        </div>
       ) : null}
 
       {/* Le lecteur YouTube de la musique.
@@ -1189,7 +1193,8 @@ export default function ProfileHero({
            lumière d'ambiance, lecture au centre, volume en haut à droite. La
            bande-annonce y est aussi, comme les autres. Les bornes et le fondu
            du studio valent pour elle (YouTubeMusic pilote le lecteur). */
-        <div ref={sceneCard} className="pointer-events-none fixed bottom-6 right-6 z-40">
+        <div className="as-music-rail">
+        <div ref={sceneCard} className="as-music-corner pointer-events-none fixed bottom-6 right-6 z-40">
           <YouTubeMusic
             /* Remonté au retour du studio : pas de départ muet d'office, c'est
                l'effet du retour (`setSound`) qui relance — ou non, selon ce
@@ -1246,6 +1251,7 @@ export default function ProfileHero({
             }}
           />
         </div>
+        </div>
       ) : null}
       {asPage ? portal(
         <div className="as-page-plate">
@@ -1296,11 +1302,18 @@ export default function ProfileHero({
         </div>,
       ) : null}
 
-      <header className="relative z-10 w-full">
+      <header className="as-bleed as-hero-head relative z-10 w-full">
+        {/* Telephone : la banniere entiere commence sous la barre du site ; la
+            meme image, floue, remplit le haut de l'ecran (styles/mobile.css). */}
+        {bandStyle && !studio && banner.url && banner.kind !== "video" ? (
+          <div aria-hidden className="as-hero-above as-bord-a-bord hidden max-lg:block">
+            <div style={{ backgroundImage: `url(${JSON.stringify(banner.url)})` }} />
+          </div>
+        ) : null}
       <div
         className={`relative w-full overflow-hidden ${
           asPage ? "as-hero-band" : "as-hero-band-slim"
-        }`}
+        }${bandStyle ? " as-hero-measured" : ""}${studio ? "" : " as-bord-a-bord"}`}
         /* `svh` : la hauteur de l'écran barre d'adresse comprise, sinon sur un
            téléphone le bas de l'identité passe sous la barre au chargement.
            MOINS 6,5 rem : les onglets dépassent en bas du premier écran et
@@ -1359,7 +1372,7 @@ export default function ProfileHero({
             `z-20`, AU-DESSUS de l'identité (`z-10`, posée après) : en vitrine,
             sa boîte pleine largeur remonte jusqu'ici une fois les badges sous
             le pseudo, et avalait le clic du bouton bannière (16/10/2026). */}
-        <div className="absolute right-3 top-[4.75rem] z-20 flex flex-wrap items-center justify-end gap-2 md:right-6">
+        <div className="as-hero-tools absolute right-3 top-[calc(4.75rem+var(--as-nav-extra))] z-20 flex flex-wrap items-center justify-end gap-2 md:right-6">
           {/* Plus de pastille « Bannière — <anime> » (26/11/2026, Luc) : le
               nom de l'image ne s'affiche plus sur les profils. */}
           {/* Plus d'icône de son ici (17/10/2026) : la musique YouTube se
@@ -1385,7 +1398,7 @@ export default function ProfileHero({
             fait exception : son avatar doit MORDRE sur le bord de la plaque, ce
             qui n'est possible qu'en le rendant sous elle. */}
         {onArtwork && !asColumn && !medallion ? (
-          <div className="absolute inset-x-0 bottom-0 z-10">{identity}</div>
+          <div className="as-bord-dedans absolute inset-x-0 bottom-0 z-10">{identity}</div>
         ) : null}
       </div>
 

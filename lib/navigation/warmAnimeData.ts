@@ -26,6 +26,8 @@
  */
 import { PREVIEW_ATTR } from "@/lib/preview/anchor";
 import { getClickTarget } from "@/lib/prefs/clickTarget";
+import { propsAccueil } from "@/lib/home/homeStore";
+import { chargeCopie, copieEnMemoire, gardeCopie, publieFrais, tourCopie, type Qui } from "@/lib/profile/copieProfil";
 
 const HOVER_INTENT_MS = 150;
 
@@ -81,7 +83,7 @@ function isHeld(href: string): boolean {
   return !!sdc && sdc[new URL(href, window.location.href).href] !== undefined;
 }
 
-function warm(href: string, holdMs: number): void {
+function warm(href: string, holdMs: number, recu?: (r: Response, text: string) => void): void {
   if ((navigator as any).connection?.saveData) return;
   if (inflight.has(href) || isHeld(href)) return;
   inflight.add(href);
@@ -93,7 +95,8 @@ function warm(href: string, holdMs: number): void {
     .then(async (r) => {
       if (!r.ok) return r.body?.cancel?.(); // un 5xx ne bloque pas un nouvel essai
       const text = await r.text();
-      handToRouter(href, r, text, holdMs);
+      if (recu) recu(r, text);
+      else handToRouter(href, r, text, holdMs);
     })
     .catch(() => {})
     .finally(() => inflight.delete(href));
@@ -136,6 +139,31 @@ export function handFicheToRouter(id: number, pageProps: unknown, holdMs: number
 }
 
 /**
+ * LA PAGE DE LECTURE, DONNEE AU ROUTEUR (10/12/2026).
+ *
+ * `href` est le lien « Regarder » de la fiche (`/en/anime/watch/<id>/<slug>?id=…&num=…`)
+ * et `pageProps` les props que getServerSideProps rendrait, calculees par la
+ * fiche a partir de ce qu'elle a deja (lib/watch/watchProps.ts). L'URL de
+ * donnees suit le routeur a la lettre (router.js, change()) : la query du lien
+ * D'ABORD, puis les parametres de route (`info`, un par segment). Si elle ne
+ * correspondait pas, le clic referait simplement la requete : rien de casse.
+ */
+export function handWatchToRouter(href: string, pageProps: unknown, holdMs: number): boolean {
+  const [path, search = ""] = href.split("#")[0].split("?");
+  const m = path.match(/^\/en\/anime\/watch\/(.+)$/);
+  if (!m) return false;
+  const q = new URLSearchParams(search);
+  for (const seg of m[1].split("/")) q.append("info", decodeURIComponent(seg));
+  const dh = dataHref("/en/anime/watch/[...info]", q.toString(), path);
+  if (!dh || isHeld(dh)) return !!dh;
+  const json = { pageProps, __N_SSP: true };
+  const text = JSON.stringify(json);
+  const response = new Response(text, { status: 200, headers: { "content-type": "application/json" } });
+  handToRouter(dh, response, text, holdMs, json);
+  return true;
+}
+
+/**
  * Le profil a `path` (`/en/profile/<pseudo>-<tag>`, tel que profileHref le
  * construit). Sans effet sur tout autre chemin, et depuis le profil lui-meme.
  */
@@ -144,15 +172,81 @@ export function warmProfileData(path: string): void {
   if (!m || m[1] === "me") return;
   const asPath = `/en/profile/${m[1]}`;
   if (window.location.pathname === asPath) return;
+  if (monProfil?.path === asPath) return demandeMonProfil();
+  const href = profilHref(asPath);
+  if (href) warm(href, PROFILE_HOLD_MS);
+}
+
+function profilHref(asPath: string): string | null {
   let user: string;
   try {
-    user = decodeURIComponent(m[1]);
+    user = decodeURIComponent(asPath.slice("/en/profile/".length));
   } catch {
-    return;
+    return null;
   }
-  const q = new URLSearchParams({ user }).toString();
-  const href = dataHref("/en/profile/[user]", q, asPath);
-  if (href) warm(href, PROFILE_HOLD_MS);
+  return dataHref("/en/profile/[user]", new URLSearchParams({ user }).toString(), asPath);
+}
+
+/* SON PROPRE PROFIL AU TELEPHONE (26/12/2026, lib/profile/copieProfil.ts) : la copie de
+   l'appareil est donnee au routeur au moment du depart, et la version fraiche, demandee
+   comme avant (une requete par visite), la remplace a l'ecran. */
+let monProfil: Qui | null = null;
+/** La page est partie avec la copie : la version fraiche va a l'ecran, plus au routeur. */
+let copieServie = false;
+
+function demandeMonProfil(): void {
+  const moi = monProfil;
+  const href = moi && profilHref(moi.path);
+  if (!moi || !href) return;
+  const tour = tourCopie();
+  warm(href, PROFILE_HOLD_MS, (r, text) => {
+    const servie = copieServie;
+    copieServie = false;
+    let json: any;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      return;
+    }
+    const props = json.pageProps;
+    const sien = props?.isOwner === true && !props.locked;
+    if (sien && monProfil === moi) void gardeCopie(moi, text, tour);
+    if (!servie) handToRouter(href, r, text, PROFILE_HOLD_MS, json);
+    else if (sien && tour === tourCopie()) publieFrais(moi.path, props);
+  });
+}
+
+function suisMonProfil(path: string, uid: string | null): void {
+  if (!uid || (navigator as any).connection?.saveData) return void (monProfil = null);
+  if (!window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+  if (monProfil?.uid === uid && monProfil.path === path) return;
+  monProfil = { uid, path };
+  void chargeCopie(monProfil);
+}
+
+/** A installer une fois. `routeChangeStart` part avant que Next lise son cache. */
+export function installMonProfil(router: any): void {
+  if (typeof window === "undefined" || !router?.events || router.__asMonProfil) return;
+  router.__asMonProfil = true;
+  router.events.on("routeChangeStart", (url: string, opts?: { shallow?: boolean }) => {
+    if (opts?.shallow || !monProfil) return;
+    const chemin = (u: string) => u.split(/[?#]/)[0].replace(/^\/fr\//, "/en/");
+    // Deja dessus : quelqu'un redemande la page pour l'avoir fraiche.
+    if (chemin(url) !== monProfil.path || chemin(router.asPath) === monProfil.path) return;
+    const href = profilHref(monProfil.path);
+    const copie = copieEnMemoire(monProfil);
+    if (!href || !copie || isHeld(href)) return;
+    let json: any;
+    try {
+      json = JSON.parse(copie.texte);
+    } catch {
+      return;
+    }
+    json.pageProps = { ...json.pageProps, copieDe: { at: copie.at, path: monProfil.path } };
+    demandeMonProfil(); // d'abord : `warm` ne demande rien si le routeur a deja une reponse
+    copieServie = true;
+    handToRouter(href, new Response("{}", { status: 200, headers: { "content-type": "application/json" } }), "{}", 10_000, json);
+  });
 }
 
 /**
@@ -183,8 +277,30 @@ function menuRoute(path: string): { route: string; query: string; asPath: string
   return null;
 }
 
+/**
+ * LE RETOUR A L'ACCUEIL, SANS REQUETE (19/12/2026, lib/home/homeStore.ts).
+ *
+ * Next emet `routeChangeStart` avant de lire son cache de donnees : on y depose
+ * les props de l'accueil deja vu dans cet onglet (logo, menu, bouton Retour ;
+ * `/fr` est reecrit en `/en` avant le calcul de l'adresse). A installer une fois.
+ */
+export function installHomeReturn(router: any): void {
+  if (typeof window === "undefined" || !router?.events || router.__asHomeReturn) return;
+  router.__asHomeReturn = true;
+  router.events.on("routeChangeStart", (url: string, opts?: { shallow?: boolean }) => {
+    if (opts?.shallow || !/^\/(?:en|fr)\/?(?:#|$)/.test(url)) return;
+    const pageProps = propsAccueil();
+    const href = pageProps && dataHref("/en", "", "/en");
+    if (!href) return;
+    const json = { pageProps, __N_SSP: true };
+    const text = JSON.stringify(json);
+    handToRouter(href, new Response(text, { status: 200, headers: { "content-type": "application/json" } }), text, 10_000, json);
+  });
+}
+
 export function warmMenuPage(path: string): void {
   const r = menuRoute(path);
+  if (r?.route === "/en" && propsAccueil()) return; // deja en memoire
   if (!r || window.location.pathname.replace(/\/+$/, "") === r.asPath) return;
   const href = dataHref(r.route, r.query, r.asPath);
   if (href) warm(href, ANIME_HOLD_MS);
@@ -205,7 +321,8 @@ export function warmMenuPage(path: string): void {
 const OWN_PROFILE_WARM_KEY = "as:warm:ownProfile";
 const OWN_PROFILE_WARM_MS = 5 * 60 * 1000;
 let ownProfileWarmed = false;
-export function warmOwnProfile(path: string): void {
+export function warmOwnProfile(path: string, uid: string | null): void {
+  suisMonProfil(path, uid);
   if (ownProfileWarmed) return;
   ownProfileWarmed = true;
   try {

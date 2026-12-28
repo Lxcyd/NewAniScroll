@@ -147,7 +147,7 @@ export default function Tabs({ info, fanartsMeta, progress, seasonList, bonusFil
 type TabItem = { id: TabId; label: string; count: number | null };
 
 /** Les onglets et leurs nombres : la fiche, et le haut de fiche de la pop-up
- *  (pages/en/lab/fiche-popup.tsx), qui les peint avant elle. */
+ *  (components/fiche/FicheSheet.tsx), qui les peint avant elle. */
 export function tabList(
   info: AniListInfoTypes,
   fanartsMeta: FanartsMeta | null,

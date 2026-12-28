@@ -20,6 +20,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowsPointingOutIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { ecrireOnglet, lireOnglet } from "@/lib/profile/tabHash";
 
 /* Changer le suffixe rejoue le tour pour tout le monde (nouvelle version). */
@@ -413,7 +414,7 @@ export default function StudioTour({
           </div>
 
           <p {...rise(2)} className="as-tour-rise m-0 mt-2 font-karla text-[13px] leading-relaxed text-white/70">
-            {t(`profile.studioTour.${cur.id}.body`)}
+            {t(`profile.studioTour.${cur.id}.${cur.id === "widgets" && isTouchUI() ? "bodyTouch" : "body"}`)}
           </p>
 
           <div {...rise(3)} className="as-tour-rise mt-4 flex items-center justify-end gap-2">

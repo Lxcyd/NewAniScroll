@@ -9,6 +9,10 @@ import {
 } from "@/lib/auth/users";
 import { checkThrottle, clientIp } from "@/lib/auth/throttle";
 import { issueSvProof } from "@/lib/auth/sessionVersion";
+import { getServerSession } from "next-auth";
+import { authOptions } from "../../auth/[...nextauth]";
+import { getSessionUser } from "@/lib/auth/session";
+import { deconnecteAutres } from "@/lib/auth/sessions";
 
 /**
  * Finish a password reset: { token, password }.
@@ -35,7 +39,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const userId = await consumeToken(token, "reset");
   if (!userId) return res.status(400).json({ error: "invalidToken" });
 
+  const ici = await getSessionUser(req, res); // avant : la version de session va changer
+  const sid = ici?.id === userId ? ((await getServerSession(req, res, authOptions)) as any)?.user?.sid : undefined;
   const sv = await setPasswordHash(userId, await hashPassword(password));
+  await deconnecteAutres(userId, sid);
 
   const user = await findById(userId);
   if (user && user.email && !user.emailVerifiedAt) await markEmailVerified(userId);

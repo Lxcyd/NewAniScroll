@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Router from "next/router";
 import { peekPreview } from "@/lib/preview/previewStore";
 import { getPrefetchedInfo } from "@/lib/watch/infoPrefetch";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useSession } from "next-auth/react";
-import { installAnimeDataWarmer, warmOwnProfile } from "@/lib/navigation/warmAnimeData";
+import { useTranslation } from "react-i18next";
+import { PageReglagesGrise } from "@/components/notifications/Attente";
+import { installAnimeDataWarmer, installHomeReturn, installMonProfil, warmOwnProfile } from "@/lib/navigation/warmAnimeData";
+import { installWatchInstant, installWatchIntent } from "@/lib/watch/watchInstant";
 import { profileHref } from "@/lib/profile/href";
 import { pickAvatar } from "@/lib/auth/avatar";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
@@ -59,14 +63,16 @@ type Target =
   | { kind: "home" }
   | { kind: "schedule" }
   | { kind: "search" }
+  | { kind: "settings" }
   | { kind: "catalog"; key: string };
 
 const WATCH_RE = /^\/(?:en|fr)\/anime\/watch\/(\d+)(?:[/?#]|$)/;
 const ANIME_RE = /^\/(?:en|fr)\/anime\/(\d+)(?:\/|$)/;
-const PROFILE_RE = /^\/(?:en|fr)\/(?:profile\/([^/]+)|my-list)\/?$/;
+const PROFILE_RE = /^\/(?:en|fr)\/profile\/([^/]+)\/?$/;
 const HOME_RE = /^\/(?:(?:en|fr)\/?)?$/;
 const SCHEDULE_RE = /^\/(?:en|fr)\/schedule\/?$/;
 const SEARCH_RE = /^\/(?:en|fr)\/search(?:\/|$)/;
+const SETTINGS_RE = /^\/(?:en|fr)\/settings\/?$/;
 const CATALOG_RE = /^\/(?:en|fr)\/anime\/(popular|trending|recent|recently-watched)\/?$/;
 
 function parseTarget(url: string): Target | null {
@@ -75,10 +81,11 @@ function parseTarget(url: string): Target | null {
   if ((m = path.match(WATCH_RE))) return { kind: "watch", id: Number(m[1]) };
   if ((m = path.match(ANIME_RE))) return { kind: "anime", id: Number(m[1]) };
   if ((m = path.match(CATALOG_RE))) return { kind: "catalog", key: m[1] };
-  if ((m = path.match(PROFILE_RE))) return { kind: "profile", key: m[1] ?? "my-list" };
+  if ((m = path.match(PROFILE_RE))) return { kind: "profile", key: m[1] };
   if (HOME_RE.test(path)) return { kind: "home" };
   if (SCHEDULE_RE.test(path)) return { kind: "schedule" };
   if (SEARCH_RE.test(path)) return { kind: "search" };
+  if (SETTINGS_RE.test(path)) return { kind: "settings" };
   return null;
 }
 
@@ -132,14 +139,55 @@ function animePeek(id: number, titlePref: any): AnimePeek {
   };
 }
 
+/* ── Au doigt, l'ecran suivant est peint AVANT que la page se monte ──
+   Une page deja en memoire (lecture, accueil) enchainait dans la meme tache : le
+   squelette etait dans le document, mais rien ne s'affichait avant la fin du
+   montage (500 ms sur un telephone moyen, mesure le 23/12/2026). Le routeur
+   attend donc cette image-la ; les donnees, elles, partent sans attendre. */
+let peint: Promise<void> | null = null;
+let depart = 0;
+
+function attendPeinture(): void {
+  peint = new Promise((r) => {
+    requestAnimationFrame(() => setTimeout(r, 0));
+    setTimeout(r, 120); // onglet cache : pas d'image a attendre
+  });
+}
+
+function installPaintFirst(router: any): void {
+  if (!router?.getRouteInfo || router.__asPaintFirst) return;
+  router.__asPaintFirst = true;
+  const original = router.getRouteInfo.bind(router);
+  router.getRouteInfo = async (args: any) => {
+    const mien = depart;
+    const attente = args?.isQueryUpdating ? null : peint;
+    const info = await original(args);
+    if (attente) {
+      await attente;
+      // Une autre navigation est partie pendant l'attente : celle-ci s'efface,
+      // comme le fait le routeur (getCancelledHandler).
+      if (mien !== depart) throw Object.assign(new Error("Navigation remplacee"), { cancelled: true });
+    }
+    return info;
+  };
+}
+
 export default function RouteSkeleton() {
   const [target, setTarget] = useState<Target | null>(null);
+  const { t } = useTranslation();
   const titlePref = useTitlePref();
   const mobile = useIsMobile();
+  const host = useRef<HTMLElement | null>(null);
   const { data: session } = useSession();
   const ownProfile = profileHref(session?.user);
 
   useEffect(() => installAnimeDataWarmer(), []);
+  /* La page de lecture affichee a l'instant depuis toute entree (11/12/2026). */
+  useEffect(() => installWatchInstant((Router as any).router), []);
+  useEffect(() => installHomeReturn((Router as any).router), []);
+  useEffect(() => installMonProfil((Router as any).router), []);
+  useEffect(() => installWatchIntent(), []);
+  useEffect(() => installPaintFirst((Router as any).router), []);
 
   useEffect(() => {
     document.addEventListener("pointerdown", rememberTouchedCard, { capture: true, passive: true });
@@ -149,7 +197,7 @@ export default function RouteSkeleton() {
   /* Le profil du compte connecte, prechauffe des l'ouverture du site : c'est la
      page la plus lente, et l'une des premieres ouvertes. */
   useEffect(() => {
-    if (session?.user && ownProfile.startsWith("/en/profile/")) warmOwnProfile(ownProfile);
+    if (session?.user && ownProfile.startsWith("/en/profile/")) warmOwnProfile(ownProfile, String((session.user as any).uid ?? (session.user as any).anilistId ?? "") || null);
   }, [session?.user, ownProfile]);
 
   useEffect(() => {
@@ -161,6 +209,8 @@ export default function RouteSkeleton() {
     const onStart = (url: string, opts?: { shallow?: boolean }) => {
       clear();
       setTarget(null);
+      depart++;
+      peint = null;
       if (opts?.shallow) return;
       const next = parseTarget(url);
       if (!next) return;
@@ -170,7 +220,16 @@ export default function RouteSkeleton() {
       // Une page vers elle-meme : son contenu d'avant reste a l'ecran.
       if (here && samePage(here, next)) return;
       if (next.kind === "search" && here?.kind === "search") return;
-      timer = setTimeout(() => setTarget(next), SHOW_AFTER_MS);
+      /* Au doigt, sans attendre : sur un telephone, monter la page prend toujours
+         plus de 120 ms, et l'attente ne faisait que figer l'ecran. */
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        /* Une fiche en pop-up couvre la page figee (FicheSheet, `data-fige`) : le
+           squelette se pose au-dessus d'elle, dans <body>. */
+        host.current = document.querySelector("[data-fige]") ? document.body : null;
+        setTarget(next);
+        attendPeinture();
+      }
+      else timer = setTimeout(() => setTarget(next), SHOW_AFTER_MS);
     };
     const onEnd = () => {
       clear();
@@ -202,7 +261,7 @@ export default function RouteSkeleton() {
     case "profile": {
       const own =
         !!session?.user &&
-        (target.key === "my-list" || `/en/profile/${target.key}` === ownProfile);
+        (target.key === "me" || `/en/profile/${target.key}` === ownProfile);
       body = (
         <ProfileSkeleton
           name={own ? session?.user?.name ?? null : null}
@@ -220,23 +279,27 @@ export default function RouteSkeleton() {
     case "search":
       body = <SearchSkeleton />;
       break;
+    case "settings":
+      body = <PageReglagesGrise titre={String(t("settings.title"))} sousTitre={String(t("settings.storedLocally"))} />;
+      break;
     case "catalog":
       body = <CatalogSkeleton />;
       break;
   }
 
-  return (
+  const ecran = (
     <div
       aria-busy="true"
       aria-live="polite"
       className="as-route-skeleton"
       style={{
         position: "fixed",
-        inset: 0,
+        inset: "0 var(--as-dock, 0px) 0 0",
         // Sous la navbar (z-[9999]) et la barre de progression, qui restent
         // visibles et identiques d'une page a l'autre ; au-dessus de tout le
         // reste de l'ancienne page.
-        zIndex: 9000,
+        // Pose dans <body> (au doigt), il passe sous la barre du bas (z-900).
+        zIndex: host.current ? 890 : 9000,
         overflow: "hidden",
         background: "#0c0d10",
       }}
@@ -244,4 +307,5 @@ export default function RouteSkeleton() {
       {body}
     </div>
   );
+  return host.current ? createPortal(ecran, host.current) : ecran;
 }

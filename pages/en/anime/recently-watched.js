@@ -30,28 +30,9 @@ export default function RecentlyWatched() {
 
   useEffect(() => {
     setLoading(true);
-    const fetchData = async () => {
-      // 1. Try the Prisma-backed user profile first (when signed in).
-      //    If Prisma isn't configured or the user has no rows yet, we
-      //    fall through to localStorage so the page never goes blank.
-      let serverList = null;
-      if (sessions?.user?.name) {
-        try {
-          const res = await fetch(
-            `/api/user/profile?name=${encodeURIComponent(sessions.user.name)}`,
-            { cache: "no-store" },
-          );
-          if (res.ok) {
-            const json = await res.json();
-            serverList = Array.isArray(json?.WatchListEpisode)
-              ? json.WatchListEpisode
-              : null;
-          }
-        } catch {}
-      }
-
-      // 2. Read localStorage as a fallback / merge source so we still show
-      //    anonymous watch history.
+    const fetchData = () => {
+      /* L'historique de l'appareil, egal a celui du compte (cloudSync). Les
+         lignes Postgres lues avant n'etaient jamais affichables (19/12/2026). */
       let localList = [];
       try {
         const dat = JSON.parse(localStorage.getItem("artplayer_settings"));
@@ -67,16 +48,7 @@ export default function RecentlyWatched() {
         (i?.watchId || i?.aniId) &&
         (i?.image || i?.cover || i?.aniTitle || i?.title);
 
-      // 3. Prefer the server list — but judge it on its RENDERABLE rows, not
-      //    its raw length. A signed-in user can have Prisma rows that carry
-      //    no image/title (created via list-sync, or by a failed episode
-      //    update): the old `serverList.length > 0` test then locked us onto
-      //    a list the display filter dropped entirely, rendering this page
-      //    blank while the home carousel (which falls back to localStorage)
-      //    showed the same history fine.
-      const serverShown = (serverList || []).filter(displayable);
-      const localShown = localList.filter(displayable);
-      const merged = serverShown.length > 0 ? serverShown : localShown;
+      const merged = localList.filter(displayable);
 
       // Sort most-recent-first. The server query orders by createdDate desc,
       // but rows with a null/stale createdDate land in an undefined spot, and
@@ -91,7 +63,9 @@ export default function RecentlyWatched() {
       setLoading(false);
     };
     fetchData();
-  }, [sessions?.user?.name, remove]);
+    window.addEventListener("aniscroll:cloudPull", fetchData);
+    return () => window.removeEventListener("aniscroll:cloudPull", fetchData);
+  }, [remove]);
 
   /* Retire l'entree de l'historique de CET appareil (artplayer_settings) : par
      id d'episode, puis toutes celles de l'anime. Commun aux deux cas — compte
@@ -124,36 +98,11 @@ export default function RecentlyWatched() {
     }
   };
 
-  const removeItem = async (id, aniId) => {
+  const removeItem = (id, aniId) => {
+    removeLocal(id, aniId);
+    if (aniId || id) setRemoved(aniId || id);
     if (sessions?.user?.name) {
-      removeLocal(id, aniId);
-
-      // update client
-      setRemoved(id || aniId);
-
-      /* OPTIMISTE (20/11/2026) : la ligne part tout de suite, la base suit. */
-      const data = await fetch(`/api/user/update/episode`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: sessions?.user?.name,
-          id,
-          aniId,
-        }),
-      })
-        .then((res) => res.json())
-        .catch(() => null);
-
-      if (data?.message === "Episode deleted") {
-        notify.success(t("home.episodeRemoved"), {
-          position: "bottom-right",
-        });
-      }
-    } else {
-      removeLocal(id, aniId);
-      if (aniId || id) setRemoved(aniId || id);
+      notify.success(t("home.episodeRemoved"), { position: "bottom-right" });
     }
   };
 
@@ -202,9 +151,9 @@ export default function RecentlyWatched() {
       </Head>
       <MobileNav />
 
-      <div className="min-h-screen w-full relative pb-16">
+      <div className="as-bleed min-h-screen w-full relative pb-16">
         {/* ── Hero header ───────────────────────────────────────────────── */}
-        <div className="relative overflow-hidden border-b border-white/10">
+        <div className="as-bord-a-bord relative overflow-hidden border-b border-white/10">
           {/* Accent wash background */}
           <div
             className="absolute inset-0 -z-10"
@@ -213,10 +162,10 @@ export default function RecentlyWatched() {
                 "radial-gradient(1200px 400px at 15% -20%, color-mix(in srgb, var(--brand-primary, #E94560) 22%, transparent), transparent 70%)",
             }}
           />
-          <div className="max-w-screen-2xl mx-auto px-4 md:px-8 pt-20 md:pt-24 pb-7">
+          <div className="as-bord-texte max-w-screen-2xl mx-auto px-4 md:px-8 pt-[calc(0.75rem+var(--as-nav-h))] lg:pt-[calc(6rem+var(--as-nav-extra))] pb-7">
             <Link
               href="/en"
-              className="inline-flex gap-1.5 items-center font-karla text-sm text-gray-400 hover:text-white transition-colors mb-5"
+              className="as-touch-44 inline-flex gap-1.5 items-center font-karla text-sm text-gray-400 hover:text-white transition-colors mb-5"
             >
               <ChevronLeftIcon className="w-4 h-4" />
               {t("nav.home", { defaultValue: "Home" })}
@@ -248,7 +197,7 @@ export default function RecentlyWatched() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("home.searchHistory")}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-2.5 font-karla text-sm text-white placeholder:text-gray-500 outline-none focus:border-action/60 focus:bg-white/[0.07] transition-colors"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-2.5 font-karla text-sm [@media(pointer:coarse)]:text-[16px] text-white placeholder:text-gray-500 outline-none focus:border-action/60 focus:bg-white/[0.07] transition-colors"
                 />
               </div>
             )}
@@ -354,12 +303,13 @@ function HistoryCard({ i, t, router, removeItem }) {
     <div className="group/item flex flex-col gap-2.5">
       <div className="relative aspect-video rounded-xl overflow-hidden">
         {/* Hover actions */}
-        <div className="absolute z-40 top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 transition-[transform,opacity] duration-200 ease-out">
+        <div className="as-hist-actions absolute z-40 top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 transition-[transform,opacity] duration-200 ease-out">
           <HistoryOptions remove={removeItem} watchId={i.watchId} aniId={i.aniId} />
           {i?.nextId && (
             <button
               type="button"
               className="group/next relative flex items-center justify-center"
+              data-lecture={`/en/anime/watch/${i.aniId}/${i.provider}?id=${encodeURIComponent(i?.nextId)}&num=${i?.nextNumber}`}
               onClick={() =>
                 router.push(
                   `/en/anime/watch/${i.aniId}/${i.provider}?id=${encodeURIComponent(
@@ -443,7 +393,7 @@ function HistoryCard({ i, t, router, removeItem }) {
         </Link>
         <Link
           href={watchHref}
-          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white/5 hover:bg-action/15 border border-white/10 hover:border-action/40 px-2.5 py-1.5 text-xs font-karla font-semibold text-gray-200 hover:text-action transition-colors"
+          className="as-touch-44 shrink-0 inline-flex items-center gap-1 rounded-lg bg-white/5 hover:bg-action/15 border border-white/10 hover:border-action/40 px-2.5 py-1.5 text-xs font-karla font-semibold text-gray-200 hover:text-action transition-colors"
         >
           <PlayIcon className="w-3.5 h-3.5" />
           {t("home.resume")}

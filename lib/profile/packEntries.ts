@@ -28,6 +28,13 @@ const COUV = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/";
    [english, romaji]. L'aller-retour reste exact. */
 const ABS = "\u0001";
 
+/* v3 (19/12/2026, passe grosses listes) : TRANSPOSE. Une colonne entiere a la
+   suite (tous les statuts, puis tous les titres...) se compresse bien mieux que
+   des lignes melangees, et la liste est l'essentiel de la page. En plus : le
+   titre double n'est ecrit qu'une fois, l'id du titre saute de l'adresse de sa
+   couverture (« ^ » au lieu de « ~ »), les dates a la seconde perdent leurs trois
+   zeros (`m`). Toujours sans perte : tools/checks/check-pack.ts. */
+
 export type PackedEntries =
   | {
       /** Version du format : une page en cache d'une autre version decode encore. */
@@ -35,10 +42,20 @@ export type PackedEntries =
       d: string[];
       e: Record<string, unknown>[];
     }
-  | { v: 2; d: string[]; k: string[]; e: unknown[][] };
+  | { v: 2; d: string[]; k: string[]; e: unknown[][] }
+  | {
+      v: 3;
+      d: string[];
+      /** Nombre d'entrees ; les ABS en fin de colonne sont coupes. */
+      n: number;
+      k: string[];
+      c: unknown[][];
+      /** Colonnes de nombres divisees par 1000. */
+      m?: string[];
+    };
 
 /**
- * `colonnes` (v2) : SEULEMENT pour la page envoyée au navigateur. La ligne
+ * `colonnes` (v3) : SEULEMENT pour la page envoyée au navigateur. La ligne
  * `profile_digest` reste en v1 : prod et dev lisent les mêmes bases Turso, et
  * une prod qui ne connaît que v1 lirait de travers un résumé écrit en v2.
  */
@@ -70,17 +87,26 @@ export function packEntries(entries: ProfileEntry[], colonnes = false): PackedEn
   const k: string[] = [];
   const vu = new Set<string>();
   for (const o of e) for (const c of Object.keys(o)) if (!vu.has(c)) (vu.add(c), k.push(c));
-  const lignes = e.map((o) => {
-    const r = k.map((c) => {
-      if (!(c in o) || o[c] === undefined) return ABS;
-      const v: any = o[c];
-      if (c === "title" && titrePlat(v)) return [v.english, v.romaji];
+  const m: string[] = [];
+  const cols = k.map((nom) => {
+    const col = e.map((o): unknown => {
+      if (!(nom in o) || o[nom] === undefined) return ABS;
+      const v: any = o[nom];
+      if (nom === "title" && titrePlat(v)) return v.english === v.romaji ? [v.english] : [v.english, v.romaji];
+      if (nom === "cover" && typeof v === "string" && v.startsWith("~")) {
+        const id = String(o.mediaId);
+        if (v.includes(id) && !v.includes("@")) return "^" + v.slice(1).replace(id, "@");
+      }
       return v;
     });
-    while (r.length && r[r.length - 1] === ABS) r.pop();
-    return r;
+    while (col.length && col[col.length - 1] === ABS) col.pop();
+    if (nom === "updatedAt" && col.every((v) => v === ABS || v === null || (Number.isInteger(v) && (v as number) % 1000 === 0))) {
+      m.push(nom);
+      return col.map((v) => (typeof v === "number" ? v / 1000 : v));
+    }
+    return col;
   });
-  return { v: 2, d, k, e: lignes };
+  return { v: 3, d, n: e.length, k, c: cols, ...(m.length ? { m } : {}) };
 }
 
 /** {english, romaji} et rien d'autre : se range en [english, romaji]. */
@@ -90,12 +116,37 @@ function titrePlat(t: any): boolean {
   return cles.length === 2 && cles[0] === "english" && cles[1] === "romaji";
 }
 
+function colonnesVersEntrees(p: Extract<PackedEntries, { v: 3 }>): any[] {
+  const out: any[] = Array.from({ length: p.n }, () => ({}));
+  p.k.forEach((nom, j) => {
+    const col = p.c[j];
+    const mille = !!p.m?.includes(nom);
+    for (let i = 0; i < col.length; i++) {
+      const v: any = col[i];
+      if (v === ABS) continue;
+      out[i][nom] =
+        nom === "title" && Array.isArray(v)
+          ? { english: v[0], romaji: v.length > 1 ? v[1] : v[0] }
+          : mille && typeof v === "number"
+            ? v * 1000
+            : v;
+    }
+  });
+  /* Apres coup : l'id peut etre dans une colonne posterieure a la couverture. */
+  for (const o of out) {
+    if (typeof o.cover === "string" && o.cover.startsWith("^")) o.cover = "~" + o.cover.slice(1).replace("@", String(o.mediaId));
+  }
+  return out;
+}
+
 export function unpackEntries(p: PackedEntries | ProfileEntry[] | null | undefined): ProfileEntry[] {
   if (!p) return [];
   if (Array.isArray(p)) return p; // ancienne forme : deja des entrees
   const { d } = p;
   const e: any[] =
-    p.v === 2
+    p.v === 3
+      ? colonnesVersEntrees(p)
+      : p.v === 2
       ? p.e.map((r) => {
           const o: any = {};
           for (let i = 0; i < r.length; i++) {
