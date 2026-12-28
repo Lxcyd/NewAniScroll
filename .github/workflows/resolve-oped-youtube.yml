@@ -85,6 +85,10 @@ jobs:
             --out=tools/ost-resolver/done.json
 
       - name: Résoudre une tranche
+        # Le script s'arrête seul à 200 min. S'il se bloque (instance Piped
+        # muette, 27/12/2026 : 5 h et tout perdu), l'ÉTAPE est coupée, pas la
+        # tâche : ce qui est résolu est importé quand même.
+        timeout-minutes: 270
         working-directory: tools/ost-resolver
         env:
           PYTHONIOENCODING: utf-8
@@ -92,9 +96,11 @@ jobs:
           python backfill.py \
             --limit="${{ inputs.limit || '120' }}" \
             --skip-file=done.json \
+            --max-minutes=200 \
             --out=ci.jsonl
 
       - name: Importer dans Turso
+        if: ${{ !cancelled() }}
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
