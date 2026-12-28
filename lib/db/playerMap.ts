@@ -1,3 +1,4 @@
+import { NOTE_SUITE, lotAvecSuite } from "./asSuiteSchema";
 import { getTursoClient } from "./turso";
 
 /**
@@ -130,6 +131,18 @@ function rowFromDb(r: any): PlayerMapRow {
    same anime (a watch page fires several server probes at once). Tiny TTL —
    the lambda itself is short-lived anyway. */
 const memo = new Map<string, { t: number; rows: PlayerMapRow[] }>();
+
+/** Un morceau d'un anime coupe en plusieurs dossiers anime-sama (asSuiteSchema.js). */
+export interface MorceauAs {
+  lang: string;
+  debut: number;
+  fin: number | null;
+  slug: string;
+  dossier: string;
+  decalage: number;
+}
+/* Lus dans le meme aller-retour que player_map, gardes a cote sous la meme cle. */
+const suites = new Map<string, MorceauAs[]>();
 const MEMO_TTL_MS = 5 * 60 * 1000;
 const memoKey = (aniId: number) => String(aniId);
 
@@ -170,13 +183,23 @@ export async function getPlayerMap(aniId: number): Promise<PlayerMapRow[]> {
   if (!db) return [];
   const p = (async () => {
     try {
-      const r = await db.execute({
-        sql: "SELECT * FROM player_map WHERE ani_id = ?",
-        args: [aniId],
-      });
+      const pm = { sql: "SELECT * FROM player_map WHERE ani_id = ?", args: [aniId] };
+      const [r, su] = await lotAvecSuite(db, [pm], [
+        { sql: "SELECT lang, debut, fin, slug, dossier, decalage FROM as_suite WHERE ani_id = ?", args: [aniId] },
+      ]);
+      const morceaux = su.rows.map((x: any) => ({
+        lang: String(x.lang),
+        debut: Number(x.debut),
+        fin: x.fin == null ? null : Number(x.fin),
+        slug: String(x.slug),
+        dossier: String(x.dossier),
+        decalage: Number(x.decalage),
+      }));
+      if (morceaux.length) suites.set(memoKey(aniId), morceaux);
+      else suites.delete(memoKey(aniId));
       const rows = r.rows.map(rowFromDb);
       memo.set(memoKey(aniId), { t: Date.now(), rows });
-      if (memo.size > 2000) memo.clear(); // crude bound; lambdas are short-lived
+      if (memo.size > 2000) { memo.clear(); suites.clear(); } // crude bound; lambdas are short-lived
       return rows;
     } catch (e: any) {
       console.warn("[player-map] read failed:", e?.message);
@@ -189,13 +212,38 @@ export async function getPlayerMap(aniId: number): Promise<PlayerMapRow[]> {
   return p;
 }
 
-/** One entry, or null. */
+/**
+ * La ligne d'un episode dans un anime en plusieurs dossiers : le bon morceau, avec
+ * son decalage. Hors de tout morceau : `absent`, jamais une devinette. null = cet
+ * anime tient dans un seul dossier, player_map suffit.
+ */
+export function ligneDeSuite(
+  aniId: number, lang: PlayerLang, episode: number, morceaux: MorceauAs[], maintenant = Math.floor(Date.now() / 1000),
+): PlayerMapRow | null {
+  const siens = morceaux.filter((m) => m.lang === lang);
+  if (!siens.length) return null;
+  const m = siens.find((x) => episode >= x.debut && (x.fin == null || episode <= x.fin));
+  return {
+    aniId, source: "animesama", lang,
+    status: m ? "verified" : "absent",
+    slug: m?.slug ?? null, seasonDir: m?.dossier ?? null, epOffset: m?.decalage ?? 0,
+    episodeCount: null, confidence: 1, failCount: 0, note: NOTE_SUITE,
+    algoVersion: SEASON_ALGO_VERSION, checkedAt: maintenant, expiresAt: maintenant + 3600,
+  };
+}
+
+/** One entry, or null. `episode` : choisit le dossier d'un anime coupe en plusieurs. */
 export async function getPlayerMapEntry(
   aniId: number,
   source: PlayerSource,
   lang: PlayerLang,
+  episode?: number,
 ): Promise<PlayerMapRow | null> {
   const rows = await getPlayerMap(aniId);
+  if (source === "animesama" && episode) {
+    const s = ligneDeSuite(aniId, lang, episode, suites.get(memoKey(aniId)) ?? []);
+    if (s) return s;
+  }
   const row = rows.find((r) => r.source === source && r.lang === lang) ?? null;
   if (!row) return null;
   // Ignore a HEURISTIC row written under an older season-resolution algorithm:

@@ -29,8 +29,9 @@ import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 await sortSiDejaFait("anime-sama-parite.yml");
 import {
   aligner, chaineSequel, saisonsOrdonnees, suitesPossibles,
-  GENRES_HORS_SAISON, LIENS_FRANCHISE, panneauxGenre, chaineGenre,
+  GENRES_HORS_SAISON, LIENS_FRANCHISE, panneauxGenre, chaineGenre, longueurs, suitesDeFiche,
 } from "./alignement.mjs";
+import { AS_SUITE_SQL } from "../../lib/db/asSuiteSchema.js";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, "").split("=");
@@ -43,21 +44,28 @@ function env(nom) {
     return l ? l.slice(nom.length + 1).replace(/^"|"$/g, "") : undefined;
   } catch { return undefined; }
 }
-const db = createClient({ url: env("TURSO_DATABASE_URL"), authToken: env("TURSO_AUTH_TOKEN") });
+/* --releve=F (tools/stats/releve-lecteurs.mjs) : tout rejouer sur le PC, sans base ;
+   --media=F garde les fiches AniList lues ; --etat=F ecrit attentes et suites. */
+const releve = args.releve ? JSON.parse(fs.readFileSync(args.releve, "utf8")) : null;
+if (releve && (args.corriger || args["ecrire-suites"])) throw new Error("--releve n'ecrit rien");
+const db = releve ? null : createClient({ url: env("TURSO_DATABASE_URL"), authToken: env("TURSO_AUTH_TOKEN") });
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 const langueMap = (l) => (l === "vostfr" ? "vostfr" : "vf"); // vf, vf1, vf2 -> vf
 const sansVf = (s) => String(s || "").replace(/-vf$/, "");
 
-const panneaux = (await db.execute(
-  "SELECT slug, dossier, langue, anilist_fiche, nb_ep, nb_vivants, nb_morts FROM as_panneau",
+// num_min : le premier numero du dossier ; 1 presque toujours, lu dans les cles sinon.
+const panneaux = releve ? releve.as.map((p) => ({ ...p, num_min: p.eps[0] ?? null })) : (await db.execute(
+  `SELECT slug, dossier, langue, libelle, anilist_fiche, nb_ep, nb_vivants, nb_morts,
+     CASE WHEN json_type(liens, '$."1"') IS NOT NULL THEN 1 ELSE (SELECT min(CAST(key AS INTEGER)) FROM json_each(liens)) END num_min
+     FROM as_panneau`,
 )).rows;
-const lignesMap = (await db.execute(
+const lignesMap = releve ? releve.pm.filter((r) => r.source === "animesama") : (await db.execute(
   "SELECT ani_id, lang, status, slug, season_dir, ep_offset, note, checked_at FROM player_map WHERE source = 'animesama'",
 )).rows;
 const ligne = new Map(lignesMap.map((r) => [`${r.ani_id}:${r.lang}`, r]));
 
 /* ── AniList par lots (50 ids par requete), niveau par niveau ───────────── */
-const MEDIA = new Map();
+const MEDIA = new Map(args.media && fs.existsSync(args.media) ? JSON.parse(fs.readFileSync(args.media, "utf8")) : []);
 async function chargerLot(ids) {
   ids = [...new Set(ids)].filter((i) => i && !MEDIA.has(i));
   for (let i = 0; i < ids.length; i += 50) {
@@ -121,8 +129,13 @@ for (let niveau = 0; niveau < 6 && frontiere.length; niveau++) {
 }
 await chargerLot([...franchise.values()].flatMap((s) => [...s]));
 
+if (args.media) fs.writeFileSync(args.media, JSON.stringify([...MEDIA]));
+
 /* ── Attentes ─────────────────────────────────────────────────────────────── */
 const attentes = []; // {id, lang, slug, dossier, decalage, complet, etat, sert}
+const suites = []; // {slug, id, lang, debut, fin, dossier, decalage} -> table as_suite
+const MANUELLES = JSON.parse(fs.readFileSync(new URL("./suites-manuelles.json", import.meta.url), "utf8"));
+const parSlug = Map.groupBy(panneaux, (p) => p.slug);
 let panneauxVivants = 0, panneauxAlignes = 0;
 /* NON RATTACHES (28/12/2026) : les panneaux vivants que l'alignement ne sait pas
    placer. La parite les comptait sans les nommer. `servi` = une ligne de
@@ -147,7 +160,11 @@ function raisonNonRattache(dossier, saisons, chaine, media) {
 }
 for (const [slug, f] of fiches) {
   const dossiers = [...f.nbEp.keys()];
-  const saisons = saisonsOrdonnees(dossiers).map((d) => ({ dossier: d, nbEp: f.nbEp.get(d) }));
+  const ordre = saisonsOrdonnees(dossiers);
+  const siens = parSlug.get(slug).map((p) => ({ dossier: p.dossier, langue: p.langue, libelle: p.libelle, nbEp: Number(p.nb_ep), numMin: Number(p.num_min) || 0 }));
+  // Un dossier numerote a la suite du precedent compte ses episodes, pas son dernier numero.
+  const long = longueurs(ordre, siens);
+  const saisons = ordre.map((d) => ({ dossier: d, nbEp: [...long.get(d).base.values()].some((b) => b > 0) ? long.get(d).nbEp : f.nbEp.get(d) }));
   const chaine = await chaineSequel(f.id, async (id) => MEDIA.get(id));
   const alignees = aligner(saisons, chaine);
   const toutes = [...alignees].map(([id, a]) => ({ id, ...a, complet: alignees.complet }));
@@ -160,11 +177,14 @@ for (const [slug, f] of fiches) {
     const a = aligner(pans, chaineGenre(membres, g.formats), { decalageAuxBouts: false });
     if (a.complet) for (const [id, x] of a) toutes.push({ id, ...x, complet: true });
   }
+  const morceaux = suitesDeFiche({ panneaux: siens, dossiers: ordre, chaine, suites: alignees.suites, manuel: MANUELLES[slug] });
+  for (const m of morceaux) suites.push({ slug, ...m });
+  const enSuite = new Set(morceaux.map((m) => `${m.dossier}/${m.lang}`));
   const dossiersAlignes = new Set(toutes.map((a) => a.dossier));
   for (const k of f.vivantes.keys()) {
     panneauxVivants++;
     const [dossier, lang] = k.split("/");
-    if (dossiersAlignes.has(dossier)) { panneauxAlignes++; continue; }
+    if (dossiersAlignes.has(dossier) || enSuite.has(k)) { panneauxAlignes++; continue; }
     nonRattaches.push({
       slug, dossier, lang, id: f.id, nbEp: f.nbEp.get(dossier),
       raison: raisonNonRattache(dossier, saisons, chaine, MEDIA.get(f.id)),
@@ -184,11 +204,18 @@ for (const [slug, f] of fiches) {
         etat: exacte ? "servie" : servie ? "contredite" : "manquante",
         sert: servie ? `${r.slug}/${r.season_dir}+${r.ep_offset || 0}` : r ? r.status : "aucune ligne",
         // Qui a ecrit la mauvaise ligne, et quand : c'est ce qui dit ou est la faute.
-        ecrite: r ? `${r.status}, ${r.note || "sans note"}, ${new Date(Number(r.checked_at) * 1000).toISOString().slice(0, 16)}` : "",
+        ecrite: r ? `${r.status}, ${r.note || "sans note"}, ${new Date((Number(r.checked_at) || 0) * 1000).toISOString().slice(0, 16)}` : "",
       });
     }
   }
 }
+/* Un anime en plusieurs dossiers est servi par as_suite, qui passe avant player_map :
+   rien a attendre de sa ligne. Revendique par deux fiches : on ne choisit pas. */
+const fichesParSuite = new Map();
+for (const s of suites) (fichesParSuite.get(`${s.id}:${s.lang}`) || fichesParSuite.set(`${s.id}:${s.lang}`, new Set()).get(`${s.id}:${s.lang}`)).add(s.slug);
+for (let i = suites.length - 1; i >= 0; i--) if (fichesParSuite.get(`${suites[i].id}:${suites[i].lang}`).size > 1) suites.splice(i, 1);
+for (let i = attentes.length - 1; i >= 0; i--) if (fichesParSuite.has(`${attentes[i].id}:${attentes[i].lang}`)) attentes.splice(i, 1);
+
 /* Un meme anime attendu a DEUX endroits (un film present dans deux fiches,
    Naruto et Boruto) : on ne choisit pas, on n'attend rien. */
 const parCle = new Map();
@@ -241,6 +268,27 @@ const resume = [
 resume.forEach((l) => console.log(l));
 const morts = panneaux.reduce((a, p) => a + Number(p.nb_morts || 0), 0);
 console.log(`episodes dont tous les liens vidmoly sont morts chez anime-sama : ${morts}`);
+
+console.log(`${new Set(suites.map((s) => `${s.id}:${s.lang}`)).size} anime(s)×langue en plusieurs dossiers (as_suite), ${suites.length} morceaux`);
+if (args.etat) fs.writeFileSync(args.etat, JSON.stringify({ attentes, suites, usurpees }));
+
+/* as_suite est REFAITE d'un bloc (une transaction) : une suite devenue fausse disparait.
+   Garde : si plus de la moitie s'evanouit d'un coup, c'est la copie ou AniList qui a
+   failli, pas anime-sama. */
+if (!args.dry && (args.corriger || args["ecrire-suites"])) {
+  await db.execute(AS_SUITE_SQL);
+  const avant = Number((await db.execute("SELECT count(*) n FROM as_suite")).rows[0].n);
+  if (suites.length * 2 < avant) console.error(`as_suite : ${suites.length} morceaux contre ${avant}, table gardee telle quelle`);
+  else {
+    const t = Math.floor(Date.now() / 1000);
+    await db.batch(["DELETE FROM as_suite", ...suites.map((s) => ({
+      sql: "INSERT INTO as_suite (ani_id, lang, debut, fin, slug, dossier, decalage, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      args: [s.id, s.lang, s.debut, s.fin, s.slug, s.dossier, s.decalage, t],
+    }))], "write");
+    console.log(`as_suite : ${suites.length} morceaux ecrits (${avant} avant)`);
+  }
+}
+if (args["ecrire-suites"]) process.exit(0);
 
 /* ── Corrections ──────────────────────────────────────────────────────────── */
 const aCorriger = Number(args.corriger || 0);

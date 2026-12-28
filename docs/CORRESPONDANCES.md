@@ -15,16 +15,36 @@ souvent autrement (par le titre, ou par l'ancre AniList de la page).
 | anime-sama : épisodes sans Vidmoly | Leurs autres lecteurs sont retirés dans `lib/lecteurs.json`. |
 | Plusieurs films dans un même dossier dont le compte ne tombe pas juste | Un film absent chez eux décalerait tous les suivants : on ne devine pas. |
 
-## À trancher : limite de notre table
+## Un anime AniList en plusieurs dossiers anime-sama
 
-`player_map` ne retient qu'un dossier par anime. Une série qu'AniList compte
-d'un bloc et qu'anime-sama coupe en saisons n'a donc pas ce lecteur :
-Pokémon VF (24 saisons), JoJo 2012 (9 + 17), D.Gray-man (51 + 52), Saiki Kusuo,
-Card Captor Sakura. Il faudrait enchaîner plusieurs dossiers, comme les sagas
-de One Piece.
+La table `as_suite` ([asSuiteSchema.js](../lib/db/asSuiteSchema.js)) range un morceau par ligne :
+D.Gray-man 1-51 dans `saison1`, 52-103 dans `saison2`. Elle passe avant `player_map` et la parité de
+nuit la refait en entier. On n'enchaîne que si les comptes tombent **exactement** juste, ou si le
+libellé donne les numéros (« Episode 62 à 143 ») et que le nombre de liens suit.
 
-## À améliorer : pages voir-anime sans ancre AniList
+Enchaînés : D.Gray-man, JoJo 2012, Kilari VF, Sonic X, Card Captor Sakura, One Piece, Détective
+Conan, Gintama (à la main, `tools/anime-sama/suites-manuelles.json`).
 
-147 pages, dont environ 70 sont de vrais animes (films One Piece et Precure,
-`kimetsu-no-yaiba-yuukaku-hen`, `blame`…). La recherche par titre peut encore
-les trouver. La copie retente l'ancre tous les 7 jours.
+| Laissé de côté | Raison |
+| --- | --- |
+| One Piece VOSTFR 878-1155 | 222 liens pour 211 épisodes, puis 74 pour 67 : la numérotation glisse. |
+| Détective Conan VOSTFR 263-344, VF 174-218 | Un ou plusieurs liens en trop ou en moins. |
+| Pokémon VF | 269 épisodes chez eux pour 276 sur AniList, sans rien qui dise lesquels manquent. |
+| Saiki Kusuo | AniList compte des mini-épisodes, anime-sama des épisodes regroupés. |
+
+## Pages voir-anime reliées à la main
+
+42 pages (films One Piece et Precure, `karneval`, `terra-e`…) portent un autre titre qu'AniList.
+Elles sont dans `tools/voir-anime/ancres-manuelles.json`, avec leurs preuves. Une entrée cesse de
+valoir si le titre ou la date de la page change.
+
+Critère : même œuvre, au moins deux preuves (date, studio, nombre d'épisodes, durée à 3 min près),
+aucune contradiction. Laissées de côté malgré un titre reconnaissable :
+
+| Page | Ce qui contredit |
+| --- | --- |
+| `mobile-police-patlabor-wxiii` (et VF), `neo-tokyo` (et VF), `hack-intermezzo`, `d_cide-traumerei`, `kaguya-sama-wa-kokurasetai-first-kiss-wa-owaranai`, `saga-ken-wo-meguru-animation`, `watashi-no-coffee-samurai…`, `uchuu-no-kishi-tekkaman-blade-ova-twin-blood` | L'année n'est pas la même. |
+| `is-infinite-stratos-world-purge-hen`, `hashire-melos`, `harukanaru-toki…` | La durée n'est pas la même. |
+| `blame`, `pui-pui-molcar-2-driving-school`, `to-be-heroine` | Le nombre d'épisodes n'est pas le même. |
+| `kimetsu-no-yaiba-yuukaku-hen`, `kimetsu-no-yaiba-2-vf`, `yo-kai-watch-s1-vf`, `yo-kai-watch-s2-vf` | Une page mélange deux animes, ou n'en couvre qu'une partie. |
+| Les autres | Aucune fiche AniList trouvée. |
