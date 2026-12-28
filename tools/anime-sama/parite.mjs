@@ -169,6 +169,7 @@ for (const [slug, f] of fiches) {
       slug, dossier, lang, id: f.id, nbEp: f.nbEp.get(dossier),
       raison: raisonNonRattache(dossier, saisons, chaine, MEDIA.get(f.id)),
       servi: servis.has(`${slug}/${dossier}/${lang}`),
+      base: (() => { const r = ligne.get(`${f.id}:${lang}`); return r ? `${r.status} ${r.slug || "-"}/${r.season_dir || "-"}+${r.ep_offset || 0} ${r.note || ""}` : null; })(),
     });
   }
   for (const a of toutes) {

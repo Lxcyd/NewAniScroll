@@ -86,7 +86,9 @@ let pagesVivantes = 0, pagesAlignees = 0, groupesDoubles = 0;
 // Les pages jouables que l'alignement ne place pas (cf. tools/anime-sama/parite.mjs).
 const nonRattaches = [];
 const servies = new Set([...ligne.values()].filter((r) => r.status === "verified" || r.status === "heuristic").map((r) => r.slug));
-const trou = (p, raison) => nonRattaches.push({ slug: p.slug, lang: p.langue, id: Number(p.anilist) || null, nbEp: Number(p.nb_ep), raison, servi: servies.has(p.slug) });
+// Ce que la base dit de l'anime de la page : `servi` = CETTE page, `base` = l'anime.
+const enBase = (p) => { const r = p.anilist && ligne.get(`${p.anilist}:${p.langue}`); return r ? `${r.status} ${r.slug || "-"}+${r.ep_offset || 0} ${r.note || ""}` : null; };
+const trou = (p, raison) => nonRattaches.push({ slug: p.slug, lang: p.langue, id: Number(p.anilist) || null, nbEp: Number(p.nb_ep), min: Number(p.num_min), max: Number(p.num_max), raison, servi: servies.has(p.slug), base: enBase(p) });
 for (const p of pages) if (!p.anilist && Number(p.nb_vivants) > 0) trou(p, "sans ancre AniList");
 for (const [ancre, g] of groupes) {
   // Deux pages de la meme langue sur la meme ancre : on ne choisit pas.
