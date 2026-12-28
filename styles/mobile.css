@@ -1352,7 +1352,6 @@ body[data-fiche-tabs] {
 }
 .as-touch-player .vds-controls {
   padding: 0 var(--as-cote-d) 0 var(--as-cote-g);
-  background-image: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.28) 38%, rgb(0 0 0 / 0.28) 62%, rgb(0 0 0 / 0.5)) !important;
   transition: opacity 0.22s ease-out, visibility 0.22s linear;
 }
 .as-touch-player[data-fullscreen] .vds-controls {

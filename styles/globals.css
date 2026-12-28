@@ -623,13 +623,24 @@ a {
   --media-chapters-progress-bg: var(--brand-primary, #E94560);
   --media-menu-tick-color: var(--brand-primary, #E94560);
   --media-tooltip-bg: rgba(26, 26, 36, 0.95);
-  --media-controls-bg: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.2) 0%,
-    rgba(0, 0, 0, 0.6) 80%,
-    rgba(0, 0, 0, 0.85) 100%
-  );
   --video-border-radius: 12px;
+}
+
+/* Aucun voile sur la video quand les commandes s'affichent (28/12/2026, Luc) : le degrade de Vidstack
+   est coupe, au PC comme au doigt, et ce sont les commandes qui portent une ombre. */
+.vds-player .vds-controls[data-visible] {
+  background-image: none;
+}
+.vds-player .vds-controls .vds-button svg,
+.vds-player .as-tc button > svg {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8)) drop-shadow(0 0 5px rgb(0 0 0 / 0.45));
+}
+.vds-player .vds-controls :is(.vds-time-group, .vds-chapter-title) {
+  color: #fff;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.8), 0 1px 6px rgb(0 0 0 / 0.5);
+}
+.vds-player .vds-controls .vds-slider-track {
+  box-shadow: 0 0 4px rgb(0 0 0 / 0.45);
 }
 
 /* The player's own box paints nothing.

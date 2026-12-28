@@ -6,6 +6,21 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 28/12/2026 (2) - Plus de voile sur la vidéo quand les commandes s'affichent
+
+- Luc : au PC comme au doigt, l'image garde ses couleurs (mesuré : même pixel, commandes cachées ou montrées). Le dégradé venait de
+  Vidstack (`video.css`, `.vds-controls[data-visible]`) ; la variable `--media-controls-bg` d'avant n'était lue par personne.
+- Les commandes portent une ombre : boutons, heure, chapitre, barre. Vaut aussi pour la bande-annonce de la fiche.
+
+## 28/12/2026 - Lumières d'ambiance : exactement les couleurs de la vidéo
+
+- Le bleu du ciel différait (Luc) : vidéo (124, 203, 237), lumière (97, 202, 235). Sur un écran annoncé P3, le tampon du moteur
+  reçoit la vidéo en sRGB mais se déclare `display-p3` : la conversion d'affichage sature la lumière. `ambilightEngine.ts` force
+  `ctxOptions.colorSpace = "srgb"` ; le moteur copié n'est pas modifié.
+- **Piège** : le rendu logiciel de Chrome headless ignore l'espace de couleur en WebGL, le défaut n'y paraît pas. Mesurer sur la
+  vraie carte (`--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist`) avec `color-gamut: p3` émulé :
+  (94, 206, 241) avant, (124, 203, 237) après.
+
 ## 2026-12-28 — anime-sama : un anime en plusieurs dossiers, enfin servi en entier
 
 - `player_map` ne garde qu'un dossier par anime : One Piece perdait Ansembed dès l'épisode 62, D.Gray-man (51 + 52 pour 103) ne
