@@ -7005,17 +7005,22 @@ html[data-dock] .as-page-rail:not(.as-rail-liste) {
   transition: visibility 0s 0.18s;
 }
 .as-menu-verre {
-  background: rgb(28 29 37 / 0.68);
+  /* Le verre des cartes du profil (13 px de flou), en moins transparent et un peu plus clair : sur
+     une page sombre, 0,48 ne se distinguait pas de 0,34 (28/12/2026, Luc). */
+  background: linear-gradient(145deg, rgb(26 28 35 / 0.74), rgb(20 21 27 / 0.66));
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.14);
   opacity: 0;
   transform: translateY(-4px) scale(0.97);
   transform-origin: top right;
   transition: opacity var(--as-dur-2) var(--as-ease-out), transform var(--as-dur-2) var(--as-ease-out);
 }
-@media (hover: hover) {
-  .as-menu-verre {
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    backdrop-filter: blur(18px) saturate(1.5);
+/* Telephone et tablette ont deja leur menu, AccountSheet : celui-ci n'y existe pas, meme quand le
+   navigateur annonce un survol. La meme condition que TOUCH_MENU (NavBar). */
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .as-menu-compte {
+    display: none;
   }
 }
 .group:hover > .as-menu-compte,
