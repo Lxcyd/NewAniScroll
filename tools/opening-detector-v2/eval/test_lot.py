@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import lot
+from eval import ci_report, sentinels
 
 PASSAGES = itertools.count()
 ARGS = dict(limit=0, only=None, tranche=None, parts=None, workers=3, max_minutes=0, retry_errors=False,
@@ -96,6 +97,39 @@ def test_panne_generale_puis_retour():
     assert l.status.d["a_reprendre"] == 72 - ok and (l.status.d["etat"] == "passage_termine") == (ok < 72)
     l, recs = lance(d, liste, lambda h, m, e: None)
     assert l.status.d["etat"] == "fini" and len(l.appels) == 72 - ok, (len(l.appels), ok)
+
+
+def test_videos_mortes_ne_coupent_pas_le_lecteur():
+    """28/12/2026 : des 503 sur des videos effacees mettaient vidmoly-va en pause 5 h sur 5 h 26."""
+    d, liste = neuf(), [anime(m, 8, fr=False) for m in range(1, 9)]
+    lance(d, liste, lambda h, m, e: None if e <= 4 else "aucune source apres 2 passages : HTTP 503" if h == "vidmoly-va" else None)
+    l, recs = lance(d, liste, lambda h, m, e: "aucune source apres 2 passages : HTTP 503" if h == "vidmoly-va" and e > 4 else None)
+    assert not l.hosts.until and l.hosts.vivants["vidmoly-va"] >= 1, (l.hosts.until, l.hosts.vivants)
+    assert all(recs[(m, e, "vostfr")]["per_host"]["vidmoly-va"]["essais"] == 2 for m in range(1, 9) for e in range(5, 9))
+    b = ci_report.bilan(d / "cat", "2000", d / "cat.status.json")["lecteurs"]["vidmoly-va"]
+    assert b["pannes"] == 0 and b["mortes"] > 0 and b["etat"] == "ok", b
+    # Le lecteur entier tombe : le temoin tombe aussi, la pause revient.
+    l, _ = lance(d, liste, lambda h, m, e: "aucune source apres 2 passages : HTTP 503" if h == "vidmoly-va" else None)
+    assert l.hosts.until.get("vidmoly-va"), "vraie panne sans pause"
+
+
+def test_sentinelle_un_seul_anime_ne_crie_pas():
+    def rec(mal, ep, faux):
+        t = lambda s, n: {"start": s, "end": s + n, "music": [s, s + n], "ref": "X-OP1", "audio_exact": True}
+        return {"mal_id": mal, "episode": ep, "lang": "vostfr", "per_host": {
+            "megaplay": {"duration": 1400.0, "op": t(10, 90)}, "ansembed": {"duration": 1400.0, "op": t(10, 80 if faux else 90)}}}
+
+    def taux(faux):
+        s = sentinels.Sentinels(Path("absent"))
+        for i in range(480):
+            mal = 1 if i % 4 else 2 + i % 40
+            s.feed(rec(mal, i, faux(mal)))
+        return s.check()
+    assert not taux(lambda m: False) and taux(lambda m: True), "une vraie regression doit crier"
+    s = sentinels.Sentinels(Path("absent"))
+    for i in range(500):
+        s.feed(rec(1 if i < 250 else 2 + i % 50, i, i < 250 and i % 2))
+    assert not s.check(), s.disagree_rate()
 
 
 def test_un_anime_mort_ne_punit_pas_le_lecteur():

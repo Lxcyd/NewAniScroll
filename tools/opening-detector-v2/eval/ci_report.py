@@ -24,6 +24,10 @@ MIN_ESSAIS = 5
 # Pas une panne : la donnee n'existe pas encore (anizone : episode pas encore
 # range par le cron anizone-seed). Compte a part, jamais « casse ».
 ATTENTE = ("pas encore dans anizone_ep",)
+# Pas une panne du LECTEUR : la famille Vidmoly rend 503 ou 404 pour une video
+# effacee. Vrai seulement si un episode temoin a repondu pendant ce passage
+# (`lecteurs_vivants` de l'etat, cf. lot.Lot.note).
+VIDEO_MORTE = "aucune source apres"
 CASSE_TAUX = 0.5
 RETABLI_TAUX = 0.2
 
@@ -34,6 +38,11 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
     msgs: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     lignes = muettes = 0
     attente = collections.Counter()
+    mortes = collections.Counter()
+    st = {}
+    if status and status.exists():
+        st = json.loads(status.read_text(encoding="utf-8"))
+    vivants = st.get("lecteurs_vivants") or {}
     for f in sorted(out_dir.glob("*.jsonl")):
         vu: dict = {}  # (episode, langue, lecteur) -> derniere entree lue
         for l in f.open(encoding="utf-8"):
@@ -59,19 +68,19 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
                 if why and any(m in why for m in ATTENTE):
                     attente[h] += 1
                     continue
+                if why and h in vivants and VIDEO_MORTE in why:
+                    mortes[h] += 1
+                    continue
                 if why is None:
                     ok[h] += 1
                 elif why != "lecteur_en_pause":
                     err[h] += 1
                     msgs[h][why[:140]] += 1
-    st = {}
-    if status and status.exists():
-        st = json.loads(status.read_text(encoding="utf-8"))
     en_pause = set((st.get("lecteurs_en_pause") or {}).keys())
     lecteurs = {}
     # Une pause due a la seule attente (anizone sans seed) n'est pas une casse.
     en_pause = {h for h in en_pause if err[h] or not attente[h]}
-    for h in set(ok) | set(err) | en_pause | set(attente):
+    for h in set(ok) | set(err) | en_pause | set(attente) | set(mortes):
         n = ok[h] + err[h]
         taux = err[h] / n if n else 0.0
         if (err[h] >= MIN_ESSAIS and taux >= CASSE_TAUX) or h in en_pause:
@@ -81,7 +90,7 @@ def bilan(out_dir: Path, since: str, status: Path | None) -> dict:
         else:
             etat = "indecis"
         lecteurs[h] = {"etat": etat, "ok": ok[h], "pannes": err[h], "en_pause": h in en_pause,
-                       "attente": attente[h], "erreurs": [m for m, _ in msgs[h].most_common(3)]}
+                       "attente": attente[h], "mortes": mortes[h], "erreurs": [m for m, _ in msgs[h].most_common(3)]}
     alertes = [a for a in st.get("alertes") or [] if a[:19] >= since[:19]]
     return {"since": since, "lignes": lignes, "muettes": muettes, "lecteurs": lecteurs, "alertes": alertes,
             "progres": st.get("progres") or 0, "restant": st.get("a_reprendre") or 0,
@@ -96,8 +105,9 @@ def fusion(bilans: list[dict]) -> dict:
     for b in bilans:
         alertes += b.get("alertes", [])
         for h, x in b.get("lecteurs", {}).items():
-            t = tot.setdefault(h, {"ok": 0, "pannes": 0, "attente": 0, "en_pause": False, "erreurs": []})
+            t = tot.setdefault(h, {"ok": 0, "pannes": 0, "attente": 0, "mortes": 0, "en_pause": False, "erreurs": []})
             t["attente"] += x.get("attente", 0)
+            t["mortes"] += x.get("mortes", 0)
             t["ok"] += x["ok"]
             t["pannes"] += x["pannes"]
             t["en_pause"] |= x["en_pause"]
@@ -124,7 +134,7 @@ def main() -> int:
         b = bilan(Path(a.out_dir), a.since, Path(a.status) if a.status else None)
     Path(a.json).write_text(json.dumps(b, ensure_ascii=False, indent=1), encoding="utf-8")
     for h, x in sorted(b["lecteurs"].items()):
-        print(f"{h:<11} {x['etat']:<8} ok {x['ok']:<5} pannes {x['pannes']:<5} attente {x.get('attente', 0):<4}"
+        print(f"{h:<11} {x['etat']:<8} ok {x['ok']:<5} pannes {x['pannes']:<5} attente {x.get('attente', 0):<4} videos mortes {x.get('mortes', 0):<4}"
               + (" EN PAUSE" if x["en_pause"] else "") + (f"  {x['erreurs'][0][:90]}" if x["erreurs"] else ""))
     print(f"lignes {b['lignes']}, dont sans aucun resultat {b['muettes']} ; "
           f"lecteurs-episodes regles {b['progres']}, restants {b['restant']}")

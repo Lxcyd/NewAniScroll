@@ -424,6 +424,7 @@ class Hosts:
         self.until: dict[str, float] = {}
         self.last_error: dict[str, str] = {}
         self.errors: dict[str, int] = {}
+        self.vivants: dict[str, int] = {}  # lecteur -> fois ou le temoin a repondu (cf. Lot.note)
 
     def paused(self, host: str) -> bool:
         with self.lock:
@@ -444,6 +445,24 @@ class Hosts:
         with self.lock:
             return self.dead.get((host, mal), 0) >= BREAKER_FAILS
 
+    def _seuil(self, host: str, streak: int, mals: set) -> bool:
+        lvl = self.level.get(host, 0)
+        return streak >= (BREAKER_REFAILS if lvl else BREAKER_FAILS) and len(mals) >= (1 if lvl else BREAKER_ANIMES)
+
+    def va_couper(self, host: str, mal: int) -> bool:
+        """Un echec de plus mettrait-il ce lecteur en pause ?"""
+        with self.lock:
+            return time.time() >= self.until.get(host, 0) and self._seuil(
+                host, self.streak.get(host, 0) + 1, self.streak_mals.get(host, set()) | {mal})
+
+    def vivant(self, host: str) -> None:
+        """Le temoin a repondu : la serie d'echecs venait des videos, pas du lecteur."""
+        with self.lock:
+            self.vivants[host] = self.vivants.get(host, 0) + 1
+            self.streak[host] = 0
+            self.streak_mals[host] = set()
+            self.level[host] = 0
+
     def note(self, host: str, error: str | None, mal: int) -> None:
         with self.lock:
             if error is None:
@@ -461,7 +480,7 @@ class Hosts:
             self.streak[host] = self.streak.get(host, 0) + 1
             self.dead[(host, mal)] = self.dead.get((host, mal), 0) + 1
             lvl = self.level.get(host, 0)
-            if self.streak[host] >= (BREAKER_REFAILS if lvl else BREAKER_FAILS) and len(mals) >= (1 if lvl else BREAKER_ANIMES):
+            if self._seuil(host, self.streak[host], mals):
                 pause = BREAKER_PAUSE_S[min(lvl, len(BREAKER_PAUSE_S) - 1)]
                 self.until[host] = time.time() + pause
                 self.level[host] = lvl + 1
@@ -507,6 +526,7 @@ class Status:
             d = dict(self.d)
         d["battement"] = now()
         d["lecteurs_en_pause"] = self.hosts.paused_view()
+        d["lecteurs_vivants"] = dict(self.hosts.vivants)
         d["pannes_par_lecteur"] = {h: {"n": n, "derniere": self.hosts.last_error.get(h)}
                                    for h, n in sorted(self.hosts.errors.items())}
         total, done = d.get("total_episodes") or 0, d.get("episodes_faits") or 0
@@ -709,6 +729,7 @@ class Lot:
         self.done = 0
         self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
         self.refs_ko: set[int] = set()
+        self.temoins: dict[str, tuple] = {}  # lecteur -> (fiche, saison, ep) deja reussi
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
         self.run_id = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.code = self.status.d["code"]
@@ -763,6 +784,30 @@ class Lot:
             and old["detect_error"] != "lecteur_en_pause" else 0
         return e | {"essais": n if old.get("run") == self.run_id else n + 1, "run": self.run_id}
 
+    def note(self, h: str, error: str | None, entry: dict, season: dict, ep: int) -> None:
+        """Compte une reussite ou une panne. AVANT de mettre un lecteur en pause
+        pour des resolutions ratees, on redemande un episode deja reussi : s'il
+        repond, ce sont les VIDEOS qui sont mortes (Vidmoly rend 503 pour une
+        video effacee, 28/12/2026 : ansembed, meme reseau, reussissait a 97 %
+        pendant que vidmoly-va passait 5 h sur 5 h 26 en pause). La panne reste
+        ecrite et ses essais comptent ; seul le lecteur n'est plus puni."""
+        mal = entry["mal_id"]
+        if error is None:
+            self.temoins[h] = (entry, season, ep)
+        elif error.startswith("resolution:") and self.hosts.va_couper(h, mal) and self.temoin_repond(h):
+            self.hosts.vivant(h)
+            log(f"[temoin] {h} repond : videos mortes, pas de pause — {error[:120]}")
+        self.hosts.note(h, error, mal)
+
+    def temoin_repond(self, h: str) -> bool:
+        t = self.temoins.get(h)
+        if not t:
+            return False
+        try:
+            return any(s["host"] == h for s in resolve(*t, [h], True, {}))
+        except Exception:
+            return False
+
     def episode(self, entry: dict, season: dict, ep: int, prev: dict | None, refs,
                 twin: dict | None = None) -> dict | None:
         """La ligne de l'episode, ou None si rien n'a pu etre tente (lecteurs en
@@ -807,7 +852,7 @@ class Lot:
                     rec["per_host"][h] = {"detect_error": ATTENTE + why}
                 elif transient:
                     rec["per_host"][h] = self.failed(prev, h, {"detect_error": f"resolution: {why}"})
-                    self.hosts.note(h, f"resolution: {why}", mal)
+                    self.note(h, f"resolution: {why}", entry, season, ep)
                 else:
                     rec["per_host"].pop(h, None)
                     rec["absent"][h] = why[:120]
@@ -816,7 +861,7 @@ class Lot:
                     e["retried"] = attempt
                 rec["per_host"][h] = self.failed(prev, h, e) if "detect_error" in e else e
                 rec["absent"].pop(h, None)
-                self.hosts.note(h, e.get("detect_error"), mal)
+                self.note(h, e.get("detect_error"), entry, season, ep)
 
             # Meme fichier que dans l'autre langue : recopie, sans detection.
             if twin and not self.a.no_twin:
@@ -884,6 +929,9 @@ class Lot:
         out = []
         for season, ep in episodes_of(entry):
             prev = recs.get((ep, season["lang"]))
+            for h, e in ((prev or {}).get("per_host") or {}).items():
+                if "detect_error" not in e:
+                    self.temoins.setdefault(h, (entry, season, ep))
             if muets and has_result(prev):
                 continue
             todo = self.pending(entry, season, ep, prev)

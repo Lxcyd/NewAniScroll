@@ -7,7 +7,7 @@ Deux familles, appelees par lot.py :
   arrete le lot (code 3) ; « alerte » se lit dans l'etat.
   * desaccord entre lecteurs d'un meme episode : theme different, musique de
     longueur differente, ou decalage qui n'est pas le meme a l'OP et a l'ED
-    (cf. `disagreements`) ;
+    (cf. `disagreements`), chaque anime pesant au plus ANIME_CAP paires ;
   * part de lecteurs-episodes avec generique, par lecteur, en chute par
     rapport au palier 1 (out/catalogue.baseline.json) ;
   * part de bornes non calees a l'echantillon (`audio_exact` faux).
@@ -27,7 +27,13 @@ from pathlib import Path
 
 SAME_FILE_S = 0.2
 AGREE_S = 0.5
-MAX_DISAGREE = 0.02
+# Taux d'alerte, rejoue le 28/12/2026 sur les 166 000 episodes deja faits : a
+# 2 % sans plafond par anime, l'alerte partait sur 6 % des fenetres, toujours
+# pour UN anime dont les lecteurs ont des montages differents (Boruto, Bleach).
+# Plafonne, le pire des cas sains est a 5,7 % : au-dessus de 8 %, c'est le code.
+MAX_DISAGREE = 0.08
+ANIME_CAP = 20                 # paires au plus par anime dans la fenetre
+MIN_ANIMES = 5                 # en dessous, rien ne se dit d'une fenetre
 SERVE_DROP = 0.15
 INEXACT_RISE = 0.15
 INEXACT_ALONE = 0.30   # sans palier de reference
@@ -63,7 +69,10 @@ def disagreements(rec: dict) -> list[tuple[bool, str]]:
     - le theme reconnu ;
     - la longueur de la MUSIQUE (premiere a derniere note), a AGREE_S pres ;
     - a duree egale (+/- SAME_FILE_S), l'ecart entre les deux lecteurs, qui doit
-      etre le meme pour l'OP et pour l'ED."""
+      etre le meme pour l'OP et pour l'ED.
+    Ne comptent pas : une reference coupee (`tail_only`, la longueur trouvee est
+    partielle par construction), et deux themes differents aux memes bornes (deux
+    versions listees sous deux numeros : rien ne change pour le visiteur)."""
     ok = [(h, e) for h, e in rec.get("per_host", {}).items() if "detect_error" not in e and "duration" in e]
     out = []
     tag = f"{rec['mal_id']} ep{rec['episode']} {rec['lang']}"
@@ -72,10 +81,12 @@ def disagreements(rec: dict) -> list[tuple[bool, str]]:
             shifts = {}
             for s in ("op", "ed"):
                 a, b = e1.get(s), e2.get(s)
-                if not a or not b:
+                if not a or not b or a.get("tail_only") or b.get("tail_only"):
                     continue
                 if _theme(a["ref"]) != _theme(b["ref"]):
-                    out.append((True, f"{tag} {s} {h1}/{h2} : {a['ref']} contre {b['ref']}"))
+                    memes = abs((a["end"] - a["start"]) - (b["end"] - b["start"])) <= 1.0 and \
+                        abs(a["start"] - b["start"]) <= abs(e1["duration"] - e2["duration"]) + 1.0
+                    out.append((not memes, f"{tag} {s} {h1}/{h2} : {a['ref']} contre {b['ref']}"))
                     continue
                 if not (a.get("music") and b.get("music") and a.get("audio_exact") and b.get("audio_exact")):
                     continue
@@ -100,7 +111,7 @@ class Sentinels:
 
     def feed(self, rec: dict) -> None:
         for bad, what in disagreements(rec):
-            self.pairs.append(bad)
+            self.pairs.append((rec["mal_id"], bad))
             if bad:
                 self.last_bad = what
         for h, e in rec.get("per_host", {}).items():
@@ -111,14 +122,24 @@ class Sentinels:
                 if e.get(s):
                     self.exact.append(bool(e[s].get("audio_exact")))
 
+    def disagree_rate(self) -> float | None:
+        """Taux de desaccord de la fenetre, un anime n'y pesant jamais plus
+        d'ANIME_CAP paires. None : trop peu d'animes pour conclure."""
+        par: dict = collections.defaultdict(list)
+        for mal, bad in self.pairs:
+            par[mal].append(bad)
+        if len(self.pairs) < 100 or len(par) < MIN_ANIMES:
+            return None
+        poids = {m: min(len(v), ANIME_CAP) for m, v in par.items()}
+        return sum(poids[m] * sum(v) / len(v) for m, v in par.items()) / sum(poids.values())
+
     def check(self) -> list[tuple[str, str]]:
         """Alertes NOUVELLES depuis le dernier appel."""
         found = []
-        if len(self.pairs) >= 100:
-            rate = sum(self.pairs) / len(self.pairs)
-            if rate > MAX_DISAGREE:
-                found.append(("pause", "desaccord", f"{rate:.1%} de desaccord entre lecteurs d'un meme fichier "
-                                                    f"(dernier : {self.last_bad})"))
+        rate = self.disagree_rate()
+        if rate is not None and rate > MAX_DISAGREE:
+            found.append(("pause", "desaccord", f"{rate:.1%} de desaccord entre lecteurs d'un meme episode "
+                                                f"(dernier : {self.last_bad})"))
         for h, q in self.serve.items():
             ref = (self.baseline.get("serve") or {}).get(h)
             if ref is not None and len(q) >= 200 and sum(q) / len(q) < ref - SERVE_DROP:
