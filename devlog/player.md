@@ -6,6 +6,19 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 28/12/2026 (4) - Ansembed servait la vidéo d'un autre anime (76 animes : 29 rebranchés, 47 éteints)
+
+- Trouvé en reprenant les alertes du détecteur OP/ED (#48) : un lecteur qui ne trouve aucun générique là où les autres les trouvent
+  tous lit une autre vidéo. Cas les plus vus : Demon Slayer (l'arc du Train servait le Quartier des plaisirs, qui servait le Village
+  des forgerons, lui-même éteint), sept films de Ghost in the Shell sur celui de 1995, SAO, Slime, Gundam, Danganronpa 3.
+- **Cause** : le vérificateur compte les épisodes, et un film en vaut toujours un. Les correctifs du 01/11 avaient été défaits par la
+  garde hors-série de `source/index.js`, qui rejetait même une ligne prouvée ; elle respecte maintenant `manuel` et `alignement`.
+- **`tools/anime-sama/correspondances-manuelles.json`** : la liste prouvée, réappliquée chaque nuit par `parite.mjs`. `vers: null` =
+  éteint (mieux vaut pas de lecteur qu'un autre anime). `episodes` = dossiers mélangés, écrits dans `as_suite` épisode par épisode.
+  Même principe pour voir-anime (`tools/voir-anime/correspondances-manuelles.json`, pages qui réunissent plusieurs animes).
+- `parite.mjs` retire aussi une ligne qui partage son panneau avec un anime prouvé, et liste les partages sans preuve.
+- Prod : les lignes y agissent tout de suite (base commune) ; la garde corrigée et `as_suite` seulement à la prochaine fusion.
+
 ## 28/12/2026 (3) - Plus de trait sombre au bord du lecteur
 
 - Sur une image blanche, un trait d'un pixel (238 au lieu de 250) suivait les bords. Le noir du conteneur et la vidéo sont lissés

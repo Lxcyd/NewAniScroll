@@ -69,11 +69,11 @@ jobs:
               [ -n "$LOT" ] || { echo "::error::nom du lot obligatoire"; exit 1; }
               importe --revert="$LOT" --yes; exit 0 ;;
             blanc) dry="--dry" ;;
-            essai) filtre="--top=$TOP --liste=data/catalogue.json" ;;
+            essai) filtre="--top=$TOP" ;;
             tout) menage="--menage" ;;
             neuf) filtre="--depuis=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%S)" ;;
           esac
-          node tools/oped/derniers-resultats.mjs --dossier=data/catalogue --out=/tmp/lot.jsonl $filtre | tee -a "$GITHUB_STEP_SUMMARY"
+          node tools/oped/derniers-resultats.mjs --dossier=data/catalogue --liste=data/catalogue.json --out=/tmp/lot.jsonl $filtre | tee -a "$GITHUB_STEP_SUMMARY"
           [ -s /tmp/lot.jsonl ] || { echo "rien a importer"; exit 0; }
           importe --in=/tmp/lot.jsonl $dry $menage --batch="${LOT:-$QUOI-$(date -u +%Y%m%d)}"
 

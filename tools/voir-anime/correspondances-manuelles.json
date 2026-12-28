@@ -1,0 +1,12 @@
+{
+  "_": "Pages voir-anime qui reunissent plusieurs animes AniList, PROUVEES une par une et reappliquees chaque nuit par parite.mjs. decalage : ce qu'on ajoute au numero d'AniList ; numMax : dernier numero de la page le jour du controle, s'il change la ligne est suspendue.",
+  "lignes": [
+    { "id": 129874, "lang": "vostfr", "slug": "kimetsu-no-yaiba-yuukaku-hen", "decalage": 0, "numMax": 18, "preuve": "n° 1 a 7 : durees du Train de l'infini" },
+    { "id": 129874, "lang": "vf", "slug": "kimetsu-no-yaiba-2-vf", "decalage": 0, "numMax": 18, "preuve": "n° 1 a 7 : durees du Train de l'infini" },
+    { "id": 142329, "lang": "vostfr", "slug": "kimetsu-no-yaiba-yuukaku-hen", "decalage": 7, "numMax": 18, "preuve": "n° 8 : 2811 s, l'episode 1 double du Quartier des plaisirs" },
+    { "id": 142329, "lang": "vf", "slug": "kimetsu-no-yaiba-2-vf", "decalage": 7, "numMax": 18, "preuve": "n° 8 : 2811 s, l'episode 1 double du Quartier des plaisirs" },
+    { "id": 15417, "lang": "vostfr", "slug": "gintama", "decalage": 252, "numMax": 367, "preuve": "numeros absolus, saison 6 = 253 a 265" },
+    { "id": 20996, "lang": "vostfr", "slug": "gintama", "decalage": 265, "numMax": 367, "preuve": "numeros absolus, saison 7 = 266 a 316" },
+    { "id": 131681, "lang": "vf", "slug": "shingeki-no-kyojin-4-the-final-season-vf", "decalage": 16, "numMax": 30, "preuve": "partie 1 = 16 episodes, 30 en tout comme chez anime-sama" }
+  ]
+}

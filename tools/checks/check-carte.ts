@@ -39,8 +39,10 @@ assert.ok(!c.probable && !c.absent.length, "video en reencodage : ni proposee, n
 
 c = carte([as("vivant", T, { note: "verify:ok", fiche: 2 })], []);
 assert.ok(c.ok.includes(AS) && !c.sources, "correspondance non alignee : pas d'adresse directe");
-c = carte([as("vivant", T, { dir: "saison1hs" })], []);
-assert.ok(!c.ok.length, "hors-serie : ecarte");
+c = carte([as("vivant", T, { dir: "saison1hs", note: "verify:ok" })], []);
+assert.ok(!c.ok.length, "hors-serie sans preuve : ecarte");
+c = carte([as("vivant", T, { dir: "saison1hs", note: "manuel : Innocence" })], []);
+assert.ok(c.ok.includes(AS), "hors-serie prouve : servi");
 c = carte([as("vivant", T, { lang: "vf", slug: "one-piece" })], []);
 assert.ok(!c.ok.length, "one-piece VF : pistes multiples, laisse au resolveur");
 

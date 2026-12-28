@@ -153,7 +153,7 @@ for (const row of r.rows) {
     if (!vus.has(`${aniId}:${lang}`)) { entry.seasons = entry.seasons.filter((s) => s.lang !== lang); vus.add(`${aniId}:${lang}`); }
     entry.seasons.push({ season_dir: String(m.dossier), lang, ep_start: debut,
       ep_end: m.fin == null ? Number(m.nb_ep) - Number(m.decalage) : Number(m.fin),
-      ...(Number(m.decalage) ? { as_base: -Number(m.decalage) } : {}), ...(entry.slug !== String(m.slug) ? { slug: String(m.slug) } : {}) });
+      ...(Number(m.decalage) ? { as_base: -Number(m.decalage) } : {}), as_suite: true, ...(entry.slug !== String(m.slug) ? { slug: String(m.slug) } : {}) });
   }
   if (vus.size) console.log(`[export-oped] ${vus.size} anime(s) x langue en plusieurs dossiers, ${morceaux.length} morceaux`);
 }
@@ -623,6 +623,40 @@ if (args.tout) {
   }
   console.log(`[export-oped] --tout : ${vaAjouts} lien(s) voir-anime repris de va_page, `
     + `${suites} suite(s) anime-sama rattachee(s) (compte d'episodes identique)`);
+}
+
+/* DECALAGES (28/12/2026). Une suite rangee en fin de dossier (Bleach TYBW partie 2,
+   Sakamoto Days cours 2) a un `ep_offset` dans player_map. L'export l'ignorait : le lot
+   mesurait la partie 1, et le site passait ces bornes sur la partie 2.
+   `dec` = ce que le lot ajoute au numero ; `exige` = le panneau attendu : le lot refait
+   un resultat mesure ailleurs, l'import ne le sert pas. Pareil pour une correction
+   `manuel` et pour un morceau d'as_suite, qui changent de panneau. */
+if (SOURCE === "animesama") {
+  const lignes = (await db.execute(`SELECT p.ani_id, p.source, p.lang, p.slug, p.season_dir, p.ep_offset, p.note
+      FROM player_map p WHERE p.status = 'verified' AND p.slug IS NOT NULL
+       AND (p.ep_offset != 0 OR (p.source = 'animesama' AND p.note LIKE 'manuel%'))`)).rows;
+  const parCle = new Map(lignes.map((l) => [`${l.source}:${l.ani_id}:${l.lang}`, l]));
+  let n = 0;
+  for (const [aniId, entry] of byAnime) for (const s of entry.seasons) {
+    const as = parCle.get(`animesama:${aniId}:${s.lang}`), va = parCle.get(`voiranime:${aniId}:${s.lang}`);
+    const dec = {}, exige = {};
+    if (s.as_base != null) {
+      if (s.as_suite) exige.ansembed = `${s.slug || entry.slug}/${s.season_dir}+${-s.as_base}`;
+    } else if (as && !entry.seasons.some((x) => x.lang === s.lang && x.as_suite)) {
+      if (String(as.slug) !== entry.slug) s.slug = String(as.slug);
+      s.season_dir = String(as.season_dir || "saison1");
+      if (Number(as.ep_offset)) dec.ansembed = Number(as.ep_offset);
+      exige.ansembed = `${as.slug}/${s.season_dir}+${Number(as.ep_offset || 0)}`;
+    }
+    // Sans cette note, le site recalcule le decalage lui-meme : on ne sait pas lequel.
+    if (va && s.va_slug === String(va.slug) && /^(verify:alignement-voir-anime|manuel)/.test(String(va.note || ""))) {
+      dec["vidmoly-va"] = Number(va.ep_offset);
+      exige["vidmoly-va"] = `${va.slug}+${Number(va.ep_offset)}`;
+    }
+    if (Object.keys(dec).length) s.dec = dec;
+    if (Object.keys(exige).length) { s.exige = exige; n++; }
+  }
+  console.log(`[export-oped] ${n} saison(s) x langue au panneau exige (decalage, correction, morceau)`);
 }
 
 let list = [...byAnime.values()].filter((a) => a.seasons.length > 0);

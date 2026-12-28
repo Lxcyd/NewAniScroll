@@ -34,6 +34,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { createClient } from "@libsql/client";
 import { migrate } from "../../lib/db/opedHostSkipsSchema.js";
+import { contredits } from "./lib/contradictions.mjs";
 import { implausibleReason } from "./lib/opedPlausibility.mjs";
 import { queryCost } from "../turso/lib.mjs";
 
@@ -121,35 +122,10 @@ function rowsFromRecord(rec, impossible) {
   if (!malId || !episode || !perHost || typeof perHost !== "object") {
     return { rows: [], rejected: 0 };
   }
-  /* Deux lecteurs dont les fichiers ont la MEME duree servent le meme montage :
-     un ecart de bornes entre eux n'est pas une difference d'encodage, c'est une
-     faute — et rien ne dit laquelle des deux. Precision-first : on retient les
-     DEUX plutot que de parier.
+  /* Deux lecteurs qui se contredisent : cf. tools/oped/lib/contradictions.mjs.
      (L'ACCORD entre lecteurs, lui, ne prouve rien — meme reference, meme
-     matcher, donc meme erreur reproduite. Le DESACCORD, si.)
-     Cas mesure le 26/08/2026 : Cyberpunk ep10 VOSTFR, sibnet et vidmoly-va sur
-     1696.6 s tous les deux, ED a 25:14.5 contre 25:36.0. La VF a tranche apres
-     coup — vidmoly-va y donne 25:14.7 — mais l'import n'a pas ce recul. */
-  const SAME_FILE_S = 1.0;
-  const CONTRADICTION_S = 2.0;
-  const contested = { op: new Set(), ed: new Set() };
-  for (const kind of ["op", "ed"]) {
-    const seen = Object.entries(perHost).filter(
-      ([, d]) =>
-        d && typeof d.duration === "number" &&
-        d[kind] && typeof d[kind].start === "number" && d[kind].serve !== false,
-    );
-    for (let i = 0; i < seen.length; i++) {
-      for (let j = i + 1; j < seen.length; j++) {
-        const [h1, d1] = seen[i];
-        const [h2, d2] = seen[j];
-        if (Math.abs(d1.duration - d2.duration) > SAME_FILE_S) continue;
-        if (Math.abs(d1[kind].start - d2[kind].start) <= CONTRADICTION_S) continue;
-        contested[kind].add(h1);
-        contested[kind].add(h2);
-      }
-    }
-  }
+     matcher, donc meme erreur reproduite. Le DESACCORD, si.) */
+  const contested = contredits(perHost);
 
   const out = [];
   let rejected = 0;
@@ -164,7 +140,7 @@ function rowsFromRecord(rec, impossible) {
       for (const kind of ["op", "ed"]) {
         if (contested[kind].has(host)) {
           impossible.push({ malId, episode, lang, host, kind,
-            why: "contredit un lecteur servant le meme fichier" });
+            why: "contredit un autre lecteur" });
         }
       }
     }

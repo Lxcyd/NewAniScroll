@@ -46,5 +46,18 @@ aucune contradiction. Laissées de côté malgré un titre reconnaissable :
 | `mobile-police-patlabor-wxiii` (et VF), `neo-tokyo` (et VF), `hack-intermezzo`, `d_cide-traumerei`, `kaguya-sama-wa-kokurasetai-first-kiss-wa-owaranai`, `saga-ken-wo-meguru-animation`, `watashi-no-coffee-samurai…`, `uchuu-no-kishi-tekkaman-blade-ova-twin-blood` | L'année n'est pas la même. |
 | `is-infinite-stratos-world-purge-hen`, `hashire-melos`, `harukanaru-toki…` | La durée n'est pas la même. |
 | `blame`, `pui-pui-molcar-2-driving-school`, `to-be-heroine` | Le nombre d'épisodes n'est pas le même. |
-| `kimetsu-no-yaiba-yuukaku-hen`, `kimetsu-no-yaiba-2-vf`, `yo-kai-watch-s1-vf`, `yo-kai-watch-s2-vf` | Une page mélange deux animes, ou n'en couvre qu'une partie. |
+| `yo-kai-watch-s1-vf`, `yo-kai-watch-s2-vf` | Une page mélange deux animes, ou n'en couvre qu'une partie. |
 | Les autres | Aucune fiche AniList trouvée. |
+
+Une page qui réunit plusieurs animes (Demon Slayer saison 2, Gintama) va dans
+`tools/voir-anime/correspondances-manuelles.json`, avec son décalage.
+
+## Correspondances anime-sama prouvées à la main
+
+`tools/anime-sama/correspondances-manuelles.json`, réappliquées chaque nuit par `parite.mjs`.
+
+- `vers` : le dossier et le décalage. Preuve attendue : titre du dossier, durée du fichier ou génériques reconnus.
+- `vers: null` : anime-sama n'a pas cet anime, ou rien ne dit où il est. Le lecteur reste éteint, c'est voulu.
+- `episodes` : un dossier qui mélange plusieurs animes (Danganronpa 3 alterne Futur et Désespoir) ou dont une partie
+  seulement est sûre (Mushoku Tensei partie 2, épisodes 1 à 9).
+- Un dossier dont le nombre d'épisodes change suspend sa ligne ; le rapport de nuit le dit.

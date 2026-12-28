@@ -5,6 +5,13 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-28 (2) — Issues #47, #48, #54 : trois causes, aucune n'etait un lecteur freine
+
+- **#47 vidmoly-va « freine »** : faux. Le 503 vient de videos precises, mortes, pas du site. Avant une pause, le lot redemande un episode deja reussi ; s'il repond, il continue et compte ces videos `mortes`.
+- **#48 desaccords** : la sentinelle criait sur un seul anime. Elle demande maintenant 5 animes et 8 % (20 episodes comptes au plus par anime) ; rejoue sur l'historique, maximum 6,1 %. L'import tranche avec `tools/oped/lib/contradictions.mjs` : deux montages decales restent servis, un theme place au mauvais bout est retire seul.
+- **Decalages ignores** : l'export ne lisait pas `ep_offset`. Pour une suite rangee en fin de dossier (Bleach TYBW 2, Sakamoto Days 2), le lot mesurait la partie 1 et le site posait ces bornes sur la partie 2 (~1 600 minutages). La liste porte `dec` (decalage par lecteur) et `exige` (panneau attendu) ; le lot refait ce qui a ete mesure ailleurs, `derniers-resultats.mjs` l'efface de la base en attendant.
+- Ordre : `lot.py` d'abord (branche `oped-lot`), puis `oped-base` `quoi=liste` apres le passage de `anime-sama-parite`.
+
 ## 2026-12-28 — Les generiques arrivent enfin en base ; liste du lot renouvelable
 
 - **Constat** : `oped_host_skips` etait VIDE. Aucune tache n'appelait l'importeur, et il etait casse depuis le 07/10 (import JSON sans attribut, puis purge). Le lot, lui, avait traite 109 294 / 109 859 episodes×langue faisables.

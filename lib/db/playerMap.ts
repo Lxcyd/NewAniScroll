@@ -296,7 +296,8 @@ export async function upsertPlayerMap(input: UpsertPlayerMapInput): Promise<void
               note          = excluded.note,
               algo_version  = excluded.algo_version,
               checked_at    = excluded.checked_at,
-              expires_at    = excluded.expires_at`,
+              expires_at    = excluded.expires_at
+            WHERE NOT (player_map.status IN ('verified', 'absent') AND COALESCE(player_map.note, '') LIKE 'manuel%')`,
       args: [
         input.aniId,
         input.source,
@@ -321,6 +322,9 @@ export async function upsertPlayerMap(input: UpsertPlayerMapInput): Promise<void
 }
 
 /**
+ * Une note `manuel…` n'est jamais effacee : c'est elle qui protege la ligne
+ * (correspondances-manuelles.json, reappliquees chaque nuit par parite.mjs).
+ *
  * Flag a mapping after a runtime failure or a user report: bumps fail_count and
  * forces re-verification (expires immediately). Three strikes demote a
  * `verified` row to `broken` so we stop serving something users say is wrong —
@@ -366,7 +370,7 @@ export async function flagPlayerMap(
       sql: proven
         ? `UPDATE player_map SET
               fail_count   = fail_count + 1,
-              note         = ?,
+              note         = CASE WHEN note LIKE 'manuel%' THEN note ELSE ? END,
               expires_at   = ?,
               status       = CASE WHEN status = 'verified' THEN 'heuristic'
                                   ELSE status END,
@@ -374,7 +378,7 @@ export async function flagPlayerMap(
             WHERE ani_id = ? AND source = ? AND lang = ?`
         : `UPDATE player_map SET
               fail_count = fail_count + 1,
-              note       = ?,
+              note       = CASE WHEN note LIKE 'manuel%' THEN note ELSE ? END,
               expires_at = ?,
               status     = CASE
                              WHEN fail_count + 1 >= 3 AND status = 'verified'

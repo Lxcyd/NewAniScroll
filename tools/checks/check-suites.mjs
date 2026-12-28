@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /* Un anime AniList coupe en plusieurs dossiers anime-sama (as_suite) : on n'enchaine
    que si les comptes tombent juste. Sans reseau. node tools/checks/check-suites.mjs */
-import { aligner, longueurs, suitesDeFiche } from "../anime-sama/alignement.mjs";
+import fs from "node:fs";
+import { aligner, appliqueManuelles, longueurs, morceauxManuels, panneauxPartages, suitesDeFiche } from "../anime-sama/alignement.mjs";
+import { fusionne } from "../oped/fusionne-liste.mjs";
+import { contredits } from "../oped/lib/contradictions.mjs";
 import { ancreManuelle } from "../voir-anime/empreinte.mjs";
 
 let rates = 0;
@@ -38,6 +41,41 @@ const page = { slug: "x", romaji: "A", natif: null, debut: "2001-01-01" };
 const m = { x: { anilist: 7, romaji: "A", natif: null, debut: "2001-01-01", preuves: "p" } };
 verifie("ancre manuelle", ancreManuelle(page, m)?.id, 7);
 verifie("ancre manuelle, page changee", ancreManuelle({ ...page, debut: "2002-01-01" }, m), null);
+
+/* Correspondances manuelles : ecrites une fois, gardees, suspendues si le dossier change. */
+const pan = [{ slug: "s", dossier: "saison1hs", lang: "vostfr", nb_ep: 12 }, { slug: "s", dossier: "film", lang: "vostfr", nb_ep: 3 }];
+const lig = (r) => new Map(r.map((x) => [`${x.ani_id}:vostfr`, x]));
+const M = [{ id: 1, lang: "vostfr", vers: "s/saison1hs+0", nbEp: 12, preuve: "p" }, { id: 2, lang: "vostfr", vers: null, preuve: "q" }, { id: 3, lang: "vostfr", vers: "s/film+1", nbEp: 2, preuve: "r" }];
+const un = appliqueManuelles(M, { panneaux: pan, ligne: lig([{ ani_id: 1, status: "verified", slug: "s", season_dir: "saison1", ep_offset: 0, note: "verify:ok" }]), maintenant: 0 });
+verifie("manuelles : ecrites", un.aEcrire.map((x) => [x.id, x.status, x.dossier]), [[1, "verified", "saison1hs"], [2, "absent", null]]);
+verifie("manuelles : compte change, suspendue", un.suspendues.length, 1);
+const apres = un.aEcrire.map((x) => ({ ani_id: x.id, status: x.status, slug: x.slug, season_dir: x.dossier, ep_offset: x.decalage, note: x.note, expires_at: 60 * 86400 }));
+verifie("manuelles : rien a reecrire ensuite", appliqueManuelles(M, { panneaux: pan, ligne: lig(apres), maintenant: 0 }).aEcrire, []);
+const f = (id, note) => ({ ani_id: id, status: "verified", slug: "g", season_dir: "film", ep_offset: 0, lang: "vf", note });
+verifie("panneau partage : le prouve garde, l'autre part", panneauxPartages([f(1, "manuel : x"), f(2, "verify:ok")]).voleuses.map((v) => v.ligne.ani_id), [2]);
+verifie("panneau partage sans preuve : liste", panneauxPartages([f(1, "verify:ok"), f(2, "verify:ok")]).sansPreuve.length, 1);
+const liste = JSON.parse(fs.readFileSync(new URL("../anime-sama/correspondances-manuelles.json", import.meta.url), "utf8")).lignes;
+verifie("manuelles : une seule ligne par anime et langue", new Set(liste.map((x) => `${x.id}:${x.lang}`)).size, liste.length);
+verifie("manuelles : format", liste.filter((x) => !x.preuve || !["vf", "vostfr"].includes(x.lang) || !(x.vers === null || /^[^/]+\/[^/+]+\+\d+$/.test(x.vers))), []);
+const cibles = liste.filter((x) => x.vers).map((x) => `${x.vers} ${x.lang}`);
+verifie("manuelles : deux animes sur la meme video", cibles.filter((x, i) => cibles.indexOf(x) !== i), []);
+
+const mel = [{ id: 1, lang: "vostfr", dans: "s/film", nbEp: 3, numeros: [1, 3] }, { id: 2, lang: "vostfr", dans: "s/saison1hs", nbEp: 12, numeros: [4, 5, 6] }];
+verifie("dossier melange : un morceau par suite", morceauxManuels(mel, pan).map((m) => `${m.id}:${m.debut}-${m.fin}+${m.decalage}`), ["1:1-1+0", "1:2-2+1", "2:1-3+3"]);
+verifie("dossier melange qui a change", morceauxManuels(mel, [{ ...pan[1], nb_ep: 4 }]), []);
+
+/* Le lot : une correction change le panneau attendu, donc rouvre le lecteur. */
+const lot = (exige) => [{ mal_id: 1, slug: "s", seasons: [{ season_dir: "saison1", lang: "vf", ep_start: 1, ep_end: 2, ...(exige ? { exige: { ansembed: exige } } : {}) }] }];
+verifie("lot : panneau corrige", Object.keys(fusionne(lot(), lot("s/film+0"), "T").liste[0].seasons[0].cles_depuis || {}), ["ansembed"]);
+verifie("lot : panneau inchange", fusionne(lot("s/film+0"), lot("s/film+0"), "T").liste[0].seasons[0].cles_depuis, undefined);
+
+/* OP/ED : deux lecteurs qui se contredisent. */
+const g = (s, e, ref) => ({ start: s, end: e, ref: `X-${ref}` });
+const qui = (ph) => { const c = contredits(ph); return [[...c.op].sort().join(), [...c.ed].sort().join()]; };
+verifie("contredits : memes bornes, version differente", qui({ a: { duration: 1400, ed: g(1300, 1390, "ED1") }, b: { duration: 1400, ed: g(1300.2, 1390, "ED1v3") } }), ["", ""]);
+verifie("contredits : debut ou fin", qui({ a: { duration: 1400, op: g(48, 132, "OP1"), ed: g(1300, 1390, "ED1") }, b: { duration: 1400, op: g(42, 132, "OP1"), ed: g(1300, 1385, "ED1") } }), ["a,b", "a,b"]);
+verifie("contredits : deux montages", qui({ a: { duration: 1400, op: g(100, 190, "OP1"), ed: g(1300, 1390, "ED1") }, b: { duration: 1400, op: g(103.3, 193.3, "OP1"), ed: g(1303.3, 1393.3, "ED1") } }), ["", ""]);
+verifie("contredits : chanson jouee dans l'episode", qui({ a: { duration: 1419, ed: g(1324, 1414, "ED9") }, b: { duration: 1423, ed: g(134, 220, "ED10") } }), ["", "b"]);
 
 if (rates) { console.error(`check-suites : ${rates} echec(s)`); process.exit(1); }
 console.log("check-suites : OK");

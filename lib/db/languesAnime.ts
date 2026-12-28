@@ -19,7 +19,7 @@ export type LanguesAnime = { vf: boolean; vo: boolean | null; eps: number[] | nu
 
 /* `+` et CROSS JOIN : cf. carteLecteurs (sans eux, 9 222 lignes). */
 const SQL_AS = `
-SELECT p.ep_offset off, p.season_dir dir, a.langue, a.liens
+SELECT p.ep_offset off, p.season_dir dir, p.note, a.langue, a.liens
   FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
  WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'`;
 /* Un anime en plusieurs dossiers : ses morceaux VF, chacun borne a ses episodes (asSuiteSchema.js). */
@@ -61,7 +61,7 @@ export function episodesVf(as: any[], va: any[], az: any[], fr: any[]): number[]
   const eps = new Set<number>();
   const ajoute = (n: number) => Number.isInteger(n) && n > 0 && eps.add(n);
   for (const r of as) {
-    if (!/^(saison\d+|film|oav)$/i.test(String(r.dir))) continue; // hors-serie : le resolveur l'ecarte
+    if (!/^(verify:alignement-anime-sama|manuel)/.test(String(r.note || "")) && !/^(saison\d+|film|oav)$/i.test(String(r.dir))) continue; // hors-serie : le resolveur l'ecarte
     for (const [n, liens] of Object.entries(json(r.liens) || {}))
       if (Array.isArray(liens) && liens.some((l) => /ansembed\.|\/aslien\//i.test(String(l?.[0])) && l[1] !== "mort")) {
         const ep = Number(n) - Number(r.off);

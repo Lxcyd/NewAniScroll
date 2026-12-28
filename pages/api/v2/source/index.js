@@ -1038,7 +1038,11 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
     if (
       mapRow?.seasonDir &&
       isSideStoryDir(mapRow.seasonDir, null) &&
-      !(mapRow.note || "").includes(HS_BY_YEAR)
+      !(mapRow.note || "").includes(HS_BY_YEAR) &&
+      /* Une correction prouvee vaut aussi pour un hors-serie : cette garde a
+         defait celles du 01/11/2026 (Ginpachi-sensei, BSD Wan!, Kenshin 2023),
+         et le verificateur a remis la serie principale a la place. */
+      !/^(verify:alignement-anime-sama|manuel)/.test(mapRow.note || "")
     ) {
       dlog(`[anime-sama] player_map ${mapRow.seasonDir} is a side-story panel — ignoring poisoned row`);
       flagPlayerMap(aniId, "animesama", langPath, `side-story dir: ${mapRow.seasonDir}`).catch(() => {});

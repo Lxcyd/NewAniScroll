@@ -166,7 +166,8 @@ export function lisCopies(
     const id = r.lang === "vf" ? "animesama-ansembed" : "animesama-ansembed-vo";
     const dir = String(r.dir || "");
     // Hors-serie, recapitulatif… : le resolveur les ecarte (isSideStoryDir).
-    if (!/^(saison\d+|film|oav)$/i.test(dir)) continue;
+    const prouvee = /^(verify:alignement-anime-sama|manuel)/.test(String(r.note || ""));
+    if (!prouvee && !/^(saison\d+|film|oav)$/i.test(dir)) continue;
     if (r.lang === "vf" && SLUGS_MULTIPISTES.has(String(r.slug))) continue;
     const liens: any[] = json(r.l) || [];
     const bons = liens.filter((l) => /ansembed\./i.test(String(l?.[0])));
@@ -174,7 +175,7 @@ export function lisCopies(
     /* Adresse directe seulement si la garde de saison du resolveur ne rejugerait
        pas la ligne, ou si la fiche anime-sama affiche CET id AniList. */
     const sure =
-      /^(verify:alignement-anime-sama|manuel)/.test(String(r.note || "")) ||
+      prouvee ||
       (Number(r.fiche) === aniId && /^saison1$/i.test(dir) && !Number(r.off));
     const suite = Number(r.nb_ep) > ep + Number(r.off) ? { nextAired: true } : null;
     const vivant = bons.find((l) => l[1] === "vivant");

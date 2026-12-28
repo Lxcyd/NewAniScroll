@@ -284,3 +284,64 @@ export function suitesDeFiche({ panneaux, dossiers, chaine, suites, manuel = {} 
   }
   return out;
 }
+
+/**
+ * correspondances-manuelles.json contre l'etat de player_map : ce qu'il faut ecrire.
+ * Un dossier disparu, ou dont le compte a change alors que la ligne compte sur un
+ * decalage, suspend la correspondance : rien n'est ecrit, le rapport le dit.
+ */
+export function appliqueManuelles(lignes, { panneaux, ligne, maintenant }) {
+  const aEcrire = [], suspendues = [], cles = new Set();
+  for (const m of lignes) {
+    const [, slug, dossier, dec] = /^(.+)\/([^/+]+)\+(\d+)$/.exec(m.vers || "") || [];
+    if (m.vers) {
+      const n = Math.max(0, ...panneaux.filter((p) => p.slug === slug && p.dossier === dossier && p.lang === m.lang).map((p) => Number(p.nb_ep)));
+      if (n <= Number(dec) || (Number(dec) > 0 && m.nbEp && n !== m.nbEp)) { suspendues.push(`${m.id} ${m.lang} ${m.vers} (${n} episodes, ${m.nbEp} au controle)`); continue; }
+    }
+    cles.add(`${m.id}:${m.lang}`);
+    const r = ligne.get(`${m.id}:${m.lang}`);
+    const prouvee = String(r?.note || "").startsWith("manuel");
+    const bonne = prouvee && (m.vers
+      ? r.status === "verified" && r.slug === slug && r.season_dir === dossier && Number(r.ep_offset || 0) === Number(dec)
+      : r.status === "absent" && Number(r.expires_at) > maintenant + 20 * 86400);
+    if (bonne) continue;
+    // « hs panel matched by year » : le marqueur que la garde du site accepte deja sur un hors-serie.
+    aEcrire.push({ id: m.id, lang: m.lang, status: m.vers ? "verified" : "absent", slug: slug ?? null, dossier: dossier ?? null,
+      decalage: Number(dec || 0), nbEp: m.vers && m.nbEp ? m.nbEp - Number(dec) : null,
+      note: `manuel : ${m.preuve}${/hs$/.test(dossier || "") ? " (hs panel matched by year)" : ""}` });
+  }
+  return { aEcrire, suspendues, cles };
+}
+
+/**
+ * Un dossier qui melange plusieurs animes, ou dont une partie seulement est sure :
+ * `numeros` = le n° du dossier pour les episodes 1, 2, 3… -> morceaux d'as_suite.
+ * Un dossier dont le compte a change ne donne plus rien.
+ */
+export function morceauxManuels(entrees, panneaux) {
+  const out = [];
+  for (const e of entrees) {
+    const [slug, dossier] = e.dans.split("/");
+    if (!panneaux.some((p) => p.slug === slug && p.dossier === dossier && p.lang === e.lang && Number(p.nb_ep) === e.nbEp)) continue;
+    let m = null;
+    e.numeros.forEach((n, i) => {
+      if (m && n - i - 1 === m.decalage) m.fin = i + 1;
+      else out.push(m = { slug, id: e.id, lang: e.lang, debut: i + 1, fin: i + 1, dossier, decalage: n - i - 1 });
+    });
+  }
+  return out;
+}
+
+/** Les panneaux (fiche, dossier, decalage, langue) servis a plusieurs animes. */
+export function panneauxPartages(lignes) {
+  const g = Map.groupBy(lignes.filter((r) => (r.status === "verified" || r.status === "heuristic") && r.slug && r.season_dir),
+    (r) => `${r.slug}/${r.season_dir}+${Number(r.ep_offset || 0)} ${r.lang}`);
+  const voleuses = [], sansPreuve = [];
+  for (const [panneau, l] of g) {
+    if (l.length < 2) continue;
+    const sures = l.filter((r) => r.status === "verified" && /^(verify:alignement-anime-sama|manuel)/.test(r.note || ""));
+    if (!sures.length || sures.length > 1) { sansPreuve.push({ panneau, ids: l.map((r) => Number(r.ani_id)) }); continue; }
+    for (const r of l) if (r !== sures[0]) voleuses.push({ ligne: r, proprios: [Number(sures[0].ani_id)] });
+  }
+  return { voleuses, sansPreuve };
+}

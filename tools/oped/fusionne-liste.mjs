@@ -26,8 +26,8 @@ const cle = (s) => `${s.lang}:${s.ep_start}`;
 const cles = (e, s) => ({
   anizone: s.anizone || e.anizone || null,
   frembed: s.frembed || null,
-  "vidmoly-va": s.va_slug || e.va_slug || null,
-  ansembed: [s.slug || e.slug].find((x) => x && x !== "-") || null,
+  "vidmoly-va": s.exige?.["vidmoly-va"] || s.va_slug || e.va_slug || null,
+  ansembed: s.exige?.ansembed || [s.slug || e.slug].find((x) => x && x !== "-") || null,
 });
 
 export function fusionne(ancienne, nouvelle, maintenant = new Date().toISOString().slice(0, 19)) {

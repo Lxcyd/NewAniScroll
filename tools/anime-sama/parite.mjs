@@ -29,7 +29,7 @@ import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 await sortSiDejaFait("anime-sama-parite.yml");
 import {
   aligner, chaineSequel, saisonsOrdonnees, suitesPossibles,
-  GENRES_HORS_SAISON, LIENS_FRANCHISE, panneauxGenre, chaineGenre, longueurs, suitesDeFiche,
+  appliqueManuelles, morceauxManuels, panneauxPartages, GENRES_HORS_SAISON, LIENS_FRANCHISE, panneauxGenre, chaineGenre, longueurs, suitesDeFiche,
 } from "./alignement.mjs";
 import { AS_SUITE_SQL } from "../../lib/db/asSuiteSchema.js";
 
@@ -60,9 +60,39 @@ const panneaux = releve ? releve.as.map((p) => ({ ...p, num_min: p.eps[0] ?? nul
      FROM as_panneau`,
 )).rows;
 const lignesMap = releve ? releve.pm.filter((r) => r.source === "animesama") : (await db.execute(
-  "SELECT ani_id, lang, status, slug, season_dir, ep_offset, note, checked_at FROM player_map WHERE source = 'animesama'",
+  "SELECT ani_id, lang, status, slug, season_dir, ep_offset, note, checked_at, expires_at FROM player_map WHERE source = 'animesama'",
 )).rows;
 const ligne = new Map(lignesMap.map((r) => [`${r.ani_id}:${r.lang}`, r]));
+
+/* CORRESPONDANCES PROUVEES A LA MAIN, reappliquees chaque nuit (28/12/2026) : un
+   correctif ponctuel ne tient pas. Celui du 01/11 a ete defait par la garde des
+   hors-serie du site, et les « absent » expirent au bout de 30 jours. */
+const PROUVEES = JSON.parse(fs.readFileSync(new URL("./correspondances-manuelles.json", import.meta.url), "utf8"));
+const panneauxLang = panneaux.map((p) => ({ ...p, lang: langueMap(p.langue) }));
+const manuelles = appliqueManuelles(PROUVEES.lignes, { panneaux: panneauxLang, ligne, maintenant: Math.floor(Date.now() / 1000) },
+);
+for (const s of manuelles.suspendues) console.error(`correspondance manuelle suspendue : ${s}`);
+console.log(`${manuelles.cles.size} correspondance(s) manuelle(s), ${manuelles.aEcrire.length} a ecrire`);
+if (manuelles.aEcrire.length && !args.dry && (args.corriger || args["ecrire-manuelles"])) {
+  const t = Math.floor(Date.now() / 1000);
+  const algo = Number(fs.readFileSync(new URL("../../lib/db/playerMap.ts", import.meta.url), "utf8").match(/SEASON_ALGO_VERSION\s*=\s*(\d+)/)[1]);
+  await db.batch(manuelles.aEcrire.map((m) => ({
+    sql: `INSERT INTO player_map (ani_id, source, lang, status, slug, season_dir, ep_offset, episode_count, confidence, fail_count, note, algo_version, checked_at, expires_at)
+          VALUES (?, 'animesama', ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?)
+          ON CONFLICT(ani_id, source, lang) DO UPDATE SET status = excluded.status, slug = excluded.slug, season_dir = excluded.season_dir,
+            ep_offset = excluded.ep_offset, episode_count = excluded.episode_count, confidence = 1, fail_count = 0, note = excluded.note,
+            algo_version = excluded.algo_version, checked_at = excluded.checked_at, expires_at = excluded.expires_at`,
+    args: [m.id, m.lang, m.status, m.slug, m.dossier, m.decalage, m.nbEp, m.note, algo, t, t + 60 * 86400],
+  })), "write");
+  console.log(`${manuelles.aEcrire.length} correspondance(s) manuelle(s) ecrite(s)`);
+}
+if (args["ecrire-manuelles"]) process.exit(0);
+// La suite raisonne sur l'etat corrige.
+for (const m of manuelles.aEcrire) {
+  const k = `${m.id}:${m.lang}`;
+  const r = ligne.get(k) || (() => { const n = { ani_id: m.id, lang: m.lang }; lignesMap.push(n); ligne.set(k, n); return n; })();
+  Object.assign(r, { status: m.status, slug: m.slug, season_dir: m.dossier, ep_offset: m.decalage, note: m.note });
+}
 
 /* ── AniList par lots (50 ids par requete), niveau par niveau ───────────── */
 const MEDIA = new Map(args.media && fs.existsSync(args.media) ? JSON.parse(fs.readFileSync(args.media, "utf8")) : []);
@@ -214,6 +244,11 @@ for (const [slug, f] of fiches) {
 const fichesParSuite = new Map();
 for (const s of suites) (fichesParSuite.get(`${s.id}:${s.lang}`) || fichesParSuite.set(`${s.id}:${s.lang}`, new Set()).get(`${s.id}:${s.lang}`)).add(s.slug);
 for (let i = suites.length - 1; i >= 0; i--) if (fichesParSuite.get(`${suites[i].id}:${suites[i].lang}`).size > 1) suites.splice(i, 1);
+const melanges = morceauxManuels(PROUVEES.episodes, panneauxLang);
+for (const m of melanges) fichesParSuite.set(`${m.id}:${m.lang}`, new Set([m.slug]));
+for (let i = suites.length - 1; i >= 0; i--) if (melanges.some((m) => m.id === suites[i].id && m.lang === suites[i].lang)) suites.splice(i, 1);
+suites.push(...melanges);
+for (let i = attentes.length - 1; i >= 0; i--) if (manuelles.cles.has(`${attentes[i].id}:${attentes[i].lang}`)) attentes.splice(i, 1);
 for (let i = attentes.length - 1; i >= 0; i--) if (fichesParSuite.has(`${attentes[i].id}:${attentes[i].lang}`)) attentes.splice(i, 1);
 
 /* Un meme anime attendu a DEUX endroits (un film present dans deux fiches,
@@ -244,10 +279,19 @@ const attendus = new Set(attentes.map((a) => `${a.id}:${a.lang}`));
 const usurpees = [];
 for (const r of lignesMap) {
   if (r.status !== "verified" && r.status !== "heuristic") continue;
-  if (attendus.has(`${r.ani_id}:${r.lang}`)) continue; // deja jugee par son attente
+  if (attendus.has(`${r.ani_id}:${r.lang}`) || manuelles.cles.has(`${r.ani_id}:${r.lang}`)) continue; // deja jugee
   const k = `${sansVf(r.slug)}/${r.season_dir}+${Number(r.ep_offset || 0)}`;
   const proprios = proprietaire.get(k);
   if (proprios && !proprios.has(Number(r.ani_id))) usurpees.push({ id: Number(r.ani_id), lang: r.lang, sert: `${r.slug}/${r.season_dir}+${r.ep_offset || 0}`, proprios: [...proprios], de: [...proprios].join("/"), sur: parAlignementComplet.has(k) });
+}
+/* PARTAGEES (28/12/2026) : une video ne peut pas etre deux animes. Le verificateur
+   compte les episodes, et un film en vaut toujours un : sept films de Ghost in the
+   Shell servaient celui de 1995. Une ligne PROUVEE (alignement, manuel) sur le meme
+   panneau, au meme decalage : l'autre est retiree. Aucune preuve : listee. */
+const partages = panneauxPartages(lignesMap.map((r) => ({ ...r, slug: sansVf(r.slug) })));
+for (const { ligne: r, proprios } of partages.voleuses) {
+  if (attendus.has(`${r.ani_id}:${r.lang}`) || usurpees.some((u) => u.id === Number(r.ani_id) && u.lang === r.lang)) continue;
+  usurpees.push({ id: Number(r.ani_id), lang: r.lang, sert: `${r.slug}/${r.season_dir}+${r.ep_offset || 0}`, proprios, de: proprios.join("/"), sur: true });
 }
 /* Meme franchise (relation AniList directe dans un sens ou l'autre) : ce peut
    etre le LIEN de la fiche anime-sama qui est faux (bungou-stray-dogs pointe
@@ -264,6 +308,7 @@ const resume = [
   `${panneauxVivants} saison(s)×langue avec un lien vidmoly vivant chez anime-sama, dont ${panneauxAlignes} alignee(s) sur AniList`,
   `${attentes.length} anime(s)×langue attendus : ${par("servie").length} servis exactement, ${par("manquante").length} manquants, ${par("contredite").length} servis sur un autre panneau ou decalage`,
   `${usurpees.length} ligne(s) servant le panneau d'UN AUTRE anime : ${usurpees.filter((u) => !u.franchise).length} sans lien avec lui (retirees avec --corriger), ${usurpees.filter((u) => u.franchise).length} de la meme franchise (a examiner)`,
+  `${partages.sansPreuve.length} panneau(x) servant plusieurs animes sans preuve : ${partages.sansPreuve.slice(0, 40).map((g) => `${g.panneau} (${g.ids.join(", ")})`).join(" ; ") || "aucun"}`,
 ];
 resume.forEach((l) => console.log(l));
 const morts = panneaux.reduce((a, p) => a + Number(p.nb_morts || 0), 0);

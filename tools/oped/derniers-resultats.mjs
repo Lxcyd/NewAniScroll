@@ -6,13 +6,12 @@
  *
  *   node tools/oped/derniers-resultats.mjs --dossier=data/catalogue --out=x.jsonl
  *        [--depuis=2026-12-27T00:00:00]   lignes ecrites depuis cette date
- *        [--top=20 --liste=data/catalogue.json]   les N animes les plus populaires
+ *        [--liste=data/catalogue.json]   vide les resultats d'un mauvais panneau (`exige`)
+ *        [--top=20]   les N animes les plus populaires (avec --liste)
  *        [--mal=1,2,3]
  *
- * Deux filtres que l'importeur n'a pas :
+ * Deux filtres que l'importeur n'a pas (les lecteurs qui se contredisent : lib/contradictions.mjs) :
  *   - un lecteur en panne (`detect_error`) n'est pas « traite » : il n'est pas ecrit ;
- *   - deux lecteurs de meme duree (a 1 s) qui nomment des generiques DIFFERENTS
- *     (OP2 contre OP3) : l'un des deux se trompe, on ne sert ni l'un ni l'autre ;
  *   - un bout de moins de 20 s d'un theme quatre fois plus long (5 s sur 167) est
  *     un extrait entendu dans l'episode, pas le generique.
  */
@@ -32,19 +31,16 @@ if (args.top) {
   voulus = new Set(liste.sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, Number(args.top)).map((e) => e.mal_id));
 }
 
-const MEME_FICHIER_S = 1;
-/** Les lecteurs de meme duree dont le generique porte un autre nom. */
-export function themesContredits(perHost, kind) {
-  const vus = Object.entries(perHost).filter(([, d]) => d[kind]?.ref && d[kind].serve !== false && typeof d.duration === "number");
-  const out = new Set();
-  for (let i = 0; i < vus.length; i++) for (let j = i + 1; j < vus.length; j++) {
-    const [h1, a] = vus[i], [h2, b] = vus[j];
-    if (Math.abs(a.duration - b.duration) <= MEME_FICHIER_S && a[kind].ref !== b[kind].ref) { out.add(h1); out.add(h2); }
-  }
-  return out;
+/* Le panneau attendu de chaque saison (`exige`, export-oped-anime-list.mjs) : un resultat
+   mesure ailleurs — sur la partie 1 d'une suite — part VIDE, pour effacer celui que la
+   base sert. Quelle que soit sa date : une ligne deja vide n'est pas reecrite. */
+const exige = new Map();
+if (args.liste) for (const e of JSON.parse(fs.readFileSync(args.liste, "utf8"))) for (const s of e.seasons) {
+  if (!s.exige) continue;
+  for (const ep of s.episodes || Array.from({ length: s.ep_end - s.ep_start + 1 }, (_, i) => s.ep_start + i)) exige.set(`${e.mal_id}:${s.lang}:${ep}`, s.exige);
 }
 
-const n = { fichiers: 0, lignes: 0, illisibles: 0, episodes: 0, lecteurs: 0, contredits: 0, extraits: 0 };
+const n = { mauvaisPanneau: 0, fichiers: 0, lignes: 0, illisibles: 0, episodes: 0, lecteurs: 0, extraits: 0 };
 const sortie = fs.openSync(OUT, "w");
 for (const f of fs.readdirSync(DOSSIER).filter((x) => x.endsWith(".jsonl")).sort()) {
   if (voulus && !voulus.has(Number(path.basename(f, ".jsonl")))) continue;
@@ -59,13 +55,15 @@ for (const f of fs.readdirSync(DOSSIER).filter((x) => x.endsWith(".jsonl")).sort
   }
   let texte = "";
   for (const d of derniers.values()) {
-    if (DEPUIS && String(d.at || "") < DEPUIS) continue;
-    const ph = Object.fromEntries(Object.entries(d.per_host || {}).filter(([, e]) => !e.detect_error));
-    if (!Object.keys(ph).length) continue;
-    for (const kind of ["op", "ed"]) for (const h of themesContredits(ph, kind)) {
-      ph[h] = { ...ph[h], [kind]: { ...ph[h][kind], serve: false } };
-      n.contredits++;
+    const x = exige.get(`${d.mal_id}:${d.lang}:${d.episode}`);
+    const recent = !DEPUIS || String(d.at || "") >= DEPUIS;
+    const ph = {};
+    for (const [h, e] of Object.entries(d.per_host || {})) {
+      const faux = x?.[h] && e.panneau !== x[h];
+      if (faux && !(e.detect_error && !recent)) { ph[h] = { duration: null, algo_version: e.algo_version }; n.mauvaisPanneau++; }
+      else if (recent && !e.detect_error) ph[h] = e;
     }
+    if (!Object.keys(ph).length) continue;
     for (const [h, e] of Object.entries(ph)) for (const kind of ["op", "ed"]) {
       const t = e[kind], long = t && t.end - t.start;
       if (!t || t.serve === false || long >= 20 || !(t.ref_dur > 4 * long)) continue;

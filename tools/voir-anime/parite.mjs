@@ -45,6 +45,33 @@ const ligne = new Map((await db.execute(
   "SELECT ani_id, lang, status, slug, ep_offset, note FROM player_map WHERE source = 'voiranime'",
 )).rows.map((r) => [`${r.ani_id}:${r.lang}`, r]));
 
+/* PAGES FUSIONNEES prouvees a la main, reappliquees chaque nuit. La note est celle de
+   l'alignement : le site prend alors ce decalage au lieu de le recalculer. Une page dont
+   le dernier numero a change n'est plus ecrite. */
+const PROUVEES = JSON.parse(fs.readFileSync(new URL("./correspondances-manuelles.json", import.meta.url), "utf8")).lignes;
+const clesProuvees = new Set();
+{
+  const t = Math.floor(Date.now() / 1000);
+  const ALGO = Number(fs.readFileSync(new URL("../../lib/db/playerMap.ts", import.meta.url), "utf8").match(/SEASON_ALGO_VERSION\s*=\s*(\d+)/)[1]);
+  const ecrire = [];
+  for (const m of PROUVEES) {
+    const p = pages.find((x) => x.slug === m.slug && x.langue === m.lang), k = `${m.id}:${m.lang}`, r = ligne.get(k);
+    if (!p || Number(p.num_max) !== m.numMax) { console.error(`page manuelle suspendue : ${k} ${m.slug} (dernier numero ${p?.num_max ?? "-"}, ${m.numMax} au controle)`); continue; }
+    clesProuvees.add(k);
+    if (r?.status === "verified" && r.slug === m.slug && Number(r.ep_offset || 0) === m.decalage && String(r.note || "").startsWith("verify:alignement-voir-anime")) continue;
+    const note = `verify:alignement-voir-anime (manuel : ${m.preuve})`;
+    ecrire.push({ sql: `INSERT INTO player_map (ani_id, source, lang, status, slug, season_dir, ep_offset, episode_count, confidence, fail_count, note, algo_version, checked_at, expires_at)
+          VALUES (?, 'voiranime', ?, 'verified', ?, NULL, ?, NULL, 1, 0, ?, ?, ?, ?)
+          ON CONFLICT(ani_id, source, lang) DO UPDATE SET status = 'verified', slug = excluded.slug, season_dir = NULL,
+            ep_offset = excluded.ep_offset, episode_count = NULL, confidence = 1, fail_count = 0, note = excluded.note,
+            algo_version = excluded.algo_version, checked_at = excluded.checked_at, expires_at = excluded.expires_at`,
+      args: [m.id, m.lang, m.slug, m.decalage, note, ALGO, t, t + 60 * 86400] });
+    ligne.set(k, { ani_id: m.id, lang: m.lang, status: "verified", slug: m.slug, ep_offset: m.decalage, note });
+  }
+  if (ecrire.length && args.corriger && !args.dry) await db.batch(ecrire, "write");
+  console.log(`${clesProuvees.size} page(s) fusionnee(s) prouvee(s) a la main, ${ecrire.length} a ecrire`);
+}
+
 /* ── AniList par lots (50 ids par requete), niveau par niveau ───────────── */
 const MEDIA = new Map();
 async function chargerLot(ids) {
@@ -125,6 +152,7 @@ for (const [ancre, g] of groupes) {
     }
   }
 }
+for (let i = attentes.length - 1; i >= 0; i--) if (clesProuvees.has(`${attentes[i].id}:${attentes[i].lang}`)) attentes.splice(i, 1);
 // Un meme anime attendu sur deux pages : on n'attend rien.
 const parCle = new Map();
 for (const a of attentes) {
@@ -149,7 +177,7 @@ for (const r of ligne.values()) {
   const p = pageDe.get(r.slug);
   const proprio = Number(p?.anilist) || 0;
   const x = Number(r.ani_id);
-  if (!proprio || proprio === x || String(r.note || "").startsWith("manuel")) continue;
+  if (!proprio || proprio === x || clesProuvees.has(`${x}:${r.lang}`) || String(r.note || "").startsWith("manuel")) continue;
   if (attendue.has(`${x}:${r.lang}@${r.slug}`)) continue;
   const chaine = await chaineSequel(proprio, async (id) => { await chargerLot([id]); return MEDIA.get(id); });
   const epAncre = MEDIA.get(proprio)?.episodes;
