@@ -11,7 +11,7 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - `MenuCompte` : la carte du visiteur, puis une ligne par lien (Luc, n° 20 parmi 20 mélanges). Les trois icônes quittent la
   barre du haut ; la langue n'est plus que dans les paramètres (`LanguageToggle` supprimé).
 - Le fondu est sur l'élément flouté lui-même : une opacité sur un parent coupe son `backdrop-filter` jusqu'à la fin.
-- 28/12 : le verre des cartes du profil (flou 13 px), un poil moins transparent (0,48 → 0,36 au lieu de 0,34 → 0,2), et `display: none` au doigt, même si le navigateur annonce un
+- 28/12 : le verre des cartes du profil (flou 13 px), moins transparent (0,74 → 0,66 au lieu de 0,34 → 0,2 ; 0,48 → 0,36 ne se voyait pas), et `display: none` au doigt, même si le navigateur annonce un
   survol (`pointer: coarse` ajouté à `TOUCH_MENU`) : `AccountSheet` y est le seul menu.
 
 ## 27/12/2026 - « /my-list » supprimée
