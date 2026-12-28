@@ -67,6 +67,8 @@ export function dues(d, env = {}) {
   // La liste d'animes du lot, refaite le lundi apres la copie de nuit : nouveaux
   // animes, nouveaux episodes, nouvelles adresses (tools/oped/fusionne-liste.mjs).
   if (lundi && a(4, 5)) add("oped-base.yml", LECTEURS, { quoi: "liste" });
+  // Les generiques des 3 derniers jours vers le site ; une ligne inchangee n'est pas reecrite.
+  if (a(6, 3)) add("oped-base.yml", LECTEURS, { quoi: "neuf" });
 
   // Veille des lecteurs par episode (v2, tools/sondes/veille.mts : 4 machines,
   // ~100 min, aucun appel au site). Toutes les 2 h de 05:40 a 23:40 : le

@@ -63,7 +63,8 @@ export async function queryCost(db, sql, args = []) {
   const j = await r.json().catch(() => null);
   const res = j?.results?.[0];
   if (res?.type !== "ok") throw new Error(res?.error?.message ?? `HTTP ${r.status}`);
-  return { rows: res.response.result.rows.length, rowsRead: res.response.result.rows_read };
+  const x = res.response.result;
+  return { rows: x.rows.length, rowsRead: x.rows_read, rowsWritten: x.rows_written ?? 0, affected: x.affected_row_count ?? 0 };
 }
 
 /* ── API plateforme (TURSO_API_TOKEN) ─────────────────────────────────────── */

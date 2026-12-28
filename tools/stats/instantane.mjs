@@ -475,7 +475,8 @@ section("video", "jour", async () => {
   };
 });
 
-section("oped", "jour", async () => {
+// Par semaine : le compte par lecteur relit toute la table (~235 000 lignes facturees).
+section("oped", "semaine", async () => {
   const skips = await peutManquer(sql("cache", "SELECT kind || ' · ' || source || (CASE WHEN serve THEN '' ELSE ' (non servi)' END) nom, count(*) n FROM oped_skips GROUP BY kind, source, serve ORDER BY n DESC"), []);
   const parHote = await peutManquer(sql("cache", "SELECT host || ' · ' || lang nom, count(*) n FROM oped_host_skips GROUP BY host, lang ORDER BY n DESC"), []);
   const yt = await peutManquer(sql("cache", "SELECT coalesce(verdict, '?') nom, count(*) n FROM oped_youtube GROUP BY verdict ORDER BY n DESC"), []);
