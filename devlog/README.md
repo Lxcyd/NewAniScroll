@@ -190,6 +190,7 @@ construit depuis `git log --since=<derniere release>`.
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
 - 2026-12-26 (4) — **Pause en quittant l'onglet** (réglage), plus de glissement pour avancer au doigt
+- 2026-12-28 — **anime-sama : un anime en plusieurs dossiers** (`as_suite`) : One Piece, D.Gray-man, JoJo ; 42 pages voir-anime reliées à la main → [player](player.md)
 - 2026-12-27 — **Télé : télécommande liée au compte**, l'iPhone commande la télé lancée par le PC, sans code → [player](player.md)
 - 2026-12-26 (5) — **Télé : notre lecteur HLS sur le Chromecast**, sauts, raccourcis, Automatique, Audio, animation, plus de veille → [player](player.md)
 - 2026-12-26 — **Télé : sous-titres français d'office et réglés en direct, aperçu synchronisé, position gardée**, écran de pause → [player](player.md)

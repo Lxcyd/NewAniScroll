@@ -6,6 +6,7 @@ import { getClientIp } from "@/lib/net/clientIp";
 import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractors";
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
 import { getPlayerMap, getPlayerMapEntry, upsertPlayerMap, flagPlayerMap } from "@/lib/db/playerMap";
+import { NOTE_SUITE } from "@/lib/db/asSuiteSchema";
 import { getAsLien, putAsLien } from "@/lib/db/asLien";
 import { ajouteSourceCarte, lienAnsembedCopie } from "@/lib/db/carteLecteurs";
 import { getVaPage, getVaSlugParAncre, vaEpisode } from "@/lib/db/vaPage";
@@ -1005,7 +1006,7 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
     // rows let us skip the source entirely instead of re-probing (and possibly
     // re-guessing WRONG) on every cold start.
     const nowS = Math.floor(Date.now() / 1000);
-    const mapRow = await chrono("player-map", getPlayerMapEntry(aniId, "animesama", langPath));
+    const mapRow = await chrono("player-map", getPlayerMapEntry(aniId, "animesama", langPath, Number(episode)));
     if (
       mapRow &&
       (mapRow.status === "absent" || mapRow.status === "broken") &&
@@ -1128,6 +1129,9 @@ async function getAnimeSamaIframe(serverKey, title, episode, aniId) {
           dlog(`[anime-sama] player_map hit: ${mapRow.slug}/${mapRow.seasonDir} (+${mapRow.epOffset || 0}) → ${iframeUrl ? "found" : "host/ep absent"}`);
           if (!iframeUrl) return null; // authoritative miss — heuristics would agree
         } else if (attempt === 0) {
+          // Un morceau d'as_suite : ses comptes tombaient juste, une devinette ferait
+          // pire, et ce n'est pas la ligne de player_map qui a failli.
+          if (mapRow.note === NOTE_SUITE) return null;
           // The mapped panel is gone (source restructured). Record the failure —
           // three strikes demote verified→broken — and re-derive from scratch.
           flagPlayerMap(aniId, "animesama", langPath, "mapped panel unreachable");

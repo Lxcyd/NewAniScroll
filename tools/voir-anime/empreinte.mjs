@@ -22,6 +22,7 @@
  * Retenu : score >= 4 avec au moins DEUX preuves differentes, et aucun autre
  * candidat a moins de 3 points. Sinon : rien (ou « ambigu »).
  */
+import fs from "node:fs";
 
 export const norm = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const MOIS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
@@ -198,6 +199,19 @@ export async function rechercherLot(termes, { dors, compteur } = {}) {
 }
 
 /**
+ * L'ancre posee a la main (ancres-manuelles.json), si la page est restee celle qui a ete
+ * controlee : titre ou date changes -> null, et la recherche automatique reprend.
+ */
+const MANUELLES = JSON.parse(fs.readFileSync(new URL("./ancres-manuelles.json", import.meta.url), "utf8"));
+export function ancreManuelle(p, manuelles = MANUELLES) {
+  const m = Object.hasOwn(manuelles, p.slug) ? manuelles[p.slug] : null;
+  if (!m?.anilist) return null;
+  const pareil = ["romaji", "natif", "debut"].every((k) => (m[k] ?? null) === (p[k] ?? null));
+  if (!pareil) { console.warn(`ancre manuelle ignoree, la page a change : ${p.slug}`); return null; }
+  return { id: m.anilist, note: `manuelle: ${m.preuves}` };
+}
+
+/**
  * Rattache des pages : recherche par romaji, natif et anglais, les candidats
  * de toutes les recherches sont notes ENSEMBLE (un meme titre romaji peut
  * renvoyer la saison 1 et le film ; le natif departage).
@@ -207,6 +221,7 @@ export async function ancrer(pages, outils) {
   const out = new Map();
   const candidats = new Map(pages.map((p) => [p.slug, []]));
   const resolues = new Set();
+  for (const p of pages) { const m = ancreManuelle(p); if (m) { out.set(p.slug, m); resolues.add(p.slug); } }
   for (const champ of ["romaji", "natif", "anglais"]) {
     // Une page deja rattachee sans ambiguite n'a pas besoin d'une recherche de plus.
     for (const p of pages) if (!resolues.has(p.slug) && candidats.get(p.slug).length && choisir(p, candidats.get(p.slug)).id) resolues.add(p.slug);

@@ -136,6 +136,28 @@ for (const row of r.rows) {
   });
 }
 
+// ANIMES EN PLUSIEURS DOSSIERS (as_suite, tools/anime-sama/parite.mjs, 28/12/2026) :
+// D.Gray-man = saison1 (1-51) + saison2 (52-103). Numerotation AniList, `as_base`
+// ramene au numero du dossier. Remplace la ligne unique de player_map.
+{
+  const morceaux = SOURCE !== "animesama" ? [] : (await db.execute(`SELECT s.ani_id, s.lang, s.debut, s.fin, s.slug, s.dossier, s.decalage,
+      p.nb_ep, a.id_mal, a.popularity FROM as_suite s
+      JOIN as_panneau p ON p.slug = s.slug AND p.dossier = s.dossier AND p.langue = s.lang
+      JOIN anime a ON a.id = s.ani_id WHERE a.id_mal IS NOT NULL ORDER BY s.ani_id, s.lang, s.debut`)
+    .catch((e) => (console.log(`[export-oped] as_suite illisible : ${e.message}`), { rows: [] }))).rows;
+  const vus = new Set();
+  for (const m of morceaux) {
+    const aniId = Number(m.ani_id), lang = String(m.lang), debut = Number(m.debut);
+    if (!byAnime.has(aniId)) byAnime.set(aniId, { mal_id: Number(m.id_mal), anilist_id: aniId, slug: String(m.slug), _popularity: Number(m.popularity) || 0, seasons: [] });
+    const entry = byAnime.get(aniId);
+    if (!vus.has(`${aniId}:${lang}`)) { entry.seasons = entry.seasons.filter((s) => s.lang !== lang); vus.add(`${aniId}:${lang}`); }
+    entry.seasons.push({ season_dir: String(m.dossier), lang, ep_start: debut,
+      ep_end: m.fin == null ? Number(m.nb_ep) - Number(m.decalage) : Number(m.fin),
+      ...(Number(m.decalage) ? { as_base: -Number(m.decalage) } : {}), ...(entry.slug !== String(m.slug) ? { slug: String(m.slug) } : {}) });
+  }
+  if (vus.size) console.log(`[export-oped] ${vus.size} anime(s) x langue en plusieurs dossiers, ${morceaux.length} morceaux`);
+}
+
 // VOIR-ANIME-ONLY LANGUAGES. The query above is anime-sama-centric, so a
 // language that exists ONLY on voir-anime produced no panel at all and the
 // detector never saw it. Ashita no Joe is the case that surfaced it: anime-sama

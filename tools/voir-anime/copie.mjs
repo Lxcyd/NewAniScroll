@@ -30,7 +30,7 @@ import { createClient } from "@libsql/client";
 import { cleLien, dureePage, ecrisLiens } from "../sondes/duree.mjs";
 import { ouvreDoutes } from "../sondes/credible.mjs";
 import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
-import { lireMeta, ancrer as ancrerParEmpreinte } from "./empreinte.mjs";
+import { lireMeta, ancreManuelle, ancrer as ancrerParEmpreinte } from "./empreinte.mjs";
 
 const JOURS_VIE = 14;
 const JOURS_ANCRE = 7; // une page sans ancre est recherchee a nouveau apres ce delai
@@ -386,7 +386,7 @@ bilan.relues = lues;
 console.log(`${pages.size} pages, ${lues} relues (${compteur.va} requetes voir-anime)`);
 
 /* 2. Ancres : pages nouvelles ou changees, et sans ancre depuis JOURS_ANCRE jours. */
-const aAncrer = [...pages.values()].filter((p) => p.metaChangee || (!p.anilist && Date.now() - Number(p.ancre_le || 0) > JOURS_ANCRE * 864e5));
+const aAncrer = [...pages.values()].filter((p) => p.metaChangee || (!p.anilist && (ancreManuelle(p) || Date.now() - Number(p.ancre_le || 0) > JOURS_ANCRE * 864e5)));
 if (aAncrer.length) {
   // Une page non relue n'a pas son empreinte complete (studios, fin…) : on la relit.
   for (const p of aAncrer) {

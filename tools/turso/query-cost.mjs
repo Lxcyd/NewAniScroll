@@ -422,6 +422,39 @@ const CASES = [
     max: 50,
   },
   {
+    // Detective Conan : le plus de morceaux.
+    name: "dossiers d'un anime en plusieurs parties (as_suite)",
+    db: "cache",
+    optional: true, // table creee par la parite de nuit
+    source: ["lib/db/playerMap.ts", "SELECT lang, debut, fin, slug, dossier, decalage FROM as_suite WHERE ani_id = ?"],
+    sql: "SELECT lang, debut, fin, slug, dossier, decalage FROM as_suite WHERE ani_id = ?",
+    args: [235],
+    max: 100,
+  },
+  {
+    name: "carte des lecteurs : anime-sama en plusieurs parties (as_suite)",
+    db: "cache",
+    optional: true, // table creee par la parite de nuit
+    source: ["lib/db/carteLecteurs.ts", "WHERE s.ani_id = ? AND ? BETWEEN s.debut AND COALESCE(s.fin, 99999)"],
+    sql: `SELECT s.lang, s.decalage off, s.dossier dir, a.slug, a.anilist_fiche fiche, a.nb_ep,
+       json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + s.decalage) || '"') l
+  FROM as_suite s CROSS JOIN as_panneau a ON a.slug = s.slug AND a.dossier = s.dossier AND a.langue = s.lang
+ WHERE s.ani_id = ? AND ? BETWEEN s.debut AND COALESCE(s.fin, 99999)`,
+    args: [500, 235, 500],
+    max: 120,
+  },
+  {
+    name: "langues d'un anime (fiche) : anime-sama VF en plusieurs parties (as_suite)",
+    db: "cache",
+    optional: true, // table creee par la parite de nuit
+    source: ["lib/db/languesAnime.ts", "WHERE s.ani_id = ? AND s.lang = 'vf'"],
+    sql: `SELECT s.debut, s.fin, s.decalage off, s.dossier dir, a.langue, a.liens
+  FROM as_suite s CROSS JOIN as_panneau a ON a.slug = s.slug AND a.dossier = s.dossier AND a.langue = s.lang
+ WHERE s.ani_id = ? AND s.lang = 'vf'`,
+    args: [21],
+    max: 100,
+  },
+  {
     name: "page voir-anime copiee (va_page par slug)",
     db: "cache",
     source: ["lib/db/vaPage.ts", "FROM va_page WHERE slug = ?"],
