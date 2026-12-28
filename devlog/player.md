@@ -6,6 +6,12 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 28/12/2026 (2) - Plus de voile sur la vidéo quand les commandes s'affichent
+
+- Luc : au PC comme au doigt, l'image garde ses couleurs (mesuré : même pixel, commandes cachées ou montrées). Le dégradé venait de
+  Vidstack (`video.css`, `.vds-controls[data-visible]`) ; la variable `--media-controls-bg` d'avant n'était lue par personne.
+- Les commandes portent une ombre : boutons, heure, chapitre, barre. Vaut aussi pour la bande-annonce de la fiche.
+
 ## 28/12/2026 - Lumières d'ambiance : exactement les couleurs de la vidéo
 
 - Le bleu du ciel différait (Luc) : vidéo (124, 203, 237), lumière (97, 202, 235). Sur un écran annoncé P3, le tampon du moteur
