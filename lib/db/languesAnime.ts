@@ -9,6 +9,7 @@
  *
  * Coute les lignes des copies de cet anime ; seule anizone en a une par episode. Au bord 6 h.
  */
+import { lotAvecSuite } from "./asSuiteSchema";
 import { frembedCarriesAudio } from "@/lib/watch/frembedAudio";
 import { getDubbedMalIds } from "./dubCatalog";
 import { FREMBED_RETIRES, frembedPeutAvoir } from "./frembedCatalog";
@@ -21,6 +22,11 @@ const SQL_AS = `
 SELECT p.ep_offset off, p.season_dir dir, a.langue, a.liens
   FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
  WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified' AND +p.lang = 'vf'`;
+/* Un anime en plusieurs dossiers : ses morceaux VF, chacun borne a ses episodes (asSuiteSchema.js). */
+const SQL_AS_SUITE = `
+SELECT s.debut, s.fin, s.decalage off, s.dossier dir, a.langue, a.liens
+  FROM as_suite s CROSS JOIN as_panneau a ON a.slug = s.slug AND a.dossier = s.dossier AND a.langue = s.lang
+ WHERE s.ani_id = ? AND s.lang = 'vf'`;
 /* La fiche anime-sama copiee sans aucun panneau VF : elle n'en a pas. */
 const SQL_AS_VF = `
 SELECT COUNT(*) n, SUM(a.langue LIKE 'vf%') vf,
@@ -57,7 +63,10 @@ export function episodesVf(as: any[], va: any[], az: any[], fr: any[]): number[]
   for (const r of as) {
     if (!/^(saison\d+|film|oav)$/i.test(String(r.dir))) continue; // hors-serie : le resolveur l'ecarte
     for (const [n, liens] of Object.entries(json(r.liens) || {}))
-      if (Array.isArray(liens) && liens.some((l) => /ansembed\.|\/aslien\//i.test(String(l?.[0])) && l[1] !== "mort")) ajoute(Number(n) - Number(r.off));
+      if (Array.isArray(liens) && liens.some((l) => /ansembed\.|\/aslien\//i.test(String(l?.[0])) && l[1] !== "mort")) {
+        const ep = Number(n) - Number(r.off);
+        if (r.debut == null || (ep >= Number(r.debut) && (r.fin == null || ep <= Number(r.fin)))) ajoute(ep);
+      }
   }
   for (const r of va)
     if (r.lang === "vf") for (const [n, l] of Object.entries<any>(json(r.episodes) || {})) if (l?.[1] && l[2] !== "mort") ajoute(Number(n) - Number(r.off));
@@ -91,10 +100,10 @@ export async function derniersVf(ids: number[]): Promise<Map<number, number>> {
   for (let i = 0; i < ids.length; i += 8)
     await Promise.all(
       ids.slice(i, i + 8).map(async (id) => {
-        const r = await db.batch([SQL_AS, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [id] })), "read").catch(() => null);
+        const r = await lotAvecSuite(db, [SQL_AS, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [id] })), [{ sql: SQL_AS_SUITE, args: [id] }]).catch(() => null);
         if (!r) return;
-        const [as, va, az, fr] = r;
-        const eps = episodesVf(as.rows as any[], va.rows as any[], az.rows as any[], FREMBED_RETIRES.has(id) ? [] : (fr.rows as any[]));
+        const [as, va, az, fr, ass] = r;
+        const eps = episodesVf((ass.rows.length ? ass.rows : as.rows) as any[], va.rows as any[], az.rows as any[], FREMBED_RETIRES.has(id) ? [] : (fr.rows as any[]));
         out.set(id, eps[eps.length - 1] ?? 0);
       }),
     );
@@ -119,14 +128,14 @@ export async function languesAnime(aniId: number, idMal: number, avecDurees = tr
   const db = getTursoClient();
   if (!db) return null;
   try {
-    const [[as, asVf, va, az, fr], doubles, frembed, durees] = await Promise.all([
-      db.batch([SQL_AS, SQL_AS_VF, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [aniId] })), "read"),
+    const [[as, asVf, va, az, fr, ass], doubles, frembed, durees] = await Promise.all([
+      lotAvecSuite(db, [SQL_AS, SQL_AS_VF, SQL_VA, SQL_AZ, SQL_FR].map((sql) => ({ sql, args: [aniId] })), [{ sql: SQL_AS_SUITE, args: [aniId] }]),
       idMal ? getDubbedMalIds("french") : new Set<number>(),
       frembedPeutAvoir(aniId).catch(() => true),
       idMal && avecDurees ? db.execute({ sql: SQL_MIN, args: [idMal] }).catch(() => null) : null,
     ]);
     const frs = FREMBED_RETIRES.has(aniId) ? [] : (fr.rows as any[]);
-    const eps = episodesVf(as.rows as any[], va.rows as any[], az.rows as any[], frs);
+    const eps = episodesVf((ass.rows.length ? ass.rows : as.rows) as any[], va.rows as any[], az.rows as any[], frs);
     const vo = aLaVo({ n: Number(asVf.rows[0]?.n) || 0, vo: Number(asVf.rows[0]?.vo) || 0 }, va.rows as any[], az.rows as any[], frs);
     const min = minutesDe(durees?.rows ?? []);
     if (eps.length) return { vf: true, vo, eps, min };

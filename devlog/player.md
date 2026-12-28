@@ -6,6 +6,15 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-28 — anime-sama : un anime en plusieurs dossiers, enfin servi en entier
+
+- `player_map` ne garde qu'un dossier par anime : One Piece perdait Ansembed dès l'épisode 62, D.Gray-man (51 + 52 pour 103) ne
+  l'avait jamais. Table `as_suite`, lue avec `player_map`, un morceau par dossier. `getPlayerMapEntry` prend l'épisode ; hors morceau = absent.
+- **Une somme exacte ou rien** : un épisode manquant décale tous les suivants. Sagas : un dossier au compte faux est sauté seul, les
+  numéros des autres viennent de leur libellé. Rejeu hors base (`parite.mjs --releve`) : aucune des 2 640 autres correspondances ne change, 20 de plus.
+- Card Captor Sakura VF numérote ses dossiers à la suite (36-46), la VOSTFR repart de 1 : le premier numéro se lit dans les clés, par langue.
+- 42 pages voir-anime reliées une par une (`ancres-manuelles.json`), sans toucher à la règle automatique. Cas refusés : `docs/CORRESPONDANCES.md`.
+
 ## 2026-12-27 (2) — Télé : la vidéo n'attend plus le logo, sous-titres sur fond noir
 
 - **Logo** (`intro`, tele.js) : 2,5 s au moins + 0,7 s d'ouverture, alors que la vidéo jouait déjà dessous. Banc : parti 2 967 ms

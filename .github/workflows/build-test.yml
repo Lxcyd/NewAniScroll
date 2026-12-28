@@ -110,6 +110,10 @@ jobs:
       - name: Une panne ne vide pas la base (tools/sondes/credible.mjs)
         run: node tools/checks/check-credible.mjs
 
+      # Saisons anime-sama enchainees (as_suite) et ancres voir-anime posees a la main.
+      - name: Check season chaining
+        run: node tools/checks/check-suites.mjs
+
       - name: Build the Next.js app
         env:
           # Parsed for schema validation only — never connected to.

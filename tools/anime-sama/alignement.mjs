@@ -27,6 +27,32 @@ export function saisonsOrdonnees(dossiers) {
 }
 
 /**
+ * UN anime AniList coupe en PLUSIEURS dossiers (28/12/2026, Luc : « on garde les
+ * 60 episodes et on prend les saisons a la suite ») : D.Gray-man, 103 episodes,
+ * = saison1 (51) + saison2 (52). Rend le nombre de dossiers a prendre a partir de
+ * `k`, ou 0. La somme doit tomber EXACTEMENT juste, sur une oeuvre TERMINEE et
+ * sans dossier vide : un seul episode manquant decalerait tous les suivants.
+ */
+function dossiersASuivre(saisons, k, entree) {
+  if (entree?.episodes == null || entree.status !== "FINISHED") return 0;
+  let somme = 0;
+  for (let n = k; n < saisons.length && somme < entree.episodes; n++) {
+    if (!saisons[n].nbEp) return 0;
+    somme += saisons[n].nbEp;
+    if (somme === entree.episodes) return n - k + 1;
+  }
+  return 0;
+}
+
+/** Le morceau « Episode 62 à 143 » du libelle d'une saga (One Piece, Conan). `fin` nul : en cours. */
+export function plageLibelle(libelle) {
+  const m = /Episode\s+(\d+)\s*(?:à|a)\s*(\d+|\.\.\.)/i.exec(String(libelle || ""));
+  if (!m) return null;
+  const debut = Number(m[1]), fin = m[2] === "..." ? null : Number(m[2]);
+  return fin !== null && fin < debut ? null : { debut, fin }; // libelle faux : Conan s28 « 1168 à 1108 »
+}
+
+/**
  * @param saisons  [{dossier, nbEp}] dans l'ordre (nbEp = le panneau le plus fourni, toutes langues)
  * @param chaine   [{id, episodes, status}] : la fiche puis ses SEQUEL successives
  * @returns Map id AniList -> {dossier, decalage}, avec `out.complet` : TOUTES
@@ -34,16 +60,33 @@ export function saisonsOrdonnees(dossiers) {
  *   Seul un alignement complet peut contredire le resolveur : une saison isolee
  *   peut tomber juste par coincidence quand un cote a une saison que l'autre
  *   n'a pas (Fumoffu, absent de la chaine AniList de Full Metal Panic).
+ *   `out.suites` : id -> [{debut, fin, dossier, decalage}], les animes qui
+ *   occupent plusieurs dossiers (absents de la Map : une ligne n'en designe qu'un).
  */
 export function aligner(saisons, chaine, { decalageAuxBouts = true } = {}) {
   const out = new Map();
   out.complet = false;
+  out.suites = new Map();
   let alignees = 0, vides = 0;
   let i = 0;
   let rompu = false; // un compte faux (et non une chaine epuisee) a arrete l'alignement
   let rang = -1, rangRompu = -1;
-  for (const s of saisons) {
-    rang++;
+  for (let k = 0; k < saisons.length; k++) {
+    const s = saisons[k];
+    rang = k;
+    const pris = decalageAuxBouts && s.nbEp && i < chaine.length && chaine[i].episodes > s.nbEp ? dossiersASuivre(saisons, k, chaine[i]) : 0;
+    if (pris) {
+      let debut = 1;
+      out.suites.set(chaine[i].id, saisons.slice(k, k + pris).map((x) => {
+        const m = { debut, fin: debut + x.nbEp - 1, dossier: x.dossier, decalage: 1 - debut };
+        debut += x.nbEp;
+        return m;
+      }));
+      alignees += pris;
+      i++;
+      k += pris - 1;
+      continue;
+    }
     /* Panneau VIDE (affiche par la fiche, episodes.js vide — Diabolik Lovers
        saison1, The Outcast saison4, 31/10/2026) : il tient la place d'UNE
        entree AniList, sans rien servir. Sans lui, tout ce qui suit glissait. */
@@ -166,3 +209,78 @@ export async function chaineSequel(id, media, max = 30) {
 const suiteTV = (m) => m?.relations?.edges?.find((e) => e.relationType === "SEQUEL" && FORMATS_SUITE.includes(e.node?.format))?.node?.id ?? null;
 /** Les ids qu'un parcours de chaine peut demander : suites TV et detours (pour charger par lots). */
 export const suitesPossibles = (m) => (m?.relations?.edges || []).filter((e) => e.relationType === "SEQUEL").map((e) => e.node.id);
+
+/* ── Animes en PLUSIEURS dossiers, langue par langue (table as_suite) ──────── */
+
+/**
+ * La longueur de chaque dossier. Un dossier numerote a la suite du precedent
+ * (Card Captor Sakura VF : saison2 = 36 a 46) compte ses episodes, pas son
+ * dernier numero. `panneaux` : [{dossier, langue, nbEp, numMin}].
+ */
+export function longueurs(dossiers, panneaux) {
+  const out = new Map(); // dossier -> { nbEp, base: Map langue -> numeros sautes avant le premier }
+  for (const d of dossiers) out.set(d, { nbEp: 0, base: new Map() });
+  for (const langue of new Set(panneaux.map((p) => p.langue))) {
+    let fin = 0;
+    for (const d of dossiers) {
+      const p = panneaux.find((x) => x.dossier === d && x.langue === langue);
+      if (!p?.nbEp) { fin = NaN; continue; }
+      const base = p.numMin > 1 && p.numMin === fin + 1 ? fin : 0;
+      out.get(d).base.set(langue, base);
+      out.get(d).nbEp = Math.max(out.get(d).nbEp, p.nbEp - base);
+      fin = p.nbEp;
+    }
+  }
+  return out;
+}
+
+/** Sagas : les numeros sont dans le libelle. Un dossier dont le compte ne colle pas est
+    laisse de cote, seul ; les autres restent justes, leurs numeros ne dependent pas de lui. */
+function suiteParLibelle(panneaux, dossiers, total) {
+  const l = dossiers.map((d) => panneaux.find((p) => p.dossier === d)).filter((p) => p?.nbEp)
+    .map((p) => ({ p, plage: plageLibelle(p.libelle) }));
+  if (l.filter((x) => x.plage).length < 2 || l[0].plage?.debut !== 1) return [];
+  // Libelle faux entre deux justes : l'intervalle vaut s'il fait exactement ce compte.
+  l.forEach((x, i) => {
+    const a = l[i - 1]?.plage?.fin, b = l[i + 1]?.plage?.debut;
+    if (!x.plage && a && b && b - a - 1 === x.p.nbEp) x.plage = { debut: a + 1, fin: b - 1 };
+  });
+  return l.filter(({ p, plage }, i) => plage && !(p.numMin > 1) && (plage.fin === null
+    ? i === l.length - 1 && l[i - 1]?.plage?.fin === plage.debut - 1
+    : plage.fin - plage.debut + 1 === p.nbEp && (total == null || plage.fin <= total)))
+    .map(({ p, plage }) => ({ ...plage, dossier: p.dossier, decalage: 1 - plage.debut }));
+}
+
+/**
+ * Les morceaux d'une fiche : [{id, lang, debut, fin, dossier, decalage}].
+ * @param chaine   la fiche puis ses SEQUEL (chaineSequel)
+ * @param suites   `aligner(...).suites`
+ * @param manuel   suites-manuelles.json : { "vostfr": [morceaux], … }, a la place des
+ *                 morceaux calcules qu'elles recouvrent
+ */
+export function suitesDeFiche({ panneaux, dossiers, chaine, suites, manuel = {} }) {
+  const out = [];
+  const long = longueurs(dossiers, panneaux);
+  for (const lang of ["vostfr", "vf"]) {
+    const siens = panneaux.filter((p) => p.langue === lang && p.nbEp > 0);
+    const parId = new Map();
+    for (const [id, morceaux] of suites) {
+      const ok = morceaux.filter((m, i) => {
+        const p = siens.find((x) => x.dossier === m.dossier);
+        if (!p) return false;
+        const n = p.nbEp - (long.get(m.dossier).base.get(lang) || 0);
+        // Un dossier plus court que l'autre langue n'est sur que s'il est le dernier (doublage en cours).
+        return n === m.fin - m.debut + 1 || (i === morceaux.length - 1 && n < m.fin - m.debut + 1);
+      }).map((m) => ({ ...m, decalage: m.decalage + (long.get(m.dossier).base.get(lang) || 0) }));
+      if (ok.length) parId.set(id, ok);
+    }
+    if (chaine[0] && !parId.has(chaine[0].id)) {
+      const l = suiteParLibelle(siens, dossiers, chaine[0].episodes);
+      const m = (manuel[lang] || []).filter((x) => siens.some((p) => p.dossier === x.dossier && p.nbEp === x.nbEp));
+      const tous = [...l.filter((x) => !m.some((y) => y.dossier === x.dossier)), ...m.map(({ nbEp, ...x }) => x)];
+      if (new Set(tous.map((x) => x.dossier)).size > 1) parId.set(chaine[0].id, tous.sort((a, b) => a.debut - b.debut));
+    }
+    for (const [id, morceaux] of parId) for (const m of morceaux) out.push({ id, lang, ...m });
+  }
+  return out;
+}

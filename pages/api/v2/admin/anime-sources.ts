@@ -39,16 +39,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ candidats: r.rows.map((x) => ({ id: Number(x.id), titre: String(x.titre || ""), langues: String(x.langues || "") })) });
     }
 
-    const [fiche, pm, va] = await Promise.all([
+    const [fiche, pm, va, suite] = await Promise.all([
       db.execute({ sql: `SELECT id, format, status, season_year annee, json_extract(data, '$.episodes') episodes,
           coalesce(json_extract(data, '$.title.userPreferred'), json_extract(data, '$.title.romaji')) titre FROM anime WHERE id = ?`, args: [id] }),
       db.execute({ sql: "SELECT source, lang, status, slug, season_dir, ep_offset, note FROM player_map WHERE ani_id = ?", args: [id] }),
       db.execute({ sql: "SELECT slug, langue, episodes FROM va_page WHERE anilist = ?", args: [id] }),
+      db.execute({ sql: "SELECT lang, slug, dossier season_dir, debut, fin FROM as_suite WHERE ani_id = ? ORDER BY debut", args: [id] }).catch(() => ({ rows: [] as any[] })),
     ]);
     const lignes: any[] = [];
 
     // anime-sama : la saison que player_map designe, dans chaque piste de langue (vf, vf1, vf2).
-    for (const r of pm.rows.filter((x) => x.source === "animesama")) {
+    // Un anime en plusieurs dossiers (as_suite) : tous ses morceaux, a la place de la ligne unique.
+    const morceaux = suite.rows.map((x: any) => ({ ...x, status: "verified", note: `episodes ${x.debut} a ${x.fin ?? "…"}` }));
+    const seuls = pm.rows.filter((x) => x.source === "animesama" && !morceaux.some((m: any) => m.lang === x.lang));
+    for (const r of [...seuls, ...morceaux] as any[]) {
       const langues = r.lang === "vf" ? ["vf", "vf1", "vf2"] : ["vostfr"];
       const p = await db.execute({
         sql: `SELECT langue, nb_ep, nb_vivants, nb_morts, liens, sendvid FROM as_panneau WHERE slug = ? AND dossier = ? AND langue IN (${langues.map(() => "?").join(",")})`,

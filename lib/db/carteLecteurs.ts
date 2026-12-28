@@ -34,6 +34,7 @@ import { chrono } from "@/lib/http/withTiming";
 import { redis } from "@/lib/redis";
 import SERVERS from "@/lib/servers";
 import { getAsLien } from "./asLien";
+import { NOTE_SUITE, lotAvecSuite } from "./asSuiteSchema";
 import { ABSENT_TRUST_S } from "./epHosts";
 import { FREMBED_RETIRES, frembedPeutAvoir } from "./frembedCatalog";
 import { FREMBED_EP_FRAIS_S, SQL_FREMBED_EP } from "./frembedEp";
@@ -53,6 +54,22 @@ SELECT p.lang, p.ep_offset off, p.note, p.season_dir dir, a.slug, a.anilist_fich
        json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"') l
   FROM player_map p CROSS JOIN as_panneau a ON a.slug = p.slug AND a.dossier = p.season_dir AND a.langue = p.lang
  WHERE p.ani_id = ? AND +p.source = 'animesama' AND +p.status = 'verified'`;
+/* Un anime coupe en plusieurs dossiers (as_suite, lib/db/asSuiteSchema.js) : le
+   morceau qui porte cet episode. Il passe avant la ligne de player_map. */
+const SQL_AS_SUITE = `
+SELECT s.lang, s.decalage off, '${NOTE_SUITE}' note, s.dossier dir, a.slug, a.anilist_fiche fiche, a.nb_ep,
+       json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + s.decalage) || '"') l
+  FROM as_suite s CROSS JOIN as_panneau a ON a.slug = s.slug AND a.dossier = s.dossier AND a.langue = s.lang
+ WHERE s.ani_id = ? AND ? BETWEEN s.debut AND COALESCE(s.fin, 99999)`;
+const SQL_AS_SUITE_LIEN = `
+SELECT l.n, l.u
+  FROM as_suite s CROSS JOIN as_panneau a ON a.slug = s.slug AND a.dossier = s.dossier AND a.langue = s.lang
+  CROSS JOIN json_each(json_extract(a.liens, '$."' || (CAST(? AS INTEGER) + s.decalage) || '"')) j
+  CROSS JOIN as_lien l ON l.n = CAST(substr(json_extract(j.value, '$[0]'), instr(json_extract(j.value, '$[0]'), '/aslien/') + 8) AS INTEGER)
+ WHERE s.ani_id = ? AND ? BETWEEN s.debut AND COALESCE(s.fin, 99999)
+   AND json_extract(j.value, '$[1]') LIKE 'inconnu%'`;
+/** Les morceaux remplacent la ligne de player_map de leur langue. */
+const avecSuite = (pm: any[], suite: any[]) => [...pm.filter((r) => !suite.some((s) => s.lang === r.lang)), ...suite];
 const SQL_VA = `
 SELECT p.lang, p.ep_offset off, p.note, v.slug,
        json_extract(v.episodes, '$."' || (CAST(? AS INTEGER) + p.ep_offset) || '"') l
@@ -301,7 +318,8 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
   try {
     /* Liste en memoire (10 min par instance) : en parallele du batch, pas en plus. */
     const horsP = frembedPeutAvoir(aniId).then((p) => !p, () => false);
-    const [as, va, az, eh, fr, svf, fre, asl] = await db.batch(
+    const [as, va, az, eh, fr, svf, fre, asl, ass, assl] = await lotAvecSuite(
+      db,
       [
         { sql: SQL_AS, args: [ep, aniId] },
         { sql: SQL_VA, args: [ep, aniId] },
@@ -312,12 +330,12 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
         { sql: SQL_FREMBED_EP, args: [aniId, ep, Math.floor(Date.now() / 1000) - FREMBED_EP_FRAIS_S] },
         { sql: SQL_AS_LIEN, args: [ep, aniId] },
       ],
-      "read",
+      [{ sql: SQL_AS_SUITE, args: [ep, aniId, ep] }, { sql: SQL_AS_SUITE_LIEN, args: [ep, aniId, ep] }],
     );
     const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
-    const asLiens = new Map(asl.rows.map((x: any) => [Number(x.n), String(x.u)]));
+    const asLiens = new Map([...asl.rows, ...assl.rows].map((x: any) => [Number(x.n), String(x.u)]));
     return fusionne(
-      lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens, await horsP),
+      lisCopies(aniId, ep, avecSuite(as.rows as any[], ass.rows as any[]), va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens, await horsP),
       eh.rows as any[],
     );
   } catch (e: any) {
@@ -334,8 +352,9 @@ export async function construisCarte(aniId: number, ep: number, sub: string): Pr
 export async function copiesSeules(aniId: number, ep: number): Promise<Map<string, { v: "ok" | "probable" | "absent"; vu: number }> | null> {
   const db = getTursoClient();
   if (!db) return null;
-  const [as, va, az, fr, svf, fre, asl] = await db.batch(
-    [
+  const [as, va, az, fr, svf, fre, asl, ass, assl] = await lotAvecSuite(
+      db,
+      [
       { sql: SQL_AS, args: [ep, aniId] },
       { sql: SQL_VA, args: [ep, aniId] },
       { sql: SQL_AZ, args: [aniId, ep] },
@@ -344,11 +363,11 @@ export async function copiesSeules(aniId: number, ep: number): Promise<Map<strin
       { sql: SQL_FREMBED_EP, args: [aniId, ep, Math.floor(Date.now() / 1000) - FREMBED_EP_FRAIS_S] },
       { sql: SQL_AS_LIEN, args: [ep, aniId] },
     ],
-    "read",
-  );
+      [{ sql: SQL_AS_SUITE, args: [ep, aniId, ep] }, { sql: SQL_AS_SUITE_LIEN, args: [ep, aniId, ep] }],
+    );
   const sansVf = Number(svf.rows[0]?.n) > 0 && !Number(svf.rows[0]?.vf);
-  const asLiens = new Map(asl.rows.map((x: any) => [Number(x.n), String(x.u)]));
-  return lisCopies(aniId, ep, as.rows as any[], va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens).verdicts;
+  const asLiens = new Map([...asl.rows, ...assl.rows].map((x: any) => [Number(x.n), String(x.u)]));
+  return lisCopies(aniId, ep, avecSuite(as.rows as any[], ass.rows as any[]), va.rows as any[], az.rows[0] ?? null, fr.rows.length > 0, sansVf, fre.rows as any[], asLiens).verdicts;
 }
 
 const TTL_S = 18 * 60 * 60;

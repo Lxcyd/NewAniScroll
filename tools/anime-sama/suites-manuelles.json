@@ -1,0 +1,11 @@
+{
+  "_": "Decoupages que le compte seul ne donne pas, PROUVES un par un. nbEp : le nombre d'episodes du dossier le jour du controle ; s'il change, le morceau n'est plus servi (alignement.mjs, suitesDeFiche).",
+  "gintama": {
+    "preuve": "28/12/2026 : saison1 est titree « Episode 1 à 49 » et porte 47 fichiers, dont deux doubles (n° 1 : 47 min 45, n° 10 : 46 min 47), soit les episodes 1-2 et 11-12. Les episodes 2 et 12 restent sans lien propre.",
+    "vostfr": [
+      { "debut": 1, "fin": 1, "dossier": "saison1", "decalage": 0, "nbEp": 47 },
+      { "debut": 3, "fin": 11, "dossier": "saison1", "decalage": -1, "nbEp": 47 },
+      { "debut": 13, "fin": 49, "dossier": "saison1", "decalage": -2, "nbEp": 47 }
+    ]
+  }
+}
