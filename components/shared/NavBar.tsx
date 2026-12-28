@@ -41,7 +41,7 @@ const AccountSheet = dynamic(() => import("./mobile/AccountSheet"), { ssr: false
    un appui ouvre donc le panneau au lieu de mener au profil. Lu au moment de
    l'appui (pas de rendu different serveur/client). Le PC a souris n'est pas
    concerne : il garde le survol et le clic vers le profil. */
-const TOUCH_MENU = "(hover: none), (max-width: 767px)";
+const TOUCH_MENU = "(hover: none), (pointer: coarse), (max-width: 767px)";
 
 const getScrollPosition = (el: Window | Element = window) => {
   if (el instanceof Window) {
