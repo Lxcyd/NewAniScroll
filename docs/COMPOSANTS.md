@@ -17,7 +17,7 @@ variante, on l'ajoute au composant.
 | Petit « i » (explication d'un réglage) | [Aide](../components/settings/Aide.tsx), fenêtre et textes : [AideFenetre](../components/settings/AideFenetre.tsx), scènes : [aides/](../components/settings/aides/scene.tsx) | |
 | Liste repliée (petite flèche) | `Deroulant` dans [Lignes](../components/settings/Lignes.tsx) | |
 | Menu du profil (popup de l'avatar) | PC : [MenuCompte](../components/shared/MenuCompte.tsx), verre des cartes du profil (flou 13 px, moins transparent), sans langue ni pastille (Luc, 28/12/2026) ; téléphone et tablette, où celui du PC n'existe pas : [AccountSheet](../components/shared/mobile/AccountSheet.tsx) | |
-| Commandes du lecteur vidéo | [globals.css](../styles/globals.css), sous `.vds-player` : aucun voile sur la vidéo, ce sont les boutons et les textes qui portent une ombre (Luc, 28/12/2026) ; aucun trait au bord : le noir derrière la vidéo rentre de 3 px | |
+| Commandes du lecteur vidéo | [globals.css](../styles/globals.css), sous `.vds-player` : aucun voile sur la vidéo, ce sont les boutons et les textes qui portent une ombre (Luc, 28/12/2026) ; aucun trait au bord : le noir derrière la vidéo rentre de 3 px, et la vidéo est agrandie de 0,4 % hors plein écran (bord sombre du fichier) | |
 | Croix (fermer) | [closeButton](../components/fiche/closeButton.tsx) | |
 | Fenêtre (modale, pop-up) | [AdaptiveDialog](../components/mobile/AdaptiveDialog.tsx) | `check-mobile` |
 | Panneau du bas (mobile) | [Sheet](../components/mobile/Sheet.tsx), guide : [KIT.md](mobile/KIT.md) | `check-mobile` |

@@ -743,6 +743,15 @@ a {
   border-radius: 10px;
   background: #000;
 }
+/* LE BORD DU FICHIER LUI-MEME EST PLUS SOMBRE (28/12/2026, Luc). La premiere ligne de
+   pixels de la video, des quatre cotes, vaut 234 contre 250 a cote (Frieren ep. 1) : un
+   trait gris sur image blanche. 0,4 % de plus, et elle sort du cadre. L'image preparee
+   suit, sinon elle sauterait en laissant la place a la video. Pas en plein ecran : la
+   video y garde ses pixels exacts. `scale` et pas `transform`, deja pris par la rotation. */
+.vds-player:not([data-fullscreen], .as-trailer-player) [data-media-provider] video,
+.as-premiere:not([data-fullscreen] *) > div:first-child {
+  scale: 1.004;
+}
 .vds-player[data-started] .as-cover,
 .vds-player .as-cover-off {
   opacity: 0;
