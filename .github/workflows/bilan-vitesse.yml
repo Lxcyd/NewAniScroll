@@ -45,6 +45,7 @@ jobs:
             rm -f package.json package-lock.json; npm install --no-save @libsql/client@^0.17
             mkdir -p trous
             node tools/stats/etat-lecteurs.mjs
+            node tools/stats/releve-lecteurs.mjs --out=trous/releve.json --slugs=d-gray-man,jojos-bizarre-adventure,kilari,sonic-x,card-captor-sakura,pokemon,gintama,one-piece,detective-conan --mal=1482,14719,1516,1816,232,527,918,21,235
             # Rapport seul (sans --corriger) : code 1 = il y a des ecarts, pas une panne.
             node tools/anime-sama/parite.mjs --trous=trous/anime-sama.json || true
             node tools/voir-anime/parite.mjs --trous=trous/voir-anime.json || true
