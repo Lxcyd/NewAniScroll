@@ -240,6 +240,24 @@ def hosts_of(entry: dict, season: dict) -> list[str]:
     return possibles(MULTI_HOSTS, lang=season["lang"], **keys_of(entry, season))
 
 
+def bon_panneau(season: dict, h: str, e: dict) -> bool:
+    """Ce resultat a-t-il ete mesure sur la video que le site sert ? `exige` (export
+    de la liste) nomme le panneau et le decalage d'une suite rangee en fin de
+    dossier ; une entree sans `panneau` date d'avant, quand le lot ignorait le
+    decalage et mesurait la partie 1 (~1 500 minutages faux, 28/12/2026)."""
+    x = (season.get("exige") or {}).get(h)
+    return not x or e.get("panneau") == x
+
+
+def jumeau(entry: dict, lang: str | None, ep: int, recs: dict) -> dict | None:
+    """La ligne de l'autre langue, sans ce qui vient d'un mauvais panneau."""
+    rec = recs.get((ep, lang))
+    s = next((s for s, n in episodes_of(entry) if s["lang"] == lang and n == ep), None) if rec else None
+    if not s or not s.get("exige"):
+        return rec
+    return {**rec, "per_host": {h: e for h, e in rec.get("per_host", {}).items() if bon_panneau(s, h, e)}}
+
+
 def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool = False) -> dict[str, list[str]]:
     """Ce qui manque a un episode, par lecteur POSSIBLE :
     - todo    : a faire (jamais passe, ou en panne avec des essais restants) ;
@@ -249,6 +267,9 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
     ph, absent = (rec or {}).get("per_host", {}), (rec or {}).get("absent", {})
     for h in hosts_of(entry, season):
         e = ph.get(h)
+        if e and not bon_panneau(season, h, e):
+            out["todo"].append(h)
+            continue
         if e and "detect_error" not in e:
             continue
         if not e and h in absent:
@@ -275,7 +296,8 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
 def normalise(entry: dict, season: dict, rec: dict | None) -> tuple[dict, dict]:
     """(per_host, absent) d'une ligne, sans les fausses pauses : un lecteur
     impossible est absent, un lecteur en pause n'est simplement pas fait. Les
-    resultats ne sont jamais touches, meme d'un lecteur retire depuis."""
+    resultats ne sont jamais touches, meme d'un lecteur retire depuis, sauf ceux
+    d'un mauvais panneau (`bon_panneau`)."""
     ph = dict((rec or {}).get("per_host", {}))
     absent = dict((rec or {}).get("absent", {}))
     poss = hosts_of(entry, season)
@@ -284,6 +306,9 @@ def normalise(entry: dict, season: dict, rec: dict | None) -> tuple[dict, dict]:
             del absent[h]  # cf. `reste` : une ligne reecrite ne doit pas la rajeunir
     for h, e in list(ph.items()):
         why = e.get("detect_error")
+        if not bon_panneau(season, h, e):
+            del ph[h]
+            continue
         if why is None:
             continue
         if h not in poss or why == "lecteur_en_pause":
@@ -618,18 +643,20 @@ def resolve(entry: dict, season: dict, ep: int, hosts: list[str], fresh: bool, f
     `ep` est le numero du site ; la page anime-sama de la saga repart de 1,
     donc ses lecteurs recoivent ep - as_base, les autres (megaplay, voir-anime,
     anizone) le numero absolu. `as_douteux` : la saga n'a pas autant de liens
-    que d'episodes, son index ne dit rien de sur -> ses lecteurs sont absents."""
+    que d'episodes, son index ne dit rien de sur -> ses lecteurs sont absents.
+    `dec` (28/12/2026) : decalage par lecteur d'une suite rangee en fin de dossier
+    ou de page (Bleach TYBW partie 2 = +13), celui de player_map."""
     base = int(season.get("as_base") or 0)
-    if not base and not season.get("as_douteux"):
-        return _resolve(entry, season, ep, hosts, fresh, failures)
-    page = [h for h in hosts if h not in SANS_PAGE_AS]
-    autres = [h for h in hosts if h in SANS_PAGE_AS]
-    out = _resolve(entry, season, ep, autres, fresh, failures) if autres else []
-    if page and season.get("as_douteux"):
-        for h in page:
+    dec = season.get("dec") or {}
+    out, groupes = [], {}
+    for h in hosts:
+        page = h not in SANS_PAGE_AS
+        if page and season.get("as_douteux"):
             failures[h] = (False, "saga anime-sama douteuse (liens != episodes)")
-    elif page:
-        for s in _resolve(entry, season, ep - base, page, fresh, failures):
+            continue
+        groupes.setdefault(int(dec.get(h) or 0) - (base if page else 0), []).append(h)
+    for d, hs in groupes.items():
+        for s in _resolve(entry, season, ep + d, hs, fresh, failures):
             s["ep"] = ep
             out.append(s)
     return out
@@ -814,6 +841,8 @@ class Lot:
         pause) : l'episode reste alors a faire, sans trace."""
         mal, lang = entry["mal_id"], season["lang"]
         ph, absent = normalise(entry, season, prev)
+        prev = prev and {**prev, "per_host": dict(ph)}
+        exige = season.get("exige") or {}
         rec = {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": len(refs), "per_host": ph, "absent": absent}
         pending = [h for h in self.pending(entry, season, ep, prev) if not self.hosts.paused(h)]
         if not pending and hosts_of(entry, season):
@@ -824,6 +853,8 @@ class Lot:
             if self.hosts.dead_for(h, mal):
                 why = str(self.hosts.last_error.get(h, ""))[:120]
                 ph[h] = self.failed(prev, h, {"detect_error": f"anime_en_panne: {BREAKER_FAILS} echecs d'affilee sur cet anime — {why}"})
+                if h in exige:
+                    ph[h]["panneau"] = exige[h]
                 self.vus[k] = RETRY_PASSES + 1
                 pending.remove(h)
         for attempt in range(ATTEMPTS if pending else 0):
@@ -838,6 +869,10 @@ class Lot:
                 why = killed(exc)["detect_error"]
                 streams, failures = [], {h: (True, why) for h in live}
             got = {s["host"] for s in streams}
+            def signe(h: str, e: dict) -> dict:
+                e.pop("panneau", None)  # copie de l'autre langue : son panneau n'est pas le notre
+                return {**e, "panneau": exige[h]} if h in exige else e
+
             for h in live:
                 if h in got:
                     continue
@@ -849,9 +884,9 @@ class Lot:
                 if transient and "unreachable or decoy" in why:
                     transient = False
                 if transient and "pas encore dans anizone_ep" in why:
-                    rec["per_host"][h] = {"detect_error": ATTENTE + why}
+                    rec["per_host"][h] = signe(h, {"detect_error": ATTENTE + why})
                 elif transient:
-                    rec["per_host"][h] = self.failed(prev, h, {"detect_error": f"resolution: {why}"})
+                    rec["per_host"][h] = signe(h, self.failed(prev, h, {"detect_error": f"resolution: {why}"}))
                     self.note(h, f"resolution: {why}", entry, season, ep)
                 else:
                     rec["per_host"].pop(h, None)
@@ -859,7 +894,7 @@ class Lot:
             def keep(h: str, e: dict) -> None:
                 if attempt:
                     e["retried"] = attempt
-                rec["per_host"][h] = self.failed(prev, h, e) if "detect_error" in e else e
+                rec["per_host"][h] = signe(h, self.failed(prev, h, e) if "detect_error" in e else e)
                 rec["absent"].pop(h, None)
                 self.note(h, e.get("detect_error"), entry, season, ep)
 
@@ -970,7 +1005,7 @@ class Lot:
                 if self.should_stop():
                     return
                 try:
-                    twin = recs.get((ep, OTHER_LANG.get(season["lang"])))
+                    twin = jumeau(entry, OTHER_LANG.get(season["lang"]), ep, recs)
                     rec = self.episode(entry, season, ep, prev, refs, twin)
                 except ProcessKilled:
                     self.stop_reason = "rafale de processus tues"

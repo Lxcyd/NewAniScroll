@@ -15,6 +15,7 @@ import lot
 from eval import ci_report, sentinels
 
 PASSAGES = itertools.count()
+RESOLVE = lot.resolve  # le vrai, `lance` le remplace
 ARGS = dict(limit=0, only=None, tranche=None, parts=None, workers=3, max_minutes=0, retry_errors=False,
             no_archive=True, no_canary=True, sans_pause=True, no_twin=True, serial_hosts=True)
 
@@ -97,6 +98,35 @@ def test_panne_generale_puis_retour():
     assert l.status.d["a_reprendre"] == 72 - ok and (l.status.d["etat"] == "passage_termine") == (ok < 72)
     l, recs = lance(d, liste, lambda h, m, e: None)
     assert l.status.d["etat"] == "fini" and len(l.appels) == 72 - ok, (len(l.appels), ok)
+
+
+def test_suite_rangee_en_fin_de_dossier():
+    """Bleach TYBW partie 2 : episode 1 du site = episode 14 de la page. Les anciens resultats sont refaits, une fois."""
+    d, liste = neuf(), [anime(1, 3, fr=False)]
+    lance(d, liste, lambda h, m, e: None)
+    s = liste[0]["seasons"][0]
+    s["dec"], s["exige"] = {"vidmoly-va": 13}, {"vidmoly-va": "va1+13"}
+    vus = []
+    brut = lot._resolve
+
+    def _resolve(entry, season, ep, hosts, fresh, failures):
+        vus.extend((h, ep) for h in hosts)
+        return [{"host": h, "url": "https://x", "ep": ep} for h in hosts]
+
+    lot._resolve = _resolve
+    try:
+        lance(d, liste, lambda h, m, e: None)          # `resolve` simule : on verifie qui est redemande
+        l, recs = lance(d, liste, lambda h, m, e: None)
+        assert not l.appels, "refait deux fois"
+        assert all(r["per_host"]["vidmoly-va"]["panneau"] == "va1+13" and "panneau" not in r["per_host"]["megaplay"] for r in recs.values())
+        out = RESOLVE(liste[0], s, 1, ["megaplay", "vidmoly-va"], False, {})
+        assert sorted(vus) == [("megaplay", 1), ("vidmoly-va", 14)] and all(x["ep"] == 1 for x in out), vus
+    finally:
+        lot._resolve = brut
+    # Un ancien resultat VF, au mauvais episode, ne sert pas de modele a la VOSTFR.
+    vf = {**s, "lang": "vf"}
+    e = {"mal_id": 1, "slug": "-", "seasons": [vf]}
+    assert lot.jumeau(e, "vf", 1, {(1, "vf"): {"per_host": {"vidmoly-va": {"duration": 1}, "megaplay": {"duration": 1}}}})["per_host"].keys() == {"megaplay"}
 
 
 def test_videos_mortes_ne_coupent_pas_le_lecteur():
