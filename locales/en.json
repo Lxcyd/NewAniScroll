@@ -802,7 +802,7 @@
     "title": "Changelogs",
     "intro": "Here's what's new in AniScroll.",
     "gotIt": "Got it, thanks!",
-    "seeFull": "see the full changelog any time from the changelog button in the navbar.",
+    "seeFull": "see the full changelog any time from the profile menu.",
     "unableToLoad": "Unable to load changelog.",
     "version": "v0.0.2",
     "releaseTitle": "v0.0.2 (2026-06-10)",
@@ -2294,8 +2294,8 @@
     "subtitle": "Read this before sending a takedown notice — it saves both of us time.",
     "noteTitle": "A note on this project",
     "note1": "AniScroll is a personal side project I build because I love anime and I wanted a player that felt right. It is not a business — there are no ads, and there never will be.",
-    "note2": "Right now the site is actively maintained and getting regular updates — see the changelog in the navbar for what landed recently. That said, I can't promise it will always be the case. Real life, time, and motivation all have a vote. If updates ever slow down or stop, that's why.",
-    "note3": "Thanks for using the site. If you find a bug, use the Report button in the navbar and I'll get the message.",
+    "note2": "Right now the site is actively maintained and getting regular updates — see the changelog in the profile menu for what landed recently. That said, I can't promise it will always be the case. Real life, time, and motivation all have a vote. If updates ever slow down or stop, that's why.",
+    "note3": "Thanks for using the site. If you find a bug, use Report in the profile menu and I'll get the message.",
     "disclaimerTitle": "Disclaimer",
     "disclaimer1": "AniScroll does not host any video, audio, or manga files. Every stream you watch and every page you read is served from a third-party source — we only link to them, the same way a search engine links to a webpage.",
     "disclaimer2": "We do not control those third-party hosts, their availability, their content moderation, or how long any given link will keep working. If a link is broken or returns problematic content, report it via the in-app form and we'll remove the association from our index.",
@@ -2310,7 +2310,7 @@
     "include5": "A physical or electronic signature of the rights holder or authorised representative.",
     "emailNotAvailable": "not available yet",
     "emailNotice": "An email address for DMCA notices is",
-    "emailRest": ". In the meantime, please use the Report button in the navbar with as much detail as you would put in an email and I'll follow up."
+    "emailRest": ". In the meantime, please use Report in the profile menu with as much detail as you would put in an email and I'll follow up."
   },
   "sources": {
     "title": "Sources",

@@ -6,6 +6,12 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 27/12/2026 - Menu du profil sur PC : verre, avec Nouveautés, Discord et Signaler
+
+- `MenuCompte` : la carte du visiteur, puis une ligne par lien (Luc, n° 20 parmi 20 mélanges). Les trois icônes quittent la
+  barre du haut ; la langue n'est plus que dans les paramètres (`LanguageToggle` supprimé).
+- Le fondu est sur l'élément flouté lui-même : une opacité sur un parent coupe son `backdrop-filter` jusqu'à la fin.
+
 ## 27/12/2026 - « /my-list » supprimée
 
 - Adresse et page retirées (Luc). Avec un compte, c'était une vieille liste en double du profil. Sans compte, c'était le

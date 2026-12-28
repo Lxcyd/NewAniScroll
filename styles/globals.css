@@ -6998,6 +6998,36 @@ html[data-dock] .as-page-rail:not(.as-rail-liste) {
 /* LA RECHERCHE RESTE AU CENTRE DE LA PAGE, panneau ouvert ou non (25/12/2026, Luc). Elle se
    resserre pour ne pas passer sur les liens (557 px, « Ma liste » compris), et sans la place
    d'etre lisible elle devient une loupe avec les icones. */
+/* LE MENU DE L'AVATAR (components/shared/MenuCompte). L'opacite est sur le verre lui-meme : sur son
+   parent, le flou n'apparaitrait qu'une fois le fondu fini. */
+.as-menu-compte {
+  visibility: hidden;
+  transition: visibility 0s 0.18s;
+}
+.as-menu-verre {
+  background: rgb(28 29 37 / 0.68);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top right;
+  transition: opacity var(--as-dur-2) var(--as-ease-out), transform var(--as-dur-2) var(--as-ease-out);
+}
+@media (hover: hover) {
+  .as-menu-verre {
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+}
+.group:hover > .as-menu-compte,
+.group:has(:focus-visible) > .as-menu-compte {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.group:hover > .as-menu-compte > .as-menu-verre,
+.group:has(:focus-visible) > .as-menu-compte > .as-menu-verre {
+  opacity: 1;
+  transform: none;
+}
 .as-nav-rang {
   container: as-nav / inline-size;
 }
@@ -7020,7 +7050,7 @@ html[data-dock] .as-page-rail:not(.as-rail-liste) {
 }
 @container as-nav (max-width: 1294px) {
   .as-nav-rang .as-nav-search {
-    left: calc(100% - 218px); /* la place de la loupe, devant les quatre icones et l'avatar */
+    left: calc(100% - 110px); /* la place de la loupe, devant la cloche et l'avatar */
     width: 36px;
     padding-inline: 8px;
     visibility: hidden;
