@@ -94,7 +94,10 @@ async function inheritTvIdFromPrequel(anilistId: number): Promise<number | null>
   let currentId = anilistId;
 
   for (let hop = 0; hop < MAX_PREQUEL_HOPS; hop++) {
-    const meta = await getMediaMeta(currentId).catch(() => null);
+    /* Copie Turso d'abord : seules les relations servent, et warm-fiches passe
+       ici pour des milliers de titres (5 s d'attente chacun quand le quota
+       AniList est vide, tache coupee une nuit sur deux jusqu'au 28/12/2026). */
+    const meta = await getMediaMeta(currentId, { dbFirst: true }).catch(() => null);
     const edges: any[] = meta?.relations?.edges ?? [];
 
     /* TV-like only. A PREQUEL edge frequently points at a movie (Jujutsu

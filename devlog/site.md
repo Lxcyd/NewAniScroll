@@ -6,11 +6,21 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 27/12/2026 - Menu du profil sur PC : verre, avec Nouveautés, Discord et Signaler
+
+- `MenuCompte` : la carte du visiteur, puis une ligne par lien (Luc, n° 20 parmi 20 mélanges). Les trois icônes quittent la
+  barre du haut ; la langue n'est plus que dans les paramètres (`LanguageToggle` supprimé).
+- Le fondu est sur l'élément flouté lui-même : une opacité sur un parent coupe son `backdrop-filter` jusqu'à la fin.
+- 28/12 : le verre des cartes du profil (flou 13 px), moins transparent (0,74 → 0,66 au lieu de 0,34 → 0,2 ; 0,48 → 0,36 ne se voyait pas), et `display: none` au doigt, même si le navigateur annonce un
+  survol (`pointer: coarse` ajouté à `TOUCH_MENU`) : `AccountSheet` y est le seul menu.
+
 ## 27/12/2026 - « /my-list » supprimée
 
 - Adresse et page retirées (Luc). Avec un compte, c'était une vieille liste en double du profil. Sans compte, c'était le
   seul endroit où voir son profil et sa liste : il vit maintenant à `/profile/me` (`MOI`, lib/profile/href.ts).
 - Lumières d'ambiance : les taches rondes deviennent un fond d'écran animé, des couleurs qui remplissent l'image et ondulent.
+- Des trous sombres ou gris y passaient (Luc) : une couleur presque noire, et turquoise + rouge qui donne du gris. Les
+  taches portent maintenant une place dans une gamme vive ; on mélange les places, jamais les couleurs.
 
 ## 27/12/2026 (nuit) - Une seule fenêtre de réglages à la fois
 

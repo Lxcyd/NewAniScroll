@@ -138,3 +138,33 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/durees.mjs --acces --minutes=6 || true
           node tools/sondes/durees-copies.mjs
+
+  # Trois passages rates de suite (9 h) : un ticket. Un ou deux, c'est l'anti-robot
+  # d'anizone un mauvais jour, le passage suivant rattrape (28/12/2026).
+  alerte:
+    needs: seed
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITRE: "Anizone : trois passages rates de suite"
+      ICI: ${{ needs.seed.result }}
+    steps:
+      - run: |
+          ticket=$(gh issue list --state open --search "in:title \"$TITRE\"" --json number -q '.[0].number')
+          if [ "$ICI" = success ]; then
+            [ -z "$ticket" ] || gh issue close "$ticket" -c "Anizone repond de nouveau."
+            exit 0
+          fi
+          avant=$(gh run list -w anizone-seed.yml --status completed -L 2 --json conclusion -q '[.[] | select(.conclusion != "success")] | length')
+          echo "ce passage : $ICI ; rates parmi les deux d'avant : $avant"
+          if [ "$avant" = 2 ] && [ -z "$ticket" ]; then
+            gh issue create -t "$TITRE" -b "@${{ github.repository_owner }} anizone.to refuse nos machines depuis 9 h : aucun nouvel episode n'entre en base (ceux deja ranges marchent).
+
+          Passage : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi

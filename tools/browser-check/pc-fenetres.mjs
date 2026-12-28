@@ -14,11 +14,11 @@ import { telephone, dors } from "./telephone.mjs";
 
 const [ref, test, dossier] = process.argv.slice(2);
 const parTexte = (re, dans = "button") => `([...document.querySelectorAll(${JSON.stringify(dans)})].find(e=>${re}.test(e.innerText+' '+(e.getAttribute('aria-label')||'')+' '+(e.title||''))&&e.getBoundingClientRect().width))`;
-/** nom -> [page, elements a cliquer dans l'ordre] ; « touche:s » = Ctrl+S. */
+/** nom -> [page, elements a cliquer dans l'ordre] ; « ctrl+s », ou « survol » = le menu de l'avatar. */
 const FENETRES = {
   notifications: ["/en/settings", [parTexte("/notifications/i", "header button, nav button, .as-navbar button")]],
-  signalement: ["/en/settings", [parTexte("/report a bug/i")]],
-  nouveautes: ["/en/settings", [parTexte("/changelog/i")]],
+  signalement: ["/en/settings", ["survol", "(document.querySelector('[data-signaler]'))"]],
+  nouveautes: ["/en/settings", ["survol", "(document.querySelector('[data-nouveautes]'))"]],
   recherche: ["/en/settings", ["ctrl+s"]],
   langue: ["/en/settings", [parTexte("/^(change|edit|set)/i")]],
   editeur: ["/en/anime/154587", [parTexte("/add to list/i")]],
@@ -35,7 +35,13 @@ const serie = async (base, out) => {
       await dors(1500);
       for (const g of gestes) {
         if (g === "ctrl+s") for (const type of ["rawKeyDown", "keyUp"]) await t.cdp("Input.dispatchKeyEvent", { type, modifiers: 2, key: "s", code: "KeyS", windowsVirtualKeyCode: 83 });
-        else {
+        else if (g === "survol") { // le menu de l'avatar
+          await t.attends("document.querySelector('.as-menu-compte')", 15000);
+          const p = await t.ou("(document.querySelector('.as-menu-compte').parentElement)");
+          await t.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y });
+          await dors(500);
+          continue;
+        } else {
           await t.attends(g, 15000);
           await t.lis(`${g}.scrollIntoView({block:'center'})`);
           await dors(300);

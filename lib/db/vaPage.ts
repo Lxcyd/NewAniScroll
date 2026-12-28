@@ -52,9 +52,28 @@ export function vaEpisode(page: VaPage, num: number): VaEpisode | null {
   return e ? { lien: e[1], etat: e[2] } : null;
 }
 
+/** Une AUTRE edition de la meme oeuvre : remontage « kai », version sans censure, doublage chinois… */
+const VARIANTE = /-(?:kai|nc|mini|cn|jap|kr|hd|a)$/;
+
+/**
+ * Plusieurs pages pour le meme anime et la meme langue (28/12/2026 : avant, on
+ * n'en choisissait aucune, et Bleach, Dragon Maid S ou To Be Hero X perdaient ce
+ * lecteur). D'abord la page ordinaire, sans suffixe de variante ; s'il en reste
+ * plusieurs, seulement si elles ont les MEMES episodes. Sinon rien : on ne devine pas.
+ */
+export function choisirPageAncree(
+  pages: ReadonlyArray<{ slug: string; num_min: unknown; num_max: unknown; nb_ep: unknown }>,
+): string | null {
+  const ordinaires = pages.filter((p) => !VARIANTE.test(p.slug.replace(/-vf$/, "").replace(/-vf-a$/, "-a")));
+  const reste = ordinaires.length ? ordinaires : [...pages];
+  const memes = new Set(reste.map((p) => `${p.num_min}-${p.num_max}-${p.nb_ep}`));
+  if (!reste.length || memes.size > 1) return null;
+  return reste.map((p) => p.slug).sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0];
+}
+
 /**
  * La page dont l'ANCRE est cet anime dans cette langue (meme titre et meme
- * date de debut sur AniList — cf. la copie). Une seule, sinon rien.
+ * date de debut sur AniList — cf. la copie).
  */
 export async function getVaSlugParAncre(aniId: number, langue: "vf" | "vostfr"): Promise<string | null> {
   const k = `${aniId}:${langue}`;
@@ -64,10 +83,12 @@ export async function getVaSlugParAncre(aniId: number, langue: "vf" | "vostfr"):
   if (!db) return null;
   try {
     const r = await db.execute({
-      sql: "SELECT slug FROM va_page WHERE anilist = ? AND langue = ? LIMIT 2",
+      sql: "SELECT slug, num_min, num_max, nb_ep FROM va_page WHERE anilist = ? AND langue = ? LIMIT 6",
       args: [aniId, langue],
     });
-    const slug = r.rows.length === 1 ? String(r.rows[0].slug) : null;
+    const slug = choisirPageAncree(
+      r.rows.map((x) => ({ slug: String(x.slug), num_min: x.num_min, num_max: x.num_max, nb_ep: x.nb_ep })),
+    );
     parAncre.set(k, { t: Date.now(), slug });
     return slug;
   } catch {

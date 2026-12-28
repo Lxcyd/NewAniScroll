@@ -152,6 +152,25 @@ def test_attente_n_est_pas_une_panne():
     assert not l.appels, "une attente est redemandee avant ATTENTE_JOURS"
 
 
+def test_adresse_arrivee_apres_l_absence():
+    """anizone note absent faute d'adresse : redemande une fois l'adresse connue, une seule fois."""
+    d, liste = neuf(), [anime(1, 3)]
+    lance(d, liste, lambda h, m, e: None)
+    liste[0]["anizone"] = "abcd"
+    l, _ = lance(d, liste, lambda h, m, e: None)
+    assert not l.appels, "sans date d'arrivee, une absence reste une absence"
+    for s in liste[0]["seasons"]:
+        s["cles_depuis"] = {"anizone": lot.now()}
+    p = d / "cat" / "1.jsonl"
+    vieux = [dict(json.loads(x), at="2026-12-08T00:00:00") for x in p.read_text(encoding="utf-8").splitlines()]
+    p.write_text("".join(json.dumps(x) + "\n" for x in vieux), encoding="utf-8")
+    l, recs = lance(d, liste, lambda h, m, e: None)
+    assert sorted(h for h, _, _ in l.appels) == ["anizone"] * 3, l.appels
+    assert all("anizone" in r["per_host"] and "anizone" not in r["absent"] for r in recs.values())
+    l, _ = lance(d, liste, lambda h, m, e: None)
+    assert not l.appels
+
+
 def test_repartition():
     d, liste = neuf(), [anime(m, m) for m in range(1, 30)]
     r = lot.repartir(liste, d, 4)

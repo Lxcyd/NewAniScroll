@@ -623,13 +623,24 @@ a {
   --media-chapters-progress-bg: var(--brand-primary, #E94560);
   --media-menu-tick-color: var(--brand-primary, #E94560);
   --media-tooltip-bg: rgba(26, 26, 36, 0.95);
-  --media-controls-bg: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.2) 0%,
-    rgba(0, 0, 0, 0.6) 80%,
-    rgba(0, 0, 0, 0.85) 100%
-  );
   --video-border-radius: 12px;
+}
+
+/* Aucun voile sur la video quand les commandes s'affichent (28/12/2026, Luc) : le degrade de Vidstack
+   est coupe, au PC comme au doigt, et ce sont les commandes qui portent une ombre. */
+.vds-player .vds-controls[data-visible] {
+  background-image: none;
+}
+.vds-player .vds-controls .vds-button svg,
+.vds-player .as-tc button > svg {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8)) drop-shadow(0 0 5px rgb(0 0 0 / 0.45));
+}
+.vds-player .vds-controls :is(.vds-time-group, .vds-chapter-title) {
+  color: #fff;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.8), 0 1px 6px rgb(0 0 0 / 0.5);
+}
+.vds-player .vds-controls .vds-slider-track {
+  box-shadow: 0 0 4px rgb(0 0 0 / 0.45);
 }
 
 /* The player's own box paints nothing.
@@ -6998,6 +7009,41 @@ html[data-dock] .as-page-rail:not(.as-rail-liste) {
 /* LA RECHERCHE RESTE AU CENTRE DE LA PAGE, panneau ouvert ou non (25/12/2026, Luc). Elle se
    resserre pour ne pas passer sur les liens (557 px, « Ma liste » compris), et sans la place
    d'etre lisible elle devient une loupe avec les icones. */
+/* LE MENU DE L'AVATAR (components/shared/MenuCompte). L'opacite est sur le verre lui-meme : sur son
+   parent, le flou n'apparaitrait qu'une fois le fondu fini. */
+.as-menu-compte {
+  visibility: hidden;
+  transition: visibility 0s 0.18s;
+}
+.as-menu-verre {
+  /* Le verre des cartes du profil (13 px de flou), en moins transparent et un peu plus clair : sur
+     une page sombre, 0,48 ne se distinguait pas de 0,34 (28/12/2026, Luc). */
+  background: linear-gradient(145deg, rgb(26 28 35 / 0.74), rgb(20 21 27 / 0.66));
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top right;
+  transition: opacity var(--as-dur-2) var(--as-ease-out), transform var(--as-dur-2) var(--as-ease-out);
+}
+/* Telephone et tablette ont deja leur menu, AccountSheet : celui-ci n'y existe pas, meme quand le
+   navigateur annonce un survol. La meme condition que TOUCH_MENU (NavBar). */
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .as-menu-compte {
+    display: none;
+  }
+}
+.group:hover > .as-menu-compte,
+.group:has(:focus-visible) > .as-menu-compte {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.group:hover > .as-menu-compte > .as-menu-verre,
+.group:has(:focus-visible) > .as-menu-compte > .as-menu-verre {
+  opacity: 1;
+  transform: none;
+}
 .as-nav-rang {
   container: as-nav / inline-size;
 }
@@ -7020,7 +7066,7 @@ html[data-dock] .as-page-rail:not(.as-rail-liste) {
 }
 @container as-nav (max-width: 1294px) {
   .as-nav-rang .as-nav-search {
-    left: calc(100% - 218px); /* la place de la loupe, devant les quatre icones et l'avatar */
+    left: calc(100% - 110px); /* la place de la loupe, devant la cloche et l'avatar */
     width: 36px;
     padding-inline: 8px;
     visibility: hidden;

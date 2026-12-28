@@ -1,0 +1,100 @@
+name: "[OP/ED] oped-base"
+run-name: "[OP/ED] oped-base (${{ inputs.quoi || 'blanc' }})"
+
+# Le lot OP/ED (oped-lot.yml) et la base. Trois usages, un seul fichier :
+#   blanc    import a blanc de tout oped-data : ce qui serait ecrit, rien d'ecrit ;
+#   essai    les N animes les plus populaires (`top`) ;
+#   tout     tout le catalogue ;
+#   neuf     les lignes des 3 derniers jours (pour un import quotidien) ;
+#   retour   efface l'import `lot` (tools/oped/import-oped-host-skips.mjs --revert) ;
+#   liste    refait la liste d'animes du lot (branche oped-data, catalogue.json).
+#
+# LA PROD LIT LA MEME TABLE (oped_host_skips) : un import s'y voit aussitot.
+# Aucun appel au site. Le code vient de la branche choisie, les resultats
+# d'`oped-data`.
+
+on:
+  push:
+    branches: [dev]
+    paths: [".github/workflows/oped-base.yml"]
+  workflow_dispatch:
+    inputs:
+      quoi:
+        type: choice
+        options: [blanc, essai, tout, neuf, retour, liste]
+        default: blanc
+      top:
+        description: "essai : nombre d'animes"
+        default: "20"
+      lot:
+        description: "nom de l'import (essai / tout / retour)"
+        default: ""
+
+concurrency:
+  group: oped-base
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      QUOI: ${{ inputs.quoi || 'blanc' }}
+      TOP: ${{ inputs.top || '20' }}
+      LOT: ${{ inputs.lot }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: oped-data
+          path: data
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+
+      - name: Import
+        if: ${{ env.QUOI != 'liste' }}
+        run: |
+          set -o pipefail
+          importe() { node tools/oped/import-oped-host-skips.mjs "$@" 2>&1 | tr '\r' '\n' | grep -vE '^\[import-host\] written [0-9]*[1-9]00/' | tee -a "$GITHUB_STEP_SUMMARY"; }
+          filtre=""; dry=""; menage=""
+          case "$QUOI" in
+            retour)
+              [ -n "$LOT" ] || { echo "::error::nom du lot obligatoire"; exit 1; }
+              importe --revert="$LOT" --yes; exit 0 ;;
+            blanc) dry="--dry" ;;
+            essai) filtre="--top=$TOP --liste=data/catalogue.json" ;;
+            tout) menage="--menage" ;;
+            neuf) filtre="--depuis=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%S)" ;;
+          esac
+          node tools/oped/derniers-resultats.mjs --dossier=data/catalogue --out=/tmp/lot.jsonl $filtre | tee -a "$GITHUB_STEP_SUMMARY"
+          [ -s /tmp/lot.jsonl ] || { echo "rien a importer"; exit 0; }
+          importe --in=/tmp/lot.jsonl $dry $menage --batch="${LOT:-$QUOI-$(date -u +%Y%m%d)}"
+
+      - name: Liste du lot
+        if: ${{ env.QUOI == 'liste' }}
+        run: |
+          set -o pipefail
+          node tools/oped/animethemes-mal.mjs --out=/tmp/mal.json
+          node tools/oped/export-oped-anime-list.mjs --tout --animethemes=/tmp/mal.json --out=/tmp/neuve.json
+          node tools/oped/fusionne-liste.mjs --ancienne=data/catalogue.json --nouvelle=/tmp/neuve.json --out=/tmp/liste.json | tee -a "$GITHUB_STEP_SUMMARY"
+          cd data
+          git config user.name "oped-lot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Le lot pousse ses resultats sur la meme branche : on se recale a chaque essai.
+          for i in 1 2 3 4 5 6; do
+            git fetch -q origin oped-data && git reset -q --hard origin/oped-data
+            cp /tmp/liste.json catalogue.json
+            git add catalogue.json
+            git diff --cached --quiet && { echo "liste inchangee"; exit 0; }
+            git commit -q -m "liste du lot refaite (run ${{ github.run_id }})"
+            git push -q origin HEAD:oped-data && exit 0
+            sleep $((i * 5))
+          done
+          echo "::error::push impossible"; exit 1

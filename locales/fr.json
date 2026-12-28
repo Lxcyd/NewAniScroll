@@ -802,7 +802,7 @@
     "title": "Nouveautés",
     "intro": "Voici les nouveautés d'AniScroll.",
     "gotIt": "Compris, merci !",
-    "seeFull": "consultez le changelog complet à tout moment via le bouton nouveautés dans la barre de navigation.",
+    "seeFull": "consultez le changelog complet à tout moment via « Nouveautés » dans le menu du profil.",
     "unableToLoad": "Impossible de charger le changelog.",
     "version": "v0.0.2",
     "releaseTitle": "v0.0.2 (2026-06-10)",
@@ -2294,8 +2294,8 @@
     "subtitle": "À lire avant d'envoyer une demande de retrait — cela nous fait gagner du temps à tous les deux.",
     "noteTitle": "Un mot sur ce projet",
     "note1": "AniScroll est un projet personnel que je développe parce que j'aime l'anime et que je voulais un lecteur qui me convienne. Ce n'est pas une entreprise — il n'y a pas de publicité, et il n'y en aura jamais.",
-    "note2": "Pour l'instant, le site est activement maintenu et reçoit des mises à jour régulières — consultez le changelog dans la barre de navigation pour les nouveautés. Cela dit, je ne peux pas promettre que ce sera toujours le cas. La vie, le temps et la motivation ont leur mot à dire. Si les mises à jour ralentissent ou s'arrêtent, c'est pour ça.",
-    "note3": "Merci d'utiliser le site. Si vous trouvez un bug, utilisez le bouton Signaler dans la barre de navigation et je recevrai le message.",
+    "note2": "Pour l'instant, le site est activement maintenu et reçoit des mises à jour régulières — consultez les nouveautés dans le menu du profil. Cela dit, je ne peux pas promettre que ce sera toujours le cas. La vie, le temps et la motivation ont leur mot à dire. Si les mises à jour ralentissent ou s'arrêtent, c'est pour ça.",
+    "note3": "Merci d'utiliser le site. Si vous trouvez un bug, utilisez Signaler dans le menu du profil et je recevrai le message.",
     "disclaimerTitle": "Avertissement",
     "disclaimer1": "AniScroll n'héberge aucun fichier vidéo, audio ou manga. Chaque flux que vous regardez et chaque page que vous lisez provient d'une source tierce — nous ne faisons que créer des liens vers elles, comme un moteur de recherche renvoie vers une page web.",
     "disclaimer2": "Nous ne contrôlons pas ces hébergeurs tiers, leur disponibilité, leur modération de contenu, ni la durée de validité d'un lien donné. Si un lien est cassé ou renvoie un contenu problématique, signalez-le via le formulaire de l'application et nous retirerons l'association de notre index.",
@@ -2310,7 +2310,7 @@
     "include5": "Une signature physique ou électronique du titulaire des droits ou de son représentant autorisé.",
     "emailNotAvailable": "pas encore disponible",
     "emailNotice": "Une adresse e-mail pour les notifications DMCA est",
-    "emailRest": ". En attendant, utilisez le bouton Signaler dans la barre de navigation avec autant de détails que dans un e-mail et je ferai le suivi."
+    "emailRest": ". En attendant, utilisez Signaler dans le menu du profil avec autant de détails que dans un e-mail et je ferai le suivi."
   },
   "sources": {
     "title": "Sources",

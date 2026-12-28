@@ -2,7 +2,7 @@ import { useSearch } from "@/lib/context/isOpenState";
 import { getCurrentSeason } from "@/lib/utils/getTimes";
 import { ArrowUpCircleIcon } from "@heroicons/react/20/solid";
 import { UserIcon } from "@heroicons/react/24/solid";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,17 +14,13 @@ import { isFrameAsset } from "@/lib/profile/frames";
 import { FrameImage } from "@/components/profile/FramedAvatar";
 import { MOI, profileHref } from "@/lib/profile/href";
 import Logo from "./Logo";
-import ChangelogButton from "./ChangelogButton";
-import ReportButton from "./ReportButton";
 import NotificationBell from "./NotificationBell";
-import LanguageToggle from "./LanguageToggle";
+import MenuCompte from "./MenuCompte";
 import MobileNav from "./MobileNav";
-import { isAdminSession } from "@/lib/auth/isAdmin";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useNavOnLight } from "@/lib/color/navContrast";
 import { useTranslation } from "react-i18next";
 import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
-import { LIEN_REGLAGES } from "@/lib/notifications/lienReglages";
 
 /* How far down the page the "back to top" button appears. This used to be
    inlined as `scrollPosition?.y ?? 0 >= 180`, which parses as
@@ -45,7 +41,7 @@ const AccountSheet = dynamic(() => import("./mobile/AccountSheet"), { ssr: false
    un appui ouvre donc le panneau au lieu de mener au profil. Lu au moment de
    l'appui (pas de rendu different serveur/client). Le PC a souris n'est pas
    concerne : il garde le survol et le clic vers le profil. */
-const TOUCH_MENU = "(hover: none), (max-width: 767px)";
+const TOUCH_MENU = "(hover: none), (pointer: coarse), (max-width: 767px)";
 
 const getScrollPosition = (el: Window | Element = window) => {
   if (el instanceof Window) {
@@ -321,10 +317,7 @@ export function Navbar({
               from the right edge equals the logo's margin from the left,
               both controlled by the parent's symmetric PAD_X. */}
           <div className="as-nav-droite flex shrink-0 items-center gap-4">
-            {/* Discord + report + changelog — sit just left of the avatar so
-                users can always reach them no matter what page they're on.
-                They share a tight gap so they read as a group, not separate
-                icons. Discord is first (leftmost) and opens in a new tab. */}
+            {/* Discord, Signaler et Nouveautes sont dans le menu de l'avatar (MenuCompte). */}
             <div className="flex items-center gap-0">
               {/* Pas la place pour le champ : `.as-nav-rang`, styles/globals.css. */}
               {withNav && (
@@ -340,31 +333,7 @@ export function Navbar({
                   </svg>
                 </button>
               )}
-              <a
-                href="https://discord.gg/CbrFwstYfC"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Join our Discord"
-                aria-label="Join our Discord"
-                /* `nav-chrome` = "recolour me when the navbar sits on light
-                   artwork" (styles/globals.css). Same marker on the bell /
-                   report / changelog buttons, which live in their own files. */
-                /* Sous 640 px il passe dans le panneau du compte (AccountSheet) :
-                   la barre n'a pas la place pour cinq icones et l'avatar. */
-                className="nav-chrome flex-center max-sm:!hidden w-9 h-9 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="w-5 h-5"
-                  aria-hidden
-                >
-                  <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.07.07 0 0 0-.074.035c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.074-.035 19.74 19.74 0 0 0-4.885 1.515.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.873-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.927 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.009c.12.099.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-                </svg>
-              </a>
               <NotificationBell onAuth={() => openAuth("signin")} />
-              <ReportButton anime={animeReportContext} />
-              <ChangelogButton />
             </div>
             {/* Avatar + hover menu — same shell whether signed-in or out.
                 Signed-out users used to only see a single "login" icon
@@ -423,67 +392,7 @@ export function Navbar({
                 </button>
               )}
 
-              {/* Hover dropdown — pure CSS via `group-hover`, no JS state.
-                  Padded top by mirroring the avatar height so the hover
-                  bridge doesn't collapse when the cursor moves down. */}
-              <div className="hidden md:grid absolute z-50 right-0 top-full pt-2 w-36 origin-top-right opacity-0 invisible -translate-y-1 scale-[0.97] group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-[opacity,transform,visibility] duration-as2 ease-as-out">
-                <div className="bg-secondary text-white shadow-2xl rounded-md p-1 py-2 font-karla font-light grid place-items-stretch gap-1 text-center">
-                  {session ? (
-                    <>
-                      <Link href={profileTarget} className="hover:text-action py-1">
-                        {t("nav.profile")}
-                      </Link>
-                      {/* Admin link shows for the NEXT_PUBLIC_ADMIN_USERNAMES
-                          list, or for an account whose row carries role=admin. */}
-                      {isAdminSession(session) && (
-                        <Link href="/admin" className="hover:text-action py-1">
-                          {t("nav.admin")}
-                        </Link>
-                      )}
-                      <Link {...LIEN_REGLAGES} className="hover:text-action py-1">
-                        {t("nav.settings")}
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => signOut({ redirect: true })}
-                        className="hover:text-action py-1"
-                      >
-                        {t("nav.signOut")}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openAuth("signin")}
-                        className="hover:text-action py-1"
-                      >
-                        {t("nav.signIn")}
-                      </button>
-                      {/* Signing up is a different intention from signing in,
-                          and a visitor with no account should not have to
-                          guess that it hides behind "Connexion". */}
-                      <button
-                        type="button"
-                        onClick={() => openAuth("signup")}
-                        className="hover:text-action py-1"
-                      >
-                        {t("auth.createAccount")}
-                      </button>
-                      <Link href={MOI} className="hover:text-action py-1">
-                        {t("nav.myList")}
-                      </Link>
-                      <Link {...LIEN_REGLAGES} className="hover:text-action py-1">
-                        {t("nav.settings")}
-                      </Link>
-                    </>
-                  )}
-                  {/* Language switch — visible to everyone, signed in or not. */}
-                  <div className="mt-1 pt-2 border-t border-white/10">
-                    <LanguageToggle />
-                  </div>
-                </div>
-              </div>
+              <MenuCompte anime={animeReportContext} onAuth={openAuth} />
             </div>
           </div>
         </div>

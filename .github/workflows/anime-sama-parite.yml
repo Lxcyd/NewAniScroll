@@ -160,8 +160,50 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: node tools/anime-sama/apprendre.mjs --max=2800 --pause=1000 --ecrire --md="$GITHUB_STEP_SUMMARY"
 
-  parite:
+  # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
+  # Entretient `player_map` : reprend les lignes `heuristic` et celles dont
+  # l'echeance est passee, les re-derive avec le resolveur ACTUEL (via le site,
+  # dev par defaut), et promeut ou retrograde. AVANT les deux parites depuis le
+  # 28/12/2026 : passe en dernier, ce qu'il validait de travers (le panneau d'un
+  # autre anime de meme longueur) restait servi jusqu'a la nuit suivante. Les
+  # parites, qui savent quel anime chaque fiche affiche, ont le dernier mot. Lance meme si une etape
+  # d'avant a echoue ou a ete sautee. 500 par nuit (~0,6 s par ligne a
+  # concurrence 4, mesure du 20/09/2026). Detail : tools/player-map/verify-player-map.mjs.
+  player-map:
     needs: copie
+    if: ${{ !cancelled() && inputs.sources != 'frais' && inputs.sources != 'adresses' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # Le script de DEV : celui de main passait en `absent` les lignes
+      # voir-anime dont la page ne se lisait plus (503 au Worker, fin oct. 2026).
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install only what the script needs
+        run: npm install --no-save @libsql/client@^0.17
+
+      - name: Verify a bounded batch
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          node tools/player-map/verify-player-map.mjs \
+            --site=${{ inputs.pm_site || 'https://dev.aniscroll.com' }} \
+            --limit=${{ inputs.pm_limit || '500' }} \
+            --from=${{ inputs.pm_from || 'due' }} \
+            --concurrency=4 \
+            ${{ inputs.pm_dry == true && '--dry' || '' }}
+
+  parite:
+    needs: player-map
     # Meme si une tranche a echoue : la table garde l'etat d'avant.
     if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
     runs-on: ubuntu-latest
@@ -183,7 +225,14 @@ jobs:
         # d'episodes exacts, tools/anime-sama/alignement.mjs) l'emporte sur la
         # devinette par titres du resolveur. Alignement partiel : on n'ecrit
         # que si le resolveur conclut pareil.
-        run: node tools/anime-sama/parite.mjs --corriger=400 --imposer --site=https://dev.aniscroll.com --md="$GITHUB_STEP_SUMMARY" || true
+        run: node tools/anime-sama/parite.mjs --corriger=400 --imposer --site=https://dev.aniscroll.com --trous=trous.json --md="$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: trous-anime-sama
+          path: trous.json
+          retention-days: 30
+          if-no-files-found: ignore
 
   # ── voir-anime, lecteur myTV (voembed, famille vidmoly) ─────────────────────
   # APRES anime-sama : GitHub ne fait tourner que 20 machines a la fois. Meme
@@ -238,7 +287,14 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         # --imposer : la page alignee sur AniList (ancre titre+date, nombres
         # d'episodes exacts) l'emporte sur la devinette par titres du resolveur.
-        run: node tools/voir-anime/parite.mjs --corriger=3000 --imposer --direct --md="$GITHUB_STEP_SUMMARY" || true
+        run: node tools/voir-anime/parite.mjs --corriger=3000 --imposer --direct --trous=trous.json --md="$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: trous-voir-anime
+          path: trous.json
+          retention-days: 30
+          if-no-files-found: ignore
       # Les durees lues pendant les controles de la nuit (lien_duree), reliees aux
       # episodes une fois les correspondances a jour. Aucune requete aux lecteurs.
       - name: Durees des episodes
@@ -272,44 +328,3 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/veille-lecteurs/alerte.mjs --copies=${{ (needs.copie.result == 'failure' || needs.copie-va.result == 'failure') && 'failure' || 'success' }}
-
-  # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
-  # Entretient `player_map` : reprend les lignes `heuristic` et celles dont
-  # l'echeance est passee, les re-derive avec le resolveur ACTUEL (via le site,
-  # dev par defaut), et promeut ou retrograde. En FIN de chaine : apres les
-  # copies anime-sama / voir-anime de la nuit, et jamais en meme temps que les
-  # verifications de parite (meme site interroge). Lance meme si une etape
-  # d'avant a echoue ou a ete sautee. 500 par nuit (~0,6 s par ligne a
-  # concurrence 4, mesure du 20/09/2026). Detail : tools/player-map/verify-player-map.mjs.
-  player-map:
-    needs: parite-va
-    if: ${{ !cancelled() && inputs.sources != 'frais' && inputs.sources != 'adresses' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      # Le script de DEV : celui de main passait en `absent` les lignes
-      # voir-anime dont la page ne se lisait plus (503 au Worker, fin oct. 2026).
-      - uses: actions/checkout@v5
-        with:
-          ref: dev
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install only what the script needs
-        run: npm install --no-save @libsql/client@^0.17
-
-      - name: Verify a bounded batch
-        env:
-          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-        run: |
-          node tools/player-map/verify-player-map.mjs \
-            --site=${{ inputs.pm_site || 'https://dev.aniscroll.com' }} \
-            --limit=${{ inputs.pm_limit || '500' }} \
-            --from=${{ inputs.pm_from || 'due' }} \
-            --concurrency=4 \
-            ${{ inputs.pm_dry == true && '--dry' || '' }}
