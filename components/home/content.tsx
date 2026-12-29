@@ -18,13 +18,14 @@ import dynamic from "next/dynamic";
    it lazily keeps headlessui Menu + Transition out of the home's first load. */
 const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false });
 import { useEdgeFade } from "@/lib/ui/edgeFade";
+import { useGlisser } from "@/lib/ui/useGlisser";
 import { notify } from "@/lib/notifications/noticeStore";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { useAfterLoad, useAfterLoadAll } from "@/lib/ui/afterLoad";
 import { dejaVenu, vue } from "@/lib/home/homeStore";
 import { useSheetCovering } from "@/lib/fiche/popupLinks";
-import { formatCountdownCompact, formatCountdownCourt } from "@/lib/utils/getTimes";
+import { formatCountdownCourt } from "@/lib/utils/getTimes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
@@ -110,101 +111,7 @@ export default function Content({
   const { t, i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null!);
 
-  // Native drag-to-scroll. We rolled our own (instead of
-  // react-use-draggable-scroll, which scrolled in jerky steps and let
-  // text/images get selected mid-drag). On mousedown we attach mousemove/
-  // mouseup listeners to `document` so the drag keeps tracking even when the
-  // cursor leaves the track, and we set scrollLeft directly so the content
-  // follows the pointer pixel-for-pixel. The dependency-free approach (no
-  // pointer capture, no per-pixel React state) avoids the re-render churn
-  // that made the previous version stutter.
-  const DRAG_THRESHOLD = 8;
-  // True between a real drag and the click it produces, so we can swallow
-  // that one click (otherwise the drag would also navigate).
-  const dragMovedRef = useRef(false);
-  // True while a touch interaction is in flight (and briefly after). Touch
-  // scrolling makes the browser synthesize mousedown/mousemove/mouseup, which
-  // used to arm dragMovedRef and get the following tap swallowed by
-  // onClickCapture — cards became untappable on mobile. We gate the mouse
-  // drag logic off whenever a touch is/was just active.
-  const touchActiveRef = useRef(false);
-
-  // Attach the drag-to-scroll listeners imperatively in an effect. Doing it
-  // on the real DOM node (rather than React synthetic handlers) lets us bind
-  // mousemove as a NON-passive listener so preventDefault actually works, and
-  // guarantees we operate on the same element we set scrollLeft on.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    let isDown = false;
-    let startX = 0;
-    let startScroll = 0;
-    let touchReleaseTimer: ReturnType<typeof setTimeout> | undefined;
-
-    // Touch is handled by native overflow scrolling; flag it so the mouse
-    // drag handlers ignore the synthetic mouse events touch emits.
-    const onTouchStart = () => {
-      touchActiveRef.current = true;
-      if (touchReleaseTimer) clearTimeout(touchReleaseTimer);
-    };
-    const onTouchEnd = () => {
-      // Keep the flag up briefly: the synthetic mouse* + click burst fires
-      // just after touchend, and we want all of it ignored.
-      if (touchReleaseTimer) clearTimeout(touchReleaseTimer);
-      touchReleaseTimer = setTimeout(() => {
-        touchActiveRef.current = false;
-      }, 500);
-    };
-
-    const onDown = (e: MouseEvent) => {
-      if (e.button !== 0) return;
-      if (touchActiveRef.current) return; // synthetic mouse from touch — ignore
-      isDown = true;
-      startX = e.pageX;
-      startScroll = el.scrollLeft;
-      dragMovedRef.current = false;
-      // Stop the browser starting a native link/image drag, which would
-      // swallow the mousemove stream and make the carousel jump a whole
-      // card on release instead of scrolling.
-      e.preventDefault();
-    };
-    const onMove = (e: MouseEvent) => {
-      if (!isDown) return;
-      e.preventDefault();
-      const dx = e.pageX - startX;
-      if (Math.abs(dx) > DRAG_THRESHOLD) dragMovedRef.current = true;
-      el.scrollLeft = startScroll - dx;
-    };
-    const onUp = () => {
-      isDown = false;
-    };
-
-    el.addEventListener("touchstart", onTouchStart, { passive: true });
-    el.addEventListener("touchend", onTouchEnd, { passive: true });
-    el.addEventListener("mousedown", onDown);
-    window.addEventListener("mousemove", onMove, { passive: false });
-    window.addEventListener("mouseup", onUp);
-    return () => {
-      if (touchReleaseTimer) clearTimeout(touchReleaseTimer);
-      el.removeEventListener("touchstart", onTouchStart);
-      el.removeEventListener("touchend", onTouchEnd);
-      el.removeEventListener("mousedown", onDown);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-  }, []);
-
-  const onClickCapture = (e: React.MouseEvent) => {
-    // Never swallow a tap: touch scrolling is native and must always navigate.
-    if (touchActiveRef.current) return;
-    if (dragMovedRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-      // Reset right after — a follow-up click on the same card should fire.
-      dragMovedRef.current = false;
-    }
-  };
+  const onClickCapture = useGlisser(ref);
 
   const router = useRouter();
   const { data: session }: { data: any } = useSession();
@@ -412,12 +319,12 @@ export default function Content({
   return (
     <div>
       <div
-        className={`flex items-center justify-between lg:justify-normal lg:gap-3 px-5 z-40 ${
+        className={`as-rg-tete z-40 ${
           section === "Recommendations" ? "" : "cursor-pointer"
         }`}
         onClick={goToPage}
       >
-        <h1 className="font-karla text-[20px] font-bold">{sectionLabel(t, section)}</h1>
+        <h2 className="as-rg-titre">{sectionLabel(t, section)}</h2>
         <ChevronRightIcon className="w-5 h-5" />
       </div>
       <div className="relative flex items-center lg:gap-2">
@@ -487,11 +394,11 @@ export default function Content({
                             <h1 className="line-clamp-1 w-[70%] text-[10px]">
                               {pickTitle(anime.title, titlePref)}
                             </h1>
-                            {checkProgress(progress) &&
+                            {behind(progress) > 0 &&
                               !clicked?.hasOwnProperty(anime.id) && (
                                 <ExclamationCircleIcon className="w-7 h-7 absolute z-40 text-white -top-3 -right-3" />
                               )}
-                            {checkProgress(progress) && (
+                            {behind(progress) > 0 && (
                               <div
                                 onClick={() => handleAlert(String(anime.id))}
                                 /* Au doigt, ce calque n'existe pas (styles/mobile.css,
@@ -500,7 +407,7 @@ export default function Content({
                                 className="as-retard group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center"
                               >
                                 <h1 className="text-[12px] lg:text-sm pt-28 lg:pt-44 font-bold opacity-100">
-                                  {checkProgress(progress)}
+                                  {t("home.retard", { count: behind(progress) })}
                                 </h1>
                               </div>
                             )}
@@ -513,12 +420,10 @@ export default function Content({
                                 </p>
                                 <div className="hidden gap-1 text-base lg:flex">
                                   <h1>
-                                    Episode {anime.nextAiringEpisode.episode} in
+                                    {t("home.episodeNum", { num: anime.nextAiringEpisode.episode })}
                                   </h1>
                                   <h1 className="font-bold">
-                                    {formatCountdownCompact(
-                                      anime?.nextAiringEpisode?.timeUntilAiring
-                                    )}
+                                    {t("home.dansTemps", { temps: formatCountdownCourt(anime?.nextAiringEpisode?.timeUntilAiring, i18n.language) })}
                                   </h1>
                                 </div>
                               </>
@@ -798,21 +703,4 @@ export default function Content({
 function behind(entry?: { progress: any; media: any }): number {
   const next = entry?.media?.nextAiringEpisode?.episode;
   return next ? Math.max(0, next - (entry?.progress || 0) - 1) : 0;
-}
-
-function checkProgress(entry?: { progress: any; media: any }) {
-  if (!entry) return; // carte ajoutee par completeEnCours, hors de la liste
-  const { progress, media } = entry;
-  const { episodes, nextAiringEpisode } = media;
-
-  if (nextAiringEpisode !== null) {
-    const { episode } = nextAiringEpisode;
-
-    if (episode - progress > 1) {
-      const missedEpisodes = episode - progress - 1;
-      return `${missedEpisodes} episode${missedEpisodes > 1 ? "s" : ""} behind`;
-    }
-  }
-
-  return;
 }

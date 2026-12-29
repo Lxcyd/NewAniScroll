@@ -29,6 +29,10 @@ variante, on l'ajoute au composant.
 | Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
 | Boutons d'une carte de notification | `PLEIN` et `DOUX` dans [CarteNotif](../components/notifications/CarteNotif.tsx), icônes : [IconeNotif](../components/notifications/IconeNotif.tsx) ; rose et gris, icône à côté du texte, léger grossissement (4 %) au survol, **ni lueur, ni montée, ni rebond** (Luc, 29/12/2026) | |
 | Avatar de quelqu'un dans une liste (amis, demandes, recherche, affinité) | [FriendAvatar](../components/profile/FriendAvatar.tsx) : photo, cadrage **et cadre** choisis au studio, comme sur son profil (Luc, 29/12/2026) ; en grand : [FramedAvatar](../components/profile/FramedAvatar.tsx) | |
+| Tuile de playlist (image, titre ou logo) | [Tuile](../components/playlists/Tuile.tsx), ouverture : [envol.ts](../lib/playlists/envol.ts), page : [Ouverte](../components/playlists/Ouverte.tsx) | `check-playlists` |
+| Rangée de l'accueil, titre d'une rangée | [Rangee](../components/home/Rangee.tsx) | |
+| Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
+| Choix en ligne (familles, tri d'une playlist) | `.as-seg` dans [playlists.css](../styles/playlists.css) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement
@@ -229,3 +233,21 @@ variante, on l'ajoute au composant.
   la première image qui bouge, sans durée minimale. Ni bandes, ni volets, ni barres de lumière (Luc, 27/12/2026).
 - **Petite télé de la télécommande** : un sous-titre ne s'affiche que si son image est là, à la bonne heure (`montree`, EcranTele.tsx).
 - L'interrupteur éteint a son fond posé dans `.as-tele-pc` : `bg-white/15` n'existe pas sur PC (tailwind.config.js).
+
+## Tuile de playlist et son ouverture (Luc, 28 et 29/12/2026)
+
+- **Les 86 images, logos et polices sont validés** : ne pas y toucher sans demande. Ils viennent de
+  [fabrique.py](../tools/playlists/fabrique.py) ; notes et statuts : [rafraichis.mjs](../tools/playlists/rafraichis.mjs).
+- Le titre est centré à l'œil, en français et en anglais ; un vrai logo quand il existe.
+- **Playlist ouverte : une grille d'affiches à la suite, jamais un carrousel**, grande image derrière, titre en bas à gauche.
+- **À l'ouverture**, l'image part de la tuile et s'étend, le titre glisse à sa place, puis les affiches arrivent une à une. Le
+  retour fait le chemin inverse. Elle joue même en animations réduites : le PC de Luc les annonce.
+- Test ciblé : `tools/browser-check/playlists.mjs`.
+
+## Rangées de l'accueil (Luc, 29/12/2026)
+
+- **L'ordre est dans [index.tsx](../pages/en/index.tsx)** : ce qui est à toi, puis de quoi choisir, puis tout le reste.
+- Une rangée vide ne s'affiche pas. Aucune raison inventée : « Parce que tu as aimé » montre les genres communs.
+- Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
+- **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien
+  ne sort (`check-amis`).

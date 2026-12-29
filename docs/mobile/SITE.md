@@ -19,6 +19,8 @@ flowchart LR
     tendances["Tendances"]
     recents["Épisodes récents"]
     vus["Vus récemment"]
+    playlists["Toutes les playlists"]
+    playlist["Playlist"]
     recherche["Recherche"]
     programme["Programme"]
     decouvrir["Découvrir"]
@@ -44,9 +46,9 @@ flowchart LR
   end
   accueil --> fiche
   accueil --> lecture
-  accueil --> populaires
+  accueil --> playlists
+  accueil --> playlist
   accueil --> tendances
-  accueil --> recents
   accueil --> vus
   accueil --> recherche
   accueil --> decouvrir
@@ -66,6 +68,10 @@ flowchart LR
   recents --> fiche
   recents --> lecture
   vus --> lecture
+  playlists --> playlist
+  playlist --> fiche
+  playlist --> lecture
+  playlist --> playlists
   recherche --> fiche
   programme --> fiche
   decouvrir --> fiche
@@ -113,6 +119,8 @@ flowchart LR
 | [Tendances](../../pages/en/anime/trending.js) | Accueil, titre de rangée | – | – | vu (même page que Populaires) |
 | [Épisodes récents](../../pages/en/anime/recent.js) | Accueil, titre de rangée | – | – | vu |
 | [Vus récemment](../../pages/en/anime/recently-watched.js) | Accueil, titre de rangée | – | vide, rempli | vu |
+| [Toutes les playlists](../../pages/en/playlists.tsx) | Accueil | – | – | à revoir |
+| [Playlist](../../pages/en/playlist/%5Bslug%5D.tsx) | Tuile de l'accueil | – | tri | à revoir |
 | [Recherche](../../pages/en/search/%5B...param%5D.tsx) | Menu, genres et tags de la fiche | – | résultats, aucun résultat, filtres actifs, chargement | vu |
 | [Programme](../../pages/en/schedule/index.tsx) | Menu du profil | – | jour vide, chargement | vu |
 | [Découvrir](../../pages/en/discover.tsx) | Onglet Découvrir | – | chargement, paysage | vu |

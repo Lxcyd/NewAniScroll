@@ -131,6 +131,14 @@ function poseOmbre(v: Vol, b: Boite) {
   const k = S.w / v.F.w;
   Object.assign(v.ombre.style, { left: `${(b.x - S.x) / k}px`, top: `${(b.y - S.y) / k}px`, width: `${b.w / k}px`, height: `${b.h / k}px` });
 }
+/** La vedette de l'accueil a deja le degrade de la page ouverte : il voyage avec l'image, sans s'eteindre. */
+function etatDegrade(v: Vol, b: Boite) {
+  const S = couvre(b, v.p.cadre);
+  const k = S.w / v.F.w;
+  return { transform: `translate(${(b.x - S.x) / k - (v.H.x - v.F.x)}px, ${(b.y - S.y) / k - (v.H.y - v.F.y)}px) scale(${b.w / k / v.H.w}, ${b.h / k / v.H.h})`, opacity: "1" };
+}
+const POSE = { transform: "translate(0px, 0px) scale(1, 1)", opacity: "1" };
+const estTuile = (t: Element) => t.classList.contains("as-tuile");
 const rayon = (t: Element) => parseFloat(getComputedStyle(t).borderTopLeftRadius) || 0;
 
 function enleve(v: Vol) {
@@ -153,7 +161,12 @@ export function decolle(tuile: HTMLElement, p: Playlist, l: "fr" | "en") {
   Object.assign(v.fond.style, etatFond(v, b, rayon(tuile)));
   if (t) Object.assign(v.titre.style, etatTitre(v, boite(t)));
   v.voile.style.opacity = "0";
-  v.degrade.style.opacity = "0";
+  // Le voile de la tuile ; la vedette de l'accueil a le degrade a la place.
+  if (estTuile(tuile)) v.degrade.style.opacity = "0";
+  else {
+    v.ombre.style.opacity = "0";
+    Object.assign(v.degrade.style, etatDegrade(v, b));
+  }
   v.tuile = tuile;
   tuile.style.visibility = "hidden";
   v.fin = Promise.all([
@@ -161,7 +174,7 @@ export function decolle(tuile: HTMLElement, p: Playlist, l: "fr" | "en") {
     va(v.titre, etatTitre(v, v.T), DUREE),
     va(v.voile, { opacity: "1" }, 260, 0, "ease-out"),
     va(v.ombre, { opacity: "0" }, 320, 0, "ease-out"),
-    va(v.degrade, { opacity: "1" }, 300, 160, "ease-out"),
+    estTuile(tuile) ? va(v.degrade, { opacity: "1" }, 300, 160, "ease-out") : va(v.degrade, POSE, DUREE),
   ]);
   // Une page qui n'arrive jamais ne laisse pas un calque devant le site.
   v.filet = window.setTimeout(() => enleve(v), 12_000);
@@ -252,8 +265,8 @@ function seRange(v: Vol, o: { page: string; rangee?: string }) {
     va(v.fond, etatFond(v, b, rayon(t)), DUREE - 80),
     titre ? va(v.titre, etatTitre(v, boite(titre)), DUREE - 80) : null,
     va(v.voile, { opacity: "0" }, 300, 0, "ease-out"),
-    va(v.degrade, { opacity: "0" }, 200, 0, "ease-out"),
-    va(v.ombre, { opacity: "1" }, 300, 120, "ease-out"),
+    estTuile(t) ? va(v.degrade, { opacity: "0" }, 200, 0, "ease-out") : va(v.degrade, etatDegrade(v, b), DUREE - 80),
+    va(v.ombre, { opacity: estTuile(t) ? "1" : "0" }, 300, 120, "ease-out"),
   ]).then(() => enleve(v));
 }
 

@@ -6,6 +6,21 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 29/12/2026 - Nouvel accueil, playlists et ouverture
+
+- **86 playlists** (`lib/playlists/`, images et titres en `public/playlists/`) : une page statique chacune, aucune fonction Vercel à la
+  visite. Contenu et notes figés dans `contenu.json`, refaits par `tools/playlists/rafraichis.mjs`. `contenu.ts` ne s'importe que
+  dans une fonction serveur de `pages/` (sinon 965 animes partent chez le visiteur : `check-playlists`).
+- **L'ouverture** (`envol.ts`) est un calque impératif hors de React : l'image vole pendant que Next change de page dessous, puis
+  s'efface sur la même. `transform`, `clip-path` et `opacity` seulement. Un retour pendant le vol le renverse.
+- **Accueil** : 17 rangées, une par fichier (`components/home/`), ordre dans `index.tsx`. Clé `index_server_v5` : un seul lot AniList,
+  les images larges TMDB (films, n° 1 de la saison) résolues une fois et rangées avec. Le HTML du serveur ne porte aucune heure
+  (`useMaintenant` y vaut `null`).
+- **« Meilleurs de la saison » prend la saison d'il y a 25 jours** : au 1er janvier, celle qui commence n'a pas de notes.
+- **« Tes amis regardent »** (`amisRegardent`) : retirer « Vu récemment » de son profil est le seul moyen de ne pas publier sa
+  lecture, donc la rangée lit aussi la disposition. Les gros historiques ne sont lus qu'après ce tri, 16 amis au plus.
+- Turbopack ne démarre pas ce projet (`__webpack_require__` dans `lib/ui/morceaux`) : `next dev` tout court.
+
 ## 27/12/2026 - Menu du profil sur PC : verre, avec Nouveautés, Discord et Signaler
 
 - `MenuCompte` : la carte du visiteur, puis une ligne par lien (Luc, n° 20 parmi 20 mélanges). Les trois icônes quittent la

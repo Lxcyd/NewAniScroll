@@ -56,7 +56,7 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
     if (dort || gele) return;
     const echap = (e: KeyboardEvent) => {
       // Une fenetre ouverte par-dessus garde sa touche.
-      if (e.key === "Escape" && !e.defaultPrevented && vientDe(p) && !document.querySelector('[role="dialog"], [data-preview-popup]')) router.back();
+      if (e.key === "Escape" && !e.defaultPrevented && vientDe(p) && !document.querySelector("[role=dialog], [data-preview-popup]")) router.back();
     };
     window.addEventListener("keydown", echap);
     return () => window.removeEventListener("keydown", echap);

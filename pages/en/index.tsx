@@ -1,5 +1,5 @@
 import { completeEnCours } from "@/lib/home/enCours";
-import { aniListData, aniListHomepageBatch } from "@/lib/anilist/AniList";
+import { aniListHomepageBatch, saisonNotee } from "@/lib/anilist/AniList";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Head from "next/head";
 import Link from "next/link";
@@ -23,9 +23,19 @@ import { m, AnimatePresence, LazyMotion } from "framer-motion";
 const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r.default);
 
 import { signOut, useSession } from "next-auth/react";
-import Genres from "@/components/home/genres";
-import Schedule from "@/components/home/schedule";
-import getUpcomingAnime, { UPCOMING_CACHE_KEY } from "@/lib/anilist/getUpcomingAnime";
+import { ImagesApres } from "@/components/home/Rangee";
+import Reprise, { aReprendre } from "@/components/home/Reprise";
+import NouveauxEpisodes from "@/components/home/NouveauxEpisodes";
+import Amis from "@/components/home/Amis";
+import ParceQue from "@/components/home/ParceQue";
+import Pioche from "@/components/home/Pioche";
+import MeilleursSaison, { type Saison } from "@/components/home/MeilleursSaison";
+import Prochainement from "@/components/home/Prochainement";
+import { Films, Finies } from "@/components/home/Finies";
+import { ALHonneur, EnVedette, RangeeTuiles, ToutesPlaylists } from "@/components/home/Playlists";
+import { useMaListe } from "@/lib/home/maListe";
+import { adresse, playlist, type AnimePlaylist } from "@/lib/playlists";
+import { contenu } from "@/lib/playlists/contenu";
 
 import GetMedia from "@/lib/anilist/getMedia";
 import { getGreetingKey } from "@/lib/utils/getGreetings";
@@ -46,7 +56,7 @@ import { watchHref } from "@/lib/prefs/clickTarget";
 import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { coverUrl } from "@/lib/images/cover";
 import { useAfterLoadAll } from "@/lib/ui/afterLoad";
-import { dejaVenu, FRAIS_MS, gardeProps, gardeRecent, recentConnu, vue } from "@/lib/home/homeStore";
+import { dejaVenu, gardeProps, vue } from "@/lib/home/homeStore";
 
 /* Which titles get the hero, and in what order — Hayase's algorithm
    (hayase-app/interface, src/lib/components/ui/banner/full-banner.svelte,
@@ -89,15 +99,54 @@ const HERO_SLOTS = 8;
    "cache outlives the change" trap already hit three times that day (TMDB
    artwork, episode lists, discover).
    v3 → v4 (2026-12-26): `airing`. Redis is shared with prod, whose older code keeps
-   rewriting v3 without it: waiting for the TTL never fixes it. */
-const HOME_KEY = "index_server_v4";
+   rewriting v3 without it: waiting for the TTL never fixes it.
+   v4 → v5 (2026-12-29): best / upcoming / finished / larges ; popular, genre,
+   thisSeason and movies are gone. */
+const HOME_KEY = "index_server_v5";
 const HOME_TTL = 60 * 60 * 2;
 
 /* The same payload built WITHOUT AniList (Turso fallback: no heroPool, no
    season, no movies). Separate key so it can never overwrite a healthy blob,
    short TTL so it can never outlive the outage by more than two minutes. */
-const HOME_KEY_DEGRADED = "index_server_v4:degraded";
+const HOME_KEY_DEGRADED = "index_server_v5:degraded";
 const HOME_TTL_DEGRADED = 120;
+
+/* ── Les playlists de l'accueil ── */
+const ENVIES = ["romance", "film", "horreur", "debuter", "sport", "court", "musique", "pleurer", "scifi"];
+const STUDIOS = ["ghibli", "onepiece", "mappa", "demonslayer", "ufotable", "gundam", "wit", "pokemon", "bones"];
+/** Un genre en vedette par semaine, la science-fiction d'abord (lundi 28/12/2026). */
+const VEDETTES = ["scifi", "romance", "horreur", "fantastique", "sport", "psy", "aventure", "comedie", "mystere", "mecha", "drame", "surnat", "musique", "action", "thriller", "tranche", "magical"];
+const enVedette = () => VEDETTES[Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 11, 28)) / (7 * 86_400_000))) % VEDETTES.length];
+
+/** Les grandes images TMDB du premier de la saison et des films : lues une fois, gardees avec le lot. */
+async function grandesImages(ids: number[]): Promise<Record<number, string>> {
+  const l = await Promise.race([
+    Promise.all(ids.map((id) => getTmdbAnimeImages(id).then((i) => [id, i.backdrop] as const).catch(() => [id, null] as const))),
+    new Promise<[]>((ok) => setTimeout(() => ok([]), 4000)),
+  ]);
+  return Object.fromEntries(l.filter((x) => x[1]).map(([id, u]) => [id, u!.replace("/w1280/", "/w780/")]));
+}
+
+/** Ce que la page recoit du lot (Redis ou AniList) et des playlists. */
+function rangees(lot: { best?: any[]; upcoming?: any[]; finished?: any[]; airing?: any; larges?: Record<number, string> }) {
+  const { season, seasonYear } = saisonNotee();
+  const large = (a: any) => ({ ...a, large: lot.larges?.[a.id] ?? null });
+  const l = (lot.best ?? []).filter((a) => a?.averageScore).slice(0, 8);
+  const cle = enVedette();
+  return {
+    saison: { saison: season, annee: seasonYear, l: l.map((a, i) => (i ? { ...a, bannerImage: null } : { ...large(a), large: lot.larges?.[a.id]?.replace("/w780/", "/w1280/") ?? null })) },
+    /* Seulement un premier episode dont on connait l'heure : sans elle, pas de rappel. */
+    aVenir: (lot.upcoming ?? [])
+      .filter((a) => a?.nextAiringEpisode?.episode === 1)
+      .sort((a, b) => a.nextAiringEpisode.airingAt - b.nextAiringEpisode.airingAt)
+      .slice(0, 15),
+    finies: (lot.finished ?? []).filter((a) => a?.episodes > 1),
+    airing: lot.airing ?? null,
+    films: contenu("film", 10).map(large),
+    honneur: contenu("incont", 14),
+    vedette: { cle, l: contenu(cle, 14) },
+  };
+}
 
 function heroHash(id: number): number {
   return (id * 2654435761) >>> 0;
@@ -153,16 +202,9 @@ export async function getServerSideProps(ctx: any) {
   // Two keys, read in ONE command: the healthy blob, then the degraded one.
   // The degraded blob (see the write below) is a strictly worse page, so it is
   // only ever consulted when the good one has expired or was never written.
-  // The upcoming carousel's key rides in the same MGET: getUpcomingAnime would
-  // otherwise spend its own GET on every render, on both branches below.
-  // `undefined` (Redis failed / absent) lets it do its own read as before.
-  let upcomingRaw: string | null | undefined = undefined;
   if (redis) {
-    const [fresh, degraded, upcoming] = await redis
-      .mget(HOME_KEY, HOME_KEY_DEGRADED, UPCOMING_CACHE_KEY)
-      .catch(() => [null, null, undefined]);
+    const [fresh, degraded] = await redis.mget(HOME_KEY, HOME_KEY_DEGRADED).catch(() => [null, null]);
     cachedData = fresh || degraded;
-    upcomingRaw = upcoming;
   }
 
   // Resolve the hero entries (HD logo for the top trending titles) outside
@@ -220,11 +262,9 @@ export async function getServerSideProps(ctx: any) {
     null;
 
   if (cachedData) {
-    const { detail, populars, thisSeason, movies, heroPool, airing } =
-      JSON.parse(cachedData);
+    const { detail, heroPool, ...lot } = JSON.parse(cachedData);
     const firstTrend = pickFirstTrend(detail?.data || []);
-    const [upComing, heroEntries] = await Promise.all([
-      getUpcomingAnime(upcomingRaw),
+    const heroEntries = await
       /* `?? detail` is a safety net, not a design: a blob written by an older
          deploy has no `heroPool`, and a hero of trending titles beats no hero
          at all for the few minutes before the key bump takes effect.
@@ -238,41 +278,31 @@ export async function getServerSideProps(ctx: any) {
          29/08/2026 ; AniList etait deja revenu depuis longtemps. */
       resolveHeroEntries(
         heroPool?.data?.length ? heroPool.data : detail?.data || [],
-      ),
-    ]);
+      );
     return {
       props: {
         detail: slimRow(detail),
-        populars: slimRow(populars),
-        upComing,
         firstTrend,
         heroEntries,
-        thisSeason: slimRow(thisSeason) || null,
-        movies: slimRow(movies) || null,
-        airing: airing || null,
+        ...rangees(lot),
       },
     };
   } else {
-    // Single batched GraphQL request fetches trending+popular+genre+season+
-    // movies in ONE AniList token cost.
-    const [batch, upComing] = await Promise.all([
-      aniListHomepageBatch(),
-      Promise.race([
-        getUpcomingAnime(upcomingRaw).catch(() => null),
-        new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
-      ]),
-    ]);
+    // Single batched GraphQL request: every row in ONE AniList token cost.
+    const batch: any = await aniListHomepageBatch();
     const trendingDetail = batch.trending;
-    const popularDetail = batch.popular;
-    const genreDetail = batch.genre;
-    const seasonDetail = batch.thisSeason;
-    const moviesDetail = batch.movies;
+    const lot = {
+      best: batch.best,
+      upcoming: batch.upcoming,
+      finished: batch.finished,
+      airing: batch.airing.props,
+      larges: await grandesImages([...batch.best.slice(0, 1), ...contenu("film", 10)].map((a: any) => a.id)),
+    };
 
     /* Un lot DEGRADE s'ecrit AUSSI, mais brievement et a part.
 
        L'entree du 29/08 refusait de l'ecrire, et elle avait raison sur son cas :
-       une panne AniList de trente secondes gelait une page amputee (heroPool /
-       thisSeason / movies vides) pour deux heures, longtemps apres le retour du
+       une panne AniList de trente secondes gelait une page amputee (heroPool vide) pour deux heures, longtemps apres le retour du
        service. Mais «ne pas ecrire» n'est pas le seul remede a «ecrire trop
        longtemps», et sur une panne LONGUE il se retourne : le repli Turso de
        `aniListHomepageBatch` balaie la table `anime` en entier, et le refus
@@ -293,13 +323,8 @@ export async function getServerSideProps(ctx: any) {
         .set(
           batch.degraded ? HOME_KEY_DEGRADED : HOME_KEY,
           JSON.stringify({
-            genre: genreDetail.props,
+            ...lot,
             detail: trendingDetail.props,
-            populars: popularDetail.props,
-            firstTrend: trendingDetail.props.data?.[0] || null,
-            thisSeason: seasonDetail.props,
-            movies: moviesDetail.props,
-            airing: batch.airing.props,
             heroPool: batch.heroPool?.props ?? null,
           }),
           "EX",
@@ -320,13 +345,9 @@ export async function getServerSideProps(ctx: any) {
     return {
       props: {
         detail: slimRow(trendingDetail.props),
-        populars: slimRow(popularDetail.props),
-        upComing,
         firstTrend: pickFirstTrend(trendingDetail.props.data || []),
         heroEntries,
-        thisSeason: slimRow(seasonDetail.props),
-        movies: slimRow(moviesDetail.props),
-        airing: batch.airing.props,
+        ...rangees(lot),
       },
     };
   }
@@ -344,13 +365,15 @@ type HeroEntry = {
 
 type HomeProps = {
   detail: any;
-  populars: any;
-  upComing: any;
   firstTrend: any;
   heroEntries: HeroEntry[];
-  thisSeason: any;
+  saison: Saison;
+  aVenir: any[];
+  finies: any[];
   airing: any;
-  movies: any;
+  films: AnimePlaylist[];
+  honneur: AnimePlaylist[];
+  vedette: { cle: string; l: AnimePlaylist[] };
 };
 
 /* ── Cinematic hero ──────────────────────────────────────────────────
@@ -1085,6 +1108,7 @@ export interface SessionTypes {
   image: Image;
   list: string[];
   version: string;
+  uid?: string;
   iat: number;
   exp: number;
   jti: string;
@@ -1130,20 +1154,11 @@ function readLocalHistory(): any[] {
 }
 
 export default function Home(pageProps: HomeProps) {
-  const {
-    detail,
-    populars,
-    upComing,
-    firstTrend,
-    heroEntries,
-    thisSeason,
-    movies,
-    airing,
-  } = pageProps;
+  const { detail, firstTrend, heroEntries, saison, aVenir, finies, airing, films, honneur, vedette } = pageProps;
   /* Tout ce que la page affiche est dans son PREMIER rendu quand on y revient :
      sinon sa hauteur change apres coup et Retour tombe au mauvais endroit. */
   useEffect(() => {
-    gardeProps({ detail, populars, upComing, firstTrend, heroEntries, thisSeason, movies, airing });
+    gardeProps({ detail, firstTrend, heroEntries, saison, aVenir, finies, airing, films, honneur, vedette });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
   const { data: sessions }: any = useSession();
@@ -1157,38 +1172,9 @@ export default function Home(pageProps: HomeProps) {
      plus bas cherchent la liste par son statut, elles voient donc les memes
      entrees. Deux allers-retours de moins par accueil connecte, sur le quota
      AniList du visiteur (90 req/min par IP). */
-  const {
-    anime: release,
-    recommendations,
-    loading: releaseLoading,
-  }: {
-    anime: CurrentMediaTypes[];
-    recommendations: CurrentMediaTypes[];
-    loading: boolean;
-  } = GetMedia(sessions, {
-    // Only this call feeds a carousel from the recommendations page.
-    withRecs: true,
-  });
-  const currentLoading = releaseLoading;
-  const planLoading = releaseLoading;
-
-  const router = useRouter();
-
-  const [schedules, setSchedules] = useState(null);
-  const [anime, setAnime] = useState<any[]>(() => (dejaVenu() && upComing) || []);
-
-  const [recentAdded, setRecentAdded] = useState<any[]>(() => recentConnu()?.data ?? []);
-
-  async function getRecent() {
-    const data = await fetch(`/api/v2/etc/recent/1`)
-      .then((res) => res.json())
-      .catch((err) => console.log(err));
-
-    // Un echec, ou une liste vide (AniList en panne), garde ce qui est affiche.
-    if (!data?.results?.length) return;
-    gardeRecent(data.results);
-    setRecentAdded(data.results);
-  }
+  const { anime: release, ids: dansMaListe, loading: releaseLoading }: { anime: CurrentMediaTypes[]; ids: number[]; loading: boolean } = GetMedia(sessions);
+  const anilist = !!(userSession?.token && userSession?.name);
+  const maListe = useMaListe(release, dansMaListe, anilist, airing?.data);
 
   useEffect(() => {
     if (userSession?.version) {
@@ -1197,21 +1183,6 @@ export default function Home(pageProps: HomeProps) {
       }
     }
   }, [userSession?.version]);
-
-  useEffect(() => {
-    const connu = recentConnu();
-    if (!connu || Date.now() - connu.at > FRAIS_MS) getRecent();
-  }, []);
-
-  const update = () => {
-    setAnime((prevAnime) => prevAnime.slice(1));
-  };
-
-  useEffect(() => {
-    if (upComing && upComing.length > 0) {
-      setAnime(upComing);
-    }
-  }, [upComing]);
 
   const [releaseData, prog] = useMemo(() => {
     const releasingAnime: any[] = [];
@@ -1236,16 +1207,12 @@ export default function Home(pageProps: HomeProps) {
     [sessions, releaseLoading, releaseData, airing],
   );
 
-  const [listAnime, planned] = useMemo(() => {
-    const de = (status: string): any[] =>
-      (userSession?.name && (release || []).find((l) => l.status === status)?.entries.map(({ media }) => media).filter(Boolean)) || [];
-    return [de("CURRENT"), de("PLANNING")];
-  }, [release, userSession?.name]);
-
   const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
   const [removed, setRemoved] = useState();
 
-  const popular = populars?.data;
+  const reprise = useMemo(() => aReprendre(user), [user]);
+  /* « Reprendre » montre deja le premier. */
+  const vus = useMemo(() => (user ?? []).filter((h) => (h?.watchId || h?.aniId) && Number(h.aniId) !== reprise?.id), [user, reprise]);
 
   /* La ligne Postgres du compte (reglage « profil prive »), creee une fois :
      retenue par appareil, renvoyee chaque semaine. */
@@ -1366,197 +1333,46 @@ export default function Home(pageProps: HomeProps) {
           </div>
         )}
 
-        {/* lg:mt-6, not mt-16: this wrapper holds EVERY section below the hero,
-            so its top margin is the hero-to-"Recently Watched" gap and nothing
-            else — shrinking it slides the whole column up without touching the
-            spacing BETWEEN sections (that lives in each section's own margins).
-            The hero's own bottom padding (pb-2) is already at its floor, so
-            this is the only remaining lever on that gap. */}
-        {/* Sections VISIBLES dès le HTML (07/12/2026, passe vitesse) : elles
-            étaient des m.div/m.section framer à `initial={{ opacity: 0 }}`, donc
-            rendues transparentes par le serveur et montrées seulement après le
-            chargement du code + l'hydratation + l'entrée à l'écran — plusieurs
-            secondes sur téléphone. Le glissement à l'apparition est retiré. */}
-        <div className="lg:mt-6 mt-5 flex flex-col items-center">
-          <div
-            className="w-screen flex-none lg:w-[95%] xl:w-[87%]"
-          >
-            {user && user?.length > 0 && user?.some((i) => i?.watchId || i?.aniId) && (
-              <section
-                key="recentlyWatched"
-              >
-                <Content
-                  ids="recentlyWatched"
-                  section="Recently Watched"
-                  userData={user}
-                  userName={userSession?.name}
-                  setRemoved={setRemoved}
-                />
+        {/* L'ORDRE DE LA PAGE (29/12/2026, Luc) : ce qui est a toi, puis de quoi choisir, puis tout le
+            reste. Une rangee vide ne s'affiche pas. Les sections sont dans le HTML du serveur, sans
+            animation d'arrivee : elles restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
+        <ImagesApres>
+          <div className="as-accueil">
+            {reprise && <Reprise r={reprise} />}
+            {vus.length > 0 && (
+              <section className="as-section" data-rangee="vus">
+                <Content ids="recentlyWatched" section="Recently Watched" userData={vus} userName={userSession?.name} setRemoved={setRemoved} />
               </section>
             )}
-
+            <NouveauxEpisodes suivis={maListe.suivis} />
+            <RangeeTuiles id="envies" titre={t("home.enviesGenres")} cles={ENVIES} />
             {sessions && enCours.length > 0 && (
-              <section
-                key="onGoing"
-              >
-                <Content
-                  ids="onGoing"
-                  section="On-Going Anime"
-                  data={enCours}
-                  og={prog}
-                  userName={userSession?.name}
-                />
+              <section className="as-section" data-rangee="encours">
+                <Content ids="onGoing" section="On-Going Anime" data={enCours} og={prog} userName={userSession?.name} />
               </section>
             )}
             {/* Reserve the row's height while the signed-in user's lists are
                 still loading, so the carousel doesn't pop in and shove the
                 sections below it down the page. */}
-            {sessions && releaseLoading && enCours.length === 0 && (
-              <CarouselSkeleton variant="landscape" />
-            )}
-
-            {sessions && listAnime && listAnime?.length > 0 && (
-              <section
-                key="listAnime"
-              >
-                <Content
-                  ids="listAnime"
-                  section="Your Watch List"
-                  data={listAnime}
-                  og={prog}
-                  userName={userSession?.name}
-                />
+            {sessions && releaseLoading && enCours.length === 0 && <CarouselSkeleton />}
+            <ParceQue aimes={maListe.aimes} ids={maListe.ids} />
+            {userSession?.uid && <Amis qui={userSession.uid} />}
+            <RangeeTuiles id="studios" titre={t("home.studiosUnivers")} cles={STUDIOS} />
+            {detail?.data?.length > 0 && (
+              <section className="as-section" data-rangee="tendances">
+                <Content ids="trendingAnime" section="Trending Now" data={detail.data} />
               </section>
             )}
-            {sessions && currentLoading && !listAnime?.length && (
-              <CarouselSkeleton />
-            )}
-
-            {recommendations.length > 0 && (
-              <section
-                key="recommendationAnime"
-              >
-                <Content
-                  ids="recommendationAnime"
-                  section="Recommendations"
-                  data={recommendations}
-                />
-              </section>
-            )}
-            {sessions && currentLoading && recommendations.length === 0 && (
-              <CarouselSkeleton />
-            )}
-
-            {/* SECTION 2 */}
-            {sessions && planned && planned?.length > 0 && (
-              <section
-                key="plannedAnime"
-              >
-                <Content
-                  ids="plannedAnime"
-                  section="Your Plan"
-                  data={planned}
-                  userName={userSession?.name}
-                />
-              </section>
-            )}
-            {sessions && planLoading && !planned?.length && (
-              <CarouselSkeleton />
-            )}
+            <MeilleursSaison s={saison} />
+            <ALHonneur cle="incont" l={honneur} />
+            <Pioche aVoir={maListe.aVoir} />
+            <Prochainement l={aVenir} />
+            <Films l={films} lien={adresse(playlist("film"))} />
+            <EnVedette cle={vedette.cle} l={vedette.l} />
+            <Finies l={finies} />
+            <ToutesPlaylists />
           </div>
-
-          <div
-            className="w-screen flex-none lg:w-[95%] xl:w-[87%]"
-          >
-            {/* SECTION 3 */}
-            {recentAdded?.length > 0 && (
-              <section
-                key="recentAdded"
-              >
-                <Content
-                  ids="recentAdded"
-                  section="Freshly Added"
-                  data={recentAdded}
-                />
-              </section>
-            )}
-
-            {/* SECTION 4 */}
-            {detail && (
-              <section
-                key="trendingAnime"
-              >
-                <Content
-                  ids="trendingAnime"
-                  section="Trending Now"
-                  data={detail.data}
-                />
-              </section>
-            )}
-
-            {/* This Season — current-quarter anime by popularity */}
-            {thisSeason?.data?.length > 0 && (
-              <section
-                key="thisSeason"
-              >
-                <Content
-                  ids="thisSeason"
-                  section="This Season"
-                  data={thisSeason.data}
-                />
-              </section>
-            )}
-            {/* <div className="w-full h-[150px] bg-white flex-center my-5 text-black">
-              ad banner
-            </div> */}
-
-            {/* Schedule */}
-            {anime.length > 0 && (
-              <section
-                key="schedule"
-              >
-                <Schedule
-                  data={anime[0]}
-                  anime={anime}
-                  update={update}
-                  scheduleData={schedules}
-                />
-              </section>
-            )}
-
-            {/* SECTION 5 */}
-            {popular && (
-              <section
-                key="popularAnime"
-              >
-                <Content
-                  ids="popularAnime"
-                  section="Popular Anime"
-                  data={popular}
-                />
-              </section>
-            )}
-
-            {/* Popular Movies — MOVIE-format anime by popularity */}
-            {movies?.data?.length > 0 && (
-              <section
-                key="popularMovies"
-              >
-                <Content
-                  ids="popularMovies"
-                  section="Popular Movies"
-                  data={movies.data}
-                />
-              </section>
-            )}
-
-            <section
-              key="Genres"
-            >
-              <Genres />
-            </section>
-          </div>
-        </div>
+        </ImagesApres>
       </div>
       <Footer />
     </LazyMotion>

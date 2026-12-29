@@ -32,7 +32,9 @@ for (let i = 0; i < 12 && (await ev(`(() => { const b = [...document.querySelect
 await dors(900);
 await cdp("Animation.enable"); if (ralenti !== "1") await cdp("Animation.setPlaybackRate", { playbackRate: 1 / +ralenti });
 const choisie = await ev(`(() => { const t = (document.querySelectorAll("[data-playlist]")[+(${JSON.stringify(process.env.TUILE || "20")})]); t.scrollIntoView({ block: "center" }); return t.dataset.playlist })()`); await dors(700);
-const tuile = `document.querySelector('[data-playlist="${choisie}"]')`;
+// Une playlist peut etre plusieurs fois sur l'accueil : son rang parmi les siennes.
+const rang = await ev(`(() => { const l = [...document.querySelectorAll("[data-playlist]")]; return l.filter((e) => e.dataset.playlist === "${choisie}").indexOf(l[+(${JSON.stringify(process.env.TUILE || "20")})]) })()`);
+const tuile = `document.querySelectorAll('[data-playlist="${choisie}"]')[${rang}]`;
 // Compiler / precharger la page d'arrivee : on mesure l'animation, pas le reseau.
 await ev(`next.router.prefetch(${tuile}.getAttribute("href"), undefined, { priority: true }).then(() => 1)`); await dors(1500);
 const avant = await ev(`({ titre: __b(${tuile}.querySelector("[data-titre]")), y: scrollY })`); await photo("0-tuile");

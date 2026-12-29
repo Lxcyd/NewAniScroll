@@ -19,7 +19,7 @@ const ANIME = "154587/frieren", LONG = "108465/mushoku-tensei", FILM = "21519/yo
 
 /** page = fichier sous pages/ ; urls = adresses a auditer ; vers = ou l'on peut aller. */
 export const PAGES = [
-  { id: "accueil", famille: "Entrée", nom: "Accueil", page: "en/index.tsx", urls: ["/en"], acces: "Icône, onglet Accueil", etats: ["invité vide", "invité avec reprise", "connecté", "chargement"], vers: ["fiche", "lecture", "populaires", "tendances", "recents", "vus", "recherche", "decouvrir", "programme", "reglages", "apropos", "dmca", "sources", "contact"] },
+  { id: "accueil", famille: "Entrée", nom: "Accueil", page: "en/index.tsx", urls: ["/en"], acces: "Icône, onglet Accueil", etats: ["invité vide", "invité avec reprise", "connecté", "chargement"], vers: ["fiche", "lecture", "playlists", "playlist", "tendances", "vus", "recherche", "decouvrir", "programme", "reglages", "apropos", "dmca", "sources", "contact"] },
   { id: "racine", famille: "Entrée", nom: "Racine", page: "index.tsx", urls: [], acces: "Redirigée vers l'accueil", vers: ["accueil"] },
 
   { id: "fiche", famille: "Anime et manga", nom: "Fiche anime", page: "en/anime/[...id].tsx", urls: ["", "#episodes", "#scores", "#characters", "#artworks"].map((h) => `/en/anime/${ANIME}${h}`).concat([`/en/anime/${LONG}`, `/en/anime/${FILM}`]), acces: "Toucher une carte (panneau) ou lien direct (page)", onglets: ["Aperçu", "Épisodes", "Notes", "Personnages", "Visuels"], etats: ["chargement", "titre très long", "film", "à venir", "18+", "manga"], vers: ["lecture", "fiche", "recherche"] },
@@ -30,6 +30,8 @@ export const PAGES = [
   { id: "tendances", famille: "Catalogues", nom: "Tendances", page: "en/anime/trending.js", urls: ["/en/anime/trending"], acces: "Accueil, titre de rangée", vers: ["fiche"] },
   { id: "recents", famille: "Catalogues", nom: "Épisodes récents", page: "en/anime/recent.js", urls: ["/en/anime/recent"], acces: "Accueil, titre de rangée", vers: ["fiche", "lecture"] },
   { id: "vus", famille: "Catalogues", nom: "Vus récemment", page: "en/anime/recently-watched.js", urls: ["/en/anime/recently-watched"], acces: "Accueil, titre de rangée", etats: ["vide", "rempli"], vers: ["lecture"] },
+  { id: "playlists", famille: "Catalogues", nom: "Toutes les playlists", page: "en/playlists.tsx", urls: ["/en/playlists"], acces: "Accueil", vers: ["playlist"] },
+  { id: "playlist", famille: "Catalogues", nom: "Playlist", page: "en/playlist/[slug].tsx", urls: ["/en/playlist/sci-fi"], acces: "Tuile de l'accueil", etats: ["tri"], vers: ["fiche", "lecture", "playlist", "playlists"] },
   { id: "recherche", famille: "Catalogues", nom: "Recherche", page: "en/search/[...param].tsx", urls: ["/en/search/anime", "/en/search/manga", "/en/search/anime?genres=Action", "/en/search/anime?season=fall&seasonYear=2025", "/en/search/anime?search=zzzzqqqq"], acces: "Menu, genres et tags de la fiche", etats: ["résultats", "aucun résultat", "filtres actifs", "chargement"], vers: ["fiche"] },
   { id: "programme", famille: "Catalogues", nom: "Programme", page: "en/schedule/index.tsx", urls: ["/en/schedule"], acces: "Menu du profil", etats: ["jour vide", "chargement"], vers: ["fiche"] },
   { id: "decouvrir", famille: "Catalogues", nom: "Découvrir", page: "en/discover.tsx", urls: ["/en/discover"], acces: "Onglet Découvrir", etats: ["chargement", "paysage"], vers: ["fiche"] },

@@ -4,13 +4,14 @@ import { cardSrcSet, coverUrl, type CoverImage } from "@/lib/images/cover";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { previewAnchor } from "@/lib/preview/anchor";
+import { useImages } from "./Rangee";
 
 /** Un anime, d'ou qu'il vienne : AniList (`coverImage`) ou une playlist (`cover`). */
 export type Anime = {
   id: number;
   title: any;
   coverImage?: CoverImage | string;
-  cover?: string;
+  cover?: string | null;
   color?: string | null;
   large?: string | null;
 };
@@ -36,20 +37,23 @@ function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, 
   const pref = useTitlePref();
   const cible = useClickTarget();
   const nom = pickTitle(a.title, pref);
+  const images = useImages();
   const cover = a.coverImage ?? a.cover;
   return (
     <div className={`${large ? "as-large" : "as-poster"} ${className}`} style={style} {...previewAnchor(a.id)}>
       <Link href={href ?? animeHref(a.id, cible)} title={nom} draggable={false}>
         <span className="as-carte-image" style={{ backgroundColor: couleur(a) }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={(large && a.large) || coverUrl(cover, large ? "full" : "card") || ""}
-            srcSet={large ? undefined : cardSrcSet(cover)}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-          />
+          {images && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={(large && a.large) || coverUrl(cover, large ? "full" : "card") || ""}
+              srcSet={large ? undefined : cardSrcSet(cover)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+            />
+          )}
           {sur}
         </span>
         {titre && <b>{nom}</b>}
@@ -64,6 +68,12 @@ function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, 
 export const Affiche = (p: Props) => <Carte {...p} />;
 /** La meme en image large. */
 export const Large = (p: Props) => <Carte {...p} large />;
+
+/** Le titre dans la langue choisie. */
+export function Titre({ a }: { a: Anime }) {
+  const pref = useTitlePref();
+  return <>{pickTitle(a.title, pref)}</>;
+}
 
 /** « ★ 8,7 » : la note AniList sur 10. */
 export function Note({ note, l }: { note?: number | null; l: string }) {
