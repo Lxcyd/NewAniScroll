@@ -9,6 +9,8 @@
  * ou une page de lecture (ouverte telle quelle). SECONDES=14 : duree observee.
  * SEED_LS='{"cle":"valeur"}' : localStorage pose avant. CAPTURES=<dossier>.
  *
+ * LANCE=1 : a la fin, clique le bouton de lecture et dit si la video est decouverte.
+ *
  * Une visite par execution, jamais de boucle contre le site.
  */
 import { spawn } from "node:child_process";
@@ -105,6 +107,9 @@ const captures = process.env.CAPTURES;
 const total = Number(process.env.SECONDES || 14) * 1000;
 const t0 = Date.now();
 for (let i = 0; Date.now() - t0 < total; i++) {
+  // La fenetre des nouveautes, sur un profil neuf, cache le lecteur.
+  if (i % 6 === 5 && (await evalue(`!!document.querySelector('[role="dialog"]')`)))
+    for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   if (captures) {
     const c = await send("Page.captureScreenshot", { format: "jpeg", quality: 50 });
     if (c.result) writeFileSync(join(captures, `${String(Date.now() - t0).padStart(6, "0")}.jpg`), Buffer.from(c.result.data, "base64"));
@@ -121,4 +126,11 @@ const vignette = vus.some((x) => x.startsWith("VIGNETTE"));
 const image = vus.some((x) => x.startsWith("VIDEO") || x.startsWith("image"));
 const ko = (vignette && image) || !(vignette || image);
 console.log(ko ? "  KO : les deux, ou aucune" : `  OK : ${vignette ? "vignette seule" : "premiere image seule"}`);
+if (process.env.LANCE) {
+  await evalue(`document.querySelector(".as-start button")?.click()`);
+  await dors(5000);
+  const l = await evalue(`(() => { const v = document.querySelector(".vds-player video"); const o = (s) => { const e = document.querySelector(s); return e ? Number(getComputedStyle(e).opacity) : 0; };
+    return { position: v?.currentTime, joue: !!v && !v.paused, vignette: o(".as-cover"), composee: o(".as-composee"), preparee: o(".as-premiere") }; })()`);
+  console.log("  apres lancement :", JSON.stringify(l));
+}
 await fin(ko ? 1 : 0);
