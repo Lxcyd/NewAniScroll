@@ -164,6 +164,25 @@ def test_anizone_refuse_github_puis_le_pc_mesure():
     assert all("detect_error" not in r["per_host"]["anizone"] and "megaplay" in r["per_host"] for r in recs.values())
 
 
+def test_echantillon_trois_episodes_repartis():
+    d, liste = neuf(), [anime(1, 12, fr=False)]
+    lance(d, liste, lambda h, m, e: None)
+    liste[0]["anizone"] = "abc"
+    for s in liste[0]["seasons"]:
+        s["cles_depuis"] = {"anizone": "2099-01-01T00:00:00"}
+    try:
+        lot.HOSTS_SEULS[:] = ["anizone"]
+        l, _ = lance(d, liste, lambda h, m, e: None, retry_errors=True, echantillon=3)
+        assert sorted(ep for _, _, ep in l.appels) == [3, 7, 11], l.appels
+        # Deja trois : plus rien a faire. Sans l'option, le reste suit.
+        l, _ = lance(d, liste, lambda h, m, e: None, retry_errors=True, echantillon=3)
+        assert not l.appels, l.appels
+        l, _ = lance(d, liste, lambda h, m, e: None, retry_errors=True)
+        assert len(l.appels) == 9, l.appels
+    finally:
+        lot.HOSTS_SEULS[:] = []
+
+
 def test_videos_mortes_ne_coupent_pas_le_lecteur():
     """28/12/2026 : des 503 sur des videos effacees mettaient vidmoly-va en pause 5 h sur 5 h 26."""
     d, liste = neuf(), [anime(m, 8, fr=False) for m in range(1, 9)]

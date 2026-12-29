@@ -307,6 +307,22 @@ def refus(h: str, why: str) -> bool:
     return h == "anizone" and "HTTP Error 403" in why
 
 
+def echantillon(entry: dict, season: dict, recs: dict, h: str, n: int) -> set[int]:
+    """Les episodes a mesurer pour qu'une saison en ait `n` sur ce lecteur, bien
+    repartis (debut, milieu, fin). Assez pour prouver qu'un autre lecteur a le
+    meme fichier (lib/skip/memeDuree.ts du site) ; le reste vient apres."""
+    eps = range(season["ep_start"], season["ep_end"] + 1)
+    e = lambda ep: ((recs.get((ep, season["lang"])) or {}).get("per_host") or {}).get(h)
+    manque = n - sum(reussi(e(ep)) for ep in eps)
+    if manque <= 0:
+        return set()
+    # Un autre lecteur mesure cet episode : seul lui peut etre compare, et il existe.
+    libres = [ep for ep in eps if h in reste(entry, season, ep, recs.get((ep, season["lang"])), True)["todo"]
+              and has_result(recs.get((ep, season["lang"])))]
+    k = min(manque, len(libres))
+    return {libres[(2 * i + 1) * len(libres) // (2 * k)] for i in range(k)}
+
+
 def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool = False) -> dict[str, list[str]]:
     """Ce qui manque a un episode, par lecteur POSSIBLE :
     - todo    : a faire (jamais passe, ou en panne avec des essais restants) ;
@@ -806,6 +822,7 @@ class Lot:
         self.refs_ko: set[int] = set()
         self.refus_suite = 0
         self.refuses: set[str] = set()
+        self.choisis: set[tuple] | None = None  # --echantillon
         self.temoins: dict[str, tuple] = {}  # lecteur -> (fiche, saison, ep) deja reussi
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
         self.run_id = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1025,6 +1042,8 @@ class Lot:
         ceux qui n'ont encore AUCUN resultat."""
         out = []
         for season, ep in episodes_of(entry):
+            if self.choisis is not None and (entry["mal_id"], season["lang"], ep) not in self.choisis:
+                continue
             prev = recs.get((ep, season["lang"]))
             for h, e in ((prev or {}).get("per_host") or {}).items():
                 if "detect_error" not in e:
@@ -1039,7 +1058,7 @@ class Lot:
     def blocked(self, entry: dict, recs: dict) -> bool:
         """Reste-t-il ici du travail (que seule une pause peut encore retenir) ?"""
         return "sans_reference" not in recs and any(
-            self.pending(entry, season, ep, recs.get((ep, season["lang"]))) for season, ep in episodes_of(entry))
+            (self.choisis is None or (entry["mal_id"], season["lang"], ep) in self.choisis) and self.pending(entry, season, ep, recs.get((ep, season["lang"]))) for season, ep in episodes_of(entry))
 
     def one_anime(self, entry: dict, path: Path, recs: dict, muets: bool) -> None:
         mal = entry["mal_id"]
@@ -1178,6 +1197,10 @@ class Lot:
             if self.no_refs.get(str(mal)) != 0:
                 compte[mal] = anime_count(entry, recs, a.retry_errors)
 
+        if n := getattr(a, "echantillon", 0):
+            self.choisis = {(e["mal_id"], s["lang"], ep) for e in todo if "sans_reference" not in known[e["mal_id"]]
+                            for s in e["seasons"] for ep in echantillon(e, s, known[e["mal_id"]], HOSTS_SEULS[0], n)}
+
         def restant() -> int:
             return sum(compte[e["mal_id"]]["lecteurs_restants"] for e in todo if e["mal_id"] in compte)
 
@@ -1300,12 +1323,17 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--serial-hosts", action="store_true", help="lecteurs l'un apres l'autre (mesure)")
     ap.add_argument("--no-canary", action="store_true")
     ap.add_argument("--hosts", help="seulement ces lecteurs (virgules), en lignes `partiel` : AniZone depuis le PC")
+    ap.add_argument("--echantillon", type=int, default=0, metavar="N",
+                    help="avec --hosts : N episodes mesures par saison et langue, pas plus")
     ap.add_argument("--prepass", action="store_true",
                     help="compte les references AnimeThemes de chaque anime (une requete par anime), puis sort")
     a = ap.parse_args(argv)
     HOSTS_SEULS[:] = [h for h in (a.hosts or "").split(",") if h]
     if inconnus := [h for h in HOSTS_SEULS if h not in MULTI_HOSTS]:
         ap.error(f"--hosts : lecteur(s) inconnu(s) {inconnus}")
+
+    if a.echantillon and len(HOSTS_SEULS) != 1:
+        ap.error("--echantillon demande un seul --hosts")
 
     base = Path(a.out)
     if a.prepass:

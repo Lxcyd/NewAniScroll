@@ -1,6 +1,6 @@
 """AniZone mesure en fond par le PC de Luc (29/12/2026) : son CDN refuse GitHub (403).
 
-    ./pc_anizone.sh start | etat | stop
+    ./pc_anizone.sh install | start | etat | stop | uninstall
 
 Petites listes, les animes les plus populaires d'abord : lire tout le catalogue
 (470 Mo) prend trop de memoire ici. Apres chaque liste, les lignes `partiel`
@@ -24,6 +24,7 @@ D = Path(os.environ["ANIZONE_DIR"])
 DATA, LISTE, OUT = D / "data", D / "lot" / "liste.json", D / "data" / "catalogue"
 ETAT, STOP = D / "etat.json", D / "data" / "catalogue.stop"
 PAR_LISTE = 150  # episodes-langues : 15 a 40 min entre deux envois
+ECHANTILLON = 3
 fini = False
 
 
@@ -52,9 +53,39 @@ def envoie() -> None:
     print("envoi rate : il repartira avec la liste suivante", flush=True)
 
 
-def reste(e: dict) -> int:
-    recs = lot.read_anime(OUT / f"{e['mal_id']}.jsonl")
-    return lot.anime_count(e, recs, True)["lecteurs_restants"]
+def a_faire(n: int) -> list[tuple[int, dict]]:
+    """[(episodes, anime)] par popularite. n > 0 : l'echantillon seulement."""
+    out = []
+    for e in lot.by_popularity(json.loads((DATA / "catalogue.json").read_text(encoding="utf-8"))):
+        if fini:
+            break
+        if not e.get("anizone"):
+            continue
+        recs = lot.read_anime(OUT / f"{e['mal_id']}.jsonl")
+        if "sans_reference" in recs:
+            continue
+        k = sum(len(lot.echantillon(e, s, recs, "anizone", n)) for s in e["seasons"]) if n \
+            else lot.anime_count(e, recs, True)["lecteurs_restants"]
+        if k:
+            out.append((k, e))
+    return out
+
+
+def passe(liste: list[dict], n: int) -> tuple[int, bool]:
+    """(code de sortie de lot.py, refuse par AniZone)."""
+    LISTE.write_text(json.dumps(liste), encoding="utf-8")
+    p = subprocess.Popen([sys.executable, "lot.py", "--anime-list", str(LISTE), "--out", str(OUT), "--hosts", "anizone",
+                          "--retry-errors", "--no-archive", "--no-canary", "--sans-pause", "--compact", "--workers", "1",
+                          "--echantillon", str(n)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    refuse = False
+    with open(D / "sortie.log", "w", encoding="utf-8") as f:
+        for l in p.stdout:
+            f.write(l)
+            f.flush()
+            refuse |= "[refus] anizone" in l
+    p.wait()
+    shutil.rmtree("cache", ignore_errors=True)  # references et empreintes de cette liste
+    return p.returncode, refuse
 
 
 def main() -> int:
@@ -63,47 +94,50 @@ def main() -> int:
     STOP.unlink(missing_ok=True)
     LISTE.parent.mkdir(exist_ok=True)
     lot.HOSTS_SEULS[:] = ["anizone"]
+    envoie()  # ce qu'une coupure de courant aurait laisse ici
     git("pull", "-q", "--rebase", "origin", "oped-data", check=False)
-    file = [(n, e) for e in lot.by_popularity(json.loads((DATA / "catalogue.json").read_text(encoding="utf-8")))
-            if e.get("anizone") and not fini and (n := reste(e))]
-    total, faits, debut, raison = sum(n for n, _ in file), 0, time.time(), "termine"
+    raison, sautes = "termine", []
+    # D'abord 3 episodes par anime : assez pour que le site reprenne les autres
+    # d'un lecteur prouve identique (lib/skip/memeDuree.ts). Ensuite tout le reste.
+    for n, nom in ((ECHANTILLON, "3 episodes par anime"), (0, "tout le reste")):
+        file = a_faire(n)
+        total, faits, debut, suite = sum(k for k, _ in file), 0, time.time(), 0
 
-    def note(etat: str, titres: list[str] = ()) -> None:
-        h = (time.time() - debut) / 3600
-        ETAT.write_text(json.dumps({
-            "etat": etat, "a": lot.now(), "a_faire_au_depart": total, "faits": faits, "heures": round(h, 2),
-            "heures_restantes": round(h / faits * (total - faits), 1) if faits else None, "en_cours": list(titres)},
-            ensure_ascii=False, indent=1), encoding="utf-8")
+        def note(etat: str, titres: list[str] = ()) -> None:
+            h = (time.time() - debut) / 3600
+            ETAT.write_text(json.dumps({
+                "etat": etat, "etape": nom, "a": lot.now(), "a_faire_dans_cette_etape": total, "faits": faits,
+                "heures": round(h, 2), "heures_restantes": round(h / faits * (total - faits), 1) if faits else None,
+                "sautes": sautes, "en_cours": list(titres)}, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    while file and not fini:
-        liste, n = [], 0
-        while file and (not liste or n + file[0][0] <= PAR_LISTE):
-            k, e = file.pop(0)
-            liste.append(e)
-            n += k
-        LISTE.write_text(json.dumps(liste), encoding="utf-8")
-        note("en cours", [e.get("title") or e["slug"] for e in liste])
-        p = subprocess.Popen([sys.executable, "lot.py", "--anime-list", str(LISTE), "--out", str(OUT), "--hosts", "anizone",
-                              "--retry-errors", "--no-archive", "--no-canary", "--sans-pause", "--compact", "--workers", "1"],
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        refuse = False
-        with open(D / "sortie.log", "w", encoding="utf-8") as f:
-            for l in p.stdout:
-                f.write(l)
-                f.flush()
-                refuse |= "[refus] anizone" in l
-        p.wait()
-        faits += n
-        envoie()
-        shutil.rmtree("cache", ignore_errors=True)  # references et empreintes de cette liste
-        if refuse:
-            raison = "AniZone refuse aussi le PC"
-            subprocess.run(["notify-send", "AniScroll", raison + " : mesure arretee."], check=False)
+        while file and not fini and raison == "termine":
+            liste, k = [], 0
+            while file and (not liste or k + file[0][0] <= PAR_LISTE):
+                x, e = file.pop(0)
+                liste.append(e)
+                k += x
+            note("en cours", [e.get("title") or e["slug"] for e in liste])
+            code, refuse = passe(liste, n)
+            # Tue ou plante (memoire) : un anime a la fois, et le fautif est saute.
+            if code not in (0, 2) and not fini and not refuse:
+                for e in liste:
+                    code, refuse = passe([e], n)
+                    if fini or refuse:
+                        break
+                    suite = 0 if code in (0, 2) else suite + 1
+                    if suite:
+                        sautes.append(e["mal_id"])
+                    if suite >= 5:
+                        raison = f"5 animes de suite en echec (code {code}, voir sortie.log)"
+                        break
+            faits += k
+            envoie()
+            if refuse:
+                raison = "AniZone refuse aussi le PC"
+                subprocess.run(["notify-send", "AniScroll", raison + " : mesure arretee."], check=False)
+        note("arrete" if fini else raison)
+        if fini or raison != "termine":
             break
-        if p.returncode and not fini:
-            raison = f"lot.py sorti en code {p.returncode} (voir sortie.log)"
-            break
-    note("arrete" if fini else raison)
     STOP.unlink(missing_ok=True)
     return 0
 

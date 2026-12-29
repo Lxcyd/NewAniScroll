@@ -25,6 +25,7 @@ SMOOTH_FRAMES = 5     # mediane glissante ~0,6 s avant seuillage
 MIN_PEAK_SCORE = 0.12  # part minimale de trames concordantes pour retenir un decalage
 PEAK_SEPARATION_S = 8.0
 DRIFT_BLOCK_S = 10.0
+BLOC_CELLULES = 2_000_000  # cases comparees a la fois (~20 Mo de travail)
 DRIFT_SEARCH = 3      # trames de part et d'autre du decalage global
 
 
@@ -46,7 +47,14 @@ def ber_matrix(ref: np.ndarray, ep: np.ndarray, seed: int = 0) -> tuple[np.ndarr
         rng.integers(0, 2**32, pad, dtype=np.uint32), ep.astype(np.uint32),
         rng.integers(0, 2**32, pad, dtype=np.uint32)])
     windows = np.lib.stride_tricks.sliding_window_view(padded, n)  # (len(ep)+n+1, n)
-    return popcount32(windows ^ ref.astype(np.uint32)[None, :]), pad
+    # Par morceaux : d'un coup, un film (1 h 46) contre une chanson longue prenait
+    # 1,7 Go et tuait le lot du PC (Your Name, 29/12/2026).
+    r = ref.astype(np.uint32)[None, :]
+    B = np.empty(windows.shape, np.uint8)
+    pas = max(1, BLOC_CELLULES // n)
+    for a in range(0, len(windows), pas):
+        B[a:a + pas] = popcount32(windows[a:a + pas] ^ r)
+    return B, pad
 
 
 def smooth(bits: np.ndarray, k: int = SMOOTH_FRAMES) -> np.ndarray:
