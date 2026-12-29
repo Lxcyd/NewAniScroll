@@ -12,6 +12,9 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - Le PC ecrit des lignes `partiel` (AniZone seul) dans les memes fichiers. A la lecture (`read_anime` de lot.py, `derniers-resultats.mjs`) elles completent la derniere ligne entiere, et un echec ecrit apres ne cache jamais une mesure reussie. Refuse 5 fois de suite, le PC s'arrete.
 - GitHub laisse aussi AniZone apres 5 refus, pour le passage : sinon 12 machines attendraient une pause sans fin.
 - **Commandes** : `~/.cache/aniscroll-anizone/code/tools/opening-detector-v2/pc_anizone.sh start | etat | stop`. Priorite basse, 2 coeurs et 1,8 Go au plus (430 Mo mesures). Ne repart pas seul apres un redemarrage : `start`, il reprend ou il en etait.
+- **Retire du PC le 29/12 au soir** (Luc : « pas sur mon PC »). L'outil reste dans `oped-lot` (`pc_anizone.sh`), rien ne tourne. 292 episodes mesures avant l'arret.
+- **Histoire du blocage** (lignes d'`oped-data`, heure de Paris ou UTC selon la machine) : derniere mesure reussie depuis GitHub le 16/12 vers 13 h, plus aucune depuis, sur des machines a chaque fois differentes. C'est donc une regle sur le reseau de GitHub, pas le ralentissement passager d'une adresse. Le lot avait beaucoup lu chez AniZone du 02 au 16/12 : cause possible, non prouvee.
+- **Ecarte** : placer les generiques par les sous-titres communs avec Megaplay. Juste a 0,1 s sur 8 episodes sur 11, mais Luc n'en veut pas (texte different, sous-titres absents ou faux).
 - Au depart : 45 191 episodes-langues, 1 770 animes. Beaucoup etaient notes « pas de flux » alors que la fiche n'avait pas encore l'adresse AniZone.
 - Le ffmpeg d'Arch n'a pas chromaprint : version complete de BtbN dans `~/.cache/aniscroll-anizone/bin`.
 - Verifie : SnK 1 a 5, bornes a 0,03 s d'Ansembed ; Demon Slayer 1 a 4, repli « meme duree » a 0,09 s au pire de la mesure.
