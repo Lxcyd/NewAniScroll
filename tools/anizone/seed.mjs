@@ -9,6 +9,7 @@
  *   node tools/anizone/seed.mjs --ids 154587,182255  titres AniList precis
  *   node tools/anizone/seed.mjs --top 50             les 50 plus populaires
  *   node tools/anizone/seed.mjs --map                tous les titres connus
+ *   node tools/anizone/seed.mjs --oublies            titres relies sans aucun episode
  *   node tools/anizone/seed.mjs --sonde              anizone joignable d'ici ?
  *   options : --force (relit les episodes deja ranges), --dry (n'ecrit rien),
  *             --sans-index (recherche titre par titre),
@@ -155,35 +156,67 @@ const succes = () => {
 /* « Failed to fetch » (29/12/2026) : la page passe mais une lecture depuis elle echoue ; d'une
    sortie Tor, c'est leur CDN qui la refuse (403 sans CORS). Les memes titres se lisent du PC. */
 const NAVIGATEUR_MORT =
-  /Target page, context or browser has been closed|delai depasse \(navigateur\)|TypeError: Failed to fetch/;
-const RELANCES_MAX = 6;
+  /Target page, context or browser has been closed|delai depasse \(navigateur\)|TypeError: Failed to fetch|anizone 403/;
+const REFUS = /TypeError: Failed to fetch|anizone 403/; // la sortie, pas l'episode
+const RELANCES_MAX = 8;
 let relances = 0;
 async function relanceNavigateur(e) {
-  if (!NAVIGATEUR_MORT.test(e?.message || "") || relances >= RELANCES_MAX) return false;
+  if (acces.mode === "direct" || !NAVIGATEUR_MORT.test(e?.message || "") || relances >= RELANCES_MAX) return false;
   relances++;
   console.log(`  ↻ navigateur relance (${relances}/${RELANCES_MAX}) apres : ${e.message.slice(0, 80)}`);
   await acces.fermer().catch(() => {});
-  const neuf = await repasseTest();
+  const neuf = await ouvreAcces(true);
   if (!neuf) throw new Arret("anizone refuse le navigateur relance");
   acces = neuf;
   echecs = 0;
   return true;
 }
 
-/* Refuse en cours de passage derriere Tor : repasser le test par la MEME sortie est
-   refuse aussi (29/12/2026, passage perdu). On change de sortie, trois fois au plus. */
-async function repasseTest() {
+/* UNE SORTIE TOR DOIT PASSER PARTOUT (29/12/2026). Acceptee par anizone.to, elle peut etre
+   refusee par leurs CDN : le passage partait, puis tout echouait. On lit donc un episode deja
+   range de chaque CDN avant de s'y fier. Une reponse, meme 404, suffit : un refus n'en est pas une. */
+let temoins = null;
+async function cdnRepondent() {
+  if (!temoins) {
+    const { rows } = await db.execute("SELECT json_extract(data, '$.src') src FROM anizone_ep LIMIT 300").catch(() => ({ rows: [] }));
+    temoins = [...new Map(rows.filter((x) => x.src).map((x) => [new URL(String(x.src)).hostname, String(x.src)])).values()];
+  }
+  for (const u of temoins) {
+    const r = await fetch(u, { signal: AbortSignal.timeout(20_000) }).catch((e) => ({ status: 403, m: e.message }));
+    if (r.status !== 403) continue;
+    console.log(`  ✗ sortie refusee par ${new URL(u).hostname}${r.m ? ` (${r.m.slice(0, 60)})` : ""}`);
+    return false;
+  }
+  return true;
+}
+
+const SORTIES_MAX = 6;
+function sortieTor() {
+  try {
+    const o = execSync("curl -s --max-time 10 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip", { encoding: "utf8" });
+    return JSON.parse(o).IP;
+  } catch {
+    return "?";
+  }
+}
+
+/** Un acces qui passe sur le site ET les CDN. `neuve` : changer de sortie d'abord. */
+async function ouvreAcces(neuve = false) {
   if (!process.env.ANIZONE_PROXY) return installe();
-  for (let i = 1; i <= 3; i++) {
-    console.log(`  ↻ nouvelle sortie Tor (${i}/3)`);
-    try {
-      execSync("sudo -n systemctl restart tor", { stdio: "ignore", timeout: 60_000 });
-    } catch (e) {
-      console.log(`  Tor non relance : ${e.message.split("\n")[0]}`);
+  for (let i = 0; i < SORTIES_MAX; i++) {
+    if (neuve || i) {
+      const avant = sortieTor();
+      try {
+        execSync("sudo -n systemctl restart tor", { stdio: "ignore", timeout: 60_000 });
+      } catch (e) {
+        console.log(`  Tor non relance : ${e.message.split("\n")[0]}`);
+      }
+      await dort(12_000);
+      console.log(`  ↻ sortie Tor ${avant} → ${sortieTor()} (${i + 1}/${SORTIES_MAX})`);
     }
-    await dort(15_000);
     const neuf = await installe();
-    if (neuf) return neuf;
+    if (neuf && (await cdnRepondent())) return neuf;
+    await neuf?.fermer().catch(() => {});
   }
   return null;
 }
@@ -211,11 +244,13 @@ async function serie(slug, depuis = 1) {
         cap = await capture(slug, ep, { duree: true });
         succes();
       } catch (e) {
-        if (e instanceof Bloque) throw e;
         console.log(`  ✗ ${slug}/${ep} : ${e.message}`);
-        // Un episode qui a tue le navigateur n'est pas reessaye dans ce passage.
-        if ((await echec(e)) || essai) return { n, complet: false };
-        await dort(10_000);
+        const relance = await echec(e);
+        if (e instanceof Bloque && !relance) throw e;
+        // Un episode qui a tue le navigateur n'est pas reessaye dans ce passage ; une sortie
+        // refusee n'y est pour rien : le meme episode repart par la nouvelle.
+        if (essai || (relance && !REFUS.test(e.message))) return { n, complet: false };
+        if (!relance) await dort(10_000);
       }
     }
     await dort(PAUSE_MS);
@@ -532,16 +567,18 @@ async function principal() {
     if (reste()) await decouverte();
     if (reste()) await oublies();
     if (reste()) await relecture();
+  } else if (opt("oublies")) {
+    await oublies();
   } else if (opt("relecture")) {
     await relecture();
   } else {
-    console.error("usage : --auto | --ids a,b | --top N | --map  [--budget min] [--force] [--dry]");
+    console.error("usage : --auto | --ids a,b | --top N | --map | --oublies  [--budget min] [--force] [--dry]");
     process.exit(2);
   }
 }
 
 console.log("— acces a anizone");
-let acces = await installe();
+let acces = await (opt("sonde") ? installe() : ouvreAcces());
 if (!acces) {
   console.error("\n⛔ anizone refuse cette machine par tous les moyens essayes (voir ci-dessus).");
   process.exit(1);
@@ -567,7 +604,7 @@ try {
       if (!(e instanceof Bloque) || acces.mode === "direct" || reprise >= 2 || !reste()) throw e;
       console.log(`\n↻ ${e.message} en cours de passage : nouveau test anti-robot (${reprise + 1}/2)`);
       await acces.fermer().catch(() => {});
-      const neuf = await repasseTest();
+      const neuf = await ouvreAcces(true);
       if (!neuf) throw e;
       acces = neuf;
     }
