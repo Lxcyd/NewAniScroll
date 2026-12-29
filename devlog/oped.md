@@ -5,6 +5,15 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-29 (2) — AniZone : le catalogue sur le PC, les nouveautes sur GitHub
+
+- **Decision de Luc** (annule « pas sur mon PC ») : tout le lot AniZone sur son PC, puis GitHub pour les nouveaux ajouts seulement. Lance a 15:32, 41 396 episodes-langues restants, 6 a 9 par minute au debut.
+- **Mesure sur 3 machines GitHub** : Chrome seul est refuse (anizone.to ET son CDN), Chrome + Tor lit 40 segments sur 40. Son d'un episode : 25 a 32 Mo, 30 s a 2 min. `curl` par Tor passe 2 fois sur 3.
+- **Job `anizone` d'`oped-lot.yml`** : une machine, apres les 12 tranches (qui laissent AniZone : `OPED_LAISSE`). `fetch/anizone_relais.mjs` tient le Chrome ouvert, `hls_cache.py` lit par lui (`OPED_ANIZONE_RELAIS`). Ne part que s'il reste 1 a 400 episodes (`eval/reste_anizone.py`), 15 Go au plus : Tor est un reseau de benevoles, pas pour le catalogue.
+- Verifie : SnK 1-2 et Naruto Shippuden 84 et 251, memes bornes que le PC (0,12 s au pire sur les candidats).
+- **Base face a leur index** (2 442 titres, 38 702 episodes) : 33 646 episodes ranges. 182 titres relies mais vides (2 442 ep., dont Dragon Ball Super) n'etaient jamais visites : etape `oublies` de `seed.mjs`. 179 titres sans fiche (1 059 ep.). 39 incomplets : leur `episode_count` est souvent trop haut (Conan en annonce 1 228, seul le 1 est liste sur sa page).
+- `seed.mjs`, refuse en cours de passage derriere Tor, change maintenant de sortie avant de repasser le test.
+
 ## 2026-12-29 — AniZone refuse GitHub ; mesure depuis le PC de Luc
 
 - Le CDN d'AniZone repond 403 aux machines de GitHub : par moments des le 16/12, partout depuis le 28/12 au soir. ~2 300 episodes×langues y ont use leurs 4 essais. Depuis une IP domestique, 200.
