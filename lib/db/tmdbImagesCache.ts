@@ -123,6 +123,29 @@ export async function getCachedTmdbImages(
   }
 }
 
+/** Les fonds deja choisis de plusieurs animes, en une lecture par cle. Absent de la carte : jamais demande
+    a TMDB. Une ligne perimee sert quand meme : ce n'est qu'une image. */
+export async function readBackdrops(ids: number[]): Promise<Map<number, string | null>> {
+  const r = new Map<number, string | null>();
+  const db = getFanartsClient();
+  if (!db || !ids.length) return r;
+  await ensureTable();
+  try {
+    const { rows } = await db.execute({
+      sql: `SELECT cache_key, value FROM tmdb_images_cache WHERE cache_key IN (${ids.map(() => "?").join(",")})`,
+      args: ids.map(keyFor),
+    });
+    const lignes = new Map(rows.map((x: any) => [String(x.cache_key), String(x.value)]));
+    for (const id of ids) {
+      const v = lignes.get(keyFor(id));
+      if (v) r.set(id, (JSON.parse(v) as TmdbImagesCacheValue).backdrop);
+    }
+  } catch {
+    /* sans fond : la banniere */
+  }
+  return r;
+}
+
 /**
  * Generic JSON row in the same table, for small derived facts that share this
  * cache's profile (per-title, cheap, read on an SSR path, safe to recompute).

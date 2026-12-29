@@ -90,6 +90,20 @@ const CASES = [
           args: [AMIS, Date.now() - 30 * 86_400_000, 30],
           max: 1_500,
         },
+        {
+          /* Quatre lignes par ami au plus : amitie, compte, gouts. */
+          name: "ce que mes amis aiment (accueil)",
+          db: "users",
+          source: ["lib/auth/friends.ts", "ORDER BY d.updated_at DESC LIMIT ?`,\n    args: [userId, MAX_REGARDENT]"],
+          sql: `SELECT f.updated_at, u.id, d.payload
+          FROM friends f
+          JOIN users u ON u.id = f.friend_id
+          JOIN user_data d ON d.user_id = f.friend_id AND d.kind = 'taste'
+          WHERE f.user_id = ? AND f.state = 'friend' AND u.status = 'active'
+          ORDER BY d.updated_at DESC LIMIT ?`,
+          args: [AMIS, 16],
+          max: 1_500,
+        },
       ]
     : []),
   {
@@ -100,6 +114,15 @@ const CASES = [
     sql: `SELECT cache_key, value FROM tmdb_stills_cache WHERE cache_key IN (${ph(60)})`,
     args: top.slice(0, 30).flatMap((id) => [`tmdbStills:v3:${id}`, `anizipStills:v1:${id}`]),
     max: 130,
+  },
+  {
+    /* 40 animes au plus : 40 cles primaires. */
+    name: "fonds des animes aimes par mes amis (accueil)",
+    db: "fanarts",
+    source: ["lib/db/tmdbImagesCache.ts", "SELECT cache_key, value FROM tmdb_images_cache WHERE cache_key IN ("],
+    sql: `SELECT cache_key, value FROM tmdb_images_cache WHERE cache_key IN (${ph(40)})`,
+    args: top.slice(0, 40).map((id) => `tmdbImages:v3:${id}`),
+    max: 100,
   },
   {
     name: "galerie fanart.tv d'un anime (loadFanarts)",

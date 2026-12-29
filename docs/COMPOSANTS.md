@@ -267,12 +267,14 @@ variante, on l'ajoute au composant.
   Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les
   flèches, une carte à la fois ; jamais d'un réglage à l'autre. Pas de bouton « Une autre ».
 - **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
-- **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment), tous de la même hauteur. Ce qui est à toi et les sélections ont
+- **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment, un ami), tous de la même hauteur. Ce qui est à toi et les sélections ont
   leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.
 - **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes.
 - Aucune raison inventée. Sans compte ni liste, la carte dit « Parmi les mieux notés de la saison ».
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
+- **« Tes amis regardent » se complète** (Luc, 30/12/2026) avec des animes que tes amis aiment, favoris puis notes de 8 et plus, jusqu'à 12
+  cartes ; en haut, « Tous » ou un seul ami. Photo de 40 px, **jamais coupée** (le cadre dépasse de la photo), texte de 16 px.
 - **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien
   ne sort (`check-amis`).

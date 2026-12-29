@@ -237,7 +237,15 @@
 .as-etiquette { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); border-radius: 5px; padding: 3px 8px; font: 700 14px/1.25 Karla, sans-serif; color: #fff; background: #0c0d10e6; }
 .as-etiquette-claire { color: #111; background: #fff; }
 .as-point { position: absolute; right: 10px; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--brand-primary, #e94560); box-shadow: 0 0 0 3px #0c0d10; }
-.as-ami { display: flex; align-items: center; gap: 9px; margin-top: 2px; }
+/* Qui regarde : la photo entiere, cadre compris (`small` coupe ce qui depasse), et assez grande pour la reconnaitre. */
+.as-accueil .as-large.as-carte-ami small { overflow: visible; margin-top: 8px; }
+.as-rg-amis { padding-bottom: 9px; }
+.as-ami { display: flex; align-items: center; gap: 11px; font-size: 16px; color: #d5d5dc; }
+.as-ami > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.as-ami b { display: inline; margin: 0; font-size: inherit; color: #fff; }
+.as-ami-photos { display: flex; flex: none; }
+.as-ami-photos > * + * { margin-left: -12px; }
+.as-qui { display: flex; align-items: center; gap: 9px; }
 .as-ami i { font-style: normal; font-weight: 700; color: #ff7d92; }
 /* La cloche, posee sur l'affiche. */
 .as-avec-pied { position: relative; }

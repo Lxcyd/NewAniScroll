@@ -7,7 +7,7 @@ const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEf
 
 export type Onglet = {
   id: string;
-  nom: string;
+  nom: ReactNode;
   /** Un nombre dans l'onglet. */
   compte?: number;
   /** Une phrase, sous les onglets. */

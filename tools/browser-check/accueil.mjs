@@ -42,6 +42,10 @@ ws.onmessage = (m) => {
 };
 const IMAGES = { 154587: site + "/playlists/t/cuisine.webp" };
 const AMIS = { amis: [["Nael", 154587, 4, 1], ["Ines", 9253, 12, 25], ["Tom", 21, 1100, 90], ["Zoe", 5114, 18, 60 * 20]].map(([name, id, ep, min]) => ({ tag: name, name, avatar: null, frame: null, crop: null, href: "/en/profile/" + name, id, ep, direct: min < 5, large: null, image: IMAGES[id] ?? null, at: Date.now() - min * 60_000, title: a(id)?.title ?? { romaji: "ONE PIECE", english: null }, cover: a(id)?.cover ?? null })) };
+AMIS.amis[0].avatar = AMIS.amis[1].avatar = site + "/icon-192.png";
+// Nael et Ines aiment un meme anime ; Lea n'a rien regarde ce mois-ci.
+{ const qui = (nom, note, favori = false) => ({ ...(({ tag, name, avatar, frame, crop, href }) => ({ tag, name, avatar, frame, crop, href }))(AMIS.amis[0]), tag: nom, name: nom, note, favori });
+  AMIS.aimes = tous.slice(40, 58).map((x, i) => ({ id: x.id, title: x.title, cover: x.cover, large: null, image: i % 2 ? `${site}/playlists/t/cuisine.webp?${i}` : null, par: i === 0 ? [qui("Nael", 10), qui("Ines", 9)] : [i % 3 ? qui("Nael", 9.5) : i % 2 ? qui("Ines", 0, true) : qui("Lea", 8)] })); }
 await cdp("Runtime.enable"); await cdp("Page.enable");
 if (mode === "anilist") await cdp("Fetch.enable", { patterns: ["*/api/auth/session*", "*/api/v2/account/*", "*/api/user/*", "https://graphql.anilist.co/*"].map((urlPattern) => ({ urlPattern })) });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: 1, mobile: tel });
@@ -99,6 +103,16 @@ else {
 }
 await ev(`${q("[data-rangee=moment] [data-onglet=prochainement]")}.click()`); await dors(700);
 await appuie(q(".as-rappel"), `${q(".as-rappel")}.getAttribute("aria-pressed") + document.querySelectorAll("[role=dialog]").length`, "Me rappeler");
+// TES AMIS REGARDENT : complete par ce qu'ils aiment, triee par ami, photos entieres (cadre compris).
+if (mode === "anilist") {
+  const A = "[data-rangee=amis]", vues = {}; await ev(`${q(A)}.scrollIntoView({ block: "center" })`);
+  for (const k of await ev(`[...document.querySelectorAll("${A} .as-seg button")].map((b) => b.dataset.onglet)`)) {
+    await ev(`${q(`${A} .as-seg [data-onglet=${k}]`)}.click()`); await dors(700);
+    vues[k] = await ev(`(() => { const l = [...document.querySelectorAll("${A} .as-large")]; return { n: l.length, noms: [...new Set(l.map((e) => e.querySelector("small").innerText.replace(/,.*/, "")))], un: l[0].innerText.replace(/\\n/g, " | "), coupees: [...document.querySelectorAll("${A} small .as-ami-photos > span")].filter((e) => { const r = e.getBoundingClientRect(), m = r.width * 0.1, d = e.closest(".as-rg-defile").getBoundingClientRect(); return r.bottom + m > d.bottom + 0.5 || getComputedStyle(e.closest("small")).overflow !== "visible"; }).length, texte: getComputedStyle(l[0].querySelector(".as-ami")).fontSize }; })()`);
+    if (caps && /tous|Nael|Lea/.test(k)) { const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 85 }); writeFileSync(join(caps, `amis-${W}-${k}.jpg`), Buffer.from(c.data, "base64")); }
+  }
+  for (const [k, v] of Object.entries(vues)) console.log(v.n && !v.coupees && (k === "tous" ? v.n === 12 : v.noms.every((x) => x.includes(k))) ? "ok  " : "RATE", "amis", k, JSON.stringify(v));
+}
 const graves = errs.filter((e) => !/Failed to load resource|fetchpriority|AniList|net::/i.test(e));
 console.log(graves.length ? "ERREURS " + [...new Set(graves)].join("\n") : "sans erreur");
 clearTimeout(filet); chrome.kill(); process.exit(0);

@@ -94,15 +94,20 @@ export function friendTastes(owner?: string): Promise<FriendTaste[] | null> {
   return inflight;
 }
 
-/** « Tes amis regardent » : le dernier episode de chacun, garde cinq minutes dans la page. */
-export type AmiRegarde = Omit<FriendCard, "since"> & { id: number; ep: number; at: number; direct: boolean; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde. */ image?: string | null };
-let regardent: { qui: string; le: number; l: AmiRegarde[] } | null = null;
-export const regardentConnus = (qui: string) => (regardent?.qui === qui ? regardent.l : null);
-export async function amisRegardent(qui: string): Promise<AmiRegarde[] | null> {
-  if (regardent?.qui === qui && Date.now() - regardent.le < 5 * 60_000) return regardent.l;
-  const l = (await get<{ amis: AmiRegarde[] }>("?watching=1"))?.amis;
-  if (l) regardent = { qui, le: Date.now(), l };
-  return l ?? null;
+/** « Tes amis regardent » : le dernier episode de chacun et ce qu'ils aiment, garde cinq minutes dans la page. */
+export type Ami = Omit<FriendCard, "since">;
+type Fiche = { id: number; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde, ou le fond de l'anime. */ image?: string | null };
+export type AmiRegarde = Ami & Fiche & { ep: number; at: number; direct: boolean };
+export type AmiAime = Fiche & { par: (Ami & { note: number; favori: boolean })[] };
+export type VuParAmis = { amis: AmiRegarde[]; aimes: AmiAime[] };
+let regardent: { qui: string; le: number; v: VuParAmis } | null = null;
+export const regardentConnus = (qui: string) => (regardent?.qui === qui ? regardent.v : null);
+export async function amisRegardent(qui: string): Promise<VuParAmis | null> {
+  if (regardent?.qui === qui && Date.now() - regardent.le < 5 * 60_000) return regardent.v;
+  const r = await get<Partial<VuParAmis>>("?watching=1");
+  if (!r?.amis) return null;
+  regardent = { qui, le: Date.now(), v: { amis: r.amis, aimes: r.aimes ?? [] } };
+  return regardent.v;
 }
 
 /* Un refus du serveur (trop de demandes, plafond atteint) est annoncé à la

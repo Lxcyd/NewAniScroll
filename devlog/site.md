@@ -6,6 +6,15 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (4) - Accueil : amis plus lisibles, triés, et ce qu'ils aiment
+
+- **Photo coupée** : `.as-accueil .as-large small` coupe les textes trop longs, et rognait aussi l'anneau et le cadre. Rouvert pour ces
+  cartes ; c'est le nom seul qui se coupe. Photo de 40 px, texte de 16 px.
+- **Rangée complétée jusqu'à 12 cartes** (`amisAiment`, lib/auth/friends.ts) par les favoris et les notes de 8 et plus de chacun, tirés de la
+  sauvegarde `taste`. Elle ne se remplit que quand l'ami ouvre son propre profil : sans elle, rien d'inventé. Profil privé, blocage : rien.
+- **« Tous » ou un ami** : le `Bloc` à onglets, sans nouvelle requête.
+- Fonds TMDB lus en une fois dans `tmdb_images_cache` ; six manquants au plus sont cherchés après la réponse, pour la visite suivante.
+
 ## 30/12/2026 (3) - Accueil : « Pour toi », image fixe des playlists, images d'épisodes des amis
 
 - **La grande carte propose de tout** (`PourToi.tsx`, `lib/home/propositions.ts`) : suites, conseils, animes laissés en route, « À voir ».

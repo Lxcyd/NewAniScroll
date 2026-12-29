@@ -12,7 +12,7 @@ process.env.TURSO_FANARTS_AUTH_TOKEN = "x";
 process.env.DATABASE_URL = "postgresql://x:x@127.0.0.1:1/x";
 
 const T = Date.now(), MIN = 60_000, J = 86_400_000;
-type Qui = { vue?: [boolean, boolean] | null; disposition?: string | null; prefs?: string; etat?: string; statut?: string; lu?: [number, number, number, number][]; brut?: string; envoi?: number };
+type Qui = { vue?: [boolean, boolean] | null; disposition?: string | null; prefs?: string; etat?: string; statut?: string; aime?: object; lu?: [number, number, number, number][]; brut?: string; envoi?: number };
 const blocs = (...ids: string[]) => JSON.stringify(ids.map((i, y) => ({ i, x: 0, y, w: 2, h: 1 })));
 
 async function main() {
@@ -33,6 +33,7 @@ async function main() {
     const range = (kind: string, payload: string) => db.execute({ sql: `INSERT INTO user_data (user_id, kind, payload, rev, updated_at) VALUES (?, ?, ?, 1, ?)`, args: [id, kind, payload, T - (q.envoi ?? 0)] });
     await range("recent", q.brut ?? JSON.stringify({ artplayer_settings: JSON.stringify(recent) }));
     await range("progress", JSON.stringify({ "aniscroll:progress": JSON.stringify(prog) }));
+    if (q.aime) await range("taste", JSON.stringify(q.aime));
     if (q.prefs) await range("prefs", JSON.stringify({ "aniscroll:profileLayout": q.prefs }));
     if (nom !== "moi" && q.etat !== "rien")
       for (const [a, b, e] of [["cmoi", id, q.etat ?? "friend"], [id, "cmoi", q.etat === "in" ? "out" : q.etat === "out" ? "in" : "friend"]])
@@ -40,12 +41,12 @@ async function main() {
     return tag;
   };
   await cree("moi", { lu: [[99, 1, 5, 700]] });
-  await cree("public", { lu: [[1, 3, 60, 700], [2, 8, 2000, 1430]] });
-  await cree("direct", { lu: [[4, 2, 3, 700]] });
+  await cree("public", { lu: [[1, 3, 60, 700], [2, 8, 2000, 1430]], aime: { 10: 9, 11: 7.5, 12: 8, 13: 0, f: ["13", "14"] } });
+  await cree("direct", { lu: [[4, 2, 3, 700]], aime: { 10: 10, 20: 9 } });
   await cree("fini", { lu: [[5, 2, 2, 1430]] });
-  await cree("amis-seuls", { vue: [true, true] });
-  await cree("prive", { vue: [true, false] });
-  await cree("illisible", { vue: null });
+  await cree("amis-seuls", { vue: [true, true], aime: { 30: 9 } });
+  await cree("prive", { vue: [true, false], aime: { 90: 10 } });
+  await cree("illisible", { vue: null, aime: { 91: 10 } });
   await cree("bloc-retire", { disposition: blocs("stats", "favourites") });
   await cree("bloc-retire-ancien", { prefs: blocs("stats") });
   await cree("bloc-garde", { disposition: blocs("stats", "recents") });
@@ -53,11 +54,11 @@ async function main() {
   await cree("vieux", { lu: [[7, 1, (40 * J) / MIN, 700]] });
   await cree("pas-synchro", { envoi: 40 * J });
   await cree("abime", { brut: "{pas du json" });
-  await cree("suspendu", { statut: "suspended" });
-  await cree("demande-recue", { etat: "in" });
+  await cree("suspendu", { statut: "suspended", aime: { 92: 10 } });
+  await cree("demande-recue", { etat: "in", aime: { 93: 10 } });
   await cree("demande-envoyee", { etat: "out" });
-  await cree("inconnu", { etat: "rien" });
-  const bloque = await cree("bloque");
+  await cree("inconnu", { etat: "rien", aime: { 94: 10 } });
+  const bloque = await cree("bloque", { aime: { 95: 10 } });
   const mebloque = await cree("me-bloque");
 
   const noms = async (qui = "cmoi") => (await amisRegardent(qui, T)).map((x) => x.name).sort();
@@ -79,6 +80,15 @@ async function main() {
   assert.deepEqual(Object.keys(p).sort(), ["at", "avatar", "cover", "direct", "ep", "href", "id", "name", "tag", "titre"], "rien d'autre que la carte et le dernier episode");
   assert.ok(!JSON.stringify(l).includes("cpublic"), "l'identifiant interne ne sort pas");
 
+  /* Ce qu'ils aiment : favoris d'abord, puis 8 et plus ; memes portes fermees. */
+  const { amisAiment } = await import("../../lib/auth/friends");
+  const aimes = await amisAiment("cmoi");
+  assert.deepEqual(aimes.map((x) => x.id).sort((a, b) => a - b), [10, 12, 13, 14, 20, 30], "ni prive, ni bloque, ni inconnu, ni sous 8");
+  assert.deepEqual(aimes.find((x) => x.id === 10)!.par.map((x) => [x.name, x.note]).sort(), [["direct", 10], ["public", 9]]);
+  assert.deepEqual(aimes.filter((x) => x.par.some((p) => p.favori)).map((x) => x.id), [13, 14]);
+  assert.deepEqual(Object.keys(aimes[0].par[0]).sort(), ["avatar", "favori", "href", "name", "note", "tag"]);
+  assert.ok(!JSON.stringify(aimes).includes("cpublic"));
+
   /* L'image de l'episode regarde : TMDB d'abord, ani.zip sinon, rien d'invente. */
   const { readEpisodeStills, setCachedStills } = await import("../../lib/db/tmdbStillsCache");
   const ligne = (stills: Record<number, string>) => ({ stills, reason: "ok", tvId: null, season: null });
@@ -90,6 +100,7 @@ async function main() {
   /* Il passe en prive : il disparait au prochain appel. */
   await db.execute({ sql: "UPDATE users SET profile_private = ? WHERE id = 'cpublic'", args: [JSON.stringify({ k: "u:cpublic", p: true, f: false, at: Date.now() })] });
   assert.ok(!(await noms()).includes("public"));
+  assert.ok(!JSON.stringify(await amisAiment("cmoi")).includes("public"));
 
   /* La route : sans compte, rien. */
   const { default: route } = await import("../../pages/api/v2/account/friends");
