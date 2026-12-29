@@ -25,7 +25,8 @@
  *   3. la DECOUVERTE : les titres de NOTRE catalogue qui s'apparient a l'index
  *      complet d'anizone (2 424 titres, 38 387 episodes au 16/12/2026), par
  *      popularite. Sans index lisible : recherche titre par titre comme avant.
- *   4. la RELECTURE : les episodes ranges depuis plus de 20 jours, les plus anciens d'abord.
+ *   4. les OUBLIES : titres relies a une fiche mais sans aucun episode range ;
+ *   5. la RELECTURE : les episodes ranges depuis plus de 20 jours, les plus anciens d'abord.
  *
  * Rythme : une page toutes les 4 s (cf. PAUSE_MS), une minute de pause sur un
  * 429. Turso : l'etape 2 lit anizone_ep en entier (1 ligne par
@@ -399,6 +400,26 @@ async function decouverte(max = Infinity) {
   }
 }
 
+/* OUBLIES (29/12/2026) : un titre relie (par le site, ou par un passage coupe avant son
+   premier episode) n'etait plus jamais visite : `decouverte` saute les titres relies, `suites`
+   ne lit que ceux qui ont deja un episode. 182 titres, 2 442 episodes, dont Dragon Ball Super. */
+async function oublies() {
+  const { rows } = await db.execute(
+    `SELECT m.slug, MIN(m.title) title FROM anizone_map m LEFT JOIN anime a ON a.id = m.ani_id
+      WHERE m.slug IS NOT NULL AND NOT EXISTS (SELECT 1 FROM anizone_ep e WHERE e.slug = m.slug)
+      GROUP BY m.slug ORDER BY MAX(a.popularity) DESC`,
+  );
+  // Leur index annonce 0 episode : rien a lire. Sans index, on essaie tout.
+  const vides = new Set((index || []).filter((t) => !Number(t.episode_count)).map((t) => t.slug));
+  const aFaire = rows.filter((x) => !vides.has(String(x.slug)));
+  console.log(`\n— oublies : ${aFaire.length} titre(s) relies sans aucun episode`);
+  for (const x of aFaire) {
+    if (!reste()) return;
+    const { n } = await serie(String(x.slug));
+    if (n) console.log(`✓ ${x.title || x.slug} : ${n} episode(s) range(s)`);
+  }
+}
+
 /* RELECTURE (25/12/2026) : un episode range n'etait jamais revu. Une requete a leur CDN (la liste
    d'une variante, qui donne aussi la duree) ; leur site n'est lu que si elle ne repond plus : le
    fichier a pu changer d'adresse. Rien n'est retire hors des regles de credible.mjs. Un episode
@@ -485,6 +506,7 @@ async function principal() {
     await file();
     if (reste()) await suites();
     if (reste()) await decouverte();
+    if (reste()) await oublies();
     if (reste()) await relecture();
   } else if (opt("relecture")) {
     await relecture();
