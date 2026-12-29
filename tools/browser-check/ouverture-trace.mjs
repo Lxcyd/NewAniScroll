@@ -127,7 +127,9 @@ const image = vus.some((x) => x.startsWith("VIDEO") || x.startsWith("image"));
 const ko = (vignette && image) || !(vignette || image);
 console.log(ko ? "  KO : les deux, ou aucune" : `  OK : ${vignette ? "vignette seule" : "premiere image seule"}`);
 if (process.env.LANCE) {
-  await evalue(`document.querySelector(".as-start button")?.click()`);
+  // `userGesture` : sans lui, Chrome refuse une lecture avec le son.
+  const clic = await send("Runtime.evaluate", { userGesture: true, returnByValue: true, expression: `(() => { const b = document.querySelector(".as-start button"); b?.click(); return !!b; })()` });
+  if (!clic.result?.result?.value) console.log("  bouton de lecture absent");
   await dors(5000);
   const l = await evalue(`(() => { const v = document.querySelector(".vds-player video"); const o = (s) => { const e = document.querySelector(s); return e ? Number(getComputedStyle(e).opacity) : 0; };
     return { position: v?.currentTime, joue: !!v && !v.paused, vignette: o(".as-cover"), composee: o(".as-composee"), preparee: o(".as-premiere") }; })()`);
