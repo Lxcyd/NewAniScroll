@@ -44,8 +44,8 @@ export async function gardeVideoHls(o: {
   serveur: string;
   direct: boolean;
   audioLang?: string | null;
-  /** Appele une fois, l'image de `at` decodee (lib/watch/premiereImage). */
-  surImage?: (v: HTMLVideoElement) => void;
+  /** L'image de `at` decodee (lib/watch/premiereImage) ; rappele tant qu'il rend `false`. */
+  surImage?: (v: HTMLVideoElement) => boolean;
 }): Promise<boolean> {
   const deja = () => estGardee(o.cle, o.at, o.url) || estPrise(o.cle);
   if (deja()) return true;
@@ -99,8 +99,8 @@ export async function gardeVideoHls(o: {
     if (v.readyState < 2 || v.seeking || !v.videoWidth || Math.abs(v.currentTime - o.at) > 1) return;
     // `readyState` dit « decodable », pas « peinte » : un tour de plus.
     if (!vu++) return;
+    if (o.surImage && !o.surImage(v) && vu < 150) return;
     window.clearInterval(horloge);
-    o.surImage?.(v);
   }, 80);
   gardeVideo(
     {

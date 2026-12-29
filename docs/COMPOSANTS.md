@@ -151,6 +151,14 @@ variante, on l'ajoute au composant.
 - Une demande d'ami arrive sur « Accepter / Refuser », éclairés un instant ([FriendButton](../components/profile/FriendButton.tsx)).
 - Dans le doute (plusieurs alertes possibles), une notice « Ouvrir : … », jamais une page au hasard.
 
+## Ouverture du lecteur (première image ou vignette)
+
+- Décision : `lib/watch/ouverture.ts` ; juge du noir : `lisImage` dans `lib/watch/premiereImage.ts`.
+- **Sans lecture automatique, on montre la première image de la vidéo. La vignette de l'épisode si, et seulement si, cette
+  image est toute noire** (Luc, 29/12/2026). Une image blanche, un titre sur fond noir, un plan de nuit restent.
+- **Jamais l'une puis l'autre.** Tant qu'on ne sait pas : du noir et la roue, même longtemps.
+- `check-ouverture.ts` (build-test) refuse tout retour en arrière.
+
 ## Animation d'arrivée
 
 - Réservée aux badges : l'image surgit en haut au centre, puis la carte s'ouvre à côté et se referme.

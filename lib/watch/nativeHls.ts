@@ -318,8 +318,8 @@ export function prechargeVideoNative(
   source: { native?: NativeMaster; audioLang?: string | null } | null | undefined,
   at = 0,
   cle = "",
-  /** Appele une fois, l'image de `at` decodee (lib/watch/premiereImage). */
-  surImage?: (v: HTMLVideoElement) => void,
+  /** L'image de `at` decodee (lib/watch/premiereImage) ; rappele tant qu'il rend `false`. */
+  surImage?: (v: HTMLVideoElement) => boolean,
 ): void {
   const m = source?.native;
   if (!m || typeof window === "undefined" || !peutLireHlsNatif() || pistesNatives()) return;
@@ -338,12 +338,14 @@ export function prechargeVideoNative(
   /* PAS `buffered` : en natif Chrome y annonce tout l'episode des les
      metadonnees (mesure : [0, 1541]). L'image a la bonne position, elle, dit
      vrai ; a l'arret il charge ensuite deux segments de plus, puis s'arrete. */
+  let essais = 0;
   const horloge = window.setInterval(() => {
     // Prise par le lecteur : elle n'est plus a nous.
     if (v.parentNode) return window.clearInterval(horloge);
     if (v.readyState < 2 || v.seeking || Math.abs(v.currentTime - at) > 1) return;
+    // Decodable mais pas peinte : le dessin serait vide. 12 s au plus.
+    if (surImage && !surImage(v) && ++essais < 120) return;
     window.clearInterval(horloge);
-    surImage?.(v);
   }, 100);
   gardeVideo({ cle, pos: at, video: v, flux }, () => {
     window.clearInterval(horloge);

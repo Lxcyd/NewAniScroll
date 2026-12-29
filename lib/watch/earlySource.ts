@@ -95,6 +95,8 @@ export type EarlySource = { url: string; promise: Promise<Response> };
  * (`adopteImageDepart`). Un lien horodate vise ailleurs : rien.
  * Position (P, lue aussi par NATIF_SCRIPT) : meme regle que getResumeTime,
  * serie terminee comprise.
+ * `pose` rend `false` si la video n'a encore rien peint (dessin transparent) :
+ * on relit au tour suivant.
  */
 const IMAGE_SCRIPT = `var P=0,cle=aniId+":"+ep+":"+s+":"+sub,pose=null;
 try{var g0=JSON.parse(localStorage.getItem("aniscroll:progress")||"{}")[aniId+":"+ep];
@@ -103,7 +105,9 @@ if(P&&Date.now()-g0.updatedAt>${SEANCE_MS}&&JSON.parse(localStorage.getItem("${F
 if(!/[?&]tf?=/.test(location.search))pose=function(src,w,h){
 if(!w||!h)return;
 var k=Math.min(1,1920/w),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
-c.getContext("2d").drawImage(src,0,0,c.width,c.height);c.style.cssText="display:block;width:100%;height:100%;object-fit:contain";
+var cx2=c.getContext("2d");cx2.drawImage(src,0,0,c.width,c.height);
+try{if(!cx2.getImageData(c.width>>1,c.height>>1,1,1).data[3])return false;}catch(e){}
+c.style.cssText="display:block;width:100%;height:100%;object-fit:contain";
 window.__asImage={cle:cle,pos:P,canvas:c};window.dispatchEvent(new Event("aniscroll:image-depart"));
 var n=0,id=setInterval(function(){var b=document.querySelector("[data-image-depart]");
 if(new URLSearchParams(location.search).get("num")!==ep)n=600;else if(!c.parentNode&&b)b.appendChild(c);if(c.parentNode||++n>600)clearInterval(id);},16);};
@@ -117,7 +121,7 @@ var x=document.createElement("video"),vu=0,n=0;x.muted=true;x.preload="auto";
 if(P)x.addEventListener("loadedmetadata",function(){x.currentTime=P;},{once:true});x.src=b;
 var id=setInterval(function(){var bon=x.readyState>=2&&!x.seeking&&x.videoWidth&&Math.abs(x.currentTime-P)<1;
 var la=document.querySelector("[data-media-player] video");la=la&&la.readyState>=2&&!la.seeking;
-if(bon&&!la&&!vu++)return;if(bon&&!la)pose(x,x.videoWidth,x.videoHeight);
+if(bon&&!la&&!vu++)return;if(bon&&!la&&pose(x,x.videoWidth,x.videoHeight)===false&&++n<400)return;
 if(bon||la||++n>400){clearInterval(id);x.removeAttribute("src");x.load();URL.revokeObjectURL(b);}},30);};
 try{var gn=JSON.parse(sessionStorage.getItem("aniscroll:natif")||"null");if(gn&&gn.cle===cle)decode(gn.inf,gn.uri);}catch(e){}`;
 

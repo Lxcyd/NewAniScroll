@@ -127,11 +127,12 @@ import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
 import AmbiantBandes from "./AmbiantBandes";
 import AmbiantLeger from "./AmbiantLeger";
+import { useOuverture, type Ecran } from "@/lib/watch/ouverture";
 import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
 import { choisisPisteSon, configHls, coupeProgressif, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
 import { donneHls, rejoueHls } from "@/lib/watch/hlsGarde";
 import { annonceSource, prendsVideo, prete, rejoue, type VideoGardee } from "@/lib/watch/videoGardee";
-import { frameLooksReal, gardeImageQuittee, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
+import { CONFIRME_NOIR_MS, gardeImageQuittee, lisImage, type PremiereImage as ImagePrete } from "@/lib/watch/premiereImage";
 import * as clientVidmoly from "@/lib/clientVidmoly";
 
 // Trace logger — off by default. Set NEXT_PUBLIC_DEBUG_SOURCE=1 to surface the
@@ -482,10 +483,9 @@ function cibleDepart(
  * Melange temporel : moitie-moitie avec la frame precedente, pour adoucir les
  * coupes de plan.
  */
-/** Attente entre les deux lectures qui doivent s'accorder avant que la
- *  vignette couvre quoi que ce soit — et delai laisse a une frame fraichement
- *  decodee pour etre peinte avant qu'on la lise. */
-const CONFIRM_MS = 300;
+/** Une image decodee que le navigateur ne peint toujours pas : on n'attend plus
+ *  de la mesurer, on montre la video. */
+const SANS_PEINTURE_MS = 1500;
 /** Rythme d'attente tant qu'aucune image n'est decodable. */
 const POLL_MS = 250;
 /** Au-dela, la copie proxifiee ne repondra pas : pas de mesure, pas de
@@ -520,13 +520,11 @@ const RUNWAY_TIMEOUT_MS = 45_000;
    c'est surtout au retour sur un episode que l'attente se voyait.
    Un seul enregistrement, plafonne, plutot qu'une cle par fichier — pour ne pas
    laisser grossir sans fin le stockage du visiteur. */
-/* `:v2` depuis que le fondu au BLANC compte lui aussi comme une image vide :
-   les fichiers deja mesures sont memorises "vrai" chez ceux qui les ont
-   ouverts, et ce verdict-la ne s'invalide ni par un TTL ni par un deploiement.
-   L'ancien enregistrement est efface a la premiere ecriture plutot que laisse
-   a trainer dans le stockage du visiteur. */
-const MEMO_KEY = "as:firstframe:v2";
-const MEMO_KEY_LEGACY = "as:firstframe";
+/* `:v3` (29/12/2026) : seul un noir entier compte comme vide, et une lecture
+   faite avant toute peinture ne compte plus. Les verdicts d'avant sont faux et
+   ne s'invalident pas seuls ; leurs enregistrements sont effaces a l'ecriture. */
+const MEMO_KEY = "as:firstframe:v3";
+const MEMO_KEYS_LEGACY = ["as:firstframe", "as:firstframe:v2"];
 const MEMO_MAX = 300;
 /** Le volume garde (0…1) ; sans choix du visiteur, PLAYER_DEFAULT_VOLUME
  *  (0,5 depuis le 17/12/2026 — Vidstack partait a 1). */
@@ -558,14 +556,11 @@ const memoWrite = (path: string, lit: boolean) => {
     for (const old of keys.slice(0, Math.max(0, keys.length - MEMO_MAX)))
       delete all[old];
     localStorage.setItem(MEMO_KEY, JSON.stringify(all));
-    localStorage.removeItem(MEMO_KEY_LEGACY);
+    for (const k of MEMO_KEYS_LEGACY) localStorage.removeItem(k);
   } catch {
     /* stockage refuse (navigation privee, quota) — on mesurera a nouveau. */
   }
 };
-
-/** Ce qui est A L'ECRAN avant la lecture, donc ce que la lumiere projette. */
-type Ecran = "noir" | "image" | "vignette" | "video";
 
 function LiveAmbient({
   playerRef,
@@ -3002,33 +2997,20 @@ export default function UniversalPlayer({
      que le premier. C'est pour ceux-la que la vignette existe. Mais quand la
      premiere frame est une vraie image, la recouvrir cache au spectateur ce
      qu'il s'apprete a regarder.
-     La regle est celle-la et pas une autre : premiere frame vide → la vignette
-     de l'episode ; premiere frame qui montre quelque chose → elle reste, telle
-     quelle. On ne va PAS chercher plus loin dans le fichier une image qui
-     ferait l'affaire.
-     Mesure : la premiere frame reduite a 16x9, sa luminance moyenne et son
-     amplitude — voir `frameLooksReal`.
+     La regle (Luc, 29/12/2026) : la vignette si, et seulement si, la premiere
+     frame est TOUTE NOIRE ; sinon elle reste, telle quelle. On ne va PAS
+     chercher plus loin dans le fichier une image qui ferait l'affaire.
+     Le juge est `lisImage` (lib/watch/premiereImage), la decision d'affichage
+     `useOuverture` (lib/watch/ouverture) : elle ne revient jamais en arriere.
 
      QUATRE etats, mais UN SEUL pose la vignette : `false`. `true` et `null`
      (mesure impossible) montrent la video ; `undefined` (la mesure court) est
-     du noir, comme l'attente. Voir `ecran` : la vignette n'apparait que sur un
-     fait etabli, jamais sur une ignorance.
+     du noir, comme l'attente.
 
-     UN SEUL passage a `false`, et jamais avant d'en etre sur. C'est le point
-     dur : une vignette posee puis retiree est le defaut le plus visible de
-     tous, et c'est ce que produisait toute mesure prise trop tot — `readyState
-     >= 2` dit qu'une image est decodable, pas qu'elle est peinte. D'ou
-     `confirm` : deux lectures noires separees de CONFIRM_MS, et seulement
-     alors la vignette. Une lecture claire, elle, tranche du premier coup —
-     il n'y a rien a masquer, donc rien a risquer.
-
-     Mesure du 29/08/2026, qui valide ce reglage : sur trois fichiers sans
-     rapport (One Piece 3 en HLS, Frieren 2, One Piece 5 en MP4 sibnet), trois
-     lectures espacees de 300 ms rendent la MEME valeur, identique a celle
-     relevee apres un `play()` puis un retour a `currentTime = 0` — donc sur une
-     frame certainement presentee. Les valeurs : 0 / 250,7 / 0,85 de luminance
-     moyenne pour 0 / 4 / 0 d'amplitude. Ces episodes ouvrent reellement sur un
-     fondu ; le verdict `false` est juste, et la vignette ne couvre rien. */
+     Jamais `false` avant d'en etre sur : `readyState >= 2` dit qu'une image est
+     decodable, pas qu'elle est peinte, et une image pas peinte se lit
+     TRANSPARENTE, donc a zero comme du noir. `lisImage` la reconnait, et un
+     vrai noir demande deux lectures separees de CONFIRME_NOIR_MS. */
   const [firstFrameLit, setFirstFrameLit] = useState<boolean | null | undefined>(
     undefined,
   );
@@ -3141,7 +3123,7 @@ export default function UniversalPlayer({
 
        noir     → l'attente. Rien a montrer : la video n'a pas encore d'image,
                   ou la mesure de sa premiere frame court encore.
-       vignette → la premiere frame est PROUVEE vide. C'est le seul cas ou elle
+       vignette → la premiere frame est PROUVEE toute noire. C'est le seul cas ou elle
                   sert, et son role d'origine.
        video    → tout le reste.
 
@@ -3149,6 +3131,7 @@ export default function UniversalPlayer({
      toujours, la vignette ne s'en va jamais une fois posee, la video est
      terminale. Aucun calque ne peut revenir apres etre parti.
 
+     La regle des passages est dans lib/watch/ouverture.
      Le noir couvre aussi la mesure, alors que la video a deja une image :
      cette image est justement le fondu qu'on ne veut pas montrer, et la
      decouvrir pour la recouvrir 300 ms plus tard etait le defaut precedent.
@@ -3185,8 +3168,6 @@ export default function UniversalPlayer({
       quitte(false);
     };
   }, [imageCle, aniListId, episodeNumber]);
-  // Ouverture vide, lecture manuelle : la vignette, et sans attendre la mesure.
-  const imageVide = image?.lit === false && !autoplay;
   const [peinte, setPeinte] = useState(false);
   useEffect(() => {
     if (!image || peinte || !playerElState) return;
@@ -3227,17 +3208,14 @@ export default function UniversalPlayer({
     };
   }, [image, peinte, playerElState]);
 
-  const ecran: Ecran = imageVide
-    ? "vignette"
-    : image && !peinte
-      ? "image"
-      : image
-        ? "video"
-        : !videoAUneImage || firstFrameLit === undefined
-          ? "noir"
-          : firstFrameLit === false
-            ? "vignette"
-            : "video";
+  // Une seule decision par ouverture, sans retour (lib/watch/ouverture).
+  const ecran = useOuverture({
+    prepare: image ? image.lit : undefined,
+    peinte,
+    videoAUneImage,
+    verdict: firstFrameLit,
+    autoplay: !!autoplay,
+  });
 
   /* Chemin 1 — le flux est illisible d'avance (`noCors`).
      La question part DES QUE l'adresse du flux est connue : ni le lecteur ni sa
@@ -3304,10 +3282,18 @@ export default function UniversalPlayer({
       setFirstFrameLit(verdict);
     };
     v.addEventListener("loadeddata", () => {
-      if (dead || settled) return;
-      // `loadeddata` dit qu'une image est decodee ; on lui laisse le temps
-      // d'exister avant de la lire, comme sur le lecteur lui-meme.
-      at(CONFIRM_MS, () => stop(frameLooksReal(v)));
+      let noire = false;
+      const lis = () => {
+        if (dead || settled) return;
+        const lu = lisImage(v);
+        if (lu === "image") return stop(true);
+        if (lu === "illisible") return stop(null);
+        if (lu === "noire" && noire) return stop(false);
+        // Rien de peint, ou un premier noir : on relit.
+        noire = lu === "noire";
+        at(CONFIRME_NOIR_MS, lis);
+      };
+      lis();
     });
     v.addEventListener("error", () => stop(null));
     at(PROBE_TIMEOUT_MS, () => stop(null));
@@ -3326,7 +3312,7 @@ export default function UniversalPlayer({
   /* Chemin 2 — le flux est lisible : on lit sa premiere image directement.
      Rien a decider avant qu'une image existe, d'ou l'attente ; et un canvas
      teinte ici (un flux non signale `noCors` mais servi sans en-tete) n'a pas
-     de copie a interroger, donc pas de verdict — voir `frameStats`. */
+     de copie a interroger, donc pas de verdict — voir `lisImage`. */
   useEffect(() => {
     if (blindProbeSrc) return; // la sonde ci-dessus tranche pour ce flux
     setFirstFrameLit(undefined);
@@ -3343,40 +3329,36 @@ export default function UniversalPlayer({
       settled = true;
       setFirstFrameLit(verdict);
     };
-    const depart = Date.now();
+    let sansPeinture = 0;
+    let noire = false;
     const look = () => {
       const video = el.querySelector("video") as HTMLVideoElement | null;
-      // Rien a decider tant qu'aucune image n'est decodable.
-      if (!video || video.readyState < 2 || !video.videoWidth) {
-        /* Mais on n'attend pas indefiniment. Cette boucle n'avait AUCUNE
-           echeance, la ou la sonde aveugle en a une (PROBE_TIMEOUT_MS) : un
-           flux dont aucun segment n'arrive laisse donc `firstFrameLit` a
-           `undefined` pour toujours, et dans cet etat le voile reste noir ET la
-           vignette reste masquee. Resultat vu le 29/08/2026 sur dev : un bouton
-           play sur un rectangle noir, alors que l'image de l'episode etait la,
-           chargee, prete a couvrir l'attente. (Cote spectateur : les manifestes
-           HLS arrivaient, aucun `seg-*.ts` ne partait, `readyState` restait a 0
-           pendant que le temps avancait.)
-           Passe le delai, le verdict est « vide » et non « indecidable » : c'est
-           le seul des deux qui MONTRE la vignette. Elle repartira d'elle-meme au
-           premier play, sur le `data-started` du lecteur, comme sur un fondu au
-           noir ordinaire. */
-        if (Date.now() - depart > PROBE_TIMEOUT_MS) return settle(false);
-        return at(POLL_MS, look);
-      }
+      /* Rien a decider tant qu'aucune image n'est decodable, si long que ce
+         soit : passe 8 s, on concluait « vide » sans avoir rien vu, et la
+         vignette couvrait ensuite une vraie image (retire le 29/12/2026). Le
+         changement de lecteur en panne se decide ailleurs. */
+      if (!video || video.readyState < 2 || !video.videoWidth) return at(POLL_MS, look);
       // Une lecture commencee, ou une position choisie par le spectateur :
       // ce qu'il regarde n'a pas a etre recouvert.
       if (!video.paused || video.played.length > 0 || video.currentTime > 0.01)
         return settle(true);
-      const value = frameLooksReal(video);
-      if (value === null) return settle(null);
-      if (value) return settle(true);
-      // Vide (noir ou blanc) — mais pas encore la vignette : une seconde lecture
-      // doit dire la meme chose. Voir le commentaire du bloc.
-      at(CONFIRM_MS, () => {
-        if (!video.paused || video.played.length > 0) return settle(true);
-        settle(frameLooksReal(video));
-      });
+      // Pixels interdits par l'hote : aucune mesure a attendre.
+      if (blindStream?.noCors) return settle(null);
+      const lu = lisImage(video);
+      if (lu === "image") return settle(true);
+      if (lu === "illisible") return settle(null);
+      if (lu === "rien") {
+        /* Decodee mais pas peinte. Sous notre calque noir elle peut ne jamais
+           l'etre : passe le delai, on montre la video, pas la vignette. */
+        noire = false;
+        if (!sansPeinture) sansPeinture = Date.now();
+        else if (Date.now() - sansPeinture > SANS_PEINTURE_MS) return settle(null);
+        return at(100, look);
+      }
+      // Noire — mais une seconde lecture doit dire la meme chose.
+      if (noire) return settle(false);
+      noire = true;
+      at(CONFIRME_NOIR_MS, look);
     };
     look();
     return () => {
@@ -7325,7 +7307,7 @@ export default function UniversalPlayer({
     <div
       className={`relative h-full w-full${
         isFullscreen ? " aniscroll-player-fs" : ""
-      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (imageVide && !videoAUneImage) ? " as-image-couvre" : ""}`}
+      }${party?.amPlaybackBlocked ? " w2g-playback-blocked" : ""}${ecran === "image" || (ecran === "vignette" && !videoAUneImage) ? " as-image-couvre" : ""}`}
       /* `--as-ratio` : la forme de l'image, pour que les commandes du plein ecran
          s'arretent a ses bords (styles/mobile.css). */
       style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
@@ -7370,7 +7352,9 @@ export default function UniversalPlayer({
         // Applied to the hls.js instance via provider-change (HLS only).
         onProviderChange={onProviderChange}
         onProviderSetup={onProviderSetup}
-        poster={poster}
+        /* Pas de `poster` : Vidstack le pose sur le <video> des que les
+           commandes natives d'iOS sont la, et la vignette passait alors devant
+           la premiere image. La notre est plus bas (`as-poster`). */
         load="eager"
         /* `preload` n'etait pas pose, donc « metadata » : sur un MP4 progressif
            (sibnet), le navigateur s'arretait apres l'entete et n'allait pas
@@ -7487,7 +7471,7 @@ export default function UniversalPlayer({
               />
             </div>
           )}
-          {image && !imageVide && <PremiereImage image={image} off={peinte} />}
+          {image && ecran !== "vignette" && <PremiereImage image={image} off={ecran !== "image"} />}
           {subtitleTracks.map((t, i) => (
             <Track
               key={t.src}
@@ -7861,7 +7845,7 @@ export default function UniversalPlayer({
         autoplay={autoplay}
         menuOpen={vdsMenuOpen}
         inParty={!!party}
-        couvert={ecran === "image" || (imageVide && !videoAUneImage)}
+        couvert={ecran === "image" || (ecran === "vignette" && !videoAUneImage)}
         onGesture={() => {
           partyGestureRef.current = true;
         }}

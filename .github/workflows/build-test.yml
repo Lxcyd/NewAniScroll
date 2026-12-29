@@ -86,6 +86,9 @@ jobs:
       - name: Ce que la cloche signale
         run: npx --yes tsx tools/checks/check-notifs.ts
 
+      - name: Ouverture du lecteur (premiere image ou vignette)
+        run: npx --yes tsx tools/checks/check-ouverture.ts
+
       - name: L'envoi des rappels d'episode (lib/notifications/envoiRappels.ts)
         run: npx --yes tsx tools/checks/check-rappels.ts && npx --yes tsx tools/checks/check-alertes.ts && node tools/checks/check-sw.mjs
 

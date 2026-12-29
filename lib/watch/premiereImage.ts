@@ -22,7 +22,7 @@ export type PremiereImage = {
   canvas: HTMLCanvasElement;
   /** Position dans l'episode, en secondes. */
   pos: number;
-  /** `false` : image vide (fondu au noir ou au blanc). `null` : pixels
+  /** `false` : image toute noire. `null` : pixels
       illisibles (CDN sans CORS, anizone) — affichable, pas mesurable. */
   lit: boolean | null;
 };
@@ -49,73 +49,66 @@ export function abandonneImage(): void {
   enCours?.fin();
 }
 
-/* ── L'image montre-t-elle quelque chose ? ────────────────────────────────
-   Deplace depuis UniversalPlayer, qui mesure la meme chose sur son <video>. */
+/* ── L'image est-elle toute noire ? ───────────────────────────────────────
+   Un seul juge pour la fiche, le lecteur et la sonde (29/12/2026, Luc : la
+   vignette « si et seulement si c'est que du noir »). Avant, une MOYENNE sous 12
+   suffisait : un titre blanc sur fond noir passait pour du noir, et une image
+   blanche aussi comptait comme vide. */
 
-/** Luminance moyenne (0-255) sous laquelle une frame est tenue pour noire.
- *  Assez haut pour couvrir un noir "sale" d'encodage, assez bas pour qu'un
- *  plan de nuit reste une image. */
-const BLACK_FRAME = 12;
-/** Et le meme seuil par le haut : certains encodages ouvrent sur un fondu au
- *  BLANC, qui ne cache pas moins qu'un fondu au noir.
- *  Le blanc demande une precaution que le noir n'exige pas. Un plan tres
- *  lumineux — neige, ciel d'ete, page blanche — monte facilement a 200 de
- *  moyenne, alors qu'un vrai plan de nuit descend rarement sous 12 : le seuil
- *  seul suffit d'un cote et pas de l'autre. On exige donc en plus que l'image
- *  soit PLATE — un fondu au blanc n'a aucun relief, un ciel en a toujours un
- *  peu. */
-const WHITE_FRAME = 243;
-/** Ecart max-min de luminance au-dela duquel une frame claire a du relief, donc
- *  du contenu. Mesure sur les 144 echantillons du 16x9. */
-const FLAT_FRAME = 10;
+/** Luminance (0-255) sous laquelle un point est tenu pour noir : de quoi
+ *  couvrir le noir imparfait d'un encodage. TOUS les points doivent y etre. */
+const POINT_NOIR = 24;
+const LARGEUR = 64;
+const HAUTEUR = 36;
 
-/** Luminance moyenne et amplitude de l'image courante, reduite a 16x9, Rec.709.
- *  `null` = canvas teinte : le flux ne repond pas d'en-tete CORS et ses pixels
- *  sont illisibles. Le DESSIN passe, c'est la RELECTURE qui est interdite, et
- *  il n'y a aucun contournement cote element. */
-const frameStats = (
-  source: HTMLVideoElement | HTMLCanvasElement,
-): { moyenne: number; amplitude: number } | null => {
+/** `rien` : l'element n'a encore RIEN peint. Le dessin est alors transparent,
+ *  donc a zero partout ; pris pour du noir, il posait la vignette avant la
+ *  premiere image (trace du 29/12/2026, anizone). Il faut relire plus tard.
+ *  `illisible` : flux sans en-tete CORS, la relecture est interdite. */
+export type Lecture = "noire" | "image" | "illisible" | "rien";
+
+/** Le verdict sur des pixels RGBA. */
+export function jugePixels(data: ArrayLike<number>): "noire" | "image" | "rien" {
+  let image = false;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 255) return "rien";
+    if (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722 > POINT_NOIR) image = true;
+  }
+  return image ? "image" : "noire";
+}
+
+export function lisImage(source: HTMLVideoElement | HTMLCanvasElement): Lecture {
   try {
     const canvas = document.createElement("canvas");
-    canvas.width = 16;
-    canvas.height = 9;
+    canvas.width = LARGEUR;
+    canvas.height = HAUTEUR;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(source, 0, 0, 16, 9);
-    const { data } = ctx.getImageData(0, 0, 16, 9);
-    let sum = 0;
-    let min = 255;
-    let max = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const l = data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-      sum += l;
-      if (l < min) min = l;
-      if (l > max) max = l;
-    }
-    return { moyenne: sum / (data.length / 4), amplitude: max - min };
+    if (!ctx) return "illisible";
+    ctx.drawImage(source, 0, 0, LARGEUR, HAUTEUR);
+    return jugePixels(ctx.getImageData(0, 0, LARGEUR, HAUTEUR).data);
   } catch {
-    return null;
+    return "illisible";
   }
-};
+}
 
-/** La premiere image montre-t-elle quelque chose ? `null` = illisible, on ne
- *  tranche pas. Un fondu au noir comme un fondu au blanc repondent `false` :
- *  dans les deux cas il n'y a rien a voir, et c'est la vignette de l'episode
- *  qui prend la place. */
-export const frameLooksReal = (source: HTMLVideoElement | HTMLCanvasElement): boolean | null => {
-  const s = frameStats(source);
-  if (!s) return null;
-  if (s.moyenne <= BLACK_FRAME) return false;
-  if (s.moyenne >= WHITE_FRAME && s.amplitude <= FLAT_FRAME) return false;
-  return true;
-};
+/** Une lecture noire en demande une seconde, plus tard, qui dise la meme chose. */
+export const CONFIRME_NOIR_MS = 300;
+const noireDepuis = new WeakMap<HTMLVideoElement, number>();
 
-/** Copie l'image courante d'un <video> deja place a `pos`. */
-export function retiensImage(cle: string, pos: number, v: HTMLVideoElement): void {
+/** Copie l'image courante d'un <video> deja place a `pos`. `false` : rien de
+    peint, ou un noir a confirmer — rappeler un peu plus tard. `sur` : la video
+    a deja ete vue a l'ecran, un noir n'a pas a etre confirme. */
+export function retiensImage(cle: string, pos: number, v: HTMLVideoElement, sur = false): boolean {
   const w = v.videoWidth;
   const h = v.videoHeight;
-  if (!w || !h) return;
+  if (!w || !h) return false;
+  const lu = lisImage(v);
+  if (lu === "rien") return false;
+  if (lu === "noire" && !sur) {
+    const depuis = noireDepuis.get(v);
+    if (!depuis) noireDepuis.set(v, Date.now());
+    if (!depuis || Date.now() - depuis < CONFIRME_NOIR_MS) return false;
+  }
   const k = Math.min(1, 1920 / w);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * k);
@@ -123,19 +116,22 @@ export function retiensImage(cle: string, pos: number, v: HTMLVideoElement): voi
   try {
     canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
   } catch {
-    return;
+    return false;
   }
-  range(cle, pos, canvas);
+  return range(cle, pos, canvas);
 }
 
-function range(cle: string, pos: number, canvas: HTMLCanvasElement): void {
+function range(cle: string, pos: number, canvas: HTMLCanvasElement): boolean {
+  const lu = lisImage(canvas);
+  if (lu === "rien") return false;
   magasin.delete(cle);
-  magasin.set(cle, { canvas, pos, lit: frameLooksReal(canvas), quand: Date.now() });
+  magasin.set(cle, { canvas, pos, lit: lu === "illisible" ? null : lu === "image", quand: Date.now() });
   for (const k2 of magasin.keys()) {
     if (magasin.size <= MAX) break;
     magasin.delete(k2);
   }
   window.dispatchEvent(new Event(IMAGE_EVENT));
+  return true;
 }
 
 /** Une image vient d'etre rangee : la page de lecture relit la sienne. */
@@ -151,7 +147,7 @@ export const IMAGE_SESSION = "aniscroll:image";
 
 export function gardeImageQuittee(cle: string, pos: number, v: HTMLVideoElement, recharge: boolean): void {
   if (v.readyState < 2 || v.seeking || !v.videoWidth || !memePosition(v.currentTime, pos)) return;
-  retiensImage(cle, pos, v);
+  retiensImage(cle, pos, v, true);
   if (!recharge) return;
   try {
     const e = premiereImage(cle, pos);
@@ -230,7 +226,6 @@ export async function prepareImage(cle: string, playlist: string, pos: number): 
     if (v.readyState < 2 || v.seeking || !v.videoWidth || Math.abs(v.currentTime - pos) > 1) return;
     // `readyState` dit « decodable », pas « peinte » : un tour de plus.
     if (!vu++) return;
-    retiensImage(cle, pos, v);
-    moi.fin();
+    if (retiensImage(cle, pos, v)) moi.fin();
   }, 80);
 }

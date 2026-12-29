@@ -6,6 +6,21 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 29/12/2026 (2) - La vignette passait avant la première image
+
+- Luc : hors lecture automatique, on voyait la vignette, puis la première image. Règle : la première image, ou la vignette si
+  cette image est toute noire, jamais l'une puis l'autre.
+- **Cause, vue à la trace** (Tamon ép. 1, AniZone) : `readyState >= 2` dit « décodable », pas « peinte ». Avant la peinture,
+  `drawImage` ne dessine rien ; le canvas reste **transparent**, se lit 0/0/0 et passait pour du noir. La vignette se posait 150 ms
+  après l'arrivée, sur une vidéo dont personne n'avait vu l'image.
+- Le même `drawImage` devient illisible (canvas teinté) une fois l'image peinte : sur un flux sans CORS, « noir » voulait donc
+  toujours dire « pas encore peint ».
+- `lisImage` rend `rien` dans ce cas et on relit. Un noir demande deux lectures à 300 ms, aussi pour l'image préparée par la fiche.
+- Aussi corrigé : noir jugé point par point et non sur une moyenne (un titre sur fond noir comptait comme noir) ; plus de verdict
+  « vide » après 8 s sans image ; le blanc n'est plus couvert (remplace la règle du 29/08) ; `as:firstframe:v3`.
+- `lib/watch/ouverture.ts` : une décision par montage, sans retour. `check-ouverture.ts` essaie tous les ordres.
+- Banc : `tools/browser-check/ouverture-trace.mjs`. **Limite** : AniZone reste illisible, une ouverture noire y reste noire.
+
 ## 29/12/2026 - Génériques : seulement nos mesures, AniSkip et Anime-Skip retirés
 
 - Luc : « Passer l'intro » à 0:47 sur AniZone (SnK ép. 1), l'intro est à 2:04. C'était AniSkip, pris quand nous n'avions rien.
