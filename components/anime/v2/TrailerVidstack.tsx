@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { ICONES_LECTEUR } from "@/components/watch/primary/icones";
+import Plafond from "@/components/watch/primary/Plafond";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
 import TouchChrome from "@/components/watch/primary/TouchChrome";
@@ -109,6 +110,7 @@ export default function TrailerVidstack({
       onEnded={() => onPlaying(false)}
     >
       <MediaProvider />
+      <Plafond playerRef={own} aveugle />
       <StoryboardLayout
         icons={ICONES_LECTEUR}
         {...(touch ? { smallLayoutWhen: false } : {})}

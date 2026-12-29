@@ -1623,7 +1623,7 @@ body[data-fiche-tabs] {
   }
 }
 /* Pendant un saut, rien que lui (lib/player/usePlayerGestures.ts, `seTait`). */
-.as-touch-player[data-saut] :is(.vds-controls, .as-tc, .as-tc button, .vds-buffering-indicator) {
+.as-touch-player[data-saut] :is(.vds-controls, .as-plafond, .as-tc, .as-tc button, .vds-buffering-indicator) {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -2953,7 +2953,7 @@ body[data-fiche-tabs] {
   height: 100%;
 }
 /* Le titre est ecrit juste dessous, et les commandes sont celles de la carte du PC. */
-.as-apercu-image :is(.as-trailer-titre, .vds-controls, .as-tc, .vds-buffering-indicator) {
+.as-apercu-image :is(.as-trailer-titre, .vds-controls, .as-plafond, .as-tc, .vds-buffering-indicator) {
   display: none !important;
 }
 .as-apercu-image > img {

@@ -6,6 +6,20 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 - Le plafond de lumière, derrière les commandes
+
+- Luc a choisi parmi 20 propositions : l'image baisse un peu derrière les icônes, seulement là où elle est claire. Sa limite : pas
+  plus haut que juste au-dessus de la barre de progression, sans ligne nette.
+- `Plafond.tsx` : la bande basse de l'image, copiée en 64 x 12 points, mise en gris, retournée, puis **multipliée** avec la vidéo.
+  Sous 44 % de clarté on multiplie par 1. La vidéo est dessinée, jamais lue : AniZone aussi. Rien ne tourne commandes cachées.
+- Hauteur : la barre est mesurée, le fondu finit 28 px au-dessus (20 sur un petit lecteur), soit 92 px au PC, plein écran compris.
+- **Pièges** : Chrome n'applique pas `mix-blend-mode` au résultat d'un `backdrop-filter` (tout devenait blanc de nuit) ; dans
+  `.vds-controls`, l'opacité du parent casse le mélange ; sans déborder le clair sur le sombre, un personnage sombre a un halo.
+- Bande-annonce : YouTube ne se copie pas, un gris neutre dans la même bande. `darken` y virait le ciel bleu au vert.
+- Mesuré : scène de nuit identique au pixel près, rien au-dessus de la bande, 4 niveaux par ligne au plus dans le fondu, même nombre
+  d'images avec et sans (PC, et téléphone ralenti quatre fois). Safari et iPhone non essayés.
+- Icônes de Luc : réglages, image dans l'image, plein écran et sa sortie. La lueur grise des commandes du bas est retirée.
+
 ## 29/12/2026 (5) - Une image par chapitre dans le menu Chapitres, sur tous les lecteurs
 
 - Luc : comme AniZone (qui a sa planche), partout, sans ralentir la vidéo et sans cases vides à l'ouverture.

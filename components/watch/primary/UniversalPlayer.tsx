@@ -126,6 +126,7 @@ import {
 import { diag, diagSession } from "@/lib/diag";
 import { AmbilightEngine } from "./ambilightEngine";
 import AmbiantBandes from "./AmbiantBandes";
+import Plafond from "./Plafond";
 import AmbiantLeger from "./AmbiantLeger";
 import { useOuverture, type Ecran } from "@/lib/watch/ouverture";
 import { cadreOuVignette } from "@/lib/watch/cadreOuVignette";
@@ -7499,6 +7500,7 @@ export default function UniversalPlayer({
         {ambientOn && auDoigt && isFullscreen && (
           <AmbiantBandes playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
         )}
+        <Plafond playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}

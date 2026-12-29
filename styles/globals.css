@@ -632,7 +632,7 @@ a {
   background-image: none;
 }
 /* Aucun contour, aucune ombre sur la barre, et jamais d'icone qui change de couleur (Luc,
-   29/12/2026). Blanc, avec une lueur large et tres legere. */
+   29/12/2026) : c'est l'image qui baisse derriere elles (`.as-plafond`). */
 .as-ligne-ic {
   width: 22px;
   height: 22px;
@@ -644,12 +644,45 @@ a {
   height: 18px;
   flex-shrink: 0;
 }
-.vds-player :is(.vds-controls .vds-button > .vds-icon, .as-tc-jump > svg) {
+/* Au doigt, les boutons du centre sont trop haut pour le plafond : une lueur large et legere. */
+.vds-player .as-tc-jump > svg {
   filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.38)) drop-shadow(0 0 9px rgb(0 0 0 / 0.4));
 }
 .vds-player .vds-controls :is(.vds-time-group, .vds-chapter-title) {
   color: #fff;
-  text-shadow: 0 0 4px rgb(0 0 0 / 0.5), 0 0 10px rgb(0 0 0 / 0.5);
+}
+/* Le plafond de lumiere (components/watch/primary/Plafond.tsx, qui pose la hauteur et `--as-plein`,
+   la partie basse a pleine force). Le fondu est arrondi a ses deux bouts : aucune ligne visible. */
+.as-plafond {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  --as-fondu: calc(100% - var(--as-plein, 40px));
+  --as-degrade: linear-gradient(
+    to top,
+    #000 var(--as-plein, 40px),
+    rgb(0 0 0 / 0.9) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.2),
+    rgb(0 0 0 / 0.65) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.4),
+    rgb(0 0 0 / 0.35) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.6),
+    rgb(0 0 0 / 0.1) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.8),
+    transparent
+  );
+  -webkit-mask-image: var(--as-degrade);
+  mask-image: var(--as-degrade);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease-out, visibility 0.2s linear;
+}
+[data-controls] > .as-plafond {
+  opacity: 1;
+  visibility: visible;
+}
+.as-plafond-aveugle {
+  background: rgb(150 150 150);
 }
 
 /* The player's own box paints nothing.
