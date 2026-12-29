@@ -20,7 +20,9 @@ const PORT = Number(process.env.CDP_PORT || 9371);
 const profil = mkdtempSync(join(tmpdir(), "aniscroll-chap-"));
 const chrome = spawn(process.env.CHROME_PATH || "/usr/bin/google-chrome-stable", ["--headless=new",
   `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check",
-  "--mute-audio", "--window-size=1600,900", "--autoplay-policy=no-user-gesture-required",
+  "--mute-audio", "--window-size=1600,900",
+  // GPU=1 : la vraie carte graphique. Sans elle, Chrome saute la moitie des images de lui-meme.
+  ...(process.env.GPU ? ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=gl", "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"] : []), "--autoplay-policy=no-user-gesture-required",
   "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"],
   { stdio: "ignore" });
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));

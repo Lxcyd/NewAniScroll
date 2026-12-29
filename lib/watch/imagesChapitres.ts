@@ -122,6 +122,26 @@ async function sousGarde<T>(
   }
 }
 
+/**
+ * La lecture saute-t-elle PLUS d'images que d'habitude ? Sans carte graphique elle en saute
+ * deja la moitie toute seule (mesure sur dev, 30/12/2026) : on compare a l'etat d'avant.
+ */
+function suisPertes(lecture: () => HTMLVideoElement | null) {
+  const lit = () => {
+    const q = lecture()?.getVideoPlaybackQuality?.();
+    return { p: q?.droppedVideoFrames ?? 0, n: q?.totalVideoFrames ?? 0 };
+  };
+  const debut = lit();
+  const habituel = debut.n > 24 ? debut.p / debut.n : 0;
+  let avant = debut;
+  return () => {
+    const q = lit(), n = q.n - avant.n, p = q.p - avant.p;
+    if (n < 12) return false;
+    avant = q;
+    return p / n > habituel + 0.15;
+  };
+}
+
 const repos = () =>
   new Promise<void>((r) => {
     const w = window as any;
@@ -487,7 +507,7 @@ export async function imagesChapitres(o: {
     const atelier = ouvreAtelier();
     if (!atelier) return null;
     const prises = new Map<string, Blob>();
-    let perdues = lecture()?.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0;
+    const souffre = suisPertes(lecture);
     const une = async (debut: number): Promise<boolean> => {
       const fin = debuts.find((t) => t > debut) ?? duree;
       let la = vise(video.liste, debut, fin, APRES_S, video.leger);
@@ -497,10 +517,7 @@ export async function imagesChapitres(o: {
         await dors(REPRISES[essai].pause);
         await attendReserve(lecture, signal);
         const { r, coupe } = await sousGarde(lecture, signal, (s) => prend(Hls, atelier.w, la!, video, entier ? Infinity : REPRISES[essai].part, faute, s));
-        // La lecture saute des images : on la laisse respirer.
-        const n = lecture()?.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0;
-        if (n - perdues > 5) await dors(5000);
-        perdues = n;
+        if (souffre()) await dors(5000); // on la laisse respirer
         if (r === "court" && !entier) {
           entier = true;
           continue;
