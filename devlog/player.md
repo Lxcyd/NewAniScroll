@@ -6,6 +6,19 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 29/12/2026 (5) - Une image par chapitre dans le menu Chapitres, sur tous les lecteurs
+
+- Luc : comme AniZone (qui a sa planche), partout, sans ralentir la vidéo et sans cases vides à l'ouverture.
+- `lib/watch/imagesChapitres.ts`, branché dans `StoryboardLayout`. Attend 10 s d'avance, puis prend l'image 1 s après le début du
+  chapitre (plus loin si c'est noir). **Toutes ou aucune**, et jamais pendant que le menu est ouvert.
+- **Un morceau de vidéo entier pèse 4 à 10 Mo.** Première version : 10 à 32 s d'attente, rien sur Frembed. Maintenant la liste des
+  morceaux vient de l'hls.js du lecteur, on coupe le téléchargement dès que l'image y est, et une mini-liste d'un seul morceau
+  (`blob:`) la décode. Un morceau chiffré est lu en entier : coupé, il ne se déchiffre pas.
+- Mesuré sur dev (Frieren ép. 1, Chrome sans carte graphique), après le lancement : Megaplay 2,4 à 5,6 s, Frembed 4,4 à 4,8 s,
+  Ansembed 6,3 s, Vidmoly 8,9 s ; aucune coupure. Banc : `tools/browser-check/chapitres-images.mjs`.
+- Pas sur iPhone et iPad (pas essayé : une deuxième vidéo peut y couper la lecture), ni en économie de données.
+- Barre blanche dans les menus du lecteur : `scrollbar-width: thin` de Vidstack éteignait notre habillage (`scrollbar.css`).
+
 ## 29/12/2026 (4) - Anciennes icônes remises, plus de passage au noir
 
 - Luc : les anciens dessins étaient plus jolis (sous-titres, Chromecast, réglages, image dans l'image, chapitres). Il garde les

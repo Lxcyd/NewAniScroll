@@ -189,6 +189,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-29 — **Une image par chapitre dans le menu Chapitres, sur tous les lecteurs** : début du morceau seulement, toutes ou aucune → [player](player.md)
 - 2026-12-29 — **Anciennes icônes du lecteur remises** (sauf lecture, suivant, volume), plus de passage au noir → [player](player.md)
 - 2026-12-29 — **Icônes du lecteur arrondies, blanches ou noires selon l'image**, ni bordure ni ombre → [player](player.md)
 - 2026-12-26 (4) — **Pause en quittant l'onglet** (réglage), plus de glissement pour avancer au doigt

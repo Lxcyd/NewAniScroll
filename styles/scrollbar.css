@@ -90,6 +90,14 @@ body {
     scrollbar-gutter: stable;
   }
 }
+/* Vidstack pose `scrollbar-width: thin` sur ses menus : Chrome ignore alors l'habillage
+   ci-dessus et dessine la barre blanche du systeme (menu Chapitres, 29/12/2026). */
+@supports selector(::-webkit-scrollbar) {
+  .vds-menu-items {
+    scrollbar-width: auto;
+  }
+}
+
 /* Firefox ne connait que ceci. Pose partout, `scrollbar-width` eteindrait l'habillage ci-dessus. */
 @supports not selector(::-webkit-scrollbar) {
   * {

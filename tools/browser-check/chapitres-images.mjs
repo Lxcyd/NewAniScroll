@@ -69,8 +69,10 @@ while (Date.now() < limite) {
 }
 await dors(2500);
 e = { ...e, ...(await evalue(`window.__chap`)) };
-// Premiere visite : la fenetre des langues est devant.
+// Premiere visite : la fenetre des langues est devant, puis celle des nouveautes.
 await evalue(`[...document.querySelectorAll("button")].find((b) => /Save my preferences|Enregistrer mes pr/i.test(b.textContent))?.click()`);
+await dors(1200);
+for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
 await dors(700);
 const souris = async (x, y, clic) => {
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
