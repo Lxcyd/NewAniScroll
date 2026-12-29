@@ -14,6 +14,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **Heure et chapitre** : 16 px au lieu de 14 (18 en plein écran, 14 au doigt). La pastille est dessinée : le « • » de la police a ses
   propres marges. Mesuré : 11 px de chaque côté, du trait du chiffre au trait de la lettre. Le « / » est centré aussi.
 - Volume à 0,88.
+- **Plafond de lumière** : sur une image très claire, on devinait où il finit. Fondu de 103 px au lieu de 56 (il finit 58 px au-dessus
+  de la barre, mais le dernier tiers fait moins de 15 % de l'effet), courbe sans à-coup aux deux bouts.
 
 ## 30/12/2026 (2) - Barre toute rouge à 0:00, menus seuls à l'écran, cinq icônes de Luc
 

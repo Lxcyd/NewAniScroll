@@ -23,11 +23,12 @@ import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
 const RESTE = 0.53;
 /** De combien la suite remonte : a 0,84 tout ce qui est sous 44 % de clarte est intact. */
 const PENTE = 0.84;
-/** Ce que le fondu depasse au-dessus de la barre, en px. */
-const DESSUS = 28;
-/** Et d'ou il part, sous la barre : au ras du haut des icones. Long, il ne se voit pas. */
-const FONDU_SOUS = 28;
-const DESSUS_PETIT = 20;
+/** Ce que le fondu depasse au-dessus de la barre, en px. Le dernier tiers ne se voit pas (moins de
+ *  15 % de l'effet) : il est la pour qu'on ne devine pas ou ca s'arrete. */
+const DESSUS = 58;
+/** Et d'ou il part, sous la barre : au milieu des icones, dont le haut garde 95 % de l'effet. */
+const FONDU_SOUS = 45;
+const DESSUS_PETIT = 34;
 const L = 64;
 const H = 12;
 const COPIE_H = 36;

@@ -691,7 +691,8 @@ a {
   display: none;
 }
 /* Le plafond de lumiere (components/watch/primary/Plafond.tsx, qui pose la hauteur et `--as-plein`,
-   la partie basse a pleine force). Le fondu est arrondi a ses deux bouts : aucune ligne visible. */
+   la partie basse a pleine force). Le fondu part et finit sans a-coup (6t5 - 15t4 + 10t3) : avec cinq paliers et
+   56 px, on devinait la fin sur une image tres claire (Luc, 30/12/2026). */
 .as-plafond {
   position: absolute;
   inset: auto 0 0;
@@ -704,10 +705,17 @@ a {
   --as-degrade: linear-gradient(
     to top,
     #000 var(--as-plein, 40px),
-    rgb(0 0 0 / 0.9) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.2),
-    rgb(0 0 0 / 0.65) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.4),
-    rgb(0 0 0 / 0.35) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.6),
-    rgb(0 0 0 / 0.1) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.8),
+    rgb(0 0 0 / 0.995) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.083),
+    rgb(0 0 0 / 0.965) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.167),
+    rgb(0 0 0 / 0.896) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.250),
+    rgb(0 0 0 / 0.790) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.333),
+    rgb(0 0 0 / 0.653) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.417),
+    rgb(0 0 0 / 0.500) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.500),
+    rgb(0 0 0 / 0.347) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.583),
+    rgb(0 0 0 / 0.210) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.667),
+    rgb(0 0 0 / 0.104) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.750),
+    rgb(0 0 0 / 0.035) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.833),
+    rgb(0 0 0 / 0.005) calc(var(--as-plein, 40px) + var(--as-fondu) * 0.917),
     transparent
   );
   -webkit-mask-image: var(--as-degrade);
