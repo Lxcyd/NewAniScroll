@@ -265,7 +265,14 @@ async function chromeALaMain(log) {
       async ({ url, method, headers, body }) => {
         // `same-origin` : les cookies (cf_clearance) pour anizone.to, aucun
         // pour le CDN, dont le CORS refuse une requete avec identifiants.
-        const r = await fetch(url, { method, headers, body, credentials: "same-origin" });
+        const stop = new AbortController();
+        const r = await fetch(url, { method, headers, body, credentials: "same-origin", signal: stop.signal });
+        // Un corps enorme ne traverse pas la page : core.mjs l'ecarte sur sa taille annoncee.
+        if (Number(r.headers.get("content-length")) > 20 * 1024 * 1024) {
+          const h = [...r.headers];
+          stop.abort();
+          return { s: r.status, h, t: "" };
+        }
         return { s: r.status, h: [...r.headers], t: await r.text() };
       },
       { url: String(url), method: init.method || "GET", headers, body: init.body ?? undefined },

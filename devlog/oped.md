@@ -13,6 +13,7 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **`lot.py`** : `--max-mesures`, nouveautes d'abord, anciens 403 repris tout de suite avec `--hosts anizone`.
 - **Liste du lot refaite chaque jour** (`oped-base.yml` `neuf`), et non plus le lundi seulement : 140 856 lignes Turso par passage.
 - **Essai** (run 52576972782) : 3 sorties Tor differentes, 11 episodes sur 11 aux memes bornes que le PC, aucun refus, 22 Mo et 1 min 15 par episode sur la machine la plus lente. A cette vitesse, un passage a 167 mesures par machine prend 3 h 30 sur 5 h 20.
+- **Eizouken 11** arretait Chrome et le PC (600 Mo) a chaque passage : ses deux .ass anglais font 290 Mo piece. `capture` ecarte maintenant un sous-titre de plus de 2 Mo sur sa taille annoncee, sans le lire ; `transport.mjs` coupe de meme au-dela de 20 Mo dans la page.
 - **Piste ecartee** : mesurer 3 episodes par anime et deduire le reste par `memeDuree.ts` ne tient que pour 34 animes sur 228 (242 episodes sur 4 875).
 
 ## 2026-12-29 (2) — AniZone : le catalogue sur le PC, les nouveautes sur GitHub
