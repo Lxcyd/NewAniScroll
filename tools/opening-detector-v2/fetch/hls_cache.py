@@ -189,15 +189,29 @@ class _HTTPStatus(Exception):
         self.code, self.retry_after = code, retry_after
 
 
+# GitHub seulement : AniZone lu par un vrai Chrome (fetch/anizone_relais.mjs).
+_RELAIS = os.environ.get("OPED_ANIZONE_RELAIS", "")
+_ANIZONE = re.compile(r"(^|\.)(anizone\.to|[a-z0-9]+-cdn\.xyz)$")
+RELAIS_TIMEOUT_S = 180.0  # un changement de sortie Tor prend une minute
+
+
+def _par_relais(url: str) -> str:
+    if not _RELAIS or not _ANIZONE.search(urllib.parse.urlsplit(url).hostname or ""):
+        return url
+    return f"{_RELAIS}/?u={urllib.parse.quote(url, safe='')}"
+
+
 def _get(url: str, headers: dict) -> bytes:
+    direct, url = url, _par_relais(url)
+    attente = FETCH_TIMEOUT_S if url == direct else RELAIS_TIMEOUT_S
     if _pool is None:
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=FETCH_TIMEOUT_S) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=attente) as r:
                 return r.read()
         except urllib.error.HTTPError as exc:
             raise _HTTPStatus(exc.code, exc.headers.get("Retry-After")) from None
     r = _pool.request("GET", url, headers=headers, preload_content=False,
-                      timeout=urllib3.Timeout(connect=CONNECT_TIMEOUT_S, read=FETCH_TIMEOUT_S),
+                      timeout=urllib3.Timeout(connect=CONNECT_TIMEOUT_S, read=attente),
                       retries=urllib3.util.Retry(total=None, connect=0, read=0, status=0, other=0, redirect=5,
                                                  raise_on_status=False),
                       # Une reponse coupee avant sa fin doit ECHOUER : urllib3 1.26

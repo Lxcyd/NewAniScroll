@@ -27,6 +27,9 @@
 # Sans archive son (pas de disque H: ici) : rejouer une regle = retelecharger.
 # anizone : adresses lues dans anizone_ep (Turso, rangees par anizone-seed),
 # anizone.to n'est jamais appele d'ici (test anti-robot de Cloudflare).
+# AniZone refuse GitHub (403) : les 12 tranches le laissent. Le catalogue entier
+# est mesure par le PC de Luc ; le job `anizone` ne fait que les NOUVEAUTES, par un
+# vrai Chrome qui sort par Tor (fetch/anizone_relais.mjs, 29/12/2026).
 #
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (les memes qu'anizone-seed).
 
@@ -169,6 +172,7 @@ jobs:
       TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
       TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
       OPED_ANIZONE_BASE_SEULE: "1"
+      OPED_LAISSE: anizone # job `anizone` ci-dessous
     steps:
       - name: code (branche oped-lot)
         uses: actions/checkout@v4
@@ -273,6 +277,90 @@ jobs:
             bilan-${{ matrix.k }}.json
             lot-${{ matrix.k }}.log
           retention-days: 14
+
+  anizone:
+    needs: [partage, lot]
+    if: ${{ !cancelled() && needs.partage.result == 'success' && needs.partage.outputs.minutes != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    continue-on-error: true
+    env:
+      OPED_DIRECT: "1"
+      OPED_TMP: /tmp/oped
+      PYTHONUNBUFFERED: "1"
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      OPED_ANIZONE_BASE_SEULE: "1"
+      OPED_ANIZONE_RELAIS: http://127.0.0.1:8765
+      OPED_HLS_WORKERS: "4"
+      OPED_HLS_PER_DOMAIN: "4"
+      # Au-dela, ce ne sont plus des nouveautes : c'est au PC de le faire.
+      RESTE_MAX: "400"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: oped-lot
+          path: code
+          sparse-checkout: |
+            tools/opening-detector-v2
+            tools/anime-sama
+            lib
+      - uses: actions/checkout@v4
+        with:
+          ref: oped-data
+          path: data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r code/tools/opening-detector-v2/requirements.txt cryptography
+      - name: reste-t-il peu de chose ?
+        id: r
+        working-directory: code/tools/opening-detector-v2
+        run: |
+          n=$(python -m eval.reste_anizone "$GITHUB_WORKSPACE/data/catalogue.json" "$GITHUB_WORKSPACE/data/catalogue")
+          echo "AniZone : $n episodes-langues a mesurer (GitHub en prend au plus $RESTE_MAX)" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$n" -gt 0 ] && [ "$n" -le "$RESTE_MAX" ] && echo "oui=1" >> "$GITHUB_OUTPUT" || true
+      - uses: actions/setup-node@v4
+        if: steps.r.outputs.oui
+        with:
+          node-version: 22
+      - name: Chrome, Tor, ffmpeg
+        if: steps.r.outputs.oui
+        run: |
+          mkdir -p /tmp/az && cd /tmp/az && npm init -y > /dev/null && npm install --silent playwright-core@^1.50
+          echo "PLAYWRIGHT_CORE=/tmp/az/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
+          npm i --prefix "$GITHUB_WORKSPACE/code/tools/opening-detector-v2/bridge" --no-save --no-package-lock --silent @libsql/client
+          for i in 1 2 3; do
+            sudo timeout 240 apt-get update -qq && sudo timeout 240 apt-get install -y -qq ffmpeg xvfb tor > /dev/null && break
+            sleep 20
+          done
+          sudo systemctl start tor
+      - name: mesure
+        if: steps.r.outputs.oui
+        working-directory: code/tools/opening-detector-v2
+        run: |
+          xvfb-run -a -s "-screen 0 1366x768x24" node fetch/anizone_relais.mjs > /tmp/relais.log 2>&1 &
+          for i in $(seq 1 5); do curl -s --max-time 150 http://127.0.0.1:8765/ | grep -q pret && break; sleep 5; done
+          set +e
+          python lot.py --anime-list "$GITHUB_WORKSPACE/data/catalogue.json" --out "$GITHUB_WORKSPACE/data/catalogue" \
+            --hosts anizone --no-archive --no-canary --sans-pause --compact --workers 2 --max-minutes 75 > /tmp/lot.log 2>&1
+          echo "code de sortie : $?"
+          grep -E 'ep[0-9]+ |\[refus\]|fini|!!' /tmp/lot.log | tail -40
+          pkill -TERM -f anizone_relais.mjs || true; sleep 3; tail -20 /tmp/relais.log
+      - name: ecrire les resultats
+        if: ${{ !cancelled() && steps.r.outputs.oui }}
+        working-directory: data
+        run: |
+          git config user.name "oped-lot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalogue/*.jsonl
+          git diff --cached --quiet && { echo "rien de nouveau"; exit 0; }
+          git commit -q -m "lot OP/ED : nouveautes AniZone (run ${{ github.run_id }})"
+          for i in 1 2 3 4 5 6; do
+            git pull -q --rebase origin oped-data && git push -q origin HEAD:oped-data && exit 0
+            sleep $((i * 7))
+          done
+          echo "::error::push impossible"; exit 1
 
   alerte:
     needs: [partage, lot]

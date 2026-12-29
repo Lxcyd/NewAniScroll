@@ -821,7 +821,8 @@ class Lot:
         self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
         self.refs_ko: set[int] = set()
         self.refus_suite = 0
-        self.refuses: set[str] = set()
+        # OPED_LAISSE : lecteurs qu'une autre machine fait (AniZone : job `anizone`).
+        self.refuses: set[str] = {h for h in os.environ.get("OPED_LAISSE", "").split(",") if h}
         self.choisis: set[tuple] | None = None  # --echantillon
         self.temoins: dict[str, tuple] = {}  # lecteur -> (fiche, saison, ep) deja reussi
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None

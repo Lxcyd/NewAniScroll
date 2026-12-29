@@ -164,6 +164,25 @@ def test_anizone_refuse_github_puis_le_pc_mesure():
     assert all("detect_error" not in r["per_host"]["anizone"] and "megaplay" in r["per_host"] for r in recs.values())
 
 
+def test_github_laisse_anizone_au_job_dedie():
+    """OPED_LAISSE : les 12 tranches ne demandent jamais AniZone, et finissent."""
+    import os
+    from eval.reste_anizone import compte
+    d, liste = neuf(), [anime(1, 3)]
+    liste[0]["anizone"] = "abcd"
+    os.environ["OPED_LAISSE"] = "anizone"
+    try:
+        l, recs = lance(d, liste, lambda h, m, e: None)
+    finally:
+        del os.environ["OPED_LAISSE"]
+    assert l.appels and not [h for h, _, _ in l.appels if h == "anizone"], l.appels
+    (d / "vide").mkdir()
+    try:
+        assert compte(liste, d / "vide") == 3
+    finally:
+        lot.HOSTS_SEULS[:] = []
+
+
 def test_echantillon_trois_episodes_repartis():
     d, liste = neuf(), [anime(1, 12, fr=False)]
     lance(d, liste, lambda h, m, e: None)
