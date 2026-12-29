@@ -1,0 +1,38 @@
+# Verification de tools/opening-detector-v2/soustitres.py contre les vraies mesures
+# d'AniZone. N'ecrit rien. Part a chaque changement de l'outil ou de ce fichier.
+name: "[OP/ED] soustitres (verification)"
+on:
+  push:
+    branches: [oped-lot]
+    paths: [".github/workflows/oped-soustitres.yml", "tools/opening-detector-v2/soustitres.py", "tools/opening-detector-v2/bridge/soustitres.mjs"]
+permissions:
+  contents: read
+jobs:
+  verifie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3]
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      OPED_BACKUPS: ""
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - uses: actions/checkout@v4
+        with: { ref: oped-data, path: data }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          npm i --prefix code/tools/opening-detector-v2/bridge --no-save --no-package-lock --silent @libsql/client
+          pip install -q -r code/tools/opening-detector-v2/requirements.txt cryptography
+      - working-directory: code/tools/opening-detector-v2
+        run: |
+          python -m eval.test_soustitres
+          python soustitres.py --anime-list "$GITHUB_WORKSPACE/data/catalogue.json" --out "$GITHUB_WORKSPACE/data/catalogue" \
+            --tranche "${{ matrix.k }}/4" --verifie 250 --max-minutes 25
