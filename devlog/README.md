@@ -77,7 +77,7 @@ construit depuis `git log --since=<derniere release>`.
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
-| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 51 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
+| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 52 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
@@ -189,6 +189,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-29 — **Icônes du lecteur arrondies, blanches ou noires selon l'image**, ni bordure ni ombre → [player](player.md)
 - 2026-12-26 (4) — **Pause en quittant l'onglet** (réglage), plus de glissement pour avancer au doigt
 - 2026-12-29 — **La vignette passait avant la première image** : une vidéo pas encore peinte se lit transparente, prise pour du noir ; une seule décision par ouverture (`lib/watch/ouverture.ts`)
 - 2026-12-28 — **anime-sama : un anime en plusieurs dossiers** (`as_suite`) : One Piece, D.Gray-man, JoJo ; 42 pages voir-anime reliées à la main → [player](player.md)

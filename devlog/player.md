@@ -6,6 +6,22 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 29/12/2026 (3) - Icônes arrondies, qui passent au noir sur une image claire
+
+- Luc : arrondir les icônes, plus de bordure noire autour, plus d'assombrissement de la barre. Son choix : blanches, noires
+  d'elles-mêmes sur une image claire, sans ombre ni fond.
+- **À la souris, aucun pixel n'est lu** : l'icône est un masque dans un calque `backdrop-filter: blur(40px) grayscale(1)
+  brightness(.74) contrast(120) invert(1)`. Vaut donc aussi pour AniZone et la bande-annonce. Le flou de 40 px donne une seule
+  couleur par icône (à 8 px, une icône à cheval sur deux zones était coupée en deux).
+- **Piège** : une opacité, un filtre ou un masque sur un PARENT, et le calque ne voit plus la vidéo. Le fondu des commandes est
+  porté par chaque élément (`@property --as-vu`).
+- Heure et chapitre : un masque ne sait pas découper du texte, `encre.tsx` le recopie dans un `<clipPath>`.
+- **Au doigt** : pas de `backdrop-filter` ; clarté mesurée sur 16 x 9 points, 2 fois par seconde, commandes affichées. Pixels interdits
+  (AniZone) : blanc avec une lueur diffuse. Safari sur Mac aussi, faute de pouvoir l'essayer.
+- Une seule famille d'icônes (Material Rounded) : barre, menus, sauts, bande-annonce.
+- Mesuré : 240 images sur 240 avec et sans l'effet, sans carte graphique. **Playwright ne photographie pas `backdrop-filter` dans
+  Firefox** : icônes absentes sur la photo, présentes à l'écran (vérifié sous Xvfb).
+
 ## 29/12/2026 (2) - La vignette passait avant la première image
 
 - Luc : hors lecture automatique, on voyait la vignette, puis la première image. Règle : la première image, ou la vignette si

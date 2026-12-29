@@ -627,20 +627,93 @@ a {
 }
 
 /* Aucun voile sur la video quand les commandes s'affichent (28/12/2026, Luc) : le degrade de Vidstack
-   est coupe, au PC comme au doigt, et ce sont les commandes qui portent une ombre. */
+   est coupe, au PC comme au doigt. */
 .vds-player .vds-controls[data-visible] {
   background-image: none;
 }
-.vds-player .vds-controls .vds-button svg,
-.vds-player .as-tc button > svg {
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8)) drop-shadow(0 0 5px rgb(0 0 0 / 0.45));
+/* L'ENCRE DES COMMANDES (29/12/2026, Luc : ni bordure noire autour des icones, ni ombre autour de
+   la barre). Elles sont blanches, et noires quand l'image derriere est claire.
+   Partout d'abord : blanc, avec une lueur large et tres legere, sans contour. */
+.as-ligne-ic {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.as-ligne-chevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.vds-player {
+  --as-lueur: drop-shadow(0 0 3px rgb(0 0 0 / 0.38)) drop-shadow(0 0 9px rgb(0 0 0 / 0.4));
+}
+.vds-player :is(.vds-controls .vds-button > .vds-icon, .as-tc-jump > svg) {
+  filter: var(--as-lueur);
 }
 .vds-player .vds-controls :is(.vds-time-group, .vds-chapter-title) {
   color: #fff;
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.8), 0 1px 6px rgb(0 0 0 / 0.5);
+  text-shadow: 0 0 4px rgb(0 0 0 / 0.5), 0 0 10px rgb(0 0 0 / 0.5);
 }
-.vds-player .vds-controls .vds-slider-track {
-  box-shadow: 0 0 4px rgb(0 0 0 / 0.45);
+/* A LA SOURIS : chaque icone est une decoupe dans un calque qui regarde l'image derriere lui et la
+   rend en blanc ou en noir. Le navigateur compose, personne ne lit de pixels : cela vaut aussi pour
+   AniZone et la bande-annonce, dont la video est illisible. Le grand flou donne UNE clarte par
+   icone ; `brightness` place le seuil (noir a partir de 68 % de clarte).
+   UNE OPACITE, UN FILTRE OU UN MASQUE SUR UN PARENT, et le calque ne voit plus la video : le fondu
+   des commandes est donc porte par chaque element (`--as-vu`), jamais par `.vds-controls`. */
+@property --as-vu {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+/* `hanging-punctuation` : Safari seul le connait. Jamais essaye la-bas, et un echec y rendrait les
+   boutons invisibles : il garde le blanc et la lueur. */
+@supports (backdrop-filter: blur(1px)) and (mask-size: contain) and (not (hanging-punctuation: first)) {
+  @media (hover: hover) and (pointer: fine) {
+    .vds-player:not(.as-touch-player) {
+      --as-lueur: none;
+      --as-encre: blur(40px) grayscale(1) brightness(0.74) contrast(120) invert(1);
+    }
+    .vds-player:not(.as-touch-player) .vds-controls {
+      --as-vu: 0;
+      opacity: 1;
+      transition: --as-vu 0.2s ease-out, visibility 0.2s linear;
+    }
+    .vds-player:not(.as-touch-player) .vds-controls[data-visible] {
+      --as-vu: 1;
+    }
+    .vds-player:not(.as-touch-player) .vds-controls .vds-button > .vds-icon,
+    .vds-player:not(.as-touch-player) .vds-controls :is(.vds-time, .vds-time-divider, .vds-chapter-title, .vds-slider-chapter),
+    .vds-player:not(.as-touch-player) .vds-controls .vds-volume-slider .vds-slider-track {
+      opacity: var(--as-vu);
+    }
+    .vds-player:not(.as-touch-player) .vds-controls .vds-button > .as-ic {
+      border-radius: 0;
+      -webkit-mask: var(--as-decoupe) center / contain no-repeat;
+      mask: var(--as-decoupe) center / contain no-repeat;
+      backdrop-filter: var(--as-encre);
+    }
+    .vds-player:not(.as-touch-player) .vds-controls .vds-button > .as-ic > path {
+      fill: transparent;
+    }
+    /* Le texte est decoupe par un <clipPath> (components/watch/primary/encre.tsx) ; le vrai reste la,
+       transparent, pour la place et les lecteurs d'ecran. Au survol de l'heure, il redevient rose. */
+    .vds-player:not(.as-touch-player) .vds-controls [data-encre] {
+      --color: transparent;
+      color: transparent;
+      text-shadow: none;
+      clip-path: var(--as-decoupe);
+      backdrop-filter: var(--as-encre);
+    }
+    /* Ce qui n'est pas encore lu : meme encre, transparente. */
+    .vds-player:not(.as-touch-player) .vds-controls :is(.vds-slider-chapter, .vds-volume-slider .vds-slider-track:not(.vds-slider-track-fill)) {
+      background-color: transparent;
+      backdrop-filter: var(--as-encre) opacity(0.28);
+    }
+    .vds-player:not(.as-touch-player) .vds-controls .vds-slider-chapter .vds-slider-track:not(.vds-slider-track-fill, .vds-slider-progress) {
+      background-color: transparent;
+    }
+  }
 }
 
 /* The player's own box paints nothing.

@@ -9,7 +9,8 @@ import {
 } from "@vidstack/react";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
-import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
+import { ICONES_LECTEUR } from "@/components/watch/primary/materialRounded";
+import { EncreLecteur } from "@/components/watch/primary/encre";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
 import TouchChrome from "@/components/watch/primary/TouchChrome";
@@ -110,7 +111,7 @@ export default function TrailerVidstack({
     >
       <MediaProvider />
       <StoryboardLayout
-        icons={defaultLayoutIcons}
+        icons={ICONES_LECTEUR}
         {...(touch ? { smallLayoutWhen: false } : {})}
         translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
       />
@@ -118,6 +119,7 @@ export default function TrailerVidstack({
       <div className="as-trailer-titre" aria-hidden>
         <span>{title}</span>
       </div>
+      <EncreLecteur />
       {touch && <TouchChrome playerRef={own} />}
       <AmbientMenuItem />
       <VolumePartage />
@@ -222,7 +224,7 @@ function AmbientMenuItem() {
       enabled={on}
       onToggle={setAmbientLights}
       // Material "lightbulb_outline", comme la page de lecture.
-      iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
+      icon="light"
     />,
     host,
   );

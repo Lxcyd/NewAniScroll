@@ -21,7 +21,8 @@ import {
   type MediaPlayerInstance,
   type MediaProviderChangeEvent,
 } from "@vidstack/react";
-import { defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
+import { ICONES_LECTEUR, IconeBarre, Rounded, type RoundedName } from "./materialRounded";
+import { EncreLecteur } from "./encre";
 import HoverPreview from "./HoverPreview";
 import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
 import SubtitleSettings from "./SubtitleSettings";
@@ -819,9 +820,7 @@ function CustomControls({
         className={ICON_BTN_CLS}
         style={ICON_BTN_STYLE}
       >
-        <svg viewBox="0 0 24 24" fill="currentColor" className="vds-icon">
-          <path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z" />
-        </svg>
+        <IconeBarre name="download" />
       </a>}
 
       {hasSubtitles && (
@@ -834,9 +833,7 @@ function CustomControls({
           className={ICON_BTN_CLS}
           style={ICON_BTN_STYLE}
         >
-          <svg viewBox="0 0 24 24" fill="currentColor" className="vds-icon">
-            <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-9 11H6v-2h5v2zm7 0h-5v-2h5v2zm0-4H6V9h12v2z" />
-          </svg>
+          <IconeBarre name="subtitles" />
         </button>
       )}
 
@@ -854,9 +851,7 @@ function CustomControls({
               : "rgb(var(--media-controls-color, 240 240 240))",
           }}
         >
-          <svg viewBox="0 0 24 24" fill="currentColor" className="vds-icon">
-            <path d="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm18-7H5v1.63c3.96 1.28 7.09 4.41 8.37 8.37H19V7zM1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11zm20-7H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
-          </svg>
+          <IconeBarre name="cast" rose={castConnected} />
         </button>
       )}
     </>
@@ -892,10 +887,7 @@ function NextEpisodeButton({
       className={ICON_BTN_CLS}
       style={ICON_BTN_STYLE}
     >
-      {/* Material "skip_next". */}
-      <svg viewBox="0 0 24 24" fill="currentColor" className="vds-icon">
-        <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-      </svg>
+      <IconeBarre name="next" />
     </button>
   );
 }
@@ -917,14 +909,7 @@ function FullscreenToggle({ active }: { active: boolean }) {
       className={ICON_BTN_CLS}
       style={ICON_BTN_STYLE}
     >
-      {/* Material "fullscreen" / "fullscreen_exit". */}
-      <svg viewBox="0 0 24 24" fill="currentColor" className="vds-icon">
-        {active ? (
-          <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
-        ) : (
-          <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
-        )}
-      </svg>
+      <IconeBarre name={active ? "fullscreenExit" : "fullscreen"} />
     </button>
   );
 }
@@ -1084,9 +1069,7 @@ function SubtitleMenu({
             leave();
           }}
           icon={
-            <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 14, height: 14 }}>
-              <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
-            </svg>
+            <Rounded name="settings" className="h-4 w-4 flex-none" />
           }
         />
       </div>
@@ -1311,9 +1294,7 @@ function SubMenuRow({
         {icon ? (
           icon
         ) : selected ? (
-          <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 14, height: 14 }}>
-            <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-          </svg>
+          <Rounded name="check" className="h-4 w-4 flex-none" />
         ) : null}
       </span>
       <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
@@ -1328,26 +1309,20 @@ function SubMenuRow({
 // is required.
 function SettingsActionRow({
   label,
-  iconPath,
+  icon,
   href,
   downloadFilename,
   onClick,
 }: {
   label: string;
-  iconPath: string;
+  icon: RoundedName;
   href?: string;
   downloadFilename?: string;
   onClick?: () => void;
 }) {
   const content = (
     <>
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        style={{ width: 22, height: 22, marginRight: 6, flexShrink: 0 }}
-      >
-        <path d={iconPath} />
-      </svg>
+      <Rounded name={icon} className="as-ligne-ic" />
       <span style={{ flex: 1 }}>{label}</span>
     </>
   );
@@ -1409,7 +1384,7 @@ function SettingsSubmenuRow({
   hint,
   toggle,
   onOpen,
-  iconPath,
+  icon,
 }: {
   label: string;
   hint?: string;
@@ -1417,7 +1392,7 @@ function SettingsSubmenuRow({
    *  row still opens the sub-panel. */
   toggle?: { enabled: boolean; onToggle: (next: boolean) => void; label: string };
   onOpen: () => void;
-  iconPath: string;
+  icon: RoundedName;
 }) {
   return (
     <div
@@ -1436,13 +1411,7 @@ function SettingsSubmenuRow({
       className="vds-menu-button as-menu-row"
       style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none" }}
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        style={{ width: 22, height: 22, marginRight: 6, flexShrink: 0 }}
-      >
-        <path d={iconPath} />
-      </svg>
+      <Rounded name={icon} className="as-ligne-ic" />
       <span style={{ flex: 1 }}>{label}</span>
       {hint && (
         <span style={{ opacity: 0.6, marginRight: 4, fontSize: "0.92em" }}>{hint}</span>
@@ -1472,9 +1441,7 @@ function SettingsSubmenuRow({
         </span>
       )}
       {/* chevron-right */}
-      <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 18, height: 18, flexShrink: 0 }}>
-        <path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z" />
-      </svg>
+      <Rounded name="chevronRight" className="as-ligne-chevron" />
     </div>
   );
 }
@@ -1506,9 +1473,7 @@ function SettingsSubmenuHeader({ label, onBack }: { label: string; onBack: () =>
       }}
     >
       {/* chevron-left */}
-      <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 22, height: 22, marginRight: 6, flexShrink: 0 }}>
-        <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
-      </svg>
+      <Rounded name="chevronLeft" className="as-ligne-ic" />
       <span style={{ flex: 1 }}>{label}</span>
     </div>
   );
@@ -1527,7 +1492,7 @@ function SettingsSliderRow({
   unit = "",
   disabled = false,
   onChange,
-  iconPath,
+  icon,
 }: {
   label: string;
   value: number;
@@ -1536,7 +1501,7 @@ function SettingsSliderRow({
   unit?: string;
   disabled?: boolean;
   onChange: (next: number) => void;
-  iconPath: string;
+  icon: RoundedName;
 }) {
   return (
     <div
@@ -1552,13 +1517,7 @@ function SettingsSliderRow({
         opacity: disabled ? 0.45 : 1,
       }}
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        style={{ width: 22, height: 22, marginRight: 6, flexShrink: 0 }}
-      >
-        <path d={iconPath} />
-      </svg>
+      <Rounded name={icon} className="as-ligne-ic" />
       <span style={{ flexShrink: 0 }}>{label}</span>
       <Curseur min={min} max={max} value={value} disabled={disabled} label={label} onChange={onChange} className="mx-2.5 flex-1" />
       <span
@@ -7268,8 +7227,7 @@ export default function UniversalPlayer({
         setAutomationOpen(false);
         setAmbientOpen(true);
       }}
-      // Material "lightbulb_outline" icon.
-      iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
+      icon="light"
     />
   );
   // Langue audio des flux lus en natif (anizone) : Chrome n'expose pas les
@@ -7315,8 +7273,7 @@ export default function UniversalPlayer({
           setAutomationOpen(false);
           setAudioOpen(true);
         }}
-        // Material "record_voice_over".
-        iconPath="M9 13c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0-6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm0 8c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm-6 4c.22-.72 3.31-2 6-2 2.7 0 5.8 1.29 6 2H3zM15.08 7.05c.84 1.18.84 2.71 0 3.89l1.68 1.69c2.02-2.02 2.02-5.07 0-7.27l-1.68 1.69zM20.07 2l-1.63 1.63c2.77 3.02 2.77 7.56 0 10.74L20.07 16c3.9-3.89 3.91-9.95 0-14z"
+        icon="voice"
       />
     ) : null;
   // Automation toggles (autoplay, auto-skip intro/outro, auto next episode),
@@ -7328,8 +7285,7 @@ export default function UniversalPlayer({
         setAmbientOpen(false);
         setAutomationOpen(true);
       }}
-      // Material "fast_forward" icon.
-      iconPath="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"
+      icon="forward"
     />
   );
 
@@ -7547,10 +7503,11 @@ export default function UniversalPlayer({
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
-          icons={defaultLayoutIcons}
+          icons={ICONES_LECTEUR}
           {...(isTouch ? { smallLayoutWhen: false } : {})}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
         />
+        <EncreLecteur />
         {isTouch && (
           <TouchChrome
             playerRef={playerRef}
@@ -7634,7 +7591,7 @@ export default function UniversalPlayer({
                 label={a.name}
                 enabled={a.language === nativeLang}
                 onToggle={() => choisirAudio(a.language)}
-                iconPath="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"
+                icon="music"
               />
             ))}
           </>
@@ -7656,8 +7613,7 @@ export default function UniversalPlayer({
               label={t("player.autoplay")}
               enabled={ctxAutoplay}
               onToggle={setAutoPlayCtx}
-              // Material "play_arrow" icon.
-              iconPath="M8 5v14l11-7z"
+              icon="play"
             />
             <SettingsToggleRow
               label={t("player.autoSkipIntro")}
@@ -7681,8 +7637,7 @@ export default function UniversalPlayer({
               label={t("player.autoNextEpisode")}
               enabled={playerPrefs.autoNextEpisode}
               onToggle={(v) => setPlayerPrefs({ autoNextEpisode: v })}
-              // Material "skip_next" icon.
-              iconPath="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"
+              icon="next"
             />
           </>
         ) : moreOpen ? (
@@ -7692,39 +7647,35 @@ export default function UniversalPlayer({
                   <SettingsActionRow
                     label={t("player.pip")}
                     onClick={togglePip}
-                    iconPath="M19 7h-8v6h8V7zm-2 4h-4V9h4v2zm4-8H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16.01H3V4.98h18v14.03z"
+                    icon="pip"
                   />
                 )}
                 {castAvailable && (
                   <SettingsActionRow
                     label={castConnected ? t("player.casting") : t("player.cast")}
                     onClick={requestCast}
-                    iconPath="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm18-7H5v1.63c3.96 1.28 7.09 4.41 8.37 8.37H19V7zM1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11zm20-7H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"
+                    icon="cast"
                   />
                 )}
                 <SettingsActionRow
                   label={t("shortcuts.actions.toggleStats")}
                   onClick={() => runAction("toggleStats")}
-                  // Material "query_stats".
-                  iconPath="M19.88 18.47c.44-.7.7-1.51.7-2.39 0-2.49-2.01-4.5-4.5-4.5s-4.5 2.01-4.5 4.5 2.01 4.5 4.49 4.5c.88 0 1.7-.26 2.39-.7L21.58 23 23 21.58l-3.12-3.11zm-3.8.11c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zM3 13h3v8H3zm5-4h3v12H8zm5 .5h3v2.39c-1.15.25-2.17.84-2.96 1.66H13V9.5zM18 3h3v7.47c-.86-.6-1.88-.96-3-.96V3z"
+                  icon="stats"
                 />
                 <SettingsActionRow
                   label={t("shortcuts.actions.screenshot")}
                   onClick={() => runAction("screenshot")}
-                  // Material "photo_camera".
-                  iconPath="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
+                  icon="camera"
                 />
                 <SettingsActionRow
                   label={t("shortcuts.actions.copyTimestamp")}
                   onClick={() => runAction("copyTimestamp")}
-                  // Material "link".
-                  iconPath="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"
+                  icon="link"
                 />
                 <SettingsActionRow
                   label={t("shortcuts.actions.rotate")}
                   onClick={() => runAction("rotate")}
-                  // Material "rotate_right".
-                  iconPath="M15.55 5.55 11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42 1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"
+                  icon="rotate"
                 />
                 <SettingsActionRow
                   label={
@@ -7734,7 +7685,7 @@ export default function UniversalPlayer({
                   }
                   href={downloadUrl}
                   downloadFilename={`${safeName}.${ext}`}
-                  iconPath="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"
+                  icon="download"
                 />
           </>
         ) : ambientOpen ? (
@@ -7750,8 +7701,7 @@ export default function UniversalPlayer({
               label={t("player.ambientEnable")}
               enabled={ctxAmbient}
               onToggle={setAmbientCtx}
-              // Material "lightbulb_outline" icon.
-              iconPath="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"
+              icon="light"
             />
             <SettingsSliderRow
               label={t("player.ambientBlur")}
@@ -7761,8 +7711,7 @@ export default function UniversalPlayer({
               unit=" %"
               disabled={!ctxAmbient}
               onChange={setAmbientBlurCtx}
-              // Material "blur_on" icon.
-              iconPath="M6 13c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm-3 .5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zM6 5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm15 5.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zM14 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1zm0-3.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zm-11 10c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm7 7c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm0-17c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5zM10 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1zm0 5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm8 .5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0-4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm3 8.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zM14 17c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm0 3.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5zm-4-12c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0 8.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1zm4-4.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-4c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"
+              icon="blur"
             />
             {!touchUi && automationMenuRow}
           </>
@@ -7778,7 +7727,7 @@ export default function UniversalPlayer({
                   }
                   href={downloadUrl}
                   downloadFilename={`${safeName}.${ext}`}
-                  iconPath="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"
+                  icon="download"
                 />
                 {subMode === "soft" && subtitleTracks.length > 0 && (
                   <SettingsActionRow
@@ -7786,21 +7735,21 @@ export default function UniversalPlayer({
                     /* Au doigt, le menu se ferme d'abord (useTouchMenus) : ouvert
                        avant, le panneau prendrait pour lui l'Echap qui le ferme. */
                     onClick={touchUi ? () => window.setTimeout(openSubtitles, 0) : openSubtitles}
-                    iconPath="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-9 11H6v-2h5v2zm7 0h-5v-2h5v2zm0-4H6V9h12v2z"
+                    icon="subtitles"
                   />
                 )}
                 {castAvailable && (
                   <SettingsActionRow
                     label={castConnected ? t("player.casting") : t("player.cast")}
                     onClick={requestCast}
-                    iconPath="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm18-7H5v1.63c3.96 1.28 7.09 4.41 8.37 8.37H19V7zM1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11zm20-7H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"
+                    icon="cast"
                   />
                 )}
                 {pipSupported && (
                   <SettingsActionRow
                     label={t("player.pip")}
                     onClick={togglePip}
-                    iconPath="M19 7h-8v6h8V7zm-2 4h-4V9h4v2zm4-8H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16.01H3V4.98h18v14.03z"
+                    icon="pip"
                   />
                 )}
               </>
@@ -7813,7 +7762,7 @@ export default function UniversalPlayer({
                     /* Au doigt, le menu se ferme d'abord (useTouchMenus) : ouvert
                        avant, le panneau prendrait pour lui l'Echap qui le ferme. */
                     onClick={touchUi ? () => window.setTimeout(openSubtitles, 0) : openSubtitles}
-                    iconPath="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-9 11H6v-2h5v2zm7 0h-5v-2h5v2zm0-4H6V9h12v2z"
+                    icon="subtitles"
                   />
                 )}
               </>
@@ -7828,16 +7777,14 @@ export default function UniversalPlayer({
               <SettingsSubmenuRow
                 label={t("common.more")}
                 onOpen={() => setMoreOpen(true)}
-                // Material "more_horiz".
-                iconPath="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
+                icon="more"
               />
             ) : (
               /* Opens the visual keyboard shortcut editor overlay. */
               <SettingsActionRow
                 label={t("shortcuts.configure")}
                 onClick={() => setShortcutEditorOpen(true)}
-                // Material "keyboard" icon.
-                iconPath="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"
+                icon="keyboard"
               />
             )}
           </>

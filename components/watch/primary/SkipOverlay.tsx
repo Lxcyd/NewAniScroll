@@ -11,6 +11,7 @@ import { useRouter } from "next/router";
 // page can warm the cache without pulling this (dynamic) chunk into its
 // bundle. We reuse the same SKIP_MEMO here so a page-level prefetch is a
 // synchronous hit on remount.
+import { Rounded } from "./materialRounded";
 import { nettoieSkips } from "@/lib/watch/chapitres";
 import { SKIP_MEMO, skipMemoKey, prefetchSkips } from "@/lib/skip/prefetchSkips";
 import { useTranslation } from "react-i18next";
@@ -500,15 +501,7 @@ export default function SkipOverlay({
           style={btnStyle}
         >
           {t(SEGMENT_LABEL_KEY[active.type])}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M5 4l10 8-10 8V4zM19 5v14"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Rounded name="next" className="-mr-1 h-5 w-5" />
         </button>
       )}
       {showNext && (
@@ -522,15 +515,7 @@ export default function SkipOverlay({
           }}
         >
           {t("player.nextEpisodeBtn")}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M5 4l10 8-10 8V4zM19 5v14"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Rounded name="next" className="-mr-1 h-5 w-5" />
         </button>
       )}
     </div>

@@ -2,6 +2,7 @@
    UniversalPlayer (16/12/2026) pour que la bande-annonce de la fiche
    (TrailerVidstack) affiche la meme sans importer tout le lecteur. */
 import type React from "react";
+import { Rounded, type RoundedName } from "./materialRounded";
 
 // Generic toggle row that matches Vidstack's native menu item layout — same
 // icon size (22px), same spacing as Speed/Quality. Used for both Autoplay
@@ -10,16 +11,15 @@ export function SettingsToggleRow({
   label,
   enabled,
   onToggle,
-  iconPath,
+  icon,
   iconNode,
 }: {
   label: string;
   enabled: boolean;
   onToggle: (next: boolean) => void;
-  // Provide EITHER a single-path icon (`iconPath`) or a full SVG body
-  // (`iconNode`, for icons that need <rect>/<text>/multiple elements, e.g. the
-  // OP/ED badges). `iconNode` wins when both are set.
-  iconPath?: string;
+  // Une icone de la famille du lecteur (`icon`), ou un dessin complet
+  // (`iconNode` : les badges OP/ED), qui l'emporte.
+  icon?: RoundedName;
   iconNode?: React.ReactNode;
 }) {
   return (
@@ -52,13 +52,13 @@ export function SettingsToggleRow({
           --media-menu-item-icon-size: 22px with a 6px right margin; we
           use those exact numbers so the row chrome stays uniform with
           Speed / Quality. */}
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        style={{ width: 22, height: 22, marginRight: 6, flexShrink: 0 }}
-      >
-        {iconNode ?? <path d={iconPath} />}
-      </svg>
+      {iconNode ? (
+        <svg viewBox="0 0 24 24" fill="currentColor" className="as-ligne-ic">
+          {iconNode}
+        </svg>
+      ) : (
+        icon && <Rounded name={icon} className="as-ligne-ic" />
+      )}
       <span style={{ flex: 1 }}>{label}</span>
       <TogglePill enabled={enabled} />
     </div>
