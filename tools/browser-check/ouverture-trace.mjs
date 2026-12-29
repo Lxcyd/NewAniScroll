@@ -111,8 +111,8 @@ for (let i = 0; Date.now() - t0 < total; i++) {
   }
   await dors(400);
 }
-const r = await evalue(`({ ...window.__ouv, url: location.pathname + location.search })`);
-console.log("  page :", r?.url);
+const r = await evalue(`({ ...window.__ouv, url: location.pathname + location.search, neuf: window.__NEXT_DATA__?.buildId })`);
+console.log("  page :", r?.url, "· version", r?.neuf);
 console.log("  premiere image de la video :", JSON.stringify(r?.image));
 console.log("  lectures (moyenne/max) :", (r?.lectures || []).map(([ms, m]) => `${ms} ms ${m}`).join(" · "));
 for (const [ms, vu] of r?.suite || []) console.log(`  ${String(ms).padStart(6)} ms  ${vu}`);
