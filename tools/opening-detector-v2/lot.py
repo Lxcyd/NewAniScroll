@@ -94,6 +94,7 @@ ESSAIS_MAX = 4                # lancements rates avant d'abandonner un lecteur s
 ATTENTE = "attente: "         # donnee pas encore la (anizone_ep) : ni panne ni absence
 ATTENTE_JOURS = 3             # ... redemandee au plus tous les 3 jours
 BREAKER_PAUSE_S = (1800, 3600, 7200)
+SANS_ADRESSE = ("pas de flux pour cet episode", "lecteur impossible")
 REFUS_MAX = 5                 # --hosts : refus de suite avant l'arret complet
 MIN_FREE_BYTES = 10 * 1024 ** 3
 WORKER_DAILY_CAP = 5000
@@ -156,8 +157,23 @@ def read_anime(path: Path) -> dict:
             if not reussi(ph.get(h)):
                 ph.pop(h, None)
                 absent[h] = why
-        out[k] = {**r, "per_host": ph, "absent": absent, "at": max(r.get("at") or "", p.get("at") or "")}
+        # Date propre a ces lecteurs : `at` rajeunirait les absences des autres (cles_depuis).
+        dates = {**r.get("at_partiel", {}), **{h: p.get("at") or "" for h in (*p.get("per_host", {}), *p.get("absent", {}))}}
+        out[k] = {**r, "per_host": ph, "absent": absent, "at_partiel": dates}
     return out
+
+
+def vu_le(rec: dict | None, h: str) -> str:
+    return max((rec or {}).get("at") or "", ((rec or {}).get("at_partiel") or {}).get(h, ""))
+
+
+def jamais_cherche(season: dict, rec: dict | None, h: str) -> bool:
+    """Absence notee quand la fiche n'avait pas encore l'adresse de ce lecteur :
+    `cles_depuis` le date. Sans date, seul le PC (--hosts) rouvre : un vrai essai
+    d'anizone dit pourquoi il a echoue, « pas de flux » tout court = pas d'adresse."""
+    depuis = (season.get("cles_depuis") or {}).get(h)
+    return bool(depuis and vu_le(rec, h) < depuis) or \
+        h in HOSTS_SEULS and (rec or {}).get("absent", {}).get(h, "").startswith(SANS_ADRESSE)
 
 
 def reussi(e: dict | None) -> bool:
@@ -308,16 +324,13 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
         if e and "detect_error" not in e:
             continue
         if not e and h in absent:
-            # Absence notee avant que ce lecteur ait une adresse pour cette saison
-            # (`cles_depuis`, tools/oped/fusionne-liste.mjs) : jamais vraiment cherche.
-            depuis = (season.get("cles_depuis") or {}).get(h)
-            if depuis and (rec.get("at") or "") < depuis:
+            if jamais_cherche(season, rec, h):
                 out["todo"].append(h)
             continue
         why = (e or {}).get("detect_error", "")
         if why.startswith(ATTENTE):
             try:
-                age = dt.datetime.now() - dt.datetime.fromisoformat(rec.get("at") or "")
+                age = dt.datetime.now() - dt.datetime.fromisoformat(vu_le(rec, h))
             except ValueError:
                 age = dt.timedelta(days=999)
             out["todo" if abandons or age.days >= ATTENTE_JOURS else "attente"].append(h)
@@ -336,8 +349,8 @@ def normalise(entry: dict, season: dict, rec: dict | None) -> tuple[dict, dict]:
     ph = dict((rec or {}).get("per_host", {}))
     absent = dict((rec or {}).get("absent", {}))
     poss = hosts_of(entry, season)
-    for h, depuis in (season.get("cles_depuis") or {}).items():
-        if h in absent and h not in ph and ((rec or {}).get("at") or "") < depuis:
+    for h in list(absent):
+        if h in poss and h not in ph and jamais_cherche(season, rec, h):
             del absent[h]  # cf. `reste` : une ligne reecrite ne doit pas la rajeunir
     for h, e in list(ph.items()):
         why = e.get("detect_error")
@@ -792,6 +805,7 @@ class Lot:
         self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
         self.refs_ko: set[int] = set()
         self.refus_suite = 0
+        self.refuses: set[str] = set()
         self.temoins: dict[str, tuple] = {}  # lecteur -> (fiche, saison, ep) deja reussi
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
         self.run_id = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -834,7 +848,7 @@ class Lot:
     # -- un episode ---------------------------------------------------------
     def pending(self, entry: dict, season: dict, ep: int, rec: dict | None) -> list[str]:
         """Les lecteurs a passer sur cet episode DANS CE LANCEMENT (en pause compris)."""
-        return [h for h in reste(entry, season, ep, rec, self.a.retry_errors)["todo"]
+        return [h for h in reste(entry, season, ep, rec, self.a.retry_errors)["todo"] if h not in self.refuses
                 if self.vus.get((entry["mal_id"], ep, season["lang"], h), 0) <= RETRY_PASSES]
 
     def failed(self, prev: dict | None, h: str, e: dict) -> dict:
@@ -857,11 +871,16 @@ class Lot:
         pendant que vidmoly-va passait 5 h sur 5 h 26 en pause). La panne reste
         ecrite et ses essais comptent ; seul le lecteur n'est plus puni."""
         mal = entry["mal_id"]
-        # --hosts anizone (PC de Luc) : s'il est refuse aussi, tout s'arrete. Pas d'insistance.
-        self.refus_suite = self.refus_suite + 1 if error and refus(h, error) else 0
-        if HOSTS_SEULS and self.refus_suite >= REFUS_MAX:
-            self.stop_reason = f"{h} refuse cette machine ({REFUS_MAX} fois de suite)"
-            self.stop.set()
+        # Refuse : GitHub laisse ce lecteur pour ce passage (sinon il attendrait la fin
+        # de sa pause pour rien) ; le PC (--hosts) s'arrete tout a fait. Pas d'insistance.
+        if h == "anizone":
+            self.refus_suite = self.refus_suite + 1 if error and refus(h, error) else 0
+            if self.refus_suite >= REFUS_MAX and h not in self.refuses:
+                self.refuses.add(h)
+                log(f"[refus] {h} refuse cette machine ({REFUS_MAX} fois de suite) : laisse pour ce passage")
+                if HOSTS_SEULS:
+                    self.stop_reason = f"{h} refuse cette machine"
+                    self.stop.set()
         if error is None:
             self.temoins[h] = (entry, season, ep)
         elif error.startswith("resolution:") and self.hosts.va_couper(h, mal) and self.temoin_repond(h):
@@ -1264,7 +1283,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", default="out/catalogue")
     ap.add_argument("--limit", type=int, default=0, help="palier : les N premiers animes de la liste")
     ap.add_argument("--only", help="MAL ids separes par des virgules")
-    ap.add_argument("--tranche", help="k/N : les animes dont mal_id % N == k (jobs paralleles)")
+    ap.add_argument("--tranche", help="k/N : les animes dont mal_id %% N == k (jobs paralleles)")
     ap.add_argument("--parts", help="partage ecrit par --repartir : --tranche k/N prend la part k")
     ap.add_argument("--repartir", type=int, metavar="N", help="ecrit dans --parts le travail restant partage en N, puis sort")
     ap.add_argument("--workers", type=int, default=3)

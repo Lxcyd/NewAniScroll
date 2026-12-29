@@ -138,6 +138,9 @@ def test_anizone_refuse_github_puis_le_pc_mesure():
     for _ in range(6):
         _, recs = lance(d, liste, lambda h, m, e: non if h == "anizone" else None)
     assert all(r["per_host"]["anizone"]["detect_error"].startswith(lot.ATTENTE) and "essais" not in r["per_host"]["anizone"] for r in recs.values()), recs
+    # GitHub laisse AniZone apres 5 refus et finit : il n'attend pas la fin d'une pause.
+    l, _ = lance(neuf(), [anime(1, 60, fr=False) | {"anizone": "abc"}], lambda h, m, e: non if h == "anizone" else None)
+    assert sum(h == "anizone" for h, _, _ in l.appels) < 15 and l.stop_reason is None, len(l.appels)
     f = d / "cat" / "1.jsonl"
     github = f.read_text().splitlines()
     try:
@@ -151,7 +154,12 @@ def test_anizone_refuse_github_puis_le_pc_mesure():
         assert "refuse cette machine" in l.stop_reason and len(l.appels) < 15, (l.stop_reason, len(l.appels))
     finally:
         lot.HOSTS_SEULS[:] = []
+    # Le PC ne rajeunit pas l'absence d'un AUTRE lecteur, dont l'adresse vient d'arriver.
     f.write_text(f.read_text() + "\n".join(github) + "\n")
+    r = dict(lot.read_anime(f)[(1, "vostfr")], absent={"vidmoly-va": "pas de flux pour cet episode"}, at="2026-12-01T00:00:00")
+    r["per_host"] = {h: e for h, e in r["per_host"].items() if h != "vidmoly-va"}
+    s = dict(liste[0]["seasons"][0], cles_depuis={"vidmoly-va": "2026-12-20T00:00:00"})
+    assert r["at_partiel"].keys() == {"anizone"} and lot.reste(liste[0], s, 1, r)["todo"] == ["vidmoly-va"], (r, lot.reste(liste[0], s, 1, r), lot.hosts_of(liste[0], s))
     recs = lot.read_anime(f)
     assert all("detect_error" not in r["per_host"]["anizone"] and "megaplay" in r["per_host"] for r in recs.values())
 
