@@ -31,6 +31,8 @@ import { pickAvatar } from "./avatar";
 import { profileHref } from "../profile/href";
 import { normalizeDressing, type AvatarCrop } from "../profile/dressing";
 import { lirePrive, visibilityOf, type Visibility } from "../profile/visibility";
+import { montreLectures, parseLayout } from "../profile/blocks";
+import { derniereLecture, type Lecture } from "../friends/lecture";
 import { checkThrottle } from "./throttle";
 
 export type FriendState = "out" | "in" | "friend";
@@ -551,6 +553,60 @@ export async function friendTastes(userId: string): Promise<(FriendCard & { tast
     }
   }
   return out;
+}
+
+/* ── Ce que mes amis regardent (accueil) ─────────────────────────────────── */
+
+const RECENTS_JOURS = 30;
+const MAX_LUS = 30;
+const MAX_REGARDENT = 16;
+export type AmiRegarde = Omit<FriendCard, "since"> & Lecture;
+
+/**
+ * LE DERNIER ÉPISODE DE CHAQUE AMI, et rien d'autre de son historique (29/12/2026).
+ *
+ * Ce que son profil ne montre pas à un ami n'en sort pas non plus : profil privé (ou réglage
+ * illisible), bloc « Vu récemment » et « Reprendre » retirés, paire défaite par un blocage.
+ * Les historiques (jusqu'à 1 Mo chacun) ne sont lus qu'après ce tri, pour 16 amis au plus.
+ */
+export async function amisRegardent(userId: string, maintenant = Date.now()): Promise<AmiRegarde[]> {
+  const client = await db();
+  if (!client) return [];
+  const r = await client.execute({
+    sql: `SELECT f.updated_at, ${CARD_COLS}, u.profile_layout,
+                 CASE WHEN u.profile_layout IS NULL THEN (SELECT json_extract(p.payload, '$."aniscroll:profileLayout"')
+                   FROM user_data p WHERE p.user_id = u.id AND p.kind = 'prefs' AND json_valid(p.payload)) END AS disposition
+          FROM friends f
+          JOIN users u ON u.id = f.friend_id
+          JOIN user_data d ON d.user_id = f.friend_id AND d.kind = 'recent'
+          WHERE f.user_id = ? AND f.state = 'friend' AND u.status = 'active' AND d.updated_at > ?
+          ORDER BY d.updated_at DESC LIMIT ?`,
+    args: [userId, maintenant - RECENTS_JOURS * 86_400_000, MAX_LUS],
+  });
+  const montrent = r.rows.filter((x) => montreLectures(parseLayout(String(x.profile_layout ?? x.disposition ?? ""))));
+  const vus = await visibilites(montrent);
+  const rows = montrent.filter((x) => ["public", "friends"].includes(vus.get(String(x.id)) ?? "private")).slice(0, MAX_REGARDENT);
+  if (!rows.length) return [];
+  const d = await client.execute({
+    sql: `SELECT user_id, kind, payload FROM user_data WHERE user_id IN (${rows.map(() => "?").join(",")}) AND kind IN ('recent', 'progress')`,
+    args: rows.map((x) => String(x.id)),
+  });
+  const de = (id: string, kind: string) => {
+    try {
+      return JSON.parse(String(d.rows.find((x) => x.user_id === id && x.kind === kind)?.payload));
+    } catch {
+      return null;
+    }
+  };
+  const l = await cartes(rows, () => true);
+  return rows
+    .flatMap((x, i) => {
+      const lu = derniereLecture(de(String(x.id), "recent"), de(String(x.id), "progress"), maintenant);
+      if (!lu || maintenant - lu.at > RECENTS_JOURS * 86_400_000) return [];
+      const { since: _depuis, ...carte } = l[i];
+      return [{ ...carte, ...lu }];
+    })
+    .sort((a, b) => b.at - a.at);
 }
 
 /* ── Fusions et suppressions de comptes ─────────────────────────────────── */

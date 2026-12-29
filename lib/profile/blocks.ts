@@ -17,7 +17,7 @@
  * Les libellés passent par i18n (`profile.blocks.<id>.title` / `.desc`).
  */
 
-import { DEFAULT_BOUNDS, MAX_BLOCKS, type Bounds, type GridItem } from "./grid";
+import { DEFAULT_BOUNDS, isValidLayout, MAX_BLOCKS, sanitizeLayout, type Bounds, type GridItem } from "./grid";
 
 export type BlockSource = "list" | "device" | "none" | "soon";
 
@@ -589,4 +589,25 @@ export const DEFAULT_BLOCKS: readonly string[] = DEFAULT_LAYOUT.map((o) => o.i);
  */
 export function visibleTo(_isOwner: boolean, id: string): boolean {
   return isKnownBlock(id);
+}
+
+/** Une disposition stockée, remise en forme — `null` si elle est illisible. */
+export function parseLayout(raw: string | null | undefined): GridItem[] | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return isValidLayout(value)
+      ? sanitizeLayout(value, isKnownBlock, blockBounds)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SON PROFIL DIT-IL CE QU'IL REGARDE ? Retirer ces blocs est le seul moyen de ne pas publier sa
+ * lecture : la rangee « Tes amis regardent » de l'accueil suit la meme regle (lib/auth/friends.ts).
+ */
+export function montreLectures(disposition: GridItem[] | null): boolean {
+  return (disposition ?? DEFAULT_LAYOUT).some((o) => blockType(o.i) === "recents" || blockType(o.i) === "resume");
 }

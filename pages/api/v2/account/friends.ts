@@ -1,8 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getSessionUser, requireUser } from "@/lib/auth/session";
-import { checkThrottle } from "@/lib/auth/throttle";
+import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
+import { getCachedAnimeMany } from "@/lib/db/anime";
 import {
   act,
+  amisRegardent,
   cleanFav,
   cleanTaste,
   friendTastes,
@@ -23,6 +25,7 @@ import {
  * GET ?with=<tag>    → où j'en suis avec ce profil (bouton du profil)
  * GET ?q=<texte>     → chercher quelqu'un à ajouter
  * GET ?tastes=1      → mes amis avec leurs goûts (widget Affinité)
+ * GET ?watching=1    → le dernier épisode de chaque ami (accueil)
  * POST {action, tag} → request | accept | remove | block | unblock
  * PUT  {taste, fav}  → ranger mes goûts et mes favoris (envoyé par mon profil)
  *
@@ -66,6 +69,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ users: await searchUsers(me.id, req.query.q.slice(0, 40)) });
     }
     if (req.query.tastes) return res.status(200).json({ friends: await friendTastes(me.id) });
+    if (req.query.watching) {
+      if (!memoryThrottle(`friend-watching:${me.id}`, 20, 600_000).ok) return res.status(429).json({ error: "throttled" });
+      const amis = await amisRegardent(me.id);
+      /* Titres, images et contenu adulte viennent de la fiche en cache ; sans elle, de l'historique. */
+      const fiches = await getCachedAnimeMany([...new Set(amis.map((a) => a.id))]).catch(() => new Map());
+      return res.status(200).json({
+        amis: amis.flatMap(({ titre, cover, ...a }) => {
+          const m: any = fiches.get(a.id)?.data;
+          if (m?.isAdult) return [];
+          return [{ ...a, title: m?.title ? { romaji: m.title.romaji, english: m.title.english } : { romaji: titre }, cover: m?.coverImage?.extraLarge ?? cover, large: m?.bannerImage ?? null }];
+        }),
+      });
+    }
     const [lists, blocked] = await Promise.all([listFriends(me.id), listBlocked(me.id)]);
     return res.status(200).json({ ...lists, blocked });
   }

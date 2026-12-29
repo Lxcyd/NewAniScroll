@@ -100,6 +100,11 @@ jobs:
         # appareil (cf. tools/checks/check-sync.ts).
         run: npx --yes tsx tools/checks/check-sync.ts
 
+      - name: Ce que les amis voient sur l'accueil (lib/auth/friends.ts)
+        # Echoue si un profil prive, un bloc retire ou un compte bloque laisse
+        # sortir ce qu'il regarde (cf. tools/checks/check-amis.ts).
+        run: npx --yes tsx tools/checks/check-amis.ts
+
       - name: Lecteurs preferes et interdits (lib/prefs/lecteursPref.ts)
         # La regle existe en trois copies : la page, la preparation, le script du <head>.
         run: npx --yes tsx tools/checks/check-choix-lecteur.ts

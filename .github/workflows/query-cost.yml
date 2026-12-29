@@ -16,6 +16,7 @@ on:
     branches: [dev]
     paths:
       - "lib/db/**"
+      - "lib/auth/friends.ts"
       - "lib/tmdb/**"
       - "lib/fribb/**"
       - "lib/wallhaven/**"
@@ -40,6 +41,8 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           TURSO_FANARTS_DATABASE_URL: ${{ secrets.TURSO_FANARTS_DATABASE_URL }}
           TURSO_FANARTS_AUTH_TOKEN: ${{ secrets.TURSO_FANARTS_AUTH_TOKEN }}
+          TURSO_USERS_URL: ${{ secrets.TURSO_USERS_URL }}
+          TURSO_USERS_TOKEN: ${{ secrets.TURSO_USERS_TOKEN }}
           TURSO_NOTIFS_URL: ${{ secrets.TURSO_NOTIFS_URL }}
           TURSO_NOTIFS_TOKEN: ${{ secrets.TURSO_NOTIFS_TOKEN }}
         run: node tools/turso/query-cost.mjs

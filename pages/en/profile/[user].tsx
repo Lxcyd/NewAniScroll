@@ -60,8 +60,8 @@ import { useOwnLiveEntries } from "@/lib/profile/liveEntries";
 import { normalizeDressing, type Dressing } from "@/lib/profile/dressing";
 import { packEntries, unpackEntries, type PackedEntries } from "@/lib/profile/packEntries";
 import { resolveFavoriteBanner, type KnownArt } from "@/lib/profile/resolve";
-import { DEFAULT_BLOCKS, DEFAULT_LAYOUT, blockBounds, blockType, isKnownBlock } from "@/lib/profile/blocks";
-import { isValidLayout, sanitizeLayout, type GridItem } from "@/lib/profile/grid";
+import { DEFAULT_BLOCKS, DEFAULT_LAYOUT, blockType, parseLayout } from "@/lib/profile/blocks";
+import type { GridItem } from "@/lib/profile/grid";
 import {
   activityFromCloud,
   historyFromCloud,
@@ -117,19 +117,6 @@ import type {
 const ACTIVITY_BLOCKS = new Set(["resume", "recents", "calendar", "heatmap", "binge", "goal", "bingo"]);
 /** Les blocs qui lisent le fil d'activité AniList (jours, sessions). */
 const FEED_BLOCKS = new Set(["calendar", "heatmap", "goal", "bingo", "binge", "recents"]);
-
-/** Une disposition stockée, remise en forme — `null` si elle est illisible. */
-function parseLayout(raw: string | null | undefined): GridItem[] | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw);
-    return isValidLayout(value)
-      ? sanitizeLayout(value, isKnownBlock, blockBounds)
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * A profile — the same page whether the account is AniList, AniScroll, or both.

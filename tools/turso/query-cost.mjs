@@ -60,7 +60,38 @@ const SAFE = ["safe", "safe-skipped", "manual-safe"];
 const SCORE = `(w.favorites * CASE WHEN w.source IS NOT NULL AND w.source <> '' THEN 1.3 ELSE 1.0 END * CASE WHEN w.facet_type = 'illustration' THEN 1.2 ELSE 1.0 END)`;
 const OK = "(w.serie_ok IS NULL OR w.serie_ok = 1)";
 
+/* Le compte qui a le plus d'amis : le pire cas de la rangee « Tes amis regardent ». */
+const AMIS = await (async () => {
+  if (!process.env.TURSO_USERS_URL || !process.env.TURSO_USERS_TOKEN) return null;
+  const r = await fetch(`${process.env.TURSO_USERS_URL.replace(/^libsql:/, "https:").replace(/\/$/, "")}/v2/pipeline`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.TURSO_USERS_TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify({ requests: [{ type: "execute", stmt: { sql: "SELECT user_id FROM friends WHERE state = 'friend' GROUP BY user_id ORDER BY COUNT(*) DESC LIMIT 1" } }, { type: "close" }] }),
+  }).then((x) => x.json());
+  return r.results?.[0]?.response?.result?.rows?.[0]?.[0]?.value ?? null;
+})();
+
 const CASES = [
+  ...(AMIS
+    ? [
+        {
+          /* Six lignes par ami au plus : amitie, compte, historique, reglages. */
+          name: "ce que mes amis regardent (accueil)",
+          db: "users",
+          source: ["lib/auth/friends.ts", "ORDER BY d.updated_at DESC LIMIT ?`"],
+          sql: `SELECT f.updated_at, u.id, u.profile_layout,
+                 CASE WHEN u.profile_layout IS NULL THEN (SELECT json_extract(p.payload, '$."aniscroll:profileLayout"')
+                   FROM user_data p WHERE p.user_id = u.id AND p.kind = 'prefs' AND json_valid(p.payload)) END AS disposition
+          FROM friends f
+          JOIN users u ON u.id = f.friend_id
+          JOIN user_data d ON d.user_id = f.friend_id AND d.kind = 'recent'
+          WHERE f.user_id = ? AND f.state = 'friend' AND u.status = 'active' AND d.updated_at > ?
+          ORDER BY d.updated_at DESC LIMIT ?`,
+          args: [AMIS, Date.now() - 30 * 86_400_000, 30],
+          max: 1_500,
+        },
+      ]
+    : []),
   {
     name: "galerie fanart.tv d'un anime (loadFanarts)",
     db: "fanarts",
