@@ -14,7 +14,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
   **Piège** : corriger seulement les capsules hors lecture ne suffit pas, les écritures arrivent dans n'importe quel ordre.
 - **Réglages** : la règle du mobile (une section ouverte est seule) vaut maintenant au PC ; elle a quitté `mobile.css` pour
   `globals.css`. Les lignes Lumières et Automatisation ne restent plus épinglées dans la section de l'autre.
-- **Icônes** : volume, muet, lecture, suivant, réglages. Volume bas : le haut-parleur de Luc sans la grande onde.
+- **Icônes** : volume, muet, lecture, suivant. Volume bas : le haut-parleur de Luc sans la grande onde. Volume réduit à 0,8, il
+  paraissait plus gros que ses voisins (`RETRAIT`). Réglages : roue pleine essayée, Luc est revenu à la roue ajourée.
 
 ## 30/12/2026 - Le plafond de lumière, derrière les commandes
 
