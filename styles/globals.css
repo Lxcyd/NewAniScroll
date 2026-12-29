@@ -1135,13 +1135,44 @@ a {
   border-radius: 0 !important;
 }
 /* La ligne « Lumieres d'ambiance » portee dans le menu des parametres :
-   pleine largeur comme les autres, cachee quand un sous-menu est ouvert. */
+   pleine largeur comme les autres. */
 .vds-settings-menu-items > .as-ambient-item {
   display: block;
   width: 100%;
 }
-.vds-settings-menu-items:has(> .vds-menu[data-open]) > .as-ambient-item {
-  display: none;
+/* MENU DES REGLAGES : une section ouverte (Automatisation, Vitesse…) est SEULE a l'ecran, avec son
+   titre pour revenir (Luc, 23/12/2026 au doigt, 30/12/2026 partout). Rien a refaire pour une
+   nouvelle section : `data-panel` sur l'hote de nos lignes, ou un sous-menu de Vidstack. */
+.vds-settings-menu-items:has(.vds-menu[data-open]) > :is([data-slot="moopa-settings-host"], .vds-menu:not([data-open])),
+.vds-settings-menu-items:has(> [data-slot="moopa-settings-host"][data-panel]) > :not([data-slot="moopa-settings-host"]) {
+  display: none !important;
+}
+/* Le glissement d'arrivee ne doit pas faire paraitre une barre du bas. */
+.vds-settings-menu-items {
+  overflow-x: hidden;
+}
+/* Une section arrive de la droite ; au retour, la liste revient de la gauche.
+   L'hote est en `display: contents` : ce sont ses lignes qui bougent. */
+[data-slot="moopa-settings-host"][data-panel] > *,
+.vds-menu[data-submenu][data-open] > .vds-menu-items > * {
+  animation: as-section-entre 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-slot="moopa-settings-host"][data-retour] > *,
+[data-slot="moopa-settings-host"][data-retour] ~ .vds-menu > .vds-menu-button {
+  animation: as-section-revient 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes as-section-entre {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+}
+@keyframes as-section-revient {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="moopa-settings-host"] > *,
+  .vds-settings-menu-items .vds-menu-items > *,
+  .vds-settings-menu-items .vds-menu-button {
+    animation: none !important;
+  }
 }
 .vds-player [data-checked],
 .vds-player [data-selected] {

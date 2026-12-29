@@ -1705,21 +1705,6 @@ body[data-fiche-tabs] {
     border-radius: 12px;
     font-size: 16px;
   }
-  /* Un sous-menu ouvert (Vitesse) est seul a l'ecran. */
-  .vds-settings-menu-items:has(.vds-menu[data-open]) > :is([data-slot="moopa-settings-host"], .vds-menu:not([data-open])),
-  .vds-settings-menu-items:has(> [data-slot="moopa-settings-host"][data-panel]) > :not([data-slot="moopa-settings-host"]) {
-    display: none !important;
-  }
-  /* Une section arrive de la droite ; au retour, la liste revient de la gauche.
-     L'hote est en `display: contents` : ce sont ses lignes qui bougent. */
-  [data-slot="moopa-settings-host"][data-panel] > *,
-  .vds-menu[data-submenu][data-open] > .vds-menu-items > * {
-    animation: as-section-entre 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  [data-slot="moopa-settings-host"][data-retour] > *,
-  [data-slot="moopa-settings-host"][data-retour] ~ .vds-menu > .vds-menu-button {
-    animation: as-section-revient 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  }
   .as-touch-rows :is([role="switch"], [role="menuitem"], [role="menuitemradio"], button) {
     min-height: 50px;
     font-size: 16px;
@@ -2807,20 +2792,6 @@ body[data-fiche-tabs] {
 @media (pointer: coarse) {
   .vds-video-layout > .vds-menu-items:not([aria-hidden]) {
     display: none !important;
-  }
-}
-
-@keyframes as-section-entre {
-  from { opacity: 0; transform: translate3d(26px, 0, 0); }
-}
-@keyframes as-section-revient {
-  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="moopa-settings-host"] > *,
-  .vds-settings-menu-items .vds-menu-items > *,
-  .vds-settings-menu-items .vds-menu-button {
-    animation: none !important;
   }
 }
 

@@ -6,6 +6,16 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (2) - Barre toute rouge à 0:00, menus seuls à l'écran, cinq icônes de Luc
+
+- **Barre** : à 0:00, tous les chapitres rouges sauf le premier. Vidstack ne réécrit que les capsules qu'il croit changées : à la fin
+  de l'épisode il met tout à 100 % et ne vide ensuite que la première. Il se trompe aussi en reculant d'un chapitre à l'autre (il
+  compare des secondes à un pourcentage). `lib/player/barreJuste.ts` recalcule chaque capsule depuis `--slider-fill`.
+  **Piège** : corriger seulement les capsules hors lecture ne suffit pas, les écritures arrivent dans n'importe quel ordre.
+- **Réglages** : la règle du mobile (une section ouverte est seule) vaut maintenant au PC ; elle a quitté `mobile.css` pour
+  `globals.css`. Les lignes Lumières et Automatisation ne restent plus épinglées dans la section de l'autre.
+- **Icônes** : volume, muet, lecture, suivant, réglages. Volume bas : le haut-parleur de Luc sans la grande onde.
+
 ## 30/12/2026 - Le plafond de lumière, derrière les commandes
 
 - Luc a choisi parmi 20 propositions : l'image baisse un peu derrière les icônes, seulement là où elle est claire. Sa limite : pas

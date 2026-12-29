@@ -31,6 +31,7 @@ import TouchChrome from "./TouchChrome";
 import { enterPip, exitPip, inPip, useAutoPip } from "@/lib/player/pip";
 import { usePlayerGestures, useTouchFullscreen } from "@/lib/player/usePlayerGestures";
 import { useTouchMenus } from "@/lib/player/useTouchMenus";
+import { gardeBarre } from "@/lib/player/barreJuste";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
 import Sheet from "@/components/mobile/Sheet";
@@ -3444,8 +3445,8 @@ export default function UniversalPlayer({
     }
   }, [settingsHostAttached]);
 
-  /* Au doigt, une section ouverte est seule a l'ecran (23/12/2026, Luc) : le CSS
-     cache le reste du menu d'apres `data-panel` (styles/mobile.css). */
+  /* Une section ouverte est seule a l'ecran (Luc, 23/12/2026 au doigt, 30/12/2026
+     partout) : le CSS cache le reste du menu d'apres `data-panel` (styles/globals.css). */
   const section = audioOpen ? "audio" : automationOpen ? "automation" : moreOpen ? "more" : ambientOpen ? "ambient" : "";
   useLayoutEffect(() => {
     const h = settingsHostRef.current;
@@ -3474,6 +3475,7 @@ export default function UniversalPlayer({
   useEffect(() => {
     let cancelled = false;
     let obs: MutationObserver | null = null;
+    const barre = gardeBarre();
 
     const setup = () => {
       if (cancelled) return;
@@ -3516,6 +3518,7 @@ export default function UniversalPlayer({
     };
 
     const sync = (playerEl: HTMLElement) => {
+      barre.suit(playerEl);
       // Suppress Chrome's native cast overlay (top-left badge) every time —
       // when Vidstack remounts the <video> element this attribute is lost.
       const video = playerEl.querySelector<HTMLVideoElement>("video");
@@ -3682,6 +3685,7 @@ export default function UniversalPlayer({
     return () => {
       cancelled = true;
       obs?.disconnect();
+      barre.arrete();
     };
     // `isSmallLayout` gates whether the controls host attaches to the bar, so
     // re-run the locator when the breakpoint flips.
@@ -7211,8 +7215,8 @@ export default function UniversalPlayer({
     />
   ) : null;
 
-  // The two drill-in rows of the Settings menu. Each sub-panel shows the
-  // OTHER's row too, so opening one never hides the rest of the menu.
+  // The drill-in rows of the Settings menu. An open sub-panel is ALONE on
+  // screen, mouse and touch alike (Luc, 30/12/2026): see `section`.
   // Ambient lights: the switch toggles on the spot, the rest of the row drills
   // into the sub-panel (toggle + blur).
   const ambientMenuRow = (
@@ -7223,10 +7227,7 @@ export default function UniversalPlayer({
         onToggle: setAmbientCtx,
         label: t("player.ambientEnable"),
       }}
-      onOpen={() => {
-        setAutomationOpen(false);
-        setAmbientOpen(true);
-      }}
+      onOpen={() => setAmbientOpen(true)}
       icon="light"
     />
   );
@@ -7268,11 +7269,7 @@ export default function UniversalPlayer({
       <SettingsSubmenuRow
         label={t("player.audioLanguage")}
         hint={audioNatifCourant?.name}
-        onOpen={() => {
-          setAmbientOpen(false);
-          setAutomationOpen(false);
-          setAudioOpen(true);
-        }}
+        onOpen={() => setAudioOpen(true)}
         icon="voice"
       />
     ) : null;
@@ -7281,10 +7278,7 @@ export default function UniversalPlayer({
   const automationMenuRow = (
     <SettingsSubmenuRow
       label={t("player.automation")}
-      onOpen={() => {
-        setAmbientOpen(false);
-        setAutomationOpen(true);
-      }}
+      onOpen={() => setAutomationOpen(true)}
       icon="avance"
     />
   );
@@ -7604,13 +7598,8 @@ export default function UniversalPlayer({
         ) : automationOpen ? (
           /* ── Automation sub-panel ───────────────────────────────────
              Drilled into from the "Automation" row below. SkipOverlay
-             reads playerPrefs and performs the actual skips / next-ep.
-             The Ambient lights row stays pinned above it, and the
-             Automation row below the ambient sub-panel: each sub-panel
-             keeps the other's row where the main list had it, instead of
-             hiding the rest of the menu. */
+             reads playerPrefs and performs the actual skips / next-ep. */
           <>
-            {!touchUi && ambientMenuRow}
             <SettingsSubmenuHeader
               label={t("player.automation")}
               onBack={() => setAutomationOpen(false)}
@@ -7719,7 +7708,6 @@ export default function UniversalPlayer({
               onChange={setAmbientBlurCtx}
               icon="blur"
             />
-            {!touchUi && automationMenuRow}
           </>
         ) : (
           <>
