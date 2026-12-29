@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { ICONES_LECTEUR } from "@/components/watch/primary/icones";
+import { gardeRetour } from "@/lib/player/menuRetour";
 import Plafond from "@/components/watch/primary/Plafond";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
@@ -198,8 +199,10 @@ function AmbientMenuItem() {
     const root = player?.el;
     if (!root) return;
     let mine: HTMLElement | null = null;
+    const retour = gardeRetour();
     const attach = () => {
       const items = root.querySelector<HTMLElement>(".vds-settings-menu-items");
+      retour.suit(items);
       if (!items || (mine && mine.parentElement === items)) return;
       mine = document.createElement("div");
       mine.className = "vds-menu as-ambient-item";
@@ -212,6 +215,7 @@ function AmbientMenuItem() {
     obs.observe(root, { childList: true, subtree: true });
     return () => {
       obs.disconnect();
+      retour.arrete();
       mine?.remove();
       setHost(null);
     };

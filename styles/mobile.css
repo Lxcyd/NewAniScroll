@@ -1389,9 +1389,10 @@ body[data-fiche-tabs] {
   margin-left: 6px;
   font-variant-numeric: tabular-nums;
 }
-.as-touch-player .vds-time,
-.as-touch-player .vds-time-divider {
-  font-size: 13px;
+/* L'heure et le chapitre : styles/globals.css (`--as-heure`). */
+.vds-player.as-touch-player {
+  --as-heure: 14px;
+  --as-ecart: 9px;
 }
 /* Le titre du chapitre tient la place libre ; il ne se lit que s'il en a. */
 .as-touch-player:not([data-fullscreen]) .vds-chapter-title {
@@ -1399,7 +1400,6 @@ body[data-fiche-tabs] {
 }
 .as-touch-player .vds-chapter-title {
   font-family: var(--font-karla, Karla), sans-serif;
-  font-size: 13px;
 }
 /* Les sous-titres montent au-dessus de la barre quand elle est la. */
 .as-touch-player .vds-captions {

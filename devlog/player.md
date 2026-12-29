@@ -6,6 +6,15 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (3) - Glissement des menus au PC, heure plus grande, pastille centrée
+
+- **Animations des réglages** : absentes chez Luc, dont le PC annonce `prefers-reduced-motion` ; la garde est retirée (court, lancé
+  par un clic). Et le retour depuis Vitesse ou Qualité n'en avait aucune : `lib/player/menuRetour.ts` pose `data-retour` sur le menu
+  dès qu'une section se ferme, la nôtre ou celle de Vidstack. Vaut aussi pour la bande-annonce.
+- **Heure et chapitre** : 16 px au lieu de 14 (18 en plein écran, 14 au doigt). La pastille est dessinée : le « • » de la police a ses
+  propres marges. Mesuré : 11 px de chaque côté, du trait du chiffre au trait de la lettre. Le « / » est centré aussi.
+- Volume à 0,88.
+
 ## 30/12/2026 (2) - Barre toute rouge à 0:00, menus seuls à l'écran, cinq icônes de Luc
 
 - **Barre** : à 0:00, tous les chapitres rouges sauf le premier. Vidstack ne réécrit que les capsules qu'il croit changées : à la fin
@@ -14,7 +23,7 @@ Le plus recent en premier. L'index general est dans `README.md`.
   **Piège** : corriger seulement les capsules hors lecture ne suffit pas, les écritures arrivent dans n'importe quel ordre.
 - **Réglages** : la règle du mobile (une section ouverte est seule) vaut maintenant au PC ; elle a quitté `mobile.css` pour
   `globals.css`. Les lignes Lumières et Automatisation ne restent plus épinglées dans la section de l'autre.
-- **Icônes** : volume, muet, lecture, suivant. Volume bas : le haut-parleur de Luc sans la grande onde. Volume réduit à 0,8, il
+- **Icônes** : volume, muet, lecture, suivant. Volume bas : le haut-parleur de Luc sans la grande onde. Volume réduit, il
   paraissait plus gros que ses voisins (`RETRAIT`). Réglages : roue pleine essayée, Luc est revenu à la roue ajourée.
 
 ## 30/12/2026 - Le plafond de lumière, derrière les commandes

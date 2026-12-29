@@ -33,6 +33,7 @@ import { enterPip, exitPip, inPip, useAutoPip } from "@/lib/player/pip";
 import { usePlayerGestures, useTouchFullscreen } from "@/lib/player/usePlayerGestures";
 import { useTouchMenus } from "@/lib/player/useTouchMenus";
 import { gardeBarre } from "@/lib/player/barreJuste";
+import { gardeRetour } from "@/lib/player/menuRetour";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
 import Sheet from "@/components/mobile/Sheet";
@@ -3453,14 +3454,8 @@ export default function UniversalPlayer({
     const h = settingsHostRef.current;
     if (!h) return;
     const avant = h.dataset.panel;
-    if (section) {
-      h.dataset.panel = section;
-      delete h.dataset.retour;
-    } else {
-      delete h.dataset.panel;
-      if (avant && settingsHostAttached) h.dataset.retour = "";
-      else delete h.dataset.retour;
-    }
+    if (section) h.dataset.panel = section;
+    else delete h.dataset.panel;
     if (avant || section) h.closest(".vds-menu-items")?.scrollTo(0, 0);
   }, [section, settingsHostAttached]);
 
@@ -3477,6 +3472,7 @@ export default function UniversalPlayer({
     let cancelled = false;
     let obs: MutationObserver | null = null;
     const barre = gardeBarre();
+    const retour = gardeRetour();
 
     const setup = () => {
       if (cancelled) return;
@@ -3646,6 +3642,7 @@ export default function UniversalPlayer({
       let itemsEl: HTMLElement | null =
         playerEl.querySelector<HTMLElement>(".vds-settings-menu-items") ||
         document.querySelector<HTMLElement>(".vds-settings-menu-items");
+      retour.suit(itemsEl);
       // Only inject when the menu is actually visible (Vidstack toggles
       // [data-open] on the parent menu wrapper). Avoids portaling into a
       // hidden tree.
@@ -3687,6 +3684,7 @@ export default function UniversalPlayer({
       cancelled = true;
       obs?.disconnect();
       barre.arrete();
+      retour.arrete();
     };
     // `isSmallLayout` gates whether the controls host attaches to the bar, so
     // re-run the locator when the breakpoint flips.

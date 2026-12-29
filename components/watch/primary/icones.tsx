@@ -49,7 +49,7 @@ const DROIT = {
 /* Taille A L'OEIL (Luc, 30/12/2026) : le haut-parleur remplit son cadre (18 x 17), lecture et suivant
    non (10 et 13 x 12). Reduit autour du centre, il a leur hauteur. Les trois etats ensemble, sinon
    il sauterait de l'un a l'autre. */
-const RETRAIT: Partial<Record<string, number>> = { muted: 0.8, volumeLow: 0.8, volumeHigh: 0.8 };
+const RETRAIT: Partial<Record<string, number>> = { muted: 0.88, volumeLow: 0.88, volumeHigh: 0.88 };
 
 export type NomIcone = keyof typeof ROND | keyof typeof DROIT;
 

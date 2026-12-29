@@ -651,6 +651,45 @@ a {
 .vds-player .vds-controls :is(.vds-time-group, .vds-chapter-title) {
   color: #fff;
 }
+/* L'HEURE ET LE CHAPITRE (Luc, 30/12/2026) : une taille pour les deux (`--as-heure`), et la pastille
+   a la meme distance du dernier chiffre et de la premiere lettre. Dessinee, pas ecrite : le « • »
+   d'une police a ses propres marges, jamais egales. L'heure garde 6 px a droite pour son fond au
+   survol, comptes dans la distance (`--as-ecart`). */
+.vds-player {
+  --as-heure: 16px;
+  --as-ecart: 10px;
+}
+.vds-player[data-fullscreen] {
+  --as-heure: 18px;
+  --as-ecart: 11px;
+}
+.vds-player .vds-controls :is(.vds-time-group, .vds-time, .vds-chapter-title) {
+  font-size: var(--as-heure);
+}
+.vds-player .vds-time[data-type="current"] {
+  margin-right: 0;
+}
+.vds-player .vds-time-divider {
+  margin: 0 4px;
+}
+.vds-player .vds-chapter-title {
+  padding-left: calc(var(--as-ecart) - 6px);
+}
+.vds-player .vds-chapter-title::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  margin-right: var(--as-ecart);
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  /* Au milieu des chiffres : « middle » vise les minuscules. */
+  position: relative;
+  top: -1px;
+}
+.vds-player .vds-chapter-title:empty::before {
+  display: none;
+}
 /* Le plafond de lumiere (components/watch/primary/Plafond.tsx, qui pose la hauteur et `--as-plein`,
    la partie basse a pleine force). Le fondu est arrondi a ses deux bouts : aucune ligne visible. */
 .as-plafond {
@@ -1151,28 +1190,24 @@ a {
 .vds-settings-menu-items {
   overflow-x: hidden;
 }
-/* Une section arrive de la droite ; au retour, la liste revient de la gauche.
-   L'hote est en `display: contents` : ce sont ses lignes qui bougent. */
+/* Une section arrive de la droite ; au retour, la liste revient de la gauche (`data-retour`,
+   lib/player/menuRetour.ts). L'hote est en `display: contents` : ce sont ses lignes qui bougent.
+   Joue AUSSI sous `prefers-reduced-motion` : court, lance par un clic, et le PC de Luc l'annonce
+   (30/12/2026 : « il n'y a pas d'animation »). */
 [data-slot="moopa-settings-host"][data-panel] > *,
-.vds-menu[data-submenu][data-open] > .vds-menu-items > * {
-  animation: as-section-entre 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+.vds-settings-menu-items > .vds-menu[data-open] > .vds-menu-button,
+.vds-settings-menu-items > .vds-menu[data-open] > .vds-menu-items > * {
+  animation: as-section-entre 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
-[data-slot="moopa-settings-host"][data-retour] > *,
-[data-slot="moopa-settings-host"][data-retour] ~ .vds-menu > .vds-menu-button {
-  animation: as-section-revient 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+.vds-settings-menu-items[data-retour] > [data-slot="moopa-settings-host"] > *,
+.vds-settings-menu-items[data-retour] > .vds-menu > .vds-menu-button {
+  animation: as-section-revient 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes as-section-entre {
-  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+  from { opacity: 0; transform: translate3d(28px, 0, 0); }
 }
 @keyframes as-section-revient {
-  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="moopa-settings-host"] > *,
-  .vds-settings-menu-items .vds-menu-items > *,
-  .vds-settings-menu-items .vds-menu-button {
-    animation: none !important;
-  }
+  from { opacity: 0; transform: translate3d(-28px, 0, 0); }
 }
 .vds-player [data-checked],
 .vds-player [data-selected] {
