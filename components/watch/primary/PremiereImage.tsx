@@ -53,6 +53,16 @@ export default function PremiereImage({ image, off = false }: { image: Image; of
   );
 }
 
+/** L'image ou la vignette, composee sans lire les pixels (lib/watch/cadreOuVignette). */
+export function ImageComposee({ canvas }: { canvas: HTMLCanvasElement }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayout(() => {
+    canvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+    ref.current?.replaceChildren(canvas);
+  }, [canvas]);
+  return <div ref={ref} className="as-composee" aria-hidden />;
+}
+
 /** La meme, seule dans le cadre 16/9 de l'attente (avant que le lecteur existe). */
 export function AttenteImage({ image }: { image: Image }) {
   return (

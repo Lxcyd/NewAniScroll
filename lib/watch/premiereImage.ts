@@ -57,7 +57,7 @@ export function abandonneImage(): void {
 
 /** Luminance (0-255) sous laquelle un point est tenu pour noir : de quoi
  *  couvrir le noir imparfait d'un encodage. TOUS les points doivent y etre. */
-const POINT_NOIR = 24;
+export const POINT_NOIR = 24;
 const LARGEUR = 64;
 const HAUTEUR = 36;
 

@@ -19,7 +19,11 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - Aussi corrigé : noir jugé point par point et non sur une moyenne (un titre sur fond noir comptait comme noir) ; plus de verdict
   « vide » après 8 s sans image ; le blanc n'est plus couvert (remplace la règle du 29/08) ; `as:firstframe:v3`.
 - `lib/watch/ouverture.ts` : une décision par montage, sans retour. `check-ouverture.ts` essaie tous les ordres.
-- Banc : `tools/browser-check/ouverture-trace.mjs`. **Limite** : AniZone reste illisible, une ouverture noire y reste noire.
+- Banc : `tools/browser-check/ouverture-trace.mjs`. 
+- **AniZone, pixels illisibles** (Luc, le jour même : Overgeared ép. 1 restait noir). Un canvas teinté interdit la lecture, pas le
+  dessin : `lib/watch/cadreOuVignette.ts` calcule « un point dépasse-t-il le seuil ? » en modes de fusion et s'en sert de masque. La
+  toile montre l'image ou la vignette, et le code ne sait pas laquelle. Posée jusqu'au lancement ; la lumière suit la même toile.
+  Pas sur une reprise sans image préparée : elle montrerait l'image de 0:00.
 
 ## 29/12/2026 - Génériques : seulement nos mesures, AniSkip et Anime-Skip retirés
 

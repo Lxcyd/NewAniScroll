@@ -81,7 +81,7 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
       const m = mesure(v);
       t.lectures.push([Math.round(t.lu - t.depart), typeof m === "string" ? m : m.moyenne + "/" + m.max + (m.opaque < 255 ? " TRANSPARENTE" : "")]);
     }
-    const vu = vig > .05 ? "VIGNETTE" : pre > .05 ? "image preparee" : img && couv < .95 ? "VIDEO" : j ? "noir" : "page sans lecteur";
+    const vu = vig > .05 ? "VIGNETTE" : op(document.querySelector(".as-composee")) > .05 && !j?.hasAttribute("data-started") ? "image ou vignette COMPOSEE (voir la capture)" : pre > .05 ? "image preparee" : img && couv < .95 ? "VIDEO" : j ? "noir" : "page sans lecteur";
     const extra = (v && v.getAttribute("poster") ? " +poster natif" : "") + (v && !v.paused ? " (joue)" : "") + (j && j.hasAttribute("data-started") ? " started" : "");
     if (vu + extra !== avant) { avant = vu + extra; t.suite.push([Math.round(performance.now() - t.depart), avant]); }
   };

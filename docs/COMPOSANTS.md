@@ -157,6 +157,7 @@ variante, on l'ajoute au composant.
 - **Sans lecture automatique, on montre la première image de la vidéo. La vignette de l'épisode si, et seulement si, cette
   image est toute noire** (Luc, 29/12/2026). Une image blanche, un titre sur fond noir, un plan de nuit restent.
 - **Jamais l'une puis l'autre.** Tant qu'on ne sait pas : du noir et la roue, même longtemps.
+- Pixels illisibles (AniZone) : `lib/watch/cadreOuVignette.ts` compose l'image ou la vignette sans les lire.
 - `check-ouverture.ts` (build-test) refuse tout retour en arrière.
 
 ## Animation d'arrivée

@@ -761,6 +761,19 @@ a {
 .as-premiere-off {
   opacity: 0;
 }
+/* Pixels illisibles : l'image ou la vignette, composee par le navigateur
+   (lib/watch/cadreOuVignette). Elle reste jusqu'au lancement, comme la vignette. */
+.as-composee {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.25s ease-out;
+  animation: as-apparait 0.25s ease-out;
+}
+.vds-player[data-started] .as-composee {
+  opacity: 0;
+}
 
 /* LA PREMIERE IMAGE ARRIVE EN FONDU (15/12/2026, Luc : « la premiere image
    apparait sans animation »). Deux chemins la posaient d'un coup : la video

@@ -128,7 +128,8 @@ import { AmbilightEngine } from "./ambilightEngine";
 import AmbiantBandes from "./AmbiantBandes";
 import AmbiantLeger from "./AmbiantLeger";
 import { useOuverture, type Ecran } from "@/lib/watch/ouverture";
-import PremiereImage, { AttenteImage, ratioImage } from "./PremiereImage";
+import { cadreOuVignette } from "@/lib/watch/cadreOuVignette";
+import PremiereImage, { AttenteImage, ImageComposee, ratioImage } from "./PremiereImage";
 import { choisisPisteSon, configHls, coupeProgressif, gardeUneFamille, noteInitPts, poseePlancher } from "@/lib/watch/hlsConfig";
 import { donneHls, rejoueHls } from "@/lib/watch/hlsGarde";
 import { annonceSource, prendsVideo, prete, rejoue, type VideoGardee } from "@/lib/watch/videoGardee";
@@ -573,7 +574,7 @@ function LiveAmbient({
   /** Flou, sur l'echelle de l'extension (leur `blur2`, 5-100). */
   blur: number;
   ecran: Ecran;
-  image: ImagePrete | null;
+  image: { canvas: HTMLCanvasElement } | null;
   /** Flux sans en-tete CORS : WebGL le refusera, on part en 2D. */
   sansCors: boolean;
 }) {
@@ -702,7 +703,7 @@ function LiveAmbient({
       const vue = vueRef.current;
       if (vue.ecran === "image" && vue.image) {
         const c = vue.image.canvas;
-        const cleImage = `image|${blurRef.current}`;
+        const cleImage = `image|${c.dataset.cle ?? ""}|${blurRef.current}`;
         if (cleImage === lastPoster) return;
         lastPoster = cleImage;
         lastFrameTime = -1;
@@ -3216,6 +3217,40 @@ export default function UniversalPlayer({
     verdict: firstFrameLit,
     autoplay: !!autoplay,
   });
+
+  /* PIXELS ILLISIBLES (AniZone) : le navigateur compose lui-meme « l'image, ou la
+     vignette si elle est toute noire » (lib/watch/cadreOuVignette), posee sur la
+     video jusqu'au lancement. Une vraie image s'y retrouve a l'identique : on ne
+     voit donc jamais la vignette puis l'image. */
+  const [composee, setComposee] = useState<HTMLCanvasElement | null>(null);
+  const lancee = useMediaState("started", playerRef);
+  const aComposer = !autoplay && !!poster && (image ? image.lit === null : firstFrameLit === null);
+  useEffect(() => {
+    if (!aComposer || !poster) return;
+    // Sans image preparee, une reprise montrerait celle de 0:00.
+    if (!image && cibleDepart(serverId, aniListId, episodeNumber).at > 0) return;
+    let minuterie = 0;
+    let tours = 0;
+    const vignette = new Image();
+    vignette.src = poster;
+    const tour = () => {
+      const v = playerElState?.querySelector("video") as HTMLVideoElement | null | undefined;
+      if (v && (!v.paused || v.played.length > 0)) return;
+      // `illisible` et non `rien` : la video a vraiment peint son image.
+      const source = image
+        ? image.canvas
+        : v && v.readyState >= 2 && v.currentTime <= 0.01 && lisImage(v) === "illisible"
+          ? v
+          : null;
+      const c = source && vignette.complete ? cadreOuVignette(source, vignette) : null;
+      if (c) return setComposee(c);
+      if (++tours < 300) minuterie = window.setTimeout(tour, 100);
+    };
+    tour();
+    return () => window.clearTimeout(minuterie);
+  }, [aComposer, poster, image, playerElState, serverId, aniListId, episodeNumber]);
+  const vueComposee = composee && !lancee ? { canvas: composee } : null;
+  const ecranLumiere: Ecran = vueComposee ? "image" : ecran;
 
   /* Chemin 1 — le flux est illisible d'avance (`noCors`).
      La question part DES QUE l'adresse du flux est connue : ni le lecteur ni sa
@@ -7313,13 +7348,13 @@ export default function UniversalPlayer({
       style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
     >
       {ambientOn && auDoigt && !isFullscreen && (
-        <AmbiantLeger playerRef={playerRef} ecran={ecran} image={image} blur={ctxAmbientBlur} />
+        <AmbiantLeger playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} blur={ctxAmbientBlur} />
       )}
       {ambientOn && !auDoigt && !isFullscreen && (
         <LiveAmbient
           playerRef={playerRef}
-          ecran={ecran}
-          image={image}
+          ecran={ecranLumiere}
+          image={vueComposee ?? image}
           sansCors={!!bestStream!.noCors}
           blur={ctxAmbientBlur}
         />
@@ -7472,6 +7507,7 @@ export default function UniversalPlayer({
             </div>
           )}
           {image && ecran !== "vignette" && <PremiereImage image={image} off={ecran !== "image"} />}
+          {composee && <ImageComposee canvas={composee} />}
           {subtitleTracks.map((t, i) => (
             <Track
               key={t.src}
@@ -7506,7 +7542,7 @@ export default function UniversalPlayer({
 
         {/* Plein ecran au doigt : la lumiere DEVANT le noir des bandes, sous les commandes. */}
         {ambientOn && auDoigt && isFullscreen && (
-          <AmbiantBandes playerRef={playerRef} ecran={ecran} image={image} />
+          <AmbiantBandes playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
         )}
 
         <StoryboardLayout
