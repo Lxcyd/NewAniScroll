@@ -5,6 +5,7 @@ import "react-loading-skeleton/dist/skeleton.css";
 /* Tout le CSS propre au telephone, dans son fichier (cf. docs/mobile/README.md) :
    chaque regle y est sous une media query mobile, le PC ne le lit pas. */
 import "../styles/mobile.css";
+import "../styles/playlists.css";
 import Head from "next/head";
 import * as boite from "@/lib/notifications/boite";
 import { useAppui } from "@/lib/notifications/appui";

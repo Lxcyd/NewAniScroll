@@ -1,0 +1,2840 @@
+[
+{
+"cle": "ghibli",
+"slug": "studio-ghibli",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Studio Ghibli",
+"en": "Studio Ghibli"
+},
+"phrase": {
+"fr": "Les films de Miyazaki, Takahata et des autres.",
+"en": "Films by Miyazaki, Takahata and others."
+},
+"titre": {
+"fr": [
+"n/ghibli.webp",
+8.163,
+78,
+-1.24,
+-0.41
+],
+"en": [
+"n/ghibli.webp",
+8.163,
+78,
+-1.24,
+-0.41
+]
+}
+},
+{
+"cle": "mappa",
+"slug": "mappa",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "MAPPA",
+"en": "MAPPA"
+},
+"phrase": {
+"fr": "Jujutsu Kaisen, Chainsaw Man, la fin des Titans.",
+"en": "Jujutsu Kaisen, Chainsaw Man, the end of the Titans."
+},
+"titre": {
+"fr": [
+"n/mappa.webp",
+7.0,
+78,
+0.71,
+4.05
+],
+"en": [
+"n/mappa.webp",
+7.0,
+78,
+0.71,
+4.05
+]
+}
+},
+{
+"cle": "ufotable",
+"slug": "ufotable",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "ufotable",
+"en": "ufotable"
+},
+"phrase": {
+"fr": "Les combats les plus beaux du moment.",
+"en": "The best-looking fights around."
+},
+"titre": {
+"fr": [
+"n/ufotable.webp",
+5.785,
+78,
+-3.72,
+-6.94
+],
+"en": [
+"n/ufotable.webp",
+5.785,
+78,
+-3.72,
+-6.94
+]
+}
+},
+{
+"cle": "wit",
+"slug": "wit-studio",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "WIT Studio",
+"en": "WIT Studio"
+},
+"phrase": {
+"fr": "Les Titans, Vinland Saga, Spy x Family.",
+"en": "Titans, Vinland Saga, Spy x Family."
+},
+"titre": {
+"fr": [
+"n/wit.webp",
+1.706,
+46.72,
+6.7,
+2.38
+],
+"en": [
+"n/wit.webp",
+1.706,
+46.72,
+6.7,
+2.38
+]
+}
+},
+{
+"cle": "kyoani",
+"slug": "kyoto-animation",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Kyoto Animation",
+"en": "Kyoto Animation"
+},
+"phrase": {
+"fr": "Des histoires douces, animées avec un soin fou.",
+"en": "Gentle stories, animated with endless care."
+},
+"titre": {
+"fr": [
+"n/kyoani.webp",
+7.955,
+78,
+2.47,
+-1.64
+],
+"en": [
+"n/kyoani.webp",
+7.955,
+78,
+2.47,
+-1.64
+]
+}
+},
+{
+"cle": "bones",
+"slug": "bones",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "bones",
+"en": "bones"
+},
+"phrase": {
+"fr": "De l’action qui bouge vraiment.",
+"en": "Action that really moves."
+},
+"titre": {
+"fr": [
+"n/bones.webp",
+4.861,
+78,
+7.24,
+-7.16
+],
+"en": [
+"n/bones.webp",
+4.861,
+78,
+7.24,
+-7.16
+]
+}
+},
+{
+"cle": "madhouse",
+"slug": "madhouse",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Madhouse",
+"en": "Madhouse"
+},
+"phrase": {
+"fr": "De Death Note à Frieren.",
+"en": "From Death Note to Frieren."
+},
+"titre": {
+"fr": [
+"n/madhouse.webp",
+3.977,
+71.35,
+-0.62,
+5.31
+],
+"en": [
+"n/madhouse.webp",
+3.977,
+71.35,
+-0.62,
+5.31
+]
+}
+},
+{
+"cle": "cloverworks",
+"slug": "cloverworks",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "CloverWorks",
+"en": "CloverWorks"
+},
+"phrase": {
+"fr": "Spy x Family, Bocchi, Bunny Girl Senpai.",
+"en": "Spy x Family, Bocchi, Bunny Girl Senpai."
+},
+"titre": {
+"fr": [
+"n/cloverworks.webp",
+2.905,
+60.97,
+1.3,
+-3.68
+],
+"en": [
+"n/cloverworks.webp",
+2.905,
+60.97,
+1.3,
+-3.68
+]
+}
+},
+{
+"cle": "a1",
+"slug": "a-1-pictures",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "A-1 Pictures",
+"en": "A-1 Pictures"
+},
+"phrase": {
+"fr": "Solo Leveling, Kaguya-sama, Your Lie in April.",
+"en": "Solo Leveling, Kaguya-sama, Your Lie in April."
+},
+"titre": {
+"fr": [
+"n/a1.webp",
+1.169,
+36.25,
+-3.6,
+7.69
+],
+"en": [
+"n/a1.webp",
+1.169,
+36.25,
+-3.6,
+7.69
+]
+}
+},
+{
+"cle": "trigger",
+"slug": "trigger",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Trigger",
+"en": "Trigger"
+},
+"phrase": {
+"fr": "Trop de couleurs, trop d’énergie, exprès.",
+"en": "Too much colour, too much energy, on purpose."
+},
+"titre": {
+"fr": [
+"n/trigger.webp",
+5.6,
+78,
+-1.88,
+19.43
+],
+"en": [
+"n/trigger.webp",
+5.6,
+78,
+-1.88,
+19.43
+]
+}
+},
+{
+"cle": "toei",
+"slug": "toei-animation",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Toei Animation",
+"en": "Toei Animation"
+},
+"phrase": {
+"fr": "One Piece, Dragon Ball, Slam Dunk.",
+"en": "One Piece, Dragon Ball, Slam Dunk."
+},
+"titre": {
+"fr": [
+"n/toei.webp",
+6.207,
+78,
+-1.81,
+17.04
+],
+"en": [
+"n/toei.webp",
+6.207,
+78,
+-1.81,
+17.04
+]
+}
+},
+{
+"cle": "ig",
+"slug": "production-i-g",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Production I.G",
+"en": "Production I.G"
+},
+"phrase": {
+"fr": "Haikyu!!, Psycho-Pass, Ghost in the Shell.",
+"en": "Haikyu!!, Psycho-Pass, Ghost in the Shell."
+},
+"titre": {
+"fr": [
+"n/ig.webp",
+2.215,
+53.25,
+-12.14,
+-5.19
+],
+"en": [
+"n/ig.webp",
+2.215,
+53.25,
+-12.14,
+-5.19
+]
+}
+},
+{
+"cle": "pierrot",
+"slug": "studio-pierrot",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Studio Pierrot",
+"en": "Studio Pierrot"
+},
+"phrase": {
+"fr": "Naruto, Bleach, Black Clover.",
+"en": "Naruto, Bleach, Black Clover."
+},
+"titre": {
+"fr": [
+"n/pierrot.webp",
+1.577,
+44.93,
+1.22,
+-18.74
+],
+"en": [
+"n/pierrot.webp",
+1.577,
+44.93,
+1.22,
+-18.74
+]
+}
+},
+{
+"cle": "sunrise",
+"slug": "sunrise",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Sunrise",
+"en": "Sunrise"
+},
+"phrase": {
+"fr": "Cowboy Bebop, Code Geass et les Gundam.",
+"en": "Cowboy Bebop, Code Geass and the Gundams."
+},
+"titre": {
+"fr": [
+"n/sunrise.webp",
+3.828,
+70.0,
+2.05,
+-9.24
+],
+"en": [
+"n/sunrise.webp",
+3.828,
+70.0,
+2.05,
+-9.24
+]
+}
+},
+{
+"cle": "saru",
+"slug": "science-saru",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Science SARU",
+"en": "Science SARU"
+},
+"phrase": {
+"fr": "Dan Da Dan, Devilman Crybaby et rien de sage.",
+"en": "Dan Da Dan, Devilman Crybaby and nothing tame."
+},
+"titre": {
+"fr": [
+"n/saru.webp",
+2.169,
+52.69,
+-1.66,
+-11.14
+],
+"en": [
+"n/saru.webp",
+2.169,
+52.69,
+-1.66,
+-11.14
+]
+}
+},
+{
+"cle": "comix",
+"slug": "comix-wave-films",
+"famille": "studios",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "CoMix Wave Films",
+"en": "CoMix Wave Films"
+},
+"phrase": {
+"fr": "Les films de Makoto Shinkai.",
+"en": "The films of Makoto Shinkai."
+},
+"titre": {
+"fr": [
+"n/comix.webp",
+2.147,
+52.43,
+-0.14,
+10.38
+],
+"en": [
+"n/comix.webp",
+2.147,
+52.43,
+-0.14,
+10.38
+]
+}
+},
+{
+"cle": "onepiece",
+"slug": "one-piece",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "One Piece",
+"en": "One Piece"
+},
+"phrase": {
+"fr": "La série, les films et les spéciaux.",
+"en": "The series, the films and the specials."
+},
+"titre": {
+"fr": [
+"n/onepiece.webp",
+2.888,
+60.8,
+3.54,
+2.69
+],
+"en": [
+"n/onepiece.webp",
+2.888,
+60.8,
+3.54,
+2.69
+]
+}
+},
+{
+"cle": "naruto",
+"slug": "naruto",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Naruto",
+"en": "Naruto"
+},
+"phrase": {
+"fr": "De Naruto à Boruto.",
+"en": "From Naruto to Boruto."
+},
+"titre": {
+"fr": [
+"n/naruto.webp",
+2.346,
+54.8,
+1.0,
+1.97
+],
+"en": [
+"n/naruto.webp",
+2.346,
+54.8,
+1.0,
+1.97
+]
+}
+},
+{
+"cle": "dragonball",
+"slug": "dragon-ball",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Dragon Ball",
+"en": "Dragon Ball"
+},
+"phrase": {
+"fr": "De 1986 à Daima.",
+"en": "From 1986 to Daima."
+},
+"titre": {
+"fr": [
+"n/dragonball.webp",
+3.467,
+66.62,
+0.5,
+-8.02
+],
+"en": [
+"n/dragonball.webp",
+3.467,
+66.62,
+0.5,
+-8.02
+]
+}
+},
+{
+"cle": "bleach",
+"slug": "bleach",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Bleach",
+"en": "Bleach"
+},
+"phrase": {
+"fr": "La série d’origine puis la guerre de mille ans.",
+"en": "The original series, then the Thousand-Year Blood War."
+},
+"titre": {
+"fr": [
+"n/bleach.webp",
+4.494,
+75.85,
+1.52,
+-2.43
+],
+"en": [
+"n/bleach.webp",
+4.494,
+75.85,
+1.52,
+-2.43
+]
+}
+},
+{
+"cle": "aot",
+"slug": "attack-on-titan",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "L’Attaque des Titans",
+"en": "Attack on Titan"
+},
+"phrase": {
+"fr": "Des murs jusqu’à la mer.",
+"en": "From the walls to the sea."
+},
+"titre": {
+"fr": [
+"n/aot.webp",
+4.878,
+78,
+2.89,
+-4.64
+],
+"en": [
+"n/aot.webp",
+4.878,
+78,
+2.89,
+-4.64
+]
+}
+},
+{
+"cle": "demonslayer",
+"slug": "demon-slayer",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Demon Slayer",
+"en": "Demon Slayer"
+},
+"phrase": {
+"fr": "Tanjiro, Nezuko et les piliers.",
+"en": "Tanjiro, Nezuko and the Hashira."
+},
+"titre": {
+"fr": [
+"n/demonslayer.webp",
+1.057,
+32.77,
+-1.51,
+0.09
+],
+"en": [
+"n/demonslayer.webp",
+1.057,
+32.77,
+-1.51,
+0.09
+]
+}
+},
+{
+"cle": "jjk",
+"slug": "jujutsu-kaisen",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Jujutsu Kaisen",
+"en": "Jujutsu Kaisen"
+},
+"phrase": {
+"fr": "Les saisons et le film.",
+"en": "The seasons and the film."
+},
+"titre": {
+"fr": [
+"n/jjk.webp",
+4.494,
+75.85,
+0.87,
+5.2
+],
+"en": [
+"n/jjk.webp",
+4.494,
+75.85,
+0.87,
+5.2
+]
+}
+},
+{
+"cle": "mha",
+"slug": "my-hero-academia",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "My Hero Academia",
+"en": "My Hero Academia"
+},
+"phrase": {
+"fr": "Toutes les saisons et tous les films.",
+"en": "Every season and every film."
+},
+"titre": {
+"fr": [
+"n/mha.webp",
+2.432,
+55.79,
+0.19,
+-12.38
+],
+"en": [
+"n/mha.webp",
+2.432,
+55.79,
+0.19,
+-12.38
+]
+}
+},
+{
+"cle": "fate",
+"slug": "fate",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fate",
+"en": "Fate"
+},
+"phrase": {
+"fr": "Sept mages, sept héros, une seule coupe.",
+"en": "Seven mages, seven heroes, one grail."
+},
+"titre": {
+"fr": [
+"n/fate.webp",
+1.263,
+39.16,
+0.63,
+0.98
+],
+"en": [
+"n/fate.webp",
+1.263,
+39.16,
+0.63,
+0.98
+]
+}
+},
+{
+"cle": "gundam",
+"slug": "gundam",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Gundam",
+"en": "Gundam"
+},
+"phrase": {
+"fr": "Plus de quarante ans de robots géants.",
+"en": "Over forty years of giant robots."
+},
+"titre": {
+"fr": [
+"n/gundam.webp",
+4.459,
+75.54,
+5.23,
+-13.65
+],
+"en": [
+"n/gundam.webp",
+4.459,
+75.54,
+5.23,
+-13.65
+]
+}
+},
+{
+"cle": "eva",
+"slug": "evangelion",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Evangelion",
+"en": "Evangelion"
+},
+"phrase": {
+"fr": "La série, puis les films.",
+"en": "The series, then the films."
+},
+"titre": {
+"fr": [
+"n/eva.webp",
+3.347,
+65.46,
+3.99,
+-5.58
+],
+"en": [
+"n/eva.webp",
+3.347,
+65.46,
+3.99,
+-5.58
+]
+}
+},
+{
+"cle": "pokemon",
+"slug": "pokemon",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pokémon",
+"en": "Pokémon"
+},
+"phrase": {
+"fr": "Les séries et les films depuis 1997.",
+"en": "The series and films since 1997."
+},
+"titre": {
+"fr": [
+"n/pokemon.webp",
+2.721,
+59.02,
+-0.6,
+-2.94
+],
+"en": [
+"n/pokemon.webp",
+2.721,
+59.02,
+-0.6,
+-2.94
+]
+}
+},
+{
+"cle": "jojo",
+"slug": "jojos-bizarre-adventure",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "JoJo’s Bizarre Adventure",
+"en": "JoJo’s Bizarre Adventure"
+},
+"phrase": {
+"fr": "Une famille, une époque par saison.",
+"en": "One family, one era per season."
+},
+"titre": {
+"fr": [
+"n/jojo.webp",
+1.79,
+47.87,
+-5.99,
+1.46
+],
+"en": [
+"n/jojo.webp",
+1.79,
+47.87,
+-5.99,
+1.46
+]
+}
+},
+{
+"cle": "monogatari",
+"slug": "monogatari",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Monogatari",
+"en": "Monogatari"
+},
+"phrase": {
+"fr": "Des monstres et beaucoup de mots.",
+"en": "Monsters, and a lot of words."
+},
+"titre": {
+"fr": [
+"n/monogatari.webp",
+3.605,
+67.93,
+-0.98,
+-5.79
+],
+"en": [
+"n/monogatari.webp",
+3.605,
+67.93,
+-0.98,
+-5.79
+]
+}
+},
+{
+"cle": "crunchyroll",
+"slug": "crunchyroll",
+"famille": "plateformes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Crunchyroll",
+"en": "Crunchyroll"
+},
+"phrase": {
+"fr": "Le plus gros catalogue d’anime.",
+"en": "The biggest anime catalogue."
+},
+"titre": {
+"fr": [
+"n/crunchyroll.webp",
+6.195,
+78,
+3.49,
+-4.55
+],
+"en": [
+"n/crunchyroll.webp",
+6.195,
+78,
+3.49,
+-4.55
+]
+}
+},
+{
+"cle": "netflix",
+"slug": "netflix",
+"famille": "plateformes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Netflix",
+"en": "Netflix"
+},
+"phrase": {
+"fr": "Devilman Crybaby, Edgerunners et des films.",
+"en": "Devilman Crybaby, Edgerunners and films."
+},
+"titre": {
+"fr": [
+"n/netflix.webp",
+3.684,
+68.67,
+3.75,
+5.12
+],
+"en": [
+"n/netflix.webp",
+3.684,
+68.67,
+3.75,
+5.12
+]
+}
+},
+{
+"cle": "prime",
+"slug": "prime-video",
+"famille": "plateformes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Prime Video",
+"en": "Prime Video"
+},
+"phrase": {
+"fr": "Vinland Saga, Dororo et des classiques.",
+"en": "Vinland Saga, Dororo and some classics."
+},
+"titre": {
+"fr": [
+"n/prime.webp",
+3.167,
+63.67,
+0.24,
+7.45
+],
+"en": [
+"n/prime.webp",
+3.167,
+63.67,
+0.24,
+7.45
+]
+}
+},
+{
+"cle": "disney",
+"slug": "disney",
+"famille": "plateformes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Disney+",
+"en": "Disney+"
+},
+"phrase": {
+"fr": "Tengoku Daimakyo, Summer Time Rendering, Bleach.",
+"en": "Heavenly Delusion, Summer Time Rendering, Bleach."
+},
+"titre": {
+"fr": [
+"n/disney.webp",
+1.828,
+48.37,
+0.45,
+-8.65
+],
+"en": [
+"n/disney.webp",
+1.828,
+48.37,
+0.45,
+-8.65
+]
+}
+},
+{
+"cle": "adn",
+"slug": "adn",
+"famille": "plateformes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "ADN",
+"en": "ADN"
+},
+"phrase": {
+"fr": "La plateforme française : Conan, Hunter x Hunter, One Piece.",
+"en": "The French platform: Conan, Hunter x Hunter, One Piece."
+},
+"titre": {
+"fr": [
+"n/adn.webp",
+1.768,
+47.57,
+-0.88,
+-0.08
+],
+"en": [
+"n/adn.webp",
+1.768,
+47.57,
+-0.88,
+-0.08
+]
+}
+},
+{
+"cle": "action",
+"slug": "action",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Action",
+"en": "Action"
+},
+"phrase": {
+"fr": "Ça cogne dès le premier épisode.",
+"en": "Fists fly from the first episode."
+},
+"titre": {
+"fr": [
+"n/action.svg",
+3.226,
+59.12,
+-1.33,
+0.05
+],
+"en": [
+"n/action.svg",
+3.226,
+59.12,
+-1.33,
+0.05
+]
+}
+},
+{
+"cle": "aventure",
+"slug": "adventure",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Aventure",
+"en": "Adventure"
+},
+"phrase": {
+"fr": "Partir loin, sans savoir si on revient.",
+"en": "Leaving for far away, maybe for good."
+},
+"titre": {
+"fr": [
+"n/aventure.svg",
+4.825,
+72.3,
+0.11,
+-5.41
+],
+"en": [
+"n/aventure.en.svg",
+5.293,
+75.73,
+0.88,
+-6.06
+]
+}
+},
+{
+"cle": "comedie",
+"slug": "comedy",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Comédie",
+"en": "Comedy"
+},
+"phrase": {
+"fr": "Pour rire franchement.",
+"en": "For a proper laugh."
+},
+"titre": {
+"fr": [
+"n/comedie.svg",
+4.93,
+73.08,
+-0.44,
+-7.97
+],
+"en": [
+"n/comedie.en.svg",
+3.781,
+64.0,
+0.2,
+1.13
+]
+}
+},
+{
+"cle": "drame",
+"slug": "drama",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Drame",
+"en": "Drama"
+},
+"phrase": {
+"fr": "Des histoires qui restent.",
+"en": "Stories that stay with you."
+},
+"titre": {
+"fr": [
+"n/drame.svg",
+4.211,
+67.54,
+1.37,
+-7.77
+],
+"en": [
+"n/drame.en.svg",
+4.324,
+68.44,
+0.62,
+-9.06
+]
+}
+},
+{
+"cle": "fantastique",
+"slug": "fantasy",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fantastique",
+"en": "Fantasy"
+},
+"phrase": {
+"fr": "Magie, dragons et longs voyages.",
+"en": "Magic, dragons and long journeys."
+},
+"titre": {
+"fr": [
+"n/fantastique.svg",
+4.386,
+68.93,
+-0.6,
+4.06
+],
+"en": [
+"n/fantastique.en.svg",
+3.033,
+57.32,
+-1.27,
+3.98
+]
+}
+},
+{
+"cle": "horreur",
+"slug": "horror",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Horreur",
+"en": "Horror"
+},
+"phrase": {
+"fr": "À regarder la lumière allumée.",
+"en": "Best watched with the lights on."
+},
+"titre": {
+"fr": [
+"n/horreur.svg",
+3.442,
+61.06,
+-0.13,
+2.29
+],
+"en": [
+"n/horreur.en.svg",
+3.062,
+57.59,
+-0.53,
+3.19
+]
+}
+},
+{
+"cle": "romance",
+"slug": "romance",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Romance",
+"en": "Romance"
+},
+"phrase": {
+"fr": "Du premier regard à la suite.",
+"en": "From the first glance onwards."
+},
+"titre": {
+"fr": [
+"n/romance.svg",
+4.648,
+70.96,
+3.15,
+-11.97
+],
+"en": [
+"n/romance.svg",
+4.648,
+70.96,
+3.15,
+-11.97
+]
+}
+},
+{
+"cle": "scifi",
+"slug": "sci-fi",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Science-fiction",
+"en": "Sci-Fi"
+},
+"phrase": {
+"fr": "Voyages dans le temps, villes sous néons et robots qui doutent.",
+"en": "Time travel, neon cities and robots with doubts."
+},
+"titre": {
+"fr": [
+"n/scifi.svg",
+2.17,
+62.2,
+3.15,
+-1.25
+],
+"en": [
+"n/scifi.en.svg",
+3.3,
+59.79,
+1.44,
+-3.84
+]
+}
+},
+{
+"cle": "sport",
+"slug": "sports",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Sport",
+"en": "Sports"
+},
+"phrase": {
+"fr": "Même si tu détestes le sport.",
+"en": "Even if you hate sports."
+},
+"titre": {
+"fr": [
+"n/sport.svg",
+3.254,
+59.38,
+2.2,
+2.91
+],
+"en": [
+"n/sport.en.svg",
+3.835,
+64.46,
+1.22,
+2.48
+]
+}
+},
+{
+"cle": "musique",
+"slug": "music",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Musique",
+"en": "Music"
+},
+"phrase": {
+"fr": "Des groupes, des pianos et des scènes.",
+"en": "Bands, pianos and stages."
+},
+"titre": {
+"fr": [
+"n/musique.svg",
+5.274,
+75.59,
+0.05,
+0.47
+],
+"en": [
+"n/musique.en.svg",
+3.98,
+65.67,
+2.29,
+-2.62
+]
+}
+},
+{
+"cle": "mecha",
+"slug": "mecha",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Mecha",
+"en": "Mecha"
+},
+"phrase": {
+"fr": "Des robots géants et des pilotes trop jeunes.",
+"en": "Giant robots and pilots who are far too young."
+},
+"titre": {
+"fr": [
+"n/mecha.svg",
+5.26,
+75.49,
+2.26,
+-9.98
+],
+"en": [
+"n/mecha.svg",
+5.26,
+75.49,
+2.26,
+-9.98
+]
+}
+},
+{
+"cle": "mystere",
+"slug": "mystery",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Mystère",
+"en": "Mystery"
+},
+"phrase": {
+"fr": "Tu ne devineras pas la fin.",
+"en": "You won’t guess the ending."
+},
+"titre": {
+"fr": [
+"n/mystere.svg",
+4.108,
+66.71,
+3.91,
+3.58
+],
+"en": [
+"n/mystere.en.svg",
+4.206,
+67.5,
+3.99,
+1.82
+]
+}
+},
+{
+"cle": "psy",
+"slug": "psychological",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Psychologique",
+"en": "Psychological"
+},
+"phrase": {
+"fr": "Des esprits qui jouent, et qui cassent.",
+"en": "Minds that play, and minds that break."
+},
+"titre": {
+"fr": [
+"n/psy.svg",
+4.448,
+69.41,
+-0.79,
+7.62
+],
+"en": [
+"n/psy.en.svg",
+5.106,
+74.38,
+0.14,
+1.73
+]
+}
+},
+{
+"cle": "magical",
+"slug": "magical-girls",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Magical girls",
+"en": "Magical girls"
+},
+"phrase": {
+"fr": "Des transformations, des amies et un prix à payer.",
+"en": "Transformations, friends and a price to pay."
+},
+"titre": {
+"fr": [
+"n/magical.svg",
+6.57,
+82.8,
+2.88,
+-1.53
+],
+"en": [
+"n/magical.svg",
+6.57,
+82.8,
+2.88,
+-1.53
+]
+}
+},
+{
+"cle": "surnat",
+"slug": "supernatural",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Surnaturel",
+"en": "Supernatural"
+},
+"phrase": {
+"fr": "Dieux, esprits et pouvoirs qu’on n’a pas choisis.",
+"en": "Gods, spirits and powers nobody asked for."
+},
+"titre": {
+"fr": [
+"n/surnat.svg",
+3.906,
+65.05,
+1.25,
+-3.31
+],
+"en": [
+"n/surnat.en.svg",
+4.135,
+66.93,
+2.06,
+3.67
+]
+}
+},
+{
+"cle": "thriller",
+"slug": "thriller",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Thriller",
+"en": "Thriller"
+},
+"phrase": {
+"fr": "Une minute de plus, et tout bascule.",
+"en": "One more minute and everything tips over."
+},
+"titre": {
+"fr": [
+"n/thriller.svg",
+4.541,
+70.14,
+-0.73,
+0.24
+],
+"en": [
+"n/thriller.svg",
+4.541,
+70.14,
+-0.73,
+0.24
+]
+}
+},
+{
+"cle": "tranche",
+"slug": "slice-of-life",
+"famille": "genres",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Tranche de vie",
+"en": "Slice of life"
+},
+"phrase": {
+"fr": "Presque rien ne se passe, et c’est parfait.",
+"en": "Almost nothing happens, and it’s perfect."
+},
+"titre": {
+"fr": [
+"n/tranche.svg",
+6.578,
+82.8,
+1.42,
+-9.41
+],
+"en": [
+"n/tranche.en.svg",
+4.394,
+69.0,
+0.08,
+-1.82
+]
+}
+},
+{
+"cle": "incont",
+"slug": "must-watch",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Incontournables",
+"en": "Must-watch"
+},
+"phrase": {
+"fr": "Ceux dont tout le monde parle, et qui le méritent.",
+"en": "The ones everybody talks about, for good reason."
+},
+"titre": {
+"fr": [
+"n/incont.svg",
+9.741,
+82.8,
+0.14,
+-12.77
+],
+"en": [
+"n/incont.en.svg",
+1.573,
+52.95,
+1.98,
+-5.3
+]
+}
+},
+{
+"cle": "debuter",
+"slug": "start-here",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pour débuter",
+"en": "Start here"
+},
+"phrase": {
+"fr": "Ton premier anime est ici.",
+"en": "Your first anime is in this list."
+},
+"titre": {
+"fr": [
+"n/debuter.svg",
+2.016,
+59.94,
+3.34,
+-11.19
+],
+"en": [
+"n/debuter.en.svg",
+6.048,
+80.95,
+2.16,
+-8.17
+]
+}
+},
+{
+"cle": "film",
+"slug": "movie-tonight",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Un film ce soir",
+"en": "Movie tonight"
+},
+"phrase": {
+"fr": "Une histoire complète en une soirée.",
+"en": "A whole story in one evening."
+},
+"titre": {
+"fr": [
+"n/film.svg",
+2.063,
+60.64,
+-2.52,
+1.16
+],
+"en": [
+"n/film.en.svg",
+1.986,
+59.49,
+-0.46,
+-5.59
+]
+}
+},
+{
+"cle": "court",
+"slug": "done-in-a-weekend",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fini en un week-end",
+"en": "Done in a weekend"
+},
+"phrase": {
+"fr": "Treize épisodes ou moins.",
+"en": "Thirteen episodes or fewer."
+},
+"titre": {
+"fr": [
+"n/court.svg",
+2.093,
+61.08,
+0.49,
+-7.05
+],
+"en": [
+"n/court.en.svg",
+2.165,
+62.11,
+-1.37,
+-11.38
+]
+}
+},
+{
+"cle": "rire",
+"slug": "for-a-laugh",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pour rire",
+"en": "For a laugh"
+},
+"phrase": {
+"fr": "Aucun drame, aucun combat.",
+"en": "No drama, no fighting."
+},
+"titre": {
+"fr": [
+"n/rire.svg",
+6.309,
+82.68,
+-0.75,
+2.05
+],
+"en": [
+"n/rire.en.svg",
+7.487,
+82.8,
+-1.36,
+-0.65
+]
+}
+},
+{
+"cle": "pleurer",
+"slug": "tearjerkers",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pour pleurer",
+"en": "Tearjerkers"
+},
+"phrase": {
+"fr": "Prévois des mouchoirs.",
+"en": "Keep some tissues nearby."
+},
+"titre": {
+"fr": [
+"n/pleurer.svg",
+4.372,
+68.82,
+3.03,
+-1.73
+],
+"en": [
+"n/pleurer.en.svg",
+3.923,
+65.2,
+3.07,
+-2.06
+]
+}
+},
+{
+"cle": "pepites",
+"slug": "hidden-gems",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pépites méconnues",
+"en": "Hidden gems"
+},
+"phrase": {
+"fr": "Très bien notées, peu regardées.",
+"en": "Highly rated, rarely watched."
+},
+"titre": {
+"fr": [
+"n/pepites.svg",
+2.785,
+70.45,
+1.09,
+-9.27
+],
+"en": [
+"n/pepites.en.svg",
+5.803,
+79.29,
+2.49,
+4.25
+]
+}
+},
+{
+"cle": "isekai",
+"slug": "isekai",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Isekai",
+"en": "Isekai"
+},
+"phrase": {
+"fr": "Renaître dans un autre monde.",
+"en": "Reborn in another world."
+},
+"titre": {
+"fr": [
+"n/isekai.svg",
+3.115,
+58.1,
+-0.25,
+-10.27
+],
+"en": [
+"n/isekai.svg",
+3.115,
+58.1,
+-0.25,
+-10.27
+]
+}
+},
+{
+"cle": "martiaux",
+"slug": "martial-arts",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Arts martiaux",
+"en": "Martial arts"
+},
+"phrase": {
+"fr": "Des poings et beaucoup d’entraînement.",
+"en": "Fists and a lot of training."
+},
+"titre": {
+"fr": [
+"n/martiaux.svg",
+2.409,
+65.52,
+1.04,
+-10.65
+],
+"en": [
+"n/martiaux.en.svg",
+2.148,
+61.87,
+1.84,
+6.43
+]
+}
+},
+{
+"cle": "samourai",
+"slug": "samurai",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Samouraïs",
+"en": "Samurai"
+},
+"phrase": {
+"fr": "Un sabre, une route et une dette.",
+"en": "A blade, a road and a debt."
+},
+"titre": {
+"fr": [
+"n/samourai.svg",
+8.222,
+82.8,
+0.82,
+-7.74
+],
+"en": [
+"n/samourai.en.svg",
+6.328,
+82.8,
+1.55,
+-7.92
+]
+}
+},
+{
+"cle": "ninja",
+"slug": "ninja",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Ninjas",
+"en": "Ninja"
+},
+"phrase": {
+"fr": "De Naruto aux assassins de l’ombre.",
+"en": "From Naruto to assassins in the shadows."
+},
+"titre": {
+"fr": [
+"n/ninja.svg",
+2.863,
+55.69,
+2.06,
+-6.52
+],
+"en": [
+"n/ninja.en.svg",
+2.484,
+51.87,
+2.56,
+-6.0
+]
+}
+},
+{
+"cle": "pirate",
+"slug": "pirates",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pirates",
+"en": "Pirates"
+},
+"phrase": {
+"fr": "La mer, l’espace et un trésor au bout.",
+"en": "The sea, space and a treasure at the end."
+},
+"titre": {
+"fr": [
+"n/pirate.svg",
+2.872,
+55.78,
+2.3,
+-5.7
+],
+"en": [
+"n/pirate.svg",
+2.872,
+55.78,
+2.3,
+-5.7
+]
+}
+},
+{
+"cle": "heros",
+"slug": "superheroes",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Super-héros",
+"en": "Superheroes"
+},
+"phrase": {
+"fr": "Avec ou sans cape.",
+"en": "With or without a cape."
+},
+"titre": {
+"fr": [
+"n/heros.svg",
+2.112,
+61.35,
+4.46,
+-2.29
+],
+"en": [
+"n/heros.en.svg",
+8.215,
+82.8,
+2.27,
+-0.26
+]
+}
+},
+{
+"cle": "guerre",
+"slug": "war",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Guerre",
+"en": "War"
+},
+"phrase": {
+"fr": "Le front, les stratèges et ceux qui restent.",
+"en": "The front, the strategists and those left behind."
+},
+"titre": {
+"fr": [
+"n/guerre.svg",
+4.346,
+68.62,
+3.48,
+-9.08
+],
+"en": [
+"n/guerre.en.svg",
+2.73,
+54.39,
+4.25,
+-2.35
+]
+}
+},
+{
+"cle": "mafia",
+"slug": "mafia-and-gangs",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Mafia et gangs",
+"en": "Mafia and gangs"
+},
+"phrase": {
+"fr": "Des costumes, des clans et des trahisons.",
+"en": "Suits, clans and betrayals."
+},
+"titre": {
+"fr": [
+"n/mafia.svg",
+2.601,
+68.08,
+-0.17,
+-6.64
+],
+"en": [
+"n/mafia.en.svg",
+3.079,
+74.08,
+-0.81,
+-9.23
+]
+}
+},
+{
+"cle": "vengeance",
+"slug": "revenge",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Vengeance",
+"en": "Revenge"
+},
+"phrase": {
+"fr": "Il ne pense qu’à ça depuis le premier épisode.",
+"en": "The only thing on their mind since episode one."
+},
+"titre": {
+"fr": [
+"n/vengeance.svg",
+5.735,
+78.83,
+1.45,
+3.95
+],
+"en": [
+"n/vengeance.en.svg",
+4.425,
+69.24,
+0.71,
+4.48
+]
+}
+},
+{
+"cle": "magie",
+"slug": "magic",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Magie",
+"en": "Magic"
+},
+"phrase": {
+"fr": "Grimoires, écoles et sorts interdits.",
+"en": "Grimoires, schools and forbidden spells."
+},
+"titre": {
+"fr": [
+"n/magie.svg",
+2.224,
+49.08,
+3.04,
+6.49
+],
+"en": [
+"n/magie.en.svg",
+2.267,
+49.56,
+4.45,
+6.68
+]
+}
+},
+{
+"cle": "vampire",
+"slug": "vampires",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Vampires",
+"en": "Vampires"
+},
+"phrase": {
+"fr": "Élégants, affamés, rarement couchés tôt.",
+"en": "Elegant, hungry, rarely in bed early."
+},
+"titre": {
+"fr": [
+"n/vampire.svg",
+3.632,
+62.73,
+3.61,
+0.95
+],
+"en": [
+"n/vampire.svg",
+3.632,
+62.73,
+3.61,
+0.95
+]
+}
+},
+{
+"cle": "demon",
+"slug": "demons",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Démons",
+"en": "Demons"
+},
+"phrase": {
+"fr": "On les chasse, ou on en devient un.",
+"en": "Hunt them, or become one."
+},
+"titre": {
+"fr": [
+"n/demon.svg",
+3.168,
+58.58,
+1.34,
+-0.84
+],
+"en": [
+"n/demon.en.svg",
+3.327,
+60.04,
+1.07,
+1.04
+]
+}
+},
+{
+"cle": "yokai",
+"slug": "yokai-and-spirits",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Yokai et esprits",
+"en": "Yokai and spirits"
+},
+"phrase": {
+"fr": "Le folklore japonais, tendre ou inquiétant.",
+"en": "Japanese folklore, tender or unsettling."
+},
+"titre": {
+"fr": [
+"n/yokai.svg",
+2.072,
+60.76,
+1.2,
+1.7
+],
+"en": [
+"n/yokai.en.svg",
+2.41,
+65.54,
+-0.09,
+5.18
+]
+}
+},
+{
+"cle": "mytho",
+"slug": "mythology",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Mythologie",
+"en": "Mythology"
+},
+"phrase": {
+"fr": "Des dieux qui se mêlent de tout.",
+"en": "Gods who meddle in everything."
+},
+"titre": {
+"fr": [
+"n/mytho.svg",
+7.401,
+82.8,
+0.08,
+4.93
+],
+"en": [
+"n/mytho.en.svg",
+7.158,
+82.8,
+1.77,
+5.25
+]
+}
+},
+{
+"cle": "espace",
+"slug": "space",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Espace",
+"en": "Space"
+},
+"phrase": {
+"fr": "Des vaisseaux et beaucoup de silence.",
+"en": "Ships and a lot of silence."
+},
+"titre": {
+"fr": [
+"n/espace.svg",
+4.741,
+71.67,
+3.35,
+2.71
+],
+"en": [
+"n/espace.en.svg",
+3.999,
+65.82,
+2.75,
+2.53
+]
+}
+},
+{
+"cle": "cyber",
+"slug": "cyberpunk",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Cyberpunk",
+"en": "Cyberpunk"
+},
+"phrase": {
+"fr": "Corps augmentés, villes sans sommeil.",
+"en": "Augmented bodies, sleepless cities."
+},
+"titre": {
+"fr": [
+"n/cyber.svg",
+5.257,
+75.47,
+0.93,
+0.7
+],
+"en": [
+"n/cyber.svg",
+5.257,
+75.47,
+0.93,
+0.7
+]
+}
+},
+{
+"cle": "postapo",
+"slug": "post-apocalyptic",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Post-apocalyptique",
+"en": "Post-apocalyptic"
+},
+"phrase": {
+"fr": "Après la fin, il reste des histoires.",
+"en": "After the end, stories remain."
+},
+"titre": {
+"fr": [
+"n/postapo.svg",
+3.638,
+80.53,
+0.58,
+-12.64
+],
+"en": [
+"n/postapo.en.svg",
+3.033,
+73.52,
+0.94,
+-10.25
+]
+}
+},
+{
+"cle": "temps",
+"slug": "time-travel",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Voyage dans le temps",
+"en": "Time travel"
+},
+"phrase": {
+"fr": "Refaire la même journée jusqu’à la réussir.",
+"en": "Living the same day until it goes right."
+},
+"titre": {
+"fr": [
+"n/temps.svg",
+2.968,
+72.73,
+-0.4,
+5.46
+],
+"en": [
+"n/temps.en.svg",
+1.733,
+55.57,
+-0.79,
+-7.9
+]
+}
+},
+{
+"cle": "jeu",
+"slug": "virtual-worlds",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Mondes virtuels",
+"en": "Virtual worlds"
+},
+"phrase": {
+"fr": "Se connecter, et parfois ne plus pouvoir sortir.",
+"en": "Log in, and sometimes never log out."
+},
+"titre": {
+"fr": [
+"n/jeu.svg",
+2.332,
+64.47,
+-1.59,
+-2.53
+],
+"en": [
+"n/jeu.en.svg",
+2.037,
+60.26,
+-0.98,
+-3.07
+]
+}
+},
+{
+"cle": "survie",
+"slug": "death-games",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Jeux mortels",
+"en": "Death games"
+},
+"phrase": {
+"fr": "Une règle, plusieurs joueurs, peu de survivants.",
+"en": "One rule, many players, few survivors."
+},
+"titre": {
+"fr": [
+"n/survie.svg",
+7.333,
+82.8,
+-2.41,
+9.41
+],
+"en": [
+"n/survie.en.svg",
+6.586,
+82.8,
+-0.5,
+9.5
+]
+}
+},
+{
+"cle": "enquete",
+"slug": "detectives",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Enquêtes",
+"en": "Detectives"
+},
+"phrase": {
+"fr": "Un indice par épisode.",
+"en": "One clue per episode."
+},
+"titre": {
+"fr": [
+"n/enquete.svg",
+4.188,
+67.36,
+1.26,
+-2.44
+],
+"en": [
+"n/enquete.en.svg",
+6.465,
+82.8,
+2.13,
+-12.64
+]
+}
+},
+{
+"cle": "lycee",
+"slug": "school-life",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Vie de lycée",
+"en": "School life"
+},
+"phrase": {
+"fr": "Les cours, le toit et les premières fois.",
+"en": "Classes, the rooftop and first times."
+},
+"titre": {
+"fr": [
+"n/lycee.svg",
+5.102,
+74.35,
+-3.02,
+4.34
+],
+"en": [
+"n/lycee.en.svg",
+4.367,
+68.79,
+-0.41,
+-0.92
+]
+}
+},
+{
+"cle": "idol",
+"slug": "idols",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Idols",
+"en": "Idols"
+},
+"phrase": {
+"fr": "La scène, les coulisses et leur prix.",
+"en": "The stage, the backstage and the cost."
+},
+"titre": {
+"fr": [
+"n/idol.svg",
+2.642,
+53.5,
+2.3,
+-2.46
+],
+"en": [
+"n/idol.svg",
+2.642,
+53.5,
+2.3,
+-2.46
+]
+}
+},
+{
+"cle": "cuisine",
+"slug": "cooking",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Cuisine",
+"en": "Cooking"
+},
+"phrase": {
+"fr": "À ne pas regarder le ventre vide.",
+"en": "Not to be watched on an empty stomach."
+},
+"titre": {
+"fr": [
+"n/cuisine.svg",
+3.234,
+59.19,
+1.88,
+-5.98
+],
+"en": [
+"n/cuisine.en.svg",
+2.593,
+53.01,
+-1.5,
+1.2
+]
+}
+},
+{
+"cle": "a90",
+"slug": "the-90s",
+"famille": "epoques",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Années 90",
+"en": "The 90s"
+},
+"phrase": {
+"fr": "La VHS, le Club Dorothée et les cheveux en pics.",
+"en": "VHS tapes and very spiky hair."
+},
+"titre": {
+"fr": [
+"n/a90.svg",
+3.017,
+73.33,
+2.21,
+9.82
+],
+"en": [
+"n/a90.en.svg",
+7.54,
+82.8,
+0.32,
+-3.28
+]
+}
+},
+{
+"cle": "a00",
+"slug": "the-2000s",
+"famille": "epoques",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Années 2000",
+"en": "The 2000s"
+},
+"phrase": {
+"fr": "Naruto, Death Note et les premiers forums.",
+"en": "Naruto, Death Note and the first forums."
+},
+"titre": {
+"fr": [
+"n/a00.svg",
+2.154,
+61.96,
+-0.06,
+-4.48
+],
+"en": [
+"n/a00.en.svg",
+2.222,
+62.92,
+0.28,
+-14.86
+]
+}
+},
+{
+"cle": "a10",
+"slug": "the-2010s",
+"famille": "epoques",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Années 2010",
+"en": "The 2010s"
+},
+"phrase": {
+"fr": "L’anime devient mondial.",
+"en": "Anime goes worldwide."
+},
+"titre": {
+"fr": [
+"n/a10.svg",
+1.764,
+56.08,
+0.75,
+1.25
+],
+"en": [
+"n/a10.en.svg",
+6.087,
+81.21,
+-2.09,
+-3.08
+]
+}
+}
+]

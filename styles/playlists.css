@@ -1,0 +1,216 @@
+/*
+ * LES PLAYLISTS ET LES CARTES DE L'ACCUEIL (29/12/2026, docs/COMPOSANTS.md). Meme feuille pour
+ * l'ordinateur et le telephone : les tailles changent a 1024 px, comme le reste du site.
+ */
+:root {
+  --as-fond: #0c0d10;
+  /* Le bord de page : celui des titres de rangee de l'accueil. */
+  --as-bord: 20px;
+  --as-tuile-l: 225px;
+  --as-poster-l: 132px;
+  --as-large-l: 250px;
+  /* La largeur de tuile dont le titre ouvert est un pourcentage. */
+  --as-pl-ref: min(100vw - 40px, 420px);
+}
+@media (min-width: 1024px) {
+  :root {
+    --as-bord: calc(2.5vw + 20px);
+    --as-tuile-l: 290px;
+    --as-poster-l: 170px;
+    --as-large-l: 310px;
+    --as-pl-ref: 600px;
+  }
+}
+@media (min-width: 1280px) {
+  :root { --as-bord: calc(6.5vw + 20px); }
+}
+
+/* ── La tuile ── */
+.as-tuile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.95;
+  border-radius: 12px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #1a1c22;
+  -webkit-touch-callout: none;
+}
+.as-tuile-image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.as-tuile::before,
+.as-tuile-voile {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(75% 80% at 50% 50%, #0c0d10a8, #0c0d1038);
+}
+.as-tuile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+  transition: box-shadow 0.15s ease-out;
+}
+.as-tuile > img[data-titre],
+.as-pl-titre {
+  max-width: none;
+  height: auto;
+  filter: drop-shadow(0 2px 8px #000a);
+}
+.as-tuile:focus-visible { outline: none; }
+.as-tuile:focus-visible::after { box-shadow: inset 0 0 0 3px #fff; }
+@media (hover: hover) {
+  .as-tuile:hover::after { box-shadow: inset 0 0 0 3px #fff; }
+}
+.as-tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: 10px;
+}
+@media (min-width: 1024px) {
+  .as-tuiles { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+}
+
+/* ── Les cartes d'anime ── */
+.as-poster { width: var(--as-poster-l); }
+.as-large { width: var(--as-large-l); }
+:is(.as-poster, .as-large) > a { display: block; -webkit-touch-callout: none; }
+.as-carte-image {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  aspect-ratio: 230 / 325;
+}
+.as-large .as-carte-image { aspect-ratio: 16 / 9; }
+.as-carte-image > img { width: 100%; height: 100%; object-fit: cover; }
+.as-carte-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0 #fff;
+  transition: box-shadow 0.15s ease-out;
+}
+:is(.as-poster, .as-large) > a:focus-visible { outline: none; }
+:is(.as-poster, .as-large) > a:focus-visible .as-carte-image::after { box-shadow: inset 0 0 0 3px #fff; }
+@media (hover: hover) {
+  :is(.as-poster, .as-large) > a:hover .as-carte-image::after { box-shadow: inset 0 0 0 3px #fff; }
+}
+:is(.as-poster, .as-large) b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 8px;
+  font: 700 15px/1.25 Karla, sans-serif;
+  color: #f4f4f6;
+}
+:is(.as-poster, .as-large) small { display: block; margin-top: 2px; font: 14px/1.35 Karla, sans-serif; color: #b0b1bb; }
+@media (min-width: 1024px) {
+  :is(.as-poster, .as-large) b { font-size: 16px; }
+}
+.as-note { font: 700 14px/1.4 Karla, sans-serif; color: #ffd700; white-space: nowrap; }
+.as-note::before { content: "★ "; }
+.as-carte-image > .as-note { position: absolute; right: 6px; top: 6px; border-radius: 5px; padding: 1px 7px; background: #0c0d10e6; }
+
+/* ── La playlist ouverte ── */
+.as-pl { position: relative; min-height: 100vh; padding-bottom: 48px; background: var(--as-fond); color: #dbdcdd; }
+.as-pl-tete { position: relative; height: calc(min(56svh, 460px) + var(--as-nav-h)); overflow: hidden; }
+.as-pl-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.as-pl-degrade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, #0c0d10 0%, #0c0d10f2 12%, #0c0d10a6 34%, #0c0d1000 68%),
+    linear-gradient(to bottom, #0c0d10b3 0%, #0c0d1000 24%);
+}
+.as-pl-titre { position: absolute; left: var(--as-bord); bottom: 78px; transform-origin: 0 0; }
+.as-pl-dessous { position: absolute; left: var(--as-bord); right: var(--as-bord); top: calc(100% - 64px); font: 16px/1.35 Karla, sans-serif; color: #e2e2e8; }
+.as-pl-retour {
+  position: absolute;
+  left: calc(var(--as-bord) - 8px);
+  top: calc(var(--as-nav-h) + 8px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #fff;
+  background: #0c0d1099;
+  transition: background-color 0.15s;
+}
+.as-pl-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px var(--as-bord) 20px;
+  font: 700 16px/1.3 Karla, sans-serif;
+}
+.as-pl-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 10px; padding-inline: var(--as-bord); }
+.as-pl-grille > .as-poster { width: auto; }
+.as-pl-voisines { padding: 56px var(--as-bord) 0; }
+.as-pl-voisines h2 { margin-bottom: 14px; font: 600 21px/1.15 Outfit, sans-serif; color: #fff; }
+.as-lien-tout { display: inline-flex; align-items: center; min-height: 44px; font: 700 16px/1.2 Karla, sans-serif; color: #fff; text-underline-offset: 4px; }
+.as-pl-voisines .as-lien-tout { margin-top: 12px; text-decoration: underline; }
+@media (hover: hover) {
+  .as-pl-retour:hover { background: #0c0d10; }
+  .as-lien-tout:hover { text-decoration: underline; }
+}
+@media (min-width: 1024px) {
+  .as-pl-tete { height: clamp(420px, 66svh, 700px); }
+  .as-pl-titre { bottom: 92px; }
+  .as-pl-dessous { top: calc(100% - 74px); font-size: 19px; }
+  .as-pl-grille { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px; }
+  .as-pl-voisines h2 { font-size: 24px; }
+}
+/* Pendant le vol, tout ce qui n'est pas l'image attend ; puis entre, les affiches une par une.
+   Joue aussi en mouvement reduit (Luc, 29/12/2026). */
+.as-pl[data-etat="vol"] :is(.as-pl-entre, .as-pl-carte, .as-pl-retour) { opacity: 0; }
+.as-pl[data-etat="pose"] :is(.as-pl-entre, .as-pl-retour) { animation: as-pl-entre 0.42s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.as-pl[data-etat="pose"] .as-pl-carte,
+.as-pl-grille[data-trie] .as-pl-carte { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes as-pl-entre {
+  from { opacity: 0; transform: translateY(26px); }
+}
+
+/* ── Toutes les playlists ── */
+.as-pl-toutes { min-height: 100vh; padding: calc(var(--as-nav-h) + 24px) var(--as-bord) 56px; background: var(--as-fond); }
+.as-pl-toutes h1 { font: 700 32px/1.1 Outfit, sans-serif; color: #fff; }
+.as-pl-toutes section { margin-top: 34px; scroll-margin-top: calc(var(--as-nav-h) + 12px); }
+.as-pl-toutes h2 { margin-bottom: 14px; font: 600 22px/1.15 Outfit, sans-serif; color: #fff; }
+
+@media (max-width: 1023px) {
+  /* Sous la fleche de retour (MobileNav). */
+  .as-pl-toutes { padding-top: calc(var(--as-nav-h) + 60px); }
+}
+
+/* ── Un choix parmi quelques-uns ── */
+.as-seg { display: flex; max-width: 100%; overflow-x: auto; border-radius: 12px; padding: 4px; background: #1c1e25; }
+.as-seg button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 9px; font: 700 15px/1.2 Karla, sans-serif; color: #cfd0d8; transition: color 0.15s, background-color 0.15s; }
+.as-seg button[aria-pressed="true"] { background: #fff; color: #111; }
+@media (hover: hover) {
+  .as-seg button:not([aria-pressed="true"]):hover { color: #fff; }
+}
+
+/* ── Le vol, de la tuile a la page (lib/playlists/envol.ts) ── */
+.as-envol { position: fixed; inset: 0; right: var(--as-dock, 0px); z-index: 9990; overflow: hidden; contain: strict; }
+.as-envol > * { position: absolute; }
+.as-envol-voile { inset: 0; background: var(--as-fond); will-change: opacity; }
+.as-envol-fond { transform-origin: 0 0; background-size: 100% 100%; will-change: transform, clip-path; }
+.as-envol-fond > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.as-envol-fond > .as-tuile-voile { z-index: auto; }
+.as-envol > .as-pl-tete { left: 0; right: 0; background: none; overflow: visible; }
+.as-envol .as-pl-titre { will-change: transform; }

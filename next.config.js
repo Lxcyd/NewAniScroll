@@ -372,7 +372,7 @@ const withPWA = require("next-pwa")({
   // pour une fenetre rarement ouverte. Ils se chargent a la demande.
   /* cache-neuf.txt vide le cache du navigateur a chaque lecture : jamais d'avance. Les images
      des notifications et les icones d'installation ne servent qu'au systeme. */
-  publicExcludes: ["!cache-neuf.txt", "!notifs/**/*", "!apple-icon.png", "!icon-maskable.png", "!changelog/**/*", "!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*", "!lumieres/**/*"],
+  publicExcludes: ["!cache-neuf.txt", "!notifs/**/*", "!apple-icon.png", "!icon-maskable.png", "!changelog/**/*", "!emojis/**/*", "!svg/aniscroll-404.webp", "!fonts/**/*", "!lumieres/**/*", "!playlists/**/*"],
   /* Fontsource ships every subset in .woff2 AND legacy .woff: the precache
      manifest listed all 434 font files (5.6 MB) and every new visitor fetched
      them after `load`, each one a billed edge request. Since 22/09 no font is
@@ -453,6 +453,7 @@ module.exports = withPWA({
       { source: "/cache-neuf.txt", headers: [{ key: "Clear-Site-Data", value: '"cache"' }, { key: "Cache-Control", value: "no-store" }] }, // lib/mobile/cacheNeuf.ts
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=2592000" }] },
       { source: "/fonds/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
+      { source: "/playlists/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/emojis/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/lumieres/:path*", headers: [{ key: "Cache-Control", value: semaine }] },
       { source: "/svg/:path*", headers: [{ key: "Cache-Control", value: semaine }] },

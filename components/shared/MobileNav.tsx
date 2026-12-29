@@ -10,7 +10,7 @@ import type { AnimeReportContext } from "./ReportModal";
 
 /** Pages ouvertes depuis une autre : fleche de retour en haut, qui defile. Les
     Parametres et les catalogues ont la leur dans leur propre en-tete. */
-const SOUS_PAGE = /^\/en\/(schedule|about|contact|dmca|sources|auth\/)|^\/reset-password/;
+const SOUS_PAGE = /^\/en\/(schedule|playlists|about|contact|dmca|sources|auth\/)|^\/reset-password/;
 
 /**
  * LE HAUT D'UNE PAGE SOUS 1024 PX (docs/mobile/README.md) : pas de barre (23/12/2026,

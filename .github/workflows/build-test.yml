@@ -52,6 +52,9 @@ jobs:
       - name: Un element, un fichier (docs/COMPOSANTS.md)
         run: node tools/checks/check-composants.mjs
 
+      - name: Playlists completes (images, titres, listes)
+        run: node tools/checks/check-playlists.mjs
+
       - name: Graphe des ecrans a jour (docs/mobile/SITE.md)
         # Echoue si une page, une redirection ou un panneau n'est pas dans le
         # graphe : un ecran oublie n'est jamais verifie sur mobile.

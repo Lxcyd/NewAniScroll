@@ -1,0 +1,46 @@
+/**
+ * LES PLAYLISTS (29/12/2026, Luc). `catalogue.json` (noms, phrases, place du titre) est lu par le
+ * navigateur ; `contenu.json` (les animes) seulement a la fabrication des pages, cf. contenu.ts.
+ * Les deux sortent de tools/playlists/fabrique.py.
+ */
+import catalogue from "./catalogue.json";
+
+export type Famille = "genres" | "envies" | "themes" | "studios" | "univers" | "plateformes" | "epoques";
+type Deux<T> = { fr: T; en: T };
+/** [fichier, largeur/hauteur, largeur en % de la tuile, decalage x %, decalage y %] : centre a l'oeil. */
+export type Titre = [string, number, number, number, number];
+export type Playlist = {
+  cle: string;
+  slug: string;
+  famille: Famille;
+  /** Le point de l'image a garder quand elle est rognee, en %. */
+  cadre: [number, number];
+  nom: Deux<string>;
+  phrase: Deux<string>;
+  titre: Deux<Titre>;
+};
+
+export const PLAYLISTS = catalogue as unknown as Playlist[];
+export const FAMILLES: Famille[] = ["genres", "envies", "themes", "studios", "univers", "plateformes", "epoques"];
+const index = new Map(PLAYLISTS.map((p) => [p.cle, p]));
+export const playlist = (cle: string): Playlist => index.get(cle)!;
+export const deFamille = (f: Famille) => PLAYLISTS.filter((p) => p.famille === f);
+export const langue = (l?: string): "fr" | "en" => (l?.startsWith("fr") ? "fr" : "en");
+export const adresse = (p: Playlist) => `/en/playlist/${p.slug}`;
+export const image = (cle: string, taille: "t" | "g") => `/playlists/${taille}/${cle}.webp`;
+
+/** Un anime d'une playlist, tel que les pages le recoivent. */
+export type AnimePlaylist = {
+  id: number;
+  title: { romaji: string; english: string | null };
+  cover: string;
+  color: string | null;
+  note: number | null;
+  pop: number;
+  annee: number | null;
+  eps: number | null;
+  duree: number | null;
+  format: string;
+  status: string;
+  genres: string[];
+};

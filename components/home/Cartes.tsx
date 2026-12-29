@@ -1,0 +1,72 @@
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { cardSrcSet, coverUrl, type CoverImage } from "@/lib/images/cover";
+import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
+import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
+import { previewAnchor } from "@/lib/preview/anchor";
+
+/** Un anime, d'ou qu'il vienne : AniList (`coverImage`) ou une playlist (`cover`). */
+export type Anime = {
+  id: number;
+  title: any;
+  coverImage?: CoverImage | string;
+  cover?: string;
+  color?: string | null;
+  large?: string | null;
+};
+
+type Props = {
+  a: Anime;
+  /** Sous le titre. */
+  sous?: ReactNode;
+  /** Pose sur l'image. */
+  sur?: ReactNode;
+  /** Sous la carte, hors du lien : un bouton. */
+  pied?: ReactNode;
+  titre?: boolean;
+  /** Une autre destination que la fiche ou la lecture. */
+  href?: string;
+  className?: string;
+  style?: CSSProperties;
+};
+
+export const couleur = (a: Anime) => a.color || (typeof a.coverImage === "object" && a.coverImage?.color) || "#23252d";
+
+function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, large }: Props & { large?: boolean }) {
+  const pref = useTitlePref();
+  const cible = useClickTarget();
+  const nom = pickTitle(a.title, pref);
+  const cover = a.coverImage ?? a.cover;
+  return (
+    <div className={`${large ? "as-large" : "as-poster"} ${className}`} style={style} {...previewAnchor(a.id)}>
+      <Link href={href ?? animeHref(a.id, cible)} title={nom} draggable={false}>
+        <span className="as-carte-image" style={{ backgroundColor: couleur(a) }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={(large && a.large) || coverUrl(cover, large ? "full" : "card") || ""}
+            srcSet={large ? undefined : cardSrcSet(cover)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+          {sur}
+        </span>
+        {titre && <b>{nom}</b>}
+        {sous && <small>{sous}</small>}
+      </Link>
+      {pied}
+    </div>
+  );
+}
+
+/** L'affiche en hauteur, titre dessous (docs/COMPOSANTS.md). */
+export const Affiche = (p: Props) => <Carte {...p} />;
+/** La meme en image large. */
+export const Large = (p: Props) => <Carte {...p} large />;
+
+/** « ★ 8,7 » : la note AniList sur 10. */
+export function Note({ note, l }: { note?: number | null; l: string }) {
+  if (!note) return null;
+  return <em className="as-note">{(note / 10).toLocaleString(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</em>;
+}

@@ -1,0 +1,53 @@
+import Link from "next/link";
+import { useTranslation } from "react-i18next";
+import { adresse, image, langue, type Playlist } from "@/lib/playlists";
+import { decolle, prepare } from "@/lib/playlists/envol";
+
+/** Le titre dessine, a la taille voulue : `ref` = largeur de tuile dont il est un pourcentage. */
+export function TitrePlaylist({ p, className = "", ref_ = "100%" }: { p: Playlist; className?: string; ref_?: string }) {
+  const { i18n } = useTranslation();
+  const l = langue(i18n.language);
+  const [f, ratio, w, dx, dy] = p.titre[l];
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      data-titre=""
+      src={`/playlists/${f}`}
+      alt={p.nom[l]}
+      draggable={false}
+      decoding="async"
+      className={className}
+      style={{ width: `calc(${ref_} * ${w / 100})`, aspectRatio: String(ratio), translate: ref_ === "100%" ? `${dx}% ${dy}%` : undefined }}
+    />
+  );
+}
+
+/**
+ * LA TUILE D'UNE PLAYLIST (docs/COMPOSANTS.md) : image, voile, titre centre a l'oeil. Un clic la fait
+ * grandir jusqu'a la page (lib/playlists/envol.ts).
+ */
+export default function Tuile({ p, className = "", attend = false }: { p: Playlist; className?: string; attend?: boolean }) {
+  const { i18n } = useTranslation();
+  return (
+    <Link
+      href={adresse(p)}
+      /* Pas de prechargement a l'affichage : 86 tuiles = 86 requetes. Au survol, Next le fait. */
+      prefetch={false}
+      data-playlist={p.cle}
+      className={`as-tuile ${className}`}
+      draggable={false}
+      onPointerEnter={(e) => e.pointerType === "mouse" && prepare(p.cle)}
+      onPointerDown={() => prepare(p.cle)}
+      onClick={(e) => {
+        if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        decolle(e.currentTarget, p, langue(i18n.language));
+      }}
+    >
+      {!attend && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="as-tuile-image" src={image(p.cle, "t")} alt="" loading="lazy" decoding="async" draggable={false} style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
+      )}
+      <TitrePlaylist p={p} />
+    </Link>
+  );
+}

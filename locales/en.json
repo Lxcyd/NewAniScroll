@@ -3613,5 +3613,28 @@
     "body": "The page you're looking for doesn't seem to exist.",
     "back": "Go back",
     "home": "Home Page"
+  },
+  "playlists": {
+    "titre": "Playlists",
+    "toutes": "All playlists",
+    "voisines": "In the same family",
+    "compte_one": "{{count}} anime",
+    "compte_other": "{{count}} anime",
+    "trier": "Sort",
+    "tri": {
+      "ordre": "Our order",
+      "note": "Score",
+      "pop": "Popularity",
+      "recents": "Newest"
+    },
+    "familles": {
+      "genres": "Genres",
+      "envies": "Moods",
+      "themes": "Themes",
+      "studios": "Studios",
+      "univers": "Universes",
+      "plateformes": "Platforms",
+      "epoques": "Eras"
+    }
   }
 }
