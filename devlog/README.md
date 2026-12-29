@@ -275,6 +275,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Detecteur OP/ED — [`devlog/oped.md`](oped.md)
 
+- 2026-12-29 — AniZone mesuré sur GitHub par Chrome + Tor, 1 000 puis 2 000 épisodes par jour, frein automatique
 - 2026-12-28 — Generiques importes (essai de 20 animes), liste du lot renouvelable
 - 2026-10-03 — **Lot catalogue (45 366 episodes-langues)** : `lot.py` + superviseur `lot.ps1`, un fichier par anime, son de chaque generique archive sur H: et bornes rejouables hors ligne (`eval/replay.py`, identique au millieme), sentinelles et temoins, Worker Cloudflare contourne ; mesures : CDN Vidmoly = connexions gardees ouvertes obligatoires, ansembed parfois 1080p seul d'ou les fenetres guidees par frembed ; 88 a 124 episodes/h, la ligne est le plafond
 - 2026-10-02 (nuit) — **v2 nettoyee, 2-3x plus rapide** : `eval/regress.py` (non-regression de la decision, hors ligne, zero ecart exige), image hors du chemin par defaut (megaplay 3,4 s et frembed 2,5 s par lecteur-episode contre 10 s), aucun debut deplace sur 120 bornes ; `eval/publish.py` ; prototypes `spike/` retires ; `ALGO_VERSION` 101 ; fragilite de `mute_end` relevee (niveau de reference selon le decodage)

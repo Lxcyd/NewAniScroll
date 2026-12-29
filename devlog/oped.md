@@ -5,9 +5,19 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-29 (3) — AniZone : toute la detection sur GitHub, a rythme limite
+
+- **Decision de Luc** (annule « le catalogue sur le PC » de l'entree suivante) : plus aucune detection sur son PC, qui finit seulement de ranger les episodes manquants. GitHub mesure tout, par Chrome + Tor : **1 000 par jour les 30 et 31/12, puis 2 000**. Il reste 31 208 VO et environ 12 650 VF (recopiees ou absentes, presque gratuites) : fin visee 15-16 janvier.
+- **Rythme d'avant le blocage** (premieres mesures par jour) : 1 681 au plus haut (02/12), 679 a 772 ensuite, 156 et 286 les 15 et 16/12. Le volume comme cause du blocage n'est pas prouve.
+- **`oped-lot.yml`, job `anizone`** : 3 machines, chacune sa sortie Tor et ses animes, en parallele des 12 tranches, 4 passages par jour. Quota et frein dans `eval/reste_anizone.py` : au-dela de 10 % de refus sur 24 h, 500 par jour et un ticket « AniZone : detection des generiques freinee ».
+- **`lot.py`** : `--max-mesures`, nouveautes d'abord, anciens 403 repris tout de suite avec `--hosts anizone`.
+- **Liste du lot refaite chaque jour** (`oped-base.yml` `neuf`), et non plus le lundi seulement : 140 856 lignes Turso par passage.
+- **Essai** (run 52576972782) : 3 sorties Tor differentes, 11 episodes sur 11 aux memes bornes que le PC, aucun refus, 22 Mo et 1 min 15 par episode sur la machine la plus lente. A cette vitesse, un passage a 167 mesures par machine prend 3 h 30 sur 5 h 20.
+- **Piste ecartee** : mesurer 3 episodes par anime et deduire le reste par `memeDuree.ts` ne tient que pour 34 animes sur 228 (242 episodes sur 4 875).
+
 ## 2026-12-29 (2) — AniZone : le catalogue sur le PC, les nouveautes sur GitHub
 
-- **Decision de Luc** (annule « pas sur mon PC ») : tout le lot AniZone sur son PC, puis GitHub pour les nouveaux ajouts seulement. Lance a 15:32, 41 396 episodes-langues restants, 6 a 9 par minute au debut.
+- *(Remplacee le jour meme, cf. (3).)* **Decision de Luc** (annule « pas sur mon PC ») : tout le lot AniZone sur son PC, puis GitHub pour les nouveaux ajouts seulement. Lance a 15:32, 41 396 episodes-langues restants, 6 a 9 par minute au debut.
 - **Mesure sur 3 machines GitHub** : Chrome seul est refuse (anizone.to ET son CDN), Chrome + Tor lit 40 segments sur 40. Son d'un episode : 25 a 32 Mo, 30 s a 2 min. `curl` par Tor passe 2 fois sur 3.
 - **Job `anizone` d'`oped-lot.yml`** : une machine, apres les 12 tranches (qui laissent AniZone : `OPED_LAISSE`). `fetch/anizone_relais.mjs` tient le Chrome ouvert, `hls_cache.py` lit par lui (`OPED_ANIZONE_RELAIS`). Ne part que s'il reste 1 a 400 episodes (`eval/reste_anizone.py`), 15 Go au plus : Tor est un reseau de benevoles, pas pour le catalogue.
 - Verifie : SnK 1-2 et Naruto Shippuden 84 et 251, memes bornes que le PC (0,12 s au pire sur les candidats).
