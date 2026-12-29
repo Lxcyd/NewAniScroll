@@ -5,7 +5,9 @@ run-name: "[OP/ED] oped-base (${{ inputs.quoi || 'blanc' }})"
 #   blanc    import a blanc de tout oped-data : ce qui serait ecrit, rien d'ecrit ;
 #   essai    les N animes les plus populaires (`top`) ;
 #   tout     tout le catalogue ;
-#   neuf     les lignes des 3 derniers jours (pour un import quotidien) ;
+#   neuf     les lignes des 3 derniers jours (import quotidien), puis `liste` : un
+#            episode sorti aujourd'hui est mesure demain, pas le lundi suivant
+#            (29/12/2026 ; 140 856 lignes Turso lues par passage) ;
 #   retour   efface l'import `lot` (tools/oped/import-oped-host-skips.mjs --revert) ;
 #   liste    refait la liste d'animes du lot (branche oped-data, catalogue.json).
 #
@@ -78,7 +80,7 @@ jobs:
           importe --in=/tmp/lot.jsonl $dry $menage --batch="${LOT:-$QUOI-$(date -u +%Y%m%d)}"
 
       - name: Liste du lot
-        if: ${{ env.QUOI == 'liste' }}
+        if: ${{ env.QUOI == 'liste' || env.QUOI == 'neuf' }}
         run: |
           set -o pipefail
           node tools/oped/animethemes-mal.mjs --out=/tmp/mal.json
