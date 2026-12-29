@@ -129,6 +129,33 @@ def test_suite_rangee_en_fin_de_dossier():
     assert lot.jumeau(e, "vf", 1, {(1, "vf"): {"per_host": {"vidmoly-va": {"duration": 1}, "megaplay": {"duration": 1}}}})["per_host"].keys() == {"megaplay"}
 
 
+def test_anizone_refuse_github_puis_le_pc_mesure():
+    """403 = la machine est refusee : ni essai rate ni abandon. Le PC (--hosts) complete, sans jamais
+    ecraser GitHub, meme si une ligne de GitHub arrive apres la sienne."""
+    d, liste = neuf(), [anime(1, 3, fr=False)]
+    liste[0]["anizone"] = "abc"
+    non = "RuntimeError: segment injoignable (HTTP Error 403: Forbidden)"
+    for _ in range(6):
+        _, recs = lance(d, liste, lambda h, m, e: non if h == "anizone" else None)
+    assert all(r["per_host"]["anizone"]["detect_error"].startswith(lot.ATTENTE) and "essais" not in r["per_host"]["anizone"] for r in recs.values()), recs
+    f = d / "cat" / "1.jsonl"
+    github = f.read_text().splitlines()
+    try:
+        lot.HOSTS_SEULS[:] = ["anizone"]
+        l, _ = lance(d, liste, lambda h, m, e: None, retry_errors=True)
+        assert {h for h, _, _ in l.appels} == {"anizone"} and len(l.appels) == 3
+        neuves = [json.loads(x) for x in f.read_text().splitlines()[len(github):]]
+        assert all(x["partiel"] and set(x["per_host"]) == {"anizone"} for x in neuves)
+        # Refuse a son tour : il s'arrete.
+        l, _ = lance(neuf(), [anime(1, 40, fr=False) | {"anizone": "abc"}], lambda h, m, e: non)
+        assert "refuse cette machine" in l.stop_reason and len(l.appels) < 15, (l.stop_reason, len(l.appels))
+    finally:
+        lot.HOSTS_SEULS[:] = []
+    f.write_text(f.read_text() + "\n".join(github) + "\n")
+    recs = lot.read_anime(f)
+    assert all("detect_error" not in r["per_host"]["anizone"] and "megaplay" in r["per_host"] for r in recs.values())
+
+
 def test_videos_mortes_ne_coupent_pas_le_lecteur():
     """28/12/2026 : des 503 sur des videos effacees mettaient vidmoly-va en pause 5 h sur 5 h 26."""
     d, liste = neuf(), [anime(m, 8, fr=False) for m in range(1, 9)]

@@ -23,7 +23,7 @@ from pathlib import Path
 MIN_ESSAIS = 5
 # Pas une panne : la donnee n'existe pas encore (anizone : episode pas encore
 # range par le cron anizone-seed). Compte a part, jamais « casse ».
-ATTENTE = ("pas encore dans anizone_ep",)
+ATTENTE = ("pas encore dans anizone_ep", "refuse cette machine")
 # Pas une panne du LECTEUR : la famille Vidmoly rend 503 ou 404 pour une video
 # effacee. Vrai seulement si un episode temoin a repondu pendant ce passage
 # (`lecteurs_vivants` de l'etat, cf. lot.Lot.note).

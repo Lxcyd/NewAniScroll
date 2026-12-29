@@ -94,6 +94,7 @@ ESSAIS_MAX = 4                # lancements rates avant d'abandonner un lecteur s
 ATTENTE = "attente: "         # donnee pas encore la (anizone_ep) : ni panne ni absence
 ATTENTE_JOURS = 3             # ... redemandee au plus tous les 3 jours
 BREAKER_PAUSE_S = (1800, 3600, 7200)
+REFUS_MAX = 5                 # --hosts : refus de suite avant l'arret complet
 MIN_FREE_BYTES = 10 * 1024 ** 3
 WORKER_DAILY_CAP = 5000
 CANARY_EVERY_S = 2 * 3600
@@ -124,8 +125,12 @@ def log(msg: str) -> None:
 
 def read_anime(path: Path) -> dict:
     """{(episode, langue): derniere ligne}. Une ligne illisible (arret brutal en
-    pleine ecriture) est ignoree : l'episode sera refait."""
+    pleine ecriture) est ignoree : l'episode sera refait.
+    Une ligne `partiel` (--hosts, le PC de Luc) n'a que ses lecteurs : ses
+    resultats completent la derniere ligne entiere, ou qu'ils soient dans le
+    fichier — GitHub peut avoir ecrit apres, sans les connaitre."""
     out: dict = {}
+    partiels: list[dict] = []
     if not path.exists():
         return out
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -135,9 +140,28 @@ def read_anime(path: Path) -> dict:
             continue
         if r.get("sans_reference"):
             out["sans_reference"] = r
+        elif r.get("partiel"):
+            partiels.append(r)
         elif "episode" in r:
             out[(r["episode"], r["lang"])] = r
+    for p in partiels:
+        k = (p["episode"], p["lang"])
+        r = out.get(k) or {x: v for x, v in p.items() if x not in ("partiel", "per_host", "absent")}
+        ph, absent = dict(r.get("per_host", {})), dict(r.get("absent", {}))
+        for h, e in p.get("per_host", {}).items():
+            if "detect_error" not in e or not reussi(ph.get(h)):
+                ph[h] = e
+                absent.pop(h, None)
+        for h, why in p.get("absent", {}).items():
+            if not reussi(ph.get(h)):
+                ph.pop(h, None)
+                absent[h] = why
+        out[k] = {**r, "per_host": ph, "absent": absent, "at": max(r.get("at") or "", p.get("at") or "")}
     return out
+
+
+def reussi(e: dict | None) -> bool:
+    return bool(e) and "detect_error" not in e
 
 
 COMPACT = False  # --compact (lot sur GitHub, 02/12/2026)
@@ -258,6 +282,15 @@ def jumeau(entry: dict, lang: str | None, ep: int, recs: dict) -> dict | None:
     return {**rec, "per_host": {h: e for h, e in rec.get("per_host", {}).items() if bon_panneau(s, h, e)}}
 
 
+HOSTS_SEULS: list[str] = []  # --hosts : ce lancement ne fait que ces lecteurs
+
+
+def refus(h: str, why: str) -> bool:
+    """AniZone refuse la MACHINE (403 a tout ce qui vient de GitHub depuis le
+    28/12/2026), pas l'episode : ni panne ni essai rate, le PC de Luc le fera."""
+    return h == "anizone" and "HTTP Error 403" in why
+
+
 def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool = False) -> dict[str, list[str]]:
     """Ce qui manque a un episode, par lecteur POSSIBLE :
     - todo    : a faire (jamais passe, ou en panne avec des essais restants) ;
@@ -266,6 +299,8 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
     out: dict[str, list[str]] = {"todo": [], "attente": [], "abandon": []}
     ph, absent = (rec or {}).get("per_host", {}), (rec or {}).get("absent", {})
     for h in hosts_of(entry, season):
+        if HOSTS_SEULS and h not in HOSTS_SEULS:
+            continue
         e = ph.get(h)
         if e and not bon_panneau(season, h, e):
             out["todo"].append(h)
@@ -285,7 +320,7 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
                 age = dt.datetime.now() - dt.datetime.fromisoformat(rec.get("at") or "")
             except ValueError:
                 age = dt.timedelta(days=999)
-            out["todo" if age.days >= ATTENTE_JOURS else "attente"].append(h)
+            out["todo" if abandons or age.days >= ATTENTE_JOURS else "attente"].append(h)
         elif (e or {}).get("essais", 0) >= ESSAIS_MAX and not abandons:
             out["abandon"].append(h)
         else:
@@ -756,6 +791,7 @@ class Lot:
         self.done = 0
         self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
         self.refs_ko: set[int] = set()
+        self.refus_suite = 0
         self.temoins: dict[str, tuple] = {}  # lecteur -> (fiche, saison, ep) deja reussi
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
         self.run_id = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -806,6 +842,8 @@ class Lot:
         le nombre de reprises dans chacun."""
         if e["detect_error"].startswith(ATTENTE):
             return e
+        if refus(h, e["detect_error"]):
+            return {"detect_error": f"{ATTENTE}{h} refuse cette machine — {e['detect_error'][-120:]}"}
         old = ((prev or {}).get("per_host") or {}).get(h) or {}
         n = old.get("essais", 1) if "detect_error" in old and not old["detect_error"].startswith(ATTENTE) \
             and old["detect_error"] != "lecteur_en_pause" else 0
@@ -819,6 +857,11 @@ class Lot:
         pendant que vidmoly-va passait 5 h sur 5 h 26 en pause). La panne reste
         ecrite et ses essais comptent ; seul le lecteur n'est plus puni."""
         mal = entry["mal_id"]
+        # --hosts anizone (PC de Luc) : s'il est refuse aussi, tout s'arrete. Pas d'insistance.
+        self.refus_suite = self.refus_suite + 1 if error and refus(h, error) else 0
+        if HOSTS_SEULS and self.refus_suite >= REFUS_MAX:
+            self.stop_reason = f"{h} refuse cette machine ({REFUS_MAX} fois de suite)"
+            self.stop.set()
         if error is None:
             self.temoins[h] = (entry, season, ep)
         elif error.startswith("resolution:") and self.hosts.va_couper(h, mal) and self.temoin_repond(h):
@@ -984,6 +1027,9 @@ class Lot:
         title = entry.get("title") or entry["slug"]
         refs = load_refs(mal)
         if not refs:
+            if HOSTS_SEULS:
+                self.refs_ko.add(mal)
+                return
             append(path, {"mal_id": mal, "sans_reference": True, "at": now(), "code": self.code})
             recs["sans_reference"] = {"at": now()}
             return
@@ -1020,7 +1066,12 @@ class Lot:
                     return
                 if not rec["per_host"] and prev is None and not rec["absent"]:
                     rec["absent"]["*"] = "aucun lecteur"
-                append(path, rec)
+                if HOSTS_SEULS:
+                    append(path, {"partiel": True, **{k: v for k, v in rec.items() if k not in ("per_host", "absent")},
+                                  "per_host": {h: e for h, e in rec["per_host"].items() if h in HOSTS_SEULS},
+                                  "absent": {h: w for h, w in rec["absent"].items() if h in HOSTS_SEULS}})
+                else:
+                    append(path, rec)
                 recs[(ep, season["lang"])] = rec
                 self.tally(rec)
                 log(f"{title[:26]:<26} ep{ep:<4} {season['lang']:<6} {run.summary(rec)}"
@@ -1229,9 +1280,13 @@ def main(argv: list[str]) -> int:
                     help="ne pas recopier l'autre langue quand le fichier a la meme duree")
     ap.add_argument("--serial-hosts", action="store_true", help="lecteurs l'un apres l'autre (mesure)")
     ap.add_argument("--no-canary", action="store_true")
+    ap.add_argument("--hosts", help="seulement ces lecteurs (virgules), en lignes `partiel` : AniZone depuis le PC")
     ap.add_argument("--prepass", action="store_true",
                     help="compte les references AnimeThemes de chaque anime (une requete par anime), puis sort")
     a = ap.parse_args(argv)
+    HOSTS_SEULS[:] = [h for h in (a.hosts or "").split(",") if h]
+    if inconnus := [h for h in HOSTS_SEULS if h not in MULTI_HOSTS]:
+        ap.error(f"--hosts : lecteur(s) inconnu(s) {inconnus}")
 
     base = Path(a.out)
     if a.prepass:
