@@ -190,6 +190,8 @@ variante, on l'ajoute au composant.
 - **Une intro jouée à la toute fin, sans outro, s'appelle « Outro » partout à l'écran** (Luc, 29/12/2026) : elle commence
   après 70 %, finit après 90 %, et il reste moins de 2 min. La base garde « intro ». Un nom se lit dans les segments
   de `nettoieSkips`, jamais dans les repères bruts.
+- **Pas de toute petite bulle « Épisode »** (Luc, 30/12/2026) : 8 s ou moins avant l'intro, après l'outro ou entre les deux font
+  partie du générique (`BULLE_MIN_S`). Un aperçu du prochain épisode dure au moins 14 s : il garde sa bulle.
 - Étendue : la vidéo **en direct**, muette, dans une télé dessinée. **Réduite : l'image fixe, jamais la vidéo** (lenteur).
   Elle suit l'heure envoyée par la télé (`heureTele`) : elle ne part jamais avant elle, montre les mêmes sous-titres, et
   **un clic dessus met en pause ou relance** (Luc, 26/12/2026).

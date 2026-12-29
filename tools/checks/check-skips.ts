@@ -55,6 +55,19 @@ assert.equal(noms([op(1331, 1420), ed(1, 90)]), "op", "une outro mesuree puis ec
 assert.equal(noms([op(1341.1, 1429.9, { pts: 10 })]), "ed", "horloge du fichier recalee");
 assert.equal(noms([op(1331, 1420)], 0), "", "duree inconnue : rien");
 
+/* Pas de toute petite bulle d'episode : 8 s ou moins colles a un generique en font partie. */
+const barre = (r: R[], duree = 1420) => decoupe(nettoieSkips(r, duree), duree)?.map((s) => `${s.type} ${s.start}-${s.end}`).join(", ");
+const avecReste = [op(60, 150), ed(1300, 1414)];
+assert.equal(barre(avecReste), "episode 0-60, op 60-150, episode 150-1300, ed 1300-1420", "6 s apres l'outro : dans l'outro");
+assert.equal(avecReste[1].end, 1414, "les reperes d'origine gardent la vraie mesure");
+assert.equal(barre([ed(1300, 1412)]), "episode 0-1300, ed 1300-1420", "8 s apres : dans l'outro");
+assert.equal(barre([ed(1300, 1411)]), "episode 0-1300, ed 1300-1411, episode 1411-1420", "9 s apres : une vraie bulle");
+assert.equal(barre([ed(1315, 1405)]), "episode 0-1315, ed 1315-1405, episode 1405-1420", "apercu de 15 s : garde");
+assert.equal(barre([op(6, 96)]), "op 0-96, episode 96-1420", "6 s avant l'intro : dans l'intro");
+assert.equal(barre([op(11, 101)]), "episode 0-11, op 11-101, episode 101-1420", "11 s avant : une vraie scene");
+assert.equal(barre([op(1200, 1290), ed(1293, 1383)]), "episode 0-1200, op 1200-1293, ed 1293-1383, episode 1383-1420", "3 s entre deux generiques");
+assert.equal(barre([op(1200, 1290), ed(1288, 1383)]), "episode 0-1200, op 1200-1290, ed 1290-1383, episode 1383-1420", "deux generiques qui se chevauchent : inchange");
+
 let restes = "";
 try { restes = execFileSync("git", ["grep", "-l", "-i", "-E", "ani-?skip\\.com", "--", "lib", "pages", "components"], { encoding: "utf8" }); } catch { /* aucun : code 1 */ }
 try { restes += execFileSync("git", ["grep", "-l", "-i", "-E", "anime-?skip\\.com", "--", "lib", "pages", "components"], { encoding: "utf8" }); } catch { /* aucun */ }

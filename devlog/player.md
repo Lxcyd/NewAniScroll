@@ -6,6 +6,14 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (4) - Plus de toute petite bulle au bout de la barre
+
+- Luc : quelques secondes après l'outro ne sont pas « l'épisode ». La règle existait à 5 s pile. Mesuré sur 51 343 relevés : le petit
+  écran de fin dure surtout 4 à 7 s, et 2 995 relevés (1 sur 17) tombaient entre 5 et 8 s. Creux à 7 s, puis fins de 10 s (1 461), puis
+  aperçus à partir de 14 s. Son choix : **8 s**, au début, à la fin et entre deux génériques.
+- `avaleMiettes` (`lib/watch/chapitres.ts`) remplace le calcul écrit deux fois, après le choix du nom et le tri : ils gardent les
+  vraies mesures, la base aussi. Barre, boutons, menu Chapitres et télé suivent.
+
 ## 30/12/2026 (4) - Images des chapitres : exactes, plus rapides, d'office sur AniZone
 
 Suite de « 29/12/2026 (5) ». Demande de Luc : AniZone d'office, plus precis, bien plus vite,

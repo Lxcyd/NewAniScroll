@@ -4,25 +4,35 @@
  */
 export type Segment = { start: number; end: number; type: string };
 
-/* Un ecart plus court que ca au bord de l'episode est absorbe par le segment voisin :
-   sinon une capsule trop fine pour servir. */
-export const EDGE_SNAP_START_SECONDS = 5;
-export const EDGE_SNAP_END_SECONDS = 5;
+/* PAS DE TOUTE PETITE BULLE (Luc, 30/12/2026). Un morceau d'episode de 8 s ou moins, colle a un
+   generique, en fait partie. 8 et pas 5 : le petit ecran de fin dure surtout 4 a 7 s, puis un
+   creux avant 10 s ; un apercu du prochain episode en fait 14 ou plus (51 343 releves). */
+export const BULLE_MIN_S = 8;
+
+/** Les generiques (tries), etendus sur les miettes d'episode qui les touchent. */
+function avaleMiettes<T extends Segment>(tries: T[], duration: number): T[] {
+  return tries.map((s, i) => {
+    const suite = tries[i + 1]?.start ?? duration;
+    const reste = suite - s.end;
+    return {
+      ...s,
+      start: i === 0 && s.start <= BULLE_MIN_S ? 0 : s.start,
+      end: reste > 0 && reste <= BULLE_MIN_S ? suite : s.end,
+    };
+  });
+}
 
 /** Les capsules de la barre, ou null s'il n'y en aurait qu'une. Les trous deviennent des
     morceaux de type « episode ». */
 export function decoupe(segments: Segment[], duration: number): Segment[] | null {
   if (!segments.length || duration <= 0) return null;
-  const sorted = segments
-    .filter((s) => s.end > s.start && s.start < duration)
-    .map((s) => ({ ...s, end: Math.min(s.end, duration) }))
-    .sort((a, b) => a.start - b.start);
-  if (sorted.length) {
-    const first = sorted[0];
-    if (first.start > 0 && first.start <= EDGE_SNAP_START_SECONDS) first.start = 0;
-    const last = sorted[sorted.length - 1];
-    if (last.end < duration && duration - last.end <= EDGE_SNAP_END_SECONDS) last.end = duration;
-  }
+  const sorted = avaleMiettes(
+    segments
+      .filter((s) => s.end > s.start && s.start < duration)
+      .map((s) => ({ ...s, end: Math.min(s.end, duration) }))
+      .sort((a, b) => a.start - b.start),
+    duration,
+  );
   const out: Segment[] = [];
   let cursor = 0;
   for (const s of sorted) {
@@ -69,7 +79,7 @@ export function introDeFin(s: Segment, duration: number): boolean {
 }
 
 /** Les generiques bruts (prefetchSkips) ramenes a la video jouee : horloge, duree, reperes
-    absurdes ecartes, colles aux bords. `initPts` : le recalage d'hls.js, null ailleurs. */
+    absurdes ecartes, miettes d'episode avalees. `initPts` : le recalage d'hls.js, null ailleurs. */
 export function nettoieSkips<T extends Skip>(bruts: T[], duration: number, initPts: number | null = null): T[] {
   // Clamp every segment to the player's real duration — any
   // timestamp past the end visually misaligns the chapter pills.
@@ -106,21 +116,6 @@ export function nettoieSkips<T extends Skip>(bruts: T[], duration: number, initP
   const filtered = intro && !introIsLate
     ? clamped.filter((s) => s.type !== "ed" || s.start >= intro.end)
     : clamped;
-  const sorted = [...filtered].sort((a, b) => a.start - b.start);
-  // Snap to episode edges so Skip jumps all the way to 0 / duration
-  // when the segment sits within EDGE_SNAP_SECONDS of the boundary.
-  if (sorted.length) {
-    const first = sorted[0];
-    if (first.start > 0 && first.start <= EDGE_SNAP_START_SECONDS) {
-      first.start = 0;
-    }
-    const last = sorted[sorted.length - 1];
-    if (
-      last.end < duration &&
-      duration - last.end <= EDGE_SNAP_END_SECONDS
-    ) {
-      last.end = duration;
-    }
-  }
-  return sorted;
+  // En dernier : le nom et le tri ci-dessus se decident sur les vraies mesures.
+  return avaleMiettes([...filtered].sort((a, b) => a.start - b.start), duration);
 }
