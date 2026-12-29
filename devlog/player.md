@@ -6,6 +6,27 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (4) - Images des chapitres : exactes, plus rapides, d'office sur AniZone
+
+Suite de « 29/12/2026 (5) ». Demande de Luc : AniZone d'office, plus precis, bien plus vite,
+et **aucun effet** sur la video ni la page (cette regle l'emporte sur les autres).
+
+- **AniZone** : sa planche se charge seule apres 5 s de lecture reelle. Une case est prise
+  2,4 a 2,9 s apres le debut de sa tranche de 3 s : le chapitre prend la premiere case prise
+  APRES son debut (`lib/watch/planche.ts`). Jusqu'a 3 s d'ecart, c'est le pas de la planche.
+- **Autres lecteurs** : premiere image du nouveau plan (`choisitImage`), dans la plus petite
+  qualite d'au moins 360 lignes, debut du morceau seulement, analyse dans un fil a part.
+  Gardees sur l'appareil : 60 episodes.
+- **On renonce sur une machine a la peine.** PC sature (charge 19) : la lecture attendait avec
+  36 s d'avance, et on insistait 19 s, 3 coupures. Desormais 5 s de pause a la premiere peine,
+  abandon a la deuxieme : menu en texte, les images deja prises servent la fois suivante.
+- Mesure sur dev, carte graphique active, apres le lancement : Ansembed 3,5 s, Vidmoly 4,3 a
+  9,8 s, Frembed 5,3 s, AniZone 4,4 a 5,8 s. Images perdues : comme sans la fonction.
+- **Piege de mesure** : Chrome sans carte graphique perd 35 a 60 % des images tout seul, et une
+  compilation en parallele fausse tout. `GPU=1`, un essai a la fois, `uptime` avant.
+- Limites : rien sur iPhone et iPad hors AniZone ; Android pas essaye ; Megaplay refuse la
+  video quand on insiste, pas de mesure recente.
+
 ## 30/12/2026 (3) - Glissement des menus au PC, heure plus grande, pastille centrée
 
 - **Animations des réglages** : absentes chez Luc, dont le PC annonce `prefers-reduced-motion` ; la garde est retirée (court, lancé

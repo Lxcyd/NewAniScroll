@@ -28,6 +28,11 @@ const REPRISES = [
   { pause: 8000, part: Infinity },
 ];
 const PARALLELES = 3;
+/* Machine a la peine (la lecture attend ou saute des images pendant qu'on travaille) : tout
+   s'arrete PAUSE_MS, et a la deuxieme fois on renonce. Sur un PC sature, insister 19 s a
+   coute 3 coupures a la lecture (dev, 30/12/2026). */
+const PEINES_MAX = 2;
+const PAUSE_MS = 5000;
 const LIGNES_MIN = 360;
 const LARGEUR = 320;
 
@@ -104,18 +109,21 @@ async function attendReserve(lecture: () => HTMLVideoElement | null, signal: Abo
 /** Fait `f`, et le coupe des que la lecture n'est plus a l'aise. */
 async function sousGarde<T>(
   lecture: () => HTMLVideoElement | null, signal: AbortSignal, f: (s: AbortSignal) => Promise<T | null>,
-): Promise<{ r: T | null; coupe: boolean }> {
+): Promise<{ r: T | null; coupe: boolean; peine: boolean }> {
   const arret = new AbortController();
   const stop = () => arret.abort();
   signal.addEventListener("abort", stop);
-  let coupe = false;
+  let coupe = false, peine = false;
   const veille = setInterval(() => {
-    if (aLAise(lecture(), PLANCHER_S)) return;
+    const v = lecture();
+    if (aLAise(v, PLANCHER_S)) return;
     coupe = true;
+    // Elle attend alors que la suite est chargee : c'est la machine qui ne suit plus.
+    if (v && !v.seeking && !v.paused && avance(v) >= PLANCHER_S) peine = true;
     stop();
   }, 200);
   try {
-    return { r: await f(arret.signal), coupe };
+    return { r: await f(arret.signal), coupe, peine };
   } finally {
     clearInterval(veille);
     signal.removeEventListener("abort", stop);
@@ -145,7 +153,7 @@ function suisPertes(lecture: () => HTMLVideoElement | null) {
 const repos = () =>
   new Promise<void>((r) => {
     const w = window as any;
-    if (w.requestIdleCallback) w.requestIdleCallback(() => r(), { timeout: 600 });
+    if (w.requestIdleCallback) w.requestIdleCallback(() => r(), { timeout: 2000 });
     else setTimeout(r, 30);
   });
 
@@ -508,16 +516,27 @@ export async function imagesChapitres(o: {
     if (!atelier) return null;
     const prises = new Map<string, Blob>();
     const souffre = suisPertes(lecture);
+    // Si l'une manque pour de bon on s'arrete : il n'y aura pas d'images.
+    let rate = false, peines = 0, repriseA = 0;
+    const calme = async () => {
+      while (!signal.aborted && !rate && performance.now() < repriseA) await dors(250);
+      await attendReserve(lecture, signal);
+    };
     const une = async (debut: number): Promise<boolean> => {
       const fin = debuts.find((t) => t > debut) ?? duree;
       let la = vise(video.liste, debut, fin, APRES_S, video.leger);
       if (!la) return false;
       let faute = false, entier = false;
-      for (let essai = 0, coupes = 0; essai < REPRISES.length && !signal.aborted; ) {
+      for (let essai = 0, coupes = 0; essai < REPRISES.length && !signal.aborted && !rate; ) {
         await dors(REPRISES[essai].pause);
-        await attendReserve(lecture, signal);
-        const { r, coupe } = await sousGarde(lecture, signal, (s) => prend(Hls, atelier.w, la!, video, entier ? Infinity : REPRISES[essai].part, faute, s));
-        if (souffre()) await dors(5000); // on la laisse respirer
+        await calme();
+        if (rate) return false;
+        const { r, coupe, peine } = await sousGarde(lecture, signal, (s) => prend(Hls, atelier.w, la!, video, entier ? Infinity : REPRISES[essai].part, faute, s));
+        // Les trois images en cours voient la meme peine : elle ne compte qu'une fois.
+        if ((souffre() || peine) && performance.now() >= repriseA) {
+          repriseA = performance.now() + PAUSE_MS;
+          if (++peines >= PEINES_MAX) rate = true;
+        }
         if (r === "court" && !entier) {
           entier = true;
           continue;
@@ -538,15 +557,14 @@ export async function imagesChapitres(o: {
       }
       return false;
     };
-    // Si l'une manque pour de bon on s'arrete : il n'y aura pas d'images.
-    let rate = false;
     const file = [...manquent];
     const suite = async () => {
       for (let t = file.shift(); t != null && !rate; t = file.shift()) if (!(await une(t))) rate = true;
     };
     await Promise.all(Array.from({ length: PARALLELES }, suite)).finally(atelier.ferme);
-    if (rate || signal.aborted) return null;
+    // Meme en renoncant : la prochaine ouverture n'aura que les autres a prendre.
     void garde(prises);
+    if (rate || signal.aborted) return null;
   }
   const urls = ou.map((a) => MEMOIRE.get(a));
   return !signal.aborted && urls.every(Boolean) ? (urls as string[]) : null;

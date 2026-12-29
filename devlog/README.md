@@ -77,7 +77,7 @@ construit depuis `git log --since=<derniere release>`.
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
-| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 56 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
+| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 57 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
@@ -189,6 +189,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
+- 2026-12-30 (4) — **Images des chapitres exactes, plus rapides, d'office sur AniZone** ; on renonce si la machine peine → [player](player.md)
 - 2026-12-30 (3) — **Les menus du lecteur glissent aussi au PC**, heure et chapitre plus grands, pastille centrée → [player](player.md)
 - 2026-12-30 (2) — **Barre toute rouge à 0:00** (Vidstack), une section des réglages est seule à l'écran, cinq icônes de Luc → [player](player.md)
 - 2026-12-30 — **Plafond de lumière** : derrière les commandes, seul le clair baisse, pas plus haut que la barre ; icônes de Luc → [player](player.md)
