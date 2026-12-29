@@ -7502,6 +7502,12 @@ export default function UniversalPlayer({
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
+          chapitres={
+            // iPhone et iPad : pas essaye, une 2e video peut y couper la lecture.
+            bestStream!.noCors || isIOS
+              ? undefined
+              : { src, isM3U8, segments: skipTimes, duree: videoDuration, joueur: playerElState }
+          }
           icons={ICONES_LECTEUR}
           {...(isTouch ? { smallLayoutWhen: false } : {})}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}

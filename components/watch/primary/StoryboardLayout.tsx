@@ -1,5 +1,8 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import { DefaultVideoLayout } from "@vidstack/react/player/layouts/default";
+import { decoupe, type Segment } from "@/lib/watch/chapitres";
+import { imagesChapitres } from "@/lib/watch/imagesChapitres";
+import { saveData } from "@/lib/fiche/store";
 
 /** Planche de vignettes fournie par l'hote (anizone) : une image, des cases
  *  de `width`×`height` rangees ligne par ligne, une case toutes `interval` s. */
@@ -10,6 +13,15 @@ export type Storyboard = {
   height: number;
 };
 
+/** De quoi prendre une image par chapitre dans la video, quand l'hote n'a pas de planche. */
+export type SourceChapitres = {
+  src: string;
+  isM3U8: boolean;
+  segments: Segment[];
+  duree: number;
+  joueur: HTMLElement | null;
+};
+
 const hms = (t: number) => {
   const h = Math.floor(t / 3600);
   const m = Math.floor((t % 3600) / 60);
@@ -18,6 +30,42 @@ const hms = (t: number) => {
     .toFixed(3)
     .padStart(6, "0")}`;
 };
+
+const MENU_OUVERT = ".vds-chapters-menu[data-open], .vds-chapters-menu-items[data-open]";
+
+/** Les images des chapitres en index VTT, une fois TOUTES pretes et le menu ferme. */
+function useImagesChapitres(c?: SourceChapitres): string | undefined {
+  const [vtt, setVtt] = useState<string | undefined>();
+  // A la seconde, comme la piste des chapitres : hls.js retouche la duree en cours de route.
+  const duree = c && Number.isFinite(c.duree) ? Math.round(c.duree) : 0;
+  const debuts = c && duree ? (decoupe(c.segments, duree) ?? []).map((s) => s.start) : [];
+  const cle = debuts.join(",");
+  useEffect(() => {
+    setVtt(undefined);
+    if (!c?.src || !c.joueur || !cle || saveData()) return;
+    const { src, isM3U8, joueur } = c;
+    const arret = new AbortController();
+    let url: string | undefined;
+    void imagesChapitres({
+      src, isM3U8, debuts, duree, signal: arret.signal,
+      lecture: () => joueur.querySelector("video"),
+    }).then(async (images) => {
+      // Menu deja ouvert : il garde sa forme, les images seront la a la prochaine ouverture.
+      while (images && !arret.signal.aborted && document.querySelector(MENU_OUVERT)) await new Promise((r) => setTimeout(r, 300));
+      if (!images || arret.signal.aborted) return;
+      const corps = images.map((u, i) =>
+        `${hms(Math.max(0, debuts[i] - (i ? 0.01 : 0)))} --> ${hms((debuts[i + 1] ?? duree + 60) - 0.01)}\n${u}\n`);
+      url = URL.createObjectURL(new Blob([`WEBVTT\n\n${corps.join("\n")}`], { type: "text/vtt" }));
+      setVtt(url);
+    });
+    return () => {
+      arret.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c?.src, c?.isM3U8, c?.joueur, cle]);
+  return vtt;
+}
 
 /**
  * DefaultVideoLayout + vignettes de survol tirees de la planche de l'hote.
@@ -34,11 +82,13 @@ const hms = (t: number) => {
  */
 export default function StoryboardLayout({
   storyboard,
+  chapitres,
   ...props
-}: { storyboard?: Storyboard } & ComponentProps<typeof DefaultVideoLayout>) {
+}: { storyboard?: Storyboard; chapitres?: SourceChapitres } & ComponentProps<typeof DefaultVideoLayout>) {
   const [armed, setArmed] = useState(false);
   const [vtt, setVtt] = useState<string | undefined>();
 
+  const images = useImagesChapitres(storyboard ? undefined : chapitres);
   const sprite = storyboard?.sprite;
   useEffect(() => setArmed(false), [sprite]);
 
@@ -82,5 +132,12 @@ export default function StoryboardLayout({
     };
   }, [storyboard?.sprite, storyboard?.interval, storyboard?.width, storyboard?.height, armed]);
 
-  return <DefaultVideoLayout {...props} thumbnails={vtt} />;
+  // `as-images-chapitres` : ces images ne valent que pour le menu, la barre a HoverPreview.
+  return (
+    <DefaultVideoLayout
+      {...props}
+      className={!vtt && images ? "as-images-chapitres" : undefined}
+      thumbnails={vtt ?? images}
+    />
+  );
 }

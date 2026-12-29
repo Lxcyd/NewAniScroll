@@ -2326,6 +2326,11 @@ input[type="number"] {
    The fill width inside each chapter is driven by Vidstack via
    `--chapter-fill` (0%–100% per chapter, not the overall slider
    percentage). We let Vidstack's default styling handle it. */
+/* Images du menu Chapitres prises dans la video (lib/watch/imagesChapitres.ts) : une par
+   chapitre, sans valeur au survol de la barre, qui a deja HoverPreview. */
+.as-images-chapitres .vds-slider-thumbnail {
+  display: none !important;
+}
 .vds-time-slider .vds-slider-chapters {
   display: flex !important;
   align-items: center;
