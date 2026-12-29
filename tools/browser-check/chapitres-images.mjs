@@ -69,7 +69,17 @@ while (Date.now() < limite) {
 }
 await dors(2500);
 e = { ...e, ...(await evalue(`window.__chap`)) };
-await evalue(`(() => { const b = document.querySelector(".vds-chapters-menu .vds-menu-button, .w2g-chapters-btn"); const f = (t) => b?.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse", button: 0 })); f("pointerdown"); f("pointerup"); b?.click(); })()`);
+// Premiere visite : la fenetre des langues est devant.
+await evalue(`[...document.querySelectorAll("button")].find((b) => /Save my preferences|Enregistrer mes pr/i.test(b.textContent))?.click()`);
+await dors(700);
+const souris = async (x, y, clic) => {
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  if (clic) for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+};
+await souris(500, 400);
+await dors(300);
+const bouton = await evalue(`(() => { const r = document.querySelector(".vds-chapters-menu .vds-menu-button, .w2g-chapters-btn")?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+if (bouton) await souris(bouton[0], bouton[1], true);
 await dors(900);
 const menu = await evalue(`[...document.querySelectorAll(".vds-chapter-radio")].map((r) => { const i = r.querySelector("img"); const b = i?.getBoundingClientRect(); return { texte: r.textContent, image: i ? i.naturalWidth + "x" + i.naturalHeight : null, affichee: b ? Math.round(b.width) + "x" + Math.round(b.height) : null }; })`);
 if (process.env.CAPTURE) { const c = await send("Page.captureScreenshot", { format: "png" }); if (c.result?.data) writeFileSync(process.env.CAPTURE, Buffer.from(c.result.data, "base64")); }

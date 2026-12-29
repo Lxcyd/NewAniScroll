@@ -143,8 +143,10 @@ async function imageDe(Hls: any, m: Morceau, t: number, debit: number, signal: A
   // Chiffre : un morceau coupe ne se dechiffre pas.
   const chiffre = !!m.encrypted && m.decryptdata?.method === "AES-128";
   if (m.encrypted && !chiffre) return null;
-  const corps = await lis(m, chiffre ? Infinity : Math.max(700_000, debit * (t + 1.5)), signal);
-  const tete = m.initSegment?.url ? await lis(m.initSegment, Infinity, signal) : null;
+  const [corps, tete] = await Promise.all([
+    lis(m, chiffre ? Infinity : Math.max(600_000, debit * (t + 0.7)), signal),
+    m.initSegment?.url ? lis(m.initSegment, Infinity, signal) : null,
+  ]);
   if (!corps || (m.initSegment?.url && !tete)) return null;
   const urls: string[] = [];
   const url = (b: Blob) => (urls.push(URL.createObjectURL(b)), urls[urls.length - 1]);
@@ -199,25 +201,34 @@ export async function imagesChapitres(o: {
     const m: any = signal.aborted ? null : await loadHlsLibrary().catch(() => null);
     const Hls = m?.default || m;
     if (!Hls?.isSupported?.()) return null;
-    for (const debut of manquent) {
+    const prend = async (debut: number): Promise<boolean> => {
       const fin = debuts.find((t) => t > debut) ?? duree;
       let meilleure: { toile: HTMLCanvasElement; lumiere: number } | null = null;
       for (const [i, plus] of ESSAIS_S.entries()) {
         if (i && debut + plus > fin - 0.5) break;
         await attendReserve(o.lecture, RESERVE_ENTRE_S, signal);
-        const src = signal.aborted ? null : morceaux(o.moteur());
-        const ou = src && vise(src.liste, debut, plus, fin);
+        const video = signal.aborted ? null : morceaux(o.moteur());
+        const ou = video && vise(video.liste, debut, plus, fin);
         if (!ou) break;
-        const image = await imageDe(Hls, ou.m, ou.t, src.debit, signal);
+        const image = await imageDe(Hls, ou.m, ou.t, video.debit, signal);
         if (image && (!meilleure || image.lumiere > meilleure.lumiere)) meilleure = image;
         // Refus de l'hote ou image claire : dans les deux cas on n'insiste pas.
         if (!image || image.lumiere > NOIR) break;
       }
-      if (!meilleure || signal.aborted) return null;
+      if (!meilleure || signal.aborted) return false;
       const blob = await new Promise<Blob | null>((r) => meilleure!.toile.toBlob(r, "image/jpeg", 0.85));
-      if (!blob) return null;
+      if (!blob) return false;
       range(cleImage(src, debut), URL.createObjectURL(blob));
-    }
+      return true;
+    };
+    // Deux a la fois ; au premier echec on s'arrete, il n'y aura pas d'images.
+    let rate = false;
+    const file = [...manquent];
+    const suite = async () => {
+      for (let t = file.shift(); t != null && !rate; t = file.shift()) if (!(await prend(t))) rate = true;
+    };
+    await Promise.all([suite(), suite()]);
+    if (rate) return null;
   }
   const urls = debuts.map((t) => IMAGES.get(cleImage(src, t)));
   return !signal.aborted && urls.every(Boolean) ? (urls as string[]) : null;
