@@ -33,6 +33,7 @@
  * episode range, ~10 000 a terme) ; le reste lit par cle primaire.
  */
 
+import { execSync } from "node:child_process";
 import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { createClient } from "@libsql/client";
 import { loadEnv } from "../turso/lib.mjs";
@@ -158,10 +159,28 @@ async function relanceNavigateur(e) {
   relances++;
   console.log(`  ↻ navigateur relance (${relances}/3) apres : ${e.message.slice(0, 80)}`);
   await acces.fermer().catch(() => {});
-  const neuf = await installe();
+  const neuf = await repasseTest();
   if (!neuf) throw new Arret("anizone refuse le navigateur relance");
   acces = neuf;
   return true;
+}
+
+/* Refuse en cours de passage derriere Tor : repasser le test par la MEME sortie est
+   refuse aussi (29/12/2026, passage perdu). On change de sortie, trois fois au plus. */
+async function repasseTest() {
+  if (!process.env.ANIZONE_PROXY) return installe();
+  for (let i = 1; i <= 3; i++) {
+    console.log(`  ↻ nouvelle sortie Tor (${i}/3)`);
+    try {
+      execSync("sudo -n systemctl restart tor", { stdio: "ignore", timeout: 60_000 });
+    } catch (e) {
+      console.log(`  Tor non relance : ${e.message.split("\n")[0]}`);
+    }
+    await dort(15_000);
+    const neuf = await installe();
+    if (neuf) return neuf;
+  }
+  return null;
 }
 
 /** Rend true si le navigateur a ete relance (l'episode en cause n'est pas reessaye). */
@@ -543,7 +562,7 @@ try {
       if (!(e instanceof Bloque) || acces.mode === "direct" || reprise >= 2 || !reste()) throw e;
       console.log(`\n↻ ${e.message} en cours de passage : nouveau test anti-robot (${reprise + 1}/2)`);
       await acces.fermer().catch(() => {});
-      const neuf = await installe();
+      const neuf = await repasseTest();
       if (!neuf) throw e;
       acces = neuf;
     }
