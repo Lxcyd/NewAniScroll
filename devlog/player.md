@@ -16,6 +16,7 @@ Le plus recent en premier. L'index general est dans `README.md`.
   (`blob:`) la décode. Un morceau chiffré est lu en entier : coupé, il ne se déchiffre pas.
 - Mesuré sur dev (Frieren ép. 1, Chrome sans carte graphique), après le lancement : Megaplay 2,4 à 5,6 s, Frembed 4,4 à 4,8 s,
   Ansembed 6,3 s, Vidmoly 8,9 s ; aucune coupure. Banc : `tools/browser-check/chapitres-images.mjs`.
+- Megaplay répond parfois très lentement à froid (Black Torch ép. 1 : aucune image, puis 3,3 s à l'essai suivant) : deux reprises espacées.
 - Pas sur iPhone et iPad (pas essayé : une deuxième vidéo peut y couper la lecture), ni en économie de données.
 - Barre blanche dans les menus du lecteur : `scrollbar-width: thin` de Vidstack éteignait notre habillage (`scrollbar.css`).
 

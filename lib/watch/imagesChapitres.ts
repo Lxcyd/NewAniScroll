@@ -16,7 +16,10 @@ import { loadHlsLibrary } from "@/lib/watch/playerCode";
 const RESERVE_S = 10;
 const RESERVE_ENTRE_S = 6;
 const IMAGE_MS = 4000;
-const RESEAU_MS = 12_000;
+const RESEAU_MS = 15_000;
+/* Un hote repond parfois tres lentement a froid (Megaplay) : une image ratee est redemandee
+   apres une pause, deux fois, avant de laisser le menu en texte. */
+const REPRISES_MS = [3000, 8000];
 /* Un generique s'ouvre souvent sur un fondu au noir : on avance jusqu'a une image claire. */
 const ESSAIS_S = [1, 2.5, 4.5];
 const NOIR = 14;
@@ -212,7 +215,7 @@ export async function imagesChapitres(o: {
         if (!ou) break;
         const image = await imageDe(Hls, ou.m, ou.t, video.debit, signal);
         if (image && (!meilleure || image.lumiere > meilleure.lumiere)) meilleure = image;
-        // Refus de l'hote ou image claire : dans les deux cas on n'insiste pas.
+        // Image claire, ou rien recu (repris plus tard, cf. REPRISES_MS).
         if (!image || image.lumiere > NOIR) break;
       }
       if (!meilleure || signal.aborted) return false;
@@ -221,11 +224,20 @@ export async function imagesChapitres(o: {
       range(cleImage(src, debut), URL.createObjectURL(blob));
       return true;
     };
-    // Deux a la fois ; au premier echec on s'arrete, il n'y aura pas d'images.
+    const insiste = async (debut: number) => {
+      if (await prend(debut)) return true;
+      for (const pause of REPRISES_MS) {
+        await dors(pause);
+        if (signal.aborted) return false;
+        if (await prend(debut)) return true;
+      }
+      return false;
+    };
+    // Deux a la fois ; si l'une manque pour de bon on s'arrete, il n'y aura pas d'images.
     let rate = false;
     const file = [...manquent];
     const suite = async () => {
-      for (let t = file.shift(); t != null && !rate; t = file.shift()) if (!(await prend(t))) rate = true;
+      for (let t = file.shift(); t != null && !rate; t = file.shift()) if (!(await insiste(t))) rate = true;
     };
     await Promise.all([suite(), suite()]);
     if (rate) return null;
