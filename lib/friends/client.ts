@@ -4,9 +4,20 @@
  * Amis et le widget « Affinité de goûts ».
  */
 
+import type { AvatarCrop } from "@/lib/profile/dressing";
+
 export type FriendState = "out" | "in" | "friend" | "blocked";
 export type FriendAction = "request" | "accept" | "remove" | "block" | "unblock";
-export type FriendCard = { tag: string; name: string; avatar: string | null; href: string; since: number };
+export type FriendCard = {
+  tag: string;
+  name: string;
+  avatar: string | null;
+  /** Le cadre et le cadrage choisis au studio, absents d'un profil qu'on ne peut pas ouvrir. */
+  frame?: string | null;
+  crop?: AvatarCrop | null;
+  href: string;
+  since: number;
+};
 export type Taste = Record<string, number>;
 
 const API = "/api/v2/account/friends";

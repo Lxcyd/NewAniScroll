@@ -28,6 +28,7 @@ variante, on l'ajoute au composant.
 | Télécommande de la télé (diffusion) | [Telecommande](../components/tele/Telecommande.tsx), réduite : [Reduite](../components/tele/Reduite.tsx) ; moteur : [seance.ts](../lib/tele/seance.ts) | `tele.mjs` |
 | Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
 | Boutons d'une carte de notification | `PLEIN` et `DOUX` dans [CarteNotif](../components/notifications/CarteNotif.tsx), icônes : [IconeNotif](../components/notifications/IconeNotif.tsx) ; rose et gris, icône à côté du texte, léger grossissement (4 %) au survol, **ni lueur, ni montée, ni rebond** (Luc, 29/12/2026) | |
+| Avatar de quelqu'un dans une liste (amis, demandes, recherche, affinité) | [FriendAvatar](../components/profile/FriendAvatar.tsx) : photo, cadrage **et cadre** choisis au studio, comme sur son profil (Luc, 29/12/2026) ; en grand : [FramedAvatar](../components/profile/FramedAvatar.tsx) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement

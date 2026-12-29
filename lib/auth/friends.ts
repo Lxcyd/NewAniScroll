@@ -29,11 +29,12 @@ import { usersDb as db } from "../db/turso-users";
 import { waitUntil } from "../http/waitUntil";
 import { pickAvatar } from "./avatar";
 import { profileHref } from "../profile/href";
-import { visibilityOf } from "../profile/visibility";
+import { normalizeDressing, type AvatarCrop } from "../profile/dressing";
+import { lirePrive, visibilityOf, type Visibility } from "../profile/visibility";
 import { checkThrottle } from "./throttle";
 
 export type FriendState = "out" | "in" | "friend";
-export type FriendCard = { tag: string; name: string; avatar: string | null; href: string; since: number };
+export type FriendCard = { tag: string; name: string; avatar: string | null; frame?: string | null; crop?: AvatarCrop | null; href: string; since: number };
 
 const MAX_FRIENDS = 500;
 const MAX_PENDING_OUT = 100;
@@ -56,7 +57,71 @@ function cardOf(r: Row): FriendCard {
   };
 }
 
-const CARD_COLS = `u.tag, u.username, u.anilist_name, u.avatar_url, u.anilist_avatar_url`;
+/**
+ * LA PHOTO, LE CADRAGE ET LE CADRE CHOISIS AU STUDIO (29/12/2026, Luc : « Bananas n'a pas
+ * d'avatar et pas de bordure alors qu'elle en a »). Ils sont dans `profile_banner`, pas dans
+ * `avatar_url` : les listes d'amis ne montraient que la photo du compte. Un profil qu'on ne
+ * peut pas ouvrir garde la photo du compte ; `ami` = celui qui regarde est son ami.
+ */
+async function cartes(rows: Row[], ami: (r: Row) => boolean, moi?: string | null): Promise<FriendCard[]> {
+  const parures = new Map<string, Pick<FriendCard, "avatar" | "frame" | "crop">>();
+  for (const r of rows) {
+    const d = r.profile_banner ? normalizeDressing(r.profile_banner) : null;
+    if (d?.avatar || d?.frame || d?.avatarCrop) parures.set(String(r.id), { avatar: d.avatar, frame: d.frame, crop: d.avatarCrop });
+  }
+  const vus = await visibilites(rows.filter((r) => parures.has(String(r.id)) && String(r.id) !== moi));
+  return rows.map((r) => {
+    const c = cardOf(r);
+    const id = String(r.id);
+    const p = parures.get(id);
+    const v = vus.get(id);
+    if (!p || !(id === moi || v === "public" || (v === "friends" && ami(r)))) return c;
+    return { ...c, avatar: p.avatar ?? c.avatar, frame: p.frame, crop: p.crop };
+  });
+}
+
+/** Le réglage de chacun : la copie rangée sur le compte (15 min), sinon Postgres, en une requête
+    pour les comptes AniList. Sans réponse à temps : absent, donc traité comme privé. */
+async function visibilites(rows: Row[]): Promise<Map<string, Visibility>> {
+  const vus = new Map<string, Visibility>();
+  if (!rows.length) return vus;
+  const { legacyKeyOf, readLegacySetting } = await import("./legacyProfile");
+  const texte = (v: unknown) => (v == null ? null : String(v));
+  const aLire: { id: string; username: string | null; anilistName: string | null; cle: string }[] = [];
+  for (const r of rows) {
+    const qui = { id: String(r.id), username: texte(r.username), anilistName: texte(r.anilist_name) };
+    const cle = legacyKeyOf(qui)!;
+    const copie = lirePrive(texte(r.profile_private), cle);
+    if (copie) vus.set(qui.id, visibilityOf(copie));
+    else aLire.push({ ...qui, cle });
+  }
+  if (!aLire.length) return vus;
+  const neufs: { sql: string; args: string[] }[] = [];
+  const pose = (q: (typeof aLire)[number], setting: any) => {
+    vus.set(q.id, visibilityOf(setting));
+    const copie = JSON.stringify({ k: q.cle, p: setting?.private === true, f: setting?.friendsOnly === true, at: Date.now() });
+    neufs.push({ sql: `UPDATE users SET profile_private = ? WHERE id = ?`, args: [copie, q.id] });
+  };
+  const lies = aLire.filter((q) => q.anilistName);
+  const lecture = Promise.allSettled([
+    lies.length
+      ? import("../prisma").then(async ({ prisma }) => {
+          const l = await prisma.userProfile.findMany({ where: { name: { in: lies.map((q) => q.cle) } }, select: { name: true, setting: true } });
+          const par = new Map(l.map((x: any) => [x.name, x.setting]));
+          for (const q of lies) pose(q, par.get(q.cle));
+        })
+      : null,
+    ...aLire.filter((q) => !q.anilistName).map((q) => readLegacySetting(q).then((x) => pose(q, x?.setting))),
+  ]).then(async () => {
+    const client = neufs.length ? await db() : null;
+    if (client) waitUntil(client.batch(neufs, "write").catch(() => {}));
+  });
+  waitUntil(lecture);
+  await Promise.race([lecture, new Promise((ok) => setTimeout(ok, 3000))]);
+  return vus;
+}
+
+const CARD_COLS = `u.id, u.profile_banner, u.profile_private, u.tag, u.username, u.anilist_name, u.avatar_url, u.anilist_avatar_url`;
 
 async function idOfTag(tag: string): Promise<string | null> {
   const client = await db();
@@ -71,6 +136,7 @@ async function idOfTag(tag: string): Promise<string | null> {
 /** Amis, demandes reçues, demandes envoyées. */
 export async function listFriends(
   userId: string,
+  viewerId: string | null = userId,
 ): Promise<{ friends: FriendCard[]; incoming: FriendCard[]; outgoing: FriendCard[] }> {
   const out = { friends: [] as FriendCard[], incoming: [] as FriendCard[], outgoing: [] as FriendCard[] };
   const client = await db();
@@ -84,8 +150,10 @@ export async function listFriends(
           ORDER BY f.state = 'friend' DESC, f.updated_at DESC LIMIT ?`,
     args: [userId, MAX_FRIENDS + MAX_PENDING_OUT + MAX_PENDING_IN],
   });
-  for (const row of r.rows) {
-    const c = cardOf(row);
+  /* Chez un autre, « ami » veut dire le sien, pas le mien : seuls les profils publics. */
+  const l = await cartes(r.rows, (x) => viewerId === userId && x.state === "friend", viewerId);
+  for (const [i, row] of r.rows.entries()) {
+    const c = l[i];
     if (row.state === "friend") out.friends.push(c);
     else if (row.state === "in") out.incoming.push(c);
     else out.outgoing.push(c);
@@ -104,7 +172,7 @@ export async function listBlocked(userId: string): Promise<FriendCard[]> {
           WHERE b.user_id = ? AND u.status = 'active' LIMIT ?`,
     args: [userId, MAX_BLOCKS],
   });
-  return r.rows.map(cardOf).sort((a, b) => a.name.localeCompare(b.name));
+  return (await cartes(r.rows, () => false)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Amitié acceptée entre deux comptes (un blocage retire la ligne). */
@@ -148,7 +216,7 @@ export async function publicFriends(tag: string, viewerId: string | null): Promi
     if (visibility === "private") return [];
     if (visibility === "friends" && !(viewerId && (await areFriends(viewerId, id)))) return [];
   }
-  return (await listFriends(id)).friends;
+  return (await listFriends(id, viewerId)).friends;
 }
 
 /** Où en est-on avec quelqu'un. */
@@ -335,13 +403,13 @@ async function byName(client: NonNullable<Awaited<ReturnType<typeof db>>>, low: 
   const hi = low + "\uffff";
   const [a, b] = await Promise.all([
     client.execute({
-      sql: `SELECT u.id, ${CARD_COLS}, 0 AS updated_at FROM users u
+      sql: `SELECT ${CARD_COLS}, 0 AS updated_at FROM users u
             WHERE u.username_lower >= ? AND u.username_lower < ? AND u.status = 'active'
             LIMIT 8`,
       args: [low, hi],
     }),
     client.execute({
-      sql: `SELECT u.id, ${CARD_COLS}, 0 AS updated_at FROM users u
+      sql: `SELECT ${CARD_COLS}, 0 AS updated_at FROM users u
             WHERE lower(u.anilist_name) >= ? AND lower(u.anilist_name) < ? AND u.status = 'active'
             LIMIT 8`,
       args: [low, hi],
@@ -382,7 +450,7 @@ export async function searchUsers(
     tag
       ? client
           .execute({
-            sql: `SELECT u.id, ${CARD_COLS}, 0 AS updated_at FROM users u WHERE u.tag = ? AND u.status = 'active'`,
+            sql: `SELECT ${CARD_COLS}, 0 AS updated_at FROM users u WHERE u.tag = ? AND u.status = 'active'`,
             args: [tag],
           })
           .then((r) => r.rows)
@@ -406,7 +474,8 @@ export async function searchUsers(
     args: [userId, ...ids, userId, ...ids],
   });
   const stateOf = new Map(states.rows.map((r) => [String(r.friend_id), r.state as FriendState | "blocked"]));
-  return others.map((r) => ({ ...cardOf(r), state: stateOf.get(String(r.id)) ?? "none" }));
+  const l = await cartes(others, (r) => stateOf.get(String(r.id)) === "friend");
+  return others.map((r, i) => ({ ...l[i], state: stateOf.get(String(r.id)) ?? "none" }));
 }
 
 /* ── Les goûts ───────────────────────────────────────────────────────────── */
@@ -471,11 +540,12 @@ export async function friendTastes(userId: string): Promise<(FriendCard & { tast
     args: [userId, MAX_FRIENDS],
   });
   const out: (FriendCard & { taste: Taste; fav: string[] })[] = [];
-  for (const row of r.rows) {
+  const l = await cartes(r.rows, () => true);
+  for (const [i, row] of r.rows.entries()) {
     try {
       const p = JSON.parse(String(row.payload));
       const taste = cleanTaste(p);
-      if (taste) out.push({ ...cardOf(row), taste, fav: cleanFav(p?.f) });
+      if (taste) out.push({ ...l[i], taste, fav: cleanFav(p?.f) });
     } catch {
       /* goûts illisibles : cet ami est sauté */
     }

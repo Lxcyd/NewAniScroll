@@ -23,6 +23,7 @@ import type { ProfileEntry } from "@/lib/profile/types";
 import { Bar, EmptyBlock, SteadyNumber, useCountUp, useRowsEntrance } from "./common";
 import HoverVolume from "@/components/shared/HoverVolume";
 import EmojiButton from "@/components/watch/party/EmojiButton";
+import FriendAvatar from "@/components/profile/FriendAvatar";
 import { ANIME_EMOJI_MAP } from "@/lib/watch2gether/animeEmojis";
 import { ANIME_STICKER_MAP } from "@/lib/watch2gether/animeStickers";
 import {
@@ -2152,14 +2153,7 @@ export function AffinityEditor({
                   <circle cx="15" cy="18" r="1.6" />
                 </svg>
               </span>
-              {o.avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img loading="lazy" decoding="async" src={o.avatar} alt="" className={`h-10 w-10 shrink-0 rounded-full object-cover ${on ? "" : "opacity-40"}`} />
-              ) : (
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-outfit text-[15px] font-bold text-white ${on ? "" : "opacity-40"}`}>
-                  {o.name.charAt(0).toUpperCase()}
-                </span>
-              )}
+              <FriendAvatar card={o} size={40} className={on ? "" : "opacity-40"} />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className={`truncate text-[13px] font-semibold leading-tight ${on ? "text-white" : "text-white/40"}`}>{o.name}</span>
                 <span className="truncate font-karla text-[11px] text-txt">
@@ -2361,14 +2355,7 @@ export function AffinityBlock({
           title={t("profile.blocks.affinity.seeCommon")}
           className="flex w-full items-center gap-3 rounded-xl px-1.5 py-1 text-left hover:bg-white/[0.04]"
         >
-          {o.avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img loading="lazy" decoding="async" src={o.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-          ) : (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-outfit text-[13px] font-bold text-white">
-              {o.name.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <FriendAvatar card={o} size={32} />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate text-[13px] font-semibold text-white">{o.name}</span>

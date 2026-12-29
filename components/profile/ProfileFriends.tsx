@@ -15,6 +15,7 @@ import {
   type FriendCard,
   type FriendState,
 } from "@/lib/friends/client";
+import FriendAvatar from "./FriendAvatar";
 import { FriendErrorNote } from "./FriendButton";
 import type { ProfileEntry } from "@/lib/profile/types";
 import { useTabLive } from "@/lib/profile/useKeepAliveTabs";
@@ -153,7 +154,7 @@ function Mine({ tag, name, entries, active }: { tag: string; name: string; entri
           <div className="flex flex-wrap gap-2">
             {data.blocked.map((c) => (
               <span key={c.tag} className="flex items-center gap-2 rounded-full bg-white/[0.04] py-1 pl-1 pr-1 ring-1 ring-white/[0.07]">
-                <Avatar card={c} size={26} />
+                <FriendAvatar card={c} size={26} />
                 <Link href={c.href} className="max-w-[10rem] truncate font-karla text-[12px] font-semibold text-white/55 hover:text-white">
                   {c.name}
                 </Link>
@@ -283,7 +284,7 @@ function Friend({ card, index, removable = false }: { card: FriendCard; index: n
       style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}
     >
       <Link href={card.href} className="flex min-w-0 items-center gap-3 p-3 pr-9">
-        <Avatar card={card} size={48} />
+        <FriendAvatar card={card} size={48} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-outfit text-[19px] font-bold leading-tight text-white">{card.name}</span>
           <span className="mt-0.5 block font-karla text-[11px] text-white/35">#{card.tag}</span>
@@ -306,7 +307,7 @@ function Request({ card }: { card: FriendCard }) {
       }}
     >
       <Link href={card.href} className="flex min-w-0 flex-1 items-center gap-3">
-        <Avatar card={card} size={44} />
+        <FriendAvatar card={card} size={44} />
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-semibold text-white">{card.name}</span>
           <span className="block font-karla text-[11px] text-white/45">{t("profile.friends.wantsYou")}</span>
@@ -325,7 +326,7 @@ function Pending({ card }: { card: FriendCard }) {
   const { t } = useTranslation();
   return (
     <span className="flex items-center gap-2 rounded-full bg-white/[0.04] py-1 pl-1 pr-1.5 ring-1 ring-white/[0.07]">
-      <Avatar card={card} size={26} />
+      <FriendAvatar card={card} size={26} />
       <Link href={card.href} className="max-w-[10rem] truncate font-karla text-[12px] font-semibold text-white/75 hover:text-white">
         {card.name}
       </Link>
@@ -433,7 +434,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
             res.map((c) => (
               <div key={c.tag} className="as-swap-row flex items-center gap-3 rounded-2xl p-2.5 hover:bg-white/[0.05]">
                 <Link href={c.href} onClick={touch ? exit.onClose : onClose} className="flex min-w-0 flex-1 items-center gap-3">
-                  <Avatar card={c} size={40} />
+                  <FriendAvatar card={c} size={40} />
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-semibold text-white">{c.name}</span>
                     <span className="block font-karla text-[11px] text-white/35">#{c.tag}</span>
@@ -507,25 +508,6 @@ function AddDialog({ onClose }: { onClose: () => void }) {
 }
 
 /* ── Briques ── */
-
-function Avatar({ card, size }: { card: FriendCard; size: number }) {
-  return card.avatar ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img loading="lazy" decoding="async"
-      src={card.avatar}
-      alt=""
-      className="shrink-0 rounded-full object-cover ring-2 ring-white/10"
-      style={{ width: size, height: size }}
-    />
-  ) : (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-white/[0.14] to-white/[0.04] font-outfit font-bold text-white ring-2 ring-white/10"
-      style={{ width: size, height: size, fontSize: size * 0.4 }}
-    >
-      {card.name.charAt(0).toUpperCase()}
-    </span>
-  );
-}
 
 function ActionButton({
   tag,
