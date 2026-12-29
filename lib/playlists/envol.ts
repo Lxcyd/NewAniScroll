@@ -186,8 +186,6 @@ function construit(p: Playlist, l: "fr" | "en"): Vol {
 }
 
 const rayon = (t: Element) => parseFloat(getComputedStyle(t).borderTopLeftRadius) || 0;
-/** La vedette de l'accueil a deja le fondu de la page ouverte, et pas de voile. */
-const estTuile = (t: Element) => t.classList.contains("as-tuile");
 
 function enleve(v: Vol) {
   window.clearTimeout(v.filet);
@@ -208,8 +206,7 @@ export function decolle(tuile: HTMLElement, p: Playlist, l: "fr" | "en", adresse
   v.cadre.style.borderRadius = coins(v, b, rayon(tuile));
   if (t) v.titre.style.transform = etatTitre(v, boite(t));
   v.voile.style.opacity = "0";
-  if (estTuile(tuile)) v.degrade.style.opacity = "0";
-  else v.ombre.style.opacity = "0";
+  v.degrade.style.opacity = "0";
   v.tuile = tuile;
   tuile.style.visibility = "hidden";
   v.fin = Promise.all([
@@ -335,8 +332,8 @@ function seRange(v: Vol, o: { page: string; rangee?: string }) {
     vaCadre(v, b, rayon(t), RETOUR),
     titre ? va(v.titre, { transform: etatTitre(v, boite(titre)) }, RETOUR) : null,
     va(v.voile, { opacity: "0" }, 340, 0, "ease-out"),
-    va(v.degrade, { opacity: estTuile(t) ? "0" : "1" }, 260, 0, "ease-out"),
-    va(v.ombre, { opacity: estTuile(t) ? "1" : "0" }, 300, 100, "ease-out"),
+    va(v.degrade, { opacity: "0" }, 260, 0, "ease-out"),
+    va(v.ombre, { opacity: "1" }, 300, 100, "ease-out"),
   ]).then(() => enleve(v));
 }
 

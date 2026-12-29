@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (2) - Accueil : reprendre d'abord, une recommandation, des cartes plus grandes
+
+- Luc : « Reprendre » et « Vu récemment » faisaient double emploi. La grande carte devient une recommandation (`Recommandation.tsx`), nourrie
+  par `useParceQue` (déjà appelé pour la rangée du dessous : aucune requête de plus) ; sans notes, les mieux notés de la saison.
+- « Nouveaux épisodes » est fondu dans « En cours ». Onglets gardés pour Playlists et En ce moment seulement.
+- Affiches 220 px, épisodes 390, tuiles 350 sur PC.
+
 ## 30/12/2026 - Accueil en six blocs, ouverture des playlists refaite
 
 - **17 rangées → 6 blocs à onglets** (`components/home/Bloc.tsx`), un panneau monté à la fois. Aucune requête de plus. `content.tsx`

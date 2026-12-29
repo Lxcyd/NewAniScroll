@@ -6,21 +6,22 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { duree } from "@/lib/home/temps";
 import { watchHref } from "@/lib/prefs/clickTarget";
 import { Affiche, couleur, Note, Titre, type Anime } from "./Cartes";
-import { useMaintenant } from "./Rangee";
-import { useApercu } from "./Reprise";
+import { Tete, useMaintenant } from "./Rangee";
+import { duJour, useApercu } from "./Recommandation";
 
 /** PIOCHE DANS TA LISTE : un anime oublie de « A voir », un autre chaque jour, ou au bouton. */
 export default function Pioche({ aVoir }: { aVoir: Anime[] }) {
   const { t, i18n } = useTranslation();
   const m = useMaintenant();
   const [n, setN] = useState(0);
-  const a = m && aVoir.length ? aVoir[(Math.floor(m / 86_400_000) + n) % aVoir.length] : null;
+  const a = m ? duJour(aVoir, m, n) : undefined;
   const p = useApercu(a?.id);
   const resume = useTranslatedText(p?.description);
   if (!a) return null;
   const total = p?.episodes && p.duration ? p.episodes * p.duration : 0;
   return (
-    <div className="as-bloc">
+    <section className="as-section" data-rangee="pioche">
+      <Tete titre={t("home.dansTaListe")} sous={t("home.piocheTitre")} />
       <div className="as-pioche" style={{ ["--c" as any]: p?.coverImage?.color || couleur(a) }}>
         <Affiche a={a} titre={false} />
         <div>
@@ -45,6 +46,6 @@ export default function Pioche({ aVoir }: { aVoir: Anime[] }) {
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

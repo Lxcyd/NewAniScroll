@@ -44,7 +44,7 @@ if (mode === "anilist") await cdp("Fetch.enable", { patterns: ["*/api/auth/sessi
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: 1, mobile: tel });
 if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
 const hist = Object.fromEntries([...encours.slice(0, 1), ...voir.slice(0, 5)].map((x, i) => [`w${x.id}`, { watchId: `w${x.id}`, aniId: x.id, aniTitle: x.title.romaji, title: "Episode 5", image: x.cover, cover: x.cover, episode: 5, provider: "watch", nextId: "n", nextNumber: 6, createdAt: new Date(Date.now() - i * 3.6e6).toISOString() }]));
-const prog = { [`${encours[0].id}:5`]: { time: 560, duration: 1440, updatedAt: Date.now(), watched: 560 } };
+const prog = { [`${encours[0].id}:5`]: { time: 560, duration: 1440, updatedAt: Date.now(), watched: 560 }, [`${voir[0].id}:5`]: { time: 1435, duration: 1440, updatedAt: Date.now(), watched: 1435 } };
 const locale = Object.fromEntries([...encours.map((x) => [x, "CURRENT"]), ...voir.map((x) => [x, "PLANNING"]), ...aimes.map((x) => [x, "COMPLETED"])].map(([x, status], i) => [x.id, { mediaId: x.id, status, score: status === "COMPLETED" ? 9.5 : null, progress: 3, total: x.eps, title: x.title, coverImage: x.cover, mediaStatus: x.status, updatedAt: Date.now() - i * 1000 }]));
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem("banc")) { localStorage.setItem("banc", "1"); localStorage.setItem("aniscroll:lang", ${JSON.stringify(lang)}); localStorage.setItem("aniscroll:syncPrefs", JSON.stringify({ enabled: false, directionChosen: true }));
 ${mode === "invite" ? "" : `localStorage.setItem("artplayer_settings", ${JSON.stringify(JSON.stringify(hist))}); localStorage.setItem("aniscroll:progress", ${JSON.stringify(JSON.stringify(prog))});`}
@@ -70,12 +70,17 @@ const q = (s) => `document.querySelector(${JSON.stringify(s)})`;
 const blocs = await ev(`(async () => { const o = {}; for (const id of [...document.querySelectorAll(".as-onglets")].map((e) => e.dataset.rangee)) { const de = () => document.querySelector('[data-rangee="' + id + '"]'); const h = [];
   for (const x of [...de().querySelectorAll(".as-seg button")].map((b) => b.dataset.onglet)) { de().scrollIntoView({ block: "center" }); de().querySelector('[data-onglet="' + x + '"]').click(); await new Promise((r) => setTimeout(r, 900)); const e = de(); h.push([x, e.dataset.onglet === x, Math.round(e.getBoundingClientRect().height), e.querySelectorAll("[data-anime-preview], [data-playlist]").length, [...e.querySelectorAll("img")].filter((i) => i.complete && !i.naturalWidth).length]); } o[id] = h; } return o; })()`);
 for (const [id, h] of Object.entries(blocs)) { const H = h.map((x) => x[2]), ok = h.every((x) => x[1] && x[3] && !x[4]) && Math.max(...H) - Math.min(...H) < 3; console.log(ok || !h.length ? "ok  " : "RATE", id, JSON.stringify(h)); }
-const onglet = async (bloc, x) => { await ev(`${q(`[data-rangee=${bloc}] [data-onglet=${x}]`)}?.click()`); await dors(700); };
-if (caps) for (const [b, x] of [["series", "vus"], ["series", "encours"], ["moment", "saison"], ["moment", "prochainement"], ["pour", "pioche"], ["pour", "amis"], ["avoir", "film"]]) { if (!(await ev(`!!${q(`[data-rangee=${b}] [data-onglet=${x}]`)}`))) continue; await onglet(b, x); await ev(`${q(`[data-rangee=${b}]`)}.scrollIntoView({ block: "center" })`); await dors(900); const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }); if (c.data) writeFileSync(join(caps, `${mode}-${W}-${b}-${x}.jpg`), Buffer.from(c.data, "base64")); }
-await onglet("avoir", "film");
-if (!tel) await appuie(q("[data-rangee=avoir] [data-sens=d]"), `Math.round(${q("[data-rangee=avoir] .as-rg-defile")}.scrollLeft)`, "fleche");
-if (mode !== "invite") { await onglet("pour", "pioche"); await appuie(q("[data-rangee=pour] .as-bouton-doux"), `${q("[data-rangee=pour] .as-pioche h2")}.textContent`, "Un autre"); }
-await onglet("moment", "prochainement");
+const lien = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText.replace(/\\s+/g, " ") + " -> " + (document.querySelector(${JSON.stringify(sel + " a[title]")})?.getAttribute("href") ?? "").replace(/^.*watch/, "")`);
+if (mode !== "invite") {
+  const [un, deux, neuf] = [await lien("[data-rangee=vus] .as-rg-defile > :nth-child(1) .as-large"), await lien("[data-rangee=vus] .as-rg-defile > :nth-child(2) .as-large"), await lien("[data-rangee=encours] .as-poster:has(.as-point)")];
+  console.log(/num=5/.test(un) && /15 min/.test(un) ? "ok  " : "RATE", "entame : reprend", un); console.log(/num=6/.test(deux) ? "ok  " : "RATE", "fini : le suivant", deux);
+  console.log(mode === "local" || /num=/.test(neuf) ? "ok  " : "RATE", "nouvel episode", neuf);
+}
+if (caps) for (const b of ["vus", "encours", "reco", "parceque", "amis", "pioche", "honneur-incont", "films"]) { if (!(await ev(`!!${q(`[data-rangee=${b}]`)}`))) continue; await ev(`${q(`[data-rangee=${b}]`)}.scrollIntoView({ block: "center" })`); await dors(900); const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }); if (c.data) writeFileSync(join(caps, `${mode}-${W}-${b}.jpg`), Buffer.from(c.data, "base64")); }
+if (!tel) await appuie(q("[data-rangee=films] [data-sens=d]"), `Math.round(${q("[data-rangee=films] .as-rg-defile")}.scrollLeft)`, "fleche");
+if (mode !== "invite") await appuie(q("[data-rangee=pioche] .as-bouton-doux"), `${q(".as-pioche h2")}.textContent`, "Un autre");
+await appuie(`[...document.querySelectorAll("[data-rangee=reco] .as-bouton")].pop()`, `${q(".as-reco h2")}.textContent + Math.round(${q(".as-reco")}.offsetHeight)`, "Une autre");
+await ev(`${q("[data-rangee=moment] [data-onglet=prochainement]")}.click()`); await dors(700);
 await appuie(q(".as-rappel"), `${q(".as-rappel")}.getAttribute("aria-pressed") + document.querySelectorAll("[role=dialog]").length`, "Me rappeler");
 const graves = errs.filter((e) => !/Failed to load resource|fetchpriority|AniList|net::/i.test(e));
 console.log(graves.length ? "ERREURS " + [...new Set(graves)].join("\n") : "sans erreur");

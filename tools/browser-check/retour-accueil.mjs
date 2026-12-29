@@ -48,7 +48,7 @@ await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__etat = ()
   const cartes = [...document.querySelectorAll('[data-anime-preview]')].filter(vis);
   const pleines = cartes.filter((c) => { const i = c.querySelector('img'); return i && i.complete && i.naturalWidth && +getComputedStyle(i).opacity > 0.9; });
   const pilules = [...document.querySelectorAll('button[aria-label^="Go to trending"]')];
-  return { acc, cartes: cartes.length, pleines: pleines.length, sk: [...document.querySelectorAll('.animate-pulse')].filter(vis).length + (document.querySelector('.as-route-skeleton') ? 100 : 0), y: Math.round(scrollY), h: document.body.scrollHeight, liste: document.querySelectorAll('[data-rangee=series] [data-anime-preview]').length, onglets: [...document.querySelectorAll('.as-onglets')].map((e) => e.dataset.onglet).join(), diapo: pilules.findIndex((b) => b.querySelector('span')), rangee: Math.round(document.querySelector('[data-rangee=moment] .as-rg-defile')?.scrollLeft || 0), sections: [...document.querySelectorAll('[data-rangee]')].map((e) => e.dataset.rangee).join(',') };
+  return { acc, cartes: cartes.length, pleines: pleines.length, sk: [...document.querySelectorAll('.animate-pulse')].filter(vis).length + (document.querySelector('.as-route-skeleton') ? 100 : 0), y: Math.round(scrollY), h: document.body.scrollHeight, liste: document.querySelectorAll('[data-rangee=encours] [data-anime-preview]').length, onglets: [...document.querySelectorAll('.as-onglets')].map((e) => e.dataset.onglet).join(), diapo: pilules.findIndex((b) => b.querySelector('span')), rangee: Math.round(document.querySelector('[data-rangee=moment] .as-rg-defile')?.scrollLeft || 0), sections: [...document.querySelectorAll('[data-rangee]')].map((e) => e.dataset.rangee).join(',') };
 };
 window.__suis = (action) => new Promise((fin) => { const t0 = performance.now(); const o = { page: null, images: null, sk: 0 };
   const f = () => { const e = window.__etat(), t = Math.round(performance.now() - t0);
@@ -60,7 +60,7 @@ await ev(`localStorage.setItem("artplayer_settings", ${JSON.stringify(JSON.strin
 await cdp("Page.navigate", { url: site + "/fr" }); await dors(8000);
 await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Compris/.test(b.innerText))?.click()`);
 await ev(`document.querySelector('button[aria-label="Go to trending 3"]')?.click()`);
-await ev(`document.querySelector('[data-rangee=moment] [data-onglet=finies]').click(); document.querySelector('[data-rangee=series] [data-onglet=encours]')?.click()`); await dors(600);
+await ev(`document.querySelector('[data-rangee=moment] [data-onglet=finies]').click()`); await dors(600);
 await ev(`(() => { const r = document.querySelector('[data-rangee=moment] .as-rg-defile'); r.scrollIntoView({ block: 'center' }); r.scrollLeft = 500; })()`);
 await dors(2500);
 console.log("depart      ", JSON.stringify(await ev("window.__etat()")));

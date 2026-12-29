@@ -1,16 +1,18 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import FriendAvatar from "@/components/profile/FriendAvatar";
 import { amisRegardent, regardentConnus, type AmiRegarde } from "@/lib/friends/client";
 import { ilYA } from "@/lib/home/temps";
-import { Affiche } from "./Cartes";
-import { Defile, useMaintenant } from "./Rangee";
+import { Large } from "./Cartes";
+import Rangee, { useMaintenant } from "./Rangee";
 
-/** Demande quand `repere` approche de l'ecran, au plus toutes les 5 minutes. Sans compte : rien. */
-export function useAmis(qui: string | undefined, repere: RefObject<HTMLElement>): AmiRegarde[] {
-  const [l, setL] = useState<AmiRegarde[]>(() => (qui && regardentConnus(qui)) || []);
+/** TES AMIS REGARDENT : leur dernier episode. Demande quand la rangee approche, au plus toutes les 5 minutes. */
+export default function Amis({ qui }: { qui: string }) {
+  const { t, i18n } = useTranslation();
+  const m = useMaintenant();
+  const [l, setL] = useState<AmiRegarde[]>(() => regardentConnus(qui) ?? []);
+  const repere = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!qui) return setL([]);
     let vivant = true;
     const o = new IntersectionObserver(
       ([e]) => {
@@ -25,34 +27,27 @@ export function useAmis(qui: string | undefined, repere: RefObject<HTMLElement>)
       vivant = false;
       o.disconnect();
     };
-  }, [qui, repere]);
-  return l;
-}
-
-/** TES AMIS REGARDENT : leur dernier episode. */
-export default function Amis({ l }: { l: AmiRegarde[] }) {
-  const { t, i18n } = useTranslation();
-  const m = useMaintenant();
+  }, [qui]);
   return (
-    <Defile id="amis" n={l.length}>
-      {l.map((a) => (
-        <Affiche
-          key={a.tag}
-          a={a}
-          className="as-poster-ami"
-          sous={
-            <span className="as-ami">
-              <FriendAvatar card={a} size={28} />
-              <span>
-                {a.name}
-                <br />
-                {a.direct ? <i>{t("home.enDirect")}</i> : m && ilYA(a.at, m, i18n.language)}
+    <>
+      <span ref={repere} />
+      <Rangee id="amis" titre={t("home.amisRegardent")} n={m ? l.length : 0}>
+        {l.map((a) => (
+          <Large
+            key={a.tag}
+            a={a}
+            sous={
+              <span className="as-ami">
+                <FriendAvatar card={a} size={28} />
+                <span>
+                  {a.name}, {a.direct ? <i>{t("home.enDirect")}</i> : ilYA(a.at, m!, i18n.language)}
+                </span>
               </span>
-            </span>
-          }
-          sur={<em className="as-etiquette">{t("home.episodeNum", { num: a.ep })}</em>}
-        />
-      ))}
-    </Defile>
+            }
+            sur={<em className="as-etiquette">{t("home.episodeNum", { num: a.ep })}</em>}
+          />
+        ))}
+      </Rangee>
+    </>
   );
 }

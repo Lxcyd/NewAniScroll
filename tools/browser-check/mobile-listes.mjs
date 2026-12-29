@@ -141,8 +141,8 @@ async function historique(t, v) {
   await dors(500);
   await sansReste(t, v);
   await t.va(base + "/en");
-  v("accueil : la croix aussi", await t.attends("(()=>{const e=document.querySelector('[data-rangee=series] .as-hist-actions');return e&&getComputedStyle(e).visibility==='visible'})()", 15000));
-  await t.lis("document.querySelector('[data-rangee=series]').scrollIntoView({block:'center'})");
+  v("accueil : la croix aussi", await t.attends("(()=>{const e=document.querySelector('[data-rangee=vus] .as-hist-actions');return e&&getComputedStyle(e).visibility==='visible'})()", 15000));
+  await t.lis("document.querySelector('[data-rangee=vus]').scrollIntoView({block:'center'})");
   await dors(800);
   await photo(t, "accueil-historique");
 }

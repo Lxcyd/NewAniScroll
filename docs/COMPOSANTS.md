@@ -30,6 +30,7 @@ variante, on l'ajoute au composant.
 | Boutons d'une carte de notification | `PLEIN` et `DOUX` dans [CarteNotif](../components/notifications/CarteNotif.tsx), icônes : [IconeNotif](../components/notifications/IconeNotif.tsx) ; rose et gris, icône à côté du texte, léger grossissement (4 %) au survol, **ni lueur, ni montée, ni rebond** (Luc, 29/12/2026) | |
 | Avatar de quelqu'un dans une liste (amis, demandes, recherche, affinité) | [FriendAvatar](../components/profile/FriendAvatar.tsx) : photo, cadrage **et cadre** choisis au studio, comme sur son profil (Luc, 29/12/2026) ; en grand : [FramedAvatar](../components/profile/FramedAvatar.tsx) | |
 | Tuile de playlist (image, titre ou logo) | [Tuile](../components/playlists/Tuile.tsx), ouverture : [envol.ts](../lib/playlists/envol.ts), page : [Ouverte](../components/playlists/Ouverte.tsx) | `check-playlists` |
+| Rangée de l'accueil | [Rangee](../components/home/Rangee.tsx) | |
 | Bloc à onglets de l'accueil | [Bloc](../components/home/Bloc.tsx) | |
 | Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) | |
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
@@ -249,12 +250,18 @@ variante, on l'ajoute au composant.
 - **`transform` et `opacity` seulement** pour ce vol, jamais `clip-path` : il saccadait. Voile et fondu suivent le cadre, sans bord visible.
 - Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`).
 
-## Blocs de l'accueil (Luc, 29 et 30/12/2026)
+## L'accueil (Luc, 29 et 30/12/2026)
 
-- **Six blocs, pas plus** : Reprendre, Tes séries, Playlists, En ce moment, Pour toi, À voir absolument. Une idée de plus est un
-  onglet, pas une rangée : à 17 rangées, « c'est un poil le bordel ». L'ordre est dans [index.tsx](../pages/en/index.tsx).
-- **Les onglets d'un bloc ont la même hauteur et le même dessin** : en changer ne fait pas bouger la page.
-- Un onglet vide n'existe pas ; seul, son nom devient le titre ; un bloc vide disparaît. L'onglet choisi est retenu au retour.
+- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, une recommandation, Playlists, En ce moment, Parce que tu
+  as aimé, Tes amis regardent, Dans ta liste, Incontournables, Un film ce soir, le genre de la semaine.
+- **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
+  il reprend là ; fini : la carte mène au suivant.
+- **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches ; un épisode
+  sorti et pas vu y passe devant, avec le point rose.
+- **La grande carte est une recommandation** ([Recommandation](../components/home/Recommandation.tsx)), une seule, en séparation avant les playlists.
+- **Des onglets seulement pour choisir** (Playlists, En ce moment), tous de la même hauteur. Ce qui est à toi et les sélections ont
+  leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.
+- **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes.
 - Aucune raison inventée : « Parce que tu as aimé » montre les genres communs.
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
 - **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien

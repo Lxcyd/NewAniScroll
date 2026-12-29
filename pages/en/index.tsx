@@ -22,13 +22,15 @@ const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r
 
 import { signOut, useSession } from "next-auth/react";
 import { ImagesApres } from "@/components/home/Rangee";
-import Reprise, { aReprendre } from "@/components/home/Reprise";
+import Recommandation from "@/components/home/Recommandation";
 import EnCeMoment, { type Saison } from "@/components/home/EnCeMoment";
-import PourToi from "@/components/home/PourToi";
-import TesSeries from "@/components/home/TesSeries";
-import { AVoir, BlocPlaylists } from "@/components/home/Playlists";
+import Amis from "@/components/home/Amis";
+import ParceQue, { useParceQue } from "@/components/home/ParceQue";
+import Pioche from "@/components/home/Pioche";
+import { EnCours, Vus } from "@/components/home/TesSeries";
+import { ALHonneur, BlocPlaylists, Films } from "@/components/home/Playlists";
 import { useMaListe } from "@/lib/home/maListe";
-import type { AnimePlaylist } from "@/lib/playlists";
+import { adresse, playlist, type AnimePlaylist } from "@/lib/playlists";
 import { contenu } from "@/lib/playlists/contenu";
 
 import GetMedia from "@/lib/anilist/getMedia";
@@ -1205,9 +1207,8 @@ export default function Home(pageProps: HomeProps) {
   const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
   const [removed, setRemoved] = useState();
 
-  const reprise = useMemo(() => aReprendre(user), [user]);
-  /* « Reprendre » montre deja le premier. */
-  const vus = useMemo(() => (user ?? []).filter((h) => (h?.watchId || h?.aniId) && Number(h.aniId) !== reprise?.id), [user, reprise]);
+  const vus = useMemo(() => (user ?? []).filter((h) => h?.aniId && h.episode), [user]);
+  const { recos, cherche } = useParceQue(maListe.aimes, maListe.ids);
 
   /* La ligne Postgres du compte (reglage « profil prive »), creee une fois :
      retenue par appareil, renvoyee chaque semaine. */
@@ -1328,17 +1329,22 @@ export default function Home(pageProps: HomeProps) {
           </div>
         )}
 
-        {/* SIX BLOCS (30/12/2026, Luc : « a trier, un peu plus clair ») : ce que tu suis, de quoi choisir,
-            puis le reste. Les sections sont dans le HTML du serveur, sans animation d'arrivee : elles
-            restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
+        {/* L'ORDRE DE LA PAGE (30/12/2026, Luc) : reprendre, ce que tu suis, une recommandation, de quoi
+            choisir, puis le reste. Une rangee vide ne s'affiche pas. Les sections sont dans le HTML du
+            serveur, sans animation d'arrivee : elles restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
         <ImagesApres>
           <div className="as-accueil">
-            {reprise && <Reprise r={reprise} />}
-            <TesSeries suivis={maListe.suivis} enCours={enCours} vus={vus} attend={attend} user={userSession} change={setRemoved} />
+            <Vus historique={vus} user={userSession} change={setRemoved} />
+            <EnCours suivis={maListe.suivis} enCours={enCours} user={userSession} />
+            <Recommandation recos={recos} saison={saison.l} ids={maListe.ids} attend={attend || cherche} />
             <BlocPlaylists />
             <EnCeMoment tendances={detail?.data ?? []} saison={saison} aVenir={aVenir} finies={finies} />
-            <PourToi liste={maListe} uid={userSession?.uid} attend={attend} />
-            <AVoir vedette={vedette} honneur={honneur} films={films} />
+            {recos && <ParceQue recos={recos} />}
+            {userSession?.uid && <Amis qui={userSession.uid} />}
+            <Pioche aVoir={maListe.aVoir} />
+            <ALHonneur cle="incont" l={honneur} />
+            <Films l={films} lien={adresse(playlist("film"))} />
+            <ALHonneur cle={vedette.cle} l={vedette.l} />
           </div>
         </ImagesApres>
       </div>
