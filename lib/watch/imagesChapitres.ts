@@ -20,8 +20,9 @@ const RESEAU_MS = 15_000;
 /* Un hote repond parfois tres lentement a froid (Megaplay) : une image ratee est redemandee
    apres une pause, deux fois, avant de laisser le menu en texte. */
 const REPRISES_MS = [3000, 8000];
-/* Un generique s'ouvre souvent sur un fondu au noir : on avance jusqu'a une image claire. */
-const ESSAIS_S = [1, 2.5, 4.5];
+/* 2 s apres le debut : a 1 s, on voyait encore la derniere image du chapitre d'avant (Black
+   Torch ep. 5). Un generique s'ouvre souvent sur du noir : on avance jusqu'a une image claire. */
+const ESSAIS_S = [2, 3.5, 5.5];
 const NOIR = 14;
 const LARGEUR = 320;
 const GARDEES = 40;

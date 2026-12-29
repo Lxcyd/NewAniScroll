@@ -5,6 +5,7 @@
  *
  *   node tools/browser-check/chapitres-images.mjs <url de lecture> <lecteur>
  *
+ * « page sur » lit l'adresse : si le lecteur refuse la video, la page passe seule a un autre.
  * CAPTURE=<fichier.png> : le menu ouvert. SECONDES=40 : duree d'attente maximale.
  */
 import { spawn } from "node:child_process";
