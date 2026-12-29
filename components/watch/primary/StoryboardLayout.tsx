@@ -16,10 +16,11 @@ export type Storyboard = {
 /** De quoi prendre une image par chapitre dans la video, quand l'hote n'a pas de planche. */
 export type SourceChapitres = {
   src: string;
-  isM3U8: boolean;
   segments: Segment[];
   duree: number;
   joueur: HTMLElement | null;
+  /** hls.js, une fois branche : il connait deja les morceaux de l'episode. */
+  moteur: () => any;
 };
 
 const hms = (t: number) => {
@@ -43,11 +44,11 @@ function useImagesChapitres(c?: SourceChapitres): string | undefined {
   useEffect(() => {
     setVtt(undefined);
     if (!c?.src || !c.joueur || !cle || saveData()) return;
-    const { src, isM3U8, joueur } = c;
+    const { src, joueur, moteur } = c;
     const arret = new AbortController();
     let url: string | undefined;
     void imagesChapitres({
-      src, isM3U8, debuts, duree, signal: arret.signal,
+      src, debuts, duree, moteur, signal: arret.signal,
       lecture: () => joueur.querySelector("video"),
     }).then(async (images) => {
       // Menu deja ouvert : il garde sa forme, les images seront la a la prochaine ouverture.
@@ -63,7 +64,7 @@ function useImagesChapitres(c?: SourceChapitres): string | undefined {
       if (url) URL.revokeObjectURL(url);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c?.src, c?.isM3U8, c?.joueur, cle]);
+  }, [c?.src, c?.joueur, cle]);
   return vtt;
 }
 

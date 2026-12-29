@@ -7504,9 +7504,9 @@ export default function UniversalPlayer({
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
           chapitres={
             // iPhone et iPad : pas essaye, une 2e video peut y couper la lecture.
-            bestStream!.noCors || isIOS
+            bestStream!.noCors || isIOS || !isM3U8
               ? undefined
-              : { src, isM3U8, segments: skipTimes, duree: videoDuration, joueur: playerElState }
+              : { src, segments: skipTimes, duree: videoDuration, joueur: playerElState, moteur: () => hlsRef.current }
           }
           icons={ICONES_LECTEUR}
           {...(isTouch ? { smallLayoutWhen: false } : {})}

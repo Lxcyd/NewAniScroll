@@ -1,0 +1,80 @@
+/**
+ * Les images du menu Chapitres (lib/watch/imagesChapitres.ts) : quand sont-elles pretes,
+ * que coutent-elles, et la lecture en souffre-t-elle ? Une visite par lecteur, l'une apres
+ * l'autre, jamais de boucle contre le site.
+ *
+ *   node tools/browser-check/chapitres-images.mjs <url de lecture> <lecteur>
+ *
+ * CAPTURE=<fichier.png> : le menu ouvert. SECONDES=40 : duree d'attente maximale.
+ */
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [url, lecteur] = process.argv.slice(2);
+if (!url || !lecteur) { console.error("usage : chapitres-images.mjs <url de lecture> <lecteur>"); process.exit(1); }
+const PORT = Number(process.env.CDP_PORT || 9371);
+const profil = mkdtempSync(join(tmpdir(), "aniscroll-chap-"));
+const chrome = spawn(process.env.CHROME_PATH || "/usr/bin/google-chrome-stable", ["--headless=new",
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check",
+  "--mute-audio", "--window-size=1600,900", "--autoplay-policy=no-user-gesture-required",
+  "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"],
+  { stdio: "ignore" });
+const dors = (ms) => new Promise((r) => setTimeout(r, ms));
+const fin = async (code) => { chrome.kill(); await dors(800); try { rmSync(profil, { recursive: true, force: true }); } catch {} process.exit(code); };
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => fin(1));
+process.on("uncaughtException", (e) => { console.error(e); fin(1); });
+for (let i = 0; ; i++) {
+  try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; }
+  catch { if (i > 60) { console.error("Chrome ne repond pas"); await fin(1); } await dors(300); }
+}
+const onglet = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
+const ws = new WebSocket(onglet.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let n = 0;
+const att = new Map();
+ws.onmessage = (m) => { const x = JSON.parse(m.data); if (att.has(x.id)) { att.get(x.id)(x); att.delete(x.id); } };
+const send = (method, params = {}) => new Promise((res) => { const id = ++n; att.set(id, res); setTimeout(() => res({}), 8000); ws.send(JSON.stringify({ id, method, params })); });
+const evalue = async (expression) =>
+  (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, userGesture: true })).result?.result?.value;
+await send("Page.enable");
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+  const t = (window.__chap = { cree: null, pret: null, lecture: null, attentes: 0, avance: null, octets: 0 });
+  // Le decodeur cache : un <video> muet, hors du document.
+  const create = document.createElement.bind(document);
+  const caches = new Set();
+  document.createElement = (nom, o) => { const e = create(nom, o); if (String(nom).toLowerCase() === "video") caches.add(e); return e; };
+  setInterval(() => {
+    const v = document.querySelector("[data-media-player] video");
+    if (v && !v.__suivi) { v.__suivi = 1; v.addEventListener("waiting", () => { if (t.lecture) t.attentes++; }); }
+    if (v && !t.lecture && v.currentTime > 0.1 && !v.paused) t.lecture = performance.now();
+    if (!t.cree && t.lecture) for (const c of caches) if (!c.isConnected && (c.src || c.srcObject) && c.preload === "auto" && c.muted) {
+      t.cree = performance.now(); const b = v && v.buffered; t.avance = b && b.length ? Math.round(b.end(b.length - 1) - v.currentTime) : 0; }
+    const imgs = [...document.querySelectorAll(".vds-chapters-radio-group img")].filter((i) => i.naturalWidth);
+    if (!t.pret && imgs.length) { t.pret = performance.now(); t.nPret = imgs.length; t.nCh = document.querySelectorAll(".vds-chapter-radio").length; }
+  }, 50);
+})();` });
+const adresse = new URL(url);
+adresse.searchParams.set("server", lecteur);
+await send("Page.navigate", { url: adresse.href });
+const limite = Date.now() + Number(process.env.SECONDES || 40) * 1000;
+let joue = false, e = {};
+while (Date.now() < limite) {
+  await dors(500);
+  e = (await evalue(`(() => { const v = document.querySelector("[data-media-player] video"); return { ...window.__chap, src: !!v, pause: v?.paused, t: v?.currentTime, actif: new URL(location.href).searchParams.get("server"), barre: document.querySelectorAll(".vds-slider-chapter").length }; })()`)) || {};
+  if (!joue && e.src && e.pause) { await evalue(`document.querySelector("[data-media-player] video").play().catch(()=>{})`); }
+  if (e.lecture) joue = true;
+  if (e.pret) break;
+}
+await dors(2500);
+e = { ...e, ...(await evalue(`window.__chap`)) };
+await evalue(`(() => { const b = document.querySelector(".vds-chapters-menu .vds-menu-button, .w2g-chapters-btn"); const f = (t) => b?.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse", button: 0 })); f("pointerdown"); f("pointerup"); b?.click(); })()`);
+await dors(900);
+const menu = await evalue(`[...document.querySelectorAll(".vds-chapter-radio")].map((r) => { const i = r.querySelector("img"); const b = i?.getBoundingClientRect(); return { texte: r.textContent, image: i ? i.naturalWidth + "x" + i.naturalHeight : null, affichee: b ? Math.round(b.width) + "x" + Math.round(b.height) : null }; })`);
+if (process.env.CAPTURE) { const c = await send("Page.captureScreenshot", { format: "png" }); if (c.result?.data) writeFileSync(process.env.CAPTURE, Buffer.from(c.result.data, "base64")); }
+const s = (x) => (x ? (x / 1000).toFixed(1) + " s" : "—");
+console.log(`${lecteur} (page sur ${e.actif}) : lecture ${s(e.lecture)}, decodeur cache ${s(e.cree)} (${e.avance ?? "?"} s d'avance), images ${s(e.pret)}` +
+  (e.pret && e.lecture ? ` soit ${((e.pret - e.lecture) / 1000).toFixed(1)} s apres le lancement` : "") + `, ${e.nPret ?? 0}/${e.nCh ?? "?"} chapitres, coupures ${e.attentes}, barre ${e.barre}`);
+console.log(JSON.stringify(menu));
+await fin(e.pret ? 0 : 2);
