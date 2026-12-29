@@ -27,6 +27,7 @@ variante, on l'ajoute au composant.
 | Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
 | Télécommande de la télé (diffusion) | [Telecommande](../components/tele/Telecommande.tsx), réduite : [Reduite](../components/tele/Reduite.tsx) ; moteur : [seance.ts](../lib/tele/seance.ts) | `tele.mjs` |
 | Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
+| Boutons d'une carte de notification | `PLEIN` et `DOUX` dans [CarteNotif](../components/notifications/CarteNotif.tsx), icônes : [IconeNotif](../components/notifications/IconeNotif.tsx) ; rose et gris, icône à côté du texte, léger grossissement (4 %) au survol, **ni lueur, ni montée, ni rebond** (Luc, 29/12/2026) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement

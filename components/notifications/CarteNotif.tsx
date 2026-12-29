@@ -2,8 +2,9 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import FramedAvatar from "@/components/profile/FramedAvatar";
 import { afficheDe, aTaille, couleurDe, fondDe, grandeAffiche } from "@/lib/notifications/style";
-import { gros, mots, type PrefTitre } from "@/lib/notifications/textes";
+import { gestes, gros, mots, type PrefTitre } from "@/lib/notifications/textes";
 import type { Langue, Notif, Oeuvre } from "@/lib/notifications/types";
+import IconeNotif from "./IconeNotif";
 
 /**
  * LA CARTE D'UNE NOTIFICATION : la banniere (de l'anime, ou du profil de l'ami) en fond,
@@ -40,10 +41,11 @@ type Props = {
     lignes, et les boutons. Les formes grises (Attente) ont les memes cotes. */
 const AFFICHE = { l: 98, h: 140 };
 
-/** 44 px au doigt : le vide autour du bouton compte. */
-const BOUTON = "relative inline-flex min-h-[32px] whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-bold [text-shadow:none] after:absolute after:-inset-x-1 after:-inset-y-1.5";
-export const PLEIN = `as-vif ${BOUTON} bg-white text-[#14151c]`;
-export const DOUX = `as-vif ${BOUTON} bg-white/20 text-white`;
+/** Rose et gris, une icone, un leger grossissement au survol (`.as-vif`) : ni lueur ni rebond
+    (29/12/2026, Luc). 44 px au doigt : le vide autour du bouton compte. */
+const BOUTON = "relative inline-flex min-h-[32px] whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold [text-shadow:none] after:absolute after:-inset-x-1 after:-inset-y-1.5";
+export const PLEIN = `as-vif ${BOUTON} bg-action text-white`;
+export const DOUX = `as-vif ${BOUTON} bg-[#33353f] text-white`;
 
 export function depuis(ms: number, l: Langue, now = Date.now()): string {
   const min = Math.max(0, Math.round((now - ms) / 60_000));
@@ -174,7 +176,7 @@ export default function CarteNotif({ notif: n, langue, pref, phrase, croix, acti
             <span className={`mt-1 shrink-0 text-[13.5px] leading-[1.35] text-white/85 ${n.genre === "bienvenue" ? "line-clamp-3" : "line-clamp-2"}`}>{m.phrase}</span>
             {/* 10 px sous les boutons (Luc, 26/12/2026) ; ils cedent quand le texte prend toute la place. */}
             <span className="mt-auto flex shrink-0 flex-wrap items-center gap-2 pt-1.5">
-              {actions === undefined ? <span className={PLEIN}>{m.action}</span> : actions}
+              {actions === undefined ? <span className={PLEIN}><IconeNotif n={n} geste={gestes(n, langue).principal} />{m.action}</span> : actions}
             </span>
           </span>
         </div>

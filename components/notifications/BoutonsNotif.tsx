@@ -9,6 +9,7 @@ import { enVf, gestes, lienDe, mots, reponse, type Geste } from "@/lib/notificat
 import { setAnimeLang } from "@/lib/prefs/animeLangPref";
 import type { Langue, Notif } from "@/lib/notifications/types";
 import { DOUX, PLEIN } from "./CarteNotif";
+import IconeNotif from "./IconeNotif";
 
 /**
  * LES BOUTONS D'UNE CARTE : ils font ce qu'ils disent, sans quitter la cloche quand c'est
@@ -100,15 +101,18 @@ export default function BoutonsNotif({ n, langue, onSuivie, onFini, onActive }: 
     <>
       {principal || n.genre === "bienvenue" ? (
         <button type="button" disabled={occupe} data-geste={principal ?? "active"} onClick={() => (principal ? void fais(principal) : onActive?.())} className={`${PLEIN} ${vivant}`}>
+          <IconeNotif n={n} geste={principal} />
           {m.action}
         </button>
       ) : (
         <Link href={lienDe(n)} prefetch={false} onClick={() => (n.oeuvre && enVf(n) && setAnimeLang(n.oeuvre.id, "vf"), onSuivie())} data-geste="ouvre" className={`${PLEIN} ${vivant}`}>
+          <IconeNotif n={n} />
           {m.action}
         </Link>
       )}
       {second && (
         <button type="button" disabled={occupe} data-geste={second.geste} onClick={() => void fais(second.geste)} aria-label={second.mot} className={`${DOUX} ${vivant}`}>
+          <IconeNotif n={n} geste={second.geste} />
           {second.court ? (
             <>
               <span className="as-mot-long">{second.mot}</span>

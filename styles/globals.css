@@ -7189,12 +7189,12 @@ html[data-dock-moyen] .as-settings-bar {
   background: color-mix(in srgb, var(--c) 15%, transparent);
   opacity: 0;
   transform: translateY(-6px) scale(0.94);
-  transition: opacity 0.12s ease, transform 0.12s ease, translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), box-shadow 0.2s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: opacity 0.12s ease, transform 0.12s ease, scale 0.18s ease-out, background-color 0.18s ease, color 0.18s ease;
 }
 [data-la] > .as-filtre {
   opacity: 1;
   transform: none;
-  transition: opacity 0.28s ease calc(var(--i) * 38ms), transform 0.38s cubic-bezier(0.22, 1.25, 0.4, 1) calc(var(--i) * 38ms), translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), box-shadow 0.2s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: opacity 0.28s ease calc(var(--i) * 38ms), transform 0.38s cubic-bezier(0.22, 1.25, 0.4, 1) calc(var(--i) * 38ms), scale 0.18s ease-out, background-color 0.18s ease, color 0.18s ease;
 }
 @media (hover: hover) {
   .as-filtre:hover {
@@ -7263,30 +7263,31 @@ html[data-dock-moyen] .as-settings-bar {
     height: 44px;
   }
 }
-/* Les boutons du menu et de ses cartes : ils se soulevent sous la souris, s'enfoncent au clic.
-   `translate` et `scale` : `transform` a ses propres delais sur les filtres. */
+/* Les boutons du menu et de ses cartes : un leger grossissement sous la souris, s'enfoncent au clic.
+   Ni lueur, ni montee, ni rebond (29/12/2026, Luc). `scale` : `transform` a ses propres delais
+   sur les filtres. */
 .as-vif {
-  transition: translate 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), scale 0.2s cubic-bezier(0.34, 1.6, 0.5, 1), background-color 0.15s ease, color 0.15s ease, box-shadow 0.2s ease;
+  transition: scale 0.18s ease-out, background-color 0.15s ease, color 0.15s ease;
 }
 @media (hover: hover) {
   .as-vif:hover,
   .as-filtre:hover {
-    translate: 0 -2px;
-    scale: 1.03;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    scale: 1.04;
   }
-  .as-vif.bg-white:hover {
-    box-shadow: 0 4px 20px rgba(255, 255, 255, 0.34);
+  .as-vif.bg-action:hover {
+    background-color: color-mix(in srgb, var(--brand-primary, #e94560) 88%, #000);
   }
-  .as-vif:is(.bg-white\/10, .bg-white\/20):hover {
+  .as-vif.bg-\[\#33353f\]:hover {
+    background-color: #454854;
+  }
+  .as-vif.bg-white\/10:hover {
     color: #fff;
-    background-color: rgba(255, 255, 255, 0.32);
+    background-color: rgba(255, 255, 255, 0.18);
   }
 }
 .as-vif:active,
 .as-filtre:active {
-  translate: none;
-  scale: 0.94;
+  scale: 0.96;
   transition-duration: 0.08s;
 }
 /* Une carte etroite (telephone) : le second bouton prend son mot court, tout tient sur une ligne. */
@@ -7302,6 +7303,16 @@ html[data-dock-moyen] .as-settings-bar {
   }
   .as-mot-court {
     display: inline;
+  }
+  /* L'icone et les deux mots tiennent sur une ligne. */
+  .as-carte-texte .as-vif {
+    gap: 4px;
+    padding-inline: 9px;
+  }
+}
+@container as-carte (max-width: 206px) {
+  .as-vif:has(.as-mot-court) > svg {
+    display: none;
   }
 }
 /* L'appui long montre l'apercu, ou rien : jamais le menu de lien du telephone. */
