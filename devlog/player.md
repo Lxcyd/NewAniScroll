@@ -10,9 +10,13 @@ Le plus recent en premier. L'index general est dans `README.md`.
 
 - Luc : « Passer l'intro » à 0:47 sur AniZone (SnK ép. 1), l'intro est à 2:04. C'était AniSkip, pris quand nous n'avions rien.
   Tout est retiré : route `/api/v2/skip`, fournisseurs, durées de la liste d'épisodes, crédits. `check-skips.ts` refuse leur retour.
-- **Repli** (`lib/skip/memeDuree.ts`) : au moins deux autres lecteurs, durée à 1 s près (3 s vers AniZone), d'accord à 1 s près sur le
-  début et la fin. Sinon rien : « je préfère ne pas avoir de timing qu'avoir des timings faux ». Un seul lecteur ne suffit pas (3 % de
-  faux). Rejoué sur nos 86 873 cas : plus de 2 s d'écart dans 0,14 % des cas, 0,49 % vers AniZone.
+- **Repli** (`lib/skip/memeDuree.ts`) : un lecteur **prouvé identique** sur cet anime. Même durée à 0,2 s, et au moins deux autres
+  épisodes mesurés sur les deux lecteurs dont début et fin tombent à 0,5 s, sans contre-exemple. Sinon rien : « je préfère ne pas avoir
+  de timing qu'avoir des timings faux ».
+- La première version (deux lecteurs d'accord, durée à 1 s, 3 s vers AniZone) a tenu quelques heures. Luc : une seconde de moins au
+  début et deux de plus à la fin décalent tout. Mesuré : 9,8 % des bornes AniZone à plus de 0,5 s. Une durée identique seule ne suffit
+  pas non plus (7,6 %). Avec la preuve : 0,3 à 0,6 % selon le lecteur, 0,1 % au plus au-delà de 2 s (rejeu sur 131 000 cas).
+- **Piège** : `duration` en base est à l'heure du lecteur ; la durée du fichier, celle d'`episode_runtimes`, est `+ clock_offset` (1,47 s sur AniZone).
 - **Piège** : la base est à l'heure du fichier d'origine. Une borne reprise est ramenée à l'heure du lecteur (`- clock_offset`), `pts` nul.
 - `Skip.source` vaut `v2` (mesuré ici) ou `meme-duree` (repris) : à regarder avant de compter un épisode comme fini.
 - Un appel raté n'est plus retenu comme « rien à passer » pour la session.

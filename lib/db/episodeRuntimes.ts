@@ -148,8 +148,8 @@ async function getSeasonFromDb(
     const runtimes: Record<number, number> = {};
     for (const row of rt.rows) runtimes[Number(row.episode)] = Number(row.seconds);
     const skips = seasonSkipsFromRows(sk.rows as any[], runtimes);
-    /* Des episodes sans mesure sur ce lecteur : deux autres lecteurs d'accord, a duree
-       egale, peuvent les combler. Un aller-retour de plus, garde 6 h au CDN. */
+    /* Des episodes sans mesure sur ce lecteur : un autre lecteur prouve identique
+       sur cet anime peut les combler. Un aller-retour de plus, garde 6 h au CDN. */
     if (Object.keys(runtimes).some((ep) => !skips[Number(ep)])) {
       try {
         const tout = await db.execute({ sql: ANIME_SKIPS_SQL, args: [malId] });

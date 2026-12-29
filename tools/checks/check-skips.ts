@@ -4,23 +4,33 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { skipsMemeDuree, type LigneMesure } from "@/lib/skip/memeDuree";
 
-const l = (host: string, op: number[] | null, ed: number[] | null, duration: number | null = 1400, x: Partial<LigneMesure> = {}): LigneMesure => ({
-  host, lang: "vostfr", episode: 1, op_start: op?.[0] ?? null, op_end: op?.[1] ?? null, ed_start: ed?.[0] ?? null, ed_end: ed?.[1] ?? null,
+type X = Partial<LigneMesure>;
+const l = (host: string, episode: number, op: number[] | null, ed: number[] | null, duration: number | null = 1400, x: X = {}): LigneMesure => ({
+  host, lang: "vostfr", episode, op_start: op?.[0] ?? null, op_end: op?.[1] ?? null, ed_start: ed?.[0] ?? null, ed_end: ed?.[1] ?? null,
   duration, clock_offset: 0, serve: op || ed ? 1 : 0, ...x });
 const OP = [60, 150], ED = [1300, 1390];
-const joue = (lignes: LigneMesure[], host = "megaplay", duree = 1400) => skipsMemeDuree(lignes, { 1: duree }, host, "vostfr")[1];
+const decale = (b: number[], s: number) => b.map((v) => v + s);
+/** Episodes 1 et 2 mesures sur les deux lecteurs, `d` = decalage entre eux. */
+const preuve = (h: string, d = 0, n = 2) => Array.from({ length: n }, (_, i) => [l("anizone", i + 1, OP, ED), l(h, i + 1, decale(OP, d), decale(ED, d))]).flat();
+/** L'episode 9, jamais mesure sur anizone. */
+const joue = (lignes: LigneMesure[], duree = 1400) => skipsMemeDuree(lignes, { 9: duree }, "anizone", "vostfr")[9];
+const neuf = (h: string, op: number[] | null = OP, ed: number[] | null = ED, duree = 1400, x: X = {}) => l(h, 9, op, ed, duree, x);
 
-assert.deepEqual(joue([l("ansembed", OP, ED), l("frembed", OP, ED)]), [60, 150, 1300, 1390, null, 1], "deux lecteurs d'accord");
-assert.equal(joue([l("ansembed", OP, ED)]), undefined, "un seul lecteur : rien");
-assert.equal(joue([l("ansembed", OP, ED), l("ansembed", OP, ED, 1400, { lang: "vf" })]), undefined, "VF et VOSTFR d'un lecteur : un seul temoin");
-assert.equal(joue([l("ansembed", OP, null), l("frembed", [66, 156], null)]), undefined, "desaccord : rien");
-assert.equal(joue([l("ansembed", OP, null), l("frembed", [60, 156], null)]), undefined, "desaccord sur la fin : rien");
-assert.deepEqual(joue([l("ansembed", OP, ED), l("frembed", OP, [1310, 1395])]), [60, 150, null, null, null, 1], "intro sure, outro douteuse");
-assert.equal(joue([l("ansembed", OP, ED, 1402), l("frembed", OP, ED, 1402)]), undefined, "duree trop differente");
-assert.ok(joue([l("ansembed", OP, ED, 1402), l("frembed", OP, ED, 1402)], "anizone"), "AniZone : 3 s de tolerance");
-assert.equal(joue([l("ansembed", OP, ED), l("frembed", OP, ED), l("megaplay", null, null)]), undefined, "deja mesure ici sans rien trouver : on le croit");
-assert.ok(joue([l("ansembed", OP, ED), l("frembed", OP, ED), l("megaplay", null, null, null)]), "mesure effacee (mauvaise video) : pas une mesure");
-assert.deepEqual(joue([l("ansembed", [61.5, 151.5], null, 1400, { clock_offset: 1.5 }), l("frembed", OP, null)])?.slice(0, 2), [60, 150], "bornes ramenees a l'heure du lecteur");
+assert.deepEqual(joue([...preuve("ansembed"), neuf("ansembed")]), [60, 150, 1300, 1390, null, 1], "un seul lecteur, prouve identique");
+assert.equal(joue([neuf("ansembed"), neuf("frembed")]), undefined, "deux lecteurs d'accord sans preuve : rien");
+assert.equal(joue([...preuve("ansembed", 0, 1), neuf("ansembed")]), undefined, "un seul episode de preuve : rien");
+// L'exemple de Luc : 1 s de moins au debut, 2 s de plus a la fin (duree +1 s), et le cas ou les deux se compensent.
+assert.equal(joue([...preuve("ansembed"), neuf("ansembed", decale(OP, 1), decale(ED, 1), 1401)]), undefined, "duree a 1 s : rien");
+assert.equal(joue([...preuve("ansembed", 1), neuf("ansembed", decale(OP, 1), decale(ED, 1))]), undefined, "duree egale mais tout decale d'1 s : rien");
+assert.equal(joue([...preuve("ansembed"), neuf("ansembed", OP, ED, 1400.3)]), undefined, "duree a 0,3 s : rien");
+assert.equal(joue([...preuve("ansembed", 0, 3), l("anizone", 5, OP, ED), l("ansembed", 5, OP, decale(ED, 3)), neuf("ansembed")]), undefined, "un contre-exemple annule la preuve");
+assert.equal(joue([...preuve("ansembed"), neuf("ansembed"), neuf("megaplay", decale(OP, 4), decale(ED, 4))]), undefined, "un autre lecteur de meme duree dit autre chose");
+assert.deepEqual(joue([...preuve("ansembed"), neuf("ansembed"), neuf("megaplay", OP, decale(ED, 4))]), [60, 150, null, null, null, 1], "intro sure, outro douteuse");
+assert.ok(joue([...preuve("ansembed"), neuf("ansembed"), neuf("megaplay", decale(OP, 4), decale(ED, 4), 1410)]), "un lecteur d'une autre duree ne contredit rien");
+assert.equal(joue([...preuve("ansembed"), neuf("ansembed"), neuf("anizone", null, null)]), undefined, "deja mesure ici sans rien trouver : on le croit");
+assert.ok(joue([...preuve("ansembed"), neuf("ansembed"), l("anizone", 9, null, null, null)]), "mesure effacee (mauvaise video) : pas une mesure");
+assert.equal(joue([...preuve("ansembed"), neuf("ansembed", OP, ED, 1400, { lang: "vf" })]), undefined, "la VF d'un lecteur n'est pas prouvee par sa VOSTFR");
+assert.deepEqual(joue([...preuve("ansembed"), neuf("ansembed", decale(OP, 1.5), null, 1398.5, { clock_offset: 1.5 })])?.slice(0, 2), [60, 150], "bornes et duree ramenees a la bonne horloge");
 
 let restes = "";
 try { restes = execFileSync("git", ["grep", "-l", "-i", "-E", "ani-?skip\\.com", "--", "lib", "pages", "components"], { encoding: "utf8" }); } catch { /* aucun : code 1 */ }

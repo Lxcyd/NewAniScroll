@@ -31,7 +31,7 @@ export { CREATE_SQL };
  * point de reprise (tools/browser-check/frame-truth.mjs). Nul : ligne
  * historique, deja dans l'horloge du lecteur.
  *
- * Sixieme case a 1 : reprise d'autres lecteurs a duree egale (lib/skip/memeDuree.ts).
+ * Sixieme case a 1 : reprise d'un lecteur prouve identique (lib/skip/memeDuree.ts).
  */
 export type SeasonSkip = [
   number | null,
