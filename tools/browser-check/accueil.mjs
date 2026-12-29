@@ -1,5 +1,5 @@
 // Usage : node tools/browser-check/accueil.mjs <site> <largeur> <port cdp> <invite|local|anilist> [dossier] [langue]
-// L'ACCUEIL AUX RANGEES (components/home) : page entiere capturee, puis controle. `local` : liste et
+// L'ACCUEIL EN BLOCS A ONGLETS (components/home) : page entiere capturee, puis controle. `local` : liste et
 // historique de l'appareil, sans compte. `anilist` : session et listes SIMULEES dans ce navigateur,
 // rien ne part vers le compte de personne. Une visite par execution : ne pas boucler.
 import { spawn } from "node:child_process";
@@ -50,7 +50,7 @@ await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localSt
 ${mode === "invite" ? "" : `localStorage.setItem("artplayer_settings", ${JSON.stringify(JSON.stringify(hist))}); localStorage.setItem("aniscroll:progress", ${JSON.stringify(JSON.stringify(prog))});`}
 ${mode === "local" ? `localStorage.setItem("aniscroll:localList", ${JSON.stringify(JSON.stringify(locale))});` : ""} } } catch {}` });
 await cdp("Page.navigate", { url: `${site}/${lang}` });
-for (let i = 0; i < 100 && !(await ev(`!!window.next?.router?.isReady && document.querySelectorAll("[data-rangee]").length > 5`)); i++) await dors(300);
+for (let i = 0; i < 100 && !(await ev(`!!window.next?.router?.isReady && document.querySelectorAll("[data-rangee]").length > 2`)); i++) await dors(300);
 await dors(2500);
 for (let i = 0; i < 12 && (await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText)); b?.click(); return !b })()`)); i++) await dors(300);
 // Tout faire defiler : images differees, rangees qui se chargent en approchant.
@@ -66,10 +66,17 @@ if (caps) {
 // Les boutons, un par un.
 const appuie = async (sel, vu, quoi) => { const avant = await ev(vu); await ev(`(() => { const e = ${sel}; e.scrollIntoView({ block: "center" }); e.click(); })()`); await dors(1200); const apres = await ev(vu); console.log(avant !== apres ? "ok  " : "RATE", quoi, JSON.stringify([avant, apres]).slice(0, 160)); };
 const q = (s) => `document.querySelector(${JSON.stringify(s)})`;
-await appuie(`${q("[data-rangee=toutes] .as-seg")}.children[3]`, `document.querySelectorAll("[data-rangee=toutes] [data-playlist]")[0].dataset.playlist`, "onglet Studios");
-await appuie(q("[data-rangee=films] [data-sens=d]"), `Math.round(${q("[data-rangee=films] .as-rg-defile")}.scrollLeft)`, "fleche");
-if (mode !== "invite") await appuie(q("[data-rangee=pioche] .as-bouton-doux"), `${q("[data-rangee=pioche] h2")}.textContent`, "Un autre");
-await appuie(q("[data-rangee=prochainement] .as-rappel"), `${q("[data-rangee=prochainement] .as-rappel")}.getAttribute("aria-pressed") + document.querySelectorAll("[role=dialog]").length`, "Me rappeler");
+// Chaque onglet de chaque bloc : son contenu, et la meme hauteur que ses voisins.
+const blocs = await ev(`(async () => { const o = {}; for (const id of [...document.querySelectorAll(".as-onglets")].map((e) => e.dataset.rangee)) { const de = () => document.querySelector('[data-rangee="' + id + '"]'); const h = [];
+  for (const x of [...de().querySelectorAll(".as-seg button")].map((b) => b.dataset.onglet)) { de().scrollIntoView({ block: "center" }); de().querySelector('[data-onglet="' + x + '"]').click(); await new Promise((r) => setTimeout(r, 900)); const e = de(); h.push([x, e.dataset.onglet === x, Math.round(e.getBoundingClientRect().height), e.querySelectorAll("[data-anime-preview], [data-playlist]").length, [...e.querySelectorAll("img")].filter((i) => i.complete && !i.naturalWidth).length]); } o[id] = h; } return o; })()`);
+for (const [id, h] of Object.entries(blocs)) { const H = h.map((x) => x[2]), ok = h.every((x) => x[1] && x[3] && !x[4]) && Math.max(...H) - Math.min(...H) < 3; console.log(ok || !h.length ? "ok  " : "RATE", id, JSON.stringify(h)); }
+const onglet = async (bloc, x) => { await ev(`${q(`[data-rangee=${bloc}] [data-onglet=${x}]`)}?.click()`); await dors(700); };
+if (caps) for (const [b, x] of [["series", "vus"], ["series", "encours"], ["moment", "saison"], ["moment", "prochainement"], ["pour", "pioche"], ["pour", "amis"], ["avoir", "film"]]) { if (!(await ev(`!!${q(`[data-rangee=${b}] [data-onglet=${x}]`)}`))) continue; await onglet(b, x); await ev(`${q(`[data-rangee=${b}]`)}.scrollIntoView({ block: "center" })`); await dors(900); const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }); if (c.data) writeFileSync(join(caps, `${mode}-${W}-${b}-${x}.jpg`), Buffer.from(c.data, "base64")); }
+await onglet("avoir", "film");
+if (!tel) await appuie(q("[data-rangee=avoir] [data-sens=d]"), `Math.round(${q("[data-rangee=avoir] .as-rg-defile")}.scrollLeft)`, "fleche");
+if (mode !== "invite") { await onglet("pour", "pioche"); await appuie(q("[data-rangee=pour] .as-bouton-doux"), `${q("[data-rangee=pour] .as-pioche h2")}.textContent`, "Un autre"); }
+await onglet("moment", "prochainement");
+await appuie(q(".as-rappel"), `${q(".as-rappel")}.getAttribute("aria-pressed") + document.querySelectorAll("[role=dialog]").length`, "Me rappeler");
 const graves = errs.filter((e) => !/Failed to load resource|fetchpriority|AniList|net::/i.test(e));
 console.log(graves.length ? "ERREURS " + [...new Set(graves)].join("\n") : "sans erreur");
 clearTimeout(filet); chrome.kill(); process.exit(0);

@@ -14,7 +14,7 @@ Fait = vérifié au banc et à l'œil. Une ligne ne passe à « fait » qu'aprè
 | Fiche : onglets, tirer pour fermer, graphe, OP/ED, notes, images, saisons | fait | Fluidité à confirmer sur iPhone |
 | Poids des images | fait (lot 7) | Mesuré : rien de plus grand que ce que l'écran affiche, sauf les vignettes du programme, corrigées |
 | Lecture, menus, épisodes, regarder ensemble | fait (lot 3) | `mobile-lecteur.mjs` ; raccourcis : une liste et de grosses touches au doigt |
-| Rangées de l'accueil, playlists et leur ouverture | fait (29/12/2026) | `accueil.mjs`, `playlists.mjs` ; fluidité à confirmer sur iPhone |
+| Accueil en six blocs à onglets, playlists, leur ouverture et leur croix | fait (30/12/2026) | `accueil.mjs`, `playlists.mjs` ; fluidité à confirmer sur iPhone |
 | Accueil, découvrir, recherche, programme, catalogues, historique | fait (lot 4) | `mobile-listes.mjs` |
 | Ma liste : trier et filtrer, listes, couleur, tirage | fait (lot 4) | Formats et saisons à revoir avec un vrai compte |
 | Notices | fait (lot 4) | |

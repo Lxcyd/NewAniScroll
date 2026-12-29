@@ -44,11 +44,16 @@ let waiting: Layer[] = [];
     anime (Safari 18+, Chrome) : la couche s'enleve alors sans animation. */
 export let closedByVisualGesture = false;
 
+/** Le navigateur anime deja ce retour (glisser du bord sur iPhone) : rien a rejouer par-dessus. */
+let geste = 0;
+export const gesteVisuel = () => performance.now() - geste < 500;
+
 function layerOf(state: any): number | null {
   return typeof state?.[KEY] === "number" ? state[KEY] : null;
 }
 
 function onPop(e: PopStateEvent) {
+  if ((e as any).hasUAVisualTransition) geste = performance.now();
   const here = layerOf(e.state);
   if (ours) {
     ours = false;

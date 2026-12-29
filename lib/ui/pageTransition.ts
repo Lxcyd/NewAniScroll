@@ -82,7 +82,9 @@ export function installPageTransitions(router: any) {
 
   const orig = router.sub;
   router.sub = function (this: unknown, ...args: unknown[]) {
-    if (!pending) return orig.apply(this, args);
+    /* L'image d'une playlist est en vol (lib/playlists/envol.ts) : elle fait la transition. Lu ici et
+       pas annonce avant : l'ordre des ecouteurs dependait de la premiere page visitee (30/12/2026). */
+    if (!pending || document.querySelector(".as-envol")) return (pending = false), orig.apply(this, args);
     pending = false;
     const root = document.documentElement;
     const vt = doc.startViewTransition!(() => {

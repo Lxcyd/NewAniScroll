@@ -20,11 +20,10 @@ export default function Pioche({ aVoir }: { aVoir: Anime[] }) {
   if (!a) return null;
   const total = p?.episodes && p.duration ? p.episodes * p.duration : 0;
   return (
-    <section className="as-section as-bloc" data-rangee="pioche">
+    <div className="as-bloc">
       <div className="as-pioche" style={{ ["--c" as any]: p?.coverImage?.color || couleur(a) }}>
         <Affiche a={a} titre={false} />
         <div>
-          <small>{t("home.piocheTitre")}</small>
           <h2>
             <Titre a={a} />
           </h2>
@@ -33,19 +32,19 @@ export default function Pioche({ aVoir }: { aVoir: Anime[] }) {
             {total > 0 && <span>{t("home.enTout", { count: p!.episodes!, duree: duree(total, i18n.language) })}</span>}
             <Note note={p?.averageScore} l={i18n.language} />
           </p>
-          <div className="as-boutons">
-            <Link href={watchHref(a.id, 1)} prefetch={false} data-regarder="" className="as-bouton">
-              <PlayIcon className="h-5 w-5" />
-              {t("home.lancer1")}
-            </Link>
-            {aVoir.length > 1 && (
-              <button type="button" className="as-bouton as-bouton-doux" onClick={() => setN(n + 1)}>
-                {t("home.unAutre")}
-              </button>
-            )}
-          </div>
+        </div>
+        <div className="as-boutons">
+          <Link href={watchHref(a.id, 1)} prefetch={false} data-regarder="" className="as-bouton">
+            <PlayIcon className="h-5 w-5" />
+            {t("home.lancer1")}
+          </Link>
+          {aVoir.length > 1 && (
+            <button type="button" className="as-bouton as-bouton-doux" onClick={() => setN(n + 1)}>
+              {t("home.unAutre")}
+            </button>
+          )}
         </div>
       </div>
-    </section>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
     <venv>/bin/python tools/playlists/fabrique.py <dossier des sources>
 
 Il faut uharfbuzz, fonttools, numpy, Pillow, magick et rsvg-convert. Sorties :
-  public/playlists/{t,g}/<cle>.webp   l'image, 640 px (tuile) et 1600 px (ouverte)
+  public/playlists/{t,g}/<cle>.webp   l'image, 640 px (tuile) et 1920 px (ouverte)
   public/playlists/n/<cle>[.en].svg   le titre dessine, ou <cle>.webp pour un vrai logo
   lib/playlists/catalogue.json        noms, phrases, place du titre
   lib/playlists/contenu.json          les animes (rafraichis.mjs met les notes a jour)
@@ -107,13 +107,16 @@ slug = lambda s: re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", s).enc
 E_ = [(FAM[f], k, v) for f, _, o in LISTES for k, v in o.items()]
 with ThreadPoolExecutor(4) as e: list(e.map(police, {v[4][0] for _, k, v in E_ if k not in LOGO} | {"Fredoka"}))
 
+NET = json.load(open(f"{SRC}/net.json")) if os.path.exists(f"{SRC}/net.json") else {}
 def une(x):
     fam, k, v = x
     if k in LOGO and len(v) > 5 and v[5]: fr = en = logo(k, v[5][0])
     else:
         fr = dessine(k, v[0], v[4][0], ""); en = fr if EN[k][0] == v[0] else dessine(k, EN[k][0], v[4][0], ".en")
-    for d, l, q in (("t", 640, 76), ("g", 1600, 80)):
-        subprocess.run(["magick", f"{SRC}/site/img/{k}.webp", "-resize", f"{l}x", "-quality", str(q), f"{OUT}/{d}/{k}.webp"], check=True)
+    subprocess.run(["magick", f"{SRC}/site/img/{k}.webp", "-resize", "640x", "-quality", "76", f"{OUT}/t/{k}.webp"], check=True)
+    # La grande sort de la source d'origine quand on l'a (net.json : meme cadrage, verifie pixel a pixel).
+    net = NET.get(k)
+    subprocess.run(["magick", f"{SRC}/{net}" if net else f"{SRC}/site/img/{k}.webp", *(["-resize", "1920x1080^", "-gravity", "center", "-extent", "1920x1080"] if net else []), "-quality", "78", f"{OUT}/g/{k}.webp"], check=True)
     return {"cle": k, "slug": slug(EN[k][0]), "famille": fam, "cadre": [v[1], v[2]], "nom": {"fr": v[0], "en": EN[k][0]}, "phrase": {"fr": v[3], "en": EN[k][1]}, "titre": {"fr": fr, "en": en}}
 with ThreadPoolExecutor(4) as e: CAT = list(e.map(une, E_))
 assert len({c["slug"] for c in CAT}) == len(CAT), "deux playlists ont la meme adresse"

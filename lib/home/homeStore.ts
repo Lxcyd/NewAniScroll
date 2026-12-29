@@ -33,8 +33,8 @@ export const vue = {
   diapo: 0,
   rangees: {} as Record<string, number>,
   visibles: {} as Record<string, number>,
-  /** L'onglet de « Toutes les playlists ». */
-  famille: "",
+  /** L'onglet choisi de chaque bloc (components/home/Bloc.tsx). */
+  onglets: {} as Record<string, string>,
 };
 
 export function gardeProps(p: any): void {

@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import Footer from "@/components/shared/footer";
-import Content from "@/components/home/content";
-import CarouselSkeleton from "@/components/home/CarouselSkeleton";
 import { useTranslation } from "react-i18next";
 import { useTranslatedText, prefetchTranslations } from "@/lib/i18n/useTranslatedText";
 import { getLang } from "@/lib/i18n/languagePref";
@@ -25,16 +23,12 @@ const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r
 import { signOut, useSession } from "next-auth/react";
 import { ImagesApres } from "@/components/home/Rangee";
 import Reprise, { aReprendre } from "@/components/home/Reprise";
-import NouveauxEpisodes from "@/components/home/NouveauxEpisodes";
-import Amis from "@/components/home/Amis";
-import ParceQue from "@/components/home/ParceQue";
-import Pioche from "@/components/home/Pioche";
-import MeilleursSaison, { type Saison } from "@/components/home/MeilleursSaison";
-import Prochainement from "@/components/home/Prochainement";
-import { Films, Finies } from "@/components/home/Finies";
-import { ALHonneur, EnVedette, RangeeTuiles, ToutesPlaylists } from "@/components/home/Playlists";
+import EnCeMoment, { type Saison } from "@/components/home/EnCeMoment";
+import PourToi from "@/components/home/PourToi";
+import TesSeries from "@/components/home/TesSeries";
+import { AVoir, BlocPlaylists } from "@/components/home/Playlists";
 import { useMaListe } from "@/lib/home/maListe";
-import { adresse, playlist, type AnimePlaylist } from "@/lib/playlists";
+import type { AnimePlaylist } from "@/lib/playlists";
 import { contenu } from "@/lib/playlists/contenu";
 
 import GetMedia from "@/lib/anilist/getMedia";
@@ -111,9 +105,6 @@ const HOME_TTL = 60 * 60 * 2;
 const HOME_KEY_DEGRADED = "index_server_v5:degraded";
 const HOME_TTL_DEGRADED = 120;
 
-/* ── Les playlists de l'accueil ── */
-const ENVIES = ["romance", "film", "horreur", "debuter", "sport", "court", "musique", "pleurer", "scifi"];
-const STUDIOS = ["ghibli", "onepiece", "mappa", "demonslayer", "ufotable", "gundam", "wit", "pokemon", "bones"];
 /** Un genre en vedette par semaine, la science-fiction d'abord (lundi 28/12/2026). */
 const VEDETTES = ["scifi", "romance", "horreur", "fantastique", "sport", "psy", "aventure", "comedie", "mystere", "mecha", "drame", "surnat", "musique", "action", "thriller", "tranche", "magical"];
 const enVedette = () => VEDETTES[Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 11, 28)) / (7 * 86_400_000))) % VEDETTES.length];
@@ -1161,7 +1152,7 @@ export default function Home(pageProps: HomeProps) {
     gardeProps({ detail, firstTrend, heroEntries, saison, aVenir, finies, airing, films, honneur, vedette });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
-  const { data: sessions }: any = useSession();
+  const { data: sessions, status: statut }: any = useSession();
   const userSession: SessionTypes = sessions?.user;
   const { t } = useTranslation();
 
@@ -1200,12 +1191,16 @@ export default function Home(pageProps: HomeProps) {
     return [releasingAnime, progress];
   }, [release]);
 
-  /* 15 cartes au moins (26/12/2026, Luc : « 3, ca fait de la peine »), une fois la liste
-     arrivee : rien ne change de place sous les yeux. */
-  const enCours = useMemo(
-    () => (sessions && !releaseLoading ? completeEnCours(releaseData, airing?.data) : releaseData),
-    [sessions, releaseLoading, releaseData, airing],
-  );
+  /* 15 cartes au moins (26/12/2026, Luc : « 3, ca fait de la peine »), une fois la liste arrivee :
+     rien ne change de place sous les yeux. Rien suivi : pas d'onglet « En cours ». */
+  const enCours = useMemo(() => {
+    const vu = new Map((prog || []).map((e: any) => [e.mediaId, e.progress || 0]));
+    const siens = anilist
+      ? releaseData.map((a) => ({ ...a, progress: vu.get(a.id) }))
+      : maListe.suivis.map((a) => ({ ...a, nextAiringEpisode: a.prochain && { episode: a.prochain.episode, timeUntilAiring: a.prochain.airingAt - Math.floor(Date.now() / 1000) } }));
+    return siens.length && !releaseLoading ? completeEnCours(siens, airing?.data) : siens;
+  }, [anilist, releaseLoading, releaseData, prog, maListe.suivis, airing]);
+  const attend = statut === "loading" || (anilist && (releaseLoading || !release?.length));
 
   const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
   const [removed, setRemoved] = useState();
@@ -1333,44 +1328,17 @@ export default function Home(pageProps: HomeProps) {
           </div>
         )}
 
-        {/* L'ORDRE DE LA PAGE (29/12/2026, Luc) : ce qui est a toi, puis de quoi choisir, puis tout le
-            reste. Une rangee vide ne s'affiche pas. Les sections sont dans le HTML du serveur, sans
-            animation d'arrivee : elles restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
+        {/* SIX BLOCS (30/12/2026, Luc : « a trier, un peu plus clair ») : ce que tu suis, de quoi choisir,
+            puis le reste. Les sections sont dans le HTML du serveur, sans animation d'arrivee : elles
+            restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
         <ImagesApres>
           <div className="as-accueil">
             {reprise && <Reprise r={reprise} />}
-            {vus.length > 0 && (
-              <section className="as-section" data-rangee="vus">
-                <Content ids="recentlyWatched" section="Recently Watched" userData={vus} userName={userSession?.name} setRemoved={setRemoved} />
-              </section>
-            )}
-            <NouveauxEpisodes suivis={maListe.suivis} />
-            <RangeeTuiles id="envies" titre={t("home.enviesGenres")} cles={ENVIES} />
-            {sessions && enCours.length > 0 && (
-              <section className="as-section" data-rangee="encours">
-                <Content ids="onGoing" section="On-Going Anime" data={enCours} og={prog} userName={userSession?.name} />
-              </section>
-            )}
-            {/* Reserve the row's height while the signed-in user's lists are
-                still loading, so the carousel doesn't pop in and shove the
-                sections below it down the page. */}
-            {sessions && releaseLoading && enCours.length === 0 && <CarouselSkeleton />}
-            <ParceQue aimes={maListe.aimes} ids={maListe.ids} />
-            {userSession?.uid && <Amis qui={userSession.uid} />}
-            <RangeeTuiles id="studios" titre={t("home.studiosUnivers")} cles={STUDIOS} />
-            {detail?.data?.length > 0 && (
-              <section className="as-section" data-rangee="tendances">
-                <Content ids="trendingAnime" section="Trending Now" data={detail.data} />
-              </section>
-            )}
-            <MeilleursSaison s={saison} />
-            <ALHonneur cle="incont" l={honneur} />
-            <Pioche aVoir={maListe.aVoir} />
-            <Prochainement l={aVenir} />
-            <Films l={films} lien={adresse(playlist("film"))} />
-            <EnVedette cle={vedette.cle} l={vedette.l} />
-            <Finies l={finies} />
-            <ToutesPlaylists />
+            <TesSeries suivis={maListe.suivis} enCours={enCours} vus={vus} attend={attend} user={userSession} change={setRemoved} />
+            <BlocPlaylists />
+            <EnCeMoment tendances={detail?.data ?? []} saison={saison} aVenir={aVenir} finies={finies} />
+            <PourToi liste={maListe} uid={userSession?.uid} attend={attend} />
+            <AVoir vedette={vedette} honneur={honneur} films={films} />
           </div>
         </ImagesApres>
       </div>

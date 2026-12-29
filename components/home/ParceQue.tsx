@@ -4,7 +4,7 @@ import type { Aime } from "@/lib/home/maListe";
 import { genreLabel } from "@/lib/i18n/genreLabel";
 import { apresChargement } from "@/lib/ui/afterLoad";
 import { timeoutSignal } from "@/lib/net/timeoutSignal";
-import { Affiche, Titre, type Anime } from "./Cartes";
+import { Affiche, type Anime } from "./Cartes";
 import { Defile } from "./Rangee";
 
 type Proche = Anime & { communs: string[] };
@@ -42,8 +42,7 @@ async function proches(id: number): Promise<Proche[]> {
  * recommandent, sans ce qui est deja dans ta liste. La raison = leurs genres communs, rien d'invente.
  * Une requete AniList par jour, depuis le navigateur.
  */
-export default function ParceQue({ aimes, ids }: { aimes: Aime[]; ids: Set<number> }) {
-  const { t, i18n } = useTranslation();
+export function useParceQue(aimes: Aime[], ids: Set<number>): { source: Aime; l: Proche[] } | null {
   const [g, setG] = useState<Garde | null>(() => (typeof window !== "undefined" && aimes.length ? lisGarde() : null));
   const tete = aimes.slice(0, 8);
   const cle = tete.map((a) => a.id).join();
@@ -73,26 +72,18 @@ export default function ParceQue({ aimes, ids }: { aimes: Aime[]; ids: Set<numbe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle]);
 
-  const s = g && aimes.find((a) => a.id === g.source);
-  const l = s ? g.l.filter((a) => !ids.has(a.id)).slice(0, 15) : [];
-  if (!s || !l.length) return null;
+  const source = g && aimes.find((a) => a.id === g.source);
+  const l = source ? g.l.filter((a) => !ids.has(a.id)).slice(0, 15) : [];
+  return source && l.length ? { source, l } : null;
+}
+
+export default function ParceQue({ l }: { l: Proche[] }) {
+  const { t } = useTranslation();
   return (
-    <section className="as-section as-cote" data-rangee="parceque">
-      <div className="as-source">
-        <Affiche a={s} titre={false} />
-        <div>
-          <small>{t("home.parceQue")}</small>
-          <h2>
-            <Titre a={s} />
-          </h2>
-          <p className="as-ta-note">{t("home.taNote", { note: s.note.toLocaleString(i18n.language, { maximumFractionDigits: 1 }) })}</p>
-        </div>
-      </div>
-      <Defile id="parceque" n={l.length}>
-        {l.map((a) => (
-          <Affiche key={a.id} a={a} sous={a.communs.map((x) => genreLabel(t, x)).join(", ") || undefined} />
-        ))}
-      </Defile>
-    </section>
+    <Defile id="parceque" n={l.length}>
+      {l.map((a) => (
+        <Affiche key={a.id} a={a} sous={a.communs.map((x) => genreLabel(t, x)).join(", ") || undefined} />
+      ))}
+    </Defile>
   );
 }

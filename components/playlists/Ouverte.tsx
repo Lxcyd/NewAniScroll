@@ -1,16 +1,15 @@
 import Head from "next/head";
 import Link from "next/link";
-import { useRouter } from "next/router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeftIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import { Affiche, Note } from "@/components/home/Cartes";
 import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/lib/playlists";
-import { enVol, pose, quitte, vientDe } from "@/lib/playlists/envol";
+import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
 import { useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { useGel } from "@/lib/mobile/gel";
+import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
 import Tuile, { TitrePlaylist } from "./Tuile";
 
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -27,7 +26,6 @@ const range = (l: AnimePlaylist[], tri: Tri) =>
 export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlaylist[] }) {
   const { t, i18n } = useTranslation();
   const l = langue(i18n.language);
-  const router = useRouter();
   const tete = useRef<HTMLDivElement>(null);
   /* `vol` : l'image arrive de la tuile, le reste attend cache. `pose` : il entre. `la` : rien a jouer. */
   const [etat, setEtat] = useState<"vol" | "pose" | "la">(() => (enVol(p.cle) ? "vol" : "la"));
@@ -49,18 +47,17 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p]);
 
-  const retour = () => (vientDe(p) ? router.back() : void router.push("/en/playlists"));
   const dort = useUnderAsleep();
   const gele = useGel();
   useEffect(() => {
     if (dort || gele) return;
     const echap = (e: KeyboardEvent) => {
       // Une fenetre ouverte par-dessus garde sa touche.
-      if (e.key === "Escape" && !e.defaultPrevented && vientDe(p) && !document.querySelector("[role=dialog], [data-preview-popup]")) router.back();
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=dialog], [data-preview-popup]")) ferme(p);
     };
     window.addEventListener("keydown", echap);
     return () => window.removeEventListener("keydown", echap);
-  }, [p, router, dort, gele]);
+  }, [p, dort, gele]);
 
   return (
     <>
@@ -73,13 +70,16 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
       </Head>
       <Navbar />
       <main className="as-bleed as-pl" data-etat={etat}>
+        {/* La croix du site, a la place de celle d'une fiche (docs/COMPOSANTS.md). */}
+        <div className="as-fiche-chrome pointer-events-none fixed right-6 z-[60] lg:right-10" style={{ top: "calc(var(--as-nav-h) + 20px)" }}>
+          <button type="button" onClick={() => ferme(p)} aria-label={t("common.close")} className={CLOSE_BTN}>
+            {X_ICON}
+          </button>
+        </div>
         <div className="as-pl-tete" ref={tete}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="as-pl-image" src={image(p.cle, "g")} alt="" decoding="async" style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
           <div className="as-pl-degrade" />
-          <button type="button" className="as-pl-retour" onClick={retour} aria-label={t("common.back")}>
-            <ChevronLeftIcon className="h-6 w-6" strokeWidth={2.2} />
-          </button>
           <h1 className="contents">
             <TitrePlaylist p={p} className="as-pl-titre" ref_="var(--as-pl-ref)" />
           </h1>

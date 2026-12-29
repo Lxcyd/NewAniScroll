@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
@@ -31,23 +30,8 @@ export function useMaintenant(): number | null {
   return m;
 }
 
-export function Tete({ titre, sous, lien, texteLien }: { titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string }) {
-  return (
-    <div className="as-rg-tete">
-      <h2 className="as-rg-titre">{titre}</h2>
-      {sous && <p>{sous}</p>}
-      {lien && (
-        <Link href={lien} className="as-lien-tout">
-          {texteLien}
-          <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
-        </Link>
-      )}
-    </div>
-  );
-}
-
 /** Ce qui defile : au doigt, a la souris (tirer), aux fleches ; retrouve sa place au retour. */
-export function Defile({ id, n, children }: { id: string; n: number; children: ReactNode }) {
+export function Defile({ id, n, className = "", children }: { id: string; n: number; className?: string; children: ReactNode }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const onClickCapture = useGlisser(ref);
@@ -60,7 +44,7 @@ export function Defile({ id, n, children }: { id: string; n: number; children: R
     <div className="as-rg">
       <div
         ref={ref}
-        className="as-rg-defile as-fade-x scrollbar-hide"
+        className={`as-rg-defile as-fade-x scrollbar-hide ${className}`}
         onClickCapture={onClickCapture}
         onScroll={() => {
           vue.rangees[id] = ref.current!.scrollLeft;
@@ -76,20 +60,5 @@ export function Defile({ id, n, children }: { id: string; n: number; children: R
         <ChevronRightIcon className="h-7 w-7" strokeWidth={2.2} />
       </button>
     </div>
-  );
-}
-
-type Props = { id: string; titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string; n: number; children: ReactNode };
-
-/** UNE RANGEE DE L'ACCUEIL (docs/COMPOSANTS.md) : titre, cartes. `n` = nombre de cartes ; 0 : rien. */
-export default function Rangee({ id, n, children, ...tete }: Props) {
-  if (!n) return null;
-  return (
-    <section className="as-section" data-rangee={id}>
-      <Tete {...tete} />
-      <Defile id={id} n={n}>
-        {children}
-      </Defile>
-    </section>
   );
 }

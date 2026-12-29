@@ -1,4 +1,5 @@
 // Usage : node tools/browser-check/playlists.mjs <site> <largeur> <port cdp> [page de depart] [dossier de captures] [ralenti]
+// Variables : TUILE (rang), RETOUR (croix|echap|retour), DEFILE=1 (page defilee avant), ARRIVEE (premiere page visitee), CPU (ralentissement).
 // L'OUVERTURE D'UNE PLAYLIST (lib/playlists/envol.ts) : depart sur la tuile, arrivee sur la page, retour sur la
 // tuile, au pixel pres ; images par seconde ; clic puis Retour en plein vol. Une visite par execution : ne pas boucler.
 import { spawn } from "node:child_process";
@@ -22,9 +23,11 @@ if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("aniscroll:syncPrefs", JSON.stringify({ enabled: false, directionChosen: true })) } catch {}
 window.__b = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10); };
 window.__suis = (action, ms) => new Promise((fin) => { const o = { images: 0, pire: 0 }; let p = performance.now(); const t0 = p; action();
-  const f = (t) => { const c = document.querySelector(".as-envol"); if (c) { o.images++; if (o.images > 1) o.pire = Math.max(o.pire, Math.round(t - p)); const b = __b(c.querySelector(".as-pl-titre")); o.debut ??= b; o.fin = b; o.vol = Math.round(performance.now() - t0); }
+  const f = (t) => { const c = document.querySelector(".as-envol"); if (c) { o.images++; if (o.images > 1) o.pire = Math.max(o.pire, Math.round(t - p)); const b = __b(c.querySelector(".as-pl-titre")); const k = c.querySelector(".as-envol-cadre").getBoundingClientRect(), F = c.querySelector(".as-envol-fond").getBoundingClientRect(); if (F.x > k.x + 1.5 || F.y > k.y + 1.5 || F.right < k.right - 1.5 || F.bottom < k.bottom - 1.5) o.trous = (o.trous || 0) + 1; o.droit = Math.max(o.droit || 0, Math.round(Math.abs(F.width / F.height - 16 / 9) * 1000) / 1000); o.debut ??= b; o.fin = b; o.vol = Math.round(performance.now() - t0); }
     p = t; if (performance.now() - t0 > ms) fin(o); else requestAnimationFrame(f); }; requestAnimationFrame(f); });` });
-await cdp("Page.navigate", { url: site + depart });
+const { ARRIVEE, CPU, DEFILE, RETOUR = "retour" } = process.env;
+await cdp("Page.navigate", { url: site + (ARRIVEE || depart) });
+if (ARRIVEE) { for (let i = 0; i < 60 && !(await ev("!!window.next?.router?.isReady")); i++) await dors(300); await dors(2500); await ev(`next.router.push(${JSON.stringify(depart.replace(/^\/fr/, "/en"))}).then(() => 1)`); }
 for (let i = 0; i < 100 && !(await ev(`document.querySelectorAll("[data-playlist]").length > 3 && !!window.next?.router?.isReady`)); i++) await dors(300);
 await dors(3000);
 // La fenetre des nouveautes couvre tout, et prend le geste Retour au doigt.
@@ -38,23 +41,32 @@ const tuile = `document.querySelectorAll('[data-playlist="${choisie}"]')[${rang}
 // Compiler / precharger la page d'arrivee : on mesure l'animation, pas le reseau.
 await ev(`next.router.prefetch(${tuile}.getAttribute("href"), undefined, { priority: true }).then(() => 1)`); await dors(1500);
 const avant = await ev(`({ titre: __b(${tuile}.querySelector("[data-titre]")), y: scrollY })`); await photo("0-tuile");
+if (CPU) await cdp("Emulation.setCPUThrottlingRate", { rate: +CPU });
+/* FIGE=1 : la page est bloquee 300 ms en plein vol. Les images recues du navigateur doivent continuer. */
+const recues = []; if (process.env.FIGE) { const suite = ws.onmessage; ws.onmessage = (m) => { suite(m); const d = JSON.parse(m.data); if (d.method === "Page.screencastFrame") { recues.push([d.params.metadata.timestamp * 1000, d.params.data.length]); cdp("Page.screencastFrameAck", { sessionId: d.params.sessionId }); } }; await cdp("Page.startScreencast", { format: "jpeg", quality: 30, maxWidth: 480, everyNthFrame: 1 }); await ev(`document.addEventListener("click", () => setTimeout(() => { window.__fige = [Date.now()]; while (Date.now() - __fige[0] < 300); __fige.push(Date.now()); }, 90), { once: true })`); }
 const aller = ev(`__suis(() => ${tuile}.click(), ${2500 * +ralenti})`);
 if (caps) for (let i = 1; i < 7; i++) { await dors(90 * +ralenti); await photo("1-aller-" + i); }
 const a = await aller;
+if (process.env.FIGE) { await cdp("Page.stopScreencast"); const [x, y] = await ev("window.__fige"); const l = recues.filter((i) => i[0] > x + 20 && i[0] < y - 10); console.log(l.length > 5 && new Set(l.map((i) => i[1])).size > 4 ? "ok  " : "RATE", "le vol continue quand la page est figee", l.length, "images en 300 ms"); }
 const page = await ev(`({ titre: __b(document.querySelector(".as-pl .as-pl-titre")), url: location.pathname, etat: document.querySelector(".as-pl")?.dataset.etat, reste: !!document.querySelector(".as-envol"), affiches: document.querySelectorAll(".as-pl-carte").length, deborde: document.documentElement.scrollWidth - innerWidth })`); await photo("2-page");
 const pareil = (x, y) => !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) < 1.1);
 const dit = (nom, ok, plus = "") => console.log(ok ? "ok  " : "RATE", nom, plus);
 dit("depart sur la tuile", pareil(a?.debut, avant.titre) || (a?.debut && Math.abs(a.debut[0] - avant.titre[0]) < 40), JSON.stringify([a?.debut, avant.titre]));
 dit("arrivee sur la page", pareil(a?.fin, page?.titre), JSON.stringify([a?.fin, page]));
-dit("fluide a l'aller", a?.pire < 60, `${a?.images} images, la pire ${a?.pire} ms, vol ${a?.vol} ms`);
+// Le vol est a la carte graphique : la page peut travailler dessous sans le figer (preuve : FIGE=1).
+dit("page peu occupee a l'aller", a?.pire < 120, `${a?.images} images, la pire ${a?.pire} ms, vol ${a?.vol} ms`);
 dit("calque enleve", !page?.reste);
-const retour = ev(`__suis(() => history.back(), ${2500 * +ralenti})`);
+dit("image droite et sans trou a l'aller", !a?.trous && a?.droit < 0.03, JSON.stringify([a?.trous, a?.droit]));
+if (DEFILE) { await ev("scrollTo(0, 900)"); await dors(500); }
+const geste = { retour: "history.back()", croix: `document.querySelector(".as-pl .as-fiche-chrome button").click()`, echap: `dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))` }[RETOUR];
+const retour = ev(`__suis(() => ${geste}, ${2500 * +ralenti})`);
 if (caps) for (let i = 1; i < 7; i++) { await dors(100 * +ralenti); await photo("3-retour-" + i); }
 const r = await retour;
 const apres = await ev(`({ titre: __b(${tuile}?.querySelector("[data-titre]")), y: scrollY, reste: !!document.querySelector(".as-envol"), vue: getComputedStyle(${tuile}).visibility })`);
 dit("retour sur la tuile", pareil(r?.fin, apres?.titre), JSON.stringify([r?.fin, apres?.titre]));
 dit("meme endroit de la page", apres?.y === avant.y, `${avant.y} -> ${apres?.y}`);
-dit("fluide au retour", r?.pire < 80, `${r?.images} images, la pire ${r?.pire} ms`);
+dit("page peu occupee au retour", r?.pire < 120, `${r?.images} images, la pire ${r?.pire} ms`);
+dit("retour anime (" + RETOUR + (DEFILE ? ", defile" : "") + ")", r?.images > 10 && !r?.trous && r?.droit < 0.03, `vol ${r?.vol} ms, ${JSON.stringify([r?.trous, r?.droit])}`);
 dit("tuile rendue", !apres?.reste && apres?.vue === "visible");
 // Retour des que la page est la, l'image encore en vol.
 await ev(`new Promise((ok) => { ${tuile}.click(); const f = () => (/playlist\\//.test(location.pathname) ? (history.back(), ok(1)) : setTimeout(f, 10)); f(); })`); await dors(2000);

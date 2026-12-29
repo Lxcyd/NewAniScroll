@@ -43,12 +43,12 @@ for (const c of ["Network.enable", "Runtime.enable", "Page.enable"]) await cdp(c
 if (connecte) await cdp("Fetch.enable", { patterns: ["*/api/auth/session*", "*/api/v2/account/*", "*/api/user/*", "https://graphql.anilist.co/*"].map((urlPattern) => ({ urlPattern })) });
 await cdp("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36" });
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__etat = () => {
-  const acc = !!document.getElementById('trendingAnime');
+  const acc = !!document.querySelector('[data-rangee=moment] .as-rg-defile');
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
   const cartes = [...document.querySelectorAll('[data-anime-preview]')].filter(vis);
   const pleines = cartes.filter((c) => { const i = c.querySelector('img'); return i && i.complete && i.naturalWidth && +getComputedStyle(i).opacity > 0.9; });
   const pilules = [...document.querySelectorAll('button[aria-label^="Go to trending"]')];
-  return { acc, cartes: cartes.length, pleines: pleines.length, sk: [...document.querySelectorAll('.animate-pulse')].filter(vis).length + (document.querySelector('.as-route-skeleton') ? 100 : 0), y: Math.round(scrollY), h: document.body.scrollHeight, liste: document.querySelectorAll('#onGoing [data-anime-preview]').length, diapo: pilules.findIndex((b) => b.querySelector('span')), rangee: Math.round(document.getElementById('trendingAnime')?.scrollLeft || 0), sections: [...document.querySelectorAll('[data-rangee]')].map((e) => e.dataset.rangee).join(',') };
+  return { acc, cartes: cartes.length, pleines: pleines.length, sk: [...document.querySelectorAll('.animate-pulse')].filter(vis).length + (document.querySelector('.as-route-skeleton') ? 100 : 0), y: Math.round(scrollY), h: document.body.scrollHeight, liste: document.querySelectorAll('[data-rangee=series] [data-anime-preview]').length, onglets: [...document.querySelectorAll('.as-onglets')].map((e) => e.dataset.onglet).join(), diapo: pilules.findIndex((b) => b.querySelector('span')), rangee: Math.round(document.querySelector('[data-rangee=moment] .as-rg-defile')?.scrollLeft || 0), sections: [...document.querySelectorAll('[data-rangee]')].map((e) => e.dataset.rangee).join(',') };
 };
 window.__suis = (action) => new Promise((fin) => { const t0 = performance.now(); const o = { page: null, images: null, sk: 0 };
   const f = () => { const e = window.__etat(), t = Math.round(performance.now() - t0);
@@ -60,7 +60,8 @@ await ev(`localStorage.setItem("artplayer_settings", ${JSON.stringify(JSON.strin
 await cdp("Page.navigate", { url: site + "/fr" }); await dors(8000);
 await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Compris/.test(b.innerText))?.click()`);
 await ev(`document.querySelector('button[aria-label="Go to trending 3"]')?.click()`);
-await ev(`(() => { const r = document.getElementById('trendingAnime'); r.scrollIntoView({ block: 'center' }); r.scrollLeft = 500; })()`);
+await ev(`document.querySelector('[data-rangee=moment] [data-onglet=finies]').click(); document.querySelector('[data-rangee=series] [data-onglet=encours]')?.click()`); await dors(600);
+await ev(`(() => { const r = document.querySelector('[data-rangee=moment] .as-rg-defile'); r.scrollIntoView({ block: 'center' }); r.scrollLeft = 500; })()`);
 await dors(2500);
 console.log("depart      ", JSON.stringify(await ev("window.__etat()")));
 let de0 = 0;

@@ -6,6 +6,17 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 - Accueil en six blocs, ouverture des playlists refaite
+
+- **17 rangées → 6 blocs à onglets** (`components/home/Bloc.tsx`), un panneau monté à la fois. Aucune requête de plus. `content.tsx`
+  ne sert plus à l'accueil. « En cours » sort aussi de la liste du site, sans compte AniList.
+- **Le retour ne s'animait pas si la visite commençait ailleurs que sur l'accueil** : `envol.ts`, chargé après le routeur, voyait
+  `popstate` après `routeChangeStart`. Plus aucun ordre d'écouteurs : la croix et Échap lancent le retour, et un retour du
+  navigateur se reconnaît à l'adresse, déjà changée quand la navigation commence. Fondu et glissement de page s'écartent s'il y a un `.as-envol`.
+- **« Bords sombres »** : le voile gardait la taille de la tuile pendant que l'image grandissait. **Saccades** : `clip-path`
+  se redessine à chaque image. Deux cadres emboîtés, `transform` précalculé en 40 étapes, joué par la carte graphique.
+- **Images de playlist en 1920 px** : 85 sur 86 refaites depuis leur source, même cadrage vérifié (`net.json` à côté des sources).
+
 ## 29/12/2026 - Nouvel accueil, playlists et ouverture
 
 - **86 playlists** (`lib/playlists/`, images et titres en `public/playlists/`) : une page statique chacune, aucune fonction Vercel à la

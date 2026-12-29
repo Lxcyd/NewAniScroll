@@ -77,21 +77,24 @@ return f.apply(this,arguments)}})()`;
 const accueil = async (t, v) => {
   await t.cdp("Page.addScriptToEvaluateOnNewDocument", { source: COMPTE });
   await t.va(BASE + "/en");
-  v("animes en cours", await t.attends("document.querySelector('.as-encours')", 30000));
+  await t.attends("document.querySelector('[data-rangee=series]')", 30000);
+  await dors(1500);
+  await t.lis("(document.querySelector('[data-rangee=series] [data-onglet=encours]')?.click(),0)");
+  v("animes en cours", await t.attends("document.querySelector('[data-rangee=series][data-onglet=encours] .as-large')", 5000));
   // La fenetre d'une premiere connexion couvrirait la page.
   if (await t.attends("document.querySelector('.as-sheet-root[data-open]')", 3000)) { await dors(500); await t.retour(); await t.attends("!document.querySelector('.as-sheet-root')", 4000); }
   await dors(1500);
-  await t.lis("(document.querySelector('.as-encours').scrollIntoView({block:'center',behavior:'instant'}),0)");
+  await t.lis("(document.querySelector('[data-rangee=series][data-onglet=encours] .as-large').scrollIntoView({block:'center',behavior:'instant'}),0)");
   await dors(1200);
   await photo(t, "encours");
-  const c = await t.ou(".as-encours");
-  const X = "(()=>{let e=document.querySelector('.as-encours');while(e&&!(e.scrollWidth>e.clientWidth+40&&/auto|scroll/.test(getComputedStyle(e).overflowX)))e=e.parentElement;return e.scrollLeft})()";
+  const c = await t.ou("[data-rangee=series][data-onglet=encours] .as-large");
+  const X = "(()=>{let e=document.querySelector('[data-rangee=series][data-onglet=encours] .as-large');while(e&&!(e.scrollWidth>e.clientWidth+40&&/auto|scroll/.test(getComputedStyle(e).overflowX)))e=e.parentElement;return e.scrollLeft})()";
   const x0 = await t.lis(X);
   await t.glisse(Math.min(300, c.x + 90), c.y, 40, c.y, 180);
   await dors(700);
   v("la rangee defile depuis le milieu d'une carte", (await t.lis(X)) > x0 + 60, [x0, await t.lis(X)]);
-  const l = await t.lis("[...document.querySelectorAll('.as-encours p.flex')].map(p=>[p.innerText,[...p.children].every(s=>s.getClientRects().length===1),p.scrollWidth<=p.closest('.as-encours').clientWidth])");
-  v("deux lignes entieres", l.length > 0 && l.every((x) => x[1] && x[2]), l);
+  const l = await t.lis("[...document.querySelectorAll('[data-rangee=series][data-onglet=encours] .as-large .as-etiquette')].map(p=>[p.innerText,p.getClientRects().length===1&&p.offsetHeight<30,p.scrollWidth<=p.clientWidth+1])");
+  v("l'episode et le delai, entiers", l.length > 0 && l.every((x) => x[1] && x[2]), l);
 };
 
 const couche = async (t, v) => {

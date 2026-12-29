@@ -2099,13 +2099,13 @@ body[data-fiche-tabs] {
     top: 0 !important;
     right: 0 !important;
   }
-  .as-hist-actions > button {
+  .as-hist-actions > :is(button, a) {
     display: grid !important;
     width: 44px;
     height: 44px;
     place-items: center;
   }
-  .as-hist-actions > button > svg {
+  .as-hist-actions > :is(button, a) > svg {
     width: 30px;
     height: 30px;
     padding: 6px;
@@ -3120,14 +3120,6 @@ body[data-fiche-tabs] {
   width: 100%;
   height: 100%;
 }
-/* Animes en cours : le calque du retard prenait le doigt, la rangee ne defilait
-   plus depuis le milieu des cartes. */
-@media (hover: none) {
-  .as-encours .as-retard {
-    display: none;
-  }
-}
-
 /* Toutes de la meme hauteur : une ligne « hors ecran » estimee par le navigateur
    comptait ses marges deux fois (112 px pour 96), et la barre menait a cote. */
 @media (max-width: 767px), (pointer: coarse) {

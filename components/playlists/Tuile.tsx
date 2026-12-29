@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { adresse, image, langue, type Playlist } from "@/lib/playlists";
-import { decolle, prepare } from "@/lib/playlists/envol";
+import { decolle, enCache, prepare } from "@/lib/playlists/envol";
 
 /** Le titre dessine, a la taille voulue : `ref` = largeur de tuile dont il est un pourcentage. */
 export function TitrePlaylist({ p, className = "", ref_ = "100%" }: { p: Playlist; className?: string; ref_?: string }) {
@@ -28,8 +29,24 @@ export function TitrePlaylist({ p, className = "", ref_ = "100%" }: { p: Playlis
  */
 export default function Tuile({ p, className = "", attend = false }: { p: Playlist; className?: string; attend?: boolean }) {
   const { i18n } = useTranslation();
+  const ref = useRef<HTMLAnchorElement>(null);
+  // Vue une seconde : sa grande image arrive d'avance, le clic ne l'attend pas.
+  useEffect(() => {
+    if (attend) return;
+    let timer = 0;
+    const o = new IntersectionObserver(
+      ([e]) => {
+        window.clearTimeout(timer);
+        if (e.isIntersecting) timer = window.setTimeout(() => (o.disconnect(), enCache(p.cle)), 1000);
+      },
+      { threshold: 0.9 },
+    );
+    o.observe(ref.current!);
+    return () => (window.clearTimeout(timer), o.disconnect());
+  }, [attend, p.cle]);
   return (
     <Link
+      ref={ref}
       href={adresse(p)}
       /* Pas de prechargement a l'affichage : 86 tuiles = 86 requetes. Au survol, Next le fait. */
       prefetch={false}
@@ -40,7 +57,9 @@ export default function Tuile({ p, className = "", attend = false }: { p: Playli
       onPointerDown={() => prepare(p.cle)}
       onClick={(e) => {
         if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        decolle(e.currentTarget, p, langue(i18n.language));
+        // La page change un peu plus tard, quand l'accueil est cache (envol.ts).
+        e.preventDefault();
+        decolle(e.currentTarget, p, langue(i18n.language), adresse(p));
       }}
     >
       {!attend && (

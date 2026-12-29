@@ -38,7 +38,7 @@ export function installPageMotion(): () => void {
     avant = la;
     retour = false;
     // La fiche monte deja comme un panneau ; la lecture a son propre ecran noir.
-    if (!change || prefersReducedMotion() || document.querySelector(".as-fiche-sheet:not([data-gardee])") || la.startsWith("/en/anime/watch")) return;
+    if (!change || prefersReducedMotion() || document.querySelector(".as-fiche-sheet:not([data-gardee])") || la.startsWith("/en/anime/watch") || document.querySelector(".as-envol")) return;
     document.documentElement.setAttribute("data-navigue", "");
     const glisse = !arriere && !ONGLET.test(la) && window.scrollY < 2;
     const images = glisse
