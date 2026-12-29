@@ -1,6 +1,6 @@
 /**
  * Import the offline OP/ED detector's JSONL into the oped_skips Turso table,
- * which /api/v2/skip serves. ZERO worker calls, ZERO Upstash — one batched
+ * que le site ne lit plus depuis le 02/10/2026 (cf. import-oped-host-skips.mjs). ZERO worker calls, ZERO Upstash — one batched
  * write to Turso.
  *
  *   node --env-file=.env.local tools/oped/import-oped-skips.mjs \
@@ -91,7 +91,7 @@ function toRow(malId, episode, lang, kind, h, now, rejected) {
   // Garde de plausibilité — la frontière de la base (tools/lib/opedPlausibility.mjs).
   // Le détecteur ne produit pas d'impossibles (mesuré : 0 sur 690 cellules) ;
   // ce contrôle existe pour ce qui entre AUTREMENT — surcharge manuelle, JSONL
-  // édité, candidat externe. AniSkip, lui, en servait 3,3 %.
+  // édité, candidat externe.
   const why = implausibleReason(h, h.canonical_duration);
   if (why) {
     rejected.push({ malId, episode, lang, kind, why });

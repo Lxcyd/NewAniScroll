@@ -2218,16 +2218,8 @@ export default function Watch({
   // autoplay/autoNext are now hydrated from localStorage by WatchPageProvider
   // itself (single source of truth + automatic persistence), so we don't read
   // them here anymore.
-  /* AniSkip fetch — issued from inside the player once `duration` is
-     known so we can pass `episodeLength` to the API. With that hint
-     AniSkip returns only the submissions timed against a matching
-     video length and omits the noisy `mixed-op` / `mixed-ed`
-     entries that would otherwise pollute the seek bar. We expose a
-     tiny callback on the player context that the watch page wires
-     to the MediaPlayer's `onDurationChange`. */
   useEffect(() => {
-    // Clear on episode change; the player will refetch with the
-    // new duration as soon as metadata loads.
+    // Clear on episode change; SkipOverlay sets them again.
     setSkipTimes([]);
     setPlayerState({ currentTime: 0, isPlaying: false });
     setMarked(0);
@@ -2235,7 +2227,7 @@ export default function Watch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, watchId, info?.id]);
 
-  // Warm the AniSkip cache as soon as we know the anime + episode — well
+  // Warm the OP/ED cache as soon as we know the anime + episode — well
   // before the dynamic player chunk (and SkipOverlay inside it) has loaded.
   // By the time the overlay mounts and reads SKIP_MEMO the data is usually
   // already there, so the chapter pills/skip segments appear the moment the
@@ -2243,19 +2235,13 @@ export default function Watch({
   // after the player JS downloads. Fire-and-forget: the cache is the channel.
   // Gated on `serverResolved` for the same reason the source fetch is: until the
   // saved preference has been read, `activeServer` is still the SSR-safe
-  // "megaplay" placeholder. Since the cache key includes the server (per-host
-  // OP/ED), firing here warmed an entry for a server we were about to leave —
-  // one wasted /api/v2/skip round-trip per page load, thrown away a few ms later
-  // when the preference landed and the effect re-ran with the real server.
+  // "megaplay" placeholder, and the cache is per server.
   useEffect(() => {
     if (!serverResolved) return;
     if (!info?.idMal || !epiNumber) return;
-    // Pass the active server so the warmed entry is the per-host one SkipOverlay
-    // (which keys by server) will read — otherwise it'd warm the lang-keyed
-    // reconciled entry and the overlay would still fetch its own.
-    prefetchSkips(info.idMal, Number(epiNumber), info.id, { server: activeServer });
+    prefetchSkips(info.idMal, Number(epiNumber), activeServer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverResolved, info?.idMal, info?.id, epiNumber, activeServer]);
+  }, [serverResolved, info?.idMal, epiNumber, activeServer]);
 
   // ── Fetch stream source when server needs backend (hls or api) ──
   // Tracks the latest in-flight request so server-change / navigation aborts it.

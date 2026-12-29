@@ -2,7 +2,7 @@
 
 Réécriture à zéro, décidée le 29/09/2026. La v1 (`../opening-detector/`) avait empilé des replis sans jamais être mesurée contre une vérité humaine. Elle reste en place, intacte, tant que la v2 n'a pas fait ses preuves.
 
-**Objectif** : ne servir que des bornes justes. S'abstenir vaut toujours mieux que se tromper. Si la v2 ne bat pas AniSkip sur la mesure (voir plus bas), on garde AniSkip.
+**Objectif** : ne servir que des bornes justes. S'abstenir vaut toujours mieux que se tromper. AniSkip, bien moins juste (voir plus bas), est retiré du site depuis le 29/12/2026.
 
 ## Principe
 
@@ -64,9 +64,9 @@ Chaque lot est scoré contre la vérité relevée par Luc. On calcule :
 - la **borne haute de Wilson à 95 % du taux d'erreur** ;
 - la couverture.
 
-AniSkip est scoré sur les mêmes cases. Avec 0 erreur sur 100 cases, on ne peut garantir que moins de 3 % d'erreur ; pour garantir moins de 1 %, il faut environ 300 cases.
+AniSkip a été scoré sur les mêmes cases (script retiré avec lui). Avec 0 erreur sur 100 cases, on ne peut garantir que moins de 3 % d'erreur ; pour garantir moins de 1 %, il faut environ 300 cases.
 
-**Critère pour remplacer AniSkip** : sur le holdout, mesuré une seule fois, la borne haute du taux d'erreur doit être sous 1 %, **et** meilleure qu'AniSkip.
+**Critère qui a servi à remplacer AniSkip** : sur le holdout, mesuré une seule fois, la borne haute du taux d'erreur doit être sous 1 %, **et** meilleure qu'AniSkip.
 
 ## Arborescence
 

@@ -5,6 +5,12 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-29 — AniZone refuse GitHub ; mesure depuis le PC de Luc
+
+- Le CDN d'AniZone repond 403 aux machines de GitHub : par moments des le 16/12, partout depuis le 28/12 au soir. ~2 300 episodes×langues y ont use leurs 4 essais. Depuis une IP domestique, 200.
+- Un 403 d'AniZone est maintenant une `attente` (ni panne ni essai rate). `lot.py --hosts anizone` tourne sur le PC, qui pousse sur `oped-data` comme les tranches.
+- Le PC ecrit des lignes `partiel` (AniZone seul) dans les memes fichiers. A la lecture (`read_anime` de lot.py, `derniers-resultats.mjs`) elles completent la derniere ligne entiere, et un echec ecrit apres ne cache jamais une mesure reussie. Refuse 5 fois de suite, le PC s'arrete.
+
 ## 2026-12-28 (2) — Issues #47, #48, #54 : trois causes, aucune n'etait un lecteur freine
 
 - **#47 vidmoly-va « freine »** : faux. Le 503 vient de videos precises, mortes, pas du site. Avant une pause, le lot redemande un episode deja reussi ; s'il repond, il continue et compte ces videos `mortes`.

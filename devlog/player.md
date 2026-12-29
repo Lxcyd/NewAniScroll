@@ -6,6 +6,17 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 29/12/2026 - Génériques : seulement nos mesures, AniSkip et Anime-Skip retirés
+
+- Luc : « Passer l'intro » à 0:47 sur AniZone (SnK ép. 1), l'intro est à 2:04. C'était AniSkip, pris quand nous n'avions rien.
+  Tout est retiré : route `/api/v2/skip`, fournisseurs, durées de la liste d'épisodes, crédits. `check-skips.ts` refuse leur retour.
+- **Repli** (`lib/skip/memeDuree.ts`) : au moins deux autres lecteurs, durée à 1 s près (3 s vers AniZone), d'accord à 1 s près sur le
+  début et la fin. Sinon rien : « je préfère ne pas avoir de timing qu'avoir des timings faux ». Un seul lecteur ne suffit pas (3 % de
+  faux). Rejoué sur nos 86 873 cas : plus de 2 s d'écart dans 0,14 % des cas, 0,49 % vers AniZone.
+- **Piège** : la base est à l'heure du fichier d'origine. Une borne reprise est ramenée à l'heure du lecteur (`- clock_offset`), `pts` nul.
+- `Skip.source` vaut `v2` (mesuré ici) ou `meme-duree` (repris) : à regarder avant de compter un épisode comme fini.
+- Un appel raté n'est plus retenu comme « rien à passer » pour la session.
+
 ## 28/12/2026 (4) - Ansembed servait la vidéo d'un autre anime (76 animes : 29 rebranchés, 47 éteints)
 
 - Trouvé en reprenant les alertes du détecteur OP/ED (#48) : un lecteur qui ne trouve aucun générique là où les autres les trouvent

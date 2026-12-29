@@ -45,13 +45,22 @@ const sortie = fs.openSync(OUT, "w");
 for (const f of fs.readdirSync(DOSSIER).filter((x) => x.endsWith(".jsonl")).sort()) {
   if (voulus && !voulus.has(Number(path.basename(f, ".jsonl")))) continue;
   n.fichiers++;
-  const derniers = new Map();
+  const derniers = new Map(), partiels = [];
   for (const l of fs.readFileSync(path.join(DOSSIER, f), "utf8").split("\n")) {
     if (!l) continue;
     n.lignes++;
     let d;
     try { d = JSON.parse(l); } catch { n.illisibles++; continue; }
-    if (d.episode != null) derniers.set(`${d.episode}:${d.lang}`, d);
+    if (d.partiel) partiels.push(d);
+    else if (d.episode != null) derniers.set(`${d.episode}:${d.lang}`, d);
+  }
+  /* Lignes `partiel` (AniZone mesure par le PC de Luc) : elles completent la derniere
+     ligne entiere, ou qu'elles soient dans le fichier. Meme regle : lot.py, read_anime. */
+  for (const p of partiels) {
+    const k = `${p.episode}:${p.lang}`, d = derniers.get(k) || { ...p, per_host: {} };
+    const ph = { ...d.per_host };
+    for (const [h, e] of Object.entries(p.per_host || {})) if (!e.detect_error || !ph[h] || ph[h].detect_error) ph[h] = e;
+    derniers.set(k, { ...d, per_host: ph, at: String(p.at || "") > String(d.at || "") ? p.at : d.at });
   }
   let texte = "";
   for (const d of derniers.values()) {

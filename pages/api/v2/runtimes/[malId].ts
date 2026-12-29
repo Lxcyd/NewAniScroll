@@ -15,10 +15,7 @@ import { serverToHost, isDisplayedHost } from "@/lib/hostRegistry";
  *   POST /api/v2/runtimes/{malId}  { episode, seconds, server | host+lang }
  *
  * Le GET rend la SAISON ENTIERE en un appel : `{ "1": 1420, "2": 1418, … }`.
- * C'est le point de la route. Avant, chaque ligne d'episode visible allait
- * chercher sa duree chez AniSkip depuis le navigateur — N requetes par visiteur,
- * jamais partagees, et contre un encodage qui n'etait pas celui du lecteur
- * actif. Ici c'est une lecture Turso indexee, cachee au CDN : la quasi-totalite
+ * C'est une lecture Turso indexee, cachee au CDN : la quasi-totalite
  * des visiteurs ne reveille meme pas la fonction.
  *
  * Le POST est le mecanisme d'auto-correction. Le lecteur connait la duree du
@@ -30,9 +27,10 @@ import { serverToHost, isDisplayedHost } from "@/lib/hostRegistry";
  * corrige plus que des lignes posees par un lecteur, pas celles de nos outils.
  *
  * `skips` : `{ "<episode>": [opDebut, opFin, edDebut, edFin, pts] }`, les
- * minutages de notre detecteur pour CE lecteur (lib/db/opedHostSkips.ts). Ils
+ * minutages de notre detecteur pour CE lecteur (lib/db/opedHostSkips.ts), avec
+ * une sixieme case a 1 s'ils sont repris d'autres lecteurs a duree egale. Ils
  * voyagent ici parce que la page fait deja cet appel : les lire a part coutait
- * deux requetes Turso par episode ouvert (/api/v2/skip, jusqu'au 02/10/2026).
+ * deux requetes Turso par episode ouvert (jusqu'au 02/10/2026).
  * Meme aller-retour vers la base, aucune URL de plus.
  *
  * Zero Upstash des deux cotes.

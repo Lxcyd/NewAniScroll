@@ -164,6 +164,16 @@ const CASES = [
     max: 2_000,
   },
   {
+    // Toutes les mesures d'un anime, lue seulement si le lecteur a des episodes sans
+    // mesure (lib/skip/memeDuree.ts), puis gardee 6 h au CDN. One Piece = le pire cas.
+    name: "minutages OP/ED d'un anime, tous lecteurs (reprise a duree egale)",
+    db: "cache",
+    source: ["lib/db/opedHostSkips.ts", "FROM oped_host_skips WHERE mal_id = ?`"],
+    sql: "SELECT host, lang, episode, op_start, op_end, ed_start, ed_end, duration, clock_offset, serve FROM oped_host_skips WHERE mal_id = ?",
+    args: [21],
+    max: 12_000,
+  },
+  {
     name: "carte des lecteurs : verdicts (ep_hosts)",
     db: "cache",
     source: ["lib/db/carteLecteurs.ts", "FROM ep_hosts WHERE ani_id = ? AND sub = ? AND ep = ?"],

@@ -24,8 +24,6 @@ import {
   ProgressTick,
 } from "@/lib/watch/progress";
 import {
-  peekRuntime,
-  queueRuntime,
   peekHostRuntime,
   loadHostRuntimes,
   reportHostRuntime,
@@ -59,7 +57,7 @@ type EpisodeListsProps = {
   dub: string;
   /** Lecteur actif (id de lib/servers.js). Sert aux durees par encodage : le
    *  meme episode ne dure pas la meme chose chez deux hotes. Absent = on
-   *  retombe sur les sources qui ignorent le lecteur (AniSkip, AniList). */
+   *  retombe sur la moyenne d'AniList. */
   server?: string | null;
   /** Telecommande de la tele : choisir un episode ou une saison sans changer de page. */
   onPick?: (item: Episode) => void;
@@ -440,8 +438,7 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
  *      visiteurs ;
  *   3. un episode deja ouvert sur cet appareil l'a laissee dans le store de
  *      reprise ;
- *   4. les autres la demandent a AniSkip, directement depuis le navigateur —
- *      et seulement une fois la ligne A L'ECRAN (cf. lib/watch/episodeRuntime) ;
+ *   4. les autres prennent la duree de reference de la saison (`anchor`) ;
  *   5. a defaut, la moyenne annoncee par AniList, precedee d'un "~" pour ne
  *      pas faire passer une estimation pour la duree du fichier.
  *
@@ -481,18 +478,10 @@ function Runtime({
   /** Duree de reference de la saison — cf. `anchorOf` plus bas. */
   anchor: number | null;
   estimate: string | null;
-  onMeasured: (episode: number, seconds: number, fromPlayer: boolean) => void;
+  onMeasured: (episode: number, seconds: number) => void;
 }) {
-  const ref = useRef<HTMLParagraphElement>(null);
-  // La provenance compte autant que la valeur : une duree lue dans le fichier
-  // ne se discute pas, une duree participative se recale (voir plus bas).
-  const [exact, setExact] = useState<{ s: number; player: boolean } | null>(
-    hostKnown != null
-      ? { s: hostKnown, player: true }
-      : known != null
-        ? { s: known, player: true }
-        : null,
-  );
+  // Toujours une mesure du fichier : le lecteur, notre base ou la derniere lecture.
+  const [exact, setExact] = useState<number | null>(hostKnown ?? known);
 
   // 1. Le lecteur, pour l'episode en cours.
   useEffect(() => {
@@ -502,9 +491,7 @@ function Runtime({
       if (!d || String(d.aniId) !== String(aniId)) return;
       if (Number(d.episode) !== Number(episode)) return;
       if (!(d.duration > 0)) return;
-      setExact((prev) =>
-        prev?.player && prev.s === d.duration ? prev : { s: d.duration, player: true },
-      );
+      setExact(d.duration);
       /* Le fichier vient de dire sa duree, sur l'hote exact : c'est la mesure de
          reference, et elle est gratuite. On la remonte a la base quand elle
          diverge de ce qu'on avait — c'est tout le mecanisme de correction, celui
@@ -520,88 +507,19 @@ function Runtime({
   //    cours : celle-la a mieux, le lecteur en direct.
   useEffect(() => {
     if (live || hostKnown == null) return;
-    setExact((prev) =>
-      prev?.player && prev.s === hostKnown ? prev : { s: hostKnown, player: true },
-    );
+    setExact(hostKnown);
   }, [hostKnown, live]);
-
-  // 4. AniSkip, differé jusqu'a ce que la ligne soit reellement a l'ecran.
-  useEffect(() => {
-    if (live || exact != null || malId == null || !ref.current) return;
-    const cached = peekRuntime({ malId, episode });
-    if (cached != null) {
-      setExact({ s: cached, player: false });
-      return;
-    }
-    // Un episode deja fini n'a plus rien a demander au reseau : son libelle ne
-    // depend plus de sa duree. Sa valeur en cache, elle, reste bonne a prendre
-    // — elle nourrit la reference de la saison.
-    if (done) return;
-    const el = ref.current;
-    const ac = new AbortController();
-    let fired = false;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (fired || !entries.some((en) => en.isIntersecting)) return;
-        fired = true;
-        io.disconnect();
-        queueRuntime({ malId, episode }, ac.signal).then(
-          (s) => s != null && setExact({ s, player: false }),
-        );
-      },
-      /* La marge d'avance se prend sur le CADRE DEFILANT, pas sur la fenetre.
-         Avec `root: null`, `rootMargin` elargit bien le rectangle de la fenetre
-         mais pas le rognage des ancetres : une ligne encore sous le bas du
-         panneau reste "hors champ" quoi qu'on annonce, et la duree ne partait
-         chercher qu'une fois la ligne arrivee — trop tard quand on descend
-         vite. Vise depuis le cadre, l'avance porte enfin.
-         600px : deux ecrans de liste compacte, cinq cartes detaillees. */
-      {
-        root: el.closest("[data-eplist]"),
-        rootMargin: "600px 0px",
-      },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      ac.abort();
-    };
-  }, [episode, malId, live, exact, done]);
 
   // Toute mesure obtenue nourrit la duree de reference de la saison.
   useEffect(() => {
-    if (exact) onMeasured(episode, exact.s, exact.player);
+    if (exact != null) onMeasured(episode, exact);
   }, [exact, episode, onMeasured]);
 
-  /* Choix de la valeur affichee.
-     - Le fichier lu par le lecteur ne se discute jamais.
-     - Une valeur participative n'est retenue que si elle est PLAUSIBLE face a
-       la reference de la saison. Deux mesures d'AniSkip nous ont menti de deux
-       façons : 23:42 la ou le fichier fait 23:40 (bruit entre encodages), et
-       23:40 sur l'episode 4 de Steins;Gate 0 la ou tous ses voisins — et le
-       lecteur lui-meme — disent 23:56 (soumission mesuree contre une autre
-       version). Les deux sont des ecarts de quelques secondes sur un metrage
-       de saison : dans ce regime, la reference est plus sure que la valeur
-       isolee, donc elle gagne.
-     - L'exception est l'ecart FRANC : un episode double, un recap ou un
-       special s'ecartent de dizaines de minutes, pas de secondes. Au-dela d'un
-       quart du metrage de la saison, la valeur participative decrit un episode
-       vraiment different et on la garde telle quelle.
-     - Sans mesure du tout, la reference vaut mieux que la moyenne d'AniList,
-       arrondie a la minute. */
-  const genuinelyDifferent =
-    exact != null && anchor != null && Math.abs(exact.s - anchor) > anchor * 0.25;
-  const shown = exact?.player
-    ? exact.s
-    : anchor != null && !genuinelyDifferent
-      ? anchor
-      : (exact?.s ?? anchor);
+  // Sans mesure, la reference de la saison vaut mieux que la moyenne arrondie d'AniList.
+  const shown = exact ?? anchor;
   const text = shown != null ? humanRuntime(shown) : estimate;
-  // Le <p> reste monte meme sans rien a dire : c'est lui que l'observateur de
-  // visibilite surveille pour declencher la mesure.
   return (
     <p
-      ref={ref}
       className="inline-flex items-center gap-1 rounded-md border px-1.5 py-[2px] font-outfit text-[11px] font-light tabular-nums"
       // L'episode qu'on est en train de regarder garde sa duree, meme s'il a
       // deja ete termine un jour : c'est celle-la qu'on veut sous les yeux
@@ -1093,13 +1011,8 @@ export default function EpisodeLists({
   }, [clefAncrage, episode?.length, budget]);
 
   /* Duree de reference de la saison, agregee au fil des mesures qui remontent
-     des lignes. Elle sert deux fois : a combler les episodes que personne n'a
-     mesures, et a recaler les valeurs participatives qui ne s'en ecartent que
-     de quelques secondes (cf. <Runtime>).
-     Les durees LUES DANS LE FICHIER priment : une seule d'entre elles suffit a
-     fixer la reference, la ou il faut deux mesures participatives concordantes
-     — le fichier, c'est ce que l'utilisateur va reellement regarder, alors
-     qu'une soumission peut viser un autre encodage. */
+     des lignes : elle comble les episodes que personne n'a mesures. Une seule
+     mesure du fichier suffit a la fixer. */
   /* Durees mesurees sur l'encodage de CE lecteur, servies par notre base. Une
      seule requete pour la saison, cachee au CDN (cf. /api/v2/runtimes). Le
      compteur ne sert qu'a redessiner : les valeurs, elles, sont lues en direct
@@ -1127,11 +1040,11 @@ export default function EpisodeLists({
 
   const measured = useRef<{
     id: unknown;
-    rows: Map<number, { s: number; player: boolean }>;
+    rows: Map<number, number>;
   }>({ id: null, rows: new Map() });
   const [anchor, setAnchor] = useState<number | null>(null);
   const reportRuntime = useCallback(
-    (ep: number, seconds: number, fromPlayer: boolean) => {
+    (ep: number, seconds: number) => {
       // Les mesures appartiennent a UNE saison : changer d'anime sans vider la
       // table ferait recaler les episodes de la suivante sur le metrage de la
       // precedente.
@@ -1139,15 +1052,8 @@ export default function EpisodeLists({
         measured.current = { id: info?.id, rows: new Map() };
         setAnchor(null);
       }
-      const prev = measured.current.rows.get(ep);
-      // Ne jamais laisser une valeur participative effacer une mesure du fichier.
-      if (prev?.player && !fromPlayer) return;
-      measured.current.rows.set(ep, { s: seconds, player: fromPlayer });
-      const all = [...measured.current.rows.values()];
-      const fromFiles = all.filter((v) => v.player).map((v) => v.s);
-      const pool = fromFiles.length ? fromFiles : all.map((v) => v.s);
-      if (!fromFiles.length && pool.length < 2) return;
-      pool.sort((a, b) => a - b);
+      measured.current.rows.set(ep, seconds);
+      const pool = [...measured.current.rows.values()].sort((a, b) => a - b);
       const median = pool[Math.floor(pool.length / 2)];
       setAnchor((old) => (old != null && Math.abs(old - median) < 1 ? old : median));
     },

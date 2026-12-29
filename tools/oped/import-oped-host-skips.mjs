@@ -1,6 +1,6 @@
 /**
  * Import the detector's PER-HOST JSONL into the oped_host_skips Turso table
- * (served by /api/v2/skip?server=…). ZERO worker calls, ZERO Upstash — batched
+ * (served by /api/v2/runtimes?server=…). ZERO worker calls, ZERO Upstash — batched
  * writes to Turso.
  *
  *   node --env-file=.env.local tools/oped/import-oped-host-skips.mjs \

@@ -45,8 +45,6 @@ const SOURCES: Source[] = [
   { name: "TMDB", url: "https://www.themoviedb.org", key: "tmdb" },
   { name: "ani.zip", url: "https://ani.zip", key: "anizip" },
   { name: "Fribb/anime-lists", url: "https://github.com/Fribb/anime-lists", key: "fribb" },
-  { name: "AniSkip", url: "https://aniskip.com", key: "aniskip" },
-  { name: "Anime-Skip", url: "https://anime-skip.com", key: "animeskip" },
   { name: "trace.moe", url: "https://trace.moe", key: "tracemoe" },
   { name: "YouTube", url: "https://www.youtube.com", key: "youtube" },
   { name: "Google Traduction", url: "https://translate.google.com", key: "gtranslate" },

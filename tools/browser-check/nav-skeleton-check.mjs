@@ -8,7 +8,7 @@
  *      un clic servi par le prechauffage doit se terminer avant ;
  *   3. la requete de donnees du clic sort du cache (fromDiskCache) ;
  *   4. les onglets differes : clic « Episodes » -> des lignes apparaissent ;
- *   5. la page de lecture : UN seul /api/v2/skip, aucun `server=` dedans ;
+ *   5. la page de lecture : UN seul /api/v2/runtimes par lecteur, rien vers AniSkip ;
  *   6. aucune requete vers fonts.googleapis.com ni cdnjs (Font Awesome).
  *
  *   node tools/browser-check/nav-skeleton-check.mjs [origine]
@@ -193,16 +193,17 @@ const lignes = await attends(
 const epReq = depuis(tOnglet, /\/api\/v2\/episode\//);
 verdict(lignes > 0, "onglet Episodes", `${lignes} liens d'episode, ${epReq.length} requete(s) /episode apres le clic`);
 
-// 5. Page de lecture : un seul /skip, sans server=.
+// 5. Page de lecture : un seul /runtimes par lecteur.
 const tWatch = Date.now();
 await evalue(`(() => { const a = document.querySelector('a[href*="/anime/watch/"]'); a && a.click(); return !!a; })()`);
 await attends(() => evalue(`location.pathname.includes("/anime/watch/")`), 20000);
 await dors(12000);
-const skips = depuis(tWatch, /\/api\/v2\/skip\//);
+const skips = depuis(tWatch, /\/api\/v2\/runtimes\/|aniskip|anime-skip/);
+const uneFois = (l) => new Set(l.map((r) => r.url)).size === l.length && l.every((r) => !/aniskip|anime-skip/.test(r.url));
 verdict(
-  skips.length <= 1 && skips.every((r) => !/[?&]server=/.test(r.url)),
-  "un seul /api/v2/skip",
-  skips.map((r) => r.url.split("/api/v2/skip/")[1]).join(" | ") || "aucun",
+  uneFois(skips),
+  "un seul /api/v2/runtimes par lecteur",
+  skips.map((r) => r.url.split("/api/v2/runtimes/")[1]).join(" | ") || "aucun",
 );
 
 // 5 bis. Meme controle sur un titre qui A un id MAL (One Piece) : un anime tout
@@ -213,11 +214,11 @@ await envoie("Page.navigate", {
 });
 await attends(() => evalue(`document.readyState === "complete"`), 45000);
 await dors(15000);
-const skipsOP = depuis(tOP, /\/api\/v2\/skip\//);
+const skipsOP = depuis(tOP, /\/api\/v2\/runtimes\/|aniskip|anime-skip/);
 verdict(
-  skipsOP.length === 1 && !/[?&]server=/.test(skipsOP[0].url),
-  "un seul /api/v2/skip (One Piece)",
-  skipsOP.map((r) => `${r.url.split("/api/v2/skip/")[1]} ${r.cache ? "cache" : r.xcache ?? ""}`).join(" | ") || "aucun",
+  skipsOP.length >= 1 && uneFois(skipsOP),
+  "un seul /api/v2/runtimes par lecteur (One Piece)",
+  skipsOP.map((r) => `${r.url.split("/api/v2/runtimes/")[1]} ${r.cache ? "cache" : r.xcache ?? ""}`).join(" | ") || "aucun",
 );
 
 console.log("");

@@ -114,6 +114,10 @@ jobs:
       - name: Check season chaining
         run: node tools/checks/check-suites.mjs
 
+      # Generiques : seulement nos mesures, et la reprise a duree egale.
+      - name: Generiques OP/ED
+        run: npx --yes tsx tools/checks/check-skips.ts
+
       - name: Build the Next.js app
         env:
           # Parsed for schema validation only — never connected to.

@@ -46,29 +46,17 @@ const NEXT_EP_PRELOAD_LEAD_SECONDS = 10;
 const SKIP_PRELOAD_LEAD_MS = 250;
 type Skip = { start: number; end: number; type: string; pts?: number };
 
-/* Module-level cache so changing servers (which remounts the player and
-   therefore SkipOverlay) doesn't trigger a brand-new network request for
-   the same skip data. The browser HTTP cache would also catch it via the
-   24 h Cache-Control on /api/v2/skip, but a cache hit still costs a
-   round-trip through Service Worker + fetch pipeline; the in-memory Map
-   skips that entirely. Key is `${malId}:${episode}` — sub/dub doesn't
-   change the underlying op/ed timestamps. */
-
 type Props = {
   playerRef: React.RefObject<MediaPlayerInstance>;
-  /** MAL id of the anime. Required for AniSkip; overlay is a no-op
-   *  when this is missing. */
+  /** MAL id of the anime: the key of our OP/ED timings. The overlay is a
+   *  no-op when this is missing. */
   malId?: number | null;
-  /** AniList id — preferred source. Our proxy uses it to look up
-   *  the matching Anime-Skip showId (much more accurate data when
-   *  the show is covered there). Falls back to AniSkip when null
-   *  or when Anime-Skip has no entry. */
+  /** AniList id: key of the local watch history (OP skipped). */
   aniListId?: number | null;
   /** 1-based episode number. */
   episode?: number;
-  /** Active server id (lib/servers.js). Pins the exact encode so the API can
-   *  return that host's own OP/ED — the OP's absolute start is encode-specific.
-   *  When absent the API falls back to the reconciled/crowdsourced timing. */
+  /** Active server id (lib/servers.js). Pins the exact encode: the OP's
+   *  absolute start is encode-specific. No server, no timing. */
   server?: string;
   /** Pre-computed URL for the next episode. */
   nextEpisodeHref?: string | null;
@@ -90,18 +78,9 @@ type Props = {
 };
 
 /**
- * AniSkip overlay — chapter gaps in the seek bar + Skip + Next buttons.
- *
- * The component owns the AniSkip fetch (rather than the watch page)
- * so we can wait until the real video `duration` is known and pass
- * it as `episodeLength` to the API. With that hint AniSkip's server
- * already filters out submissions that were timed against a
- * different rip — no need to drop `mixed-*` or rescale by hand on
- * the client.
- *
- * Anything left over still gets a light sanity pass (MIN_OUTRO_START,
- * MIN_SEGMENT_DURATION) because individual submissions can still
- * disagree with each other on small details.
+ * Chapter gaps in the seek bar + Skip + Next buttons, from OUR detector's
+ * timings (lib/skip/prefetchSkips.ts). `nettoieSkips` does the last sanity pass
+ * once the real duration is known.
  */
 export default function SkipOverlay({
   playerRef,
@@ -123,7 +102,7 @@ export default function SkipOverlay({
   const watchCtx = useWatchProvider();
   const playerPrefs = usePlayerPrefs();
 
-  /* Locally cache the AniSkip response so we can also push it into
+  /* Locally cache the OP/ED timings so we can also push it into
      watchCtx.skipTimes (other components — currently none, but the
      contract from the previous iteration — may listen for it). */
   const [skips, setSkips] = useState<Skip[]>([]);
@@ -154,14 +133,14 @@ export default function SkipOverlay({
       // Shared with the watch page's eager prefetch: if it already ran (or is
       // in flight) for this episode+server, this resolves from the memo / the
       // same request instead of issuing a second one.
-      const arr = await prefetchSkips(malId, episode, aniListId, { server });
+      const arr = await prefetchSkips(malId, episode, server);
       if (!cancelled) setRawSkips(arr);
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [malId, aniListId, episode, server]);
+  }, [malId, episode, server]);
 
   /* Bornes v2 (`pts`) : dans l'horloge du FICHIER. L'heure du lecteur en
      differe du recalage que hls.js a pose sur le premier segment charge
@@ -375,9 +354,8 @@ export default function SkipOverlay({
     const player = playerRef.current;
     if (!player) return;
     let target = Math.max(0, endSeconds - SKIP_PRELOAD_LEAD_MS / 1000);
-    // Clamp so we never seek to or past the very end. AniSkip's outro `end` can
-    // exceed the actual video length (especially on megaplay, whose encode is a
-    // few seconds shorter than the source AniSkip was timed against) — seeking
+    // Clamp so we never seek to or past the very end. A measured outro `end` can
+    // exceed the actual video length (a host that re-encoded since) — seeking
     // to >= duration makes the browser fire `ended`, which on some servers
     // wraps the playhead back to 0 ("skip outro sent me to the start"). Staying
     // ~1s inside the video avoids that entirely.

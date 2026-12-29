@@ -43,7 +43,7 @@ window.fetch=function(u){const s=String(u?.url||u);
  if(s.includes("/api/v2/source")){const p=new URL(s,location.href).searchParams;window.__sources.push(p.get("server")+":"+p.get("episode"));
   return Promise.resolve(new Response(JSON.stringify({streams:[{url:"${VIDEO}?"+p.get("server")+"-"+p.get("episode"),directUrl:true,isM3U8:false}],subtitles:[{file:vtt,label:"English",language:"en"},{file:vtt,label:"Francais",language:"fr"}]}),{status:200,headers:{"content-type":"application/json"}}))}
  if(s.includes("/api/v2/availability")&&!(arguments[1]?.method==="POST"))return Promise.resolve(new Response(JSON.stringify({servers:window.__dispo||["megaplay","animesama-ansembed","animesama-ansembed-vo","voiranime-vidmoly-vo","frembed-vo","anizone","anizone-vo","anizone-multi"],absent:["frembed","voiranime-vidmoly"],cached:true,carte:Date.now()}),{status:200,headers:{"content-type":"application/json"}}));
- if(s.includes("/api/v2/skip/"))return Promise.resolve(new Response(JSON.stringify({skips:[{start:30,end:120,type:"op"},{start:500,end:590,type:"ed"}]}),{status:200}));
+ if(s.includes("/api/v2/runtimes/")&&!(arguments[1]?.method==="POST"))return Promise.resolve(new Response(JSON.stringify({runtimes:{},skips:Object.fromEntries(Array.from({length:60},(_,i)=>[i+1,[30,120,500,590,null]]))}),{status:200}));
  return f.apply(this,arguments)};
 try{localStorage.setItem("ambient_lights","false");localStorage.setItem("lang_pref_order",'["multi","vo","vf"]');localStorage.setItem("aniscroll:lang","fr")}catch{}
 const S=JSON.parse(sessionStorage.getItem("faux-tv")||"null")||{on:false,media:null,t:0,play:false,vol:.7,muet:false,pistes:[]};

@@ -2363,7 +2363,7 @@ input[type="number"] {
      height:100% inner layers + the rounded clip-path caps of two adjacent
      chapters overlap vertically at their shared seam, painting a few extra
      pixels of height right at each chapter junction — which reads as the bar
-     being "thicker at two spots" (the intro/outro AniSkip boundaries). Clipping
+     being "thicker at two spots" (the intro/outro boundaries). Clipping
      to the box removes the seam bleed. Paint-only, so the X% width / click
      mapping is untouched. */
   overflow: hidden;
@@ -2413,7 +2413,7 @@ input[type="number"] {
    The DefaultTimeSlider renders the track / track-fill / progress ONLY inside
    each .vds-slider-chapter (there is no root-level fill), so the per-chapter
    selectors are what matter; the [data-media-slider] ones are a harmless belt
-   for the single-chapter (no-AniSkip) case. We never touch width / left / right
+   for the single-chapter (no OP/ED) case. We never touch width / left / right
    so Vidstack's per-chapter width calc keeps working. */
 .vds-time-slider[data-media-slider] .vds-slider-track,
 .vds-time-slider[data-media-slider] .vds-slider-track-fill,

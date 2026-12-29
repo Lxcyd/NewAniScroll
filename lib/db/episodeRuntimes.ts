@@ -1,5 +1,6 @@
 import { getTursoClient, tableEnsurer } from "./turso";
-import { SEASON_SKIPS_SQL, seasonSkipsFromRows, type SeasonSkip } from "./opedHostSkips";
+import { SEASON_SKIPS_SQL, ANIME_SKIPS_SQL, seasonSkipsFromRows, type SeasonSkip } from "./opedHostSkips";
+import { skipsMemeDuree } from "@/lib/skip/memeDuree";
 
 /**
  * episode_runtimes — duree EXACTE d'un episode SUR UN HOTE donne, une ligne par
@@ -11,12 +12,8 @@ import { SEASON_SKIPS_SQL, seasonSkipsFromRows, type SeasonSkip } from "./opedHo
  *   ep1 : l'ED tombe a 23:55.2 sur ansembed et 24:05.7 sur vidmoly-va. Une duree
  *   unique est donc fausse pour au moins un lecteur.
  *
- * Ce que ca remplace : jusqu'ici la liste d'episodes demandait la duree a
- * AniSkip depuis le navigateur (lib/watch/episodeRuntime.ts). AniSkip renvoie le
- * `episodeLength` de l'encodage que le contributeur avait sous la main — pas
- * celui du lecteur actif — ce qui a produit des ecarts mesures (Steins;Gate 0
- * ep4 : 23:40 annonce, 23:56 reel). Et son cache etait en localStorage, donc
- * chaque visiteur repayait la mesure.
+ * Seule source des durees de la liste d'episodes, avec le lecteur lui-meme (les
+ * durees participatives sont retirees depuis le 29/12/2026).
  *
  * D'ou viennent les lignes, par ordre de fiabilite (`source`) :
  *   - `veille` : lue pendant le controle du lecteur (tools/sondes/veille.mts) ou
@@ -59,7 +56,7 @@ CREATE TABLE IF NOT EXISTS episode_runtimes (
   PRIMARY KEY (mal_id, lang, host, episode)
 ) WITHOUT ROWID`;
 
-// non fatal — la lecture rend {} et l'appelant retombe sur AniSkip
+// non fatal — la lecture rend {} et l'appelant s'en passe
 const ensureTable = tableEnsurer(CREATE_SQL);
 
 /**
@@ -80,8 +77,7 @@ export function isPlausibleRuntime(seconds: unknown): seconds is number {
 
 /**
  * Toutes les durees connues d'un anime sur UN hote : `{ episode: secondes }`.
- * Une seule requete pour la saison entiere — c'est ce qui remplace les N appels
- * AniSkip par visiteur. Rend {} sur miss / DB absente / erreur.
+ * Une seule requete pour la saison entiere. Rend {} sur miss / DB absente / erreur.
  */
 export async function getSeasonRuntimes(
   malId: number,
@@ -151,7 +147,19 @@ async function getSeasonFromDb(
     );
     const runtimes: Record<number, number> = {};
     for (const row of rt.rows) runtimes[Number(row.episode)] = Number(row.seconds);
-    return { runtimes, skips: seasonSkipsFromRows(sk.rows as any[], runtimes) };
+    const skips = seasonSkipsFromRows(sk.rows as any[], runtimes);
+    /* Des episodes sans mesure sur ce lecteur : deux autres lecteurs d'accord, a duree
+       egale, peuvent les combler. Un aller-retour de plus, garde 6 h au CDN. */
+    if (Object.keys(runtimes).some((ep) => !skips[Number(ep)])) {
+      try {
+        const tout = await db.execute({ sql: ANIME_SKIPS_SQL, args: [malId] });
+        const repris = skipsMemeDuree(tout.rows as any[], runtimes, host, lang);
+        for (const [ep, s] of Object.entries(repris)) skips[Number(ep)] ??= s;
+      } catch (e: any) {
+        console.warn("[skip] reprise a duree egale impossible:", e?.message);
+      }
+    }
+    return { runtimes, skips };
   } catch {
     return { runtimes: await getSeasonRuntimes(malId, lang, host), skips: {} };
   }
@@ -161,7 +169,7 @@ async function getSeasonFromDb(
  * Ecrit une duree. Dernier ecrivain gagnant : une mesure de lecteur plus recente
  * decrit forcement le fichier tel qu'il est SERVI MAINTENANT, donc elle prime
  * sur ce qui etait la — y compris sur une sonde hors-ligne plus ancienne.
- * Rend false sans rien dire en cas d'echec (l'affichage retombe sur AniSkip).
+ * Rend false sans rien dire en cas d'echec (la duree manque, rien d'autre).
  */
 export async function putRuntime(
   row: Omit<EpisodeRuntimeRow, "updatedAt"> & { updatedAt?: number },

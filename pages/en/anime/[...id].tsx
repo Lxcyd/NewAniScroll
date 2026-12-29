@@ -508,7 +508,7 @@ export default function Info({
     };
 
     // ── Tier 2: nice-to-have warmups, deferred to a real idle moment ───
-    // AniSkip chapter data shares SKIP_MEMO with the watch page; it only
+    // OP/ED chapter data shares SKIP_MEMO with the watch page; it only
     // matters once the video reports its duration, so it can wait for idle.
     const runIdle = () => {
       if (cancelled) return;
@@ -523,7 +523,7 @@ export default function Info({
       // chauffee sur le mauvais hote ne sert a rien.
       if (malId) {
         void cibleLecture(info.id).then((srv) => {
-          if (!cancelled) void prefetchSkips(malId, resumeEp, info.id, { server: srv });
+          if (!cancelled) void prefetchSkips(malId, resumeEp, srv);
         });
       }
     };

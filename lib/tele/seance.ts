@@ -360,7 +360,7 @@ let bruts: { cle: string; skips: Skip[] } | null = null;
 const cleDe = (m: Media) => `${m.aniId}:${m.episode}:${m.server}`;
 async function prendsSegments(m: Media) {
   bruts = null;
-  const skips = await prefetchSkips(m.malId, m.episode, m.aniId, { server: m.server }).catch(() => []);
+  const skips = await prefetchSkips(m.malId, m.episode, m.server).catch(() => []);
   const la = lisEtat().media;
   if (!la || cleDe(la) !== cleDe(m)) return;
   bruts = { cle: cleDe(m), skips };

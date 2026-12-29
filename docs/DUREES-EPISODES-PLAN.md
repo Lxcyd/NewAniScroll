@@ -31,7 +31,7 @@ Plan du 19/12/2026 (demande de Luc).
 | --- | --- |
 | Table `episode_runtimes` (`mal_id`, `episode`, `lang`, `host`, `seconds`, `source`) | existe, environ 6 000 lignes : un relevé ponctuel d'août + les visiteurs |
 | Route `/api/v2/runtimes/[malId]` (la saison en un appel, 6 h au CDN) | existe, en prod |
-| Affichage dans la liste d'épisodes | existe : base, puis AniSkip, puis « ~24 min » d'AniList |
+| Affichage dans la liste d'épisodes | existe : base, puis référence de la saison, puis « ~24 min » d'AniList |
 | Remontée par le lecteur d'un visiteur | existe, mais n'écrase pas une durée posée par nos outils |
 | Remplissage automatique | **manque : c'est ce chantier** |
 

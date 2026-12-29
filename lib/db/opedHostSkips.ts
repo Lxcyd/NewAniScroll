@@ -16,7 +16,7 @@ import { CREATE_SQL } from "./opedHostSkipsSchema";
  *
  * Lecture : par SAISON et par lecteur, dans l'appel /api/v2/runtimes que la
  * page fait deja (lib/db/episodeRuntimes.ts, `getSeason`). Avant le 02/10/2026
- * la route /api/v2/skip lisait cette table et `oped_skips` a CHAQUE episode
+ * une route /api/v2/skip (retiree le 29/12/2026) lisait cette table et `oped_skips` a CHAQUE episode
  * ouvert : deux requetes Turso par episode, pour des tables vides.
  */
 export { CREATE_SQL };
@@ -30,6 +30,8 @@ export { CREATE_SQL };
  * hls.js, a defaut t - pts) : son heure a lui depend de la variante jouee et du
  * point de reprise (tools/browser-check/frame-truth.mjs). Nul : ligne
  * historique, deja dans l'horloge du lecteur.
+ *
+ * Sixieme case a 1 : reprise d'autres lecteurs a duree egale (lib/skip/memeDuree.ts).
  */
 export type SeasonSkip = [
   number | null,
@@ -37,7 +39,13 @@ export type SeasonSkip = [
   number | null,
   number | null,
   number | null,
+  1?,
 ];
+
+/** Toutes les mesures d'un anime, pour combler les episodes sans mesure sur un lecteur. */
+export const ANIME_SKIPS_SQL = `
+SELECT host, lang, episode, op_start, op_end, ed_start, ed_end, duration, clock_offset, serve
+  FROM oped_host_skips WHERE mal_id = ?`;
 
 export const SEASON_SKIPS_SQL = `
 SELECT episode, op_start, op_end, ed_start, ed_end, duration, clock_offset

@@ -266,11 +266,10 @@ type Props = {
   /** Pre-computed URL for the previous episode. Used by the "previous
    *  episode" keyboard shortcut. Null on the first episode. */
   prevEpisodeHref?: string | null;
-  /** MAL id for the anime — used as the AniSkip fallback key. Null
+  /** MAL id for the anime — the key of our OP/ED timings. Null
    *  when MAL doesn't have a matching entry (rare). */
   malId?: number | null;
-  /** AniList id — preferred lookup key (our skip proxy hits
-   *  Anime-Skip with this via findShowsByExternalId). */
+  /** AniList id: progress, resume and history keys. */
   aniListId?: number | null;
   /** 1-based episode number for the skip-times lookup. */
   episodeNumber?: number;
@@ -2675,8 +2674,7 @@ export default function UniversalPlayer({
     recordSample("t", ttffMsRef.current);
   }, [serverId, streamData, canPlayState]);
 
-  /* AniSkip chapter cues, populated by SkipOverlay after it fetches
-     the API. Each entry: { start, end, type }. We translate them
+  /* OP/ED chapter cues, populated by SkipOverlay once loaded. Each entry: { start, end, type }. We translate them
      into a WebVTT chapters track served via a blob URL so Vidstack
      splits the seek bar into per-pill chapters natively — same
      mechanic Miruro uses (no overlay hacks, no DOM portaling). */
@@ -7508,7 +7506,7 @@ export default function UniversalPlayer({
               default={t.default || (i === 0 && subtitlePrefRef.current !== "none")}
             />
           ))}
-          {/* Chapters track: a synthesised WebVTT from AniSkip's
+          {/* Chapters track: a synthesised WebVTT from our
               op/ed segments. Vidstack reads this and renders the
               seek bar as N pill-shaped <vds-slider-chapter> slots
               (styled in globals.css), matching the Miruro look. */}
@@ -7869,10 +7867,10 @@ export default function UniversalPlayer({
         }}
       />
 
-      {/* AniSkip segment overlay + Skip button. Renders null when no
+      {/* OP/ED segment overlay + Skip button. Renders null when no
           skip data exists for the current episode AND there's no next
           episode to surface, so the chrome is unchanged for series
-          AniSkip doesn't cover and one-off OVAs. */}
+          we have not measured and one-off OVAs. */}
       <SkipOverlay
         playerRef={playerRef}
         malId={malId}
@@ -8105,7 +8103,7 @@ function IframeEmbed({
   );
 }
 
-/* Turns an AniSkip-shaped skip list into a WebVTT chapters string
+/* Turns a skip list into a WebVTT chapters string
    and exposes it as a blob URL. Vidstack accepts text-track sources
    as URLs only (no inline data), so we materialise the VTT as a
    short-lived blob and revoke it on change.

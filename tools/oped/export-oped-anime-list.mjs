@@ -671,7 +671,7 @@ if (LIMIT > 0) list = list.slice(0, LIMIT);
 // La popularité SORT désormais dans le contrat, sous son vrai nom (08/08).
 // Elle était jetée ici parce qu'elle n'avait servi qu'au tri — mais elle est
 // aussi le poids du point 6 : « couverture pondérée par le trafic » n'a aucun
-// sens sans elle. `_compare_sources.mjs` lisait un fichier qui n'en portait
+// sens sans elle. Un script de comparaison lisait un fichier qui n'en portait
 // pas, prenait 1 partout, et annonçait quand même un chiffre « pondéré ».
 // `batch_detect` ignore les clés qu'il ne connaît pas, la sortir ne coûte rien.
 list = list.map(({ _popularity, ...rest }) => ({ ...rest, popularity: _popularity }));
