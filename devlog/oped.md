@@ -10,6 +10,11 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - Le CDN d'AniZone repond 403 aux machines de GitHub : par moments des le 16/12, partout depuis le 28/12 au soir. ~2 300 episodes×langues y ont use leurs 4 essais. Depuis une IP domestique, 200.
 - Un 403 d'AniZone est maintenant une `attente` (ni panne ni essai rate). `lot.py --hosts anizone` tourne sur le PC, qui pousse sur `oped-data` comme les tranches.
 - Le PC ecrit des lignes `partiel` (AniZone seul) dans les memes fichiers. A la lecture (`read_anime` de lot.py, `derniers-resultats.mjs`) elles completent la derniere ligne entiere, et un echec ecrit apres ne cache jamais une mesure reussie. Refuse 5 fois de suite, le PC s'arrete.
+- GitHub laisse aussi AniZone apres 5 refus, pour le passage : sinon 12 machines attendraient une pause sans fin.
+- **Commandes** : `~/.cache/aniscroll-anizone/code/tools/opening-detector-v2/pc_anizone.sh start | etat | stop`. Priorite basse, 2 coeurs et 1,8 Go au plus (430 Mo mesures). Ne repart pas seul apres un redemarrage : `start`, il reprend ou il en etait.
+- Au depart : 45 191 episodes-langues, 1 770 animes. Beaucoup etaient notes « pas de flux » alors que la fiche n'avait pas encore l'adresse AniZone.
+- Le ffmpeg d'Arch n'a pas chromaprint : version complete de BtbN dans `~/.cache/aniscroll-anizone/bin`.
+- Verifie : SnK 1 a 5, bornes a 0,03 s d'Ansembed ; Demon Slayer 1 a 4, repli « meme duree » a 0,09 s au pire de la mesure.
 
 ## 2026-12-28 (2) — Issues #47, #48, #54 : trois causes, aucune n'etait un lecteur freine
 

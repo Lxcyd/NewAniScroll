@@ -341,6 +341,7 @@ jamais par l'iframe.
 | [JASSUB](https://github.com/ThaUnknown/jassub) / [SubtitlesOctopus](https://github.com/libass/JavascriptSubtitlesOctopus) | Rendu ASS (libass en WASM) — sous-titres de fansub avec styles |
 | [Anime4K](https://github.com/bloc97/Anime4K) | Upscale temps reel (shaders, existe en WebGPU) |
 | [ffmpeg](https://ffmpeg.org), [MKVToolNix](https://mkvtoolnix.download) | Extraction pistes/chapitres |
+| [BtbN FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) | ffmpeg Linux complet (muxer chromaprint, absent du paquet Arch), avec `checksums.sha256` — utilise par pc_anizone.sh |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [streamlink](https://streamlink.github.io) | Recuperation de flux |
 | [Jimaku](https://jimaku.cc), [Kitsunekko](https://kitsunekko.net), [OpenSubtitles](https://www.opensubtitles.com) | Sous-titres (JP / multi) |
 
