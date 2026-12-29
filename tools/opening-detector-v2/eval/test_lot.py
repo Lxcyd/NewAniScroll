@@ -183,6 +183,43 @@ def test_github_laisse_anizone_au_job_dedie():
         lot.HOSTS_SEULS[:] = []
 
 
+def test_quota_anizone_sur_github():
+    import datetime as dt
+    from eval import reste_anizone as q
+    j = q.DEBUT
+    assert (q.quota_du(j), q.quota_du(j + dt.timedelta(1)), q.quota_du(j + dt.timedelta(2))) == (1000, 1000, 2000)
+    p = lambda *a: q.plan(*a, j, 3)
+    assert p(9000, 0, 0, 0)["par_machine"] == 84 and p(9000, 1000, 1000, 0)["par_machine"] == 0
+    assert p(0, 0, 0, 0)["par_machine"] == 0 and p(9000, 990, 990, 0)["par_machine"] == 4
+    assert p(9000, 0, 100, 5)["frein"] == 0
+    assert p(9000, 0, 100, 20)["frein"] == 1 and p(9000, 0, 100, 20)["quota"] == 500 and p(9000, 0, 0, 15)["par_machine"] == 42
+    # Les anciens 403 (attente ou 4 essais uses) sont repris ; --max-mesures arrete ; les nouveautes d'abord.
+    d, liste = neuf(), [anime(1, 40, fr=False), anime(2, 4, fr=False), anime(3, 4, fr=False)]
+    for e in liste:
+        e["anizone"] = f"a{e['mal_id']}"
+    non = "RuntimeError: segment injoignable (HTTP Error 403)"
+    lance(d, liste[2:], lambda h, m, e: non if h == "anizone" and e == 4 else None, workers=1)
+    lance(d, liste[:2], lambda h, m, e: non if h == "anizone" else None)
+    vieux = [f for f in (d / "cat").glob("*.jsonl")]
+    for f in vieux:
+        L = [json.loads(x) for x in f.read_text().splitlines()]
+        for x in L:
+            x["at"] = "2026-12-02T00:00:00"
+            z = x["per_host"].get("anizone", {})
+            if x["episode"] == 1 and "detect_error" in z:
+                x["per_host"]["anizone"] = {"detect_error": non, "essais": 4}
+        f.write_text("".join(json.dumps(x) + "\n" for x in L))
+    try:
+        assert q.compte(liste, d / "cat") == 45
+        l, _ = lance(d, liste, lambda h, m, e: None, max_mesures=10, workers=1)
+        assert l.appels[0] == ("anizone", 3, 4) and l.appels[1][1] == 1 and l.mesures == 10, l.appels
+        assert "max-mesures" in l.stop_reason and q.compte(liste, d / "cat") == 35
+        auj, mes, ref = q.activite(d / "cat", dt.datetime.now() + dt.timedelta(seconds=1))
+        assert (auj, mes, ref) == (10, 10, 0), (auj, mes, ref)
+    finally:
+        lot.HOSTS_SEULS[:] = []
+
+
 def test_echantillon_trois_episodes_repartis():
     d, liste = neuf(), [anime(1, 12, fr=False)]
     lance(d, liste, lambda h, m, e: None)

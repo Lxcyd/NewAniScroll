@@ -301,6 +301,38 @@ def jumeau(entry: dict, lang: str | None, ep: int, recs: dict) -> dict | None:
 HOSTS_SEULS: list[str] = []  # --hosts : ce lancement ne fait que ces lecteurs
 
 
+def laisses() -> set[str]:
+    """OPED_LAISSE : lecteurs qu'une autre machine fait (AniZone : job `anizone`)."""
+    return {h for h in os.environ.get("OPED_LAISSE", "").split(",") if h}
+
+
+NOUVEAU_JOURS = 10
+
+
+def nouveaute(entry: dict, recs: dict, path: Path) -> bool:
+    """--hosts : passe avant le catalogue ? Un episode qui vient de sortir (il en manque
+    peu, les autres sont mesures), ou un anime que le lot ne connait que depuis peu."""
+    if "sans_reference" in recs:
+        return False
+    manque = faits = 0
+    for s, ep in episodes_of(entry):
+        r = recs.get((ep, s["lang"]))
+        manque += bool(reste(entry, s, ep, r)["todo"])
+        faits += any(reussi((r or {}).get("per_host", {}).get(h)) for h in HOSTS_SEULS)
+    if not manque or manque > 26:
+        return False
+    if faits and manque <= 6:  # 3 episodes, VO et VF
+        return True
+    try:
+        with open(path, encoding="utf-8") as f:
+            ne = dt.datetime.fromisoformat(json.loads(f.readline())["at"])
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, KeyError):
+        return False
+    return (dt.datetime.now() - ne).days < NOUVEAU_JOURS
+
+
 def refus(h: str, why: str) -> bool:
     """AniZone refuse la MACHINE (403 a tout ce qui vient de GitHub depuis le
     28/12/2026), pas l'episode : ni panne ni essai rate, le PC de Luc le fera."""
@@ -331,7 +363,7 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
     out: dict[str, list[str]] = {"todo": [], "attente": [], "abandon": []}
     ph, absent = (rec or {}).get("per_host", {}), (rec or {}).get("absent", {})
     for h in hosts_of(entry, season):
-        if HOSTS_SEULS and h not in HOSTS_SEULS:
+        if (HOSTS_SEULS and h not in HOSTS_SEULS) or h in laisses():
             continue
         e = ph.get(h)
         if e and not bon_panneau(season, h, e):
@@ -344,6 +376,9 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
                 out["todo"].append(h)
             continue
         why = (e or {}).get("detect_error", "")
+        if HOSTS_SEULS and refus(h, why):
+            out["todo"].append(h)  # la machine etait refusee, pas l'episode : le job dedie le reprend
+            continue
         if why.startswith(ATTENTE):
             try:
                 age = dt.datetime.now() - dt.datetime.fromisoformat(vu_le(rec, h))
@@ -821,8 +856,8 @@ class Lot:
         self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
         self.refs_ko: set[int] = set()
         self.refus_suite = 0
-        # OPED_LAISSE : lecteurs qu'une autre machine fait (AniZone : job `anizone`).
-        self.refuses: set[str] = {h for h in os.environ.get("OPED_LAISSE", "").split(",") if h}
+        self.refuses: set[str] = laisses()
+        self.mesures = 0  # --max-mesures : vraies mesures de ce lancement (ni copie, ni absence)
         self.choisis: set[tuple] | None = None  # --echantillon
         self.temoins: dict[str, tuple] = {}  # lecteur -> (fiche, saison, ep) deja reussi
         self.deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
@@ -977,6 +1012,12 @@ class Lot:
                 rec["per_host"][h] = signe(h, self.failed(prev, h, e) if "detect_error" in e else e)
                 rec["absent"].pop(h, None)
                 self.note(h, e.get("detect_error"), entry, season, ep)
+                if "detect_error" not in e and not e.get("copie_de"):
+                    with _io:
+                        self.mesures += 1
+                    if (n := getattr(self.a, "max_mesures", 0)) and self.mesures >= n:
+                        self.stop_reason = f"--max-mesures {n}"
+                        self.stop.set()
 
             # Meme fichier que dans l'autre langue : recopie, sans detection.
             if twin and not self.a.no_twin:
@@ -1198,6 +1239,9 @@ class Lot:
             if self.no_refs.get(str(mal)) != 0:
                 compte[mal] = anime_count(entry, recs, a.retry_errors)
 
+        if HOSTS_SEULS:  # tri stable : la popularite departage
+            todo.sort(key=lambda e: not nouveaute(e, known[e["mal_id"]], out / f"{e['mal_id']}.jsonl"))
+
         if n := getattr(a, "echantillon", 0):
             self.choisis = {(e["mal_id"], s["lang"], ep) for e in todo if "sans_reference" not in known[e["mal_id"]]
                             for s in e["seasons"] for ep in echantillon(e, s, known[e["mal_id"]], HOSTS_SEULS[0], n)}
@@ -1264,7 +1308,8 @@ class Lot:
         # D'abord les episodes qui n'ont RIEN, par popularite ; ensuite les
         # lecteurs qui manquent aux autres ; enfin, tant qu'une pause retient du
         # travail, on attend sa fin et on y revient.
-        balayage(muets=True)
+        if not HOSTS_SEULS:
+            balayage(muets=True)
         balayage(muets=False)
         while not halt() and any(e["mal_id"] not in self.refs_ko and self.blocked(e, known[e["mal_id"]]) for e in jouables):
             t = self.hosts.next_resume()
@@ -1324,6 +1369,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--serial-hosts", action="store_true", help="lecteurs l'un apres l'autre (mesure)")
     ap.add_argument("--no-canary", action="store_true")
     ap.add_argument("--hosts", help="seulement ces lecteurs (virgules), en lignes `partiel` : AniZone depuis le PC")
+    ap.add_argument("--max-mesures", type=int, default=0, metavar="N", help="arret propre apres N vraies mesures")
     ap.add_argument("--echantillon", type=int, default=0, metavar="N",
                     help="avec --hosts : N episodes mesures par saison et langue, pas plus")
     ap.add_argument("--prepass", action="store_true",

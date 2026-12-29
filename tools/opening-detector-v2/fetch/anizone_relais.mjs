@@ -5,8 +5,8 @@
  * sur 40, 25 a 32 Mo de son par episode, 30 s a 2 min). Ce relais tient ce
  * Chrome ouvert ; hls_cache.py lui demande chaque fichier (OPED_ANIZONE_RELAIS).
  *
- * RESERVE AUX NOUVEAUX EPISODES : le catalogue entier (~1 To) se fait sur le PC de
- * Luc, Tor est un reseau de benevoles. D'ou le plafond OPED_RELAIS_GO.
+ * Tor est un reseau de benevoles et AniZone nous a deja bloques : le rythme est limite
+ * par jour (eval/reste_anizone.py), et chaque passage par OPED_RELAIS_GO.
  *
  *   node fetch/anizone_relais.mjs      GET http://127.0.0.1:8765/?u=<adresse>
  */
