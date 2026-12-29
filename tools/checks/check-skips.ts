@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { skipsMemeDuree, type LigneMesure } from "@/lib/skip/memeDuree";
+import { decoupe, getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
 
 type X = Partial<LigneMesure>;
 const l = (host: string, episode: number, op: number[] | null, ed: number[] | null, duration: number | null = 1400, x: X = {}): LigneMesure => ({
@@ -31,6 +32,28 @@ assert.equal(joue([...preuve("ansembed"), neuf("ansembed"), neuf("anizone", null
 assert.ok(joue([...preuve("ansembed"), neuf("ansembed"), l("anizone", 9, null, null, null)]), "mesure effacee (mauvaise video) : pas une mesure");
 assert.equal(joue([...preuve("ansembed"), neuf("ansembed", OP, ED, 1400, { lang: "vf" })]), undefined, "la VF d'un lecteur n'est pas prouvee par sa VOSTFR");
 assert.deepEqual(joue([...preuve("ansembed"), neuf("ansembed", decale(OP, 1.5), null, 1398.5, { clock_offset: 1.5 })])?.slice(0, 2), [60, 150], "bornes et duree ramenees a la bonne horloge");
+
+/* L'intro jouee a la toute fin s'affiche « Outro » (lib/watch/chapitres.ts, introDeFin). */
+type R = { start: number; end: number; type: string; pts?: number };
+const op = (start: number, end: number, x: Partial<R> = {}): R => ({ start, end, type: "op", ...x });
+const ed = (start: number, end: number): R => ({ start, end, type: "ed" });
+const noms = (r: R[], duree = 1420, initPts: number | null = null) => nettoieSkips(r, duree, initPts).map((s) => s.type).join();
+const chiiFuyo = [op(1331.1, 1419.9)]; // mal 63431 ep. 1, l'exemple de Luc
+assert.equal(noms(chiiFuyo), "ed", "intro a la toute fin, sans outro : outro");
+assert.equal(chiiFuyo[0].type, "op", "les reperes d'origine (memoire, base) restent « op »");
+assert.deepEqual(decoupe(nettoieSkips(chiiFuyo, 1420), 1420)?.map((s) => s.type), ["episode", "ed"], "la barre suit");
+assert.equal(getOutroStart(nettoieSkips(chiiFuyo, 1420), 1420), 1331.1, "l'episode compte comme vu a ce moment-la");
+assert.equal(noms([op(1222.8, 1303.8)]), "ed", "85 a 92 %, 116 s apres : outro (Chii Fuyo 12)");
+assert.equal(noms([op(60, 150)]), "op", "intro normale");
+assert.equal(noms([op(683, 772)], 1451), "op", "intro a la moitie (Star Driver 12)");
+assert.equal(noms([op(145, 235)], 298), "op", "episode de 5 min, intro a la moitie (High School DxD)");
+assert.equal(noms([op(1134, 1221)], 1465), "op", "4 min d'histoire apres (Yagate Kimi 1)");
+assert.equal(noms([op(1200, 1289)], 1410), "op", "121 s apres : dans le doute, intro");
+assert.equal(noms([op(88, 117.5)], 120), "ed", "episode de 2 min (Teekyuu)");
+assert.equal(noms([op(1240, 1329), ed(1330, 1415)]), "op,ed", "une vraie outro suit : les deux noms restent");
+assert.equal(noms([op(1331, 1420), ed(1, 90)]), "op", "une outro mesuree puis ecartee compte quand meme");
+assert.equal(noms([op(1341.1, 1429.9, { pts: 10 })]), "ed", "horloge du fichier recalee");
+assert.equal(noms([op(1331, 1420)], 0), "", "duree inconnue : rien");
 
 let restes = "";
 try { restes = execFileSync("git", ["grep", "-l", "-i", "-E", "ani-?skip\\.com", "--", "lib", "pages", "components"], { encoding: "utf8" }); } catch { /* aucun : code 1 */ }

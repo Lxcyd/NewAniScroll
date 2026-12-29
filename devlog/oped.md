@@ -5,6 +5,12 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-29 (4) — Une intro jouee a la toute fin s'affiche « Outro »
+
+- **Decision de Luc** : la base garde `op` (c'est bien la chanson de l'intro), le site dit « Outro ». Exemple : Chii Fuyo (mal 63431) ep. 1, intro de 93,8 a 100 %, aucune outro.
+- **Regle** (`introDeFin`, `lib/watch/chapitres.ts`) : aucune outro mesuree sur ce lecteur, debut apres 70 %, fin apres 90 %, moins de 2 min apres. Bouton, chapitres, tele, raccourci, saut auto et « vu » suivent : tous lisent `nettoieSkips`.
+- **Rejeu sur les 207 842 releves avec generique** : 930 episodes changent, le premier debut est a 72,6 % ; aucune intro seule ne commence entre 53 et 72 %. 53 intros tardives restent « Intro » (plus de 2 min d'histoire apres, ex. Yagate Kimi 1). Controle : `check-skips.ts`.
+
 ## 2026-12-29 (3) — AniZone : toute la detection sur GitHub, a rythme limite
 
 - **Decision de Luc** (annule « le catalogue sur le PC » de l'entree suivante) : plus aucune detection sur son PC, qui finit seulement de ranger les episodes manquants. GitHub mesure tout, par Chrome + Tor : **1 000 par jour les 30 et 31/12, puis 2 000**. Il reste 31 208 VO et environ 12 650 VF (recopiees ou absentes, presque gratuites) : fin visee 15-16 janvier.

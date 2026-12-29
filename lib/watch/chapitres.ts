@@ -52,6 +52,22 @@ type Skip = Segment & { pts?: number };
 const MIN_SEGMENT_DURATION = 5;
 const MIN_OUTRO_START = 3;
 
+/* L'INTRO DE FIN (Luc, 29/12/2026). Un premier ou dernier episode joue souvent la chanson de
+   l'intro en guise de generique de fin. La base garde « op » (c'est bien cette chanson) ; a
+   l'ecran c'est l'outro. Quatre conditions, dans le doute elle reste « Intro ». Seuils mesures
+   sur 241 027 releves : aucune intro seule ne commence entre 53 et 72 % (devlog/oped.md). */
+const INTRO_DE_FIN = { debutMin: 0.7, finMin: 0.9, resteMax: 120 };
+
+/** Cette intro, sur un episode sans outro mesuree, tient-elle lieu de generique de fin ? */
+export function introDeFin(s: Segment, duration: number): boolean {
+  return (
+    s.type === "op" &&
+    s.start >= duration * INTRO_DE_FIN.debutMin &&
+    s.end >= duration * INTRO_DE_FIN.finMin &&
+    duration - s.end < INTRO_DE_FIN.resteMax
+  );
+}
+
 /** Les generiques bruts (prefetchSkips) ramenes a la video jouee : horloge, duree, reperes
     absurdes ecartes, colles aux bords. `initPts` : le recalage d'hls.js, null ailleurs. */
 export function nettoieSkips<T extends Skip>(bruts: T[], duration: number, initPts: number | null = null): T[] {
@@ -70,6 +86,11 @@ export function nettoieSkips<T extends Skip>(bruts: T[], duration: number, initP
         s.end - s.start >= MIN_SEGMENT_DURATION &&
         !(s.type === "ed" && s.start < MIN_OUTRO_START),
     );
+  // Sur les reperes BRUTS : une outro mesuree puis ecartee empeche aussi le changement de nom.
+  if (!bruts.some((s) => s.type === "ed"))
+    clamped.forEach((s, i) => {
+      if (introDeFin(s, duration)) clamped[i] = { ...s, type: "ed" };
+    });
   // Sanity: an outro starting BEFORE the intro is junk (mis-tagged
   // recap, swapped op/ed) — drop it rather than poison the seek bar.
   //
