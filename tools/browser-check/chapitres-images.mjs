@@ -44,6 +44,7 @@ await send("Page.enable");
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   if (${!!process.env.SANS}) Object.defineProperty(navigator, "connection", { get: () => ({ saveData: true, effectiveType: "4g" }) });
   const t = (window.__chap = { cree: null, pret: null, lecture: null, attentes: 0, avance: null, octets: 0 });
+  try { new PerformanceObserver((l) => l.getEntries().forEach((x) => { if (t.lecture) (t.longues ||= []).push([Math.round(x.startTime), Math.round(x.duration)]); })).observe({ type: "longtask" }); } catch {}
   // Le decodeur cache : un <video> muet, hors du document.
   const create = document.createElement.bind(document);
   const caches = new Set();
@@ -88,8 +89,9 @@ if (bouton) await souris(bouton[0], bouton[1], true);
 await dors(900);
 const menu = await evalue(`[...document.querySelectorAll(".vds-chapter-radio")].map((r) => { const i = r.querySelector("img"); const b = i?.getBoundingClientRect(); return { texte: r.textContent, image: i ? i.naturalWidth + "x" + i.naturalHeight : null, affichee: b ? Math.round(b.width) + "x" + Math.round(b.height) : null }; })`);
 if (process.env.CAPTURE) { const c = await send("Page.captureScreenshot", { format: "png" }); if (c.result?.data) writeFileSync(process.env.CAPTURE, Buffer.from(c.result.data, "base64")); }
+const etat = await evalue(`(() => { const v = document.querySelector("[data-media-player] video"), q = v?.getVideoPlaybackQuality(); const b = v?.buffered; return { perdues: q?.droppedVideoFrames, vues: q?.totalVideoFrames, natif: !!b?.length && b.end(b.length - 1) - v.currentTime > 600 }; })()`);
 const s = (x) => (x ? (x / 1000).toFixed(1) + " s" : "—");
 console.log(`${lecteur} (page sur ${e.actif}) : lecture ${s(e.lecture)}, decodeur cache ${s(e.cree)} (${e.avance ?? "?"} s d'avance), images ${s(e.pret)}` +
-  (e.pret && e.lecture ? ` soit ${((e.pret - e.lecture) / 1000).toFixed(1)} s apres le lancement` : "") + `, ${e.nPret ?? 0}/${e.nCh ?? "?"} chapitres, coupures ${e.attentes}${e.quand ? ` (a ${e.quand.join(" ; a ")})` : ""}, barre ${e.barre}`);
+  (e.pret && e.lecture ? ` soit ${((e.pret - e.lecture) / 1000).toFixed(1)} s apres le lancement` : "") + `, ${e.nPret ?? 0}/${e.nCh ?? "?"} chapitres, coupures ${e.attentes}${e.quand ? ` (a ${e.quand.join(" ; a ")})` : ""}, images perdues ${etat?.perdues}/${etat?.vues}, blocages apres le lancement ${(e.longues || []).length} (${(e.longues || []).reduce((a, x) => a + x[1], 0)} ms, dont ${(e.longues || []).filter((x) => e.cree && x[0] >= e.cree && x[0] <= (e.pret || Infinity)).reduce((a, x) => a + x[1], 0)} pendant les images), ${etat?.natif ? "AniZone (natif)" : "hls.js"}`);
 console.log(JSON.stringify(menu));
 await fin(e.pret ? 0 : 2);

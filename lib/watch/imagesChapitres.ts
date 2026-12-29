@@ -1,46 +1,88 @@
 /**
  * Une image par chapitre, prise dans la video, pour le menu Chapitres des lecteurs qui
- * n'ont pas de planche (tous sauf AniZone, cf. StoryboardLayout). Luc, 29/12/2026.
+ * n'ont pas de planche (tous sauf AniZone, cf. StoryboardLayout). Luc, 29 et 30/12/2026.
  *
- *   - LA LECTURE PASSE AVANT. Rien ne part tant que la video n'a pas RESERVE_S d'avance,
- *     et on attend encore entre deux images si elle en perd.
- *   - LE DEBUT DU MORCEAU SEULEMENT. Un morceau de video pese 4 a 10 Mo pour 10 s ; pris en
- *     entier (premiere version), il disputait le debit a la lecture : 10 a 32 s d'attente,
- *     et rien du tout sur Frembed. On coupe le telechargement des que l'image y est. La
- *     liste des morceaux est celle que le lecteur a deja : aucune requete de plus.
+ *   - LA LECTURE PASSE AVANT TOUT. Rien ne part tant que la video n'a pas RESERVE_S
+ *     d'avance ; tout telechargement en cours est coupe si elle descend sous PLANCHER_S ou
+ *     si elle attend ; un seul decodage a la fois, au repos du navigateur.
+ *   - PEU D'OCTETS. La plus petite qualite nette que le lecteur connait, et seulement le
+ *     debut du morceau, jusqu'a l'image voulue. Un morceau 1080p entier pese 4 a 10 Mo : pris
+ *     en entier (premiere version), il disputait le debit a la lecture.
+ *   - L'IMAGE EXACTE. On regarde les images autour du debut et on garde la premiere du
+ *     nouveau plan (choisitImage), pas une image a un instant fixe.
  *   - TOUTES LES IMAGES OU AUCUNE. Une qui manque, et le menu reste en texte : jamais de
  *     case vide, jamais d'images qui arrivent une a une.
+ *   - GARDEES SUR L'APPAREIL (Cache API) : rouvrir un episode ne redemande rien.
  */
 import { loadHlsLibrary } from "@/lib/watch/playerCode";
 
 const RESERVE_S = 10;
-const RESERVE_ENTRE_S = 6;
-const IMAGE_MS = 4000;
+const PLANCHER_S = 5;
+const DECODE_MS = 3000;
 const RESEAU_MS = 15_000;
 /* Un hote repond parfois tres lentement a froid (Megaplay) : une image ratee est redemandee
-   apres une pause, deux fois, avant de laisser le menu en texte. */
-const REPRISES_MS = [3000, 8000];
-/* 2 s apres le debut : a 1 s, on voyait encore la derniere image du chapitre d'avant (Black
-   Torch ep. 5). Un generique s'ouvre souvent sur du noir : on avance jusqu'a une image claire. */
-const ESSAIS_S = [2, 3.5, 5.5];
-const NOIR = 14;
+   apres une pause, deux fois, avec plus de donnees, avant de laisser le menu en texte. */
+const REPRISES = [
+  { pause: 0, part: 1 },
+  { pause: 3000, part: 3 },
+  { pause: 8000, part: Infinity },
+];
+const PARALLELES = 3;
+const LIGNES_MIN = 360;
 const LARGEUR = 320;
-const GARDEES = 40;
 
-/** Images deja prises, par video et par instant : changer de lecteur et revenir ne coute rien. */
-const IMAGES = new Map<string, string>();
-const cleImage = (src: string, t: number) => `${src}|${Math.round(t)}`;
+/** Ce qu'on regarde autour du debut d'un chapitre. */
+const AVANT_S = 0.4;
+const APRES_S = 1.8;
+/** Tout est noir ou blanc (carton, long fondu) : on regarde plus loin, et on garde ce qu'il y a. */
+const APRES_LOIN_S = 6;
+const VITESSE = 4;
 
-function range(cle: string, url: string) {
-  IMAGES.set(cle, url);
-  while (IMAGES.size > GARDEES) {
-    const [vieille, u] = IMAGES.entries().next().value as [string, string];
-    IMAGES.delete(vieille);
-    URL.revokeObjectURL(u);
+const dors = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/* ── Les images gardees ──────────────────────────────────────────────────── */
+
+const MAGASIN = "as-chapitres-1";
+const GARDEES = 240; // 60 episodes
+const MEMOIRE = new Map<string, string>();
+const adresse = (cle: string, t: number) => `/__as/chapitres/${encodeURIComponent(cle)}/${Math.round(t * 10)}`;
+
+function enMemoire(a: string, b: Blob): string {
+  const u = URL.createObjectURL(b);
+  MEMOIRE.set(a, u);
+  while (MEMOIRE.size > 40) {
+    const [vieille, url] = MEMOIRE.entries().next().value as [string, string];
+    MEMOIRE.delete(vieille);
+    URL.revokeObjectURL(url);
+  }
+  return u;
+}
+
+async function relis(adresses: string[]): Promise<void> {
+  if (adresses.every((a) => MEMOIRE.has(a))) return;
+  try {
+    const c = await caches.open(MAGASIN);
+    await Promise.all(adresses.map(async (a) => {
+      const r = MEMOIRE.has(a) ? null : await c.match(a);
+      if (r) enMemoire(a, await r.blob());
+    }));
+  } catch {
+    /* stockage refuse : on les reprendra dans la video */
   }
 }
 
-const dors = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+async function garde(images: Map<string, Blob>): Promise<void> {
+  try {
+    const c = await caches.open(MAGASIN);
+    for (const [a, b] of images) await c.put(a, new Response(b));
+    const cles = await c.keys();
+    for (const k of cles.slice(0, Math.max(0, cles.length - GARDEES))) await c.delete(k);
+  } catch {
+    /* plein ou refuse : la memoire de l'onglet suffit */
+  }
+}
+
+/* ── Menager la lecture ──────────────────────────────────────────────────── */
 
 /** Secondes deja chargees devant la lecture ; Infinity si la fin est chargee. */
 function avance(v: HTMLVideoElement): number {
@@ -52,62 +94,172 @@ function avance(v: HTMLVideoElement): number {
   return 0;
 }
 
-async function attendReserve(lecture: () => HTMLVideoElement | null, s: number, signal: AbortSignal) {
-  while (!signal.aborted) {
-    const v = lecture();
-    if (v && !v.seeking && avance(v) >= s) return;
-    await dors(400);
-  }
+const aLAise = (v: HTMLVideoElement | null, s: number) =>
+  !!v && !v.seeking && avance(v) >= s && (v.paused || v.readyState >= 3);
+
+async function attendReserve(lecture: () => HTMLVideoElement | null, signal: AbortSignal) {
+  while (!signal.aborted && !aLAise(lecture(), RESERVE_S)) await dors(250);
 }
 
-/** Place la video cachee sur `t` et attend que l'image soit la. */
-async function place(v: HTMLVideoElement, t: number, signal: AbortSignal): Promise<boolean> {
-  v.currentTime = t;
-  const fin = Date.now() + IMAGE_MS;
-  let vu = 0;
-  while (!signal.aborted && !v.error && Date.now() < fin) {
-    await dors(60);
-    // `readyState` dit « decodable », pas « peinte » : un tour de plus.
-    if (v.readyState >= 2 && !v.seeking && v.videoWidth && Math.abs(v.currentTime - t) < 1 && vu++) return true;
-  }
-  return false;
-}
-
-function dessine(v: HTMLVideoElement): { toile: HTMLCanvasElement; lumiere: number } | null {
+/** Fait `f`, et le coupe des que la lecture n'est plus a l'aise. */
+async function sousGarde<T>(
+  lecture: () => HTMLVideoElement | null, signal: AbortSignal, f: (s: AbortSignal) => Promise<T | null>,
+): Promise<{ r: T | null; coupe: boolean }> {
+  const arret = new AbortController();
+  const stop = () => arret.abort();
+  signal.addEventListener("abort", stop);
+  let coupe = false;
+  const veille = setInterval(() => {
+    if (aLAise(lecture(), PLANCHER_S)) return;
+    coupe = true;
+    stop();
+  }, 200);
   try {
-    const toile = document.createElement("canvas");
-    toile.width = LARGEUR;
-    toile.height = Math.round((LARGEUR * v.videoHeight) / v.videoWidth);
-    const c = toile.getContext("2d", { willReadFrequently: true })!;
-    c.imageSmoothingQuality = "high";
-    c.drawImage(v, 0, 0, toile.width, toile.height);
-    const d = c.getImageData(0, 0, toile.width, toile.height).data;
-    let somme = 0, n = 0;
-    for (let i = 0; i < d.length; i += 4 * 37, n++) somme += d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722;
-    return { toile, lumiere: somme / n };
-  } catch {
-    return null; // pixels interdits de lecture
+    return { r: await f(arret.signal), coupe };
+  } finally {
+    clearInterval(veille);
+    signal.removeEventListener("abort", stop);
   }
 }
 
-type Morceau = {
-  url: string; start: number; duration: number; sn: number | "initSegment"; encrypted?: boolean;
+const repos = () =>
+  new Promise<void>((r) => {
+    const w = window as any;
+    if (w.requestIdleCallback) w.requestIdleCallback(() => r(), { timeout: 600 });
+    else setTimeout(r, 30);
+  });
+
+/* Un seul decodage a la fois : deux, en plus de la lecture, l'ont fait sauter sur une machine
+   sans carte graphique, avec 28 s d'avance chargees (30/12/2026). */
+let decodage: Promise<unknown> = Promise.resolve();
+function chacunSonTour<T>(f: () => Promise<T>): Promise<T> {
+  const tour = decodage.then(f, f);
+  decodage = tour.catch(() => {});
+  return tour;
+}
+
+/* ── Ou est l'image ──────────────────────────────────────────────────────── */
+
+export type Morceau = {
+  url: string; start: number; duration: number; encrypted?: boolean;
   byteRangeStartOffset?: number; byteRangeEndOffset?: number;
   decryptdata?: { method: string; uri: string; iv: Uint8Array | null } | null;
   initSegment?: Morceau | null;
 };
+/** `leger` : petite qualite, on peut en preparer une pendant qu'une autre se decode. */
+type Video = { liste: Morceau[]; debit: number; leger: boolean };
 
-/** Les morceaux de l'episode, tels que le lecteur (hls.js) les connait deja. */
-function morceaux(hls: any): { liste: Morceau[]; debit: number } | null {
-  const n = [hls?.currentLevel, hls?.loadLevel].find((i) => i >= 0 && hls.levels?.[i]?.details);
-  const niveau = n == null ? null : hls.levels[n];
-  const liste = niveau?.details?.fragments as Morceau[] | undefined;
-  if (!liste?.length) return null;
-  // Le debit reel des morceaux deja charges ; a defaut celui de la liste, a defaut 8 Mbit/s.
-  const lus = (liste as any[]).filter((f) => f.stats?.total > 0 && f.duration);
-  const reel = lus.reduce((s, f) => s + f.stats.total, 0) / (lus.reduce((s, f) => s + f.duration, 0) || 1);
-  return { liste, debit: Math.max(reel, (niveau.bitrate || 0) / 8) || 1e6 };
+/**
+ * Les morceaux de l'episode dans la plus petite qualite nette. Celle de la lecture est deja
+ * connue du lecteur (hls.js) ; une autre coute une petite liste, lue une fois.
+ */
+async function morceaux(Hls: any, hls: any, signal: AbortSignal): Promise<Video | null> {
+  const niveaux: any[] = hls?.levels ?? [];
+  const actuel = [hls?.currentLevel, hls?.loadLevel].find((i) => i >= 0 && niveaux[i]?.details);
+  if (actuel == null) return null;
+  const debitDe = (n: any) => {
+    const lus = (n.details?.fragments ?? []).filter((f: any) => f.stats?.total > 0 && f.duration);
+    const reel = lus.reduce((s: number, f: any) => s + f.stats.total, 0) / (lus.reduce((s: number, f: any) => s + f.duration, 0) || 1);
+    return Math.max(reel, (n.bitrate || 0) / 8) || 1e6;
+  };
+  const ici = niveaux[actuel];
+  const petit = niveaux
+    .filter((n) => n.height >= LIGNES_MIN && n.height < ici.height && n.bitrate)
+    .sort((a, b) => a.height - b.height || a.bitrate - b.bitrate)[0];
+  const url = petit && (petit.uri || [petit.url].flat()[0]);
+  if (petit?.details) return { liste: petit.details.fragments, debit: debitDe(petit), leger: true };
+  if (url) {
+    const lecteur = new Hls({ autoStartLoad: false, enableWorker: false });
+    try {
+      const details = await new Promise<any>((r) => {
+        lecteur.on(Hls.Events.LEVEL_LOADED, (_: unknown, d: any) => r(d.details));
+        lecteur.on(Hls.Events.ERROR, (_: unknown, d: any) => d?.fatal && r(null));
+        signal.addEventListener("abort", () => r(null));
+        setTimeout(() => r(null), 5000);
+        lecteur.loadSource(url);
+      });
+      if (details?.fragments?.length) return { liste: details.fragments, debit: petit.bitrate / 8, leger: true };
+    } finally {
+      lecteur.destroy();
+    }
+  }
+  return { liste: ici.details.fragments, debit: debitDe(ici), leger: ici.height > 0 && ici.height <= 576 };
 }
+
+/** Le morceau ou regarder, et la fenetre a y regarder (en secondes depuis son debut). */
+export function vise(liste: Morceau[], debut: number, fin: number, apres = APRES_S, leger = false): { m: Morceau; de: number; a: number; debut: number } | null {
+  let i = liste.findIndex((f) => debut >= f.start && debut < f.start + f.duration);
+  if (i < 0) return null;
+  // Le morceau suivant commence tout de suite : son debut suffit, sans lire celui-ci en entier.
+  // En petite qualite ce serait une economie de rien : on veut l'image exacte.
+  const suivant = liste[i + 1];
+  if (suivant && debut - liste[i].start > 1 && suivant.start - debut <= (leger ? 0.3 : 1.5) && suivant.start < fin - 1) i++;
+  const m = liste[i];
+  const la = debut - m.start;
+  const de = Math.max(0, la - AVANT_S);
+  const a = Math.min(m.duration - 0.05, Math.max(la, 0) + apres, fin - m.start - 0.1);
+  return { m, de, a: Math.max(a, de + 0.1), debut: la };
+}
+
+/* ── Laquelle garder ─────────────────────────────────────────────────────── */
+
+/** Une image vue : son instant, et sa miniature en gris. */
+export type Vue = { t: number; gris: ArrayLike<number> };
+
+const ecart = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+  return s / a.length;
+};
+/** Ce qui se voit dans l'image : presque nul sur du noir, du blanc, un fondu. */
+const relief = (g: ArrayLike<number>) => {
+  let m = 0, v = 0;
+  for (let i = 0; i < g.length; i++) m += g[i];
+  m /= g.length;
+  for (let i = 0; i < g.length; i++) v += (g[i] - m) ** 2;
+  return Math.sqrt(v / g.length);
+};
+const COUPE = 16;
+const VISIBLE = 6;
+
+/**
+ * La premiere image du chapitre : celle qui suit le changement de plan le plus proche de son
+ * debut (a 0,4 s avant et 1 s apres), une fois un eventuel fondu termine. Rend l'indice, ou
+ * -1 si tout est vide.
+ */
+export function choisitImage(vues: Vue[], debut: number): number {
+  if (!vues.length) return -1;
+  const sauts = vues.map((v, i) => (i ? ecart(v.gris, vues[i - 1].gris) : 0));
+  const coupes = sauts.flatMap((s, i) => (s >= COUPE ? [i] : []));
+  const pres = coupes
+    .filter((i) => vues[i].t >= debut - AVANT_S && vues[i].t <= debut + 1)
+    .sort((a, b) => Math.abs(vues[a].t - debut) - Math.abs(vues[b].t - debut))[0];
+  const depart = pres ?? Math.max(0, vues.findIndex((v) => v.t >= debut));
+  // Le plan ou l'on est, jusqu'au changement suivant ; vide (noir, blanc), on passe au suivant.
+  for (let de = depart; de < vues.length; ) {
+    const suivante = coupes.find((i) => i > de) ?? vues.length;
+    const reliefs = vues.slice(de, suivante).map((v) => relief(v.gris));
+    const plein = Math.max(...reliefs);
+    if (plein >= VISIBLE) return de + reliefs.findIndex((r) => r >= plein * 0.8);
+    de = suivante;
+  }
+  return -1;
+}
+
+/** A-t-on vu assez pour que la suite ne change plus le choix ? Le reste n'est pas decode. */
+export function assezVu(vues: Vue[], debut: number): boolean {
+  const t = vues[vues.length - 1]?.t ?? -1;
+  if (t < debut + 0.45) return false;
+  const i = choisitImage(vues, debut);
+  if (i < 0 || t < vues[i].t + 0.4) return false;
+  // Une coupe a plus de 0,45 s du debut ne compte que s'il n'y en a pas de plus proche.
+  const nette = i > 0 && Math.abs(vues[i].t - debut) <= 0.45 && ecart(vues[i].gris, vues[i - 1].gris) >= COUPE;
+  return nette || t >= debut + 1.05;
+}
+
+/* ── La prendre ──────────────────────────────────────────────────────────── */
+
+const ENTETES = new Map<string, Promise<Blob | null>>();
 
 /** Les `octets` premiers octets d'un morceau (tout, si `octets` vaut Infinity). */
 async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blob | null> {
@@ -120,8 +272,9 @@ async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blo
     const r = await fetch(m.url, {
       signal: coupe.signal,
       credentials: "omit",
+      priority: "low",
       ...(a ? { headers: { Range: `bytes=${de || 0}-${a - 1}` } } : null),
-    });
+    } as RequestInit);
     if (!r.ok || !r.body) return null;
     const lecteur = r.body.getReader();
     const parts: BlobPart[] = [];
@@ -142,32 +295,47 @@ async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blo
   }
 }
 
-/* Un seul decodage a la fois : deux, en plus de la lecture, l'ont fait sauter sur une machine
-   sans carte graphique, avec 28 s d'avance chargees (30/12/2026). */
-let decodage: Promise<unknown> = Promise.resolve();
-function chacunSonTour<T>(f: () => Promise<T>): Promise<T> {
-  const tour = decodage.then(f, f);
-  decodage = tour.catch(() => {});
-  return tour;
+/** L'en-tete commun aux morceaux (fMP4), lu une fois. */
+function entete(m: Morceau, signal: AbortSignal): Promise<Blob | null> {
+  const cle = `${m.url}|${m.byteRangeStartOffset ?? 0}`;
+  let p = ENTETES.get(cle);
+  if (!p) {
+    p = lis(m, Infinity, signal).then((b) => (b || ENTETES.delete(cle), b));
+    if (ENTETES.size > 8) ENTETES.clear();
+    ENTETES.set(cle, p);
+  }
+  return p;
 }
 
-/** L'image a `t` secondes du debut du morceau `m`, lu par une video cachee. */
-async function imageDe(Hls: any, m: Morceau, t: number, debit: number, signal: AbortSignal) {
+type Vise = NonNullable<ReturnType<typeof vise>>;
+
+/** "vide" : rien a voir dans ces images-la ; "court" : le debut du morceau ne se lit pas seul. */
+type Prise = Blob | "vide" | "court" | null;
+
+async function prend(Hls: any, w: Worker, o: Vise, video: Video, part: number, faute: boolean, signal: AbortSignal): Promise<Prise> {
+  const { m } = o;
   // Chiffre : un morceau coupe ne se dechiffre pas.
   const chiffre = !!m.encrypted && m.decryptdata?.method === "AES-128";
   if (m.encrypted && !chiffre) return null;
   const [corps, tete] = await Promise.all([
-    lis(m, chiffre ? Infinity : Math.max(600_000, debit * (t + 0.7)), signal),
-    m.initSegment?.url ? lis(m.initSegment, Infinity, signal) : null,
+    lis(m, chiffre ? Infinity : part * Math.max(250_000, 1.2 * video.debit * (o.a + 0.5)), signal),
+    m.initSegment?.url ? entete(m.initSegment, signal) : null,
   ]);
   if (!corps || (m.initSegment?.url && !tete)) return null;
-  return chacunSonTour(() => (signal.aborted ? Promise.resolve(null) : decode(Hls, m, t, corps, tete, chiffre, signal)));
+  const f = async (tour: <T>(g: () => Promise<T>) => Promise<T>) => {
+    await repos();
+    return signal.aborted ? null : decode(Hls, w, o, corps, tete, chiffre, faute, signal, tour);
+  };
+  // Petite qualite : la video se prepare pendant que la precedente se decode.
+  return video.leger ? f(chacunSonTour) : chacunSonTour(() => f((g) => g()));
 }
 
-async function decode(Hls: any, m: Morceau, t: number, corps: Blob, tete: Blob | null, chiffre: boolean, signal: AbortSignal) {
+async function decode(Hls: any, w: Worker, o: Vise, corps: Blob, tete: Blob | null, chiffre: boolean, faute: boolean, signal: AbortSignal,
+  tour: <T>(g: () => Promise<T>) => Promise<T>): Promise<Prise> {
+  const { m, de, a } = o;
   const urls: string[] = [];
   const url = (b: Blob) => (urls.push(URL.createObjectURL(b)), urls[urls.length - 1]);
-  const iv = m.decryptdata?.iv && Array.from(m.decryptdata.iv, (o) => o.toString(16).padStart(2, "0")).join("");
+  const iv = m.decryptdata?.iv && Array.from(m.decryptdata.iv, (x) => x.toString(16).padStart(2, "0")).join("");
   const liste = [
     "#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-PLAYLIST-TYPE:VOD", `#EXT-X-TARGETDURATION:${Math.ceil(m.duration)}`,
     ...(chiffre ? [`#EXT-X-KEY:METHOD=AES-128,URI="${m.decryptdata!.uri}"${iv ? `,IV=0x${iv}` : ""}`] : []),
@@ -178,32 +346,126 @@ async function decode(Hls: any, m: Morceau, t: number, corps: Blob, tete: Blob |
   v.muted = true;
   v.playsInline = true;
   v.preload = "auto";
-  const hls = new Hls({ startPosition: t, renderTextTracksNatively: false, enableWorker: false });
+  const depart = Math.max(0.1, de);
+  const hls = new Hls({ startPosition: depart, renderTextTracksNatively: false });
   try {
     hls.loadSource(url(new Blob([liste], { type: "application/vnd.apple.mpegurl" })));
     hls.attachMedia(v);
-    return (await place(v, t, signal)) ? dessine(v) : null;
+    // L'atelier ne garde que les images d'un chapitre : choisir et compresser font partie du tour.
+    return await tour(async () => {
+      const vues = await regarde(v, w, depart, a, o.debut, signal);
+      if (signal.aborted) return null;
+      if (!vues.length) return "court";
+      let i = choisitImage(vues, o.debut);
+      if (i < 0 && !faute) return "vide";
+      if (i < 0) i = vues.length - 1;
+      return compresse(w, i);
+    });
+  } catch {
+    return null; // video illisible
   } finally {
+    v.pause();
     hls.destroy();
     for (const u of urls) URL.revokeObjectURL(u);
   }
 }
 
-/** Ou prendre l'image d'un chapitre : le morceau, et l'instant dans ce morceau. */
-export function vise(liste: Morceau[], debut: number, plus: number, fin: number): { m: Morceau; t: number } | null {
-  const t = Math.min(debut + plus, fin - 0.3);
-  const i = liste.findIndex((f) => t >= f.start && t < f.start + f.duration);
-  if (i < 0) return null;
-  const dans = t - liste[i].start;
-  // L'image est loin dans son morceau et le suivant commence tout de suite : son debut suffit.
-  const suivant = liste[i + 1];
-  if (dans > 3 && suivant && suivant.start <= debut + plus + 4 && suivant.start < fin - 1) return { m: suivant, t: 0.2 };
-  return { m: liste[i], t: Math.max(0.2, dans) };
+const GL = 32, GH = 18;
+
+/**
+ * L'atelier : reduire une image 1080p, la lire et la compresser prenait 50 a 115 ms d'affilee
+ * sur le fil de la page (30/12/2026). Tout se fait donc dans un fil a part ; la page ne fait
+ * que lui passer les images de la video cachee, sans les copier.
+ */
+const ATELIER = `
+let toiles = [];
+const mini = new OffscreenCanvas(${GL}, ${GH});
+const g = mini.getContext("2d", { willReadFrequently: true });
+onmessage = async ({ data: m }) => {
+  if (m.vide) { toiles = []; return; }
+  if (m.garde != null) {
+    const b = toiles[m.garde] ? await toiles[m.garde].convertToBlob({ type: "image/jpeg", quality: 0.86 }) : null;
+    toiles = [];
+    postMessage({ image: b });
+    return;
+  }
+  try {
+    const f = m.image, t = new OffscreenCanvas(m.l, m.h), c = t.getContext("2d");
+    c.imageSmoothingQuality = "high";
+    c.drawImage(f, 0, 0, m.l, m.h);
+    f.close();
+    g.drawImage(t, 0, 0, ${GL}, ${GH});
+    const d = g.getImageData(0, 0, ${GL}, ${GH}).data, gris = new Uint8Array(${GL * GH});
+    for (let i = 0; i < gris.length; i++) gris[i] = d[i * 4] * 0.2126 + d[i * 4 + 1] * 0.7152 + d[i * 4 + 2] * 0.0722;
+    toiles.push(t);
+    postMessage({ t: m.t, gris });
+  } catch { postMessage({ t: m.t, gris: null }); }
+};`;
+
+type Atelier = { w: Worker; ferme: () => void };
+function ouvreAtelier(): Atelier | null {
+  // Sans ces deux outils (vieux navigateurs), pas d'images : jamais sur le fil de la page.
+  if (typeof OffscreenCanvas === "undefined" || typeof (window as any).VideoFrame === "undefined") return null;
+  try {
+    const u = URL.createObjectURL(new Blob([ATELIER], { type: "text/javascript" }));
+    const w = new Worker(u);
+    return { w, ferme: () => (w.terminate(), URL.revokeObjectURL(u)) };
+  } catch {
+    return null;
+  }
 }
+
+/** Joue la video cachee de `de` a `a`, en accelere, et rend les images vues. Un saut par
+    image relirait chaque fois depuis l'image cle : bien plus cher. */
+async function regarde(v: HTMLVideoElement, w: Worker, de: number, a: number, debut: number, signal: AbortSignal): Promise<Vue[]> {
+  const vues: Vue[] = [];
+  let enRoute = 0, illisible = false;
+  w.postMessage({ vide: true });
+  w.onmessage = ({ data }) => {
+    enRoute--;
+    if (data.gris) vues.push(data);
+    else illisible = true; // pixels interdits de lecture
+  };
+  const limite = performance.now() + DECODE_MS;
+  let lance = false, vuA = 0, dernier = -1;
+  while (!signal.aborted && !v.error && !illisible && performance.now() < limite) {
+    if (v.readyState >= 2 && !v.seeking && v.videoWidth && Math.abs(v.currentTime - de) < a - de + 1) {
+      const t = v.currentTime;
+      // Jamais plus de deux images en attente : l'atelier donne le rythme.
+      if ((dernier < 0 || t - dernier >= 0.06) && enRoute < 2) {
+        const image = new (window as any).VideoFrame(v, { timestamp: Math.round(t * 1e6) });
+        enRoute++;
+        w.postMessage({ image, t, l: LARGEUR, h: Math.round((LARGEUR * v.videoHeight) / v.videoWidth) }, [image]);
+        dernier = t;
+        vuA = performance.now();
+      }
+      if (t >= a || v.ended || assezVu(vues, debut)) break;
+      if (!lance) {
+        lance = true;
+        v.playbackRate = VITESSE;
+        void v.play().catch(() => {});
+      }
+    }
+    // Le morceau est coupe : la video cachee s'arrete a la derniere image recue.
+    if (lance && performance.now() - vuA > 400) break;
+    await dors(12);
+  }
+  v.pause();
+  while (enRoute > 0 && !signal.aborted && performance.now() < limite) await dors(8);
+  return illisible ? [] : vues;
+}
+
+const compresse = (w: Worker, i: number) =>
+  new Promise<Blob | null>((r) => {
+    w.onmessage = ({ data }) => "image" in data && r(data.image);
+    setTimeout(() => r(null), 2000);
+    w.postMessage({ garde: i });
+  });
 
 /** Les images des chapitres qui commencent a `debuts`, dans l'ordre, ou null s'il en manque une. */
 export async function imagesChapitres(o: {
-  src: string;
+  /** Anime, episode et lecteur : ce qui distingue une video d'une autre. */
+  cle: string;
   debuts: number[];
   duree: number;
   /** La video regardee, et son moteur hls.js : c'est elle qu'on menage. */
@@ -211,51 +473,64 @@ export async function imagesChapitres(o: {
   moteur: () => any;
   signal: AbortSignal;
 }): Promise<string[] | null> {
-  const { src, debuts, duree, signal } = o;
-  const manquent = debuts.filter((t) => !IMAGES.has(cleImage(src, t)));
+  const { debuts, duree, lecture, signal } = o;
+  const ou = debuts.map((t) => adresse(o.cle, t));
+  await relis(ou);
+  const manquent = debuts.filter((_, i) => !MEMOIRE.has(ou[i]));
   if (manquent.length) {
-    await attendReserve(o.lecture, RESERVE_S, signal);
+    await attendReserve(lecture, signal);
     const m: any = signal.aborted ? null : await loadHlsLibrary().catch(() => null);
     const Hls = m?.default || m;
     if (!Hls?.isSupported?.()) return null;
-    const prend = async (debut: number): Promise<boolean> => {
+    const video = await morceaux(Hls, o.moteur(), signal);
+    if (!video || signal.aborted) return null;
+    const atelier = ouvreAtelier();
+    if (!atelier) return null;
+    const prises = new Map<string, Blob>();
+    let perdues = lecture()?.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0;
+    const une = async (debut: number): Promise<boolean> => {
       const fin = debuts.find((t) => t > debut) ?? duree;
-      let meilleure: { toile: HTMLCanvasElement; lumiere: number } | null = null;
-      for (const [i, plus] of ESSAIS_S.entries()) {
-        if (i && debut + plus > fin - 0.5) break;
-        await attendReserve(o.lecture, RESERVE_ENTRE_S, signal);
-        const video = signal.aborted ? null : morceaux(o.moteur());
-        const ou = video && vise(video.liste, debut, plus, fin);
-        if (!ou) break;
-        const image = await imageDe(Hls, ou.m, ou.t, video.debit, signal);
-        if (image && (!meilleure || image.lumiere > meilleure.lumiere)) meilleure = image;
-        // Image claire, ou rien recu (repris plus tard, cf. REPRISES_MS).
-        if (!image || image.lumiere > NOIR) break;
-      }
-      if (!meilleure || signal.aborted) return false;
-      const blob = await new Promise<Blob | null>((r) => meilleure!.toile.toBlob(r, "image/jpeg", 0.85));
-      if (!blob) return false;
-      range(cleImage(src, debut), URL.createObjectURL(blob));
-      return true;
-    };
-    const insiste = async (debut: number) => {
-      if (await prend(debut)) return true;
-      for (const pause of REPRISES_MS) {
-        await dors(pause);
-        if (signal.aborted) return false;
-        if (await prend(debut)) return true;
+      let la = vise(video.liste, debut, fin, APRES_S, video.leger);
+      if (!la) return false;
+      let faute = false, entier = false;
+      for (let essai = 0, coupes = 0; essai < REPRISES.length && !signal.aborted; ) {
+        await dors(REPRISES[essai].pause);
+        await attendReserve(lecture, signal);
+        const { r, coupe } = await sousGarde(lecture, signal, (s) => prend(Hls, atelier.w, la!, video, entier ? Infinity : REPRISES[essai].part, faute, s));
+        // La lecture saute des images : on la laisse respirer.
+        const n = lecture()?.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0;
+        if (n - perdues > 5) await dors(5000);
+        perdues = n;
+        if (r === "court" && !entier) {
+          entier = true;
+          continue;
+        }
+        if (r === "vide") {
+          la = vise(video.liste, debut, fin, APRES_LOIN_S, video.leger) ?? la;
+          faute = true;
+          continue;
+        }
+        if (r && r !== "court") {
+          const a = adresse(o.cle, debut);
+          prises.set(a, r);
+          enMemoire(a, r);
+          return true;
+        }
+        // Coupe pour laisser passer la lecture : ce n'est pas un essai rate.
+        if (!coupe || ++coupes > 5) essai++;
       }
       return false;
     };
-    // Deux a la fois ; si l'une manque pour de bon on s'arrete, il n'y aura pas d'images.
+    // Si l'une manque pour de bon on s'arrete : il n'y aura pas d'images.
     let rate = false;
     const file = [...manquent];
     const suite = async () => {
-      for (let t = file.shift(); t != null && !rate; t = file.shift()) if (!(await insiste(t))) rate = true;
+      for (let t = file.shift(); t != null && !rate; t = file.shift()) if (!(await une(t))) rate = true;
     };
-    await Promise.all([suite(), suite()]);
-    if (rate) return null;
+    await Promise.all(Array.from({ length: PARALLELES }, suite)).finally(atelier.ferme);
+    if (rate || signal.aborted) return null;
+    void garde(prises);
   }
-  const urls = debuts.map((t) => IMAGES.get(cleImage(src, t)));
+  const urls = ou.map((a) => MEMOIRE.get(a));
   return !signal.aborted && urls.every(Boolean) ? (urls as string[]) : null;
 }

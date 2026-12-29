@@ -2,20 +2,13 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { DefaultVideoLayout } from "@vidstack/react/player/layouts/default";
 import { decoupe, type Segment } from "@/lib/watch/chapitres";
 import { imagesChapitres } from "@/lib/watch/imagesChapitres";
+import { hms, indexPlanche, type Storyboard } from "@/lib/watch/planche";
 import { saveData } from "@/lib/fiche/store";
 
-/** Planche de vignettes fournie par l'hote (anizone) : une image, des cases
- *  de `width`×`height` rangees ligne par ligne, une case toutes `interval` s. */
-export type Storyboard = {
-  sprite: string;
-  interval: number;
-  width: number;
-  height: number;
-};
-
-/** De quoi prendre une image par chapitre dans la video, quand l'hote n'a pas de planche. */
+/** Les chapitres de l'episode, et de quoi prendre leurs images dans la video. */
 export type SourceChapitres = {
-  src: string;
+  /** Anime, episode et lecteur ; null : ne rien prendre dans la video (planche, iPhone). */
+  cle: string | null;
   segments: Segment[];
   duree: number;
   joueur: HTMLElement | null;
@@ -23,32 +16,20 @@ export type SourceChapitres = {
   moteur: () => any;
 };
 
-const hms = (t: number) => {
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = t % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${s
-    .toFixed(3)
-    .padStart(6, "0")}`;
-};
-
 const MENU_OUVERT = ".vds-chapters-menu[data-open], .vds-chapters-menu-items[data-open]";
 
 /** Les images des chapitres en index VTT, une fois TOUTES pretes et le menu ferme. */
-function useImagesChapitres(c?: SourceChapitres): string | undefined {
+function useImagesChapitres(c: SourceChapitres | undefined, debuts: number[], duree: number): string | undefined {
   const [vtt, setVtt] = useState<string | undefined>();
-  // A la seconde, comme la piste des chapitres : hls.js retouche la duree en cours de route.
-  const duree = c && Number.isFinite(c.duree) ? Math.round(c.duree) : 0;
-  const debuts = c && duree ? (decoupe(c.segments, duree) ?? []).map((s) => s.start) : [];
   const cle = debuts.join(",");
   useEffect(() => {
     setVtt(undefined);
-    if (!c?.src || !c.joueur || !cle || saveData()) return;
-    const { src, joueur, moteur } = c;
+    if (!c?.cle || !c.joueur || !cle || saveData()) return;
+    const { joueur, moteur } = c;
     const arret = new AbortController();
     let url: string | undefined;
     void imagesChapitres({
-      src, debuts, duree, moteur, signal: arret.signal,
+      cle: c.cle, debuts, duree, moteur, signal: arret.signal,
       lecture: () => joueur.querySelector("video"),
     }).then(async (images) => {
       // Menu deja ouvert : il garde sa forme, les images seront la a la prochaine ouverture.
@@ -64,7 +45,7 @@ function useImagesChapitres(c?: SourceChapitres): string | undefined {
       if (url) URL.revokeObjectURL(url);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c?.src, c?.joueur, cle]);
+  }, [c?.cle, c?.joueur, cle]);
   return vtt;
 }
 
@@ -78,9 +59,12 @@ function useImagesChapitres(c?: SourceChapitres): string | undefined {
  * REFAIT ici. Le nombre de colonnes varie d'un episode a l'autre (16 ou 60
  * mesures), on le lit donc dans la largeur de l'image.
  *
- * L'image (~1 Mo) ne se charge qu'au premier survol du lecteur : qui regarde
- * sans toucher la barre ne la paie pas.
+ * L'image (0,75 a 1 Mo) se charge au premier survol du lecteur, ou d'elle-meme apres
+ * CALME_S de lecture sans accroc, en priorite basse, pour que le menu Chapitres ait ses
+ * images d'office (Luc, 30/12/2026). L'avance du flux n'est pas lisible ici (lecteur HLS du
+ * navigateur, `buffered` couvre tout l'episode) : on compte donc du temps reellement joue.
  */
+const CALME_S = 5;
 export default function StoryboardLayout({
   storyboard,
   chapitres,
@@ -89,7 +73,12 @@ export default function StoryboardLayout({
   const [armed, setArmed] = useState(false);
   const [vtt, setVtt] = useState<string | undefined>();
 
-  const images = useImagesChapitres(storyboard ? undefined : chapitres);
+  // A la seconde, comme la piste des chapitres : hls.js retouche la duree en cours de route.
+  const duree = chapitres && Number.isFinite(chapitres.duree) ? Math.round(chapitres.duree) : 0;
+  const debuts = chapitres && duree ? (decoupe(chapitres.segments, duree) ?? []).map((s) => s.start) : [];
+  const cleDebuts = debuts.join(",");
+  const joueur = chapitres?.joueur;
+  const images = useImagesChapitres(storyboard ? undefined : chapitres, debuts, duree);
   const sprite = storyboard?.sprite;
   useEffect(() => setArmed(false), [sprite]);
 
@@ -106,23 +95,33 @@ export default function StoryboardLayout({
   }, [sprite, armed]);
 
   useEffect(() => {
+    if (!sprite || armed || !joueur || !cleDebuts || saveData()) return;
+    let joue = 0, avant = -1;
+    const h = window.setInterval(() => {
+      const v = joueur.querySelector("video");
+      const t = v?.currentTime ?? -1;
+      // Une attente, un saut ou une pause : on recompte.
+      joue = v && !v.paused && v.readyState >= 3 && t > avant && t - avant < 2 ? joue + 0.5 : 0;
+      avant = t;
+      if (joue >= CALME_S) setArmed(true);
+    }, 500);
+    return () => window.clearInterval(h);
+  }, [sprite, armed, joueur, cleDebuts]);
+
+  useEffect(() => {
     if (!storyboard || !armed) return;
-    const { sprite, interval, width, height } = storyboard;
+    const { sprite, width, height } = storyboard;
     let url: string | undefined;
     let cancelled = false;
     const img = new Image();
+    (img as any).fetchPriority = "low";
     img.onload = () => {
       if (cancelled) return;
       const cols = Math.floor(img.naturalWidth / width);
       const rows = Math.round(img.naturalHeight / height);
       if (!cols || !rows) return;
-      let out = "WEBVTT\n";
-      for (let i = 0; i < cols * rows; i++) {
-        const x = (i % cols) * width;
-        const y = Math.floor(i / cols) * height;
-        out += `\n${hms(i * interval)} --> ${hms((i + 1) * interval)}\n${sprite}#xywh=${x},${y},${width},${height}\n`;
-      }
-      url = URL.createObjectURL(new Blob([out], { type: "text/vtt" }));
+      const index = indexPlanche(storyboard, cols, cols * rows, debuts);
+      url = URL.createObjectURL(new Blob([index], { type: "text/vtt" }));
       setVtt(url);
     };
     img.src = sprite;
@@ -131,7 +130,7 @@ export default function StoryboardLayout({
       setVtt(undefined);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [storyboard?.sprite, storyboard?.interval, storyboard?.width, storyboard?.height, armed]);
+  }, [storyboard?.sprite, storyboard?.interval, storyboard?.width, storyboard?.height, armed, cleDebuts]);
 
   // `as-images-chapitres` : ces images ne valent que pour le menu, la barre a HoverPreview.
   return (

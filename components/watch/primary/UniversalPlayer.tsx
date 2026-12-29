@@ -23,7 +23,8 @@ import {
 } from "@vidstack/react";
 import { ICONES_LECTEUR, Icone, type NomIcone } from "./icones";
 import HoverPreview from "./HoverPreview";
-import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
+import StoryboardLayout from "./StoryboardLayout";
+import type { Storyboard } from "@/lib/watch/planche";
 import SubtitleSettings from "./SubtitleSettings";
 import SkipOverlay from "./SkipOverlay";
 import GestureOverlay from "./GestureOverlay";
@@ -7498,12 +7499,14 @@ export default function UniversalPlayer({
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
-          chapitres={
+          chapitres={{
             // iPhone et iPad : pas essaye, une 2e video peut y couper la lecture.
-            bestStream!.noCors || isIOS || !isM3U8
-              ? undefined
-              : { src, segments: skipTimes, duree: videoDuration, joueur: playerElState, moteur: () => hlsRef.current }
-          }
+            cle: bestStream!.noCors || isIOS || !isM3U8 ? null : `${aniListId}-${episodeNumber}-${serverId}`,
+            segments: skipTimes,
+            duree: videoDuration,
+            joueur: playerElState,
+            moteur: () => hlsRef.current,
+          }}
           icons={ICONES_LECTEUR}
           {...(isTouch ? { smallLayoutWhen: false } : {})}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
