@@ -10,6 +10,7 @@ Le plus recent en premier. L'index general est dans `README.md`.
 
 - Luc : les anciens dessins étaient plus jolis (sous-titres, Chromecast, réglages, image dans l'image, chapitres). Il garde les
   nouveaux pour lecture, suivant et volume. Tracés repris tels quels de l'historique, rangés dans `icones.tsx` (ex-`materialRounded`).
+- Chromecast, télécharger et sous-titres : trois dessins donnés par Luc le même jour.
 - Les icônes qui passent au noir sur une image claire : refusées. `encre.tsx`, les calques et la mesure au doigt sont supprimés.
 - En attendant son choix parmi 20 propositions : blanc avec une lueur large et légère, aucune ombre sur la barre.
 
